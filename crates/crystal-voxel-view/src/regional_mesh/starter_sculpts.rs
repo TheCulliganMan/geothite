@@ -672,6 +672,32 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn clickit_has_dark_flat_elytra_angular_spring_thighs_and_lime_feeler_tips() {
+        let parts: Vec<_> = HOPPERS.parts.iter().filter(|p| p.species == "clickit").collect();
+        assert_eq!(parts.len(), 37);
+        for arm in ["left", "right"] {
+            let shell = parts.iter().find(|p| p.joint==arm && p.name=="folded leaf-textured dorsal forewing").unwrap();
+            let height = shell.positions.iter().map(|p| p[1]).fold(f32::NEG_INFINITY,f32::max)
+                - shell.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+            assert!(height < 17. && shell.pigments.iter().filter(|w|w[2]>0.7).count() > 350);
+            assert!(shell.pigments.iter().filter(|w|w[1]>0.7).count()>300);
+        }
+        for hind in ["hind_left", "hind_right"] {
+            let thigh = parts.iter().find(|p|p.joint==hind && p.name=="spring loaded muscular femur").unwrap();
+            let height=thigh.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)
+                - thigh.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+            assert!(height > 30.);
+            assert!(thigh.pigments.iter().filter(|w|w[1]>0.7).count()<250);
+        }
+        for owner in ["crest", "crest_right"] {
+            let antenna=parts.iter().find(|p|p.joint==owner && p.name=="swept articulated tactile antenna").unwrap();
+            assert!(antenna.pigments.last().unwrap()[1] > 0.9 && antenna.pigments[0][2] > 0.9);
+        }
+        let abdomen=parts.iter().find(|p|p.name=="five-ring tapered abdominal bellows").unwrap();
+        assert!(abdomen.pigments.iter().filter(|p|p[2] > 0.7).count() > 600);
+    }
+
+    #[test]
     fn tapduck_has_swept_overlapping_primaries_and_real_raised_tail() {
         let parts: Vec<_> = TAG_DUCKS.parts.iter().filter(|p| p.species == "tapduck").collect();
         assert_eq!(parts.len(), 27);

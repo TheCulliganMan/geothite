@@ -110,6 +110,13 @@ for s in specs:
   narrow=1.22-.53*t;x=16*R*u*narrow
   band=clamp((.36-abs(math.sin(5*PI*t)))*4);edge=clamp((abs(u)-.64)*4)
   p=clamp(max(band,edge)*.97)
+  if not adult:
+   # Original young hopper has a dark articulated dorsal abdomen with
+   # strong chartreuse seams: sharper segmented plates, no pale ball.
+   shell=clamp((v+.10)*2.8)
+   p=max(p,shell*(1-.78*band))
+   x*=1-.035*band
+   v*=1-.065*band
   return (x,43-7*t+13*R*v,18-78*t),pigment(.015,.95-.91*p,.02+.92*p)
  part(s,'five-ring tapered abdominal bellows','body',36,28,abdomen)
  def head(t,a):
@@ -119,12 +126,19 @@ for s in specs:
   face=clamp((v-.10)*3);mask=clamp((abs(u)-.53)*4)*clamp((v+.15)*2)
   stripe=clamp((t-.74)*5)
   p=clamp(mask*.75+stripe*.7)
+  if not adult:
+   # Original back sprite: distinct diagonal dark green collar plate
+   # beneath a lime cap, with no change to this head's silhouette.
+   back=clamp((-v-.06)*3.5)
+   plate=clamp((.17-abs(t-.37-.12*u))*18)
+   p=max(p,back*plate)
   return (x,y,z),pigment(.01,.95-.89*p,.025+.88*p)
  part(s,'rounded hopper head and dark eye-patch collar','head',28,28,head)
  for sign,crest,arm,tip,foot,hind in [(-1,'crest','left','tip_left','foot_left','hind_left'),(1,'crest_right','right','tip_right','foot_right','hind_right')]:
   # Antecedent antenna roots and elegant swept tips on exact native hinges.
   ell(s,'antenna base shell','head',(sign*7,64,24),(6,7,7),shell)
-  tube(s,'swept articulated tactile antenna',crest,[(sign*6,51,24),(sign*10,69,23),(sign*12,84,18),(sign*11,90,12),(sign*8,97,2)],[4.2,3.2,2.3,1.8,.4],armor,rows=24,sides=14)
+  feeler=armor if adult else lambda t,a:pigment(.03,.04+.88*clamp((t-.73)*12),.91*(1-clamp((t-.73)*12)))
+  tube(s,'swept articulated tactile antenna',crest,[(sign*6,51,24),(sign*10,69,23),(sign*12,84,18),(sign*11,90,12),(sign*8,97,2)],[4.2,3.2,2.3,1.8,.4],feeler,rows=24,sides=14)
   def cheek(t,a,sign=sign):
    R=math.sin(PI*t)**.65;u=math.cos(a);v=math.sin(a)
    return (sign*(9+9*t)+4*R*u,59+5*t+5*R*v,41-14*t),shell(t,a)
@@ -161,9 +175,13 @@ for s in specs:
     R=math.sin(PI*t)**.65;u=math.cos(a);v=math.sin(a);center=base+(end-base)*t+Vector((sign*4,7,0))*math.sin(PI*t)
     tangent=(end-base+Vector((sign*4,7,0))*PI*math.cos(PI*t)).normalized()
     across=tangent.cross(Vector((0,1,0))).normalized();depth=tangent.cross(across).normalized()
-    p=center+11*R*u*across+5.6*R*v*depth
-    dark=max(clamp((abs(u)-.70)*5),clamp((.14-abs(u))*6)*clamp((.8-t)*3))
-    return p,pigment(.02,.94-.91*dark,.025+.91*dark)
+    # Broad low folded carapace sheets with a physically raised
+    # longitudinal spine and sharply defined lime edge, rather than
+    # two swollen pale drops. Preserve the shoulder and terminal root.
+    u0=math.copysign(abs(u)**.84,u)
+    p=center+(11.6*R*u0)*across+(3.5*R*v+1.25*R*max(0,v)*max(0,1-5*abs(u)))*depth
+    pale=max(clamp((abs(u)-.67)*8),clamp((.10-abs(u))*10)*clamp((.85-t)*8))
+    return p,pigment(.025,.08+.85*pale,.91-.84*pale)
    part(s,'folded leaf-textured dorsal forewing',arm,32,26,leaf)
   # Long planted foreleg, native foot glyphs and genuine tarsal contact.
   tube(s,'articulated folded foreleg',foot,[(sign*6,37,9),(sign*12,24,12),(sign*17,13,19),(sign*22,4,23)],[5.0,4.6,4.3,3.9],armor,rows=22,sides=14)
@@ -178,6 +196,15 @@ for s in specs:
    # robust flattened femoral shield, taper to mechanical hinge knee
    r=(12 if adult else 10)*R
    band=clamp((.13-abs(t-.36))*8)+clamp((.10-abs(t-.68))*8)
+   if not adult:
+    # The sprite's spring thigh is a broad chitin plate with angled
+    # bevels, a crisp black-green outer ring and pale central facet.
+    # Joint owner, attachment and endpoint remain unchanged.
+    th=math.copysign(abs(u)**.70,u)
+    vv=math.copysign(abs(v)**.78,v)
+    edge=clamp((abs(v)-.53)*5)
+    dark=max(.80*edge,.74*band)
+    return (x+4.0*R*th,y+(r+1.8*R)*vv,z+r*.91*th),pigment(.018,.94-.86*dark,.03+.83*dark)
    return (x+4.8*R*u,y+r*v,z+r*.66*u),pigment(.012,.92-.67*band,.05+.63*band)
   part(s,'spring loaded muscular femur',hind,31,24,femur)
   tube(s,'dark articulated femoral piston ridge',hind,[(sign*17,32,-18),(sign*24,43,-25),(sign*33,55,-31)],[4.3,4,3],armor,rows=19,sides=14)
@@ -186,6 +213,9 @@ for s in specs:
   def knee(t,a,sign=sign):
    R=math.sin(PI*t)**.72;u=math.cos(a);v=math.sin(a)
    r=(8.3 if adult else 7)*R;p=clamp((.12-abs(t-.65))*8)
+   if not adult:
+    u=math.copysign(abs(u)**.72,u);v=math.copysign(abs(v)**.72,v)
+    p=max(p,.70*clamp((abs(u)-.65)*5))
    return (sign*(26+15*t),51+r*u,-28+r*v),pigment(.025,.90-.84*p,.05+.82*p)
   part(s,'concentric spring hinge knee',hind,24,24,knee)
   ell(s,'recessed hinge axle end',hind,(sign*38,52,-30),(3,3,3),armor)
@@ -210,6 +240,7 @@ for s in specs:
  ell(s,'preview live lower mandible','head',(0,35,40),(7,4,5),shell,0,False)
 (out/'hopper-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'hopper-family.blend'))
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.11,.13,.16,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.65
