@@ -187,6 +187,9 @@ impl<'a> Projection<'a> {
     /// identical forest elsewhere must continue to project as trees.
     pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
         block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        if crystal_core::northstar::winter_scenery::causeway_native_source(map,tileset,x,y,block,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winter_scenery::cedar_shore_gate_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -930,5 +933,28 @@ mod farm_plot_projection_tests {
             Projection::farm_plot_source("MnR02C00R00","mn_prairie_kanto",x+120,y,b,0,0,g,&mut source);
             assert_eq!(source,prior);
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires verified CRYSTAL_INTERIOR_PACK"]
+fn actual_causeway_source_does_not_become_disconnected_donor_stakes() {
+    let pack=crystal_assets::read_verified_compiled_game_pack(std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("native pack"))).expect("verified pack");
+    for (name,expected) in [("MnR20C00R00",240),("MnStCloud",96)] {
+        let map=&pack.data().maps[name];let bank=&map.attributes.tileset_name;
+        let art=&pack.runtime_files()[&format!("data/tilesets/{bank}_metatiles.bin")];
+        let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let mut actual=0;
+        for y in 0..h*4 {for x in 0..w*4 {
+            let b=map.blocks[y/4*w+x/4];let glyph=art[usize::from(b)*16+(y%4)*4+x%4];
+            let mut source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x77,subtile_column:(x%4) as u8,subtile_row:(y%4) as u8,tile_index:14};
+            Projection::farm_plot_source(name,bank,x as i32,y as i32,b,x%4,y%4,glyph,&mut source);
+            if crystal_core::northstar::winter_scenery::causeway_native_source(name,bank,x as i32,y as i32,b,glyph.into()) {
+                assert_eq!(source.tileset_id.as_ref(),bank.as_str());assert_eq!(source.metatile_id,b);assert_eq!(source.tile_index,u16::from(glyph));actual+=1;
+            }
+        }}
+        assert_eq!(actual,expected);
     }
 }

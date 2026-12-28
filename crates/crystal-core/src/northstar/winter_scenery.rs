@@ -196,3 +196,42 @@ fn cedar_gate_never_claims_warp_carpet_or_other_houses() {
     assert!(!cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",48,28,0x0b,18));
     assert!(!cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",40,24,8,18));
 }
+
+/// Private bridge and compact headbutt crowns own their exact native drawing,
+/// not an unrelated byte-matching boundary stake or canonical forest donor.
+/// Coordinates are source-local 8px glyphs (not movement cells).
+pub fn causeway_native_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
+    let i=(y.rem_euclid(4)*4+x.rem_euclid(4)) as usize;
+    let recipe=match (map,bank) {
+        ("MnR20C00R00","mn_winter_tamarack") if (76..100).contains(&x)&&(80..88).contains(&y) => {
+            let expected=if y<84{0x82}else{0x81};
+            if block!=expected{return false;}
+            if y<84 {[32,32,32,32,48,48,48,48,6,6,6,6,6,6,6,6]}
+            else {[6,6,6,6,6,6,6,6,32,32,32,32,48,48,48,48]}
+        }
+        ("MnStCloud","mn_outdoor_modern_stairs_glacier_rail") if (44..52).contains(&x)&&(32..44).contains(&y)=>{
+            if block!=if x<48{0x44}else{0x46}{return false;}
+            return glyph==if x==44||x==51{74}else{6};
+        }
+        ("MnR20C00R00","mn_winter_tamarack") => match (x.div_euclid(4),y.div_euclid(4),block) {
+            (2,18,0x5d)|(25,20,0x5d)=>[230,231,230,231,234,235,234,235,228,228,228,228,228,228,228,228],
+            (3,18,0x61)=>[230,231,230,231,234,235,234,235,230,231,230,231,234,235,234,235],
+            _=>return false,
+        },
+        _=>return false,
+    }; glyph==recipe[i]
+}
+
+#[cfg(test)]
+#[test]
+fn causeway_receipt_claims_only_exact_native_glyphs() {
+    let a=causeway_native_source;
+    assert!(a("MnR20C00R00","mn_winter_tamarack",80,86,0x81,32));
+    assert!(a("MnR20C00R00","mn_winter_tamarack",100,81,0x5d,234));
+    assert!(a("MnR20C00R00","mn_winter_tamarack",100,82,0x5d,228));
+    assert!(a("MnStCloud","mn_outdoor_modern_stairs_glacier_rail",44,32,0x44,74));
+    assert!(!a("MnR20C00R00","mn_winter_tamarack",80,86,0x81,20));
+    assert!(!a("MnR20C00R00","mn_winter_tamarack",104,80,0x5d,230));
+    assert!(!a("MnStCloud","mn_outdoor_modern_stairs_glacier_rail",43,32,0x44,74));
+    assert!(!a("MnR20C00R01","mn_winter_tamarack",80,86,0x81,32));
+}
