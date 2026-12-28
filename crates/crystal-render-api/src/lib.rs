@@ -15,6 +15,7 @@ pub mod station_hall;
 pub mod shore_terrace;
 pub mod rapids_quay;
 pub mod mill_waterfront;
+pub mod duluth_berth;
 // These pure native source receipts are also compiled by the simulation's
 // northstar module. Import the same guarded definitions for optional renderers;
 // no presentation dependency on the core simulation and no duplicate recipes.

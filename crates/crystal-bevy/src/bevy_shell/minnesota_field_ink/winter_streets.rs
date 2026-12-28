@@ -592,6 +592,19 @@ impl<'a> Native<'a> {
         true
     }
     pub(super) fn draw_duluth_pontoon(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        // The long fixed western freight berth is NOT one of the public
+        // floating piers. Its private deck previously left whole orange
+        // lanes in snowy Guide views. Authenticate its original sheet,
+        // mixed-block floor quadrant and coordinates before coating.
+        let q=&self.field;let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if q.cell(x,y)==Some("FLOOR")&&q.block(x,y)==Some(block)&&tile.priority_from_row.is_none()
+            && crystal_render_api::duluth_berth::site(&q.map.map_name,&q.tileset.tileset_id,u,v,block,glyph.into()).is_some()
+            && crystal_render_api::duluth_berth::recipe(block).is_some_and(|(a,_)|self.layout.get(block as usize*16..block as usize*16+16).is_some_and(|v|v==a))
+        {
+            tile.palette=self.light.illuminate(crystal_render_api::duluth_berth::palette(true));
+            for i in 0..64 {tile.indices[i]=crystal_render_api::duluth_berth::snow_ink(tile.indices[i],u*8+(i%8) as i32,v*8+(i/8)as i32);}
+            return true;
+        }
         if self.field.map.map_name!="MnDuluth" || self.field.tileset.tileset_id!="mn_duluth_expanded" || self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("FLOOR") || !crystal_core::northstar::harbor_props::pontoon_receipt(u,v,block,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into()) {return false;}
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         if art[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph||tile.priority_from_row.is_some(){return false;}
