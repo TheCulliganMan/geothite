@@ -533,10 +533,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 City,
                 "JO NEEDS HELP",
                 [
-                    "FOLLOW JO TO HER HOUSE",
-                    "SOUTH OF RAIL DISPATCH.",
+                    "JO'S HOUSE IS SOUTH OF",
+                    "RAIL DISPATCH, WEST BANK.",
+                    "GO INSIDE FOR THE PAPERS.",
                     "ELLIS HAS NOT COME HOME.",
-                    "SHE WILL EXPLAIN.",
                 ],
             ));
         }
@@ -545,10 +545,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             City,
             "WHERE IS ELLIS?",
             [
-                "GO TO RAIL DISPATCH,",
+                "NORTH TO RAIL DISPATCH.",
                 "WEST OF THE CITY GYM.",
-                "ASK ADA IN STAFF WING.",
-                "SHE HAS THE CARD KEY.",
+                "FOLLOW THE ENTRY AISLE.",
+                "HEAR WHAT HAPPENED.",
             ],
         ));
     }
@@ -635,7 +635,7 @@ mod tests {
             &["N2_CONVOY_LEFT", "N2_CONVOY_TAIL_DEFEATED", "N2_JO_MET"],
             2,
             "JO NEEDS HELP",
-            "HOUSE",
+            "RAIL DISPATCH, WEST BANK. GO INSIDE FOR THE PAPERS.",
         );
         check(
             &[
@@ -646,7 +646,7 @@ mod tests {
             ],
             2,
             "WHERE IS ELLIS?",
-            "RAIL DISPATCH",
+            "FOLLOW THE ENTRY AISLE. HEAR WHAT HAPPENED.",
         );
         assert!(lead(&flags(&["DELIVERED_ROCHESTER_PARCEL"]), &badges(0)).is_none());
         assert!(lead(&flags(&["REED_JOINED_ICE"]), &badges(2)).is_none());
