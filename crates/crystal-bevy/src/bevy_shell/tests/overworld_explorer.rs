@@ -2814,3 +2814,46 @@ fn shiner_route15_native_fishing_pier_and_stone_rim_have_coherent_winter_ground(
     }
     ensure!(runtime.data().maps[name].blocks==original,"native Shiner collision changed");Ok(())
 }
+
+/// The original Route15 bridge has a covered gallery. Only exposed roof tin
+/// and the ventilator cap collect snow; the alpha cutaway and red timberwork
+/// over the walking deck remain unchanged.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn shiner_native_covered_bridge_roof_collects_snow_without_changing_gallery() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR15C00R00";
+    let map=&runtime.data().maps[name];
+    let original=map.blocks.clone();
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    ensure!(map.attributes.tileset_name=="mn_shiner_narrows","native Shiner bank");
+    for y in 25..31 {for x in 38..46 {
+        let b=original[y/2*usize::from(map.attributes.width)+x/2];
+        let role=&ts.collision[&format!("{b:02x}")][(y%2)*2+x%2];
+        ensure!(role==if y==25||y==30{"BRIDGE_NS_RAIL"}else{"BRIDGE_NS_DECK"},"native covered bridge role {x},{y}");
+    }}
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(map.attributes.width)*2,height:i32::from(map.attributes.height)*2};
+    for hour in [12,22] {
+        let mut a=actors::Layer::new(section.width,section.height);
+        let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+        let mut a=actors::Layer::new(section.width,section.height);
+        let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]};
+        let sample=|im:&image::RgbaImage,x,y|im.get_pixel(608+x,400+y).0;
+        ensure!(sample(&clear,8,2)[..3]==tint([49,83,105]),"clear tin altered hour {hour}");
+        ensure!(sample(&frozen,8,2)[..3]==tint([243,250,254]),"snow not accumulated on exposed tin hour {hour}");
+        ensure!(sample(&clear,65,4)[..3]==tint([49,83,105]),"clear ventilator cap altered");
+        ensure!(sample(&frozen,65,4)[..3]==tint([240,249,252]),"snow cap missing");
+        let mut changes=0;
+        for y in 0..16 {for x in 0..128 {if sample(&clear,x,y)!=sample(&frozen,x,y){changes+=1;}}}
+        ensure!(changes>=1300,"native snow roof changed only {changes} opaque pixels");
+        for y in 56..96 {for x in 0..128 {
+            // Fully opaque hand-painted gallery floor and red near railing are dry.
+            ensure!(sample(&clear,x,y)==sample(&frozen,x,y),"covered gallery changed ({x},{y}) hour {hour}");
+        }}
+        if let Some(dir)=env::var_os("NORTHSTAR_SHINER_ROOF_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native Shiner traversal changed");
+    Ok(())
+}

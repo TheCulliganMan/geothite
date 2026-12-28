@@ -123,7 +123,7 @@ impl Crossings {
         for span in &self.spans {
             if matches!(span.style, Style::Narrows) {
                 let mut p = Brush { window: self.window, origin: span.at, data, overhead: true };
-                p.roof();
+                p.roof(self.snow);
             }
         }
     }
@@ -199,7 +199,7 @@ impl Brush<'_> {
         }
     }
 
-    fn roof(&mut self) {
+    fn roof(&mut self, snow: bool) {
         // Blue-green folded tin across the ridge, cream bargeboards,
         // alternating timber bays and a small ventilator with a finial.
         for x in 0..128 {
@@ -214,6 +214,26 @@ impl Brush<'_> {
                     (23..=25, _) => TILE,
                     _ => 0x49788a,
                 };
+                // Accumulation follows the exposed tin slope, never the
+                // indoor gallery or bargeboards. Uneven wind-scoured runs
+                // leave the lower folded seams visible beneath the snow.
+                let tone = if snow {
+                    let drift = [15, 18, 16, 13, 17, 19, 14, 16, 20, 17, 13, 16, 18, 15, 12, 15];
+                    let i = (x / 8) as usize;
+                    let f = x % 8;
+                    let edge = (drift[i] * (8 - f) + drift[(i + 1).min(15)] * f) / 8
+                        + ((x * 17 + x / 5) % 7 == 0) as i32;
+                    match y {
+                        0 | 26 => tone,
+                        1 => 0xf0f9fc,
+                        2..=5 => if (x + y * 3) % 17 == 0 { 0xe0f1f7 } else { 0xf3fafe },
+                        6 | 7 => 0xb8d8e4,
+                        _ if y < edge - 1 => if (x + y / 2) % 13 == 0 { 0xd3e9f2 } else { 0xeaf5f9 },
+                        _ if y == edge - 1 => 0xd2e9f3,
+                        _ if y == edge => 0xa9cedd,
+                        _ => tone,
+                    }
+                } else { tone };
                 self.dot(x, y, tone);
             }
         }
@@ -254,7 +274,8 @@ impl Brush<'_> {
         }
         self.bands(51, 6, 26, &[LINE, MILK, OAK]);
         for i in 0..6 {
-            self.bands(50 + 2 * i, 6 - i, 28 - 4 * i, &[LINE, TILE]);
+            self.bands(50 + 2 * i, 6 - i, 28 - 4 * i,
+                if snow { &[0xc6e0eb, 0xf0f9fc] } else { &[LINE, TILE] });
         }
         self.bands(51, 19, 26, &[LINE, MILK, DARK]);
         for x in [16, 110] {
