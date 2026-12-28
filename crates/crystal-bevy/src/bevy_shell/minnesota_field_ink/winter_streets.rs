@@ -265,7 +265,7 @@ fn post_backing(
 fn post_powder(tile: &mut BattleTransitionTile, upper: bool, snow: [u8; 3]) {
     tile.palette[0] = snow;
     if upper {
-        for (x,y) in [(3,2),(4,2),(2,3),(5,3),(2,5),(5,5),(2,6),(5,6),(3,7)] {
+        for (x,y) in [(2,5),(5,5),(2,6),(5,6),(3,7)] {
             tile.indices[y*8+x] = 0;
         }
     } else {
