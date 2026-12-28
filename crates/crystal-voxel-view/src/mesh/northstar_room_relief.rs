@@ -47,6 +47,8 @@ mod campus_library;
 mod capitol_hall;
 #[path = "northstar_room_relief/union_halls.rs"]
 mod union_halls;
+#[path = "northstar_room_relief/mankato_campus.rs"]
+mod mankato_campus;
 #[path = "northstar_room_relief/gate_exhibits.rs"]
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -138,6 +140,7 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/campus_library.json")).expect("exact expanded Campus Library source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/capitol_hall.json")).expect("exact expanded Capitol Hall source"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/union_halls.json")).expect("exact expanded Duluth Union Hall source"));
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/mankato_campus.json")).expect("exact expanded Mankato geology classroom source"));
         all
     })
 }
@@ -552,7 +555,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if mankato_campus::fixture(self,plan) || union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -921,6 +924,7 @@ pub(super) fn append(
     city_fixtures::append(mesh, grid, plots);
     granite_works::append(mesh,grid,plots);
     flow_exchange::append(mesh,grid,plots);
+    mankato_campus::append(mesh,grid,plots);
     union_halls::append(mesh,grid,plots);
     capitol_hall::append(mesh,grid,plots);
     campus_library::append(mesh,grid,plots);
