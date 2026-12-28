@@ -700,10 +700,18 @@ mod tests {
             if part.name=="interwoven current" {
                 assert!(uv[n-1][0]-uv[0][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[1][0]>=p[0][0]));
-                assert!(uv.iter().all(|t|t[1]<0.49), "main body must not become white stone patches");
+                // A living breaker should retain localized white surf alongside
+                // genuinely blue water, not a fully white or cyan statue.
+                assert!(uv.iter().all(|t|t[1]<0.74));
+                assert!(uv.iter().filter(|t|t[1]>0.53).count()*100/n>=12);
+                assert!(uv.iter().filter(|t|t[1]<0.36).count()*100/n>=35);
                 assert!(part.pigments.iter().zip(&m.mesh.colors[first..first+n]).all(|(src, dst)|
                     dst[1]+1e-6>=src[1] && dst[0]<=src[0]+1e-6 && dst[2]<=src[2]+1e-6));
-                assert!(m.mesh.colors[first..first+n].iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n>=80);
+                let live=&m.mesh.colors[first..first+n];
+                let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
+                let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
+                assert!((20..=31).contains(&white),"surface retains whitewater but not white marble");
+                assert!((30..=43).contains(&cyan),"cyan carries the wave surface");
                 assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
             }
             if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
@@ -762,12 +770,22 @@ mod tests {
         }
         let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
         assert!(span(mask,0)>47. && span(mask,2)>38.,"the horned wave lip continues directly into the breaker");
+        let crest_contact=upper.positions.iter().flat_map(|a|mask.positions.iter()
+            .map(move |b|Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))))
+            .fold(f32::INFINITY,f32::min);
+        assert!(crest_contact<1., "sculpted wave crest must meet the face, not become a detached cap");
+        assert!(parts.iter().filter(|p|p.name=="raised blade of spiral foam")
+            .flat_map(|p|&p.positions).all(|p|p[1]>=0.),"whitewater remains above the ground");
 
         assert_eq!(parts.iter().filter(|p|p.name=="forked crown crest").count(),2);
         assert_eq!(parts.iter().filter(|p|p.name.starts_with("jagged base spray blade")).count(),5);
         assert_eq!(parts.iter().filter(|p|p.name=="surface foam eddy ribbon"&&p.joint=="body").count(),4);
         for sheet in parts.iter().filter(|p|p.name=="surface foam eddy ribbon") {
             assert!(sheet.pigments.iter().all(|p|p[0]>0.76),"actual white crest surface");
+            assert!(parts.iter().filter(|p|p.name=="interwoven current").any(|p|
+                sheet.positions.iter().any(|a|p.positions.iter().any(|b|
+                    Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))<0.25))),
+                "raised foam turbulence must remain attached to the underlying current");
         }
         // Both exposed faces of the complete continuous cascade arm carry
         // a full-length physically attached shallow whitewater seam, not
