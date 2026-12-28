@@ -802,6 +802,28 @@ mod tests {
     }
 
     #[test]
+    fn tactunnel_has_five_real_blunt_lobes_and_clean_violet_face_and_spades() {
+        let parts=&TACTUNNEL.parts;
+        assert_eq!(parts.len(),25);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),12_646);
+        let pad=parts.iter().find(|p|p.name=="five-lobed recessed star nose").unwrap();
+        assert_eq!(pad.joint,"head");
+        let radius=|q:&[f32;3]|q[0].hypot((q[1]-32.0)/0.91);
+        let ring=pad.positions[1..pad.positions.len()-1].chunks_exact(60)
+            .max_by(|a,b|a.iter().map(&radius).sum::<f32>().total_cmp(&b.iter().map(&radius).sum::<f32>())).unwrap();
+        let r=ring.iter().map(radius).collect::<Vec<_>>();
+        assert_eq!((0..60).filter(|&i|r[i]>r[(i+59)%60]&&r[i]>r[(i+1)%60]).count(),5);
+        let lip=pad.positions.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!((2.4..3.0).contains(&(lip-pad.positions.last().unwrap()[2])));
+        assert!(pad.pigments.last().unwrap().iter().sum::<f32>()<0.15);
+        assert_eq!(parts.iter().filter(|p|p.name=="long curved ivory digging claw").count(),6);
+        assert_eq!(parts.iter().filter(|p|p.name=="small pale hind claw").count(),4);
+        assert_eq!(parts.iter().filter(|p|p.name=="small tucked violet mole ear").count(),2);
+        assert!(parts.iter().filter(|p|p.joint.starts_with("foot_")||(p.joint=="head"&&p.name!=pad.name))
+            .flat_map(|p|&p.pigments).all(|w|w[1]<=0.15));
+    }
+
+    #[test]
     fn vergloom_has_long_matted_dark_grooves_and_tiny_native_hidden_gaze() {
         let parts = &VERGLOOM.parts;
         assert_eq!(parts.len(), 64);
@@ -1579,7 +1601,7 @@ mod tests {
             ("hareskift", 49),
             ("clinklaw", 34),
             ("trapnack", 54),
-            ("tactunnel", 49),
+            ("tactunnel", 25),
             ("driftpeg", 53),
             ("fencicle", 68),
             ("rimeguard", 83),

@@ -6,7 +6,7 @@ import bpy,bmesh,json,math,sys
 from pathlib import Path
 from mathutils import Vector
 from collections import Counter
-out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
+out=Path(sys.argv[sys.argv.index('--')+1]).resolve();out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.render.threads_mode='FIXED';scene.render.threads=3
@@ -51,7 +51,7 @@ def part(species,name,joint,rows,sides,sampler,level=0,export=True):
   # budget taken from six tiny gold knuckle markers.
   sizes={'arched velvet coat with branching golden contour marks':(43,38),
          'powerful digging shoulder':(30,23),'burrowing hind hock':(25,21),
-         'flexible curled tail':(31,23),'gold tactile knuckle marking':(17,13)}
+         'flexible curled tail':(31,23),'five-lobed recessed star nose':(38,60)}
   if name in sizes:rows,sides=sizes[name]
 
  verts=[];colors=[];faces=[]
@@ -111,9 +111,9 @@ ink=lambda t,a:pigment(0,.01,.055)
 def body(t,a):
  R=math.sin(PI*t)**.78;u=math.cos(a);v=math.sin(a)
  z=-53+94*t
- x=41*R*u*(.94+.08*math.sin(PI*t))
- y=50+39*R*v-9*clamp((t-.6)*2.5)
- nx=x/41;ny=(y-50)/39;nz=(z+6)/47
+ x=39*R*u*(.94+.08*math.sin(PI*t))
+ y=46+32*R*v-7*clamp((t-.6)*2.5)
+ nx=x/39;ny=(y-46)/32;nz=(z+6)/47
  stripe=abs(abs(nx)-.46-.18*math.sin(nz*4))
  if nz<-.48:stripe=min(stripe,abs(abs(nx)-.69+.64*ny))
  light=clamp((.16-stripe)*10)*clamp(ny*4+.74)
@@ -121,52 +121,67 @@ def body(t,a):
  p=(x*(1+.027*fur),y+.75*R*fur,z)
  return p,pigment(.075*fur,.93*light,.93*(1-light)-.06*fur)
 part(s,'arched velvet coat with branching golden contour marks','body',56,52,body,0)
-tube(s,'flexible curled tail','brush',[(0,46,-34),(0,41,-58),(19,48,-73),(23,58,-78)],[9,9,8,1.8],lambda t,a:pigment(.035,.06*clamp(math.cos(a)),.87),rows=34,sides=24,level=1)
+tube(s,'flexible curled tail','brush',[(0,46,-34),(0,41,-49),(12,44,-60),(15,51,-64)],[9,8,6,2.8],lambda t,a:pigment(.035,.06*clamp(math.cos(a)),.87),rows=34,sides=24,level=1)
 # Broad front face with low dark muzzle and precise golden nasal mark.
 def head(t,a):
  R=math.sin(PI*t)**.77;u=math.cos(a);v=math.sin(a)
  cheek=clamp(1-(2*t-.65)**2*2)
  x=32*R*u*(1+.12*cheek*abs(u))
- y=18+52*t
+ y=18+62*t-3.2*math.sin(PI*t)
  z=30+29*R*v-2.0*cheek*clamp(-v)
  fur=(.5+.5*math.cos(19*t+3*v))**3*abs(u)**2
- stripe=clamp(1-abs(abs(x)-10-.08*(y-50))*1.7)*clamp((y-46)*.17)*clamp(v+.11)
- return (x,y+.5*fur,z),pigment(.045*fur,.81*stripe,.94-.79*stripe)
+ return (x,y+.5*fur,z),pigment(.045*fur,0,.95-.055*fur)
 part(s,'low broad tactile mole head','head',34,40,head,0)
+# Tiny rounded violet mole ears, tucked behind the wedge rather than
+# giant external pinnae. Both remain rigidly owned by the head.
+for side in (-1,1):
+ ell(s,'small tucked violet mole ear','head',(side*24,58,29),(5.5,7.0,4.5),lambda t,a:pigment(.025,0,.90),0)
+
 def snout(t,a):
  R=math.sin(PI*t)**.82;u=math.cos(a);v=math.sin(a)
- return (24*R*u,18+32*t,48+21*R*v),pigment(.025,.045*clamp(v),.13+.13*clamp(-v))
+ return (24*R*u,18+32*t,48+21*R*v),pigment(.025,0,.78+.15*clamp(-v))
 part(s,'soft dark star-snout muzzle','head',28,36,snout,0)
-# Original ten-finger stylized star-nose, not flat orange sticker:
-# central pad with organic radial curving sensory rays, golden ridges and
-# soft tips/nostrils. The number is the existing native design, not
-# invented extra appendages.
-ell(s,'golden nasal tactile central pad','head',(0,32,67),(10,8,6),gold,0)
-rays=[(15,0),(11,10),(5,14),(-5,14),(-11,10),(-15,0),(-11,-10),(-5,-12),(5,-12),(11,-10)]
-for i,(x,y) in enumerate(rays):
- tube(s,'tactile nose ray '+str(i+1),'head',[(x*.19,32+y*.19,66),(x*.62,32+y*.62,69.5),(x*.92,32+y*.96,71),(x,32+y,69)],[3.7,3.25,2.8,1.1],lambda t,a:pigment(.07*clamp(math.cos(a)),.85-.20*clamp(-math.cos(a)),.09+.17*clamp(-math.cos(a))),rows=22,sides=18)
- # delicate sensor tip bead is fused visually into each actual jointed ray
- ell(s,'soft sensory bulb '+str(i+1),'head',(x,32+y,69),(2.8,2.9,2.4),gold,0)
-for sign in (-1,1):ell(s,'paired dark nostril','head',(sign*4,32,73),(2,2,1.4),ink,0)
+# Approved latest v4: exactly FIVE short blunt fleshy lobes. A single
+# closed manifold nose pad with real central recessed black nostril;
+# no ten long rays, loose tip beads or paired black blobs.
+profile=[(0,63),(.52,65),(.86,67), (1.0,70),(.96,72.5),(.68,73.6),(.33,74.1),(.22,73.1),(0,71.4)]
+def nose_pad(t,a):
+ q=t*(len(profile)-1);i=min(len(profile)-2,int(q));f=q-i
+ r,z=[profile[i][k]*(1-f)+profile[i+1][k]*f for k in (0,1)]
+ # Five slightly irregular, broad organic fingers rather than sharp
+ # uniform gear teeth. Angle pi/2 centers one upper lobe.
+ phase=a-PI/2
+ petal=(.5+.5*math.cos(5*phase))**.90
+ gain=(1+.070*math.cos(phase*2+.45)+.025*math.sin(phase*3-.3))
+ radius=(9.6+6.4*petal*clamp((r-.25)*3))*r*(1+(gain-1)*clamp((r-.25)*3))
+ x=radius*math.cos(a);y=32+radius*.91*math.sin(a)
+ nostril=clamp((.35-r)*13.5) if t>.73 else 0
+ border=clamp((r-.91)*12)*clamp((abs(t-.40)-.05)*8)
+ return (x,y,z),pigment(.045*(1-nostril)*(1-border),.96*(1-nostril)*(1-border),.005)
+part(s,'five-lobed recessed star nose','head',38,60,nose_pad)
 # Huge native spade forepaws and three pale claws per paw, scaly orange
 # knuckle contours flowing continuously into shoulder and finger bases.
 for sign,front,hind in [(-1,'foot_left','hind_left'),(1,'foot_right','hind_right')]:
  tube(s,'burrowing hind hock',hind,[(sign*21,43,-20),(sign*24,34,-23),(sign*27,24,-26),(sign*28,12,-28)],[15,14,12,10],violet,rows=28,sides=24,level=1)
- ell(s,'grounded rear pad',hind,(sign*28,12,-25),(14,12,17),ink,0)
+ ell(s,'grounded rear pad',hind,(sign*28,9,-25),(11,8,13),violet,0)
+ for k in (-1,1):
+  # Tiny blunt rear claws; separate and planted under the small purple
+  # hind pad, not giant spherical black boots.
+  def rear_claw(t,a,sign=sign,k=k):
+   r=math.sin(PI*t)**.55;u,v=math.cos(a),math.sin(a)
+   return (sign*28+k*4.6+2.7*r*u,8-6*t+2.0*r*v,-16+8*t),pigment(.91,.01,.04)
+  part(s,'small pale hind claw',hind,14,16,rear_claw,0)
  tube(s,'powerful digging shoulder',front,[(sign*23,51,5),(sign*32,42,17),(sign*40,32,26),(sign*46,22,32)],[15,18,17,16],violet,rows=32,sides=28,level=1)
  def paddle(t,a,sign=sign):
   R=math.sin(PI*t)**.77;u=math.cos(a);v=math.sin(a)
-  return (sign*46+20*R*u,7+30*t,32+21*R*v),pigment(.03,.09*clamp(v),.92-.12*clamp(v))
+  return (sign*46+20*R*u,7+30*t,32+21*R*v),pigment(.03,0,.92-.05*clamp(v))
  part(s,'broad shovel paw palm',front,30,36,paddle,0)
  for i in (-1,0,1):
-  rootx=sign*42+i*8;endx=sign*49+i*9
-  tube(s,'gold tactile knuckle marking',front,[(rootx,36,29),((rootx+endx)*.5,34,38),(endx,28,47)],[4,4,1.3],gold,rows=20)
   x0=sign*45+i*11;x1=sign*42+i*15;z1=68-i*i*5
   def claw(t,a,x0=x0,x1=x1,z1=z1):
    r=math.sin(PI*t)**.64*(8-5*t);u=math.cos(a);v=math.sin(a)
    return (x0+(x1-x0)*t+r*u,24-23*t+r*.70*v,43+(z1-43)*t),pigment(.92-.24*clamp(-v),.035,.025)
   part(s,'long curved ivory digging claw',front,32,24,claw,0)
- tube(s,'gold scalp sensory contour','head',[(sign*7,54,51),(sign*11,62,39),(sign*13,65,24)],[4.6,5,1.6],gold,rows=24,sides=18)
 # Source uses real native glare and articulated chin; studio stand-ins only.
 tube(s,'preview dark native jaw','head',[(-11,27,64),(0,25,68),(11,27,64)],[1.8,2,1.8],ink,rows=18,export=False)
 for sign in (-1,1):
@@ -176,14 +191,14 @@ for sign in (-1,1):
  tube(s,'preview native stern brow','head',[(sign*6,52,58),(sign*16,56,54),(sign*26,60,50)],[2.4,3.0,2],violet,rows=16,export=False)
 (out/'tactunnel.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'tactunnel.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
-scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
+scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.25
 def aim(ob,at):ob.rotation_euler=(Vector(at)-ob.location).to_track_quat('-Z','Y').to_euler()
 for name,pos,power,size in [('key',(2,-3,4),350,4),('fill',(-3,-1,2),190,3),('rim',(1,3,3),410,2)]:
  data=bpy.data.lights.new(name,'AREA');data.energy=power;data.shape='DISK';data.size=size;ob=bpy.data.objects.new(name,data);scene.collection.objects.link(ob);ob.location=pos;aim(ob,(0,0,.45))
 camd=bpy.data.cameras.new('Studio inspection');cam=bpy.data.objects.new('Studio inspection',camd);scene.collection.objects.link(cam);scene.camera=cam;camd.type='ORTHO';camd.ortho_scale=1.83
-for view,pos in [('front',(2.65,-4.3,2.10)),('back',(-2.65,4.3,2.10))]:
+for view,pos in [('front',(1.8,-4.5,1.6)),('back',(-1.8,4.5,1.6)),('side',(4.6,-1.0,1.6))]:
  cam.location=pos;aim(cam,(0,0,.42));scene.render.filepath=str(out/f'tactunnel-{view}.png');bpy.ops.render.render(write_still=True)
 print('PARTS',len(parts))
