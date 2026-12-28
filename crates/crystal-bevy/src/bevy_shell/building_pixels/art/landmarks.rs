@@ -284,11 +284,11 @@ impl Sprite {
         let lantern = if self.night { LIGHT | LIT } else { IVORY[4] };
         self.rect(c - 3, 32, 7, 7, BRASS);
         self.rect(c - 2, 33, 5, 5, lantern);
-        self.courses(c - 25, 45, 51, &[LINE, STONE[4], SLATE[2], LINE]);
+        self.courses(c - 25,45,51,if self.snow {&[LINE,SNOW,ICE,LINE]}else{&[LINE,STONE[4],SLATE[2],LINE]});
         for dx in (-24..=24).step_by(6) {
             self.rect(c + dx, 40, 1, 5, LINE);
         }
-        self.courses(c - 24, 39, 49, &[LINE, SLATE[3]]);
+        self.courses(c - 24,39,49,if self.snow{&[LINE,SNOW]}else{&[LINE,SLATE[3]]});
         let reach = if split { 7 } else { 11 };
         for side in [-1, 1] {
             for d in 0..reach {

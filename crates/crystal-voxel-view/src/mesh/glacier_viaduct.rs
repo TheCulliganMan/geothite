@@ -215,7 +215,7 @@ fn strips(
 }
 
 // Narrow the shoulder to a vertical retaining wall alongside a platform.
-fn embankment(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool) {
+fn embankment(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool,snow:bool) {
     let toe = |at: Section, side: f32| {
         let rise = at.rise();
         let width = if station {
@@ -232,13 +232,13 @@ fn embankment(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, stati
         face(
             out,
             [rim(a), edge(a), edge(b), rim(b)],
-            [0.42, 0.4, 0.35],
+            if snow&&!station{[0.77,0.85,0.89]}else{[0.42,0.4,0.35]},
             shade,
         );
         face(
             out,
             [edge(a), toe(a, side), toe(b, side), edge(b)],
-            [0.32, 0.35, 0.21],
+            if snow&&!station{[0.64,0.75,0.81]}else{[0.32,0.35,0.21]},
             shade,
         );
     }
@@ -373,10 +373,11 @@ fn support(
     i: usize,
     station: bool,
     distance: [f32; 2],
+    snow:bool,
 ) {
     let (low_a, low_b) = (a.rise() < BANK_HEIGHT, b.rise() < BANK_HEIGHT);
     if low_a && low_b {
-        return embankment(out, a, b, i, station);
+        return embankment(out, a, b, i, station,snow);
     }
     if !low_a && !low_b {
         return girders(out, a, b, distance);
@@ -399,26 +400,31 @@ fn support(
         low_a,
     );
     if low_a {
-        embankment(out, a, wall, i, station);
+        embankment(out, a, wall, i, station,snow);
         if t < 1. {
             girders(out, wall, b, [cut, distance[1]]);
         }
     } else {
-        embankment(out, wall, b, i, station);
+        embankment(out, wall, b, i, station,snow);
         if t > 0. {
             girders(out, a, wall, [distance[0], cut]);
         }
     }
 }
 
-fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool) {
+fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool, snow:bool) {
     let lengths = glacier_line::distances();
     let distance = [lengths[i] * 4., lengths[i + 1] * 4.];
     let elevated = a.rise() > 0. || b.rise() > 0.;
     if elevated {
         beam(out, a, b, [-1.38, 1.38, -0.38, 0.], [0.128, 0.15, 0.17]);
+        if snow {
+            for (lo,hi) in [(-1.34,-1.12),(-0.88,0.88),(1.12,1.34)] {
+                beam(out,a,b,[lo,hi,0.,0.017],[0.72,0.81,0.87]);
+            }
+        }
         if !(station && glacier_line::raised_platform(glacier_line::path()[i])) {
-            support(out, a, b, i, station, distance);
+            support(out, a, b, i, station, distance,snow);
             face(
                 out,
                 [
@@ -435,6 +441,7 @@ fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bo
             let (lo, hi) = (edge - 0.06, edge + 0.06);
             beam(out, a, b, [lo, hi, -0.38, 0.045], GIRDER);
             beam(out, a, b, [lo, hi, 0.045, 0.068], [0.94, 0.65, 0.26]);
+            if snow {beam(out,a,b,[lo,hi,0.068,0.087],[0.83,0.91,0.95]);}
             if a.rise() == 0. {
                 cap(out, a, [lo, hi, 0., 0.068], GIRDER, false);
             }
@@ -448,6 +455,14 @@ fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bo
         let ink = [timber, timber * 0.74, timber * 0.53];
         let bounds = [-1.3, 1.3, 0., 0.06];
         beam(out, p, q, bounds, ink);
+        if snow && n%7!=3 {
+            // Leave the two bright railheads clear; accumulation is only
+            // on the projecting sleeper shoulders and center ties.
+            let cap_color=if n%5==1{[0.72,0.82,0.88]}else{[0.90,0.95,0.97]};
+            for (lo,hi) in [(-1.29,-1.10),(-0.89,0.89),(1.10,1.29)] {
+                beam(out,p,q,[lo,hi,0.06,0.079],cap_color);
+            }
+        }
         if head {
             cap(out, p, bounds, ink, false);
         }
@@ -467,7 +482,7 @@ fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bo
     }
 }
 
-fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
+fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool,snow:bool) {
     let u = a.up.y;
     if a.rise() < BANK_HEIGHT {
         return;
@@ -516,6 +531,17 @@ fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
         course(0.72, h - 0.64 * u, h - 0.34 * u, STONE);
     } else if h > 0.09 * u {
         course(0.72, -0.25 * u, h - 0.34 * u, STONE);
+    }
+    if snow && h>0.90*u {
+        let top=if h>2.5*u{0.59*u}else{0.26*u};
+        // Four narrow ledges around the original shaft; no coverage over
+        // the road, warning reflector, structural bearing or underpass.
+        let outer=0.57*u;let inner=0.51*u;
+        for (w,e,n,s) in [(x-outer,x+outer,z-outer,z-inner),
+            (x-outer,x+outer,z+inner,z+outer),(x-outer,x-inner,z-inner,z+inner),
+            (x+inner,x+outer,z-inner,z+inner)] {
+            block(out,[w,e,top,top+0.025*u,n,s],[0.84,0.92,0.96]);
+        }
     }
     let half = Vec3::Y.cross(a.across) * 0.56;
     let front = Section {
@@ -601,7 +627,10 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             }
         }
         let first = mesh.solid.positions.len();
-        span(&mut mesh.solid, a, b, i, station);
+        let owner=frame.scenery_map_at(col as u32,row as u32);
+        let local=frame.scenery_grid_origin_at(col as u32,row as u32)+IVec2::new(col,row);
+        let snow=crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
+        span(&mut mesh.solid, a, b, i, station,snow);
         if station && glacier_line::raised_platform(mid) {
             // No diagonal truss across boarding doors. The end pier is
             // integrated into the wall on its original blocked plot.
@@ -616,7 +645,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
                 pier(
                     &mut mesh.solid,
                     a,
-                    glacier_line::road_opening(points[i]).is_some(),
+                    glacier_line::road_opening(points[i]).is_some(),snow,
                 );
             }
         }
@@ -717,13 +746,38 @@ mod tests {
             if pair[0][1] == 133.375 && (106.0..107.0).contains(&pair[0][0]) {
                 let a = section(points, i, start, &grid);
                 let b = section(points, i + 1, start, &grid);
-                span(&mut mesh, a, b, i, true);
+                span(&mut mesh, a, b, i, true,false);
             }
         }
         assert!(!mesh.positions.is_empty());
         for &[x, y, z] in &mesh.positions {
             assert!((0.0..=32.).contains(&x) && (0.0..=24.).contains(&z) && y.is_finite());
         }
+    }
+
+    #[test]
+    fn winter_accumulation_retains_running_rail_head_geometry_and_cold_bank_edges() {
+        let a=cross_section(0.,0.8);
+        let b=cross_section(1.,0.8);
+        let mut clear=SurfaceMeshData::default();
+        let mut snowy=SurfaceMeshData::default();
+        span(&mut clear,a,b,0,false,false);
+        span(&mut snowy,a,b,0,false,true);
+        let bright_heads=|mesh:&SurfaceMeshData| {
+            mesh.positions.iter().zip(&mesh.colors).filter(|(p,c)|{
+                // Only the polished head web at the original running gauge.
+                ((p[2].abs()-1.).abs()<0.08)&&p[1]>0.9&&c[0]>0.50&&c[0]<0.70
+            }).map(|(p,c)|(*p,*c)).collect::<Vec<_>>()
+        };
+        assert!(!bright_heads(&clear).is_empty());
+        assert_eq!(bright_heads(&clear),bright_heads(&snowy));
+        assert!(snowy.positions.len()>clear.positions.len());
+        let mut clear_bank=SurfaceMeshData::default();
+        let mut snow_bank=SurfaceMeshData::default();
+        embankment(&mut clear_bank,a,b,0,false,false);
+        embankment(&mut snow_bank,a,b,0,false,true);
+        assert_eq!(clear_bank.positions,snow_bank.positions);
+        assert_ne!(clear_bank.colors,snow_bank.colors);
     }
 
     #[test]
@@ -737,7 +791,7 @@ mod tests {
                 cross_section(1., end),
                 0,
                 true,
-                [0., 1.],
+                [0., 1.],false,
             );
             assert!(mesh.positions.iter().all(|p| p[2].abs() <= 1.5));
             let [stone, coping, ..] = mesh.positions.as_chunks::<4>().0 else {
@@ -831,7 +885,7 @@ mod tests {
                 .all(|p| p[1] < 10. || p[2].abs() >= 1.3)
         );
         let mut column = SurfaceMeshData::default();
-        pier(&mut column, a, false);
+        pier(&mut column, a, false,false);
         for side in [-1., 1.] {
             assert!(
                 span.positions
@@ -873,7 +927,7 @@ mod tests {
             pier(
                 &mut mesh,
                 at,
-                glacier_line::road_opening(points[i]).is_some(),
+                glacier_line::road_opening(points[i]).is_some(),false,
             );
             // The shaft between the plinth and the capital must have
             // positive height even on the lowest sloping approaches.

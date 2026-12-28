@@ -7354,7 +7354,7 @@ fn render_playfield(
                     canopy.paint(data);
                 }
                 if let Some(track) = &railway {
-                    track.paint_overhead(data, effective_time_of_day);
+                    track.paint_overhead(data,effective_time_of_day,snow);
                 }
                 crossings.overhead(data);
             }

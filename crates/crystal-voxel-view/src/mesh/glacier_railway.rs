@@ -164,6 +164,7 @@ pub(super) fn append(
             continue;
         }
         let siding = owner == "MnR09C01R00";
+        let snow=crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
         let (w, _, n, _) = g.bounds(col, row);
         let (_, e, _, s) = g.bounds(col + 3, row + 2);
         // Render the dead industrial spur independently. The passenger track
@@ -173,7 +174,7 @@ pub(super) fn append(
                 &mut mesh.solid,
                 [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
                 [0., 1., 0.],
-                [0.24, 0.28, 0.31, 1.],
+                if snow {[0.73,0.82,0.87,1.]} else {[0.24,0.28,0.31,1.]},
             );
         } else {
             for x in 0..4 {
@@ -185,7 +186,7 @@ pub(super) fn append(
                     [west, east, n, s],
                     kind == Track::Crossing,
                     seed,
-                    [0.32, 0.26, 0.21],
+                    [0.32, 0.26, 0.21],snow,
                 );
             }
         }

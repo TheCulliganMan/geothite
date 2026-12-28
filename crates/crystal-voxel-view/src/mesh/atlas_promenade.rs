@@ -85,6 +85,8 @@ pub(super) fn append(
             u: grid.tile_width,
             v: grid.tile_height,
         };
+        let snow=crate::minnesota::frame_snow_cover(frame,map,[2.*x as f32,2.*z as f32])>=0.5;
+        let first=mesh.solid.positions.len();
         if map != "MnGrandMarais" {
             fishing::append(&panel, &mut mesh.solid, x, index + 1 == parcels.len());
             if index == 0 {
@@ -93,8 +95,9 @@ pub(super) fn append(
         } else if z == 28 {
             panel.boardwalk(&mut mesh.solid, x);
         } else {
-            panel.green(&mut mesh.solid, x, z);
+            panel.green(&mut mesh.solid,x,z,snow);
         }
+        if snow {panel.snow_top(&mut mesh.solid,first);}
     }
 }
 
@@ -221,12 +224,27 @@ impl Panel {
         }
     }
 
-    fn green(&self, surface: &mut SurfaceMeshData, x: i32, z: i32) {
+    // Coast decking, rail caps, bench seats and the dry upper faces of
+    // the surveyed pier rocks carry powder. Keep faces under the water,
+    // vertical timber grain, metal hardware and real lamp glow intact.
+    fn snow_top(&self,surface:&mut SurfaceMeshData,first:usize) {
+        for i in first..surface.positions.len() {
+            let p=surface.positions[i];
+            if p[1]<self.base-0.005*self.v||surface.normals[i][1]<0.72
+                ||surface.uvs[i]!=ATLAS_PAINT_UV{continue}
+            let grain=((p[0]/self.u*0.38+p[2]/self.v*0.63).sin()+1.)*0.5;
+            let cover=[0.82+grain*0.065,0.89+grain*0.04,0.93+grain*0.025];
+            for c in 0..3{surface.colors[i][c]=surface.colors[i][c]*0.20+cover[c]*0.80;}
+        }
+    }
+
+    fn green(&self, surface: &mut SurfaceMeshData, x: i32, z: i32,snow:bool) {
         // Shared world coordinates give adjacent lawns the same edge tint.
         let corners = [[0., 0.], [0., 4.], [4., 4.], [4., 0.]];
         let tones = corners.map(|[a, b]| {
             let t = ((x as f32 * 2. + a) * 0.34 + (z as f32 * 2. + b) * 0.59).sin();
-            [0.205 + t * 0.013, 0.38 + t * 0.019, 0.159 + t * 0.01, 1.]
+            if snow {[0.78+t*0.016,0.87+t*0.015,0.91+t*0.012,1.]}
+            else {[0.205 + t * 0.013, 0.38 + t * 0.019, 0.159 + t * 0.01, 1.]}
         });
         super::append_quad_colors(
             surface,
@@ -252,7 +270,7 @@ impl Panel {
             );
         }
         // Low wildflowers hug the outside corners of the sea wall.
-        if matches!(
+        if !snow && matches!(
             (x, z),
             (6, 20) | (18, 24) | (22, 24) | (20, 26) | (26, 30) | (30, 30)
         ) {
@@ -275,6 +293,22 @@ mod tests {
     use super::*;
     use crate::mesh::tests as fixture;
     use bevy::prelude::{IVec2, UVec2};
+
+    #[test]
+    fn pier_powder_is_only_on_upper_authored_surfaces_and_does_not_change_support() {
+        let panel=Panel{west:0.,north:0.,base:0.,u:8.,v:8.};
+        let mut surface=SurfaceMeshData::default();
+        panel.timber(&mut surface,[0.,1.,0.,0.12,0.,1.],[0.36,0.2,0.11]);
+        panel.timber(&mut surface,[0.,1.,-0.8,-0.5,0.,1.],[0.36,0.2,0.11]);
+        let positions=surface.positions.clone();
+        let before=surface.colors.clone();
+        panel.snow_top(&mut surface,0);
+        assert_eq!(surface.positions,positions);
+        for (i,p) in positions.iter().enumerate(){
+            if p[1]>=0.&&surface.normals[i][1]>=0.72{assert_ne!(surface.colors[i],before[i]);}
+            else {assert_eq!(surface.colors[i],before[i]);}
+        }
+    }
 
     // Actual hosted shore, movement squares x=14..33 and y=24..31. The
     // lighthouse sits above the unmodified landing at (15, 29).
