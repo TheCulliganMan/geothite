@@ -3,13 +3,13 @@
 
 use super::super::super::{
     BEAM, BERRY, BRASS, CEDAR, EAVE, GOLD, IVORY, LIGHT, LINE, LIT, PINE, PORCH, SLATE, STONE,
-    Sprite, TRIM, WALL,
+    Sprite, TRIM, WALL, SNOW, ICE,
 };
 
 impl Sprite {
     pub(super) fn ranger_gate(&mut self, east: bool) {
-        // The west end of Route 14 is still in the green part of the thaw.
-        self.snow = false;
+        // Ground weather is authored by this actual map/time, not by
+        // entrance orientation. Both gatehouses take real winter snow.
         let gable = if east { 71 } else { 24 };
         let office = 95 - gable;
         self.depth = WALL;
@@ -56,9 +56,10 @@ impl Sprite {
                 _ => PINE[2],
             };
             self.rect(x, 48 + rise, 1, 9 - rise, copper);
-            self.dot(x, 48 + rise, PINE[4]);
+            self.dot(x,48+rise,if self.snow{SNOW}else{PINE[4]});
+            if self.snow {self.rect(x,49+rise,1,(5-rise).max(1),if seam==0{ICE}else{SNOW});}
         }
-        self.courses(office - 22, 57, 45, &[LINE, PINE[4], PINE[1], LINE]);
+        self.courses(office-22,57,45,if self.snow{&[LINE,SNOW,ICE,LINE]}else{&[LINE,PINE[4],PINE[1],LINE]});
         for dx in [-17, -8, 0, 8, 17] {
             self.courses(gable + dx - 2, 43, 5, &[LINE, CEDAR[4], CEDAR[2], BEAM, LINE]);
             self.dot(gable + dx, 45, CEDAR[1]);

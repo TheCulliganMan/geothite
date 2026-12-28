@@ -28,6 +28,7 @@ pub(super) fn append(
     };
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
+    let winter=crate::minnesota::snow_at(mesh.snow_ground,"MnGrandMarais",address.map(|q|q as f32*2.))>=0.5;
     let bottom = site.top + site.height;
     let (west, _, _, south) = grid.bounds(site.left, bottom - 1);
     let mut house = Structure {
@@ -37,7 +38,7 @@ pub(super) fn append(
         south,
     };
     if site.style == Lighthouse {
-        if !harbor_light(&mut house, site, paintings) {
+        if !harbor_light(&mut house, site, paintings, winter) {
             lighthouse(&mut house, site, paintings);
         }
     } else if !waterfront(&mut house, site, paintings) {
@@ -113,8 +114,10 @@ fn sculpted_light(
     d: [f32; 2],
     base: f32,
     height: f32,
+    winter: bool,
 ) {
-    let (u, v) = (pier.grid.tile_width, pier.grid.tile_height);
+    let (u,v)=(pier.grid.tile_width,pier.grid.tile_height);
+    let first=pier.surface.positions.len();let first_tri=pier.surface.indices.len();
     light_asset(split).append_fitted(
         pier.surface,
         [
@@ -126,6 +129,25 @@ fn sculpted_light(
         base * v,
         height * v,
     );
+    if winter {
+        // Only true roof material from these two audited Blender sculptures
+        // owns powder. Raised 0.055 source-unit shell above upper metal
+        // facets; exclude all original glass, brass, masonry and optics.
+        let low=(base+height*0.78)*v;
+        let high=(base+height*0.982)*v;
+        let tris=pier.surface.indices[first_tri..].chunks_exact(3).filter_map(|t| {
+            let a:[usize;3]=[t[0] as usize,t[1] as usize,t[2] as usize];
+            a.iter().all(|&i|{
+                let [r,g,b,_]=pier.surface.colors[i];let p=pier.surface.positions[i];let n=pier.surface.normals[i];
+                i>=first&&p[1]>=low&&p[1]<=high&&n[1]>0.23&&if split{r<0.22&&g<0.24&&b<0.25}else{r>0.40&&g<0.20&&b<0.20}
+            }).then_some(a)
+        }).collect::<Vec<_>>();
+        for t in tris {let from=pier.surface.positions.len() as u32;for i in t {
+            let [x,y,z]=pier.surface.positions[i];let n=pier.surface.normals[i];
+            pier.surface.positions.push([x,y+v*0.055,z]);pier.surface.normals.push(n);
+            let shade=0.83+n[1]*0.14;pier.surface.colors.push([shade*0.95,shade*0.98,shade,1.]);pier.surface.uvs.push([0.;2]);
+        }pier.surface.indices.extend([from,from+1,from+2]);}
+    }
 }
 fn coastal_motion(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Facade, split: bool) {
     use crate::hatchery_swimmers::{self, Mode};
@@ -176,6 +198,7 @@ pub(super) fn split_rock(
     site: Facade,
     paintings: &mut northstar::Paintings,
 ) {
+    let winter=crate::minnesota::snow_at(mesh.snow_ground,"MnR11C00R02",[102.,6.])>=0.5;
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
     let bottom = site.top + site.height;
@@ -187,7 +210,7 @@ pub(super) fn split_rock(
         south,
     };
     let x = site.door as f32 + 1.;
-    sculpted_light(&mut pier, true, x, [0.22, 5.42], 0.14, 12.2);
+    sculpted_light(&mut pier, true, x, [0.22, 5.42], 0.14, 12.2,winter);
     // Low stone approach stays underneath the real threshold; no
     // additional collision, building or relocation of the lighthouse door.
     pier.block([x - 1.04, x + 1.04], [0., 0.14], [0.02, 0.78], STONE);
@@ -222,13 +245,14 @@ fn harbor_light(
     pier: &mut Structure<'_>,
     site: Facade,
     paintings: &mut northstar::Paintings,
+    winter:bool,
 ) -> bool {
     use std::f32::consts::FRAC_PI_2;
 
     // The red door is centred in the tower. Its granite steps project
     // 1.495 model units toward the compass. The base meets the stone cap.
     let x = site.door as f32 + 1.;
-    sculpted_light(pier, false, x, [2.05, 7.25], 1.235, 10.7);
+    sculpted_light(pier, false, x, [2.05, 7.25], 1.235, 10.7,winter);
     breakwater(pier);
     compass(pier, x);
     for d in [3.9, 6.91] {

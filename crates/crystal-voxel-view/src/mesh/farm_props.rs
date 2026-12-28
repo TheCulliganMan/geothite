@@ -1,4 +1,6 @@
 use super::*;
+#[path="winter_landmarks.rs"]
+mod winter_landmarks;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
@@ -268,6 +270,7 @@ pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cel
     append_watertower(mesh,frame,cells,g,claimed,reserved,&by_map);
     append_pontoons(mesh,frame,cells,g,claimed,reserved);
     append_winona_retaining(mesh,frame,cells,g,claimed,reserved);
+    winter_landmarks::append(mesh,frame,cells,g,claimed,reserved,&by_map);
 }
 
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {

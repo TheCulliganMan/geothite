@@ -34,7 +34,7 @@ impl Sprite {
                 left + u,
                 top,
                 1,
-                &[LINE, PINE[4], PINE[2], PINE[1], CEDAR[3], LINE],
+                if self.snow {&[LINE,SNOW,ICE,PINE[1],CEDAR[3],LINE]}else{&[LINE,PINE[4],PINE[2],PINE[1],CEDAR[3],LINE]},
             );
         }
         self.lantern(if east { 60 } else { 3 }, 35);
