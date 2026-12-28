@@ -2289,6 +2289,35 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn inverveil_original_thin_refraction_strata_and_dark_inverse_diamond() {
+        let selected: Vec<_> = MIRAGES.parts.iter().filter(|p| p.species == "inverveil").collect();
+        assert_eq!(selected.len(), 40);
+        let face = selected.iter().find(|p| p.name == "two-level reflected spectral diamond").unwrap();
+        assert!(face.positions.iter().zip(&face.pigments)
+            .filter(|(v, w)| v[2] < 0. && v[1] < 79. && w[2] > 0.65).count() > 200,
+            "original rear lower half is a dark optical diamond");
+        assert!(face.positions.iter().filter(|v| v[2] > 14.5 && v[0].abs() < 15. && (70. ..86.).contains(&v[1])).count() > 20,
+            "actual reflective facial surface reaches the existing animated glyphs");
+        for (prefix, rings, expected, max_depth) in [
+            ("long stepped reflected light plane", 21, 6, 6.0_f32),
+            ("dark underside of reflected plane", 19, 6, 4.2),
+            ("lower current arm", 21, 2, 6.0),
+            ("lower curled current wrist", 21, 2, 4.0),
+        ] {
+            let sheets: Vec<_> = selected.iter().filter(|p| p.name.starts_with(prefix)).collect();
+            assert_eq!(sheets.len(), expected);
+            for sheet in sheets {
+                let mut depths: Vec<f32> = sheet.positions[1..sheet.positions.len()-1].chunks_exact(rings)
+                    .map(|ring| ring.iter().map(|v| v[2]).fold(f32::NEG_INFINITY, f32::max)
+                        - ring.iter().map(|v| v[2]).fold(f32::INFINITY, f32::min)).collect();
+                depths.sort_by(f32::total_cmp);
+                assert!(depths[depths.len()/2] < max_depth, "{} must read as a thin optical sheet", sheet.name);
+            }
+        }
+    }
+
     #[test]
     fn cidermaw_original_distinct_raised_foaming_cheeks() {
         let selected: Vec<_> = APPLES.parts.iter().filter(|p| p.species == "cidermaw").collect();

@@ -95,10 +95,17 @@ def mirage(s,upper):
  # The narrow body below remains distinct in silhouette. A lozenge
  # cross section produces faceted yet organic planes on both faces.
  def reflect(t,a):
-  f=sin(a);x=cos(a);w=(max(0,1-abs(2*t-1))**(.67 if upper else .82));r=35 if upper else 24
+  f=sin(a);x=cos(a);w=(max(0,1-abs(2*t-1))**(.93 if upper else .82));r=35 if upper else 24
   # Flatten front/back surfaces, pronounced pointed bottom/crest.
   zz=16.5*math.copysign(abs(f)**.48,f)*sin(pi*t)**.5
-  if upper: zz*=.78
+  if upper:
+   zz*=.78
+   # A pointed optical lozenge with a recessed central rim. Fill the
+   # former physical gap under the projected glyphs using the actual
+   # reflective plane; the gaze owners and existing glints do not move.
+   if f>0:
+    px0=w*r*math.copysign(abs(x)**.78,x)
+    zz+=4.0*max(0,1-abs(px0)/31)**.55*max(0,1-abs(t-.47)/.43)*f**.65
   yy=56+43*t+w*(7*abs(x)+4*x)
   if upper: yy=56+51*t+w*(5*abs(x)**3)
   px=w*r*math.copysign(abs(x)**.78,x)
@@ -112,6 +119,18 @@ def mirage(s,upper):
   c=mix(AMBER,VIOLET,stripe);c=mix(c,WHITE,.75*shine)
   # subtle dark rim conveys refracted outline, not a separate mask.
   c=mix(c,VIOLET,.23*max(0,(abs(x)-.68)*3))
+  if upper:
+   # The original reflected diamond has a sharply readable chevron
+   # across both faces. Dark edge bands outline the pale upper cap,
+   # and a fine icy highlight tracks the real peaked optical geometry.
+   edge=max(0,1-18*abs(t-(.28+.21*abs(x))))
+   rim=max(0,(abs(x)-.68)/.32)
+   ridge=max(0,1-20*abs(t-(.69+.15*abs(x))))
+   # The packed rear has a dark triangular lower half rather than a
+   # small wavy horizontal stripe. Both optical faces must own it.
+   lower=max(0,min(1,(.48+.18*abs(x)-t)*11))
+   c=mix(c,VIOLET,max(.68*edge+.52*rim*(1-edge),lower*(.82 if f<0 else .60)))
+   c=mix(c,WHITE,.67*ridge*(1-lower))
   if not upper:
    fold=1 if t<.43+.22*x else 0
    c=mix(AMBER,VIOLET,.80*fold+.12*(1-fold)*abs(x)**4)
@@ -146,8 +165,22 @@ def mirage(s,upper):
   U.normalize();W=axis.cross(U).normalized();B=Vector(bend);B-=axis*B.dot(axis)
   def f(t,a):
    u=cos(a);v=sin(a);q=sin(pi*t)**.64
+   # Reflected strata are thin broad angular optical blades, not six
+   # inflated lips. Preserve the native endpoint and the existing
+   # crest ownership. Real sheet depth is thinner on adult strata.
+   strata=upper and ('reflected light plane' in name or 'underside of reflected plane' in name)
+   thick=depth*(.46 if strata else 1)
+   depth_wave=q*math.copysign(abs(v)**.52,v)
    p=base.lerp(tip,t)+B*q+U*u*width*q*(1-.18*t)+W*depth*q*math.copysign(abs(v)**.52,v)
+   # Preserve projected front profile and all native head anchor bounds;
+   # compress only the real front/rear cross-section of the sheet.
+   if strata:p.z+=W.z*(thick-depth)*depth_wave
    crest=max(0,1-abs(u)*4);c=mix(color,WHITE,.22*crest*max(0,v));c=mix(c,VIOLET,.22*abs(u)**5)
+   if strata and color==AMBER:
+    rim=max(0,1-abs(abs(u)-.76)*5)
+    c=mix(c,WHITE,.52*rim)
+   if strata and color==VIOLET:
+    c=mix(c,INK,.40*max(0,-v))
    return tuple(p),c
   return loft(s,name,j,f,n,m,True)
  # Adult lift-fins are curved, flattened currents, not spherical
@@ -160,12 +193,20 @@ def mirage(s,upper):
   def f(t,a):
    x,y,z,r,d=sample(t);P=Vector((x,y,z));axis=Vector(sample(min(1,t+.001))[:3])-Vector(sample(max(0,t-.001))[:3]);axis.normalize()
    U=axis.cross(Vector((0,0,1))).normalized();W=U.cross(axis).normalized()
+   # The lower currents are broad flattened curling sheets. Do not
+   # compress the true creature keel or its actual small eyes.
+   lower_current=name.startswith(('lower current arm','lower curled current wrist'))
+   d*=.48 if lower_current else 1
+   r*=.73 if lower_current else 1
    q=P if t in (0,1) else P+U*(max(.001,r)*cos(a))+W*(max(.001,d)*sin(a))
    # Strong pale directional outer rim with dark underfold across the
    # swept cloth-like surface; fronts/rears both describe the real curl.
    ridge=max(0,1-abs(abs(cos(a))-.83)*4)
    w=mix(VIOLET,AMBER,.025+.56*max(0,(q.y-y)/max(1,r))+.14*ridge)
    w=mix(w,WHITE,.48*ridge*max(0,(q.y-y)/max(1,r)))
+   if lower_current:
+    upper_edge=max(0,(q.y-y)/max(1,r))
+    w=mix(w,WHITE,.42*max(0,(upper_edge-.25)/.75)*ridge)
    return tuple(q),w
   return loft(s,name,j,f,n,m,True)
  if upper:
@@ -192,9 +233,9 @@ def mirage(s,upper):
    ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,16.0),((3.6,10.6,1.7) if upper else (5.9,9,2.0)),VIOLET,sign*40 if upper else sign*24,True,False,n=20,m=24)
    ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,17.5),((1.3,6.5,.45) if upper else (4.0,6.5,1.1)),AMBER if upper else VIOLET,sign*40 if upper else sign*24,False,False,n=14,m=18)
    ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,18.45),(.45,.85,.3) if upper else (.7,1.4,.5),AMBER,sign*24,False,False,n=10,m=14)
-   ell(s,'moving eye edge '+lr,'edge_0',(sign*10,83,17.0),(5,1.1,1.1),VIOLET,sign*30,False,False,n=12,m=16)
+   ell(s,'moving eye edge '+lr,'edge_0',(sign*7,83,17.0),(2.1,.9,.75),VIOLET,sign*40,False,False,n=12,m=16)
   if upper:
-   ell(s,'angled spectral brow '+lr,'brow_'+lr,(sign*11,84,13),(8,2,4),VIOLET,sign*24,False,False,n=12,m=18)
+   ell(s,'angled spectral brow '+lr,'brow_'+lr,(sign*11,84,13),(5.2,1.7,3.0),VIOLET,sign*24,False,False,n=12,m=18)
   # Native reflective strata: younger one narrow pair, upper three
   # true alternating pairs of broad white/dark rays.
   for i in range(3 if upper else 1):
