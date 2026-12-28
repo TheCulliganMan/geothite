@@ -103,6 +103,43 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Front and rear orthographic ray against actual source triangles.
+    // A raised colored blob cannot satisfy the recessed louver test.
+    fn depth(part:&Part,x:f32,y:f32,direction:f32)->f32 {
+        part.indices.chunks_exact(3).filter_map(|tri| {
+            let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|part.positions[i as usize]);
+            let det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+            if det.abs()<1e-8{return None;}
+            let u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/det;
+            let v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/det;
+            (u>=0.0 && v>=0.0 && u+v<=1.0).then_some(direction*(u*a[2]+v*b[2]+(1.0-u-v)*c[2]))
+        }).fold(f32::NEG_INFINITY,f32::max)
+    }
+    #[test]
+    fn mesablast_three_recessed_hot_slots_each_side_and_four_rear_exhausts() {
+        let parts=ART.parts.iter().filter(|p|p.species=="mesablast").collect::<Vec<_>>();
+        assert_eq!(parts.len(),46);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16_262);
+        assert_eq!(parts.iter().filter(|p|p.name=="rear heat exhaust cooling louver").count(),4);
+        assert_eq!(parts.iter().filter(|p|p.name=="armored rear firebox recessed surround").count(),1);
+        for (joint,side) in [("left",-1.0_f32),("right",1.0_f32)] {
+            let shell=parts.iter().find(|p|p.name=="heavy articulated ore shoulder"&&p.joint==joint).unwrap();
+            let hot=parts.iter().filter(|p|p.name=="recessed shoulder furnace louver"&&p.joint==joint).collect::<Vec<_>>();
+            assert_eq!(hot.len(),6);
+            for direction in [-1.0_f32,1.0] {
+                let rim=shell.positions.iter().map(|p|p[2]*direction).fold(f32::NEG_INFINITY,f32::max);
+                assert!(rim>24.0);
+                for slot in [-1.0_f32,0.0,1.0] {
+                    let x=side*40.4+slot*5.4;
+                    let floor=depth(shell,x,53.0,direction);
+                    let bar=hot.iter().map(|p|depth(p,x,53.0,direction)).fold(f32::NEG_INFINITY,f32::max);
+                    assert!((16.0..17.0).contains(&floor));
+                    assert!((17.5..18.5).contains(&bar));
+                    assert!(bar>floor+1.0 && rim-bar>5.0);
+                }
+            }
+        }
+    }
     #[test]
     fn original_mining_starters_distinct_ore_crown_heart_and_hollow_furnace() {
         for (i, species) in ["cindore", "pelletor", "mesablast"].into_iter().enumerate() {

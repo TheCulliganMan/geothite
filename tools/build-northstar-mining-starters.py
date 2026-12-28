@@ -99,6 +99,48 @@ def rock(species,name,joint,c,rr,phase,hot=0,rows=14,sides=18,box=.65):
   return(c[0]+x,c[1]+y,c[2]+z),pigment(.06*spec+.31*fire, .98*fire,.94*(1-fire)*(.89+spec*.11))
  mesh_part(species,name,joint,rows,sides,sample,0)
 
+# Adult only: front and rear recessed actual furnace sockets in each
+# articulated shoulder, continuous closed surface from back bore floor
+# through the forged rim and sidewall into the front bore floor.
+def shoulder_firebox(species,side,arm):
+ profile=[(0,-16.5),(.50,-16.5),(.56,-18),(.60,-23),(.76,-24),(.90,-21),(1,-10),(1,10),(.90,21),(.76,24),(.60,23),(.56,18),(.50,16.5),(0,16.5)]
+ def box(t,a):
+  q=t*(len(profile)-1);i=min(len(profile)-2,int(q));f=q-i
+  r,z=[profile[i][k]*(1-f)+profile[i+1][k]*f for k in (0,1)]
+  u,v=math.cos(a),math.sin(a);x=21*r*math.copysign(abs(u)**.65,u);y=23*r*math.copysign(abs(v)**.68,v)
+  x+=side*(2.2*r*v+6.4*clamp((abs(z)-12)*.17)*(1-r*r));y+=3.8*clamp((abs(z)-12)*.17)*(1-r*r);z+=2.1*r*v
+  inside=clamp((.64-r)*9)*clamp((abs(z)-11)*.5)
+  rim=clamp((r-.58)*4)*clamp((.98-r)*8)*clamp((v+.5)*1.65)
+  return(side*34+x,49+y,z),pigment(.25*rim,0,.93*(1-inside)*(.9+.10*rim))
+ mesh_part(species,'heavy articulated ore shoulder',arm,54,40,box,0)
+ for face in (-1,1):
+  for slot in (-1,0,1):
+   # Separate dimensional red hot slots, anchored in the recessed
+   # black firebox floor, not floating orange blobs or baked decals.
+   def louver(t,a,face=face,slot=slot):
+    r=wave(t)**.45;u,v=math.cos(a),math.sin(a)
+    x=side*40.4+slot*5.4+1.8*r*math.copysign(abs(u)**.62,u)
+    y=53-6+12*t
+    z=face*17.25+.75*r*v
+    return(x,y,z),pigment(.08*clamp(v+.35),.96,0)
+   mesh_part(species,'recessed shoulder furnace louver',arm,12,14,louver,0)
+def rear_firebox(species):
+ # Closed rear inset with four horizontal slots, actual larger forged
+ # rectangular surround from the approved rear portrait.
+ profile=[(0,-23),(.72,-23),(1,-28),(1,-35),(.82,-38),(.69,-38),(.58,-33),(0,-33)]
+ def shell(t,a):
+  q=t*(len(profile)-1);i=min(len(profile)-2,int(q));f=q-i
+  r,z=[profile[i][k]*(1-f)+profile[i+1][k]*f for k in (0,1)]
+  u,v=math.cos(a),math.sin(a);x=18*r*math.copysign(abs(u)**.48,u);y=24*r*math.copysign(abs(v)**.43,v)
+  inside=clamp((.69-r)*8)*clamp((-z-30)*.5);rim=clamp((r-.65)*4)*clamp((.98-r)*8)*clamp((v+.6)*1.6)
+  return(x,39+y,z),pigment(.22*rim,0,.96*(1-inside)*(.93+.07*rim))
+ mesh_part(species,'armored rear firebox recessed surround','body',28,32,shell,0)
+ for y in (27,35,43,51):
+  def slot(t,a,y=y):
+   rad=wave(t)**.43;u,v=math.cos(a),math.sin(a)
+   return(-8.5+17*t,y+2.2*rad*math.copysign(abs(u)**.61,u),-33.75+.75*rad*v),pigment(.08*clamp(v+.4),.97,0)
+  mesh_part(species,'rear heat exhaust cooling louver','body',14,16,slot,0)
+
 for stage,species in enumerate(('cindore','pelletor','mesablast')):
  w=(24,33,34)[stage]
  # Ore starts as a squatting charcoal chunk, grows to a broad ore pellet
@@ -149,15 +191,14 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
    rock(species,'inset heat resistant hearth grille','body',(x,28,35),(1.2,8,1.4),.2,0,8,10,.4)
   for s in (-1,1):
    rock(species,'armored rear firebox corner buttress','body',(s*23,46,-20),(9,21,10),s,.12,18,20,.4)
-  for y in (31,40,49):
-   oval(species,'rear heat exhaust cooling louver','body',(0,y,-32),(15,2.5,4),lambda t,u,v:pigment(.04,.95,.05),12,22)
+  rear_firebox(species)
  for s in (-1,1):
   arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
-  rock(species,'heavy articulated ore shoulder',arm,(s*w,45 if stage<2 else 49,0),(14+7*(stage==2),17+3*stage,17+4*stage),s,.14,20,26,.52)
+  if stage==2:shoulder_firebox(species,s,arm)
+  else:rock(species,'heavy articulated ore shoulder',arm,(s*w,45,0),(14,17+3*stage,17+4*stage),s,.14,20,26,.52)
   rock(species,'faceted articulated ore fist',tip,(s*(w+10),25+2*stage,8),(14+6*(stage==2),13+3*stage,14+3*stage),s+2,.12,18,24,.46)
   rock(species,'weight bearing armored mining foot',foot,(s*(23 if stage<2 else 20),10,8),(17,10,20),s+3,.06,18,24,.4)
   if stage==2:
-   oval(species,'red embedded shoulder furnace indicator',arm,(s*35,53,24),(9,10,4),lambda t,u,v:pigment(.12,.98,.08),16,20)
    for i in (-1,0,1):
     rock(species,'separate armored fist knuckle',tip,(s*44+i*8,25,24),(4,7,5),i,.04,10,12,.5)
     rock(species,'steel boot toe plate',foot,(s*20+i*8,8,23),(4,6,5),i,.03,10,12,.4)
@@ -165,3 +206,12 @@ scene['source']='Original Northstar ore starters: Cindore splitting cinder, Pell
 (out/'mining-starters.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'mining-starters.blend').resolve()),compress=True)
 for s in ('cindore','pelletor','mesablast'):print(s,sum(len(p['positions'])for p in parts if p['species']==s))
+
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
+scene.render.resolution_x=900;scene.render.resolution_y=820;scene.render.resolution_percentage=100;scene.world.color=(.24,.24,.24);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.25
+for ob in coll.objects:ob.hide_render=ob.get('native_species')!='mesablast'
+for loc,power,size in [((-3,-4,4),420,3),((4,-2,3),180,4),((1,4,4),260,3)]:
+ bpy.ops.object.light_add(type='AREA',location=loc);o=bpy.context.object;o.data.energy=power;o.data.shape='DISK';o.data.size=size;o.rotation_euler=(Vector((0,0,.5))-o.location).to_track_quat('-Z','Y').to_euler()
+bpy.ops.object.camera_add();cam=bpy.context.object;cam.data.type='ORTHO';cam.data.ortho_scale=1.8;scene.camera=cam
+for name,loc in [('front',(1.7,-4.5,1.6)),('rear',(-1.7,4.5,1.6)),('side',(4.6,0,1.5))]:
+ cam.location=loc;cam.rotation_euler=(Vector((0,0,.47))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str((out/('mesablast-'+name+'.png')).resolve());bpy.ops.render.render(write_still=True)
