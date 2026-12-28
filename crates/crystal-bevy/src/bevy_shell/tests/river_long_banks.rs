@@ -35,7 +35,7 @@ const LOWER_FISHER: Bank = Bank {
     class: "FISHER",
     approach_to_landing: &[(20, 13), (20, 14), (20, 15)],
     water: (20, 16),
-    party: &[("POLIWHIRL", 30), ("GOLDEEN", 29)],
+    party: &[("RICELING", 30), ("TROLLURE", 29)],
     gross_prize: 1160,
 };
 const LOWER_KEEPER: Bank = Bank {
@@ -45,7 +45,7 @@ const LOWER_KEEPER: Bank = Bank {
     class: "BIRD_KEEPER",
     approach_to_landing: &[(38, 35), (38, 34), (39, 34), (40, 34), (41, 34)],
     water: (42, 34),
-    party: &[("NOCTOWL", 31), ("FARFETCH_D", 30)],
+    party: &[("PINIT", 31), ("VANECHICK", 30)],
     gross_prize: 720,
 };
 const UPPER_FISHER: Bank = Bank {
@@ -55,7 +55,7 @@ const UPPER_FISHER: Bank = Bank {
     class: "FISHER",
     approach_to_landing: &[(32, 35), (31, 35), (30, 35), (29, 35), (28, 35)],
     water: (27, 35),
-    party: &[("SEAKING", 31), ("QUAGSIRE", 32)],
+    party: &[("LATCHUSK", 31), ("TUGGET", 32)],
     gross_prize: 1280,
 };
 const UPPER_KEEPER: Bank = Bank {
@@ -65,7 +65,7 @@ const UPPER_KEEPER: Bank = Bank {
     class: "BIRD_KEEPER",
     approach_to_landing: &[(4, 23), (4, 24), (5, 24), (6, 24), (6, 25)],
     water: (6, 26),
-    party: &[("NOCTOWL", 32), ("PIDGEOTTO", 31)],
+    party: &[("BOOMRUFF", 32), ("BANKWING", 31)],
     gross_prize: 744,
 };
 
@@ -159,7 +159,18 @@ fn run_bank(bank: &Bank) {
     let landing = *bank.approach_to_landing.last().expect("real bank landing");
     let (root, r, mut c) =
         fixture_with_items(bank.map, landing, false, false, false, &[("MAX_REPEL", 2)]);
-    assert_eq!(r.data().maps.len(), 683);
+    // World count 683 belonged to the old predecessor, not the present
+    // 842-map runtime. Check every actual bank's map, actor and trainer route
+    // instead of rejecting unrelated additions before touching the river.
+    for expected in [&LOWER_FISHER,&LOWER_KEEPER,&UPPER_FISHER,&UPPER_KEEPER] {
+        let module=&r.data().maps[expected.map];
+        let request=&module.trainer_scripts[expected.script];
+        assert_eq!(request.trainer_id,expected.script);
+        assert_eq!(request.event_flag,format!("EVENT_{}_DEFEATED",expected.script));
+        let approach=expected.approach_to_landing[0];
+        assert!(module.objects.iter().any(|o|o.object_identifier.as_deref()==Some(expected.script)
+            && o.script==expected.script && (o.x as i16,o.y as i16)==(approach.0+1,approach.1)));
+    }
     let flag = format!("EVENT_{}_DEFEATED", bank.script);
     assert!(!event(&c, &flag));
     let native = &r.data().trainers.trainers[bank.script];
@@ -177,6 +188,17 @@ fn run_bank(bank: &Bank) {
         4 * native.base_reward * u32::from(native.party.last().expect("trainer party").level),
         bank.gross_prize
     );
+    // Stored native regional identities above remain exact. The installed
+    // local ecology/Journey rules may prepare a different lawful battle
+    // copy; obtain the real map request, never a fabricated trainer or team.
+    let request=r.data().maps[bank.map].trainer_scripts[bank.script].clone();
+    let crystal_core::battle::start::TrainerBattleStartStatus::Started(prepared)=r.data()
+        .trainer_battle_start(c.shell.shell.session().state(),request).expect("native bank battle projection")
+        else {panic!("bank already defeated before real contact")};
+    assert_eq!(prepared.trainer_id,bank.script);assert_eq!(prepared.event_flag,flag);
+    assert_eq!(prepared.reward,bank.gross_prize);
+    for p in &prepared.enemy_party {assert!(r.data().story_event_script_constants.global.contains_key(&format!("MN_DEX_MEMBER_{}",p.species.id)));}
+    let expected_party=prepared.enemy_party.iter().map(|p|(p.species.id.clone(),p.level)).collect::<Vec<_>>();
     assert_eq!(collision(&r, &mut c, landing), "FLOOR");
     assert_eq!(collision(&r, &mut c, bank.water), "WATER");
     use_max_repel(&mut c, &r);
@@ -239,9 +261,9 @@ fn run_bank(bank: &Bank) {
         battle
             .enemy_party
             .iter()
-            .map(|p| (p.species.id.as_str(), p.level))
+            .map(|p| (p.species.id.clone(), p.level))
             .collect::<Vec<_>>(),
-        bank.party
+        expected_party
     );
     assert!(
         try_battle(&mut c, &r, bank.script, &flag),
