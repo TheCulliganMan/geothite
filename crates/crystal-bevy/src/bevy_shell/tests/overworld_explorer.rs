@@ -2134,3 +2134,50 @@ fn twin_cities_native_plowed_streets_accumulate_snow_only_near_real_curbs() -> R
     }
     Ok(())
 }
+
+/// The largest original repeated snow meadow glyph receives coherent floor
+/// drift phases across real native towns; tall-grass and road roles retain
+/// their original renderer and the source atlas/collision stay unmodified.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_snow_meadow_drift_keeps_original_floor_and_encounter_roles() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    // Each geographic material is checked using a real landmark where the
+    // verified prior actual Guide showed a high-frequency legacy snow floor.
+    let examples=[("MnStCloud",[[236,247,254],[249,253,255],[219,234,245],[199,222,239]]),
+        ("MnBrainerd",[[236,247,254],[248,252,255],[212,232,244],[184,210,231]]),
+        ("MnDuluth",[[236,247,254],[245,251,254],[211,230,241],[177,201,221]]),
+        ("MnMankato",[[236,247,254],[251,253,252],[220,232,237],[195,210,219]])];
+    for (name,colors) in examples {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let bank=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native lawn recipe")?;
+        ensure!(layout.get(32..48)==Some(&[5;16]) && bank.palette_map[5]&7==2,"original neutral meadow donor {name}");
+        let mut floor=Vec::new();let mut grass=Vec::new();let mut roads=Vec::new();
+        for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let glyph=layout[block as usize*16+y%4*4+x%4];
+            let role=bank.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();
+            let pos=(x as u32*8,y as u32*8);
+            match (glyph,role){(5,"FLOOR")=>floor.push(pos),(5,"TALL_GRASS")=>grass.push(pos),(6,"FLOOR")=>roads.push(pos),_=>{}}
+        }}
+        ensure!(floor.len()>300 && !roads.is_empty(),"actual meadow and native walking path {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for (phase,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let tint=|c:[u8;3]|if hour==12 {c}else {let [r,g,b]=c.map(u16::from);[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};let palette=colors.map(tint);
+            let mut painted=0usize;let mut variants=std::collections::BTreeSet::new();let mut novel=0usize;
+            for &(x,y) in &floor {
+                let patch:Vec<[u8;3]>=(y..y+8).flat_map(|v|(x..x+8).map(|u| {let a=pixels.get_pixel(u,v).0;[a[0],a[1],a[2]]}).collect::<Vec<_>>()).collect();
+                let count=patch.iter().filter(|c|palette[1..].contains(c)).count();
+                if count>0 && patch.iter().all(|c|palette.contains(c)) {painted+=1;novel+=count;variants.insert(patch);}
+            }
+            let protected=|coords:&[(u32,u32)]|->usize{coords.iter().map(|&(x,y)|(y..y+8).map(|v|(x..x+8).filter(|&u|palette[1..].iter().any(|rgb|pixels.get_pixel(u,v).0[..3]==*rgb)).count()).sum::<usize>()).sum()};
+            eprintln!("{name} {phase}: authentic meadow glyphs={painted}, new drift pixels={novel}, distinct composed motifs={}, protected grass={}, protected path={}",variants.len(),protected(&grass),protected(&roads));
+            if frozen {ensure!(painted>100 && novel>1000 && variants.len()>30,"native floor remained the old repeated meadow glyph {name}");
+                ensure!(protected(&grass)<64 && protected(&roads)<64,"snow artist crossed actual tall-grass or road role");}
+            else {ensure!(painted<16,"clear season accidentally received new drift palette");}
+            if let Some(path)=env::var_os("NORTHSTAR_SNOW_MEADOW_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"snow meadow changed native terrain/encounter roles");
+    }
+    Ok(())
+}

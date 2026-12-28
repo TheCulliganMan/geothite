@@ -33,6 +33,7 @@ mod understory;
 mod wildlife;
 mod winter;
 mod winter_streets;
+mod snow_meadow;
 mod world_art_south;
 
 // The final source-space place painter must not restamp a legacy furrow
@@ -707,6 +708,22 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        let painted=self.place_native(slot,glyph,block,position,animated,frame);
+        // Exact final legacy meadow art only: the existing dedicated artists
+        // resolve first, including any entrance or house plot. Do not replace
+        // a different fill (e.g. animated water, cave or grass underlay).
+        if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile,..}))
+            && let Some(streets)=&self.snow_paving
+            && streets.draw_meadow(position,block,glyph,frame)
+        {return Some(Paint{slot,fill:Fill::Tile});}
+        painted
+    }
+
+    // The LCD/Guide wrapper uses a continuous world-space drift. Voxel
+    // swatches retain the original native placement rather than allocating
+    // thousands of additional 8px materials in the bounded season cache.
+    fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
+        frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
         if let Some(civic) = &self.north_civic
             && !animated && civic.draw(position,block,frame) {
             return Some(Paint { slot, fill: Fill::Tile });
@@ -969,7 +986,7 @@ impl VisualSeasonCache {
             // The actual LCD ground palette supplies seasonal land pigments.
             // For level roads use the audited snow street treatment as well;
             // leave native roof/prop silhouettes to their real 3D models.
-            let paint=if matches!(raw,"FLOOR"|"FLOOR_00") {classic.place(0,glyph,block,position,false,&mut frame)} else {classic.apply(0,glyph,&mut frame)};
+            let paint=if matches!(raw,"FLOOR"|"FLOOR_00") {classic.place_native(0,glyph,block,position,false,&mut frame)} else {classic.apply(0,glyph,&mut frame)};
             if paint.is_none(){return None;}
         }
         let mut pixels=[255u8;256];
