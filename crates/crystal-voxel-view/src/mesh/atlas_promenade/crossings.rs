@@ -45,6 +45,42 @@ fn dry(frame: &VisualWorldFrame, map: &str, tile: &VisualTile) -> bool {
         && !matches!(tile.source.metatile_id, 0x35 | 0x76 | 0x79 | 0x7a)
 }
 
+// Route 18's compiled dry decks are authentic native 0x88 FLOOR courses;
+// the lower half of 0x89 is FLOOR and the upper half is WATER. Require the
+// complete original bank/cell recipe before publishing a physical support
+// surface. We never promote a borrowed terrain donor, prop or water course.
+const R18_DECK: [u16; 16] = [
+    0x9f, 0x9f, 0x9f, 0x9f, 0x9d, 0x9e, 0x9d, 0x9e, 0xc3, 0xc3, 0xc3, 0xc3, 0x9f, 0x9f, 0x9f, 0x9f,
+];
+const R18_STEP: [u16; 8] = [0x9f, 0x9f, 0x9f, 0x9f, 0x9d, 0x9e, 0x9d, 0x9e];
+fn r18_native_support(
+    span: Span,
+    cells: &[&VisualTile],
+    indices: impl Iterator<Item = usize>,
+) -> bool {
+    let (block, offset, recipe): (u16, u8, &[u16]) = match span {
+        Span::EastPier => (0x88, 0, &R18_DECK),
+        Span::Step => (0x89, 2, &R18_STEP),
+        _ => return false,
+    };
+    let mut count = 0;
+    for (j, i) in indices.enumerate() {
+        let Some(tile) = cells.get(i) else {
+            return false;
+        };
+        let s = &tile.source;
+        if s.tileset_id.as_ref() != "mn_r18_shore"
+            || s.metatile_id != block
+            || s.subtile_column != (j % 4) as u8
+            || s.subtile_row != offset + (j / 4) as u8
+            || recipe.get(j) != Some(&s.tile_index)
+        {
+            return false;
+        }
+        count += 1;
+    }
+    count == recipe.len()
+}
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -70,7 +106,17 @@ pub(super) fn append(
                 if !indices.clone().all(|k| dry(frame, map, cells[k])) {
                     continue;
                 }
+                let r18 = map == "MnR18C00R00";
+                if r18
+                    && (!r18_native_support(span, cells, indices.clone())
+                        || !indices
+                            .clone()
+                            .all(|k| mesh.footing_heights.get(k).is_some_and(|h| h.is_finite())))
+                {
+                    continue;
+                }
                 let Some(base) = indices
+                    .clone()
                     .filter_map(|k| mesh.footing_heights.get(k).copied())
                     .filter(|h| h.is_finite())
                     .reduce(f32::max)
@@ -100,6 +146,13 @@ pub(super) fn append(
                         if matches!(span, Span::Brook) {
                             bridge(&panel, out);
                         }
+                    }
+                }
+                // Actual dressed board crest, shared by field presentation footing and battle anchors.
+                if r18 {
+                    let top = panel.base + fishing::PLANK_TOP * panel.v;
+                    for k in indices {
+                        mesh.footing_heights[k] = top;
                     }
                 }
             }
@@ -232,7 +285,7 @@ mod tests {
     use crate::mesh::{outdoor_water, tests as fixture};
     use crate::scenery_finish::ATLAS_PAINT_UV;
 
-    fn render(frame: &VisualWorldFrame) -> SurfaceMeshData {
+    fn render_data(frame: &VisualWorldFrame) -> (TerrainMeshData, Vec<f32>) {
         let grid = GridGeometry {
             width: frame.grid_size.x as usize,
             height: frame.grid_size.y as usize,
@@ -258,7 +311,9 @@ mod tests {
             &frame.tiles.iter().collect::<Vec<_>>(),
             &grid,
         );
-        assert_eq!(mesh.footing_heights, heights);
+        if frame.map_id.as_ref() != "MnR18C00R00" {
+            assert_eq!(mesh.footing_heights, heights);
+        }
         assert!(mesh.authored_cells.iter().all(Option::is_none));
         assert!(mesh.textured.positions.is_empty());
         assert!(mesh.solid.uvs.iter().all(|uv| *uv == ATLAS_PAINT_UV));
@@ -267,7 +322,10 @@ mod tests {
             let n = Vec3::from_array(mesh.solid.normals[tri[0] as usize]);
             assert!((b - a).cross(c - a).dot(n) > 0.);
         }
-        mesh.solid
+        (mesh, heights)
+    }
+    fn render(frame: &VisualWorldFrame) -> SurfaceMeshData {
+        render_data(frame).0.solid
     }
 
     fn boards(block: u16, column: u8, row: u8, glyph: u16, sheet: &str) -> VisualTileSource {
@@ -420,8 +478,64 @@ mod tests {
         let mut frame = fixture::frame(4, 4, tiles);
         frame.map_id = "MnR18C00R00".into();
         frame.grid_origin = IVec2::new(28, 64);
-        let step = render(&frame);
+        let (result, old) = render_data(&frame);
+        let expected = 3. + super::fishing::PLANK_TOP * 4.;
+        assert_eq!(
+            &result.footing_heights[..8],
+            &old[..8],
+            "channel remains unmodified"
+        );
+        assert!(
+            result.footing_heights[8..]
+                .iter()
+                .all(|v| (*v - expected).abs() < 0.00001)
+        );
+        let step = result.solid;
+        assert!(
+            step.positions
+                .iter()
+                .any(|p| (p[1] - expected).abs() < 0.00001)
+        );
         assert!(!step.positions.is_empty());
         assert!(step.positions.iter().all(|p| (16.0..=32.).contains(&p[2])));
+    }
+
+    #[test]
+    fn verified_route_eighteen_board_surface_and_actor_support_are_the_same_height() {
+        let tiles = super::R18_DECK
+            .into_iter()
+            .enumerate()
+            .map(|(i, glyph)| boards(0x88, (i % 4) as u8, (i / 4) as u8, glyph, "mn_r18_shore"))
+            .collect();
+        let mut frame = fixture::frame(4, 4, tiles);
+        frame.map_id = "MnR18C00R00".into();
+        frame.grid_origin = IVec2::new(32, 44);
+        let (mesh, old) = render_data(&frame);
+        let crest = 3. + super::fishing::PLANK_TOP * 8.;
+        assert!(
+            mesh.footing_heights
+                .iter()
+                .all(|h| (*h - crest).abs() < 0.00001)
+        );
+        // The real modeled top surface, not the original soil or a decoration,
+        // is the authoritative contact plane for every native supporting cell.
+        assert!(old.iter().all(|h| *h < crest));
+        for z in 0..4 {
+            for x in 0..4 {
+                assert!(
+                    mesh.solid.positions.iter().any(|p| p[0] > (x as f32) * 8.
+                        && p[0] < ((x + 1) as f32) * 8.
+                        && p[2] > (z as f32) * 8.
+                        && p[2] < ((z + 1) as f32) * 8.
+                        && (p[1] - crest).abs() < 0.00001),
+                    "no actual crest witness for ({x},{z})"
+                );
+            }
+        }
+        // A stale donor cannot invent a raised dry ground/support plane.
+        frame.tiles[5].source = fixture::source_with_tile(1, 1, 1, 6);
+        let (rejected, old) = render_data(&frame);
+        assert!(rejected.solid.positions.is_empty());
+        assert_eq!(rejected.footing_heights, old);
     }
 }
