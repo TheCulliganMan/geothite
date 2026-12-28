@@ -63,7 +63,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnOverhaulIvyHarborText",
                 &[
-                    "IVY: Take the pump times to the engineer at DULUTH HARBOR WORKSHOP.",
+                    "IVY: Take the pump times to the engineer at DULUTH HARBOR WORKSHOP. Follow the main street east, north of the canal. The workshop is just south of the main POKEMON CENTER.",
                     "I'm going north to help FINN. Someone needs to count the people, not just the pumps.",
                 ],
             ),

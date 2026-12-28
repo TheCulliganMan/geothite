@@ -1146,7 +1146,7 @@ impl GameDataSet {
                         "MnGrandRapidsDepotDoneText",
                         &[
                             "TECH: The meter confirms the drill pulses. I kept it safe.",
-                            "Find the HARBOR WORKSHOP across the canal in DULUTH.",
+                            "Take ROUTE 10 east to DULUTH. Follow the main street east, north of the harbor canal. The HARBOR WORKSHOP is just south of the main POKEMON CENTER.",
                         ],
                     );
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
@@ -1154,7 +1154,7 @@ impl GameDataSet {
                         "TECH: Two pulses. The first came before ICE's survey began!",
                         "Look at the chart. Winona and Rochester fell at the same minute. The drill was no accident.",
                         "These pump serials match a freight invoice. The NORTH BELL in DULUTH has the original manifest.",
-                        "Take ROUTE 10 east to DULUTH. Find the HARBOR WORKSHOP across the canal. Tell the engineer these pump numbers!",
+                        "Take ROUTE 10 east to DULUTH. Follow the main street east below the GYM hill. Stay north of the harbor canal. The HARBOR WORKSHOP is just south of the main POKEMON CENTER. Tell the engineer these pump numbers!",
                     ];
                     beat(
                         &mut m,

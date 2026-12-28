@@ -208,7 +208,15 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     capture(&mut c, "meter-reading");
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     assert!(!event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
-    finish(&mut c);
+    let duluth=&r.data().maps["MnDuluth"];
+    assert!(duluth.attributes.connections.iter().any(|e|e.direction=="west" && e.target_map=="MnR10C01R00"));
+    for (pos,target) in [((72,41),"MnDuluthHarborWorkshop"),((69,31),"MnDuluthPokecenter1F")] {
+        assert!(duluth.events.warps.iter().any(|w|(w.x,w.y)==pos
+            && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target)));
+    }
+    super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsSurveyDepotArrivalText",
+        &["NORTH BELL","ROUTE 10 east to DULUTH","main street east","north of the harbor canal",
+            "HARBOR WORKSHOP","south of the main POKEMON CENTER","pump numbers"]);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
     assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
     assert_eq!(
