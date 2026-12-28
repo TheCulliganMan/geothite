@@ -260,3 +260,4 @@
 "crystal-voxel-view"	"normal"	""	""	"art"	"private_bloom_donors_never_cross_banks_or_raise_a_native_floor"
 "crystal-voxel-view"	"normal"	""	""	"art"	"prairie_native_blooms_have_exact_floor_phases_and_volume"
 "crystal-voxel-view"	"normal"	""	""	"art"	"prairie_bridge_preserves_native_deck_and_water_halves_across_seam"
+"crystal-voxel-view"	"normal"	""	""	"species"	"babehemoth_crescent_yoke_and_gait_keep_authentic_attachment"
