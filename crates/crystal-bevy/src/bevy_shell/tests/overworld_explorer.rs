@@ -2687,3 +2687,22 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
     }
     Ok(())
 }
+
+/// Native approach paint is confined to dry floor; the real bridge's own
+/// surface remains independently rendered and the source collision unchanged.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn bridge_approaches_native_dry_sills_and_climate_proof() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let mut actual_day=0;let mut actual_snow=0;
+    for (name,cells) in [("MnR03C00R00",&[(20,1,0,1),(21,1,0,1)][..]),("MnR05C00R02",&[(21,11,0,1),(22,11,0,1),(22,14,0,-1),(23,14,0,-1)][..]),("MnR16C00R00",&[(9,23,1,0),(9,24,1,0),(26,23,-1,0),(26,24,-1,0),(61,29,1,0),(61,30,1,0)][..]),("MnR16C01R00",&[(2,29,-1,0),(2,30,-1,0)][..])]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            if hour==12 {let mut hits=0;for &(x,y,dx,dy) in cells{for j in 0..16{let px=x*16+if dx==1{15}else if dx==-1{0}else{j};let py=y*16+if dy==1{15}else if dy==-1{0}else{j};if px>=0&&py>=0&&px<pixels.width() as i32&&py<pixels.height() as i32 && pixels.get_pixel(px as u32,py as u32).0[..3]==[160,135,104]{hits+=1;}}}if frozen{actual_snow+=hits}else{actual_day+=hits;}eprintln!("{name} {period} true dry edge sill hits {hits}");}
+            if let Some(dir)=env::var_os("NORTHSTAR_BRIDGE_APPROACH_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    ensure!(actual_day>=32,"native bridge approach never reached real floor raster");ensure!(actual_snow<actual_day/4,"dry landing ink leaked into frozen preview");Ok(())
+}

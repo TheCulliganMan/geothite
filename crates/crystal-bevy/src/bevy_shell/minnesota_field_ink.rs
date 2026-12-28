@@ -45,6 +45,7 @@ mod regional_meadows;
 mod regional_canopies;
 mod regional_grass;
 mod regional_gravel;
+mod bridge_approaches;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -372,6 +373,7 @@ pub(super) struct Sheet<'a> {
     regional_canopies: Option<regional_canopies::Art<'a>>,
     regional_grass: Option<regional_grass::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
+    bridge_approaches: Option<bridge_approaches::Art>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -404,6 +406,7 @@ impl<'a> Sheet<'a> {
             regional_canopies: None,
             regional_grass: None,
             regional_gravel: None,
+            bridge_approaches: None,
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
@@ -494,6 +497,7 @@ pub(super) fn sheet<'a>(
     classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, ground);
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
+    classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
@@ -863,6 +867,9 @@ impl Sheet<'_> {
                 .steps
                 .as_ref()
                 .is_some_and(|steps| steps.draw(position, block, frame));
+        if !animated && !stair && self.bridge_approaches.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)) {
+            return Some(Paint {slot,fill:Fill::Tile});
+        }
         let southern = !stair && self.south.as_ref().is_some_and(|south|
             south.draw(position,block,glyph,animated,frame));
         let mut terrain = if stair || southern
