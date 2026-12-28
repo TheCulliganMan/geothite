@@ -1743,6 +1743,25 @@ mod tests {
         }
     }
     #[test]
+    fn voyagear_sash_sits_outside_tapered_waist_in_both_battle_views() {
+        let parts=EVOLUTIONS.parts.iter().filter(|p|p.species=="voyagear").collect::<Vec<_>>();
+        let sash=parts.iter().find(|p|p.name=="woven curved voyageur sash").unwrap();
+        let torso=parts.iter().find(|p|p.name=="voyageur barrel torso").unwrap();
+        assert_eq!(sash.joint,"body");
+        for y in [31.,35.,39.] {
+            for side in [-1.,1.] {
+                let bound=|p:&Part| p.positions.iter().filter(|v|(v[1]-y).abs()<2.)
+                    .map(|v|side*v[2]).fold(f32::NEG_INFINITY,f32::max);
+                assert!(bound(sash)>bound(torso)+2.,"sash hidden under the adult waist");
+            }
+        }
+        for side in [-1.,1.] {
+            assert!(sash.positions.iter().zip(&sash.pigments).filter(|(p,w)|p[2]*side>10.&&w[0]>0.6).count()>25);
+            assert!(sash.positions.iter().zip(&sash.pigments).filter(|(p,w)|p[2]*side>10.&&w[2]>0.6).count()>60);
+        }
+    }
+
+    #[test]
     fn zizalith_low_arched_reed_haven_has_pale_sill_and_teal_cross_braces() {
         let parts=RICE.parts.iter().filter(|p|p.species=="zizalith").collect::<Vec<_>>();
         let opening=parts.iter().find(|p|p.name=="inward turned hollow reed haven entrance").unwrap();
@@ -2354,4 +2373,5 @@ mod tests {
         }
     }
 }
+
 

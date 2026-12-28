@@ -139,7 +139,14 @@ for species,width,adult in [('portabeau',29,False),('voyagear',34,True)]:
   x=width*r*u*(1.12-.14*t)
   z=center+(29 if adult else 26)*r*f
   shadow=.1+.43*max(0,-f)*(1-.53*t)
-  if adult:shadow+=.17*max(0,abs(u)-.45)
+  if adult:
+   # A sturdy upright paddler rather than the adolescent's round
+   # barrel. Waist pulls in below the broad upper chest and haunch.
+   waist=math.exp(-((t-.46)/.22)**2)
+   chest=math.exp(-((t-.73)/.17)**2)
+   x*=1-.19*waist+.12*chest
+   z=center+(z-center)*(1-.20*waist+.09*chest)
+   shadow+=.17*max(0,abs(u)-.45)
   return(x,y,z),pigment(.07*max(0,f),.96-shadow-.07*max(0,f),shadow)
  mesh_part(species,'voyageur barrel torso','body',24,28,torso,0)
  def tail(t,a,width=width):
@@ -157,6 +164,17 @@ for species,width,adult in [('portabeau',29,False),('voyagear',34,True)]:
   y=23+22*t;rx=(width+3)*r;rz=29*r
   x=rx*u;z=rz*f
   angle=math.atan2(x,z)
+  if adult:
+   # Tailored white woven belt sits above the actual waist with
+   # readable indigo voyageur chevrons on both camera sides.
+   band=math.sin(PI*t)**.19
+   y=27+16*t
+   x=30.5*band*u;z=3+28.5*band*f
+   zig=abs((angle*6.0/(2*PI)+.27)%1-.5)
+   pattern=max(0,min(1,1.8-7*abs(zig-(.11+.42*abs(t-.5)))))
+   edge=max(0,min(1,(abs(t-.5)-.31)*15))
+   blue=max(.96*pattern,.94*edge)
+   return(x,y,z),pigment(.96-blue,0,blue)
   pattern=max(0,1-14*abs((angle*3.2)%1-.50-abs(t-.50)*.7))
   blue=pattern*.91 if .22<t<.78 else .85*(1-r)
   return(x,y,z),pigment(.95-blue,0,blue)
@@ -182,9 +200,13 @@ mesh_part('portabeau','canvas bedroll with cinches','body',28,24,canvas_roll,1)
 def tuque(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.42
  ribs=.025*math.cos(15*a)
- x=29*r*u*(1+ribs);y=77+29*t;z=3-10*t+26*r*f
+ # Folded knit crown: slightly offset and tapered rather than a
+ # perfectly round smooth beret, still the original hat silhouette.
+ ribs=.045*math.cos(15*a+2*t)
+ x=29*r*u*(1+ribs)+4*t*t;y=77+29*t;z=3-10*t+26*r*f
  band=max(0,min(1,1-(t-.34)*11)) if t<.45 else 0.
- return(x,y,z),pigment(.035*max(0,f),.94*(1-band),.92*band)
+ shade=.18*(.5+.5*math.cos(15*a+2*t))**2
+ return(x,y,z),pigment(.035*max(0,f),(.94-shade)*(1-band),.92*band+shade*(1-band))
 mesh_part('voyagear','soft knitted voyageur tuque','head',24,32,tuque,0)
 def paddle(t,a):
  u=math.cos(a);f=math.sin(a)
