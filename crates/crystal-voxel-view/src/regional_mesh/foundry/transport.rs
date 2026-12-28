@@ -278,7 +278,8 @@ pub(super) fn ship(m: &mut Model, name: &str) {
             m.hinge(arm,[s*(w-7),44,6]);
             m.hinge(tip,[s*(w+3),38,9]);
         }
-        m.hinge(CREST,[if large {-15}else{0},cabin+4,-6]);
+        // Both original species have one central living nape stack.
+        m.hinge(CREST,[0,cabin+4,-6]);
         if large {m.hinge(RIGHT_CREST,[15,cabin+4,-6]);}
         return;
     }

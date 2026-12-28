@@ -82,15 +82,41 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS,EYES,Gait,gait};
     #[test]
+    fn lakernaut_has_real_recessed_cargo_holds_and_three_independent_ore_clasts() {
+        let parts=FAMILY.parts.iter().filter(|p|p.species=="lakernaut").collect::<Vec<_>>();
+        assert_eq!(parts.len(),27);
+        for (side,owner) in [(-1.,"tip_left"),(1.,"tip_right")] {
+            let axis=Vec3::new(side*0.68,0.66,0.36).normalize();
+            let center=Vec3::new(side*42.,34.,17.);
+            let depth=|p:[f32;3]|(Vec3::from_array(p)-center).dot(axis);
+            let cup=parts.iter().find(|p|p.name.contains("open orange-rimmed ore hold cup")&&p.joint==owner).unwrap();
+            // Solid cup turns from its outer back along the lip, and
+            // back down into a genuine deep cavity. No filled top cap.
+            assert!(depth(cup.positions[0]) < -14.9);
+            assert!(depth(*cup.positions.last().unwrap()) < -7.9);
+            assert!(cup.positions.iter().map(|&p|depth(p)).fold(f32::NEG_INFINITY,f32::max)>10.9);
+            let ore=parts.iter().filter(|p|p.name.contains("separate dark cargo ore clast")&&p.joint==owner).collect::<Vec<_>>();
+            assert_eq!(ore.len(),3);
+            for clast in ore {
+                assert!(clast.positions.iter().map(|&p|depth(p)).fold(f32::NEG_INFINITY,f32::max)<9.2,
+                    "the separate load sits below the physical lip");
+            }
+        }
+    }
+    #[test]
     fn harbor_boiler_true_grille_gauntlets_steam_and_native_step_joints() {
-        for (species,stacks) in [("tugget",1),("lakernaut",2)] {
+        for species in ["tugget","lakernaut"] {
+            let adult=species=="lakernaut";
             let parts: Vec<_> = FAMILY.parts.iter().filter(|p|p.species==species).collect();
             assert!(parts.iter().map(|p|p.positions.len()).sum::<usize>()<=16500);
-            assert_eq!(parts.iter().filter(|p|p.name.contains("exhaust steam plume")).count(),stacks);
-            assert_eq!(parts.iter().filter(|p|p.name.contains("marine gauntlet")).count(),2);
+            assert_eq!(parts.iter().filter(|p|p.name.contains("exhaust steam plume")).count(),1);
+            assert_eq!(parts.iter().filter(|p|p.name.contains("rolled rim exhaust stack")).count(),1);
+            assert_eq!(parts.iter().filter(|p|p.name.contains("marine gauntlet")).count(),if adult{0}else{2});
+            assert_eq!(parts.iter().filter(|p|p.name.contains("open orange-rimmed ore hold cup")).count(),if adult{2}else{0});
+            assert_eq!(parts.iter().filter(|p|p.name.contains("separate dark cargo ore clast")).count(),if adult{6}else{0});
             assert_eq!(parts.iter().filter(|p|p.name.contains("recessed dark vents")).count(),1);
             assert_eq!(parts.iter().filter(|p|p.name.contains("raised golden firebox grille rib")).count(),5);
-            assert_eq!(parts.iter().filter(|p|p.name.contains("propulsive gauntlet nozzle")).count(),if stacks==2{2}else{0});
+            assert_eq!(parts.iter().filter(|p|p.name.contains("propulsive gauntlet nozzle")).count(),0);
             let hull = parts.iter().find(|p| p.name == "radiused steel boiler hull").unwrap();
             let furnace = parts.iter().find(|p| p.name.contains("recessed dark vents")).unwrap();
             assert_eq!(hull.joint, furnace.joint);
@@ -108,7 +134,8 @@ mod tests {
             let mut m=Model::new([[255;3],[255,150,90],[40,70,110],[0;3]],Gaze::for_species(species));
             assert!(super::super::sculpt(&mut m,species));
             for j in [LEFT,RIGHT,LEFT_TIP,RIGHT_TIP,LEFT_FOOT,RIGHT_FOOT,CREST] { assert!(m.owners.contains(&j)); }
-            assert_eq!(m.owners.contains(&RIGHT_CREST),stacks==2);
+            assert!(!m.owners.contains(&RIGHT_CREST));
+            assert_eq!(m.hinges[CREST].unwrap().x,0.,"centered stack and steam hinge");
             assert!(!m.eyes.is_empty());
             assert!(m.owners.iter().all(|&j|j<EYES+EYE_TRACKS*m.eyes.len()));
             assert!(gait(species)==Some(Gait::Step));

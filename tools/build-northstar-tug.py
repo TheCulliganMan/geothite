@@ -56,7 +56,8 @@ def trunk(s,adult):
  rows=[(0,12,0,0,0),(0,17,-2,w*.66,20),(0,29,-1,w,29),(0,44,0,w*.96,31),(0,55,0,w*.84,24),(0,63 if adult else 56,-2,w*.55,17),(0,66 if adult else 58,0,0,0)]
  def coat(t,u,f):
   # Broad orange waterline/boiler collar carved into the blue steel belly.
-  strip=max(0,min(1,(.11-abs(t-.65))*15));underside=.38*max(0,min(1,(.20-t)*7));light=max(strip,underside)
+  stripe_t=t+.10*u*max(0,-f)+.06*(-f) if adult else t
+  strip=max(0,min(1,(.11-abs(stripe_t-.65))*15));underside=.38*max(0,min(1,(.20-t)*7));light=max(strip,underside)
   return mix(0,light,1-light)
  shell(s,'radiused steel boiler hull','body',rows,coat,36,36,.64)
  # The authentic black-lined orange firebox lies in front of the body.
@@ -107,17 +108,47 @@ def arm(s,adult,side):
   trim=max(0,min(1,(abs(u)-.68)*4))*max(0,min(1,(.44-abs(t-.5))*6));return mix(0,trim*.80,1-trim*.8)
  shell(s,'armored circular bearing shoulder '+str(side),arm,rows,paint,24,28,.84)
  x=side*(w+6);h=20 if adult else 11
- rows=[(x,18,11,0,0),(x,22,11,h*.74,12),(x,30,11,h,16),(x,39,11,h,15),(x,46,11,h*.55,11),(x,48,11,0,0)]
- def glove(t,u,f):
-  if adult:
-   goldband=max(0,min(1,(.12-abs(t-.76))*13));goldband=max(goldband,.68*max(0,min(1,(abs(u)-.62)*4)))
-  else:goldband=.85
-  return mix(.04*max(0,f),goldband,.96-goldband)
- shell(s,'segmented marine gauntlet '+str(side),tip,rows,glove,30,28,.58)
  if adult:
-  def nozzle(t,a):
-   u,f=math.cos(a),math.sin(a);rad=max(0,math.sin(math.pi*t))**.38;light=max(0,min(1,(.16-abs(t-.63))*9));return(x+13*rad*u,34+11*rad*f,20+17*t),mix(0,light,.92*(1-light))
-  surface(s,'recessed propulsive gauntlet nozzle '+str(side),tip,24,28,nozzle)
+  # The final approved middle-stage source has actual broad, open
+  # ore-hold limbs, not armored boxing gloves or rocket nozzles. The
+  # orange rim is a real curved lip over a recessed dark cargo cavity.
+  C=Vector((side*(w+4),34,17));N=Vector((side*.68,.66,.36)).normalized()
+  U=Vector((0,1,0)).cross(N).normalized();V=N.cross(U).normalized()
+  profile=[(-15,0),(-12,8),(-6,15),(2,18),(9,19),(11,19),
+           (11,15.4),(7,14.8),(2,12),(-4,8),(-8,0)]
+  def hold(t,a):
+   d,r=interp(profile,t);u,f=pw(math.cos(a),.76),pw(math.sin(a),.72)
+   P=C+N*d+U*(r*u)+V*(.84*r*f)
+   rim=max(0,min(1,(.18-abs(t-.49))*12))
+   if t>.64:
+    # Deep, dark-blue chamber preserves the black contact gaps between
+    # loaded ore rocks and the orange mouth.
+    col=mix(.015*rim,.18*rim,.64+.28*(1-rim))
+   else:
+    goldband=max(rim,.22*max(0,math.sin(a)))
+    col=mix(.025*rim,.98*goldband,.96*(1-goldband))
+   return tuple(P),col
+  surface(s,'open orange-rimmed ore hold cup '+str(side),tip,32,28,hold)
+  # Three separately sculpted dark slate ore clasts in each real cup.
+  # Their roots sit in its interior under the rim; distinct facet edges
+  # make the original load readable even from the rear-quarter camera.
+  for i,(u0,v0,d0,rx,ry,rz) in enumerate([(-6,-3,3.4,5.6,5.4,4.7),(5,-3,4.0,5.8,5.6,4.9),(0,6,3.7,6.1,5.2,5.0)]):
+   center=C+U*u0+V*v0+N*d0
+   def ore(t,a):
+    y=math.sin(math.pi*(t-.5));r=max(0,math.cos(math.pi*(t-.5)))**.64
+    u,f=pw(math.cos(a),.44),pw(math.sin(a),.54)
+    facet=1-.12*(.5+.5*math.cos(5*a+1.4*i+3*y))**4
+    P=center+U*(rx*r*u*facet)+V*(ry*r*f*facet)+N*(rz*pw(y,.76))
+    bright=max(0,min(1,(y-.20)*2.4))*(.25+.35*max(0,f))
+    return tuple(P),mix(.09*bright,.05*bright,.96-.2*bright)
+   surface(s,'separate dark cargo ore clast '+str(side)+' '+str(i),tip,14,16,ore)
+ else:
+  # Juvenile retains its exact genuine compact lifting fist.
+  rows=[(x,18,11,0,0),(x,22,11,h*.74,12),(x,30,11,h,16),(x,39,11,h,15),(x,46,11,h*.55,11),(x,48,11,0,0)]
+  def glove(t,u,f):
+   goldband=.85
+   return mix(.04*max(0,f),goldband,.96-goldband)
+  shell(s,'segmented marine gauntlet '+str(side),tip,rows,glove,30,28,.58)
 def foot(s,adult,side):
  joint='foot_left' if side<0 else 'foot_right'
  rows=[(side*18,5,6,0,0),(side*18,11,6,10,11),(side*15,23,3,11,10),(side*13,37,0,9,9),(side*12,48,0,4,4),(side*12,50,0,0,0)]
@@ -127,7 +158,7 @@ def foot(s,adult,side):
   orange=max(0,min(1,(t-.20)*5));fine=max(0,min(1,(abs(u)-.84)*6))*max(0,f);return mix(0,max(orange,fine),1-max(orange,fine))
  shell(s,'broad orange steel boot '+str(side),joint,rows,sole,20,28,.44)
 def stack(s,adult,side):
- c=68 if adult else 59;x=side*15 if adult else 0;joint='crest_right' if side>0 else 'crest'
+ c=68 if adult else 59;x=0;joint='crest'
  rows=[(x,c+3,-6,0,0),(x,c+6,-6,7,7),(x,c+18,-8,8,8),(x,c+27,-10,11,11),(x,c+31,-10,11,11),(x,c+34,-10,0,0)]
  def coat(t,u,f):
   black=max(0,min(1,(t-.72)*8));rim=max(0,min(1,(.08-abs(t-.66))*20));return mix(0,(1-black)*(.80+.20*rim),.20*(1-black))
@@ -135,13 +166,24 @@ def stack(s,adult,side):
  # Source has a white comma of steam growing from the chimney. Real plume
  # with billowing continuous volume retains the original crest animation.
  def smoke(t,a):
-  blow=(side*21 if adult else 22);y=c+30+24*t;z=-10-25*t*t;r=max(0,math.sin(math.pi*t))**.44*(9+1.9*math.sin(t*math.pi*5));return(x+blow*t*t+r*math.cos(a),y+r*.21*math.sin(t*9),z+r*math.sin(a)),mix(1-.22*t,0,.22*t)
+  if adult:
+   # One continuous sideways comma of white steam is visible from both
+   # front and rear quarter views as in the selected r18 artwork. The
+   # plume is real swept volume, not two identical detached particles.
+   ps=list(map(Vector,[(0,c+29,-10),(1,c+42,-10),(18,c+51,-13),(31,c+48,-12)]))
+   P=bezier(ps,t)
+   T=(bezier(ps,min(1,t+.005))-bezier(ps,max(0,t-.005))).normalized()
+   U=T.cross(Vector((0,0,1))).normalized();V=T.cross(U).normalized()
+   r=max(0,math.sin(math.pi*t))**.44
+   P+=U*((4.8+4.3*t)*r*math.cos(a))+V*((4.3+2.0*t)*r*math.sin(a))
+   return tuple(P),mix(.98-.10*t,0,.10*t)
+  blow=22;y=c+30+24*t;z=-10-25*t*t;r=max(0,math.sin(math.pi*t))**.44*(9+1.9*math.sin(t*math.pi*5));return(x+blow*t*t+r*math.cos(a),y+r*.21*math.sin(t*9),z+r*math.sin(a)),mix(1-.22*t,0,.22*t)
  surface(s,'sculpted living exhaust steam plume '+str(side),joint,28,28,smoke)
 for s,adult in [('tugget',False),('lakernaut',True)]:
  trunk(s,adult);head(s,adult)
  for side in (-1,1):arm(s,adult,side);foot(s,adult,side)
  stack(s,adult,-1)
- if adult:stack(s,adult,1)
+
 scene['source']='Original Tugget and Lakernaut living harbor boiler automata';scene['native_rebuild']='tools/build-northstar-tug.py'
 (out/'tug-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8');bpy.ops.wm.save_as_mainfile(filepath=str((out/'tug-family.blend').resolve()),compress=True)
 print('Native geometry',len(parts),sum(len(p['positions'])for p in parts),sum(len(p['indices'])//3 for p in parts))

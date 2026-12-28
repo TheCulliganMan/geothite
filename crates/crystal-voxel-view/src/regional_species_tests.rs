@@ -2270,3 +2270,19 @@ fn native_riftmaul_wedge_forelimbs_and_fused_fur_planes_stay_attached() {
         }
     }
 }
+
+#[test]
+fn native_lakernaut_recessed_ore_holds_and_single_steam_stay_attached_through_motion() {
+    let rig=fixture("lakernaut");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("open orange-rimmed ore hold cup")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("separate dark cargo ore clast")).count(),6);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.,
+                Playback::Clamp,&mut pose).expect("native living ore loader");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
