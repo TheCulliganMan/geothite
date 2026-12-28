@@ -1932,8 +1932,9 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnIceHQCardGivenText",
         &[
-            "Take PAD H, southeast of my desk, to OPERATIONS. The CARD KEY opens the blue shutters.",
-            "Take the CARGO stairs and shut off the feed. Then go back to OPERATIONS and take the southeast stairs to RELAY. Cut holding power. ELLIS is locked upstairs!",
+            "Take PAD H, southeast of my desk, to OPERATIONS. Use the CARD KEY at the RETURN shutter to get back to its main hall.",
+            "Open the OPERATIONS shutter next. If the CARGO feed is already off, head straight to the southeast RELAY stairs. Otherwise shut off the cargo feed first.",
+            "Cut the holding power. ELLIS is locked upstairs in RAIL DISPATCH!",
         ],
     );
     // Key acquisition and inventory success remain actual actions.

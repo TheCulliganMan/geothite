@@ -160,6 +160,24 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnIceCargoBasement",
+        &[
+            (
+                "MnNICEBreakerDoneText",
+                &[
+                    "CLACK! The gates lift. The cargo belt stops.",
+                    "The northeast stairs lead to OPERATIONS. You'll need a CARD KEY for its blue shutters. The southeast RELAY stairs lead to the cell lock controls.",
+                ],
+            ),
+            (
+                "MnNICEBreakerAfterText",
+                &[
+                    "CARGO FEED OFF. Northeast stairs to OPERATIONS. Its southeast RELAY stairs lead to the holding power switch.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnIceRelayFloor",
         &[
             (
@@ -183,7 +201,15 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                     "The light dies.",
                     "REED: VOSS said one shift! Now he wants another.",
                     "HALE offered me a post at UNION DEPOT in ST PAUL. I'm going there.",
-                    "ELLIS: The bolt's free! Try the west latch on my cell!",
+                    "ELLIS over the intercom: The bolt's free! Come back to RAIL DISPATCH. Take the southwest stairs to OPERATIONS, then its southwest CARGO stairs.",
+                    "The loading stair in the southwest of CARGO leads up to DISPATCH. VOSS is still guarding my cell on the east wall. Beat him, then try its west latch!",
+                ],
+            ),
+            (
+                "MnNICEHoldingAfterText",
+                &[
+                    "CELL LOCK OFF. Southwest stairs to OPERATIONS. Its southwest CARGO stairs lead back to the loading stair up to RAIL DISPATCH.",
+                    "The latch is on the west side of the cell at the east wall of DISPATCH.",
                 ],
             ),
             (

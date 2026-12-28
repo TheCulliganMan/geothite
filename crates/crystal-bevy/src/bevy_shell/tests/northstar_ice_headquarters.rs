@@ -63,7 +63,8 @@ fn cinematic_ada_real_staff_pad_handoff_and_separate_records_pocket() -> anyhow:
         }
         page(&mut c,"MnIceHQCardGivenText");
         assert!(event(&c,KEY));
-        super::winona::cinematic_read(&mut c,"MnIceHQCardGivenText",&["PAD H","OPERATIONS","CARGO","RELAY","ELLIS"]);
+        super::winona::cinematic_read(&mut c,"MnIceHQCardGivenText",&["PAD H","RETURN shutter","OPERATIONS shutter",
+            "CARGO feed is already off","southeast RELAY stairs","ELLIS","RAIL DISPATCH"]);
         assert!(event(&c,KEY));
         assert_eq!(c.shell.shell.session().state().bag.quantity(&r.data().items["CARD_KEY"]),1);
         assert_eq!(c.snapshot()?.visible_object_runtime_tiles[ADA],crystal_core::world::map::TilePosition::new(25,5));
@@ -71,6 +72,46 @@ fn cinematic_ada_real_staff_pad_handoff_and_separate_records_pocket() -> anyhow:
         assert!(event(&c,KEY));
         assert!(!event(&c,POWER));assert!(!event(&c,RESCUED));
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "isolated current Headquarters holding switch checkpoint, no campaign"]
+fn cinematic_ice_holding_switch_names_actual_dispatch_return() -> anyhow::Result<()> {
+    use crystal_core::world::map::TilePosition;
+    let (root,r)=load();
+    let maps=&r.data().maps;
+    let warp=|map:&str,x,y,target:&str|maps[map].events.warps.iter().any(|w|
+        (w.x,w.y)==(x,y)&&r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target));
+    // These are the compiled six-floor headquarters, not the retired direct
+    // Cargo-to-Relay connection: every named segment is real and reversible.
+    assert!(warp("MnIceCargoBasement",23,4,"MnIceOperations")&&warp("MnIceOperations",5,18,"MnIceCargoBasement"));
+    assert!(warp("MnIceOperations",27,18,"MnIceRelayFloor")&&warp("MnIceRelayFloor",5,14,"MnIceOperations"));
+    assert!(warp("MnIceRecords",27,8,"MnIceOperations")&&warp("MnIceOperations",5,4,"MnIceRecords"));
+    assert!(warp("MnIceCargoBasement",5,18,"MnMinneapolisDispatchOffice")&&warp("MnMinneapolisDispatchOffice",5,4,"MnIceCargoBasement"));
+    assert!(maps["MnMinneapolisDispatchOffice"].events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(12,6,"MnMPCellLatch")));
+    assert!(maps["MnIceRelayFloor"].events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(20,2,"MnNICEHolding")));
+    let mut c=super::interior_life::fixture(&root,&r,"MnIceRelayFloor",(20,3));
+    let state=c.shell.shell.session_mut().state_mut();
+    for flag in [KEY,"EVENT_MN_REED_JOINED_ICE","EVENT_MN_N2_JO_SEARCH_STARTED",
+        "EVENT_MN_ICE_CARGO_FEED_OFF","EVENT_MN_REED_RELAY_DEFEATED"] {
+        state.flags.set_event_flag(flag,true)?;
+    }
+    for i in 0..2 {state.badges.johto[i]=true;state.flags.set_engine_flag(crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[i],true)?;}
+    mark_runtime_snapshot_dirty(&mut c.shell);c.wait_frames(48)?;
+    assert_eq!(c.snapshot()?.overworld.tile,TilePosition::new(20,3));
+    talk(&mut c,GameButton::Up);choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,POWER)&&!event(&c,RESCUED));
+    talk(&mut c,GameButton::Up);choice(&mut c,true);
+    page(&mut c,"MnNICEHoldingDoneText");
+    assert!(!event(&c,POWER),"the switch receipt follows the chosen action's text");
+    super::winona::cinematic_read(&mut c,"MnNICEHoldingDoneText",&["RAIL DISPATCH","southwest stairs to OPERATIONS",
+        "southwest CARGO stairs","loading stair","VOSS","east wall","west latch"]);
+    assert!(event(&c,POWER)&&!event(&c,RESCUED)&&!event(&c,"EVENT_MN_ICE_ENFORCER_DEFEATED"));
+    talk(&mut c,GameButton::Up);
+    super::winona::cinematic_read(&mut c,"MnNICEHoldingAfterText",&["CELL LOCK OFF","Southwest stairs to OPERATIONS",
+        "southwest CARGO stairs","RAIL DISPATCH","west side of the cell"]);
+    assert!(event(&c,POWER)&&!event(&c,RESCUED)&&!event(&c,"EVENT_MN_ICE_ENFORCER_DEFEATED"));
     Ok(())
 }
 
@@ -379,7 +420,8 @@ pub(super) fn play_chapter(
             walk(&mut c, r, (23, 18));
             talk(&mut c, GameButton::Up);
             choice(&mut c, true);
-            finish(&mut c);
+            super::winona::cinematic_read(&mut c,"MnNICEBreakerDoneText",&["cargo belt stops","northeast stairs",
+                "OPERATIONS","CARD KEY","southeast RELAY stairs"]);
         }
         assert!(event(&c, "EVENT_MN_ICE_CARGO_FEED_OFF"));
         cross(&mut c, r, &n, "cargo_stair", false);
