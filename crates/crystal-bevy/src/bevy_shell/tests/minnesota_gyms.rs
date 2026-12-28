@@ -511,7 +511,8 @@ fn finish(c: &mut VisibleShellController) {
         }
         press(c, GameButton::A);
     }
-    panic!("gym dialogue did not release input");
+    let s=c.snapshot().expect("unreleased native dialogue");
+    panic!("gym dialogue did not release input: map={} tile={:?} text={:?} phase={:?} choice={:?} pending={}",s.overworld.map_name,s.overworld.tile,s.ui.text,s.phase,s.ui.pending_yes_no,c.has_pending_script_work());
 }
 
 fn await_choice(c: &mut VisibleShellController) {
@@ -4462,6 +4463,11 @@ fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
 #[test]
 #[ignore = "real first badge battle and older-save door-local handoff; not a campaign run"]
 fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
+    varel_current_badge_handoff();
+    varel_legacy_entry_handoff();
+}
+
+fn varel_current_badge_handoff() {
     const GYM:&str="MnRochesterGym";
     const VAREL:&str="MnRochesterGymLeader";
     const GUIDE:&str="MnRochesterGymGuide";
@@ -4502,6 +4508,13 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     assert!(event(&c,B1));assert!(event(&c,"EVENT_MN_GYM_1_TM_RECEIVED"));
     assert_eq!(c.snapshot().expect("leader restored").visible_object_runtime_tiles[VAREL],crystal_core::world::map::TilePosition::new(10,2));
     c=continue_save(&mut c,&root,&r);assert!(event(&c,B1));
+}
+
+fn varel_legacy_entry_handoff() {
+    const GYM:&str="MnRochesterGym";
+    const GUIDE:&str="MnRochesterGymGuide";
+    const B1:&str="EVENT_MN_N2_B1_HANDOFF";
+    let (root,r)=super::winona::load();
     // An older first-badge save that never heard the handoff walks through the
     // actual city facade; the standing southern guide owns that local scene.
     let mut legacy=super::interior_life::fixture(&root,&r,"MnRochester",(26,19));
@@ -4513,7 +4526,10 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     }
     assert!(state.storage.party.add_pokemon(r.data().create_pokemon("KINDLIT",12,Dv::default()).expect("existing older-save partner")));
     state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut legacy.shell);
+    assert!(!event(&legacy,B1));
     super::winona::travel(&mut legacy,GameButton::Up,GYM,(12,16));
+    let vars=&legacy.shell.shell.session().state().script_runtime.variables;
+    eprintln!("Varel native entry VAR_XCOORD={:?} VAR_YCOORD={:?}",vars.get("VAR_XCOORD"),vars.get("VAR_YCOORD"));
     super::northstar_ice_lair::page(&mut legacy,"MnN2SouthVarelGuideCueText");
     assert_eq!(legacy.snapshot().expect("local legacy guide").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(14,15));
     super::winona::cinematic_read(&mut legacy,"MnN2SouthVarelGuideCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
@@ -4521,6 +4537,10 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     assert_eq!(legacy.snapshot().expect("guide restored").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(16,15));
     legacy=continue_save(&mut legacy,&root,&r);assert!(event(&legacy,B1));
     assert!(!legacy.snapshot().expect("no replay").ui.text_window_open);
+    super::winona::travel(&mut legacy,GameButton::Down,"MnRochester",(26,18));
+    super::winona::travel(&mut legacy,GameButton::Up,GYM,(12,16));
+    assert!(event(&legacy,B1));
+    assert!(!legacy.snapshot().expect("no replay on actual facade return").ui.text_window_open);
 }
 
 #[test]
@@ -4810,7 +4830,7 @@ fn current_2801_eight_badge_checkpoint_victories_and_facade_receipts() {
     }
     // Gym sequences already authored against the current exact leader and
     // handoff actors. Each independently earns only its current badge.
-    cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local();
+    varel_current_badge_handoff();
     cinematic_avrin_current_badge_mission_precedes_full_tm_retry();
     cinematic_brannic_capitol_badge_keeps_unresolved_depot_objective_visible();
     cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm();

@@ -576,7 +576,18 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
             "repeat cannot award battle money"
         );
         c = continued(c, &root, &r, &format!("ely-win-{index}"));
-        walk_to(&mut c,&r,if linear {(axis,if index==5{3}else{5})}else if index==5{(4,2)}else{(4,3)});
+        if linear&&index==5 {
+            // The genuine Casey farewell clears the center lane after victory.
+            // Return from her actual side pose to the authored front square,
+            // then use the same real straight-up controller proof as the
+            // dedicated post-win fixture, not stale static actor routing.
+            walk_to(&mut c,&r,(13,9));
+            for y in (3..9).rev(){
+                super::super::winona::travel(&mut c,GameButton::Up,&map,(13,y));
+            }
+        }else{
+            walk_to(&mut c,&r,if linear {(axis,5)}else if index==5{(4,2)}else{(4,3)});
+        }
         let next = if index == 5 {
             "MnLeagueHallOfFame".into()
         } else if index == 4 {
