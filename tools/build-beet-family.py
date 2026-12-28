@@ -1,8 +1,8 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-beet-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -98,21 +98,25 @@ def beet(s,stage):
    p=(x*width,8+64*t,(.91+.025*rib)*width*f+2)
    c=mix(AMBER,VIOLET,.13*(.5+.5*rib)**3)
    c=mix(c,VIOLET,.31*max(0,(.22-t)*3)*max(0,-f))
+   if root:
+    # Pale yellow juvenile root; violet shadow only in carved basal creases.
+    c=mix(AMBER,WHITE,.12*max(0,f)*max(0,sin(pi*t)))
+    c=mix(c,VIOLET,.19*max(0,(.26-t)*3)*max(0,-f))
    return p,c
   loft(s,'ribbed sugar-storing taproot hull','head',bulb,32,40,True)
   y=43;zz=26;spacing=11;eyes=6
  for sign in (-1,1):
   lr='left' if sign<0 else 'right'
   # Source face has large dark irises against narrow white eyes.
-  ell(s,'seed eye white '+lr,'lid_0',(sign*spacing,y,zz-1),(eyes*.85,eyes,eyes*.52),WHITE,shade=False)
-  ell(s,'shaped animated iris '+lr,'focus_0',(sign*spacing,y+.1,zz+eyes*.30),(eyes*.59,eyes*.84,eyes*.34),INK,shade=False)
+  ell(s,'seed eye white '+lr,'lid_0',(sign*spacing,y+.4 if root else y,zz-.15 if root else zz-1),(eyes*.93 if root else eyes*.85,eyes*1.18 if root else eyes,eyes*.50 if root else eyes*.52),WHITE,shade=False)
+  ell(s,'shaped animated iris '+lr,'focus_0',(sign*spacing,y+.1,zz+eyes*.30),(eyes*.45 if root else eyes*.59,eyes*.88 if root else eyes*.84,eyes*.34),INK,shade=False)
   ell(s,'eye gleam '+lr,'focus_0',(sign*spacing-eyes*.19,y+eyes*.25,zz+eyes*.60),(eyes*.17,eyes*.20,eyes*.12),WHITE,shade=False,n=10,m=14)
   ell(s,'upper eye border '+lr,'edge_0',(sign*spacing,y+eyes*.74,zz+eyes*.22),(eyes*.72,eyes*.12,eyes*.21),VIOLET,shade=False,n=10,m=16)
  if old:
   ell(s,'mature quiet mouth','head',(0,59,15),(4,1.35,1.8),INK,shade=False)
  else:
   ell(s,'juvenile grin' if root else 'energy bulb grin','head',(0,36,26),(5,1.1 if root else 2.4,1.8),INK,shade=False)
-  for sign in (-1,1):ell(s,'small reflective root cheek '+str(sign),'head',(sign*16,36,22),(4,2,3),WHITE,shade=False)
+  for sign in (-1,1):ell(s,'small reflective root cheek '+str(sign),'head',(sign*16,36,22),((2.1 if root else 4),(.85 if root else 2),(2.0 if root else 3)),AMBER if root else WHITE,shade=False)
  for sign in (-1,1):
   lr='left' if sign<0 else 'right';arm=lr;tip='tip_'+lr;crest='crest' if sign<0 else 'crest_right';foot='foot_'+lr
   # Thick broad taproot feet end in tapered soil-contact surfaces,
@@ -135,11 +139,31 @@ def beet(s,stage):
    # Join exact leaf underside instead of a blunt stalk protruding above the leaf.
    T=.36; sy=64+(26*T if root else 31*sin(pi*T)**.68-10*T-13*i)
    tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*7,3.2,3.0),(sign*(3+51*T),sy,-7+i*9,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,-7+i*9,0,0)],VIOLET,n=18,m=14)
+   # Original Zapsap's two large, dark, spoon-shaped leaf blades
+   # have broad rounded lobes and a slight curled lip. Keep the original
+   # crown height, rooted leaf stem, crest pivots and maximum width.
+   def juvenile_y(t,a):
+    span=sin(pi*t)**.55
+    return 64+19*t+14*sin(pi*t)-cos(a)*20*span*(.96+.04*cos(4*pi*t))
+   if root:
+    sample=[juvenile_y(k/34,2*pi*j/28) for k in range(35) for j in range(1 if k in (0,34) else 28)]
+    low,high=min(sample),max(sample)
    def leaf(t,a):
     f=sin(a);x=cos(a);span=sin(pi*t)**.68;lobe=1+.18*sin(7*pi*t+i)
     px=sign*(3+51*t)
     py=64+(26*t if root else 31*span-10*t-13*i)-sign*x*11*span*lobe
     pz=-7+i*9+span*(7*f+4*abs(x))
+    if root:
+     # Smooth broad leaf surface, a rounded tip curled down, narrow raised
+     # vein and dark edge instead of the thin angular green zigzag.
+     px=sign*(3+51*t)
+     py=60.971996+(juvenile_y(t,a)-low)*(93.028003-60.971996)/(high-low)
+     pz=-7+sin(pi*t)**.7*(2.9*f+2.9*abs(x))-4.0*sin(pi*t)**2
+     vein=max(0,1-8*abs(x))
+     pz+=sin(pi*t)*max(0,f)*(vein*.7+3.3*max(0,1-abs(t-.34)*4))
+     c=mix(VIOLET,AMBER,.10)
+     c=mix(c,INK,.24*abs(x)**5+.34*vein)
+     return (px,py,pz),c
     stripe=max(0,1-5*abs(x));fork=(.5+.5*cos(19*t-6*abs(x)))**5
     # subtle raised central and branching vascular ridges physically
     # carried by the leaf, not a paint decal.
@@ -185,6 +209,7 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'beet-family.blend'))
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
@@ -194,7 +219,6 @@ def target(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').
 for pos,power,size in [((2,-3,4),420,3),((-3,-1,2),225,3),((1,3,3),300,2)]:
  bpy.ops.object.light_add(type='AREA',location=pos);l=bpy.context.object;l.data.energy=power;l.data.shape='DISK';l.data.size=size;target(l,(0,0,.35))
 for s,obs in species_objects.items():
- if s not in ('beetynamo',): continue
  for t,oo in species_objects.items():
   for ob in oo:ob.hide_render=(s!=t)
  cam.data.ortho_scale=1.40 if s=='zapsap' else 1.70 if s=='tapacitor' else 1.92

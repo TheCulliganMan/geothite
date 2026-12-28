@@ -41,3 +41,12 @@ sphere-topology contract, original palette weights.
 Native executable not run in cloud; desktop targeted preview tests for the
 real model/skin, blink, leaf/arm/foot animation and actual see-through root
 ring should verify each species normal/shiny. No full campaign.
+
+## Juvenile original artwork revision
+Zapsap alone now has two broad, rounded spoon-shaped leaf blades with dark
+midveins, a paler root and taller white orbital windows. The original crest
+owners, stem attachment, feet, eye owners, neutral bounds and mesh budget
+remain unchanged. All 69 evolved source parts are unchanged. Reproduce the
+editable mesh and evaluated JSON using the canonical build-beet-family.py
+with an isolated output directory and --mesh-only; targeted native source
+geometry checks are not a substitute for actual battle motion capture.

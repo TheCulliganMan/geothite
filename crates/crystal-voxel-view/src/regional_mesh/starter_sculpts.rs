@@ -671,6 +671,30 @@ pub(super) fn append(m: &mut Model, species: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn zapsap_has_original_broad_spoon_leaves_and_pale_root() {
+        let selected: Vec<_> = BEETS.parts.iter().filter(|p| p.species == "zapsap").collect();
+        assert_eq!(selected.len(), 20);
+        let leaves: Vec<_> = selected.iter().filter(|p| p.name.starts_with("ribbed scalloped beet leaf")).collect();
+        assert_eq!(leaves.len(), 2);
+        for leaf in leaves {
+            assert!(matches!(leaf.joint.as_str(), "crest" | "crest_right"));
+            let middle: Vec<_> = leaf.positions.iter().filter(|p| (27.0..34.0).contains(&p[0].abs())).collect();
+            let range = |axis: usize| middle.iter().map(|p| p[axis]).fold(f32::NEG_INFINITY, f32::max)
+                - middle.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+            assert!(range(1) > 27.0 && range(2) < 9.5, "broad, genuinely flattened spoon blade");
+            assert!(leaf.pigments.iter().filter(|w| w[2] > 0.65).count() > 650);
+            assert!(leaf.pigments.iter().any(|w| w[2] < 0.65 && w[1] < 0.11), "dark midvein and boundary, not yellow stripe");
+        }
+        let hull = selected.iter().find(|p| p.name == "ribbed sugar-storing taproot hull").unwrap();
+        assert!(hull.pigments.iter().filter(|w| w[1] > 0.80 && w[2] < 0.01).count() > hull.pigments.len() / 2);
+        for eye in selected.iter().filter(|p| p.name.starts_with("seed eye white")) {
+            let h = eye.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)
+                - eye.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+            assert!(h > 14.0, "tall native white orbital window");
+        }
+    }
+
     use super::*;
     use crate::regional_mesh::Gaze;
     #[test]
