@@ -40,6 +40,14 @@ fn quad_foot(g:&GridGeometry,indices:[usize;4],surface:&SurfaceMeshData,mesh_foo
         surface.normals[v][1]>0.85&&(y-h).abs()<eps&&x>=w-eps&&x<=e+eps&&z>=n-eps&&z<=s+eps
     })
 }
+fn supported(p:[f32;2],faces:&[[[f32;2];3]])->bool{
+    faces.iter().any(|t|{
+        let cross=|a:[f32;2],b:[f32;2],q:[f32;2]|(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]);
+        let d=[cross(t[0],t[1],p),cross(t[1],t[2],p),cross(t[2],t[0],p)];
+        cross(t[0],t[1],t[2]).abs()>0.0001 &&
+            (d.iter().all(|v|*v>=-0.0001)||d.iter().all(|v|*v<=0.0001))
+    })
+}
 fn brush(out:&mut SurfaceMeshData,center:Vec3,u:f32,b:Binding) {
     let dark=art::linear_color(b.phase.island,b.snow,Ink::Needles);
     let light=art::linear_color(b.phase.island,b.snow,Ink::Lichen);
@@ -63,7 +71,7 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
     if art::island(&frame.map_id).is_none()&&!frame.source_regions.iter().any(|r|art::island(&r.map_id).is_some()){return;}
     if cells.len()!=g.width*g.height||mesh.footing_heights.len()!=cells.len(){return;}
     let bindings:Vec<_>=cells.iter().map(|t|binding(frame,t)).collect();
-    let mut top_proven=vec![false;cells.len()];
+    let mut tops:Vec<Vec<[[f32;2];3]>>=vec![Vec::new();cells.len()];
     // Existing native mineral faces already own their exact geometry. Refine
     // their color without moving, adding height or reassigning material tags.
     for i in 0..mesh.solid.positions.len() {
@@ -75,7 +83,21 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         let Some(b)=bindings[j]else{continue;};
         let top=b.phase.floor&&n[1]>0.7;
         mesh.solid.colors[i]=color(b,g,j,p,mesh.solid.colors[i],top);
-        if top&&(p[1]-mesh.footing_heights[j]).abs()<g.tile_height*0.02 {top_proven[j]=true;}
+    }
+    // Actual triangle support is the authority for any tiny texture strip
+    // or plant. Require every point to be at the source walking datum, so
+    // a sloped/rounded cap can never emit a floating decal from one vertex.
+    for tri in mesh.solid.indices.chunks_exact(3) {
+        let ids=[tri[0],tri[1],tri[2]].map(|v|v as usize);
+        if ids.iter().any(|&i|i>=mesh.solid.positions.len()){continue;}
+        let p=ids.map(|i|mesh.solid.positions[i]);
+        let center=std::array::from_fn(|axis|p.iter().map(|q|q[axis]).sum::<f32>()/3.);
+        let Some(j)=cell(g,center) else{continue;};
+        if bindings[j].is_none_or(|b|!b.phase.floor) {continue;}
+        if ids.iter().all(|&i|mesh.solid.normals[i][1]>0.85 &&
+            (mesh.solid.positions[i][1]-mesh.footing_heights[j]).abs()<g.tile_height*0.015) {
+            tops[j].push(p.map(|q|[q[0],q[2]]));
+        }
     }
     // Some older west cap squares were deliberately authored with private
     // FLOOR drawings. Replace only surviving full, level, unclaimed quads at
@@ -103,7 +125,8 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
                             let colors=std::array::from_fn(|k|color(b,g,j,p[k],mesh.textured.colors[ids[k]],true));
                             append_quad_colors(&mut mesh.solid,p,[0.,1.,0.],[crate::scenery_finish::ATLAS_PAINT_UV;4],colors);
                             covered[j]=true;
-                            top_proven[j]=true;
+                            let q=p.map(|v|[v[0],v[2]]);
+                            tops[j].extend([[q[0],q[1],q[2]],[q[0],q[2],q[3]]]);
                         }
                         i+=6;taken=true;
                     }
@@ -117,7 +140,7 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
     }
     for (j,b) in bindings.into_iter().enumerate() {
         let Some(b)=b else{continue;};
-        if !top_proven[j]||!b.phase.floor||cells[j].priority {continue;}
+        if tops[j].is_empty()||!b.phase.floor||cells[j].priority {continue;}
         let (w,_,n,_)=g.bounds(j%g.width,j/g.width);
         let h=mesh.footing_heights[j];
         // Small clamped material fissures and lichen are drawn only on
@@ -136,6 +159,8 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
                 let y=h+g.tile_height*0.004;
                 let a=w+start as f32*u;let e=w+x as f32*u;
                 let nn=n+(z as f32+0.22)*v;let ss=n+(z as f32+0.78)*v;
+                if ![[a,nn],[a,ss],[e,ss],[e,nn],[(a+e)*0.5,(nn+ss)*0.5]].into_iter()
+                    .all(|p|supported(p,&tops[j])) {continue;}
                 append_solid_quad(&mut mesh.solid,[[a,y,nn],[a,y,ss],[e,y,ss],[e,y,nn]],
                     [0.,1.,0.],[c[0],c[1],c[2],1.]);
             }
@@ -143,7 +168,25 @@ pub(super) fn finish(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         for &p in art::scrub_centers(b.phase.island) {
             if [p[0]/8,p[1]/8]!=b.local {continue;}
             let center=Vec3::new(w+(p[0]%8)as f32*g.tile_width/8.,h+g.tile_height*0.006,n+(p[1]%8)as f32*g.tile_height/8.);
-            brush(&mut mesh.solid,center,g.tile_width.min(g.tile_height),b);
+            let u=g.tile_width.min(g.tile_height);
+            if [[center.x,center.z],[center.x-u*0.18,center.z],[center.x+u*0.18,center.z],
+                [center.x,center.z-u*0.18],[center.x,center.z+u*0.18]].into_iter()
+                .all(|p|supported(p,&tops[j])) {
+                brush(&mut mesh.solid,center,u,b);
+            }
         }
     }
+}
+
+
+#[cfg(test)]
+#[test]
+fn ornament_support_requires_an_actual_non_degenerate_floor_triangle() {
+    let a=[[0.,0.],[0.,8.],[8.,8.]];
+    let b=[[0.,0.],[8.,8.],[8.,0.]];
+    assert!(supported([4.,4.],&[a,b]));
+    assert!(supported([7.9,0.1],&[a,b]));
+    assert!(!supported([8.1,4.],&[a,b]));
+    assert!(!supported([4.,4.],&[[[0.,0.];3]]));
+    assert!(!supported([4.,4.],&[]));
 }
