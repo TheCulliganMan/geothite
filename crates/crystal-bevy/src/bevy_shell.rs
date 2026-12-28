@@ -1263,6 +1263,9 @@ struct BevyRuntimeShell {
     asset_root: AssetRoot,
     runtime: CrystalRuntime,
     shell: RuntimeGameShell,
+    // Session-local presentation only. It is never stored in a save or
+    // shared with a second native runtime in the same process.
+    link_peer_look: Option<crate::core::player_appearance::PlayerAppearance>,
     latest_rtc_sample: Option<RuntimeRtcSample>,
     // Only in native tests: deterministic local RTC for an explicit field
     // controller fixture. Release controllers always sample the host clock.
@@ -9681,6 +9684,7 @@ fn initialize_bevy_runtime_shell(
         minnesota_atlas: minnesota_atlas_routes::walking_stops(runtime.data()),
         runtime,
         shell,
+        link_peer_look: None,
         latest_rtc_sample: None,
         #[cfg(test)]
         test_controller_rtc_sample: None,

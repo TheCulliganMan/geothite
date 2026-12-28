@@ -103,6 +103,172 @@ fn multiplayer_render_test_app() -> App {
     app
 }
 
+// Both real native controllers use the same verified pack identity but
+// separate game state, custom appearance, renderer and authenticated
+// endpoints. The TCP loopback transports the genuine binary protocol; it
+// does not emulate a hosted matchmaker or execute a Pokemon exchange.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "requires current CRYSTAL_INTERIOR_PACK; local loopback only"]
+fn paired_native_trade_room_receives_other_players_art_and_clears_on_disconnect() -> Result<()> {
+    use crystal_net::{LinkEndpoint, TcpLinkListener, TcpLinkTransport};
+    use std::time::{Duration, Instant};
+
+    fn prepare(
+        root: &AssetRoot, runtime: &CrystalRuntime, look: LinkLook, gender: u8,
+        preferred: (i16, i16),
+    ) -> App {
+        let room = &runtime.data().maps["TradeCenter"];
+        // Use an actual nearby floor, never alter a proxy, callback or map.
+        let at = [preferred, (4, 5), (5, 5), (4, 6), (5, 6)]
+            .into_iter()
+            .find(|point| interior_life::collision(runtime, room, *point) == Some("FLOOR")
+                && !room.objects.iter().any(|o| (o.x as i16,o.y as i16)==*point))
+            .expect("authored trade room approach floor");
+        let mut controller = interior_life::fixture(root, runtime, "TradeCenter", at);
+        let state = controller.shell.shell.session_mut().state_mut();
+        state.player_appearance = Some(look);
+        state.player_gender = gender;
+        mark_runtime_snapshot_dirty(&mut controller.shell);
+        let mut app = battle_render_regression_app(controller.shell);
+        app.insert_resource(Time::<()>::default())
+            .add_systems(Update, sync_visible_object_sprites.after(render_playfield));
+        app
+    }
+    fn proxy_pixels(app: &mut App) -> Vec<(String, Direction, Vec<u8>)> {
+        for _ in 0..3 { app.update(); }
+        let world = app.world_mut();
+        let mut query = world.query::<(&VisibleObjectSprite, &Sprite)>();
+        let handles = query.iter(world).filter_map(|(actor, sprite)| {
+            let id = actor.object_identifier.as_deref()?;
+            if !matches!(id, "TRADECENTER_CHRIS1" | "TRADECENTER_CHRIS2") {
+                return None;
+            }
+            assert_eq!(sprite.image, actor.standing, "native counterpart standing frame");
+            Some((id.to_owned(), actor.world_facing, sprite.image.clone()))
+        }).collect::<Vec<_>>();
+        let images = world.resource::<Assets<Image>>();
+        handles.into_iter().map(|(id, direction, image)| {
+            let image = images.get(&image).expect("real counterpart entity image");
+            assert_eq!((image.width(), image.height()), (16,16));
+            (id, direction, image.data.clone().expect("CPU native RGBA"))
+        }).collect()
+    }
+
+    let (root, runtime, _) = interior_life::load();
+    assert!(runtime.data().player_customization, "current Northstar creator enabled");
+    let mut a_look = LinkLook::field_lead(false);
+    let mut b_look = LinkLook::field_lead(true);
+    a_look.cycle(0, 3);
+    b_look.cycle(2, 2);
+    assert!(a_look.is_valid() && b_look.is_valid() && a_look != b_look);
+    let mut a = prepare(&root, &runtime, a_look, PLAYER_GENDER_MALE, (4, 5));
+    let mut b = prepare(&root, &runtime, b_look, PLAYER_GENDER_FEMALE, (5, 5));
+    let mut a_mp = disconnected_render_multiplayer_fixture();
+    let mut b_mp = disconnected_render_multiplayer_fixture();
+    b_mp.player_id = 2;
+    b_mp.config.player_id = 2;
+    a_mp.owns_internal_clock = true;
+    assert!(proxy_pixels(&mut a).is_empty() && proxy_pixels(&mut b).is_empty(),
+        "empty Cable Club must not show the stock red player placeholder");
+
+    let da = a.world().resource::<BevyRuntimeShell>().shell
+        .link_session_descriptor("local-peer-appearance", 1, "ALPHA")?;
+    let db = b.world().resource::<BevyRuntimeShell>().shell
+        .link_session_descriptor("local-peer-appearance", 2, "BETA")?;
+    assert_eq!(da.session, db.session);
+    let listener = TcpLinkListener::bind("127.0.0.1:0")?;
+    let client = TcpLinkTransport::connect(listener.local_addr()?, da.session.clone())?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let server = loop {
+        if let Some(transport) = listener.poll_accept(da.session.clone())? { break transport; }
+        assert!(Instant::now() < deadline, "loopback accept");
+        std::thread::yield_now();
+    };
+    let mut ea = LinkEndpoint::new(server, da.hello)?;
+    let mut eb = LinkEndpoint::new(client, db.hello)?;
+    ea.send_hello()?;
+    eb.send_hello()?;
+    let pump = |ea: &mut LinkEndpoint<TcpLinkTransport>,
+                    eb: &mut LinkEndpoint<TcpLinkTransport>,
+                    a: &mut App, b: &mut App,
+                    a_mp: &mut MultiplayerRuntime, b_mp: &mut MultiplayerRuntime| -> Result<()> {
+        for event in ea.poll()? {
+            a_mp.handle_endpoint_event(&mut a.world_mut().resource_mut::<BevyRuntimeShell>(), event)?;
+        }
+        for event in eb.poll()? {
+            b_mp.handle_endpoint_event(&mut b.world_mut().resource_mut::<BevyRuntimeShell>(), event)?;
+        }
+        Ok(())
+    };
+    while !ea.is_ready() || !eb.is_ready() {
+        pump(&mut ea, &mut eb, &mut a, &mut b, &mut a_mp, &mut b_mp)?;
+        assert!(Instant::now() < deadline, "authenticated peer hello");
+        std::thread::yield_now();
+    }
+    ea.send(LinkMessage::SessionSaveCheckpoint(da.save_checkpoint))?;
+    eb.send(LinkMessage::SessionSaveCheckpoint(db.save_checkpoint))?;
+    while !ea.is_ready_for_gameplay() || !eb.is_ready_for_gameplay() {
+        pump(&mut ea, &mut eb, &mut a, &mut b, &mut a_mp, &mut b_mp)?;
+        assert!(Instant::now() < deadline, "authenticated save checkpoints");
+        std::thread::yield_now();
+    }
+    assert_eq!(a_mp.peer_player_id, Some(2));
+    assert_eq!(b_mp.peer_player_id, Some(1));
+    // Send the exact profile constructor used by send_local_party, plus the
+    // existing room choice protocol. No fake PeerMenuChoice injection.
+    for (app, ep, mp) in [
+        (&a, &mut ea, &mut a_mp),
+        (&b, &mut eb, &mut b_mp),
+    ] {
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        ep.send(LinkMessage::MenuChoice(local_link_look_frame(shell, mp.player_id)?
+            .expect("native cosmetic frame")))?;
+        let frame = shell.shell.session().state().frame_counter.max(1);
+        ep.send(LinkMessage::MenuChoice(MenuChoiceFrame::new(
+            mp.player_id, Frame(frame), "cable_club_room", 1, 0,
+        )?))?;
+        mp.last_sent_link_room = Some(1);
+    }
+    while a.world().resource::<BevyRuntimeShell>().link_peer_look.is_none()
+        || b.world().resource::<BevyRuntimeShell>().link_peer_look.is_none()
+        || a_mp.remote_link_room != Some(1) || b_mp.remote_link_room != Some(1)
+    {
+        pump(&mut ea, &mut eb, &mut a, &mut b, &mut a_mp, &mut b_mp)?;
+        assert!(Instant::now() < deadline, "actual framed cosmetic and room choices");
+        std::thread::yield_now();
+    }
+    a_mp.synchronize_game_link_state(&mut a.world_mut().resource_mut::<BevyRuntimeShell>())?;
+    b_mp.synchronize_game_link_state(&mut b.world_mut().resource_mut::<BevyRuntimeShell>())?;
+    for (app, own, remote) in [(&mut a, a_look, b_look), (&mut b, b_look, a_look)] {
+        assert_eq!(link_peer_look(app.world().resource::<BevyRuntimeShell>()), Some(remote));
+        let pixels = proxy_pixels(app);
+        assert_eq!(pixels.len(), 1, "one genuine native counterpart object");
+        let (_, direction, rgba) = &pixels[0];
+        assert_eq!(rgba.as_slice(), remote.sprite(*direction, false).as_slice());
+        assert_ne!(rgba.as_slice(), own.sprite(*direction, false).as_slice(),
+            "the other trainer must not inherit the local look");
+    }
+    // Disconnect arrives as an actual framed peer message. The recipient
+    // clears its presentation immediately, while the sender is still live.
+    eb.send(LinkMessage::Disconnect { player_id: 2, reason: "left room".into() })?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while a.world().resource::<BevyRuntimeShell>().link_peer_look.is_some() {
+        for event in ea.poll()? {
+            a_mp.handle_endpoint_event(&mut a.world_mut().resource_mut::<BevyRuntimeShell>(), event)?;
+        }
+        assert!(Instant::now() < deadline, "actual disconnect receipt");
+        std::thread::yield_now();
+    }
+    assert!(proxy_pixels(&mut a).is_empty(), "departed peer entity removed");
+    assert_eq!(link_peer_look(b.world().resource::<BevyRuntimeShell>()), Some(a_look),
+        "one runtime's leave must not erase the other runtime's appearance");
+    b_mp.mark_disconnected(&mut b.world_mut().resource_mut::<BevyRuntimeShell>())?;
+    assert!(b.world().resource::<BevyRuntimeShell>().link_peer_look.is_none());
+    assert!(proxy_pixels(&mut b).is_empty(), "local leave removes other trainer");
+    Ok(())
+}
+
 #[test]
 fn direct_time_capsule_checks_moves_and_mail_without_changing_the_save() {
     let mut app = multiplayer_render_test_app();

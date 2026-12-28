@@ -7799,10 +7799,7 @@ fn render_playfield(
 
                 let link_proxy = crystal_assets::link_club::is_link_peer_proxy(&snapshot.overworld.map_name,object);
                 let peer_design = if link_proxy {
-                    if !runtime_shell.shell.session().state().link_session.serial_connection_status.is_established() {
-                        continue;
-                    }
-                    let Some(appearance) = link_peer_look() else {continue;};
+                    let Some(appearance) = link_peer_look(&runtime_shell) else {continue;};
                     Some(appearance)
                 } else {None};
                 // Day Care tokens refer to residents, not PNG asset names.
