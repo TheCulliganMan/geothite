@@ -3,6 +3,8 @@
 //! can render the same native crown without independently inventing species.
 #[path="tree_seasons/shiner.rs"]
 pub mod shiner;
+#[path="tree_seasons/moorhead.rs"]
+pub mod moorhead;
 #[path="tree_seasons/boundary.rs"]
 pub mod boundary;
 #[path="tree_seasons/winona.rs"]
