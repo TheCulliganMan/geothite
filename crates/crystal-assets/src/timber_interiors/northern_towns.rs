@@ -183,10 +183,30 @@ impl DistrictRoom {
                     _ => raw.strip_prefix('.').unwrap_or(raw),
                 };
                 let block = blocks[y / 2 * width + x / 2];
-                cells
-                    .push(Some(art.cell(name, block, &self.palette).with_context(
-                        || format!("missing {name} in {}", self.name),
-                    )?));
+                let mut cell = art.cell(name, block, &self.palette).with_context(
+                    || format!("missing {name} in {}", self.name),
+                )?;
+                // Exact authored exhibit ownership: the labels remain on the
+                // original fully solid museum cases. The 3D model identity is
+                // deliberately unchanged by this classic art finish.
+                if self.name == "MnGrandRapidsLoggingMuseum"
+                    && self.palette == "northGallery"
+                    && (2..4).contains(&y)
+                {
+                    let case = match x {
+                        2..=5 => Some(("districtLoggingCase", x - 2)),
+                        8..=11 => Some(("districtMillCase", x - 8)),
+                        _ => None,
+                    };
+                    if let Some((prefix, dx)) = case {
+                        let suffix = char::from(b'A' + ((y - 2) * 4 + dx) as u8);
+                        if name == format!("{prefix}{suffix}") && block == 0x0a {
+                            cell.set_classic(art, &format!("craft_{name}"), &self.palette)
+                                .context("museum exhibit finish")?;
+                        }
+                    }
+                }
+                cells.push(Some(cell));
             }
         }
         Ok(Some(Interior { sheet: None, cells }))
@@ -222,5 +242,37 @@ mod medical_art_tests {
         assert!(named.contains("MedFabPickPlaceA"));
         assert!(named.contains("MedFabSealedChamberA"));
         assert!(named.contains("MedPulseExplodedCaseA"));
+    }
+}
+
+#[cfg(test)]
+mod logging_museum_art_tests {
+    use super::*;
+    #[test]
+    fn logging_museum_exhibits_match_exact_native_case_ownership() -> Result<()> {
+        let art = super::super::drawings()?;
+        let room = plan("MnGrandRapidsLoggingMuseum").expect("native museum");
+        let blocks = room.blocks()?;
+        assert_eq!((room.width(), room.height()), (7, 6));
+        assert_eq!(room.signs.iter().map(|s| s.at).collect::<Vec<_>>(), [[2, 3], [10, 3]]);
+        assert_eq!(room.quest.as_ref().unwrap().item, "HARD_STONE");
+        let projection = room.project(art, "house", 7, &blocks)?.unwrap();
+        let mut changed = 0;
+        for (i, cell) in projection.cells.iter().enumerate() {
+            let cell = cell.unwrap();
+            if cell.classic().name.starts_with("craft_") {
+                let (x, y) = (i % 14, i / 14);
+                assert!((2..4).contains(&y) && ((2..6).contains(&x) || (8..12).contains(&x)));
+                assert_eq!(cell.block, 0x0a);
+                assert_eq!(cell.classic().name, format!("craft_{}", cell.name));
+                assert!(cell.classic().glyphs() != cell.glyphs());
+                changed += 1;
+            }
+        }
+        assert_eq!(changed, 16);
+        let mut wrong = blocks.clone();
+        wrong[0] ^= 1;
+        assert!(room.project(art, "house", 7, &wrong)?.is_none());
+        Ok(())
     }
 }
