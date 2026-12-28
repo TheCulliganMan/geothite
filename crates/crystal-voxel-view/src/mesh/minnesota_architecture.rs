@@ -34,6 +34,7 @@ pub(super) fn reserve_landmarks(
     reserved: &mut [bool],
 ) {
     north_districts::reserve_landmarks(frame, cells, g, reserved);
+    rochester_clock::reserve(frame,cells,g,reserved);
     cedar_plaza::reserve(frame, cells, g, reserved);
     shore_gate::reserve(frame,cells,g,reserved);
 }
@@ -45,6 +46,7 @@ pub(super) fn append_landmarks(
     claimed: &mut [bool],
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
+    rochester_clock::append(mesh,frame,cells,g,claimed);
     cedar_plaza::append(mesh, frame, cells, g, claimed);
     shore_gate::append(mesh,frame,cells,g,claimed);
 }
@@ -56,6 +58,7 @@ mod mankato_bakery;
 mod mankato_river_house;
 mod mankato_weaver;
 mod mankato_seed;
+mod rochester_clock;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
