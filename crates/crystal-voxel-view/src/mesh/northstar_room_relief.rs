@@ -57,6 +57,8 @@ mod lighthouse;
 mod duluth_shops;
 #[path = "northstar_room_relief/training_courts.rs"]
 mod training_courts;
+#[path = "northstar_room_relief/department.rs"]
+mod department;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -81,6 +83,9 @@ fn plans() -> &'static [Plan] {
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-duluth-shops/relief.json")).expect("exact five Duluth shop plans"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-training-courts/relief.json")).expect("exact training court plans"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/fair_exhibits.json")).expect("source-authenticated Fair exhibit wings"));
+        let department:Vec<Plan>=serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-department-venues/relief.json")).expect("exact department floor source");
+        all.retain(|p|!department.iter().any(|d|d.map==p.map));
+        all.extend(department);
         all
     })
 }
@@ -495,7 +500,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -682,6 +687,7 @@ pub(super) fn finish_scene(
     floor_material::append(mesh, frame, grid);
     duluth_shops::floor(mesh,frame,grid);
     training_courts::floor(mesh,frame,grid);
+    department::runner_floor(mesh,frame,grid);
     champion_floor::append(mesh, frame, grid);
     presentation::finish(mesh, frame, grid);
 }
@@ -768,6 +774,8 @@ pub(super) fn append(
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
             } else if medical_rooms::wall(&mut k,p) {
                 // Source-authenticated clinical/cleanroom wall courses.
+            } else if department::wall(&mut k,p) {
+                // Shared department construction and native sign faces.
             } else if training_courts::wall(&mut k,p) {
                 // Real training facility wall courses.
             } else if duluth_shops::wall(&mut k,p) {
@@ -838,6 +846,7 @@ pub(super) fn append(
     city_fixtures::append(mesh, grid, plots);
     boundary_plant::append(mesh, grid, plots);
     lighthouse::append(mesh,grid,plots);
+    department::append(mesh,grid,plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {

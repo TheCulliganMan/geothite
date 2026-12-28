@@ -115,6 +115,7 @@ fn theme(style: &str) -> Theme {
             [0.13, 0.22, 0.30],
             3.7,
         ),
+        "department" => ([0.86,0.92,0.94],[0.075,0.10,0.13],[0.34,0.40,0.38],[0.19,0.29,0.35],4.8),
         "marais" | "splitrock" => (
             [0.86, 0.92, 0.91],
             [0.10, 0.13, 0.15],
@@ -222,6 +223,9 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
                     } else {
                         continue;
                     }
+                }
+                "department" => {
+                    if matches!(role,b'C'|b'D'|b'S') && (x+z)%6==0 {(0.8,false,t.lamp,t.radius)}else{continue;}
                 }
                 "marais" | "splitrock" => {
                     if role==b'L' && z==4 && x==6 {
