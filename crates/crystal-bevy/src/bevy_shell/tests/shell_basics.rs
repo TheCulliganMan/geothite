@@ -2671,6 +2671,28 @@ fn classic_cargo_guard_accepts_held_a_edge_between_source_ticks() -> anyhow::Res
     assert_eq!(contact.player_tile, TilePosition::new(11, 12));
     assert_eq!(contact.target_tile, TilePosition::new(12, 12));
     assert_eq!(contact.facing, Direction::Right);
+    // An ordinary OBJECTTYPE_TRAINER uses the native deferred challenge
+    // presenter, not the raw script text window. Authenticate its exact
+    // compiled TRAINERTEXT_SEEN body before sending any input.
+    let expected_intro = PendingTrainerIntro {
+        origin_map_name: "MnIceCargoBasement".into(),
+        source_script: "MN_ICE_CARGO_GUARD".into(),
+        command_index: 0,
+    };
+    let request = r.data().scripted_trainer_battle_request(
+        &expected_intro.origin_map_name, &expected_intro.source_script, 0,
+    )?;
+    assert_eq!(request.seen_text, "MN_ICE_CARGO_GUARDSeenText");
+    let body = r.data().script_text_body_for_map(
+        &expected_intro.origin_map_name, &request.seen_text,
+    )?;
+    let initial = shell.shell.snapshot()?;
+    let expected_seen = render_visible_script_text_body(
+        body, &initial.script_events.named_buffers, &initial.trainer.player_name,
+        visible_rival_name(&initial), initial.progression.time.day_of_week,
+    );
+    assert!(expected_seen.contains("A phone rings in a") && expected_seen.contains("crate."));
+    assert!(shell.pending_trainer_intro.is_none() && shell.field_notice.is_none());
     let mut app = integrated_shell_test_app(shell);
     app.update();
     app.insert_resource(RuntimeTickTimer::new(1.0 / 60.0));
@@ -2684,28 +2706,48 @@ fn classic_cargo_guard_accepts_held_a_edge_between_source_ticks() -> anyhow::Res
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert_eq!(shell.shell.session().snapshot().frame, before, "no source tick on first fast host frame");
         assert!(shell.pending_overworld_a_press, "real field A edge was latched");
+        assert!(shell.pending_trainer_intro.is_none(), "the host-only frame may not advance source dialogue");
     }
     app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
     let mut seen = false;
     for _ in 0..160 {
+        assert!(app.world().resource::<ButtonInput<KeyCode>>().pressed(KeyCode::KeyZ));
+        assert!(!app.world().resource::<ButtonInput<KeyCode>>().just_pressed(KeyCode::KeyZ));
         app.update();
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert_eq!(shell.last_error, None);
         let snapshot = shell.shell.snapshot()?;
         assert!(snapshot.battle.is_none(), "one held A cannot confirm multiple source prompts");
-        if snapshot.ui.text.as_ref().is_some_and(|text| text.label == "MN_ICE_CARGO_GUARDSeenText") {
-            seen = true;
+        if let Some(intro) = shell.pending_trainer_intro.as_ref() {
+            assert_eq!(intro, &expected_intro, "one latched edge must open this exact original trainer");
+            assert_eq!(shell.field_notice.as_deref(), Some(expected_seen.as_str()));
+            assert!(visible_field_dialog_pages(&snapshot, shell)
+                .is_some_and(|pages| pages.first().is_some_and(|page| page.contains("A phone rings in a"))));
+            let candidate = shell.battle_origin.trainer_candidate.as_ref()
+                .expect("actual ordinary A retained original trainer contact");
+            assert_eq!(candidate.target_identifier, "MN_ICE_CARGO_GUARD");
+            assert_eq!(candidate.target_tile, TilePosition::new(12, 12));
+            assert_eq!(candidate.source.map_name, "MnIceCargoBasement");
             assert!(!shell.pending_overworld_a_press);
+            assert!(shell.shell.session().snapshot().frame > before, "only a real source tick may open the challenge");
+            seen = true;
             break;
         }
     }
-    assert!(seen, "the latched held A must actually open the original trainer's dialogue");
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert!(seen, "the latched held A must actually open the original trainer dialogue: source frame {}, latch {}, pending intro {:?}, visible notice {:?}, raw text {:?}, last action {:?}",
+        shell.shell.session().snapshot().frame, shell.pending_overworld_a_press,
+        shell.pending_trainer_intro, shell.field_notice,
+        shell.shell.snapshot()?.ui.text.as_ref().map(|t| &t.label), shell.last_action_status);
     for _ in 0..24 { app.update(); }
     {
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert!(!shell.pending_overworld_a_press);
         assert!(shell.shell.snapshot()?.battle.is_none());
-        assert!(shell.shell.snapshot()?.ui.text.as_ref().is_some_and(|text| text.label == "MN_ICE_CARGO_GUARDSeenText"));
+        assert_eq!(shell.pending_trainer_intro.as_ref(), Some(&expected_intro));
+        assert_eq!(shell.field_notice.as_deref(), Some(expected_seen.as_str()));
+        assert!(app.world().resource::<ButtonInput<KeyCode>>().pressed(KeyCode::KeyZ));
+        assert!(!app.world().resource::<ButtonInput<KeyCode>>().just_pressed(KeyCode::KeyZ));
     }
     // Follow the ordinary dialogue with real source button-up time between
     // fresh A presses, not an injected battle or result receipt.
