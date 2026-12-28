@@ -31,6 +31,18 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Native west Tamarack Trail complete private all-WALL crowns:
+// 90/91/9e..a3 with every glyph in the classic d4..df/ec..f7 tree run.
+#[rustfmt::skip]
+const TAMARACK_NORTH:[u32;24]=[
+0xffffffff,0x1fc01ff9,0x1fc01ff9,0x1fc01ff9,0x7c007f9,0x7c00781,0x7000001,0x7000001,
+0x1,0x3,0x3,0x3,0xf,0x6007,0x3,0xfe4e1,0x89085,0x304a7,0xa0003,0x8000f,0x2000000d,0xc0000001,0xdf080000,0xff080001,
+];
+#[rustfmt::skip]
+const TAMARACK_SOUTH:[u32;8]=[
+0xff080001,0xff0f78bb,0xff080001,0xfe080001,0xfe0c0001,0xfe0c0001,0xfe0e9fc1,0xffffffff,
+];
+
 // Iron Range: all four connected native sheets. Exact private complete
 // WALL recipes 91/92/a5..aa, using only original cf..de crown glyphs.
 #[rustfmt::skip]
@@ -129,6 +141,8 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
+        "MnR20C00R00"=>(32,&TAMARACK_NORTH,[0,0],"MnR20"),
+        "MnR20C00R01"=>(32,&TAMARACK_SOUTH,[0,96],"MnR20"),
         "MnR09C00R00"=>(32,&IRON_NW,[0,0],"MnR09"),
         "MnR09C00R01"=>(32,&IRON_SW,[0,96],"MnR09"),
         "MnR09C01R00"=>(32,&IRON_NE,[128,0],"MnR09"),
@@ -152,6 +166,22 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn west_tamarack_trail_matches_native_boreal_chart_without_claiming_east_thaw_bank(){
+    let mut counts=[0;2];
+    for (i,map,rows,offset) in [(0,"MnR20C00R00",&TAMARACK_NORTH[..],0),(1,"MnR20C00R01",&TAMARACK_SOUTH[..],96)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let (col,row)=(p[0]/2,(p[1]+offset)/2+1);let s=salt("MnR20");
+            let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+            assert_eq!(half_at(map,p),expected);counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[392,244]);
+    assert_eq!(half_at("MnR20C00R00",[124,96]),half_at("MnR20C00R01",[124,0]));
+    assert!(half_at("MnR20C01R00",[0,0]).is_none());
+    assert!(half_at("MnR20Cave1F",[0,0]).is_none());
+ }
+
  #[test]fn iron_range_four_private_sheets_retain_original_boreal_chart(){
     let mut counts=[0;4];
     for (i,map,rows,chart) in [(0,"MnR09C00R00",&IRON_NW[..],[0,0]),(1,"MnR09C00R01",&IRON_SW[..],[0,96]),
