@@ -1,10 +1,12 @@
 #[cfg(feature = "voxel-view")]
 #[test]
 fn overview_and_padded_classic_scans_never_compact_each_others_slots() {
-    // Native Mankato overview is precisely 48x36 metatiles. The LCD still
+    // Native Mankato overview is 48x36 walking squares (24x18 metatiles). The LCD still
     // extends beyond its north/west map edges with the ordinary 48-cell halo.
-    for (start, size) in [(IVec2::new(38,27),UVec2::new(192,144)),
-        (IVec2::new(-8,-7),UVec2::new(40,32)),
+    for (start, size) in [(IVec2::new(38,27),UVec2::new(96,72)),
+        (IVec2::new(-8,-7),UVec2::new(8,8)),
+        (IVec2::new(0,50),UVec2::new(120,88)),
+        (IVec2::new(117,83),UVec2::new(256,184)),
         (IVec2::new(180,130),UVec2::new(192,144))] {
         let classic=classic_scan_window(start);
         let visual=VisualWorldWindow {origin: IVec2::ZERO,size};

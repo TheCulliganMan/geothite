@@ -146,6 +146,7 @@ include!("tests/pokemon_overworld_context.rs");
 include!("tests/pokemon_overworld_batch.rs");
 include!("tests/pokemon_party_sprites.rs");
 include!("tests/character_source.rs");
+include!("tests/full_guide_overview.rs");
 include!("tests/tile_animation_provenance.rs");
 include!("tests/intro_title_rendering.rs");
 include!("tests/title_flow.rs");
