@@ -38,6 +38,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
 /// A real local thistle plant, not a flat path decal or a generic flower bed.
 pub(super) fn thistle(print:&Print)->bool {print.art==THISTLE.art && print.inks==THISTLE.inks}
 pub(super) fn maple(print:&Print)->bool {print.art==MAPLE.art && print.inks==MAPLE.inks}
+pub(super) fn lily(print: &Print) -> bool { print.art == LILY.art && print.inks == LILY.inks }
 
 /// Only authored, low vegetation: preserve the original stencil and leave
 /// architectural decorations, tracks and water motifs alone.
