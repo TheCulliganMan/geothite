@@ -951,12 +951,50 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
     });
     publish(data, room)
 }
+// Split Rock's independent cliff lighthouse cannot change its optics display
+// merely because the player repaired Grand Marais's modern harbor beacon.
+// Repair already-materialized hosted/native packs as well as fresh towers;
+// retain both historical text labels for a saved dialog already in progress.
+fn separate_split_rock_optics(data: &mut GameDataSet) -> Result<()> {
+    const MAP: &str = "MnR11SplitRockLighthouseLantern";
+    const PANEL: &str = "MnR11SplitRockLighthouseSignalPanel";
+    const TEXT: &str = "MnR11SplitRockLighthouseSignalPanelText";
+    const AFTER: &str = "MnR11SplitRockLighthouseSignalPanelAfter";
+    const AFTER_TEXT: &str = "MnR11SplitRockLighthouseSignalPanelAfterText";
+    let mut room = data.maps.get(MAP).context("native Split Rock lantern")?.clone();
+    let old = json!([
+        c("checkevent", &["EVENT_MN_GRAND_MARAIS_SIGNAL"]),
+        c("iftrue", &[AFTER]),
+        c("jumptext", &[TEXT]),
+    ]);
+    let local = json!([c("jumptext", &[TEXT])]);
+    ensure!(room.scripts.get(PANEL).is_some_and(|v| v == &old || v == &local), "changed Split Rock optical panel");
+    let optics = body(&[
+        "FRESNEL LENS",
+        "The cliff beacon",
+        "sweeps open water.",
+        "A fog horn guides",
+        "ships below it.",
+    ])?;
+    ensure!(room.scripts.contains_key(TEXT) && room.scripts.contains_key(AFTER_TEXT), "missing historic Split Rock optical text");
+    if room.scripts.get(PANEL) == Some(&local)
+        && room.scripts.get(TEXT) == Some(&optics)
+        && room.scripts.get(AFTER_TEXT) == Some(&optics)
+    {
+        return Ok(());
+    }
+    room.scripts.insert(PANEL.into(), local);
+    room.scripts.insert(TEXT.into(), optics.clone());
+    room.scripts.insert(AFTER_TEXT.into(), optics);
+    publish(data, room)
+}
+
 impl GameDataSet {
     /// Public checkpoint, store and lighthouse modernization. No new
     /// progression flag or story gate is imposed by visiting these rooms.
     pub fn materialize_landmark_rooms(&mut self) -> Result<()> {
         if self.maps.contains_key("MnGrandMaraisLighthouseQuarters") {
-            return Ok(());
+            return separate_split_rock_optics(self);
         }
         for p in PLANS.iter().filter(|p| !p.new) {
             if p.id.starts_with("MnMinneapolisDepartmentStore") {
@@ -966,7 +1004,8 @@ impl GameDataSet {
             }
         }
         tower(self, "MnGrandMaraisLighthouse")?;
-        tower(self, "MnR11SplitRockLighthouse")
+        tower(self, "MnR11SplitRockLighthouse")?;
+        separate_split_rock_optics(self)
     }
 }
 #[cfg(test)]

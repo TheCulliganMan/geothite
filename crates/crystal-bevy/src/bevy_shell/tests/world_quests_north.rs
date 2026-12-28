@@ -538,3 +538,46 @@ fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {
     assert!(!event(&c, "EVENT_MN_GRAND_MARAIS_SIGNAL"));
     Ok(())
 }
+
+/// The native optical panel is readable from real public floor and reports
+/// the correct station regardless of Grand Marais's independent repair.
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn split_rock_optical_panel_keeps_local_identity_after_harbor_repair() -> Result<()> {
+    let (root, r) = load();
+    const FLAG: &str = "EVENT_MN_GRAND_MARAIS_SIGNAL";
+    for repaired in [false, true] {
+        for (map, script, label, expected) in [
+            (
+                "MnR11SplitRockLighthouseLantern",
+                "MnR11SplitRockLighthouseSignalPanel",
+                "MnR11SplitRockLighthouseSignalPanelText",
+                &["FRESNEL LENS", "cliff beacon", "open water"][..],
+            ),
+            (
+                "MnGrandMaraisLighthouseLantern",
+                "MnGrandMaraisLighthouseSignalPanel",
+                if repaired { "MnGrandMaraisLighthouseSignalPanelAfterText" } else { "MnGrandMaraisLighthouseSignalPanelText" },
+                if repaired { &["HARBOR SIGNAL OK."][..] } else { &["Await harbor feed."][..] },
+            ),
+        ] {
+            let mut opened = None;
+            for (stand, face) in candidates(&r, map, script)? {
+                let mut c = fixture(&root, &r, map, stand);
+                c.shell.shell.session_mut().state_mut().flags.set_event_flag(FLAG, repaired)?;
+                mark_runtime_snapshot_dirty(&mut c.shell);
+                press(&mut c, face);
+                if c.shell.shell.current_overworld_interaction_checked()?.is_some_and(|i| i.script == script) {
+                    press(&mut c, A);
+                    opened = Some(c);
+                    break;
+                }
+            }
+            let mut c = opened.with_context(|| format!("unreachable optical panel {map}"))?;
+            super::winona::cinematic_read(&mut c, label, expected);
+            assert_eq!(event(&c, FLAG), repaired);
+            assert!(!has(&c, "LIGHT_SPLIT") && !has(&c, "LIGHT_MARAIS"));
+        }
+    }
+    Ok(())
+}
