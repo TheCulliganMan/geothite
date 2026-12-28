@@ -216,6 +216,12 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
         } else {
             travel(&mut c, Down, "MnGrandMarais", (15, 9));
             page(&mut c, "MnN2LateMaraisShoreWitnessText");
+            let witness = r.data().maps["MnGrandMarais"]
+                .script_text_bodies["MnN2LateMaraisShoreWitnessText"].commands.iter()
+                .filter_map(|row| row.args.first())
+                .map(|line| line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+            assert!(witness.contains("Grandpa is at the shore station"));
+            assert!(witness.contains("GALE from shore rescue. She'll know if the warning is real"));
             assert_witness(&c, "MNGRANDMARAIS_NPC3", (13, 11))?;
             assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
             page(&mut c, "MnN2LateMaraisAlarmText");

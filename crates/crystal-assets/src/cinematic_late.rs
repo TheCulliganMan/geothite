@@ -1239,8 +1239,8 @@ impl GameDataSet {
                 &[15],
                 &[9],
                 &[
-                    "STUDENT: Did you hear that? A dam broke! My grandpa is at the lake. I have to find him!",
-                    "Wait, that's Gale. He works with the shore radio. What happened?",
+                    "STUDENT: Did you hear that? A dam broke! Grandpa is at the shore station. I have to find him!",
+                    "Wait, that's GALE from shore rescue. She'll know if the warning is real!",
                 ],
                 &[
                     "STUDENT: I'll find Grandpa and tell him to wait for the real warning. Please hurry to MINA!",
