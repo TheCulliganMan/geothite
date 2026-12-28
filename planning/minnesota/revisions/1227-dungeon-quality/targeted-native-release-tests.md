@@ -1,6 +1,6 @@
 # Future release targeted native receipt (not a campaign playthrough)
 
-Source audit: `27fede75` through `bf815749` (2026-12-27 working series), including the seven exact failures in `27fede75/targeted-tests-fail.txt`. The CSV/TSV manifest lists each exact test by owning crate, ignore mode, required pack environment, proof output, and scope. It includes all tests added or directly edited in that source range, adjacent strict geometry assertions, and the most relevant already-existing trigger/route regressions. It intentionally does not list any full-campaign or long traversal test.
+Source audit: `27fede75` through `2ffbc16c`, plus nominated Fair quiz `f2f90841` and Castanake `06ad69ff` (2026-12-27 working series), including the seven exact failures in `27fede75/targeted-tests-fail.txt`. The CSV/TSV manifest lists each exact test by owning crate, ignore mode, required pack environment, proof output, and scope. It includes all tests added or directly edited in that source range, adjacent strict geometry assertions, and the most relevant already-existing trigger/route regressions. It intentionally does not list any full-campaign or long traversal test.
 
 ## Run with immutable binaries only
 
@@ -17,3 +17,6 @@ Example:
 For complete coverage omit `-Scope`; to stage only art or seasons use `-Scope art,season`, or choose `-Crate crystal-voxel-view` for the source rig and GPU-independent geometry checks. `-InventoryOnly` resolves exact names from the actual binary without running tests. It refuses zero or multiple suffix matches, invokes only the resulting fully qualified `--exact` test, and requires both `running 1 test` and a single successful result (a zero-test/ignored success is a failure). Each run writes actual binary SHA-256, exact inventory, per-test native log and summary CSV. Missing tests, missing pack, wrong test mode, failed tests and incomplete results are blockers, never recorded as passes.
 
 The seven predecessor failure tests were verified to resolve uniquely with inventory-only mode against their actual frozen test executables (not executed). New test names are source-audited against the referenced candidate but have not been compiled here. No native pass claim is made until the root runs the new exact binaries.
+## Incremental receipt update
+
+The later frozen 674 targeted reruns passed the Manor, Depot headset, Waterfall, northern seam, Rowe and Route 12 corrections per root QA. The city-consent test has a later dairy failure under investigation and remains a release gate. These are historical reruns, not evidence that the new master has passed. Added exact R18 reciprocal park seam (native Winona pack), Rainy River native 2D seasonal backdrop (unit), Fair quiz U-shaped counter geometry (unit), and four exact Castanake source/native rig tests from the nominated additional patch. The last five must exist in the selected final candidate or the inventory refuses to pass.
