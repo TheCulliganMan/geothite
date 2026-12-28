@@ -56,3 +56,14 @@ rest motion, no full campaign.
 
 ## Adult silhouette repair
 Compared actual native 17f gallery #155 with approved mn-f080/thematic-refinement-20261104-v2 front/back. The lower true creature previously had no eyes and rounded straight current wrists. New closed swept two-part curled lift-fins, central pointed keel and two slanted true eyes read independently of the upper optical false mask. Upper eye geometry remains on original dynamic lid/focus/edge joints; all arm/tip/crest/foot joint IDs and pivots unchanged. Loomlet authored mesh records are exactly equal. 40 parts / 15,453 source vertices. Blender manifold/normal/positive-volume assertions pass. Native clip test added; deployment and native capture pending.
+
+## Adult optical sheet refinement
+Compared the exact packed front/back with the actual neutral source mesh:
+the original pointed lozenge, dark lower inverse diamond and three stepped
+pale reflective ray pairs are now actual thin optical sheets (not rounded
+inflated lobes). The lower curl pair remains on existing arm/wrist owners
+but uses narrower cross-sections. Surface geometry reaches the existing
+spectral glyphs and the edge/brow parts no longer cross into exaggerated
+X shapes. All dynamic glints, body keel and true eyes, crest tips, feet,
+original neutral envelope, head/eye envelope and joint anchors are retained.
+Loomlet records remain exactly unchanged. Native gameplay review pending.
