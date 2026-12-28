@@ -326,7 +326,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnArcSPBeforeText",
                 &[
-                    "REED: Step aside, MINA. The wagon's ready.",
+                    "REED: Step aside, MINA. The pump's ready to ship.",
                     "MINA: Same split ring as the pump that flooded our mine. Read this date!",
                     "REED: HALE says it's a new seal. I'm not losing another job.",
                 ],

@@ -2056,8 +2056,8 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthMinaTip",
         MINA,
         &[
-            "RUNNER: Are you looking for Mina? She sent me to find you! ICE moved a shipment to UNION DEPOT.",
-            "Follow the streets to the northwest corner of ST. PAUL. MINA is at the station. She needs help before they ship out again!",
+            "RUNNER: MINA sent me! ICE has another pump at UNION DEPOT. She says one like it flooded her crew.",
+            "Bring Ellis's sketch. Find MINA in northwest ST. PAUL. She won't let that pump leave!",
         ],
     );
     put(

@@ -659,7 +659,12 @@ fn cinematic_st_paul_runner_visible_at_actual_road_and_return_ports() -> anyhow:
         assert!(!event(&c,TIP));
         assert!(!event(&c,"EVENT_MN_COURIER_DEFEATED"));
         capture(&mut c,&format!("st-paul-runner-{name}"));
-        finish(&mut c);
+        // Read the actual unavoidable story text from each arrival, not a
+        // static dialogue catalogue or an inferred quest flag.
+        super::winona::cinematic_read(&mut c, "MnN2SouthMinaTipText", &[
+            "another pump at UNION DEPOT", "flooded her crew", "Bring Ellis's sketch",
+            "northwest ST. PAUL", "won't let that pump leave",
+        ]);
         assert!(event(&c,TIP));
         assert!(!event(&c,"EVENT_MN_COURIER_DEFEATED"));
         assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(RUNNER));
