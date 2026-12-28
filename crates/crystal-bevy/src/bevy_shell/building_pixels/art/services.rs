@@ -139,6 +139,7 @@ impl Sprite {
             let shade = match row {
                 0 => LINE,
                 1..=2 => lip,
+                3..=6 if self.snow && row < roof-13 => if row<5 {SNOW}else{ICE},
                 3..=6 => p[3],
                 n if n > roof - 6 => p[1],
                 _ => p[2],

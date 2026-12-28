@@ -23,8 +23,8 @@ const BED: Palette = [
 const SNOW_BED: Palette = [
     [237, 248, 253],
     [208, 224, 231],
-    [113, 151, 155],
-    [148, 145, 132],
+    [196, 218, 226],
+    [142, 158, 155],
 ];
 pub(super) fn draw(
     a: &Art<'_>,
@@ -67,6 +67,20 @@ pub(super) fn draw(
     if (0x1c..=0x26).contains(&b) && g == 3 {
         formal_rose(a, x, y, t);
         return true;
+    }
+    // The exact source benches have alternating 0/1 slats and 3 outline.
+    // Keep their entire silhouette and the walkable backing. Only the
+    // upper and seat slats catch snow; steel/timber legs stay legible.
+    if a.snow && b==0x0e && y.rem_euclid(4)<3
+        && g==0x07+(y.rem_euclid(4)*16+x.rem_euclid(4))as u8 {
+        t.palette=a.light.illuminate(if y.rem_euclid(4)<2 {[[237,247,251],[199,216,223],[142,121,105],[75,68,70]]}
+            else {[[235,246,251],[182,164,140],[138,112,90],[64,58,63]]});return true;
+    }
+    if a.snow && (0x6d..=0x72).contains(&b) && g==0x58 && a.role(b,x,y)==Role::Wall {
+        t.palette=a.light.illuminate([[235,246,250],[219,231,236],[161,146,132],[76,73,75]]);return true;
+    }
+    if a.snow && (0x6d..=0x72).contains(&b) && g==3 && a.role(b,x,y)==Role::Wall {
+        formal_rose(a,x,y,t);return true;
     }
     if animated || t.priority_from_row.is_some() || a.role(b, x, y) != Role::Floor {
         return false;
@@ -182,8 +196,11 @@ fn hedges(a: &Art<'_>, x: i32, y: i32, t: &mut BattleTransitionTile) {
             if depth == 4 { 2 } else { 1 }
         } else if round < 10 && !a.snow {
             if round < 2 { 1 } else { 3 }
-        } else if a.snow && n % 8 == 0 {
-            3
+        } else if a.snow {
+            // A buried row of dormant shrubs is a light continuous drift.
+            // Only sparse twig tips and shadow on the curb remain visible.
+            let drift=super::super::snow_meadow::field(px,py,38,23,0x71ad0e62);
+            if n%23==0 {3} else if drift<112{1}else{0}
         } else if n % 9 == 0 {
             0
         } else {

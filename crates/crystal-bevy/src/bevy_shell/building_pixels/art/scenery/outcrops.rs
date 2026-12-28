@@ -43,6 +43,14 @@ impl Sprite {
             (67, 6, 56, 10), (76, 2, 61, 12), (87, 0, 63, 14), (100, 0, 64, 15),
         ] {
             self.strata(y, west, east, height, stone);
+            if self.snow {
+                // Powder catches the limestone crown and each real shelf,
+                // but the vertical fissure and warm sandstone face survive.
+                for x in west+2..east-1 {let depth=2+(x.div_euclid(4)+y)%3;
+                    self.rect(x,y+1,1,depth.min(height-2),SNOW);
+                    self.dot(x,y+1+depth.min(height-2),ICE);
+                }
+            }
         }
         for (x, y, h) in [(31, 10, 11), (32, 21, 8), (30, 28, 14), (31, 41, 9)] {
             self.rect(x, y, 2, h, stone[1]);
@@ -59,8 +67,8 @@ impl Sprite {
                 for dy in 0..10 {
                     let r = dy * (j + 5) / 8;
                     self.rect(x - r, top + dy, 2 * r + 1, 1, PINE[0]);
-                    self.rect(x - r + 1, top + dy, r * 2 - 1, 1, PINE[2]);
-                    self.rect(x - r + 1, top + dy, r, 1, PINE[3]);
+                    self.rect(x-r+1,top+dy,r*2-1,1,if self.snow{0x6d94a5}else{PINE[2]});
+                    self.rect(x-r+1,top+dy,r,1,if self.snow && dy%3!=2{SNOW}else{PINE[3]});
                 }
             }
         }

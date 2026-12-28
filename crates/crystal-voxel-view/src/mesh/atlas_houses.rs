@@ -517,6 +517,20 @@ impl Lot<'_> {
         let (town, address) = street.unwrap_or(("MnWinona", [0, 0]));
         let paintwork = finish(town, address);
         let snow = crate::minnesota::snow_at(mesh.snow_ground, town, [0., 0.]) >= 0.5;
+        if street.is_none() && snow && matches!(label,"northstar/glacier-station"|"northstar/winona-home"|"northstar/field-station") {
+            // These three old landmarks take the no-street atlas path, so
+            // their full roof geometry never received the city snow finish.
+            // Limit snow to upward high surfaces, excluding facade, lamps,
+            // glazed vertical windows, and ground/planter ornament.
+            for i in start..mesh.solid.colors.len() {
+                let [r,g,b,a]=mesh.solid.colors[i];
+                let y=mesh.solid.positions[i][1];let normal=mesh.solid.normals[i][1];
+                if mesh.solid.uvs[i]==ATLAS_PAINT_UV && y>scale[1]*1.85 && normal>0.42 && r+g+b<2.1 {
+                    let shade=(0.82+normal*0.15).min(1.);
+                    mesh.solid.colors[i]=[0.88*shade,0.94*shade,0.98*shade,a];
+                }
+            }
+        }
         if let Some((town, door)) = street {
             if town != "MnWinona" || snow {
                 finish_paint(mesh, model, start, paintwork, snow);

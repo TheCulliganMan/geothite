@@ -16,7 +16,7 @@ impl Sprite {
             let x = c + d;
             let top = 1 + d.abs() * 6 / 5;
             self.rect(x, top, 1, y - top + 3, IVORY[3]);
-            self.courses(x, top, 1, &[LINE, BERRY[4], BERRY[2], BERRY[1], LINE, LIGHT]);
+            self.courses(x,top,1,if self.snow{&[LINE,SNOW,0xc9e3eb,BERRY[1],LINE,LIGHT]}else{&[LINE,BERRY[4],BERRY[2],BERRY[1],LINE,LIGHT]});
             if d % 4 == 0 {
                 self.courses(x, top + 6, 1, &[BRASS, BEAM]);
             }
@@ -96,7 +96,10 @@ impl Sprite {
                 } else {
                     p[shade]
                 };
-                self.dot(x, j, ink);
+                let ink=if self.snow && edge>1 && ink!=LINE && j<y*3/4+(x/6%4)-1 {
+                    if j%6==5 {0xc9e3eb}else if x%11==3 {0xe1f1f3}else{SNOW}
+                }else{ink};
+                self.dot(x,j,ink);
             }
         }
         let cap = 5 + (knee - 3) * 3 / 2;

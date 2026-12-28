@@ -2323,6 +2323,13 @@ pub(super) fn append_props_with_frame(
             p.height * g.tile_height / (m.max[1] - m.min[1]),
             None,
         );
+        if p.kind==Kind::ParkBench && frame.is_some_and(|f| f.scenery_map_at(p.rect[0] as u32,p.rect[1] as u32)=="MnR04C00R00" && crate::minnesota::frame_snow_cover(f,"MnR04C00R00",[map_origin[0] as f32+p.rect[0] as f32,map_origin[1] as f32+p.rect[1] as f32])>=0.5) {
+            for i in first..mesh.solid.colors.len() {
+                if mesh.solid.normals[i][1]>0.6 && mesh.solid.positions[i][1]>0.33*g.tile_height {
+                    let a=mesh.solid.colors[i][3];mesh.solid.colors[i]=[0.88,0.94,0.97,a];
+                }
+            }
+        }
         if let Some(palette) = palette {
             if p.kind == Kind::RouteSign {
                 m.recolor_fitted_sign(&mut mesh.solid, first, palette);
