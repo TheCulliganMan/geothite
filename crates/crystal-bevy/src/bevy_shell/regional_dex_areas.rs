@@ -146,6 +146,8 @@ fn site_name(map: &str, stop: &minnesota_atlas_routes::Stop) -> String {
         "MnDriftlessLampGallery" => "DRIFTLESS LAMP GALLERY",
         "MnIronDrillApproach" => "IRON DRILL APPROACH",
         "MnIronSump" => "IRON SUMP",
+        "MnSuperiorIceCave1F" => "SUPERIOR ICE CAVE 1F",
+        "MnSuperiorIceCaveB1F" => "SUPERIOR ICE CAVE B1",
         "MnVoyageursIce1F" => "VOYAGEURS ICE 1F",
         "MnVoyageursIceB1F" => "VOYAGEURS ICE B1F",
         _ => {

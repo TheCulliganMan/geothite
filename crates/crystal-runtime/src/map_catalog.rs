@@ -26,6 +26,15 @@ impl CrystalRuntime {
                     let mut snapshot = (**base).clone();
                     snapshot.blocks.clone_from(&active_map.metatile_ids);
                     Arc::new(snapshot)
+                } else if let Some(index) = crystal_assets::superior_ice_cave::gate_index(map_name, base.attributes.width, base.attributes.height, &base.events.warps) {
+                    let mut snapshot = (**base).clone();
+                    if let Some(overrides) = state.map_block_overrides.get(map_name) {
+                        for ((x,y),block) in overrides {
+                            snapshot.blocks[usize::from(*y)*usize::from(snapshot.attributes.width)+usize::from(*x)] = *block;
+                        }
+                    }
+                    snapshot.blocks[index] = crystal_assets::superior_ice_cave::gate_block(&state.time);
+                    if snapshot.blocks == base.blocks { Arc::clone(base) } else { Arc::new(snapshot) }
                 } else if let Some(overrides) = state.map_block_overrides.get(map_name) {
                     // Connected maps can expose writes from a previous visit.
                     let mut snapshot = (**base).clone();

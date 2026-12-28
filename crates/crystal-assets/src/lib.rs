@@ -502,6 +502,7 @@ pub mod route19_forest_study;
 pub mod route13_boulder_walk;
 pub mod route6_pool_lure;
 pub mod route17_pine_cache;
+pub mod superior_ice_cave;
 mod route18_mille_seam;
 mod route9_iron_seams;
 mod route12_bog_shore;

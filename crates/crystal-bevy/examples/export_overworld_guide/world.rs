@@ -410,6 +410,9 @@ pub(super) fn export(runtime: &CrystalRuntime, manifest: &Value, output: &Path) 
                     }
                 }
             }
+            if room.id == "MnR11C00R02" && (w.x,w.y) == crystal_assets::superior_ice_cave::MOUTH {
+                door["weatherCondition"] = json!("snowing");
+            }
             doors.push(door);
         }
         // Retain every script referenced by an actor or scene even if it uses
