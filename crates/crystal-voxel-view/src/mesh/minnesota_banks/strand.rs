@@ -6,6 +6,8 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::margins;
+#[path = "mankato_pond_source.rs"]
+mod mankato_pond_source;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
 use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
 use crate::minnesota::{self, habitat::Habitat};
@@ -184,6 +186,73 @@ fn dress(
     }
 }
 
+/// Small ornamental public pond: native LCD has a narrow reedy turf/silt
+/// margin, not a row of heavy orange bluff boulders. Fit a shallow bank toe
+/// against the existing wet/dry support, never claim or lift either tile.
+fn mankato_pond_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: bool) {
+    let seed = meadow_noise(cell.x as f32 * 1.31, cell.y as f32 * 1.13) + 0.5;
+    let h = (edge.lip + edge.rise * 0.5).max(0.01);
+    let left = (-0.48f32).max(edge.span[0]);
+    let right = 0.48f32.min(edge.span[1]);
+    let width = 0.115 + seed * 0.075;
+    let knots = [
+        (-0.015, h * 0.91),
+        (width * 0.30, h * 0.63),
+        (width, h * 0.13),
+        (width + 0.038, 0.003),
+    ];
+    let paints = if snow {
+        [
+            [0.68, 0.78, 0.83, 1.],
+            [0.58, 0.66, 0.70, 1.],
+            [0.31, 0.39, 0.43, 1.],
+        ]
+    } else {
+        [
+            [0.20, 0.28, 0.105, 1.],
+            [0.26, 0.218, 0.13, 1.],
+            [0.15, 0.135, 0.094, 1.],
+        ]
+    };
+    for i in 0..3 {
+        let (a, y) = knots[i];
+        let (b, z) = knots[i + 1];
+        let mut q = [
+            edge.point(left, a, y),
+            edge.point(right, a, y),
+            edge.point(right, b, z),
+            edge.point(left, b, z),
+        ];
+        let mut normal = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or_zero();
+        if normal.y < 0. {
+            q.reverse();
+            normal = -normal;
+        }
+        super::super::append_solid_quad(
+            mesh,
+            q.map(|v| v.to_array()),
+            normal.to_array(),
+            paints[i],
+        );
+    }
+    // A few quiet small pebbles along sheltered edges. Neither a continuous
+    // riprap row nor large stones on top of tiny native fishing steps.
+    if seed > 0.77 {
+        let color = if snow {
+            Vec3::new(0.64, 0.72, 0.75)
+        } else {
+            Vec3::new(0.25, 0.22, 0.16)
+        };
+        edge.stone(
+            mesh,
+            [(seed - 0.5) * 0.43, 0.115],
+            [0.095, 0.065],
+            (h * 0.24).min(0.11),
+            seed,
+            [color, color * 1.17],
+        );
+    }
+}
 // The pier panels may borrow dry ground drawings. Test the owning source
 // coordinates so cropped chunks on both sides of a map seam agree.
 fn deck(map: &str, cell: IVec2) -> bool {
@@ -431,6 +500,32 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
+            if map == "MnMankato" && frame.scenery_map_at(cells[i].column, cells[i].row) == map {
+                let wet = cells[i];
+                let wp = frame.scenery_grid_origin_at(wet.column, wet.row)
+                    + IVec2::new(wet.column as i32, wet.row as i32);
+                let a = &wet.source;
+                let b = &dry.source;
+                if a.subtile_column == wp.x.rem_euclid(4) as u8
+                    && a.subtile_row == wp.y.rem_euclid(4) as u8
+                    && b.subtile_column == cell.x.rem_euclid(4) as u8
+                    && b.subtile_row == cell.y.rem_euclid(4) as u8
+                    && mankato_pond_source::edge(
+                        wp.to_array(),
+                        &a.tileset_id,
+                        [a.metatile_id, a.tile_index],
+                        cell.to_array(),
+                        &b.tileset_id,
+                        [b.metatile_id, b.tile_index],
+                    )
+                {
+                    let snow =
+                        minnesota::snow_at(frame.snow_ground, map, [cell.x as f32, cell.y as f32])
+                            > 0.45;
+                    mankato_pond_dress(&mut mesh.solid, &edge, cell, snow);
+                    continue;
+                }
+            }
             dress(
                 &mut mesh.solid,
                 &edge,
@@ -440,6 +535,34 @@ pub(in crate::mesh) fn finish(
                 origin,
                 frame.snow_ground,
             );
+        }
+    }
+}
+#[cfg(test)]
+mod mankato_pond_tests {
+    use super::*;
+    #[test]
+    fn source_pond_strand_is_low_and_never_crosses_the_dry_tile_or_water_cell() {
+        let edge = Edge {
+            origin: Vec3::ZERO,
+            along: Vec3::X,
+            out: Vec3::Z,
+            up: Vec3::Y,
+            lip: 0.22,
+            rise: 0.18,
+            span: [-0.495, 0.495],
+        };
+        for snow in [false, true] {
+            for x in 64..84 {
+                let mut mesh = SurfaceMeshData::default();
+                mankato_pond_dress(&mut mesh, &edge, IVec2::new(x, 56), snow);
+                assert!(!mesh.positions.is_empty());
+                assert!(mesh.positions.iter().all(|p| p[0] >= -0.495
+                    && p[0] <= 0.495
+                    && p[1] < 0.32
+                    && p[2] >= -0.017
+                    && p[2] <= 0.30));
+            }
         }
     }
 }
