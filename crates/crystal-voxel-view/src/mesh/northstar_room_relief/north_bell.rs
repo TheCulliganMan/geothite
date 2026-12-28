@@ -156,48 +156,216 @@ fn finish_range(k: &mut Kit<'_>, start: usize, tex: usize) {
             .push(tex..k.mesh.textured.positions.len());
     }
 }
-fn sill(k: &mut Kit<'_>, door: f32, width: f32, pilot: bool) {
-    let high = if pilot { 32. } else { 25. };
+// A true circular/elliptic marine bezel with a recessed glass disk.
+// The normalized x radius compensates the wide authored group scale;
+// all faces remain inside the original blocked front shell.
+fn porthole(k: &mut Kit<'_>, x: f32, y: f32, rx: f32, ry: f32) {
+    let paint = [0.12, 0.24, 0.30];
+    for i in 0..24 {
+        let a = i as f32 * std::f32::consts::TAU / 24.;
+        let b = (i + 1) as f32 * std::f32::consts::TAU / 24.;
+        let v = |r: f32, t: f32, z: f32| [x + rx * r * t.cos(), y + ry * r * t.sin(), z];
+        k.face(
+            [
+                v(0.84, a, 15.67),
+                v(1., a, 15.82),
+                v(1., b, 15.82),
+                v(0.84, b, 15.67),
+            ],
+            LIGHT,
+        );
+        k.face(
+            [
+                v(1., a, 15.64),
+                v(1., b, 15.64),
+                v(1., b, 15.82),
+                v(1., a, 15.82),
+            ],
+            DARK,
+        );
+        k.face(
+            [
+                [x, y, 15.66],
+                v(0.84, a, 15.66),
+                v(0.84, b, 15.66),
+                [x, y, 15.66],
+            ],
+            if i < 12 { GLASS } else { paint },
+        );
+    }
+    // Small metal through-bolts at the four cardinal angles.
+    for i in 0..4 {
+        let a = i as f32 * std::f32::consts::FRAC_PI_2;
+        let x = x + rx * 0.93 * a.cos();
+        let y = y + ry * 0.93 * a.sin();
+        k.block(
+            [x - 0.034, x + 0.034, y - 0.23, y + 0.23, 15.79, 15.89],
+            DARK,
+        );
+    }
+    k.face(
+        [
+            [x - rx * 0.48, y - ry * 0.22, 15.67],
+            [x - rx * 0.23, y - ry * 0.22, 15.67],
+            [x + rx * 0.31, y + ry * 0.54, 15.67],
+            [x + rx * 0.06, y + ry * 0.54, 15.67],
+        ],
+        [0.51, 0.67, 0.67],
+    );
+}
+fn lifebuoy(k: &mut Kit<'_>, x: f32, y: f32, rx: f32, ry: f32) {
+    // Alternating cream/red canvas over a closed ring rather than a
+    // pixel ornament painted on the cabin side. Six contact brackets
+    // and a dark mounting ring make the attachment credible.
+    for i in 0..32 {
+        let a = i as f32 * std::f32::consts::TAU / 32.;
+        let b = (i + 1) as f32 * std::f32::consts::TAU / 32.;
+        let p = |r: f32, t: f32, z: f32| [x + rx * r * t.cos(), y + ry * r * t.sin(), z];
+        let ink = if (i / 4) % 2 == 0 {
+            [0.79, 0.17, 0.065]
+        } else {
+            CREAM
+        };
+        k.face(
+            [
+                p(0.60, a, 15.68),
+                p(0.98, a, 15.84),
+                p(0.98, b, 15.84),
+                p(0.60, b, 15.68),
+            ],
+            ink,
+        );
+        k.face(
+            [
+                p(0.98, a, 15.68),
+                p(0.98, b, 15.68),
+                p(0.98, b, 15.84),
+                p(0.98, a, 15.84),
+            ],
+            ink.map(|v| v * 0.65),
+        );
+    }
+}
+fn sill(k: &mut Kit<'_>, door: f32, width: f32, kind: u8) {
+    let high = if kind == 3 { 32. } else { 25. };
     let (lo, hi) = (door - width * 0.5, door + width * 0.5);
-    let wall = if pilot { CREAM } else { RED };
-    let roof = if pilot { STEEL } else { RED_TRIM };
-    // Complete shell with a real doorway aligned to the native companionway
-    // outside this blocked footprint; no model touches the actual warp cell.
+    // The approved North Bell drawing has an ivory passenger cabin, blue
+    // green cargo trunk and matching deckhouse. No generic red warehouses.
+    let wall = match kind {
+        2 => [0.76, 0.77, 0.67],
+        3 => [0.43, 0.57, 0.54],
+        _ => [0.16, 0.49, 0.42],
+    };
+    let roof = match kind {
+        2 => RED_TRIM,
+        3 => STEEL,
+        _ => RED_TRIM,
+    };
     k.block([0.1, 15.9, 0., 1.1, 0.1, 15.9], DARK);
     k.block([0.25, 15.75, 1.1, high - 2.5, 0.3, 1.3], wall);
     for x in [0.25, 15.0] {
         k.block([x, x + 0.75, 1.1, high - 2.5, 1.3, 15.6], wall);
+        k.block([x, x + 0.76, 1.1, 3.2, 1.3, 15.61], RED);
+        k.block([x, x + 0.76, high - 3.15, high - 2.5, 1.3, 15.61], LIGHT);
     }
     for (a, b) in [(0.95, lo), (hi, 15.0)] {
         k.block([a, b, 1.1, high - 2.5, 14.1, 15.4], wall);
-        let middle = (a + b) * 0.5;
-        if b - a > 2.2 {
+        k.block([a, b, 1.1, 3.35, 15.4, 15.56], RED);
+        k.block([a, b, 3.35, 3.75, 15.4, 15.57], RED_TRIM);
+        k.block([a, b, high - 4., high - 3.35, 15.4, 15.58], LIGHT);
+        // Marine vertical panel joints, not obvious chunky boxes.
+        for i in 1..4 {
+            let x = a + (b - a) * i as f32 / 4.;
             k.block(
-                [a + 0.4, b - 0.4, high * 0.46, high * 0.76, 15.4, 15.56],
-                DARK,
-            );
-            for (x, y) in [(a + 0.65, middle - 0.18), (middle + 0.18, b - 0.65)] {
-                k.block([x, y, high * 0.48, high * 0.73, 15.56, 15.71], GLASS);
-            }
-            k.block(
-                [a + 0.3, b - 0.3, high * 0.43, high * 0.46, 15.4, 15.87],
-                CREAM,
+                [x - 0.026, x + 0.026, 3.75, high - 4., 15.4, 15.43],
+                wall.map(|v| v * 0.72),
             );
         }
+        if kind == 2 {
+            let count = if b <= lo { 2 } else { 1 };
+            for i in 0..count {
+                let x = a + (b - a) * (i as f32 + 0.5) / count as f32;
+                porthole(k, x, high * 0.67, 0.55, 3.6);
+            }
+            if b <= lo {
+                // Native galley label: compact dark plate and fork/knife.
+                let x = b - 0.8;
+                k.block([x - 0.36, x + 0.36, 5.7, 12.75, 15.44, 15.61], DARK);
+                k.block([x - 0.21, x - 0.16, 6.6, 11.4, 15.62, 15.75], CREAM);
+                for t in [-0.28, -0.19, -0.10] {
+                    k.block([x + t, x + t + 0.035, 10.8, 12., 15.63, 15.74], CREAM);
+                }
+                k.block([x + 0.09, x + 0.20, 6.6, 11.6, 15.62, 15.74], CREAM);
+            } else {
+                lifebuoy(k, (a + b) / 2., high * 0.30, 0.56, 3.3);
+            }
+        } else if kind == 4 {
+            // Actual green cargo trunk uses a narrow ventilated intake.
+            let x = (a + b) * 0.5;
+            if b - a > 2. {
+                k.block([x - 0.67, x + 0.67, 5.5, high - 5., 15.4, 15.61], DARK);
+                for y in 0..7 {
+                    let h = 6.1 + y as f32 * 1.65;
+                    k.block([x - 0.54, x + 0.54, h, h + 0.38, 15.58, 15.78], LIGHT);
+                }
+            }
+        } else if b - a > 2.2 {
+            // Wider forward pilothouse retains square navigation windows,
+            // with gasket and smaller clear reflected panes.
+            for i in 0..2 {
+                let x = a + 0.3 + (b - a - 0.6) * i as f32 / 2.;
+                let e = x + (b - a - 0.6) / 2. - 0.12;
+                k.block([x, e, high * 0.48, high * 0.78, 15.4, 15.61], DARK);
+                k.block(
+                    [x + 0.08, e - 0.08, high * 0.50, high * 0.76, 15.61, 15.68],
+                    GLASS,
+                );
+                k.face(
+                    [
+                        [x + 0.11, high * 0.52, 15.69],
+                        [x + 0.19, high * 0.52, 15.69],
+                        [e - 0.18, high * 0.73, 15.69],
+                        [e - 0.26, high * 0.73, 15.69],
+                    ],
+                    [0.46, 0.64, 0.65],
+                );
+            }
+        }
     }
-    // A dark recessed companionway, with lintel and weather door jambs.
-    // This is above the painted blocked wall, not a walk obstruction.
+    // The actual companionway lands outside this group. Preserve precisely
+    // the former clear doorway interval; model its visible weather jambs,
+    // threshold and matching hood, without spanning the opening below16.2.
     for x in [lo - 0.25, hi] {
-        k.block([x, x + 0.25, 1.1, 16.5, 14.0, 15.85], LIGHT);
+        k.block([x, x + 0.25, 1.1, 16.5, 14., 15.85], LIGHT);
+        k.block([x + 0.06, x + 0.18, 1.4, 15.8, 15.6, 15.89], BRASS);
     }
     k.block([lo - 0.25, hi + 0.25, 16.2, high - 2.5, 14.1, 15.6], wall);
-    k.block([lo - 0.45, hi + 0.45, 16.2, 17., 14.0, 15.85], CREAM);
-    // Smooth stepped roof cap, skylight and seam instead of pixel-front box.
+    k.block([lo - 0.45, hi + 0.45, 16.2, 17., 14., 15.85], CREAM);
+    k.block([lo - 0.45, hi + 0.45, 17., 17.38, 13.6, 15.95], RED_TRIM);
+    // Radiused steel roof lips and raised standing seams, no thin front
+    // ornament hanging into the walkable gangway.
     k.block([0., 16., high - 2.5, high - 1.4, 0., 16.], DARK);
     k.block([0.25, 15.75, high - 1.4, high, 0.25, 15.75], roof);
     k.block([0.6, 15.4, high, high + 0.5, 0.7, 15.3], roof);
-    for z in [3.0, 7.8, 12.5] {
+    for z in [3., 7.8, 12.5] {
         k.block([0.75, 15.25, high + 0.5, high + 0.64, z, z + 0.12], DARK);
+    }
+    // Metal corner gutters and weather-worn ventilator assembly. These
+    // volumes rise only on the solid cabin roof, never on a deck walkway.
+    for x in [0.52, 15.23] {
+        k.block([x, x + 0.24, high - 1.35, high + 0.28, 0.6, 15.4], LIGHT);
+    }
+    for x in [2.75, 13.15] {
+        k.ring(
+            [x, 4.6],
+            &[
+                (0.31, high + 0.5, STEEL),
+                (0.30, high + 2.2, LIGHT),
+                (0.42, high + 2.46, DARK),
+                (0.22, high + 2.46, RUBBER),
+                (0., high + 2.21, DARK),
+            ],
+        );
     }
 }
 fn funnel(k: &mut Kit<'_>, mast: bool) {
@@ -245,19 +413,66 @@ fn funnel(k: &mut Kit<'_>, mast: bool) {
     }
 }
 fn hatch(k: &mut Kit<'_>) {
+    // A real Great Lakes ore hatch, with its heavy gasket coaming,
+    // stiffened cover, lock dogs and the actual 01 / 02 stencil.
     k.block([0.25, 15.75, 0., 1.8, 0.3, 15.7], DARK);
     k.block([0.6, 15.4, 1.8, 3.8, 0.7, 15.3], RED);
     k.block([0.8, 15.2, 3.8, 4.3, 0.9, 15.1], RED_TRIM);
-    for z in [3.4, 7.8, 12.2] {
-        k.block([1.0, 15.0, 4.3, 4.65, z, z + 0.30], DARK);
-    }
     for x in [1.1, 14.25] {
         k.block([x, x + 0.65, 1.2, 4.9, 0.6, 15.4], LIGHT);
     }
-    for x in [3.0, 8.0, 13.0] {
-        for z in [1.0, 14.6] {
-            k.block([x - 0.24, x + 0.24, 3.0, 4.7, z, z + 0.42], BRASS);
+    for z in [1.0, 14.6] {
+        k.block([1.1, 14.9, 4.3, 4.91, z, z + 0.34], STEEL);
+    }
+    for i in 0..7 {
+        let x = 1.9 + i as f32 * 2.;
+        // Long pressed-steel rib, bevel faces read in ordinary light.
+        k.face(
+            [
+                [x - 0.14, 4.3, 1.35],
+                [x - 0.14, 4.3, 14.6],
+                [x - 0.04, 4.67, 14.6],
+                [x - 0.04, 4.67, 1.35],
+            ],
+            RED,
+        );
+        k.block([x - 0.04, x + 0.11, 4.3, 4.67, 1.35, 14.6], RED_TRIM);
+        k.face(
+            [
+                [x + 0.11, 4.67, 1.35],
+                [x + 0.11, 4.67, 14.6],
+                [x + 0.22, 4.3, 14.6],
+                [x + 0.22, 4.3, 1.35],
+            ],
+            RED,
+        );
+    }
+    for x in [2.5, 5.15, 10.85, 13.5] {
+        for z in [0.67, 14.60] {
+            k.block([x - 0.24, x + 0.24, 3.0, 4.6, z, z + 0.60], BRASS);
+            k.block([x - 0.12, x + 0.12, 4.6, 4.91, z + 0.10, z + 0.5], DARK);
         }
+    }
+    // Welded square number plate, native physical marking, not a
+    // stretched pixel image. Hatch x10 is 01; x20 is 02 in the approved drawing.
+    k.block([6.45, 9.55, 4.68, 4.86, 6.55, 9.9], DARK);
+    let line = |k: &mut Kit<'_>, x: f32, z: f32, w: f32, h: f32| {
+        k.block([x, x + w, 4.86, 4.90, z, z + h], CREAM)
+    };
+    line(k, 6.82, 6.96, 0.17, 2.44);
+    line(k, 7.67, 6.96, 0.17, 2.44);
+    line(k, 6.82, 6.96, 1.02, 0.26);
+    line(k, 6.82, 9.14, 1.02, 0.26);
+    if k.plot.x == 10 {
+        line(k, 8.62, 6.97, 0.17, 2.43);
+        line(k, 8.28, 7.08, 0.41, 0.26);
+        line(k, 8.27, 9.14, 0.87, 0.26);
+    } else {
+        line(k, 8.23, 6.96, 1.02, 0.26);
+        line(k, 9.08, 7.12, 0.17, 1.17);
+        line(k, 8.23, 8.05, 1.02, 0.26);
+        line(k, 8.23, 8.22, 0.17, 1.17);
+        line(k, 8.23, 9.14, 1.02, 0.26);
     }
 }
 fn winch(k: &mut Kit<'_>) {
@@ -654,9 +869,9 @@ fn model(k: &mut Kit<'_>, kind: u8) {
     match kind {
         0 => funnel(k, false),
         1 => funnel(k, true),
-        2 => sill(k, 9., 2.0, false),
-        3 => sill(k, 6.67, 2.67, true),
-        4 => sill(k, 10., 4., false),
+        2 => sill(k, 9., 2.0, 2),
+        3 => sill(k, 6.67, 2.67, 3),
+        4 => sill(k, 10., 4., 4),
         5 => hatch(k),
         6 => winch(k),
         7 => wheelhouse_glass(k, false),
@@ -911,4 +1126,96 @@ fn north_bell_four_native_footprints_preserve_every_companionway_and_aisle() {
         assert_eq!(changed.len(), expected - group.size[0] * group.size[1]);
         assert!(!changed.iter().any(|v| inside(group, v)));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn north_bell_deckhouse_weather_openings_and_numbered_hatches_match_exact_source() {
+    let plan = plans()
+        .iter()
+        .position(|p| p.map == "MnDuluthOreDeck")
+        .unwrap();
+    let g = GridGeometry {
+        width: 2,
+        height: 2,
+        tile_width: 8.,
+        tile_height: 8.,
+        origin_x: 0.,
+        origin_z: 0.,
+    };
+    for (kind, x, lo, hi, want) in [
+        (2, 2, 8., 10., [0.76, 0.77, 0.67]),
+        (3, 26, 5.335, 8.005, [0.43, 0.57, 0.54]),
+        (4, 16, 8., 12., [0.16, 0.49, 0.42]),
+    ] {
+        let mut mesh = TerrainMeshData::default();
+        let mut k = Kit {
+            mesh: &mut mesh,
+            grid: &g,
+            plot: Plot {
+                column: 0,
+                row: 0,
+                x,
+                z: 2,
+                role: b'a',
+                plan,
+            },
+            p: finish("north-bell"),
+            origin: [0., 0.],
+            scale: [1.; 3],
+        };
+        model(&mut k, kind);
+        assert!(mesh.solid.colors.iter().any(|c| c[..3] == want));
+        for p in &mesh.solid.positions {
+            assert!((0.0..=16.).contains(&p[0]) && (0.0..=16.).contains(&p[2]));
+            // The existing native companionway is still a completely
+            // unobstructed opening in the front shell below its header.
+            assert!(
+                p[0] <= lo + 0.001
+                    || p[0] >= hi - 0.001
+                    || p[1] >= 16.2
+                    || p[1] <= 1.1
+                    || p[2] < 14.
+            );
+        }
+    }
+    let mut digits = Vec::new();
+    for x in [10, 20] {
+        let mut mesh = TerrainMeshData::default();
+        let mut k = Kit {
+            mesh: &mut mesh,
+            grid: &g,
+            plot: Plot {
+                column: 0,
+                row: 0,
+                x,
+                z: 4,
+                role: b'h',
+                plan,
+            },
+            p: finish("north-bell"),
+            origin: [0., 0.],
+            scale: [1.; 3],
+        };
+        model(&mut k, 5);
+        let ink: Vec<_> = mesh
+            .solid
+            .positions
+            .iter()
+            .zip(&mesh.solid.colors)
+            .filter(|(p, c)| p[1] >= 4.86 && c[..3] == CREAM)
+            .map(|(p, _)| *p)
+            .collect();
+        assert!(
+            !ink.is_empty()
+                && ink
+                    .iter()
+                    .all(|p| (6.8..=9.26).contains(&p[0]) && (6.9..=9.41).contains(&p[2]))
+        );
+        digits.push(ink);
+    }
+    assert_ne!(
+        digits[0], digits[1],
+        "actual hatch 01 and 02 cannot reuse a blank or one stencil"
+    );
 }
