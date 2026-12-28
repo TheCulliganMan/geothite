@@ -289,6 +289,101 @@ fn historic_keeper_fixture(k:&mut Kit<'_>,kind:HistoricKeeper){
         }
     }
 }
+// Ground floor exhibit identities are the real lighthouse story signs,
+// not three copies of a generic instrument drawer. The odd right halves of
+// $49/$4e are old solid approaches, never another full instrument cabinet.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum EntryFixture {HarborGauge,HarborFeed,HistoricBeacon,DriveGear,FogLog}
+const ENTRY:&[(EntryFixture,&str,u16,[usize;4])]=&[
+    (EntryFixture::HarborGauge,"MnGrandMaraisLighthouse",0x47,[6,4,2,2]),
+    (EntryFixture::HarborFeed,"MnGrandMaraisLighthouse",0x3e,[10,4,2,2]),
+    (EntryFixture::HistoricBeacon,"MnR11SplitRockLighthouse",0x2f,[8,4,2,2]),
+    (EntryFixture::DriveGear,"MnR11SplitRockLighthouse",0x3e,[12,4,2,2]),
+    (EntryFixture::FogLog,"MnR11SplitRockLighthouse",0x3e,[12,6,2,2]),
+];
+fn entry_room(p:&Plan)->bool {admits(p)&&p.height==10&&((p.map=="MnGrandMaraisLighthouse"&&p.width==14)||(p.map=="MnR11SplitRockLighthouse"&&p.width==16))}
+fn entry_source(p:&Plan,name:&str,block:u16,[x,z,w,h]:[usize;4])->bool {
+    entry_room(p)&&p.map==name&&(z..z+h).all(|zz|(x..x+w).all(|xx|p.cell(xx,zz)==Some((block,b'M'))))
+}
+// Physical vertical stepped circular instrument face, y up, south-facing.
+fn face_dial(k:&mut Kit<'_>,[x,y]:[f32;2],[rx,ry]:[f32;2],z:f32,c:Paint,inner:f32){
+    let q=|i:usize,s:f32|{let a=i as f32*std::f32::consts::TAU/32.;[x+rx*s*a.cos(),y+ry*s*a.sin(),z]};
+    for i in 0..32 {k.face([q(i,1.),q(i+1,1.),q(i+1,inner),q(i,inner)],c);}
+}
+fn entry_fixture(k:&mut Kit<'_>,kind:EntryFixture){
+    let dark=[0.11,0.075,0.05];let warm=[0.65,0.37,0.16];let gold=[0.88,0.62,0.22];let cream=[0.91,0.83,0.60];
+    k.block([0.,16.,0.025,0.12,0.,16.],IRON);
+    match kind {
+        EntryFixture::HarborGauge=>{
+            drawers(k,warm,GOLD);
+            k.block([0.7,7.5,6.3,13.0,0.7,6.8],OAK);
+            k.block([0.95,7.25,6.55,12.75,6.81,7.35],GOLD);
+            face_dial(k,[4.10,9.65],[2.55,2.72],7.36,IRON,0.);
+            face_dial(k,[4.10,9.65],[2.30,2.46],7.38,cream,0.);
+            for i in 0..12 {let a=i as f32*std::f32::consts::TAU/12.;let x=4.10+1.93*a.cos();let y=9.65+2.06*a.sin();k.block([x-0.10,x+0.10,y-0.12,y+0.12,7.39,7.43],dark);}
+            k.block([4.0,4.20,9.62,11.15,7.44,7.50],dark);
+            k.block([4.1,5.28,9.55,9.77,7.45,7.51],dark);
+            open_book(k,8.25,2.0,6.7,9.1,6.3);
+        }
+        EntryFixture::HarborFeed=>{
+            // Real beacon feed station at (10,4), amber controls at left,
+            // blue telemetry screen at right with its source wiring return.
+            drawers(k,warm,OAK);
+            k.block([0.75,15.25,6.3,12.3,0.65,5.4],OAK);
+            k.block([1.25,7.5,6.65,11.95,5.41,6.1],gold);
+            k.block([1.80,6.95,8.88,11.37,6.11,6.30],IRON);
+            k.block([2.1,6.65,9.20,11.05,6.31,6.49],cream);
+            for x in [2.35,5.6] {k.block([x,x+1.12,7.2,8.4,6.14,6.38],dark);k.block([x+0.18,x+0.94,7.4,8.2,6.39,6.52],gold);}
+            k.block([8.0,14.65,6.65,11.95,5.41,6.12],SILVER);
+            k.block([8.42,14.23,7.55,11.35,6.13,6.35],IRON);
+            k.block([8.75,13.90,7.85,11.05,6.36,6.55],GLASS);
+            for (a,b,h) in [(9.1,10.8,8.6),(10.75,12.2,9.12),(12.15,13.55,8.94)] {k.block([a,b,h,h+0.15,6.56,6.60],LENS);}
+            // Physical exposed signal conduit anchored to the case, never
+            // running through the adjacent walkable approaches.
+            k.block([7.40,7.75,10.9,11.25,3.50,5.65],IRON);
+            k.block([7.40,7.75,11.25,13.05,3.50,3.83],IRON);
+            k.block([7.40,7.75,13.05,13.33,2.0,3.83],IRON);
+            k.block([7.5,8.7,6.3,6.55,8.1,11.5],IRON);
+        }
+        EntryFixture::HistoricBeacon=>{
+            // Original brightly illuminated freestanding test beacon model,
+            // separate from the big lantern on the upper gallery.
+            k.block([0.6,15.4,0.12,1.0,0.7,15.25],IRON);
+            k.block([0.95,15.05,1.0,4.65,1.0,14.95],[0.16,0.31,0.40]);
+            for x in [2.0,5.2,8.4,11.6] {k.block([x,x+1.05,1.7,4.0,14.96,15.16],IRON);}
+            k.block([0.5,15.5,4.65,5.4,0.6,15.35],SILVER);
+            k.ring([8.,8.],&[(5.35,5.4,GOLD),(5.35,6.1,gold),(4.5,6.45,IRON),(4.3,6.8,gold),(4.5,8.0,[0.98,0.67,0.20]),(4.72,10.3,[1.,0.84,0.40]),(4.5,13.4,[1.,0.93,0.63]),(4.3,14.7,gold),(4.9,15.15,GOLD),(5.3,15.6,IRON),(3.5,16.8,IRON),(0.,17.7,SILVER)]);
+            for x in [2.9,13.1] {for z in [3.0,13.0] {k.block([x-0.20,x+0.20,6.1,15.6,z-0.20,z+0.20],GOLD);}}
+            face_dial(k,[8.,10.8],[3.15,3.9],12.98,gold,0.78);
+            face_dial(k,[8.,10.8],[2.45,3.0],13.02,[1.,0.94,0.68],0.);
+        }
+        EntryFixture::DriveGear=>{
+            // Existing (12,4) gear-train explanation, visible intermeshing
+            // brass drive cogs inside the authentic dark framed exhibit.
+            k.block([0.65,15.35,0.12,1.25,0.7,15.25],dark);
+            k.block([0.8,15.2,1.25,5.5,0.9,14.95],OAK);
+            k.block([0.4,15.6,5.5,6.05,0.55,15.35],warm);
+            k.block([1.0,15.0,6.05,15.40,0.8,5.2],dark);
+            k.block([1.0,15.0,15.4,15.95,0.6,5.45],GOLD);
+            for (x,y,rx,ry) in [(5.5,11.0,3.1,3.8),(11.25,8.25,2.0,2.4)] {
+                face_dial(k,[x,y],[rx,ry],5.35,gold,0.70);
+                for i in 0..12 {let a=i as f32*std::f32::consts::TAU/12.;let xx=x+rx*a.cos();let yy=y+ry*a.sin();k.block([xx-0.27,xx+0.27,yy-0.35,yy+0.35,5.34,5.72],GOLD);}
+                for i in 0..5 {let a=(i as f32+0.5)*std::f32::consts::TAU/5.;let q=|r:f32,d:f32|[x+rx*r*a.cos()-d*a.sin(),y+ry*r*a.sin()+d*a.cos(),5.70];k.face([q(0.15,-0.21),q(0.80,-0.21),q(0.80,0.21),q(0.15,0.21)],gold);}
+                face_dial(k,[x,y],[rx*0.23,ry*0.23],5.78,GOLD,0.);
+            }
+        }
+        EntryFixture::FogLog=>{
+            // Original sign at (12,6) exposes fog-signal history through a
+            // large red-bound upright volume and an open cream log book.
+            drawers(k,warm,GOLD);
+            k.block([1.0,6.7,6.3,10.8,1.3,5.0],[0.67,0.17,0.11]);
+            k.block([1.3,6.4,10.8,11.1,1.57,4.7],cream);
+            k.block([1.15,1.7,6.3,10.8,5.01,5.11],GOLD);
+            for y in [7.0,9.9] {k.block([2.0,6.2,y,y+0.22,5.12,5.2],gold);}
+            open_book(k,8.,1.65,6.9,10.5,6.3);
+        }
+    }
+}
 pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
     if !admits(p) {return false;}
     let Some((id,role))=p.cell(k.plot.x,k.plot.z) else{return false;};
@@ -308,6 +403,18 @@ pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
         return true;
     }
     if split_keeper(p) && id==0x3e {k.top(0.02);return true;}
+    if entry_room(p)&&role==b'M' {
+        k.top(0.02);
+        // Existing half-block source wall strips at (7,6/7) and (3,4/5)
+        // must remain visibly solid, but are not four duplicate consoles.
+        if matches!((p.map.as_str(),id,k.plot.x,k.plot.z),("MnGrandMaraisLighthouse",0x49,7,6|7)|("MnR11SplitRockLighthouse",0x4e,3,4|5)) {
+            let metal=if modern(p){SILVER}else{OAK};
+            k.block([0.4,15.6,0.025,0.9,0.0,16.],IRON);
+            k.block([2.0,14.0,0.9,2.7,0.0,16.],metal);
+            k.block([1.45,14.55,2.7,3.1,0.0,16.],GOLD);
+        }
+        return true;
+    }
     if uniform_fixture(p,k.plot.x,k.plot.z,role) {
         k.block([0.,16.,0.,0.12,0.,16.],if modern(p){SILVER}else{CREAM});
         return true;
@@ -358,6 +465,16 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]) {
             if !historic_keeper_source(p,role,rect){continue;}
             if let Some(pp)=link::group(mesh,g,plots,role,rect){
                 let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));historic_keeper_fixture(&mut k,kind);
+                k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+            }
+        }
+        return;
+    }
+    if entry_room(p) {
+        for &(kind,name,block,rect) in ENTRY {
+            if !entry_source(p,name,block,rect){continue;}
+            if let Some(pp)=link::group(mesh,g,plots,b'M',rect){
+                let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));entry_fixture(&mut k,kind);
                 k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
             }
         }
@@ -447,6 +564,18 @@ pub(super) fn lantern(k:&mut Kit<'_>,p:&Plan)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lighthouse_ground_story_stations_keep_exact_native_block_and_half_wall_approaches() {
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for &(kind,name,block,[x,z,w,h]) in ENTRY {
+            let id=plans().iter().position(|p|p.map==name).unwrap();let p=&plans()[id];assert!(entry_source(p,name,block,[x,z,w,h]));
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role:b'M',plan:id},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};entry_fixture(&mut k,kind);
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=18.).contains(&p[1])));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+        let p=plans().iter().find(|p|p.map=="MnGrandMaraisLighthouse").unwrap();assert_eq!(p.cell(7,6),Some((0x49,b'M')));assert_eq!(p.cell(6,6),Some((0x49,b'.')));
+        let p=plans().iter().find(|p|p.map=="MnR11SplitRockLighthouse").unwrap();assert_eq!(p.cell(3,4),Some((0x4e,b'M')));assert_eq!(p.cell(2,4),Some((0x4e,b'.')));
+    }
     #[test]
     fn splitrock_six_historic_fixtures_keep_actual_log_and_bed_stove_footprints() {
         let id=plans().iter().position(|p|p.map=="MnR11SplitRockLighthouseQuarters").unwrap();let p=&plans()[id];
