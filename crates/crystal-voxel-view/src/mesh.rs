@@ -354,7 +354,7 @@ pub(crate) fn native_water_support_offset(
         [frame.grid_origin.x, frame.grid_origin.y],
         &cells,
     )
-    .with_datum(frame.terrace_datum.as_deref());
+    .with_datum(frame.terrace_datum.as_deref()).with_map(&frame.map_id).with_source_regions(&frame.source_regions);
     field.water_offset(cell.y as usize * g.width + cell.x as usize, &cells)
 }
 #[path = "mesh/ordinary_house.rs"]

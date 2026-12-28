@@ -195,6 +195,47 @@ pub(super) fn append_lake_shore(
     }
 }
 
+/// The river's source-authenticated liquid neighbor is not the same as a
+/// dry shore. A narrow wet translucent lip, broken frost and pressure seam
+/// are carried entirely inside the original ice slab; its walk plane stays
+/// unchanged. Real edge faces retain their outward normal.
+fn current_distance(p:Vec3,g:&GridGeometry,cells:&[&VisualTile])->f32 {
+    let q=Vec2::new((p.x-g.origin_x)/g.tile_width,(p.z-g.origin_z)/g.tile_height);
+    let mut distance=f32::INFINITY;
+    for z in q.y.floor()as i32-1..=q.y.floor()as i32+1 {for x in q.x.floor()as i32-1..=q.x.floor()as i32+1 {
+        if x<0||z<0||x>=g.width as i32||z>=g.height as i32{continue;}
+        let t=cells[z as usize*g.width+x as usize];
+        if shape_for_source(&t.source)!=CellShape::Water {continue;}
+        let lo=Vec2::new(x as f32,z as f32);distance=distance.min((q-q.clamp(lo,lo+Vec2::ONE)).length());
+    }}distance
+}
+pub(super) fn append_river_shore(out:&mut SurfaceMeshData,points:[[f32;3];4],g:&GridGeometry,origin:[i32;2],cells:&[&VisualTile]) {
+    let p=points.map(Vec3::from_array);
+    if !p.iter().any(|&q|current_distance(q,g,cells)<0.45){append_lake_shore(out,points,g,origin,cells);return;}
+    let point=|u:usize,v:usize|p[0].lerp(p[3],u as f32/8.).lerp(p[1].lerp(p[2],u as f32/8.),v as f32/8.);
+    let color=|q:Vec3| {
+        let x=(q.x-g.origin_x)/g.tile_width+origin[0]as f32;let z=(q.z-g.origin_z)/g.tile_height+origin[1]as f32;
+        let grain=new_bark::meadow_noise(x*3.2+11.,z*3.2-7.);
+        let edge=current_distance(q,g,cells);let lip=0.10+grain*0.045;let frost=0.23+grain*0.08;
+        let base=Vec3::from_array(lake_pigment(q,g,origin)[..3].try_into().unwrap());
+        if !edge.is_finite() {return base.extend(1.).to_array();}
+        let wet=(1.-edge/lip).clamp(0.,1.);let crest=(1.-(edge-frost).abs()/0.15).clamp(0.,1.);
+        base.lerp(Vec3::new(0.58,0.73,0.78),crest*(0.72+grain*0.19)).lerp(Vec3::new(0.055,0.20,0.25),wet*0.90).extend(1.).to_array()
+    };
+    for v in 0..8 {for u in 0..8 {let q=[point(u,v),point(u,v+1),point(u+1,v+1),point(u+1,v)];
+        append_quad_colors(out,q.map(|p|p.to_array()),[0.,1.,0.],q.map(|p|{let mut uv=ice_uv(p,g,origin);uv[1]+=300000.;uv}),q.map(color));
+    }}
+}
+/// No vertical plank of lake-top pigment may replace the thin natural side
+/// of the river ice. Shade a dark wet toe and frost lip with actual normal.
+pub(super) fn append_river_face(out:&mut SurfaceMeshData,points:[[f32;3];4],normal:[f32;3],g:&GridGeometry,origin:[i32;2]) {
+    let top=points.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);let bottom=points.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+    let colors=points.map(|p| {let t=((p[1]-bottom)/(top-bottom).max(0.001)).clamp(0.,1.);let x=(p[0]-g.origin_x)/g.tile_width+origin[0]as f32;let z=(p[2]-g.origin_z)/g.tile_height+origin[1]as f32;
+        let grain=new_bark::meadow_noise(x*2.7+5.,z*2.7-7.);
+        Vec3::new(0.05,0.16,0.20).lerp(Vec3::new(0.45,0.65,0.73),t*(0.75+grain*0.16)).extend(1.).to_array()
+    });append_quad_colors(out,points,normal,[[0.;2];4],colors);
+}
+
 /// A native fishing square is exactly 2x2 source subtiles. Each quarter
 /// models its own part of the bored circular opening and joins the other
 /// quarters without needing all four visible at the camera edge. Every
@@ -771,4 +812,18 @@ mod lake_tests {
         assert!(mesh.colors.iter().any(|c| c[0] < 0.02 && c[2] > 0.10));
         assert!(mesh.colors.iter().any(|c| c[0] > 0.45 && c[2] > 0.70));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn current_ice_lip_is_low_with_real_normals_and_an_unchanged_walk_plane() {
+    let g=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let make=|column,id:&str|VisualTile{column,row:0,animation_frames:None,priority:false,texture:Default::default(),source:VisualTileSource{tileset_id:id.into(),metatile_id:1,subtile_column:0,subtile_row:0,tile_index:0x14}};
+    let tiles=[make(0,"mn_live_ice"),make(1,"mn_live_water")];let cells=tiles.iter().collect::<Vec<_>>();
+    let mut top=SurfaceMeshData::default();append_river_shore(&mut top,[[0.,0.,0.],[0.,0.,8.],[8.,0.,8.],[8.,0.,0.]],&g,[0,0],&cells);
+    assert_eq!(top.indices.len(),8*8*6);assert!(top.positions.iter().all(|p|p[1]==0.&&(0. ..=8.).contains(&p[0])));
+    assert!(top.positions.iter().zip(&top.colors).any(|(p,c)|p[0]==8.&&c[0]<0.14));
+    assert!(top.positions.iter().zip(&top.colors).any(|(p,c)|p[0]==6.&&c[0]>0.35));
+    let mut edge=SurfaceMeshData::default();append_river_face(&mut edge,[[8.,-0.5,8.],[8.,0.,8.],[8.,0.,0.],[8.,-0.5,0.]],[1.,0.,0.],&g,[0,0]);
+    assert!(edge.normals.iter().all(|n|*n==[1.,0.,0.]));assert!(edge.positions.iter().all(|p|(-0.5..=0.).contains(&p[1])));
 }
