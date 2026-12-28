@@ -774,7 +774,54 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     rows(room, "MnRochesterGymLeaderReward")?.insert(0, c("scall", &["MnN2SouthVarelEntry"]));
     speaker(room, "MnN2SouthVarelCue", "MnRochesterGymLeader")?;
-    open_scene(data, room, "MnN2SouthVarelEntry");
+    // On the actual win Varel steps beside the player before delivering
+    // Tamarack's next assignment. On a recovered old-save receipt the guide
+    // at the entrance, not a distant leader behind the court, speaks.
+    const VAREL: &str = "MnRochesterGymLeader";
+    const GUIDE: &str = "MnRochesterGymGuide";
+    let native_actor = |id: &str, pos: (u16,u16)| room.objects.iter().any(|o|
+        o.object_identifier.as_deref()==Some(id) && o.script==id && (o.x,o.y)==pos);
+    if native_actor(VAREL,(10,2)) && native_actor(GUIDE,(16,15))
+        && [(9,2),(9,3),(15,15),(14,15)].into_iter().all(|(x,y)|
+            staging_floor(data,room,x,y,&[]) && !room.events.coord_events.iter().any(|e|e.x==x&&e.y==y))
+    {
+        movement(room,"MnN2SouthVarelStepIn",&["LEFT","DOWN"]);
+        movement(room,"MnN2SouthVarelStepOut",&["UP","RIGHT"]);
+        put(room,"MnN2SouthVarelLocal",vec![
+            c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["10","MnN2SouthVarelCue"]),
+            c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["3","MnN2SouthVarelCue"]),
+            c("applymovement", &[VAREL,"MnN2SouthVarelStepIn"]),
+            c("faceobject", &[VAREL,"PLAYER"]),c("showemote", &["EMOTE_HAPPY",VAREL,"12"]),
+            c("scall", &["MnN2SouthVarelCue"]),
+            c("applymovement", &[VAREL,"MnN2SouthVarelStepOut"]),
+            c("turnobject", &[VAREL,"DOWN"]),end(),
+        ]);
+        let entry=rows(room,"MnN2SouthVarelEntry")?;
+        *entry.last_mut().context("Varel handoff dispatch")?=c("sjump", &["MnN2SouthVarelLocal"]);
+        let mut arrival=entry[..entry.len()-1].to_vec();
+        // Only the authentic south doorway landings trigger the local guide.
+        // All other reward interactions retain their original local Varel cue.
+        arrival.extend([c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["16",DONE]),
+            c("readvar", &["VAR_XCOORD"]),c("ifequal", &["12","MnN2SouthVarelGuideAct"]),
+            c("ifequal", &["13","MnN2SouthVarelGuideAct"]),end()]);
+        put(room,"MnN2SouthVarelArrival",arrival);
+        movement(room,"MnN2SouthVarelGuideIn",&["LEFT","LEFT"]);
+        movement(room,"MnN2SouthVarelGuideOut",&["RIGHT","RIGHT"]);
+        seen(room,"MnN2SouthVarelGuideCue",B1,&[
+            "GUIDE: Varel asked me to pass on Tamarack's message. Torven's irrigation channels are failing, too.",
+            "Take Route 2 west to MANKATO. Find TORVEN at his GYM. Tell him Tamarack sent you.",
+        ]);
+        speaker(room,"MnN2SouthVarelGuideCue",GUIDE)?;
+        put(room,"MnN2SouthVarelGuideAct",vec![
+            c("appear", &[GUIDE]),c("applymovement", &[GUIDE,"MnN2SouthVarelGuideIn"]),
+            c("faceobject", &[GUIDE,"PLAYER"]),c("scall", &["MnN2SouthVarelGuideCue"]),
+            c("applymovement", &[GUIDE,"MnN2SouthVarelGuideOut"]),
+            c("turnobject", &[GUIDE,"DOWN"]),end(),
+        ]);
+        open_scene(data,room,"MnN2SouthVarelArrival");
+    } else {
+        open_scene(data, room, "MnN2SouthVarelEntry");
+    }
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
