@@ -1213,6 +1213,58 @@ mod tests {
         assert!(abrupt <= 25, "abrupt loft normal jumps: {abrupt}");
     }
 
+
+    #[test]
+    fn kettlurk_upright_crown_breaking_crest_and_tapered_wash_are_real_geometry() {
+        let parts=&KETTLURK.parts;
+        let primary=parts.iter().find(|p|p.name=="interwoven current").unwrap();
+        let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
+        let crest=parts.iter().filter(|p|p.name=="raised blade of spiral foam")
+            .max_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
+                .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
+        let crest_top=crest.positions.iter().map(|p|p[1]).fold(0.,f32::max);
+        // The broad native breaker sits below TWO separate visible horns
+        // and their forks, rather than swallowing the flat crown.
+        assert!((106. .. 111.).contains(&crest_top));
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        for joint in ["crest","crest_right"] {
+            let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
+            let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
+            assert!(horn.positions.iter().filter(|v|v[1]>crest_top).count()>160);
+            assert!(fork.positions.iter().filter(|v|v[1]>crest_top).count()>80);
+            assert!(horn.positions.iter().filter(|&&v|inside(mask,v)).count()>60);
+            assert!(fork.positions.iter().filter(|&&v|inside(mask,v)).count()>40);
+        }
+        // The main waterfall narrows into a shallow wash at its lower
+        // bearing rings rather than keeping a torus-like tube diameter.
+        let diameter=|ring:usize|(0..10).map(|j| {
+            let a=1+20*ring+j;
+            Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
+        }).sum::<f32>()/10.;
+        assert!(diameter(17)>31.&&diameter(29)<20.&&diameter(32)<21.);
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-69.54203,0.,-41.17683),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(69.66117,119.497,42.65161),0.0001));
+        // Both first three articulated arm rings still sit on the
+        // actual bearing water/mask, not a floating visual pivot.
+        let inner=parts.iter().filter(|p|p.name=="interwoven current").nth(1).unwrap();
+        for (joint,min_contact) in [("left",40),("right",13)] {
+            let arm=parts.iter().find(|p|p.name=="upper current arm"&&p.joint==joint).unwrap();
+            let contact=arm.positions[1..61].iter().filter(|&&v|[primary,inner,mask].iter().any(|p|inside(p,v))).count();
+            assert!(contact>=min_contact);
+        }
+    }
     #[test]
     fn tactunnel_has_five_real_blunt_lobes_and_clean_violet_face_and_spades() {
         let parts=&TACTUNNEL.parts;
