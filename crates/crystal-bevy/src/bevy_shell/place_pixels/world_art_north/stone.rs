@@ -519,3 +519,8 @@ pub(super) fn chips(
     };
     mix(rgb, light(swatch, time), 13)
 }
+
+/// Shared bedrock swatch and stratum, applied only to authenticated stair
+/// cuts by the native terrain painter; preserve the drawing of all treads.
+pub(super) fn stair_palette(stone:Stone,snow:bool,time:&str)->[Color;4]{let f=finish(stone,snow);[f.rim,f.base,f.seam,f.shade].map(|c|light(c,time))}
+pub(super) fn landing_pixel(stone:Stone,snow:bool,time:&str,cap:bool,old:Color,x:i32,y:i32)->Color{if cap{light(top(stone,snow,x,y),time)}else{face(stone,snow,old,time)}}
