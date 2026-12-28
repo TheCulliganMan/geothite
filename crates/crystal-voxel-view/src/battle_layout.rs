@@ -279,13 +279,18 @@ pub(crate) fn readable_native_stage_pair(
         return bodies;
     }
     let ratio = sizes[large] / sizes[small];
-    if ratio <= 3.0 {
+    if ratio <= 2.75 {
         return bodies;
     }
-    // The knee is continuous at 3:1, and grows gently rather than making
-    // every small species a same-sized mascot. Cap the multiplier at 3.5.
-    let display_ratio = 3.0 + 0.25 * (ratio / 3.0).ln();
-    let boost = (ratio / display_ratio).min(3.5);
+    // The four-inch Midgebit beside an 84-inch guardian used to hit the
+    // absolute 3.5x ceiling and occupy barely 25 pixels at the native 576px
+    // viewport. Increase the cap continuously only for severe disparities
+    // over 11:1. Preserve the dominant giant silhouette, independent world
+    // dimensions, source bank, uniform model proportions and contact datum.
+    let display_ratio = 2.75 + 0.14 * (ratio / 2.75).ln();
+    let extreme_t = ((ratio - 11.0) / 9.0).clamp(0., 1.);
+    let cap = 3.5 + 3.0 * extreme_t * extreme_t * (3.0 - 2.0 * extreme_t);
+    let boost = (ratio / display_ratio).min(cap);
     let original = bodies[small].unwrap();
     let mut body = original;
     body.scale *= boost;
@@ -2186,6 +2191,62 @@ mod framing_tests {
                 for actor in tight.body_poses.iter().flatten() {
                     let uv = tight.project_point(actor.transform_point(point), viewport);
                     assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+        }
+    }
+
+    /// Actual native four-inch and twelve-inch Pokémon with the 84-inch
+    /// guardian, preserving original source artwork and all impact anchors.
+    #[test]
+    fn native_micro_fighter_retains_physical_bank_and_gains_visible_stage_area() {
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.267, 0.72);
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        let g_rig = crate::regional_species::tests::fixture("kettlurk");
+        let (g_idle, g_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&g_rig);
+        for (id, token, meters) in [("MIDGEBIT", "midgebit", 0.1016), ("LOOBIT", "loobit", 0.3048)] {
+            let small_body = regional_layout_body(id, token, meters);
+            let rig = crate::regional_species::tests::fixture(token);
+            let (s_idle, s_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&rig);
+            for small in [0, 1] {
+                let large = 1 - small;
+                let canonical = if small == 0 { [Some(small_body), Some(guardian)] }
+                    else { [Some(guardian), Some(small_body)] };
+                let presented = readable_native_stage_pair(canonical);
+                let display = presented[small].unwrap();
+                assert_eq!(presented[large], canonical[large]);
+                assert_eq!(display.scale, small_body.scale * display.presentation_boost);
+                assert!(display.presentation_boost > 1. && display.presentation_boost <= 6.5);
+                assert_eq!(display.support_y, small_body.support_y);
+                let (lo, hi) = display.source_bank_bounds.unwrap();
+                let (old_lo, old_hi) = small_body.source_bank_bounds.unwrap();
+                assert!(((hi-lo)*display.scale-(old_hi-old_lo)*small_body.scale).length() < 0.0001);
+                let original = BattleSceneLayout::for_free_stage_with_ui(canonical, viewport, safe);
+                let stage = BattleSceneLayout::for_free_stage_with_ui(presented, viewport, safe);
+                let (idle, boxes) = if small == 0 { ([s_idle,g_idle],[s_boxes.as_slice(),g_boxes.as_slice()]) }
+                    else { ([g_idle,s_idle],[g_boxes.as_slice(),s_boxes.as_slice()]) };
+                let shot = stage.native_command_portrait_boxes(presented, idle, boxes).unwrap_or(stage);
+                let pixels = |layout: &BattleSceneLayout, body: BattleBody, index: usize| {
+                    let (lo, hi) = neutral_screen_bounds(layout,body,layout.body_poses[index].unwrap());
+                    (hi-lo).y*viewport.y
+                };
+                let before = pixels(&original,small_body,small);
+                let after = pixels(&shot,display,small);
+                eprintln!("{id} native micro lane={small} physical={meters}m pixels {before:.1}->{after:.1}; emphasis={:.2}",display.presentation_boost);
+                assert!(after >= before * 1.65);
+                let safe_shot = shot.native_source_safety(presented);
+                assert_eq!(safe_shot.hit_anchors,shot.hit_anchors);
+                assert_eq!(safe_shot.origins,shot.origins);
+                for i in 0..2 {
+                    let b = presented[i].unwrap();
+                    let pose = safe_shot.body_poses[i].unwrap();
+                    assert_eq!(pose.scale,b.scale);
+                    assert!((pose.transform_point(Vec3::Y*b.support_y)-safe_shot.origins[i]).length()<0.0001);
+                    for p in b.corners(pose) {
+                        let uv=safe_shot.project_point(p,viewport);
+                        assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x-0.0001..=safe.y+0.0001).contains(&uv.y));
+                    }
                 }
             }
         }
