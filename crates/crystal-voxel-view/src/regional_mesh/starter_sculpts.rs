@@ -2293,6 +2293,42 @@ mod tests {
 
 
 
+
+    #[test]
+    fn rumblehide_real_hoof_contact_and_distinct_flexed_hock_clearance() {
+        let selected: Vec<_> = BISON.parts.iter().filter(|p| p.species == "rumblehide").collect();
+        let minimum = |p: &Part| p.positions.iter().map(|v|v[1]).fold(f32::INFINITY, f32::min);
+        let trunk=selected.iter().find(|p|p.name=="continuous sloping bison shoulder and low rump").unwrap();
+        let mane=selected.iter().find(|p|p.name=="continuous layered shaggy high bison mane").unwrap();
+        assert!(minimum(trunk)>17. && minimum(mane)>16.5, "actual shaggy belly clearance");
+        assert!(mane.positions.iter().zip(&mane.pigments).filter(|(v,w)|v[1]>54. && w[2]>0.75).count()>180);
+        assert!(mane.positions.iter().zip(&mane.pigments).filter(|(v,w)|v[1]>54. && w[1]>0.50).count()>200);
+        let supports:Vec<_>=selected.iter().filter(|p| minimum(p)<1.00001).collect();
+        assert_eq!(supports.len(),8);
+        assert!(supports.iter().all(|p|p.name=="individual cloven bison hoof digit" && minimum(p)==1.));
+        for (side, joint) in [(-1., "hind_left"),(1., "hind_right")] {
+            let leg=selected.iter().find(|p|p.name=="weight bearing bison leg" && p.joint==joint).unwrap();
+            assert_eq!(leg.positions[0], [side*17.,46.,-26.], "embedded rear root");
+            assert_eq!(*leg.positions.last().unwrap(),[side*23.,8.,-31.],"exact original lower leg/hoof connection");
+            let centers:Vec<_>=leg.positions[1..leg.positions.len()-1].chunks_exact(20)
+                .map(|ring| ring.iter().map(|p|p[2]).sum::<f32>()/ring.len() as f32).collect();
+            assert!(centers.iter().any(|z|*z < -33.5) && centers.iter().any(|z|*z > -28.5),
+                "genuine flexed hock path, not a straight peg");
+        }
+        let mut m=Model::new([[255;3],[189,132,66],[74,49,24],[0;3]],Gaze::for_species("rumblehide"));
+        assert!(super::super::mammals::sculpt(&mut m,"rumblehide"));
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-56.90174,1.,-66.63253),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(56.90174,94.1451,75.),0.00001));
+        m.finish();
+        let floor:Vec<_>=m.mesh.positions.iter().zip(&m.owners).filter(|(p,_)|p[1].abs()<0.000001)
+            .map(|(_,owner)|*owner).collect();
+        assert_eq!(floor.len(),8);
+        for j in [LEFT_FOOT,RIGHT_FOOT,LEFT_HIND,RIGHT_HIND] {
+            assert_eq!(floor.iter().filter(|&&owner|owner==j).count(),2);
+        }
+    }
+
     #[test]
     fn thundraze_real_cloven_support_and_visible_raised_ventral_clearance() {
         let selected: Vec<_> = BISON.parts.iter().filter(|p| p.species == "thundraze").collect();

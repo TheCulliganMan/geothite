@@ -80,6 +80,20 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
    fur=(.5+.5*math.cos(5*a+14*t))**3*wave(t)
    w*=1+.16*fur
    d*=.70+.20*fur
+  if species=='rumblehide' and name=='swept shaggy shoulder mane lock':
+   # Juvenile adult bison has a lower, heavier fur cloak than the
+   # lightning adult: broad tapered shaggy locks with a dark seam.
+   fur=(.5+.5*math.cos(4*a+11*t))**4*wave(t)
+   w*=1+.10*fur
+   d*=.80+.14*fur
+  if species=='rumblehide' and name=='weight bearing bison leg':
+   # Robust woolly upper limb, natural flexed hock, and narrow cannon
+   # into untouched cloven hooves. The real centerline and owners remain.
+   fur=(.5+.5*math.cos(5*a+12*t))**4
+   upper=smoothstep((.66-t)*2.8)
+   hock=math.exp(-((t-.61)/.14)**2)
+   w*=.78+.28*upper+.08*hock*fur
+   d*=.84+.20*upper+.05*hock*fur
   if species=='thundraze' and name=='weight bearing bison leg':
    # The muscular upper leg meets the mane; the visible lower shin
    # tapers before the existing separate cloven toes. Sculpt the hock
@@ -141,6 +155,7 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             # The underlying pelt retains the same broad lightning
             # paths when a small sliver is visible between mane locks.
             return (x,yy,z),pigment(.012*lock,.985*gold+.045*(1-gold),.94*(1-gold))
+        if stage==1 and yy<23: yy=23-(23-yy)*.43
         light=clamp((.82 if calf else .68)*(1-front*.6)+.13*lock*(1-front))
         dark=max(.88*(1-light),.27*front*shag)
         return (x,yy,z),pigment(.04*lock,.96*light,.94*dark)
@@ -166,6 +181,18 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             # dark fur separates them clearly in every oblique view.
             light=.98*gold+.04*(1-gold)
             return (x,yy,z),pigment(.016*fine,.98*light,.96*(1-light))
+        if stage==1:
+            if yy<22: yy=22-(22-yy)*.42
+            # Real warm, swept fur planes on Rumblehide are dark brown
+            # and naturally curved across the mane, not the mature
+            # adult's golden thunder zigzags.
+            ridge=0.
+            for i,k in enumerate((.24,.47,.70)):
+                line=k+.075*math.sin(2*a+i*.6)
+                ridge=max(ridge,smoothstep((.078-abs(t-line))/.024)*smoothstep((f+.35)*2.9))
+            x*=1+.055*ridge
+            light=(.65-.52*ridge)*(1-.31*droop)
+            return(x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
         light=(.58 if calf else .46)*(1-.44*droop)
         return (x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
     mesh_part(species,'continuous layered shaggy high bison mane','body',64 if storm else 34,48 if storm else 32,mantle,0)
@@ -233,9 +260,15 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             owner=('foot_' if front else 'hind_')+('left' if side<0 else 'right')
             z=fore-4 if front else back;xx=21 if front else 19
             ctrl=[(side*xx,44,z),(side*(xx+3),30,z+(2 if front else -4)),(side*(xx+4),17,z-5),(side*(xx+4),8,z-4)]
+            if stage==1 and not front:
+                # Bend the adult juvenile hock into a real rear-leg
+                # S-profile while preserving root and toe endpoint.
+                ctrl=[(side*(xx-2),46,z+1),(side*(xx+3),30,z-7),(side*(xx+4),17,z-1),(side*(xx+4),8,z-4)]
             def legcol(t,u,f):
                 hair=(.5+.5*math.cos(6*PI*u+18*t))**8
                 light=(.69 if calf else .42)*(1-.35*t)
+                if stage==1:
+                    light=.48*smoothstep((.67-t)*2.7)+.12*hair*(1-t)
                 if storm:
                     # Original adult has small actual golden cuff
                     # accents on its black weight-bearing limbs.
