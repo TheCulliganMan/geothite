@@ -64,6 +64,7 @@ mod visitor_center;
 mod fair_grandstand;
 mod warehouse;
 mod winona_clinic;
+mod winona_clinic_roof_art;
 use self::elevation::Elevation;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

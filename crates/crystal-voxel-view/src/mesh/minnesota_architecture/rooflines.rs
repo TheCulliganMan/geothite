@@ -183,6 +183,17 @@ impl Roof {
                 };
                 (Form::Vault, 3.18, metal, STONE)
             }
+            // Winona's actual classic clinic has a red low metal roof, not
+            // the generic green hip used by other small-town shops. Climate
+            // changes the coating, never the roof pitch or peak.
+            Clinic
+                if town == "MnWinona"
+                    && door == [17,7]
+                    && (site.width, site.height, site.door, site.roof_rows) == (8,8,2,4) =>
+            {
+                let (inset,run,rise)=super::winona_clinic_roof_art::HIP;
+                (Form::Hip{inset,run},rise,if snowy{SNOW}else{super::winona_clinic_roof_art::RED},trim)
+            }
             Market | Clinic if matches!(town, "MnRochester" | "MnStCloud") => (
                 Form::Butterfly,
                 if site.style == Clinic { 1.56 } else { 1.18 },
@@ -756,6 +767,28 @@ mod tests {
     };
     use crate::mesh::GridGeometry;
     use bevy::prelude::Vec3;
+
+    #[test]
+    fn winona_clinic_red_hip_keeps_its_identical_geometry_when_snow_arrives() {
+        let site=Facade{left:0,top:0,width:8,height:8,roof_rows:4,door:2,double:false,west_sign:false,style:Clinic};
+        let grid=GridGeometry{width:8,height:8,tile_width:1.,tile_height:1.,origin_x:0.,origin_z:0.};
+        let render=|snow| {
+            let street=Elevation::new_ground(site,"MnWinona",[17,7],Some(snow));
+            let roof=Roof::new(site,street,"MnWinona",[17,7]);
+            let mut mesh=SurfaceMeshData::default();let mut paint=SurfaceMeshData::default();
+            let mut h=Structure{surface:&mut mesh,grid:&grid,west:0.,south:0.};
+            roof.cover(&mut h,site,street,&mut paint);
+            assert!(roof.relief);
+            (mesh,roof)
+        };
+        let (a,clear)=render(false);let (b,snow)=render(true);
+        assert_eq!(clear.rise,snow.rise);assert_eq!(clear.eave,snow.eave);
+        let (super::Form::Hip{inset:a0,run:a1},super::Form::Hip{inset:b0,run:b1})=(clear.form,snow.form)else{panic!("native hip expected")};
+        assert_eq!((a0,a1),(b0,b1));assert_eq!(a.positions,b.positions);
+        assert_ne!(a.colors,b.colors);
+        assert_eq!(clear.metal,super::super::winona_clinic_roof_art::RED);
+        assert_eq!(snow.metal,super::SNOW);
+    }
 
     #[test]
     fn moorhead_snow_parapets_leave_the_exact_clear_structure_and_glazed_base() {
