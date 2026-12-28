@@ -83,6 +83,53 @@ fn cinematic_late_native_freight_battle_retreat_and_legacy() -> Result<()> {
 }
 
 #[test]
+#[ignore = "isolated actual harbor receiver checkpoints, no full campaign"]
+fn cinematic_harbor_distress_cue_sends_gale_before_radio_and_intake() -> Result<()> {
+    use crystal_core::input::GameButton::Right;
+    use super::northstar_ice_lair::talk;
+    const WORKSHOP:&str="MnDuluthHarborWorkshop";
+    const ALERT:&str="EVENT_MN_RADIO_ICE_ALERT";
+    const CLEAR:&str="EVENT_MN_RADIO_ICE_CLEAR";
+    const LINK:&str="EVENT_MN_ARC_LINK_SENT";
+    const RESTORED:&str="EVENT_MN_SURVEY_RESTORED";
+    let (root,r,_)=interior_life::load();
+    let maps=&r.data().maps;
+    let connects=|map:&str,dir:&str,target:&str|maps[map].attributes.connections.iter().any(|e|e.direction==dir&&e.target_map==target);
+    assert!(connects("MnDuluth","north","MnR11C00R03"));
+    assert!(connects("MnR11C00R03","north","MnR11C00R02"));
+    assert!(connects("MnR11C00R02","west","MnElyShorePass"));
+    assert!(connects("MnR11C00R02","north","MnR11C00R01")&&connects("MnR11C00R01","north","MnR11C00R00"));
+    assert!(connects("MnR11C00R00","east","MnR11C01R00")&&connects("MnR11C01R00","east","MnGrandMarais"));
+    let stages=[
+        (vec![],"MnOverhaulHarborDirectionsText",&["GALE","ROUTE 11 north","SPLIT ROCK","Don't turn west onto ELY SHORE PASS","GRAND MARAIS","Find GALE there first"][..]),
+        (vec![SIGNAL],"MN_HARBOR_RECEIVERDoneText",&["GALE","Find her first","ROUTE 11 north","GRAND MARAIS"][..]),
+        (vec![SIGNAL,ALERT],"MnN2LateHarborAlarmActiveText",&["fake dam warning","MINA at UNION DEPOT","JOSIE","return to GALE"][..]),
+        (vec![SIGNAL,ALERT,CLEAR],"MnN2LateHarborRadioClearText",&["WEST through the shore gate","ROUTE 12","north fork","CANOE LANDING","CEDAR TACKLE"][..]),
+        (vec![SIGNAL,ALERT,CLEAR,LINK],"MnHarborIntakeReturnText",&[][..]),
+        (vec![SIGNAL,ALERT,CLEAR,LINK,RESTORED],"MnHarborSurveyReturnText",&[][..]),
+    ];
+    for (prior,label,words) in stages {
+        let mut c=interior_life::fixture(&root,&r,WORKSHOP,(10,5));
+        for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
+        for flag in [DEPOT,SHIP].into_iter().chain(prior.iter().copied()) {
+            c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);c.wait_frames(48)?;
+        assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id("MN_HARBOR_RECEIVER")?,
+            crystal_core::world::map::TilePosition::new(11,5));
+        talk(&mut c,Right);
+        page(&mut c,label);
+        assert_eq!(event(&c,SIGNAL),prior.contains(&SIGNAL),"mandatory signal follows direction read");
+        super::winona::cinematic_read(&mut c,label,words);
+        assert!(event(&c,SIGNAL));
+        for flag in [ALERT,CLEAR,LINK,RESTORED] {assert_eq!(event(&c,flag),prior.contains(&flag),"receiver conversation granted {flag}");}
+        assert!(!event(&c,"EVENT_MN_SURVEY_CHIEF_DEFEATED"));
+        assert!(!c.shell.shell.session().state().badges.johto[7]);
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires the external Minnesota pack"]
 fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     let (root, r, _) = interior_life::load();

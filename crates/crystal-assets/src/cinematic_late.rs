@@ -1072,6 +1072,42 @@ impl GameDataSet {
                     "Listen to the coastal rescue frequency!",
                 ],
             );
+            // The distress call predates the false-evacuation intervention.
+            // Do not send the player directly to Hale before Gale can stop
+            // the evacuation. Preserve both older intake/restored return
+            // programs and their existing receipt order.
+            let next = room.scripts.get_mut("MN_HARBOR_RECEIVERDone")
+                .and_then(Value::as_array_mut).context("actual harbor return program")?;
+            ensure!(next.last()==Some(&c("jumptextfaceplayer", &["MN_HARBOR_RECEIVERDoneText"]))
+                && next.contains(&c("checkevent", &[RESTORED])) && next.contains(&c("checkevent", &[LINK])),
+                "actual harbor return receipt order changed");
+            let last=next.len()-1;
+            next.splice(last..last,[
+                c("checkevent", &[CLEAR]),c("iftrue", &["MnN2LateHarborRadioClear"]),
+                c("checkevent", &[ALERT]),c("iftrue", &["MnN2LateHarborAlarmActive"]),
+            ]);
+            for (branch,label) in [("MnN2LateHarborRadioClear","MnN2LateHarborRadioClearText"),
+                ("MnN2LateHarborAlarmActive","MnN2LateHarborAlarmActiveText")] {
+                put(room,branch,vec![c("jumptextfaceplayer", &[label])]);
+            }
+            let gale=[
+                "ENGINEER: Stay on the steps, IVY! GALE runs the north shore rescue frequency. Find her before you approach the intake. She can help reach the skipper.",
+                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep along the coast to GRAND MARAIS.",
+                "Find GALE there first. She'll know what to do about the rescue boat.",
+            ];
+            text(room,"MnOverhaulHarborDirectionsText",&gale);
+            text(room,"MN_HARBOR_RECEIVERDoneText",&[
+                "IVY and FINN are still trapped. GALE runs the rescue frequency in GRAND MARAIS. Find her first.",
+                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep along the coast to GRAND MARAIS.",
+            ]);
+            text(room,"MnN2LateHarborAlarmActiveText",&[
+                "The fake dam warning is still on air! Go to MINA at UNION DEPOT in ST. PAUL. JOSIE beside the GRAND MARAIS Pokemon Center can fly you there.",
+                "Stop that broadcast before the shore crews leave. Then return to GALE.",
+            ]);
+            text(room,"MnN2LateHarborRadioClearText",&[
+                "The false warning is off the air. Find GALE at GRAND MARAIS. Take its north road and go WEST through the shore gate to ROUTE 12, not up Kettle steps.",
+                "Take the north fork by the ranger hut to the CANOE LANDING. Follow it west to BOUNDARY WATERS. Find HALE at CEDAR TACKLE on the east side of the camp lake.",
+            ]);
             Ok(())
         })?;
         edit(self, "MnGrandMarais", |data, room| {
