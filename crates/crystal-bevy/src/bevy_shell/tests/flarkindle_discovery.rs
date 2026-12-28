@@ -201,7 +201,7 @@ fn mitwist_current_three_visible_observations_open_the_real_hollow_once() {
     let mut opening_read = false;
     for _ in 0..128 {
         if let Some(text) = c.snapshot().expect("native third observation").ui.text {
-            if ["MnFenText_folded_path", "MnFenText_hollow_open"].contains(&text.label.as_str()) {
+            if text.label == "MnFenText_hollow_open" {
                 super::winona::cinematic_read(
                     &mut c, &text.label,
                     &["east of the central clearing", "north end", "through the gap", "hollow"],

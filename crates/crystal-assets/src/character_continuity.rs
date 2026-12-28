@@ -603,13 +603,6 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 ],
             ),
             (
-                "MnFenText_folded_path",
-                &[
-                    "The pines part just east of the central clearing, at its north end.",
-                    "Follow the fresh tracks through the gap into the hollow. Something waves from within.",
-                ],
-            ),
-            (
                 "MnFenText_hollow_open",
                 &[
                     "The pines part just east of the central clearing, at its north end.",
@@ -1113,9 +1106,10 @@ mod tests {
         assert!(roster.allowed.contains("MITWIST"));
         assert!(LINES.iter().all(|(_, labels)| labels.iter()
             .all(|(label, _)| !label.starts_with("MnIcemyth"))));
+        assert!(LINES.iter().all(|(_, labels)| labels.iter().all(|(label, _)| *label != "MnFenText_folded_path")));
         let (_, labels) = LINES.iter().find(|(map, _)| *map == "MnLayeredFen")
             .context("active MITWIST continuity")?;
-        for required in ["MnFenText_observer_intro", "MnFenText_folded_path", "MnFenText_hollow_open"] {
+        for required in ["MnFenText_observer_intro", "MnFenText_hollow_open"] {
             assert_eq!(labels.iter().filter(|(label, _)| *label == required).count(), 1);
         }
         Ok(())
