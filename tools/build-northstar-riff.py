@@ -50,17 +50,39 @@ def body(s,stage,y):
  # and continuous upright neck. Not disconnected spheres.
  rows=[(6,-4,0,0),(16,-5,w*.75,23),(29,-6,w,29),(42,-5,w*.94,25),(50,0,w*.70,20)]
  if stage==1:rows += [(54,9,0,0)]
- else:rows += [(y-22,6,w*.48,17),(y-11,13,w*.40,14),(y+1,18,0,0)]
+ else:rows += [(y-22,6,w*(.57 if stage==3 else .48),19 if stage==3 else 17),(y-11,13,w*(.53 if stage==3 else .40),17 if stage==3 else 14),(y+1,18,0,0)]
  def sample(t,a):
   yy,z,wx,d=interp(rows,t);u,f=math.sin(a),math.cos(a)
   white=max(0,min(1,(f-.47)*3.1))*max(0,min(1,(yy-(24 if stage==1 else 48))*.085));line=max(0,1-abs(abs(u)-(.50+.19*math.sin(t*math.pi*5)))*3.8)*max(0,min(1,(f+.27)*3));band=max(0,1-abs(math.sin((yy*.13+.75*abs(u))*math.pi))*2.8)*max(0,min(1,(f+.2)*2))*max(0,min(1,(51-yy)*.1));gold=(1-white)*max(line*.93,band*(.92 if stage==3 else .72))
+  if stage==3:
+   # Broad angular electric chest plates and a dark, lightning-patterned
+   # throat, matching the mature sprite rather than a pale mascot neck.
+   wedge=math.copysign(abs(u)**.75,u);face=math.copysign(abs(f)**.77,f)
+   gold=0.
+   for height in (29,45,64,81):
+    zig=height+8*(1-abs((abs(u)*2.6)%2-1))
+    gold=max(gold,max(0,min(1,(6.7-abs(yy-zig))/2.6))*max(0,min(1,(f+.48)*2.8)))
+   spine=max(0,1-abs(abs(u)-(.64+.10*math.sin(yy*.19)))*5.4)
+   gold=max(gold,.95*spine*max(0,min(1,(f+.35)*2.6)))
+   white=.22*max(0,min(1,(f-.88)*8))*max(0,min(1,(yy-72)/14))
+   gold=(1-white)*.98*gold
+   return(wx*wedge,yy,z+d*face),mix(white,gold,1-white-gold)
   return(wx*u,yy,z+d*f),mix(white,gold,1-white-gold)
  surface(s,'continuous crouched body' if stage==1 else 'continuous upright dragon torso','body',32,34,sample)
 
 def head(s,stage,y):
- rows=[(4,y+4,0,0),(14,y+4,21,17),(27,y+1,26,20),(39,y-2,21,12),(51,y-5,15,8),(58,y-8,0,0)]
+ rows=[(4,y+4,0,0),(14,y+4,21,17),(27,y+1,26,20),(39,y-2,19 if stage==3 else 21,12),(51,y-5,11 if stage==3 else 15,6.4 if stage==3 else 8),(58,y-8,0,0)]
  def sample(t,a):
   z,yy,w,h=interp(rows,t);u,f=math.sin(a),math.cos(a);white=max(0,min(1,(-f-.12)*3))*max(0,min(1,(t-.38)*4));flash=max(0,1-abs(f-.38-.33*math.sin(t*math.pi*2))*5)*max(0,1-abs(t-.55)*2)
+  if stage==3:
+   wedge=math.copysign(abs(u)**.58,u);facet=math.copysign(abs(f)**.62,f)
+   # Dark adult face, gold angular brow ridge and narrow pale lower
+   # keratin lip. The same eye line sits inside the angular profile.
+   pattern=max(0,min(1,(.22-abs(f-.52-.20*math.sin(2*math.pi*t)))/.085))*max(0,min(1,(t-.15)/.12))*max(0,min(1,(.85-t)/.12))
+   cheek=max(0,min(1,(.18-abs(abs(u)-.79))/.075))*max(0,min(1,(t-.24)/.14))*max(0,min(1,(.79-t)/.13))
+   white=.48*max(0,min(1,(-f-.72)*5))*max(0,min(1,(t-.40)*4))
+   gold=(1-white)*.96*max(pattern,cheek)
+   return(w*wedge*.99769567,yy+h*facet,z),mix(white,gold,1-white-gold)
   return(w*u,yy+h*f,z),mix(white,(1-white)*.91*flash,(1-white)*(1-.91*flash))
  surface(s,'crested river dragon muzzle','head',30,30,sample)
 
@@ -69,11 +91,32 @@ def tissue(s,name,joint,path,w,d,kind,normal=(0,0,1),rows=26,cols=24):
  def sample(t,a):
   u,f=math.sin(a),math.cos(a);p=bezier(ps,t);tan=(bezier(ps,min(1,t+.004))-bezier(ps,max(0,t-.004))).normalized();across=tan.cross(guide).normalized();n=across.cross(tan).normalized();r=max(0,math.sin(math.pi*t))**(.72 if kind=='paddle' else 1.20 if kind in ('crest','plate') else .90)
   if kind=='arm':r=(min(1,t*12)*min(1,(1-t)*10))**.60*(1-.22*t)
+  if s=='cascavolt' and kind in ('crest','plate'):
+   # Adult conductive blades stand broad at their living root and
+   # taper sharply backwards. Their angular faces are not round leaves.
+   r=max(0,math.sin(math.pi*t))**.82
+   u=math.copysign(abs(u)**.74,u);f=math.copysign(abs(f)**.77,f)
+  if s=='cascavolt' and kind=='paddle':
+   u=math.copysign(abs(u)**.78,u);f=math.copysign(abs(f)**.78,f)
   p+=across*(w*r*u*(.93-.42*t if kind in ('crest','plate') else 1.07-.25*t))+n*(d*r*f*(.72 if kind in ('crest','plate') else 1)+2.2*r*u*u)
+  if s=='cascavolt' and name=='central swept lightning crown' and p.y>140:
+   p.y=140+(p.y-140)*.99485877
+  if s=='cascavolt' and kind=='paddle':
+   # Preserve the exact prior outer paddle envelope after shaping the
+   # web and seating its genuine root in the forelimb.
+   p.x-=math.copysign(.10206*max(0,min(1,(abs(p.x)-57)/5.7)),p.x)
+   p.z-=.17042*max(0,min(1,(p.z-57)/3))
   if kind=='crest' or kind=='plate':
    white=.30*max(0,1-abs(u)*8)*max(0,min(1,(t-.28)*3));edge=max(0,min(1,(abs(u)-.77)*5));gold=(1-white)*(.96-.74*edge)*max(.55,.85+.15*f);col=mix(white,gold,1-white-gold)
+   if s=='cascavolt':
+    # Saturated gold conductive faces separated by dark rim and root.
+    gold=(1-white)*(.97-.88*max(0,min(1,(abs(u)-.77)*6.4)))*max(0,min(1,(t+.12)*3.9))
+    col=mix(white,gold,1-white-gold)
   elif kind=='paddle':
    gold=max(0,min(1,(f+.30)*2.2));stripe=max(0,1-abs(u-.25)*7)*max(0,1-abs(t-.48)*2);gold*=1-.75*stripe;col=mix(.12*max(0,1-abs(u)*7),gold*.9,1-gold*.9)
+   if s=='cascavolt':
+    gold=.96*max(0,min(1,(f+.35)*2.8))*max(0,min(1,(.91-abs(u))*6))
+    col=mix(0,gold,1-gold)
   else:
    stripe=max(0,1-abs(t-.52+.16*u)*4.6)*max(0,min(1,(f+.30)*2));gold=.18*max(0,f)+(.78 if s=='cascavolt' else .53)*stripe;col=mix(0,gold,1-gold)
   return tuple(p),col
@@ -119,16 +162,16 @@ for s,stage in [('riffbit',1),('dynarill',2),('cascavolt',3)]:
     tissue(s,'three-pronged webbed hand '+str(side)+' '+str(j),arm,[(side*34,33,29),(side*(40+j*8),27,37),(side*(48+j*9),21,42-j*6),(side*(49+j*12),15,46-j*11)],8.5,4,'paddle',normal=(0,1,0),rows=24,cols=20)
   else:
    # Large paddle hands distinguish curled juvenile and broad apex dragon.
-   tissue(s,'broad grounded paddle hand '+str(side),arm,[(side*33,31,29),(side*42,28,39),(side*(50 if stage==3 else 47),17,49),(side*(57 if stage==3 else 51),15,57)],20 if stage==3 else 16,7,'paddle',normal=(0,1,0),rows=28,cols=28)
+   tissue(s,'broad grounded paddle hand '+str(side),arm,[(side*(30 if stage==3 else 33),33 if stage==3 else 31,26 if stage==3 else 29),(side*42,28,39),(side*(50 if stage==3 else 47),17,49),(side*(57 if stage==3 else 51),15,57)],20 if stage==3 else 16,7,'paddle',normal=(0,1,0),rows=28,cols=28)
   # Swept gold organic head crown. Existing Crest pivots coincide with the
   # physical root; juvenile has a shorter integrated crest.
   joint='head' if stage==1 else crest
-  tissue(s,'swept gold crest prong '+str(side),joint,[(side*5,y+10,24),(side*12,y+20,19),(side*(23 if stage==3 else 18),y+(30 if stage>1 else 22),-5),(side*(27 if stage==3 else 21),y+(37 if stage>1 else 17),-25)],9 if stage<3 else 12,4.5,'crest',rows=28,cols=24)
+  tissue(s,'swept gold crest prong '+str(side),joint,[(side*5,y+(7 if stage==3 else 10),24),(side*12,y+(24 if stage==3 else 20),17 if stage==3 else 19),(side*(23 if stage==3 else 18),y+(34 if stage==3 else 30 if stage>1 else 22),-11 if stage==3 else -5),(side*(27 if stage==3 else 21),y+(37 if stage>1 else 17),-32 if stage==3 else -25)],9 if stage<3 else 12,4.5,'crest',rows=28,cols=24)
   if stage>1:
-   tissue(s,'outer crown ridge '+str(side),crest,[(side*7,y+10,21),(side*16,y+17,10),(side*29,y+21,-10),(side*37,y+23,-22)],8,3.5,'crest',rows=24,cols=20)
+   tissue(s,'outer crown ridge '+str(side),crest,[(side*7,y+10,21),(side*16,y+17,10),(side*29,y+21,-10),(side*37,y+23,-28 if stage==3 else -22)],8,3.5,'crest',rows=24,cols=20)
  # Central swept peak visible in every native sprite. Adulthood taller and
  # visually three-pronged, crest height remains canonical native 149.
- tissue(s,'central swept lightning crown','head' if stage==1 else 'crest',[(0,y+13,21),(0,y+23,16),(0,y+(40 if stage==3 else 26),-4),(0,149 if stage==3 else y+(25 if stage==1 else 34),-16)],11 if stage==3 else 9,5,'crest',rows=28,cols=24)
+ tissue(s,'central swept lightning crown','head' if stage==1 else 'crest',[(0,y+(8 if stage==3 else 13),21),(0,y+(29 if stage==3 else 23),8 if stage==3 else 16),(0,y+(48 if stage==3 else 26),-13 if stage==3 else -4),(0,149 if stage==3 else y+(25 if stage==1 else 34),-29 if stage==3 else -16)],11 if stage==3 else 9,5,'crest',rows=28,cols=24)
  if stage>1:
   for j in range(stage):
    h=47+j*14;tissue(s,'dorsal gold dragon scute '+str(j),'body',[(0,h-9,5+j*3),(0,h+4,-7),(0,h+10,-20),(0,h+14,-29+j*5)],9,4,'plate',normal=(1,0,0),rows=24,cols=20)
