@@ -514,7 +514,13 @@ fn route3_native_buoy_shore_uses_snow_granite_but_open_river() -> Result<()> {
             ensure!(amber<64 && snow_ink>4000,"winter bank remains amber or missing");
         } else {ensure!(amber>4000 && snow_ink<64,"summer source stone changed");}
         ensure!(count(&water,&cold)==0,"paint leaked to real flowing river");
-        ensure!(count(&timber,&summer)>timber.len()*48,"authored timber wall changed");
+        // The native round posts have amber index-zero backing in the
+        // clear seasons; winter now replaces only that backing and tip cap.
+        // Exposed wood and outline inks remain exactly the same.
+        ensure!(count(&timber,&summer[1..])>timber.len()*20,"authored wood/outline changed");
+        if frozen {
+            ensure!(count(&timber,&[tint([221,235,245])])>timber.len()*20,"round post backing still amber in snow");
+        } else {ensure!(count(&timber,&summer)>timber.len()*48,"clear timber source changed");}
         if let Some(path)=env::var_os("NORTHSTAR_R03_SHORE_PROOF_DIR") {
             let path=PathBuf::from(path);fs::create_dir_all(&path)?;
             write_png(&path.join(format!("route3-shore-{period}.png")),pixels)?;
@@ -2135,5 +2141,86 @@ fn route2_native_tractor_aprons_show_packed_snow_without_changing_footprints() -
         }
     }
     ensure!(runtime.data().maps[name].blocks==original,"art changed native tractor plot geometry");
+    Ok(())
+}
+
+/// Native post-family receipt in every outdoor bank alias on the real
+/// installed pack. The legacy brown backing must disappear during snow;
+/// neither the timber art nor bridge rails receive a new collision role.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_round_boundary_posts_keep_wood_and_use_real_snow_backing() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let banks=[("MnR02C00R00","mn_prairie_kanto",0x0e,0x55,true),
+        ("MnR03C00R01","mn_headwaters",0x20,0x30,true),
+        ("MnR03C00R00","mn_outdoor_headwaters_stairs",0x20,0x30,true),
+        ("MnR06C00R01","mn_headwaters",0x20,0x30,true),
+        ("MnR07C00R00","mn_outdoor_headwaters_stairs",0x20,0x30,true),
+        ("MnR07C00R01","mn_headwaters",0x20,0x30,true),
+        ("MnStPaul","kanto_glacier_rail",0x0e,0x55,false),
+        ("MnR14C00R00","mn_itasca_thaw",0x20,0x30,false),
+        ("MnR20C00R00","mn_winter_tamarack",0x20,0x30,false),
+        ("MnR20C01R00","mn_tamarack_thaw",0x20,0x30,false),
+        ("MnR09C00R00","mn_winter_iron_range",0x20,0x30,false),
+        ("MnR16C01R00","mn_prairie_headwaters",0x20,0x30,true)];
+    let top=[0,0,0,0,24,24,36,36,66,66,102,102,122,94,114,78];
+    let bottom=[114,78,114,78,114,78,114,78,114,78,52,110,24,60,0,24];
+    let mut roles=std::collections::BTreeSet::new();
+    for (name,bank_id,a,b,legacy) in banks {
+        let map=&runtime.data().maps[name];
+        ensure!(map.attributes.tileset_name==bank_id,"actual source bank {name}");
+        let original=map.blocks.clone();let bank=&runtime.data().tilesets[bank_id];
+        let layout=runtime.runtime_file(&format!("data/tilesets/{bank_id}_metatiles.bin")).context("native post recipes")?;
+        let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank_id}.2bpp")).context("native post pixels")?;
+        for (glyph,indices) in [(a,top),(b,bottom)] {
+            let slot=if bank.palette_map[glyph]&8==0 {glyph}else{(glyph&127)+gfx.len()/32};
+            ensure!(bank.palette_map[glyph]&7==5 && gfx.get(slot*16..slot*16+16)==Some(indices.as_slice()),"exact native round post ink {bank_id}");
+        }
+        let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let mut posts=Vec::new();let mut rails=0;
+        for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let upper=block as usize*16+(y%4/2)*8+x%4;
+            if layout[upper]!=a as u8 || layout[upper+4]!=b as u8 {continue;}
+            let role=&bank.collision[&format!("{block:02x}")][y%4/2*2+x%4/2];
+            roles.insert(role.clone());
+            if role=="WALL" {posts.push((x as u32*8,y as u32*8));}
+            else if role=="BRIDGE_EW_RAIL" {rails+=1;}
+        }}
+        ensure!(!posts.is_empty(),"actual native wall posts {bank_id}");
+        if bank_id=="kanto_glacier_rail" {ensure!(rails>0,"existing bridge rail alias must remain excluded");}
+        // The other five banks already have effective detailed winter
+        // drawing ownership (native mask differs from this stock source).
+        // Inspect actual original source in all nine banks, then every
+        // confirmed legacy-output map in each real weather/clock phase.
+        if !legacy {continue;}
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2) as i32,height:(h*2) as i32};
+        let mut baseline_wood=[0usize;2];
+        for (phase,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);
+            let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let warm=if hour==12 {[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}
+                else {[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+            let back=if bank_id=="mn_prairie_headwaters" {[236,247,254]}else{[221,235,245]};
+            let [r,g,b]=back.map(u16::from);
+            let snow_back=if hour==12 {back}else{[(r*9/20+6) as u8,(g*9/20+10) as u8,((b*12+r*3)/20+29) as u8]};
+            let count=|palette:&[[u8;3]]| -> usize {posts.iter().map(|&(x,y)|
+                (y..y+8).map(|yy|(x..x+8).filter(|&xx|palette.iter().any(|rgb|pixels.get_pixel(xx,yy).0[..3]==*rgb)).count()).sum::<usize>()).sum()};
+            let wood=count(&warm[1..]);let legacy_back=count(&warm[..1]);let new_back=count(&[snow_back]);
+            let i=usize::from(hour==22);
+            if !frozen {baseline_wood[i]=wood;ensure!(legacy_back>posts.len()*20,"clear backing changed {name}");}
+            else {
+                ensure!(new_back>posts.len()*20,"legacy round post backing persisted {name}");
+                ensure!(wood.abs_diff(baseline_wood[i])<=posts.len()*3,"authentic post wood changed {name}");
+            }
+            eprintln!("{bank_id} {phase} glyphs={} wood={wood} original_back={legacy_back} snow_back={new_back}",posts.len());
+            if let Some(path)=env::var_os("NORTHSTAR_WOOD_POST_PROOF_DIR") {
+                let path=PathBuf::from(path);fs::create_dir_all(&path)?;
+                write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;
+            }
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"native post geometry changed");
+    }
+    ensure!(roles.contains("WALL") && roles.contains("BRIDGE_EW_RAIL"),"real role contrast");
     Ok(())
 }

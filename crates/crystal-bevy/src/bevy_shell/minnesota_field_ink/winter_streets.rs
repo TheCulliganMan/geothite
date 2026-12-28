@@ -16,9 +16,8 @@ pub(super) enum Material {
 // a repeating all-rock block. Its original shoreline recipe is the
 // authority; numeric Johto glyphs elsewhere may be roofs, cliff steps or
 // nonseasonal props. Keep every original shape and permission intact.
-const FEN_SHORE: &str = include_str!(
-    "../../../../../planning/minnesota/revisions/fen-waterline-v01/fen-shore.txt"
-);
+const FEN_SHORE: &str =
+    include_str!("../../../../../planning/minnesota/revisions/fen-waterline-v01/fen-shore.txt");
 const FEN_GRANITE: Palette = [
     [232, 246, 252], // accumulated powder along the exposed upper face
     [194, 204, 210],
@@ -48,29 +47,65 @@ fn fen_shore_glyph(x: i32, y: i32) -> Option<u8> {
 // Seven mixed 2603 valley shore recipes. BUOY marks a solid bank in
 // this exact route, not an ice field or navigation marker. Glyph 0x14
 // remains the original animated river surface even inside these blocks.
-fn route3_bank_recipe(block: u16) -> Option<[u8;16]> {
+fn route3_bank_recipe(block: u16) -> Option<[u8; 16]> {
     Some(match block {
-        0x89 => [0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14],
-        0x8a => [0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b],
-        0x8b => [0x4c,0x4c,0x4c,0x4c, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14],
-        0x8c => [0x5c,0x4c,0x4c,0x4c, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14],
-        0x8d => [0x4c,0x4c,0x4c,0x5d, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b],
-        0x8e => [0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x4c,0x4c,0x4c,0x4c],
-        0x8f => [0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x4c,0x4c,0x4c,0x4c],
-        _=>return None,
+        0x89 => [
+            0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14,
+            0x14, 0x14,
+        ],
+        0x8a => [
+            0x14, 0x14, 0x14, 0x3b, 0x14, 0x14, 0x14, 0x3b, 0x14, 0x14, 0x14, 0x3b, 0x14, 0x14,
+            0x14, 0x3b,
+        ],
+        0x8b => [
+            0x4c, 0x4c, 0x4c, 0x4c, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14,
+            0x14, 0x14,
+        ],
+        0x8c => [
+            0x5c, 0x4c, 0x4c, 0x4c, 0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14,
+            0x14, 0x14,
+        ],
+        0x8d => [
+            0x4c, 0x4c, 0x4c, 0x5d, 0x14, 0x14, 0x14, 0x3b, 0x14, 0x14, 0x14, 0x3b, 0x14, 0x14,
+            0x14, 0x3b,
+        ],
+        0x8e => [
+            0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x4c, 0x4c,
+            0x4c, 0x4c,
+        ],
+        0x8f => [
+            0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14, 0x14, 0x14, 0x3d, 0x14, 0x14, 0x14, 0x4c, 0x4c,
+            0x4c, 0x4c,
+        ],
+        _ => return None,
     })
 }
 
-fn route3_bank_palette(glyph:u8,u:i32,v:i32)->Palette {
+fn route3_bank_palette(glyph: u8, u: i32, v: i32) -> Palette {
     // Broad runs share the same frost depth; the lower wet rock sides
     // remain exposed slate while the bank's top receives soft snow caps.
-    let drift=(u.div_euclid(7)*3+v.div_euclid(8)*5).rem_euclid(4);
-    if matches!(glyph,0x4c|0x5c|0x5d) && drift!=2 {
-        [[233,245,249],[184,205,215],[125,148,164],[64,84,102]]
-    } else if matches!(glyph,0x3b|0x3d) {
-        [[215,229,235],[168,190,202],[113,137,153],[59,80,99]]
+    let drift = (u.div_euclid(7) * 3 + v.div_euclid(8) * 5).rem_euclid(4);
+    if matches!(glyph, 0x4c | 0x5c | 0x5d) && drift != 2 {
+        [
+            [233, 245, 249],
+            [184, 205, 215],
+            [125, 148, 164],
+            [64, 84, 102],
+        ]
+    } else if matches!(glyph, 0x3b | 0x3d) {
+        [
+            [215, 229, 235],
+            [168, 190, 202],
+            [113, 137, 153],
+            [59, 80, 99],
+        ]
     } else {
-        [[223,237,244],[178,196,207],[122,145,160],[64,84,102]]
+        [
+            [223, 237, 244],
+            [178, 196, 207],
+            [122, 145, 160],
+            [64, 84, 102],
+        ]
     }
 }
 
@@ -84,8 +119,13 @@ const FORMER_SHORE: &str = include_str!(
 fn former_shore_glyph(u: i32, v: i32) -> Option<u8> {
     let row = FORMER_SHORE.lines().nth(usize::try_from(v).ok()?)?;
     Some(match *row.as_bytes().get(usize::try_from(u).ok()?)? {
-        b'[' => 0x2b, b':' => 0x2c, b']' => 0x2d,
-        b'>' => 0x3d, b'(' => 0x4b, b'=' => 0x4c, b')' => 0x4d,
+        b'[' => 0x2b,
+        b':' => 0x2c,
+        b']' => 0x2d,
+        b'>' => 0x3d,
+        b'(' => 0x4b,
+        b'=' => 0x4c,
+        b')' => 0x4d,
         g @ b'a'..=b'm' => 0xc0 + (g - b'a'),
         _ => return None,
     })
@@ -94,11 +134,123 @@ fn former_shore_palette(glyph: u8) -> Palette {
     match glyph {
         // The shell relief remains cream/ivory against a weathered slate
         // seam: its original shape and high contrast still lead the survey.
-        0xc1..=0xc4 | 0xc9..=0xcc =>
-            [[250,238,210],[187,192,190],[135,149,155],[73,91,107]],
-        0x2b..=0x2d => [[233,246,250],[205,222,230],[137,157,170],[82,104,125]],
-        _ => [[217,231,236],[173,188,198],[119,142,159],[73,91,108]],
+        0xc1..=0xc4 | 0xc9..=0xcc => [
+            [250, 238, 210],
+            [187, 192, 190],
+            [135, 149, 155],
+            [73, 91, 107],
+        ],
+        0x2b..=0x2d => [
+            [233, 246, 250],
+            [205, 222, 230],
+            [137, 157, 170],
+            [82, 104, 125],
+        ],
+        _ => [
+            [217, 231, 236],
+            [173, 188, 198],
+            [119, 142, 159],
+            [73, 91, 108],
+        ],
     }
+}
+
+// Native round boundary post, shared by the exact Kanto pair 0e/55
+// (and the authored headwaters aliases 20/30). Index zero is its open
+// background AND the small bevel on top; leaving it amber in snow gives
+// every post a yellow rectangle. Preserve all actual wood and outline ink.
+const POST_TOP: [u8; 64] = post_indices([
+    "00000000", "00000000", "00033000", "00300300", "03000030", "03300330", "03133230", "03112230",
+]);
+const POST_BOTTOM: [u8; 64] = post_indices([
+    "03112230", "03112230", "03112230", "03112230", "03112230", "02312320", "00233200", "00022000",
+]);
+const fn post_indices(rows: [&str; 8]) -> [u8; 64] {
+    let mut pixels = [0; 64];
+    let mut y = 0;
+    while y < 8 {
+        let bytes = rows[y].as_bytes();
+        let mut x = 0;
+        while x < 8 {
+            pixels[y * 8 + x] = bytes[x] - b'0';
+            x += 1;
+        }
+        y += 1;
+    }
+    pixels
+}
+fn post_pair(bank: &str) -> Option<[u8; 2]> {
+    Some(match bank {
+        "mn_prairie_kanto" | "kanto_glacier_rail" => [0x0e, 0x55],
+        "mn_headwaters"
+        | "mn_outdoor_headwaters_stairs"
+        | "mn_itasca_thaw"
+        | "mn_winter_tamarack"
+        | "mn_tamarack_thaw"
+        | "mn_winter_iron_range"
+        | "mn_prairie_headwaters" => [0x20, 0x30],
+        _ => return None,
+    })
+}
+fn post_backing(
+    bank: &str,
+    glyph: u8,
+    art: &[u8],
+    column: usize,
+    row: usize,
+    role: Option<&str>,
+    indices: &[u8; 64],
+    palette: Palette,
+    light: Light,
+) -> Option<[u8; 3]> {
+    let [top, bottom] = post_pair(bank)?;
+    // An actual wooden WALL post is a top/bottom pair in the same walk
+    // cell. Do not tint old bridge rail aliases or custom northern art.
+    if role != Some("WALL") || column >= 4 || row >= 4 || art.len() != 16 {
+        return None;
+    }
+    let upper = row / 2 * 2 * 4 + column;
+    if (art[upper], art[upper + 4]) != (top, bottom) || art[row * 4 + column] != glyph {
+        return None;
+    }
+    let expected = if row % 2 == 0 {
+        &POST_TOP
+    } else {
+        &POST_BOTTOM
+    };
+    if indices != expected {
+        return None;
+    }
+    let day: Palette = [
+        [255, 222, 148],
+        [222, 165, 82],
+        [173, 107, 66],
+        [82, 57, 57],
+    ];
+    let night = [[123, 115, 198], [99, 74, 123], [66, 33, 41], [0, 0, 0]];
+    let morning = day.map(|[r, g, b]| {
+        [
+            (r >> 3).saturating_add(1).min(31),
+            (g >> 3) - 1,
+            (b >> 3) - 1,
+        ]
+        .map(|v| (v << 3) | (v >> 2))
+    });
+    if palette != day && palette != night && palette != morning {
+        return None;
+    }
+    // Existing native day/night winter ground pigments, not a white halo.
+    // Prairie and the lower Mississippi valley use packed meadow snow;
+    // the northern native winter meadow uses the lighter powder ramp.
+    let snow = if matches!(
+        bank,
+        "mn_prairie_kanto" | "mn_headwaters" | "mn_outdoor_headwaters_stairs"
+    ) {
+        [221, 235, 245]
+    } else {
+        [236, 247, 254]
+    };
+    Some(light.illuminate([snow; 4])[0])
 }
 
 const STREET: Palette = [
@@ -180,12 +332,20 @@ impl<'a> Native<'a> {
         // thousands of amber pixels surrounding the frozen blue lakes.
         if self.field.map.map_name == "MnLayeredFen"
             && self.field.tileset.tileset_id == "johto"
-            && (self.field.map.attributes.width,self.field.map.attributes.height)==(20,13)
-            && fen_shore_glyph(u,v)==Some(glyph)
-            && self.field.block(x,y)==Some(block)
-            && self.layout.get(usize::from(block)*16
-                + (v.rem_euclid(4)*4+u.rem_euclid(4)) as usize)==Some(&glyph)
-            && matches!(self.field.cell(x,y),Some("WALL" | "UP_WALL" | "FLOOR" | "TALL_GRASS" | "LEDGE_HOP_DOWN"))
+            && (
+                self.field.map.attributes.width,
+                self.field.map.attributes.height,
+            ) == (20, 13)
+            && fen_shore_glyph(u, v) == Some(glyph)
+            && self.field.block(x, y) == Some(block)
+            && self
+                .layout
+                .get(usize::from(block) * 16 + (v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize)
+                == Some(&glyph)
+            && matches!(
+                self.field.cell(x, y),
+                Some("WALL" | "UP_WALL" | "FLOOR" | "TALL_GRASS" | "LEDGE_HOP_DOWN")
+            )
         {
             // Palette only: original 2bpp contour, ice-hole eligibility,
             // Surf/Waterfall and all collision/encounters are unchanged.
@@ -195,18 +355,29 @@ impl<'a> Native<'a> {
         // Only the exact Route 3 valley's solid stone bank. The normal
         // in-game shore artist deliberately skips BUOY so the river's
         // outline and waterway remain authentic; tint only its stone ink.
-        if self.field.map.map_name=="MnR03C00R00"
-            && self.field.tileset.tileset_id=="mn_outdoor_headwaters_stairs"
-            && (self.field.map.attributes.width,self.field.map.attributes.height)==(24,24)
-            && self.field.block(x,y)==Some(block)
-            && self.field.cell(x,y)==Some("BUOY")
-            && matches!(glyph,0x3b|0x3d|0x4c|0x5c|0x5d)
-            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p|p&7==5)
-            && route3_bank_recipe(block).is_some_and(|recipe|
-                self.layout.get(usize::from(block)*16..usize::from(block)*16+16)==Some(recipe.as_slice())
-                    && recipe[(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize]==glyph)
+        if self.field.map.map_name == "MnR03C00R00"
+            && self.field.tileset.tileset_id == "mn_outdoor_headwaters_stairs"
+            && (
+                self.field.map.attributes.width,
+                self.field.map.attributes.height,
+            ) == (24, 24)
+            && self.field.block(x, y) == Some(block)
+            && self.field.cell(x, y) == Some("BUOY")
+            && matches!(glyph, 0x3b | 0x3d | 0x4c | 0x5c | 0x5d)
+            && self
+                .field
+                .tileset
+                .palette_map
+                .get(usize::from(glyph))
+                .is_some_and(|p| p & 7 == 5)
+            && route3_bank_recipe(block).is_some_and(|recipe| {
+                self.layout
+                    .get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+                    == Some(recipe.as_slice())
+                    && recipe[(v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize] == glyph
+            })
         {
-            tile.palette=self.light.illuminate(route3_bank_palette(glyph,u,v));
+            tile.palette = self.light.illuminate(route3_bank_palette(glyph, u, v));
             return true;
         }
         // Former Shores mixes original stone cap/foot glyphs and authored
@@ -214,35 +385,96 @@ impl<'a> Native<'a> {
         // Authenticate each map-space tile and the installed native recipe.
         if self.field.map.map_name == "MnFormerShores"
             && self.field.tileset.tileset_id == "mn_prairie_headwaters"
-            && (self.field.map.attributes.width, self.field.map.attributes.height) == (18, 14)
+            && (
+                self.field.map.attributes.width,
+                self.field.map.attributes.height,
+            ) == (18, 14)
             && former_shore_glyph(u, v) == Some(glyph)
             && self.field.block(x, y) == Some(block)
-            && self.layout.get(usize::from(block)*16
-                + (v.rem_euclid(4)*4 + u.rem_euclid(4)) as usize) == Some(&glyph)
-            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5)
-            && matches!(self.field.cell(x, y), Some("FLOOR" | "WALL" | "UP_WALL" | "TALL_GRASS"))
+            && self
+                .layout
+                .get(usize::from(block) * 16 + (v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize)
+                == Some(&glyph)
+            && self
+                .field
+                .tileset
+                .palette_map
+                .get(usize::from(glyph))
+                .is_some_and(|p| p & 7 == 5)
+            && matches!(
+                self.field.cell(x, y),
+                Some("FLOOR" | "WALL" | "UP_WALL" | "TALL_GRASS")
+            )
         {
             tile.palette = self.light.illuminate(former_shore_palette(glyph));
+            return true;
+        }
+        // The round stock boundary fence crosses multiple outdoor banks.
+        // Authenticate both original glyphs, role and 2bpp shape before
+        // replacing only its two inherited amber background/cap inks.
+        let bank = self.field.tileset.tileset_id.as_str();
+        if let Some(pair) = post_pair(bank)
+            && pair.iter().all(|g| {
+                self.field
+                    .tileset
+                    .palette_map
+                    .get(usize::from(*g))
+                    .is_some_and(|p| p & 7 == 5)
+            })
+            && let Some(art) = self
+                .layout
+                .get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+            && self.field.block(x, y) == Some(block)
+            && let Some(backing) = post_backing(
+                bank,
+                glyph,
+                art,
+                u.rem_euclid(4) as usize,
+                v.rem_euclid(4) as usize,
+                self.field.cell(x, y),
+                &tile.indices,
+                tile.palette,
+                self.light,
+            )
+        {
+            tile.palette[0] = backing;
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
         // outdoor banks. The top cap collects powder and the vertical face
         // retains a muted, exposed granite grain. Do not classify by brown
         // palette alone: that would also repaint doors, houses and docks.
-        let granite = [0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d,
-            0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c, 0x4c, 0x4d];
+        let granite = [
+            0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c,
+            0x4c, 0x4d,
+        ];
         let rock = |g| matches!(g, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d);
         let cell = self.field.cell(x, y);
-        if self.layout.get(0xa0..0xb0).is_some_and(|base| base == granite)
-            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+        if self
+            .layout
+            .get(0xa0..0xb0)
+            .is_some_and(|base| base == granite)
+            && self
+                .layout
+                .get(usize::from(block) * 16..usize::from(block) * 16 + 16)
                 .is_some_and(|art| art.iter().all(|&g| rock(g)))
             && rock(glyph)
             && matches!(cell, Some("WALL" | "UP_WALL" | "FLOOR" | "LEDGE_HOP_DOWN"))
         {
             let cap = if matches!(glyph, 0x2b..=0x2d) || cell == Some("FLOOR") && glyph == 0x3c {
-                [[232, 246, 252], [205, 222, 230], [137, 157, 170], [82, 104, 125]]
+                [
+                    [232, 246, 252],
+                    [205, 222, 230],
+                    [137, 157, 170],
+                    [82, 104, 125],
+                ]
             } else {
-                [[197, 205, 204], [166, 168, 165], [126, 133, 137], [73, 91, 108]]
+                [
+                    [197, 205, 204],
+                    [166, 168, 165],
+                    [126, 133, 137],
+                    [73, 91, 108],
+                ]
             };
             tile.palette = self.light.illuminate(cap);
             return true;
@@ -250,18 +482,37 @@ impl<'a> Native<'a> {
         // The native downward ledge has lawn above and a one-glyph rock
         // lip below. Match the complete mixed recipe, not the glyph number
         // on its own; Mankato's long west terrace uses precisely this lip.
-        let hop_lip = [0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,
-            0x05,0x05,0x05,0x05,0x4c,0x4c,0x4c,0x4c];
-        if glyph == 0x4c && cell == Some("WALL")
-            && self.layout.get(0xa0..0xb0).is_some_and(|base| base == granite)
-            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+        let hop_lip = [
+            0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x4c, 0x4c,
+            0x4c, 0x4c,
+        ];
+        if glyph == 0x4c
+            && cell == Some("WALL")
+            && self
+                .layout
+                .get(0xa0..0xb0)
+                .is_some_and(|base| base == granite)
+            && self
+                .layout
+                .get(usize::from(block) * 16..usize::from(block) * 16 + 16)
                 .is_some_and(|art| art == hop_lip)
-            && self.field.tileset.collision.get(&format!("{block:02x}"))
-                .is_some_and(|cells| cells.iter().map(String::as_str)
-                    .eq(["HOP_DOWN","HOP_DOWN","WALL","WALL"]))
+            && self
+                .field
+                .tileset
+                .collision
+                .get(&format!("{block:02x}"))
+                .is_some_and(|cells| {
+                    cells
+                        .iter()
+                        .map(String::as_str)
+                        .eq(["HOP_DOWN", "HOP_DOWN", "WALL", "WALL"])
+                })
         {
             tile.palette = self.light.illuminate([
-                [205, 215, 213], [166, 178, 185], [123, 138, 150], [76, 101, 122],
+                [205, 215, 213],
+                [166, 178, 185],
+                [123, 138, 150],
+                [76, 101, 122],
             ]);
             return true;
         }
@@ -270,8 +521,9 @@ impl<'a> Native<'a> {
         // changing those slots, so a shore sign/door is never tinted.
         let bank = self.field.tileset.tileset_id.as_str();
         let timber = |g: u8| match bank {
-            "mn_outdoor_johto_stairs" | "mn_outdoor_headwaters_stairs"
-                | "mn_duluth_expanded" => matches!(g, 0xc0..=0xc7 | 0xce | 0xcf),
+            "mn_outdoor_johto_stairs" | "mn_outdoor_headwaters_stairs" | "mn_duluth_expanded" => {
+                matches!(g, 0xc0..=0xc7 | 0xce | 0xcf)
+            }
             "mn_boundary_safari" => matches!(g, 0xc8..=0xcf | 0xd0 | 0xd1),
             "mn_winter_bemidji" => matches!(g, 0xb0..=0xb9),
             "mn_detroit_lakes_glacier_rail" => matches!(g, 0xd0..=0xd9),
@@ -283,13 +535,24 @@ impl<'a> Native<'a> {
         };
         if timber(glyph)
             && cell == Some("FLOOR")
-            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5)
-            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
-                .is_some_and(|art| art.iter().any(|&g| g == 0x14)
-                    && art.iter().all(|&g| g == 0x14 || timber(g)))
+            && self
+                .field
+                .tileset
+                .palette_map
+                .get(usize::from(glyph))
+                .is_some_and(|p| p & 7 == 5)
+            && self
+                .layout
+                .get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+                .is_some_and(|art| {
+                    art.iter().any(|&g| g == 0x14) && art.iter().all(|&g| g == 0x14 || timber(g))
+                })
         {
             tile.palette = self.light.illuminate([
-                [241, 249, 252], [209, 224, 230], [161, 172, 179], [94, 108, 126],
+                [241, 249, 252],
+                [209, 224, 230],
+                [161, 172, 179],
+                [94, 108, 126],
             ]);
             return true;
         }
@@ -344,13 +607,131 @@ mod former_shores_tests {
     use super::*;
     #[test]
     fn former_shores_receipt_excludes_meadow_gravel_and_swale() {
-        assert_eq!(FORMER_SHORE.lines().count(),56);
-        assert!(FORMER_SHORE.lines().all(|row| row.len()==72));
-        let glyphs: Vec<_> = (0..56).flat_map(|v|(0..72).filter_map(move |u|former_shore_glyph(u,v))).collect();
-        assert_eq!(glyphs.len(),208);
-        assert!(glyphs.iter().all(|g|matches!(g,0x2b..=0x2d|0x3d|0x4b..=0x4d|0xc0..=0xcc)));
-        let shell=former_shore_palette(0xc1);
-        assert!(shell[0][0]>shell[0][2] && shell[0][0]-shell[3][0]>150);
-        assert_ne!(shell,former_shore_palette(0x2c));
+        assert_eq!(FORMER_SHORE.lines().count(), 56);
+        assert!(FORMER_SHORE.lines().all(|row| row.len() == 72));
+        let glyphs: Vec<_> = (0..56)
+            .flat_map(|v| (0..72).filter_map(move |u| former_shore_glyph(u, v)))
+            .collect();
+        assert_eq!(glyphs.len(), 208);
+        assert!(
+            glyphs
+                .iter()
+                .all(|g| matches!(g,0x2b..=0x2d|0x3d|0x4b..=0x4d|0xc0..=0xcc))
+        );
+        let shell = former_shore_palette(0xc1);
+        assert!(shell[0][0] > shell[0][2] && shell[0][0] - shell[3][0] > 150);
+        assert_ne!(shell, former_shore_palette(0x2c));
+    }
+}
+
+#[cfg(test)]
+mod wood_posts_tests {
+    use super::*;
+    #[test]
+    fn native_wood_post_pair_owns_only_the_legacy_wall_backing() {
+        let day: Palette = [
+            [255, 222, 148],
+            [222, 165, 82],
+            [173, 107, 66],
+            [82, 57, 57],
+        ];
+        let banks = [
+            "mn_prairie_kanto",
+            "kanto_glacier_rail",
+            "mn_headwaters",
+            "mn_outdoor_headwaters_stairs",
+            "mn_itasca_thaw",
+            "mn_winter_tamarack",
+            "mn_tamarack_thaw",
+            "mn_winter_iron_range",
+            "mn_prairie_headwaters",
+        ];
+        for bank in banks {
+            let [a, b] = post_pair(bank).unwrap();
+            let art = [a, a, 5, 5, b, b, 5, 5, a, a, 5, 5, b, b, 5, 5];
+            for (glyph, row, indices) in [
+                (a, 0, &POST_TOP),
+                (b, 1, &POST_BOTTOM),
+                (a, 2, &POST_TOP),
+                (b, 3, &POST_BOTTOM),
+            ] {
+                let updated = post_backing(
+                    bank,
+                    glyph,
+                    &art,
+                    0,
+                    row,
+                    Some("WALL"),
+                    indices,
+                    day,
+                    Light::Day,
+                )
+                .unwrap();
+                assert!(updated[2] > updated[0]);
+                for other in ["BRIDGE_EW_RAIL", "FLOOR", "WATER", "UP_WALL"] {
+                    assert!(
+                        post_backing(
+                            bank,
+                            glyph,
+                            &art,
+                            0,
+                            row,
+                            Some(other),
+                            indices,
+                            day,
+                            Light::Day
+                        )
+                        .is_none()
+                    );
+                }
+                assert!(
+                    post_backing(
+                        bank,
+                        glyph,
+                        &art,
+                        0,
+                        row,
+                        Some("WALL"),
+                        &[0; 64],
+                        day,
+                        Light::Day
+                    )
+                    .is_none()
+                );
+                let mut altered = art;
+                altered[row * 4] = 5;
+                assert!(
+                    post_backing(
+                        bank,
+                        glyph,
+                        &altered,
+                        0,
+                        row,
+                        Some("WALL"),
+                        indices,
+                        day,
+                        Light::Day
+                    )
+                    .is_none()
+                );
+                let mut native = day;
+                native[0] = updated;
+                assert!(
+                    post_backing(
+                        bank,
+                        glyph,
+                        &art,
+                        0,
+                        row,
+                        Some("WALL"),
+                        indices,
+                        native,
+                        Light::Day
+                    )
+                    .is_none()
+                );
+            }
+        }
+        assert!(post_pair("unrelated").is_none());
     }
 }
