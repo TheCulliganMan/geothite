@@ -2465,6 +2465,10 @@ fn build_terrain_mesh_internal_with_background(
                 && winona_field_station::append_floor_cell(&mut mesh, frame, &original_cells, &geometry, index, source_shapes[index]) {
                 continue;
             }
+            if authored_enabled && minnesota
+                && valley_bridge::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                continue;
+            }
             if authored_enabled && images.is_some() && minnesota
                 && fair_paving::append_street_cell(&mut mesh,frame,&original_cells,&geometry,index,source_shapes[index]) {
                 continue;
