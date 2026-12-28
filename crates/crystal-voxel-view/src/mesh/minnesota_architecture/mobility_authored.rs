@@ -7,6 +7,8 @@ use crate::mesh::{GridGeometry, SurfaceMeshData};
 use crate::{city_lights, model_storage, scenery_finish};
 use bevy::prelude::{Mat4, Vec3};
 use std::sync::OnceLock;
+#[path = "mankato_roof_snow.rs"]
+mod mankato_roof_snow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::mesh) enum Asset {
@@ -126,6 +128,7 @@ struct Piece {
     wheel_part: fair_wheel_motion::Part,
     gate_header: bool,
     spoon_role: u8,
+    roof_part: mankato_roof_snow::Part,
 }
 
 // These named parts are the actual authored span in the Gate Five GLB,
@@ -274,6 +277,7 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
                     metallic: pbr.metallic_factor(),
                     wheel_part: fair_wheel_motion::role(node.name().unwrap_or("")),
                     gate_header: gate_header(node.name().unwrap_or("")),
+                    roof_part: mankato_roof_snow::role(node.name().unwrap_or("")),
                     spoon_role: match mat.name().unwrap_or("") {
                         "lacquer vermilion" => 1, "stem bronze" => 2,
                         "stainless polished" | "stainless underside" => 3, _ => 0,
@@ -544,7 +548,9 @@ fn append_transformed(
                         primitive.finish,
                         Finish::Metal | Finish::Roof | Finish::Stone
                     );
-                if winter_dusting {
+                let bluff_snow=mankato_roof_snow::cover(asset==Asset::Bungalow,variant,snowy,primitive.finish==Finish::Roof,primitive.roof_part,p.y,normal.y);
+                if let Some(snow)=bluff_snow {color[..3].copy_from_slice(&snow);}
+                if bluff_snow.is_none() && winter_dusting {
                     let alpha = 0.72 + (normal.y - 0.72).max(0.) * 0.4;
                     for k in 0..3 {
                         color[k] += ([0.83, 0.91, 0.98][k] - color[k]) * alpha;
@@ -558,6 +564,7 @@ fn append_transformed(
                     Finish::Roof => [p.x, scenery_finish::TOWN_SLATE_BASE + p.y.min(7.) * 0.27],
                     _ => scenery_finish::ATLAS_PAINT_UV,
                 };
+                if bluff_snow.is_some() { uv=scenery_finish::ATLAS_PAINT_UV; }
                 if asset==Asset::Spoon {
                     uv=crate::mesh::park_basin::sculpture_tag(primitive.spoon_role);
                 }
@@ -673,6 +680,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn real_mankato_roof_seams_use_snow_coat_only_on_two_exact_bluff_variants() {
+        use mankato_roof_snow::Part;
+        let model=model(Asset::Bungalow).expect("actual bungalow GLB");
+        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Seam).count(),28);
+        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Ridge).count(),2);
+        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Deck).count(),4);
+        let grid=GridGeometry{width:8,height:8,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for variant in [2,3,4,5] {
+            let mut clear=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
+            assert!(append_fitted(Asset::Bungalow,&mut clear,&grid,0.,0.,8,8,3,false,variant));
+            assert!(append_fitted(Asset::Bungalow,&mut snow,&grid,0.,0.,8,8,3,true,variant));
+            assert_eq!(clear.positions,snow.positions);assert_eq!(clear.indices,snow.indices);assert_eq!(clear.normals,snow.normals);
+            let changed=(0..clear.uvs.len()).filter(|&i|clear.uvs[i]!=snow.uvs[i]).collect::<Vec<_>>();
+            if matches!(variant,3|4){assert!(changed.len()>2000);assert!(changed.iter().all(|&i|snow.uvs[i]==scenery_finish::ATLAS_PAINT_UV&&snow.colors[i][0]>=0.81&&snow.colors[i][2]>=0.94));}
+            else{assert!(changed.is_empty());}
+        }
+    }
     #[test]
     fn actual_neighborhood_assets_fit_mirrored_and_wider_native_doors() {
         for asset in [Asset::Bungalow, Asset::Store, Asset::Lodge] {
