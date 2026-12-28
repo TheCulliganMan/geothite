@@ -1743,6 +1743,27 @@ mod tests {
         }
     }
     #[test]
+    fn portabeau_young_sash_and_canvas_roll_are_visible_and_buckles_seated() {
+        let parts=EVOLUTIONS.parts.iter().filter(|p|p.species=="portabeau").collect::<Vec<_>>();
+        let sash=parts.iter().find(|p|p.name=="woven curved voyageur sash").unwrap();
+        let torso=parts.iter().find(|p|p.name=="voyageur barrel torso").unwrap();
+        for y in [31.,35.,39.] {
+            let bound=|p:&Part|p.positions.iter().filter(|v|(v[1]-y).abs()<2.)
+                .map(|v|v[2]).fold(f32::NEG_INFINITY,f32::max);
+            assert!(bound(sash)>bound(torso)+2.);
+        }
+        let pack=parts.iter().find(|p|p.name=="rounded canoe pack").unwrap();
+        let roll=parts.iter().find(|p|p.name=="canvas bedroll with cinches").unwrap();
+        assert_eq!(pack.joint,"body");
+        assert_eq!(roll.joint,"body");
+        assert!(roll.positions.iter().zip(&roll.pigments).filter(|(v,w)|v[2]< -35.&&w[0]>0.55).count()>20);
+        for side in [-1.,1.] {
+            assert!(pack.positions.iter().filter(|v|(v[0]-side*17.).abs()<3.&&(v[1]-51.).abs()<4.&&v[2]< -39.).count()>8);
+            assert!(roll.positions.iter().zip(&roll.pigments).filter(|(v,w)|v[0]*side>10.&&v[2]< -30.&&w[2]>0.6).count()>50);
+        }
+    }
+
+    #[test]
     fn voyagear_sash_sits_outside_tapered_waist_in_both_battle_views() {
         let parts=EVOLUTIONS.parts.iter().filter(|p|p.species=="voyagear").collect::<Vec<_>>();
         let sash=parts.iter().find(|p|p.name=="woven curved voyageur sash").unwrap();
