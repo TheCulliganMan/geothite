@@ -3126,3 +3126,47 @@ fn duluth_native_terrace_corners_and_stair_abutments_match_surrounding_winter_st
     }
     ensure!(runtime.data().maps[name].blocks==original,"native terrace/stairs collision changed");Ok(())
 }
+
+/// Two specific ancient beach ridge and farming branch terrains retain their
+/// original physical geometry while exposing native stratified/clod grain.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn prairie_geology_native_ancient_shores_and_field_furrows_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for name in ["MnFormerShores","MnFieldMargin"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("prairie source environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("prairie source layout")?;
+        let mut patches=Vec::new();
+        for(i,&b)in m.blocks.iter().enumerate(){
+            let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];
+            for j in 0..16 {
+                let role=r[j/8*2+(j%4)/2].as_str();
+                let eligible=if name=="MnFormerShores"{matches!(b,0x8f..=0xd4)&&g[j]==0x3c&&matches!(role,"FLOOR"|"UP_WALL")}else{matches!(b,0xfa..=0xfc)&&matches!(g[j],0x3c|0x60)&&role=="FLOOR"};
+                if eligible{patches.push((g[j],(i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}
+            }
+        }
+        ensure!(patches.len()>100,"native geological branch source lost");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        const ROCK:&[u8;64]=b"1110101112010112101011111101111121111212111121211111121212111111";
+        const FIELD:&[u8;64]=b"1111111111112111111111111211111111111111111111211111111111111111";
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let palette=if hour==22{[[123,115,198],[99,74,123],[66,33,41]]}else if name=="MnFieldMargin"{[[239,198,115],[222,165,82],[173,107,66]]}else{[[239,198,115],[222,165,82],[198,140,74]]};
+            let(mut changed,mut hits)=(0usize,0usize);
+            for &(g,x,y) in &patches{
+                let indices=minnesota_field_ink::regional_gravel_native_proof(name,env,x,y);
+                let old=if g==0x60{FIELD}else{ROCK};
+                for(j,(&want,&was))in indices.iter().zip(old).enumerate(){if want!=was-b'0'{
+                    changed+=1;hits+=usize::from(palette[usize::from(want)].as_slice()==&pixels.get_pixel((x*8+j as i32%8)as u32,(y*8+j as i32/8)as u32).0[..3]);
+                }}
+            }
+            eprintln!("{name} {period}: changed authored sediment/furrow grains {hits}/{changed}");
+            if frozen{ensure!(hits<changed/2,"clear geological art leaked into frozen ground");}else{ensure!(changed>100&&hits>changed*2/3,"native sediment/furrow grain missing");}
+            if let Some(dir)=env::var_os("NORTHSTAR_PRAIRIE_GEOLOGY_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
