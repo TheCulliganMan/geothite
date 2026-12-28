@@ -1949,6 +1949,12 @@ mod tests {
             let cap=mesh.solid.positions.iter().enumerate().filter(|(i,p)|mesh.solid.normals[*i][1]>0.99&&p[1]>0.35&&p[1]<0.51).map(|(i,_)|mesh.solid.colors[i]).collect::<Vec<_>>();
             assert!(!cap.is_empty());
             assert!(cap.iter().any(|c|if snow{c[0]>0.64&&c[2]>0.75}else{c[1]>c[0]&&c[2]<0.19}),"farmhouse foundation snow={snow}");
+            // Check every low upward face, including the separate authored
+            // footing ring above the plinth (0.074..0.211 native cells).
+            let ring=mesh.solid.positions.iter().enumerate().filter(|(i,p)|mesh.solid.normals[*i][1]>0.99&&p[1]>0.55&&p[1]<1.8).map(|(i,_)|mesh.solid.colors[i]).collect::<Vec<_>>();
+            assert!(!ring.is_empty());
+            if snow { assert!(ring.iter().all(|c| !(c[1]>c[0] && c[2]<0.19)), "summer green contact ring on snowy farmhouse"); }
+            else { assert!(ring.iter().any(|c| c[1]>c[0] && c[2]<0.19), "clear farmhouse contact ring disappeared"); }
             receipts.push(claimed);
         }assert_eq!(receipts[0],receipts[1]);
     }
