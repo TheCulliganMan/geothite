@@ -192,7 +192,7 @@ export function createHabitats(capture, focusTile, closeTile, browseView=()=>{},
       head.append(odds);
       card.append(head);
       let event=method.method.endsWith('Rod') && group.label==='Ice fishing hole'
-        ?'per cast · fish from the frozen surface with a rod (Surf badge for ice access)'
+        ?'per cast · fish from dry shore if adjacent, or from ice (Surf badge to walk on ice)'
         :method.method.endsWith('Rod')?'per cast · needs rod and a bank or permitted canoe'
         : ['Headbutt','Rock Smash'].includes(method.method)?'per use'
         : 'base chance per eligible step';

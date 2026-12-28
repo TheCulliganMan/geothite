@@ -114,6 +114,7 @@ test('a weather change on selected tile refreshes overlay and exact base odds',a
     assert.match(panel.querySelector('h3').textContent,/Ice fishing hole/);
     assert.equal(panel.querySelectorAll('.habitat-method').length,1);
     assert.equal(panel.querySelector('.habitat-method strong').textContent,'Old Rod');
+    assert.match(panel.querySelector('.habitat-method small').textContent,/fish from dry shore if adjacent, or from ice \(Surf badge to walk on ice\)/);
     assert.equal(panel.querySelector('.habitat-attempt').textContent,'42.6% / cast');
     assert.equal(encounterOdds({chance:128,chanceOutOf:256,weightOutOf:256},{weight:218}).perAttempt,0.42578125);
     await inspector.open(fixtureMap,1,0,'snow','day');
@@ -203,4 +204,65 @@ test('actual 2603/native guide parity: grass under a trainer, thawed/frozen Fen,
     await inspector.open(cave,10,3,'green','day');
     assert.ok([...panel.querySelectorAll('.habitat-method strong')].some(v=>v.textContent==='Cave floor'));
   });
+});
+
+
+// Actual native release data, not a fabricated climate grid. The actor source
+// catalog is carried only by day; the other layers carry visible IDs.
+test('actual native Mille and Leech ice anglers and winter rod tables', {
+  skip:!process.env.NORTHSTAR_HABITAT_FIXTURE_DIR
+},async()=>{
+  const dir=process.env.NORTHSTAR_HABITAT_FIXTURE_DIR;
+  const index=JSON.parse(await readFile(dir+'/encounters.json','utf8'));
+  const manifest=JSON.parse(await readFile(dir+'/manifest.json','utf8'));
+  for(const [id,actors,holes] of [
+    ['mille-lacs',['MN_ICE_FISHER_MILLE_GUS','MN_ICE_FISHER_MILLE_BECK'],[[17,29],[30,15],[36,23]]],
+    ['leech-lake',['MN_ICE_FISHER_LEECH_HOLT','MN_ICE_FISHER_LEECH_INEZ'],[[35,23],[51,40],[55,6],[57,24]]],
+  ]){
+    const view=manifest.maps.find(v=>v.id===id);
+    for(const actor of actors){
+      const [actorId]=Object.entries(view.actors.day.sources).find(([,a])=>a.script===actor);
+      for(const period of ['day','night','snow-day','snow-night']){
+        assert.equal(view.actors[period].sprites.some(a=>a.id===actorId),period.startsWith('snow-'));
+      }
+    }
+    for(const [x,y] of holes){
+      const green=habitatAt(index,view,x,y,'green').group;
+      const snow=habitatAt(index,view,x,y,'snow').group;
+      assert.equal(snow.label,'Ice fishing hole');
+      assert.ok(green.methods.some(m=>m.method==='Surf'));
+      assert.deepEqual(snow.methods,green.methods.filter(m=>m.method.endsWith('Rod')),'unchanged exact native rods and odds');
+    }
+  }
+});
+
+// Enable this only for a freshly generated candidate containing both new
+// authored ice masks. Explicit opt-in keeps the retained 2603 fixture honest.
+test('fresh native candidate: Minneapolis ponds and Leech mainland hole, river remains open', {
+  skip:!(process.env.NORTHSTAR_HABITAT_FIXTURE_DIR&&process.env.NORTHSTAR_HABITAT_FRESH_PONDS)
+},async()=>{
+  const dir=process.env.NORTHSTAR_HABITAT_FIXTURE_DIR;
+  const index=JSON.parse(await readFile(dir+'/encounters.json','utf8'));
+  const manifest=JSON.parse(await readFile(dir+'/manifest.json','utf8'));
+  for(const [id,holes,ice,open] of [
+    ['leech-lake',[[32,22]],[[32,23]],[]],
+    ['minneapolis',[[5,36],[15,41],[23,58]],[[10,40],[23,60]],[[34,30]]]
+  ]){
+    const view=manifest.maps.find(v=>v.id===id);
+    for(const [x,y] of holes){
+      const green=habitatAt(index,view,x,y,'green').group;
+      const snow=habitatAt(index,view,x,y,'snow').group;
+      assert.equal(snow.label,'Ice fishing hole');
+      assert.deepEqual(snow.methods,green.methods.filter(m=>m.method.endsWith('Rod')));
+      assert.ok(snow.methods.length>0);
+      await withInspector(index,manifest.capture,async(inspector,win)=>{
+        await inspector.open(view,x,y,'snow','day');
+        const panel=win.document.getElementById('habit-detail');
+        assert.match(panel.textContent,/fish from dry shore if adjacent/);
+        assert.ok(![...panel.querySelectorAll('.habitat-method strong')].some(v=>v.textContent==='Surf'));
+      });
+    }
+    for(const [x,y] of ice)assert.equal(habitatAt(index,view,x,y,'snow').group.methods.length,0);
+    for(const [x,y] of open)assert.ok(habitatAt(index,view,x,y,'snow').group.methods.some(m=>m.method==='Surf'));
+  }
 });
