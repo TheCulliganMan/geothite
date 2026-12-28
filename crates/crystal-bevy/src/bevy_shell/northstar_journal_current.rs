@@ -1184,22 +1184,22 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         [
             "IN MANKATO, FIND THE",
             "LAB WEST OF THE GARDEN.",
-            "WATER THE TRAY LEFT OF",
-            "THE FRONT DOOR.",
+            "FACE TRAY LEFT OF DOOR.",
+            "PRESS A TO TEST SOIL.",
         ]
     } else if !has("EVENT_MN_PRAIRIE_MUD") {
         [
-            "IN MANKATO'S LAB, FEEL",
-            "THE SOIL IN THE TRAY",
-            "RIGHT OF THE DOOR. DOES",
-            "IT HOLD WATER?",
+            "IN MANKATO'S LAB, FACE",
+            "TRAY RIGHT OF THE DOOR.",
+            "PRESS A TO TEST SOIL.",
+            "DOES IT HOLD WATER?",
         ]
     } else if !has("EVENT_MN_PRAIRIE_STUDY") {
         [
-            "COMPARE THE PLANT TAGS",
-            "IN MANKATO'S LAB. WHICH",
-            "FLOWER LIKES DRY GROUND?",
-            "TELL THE LAB TUTOR.",
+            "COMPARE THE PLANT TAGS.",
+            "WHICH LIKES DRY GROUND?",
+            "TALK TO KIT IN THE LAB.",
+            "ANSWER HIS QUESTION.",
         ]
     } else if !has("EVENT_MN_PRAIRIE_SEED") {
         [
@@ -1225,9 +1225,9 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if !has("EVENT_MN_PRAIRIE_BLOOM") {
         [
             "THE DITCH IS WET AGAIN.",
-            "CHECK THE SIGN SOUTHEAST",
+            "READ THE SIGN SOUTHEAST",
             "OF THE MANKATO LAB.",
-            "PLANT BOTH POTS.",
+            "WHICH PLANT LIKES WET?",
         ]
     } else if !has("EVENT_MN_PRAIRIE_STONE") {
         [

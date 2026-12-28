@@ -2496,6 +2496,31 @@ mod tests {
     }
 
     #[test]
+    fn prairie_lab_note_explains_actual_trays_and_wet_ditch_choice() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index = (0..super::current::trip_count(&pack)).find(|&i| super::Trip::at(i,&flags,&pack).title=="THE PRAIRIE LAB").expect("actual Prairie Lab");
+        let west=super::Trip::at(index,&flags,&pack);
+        assert!(west.clues.join(" ").contains("FACE TRAY LEFT OF DOOR. PRESS A"));
+        flags.insert("EVENT_MN_PRAIRIE_SAND".into());
+        let east=super::Trip::at(index,&flags,&pack);
+        assert!(east.clues.join(" ").contains("TRAY RIGHT OF THE DOOR. PRESS A"));
+        flags.insert("EVENT_MN_PRAIRIE_MUD".into());
+        let test=super::Trip::at(index,&flags,&pack);
+        assert!(test.clues.join(" ").contains("TALK TO KIT IN THE LAB. ANSWER HIS QUESTION."));
+        for flag in ["EVENT_MN_PRAIRIE_STUDY", "EVENT_MN_PRAIRIE_SEED", "EVENT_MN_SURVEY_RESTORED"] {flags.insert(flag.into());}
+        let ditch=super::Trip::at(index,&flags,&pack);
+        assert!(ditch.clues.join(" ").contains("READ THE SIGN SOUTHEAST OF THE MANKATO LAB. WHICH PLANT LIKES WET?"));
+        assert!(!ditch.clues.join(" ").contains("MARIGOLD"));
+        flags.insert("EVENT_MN_PRAIRIE_BLOOM".into());
+        let prize=super::Trip::at(index,&flags,&pack);
+        assert!(prize.clues.join(" ").contains("SUN STONE"));
+        for page in [west,east,test,ditch,prize] {
+            assert!(page.clues.iter().all(|line| line.len()<=24));
+        }
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
@@ -3260,7 +3285,7 @@ mod tests {
                     ("EVENT_MN_PRAIRIE_SAND", "TAGS"),
                     ("EVENT_MN_PRAIRIE_STUDY", "MIRACLE SEED"),
                     ("EVENT_MN_PRAIRIE_SEED", "DITCH IS STILL DRY"),
-                    ("EVENT_MN_SURVEY_RESTORED", "PLANT BOTH POTS"),
+                    ("EVENT_MN_SURVEY_RESTORED", "WHICH PLANT LIKES WET?"),
                     ("EVENT_MN_PRAIRIE_BLOOM", "SUN STONE"),
                     ("EVENT_MN_PRAIRIE_STONE", "IN BLOOM"),
                 ],
