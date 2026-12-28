@@ -216,7 +216,15 @@ fn strandrak_controller_terraces_all_dials_held_outlet_native_stairs_and_continu
         &r,
         "strandrak-held-shore-comparison.crystalsave",
     );
-    settle(&mut c, "three former shores compared");
+    let basin=&r.data().maps[ROOM];
+    for (x,y,script) in [(9,10,"MnBasinUpperDial"),(18,14,"MnBasinCenterDial"),
+        (11,18,"MnBasinLowerDial"),(14,20,"MnBasinLever")] {
+        assert!(basin.events.bg_events.iter().any(|e|(e.x,e.y)==(x,y)&&e.script==script));
+    }
+    super::winona::cinematic_read(&mut c,"MnBasinText_surveyor_compare",&[
+        "upper dial in the NORTHWEST", "to HIGH", "center dial on the EAST side", "to MIDDLE",
+        "lower dial in the SOUTHWEST", "to LOW", "Turn ALL three dials at least once",
+        "lever is southeast of the lower dial", "Pull it last"]);
     assert!(event(&c, &flag("SHORES_COMPARED")));
     descend(&mut c, &r);
     at(&mut c, ROOM, (2, 25));

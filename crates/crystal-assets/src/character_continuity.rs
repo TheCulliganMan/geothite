@@ -564,6 +564,17 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnFormerShores",
+        &[(
+            "MnBasinText_surveyor_compare",
+            &[
+                "SURVEYOR: Level all the way? Old waterlines! Take the stairs into the INNER BASIN.",
+                "Set the upper dial in the NORTHWEST to HIGH. Set the center dial on the EAST side to MIDDLE. Set the lower dial in the SOUTHWEST to LOW.",
+                "Turn ALL three dials at least once, even if the pointer already looks right. The outlet lever is southeast of the lower dial. Pull it last.",
+            ],
+        )],
+    ),
+    (
         "MnBoundaryIntake",
         &[
             (
