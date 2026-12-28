@@ -149,6 +149,8 @@ mod city_gardens;
 #[path = "mesh/city_railway.rs"]
 mod city_railway;
 pub(crate) use city_railway::{has_track, rail_origin};
+#[path = "mesh/route20_islands.rs"]
+mod route20_islands;
 #[path = "mesh/glacier_clearing.rs"]
 mod glacier_clearing;
 #[path = "mesh/gym_scenery.rs"]

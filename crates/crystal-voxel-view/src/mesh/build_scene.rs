@@ -2827,6 +2827,9 @@ fn build_terrain_mesh_internal_with_background(
             mineral_paint::finish_on_map(&mut mesh.solid, &geometry, frame);
         }
     }
+    if authored_enabled {
+        route20_islands::finish(&mut mesh,frame,&original_cells,&geometry);
+    }
     mesh.mineral_cap_ranges=None;
     mesh.mountain_portals.clear();
     if authored_enabled && minnesota {
