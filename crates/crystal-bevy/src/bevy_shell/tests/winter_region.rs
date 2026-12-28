@@ -1117,7 +1117,7 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
         }
     }
-    for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnStPaul","MnR16C00R00","MnR16C01R00"] {
+    for river in ["MnMoorhead","MnStCloud","MnWinona","MnStPaul","MnR16C00R00","MnR16C01R00"] {
         assert!(winter_water::seasonal_water_map(river));
         let module=&data.maps[river];
         let model=crystal_core::world::map::OverworldMapData::from_attributes(river,&module.attributes,module.blocks.clone());
@@ -1135,6 +1135,25 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         }}
         assert!(count.iter().all(|n|*n>0),"{river} must show both ice and open water");
     }
+    // This native mill basin is enclosed, not a flowing river, and all
+    // four openings/one two-by-two seasonal shack share actual source WATER.
+    let name="MnGrandRapids";let module=&data.maps[name];
+    let model=crystal_core::world::map::OverworldMapData::from_attributes(name,&module.attributes,module.blocks.clone());
+    let bank=data.tileset_collision(&module.attributes.tileset_name)?;let (w,h)=(model.width*2,model.height*2);
+    assert!(winter_water::seasonal_water_map(name)&&!winter_water::river_ice_map(name));
+    let mut count=[0,0,0,0];
+    for y in 0..h as i16 {for x in 0..w as i16 {
+        let p=TilePosition::new(x,y);let raw=sample_raw_collision(&model,&bank,p).unwrap().permission;
+        assert_eq!(winter_water::effective_permission(name,Phase::Open,p,w,h,raw),raw);
+        if raw!=permissions::WATER {continue;}
+        count[0]+=1;assert!(winter_water::standing_basin(name,p));
+        let frozen=winter_water::effective_permission(name,Phase::Frozen,p,w,h,raw);
+        if winter_water::ice_hole(name,p,w,h){assert_eq!(frozen,permissions::WATER);count[1]+=1;}
+        else if winter_water::ice_shack_origin(name,p).is_some(){assert_eq!(frozen,permissions::WALL);count[2]+=1;}
+        else {assert_eq!(frozen,permissions::FLOOR);count[3]+=1;}
+    }}
+    assert_eq!(count,[280,4,4,272]);
+    assert!(module.objects.iter().any(|o|o.object_identifier.as_deref()==Some("MN_ICE_FISHER_GRANDRAPIDS_VERA") && (o.x,o.y)==(35,39)));
     for superior in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
         assert!(!winter_water::seasonal_water_map(superior));
     }
@@ -1469,8 +1488,8 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
             total_houses+=1;
         }
     }
-    assert_eq!(total_holes,134);
-    assert_eq!(total_houses,33);
+    assert_eq!(total_holes,136);
+    assert_eq!(total_houses,34);
     let mut time=TimeState::default();
     let cold=(1..=28).find_map(|day|{
         let date=GameDate::new(2026,1,day);
@@ -1482,6 +1501,7 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
         ("MnMilleLacs",(28,31),(29,31),(28,28)),
         ("MnR18C00R00",(38,39),(39,39),(38,36)),
         ("MnRainyRiverIcefields",(25,18),(26,18),(24,20)),
+          ("MnGrandRapids",(14,39),(15,39),(16,40)),
     ] {
         let module=&data.maps[name];
         let origin=TilePosition::new(house.0,house.1);
