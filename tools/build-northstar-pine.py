@@ -159,6 +159,13 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     radius=(30-5*i+(6 if stage==2 else 0))
     branches=(.5+.5*math.cos(9*a+.66*i))**6
     rad=r*radius*(.70+.28*branches)
+    if stage==1:
+     # Adolescent sapling's three pointed, sparse needle skirts. The
+     # established nine lobes overlap across its real canopy;
+     # sharpen their radial branches without making a second adult.
+     phase=(9*a+.66*i)%(2*PI);tooth=1-abs(phase-PI)/PI
+     branches=(1-tooth)**1.4
+     rad=r*radius*(.53+.45*branches)
     if stage==2:
      # Mature pine is cut into genuine sharply tapering bough fans,
      # not a stack of inflated round pinecone scales. Nine regularly
@@ -169,8 +176,10 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     x=rad*u+1.9*i
     yy=48+i*12+24*t-6*r*branches
     if stage==2: yy-=7*branches*r*(1-t)
+    if stage==1: yy-=5*branches*r*(1-t)
 
     zz=rad*f*(.992868 if stage==2 else 1.)-3
+    if stage==1 and i==0 and zz<-3:zz=-3+(zz+3)*27.01128/26.42644
     vein=(.5+.5*math.cos(9*a+.66*i+.9*t))**10
     # The active dark-green shade is the real canopy ink, white glints
     # and tiny resin traces limited to needle high points.
@@ -227,9 +236,21 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
      yy+=8*wave(t)*clamp((t-.34)*2)*(.5+.5*math.cos(2*a+7*t))**3
      zz=13+r*10*f*flare*lobe-3.3*t*t-2.3*tip_bias
      return (x,yy,zz),mature_flame(t,a)
-    shape=clamp(1-5*abs(u))*clamp((.76-t)*4)*clamp((t-.16)*6)
-    wick=clamp((f-.25)*3.5)*shape*clamp(1-11*abs(u-.11*math.sin(PI*t)))
-    return(x,yy,zz),pigment(.96*wick,.98*(1-wick),.015)
+    # Shorter young flames have a straight single crest and a pale
+    # interior on both fore and aft faces. Genuine cross-section taper
+    # and asymmetrical sides, not an orange opaque teardrop.
+    r*=1.18-.78*clamp((t-.35)/.65)
+    flick=1+.16*math.sin(3*a+5*t)*wave(t)
+    x=side*(reach+4.0*t*t)+r*14*u*flick
+    # Keep the original neutral geometry bounds around the real wrists.
+    if side*x>reach:
+     x=side*reach+(x-side*reach)*((57.52106-42)/(58.75611-42) if side<0 else (57.52107-42)/(62.81843-42))
+    zz=13+r*10*f*flick-3*t*t
+    if zz>13:zz=13+(zz-13)*11.08648/13.38796
+    yy+=4.5*wave(t)*clamp((t-.30)*2)*(.5+.5*math.cos(2*a+6*t))**3
+    core=clamp((t-.10)*6)*clamp((.82-t)*5)
+    wick=clamp((abs(f)-.36)*3)*core*clamp((.80-abs(u-.10*math.sin(PI*t)))*2)
+    return(x,yy,zz),pigment(.97*wick,.98*(1-wick),.008)
    mesh_part(species,'closed resin lantern organ',tip,28 if stage==2 else 32,28 if stage==2 else 32,lamp,0)
  if stage==0:
   # One single unlit green resin teardrop physically connected to
@@ -264,3 +285,4 @@ scene['source']='Original Minnesota F009 seed, sapling and resin-lantern pine gu
 (out/'pine-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'pine-family.blend').resolve()),compress=True)
 print('parts',len(parts),'vertices',sum(len(p['positions'])for p in parts))
+

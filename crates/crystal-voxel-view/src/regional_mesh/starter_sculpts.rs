@@ -1349,6 +1349,28 @@ mod tests {
     }
 
     #[test]
+    fn pitchwick_two_young_flames_have_pointed_silhouette_and_pale_cores() {
+        let parts=PINES.parts.iter().filter(|p|p.species=="pitchwick").collect::<Vec<_>>();
+        let lights=parts.iter().filter(|p|p.name=="closed resin lantern organ").collect::<Vec<_>>();
+        assert_eq!(lights.len(),2);
+        for p in lights {
+            let (lo,hi)=p.positions.iter().fold((f32::INFINITY,f32::NEG_INFINITY),
+                |(lo,hi),v|(lo.min(v[1]),hi.max(v[1])));
+            let span=|t:f32| {
+                let (lo_x,hi_x)=p.positions.iter().filter(|v|((v[1]-lo)/(hi-lo)-t).abs()<0.05)
+                    .fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),v|(lo.min(v[0]),hi.max(v[0])));
+                hi_x-lo_x
+            };
+            assert!(span(0.8)<0.65*span(0.25),"{} must taper toward the actual tongue",p.joint);
+            for side in [-1.,1.] {
+                assert!(p.positions.iter().zip(&p.pigments).filter(|(v,w)|
+                    (v[2]-12.)*side>1.&&w[0]>0.55).count()>20);
+            }
+        }
+        assert_eq!(parts.iter().filter(|p|p.name=="scalloped living pine whorl").count(),3);
+    }
+
+    #[test]
     fn pyropine_has_tapered_flame_tongues_and_front_resin_seams() {
         let parts=PINES.parts.iter().filter(|p|p.species=="pyropine").collect::<Vec<_>>();
         for p in parts.iter().filter(|p| p.name=="closed resin lantern organ") {

@@ -77,16 +77,29 @@ fn pine(m: &mut Model, name: &str) {
         }
     }
     super::starter_sculpts::append(m, name);
+    let start=m.mesh.positions.len();
     let (lid, _) = m.eye_joints(HEAD, 41, 6);
     m.pair(lid, WHITE, [11, 41, 23], [7, 7, 5]);
     m.eyes(HEAD, [0, 41, 26], 10, 6);
+    if name=="pitchwick" {
+        // The sapling's sprite has a focused narrow eye under its
+        // diagonal pine-needle brow. Compress and shear the original
+        // dynamic eye meshes together; retain exact gaze joints/height.
+        for (p,n) in m.mesh.positions[start..].iter_mut()
+            .zip(m.mesh.normals[start..].iter_mut()) {
+            let side=p[0].signum();
+            let x=p[0]-10.*side;
+            p[1]=41.+(p[1]-41.)*0.70+side*x*0.20;
+            *n=Vec3::new(n[0]-side*0.20*n[1]/0.70,n[1]/0.70,n[2]).normalize().to_array();
+        }
+    }
     if !bud {
         for side in [-1, 1] {
             m.brow(
                 [side * 11, 48, 23],
                 DARK,
                 [9, 3, 5],
-                side * if old { 27 } else { 11 },
+                side * if old { 27 } else { 22 },
             );
         }
     }
