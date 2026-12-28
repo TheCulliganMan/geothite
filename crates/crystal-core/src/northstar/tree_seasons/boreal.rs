@@ -31,6 +31,14 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Iron Descent west: exact all-WALL 8a/ae/ee/f0/fb/fe original
+// complete private crowns, covered by the classic thaw-bank tree glyph run.
+#[rustfmt::skip]
+const IRON_DESCENT:[u32;20]=[
+0xffffffff,0xe1ffc41f,0xe1ffc09f,0xe1e0002f,0xe1200000,0xc1200040,0x1200400,0x180000b,
+0x3,0x1,0x1,0xe000001,0xe000001,0x6000001,0xe000007,0xe000007,0x387f,0x1e003f,0x1f013f,0x1fffff,
+];
+
 // Native west Tamarack Trail complete private all-WALL crowns:
 // 90/91/9e..a3 with every glyph in the classic d4..df/ec..f7 tree run.
 #[rustfmt::skip]
@@ -141,6 +149,7 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
+        "MnR10C00R00"=>(32,&IRON_DESCENT,[0,0],"MnR10"),
         "MnR20C00R00"=>(32,&TAMARACK_NORTH,[0,0],"MnR20"),
         "MnR20C00R01"=>(32,&TAMARACK_SOUTH,[0,96],"MnR20"),
         "MnR09C00R00"=>(32,&IRON_NW,[0,0],"MnR09"),
@@ -166,6 +175,19 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn iron_descent_complete_thaw_crowns_match_native_boreal_chart(){
+    let mut count=0;
+    for y in 0..20{for x in 0..32{for side in [0,2]{
+        let p=[x*4+side,y*4];let owned=IRON_DESCENT[y as usize]&(1<<x)!=0;
+        let (col,row)=(p[0]/2,p[1]/2+1);let s=salt("MnR10");
+        let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+        assert_eq!(half_at("MnR10C00R00",p),expected);count+=usize::from(owned);
+    }}}
+    assert_eq!(count,364);
+    assert!(half_at("MnR10C01R00",[0,0]).is_none());
+    assert!(half_at("MnR10Cave1F",[0,0]).is_none());
+ }
+
  #[test]fn west_tamarack_trail_matches_native_boreal_chart_without_claiming_east_thaw_bank(){
     let mut counts=[0;2];
     for (i,map,rows,offset) in [(0,"MnR20C00R00",&TAMARACK_NORTH[..],0),(1,"MnR20C00R01",&TAMARACK_SOUTH[..],96)]{
