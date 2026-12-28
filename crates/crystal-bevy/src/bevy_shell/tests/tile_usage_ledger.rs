@@ -49,7 +49,7 @@ fn northstar_effective_native_tile_ledger() -> Result<()> {
         );
         let animations:BTreeMap<_,_>=art.animated_tiles.iter().map(|(id,a)|(*id,json!({"frameCount":a.frames.len(),"frameTicks":a.frame_ticks,"phaseOffset":a.phase_offset,"restless":a.requires_forest_restless,"caveWaterComposite":a.cave_water_composite,"additionalSchedule":a.additional_schedule}))).collect();
         let day:Vec<_>=art.transition_tiles.iter().map(|t|json!({"indices":t.indices.to_vec(),"palette":t.palette,"priorityFromRow":t.priority_from_row})).collect();
-        banks.insert(bank,json!({"collision":sheet.collision,"paletteMap":sheet.palette_map,"layout":layout,"glyphBitplanes":pixels,"repaint":file_json("repaint")?,"foregrounds":file_json("foregrounds")?,"backgrounds":file_json("backgrounds")?,"animations":animations,"effectiveDayTiles":day}));
+        banks.insert(bank.clone(),json!({"collision":sheet.collision,"paletteMap":sheet.palette_map,"layout":layout,"glyphBitplanes":pixels,"repaint":file_json("repaint")?,"foregrounds":file_json("foregrounds")?,"backgrounds":file_json("backgrounds")?,"animations":animations,"effectiveDayTiles":day}));
     }
     let report = json!({"schema":1,"packContent":runtime.pack_identity().content_hash,"scope":"Effective materialized runtime data; all maps, all outdoor-bank native CPU day tile loader and animated glyph registrations. Not final per-map compositor coverage.","maps":maps,"banks":banks});
     std::fs::write(
