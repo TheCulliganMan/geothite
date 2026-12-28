@@ -60,6 +60,7 @@ mod mankato_weaver;
 mod mankato_seed;
 mod rochester_clock;
 mod rochester_clerk;
+mod rochester_patient;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1305,6 +1306,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if rochester_patient::applies(owner, door, site) {
+        rochester_patient::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if rochester_clerk::applies(owner, door, site) {
         rochester_clerk::append(mesh, grid, site, paintings, local_snow);
         return;
