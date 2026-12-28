@@ -57,6 +57,7 @@ mod minnesota_banks;
 mod minnesota_fair;
 mod minnesota_gardens;
 mod minnesota_route_art;
+mod prairie_timber;
 mod minnesota_places;
 mod minnesota_skyline;
 mod minnesota_streets;

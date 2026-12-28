@@ -18,6 +18,14 @@ pub(crate) fn flower_shape(source: &VisualTileSource) -> Option<CellShape> {
     if source.tile_index != 0x03 {
         return None;
     }
+    // The regional prairie bank preserves the original flower glyph but
+    // was never admitted as a volumetric bloom. Only the four native FLOOR
+    // phases of the original flower-bed block are authenticated.
+    if source.tileset_id.as_ref() == "mn_prairie_headwaters" {
+        return (source.metatile_id == 0x04
+            && matches!((source.subtile_column, source.subtile_row), (1,1)|(3,1)|(0,2)|(2,2)))
+            .then_some(CellShape::Cutout { ground_tile_index: 0x05, solid: SolidKind::Flower });
+    }
     let ground = FLOWER_GROUNDS.iter().find_map(|(tileset, ground)| {
         (source.tileset_id.as_ref() == *tileset).then_some(*ground)
     })?;

@@ -66,7 +66,7 @@ pub(super) fn animated_flower(
     let source = &tile.source;
     if !matches!(
         (source.tileset_id.as_ref(), source.metatile_id),
-        ("johto" | "johto_modern" | "forest", 4) | ("kanto", 0x74)
+        ("johto" | "johto_modern" | "forest" | "mn_prairie_headwaters", 4) | ("kanto", 0x74)
     ) || !matches!(
         (source.subtile_column, source.subtile_row),
         (1, 1) | (3, 1) | (0, 2) | (2, 2)
@@ -75,8 +75,12 @@ pub(super) fn animated_flower(
         return false;
     }
     let map = frame.scenery_map_at(tile.column, tile.row);
-    let winter = minnesota::outdoors(map) && !minnesota::route(map) && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
-    let palette = if winter { None } else { colors(map).or_else(|| (frame.snow_ground.is_some() && minnesota::outdoors(map) && !minnesota::route(map)).then_some(match map {"MnEly"|"MnInternationalFalls"=>[VIOLET,CREAM],"MnBemidji"|"MnGrandRapids"=>[GOLD,ROSE],_=>[CREAM,GOLD]})) };
+    let prairie = source.tileset_id.as_ref() == "mn_prairie_headwaters";
+    let winter = prairie && minnesota::frame_snow_cover(frame,map,[
+        (frame.scenery_grid_origin_at(tile.column,tile.row).x + tile.column as i32) as f32,
+        (frame.scenery_grid_origin_at(tile.column,tile.row).y + tile.row as i32) as f32,
+    ]) >= 0.5 || minnesota::outdoors(map) && !minnesota::route(map) && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
+    let palette = if winter { None } else if prairie { Some([[0.76,0.10,0.24,1.],[0.92,0.63,0.12,1.]]) } else { colors(map).or_else(|| (frame.snow_ground.is_some() && minnesota::outdoors(map) && !minnesota::route(map)).then_some(match map {"MnEly"|"MnInternationalFalls"=>[VIOLET,CREAM],"MnBemidji"|"MnGrandRapids"=>[GOLD,ROSE],_=>[CREAM,GOLD]})) };
     if !winter && palette.is_none() {
         return false;
     }
@@ -86,7 +90,7 @@ pub(super) fn animated_flower(
     let unit = grid.tile_width.min(grid.tile_height);
     let angle = pos.x as f32 * 1.137 + pos.y as f32 * 2.41;
     let root = Vec3::new((w + e) * 0.5, base, (n + s) * 0.5);
-    let scale = Vec3::new(unit, grid.tile_height * 0.65, unit);
+    let scale = if prairie { Vec3::new(unit*0.78,grid.tile_height*0.42,unit*0.78) } else { Vec3::new(unit, grid.tile_height * 0.65, unit) };
     let first = mesh.positions.len();
     if let Some([main, accent]) = palette {
         let swatch = match (pos.x + pos.y * 3).rem_euclid(5) {
