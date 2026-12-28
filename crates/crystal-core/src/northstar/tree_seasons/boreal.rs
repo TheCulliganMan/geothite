@@ -31,6 +31,31 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Iron Range: all four connected native sheets. Exact private complete
+// WALL recipes 91/92/a5..aa, using only original cf..de crown glyphs.
+#[rustfmt::skip]
+const IRON_NW:[u32;24]=[
+0xffffffff,0xfffc7cff,0xffdd707f,0xfc0e003f,0xa00e001f,0xe000f,0xc2007,0xc2387,
+0x1c3807,0x63807,0x3080f,0x30803,0xc20c01,0xc20443,0x420443,0x400441,
+0x438461,0x18441,0x18c43,0x38f43,0x38703,0x3e3,0xc58ae3,0xdd8a43,
+];
+#[rustfmt::skip]
+const IRON_SW:[u32;12]=[
+0xff0d8801,0x4098600,0x40807af,0x40004af,0x384004a3,0xff000e03,
+0xe00e0e01,0xc0078c01,0x80078e01,0xc00ffc01,0xc00ff803,0xffffffff,
+];
+#[rustfmt::skip]
+const IRON_NE:[u32;24]=[
+0xffffffff,0x8007ffff,0x800fffff,0x801f7fff,0x8070ffff,0x8000ff10,0x8080c710,0x8080c410,
+0xc060c41f,0xe03e041f,0xe03c8460,0x6cb587e0,0x8800c00,0x80787800,0x80000000,0x82000000,
+0x87000040,0xc1818040,0xe0090040,0xf0000040,0xf8406c58,0xf8402ee8,0xf9e06e60,0xffffe000,
+];
+#[rustfmt::skip]
+const IRON_SE:[u32;12]=[
+0xffffcc7f,0xffff007f,0xfeff8030,0xfc1e0070,0xf0080000,0xe0000005,
+0xf1800003,0xe0038003,0xf0018003,0xf801e007,0xfd83f007,0xffffffff,
+];
+
 // Exact Gunflint native complete WALL recipes 5a/5b/6d..72:
 // all 16 glyphs lie in the original private ca..d9 crown run.
 #[rustfmt::skip]
@@ -104,6 +129,10 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
+        "MnR09C00R00"=>(32,&IRON_NW,[0,0],"MnR09"),
+        "MnR09C00R01"=>(32,&IRON_SW,[0,96],"MnR09"),
+        "MnR09C01R00"=>(32,&IRON_NE,[128,0],"MnR09"),
+        "MnR09C01R01"=>(32,&IRON_SE,[128,96],"MnR09"),
         "MnR12C00R00"=>(32,&GUNFLINT_NORTH,[0,0],"MnR12"),
         "MnR12C00R01"=>(32,&GUNFLINT_SOUTH,[0,96],"MnR12"),
         "MnR14C01R00"=>(16,&EAST_NORTH,[128,0],"MnR14"),
@@ -123,6 +152,23 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn iron_range_four_private_sheets_retain_original_boreal_chart(){
+    let mut counts=[0;4];
+    for (i,map,rows,chart) in [(0,"MnR09C00R00",&IRON_NW[..],[0,0]),(1,"MnR09C00R01",&IRON_SW[..],[0,96]),
+        (2,"MnR09C01R00",&IRON_NE[..],[128,0]),(3,"MnR09C01R01",&IRON_SE[..],[128,96])]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let(col,row)=((p[0]+chart[0])/2,(p[1]+chart[1])/2+1);let s=salt("MnR09");
+            let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+            assert_eq!(half_at(map,p),expected);counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[502,294,584,352]);
+    assert_eq!(half_at("MnR09C00R00",[128,0]),half_at("MnR09C01R00",[0,0]));
+    assert_eq!(half_at("MnR09C01R00",[0,96]),half_at("MnR09C01R01",[0,0]));
+    assert!(half_at("MnR09Cave1F",[0,0]).is_none());
+ }
+
  #[test]fn gunflint_private_crowns_match_original_continuous_boreal_chart(){
     let mut counts=[0;2];
     for (i,map,rows,offset) in [(0,"MnR12C00R00",&GUNFLINT_NORTH[..],0),(1,"MnR12C00R01",&GUNFLINT_SOUTH[..],96)]{
