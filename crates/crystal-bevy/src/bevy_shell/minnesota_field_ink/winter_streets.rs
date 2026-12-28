@@ -653,7 +653,7 @@ impl<'a> Native<'a> {
         true
     }
     pub(super) fn draw_native_gravel(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if !matches!(self.field.map.map_name.as_str(),"MnR06C00R01"|"MnR07C00R01") || !matches!(glyph,0xe3|0xe4) {return false;}
+        if !matches!(self.field.map.map_name.as_str(),"MnR06C00R01"|"MnR07C00R01"|"MnBoundarySafariC00R01"|"MnBoundarySafariC01R00"|"MnBoundarySafariC01R01") || !matches!(glyph,0xe3|0xe4|0x9f) {return false;}
         let x=u.div_euclid(2); let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
