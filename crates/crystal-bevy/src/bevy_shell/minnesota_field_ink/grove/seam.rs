@@ -70,7 +70,7 @@ fn style_weight(x:i32,y:i32)->i32 {
 fn lerp(a:i32,b:i32,w:i32)->i32 {(a*(16-w)+b*w+8)/16}
 #[derive(Clone,Copy,Debug,Eq,PartialEq)]
 struct Anchor {seed:usize,dx:i32,dy:i32,size:i32}
-fn anchor(col:i32,row:i32,f:impl Fn(i32,i32)->bool)->Anchor {
+fn anchor(col:i32,row:i32,f:impl Fn(i32,i32)->bool,snow:bool)->Anchor {
     let side=owner(col);let [lx,ly]=local(side,col,row);
     let salt=regional_meadows::salt("MnRochester");
     let seed=landscape::variation(col,row);
@@ -82,9 +82,22 @@ fn anchor(col:i32,row:i32,f:impl Fn(i32,i32)->bool)->Anchor {
         (if west&&(!north||corner){(native%7) as i32+if ly%2!=0&&east{3}else{0}}else{0},if north{((native>>5)%8)as i32}else{0})
     };
     let w=style_weight(col*2,row*2);
+    // Dense interior clear crowns use a coherent secondary stand seed,
+    // not another repeated alternating grid. Size variation is confined
+    // to existing neighbors, so perimeter roots and path widths stay exact.
+    // Keep the already-approved winter geometry unchanged.
+    let pocket=hash(col.div_euclid(3),row.div_euclid(4));
+    let detail=hash(col+17,row-29);
+    let (common_shift,common_rise)=if !snow&&north&&west&&east&&south&&corner{
+        ((common_shift+(detail%4)as i32).min(8),(common_rise+((detail>>5)%4)as i32).min(8))
+    }else{(common_shift,common_rise)};
+    let common_size=if !snow&&north&&west&&east&&south&&corner{
+        (17+(pocket%4)as i32+((detail>>12)%3)as i32).min(22)
+            .min(16+common_shift.min(common_rise)+2)
+    }else{16+common_shift.min(common_rise)};
     let shift=lerp(native_shift,common_shift,w);let rise=lerp(native_rise,common_rise,w);
     let native_size=16+if side==Side::Orchard {native_shift.min(native_rise)}else{native_shift.min(native_rise).min(5)};
-    let size=lerp(native_size,16+common_shift.min(common_rise),w);
+    let size=lerp(native_size,common_size,w);
     Anchor{seed:if w>=8{seed}else{native},dx:if east{shift}else{size-16},dy:if south{rise}else{size-16},size}
 }
 fn tree_at_anchor(side:Side,col:i32,row:i32,native:impl Fn(i32,i32)->Option<WindbreakTree>)->(&'static Tree,[u8;4]) {
@@ -153,9 +166,17 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn redraw(tile:&mut BattleTransit
         stamp(tile,[(cx-gx)*16-u-8,(cy-gy)*16-v-8],regional::regional_season(t,snow),size+(j%4)as i32,j,inks);
     }
     for row in gy..=gy+1 {for col in gx..=gx+1 {
-        if !f(col,row){continue;}let a=anchor(col,row,&f);
+        if !f(col,row){continue;}let a=anchor(col,row,&f,snow);
         let (t,mut inks)=tree_at_anchor(side,col,row,&native);
         if owner(col)==Side::Orchard&&snow{inks=[u8::from(cluster(col,row)),1,2,3];}
+        if !snow&&owner(col)==Side::Orchard&&cluster(col,row){
+            // Old orchard gold remains away from the join. Within its
+            // woodland transition, taper bright crown ink by coherent
+            // crown group rather than painting a sharp gold stripe.
+            let green_bias=style_weight(col*2,row*2);
+            let group=hash(col.div_euclid(3)+9,row.div_euclid(4)-7)%16;
+            if group<green_bias as u32{inks[1]=1;}
+        }
         if owner(col)==Side::Rochester&&interior{inks[0]=1;}
         stamp(tile,[(col-gx)*16-u-a.dx,(row-gy)*16-v-a.dy],regional::regional_season(t,snow),a.size,a.seed,inks);
     }}
@@ -166,7 +187,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn blend_palette(tile:&mut Battle
     let weight=(rochester_seam_weight(wx as f32+0.5,wy as f32+0.5)*256.).round()as u16;
     if weight==0{return;}
     let common=light.illuminate(if snow {[[236,247,254],[191,217,229],[90,132,142],[39,75,94]]}
-        else {[[196,218,131],[163,202,99],[82,143,76],[37,80,54]]});
+        else {[[185,212,127],[151,190,103],[78,139,78],[37,80,54]]});
     for (old,target) in tile.palette.iter_mut().zip(common) {for (a,b) in old.iter_mut().zip(target) {
         *a=((u16::from(*a)*(256-weight)+u16::from(b)*weight+128)/256)as u8;
     }}
@@ -180,11 +201,11 @@ mod tests {
         assert_eq!(world(Side::Rochester,0,52),[120,44]);
         for col in 58..62 {assert!(!adjacent(col,14));assert!(!adjacent(col,15));assert!(adjacent(col,16));}
         for y in 0..28 {for x in [59,60] {
-            let a=anchor(x,y,adjacent);
+            let a=anchor(x,y,adjacent,false);
             // The same world anchor is reconstructed from either side's local chart.
             let [u,v]=local(Side::Orchard,x,y);let [xo,yo]=world(Side::Orchard,u*2,v*2);
             let [u,v]=local(Side::Rochester,x,y);let [xr,yr]=world(Side::Rochester,u*2,v*2);
-            assert_eq!(a,anchor(xo/2,yo/2,adjacent));assert_eq!(a,anchor(xr/2,yr/2,adjacent));
+            assert_eq!(a,anchor(xo/2,yo/2,adjacent,false));assert_eq!(a,anchor(xr/2,yr/2,adjacent,false));
         }}
     }
     #[test]
@@ -198,6 +219,24 @@ mod tests {
             assert!(redraw(&mut b,snowy,Side::Rochester,x-120,y+8,|u,v|forest(u+60,v-4),right_native));
             assert_eq!(a.indices,b.indices,"same world glyph cannot be clipped differently by the map owner");
         }}}
+    }
+    #[test]
+    fn clear_woodland_stagger_varies_within_only_the_verified_neighbor_plot(){
+        let interior=|_,_|true;
+        let mut sizes=std::collections::BTreeSet::new();
+        let mut changed=0;
+        for row in 12..26{for col in 57..64{
+            let clear=anchor(col,row,interior,false);let snow=anchor(col,row,interior,true);
+            sizes.insert(clear.size);
+            assert!((16..=24).contains(&clear.size));
+            assert!((0..=9).contains(&clear.dx));assert!((0..=8).contains(&clear.dy));
+            changed+=usize::from(clear!=snow);
+        }}
+        assert!(sizes.len()>=4&&changed>40);
+        // No change at exposed single-tree perimeter or outside edit band.
+        let isolated=|x,y|(x,y)==(59,19);
+        assert_eq!(anchor(59,19,isolated,false),anchor(59,19,isolated,true));
+        assert_eq!(anchor(50,19,interior,false),anchor(50,19,interior,true));
     }
     #[test]
     fn both_palettes_meet_without_replacing_source_tree_ink() {
