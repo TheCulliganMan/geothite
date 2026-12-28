@@ -3467,9 +3467,9 @@ fn shiner_route15_native_fishing_pier_and_stone_rim_have_coherent_winter_ground(
     ensure!(runtime.data().maps[name].blocks==original,"native Shiner collision changed");Ok(())
 }
 
-/// The original Route15 bridge has a covered gallery. Only exposed roof tin
-/// and the ventilator cap collect snow; the alpha cutaway and red timberwork
-/// over the walking deck remain unchanged.
+/// The original Route15 bridge has a covered gallery. Exposed roof tin,
+/// ventilator cap, two windward thresholds and the near railing tops collect
+/// snow; every sheltered floor, support, brace and red railing face remains dry.
 #[test]
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn shiner_native_covered_bridge_roof_collects_snow_without_changing_gallery() -> Result<()> {
@@ -3500,10 +3500,47 @@ fn shiner_native_covered_bridge_roof_collects_snow_without_changing_gallery() ->
         let mut changes=0;
         for y in 0..16 {for x in 0..128 {if sample(&clear,x,y)!=sample(&frozen,x,y){changes+=1;}}}
         ensure!(changes>=1300,"native snow roof changed only {changes} opaque pixels");
-        for y in 56..96 {for x in 0..128 {
-            // Fully opaque hand-painted gallery floor and red near railing are dry.
-            ensure!(sample(&clear,x,y)==sample(&frozen,x,y),"covered gallery changed ({x},{y}) hour {hour}");
+        // The authored snow pass now permits narrow outdoor threshold drift
+        // and two exposed double-line near railing caps, neither of which is
+        // the sheltered floor. Assert their EXACT colours and painter masks;
+        // every other pixel remains byte-identical (not a tolerance or crop).
+        let mut exposed=[0usize;2];let mut dry=0usize;
+        let supports=[1u32,32,63,94,124];
+        for y in 56u32..96 {for x in 0u32..128 {
+            let edge=x.min(127-x);let drift=4+(y*7+y/5)%7;
+            let support=supports.iter().any(|&u|(u..u+4).contains(&x));
+            let brace=supports.iter().any(|&u|{let k=x.abs_diff(u+1);k<13&&(69+k..=72+k).contains(&y)});
+            let bolt=x>=2&&(x-2)%8==0&&(72..=73).contains(&y);
+            let cap=match y {
+                78=>Some(([255,229,174],[233,246,251])),
+                79 if !support=>Some(([166,104,68],[168,196,208])),
+                91 if !support=>Some(([255,197,119],[220,235,241])),
+                92 if !support=>Some(([166,104,68],[145,170,184])),
+                _=>None,
+            };
+            let threshold=if (56..=76).contains(&y)&&edge<drift&&!support&&!brace&&!bolt {
+                let sun=edge<9||(x+y/2)%32<17;
+                let grain=(y+3*x+x/8*29)%41;
+                let old=match (x%8,grain,sun) {
+                    (0,_,_)=>[97,47,50],(1,0..=28,true)=>[255,197,119],
+                    (2..=5,0..=3,_)=>[136,80,57],(_,_,true)=>[232,160,100],
+                    (1,_,false)=>[207,133,82],_=>[166,104,68],
+                };
+                let new=if x%8==0{[147,169,182]}else if edge==drift-1{[198,220,229]}else{[229,242,247]};
+                Some((old,new))
+            }else{None};
+            if let Some((old,new))=cap.or(threshold) {
+                exposed[usize::from(cap.is_none())]+=1;
+                let old=if hour==22&&old==[255,229,174]{[255,205,107]}else{tint(old)};
+                ensure!(sample(&clear,x,y)[..3]==old,"native exposed bridge clear ink ({x},{y}) hour {hour}");
+                ensure!(sample(&frozen,x,y)[..3]==tint(new),"native exposed bridge snow ink ({x},{y}) hour {hour}");
+                ensure!(sample(&clear,x,y)!=sample(&frozen,x,y),"native exposed bridge did not accumulate snow");
+            }else{
+                dry+=1;
+                ensure!(sample(&clear,x,y)==sample(&frozen,x,y),"sheltered gallery/timberwork changed ({x},{y}) hour {hour}");
+            }
         }}
+        ensure!(exposed==[452,147]&&dry==4521,"exact exposed/sheltered gallery footprint {exposed:?}/{dry}");
         if let Some(dir)=env::var_os("NORTHSTAR_SHINER_ROOF_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
     }
     ensure!(runtime.data().maps[name].blocks==original,"native Shiner traversal changed");
