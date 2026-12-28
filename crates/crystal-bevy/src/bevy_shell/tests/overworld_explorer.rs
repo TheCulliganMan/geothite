@@ -2089,7 +2089,18 @@ fn former_shores_native_shell_ridges_keep_winter_rock_and_warm_clues() -> Result
         if matches!(g,0xc1..=0xc4|0xc9..=0xcc) {shells.push(pos);}
     }}
     ensure!(rock.len()==208 && shells.len()==8 && !water.is_empty(),"exact 208 source glyphs including eight fossil relief glyphs");
-    ensure!(map.events.warps.iter().any(|w|w.target_map=="MnInnerBasin"),"original discovery passage");
+    // Authored discovery warps store catalog constants in both target
+    // fields before resolution, not their CamelCase room IDs. Check both
+    // reciprocal native door anchors and their actual destination indices.
+    let basin=&runtime.data().maps["MnInnerBasin"];
+    ensure!(basin.attributes.map_constant.as_deref()==Some("MN_INNER_BASIN")
+        && map.attributes.map_constant.as_deref()==Some("MN_FORMER_SHORES"),"original discovery room identity");
+    let door=|warps:&[crystal_core::map::WarpEvent],at:(u16,u16),target:&str|{
+        warps.iter().any(|w|(w.x,w.y)==at
+            && w.target_map_constant==target && w.target_warp_id==2)
+    };
+    ensure!(door(&map.events.warps,(18,23),"MN_INNER_BASIN") && door(&map.events.warps,(18,24),"MN_FORMER_SHORES")
+        && door(&basin.events.warps,(3,25),"MN_FORMER_SHORES") && door(&basin.events.warps,(2,25),"MN_INNER_BASIN"),"original discovery passage and reciprocal arrival anchors");
     let section=Section{map:name.into(),x:0,y:0,width:36,height:28};
     for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
         let mut actors=actors::Layer::new(section.width,section.height);
