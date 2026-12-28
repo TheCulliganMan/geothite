@@ -38,6 +38,8 @@ pub(crate) mod northstar_room_relief;
 
 #[path = "mesh/buoy_course.rs"]
 mod buoy_course;
+#[path = "mesh/ely_rock_rim.rs"]
+mod ely_rock_rim;
 #[path = "mesh/elevated_piers.rs"]
 mod elevated_piers;
 pub(crate) fn pier_over_water(

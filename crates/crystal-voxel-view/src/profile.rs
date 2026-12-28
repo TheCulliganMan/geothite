@@ -275,7 +275,8 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
     // collision mask. Never give permission to cross a frozen or open lake.
     match source.tileset_id.as_ref() {
         "mn_live_ice" | "mn_live_ice_hole" | "mn_live_ice_shack" => return CellShape::Flat,
-        "mn_live_water" => return CellShape::Water,
+        "mn_live_water" | crystal_render_api::ely_shore_rim::OPEN => return CellShape::Water,
+        crystal_render_api::ely_shore_rim::FROZEN => return CellShape::Flat,
         _ => {}
     }
     if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {

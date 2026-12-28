@@ -688,6 +688,33 @@ impl<'a> Paint<'a> {
 }
 
 /// The 16px collision quadrant is the unit of water/ice, including fishing holes.
+// The long Ely inlet's solid BUOY donor ring is an authored granite
+// shoreline, not a line of floating swimming-pool markers. Authenticate
+// the actual reconstructed parcel and exact native two-bit source shape.
+fn ely_rock_rim(source:&ResolvedRenderSource<'_>,position:[i32;2],block:u16,glyph:u8,raw:&str,layout:Option<&[u8]>,frame:&mut BattleTransitionTile,frozen:bool,dimensional:bool)->bool {
+    use crystal_render_api::ely_shore_rim as rim;
+    let [x,y]=position;
+    let map=source.map;
+    if (map.attributes.width,map.attributes.height)!=(7,34)||raw!="BUOY"||frame.priority_from_row.is_some()
+        || !rim::site(&map.map_name,&source.tileset.tileset_id,x,y,block,glyph.into())
+        || source.tileset.palette_map.get(usize::from(glyph))!=Some(&3)
+        || map.blocks.get((y.div_euclid(4)*7+x.div_euclid(4))as usize)!=Some(&block)
+        || frame.indices!=rim::SOURCE_MASK.map(|v|v-b'0')
+        || layout.is_some_and(|l|rim::recipe(block).is_none_or(|r|l.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(r.as_slice())))
+    {return false;}
+    let Some(light)=landscape::Light::for_time(&source.art_key.time_of_day)else{return false;};
+    let night=matches!(source.art_key.time_of_day.as_str(),"nite"|"night");
+    let bed=if frozen {dynamic_ice::palette(night)[0]} else {if night{[59,103,147]}else{[91,162,189]}};
+    frame.palette=light.illuminate(if frozen {[[187,222,237],[235,244,242],[151,166,174],[77,95,111]]}
+        else {[[91,162,189],[184,175,151],[125,130,119],[67,83,83]]});
+    frame.palette[0]=bed;
+    for (i,p) in frame.indices.iter_mut().enumerate() {
+        let ink=rim::stone_pixel(x*8+(i%8)as i32,y*8+(i/8)as i32);
+        *p=if dimensional {0}else{ink};
+    }
+    true
+}
+
 /// Draw at map-global pixel coordinates so the surface doesn't crawl when scrolling.
 pub(super) fn seasonal_water_paint<'a>(
     source: &ResolvedRenderSource<'_>, phase: crystal_core::northstar::winter_water::Phase,
@@ -701,6 +728,9 @@ pub(super) fn seasonal_water_paint<'a>(
         return None;
     }
     let raw = super::tileset_collision_tokens(source.tileset, block)?.get(sub_y / 2 * 2 + sub_x / 2)?.as_str();
+    if ely_rock_rim(source,position,block,glyph,raw,Some(layout),frame,phase.frozen(),false) {
+        return Some(Paint{slot,fill:Fill::Tile});
+    }
     let permission = match raw {
         "WATER" => permissions::WATER,
         "WATER_21" => permissions::WATER_21,
@@ -1203,7 +1233,10 @@ impl VisualSeasonCache {
         // flooded/open native quadrants receive the new surface identity.
         let shore=match name {"MnBrainerd"|"MnBemidji"|"MnMankato"|"MnRochester"=>matches!(glyph,0x3b|0x3d|0x4b..=0x4d|0x5c|0x5d),
             "MnEly"=>matches!(glyph,0x31|0x33|0x54),_=>false} && source.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p&7==5);
-        if seasonal && phase.frozen() && !hole
+        if ely_rock_rim(source,position,block,glyph,raw,None,&mut frame,phase.frozen(),true) {
+            shape.tileset_id=(if phase.frozen(){crystal_render_api::ely_shore_rim::FROZEN}else{crystal_render_api::ely_shore_rim::OPEN}).into();
+            shape.metatile_id=block;shape.tile_index=glyph.into();shape.subtile_column=sub_x as u8;shape.subtile_row=sub_y as u8;
+        } else if seasonal && phase.frozen() && !hole
             && let Some(origin)=winter::ice_shack_origin(name,p)
             && let Some(glyph)=ice_shacks::glyph(position,origin)
         {
