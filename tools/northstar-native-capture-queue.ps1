@@ -27,12 +27,13 @@ $out = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $envBackup = @{}
 # Strip inherited diagnostic knobs (including source/actor/camera override knobs).
 foreach ($entry in Get-ChildItem Env:) {
-    if ($entry.Name -like 'CRYSTAL_RENDER_TEST_*' -or $entry.Name -eq 'CRYSTAL_ENCOUNTER_TRACE') { $envBackup[$entry.Name] = $entry.Value; Remove-Item -LiteralPath ('Env:'+$entry.Name) }
+    if ($entry.Name -like 'CRYSTAL_RENDER_TEST_*' -or $entry.Name -in 'CRYSTAL_ENCOUNTER_TRACE','CRYSTAL_RENDER_QUALITY') { $envBackup[$entry.Name] = $entry.Value; Remove-Item -LiteralPath ('Env:'+$entry.Name) }
 }
 $env:CRYSTAL_RENDER_TEST_HEADLESS='1'
 $env:CRYSTAL_RENDER_TEST_CAPTURE_TARGET='image'
 $env:CRYSTAL_RENDER_TEST_SECOND_VIEW='toggle'
 $env:CRYSTAL_RENDER_TEST_WALK_INPUT='synthetic'
+$env:CRYSTAL_RENDER_QUALITY='high'
 $results = [System.Collections.Generic.List[object]]::new()
 $manifest = [ordered]@{ source=$Source; pack=$packPath; pack_sha256=(Hash $packPath); renderer_sha256=$receipt.renderer; battle_sha256=$receipt.battle; group=$Group; cases=$results }
 function Write-Manifest { $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $out 'queue-receipt.json') -Encoding UTF8 }
@@ -73,6 +74,13 @@ function Map-Case([string]$Name,[string]$Map,[int]$X,[int]$Y,[int]$Hour=12,[swit
         $id=Join-Path $out "$Name-2.5d.identity"; Require-File $id
         $identity=Get-Content -LiteralPath $id -Raw
         if ($identity -notmatch [regex]::Escape("|$Map|$X|$Y|$Hour|")) { throw "Map fixture identity differs from $Map ($X,$Y) hour $Hour" }
+        if ($Name -like 'cherry-*') {
+            if ([regex]::Matches($log,'verified visible Bevy screenshot:.*\(960x864,').Count -ne 2) { throw 'Pond pair does not match the exact 17f viewport.' }
+            $pondProof=@('2d','2.5d' | ForEach-Object { Join-Path $out "$Name-$_.paired-state.txt" } | Where-Object { Test-Path -LiteralPath $_ })
+            if ($pondProof.Count -ne 1) { throw 'Missing or ambiguous pond pair state receipt.' }
+            $proofPath=$pondProof[0]; Require-File $proofPath
+            if ((Get-Content -LiteralPath $proofPath -Raw) -notmatch 'VoxelCameraControls \{ zoom_step: 0\.75, rotation_step: 0\.0, pitch_degrees: 35\.0, first_person: false \}') { throw 'Pond camera differs from exact 17f camera.' }
+        }
         if ($Fishing) {
             if ($log -notmatch 'native regional rod contact: MnLeechLake \(31,22\) facing Right -> \(32,22\)') {throw 'Actual rod shore target did not match.'}
             Require-Pair @((Join-Path $out "$Name-2d.png"),(Join-Path $out "$Name-2.5d.png")) ('(?m)^presentation=battle\|'+[regex]::Escape($Map)+'\|') -WitnessedBattle
@@ -91,8 +99,11 @@ function Kettle-Case([string]$Name,[switch]$Action) {
         if ($rows.Count -lt 60 -or $frames.Count -lt 30) {throw "Insufficient real recording: $($rows.Count) updates, $($frames.Count) frames."}
         foreach($frame in $frames){Require-Png $frame.FullName}
         if (@($rows | Where-Object {$_.map -ne 'MnDevilsKettle' -or $_.player_species -ne 'KETTLURK' -or $_.enemy_species -ne 'KETTLURK' -or $_.view_mode -ne 'modeled_3d'}).Count) {throw 'Kettlurk view/species/map changed during recording.'}
-        $moves=@($rows|Where-Object{$_.cues -match 'Move:Player:BUBBLEBEAM:'})
-        if ($Action -and !$moves.Count) {throw 'Actual Bubblebeam move animation not captured.'}
+        # The mirror matchup has the same species on both sides; the 17f native CSV
+        # records Player, not the battle textbox's apparent wild nickname. Either actual
+        # presentation side is valid, but the exact move, species, map and 3D mode must remain.
+        $moves=@($rows|Where-Object{$_.cues -match 'Move:(Player|Enemy):BUBBLEBEAM:[0-9.]+'})
+        if ($Action -and $moves.Count -lt 5) {throw 'Actual Bubblebeam move animation not captured.'}
         if (!$Action -and @($rows|Where-Object{$_.cues -match 'Move:'}).Count) {throw 'Held recording unexpectedly includes combat action.'}
     }
 }
@@ -108,10 +119,15 @@ function Trainer-Case([string]$Name,[string]$Map,[string]$NativeScript) {
 try {
     Write-Manifest
     if ($Group -in 'all','pond') {
-        Map-Case 'cherry-canonical' 'MnR04C00R00' 28 19 13
-        Map-Case 'cherry-south' 'MnR04C00R00' 31 29 13
-        Map-Case 'cherry-east' 'MnR04C00R00' 35 25 13
-        Map-Case 'cherry-west' 'MnR04C00R00' 23 25 13
+        # Match immutable 17f source camera and viewport for meaningful comparison.
+        $env:CRYSTAL_RENDER_TEST_WINDOW_SIZE='960x864'
+        $env:CRYSTAL_RENDER_TEST_CAMERA='0.75 0 35 0'
+        try {
+            Map-Case 'cherry-canonical' 'MnR04C00R00' 28 19 13
+            Map-Case 'cherry-south' 'MnR04C00R00' 31 29 13
+            Map-Case 'cherry-east' 'MnR04C00R00' 35 25 13
+            Map-Case 'cherry-west' 'MnR04C00R00' 23 25 13
+        } finally { Remove-Item Env:CRYSTAL_RENDER_TEST_WINDOW_SIZE,Env:CRYSTAL_RENDER_TEST_CAMERA -ErrorAction SilentlyContinue }
     }
     if ($Group -in 'all','kettlurk') { Kettle-Case 'kettlurk-held'; Kettle-Case 'kettlurk-action' -Action }
     if ($Group -in 'all','arenas') {
@@ -132,6 +148,6 @@ try {
     if ((Hash $packPath) -ne $PackSha256 -or (Hash $renderer) -ne $receipt.renderer -or (Hash $battle) -ne $receipt.battle) {throw 'Immutable capture inputs changed during the queue.'}
     if (@($results | Where-Object {$_.status -ne 'passed'}).Count) {throw "Native capture failures; see $out/queue-receipt.json and per-case logs. No failed capture is accepted."}
 } finally {
-    foreach ($entry in Get-ChildItem Env:) { if ($entry.Name -like 'CRYSTAL_RENDER_TEST_*' -or $entry.Name -eq 'CRYSTAL_ENCOUNTER_TRACE') { Remove-Item -LiteralPath ('Env:'+$entry.Name) } }
+    foreach ($entry in Get-ChildItem Env:) { if ($entry.Name -like 'CRYSTAL_RENDER_TEST_*' -or $entry.Name -in 'CRYSTAL_ENCOUNTER_TRACE','CRYSTAL_RENDER_QUALITY') { Remove-Item -LiteralPath ('Env:'+$entry.Name) } }
     foreach ($name in $envBackup.Keys) { Set-Item -LiteralPath ('Env:'+$name) -Value $envBackup[$name] }
 }
