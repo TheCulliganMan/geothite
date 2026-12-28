@@ -1960,3 +1960,51 @@ fn split_rock_actual_fresnel_lens_exhibit_and_existing_stairs() -> Result<()> {
     review_views(&root,&runtime,&out,&["room-mnr11splitrocklighthouselantern"])?;
     Ok(())
 }
+
+/// Four genuine northern environments use the original meadow/encounter
+/// topology, but source-space index drawings vary by geography and clock.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn northern_floor_native_moss_litter_lichen_sedge_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    for (name,id) in [("MnR09C00R00",0x02),("MnR12C00R00",0x3c),("MnR17C00R00",0x3c),("MnR20C01R00",0x87)] {
+        let m=&runtime.data().maps[name];
+        let before=m.blocks.clone();
+        let width=usize::from(m.attributes.width);
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        ensure!(roles[&format!("{id:02x}")].iter().map(String::as_str).eq(["FLOOR";4]),"preserve the actual northern meadow collision");
+        let fields:Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|(b==id).then_some(((i%width*32)as u32,(i/width*32)as u32))).collect();
+        ensure!(fields.len()>=12,"source meadow absent in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);
+            let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let time=if hour==12 {"day"}else{"nite"};
+            let mut expected=0usize;let mut total=0usize;let mut feature=0usize;let mut feature_match=0usize;
+            for &(left,top) in &fields {
+                // Well inside every authentic full-FLOOR block, not the old
+                // donor transition at its edges or another layer's silhouette.
+                for y in top+8..top+24 {for x in left+8..left+24 {
+                    let color=&pixels.get_pixel(x,y).0[..3];
+                    let ink=minnesota_field_ink::northern_floor_proof_colors(name,x as i32,y as i32,time).context("native meadow proof colors")?;
+                    let matched=ink.iter().any(|p|p.as_slice()==color);
+                    total+=1;expected+=usize::from(matched);
+                    // Authored non-base ink is essential; a plain tint or an
+                    // unchanged repeating donor cannot pass on flat pixels.
+                    let base=if hour==12 {[[165,222,115],[177,230,139]]} else {[[80,109,122],[85,113,138]]};
+                    if !ink.iter().any(|p|base.contains(p)) {feature+=1;feature_match+=usize::from(matched);}
+                }}
+            }
+            eprintln!("{name} {period}: {expected}/{total} exact native source-space inks; features {feature_match}/{feature}");
+            if frozen {ensure!(expected<total/8,"clear-only northern texture leaked into snow");}
+            else {ensure!(expected>total*3/4 && feature>total/100 && feature_match>feature/2,"source-space texture missing in actual final map");}
+            if let Some(dir)=env::var_os("NORTHSTAR_NORTHERN_FLOOR_PROOF_DIR") {
+                let path=PathBuf::from(dir);fs::create_dir_all(&path)?;
+                write_png(&path.join(format!("{name}-{period}.png")),pixels)?;
+            }
+        }
+        assert_eq!(runtime.data().maps[name].blocks,before);
+    }
+    Ok(())
+}

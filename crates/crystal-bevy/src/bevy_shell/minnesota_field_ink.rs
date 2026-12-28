@@ -34,6 +34,7 @@ mod wildlife;
 mod winter;
 mod winter_streets;
 mod world_art_south;
+mod northern_floor;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -41,6 +42,10 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+#[cfg(test)]
+pub(super) fn northern_floor_proof_colors(map:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];2]> {
+    northern_floor::proof_colors(map,x,y,time)
+}
 
 use std::borrow::Cow;
 
@@ -339,6 +344,7 @@ pub(super) struct Sheet<'a> {
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
     south: Option<world_art_south::Art<'a>>,
+    northern_floor: Option<northern_floor::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -362,6 +368,7 @@ impl<'a> Sheet<'a> {
             ground_ink: Vec::new(),
             landscape: None,
             south: None,
+            northern_floor: None,
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
@@ -440,6 +447,7 @@ pub(super) fn sheet<'a>(
         landscape.cabin_ground(&mut classic.tiles);
     }
     classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
+    classic.northern_floor = northern_floor::Art::new(source, layout, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
@@ -786,7 +794,7 @@ impl Sheet<'_> {
                 .is_some_and(|steps| steps.draw(position, block, frame));
         let southern = !stair && self.south.as_ref().is_some_and(|south|
             south.draw(position,block,glyph,animated,frame));
-        let terrain = if stair || southern
+        let mut terrain = if stair || southern
             || self
                 .landscape
                 .as_ref()
@@ -799,6 +807,11 @@ impl Sheet<'_> {
         } else {
             self.apply(slot, glyph, frame)
         };
+        if !animated && !stair && !southern
+            && self.northern_floor.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
+        {
+            terrain=Some(Paint {slot,fill:Fill::Tile});
+        }
         // Use the resolved wave frame and seasonal palette. Glints are tied
         // to the owning map, including when viewed across a connection.
         if animated && self.lake == Some(glyph) {
