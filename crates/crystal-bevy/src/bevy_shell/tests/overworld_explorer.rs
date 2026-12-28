@@ -452,6 +452,78 @@ fn route3_native_north_bridge_has_seasonal_stone_deck() -> Result<()> {
     Ok(())
 }
 
+/// Actual valley stone banks use solid BUOY quadrants, not ice. Their
+/// original amber stone pigment must be winter-integrated without tinting
+/// the adjacent open river, timber walls, or any bridge source.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route3_native_buoy_shore_uses_snow_granite_but_open_river() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR03C00R00";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(24,24),"actual valley map");
+    ensure!(map.attributes.tileset_name=="mn_outdoor_headwaters_stairs","actual valley bank");
+    let original=map.blocks.clone();
+    let bank=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let mounted=runtime.materialize_runtime_files()?;
+    let layout=fs::read(mounted.runtime_assets().join("data/tilesets/mn_outdoor_headwaters_stairs_metatiles.bin"))?;
+    let mut rock=Vec::new();
+    let mut water=Vec::new();
+    let mut timber=Vec::new();
+    for y in 0..96 {for x in 0..96 {
+        let block=original[(y/4*24+x/4) as usize];
+        let g=layout[block as usize*16+(y%4*4+x%4) as usize];
+        let role=&bank.collision[&format!("{block:02x}")][(y%4/2*2+x%4/2) as usize];
+        if (0x89..=0x8f).contains(&block) {
+            if matches!(g,0x3b|0x3d|0x4c|0x5c|0x5d) {
+                ensure!(role=="BUOY" && bank.palette_map[g as usize]&7==5,"source stone donor");
+                rock.push((x*8,y*8));
+            } else if g==0x14 && role=="WATER" { water.push((x*8,y*8)); }
+        }
+        if matches!(block,0x81|0x82) && matches!(g,0x20|0x30) && role=="WALL" {
+            timber.push((x*8,y*8));
+        }
+    }}
+    ensure!(rock.len()==65 && !water.is_empty() && !timber.is_empty(),"exact 65 native bank glyphs");
+    let section=Section{map:name.into(),x:0,y:0,width:48,height:48};
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let summer=if hour==12 {[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}
+            else {[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let tint=|[r,g,b]:[u8;3]| {
+            if hour==12 {[r,g,b]}else{
+                let [r,g,b]=[r,g,b].map(u16::from);
+                [(r*9/20+6) as u8,(g*9/20+10) as u8,((b*12+r*3)/20+29) as u8]
+            }
+        };
+        let cold=[[233,245,249],[184,205,215],[125,148,164],[64,84,102],
+            [215,229,235],[168,190,202],[113,137,153],[59,80,99],
+            [223,237,244],[178,196,207],[122,145,160]].map(tint);
+        let count=|coords:&[(u32,u32)],palette:&[[u8;3]]| -> usize {
+            coords.iter().map(|&(x,y)|{
+                (y..y+8).map(|yy|(x..x+8).filter(|&xx|palette.iter().any(|rgb|pixels.get_pixel(xx,yy).0[..3]==*rgb)).count()).sum::<usize>()
+            }).sum()
+        };
+        let amber=count(&rock,&summer);
+        let snow_ink=count(&rock,&cold);
+        eprintln!("{period}: exposed bank amber={amber}, frost={snow_ink}; river leakage={}",count(&water,&cold));
+        if frozen {
+            ensure!(amber<64 && snow_ink>4000,"winter bank remains amber or missing");
+        } else {ensure!(amber>4000 && snow_ink<64,"summer source stone changed");}
+        ensure!(count(&water,&cold)==0,"paint leaked to real flowing river");
+        ensure!(count(&timber,&summer)>timber.len()*48,"authored timber wall changed");
+        if let Some(path)=env::var_os("NORTHSTAR_R03_SHORE_PROOF_DIR") {
+            let path=PathBuf::from(path);fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("route3-shore-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"shore artist changed native blocks");
+    Ok(())
+}
+
 /// Native Route 16 has two real timber crossings, the narrow one split
 /// across the section boundary. Only the 32-pixel board surface is now
 /// snowy; the original open river and raw traversal roles are preserved.
