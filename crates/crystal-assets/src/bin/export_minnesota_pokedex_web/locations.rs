@@ -303,7 +303,7 @@ fn seasonal_location_slots(
     let (time,hour)=match time {"morning"=>(TimeOfDay::Morning,7),"day"=>(TimeOfDay::Day,12),_=>(TimeOfDay::Night,22)};
     let mut scenarios=Vec::new();
     for (name,date) in [("Green ground",GameDate::new(2026,7,1)),("Snow cover",GameDate::new(2026,1,3))] {
-        let mut state=GameState::default();
+        let mut state=GameState::reset_wram_for_new_game();
         state.time.update_server_datetime(date,hour,0,0);
         // The Dex includes all legitimate post-League habitats. Its
         // existing journey-access note still explains starter restrictions.
@@ -1115,7 +1115,7 @@ mod tests {
             superior::EXTERIOR, exterior.attributes.width, exterior.attributes.height,
             &exterior.events.warps,
         ).is_some());
-        let mut state = GameState::default();
+        let mut state = GameState::reset_wram_for_new_game();
         state.flags.event_flags.insert("EVENT_MN_LEAGUE_CHAMPION".into(), true);
         let mut gates = BTreeSet::new();
         for month in [1, 7] {
