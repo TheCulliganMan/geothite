@@ -57,6 +57,16 @@ for species,adult in [('castorock',False),('castoroar',True)]:
   x,v=math.cos(a),math.sin(a);rad=wave(t)**.60
   xx=rad*(25 if adult else 23)*soft(x,.67 if adult else .94)*(1-.18*t)+1.1*rad*math.sin(PI*t);yy=58-5*t+rad*(21.5 if adult else 22)*soft(v,.76 if adult else 1.);zz=gap-9+48*t
   cheek=clamp((-v+.52)*2.1)*clamp((.91-t)*4);brow=clamp((v-.32)*4)*clamp((t-.27)*4);stone=.19*(.5+.5*math.cos(5*a+8*t))**6
+  if adult:
+   # Real fossil face: shallow broken planes around the solid cheek,
+   # not a soft grey beaver doll. Keep original skull envelope and
+   # active eye anchors; dark flanks frame the central mineral brow.
+   facet=(.5+.5*math.cos(7*a+10*t))**4
+   xx*=1-.085*facet*wave(t)
+   yy-=1.5*facet*wave(t)*clamp(v+.06)
+   slate=clamp((abs(x)-.34)*2.8)*clamp((.90-t)*4)*clamp((v+.35)*3)
+   seam=(.5+.5*math.cos(8*a+14*t))**9*wave(t)
+   return(xx,yy,zz),pigment(.48*brow*(1-slate)*(1-seam),.85*cheek*(1-.65*slate)+.75*brow*(1-slate),.92*slate+.68*seam+.23*(1-cheek))
   return(xx,yy,zz),pigment(.10*brow,.80*cheek+.86*brow*(1-cheek),.83*(1-cheek)*(1-brow)+stone)
  part(species,'rounded stone skull with sloping forehead','head',28,28,skull)
  def muzzle(t,a):
@@ -76,12 +86,26 @@ for species,adult in [('castorock',False),('castoroar',True)]:
    width=(7.0 if adult else 6.15)*(1+.16*t);xx=side*(7.4+2.5*t)+rad*width*soft(x,.38)
    yy=51-(41 if adult else 34)*t+rad*1.05*v;zz=gap+37+12*math.sin(PI*t*.64)+rad*(4.9-1.2*t)*soft(v,.53)
    rim=clamp((t-.75)*5)*clamp((-v+.35)*2.5);groove=clamp((1-abs(x))*2)*.11
+   if adult:
+    # The original teeth are long broad fossil incisors, not tusks
+    # made of blank white plastic. Preserve both native chisel tips
+    # and outer source length; add a planar lateral mineral shadow.
+    xx=side*(7.4+2.5*t)+(xx-side*(7.4+2.5*t))*(1-.12*clamp((t-.38)*3))
+    edge=clamp((abs(x)-.43)*2.8)*clamp((t-.15)*4)
+    return(xx,yy,zz),pigment(.94*(1-edge*.74),.84*edge,.35*edge*rim)
    return(xx,yy,zz),pigment(.97-.43*rim-.08*groove,.31*rim+.07*groove,.08*rim)
   part(species,'separate ivory chisel incisor','head',24,22,tusk)
   for joint,z0,isfront in [(foot,gap,True),(hind,-gap,False)]:
    def limb(t,a):
     x,v=math.cos(a),math.sin(a);rad=wave(t)**.50
     xx=side*(r-5+3*t)+rad*(14-4*t)*soft(x,.80);yy=49-39*t;zz=z0+(3 if isfront else -6)*math.sin(PI*t)+rad*(13-3*t)*v
+    if adult:
+     # Angular mineral shoulder and ankle plane. Shift the upper root
+     # into the barrel and carry lower shank into the actual fixed palm.
+     xx-=side*2.8*wave(t)*clamp((.66-t)*3.1)
+     xx=side*(r-5+3*t)+(xx-side*(r-5+3*t))*(1-.12*clamp((t-.35)*3))
+     yy-=4.0*wave(t)*clamp((t-.57)*5)
+     if not isfront:zz+=4.0*wave(t)*clamp((t-.32)*3.4)
     face=clamp((v-.04)*1.7)*clamp((.75-t)*2.0)
     return(xx,yy,zz),pigment(.08*face,.76*face,.94*(1-face))
    part(species,'weight-bearing forelimb' if isfront else 'rounded rear haunch',joint,20,20,limb)
@@ -108,6 +132,18 @@ for species,adult in [('castorock',False),('castoroar',True)]:
     xx=cx+ns*th*rad*v*f;yy=cy+ny*th*rad*soft(v,.52 if adult else .76)*f;zz=cz+w*rad*soft(x,.36 if adult else .57)*f
     top=clamp((v+.22)*3.4);edge=clamp((abs(x)-.80)*5)*top
     fissure=.34*(.5+.5*math.cos(20*t+9*x+k))**12*top
+    if adult:
+     # Broad visibly fractured mineral shield rather than stacked
+     # pale round bands: chamfered planes and chipped longitudinal
+     # edges follow the actual torso instead of free ornaments.
+     bevel=abs(math.sin(4*a+1.9*t+k*.42))**.75
+     zz=cz+(zz-cz)*(1-.29*bevel*rad)
+     yy-=3.4*bevel*rad*clamp(v+.25)
+     xx-=side*(1.8+1.8*(k==2))*rad*clamp((t-.15)*2.5)
+     grain=(.5+.5*math.cos(17*t+7*x+k))**5
+     mineral=clamp((abs(x)-.64)*3)*top*(1-.72*grain)
+     dark=clamp(1-top+.87*grain*top+.35*bevel*top)
+     return(xx,yy,zz),pigment(.90*mineral*(1-dark),.84*top*(1-mineral)*(1-dark),.94*dark)
     return(xx,yy,zz),pigment((.90 if adult else .53)*edge+.16*top*(1-edge),.86*top*(1-edge)-fissure,.94*(1-top)+.77*fissure)
    part(species,'overlapping fractured dorsal shield','body',26,26,shield)
  # Centerline weathered stone ridges, pronounced points on the older stage.
@@ -116,6 +152,14 @@ for species,adult in [('castorock',False),('castoroar',True)]:
    x,v=math.cos(a),math.sin(a);rad=(min(1.,t*5,(1-t)*6))**(.29 if adult else .54);irreg=1+.08*math.cos(6*a+k)
    xx=rad*(9.8 if adult else 8.6)*soft(x,.42 if adult else .66)*irreg;yy=62+(32 if adult else 20)*t+rad*3.4*v+rad*2.3*x;zz=z0-7*t+rad*9.4*soft(v,.70)*irreg
    cap=clamp((t-.68)*5);seam=clamp((abs(x)-.82)*6)
+   if adult:
+    # Rear crown blocks step down into the true fossil spine, with
+    # broad slate cracks and irregular chamfered side edges.
+    if k==2:yy-=6.2*t+2.7*wave(t)
+    xx*=1-.16*wave(t)*abs(math.sin(3*a+k))
+    zz=z0-7*t+(zz-(z0-7*t))*(1-.15*wave(t)*abs(math.cos(3*a+k)))
+    vein=clamp(1-4.2*abs(math.sin(5*PI*t+1.7*x+k)))*clamp((t-.2)*3)
+    return(xx,yy,zz),pigment(.76*cap*seam*(1-vein),.83*cap*(1-seam)*(1-vein)+.41*(1-cap)*clamp(v+.45),.88*max(vein,(1-cap)*(1-clamp(v+.45))))
    return(xx,yy,zz),pigment(.72*cap*seam,.85*cap*(1-seam)+.58*(1-cap)*clamp(v+.45),.82*(1-cap)*(1-clamp(v+.45)))
   part(species,'weathered dorsal ridge block','body',16,20,ridge)
  def stem(t,a):
@@ -141,6 +185,7 @@ for i,species in enumerate(('castorock','castoroar')):
  for ob in objects[species].objects:ob.location.x=offset;ob['studio_offset_x']=offset
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'beaver-family.blend'),compress=True)
 print('native parts',len(parts),'vertices',sum(len(p['positions']) for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts),flush=True)
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 # Studio-only representative native animated eye/nose proxies. Actual game
 # retains the original eye-joint/gaze and jaw rendering; do not export these.
 for i,(species,adult) in enumerate([('castorock',False),('castoroar',True)]):

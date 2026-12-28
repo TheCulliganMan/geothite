@@ -167,3 +167,41 @@ fn original_beaver_family_preserves_native_teeth_plates_paddle_and_all_skin_owne
     };
     assert!(tooth_y("castoroar") < tooth_y("castorock") - 5.);
 }
+
+
+#[cfg(test)]
+#[test]
+fn castoroar_mineral_chisels_dorsal_armor_and_planted_paw_roots() {
+    let parts:Vec<_>=BEAVERS.parts.iter().filter(|p|p.species=="castoroar").collect();
+    let torso=parts.iter().find(|p|p.name=="continuous low fossil-beaver torso").unwrap();
+    let muzzle=parts.iter().find(|p|p.name=="broad blunt chisel muzzle").unwrap();
+    let skull=parts.iter().find(|p|p.name=="rounded stone skull with sloping forehead").unwrap();
+    let inside=|part:&Part,v:[f32;3]| {
+        let q=Vec3::from_array(v); let d=Vec3::new(0.214,0.955,0.24).normalize();
+        let mut hits=0;
+        for t in part.indices.chunks_exact(3) {
+            let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+            let ab=b-a; let ac=c-a;
+            let h=d.cross(ac); let det=ab.dot(h);
+            if det.abs()<1e-6 {continue;}
+            let s=q-a;let u=s.dot(h)/det;let v=d.dot(s.cross(ab))/det;let t=ac.dot(s.cross(ab))/det;
+            if u>0. && v>0. && u+v<1. && t>1e-5 {hits+=1;}
+        }
+        hits%2==1
+    };
+    for tooth in parts.iter().filter(|p|p.name=="separate ivory chisel incisor") {
+        assert!(tooth.positions.iter().filter(|&&v|inside(muzzle,v)||inside(skull,v)).count()>70);
+        assert_eq!(tooth.positions.last().unwrap()[1],10.);
+        assert!(tooth.pigments.iter().filter(|w|w[1]>0.5).count()>100);
+    }
+    let shields:Vec<_>=parts.iter().filter(|p|p.name=="overlapping fractured dorsal shield").collect();
+    for shield in shields {
+        assert!(shield.positions.iter().filter(|&&v|inside(torso,v)).count()>60);
+        assert!(shield.pigments.iter().filter(|w|w[2]>0.7).count()>150);
+    }
+    for leg in parts.iter().filter(|p|p.name=="weight-bearing forelimb"||p.name=="rounded rear haunch") {
+        let paw=parts.iter().find(|p|p.joint==leg.joint&&p.name=="low broad grounded palm").unwrap();
+        assert!(leg.positions.iter().filter(|&&v|inside(paw,v)).count()>20);
+        assert!(leg.positions.iter().filter(|&&v|inside(torso,v)).count()>50);
+    }
+}
