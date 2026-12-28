@@ -52,7 +52,7 @@ fn top(mesh: &mut SurfaceMeshData, b: [f32; 4], y: f32, c: [f32; 4], uv: [[f32; 
 /// and continuous grain run perpendicular to travel. Entire walking
 /// surface is exactly at the original datum; seams are real dark wood
 /// not holes. Bounds are confined to the authenticated deck.
-fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+pub(super) fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;

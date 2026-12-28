@@ -1,0 +1,320 @@
+//! Actual native Route15 16×16 source cell bridge. Physical geometry only.
+use super::{
+    GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame, kanto_craft,
+    prairie_timber,
+};
+use crate::profile::CellShape;
+use bevy::prelude::IVec2;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role {
+    Deck,
+    InnerRail,
+    OuterRail,
+}
+fn drawing(block: u16) -> Option<[u16; 16]> {
+    Some(match block {
+        0x86 => [
+            126, 97, 126, 99, 127, 96, 97, 126, 96, 126, 127, 98, 97, 127, 96, 126,
+        ],
+        0xab => [
+            144, 145, 144, 146, 144, 144, 147, 144, 122, 123, 114, 115, 124, 125, 118, 119,
+        ],
+        0xac => [
+            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 114, 115, 116, 117, 118, 119,
+        ],
+        0xad => [
+            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 114, 115, 116, 117, 118, 119,
+        ],
+        0xae => [
+            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 122, 123, 116, 117, 124, 125,
+        ],
+        0xaf => [
+            122, 123, 130, 131, 124, 125, 134, 135, 136, 137, 138, 139, 144, 147, 144, 144,
+        ],
+        0xb0 => [
+            128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 144, 147, 144, 144,
+        ],
+        0xb1 => [
+            128, 129, 122, 123, 132, 133, 124, 125, 136, 137, 138, 139, 144, 147, 144, 144,
+        ],
+        _ => return None,
+    })
+}
+fn native(p: IVec2) -> Option<(u16, u16, Role)> {
+    let bx = p.x.div_euclid(4);
+    let bz = p.y.div_euclid(4);
+    if !(19..=22).contains(&bx) {
+        return None;
+    }
+    let row = p.y.rem_euclid(4);
+    let col = p.x.rem_euclid(4);
+    let (block, role) = match (bz, row) {
+        (12, 2) => (0xab + (bx - 19) as u16, Role::OuterRail),
+        (12, 3) => (0xab + (bx - 19) as u16, Role::InnerRail),
+        (13 | 14, _) => (0x86, Role::Deck),
+        (15, 0 | 1) => {
+            let b = match bx {
+                19 => 0xaf,
+                20 | 21 => 0xb0,
+                _ => 0xb1,
+            };
+            (
+                b,
+                if row == 1 {
+                    Role::OuterRail
+                } else {
+                    Role::InnerRail
+                },
+            )
+        }
+        _ => return None, // original WATER rows, including painted support reflections
+    };
+    Some((block, drawing(block)?[(row * 4 + col) as usize], role))
+}
+
+fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    let [w, e, n, s] = b;
+    let u = e - w;
+    let v = s - n;
+    let unit = u.min(v);
+    let north = p.y == 50;
+    // Both physical side rails sit wholly in authenticated blocked outer
+    // source rows, with intact deck plane directly beneath each course.
+    let z = if north { n + 0.34 * v } else { s - 0.34 * v };
+    let timber = [0.44, 0.25, 0.105];
+    let beam = [0.24, 0.13, 0.063];
+    let stone = [0.32, 0.35, 0.36];
+    let cap = [0.52, 0.56, 0.56];
+    let start = mesh.positions.len();
+    kanto_craft::block(
+        mesh,
+        [w, e, -0.40 * unit, 0.04 * unit, z - v * 0.24, z + v * 0.24],
+        0.035 * unit,
+        beam,
+        3.,
+        unit,
+    );
+    for (h, thick) in [(0.43, 0.105), (0.83, 0.145)] {
+        kanto_craft::block(
+            mesh,
+            [
+                w,
+                e,
+                (h - thick * 0.5) * unit,
+                (h + thick * 0.5) * unit,
+                z - v * 0.105,
+                z + v * 0.105,
+            ],
+            0.025 * unit,
+            timber,
+            3.,
+            unit,
+        );
+    }
+    let col = p.x - 76;
+    if col == 0 || col == 15 {
+        // The actual left and right outer 2×2 grey endposts are shared
+        // across the two rail rows. Their cap stays inside the rail footprint.
+        let (lo, hi) = if col == 0 {
+            (w + 0.10 * u, w + 1.38 * u)
+        } else {
+            (e - 1.38 * u, e - 0.10 * u)
+        };
+        kanto_craft::block(
+            mesh,
+            [
+                lo,
+                hi,
+                -0.54 * unit,
+                0.91 * unit,
+                z - v * 0.27,
+                z + v * 0.27,
+            ],
+            0.065 * unit,
+            stone,
+            2.,
+            unit,
+        );
+        kanto_craft::block(
+            mesh,
+            [
+                lo - 0.035 * u,
+                hi + 0.035 * u,
+                0.91 * unit,
+                1.10 * unit,
+                z - v * 0.30,
+                z + v * 0.30,
+            ],
+            0.048 * unit,
+            cap,
+            2.,
+            unit,
+        );
+    } else if col % 4 == 0 {
+        let c = w + u * 0.50;
+        kanto_craft::block(
+            mesh,
+            [
+                c - u * 0.14,
+                c + u * 0.14,
+                -0.68 * unit,
+                1.0 * unit,
+                z - v * 0.16,
+                z + v * 0.16,
+            ],
+            0.018 * unit,
+            beam,
+            3.,
+            unit,
+        );
+        kanto_craft::block(
+            mesh,
+            [
+                c - u * 0.18,
+                c + u * 0.18,
+                0.94 * unit,
+                1.045 * unit,
+                z - v * 0.20,
+                z + v * 0.20,
+            ],
+            0.022 * unit,
+            timber,
+            3.,
+            unit,
+        );
+    }
+    if snow {
+        for i in start..mesh.positions.len() {
+            if mesh.normals[i][1] > 0.70 {
+                for c in 0..3 {
+                    mesh.colors[i][c] = mesh.colors[i][c] * 0.24 + [0.82, 0.89, 0.93][c] * 0.76;
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    t: &VisualTile,
+    g: &GridGeometry,
+    index: usize,
+    shape: CellShape,
+) -> bool {
+    if frame.scenery_map_at(t.column, t.row) != "MnR15C00R00"
+        || t.source.tileset_id.as_ref() != "mn_shiner_narrows"
+        || mesh.authored_cells[index].is_some()
+        || !matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
+    {
+        return false;
+    }
+    let p =
+        frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32);
+    let Some((block, glyph, role)) = native(p) else {
+        return false;
+    };
+    let source = &t.source;
+    if source.metatile_id != block
+        || source.tile_index != glyph
+        || source.subtile_column != p.x.rem_euclid(4) as u8
+        || source.subtile_row != p.y.rem_euclid(4) as u8
+    {
+        return false;
+    }
+    let snow =
+        crate::minnesota::frame_snow_cover(frame, "MnR15C00R00", [p.x as f32, p.y as f32]) >= 0.5;
+    let b = g.bounds(index % g.width, index / g.width).into();
+    // Same physical timber courses, grain and y=0 contact as the native
+    // western prairie crossings; never adjust player or trainer footing.
+    prairie_timber::cell(&mut mesh.solid, b, IVec2::new(p.x - 76, p.y - 50), snow);
+    if role == Role::OuterRail {
+        rail(&mut mesh.solid, b, p, snow);
+    }
+    mesh.authored_cells[index] = Some(match role {
+        Role::Deck => "northstar/shiner-bridge-deck",
+        _ => "northstar/shiner-bridge-rail",
+    });
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn actual_shiner_bridge_has_exact_deck_and_blocked_rails_never_water_footing_changes() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let mut sources = Vec::new();
+        let mut count = [0; 4];
+        for z in 48..64 {
+            for x in 76..92 {
+                let p = IVec2::new(x, z);
+                let (block, glyph, role) = native(p).unwrap_or((0, 0, Role::Deck));
+                let mut s = source_with_tile(
+                    block,
+                    p.x.rem_euclid(4) as u8,
+                    p.y.rem_euclid(4) as u8,
+                    glyph,
+                );
+                s.tileset_id = "mn_shiner_narrows".into();
+                sources.push(s);
+                match native(p) {
+                    None => count[3] += 1,
+                    Some((_, _, r)) => count[r as usize] += 1,
+                }
+            }
+        }
+        assert_eq!(count, [128, 32, 32, 64]);
+        let mut f = frame(16, 16, sources);
+        f.map_id = "MnR15C00R00".into();
+        f.grid_origin = IVec2::new(76, 48);
+        let g = GridGeometry {
+            width: 16,
+            height: 16,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; 256],
+            footing_heights: vec![0.31; 256],
+            ..Default::default()
+        };
+        for i in 0..256 {
+            let p = f.grid_origin + IVec2::new((i % 16) as i32, (i / 16) as i32);
+            let start = mesh.solid.positions.len();
+            let accepted = append(&mut mesh, &f, &f.tiles[i], &g, i, CellShape::Flat);
+            assert_eq!(accepted, native(p).is_some());
+            if native(p).is_some_and(|(_, _, r)| r == Role::Deck) {
+                assert!(mesh.solid.positions[start..].iter().all(|v| v[1] == 0.));
+            }
+        }
+        assert_eq!(mesh.footing_heights, vec![0.31; 256]);
+        assert_eq!(
+            mesh.authored_cells
+                .iter()
+                .filter(|&&v| v == Some("northstar/shiner-bridge-deck"))
+                .count(),
+            128
+        );
+        assert_eq!(
+            mesh.authored_cells
+                .iter()
+                .filter(|&&v| v == Some("northstar/shiner-bridge-rail"))
+                .count(),
+            64
+        );
+        assert!(mesh.solid.positions.iter().any(|v| v[1] > 7. && v[1] < 9.));
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|v| v[0] >= 0. && v[0] <= 128. && v[2] >= 16. && v[2] <= 112.)
+        );
+        let mut altered = f.tiles[34].clone();
+        altered.source.tile_index = 0xff;
+        mesh.authored_cells[34] = None;
+        assert!(!append(&mut mesh, &f, &altered, &g, 34, CellShape::Flat));
+    }
+}
