@@ -77,6 +77,30 @@ fn routes_cross_the_plazas_then_leave_long_quiet_intervals() {
 }
 
 #[test]
+fn leisure_flights_follow_live_season_and_precipitation_without_resetting_summer_routes(){
+    use crystal_render_api::{VisualOutdoorWeather,VisualSkyFront};
+    use super::aircraft::Aircraft::{Airship,Balloon,Sailplane};
+    for flight in FLIGHTS {
+        let mut frame=plaza(flight);
+        frame.snow_ground=Some(false);
+        let clear=VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)};
+        assert!(flight.weather_open(&frame,Some(&clear)));
+        let original=flight.at(&frame,&[],3.).unwrap().craft;
+        for front in [VisualSkyFront::Snow,VisualSkyFront::Flurries,VisualSkyFront::Rain,
+            VisualSkyFront::Storm,VisualSkyFront::Mist,VisualSkyFront::Wind] {
+            assert!(!flight.weather_open(&frame,Some(&VisualOutdoorWeather{front:Some(front),..clear})));
+        }
+        assert!(!flight.weather_open(&frame,Some(&VisualOutdoorWeather{intensity:Some(Vec2::new(0.,0.6)),..clear})));
+        frame.snow_ground=Some(true);
+        assert_eq!(flight.weather_open(&frame,Some(&clear)),matches!(flight.craft,Airship));
+        if matches!(flight.craft,Balloon|Sailplane){assert!(!flight.weather_open(&frame,None));}
+        frame.snow_ground=Some(false);
+        assert!(flight.weather_open(&frame,Some(&clear)));
+        assert_eq!(flight.at(&frame,&[],3.).unwrap().craft,original);
+    }
+}
+
+#[test]
 fn models_have_bounded_finite_geometry_and_clear_the_actor() {
     for model in FLIGHTS
         .iter()
@@ -172,6 +196,16 @@ fn held_frames_freeze_the_flight_and_reduced_motion_hides_it() {
     app.world_mut().resource_mut::<VoxelViewStatus>().scene_held = false;
     app.update();
     assert_ne!(visible(&app), Some(initial));
+    let before_weather=visible(&app).unwrap();
+    use crystal_render_api::{VisualOutdoorWeather,VisualSkyFront};
+    app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::new(0.,0.8)),front:Some(VisualSkyFront::Snow)});
+    for _ in 0..30 {app.update();}
+    assert!(visible(&app).is_none());
+    assert!(parts.iter(app.world()).all(|(_,_,v)|*v==Visibility::Hidden));
+    app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)});
+    app.update();
+    let resumed=visible(&app).expect("the same leisure flight resumes");
+    assert!(resumed.translation.distance(before_weather.translation)<8.0);
     app.insert_resource(ReducedMotion(true));
     app.update();
     assert!(visible(&app).is_none());

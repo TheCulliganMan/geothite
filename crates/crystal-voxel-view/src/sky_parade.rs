@@ -13,7 +13,7 @@ use bevy::prelude::{
     Mesh3d, MeshMaterial3d, Quat, Query, Res, ResMut, Resource, StandardMaterial, Startup, Time,
     Transform, Update, Vec2, Vec3, Visibility, With, Without,
 };
-use crystal_render_api::{VisualActorId, VisualWorldFrame, WorldRenderSet};
+use crystal_render_api::{VisualActorId, VisualOutdoorWeather, VisualSkyFront, VisualWorldFrame, WorldRenderSet};
 
 use self::aircraft::Aircraft::{Airship, Balloon, Sailplane};
 use self::aircraft::{Aircraft, BLUE, CORAL, GOLD, LAGOON, PLUM};
@@ -138,6 +138,20 @@ fn smooth(value: f32) -> f32 {
 }
 
 impl Flight {
+    // The existing leisure parade is a summer activity, not a year-round
+    // source prop. Working airships can cross a clear winter sky, but no
+    // aircraft should pass during precipitation, reduced visibility or wind.
+    // Legacy callers without an outdoor forecast retain their old clear
+    // schedule; actual controller weather remains authoritative.
+    fn weather_open(&self,frame:&VisualWorldFrame,weather:Option<&VisualOutdoorWeather>)->bool {
+        if matches!(self.craft,Balloon|Sailplane)
+            && crate::minnesota::frame_snow_cover(frame,self.town,[self.route[0]as f32*2.,self.route[1]as f32*2.])>0.45
+        {return false;}
+        !weather.is_some_and(|weather|
+            matches!(weather.front,Some(VisualSkyFront::Rain|VisualSkyFront::Storm|VisualSkyFront::Snow
+                |VisualSkyFront::Mist|VisualSkyFront::Wind|VisualSkyFront::Flurries))
+            || weather.intensity.is_some_and(|amount|amount.max_element()>0.05))
+    }
     // Seconds to fly one half of the route, then a quiet interval between
     // passes. Airships cruise, sailplanes bank, balloons drift on the wind.
     fn timing(&self) -> (f32, f32) {
@@ -282,6 +296,7 @@ fn sync(
     cache: Res<TerrainRevisionCache>,
     time: Res<Time>,
     reduced: Option<Res<ReducedMotion>>,
+    weather: Option<Res<VisualOutdoorWeather>>,
     hangar: Res<Hangar>,
     mut schedule: Local<Schedule>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -301,7 +316,7 @@ fn sync(
     }
     schedule.index = index;
     let pass = index.and_then(|i| {
-        if !enabled || cache.key.is_none() {
+        if !enabled || cache.key.is_none() || !FLIGHTS[i].weather_open(&frame,weather.as_deref()) {
             return None;
         }
         cache.built_frame.as_ref()?.connected_source_shift(&frame)?;
