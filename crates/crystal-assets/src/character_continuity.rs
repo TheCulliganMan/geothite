@@ -249,13 +249,22 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
     ),
     (
         "MnMinneapolisGym",
-        &[(
-            "MnMinneapolisGymLeaderAfterText",
-            &[
-                "AVRIN: ELLIS is safe. If you still need the broken-ring sketch, inspect his desk inside RAIL DISPATCH on the west bank.",
-                "The desk is just left of the entrance aisle. Show the sketch to the courier at UNION DEPOT in ST PAUL, then MINA.",
-            ],
-        )],
+        &[
+            (
+                "MnMinneapolisGymLeaderGiftText",
+                &[
+                    "AVRIN: The CURRENT BADGE is yours! Take my TM for THUNDERPUNCH, too.",
+                    "For HM STRENGTH, cross the brick avenue south of the GYM. The mill foreman lives in the small house just west of the BATTLE CLUB, east of the mill POKEMON CENTER. Show him your badge.",
+                ],
+            ),
+            (
+                "MnMinneapolisGymLeaderAfterText",
+                &[
+                    "AVRIN: ELLIS is safe. If you still need the broken-ring sketch, inspect his desk inside RAIL DISPATCH on the west bank.",
+                    "The desk is just left of the entrance aisle. Show the sketch to the courier at UNION DEPOT in ST PAUL, then MINA.",
+                ],
+            ),
+        ],
     ),
     (
         "MnMinneapolisDispatcherHouse",
@@ -629,6 +638,16 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 ],
             ),
         ],
+    ),
+    (
+        "MnR03Cave1F",
+        &[(
+            "MnJawGuideStrengthText",
+            &[
+                "Show AVRIN's CURRENT BADGE to the mill foreman in MINNEAPOLIS for HM STRENGTH.",
+                "From the GYM, cross the brick avenue south. His home is the small house just west of the BATTLE CLUB, east of the mill POKEMON CENTER. Then return here and move the boulder.",
+            ],
+        )],
     ),
     (
         "MnTallTaleTrail",

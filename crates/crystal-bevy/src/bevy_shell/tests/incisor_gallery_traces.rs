@@ -16,6 +16,26 @@ const ROOM: &str = "MnR03Cave1F";
 #[ignore = "requires the revised cave in MN_BADGE_TRAILS_PACK"]
 fn cave_returns_incisor_guide_points_to_the_next_visible_trace() {
     let (root, runtime) = load();
+    // The badge grant and the returning cave guide must both identify the
+    // same actual foreman home, not another of Minneapolis' many workshops.
+    let city = &runtime.data().maps["MnMinneapolis"];
+    let home = &runtime.data().maps["MnMinneapolisMillForemanHome"];
+    let home_constant = home.attributes.map_constant.as_deref().expect("foreman map ID");
+    let door = city.events.warps.iter().find(|e| e.target_map_constant == home_constant)
+        .expect("real Minneapolis foreman door");
+    assert_eq!((door.x, door.y), (60, 45));
+    assert!(home.objects.iter().any(|o| o.script == "MN_MP_MILLFOREMANHOME_HOSTFieldHM"));
+    for (map, label) in [
+        (ROOM, "MnJawGuideStrengthText"),
+        ("MnMinneapolisGym", "MnMinneapolisGymLeaderGiftText"),
+    ] {
+        let value = runtime.data().maps[map].script_text_bodies[label].commands.iter()
+            .filter(|op| ["text", "line", "para"].contains(&op.command.as_str()))
+            .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
+            .collect::<Vec<_>>().join(" ");
+        assert!(value.contains("brick avenue south") && value.contains("west of the BATTLE CLUB")
+            && value.contains("east of the mill POKEMON CENTER"), "{value}");
+    }
     let output = std::env::var_os("MN_CAVE_TRACE_FRAMES").map(PathBuf::from);
     if let Some(directory) = output {
         std::fs::create_dir_all(&directory).expect("local cave camera output");
