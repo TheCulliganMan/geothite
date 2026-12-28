@@ -116,6 +116,23 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
     c = save(&mut c, &root, &r, "mina-quest-declined");
     talk(&mut c, GameButton::Left);
     choice(&mut c, true);
+    assert!(r.data().maps["MnStPaulUnionDepot"].scripts.contains_key("MnN2SouthMinaBoardAct"),"native local timetable scene installed");
+    {
+        page(&mut c,"MnN2SouthMinaBoardText");
+        let board=c.snapshot().expect("Mina compares real station timetable");
+        assert_eq!(board.visible_object_runtime_tiles["MN_NSTP_MINA"],crystal_core::world::map::TilePosition::new(19,15));
+        assert_eq!(board.visible_object_facings["MN_NSTP_MINA"],crystal_core::world::map::Direction::Right);
+        assert!(!event(&c, QUEST));
+        if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+            let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+            c.save(dir.join("18-mina-timetable.crystalsave")).expect("exact native story page");
+            c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","18-mina-timetable").expect("native framebuffer");
+        }
+        // Native page advancement, not a forged acceptance receipt.
+        page(&mut c,"MnNSTPMinaQuestText");
+        assert_eq!(c.snapshot().expect("Mina returned to player").visible_object_runtime_tiles["MN_NSTP_MINA"],crystal_core::world::map::TilePosition::new(18,16));
+        assert_eq!(c.snapshot().expect("Mina returned to player").visible_object_facings["MN_NSTP_MINA"],crystal_core::world::map::Direction::Right);
+    }
     page(&mut c, "MnNSTPMinaQuestText");
     assert!(!event(&c, QUEST));
     if r.data().maps["MnStPaulUnionDepot"]
