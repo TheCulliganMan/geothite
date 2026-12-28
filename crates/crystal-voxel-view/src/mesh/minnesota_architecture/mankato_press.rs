@@ -53,7 +53,12 @@ pub(super) fn append(
 fn shell(h: &mut Structure<'_>, door: f32, snow: bool, start: usize) {
     h.block([0.22, 7.78], [0., 0.45], [0.55, 7.65], STONE_COPING);
     h.block([0.31, 7.69], [0.45, 5.10], [0.73, 7.56], BRICK);
-    h.block([0.13, 7.87], [5.01, 5.16], [0.45, 7.79], STONE_COPING);
+    h.block(
+        [0.13, 7.87],
+        [5.01, art::BACKING_TOP],
+        [0.45, 7.79],
+        STONE_COPING,
+    );
     // Genuine staggered brick mortar courses on front and rear; horizontal
     // side joint lines meet the same physical unit heights at corners.
     for row in 0..14 {

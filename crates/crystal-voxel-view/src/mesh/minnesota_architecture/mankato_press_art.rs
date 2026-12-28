@@ -22,38 +22,41 @@ pub(super) fn letter_runs() -> Vec<(usize, usize, usize)> {
     }
     r
 }
-// True shallow recessed work roof, without substituting a pitched roof.
-// Eight metal strips are supported on the deck; parapet stands separately.
+// True shallow recessed work roof, with ten metal courses on one continuous
+// shallow drainage slope. Hidden backing stays below the complete top.
 pub(super) type Face = ([[f32; 3]; 4], [f32; 3]);
+pub(super) const BACKING_TOP: f32 = 5.12;
+pub(super) const SNOW: [f32; 3] = [0.87, 0.932, 0.97];
+pub(super) const INTERIOR: [f32; 4] = [0.47, 7.53, 0.77, 7.40];
+fn height(x: f32) -> f32 {
+    5.13 + 0.043 * ((x - 4.) / 3.53).abs()
+}
 pub(super) fn deck(snow: bool) -> Vec<Face> {
-    let mut out = Vec::new();
-    let base = [0.078, 0.16, 0.19];
+    let mut out = vec![];
+    let [west, east, north, south] = INTERIOR;
+    let q = |l: f32, r: f32, lift: f32, color: [f32; 3]| {
+        (
+            [
+                [l, height(l) + lift, north],
+                [r, height(r) + lift, north],
+                [r, height(r) + lift, south],
+                [l, height(l) + lift, south],
+            ],
+            color,
+        )
+    };
     for i in 0..10 {
-        let l = 0.53 + i as f32 * 0.694;
-        let r = l + 0.65;
-        let h = 5.13 + 0.043 * (i as f32 - 4.5).abs() / 4.5;
-        let col = base.map(|v| v * (0.93 + ((i * 7) % 5) as f32 * 0.029));
-        let q = [[l, h, 0.75], [r, h, 0.75], [r, h, 7.40], [l, h, 7.40]];
-        out.push((q, col));
-        let seam = [
-            [r, h + 0.033, 0.75],
-            [r + 0.035, h + 0.033, 0.75],
-            [r + 0.035, h + 0.033, 7.40],
-            [r, h + 0.033, 7.40],
-        ];
-        out.push((seam, [0.040, 0.082, 0.105]));
+        let l = west + (east - west) * i as f32 / 10.;
+        let r = west + (east - west) * (i + 1) as f32 / 10.;
+        let seam = 0.025;
+        let base = [0.067, 0.145, 0.17];
+        let color = base.map(|v| v * (0.92 + ((i * 7) % 5) as f32 * 0.035));
+        out.push(q(l, r - seam, 0., color));
+        out.push(q(r - seam, r, 0., [0.035, 0.080, 0.099]));
+        // Contiguous physical mantle buries the actual seams. Same slope,
+        // same full source roof width and depth, no exposed summer bars.
         if snow {
-            let a = 0.93 + ((i * 3) % 7) as f32 * 0.036;
-            let b = 7.22 - ((i * 5) % 7) as f32 * 0.024;
-            out.push((
-                [
-                    [l + 0.10, h + 0.10, a],
-                    [r - 0.05, h + 0.10, a],
-                    [r - 0.05, h + 0.10, b],
-                    [l + 0.10, h + 0.10, b],
-                ],
-                [0.87, 0.932, 0.97],
-            ));
+            out.push(q(l, r, 0.09, SNOW));
         }
     }
     out
@@ -61,6 +64,47 @@ pub(super) fn deck(snow: bool) -> Vec<Face> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn entire_recessed_roof_is_above_hidden_backing_and_snow_has_no_clear_gaps() {
+        let clear = deck(false);
+        let winter = deck(true);
+        let [l, r, a, b] = INTERIOR;
+        let area = |faces: &[Face]| {
+            faces
+                .iter()
+                .map(|(q, _)| {
+                    let u = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+                    let v = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+                    u[0] * v[1] - u[1] * v[0]
+                })
+                .sum::<f32>()
+        };
+        assert!((area(&clear) - (r - l) * (b - a)).abs() < 0.001);
+        let snow = winter
+            .iter()
+            .copied()
+            .filter(|(_, c)| *c == SNOW)
+            .collect::<Vec<_>>();
+        assert_eq!(snow.len(), 10);
+        assert!((area(&snow) - (r - l) * (b - a)).abs() < 0.001);
+        assert_eq!(snow[0].0[0][0], l);
+        assert_eq!(snow[9].0[1][0], r);
+        for q in snow.windows(2) {
+            assert_eq!(q[0].0[1], q[1].0[0]);
+            assert_eq!(q[0].0[2], q[1].0[3]);
+        }
+        assert!(
+            clear
+                .iter()
+                .flat_map(|(q, _)| q)
+                .all(|p| p[1] > BACKING_TOP)
+        );
+        assert!(
+            snow.iter()
+                .flat_map(|(q, _)| q)
+                .all(|p| p[1] > BACKING_TOP + 0.09 && p[1] < 5.48)
+        );
+    }
     #[test]
     fn original_press_strokes_and_real_recessed_roof() {
         let runs = letter_runs();
