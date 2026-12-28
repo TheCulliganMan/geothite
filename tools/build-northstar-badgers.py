@@ -72,6 +72,13 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
+  if species=='riftmaul' and name=='powerful excavating forelimb':
+   # Broad natural wedge muscles, flattened outside and tapering toward
+   # the real fan paw. The adult is not wearing tubular sleeves.
+   U=math.copysign(abs(u)**.42,u);F=math.copysign(abs(f)**.56,f)
+   r=(max(0,min(1,t*4,(1-t)*5)))**.36
+   crease=(.5+.5*math.cos(5*a+.55*math.sin(6*t)))**6
+   return tuple(p+r*((1-.08*crease)*width(t)*U*lateral+(1-.12*crease)*depth(t)*F*normal)),colour(t,u,f)
   return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
@@ -86,10 +93,18 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
         fur=(.5+.5*math.cos(12*a+21*t))**8
         x=r*(width+3*shoulder)*u*(1+.06*fur)
         yy=38+6*shoulder+r*(24+3*stage)*f+1.4*fur*r*max(0,f)
+        if stage==2:yy+=4.8*shoulder*max(0,f)**2
         z=-depth+2*depth*t
         bar=(.5+.5*math.cos((t+.13*abs(u))*2*PI*(2.5+stage*.55)))**5
         stripe=smoothstep((.18-abs(u))*6)*smoothstep((f-.12)*4)
         orange=max(.94*bar*smoothstep((f+.07)*2.8),.57*stripe)
+        if stage==2:
+            # F159 mature backsprite is a broad copper/orange fur mantle
+            # interrupted by three dark diagonal load-bearing valleys,
+            # not a navy body with a few bright robotic pinstripes.
+            slope=smoothstep((f+.29)*2.75)
+            groove=(.5+.5*math.cos((t+.16*abs(u)+.035*u)*2*PI*3))**3
+            orange=max(.91*slope*(1-.77*groove),.34*stripe)
         white=.62*stripe*(.70 if stage==0 else .24)
         return (x,yy,z),pigment(white,.95*orange*(1-white),.95*(1-orange)*(1-white))
     mesh_part(species,'continuous low badger body and dorsal force bands','body',38,36,torso,0)
@@ -100,13 +115,36 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
         for j in range(1+stage):
             offset=j*12
             ctrl=[(side*3,62+stage*.8,-5-offset),(side*15,66+stage*2-offset*.20,-9-offset),(side*(width-2),53-offset*.10,-16-offset),(side*(width-5),35,-23-offset)]
+            if stage==2:
+                skew=2.4*side
+                ctrl=[(side*3,70-offset*.14,-5-offset),(side*15,69-offset*.20,-9-offset+skew),(side*(width-3),53-offset*.09,-17-offset+skew),(side*(width-7),36,-25-offset)]
             def ropecol(t,u,f):
                 ridge=(.5+.5*math.cos(4*PI*u+5*t))**7
                 lip=smoothstep((abs(u)-.66)*4)
                 exposed=smoothstep((f+.28)*3)
                 light=.89*exposed*(1-lip*.72)*(1-.27*ridge)
+                if stage==2:light=.94*exposed*(1-lip*.40)*(1-.18*ridge)
                 return pigment(.06*ridge,.95*light,.97*(1-light))
-            curve(species,'curved raised shoulder force ridge','body',26,20,ctrl,lambda t:(9.0+1.1*stage)-3*t,lambda t:(3.8+stage*.44)-1.4*t,ropecol)
+            if stage==2:
+                # The adult's three load ridges are actual shallow,
+                # diagonally offset mantle folds following the underlying
+                # torso surface. They cannot turn into detached armor fins.
+                def mantle(t,a):
+                    R=wave(t)**.48;u=math.cos(a);f=math.sin(a)
+                    around=PI/2-side*(1.28*t)
+                    longitudinal=.64-.145*j+(.065+.014*side)*t
+                    tt=clamp(longitudinal+.068*R*u)
+                    P=Vector(torso(tt,around)[0])
+                    base_y=38+6*math.exp(-((tt-.65)/.24)**2)
+                    N=Vector((P.x,P.y-base_y,0)).normalized()
+                    height=.24+R*(.48+.63*f)*(1-.24*abs(u))
+                    pos=P+N*height
+                    shade=smoothstep((abs(u)-.54)*2.9)
+                    light=clamp(.91-.69*shade+.06*f)
+                    return tuple(pos),pigment(.06*max(0,f)*(1-shade),.97*light,.94*(1-light))
+                mesh_part(species,'curved raised shoulder force ridge','body',26,20,mantle,0)
+            else:
+                curve(species,'curved raised shoulder force ridge','body',26,20,ctrl,lambda t:(9.0+1.1*stage)-3*t,lambda t:(3.8+stage*.44)-1.4*t,ropecol)
     # Angular pale badger face and two broad navy eye stripes. Real
     # tapered cheek/muzzle volumes fit the native eye/nose planes,
     # rather than detachable color plane props.
@@ -151,9 +189,22 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
         # a lower compact quadruped stance.
         fore='foot_left' if side<0 else 'foot_right';hind='hind_left' if side<0 else 'hind_right'
         x=width+7
-        frontcol=lambda t,u,f:pigment(.045,.93*smoothstep((f+.20)*3),.93*smoothstep((-f-.02)*3))
+        def frontcol(t,u,f):
+            pale=smoothstep((f+.2)*3)
+            if stage==2:
+                # A broad diagonal load-plane shadow, not a wrist cuff.
+                crease=smoothstep((.103-abs(t+.14*u-.48))*9)
+                pale*=1-.75*crease
+            dark=max(1-pale,smoothstep((-f-.02)*3))
+            return pigment(.045,.93*pale,.93*dark) if stage==2 else pigment(.045,.93*smoothstep((f+.20)*3),.93*smoothstep((-f-.02)*3))
         hindcol=lambda t,u,f:pigment(.035,.29*smoothstep(f),.95)
-        curve(species,'powerful excavating forelimb',fore,26,22,[(side*(width-7),51,gap-6),(side*(width+1),35,gap+1),(side*x,15,gap+13)],lambda t:(16+stage)-2*t,lambda t:(13+stage)-1.2*t,frontcol)
+        if stage==2:
+            raised=side<0
+            ctrl=[(side*(width-8),56 if raised else 49,gap-8),(side*(width+2),42 if raised else 32,gap+(0 if raised else 7)),(side*x,15,gap+13)]
+            curve(species,'powerful excavating forelimb',fore,26,22,ctrl,
+                lambda t:(23.0 if raised else 21.8)-9.4*t,lambda t:15.3-3.1*t,frontcol)
+        else:
+            curve(species,'powerful excavating forelimb',fore,26,22,[(side*(width-7),51,gap-6),(side*(width+1),35,gap+1),(side*x,15,gap+13)],lambda t:(16+stage)-2*t,lambda t:(13+stage)-1.2*t,frontcol)
         curve(species,'compact bent braced hind limb',hind,25,21,[(side*23,42,-gap),(side*26,29,-gap-6),(side*29,9,-gap-6)],lambda t:14-4*t,lambda t:11-3*t,hindcol)
         for front,owner,xx,z in [(True,fore,x,gap+14),(False,hind,29,-gap)]:
             def pad(t,a):
@@ -181,7 +232,24 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
                 zz=gap+6-j*7+15*r*f
                 edge=smoothstep((abs(u)-.70)*5)
                 return (xx,yy,zz),pigment(.06*edge,.93*(1-edge),.95*edge)
-            mesh_part(species,'curved force-bending forearm guard ridge',fore,26,24,cuff,0)
+            if stage==2:
+                # Same four attachment-owned surfaces, but each is an
+                # oblique tapered muscle/fur crest embedded in the wedge,
+                # never a ring-shaped wrist cuff or detached armor.
+                high=7 if side<0 else 0
+                offset=(j-1)*7
+                ctrl=[(side*(width-5),49+high-4*j,gap-4+offset),
+                      (side*(width+7),37+high-4*j,gap+4+offset),
+                      (side*(width+9),26+7*(1-j),gap+12+offset),
+                      (side*(x+2),19+3*(1-j),gap+17+offset)]
+                def muscle(t,u,f):
+                    top=smoothstep((f+.18)*3)
+                    dark=smoothstep((-f+.17)*2.8)
+                    return pigment(.08*top,.95*top,.85*dark*(1-top))
+                curve(species,'curved force-bending forearm guard ridge',fore,26,24,ctrl,
+                      lambda t:(8.1-3.9*t),lambda t:(3.3-1.7*t),muscle)
+            else:
+                mesh_part(species,'curved force-bending forearm guard ridge',fore,26,24,cuff,0)
     # Actual short curved brush on original native tail owner. Its root
     # and tip trace the source badger silhouette.
     col=lambda t,u,f:pigment(.04,.91*(1-smoothstep((t-.35)*2.6)),.95*smoothstep((t-.35)*2.6))

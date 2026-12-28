@@ -2255,3 +2255,18 @@ fn native_fortigard_fused_slate_crust_and_arms_remain_attached_during_all_clips(
         }
     }
 }
+
+#[test]
+fn native_riftmaul_wedge_forelimbs_and_fused_fur_planes_stay_attached() {
+    let rig=fixture("riftmaul");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("powerful excavating forelimb")).count(),2);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.,
+                Playback::Clamp,&mut pose).expect("native badger asymmetric bracing pose");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

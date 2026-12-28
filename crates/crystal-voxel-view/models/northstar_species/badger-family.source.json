@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "badger-family.blend",
-    "sha256": "7ce3a7309bf92aa59b1eb9013053c5ab33ad629d20e08e4bdbe4caf0def3edea"
+    "sha256": "93c474b372e4daf7095290f8d6a74d4d44ba7127615bae882bb5dde2f6ffceeb"
   },
   "evaluated_native_mesh": {
     "filename": "badger-family.json",
-    "sha256": "e50db6e8d70922f5fe3a97e7b17fcfbb8fdc1994fb54503bfe7ed4b7804d3962"
+    "sha256": "ee160e74cb21b6b37c6e87a81203522efa9b55b1d1aab4aba42da73bcf39899b"
   },
   "builder": "tools/build-northstar-badgers.py",
   "cpu_preview": "tools/render-northstar-badgers.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Riftmaul adult only: asymmetric natural wedge forelimbs, diagonal fused muscle ridges and actual surface-following dorsal fur planes per F159; earlier two geometry records unchanged.",
   "species": [
     {
       "name": "settkit",

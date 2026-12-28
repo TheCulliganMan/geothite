@@ -1317,6 +1317,27 @@ mod tests {
         }
     }
     #[test]
+    fn riftmaul_native_asymmetric_wedge_forelimbs_and_fused_fur_plane() {
+        let adult=BADGERS.parts.iter().filter(|p|p.species=="riftmaul").collect::<Vec<_>>();
+        let fore=|joint|adult.iter().find(|p|p.name=="powerful excavating forelimb" && p.joint==joint).unwrap();
+        let max_y=|p:&Part|p.positions.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max);
+        let left=fore("foot_left");let right=fore("foot_right");
+        // The near elbow is cocked far above the opposite braced elbow.
+        // The old identical mirrored capsule limbs differed by <.2 units.
+        assert!(max_y(left)-max_y(right)>8.);
+        for p in [left,right] {
+            let min=p.positions.iter().map(|v|v[0]).fold(f32::INFINITY,f32::min);
+            let max=p.positions.iter().map(|v|v[0]).fold(f32::NEG_INFINITY,f32::max);
+            assert!(max-min>40., "broad wedge forelimb");
+        }
+        let torso=adult.iter().find(|p|p.name=="continuous low badger body and dorsal force bands").unwrap();
+        assert!(torso.pigments.iter().filter(|w|w[1]>.7).count()>350);
+        let ridge_height=adult.iter().filter(|p|p.name=="curved raised shoulder force ridge")
+            .map(|p|max_y(p)).fold(f32::NEG_INFINITY,f32::max);
+        assert!(ridge_height-max_y(torso)<1., "natural surface-following fur ridges, not tall fins");
+    }
+
+    #[test]
     fn pendulop_preserves_weighted_return_curve_on_same_native_owner() {
         let selected = &PENDULOP.parts;
         assert_eq!(selected.len(), 14);
