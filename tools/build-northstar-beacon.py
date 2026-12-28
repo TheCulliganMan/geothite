@@ -94,21 +94,37 @@ shell(s,'tapered dark cobalt lantern torso','body',[(0,10,0,0,0),(0,17,0,20,15),
 # Principal four-point concave star: machined angular folded facets with
 # actual golden inset edges and blue alternating planes.
 def star(t,a):
- u,f=math.cos(a),math.sin(a);r=37/(abs(u)**.63+abs(f)**.63)**(1/.63);depth=(2*t-1);rim=math.sin(math.pi*t)**.36
- x=1.18*u*r*rim;y=79+f*r*rim;z=4+depth*23
- gold=max(0,min(1,(.11-min(abs(u),abs(f)))*9));quarter=.92 if u*f<0 else .08;white=max(0,min(1,(.07-min(abs(u),abs(f)))*12))*.75
+ # The actual packed rear sprite is the original four-point cobalt
+ # and gold lantern star, not a rounded literal lighthouse cap. Loft
+ # real planar facets from a shallow ridge to the four concave tips.
+ u,f=math.cos(a),math.sin(a);r=37/(abs(u)**.72+abs(f)**.72)**(1/.72)
+ depth=2*t-1;rim=1-abs(depth)
+ x=1.18*u*r*rim;y=79+f*r*rim
+ # Angular central crease rather than the former balloon-like depth.
+ # The outer edge converges to the thin existing gold star lip.
+ z=4+depth*16
+ axis=min(abs(u),abs(f));gold=max(0,min(1,(.14-axis)*8))
+ quarter=.92 if u*f<0 else .05
+ white=max(0,min(1,(.085-axis)*13))*.80
  return(x,y,z),mix(white,(1-white)*max(gold,quarter),(1-white)*(1-max(gold,quarter)))
 surface(s,'four-point concave faceted lantern star crown','head',34,64,star)
 # Matching front and rear bronze-gold star ridge with narrower diameter.
 def ridge(t,a):
- u,f=math.cos(a),math.sin(a);r=36/(abs(u)**.63+abs(f)**.63)**(1/.63);rim=math.sin(math.pi*t)**.36
- return(1.18*u*r*rim,79+f*r*rim,3+(2*t-1)*2),mix(.2,.76,.04)
+ u,f=math.cos(a),math.sin(a);r=37.2/(abs(u)**.72+abs(f)**.72)**(1/.72);rim=1-abs(2*t-1)
+ return(1.18*u*r*rim,79+f*r*rim,4+(2*t-1)*1.2),mix(.2,.76,.04)
 surface(s,'thin gold perimeter star ridge','head',18,60,ridge)
 # Source's twin circular side lanterns attach to either point.
 for side in (-1,1):
- tube(s,'star tip luminous collar '+str(side),'head',[(side*16,79,0),(side*26,79,0),(side*35,79,0),(side*44,79,1)],lambda t:7-1.5*t,yellow,normal=(0,1,0),rows=24,cols=22)
+ tube(s,'star tip luminous collar '+str(side),'head',[(side*16,79,0),(side*26,79,0),(side*35,79,0),(side*44,79,1)],lambda t:5.5-1.5*t,blue,normal=(0,1,0),rows=24,cols=22)
  def lighttip(t,a):
-  r=math.sin(math.pi*t)**.48;return(side*(37+9*t),79+6*r*math.cos(a),1+6*r*math.sin(a)),mix(.40,.56,.04)
+  # Actual round pupils in cobalt signal housings: both native front
+  # and rear have a golden aperture and dark central slit, not rods.
+  r=math.sin(math.pi*t)**.48;u,v=math.cos(a),math.sin(a)
+  x=side*44+9.5*r*u;y=79+9.5*r*v;z=1+14*(t-.5)
+  face=max(0,min(1,(abs(2*t-1)-.20)*3.5))
+  slit=max(0,min(1,(.30-abs(r*u))*7))*max(0,min(1,(.78-abs(r*v))*6))
+  hot=face*(1-slit)
+  return(x,y,z),mix(.15*hot*max(0,v),.92*hot,.92*(1-face))
  surface(s,'small star tip signal jewel '+str(side),'head',20,24,lighttip)
 # Actual concentric optical assembly, raised gold rings around a mobile eye.
 def annulus(name,z,r,w,paint):

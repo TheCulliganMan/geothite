@@ -98,6 +98,29 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS,EYES,Gait,gait};
     #[test]
+    fn splitbeam_packed_star_has_four_sharp_facets_and_two_slit_signal_jewels() {
+        let parts=FAMILY.parts.iter().filter(|p|p.species=="splitbeam").collect::<Vec<_>>();
+        assert_eq!(parts.len(),17);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),14_224);
+        let crown=parts.iter().find(|p|p.name=="four-point concave faceted lantern star crown").unwrap();
+        assert_eq!(crown.joint,"head");
+        let ring_max = |row:usize| crown.positions[1+(row-1)*64..1+row*64].iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max);
+        // A balloon-shaped radial interpolation produces a much broader
+        // cross section near the optical face. The folded source star has
+        // planar taper and the same four extreme tip coordinates.
+        assert!((7.6..7.8).contains(&ring_max(3)));
+        assert!((20.4..20.7).contains(&ring_max(8)));
+        assert!((30.7..31.0).contains(&ring_max(12)));
+        assert!((43.5..43.8).contains(&ring_max(17)));
+        let jewels=parts.iter().filter(|p|p.name.starts_with("small star tip signal jewel")).collect::<Vec<_>>();
+        assert_eq!(jewels.len(),2);
+        for p in jewels {
+            assert_eq!(p.joint,"head");
+            assert_eq!(p.pigments.iter().filter(|w|w[1]>0.6).count(),244);
+            assert_eq!(p.pigments.iter().filter(|w|w.iter().sum::<f32>()<0.25).count(),26);
+        }
+    }
+    #[test]
     fn beacon_native_wax_flame_and_four_point_star_fresnel_eye_skin() {
         for species in ["wickit","splitbeam"] {
             let parts:Vec<_>=FAMILY.parts.iter().filter(|p|p.species==species).collect();

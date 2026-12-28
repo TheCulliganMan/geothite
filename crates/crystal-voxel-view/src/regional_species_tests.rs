@@ -2441,3 +2441,16 @@ fn burrowbill_folded_wings_and_forked_tail_keep_native_skin_and_motion() {
         }
     }
 }
+
+#[test]
+fn splitbeam_four_point_star_and_signal_jewels_keep_native_optical_motion() {
+    let rig=fixture("splitbeam");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
