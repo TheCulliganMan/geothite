@@ -65,6 +65,8 @@ mod department;
 mod capitol_archives;
 #[path = "northstar_room_relief/foundry_museum.rs"]
 mod foundry_museum;
+#[path = "northstar_room_relief/civic_museum.rs"]
+mod civic_museum;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -92,6 +94,7 @@ fn plans() -> &'static [Plan] {
         let department:Vec<Plan>=serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-department-venues/relief.json")).expect("exact department floor source");
         all.retain(|p|!department.iter().any(|d|d.map==p.map));
         all.extend(department);
+        all.push(serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-civic-museum-architecture/relief.json")).expect("exact expanded Civic museum source"));
         all.push(serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-foundry-architecture/relief.json")).expect("exact expanded Foundry museum source"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-capitol-archives/relief.json")).expect("exact Capitol records source"));
         all
@@ -508,7 +511,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -783,6 +786,8 @@ pub(super) fn append(
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
             } else if medical_rooms::wall(&mut k,p) {
                 // Source-authenticated clinical/cleanroom wall courses.
+            } else if civic_museum::wall(&mut k,p) {
+                // Civic gallery architecture on its expanded source.
             } else if foundry_museum::wall(&mut k,p) {
                 // Original source museum shell.
             } else if capitol_archives::wall(&mut k,p) {
@@ -861,6 +866,7 @@ pub(super) fn append(
     lighthouse::append(mesh,grid,plots);
     department::append(mesh,grid,plots);
     foundry_museum::append(mesh,grid,plots);
+    civic_museum::append(mesh,grid,plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
