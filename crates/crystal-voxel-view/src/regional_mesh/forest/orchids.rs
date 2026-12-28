@@ -299,13 +299,17 @@ fn tendril(m: &mut Model, arm: usize, tip: usize, side: f32) {
         let (rise, reach) = (PI * (1.52 * t - 0.61)).sin_cos();
         let span = (PI * t).sin().max(0.).powf(0.36);
         let width = (7.8 - 6.9 * t) * span;
-        let radius = 12. - 4. * t + side * width * across;
+        // Original adult has a curled living stem, not a round rubber
+        // wrist loop. Keep the outer reach and all native tip hinges;
+        // sculpt a larger inner opening and a folded, thinner cross section.
+        let cross = side * across;
+        let radius = 12. - 4. * t + width * if cross < 0. { cross * 0.62 } else { cross };
+        let ridge = (1. - 4. * (across + 0.28 * side).abs()).max(0.);
         let point = Vec3::new(
             side * (41. + radius * reach),
             y + 10. + radius * rise,
-            11. + 8. * t + width * front,
+            11. + 8. * t + width * (front * 0.61 + 0.15 * ridge * front.max(0.)),
         );
-        let ridge = (1. - 4. * (across + 0.28 * side).abs()).max(0.);
-        (point, green.lerp(white, 0.08 * span * ridge))
+        (point, green.lerp(white, 0.13 * span * ridge))
     });
 }
