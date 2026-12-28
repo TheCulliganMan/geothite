@@ -249,6 +249,31 @@ impl HumanIdle {
         }
     }
 
+    /// Silly winter stumble, layered AFTER normal grounding. Arms fly apart
+    /// and the chest leans while both ankles/hips retain native contact. The
+    /// renderer never moves a trainer out of its gameplay cell.
+    pub(crate) fn ice_stumble(
+        &self,rig:&PersonRig,pose:&mut [Transform],slip:crystal_render_api::northstar_cast::IceSlip
+    ) {
+        let lean=slip.lean();
+        let recover=matches!(slip,crystal_render_api::northstar_cast::IceSlip::Recover);
+        let scale=if recover{0.34}else{1.};
+        rotate_world(rig,pose,rig.skin_nodes[rig.chest_joint],
+            Quat::from_euler(EulerRot::YXZ,lean*0.11,-scale*0.18,lean*0.23));
+        rotate_world(rig,pose,rig.skin_nodes[rig.head_joint],
+            Quat::from_euler(EulerRot::YXZ,-lean*0.1,scale*0.12,-lean*0.18));
+        for (side,&[upper,lower,wrist]) in self.arms.iter().enumerate() {
+            let sign=if side==0{1.}else{-1.};
+            // One elbow comes up abruptly; the opposite hand is left behind.
+            // No proud guard or battle stance; this reads as catching balance.
+            let lift=(sign*lean+1.)*0.5;
+            aim(rig,pose,upper,lower,Vec3::new(sign*(0.30+scale*0.68),
+                -1.+scale*(0.80+lift*0.51),0.08+scale*(0.21-lift*0.19)));
+            aim(rig,pose,lower,wrist,Vec3::new(sign*(0.18+scale*0.54),
+                -1.+scale*(0.74+lift*0.70),0.14+scale*0.26));
+        }
+    }
+
     pub(crate) fn sample(
         &self,
         rig: &PersonRig,
@@ -769,6 +794,32 @@ pub(crate) mod validation {
             75,
             "each character needs an individual idle"
         );
+    }
+
+    #[cfg(test)]
+    #[test]
+    #[ignore = "requires supplied human rigs"]
+    fn ice_stumble_moves_upper_body_without_moving_contact() {
+        use crystal_render_api::northstar_cast::IceSlip;
+        use crate::northstar_people::Model;
+        let kind=CharacterKind::Northstar(Model::find("mn_portrait_ice_agent").unwrap());
+        let rig=crate::open_people::get(crate::npc_appearance::look(kind).base).unwrap();
+        let gait=HumanLocomotion::for_character(rig,kind);
+        let idle=HumanIdle::new(rig,kind);
+        let mut before=rig.nodes.clone();
+        idle.sample(rig,&gait,0.5,&mut before);
+        for stage in [IceSlip::FlailLeft,IceSlip::FlailRight,IceSlip::Recover] {
+            let mut pose=before.clone();
+            idle.ice_stumble(rig,&mut pose,stage);
+            assert_ne!(pose,before);
+            for leg in rig.leg_joints {
+                let shin=rig.skin_nodes[leg[1]];
+                let foot=*rig.skin_nodes.iter().find(|&&n|rig.parents[n]==Some(shin)).unwrap();
+                assert_eq!(world(rig,&before,foot),world(rig,&pose,foot));
+            }
+            assert_eq!(pose[rig.skin_nodes[rig.hips_joint]],before[rig.skin_nodes[rig.hips_joint]]);
+            assert!(pose.iter().all(|p|p.rotation.is_finite()&&p.translation.is_finite()));
+        }
     }
 
     #[cfg(test)]
