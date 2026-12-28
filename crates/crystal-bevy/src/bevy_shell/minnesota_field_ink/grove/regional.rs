@@ -177,6 +177,31 @@ pub(super) const UNDERSTORY: Tree = [
     b".....333333.....",
     b"................",
 ];
+// The same low hazel/thimbleberry layer in winter: snow-laden low twig
+// forks, drifting snow and exposed dark stems. Preserve its corner extent
+// and physical forest role; do not leave summer's solid teal leaf mass.
+const SNOW_UNDERSTORY: Tree = [
+    b"................",
+    b"................",
+    b"................",
+    b".......3........",
+    b"....3..3..3.....",
+    b"...3.3.3.3.3....",
+    b"...13.333.31....",
+    b"..3..3.3.3..3...",
+    b".31..3333..13...",
+    b".003..33..300...",
+    b"003.33333.3000..",
+    b".0113000331100..",
+    b"..0011331100....",
+    b"...00033000.....",
+    b".....11111......",
+    b"................",
+];
+pub(super) fn understory(snow:bool)->&'static Tree {
+    if snow { &SNOW_UNDERSTORY } else { &UNDERSTORY }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bevy_shell::minnesota_field_ink) enum Stand {
     Shore,
@@ -360,18 +385,18 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
         .into_iter()
         .all(|(a, b)| tree_at(cx + a, cy + b));
     tile.palette = if snow { [[236,247,254],[181,219,234],[80,140,148],[40,78,96]] } else { stand.inks() };
-    tile.indices.fill(if interior { 3 } else { 0 });
+    if snow { super::bare_woodland_floor(tile,x,y,interior); } else { tile.indices.fill(if interior { 3 } else { 0 }); }
     // Layered low brush always belongs to an actual blocked anchor. Mature
     // crowns stamp over it below; where their shifted branches leave a gap,
     // this original lobed shrub still reads as a physical woodland barrier.
     let root = hash(gx + salt, gy - salt);
-    stamp(tile, [-u, -v], &UNDERSTORY, 16, root as usize, [1, 2, 2, 3]);
+    stamp(tile, [-u, -v], understory(snow), 16, root as usize, if snow {[0,1,2,3]} else {[1,2,2,3]});
     if !interior && !tree_at(gx, gy + 1) {
         for (i, p) in tile.indices.iter_mut().enumerate() {
             let a = u + (i % 8) as i32;
             let b = v + (i / 8) as i32;
             if b >= 13 && (2 * a - 15).abs() <= 11 - (b - 14).abs() * 2 {
-                *p = 2;
+                *p = if snow { 1 } else { 2 };
             }
         }
     }
@@ -474,6 +499,22 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn snowy_civic_woodland_preserves_blocked_brush_and_bright_ground() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::{Maple,Spruce};
+        let mut clear=[0usize;4];let mut cold=[0usize;4];
+        for y in 16..36 {for x in 24..44 {
+            for (snow,ink) in [(false,&mut clear),(true,&mut cold)] {
+                let mut tile=BattleTransitionTile{indices:[0;64],palette:[[0;3];4],priority_from_row:None};
+                draw(&mut tile,x,y,Stand::Civic,91,snow,|_,_|true,
+                    |u,v|Some(if (u+v).rem_euclid(3)!=0 {Maple}else{Spruce}));
+                for p in tile.indices {ink[p as usize]+=1;}
+            }
+        }}
+        assert_eq!(clear[0],0,"no clear forest change");
+        assert!(cold[0]+cold[1]>20*20*64/3,"snow-covered civic forest floor");
+        assert!(cold[3]>20*20*64/10,"snow does not remove blocked canopy/brush");
     }
     #[test]
     fn every_regional_species_keeps_its_taxonomy_in_winter() {

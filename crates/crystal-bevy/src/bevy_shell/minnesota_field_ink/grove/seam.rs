@@ -115,11 +115,11 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn redraw(tile:&mut BattleTransit
     let w=style_weight(wx,wy);
     let salt=regional_meadows::salt("MnRochester");
     // Ground uses the owner's old lattice at the outside of the band.
-    if side==Side::Orchard&&snow {bare_woodland_floor(tile,x,y,interior);}
+    if snow {bare_woodland_floor(tile,x,y,interior);}
     else {tile.indices.fill(if interior{if side==Side::Orchard{2}else{3}}else{0});}
     if side==Side::Rochester {
         let [lx,ly]=local(side,gx,gy);
-        stamp(tile,[-u,-v],&regional::UNDERSTORY,16,hash(lx+salt,ly-salt)as usize,[1,2,2,3]);
+        stamp(tile,[-u,-v],regional::understory(snow),16,hash(lx+salt,ly-salt)as usize,if snow{[0,1,2,3]}else{[1,2,2,3]});
     }
     if !interior&&!f(gx,gy+1) {for (i,ink) in tile.indices.iter_mut().enumerate(){
         let a=u+(i%8)as i32;let b=v+(i/8)as i32;
