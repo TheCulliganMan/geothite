@@ -55,6 +55,7 @@ mod mankato_press;
 mod mankato_bakery;
 mod mankato_river_house;
 mod mankato_weaver;
+mod mankato_seed;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1300,6 +1301,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if mankato_seed::applies(owner, door, site) {
+        mankato_seed::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if mankato_weaver::applies(owner, door, site) {
         mankato_weaver::append(mesh, grid, site, paintings, local_snow);
         return;
