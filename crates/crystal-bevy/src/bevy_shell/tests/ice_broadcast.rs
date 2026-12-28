@@ -585,6 +585,39 @@ fn visit_clinic(
 }
 
 #[test]
+#[ignore = "isolated cleared transmitter, actual six-room return and pilot"]
+fn ice_broadcast_cleared_microphone_cue_routes_to_real_pilot() -> Result<()> {
+    let (root,r,_)=interior_life::load();
+    let maps=&r.data().maps;
+    for (from,x,y,to) in [(AIR,9,13,UPLINK),(UPLINK,5,31,YARD),
+        (YARD,23,31,LINE),(LINE,9,15,VAULT),(VAULT,3,3,SORTING),(SORTING,15,23,DEPOT)] {
+        assert!(maps[from].events.warps.iter().any(|w| (w.x,w.y)==(x,y)
+            && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==to)),"{from} to {to}");
+    }
+    let mut c=interior_life::fixture(&root,&r,AIR,(9,6));
+    for flag in [ALERT,SIGNAL,PASS,ROOK,POWER,GUARD,TECH,FEED,TOKEN,TRAIN,CLEAR,
+        "EVENT_MN_RADIO_ICE_FIRST","EVENT_MN_RADIO_ICE_SECOND","EVENT_MN_RADIO_ICE_TUNED",
+        "EVENT_MN_RADIO_ICE_BELL","EVENT_MN_N2_TRANSMITTER_SEEN"] {
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+    }
+    prior(&mut c,&r,AIR,7)?;
+    talk(&mut c,Up);
+    super::winona::cinematic_read(&mut c,"MnRadioQuietMicText",&["southwest stair","MAIL YARD","LINE ROOM","VAULT","SORTING","UNION DEPOT","pilot outside"]);
+    walk(&mut c,&r,(9,12));travel(&mut c,Down,UPLINK,(21,4));
+    walk(&mut c,&r,(5,30));travel(&mut c,Down,YARD,(41,4));
+    walk(&mut c,&r,(23,30));travel(&mut c,Down,LINE,(15,4));
+    public_hall(&mut c,&r);
+    check_concourse(&c,false);
+    walk(&mut c,&r,(15,22));travel(&mut c,Down,"MnStPaul",(8,8));
+    walk(&mut c,&r,(7,9));talk(&mut c,Left);choice(&mut c,false);finish(&mut c);
+    at(&mut c,"MnStPaul",(7,9));
+    talk(&mut c,Left);choice(&mut c,true);finish(&mut c);
+    at(&mut c,"MnGrandMarais",(15,11));
+    assert!(event(&c,CLEAR) && !event(&c,"EVENT_MN_SURVEY_RESTORED"));
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires Basin and private native scene directory"]
 fn ice_broadcast_return_flight_nine_rooms_and_all_clear() -> Result<()> {
     let (root, r, _) = interior_life::load();

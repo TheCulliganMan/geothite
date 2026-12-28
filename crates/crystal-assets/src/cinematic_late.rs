@@ -1516,9 +1516,16 @@ impl GameDataSet {
                 room,
                 "MnRadioReturnText",
                 &[
-                    "MINA: The rangers heard you! They're going back to the shore. But CEDAR hasn't answered yet. The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS. Tell GALE what we learned.",
+                    "MINA: The rangers heard you! But CEDAR hasn't answered. Return to GRAND MARAIS and tell GALE.",
+                    "Take the south stairs to UPLINK. Its southwest stair returns to MAIL YARD. Go south from there to LINE ROOM.",
+                    "Take the south stairs into VAULT, then the northwest lift into SORTING. Its south stair leads to UNION DEPOT. The pilot is just outside.",
                 ],
             );
+            text(room,"MnRadioQuietMicText",&[
+                "The shore radio is clear.",
+                "Go south to UPLINK, take its southwest stair to MAIL YARD, then south to LINE ROOM.",
+                "Go south to VAULT, northwest lift to SORTING, and south to UNION DEPOT. During the rescue, the pilot outside can take you to GALE.",
+            ]);
             // After Bell falls, the same technician who pointed out the
             // microphone returns to witness the actual transmission. Only
             // install the acted version on the clear canonical control lane:
