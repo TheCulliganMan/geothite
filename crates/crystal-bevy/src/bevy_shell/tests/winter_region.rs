@@ -910,7 +910,7 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
     use crystal_core::systems::time::{GameDate,TimeState};
     use crystal_core::world::{collision::{permissions,sample_collision,sample_raw_collision},
         map::{OverworldMapData,TilePosition},movement::MovementMode};
-    let (root,runtime)=super::badge_trails::load();
+    let (root,runtime)=super::super::badge_trails::load();
     let data=runtime.data();
     let map="MnMinneapolis";
     let module=&data.maps[map];
@@ -994,7 +994,7 @@ fn leech_and_mille_native_ice_anglers_and_bank_fishing() -> anyhow::Result<()> {
     use crystal_core::systems::time::{GameDate, TimeState};
     use crystal_core::world::{collision::{permissions, sample_raw_collision, sample_collision},
         map::{TilePosition, OverworldMapData}, movement::MovementMode};
-    let (root,runtime)=super::badge_trails::load();
+    let (root,runtime)=super::super::badge_trails::load();
     let data=runtime.data();
     let warm=GameDate::new(2026,7,1);
     let mut time=TimeState::default();
