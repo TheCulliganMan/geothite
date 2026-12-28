@@ -2139,3 +2139,24 @@ fn waywolf_native_swept_pelt_and_level_brush_keep_four_paw_motion() {
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn native_bunjant_log_fists_and_shoulder_plates_remain_attached_through_motion() {
+    let rig = fixture("bunjant");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("massive root fist palm")).count(), 2);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("rear draped shoulder moss")).count(), 6);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 8.,
+                Playback::Clamp, &mut pose).expect("native Bunjant articulated timber");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+    for frame in 0..=16 {
+        let t = frame as f32 / 16.;
+        rig.sample_locomotion(t, t * TAU, 1., &mut pose);
+        check_attachments(&rig, &pose, frame);
+    }
+}

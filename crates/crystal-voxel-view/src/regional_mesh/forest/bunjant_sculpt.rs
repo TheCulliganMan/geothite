@@ -157,3 +157,27 @@ fn original_bunjant_preserves_branched_crown_beard_fists_and_all_native_hinges()
         assert_eq!(m.hinges[joint], Some(Vec3::from_array(at)));
     }
 }
+
+#[cfg(test)]
+#[test]
+fn bunjant_real_log_end_grain_and_bark_plates_survive_native_export() {
+    let palms = BUNJANT.parts.iter().filter(|p| p.name == "massive root fist palm");
+    for p in palms {
+        // The end is an actual transverse solid, not painted onto the old
+        // longitudinal bulb. Five radial stations alternate moss and bark.
+        let n = p.positions.len();
+        let start = n - 1 - 9 * 24;
+        let rings = (0..9).map(|i| {
+            p.pigments[start + i*24 .. start + (i+1)*24]
+                .iter().map(|w| w[1]).sum::<f32>() / 24.
+        }).collect::<Vec<_>>();
+        let high = rings.iter().copied().fold(0., f32::max);
+        let low = rings.iter().copied().fold(1., f32::min);
+        assert!(high - low > 0.23, "readable growth rings: {rings:?}");
+    }
+    for p in BUNJANT.parts.iter().filter(|p| p.name == "rear draped shoulder moss") {
+        let bright = p.pigments.iter().filter(|w| w[1] > w[2]).count();
+        let dark = p.pigments.iter().filter(|w| w[1] < w[2]).count();
+        assert!(bright > 20 && dark > 20, "both broad bark inks");
+    }
+}

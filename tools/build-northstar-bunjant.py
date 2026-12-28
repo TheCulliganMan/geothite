@@ -59,18 +59,42 @@ def moss(t,a,phase=0.):
  cover=clamp(.54+.26*stripe-.17*edge-.48*grain)
  return pigment(.03*cover,.94*cover,.93*(1-cover))
 
+def plate(t,a,phase):
+ # Authored shoulder bark: a few large alternating live-moss slabs rather
+ # than narrow noisy streaks. Offset the seams so the wood feels grown.
+ u=(a+phase*.14+.07*math.sin(8*t))%(2*PI)
+ x=u/(2*PI)*5; y=t*3+.16*math.sin(2*a)
+ xq=math.floor(x);yq=math.floor(y)
+ seam=max(clamp((.11-min(x%1,1-x%1))*8),clamp((.095-min(y%1,1-y%1))*9))
+ moss_weight=.95 if (xq+yq)%2==0 else .11
+ return pigment(.015*moss_weight,moss_weight*(1-.40*seam),(.99-.91*moss_weight)*(1-.24*seam)),seam
+
 def tube(label,joint,start,end,width,depth,phase=0.,bow=(0,0,0),rows=22,sides=24,kind='bark',point=False):
  a,b=Vector(start),Vector(end);delta=b-a;tangent=delta.normalized();right=tangent.cross(Vector((0,0,1))).normalized();forward=right.cross(tangent).normalized();curve=Vector(bow)
  def sample(t,angle):
   u,v=math.cos(angle),math.sin(angle)
   # Tool-worn timber branches taper and change cross section where bent.
-  rad=(min(1.,t*5,(1-t)*20)**.23 if kind=='prong' else min(1.,t*5,(1-t)*1.9)**.62 if point else wave(t)**.47)
+  rad=(min(1.,t*5,(1-t)*9)**.55 if kind=='prong' else min(1.,t*5,(1-t)*1.9)**.62 if point else wave(t)**.47)
   twist=math.cos(6*angle+.8*math.sin(4*t+phase)+phase)
   flutes=1+(.19 if kind!='leaf' else .15)*twist-.052*math.cos(11*angle-4*t+phase)
   section=(width[0]*(1-t)+width[1]*t)*rad*flutes
   deep=(depth[0]*(1-t)+depth[1]*t)*rad*(1+.045*twist)
   c=a+delta*t+curve*math.sin(PI*t);p=c+right*section*soft(u,.72)+forward*deep*soft(v,.78)
   color=moss(t,angle,phase) if kind=='leaf' else skin(t,angle,phase,.50)
+  if label=='massive carved shoulder and forearm':
+   bark,seam=plate(t,angle,phase)
+   coverage=clamp((.64-t)*4)
+   color=tuple(color[i]*(1-coverage)+bark[i]*coverage for i in range(4))
+   p-= (right*math.cos(angle)+forward*math.sin(angle))*rad*coverage*seam*.75
+  if 'draped shoulder moss' in label:
+   # Broad outward-facing plates, triangular runoff toward the distal edge.
+   bark,seam=plate(t,angle,phase)
+   color=tuple(.76*bark[i]+.24*color[i] for i in range(4))
+   p-=(right*u+forward*v)*rad*seam*.50
+  if label=='drooping rooted moss beard':
+   ridge=(.5+.5*math.cos(4*angle+phase+2*t))**4
+   p-=(right*u+forward*v)*rad*ridge*1.1
+   color=pigment(.01,.94*(1-.72*ridge),.12+.32*ridge)
   if kind=='prong':
    cap=clamp((t-.86)*7);p.y+=rad*clamp((t-.62)*3)*2.0*u
    color=tuple((1-cap)*color[i]+cap*pigment(.07,.21,.64)[i] for i in range(4))
@@ -83,7 +107,7 @@ def tube(label,joint,start,end,width,depth,phase=0.,bow=(0,0,0),rows=22,sides=24
 def torso(t,a):
  u,v=math.cos(a),math.sin(a);rad=wave(t)**.46
  flute=math.cos(6*a+.8*math.sin(4*t+1.2)+1.2);grain=math.cos(13*a-3*t+.9)
- w=(28+8*t)*rad*(1+.105*flute+.055*grain)
+ w=(23+7*t)*rad*(1+.105*flute+.055*grain)
  x=w*soft(u,.83);y=11+58*t;z=w*.70*soft(v,.82)+3.4*t-4*(1-t)
  return(x,y,z),skin(t,a,1.2,.56)
 part(name,'continuous weathered trunk torso','body',36,40,torso)
@@ -92,7 +116,7 @@ part(name,'continuous weathered trunk torso','body',36,40,torso)
 def head(t,a):
  u,v=math.cos(a),math.sin(a);rad=wave(t)**.58
  crest=(.5+.5*math.cos(7*a+4*t+.5))**4
- x=21*rad*soft(u,.76)*(1+.044*crest);y=50+44*t+rad*1.3*u
+ x=19.2*rad*soft(u,.76)*(1+.044*crest);y=50+44*t+rad*1.3*u
  z=1+20*rad*soft(v,.76)*(1-.042*crest)
  # Transition from cheeks into a broad lichen-covered brow. Recess the
  # two inner eye pits slightly without burying the native animated eyes.
@@ -105,11 +129,11 @@ part(name,'carved stern living-wood head','head',34,38,head)
 # branch and separate shorter side prongs have real fluted bevels and
 # irregular rim heights, not generic cones or foliage spikes.
 for k,(start,end,w,d) in enumerate([
- ((0,85,0),(-3,112,-4),(9,6),(8,5)),
- ((-8,87,0),(-19,107,-9),(8,4),(7,4)),
- ((-12,89,-3),(-29,101,-10),(6,3),(6,3)),
- ((8,87,0),(18,109,-7),(8,4),(7,4)),
- ((13,87,-3),(27,103,-11),(6,3),(5,3)),
+ ((0,80,0),(-3,112,-4),(6.8,3.2),(6.4,2.4)),
+ ((-8,82,0),(-19,107,-9),(6.2,2.8),(5.4,2.8)),
+ ((-12,84,-3),(-29,101,-10),(4.9,2.4),(4.6,2.4)),
+ ((8,82,0),(18,109,-7),(6.0,2.8),(5.4,2.4)),
+ ((13,85,-3),(27,103,-11),(4.8,2.3),(4.5,2.3)),
 ]):
  tube('weathered crown prong','crest',start,end,w,d,k*.8,(1.2*(-1)**k,0.,1.0),18,20,'prong',True)
 # Long shaggy moss and bark beard. The shorter outer locks overlap the
@@ -120,11 +144,35 @@ for side,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'r
  # Shoulder and forearm stay a single strong bent timber form. Native
  # arm pivot at +/-23,54,1 and palm pivot at +/-43,37,10 are retained.
  tube('massive carved shoulder and forearm',arm,(side*23,59,1),(side*45,36,10),(16,12),(14,12),side*1.5,(side*8,5.,-1.),24,26,'bark')
- # Broad rounded bark knuckles and moss across the middle of the fist.
+ # Each huge fist is a real timber end: broad convex transverse cut
+ # face directed outward/front, concentric annual-ring grooves in relief.
  def hand(t,a):
-  u,v=math.cos(a),math.sin(a);rad=wave(t)**.30;flute=1+.11*math.cos(6*a+.8*math.sin(4*t+side)+side)
-  x=side*(47+1.5*t)+rad*14.5*soft(u,.62)*flute;y=17+31*t;z=12+rad*14.2*soft(v,.63)
-  return(x,y,z),skin(t,a,side*1.2+2,.64)
+  u,v=math.cos(a),math.sin(a)
+  # Axis points slightly outward as in the stooped illustrated front.
+  axis=Vector((side*.40,-.23,.884)).normalized()
+  right=Vector((axis.z,0,-axis.x)).normalized();up=axis.cross(right).normalized()
+  if t<.58:
+   rad=math.sin(PI*.5*t/.58)**.53
+   along=-13+24*t/.58
+  else:
+   q=(t-.58)/.42
+   rad=max(0,1-q)**.75
+   along=11+2.8*math.sin(PI*.5*q)
+  r=rad*(1+.025*math.cos(5*a+side))
+  c=Vector((side*47.5,32.5,12))+axis*along
+  ring=math.cos(2*PI*(rad*2.5+.035*math.sin(3*a+side)))
+  groove=clamp((ring-.28)*1.36)
+  p=c+right*(14.5*r*soft(u,.85))+up*(15*r*soft(v,.86))
+  if t>=.58:
+   p-=axis*groove*.68*rad
+   # Three readable, irregular olive/moss growth rings; black implicit
+   # pigment in grooves, exact four original inks retained.
+   light=clamp(.28+.52*(.5-.5*ring)+.10*math.sin(a+side))
+   color=pigment(.025*light,light*(1-.3*groove),.88*(1-light)*(1-.35*groove))
+   if t==1:color=pigment(0,.2,.74)
+  else:
+   color=skin(t,a,side*1.2+2,.64)
+  return tuple(p),color
  part(name,'massive root fist palm',tip,24,24,hand)
  for i in (-1,0,1):
   tube('root finger',tip,(side*(47+i*5),33,14),(side*(50+i*8),12+5*i*i,23),(5.4,2.5),(5.1,2.2),i*.9+side,(side*1.8,-1.2,2.1),12,14,'bark',False)
@@ -132,8 +180,8 @@ for side,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'r
  # each side are low moss leaves rooted into the living shoulder. They
  # remain on the native corresponding crest joint, not static decoration.
  for i in (-1,0,1):
-  tube('forward draped shoulder moss',crest,(side*(20+5*i),87,-2),(side*(28+5*i),49,18),(8.5,4.2),(4.7,2.),i*.8+side,(side*5,3,5.),16,16,'leaf',True)
-  tube('rear draped shoulder moss',crest,(side*(11+6*i),88,-3),(side*(18+9*i),33+i*6,-32),(10.2,4.5),(5,2.2),i*.9-side,(side*4,2.,-6.),16,16,'leaf',True)
+  tube('forward draped shoulder moss',crest,(side*(20+5*i),87,-2),(side*(28+5*i),49,18),(10.0,5.3),(4.7,2.),i*.8+side,(side*5,3,5.),16,16,'leaf',True)
+  tube('rear draped shoulder moss',crest,(side*(11+6*i),88,-3),(side*(18+9*i),33+i*6,-32),(11.0,5.4),(5,2.2),i*.9-side,(side*4,2.,-6.),16,16,'leaf',True)
  # Moss on each swinging upper limb is attached to that arm, not cloak.
  for i in (-1,0,1):
   tube('attached upper-arm moss mat',arm,(side*25,69,8*i),(side*46,42,10*i),(7.6,3.2),(3.0,1.6),i*.8+side,(side*3,2.,2.),13,14,'leaf',True)
