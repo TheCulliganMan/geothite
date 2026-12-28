@@ -73,18 +73,25 @@ fn fissure(x: i32, y: i32) -> Option<usize> {
 }
 
 fn glide(p: &Palette, x: i32, y: i32) -> u32 {
-    // Thin paired flashes alongside broad translucent planes. Keep long
-    // uninterrupted diagonals, the native cue for forced sliding.
-    let diagonal = x + y;
-    let length = x - y + diagonal.div_euclid(32) * 19;
-    let phase = length.rem_euclid(71);
-    let stripe = diagonal.rem_euclid(32);
+    // Broad translucent blue planes crossed by sparse, tapered reflected
+    // light and pressure seams. The directional slant still distinguishes
+    // the actual native sliding lane from adjacent snowy walking benches,
+    // but no high-contrast candy stripes are tiled over the whole lake.
+    let along = x - y;
+    let bend = (along.rem_euclid(86) - 43).abs() / 9
+        - ((along + 17).rem_euclid(38) - 19).abs() / 7;
+    let diagonal = x + y + bend;
+    let band = diagonal.div_euclid(57);
+    let stripe = diagonal.rem_euclid(57);
+    let offset = (band * 29).rem_euclid(71);
+    let phase = (along + offset).rem_euclid(113);
+    let plane = (diagonal + (along + 7).div_euclid(31)).rem_euclid(73);
     let shade = match (stripe, phase) {
-        (2, 8..=30) | (6, 10..=21) | (22, 48..=60) => 6,
-        (2..=4, 3..=39) | (21..=23, 41..=67) => 5,
-        (0..=6, _) | (20..=24, _) => 4,
-        (7..=9, _) | (25..=26, _) => 3,
-        _ if (2 * x + y).rem_euclid(47) < 13 => 1,
+        (5, 28..=43) | (36, 76..=84) => 6,
+        (5..=6, 18..=52) | (36..=37, 65..=94) => 5,
+        (3..=8, 11..=60) | (34..=39, 59..=102) => 4,
+        (1..=10, 6..=69) | (32..=41, 51..=110) => 3,
+        _ if plane < 12 => 1,
         _ => 2,
     };
     p.ice[fissure(x, y).unwrap_or(shade)]
@@ -236,6 +243,26 @@ mod tests {
                 }
             }
             assert!(seen.into_iter().all(|used| used));
+        }
+    }
+
+    #[test]
+    fn voyageurs_ice_reflections_remain_sparse_nonrepeating_and_readable() {
+        for p in [&UPPER, &LOWER] {
+            let mut bright = 0;
+            let mut repeats = 0;
+            let mut seams = 0;
+            for y in 0..128 {
+                for x in 0..128 {
+                    let color=glide(p,x,y);
+                    bright += usize::from(color == p.ice[5] || color == p.ice[6]);
+                    repeats += usize::from(color == glide(p,x+32,y+32));
+                    seams += usize::from(color == p.ice[0]);
+                }
+            }
+            assert!(bright > 80 && bright < 128*128/12);
+            assert!(repeats < 128*128*8/10);
+            assert!(seams > 40, "real pressure fissures remain visible");
         }
     }
 

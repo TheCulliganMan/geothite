@@ -59,25 +59,145 @@ fn fold(t: i32, width: i32) -> i32 {
     (t.rem_euclid(2 * width) - width).abs()
 }
 
-// Broad tilted beds recessed behind the lip. Offset their fracture lines
-// so short fractures meet a horizontal seam instead of forming a brick grid.
+// Map-continuous bedding and fissures, sampled in native room pixels.
+// Long, irregular facets replace the old repeating 17px diagonal scallops.
+// Keep their darkest values behind the existing bright playable cliff lip.
+fn bend(x: i32, length: i32, salt: i32, amplitude: i32) -> i32 {
+    let cell = x.div_euclid(length);
+    let t = x.rem_euclid(length);
+    let a = seed(cell, salt) % (amplitude * 2 + 1) - amplitude;
+    let b = seed(cell + 1, salt) % (amplitude * 2 + 1) - amplitude;
+    (a * (length - t) + b * t).div_euclid(length)
+}
+
 fn interior(s: Style, x: i32, y: i32) -> Color {
-    let elevation = y + fold(x + 11, 43) / 3 - fold(x, 19) / 4 + fold(x, 7) / 4;
-    let band = elevation.div_euclid(17);
-    let v = elevation.rem_euclid(17);
-    let along = x + band * 17 - v / 2 + fold(y, 7) / 3;
-    let h = seed(along.div_euclid(37), band);
-    let u = along.rem_euclid(37);
-    let ledge = v - (u - 19).abs() / 8;
-    let tint = match (u, ledge) {
-        (0..=1, _) | (_, -1) | (2..=7, 9..=10) => 0,
-        (5..=30, 0) if h % 4 == 0 => 17,
-        (3..=28, 0..=1) | (5..=11, 7..=8) => 10 + h % 4,
-        (2..=6, 2..=6) | (8..=22, 2..=4) => 7 + h % 4,
-        (25.., 7..) if u + v >= 39 => 2,
-        _ => 2 + h % 5,
+    // Distinct geological construction is more than a tint. Limestone
+    // shelves are low; iron-bearing stone is tilted and fractured;
+    // agate has sinuous fine laminae, and frozen granite has long breaks.
+    let (bed, length, slant, rise, salt) = match s.motif {
+        Motif::Calcite => (18, 39, 9, 4, 17),
+        Motif::Lamps => (22, 49, 4, 6, 31),
+        Motif::Ore => (20, 37, 3, 5, 47),
+        Motif::Agate => (24, 57, 7, 8, 59),
+        Motif::Mushrooms => (24, 43, 11, 6, 73),
+        Motif::Basin => (20, 55, 13, 4, 89),
+        Motif::Frost => (27, 53, 5, 7, 101),
     };
-    mix(s.shadow, s.rock, tint)
+    let wave = bend(x, length, salt, rise + 3) + bend(x + 13, length / 2, salt + 1, 3);
+    let elevation = match s.motif {
+        Motif::Frost | Motif::Ore => y - x.div_euclid(slant) + wave,
+        Motif::Agate => y + x.div_euclid(slant) + wave + fold(x + 9, 29) / 4,
+        _ => y + x.div_euclid(slant) + wave,
+    };
+    let band = elevation.div_euclid(bed);
+    let v = elevation.rem_euclid(bed);
+    let offset = seed(band, salt + 2) % length;
+    // One staggered shear follows a long face. It can meet a bedding seam
+    // across an arbitrary 8px glyph and never resets at a metatile edge.
+    let along = x + offset + bend(y, bed + 11, salt + band, 4);
+    let cell = along.div_euclid(length);
+    let u = along.rem_euclid(length);
+    let local = seed(cell, band + salt);
+    let split = length / 3 + local % (length / 3);
+    let lean = if local % 2 == 0 { 1 } else { -1 };
+    let shear = split + lean * (v - bed / 2).div_euclid(2)
+        + fold(v + local % 11, 6) / 2 - 2;
+    let broad = if u < shear { 6 + local % 4 } else { 3 + (local / 7) % 4 };
+    // Natural sedimentary boundaries are torn and interrupted, not a
+    // continuous square outline. Open faults taper toward the bed seam.
+    let broken = (u + local % 17).rem_euclid(length) < length * 2 / 3;
+    let seam = v == 0 && broken || (v == bed - 1 && local % 5 == 0 && u < shear);
+    let fissure = (u == shear && local % 3 != 1 && v > 2 && v < bed * 2 / 3)
+        || (u == 0 && local % 5 == 2 && v > bed / 2 && v < bed - 2);
+    // Secondary angular fault is a few pixels wide and ends inside the
+    // facet, resembling a crack rather than repeating masonry joints.
+    let fracture = local % 6 == 1 && v > bed / 3 && v < bed - 3
+        && u == (shear - 5 + (2 * v - bed).div_euclid(3));
+    let rim_zone = (u + local % 7).rem_euclid(19) < 13;
+    let cap = rim_zone && match s.motif {
+        Motif::Calcite | Motif::Basin => v <= 2 && u > 3 && u < length - 4,
+        Motif::Agate => matches!(v, 1 | 4 | 8) && local % 5 != 0,
+        Motif::Frost => v <= 1 && u > 3 && u < shear,
+        Motif::Ore | Motif::Lamps => v == 1 && u > 5 && u < shear + 5,
+        Motif::Mushrooms => v <= 2 && u > shear && u < length - 6,
+    };
+    let facet = if seam || fissure {
+        1
+    } else if fracture {
+        2
+    } else if cap {
+        11 + local % 5
+    } else if v + fold(u + local % 17, 13) / 3 < bed / 3
+        && u < shear - 2 && local % 4 != 0 {
+        broad + 3
+    } else if v > 2 * bed / 3 && u > shear + 1 {
+        broad.saturating_sub(2)
+    } else {
+        broad
+    };
+    // Subtle hand-sized cleaved flakes along the lower half of long
+    // stratal faces, rather than random high-contrast pixel noise.
+    let chip_x = u - (local % (length - 10) + 5);
+    let chip_y = v - (local / 31) % (bed - 6) - 3;
+    let flake = if local % 3 == 0 {
+        match (chip_x, chip_y) {
+            (0..=2, 0) | (3..=4, 1) => 2,
+            (1..=2, 1) | (4, 2) => -2,
+            _ => 0,
+        }
+    } else { 0 };
+    // The large planes still have small rock cleavage. Broken ridges are
+    // laid out along a second geological scale (11–15 pixels), with
+    // shorter splinters and granular mineral pockets. Only subdued ink
+    // variation is used; this must never compete with walkable faces.
+    let (grain_height, grain_length, grain_slant) = match s.motif {
+        Motif::Calcite | Motif::Basin => (11, 18, 9),
+        Motif::Ore | Motif::Lamps => (13, 19, 3),
+        Motif::Agate => (11, 23, 7),
+        Motif::Mushrooms => (15, 17, 11),
+        Motif::Frost => (15, 21, 5),
+    };
+    let small_y = if matches!(s.motif,Motif::Ore|Motif::Frost) {
+        y - x.div_euclid(grain_slant)
+    } else {
+        y + x.div_euclid(grain_slant)
+    } + bend(x, 19, salt + 7, 2);
+    let small_row = small_y.div_euclid(grain_height);
+    let grain_v = small_y.rem_euclid(grain_height);
+    let grain_x = x + seed(small_row,salt+8).rem_euclid(grain_length);
+    let grain_u = grain_x.rem_euclid(grain_length);
+    let grit = seed(grain_x.div_euclid(grain_length),small_row+salt);
+    let tip = (grain_u - grit % grain_length).abs();
+    let cut = grain_v - (tip / 5 + grit % 3);
+    let small = if !seam && !fissure && !fracture {
+        if grit % 5 != 0 && grain_u > 1 && grain_u < grain_length - 2 {
+            match cut {
+                0 if tip < 7 => 4,
+                1 if tip < 6 => 2,
+                2 if tip < 5 && grit%3==0 => -3,
+                -1 if tip < 4 && grit%4==0 => -2,
+                _ => 0,
+            }
+        } else if grit%3==0 && (2..=4).contains(&grain_u) && (5..=7).contains(&grain_v) {
+            if (grain_u+grain_v)%2==0 { 2 } else { -1 }
+        } else { 0 }
+    } else { 0 };
+    let mut color = mix(s.shadow, s.rock, (facet + flake + small).clamp(0,20));
+    // Sparse mineral seams are attached to the actual bed, not freestanding
+    // glitter. Frost's cold quartz and iron/agate mineral bands read
+    // differently even when their local room palettes are similar.
+    if !seam && !fissure && local % 5 == 0 && u > 9 && u < shear - 3 {
+        let mineral = match s.motif {
+            Motif::Ore if v == 4 || v == 5 => 5,
+            Motif::Agate if v == 8 || v == 9 => 4,
+            Motif::Frost if v == 2 && u % 7 < 5 => 4,
+            _ => 0,
+        };
+        if mineral > 0 {
+            color = mix(color, s.ground, mineral);
+        }
+    }
+    color
 }
 
 pub(super) fn wall(s: Style, site: Site, x: i32, y: i32) -> Color {
@@ -195,5 +315,55 @@ pub(super) fn floor(s: Style, site: Site, x: i32, y: i32) -> Color {
         (3..=5, 4) | (7, 3) if h % 3 == 1 => mix(base, s.rock, 5),
         (2..=4, 5) if h % 3 == 1 => mix(base, s.sun, 6),
         _ => base,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deep_bedrock_bedding_is_geologically_distinct_and_not_a_repeating_tile() {
+        let maps = [
+            ("MnR01Cave1F", "cave"),
+            ("MnR09Cave1F", "cave"),
+            ("MnR10Cave1F", "cave"),
+            ("MnR20Cave1F", "cave"),
+            ("MnR03Cave1F", "cave"),
+            ("MnInnerBasin", "cave"),
+            ("MnVoyageursIce1F", "ice_path"),
+        ];
+        let mut profiles = std::collections::BTreeSet::new();
+        for (map, bank) in maps {
+            let style = Style::room(map, bank).expect("native cave motif");
+            // Evaluate geometry in one neutral palette so the proof is not
+            // merely seven different color schemes. The actual production
+            // call still retains each map's existing palette.
+            let neutral = Style {
+                shadow: [24, 26, 35],
+                rock: [91, 98, 113],
+                ground: [151, 156, 169],
+                ..style
+            };
+            let mut profile = Vec::new();
+            let mut horizontal_matches = 0;
+            let mut vertical_matches = 0;
+            let mut shades = std::collections::BTreeSet::new();
+            for y in 0..96 {
+                for x in 0..128 {
+                    let c = interior(neutral, x, y);
+                    horizontal_matches += usize::from(c == interior(neutral, x + 32, y));
+                    vertical_matches += usize::from(c == interior(neutral, x, y + 32));
+                    assert!(c.iter().zip(neutral.rock).all(|(&n, rock)| n < rock));
+                    shades.insert(c);
+                    profile.push(c);
+                }
+            }
+            assert!(horizontal_matches < profile.len() * 9 / 10, "{map}: 32px repeat");
+            assert!(vertical_matches < profile.len() * 9 / 10, "{map}: 32px repeat");
+            assert!(shades.len() >= 7, "{map}: no readable layered faces");
+            assert!(profiles.insert(profile), "{map}: duplicated geology");
+        }
+        assert_eq!(profiles.len(),7);
     }
 }
