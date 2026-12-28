@@ -827,6 +827,28 @@ mod tests {
     }
 
     #[test]
+    fn kettlurk_has_thin_cambered_surf_sheets_not_round_anatomical_volumes() {
+        // Measure opposite diameter ratios on genuine loft rings, not
+        // apparent thickness from a helpful camera angle.
+        let streams:Vec<_>=KETTLURK.parts.iter().filter(|p|p.name=="interwoven current").collect();
+        assert_eq!(streams.len(),2);
+        let ratio=|p:&Part, ring:usize| {
+            let d=(0..10).map(|j|{
+                let i=1+20*ring+j;
+                Vec3::from_array(p.positions[i]).distance(Vec3::from_array(p.positions[i+10]))
+            });
+            d.clone().fold(f32::INFINITY,f32::min)/d.fold(0.,f32::max)
+        };
+        for r in [11,17,23,29] {
+            assert!(ratio(streams[0],r)<0.26);
+            assert!(ratio(streams[1],r)<0.35);
+            for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
+                assert!(ratio(arm,r)<0.17);
+            }
+        }
+    }
+
+    #[test]
     fn kettlurk_water_volume_continues_smoothly_through_real_loft_elbows() {
         let mut abrupt = 0usize;
         let mut volumes = 0;

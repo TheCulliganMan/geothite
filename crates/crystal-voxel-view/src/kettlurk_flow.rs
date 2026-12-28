@@ -26,13 +26,13 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
         | "sharp angled brow blade" | "swept horn" | "forked crown crest" => return weights,
         "surface foam eddy ribbon" | "raised blade of spiral foam" | "foaming foot spur"
         | "arm whitewater seam" | "palm whitewater seam" => (0.015, 0.30),
-        "upper current arm" => (0.71, 0.60),
+        "upper current arm" => (0.43, 0.36),
         "webbed palm" => (0.75, 0.60),
         "curved web finger" => (0.23, 0.50),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
         "angular water mask" => (0.48, 0.48),
-        _ => (0.61, 0.65),
+        _ => (0.38, 0.38),
     };
     let w = white * white_transfer;
     let d = indigo * indigo_transfer;
