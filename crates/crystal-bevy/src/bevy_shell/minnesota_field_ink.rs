@@ -67,6 +67,7 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+mod ice_shacks;
 #[cfg(test)]
 pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];3]>{regional_flowers::proof(map,env,x,y,time)}
 #[cfg(test)]
@@ -695,6 +696,16 @@ pub(super) fn seasonal_water_paint<'a>(
     };
     let p = TilePosition::new((position[0].div_euclid(2)) as i16,(position[1].div_euclid(2)) as i16);
     let night = source.art_key.time_of_day == "nite" || source.art_key.time_of_day == "night";
+    // Exact gameplay-owned footprint, only during the shared frozen phase.
+    // A real fishing hole is never replaced by a roof or a cosmetic object.
+    if phase.frozen() && winter::seasonal_raw_at(name, p, permission)
+        && !winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2)
+        && let Some(origin)=winter::ice_shack_origin(name,p)
+        && let Some(glyph)=ice_shacks::glyph(position,origin)
+    {
+        ice_shacks::paint(frame,glyph,ice_shacks::variant(origin),night);
+        return Some(Paint { slot, fill: Fill::Tile });
+    }
     let ice = dynamic_ice::palette(night);
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
@@ -1137,7 +1148,20 @@ impl VisualSeasonCache {
         // flooded/open native quadrants receive the new surface identity.
         let shore=match name {"MnBrainerd"|"MnBemidji"|"MnMankato"|"MnRochester"=>matches!(glyph,0x3b|0x3d|0x4b..=0x4d|0x5c|0x5d),
             "MnEly"=>matches!(glyph,0x31|0x33|0x54),_=>false} && source.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p&7==5);
-        if seasonal && (phase.frozen() || !native_water) && (!shore || hole) {
+        if seasonal && phase.frozen() && !hole
+            && let Some(origin)=winter::ice_shack_origin(name,p)
+            && let Some(glyph)=ice_shacks::glyph(position,origin)
+        {
+            let variant=ice_shacks::variant(origin);
+            let night=matches!(source.art_key.time_of_day.as_str(),"nite"|"night");
+            ice_shacks::paint(&mut frame,glyph,variant,night);
+            // Presentation-only role: exact phase in the original complete
+            // 4x4 visual footprint, not a new shared native block or collision.
+            shape.tileset_id="mn_live_ice_shack".into();
+            shape.metatile_id=variant;
+            shape.subtile_column=glyph[0]; shape.subtile_row=glyph[1];
+            shape.tile_index=variant*16+u16::from(glyph[1])*4+u16::from(glyph[0]);
+        } else if seasonal && (phase.frozen() || !native_water) && (!shore || hole) {
             let night=matches!(source.art_key.time_of_day.as_str(),"nite"|"night");
             shape.tileset_id=(if hole {"mn_live_ice_hole"} else if phase.frozen(){"mn_live_ice"}else{"mn_live_water"}).into();
             frame.palette=if hole || phase.frozen() {if night{[[115,135,174],[89,120,162],[57,97,148],[24,53,86]]}else{[[227,244,250],[170,207,229],[81,156,193],[35,102,153]]}}else if night{[[91,148,183],[63,119,165],[42,88,143],[29,67,114]]}else{[[148,216,244],[95,184,225],[49,145,208],[34,113,178]]};
