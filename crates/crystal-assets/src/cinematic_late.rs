@@ -1884,7 +1884,8 @@ impl GameDataSet {
                 "MnN2LateElyText",
                 &[
                     "RANGER: The lakes are recovering because you helped! The LEAGUE is in the town square.",
-                    "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
+                    "From SHORE PASS, follow the road WEST to the blue roof and red carpet. From the north trail, head SOUTH to the square.",
+                    "Inside the LEAGUE lobby, the nurse is on the left and the supply clerk is on the right. Prepare before registering for four matches and CASEY.",
                 ],
             );
             intro(
@@ -1896,7 +1897,8 @@ impl GameDataSet {
                 ELY,
                 &[
                     "RANGER: The lakes are recovering because you helped! The LEAGUE is in the town square.",
-                    "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
+                    "From SHORE PASS, follow the road WEST to the blue roof and red carpet. From the north trail, head SOUTH to the square.",
+                    "Inside the LEAGUE lobby, the nurse is on the left and the supply clerk is on the right. Prepare before registering for four matches and CASEY.",
                 ],
             );
             // North trail arrivals face south into town. The old "straight
@@ -1921,8 +1923,8 @@ impl GameDataSet {
                 text(room, "MnN2LateEinoArrivalText", &[
                     "EINO: Welcome! The water has returned to our creeks. I heard what you did.",
                     "Your eight badges are ready? Walk SOUTH into ELY. Follow the road round the trees to the town square.",
-                    "Heal west at the Pokemon Center. Buy supplies south at the Mart. The LEAGUE hall faces the square.",
-                    "Register there. Four members, then CASEY. Good luck!",
+                    "Look for the blue roof and red carpet at the LEAGUE hall. The lobby has a nurse on the left and supply clerk on the right.",
+                    "Register when you're ready. Four members, then CASEY. Good luck!",
                 ]);
                 let mut approach = vec![
                     c("appear", &[EINO]),
@@ -1977,6 +1979,10 @@ impl GameDataSet {
                     "Take ROUTE 11 north. Follow ELY SHORE PASS west near the SPLIT ROCK clinic. Register at the LEAGUE in ELY.",
                 ][..]),
             ] {text(room,label,lines);}
+            text(room,"MnDuluthGymRematchBeforeChampionVisit0Text",&[
+                "NOREK: The crew is safe! Take ROUTE 11 north to SPLIT ROCK. Follow ELY SHORE PASS west near the clinic.",
+                "The LEAGUE hall has a red carpet facing ELY town square. Come back with the title and we'll skate again.",
+            ]);
             const NOREK:&str="MnDuluthGymLeader";
             if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(NOREK)
                 && (o.x,o.y)==(9,2) && o.sprite=="SPRITE_MN_LEADER_NOREK")

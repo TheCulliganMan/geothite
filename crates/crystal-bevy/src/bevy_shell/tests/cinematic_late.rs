@@ -354,7 +354,7 @@ fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
     assert_witness(&c, "MN_ELY_EINO", (23, 2))?;
     assert!(!event(&c, receipt));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "ely-north-eino")?;
-    super::winona::cinematic_read(&mut c, "MnN2LateEinoArrivalText", &["SOUTH", "town square", "LEAGUE", "CASEY"]);
+    super::winona::cinematic_read(&mut c, "MnN2LateEinoArrivalText", &["SOUTH", "town square", "LEAGUE", "CASEY", "red carpet", "nurse on the left", "supply clerk on the right"]);
     assert!(event(&c, receipt));
     assert_witness(&c, "MN_ELY_EINO", (21, 5))?;
     let mut c = super::winona::continued(c, &root, &r, "ely-eino-north-return");
@@ -364,6 +364,31 @@ fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
     walk(&mut c, &r, (25, 14));
     travel(&mut c, Up, "MnLeagueLobby", (11, 17));
     assert!(!event(&c, "EVENT_MN_LEAGUE_RUN_ACTIVE"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "targeted native east Shore Pass arrival and actual League lobby"]
+fn cinematic_ely_east_arrival_names_the_red_carpet_and_lobby_services() -> Result<()> {
+    use crystal_core::input::GameButton::Left;
+    let (root,r,_)=interior_life::load();
+    let mut c=interior_life::fixture(&root,&r,"MnElyShorePass",(0,14));
+    for index in 0..8 { c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,index)?; }
+    for flag in ["EVENT_MN_SURVEY_RESTORED","EVENT_MN_GYM_8_DEFEATED"] {
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c,Left,"MnEly",(39,14));
+    page(&mut c,"MnN2LateElyArrivalText");
+    assert!(!event(&c,"EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
+    super::winona::cinematic_read(&mut c,"MnN2LateElyArrivalText",&["SHORE PASS", "road WEST", "blue roof", "red carpet", "nurse on the left", "supply clerk is on the right", "CASEY"]);
+    assert!(event(&c,"EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
+    assert!(!event(&c,"EVENT_MN_LEAGUE_RUN_ACTIVE"));
+    walk(&mut c,&r,(25,14));travel(&mut c,Up,"MnLeagueLobby",(11,17));
+    let lobby=&r.data().maps["MnLeagueLobby"];
+    assert!(lobby.objects.iter().any(|o|o.script=="MnLeagueNurse" && (o.x,o.y)==(4,6)));
+    assert!(lobby.objects.iter().any(|o|o.script=="MnLeagueClerk" && (o.x,o.y)==(19,6)));
+    assert!(!event(&c,"EVENT_MN_LEAGUE_RUN_ACTIVE"));
     Ok(())
 }
 
