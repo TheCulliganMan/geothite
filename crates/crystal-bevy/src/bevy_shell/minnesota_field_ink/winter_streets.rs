@@ -253,6 +253,35 @@ fn post_backing(
     Some(light.illuminate([snow; 4])[0])
 }
 
+// The horizontal stock picket fence is a different original shape from
+// the round boundary post. The clear-season backdrop is baked into its
+// otherwise opaque native tile; snow must reach that space, including the
+// little cap on each picket. Keep all three structural rail/wood inks.
+const PICKET_TOP: [u8;64] = post_indices([
+    "00333000","03000300","03000300","03222300","33222333","00011100","22222222","33333333",
+]);
+const PICKET_BOTTOM: [u8;64] = post_indices([
+    "03112300","03112300","03112300","03112300","02313200","00222220","22222222","00002222",
+]);
+const PICKET_RECIPE: [u8;16] = [0x5a,0x5a,0x5a,0x5a,0x59,0x59,0x59,0x59,6,6,6,6,6,6,6,6];
+fn picket_backing(glyph:u8,art:&[u8],column:usize,row:usize,role:Option<&str>,indices:&[u8;64],palette:Palette,light:Light)->Option<[u8;3]> {
+    if role!=Some("WALL") || column>=4 || row>=4 || art.len()!=16 {return None;}
+    let upper=row/2*8+column;
+    if (art[upper],art[upper+4])!=(0x5a,0x59) || art[row*4+column]!=glyph {return None;}
+    let expected=if row%2==0 {&PICKET_TOP}else{&PICKET_BOTTOM};
+    if indices!=expected {return None;}
+    let warm:Palette=[[255,247,206],[214,189,148],[148,123,107],[74,57,66]];
+    let warm_night:Palette=[[165,156,214],[123,115,173],[82,74,132],[33,33,66]];
+    let green:Palette=[[222,255,222],[173,173,173],[107,107,107],[57,57,57]];
+    let green_night:Palette=[[123,115,198],[90,90,156],[57,57,99],[0,0,0]];
+    let morning=|p:Palette|p.map(|[r,g,b]|[(r>>3).saturating_add(1).min(31),(g>>3).saturating_sub(1),(b>>3).saturating_sub(1)].map(|v|(v<<3)|(v>>2)));
+    // Already snow-colored iron fences and custom city/market art are
+    // deliberately not overwritten even if they borrow these numeric IDs.
+    if ![warm,warm_night,green,green_night,morning(warm),morning(green)].contains(&palette) {return None;}
+    let snow=if row%2==0 {[232,245,250]}else{[216,231,241]};
+    Some(light.illuminate([snow;4])[0])
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -531,6 +560,20 @@ impl<'a> Native<'a> {
             )
         {
             tile.palette[0] = backing;
+            return true;
+        }
+        // The existing Johto fence recipe proves this atlas really carries
+        // the same original pair. Guard the live WALL quadrant and original
+        // pixel/pigment in addition to this canonical native donor.
+        if matches!(glyph,0x59|0x5a)
+            && self.layout.get(0x410..0x420)==Some(PICKET_RECIPE.as_slice())
+            && self.field.tileset.palette_map.get(0x59..0x5b)==Some(&[0,0])
+            && self.field.block(x,y)==Some(block)
+            && let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)
+            && let Some(backing)=picket_backing(glyph,art,u.rem_euclid(4) as usize,v.rem_euclid(4) as usize,
+                self.field.cell(x,y),&tile.indices,tile.palette,self.light)
+        {
+            tile.palette[0]=backing;
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
@@ -847,5 +890,28 @@ mod plow_tests {
         assert!(t.indices.iter().any(|&i|i==0));assert!(t.indices.iter().any(|&i|i==2));
         let mut other=old.clone();plowed_pavement(&mut other,Light::Day,[0,0],[true,false,false,false],true);
         assert_eq!(other.palette[0],[226,237,243]);assert_ne!(t.palette[0],other.palette[0]);
+    }
+}
+
+#[cfg(test)]
+mod picket_tests {
+    use super::*;
+    #[test]
+    fn native_picket_fence_owns_only_summer_backdrop_not_wood_or_other_roles() {
+        let warm:Palette=[[255,247,206],[214,189,148],[148,123,107],[74,57,66]];
+        let green:Palette=[[222,255,222],[173,173,173],[107,107,107],[57,57,57]];
+        let night=[[165,156,214],[123,115,173],[82,74,132],[33,33,66]];
+        let cold=[[239,255,255],[173,173,173],[107,107,107],[57,57,57]];
+        for (row,g,i) in [(0,0x5a,&PICKET_TOP),(1,0x59,&PICKET_BOTTOM)] {
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("WALL"),i,warm,Light::Day).is_some());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("WALL"),i,green,Light::Day).is_some());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("WALL"),i,night,Light::Night).is_some());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("WALL"),i,cold,Light::Day).is_none());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("BRIDGE_NS_RAIL"),i,warm,Light::Day).is_none());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("FLOOR"),i,warm,Light::Day).is_none());
+            assert!(picket_backing(g,&PICKET_RECIPE,0,row,Some("WALL"),&[0;64],warm,Light::Day).is_none());
+            let mut wrong=PICKET_RECIPE;wrong[4]=6;
+            assert!(picket_backing(g,&wrong,0,row,Some("WALL"),i,warm,Light::Day).is_none());
+        }
     }
 }
