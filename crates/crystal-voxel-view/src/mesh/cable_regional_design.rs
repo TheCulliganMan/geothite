@@ -9,7 +9,7 @@ const PEARL: Paint = [0.84, 0.76, 0.58];
 const METAL: Paint = [0.26, 0.35, 0.49];
 const BRONZE: Paint = [0.70, 0.46, 0.20];
 const BLUE: Paint = [0.115, 0.23, 0.42];
-const GLASS: Paint = [0.13, 0.37, 0.46];
+
 const SCREEN: Paint = [0.12, 0.43, 0.45];
 const WHITE: Paint = [0.88, 0.86, 0.68];
 
@@ -55,92 +55,63 @@ pub(super) fn partition(
     accent: Paint,
     short: bool,
 ) {
-    // All normalized points stay inside the original 16x48/64 footprint.
-    // A wide, low plinth communicates the blocked edge; slender insulated
-    // metal wall rises from inside it instead of a thick rectangular block.
-    let [w, e, n, s] = bounds;
-    let d = if short { 48. } else { 64. };
-    let mut h = Volume {
-        out,
-        origin: [w, n],
-        scale: [(e - w) / 16., unit, (s - n) / d],
-    };
-    h.box_([0.55, 15.45, 0., 0.8, 0.4, d - 0.4], DARK);
-    h.box_([1.2, 14.8, 0.8, 1.45, 0.65, d - 0.65], METAL);
-    for side in [-1., 1.] {
-        let x = 8. + side * 3.0;
-        let q = [
-            [8. + side * 6.1, 1.45, 0.8],
-            [8. + side * 6.1, 1.45, d - 0.8],
-            [x, 2.7, d - 0.8],
-            [x, 2.7, 0.8],
-        ];
-        h.face(
-            if side < 0. {
-                q
-            } else {
-                [q[3], q[2], q[1], q[0]]
-            },
-            PEARL,
-        );
+    // Exact native 16x48/64 blocked partition source. The 005bc actual
+    // lobby showed long pale hospital dividers unlike dark blue native
+    // clinic bays. Preserve the owner and shoe, expose insulated modules
+    // and a slimmer, lower blue shell.
+    let [w,e,n,s]=bounds;
+    let d=if short {48.}else{64.};
+    let mut h=Volume{out,origin:[w,n],scale:[(e-w)/16.,unit,(s-n)/d]};
+    let navy=[0.09,0.17,0.31];
+    let oxide=[0.20,0.31,0.48];
+    let rim=[0.42,0.53,0.68];
+    let window=[0.12,0.30,0.42];
+    let reflected=[0.32,0.61,0.70];
+    h.box_([0.55,15.45,0.,0.65,0.4,d-0.4],DARK);
+    h.box_([1.35,14.65,0.65,1.15,0.7,d-0.7],oxide);
+    for side in [-1.,1.] {
+        let q=[[8.+side*5.9,1.15,0.8],[8.+side*5.9,1.15,d-0.8],[8.+side*2.6,2.05,d-0.8],[8.+side*2.6,2.05,0.8]];
+        h.face(if side<0.{q}else{[q[3],q[2],q[1],q[0]]},METAL);
     }
-    h.box_([5., 11., 1.45, 10.2, 1.0, d - 1.0], BLUE);
-    // Brass shoe rail and blue-steel uprights read like the original
-    // colorful network bays, rather than blank hospital partitions.
-    for x in [4.56,11.21] {
-        h.box_([x,x+0.23,1.90,2.37,1.15,d-1.15],BRONZE);
-        h.box_([x,x+0.23,9.22,9.55,1.15,d-1.15],BRONZE);
+    h.box_([5.18,10.82,1.15,9.0,1.0,d-1.0],navy);
+    for x in [4.95,10.82]{
+        h.box_([x,x+0.23,1.9,2.26,1.05,d-1.05],BRONZE);
+        h.box_([x,x+0.23,8.45,8.82,1.05,d-1.05],rim);
     }
-    // Slightly raised insulated panel runs, with a complete clear upper
-    // band of framed smoked glass. Panels differ by actual service colors.
-    let n = (d / 16.) as usize;
-    for i in 0..n {
-        let a = 0.8 + (d - 1.6) * i as f32 / n as f32;
-        let b = 0.8 + (d - 1.6) * (i + 1) as f32 / n as f32;
-        for x in [4.75, 11.0] {
-            h.box_([x, x + 0.25, 2.75, 9.55, a + 0.55, b - 0.45], DARK);
+    let count=(d/16.)as usize;
+    for i in 0..count{
+        let a=0.6+(d-1.2)*i as f32/count as f32;
+        let b=0.6+(d-1.2)*(i+1)as f32/count as f32;
+        // Actual dark glazed panels recessed in blue steel. Small
+        // service-specific accent bars distinguish each pod.
+        for (outer,inner,face) in [(4.95,5.18,4.82),(10.82,11.12,11.12)] {
+            h.box_([outer,inner,2.62,8.16,a+0.55,b-0.50],oxide);
+            h.box_([face,face+0.13,3.18,7.67,a+1.12,b-1.08],navy);
+            h.box_([face,face+0.15,6.95,7.35,a+1.65,b-1.65],accent);
+            for v in [0.,1.,2.] {
+                let z=a+2.0+v*1.65;
+                h.box_([face,face+0.16,3.68,4.05,z,z+1.08],rim);
+            }
         }
-        for x in [4.58, 11.25] {
-            h.box_([x, x + 0.17, 3.15, 9.2, a + 0.95, b - 0.80], PEARL);
-            h.box_([x, x + 0.17, 8.15, 8.73, a + 1.2, b - 1.05], accent);
+        h.box_([5.25,10.75,9.0,9.28,a+0.35,b-0.35],DARK);
+        h.box_([6.2,9.8,9.28,12.6,a+0.7,b-0.7],window);
+        for (x,offset) in [(6.19,-0.015),(9.81,0.015)] {
+            let q=[[x+offset,9.55,a+1.2],[x+offset,9.55,a+2.0],[x+offset,12.18,b-2.25],[x+offset,12.18,b-3.05]];
+            h.face(if offset<0.{q}else{[q[3],q[2],q[1],q[0]]},reflected);
         }
-        h.box_([5.4, 10.6, 10.2, 10.55, a + 0.2, b - 0.2], DARK);
-        h.box_([5.4, 10.6, 14.06, 14.45, a + 0.2, b - 0.2], DARK);
-        // Real bevel on both glass edges, reflection band within metal.
-        h.box_([6.15, 9.85, 10.55, 14.06, a + 0.65, b - 0.65], GLASS);
-        for (x, offset) in [(6.13, -0.015), (9.85, 0.015)] {
-            let q = [
-                [x + offset, 10.75, a + 1.1],
-                [x + offset, 10.75, a + 2.1],
-                [x + offset, 13.65, b - 2.4],
-                [x + offset, 13.65, b - 3.4],
-            ];
-            h.face(
-                if offset < 0. {
-                    q
-                } else {
-                    [q[3], q[2], q[1], q[0]]
-                },
-                [0.45, 0.62, 0.66],
-            );
-        }
-        for z in [a, b - 0.6] {
-            h.box_([5.10, 10.90, 2.5, 14.7, z, z + 0.6], METAL);
+        for z in [a,b-0.55]{
+            h.box_([5.04,10.96,2.4,13.15,z,z+0.55],METAL);
         }
     }
-    h.box_([4.45, 11.55, 9.75, 10.27, 0.8, d - 0.8], METAL);
-    h.box_([4.25, 11.75, 14.45, 15.1, 0.55, d - 0.55], METAL);
-    h.box_([4.8, 11.2, 15.1, 15.68, 0.75, d - 0.75], PEARL);
-    h.box_([5.15,10.85,15.68,15.87,1.10,d-1.10], BRONZE);
-    for z in [0.7, d - 1.2] {
-        h.box_([4.3, 11.7, 1.6, 15.12, z, z + 0.5], METAL);
-        // Endplates face the player aisle, show purposeful service badge
-        // and a stainless ventilation strip rather than an empty slab.
-        h.box_([5.1, 10.9, 3.1, 9.4, z - 0.08, z + 0.58], DARK);
-        h.box_([5.5, 10.5, 7.3, 9.0, z - 0.10, z + 0.60], accent);
-        for y in [3.8, 4.7, 5.6] {
-            h.box_([6.0, 10.0, y, y + 0.22, z - 0.13, z + 0.63], PEARL);
-        }
+    h.box_([4.7,11.3,8.83,9.22,0.8,d-0.8],oxide);
+    h.box_([4.72,11.28,12.6,13.16,0.55,d-0.55],oxide);
+    h.box_([5.15,10.85,13.16,13.55,0.72,d-0.72],rim);
+    h.box_([5.5,10.5,13.55,13.74,1.0,d-1.0],BRONZE);
+    for z in [0.7,d-1.2] {
+        h.box_([4.65,11.35,1.2,13.2,z,z+0.5],oxide);
+        h.box_([5.3,10.7,2.75,8.5,z-0.08,z+0.58],DARK);
+        h.box_([5.65,10.35,6.65,8.0,z-0.10,z+0.60],accent);
+        for y in [3.25,4.10,4.95]{h.box_([6.05,9.95,y,y+0.20,z-0.13,z+0.63],rim);}
     }
 }
 pub(super) fn console(out: &mut SurfaceMeshData, bounds: [f32; 4], unit: f32, accent: Paint) {
@@ -233,6 +204,17 @@ pub(super) fn console(out: &mut SurfaceMeshData, bounds: [f32; 4], unit: f32, ac
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_partition_is_dark_blue_low_and_preserves_exact_envelope(){
+        for short in [false,true]{
+            let d=if short {48.}else{64.};
+            let mut mesh=SurfaceMeshData::default();
+            partition(&mut mesh,[0.,16.,0.,d],1.,[0.68,0.08,0.10],short);
+            assert!(mesh.positions.iter().all(|v|v.iter().all(|n|n.is_finite())&&(0.0..=16.).contains(&v[0])&&(0.0..=13.75).contains(&v[1])&&(0.0..=d).contains(&v[2])));
+            assert!(mesh.positions.iter().any(|v|v[1]>13.6));
+            assert!(mesh.positions.iter().any(|v|v[0]<1.0&&v[1]<0.7)); // original blocked shoe
+        }
+    }
     #[test]
     fn registered_glaze_keeps_true_floor_height_and_source_phase() {
         let mut mesh=SurfaceMeshData::default();
