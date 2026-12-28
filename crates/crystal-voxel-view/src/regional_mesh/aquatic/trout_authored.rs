@@ -96,6 +96,41 @@ mod tests {
     }
 
     #[test]
+    fn torrout_mature_deep_keel_lateral_orbits_and_rooted_anal_fin() {
+        let parts:Vec<_>=FAMILY.parts.iter().filter(|p|p.species=="torrout").collect();
+        let body=parts.iter().find(|p|p.name=="continuous deep trout body").unwrap();
+        assert!(body.positions.iter().any(|p|p[1]<14.));
+        assert!(body.positions.iter().zip(&body.pigments).filter(|(p,w)|p[1]<28. && w[1]>0.5).count()>120);
+        let fin=parts.iter().find(|p|p.name=="rear anal fin").unwrap();
+        // Ray parity against the actual closed body, not a fin AABB.
+        let inside=|v:[f32;3]| {
+            let q=Vec3::from_array(v); let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hit=0;
+            for t in body.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(body.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5 {hit+=1;}
+            }
+            hit%2==1
+        };
+        assert!(fin.positions.iter().filter(|&&p|inside(p)).count()>45);
+        let mut m=Model::new([[255;3],[198,156,90],[66,115,58],[0;3]],Gaze::for_species("torrout"));
+        assert!(super::super::sculpt(&mut m,"torrout"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,50.);
+        assert_eq!(m.eyes[0].radius,9.);
+        let eyes:Vec<_>=m.mesh.positions.iter().zip(&m.owners).filter(|(_,o)|**o>=EYES).map(|(p,_)|p).collect();
+        assert!(eyes.iter().all(|p|p[2]<66.));
+        assert!(eyes.iter().any(|p|p[0]>=29.)&&eyes.iter().any(|p|p[0]<= -29.));
+        assert_eq!(m.tail,Some([Vec3::new(13.,52.,-20.),Vec3::new(49.,75.,-52.)]));
+        assert_eq!(m.hinges[crate::regional_species::JAW],Some(Vec3::new(0.,35.,45.)));
+        m.finish();
+        assert_eq!(m.mesh.positions.len(),15958);
+    }
+
+    #[test]
     fn authored_trout_deep_body_adipose_curved_fork_and_gill_keep_native_swim_skin() {
         for species in ["rillbow", "torrout"] {
             let parts: Vec<_> = FAMILY

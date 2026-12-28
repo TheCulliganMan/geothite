@@ -435,11 +435,40 @@ fn trout(m: &mut Model, adult: bool) {
     // Keep both evolved/native eye tracks, jaw and fin hinges unchanged.
     // Only the juvenile's visible optics and short upper snout differ.
     if adult {
-        eyes(m, [50,54],19,10);
+        // Mature trout's lateral eyes remain live, but seat their
+        // narrow lenses against the real recessed cheek and preserve
+        // the original 58-unit head+eye envelope.
+        use bevy::prelude::Quat;
+        let first=m.mesh.positions.len();
+        let (lid,_)=m.eye_joints(HEAD,50,9);
+        m.pair(lid,DARK,[19,50,54],[10,11,9]);
+        let dark=m.pigment(DARK);
+        let pale=m.pigment(WHITE);
+        for i in first..m.mesh.positions.len() {
+            let p=Vec3::from_array(m.mesh.positions[i]);
+            let glint=((p.y-50.)/5.).clamp(0.,1.)*((p.z-55.)/5.).clamp(0.,1.);
+            m.mesh.colors[i]=dark.lerp(pale,0.24+0.76*glint).extend(1.).to_array();
+        }
+        m.eyes(HEAD,[0,50,62],19,9);
+        let scale=Vec3::new(0.82,0.79,0.44);
+        for side in [-1.,1.] {
+            let old=Vec3::new(side*19.,50.,54.);
+            let yaw=Quat::from_rotation_y(side*64_f32.to_radians());
+            let outer=m.mesh.positions[first..].iter().filter(|p|p[0]*side>0.)
+                .map(|&p|(yaw*((Vec3::from_array(p)-old)*scale)).x*side)
+                .fold(f32::NEG_INFINITY,f32::max);
+            let center=Vec3::new(side*(29.-outer),50.,56.5);
+            for i in first..m.mesh.positions.len() {
+                let p=Vec3::from_array(m.mesh.positions[i]);
+                if p.x*side<=0. {continue;}
+                m.mesh.positions[i]=(center+yaw*((p-old)*scale)).to_array();
+                m.mesh.normals[i]=(yaw*(Vec3::from_array(m.mesh.normals[i])/scale)).normalize().to_array();
+            }
+        }
     } else {
         rillbow_eyes(m);
     }
-    mouth(m, LIGHT, [35, 66], if adult { 20 } else { 16 }, 21, if adult { -4 } else { 1 });
+    mouth(m, if adult { WHITE } else { LIGHT }, [35, 66], if adult { 20 } else { 16 }, 21, if adult { -4 } else { 1 });
     m.pair(HEAD, DARK, [8, 44, 61], [2, 2, 3]);
     for (side, joint) in FINS {
         m.hinge(joint, [side * 20, 39, 13]);
