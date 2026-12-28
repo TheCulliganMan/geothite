@@ -1,0 +1,490 @@
+{
+  "MnDuluthUnionHall1F": [
+    {
+      "at": [
+        16,
+        2
+      ],
+      "source": "qi_desk_0_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_shiftDesk_0",
+      "group": "shiftDesk"
+    },
+    {
+      "at": [
+        17,
+        2
+      ],
+      "source": "qi_desk_1_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_shiftDesk_1",
+      "group": "shiftDesk"
+    },
+    {
+      "at": [
+        16,
+        3
+      ],
+      "source": "qi_desk_0_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_shiftDesk_2",
+      "group": "shiftDesk"
+    },
+    {
+      "at": [
+        17,
+        3
+      ],
+      "source": "qi_desk_1_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_shiftDesk_3",
+      "group": "shiftDesk"
+    },
+    {
+      "at": [
+        20,
+        2
+      ],
+      "source": "capitalFilesL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_dispatchCabinet_0",
+      "group": "dispatchCabinet"
+    },
+    {
+      "at": [
+        21,
+        2
+      ],
+      "source": "capitalFilesR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_dispatchCabinet_1",
+      "group": "dispatchCabinet"
+    },
+    {
+      "at": [
+        20,
+        3
+      ],
+      "source": "capitalManuscriptsL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_dispatchCabinet_2",
+      "group": "dispatchCabinet"
+    },
+    {
+      "at": [
+        21,
+        3
+      ],
+      "source": "capitalManuscriptsR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_dispatchCabinet_3",
+      "group": "dispatchCabinet"
+    },
+    {
+      "at": [
+        22,
+        2
+      ],
+      "source": "capitalTitlesL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_registerCabinet_0",
+      "group": "registerCabinet"
+    },
+    {
+      "at": [
+        23,
+        2
+      ],
+      "source": "capitalTitlesR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_registerCabinet_1",
+      "group": "registerCabinet"
+    },
+    {
+      "at": [
+        22,
+        3
+      ],
+      "source": "capitalBinders",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_registerCabinet_2",
+      "group": "registerCabinet"
+    },
+    {
+      "at": [
+        23,
+        3
+      ],
+      "source": "capitalDrawer",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_registerCabinet_3",
+      "group": "registerCabinet"
+    },
+    {
+      "at": [
+        18,
+        6
+      ],
+      "source": "qi_meeting_0_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_0",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        19,
+        6
+      ],
+      "source": "qi_meeting_1_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_1",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        20,
+        6
+      ],
+      "source": "qi_meeting_2_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_2",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        21,
+        6
+      ],
+      "source": "qi_meeting_3_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_3",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        18,
+        7
+      ],
+      "source": "qi_meeting_0_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_4",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        19,
+        7
+      ],
+      "source": "qi_meeting_1_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_5",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        20,
+        7
+      ],
+      "source": "qi_meeting_2_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_6",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        21,
+        7
+      ],
+      "source": "qi_meeting_3_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_meeting_7",
+      "group": "meeting"
+    },
+    {
+      "at": [
+        22,
+        6
+      ],
+      "source": "qi_couch_0_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_waiting_0",
+      "group": "waiting"
+    },
+    {
+      "at": [
+        23,
+        6
+      ],
+      "source": "qi_couch_1_0",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_waiting_1",
+      "group": "waiting"
+    },
+    {
+      "at": [
+        22,
+        7
+      ],
+      "source": "qi_couch_0_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_waiting_2",
+      "group": "waiting"
+    },
+    {
+      "at": [
+        23,
+        7
+      ],
+      "source": "qi_couch_1_1",
+      "palette": "qiCivic",
+      "block": 10,
+      "finish": "union_craft_waiting_3",
+      "group": "waiting"
+    }
+  ],
+  "MnDuluthUnionHall2F": [
+    {
+      "at": [
+        2,
+        12
+      ],
+      "source": "capitalFilesL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewFiles_0",
+      "group": "crewFiles"
+    },
+    {
+      "at": [
+        3,
+        12
+      ],
+      "source": "capitalFilesR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewFiles_1",
+      "group": "crewFiles"
+    },
+    {
+      "at": [
+        2,
+        13
+      ],
+      "source": "capitalManuscriptsL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewFiles_2",
+      "group": "crewFiles"
+    },
+    {
+      "at": [
+        3,
+        13
+      ],
+      "source": "capitalManuscriptsR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewFiles_3",
+      "group": "crewFiles"
+    },
+    {
+      "at": [
+        4,
+        12
+      ],
+      "source": "capitalTitlesL",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewVolumes_0",
+      "group": "crewVolumes"
+    },
+    {
+      "at": [
+        5,
+        12
+      ],
+      "source": "capitalTitlesR",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewVolumes_1",
+      "group": "crewVolumes"
+    },
+    {
+      "at": [
+        4,
+        13
+      ],
+      "source": "capitalBinders",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewVolumes_2",
+      "group": "crewVolumes"
+    },
+    {
+      "at": [
+        5,
+        13
+      ],
+      "source": "capitalDrawer",
+      "palette": "capitalOak",
+      "block": 10,
+      "finish": "union_craft_crewVolumes_3",
+      "group": "crewVolumes"
+    },
+    {
+      "at": [
+        10,
+        12
+      ],
+      "source": "deskVolumes",
+      "palette": "capitolWalnut",
+      "block": 10,
+      "finish": "union_craft_logShelf_0",
+      "group": "logShelf"
+    },
+    {
+      "at": [
+        11,
+        12
+      ],
+      "source": "deskBoxes",
+      "palette": "capitolWalnut",
+      "block": 10,
+      "finish": "union_craft_logShelf_1",
+      "group": "logShelf"
+    },
+    {
+      "at": [
+        10,
+        13
+      ],
+      "source": "deskVolumes",
+      "palette": "capitolWalnut",
+      "block": 10,
+      "finish": "union_craft_logShelf_2",
+      "group": "logShelf"
+    },
+    {
+      "at": [
+        11,
+        13
+      ],
+      "source": "deskBoxes",
+      "palette": "capitolWalnut",
+      "block": 10,
+      "finish": "union_craft_logShelf_3",
+      "group": "logShelf"
+    },
+    {
+      "at": [
+        6,
+        14
+      ],
+      "source": "qi_meeting_0_0",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_0",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        7,
+        14
+      ],
+      "source": "qi_meeting_1_0",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_1",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        8,
+        14
+      ],
+      "source": "qi_meeting_2_0",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_2",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        9,
+        14
+      ],
+      "source": "qi_meeting_3_0",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_3",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        6,
+        15
+      ],
+      "source": "qi_meeting_0_1",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_4",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        7,
+        15
+      ],
+      "source": "qi_meeting_1_1",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_5",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        8,
+        15
+      ],
+      "source": "qi_meeting_2_1",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_6",
+      "group": "logTable"
+    },
+    {
+      "at": [
+        9,
+        15
+      ],
+      "source": "qi_meeting_3_1",
+      "palette": "qiStudy",
+      "block": 10,
+      "finish": "union_craft_logTable_7",
+      "group": "logTable"
+    }
+  ]
+}

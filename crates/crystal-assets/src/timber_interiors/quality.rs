@@ -62,5 +62,6 @@ pub(super) fn project(
     }
     let mut room = Interior { sheet: None, cells };
     super::mankato_campus_craft::apply(art, map, bank, width, blocks, &mut room)?;
+    super::union_hall_craft::apply(art, map, bank, width, blocks, &mut room)?;
     Ok(Some(room))
 }

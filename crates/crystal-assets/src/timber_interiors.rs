@@ -36,6 +36,7 @@ mod service;
 mod saint_paul;
 pub(crate) mod st_cloud;
 mod stoneworks_craft;
+mod union_hall_craft;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
 pub use landmark_rooms::has_landmark_plan;
@@ -276,6 +277,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-interior-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-campus-library/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-mankato-campus-craft/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-union-hall-craft/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-field-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),
