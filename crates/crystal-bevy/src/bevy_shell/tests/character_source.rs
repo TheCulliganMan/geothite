@@ -1,5 +1,85 @@
 #[cfg(feature = "voxel-view")]
 #[test]
+fn overview_and_padded_classic_scans_never_compact_each_others_slots() {
+    // Native Mankato overview is precisely 48x36 metatiles. The LCD still
+    // extends beyond its north/west map edges with the ordinary 48-cell halo.
+    for (start, size) in [(IVec2::new(38,27),UVec2::new(192,144)),
+        (IVec2::new(-8,-7),UVec2::new(40,32)),
+        (IVec2::new(180,130),UVec2::new(192,144))] {
+        let classic=classic_scan_window(start);
+        let visual=VisualWorldWindow {origin: IVec2::ZERO,size};
+        let union=union_scan_windows(visual,classic);
+        let end=union.origin+union.size.as_ivec2();
+        let (mut lcd_count,mut atlas_count)=(0usize,0usize);
+        for y in union.origin.y..end.y {for x in union.origin.x..end.x {
+            let point=IVec2::new(x,y);
+            if inside_scan_window(classic,point){
+                let local=point-classic.origin;
+                assert_eq!(lcd_count,local.y as usize*classic.size.x as usize+local.x as usize);
+                lcd_count+=1;
+            }
+            if inside_scan_window(visual,point){
+                assert_eq!(atlas_count,y as usize*visual.size.x as usize+x as usize);
+                atlas_count+=1;
+            }
+        }}
+        assert_eq!(lcd_count,classic.size.x as usize*classic.size.y as usize);
+        assert_eq!(atlas_count,visual.size.x as usize*visual.size.y as usize);
+    }
+}
+
+#[cfg(all(feature = "voxel-view", feature = "location-tester"))]
+#[test]
+#[ignore = "requires an external production content pack"]
+fn mankato_full_native_guide_keeps_every_lcd_building_slot_and_exact_map_atlas() {
+    let path=PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").unwrap());
+    let mut normal_lcd=None;
+    for overview in [false,true] {
+        let root=AssetRoot::new(path.parent().unwrap());
+        let loaded=crystal_assets::read_loaded_verified_compiled_game_pack(&path).unwrap();
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,loaded).unwrap();
+        let spawn_identifier=runtime.title_new_game_spawn_identifier().unwrap();
+        let source=runtime.data().maps.get("MnMankato").unwrap();
+        let expected=UVec2::new(u32::from(source.attributes.width)*4,u32::from(source.attributes.height)*4);
+        let mut shell=initialize_bevy_runtime_shell(root,runtime,BevyShellStart::NewGameAtRuntimeTile{
+            spawn_identifier,map_name:"MnMankato".into(),tile_x:24,tile_y:18,
+        },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),..Default::default()}).unwrap();
+        shell.render_test_guide_overview=overview;
+        let before=shell.shell.snapshot().unwrap().state_checksum;
+        let mut app=App::new();app.insert_resource(shell)
+            .init_resource::<RenderedViewport>().init_resource::<RenderedTilesetArt>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<crystal_render_api::VisualWorldFrame>()
+            .init_resource::<crystal_render_api::VisualTileAnimationFrame>()
+            .insert_resource(crystal_voxel_view::VoxelViewSettings{enabled:true,..Default::default()})
+            .add_systems(Update,(render_playfield,sync_visible_player_sprite,publish_visual_world_frame).chain());
+        for _ in 0..3 {app.update();}
+        let render=app.world().resource::<RenderedViewport>();
+        assert_eq!(render.transition_tiles.len(),CLASSIC_SCROLL_TILES_X as usize*CLASSIC_SCROLL_TILES_Y as usize);
+        assert!(render.map_texture.is_some() && render.map_priority_texture.is_some());
+        let lcd=render.transition_tiles.iter().map(|t|(t.indices,t.palette,t.priority_from_row)).collect::<Vec<_>>();
+        if !overview {normal_lcd=Some(lcd);} else {
+            // Same source and same center: compare the complete visible active
+            // world LCD region, including all authentic building art. The
+            // extra off-map halo may see different distant connected sources.
+            let normal=normal_lcd.as_ref().unwrap();
+            for y in 0..VIEWPORT_TILES_Y as usize {for x in 0..VIEWPORT_TILES_X as usize{
+                let i=(y+CLASSIC_SCROLL_HALO_TILES as usize)*CLASSIC_SCROLL_TILES_X as usize+x+CLASSIC_SCROLL_HALO_TILES as usize;
+                assert_eq!(lcd[i],normal[i],"visible native plot slot {x},{y}");
+            }}
+        }
+        let frame=app.world().resource::<crystal_render_api::VisualWorldFrame>();
+        assert!(frame.active); assert!(frame.validate().is_ok());
+        if overview {assert_eq!(frame.grid_origin,IVec2::ZERO);assert_eq!(frame.grid_size,expected);
+            assert_eq!(frame.tiles.len(),expected.x as usize*expected.y as usize);
+            for (i,tile) in frame.tiles.iter().enumerate(){assert_eq!((tile.column,tile.row),(i as u32%expected.x,i as u32/expected.x));}
+        }
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum,before);
+    }
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
 fn retained_visual_windows_keep_whole_source_blocks_without_resizing_between_phases() {
     let base=visual_world_grid_window(true,IVec2::ZERO).size;
     for y in -19..=19 {for x in -19..=19 {
