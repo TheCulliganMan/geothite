@@ -2848,6 +2848,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     if authored_enabled && images.is_some() {
         northstar_room_relief::finish_scene(&mut mesh, frame, &geometry);
+        lower_geology::append(&mut mesh,frame,&geometry);
     }
     if let Some(deferred) = deferred_groves {
         deferred.terrace_datum=frame.terrace_datum.clone();
