@@ -505,9 +505,9 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             "UNION RADIO",
             [
                 "THE STUDIO LAMP IS ON.",
-                "BACK IN THE B3 VAULT,",
-                "LOOK FOR THE B4 STAIRS",
-                "ON THE NORTH WALL.",
+                "B2 NORTH-CENTER STAIR",
+                "TO B3 VAULT. USE THE",
+                "NORTH B4 STUDIO STAIR.",
             ],
         );
     }
@@ -517,10 +517,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE BREAKER",
             [
-                "ROOK'S GONE. CHECK THE",
-                "SWITCH HE WAS GUARDING",
-                "ON B2. THE LAMP SAYS",
-                "STUDIO LIFT.",
+                "ROOK'S GONE. STAND",
+                "WHERE HE STOOD IN B2.",
+                "FACE NORTH AT BREAKER.",
+                "PRESS A AND ANSWER YES.",
             ],
         );
     }
@@ -530,10 +530,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE CREW PASS",
             [
-                "THE PASS FROM THE VAULT",
-                "IS STAMPED B1, LIFT C.",
-                "THE POWER SWITCH IS ON",
-                "THE EAST SIDE OF B2.",
+                "THE PASS OPENS B1'S",
+                "SOUTHEAST RED SHUTTER.",
+                "LIFT C TO EAST B2.",
+                "BATTLE ROOK BY BREAKER.",
             ],
         );
     }

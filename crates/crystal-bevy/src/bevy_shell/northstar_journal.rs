@@ -2156,6 +2156,25 @@ mod tests {
     }
 
     #[test]
+    fn radio_field_notes_follow_real_exchange_lift_breaker_and_vault() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from(["EVENT_MN_LIGHTHOUSE_SIGNAL".into()]);
+        for (receipt, heading, phrase) in [
+            ("RADIO_ICE_PASS", "THE CREW PASS", "SOUTHEAST RED SHUTTER. LIFT C TO EAST B2. BATTLE ROOK"),
+            ("RADIO_ICE_ROOK", "THE BREAKER", "FACE NORTH AT BREAKER. PRESS A AND ANSWER YES."),
+            ("RADIO_ICE_POWER", "UNION RADIO", "B2 NORTH-CENTER STAIR TO B3 VAULT. USE THE NORTH B4 STUDIO STAIR."),
+            ("RADIO_ICE_GUARD", "THE WEST STAIRS", "DAX IS OUT OF THE WAY."),
+        ] {
+            flags.insert(format!("EVENT_MN_{receipt}"));
+            let page = field_notes(&flags, &badges, &pack);
+            native(&page);
+            assert_eq!(page.heading, heading);
+            assert!(page.body.join(" ").contains(phrase), "{page:?}");
+        }
+    }
+
+    #[test]
     fn radio_field_notes_follow_real_uplink_pilot_and_gale_receipts() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);
