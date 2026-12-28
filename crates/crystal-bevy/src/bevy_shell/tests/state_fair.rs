@@ -693,8 +693,8 @@ fn fair_admission_checked_lanes_charge_exactly_once_and_honor_legacy_guest() {
         }
         read_question(c);
     };
-    for lane in 0..2 {
-        let mut c = super::super::interior_life::fixture_at_tile(&root, &r, "MnStPaul", (28 + lane, 2));
+    for lane in 0u16..2 {
+        let mut c = super::super::interior_life::fixture_at_tile(&root, &r, "MnStPaul", (i16::try_from(28 + lane).expect("gate coordinate"), 2));
         c.shell.shell.session_mut().state_mut().money = 99;
         offer(&mut c);
         press(&mut c, GameButton::B);

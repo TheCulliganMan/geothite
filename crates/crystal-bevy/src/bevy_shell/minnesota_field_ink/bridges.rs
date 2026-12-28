@@ -186,7 +186,7 @@ impl Brush<'_> {
     fn gallery(&mut self,snow:bool) {
         // Timber floor in reflected red light with sunlit open ends.
         for u in 0..128 {
-            for v in 16..80 {
+            for v in 16i32..80 {
                 let sun = u.min(127 - u) < 9 || (v >= 56 && (u + v / 2) % 32 < 17);
                 let grain = (v + 3 * u + u / 8 * 29) % 41;
                 let ink = match (u % 8, grain, sun) {
@@ -331,7 +331,7 @@ impl Brush<'_> {
         }
         // The river surface stays animated below the deck. Carry the brick
         // and limestone walks over the clipped span in the Foot layer only.
-        for v in 16..80 {
+        for v in 16i32..80 {
             for u in 0..64 {
                 let ink = match v {
                     32..=63 => {
