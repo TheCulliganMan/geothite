@@ -1091,7 +1091,22 @@ pub(super) fn modeled_tree_ground(
     {
         return None;
     }
-    grove_ground_sample(cells, shapes, geometry, placement)
+    grove_ground_sample(cells, shapes, geometry, placement).or_else(|| {
+        // Route 2's full two-tree private canopy is restored to Johto's
+        // known 2x4 geometry. Its actual lawn is the Kanto bank, unlike
+        // all other restored private crowns. Admit only an authenticated
+        // flat local lawn sample; keep the trunk support at the original
+        // plot datum. Never borrow a path, water, tree or other map family.
+        if map != "MnR02C00R00" || placement.width!=2 || placement.height!=4
+            || cells[placement.row*geometry.width+placement.column].source.metatile_id!=5
+        {return None;}
+        cells.iter().zip(shapes).enumerate().filter(|(_, (tile,shape))|{
+            matches!(shape,CellShape::Flat|CellShape::PlaneAt{height:0.})
+              && matches!(tile.source.tileset_id.as_ref(),"kanto"|"mn_prairie_kanto")
+              && ground_material(&tile.source)==Some(GroundMaterial::Lawn)
+        }).min_by_key(|(i,_)|i.div_euclid(geometry.width).abs_diff(placement.row)+
+            (i%geometry.width).abs_diff(placement.column)).map(|(i,_)|i)
+    })
 }
 
 fn grove_ground_sample(
@@ -5431,6 +5446,34 @@ mod tests {
             ));
         }
     }
+    #[test]
+    fn route2_restored_private_crown_uses_only_local_level_kanto_lawn() {
+        let mut sources=Vec::new();
+        for y in 0..4 {for x in 0..6 {
+            let src=if x<4{
+                source_with_tile(5,x,y,match y{0=>0x1e,3=>0x3e,_=>0x2e}+u16::from(x%2))
+            }else{
+                let mut t=source_with_tile(0x0a,x-4,y,0x2c);
+                t.tileset_id="kanto".into();t
+            };
+            sources.push(src);
+        }}
+        let mut f=frame(6,4,sources);f.map_id="MnR02C00R00".into();
+        let g=geometry(&f);
+        let cells=f.tiles.iter().collect::<Vec<_>>();
+        let shapes=cells.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
+        let plots=tree_placements(&f.map_id,&cells,&g);
+        assert_eq!(plots.len(),2);
+        for plot in plots {
+            let donor=modeled_tree_ground(&f.map_id,&cells,&shapes,&g,plot).unwrap();
+            assert_eq!(cells[donor].source.tileset_id.as_ref(),"kanto");
+            assert_eq!(cells[donor].source.tile_index,0x2c);
+            assert!(modeled_tree_ground("MnR01C00R00",&cells,&shapes,&g,plot).is_none());
+            let mut wrong=shapes.clone();for i in 0..wrong.len(){if i%6>=4{wrong[i]=CellShape::Water;}}
+            assert!(modeled_tree_ground(&f.map_id,&cells,&wrong,&g,plot).is_none());
+        }
+    }
+
     #[test]
     fn staples_corner_crown_keeps_three_quadrants_of_open_lawn() {
         let mut sources = Vec::new();
