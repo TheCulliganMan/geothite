@@ -307,7 +307,7 @@ fn installed_kettle_waterfall_current_remains_native_in_green_and_snow() {
     use crystal_runtime::RuntimeRtcSample;
     use crate::bevy_shell::{
         BevyRuntimeShell,NativeRtcSource,mark_runtime_snapshot_dirty,
-        publish_visual_world_frame,render_playfield,
+        publish_visual_world_frame,render_playfield,visible_field_dialogue_is_fully_revealed,
     };
     let falls=Falls{map:"MnDevilsKettle",route:&[(7,10),(8,10)],summit_y:5};
     let assets=badge_trails::load();
@@ -328,6 +328,28 @@ fn installed_kettle_waterfall_current_remains_native_in_green_and_snow() {
     let tap=super::super::press_key_for_runtime_hotkey_app;
     let tile=|app:&App| {
         app.world().resource::<BevyRuntimeShell>().shell.session().overworld().player.tile
+    };
+    // The graphical owner has a real letter-by-letter printer.  Unlike the
+    // controller's fixed wait, a second A in the very next frame cannot
+    // acknowledge an unfinished notice. Advance actual frames, then press
+    // the physical key once for each fully revealed page.
+    let print_page=|app:&mut App| {
+        for _ in 0..512 {
+            app.update();
+            let shell=app.world().resource::<BevyRuntimeShell>();
+            assert_eq!(shell.last_error,None);
+            let snapshot=shell.shell.presentation_snapshot().expect("graphical field notice");
+            if visible_field_dialogue_is_fully_revealed(shell,&snapshot) {return;}
+        }
+        panic!("native field notice never finished printing");
+    };
+    let dismiss_notice=|app:&mut App| {
+        for _ in 0..8 {
+            if app.world().resource::<BevyRuntimeShell>().field_notice.is_none() {return;}
+            print_page(app);
+            tap(app,KeyCode::KeyZ);
+        }
+        assert!(app.world().resource::<BevyRuntimeShell>().field_notice.is_none(),"actual field notice cannot be dismissed");
     };
     let inspect=|app:&App,snow:bool,point:Point| {
         let world=app.world();
@@ -378,17 +400,31 @@ fn installed_kettle_waterfall_current_remains_native_in_green_and_snow() {
         tap(&mut app,KeyCode::KeyZ);
         if !harbor||!learned {
             let shell=app.world().resource::<BevyRuntimeShell>();
-            assert!(shell.field_notice.is_some());
+            let notice=shell.shell.presentation_snapshot().expect("actual refusal");
+            assert_eq!(shell.field_notice.as_deref(),Some(notice.presentation.asm_text_for_label(WATERFALL_DENIAL).expect("installed waterfall refusal")));
             assert!(shell.pending_contextual_field_move.is_none()&&shell.visible_waterfall_animation.is_none());
             assert!(!shell.flygon_field_actions.contains("waterfall"));
             inspect(&app,snow,(8,10));
-            tap(&mut app,KeyCode::KeyZ);
-            for _ in 0..32 {app.update();}
-            assert!(app.world().resource::<BevyRuntimeShell>().field_notice.is_none());
+            dismiss_notice(&mut app);
+            inspect(&app,snow,(8,10));
+            let shell=app.world().resource::<BevyRuntimeShell>();
+            assert!(shell.field_notice.is_none()&&shell.pending_contextual_field_move.is_none()&&shell.visible_waterfall_animation.is_none());
+            assert!(!shell.flygon_field_actions.contains("waterfall"));
+            assert_eq!(shell.shell.session().state().storage.party,before);
             continue;
         }
         assert_eq!(app.world().resource::<BevyRuntimeShell>().pending_contextual_field_move,Some(PartyFieldMove::Waterfall));
+        print_page(&mut app);
         tap(&mut app,KeyCode::KeyZ);
+        // Acceptance installs a second, explicit WATERFALL-used notice.
+        // field_waterfall::advance deliberately waits for its acknowledgment.
+        {
+            let shell=app.world().resource::<BevyRuntimeShell>();
+            assert!(shell.pending_contextual_field_move.is_none());
+            assert!(shell.visible_waterfall_animation.is_some()&&shell.field_notice.is_some());
+        }
+        assert_eq!(tile(&app),TilePosition::new(8,10));
+        dismiss_notice(&mut app);
         for _ in 0..384 {
             app.update();
             let shell=app.world().resource::<BevyRuntimeShell>();
@@ -403,7 +439,9 @@ fn installed_kettle_waterfall_current_remains_native_in_green_and_snow() {
         // Native direction input first faces the falls, then enters its
         // unassisted one-way current. No second HM call or state rewrite.
         tap(&mut app,KeyCode::ArrowDown);
+        for _ in 0..8 {app.update();}
         assert_eq!(tile(&app),TilePosition::new(8,5));
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().shell.session().overworld().player.facing,Direction::Down);
         tap(&mut app,KeyCode::ArrowDown);
         for _ in 0..192 {
             app.update();
