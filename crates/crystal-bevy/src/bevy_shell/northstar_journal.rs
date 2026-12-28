@@ -983,10 +983,10 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
         (
             "THE DRILL CORE",
             [
-                "REED LOST. IN THE DRILL",
-                "CORE GO TO THE NORTH",
-                "WALL. USE THE CONTROL TO",
-                "STOP THE DRIVE.",
+                "REED LOST. GO SOUTH",
+                "AROUND THE MACHINERY.",
+                "NORTH UP THE EAST AISLE.",
+                "DRILL MOTOR: NE CORNER.",
             ],
         )
     } else if flags.contains("EVENT_MN_DRILL_FEED_ISOLATED") {
@@ -2558,6 +2558,26 @@ mod tests {
             native(&page);
             assert!(page.body.join(" ").contains(expected));
         }
+    }
+
+    #[test]
+    fn mine_notes_follow_reeds_yielded_aisle_to_motor_and_finn() {
+        let mut flags = BTreeSet::from(["EVENT_MN_DRILL_FEED_ISOLATED".to_owned()]);
+        let before = super::mine(&flags);
+        native(&before);
+        assert!(before.body.join(" ").contains("GET PAST REED"));
+        flags.insert("EVENT_MN_REED_MINE_DEFEATED".to_owned());
+        let after = super::mine(&flags);
+        native(&after);
+        assert_eq!(after.heading, "THE DRILL CORE");
+        assert!(after.body.join(" ").contains("GO SOUTH AROUND THE MACHINERY"));
+        assert!(after.body.join(" ").contains("NORTH UP THE EAST AISLE"));
+        assert!(after.body.join(" ").contains("DRILL MOTOR: NE CORNER"));
+        flags.insert("EVENT_MN_DRILL_STOPPED".to_owned());
+        let done = super::mine(&flags);
+        native(&done);
+        assert_eq!(done.heading, "THE EMPTY CASE");
+        assert!(done.body.join(" ").contains("FINN HAS THE METER"));
     }
 
     #[test]
