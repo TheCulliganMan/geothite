@@ -428,21 +428,52 @@ fn uplink_dish(k:&mut Kit<'_>) {
         (0.6,15.9,UPLINK_LIT),(0.,15.9,UPLINK_LIT)]);
 }
 fn uplink_power(k:&mut Kit<'_>) {
-    k.block([0.6,15.4,0.,1.3,0.8,15.2],UPLINK_SHADOW);
-    k.block([0.95,15.05,1.3,12.7,1.2,14.8],UPLINK_BASE);
-    k.block([0.6,15.4,12.7,13.5,0.81,15.2],UPLINK_FRAME);
-    // Original violet warning inset, lightning bolt and pilots.
-    k.block([2.,14.,2.3,11.7,14.8,15.05],UPLINK_SHADOW);
-    k.block([2.7,13.3,5.0,11.2,15.05,15.2],[0.27,0.10,0.24]);
-    let p=|x,y|[x,y,15.26];
-    k.face([p(7.7,11.),p(6.4,8.05),p(9.15,8.05),p(11.0,11.)],UPLINK_LIT);
-    k.face([p(8.1,8.05),p(5.1,5.1),p(11.2,8.7),p(11.2,8.7)],UPLINK_LIT);
-    for i in 0..5 {
-        let x=3.1+2.1*i as f32;
-        k.block([x,x+0.65,2.8,4.55,15.05,15.25],UPLINK_FRAME);
+    // The original 2D high-voltage unit has an unmistakable violet warning
+    // plate, tapered edge and five lower contacts. Present the same physical
+    // face toward the overhead camera, rather than a huge opaque tan cap.
+    let violet=[0.22,0.09,0.21];let ink=[1.,0.90,0.73];
+    k.block([0.6,15.4,0.,1.05,0.8,15.2],UPLINK_SHADOW);
+    k.block([0.95,15.05,1.05,5.5,1.2,14.8],UPLINK_BASE);
+    // Front deck slopes toward the player; sealed casing is a bevelled
+    // shell with actual low rear hinge and two longitudinal side frames.
+    let y=|z:f32|10.9-0.385*z;
+    let v=|x:f32,z:f32,dy:f32|[x,y(z)+dy,z];
+    k.face([v(1.05,1.5,0.),v(1.05,14.65,0.),v(14.95,14.65,0.),v(14.95,1.5,0.)],UPLINK_FRAME);
+    for x in [1.05,14.95]{
+        let mut face=[[x,5.35,1.5],[x,5.35,14.65],v(x,14.65,0.),v(x,1.5,0.)];
+        if x>8.{face.reverse();}
+        k.face(face,UPLINK_BASE);
     }
-    k.block([2.0,3.5,11.75,12.15,14.86,15.12],UPLINK_RED);
-    k.block([12.8,13.8,11.75,12.15,14.86,15.12],UPLINK_CYAN);
+    k.block([1.05,14.95,5.35,10.25,1.5,1.75],UPLINK_BASE);
+    k.block([1.05,14.95,4.8,5.45,14.65,14.85],UPLINK_FRAME);
+    // Black recessed backing and source violet panel. Raised cream
+    // lightning zigzag is made of solid face strips, not atlas texture.
+    k.face([v(2.1,2.4,0.035),v(2.1,12.15,0.035),v(13.9,12.15,0.035),v(13.9,2.4,0.035)],UPLINK_SHADOW);
+    k.face([v(2.58,2.85,0.065),v(2.58,11.6,0.065),v(13.42,11.6,0.065),v(13.42,2.85,0.065)],violet);
+    let q=|x,z|v(x,z,0.095);
+    k.face([q(8.1,3.3),q(5.35,7.7),q(8.15,7.7),q(10.25,3.3)],ink);
+    k.face([q(7.07,7.1),q(5.65,11.0),q(11.1,6.2),q(8.1,6.2)],ink);
+    // Physical plate bordering, miniature steel fasteners and insulating
+    // copper contacts exactly along the lower source stripe.
+    for z in [2.05,12.35]{
+        k.face([v(1.85,z,0.05),v(1.85,z+0.18,0.05),v(14.15,z+0.18,0.05),v(14.15,z,0.05)],UPLINK_RIM);
+    }
+    for x in [1.82,13.98]{
+        k.face([v(x,2.15,0.06),v(x,12.5,0.06),v(x+0.17,12.5,0.06),v(x+0.17,2.15,0.06)],UPLINK_RIM);
+        for z in [2.35,12.1]{
+            k.block([x-0.12,x+0.25,y(z)+0.06,y(z)+0.22,z,z+0.16],UPLINK_RIM);
+        }
+    }
+    for i in 0..5{
+        let x=3.25+i as f32*2.22;
+        k.block([x-0.38,x+0.38,5.2,5.59,13.05,14.14],UPLINK_SHADOW);
+        k.block([x-0.19,x+0.19,5.59,5.82,13.20,13.95],UPLINK_RIM);
+    }
+    for (x,c) in [(3.,UPLINK_RED),(12.8,UPLINK_CYAN)]{
+        let z=1.92;
+        k.block([x-0.46,x+0.46,y(z),y(z)+0.33,z-0.25,z+0.25],UPLINK_SHADOW);
+        k.block([x-0.28,x+0.28,y(z)+0.33,y(z)+0.5,z-0.16,z+0.16],c);
+    }
 }
 fn uplink_truss(k:&mut Kit<'_>) {
     // Source cyan zig-zag between ON AIR / broadcast plates is a low
