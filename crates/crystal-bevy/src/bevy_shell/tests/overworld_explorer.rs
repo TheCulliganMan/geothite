@@ -2142,3 +2142,30 @@ fn regional_grass_native_blade_ink_preserves_mask_in_four_climates() -> Result<(
     }
     Ok(())
 }
+
+/// The previously repetitive Duluth terrace exposes authentic floor rock.
+/// Its native movement/blocks remain unchanged and winter has its own art.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_gravel_native_duluth_shelves_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnDuluth";let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("gravel source environment")?;
+    let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+    let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native gravel layout")?;
+    let mut patches=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];for j in 0..16{if g[j]==0x3c && r[j/8*2+(j%4)/2]=="FLOOR"{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
+    ensure!(patches.len()>100,"authentic exposed terrace lost");
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+    const SOURCE:[u8;64]=[1,1,1,0,1,0,1,1,1,2,0,1,0,1,1,2,1,0,1,0,1,1,1,1,1,1,0,1,1,1,1,1,2,1,1,1,1,2,1,2,1,1,1,1,2,1,2,1,1,1,1,1,1,2,1,2,1,2,1,1,1,1,1,1];
+    for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let palette=if hour==12{[[239,198,115],[222,165,82],[198,140,74]]}else{[[247,214,156],[206,165,107],[181,132,82]]};
+        let(mut total,mut changed_hits,mut changed)=(0usize,0usize,0usize);
+        for &(gx,gy)in &patches{let indices=minnesota_field_ink::regional_gravel_native_proof(name,env,gx,gy);for(i,(&expected,&old))in indices.iter().zip(&SOURCE).enumerate(){if expected==old{continue;}changed+=1;
+            let (x,y)=((gx*8+(i%8)as i32)as u32,(gy*8+(i/8)as i32)as u32);let color=&pixels.get_pixel(x,y).0[..3];if palette.iter().any(|v|v.as_slice()==color){total+=1;}if palette[usize::from(expected)].as_slice()==color{changed_hits+=1;}
+        }}
+        eprintln!("{name} {period}: source-shape changed grain {changed_hits}/{changed}, native rock pigment hits {total}");
+        if !frozen && hour==12{ensure!(changed_hits>changed/2,"native dry terrace still repeats stock 3c texture");}
+        if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_GRAVEL_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+    }
+    assert_eq!(runtime.data().maps[name].blocks,original);Ok(())
+}
