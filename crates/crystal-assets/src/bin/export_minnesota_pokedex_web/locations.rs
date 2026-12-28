@@ -5,6 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use crystal_assets::northstar_friend::HEADWATERS;
+use crystal_assets::superior_ice_cave as superior;
 use crystal_assets::{CompiledGamePack, GameDataSet, StarterHabitats};
 use crystal_core::systems::gift_pokemon::GiftPokemonScript;
 use serde::{Deserialize, Serialize};
@@ -65,6 +66,9 @@ fn place(world: &GameDataSet, map: &str) -> String {
         "MnFieldMargin" => return "Prairie Field Margin".into(),
         "MnInnerBasin" => return "Former Shores · Inner Basin".into(),
         "MnLayeredFen" => return "Bemidji · Layered Fen".into(),
+        superior::ONE => return "Superior Ice Cave · 1F".into(),
+        superior::TWO => return "Superior Ice Cave · B1F".into(),
+        "MnElyShorePass" => return "Ely Shore Pass".into(),
         "MnVoyageursIce1F" => return "Voyageurs Ice Cavern · 1F".into(),
         "MnVoyageursIceB1F" => return "Voyageurs Ice Cavern · B1F".into(),
         _ => {}
@@ -107,8 +111,24 @@ fn place(world: &GameDataSet, map: &str) -> String {
     }
 }
 
+// The new floors inherit the actual entry map's journey gate, not a
+// guessed badge threshold. Snowfall gates the mouth, not encounters or exits
+// for a trainer who is already inside when the weather clears.
+fn progression_map(map: &str) -> &str {
+    match map {
+        superior::ONE | superior::TWO => superior::EXTERIOR,
+        _ => map,
+    }
+}
+
 fn wild_note(map: &str, method: &str) -> &'static str {
     match (map, method) {
+        (superior::ONE | superior::TWO, "Cave") => {
+            "Enter at Split Rock only while snow is falling. The return passage stays open if the weather clears."
+        }
+        ("MnElyShorePass", "Surf") => {
+            "Surf in the thawed shore pools; use the marked fishing holes when the water freezes."
+        }
         ("MnMoorhead", "Surf") => "Use the signed brick opening in the Red River levee.",
         ("MnR03Cave1F", "Surf") => "The seep lies beyond the existing Strength passage.",
         ("MnDriftlessLampGallery", "Cave") => {
@@ -447,6 +467,11 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                     }
                     let row = Location {
                         method: words(rod),
+                        note: if map == "MnElyShorePass" {
+                            "Fish the shore pools; in snow, fish the marked ice holes.".into()
+                        } else {
+                            String::new()
+                        },
                         ..base.clone()
                     };
                     if let Some(species) = &slot.species {
@@ -567,7 +592,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
         for source in rows.values_mut().flatten() {
             source.minimum_badges = source
                 .minimum_badges
-                .or_else(|| badges.get(source.map.as_str()).copied())
+                .or_else(|| badges.get(progression_map(&source.map)).copied())
                 .or(match source.map.as_str() {
                     "MnWinonaFieldStation" | "MnRochesterPatientHouse" => Some(0),
                     "MnRochesterFossilLab" => Some(1),
@@ -589,7 +614,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
             ) {
                 continue;
             }
-            if let Some(note) = access.get(source.map.as_str()) {
+            if let Some(note) = access.get(progression_map(&source.map)) {
                 if !source.note.is_empty() {
                     source.note.push(' ');
                 }
@@ -777,6 +802,28 @@ fn evolution_locations(
 /// # Errors
 /// Rejects occupied outputs, malformed releases, catalog/roster mismatch and
 /// invalid installed game content. This never modifies the supplied game pack.
+// Reuse the same native map materializers called from CrystalRuntime. Their
+// guarded preimages, exact collision tiles, and encounter declarations are the
+// authoritative location source. Keep the relative order of runtime's shore,
+// progression/habitat, and new cave stages; do not hand-copy room tables here.
+fn materialize_location_world(
+    world: &mut GameDataSet,
+    runtime_files: &mut BTreeMap<String, Vec<u8>>,
+    runtime_modpack_id: &str,
+) -> Result<()> {
+    if runtime_modpack_id.split('+').any(|id| id == "northstar-echoes-v1") {
+        world.materialize_minnesota_talk()?;
+    }
+    if runtime_modpack_id.split('+').any(|id| id == "northstar-mille-lacs-basin-v1") {
+        world.materialize_late_routes(runtime_files)?;
+        world.materialize_ely_long_shore()?;
+        world.materialize_quality_creature_progression()?;
+        world.materialize_local_habitat_variety()?;
+        world.materialize_superior_ice_cave()?;
+    }
+    Ok(())
+}
+
 pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) -> Result<()> {
     ensure!(!output.exists(), "location release must be fresh");
     let baseline = baseline.canonicalize()?;
@@ -809,18 +856,7 @@ pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) ->
     // Runtime overlays can move an encounter into a new map without changing
     // the installed pack. Use those maps and retain the verified pack identity.
     let (_, mut world, _, _, _, mut runtime_files, report, identity) = pack.into_parts();
-    if identity
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "northstar-echoes-v1")
-    {
-        world.materialize_minnesota_talk()?;
-    }
-    if identity.runtime_modpack_id.split('+').any(|id|id=="northstar-mille-lacs-basin-v1") {
-        world.materialize_late_routes(&mut runtime_files)?;
-        world.materialize_quality_creature_progression()?;
-        world.materialize_local_habitat_variety()?;
-    }
+    materialize_location_world(&mut world, &mut runtime_files, &identity.runtime_modpack_id)?;
     let sources = collect(&world, &report.manifests)?;
     let active: BTreeSet<_> = catalog["species"]
         .as_array()
@@ -1053,6 +1089,131 @@ mod tests {
         let html = panel(&rows["OATLET"], &[], true);
         assert!(html.contains("Lv. 7–8"));
         assert!(!html.contains("location-pending"));
+    }
+
+    #[test]
+    #[ignore = "requires exact external hosted Northstar pack in CRYSTAL_CINEMATIC_STORY_PACK"]
+    fn superior_cave_and_ely_locations_match_native_projection_and_access() -> anyhow::Result<()> {
+        use super::{collect, materialize_location_world, progression_map, superior, terrain};
+        use crystal_core::{
+            state::GameState,
+            systems::time::GameDate,
+            world::encounters::{EncounterSurface, TimeOfDay},
+        };
+        use std::collections::BTreeSet;
+
+        let path = std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK")
+            .expect("exact hosted candidate");
+        let pack = crystal_assets::read_verified_compiled_game_pack(path)?;
+        let (_, mut world, _, _, _, mut files, report, identity) = pack.into_parts();
+        materialize_location_world(&mut world, &mut files, &identity.runtime_modpack_id)?;
+        let rows = collect(&world, &report.manifests)?;
+        assert_eq!(progression_map(superior::ONE), superior::EXTERIOR);
+        assert_eq!(progression_map(superior::TWO), superior::EXTERIOR);
+        let exterior = &world.maps[superior::EXTERIOR];
+        assert!(superior::gate_index(
+            superior::EXTERIOR, exterior.attributes.width, exterior.attributes.height,
+            &exterior.events.warps,
+        ).is_some());
+        let mut state = GameState::default();
+        state.flags.event_flags.insert("EVENT_MN_LEAGUE_CHAMPION".into(), true);
+        let mut gates = BTreeSet::new();
+        for month in [1, 7] {
+            for day in 1..=28 {
+                state.time.update_server_datetime(GameDate::new(2026, month, day), 12, 0, 0);
+                gates.insert(superior::gate_block(&state.time));
+            }
+        }
+        assert_eq!(gates, BTreeSet::from([superior::OPEN, superior::CLOSED]));
+
+        // Both names and all timed species/levels must match the same shared
+        // native encounter resolver used by the Guide; no all-weather entrance
+        // claim and no earlier-than-Split-Rock progression row.
+        for (map, label, first) in [
+            (superior::ONE, "Superior Ice Cave · 1F", 39u8),
+            (superior::TWO, "Superior Ice Cave · B1F", 41u8),
+        ] {
+            let source = &world.wild_encounters[map];
+            let mut expected = BTreeSet::new();
+            for (when, hour, time) in [
+                ("morning", 7, TimeOfDay::Morning),
+                ("day", 12, TimeOfDay::Day),
+                ("night", 22, TimeOfDay::Night),
+            ] {
+                state.time.update_server_datetime(GameDate::new(2026, 1, 3), hour, 0, 0);
+                let snapshot = world.guide_encounter_snapshot(
+                    &state, source, EncounterSurface::Grass, false,
+                ).expect("real cave lookup");
+                let table = snapshot.grass.expect("real cave floor encounters");
+                let slots = table.slots(time);
+                assert_eq!(slots.len(), 7);
+                assert_eq!(slots.iter().map(|s| s.level).min(), Some(first));
+                for slot in slots {
+                    expected.insert((slot.species.clone(), slot.level, when.to_owned()));
+                }
+            }
+            let mut actual = BTreeSet::new();
+            for (species, locations) in &rows {
+                for location in locations.iter().filter(|r| r.map == map && r.method == "Cave") {
+                    assert_eq!(location.place, label);
+                    assert_eq!(location.minimum_badges, Some(8));
+                    assert!(location.note.contains("only while snow is falling"));
+                    assert!(location.note.contains("return passage stays open"));
+                    assert!(location.note.contains("completed Harbor signal"));
+                    for &level in &location.levels {
+                        for time in &location.times {
+                            actual.insert((species.clone(), level, time.clone()));
+                        }
+                    }
+                }
+            }
+            assert_eq!(actual, expected, "{map} exact native timed cave tables");
+        }
+
+        let ely = "MnElyShorePass";
+        let shore = &world.maps[ely];
+        assert_eq!((shore.attributes.width, shore.attributes.height), (7, 34));
+        for (x, y) in [(6, 26), (7, 35)] {
+            assert_eq!(terrain(&world, ely, x, y), Some("WATER"));
+            assert!(crystal_core::northstar::winter_water::ice_hole(
+                ely, crystal_core::world::map::TilePosition::new(x as i16, y as i16),
+                shore.attributes.width * 2, shore.attributes.height * 2,
+            ));
+        }
+        let source = &world.wild_encounters[ely];
+        // Verify both climate variants against the actual shared runtime
+        // projector, including local encounter levels and journey badge gate.
+        for (weather, date) in [
+            ("Green ground", GameDate::new(2026, 7, 1)),
+            ("Snow cover", GameDate::new(2026, 1, 3)),
+        ] {
+            for (when, hour, time) in [
+                ("morning", 7, TimeOfDay::Morning),
+                ("day", 12, TimeOfDay::Day),
+                ("night", 22, TimeOfDay::Night),
+            ] {
+                state.time.update_server_datetime(date, hour, 0, 0);
+                let snapshot = world.guide_encounter_snapshot(
+                    &state, source, EncounterSurface::Grass, true,
+                ).expect("native Ely grass lookup");
+                let slots = snapshot.grass.expect("native Ely grass");
+                for slot in slots.slots(time) {
+                    assert!(rows[&slot.species].iter().any(|r|
+                        r.map == ely && r.method == "Grass" && r.place == "Ely Shore Pass"
+                            && r.minimum_badges == Some(8) && r.note.contains(weather)
+                            && r.levels.contains(&slot.level) && r.times.contains(when)
+                    ), "Ely {weather}/{when} missing {} Lv{}", slot.species, slot.level);
+                }
+            }
+        }
+        let surf = source.water.as_ref().expect("Ely native water table");
+        assert!(source.water_rate.unwrap_or(0) > 0);
+        for slot in &surf.day {
+            assert!(rows[&slot.species].iter().any(|r| r.map == ely && r.method == "Surf"
+                && r.minimum_badges == Some(8) && r.note.contains("thawed shore pools")
+                && r.levels.contains(&slot.level) && r.times.contains("day")));
+        }
+        Ok(())
     }
 
     #[test]
