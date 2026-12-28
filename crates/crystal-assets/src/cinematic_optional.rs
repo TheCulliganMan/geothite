@@ -786,6 +786,21 @@ fn weather(room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 
+const STILLROOT_WARDEN_LINES: &[&str] = &[
+    "Champion! See the", "frost tracks here?",
+    "The grove is open.", "Read the old log,",
+    "print and moss.", "Then decide what",
+    "moved in the snow.",
+];
+const STILLROOT_ENTRY_LINES: &[&str] = &[
+    "Frosted footprints", "cross the path.",
+    "A worn log lies", "west of the pond.",
+    "A footprint is", "in the clearing.",
+    "Moss hangs east.", "Examine all three.",
+    "Then decide what", "moved in the snow.",
+    "If you are wrong,", "read a clue again.",
+];
+
 fn still_road(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let warden = "MnN2OptionalStillrootWarden";
@@ -803,14 +818,7 @@ fn still_road(room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2OptionalStillrootWardenText",
-        &[
-            "Champion! See the",
-            "frost tracks here?",
-            "The grove is open.",
-            "Read three clues",
-            "before you disturb",
-            "the old guardian.",
-        ],
+        STILLROOT_WARDEN_LINES,
     )?;
     put(
         room,
@@ -840,18 +848,7 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2OptionalStillText",
-        &[
-            "Frosted footprints",
-            "cross the path.",
-            "A worn log lies",
-            "west of the pond.",
-            "A footprint is",
-            "in the clearing.",
-            "Moss shines east.",
-            "Read all three if",
-            "you want to solve",
-            "the grove mystery.",
-        ],
+        STILLROOT_ENTRY_LINES,
     )?;
     let mut rows = vec![c("checkevent", &[TITLE]), c("iffalse", &[END])];
     rows.extend(speech("MnN2OptionalStillText"));
@@ -1172,6 +1169,8 @@ fn refresh_optional_travel_cues(data: &mut GameDataSet) -> Result<()> {
             ("MnN2OptionalFallsRangerText", FALLS_CIRCUIT_RANGER)][..]),
         ("MnInternationalFallsWeatherStation", &[("MnN2OptionalWeatherOffer", FALLS_CIRCUIT_OFFER),
             ("MnN2OptionalWeatherRegisteredText", FALLS_CIRCUIT_REGISTERED)][..]),
+        ("MnR08C00R00", &[("MnN2OptionalStillrootWardenText", STILLROOT_WARDEN_LINES)][..]),
+        ("MnStillrootGrove", &[("MnN2OptionalStillText", STILLROOT_ENTRY_LINES)][..]),
         ("MnDevilsKettle", &[("MnN2OptionalKettleText", KETTLE_ENTRY_LINES),
             ("MnN2KettleRangerReturnText", KETTLE_RETURN_LINES),
             ("MnN2OptionalKettleWakeText", KETTLE_WAKE_LINES)][..]),

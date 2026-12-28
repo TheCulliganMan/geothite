@@ -788,12 +788,30 @@ fn stillroot(data: &mut GameDataSet) -> Result<()> {
             &["bank of the pool."],
         ],
     )?;
+    // The three native clue receipts and existing deduction are unchanged.
+    // Give the natural trace that makes the correct answer inferable even
+    // without knowing the old script or selecting every menu item.
+    for label in ["MnAncientMossText","MnAncientRevealedText"] {
+        ensure!(r.scripts.contains_key(label),"missing original grove clue {label}");
+    }
+    say(&mut r,"MnAncientMossText",&[
+        &["A long braid of", "moss hangs loose."],
+        &["The birches sway", "away from the"],
+        &["pool, but the moss", "draws toward it."],
+        &["It pulls back as", "you reach for it."],
+    ])?;
+    say(&mut r,"MnAncientRevealedText",&[
+        &["Crunch. A birch", "steps out by the"],
+        &["pool. VERGLOOM", "shakes off snow."],
+        &["Follow the raised", "middle trail north"],
+        &["and approach it", "from the south."],
+    ])?;
     say(
         &mut r,
         "MnCupGrovePrompt",
         &[
             &["The prints lead", "to the pool."],
-            &["What should you", "follow?"],
+            &["What moved against", "the wind?"],
         ],
     )?;
     choice(

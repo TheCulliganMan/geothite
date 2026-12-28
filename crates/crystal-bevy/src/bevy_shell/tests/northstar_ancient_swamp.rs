@@ -9,7 +9,7 @@ use super::super::{
     complete_visible_smoke_player_name_if_needed, initialize_bevy_runtime_shell,
     mark_runtime_snapshot_dirty,
 };
-use super::northstar_ice_lair::{choice, event, page, save, talk};
+use super::northstar_ice_lair::{choice, event, page, save, talk, walk};
 use super::winona::{at, finish, load, press, travel};
 
 const ROUTE: &str = "MnR08C00R00";
@@ -19,6 +19,9 @@ const READY: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
 const CAUGHT: &str = "EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT";
 const ACTOR: &str = "MN_ANCIENT_MIRE_VERGLOOM";
 const FOOTPRINT: &str = "EVENT_MN_ANCIENT_MIRE_FOOTPRINT";
+const TIMBER: &str = "EVENT_MN_ANCIENT_MIRE_TIMBER";
+const MOSS: &str = "EVENT_MN_ANCIENT_MIRE_MOSS";
+const WELCOME: &str = "EVENT_MN_N2_STILLROOT_WELCOME";
 
 fn setup(
     prior_flags: &[&str],
@@ -115,6 +118,11 @@ fn enter(c: &mut VisibleShellController) {
     choice(c, true);
     finish(c);
     at(c, GROVE, (16, 28));
+    if !event(c,WELCOME) {
+        travel(c,GameButton::Up,GROVE,(16,27));
+        super::winona::cinematic_read(c,"MnN2OptionalStillText",&["west of the pond","footprint","Moss hangs east","Examine all three","decide what moved","read a clue again"]);
+        assert!(event(c,WELCOME));
+    }
     travel(c, GameButton::Up, GROVE, (16, 21));
 }
 
@@ -218,9 +226,27 @@ fn ancient_swamp_trail_blocks_non_champions_even_with_legacy_tracks() {
     }
 }
 
+fn select_grove_answer(c:&mut VisibleShellController,index:usize) {
+    for _ in 0..96 {
+        let snap=c.snapshot().expect("native deduction menu");
+        if let Some(menu)=snap.ui.menu.as_ref().filter(|m|m.window_open) {
+            let options=menu.layout.vertical_menus.iter().flat_map(|m|m.options.iter()).collect::<Vec<_>>();
+            if options.iter().any(|v|v.contains("MOVING MOSS")) {
+                for expected in ["DRIFTED SNOW","MOVING MOSS","THE FOOTPATH"] {
+                    assert!(options.iter().any(|v|v.contains(expected)),"missing {expected}");
+                }
+                for _ in 0..index {press(c,GameButton::Down);}
+                press(c,GameButton::A);return;
+            }
+        }
+        press(c,GameButton::A);
+    }
+    panic!("actual grove deduction menu never appeared");
+}
+
 #[test]
 #[ignore = "requires regional Stillroot Grove pack and isolated Save/Continue directory"]
-fn ancient_swamp_one_clue_refusal_flee_reentry_capture_and_continue() {
+fn ancient_swamp_three_clues_deduction_refusal_flee_reentry_capture_and_continue() {
     let (root, r, mut c) = setup(&[CHAMPION], false, true);
     talk(&mut c, GameButton::Up);
     choice(&mut c, false);
@@ -231,12 +257,33 @@ fn ancient_swamp_one_clue_refusal_flee_reentry_capture_and_continue() {
     talk(&mut c, GameButton::Left);
     page(&mut c, "MnAncientFootprintText");
     assert!(!event(&c, FOOTPRINT));
-    page(&mut c, "MnAncientRevealedText");
-    finish(&mut c);
-    assert!(event(&c, FOOTPRINT) && event(&c, READY) && !event(&c, CAUGHT));
-    assert!(!event(&c, "EVENT_MN_ANCIENT_MIRE_TIMBER"));
-    assert!(!event(&c, "EVENT_MN_ANCIENT_MIRE_MOSS"));
-    travel(&mut c, GameButton::Up, GROVE, (16, 13));
+    page(&mut c,"MnCupGroveTimberText");finish(&mut c);
+    assert!(event(&c,FOOTPRINT)&&!event(&c,READY)&&!event(&c,CAUGHT));
+    assert!(!event(&c,TIMBER)&&!event(&c,MOSS));
+    let grove=&r.data().maps[GROVE];
+    for (x,y,label) in [(11,17,"MnAncientClue0"),(15,21,"MnAncientClue1"),(20,15,"MnAncientClue2")] {
+        assert!(grove.events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(x,y,label)));
+    }
+    // Approach the real fallen timber from its south side, not the optional
+    // prompt tile east of it. Read the physical object with native A.
+    walk(&mut c,&r,(16,18));walk(&mut c,&r,(11,18));
+    talk(&mut c,GameButton::Up);page(&mut c,"MnAncientTimberText");
+    assert!(!event(&c,TIMBER));page(&mut c,"MnCupGroveMossText");finish(&mut c);
+    assert!(event(&c,TIMBER)&&!event(&c,READY)&&!event(&c,MOSS));
+    // The mossy stone is on the east pool bank; read from the south face.
+    walk(&mut c,&r,(20,18));walk(&mut c,&r,(20,16));
+    talk(&mut c,GameButton::Up);page(&mut c,"MnAncientMossText");
+    assert!(!event(&c,MOSS));
+    page(&mut c,"MnCupGrovePrompt");assert!(event(&c,MOSS)&&!event(&c,READY));
+    select_grove_answer(&mut c,0); // drifted snow: deliberately wrong
+    super::winona::cinematic_read(&mut c,"MnCupGroveTry",&["against the wind","try again"]);
+    assert!(!event(&c,READY)&&!event(&c,CAUGHT));
+    talk(&mut c,GameButton::Up);
+    page(&mut c,"MnCupGrovePrompt");
+    select_grove_answer(&mut c,1); // moving moss; all three clues remain earned
+    super::winona::cinematic_read(&mut c,"MnAncientRevealedText",&["VERGLOOM","raised middle trail north","from the south"]);
+    assert!(event(&c,FOOTPRINT)&&event(&c,TIMBER)&&event(&c,MOSS)&&event(&c,READY)&&!event(&c,CAUGHT));
+    walk(&mut c,&r,(16,16));walk(&mut c,&r,(16,13));
     assert!(visible(&mut c));
     c = save(&mut c, &root, &r, "mire-revealed");
     assert!(visible(&mut c));
@@ -299,7 +346,7 @@ fn ancient_swamp_one_clue_refusal_flee_reentry_capture_and_continue() {
 #[test]
 #[ignore = "requires regional Stillroot Grove pack and isolated Save/Continue directory"]
 fn ancient_swamp_knockout_and_native_loss_do_not_consume_capture() {
-    let (root, r, mut c) = setup(&[CHAMPION, FOOTPRINT, READY], false, false);
+    let (root, r, mut c) = setup(&[CHAMPION, FOOTPRINT, TIMBER, MOSS, READY], false, false);
     enter(&mut c);
     travel(&mut c, GameButton::Up, GROVE, (16, 13));
     assert!(visible(&mut c));
@@ -320,7 +367,7 @@ fn ancient_swamp_knockout_and_native_loss_do_not_consume_capture() {
     c = save(&mut c, &root, &r, "mire-knockout");
     reenter(&mut c);
     assert!(visible(&mut c) && !event(&c, CAUGHT));
-    let (root, r, mut weak) = setup(&[CHAMPION, FOOTPRINT, READY], true, false);
+    let (root, r, mut weak) = setup(&[CHAMPION, FOOTPRINT, TIMBER, MOSS, READY], true, false);
     enter(&mut weak);
     travel(&mut weak, GameButton::Up, GROVE, (16, 13));
     encounter(&mut weak, &r);

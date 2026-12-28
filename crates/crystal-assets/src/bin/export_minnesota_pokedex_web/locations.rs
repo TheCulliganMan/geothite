@@ -150,7 +150,8 @@ fn discovery_note(species: &str, map: &str) -> String {
         }
         ("VERGLOOM", "MnStillrootGrove") => {
             "After becoming Champion in Ely, check the trailhead northeast of Birch Bank on \
-             Route 8. Inspect one clue in Stillroot Grove to find Vergloom by the pool."
+             Route 8. Inspect the fallen log, footprint and hanging moss. Answer the deduction about \
+             what moved, then approach Vergloom along the raised path by the pool."
         }
         ("BABEHEMOTH" | "BUNJANT", "MnTallTaleTrail") => {
             let spot = if species == "BABEHEMOTH" {
@@ -1063,6 +1064,15 @@ pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) ->
 mod tests {
     use super::{Location, add, panel};
     use std::collections::BTreeMap;
+
+    #[test]
+    fn stillroot_dex_names_all_three_native_clues_and_deduction() {
+        let note=super::discovery_note("VERGLOOM","MnStillrootGrove");
+        for phrase in ["Champion","fallen log","footprint","hanging moss","deduction","raised path"] {
+            assert!(note.contains(phrase),"missing {phrase}: {note}");
+        }
+        assert!(!note.contains("one clue"));
+    }
 
     #[test]
     fn same_habitat_merges_times_and_levels_but_keeps_methods() {
