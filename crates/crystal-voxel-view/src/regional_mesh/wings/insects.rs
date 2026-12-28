@@ -406,7 +406,10 @@ pub(super) fn caddis(m: &mut Model, name: &str) {
             m.leaf(HEAD, LIGHT, [s * 3, 39, 31], [s * 18, 40, 13], 5, 5);
         }
         let (lid, _) = m.eye_joints(HEAD, 30, 6);
-        m.pair(lid, WHITE, [9, 30, 32], [6, 8, 5]);
+        // The larval pale head surrounds shallow white orbital lobes,
+        // not two separate white spheres. Moving iris/lid owners and
+        // the original eye-line envelope remain authoritative.
+        m.pair(lid, WHITE, [9, 30, 34], [6, 8, 3]);
         m.eyes(HEAD, [0, 30, 37], 9, 6);
         legs(m, DARK, 22, 26);
     } else {

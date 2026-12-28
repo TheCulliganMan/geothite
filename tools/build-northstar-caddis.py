@@ -46,8 +46,25 @@ def polygon(species,name,joint,points,normal,shade,shrink=1,thick=1.8,lift=0,bev
     p=[Vector(v) for v in points];center=sum(p,Vector())/len(p);n=Vector(normal).normalized();p=[center+(v-center)*shrink for v in p]
     verts=[];colors=[];faces=[];N=len(p)
     # Four matched rings, closed cap faces; a slight rim catches light.
-    for size,h,c in [(1-bevel,-thick/2,shade),(1,-thick*.25,shade),(1,thick*.23,shade),(1-bevel,thick/2,shade)]:
-        for v in p:verts.append(tuple(center+(v-center)*size+n*(h+lift)));colors.append(c)
+    for ring,(size,h,c) in enumerate([(1-bevel,-thick/2,shade),(1,-thick*.25,shade),(1,thick*.23,shade),(1-bevel,thick/2,shade)]):
+        for k,v in enumerate(p):
+            q=size
+            if species=='tesslarv' and name.startswith('beveled case tile'):
+                # Broad pebble bevels, irregular upper face and a dark
+                # mineral rim. Retain lower fitted socket perimeter and
+                # the original four-ring closed stone topology.
+                if ring==3:q=1-bevel-.075-.045*math.sin(k*2.8+sum(map(ord,name))*.11)
+                if ring==0:c=3
+                elif ring==1:c=2 if shade==1 else 3
+                else:c=shade
+            vertex=center+(v-center)*q+n*(h+lift)
+            if species=='tesslarv' and ring==3 and name in ('beveled case tile 1.2','beveled case tile 4.1','beveled case tile 4.6'):
+                # At strongly twisted seam faces project the exposed
+                # stone onto a real outer plane. This prevents the
+                # triangulated lower cap from cutting into the top.
+                exposed=max((edge-center).dot(n) for edge in p)+h+lift
+                vertex+=n*(exposed-(vertex-center).dot(n))
+            verts.append(tuple(vertex));colors.append(c)
     for j in range(3):
         for k in range(N):a=j*N+k;b=j*N+(k+1)%N;faces.append((a,b,b+N,a+N))
     faces.extend([tuple(range(N-1,-1,-1)),tuple(range(3*N,4*N))]);mesh(species,name,joint,verts,faces,colors)
@@ -73,7 +90,12 @@ for z,y,w,h in rings:
         a=i*math.tau/N+(.10,-.05,.08,-.10,.03)[len(case)//N]
         # Unequal facet widths and staggered longitudinal seams; no regular
         # brick grid. The opposing side retains the same river case structure.
-        offset=(0,2,-3,1,2,-1)[i] * (1 if len(case)//N in (1,3) else -.5)
+        ring_index=len(case)//N
+        # Keep the endcap extents; stagger only interior shared stone
+        # seam coordinates to make a genuine interlocking mosaic.
+        offset=(0,2,-3,1,2,-1)[i] * (1 if ring_index in (1,3) else -.5)
+        if ring_index in (1,2,3):
+            offset+=(-3.0,4.5,-2.0,3.5,-4.0,2.5)[i] * (1 if ring_index != 2 else -1)
         case.append((w*math.sin(a),y+h*math.cos(a),z+offset))
 faces=[]
 for j in range(len(rings)-1):
@@ -89,12 +111,17 @@ for j in range(len(rings)-1):
         a=j*N+i;b=j*N+(i+1)%N;ps=[Vector(case[k])for k in (a,b,b+N,a+N)]
         ctr=sum(ps,Vector())/4;rad=Vector((ctr.x,ctr.y-(rings[j][1]+rings[j+1][1])/2,0)).normalized()
         # Large dorsal tan tile, slate below; stagger at either end.
-        c=1 if i in (0,5) and j in (1,2) or (i+j)%3==0 else 2
-        polygon('tesslarv',f'beveled case tile {j+1}.{i+1}','body',ps,rad,c,.96 if (i+j)%2 else .91,3.4+.5*((i+j)%3),1.8,.10+.03*((i+j)%3))
+        # The approved case is ochre dorsally and slate on its side,
+        # with a small irregular lower ochre vestige at its rear.
+        c=1 if (i in (0,5) and (j,i)!=(0,5)) or (j,i) in ((0,4),(3,1)) else 2
+        # A steeply twisted frontal facet requires extra seating above
+        # the mortar triangles; prevent hull poking through the face.
+        lift=2.3 if j==0 and i==1 else 1.8
+        polygon('tesslarv',f'beveled case tile {j+1}.{i+1}','body',ps,rad,c,.96 if (i+j)%2 else .91,3.4+.5*((i+j)%3),lift,.10+.03*((i+j)%3))
 # Distinct posterior end tile, ring lip and exposed lower head connected to
 # the original jaw, eyes and leg joints at runtime.
 polygon('tesslarv','ochre closed posterior plate','body',[case[i] for i in range(N)],(0,0,-1),1,.90,3.2,1.8,.12)
-loft('tesslarv','larval exposed head','head',[(28,3,8,10),(29,11,15,15),(29,20,17,16),(28,29,15,14),(27,34,9,10)],18,lambda j,k,c: 0 if j>=3 and c>-.55 else (2 if c>-.5 else 3),1)
+loft('tesslarv','larval exposed head','head',[(28,3,8,10),(29,11,15,15),(29,20,17,16),(28,31.0,15,14),(27,37.0,9,10)],18,lambda j,k,c: 0 if j>=3 and c>-.55 else (2 if c>-.5 else 3),1)
 
 # MOTHOSAIC. Each side has one tall triangular forewing and one broad swept
 # hindwing. Native fore/tip pivot hierarchy remains the existing flap rig.
