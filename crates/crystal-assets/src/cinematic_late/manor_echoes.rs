@@ -5,6 +5,25 @@ use super::{Context, GameDataSet, Result, Value, c, edit, ensure, floor, put, sa
 const GLOVE: &str = "EVENT_MN_DULUTH_NELL_MITTEN";
 const KEY: &str = "EVENT_MN_DULUTH_NELL_KEY";
 
+// The hosted parent can already contain the manor. Refresh only the reviewed
+// existing text labels even on that parent; the native fixture/scene scripts,
+// flags, ghost encounters and stairs remain authoritative.
+fn refresh_motive(room: &mut crate::MapModule, labels: &[&str]) -> Result<()> {
+    use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+    let story: Value =
+        serde_json::from_str(include_str!("../../../../planning/minnesota/story.json"))?;
+    for label in labels {
+        ensure!(
+            room.scripts.contains_key(*label),
+            "missing manor motive {label}"
+        );
+        let pages: Vec<AuthoredDialoguePage> =
+            serde_json::from_value(story["duluth_landmarks"][*label].clone())?;
+        room.scripts.insert((*label).into(), compile(&pages)?);
+    }
+    Ok(())
+}
+
 pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
     for (
         map,
@@ -95,6 +114,14 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
                 original.iter().any(|v| v == &c("setevent", &[receipt])),
                 "old keepsake receipt absent"
             );
+            refresh_motive(
+                room,
+                if map == "MnDuluthManorHall" {
+                    &["MnManorArrivalText"]
+                } else {
+                    &["MnManorGalleryArrivalText"]
+                },
+            )?;
             text(room, voice, lines);
             let mut scene = vec![
                 c("checkevent", &[receipt]),
@@ -151,6 +178,7 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
         })?;
     }
     edit(data, "MnDuluthManorAttic", |_, room| {
+        refresh_motive(room, &["MnManorAtticArrivalText", "MnManorFinaleText"])?;
         let rows = room
             .scripts
             .get_mut("MnManorToy")

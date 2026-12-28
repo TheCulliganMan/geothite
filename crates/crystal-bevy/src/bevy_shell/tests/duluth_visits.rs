@@ -269,6 +269,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(matches!(at(&mut c), (10, 18) | (10, 19)));
     let arrival = settle(&mut c, Some("MnManorArrivalText"));
     assert!(arrival.contains("ALDERCREST") && arrival.contains("inheritance"));
+    assert!(arrival.contains("shut") && arrival.contains("Save this home."));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_INTRO"));
     let mitten = read(&mut c, &r, (6, 3), "MnManorOrganText");
     assert!(mitten.contains("IONA") && mitten.contains("steamer"));
