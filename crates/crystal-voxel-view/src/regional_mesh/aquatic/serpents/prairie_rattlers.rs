@@ -89,6 +89,47 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
 mod tests {
     use super::*;
     #[test]
+    fn castanake_has_two_unequal_true_recessed_cups_on_one_grown_tail() {
+        let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="castanake").collect();
+        let find=|name|parts.iter().find(|p|p.name==name).copied().unwrap();
+        for (name,center,normal,ry,rz,depth) in [
+            ("paired broad lower cupped resonator",Vec3::new(63.,54.,-28.),Vec3::new(0.88,0.22,0.25),11.,11.5,1.),
+            ("paired upper oval cupped resonator",Vec3::new(62.,68.29289,-7.),Vec3::new(0.90,-0.27,-0.22),7.5,8.,0.86),
+        ] {
+            let p=find(name);
+            let n=normal.normalize();
+            let dark:Vec<_>=p.positions.iter().zip(&p.pigments).filter(|(_,w)|w[2]>0.75).map(|(q,_)|(Vec3::from_array(*q)-center).dot(n)).collect();
+            assert!(dark.len()>100);
+            assert!(dark.iter().any(|&v|v < -6.5), "physical cavity depth");
+            assert!(dark.iter().any(|&v|v > 0.5), "dark concavity starts behind thick rim");
+            let rim=p.positions.iter().zip(&p.pigments).filter(|(_,w)|w[1]>0.8).count();
+            assert!(rim>80,"real ochre keratin shell");
+            // The stalk must connect behind the bowl and must never
+            // poke through the dark negative-space cavity.
+            let vertical=(Vec3::Y-n*n.y).normalize();
+            let transverse=n.cross(vertical).normalize();
+            let profile=[(-8.4,0.),(-8.,0.2),(-6.3,0.44),(-3.2,0.62),(-0.9,0.73),(1.4,0.76)];
+            for q in parts.iter().filter(|q|q.name.contains("grown resonator stem")||q.name.contains("ascending rattlesnake tail")) {
+                for point in &q.positions {
+                    let relative=Vec3::from_array(*point)-center;
+                    let axis=relative.dot(n)/depth;
+                    if let Some(segment)=profile.windows(2).find(|w|axis>w[0].0&&axis<w[1].0) {
+                        let radial=((relative.dot(vertical)/ry).powi(2)+(relative.dot(transverse)/rz).powi(2)).sqrt();
+                        let boundary=segment[0].1+(segment[1].1-segment[0].1)*(axis-segment[0].0)/(segment[1].0-segment[0].0);
+                        assert!(radial>=boundary-0.035,"{} must not fill the hollow {}",q.name,p.name);
+                    }
+                }
+            }
+        }
+        let lo=find("paired broad lower cupped resonator");
+        let hi=find("paired upper oval cupped resonator");
+        let span=|p:&Part,axis:usize|{let (a,b)=p.positions.iter().map(|q|q[axis]).fold((f32::INFINITY,f32::NEG_INFINITY),|r,x|(r.0.min(x),r.1.max(x)));b-a};
+        assert!(span(lo,1)>span(hi,1)+4.);
+        assert!(span(lo,2)>span(hi,2)+4.);
+        assert!(hi.positions.iter().map(|q|q[1]).fold(0.,f32::max)>lo.positions.iter().map(|q|q[1]).fold(0.,f32::max)+8.);
+    }
+
+    #[test]
     fn prairie_rattler_original_closed_body_and_tail_native_owners() {
         for (i, species) in ["hushiss", "castanake"].into_iter().enumerate() {
             let p: Vec<_> = ART.parts.iter().filter(|p| p.species == species).collect();
@@ -104,8 +145,10 @@ mod tests {
                     .filter(|p| p.name == "segmented interlocking raised rattle"
                         && p.joint == "right_tip")
                     .count(),
-                1
+                1 - i
             );
+            assert_eq!(p.iter().filter(|p|p.name.contains("cupped resonator")&&p.joint=="right_tip").count(),2*i);
+            assert_eq!(p.iter().filter(|p|p.name.contains("grown resonator stem")&&p.joint=="right_tip").count(),2*i);
             assert_eq!(
                 p.iter()
                     .filter(|p| p.name == "mature hinged ivory fang" && p.joint == "head")

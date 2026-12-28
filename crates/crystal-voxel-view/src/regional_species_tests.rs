@@ -1632,9 +1632,11 @@ fn native_legendary_babehemoth_ox_horns_single_yoke_and_four_hooves_keep_real_po
 fn native_prairie_rattlers_keep_coiling_body_and_articulated_mouth_and_rattle() {
     for species in ["hushiss","castanake"] {
         let rig=fixture(species);check_skin(&rig);
-        for name in ["continuous sinuous prairie serpent body","broad articulated lower jaw","tapered ascending rattlesnake tail","segmented interlocking raised rattle"] {
+        for name in ["continuous sinuous prairie serpent body","broad articulated lower jaw","tapered ascending rattlesnake tail"] {
             assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),1);
         }
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("segmented interlocking raised rattle")).count(),usize::from(species=="hushiss"));
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("cupped resonator")).count(),2*usize::from(species=="castanake"));
         let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
         for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
             for step in 0..4 {
@@ -1906,6 +1908,27 @@ fn pyropine_three_lanterns_and_rear_scales_keep_native_rig_attachment() {
         for frame in 0..=8 {
             rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
                 Playback::Clamp,&mut pose).expect("native Pyropine pose");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}
+
+#[test]
+fn castanake_paired_resonator_cups_remain_attached_through_every_native_clip() {
+    let rig=fixture("castanake");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("cupped resonator")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("grown resonator stem")).count(),2);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Castanake paired tail");
             check_attachments(&rig,&pose,frame);
         }
     }

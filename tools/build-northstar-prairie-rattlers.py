@@ -126,13 +126,46 @@ for adult,species in enumerate(('hushiss','castanake')):
  # annular chestnut rattle echoes the original segmented silhouette.
  def tail(t):return path([(16,r,-27),(38,r+1,-21),(55,r+4,-16),(62,22,-18),(61,48,-18)],t)
  curve(species,'tapered ascending rattlesnake tail','right',86,30,tail,lambda t:(r+1-4*t)/max(.44,wave(t)**.48),lambda t:(r-4*t)/max(.44,wave(t)**.48),skin)
- def rattle(t,a):
-  u=math.cos(a);v=math.sin(a);w=wave(t)**.25
-  lobe=(.5+.5*math.cos((5 if adult else 3)*2*PI*t))
-  radius=(9+adult*3)*(1-.32*t)*w*(.82+.18*lobe)
-  return(61-7*t+radius*u,42+(30+adult*4)*t,-18+radius*v),pigment(.12*clamp(2*lobe-1),.97*clamp(2*lobe-.3),.98*clamp(1.5-2*lobe))
- mesh_part(species,'segmented interlocking raised rattle','right_tip',50,28,rattle,0)
-scene['source']='Original Minnesota prairie rattlesnake; approved cool ash Hushiss and warm chestnut Castanake, articulated native jaws and rattling tails.'
+ if not adult:
+  def rattle(t,a):
+   u=math.cos(a);v=math.sin(a);w=wave(t)**.25
+   lobe=(.5+.5*math.cos(3*2*PI*t))
+   radius=9*(1-.32*t)*w*(.82+.18*lobe)
+   return(61-7*t+radius*u,42+30*t,-18+radius*v),pigment(.12*clamp(2*lobe-1),.97*clamp(2*lobe-.3),.98*clamp(1.5-2*lobe))
+  mesh_part(species,'segmented interlocking raised rattle','right_tip',50,28,rattle,0)
+ else:
+  # MN258 approved 20261026 tail-v3 is explicitly NOT a conventional
+  # stacked rattle. Two opposing, unequal hollow grown keratin cups
+  # share one tail stalk. All anatomy remains on the original live
+  # RIGHT_TIP articulation; interiors are physically recessed, not
+  # painted discs or detached instruments.
+  for name,points in [
+    ('lower grown resonator stem',[(61,43,-18),(55,46,-23),(50.7,49,-29),(52.3,51.4,-31)]),
+    ('upper grown resonator stem',[(61,43,-18),(54.0,48,-17),(50.4,59,-10),(52.7,70,-5)])]:
+   curve(species,name,'right_tip',22,20,lambda t,points=points:path(points,t),lambda t:5.3-3.5*t,lambda t:4.6-3.2*t,lambda t,u,v:pigment(.10*clamp(v),.68,.29))
+  # A ring sequence turns back inside each cup. The inner bottom pole
+  # is raised above the outer back pole, making one closed solid shell.
+  rings=[(-11,0),(-10.6,.28),(-9.4,.52),(-7,.76),(-4,.91),(-1,1.0),
+         (1.1,1.0),(2.0,.91),(1.4,.76),(-.9,.73),(-3.2,.62),(-6.3,.44),(-8,.20),(-8.4,0)]
+  for label,center,normal,ry,rz,depth in [
+    ('paired broad lower cupped resonator',(63,54,-28),(.88,.22,.25),11.0,11.5,1.0),
+    ('paired upper oval cupped resonator',(62,68.29289,-7),(.90,-.27,-.22),7.5,8.0,.86)]:
+   n=Vector(normal).normalized();v=(Vector((0,1,0))-n*n.y).normalized();u=n.cross(v).normalized();center=Vector(center)
+   def cup(t,a,n=n,v=v,u=u,center=center,ry=ry,rz=rz,depth=depth):
+    j=round((len(rings)-1)*t);ax,rad=rings[j];f=math.cos(a);s=math.sin(a)
+    # Thick ochre lip, slightly irregular living keratin edge.
+    curl=1+.035*math.cos(3*a+.4)*rad
+    p=center+n*(ax*depth)+rad*curl*(v*(ry*f)+u*(rz*s))
+    if j>=8:
+     color=pigment(.025*clamp(f),.055,.92 if j<11 else .79)
+    elif j in (6,7):
+     pale=.77*clamp((f-.2)*1.4)
+     color=pigment(pale,.97-pale,.02)
+    else:
+     color=pigment(.11*clamp(f)*rad,.95-.12*clamp(f),.10*(1-rad))
+    return tuple(p),color
+   mesh_part(species,label,'right_tip',len(rings)-1,40,cup,0)
+scene['source']='Original Minnesota prairie rattlesnake; approved cool ash Hushiss and warm chestnut Castanake, articulated native jaws; Hushiss rattle; approved Castanake paired hollow castanet tail.'
 (out/'prairie-rattlers.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'prairie-rattlers.blend').resolve()),compress=True)
 for s in ('hushiss','castanake'):print(s,sum(len(p['positions'])for p in parts if p['species']==s))
