@@ -324,6 +324,22 @@ fn influences(joint: usize, p: Vec3, pivot: Vec3, mode: Gait, half: f32) -> ([us
     )
 }
 
+// A Kettlurk arm is one water surface, not separately capped upper
+// arm and palm pieces. Use the actual authored loft ring parameter for
+// a continuous body / arm / distal skin field. The whitewater seam
+// samples precisely the same longitudinal interval as its parent.
+fn kettlurk_arm_bearing(t: f32, arm: usize) -> ([usize;4], [f32;4]) {
+    let tip=if arm==LEFT {LEFT_TIP} else {RIGHT_TIP};
+    let entered=smooth((t-0.03)/0.25);
+    let distal=smooth((t-0.43)/0.38);
+    ([BODY,arm,tip,0],[1.0-entered,entered*(1.0-distal),entered*distal,0.0])
+}
+fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
+    let rows=1+(n-2)/sides;
+    let t=if vertex==0 {0.0} else if vertex==n-1 {1.0}
+        else {(1+(vertex-1)/sides) as f32/rows as f32};
+    lo+(hi-lo)*t
+}
 fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     let neutral = model.mesh;
     let bounds = species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
@@ -434,9 +450,20 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             .map(|v|Vec3::from_array(neutral.positions[v])));
         (part.vertices.clone(),lo.x,hi.x)
     });
+    let cascade_arm_parts=if name=="kettlurk" {
+        model.parts.iter().filter_map(|p| {
+            let (sides,lo,hi)=if p.name.contains("/upper current arm-") {(20,0.0,1.0)}
+                else if p.name.contains("/arm whitewater seam-") {(8,0.09,0.96)}
+                else {return None;};
+            let arm=if p.name.starts_with(&format!("{LEFT}/")) {LEFT} else {RIGHT};
+            Some((p.vertices.clone(),arm,sides,lo,hi))
+        }).collect::<Vec<_>>()
+    } else {Vec::new()};
     for (vertex, (&point, owner)) in neutral.positions.iter().zip(model.owners).enumerate() {
         let p = Vec3::from_array(point);
-        let (bearing, blend) = if let Some((range,lo,hi))=&knit
+        let (bearing, blend) = if let Some((range,arm,sides,lo,hi))=cascade_arm_parts.iter().find(|(r,_,_,_,_)|r.contains(&vertex)) {
+            kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
+        } else if let Some((range,lo,hi))=&knit
             && range.contains(&vertex) {
             let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
             ([LEFT,RIGHT,0,0],[1.-right,right,0.,0.])

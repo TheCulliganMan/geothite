@@ -1070,7 +1070,8 @@ fn kettlurk_battle_plants_both_wave_feet_without_losing_native_swirl() {
     assert!(!species_rig::motion::battle_hovers("KETTLURK"));
     check_skin(&rig);
     assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("arm whitewater seam")).count(), 4);
-    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("palm whitewater seam")).count(), 4);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("palm whitewater seam")).count(), 0);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("/upper current arm-")).count(), 2);
     let feet:Vec<_>=rig.anatomy.iter().filter(|p|p.name.contains("/braced water foot-")).collect();
     assert_eq!(feet.len(),2);
     let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
@@ -2459,6 +2460,36 @@ fn splitbeam_four_point_star_and_signal_jewels_keep_native_optical_motion() {
 fn mosquitan_two_true_flight_wings_keep_native_skin_and_distal_motion() {
     let rig=fixture("mosquitan");
     check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
+
+#[test]
+fn kettlurk_continuous_curtain_arm_skin_moves_from_body_through_arm_into_distal_joint() {
+    let rig=fixture("kettlurk");
+    check_skin(&rig);
+    let arms=rig.anatomy.iter().filter(|p|p.name.contains("/upper current arm-")).collect::<Vec<_>>();
+    assert_eq!(arms.len(),2);
+    for (part,arm,tip) in [(arms[0],LEFT,super::LEFT_TIP),(arms[1],RIGHT,RIGHT_TIP)] {
+        let actual=|i:usize,j:usize|rig.joint_indices[i].iter().zip(rig.joint_weights[i]).filter(|(id,_)|**id as usize==j).map(|(_,w)|w).sum::<f32>();
+        let start=part.vertices.start;
+        let end=part.vertices.end-1;
+        assert!(actual(start,BODY)>0.99);
+        assert!(actual(start+1+18*20,arm)>0.90);
+        assert!(actual(end,tip)>0.99);
+        for i in 1..52 {
+            let a=start+1+(i-1)*20;
+            let b=a+20;
+            for joint in [BODY,arm,tip] {
+                assert!((actual(a,joint)-actual(b,joint)).abs()<0.13);
+            }
+        }
+    }
     let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
     for clip in Clip::ALL {
         for frame in 0..=16 {

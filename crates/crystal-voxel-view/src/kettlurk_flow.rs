@@ -88,10 +88,8 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
         ("surface foam eddy ribbon", 2) => (0.25, 0.82, 0.14),
         ("surface foam eddy ribbon", 4) => (0.17, 0.88, 0.53),
         ("surface foam eddy ribbon", 5) => (0.25, 0.82, 0.53),
-        ("arm whitewater seam", 19 | 20) => (0.13, 0.94, (18_f32 * 0.173).fract()),
-        ("palm whitewater seam", 22 | 23) => (0.08, 0.91, (21_f32 * 0.173).fract()),
-        ("arm whitewater seam", 34 | 35) => (0.13, 0.94, (33_f32 * 0.173).fract()),
-        ("palm whitewater seam", 37 | 38) => (0.08, 0.91, (36_f32 * 0.173).fract()),
+        ("arm whitewater seam", 19 | 20) => (0.09, 0.96, (18_f32 * 0.173).fract()),
+        ("arm whitewater seam", 31 | 32) => (0.09, 0.96, (30_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
     };
     pigments

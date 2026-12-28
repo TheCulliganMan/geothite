@@ -665,7 +665,7 @@ mod tests {
     fn kettlurk_uv_advection_follows_actual_loft_and_white_foam_without_changing_geometry() {
         let mut m=Model::new([[255;3],[98,205,238],[57,57,164],[0;3]],Gaze::for_species("kettlurk"));
         append(&mut m,"kettlurk");
-        assert_eq!(m.mesh.positions.len(),16360);
+        assert_eq!(m.mesh.positions.len(),16484);
         assert_eq!(m.mesh.uvs.len(),m.mesh.positions.len());
         let mut first=0;
         for (i,part) in KETTLURK.parts.iter().enumerate() {
@@ -702,9 +702,9 @@ mod tests {
     #[test]
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
         let parts=&KETTLURK.parts;
-        assert_eq!(parts.len(),53);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16360);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),32508);
+        assert_eq!(parts.len(),47);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16484);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),32780);
         for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
             let ink=|w:&[f32;3]|(1.-w[0]-w[1]-w[2]).max(0.);
@@ -745,13 +745,12 @@ mod tests {
         for sheet in parts.iter().filter(|p|p.name=="surface foam eddy ribbon") {
             assert!(sheet.pigments.iter().all(|p|p[0]>0.76),"actual white crest surface");
         }
-        // Both exposed faces of both actual shoulders and palms carry
-        // physically attached shallow whitewater seams, not water-wide pigment.
+        // Both exposed faces of the complete continuous cascade arm carry
+        // a full-length physically attached shallow whitewater seam, not
+        // separate caps or a floating palm plate.
         for (name, joint, parent) in [
             ("arm whitewater seam","left","upper current arm"),
             ("arm whitewater seam","right","upper current arm"),
-            ("palm whitewater seam","tip_left","webbed palm"),
-            ("palm whitewater seam","tip_right","webbed palm"),
         ] {
             let seams: Vec<_> = parts.iter().filter(|p|p.name==name&&p.joint==joint).collect();
             let surface=parts.iter().find(|p|p.name==parent&&p.joint==joint).unwrap();
@@ -763,6 +762,11 @@ mod tests {
                     .fold(f32::INFINITY,f32::min);
                 assert!(nearest < 0.5, "foam must physically follow its native sheet");
             }
+        }
+        assert!(parts.iter().all(|p|p.name!="webbed palm" && p.name!="palm whitewater seam"));
+        for arm in parts.iter().filter(|p|p.name=="upper current arm") {
+            assert_eq!(arm.positions.len(),1062);
+            assert!(span(arm,1)>56.0,"single skin must run from shoulder through the webbed palm");
         }
         for pool in parts.iter().filter(|p|p.name=="braced water foot") {
             assert!(span(pool,0)>55. && span(pool,2)>30. && span(pool,1)<8.,
@@ -792,13 +796,16 @@ mod tests {
                     if p.name == "interwoven current" && volumes == 1 {
                         assert!(d > 0.75, "primary wave cannot fold through a nearly reversed surface normal");
                     }
+                    if p.name=="upper current arm" {
+                        assert!(d>0.88,"complete single curtain must bend smoothly through former wrist seam");
+                    }
                 }
             }
         }
-        assert_eq!(volumes, 6);
+        assert_eq!(volumes, 4);
         // The rejected native ice-like model had 283 abrupt normal jumps.
         // Keep the rounded flow continuous, including the inner elbow.
-        assert!(abrupt <= 45, "abrupt loft normal jumps: {abrupt}");
+        assert!(abrupt <= 25, "abrupt loft normal jumps: {abrupt}");
     }
 
     #[test]
@@ -1677,7 +1684,7 @@ mod tests {
             ("trailpup", 19),
             ("pathfang", 21),
             ("waywolf", 23),
-            ("kettlurk", 53),
+            ("kettlurk", 47),
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),

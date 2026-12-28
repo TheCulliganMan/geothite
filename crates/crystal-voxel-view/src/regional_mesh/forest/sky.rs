@@ -64,7 +64,7 @@ mod kettlurk_shape_tests {
         );
         mirage(&mut m, "kettlurk");
         for (label,count) in [
-            ("swept horn",2), ("webbed palm",2), ("braced water foot",2),
+            ("swept horn",2), ("upper current arm",2), ("braced water foot",2),
             ("interwoven current",2), ("curved web finger",6),
             ("narrow angular spectral eye socket",2), ("tiny pointed spectral gaze",2),
         ] {
@@ -141,8 +141,10 @@ mod kettlurk_shape_tests {
         let xmax=m.mesh.positions.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max);
         let ymax=m.mesh.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
         assert!((xmax-xmin)/ymax>1.15,"guardian must be wider than its crown height, not a narrow eel");
-        for palm in m.parts.iter().filter(|p|p.name.contains("/webbed palm-")) {
-            let verts=&m.mesh.positions[palm.vertices.clone()];
+        for palm in m.parts.iter().filter(|p|p.name.contains("/upper current arm-")) {
+            // The entire distal half of the single flowed arm IS the
+            // actual palm and web. No duplicate closed forearm plate.
+            let verts=&m.mesh.positions[palm.vertices.start+1+26*20..palm.vertices.end];
             let span=|axis:usize| verts.iter().map(|p|p[axis]).fold(f32::NEG_INFINITY,f32::max)-verts.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
             assert!(span(0)>26. && span(1)>29. && span(2)>22.,"claw palm must read as broad sculptural water, including oblique views");
         }
