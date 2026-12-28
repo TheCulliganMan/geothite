@@ -4,6 +4,8 @@ use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::{collections::HashMap, f32::consts::TAU};
 #[path = "park_parterre.rs"]
 mod park_parterre;
+#[path = "park_hedge_model.rs"]
+mod park_hedge_model;
 
 const PARK: &str = "MnR04C00R00";
 const FARM: &str = "MnR02C00R00";
@@ -320,7 +322,7 @@ fn furrow(
         }
     }
 }
-fn hedges(mesh: &mut SurfaceMeshData, b: [f32; 4], exposed: [bool; 4], snow: bool) {
+fn hedges(mesh: &mut SurfaceMeshData, b: [f32; 4], exposed: [bool; 4], snow: bool, point: IVec2) {
     let [w, e, n, s] = b;
     let u = (e - w) * 0.25;
     let turf = if snow {
@@ -355,6 +357,9 @@ fn hedges(mesh: &mut SurfaceMeshData, b: [f32; 4], exposed: [bool; 4], snow: boo
             boxy(mesh, [bb[0], bb[1], 0., 0.25 * u, bb[2], bb[3]], stone);
         }
     }
+    // The authenticated whole rose plot uses an original low clipped
+    // plant model. The fallback is retained only if model input is absent.
+    if park_hedge_model::append(mesh,bounds,u,point,snow) {return;}
     let foliage = if snow {
         [0.22, 0.37, 0.40, 1.]
     } else {
@@ -974,6 +979,7 @@ pub(super) fn append(
             [w, w + 4. * g.tile_width, n, n + 4. * g.tile_height],
             exposed,
             snow(frame, PARK, p),
+            p,
         );
         for j in plot {
             claimed[j] = true;
@@ -1914,7 +1920,7 @@ mod tests {
     #[test]
     fn dimensional_park_remains_inside_block_and_pond() {
         let mut m = SurfaceMeshData::default();
-        hedges(&mut m, [0., 32., 0., 32.], [true, false, true, true], false);
+        hedges(&mut m, [0., 32., 0., 32.], [true, false, true, true], false,IVec2::ZERO);
         assert!(m.positions.iter().all(|p| p.iter().all(|x| x.is_finite())
             && p[0] >= 0.
             && p[0] <= 32.
