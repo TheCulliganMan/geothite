@@ -108,6 +108,18 @@ mod tests {
     }
 
     #[test]
+    fn winona_survey_floor_has_no_retired_water_stencils() {
+        let mut prints=Vec::new();
+        draw("MnWinonaFieldStation",&mut |p|prints.push((p.x,p.y)));
+        assert!(prints.is_empty(),"native dry station floor owns its own art: {prints:?}");
+        // This is map-specific. Nearby station and authentic waterfront
+        // prints still reach both rendering paths.
+        let mut station=Vec::new();
+        draw("MnWinonaStation",&mut |p|station.push((p.x,p.y)));
+        assert!(station.contains(&(9,14))&&station.contains(&(12,14)));
+    }
+
+    #[test]
     fn gym_floor_art_is_owned_by_the_pack() {
         for city in [
             "Rochester",

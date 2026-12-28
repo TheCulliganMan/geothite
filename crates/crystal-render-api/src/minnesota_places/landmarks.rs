@@ -941,13 +941,11 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 ),
             ],
         ),
-        "MnWinonaFieldStation" => (
-            LAKE,
-            &[
-                (WAKE, &[(4, 6), (5, 7), (6, 8), (7, 9)]),
-                (WAVE, &[(7, 10), (8, 10)]),
-            ],
-        ),
+        // The native field station now owns a dry ceramic survey floor.
+        // Its original LCD room plan already suppressed this retired 4-wake
+        // / 2-wave stencil; the dimensional compositor did not. There is
+        // no water feature in these six live walking quadrants.
+        "MnWinonaFieldStation" => return,
         "MnWinonaHome1F" => (HONEY, &[(QUILT_STAR, &[(2, 5)])]),
         "MnWinonaHome2F" => (LAKE, &[(QUILT_STAR, &[(2, 3)])]),
         "MnWinonaStation" => (
