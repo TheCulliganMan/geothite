@@ -178,7 +178,62 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
         })?;
     }
     edit(data, "MnDuluthManorAttic", |_, room| {
-        refresh_motive(room, &["MnManorAtticArrivalText", "MnManorFinaleText"])?;
+        refresh_motive(
+            room,
+            &[
+                "MnManorAtticArrivalText",
+                "MnManorColdText",
+                "MnManorWindText",
+                "MnManorFinaleText",
+            ],
+        )?;
+        // The attic can be reached before either keepsake. Give its first
+        // unavoidable arrival scene the same exact return directions as the
+        // locked boat, while the player is still beside the only staircase.
+        // Keep the original receipt and completed-state guards intact.
+        for (branch, label) in [
+            ("MnManorCold", "MnManorColdText"),
+            ("MnManorWind", "MnManorWindText"),
+        ] {
+            ensure!(
+                room.scripts.get(branch).and_then(Value::as_array).map(Vec::as_slice)
+                    == Some([c("jumptext", &[label])].as_slice()),
+                "existing attic refusal changed: {branch}"
+            );
+        }
+        let arrival = room
+            .scripts
+            .get_mut("MnManorAtticArrival")
+            .and_then(Value::as_array_mut)
+            .context("canonical attic arrival")?;
+        ensure!(
+            arrival.as_slice()
+                == [
+                    c("checkevent", &["EVENT_MN_DULUTH_NELL_TAG"]),
+                    c("iftrue", &["MnManorEnd"]),
+                    c("checkevent", &["EVENT_MN_DULUTH_NELL_REUNITED"]),
+                    c("iftrue", &["MnManorEnd"]),
+                    c("checkevent", &["EVENT_MN_DULUTH_NELL_ATTIC"]),
+                    c("iftrue", &["MnManorEnd"]),
+                    c("opentext", &[]),
+                    c("writetext", &["MnManorAtticArrivalText"]),
+                    c("waitbutton", &[]),
+                    c("closetext", &[]),
+                    c("setevent", &["EVENT_MN_DULUTH_NELL_ATTIC"]),
+                    c("end", &[]),
+                ],
+            "existing attic arrival changed"
+        );
+        let end = arrival.len() - 1;
+        arrival.splice(
+            end..end,
+            [
+                c("checkevent", &[GLOVE]),
+                c("iffalse", &["MnManorCold"]),
+                c("checkevent", &[KEY]),
+                c("iffalse", &["MnManorWind"]),
+            ],
+        );
         let rows = room
             .scripts
             .get_mut("MnManorToy")

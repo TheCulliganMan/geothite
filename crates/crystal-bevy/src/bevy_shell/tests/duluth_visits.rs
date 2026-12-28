@@ -311,7 +311,8 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(event(&c,"EVENT_MN_DULUTH_NELL_KEY"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
-    settle(&mut c, Some("MnManorAtticArrivalText"));
+    let arrival = settle(&mut c, Some("MnManorAtticArrivalText"));
+    assert!(!arrival.contains("MnManorColdText") && !arrival.contains("MnManorWindText"));
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-attic");
     assert_eq!(at(&mut c), (2, 3));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
@@ -466,24 +467,50 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn duluth_manor_missing_keepsakes_give_correct_stair_directions() {
     let (root, r) = badge_trails::load();
-    let mut c = fixture_at_tile(&root, &r, "MnDuluthManorAttic", (2, 3));
-    settle(&mut c, None);
-    test_party(&r, &mut c, true);
-    let cold = read(&mut c, &r, (12, 9), "MnManorColdText");
-    for word in ["NW organ on 1F.", "west", "stair to 2F.", "east", "stairs lead to 1F."] {
-        assert!(cold.contains(word), "missing physical return clue {word}: {cold}");
-    }
-    for flag in ["EVENT_MN_DULUTH_NELL_MITTEN", "EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
-        assert!(!event(&c, flag), "missing prompt cannot award {flag}");
-    }
-    // Independent local checkpoint after the first documented keepsake.
-    c.shell.shell.session_mut().state_mut().flags.set_event_flag("EVENT_MN_DULUTH_NELL_MITTEN",true).unwrap();
-    mark_runtime_snapshot_dirty(&mut c.shell);
-    let wind = read(&mut c, &r, (12,9), "MnManorWindText");
-    for word in ["2F model ship.", "west", "stair to 2F.", "gallery's east"] {
-        assert!(wind.contains(word), "missing key clue {word}: {wind}");
-    }
-    for flag in ["EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
-        assert!(!event(&c, flag), "missing key prompt cannot award {flag}");
+    for (has_mitten, label, directions) in [
+        (
+            false,
+            "MnManorColdText",
+            &["NW organ on 1F.", "west", "stair to 2F.", "east", "stairs lead to 1F."][..],
+        ),
+        (
+            true,
+            "MnManorWindText",
+            &["2F model ship.", "west", "stair to 2F.", "gallery's east"][..],
+        ),
+    ] {
+        // Independent local checkpoint, on the real gallery landing. Enter
+        // the attic through its actual staircase before touching the boat.
+        let mut c = fixture_at_tile(&root, &r, "MnDuluthManorGallery", (2, 3));
+        settle(&mut c, None);
+        test_party(&r, &mut c, true);
+        if has_mitten {
+            c.shell.shell.session_mut().state_mut().flags
+                .set_event_flag("EVENT_MN_DULUTH_NELL_MITTEN", true).unwrap();
+            mark_runtime_snapshot_dirty(&mut c.shell);
+        }
+        let bag = c.shell.shell.session().state().bag.clone();
+        assert!(!event(&c, "EVENT_MN_DULUTH_NELL_ATTIC"));
+        cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
+        let arrival = settle(&mut c, Some("MnManorAtticArrivalText"));
+        assert!(arrival.contains(label), "arrival must offer the first missing keepsake: {arrival}");
+        assert!(!arrival.contains(if has_mitten { "MnManorColdText" } else { "MnManorWindText" }));
+        assert_eq!(at(&mut c), (2, 3), "directions arrive beside the actual return stair");
+        assert!(event(&c, "EVENT_MN_DULUTH_NELL_ATTIC"));
+        let retry = read(&mut c, &r, (12, 9), label);
+        for word in directions {
+            assert!(arrival.contains(word), "missing arrival return clue {word}: {arrival}");
+            assert!(retry.contains(word), "missing boat return clue {word}: {retry}");
+        }
+        assert_eq!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"), has_mitten);
+        for flag in ["EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
+            assert!(!event(&c, flag), "missing prompt cannot award {flag}");
+        }
+        assert_eq!(c.shell.shell.session().state().bag, bag);
+        cross(&mut c, &r, (2, 2), "MnDuluthManorGallery", (2, 3));
+        settle(&mut c, None);
+        cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
+        let repeated = settle(&mut c, None);
+        assert!(!repeated.contains("MnManorAtticArrivalText") && !repeated.contains(label));
     }
 }
