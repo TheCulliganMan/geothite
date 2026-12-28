@@ -168,6 +168,34 @@ mod tests {
         }
     }
     #[test]
+    fn cindore_molten_grin_is_attached_and_rear_vein_continues_through_actual_ore() {
+        let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="cindore").collect();
+        let mouth=parts.iter().find(|p|p.name=="glowing Cindore lower mouth seam" && p.joint=="head").unwrap();
+        let body=parts.iter().find(|p|p.name=="continuous sculpted furnace torso").unwrap();
+        let cap=parts.iter().find(|p|p.name=="angular charcoal brow and head cap").unwrap();
+        assert_eq!(mouth.positions.len(),342);
+        // Every original 20-vertex loop follows the actual face at its
+        // source-space ring center; the hot seam is not a floating lip.
+        for ring in mouth.positions[1..mouth.positions.len()-1].chunks_exact(20) {
+            let c=ring.iter().map(|p|Vec3::from_array(*p)).sum::<Vec3>()/20.;
+            let z=depth(body,c.x,c.y,1.).max(depth(cap,c.x,c.y,1.));
+            assert!((c.z-z-0.9).abs()<0.04);
+        }
+        let (lo,hi)=crate::species_rig::point_bounds(mouth.positions.iter().copied().map(Vec3::from_array));
+        assert!(hi.x-lo.x>43.);
+        assert!((lo.y-31.52305).abs()<0.0001,"native neck extent must remain at the authored forehead/face anchor");
+        for n in ["continuous sculpted furnace torso","angular charcoal brow and head cap","back ore pellet with chipped facets"] {
+            assert!(parts.iter().filter(|p|p.name==n).flat_map(|p|&p.pigments).filter(|w|w[1]>0.9).count()>30);
+        }
+        let crown=parts.iter().find(|p|p.name=="splitting molten iron ore crown").unwrap();
+        assert!(crown.pigments.iter().filter(|w|w[1]>0.9).count()>220);
+        assert!(parts.iter().filter(|p|p.name=="heavy articulated ore shoulder").flat_map(|p|&p.positions).all(|p|p[1]<49.));
+        let (lo,hi)=crate::species_rig::point_bounds(parts.iter().flat_map(|p|p.positions.iter().copied()).map(Vec3::from_array));
+        assert!(lo.distance(Vec3::new(-49.36331,-1.06493,-33.00216))<0.0001);
+        assert!(hi.distance(Vec3::new(47.34013,93.,31.03259))<0.0001);
+    }
+
+    #[test]
     fn original_mining_starters_distinct_ore_crown_heart_and_hollow_furnace() {
         for (i, species) in ["cindore", "pelletor", "mesablast"].into_iter().enumerate() {
             let p: Vec<_> = ART.parts.iter().filter(|p| p.species == species).collect();
