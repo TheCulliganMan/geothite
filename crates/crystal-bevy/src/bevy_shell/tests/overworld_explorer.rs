@@ -2277,6 +2277,38 @@ fn modern_packed_crowns_native_staples_rochester_in_four_climates() -> Result<()
     Ok(())
 }
 
+/// High-use private late thaw banks have three original woodland families
+/// each. Check their actual WALL quadrants rather than numeric aliases alone.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn late_thaw_crowns_native_itasca_tamarack_in_four_climates()->Result<()>{
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    for name in ["MnR14C00R00","MnR14C00R01","MnR20C01R00","MnR20C01R01"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("late native forest env")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("late native forest layout")?;
+        let allowed=|g|if name.starts_with("MnR14"){matches!(g,0x79..=0x7e|0xc9..=0xdf|0xe6..=0xeb)}else{matches!(g,0x6c..=0x71|0xc1..=0xdf|0xe6..=0xeb)};
+        let mut patches=Vec::new();
+        for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];
+            if r[0]=="FLOOR"&&r[1]=="FLOOR"&&r[2..].iter().all(|v|v=="WALL"){continue;}
+            for q in 0..4{let j=q/2*8+q%2*2;if r[q]=="WALL"&&[j,j+1,j+4,j+5].into_iter().all(|k|allowed(g[k])){patches.push(((i%w*32+q%2*16)as u32,(i/w*32+q/2*16)as u32));}}
+        }
+        ensure!(patches.len()>100,"late native dry wall canopy absent");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let time=if hour==12{"day"}else{"nite"};let palette=minnesota_field_ink::regional_canopy_proof_palette(name,env,time).context("late native crown palette")?;
+            let(mut total,mut hits,mut dark)=(0usize,0usize,0usize);let mut distinct=std::collections::BTreeSet::new();
+            for &(left,top)in &patches {let mut pattern=Vec::new();for y in top+3..top+13{for x in left+3..left+13{let c=&pixels.get_pixel(x,y).0[..3];let p=palette[1..].iter().position(|v|v.as_slice()==c);total+=1;hits+=usize::from(p.is_some());dark+=usize::from(p==Some(2));pattern.push(p);}}distinct.insert(pattern);}
+            eprintln!("{name} {period}: late native crown palette {hits}/{total}, {dark} dark understory, {} distinct",distinct.len());
+            if frozen{ensure!(hits<total/8,"clear late canopy leaked into winter");}else{ensure!(hits>total/2&&dark>total/20&&distinct.len()>20,"native late canopy absent or flat");}
+            if let Some(dir)=env::var_os("NORTHSTAR_LATE_THAW_CROWNS_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Actual native 04 encounter blades receive genuine internal ink variation
 /// with the exact archived alpha silhouette, original movement and priority.
 #[test]
