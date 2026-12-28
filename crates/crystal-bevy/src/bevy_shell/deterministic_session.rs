@@ -285,12 +285,7 @@ fn apply_keyboard_input(
             && !alt_pressed
             && !ctrl_pressed
             && keys.just_pressed(KeyCode::KeyZ)
-            && runtime_shell.player_walk_frame_ticks == 0
-            && runtime_shell.visible_ledge_jump.is_none()
-            && !runtime_shell.screen_fade.is_some_and(|fade| fade.alpha != 0)
-            && !customization_is_open()
-            && !save_manager_is_open()
-            && has_visible_shell_a_action(&mut runtime_shell).is_ok_and(|modal| !modal)
+            && may_latch_idle_overworld_a(&mut runtime_shell)
         {
             runtime_shell.pending_overworld_a_press = true;
         }
@@ -3807,6 +3802,34 @@ fn update_visible_stationary_movement_frame(runtime_shell: &mut BevyRuntimeShell
         scene.visible_object_facings.insert(object_id, facing);
     }
     Ok(())
+}
+
+/// Do not use the general A dispatcher alone: naming/mail and other
+/// shell-only surfaces can own their own raw hotkey while the underlying core
+/// snapshot still describes an idle field. A close/confirm on a host-only
+/// frame must never become a second field interaction on the next source tick.
+fn may_latch_idle_overworld_a(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if runtime_shell.player_walk_frame_ticks != 0
+        || runtime_shell.visible_ledge_jump.is_some()
+        || runtime_shell.screen_fade.is_some_and(|fade| fade.alpha != 0)
+        || runtime_shell.pending_mystery_gift.is_some()
+        || runtime_shell.pending_trainer_intro.is_some()
+        || runtime_shell.pending_overworld_step_boundary.is_some()
+        || runtime_shell.pending_field_notice_effect_frames.is_some()
+        || runtime_shell.visible_evolution.is_some()
+        || visible_noninteractive_field_animation_owns_input(runtime_shell)
+        || customization_is_open()
+        || save_manager_is_open()
+        || !has_visible_shell_a_action(runtime_shell).is_ok_and(|modal| !modal)
+    {
+        return false;
+    }
+    // The native script runner's player-boundary predicate covers shell-only
+    // naming, mail, menus and dialogue independently of the raw A query.
+    runtime_shell.shell.presentation_snapshot().is_ok_and(|snapshot| {
+        !visible_non_text_player_boundary(runtime_shell, &snapshot)
+            && !has_visible_auto_script_action(runtime_shell, &snapshot)
+    })
 }
 
 /// A latched field press may still be physically held when the next source

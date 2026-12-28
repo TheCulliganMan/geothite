@@ -2730,3 +2730,81 @@ fn classic_cargo_guard_accepts_held_a_edge_between_source_ticks() -> anyhow::Res
     assert!(entered, "native Cargo Guard battle must start through ordinary A inputs");
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK; actual field-owner checkpoint"]
+fn fast_host_field_a_latch_rejects_shell_only_modal_and_focus_loss() -> anyhow::Result<()> {
+    let (root, r) = winona::load();
+    let original = initialize_bevy_runtime_shell(
+        root, r.clone(),
+        BevyShellStart::NewGameAtRuntimeTile {
+            spawn_identifier: r.title_new_game_spawn_identifier()?,
+            map_name: "MnIceCargoBasement".into(), tile_x: 11, tile_y: 12,
+        }, BevyShellConfig { smoke_player_name: Some("CHRIS".into()), ..Default::default() },
+    )?;
+    let mut shell = prepare_map_trainer_encounter_preview_for_object(
+        original, "MnIceCargoBasement", Some("MN_ICE_CARGO_GUARD"),
+    )?;
+    assert!(may_latch_idle_overworld_a(&mut shell));
+    // These shell-owned naming and mail surfaces have no core textbox or
+    // menu in their underlying ordinary field snapshot. They are routed by
+    // the separate raw hotkey owner, not by the normal field A transaction.
+    shell.pending_name_input = Some(PendingNameInput {
+        label: "NAME?".into(), value: "CHRIS".into(), max_length: 10,
+        cursor_column: 0, cursor_row: 0, case: NameInputCase::Upper,
+    });
+    assert!(!has_visible_shell_a_action(&mut shell)?);
+    assert!(!may_latch_idle_overworld_a(&mut shell));
+    shell.pending_name_input = None;
+    shell.pending_name_choice = Some(VisibleNameChoice {
+        nickname_pages: VecDeque::new(), options: vec!["YES".into(), "NO".into()],
+        selected: 0, player_menu: None, player_phase: None,
+        motion_step: 0, motion_frames_remaining: 0, pending_player_name: None,
+    });
+    assert!(!may_latch_idle_overworld_a(&mut shell));
+    shell.pending_name_choice = None;
+    shell.pending_mail_read = Some(VisibleMailRead { mail: crate::core::models::pokemon::MailData {
+        message: "HELLO".into(), author: "CHRIS".into(), nationality: 0,
+        author_id: 1, species: "KINDLIT".into(), mail_type: "FLOWER_MAIL".into(),
+    }});
+    assert!(!may_latch_idle_overworld_a(&mut shell));
+    shell.pending_mail_read = None;
+    shell.field_notice = Some("A regular dialogue.".into());
+    assert!(!may_latch_idle_overworld_a(&mut shell));
+    shell.field_notice = None;
+    shell.start_menu_cursor = Some(MenuCursor { surface_id: "start".into(), option_index: 0 });
+    assert!(!may_latch_idle_overworld_a(&mut shell));
+    shell.start_menu_cursor = None;
+    assert!(may_latch_idle_overworld_a(&mut shell));
+
+    let mut app = integrated_shell_test_app(shell);
+    app.update();
+    app.insert_resource(RuntimeTickTimer::new(1.0 / 60.0));
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(4),
+    ));
+    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::KeyZ);
+    app.update();
+    assert!(app.world().resource::<BevyRuntimeShell>().pending_overworld_a_press);
+    // A real focus-loss message cancels the physical, queued and field latch
+    // before a source tick, preventing an interaction after returning focus.
+    app.world_mut().resource_mut::<Messages<WindowFocused>>().write(WindowFocused {
+        window: Entity::PLACEHOLDER, focused: false,
+    });
+    app.update();
+    {
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert!(!shell.pending_overworld_a_press);
+        assert!(shell.pending_ui_button_presses.is_empty());
+        assert!(!app.world().resource::<ButtonInput<KeyCode>>().pressed(KeyCode::KeyZ));
+    }
+    for _ in 0..24 { app.update(); }
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let snapshot = shell.shell.snapshot()?;
+    assert_eq!(snapshot.overworld.tile, TilePosition::new(11, 12));
+    assert!(snapshot.battle.is_none());
+    assert!(!snapshot.ui.text_window_open);
+    assert!(!shell.pending_overworld_a_press);
+    assert_eq!(shell.last_error, None);
+    Ok(())
+}
