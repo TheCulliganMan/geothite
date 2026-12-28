@@ -1,0 +1,332 @@
+//! Materialized opening-town houses reuse 08/09/1a/11 in the Glacier Rail
+//! bank; ordinary Johto recognition never admitted these three buildings.
+//! Claim only the complete authenticated source lot at its true address.
+use super::*;
+#[path = "winona_homes_art.rs"]
+mod art;
+use art::Kind;
+const CEDAR: Paint = [0.43, 0.23, 0.11];
+const DARK: Paint = [0.08, 0.048, 0.037];
+const IVORY: Paint = [0.78, 0.63, 0.40];
+const GLASS: Paint = [0.041, 0.22, 0.28];
+const STONE: Paint = [0.52, 0.47, 0.40];
+pub(super) fn locate(
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    t: &VisualTile,
+    owner: &str,
+) -> Option<Facade> {
+    if owner != "MnWinona" || t.source.tileset_id.as_ref() != art::BANK || t.source.metatile_id != 8
+    {
+        return None;
+    }
+    let left = t.column as usize;
+    let top = t.row as usize;
+    if left + 8 > g.width || top + 8 > g.height {
+        return None;
+    }
+    for y in 0..8 {
+        for x in 0..8 {
+            let s = &cells[(top + y) * g.width + left + x].source;
+            let (b, g) = art::source(x, y);
+            if s.tileset_id.as_ref() != art::BANK
+                || s.metatile_id != b
+                || s.tile_index != g
+                || s.subtile_column as usize != x % 4
+                || s.subtile_row as usize != y % 4
+            {
+                return None;
+            }
+        }
+    }
+    Some(Facade {
+        left,
+        top,
+        width: 8,
+        height: 8,
+        roof_rows: 4,
+        door: 2,
+        double: false,
+        west_sign: false,
+        style: Timber,
+    })
+}
+pub(super) fn applies(owner: &str, door: [i32; 2], s: Facade) -> bool {
+    owner == "MnWinona"
+        && art::home(door).is_some()
+        && s.style == Timber
+        && s.width == 8
+        && s.height == 8
+        && s.roof_rows == 4
+        && s.door == 2
+        && !s.double
+        && !s.west_sign
+}
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    g: &GridGeometry,
+    s: Facade,
+    paintings: &mut northstar::Paintings,
+    door: [i32; 2],
+    snow: bool,
+) {
+    let Some(kind) = art::home(door) else {
+        return;
+    };
+    let (west, _, _, _) = g.bounds(s.left, s.top);
+    let (x, _, z, south) = g.bounds(s.left + s.door + 1, s.top + s.height - 1);
+    let start = mesh.solid.positions.len();
+    let paint = paintings.surface.positions.len();
+    let mut h = Structure {
+        surface: &mut mesh.solid,
+        grid: g,
+        west,
+        south,
+    };
+    shell(&mut h, kind, s.door as f32 + 1., snow, start);
+    paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
+    super::super::mark_authored_rect(
+        mesh,
+        g,
+        [s.left, s.top, s.width, s.height],
+        "northstar/street-front",
+    );
+}
+fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
+    let siding = if k == Kind::Net {
+        CEDAR
+    } else if k == Kind::Quilt {
+        [0.52, 0.32, 0.19]
+    } else {
+        [0.61, 0.53, 0.36]
+    };
+    h.block([0.18, 7.82], [0., 0.32], [0.18, 7.82], STONE);
+    h.block([0.35, 7.65], [0.32, 3.46], [0.61, 7.42], siding);
+    for i in 0..9 {
+        let y = 0.45 + i as f32 * 0.32;
+        h.block([0.34, 7.66], [y, y + 0.025], [0.59, 0.63], DARK);
+        h.block([0.34, 7.66], [y, y + 0.025], [7.40, 7.44], DARK);
+        for x in [0.35, 7.65] {
+            h.block([x - 0.02, x + 0.02], [y, y + 0.025], [0.63, 7.40], DARK);
+        }
+    }
+    for x in [0.35, 7.65] {
+        let mut q = [
+            [x, 3.46, 0.41],
+            [x, art::roof_y(k, 4.), 4.],
+            [x, 3.46, 7.59],
+            [x, 3.46, 4.],
+        ];
+        if x > 1. {
+            q.reverse();
+        }
+        h.panel(q, siding);
+    }
+    for (q, c) in art::roof(k, snow) {
+        h.panel(q, c);
+    }
+    h.block([0.13, 7.87], [3.23, 3.46], [0.12, 0.68], DARK);
+    h.block([0.15, 7.85], [3.17, 3.25], [0.13, 0.68], IVORY);
+    for x in [0.46, 4.38, 7.54] {
+        h.block([x - 0.09, x + 0.09], [0.33, 3.18], [0.31, 0.57], IVORY);
+    }
+    let door_col = if k == Kind::Net {
+        [0.65, 0.11, 0.07]
+    } else {
+        [0.12, 0.27, 0.24]
+    };
+    h.block(
+        [door - 0.90, door + 0.90],
+        [0.32, 2.83],
+        [0.48, 0.67],
+        IVORY,
+    );
+    h.block(
+        [door - 0.76, door + 0.76],
+        [0.35, 2.65],
+        [0.45, 0.55],
+        door_col,
+    );
+    window(h, door, 1.47, 2.38, 0.52, 0.43, start);
+    h.block([door + 0.54, door + 0.64], [0.98, 1.08], [0.37, 0.45], GOLD);
+    window(h, 1.08, 0.94, 2.49, 0.50, 0.59, start);
+    window(h, 5.94, 0.94, 2.49, 0.80, 0.59, start);
+    for x in [0.35, 7.65] {
+        let e = x + if x < 1. { -0.06 } else { 0.06 };
+        for d in [2.13, 5.47] {
+            h.block(
+                [e - 0.05, e + 0.05],
+                [1.01, 2.62],
+                [d - 0.52, d + 0.52],
+                IVORY,
+            );
+            h.block(
+                [e - 0.06, e + 0.06],
+                [1.13, 2.50],
+                [d - 0.42, d + 0.42],
+                GLASS,
+            );
+        }
+    }
+    match k {
+        Kind::Net => {
+            // The native net mender's actual small hanging diamond net and floats.
+            for i in 0..5 {
+                let a = 1.14 + i as f32 * 0.43;
+                let b = 4.35 - i as f32 * 0.43;
+                h.panel(
+                    [
+                        [a, 2.88, 0.30],
+                        [a + 0.035, 2.88, 0.30],
+                        [b + 0.035, 3.15, 0.30],
+                        [b, 3.15, 0.30],
+                    ],
+                    IVORY,
+                );
+                h.panel(
+                    [
+                        [b, 2.88, 0.29],
+                        [b + 0.035, 2.88, 0.29],
+                        [a + 0.035, 3.15, 0.29],
+                        [a, 3.15, 0.29],
+                    ],
+                    IVORY,
+                );
+            }
+            for i in 0..6 {
+                let x = 1.17 + i as f32 * 0.59;
+                h.block([x - 0.06, x + 0.06], [3.13, 3.24], [0.24, 0.33], GOLD);
+            }
+            h.block([1.16, 2.62], [3.56, 4.49], [1.04, 2.68], siding);
+            window(h, 1.89, 3.89, 4.36, 0.48, 1.02, start);
+            h.block([1.00, 2.76], [4.49, 4.67], [0.91, 2.81], art::colour(k));
+            if snow {
+                h.block([1.03, 2.73], [4.67, 4.75], [0.96, 2.76], art::SNOW);
+            }
+        }
+        Kind::Quilt => {
+            // Original square sampler hangs on the right bay. Nine actual fabric
+            // panels, each separately coloured and pinned to a short wooden rail.
+            h.block([4.72, 6.96], [1.76, 3.05], [0.22, 0.30], DARK);
+            for y in 0..3 {
+                for x in 0..3 {
+                    let l = 4.79 + x as f32 * 0.70;
+                    let b = 1.82 + y as f32 * 0.39;
+                    let c = if (x + y) % 2 == 0 {
+                        [0.62, 0.17, 0.25]
+                    } else {
+                        IVORY
+                    };
+                    h.block([l, l + 0.68], [b, b + 0.37], [0.16, 0.22], c);
+                }
+            }
+            h.block([4.61, 7.05], [3.04, 3.15], [0.13, 0.29], CEDAR);
+        }
+        Kind::Bird => {
+            // Steep green roof and a tall original front attic gable window.
+            let c = 4.;
+            h.block([2.80, 5.20], [3.57, 4.78], [0.93, 2.55], siding);
+            for (a, b) in [(2.64, c), (c, 5.36)] {
+                let y = |x: f32| 5.65 - (x - c).abs() * 0.67;
+                h.panel(
+                    [
+                        [a, y(a), 0.80],
+                        [b, y(b), 0.80],
+                        [b, y(b), 2.55],
+                        [a, y(a), 2.55],
+                    ],
+                    art::colour(k),
+                );
+                if snow {
+                    h.panel(
+                        [
+                            [a, y(a) + 0.075, 0.91],
+                            [b, y(b) + 0.075, 0.91],
+                            [b, y(b) + 0.075, 2.47],
+                            [a, y(a) + 0.075, 2.47],
+                        ],
+                        art::SNOW,
+                    );
+                }
+            }
+            h.panel(
+                [
+                    [2.80, 4.78, 0.88],
+                    [5.20, 4.78, 0.88],
+                    [4., 5.57, 0.88],
+                    [4., 4.78, 0.88],
+                ],
+                siding,
+            );
+            window(h, 4., 3.92, 4.71, 0.67, 0.90, start);
+        }
+    }
+    // All three original buildings have a restrained roof flue.
+    h.block([6.46, 7.05], [3.90, 4.85], [5.56, 6.22], CEDAR);
+    h.block([6.35, 7.16], [4.80, 4.98], [5.47, 6.31], STONE);
+    if snow {
+        h.block([6.38, 7.13], [4.98, 5.05], [5.50, 6.28], art::SNOW);
+    }
+}
+fn window(h: &mut Structure<'_>, x: f32, b: f32, t: f32, r: f32, d: f32, start: usize) {
+    h.block(
+        [x - r - 0.08, x + r + 0.08],
+        [b - 0.08, t + 0.08],
+        [d - 0.025, d + 0.09],
+        IVORY,
+    );
+    let first = h.surface.positions.len();
+    h.block([x - r, x + r], [b, t], [d - 0.06, d - 0.01], GLASS);
+    let end = h.surface.positions.len();
+    city_lights::mark_window(h.surface, first..end, start, false);
+    h.block([x - 0.04, x + 0.04], [b, t], [d - 0.08, d - 0.04], DARK);
+    h.block(
+        [x - r, x + r],
+        [(b + t) * 0.5 - 0.03, (b + t) * 0.5 + 0.03],
+        [d - 0.08, d - 0.04],
+        DARK,
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::render;
+    use super::*;
+    use crate::mesh::tests as fixture;
+
+    #[test]
+    fn complete_native_glacier_lots_render_once_and_reject_corrupted_source() {
+        let (width, height) = (64usize, 56usize);
+        let count = width * height;
+        let mut blank = fixture::source_with_tile(1, 0, 0, 6);
+        blank.tileset_id = art::BANK.into();
+        let mut sources = vec![blank; count];
+        let doors = [[19usize, 13usize], [7, 15], [21, 7]];
+        for [x, y] in doors {
+            let (l, t) = (2 * x - 2, 2 * y - 6);
+            for cy in 0..8 {
+                for cx in 0..8 {
+                    let (b, g) = art::source(cx, cy);
+                    let mut s = fixture::source_with_tile(b, (cx % 4) as u8, (cy % 4) as u8, g);
+                    s.tileset_id = art::BANK.into();
+                    sources[(t + cy) * width + l + cx] = s;
+                }
+            }
+        }
+        let mut frame = fixture::frame(width as u32, height as u32, sources);
+        frame.map_id = "MnWinona".into();
+        let reserved = vec![false; count];
+        let (mesh, claimed) = render(&frame, &reserved);
+        assert_eq!(claimed.iter().filter(|&&v| v).count(), 192);
+        assert_eq!(mesh.rigid_buildings.len(), 3);
+        frame.tiles[(2 * 13 - 6) * width + 2 * 19 - 2]
+            .source
+            .tile_index = 1;
+        assert_eq!(
+            render(&frame, &reserved).1.iter().filter(|&&v| v).count(),
+            128
+        );
+        frame.map_id = "MnRochester".into();
+        assert!(!render(&frame, &reserved).1.contains(&true));
+    }
+}
