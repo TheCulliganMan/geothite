@@ -182,6 +182,113 @@ fn keeper_fixture(k:&mut Kit<'_>,kind:Keeper) {
         }
     }
 }
+// The historic Split Rock quarters have warm timber, a real stove, two
+// pillows and the actual cliff-tram log exhibit. Each original 2x2 group
+// is a distinct composed piece, never the shared cabinet fallback.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum HistoricKeeper {ReadingDesk,Library,Bed,Drawers,TramLog,Stove}
+const HISTORIC_KEEPER:&[(HistoricKeeper,u8,[usize;4])]=&[
+    (HistoricKeeper::ReadingDesk,b'D',[8,4,2,2]),
+    (HistoricKeeper::Library,b'C',[2,6,2,2]),
+    (HistoricKeeper::Bed,b'B',[10,6,2,2]),
+    (HistoricKeeper::Drawers,b'C',[12,6,2,2]),
+    (HistoricKeeper::TramLog,b'D',[4,8,2,2]),
+    (HistoricKeeper::Stove,b'C',[12,8,2,2]),
+];
+fn split_keeper(p:&Plan)->bool {p.map=="MnR11SplitRockLighthouseQuarters"&&p.width==16&&p.height==12&&admits(p)}
+fn historic_keeper_source(p:&Plan,role:u8,[x,z,w,h]:[usize;4])->bool {
+    split_keeper(p)&&(z..z+h).all(|zz|(x..x+w).all(|xx|p.cell(xx,zz)==Some((0x3e,role))))
+}
+fn keeper_books(k:&mut Kit<'_>,x:f32,z:f32,base:f32,span:f32){
+    let colors=[[0.17,0.29,0.44],[0.48,0.20,0.12],[0.76,0.57,0.27],[0.11,0.31,0.28],[0.28,0.20,0.13]];
+    for i in 0..6 {let a=x+i as f32*span/6.;let w=span/6.-0.12;let h=3.3+(i%3) as f32*0.43;
+        k.block([a,a+w,base,base+h,z,z+3.8],colors[i%colors.len()]);
+        k.block([a+0.14,a+w-0.14,base+0.42,base+0.66,z+3.81,z+3.92],CREAM);
+        k.block([a+0.14,a+w-0.14,base+h-0.55,base+h-0.34,z+3.81,z+3.92],GOLD);
+    }
+}
+fn historic_keeper_fixture(k:&mut Kit<'_>,kind:HistoricKeeper){
+    let walnut=[0.26,0.13,0.085];let trim=[0.52,0.29,0.14];let warm=[0.71,0.46,0.25];let cream=[0.90,0.81,0.60];let dark=[0.09,0.07,0.06];
+    k.block([0.,16.,0.025,0.12,0.,16.],walnut);
+    match kind {
+        HistoricKeeper::ReadingDesk=>{
+            drawers(k,warm,trim);open_book(k,1.1,2.0,6.1,8.0,6.3);
+            k.ring([11.3,5.0],&[(1.65,6.3,walnut),(1.8,6.6,GOLD),(1.0,6.95,trim),(0.32,7.2,GOLD),(0.32,10.25,GOLD),(1.35,10.35,IRON),(2.15,10.6,[0.12,0.39,0.44]),(1.15,12.4,[0.34,0.62,0.66]),(0.,12.7,IRON)]);
+        }
+        HistoricKeeper::Library=>{
+            drawers(k,warm,trim);
+            k.block([0.65,15.35,6.3,13.4,0.75,2.1],walnut);
+            for x in [0.65,14.3] {k.block([x,x+1.05,6.3,13.4,2.1,7.3],trim);}
+            k.block([0.40,15.60,13.4,14.05,0.5,7.60],trim);
+            keeper_books(k,1.85,2.4,6.3,12.3);
+        }
+        HistoricKeeper::Bed=>{
+            for x in [0.8,13.8] {for z in [0.8,13.8] {k.block([x,x+1.0,0.12,2.45,z,z+1.0],walnut);}}
+            k.block([0.4,15.6,2.45,3.2,0.45,15.55],trim);
+            k.block([0.65,15.35,3.2,4.9,0.62,15.25],cream);
+            k.block([0.68,15.32,4.9,5.55,6.04,15.28],[0.24,0.48,0.34]);
+            k.block([0.9,15.1,5.55,5.68,6.55,14.95],[0.49,0.67,0.39]);
+            for i in 0..6 {for j in 0..3 {let x=1.25+i as f32*2.3;let z=7.25+j as f32*2.5;let v=if (i+j)%2==0 {[0.29,0.49,0.31]}else{[0.66,0.74,0.41]};k.block([x,x+1.1,5.69,5.75,z,z+1.1],v);}}
+            for x in [0.95,8.2] {k.block([x,x+6.75,4.95,6.45,1.45,5.55],cream);k.block([x+0.25,x+6.50,6.45,6.58,1.7,5.25],[0.96,0.88,0.67]);}
+            k.block([0.4,15.6,2.5,8.35,0.45,1.15],trim);
+            k.block([0.3,15.7,8.35,8.8,0.32,1.3],GOLD);
+        }
+        HistoricKeeper::Drawers=>{
+            // Actual source two-tier gold-front cabinet with books above.
+            k.block([0.65,15.35,0.12,1.0,0.75,15.25],walnut);
+            k.block([0.8,15.2,1.0,10.9,1.0,14.75],trim);
+            for x in [1.15,8.15] {for y in [1.55,4.6,7.65] {
+                k.block([x,x+6.7,y,y+2.78,14.76,14.92],dark);
+                k.block([x+0.21,x+6.49,y+0.19,y+2.59,14.93,15.07],warm);
+                k.block([x+0.44,x+6.26,y+0.40,y+2.38,15.08,15.15],GOLD);
+                k.block([x+2.32,x+4.38,y+1.47,y+1.78,15.16,15.34],cream);
+            }}
+            k.block([0.45,15.55,10.9,11.4,0.6,15.3],trim);
+            k.block([0.8,15.2,11.4,15.9,0.8,2.0],walnut);
+            for x in [0.8,14.25] {k.block([x,x+0.95,11.4,15.9,2.0,7.0],trim);}
+            k.block([0.55,15.45,15.9,16.25,0.6,7.15],trim);
+            keeper_books(k,1.8,2.12,11.4,12.4);
+        }
+        HistoricKeeper::TramLog=>{
+            // Existing (4,8) SPLIT ROCK LOG explains how supplies rode the
+            // cliff tram. The source's dark framed diagonal exhibit becomes
+            // a low physical museum model, with its gold track and cart.
+            k.block([0.45,15.55,0.12,1.2,0.65,15.35],walnut);
+            k.block([0.55,15.45,1.2,4.4,0.75,15.25],trim);
+            k.block([0.3,15.7,4.4,4.9,0.5,15.5],GOLD);
+            let plane=|x:f32,z:f32,dy:f32|[x,5.0+(14.8-z)*0.45+dy,z];
+            k.face([plane(0.75,0.65,0.),plane(0.75,14.8,0.),plane(15.25,14.8,0.),plane(15.25,0.65,0.)],dark);
+            for (a,b) in [(2.7,3.2),(4.0,4.5)] {
+                k.face([plane(a,12.5,0.10),plane(a+8.5,2.0,0.10),plane(b+8.5,2.0,0.10),plane(b,12.5,0.10)],GOLD);
+            }
+            for i in 0..7 {let t=i as f32/6.;let (x,z)=(2.45+t*8.5,12.5-t*10.5);k.face([plane(x,z,0.16),plane(x+2.2,z,0.16),plane(x+2.2,z+0.28,0.16),plane(x,z+0.28,0.16)],cream);}
+            let c=[8.1,8.4];let y=plane(c[0],c[1],0.22)[1];
+            k.block([6.85,9.75,y,y+1.25,6.95,9.1],warm);
+            k.block([7.07,9.53,y+1.25,y+1.48,7.1,8.95],GOLD);
+            k.block([7.15,9.45,y+0.32,y+1.0,9.11,9.26],dark);
+            for x in [1.05,14.95] {k.block([x-0.15,x+0.15,4.9,11.3,0.65,1.0],trim);}
+            k.block([0.65,15.35,11.3,11.75,0.4,0.95],GOLD);
+        }
+        HistoricKeeper::Stove=>{
+            // Actual lower-left iron stove and upper pipe in the combined
+            // source 2x2 slot; the right remains its own wooden dresser.
+            for x in [0.75,6.0] {for z in [1.5,12.0] {k.block([x,x+0.70,0.12,1.8,z,z+0.65],IRON);}}
+            k.block([0.75,6.85,1.8,9.2,1.0,13.0],IRON);
+            k.block([0.45,7.15,9.2,9.85,0.7,13.3],SILVER);
+            k.block([1.25,6.35,3.2,7.95,13.01,13.24],dark);
+            k.block([1.63,5.97,3.65,7.55,13.25,13.45],[0.80,0.32,0.10]);
+            for (x,y) in [(2.0,4.6),(3.0,6.1),(4.1,5.0),(5.1,6.5)] {k.block([x,x+0.53,3.8,y,13.46,13.52],[0.98,0.68,0.24]);}
+            k.block([1.2,6.4,2.78,3.15,13.43,13.67],SILVER);
+            k.ring([3.75,3.6],&[(1.28,9.85,IRON),(1.28,15.0,IRON),(1.43,15.26,SILVER),(1.2,15.54,IRON),(1.2,18.12,IRON),(0.,18.12,IRON)]);
+            k.block([8.1,15.35,0.12,1.0,0.8,15.1],walnut);
+            k.block([8.2,15.25,1.0,11.2,1.0,14.6],warm);
+            for y in [2.0,5.0,8.0] {k.block([8.65,14.8,y,y+2.6,14.61,14.83],dark);k.block([8.85,14.6,y+0.18,y+2.42,14.84,15.0],GOLD);k.block([10.8,12.65,y+1.25,y+1.54,15.01,15.22],cream);}
+            k.block([7.95,15.55,11.2,11.75,0.65,15.3],trim);
+            k.block([8.85,14.55,11.75,11.95,1.65,7.0],cream);
+            k.ring([12.1,10.0],&[(1.15,11.75,IRON),(1.20,12.0,cream),(1.10,13.2,cream),(0.86,13.2,SILVER),(0.66,12.9,IRON),(0.,12.9,IRON)]);
+        }
+    }
+}
 pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
     if !admits(p) {return false;}
     let Some((id,role))=p.cell(k.plot.x,k.plot.z) else{return false;};
@@ -200,6 +307,7 @@ pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
         }
         return true;
     }
+    if split_keeper(p) && id==0x3e {k.top(0.02);return true;}
     if uniform_fixture(p,k.plot.x,k.plot.z,role) {
         k.block([0.,16.,0.,0.12,0.,16.],if modern(p){SILVER}else{CREAM});
         return true;
@@ -240,6 +348,16 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]) {
             if !keeper_source(p,role,rect){continue;}
             if let Some(pp)=link::group(mesh,g,plots,role,rect){
                 let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));keeper_fixture(&mut k,kind);
+                k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+            }
+        }
+        return;
+    }
+    if split_keeper(p) {
+        for &(kind,role,rect) in HISTORIC_KEEPER {
+            if !historic_keeper_source(p,role,rect){continue;}
+            if let Some(pp)=link::group(mesh,g,plots,role,rect){
+                let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));historic_keeper_fixture(&mut k,kind);
                 k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
             }
         }
@@ -329,6 +447,18 @@ pub(super) fn lantern(k:&mut Kit<'_>,p:&Plan)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn splitrock_six_historic_fixtures_keep_actual_log_and_bed_stove_footprints() {
+        let id=plans().iter().position(|p|p.map=="MnR11SplitRockLighthouseQuarters").unwrap();let p=&plans()[id];
+        assert_eq!(HISTORIC_KEEPER.len(),6);assert_eq!(HISTORIC_KEEPER[4],(HistoricKeeper::TramLog,b'D',[4,8,2,2]));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for &(kind,role,[x,z,w,h]) in HISTORIC_KEEPER {
+            assert!(historic_keeper_source(p,role,[x,z,w,h]));let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role,plan:id},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};historic_keeper_fixture(&mut k,kind);
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=19.).contains(&p[1])));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+        assert!(!historic_keeper_source(p,b'C',[2,8,2,2])); // actual floor source must not become crate geometry
+    }
     #[test]
     fn offset_marais_bed_and_harbor_log_own_only_exact_existing_keeper_fixtures() {
         let id=plans().iter().position(|p|p.map=="MnGrandMaraisLighthouseQuarters").unwrap();let p=&plans()[id];
