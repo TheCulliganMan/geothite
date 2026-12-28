@@ -116,6 +116,33 @@ mod tests {
         }).fold(f32::NEG_INFINITY,f32::max)
     }
     #[test]
+    fn pelletor_two_rear_molten_ports_are_physical_recesses_with_dark_divider() {
+        let parts=ART.parts.iter().filter(|p|p.species=="pelletor").collect::<Vec<_>>();
+        assert_eq!(parts.len(),27);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),10_862);
+        let shell=parts.iter().find(|p|p.name=="rounded recessed twin rear furnace surround").unwrap();
+        let bridge=parts.iter().find(|p|p.name=="dark iron bridge separating rear ports").unwrap();
+        let slots=parts.iter().filter(|p|p.name=="recessed rear molten furnace port").collect::<Vec<_>>();
+        assert_eq!(slots.len(),2);
+        assert!(shell.joint=="body" && bridge.joint=="body" && slots.iter().all(|p|p.joint=="body"));
+        assert!(slots.iter().all(|p|p.pigments.iter().all(|w|w[1]>0.90)));
+        assert!(bridge.pigments.iter().all(|w|w[1]==0.0 && w[2]>0.85));
+        let rim=shell.positions.iter().map(|p|-p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(rim>36.5);
+        for x in [-5.0,0.0,5.0] {
+            for y in [34.0,44.0] {
+                let floor=depth(shell,x,y,-1.0);
+                let bar=slots.iter().map(|p|depth(p,x,y,-1.0)).fold(f32::NEG_INFINITY,f32::max);
+                assert!((30.9..31.1).contains(&floor));
+                assert!((33.0..33.4).contains(&bar));
+                assert!(rim-bar>3.0 && bar-floor>2.0);
+            }
+            let divider=depth(bridge,x,39.0,-1.0);
+            assert!(divider>35.5);
+            assert!(slots.iter().all(|p|!depth(p,x,39.0,-1.0).is_finite()));
+        }
+    }
+    #[test]
     fn mesablast_three_recessed_hot_slots_each_side_and_four_rear_exhausts() {
         let parts=ART.parts.iter().filter(|p|p.species=="mesablast").collect::<Vec<_>>();
         assert_eq!(parts.len(),46);

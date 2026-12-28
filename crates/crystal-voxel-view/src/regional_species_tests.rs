@@ -2402,3 +2402,16 @@ fn rimefoil_broad_ice_sails_keep_native_wing_attachment_and_motion() {
         }
     }
 }
+
+#[test]
+fn pelletor_twin_rear_ports_follow_native_body_and_all_motion_clips() {
+    let rig=fixture("pelletor");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

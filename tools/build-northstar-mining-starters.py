@@ -124,6 +124,33 @@ def shoulder_firebox(species,side,arm):
     z=face*17.25+.75*r*v
     return(x,y,z),pigment(.08*clamp(v+.35),.96,0)
    mesh_part(species,'recessed shoulder furnace louver',arm,12,14,louver,0)
+
+def pelletor_rear_furnace(species):
+ # The approved rear sprite has two broad horizontal hot apertures
+ # across a single rounded iron-ore shell, with a thick dark divider.
+ # A closed radial loft forms a genuinely recessed back-facing opening.
+ profile=[(0,-22),(.64,-22),(.91,-27),(1,-33),(.91,-36),(.72,-37),(.63,-34),(.55,-31),(0,-31)]
+ def shell(t,a):
+  q=t*(len(profile)-1);i=min(len(profile)-2,int(q));f=q-i
+  r,z=[profile[i][k]*(1-f)+profile[i+1][k]*f for k in (0,1)]
+  u,v=math.cos(a),math.sin(a)
+  x=18*r*math.copysign(abs(u)**.53,u)
+  y=21*r*math.copysign(abs(v)**.62,v)
+  cavity=clamp((.70-r)*8)*clamp((-z-28)*.55)
+  outer=clamp((v+.8)*.36)*clamp((r-.67)*5)
+  return(x,39+y,z),pigment(.24*outer,0,.95*(1-cavity))
+ mesh_part(species,'rounded recessed twin rear furnace surround','body',40,36,shell,0)
+ # Separate deep hot bar surfaces, divided vertically by a dark ore bridge.
+ for y in (34,44):
+  def slot(t,a,y=y):
+   rad=wave(t)**.44;u,v=math.cos(a),math.sin(a)
+   return(-9.5+19*t,y+2.9*rad*math.copysign(abs(u)**.65,u),-32.4+.85*rad*v),pigment(.10*clamp(v+.4),.98,0)
+  mesh_part(species,'recessed rear molten furnace port','body',18,20,slot,0)
+ def divider(t,a):
+  rad=wave(t)**.53;u,v=math.cos(a),math.sin(a)
+  return(-13+26*t,39+2.2*rad*u,-33.5+2.5*rad*v),pigment(.08*clamp(v+.5),0,.96)
+ mesh_part(species,'dark iron bridge separating rear ports','body',18,20,divider,0)
+
 def rear_firebox(species):
  # Closed rear inset with four horizontal slots, actual larger forged
  # rectangular surround from the approved rear portrait.
@@ -170,6 +197,7 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
   else:
    # Authentic round golden central pellet core set into dark collar.
    oval(species,'faceted dark furnace core collar','body',(0,32,24),(18,18,7),lambda t,u,v:pigment(.02,.15,.95),18,24)
+   pelletor_rear_furnace(species)
    oval(species,'bright molten circular pellet heart','body',(0,32,30),(13,13,4),lambda t,u,v:pigment(.16*clamp(v+.6),.98*(1-.16*clamp(v+.6)),0),20,24)
  else:
   # Adult's real flue is concave: continuous iron chimney, several
@@ -209,9 +237,9 @@ for s in ('cindore','pelletor','mesablast'):print(s,sum(len(p['positions'])for p
 
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=900;scene.render.resolution_y=820;scene.render.resolution_percentage=100;scene.world.color=(.24,.24,.24);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.25
-for ob in coll.objects:ob.hide_render=ob.get('native_species')!='mesablast'
+for ob in coll.objects:ob.hide_render=ob.get('native_species')!='pelletor'
 for loc,power,size in [((-3,-4,4),420,3),((4,-2,3),180,4),((1,4,4),260,3)]:
  bpy.ops.object.light_add(type='AREA',location=loc);o=bpy.context.object;o.data.energy=power;o.data.shape='DISK';o.data.size=size;o.rotation_euler=(Vector((0,0,.5))-o.location).to_track_quat('-Z','Y').to_euler()
 bpy.ops.object.camera_add();cam=bpy.context.object;cam.data.type='ORTHO';cam.data.ortho_scale=1.8;scene.camera=cam
 for name,loc in [('front',(1.7,-4.5,1.6)),('rear',(-1.7,4.5,1.6)),('side',(4.6,0,1.5))]:
- cam.location=loc;cam.rotation_euler=(Vector((0,0,.47))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str((out/('mesablast-'+name+'.png')).resolve());bpy.ops.render.render(write_still=True)
+ cam.location=loc;cam.rotation_euler=(Vector((0,0,.47))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str((out/('pelletor-'+name+'.png')).resolve());bpy.ops.render.render(write_still=True)
