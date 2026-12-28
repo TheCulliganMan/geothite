@@ -36,6 +36,24 @@ const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xfff
 #[rustfmt::skip]
 const ELY_PASS:[u32;12]=[0x7f,0x67,0x71,0x71,0x61,0xb,0x60,0x68,0x71,0x61,0x61,0x7f];
 
+// Three Bluff Trail sections: actual complete all-WALL private crown
+// recipes in mn_outdoor_headwaters_stairs and mn_headwaters, all f0..fe.
+// Their earlier classic southern painter uses style 1, not regional River.
+#[rustfmt::skip]
+const BLUFF_NORTH:[u32;24]=[
+0xf3fefff,0x3e2fe7,0x3c0383,0x300101,0xe788001,0x811e801,0x800ec11,0x8048381,
+0x818443,0xd18427,0x118005,0x10038011,0x1e180019,0x1c20000f,0xfc6000df,0xf820401f,
+0xe008e01f,0xc10a000f,0xc302f81f,0xc100f01f,0xc000f81f,0xe0303f7f,0xf87fbb7f,0xffff807f,
+];
+#[rustfmt::skip]
+const BLUFF_MIDDLE:[u32;24]=[
+0xffffbfff,0xfffcbfff,0xfcf000ff,0xfc10003f,0xd003002f,0xc000001f,0x813c001f,0x80c0000f,
+0x81c00091,0x83d82015,0xc1d8001d,0xe1900c11,0xf0080017,0xf0000011,0xf8000015,0xfc01003d,
+0xfe000631,0x30000b1,0x390105,0x180305,0x3bd707,0x7,0x5fff7ff,0xffff7ff,
+];
+#[rustfmt::skip]
+const BLUFF_SOUTH:[u32;8]=[0xfffe7ff,0x81403ff,0x80022ff,0x80000f7,0xff3e000,0xe01fd,0x7f,0xfe0f47f];
+
 // Headwaters uses the earlier southern stand painter (style 2), NOT the
 // regional Boreal salt. Preserve that precise source-defined family choice.
 #[derive(Clone,Copy,Debug,Eq,PartialEq)]
@@ -62,24 +80,28 @@ fn southern_variation(x:i32,y:i32)->usize{
     let n=(x as u32).wrapping_mul(0x9e37_79b9)^(y as u32).wrapping_mul(0x85eb_ca6b);
     ((n^(n>>16)).wrapping_mul(0x7feb_352d)>>16)as usize
 }
-pub fn headwaters_kind(col:i32,row:i32)->HeadwatersTree{
+pub fn headwaters_kind(col:i32,row:i32)->HeadwatersTree{ southern_kind(col,row,2) }
+fn southern_kind(col:i32,row:i32,style:u8)->HeadwatersTree{
     use HeadwatersTree::*;
     let local=southern_variation(col,row);
     let stand=southern_variation(col.div_euclid(5),row.div_euclid(6));
-    if stand%7==1&&local%5!=0 {
+    let broad=match style{0=>stand%8<3,1=>stand%5==1,_=>stand%7==1};
+    if broad&&local%5!=0 {
         if local%4==0{Birch}else if local%2==0{Oak}else{Maple}
     }else{[WhitePine,Spruce,Fir][local%3]}
 }
 pub fn headwaters_half(map:&str,p:[i32;2])->Option<HeadwatersTree>{
     if p[0]%2!=0||p[1]%4!=0{return None;}
-    let(width,rows,chart):(i32,&[u32],[i32;2])=match map{
-        "MnR08C00R00"=>(32,&HEADWATERS_NW,[0,0]),"MnR08C00R01"=>(32,&HEADWATERS_SW,[0,96]),
-        "MnR08C01R00"=>(8,&HEADWATERS_NE,[128,0]),"MnR08C01R01"=>(8,&HEADWATERS_SE,[128,96]),
+    let(width,rows,chart,style):(i32,&[u32],[i32;2],u8)=match map{
+        "MnR05C00R00"=>(32,&BLUFF_NORTH,[0,0],1),"MnR05C00R01"=>(32,&BLUFF_MIDDLE,[0,96],1),
+        "MnR05C00R02"=>(32,&BLUFF_SOUTH,[0,192],1),
+        "MnR08C00R00"=>(32,&HEADWATERS_NW,[0,0],2),"MnR08C00R01"=>(32,&HEADWATERS_SW,[0,96],2),
+        "MnR08C01R00"=>(8,&HEADWATERS_NE,[128,0],2),"MnR08C01R01"=>(8,&HEADWATERS_SE,[128,96],2),
         _=>return None,
     };
     let(x,y)=(p[0].div_euclid(4),p[1].div_euclid(4));
     if (0..width).contains(&x)&&(0..rows.len()as i32).contains(&y)&&rows[y as usize]&(1<<x)==0{return None;}
-    Some(headwaters_kind((p[0]+chart[0]).div_euclid(2),(p[1]+chart[1]).div_euclid(2)+1))
+    Some(southern_kind((p[0]+chart[0]).div_euclid(2),(p[1]+chart[1]).div_euclid(2)+1,style))
 }
 
 // West Itasca Trail native late-thaw full crown recipes. All 18 exact
@@ -258,6 +280,22 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn bluff_three_native_sheets_keep_original_southern_style_one(){
+    let mut counts=[0;3];let mut different=0;
+    for(i,map,rows,y_offset)in[(0,"MnR05C00R00",&BLUFF_NORTH[..],0),(1,"MnR05C00R01",&BLUFF_MIDDLE[..],96),(2,"MnR05C00R02",&BLUFF_SOUTH[..],192)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let (col,row)=(p[0]/2,(p[1]+y_offset)/2+1);
+            let expected=owned.then(||southern_kind(col,row,1));
+            assert_eq!(headwaters_half(map,p),expected);counts[i]+=usize::from(owned);
+            if let Some(kind)=expected{different+=usize::from(kind!=headwaters_kind(col,row));}
+        }}}
+    }
+    assert_eq!(counts,[570,600,216]);assert!(different>50);
+    assert_eq!(headwaters_half("MnR05C00R00",[0,96]),headwaters_half("MnR05C00R01",[0,0]));
+    assert_eq!(headwaters_half("MnR05C00R01",[0,96]),headwaters_half("MnR05C00R02",[0,0]));
+ }
+
  #[test]fn ely_pass_private_crowns_use_its_own_boreal_source_not_shore_route_hash(){
     let mut count=0;
     for y in 0..12{for x in 0..7{for side in [0,2]{
