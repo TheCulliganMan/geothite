@@ -481,4 +481,30 @@ mod tests {
             assert_eq!(draw(whole, "NITE"), draw(whole, "nite"));
         }
     }
+
+    #[test]
+    fn lighthouse_native_roof_snow_keeps_lantern_and_join_exact() {
+        for seed in [0,1] {
+            let clear=Plot{rear_inset:0,kind:Kind::Beacon,width:8,height:20,x:0,y:0,seed,door:24,double:false,snow:false,full_height:160,crop:0};
+            let snow=Plot{snow:true,..clear};
+            for time in ["day","nite"]{
+                let a=draw(clear,time);
+                let b=draw(snow,time);
+                let snow_ink=if time=="day"{[246,255,251]}else{[96,121,179]};
+                for (x,y) in [(32,16),(24,119)]{
+                    assert_ne!(a[y*64+x],b[y*64+x]);
+                    assert_eq!(b[y*64+x],snow_ink);
+                }
+                // Signal window, identification band, and lower entrance
+                // roof fascia keep their original ink in both weather states.
+                for (x,y) in [(32,35),(32,80),(24,125)]{
+                    assert_eq!(a[y*64+x],b[y*64+x]);
+                }
+                let north=Plot{height:12,..snow};
+                let south=Plot{height:8,crop:96,..snow};
+                let mut joined=draw(north,time);joined.extend(draw(south,time));
+                assert_eq!(joined,b);
+            }
+        }
+    }
 }

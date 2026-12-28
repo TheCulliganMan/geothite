@@ -197,6 +197,15 @@ impl Sprite {
             self.rect(x + dx, y, 1, rise, LINE);
             self.rect(x + dx, y + 1, 1, rise - 1, tile);
             self.dot(x + dx, y + 1, if dx < w / 2 { cap[4] } else { cap[1] });
+            if self.snow {
+                // Snow sits on the exposed upper slope; the eave and original
+                // roof silhouette still read as the local painted roof.
+                let drift = [2, 3, 4, 3, 2, 4, 3, 2][(dx / 4) as usize % 8];
+                let thickness = drift.min(rise - 1);
+                for d in 0..thickness {
+                    self.dot(x + dx, y + 1 + d, if d + 1 == thickness { ICE } else { SNOW });
+                }
+            }
         }
         self.courses(x, edge, w, &[LINE, cap[4], cap[2], cap[1], LINE]);
     }
@@ -217,6 +226,25 @@ impl Sprite {
             self.rect(c, 12 + j, r, 1, cap[2]);
             self.rect(c + r * 2 / 3, 12 + j, r / 3, 1, cap[1]);
             self.rect(c - r / 2, 12 + j, 2, 1, cap[4]);
+            if self.snow {
+                // Rounded, wind-swept cap with an irregular snowline. Keep
+                // the red/slate lower skirt and metal eave rather than
+                // replacing the lighthouse's identifying roof color.
+                for dx in (-r + 1)..r {
+                    let distance = dx.abs();
+                    let edge = [6, 7, 8, 7, 6, 8, 7, 6][((dx + 20) / 5) as usize];
+                    if j <= edge && (j < 7 || distance < r - 2) {
+                        let ink = if j == edge || dx > r / 3 {
+                            ICE
+                        } else if (dx + j * 3).rem_euclid(11) == 0 {
+                            0xdceff7
+                        } else {
+                            SNOW
+                        };
+                        self.dot(c + dx, 12 + j, ink);
+                    }
+                }
+            }
         }
         self.courses(c - 21, 23, 43, &[LINE, cap[3], cap[1], LINE]);
         self.rect(c - 16, 27, 33, 18, LINE);
