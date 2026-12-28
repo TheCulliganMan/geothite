@@ -333,36 +333,116 @@ fn capture_deadline_still_bounds_static_and_unstarted_route_startup() {
     }
 }
 
-// A color range alone accepts actor-only black frames. Sample a grid over
-// the actual recording target, and require spatially distributed nonblank
-// pixels. This runs only once before an opt-in native world recording.
-fn world_coverage(image: &image::RgbImage) -> Result<f32, String> {
-    let (w,h) = image.dimensions();
-    if w < 640 || h < 576 { return Err(format!("target too small: {w}x{h}")); }
+// GPU readback, not scene/entity status alone, must show the world. A
+// partial frame can already contain trees and an animated actor while the
+// central floor and foreground are still the clear target. Inspect those
+// regions independently, not just a whole-frame color histogram.
+#[derive(Clone, Copy, Debug)]
+struct WorldRegionCoverage {
+    coarse: f32,
+    detail: f32,
+}
+
+fn world_region_coverage(
+    image: &image::RgbImage,
+    [x0, y0, x1, y1]: [u32; 4],
+) -> WorldRegionCoverage {
     let mut bins = [0u32; 4096];
     let mut samples = 0u32;
-    for y in (4..h).step_by(8) {
-        for x in (4..w).step_by(8) {
-            let [r,g,b] = image.get_pixel(x,y).0;
+    let mut edges = 0u32;
+    let mut detail = 0u32;
+    for y in (y0 + 4..y1).step_by(8) {
+        for x in (x0 + 4..x1).step_by(8) {
+            let [r, g, b] = image.get_pixel(x, y).0;
             let index = ((r as usize >> 4) << 8) | ((g as usize >> 4) << 4) | (b as usize >> 4);
             bins[index] += 1;
             samples += 1;
+            for (nx, ny) in [(x + 8, y), (x, y + 8)] {
+                if nx >= x1 || ny >= y1 {
+                    continue;
+                }
+                let [nr, ng, nb] = image.get_pixel(nx, ny).0;
+                // Small spatial changes reveal material detail in a low-
+                // contrast snow or ice surface. Pure fine-bin diversity alone
+                // would also admit a smooth empty sky/clear-target gradient.
+                detail += u32::from(r.abs_diff(nr).max(g.abs_diff(ng)).max(b.abs_diff(nb)) >= 3);
+                edges += 1;
+            }
         }
     }
     let dominant = bins.into_iter().max().unwrap_or(0);
-    let coverage = 1. - dominant as f32 / samples.max(1) as f32;
-    if coverage < 0.18 {
-        return Err(format!("mostly blank recording target: {:.1}% differing from dominant color", 100.*coverage));
+    WorldRegionCoverage {
+        coarse: 1. - dominant as f32 / samples.max(1) as f32,
+        detail: detail as f32 / edges.max(1) as f32,
     }
-    Ok(coverage)
 }
+
+fn world_coverage(image: &image::RgbImage) -> Result<f32, String> {
+    let (w, h) = image.dimensions();
+    if w < 640 || h < 576 {
+        return Err(format!("target too small: {w}x{h}"));
+    }
+    let whole = world_region_coverage(image, [0, 0, w, h]);
+    let center = world_region_coverage(image, [w / 4, h / 4, 3 * w / 4, 3 * h / 4]);
+    let lower = world_region_coverage(image, [0, h / 2, w, h]);
+    // Actual partial Gym frames: whole .211, center .050, lower .084.
+    // Full native readbacks: whole .759, center .663, lower .607.
+    // Permit quiet colors with spatial material detail, not a requirement
+    // for saturated grass, buildings, a particular season or a dark palette.
+    let region_ready = |region: WorldRegionCoverage| region.coarse >= 0.12 || region.detail >= 0.14;
+    if !region_ready(center)
+        || !region_ready(lower)
+        || (whole.coarse < 0.18 && whole.detail < 0.14)
+    {
+        return Err(format!(
+            "incomplete world GPU target: whole {:.1}%/{:.1}%, center {:.1}%/{:.1}%, lower {:.1}%/{:.1}% (coarse/detail)",
+            whole.coarse * 100., whole.detail * 100.,
+            center.coarse * 100., center.detail * 100.,
+            lower.coarse * 100., lower.detail * 100.,
+        ));
+    }
+    Ok(whole.coarse)
+}
+
+const RECORDING_READY_READBACKS: u8 = 3;
 
 #[derive(Default)]
 struct RecordingWorldWarmup {
     started: Option<Instant>,
     requested: bool,
     accepted: bool,
-    completion: Arc<Mutex<Option<Result<f32,String>>>>,
+    ready_readbacks: u8,
+    completion: Arc<Mutex<Option<Result<f32, String>>>>,
+}
+
+impl RecordingWorldWarmup {
+    // Reset the channel too: a previously submitted asynchronous screenshot
+    // may complete after a target resize or a new terrain/profile warmup.
+    fn invalidate(&mut self) {
+        *self = Self {
+            started: self.started,
+            ..Default::default()
+        };
+    }
+
+    fn observe_readback(&mut self, result: Result<f32, String>) {
+        self.requested = false;
+        match result {
+            Ok(coverage) => {
+                self.ready_readbacks = (self.ready_readbacks + 1).min(RECORDING_READY_READBACKS);
+                self.accepted = self.ready_readbacks == RECORDING_READY_READBACKS;
+                println!(
+                    "recording warmup verified actual world GPU image {}/{} ({:.1}% non-dominant color coverage)",
+                    self.ready_readbacks, RECORDING_READY_READBACKS, coverage * 100.
+                );
+            }
+            Err(error) => {
+                eprintln!("recording warmup retry: {error}");
+                self.ready_readbacks = 0;
+                self.accepted = false;
+            }
+        }
+    }
 }
 
 #[derive(Resource)]
@@ -594,29 +674,29 @@ fn validate_recording_world(capture: &mut Capture, status: &crystal_voxel_view::
         exit.write(AppExit::error());
         return;
     }
+    if !status.active || status.active_frames < 90
+        || status.terrain_pending || status.profiles_pending {
+        if warmup.requested || warmup.ready_readbacks != 0 {
+            warmup.invalidate();
+        }
+        return;
+    }
     let completed = warmup.completion.lock().unwrap().take();
     if let Some(result) = completed {
-        match result {
-            Ok(coverage) => {
-                warmup.accepted = true;
-                println!("recording warmup verified actual world GPU image ({:.1}% non-dominant color coverage)",coverage*100.);
-                return;
-            }
-            Err(error) => {
-                eprintln!("recording warmup retry: {error}");
-                warmup.requested = false;
-            }
+        warmup.observe_readback(result);
+        if warmup.accepted {
+            return;
         }
     }
-    if warmup.requested || !status.active || status.active_frames < 90
-        || status.terrain_pending || status.profiles_pending {
+    if warmup.requested {
         return;
     }
     let Some(screenshot) = window.and_then(|window| moving_screenshot(Some(capture),window)) else { return; };
     let warmup = capture.recording_world_warmup.as_mut().unwrap();
     let completion = warmup.completion.clone();
-    // Exactly the same readback route as recording. No PNG encode, no per-frame
-    // GPU synchronization and no readback after admission.
+    // Exactly the same readback route as recording. One asynchronous request
+    // at a time, no PNG encode or per-frame synchronization, and no readback
+    // after the consecutive ready-world samples have admitted recording.
     commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
         let result = event.image.clone().try_into_dynamic()
             .map_err(|e| format!("decode recording warmup: {e}"))
@@ -688,7 +768,7 @@ fn prepare_image_target(
         // A callback submitted to an old resized image cannot validate the
         // new target. Once input is admitted the normal recorder owns it.
         if let Some(warmup) = capture.recording_world_warmup.as_mut().filter(|w| !w.accepted) {
-            *warmup = RecordingWorldWarmup { started: warmup.started, ..Default::default() };
+            warmup.invalidate();
         }
     }
 }
@@ -1338,6 +1418,64 @@ mod image_target_tests {
         }}
         assert!(world_coverage(&im).is_ok());
         assert!(world_coverage(&image::RgbImage::new(100,100)).is_err());
+    }
+
+    #[test]
+    fn recording_world_coverage_rejects_tree_only_and_accepts_quiet_snow_ice() {
+        let mut partial = image::RgbImage::from_pixel(1280, 800, image::Rgb([188, 204, 220]));
+        // A colorful canopy strip can be >18% of the image, but the center
+        // and lower half are still blank. Add a visible player and smooth
+        // low-contrast gradient to make this closer to the native failure.
+        for y in 0..800 {
+            for x in 0..1280 {
+                let color = if y < 170 {
+                    if (x / 24 + y / 16) % 2 == 0 { [25, 67, 40] } else { [65, 102, 50] }
+                } else if (620..660).contains(&x) && (360..430).contains(&y) {
+                    [240, 150, 105]
+                } else {
+                    let shade = (y / 200) as u8;
+                    [188 + shade, 204 + shade, 220 + shade]
+                };
+                partial.put_pixel(x, y, image::Rgb(color));
+            }
+        }
+        assert!(world_region_coverage(&partial, [0, 0, 1280, 800]).coarse >= 0.18);
+        assert!(world_coverage(&partial).is_err());
+        let blank = image::RgbImage::from_pixel(1280, 800, image::Rgb([188, 204, 220]));
+        assert!(world_coverage(&blank).is_err());
+
+        // Quiet, nearly monochrome ice or settled snow: all samples stay
+        // inside one coarse RGB bin, yet detail covers the floor and center.
+        let snow = image::RgbImage::from_fn(1280, 800, |x, y| {
+            let shade = if (x / 16 + y / 16) % 2 == 0 { 0 } else { 4 };
+            image::Rgb([200 + shade, 216 + shade, 232 + shade])
+        });
+        assert!(world_region_coverage(&snow, [0, 0, 1280, 800]).coarse < 0.18);
+        assert!(world_coverage(&snow).is_ok());
+    }
+
+    #[test]
+    fn recording_warmup_requires_three_consecutive_world_readbacks() {
+        let mut warmup = RecordingWorldWarmup::default();
+        warmup.observe_readback(Ok(0.8));
+        warmup.observe_readback(Ok(0.8));
+        assert!(!warmup.accepted);
+        warmup.observe_readback(Err("partial frame".into()));
+        assert_eq!(warmup.ready_readbacks, 0);
+        warmup.observe_readback(Ok(0.8));
+        let obsolete = warmup.completion.clone();
+        warmup.invalidate();
+        *obsolete.lock().unwrap() = Some(Ok(0.8));
+        assert!(warmup.completion.lock().unwrap().is_none());
+        assert_eq!(warmup.ready_readbacks, 0);
+        for _ in 0..RECORDING_READY_READBACKS - 1 {
+            warmup.observe_readback(Ok(0.8));
+            assert!(!warmup.accepted);
+        }
+        warmup.observe_readback(Ok(0.8));
+        assert!(warmup.accepted);
+        assert_eq!(warmup.ready_readbacks, RECORDING_READY_READBACKS);
+        assert!(!warmup.requested);
     }
 
     #[test]
