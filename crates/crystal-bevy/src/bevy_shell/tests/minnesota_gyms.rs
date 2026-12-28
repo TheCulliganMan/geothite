@@ -3121,7 +3121,19 @@ fn cinematic_norek_eighth_badge_uses_actual_local_victory_and_ely_directions() {
     assert!(event(&c,WON));assert!(event(&c,"EVENT_MN_GYM_8_TM_RECEIVED"));
     assert_eq!(c.shell.shell.session().state().badges.johto,[true;8]);
     assert_eq!(c.snapshot().expect("Norek returned").visible_object_runtime_tiles[NOREK],crystal_core::world::map::TilePosition::new(9,2));
-    super::winona::cinematic_read(&mut c,"MnDuluthGymLeaderGiftText",&["ROUTE 11","SPLIT ROCK","ELY SHORE PASS","LEAGUE"]);
+    let city=&r.data().maps["MnDuluth"];
+    let lake=&r.data().maps["MnDuluthLakeOutfitter"];
+    let point=&r.data().maps["MnDuluthPointOutfitter"];
+    for (room,expected) in [(lake,(116,21)),(point,(90,77))] {
+        let constant=room.attributes.map_constant.as_deref().expect("actual outfitter map constant");
+        let warp=city.events.warps.iter().find(|w|w.target_map_constant==constant)
+            .expect("actual outfitter facade");
+        assert_eq!((warp.x,warp.y),expected);
+    }
+    assert!(lake.objects.iter().any(|o|o.script=="MN_DULUTH_X_LAKEOUTFITTER_F1_HOSTFieldHM"));
+    super::winona::cinematic_read(&mut c,"MnDuluthGymLeaderGiftText",
+        &["HM WATERFALL","upper road east past the mansion","northeast shore","Not the POINT OUTFITTER",
+            "ROUTE 11","SPLIT ROCK","ELY SHORE PASS","LEAGUE"]);
     c=continue_save(&mut c,&root,&r);
     assert!(event(&c,WON));assert_eq!(c.shell.shell.session().state().badges.johto,[true;8]);
     assert!(!c.snapshot().expect("Continue no replay").ui.text_window_open);

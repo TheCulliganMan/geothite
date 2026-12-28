@@ -248,6 +248,17 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         )],
     ),
     (
+        "MnRochesterGym",
+        &[(
+            "MnRochesterGymLeaderGiftText",
+            &[
+                "VAREL: Two hearts on the CARE BADGE. One for each of you. Same size. Take it and my HEADBUTT TM!",
+                "For HM FLASH, go east on ROUTE 1. Take the first cave opening in the bluff north of the trail. The hollow guide waits just inside the west end. Show your badge.",
+                "The center lane is open to walk back out.",
+            ],
+        )],
+    ),
+    (
         "MnMinneapolisGym",
         &[
             (

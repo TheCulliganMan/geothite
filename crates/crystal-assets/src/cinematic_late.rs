@@ -1981,7 +1981,7 @@ impl GameDataSet {
             for (label,lines) in [
                 ("MnDuluthGymLeaderGiftText",&[
                     "NOREK: Eight badges! Here's my TM for ICY WIND. Take the west exit lane.",
-                    "The LAKE OUTFITTER in east DULUTH has HM WATERFALL if you want it.",
+                    "For optional HM WATERFALL, follow the upper road east past the mansion to the LAKE OUTFITTER on the northeast shore. Not the POINT OUTFITTER.",
                     "For ELY, take ROUTE 11 north. At SPLIT ROCK, follow the west trail past the clinic: ELY SHORE PASS. The LEAGUE is in the ELY town square!",
                 ][..]),
                 ("MnDuluthGymLeaderFullText",&[

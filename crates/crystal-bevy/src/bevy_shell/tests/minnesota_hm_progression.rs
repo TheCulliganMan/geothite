@@ -106,6 +106,43 @@ fn fly_teacher(runtime: &crystal_runtime::CrystalRuntime) -> (i16, i16) {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the active Northstar Route 1 cave"]
+fn current_rochester_flash_award_points_to_the_west_hollow_guide() {
+    let (root, runtime) = super::winona::load();
+    let data = runtime.data();
+    let route = &data.maps["MnR01C00R00"];
+    let cave = &data.maps["MnR01Cave1F"];
+    let constant = cave.attributes.map_constant.as_deref().expect("hollow map constant");
+    let mut doors = route.events.warps.iter()
+        .filter(|w| w.target_map_constant == constant)
+        .map(|w| (w.x,w.y)).collect::<Vec<_>>();
+    doors.sort_unstable();
+    assert_eq!(doors, [(18,17),(18,18),(36,19),(36,20)]);
+    let guide = cave.objects.iter().find(|o| o.script == "MN_R01_HOLLOW_GUIDEFieldHM")
+        .expect("actual current hollow HM guide");
+    assert_eq!((guide.x, guide.y), (5,15));
+    let words = data.maps["MnRochesterGym"].script_text_bodies["MnRochesterGymLeaderGiftText"]
+        .commands.iter().filter(|op| ["text","line","para"].contains(&op.command.as_str()))
+        .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
+        .collect::<Vec<_>>().join(" ");
+    for phrase in ["CARE BADGE", "HM FLASH", "east on ROUTE 1", "first cave opening",
+        "bluff north of the trail", "west end"] {
+        assert!(words.contains(phrase), "missing {phrase}: {words}");
+    }
+    let mut c = fixture(&root, &runtime, "MnR01Cave1F", (5,16));
+    let flash = &data.items["HM_FLASH"];
+    let denied = talk(&mut c, (5,15));
+    assert!(denied.contains("CARE") && denied.contains("BADGE"), "{denied}");
+    assert_eq!(c.shell.shell.session().state().bag.quantity(flash),0);
+    badge_fixture(&mut c,0);
+    super::super::mark_runtime_snapshot_dirty(&mut c.shell);
+    talk(&mut c,(5,15));
+    assert_eq!(c.shell.shell.session().state().bag.quantity(flash),1);
+    talk(&mut c,(5,15));
+    assert_eq!(c.shell.shell.session().state().bag.quantity(flash),1);
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with staged Minnesota HMs"]
 fn minnesota_hm_progression_controller_all_seven_badge_denials_gifts_repeats_and_continue() {
     let (root, runtime, _) = load();
