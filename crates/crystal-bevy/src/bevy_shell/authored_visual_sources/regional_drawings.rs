@@ -271,6 +271,21 @@ fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
     }
 }
 
+/// The actual Route 3 crossing has a private authored 2D bridge layer
+/// over original lawn glyphs. A byte-identical plain lawn donor must not
+/// consume the bridge identity before the 3D stone span can claim it.
+fn valley_bridge_source(name:&str,block:u16,art:&[u8;16],collision:&[String])->bool {
+    if name!="mn_outdoor_headwaters_stairs"{return false;}
+    let expected=match block {
+        0x83=>["BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK"],
+        0x84=>["BRIDGE_EW_DECK";4],
+        0x85=>["BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL"],
+        _=>return false,
+    };
+    if collision!=expected {return false;}
+    art.iter().enumerate().all(|(i,&g)|g==if (block==0x83&&i%4==0)||(block==0x85&&i%4==3){0x4a}else{6})
+}
+
 struct Sheet<'a> {
     layout: &'a [[u8; 16]],
     pixels: &'a [[u8; 16]],
@@ -491,6 +506,11 @@ pub(super) fn resolve<'a>(
             .and_then(|bytes| bytes.as_chunks::<16>().0.get(5)),
     ) {
         for (i, drawing) in result.iter_mut().enumerate() {
+            if source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art,roles)|
+                valley_bridge_source(name,i as u16,art,roles)) {
+                *drawing=None;
+                continue;
+            }
             if source.layout.get(i).is_some_and(|art| route_canopy(name, i as u16, art))
                 && sheet.collision.get(&format!("{i:02x}")).is_some_and(|v|
                     v.len() == 4 && v.iter().all(|token| token == "WALL"))
@@ -508,6 +528,22 @@ pub(super) fn resolve<'a>(
 mod tests {
     use super::{Sheet, painted_variant, route_canopy};
 
+    #[test]
+    fn valley_explicit_crossing_cannot_be_projected_as_plain_lawn() {
+        for block in 0x83..=0x85 {
+            let art=std::array::from_fn(|i|if (block==0x83&&i%4==0)||(block==0x85&&i%4==3){0x4a}else{6});
+            let roles=match block {
+                0x83=>["BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK"],
+                0x84=>["BRIDGE_EW_DECK";4],
+                _=>["BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL"],
+            }.map(String::from);
+            assert!(super::valley_bridge_source("mn_outdoor_headwaters_stairs",block,&art,&roles));
+            let mut swapped=roles.clone();swapped[2]="FLOOR".into();
+            assert!(!super::valley_bridge_source("mn_outdoor_headwaters_stairs",block,&art,&swapped));
+            let mut changed=art;changed[5]=5;
+            assert!(!super::valley_bridge_source("mn_outdoor_headwaters_stairs",block,&changed,&roles));
+        }
+    }
     #[test]
     fn private_canopy_signatures_retain_every_tree_and_reject_mixed_or_altered_art() {
         use super::PRIVATE_CROWNS;
