@@ -1,6 +1,8 @@
 //! Each explicit bridge already has a middle layer between Surf and Foot.
 //! Dress that exact surface, then put the near timberwork and covered roof
 //! on the higher actor-occluding layer. No traversal flags change.
+mod craft;
+pub(in crate::bevy_shell) use craft::{prairie as prairie_craft, valley as valley_craft};
 use super::scenery::{Field, Point, Window};
 use super::st_paul::masonry;
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
@@ -345,38 +347,10 @@ impl Brush<'_> {
     }
 
     fn valley(&mut self, snow: bool) {
-        // The 64px walking deck and 16px no-walk side strips already
-        // exist. Staggered limestone slabs, dry kerbs, compacted winter
-        // snow on the walking lane and snow caps on the railing posts.
-        // Brush::dot refuses transparent pixels, retaining every source
-        // bridge mask and Surf/Foot depth boundary.
-        for v in 0..96_i32 {
-            for u in 0..96_i32 {
-                let side = u.min(95-u);
-                let stagger = (v/8 % 2)*8;
-                let mortar = v%8==0 || (u+stagger)%16==0;
-                let grain = (u*11+v*17+(u/16)*29+(v/8)*37).rem_euclid(47);
-                let stone = ((u+stagger)/16+v/8*3).rem_euclid(3) as usize;
-                let ink = if side < 8 {
-                    // Each railing is a narrow recessed iron member, not
-                    // an additional traversable or collision-bearing tile.
-                    if side==0 || side==7 {0x344657}
-                    else if v%24<4 {if snow {0xe8f3f7} else {0xd5c6a2}}
-                    else if side<=2 {if snow {0x9cadbd} else {0x8f978e}}
-                    else if side==3 || side==5 {0x57646c}
-                    else {0x7d8990}
-                } else if side < 16 {
-                    if side==8 || side==15 {if snow {0x718b9e} else {0x9f927e}}
-                    else if v%16==0 {if snow {0xa3bdcb} else {0xa69a84}}
-                    else if snow {0xe8f3f7} else {0xd5c6a2}
-                } else if snow {
-                    if mortar {0xb7cbd6}
-                    else if side<23 || grain==0 {0xe8f3f7}
-                    else {[0xdceaf0,0xd4e4eb,0xe0edf1][stone]}
-                } else if mortar {0xada692}
-                else if grain==0 {0xe4dac2}
-                else {[0xd0c4aa,0xc7bcaa,0xd8ccb3][stone]};
-                self.dot(u,v,ink);
+        for v in 0..96 {
+            for u in 0..96 {
+                // Existing source overlay alpha is the exact bridge boundary.
+                self.dot(u,v,valley_craft(u,v,snow));
             }
         }
     }

@@ -40,7 +40,7 @@ use std::borrow::Cow;
 
 use super::outdoor_weather_policy::Ground;
 
-pub(super) use bridges::Crossings;
+pub(super) use bridges::{Crossings, prairie_craft, valley_craft};
 pub(super) use canopy::Canopy;
 pub(super) use harbor::HarborView;
 pub(super) use lake_birds::LakeBirds;

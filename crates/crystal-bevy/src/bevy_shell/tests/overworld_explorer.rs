@@ -426,23 +426,22 @@ fn route3_native_north_bridge_has_seasonal_stone_deck() -> Result<()> {
         let mut actors=actors::Layer::new(section.width,section.height);
         let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
         let legacy=if hour==12 {[222,255,222]}else{[123,115,198]};
-        let ramp=if frozen {[[220,234,240],[212,228,235],[224,237,241]]}
-            else {[[208,196,170],[199,188,170],[216,204,179]]};
-        let tint=|[r,g,b]:[u8;3]| if hour==12 {[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]};
-        let ramp=ramp.map(tint);
+        let tint=|ink:u32| {let [_,r,g,b]=ink.to_be_bytes();if hour==12 {[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]}};
         let mut old=0usize;
         let mut dressed=0usize;
+        let mut accents=std::collections::BTreeSet::new();
         for y in 32..128 {
             for x in 288..384 {
                 let value=pixels.get_pixel(x,y).0;
                 if value[..3]==legacy {old+=1;}
-                if ramp.iter().any(|rgb| value[..3]==*rgb) {dressed+=1;}
+                let ink=super::super::minnesota_field_ink::valley_craft(x as i32-288,y as i32-32,frozen);
+                if value[..3]==tint(ink) {dressed+=1;accents.insert(ink);}
                 ensure!(value[3]==255,"bridge mask lost opaque deck/rail");
             }
         }
-        eprintln!("{period}: old lawn pixels={old}; seasonal stone pixels={dressed}");
+        eprintln!("{period}: old lawn pixels={old}; exact dressed bridge pixels={dressed}; distinct ink={}",accents.len());
         ensure!(old<100,"pale summer lawn still on bridge");
-        ensure!(dressed>3000,"real seasonal stone deck absent");
+        ensure!(dressed>8600 && accents.len()>=12,"real beveled stone/parapet art missing");
         if let Some(path)=env::var_os("NORTHSTAR_R03_BRIDGE_PROOF_DIR") {
             let path=PathBuf::from(path);
             fs::create_dir_all(&path)?;
@@ -470,31 +469,29 @@ fn route16_native_timber_bridges_keep_water_and_seasonal_boards() -> Result<()> 
     let roles=&runtime.data().tilesets["mn_prairie_headwaters"].collision;
     ensure!(roles["ca"].iter().map(String::as_str).eq(["BRIDGE_NS_RAIL","BRIDGE_NS_RAIL","BRIDGE_NS_DECK","BRIDGE_NS_DECK"]),"top source bridge role");
     ensure!(roles["cb"].iter().map(String::as_str).eq(["BRIDGE_NS_DECK","BRIDGE_NS_DECK","BRIDGE_NS_RAIL","BRIDGE_NS_RAIL"]),"bottom source bridge role");
-    let regions=[(west,64,vec![(160,368,256),(992,464,32)]),(east,32,vec![(0,464,32)])];
+    let regions=[(west,64,vec![(160,368,256,0),(992,464,32,0)]),(east,32,vec![(0,464,32,32)])];
     for (i,(name,width,boxes)) in regions.into_iter().enumerate() {
         let section=Section{map:name.into(),x:0,y:0,width,height:48};
         for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
             ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
             let mut actors=actors::Layer::new(section.width,section.height);
             let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
-            let old=if hour==12 {[[198,148,57],[165,123,24]]}else{[[99,74,123],[66,33,41]]};
-            let new=if hour==12 {[[222,234,241],[172,189,204]]}else{[[111,131,206],[86,105,179]]};
-            for &(left,top,w) in &boxes {
-                let count=|palette:[[u8;3];2]| (top..top+32).map(|y|
-                    (left..left+w).filter(|&x|palette.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb)).count()).sum::<usize>();
-                let old_count=count(old);
-                let new_count=count(new);
-                eprintln!("{name} {period} {left},{top}: old timber={old_count}, snow timber={new_count}");
-                if frozen {
-                    ensure!(old_count<64 && new_count>(w*16) as usize,"native winter board retains summer ochre");
-                }else {
-                    ensure!(old_count>(w*16) as usize,"clear timber changed");
-                }
-                // The exact adjacent 16-pixel source-water band must not
-                // receive snowy wood coloring. Keep its native water pixels.
+            let tint=|ink:u32| {let [_,r,g,b]=ink.to_be_bytes();if hour==12 {[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]}};
+            for &(left,top,w,carry) in &boxes {
+                let mut dressed=0usize;
+                let mut accents=std::collections::BTreeSet::new();
+                for y in top..top+32 {for x in left..left+w {
+                    let ink=super::super::minnesota_field_ink::prairie_craft((x-left) as i32+carry,(y-top) as i32,frozen);
+                    if pixels.get_pixel(x,y).0[..3]==tint(ink) {dressed+=1;accents.insert(ink);}
+                }}
+                eprintln!("{name} {period} {left},{top}: exact timber craft={dressed}; distinct ink={}",accents.len());
+                ensure!(dressed>(w*28) as usize && accents.len()>=12,"native timber craft missing or seam phase wrong");
+                // Native water does not inherit any of the exact dark wood,
+                // iron nail or dressed pale beam inks from the bridge.
+                let board_only=[0x3b4244,0x59483d,0x5c6163,if frozen {0xe8f3f7}else{0xe3b87d}].map(tint);
                 for y in top-16..top {
                     for x in left..left+w {
-                        ensure!(!new.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb),"snow board spilled into river");
+                        ensure!(!board_only.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb),"timber craft spilled into river");
                     }
                 }
             }
