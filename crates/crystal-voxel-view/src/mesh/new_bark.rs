@@ -2191,6 +2191,17 @@ fn ground_color_with_path_palette(
     ]
 }
 
+/// Share the exact outdoor lawn pigments/noise with a separately owned,
+/// geometry-only railway verge. The input is the host owner's local 8px vertex.
+pub(super) fn regional_lawn_vertex(map:&str, ground:Option<bool>, [x,z]:[f32;2])->[f32;4] {
+    let broad=meadow_noise(x/5.,z/5.);
+    let fine=meadow_noise(x/1.7,z/1.7);
+    let base=Palette::for_ground(map,ground)
+        .map_or([0.24,0.37,0.105],|p|p.pigment(GroundMaterial::Lawn,[x,z],broad));
+    let variation=broad*0.19+fine*0.085;
+    [(base[0]+variation).clamp(0.,1.),(base[1]+variation).clamp(0.,1.),(base[2]+variation).clamp(0.,1.),1.]
+}
+
 pub(super) fn sampled_cell(uvs: &[[f32; 2]], geometry: &GridGeometry) -> Option<usize> {
     let u = uvs.iter().map(|uv| uv[0]).sum::<f32>() / uvs.len() as f32;
     let v = uvs.iter().map(|uv| uv[1]).sum::<f32>() / uvs.len() as f32;
@@ -2911,7 +2922,16 @@ fn surface_material(
             && sample.metatile_id == 2
             && sample.tile_index == 5
             && material == GroundMaterial::Lawn;
-        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor {
+        // Shiner's normalized full 4x4 mixed-crown stands use the actual
+        // local Kanto lawn; only their verified source claim may borrow it.
+        // Otherwise the 8px donor texture leaks as a bright checkerboard.
+        let shiner_forest_floor = map=="MnR15C00R00"
+            && owner==Some("northstar/mixed-forest-stand")
+            && cells[world].source.tileset_id.as_ref()=="johto"
+            && (0xe6..=0xf3).contains(&cells[world].source.metatile_id)
+            && sample.tileset_id.as_ref()=="kanto" && sample.tile_index==0x2c
+            && material==GroundMaterial::Lawn;
+        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor && !shiner_forest_floor {
             return None;
         }
         // Water beds beneath the complete harbor models were authored at
@@ -11537,4 +11557,21 @@ mod streamed_grove_bounds_tests {
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn shiner_mixed_forest_floor_finishes_only_proved_cross_atlas_backing() {
+    let mut tree=super::tests::source_with_tile(0xe6,0,0,254);
+    tree.tileset_id="johto".into();
+    let mut donor=super::tests::source_with_tile(0x0a,0,0,0x2c);
+    donor.tileset_id="kanto".into();
+    let view=super::tests::frame(2,1,vec![tree,donor]);
+    let grid=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let cells:Vec<_>=view.tiles.iter().collect();
+    let p=[[0.,0.,0.],[0.,0.,8.],[8.,0.,8.],[8.,0.,0.]];
+    let sample=&cells[1].source;
+    assert_eq!(surface_material("MnR15C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[Some("northstar/mixed-forest-stand"),None]),Some(GroundMaterial::Lawn));
+    assert_eq!(surface_material("MnR15C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[None,None]),None);
+    assert_eq!(surface_material("MnR14C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[Some("northstar/mixed-forest-stand"),None]),None);
 }
