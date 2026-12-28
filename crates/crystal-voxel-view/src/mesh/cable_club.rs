@@ -294,7 +294,7 @@ fn service_glyph(c: u8) -> [u8; 5] {
 }
 fn append_service_label(out: &mut SurfaceMeshData, n: &Network, west: f32, south: f32, width: f32, unit: f32) -> bool {
     let Some((name, accent)) = service_label(n) else { return false; };
-    use super::interior_surfaces::architecture_box as box_;
+    use super::modeled_interiors::architecture_box as box_;
     // All geometry stays over the exact native source portal footprint and
     // above the actor-height opening. Two narrow metal uprights meet its
     // original frame. Shallow beveled fascia holds a high-contrast face.
