@@ -17,6 +17,8 @@ mod mixed_forest;
 mod wave_water;
 #[path="shiner_bridge.rs"]
 mod shiner_bridge;
+#[path="shiner_lake.rs"]
+mod shiner_lake;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -41,6 +43,8 @@ impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
         if let Some(source)=private_shore_cell(self.tileset,self.block,&self.glyphs,column,row) {return source;}
+        if self.tileset=="mn_shiner_narrows"
+            && let Some(cell)=shiner_lake::cell(self.block,&self.glyphs,column,row){return cell;}
         if self.tileset=="mn_shiner_narrows" && shiner_bridge::drawing(self.block)==Some(self.glyphs)
             && shiner_bridge::water_row(self.block,row){
             return ("johto",0x35,0x14);
@@ -728,8 +732,9 @@ pub(super) fn resolve<'a>(
     if name=="mn_shiner_narrows" && let Some(sheet)=runtime.data().tilesets.get(name){
         for (i,drawing) in result.iter_mut().enumerate(){
             let Some(art)=source.layout.get(i) else{continue;};
-            if shiner_bridge::drawing(i as u16)==Some(*art)
-                && sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|shiner_bridge::native_roles(i as u16,roles)){
+            if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|
+                (shiner_bridge::drawing(i as u16)==Some(*art) && shiner_bridge::native_roles(i as u16,roles))
+                || (shiner_lake::drawing(i as u16)==Some(*art) && shiner_lake::native_roles(i as u16,roles))){
                 *drawing=Some(Drawing{tileset:name,block:i as u16,glyphs:*art});
             }
         }

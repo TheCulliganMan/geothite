@@ -270,6 +270,19 @@ pub(super) fn boundary_water(
     glyph: u8,
     frame: u64,
 ) -> Option<(u8, bevy::prelude::Handle<bevy::prelude::Image>)> {
+    if sheet == "mn_shiner_narrows"
+        && (0x94..=0x9f).contains(&glyph)
+        && shape.tileset_id.as_ref()=="johto" && shape.metatile_id==0x35 && shape.tile_index==0x14
+    {
+        const RIPPLE:[u8;16]=[0x90,0x91,0x90,0x92,0x90,0x90,0x93,0x90,0x92,0x90,0x90,0x91,0x90,0x93,0x90,0x90];
+        if art.metatile_layout.get(0x97*16..0x98*16)!=Some(RIPPLE.as_slice()) {return None;}
+        for (i,&donor) in RIPPLE.iter().enumerate() {
+            if art.animated_tiles.get(&(usize::from(donor))).is_some_and(|a|a.frames.len()>=2) {
+                return Some((donor,art.tile_handle_at_frame(0x97,i%4,i/4,frame,false)?));
+            }
+        }
+        return None;
+    }
     if sheet != "mn_boundary_safari"
         || glyph == 0x14
         || shape.tileset_id.as_ref() != "johto"
