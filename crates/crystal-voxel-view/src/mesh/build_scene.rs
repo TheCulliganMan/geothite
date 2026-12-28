@@ -295,6 +295,9 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
+    let winter_shacks = if authored_enabled {
+        ice_shacks::reserve(frame,&original_cells,&geometry,&mut authored_reserved)
+    } else { Vec::new() };
     if images.is_some() && authored_enabled {
         minnesota_architecture::reserve_landmarks(frame, &original_cells, &geometry, &mut authored_reserved);
     }
@@ -832,6 +835,7 @@ fn build_terrain_mesh_internal_with_background(
     crate::loading_trace::phase(&mut trace_phase, "region.append_authored_assets");
     let mut claimed_by_building = vec![false; cell_count];
     let mut claimed_by_tree = live_claimed;
+    ice_shacks::append(&mut mesh,&geometry,&winter_shacks,&mut claimed_by_tree);
     northstar_room_relief::append(&mut mesh, &geometry, &northstar_room_plots, &mut claimed_by_tree);
     hall_of_fame_mn::append(&mut mesh,&geometry,&mn_hall_of_fame,&mut claimed_by_tree);
     glacier_clearing::append(&mut mesh, &geometry, &clearing, &mut claimed_by_tree);

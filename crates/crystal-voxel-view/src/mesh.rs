@@ -155,6 +155,8 @@ mod gym_scenery;
 mod hall_machine;
 #[path = "mesh/ice_ground.rs"]
 mod ice_ground;
+#[path = "mesh/ice_shacks.rs"]
+mod ice_shacks;
 #[path = "mesh/ice_shelf.rs"]
 mod ice_shelf;
 #[path = "mesh/kanto_cave_palette.rs"]
