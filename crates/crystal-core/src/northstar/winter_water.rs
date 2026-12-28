@@ -19,7 +19,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
-        || formerly_frozen(map)
+        || formerly_frozen(map) || river_ice_map(map)
 }
 
 fn formerly_frozen(map: &str) -> bool {
@@ -52,7 +52,7 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
 
 /// On a mixed watershed, only the separately authored and collision-audited
 /// standing basin freezes. Bounds are native 16px movement coordinates.
-pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
+pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
     match map {
         // Exact closed ponds from native 3db3b059 geometry, WATER cells
         // of the early creek routes. Route 6 has an additional real lake,
@@ -91,8 +91,74 @@ pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
             || ((16..=19).contains(&tile.x) && (46..=47).contains(&tile.y)),
         "MnR14C01R01" => ((16..=19).contains(&tile.x) && (0..=5).contains(&tile.y))
             || ((22..=23).contains(&tile.x) && (0..=5).contains(&tile.y)),
-        _ => seasonal_water_map(map),
+        _ => seasonal_water_map(map) && !river_ice_map(map),
     }
+}
+
+/// River ice has its own explicit authoring contract. It is never inferred
+/// from a map name like North Shore or from a water pixel. A profile leaves
+/// a continuous two-or-more-tile flowing channel. Alternating notches cut
+/// into the shelves so walking is a short-step maze, not another flat lake.
+/// Adjacent source chunks use the same chart coordinates.
+pub fn river_ice_map(map: &str) -> bool {
+    matches!(map, "MnR16C00R00" | "MnR16C01R00" | "MnGrandRapids"
+        | "MnMoorhead" | "MnStCloud" | "MnWinona" | "MnStPaul"
+        | "MnR01C00R00"
+        | "MnR06C00R01" | "MnR09C00R00" | "MnR09C00R01"
+        | "MnR14C00R00" | "MnR14C00R01" | "MnMinneapolis")
+}
+
+/// A continuous channel, with staggered open cuts near its bank edges.
+/// Four-phase triangular bends move the channel at most one cell per step.
+fn shelf(along: i16, across: i16, center: i16, half_channel: i16) -> bool {
+    let bend = match along.rem_euclid(12) { 0..=2 => -1, 3..=5 => 0, 6..=8 => 1, _ => 0 };
+    let offset = across - (center + bend);
+    let distance = offset.abs();
+    // Adjacent rows' channels overlap. Never form an ice dam.
+    if distance <= half_channel { return false; }
+    // Pocket leads alternate from each bank; they leave the outermost edge
+    // intact on wide shelves, rather than filling the whole river at random.
+    let phase = (along + if offset > 0 { 5 } else { 0 }).rem_euclid(10);
+    !(phase == 0 || phase == 1) || distance > half_channel + 2
+}
+
+pub fn river_ice_at(map: &str, tile: TilePosition) -> bool {
+    let (x,y)=(tile.x,tile.y);
+    match map {
+        // The Red River proper and the separate drainage channel. Both
+        // offsets use one route-wide coordinate system across x63/64.
+        "MnR16C00R00" if x < 40 => shelf(y,x, if y < 18 {18} else {19},1),
+        "MnR16C00R00" => x <= 61 && shelf(y,x,63,1),
+        "MnR16C01R00" => x >= 2 && shelf(y,x+64,63,1),
+        // Rapids' contained riverfront, a horizontal backwater under a pier.
+        "MnGrandRapids" => shelf(x,y,39,1),
+        // The Red River through Moorhead, and Winona's narrow river edge.
+        "MnMoorhead" => shelf(y,x,5,1),
+        "MnWinona" => shelf(y,x,28,1),
+        // St Cloud has a horizontal broad channel and a tight right-angle
+        // southward branch. Keep their shared elbow wet.
+        "MnStCloud" if x >= 43 && y >= 19 => shelf(y,x,45,1),
+        "MnStCloud" => shelf(x,y,18,1),
+        // St Paul river bends across both necessary land bridges.
+        "MnStPaul" if x >= 74 && y >= 54 => shelf(y,x,76,1),
+        "MnStPaul" => shelf(x,y, if x < 30 {51} else if x < 60 {52} else {53},1),
+        // Mixed standing ponds and distinct authored channels.
+        "MnR01C00R00" if y >= 30 => shelf(x,y,34,1),
+        "MnR06C00R01" if (26..=37).contains(&x) && y >= 22 => shelf(y,x,32,1),
+        // The quarry and young Mississippi are distinct from their lakes.
+        "MnR09C00R00" if (22..=33).contains(&x) && y >= 20 => shelf(y,x,28,1),
+        "MnR09C00R01" => shelf(y+48,x,28,1),
+        "MnR14C00R00" if x >= 36 => shelf(y,x,48,2),
+        "MnR14C00R01" => shelf(y+48,x,48,1),
+        "MnMinneapolis" if (30..=37).contains(&x) => shelf(y,x,34,1),
+        _ => false,
+    }
+}
+
+/// The runtime, Guide encounter atlas, and both renderers consume this
+/// same region mask. Lake holes and retained river channels stay WATER.
+pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
+    standing_basin(map,tile) || river_ice_at(map,tile)
 }
 
 pub fn seasonal_raw_at(map: &str, tile: TilePosition, raw: u8) -> bool {
@@ -224,11 +290,11 @@ mod tests {
     #[test]
     fn earlier_closed_ponds_freeze_without_opening_a_pre_surf_shortcut() {
         for (map, water, hole, outside) in [
-            ("MnR01C00R00", (5,5), (6,7), (12,33)),
-            ("MnR05C00R00", (10,9), (10,11), (44,0)),
-            ("MnR05C00R01", (52,15), (52,19), (52,36)),
+            ("MnR01C00R00", (5,5), (6,7), (12,34)),
+            ("MnR05C00R00", (10,9), (10,11), (54,0)),
+            ("MnR05C00R01", (52,15), (52,19), (57,36)),
             ("MnR06C00R00", (14,6), (12,9), (6,25)),
-            ("MnR06C00R01", (49,30), (49,33), (26,23)),
+            ("MnR06C00R01", (49,30), (49,33), (32,23)),
         ] {
             let pos = |(x,y)| TilePosition::new(x,y);
             let phase=phase_for(map,true,false,false,PlayerTraversalState::Walk,Phase::Native);
@@ -275,4 +341,32 @@ mod tests {
         assert_eq!(effective_permission("MnRainyRiverIcefields",Phase::Open,pos,80,80,permissions::ICE),permissions::WATER);
         assert_eq!(effective_permission("MnStillrootGrove",Phase::Open,pos,80,80,permissions::ICE),permissions::ICE);
     }
+    #[test]
+    fn river_maze_retains_open_spine_and_badge_with_safe_phase() {
+        let map="MnR16C00R00";
+        let p=|x,y|TilePosition::new(x,y);
+        for y in 3..45 {
+            // Nothing freezes the route seam, and the meander retains at least
+            // three adjacent open cells in the Red River's wide central reach.
+            for x in [62,63] {
+                assert_eq!(effective_permission(map,Phase::Frozen,p(x,y),64,48,permissions::WATER),permissions::WATER);
+            }
+            for x in [0,1] {
+                assert_eq!(effective_permission("MnR16C01R00",Phase::Frozen,p(x,y),32,48,permissions::WATER),permissions::WATER);
+            }
+            assert!((15..=22).filter(|&x| !river_ice_at(map,p(x,y))).count()>=3);
+        }
+        let ice=p(15,6);
+        assert!(river_ice_at(map,ice));
+        assert_eq!(effective_permission(map,Phase::Frozen,ice,64,48,permissions::WATER),permissions::FLOOR);
+        assert_eq!(effective_permission(map,Phase::FrozenLocked,ice,64,48,permissions::WATER),permissions::WALL);
+        assert_eq!(phase_for(map,false,true,true,PlayerTraversalState::Walk,Phase::Frozen),Phase::Frozen);
+        assert_eq!(phase_for(map,true,true,true,PlayerTraversalState::Surf,Phase::Open),Phase::Open);
+        assert_eq!(effective_permission(map,Phase::Frozen,ice,64,48,permissions::WATERFALL),permissions::WATERFALL);
+        for map in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
+            assert!(!seasonal_water_map(map));
+            assert_eq!(effective_permission(map,Phase::Frozen,p(24,24),64,48,permissions::WATER),permissions::WATER);
+        }
+    }
+
 }
