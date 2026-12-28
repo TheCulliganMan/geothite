@@ -67,6 +67,10 @@ pub fn mankato_print(print: &Print) -> Option<MankatoPrint> {
     outdoors::mankato_print(print)
 }
 
+/// Exact existing thistle pixels and pigment identity; only the dimensional
+/// renderer replaces this native stencil by its physical botanical model.
+pub fn thistle_print(print:&Print)->bool {outdoors::thistle(print)}
+
 /// True only for a physical snow drift, frost or snow-track motif. Callers
 /// suppress it on live thawed ground without removing architectural art.
 pub fn snow_only(print: &Print) -> bool {
