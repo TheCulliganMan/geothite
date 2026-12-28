@@ -1586,3 +1586,85 @@ fn north_shore_native_ponds_keep_superior_open() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+/// Each registered local bite is credited by the real fishing transaction
+/// in both seasons. No capture or prize flags are injected by the cast.
+#[test]
+#[ignore = "requires current Northstar native pack; actual seasonal Mille Lacs derby fishing"]
+fn mille_lacs_derby_credits_real_open_water_and_frozen_bank_hole_bites() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::random::ReplayDivider;
+    use crystal_core::state::GameState;
+    use crystal_core::systems::map_context::SpawnMemoryUpdate;
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{fishing::{ROD_GOOD,ROD_SUPER},map::TilePosition,movement::MovementMode};
+    let (_,runtime)=super::super::badge_trails::load();
+    let data=runtime.data();
+    const MAP:&str="MnMilleLacs";
+    const DERBY:&str="EVENT_MN_LAKE_DERBY";
+    const KEY:&str="EVENT_MN_LAKE_KEYPOUT";
+    const CRAPPIE:&str="EVENT_MN_LAKE_CRAPPELLER";
+    const NIGHT:&str="EVENT_MN_LAKE_LATCHUSK";
+    const RESTORED:&str="EVENT_MN_SURVEY_RESTORED";
+    const PRIZE:&str="EVENT_MN_LAKE_PRIZE";
+    const RIBBON:&str="EVENT_MN_LAKE_RIBBON";
+    let source=&data.maps[MAP];
+    assert!(source.objects.iter().any(|o|o.script=="MnLakeJudge"&&(o.x,o.y)==(21,22)));
+    let lines=|label:&str|source.scripts[label].as_array().unwrap().iter()
+        .filter_map(|v|v["args"][0].as_str()).map(|v|v.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    let night=lines("MnLakeNightText");
+    for cue in ["crew is safe","LATCHUSK","night","SUPER ROD","marked ice holes","No catch needed","KING'S ROCK"] {
+        assert!(night.contains(cue),"actual judge missing {cue}: {night}");
+    }
+    let kid=lines("MnN2OptionalMilleKidText");
+    assert!(kid.contains("marked holes")&&kid.contains("DOT counts bites")&&!kid.contains("cut ice holes"));
+    for (label,item,receipt) in [("MnLakeAward","FOCUS_BAND",PRIZE),("MnLakeNightPrize","KINGS_ROCK",RIBBON)] {
+        let rows=source.scripts[label].as_array().expect("actual judge prize");
+        let at=rows.iter().position(|v|v["command"]=="giveitem"&&v["args"][0]==item).expect("native prize item");
+        assert!(rows[at+1..].iter().any(|v|v["command"]=="setevent"&&v["args"][0]==receipt));
+    }
+    let bank=TilePosition::new(16,29);
+    let target=TilePosition::new(17,29);
+    assert!(winter_water::ice_hole(MAP,target,source.attributes.width*2,source.attributes.height*2));
+    let warm=GameDate::new(2026,7,1);
+    let mut time=TimeState::default();
+    let snow=(1..=28).find_map(|day| {
+        let date=GameDate::new(2026,1,day);
+        time.update_server_datetime(date,12,0,0);
+        let day_snow=winter_water::snow_cover(&time);
+        time.update_server_datetime(date,22,0,0);
+        (day_snow&&winter_water::snow_cover(&time)).then_some(date)
+    }).expect("real snow weather lasting through day and night");
+    for (date,phase) in [(warm,Phase::Open),(snow,Phase::Frozen)] {
+        for (rod,hour,roll,species,registered,restored,credit) in [
+            (ROD_GOOD,12,0u8,"KEYPOUT",false,false,None),
+            (ROD_GOOD,12,0u8,"KEYPOUT",true,false,Some(KEY)),
+            (ROD_SUPER,12,200u8,"CRAPPELLER",true,false,Some(CRAPPIE)),
+            (ROD_SUPER,22,128u8,"LATCHUSK",true,false,None),
+            (ROD_SUPER,22,128u8,"LATCHUSK",true,true,Some(NIGHT)),
+        ] {
+            let mut state=GameState::reset_wram_for_new_game();
+            state.storage.party.pokemon[0]=Some(data.create_pokemon("GILLPUP",20,Default::default())?);
+            state.sync_party_from_storage();
+            state.time.update_server_datetime(date,hour,0,0);
+            state.badges.johto[data.field_moves.surf.badge.index]=true;
+            state.flags.set_event_flag(DERBY,registered)?;
+            state.flags.set_event_flag(RESTORED,restored)?;
+            let mut session=data.overworld_session_for_traversal_with_state(MAP,bank,state.frame_counter,
+                MovementMode::Normal.traversal_state(),Some(&state))?;
+            session.player.facing=Direction::Right;
+            assert_eq!(session.map.seasonal_water,phase);
+            data.commit_overworld_snapshot(&mut state,&session,SpawnMemoryUpdate::Preserve);
+            state.random_state=Default::default();
+            let mut samples=[19;512];samples[..4].copy_from_slice(&[0,0,0,roll.wrapping_neg()]);
+            let cast=data.cast_fishing_rod_in_session_with_divider(&mut state,&session,rod,&mut ReplayDivider::new(samples))?;
+            assert_eq!(cast.checked_water_target,target);
+            assert_eq!(cast.bite,Some(true));
+            assert_eq!(cast.wild_battle.as_ref().map(|b|b.enemy_pokemon.species.id.as_str()),Some(species));
+            for f in [KEY,CRAPPIE,NIGHT,PRIZE,RIBBON] {
+                assert_eq!(state.flags.is_event_flag_set(f)?,credit==Some(f),"{phase:?} {species} {f}");
+            }
+        }
+    }
+    Ok(())
+}

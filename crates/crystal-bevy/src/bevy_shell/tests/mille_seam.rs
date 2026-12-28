@@ -99,7 +99,7 @@ fn route18_mille_lacs_reciprocal_native_lanes_and_original_arrival() -> Result<(
         cinematic_read(
             &mut c,
             "MnN2OptionalMilleMeetText",
-            &["ANGLER: See the", "DOT is southeast", "want to fish."],
+            &["ANGLER: See the", "marked", "ice fishing hole", "DOT is southeast", "DOT counts bites", "want to fish."],
         );
         assert!(event(&c, WELCOME));
         travel(&mut c, Left, PARK, (0, y + 2));

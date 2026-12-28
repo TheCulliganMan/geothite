@@ -426,6 +426,33 @@ fn repair_baked_fair_cast(data: &mut GameDataSet) -> Result<()> {
     if changed {publish(data,room)?;}
     Ok(())
 }
+const MILLE_KID_LINES: &[&str] = &[
+    "My first derby!", "Fish from the pier",
+    "or marked holes", "when ice forms.",
+    "DOT counts bites,", "not just catches.",
+];
+const MILLE_ENTRY_LINES: &[&str] = &[
+    "ANGLER: See the", "lake over there?",
+    "Fish jump in open", "water or wait down",
+    "under ice. See?", "The local derby:",
+    "Try a ROD off the", "pier or marked",
+    "ice fishing hole.", "DOT is southeast",
+    "by the long dock.", "DOT counts bites.",
+    "Enter only if you", "want to fish.",
+];
+const MILLE_PIER_LINES: &[&str] = &[
+    "DOT: Here we are!", "Fish from the pier",
+    "or a marked hole.", "No catch needed.",
+    "Want to try our", "local derby?",
+];
+const MILLE_NIGHT_LINES: &[&str] = &[
+    "DOT: The intake", "crew is safe!",
+    "Hook LATCHUSK at", "night here with",
+    "a SUPER ROD.", "Use open water or",
+    "marked ice holes.", "No catch needed.",
+    "I'll give you my", "KING'S ROCK!",
+];
+
 fn mille(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let kid = "MnN2OptionalMilleKid";
@@ -433,32 +460,15 @@ fn mille(room: &mut MapModule) -> Result<()> {
     terminal(
         room,
         kid,
-        &[
-            "My first derby!",
-            "Fish from the pier",
-            "or cut ice holes.",
-            "DOT marks catches",
-            "at the big dock.",
-        ],
+        MILLE_KID_LINES,
     )?;
     text(
         room,
         "MnN2OptionalMilleMeetText",
-        &[
-            "ANGLER: See the",
-            "lake over there?",
-            "Fish jump in open",
-            "water or wait down",
-            "under ice. See?",
-            "The local derby:",
-            "Try a ROD off the",
-            "pier or ice hole.",
-            "DOT is southeast",
-            "by the long dock.",
-            "Enter only if you",
-            "want to fish.",
-        ],
+        MILLE_ENTRY_LINES,
     )?;
+    ensure!(room.scripts.contains_key("MnLakeNightText"),"actual derby night prize cue");
+    text(room,"MnLakeNightText",MILLE_NIGHT_LINES)?;
     movement(room, "MnN2OptionalMilleWalk", &["RIGHT", "RIGHT"])?;
     let mut body = vec![c("turnobject", &[kid, "DOWN"])];
     body.extend(speech("MnN2OptionalMilleMeetText"));
@@ -476,14 +486,7 @@ fn mille(room: &mut MapModule) -> Result<()> {
         MILLE_PIER,
         "MnLakeJudge",
         &[(21, 23), (20, 22), (22, 22)],
-        &[
-            "DOT: Here we are!",
-            "The bay is east.",
-            "Fish from the edge",
-            "or an ice hole.",
-            "Want to try our",
-            "local derby?",
-        ],
+        MILLE_PIER_LINES,
     )
 }
 
@@ -1165,6 +1168,10 @@ fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
 // are changed. This is the same source that the fresh authoring path uses.
 fn refresh_optional_travel_cues(data: &mut GameDataSet) -> Result<()> {
     for (map, updates) in [
+        ("MnMilleLacs", &[("MnN2OptionalMilleKidText", MILLE_KID_LINES),
+            ("MnN2OptionalMilleMeetText", MILLE_ENTRY_LINES),
+            ("MnN2OptionalMillePierText", MILLE_PIER_LINES),
+            ("MnLakeNightText", MILLE_NIGHT_LINES)][..]),
         ("MnInternationalFalls", &[("MnN2OptionalFallsText", FALLS_CIRCUIT_WELCOME),
             ("MnN2OptionalFallsRangerText", FALLS_CIRCUIT_RANGER)][..]),
         ("MnInternationalFallsWeatherStation", &[("MnN2OptionalWeatherOffer", FALLS_CIRCUIT_OFFER),
