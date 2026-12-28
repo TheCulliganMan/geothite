@@ -868,3 +868,6 @@ mod route_graph_gates;
 
 #[path = "tests/route13_boulder_walk.rs"]
 mod route13_boulder_walk;
+
+#[path = "tests/route6_pool_lure.rs"]
+mod route6_pool_lure;

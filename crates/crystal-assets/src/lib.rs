@@ -499,6 +499,7 @@ mod character_continuity;
 pub mod world_quests_north;
 pub mod route19_forest_study;
 pub mod route13_boulder_walk;
+pub mod route6_pool_lure;
 mod route12_bog_shore;
 mod route_complexity;
 mod route_complexity_lakes;
