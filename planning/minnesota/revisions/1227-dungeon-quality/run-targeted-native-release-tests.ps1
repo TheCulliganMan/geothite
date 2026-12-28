@@ -46,9 +46,12 @@ $results=@()
 foreach($r in $resolved){
     $proofDir=Join-Path $OutputDir ($r.Test+'-proof')
     if($r.ProofEnv){$null=New-Item -ItemType Directory -Force -Path $proofDir;[Environment]::SetEnvironmentVariable($r.ProofEnv,$proofDir,'Process')}
-    if($r.Test -like 'cinematic_*' -or $r.Test -like 'boundary_quality_rescue*'){
-        $null=New-Item -ItemType Directory -Force -Path $proofDir
-        $env:CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR=$proofDir
+    # Native save() requires the event folder; continued() accepts a Winona
+    # folder. Give every pack fixture independent disposable save roots, even
+    # when it reaches those helpers indirectly, rather than using caller state.
+    if($r.PackEnv){
+        $env:CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR=(New-Item -ItemType Directory -Force -Path (Join-Path $proofDir 'events')).FullName
+        $env:CRYSTAL_WINONA_SAVE_DIR=(New-Item -ItemType Directory -Force -Path (Join-Path $proofDir 'continue')).FullName
     }
     $args=@('--exact',$r.Exact,'--nocapture','--test-threads=1')
     if($r.Mode -eq 'ignored'){$args+='--ignored'}
