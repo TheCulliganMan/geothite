@@ -9,7 +9,7 @@ in CPU renders only; editable source and evaluated native meshes contain the
 actual authored anatomy, not the proxies.
 
 The orange juvenile has a round head and ears, broad dark shoulder/haunch
-pigment marks, pale cheek and separate rounded twin fork-tail lobes. The
+pigment marks extending over the raised back, two visible dark tapered dorsal crests, pale cheek and separate rounded twin fork-tail lobes with dark genuine terminal pelt patches. The juvenile shape retains the exact former neutral bounds and native brush root. The
 mature navy-purple stage is longer and has a low sharply angled skull,
 slender hindquarters, sharp ears, pointed fork-tail branches and two sculpted
 swept dorsal fur crests. Native source extent about 122→147 depth units,

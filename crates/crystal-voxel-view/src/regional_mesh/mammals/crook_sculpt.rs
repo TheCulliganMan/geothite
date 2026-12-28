@@ -170,3 +170,21 @@ fn original_crook_line_preserves_native_four_feet_forked_brush_and_stage_morphol
     };
     assert!(head_low("crookveil") < head_low("crookit") - 8.);
 }
+
+#[cfg(test)]
+#[test]
+fn crookit_raised_fur_crown_and_dark_fork_match_the_juvenile_sprite() {
+    let parts=CROOKS.parts.iter().filter(|p|p.species=="crookit").collect::<Vec<_>>();
+    let torso=parts.iter().find(|p|p.name=="continuous arched marten torso").unwrap();
+    assert!(torso.positions.iter().zip(&torso.pigments)
+        .filter(|(v,w)|v[1]>65.&&w[2]>0.5).count()>100);
+    let crests=parts.iter().filter(|p|p.name=="swept dorsal branch-fur crest").collect::<Vec<_>>();
+    assert!(crests.iter().any(|p|p.positions.iter().any(|v|v[1]>83.)));
+    assert!(crests.iter().all(|p|p.pigments.iter().filter(|w|w[2]>0.6).count()>100));
+    let forks=parts.iter().filter(|p|p.name=="separate sculpted fork-tail lobe").collect::<Vec<_>>();
+    assert_eq!(forks.len(),2);
+    for p in forks {
+        assert_eq!(p.joint,"brush");
+        assert!(p.positions.iter().zip(&p.pigments).filter(|(v,w)|v[1]>90.&&w[2]>0.55).count()>150);
+    }
+}
