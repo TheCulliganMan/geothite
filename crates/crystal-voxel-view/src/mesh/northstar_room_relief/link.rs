@@ -3,6 +3,8 @@
 //! expansion coordinates. The original console platforms and Link warps remain
 //! the older, authoritative models; no geometry touches their legacy envelope.
 use super::*;
+#[path="time_archive.rs"]
+mod time_archive;
 
 fn accent(style: &str) -> Paint {
     match style {
@@ -132,7 +134,8 @@ fn glyph(c: u8) -> [u8; 5] {
     }
 }
 fn raised_label(k: &mut Kit<'_>, text: &str) {
-    let height = 0.78;
+    let is_time=plans()[k.plot.plan].style=="link-time";
+    let height = if is_time { 1.18 } else { 0.78 };
     let slots = (text.len() * 4 - 1) as f32;
     let pitch = (height * k.scale[1] / k.scale[0]).min(13.9 / slots);
     // The lobby sign is located immediately above the first staffed portion
@@ -148,7 +151,7 @@ fn raised_label(k: &mut Kit<'_>, text: &str) {
                     continue;
                 }
                 let x = left + (4 * i + column) as f32 * pitch;
-                let y = 22.65 - (row + 1) as f32 * height;
+                let y = if is_time { 28.0 } else { 22.65 } - (row + 1) as f32 * height;
                 k.block([x, x + pitch, y, y + height, 15.90, 16.0], CREAM);
             }
         }
@@ -174,10 +177,17 @@ fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
     );
     let label = match plans()[k.plot.plan].style.as_str() {
         "link-trade" => "TRADE ROOM",
-        "link-time" => "TIME CAPSULE",
+        "link-time" => "TIME ARCHIVE",
         "link-battle" => "BATTLE ARENA",
         _ => "NETWORK DESK",
     };
+    if plans()[k.plot.plan].style=="link-time" {
+        // Actual TIME ARCHIVE source plaque above the machine, enlarged
+        // on the exact blocked rear group, never a floating overlay.
+        k.block([4.05,11.95,22.05,28.7,13.,15.60],DARK);
+        k.block([4.,12.,28.7,29.1,12.6,16.],BRASS);
+        k.block([4.,12.,22.05,22.35,15.6,15.95],BRASS);
+    }
     raised_label(k, label);
     k.block([0.1, 15.9, 3.8, 4.5, 15.5, 16.], STEEL);
     // Concealed light bead below display: a purposeful visual edge, not a
@@ -307,7 +317,10 @@ fn lobby_furnishing(k: &mut Kit<'_>, p: &[&Plot], [x,z,_,_]: [usize;4]) {
     }
 }
 fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
-    signature::link_console(k, mode);
+    if mode=="link-time" && time_archive::source(&plans()[k.plot.plan],k.plot.x,k.plot.z) {
+        floor_material::furnishing_base(k,8,4);
+        time_archive::machine(k);
+    } else {signature::link_console(k, mode);}
 }
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
@@ -359,6 +372,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'h' if p.style == "link-lobby" => lobby_furnishing(&mut k,&pp,region),
             b'h' => cabinet(&mut k, &pp, 6.7),
             b'i' => console(&mut k, &pp, &p.style),
+            b'j' if p.style == "link-time" => time_archive::records(&mut k),
             b'j' => cabinet(&mut k, &pp, 8.8),
             _ => {}
         }
@@ -382,6 +396,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+#[path="time_archive.rs"]
+mod time_archive;
     #[test]
     fn lobby_fittings_are_distinct_volumes_inside_original_blocked_groups() {
         let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();
