@@ -3358,7 +3358,7 @@ fn shiner_native_covered_bridge_roof_collects_snow_without_changing_gallery() ->
         let mut a=actors::Layer::new(section.width,section.height);
         let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
         let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]};
-        let sample=|im:&image::RgbaImage,x,y|im.get_pixel(608+x,400+y).0;
+        let sample=|im:&image::RgbaImage,x:u32,y:u32|im.get_pixel(608+x,400+y).0;
         ensure!(sample(&clear,8,2)[..3]==tint([49,83,105]),"clear tin altered hour {hour}");
         ensure!(sample(&frozen,8,2)[..3]==tint([243,250,254]),"snow not accumulated on exposed tin hour {hour}");
         ensure!(sample(&clear,65,4)[..3]==tint([49,83,105]),"clear ventilator cap altered");
@@ -3435,7 +3435,7 @@ fn grand_marais_native_lighthouse_snow_is_on_roof_not_signal_window() -> Result<
     for hour in [12,22] {
         let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
         let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
-        let sample=|img:&RgbaImage,x,y|img.get_pixel(224+x,288+y).0;
+        let sample=|img:&RgbaImage,x:u32,y:u32|img.get_pixel(224+x,288+y).0;
         let ink=if hour==12{[246,255,251]}else{[96,121,179]};
         for (x,y) in [(32,16),(24,119)]{ensure!(sample(&frozen,x,y)[..3]==ink&&sample(&clear,x,y)!=sample(&frozen,x,y),"native lighthouse roof weather at {x},{y}, hour={hour}");}
         for (x,y) in [(32,35),(32,80),(24,125)]{ensure!(sample(&clear,x,y)==sample(&frozen,x,y),"native lighthouse signal/daymark changed ({x},{y})");}
@@ -3494,7 +3494,7 @@ fn international_falls_native_weather_station_roof_has_real_winter_accumulation(
     for hour in [12,22]{
         let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
         let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
-        let pixel=|img:&RgbaImage,x,y|img.get_pixel(544+x,64+y).0;
+        let pixel=|img:&RgbaImage,x:u32,y:u32|img.get_pixel(544+x,64+y).0;
         let copper=if hour==12{[65,185,179]}else{[25,88,132]};
         let powder=if hour==12{[246,255,251]}else{[96,121,179]};
         for (x,y) in [(35,25),(40,30),(30,40)]{
