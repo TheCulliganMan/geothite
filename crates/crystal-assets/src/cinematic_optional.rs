@@ -913,14 +913,14 @@ const KETTLE_ENTRY_LINES: &[&str] = &[
     "The water is back.",
     "KETTLURK came up",
     "by the twin falls.",
-    "It dives and rises",
-    "at the pool edge.",
-    "Walk up the east",
-    "bank to the upper",
-    "pool. Keep to land",
-    "Stand beside the",
-    "pool on its east",
-    "edge, face west.",
+    "Take the left cut",
+    "between the rocks.",
+    "Follow it north.",
+    "Round the boulder.",
+    "At the upper pool",
+    "take the east lip.",
+    "Stand by its horns",
+    "and face west.",
     "Press A to meet.",
     "No WATERFALL is",
     "needed to meet it.",
@@ -933,8 +933,10 @@ const KETTLE_RETURN_LINES: &[&str] = &[
     "leaf with a hole?",
     "It came back from",
     "the twin falls!",
-    "Walk up the east",
-    "bank to the pool.",
+    "Walk left into the",
+    "rock cut. Go north",
+    "Round the boulder.",
+    "Find the pool.",
     "From its east lip,",
     "face west. Press A",
     "If KETTLURK dives,",
@@ -952,6 +954,46 @@ const KETTLE_WAKE_LINES: &[&str] = &[
     "edge, face west.",
     "Press A to meet.",
 ];
+
+const KETTLE_ENTRY_SCRIPT: &str = "MnN2OptionalKettleEntry";
+
+/// The two old arrival anchors missed the west half of the real four-wide
+/// entrance neck. A player could take one harmless step left from the landing
+/// and bypass the ranger altogether. Only widen the same presentation event;
+/// the restored/released/caught guards and its original completion flag stay.
+fn complete_kettle_entry_lane(room: &mut MapModule) -> Result<bool> {
+    ensure!(
+        (room.attributes.width, room.attributes.height) == (20, 18)
+            && room.attributes.tileset_name == "mn_north_shore"
+            && room.blocks.get(15 * 20 + 14) == Some(&0x01)
+            && room.events.warps.iter().any(|w| (w.x, w.y) == (28, 32) && w.target_map == "MN_MARAIS_CEDAR_APPROACH")
+            && room.events.warps.iter().any(|w| (w.x, w.y) == (28, 33) && w.target_map == "MN_MARAIS_CEDAR_APPROACH")
+            && room.scripts.contains_key(KETTLE_ENTRY_SCRIPT),
+        "native Kettle entrance neck and return stairs changed"
+    );
+    let mut existing = room.events.coord_events.iter()
+        .filter(|event| event.script_name == KETTLE_ENTRY_SCRIPT)
+        .map(|event| (event.x, event.y, event.scene_id.as_str()))
+        .collect::<Vec<_>>();
+    existing.sort_unstable();
+    if existing == [(28, 31, "-1"), (29, 31, "-1"), (30, 31, "-1"), (31, 31, "-1")] {
+        return Ok(false);
+    }
+    ensure!(
+        existing == [(30, 31, "-1"), (31, 31, "-1")],
+        "unexpected native Kettle arrival anchors: {existing:?}"
+    );
+    coord(room, KETTLE_ENTRY_SCRIPT, &[(28, 31), (29, 31)])?;
+    Ok(true)
+}
+
+fn repair_baked_kettle_lane(data: &mut GameDataSet) -> Result<()> {
+    let mut room = data.maps.get("MnDevilsKettle").context("existing Kettle entrance")?.clone();
+    if complete_kettle_entry_lane(&mut room)? {
+        publish(data, room)?;
+    }
+    Ok(())
+}
 
 fn kettle(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
@@ -1019,8 +1061,9 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     rows.extend(speech("MnN2OptionalKettleText"));
     movement(room, "MnN2OptionalKettleReturn", &["UP", "UP", "UP"])?;
     rows.push(c("applymovement", &[&keeper, "MnN2OptionalKettleReturn"]));
-    scene(room, "MnN2OptionalKettleEntry", KETTLE, rows)?;
-    coord(room, "MnN2OptionalKettleEntry", &[(30, 31), (31, 31)])?;
+    scene(room, KETTLE_ENTRY_SCRIPT, KETTLE, rows)?;
+    coord(room, KETTLE_ENTRY_SCRIPT, &[(30, 31), (31, 31)])?;
+    complete_kettle_entry_lane(room)?;
     let animal = "MN_DEVILS_KETTLURK";
     movement(room, "MnN2OptionalKettleRipple", &["LEFT", "RIGHT"])?;
     text(
@@ -1177,6 +1220,7 @@ impl GameDataSet {
             .all(|f| self.saved_story_event_constant_declares_flag(f))
         {
             repair_baked_fair_lane(self)?;
+            repair_baked_kettle_lane(self)?;
             refresh_optional_travel_cues(self)?;
             return repair_baked_fair_cast(self);
         }
@@ -1256,8 +1300,10 @@ mod tests {
             let words = lines.join(" ");
             assert!(words.contains("east") && words.contains("face west") && words.contains("Press A"));
         }
-        assert!(KETTLE_ENTRY_LINES.join(" ").contains("No WATERFALL is needed"));
-        assert!(KETTLE_RETURN_LINES.join(" ").contains("go back to CEDAR APPROACH"));
+        let entry = KETTLE_ENTRY_LINES.join(" ");
+        let repeat = KETTLE_RETURN_LINES.join(" ");
+        assert!(entry.contains("Take the left cut between the rocks.") && entry.contains("Follow it north.") && entry.contains("Round the boulder.") && entry.contains("No WATERFALL is needed"));
+        assert!(repeat.contains("Walk left into the rock cut. Go north") && repeat.contains("Round the boulder.") && repeat.contains("go back to CEDAR APPROACH"));
         Ok(())
     }
 

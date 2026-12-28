@@ -291,6 +291,64 @@ fn devils_kettle_ranger_visible_retry_and_caught_cues_match_native_actor() {
     }
 }
 
+/// The old left half of the entrance neck bypassed the ranger. The same
+/// mandatory first clue must reach a player taking that natural side path.
+/// Then the directions lead through the actual dry rock cut and to the animal.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Devil's Kettle branch"]
+fn devils_kettle_west_entry_clue_names_actual_rock_cut_and_optional_contact() {
+    let (_, runtime, mut c) = setup(true, true);
+    let mut lanes = runtime.data().maps[MAP].events.coord_events.iter()
+        .filter(|event| event.script_name == "MnN2OptionalKettleEntry")
+        .map(|event| (event.x, event.y)).collect::<Vec<_>>();
+    lanes.sort_unstable();
+    assert_eq!(lanes, vec![(28,31), (29,31), (30,31), (31,31)]);
+    walk(&mut c, &runtime, LANDING);
+    travel(&mut c, GameButton::Up, MAP, (30, 32));
+    assert!(!event(&c, "EVENT_MN_N2_KETTLE_WELCOME"));
+    travel(&mut c, GameButton::Left, MAP, (29, 32));
+    travel(&mut c, GameButton::Up, MAP, (29, 31));
+    super::winona::cinematic_read(&mut c, "MnN2OptionalKettleText", &[
+        "Take the left cut between the rocks.", "Follow it north.",
+        "Round the boulder.", "take the east lip.", "face west.", "No WATERFALL is needed",
+    ]);
+    assert!(event(&c, "EVENT_MN_N2_KETTLE_WELCOME"));
+    assert!(!event(&c, CAUGHT));
+    // Terrain waypoints, not a teleport: west of the ranger, through the
+    // narrow bend and around the stone shoulder, then the east lip of the
+    // upper pool. No Surf/Waterfall or movement-mode manipulation.
+    for point in [(26,25), (23,22), (24,19), (24,13), (22,13)] {
+        walk(&mut c, &runtime, point);
+        assert_eq!(c.snapshot().unwrap().overworld.mode, crystal_core::world::movement::MovementMode::Normal);
+    }
+    travel(&mut c, GameButton::Left, MAP, (21, 13));
+    super::winona::cinematic_read(&mut c, "MnN2OptionalKettleWakeText", &["face west.", "Press A to meet."]);
+    assert!(event(&c, "EVENT_MN_N2_KETTLE_WAKE"));
+    walk(&mut c, &runtime, (21, 12));
+    let bag = c.shell.shell.session().state().bag.clone();
+    assert!(visible(&mut c));
+    ask(&mut c, false);
+    settle(&mut c, "ordinary refusal at the actual east-lip contact");
+    assert_eq!(c.shell.shell.session().state().bag, bag);
+    assert!(visible(&mut c));
+    assert!(!event(&c, CAUGHT));
+    assert!(event(&c, "EVENT_MN_KETTLURK_RELEASED") && event(&c, "EVENT_MN_SURVEY_RESTORED"));
+    // Reenter through the original center lane: the actual same one-time
+    // welcome receipt prevents another lecture. Physical exit/entry still
+    // works and the optional creature remains available, not auto-caught.
+    leave(&mut c, &runtime);
+    at(&mut c, OUTSIDE, LANDING);
+    travel(&mut c, GameButton::Up, MAP, (30, 32));
+    travel(&mut c, GameButton::Up, MAP, (30, 31));
+    c.wait_frames(128).unwrap();
+    assert!(!c.snapshot().unwrap().ui.text_window_open);
+    assert!(!c.has_pending_script_work());
+    assert!(event(&c, "EVENT_MN_N2_KETTLE_WELCOME"));
+    assert!(!event(&c, CAUGHT));
+    walk(&mut c, &runtime, (21, 12));
+    assert!(visible(&mut c));
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Devil's Kettle branch"]
 fn devils_kettle_controller_refusal_run_hidden_continue_and_physical_retry() {
