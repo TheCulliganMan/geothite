@@ -328,14 +328,53 @@ fn sturgeon(m: &mut Model, adult: bool) {
     // swimming fins and caudal hinge ownership remain authoritative.
     m.tail_pivots([7, 40, -length / 2 - 9], [29, 45, -length - 22]);
     super::super::starter_sculpts::append(m, name);
+    let mouth_start = m.mesh.positions.len();
     mouth(m, LIGHT, [28, 68], 16, 23, 2);
+    if adult {
+        // Mature sturgeon feeds with a shallow ventral mouth beneath
+        // the shovel. Seat the actual existing jaw surface around its
+        // original native pivot, rather than an open catfish smile.
+        let pivot = Vec3::new(0., 28., 45.);
+        let scale = Vec3::new(0.74, 0.52, 0.82);
+        for i in mouth_start..m.mesh.positions.len() {
+            let p = Vec3::from_array(m.mesh.positions[i]);
+            let mut q = pivot + (p-pivot)*scale;
+            // Raise only the forward lip into the lower shovel; the
+            // physical jaw pivot stays put and no isolated mouth floats.
+            let incline = 4.5/23.;
+            q.y += incline*(p.z-pivot.z);
+            m.mesh.positions[i] = q.to_array();
+            let n = Vec3::from_array(m.mesh.normals[i])/scale;
+            m.mesh.normals[i] = Vec3::new(n.x,n.y,n.z-incline*n.y/scale.z).normalize().to_array();
+        }
+    }
     gills(m, [LIGHT, DARK], [22, 38, 28], if adult { 17 } else { 14 });
     if adult {
         // Articulated blade fins start inside the armored shoulder.
         for (side, joint) in FINS { m.hinge(joint, [side * 14, 38, 22]); }
-        // Preserve the native live response without bulbous projecting eyes.
+        // The original adult is a lateral-eyed armored sturgeon.
+        // Mount the same live native gaze in each actual orbital side,
+        // keeping both existing eye track radius and head envelope.
+        use bevy::prelude::Quat;
+        let first = m.mesh.positions.len();
         m.pair(HEAD, DARK, [16, 48, 45], [6, 5, 7]);
         eyes(m, [48, 51], 16, 6);
+        let scale = Vec3::new(0.76, 1., 0.62);
+        for side in [-1., 1.] {
+            let old_center = Vec3::new(side*16., 48., 51.);
+            let yaw = Quat::from_rotation_y(side*62_f32.to_radians());
+            let transform = |p: Vec3| yaw*((p-old_center)*scale);
+            let extent = m.mesh.positions[first..].iter()
+                .filter(|p| p[0]*side>0.).map(|&p| transform(Vec3::from_array(p)).x*side)
+                .fold(f32::NEG_INFINITY, f32::max);
+            let center = Vec3::new(side*(22.9-extent),48.,46.);
+            for i in first..m.mesh.positions.len() {
+                let p=Vec3::from_array(m.mesh.positions[i]);
+                if p.x*side <= 0. { continue; }
+                m.mesh.positions[i]=(center+transform(p)).to_array();
+                m.mesh.normals[i]=(yaw*(Vec3::from_array(m.mesh.normals[i])/scale)).normalize().to_array();
+            }
+        }
     } else {
         m.pair(HEAD, DARK, [16, 48, 45], [7, 8, 8]);
         eyes(m, [48, 51], 16, 7);

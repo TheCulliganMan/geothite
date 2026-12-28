@@ -2291,6 +2291,51 @@ mod tests {
 
 
 
+
+    #[test]
+    fn barbelisk_adult_actual_side_armor_projects_and_shovel_tip_is_flat() {
+        let parts: Vec<_> = STURGEON.parts.iter().filter(|p| p.species == "barbelisk").collect();
+        let body = parts.iter().find(|p| p.name == "streamlined sturgeon trunk").unwrap();
+        let plates: Vec<_> = parts.iter().filter(|p| p.name == "lateral scute").collect();
+        assert_eq!(plates.len(), 10);
+        for plate in plates {
+            let side = plate.positions[0][0].signum();
+            // Actual side-view triangle projection against the real hull.
+            // A visible plate surface cannot be entirely buried in the
+            // trunk; a real root remains overlapped on the inside.
+            let visible = plate.positions.iter().filter(|p| !body.indices.chunks_exact(3).any(|tri| {
+                let [a,b,c] = [tri[0],tri[1],tri[2]].map(|i| body.positions[i as usize]);
+                let den=(b[2]-c[2])*(a[1]-c[1])+(c[1]-b[1])*(a[2]-c[2]);
+                if den.abs()<0.000001 { return false; }
+                let u=((b[2]-c[2])*(p[1]-c[1])+(c[1]-b[1])*(p[2]-c[2]))/den;
+                let v=((c[2]-a[2])*(p[1]-c[1])+(a[1]-c[1])*(p[2]-c[2]))/den;
+                if u<0. || v<0. || u+v>1. {return false;}
+                let x=a[0]*u+b[0]*v+c[0]*(1.-u-v);
+                (x-p[0])*side > 0.001
+            })).count();
+            assert!(visible>150 && visible<plate.positions.len(), "lateral plate must be exposed but rooted");
+        }
+        let head = parts.iter().find(|p| p.name == "long flattened sturgeon rostrum").unwrap();
+        let last = &head.positions[1+31*32..1+32*32];
+        let span=last.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)
+            - last.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+        assert!(span<7., "real flattened mature shovel snout section");
+        let mut m=Model::new([[255;3],[140,189,198],[49,82,140],[0;3]],Gaze::for_species("barbelisk"));
+        assert!(super::super::aquatic::sculpt(&mut m,"barbelisk"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,48.);
+        assert_eq!(m.eyes[0].radius,5.);
+        assert_eq!(m.hinges[crate::regional_species::JAW], Some(Vec3::new(0.,28.,45.)));
+        let lower: Vec<_> = m.mesh.positions.iter().zip(&m.owners)
+            .filter(|(_,owner)|**owner == crate::regional_species::JAW).map(|(p,_)|p).collect();
+        let yspan=lower.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max)
+            - lower.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+        assert!(yspan<8. && lower.iter().all(|p|p[0].abs()<12.),
+                "real shallow ventral jaw remains centered on native hinge");
+        assert!(m.mesh.positions.iter().zip(&m.owners).filter(|(_,owner)|**owner == crate::regional_species::EYES+1)
+            .all(|(p,_)|p[2]<54. && p[0].abs()<23.));
+    }
+
     #[test]
     fn marshrack_original_four_palminate_tines_and_hanging_browsing_bell() {
         let selected: Vec<_> = MOOSE.parts.iter().filter(|p| p.species == "marshrack").collect();
