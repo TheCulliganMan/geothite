@@ -979,6 +979,7 @@ fn build_terrain_mesh_internal_with_background(
         );
         debug_assert!(appended, "validated station train reservation must append");
         if appended && frame.map_id.starts_with("Mn") {
+            station_hall::append_canopy(&mut mesh,frame,&original_cells,&geometry);
             city_railway::append_platform_track(
                 &mut mesh,
                 frame,
@@ -2483,6 +2484,7 @@ fn build_terrain_mesh_internal_with_background(
             {
                 continue;
             }
+            if authored_enabled && images.is_some() && station_hall::append_floor_cell(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) { continue; }
             if authored_enabled && images.is_some()
                 && northstar_room_relief::append_deck_floor_cell(&mut mesh,frame,&original_cells,&geometry,index) {
                 continue;

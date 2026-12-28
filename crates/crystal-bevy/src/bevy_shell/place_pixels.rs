@@ -17,6 +17,7 @@ mod residences;
 mod spoon;
 mod south_plazas;
 mod moorhead;
+mod station_hall;
 mod st_cloud;
 mod stairs;
 mod world_art_north;
@@ -104,6 +105,7 @@ pub(super) fn paint(
         }
         south_plazas::paint(source, col, row, data, tiles, ground_snow);
         moorhead::paint(source,col,row,data,tiles,ground_snow);
+        station_hall::paint(source,col,row,data,tiles);
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
         world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow, frozen);
