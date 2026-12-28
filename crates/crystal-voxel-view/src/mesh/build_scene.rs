@@ -2496,6 +2496,7 @@ fn build_terrain_mesh_internal_with_background(
             }
             if authored_enabled && minnesota
                 && shiner_bridge::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                shiner_bridge::append_cover_cell(&mut mesh,frame,original_cells[index],&geometry,index);
                 continue;
             }
             // The complete curved sheet owns this plot, including its level
