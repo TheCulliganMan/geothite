@@ -902,3 +902,59 @@ fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
     assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
     Ok(())
 }
+
+/// The physical sorting desks must explain the visible (B2, A, B, C, D)
+/// plates in actual order and update only after existing earned receipts.
+/// Each case is an isolated floor checkpoint, never a campaign run.
+#[test]
+#[ignore = "requires installed Northstar Basin pack"]
+fn ice_broadcast_mail_directories_match_actual_stairs_and_receipts() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    for (progress, sorting_text, exchange_text) in [
+        (vec![], "MnRadioDirectoryText", "MnRadioTubeText"),
+        (vec![PASS], "MnQualityMailPassText", "MnQualityTubePassText"),
+        (vec![PASS, ROOK], "MnQualityMailRookText", "MnQualityTubeRookText"),
+        (vec![PASS, ROOK, POWER], "MnQualityMailPowerText", "MnQualityTubePowerText"),
+    ] {
+        for (map, entry, stand, text) in [
+            (SORTING, (14,22), (5,11), sorting_text),
+            (EXCHANGE, (4,22), (3,11), exchange_text),
+        ] {
+            let mut c = interior_life::fixture(&root, &r, map, entry);
+            for i in 0..7 { c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?; }
+            for flag in [ALERT, "EVENT_MN_N2_SORTING_SEEN"].into_iter().chain(progress.iter().copied()) {
+                c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+            }
+            let (state,world)=c.shell.shell.session_mut().state_and_overworld_mut();
+            r.data().apply_map_setup_callbacks(state,world,map,"MAPSETUP_WARP")?;
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            c.wait_frames(48)?;
+            assert!(path(&mut c,&r,stand).is_some(),"directory must be reachable from actual arrival");
+            walk(&mut c,&r,stand);
+            talk(&mut c,Right);
+            page(&mut c,text);
+            if progress.is_empty() {
+                super::winona::cinematic_read(&mut c,text,if map==SORTING {
+                    &["B2","Exchange","LIFT A","LIFT B"]
+                } else { &["LIFT A","northwest","B1"] });
+            } else {
+                finish(&mut c);
+            }
+            for flag in [PASS,ROOK,POWER] {
+                assert_eq!(event(&c,flag),progress.contains(&flag),"reading directory gave {flag}");
+            }
+            if map == SORTING {
+                // A read never opens the actual southeast pass gate.
+                assert_eq!(path(&mut c,&r,(29,20)).is_some(), progress.contains(&PASS));
+                assert_eq!(c.shell.shell.session().overworld().map.metatile_at(1,1),Some(7),
+                    "northwest source is the B2 plate, not A");
+            } else {
+                // The physical dividing shutter opens only with real power.
+                assert_eq!(path(&mut c,&r,(29,4)).is_some(),progress.contains(&POWER));
+                assert_eq!(c.shell.shell.session().overworld().map.metatile_at(7,1),Some(8),
+                    "north center source is the B3 plate");
+            }
+        }
+    }
+    Ok(())
+}

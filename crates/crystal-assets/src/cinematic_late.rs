@@ -1,4 +1,5 @@
 mod basin_interlock;
+mod depot_directory;
 mod studio_playback;
 mod manor_echoes;
 use crate::runtime_script_authoring::text;
@@ -1200,33 +1201,21 @@ impl GameDataSet {
                 SORT,
                 &[
                     "SORTER: This old mail lift is the only way through.",
-                    "Take lift A in the northwest. Cross the annex to its far A lift. It returns you to the upper east sorting platform.",
-                    "Take B at the east wall to the vault. Beat PAX for the pass. Return through the WEST vault lift. Lift C in the southeast leads to ROOK and the breaker. Then take D.",
-                ],
-            );
-            text(
-                room,
-                "MnRadioSorterText",
-                &[
-                    "Start at the northwest A lift. Traverse the annex and take its other A lift. From the upper sorting platform, take B into the east vault and get the pass from PAX.",
+                    "Take the northwest stair marked B2. Cross Exchange to its far northwest LIFT A. It returns you to the upper east sorting platform.",
+                    "Take B at the east wall to the vault. Beat PAX for the pass. Return through the WEST vault lift. Lift C in the southeast leads to ROOK and the breaker. The north-center B3 stair in Exchange leads to the vault; take B4 there.",
                 ],
             );
             text(
                 room,
                 "MnRadioSorterPassText",
                 &[
-                    "You've got the pass! Return through the WEST vault lift. Take C behind the southeast red shutter to find ROOK and restore the breaker. Then lift D reaches B3.",
+                    "You've got the pass! Return through the WEST vault lift. Take C behind the southeast red shutter to find ROOK and restore the breaker. The B3 stair at the north center of Exchange leads to the vault; the B4 stair there reaches the line room.",
                 ],
             );
-            text(
-                room,
-                "MnRadioSorterReadyText",
-                &[
-                    "The studio lift is powered. Lift D gets you back to B3. Head to the line room and studio.",
-                ],
-            );
+            depot_directory::sorting(room)?;
             Ok(())
         })?;
+        edit(self, "MnDepotExchange", |_, room| depot_directory::exchange(room))?;
         edit(self, "MnIceStudio", |data, room| {
             intro(
                 data,
