@@ -272,6 +272,7 @@ impl GameDataSet {
         // map before the first visible frame, just as ordinary changeblock
         // callback commands already mutate the session directly.
         apply_state_block_overrides(session, state).context("sync map block callback overrides")?;
+        self.sync_superior_ice_cave_gate(&state.time, &mut session.map);
         sync_state_object_overrides(state, session)
             .context("sync map object callback overrides")?;
         // MAPSETUP_RELOADMAP ends in ForceMapMusic, whose TryRestartMapMusic
@@ -573,6 +574,7 @@ impl GameDataSet {
         }
         if let Some(state) = state {
             self.seasonal_water_phase(state, &mut map, &tileset, player_tile, traversal_state);
+            self.sync_superior_ice_cave_gate(&state.time, &mut map);
         }
         if !Self::can_occupy_runtime_tile(&map, &tileset, player_tile, traversal_state)
             && !self.runtime_tile_is_connection_source(module, player_tile)?
@@ -654,6 +656,7 @@ impl GameDataSet {
     }
 
     pub fn sync_seasonal_water(&self, state: &GameState, session: &mut OverworldSession) -> Result<()> {
+        self.sync_superior_ice_cave_gate(&state.time, &mut session.map);
         let previous = session.map.seasonal_water;
         self.seasonal_water_phase(state, &mut session.map, &session.tileset,
             session.player.tile, session.player.mode.traversal_state());
@@ -708,6 +711,7 @@ impl GameDataSet {
         state: &GameState,
     ) -> Result<()> {
         apply_state_block_overrides(session, state)?;
+        self.sync_superior_ice_cave_gate(&state.time, &mut session.map);
         apply_state_object_overrides(session, state)?;
         self.sync_safari_gate(state, session)?;
         Ok(())

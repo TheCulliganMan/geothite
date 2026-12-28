@@ -277,7 +277,8 @@ function entrances(exits) {
 function point(place, index, tiles = []) {
   const exit = Boolean(place.dir);
   const destination = !place.dynamic && maps.find(m => m.id === place.to);
-  const name = place.dynamic ? 'Floor selected in game' : place.name ?? destination?.name ?? place.to ?? 'Unresolved connection';
+  const baseName = place.dynamic ? 'Floor selected in game' : place.name ?? destination?.name ?? place.to ?? 'Unresolved connection';
+  const name = place.weatherCondition === 'snowing' ? baseName + (weather === 'snow' ? ' (open)' : ' (closed in this view)') : baseName;
   const label = exit ? arrows[place.dir] : String(index + 1);
   const action = destination ? 'a' : exit ? 'span' : 'button';
   const row = element(action, 'row' + (exit ? ' exit' : ''));

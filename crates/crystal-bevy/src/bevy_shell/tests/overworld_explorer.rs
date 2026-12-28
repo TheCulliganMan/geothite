@@ -167,7 +167,7 @@ fn export_maps() -> Result<()> {
 fn preview_dates() -> Result<(GameDate, GameDate)> {
     let green = GameDate::new(2026, 7, 1);
     let mut time = TimeState::default();
-    for year in 2026..=2035 {
+    for year in 2026..=2055 {
         for day in 1..=28 {
             let date = GameDate::new(year, 1, day);
             if [7, 12, 22].into_iter().all(|hour| {
@@ -960,6 +960,8 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             title.push(ch);
         }
         let title = match name.as_str() {
+            "MnSuperiorIceCave1F" => "Superior Ice Cave 1F - Shelter",
+            "MnSuperiorIceCaveB1F" => "Superior Ice Cave B1 - Blue Ice",
             "MnBoundaryWatersSurveyShelter" => "Cedar Tackle",
             "MnDuluthOreDeck" => "North Bell Deck",
             "MnDuluthOreBridge" => "North Bell Wheelhouse",
@@ -986,6 +988,9 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
     }
     for view in entries.iter_mut() {
         let id = view["id"].as_str().context("view")?.to_owned();
+        if matches!(id.as_str(), "room-mnsuperioricecave1f" | "room-mnsuperioricecaveb1f") {
+            view["note"] = json!("Optional Split Rock discovery. The cliff opens only during snow or flurries; dry return remains open even when the weather clears.");
+        }
         if id == "room-mnitascagatehouse" {
             view["note"] = json!("Walk west through either lane to Lake Itasca or east to Route 14 and Bemidji.");
         }
@@ -1181,6 +1186,10 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 // Multiple pads link the same floors. The target index
                 // distinguishes the separate wings and their return pads.
                 let label = match (name, warp.target_map_constant.as_str(), warp.target_warp_id) {
+                    ("MnR11C00R02", "MN_SUPERIOR_ICE_CAVE_1F", _) => "Superior Ice Cave - snow or flurries only",
+                    ("MnSuperiorIceCave1F", "MN_R11_C00R02", _) => "Always-open dry exit",
+                    ("MnSuperiorIceCave1F", "MN_SUPERIOR_ICE_CAVE_B1F", _) => "Down to blue ice",
+                    ("MnSuperiorIceCaveB1F", "MN_SUPERIOR_ICE_CAVE_1F", _) => "Up to shelter",
                     ("MnStPaulUnionDepot", "MN_DEPOT_SORTING", _) => "West stairs · After the alert",
                     ("MnDepotSorting", "MN_DEPOT_EXCHANGE", 4) => "A · West exchange",
                     ("MnDepotExchange", "MN_DEPOT_SORTING", 6) => "A · Sorting annex",
@@ -1205,6 +1214,9 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                     ("MnBoundaryIntake", "MN_BOUNDARY_LANDING", _) => "B1 · Landing",
                     _ => "",
                 };
+                if name == "MnR11C00R02" && warp.target_map_constant == "MN_SUPERIOR_ICE_CAVE_1F" {
+                    door["weatherCondition"] = json!("snowing");
+                }
                 if !label.is_empty() {
                     door["name"] = json!(label);
                 }
@@ -3921,5 +3933,62 @@ fn late_northern_native_legacy_ice_matches_frozen_lakes_and_preserves_holes() ->
         }
         ensure!(runtime.data().maps[name].blocks==original,"native outdoor ice terrain changed");
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK; targeted cave entry and return only"]
+fn superior_ice_cave_snow_gate_native_roundtrip() -> Result<()> {
+    use crystal_assets::superior_ice_cave as cave;
+    use crystal_core::state::GameState;
+    use crystal_core::world::{collision::{PlayerTraversalState, sample_collision, permissions}, map::Direction, movement::StepOptions};
+    let (_,r)=badge_trails::load();
+    let data=r.data();
+    let (green,snow)=preview_dates()?;
+    let mut state=GameState::default();
+    for date in [green,snow] {
+        state.time.update_server_datetime(date,12,0,0);
+        let mut world=data.overworld_session_for_traversal_with_state(
+            cave::EXTERIOR,TilePosition::new(26,22),0,PlayerTraversalState::Walk,Some(&state))?;
+        let gate=sample_collision(&world.map,&world.tileset, TilePosition::new(26,21)).context("gate collision")?.permission;
+        let step=world.step_and_check_warp_checked(Direction::Up,StepOptions {force_step_after_turn:true,..Default::default()})?;
+        if date==green {
+            ensure!(gate==permissions::WALL && step.warp.is_none(),"clear weather blocks cave");
+        } else {
+            ensure!(gate==permissions::CAVE,"falling snow opens cave");
+            let tr=data.resolve_warp_transition(&step.warp.context("actual cave entry")?)?;
+            ensure!(tr.destination.map_name==cave::ONE && tr.destination.tile==TilePosition::new(3,16));
+        }
+    }
+    // Thaw during an excursion. Every ladder still works and the return
+    // arrival is a dry, legal floor, not a snowfall-dependent cave tile.
+    state.time.update_server_datetime(green,12,0,0);
+    for (source,x,y,direction,destination,tx,ty) in [
+        (cave::ONE,25,4,Direction::Down,cave::TWO,3,4),
+        (cave::TWO,3,4,Direction::Up,cave::ONE,25,4),
+        (cave::ONE,3,16,Direction::Down,cave::EXTERIOR,26,22),
+    ] {
+        let mut world=data.overworld_session_for_traversal_with_state(
+            source,TilePosition::new(x,y),0,PlayerTraversalState::Walk,Some(&state))?;
+        let tr=data.resolve_warp_transition(&world.step_and_check_warp_checked(direction,StepOptions {force_step_after_turn:true,..Default::default()})?.warp.context("native ladder")?)?;
+        ensure!(tr.destination.map_name==destination && tr.destination.tile==TilePosition::new(tx,ty));
+        data.overworld_session_for_traversal_with_state(destination,tr.destination.tile,0,PlayerTraversalState::Walk,Some(&state))?;
+    }
+    let mut dry_snow=false;
+    for day in 1..=28 {
+        for hour in 0..24 {
+            state.time.update_server_datetime(GameDate::new(snow.year,1,day),hour,0,0);
+            let sky=crystal_core::northstar::weather::Sky::at(&state.time,cave::EXTERIOR);
+            if sky.depth>0 && !sky.weather.snowing() {
+                dry_snow=true;
+                ensure!(cave::gate_block(&state.time)==cave::CLOSED);
+            }
+        }
+    }
+    ensure!(dry_snow,"snow cover does not by itself open the cave");
+    for map in [cave::ONE,cave::TWO] {
+        ensure!(data.wild_encounters[map].grass.as_ref().context("cave habitat")?.day.len()==7);
+    }
+    ensure!(data.maps[cave::TWO].script_field_pickups.iter().any(|p|p.item_id.as_deref()==Some("NEVERMELTICE")));
     Ok(())
 }

@@ -30,6 +30,20 @@ pub(super) fn guide_warp(
     warp: &WarpEvent,
 ) -> Result<GateWarp> {
     let target = warp.target_map_constant.as_str();
+    use crystal_assets::superior_ice_cave as superior;
+    if (room.id == superior::EXTERIOR && target == "MN_SUPERIOR_ICE_CAVE_1F")
+        || matches!(room.id.as_str(), superior::ONE | superior::TWO) {
+        let passive = match room.id.as_str() {
+            superior::EXTERIOR => (warp.x,warp.y) == superior::LANDING,
+            superior::ONE => warp.index == 2 || warp.index == 4,
+            superior::TWO => warp.index == 2,
+            _ => false,
+        };
+        if passive { return Ok(GateWarp::ArrivalOnly); }
+        let other = data.maps.values().find(|m| m.attributes.map_constant.as_deref() == Some(target)).context("Superior cave destination")?;
+        let landing = warp_tile_position_checked(warp_landing(other, warp)?).context("Superior cave landing")?;
+        return Ok(GateWarp::Exit {direction:"gate",landing,walk_trigger:None});
+    }
     // The ladder and its adjacent landing both point across the same doorway.
     // Use the reverse destination index even while a hatch is covered.
     if matches!(
