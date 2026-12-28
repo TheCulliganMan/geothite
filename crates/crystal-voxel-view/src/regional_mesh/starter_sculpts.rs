@@ -631,7 +631,12 @@ pub(super) fn append(m: &mut Model, species: &str) {
                 .map(|n| Vec3::from_array(*n).normalize_or(Vec3::Y).to_array()),
         );
         m.mesh.colors.extend(p.pigments.iter().map(|w| {
-            let w = Vec3::from_array(*w).clamp(Vec3::ZERO, Vec3::ONE);
+            let pigment = if species == "kettlurk" {
+                crate::kettlurk_flow::liquid_pigment(&p.name, *w)
+            } else {
+                *w
+            };
+            let w = Vec3::from_array(pigment).clamp(Vec3::ZERO, Vec3::ONE);
             (w / w.element_sum().max(1.)).extend(1.).to_array()
         }));
         if species == "kettlurk" {
@@ -671,10 +676,21 @@ mod tests {
             if part.name=="interwoven current" {
                 assert!(uv[n-1][0]-uv[0][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[1][0]>=p[0][0]));
-                assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[0]>0.8&&t[1]>0.7));
+                assert!(uv.iter().all(|t|t[1]<0.49), "main body must not become white stone patches");
+                assert!(part.pigments.iter().zip(&m.mesh.colors[first..first+n]).all(|(src, dst)|
+                    dst[1]+1e-6>=src[1] && dst[0]<=src[0]+1e-6 && dst[2]<=src[2]+1e-6));
+                assert!(m.mesh.colors[first..first+n].iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n>=80);
                 assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
             }
-            if part.name=="tiny pointed spectral gaze" { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if part.name=="surface foam eddy ribbon" {
+                assert!(uv.iter().all(|t|t[1]>0.65), "actual crest remains continuous white foam");
+            }
+            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"sharp angled brow blade") {
+                for (src,dst) in part.pigments.iter().zip(&m.mesh.colors[first..first+n]) {
+                    for k in 0..3 { assert!((src[k]-dst[k]).abs()<1e-5,"protected authored eye/horn ink"); }
+                }
+            }
+            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
             first+=n;
         }
         assert_eq!(first,m.mesh.positions.len());
