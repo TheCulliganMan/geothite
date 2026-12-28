@@ -172,39 +172,52 @@ pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: I
     }
 }
 
+// The formal promenade has a complete 20x4 FLOOR receipt, unlike a
+// generated bridge. Use joined, narrow, weathered real timber planks with
+// continuous UV grain; every patch remains at the original walking datum.
 fn park_board(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
-    let [w, e, n, s] = b;
-    let u = e - w;
-    let seam = if snow {
-        [0.55, 0.62, 0.67, 1.]
-    } else {
-        [0.22, 0.11, 0.065, 1.]
+    let [w,e,n,s]=b;
+    let u=e-w;let v=s-n;
+    let seam=if snow {[0.53,0.62,0.65,1.]} else {[0.20,0.135,0.09,1.]};
+    let oak=if snow {[0.75,0.82,0.84,1.]} else {[0.48,0.335,0.20,1.]};
+    let wood = |mesh:&mut SurfaceMeshData, bounds:[f32;4], color:[f32;4], board:i32, cross:bool| {
+        if bounds[1]<=bounds[0] || bounds[3]<=bounds[2] { return; }
+        let first=mesh.positions.len();flat(mesh,bounds,0.,color);
+        for (position,uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+            let x=(position[0]-w)/u;let z=(position[2]-n)/v;
+            // Real material grain follows the long board axis, continuous
+            // across every native tile seam. The narrow end sills run across it.
+            let along=if cross {((p.x-48).rem_euclid(20) as f32+x)*0.65} else {(p.y.rem_euclid(4) as f32+z)*2.2};
+            let across=if cross {1.0+z*0.7} else {board.rem_euclid(14) as f32+x*0.86};
+            *uv=[across,crate::scenery_finish::TOWN_TIMBER_BASE+along];
+        }
     };
-    let board = if snow {
-        [0.79, 0.84, 0.86, 1.]
-    } else {
-        [0.62, 0.39, 0.20, 1.]
-    };
-    let grain = if snow {
-        [0.69, 0.76, 0.79, 1.]
-    } else {
-        [0.46, 0.26, 0.12, 1.]
-    };
-    flat(mesh, [w, w + u * 0.06, n, s], 0., seam);
-    flat(
-        mesh,
-        [w + u * 0.06, w + u * 0.15, n, s],
-        0.,
-        tint(board, 1.08),
-    );
-    flat(
-        mesh,
-        [w + u * 0.15, w + u * 0.75, n, s],
-        0.,
-        tint(board, 0.96 + 0.025 * p.x.rem_euclid(5) as f32),
-    );
-    flat(mesh, [w + u * 0.75, w + u * 0.80, n, s], 0., grain);
-    flat(mesh, [w + u * 0.80, e, n, s], 0., board);
+    let north=if p.y==36 {n+v*0.16}else{n};
+    let south=if p.y==39 {s-v*0.16}else{s};
+    // End sills close the deck at the native pool edge, not elevated rails.
+    for (lo,hi) in [(n,north),(south,s)] {
+        if hi>lo { wood(mesh,[w,e,lo,hi],tint(oak,0.89),p.x,true); }
+    }
+    for i in 0..2 {
+        let x0=w+u*(i as f32*0.5);let x1=x0+u*0.5;
+        let board=p.x*2+i;
+        let color=tint(oak,0.92+(board.wrapping_mul(37).rem_euclid(11)) as f32*0.017);
+        let groove=u*0.019;
+        flat(mesh,[x0,x0+groove,north,south],0.,seam);
+        // Stagger occasional end joints; whole boards still cross tiles.
+        let has_joint=board.rem_euclid(3)==0 && p.y.rem_euclid(4)==1+board.rem_euclid(2);
+        let joint=(north+south)*0.5;
+        let courses=if has_joint {[(north,joint-v*0.0175),(joint+v*0.0175,south)]}else{[(north,south),(south,south)]};
+        if has_joint {flat(mesh,[x0+groove,x1,joint-v*0.0175,joint+v*0.0175],0.,seam);}
+        for (a,z) in courses {
+            if z<=a {continue;}
+            // The bevel is pigment relief on the same level floor, not a
+            // physical raised collision ledge or z-fighting decal.
+            wood(mesh,[x0+groove,x0+u*0.047,a,z],tint(color,1.075),board,false);
+            wood(mesh,[x0+u*0.047,x1-u*0.018,a,z],color,board,false);
+            wood(mesh,[x1-u*0.018,x1,a,z],tint(color,0.82),board,false);
+        }
+    }
 }
 
 fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32; 4], n: usize) {
@@ -1858,6 +1871,10 @@ mod tests {
                     assert!(m.positions.iter().all(|p| p[1] == 0.
                         && (0.0..=8.0).contains(&p[0])
                         && (0.0..=8.0).contains(&p[2])));
+                    if draw as usize == park_board as usize {
+                        assert!(m.uvs.iter().any(|&uv|crate::scenery_finish::town_timber_coordinates(uv).is_some()));
+                        assert!(m.uvs.iter().all(|&uv|uv==[0.;2] || crate::scenery_finish::town_timber_coordinates(uv).is_some()));
+                    }
                 }
             }
         }
