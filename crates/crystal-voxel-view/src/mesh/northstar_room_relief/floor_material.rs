@@ -202,6 +202,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             ],
             [1.; 4],
         );
+        if p.map=="MnIceCargoBasement" {
+            super::marked_decks::cargo(mesh,g,col,row,sx as usize,sz as usize);
+        }
     }
 }
 #[cfg(test)]
