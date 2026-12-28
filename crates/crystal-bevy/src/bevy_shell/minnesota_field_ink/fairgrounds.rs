@@ -366,6 +366,19 @@ const FISH_PALETTE: Palette = [
     [41, 61, 70],
 ];
 
+// The seed art is a flat, traversable floor in the north exhibition court.
+// Snow caught between the colored kernels makes the ground read as winter,
+// while the corn's golden/green silhouette and the fish's blue eye and body
+// remain recognizable to the judge and player. Every seed index is preserved.
+const CORN_FROST: Palette = [[232,244,249],[205,169,96],[89,133,105],[85,96,104]];
+const FISH_FROST: Palette = [[232,244,249],[90,151,181],[133,185,178],[66,94,112]];
+fn mosaic_palette(fish:bool,snow:bool,light:Light)->Palette {
+    light.illuminate(match (fish,snow) {
+        (false,false)=>CORN_PALETTE,(true,false)=>FISH_PALETTE,
+        (false,true)=>CORN_FROST,(true,true)=>FISH_FROST,
+    })
+}
+
 fn mosaic(x: i32, y: i32) -> Option<(i32, i32, bool)> {
     if !(2..=5).contains(&y) {
         return None;
@@ -585,9 +598,7 @@ impl<'a> Grounds<'a> {
             && self.field.cell(x, y) == Some("FLOOR")
         {
             tile.priority_from_row = None;
-            tile.palette = self
-                .light
-                .illuminate(if fish { FISH_PALETTE } else { CORN_PALETTE });
+            tile.palette = mosaic_palette(fish,self.snow,self.light);
             tile.indices = std::array::from_fn(|i| {
                 seed_pixel(
                     u * 8 + i as i32 % 8 - left * 16,
@@ -721,6 +732,29 @@ impl<'a> Grounds<'a> {
 #[cfg(test)]
 mod district_tests {
     use super::*;
+    #[test]
+    fn seed_mosaic_snow_preserves_all_seed_ink_and_clear_palette_in_day_and_night() {
+        for fish in [false,true] {for light in [Light::Day,Light::Night] {
+            let clear=mosaic_palette(fish,false,light);let snowy=mosaic_palette(fish,true,light);
+            assert_eq!(clear,light.illuminate(if fish{FISH_PALETTE}else{CORN_PALETTE}));
+            assert_eq!(snowy[0],light.illuminate([[232,244,249];4])[0]);
+            let mut counts=[0;4];
+            for y in 0..64 {for x in 0..128 {let ix=seed_pixel(x,y,fish);counts[ix as usize]+=1;}}
+            assert_eq!(counts.iter().sum::<usize>(),8192);
+            assert_eq!(counts,if fish{[4532,2349,533,778]}else{[5174,989,1277,752]});
+            assert_ne!(clear,snowy);
+            if fish {assert!(snowy[1][2]>snowy[1][0]&&snowy[2][1]>snowy[2][0]);}
+            else {
+                assert!(snowy[2][1]>snowy[2][0]);
+                // The global night light is blue, but corn still reads
+                // significantly warmer than the corresponding fish pigment.
+                if matches!(light,Light::Day){assert!(snowy[1][0]>snowy[1][2]);}
+                assert!(snowy[1][0]>mosaic_palette(true,true,light)[1][0]);
+            }
+            let left=if fish{35}else{23};for y in 2..=5 {for x in left..left+8 {assert_eq!(mosaic(x,y),Some((left,2,fish)));}}
+            assert!(mosaic(left,1).is_none());assert!(mosaic(left+8,2).is_none());
+        }}
+    }
     #[test]
     fn all_21_native_counter_roofs_have_snow_but_no_label_or_service_change() {
         for (label,_,_,_,stripe) in BOOTH_ROOFS.into_iter().chain([PRIZE_ROOF]) {
