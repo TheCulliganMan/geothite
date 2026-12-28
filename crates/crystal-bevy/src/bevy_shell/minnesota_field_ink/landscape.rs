@@ -86,6 +86,7 @@ pub(super) struct Landscape<'a> {
     light: Light,
     portage: Option<seasonal_palette::Portage>,
     farm: bool,
+    seam: bool,
     snow: bool,
     icefield: bool,
     width: usize,
@@ -176,6 +177,7 @@ impl<'a> Landscape<'a> {
                 seasonal_palette::Portage::for_map(&source.map.map_name, bank)
             },
             farm,
+            seam:farm&&grove::seam::valid(source,layout,grove::seam::Side::Orchard),
             snow,
             icefield: source.map.map_name == "MnRainyRiverIcefields"
                 && bank == "mn_winter_outdoor"
@@ -264,7 +266,7 @@ impl<'a> Landscape<'a> {
         match stand {
             Some(Stand::Tree) => {
                 if self.canopy_clearings.contains(&(x.div_euclid(2), y.div_euclid(2))) {return false;}
-                grove::draw(tile, self.snow, self.farm, x, y, |col, row| {
+                let tree_at=|col:i32,row:i32| {
                     if self.canopy_clearings.contains(&(col,row)) {return false;}
                     if col == x.div_euclid(2) && row == y.div_euclid(2) {
                         return true;
@@ -289,7 +291,9 @@ impl<'a> Landscape<'a> {
                                 Some(Stand::Tree)
                             )
                         })
-                });
+                };
+                grove::draw(tile,self.snow,self.farm,x,y,&tree_at);
+                if self.seam {grove::seam::redraw(tile,self.snow,grove::seam::Side::Orchard,x,y,&tree_at,|_,_|None);}
                 if !self.snow && !self.farm {
                     tile.palette = super::seasons::PINES;
                 }
@@ -354,6 +358,9 @@ impl<'a> Landscape<'a> {
             portage::expose(tile, surface, stand, x, y, route.thaw(x, y));
         }
         tile.palette = self.light.illuminate(tile.palette);
+        if self.seam&&matches!(stand,Some(Stand::Tree)) {
+            grove::seam::blend_palette(tile,self.light,self.snow,grove::seam::Side::Orchard,x,y);
+        }
         true
     }
 }

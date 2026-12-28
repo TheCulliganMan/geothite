@@ -469,6 +469,7 @@ pub(super) struct Art<'a> {
     stand: Stand,
     light: Light,
     snow: bool,
+    seam:bool,
     canopy_clearings: std::collections::BTreeSet<(i32,i32)>,
 }
 impl<'a> Art<'a> {
@@ -592,6 +593,7 @@ impl<'a> Art<'a> {
             stand: stand_for(name, env),
             light,
             snow,
+            seam:super::grove::seam::valid(source,layout,super::grove::seam::Side::Rochester),
             canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
         })
     }
@@ -651,8 +653,11 @@ impl<'a> Art<'a> {
             |u, v| self.is_forest(u - chart[0] / 2, v - chart[1] / 2),
             |u,v| self.native_windbreak(u-chart[0]/2,v-chart[1]/2),
         );
+        if self.seam {super::grove::seam::redraw(t,self.snow,super::grove::seam::Side::Rochester,x,y,
+            |u,v|self.is_forest(u,v),|u,v|self.native_windbreak(u,v));}
         t.palette = self.light.illuminate(t.palette);
         t.palette[0] = self.ground;
+        if self.seam {super::grove::seam::blend_palette(t,self.light,self.snow,super::grove::seam::Side::Rochester,x,y);}
         true
     }
 }
@@ -678,7 +683,7 @@ mod tests {
         let layout=[0;96];let mut forest=vec![[false;4];6];forest[5]=[true;4];
         let mut art=Art{name:"MnRochester",bank:"johto_modern",blocks:&blocks,layout:&layout,
             forest,width:20,height:16,chart:[0,0],salt:0,joins:[false;4],ground:[1,2,3],
-            stand:Stand::Civic,light:Light::Day,snow:false,canopy_clearings:Default::default()};
+            stand:Stand::Civic,light:Light::Day,snow:false,seam:false,canopy_clearings:Default::default()};
         for x in [0,1] {
             let clear=art.native_windbreak(x,20).unwrap();assert!(matches!(clear,Spruce|Cedar));
             for snow in [false,true] {art.snow=snow;assert_eq!(art.native_windbreak(x,21),Some(clear));}
@@ -694,7 +699,7 @@ mod tests {
         let mut forest=vec![[false;4];6];forest[5]=[true;4];
         let mut art=Art {name:"MnMankato",bank:"johto",blocks:&blocks,layout:&layout,
             forest,width:5,height:1,chart:[0,0],salt:0,joins:[false;4],ground:[1,2,3],
-            stand:Stand::Civic,light:Light::Day,snow:false,canopy_clearings:Default::default()};
+            stand:Stand::Civic,light:Light::Day,snow:false,seam:false,canopy_clearings:Default::default()};
         let expected=art.native_windbreak(8,0).unwrap();assert!(matches!(expected,Spruce|Cedar));
         assert_eq!(art.native_windbreak(8,1),Some(expected));
         art.snow=true;assert_eq!(art.native_windbreak(8,0),Some(expected));

@@ -2,6 +2,7 @@
 //! overlap, with one continuous palette across the source block seams.
 
 pub(super) mod regional;
+pub(super) mod seam;
 use super::BattleTransitionTile;
 use super::landscape;
 

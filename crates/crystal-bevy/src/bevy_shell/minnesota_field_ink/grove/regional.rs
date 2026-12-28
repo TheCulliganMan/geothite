@@ -153,13 +153,13 @@ const BARE_TAMARACK: Tree = [
     b".......33.......",
     b"......3333......",
 ];
-fn regional_season(tree: &'static Tree, snow: bool) -> &'static Tree {
+pub(super) fn regional_season(tree: &'static Tree, snow: bool) -> &'static Tree {
     if !snow { tree } else if tree==&ASPEN {&BARE_ASPEN} else if tree==&WILLOW {&BARE_WILLOW} else if tree==&TAMARACK {&BARE_TAMARACK} else {season_tree(tree,snow)}
 }
 // Low thimbleberry and hazel understory. It sits behind every complete
 // blocked crown square, so the gaps between lofty trunks read as dense
 // impassable shrubs rather than inviting grass clearings.
-const UNDERSTORY: Tree = [
+pub(super) const UNDERSTORY: Tree = [
     b"................",
     b"................",
     b"................",
@@ -236,7 +236,7 @@ pub(super) fn native_tree(kind:crystal_core::northstar::tree_seasons::WindbreakT
     use crystal_core::northstar::tree_seasons::WindbreakTree::*;
     match kind {Spruce=>&SPRUCE,Cedar=>&CEDAR,Oak=>&OAK,Maple=>&MAPLE}
 }
-fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree, [u8; 4]) {
+pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree, [u8; 4]) {
     let broad = cluster % 7;
     let pick = (local % 9) as usize;
     let (tree, mut inks) = match stand {

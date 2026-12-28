@@ -344,6 +344,21 @@ const ROCHESTER_WEST:&[([i32;2],u16)]=&[
     ([16,60],0x05),
     ([18,60],0x05),
 ];
+/// Shared presentation-only blend weight across the actual Route2 east /
+/// Rochester west connection. Inputs are 8px source glyph coordinates in
+/// Route2's chart; Rochester local transforms by (+120,-8). The boundary
+/// is x=120, with native overlap y=0..56. Vary depth gently along the shore
+/// of the woodland instead of drawing a straight second-colored strip.
+pub fn rochester_seam_weight(world_x:f32,world_y:f32)->f32 {
+    let ripple=(world_y.rem_euclid(32.)-16.).abs()/16.;
+    let depth=18.+8.*ripple;
+    let h=(1.-(world_x-120.).abs()/depth).clamp(0.,1.);
+    let outside=(-world_y).max(world_y-56.).max(0.);
+    let v=(1.-outside/8.).clamp(0.,1.);
+    let smooth=|t:f32|t*t*(3.-2.*t);
+    smooth(h)*smooth(v)
+}
+
 /// Coordinates are the top-left glyph of a complete, source-proved 2x4
 /// crown. The caller still owns actual tile/collision provenance; this table
 /// only supplies the species and raw preimage, never a collision or placement.
@@ -396,6 +411,18 @@ mod tests {
             }
         }
         assert_eq!(count,[194,32]);
+    }
+    #[test]
+    fn seam_weight_is_shared_across_actual_connected_native_coordinates() {
+        for y in 0..56 {assert_eq!(rochester_seam_weight(119.5,y as f32),rochester_seam_weight(120.5,y as f32));}
+        for y in [0.,14.,28.,55.] {
+            assert_eq!(rochester_seam_weight(120.,y),1.);
+            assert_eq!(rochester_seam_weight(90.,y),0.);
+            assert_eq!(rochester_seam_weight(150.,y),0.);
+            let mut previous=1.;for x in 120..150 {let w=rochester_seam_weight(x as f32,y);assert!(w<=previous);previous=w;}
+        }
+        assert_eq!(rochester_seam_weight(120.,64.),0.);
+        assert_eq!(rochester_seam_weight(120.,-8.),0.);
     }
     #[test]
     fn rochester_west_evergreens_use_native_neighbor_coordinates_not_route2_orchard() {
