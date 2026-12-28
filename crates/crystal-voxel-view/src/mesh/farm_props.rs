@@ -1,11 +1,11 @@
 use super::*;
 #[path="winter_landmarks.rs"]
 mod winter_landmarks;
+#[path="farm_tractor_model.rs"]
+mod farm_tractor_model;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
-const IRON: [f32; 4] = [0.21, 0.25, 0.26, 1.];
-const RUBBER: [f32; 4] = [0.075, 0.09, 0.10, 1.];
 
 // Real authored tractor plots; replacing a shared tile ID globally would
 // incorrectly turn distant forest/wall blocks into machinery.
@@ -64,53 +64,8 @@ fn ground(mesh: &mut SurfaceMeshData, b: [f32;4], h: f32, winter: bool) {
     flat(mesh,b,h,if winter {[0.78,0.86,0.90,1.]} else {[0.65,0.51,0.31,1.]});
 }
 fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter:bool) {
-    let enamel = if green {[0.24,0.49,0.22,1.]} else {[0.71,0.19,0.13,1.]};
-    let dark = tint(enamel,0.69);
-    let glass = [0.18,0.36,0.43,1.];
-    let mut b = |a:[f32;6],c| boxy(mesh,[x-a[1]*u,x-a[0]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
-    // Horizontal chassis, reinforced hood, shaded cab and wheel fenders.
-    b([0.4,5.8,0.72,1.12,-0.95,0.95],IRON);
-    b([0.6,2.95,1.1,2.18,-0.96,0.96],enamel);
-    b([0.58,0.77,1.24,2.02,-0.78,0.78],IRON);
-    for i in 0..5 { b([0.49,0.58,1.30+i as f32*0.13,1.36+i as f32*0.13,-0.65,0.65], [0.52,0.56,0.55,1.]); }
-    b([3.0,5.0,1.08,2.05,-1.07,1.07],dark);
-    b([3.0,5.03,2.05,3.55,-0.98,0.98],glass);
-    for a in [2.98,4.91] {
-        for q in [-1.02,0.89] { b([a,a+0.14,2.0,3.65,q,q+0.13],enamel); }
-    }
-    b([2.82,5.22,3.53,3.79,-1.19,1.19],enamel);
-    b([1.55,1.72,2.1,3.15,0.63,0.81],IRON);
-    for q in [-1.58,0.91] { b([3.45,5.28,2.03,2.24,q,q+0.67],enamel); }
-    if winter {
-        b([0.66,2.91,2.18,2.28,-0.92,0.92],SNOW);
-        b([2.76,5.28,3.79,3.95,-1.23,1.23],SNOW);
-        for q in [-1.58,0.91] { b([3.48,5.22,2.24,2.36,q,q+0.65],SNOW); }
-    }
-    for (a,r) in [(1.36,0.76),(4.44,1.17)] {
-        for q in [-1.37,1.37] {
-            let center=Vec3::new(x-a*u,h+r*u,z+q*u);
-            ellipsoid(mesh,center,Vec3::new(r*u,r*u,0.44*u),RUBBER,16);
-            let face=center+Vec3::new(0.,0.,q.signum()*0.37*u);
-            ellipsoid(mesh,face,Vec3::new(r*0.49*u,r*0.49*u,0.12*u),[0.67,0.65,0.51,1.],12);
-            ellipsoid(mesh,face+Vec3::new(0.,0.,q.signum()*0.10*u),Vec3::new(0.18*u,0.18*u,0.08*u),IRON,10);
-        }
-    }
-    if green {
-        let mut b = |a:[f32;6],c| boxy(mesh,[x-a[1]*u,x-a[0]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
-        b([5.7,7.0,0.67,0.87,-0.15,0.15],IRON);
-        b([6.85,11.35,0.85,1.08,-1.64,1.64],WOOD);
-        for q in [-1.67,1.44] {
-            b([6.85,11.35,1.08,1.85,q,q+0.23],WOOD);
-            if winter { b([6.83,11.37,1.85,1.98,q-0.04,q+0.27],SNOW); }
-            for a in [6.95,8.42,9.87,11.15] { b([a,a+0.13,0.97,1.89,q-0.03,q+0.25],tint(WOOD,0.71)); }
-        }
-        for a in [6.85,11.12] {
-            b([a,a+0.23,1.08,1.85,-1.44,1.44],WOOD);
-            if winter { b([a-0.03,a+0.26,1.85,1.98,-1.44,1.44],SNOW); }
-        }
-        for q in [-1.60,1.60] {
-            ellipsoid(mesh,Vec3::new(x-9.33*u,h+0.71*u,z+q*u),Vec3::new(0.71*u,0.71*u,0.33*u),RUBBER,14);
-        }
+    for (points,color) in farm_tractor_model::faces(green,winter) {
+        paint(mesh, points.map(|q| Vec3::new(x-q[0]*u,h+q[1]*u,z+q[2]*u)),color);
     }
 }
 
