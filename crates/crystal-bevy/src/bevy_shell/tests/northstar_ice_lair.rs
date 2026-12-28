@@ -621,7 +621,17 @@ fn dispatch_latch_requires_both_and_rescue_is_final() -> anyhow::Result<()> {
         page(&mut c, "MnFlowEllisAtDeskText");
         c = super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "ellis-bridge")?;
         finish(&mut c);
-        assert!(event(&c, RESCUED) && event(&c, NOTE));
+        assert!(event(&c, RESCUED));
+        let physical=super::northstar_dispatch_course::has_physical_copy(&r);
+        assert_eq!(event(&c,NOTE),!physical,"only historical editions auto-deliver sketch");
+        if physical {
+            walk(&mut c,&r,(10,11));
+            talk(&mut c,GameButton::Left);
+            page(&mut c,"MnMPDispatchReadText");
+            assert!(!event(&c,NOTE));
+            finish(&mut c);
+            assert!(event(&c,NOTE));
+        }
         assert!(
             !c.snapshot()?
                 .visible_objects

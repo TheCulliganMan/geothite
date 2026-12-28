@@ -194,4 +194,21 @@ fn overhaul_holding_fence_requires_shutdown_and_battle_then_opens_on_acknowledgm
     finish(&mut c);
     assert_eq!(gate(&c), 5);
     assert!(event(&c, RESCUED) && !event(&c, NOTE));
+    // Release, departure, Continue and reopening the latch must never grant
+    // the separate sketch. Only the actual office desk interaction may do it.
+    let desk=r.data().maps[ROOM].events.bg_events.iter()
+        .find(|e| e.script=="MnMPDispatchCopy").expect("physical dispatch background event");
+    assert_eq!((desk.x,desk.y),(9,11));
+    super::super::northstar_ice_lair::walk(&mut c,&r,(10,11));
+    talk(&mut c,GameButton::Left);
+    page(&mut c,"MnMPDispatchReadText");
+    assert!(!event(&c,NOTE));
+    acknowledge(&mut c,"MS03_RESCUE","MnMPDispatchReadText",NOTE);
+    finish(&mut c);
+    assert!(event(&c,RESCUED) && event(&c,NOTE));
+    continue_in_place(&mut c,&root,&r,"overhaul-holding-copy-earned");
+    talk(&mut c,GameButton::Left);
+    page(&mut c,"MnMPDispatchDoneText");
+    finish(&mut c);
+    assert!(event(&c,RESCUED) && event(&c,NOTE));
 }

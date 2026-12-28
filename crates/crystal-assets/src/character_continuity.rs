@@ -1045,8 +1045,65 @@ fn add_reply(
     Ok(())
 }
 
+const DISPATCH_NOTE: &str = "EVENT_MN_DISPATCH_NOTE";
+const DISPATCH_RESCUED: &str = "EVENT_MN_ICE_CAPTIVE_RESCUED";
+
+// The baked voices/Beacon editions accidentally award the sketch during
+// rescue and again when Ellis gives directions at home. The physical desk
+// still owns the real acknowledgement. Remove only the exact extra receipt;
+// previously earned save flags are never cleared.
+fn remove_dispatch_shortcut(rows: &mut Vec<Value>, before: &[Value], after: &[Value]) -> Result<()> {
+    let note=c("setevent", &[DISPATCH_NOTE]);
+    let count=rows.iter().filter(|row| **row==note).count();
+    let mut expected=before.to_vec();
+    expected.push(note);
+    expected.extend_from_slice(after);
+    if count==1 && rows.ends_with(&expected) {
+        let at=rows.len()-after.len()-1;
+        rows.remove(at);
+    } else {
+        let mut corrected=before.to_vec();
+        corrected.extend_from_slice(after);
+        ensure!(count==0 && rows.ends_with(&corrected), "unexpected dispatch receipt tail");
+    }
+    Ok(())
+}
+
+fn physical_dispatch_receipt(room: &mut MapModule) -> Result<()> {
+    if room.id=="MnMinneapolisDispatchOffice" {
+        let physical=room.scripts.get("MnMPDispatchCopy").and_then(Value::as_array)
+            .context("actual physical dispatch evidence")?;
+        for flag in [DISPATCH_RESCUED,"EVENT_MN_ICE_HOLDING_POWER_OFF","EVENT_MN_ICE_ENFORCER_DEFEATED"] {
+            ensure!(physical.windows(2).any(|w|w==[c("checkevent",&[flag]),c("iffalse",&["MnMPDispatchLocked"])]),
+                "physical dispatch guard {flag}");
+        }
+        ensure!(room.events.bg_events.iter().any(|e| (e.x,e.y)==(9,11) && e.script=="MnMPDispatchCopy")
+            && physical.ends_with(&[c("writetext",&["MnMPDispatchReadText"]),c("promptbutton",&[]),
+                c("setevent",&[DISPATCH_NOTE]),c("closetext",&[]),c("end",&[])]),
+            "physical dispatch acknowledgement");
+        let latch=room.scripts.get_mut("MnMPCellLatch").and_then(Value::as_array_mut)
+            .context("actual dispatch rescue")?;
+        remove_dispatch_shortcut(latch,&[
+            c("applymovement",&["MN_ICE_CAPTIVE_DISPATCHER","MnFlowEllisGoesHome"]),
+            c("disappear",&["MN_ICE_CAPTIVE_DISPATCHER"]),
+            c("setevent",&[DISPATCH_RESCUED]),
+        ],&[c("end",&[])])?;
+    } else {
+        let ellis=room.scripts.get("MN_MP_RESCUED_DISPATCHER").and_then(Value::as_array)
+            .context("actual Ellis home actor")?;
+        ensure!(ellis.windows(2).any(|w|w==[c("checkevent",&[DISPATCH_NOTE]),c("iffalse",&["MnSurveyDrawStamp"])]),
+            "home directions branch");
+        let home=room.scripts.get_mut("MnSurveyDrawStamp").and_then(Value::as_array_mut)
+            .context("actual Ellis home directions")?;
+        remove_dispatch_shortcut(home,&[c("opentext",&[]),c("writetext",&["MnNICEEllisQuestText"]),c("promptbutton",&[])],
+            &[c("closetext",&[]),c("end",&[])])?;
+    }
+    Ok(())
+}
+
 fn scenes(room: &mut MapModule) -> Result<()> {
     match room.id.as_str() {
+        "MnMinneapolisDispatchOffice" | "MnMinneapolisDispatcherHouse" => physical_dispatch_receipt(room)?,
         "MnStCloud" => add_reply(
             room,
             "MnN2NorthMnStCloudArrivalBody",
@@ -1174,6 +1231,29 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn physical_dispatch_shortcut_removal_is_exact_and_idempotent() -> Result<()> {
+        for (before,after) in [
+            (vec![c("applymovement",&["MN_ICE_CAPTIVE_DISPATCHER","MnFlowEllisGoesHome"]),c("disappear",&["MN_ICE_CAPTIVE_DISPATCHER"]),c("setevent",&[DISPATCH_RESCUED])],
+                vec![c("end",&[])]),
+            (vec![c("opentext",&[]),c("writetext",&["MnNICEEllisQuestText"]),c("promptbutton",&[])],
+                vec![c("closetext",&[]),c("end",&[])]),
+        ] {
+            let mut shortcut=before.clone();
+            shortcut.push(c("setevent",&[DISPATCH_NOTE]));
+            shortcut.extend(after.clone());
+            let mut expected=before.clone();
+            expected.extend(after.clone());
+            remove_dispatch_shortcut(&mut shortcut,&before,&after)?;
+            assert_eq!(shortcut,expected);
+            remove_dispatch_shortcut(&mut shortcut,&before,&after)?;
+            assert_eq!(shortcut,expected);
+            shortcut.insert(0,c("setevent",&[DISPATCH_NOTE]));
+            assert!(remove_dispatch_shortcut(&mut shortcut,&before,&after).is_err());
+        }
+        Ok(())
+    }
 
     #[test]
     fn continuity_omits_retired_exhibit_and_keeps_active_mitwist_clues() -> Result<()> {
