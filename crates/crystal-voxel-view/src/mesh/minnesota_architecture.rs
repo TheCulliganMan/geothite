@@ -57,6 +57,7 @@ mod mankato_river_house;
 mod mankato_weaver;
 mod mankato_seed;
 mod mankato_vault_snow_art;
+mod mankato_gym;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1365,6 +1366,10 @@ fn build(
     }
     if mankato_canoe::applies(owner, door, site) {
         mankato_canoe::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
+    if mankato_gym::applies(owner,door,site) {
+        mankato_gym::append(mesh,grid,site,paintings,local_snow);
         return;
     }
     if campus_hall::applies(owner, door, site) {
