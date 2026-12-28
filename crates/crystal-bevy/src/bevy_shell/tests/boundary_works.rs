@@ -1134,6 +1134,24 @@ fn rescue(
     page(&mut c, "MnArcIntakeEscapeText");
     assert!(!event(&c, RELEASED));
     c = shot(c, "escape")?;
+    let maps=&r.data().maps;
+    assert!(maps["MnGrandMarais"].attributes.connections.iter().any(|e|
+        e.direction=="north" && e.target_map=="MnMaraisCedarApproach"));
+    assert!(maps["MnMaraisCedarApproach"].events.warps.iter().any(|e|
+        (e.x,e.y)==(12,4) && r.data().map_name_for_constant(&e.target_map_constant).is_ok_and(|m|m=="MnDevilsKettle")));
+    // Read the real escape sequence without consuming the following crew
+    // rescue decision. The optional creature detour grants no battle receipt.
+    let mut seen=Vec::new();
+    for _ in 0..96 {
+        let Some(text)=c.snapshot()?.ui.text else {break};
+        if text.label!="MnArcIntakeEscapeText" {break}
+        if let Some(page)=text.asm_text && seen.last()!=Some(&page) {seen.push(page);}
+        press(&mut c,A);
+    }
+    let actual=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+    for clue in ["DEVIL'S KETTLE","north road out of GRAND MARAIS","stone steps","CEDAR APPROACH","ranger by the falls"] {
+        assert!(actual.contains(clue),"actual mandatory escape did not say {clue}: {actual}");
+    }
     page(&mut c, "MnAssistRopeAskText");
     assert!(event(&c, RELEASED) && !event(&c, RESTORED));
     choice(&mut c, false);

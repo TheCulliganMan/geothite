@@ -606,6 +606,22 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 ],
             ),
             (
+                "MnArcIntakeEscapeText",
+                &[
+                    "KETTLURK swims out of the cage. One fin hangs limp.",
+                    "IVY: Come on. You can do it! One wide turn. Both fins beat the water. KETTLURK is free!",
+                    "IVY: Dad saw a wave with horns at DEVIL'S KETTLE. I wonder if this one is going home.",
+                    "If you want to check later, take the north road out of GRAND MARAIS. Climb the stone steps on the CEDAR APPROACH. Ask the ranger by the falls.",
+                ],
+            ),
+            (
+                "MnArcIntakeAfterText",
+                &[
+                    "IVY: Count us again. I held IVER's hand the whole time. I got to the end and started over. Everyone got out. Even KETTLURK.",
+                    "It might be back at DEVIL'S KETTLE. Climb the north steps on the CEDAR APPROACH above GRAND MARAIS if you want to check.",
+                ],
+            ),
+            (
                 "MnArcIntakeDoneText",
                 &[
                     "IVY: All here.",
