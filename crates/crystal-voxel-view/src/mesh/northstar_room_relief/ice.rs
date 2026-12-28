@@ -33,6 +33,71 @@ fn drawer(k: &mut Kit<'_>, pp: &[&Plot], h: f32) {
         k.block([x, x + 0.45, 1.45, h - 0.8, 15.04, 15.5], EDGE);
     }
 }
+fn archive_source(p:&Plan,x:usize,z:usize)->Option<bool>{
+    if p.map!="MnIceRecords"||p.bank!="mn_ice_headquarters"||(p.width,p.height)!=(32,24){return None;}
+    // The actual native room repaints the same underlying IDs into two
+    // different shapes: the vertical divider is filing drawers, and the
+    // transverse islands are books. Avoid the source heart pad at 24,12,
+    // the note, key-controlled gate and all four letter pads.
+    let (id,filing)=match (x,z){
+        (18,2|4|8|10|12|14|18|20)=>(0x5d,true),
+        (18,6)=>(0x47,true),
+        (4,8)|(6,8)|(10,8)|(2,10)|(4,10)|(8,10)|(22,12)|(26,12)|(28,12)|(16,14)|(4,18)|(6,18)|(10,18)=>(0x5d,false),
+        (12,8)|(6,10)|(20,12)|(14,14)|(12,18)=>(0x47,false),
+        (4,14)=>(0x06,false),
+        _=>return None,
+    };
+    (z..z+2).all(|j|(x..x+2).all(|i|p.cell(i,j)==Some((id,b'l')))).then_some(filing)
+}
+fn archive_case(k:&mut Kit<'_>,filing:bool){
+    let h=if filing{13.8}else{12.7};
+    let charcoal=[0.075,0.13,0.20];
+    let steel=[0.22,0.32,0.43];
+    k.block([0.5,15.5,0.,0.95,0.6,15.4],charcoal);
+    k.block([0.8,15.2,0.95,h-0.8,0.9,14.85],steel);
+    k.block([0.45,15.55,h-0.8,h,0.55,15.25],EDGE);
+    k.block([0.9,15.1,h,h+0.07,1.0,14.8],FRAME);
+    for z in [1.3,13.95]{
+        k.block([1.25,14.75,h+0.07,h+0.12,z,z+0.12],EDGE);
+    }
+    if filing{
+        // The divider has three actual file drawers. Mirror the same
+        // physical front onto both aisle-facing sides of the divider.
+        for side in [false,true]{
+            let panel=|k:&mut Kit<'_>,a:f32,b:f32,y0:f32,y1:f32,d0:f32,d1:f32,c:Paint|{
+                if side{k.block([16.-d1,16.-d0,y0,y1,a,b],c)}
+                else{k.block([d0,d1,y0,y1,a,b],c)}
+            };
+            for i in 0..3{
+                let y=1.4+i as f32*3.73;
+                panel(k,1.45,14.55,y,y+3.35,0.50,0.81,charcoal);
+                panel(k,1.72,14.28,y+0.22,y+3.13,0.30,0.5,steel);
+                panel(k,2.05,13.95,y+0.44,y+2.91,0.18,0.30,[0.29,0.43,0.54]);
+                panel(k,2.61,4.08,y+1.63,y+2.20,0.04,0.18,SAFETY);
+                panel(k,7.10,10.30,y+1.15,y+1.47,0.02,0.18,EDGE);
+            }
+        }
+    }else{
+        // Two rows of individual bound records with native colors:
+        // mostly icy blue, occasional scarlet and golden case markers.
+        let colors=[[0.25,0.52,0.64],[0.51,0.72,0.74],[0.10,0.28,0.42],
+            [0.70,0.16,0.22],[0.45,0.68,0.74],[0.76,0.62,0.42]];
+        for y in [1.45,6.85]{
+            k.block([1.12,14.88,y,y+4.88,14.85,15.03],charcoal);
+            k.block([0.55,15.45,y,y+0.44,14.85,15.51],EDGE);
+            k.block([0.55,15.45,y+4.55,y+4.88,14.85,15.51],EDGE);
+            for i in 0..6{
+                let x=1.35+i as f32*2.21;
+                let hh=3.75+(i%3)as f32*0.19;
+                let c=colors[i];
+                k.block([x,x+1.86,y+0.45,y+0.45+hh,15.03,15.56],c);
+                k.block([x+0.13,x+1.73,y+0.65,y+0.96,15.56,15.7],EDGE);
+                k.block([x+0.13,x+1.73,y+hh-0.17,y+hh+0.03,15.56,15.7],[0.66,0.76,0.78]);
+            }
+        }
+        for x in [0.73,14.82]{k.block([x,x+0.45,1.3,h-0.55,15.0,15.65],EDGE);}
+    }
+}
 fn switchboard(k: &mut Kit<'_>, pp: &[&Plot], tall: bool) {
     let h = if tall { 19. } else { 10.7 };
     drawer(k, pp, h);
@@ -185,6 +250,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                     turbine(&mut k)
                 }
                 ("MnIceTransfer", 0x5e) => roller(&mut k, vertical),
+                ("MnIceRecords", _) if archive_source(p,x,z).is_some() => archive_case(&mut k,archive_source(p,x,z).unwrap()),
                 ("MnIceRecords", 0x5d) => drawer(&mut k, &pp, 14.5),
                 _ => switchboard(&mut k, &pp, false),
             }
@@ -202,4 +268,14 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn exact_records_divider_and_shelf_runs_exclude_story_evidence(){
+    let p=plans().iter().find(|p|p.map=="MnIceRecords").unwrap();
+    let mut counts=[0;2];
+    for z in 0..p.height{for x in 0..p.width{if let Some(filing)=archive_source(p,x,z){counts[usize::from(filing)]+=1;}}}
+    assert_eq!(counts,[19,9]);
+    for (x,z) in [(24,12),(10,14),(18,16),(4,4),(20,4),(26,8),(20,18)]{assert_eq!(archive_source(p,x,z),None);}
 }
