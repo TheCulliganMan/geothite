@@ -14,6 +14,8 @@ const IRON: [f32; 3] = [0.068, 0.088, 0.094];
 // On Leech Lake the terrace drops a full ledge below deck level before
 // the submerged bank. Keep the entire return and post below that seam.
 const PILE_BOTTOM: f32 = -2.25;
+/// Walking datum is the actual dressed board crest, not a nail head or bevel.
+pub(super) const PLANK_TOP: f32 = 0.094;
 
 pub(super) fn face(
     panel: &Panel,
@@ -55,7 +57,7 @@ pub(super) fn plank(panel: &Panel, out: &mut SurfaceMeshData, x: i32, index: usi
         ];
         std::array::from_fn::<_, 7, _>(|i| {
             let edge = matches!(i, 0 | 6);
-            let height = if edge { 0.045 } else { 0.094 };
+            let height = if edge { 0.045 } else { PLANK_TOP };
             let grain = timber_grain([lanes[i] + seed, z * 0.41, seed]);
             let tone = if edge { 0.63 } else { 1. + grain * 0.105 };
             ([start + lanes[i], height, z], tone)
