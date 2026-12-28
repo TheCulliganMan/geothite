@@ -35,6 +35,8 @@ mod dispatch_office;
 mod studio_fixtures;
 #[path = "northstar_room_relief/broadcast_line.rs"]
 mod broadcast_line;
+#[path = "northstar_room_relief/transmitter_fixtures.rs"]
+mod transmitter_fixtures;
 #[path = "northstar_room_relief/gate_exhibits.rs"]
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -535,7 +537,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -896,6 +898,7 @@ pub(super) fn append(
     city_fixtures::append(mesh, grid, plots);
     granite_works::append(mesh,grid,plots);
     flow_exchange::append(mesh,grid,plots);
+    transmitter_fixtures::append(mesh,grid,plots);
     broadcast_line::append(mesh,grid,plots);
     studio_fixtures::append(mesh,grid,plots);
     dispatch_office::append(mesh,grid,plots);
