@@ -41,6 +41,7 @@ pub(super) struct Roof {
     depth: f32,
     eave: f32,
     rise: f32,
+    st_paul_frost: bool,
 }
 
 impl Roof {
@@ -269,6 +270,8 @@ impl Roof {
             depth,
             eave: street.wall + 0.2,
             rise,
+            st_paul_frost: snowy && town == "MnStPaul"
+                && matches!(door, [60, 39] | [18, 61] | [45, 61]),
         }
     }
 
@@ -662,6 +665,17 @@ impl Roof {
                     [[a, ya, 0.], [b, yb, 0.], [b, yb, d], [a, ya, d]],
                     self.metal.map(|v| v * shade),
                 );
+                if self.st_paul_frost && j > 0 && j + 1 < divisions {
+                    // Snow follows the actual extruded roof panel, clear
+                    // metal seams/edge beams and both end-window planes.
+                    let inset = (b - a) * 0.11;
+                    let slip = (yb - ya) * 0.11;
+                    let end = if j % 3 == 0 { 0.12 } else { 0.23 };
+                    house.panel([[a + inset, ya + slip + 0.095, end],
+                        [b - inset, yb - slip + 0.095, end],
+                        [b - inset, yb - slip + 0.095, d - end],
+                        [a + inset, ya + slip + 0.095, d - end]], SNOW);
+                }
                 for (z, sign) in [(0., 1.), (d, -1.)] {
                     let mut rim = [[a, ya - 0.17, z], [b, yb - 0.17, z], [b, yb, z], [a, ya, z]];
                     if sign < 0. {
@@ -730,6 +744,29 @@ mod tests {
     };
     use crate::mesh::GridGeometry;
     use bevy::prelude::Vec3;
+
+    #[test]
+    fn st_paul_native_public_parapet_snow_preserves_clear_geometry() {
+        let site = Facade { left: 0, top: 0, width: 20, height: 12, roof_rows: 4,
+            door: 4, double: false, west_sign: false, style: Civic };
+        let grid = GridGeometry { width: 20, height: 12, tile_width: 8., tile_height: 8.,
+            origin_x: 0., origin_z: 0. };
+        let draw = |snow| {
+            let mut solid = SurfaceMeshData::default();
+            let mut paint = SurfaceMeshData::default();
+            let mut h = Structure { surface: &mut solid, grid: &grid, west: 0., south: 0. };
+            let street = Elevation::new_ground(site, "MnStPaul", [18,61], Some(snow));
+            let roof = Roof::new(site, street, "MnStPaul", [18,61]);
+            assert_eq!(roof.st_paul_frost, snow);
+            roof.cover(&mut h, site, street, &mut paint);
+            solid
+        };
+        let a = draw(false);
+        let b = draw(true);
+        assert!(b.positions.len() > a.positions.len());
+        assert_eq!(a.positions.iter().filter(|p|p[1] < 4.).count(),
+            b.positions.iter().filter(|p|p[1] < 4.).count());
+    }
 
     #[test]
     fn public_roofs_fit_their_lot_and_keep_the_landmark_seated() {

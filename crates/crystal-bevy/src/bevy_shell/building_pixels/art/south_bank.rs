@@ -2,7 +2,7 @@
 
 use super::{
     BEAM, BERRY, BRASS, CEDAR, CLAY, COPPER, EAVE, GOLD, IVORY, LAKE, LIGHT, LINE, LIT, PINE,
-    PORCH, SLATE, STONE, Sprite, TRIM, WALL,
+    PORCH, SLATE, STONE, Sprite, TRIM, WALL, SNOW, ICE,
 };
 
 impl Sprite {
@@ -70,6 +70,15 @@ impl Sprite {
                     self.dot(x, top + 2, GOLD);
                 }
                 self.courses(x, top, 1, &[LINE, BERRY[4]]);
+                // The actual two barrel roofs have separate snow crowns,
+                // not a white rectangle crossing their seam or anchor sign.
+                if self.snow && dx.abs() < 14 {
+                    let pad = 2 + (14 - dx.abs()) / 5 + i32::from(x % 7 < 3);
+                    let lip = (top + pad).min(11);
+                    for y in top + 1..lip {
+                        self.dot(x, y, if y == lip - 1 { ICE } else { SNOW });
+                    }
+                }
             }
             self.courses(center - 16, 12, 32, &[LINE, IVORY[4], COPPER[2], LINE]);
         }
@@ -138,6 +147,12 @@ impl Sprite {
                 self.rect(x, top + 1, 1, 92 - top, IVORY[3]);
             }
             self.courses(x, top, 1, &[LINE, CLAY[4], CLAY[2], CLAY[1], BEAM]);
+            if self.snow && dx.abs() < 24 {
+                // Shaped masonry crest, leave the clay fascia below.
+                self.dot(x, top + 1, SNOW);
+                self.dot(x, top + 2, ICE);
+                if dx.abs() % 7 < 3 { self.dot(x, top + 2, SNOW); }
+            }
         }
         for x in [c - 23, c + 18] {
             self.rect(x, 21, 6, 73, BEAM);
