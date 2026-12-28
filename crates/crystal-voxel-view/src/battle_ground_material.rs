@@ -165,6 +165,27 @@ pub(super) fn material(
 mod tests {
     use super::*;
     #[test]
+    fn brule_shelf_is_dark_varied_bedrock_not_pale_paving() {
+        let [albedo, _, roughness] = encoded(BRULE_SHELF);
+        let pixels = image::load_from_memory(albedo).unwrap().into_rgb8();
+        let rough = image::load_from_memory(roughness).unwrap().into_rgb8();
+        let mut luminance: Vec<u16> = pixels.pixels().map(|p| {
+            (54 * u16::from(p[0]) + 183 * u16::from(p[1]) + 19 * u16::from(p[2])) / 256
+        }).collect();
+        luminance.sort_unstable();
+        let percentile = |q: usize| luminance[luminance.len() * q / 100];
+        // Texture alone is naturally charcoal slate, not nearly-white
+        // mortar/pavers. Existing stage lighting and native shore tint still
+        // control wetness and the combat plane; darker cracks remain subtle.
+        assert!((125..=180).contains(&percentile(50)));
+        assert!(percentile(95) < 196);
+        assert!(percentile(90) - percentile(10) >= 12);
+        assert!(rough.pixels().all(|p| p[0] == 255 && p[2] == 0));
+        let wet = rough.pixels().filter(|p| p[1] < 185).count();
+        assert!(wet > 1000 && wet < (rough.width() * rough.height()) as usize / 2);
+    }
+
+    #[test]
     fn all_original_battle_surfaces_decode_and_keep_linear_material_channels() {
         for i in 0..COUNT {
             let [albedo, normal, rough] = encoded(i);
