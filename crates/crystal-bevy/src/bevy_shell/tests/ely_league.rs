@@ -527,7 +527,7 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
             assert!(current.objects.iter().any(|o|(o.x,o.y)==leader && o.script==format!("{map}Challenge")));
             let front=(leader.0,leader.1+1);
             assert!(current.events.coord_events.iter().any(|e|(e.x,e.y)==front
-                && e.script==format!("{map}WalkUpAt{}x{}",front.0,front.1)));
+                && e.script_name==format!("{map}WalkUpAt{}x{}",front.0,front.1)));
             // The real far gate is sealed before the fight; the walk-up
             // scene owns the middle aisle, so do not cross it pretending
             // the old side-interaction can skip the required challenge.

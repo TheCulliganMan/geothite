@@ -288,7 +288,7 @@ fn devils_kettle_ranger_visible_retry_and_caught_cues_match_native_actor() {
         // whole map. Walk back to the same real pool viewing square before
         // testing whether the repeat clue changed the actor's availability.
         walk(&mut c,&runtime,(21,12));
-        assert_eq!(at(&c),(21,12));
+        at(&mut c,MAP,(21,12));
         settle(&mut c,"return to actual Kettlurk pool");
         assert_eq!(visible(&mut c),released&&restored&&!caught);
     }

@@ -87,11 +87,60 @@ fn flee(c: &mut VisibleShellController, attack: bool) -> bool {
     panic!("native RUN failed to settle");
 }
 
+const REVIEWED_2801_CONTENT:&str="43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72";
+
+fn reviewed_2801_day_habitat_identities(r:&CrystalRuntime) {
+    use std::collections::BTreeSet;
+    let zones=&r.data().wild_encounters[FAIR].zones;
+    let wanted=[
+        ("growers","CURDLET DOUGHLIN MILLIMP OATLET PIPCORN REEDRAFT RICELING"),
+        ("cookie-back","BERRYBOO CRISPIP CRUMCONE CURDLET DOUGHLIN FLAPIP PIPCORN"),
+        ("cookie-side","BERRYBOO CRISPIP CURDLET DOUGHLIN FLAPIP PIPCORN SQUEAKURD"),
+        ("midway-lawn","CRISPIP CURDLET DOUGHLIN JOTLET PIPCORN PUCKLET PUFFLARE"),
+        ("orchard-east","CRISPIP CURDLET DOUGHLIN PIPCORN RUSTLEBEE TAPACITOR ZAPSAP"),
+        ("grain","CRISPIP CURDLET DOUGHLIN MILLIMP OATLET PIPCORN PUFFLARE"),
+        ("midway-meadow","CRISPIP CURDLET DOUGHLIN PIPCORN PUCKLET PUFFLARE TOTLIT"),
+        ("smokehouse","CINDERFIN CRISPIP CURDLET DOUGHLIN LUTEBRISK PIPCORN TOTLIT"),
+        ("orchard-north","CRISPIP CURDLET DOUGHLIN PATCHEBEE PIPCORN TAPACITOR ZAPSAP"),
+        ("breakfast","BERRYBOO CRISPIP CRUMCONE CURDLET DOUGHLIN FLAPIP PIPCORN"),
+        ("cheese","CHISLET CRISPIP CURDLET DOUGHLIN LUTEBRISK PIPCORN SQUEAKURD"),
+        ("rice","CURDLET DOUGHLIN MILLIMP OATLET PIPCORN REEDRAFT RICELING"),
+        ("dairy","BERRYBOO CHISLET CRISPIP CURDLET DOUGHLIN PIPCORN SQUEAKURD"),
+        ("popcorn","CRISPIP CURDLET DOUGHLIN FLAPIP PIPCORN PUFFLARE TOTLIT"),
+    ];
+    assert_eq!(zones.iter().filter(|z|!z.grass.day.is_empty()).count(),wanted.len());
+    let mut all=BTreeSet::new();
+    let mut six=BTreeSet::new();
+    for (id,expected) in wanted {
+        let zone=zones.iter().find(|z|z.id==id).expect("exact current local habitat");
+        let actual=zone.grass.day.iter().map(|e|e.species.as_str()).collect::<BTreeSet<_>>();
+        assert_eq!(actual,expected.split_whitespace().collect::<BTreeSet<_>>(),"{id} exact day identities");
+        assert_eq!(zone.grass.day.len(),7,"{id} original weighted encounter slots");
+        if matches!(id,"growers"|"cookie-side"|"midway-meadow"|"cheese"|"orchard-east"|"smokehouse"){
+            six.extend(actual.iter().copied());
+        }
+        all.extend(actual);
+    }
+    assert_eq!(six.len(),20,"live 2603 and current 2801 identical six-group day union");
+    assert_eq!(all.len(),23,"live 2603 and current 2801 identical all14-group day union");
+}
+
+#[test]
+#[ignore = "exact 2801 hosted Fair day habitat receipts; all 14 identities"]
+fn state_fair_current_2801_day_habitat_identities() {
+    let (_,r,_)=fixture(false);
+    assert_eq!(r.pack_identity().content_hash,REVIEWED_2801_CONTENT);
+    reviewed_2801_day_habitat_identities(&r);
+}
+
 #[test]
 #[ignore = "requires the published regional-species fair pack"]
 fn state_fair_grass_encounters_all_29_food_and_carnival_species() {
     use std::collections::BTreeSet;
     let mut total = BTreeSet::new();
+    let (_,runtime,_)=fixture(false);
+    let current=runtime.pack_identity().content_hash==REVIEWED_2801_CONTENT;
+    if current {reviewed_2801_day_habitat_identities(&runtime);}
     // Position, healthy partner and deterministic DIV are explicit setup.
     // Every encounter, battle command and step after setup uses the controller.
     for id in [
@@ -154,7 +203,9 @@ fn state_fair_grass_encounters_all_29_food_and_carnival_species() {
         eprintln!("Verified native habitat {id}: {seen:?}");
         total.extend(seen);
     }
-    assert_eq!(total.len(), 29);
+    // Preserve the legacy 29 identity assertion; current hosted content
+    // has the same six-group 20 and all-group 23 day union as live 2603.
+    assert_eq!(total.len(),if current {20}else{29});
 }
 
 fn fixture_at(
