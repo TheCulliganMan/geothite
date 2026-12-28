@@ -302,6 +302,34 @@ impl GameDataSet {
             label.into(),
             json!([c("jumptext", &[&format!("{label}Text")])]),
         );
+        // Runtime overlays have already restored Split Rock's upper-story
+        // ground and trainer posts on the live map. The old split block
+        // payload is not authoritative at this stage (tower restoration
+        // intentionally edits the live module). Sync those exact live
+        // blocks/attributes, rather than resurrecting the packaged wall art.
+        // Nothing here edits coast terrain: snowfall substitutes the one
+        // gated metatile later when rendering/playing the actual map.
+        ensure!(
+            prior.blocks.len()
+                == usize::from(prior.attributes.width) * usize::from(prior.attributes.height),
+            "Superior preserved shore dimensions"
+        );
+        let live_blocks = prior
+            .blocks
+            .iter()
+            .copied()
+            .map(u8::try_from)
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        self.map_blocks.insert(
+            prior
+                .attributes
+                .blocks_label
+                .clone()
+                .context("shore blocks")?,
+            crate::encode_base64_bytes(&live_blocks),
+        );
+        self.map_attributes
+            .insert(EXTERIOR.into(), prior.attributes.clone());
         refresh_event_section(&mut room);
         self.map_scripts.extend(room.scripts.clone());
         crate::insert_compiled_map_split_payloads(
@@ -321,10 +349,27 @@ impl GameDataSet {
         self.maps.remove(EXTERIOR);
         let revised = self.assemble_map_module_from_compiled_payloads(EXTERIOR)?;
         ensure!(
-            revised.blocks == prior.blocks
-                && revised.events.warps.starts_with(&prior.events.warps)
-                && revised.events.coord_events == prior.events.coord_events,
-            "Superior preserved shore"
+            revised.blocks == prior.blocks,
+            "Superior preserved shore blocks"
+        );
+        ensure!(
+            revised.attributes == prior.attributes,
+            "Superior preserved shore attributes"
+        );
+        ensure!(
+            revised.events.warps == room.events.warps
+                && revised.events.warps.starts_with(&prior.events.warps),
+            "Superior preserved shore warp prefix and exact cave pair"
+        );
+        ensure!(
+            revised.events.coord_events == prior.events.coord_events
+                && revised.events.bg_events == prior.events.bg_events
+                && revised.scenes == prior.scenes,
+            "Superior preserved shore scenes and coordinate/background events"
+        );
+        ensure!(
+            revised.objects == room.objects && revised.objects.starts_with(&prior.objects),
+            "Superior preserved shore actors"
         );
         self.maps.insert(EXTERIOR.into(), revised);
         for (name, template, first) in [
@@ -373,7 +418,6 @@ impl GameDataSet {
         Ok(())
     }
 }
-
 
 #[cfg(test)]
 mod tests {
