@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "tag-duck-family.blend",
-    "sha256": "c59b5c77dcf78000f8876396ca4f45c86d3855d99ea0813b6cb9afa4c440ca95"
+    "sha256": "aa65b87111e675835e951b3594ac32c2f6a7e2240eccf3f2b2734c58b11aac29"
   },
   "evaluated_native_mesh": {
     "filename": "tag-duck-family.json",
-    "sha256": "9e2649309cef242cc412073d91cb00120205cd264d10e2d40f35e6e4cac0dedf"
+    "sha256": "f59d7622727cddca38a0dbe6710872d907edf38adf03ef39e4dfc80ce2eec5a5"
   },
   "builder": "tools/build-northstar-tag-ducks.py",
   "cpu_preview": "tools/render-northstar-tag-ducks.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Tapduck only: swept and overlapping wing primaries, raised tail fan and white chest/cheek bib; unchanged rig, raw bounds, exact evolved geometry.",
   "species": [
     {
       "name": "tapduck",

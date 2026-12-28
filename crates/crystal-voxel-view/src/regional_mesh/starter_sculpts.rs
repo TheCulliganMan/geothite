@@ -672,6 +672,32 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn tapduck_has_swept_overlapping_primaries_and_real_raised_tail() {
+        let parts: Vec<_> = TAG_DUCKS.parts.iter().filter(|p| p.species == "tapduck").collect();
+        assert_eq!(parts.len(), 27);
+        for owner in ["tip_left", "tip_right"] {
+            let blades: Vec<_> = parts.iter().filter(|p| p.joint == owner && p.name == "independent tag wing primary feather").collect();
+            assert_eq!(blades.len(), 3);
+            for blade in blades {
+                let start = blade.positions[0];
+                let end = blade.positions.last().unwrap();
+                assert!((start[2]-13.).abs() < 0.001 && end[2] < 0.);
+                assert!(end[0].abs() > 40. && (start[0].abs()-26.).abs() < 0.01);
+            }
+        }
+        let tail: Vec<_> = parts.iter().filter(|p| p.name == "overlapping swept tail fan feather").collect();
+        assert_eq!(tail.len(), 4);
+        for feather in tail {
+            assert_eq!(feather.joint, "body");
+            assert_eq!(feather.positions[0][2], -10.);
+            let end = feather.positions.last().unwrap();
+            assert!(end[1] >= 59. && end[2] <= -38.5);
+        }
+        let bib = parts.iter().find(|p| p.name == "tapered living neck and collar bib").unwrap();
+        assert!(bib.pigments.iter().filter(|p| p[0] > 0.6).count() > 100);
+    }
+
+    #[test]
     fn zapsap_has_original_broad_spoon_leaves_and_pale_root() {
         let selected: Vec<_> = BEETS.parts.iter().filter(|p| p.species == "zapsap").collect();
         assert_eq!(selected.len(), 20);
