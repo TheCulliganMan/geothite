@@ -1749,14 +1749,62 @@ impl GameDataSet {
             }
             Ok(())
         })?;
-        edit(self, "MnDuluthGym", |_, room| {
-            text(
-                room,
-                "MnDuluthGymLeaderSeenText",
-                &[
-                    "NOREK: I saw the water return. You earned the trust of every crew on our harbor. Now show me the strength of your team!",
-                ],
-            );
+        edit(self, "MnDuluthGym", |data, room| {
+            text(room,"MnDuluthGymLeaderSeenText",&[
+                "NOREK: I saw the water return. You earned the trust of every crew on our harbor. Now show me the strength of your team!",
+            ]);
+            text(room,"MnDuluthGymLeaderWonText",&[
+                "NOREK: What a finish! Your partners never gave up. You've earned this.",
+            ]);
+            // The workshop already gave the restored-water payoff BEFORE
+            // this challenge. Never send the player there for a second errand.
+            for (label,lines) in [
+                ("MnDuluthGymLeaderGiftText",&[
+                    "NOREK: Eight badges! Here's my TM for ICY WIND. Take the west exit lane.",
+                    "The LAKE OUTFITTER in east DULUTH has HM WATERFALL if you want it.",
+                    "For ELY, take ROUTE 11 north. At SPLIT ROCK, follow the west trail past the clinic: ELY SHORE PASS. The LEAGUE is in the ELY town square!",
+                ][..]),
+                ("MnDuluthGymLeaderFullText",&[
+                    "NOREK: All eight badges are yours! I'll keep ICY WIND here until your TM pocket has room.",
+                    "The west exit lane is open. You can go to the LEAGUE now, even without this TM.",
+                    "Take ROUTE 11 north. Follow ELY SHORE PASS west near the SPLIT ROCK clinic. Register at the LEAGUE in ELY.",
+                ][..]),
+            ] {text(room,label,lines);}
+            const NOREK:&str="MnDuluthGymLeader";
+            if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(NOREK)
+                && (o.x,o.y)==(9,2) && o.sprite=="SPRITE_MN_LEADER_NOREK")
+                && [(8,2),(8,3)].into_iter().all(|(x,y)|floor(data,room,x,y))
+            {
+                let old=room.scripts.get_mut(NOREK).and_then(Value::as_array_mut).context("Norek victory")?;
+                let index=old.iter().position(|row|*row==c("setflag", &["ENGINE_RISINGBADGE"]))
+                    .context("existing eighth badge receipt")?;
+                ensure!(index>0 && old[index-1]==c("reloadmapafterbattle", &[])
+                    && old.get(index+1)==Some(&c("setevent", &["EVENT_MN_GYM_8_DEFEATED"])));
+                old.insert(index,c("scall", &["MnN2LateNorekBadgeIfLocal"]));
+                put(room,"MnN2LateNorekBadgeIfLocal",vec![
+                    c("checkevent", &[RESTORED]),c("iffalse", &["MnN2LateNorekBadgeEnd"]),
+                    c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["9","MnN2LateNorekBadgeEnd"]),
+                    c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["3","MnN2LateNorekBadgeEnd"]),
+                    c("sjump", &["MnN2LateNorekBadgeAct"]),
+                ]);
+                put(room,"MnN2LateNorekBadgeEnd",end());
+                for (label,steps) in [("MnN2LateNorekBadgeWalk",["LEFT","DOWN"]),
+                    ("MnN2LateNorekBadgeReturn",["UP","RIGHT"])] {
+                    let mut moves=steps.into_iter().map(|dir|c("step", &[dir])).collect::<Vec<_>>();
+                    moves.push(c("step_end", &[]));put(room,label,moves);
+                }
+                text(room,"MnN2LateNorekBadgeText",&[
+                    "NOREK: Listen. The harbor bells are ringing again. That's because you and your partners kept going.",
+                    "Seven badges on your case. Let me add the last one. Here is the HARBOR BADGE!",
+                ]);
+                let mut acted=vec![c("applymovement", &[NOREK,"MnN2LateNorekBadgeWalk"]),
+                    c("faceobject", &[NOREK,"PLAYER"]),c("showemote", &["EMOTE_HAPPY",NOREK,"15"]),
+                    c("setlasttalked", &[NOREK])];
+                acted.extend(say("MnN2LateNorekBadgeText"));
+                acted.extend([c("applymovement", &[NOREK,"MnN2LateNorekBadgeReturn"]),
+                    c("faceobject", &[NOREK,"PLAYER"]),c("end", &[])]);
+                put(room,"MnN2LateNorekBadgeAct",acted);
+            }
             Ok(())
         })?;
         edit(self, "MnLeagueChampion", |_, room| {

@@ -3074,6 +3074,60 @@ fn slide_gym_ice(
 }
 
 #[test]
+#[ignore = "single actual native eighth badge battle from an explicit final court checkpoint"]
+fn cinematic_norek_eighth_badge_uses_actual_local_victory_and_ely_directions() {
+    const GYM:&str="MnDuluthGym";
+    const NOREK:&str="MnDuluthGymLeader";
+    const WON:&str="EVENT_MN_GYM_8_DEFEATED";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[GYM];
+    assert!(map.scripts.contains_key("MnN2LateNorekBadgeAct"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(NOREK) && (o.x,o.y)==(9,2)));
+    let mut c=super::interior_life::fixture(&root,&r,GYM,(9,3));
+    let state=c.shell.shell.session_mut().state_mut();
+    // Only prior badges, actual final-court puzzle results and restoration.
+    // The eighth badge and TM must come from the genuine leader battle.
+    state.badges.johto=[true,true,true,true,true,true,true,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..7] {
+        state.flags.set_engine_flag(flag,true).expect("prior badge");
+    }
+    for flag in ["EVENT_MN_SURVEY_RESTORED","EVENT_MN_GYM_8_COURT_OPEN",
+        "EVENT_MN_GYM_8_TRAINER_1_DEFEATED","EVENT_MN_GYM_8_TRAINER_2_DEFEATED","EVENT_MN_GYM_8_TRAINER_3_DEFEATED"] {
+        state.flags.set_event_flag(flag,true).expect("prior local prerequisite");
+    }
+    for (species,movement) in [("VALORYTHM","THUNDERBOLT"),("BOREALYNX","FLAMETHROWER"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,95,Dv::default()).expect("trained original Northstar partner");
+        assert!(p.species.tmhm_learnset.iter().any(|known|known==movement),"legal taught move");
+        p.moves.retain(|m|m.name!=movement);
+        p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        p.moves.truncate(4);
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c,GameButton::Up);press(&mut c,GameButton::A);
+    battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnN2LateNorekBadgeText");
+    let staged=c.snapshot().expect("leader visibly awards the badge");
+    assert_eq!(staged.visible_object_runtime_tiles[NOREK],crystal_core::world::map::TilePosition::new(8,3));
+    assert_eq!(staged.visible_object_facings[NOREK],crystal_core::world::map::Direction::Right);
+    assert!(!event(&c,WON));assert!(!c.shell.shell.session().state().badges.johto[7]);
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("20-norek-badge.crystalsave")).expect("exact native award checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","20-norek-badge").expect("native 2D frame");
+    }
+    super::northstar_ice_lair::page(&mut c,"MnDuluthGymLeaderGiftText");
+    assert!(event(&c,WON));assert!(event(&c,"EVENT_MN_GYM_8_TM_RECEIVED"));
+    assert_eq!(c.shell.shell.session().state().badges.johto,[true;8]);
+    assert_eq!(c.snapshot().expect("Norek returned").visible_object_runtime_tiles[NOREK],crystal_core::world::map::TilePosition::new(9,2));
+    super::winona::cinematic_read(&mut c,"MnDuluthGymLeaderGiftText",&["ROUTE 11","SPLIT ROCK","ELY SHORE PASS","LEAGUE"]);
+    c=continue_save(&mut c,&root,&r);
+    assert!(event(&c,WON));assert_eq!(c.shell.shell.session().state().badges.johto,[true;8]);
+    assert!(!c.snapshot().expect("Continue no replay").ui.text_window_open);
+}
+
+#[test]
 #[ignore = "requires the published external Minnesota gym pack"]
 fn minnesota_duluth_controller_two_courses_require_all_three_trainers_and_persist() {
     let (root, runtime, design) = load();
