@@ -2477,6 +2477,11 @@ fn build_terrain_mesh_internal_with_background(
                 && prairie_timber::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
                 continue;
             }
+            if authored_enabled && images.is_some() && minnesota
+                && !matches!(source_shapes[index],CellShape::Cutout {solid:SolidKind::Flower,..})
+                && mankato_boardwalk::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                continue;
+            }
             // The complete curved sheet owns this plot, including its level
             // landing. A second zero-height water plane would fight that lip.
             if native_fall_surface[index] {continue;}
@@ -2508,6 +2513,12 @@ fn build_terrain_mesh_internal_with_background(
                         images,
                     ))
             {
+                // The 2D Mankato walk retains its actual flower decoration.
+                // Preserve animated volume and replace only its lawn underlay.
+                if authored_enabled && minnesota && mankato_boardwalk::append(
+                    &mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                    continue;
+                }
                 let (west, east, north, south) = geometry.bounds(column, row);
                 append_top(
                     &mut mesh.textured,

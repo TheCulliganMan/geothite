@@ -19,6 +19,8 @@ pub(crate) mod atlas_groves;
 pub(crate) mod atlas_harbor;
 mod atlas_houses;
 mod atlas_promenade;
+#[path = "mesh/mankato_boardwalk.rs"]
+mod mankato_boardwalk;
 #[path = "mesh/house_shell.rs"]
 mod house_shell;
 #[path = "mesh/hull.rs"]
