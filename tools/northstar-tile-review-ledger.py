@@ -31,7 +31,91 @@ def read_decisions(path):
                 decisions[key]=row
     return decisions
 
-def run(inv, folder, decisions):
+def verified_guide(inv, directory):
+    if directory is None:
+        return {}
+    from PIL import Image
+    m=json.loads((directory/"manifest.json").read_text(encoding="utf-8-sig"))
+    capture=m["capture"]
+    if capture["source"]!=inv["source"] or capture["packSha256"]!=inv["pack_sha256"]:
+        raise ValueError("Guide and inventory must have the same exact native source and pack")
+    refs={}
+    artwork={}
+    for v in m["maps"]:
+        name=v["id"]
+        if name in artwork: raise ValueError(f"duplicated Guide view {name}")
+        hashes={}
+        for period in (("day","night","snow-day","snow-night") if v.get("snowPreview") else ("day","night")):
+            entry=v[period]
+            file=directory/entry["file"]
+            if file.parent.resolve()!=directory.resolve(): raise ValueError(f"unexpected Guide path {file}")
+            if hashlib.sha256(file.read_bytes()).hexdigest()!=entry["sha256"]:
+                raise ValueError(f"Guide image changed {name}/{period}")
+            with Image.open(file) as pic:
+                if pic.format!="PNG" or pic.size!=(v["width"]*capture["tilePixels"],v["height"]*capture["tilePixels"]):
+                    raise ValueError(f"Guide image shape mismatch {name}/{period}")
+                pic.verify()
+            hashes[period]=entry["sha256"]
+        for section in v["sections"]:
+            mid=section["map"]
+            if mid in refs: raise ValueError(f"duplicate Guide section {mid}")
+            refs[mid]=name
+        artwork[name]=hashes
+    if refs!=inv["guide_map_views"]: raise ValueError("Guide and native inventory section coverage diverge")
+    return artwork
+
+def variety_report(inv, folder):
+    # This is a repeated-base-motif diagnostic, not an automated quality score.
+    family_of={}
+    layout={}
+    groups=collections.defaultdict(list)
+    for bank,b in sorted(inv["banks"].items()):
+        if "error" in b: continue
+        layout[bank]={v["id"]:v["glyphs"] for v in b["metatiles"]}
+        for g in b["logical_glyphs"]:
+            family=digest({k:g[k] for k in ("day_rgba_sha256","night_rgba_sha256","day_animated","night_animated")})
+            family_of[(bank,g["id"])]=family
+            if g["usage"]["guide_static"]:
+                groups[family].append({"bank":bank,"glyph":g["id"],"raw_rgba_sha256":g["raw_rgba_sha256"],
+                    "guide_uses":g["usage"]["guide_static"],"colors":g["raw_distinct_colors"]})
+    per_view=collections.defaultdict(collections.Counter)
+    group_views=collections.defaultdict(set)
+    for name,m in inv["maps"].items():
+        view=m["guide_view"]
+        if not view or m["bank"] not in layout: continue
+        bank=m["bank"]
+        for block,n in collections.Counter(m["blocks"]).items():
+            for glyph in layout[bank].get(block,[]):
+                family=family_of[(bank,glyph)]
+                per_view[view][family]+=n
+                group_views[family].add(view)
+    shared=[]
+    for family,members in groups.items():
+        sites=group_views[family]
+        banks=sorted({v["bank"] for v in members})
+        if len(banks)<2: continue
+        shared.append({"family":family,"uses":sum(v["guide_uses"] for v in members),
+            "banks":banks,"guide_views":sorted(sites),"members":members})
+    shared.sort(key=lambda x:(-x["uses"],-len(x["guide_views"]),x["family"]))
+    views={}
+    for name,counts in sorted(per_view.items()):
+        total=sum(counts.values())
+        views[name]={"base_glyph_placements":total,"distinct_base_visual_families":len(counts),
+            "dominant_family_share":round(max(counts.values())/max(1,total),6),
+            "top_families":counts.most_common(12)}
+    result={"source":inv["source"],"shared_visual_families":shared,"views":views,
+        "warning":"Same base day/night pixels and animation registration are candidates for manual variety inspection. Flat floors, water, foliage, masks, and intentionally reused art may rightly repeat. Map-specific art overlays and seasonal appearance can change actual variation. Never use this as an aesthetic approval score."}
+    (folder/"tile-variety-analysis.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
+    if shared:
+        with (folder/"cross-bank-repeated-motifs.csv").open("w",newline="",encoding="utf-8-sig") as f:
+            columns=("family","uses","bank_count","view_count","banks","glyphs")
+            w=csv.DictWriter(f,fieldnames=columns);w.writeheader()
+            for v in shared:
+                w.writerow({"family":v["family"],"uses":v["uses"],"bank_count":len(v["banks"]),"view_count":len(v["guide_views"]),
+                    "banks":";".join(v["banks"]),"glyphs":";".join(f"{m['bank']}:{m['glyph']:02x}" for m in v["members"])})
+    return len(shared)
+
+def run(inv, folder, decisions, guide_art):
     rows=[]
     seen=set()
     glyph_by_bank={}
@@ -92,6 +176,7 @@ def run(inv, folder, decisions):
             identity={"map":name,"bank":bank,"block":i,"block_art":bid.get(i),
                 "grid_locations":[idx for idx,b in enumerate(m["blocks"]) if b==i],
                 "width":m["width"],"height":m["height"],"environment":m["environment"],
+                "actual_guide_art":guide_art.get(view),
                 "dynamic":[c for c in m["scripted_blocks"] if c["block_id"]==i],"border":i==m["border_block"]}
             row(bank,"map_metatile",str(i),identity,
                 {"all_runtime_static":usage[i],"guide_static":usage[i] if view else 0,
@@ -112,7 +197,8 @@ def run(inv, folder, decisions):
     summary={"source":inv["source"],"pack_sha256":inv["pack_sha256"],"native_summary":inv["summary"],
         "kind_counts":by_kind,"unresolved_bank_errors":errors,"stale_review_decisions":stale,
         "highest_usage_pending_glyphs":ranked[:100],
-        "art_review_complete":all(r["status"] in ACCEPTED for r in rows) and not errors,
+        "actual_guide_views_verified":len(guide_art),"repeated_cross_bank_base_families":variety_report(inv,folder),
+        "art_review_complete":all(r["status"] in ACCEPTED for r in rows) and not errors and bool(guide_art),
         "note":"Approval requires explicit evidence tied to current art identity. A raw pixel match or duplicate candidate is not automatic approval. Counts by kind overlap and must not be added as tile occurrences."}
     (folder/"tile-review-summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
     print(json.dumps({k:summary[k] for k in ("source","native_summary","kind_counts","art_review_complete")},indent=2))
@@ -156,12 +242,14 @@ def main():
     ap.add_argument("inventory",type=pathlib.Path)
     ap.add_argument("output",type=pathlib.Path)
     ap.add_argument("--decisions",type=pathlib.Path)
+    ap.add_argument("--guide-dir",type=pathlib.Path,help="Exact matching native Guide; required before marking complete")
     ap.add_argument("--contact-sheets",action="store_true")
     args=ap.parse_args()
     inv=json.loads(args.inventory.read_text(encoding="utf-8-sig"))
     if inv.get("schema")!=1: raise ValueError("unsupported native inventory schema")
     args.output.mkdir(parents=True,exist_ok=False)
-    rows=run(inv,args.output,read_decisions(args.decisions))
+    guide_art=verified_guide(inv,args.guide_dir)
+    rows=run(inv,args.output,read_decisions(args.decisions),guide_art)
     if args.contact_sheets: contact_sheets(inv,args.inventory.parent,args.output,rows)
 
 if __name__=="__main__":
