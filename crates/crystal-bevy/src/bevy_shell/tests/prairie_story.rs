@@ -1126,7 +1126,7 @@ fn cinematic_jo_actual_city_seam_approach_once_and_world_pose() -> anyhow::Resul
         #[cfg(feature="voxel-view")]
         { c=named_witness_world_parity(c,&[(ACTOR,"mn_story_jo",stage)])?; }
         assert!(!event(&c,JO),"view publication cannot consume the receipt");
-        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
+        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","never came home","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
         assert!(event(&c,JO));assert!(!event(&c,SEARCH));
         c=continued(c,&root,&r,stem);
         assert!(event(&c,JO));assert!(!event(&c,SEARCH));
@@ -1210,7 +1210,7 @@ fn cinematic_jo_real_city_door_returns_never_speak_across_town() -> anyhow::Resu
         #[cfg(feature="voxel-view")]
         {c=named_witness_world_parity(c,&[(ACTOR,"mn_story_jo",stage)])?;}
         assert!(!event(&c,JO));
-        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
+        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","never came home","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
         assert!(event(&c,JO));
         c=continued(c,&root,&r,stem);
         assert!(c.snapshot()?.ui.text.is_none());
