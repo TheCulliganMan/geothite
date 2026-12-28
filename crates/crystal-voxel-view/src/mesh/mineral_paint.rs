@@ -10,7 +10,13 @@ pub(super) fn finish_on_map(
     g: &GridGeometry,
     frame: &VisualWorldFrame,
 ) {
-    let cold = |map: &str| !matches!(SnowLine::for_map(map), SnowLine::Clear);
+    // Runtime snow applies equally to exposed mineral and the surrounding
+    // native turf. A legacy map-authored melt line is only a fallback for
+    // fixture/projection frames without live weather authority.
+    let cold = |map: &str| match frame.snow_ground {
+        Some(snow) => crate::minnesota::outdoors(map) && snow,
+        None => !matches!(SnowLine::for_map(map), SnowLine::Clear),
+    };
     let winter = cold(&frame.map_id) || frame.source_regions.iter().any(|r| cold(&r.map_id));
     register(
         surface,
@@ -32,7 +38,7 @@ fn register(
     // transform and melt line so fractional samples still vary by vertex.
     let mut last_tile = None;
     let mut tile_origin = Vec2::ZERO;
-    let mut snow = SnowLine::Clear;
+    let mut owner = "";
     for (i, (position, uv)) in surface.positions.iter().zip(&mut surface.uvs).enumerate() {
         if uv[0] >= -9000. {
             continue;
@@ -60,10 +66,10 @@ fn register(
             let row = (source.y.floor() as u32).min(frame.grid_size.y.saturating_sub(1));
             if last_tile != Some((col, row)) {
                 tile_origin = frame.scenery_grid_origin_at(col, row).as_vec2();
-                snow = SnowLine::for_map(frame.scenery_map_at(col, row));
+                owner = frame.scenery_map_at(col, row);
                 last_tile = Some((col, row));
             }
-            let cover = snow.cover((source + tile_origin).to_array());
+            let cover = crate::minnesota::snow_at(frame.snow_ground, owner, (source + tile_origin).to_array());
             // The ordinary canyon shader consumes only relative brightness.
             // Carry that same linear quantity plus snow coverage in the
             // winter band. Tag the whole face, including its thawed vertices.
@@ -205,6 +211,52 @@ mod tests {
         finish_on_map(&mut summer, &g, &frame);
         finish(&mut comparison, &g, origin, &[]);
         assert_eq!(summer, comparison, "volcanic paint has a separate shader");
+    }
+
+    #[test]
+    fn live_snow_covers_mankato_and_route3_canyon_caps_and_thaw_restores_the_clear_material() {
+        let g = GridGeometry {
+            width: 12, height: 12, tile_width: 8., tile_height: 8.,
+            origin_x: 0., origin_z: 0.,
+        };
+        // The original raw native exposed rock families include the Mankato
+        // 0a all-WALL stone and Route3 0a/68..73 mountain courses. Their
+        // sculpt already emits this exact mineral shader tag.
+        for (map,origin) in [("MnMankato",[12,8]),("MnR03C00R00",[8,60]),("MnR03C00R01",[32,8])] {
+            let mut frame = VisualWorldFrame {
+                map_id: map.into(), grid_origin: IVec2::from_array(origin),
+                grid_size: UVec2::splat(12), snow_ground: Some(true),
+                ..Default::default()
+            };
+            let rock = fixture(&g, origin, 40000.);
+            let mut clear = rock.clone();
+            finish(&mut clear, &g, origin, &[]);
+            let mut winter = rock.clone();
+            finish_on_map(&mut winter, &g, &frame);
+            assert_eq!(winter.positions, clear.positions);
+            assert_eq!(winter.normals, clear.normals);
+            assert_eq!(winter.indices, clear.indices);
+            for (winter_uv, clear_uv) in winter.uvs.iter().zip(&clear.uvs) {
+                assert_eq!(winter_uv[0], clear_uv[0]);
+                assert_eq!(winter_uv[1], clear_uv[1]-40000.);
+            }
+            assert!(winter.colors.iter().all(|rgba| rgba[1]==1.&&rgba[2]==0.));
+            frame.snow_ground = Some(false);
+            let mut thawed = rock.clone();
+            finish_on_map(&mut thawed, &g, &frame);
+            assert_eq!(thawed, clear);
+            frame.map_id = "MnMankatoGym".into();
+            frame.snow_ground = Some(true);
+            let mut indoor = rock.clone();
+            finish_on_map(&mut indoor, &g, &frame);
+            assert_eq!(indoor, clear);
+            frame.map_id = map.into();
+            let mut unrelated = fixture(&g, origin, 60000.);
+            let mut reference = unrelated.clone();
+            finish_on_map(&mut unrelated, &g, &frame);
+            finish(&mut reference, &g, origin, &[]);
+            assert_eq!(unrelated,reference);
+        }
     }
 
     #[test]
