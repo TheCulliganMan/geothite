@@ -1643,6 +1643,7 @@ pub(super) fn claim_grove(
     let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
     let screening = super::lake_native_canopies::screen(map,coordinates,source,placement.width,placement.height,snowy)
         .or_else(||device_works_pine_screen(map, coordinates, source, placement.height,snowy))
+        .or_else(||complete_mixed_tree(cells,geometry,placement).then(||super::route19_native_headbutt::screen(map,coordinates,source,placement.width,placement.height,snowy)).flatten())
         .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(||super::metro_south_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(||super::shore_native_canopies::screen(map,coordinates,source,placement.height,snowy))

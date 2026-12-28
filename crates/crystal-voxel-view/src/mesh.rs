@@ -219,6 +219,7 @@ mod moorhead_native_canopies;
 mod moorhead_civic_turf;
 mod mankato_civic_turf;
 mod mankato_gym_forecourt;
+mod route19_native_headbutt;
 mod boundary_native_canopies;
 mod lake_native_canopies;
 mod falls_native_canopies;
