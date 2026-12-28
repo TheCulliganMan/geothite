@@ -64,7 +64,7 @@ pub(super) fn append(
             [[a, 0., c], [a, 0., f], [b, 0., f], [b, 0., c]],
             [0., 1., 0.],
             [[0.; 2]; 4],
-            [color; 4],
+            color,
         );
     });
     mesh.authored_cells[index] = Some("northstar/mankato-civic-courses");

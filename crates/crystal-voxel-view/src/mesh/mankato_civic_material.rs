@@ -64,9 +64,61 @@ fn cuts(lo: f32, hi: f32, period: f32, offset: f32, extra: &[f32], out: &mut Vec
         }
     }
 }
+// Exact native limestone/brick painter samples lip widths of 1..3 pixels
+// from landscape::variation(u/5,v/3). Interpolate that same stable source
+// field in 3D rather than a crisp, uniformly white movement-square border.
+fn variation(x: i32, y: i32) -> u32 {
+    let n = (x as u32).wrapping_mul(0x9e37_79b9) ^ (y as u32).wrapping_mul(0x85eb_ca6b);
+    (n ^ (n >> 16)).wrapping_mul(0x7feb_352d) >> 16
+}
+fn sample_field(u: f32, v: f32, sample: impl Fn(i32, i32) -> f32) -> f32 {
+    let x = u.floor() as i32;
+    let y = v.floor() as i32;
+    let f = u - x as f32;
+    let g = v - y as f32;
+    let f = f * f * (3. - 2. * f);
+    let g = g * g * (3. - 2. * g);
+    let a = sample(x, y) * (1. - f) + sample(x + 1, y) * f;
+    let b = sample(x, y + 1) * (1. - f) + sample(x + 1, y + 1) * f;
+    a * (1. - g) + b * g
+}
+fn winter_pigment(base: [f32; 3], u: f32, v: f32, edge: f32, seam: bool, snow: f32) -> Color {
+    if snow <= 0. {
+        return [base[0], base[1], base[2], 1.];
+    }
+    let lip = sample_field(u / 5., v / 3., |x, y| 1. + (variation(x, y) % 3) as f32);
+    let t = (1. - edge / (lip + 1.)).clamp(0., 1.);
+    let accumulation = t * t * (3. - 2. * t);
+    let broad = sample_field(u / 8.2, v / 7.1, |x, y| {
+        (variation(x + 39, y - 7) % 17) as f32 / 16.
+    });
+    let fine = sample_field(u / 1.8, v / 2.5, |x, y| {
+        (variation(x - 15, y + 53) % 13) as f32 / 12.
+    });
+    // Original palette: pale powder on irregular lip, slate-blue compressed
+    // joints and subtle granular variation on individual limestone flags.
+    // Snow fills the seam but its physical stone courses remain readable.
+    let icy = if seam {
+        [0.54, 0.66, 0.76]
+    } else {
+        [0.73, 0.81, 0.87]
+    };
+    let powder = [0.86, 0.92, 0.95];
+    let q = (accumulation * (0.45 + 0.40 * broad) + 0.10 * broad).clamp(0., 1.);
+    let winter = std::array::from_fn::<_, 3, _>(|i| {
+        icy[i] + (powder[i] - icy[i]) * q + (fine - 0.5) * 0.028 + (broad - 0.5) * 0.04
+    });
+    let coat = (if seam { 0.85 } else { 0.88 }) + accumulation * 0.065 + broad * 0.045;
+    lerp(base, winter, snow.clamp(0., 1.) * coat.min(0.98))
+}
 /// Nonoverlapping source-planar courses with continuous world-pixel joints.
 /// Bevel shading is surface material relief, never a new obstacle or datum.
-pub(super) fn patches(p: [i32; 2], mat: Material, snow: f32, mut put: impl FnMut([f32; 4], Color)) {
+pub(super) fn patches(
+    p: [i32; 2],
+    mat: Material,
+    snow: f32,
+    mut put: impl FnMut([f32; 4], [Color; 4]),
+) {
     let [x, z] = p;
     let [x0, z0] = [x as f32 * 8., z as f32 * 8.];
     let [x1, z1] = [x0 + 8., z0 + 8.];
@@ -166,21 +218,13 @@ pub(super) fn patches(p: [i32; 2], mat: Material, snow: f32, mut put: impl FnMut
             } else {
                 tint(stone, 1. + grain)
             };
-            let coat = if edge < 3. {
-                0.98
-            } else if seam {
-                0.83
-            } else {
-                0.72 + grain * 0.4
-            };
-            let winter = if seam {
-                [0.53, 0.65, 0.75]
-            } else if edge < 3. {
-                [0.92, 0.95, 0.98]
-            } else {
-                [0.78, 0.85, 0.90]
-            };
-            let color = lerp(c, winter, snow.clamp(0., 1.) * coat);
+            let color = [
+                [xx[0], yy[0]],
+                [xx[0], yy[1]],
+                [xx[1], yy[1]],
+                [xx[1], yy[0]],
+            ]
+            .map(|[u, v]| winter_pigment(c, u, v, edge_pixels(u, v), seam, snow));
             put(
                 [
                     (xx[0] - x0) / 8.,
@@ -230,5 +274,36 @@ mod tests {
             }
         }
         assert!(receipt([70, 52], 1, 6, [2, 0]).is_none(), "unrelated pond");
+    }
+    #[test]
+    fn native_powder_lip_is_irregular_and_cold_not_a_crisp_white_curb() {
+        let base = [0.73, 0.66, 0.51];
+        let mut min = 1.0f32;
+        let mut max = 0.0f32;
+        for u in 64..200 {
+            for v in 96..144 {
+                let u = u as f32;
+                let v = v as f32;
+                let lip = winter_pigment(base, u, v, 0., false, 1.);
+                let middle = winter_pigment(base, u, v, 4., false, 1.);
+                assert_eq!(
+                    winter_pigment(base, u, v, 0., false, 0.),
+                    [base[0], base[1], base[2], 1.]
+                );
+                assert!(lip[2] > lip[1] && lip[1] > lip[0] && lip[0] < 0.9);
+                assert!((lip[0] - middle[0]).abs() < 0.14);
+                min = min.min(lip[0]);
+                max = max.max(lip[0]);
+                for a in [0., 0.5, 1., 1.5, 2., 2.5, 3., 3.5] {
+                    let x = winter_pigment(base, u, v, a, false, 1.);
+                    let y = winter_pigment(base, u, v, a + 0.5, false, 1.);
+                    assert!((x[0] - y[0]).abs() < 0.06);
+                }
+            }
+        }
+        assert!(
+            max - min > 0.04,
+            "real drift variation, not a uniform border"
+        );
     }
 }
