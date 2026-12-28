@@ -191,7 +191,7 @@ pub(super) fn finish(
         Pavilion => shop.pavilion(house),
     }
     returns::append(house, &shop);
-    local::finish(house, town, door, street.wall + 0.2);
+    local::finish(house, town, door, street.wall + 0.2, street.snowy);
 }
 
 impl Shop {
