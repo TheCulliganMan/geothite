@@ -73,10 +73,16 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 def orchid_hood(t,a):
  u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.64
  x=-29+61*t+3*r*u
- y=81-18*t+16*arch+r*(-15*u-3*f*f)
- z=4+7*t+r*(18*f+5*u+2*math.cos(7*u+t))
- stripe=max(0,1-4*abs(u+.24));vein=(.5+.5*math.cos(10*u-4*t))**3
- return(x,y,z),pigment(.43*stripe+.10*vein,.94-.43*stripe-.1*vein,0)
+ # The original lavender orchid curls back from its expressive face.
+ # Raise only the frontal lower lip and thin the actual hood tissue
+ # so it reads as an orchid petal, not an oversized opaque helmet.
+ lift=8.5*r*max(0,f)*max(0,u)
+ y=81-18*t+16*arch+r*(-15*u-3*f*f)+lift
+ z=4+7*t+r*(12.5*f+5*u+2*math.cos(7*u+t)+1.3*max(0,f)*max(0,1-4*abs(u)))
+ stripe=max(0,1-4.7*abs(u+.24));vein=(.5+.5*math.cos(10*u-4*t))**3
+ crown_glint=max(0,min(1,(.18-abs(t-.54))*12))*max(0,min(1,(.19-abs(u+.74))*12))
+ white=max(.58*stripe+.045*vein,.88*crown_glint)
+ return(x,y,z),pigment(white,.96-white,0)
 mesh_part('slipperina','hood','crest',28,28,orchid_hood,1)
 def fold(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.68
@@ -86,10 +92,15 @@ for side,joint in [(-1,'tip_left'),(1,'tip_right')]:
  def petal(t,a):
   u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.64*(.68+.74*t)
   y=58-4*side
+  # Lighter and finer lateral petals with a physical raised central
+  # fold and thin tapered tips. Keep the exact motion wrist and lateral
+  # dimensions, only the local petal thickness and visible veins change.
+  rib=max(0,1-4.1*abs(u))
   p=(side*(15+27*t+6*arch)-10*r*u,y+2-(36-3*side)*t-side*7*r*u,
-     6+7*t*t+r*(6*f+5*u*u-1.8*math.cos(7*u)))
-  rib=max(0,1-4.4*abs(u));shadow=.13*(.5+.5*math.cos(8*u-t))**3
-  return p,pigment(.98-rib*.66-shadow,rib*.66+shadow,0)
+     6+7*t*t+r*(3.2*f+5*u*u-1.4*math.cos(7*u)+1.2*rib*max(0,f)))
+  branch=max(max(0,1-13*abs(t-c-.22*abs(u))) for c in (.30,.50,.70))*max(0,1-abs(u)**3)
+  stripe=.77*rib+.22*branch*(1-rib)
+  return p,pigment(.98-stripe,stripe,0)
  mesh_part('slipperina','petal',joint,22,24,petal,1)
 
 # CYPRIELLE / three large dramatic crown lobes, deep pink recurved orchid

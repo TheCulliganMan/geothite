@@ -672,6 +672,54 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn slipperina_curl_reveals_native_gaze_and_lateral_petals_are_true_thin_blades() {
+        let parts:Vec<_>=EVOLUTIONS.parts.iter().filter(|p|p.species=="slipperina").collect();
+        assert_eq!(parts.len(),4);
+        let hood=parts.iter().find(|p|p.name=="hood").unwrap();
+        assert!(hood.pigments.iter().filter(|w|w[0]>0.72).count()>60);
+        for petal in parts.iter().filter(|p|p.name=="petal") {
+            assert!(matches!(petal.joint.as_str(),"tip_left"|"tip_right"));
+            let mut spans=std::collections::HashMap::<(i32,i32),(f32,f32)>::new();
+            for p in &petal.positions {
+                let e=spans.entry(((p[0]*1000.).round()as i32,(p[1]*1000.).round()as i32)).or_insert((p[2],p[2]));
+                e.0=e.0.min(p[2]);e.1=e.1.max(p[2]);
+            }
+            let mut depth:Vec<_>=spans.values().map(|&(l,h)|h-l).filter(|d|*d>0.1).collect();
+            depth.sort_by(f32::total_cmp);
+            assert!(depth.len()>900 && depth[depth.len()/2]<3.6 && *depth.last().unwrap()<8.0);
+        }
+        let mut m=Model::new([[255; 3],[189,132,222],[33,82,90],[0;3]],crate::regional_mesh::Gaze::for_species("slipperina"));
+        assert!(super::super::forest::sculpt(&mut m,"slipperina"));
+        assert_eq!(m.hinges[LEFT],Some(Vec3::new(1.,51.,2.)));
+        assert_eq!(m.hinges[RIGHT],Some(Vec3::new(1.,51.,2.)));
+        assert_eq!(m.hinges[LEFT_TIP],Some(Vec3::new(-18.,62.,6.)));
+        assert_eq!(m.hinges[RIGHT_TIP],Some(Vec3::new(18.,54.,6.)));
+        m.finish();
+        let tri:Vec<_>=m.mesh.indices.chunks_exact(3).filter(|ids|ids.iter().all(|&i|m.owners[i as usize]<EYES))
+            .map(|i|[i[0],i[1],i[2]].map(|j|Vec3::from_array(m.mesh.positions[j as usize]))).collect();
+        // Test actual authored plus native curved petals and face, not
+        // a stand-in visor: visible eye vertices against all non-eye triangles.
+        for (deg, threshold) in [(60.0_f32,245),(90.,80)] {
+            let a=deg.to_radians();let d=Vec3::new(a.sin(),0.25,a.cos()).normalize();
+            let mut exposed=0;
+            for (i,&p) in m.mesh.positions.iter().enumerate() {
+                if m.owners[i]<EYES || Vec3::from_array(m.mesh.normals[i]).dot(d)<=0.1 {continue}
+                let o=Vec3::from_array(p)+d*0.00025;
+                let blocked=tri.iter().any(|&[a,b,c]| {
+                    let e1=b-a;let e2=c-a;let q=d.cross(e2);let det=e1.dot(q);
+                    if det.abs()<0.000000001{return false}
+                    let u=(o-a).dot(q)/det;
+                    if !(0.0..=1.0).contains(&u){return false}
+                    let r=(o-a).cross(e1);let v=d.dot(r)/det;
+                    v>=0.&&u+v<=1.&&e2.dot(r)/det>0.
+                });
+                if !blocked {exposed+=1}
+            }
+            assert!(exposed>=threshold,"actual visible native eye vertex count at {deg}: {exposed}");
+        }
+    }
+
+    #[test]
     fn birchit_bark_lenticels_are_real_dual_face_recesses_and_gaze_is_seated() {
         let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="birchit").collect();
         assert_eq!(parts.len(),5);
