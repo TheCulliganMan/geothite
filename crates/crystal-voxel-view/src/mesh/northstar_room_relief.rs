@@ -69,6 +69,8 @@ mod brainerd_ranger;
 mod boundary_visitor;
 #[path = "northstar_room_relief/boundary_shelter.rs"]
 mod boundary_shelter;
+#[path = "northstar_room_relief/rapids_survey.rs"]
+mod rapids_survey;
 #[path = "northstar_room_relief/gate_exhibits.rs"]
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -171,6 +173,7 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/brainerd_ranger.json")).expect("exact Brainerd Ranger Station source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/boundary_visitor.json")).expect("exact Boundary Visitor Hall source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/boundary_shelter.json")).expect("exact Boundary Survey Shelter source"));
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/rapids_survey.json")).expect("exact Grand Rapids Survey Depot source"));
         all
     })
 }
@@ -585,7 +588,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if boundary_shelter::fixture(self,plan) || boundary_visitor::fixture(self,plan) || brainerd_ranger::fixture(self,plan) || marais_field::fixture(self,plan) || community_kitchen::fixture(self,plan) || battle_club::fixture(self,plan) || duluth_cargo::fixture(self,plan) || arrival_info::fixture(self,plan) || courier_desk::fixture(self,plan) || print_shop::fixture(self,plan) || mankato_campus::fixture(self,plan) || union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if rapids_survey::fixture(self,plan) || boundary_shelter::fixture(self,plan) || boundary_visitor::fixture(self,plan) || brainerd_ranger::fixture(self,plan) || marais_field::fixture(self,plan) || community_kitchen::fixture(self,plan) || battle_club::fixture(self,plan) || duluth_cargo::fixture(self,plan) || arrival_info::fixture(self,plan) || courier_desk::fixture(self,plan) || print_shop::fixture(self,plan) || mankato_campus::fixture(self,plan) || union_halls::fixture(self,plan) || capitol_hall::fixture(self,plan) || campus_library::fixture(self,plan) || grain_exchange::fixture(self,plan) || community_library::fixture(self,plan) || transmitter_fixtures::fixture(self,plan) || broadcast_line::fixture(self,plan) || studio_fixtures::fixture(self,plan) || dispatch_office::fixture(self,plan) || shorecraft::fixture(self,plan) || river_archive::fixture(self,plan) || flow_exchange::fixture(self,plan) || seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -965,6 +968,7 @@ pub(super) fn append(
     brainerd_ranger::append(mesh,grid,plots);
     boundary_visitor::append(mesh,grid,plots);
     boundary_shelter::append(mesh,grid,plots);
+    rapids_survey::append(mesh,grid,plots);
     union_halls::append(mesh,grid,plots);
     capitol_hall::append(mesh,grid,plots);
     campus_library::append(mesh,grid,plots);
