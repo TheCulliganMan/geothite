@@ -1035,9 +1035,9 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
         (
             "DOWN THE SHAFT",
             [
-                "HAULAGE'S NORTHWEST",
-                "SHAFT TO SUMP. GO NORTH",
-                "ALONG THE WEST BANK.",
+                "MINE EAST SHAFT: APPROACH",
+                "N TO HAULAGE. NW TO SUMP.",
+                "SUMP WEST BANK NORTH.",
                 "EAST TO THE VENT VALVE.",
             ],
         )
@@ -3067,7 +3067,7 @@ mod tests {
         let haul = "EVENT_MN_IRON_HAUL_PRESSURE_OFF".to_owned();
         let vent = "EVENT_MN_IRON_VENT_PRESSURE_OFF".to_owned();
         for (flags, expected) in [
-            (BTreeSet::new(), "WEST BANK"),
+            (BTreeSet::new(), "MINE EAST SHAFT: APPROACH N TO HAULAGE. NW TO SUMP. SUMP WEST BANK NORTH."),
             (BTreeSet::from([vent.clone()]), "NORTHWEST SHAFT"),
             (BTreeSet::from([haul.clone()]), "EAST TO VENT"),
             (BTreeSet::from([haul, vent]), "EAST SUMP"),
