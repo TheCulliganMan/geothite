@@ -340,6 +340,40 @@ pub(super) fn shell(cab: bool) -> SurfaceMeshData {
     mesh.0
 }
 
+/// Snow travels with the coach. Only the exposed curved roof shell and
+/// outer shoulder tops accumulate; active radiator grilles, windows,
+/// wheels, livery and the original rigid shell remain unchanged.
+pub(super) fn winter_shell(cab:bool)->SurfaceMeshData {
+    let mut m=shell(cab);
+    for i in 0..m.positions.len() {
+        let [x,y,z]=m.positions[i];let ny=m.normals[i][1];
+        let pigment=m.colors[i];
+        if y<2.51||ny<=0.18||pigment[..3]!=TEAL {continue;}
+        let ripple=(x*2.1+z*4.7).sin()*0.045+(x*4.2-z*2.5).cos()*0.025;
+        let alpha=((ny-0.18)*1.35+ripple).clamp(0.,0.92);
+        for k in 0..3 {m.colors[i][k]=pigment[k]*(1.-alpha)+[0.82,0.90,0.94][k]*alpha;}
+    }
+    m
+}
+
+#[cfg(test)]
+#[test]
+fn winter_shell_changes_only_exposed_teal_roof_not_running_gear_livery_or_envelope() {
+    for cab in [false,true] {
+        let clear=shell(cab);let snow=winter_shell(cab);
+        assert_eq!(clear.positions,snow.positions);assert_eq!(clear.indices,snow.indices);
+        assert_eq!(clear.normals,snow.normals);
+        let mut changed=0;
+        for i in 0..clear.positions.len() {
+            if clear.colors[i]!=snow.colors[i] {
+                assert!(clear.positions[i][1]>=2.51&&clear.normals[i][1]>0.18&&clear.colors[i][..3]==TEAL);
+                changed+=1;
+            }
+        }
+        assert!(changed>30);
+    }
+}
+
 /// Drawbar stretched between the vestibules on the two adjacent cars.
 pub(super) fn coupling() -> SurfaceMeshData {
     let mut mesh = Coachwork::default();

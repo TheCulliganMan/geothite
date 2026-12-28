@@ -8,7 +8,7 @@ mod tests;
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::{
-    App, Assets, Commands, Component, Entity, IntoScheduleConfigs, Local, Mat3, Mesh, Mesh3d,
+    App, Assets, Commands, Component, Entity, Handle, Resource, IntoScheduleConfigs, Local, Mat3, Mesh, Mesh3d,
     MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Startup, Time, Transform, Update,
     Vec2, Vec3, Visibility,
 };
@@ -108,6 +108,9 @@ pub(super) fn register(app: &mut App) {
     );
 }
 
+#[derive(Resource)]
+struct SeasonalShells { clear:[Handle<Mesh>;2], snow:[Handle<Mesh>;2] }
+
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -115,6 +118,10 @@ fn setup(
 ) {
     let cab = meshes.add(car::shell(true).into_compact_mesh());
     let coach = meshes.add(car::shell(false).into_compact_mesh());
+    commands.insert_resource(SeasonalShells {
+        clear:[cab.clone(),coach.clone()],
+        snow:[meshes.add(car::winter_shell(true).into_compact_mesh()),meshes.add(car::winter_shell(false).into_compact_mesh())],
+    });
     let bogie = meshes.add(car::bogie().into_compact_mesh());
     let link = meshes.add(car::coupling().into_compact_mesh());
     let paint = materials.add(StandardMaterial {
@@ -230,7 +237,8 @@ fn sync(
     time: Res<Time>,
     reduced: Option<Res<ReducedMotion>>,
     mut railway: Local<Railway>,
-    mut parts: Query<(&Part, &mut Transform, &mut Visibility)>,
+    shells: Res<SeasonalShells>,
+    mut parts: Query<(&Part, &mut Transform, &mut Visibility, &mut Mesh3d)>,
 ) {
     if status.scene_held {
         return;
@@ -258,8 +266,13 @@ fn sync(
         };
         railway.pose(delta, shift, source.tile_size.y)
     });
-    for (part, mut pose, mut visibility) in &mut parts {
+    let winter=crate::minnesota::frame_snow_cover(&frame,&frame.map_id,[frame.grid_origin.x as f32,frame.grid_origin.y as f32])>=0.5;
+    for (part, mut pose, mut visibility, mut model) in &mut parts {
         if let Some(train) = &poses {
+            if let Part::Car(car,0)=*part {
+                let handle=if winter{&shells.snow[usize::from(car==1)]}else{&shells.clear[usize::from(car==1)]};
+                if model.0!=*handle {model.0=handle.clone();}
+            }
             let next = match *part {
                 Part::Car(car, piece) => train.cars[car][piece],
                 Part::Link(i) => train.links[i],

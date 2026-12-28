@@ -33,7 +33,7 @@ fn behind_lining(mut p: Vec3) -> Vec3 {
     p
 }
 
-pub(super) fn bluff(out: &mut SurfaceMeshData, x: f32, z: f32, height: f32, width: f32) {
+pub(super) fn bluff(out: &mut SurfaceMeshData, x: f32, z: f32, height: f32, width: f32,snow:bool) {
     let phase = x * 3.7 + z * 0.87;
     let lean = width * 0.17 * phase.sin();
     let center = Vec3::new(x + lean, height, z - 0.26);
@@ -75,6 +75,8 @@ pub(super) fn bluff(out: &mut SurfaceMeshData, x: f32, z: f32, height: f32, widt
                     0.91, 0.62, 1.06, 0.81, 1.12, 0.87, 0.55, 1.02, 0.92, 0.78, 1.08, 0.84,
                 ][i];
                 let stone = match level {
+                    7 if snow=>[0.66,0.76,0.82],
+                    3 if snow&&grain<3=>[0.45,0.51,0.49],
                     1 => [0.13, 0.16, 0.155],
                     2 if grain == 0 => [0.20, 0.24, 0.21],
                     3 if grain < 3 => [0.25, 0.31, 0.155],
@@ -100,7 +102,7 @@ pub(super) fn bluff(out: &mut SurfaceMeshData, x: f32, z: f32, height: f32, widt
                     face(
                         out,
                         [center, ring[j], ring[i], center],
-                        [0.18, 0.34, 0.13],
+                        if snow{[0.84,0.91,0.95]}else{[0.18, 0.34, 0.13]},
                         exposed,
                     );
                 }
@@ -110,16 +112,24 @@ pub(super) fn bluff(out: &mut SurfaceMeshData, x: f32, z: f32, height: f32, widt
     }
     // Roots sit on cap edges, including the oblique view from the train.
     let size = (width * 0.34).min(1.87);
+    let foliage=out.positions.len();
     atlas_art::append(out, "spruce", center.to_array(), [size; 3], x);
     if width >= 4. {
         let root = center.lerp(previous[3], 0.74);
         atlas_art::append(out, "cedar", root.to_array(), [size * 0.7; 3], z);
     }
+    if snow {for i in foliage..out.positions.len() {
+        let ink=out.colors[i];let ny=out.normals[i][1];
+        if ink[1]>ink[0]*1.18&&ink[1]>ink[2]*1.12&&ny>0.22 {
+            let a=(ny*0.83).clamp(0.,0.83);
+            for k in 0..3 {out.colors[i][k]=ink[k]*(1.-a)+[0.79,0.88,0.93][k]*a;}
+        }
+    }}
 }
 
 // Broken slabs descend to the forest on either side of the portal. Keep
 // their upper faces canted so the foot of the cut catches the low sun.
-pub(super) fn scree(out: &mut SurfaceMeshData, high: f32) {
+pub(super) fn scree(out: &mut SurfaceMeshData, high: f32,snow:bool) {
     for side in [-1., 1.] {
         for (x, z, height, width) in [
             (5.1, -0.5, 5.4, 1.47),
@@ -163,7 +173,7 @@ pub(super) fn scree(out: &mut SurfaceMeshData, high: f32) {
                 if side < 0. {
                     cap.swap(1, 2);
                 }
-                face(out, cap, [0.31, 0.32, 0.23], 1.);
+                face(out, cap, if snow{[0.72,0.81,0.86]}else{[0.31, 0.32, 0.23]}, 1.);
             }
         }
     }

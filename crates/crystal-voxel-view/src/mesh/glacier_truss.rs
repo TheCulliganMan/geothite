@@ -22,7 +22,7 @@ fn crown(at: Section) -> Section {
 // The truss pitch follows the length of the entire railway. A platform can
 // cut a diagonal anywhere between regular posts. Seat the cut chord and its
 // brace on an end post on the bridge side of the joint.
-pub(super) fn end_post(out: &mut SurfaceMeshData, joint: Section, span: Section) {
+pub(super) fn end_post(out: &mut SurfaceMeshData, joint: Section, span: Section, snow:bool) {
     let top = crown(joint);
     let [x, y, z] = joint.center.to_array();
     let width = (span.center.x - x).clamp(-0.27 * joint.up.y, 0.27 * joint.up.y);
@@ -39,6 +39,7 @@ pub(super) fn end_post(out: &mut SurfaceMeshData, joint: Section, span: Section)
         plate(y + 0.38 * unit, h - 0.29 * unit, 0.088, OXIDE);
         plate(h - 0.29 * unit, h - 0.16 * unit, 0.099, BRASS);
         plate(h - 0.16 * unit, h + 0.145 * unit, 0.099, OXIDE);
+        if snow {plate(h+0.145*unit,h+0.177*unit,0.095,[0.84,0.91,0.95]);}
     }
 }
 
@@ -60,7 +61,7 @@ fn member(out: &mut SurfaceMeshData, a: Section, b: Section, bounds: [f32; 4], p
     );
 }
 
-pub(super) fn append(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]) {
+pub(super) fn append(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2],snow:bool) {
     let [start, end] = distance;
     let (top_a, top_b) = (crown(a), crown(b));
     let at = |s: f32| a.between(b, (s - start) / (end - start));
@@ -82,6 +83,9 @@ pub(super) fn append(out: &mut SurfaceMeshData, a: Section, b: Section, distance
             [edge - 0.1, edge + 0.1, 0.09, 0.14],
             CORAL,
         );
+        // Thin settled cap on the upper flange only; vertical oxide and
+        // the open lattice retain their original warm painted steel.
+        if snow {super::beam(out,top_a,top_b,[edge-0.092,edge+0.092,0.14,0.174],[0.83,0.91,0.95]);}
 
         // Evaluate both ends of each diagonal in *line* distance. Split
         // exactly at the posts even when a worker sees only half a panel.
