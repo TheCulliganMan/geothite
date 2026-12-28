@@ -203,7 +203,7 @@ fn append_watertower(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
 
 fn append_pontoons(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     for (i,t) in cells.iter().enumerate(){let map=owner(frame,t);let p=local(frame,t);let s=&t.source;
-        if map!="MnDuluth"||s.tileset_id.as_ref()!="mn_duluth_expanded"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_core::northstar::harbor_props::pontoon_receipt(p.x,p.y,s.metatile_id,s.subtile_column as usize,s.subtile_row as usize,s.tile_index){continue;}
+        if map!="MnDuluth"||s.tileset_id.as_ref()!="mn_duluth_expanded"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_render_api::harbor_props::pontoon_receipt(p.x,p.y,s.metatile_id,s.subtile_column as usize,s.subtile_row as usize,s.tile_index){continue;}
         let winter=snow(frame,map,p);let base=mesh.footing_heights[i];let (w,e,n,d)=g.bounds(i%g.width,i/g.width);let u=g.tile_width.min(g.tile_height);
         boxy(&mut mesh.solid,[w,e,base-0.17*u,base,n,d],WOOD);
         for k in 0..3 {let v=n+(d-n)*k as f32/3.;let z=n+(d-n)*(k+1)as f32/3.;
@@ -214,7 +214,7 @@ fn append_pontoons(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Vi
 
 fn append_winona_retaining(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     for (i,t) in cells.iter().enumerate(){let map=owner(frame,t);let p=local(frame,t);let s=&t.source;
-        if map!="MnWinona"||s.tileset_id.as_ref()!="johto_glacier_rail"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_core::northstar::winter_scenery::winona_retaining(s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index){continue;}
+        if map!="MnWinona"||s.tileset_id.as_ref()!="johto_glacier_rail"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_render_api::winter_scenery::winona_retaining(s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index){continue;}
         let winter=snow(frame,map,p);let base=mesh.footing_heights[i];let (w,e,n,d)=g.bounds(i%g.width,i/g.width);let u=g.tile_width.min(g.tile_height);
         let rock=[0.62,0.43,0.28,1.];
         // A retaining course has the same fixed walking datum and original

@@ -2650,26 +2650,9 @@ pub(crate) fn sync(
                         .stride
                         .sample(&previous, &instance.motion, time.delta_secs())
                 };
-                // A soft comedy beat when a real Team ICE grunt stands on
-                // authentic seasonal ice. Never apply to clear land, a fishing
-                // hole, player, battle, scripted hop or reduced-motion mode.
-                let prior_slip=person.ice_slip;
-                person.ice_slip=if battle.is_none() && speech.as_deref().is_none_or(|cue|cue.speaker.is_none() && !cue.printing) && !reduce_motion
-                    && instance.motion.walk_weight==0. && person.hop_step.is_none()
-                    && person.sitting.weight==0. && !person.bicycle && !person.surfing
-                    && crystal_render_api::northstar_cast::team_ice_source(&actor.source_id).is_some()
-                    && frame.snow_ground==Some(true)
-                    && crate::tile_at_visual_point(&frame,actor_ground_point(&frame,actor)+Vec2::Y*0.01)
-                        .is_some_and(|p|frame.tiles.iter().any(|t|t.column==p.x&&t.row==p.y
-                            && t.source.tileset_id.as_ref()=="mn_live_ice"))
-                {
-                    crystal_render_api::northstar_cast::team_ice_slip(&actor.source_id,
-                        (time.elapsed_secs()*10.) as u64,(instance.idle_offset*100.) as u64)
-                } else {None};
                 let action = person.trainer_pose.and_then(|pose| pose.town);
                 let grip = crew.as_deref().and_then(|crew| crew.grip(actor.id));
                 let resample = sample.is_none()
-                    || prior_slip != person.ice_slip
                     || sample != instance.last_idle_sample
                     || grip != person.grip
                     || action.is_some() != instance.carried.is_some();

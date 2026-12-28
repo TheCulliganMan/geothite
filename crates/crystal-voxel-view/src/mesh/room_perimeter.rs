@@ -364,7 +364,7 @@ fn cargo_template(
     panel([1.1,14.9,29.25,30.0,-0.55,-0.24],cyan);
     panel([1.1,14.9,29.02,29.2,-0.70,-0.20],deep);
     for x in [2.2,13.8] { for y in [4.2,20.8] {
-        panel([x-.35,x+.35,y-.35,y+.35,-0.45,-0.12],edge);
+        panel([x-0.35,x+0.35,y-0.35,y+0.35,-0.45,-0.12],edge);
     }}
     out.solid.uvs.fill(crate::scenery_finish::ATLAS_PAINT_UV);
     Some(row)

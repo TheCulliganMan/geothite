@@ -15,7 +15,7 @@ use crystal_core::map::ObjectEvent;
 use crystal_core::world::collision::{permissions, sample_collision};
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::session::OverworldSession;
-use crystal_render_api::northstar_cast::{Facing, Gesture, Outerwear, IceSlip, team_ice_slip};
+use crystal_render_api::northstar_cast::{Facing, Gesture, Outerwear};
 
 use super::{
     BevyRuntimeShell, RenderedViewport, VisibleObjectSprite, northstar_field, northstar_opening,
@@ -36,7 +36,6 @@ pub(super) struct Scene<'a> {
 enum Layer {
     Person(Outerwear, Gesture, street::Prop, bool, bool),
     Creature(creatures::Accent),
-    IceSlip(IceSlip),
 }
 
 #[derive(Default)]
@@ -238,22 +237,6 @@ impl Presentation<'_, '_> {
         source
     }
 
-    /// A brief, in-place loss of balance, only on the exact native seasonal
-    /// slip surface. Never touch collision, authored walk timing or dialogue.
-    pub(super) fn ice_grunt_image<'a>(&'a mut self,scene:&Scene<'_>,actor:&'a VisibleObjectSprite,source:&'a Handle<Image>,moving:bool)->&'a Handle<Image> {
-        if moving { return source; }
-        let Some(design)=actor.field_design else{return source;};
-        let Some(tick)=scene.idle_tick else{return source;};
-        let Some(slip)=team_ice_slip(design.source,tick,actor.object_index as u64) else{return source;};
-        if !scene.world.zip(scene.objects.get(actor.object_index)).is_some_and(|(world,object)| {
-            actor_on_natural_ice(world,actor.object_index,object)
-        }) {return source;}
-        let ink=|v:u32| {let [_,r,g,b]=v.to_be_bytes();[r,g,b,255]};
-        self.detail(source,Layer::IceSlip(slip),|pixels| {
-            paint_ice_slip(pixels,slip,ink(design.top),ink(design.trim));
-        })
-    }
-
     // The current map owns a few small immutable variants. Reuse them for
     // all actors wearing the same outfit and for both passes of a gesture.
     fn detail<'a>(
@@ -277,104 +260,6 @@ impl Presentation<'_, '_> {
                 };
                 paint(bytes.as_chunks_mut::<4>().0);
                 entry.insert(images.add(image))
-            }
-        }
-    }
-}
-
-// Match the player's native natural-ice permission without invoking player
-// controls: no summer, fishing opening, locked lake, or dungeon slide.
-fn actor_on_natural_ice(world:&OverworldSession,index:usize,object:&ObjectEvent)->bool {
-    use crystal_core::northstar::winter_water as winter;
-    let Ok(tile)=world.object_runtime_tile_checked(index,object) else{return false;};
-    world.map.seasonal_water.frozen()
-        && crystal_core::world::collision::sample_raw_collision(&world.map,&world.tileset,tile)
-            .is_some_and(|s|winter::seasonal_raw_at(&world.map.name,tile,s.permission))
-        && sample_collision(&world.map,&world.tileset,tile).is_some_and(|s|s.permission==permissions::FLOOR)
-}
-
-// Repaint only this real 16x16 sprite: tilt head and shoulder one pixel,
-// flail arms to the sides, and lift the opposite shoe; the other foot is
-// still visibly planted at the native bottom edge. No new location is used.
-fn paint_ice_slip(p:&mut [[u8;4]],pose:IceSlip,coat:[u8;4],trim:[u8;4]) {
-    if p.len()!=256{return;}
-    let lean=if pose==IceSlip::FlailRight{1isize}else{-1};
-    let old=p.to_vec();
-    for y in 0..12 {
-        let dx=if y<8{lean}else if y<10{lean}else{0};
-        for x in 0..16 {
-            p[y*16+x]=x.checked_add_signed(-dx).filter(|&a|a<16).map_or([0;4],|a|old[y*16+a]);
-        }
-    }
-    let ink=[0x20,0x1c,0x24,255];
-    let glove=[0x30,0x2d,0x32,255];
-    let arms=if pose==IceSlip::Recover {[(2,9),(13,9)]}
-        else if lean<0 {[(1,7),(14,9)]}
-        else {[(1,9),(14,7)]};
-    // Interpolate the full sleeve from the body, not isolated hand stamps.
-    // Pick the shoulder from a guaranteed occupied core row of this sprite.
-    for (side,(ex,ey)) in arms.into_iter().enumerate() {
-        let sx=if side==0{6usize}else{9usize};
-        let sy=11usize;
-        let dx=ex as isize-sx as isize;
-        let dy=ey as isize-sy as isize;
-        let steps=dx.unsigned_abs().max(dy.unsigned_abs()).max(1);
-        for k in 0..=steps {
-            let x=(sx as isize+(dx*k as isize)/steps as isize) as usize;
-            let y=(sy as isize+(dy*k as isize)/steps as isize) as usize;
-            let hand=k+1>=steps;
-            for v in y..=(y+1).min(15) {p[v*16+x]=ink;}
-            if x+1<16 {
-                p[y*16+x+1]=if hand{glove}else{coat};
-                p[(y+1)*16+x+1]=if hand{glove}else{trim};
-            }
-        }
-    }
-    if pose!=IceSlip::Recover {
-        let (start,end)=if lean<0{(9,15)}else{(1,8)};
-        // A side view can have just one visible sole. Keep it in place; only
-        // raise the distant shoe when a second contact really exists.
-        if (0..16).any(|x|!(start..end).contains(&x)&&old[15*16+x][3]!=0) {
-            for x in start..end {
-                p[13*16+x]=old[14*16+x];
-                p[14*16+x]=old[15*16+x];
-                p[15*16+x]=[0;4];
-            }
-        }
-    }
-
-}
-
-#[cfg(test)]
-#[test]
-fn ice_grunt_flail_keeps_one_contact_and_stays_in_sprite() {
-    use std::collections::HashSet;
-    use crystal_render_api::northstar_cast::find;
-    for name in ["mn_portrait_ice_agent","mn_portrait_ice_operative","mn_portrait_ice_enforcer",
-        "mn_ice_dax","mn_ice_tova","mn_ice_bell"] {
-        let d=find(name).unwrap();
-        let ink=|v:u32| {let [_,r,g,b]=v.to_be_bytes();[r,g,b,255]};
-        for frame in &d.walking_sheet(None)[..3] {
-            let base:[[u8;4];256]=frame.as_chunks::<4>().0.try_into().unwrap();
-            for stage in [IceSlip::FlailLeft,IceSlip::FlailRight,IceSlip::Recover] {
-                let mut p=base;
-                paint_ice_slip(&mut p,stage,ink(d.top),ink(d.trim));
-                assert_ne!(p,base);
-                assert!(p[15*16..].iter().zip(&base[15*16..]).any(|(a,b)|a[3]!=0&&a==b),
-                    "{name}: genuine foot must stay on its original baseline");
-                let occupied:HashSet<_>=(0usize..256).filter(|&k|p[k][3]!=0).collect();
-                let mut pending=vec![*occupied.iter().next().unwrap()];
-                let mut visited=HashSet::new();
-                while let Some(k)=pending.pop() {
-                    if !visited.insert(k){continue;}
-                    for dy in -1isize..=1 {for dx in -1isize..=1 {
-                        let Some(x)=(k%16).checked_add_signed(dx).filter(|&x|x<16) else{continue;};
-                        let Some(y)=(k/16).checked_add_signed(dy).filter(|&y|y<16) else{continue;};
-                        let n=y*16+x;
-                        if occupied.contains(&n)&&!visited.contains(&n){pending.push(n);}
-                    }}
-                }
-                assert_eq!(visited,occupied,"{name}: sleeve detached during flail");
             }
         }
     }

@@ -401,7 +401,6 @@ pub(crate) struct Person {
     pub run_blend: f32,
     /// Optional field gestures or a battle command, sampled on the same skin.
     pub trainer_pose: Option<TrainerPose>,
-    pub(crate) ice_slip: Option<crystal_render_api::northstar_cast::IceSlip>,
     pub(crate) grip: Option<crate::rescue_line::Grip>,
     locomotion: crate::human_locomotion::HumanLocomotion,
     idle_motion: crate::human_idle::HumanIdle,
@@ -1013,7 +1012,6 @@ impl PeopleGpu {
             arm_skin,
             run_blend: 0.0,
             trainer_pose: None,
-            ice_slip: None,
             grip: None,
             locomotion,
             idle_motion,
@@ -1333,12 +1331,6 @@ impl Person {
                     Quat::from_euler(EulerRot::YXZ, yaw, tilt, roll),
                 );
             }
-        }
-        if let Some(slip)=self.ice_slip
-            && self.grip.is_none() && weight==0. && sitting==0.
-            && self.hop_step.is_none() && !self.bicycle && !self.surfing
-        {
-            self.idle_motion.ice_stumble(&self.rig,&mut self.posed,slip);
         }
         if let Some(grip) = self.grip {
             grip.pose(&self.rig, &mut self.posed, &self.wrist_nodes);

@@ -656,11 +656,6 @@ fn sync_visible_object_sprites(
                 FieldPose::First => frames.walking.as_ref().unwrap_or(&frames.standing),
                 FieldPose::Second => second,
             };
-            let moving = pose != FieldPose::Rest || frames.object_identifier.as_ref().is_some_and(|id| {
-                runtime_shell.object_walk_from.contains_key(id)
-                    || runtime_shell.trainer_walk_from.as_ref().is_some_and(|(walking,_)|walking==id)
-            });
-            let next = life.ice_grunt_image(&scene,frames,next,moving);
             if sprite.flip_x {
                 // Its facing is already baked into the selected directional texture.
                 sprite.flip_x = false;

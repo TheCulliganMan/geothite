@@ -11,6 +11,13 @@
 mod battle;
 mod battle_location;
 pub mod glacier_line;
+// These pure native source receipts are also compiled by the simulation's
+// northstar module. Import the same guarded definitions for optional renderers;
+// no presentation dependency on the core simulation and no duplicate recipes.
+#[path = "../../crystal-core/src/northstar/harbor_props.rs"]
+pub mod harbor_props;
+#[path = "../../crystal-core/src/northstar/winter_scenery.rs"]
+pub mod winter_scenery;
 pub mod route20_islands;
 pub mod fair_surface;
 pub mod minnesota_places;
