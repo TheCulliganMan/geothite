@@ -1,0 +1,56 @@
+{
+  "pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "map": "MnStateFairgrounds",
+  "bank": "mn_state_fair_native",
+  "map_metatile_origin": [
+    5,
+    7
+  ],
+  "source_pixel_origin": [
+    160,
+    224
+  ],
+  "source_cell_dimensions": [
+    28,
+    8
+  ],
+  "source_course_hex": [
+    [
+      "8e",
+      "8f",
+      "90",
+      "91",
+      "92",
+      "8f",
+      "93"
+    ],
+    [
+      "94",
+      "95",
+      "95",
+      "95",
+      "95",
+      "96",
+      "97"
+    ]
+  ],
+  "collision": {
+    "WALL": 55,
+    "DOOR": 1,
+    "concourse_11_18": "FLOOR"
+  },
+  "entrance": {
+    "index": 1,
+    "x": 11,
+    "y": 17,
+    "target_map_constant": "MN_FAIR_GRANDSTAND",
+    "target_map": "MN_FAIR_GRANDSTAND",
+    "target_warp_id": 3
+  },
+  "actual_baseline_source": "bce64515cc01ee5de87a5fa5d03cc6a031880079",
+  "actual_baseline_pair": [
+    "review-fair-grandstand-exterior/fair-grandstand-exterior-2d.png",
+    "review-fair-grandstand-exterior/fair-grandstand-exterior-2.5d.png"
+  ],
+  "test_scope": "production source module compiled with geometry recording stubs; native render pending"
+}
