@@ -268,10 +268,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             Rail,
             "WHO WAS ON THE LIFT?",
             [
+                "ROUTE 4 W TO MINNEAPOLIS.",
                 "ROUTE 5 N TO ST. CLOUD.",
                 "SERA MEETS YOU ON ENTRY.",
-                "ALREADY HERE? FIND HER",
-                "WEST OF THE STATION.",
+                "OR WEST OF THE STATION.",
             ],
         );
     }

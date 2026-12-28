@@ -2892,6 +2892,8 @@ mod tests {
         let page = field_notes(&flags, &badges, &pack);
         native(&page);
         assert_eq!(page.heading, "WHO WAS ON THE LIFT?");
+        assert_eq!(page.body[0], "ROUTE 4 W TO MINNEAPOLIS.");
+        assert_eq!(page.body[1], "ROUTE 5 N TO ST. CLOUD.");
         assert!(page.body.join(" ").contains("SERA MEETS YOU ON ENTRY."));
         assert!(page.body.join(" ").contains("WEST OF THE STATION."));
         // The mandatory town approach grants the worker receipt and sends
