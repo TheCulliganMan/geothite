@@ -2794,6 +2794,7 @@ pub const ICE_CREW: &[Design] = &[
 pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
     ICE_CREW,
     CIVILIAN_WARDROBES,
+    super::CROWD_WARDROBES,
     &[ADENA],
     NEIGHBOR_LOOKS,
     &POST_CITY,
