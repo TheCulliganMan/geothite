@@ -73,9 +73,19 @@ def muzzle(s,adult):
  w=34 if adult else 27
  # Rounded head becomes heavier brow in adult. Forehead and tapered gill
  # shoulder meet the native blinking eyes; short trout mouth, not spear pike.
- rows=[(22,49,0,0),(27,52,w*.70,19),(39,52,w*.85,22),(50,49,w*.71,17),(59,44,w*.52,11),(65,42,0,0)]
+ rows=[(22,49,0,0),(27,52,w*.70,19),(39,52,w*.85 if adult else 25.9,22),(50,49,w*.71 if adult else 25.0,17),(59,44,w*.52,11),(65 if adult else 68.43859,42,0,0)]
  def sample(t,a):
-  z,y,wx,hy=interp(rows,t);u,f=math.sin(a),math.cos(a);return (wx*u,y+hy*f,z),trout_pigment(s,t,a,True)
+  z,y,wx,hy=interp(rows,t);u,f=math.sin(a),math.cos(a);yy=y+hy*f
+  if not adult:
+   # The juvenile's skull flares smoothly to the natural lateral orbit
+   # and tapers into a short trout nose. A real shallow concave socket
+   # follows the side surface; its ink-dark rim surrounds the native optics.
+   orbit=max(0,1-((z-48)/8)**2-((yy-50)/8)**2)*abs(u)**3
+   x=wx*u-1.25*math.copysign(orbit,u)
+   w,l,d=trout_pigment(s,t,a,True)[:3]
+   black=.55*orbit
+   return (x,yy,z),mix(w*(1-black),l*(1-black),d*(1-black))
+  return (wx*u,yy,z),trout_pigment(s,t,a,True)
  surface(s,'short trout muzzle and brow','head',36,40,sample)
 
 def tail(s):
