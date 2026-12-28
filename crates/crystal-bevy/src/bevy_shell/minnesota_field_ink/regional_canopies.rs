@@ -37,6 +37,71 @@ fn cedar_native(tiles: &[BattleTransitionTile]) -> bool {
         })
     })
 }
+// Exact d4 native installed Bemidji tree donors. Preserve all collision
+// and inspect the raw authored source, including the legacy and packed
+// Northwoods tree families, before any clear-season stand replacement.
+const BEMIDJI_RECIPE: [u8; 16] = [
+    0xe3, 0xe4, 0xe3, 0xe4, 0xe5, 0xe6, 0xe5, 0xe6, 0xe5, 0xe6, 0xe5, 0xe6, 0xe7, 0xe8, 0xe7, 0xe8,
+];
+const BEMIDJI_SOURCE: [&[u8; 64]; 6] = [
+    b"2121211312321231212131311112132221233323123132331133333311322333",
+    b"3121211123321212232131213332121133333121333333323333332133333311",
+    b"2323222313332233213223321323333332233333332332331332223332233222",
+    b"3333333133333332333333113333333133333333333333333333333133333333",
+    b"3333333313333333213333331123332312222322122232212122233212112223",
+    b"3333333333333332333333113333321232322221322322213333221122221112",
+];
+const NORTHWOODS_SOURCE: [&[u8; 64]; 16] = [
+    b"2223223232322332232332232332322323223223331123322112232233232222",
+    b"3212221233233322223322322321333231112332322112332333112222223322",
+    b"2123232211122232212212332221122322332233332233222331223221221233",
+    b"2223121122311112231112113112211233212333223321222311212131122122",
+    b"1122123233223322123323221122232222121223112222333223223213323322",
+    b"2223112222332221222233112223111222311211231221222331223322233112",
+    b"2222222233222222113222221213222232123222112332221222322212212322",
+    b"2222222222222222222222232222223122222311222223322222231122223112",
+    b"2322322323222332232223222333122323211123331122232112233233232222",
+    b"3233223232222232223322322311333231121132312112332233112222223322",
+    b"1222122313322332223322322223322221222322112222323311222322332333",
+    b"3122211233122311223321332231121123112111311112223122112233122333",
+    b"1211232211122232233112322223223322323322122232221122232221121223",
+    b"2231121123111122331221122232333122223112222311122231121123111122",
+    b"3222222213222222113222221223222221123222223322222323222222233222",
+    b"2222222322222231222223112222311122231112222332112222231222231111",
+];
+fn exact_tree_run(tiles: &[BattleTransitionTile], first: usize, source: &[&[u8; 64]]) -> bool {
+    source.iter().enumerate().all(|(i, s)| {
+        tiles
+            .get(first + i)
+            .is_some_and(|t| t.indices.iter().zip(s.iter()).all(|(&a, &b)| a == b - b'0'))
+    })
+}
+fn bemidji_tree(bank: &str, g: u8) -> bool {
+    match bank {
+        "mn_winter_bemidji" => matches!(g, 0xe3..=0xe8),
+        "mn_winter_bemidji_northwoods" => matches!(g,0x66..=0x6b|0xe4..=0xe9|0xef..=0xfe),
+        _ => false,
+    }
+}
+fn bemidji_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
+    match bank {
+        "mn_winter_bemidji" => name == "MnBemidji" && exact_tree_run(tiles, 0xe3, &BEMIDJI_SOURCE),
+        "mn_winter_bemidji_northwoods" => {
+            name == "MnBemidjiNorthwoods"
+                && exact_tree_run(tiles, 0x66, &CEDAR_SOURCE)
+                && exact_tree_run(tiles, 0xe4, &BEMIDJI_SOURCE)
+                && exact_tree_run(tiles, 0xef, &NORTHWOODS_SOURCE)
+        }
+        _ => true,
+    }
+}
+fn stand_for(name: &str, env: &str) -> Stand {
+    if matches!(name, "MnBemidji" | "MnBemidjiNorthwoods") {
+        Stand::Boreal
+    } else {
+        Stand::for_map(name, env)
+    }
+}
 fn supported(bank: &str) -> bool {
     matches!(
         bank,
@@ -63,6 +128,7 @@ fn supported(bank: &str) -> bool {
             | "mn_winter_north_shore"
             | "mn_river_park"
             | "mn_winter_bemidji_northwoods"
+            | "mn_winter_bemidji"
             | "mn_winter_iron_range"
             | "mn_winter_gunflint"
             | "mn_outdoor_winter_stairs"
@@ -126,6 +192,8 @@ fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
         return false;
     }
     (bank == "mn_mothlight_exterior" && g == CEDAR_RECIPE)
+        || (bank == "mn_winter_bemidji" && g == BEMIDJI_RECIPE)
+        || (bank == "mn_winter_bemidji_northwoods" && g.iter().all(|&v| bemidji_tree(bank, v)))
         || g == LEGACY
         || g == MODERN
         || matches!(
@@ -146,22 +214,24 @@ fn crown_quadrant(bank: &str, role: &str, g: [u8; 4]) -> bool {
     if role != "WALL" || !supported(bank) {
         return false;
     }
-    matches!(
-        g,
-        [0x1e, 0x1f, 0x2e, 0x2f]
-            | [0x2e, 0x2f, 0x3e, 0x3f]
-            | [0x1e, 0x1f, 0x13, 0x15]
-            | [0x13, 0x15, 0x3e, 0x3f]
-    ) || matches!(
-        bank,
-        "johto"
-            | "mn_headwaters"
-            | "mn_outdoor_headwaters_stairs"
-            | "mn_north_shore"
-            | "mn_boundary_safari"
-            | "mn_r18_shore"
-            | "mn_river_park"
-    ) && g.iter().all(|v| matches!(v, 0xf0..=0xfe))
+    (bank == "mn_winter_bemidji_northwoods" && g.iter().all(|&v| bemidji_tree(bank, v)))
+        || matches!(
+            g,
+            [0x1e, 0x1f, 0x2e, 0x2f]
+                | [0x2e, 0x2f, 0x3e, 0x3f]
+                | [0x1e, 0x1f, 0x13, 0x15]
+                | [0x13, 0x15, 0x3e, 0x3f]
+        )
+        || matches!(
+            bank,
+            "johto"
+                | "mn_headwaters"
+                | "mn_outdoor_headwaters_stairs"
+                | "mn_north_shore"
+                | "mn_boundary_safari"
+                | "mn_r18_shore"
+                | "mn_river_park"
+        ) && g.iter().all(|v| matches!(v, 0xf0..=0xfe))
 }
 fn family(name: &str) -> &str {
     let tail = name.get(name.len().saturating_sub(6)..).unwrap_or("");
@@ -205,6 +275,7 @@ impl<'a> Art<'a> {
             || !name.starts_with("Mn")
             || !matches!(env, "TOWN" | "ROUTE" | "FOREST")
             || !supported(bank)
+            || !bemidji_native(name, bank, native)
             || (bank == "mn_mothlight_exterior"
                 && (name != "MnMaraisCedarApproach" || !cedar_native(native)))
         {
@@ -280,7 +351,7 @@ impl<'a> Art<'a> {
             salt: salt(name),
             joins,
             ground,
-            stand: Stand::for_map(name, env),
+            stand: stand_for(name, env),
             light,
         })
     }
@@ -337,7 +408,7 @@ impl<'a> Art<'a> {
 }
 #[cfg(test)]
 pub(super) fn proof_palette(map: &str, env: &str, time: &str) -> Option<[[u8; 3]; 4]> {
-    Some(Light::for_time(time)?.illuminate(Stand::for_map(map, env).inks()))
+    Some(Light::for_time(time)?.illuminate(stand_for(map, env).inks()))
 }
 #[cfg(test)]
 pub(super) fn proof_source(bank: &str, roles: &[String], layout: &[u8]) -> bool {
@@ -368,6 +439,22 @@ mod tests {
         assert!(!private_quad("johto", "WALL", g, &surfaces));
         let wall = vec!["WALL".to_owned(); 4];
         assert!(recipe("mn_mothlight_exterior", &wall, &CEDAR_RECIPE));
+        assert!(recipe("mn_winter_bemidji", &wall, &BEMIDJI_RECIPE));
+        assert!(crown_quadrant(
+            "mn_winter_bemidji_northwoods",
+            "WALL",
+            [0x66, 0x67, 0x68, 0x69]
+        ));
+        assert!(!crown_quadrant(
+            "mn_winter_bemidji_northwoods",
+            "WALL",
+            [0xe3, 0xe4, 0xe6, 0xe7]
+        ));
+        assert!(!crown_quadrant(
+            "mn_winter_bemidji_northwoods",
+            "HEADBUTT_TREE",
+            [0x66, 0x67, 0x68, 0x69]
+        ));
         assert!(!recipe("johto", &wall, &CEDAR_RECIPE));
         assert!(!recipe(
             "mn_mothlight_exterior",

@@ -38,6 +38,8 @@ fn ids(map: &str, bank: &str) -> &'static [u16] {
         ("MnR17", "mn_winter_border_pines_south") => &[0x01],
         ("MnR20", "mn_tamarack_thaw") => &[0x87],
         ("MnR20", "mn_winter_tamarack") => &[0x02],
+        _ if map == "MnBemidji" && bank == "mn_winter_bemidji" => &[0x02],
+        _ if map == "MnBemidjiNorthwoods" && bank == "mn_winter_bemidji_northwoods" => &[0x02],
         _ if map == "MnRainyRiverIcefields" && bank == "mn_winter_outdoor" => &[0x3c],
         _ if map == "MnElyShorePass" && bank == "mn_winter_north_shore" => &[0x83],
         _ => &[],
@@ -119,16 +121,22 @@ impl<'a> Art<'a> {
         ground: Ground,
     ) -> Option<Self> {
         if ground != Ground::Green
-            || !matches!(
+            || !(matches!(
                 source.map.attributes.environment.as_deref(),
                 Some("ROUTE" | "FOREST")
-            )
+            ) || (source.map.map_name == "MnBemidji"
+                && source.map.attributes.environment.as_deref() == Some("TOWN")))
         {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let ids = ids(&source.map.map_name, &source.tileset.tileset_id);
-        if ids.is_empty() {
+        if ids.is_empty()
+            || (matches!(
+                source.map.map_name.as_str(),
+                "MnBemidji" | "MnBemidjiNorthwoods"
+            ) && !authentic_lawn(source_tiles))
+        {
             return None;
         }
         let approved = ids

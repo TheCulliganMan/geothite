@@ -2445,7 +2445,7 @@ fn private_meadow_native_new_floor_and_mixed_verges_in_four_climates() -> Result
     let (root,runtime)=badge_trails::load();
     let (green,snow)=preview_dates()?;
     let meadow=[0xe0,0xe1,0xe0,0xe0,0xe1,0xe0,0xe1,0xe1,0xe0,0xe1,0xe1,0xe1,0xe2,0xe1,0xe1,0xe0];
-    for (name,full) in [("MnR20C00R00",true),("MnRainyRiverIcefields",true),("MnR09C00R00",false),("MnR12C00R00",false),("MnR17C00R00",false)] {
+    for (name,full) in [("MnR20C00R00",true),("MnRainyRiverIcefields",true),("MnR09C00R00",false),("MnR12C00R00",false),("MnR17C00R00",false),("MnBemidji",true),("MnBemidjiNorthwoods",false)] {
         let m=&runtime.data().maps[name];
         let original=m.blocks.clone();
         let w=usize::from(m.attributes.width);
@@ -2645,7 +2645,7 @@ fn regional_meadow_native_lawn_variation_preserves_all_four_climates() -> Result
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn regional_canopies_native_species_and_layering_in_four_climates() -> Result<()> {
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
-    for name in ["MnR11C00R02","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00","MnBoundaryWaters","MnMaraisCedarApproach"] {
+    for name in ["MnR11C00R02","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00","MnBoundaryWaters","MnMaraisCedarApproach","MnBemidji","MnBemidjiNorthwoods"] {
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("native outdoor canopy environment")?;
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native canopy layout")?;
