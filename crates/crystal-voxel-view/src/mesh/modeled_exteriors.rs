@@ -1816,7 +1816,14 @@ pub(super) fn append_tree_with_groves(
         let fence = crate::park::hoop_fence_local(&cells[p.row * g.width + p.column].source)
             .expect("complete park fence drawing")
             .0;
-        park_hoop_fence::append(&mut mesh.solid, bounds(g, rect), g.tile_height, fence);
+        let coordinates=[map_origin[0]+p.column as i32,map_origin[1]+p.row as i32];
+        let native=&cells[p.row*g.width+p.column].source;
+        if park_hoop_fence::native_rose_hoop(map,coordinates,native) {
+            let winter=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|q|q as f32+1.))>=0.5;
+            park_hoop_fence::append_native_rose_hoop(&mut mesh.solid,bounds(g,rect),g.tile_height,winter);
+        }else{
+            park_hoop_fence::append(&mut mesh.solid, bounds(g, rect), g.tile_height, fence);
+        }
         mark_authored_rect(mesh, g, rect, "world-exterior/park_hoop_fence");
         return true;
     }
