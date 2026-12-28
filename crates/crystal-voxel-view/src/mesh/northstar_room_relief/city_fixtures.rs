@@ -14,6 +14,8 @@ mod river_cabin;
 mod mille_observatory;
 #[path="brainerd_lockworks.rs"]
 mod brainerd_lockworks;
+#[path="ely_portage.rs"]
+mod ely_portage;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -60,6 +62,11 @@ pub(super) enum Kind {
     BrainerdRelayBench,
     BrainerdRelayCabinet,
     BrainerdParts,
+    ElyCharts,
+    ElyTools,
+    ElyHarness,
+    ElyPacks,
+    ElyCounter,
 }
 
 #[derive(Clone, Copy)]
@@ -154,6 +161,13 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(BrainerdRelayCabinet,[12,6,2,2],b'D',[8,5]),
         f(BrainerdParts,[12,8,2,2],b'D',[8,5]),
     ];
+    const ELY:&[Fixture]=&[
+        f(ElyCharts,[2,2,4,2],b'D',[8,5]),
+        f(ElyTools,[10,2,4,2],b'D',[8,5]),
+        f(ElyHarness,[2,6,4,2],b'D',[8,5]),
+        f(ElyPacks,[12,6,2,2],b'D',[8,5]),
+        f(ElyCounter,[12,8,2,2],b'D',[8,5]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -166,6 +180,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnGrandRapidsRiverCabin" => RIVER,
         "MnWcnMilleLacsObservatory" => MILLE,
         "MnWcnBrainerdLockworks" => LOCKWORKS,
+        "MnWcnElyPortageWorkshop" => ELY,
         _ => &[],
     }
 }
@@ -196,6 +211,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             mille_observatory::floor(k);
         } else if plans()[k.plot.plan].map=="MnWcnBrainerdLockworks" {
             brainerd_lockworks::floor(k);
+        } else if plans()[k.plot.plan].map=="MnWcnElyPortageWorkshop" {
+            ely_portage::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -218,7 +235,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -251,7 +268,19 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 344);
+        assert_eq!(count, 376);
+        let ely=plans().iter().find(|p|p.map=="MnWcnElyPortageWorkshop").unwrap();
+        assert_eq!((ely.width,ely.height),(16,12));
+        let ely_groups=fixtures(&ely.map);
+        assert_eq!(ely_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),32);
+        for z in 2..10 {for x in 2..14 {
+            let intended=(((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&z)) ||
+                ((2..=5).contains(&x)&&(6..=7).contains(&z)) ||
+                ((12..=13).contains(&x)&&(6..=9).contains(&z));
+            assert_eq!(ely_groups.iter().filter(|f|owns(f,x,z,ely.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(ely.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(ely.role(8,5),b'.');
         let lockworks=plans().iter().find(|p|p.map=="MnWcnBrainerdLockworks").unwrap();
         assert_eq!((lockworks.width,lockworks.height),(16,12));
         let lockworks_groups=fixtures(&lockworks.map);
