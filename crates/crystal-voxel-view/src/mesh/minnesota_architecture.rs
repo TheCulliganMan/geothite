@@ -56,6 +56,7 @@ mod mankato_bakery;
 mod mankato_river_house;
 mod mankato_weaver;
 mod mankato_seed;
+mod mankato_vault_snow_art;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
