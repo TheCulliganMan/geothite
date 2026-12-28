@@ -764,14 +764,14 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthShowNeedCraft",
             &[
-                "Ask the learner in the FAIR CRAFT HOUSE for a soft neck ribbon. TOTLIT won't tolerate a stiff one.",
+                "Stay in ST PAUL. The FAIR CRAFT HOUSE is northeast of this barn, before GATE 5. Ask the learner for a soft neck ribbon. TOTLIT won't tolerate a stiff one.",
             ],
         )?;
         say(
             m,
             "MnSouthShowNeedTip",
             &[
-                "Ask the crop grower in the FAIR AGRICULTURE HALL how they introduce nervous partners to the judges.",
+                "The FAIR AGRICULTURE HALL is north of this barn, on the avenue east of UNION DEPOT. Ask the crop grower how they introduce nervous partners to the judges.",
             ],
         )?;
         say(
@@ -785,7 +785,7 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthShowAfterReady",
             &[
-                "JUNE and TOTLIT are ready for the exhibition! Visit the first exhibitor in the FAIR EXHIBITION HALL to hear how it went.",
+                "JUNE and TOTLIT are ready! The FAIR EXHIBITION HALL is west of this barn, in ST PAUL. Visit the first exhibitor to hear how it went.",
             ],
         )?;
         text(
@@ -793,7 +793,7 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             "MnSouthShowReadyText",
             &[
                 "You brought the ribbon, asked how to welcome a nervous partner, and practiced with JUNE. She's smiling now.",
-                "I'll walk them to the FAIR EXHIBITION HALL. Ask the first exhibitor there for the result.",
+                "I'll walk them west to the FAIR EXHIBITION HALL here in ST PAUL. Ask the first exhibitor for the result.",
             ],
         );
         put(
@@ -836,7 +836,7 @@ fn show(data: &mut GameDataSet) -> Result<()> {
                 "We won't make it show if it wants out. Could you help them prepare?",
             ],
             &[
-                "First visit the FAIR CRAFT HOUSE and FAIR AGRICULTURE HALL. A soft ribbon and advice from a grower will help.",
+                "All three halls are here in ST PAUL. You needn't enter GATE 5. First visit the FAIR CRAFT HOUSE northeast of this barn, then the FAIR AGRICULTURE HALL east of UNION DEPOT.",
                 "Then ask JUNE for her usual friendly match here, and report back.",
             ],
             &[
@@ -880,7 +880,7 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthShowExhibitWait",
             &[
-                "JUNE hasn't arrived yet. Visit her keeper in the FAIR BREEDER BARN. They'll help TOTLIT when it is ready.",
+                "JUNE hasn't arrived yet. Go east through ST PAUL to the FAIR BREEDER BARN. Her keeper will help TOTLIT when it is ready.",
             ],
         )?;
         say(

@@ -250,6 +250,41 @@ fn southern_monitor_witness_and_factory_cues_name_real_cross_river_destinations(
 }
 
 #[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; local native quest reminders"]
+fn southern_june_halls_are_inside_st_paul_not_the_ticketed_fairgrounds() {
+    let (root,r,design)=load();
+    let town=&r.data().maps["MnStPaul"];
+    for (point,target) in [
+        ((22,27),"MN_SPX_FAIR_BREEDER_BARN"),
+        ((25,19),"MN_SPX_FAIR_CRAFT_HOUSE"),
+        ((18,9),"MN_SPX_FAIR_AGRICULTURE_HALL"),
+        ((6,23),"MN_SPX_FAIR_EXHIBITION_HALL"),
+    ] {
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==point && w.target_map_constant==target),
+            "actual St Paul fair-district door {target}");
+    }
+    let (mut c,p)=checkpoint(&root,&r,&design,"MnStPaulFairBreederBarn","MN_SPX_FAIRBREEDERBARN_HOST",4,&[]);
+    interact(&mut c,&r,p);
+    choice(&mut c,true);
+    super::super::winona::cinematic_read(&mut c,"MnSouthShowKeeperStartText",
+        &["here in ST PAUL","needn't enter GATE 5","CRAFT HOUSE northeast","AGRICULTURE HALL east of UNION DEPOT"]);
+    assert!(event(&c,q::SHOW) && !event(&c,q::SHOW_RIBBON) && !event(&c,q::SHOW_TIP));
+    for (flags,label,expected) in [
+        (&[q::SHOW][..],"MnSouthShowNeedCraftText",&["Stay in ST PAUL","northeast of this barn","before GATE 5"][..]),
+        (&[q::SHOW,q::SHOW_RIBBON][..],"MnSouthShowNeedTipText",&["north of this barn","east of UNION DEPOT"][..]),
+        (&[q::SHOW,q::SHOW_RIBBON,q::SHOW_TIP,q::SHOW_BATTLE,q::SHOW_READY][..],
+            "MnSouthShowAfterReadyText",&["EXHIBITION HALL is west","in ST PAUL"][..]),
+    ] {
+        let (mut c,p)=checkpoint(&root,&r,&design,"MnStPaulFairBreederBarn","MN_SPX_FAIRBREEDERBARN_HOST",4,flags);
+        interact(&mut c,&r,p);
+        super::super::winona::cinematic_read(&mut c,label,expected);
+        for flag in [q::SHOW_RIBBON,q::SHOW_TIP,q::SHOW_BATTLE,q::SHOW_READY,q::SHOW_DONE] {
+            assert_eq!(event(&c,flag),flags.contains(&flag));
+        }
+    }
+}
+
+#[test]
 #[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
 fn southern_june_original_battle_and_show_receipt() {
     let (root, r, design) = load();
