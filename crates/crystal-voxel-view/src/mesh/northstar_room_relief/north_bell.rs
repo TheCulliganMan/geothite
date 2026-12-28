@@ -506,7 +506,7 @@ fn winch(k: &mut Kit<'_>) {
 }
 fn wheelhouse_glass(k: &mut Kit<'_>, portholes: bool) {
     let lo = 5.;
-    let hi = 27.;
+    let hi = if portholes {27.} else {32.};
     k.block([0., 16., 0., lo, 0.6, 3.0], STEEL);
     k.block([0., 16., lo, hi, 0.6, 2.0], DARK);
     if portholes {
@@ -541,7 +541,7 @@ fn wheelhouse_glass(k: &mut Kit<'_>, portholes: bool) {
         for i in 0..6 {
             let x = i as f32 * 16.0 / 6.0;
             let e = (i + 1) as f32 * 16.0 / 6.0;
-            k.block([x + 0.12, e - 0.12, lo + 0.8, hi - 1.1, 2.0, 2.15], GLASS);
+            k.block([x + 0.12, e - 0.12, lo + 0.8, hi - 1.1, 2.0, 2.15], [0.15,0.39,0.57]);
             k.block(
                 [x + 0.12, e - 0.12, lo + 0.8, lo + 5.0, 2.15, 2.23],
                 [0.31, 0.46, 0.53],
@@ -550,16 +550,16 @@ fn wheelhouse_glass(k: &mut Kit<'_>, portholes: bool) {
             // Native wheelhouse windows show the actual lift bridge and
             // Lake Superior horizon. Layer the distant view within the
             // glazing rather than blank flat teal or enlarged LCD pixels.
-            k.block([x+0.12,e-0.12,17.8,hi-1.1,2.15,2.20],[0.49,0.69,0.73]);
+            k.block([x+0.12,e-0.12,17.8,hi-1.1,2.15,2.20],[0.63,0.85,0.84]);
             let ridge=[(x+0.12,17.7),(x+0.55,18.2),(x+1.12,17.9),(x+1.8,18.5),(e-0.12,18.1)];
             for a in ridge.windows(2) {
                 let (p,h)=a[0];let (q,j)=a[1];
-                k.face([[p,15.8,2.24],[q,15.8,2.24],[q,j,2.24],[p,h,2.24]],[0.20,0.37,0.43]);
+                k.face([[p,15.8,2.24],[q,15.8,2.24],[q,j,2.24],[p,h,2.24]],[0.16,0.40,0.57]);
             }
             for j in 0..5 {
                 let xx=x+0.25+((j*17+i*11)%13) as f32*0.13;
                 let y=9.8+j as f32*1.23;
-                k.block([xx,(xx+0.22).min(e-0.16),y,y+0.075,2.24,2.26],[0.52,0.68,0.68]);
+                k.block([xx,(xx+0.22).min(e-0.16),y,y+0.075,2.24,2.26],[0.55,0.79,0.88]);
             }
             if i==2||i==3 {
                 let left=5.65;let right=10.35;
@@ -582,6 +582,17 @@ fn wheelhouse_glass(k: &mut Kit<'_>, portholes: bool) {
         }
     }
     k.block([0., 16., hi - 0.6, hi + 0.7, 0.3, 3.0], LIGHT);
+    if !portholes {
+        // A raised bridge canopy header and teak lower sill are present
+        // in the six-pane native wheelhouse. No roof over native walk tiles.
+        k.block([0.,16.,hi+0.7,hi+3.0,0.25,3.3],OAK);
+        k.block([0.,16.,hi+2.8,hi+3.25,0.2,3.6],BRASS);
+        k.block([0.,16.,lo-1.3,lo-0.4,0.35,3.5],OAK);
+        for i in 0..12{
+            let x=0.65+i as f32*1.34;
+            k.block([x,x+0.08,lo-0.95,lo-0.65,3.5,3.6],BRASS);
+        }
+    }
     k.block([0., 16., lo - 0.4, lo + 0.35, 0.3, 3.5], BRASS);
 }
 fn desk(k: &mut Kit<'_>, kind: u8) {
@@ -591,19 +602,26 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
         k.block([x, x + 1.3, 1., h - 1., 0.7, 15.3], OAK);
     }
     k.block([0.7, 15.3, h - 1., h, 0.6, 15.4], OAK);
-    k.block([0.4, 15.6, h, h + 0.5, 0.4, 15.6], BRASS);
+    // Dark teak edged instrument cabinets, not open pale office desks.
+    let teak=[0.26,0.13,0.070];
+    k.block([0.4,15.6,h,h+0.5,0.4,15.6],teak);
+    k.block([0.55,15.45,h+0.01,h+0.21,15.48,15.67],BRASS);
+    k.block([1.0,15.0,h+0.5,h+0.55,1.0,15.0],OAK);
+    k.block([0.9,15.1,1.0,h-0.9,13.0,14.4],teak);
+    for (a,b) in [(1.4,7.65),(8.35,14.6)]{
+        k.block([a,b,1.6,h-1.25,14.4,14.67],DARK);
+        k.block([a+0.18,b-0.18,1.9,h-1.55,14.67,14.87],OAK);
+        k.block([a+0.45,b-0.45,2.3,h-1.95,14.87,15.03],teak);
+        let x=(a+b)*0.5;
+        k.block([x-0.9,x+0.9,h-3.2,h-2.7,15.03,15.24],BRASS);
+        k.block([x-0.6,x+0.6,h-3.08,h-2.82,15.24,15.35],CREAM);
+    }
     if kind == 8 {
         // Joined helm and radar cabinet: actual wheel at x4/5 and radar x6/7.
         k.block([0.9, 7.3, 1., h - 1., 1., 8.4], OAK);
         k.block([8.0, 15.3, 1., h - 1., 1., 15.3], STEEL);
-        k.block([9., 14.3, h + 0.5, h + 7., 2.0, 9.0], DARK);
-        k.block([9.5, 13.8, h + 1.3, h + 6.4, 9.0, 9.2], [0.14, 0.57, 0.42]);
-        for x in [10.0, 11.2, 12.4] {
-            k.block([x, x + 0.05, h + 1.5, h + 6.1, 9.2, 9.22], STEEL);
-        }
-        for y in [h + 2., h + 3.5, h + 5.] {
-            k.block([9.7, 13.6, y, y + 0.06, 9.22, 9.24], LIGHT);
-        }
+        k.block([8.0,15.1,h+0.55,h+9.4,1.4,11.25],DARK);
+        k.block([8.4,14.7,h+0.95,h+8.95,11.25,11.49],STEEL);
         // True wheel with a closed circular section, cast bronze hub and
         // solid hardwood spokes/handles. Its lower rim is above the desk.
         // Width compensates the four-plot group scale to remain circular.
@@ -644,18 +662,30 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
             k.face([center,v(i,1.35,12.04),v(i+1,1.35,12.04),center],BRASS);
         }
         // A physical radar PPI ring with a bearing line and two controls.
-        let x=11.6;let y=h+3.9;
+        let x=10.6;let y=h+5.0;
         for i in 0..28 {
             let angle=|j:usize|j as f32*std::f32::consts::TAU/28.;
-            let p=|r:f32,j:usize,z:f32|[x+0.62*r*angle(j).cos(),y+2.15*r*angle(j).sin(),z];
-            k.face([p(0.86,i,9.31),p(1.,i,9.31),p(1.,i+1,9.31),p(0.86,i+1,9.31)],BRASS);
-            k.face([[x,y,9.30],p(0.86,i,9.30),p(0.86,i+1,9.30),[x,y,9.30]],[0.035,0.19,0.12]);
-            k.face([p(0.43,i,9.32),p(0.47,i,9.32),p(0.47,i+1,9.32),p(0.43,i+1,9.32)],[0.2,0.55,0.3]);
+            let p=|r:f32,j:usize,z:f32|[x+0.99*r*angle(j).cos(),y+3.6*r*angle(j).sin(),z];
+            k.face([p(0.86,i,11.72),p(1.,i,11.72),p(1.,i+1,11.72),p(0.86,i+1,11.72)],BRASS);
+            k.face([[x,y,11.70],p(0.86,i,11.70),p(0.86,i+1,11.70),[x,y,11.70]],[0.035,0.19,0.12]);
+            k.face([p(0.43,i,11.74),p(0.47,i,11.74),p(0.47,i+1,11.74),p(0.43,i+1,11.74)],[0.2,0.55,0.3]);
         }
-        k.face([[x,y,9.34],[x+0.03,y-0.04,9.34],[x+0.4,y+1.3,9.34],[x+0.33,y+1.36,9.34]],[0.55,0.88,0.44]);
+        k.face([[x,y,11.76],[x+0.03,y-0.04,11.76],[x+0.66,y+2.15,11.76],[x+0.59,y+2.21,11.76]],[0.55,0.88,0.44]);
+        // Original ivory dial above the two physical control knobs.
+        let c=[13.65,h+6.35];
+        let dial=|i:usize,r:f32,z:f32|{
+            let a=std::f32::consts::TAU*i as f32/32.;
+            [c[0]+0.68*r*a.cos(),c[1]+2.55*r*a.sin(),z]
+        };
+        for i in 0..32{
+            k.face([dial(i,0.86,11.73),dial(i,1.,11.73),dial(i+1,1.,11.73),dial(i+1,0.86,11.73)],BRASS);
+            k.face([[c[0],c[1],11.71],dial(i,0.86,11.71),dial(i+1,0.86,11.71),[c[0],c[1],11.71]],CREAM);
+            if i%4==0{k.face([dial(i,0.65,11.75),dial(i,0.82,11.75),dial(i+1,0.82,11.75),dial(i+1,0.65,11.75)],DARK);}
+        }
+        k.face([[c[0]-0.033,c[1],11.77],[c[0]+0.033,c[1],11.77],dial(5,0.65,11.77),dial(5,0.60,11.77)],RED);
         for x in [13.2,14.0]{
-            k.block([x-0.19,x+0.19,h+0.5,h+1.35,10.5,11.3],STEEL);
-            k.block([x-0.28,x+0.28,h+1.35,h+1.85,10.35,11.45],BRASS);
+            k.block([x-0.19,x+0.19,h+0.5,h+1.35,12.3,13.1],STEEL);
+            k.block([x-0.28,x+0.28,h+1.35,h+1.85,12.15,13.25],BRASS);
         }
     } else if kind == 9 {
         // Original paper chart resting on the chart table, not a full-table
@@ -991,17 +1021,27 @@ fn course(k: &mut Kit<'_>, role: u8, deck: bool) {
                 for z in [1.7,14.3] {k.block([inner0,inner1,2.3,2.75,z-0.25,z+0.25],BRASS);}
                 let at=k.plot.z;
                 if (left&&at==4)||(!left&&at==3) {
-                    let xx=if left {inner1+0.15}else{inner0-0.15};
-                    let r=if left {3.5}else{2.8};
-                    for i in 0..32{
-                        let p=|j:usize,r:f32| {
-                            let a=j as f32*std::f32::consts::TAU/32.;
-                            [xx,4.1+r*a.sin(),8.+r*a.cos()]
-                        };
-                        let mut face=[p(i,r-0.8),p(i,r),p(i+1,r),p(i+1,r-0.8)];
-                        if left{face.reverse();}
-                        k.face(face,if left {if i/4%2==0{RED_TRIM}else{CREAM}}else{LIGHT});
+                    let xx=if left {inner1+0.56}else{inner0-0.56};
+                    let r=if left {4.2}else{3.05};
+                    let cy=if left{5.65}else{5.0};
+                    // Curved physical safety ring, red and ivory segments
+                    // from the 2D left lifebuoy, instead of the tiny flat disc.
+                    let p=|i:usize,j:usize|{
+                        let a=i as f32*std::f32::consts::TAU/40.;
+                        let b=j as f32*std::f32::consts::TAU/8.;
+                        let tube=if left{0.78}else{0.53};
+                        let rr=r+tube*b.cos();
+                        [xx+tube*b.sin(),cy+rr*a.sin(),8.+rr*a.cos()]
+                    };
+                    for i in 0..40{
+                        for j in 0..8{
+                            let mut face=[p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1)];
+                            if left{face.reverse();}
+                            k.face(face,if left{if i/5%2==0{RED_TRIM}else{CREAM}}else{LIGHT});
+                        }
                     }
+                    let (a,b)=if left{(inner1,xx)}else{(xx,inner0)};
+                    k.block([a,b,cy-0.17,cy+0.17,7.7,8.3],DARK);
                 }
             } else {
                 k.block([0.,16.,0.,5.1,0.4,15.6],STEEL);
@@ -1570,4 +1610,29 @@ fn native_ship_weather_deck_materials_never_claim_an_anchor_or_change_the_ladder
         assert!(out.positions.iter().filter(|p|p[1]>0.2).all(|p|p[0]<2.0||p[0]>14.0));
         assert!(out.positions.iter().any(|p|p[1]==0.));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn bridge_safety_rings_and_console_are_source_specific_bounded_physical_relief() {
+    let plan=plans().iter().position(|p|p.map=="MnDuluthOreBridge").unwrap();
+    let g=GridGeometry{width:2,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let p=&plans()[plan];
+    for (x,z) in [(0,4),(11,3)]{
+        assert_eq!(p.cell(x,z).unwrap().1,b'u');
+        let plot=Plot{x,z,column:0,row:0,role:b'u',plan};
+        let mut mesh=TerrainMeshData::default();
+        course(&mut kit(&mut mesh,&g,&[&plot]),b'u',false);
+        let ring:Vec<_>=mesh.solid.positions.iter().filter(|p|p[1]>7.5).collect();
+        assert!(ring.len()>100);
+        assert!(ring.iter().all(|p|(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])));
+        assert!(ring.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max)-
+                ring.iter().map(|p|p[0]).fold(f32::INFINITY,f32::min)>0.8);
+    }
+    let pane=(0..24).map(|i|Plot{x:i%12,z:i/12,column:0,row:0,role:b'v',plan}).collect::<Vec<_>>();
+    assert!(pane.iter().all(|q|p.cell(q.x,q.z).unwrap().1==b'v'));
+    let mut mesh=TerrainMeshData::default();
+    let mut k=Kit{mesh:&mut mesh,grid:&g,plot:&pane[0],p:finish("north-bell"),origin:[0.,0.],scale:[12.,1.,2.]};
+    wheelhouse_glass(&mut k,false);
+    assert!(mesh.solid.positions.iter().any(|p|p[1]>35.));
 }
