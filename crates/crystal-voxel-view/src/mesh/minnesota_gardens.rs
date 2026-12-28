@@ -54,6 +54,22 @@ pub(super) fn perennial(
     planting::flowers::<6>(mesh, root, Vec3::splat(unit), angle, [color; 3]);
 }
 
+// c782 resident Rochester has 23 original complete modern $04 flower
+// plots. Each owns four source glyph03 blossoms on FLOOR. The classic
+// winter view already renders these perennial beds as dormant, never as
+// woodland winterberry fruit. Keep the separate avenue shrubs untouched.
+const ROCHESTER_FLOWERS:[[i32;2];23]=[
+    [12,4],[18,4],[10,6],[20,6],[4,8],[20,8],[32,8],[18,12],[32,12],[34,12],
+    [16,14],[18,14],[32,14],[4,16],[12,16],[8,20],[26,20],[32,20],[34,22],
+    [6,24],[6,26],[30,28],[34,28],
+];
+fn rochester_dormant_flower(map:&str,pos:IVec2,source:&crystal_render_api::VisualTileSource)->bool {
+    if map!="MnRochester"||source.tileset_id.as_ref()!="johto_modern"||source.metatile_id!=4||source.tile_index!=3
+        ||!matches!((source.subtile_column,source.subtile_row),(1,1)|(3,1)|(0,2)|(2,2)) {return false;}
+    let origin=pos-IVec2::new(i32::from(source.subtile_column),i32::from(source.subtile_row));
+    ROCHESTER_FLOWERS.iter().any(|&[x,y]|origin==IVec2::new(x*2,y*2))
+}
+
 /// Fit a native animated flower to its single source cell. Reuse this
 /// exact placement on the initial build and each animated-only refresh.
 pub(super) fn animated_flower(
@@ -102,7 +118,7 @@ pub(super) fn animated_flower(
         };
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        if prairie {
+        if prairie || rochester_dormant_flower(map,pos,source) {
             planting::dormant_prairie(mesh, root, scale, angle);
         } else {
             planting::winterberry(mesh, root, scale, angle);
@@ -576,6 +592,28 @@ mod tests {
         assert_eq!(built.footing_heights, [0., 0.]);
         assert!(built.animated_solid.colors.contains(&ROSE));
         assert_eq!(built.animated_solid.quad_count(), 66);
+    }
+
+    #[test]
+    fn actual_rochester_23_native_beds_keep_dormant_roots_without_berry_fruit() {
+        let mut count=0;
+        for [x,y] in ROCHESTER_FLOWERS {for (sx,sy) in [(1,1),(3,1),(0,2),(2,2)] {
+            let mut src=source_with_tile(4,sx,sy,3);src.tileset_id="johto_modern".into();
+            let pos=IVec2::new(x*2+i32::from(sx),y*2+i32::from(sy));
+            assert!(rochester_dormant_flower("MnRochester",pos,&src));
+            assert!(!rochester_dormant_flower("MnWinona",pos,&src));
+            let mut view=frame(1,1,vec![src]);view.map_id="MnRochester".into();view.grid_origin=pos;
+            let build=|v:&VisualWorldFrame|{let mut m=SurfaceMeshData::default();assert!(animated_flower(&mut m,v,&v.tiles[0],&GRID,3.));m};
+            view.snow_ground=Some(false);let clear=build(&view);
+            view.snow_ground=Some(true);let snow=build(&view);
+            assert!(clear.positions.len()>snow.positions.len());
+            assert!(snow.colors.iter().all(|c|c[0]<=0.71&&c[1]>=c[2]&&c[0]>=c[1]));
+            assert!(snow.positions.iter().all(|p|p[0]>0.&&p[0]<8.&&p[2]>0.&&p[2]<8.&&p[1]>=3.));
+            assert!(snow.uvs.iter().zip(&snow.positions).all(|(uv,p)|*uv==[86000.,p[1]-3.]));
+            view.tiles[0].source.tile_index=5;assert!(!rochester_dormant_flower("MnRochester",pos,&view.tiles[0].source));
+            count+=1;
+        }}
+        assert_eq!(count,92);
     }
 
     #[test]
