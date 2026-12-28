@@ -130,78 +130,156 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
     }
 }
 
-/// Match the actual native 2D winter tread, retaining a solid elevation-zero
-/// timber deck. Run-length merge identical adjacent source pixels so fresh
-/// powder is continuous, not a disconnected overlay or extra walking plane.
-fn winter_cell(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], p: [i32; 2]) {
-    let [tx, tz] = p.map(|v| v.div_euclid(2));
+/// The authored LCD tread remains the authority for exposed wood, but its
+/// 8px ink steps are *samples*, not physical rectangular material pieces.
+/// Evaluate adjoining source squares in common world coordinates so the
+/// snow edge and individual course join seamlessly across retained cells.
+fn tread_ink(u: i32, v: i32) -> u8 {
+    let [tx, tz] = [u.div_euclid(16), v.div_euclid(16)];
+    if installed_block(tx, tz).is_none() {
+        return 0;
+    }
     let borders = [
         installed_block(tx - 1, tz).is_none(),
         installed_block(tx + 1, tz).is_none(),
         installed_block(tx, tz - 1).is_none(),
         installed_block(tx, tz + 1).is_none(),
     ];
-    let pixel = |x: i32, z: i32| {
-        let u = p[0] * 8 + x;
-        let v = p[1] * 8 + z;
-        let edge = [
-            u.rem_euclid(16),
-            15 - u.rem_euclid(16),
-            v.rem_euclid(16),
-            15 - v.rem_euclid(16),
-        ]
-        .into_iter()
-        .zip(borders)
-        .filter_map(|(d, b)| b.then_some(d))
-        .min()
-        .unwrap_or(16);
-        crystal_core::northstar::mankato_boardwalk::winter_ink(u, v, edge)
+    let edge = [
+        u.rem_euclid(16),
+        15 - u.rem_euclid(16),
+        v.rem_euclid(16),
+        15 - v.rem_euclid(16),
+    ]
+    .into_iter()
+    .zip(borders)
+    .filter_map(|(d, b)| b.then_some(d))
+    .min()
+    .unwrap_or(16);
+    crystal_core::northstar::mankato_boardwalk::winter_ink(u, v, edge)
+}
+fn tread_weight(u: i32, v: i32) -> f32 {
+    match tread_ink(u, v) {
+        2 => 1.,
+        3 if [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .into_iter()
+            .any(|(x, z)| tread_ink(u + x, v + z) == 2) =>
+        {
+            0.82
+        }
+        _ => 0.,
+    }
+}
+fn tread_bilinear(u: f32, v: f32) -> f32 {
+    let x = u.floor() as i32;
+    let z = v.floor() as i32;
+    let p = u - x as f32;
+    let q = v - z as f32;
+    let a = tread_weight(x, z) * (1. - p) + tread_weight(x + 1, z) * p;
+    let b = tread_weight(x, z + 1) * (1. - p) + tread_weight(x + 1, z + 1) * p;
+    a * (1. - q) + b * q
+}
+fn winter_wear(u: f32, v: f32) -> f32 {
+    // A short continuous filter feathers each exact source wear cluster;
+    // no new worn area can occur farther than two native pixels from it.
+    let f = tread_bilinear(u, v) * 0.60
+        + [(0.68, 0.), (-0.68, 0.), (0., 0.68), (0., -0.68)]
+            .into_iter()
+            .map(|(dx, dz)| tread_bilinear(u + dx, v + dz) * 0.10)
+            .sum::<f32>();
+    let grain = new_bark::meadow_noise(u * 0.37 + 4., v * 0.37 - 8.) * 0.16;
+    let t = ((f + grain * f - 0.12) / 0.62).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+fn winter_paint(u: f32, v: f32, horizontal: bool, joint: bool, course: i32) -> ([f32; 4], f32) {
+    let wear = winter_wear(u, v);
+    let (long, across) = if horizontal { (u, v) } else { (v, u) };
+    let broad = new_bark::meadow_noise(u * 0.10 + 19., v * 0.10 - 27.);
+    let texture = new_bark::meadow_noise(long * 0.08, across * 1.31 + course as f32) * 0.07;
+    let grit = new_bark::meadow_noise(u * 0.56, v * 0.56) * 0.025;
+    let wood = if joint {
+        [0.16, 0.116, 0.083]
+    } else {
+        [0.42 + texture, 0.31 + texture * 0.7, 0.19 + texture * 0.45]
     };
-    // Native powder, compressed seams, warm exposed cedar, dark wet joints.
-    // Leave exposed wood grain only in the authentic worn strip; snowfall
-    // must not inherit the orange timber grain material.
-    let paint = [
-        [0.86, 0.92, 0.95, 1.],
-        [0.57, 0.68, 0.76, 1.],
-        [0.39, 0.29, 0.21, 1.],
-        [0.14, 0.16, 0.18, 1.],
-    ];
-    let coord = |x: i32, z: i32| [w + (e - w) * x as f32 / 8., 0., n + (s - n) * z as f32 / 8.];
-    for z in 0..8 {
-        let mut x = 0;
-        while x < 8 {
-            let ink = pixel(x, z);
-            let mut end = x + 1;
-            while end < 8 && pixel(end, z) == ink {
-                end += 1;
-            }
-            let corners = [
-                coord(x, z),
-                coord(x, z + 1),
-                coord(end, z + 1),
-                coord(end, z),
-            ];
-            let uv = if ink == 2 {
-                let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
-                let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
-                corners.map(|q| {
-                    let (long, across) = if horizontal {
-                        ((q[0] - w) / (e - w), (q[2] - n) / (s - n))
-                    } else {
-                        ((q[2] - n) / (s - n), (q[0] - w) / (e - w))
-                    };
-                    let course = cross * 2 + (across * 2.).floor().min(1.) as i32;
-                    [
-                        course.rem_euclid(12) as f32 + across,
-                        crate::scenery_finish::TOWN_TIMBER_BASE
-                            + ((along + course.rem_euclid(3)).rem_euclid(4) as f32 + long) * 2.1,
-                    ]
-                })
+    // Compacted snow in the narrow joints is subdued blue-gray, not the
+    // previous broad blue bars; powder over intact boards stays textured.
+    let frost = if joint {
+        [0.65, 0.75, 0.81]
+    } else {
+        [0.76, 0.84, 0.89]
+    };
+    let color = std::array::from_fn::<_, 3, _>(|i| {
+        wood[i] * wear + frost[i] * (1. - wear) + (broad * 0.06 + grit) * (1. - wear)
+    });
+    ([color[0], color[1], color[2], 1.], wear)
+}
+fn winter_cell(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], p: [i32; 2]) {
+    let u = e - w;
+    let v = s - n;
+    // Use the same world-oriented two plank courses and staggered end
+    // joints as the clear deck. Snow changes only paint and grain domain.
+    let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
+    let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
+    let mut strip = |a: f32, b: f32, l: f32, r: f32, course: i32, joint: bool| {
+        if a >= b || l >= r {
+            return;
+        }
+        let rect = if horizontal {
+            [l, r, a, b]
+        } else {
+            [a, b, l, r]
+        };
+        let [x0, x1, z0, z1] = rect;
+        let frac = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
+        let pts = frac.map(|[x, z]| [w + x * u, 0., n + z * v]);
+        let paints = frac.map(|[x, z]| {
+            winter_paint(
+                p[0] as f32 * 8. + x * 8.,
+                p[1] as f32 * 8. + z * 8.,
+                horizontal,
+                joint,
+                course,
+            )
+        });
+        let uv = if !joint && paints.iter().all(|(_, wear)| *wear > 0.78) {
+            // Genuine fully worn interior keeps the original timber grain.
+            // Feathered transitions and frost never inherit orange grain.
+            frac.map(|[x, z]| {
+                let (long, across) = if horizontal { (x, z) } else { (z, x) };
+                [
+                    course.rem_euclid(12) as f32 + across,
+                    crate::scenery_finish::TOWN_TIMBER_BASE
+                        + ((along + course.rem_euclid(3)).rem_euclid(4) as f32 + long) * 2.1,
+                ]
+            })
+        } else {
+            [crate::scenery_finish::ATLAS_PAINT_UV; 4]
+        };
+        append_quad_colors(out, pts, [0., 1., 0.], uv, paints.map(|(color, _)| color));
+    };
+    for k in 0..2 {
+        let a = k as f32 * 0.5;
+        let b = a + 0.5;
+        let course = cross * 2 + k;
+        let gap = 0.026;
+        let butt = (along + course.rem_euclid(3)).rem_euclid(4) == 0;
+        for l in 0..4 {
+            let lo = l as f32 / 4.;
+            let hi = (l + 1) as f32 / 4.;
+            strip(a, a + gap, lo, hi, course, true);
+            strip(b - gap, b, lo, hi, course, true);
+            let start = if butt && l == 0 {
+                strip(a + gap, b - gap, 0., 0.018, course, true);
+                0.018
             } else {
-                [crate::scenery_finish::ATLAS_PAINT_UV; 4]
+                lo
             };
-            append_quad_colors(out, corners, [0., 1., 0.], uv, [paint[ink as usize]; 4]);
-            x = end;
+            let mid = (a + b) * 0.5;
+            // Four longitudinal samples per cell, two across each course.
+            // Smooth per-vertex paint softens the original pixel wear mask.
+            strip(a + gap, mid, start, hi, course, false);
+            strip(mid, b - gap, start, hi, course, false);
         }
     }
 }
@@ -311,7 +389,7 @@ mod tests {
                 assert!(mesh.positions.iter().all(|q| q[1] == 0.));
                 assert!(
                     mesh.positions.len() / 4 <= 64,
-                    "run merging cannot add source pixels"
+                    "bounded plank-face subdivisions"
                 );
                 powder += mesh
                     .uvs
@@ -335,5 +413,36 @@ mod tests {
                 .iter()
                 .all(|&uv| uv == crate::scenery_finish::ATLAS_PAINT_UV)
         );
+    }
+    #[test]
+    fn physical_winter_tread_is_feathered_only_around_the_existing_sparse_lane() {
+        let mut raw = 0;
+        let mut exposed = 0;
+        let mut feather = 0;
+        for u in 480..512 {
+            for v in 384..480 {
+                let actual = tread_ink(u, v) == 2;
+                raw += usize::from(actual);
+                let w = winter_wear(u as f32 + 0.5, v as f32 + 0.5);
+                exposed += usize::from(w > 0.50);
+                feather += usize::from(w > 0.05 && w < 0.95);
+                if w > 0.05 {
+                    assert!(
+                        (-2..=2).any(|dx| (-2..=2).any(|dz| tread_weight(u + dx, v + dz) > 0.))
+                    );
+                }
+            }
+        }
+        assert!(raw > 100 && exposed > 40 && exposed < raw * 2 && exposed < 400);
+        assert!(
+            feather > 80,
+            "natural partially exposed frost edge, not four-color rectangles"
+        );
+        // Across adjacent geometry cells, world-space pigment and wear are
+        // identical at the same plank edge regardless of crop. The narrow
+        // joint has a distinct cool material even under complete frost.
+        let (plank, _) = winter_paint(480., 466., true, false, 116);
+        let (joint, _) = winter_paint(480., 466., true, true, 116);
+        assert!(plank[0] > joint[0] && plank[2] > joint[2]);
     }
 }
