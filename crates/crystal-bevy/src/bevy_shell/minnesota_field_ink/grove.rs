@@ -328,6 +328,27 @@ fn cluster(x: i32, y: i32) -> bool {
     dx * dx + dy * dy <= 5
 }
 
+// A leafless orchard has exposed snow beneath its actual trunks, not a
+// saturated canopy-colour checker. Dappled drift and root shadows use the
+// same world-pixel lattice across all four glyphs of a crown. The darker
+// twig accents and actual overlapping branches retain the dense forest read.
+fn bare_woodland_floor(tile:&mut BattleTransitionTile,x:i32,y:i32,dense:bool) {
+    let wave=[-2,-1,0,1,2,1,0,-1];
+    for (i,ink) in tile.indices.iter_mut().enumerate(){
+        let px=x*8+(i%8)as i32;let py=y*8+(i/8)as i32;
+        let u=px.rem_euclid(16);let v=py.rem_euclid(16);
+        let ripple=wave[(py.div_euclid(4)).rem_euclid(8)as usize];
+        let drift=(px+py.div_euclid(3)+ripple).rem_euclid(19);
+        let grain=landscape::variation(px,py)%37;
+        let root=(2*u-15).abs()+2*(v-14).abs();
+        *ink=if v>=11 && root<=11 {
+            if root<=4 && v>=13 {2}else{1}
+        }else if dense && (drift<4 || grain<2) {1}
+        else if dense && v>=10 && grain==3 && (u==3||u==12) {2}
+        else {0};
+    }
+}
+
 // An anchor may grow up and to the left only into other tree squares.
 // This lets rows overlap while every tree on the perimeter stays whole.
 pub(super) fn draw(
@@ -359,7 +380,10 @@ pub(super) fn draw(
     if farm && !snowy && !interior {
         tile.palette[0] = super::prairie::STRAW;
     }
-    tile.indices.fill(if interior { 2 } else { 0 });
+    if snowy && farm {
+        tile.palette[1]=[195,218,229];tile.palette[2]=[99,132,142];
+        bare_woodland_floor(tile,x,y,interior);
+    } else {tile.indices.fill(if interior { 2 } else { 0 });}
     if snowy && !interior && !tree_at(gx, gy + 1) {
         for (i, ink) in tile.indices.iter_mut().enumerate() {
             let u = left + i as i32 % 8;
@@ -581,6 +605,19 @@ mod tests {
             if forest == &BIRCH { assert_eq!(season_tree(forest, true), &BARE_BIRCH); }
             else { assert_eq!(season_tree(forest, true), forest); }
         }}
+    }
+    #[test]
+    fn dense_winter_orchard_exposes_textured_snow_not_solid_teal_squares() {
+        let mut inks=[0usize;4];
+        for y in 4..28{for x in 4..28{
+            let mut tile=BattleTransitionTile{indices:[0;64],palette:[[0;3];4],priority_from_row:None};
+            bare_woodland_floor(&mut tile,x,y,true);
+            assert!(tile.indices.iter().filter(|&&v|v<2).count()>=51);
+            draw(&mut tile,true,true,x,y,|_,_|true);
+            for v in tile.indices{inks[v as usize]+=1;}
+        }}
+        assert!(inks[0]+inks[1]>(24*24*64)/2,"actual exposed snow beneath bare branches {inks:?}");
+        assert!(inks[3]>(24*24*64)/8,"actual dense dark branch forms remain {inks:?}");
     }
     #[test]
     fn accent_colours_form_groups_in_both_directions() {
