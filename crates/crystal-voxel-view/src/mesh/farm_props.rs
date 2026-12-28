@@ -3,6 +3,8 @@ use super::*;
 mod winter_landmarks;
 #[path="farm_shed_roof.rs"]
 mod farm_shed_roof;
+#[path="farm_shed_joinery.rs"]
+mod farm_shed_joinery;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
@@ -110,6 +112,7 @@ fn append_shop(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     b([4.36,5.70,1.95,3.28,7.34,7.39],glass);b([5.49,5.64,1.2,1.34,7.35,7.42],gold);
     b([3.95,6.13,0.,0.18,7.10,7.75],gold);
     b([0.21,11.79,3.96,4.19,0.65,7.58],frame_color);
+    for (q,colour) in farm_shed_joinery::faces(winter) { b(q,colour); }
     // A small brick flue with courses and a real opening, never a cuboid
     // that dominates the shed roof. Leave the flue open in snow.
     b([9.45,10.12,5.02,6.47,1.91,2.65],tint(wall,0.76));
