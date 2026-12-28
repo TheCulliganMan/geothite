@@ -1557,10 +1557,10 @@ const TRIPS: &[Trip] = &[
         title: "THE WRONG DOOR",
         flag: Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED"),
         clues: [
-            "OFFER TO CARRY MAIL",
-            "FROM THE MINNEAPOLIS",
-            "MILLSTONE EXCHANGE",
-            "TO THE PRINT SHOP.",
+            "MINNEAPOLIS NW: GO EAST",
+            "FROM THE SUPPLY CO-OP TO",
+            "MILLSTONE EXCHANGE.",
+            "ASK FOR THE PRINT ORDER.",
         ],
     },
     Trip {
@@ -1687,6 +1687,24 @@ impl Trip {
                     "VISIT UNION HALL.",
                     "GO UPSTAIRS AND TALK",
                     "TO THE RECORDER ON 2F.",
+                ];
+            }
+            Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "THE PRINT ORDER REACHED",
+                    "THE PRINT SHOP.",
+                    "THE PRESS IS READY.",
+                    "YOU GOT 3 SUPER POTIONS.",
+                ];
+            }
+            Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED")
+                if flags.contains("EVENT_MN_MP_PRINT_MAIL_GIVEN") =>
+            {
+                trip.clues = [
+                    "UPPER BRIDGE EAST: PRINT",
+                    "SHOP. FLOWER MAIL + ROOM",
+                    "FOR 3 SUPER POTIONS.",
+                    "LOST? ST PAUL FAIR ANNEX",
                 ];
             }
             Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED") if trip.completed(flags, pack) => {
@@ -2164,6 +2182,26 @@ mod tests {
         native(&paid);
         assert!(paid.trip.expect("reward").done);
         assert!(!paid.body.join(" ").contains("ITEM SLOT"));
+    }
+
+    #[test]
+    fn print_order_notes_follow_given_mail_and_retryable_delivery() {
+        let mut flags = BTreeSet::new();
+        let index = TRIPS.iter().position(|trip| trip.title == "THE WRONG DOOR").unwrap();
+        let initial: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(initial.clues.join(" ").contains("MILLSTONE EXCHANGE."));
+        assert!(initial.clues.join(" ").contains("ASK FOR THE PRINT ORDER."));
+        flags.insert("EVENT_MN_MP_PRINT_MAIL_GIVEN".to_owned());
+        let transit: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(transit.clues.join(" ").contains("UPPER BRIDGE EAST: PRINT SHOP."));
+        assert!(transit.clues.join(" ").contains("FLOWER MAIL + ROOM FOR 3 SUPER POTIONS."));
+        assert!(transit.clues.join(" ").contains("ST PAUL FAIR ANNEX"));
+        assert!(transit.clues.iter().all(|line| line.len() <= 24));
+        assert!(!transit.completed(&flags, CURRENT));
+        flags.insert("EVENT_MN_MP_PRINT_MAIL_DELIVERED".to_owned());
+        let paid: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(paid.completed(&flags, CURRENT));
+        assert!(paid.clues.join(" ").contains("YOU GOT 3 SUPER POTIONS."));
     }
 
     #[test]
