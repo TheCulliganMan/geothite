@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 mod duluth_rooms;
 mod duluth_shops;
+mod training_courts;
 mod field_rooms;
 mod foundry_craft;
 mod field_architecture;
@@ -272,6 +273,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/duluth-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-duluth-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-duluth-shops/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1228-training-courts/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/duluth.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/ore-ship.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/manor.json"),

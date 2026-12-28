@@ -1181,6 +1181,63 @@ fn ns_north_bell_bridge(p:vec2<f32>,aa:f32)->vec3<f32> {
     col=mix(col,threshold*ns_weave(mat,aa),smoothstep(0.12-aa,0.12+aa,border));
     return col;
 }
+fn training_rect(p:vec2<f32>,center:vec2<f32>,half:vec2<f32>,radius:f32)->f32{
+    let q=abs(p-center)-half+vec2<f32>(radius);
+    return length(max(q,vec2<f32>(0.0)))+min(max(q.x,q.y),0.0)-radius;
+}
+fn training_court(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    let join=abs(fract(p.y/8.0+0.5)-0.5)*8.;
+    let q=abs(fract(p/16.0+vec2<f32>(0.5))-vec2<f32>(0.5))*16.;
+    let seam=select(ns_mask(join,0.35,aa),ns_mask(min(q.x,q.y),0.4,aa),kind==1.0);
+    let oak=select(vec3<f32>(0.45,0.33,0.20),vec3<f32>(0.43,0.40,0.32),kind==1.0);
+    var col=mix(oak,oak*0.68,seam*0.70)*(0.97+0.05*town_grain(p*0.8));
+    let cream=vec3<f32>(0.86,0.78,0.52);
+    let red=vec3<f32>(0.39,0.14,0.12);
+    let blue=vec3<f32>(0.10,0.28,0.35);
+    if kind==0.0 {
+        let s=training_rect(p,vec2<f32>(128.,106.),vec2<f32>(64.,38.),10.0);
+        col=mix(col,blue,(1.0-smoothstep(-aa,aa,s)));
+        col=mix(col,cream,ns_band(s,-5.,0.75,aa));
+        let delta=p-vec2<f32>(128.,106.);
+        col=mix(col,cream,ns_band(length(delta),23.,0.75,aa));
+        let star=min(abs(delta.x)*3.6+abs(delta.y),abs(delta.x)+abs(delta.y)*3.6);
+        col=mix(col,cream,ns_mask(star,25.,aa));
+        let side=abs(delta.x);
+        col=mix(col,cream,ns_band(delta.y,0.,0.65,aa)*smoothstep(30.-aa,30.+aa,side)*ns_mask(side,54.,aa));
+    }else if kind==1.0 {
+        let d=abs(p-vec2<f32>(128.,104.));
+        let oct=max(max(d.x-80.,d.y-40.),(d.x+d.y-104.)*0.7071);
+        let stone=vec3<f32>(0.30,0.32,0.29);
+        col=mix(col,stone,(1.0-smoothstep(-aa,aa,oct)));
+        col=mix(col,cream,ns_band(oct,-3.0,1.,aa));
+        col=mix(col,stone*0.62,ns_band(oct,-8.0,0.8,aa));
+        col=mix(col,cream,ns_band(length(d),18.0,0.9,aa));
+        col=mix(col,cream,ns_band(d.x+d.y,14.,0.8,aa));
+        let safety=training_rect(vec2<f32>(d.x,d.y),vec2<f32>(54.,0.),vec2<f32>(8.,15.),1.);
+        let hazard=select(vec3<f32>(0.43,0.37,0.23),cream,fract((p.x+p.y)/7.)>0.55);
+        col=mix(col,hazard,(1.0-smoothstep(-aa,aa,safety)));
+    }else if kind==2.0 {
+        let lane=vec2<f32>(abs(p.x-128.)-44.,p.y-104.);
+        let s=training_rect(lane,vec2<f32>(0.),vec2<f32>(36.,40.),1.);
+        col=mix(col,red,(1.0-smoothstep(-aa,aa,s)));
+        col=mix(col,cream,ns_band(s,-2.,0.9,aa));
+        col=mix(col,cream,ns_band(abs(lane.y),25.,0.7,aa)*ns_mask(abs(lane.x),28.,aa));
+        col=mix(col,cream,ns_band(length(lane),10.8,0.7,aa));
+        col=mix(col,cream,ns_mask(min(abs(lane.x),abs(lane.y)),0.55,aa)*ns_mask(length(lane),13.,aa));
+    }else{
+        let d=p-vec2<f32>(144.,104.);
+        let s=training_rect(d,vec2<f32>(0.),vec2<f32>(80.,56.),1.);
+        col=mix(col,red,(1.0-smoothstep(-aa,aa,s)));
+        col=mix(col,cream,ns_band(s,-3.,1.1,aa));
+        col=mix(col,cream,ns_band(s,-12.,0.8,aa));
+        col=mix(col,cream,ns_band(length(d),20.,0.8,aa));
+        col=mix(col,cream,ns_band(d.y,0.,0.7,aa)*smoothstep(22.-aa,22.+aa,abs(d.x))*ns_mask(abs(d.x),63.,aa));
+        let corner=training_rect(abs(d),vec2<f32>(60.,36.),vec2<f32>(8.,8.),1.);
+        col=mix(col,red*0.48,(1.0-smoothstep(-aa,aa,corner)));
+        col=mix(col,cream,ns_band(corner,-1.,0.7,aa));
+    }
+    return col;
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     if kind==23.0 {return ns_north_bell_bridge(p,aa);}
     if kind==22.0 {return ns_hall_of_fame_floor(p,aa);}
@@ -1741,6 +1798,16 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let p=vec2<f32>(in.uv.x-84050.0,in.uv.y-10000.0-k*1024.0);
         let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
         let pigment=ns_floor_color(p,k,aa);
+        surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
+    }
+    // Native indoor drill courts. Separate positive UV range; existing
+    // shoreline coordinates occupy this x range only at negative y.
+    let training_floor=in.uv.x>=88100.0 && in.uv.x<88400.0 && in.uv.y>=51000.0 && in.uv.y<53048.0;
+    if training_floor {
+        let k=floor((in.uv.y-51000.0)/512.0);
+        let p=vec2<f32>(in.uv.x-88100.0,in.uv.y-51000.0-k*512.0);
+        let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
+        let pigment=training_court(p,k,aa);
         surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
     }
     // Reserved source-guarded room finishes and live entry cloth, separate from atlas UVs,
@@ -2682,6 +2749,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if k==23.0 { response=vec3<f32>(0.63,0.035,0.42); }
     }
 
+    if training_floor { response=vec3<f32>(0.69,0.035,0.40); }
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
     if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
 @if(VOXEL_HDR) {

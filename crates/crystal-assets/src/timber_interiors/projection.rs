@@ -456,6 +456,7 @@ pub fn resolve(
         super::household_variety::apply(art,map,width,room)?;
         super::field_architecture::apply(art,map,room)?;
         super::duluth_shops::apply(art,map,tileset,width,blocks,room)?;
+        super::training_courts::apply(art,map,tileset,width,blocks,room)?;
     }
     Ok(base)
 }
