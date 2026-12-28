@@ -629,3 +629,43 @@ fn cinematic_transmitter_real_tech_watches_lamp_before_clear() -> anyhow::Result
     assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
     Ok(())
 }
+
+#[test]
+#[ignore = "targeted native North Bell manifest handover at real harbor receiver"]
+fn cinematic_harbor_manifest_engineer_tunes_real_console_before_signal() -> anyhow::Result<()> {
+    const ROOM: &str = "MnDuluthHarborWorkshop";
+    const ENGINEER: &str = "MN_HARBOR_RECEIVER";
+    const SIGNAL: &str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
+    let (root,r,mut c) = fixture("MnDuluth", (72,42),
+        &["EVENT_MN_DEPOT_CLEARED","EVENT_MN_N2_NORTH_BELL_BRIEFED",
+          "EVENT_MN_N2_NORTH_BELL_DECK_SEEN","EVENT_MN_N2_NORTH_BELL_GUARD_WON",
+          "EVENT_MN_N2_NORTH_BELL_CLEARED"], None);
+    for i in 0..7 { c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto,i)?; }
+    travel(&mut c,Up,ROOM,(8,9));
+    finish(&mut c);
+    super::super::authored_route_fixture::indoor_walk(&mut c,&r,(10,5));
+    super::northstar_ice_lair::talk(&mut c,Right);
+    page(&mut c,"MnN2LateReceiverManifestText");
+    assert!(!event(&c,SIGNAL));
+    page(&mut c,"MnN2LateReceiverSignalText");
+    let tile=c.snapshot()?.visible_object_runtime_tiles[ENGINEER];
+    assert_eq!((tile.x,tile.y),(12,5),"engineer really steps to the console");
+    assert!(!event(&c,SIGNAL));
+    capture(&mut c,"harbor-manifest-tuned-console");
+    c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","harbor-manifest-tuned-console")?;
+    page(&mut c,"MN_HARBOR_RECEIVERText");
+    let tile=c.snapshot()?.visible_object_runtime_tiles[ENGINEER];
+    assert_eq!((tile.x,tile.y),(11,5),"engineer returns to station before the genuine receipt");
+    assert!(!event(&c,SIGNAL));
+    finish(&mut c);
+    assert!(event(&c,SIGNAL));
+    assert!(!event(&c,"EVENT_MN_RADIO_ICE_CLEAR"));
+    assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
+    continue_in_place(&mut c,&root,&r,"harbor-manifest-signal");
+    super::northstar_ice_lair::talk(&mut c,Right);
+    finish(&mut c);
+    let tile=c.snapshot()?.visible_object_runtime_tiles[ENGINEER];
+    assert_eq!((tile.x,tile.y),(11,5));
+    assert!(event(&c,SIGNAL));
+    Ok(())
+}

@@ -888,7 +888,8 @@ impl GameDataSet {
                 "MnN2LateCaptainText",
                 &[
                     "CAPTAIN: There it is! Heavy pumps. Destination: NORTH SHORE. They paid to conceal the crates.",
-                    "We can't let them use our lake to damage another. Take this information to the HARBOR WORKSHOP.",
+                    "We can't let them use our lake to damage another. Go back up the ladder and off the ship.",
+                    "Find the HARBOR WORKSHOP northeast of these docks, just south of DULUTH's Pokemon Center. Give the engineer this manifest.",
                 ],
             );
             let captain = stage(
@@ -939,7 +940,7 @@ impl GameDataSet {
             }
             Ok(())
         })?;
-        edit(self, "MnDuluthHarborWorkshop", |_, room| {
+        edit(self, "MnDuluthHarborWorkshop", |data, room| {
             let original = room
                 .scripts
                 .get_mut("MN_HARBOR_RECEIVER")
@@ -962,6 +963,63 @@ impl GameDataSet {
                 ],
             );
             let accept = original.split_off(at + 7);
+            // The accepted native manifest can now be physically compared at
+            // the real receiver. This scene is still on the original required
+            // interaction, not an additional flag, errand or hidden note.
+            const ENGINEER: &str = "MN_HARBOR_RECEIVER";
+            let origin_ok = room.objects.iter().any(|actor| {
+                actor.object_identifier.as_deref() == Some(ENGINEER)
+                    && (actor.x, actor.y) == (11,5)
+                    && actor.move_range_x == 0 && actor.move_range_y == 0
+            });
+            let console_role = room.blocks.get(3 * usize::from(room.attributes.width) + 6)
+                .and_then(|block| data.tilesets.get(&room.attributes.tileset_name)
+                    .and_then(|bank| bank.collision.get(&format!("{block:02x}"))))
+                .and_then(|roles| roles.first()).map(String::as_str);
+            let console_ok = floor(data, room, 12, 5)
+                && matches!(console_role, Some("WALL" | "RADIO"));
+            if origin_ok && console_ok {
+                // Only the last branch is the new, genuine North Bell receipt.
+                // All retired, alternate-player and previously-restored paths
+                // retain their existing original receiver script and timings.
+                let root = room.scripts.get_mut("MN_HARBOR_RECEIVER")
+                    .and_then(Value::as_array_mut).context("harbor acceptance")?;
+                ensure!(root.last() == Some(&c("sjump", &["MnN2LateReceiverAccept"])),
+                    "harbor manifest acceptance preimage");
+                *root.last_mut().unwrap() = c("sjump", &["MnN2LateReceiverStage"]);
+                put(room,"MnN2LateReceiverStage",vec![
+                    c("readvar", &["VAR_XCOORD"]),
+                    c("ifequal", &["10","MnN2LateReceiverStageY"]),
+                    c("sjump", &["MnN2LateReceiverAccept"]),
+                ]);
+                put(room,"MnN2LateReceiverStageY",vec![
+                    c("readvar", &["VAR_YCOORD"]),
+                    c("ifequal", &["5","MnN2LateReceiverAct"]),
+                    c("sjump", &["MnN2LateReceiverAccept"]),
+                ]);
+                put(room,"MnN2LateReceiverMoveIn",vec![c("step", &["RIGHT"]),c("step_end", &[])]);
+                put(room,"MnN2LateReceiverMoveOut",vec![c("step", &["LEFT"]),c("step_end", &[])]);
+                text(room,"MnN2LateReceiverManifestText",&[
+                    "ENGINEER: FINN's meter and this manifest have the same pump serial!",
+                    "Let me check the receiver. We can find who is waiting for those crates.",
+                ]);
+                text(room,"MnN2LateReceiverSignalText",&[
+                    "ENGINEER: There! The north shore frequency is answering. Listen to this!",
+                ]);
+                let mut acted = say("MnN2LateReceiverManifestText");
+                acted.extend([
+                    c("applymovement", &[ENGINEER,"MnN2LateReceiverMoveIn"]),
+                    c("turnobject", &[ENGINEER,"DOWN"]),
+                    c("showemote", &["EMOTE_SHOCK",ENGINEER,"12"]),
+                ]);
+                acted.extend(say("MnN2LateReceiverSignalText"));
+                acted.extend([
+                    c("applymovement", &[ENGINEER,"MnN2LateReceiverMoveOut"]),
+                    c("faceobject", &[ENGINEER,"PLAYER"]),
+                    c("sjump", &["MnN2LateReceiverAccept"]),
+                ]);
+                put(room,"MnN2LateReceiverAct",acted);
+            }
             put(room, "MnN2LateReceiverAccept", accept);
             text(
                 room,
