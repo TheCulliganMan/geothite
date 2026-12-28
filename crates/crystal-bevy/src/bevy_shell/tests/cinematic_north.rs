@@ -582,7 +582,24 @@ fn northern_brainerd_expedition_and_elle_actual_seam_lanes() -> anyhow::Result<(
             let proof = format!("lake-{city}-{to_y}-{lane}");
             capture(&mut c,&proof);
             c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART",&proof)?;
-            super::winona::cinematic_read(&mut c,label,if city=="MnBrainerd" { &["LEECH LAKE","SURF"] } else { &["Bemidji"] });
+            if city == "MnBrainerd" {
+                // The temporary ranger will disappear, so the real leader
+                // visibly answers before the first encounter receipt settles.
+                let reply = "MnN2NorthMnBrainerdSivrenShoreText";
+                page(&mut c, reply);
+                assert!(!event(&c,scene));
+                let view = c.snapshot()?;
+                for actor in actors {
+                    assert!(view.visible_object_runtime_tiles.contains_key(actor),
+                        "{actor} must remain on camera for the reply");
+                }
+                assert!(r.data().maps[city].objects.iter().any(|o|
+                    o.script == "MN_BRAINERD_RANGER" && (o.x,o.y) == (49,20)));
+                super::winona::cinematic_read(&mut c,reply,
+                    &["east pier","OUTFITTER","HM SURF","ROUTE 7","LEECH LAKE"]);
+            } else {
+                super::winona::cinematic_read(&mut c,label,&["ROUTE 8","BEMIDJI","MINA"]);
+            }
             finish(&mut c);
             assert!(event(&c,scene));
             assert!(!event(&c,REQUEST));

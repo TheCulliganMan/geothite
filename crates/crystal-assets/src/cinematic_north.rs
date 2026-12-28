@@ -308,6 +308,15 @@ fn stage(
                     if m.id == "MnBemidji" && other == "MnN2NorthActorOrlis" {
                         staged_body = format!("{body}Orlis");
                     }
+                    // Sivren gets a real reply only in cells where both
+                    // actors are safely staged, and only in the reviewed
+                    // pier edition with the original Surf donor at (49,20).
+                    if m.id == "MnBrainerd" && other == "MnN2NorthActorSivren"
+                        && m.objects.iter().any(|o| o.script == "MN_BRAINERD_RANGER"
+                            && (o.x, o.y) == (49, 20))
+                    {
+                        staged_body = format!("{body}Sivren");
+                    }
                 }
             }
             if m.id == "MnLakeItasca" && actor == "MN_ITASCA_OBSERVER" {
@@ -490,6 +499,33 @@ fn beat(
     } else {
         end()
     });
+    if m.id == "MnBrainerd" && support == Some("MnN2NorthActorSivren")
+        && m.objects.iter().any(|o| o.script == "MN_BRAINERD_RANGER"
+            && (o.x, o.y) == (49, 20))
+    {
+        // The normal body dismisses the nearby cameo, so an instruction
+        // to "talk to me here" leaves a player facing an empty tile.
+        // Let Sivren answer and turn toward the ranger while both are
+        // actually on camera. The original native donor stays on the pier.
+        let sivren = "MnN2NorthActorSivren";
+        let at = rows.iter().position(|v| *v == c("disappear", &[sivren]))
+            .context("Brainerd leader stage dismissal")?;
+        let mut acted = rows.clone();
+        let mut reply = vec![
+            c("faceobject", &[actor, sivren]),
+            c("faceobject", &[sivren, actor]),
+            c("showemote", &[ "EMOTE_HAPPY", sivren, "12"]),
+            c("faceobject", &[sivren, "PLAYER"]),
+            c("setlasttalked", &[sivren]),
+        ];
+        reply.extend(say(m, "MnN2NorthSivrenShoreText", &[
+            "SIVREN: I'll check the northern landing. Meet our ranger at the east pier, just north of the OUTFITTER. He has HM SURF for you.",
+            "Then follow ROUTE 7 north to LEECH LAKE. I'll warn the others.",
+        ]));
+        reply.push(c("setlasttalked", &[actor]));
+        acted.splice(at..at, reply);
+        put(m, &format!("{body}Sivren"), acted);
+    }
     put(m, &body, rows);
     Ok(())
 }
@@ -643,7 +679,7 @@ impl GameDataSet {
                         &[
                             "RANGER: Help! Last night our boat floated here. This morning the dock is above its mast!",
                             "Fish are trapped in the shallows. The pump crew told us this was planned maintenance. They left no warning.",
-                            "I've logged the date. Beat Sivren, then meet me again.",
+                            "I've logged the date. Beat Sivren, then find me at the east pier, just north of the OUTFITTER.",
                         ],
                         &[CRISIS, "EVENT_MN_BRAINERD_REPORT"],
                         None,
@@ -662,7 +698,7 @@ impl GameDataSet {
                         &[
                             "RANGER: You beat Sivren! The same thing happened at Leech Lake.",
                             "Sivren is heading north. Find Elle on the shore. She saw the survey boat.",
-                            "Talk to me for SURF before you go.",
+                            "Find me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE.",
                         ],
                         &[EXPEDITION, "EVENT_MN_BRAINERD_REPORT"],
                         None,
@@ -696,7 +732,7 @@ impl GameDataSet {
                         &[
                             "ELLE: That LOOBIT used to nest beside the water. It hurt its wing trying to reach a shrinking pool!",
                             "I saw an ICE truck pass at dawn, then heard a pump start. I wrote down the time for Mina.",
-                            "Josie went after it. Find Officer Mina in Bemidji!",
+                            "Josie went after it. Take ROUTE 8 north to BEMIDJI. Find Officer MINA and tell her what I saw!",
                         ],
                         &[LEECH],
                         None,
