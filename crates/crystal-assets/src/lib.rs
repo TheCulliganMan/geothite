@@ -499,6 +499,7 @@ mod route_pacing;
 mod character_continuity;
 pub mod world_quests_north;
 pub mod moorhead_grain_adventure;
+pub mod detroit_shorecraft_drill;
 pub mod route19_forest_study;
 pub mod route13_boulder_walk;
 pub mod route6_pool_lure;
