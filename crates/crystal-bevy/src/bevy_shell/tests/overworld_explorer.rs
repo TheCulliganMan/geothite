@@ -588,6 +588,10 @@ fn route16_native_winter_stubble_has_buried_rows_and_unchanged_clear_fields() ->
     let (green, snow) = preview_dates()?;
     let roles = &runtime.data().tilesets["mn_prairie_headwaters"].collision;
     ensure!(roles["83"].iter().map(String::as_str).eq(["FLOOR";4]), "stubble cannot be encounter grass");
+    for id in ["84","e6","e7","e8"] {
+        ensure!(roles[id].iter().map(String::as_str).eq(["TALL_GRASS";4]),
+            "authentic wheat encounter role changed: {id}");
+    }
     let mut dark_straw = [0usize;2];
     for (name, width) in [("MnR16C00R00",64),("MnR16C01R00",32)] {
         let map = &runtime.data().maps[name];
@@ -598,6 +602,10 @@ fn route16_native_winter_stubble_has_buried_rows_and_unchanged_clear_fields() ->
             (id == 0x83).then_some(((i%w) as u32*32,(i/w) as u32*32))
         }).collect();
         ensure!(field.len() >= 12, "native field mask unexpectedly absent in {name}");
+        let crops: Vec<_> = blocks.iter().enumerate().filter_map(|(i,&id)| {
+            matches!(id,0x84 | 0xe6..=0xe8).then_some(((i%w) as u32*32,(i/w) as u32*32))
+        }).collect();
+        ensure!(crops.len()>=50,"native wheat field unexpectedly missing");
         let section = Section { map:name.into(), x:0,y:0,width,height:48 };
         let total = field.len()*32*32;
         for (label,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
@@ -623,6 +631,27 @@ fn route16_native_winter_stubble_has_buried_rows_and_unchanged_clear_fields() ->
                 }
             }
             eprintln!("{name} {label}: {} field blocks, winter ink={counts:?}, original clear ink={summer}",field.len());
+            if frozen {
+                let mut seed_colors = BTreeMap::<[u8;3],usize>::new();
+                for &(left,top) in &crops {
+                    for y in top..top+32 {
+                        for x in left..left+32 {
+                            let [r,g,b,_]=pixels.get_pixel(x,y).0;
+                            let seed = if hour==12 {
+                                (150..=185).contains(&r) && (140..=180).contains(&g)
+                                    && (115..=160).contains(&b) && r>b.saturating_add(8)
+                            } else {
+                                (70..=95).contains(&r) && (70..=95).contains(&g)
+                                    && (115..=150).contains(&b)
+                            };
+                            if seed { *seed_colors.entry([r,g,b]).or_default()+=1; }
+                        }
+                    }
+                }
+                let stable_seed_inks=seed_colors.values().filter(|&&n|n>=64).count();
+                eprintln!("{name} {label}: {} authentic crop blocks, {stable_seed_inks} recurrent wheat pigments", crops.len());
+                ensure!(stable_seed_inks>=5, "snow dust must vary on the actual wheat, not only the bare fields");
+            }
             if frozen {
                 ensure!(counts[0] > total/3 && counts[1] > total/100,
                     "actual final terrain did not retain the new winter drift palette");

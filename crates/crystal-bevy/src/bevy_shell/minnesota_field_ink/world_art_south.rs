@@ -416,6 +416,31 @@ impl<'a> Art<'a> {
                 frame,
             )
     }
+    pub(super) fn winter_crop(
+        &self,
+        [x, y]: [i32; 2],
+        b: u16,
+        g: u8,
+        native: Palette,
+        frame: &mut BattleTransitionTile,
+    ) -> bool {
+        // Authenticated full crop blocks only. Glyph 0x35 here is the
+        // existing sparse crop gap, not free floor or a new encounter cell.
+        if self.region != Region::RedRiver || !self.snow
+            || self.block(x,y) != Some(b)
+            || !matches!(b, 0x84 | 0xe6..=0xe8)
+            || !matches!(g, 0x35 | 0x5b)
+            || self.kind(b,g,x,y) != Kind::Grass
+            || self.roles.get(usize::from(b)) != Some(&[Role::Grass;4])
+        {
+            return false;
+        }
+        let edge = [(x,y-1),(x+1,y),(x,y+1),(x-1,y)].iter()
+            .any(|&(a,c)| self.kind_at(a,c) != Kind::Grass);
+        frame.palette = red_river_winter::crop_palette(
+            native, x+self.chart[0], y+self.chart[1], edge, self.light);
+        true // indices and independently composited foreground mask stay original
+    }
     pub(super) fn draw(
         &self,
         [x, y]: [i32; 2],
@@ -1301,6 +1326,19 @@ mod tests {
         assert!(art.draw([1, 4], 0x83, 0x35, false, &mut field));
         assert_eq!(field.palette[0], art.base_lawn); // clean snowy headland
         assert_eq!(field.palette, red_river_winter::WINTER_FIELD);
+        let native_crop = [[236,247,254],[220,233,238],[157,151,136],[100,111,128]];
+        let mut blades = tile();
+        blades.indices = std::array::from_fn(|i| (i%4) as u8);
+        blades.priority_from_row = Some(2);
+        let indices = blades.indices;
+        assert!(art.winter_crop([4,4],0x84,0x5b,native_crop,&mut blades));
+        assert_eq!(blades.indices,indices);
+        assert_eq!(blades.priority_from_row,Some(2));
+        assert_eq!(blades.palette[3],native_crop[3]);
+        assert!(!art.winter_crop([1,4],0x83,0x35,native_crop,&mut blades));
+        assert!(!art.winter_crop([4,1],0x35,0x14,native_crop,&mut blades));
+        art.snow = false;
+        assert!(!art.winter_crop([4,4],0x84,0x5b,native_crop,&mut blades));
     }
 
     #[test]

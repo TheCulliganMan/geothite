@@ -770,6 +770,15 @@ impl Sheet<'_> {
                 fill: Fill::Tile,
             });
         }
+        // The shared seasons pass supplies the native harvest pigments.
+        // Vary those pigments per authentic wheat placement; base and clipped
+        // priority layers receive the same unchanged source blade indices.
+        if !animated && let Some(south) = &self.south
+            && let Some(native) = self.tiles.get(usize::from(glyph))
+            && south.winter_crop(position,block,glyph,native.palette,frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         let stair = !animated
             && self
                 .steps

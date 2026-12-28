@@ -90,9 +90,70 @@ pub(super) fn paint(
     }
 }
 
+// Palette-only dusting of the authentic wheat glyph and its sparse ground
+// variant. An 8px blade silhouette and its foreground alpha are untouched;
+// the shared, broad wind chart varies only how much gold shows through.
+pub(super) fn crop_palette(native: Palette, x: i32, y: i32, edge: bool, light: Light) -> Palette {
+    let (wx, wy) = (x * 8 + 4, y * 8 + 4);
+    let wind = noise(wx + wy / 2, wy - wx / 4, 78, 39);
+    let shelter = noise(wx + 91, wy - 43, 41, 62);
+    let drift = (wind * 3 + shelter) / 4;
+    let frost = ((drift - 65).max(0) / 11 + i32::from(edge) * 2).min(14) as u16;
+    let cover = light.illuminate([
+        [216, 229, 238], // cool settled snow only; not a darker encounter patch
+        [233, 241, 240], // pale rim around the exposed stalk
+        [184, 180, 160], // wheat still warm and distinctly yellow-brown
+        [100, 111, 128], // native dark blade remains wholly unchanged
+    ]);
+    let exposed = light.illuminate([
+        [236, 247, 254],
+        [220, 233, 238],
+        [174, 149, 104],
+        [100, 111, 128],
+    ]);
+    let blend = |a, b, amount| super::tint(a, b, amount);
+    let mut palette = native;
+    palette[0] = blend(native[0], cover[0], frost * 3 / 4);
+    palette[1] = blend(native[1], cover[1], frost * 2 / 3);
+    // Retain a distinct ochre seedhead even under heavy frost, never the
+    // cyan/blue palette that identifies the route's ordinary grass.
+    palette[2] = if frost < 7 {
+        blend(native[2], exposed[2], (7 - frost).min(6))
+    } else {
+        blend(native[2], cover[2], frost - 3)
+    };
+    palette
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn red_river_crop_dust_has_continuous_climate_and_warm_seedheads() {
+        let base = [
+            [236, 247, 254],
+            [220, 233, 238],
+            [157, 151, 136],
+            [100, 111, 128],
+        ];
+        let mut colors = std::collections::BTreeSet::new();
+        for x in 24..192 {
+            for y in 11..64 {
+                let p = crop_palette(base, x, y, false, Light::Day);
+                colors.insert(p);
+                assert_eq!(p[3], base[3]);
+                assert!(p[2][0] > p[2][2] && p[0][0] > p[2][0] + 40);
+                let edge = crop_palette(base, x, y, true, Light::Day);
+                assert_eq!(edge[3], base[3]);
+                let night = crop_palette(Light::Night.illuminate(base), x, y, false, Light::Night);
+                assert_eq!(night[3], Light::Night.illuminate(base)[3]);
+                assert!(night[0][0] > night[2][0] + 15);
+            }
+        }
+        assert!(
+            colors.len() > 8,
+            "coherent varied wheat pigments, not a flat recolor"
+        );
+    }
     #[test]
     fn red_river_winter_stubble_has_coherent_buried_rows_and_clean_headland() {
         let mut counts = [0usize; 4];
