@@ -269,7 +269,7 @@ pub(super) fn swallow(m: &mut Model, name: &str) {
 pub(super) fn bunting(m: &mut Model, name: &str) {
     let small = name == "snowpip";
     let spiral = name == "whitewhirl";
-    let y = if small { 48 } else { 52 };
+    let y = if spiral { 58 } else if small { 48 } else { 52 };
     // Actual compact snow bunting, two anatomical feather fans and
     // three attached tail feathers. Each moving wing keeps native owners.
     for (s, arm, tip) in WINGS {
@@ -283,15 +283,16 @@ pub(super) fn bunting(m: &mut Model, name: &str) {
         // body-local brush hinge becomes their aerodynamic base.
         m.brush([0, 33, -11]);
     }
-    let (lid, _) = m.eye_joints(HEAD, y, 7);
-    m.pair(lid, WHITE, [11, y, 24], [6, 7, 5]);
-    m.eyes(HEAD, [0, y, 27], 11, 7);
-    bill(m, DARK, [y - 6, 22], [17, 6, 5, 2]);
+    let (size,spacing,forward) = if spiral { (9,15,6) } else { (7,11,0) };
+    let (lid, _) = m.eye_joints(HEAD, y, size);
+    m.pair(lid, WHITE, [spacing, y, 24+forward], [size-1, size, 5]);
+    m.eyes(HEAD, [0, y, 27+forward], spacing, size);
+    bill(m, DARK, [y - 6, 22+forward], if spiral { [17,7,6,2] } else { [17,6,5,2] });
     for s in [-1, 1] {
         m.brow(
-            [s * 10, y + if small { 9 } else { 7 }, 25],
+            [s * (spacing-1), y + if small { 9 } else if spiral { 10 } else { 7 }, 25+forward],
             if small { WHITE } else { DARK },
-            [7, 2, 4],
+            if spiral { [9,2,4] } else { [7,2,4] },
             s * if small { 4 } else { 16 },
         );
     }

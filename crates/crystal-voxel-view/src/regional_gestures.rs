@@ -461,6 +461,17 @@ fn details(name: &str, t: f32, pose: &mut Pose) {
                     * Quat::from_rotation_y(-side * 0.16 * (1. - lag));
             }
         }
+        "whitewhirl" => {
+            // The upper and lower banks are deliberately different feather
+            // fans. Ease their recovery in opposite phases while the head
+            // stays attentive; the three source streamers keep their
+            // distinct existing BRUSH follow-through.
+            let gust = pulse(t,0.18,0.63);
+            let following = pulse(t,0.34,0.80);
+            pose[RIGHT_TIP].rotation *= Quat::from_rotation_y(-0.16*gust);
+            pose[LEFT_TIP].rotation *= Quat::from_rotation_z(-0.10*following);
+            pose[HEAD].rotation *= Quat::from_rotation_y(0.15*(gust-following));
+        }
         "deepulse" | "noctector" => {
             // The open cave wings are a real lateral fan. On the return
             // stroke a compact wrist still flexes, but the adult's long

@@ -991,6 +991,23 @@ mod tests {
             }
             assert!(fan.iter().skip(1).all(|p|p.pigments.iter().filter(|w|w[0]>0.6).count()>180));
         }
+        let head = parts.iter().find(|p| p.name == "snow bunting rounded head").unwrap();
+        let crown = head.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
+        assert_eq!(crown,82., "adult head grows within the original 108-unit wing span");
+        assert!(head.pigments.iter().filter(|p| p.iter().sum::<f32>() < 0.35).count() > 100,
+                "distinct source-black cheek patch, not a flat cyan bird");
+        let tails = parts.iter().filter(|p|p.name == "attached tail feather streamer").collect::<Vec<_>>();
+        assert_eq!(tails.len(),3);
+        assert!(tails.windows(2).all(|p| (p[0].positions.last().unwrap()[2]-p[1].positions.last().unwrap()[2]).abs() >= 11.));
+        for joint in ["tip_left","tip_right"] {
+            let leading = parts.iter().find(|p| p.name == "broad snow feather vane" && p.joint == joint).unwrap();
+            assert!(leading.pigments.iter().map(|p|p[2]).sum::<f32>()/leading.pigments.len() as f32 > 0.70,
+                    "continuous indigo leading feather, native pale trailing fan");
+        }
+        let mut m=Model::new([[255;3],[66,222,255],[49,66,198],[0;3]],Gaze::for_species("whitewhirl"));
+        assert!(super::super::wings::sculpt(&mut m,"whitewhirl"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].radius,9.);
         assert!(parts.iter().flat_map(|p|p.positions.iter()).all(|v| v[1]>0.0));
     }
 
