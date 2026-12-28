@@ -42,36 +42,98 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("BOUNDARY WATERS"),
                 Pines,
                 "THE LOST ANCHOR",
-                [
-                    "FIND ANJA AT THE WEST",
-                    "DOCK. REMOVE THE NET",
-                    "ANCHOR, THEN RESCUE",
-                    "THE TRAPPED BARBELISK.",
-                ],
+                if has("EVENT_MN_WATCH_NET") {
+                    [
+                        "THE ANCHOR IS UNTIED.",
+                        "FIND BARBELISK WEST OF",
+                        "THE DOCK BY THE SHORE.",
+                        "FACE IT AND PRESS A.",
+                    ]
+                } else if has("EVENT_MN_WATCH_DOCK") {
+                    [
+                        "THE FISH IS STILL PINNED.",
+                        "FIND THE ORANGE ANCHOR",
+                        "JUST WEST OF ANJA.",
+                        "FACE IT, PRESS A, YES.",
+                    ]
+                } else {
+                    [
+                        "FIND ANJA AT THE WEST",
+                        "DOCK. TALK TO HER FIRST.",
+                        "SHE'LL SHOW YOU THE NET.",
+                        "ELY ANJA OFFERS A RIDE.",
+                    ]
+                },
             ))
         } else if !has("EVENT_MN_WATCH_BIRD") {
             Some(note_at(
                 Town("BEMIDJI"),
                 Pines,
                 "NESTING LANE",
-                [
-                    "FIND ANJA IN LAYERED",
-                    "FEN. REMOVE THE NORTH",
-                    "AND EAST MARKERS,",
-                    "THEN CHECK ON LOOBIT.",
-                ],
+                match (
+                    has("EVENT_MN_WATCH_FEN"),
+                    has("EVENT_MN_WATCH_NORTH"),
+                    has("EVENT_MN_WATCH_EAST"),
+                ) {
+                    (_, true, true) => [
+                        "BOTH MARKERS ARE GONE.",
+                        "LOOBIT LANDED BETWEEN",
+                        "THE TWO MARKER SITES.",
+                        "APPROACH FROM EAST, A.",
+                    ],
+                    (_, true, false) => [
+                        "NORTH CORD IS GONE.",
+                        "EAST MARKER IS STILL ON",
+                        "THE EAST POOL BY ANJA.",
+                        "FACE IT, PRESS A, YES.",
+                    ],
+                    (_, false, true) => [
+                        "EAST CORD IS GONE.",
+                        "FOLLOW THE DRY PATH",
+                        "NORTHWEST TO NORTH RIB.",
+                        "FACE MARKER, A, YES.",
+                    ],
+                    (true, false, false) => [
+                        "EAST MARKER WEST OF ANJA.",
+                        "OTHER IS NORTHWEST ON",
+                        "NORTH RIB. FACE EACH",
+                        "PRESS A, ANSWER YES.",
+                    ],
+                    (false, false, false) => [
+                        "ANJA OFFERS A FEN RIDE.",
+                        "FROM DOCK OR ELY CENTER.",
+                        "IN LAYERED FEN, TALK TO",
+                        "ANJA AT EAST ENTRANCE.",
+                    ],
+                },
             ))
         } else if !has("EVENT_MN_WATCH_RESCUED") {
             Some(note_at(
                 Road(8),
                 Pines,
                 "STILLROOT RESCUE",
-                [
-                    "MEET ANJA IN THE GROVE.",
-                    "STOP SOREN, THEN",
-                    "FREE THE TRAPPED",
-                    "LOOBIT BY THE POOL.",
-                ],
+                if has("EVENT_MN_WATCH_SOREN") {
+                    [
+                        "SOREN OPENED THE SNARE.",
+                        "LOOBIT IS SOUTH OF HIM.",
+                        "FACE THE BIRD, PRESS A.",
+                        "THEN RETURN TO ANJA.",
+                    ]
+                } else if has("EVENT_MN_WATCH_GROVE") {
+                    [
+                        "SOREN IS NORTH OF ANJA.",
+                        "TALK TO HIM BY THE POOL.",
+                        "SAY YES TO HIS BATTLE.",
+                        "THEN FREE THE LOOBIT.",
+                    ]
+                } else {
+                    [
+                        "ANJA OFFERS A GROVE RIDE.",
+                        "FEN EAST ENTRANCE OR ELY.",
+                        "TALK TO HER IN STILLROOT.",
+                        "SOREN SET A NEW SNARE.",
+                    ]
+                },
             ))
         } else if !has("EVENT_MN_WATCH_DONE") {
             Some(note_at(
@@ -534,6 +596,39 @@ mod tests {
         assert!(lead(&flags(&["REED_JOINED_ICE"]), &badges(2)).is_none());
         assert!(lead(&flags(&["ICE_CAPTIVE_RESCUED"]), &badges(2)).is_none());
     }
+    #[test]
+    fn watershed_notes_follow_each_actual_rescue_receipt() {
+        let mut state = flags(&["LEAGUE_CHAMPION"]);
+        for (receipt, heading, phrase) in [
+            ("WATCH_BRIEF", "THE LOST ANCHOR", "TALK TO HER FIRST"),
+            ("WATCH_DOCK", "THE LOST ANCHOR", "ORANGE ANCHOR"),
+            ("WATCH_NET", "THE LOST ANCHOR", "THE ANCHOR IS UNTIED"),
+            ("WATCH_FISH", "NESTING LANE", "ANJA OFFERS A FEN RIDE"),
+            ("WATCH_FEN", "NESTING LANE", "EAST MARKER WEST OF ANJA"),
+            ("WATCH_EAST", "NESTING LANE", "NORTHWEST TO NORTH RIB"),
+            ("WATCH_NORTH", "NESTING LANE", "LOOBIT LANDED BETWEEN"),
+            ("WATCH_BIRD", "STILLROOT RESCUE", "ANJA OFFERS A GROVE RIDE"),
+            ("WATCH_GROVE", "STILLROOT RESCUE", "SAY YES TO HIS BATTLE"),
+            ("WATCH_SOREN", "STILLROOT RESCUE", "FACE THE BIRD, PRESS A"),
+            ("WATCH_RESCUED", "WATERSHED STEWARD", "REGISTER YOUR RESCUES"),
+            ("WATCH_DONE", "WATERSHED STEWARD", "LUCKY EGG"),
+        ] {
+            state.insert(format!("EVENT_MN_{receipt}"));
+            let result = lead(&state, &badges(8)).expect("active Watch objective");
+            assert_eq!(result.heading, heading, "{receipt}");
+            assert!(result.body.join(" ").contains(phrase), "{result:?}");
+            assert!(result.body.iter().all(|line| line.len() <= 25), "{result:?}");
+            assert_eq!(result.render().len(), 160 * 144 * 4);
+            if receipt == "WATCH_FEN" {
+                let mut reverse = state.clone();
+                reverse.insert("EVENT_MN_WATCH_NORTH".into());
+                let page = lead(&reverse, &badges(8)).expect("east marker remains");
+                assert!(page.body.join(" ").contains("EAST MARKER IS STILL ON"));
+                assert!(page.body.iter().all(|line| line.len() <= 25));
+            }
+        }
+    }
+
     #[test]
     fn cinematic_northern_handoffs_and_legacy_completion() {
         check(
