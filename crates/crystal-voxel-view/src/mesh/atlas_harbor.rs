@@ -359,6 +359,25 @@ fn fixed_powder(surface:&mut SurfaceMeshData,first:usize,key:&str,water:f32,unit
     }
 }
 
+// The imported Duluth beacon's actual lantern roof is the authored
+// Pigment geometry in local Y 6.62..7.40. Glow glazing ends at 6.446
+// and its finial begins above 7.50. Only these sloped roof faces acquire
+// snow: neither the glass, signal light, white/red tower nor wet base.
+fn lighthouse_powder(surface:&mut SurfaceMeshData,first:usize,base:f32,scale:f32){
+    let end=surface.positions.len();
+    for i in (first..end).step_by(4){
+        if i+4>end||surface.normals[i][1]<0.45
+            ||surface.positions[i..i+4].iter().any(|p|!(6.60..=7.43).contains(&((p[1]-base)/scale)))
+            ||surface.uvs[i..i+4].iter().any(|uv|*uv!=crate::scenery_finish::ATLAS_PAINT_UV){continue;}
+        let mut points:[[f32;3];4]=surface.positions[i..i+4].try_into().unwrap();
+        let normal=surface.normals[i];
+        for p in &mut points{p[1]+=0.016*scale;}
+        let ripple=((points[0][0]/scale*2.1+points[0][2]/scale*3.2).sin()+1.)*0.5;
+        let snow=[0.87+ripple*0.07,0.93+ripple*0.04,0.98,1.];
+        super::append_quad_colors(surface,points,normal,[crate::scenery_finish::ATLAS_PAINT_UV;4],[snow;4]);
+    }
+}
+
 fn granite_sill(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -466,7 +485,8 @@ fn append_fleet(
         let first=mesh.solid.positions.len();
         if site.append(&mut mesh.solid, base, [width, height, height])
             && crate::minnesota::frame_snow_cover(frame,&frame.map_id,[site.x*2.,site.z*2.])>=0.5 {
-            fixed_powder(&mut mesh.solid,first,site.key,level,grid.tile_height);
+            if site.key=="lighthouse" {lighthouse_powder(&mut mesh.solid,first,base[1],height);}
+            else {fixed_powder(&mut mesh.solid,first,site.key,level,grid.tile_height);}
         }
     }
 }
@@ -478,6 +498,21 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn exact_duluth_lighthouse_roof_snow_keeps_glazing_finial_and_native_geometry(){
+        let base=[0.,3.,0.];let scale=16.;let mut clear=SurfaceMeshData::default();
+        assert!(atlas_art::append(&mut clear,"lighthouse",base,[scale;3],0.6));
+        let mut snow=clear.clone();let n=clear.positions.len();
+        lighthouse_powder(&mut snow,0,base[1],scale);
+        assert!(snow.positions.len()>n);
+        assert_eq!(&snow.positions[..n],clear.positions.as_slice());
+        assert_eq!(&snow.uvs[..n],clear.uvs.as_slice());
+        assert_eq!(&snow.colors[..n],clear.colors.as_slice());
+        assert!(snow.positions[n..].iter().all(|p|(6.60..7.47).contains(&((p[1]-base[1])/scale))));
+        assert!(snow.uvs[n..].iter().all(|uv|*uv==crate::scenery_finish::ATLAS_PAINT_UV));
+        let original_max=clear.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
+        assert_eq!(snow.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max),original_max);
+    }
     #[test]
     fn fixed_harbor_powder_preserves_original_rock_pier_and_waterline_geometry(){
         for key in ["boulders","pier"] {
