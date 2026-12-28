@@ -586,6 +586,13 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
 fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     let (_, runtime) = winona::load();
     let data = runtime.data();
+    // Read the earlier complete 204+8 receipt stage separately. Only the
+    // exact newly reviewed Willow winter habitat is disabled; her previous
+    // two local substitutions were bound to different source maps.
+    let mut receipt_stage=data.clone();
+    let zone=receipt_stage.wild_encounters.get_mut("MnR08C00R01").context("Willow habitat")?
+        .zones.iter_mut().find(|z|z.id=="MN_GLADE_R08").context("Willow actual glade")?;
+    ensure!(zone.grass_rates.insert("day".into(),0)==Some(10),"exact positive native glade encounter rate");
     // A native encounter table by itself is not evidence of an active spawn.
     // Leech Lake's base grass is disabled; Inez must use the actual local
     // night-water source. Nora's Loobit is caught only in active night grass.
@@ -658,7 +665,7 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
                 .with_context(|| format!("{id} actual encounter"))?
                 .clone();
             let TrainerBattleStartStatus::Started(current) =
-                data.trainer_battle_start(&state, request.clone())?
+                receipt_stage.trainer_battle_start(&state, request.clone())?
             else {
                 anyhow::bail!("{id} native current")
             };
@@ -907,5 +914,83 @@ fn mille_lacs_frozen_shore_night_habitat_preserves_green_leeches_and_native_odds
             ensure!(!entries.iter().any(|e|e.species=="TESSLARV"),"do not reintroduce ubiquitous larvae");
         }
     }
+    Ok(())
+}
+
+
+/// Actual native prepared ordinary battles, not a campaign playthrough.
+#[test]
+fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_parties() -> Result<()> {
+    use crystal_core::world::{encounters::TimeOfDay, fishing::resolve_fishing_slot};
+    let (_,runtime)=winona::load(); let data=runtime.data();
+    let rows:Vec<serde_json::Value>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/identity-teams.json"
+    ))?;
+    ensure!(rows.len()==3,"exact class identity scope");
+    let group=data.maps["MnR07C00R01"].attributes.fishing_group.as_deref().context("real local rod group")?;
+    let fish_group=&data.fishing.groups[group];
+    ensure!(group=="FISHGROUP_MN_ECO_MNR07C00R01"&&fish_group.bite_threshold==128,"exact native lake fishing group and positive chance");
+    for (species,expected_rolls) in [("MAYQUIP",90),("PIKELING",89)] {
+        let rolls=(0..=u8::MAX).filter(|roll|resolve_fishing_slot(&data.fishing,group,"GOOD_ROD",TimeOfDay::Day,*roll)
+            .is_ok_and(|e|e.species==species&&e.level==20)).count();
+        ensure!(rolls==expected_rolls,"{species} exact positive native day rod slot probability");
+    }
+    // The separate earned_rods_native_claim_helper_all_three_houses_and_continue
+    // test exercises the real prior Route 3 door and reusable Good Rod gift.
+    ensure!(data.maps.contains_key("MnRiverValleyFishingGuruHouse"),"Good Rod house exists before Route 7");
+    let mut previous=data.clone();
+    previous.fishing.groups.get_mut(group).context("rod group")?.bite_threshold=0;
+    let zone=previous.wild_encounters.get_mut("MnR08C00R01").context("Willow local habitat")?
+        .zones.iter_mut().find(|z|z.id=="MN_GLADE_R08").context("Willow local glade")?;
+    ensure!(zone.grass_rates.insert("day".into(),0)==Some(10),"exact native winter glade rate");
+    let mut checked=0;
+    for row in rows {
+        let id=row["trainer"].as_str().context("trainer identity")?;
+        let map=row["map"].as_str().context("actual trainer map")?;
+        let old=row["old"].as_str().context("previous partner")?;
+        let new=row["new"].as_str().context("new partner")?;
+        let slot=row["slot"].as_u64().context("partner slot")? as usize;
+        ensure!(data.local_trainer_ecology_replacement(id,slot,old,new),"positive local origin for {id}");
+        ensure!(!previous.local_trainer_ecology_replacement(id,slot,old,new),"disabled source cannot justify {id}");
+        let owner=&data.maps[map];
+        let request=owner.trainer_scripts.values().find(|r|r.trainer_id==id)
+            .or_else(||owner.scripted_trainer_battles.iter().map(|r|&r.request).find(|r|r.trainer_id==id))
+            .context("actual local trainer request")?.clone();
+        let authored=data.trainers.get(id).context("actual authored trainer")?;
+        let mut legacy=data.clone(); legacy.maps.remove(map);
+        for level in [1,100] {
+            let mut state=GameState::reset_wram_for_new_game();
+            assert!(state.storage.party.add_pokemon(data.create_pokemon("KINDLIT",level,Dv::default())?));
+            state.sync_party_from_storage();
+            let TrainerBattleStartStatus::Started(current)=data.trainer_battle_start(&state,request.clone())?
+                else{anyhow::bail!("missing current {id}")};
+            let TrainerBattleStartStatus::Started(prior)=previous.trainer_battle_start(&state,request.clone())?
+                else{anyhow::bail!("missing previous {id}")};
+            let TrainerBattleStartStatus::Started(original)=legacy.trainer_battle_start(&state,request.clone())?
+                else{anyhow::bail!("missing authored {id}")};
+            ensure!(current.enemy_party.len()==2 && prior.enemy_party.len()==2,"unchanged two-party identity");
+            ensure!(current.enemy_party.iter().map(|p|(p.level,&p.item,&p.dvs)).eq(prior.enemy_party.iter().map(|p|(p.level,&p.item,&p.dvs))),"unchanged difficulty identity");
+            ensure!(current.enemy_party[0]==prior.enemy_party[0]&&slot==1,"keep actual first partner");
+            let new_partner=&current.enemy_party[slot];
+            ensure!(new_partner.species.id==new&&prior.enemy_party[slot].species.id==old,"actual class-specific swap {id}");
+            let desired_type=match id {"MN_R07_T04"=>"BUG","MN_R07_T02"=>"WATER", "MN_R08_T02"=>"ICE", _=>unreachable!()};
+            ensure!(new_partner.species.type1.as_str()==desired_type || new_partner.species.type2.as_str()==desired_type,"class identity");
+            let bst=|m:&crystal_core::models::Pokemon|{let b=&m.species.base_stats; b.hp+b.attack+b.defense+b.special_attack+b.special_defense+b.speed};
+            ensure!(bst(new_partner).abs_diff(bst(&prior.enemy_party[slot]))<=50,"bounded ordinary partner pressure");
+
+            ensure!(new_partner.moves.iter().all(|m|data.learnsets[new].iter().any(|l|l.0<=new_partner.level&&l.1==m.name))&&
+                new_partner.moves.iter().any(|m|data.moves[&m.name].power>1),"natural active attacks");
+            for battle in [&current,&prior,&original] {
+                data.validate_saved_trainer_enemy_party_for_player(authored,&battle.enemy_party,&battle.enemy_pokemon,&request.source_script,&state.storage.party)?;
+            }
+            if id=="MN_R08_T02" {
+                ensure!(prior.enemy_party[0].species.id=="RIMEFOIL"&&original.enemy_party[0].species.id=="HARESKIFT","exact Willow predecessor stages");
+                let mut mixed=current.enemy_party.clone(); mixed[0]=original.enemy_party[0].clone();
+                ensure!(data.validate_saved_trainer_enemy_party_for_player(authored,&mixed,&mixed[0],&request.source_script,&state.storage.party).is_err(),"reject unauthorized staged mixture");
+            }
+            checked+=1;
+        }
+    }
+    ensure!(checked==6,"all three exact native endpoint receipts");
     Ok(())
 }
