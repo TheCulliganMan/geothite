@@ -592,27 +592,6 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
-        "MnStPaulFairExhibitionHall",
-        &[
-            (
-                "MnIcemythText_attendant_intro",
-                &[
-                    "I put ICE CASTING on the card. That's what I was told it was.",
-                    "I heard tapping. I asked the girl to take her hands off the glass. She held them up, and it tapped again.",
-                    "Ask the girl and the porter west of me. Read the latch beside me, then the drip tray to the east. Bring me all four accounts.",
-                ],
-            ),
-            (
-                "MnIcemythText_attendant_compare",
-                &[
-                    "An eye, a knock, and the seal's still whole. I'll take the ICE CASTING card down.",
-                    "The frost runs to the service stairs, just left of the drip tray at the east end of the hall.",
-                    "Go downstairs. Examine the spare case in the northwest part of that room. I'll keep the crowd up here.",
-                ],
-            ),
-        ],
-    ),
-    (
         "MnLayeredFen",
         &[
             (
@@ -1118,6 +1097,26 @@ impl GameDataSet {
         }
         for &(name, updates) in LINES {
             edit(self, name, updates)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn continuity_omits_retired_exhibit_and_keeps_active_mitwist_clues() -> Result<()> {
+        let roster = crate::northstar_regional_roster::RegionalRoster::current()?;
+        assert!(!roster.allowed.contains("ICEMYTH"));
+        assert!(roster.allowed.contains("MITWIST"));
+        assert!(LINES.iter().all(|(_, labels)| labels.iter()
+            .all(|(label, _)| !label.starts_with("MnIcemyth"))));
+        let (_, labels) = LINES.iter().find(|(map, _)| *map == "MnLayeredFen")
+            .context("active MITWIST continuity")?;
+        for required in ["MnFenText_observer_intro", "MnFenText_folded_path", "MnFenText_hollow_open"] {
+            assert_eq!(labels.iter().filter(|(label, _)| *label == required).count(), 1);
         }
         Ok(())
     }
