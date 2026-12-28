@@ -354,3 +354,39 @@ fn live_record_inscription_uses_original_uvs_and_outward_face() {
         );
     }
 }
+
+#[test]
+fn regional_link_partition_and_terminal_keep_identical_sparse_ownership_and_actor_opening() {
+    for console in [false,true]{
+        let (cells,g,mut n)=fixture([5,0],[4,9]);
+        if console {
+            n.finish=Finish::LinkConsole;
+            n.rows=&[0,0,4,6,6,6,0,0,0];
+            n.shells=&[[1,2,2,4]];
+        }
+        let nets: &'static [Network]=Box::leak(vec![n].into_boxed_slice());
+        let refs=cells.iter().collect::<Vec<_>>();
+        let run=|regional|{
+            let mut claims=vec![false;cells.len()];
+            let placements=resolve_fixture(nets,&cells,&g,[5,0],None,&claims);
+            let mut mesh=TerrainMeshData{authored_cells:vec![None;cells.len()],footing_heights:vec![0.25;cells.len()],..Default::default()};
+            assert!(append_regional(&mut mesh,&refs,&g,&placements[0],&mut claims,regional));
+            (mesh,claims)
+        };
+        let (old,a)=run(false);let (new,b)=run(true);
+        assert_eq!(a,b);
+        assert_eq!(old.authored_cells,new.authored_cells);
+        assert_eq!(old.footing_heights,new.footing_heights);
+        assert_eq!(old.textured.positions,new.textured.positions);
+        assert_ne!(old.solid.positions,new.solid.positions);
+        for &[x,y,z] in &new.solid.positions{
+            assert!((8.0..=24.).contains(&x));
+            if console{
+                assert!((16.0..=48.).contains(&z)&&(0.0..=20.).contains(&y));
+                assert!(x>=16.||z>=24.,"unchanged native terminal notch");
+            }else{
+                assert!((0.0..=64.).contains(&z)&&(0.0..=16.).contains(&y));
+            }
+        }
+    }
+}

@@ -2,6 +2,8 @@
 //! reception, source inscription, Time Capsule doorway and actor openings.
 use super::*;
 use crate::live_profiles::Document;
+#[path="cable_regional_design.rs"]
+mod regional_design;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Finish {
@@ -385,6 +387,12 @@ pub(super) fn append_regional(
         }
         for &[dx, dy, width, depth] in p.network.shells {
             let (w, _, n, _) = g.bounds(p.column + dx, p.row + dy);
+            if regional_refit && p.network.finish==Finish::LinkConsole {
+                let south=n+depth as f32*g.tile_height;
+                regional_design::console(&mut mesh.solid,[w,w+width as f32*g.tile_width,n,south],g.tile_height/8.,
+                    if p.network.anchor==[12,0]{[0.68,0.08,0.1]}else{[0.10,0.30,0.67]});
+                continue;
+            }
             let (model, rise, fitted_depth) = match p.network.finish {
                 Finish::RearWall => (
                     crate::interior_models::model(crate::interior_models::ModelKind::WallClinical),
@@ -458,6 +466,12 @@ pub(super) fn append_regional(
     }
     for &[dx, dy, width, depth] in p.network.shells {
         let (west, _, north, _) = g.bounds(p.column + dx, p.row + dy);
+        if regional_refit && p.network.finish == Finish::Partition {
+            let bounds=[west,west+width as f32*g.tile_width,north,north+depth as f32*g.tile_height];
+            let accent=match p.network.anchor[0]{5=>[0.68,0.08,0.10],13=>[0.10,0.30,0.67],_=>[0.76,0.43,0.09]};
+            regional_design::partition(&mut mesh.solid,bounds,g.tile_height/8.,accent,depth!=8);
+            continue;
+        }
         let model = if p.network.finish == Finish::TimeCapsule {
             crate::cable_club_models::time_capsule()
         } else if depth == 8 {
