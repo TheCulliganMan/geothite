@@ -602,6 +602,30 @@ const ANGLERS: &[Angler] = &[
         lost: &["There's time for", "another cast."],
         after: &["The west shack is", "good for shelter.", "Fish a center hole", "with your ROD."],
     },
+    Angler {
+        map: "MnR11C00R01",
+        suffix: "R11_BASALT_IVAR",
+        name: "IVAR",
+        tile: [10,36],
+        woman: false,
+        team: &[("TORROUT",39),("BARBELISK",43)],
+        seen: &["Up above the lake,", "this pond freezes.", "TORROUT still bite", "under the ice!"],
+        won: &["A lively catch!", "Well played."],
+        lost: &["Keep your gloves", "on in this cold!"],
+        after: &["Fish the pond here.", "Superior is open."],
+    },
+    Angler {
+        map: "MnR11C00R02",
+        suffix: "R11_SPLIT_SAGE",
+        name: "SAGE",
+        tile: [10,12],
+        woman: true,
+        team: &[("RILLBOW",39),("SCUTLET",41)],
+        seen: &["The woods shelter", "this little pond.", "I brought SCUTLET", "for a snow battle."],
+        won: &["That warmed me up!"],
+        lost: &["The fish can wait.", "Try again."],
+        after: &["Use your ROD in", "the little hole."],
+    },
 ];
 
 fn identity(row: &Angler) -> String {

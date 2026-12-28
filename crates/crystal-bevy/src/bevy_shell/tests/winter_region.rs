@@ -1488,7 +1488,7 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
             total_houses+=1;
         }
     }
-    assert_eq!(total_holes,136);
+    assert_eq!(total_holes,139);
     assert_eq!(total_houses,34);
     let mut time=TimeState::default();
     let cold=(1..=28).find_map(|day|{
@@ -1533,6 +1533,43 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
         assert!(winter_water::ice_shack_origin(name,safe).is_none());
         data.overworld_session_for_traversal_with_state(name,safe,state.frame_counter,mode.traversal_state(),Some(&state))?;
         assert!(module.attributes.fishing_group.is_some());
+    }
+    Ok(())
+}
+
+/// Actual source cells, not map-wide cold tint: three tiny North Shore
+/// kettle ponds separated from every waterfall and the open Superior coast.
+#[test]
+#[ignore="requires exact Northstar winter-region controller pack"]
+fn north_shore_native_ponds_keep_superior_open() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{OverworldMapData,TilePosition}};
+    let path=PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
+    let root=AssetRoot::new(path.parent().expect("pack parent"));
+    let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(path)?)?;
+    let data=runtime.data();
+    for (name,expected,holes,angler) in [
+        ("MnR11C00R01",80,4,"MN_ICE_FISHER_R11_BASALT_IVAR"),
+        ("MnR11C00R02",48,2,"MN_ICE_FISHER_R11_SPLIT_SAGE"),
+    ] {
+        let module=&data.maps[name];
+        let model=OverworldMapData::from_attributes(name,&module.attributes,module.blocks.clone());
+        let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+        let (w,h)=(model.width*2,model.height*2);
+        let mut counts=[0,0,0];
+        for y in 0..h as i16 { for x in 0..w as i16 {
+            let p=TilePosition::new(x,y);
+            let raw=sample_raw_collision(&model,&bank,p).unwrap().permission;
+            assert_eq!(winter_water::effective_permission(name,Phase::Open,p,w,h,raw),raw);
+            let cold=winter_water::effective_permission(name,Phase::Frozen,p,w,h,raw);
+            if raw==permissions::WATER && winter_water::standing_basin(name,p) {
+                counts[0]+=1;
+                if winter_water::ice_hole(name,p,w,h){assert_eq!(cold,permissions::WATER);counts[1]+=1;}
+                else {assert_eq!(cold,permissions::FLOOR);}
+            } else {assert_eq!(cold,raw);if raw==permissions::WATER {counts[2]+=1;}}
+        }}
+        assert_eq!(counts[0],expected);assert_eq!(counts[1],holes);assert!(counts[2]>300);
+        assert!(module.objects.iter().any(|o|o.object_identifier.as_deref()==Some(angler)));
     }
     Ok(())
 }
