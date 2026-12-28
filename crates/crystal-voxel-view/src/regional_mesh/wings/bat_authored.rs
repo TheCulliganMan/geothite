@@ -119,6 +119,17 @@ mod tests {
                     .map(|v| v[0].abs())
                     .fold(0., f32::max);
                 assert!((xmax - span).abs() < 2.5);
+                let wrist_height = if species == "noctector" { 85. } else { 81. };
+                let patagia = wing_parts.iter().filter(|p| p.name.contains("patagium"));
+                for wing in patagia {
+                    let end = wing.positions.last().unwrap();
+                    // Taper into a real downturned outer finger, not the
+                    // broad rounded cap of the obsolete accordion slab.
+                    assert!(end[1] < 0.55 * wrist_height && end[2] < -17.);
+                    let dark = wing.pigments.iter().filter(|w| w[2] > w[1]).count();
+                    assert!(dark > wing.positions.len() / 3, "indigo membrane ribs and edges");
+                    assert!(wing.pigments.iter().any(|w| w[1] > 0.55), "native rich inner membrane");
+                }
             }
             for p in parts {
                 assert!(p.positions.iter().flatten().all(|x| x.is_finite()));
@@ -140,6 +151,14 @@ mod tests {
                 assert_eq!(m.hinges[RIGHT], Some(Vec3::new(11.,62.,-6.)));
                 assert_eq!(m.hinges[LEFT_TIP], Some(Vec3::new(-14.,56.,10.)));
                 assert_eq!(m.hinges[RIGHT_TIP], Some(Vec3::new(14.,56.,10.)));
+            } else {
+                let (shoulder_y, wrist_x, wrist_y) = if species == "noctector" {
+                    (45., 54., 85.)
+                } else { (46., 40., 81.) };
+                assert_eq!(m.hinges[LEFT], Some(Vec3::new(-12., shoulder_y, -2.)));
+                assert_eq!(m.hinges[RIGHT], Some(Vec3::new(12., shoulder_y, -2.)));
+                assert_eq!(m.hinges[LEFT_TIP], Some(Vec3::new(-wrist_x, wrist_y, -10.)));
+                assert_eq!(m.hinges[RIGHT_TIP], Some(Vec3::new(wrist_x, wrist_y, -10.)));
             }
             assert!(m.owners.contains(&LEFT) && m.owners.contains(&RIGHT));
             assert!(m.owners.contains(&CREST) && m.owners.contains(&RIGHT_CREST));

@@ -165,6 +165,11 @@ fn bat(m: &mut Model, name: &str) {
         } else {
             let span = if adult { 104 } else { 77 };
             let wrist = [s * (span * 52) / 100, if adult { 85 } else { 81 }, -9];
+            // The patagium starts beside the chest, and the raised bony
+            // ridge ends at the thumb. Do not let the generic broad-wing
+            // pivots snap outward into the middle of the membrane.
+            m.hinge(arm, [s * 12, if adult { 45 } else { 46 }, -2]);
+            m.hinge(tip, [wrist[0], wrist[1], -10]);
             // Actual little wing thumb, anchored to the native shoulder/wrist.
             m.taper(arm, DARK, wrist, [wrist[0] + s * 3, wrist[1] + 7, -5], 5, 0);
             m.taper(arm, LIGHT, [wrist[0] + s, wrist[1] + 2, -7], [wrist[0] - s * 3, wrist[1] + 8, -4], 3, 0);
