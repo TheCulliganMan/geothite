@@ -7,6 +7,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[path = "terrace_regions/route2_south_ground.rs"]
 mod route2_south_ground;
 
 #[derive(Clone, Debug, PartialEq)]
