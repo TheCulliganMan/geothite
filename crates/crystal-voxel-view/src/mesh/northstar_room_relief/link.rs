@@ -465,6 +465,37 @@ fn lobby_west_source(p:&Plan,x:usize)->Option<(u16,[u16;4])> {
     };
     (p.cell(x,0)==Some((block,b'.'))).then_some((block,art))
 }
+// Exact original upper row door glyphs: same native door, separate visual
+// lintel above its clear threshold. No wall base or authored claim here.
+fn lobby_portal_source(p:&Plan,x:usize)->Option<(u16,[u16;4])>{
+    if p.map!="Pokecenter2F"||p.bank!="pokecenter"||(p.width,p.height)!=(28,16){return None;}
+    let id=match x{5=>0x2b,9=>0x0a,_=>return None};
+    (p.cell(x,0)==Some((id,b'.'))).then_some((id,[34,35,50,51]))
+}
+fn lobby_high_lintel(k:&mut Kit<'_>,portal:bool,x:usize,already_wall:bool){
+    // The native 2D rear arcade is continuous above the actual service
+    // apertures. Connect only the verified existing north row. A header
+    // never extends out of the room or descends into the portal.
+    if portal {
+        k.block([0.,16.,30.55,33.78,0.8,3.0],CASE);
+        k.block([0.7,15.3,31.1,33.1,3.0,3.34],DARK);
+        k.block([1.05,14.95,31.4,32.8,3.34,3.5],STEEL);
+    } else if !already_wall {
+        // Another original source owner can legitimately occupy a blocked
+        // north square. Restore only the upper architectural panel above
+        // its machinery, retaining that owner's lower shape and footing.
+        k.block([0.,16.,25.2,33.78,0.8,3.0],CASE);
+        k.block([0.75,15.25,26.2,32.55,3.0,3.48],DARK);
+        k.block([1.3,14.7,26.65,32.15,3.48,3.6],STEEL);
+        k.block([1.85,14.15,27.0,31.8,3.6,3.68],CASE);
+        let tint=if x<8{RED}else if x<12{[0.15,0.40,0.76]}else{BRASS};
+        k.block([2.05,13.95,27.12,27.48,3.68,3.77],tint);
+    }
+    // One real cornice across the authenticated wall/door row. Existing
+    // source walls rise 33.78; this is only the narrow shared bead.
+    k.block([0.,16.,33.78,34.28,0.65,3.5],STEEL);
+    k.block([0.,16.,34.28,34.68,0.45,3.8],BRASS);
+}
 fn lobby_west_bay(k:&mut Kit<'_>,x:usize){
     // Rear architectural strip lies entirely within the original blocked
     // north quarter. Unlike the low sparse partitions this closes the
@@ -511,25 +542,34 @@ fn lobby_west_rear(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGeom
     let p=&plans()[plan];
     if !frame.source_map_size_core_tiles.is_some_and(|s|s.x==28&&s.y==16){return;}
     for x in 0..16 {
-        let Some((id,glyphs))=lobby_west_source(p,x)else{continue;};
+        let (id,glyphs,portal)=if let Some((id,glyphs))=lobby_west_source(p,x){(id,glyphs,false)}
+            else if let Some((id,glyphs))=lobby_portal_source(p,x){(id,glyphs,true)}
+            else{continue;};
         let (Ok(col),Ok(row))=(usize::try_from(x as i32*2-frame.grid_origin.x),usize::try_from(-frame.grid_origin.y))else{continue;};
         if col+1>=g.width || row+1>=g.height {continue;}
         let plot=Plot{column:col,row,x,z:0,role:b'W',plan};
-        let live=plot.indices(g.width).into_iter().enumerate().all(|(i,idx)|{
+        let raw=plot.indices(g.width).into_iter().enumerate().all(|(i,idx)|{
             let (c,r)=(idx%g.width,idx/g.width);
             let Some(t)=frame.tiles.iter().find(|t|t.column as usize==c&&t.row as usize==r)else{return false;};
             let s=&t.source;
-            let owner=mesh.authored_cells.get(idx).copied().flatten();
             s.tileset_id.as_ref()=="pokecenter"&&s.metatile_id==id
                 && s.subtile_column as usize==2*(x%2)+i%2 && s.subtile_row as usize==i/2
                 && s.tile_index==glyphs[i]
-                && owner.is_none_or(|v|v.starts_with("pokecenter/cable_club_")||v=="special-room:connected-enclosure")
         });
-        if !live || frame.boundary_warps.iter().any(|w|(w.x,w.y)==(x as i32,0)){continue;}
+        if !raw{continue;}
+        let has_warp=frame.boundary_warps.iter().any(|w|(w.x,w.y)==(x as i32,0));
+        if has_warp&&!portal{continue;}
+        let full=!portal&&plot.indices(g.width).into_iter().all(|idx|
+            mesh.authored_cells.get(idx).copied().flatten().is_none_or(|v|
+                v.starts_with("pokecenter/cable_club_")||v=="special-room:connected-enclosure"));
+        let at_ground=plot.indices(g.width).into_iter().all(|idx|
+            mesh.footing_heights.get(idx).is_some_and(|h|h.abs()<=0.05*g.tile_height));
+        if !full&&!at_ground{continue;}
         let (w,_,n,_)=g.bounds(col,row);
         let mut k=Kit{mesh,grid:g,plot,p:finish(&p.style),origin:[w,n],scale:[g.tile_width/8.,g.tile_height/8.,g.tile_height/8.]};
         let start=k.mesh.solid.positions.len();
-        lobby_west_bay(&mut k,x);
+        if full{lobby_west_bay(&mut k,x);}
+        lobby_high_lintel(&mut k,portal,x,full);
         let end=k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }
@@ -703,6 +743,19 @@ mod tests {
         assert_eq!(p.cell(9,0),Some((0x0a,b'.')));
         assert!(lobby_west_source(p,5).is_none()&&lobby_west_source(p,9).is_none());
         assert!(lobby_west_source(p,16).is_none());
+        let portal=(0..16).filter(|&x|lobby_portal_source(p,x).is_some()).collect::<Vec<_>>();
+        assert_eq!(portal,[5,9]);
+        for x in [5,9]{assert_eq!(lobby_portal_source(p,x).unwrap().1,[34,35,50,51]);}
+        let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();
+        let grid=GridGeometry{width:2,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for (portal,already_wall,min_height) in [(true,false,30.55),(false,false,25.2),(false,true,33.78)]{
+            let mut mesh=TerrainMeshData::default();
+            let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:5,z:0,role:b'W',plan},p:finish("link-lobby"),origin:[0.,0.],scale:[1.;3]};
+            lobby_high_lintel(&mut k,portal,5,already_wall);
+            assert!(!mesh.solid.positions.is_empty());
+            assert!(mesh.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=16.&&p[2]>=0.&&p[2]<=3.8&&p[1]>=min_height&&p[1]<=34.68));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
     }
     #[test]
     fn link_cable_replacement_preserves_platform_and_mosaic(){
