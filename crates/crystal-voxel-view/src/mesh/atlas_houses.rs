@@ -611,6 +611,7 @@ impl Lot<'_> {
                 south,
             ],
             [u, v],
+            snow,
         );
         let panel = (sign_x.min(width as f32 - sign_x) - 0.035).min(0.87);
         self.sign(
