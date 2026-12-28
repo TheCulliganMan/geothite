@@ -283,29 +283,13 @@ pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree,
             },[1,1,2,3])
         }
         Stand::River => {
-            if broad < 4 {
-                (
-                    [
-                        &WILLOW, &ASPEN, &BIRCH, &WILLOW, &MAPLE, &OAK, &ASPEN, &MAPLE, &WILLOW,
-                    ][pick],
-                    [1, 1, 2, 3],
-                )
-            } else {
-                (
-                    [
-                        &WHITE_PINE,
-                        &CEDAR,
-                        &ASPEN,
-                        &BIRCH,
-                        &JACK_PINE,
-                        &CEDAR,
-                        &MAPLE,
-                        &SPRUCE,
-                        &WILLOW,
-                    ][pick],
-                    [1, 1, 2, 3],
-                )
-            }
+            use crystal_core::northstar::tree_seasons::winona::{RiverTree,river_tree};
+            (match river_tree(pick,broad) {
+                RiverTree::Willow=>&WILLOW,RiverTree::Aspen=>&ASPEN,
+                RiverTree::Birch=>&BIRCH,RiverTree::Maple=>&MAPLE,RiverTree::Oak=>&OAK,
+                RiverTree::WhitePine=>&WHITE_PINE,RiverTree::Cedar=>&CEDAR,
+                RiverTree::JackPine=>&JACK_PINE,RiverTree::Spruce=>&SPRUCE,
+            },[1,1,2,3])
         }
         Stand::Prairie => {
             use crystal_core::northstar::tree_seasons::moorhead::{PrairieTree,prairie_tree};

@@ -2,14 +2,27 @@
 //! classic civic mixed stand on ordinary full tree drawings.
 use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
-use crystal_core::northstar::tree_seasons::winona::{CivicTree,half_at};
+use crystal_core::northstar::tree_seasons::winona::{CivicTree,RiverTree,half_at,border_half_at,mouth_half_at};
 
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)
     ->Option<(GroveFamily,f32)>{
     if height!=4||s.tileset_id.as_ref()!=if matches!(map,"MnStCloud"|"MnRochester"){"johto_modern"}else{"johto"}||s.metatile_id!=5
         ||s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8
         {return None;}
-    let (raw,kind)=half_at(map,p[0],p[1])?;
+    if map=="MnMississippiWinonaMouth" {
+        let species=mouth_half_at(p[0],p[1])?;
+        let clear=match species {
+            RiverTree::Willow=>Tree::Willow,RiverTree::Aspen=>Tree::AtlasAspen,
+            RiverTree::Birch=>Tree::Birch,RiverTree::Maple=>Tree::AtlasMaple,
+            RiverTree::Oak=>Tree::AtlasOak,RiverTree::WhitePine=>Tree::WhitePine,
+            RiverTree::Cedar=>Tree::AtlasCedar,RiverTree::JackPine=>Tree::WhitePine,
+            RiverTree::Spruce=>Tree::AtlasSpruce,
+        };
+        return Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},if species==RiverTree::JackPine {0.74}else{0.85}));
+    }
+    let (raw,kind)=half_at(map,p[0],p[1]).or_else(|| {
+        if map=="MnWinona" {border_half_at(p[0],p[1]).map(|t|(5,t))} else {None}
+    })?;
     let clear=match kind {
         CivicTree::Spruce=>Tree::ScreenSpruce,
         CivicTree::Cedar if raw==0x89=>Tree::ScreenCedar,
@@ -24,6 +37,22 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn winona_mouth_and_stock_border_keep_their_warm_tree_in_winter(){
+        let mut n=0;
+        for (map,w,h) in [("MnMississippiWinonaMouth",64,16),("MnWinona",80,72)]{
+            for y in (-16..h).step_by(4){for x in (-16..w).step_by(2){
+                let expected=if map=="MnWinona"{border_half_at(x,y).is_some()}else{mouth_half_at(x,y).is_some()};
+                if !expected{continue;}
+                let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,
+                    subtile_column:x.rem_euclid(4)as u8,subtile_row:0,tile_index:0x1e};
+                let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,[x,y],&s,4,false).unwrap()else{panic!()};
+                assert_eq!(screen(map,[x,y],&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+                s.metatile_id=4;assert!(screen(map,[x,y],&s,4,true).is_none());
+                if map=="MnMississippiWinonaMouth"{n+=1;}
+            }}
+        }
+        assert_eq!(n,58);
+    }
     #[test]fn actual_rochester_stock_civic_does_not_overlap_the_evergreen_screen(){
         let mut n=0;
         for y in (0..64).step_by(4){for x in (0..80).step_by(2){

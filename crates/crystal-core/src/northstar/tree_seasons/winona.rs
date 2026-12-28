@@ -51,6 +51,45 @@ const ROCHESTER:[u32;16]=[
 0xfffff,0xff903,0xe0003,0x80001,0x80003,0xc0001,0xc0003,0xc0003,
 0xc0003,0x00000,0x80067,0xc0067,0x80067,0x80007,0x8000f,0xfffff,
 ];
+/// The Winona map's actual border block is the same stock full crown
+/// as its civic grove. Synthetic apron cells are not native town lots;
+/// the exact source donor guard at the renderer prevents touching a
+/// connected map with its own forest owner.
+pub fn border_half_at(x:i32,y:i32)->Option<CivicTree> {
+    if x.rem_euclid(2)!=0||y.rem_euclid(4)!=0
+        || ((0..64).contains(&x)&&(0..56).contains(&y)) {return None;}
+    Some(civic_tree(hash(x.div_euclid(2)+salt("MnWinona"),
+        y.div_euclid(2)+1-salt("MnWinona"))as usize))
+}
+
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub enum RiverTree { Willow,Aspen,Birch,Maple,Oak,WhitePine,Cedar,JackPine,Spruce }
+/// Existing classic River selector, including its genuinely mixed conifer pockets.
+pub fn river_tree(pick:usize,broad:u32)->RiverTree {
+    use RiverTree::*;
+    if broad<4 {
+        [Willow,Aspen,Birch,Willow,Maple,Oak,Aspen,Maple,Willow][pick%9]
+    } else {
+        [WhitePine,Cedar,Aspen,Birch,JackPine,Cedar,Maple,Spruce,Willow][pick%9]
+    }
+}
+// Actual connected Winona Mouth 16x4 johto source. Only the eight
+// authenticated full-WALL private crown recipes are projected to $05;
+// mixed bushes, rocks, lake and crossings must retain their owners.
+const MOUTH:[&[u8;16];4]=[
+    b"SSSSS.S.S.SSS...",
+    b"S.SS...........S",
+    b"S..S...........S",
+    b"SSSSSS.SSSS.S..S",
+];
+pub fn mouth_half_at(x:i32,y:i32)->Option<RiverTree> {
+    if x<0||y<0||x%2!=0||y%4!=0{return None;}
+    if *MOUTH.get((y/4)as usize)?.get((x/4)as usize)?!=b'S'{return None;}
+    let (col,row)=(x/2,y/2+1);
+    let salt=salt("MnMississippiWinonaMouth");
+    Some(river_tree((hash(col+salt,row-salt)%9)as usize,
+        hash(col.div_euclid(5)+salt,row.div_euclid(6)-salt)%7))
+}
 pub fn half_at(map:&str,x:i32,y:i32)->Option<(u16,CivicTree)> {
     if map=="MnRochester" {
         if x<0||y<0||x%2!=0||y%4!=0{return None;}
@@ -76,6 +115,23 @@ pub fn half_at(map:&str,x:i32,y:i32)->Option<(u16,CivicTree)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn winona_connected_mouth_preserves_the_original_river_mixture(){
+        let mut count=[0usize;9];
+        for y in (0..16).step_by(4){for x in (0..64).step_by(2){
+            let Some(t)=mouth_half_at(x,y)else{continue;};count[t as usize]+=1;
+            assert!(mouth_half_at(x+1,y).is_none());
+            assert!(mouth_half_at(x,y+1).is_none());
+        }}
+        assert_eq!(count.iter().sum::<usize>(),58);
+        assert!(count[..5].iter().sum::<usize>()>0);
+        assert!(count[5..].iter().sum::<usize>()>0);
+        assert!(mouth_half_at(64,0).is_none());
+        assert!(mouth_half_at(52,12).is_none()); // water
+        assert!(mouth_half_at(24,12).is_none()); // mixed shrub recipe
+        for y in (-16..72).step_by(4){for x in (-16..80).step_by(2){
+            assert_eq!(border_half_at(x,y).is_none(),(0..64).contains(&x)&&(0..56).contains(&y));
+        }}
+    }
     #[test]fn rochester_native_remaining_civic_crowns_do_not_replace_west_evergreen_screen(){
         let mut count=[0;7];let mut excluded=0;
         for y in 0..16 {for x in 0..20 {for side in [0,2] {
