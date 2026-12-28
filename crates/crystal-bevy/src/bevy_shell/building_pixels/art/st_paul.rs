@@ -2,7 +2,7 @@
 //! Each elevation leaves its lowest course for the shared live door.
 use super::{
     BEAM, BERRY, BRASS, BRICK, CEDAR, COPPER, EAVE, GOLD, IVORY, LIGHT, LINE, LIT, PINE, PORCH,
-    SLATE, STONE, Sprite, TRIM,
+    SLATE, STONE, Sprite, TRIM, SNOW, ICE,
 };
 
 impl Sprite {
@@ -150,6 +150,13 @@ impl Sprite {
             };
             self.rect(x, rise, 1, 29 - rise, BRICK[2]);
             self.courses(x, rise, 1, &[LINE, STONE[4], STONE[2], BEAM]);
+            if self.snow {
+                // The freight shed's actual corbelled parapet catches snow
+                // along its stepped crest. Its brick courses stay exposed.
+                self.dot(x, rise + 1, SNOW);
+                self.dot(x, rise + 2, if x % 9 < 5 { SNOW } else { ICE });
+                if x % 11 < 4 { self.dot(x, rise + 3, ICE); }
+            }
             if x % 6 < 2 {
                 self.courses(x, rise + 4, 2, &[BRICK[3], BRICK[1], BEAM]);
             }

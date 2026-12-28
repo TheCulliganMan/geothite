@@ -383,6 +383,39 @@ mod tests {
     use super::{Kind, Plot, draw};
 
     #[test]
+    fn st_paul_authentic_curved_roofs_and_stepped_coping_hold_snow() {
+        use super::{Sprite, Fixtures, facade_seed, CLEAR, SLATE, STONE, SNOW, ICE};
+        for (target, w, h, door, kind) in [
+            ("MN_SPX_BOAT_COOP", 64, 32, 24, Kind::Shop),
+            ("MN_SPX_FREIGHT_OFFICE", 128, 96, 64, Kind::Hall),
+            ("MN_SPX_WESTSIDE_COMMUNITY", 160, 96, 64, Kind::Hall),
+        ] {
+            for night in [false, true] {
+                let draw = |snow| {
+                    let mut spr = Sprite {
+                        depth: 0, w, h, door, kind, double: false,
+                        seed: facade_seed(target), night, snow,
+                        roof: SLATE, wall: STONE, pixels: vec![CLEAR; (w*h) as usize],
+                        fixtures: Fixtures::default(),
+                    };
+                    assert!(spr.st_paul() || spr.south_bank());
+                    spr.pixels
+                };
+                let clear = draw(false);
+                let snow = draw(true);
+                let upper = (w * 24) as usize;
+                let count = (0..upper).filter(|&i| {
+                    clear[i] != snow[i] && matches!(snow[i] & 0xffffff, SNOW | ICE)
+                }).count();
+                assert!(count > 25, "{target} {night} only {count} roof pixels");
+                // No change to actual door's bottom course.
+                let row = ((h-2)*w + door) as usize;
+                assert_eq!(&clear[row-2..row+2], &snow[row-2..row+2], "{target}");
+            }
+        }
+    }
+
+    #[test]
     fn booth_art_follows_the_vendor_even_when_two_stands_share_a_seed() {
         let booth = Plot {
             rear_inset: 0,
