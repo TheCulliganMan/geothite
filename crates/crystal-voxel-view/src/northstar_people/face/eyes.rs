@@ -30,6 +30,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         Gaze::Bright => (0.12, 0.117),
         Gaze::Bold => (0.128, 0.097),
         Gaze::Kind if d.source == "mn_elite_fern" => (0.121, 0.095),
+        // Orlis's heavy mane and beard need a warm, shallow eye aperture
+        // rather than the wide, generic youthful stare.
+        Gaze::Kind if d.source == "mn_leader_orlis" => (0.129, 0.075),
         Gaze::Kind => (0.124, if f.mature { 0.086 } else { 0.098 }),
         _ => (0.123, if f.young { 0.115 } else { 0.092 }),
     };
@@ -231,14 +234,17 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     }
     let (rise, arch, weight, peak, asymmetry) = match d.source {
         "mn_leader_torven" => (0.055, 0.052, 0.068, 0.687, 0.),
-        "mn_leader_brannic" | "mn_leader_norek" | "mn_portrait_ice_enforcer" => {
+        "mn_leader_norek" => (0.048, 0.021, 0.056, 0.620, 0.008),
+        "mn_leader_brannic" | "mn_portrait_ice_enforcer" => {
             (0.087, 0.018, 0.069, 0.687, 0.)
         }
         "mn_leader_varel" => (0.080, 0.032, 0.030, 0.640, 0.012),
         "mn_leader_avrin" => (0.084, 0.026, 0.036, 0.656, 0.013),
-        "mn_leader_orlis" | "mn_rival_reed" => (0.053, 0.042, 0.051, 0.687, 0.019),
+        "mn_leader_orlis" => (0.021, 0.039, 0.044, 0.641, 0.012),
+        "mn_rival_reed" => (0.053, 0.042, 0.051, 0.687, 0.019),
         "mn_elite_fern" | "mn_prof_tamarack" => (0.009, 0.038, 0.022, 0.594, 0.009),
-        "mn_elite_flint" | "mn_elite_halden" | "mn_casey" | "mn_portrait_super_nerd" => {
+        "mn_elite_flint" => (0.080, 0.018, 0.064, 0.622, -0.010),
+        "mn_elite_halden" | "mn_casey" | "mn_portrait_super_nerd" => {
             (0.092, 0.027, 0.052, 0.656, -0.007)
         }
         "mn_elite_veil" | "mn_resident_granny" => (-0.025, 0.018, 0.037, 0.356, -0.009),
