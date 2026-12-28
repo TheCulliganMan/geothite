@@ -52,5 +52,32 @@ class ActualGuideTests(unittest.TestCase):
                 qa.inspect(p, self.source, self.version)
 
 
+class TerrainTamperTests(unittest.TestCase):
+    def test_authenticated_blank_and_wrong_dimensions_are_rejected(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('Pillow is required for decoded terrain verification')
+        with tempfile.TemporaryDirectory() as td:
+            directory=Path(td)
+            files=[directory/'day.png',directory/'night.png']
+            view={'id':'a','width':2,'height':2,'snowPreview':False}
+            manifest={'capture':{'tilePixels':16},'maps':[view]}
+            def save_manifest():
+                for period,path in zip(('day','night'),files):
+                    view[period]={'file':path.name,'sha256':qa.digest(path)}
+                (directory/'manifest.json').write_text(json.dumps(manifest),encoding='utf8')
+            for file in files:
+                im=Image.new('RGBA',(32,32),(2,5,8,255))
+                im.putpixel((0,0),(7,9,30,255)); im.save(file)
+            save_manifest()
+            self.assertEqual(qa.verify_terrain(directory,1)['decoded_terrain_images'],2)
+            for size,message in [((32,32),'uniform-color blank'),((31,32),'decoded dimensions mismatch')]:
+                Image.new('RGBA',size,(0,0,0,255)).save(files[0])
+                save_manifest() # Hash is correct: decode must still reject it.
+                with self.assertRaisesRegex(ValueError,message):
+                    qa.verify_terrain(directory,1)
+
+
 if __name__ == '__main__':
     unittest.main()

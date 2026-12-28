@@ -158,6 +158,50 @@ def inspect(directory, source, version, pack=None):
             'samples': samples}
 
 
+def verify_terrain(directory, expected_maps):
+    """Decode actual terrain images, not just PNG header dimensions."""
+    try:
+        from PIL import Image
+    except ImportError as error:
+        raise ValueError('Terrain decoding requires Pillow in the QA Python environment') from error
+    manifest = json.loads((directory / 'manifest.json').read_text(encoding='utf-8'))
+    views = manifest['maps']
+    require(len(views) == expected_maps, f'Expected {expected_maps} views, got {len(views)}')
+    tile_pixels = manifest['capture']['tilePixels']
+    counts = Counter()
+    for view in views:
+        periods = ('day', 'night', 'snow-day', 'snow-night') if view.get('snowPreview') else ('day','night')
+        for period in periods:
+            artifact = view[period]
+            path = directory / artifact['file']
+            context = f"{view['id']}/{period}"
+            require(path.parent.resolve() == directory.resolve(), f'{context}: unexpected file path')
+            require(digest(path) == artifact['sha256'], f'{context}: terrain SHA256 mismatch')
+            with Image.open(path) as im:
+                require(im.format == 'PNG', f'{context}: non-PNG terrain')
+                require(im.size == (view['width'] * tile_pixels, view['height'] * tile_pixels),
+                        f'{context}: decoded dimensions mismatch')
+                im.verify()
+            with Image.open(path) as im:
+                rgb = im.convert('RGBA')
+                extrema = rgb.getextrema()
+                require(extrema[3][1] != 0, f'{context}: completely transparent terrain')
+                require(any(minimum != maximum for minimum, maximum in extrema[:3]),
+                        f'{context}: uniform-color blank terrain')
+            counts[period] += 1
+        if view.get('permanentWinter'):
+            require(view['day']['sha256'] == view['snow-day']['sha256'] and
+                    view['night']['sha256'] == view['snow-night']['sha256'],
+                    f"{view['id']}: permanent-winter preview differs by climate")
+    outdoor_count = sum(bool(view.get('snowPreview')) for view in views)
+    require(all(counts.get(p, 0) == len(views) for p in ('day','night')) and
+            all(counts.get(p, 0) == outdoor_count for p in ('snow-day','snow-night')),
+            'Missing terrain climate coverage')
+    return {'views': len(views), 'four_climate_views': outdoor_count,
+            'decoded_terrain_images': sum(counts.values()), 'period_counts': dict(counts),
+            'blank_or_dimension_failures': 0}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('guide_dir', type=Path, help='Generated explorer directory containing manifest.json and encounters.json')
@@ -165,9 +209,12 @@ def main():
     parser.add_argument('--version', required=True, type=int, help='Exact expected hosted release version')
     parser.add_argument('--pack', type=Path, help='Optional actual candidate hosted.crystalpack; hash checked')
     parser.add_argument('--receipt', type=Path, help='Optional complete JSON receipt with raw sample tables')
+    parser.add_argument('--expected-maps', type=int, help='Exact intended map view count; also decode every declared terrain PNG via Pillow')
     args = parser.parse_args()
     try:
         result = inspect(args.guide_dir, args.source, args.version, args.pack)
+        if args.expected_maps is not None:
+            result['terrain'] = verify_terrain(args.guide_dir, args.expected_maps)
         if args.receipt:
             args.receipt.write_text(json.dumps(result, indent=2, ensure_ascii=False)+'\n', encoding='utf-8')
         print(json.dumps({k:v for k,v in result.items() if k!='samples'}, indent=2))
