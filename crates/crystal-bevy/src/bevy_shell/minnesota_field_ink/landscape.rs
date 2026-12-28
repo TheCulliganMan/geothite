@@ -265,8 +265,16 @@ impl<'a> Landscape<'a> {
                     if col == x.div_euclid(2) && row == y.div_euclid(2) {
                         return true;
                     }
-                    if col < 0 || row < 0 || col as usize / 2 >= self.width {
-                        return false;
+                    if col < 0 || row < 0 || col as usize / 2 >= self.width
+                        || row as usize / 2 >= self.blocks.len()/self.width
+                    {
+                        // Same finite-map forest source used by the ordinary
+                        // tile compositor. Never claim path/water seam mouths.
+                        return self.farm && super::super::inland_winter_render::forest_border_block(
+                            "mn_prairie_kanto",self.width as u16,(self.blocks.len()/self.width) as u16,
+                            self.blocks,col*2,row*2,
+                        ).and_then(|b|self.stands.get(usize::from(b)))
+                        .is_some_and(|cells| matches!(cells[(row.rem_euclid(2)*2+col.rem_euclid(2))as usize],Some(Stand::Tree)));
                     }
                     self.blocks
                         .get(row as usize / 2 * self.width + col as usize / 2)

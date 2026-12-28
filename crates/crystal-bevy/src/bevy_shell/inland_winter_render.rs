@@ -79,10 +79,14 @@ pub(super) fn forest_border_block(
     x: i32,
     y: i32,
 ) -> Option<u16> {
-    let forest = match tileset {
-        "mn_tamarack_thaw" | "mn_itasca_thaw" => [0x05, 0x8a, 0xb3],
-        "mn_iron_descent_thaw" => [0x05, 0x8a, 0xae],
-        "mn_headwaters_thaw" => [0x05, 0x8a, 0xa1],
+    let forest: &[u16] = match tileset {
+        "mn_tamarack_thaw" | "mn_itasca_thaw" => &[0x05, 0x8a, 0xb3],
+        "mn_iron_descent_thaw" => &[0x05, 0x8a, 0xae],
+        "mn_headwaters_thaw" => &[0x05, 0x8a, 0xa1],
+        // Route 2 has a single private orchard bank. Only whole native WALL
+        // recipes, not cut/ledges, creek or path mouths. A connected map's
+        // actual source always wins before this cosmetic fallback.
+        "mn_prairie_kanto" => &[0x85,0x86,0x92,0x93,0x94,0x95,0x96,0x98],
         _ => return None,
     };
     if width == 0 || height == 0 {
@@ -103,6 +107,17 @@ pub(super) fn forest_border_block(
 #[cfg(test)]
 mod tests {
     use super::{forest_border_block, is_icy_grass};
+
+    #[test]
+    fn route_two_only_extends_whole_orchard_border() {
+        let top=[0x92,0x94,0x92,0x85,0x93,0x95,0x95,0x98,0x95,0x95,0x95,0x86,0x94,0x94,0x98,0x65,0x64,0x87,0x94,0x92,0x85,0x92,0x94,0x85,0x92,0x92,0x85,0x92,0x94,0x92];
+        for (i,&v) in top.iter().enumerate() {
+            let result=forest_border_block("mn_prairie_kanto",30,1,&top,i as i32*4,-1);
+            assert_eq!(result,if [0x65,0x64,0x87].contains(&v){None}else{Some(v)});
+            assert_eq!(forest_border_block("mn_prairie_kanto",30,1,&top,i as i32*4,0),None);
+        }
+        for v in [0x31,0x5f,0x1b,0x0f] {assert_eq!(forest_border_block("mn_prairie_kanto",1,1,&[v],-1,0),None);}
+    }
 
     #[test]
     fn headwaters_forest_and_grass_follow_the_southward_thaw() {
