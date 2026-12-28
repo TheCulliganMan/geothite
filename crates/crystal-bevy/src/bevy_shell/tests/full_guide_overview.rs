@@ -107,3 +107,34 @@ fn native_guide_overview_tiny_stairwell_and_league_room_map() {
         exercise_full_guide_map(name,x,y);
     }
 }
+
+
+// A real Guide readback may legitimately be 64x64, 128x96 or 352x224.
+// This test exercises only the acceptance contract, not rendered art.
+#[cfg(all(feature = "voxel-view", feature = "location-tester"))]
+#[test]
+fn native_guide_screenshot_requires_exact_small_target_and_complete_receipt() {
+    let path=std::env::temp_dir().join(format!("geothite-guide-size-{}.png",uuid::Uuid::new_v4()));
+    let sidecar=path.with_extension("guide.json");
+    for (width,height) in [(64,64),(128,96),(352,224),(768,576)] {
+        let image=image::RgbImage::from_fn(width,height,|x,_|image::Rgb([[0,0,0],[255,255,255],[0,255,0],[255,0,0]][x as usize%4]));
+        image.save(&path).unwrap();
+        let mut receipt=serde_json::json!({"map":"NativeGuideTest","projection":"native-orthographic-north-up","origin":[0,0],"pixels":[width,height],"coreSize":[width/16,height/16],"sourceGrid":[width/8,height/8]});
+        assert!(validate_render_test_guide_screenshot(&path,(width,height)).is_err(),"missing receipt must fail");
+        std::fs::write(&sidecar,serde_json::to_vec(&receipt).unwrap()).unwrap();
+        assert!(validate_render_test_guide_screenshot(&path,(width,height)).is_ok());
+        assert_eq!(validate_render_test_screenshot(&path).is_ok(),width>=640 && height>=576,"generic screenshot minimum unchanged");
+        assert!(validate_render_test_guide_screenshot(&path,(width+16,height)).is_err(),"wrong requested target must fail");
+        receipt["origin"]=serde_json::json!([-1,0]);
+        std::fs::write(&sidecar,serde_json::to_vec(&receipt).unwrap()).unwrap();
+        assert!(validate_render_test_guide_screenshot(&path,(width,height)).is_err(),"halo cannot count as a complete overview");
+        receipt["origin"]=serde_json::json!([0,0]);
+        std::fs::write(&sidecar,serde_json::to_vec(&receipt).unwrap()).unwrap();
+        image::RgbImage::from_pixel(width+16,height,image::Rgb([0,100,0])).save(&path).unwrap();
+        assert!(validate_render_test_guide_screenshot(&path,(width,height)).is_err(),"wrong PNG extent fails even with valid receipt");
+        image::RgbImage::from_pixel(width,height,image::Rgb([0,100,0])).save(&path).unwrap();
+        assert!(validate_render_test_guide_screenshot(&path,(width,height)).is_err(),"blank small frame must fail");
+        std::fs::remove_file(&sidecar).unwrap();
+    }
+    std::fs::remove_file(&path).unwrap();
+}

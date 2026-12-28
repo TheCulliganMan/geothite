@@ -7253,10 +7253,17 @@ pub fn run_bevy_shell(
 
     #[cfg(feature = "location-tester")]
     if let Some(path) = render_test_screenshot.as_deref() {
-        validate_render_test_screenshot_with_pc_lcd(
-            path,
-            verified_pc_lcd.0.load(std::sync::atomic::Ordering::Relaxed),
-        )?;
+        // The native guide owns its exact map-sized image target; tiny rooms
+        // are correctly smaller than a gameplay screenshot. Never relax the
+        // minimum for a normal or second paired gameplay readback.
+        if let Some(expected) = render_test_guide_overview {
+            validate_render_test_guide_screenshot(path, expected)?;
+        } else {
+            validate_render_test_screenshot_with_pc_lcd(
+                path,
+                verified_pc_lcd.0.load(std::sync::atomic::Ordering::Relaxed),
+            )?;
+        }
     }
     #[cfg(feature = "location-tester")]
     if let Some(path) = render_test_second_screenshot.as_deref() {
@@ -7514,15 +7521,50 @@ fn validate_render_test_screenshot(path: &Path) -> Result<()> {
 
 #[cfg(feature = "location-tester")]
 fn validate_render_test_screenshot_with_pc_lcd(path: &Path, verified_pc_lcd: bool) -> Result<()> {
+    validate_render_test_screenshot_pixels(path, verified_pc_lcd, None)
+}
+
+#[cfg(feature = "location-tester")]
+fn validate_render_test_guide_screenshot(path: &Path, expected: (u32,u32)) -> Result<()> {
+    let (width,height)=expected;
+    anyhow::ensure!(width>0 && height>0 && width%16==0 && height%16==0,
+        "Guide capture needs an exact nonempty native core-size target");
+    let sidecar=path.with_extension("guide.json");
+    let bytes=std::fs::read(&sidecar)
+        .with_context(|| format!("read native Guide capture receipt {}",sidecar.display()))?;
+    let receipt:serde_json::Value=serde_json::from_slice(&bytes)?;
+    // This is the receipt emitted by the same native readback callback, not
+    // the Guide UI, an external resized image or a gameplay fallback.
+    anyhow::ensure!(
+        receipt["projection"]==serde_json::json!("native-orthographic-north-up")
+            && receipt["origin"]==serde_json::json!([0,0])
+            && receipt["pixels"]==serde_json::json!([width,height])
+            && receipt["coreSize"]==serde_json::json!([width/16,height/16])
+            && receipt["sourceGrid"]==serde_json::json!([width/8,height/8])
+            && receipt["map"].as_str().is_some_and(|map|!map.is_empty()),
+        "native Guide receipt {} does not prove the exact complete map target",sidecar.display());
+    // Guide images still need the normal four-color and dynamic-range proof;
+    // only the authorized exact size differs.
+    validate_render_test_screenshot_pixels(path,false,Some(expected))
+}
+
+#[cfg(feature = "location-tester")]
+fn validate_render_test_screenshot_pixels(path: &Path, verified_pc_lcd: bool,
+    guide_size: Option<(u32,u32)>) -> Result<()> {
     let screenshot = image::open(path)
         .with_context(|| format!("read Bevy render-test screenshot {}", path.display()))?
         .into_rgba8();
     let (width, height) = screenshot.dimensions();
-    anyhow::ensure!(
-        width >= 640 && height >= 576,
-        "Bevy render-test screenshot {} is only {width}x{height}",
-        path.display()
-    );
+    if let Some((expected_width,expected_height))=guide_size {
+        anyhow::ensure!((width,height)==(expected_width,expected_height),
+            "native Guide screenshot {} is {width}x{height}, expected exact {expected_width}x{expected_height}",path.display());
+    } else {
+        anyhow::ensure!(
+            width >= 640 && height >= 576,
+            "Bevy render-test screenshot {} is only {width}x{height}",
+            path.display()
+        );
+    }
 
     let mut colors = std::collections::BTreeSet::new();
     let mut min_luma = u32::MAX;
