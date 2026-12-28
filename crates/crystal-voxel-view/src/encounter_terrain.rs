@@ -673,6 +673,7 @@ struct FrozenScene {
     // contacts can span a discontinuous pier/water height; unlike a level
     // trainer arena a straight interpolated body chord can enter the deck.
     fishing_composition_support: Option<[f32;3]>,
+    fishing_ground: Option<FishingGround>,
     bodies: [Option<BattleBody>; 2],
     clearance: [Vec4; 2],
     clearance_shape: [Vec4; 2],
@@ -680,6 +681,50 @@ struct FrozenScene {
     contact_shape: [Vec4; 2],
 }
 impl FrozenScene {
+    fn fishing_support(&self) -> Option<[f32; 3]> {
+        self.fishing_ground.as_ref()
+            .and_then(|ground| ground.stages.iter().find(|stage| stage.anchors == self.anchors))
+            .map(|stage| stage.support)
+            .or_else(|| (self.anchors == self.source_anchors).then_some(self.fishing_composition_support).flatten())
+    }
+
+    fn candidate_pairs(&self, bodies: [Option<BattleBody>; 2]) -> Vec<[Vec3; 2]> {
+        if let Some(ground) = &self.fishing_ground {
+            return ground.stages.iter().map(|stage| stage.anchors).collect();
+        }
+        if self.derived_stage {
+            self.walking.as_ref().map(|g| g.nearby_stage_pairs(self.source_anchors, bodies)).unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    }
+
+    fn candidate_distance(&self, anchors: [Vec3; 2]) -> f32 {
+        if self.fishing_ground.is_some() {
+            anchors[1].distance(self.source_anchors[1])
+        } else {
+            anchors[0].distance(self.source_anchors[0])
+        }
+    }
+
+    fn candidate_supported(&self, bodies: [Option<BattleBody>; 2], poses: [Option<Transform>; 2], anchors: [Vec3; 2]) -> bool {
+        if let Some(fishing) = &self.fishing_ground {
+            if anchors == self.source_anchors {
+                return true;
+            }
+            return fishing.stages.iter().any(|s| s.anchors == anchors)
+                && bodies.iter().all(|body| body.is_some_and(|body| body.modeled && !body.human))
+                && bodies[1].zip(poses[1]).is_some_and(|(body, pose)| {
+                    fishing.water.contains(body, pose, anchors[1].y)
+                });
+        }
+        self.walking.as_ref().is_some_and(|ground| {
+            bodies.into_iter().zip(poses).zip(anchors).all(|((body, pose), anchor)| {
+                body.zip(pose).is_none_or(|(body, pose)| ground.contains(body, pose, anchor.y))
+            })
+        })
+    }
+
     fn objects_block(&self, start: Vec3, end: Vec3, height: f32) -> bool {
         self.object_sight.as_ref().map_or_else(
             || {
@@ -777,24 +822,19 @@ impl CameraFitSearch {
                     scene.anchors,
                 ));
             }
-            self.pairs = Some(
-                state
-                    .frozen
-                    .as_ref()
-                    .filter(|s| s.derived_stage)
-                    .and_then(|s| {
-                        s.walking
-                            .as_ref()
-                            .map(|g| g.nearby_stage_pairs(s.source_anchors, self.bodies))
-                    })
-                    .unwrap_or_default(),
-            );
+            self.pairs = Some(state.frozen.as_ref().map(|scene| {
+                if self.best.is_some() && scene.fishing_ground.is_some() {
+                    Vec::new()
+                } else {
+                    scene.candidate_pairs(self.bodies)
+                }
+            }).unwrap_or_default());
             return None;
         }
         if let Some(anchors) = self.pairs.as_ref().unwrap().get(self.stage).copied() {
             self.stage += 1;
             let scene = state.frozen.as_ref().unwrap();
-            let distance = anchors[0].distance(scene.source_anchors[0]);
+            let distance = scene.candidate_distance(anchors);
             let grass = scene
                 .walking
                 .as_ref()
@@ -810,19 +850,7 @@ impl CameraFitSearch {
                 return None;
             };
             let mut candidate = candidate.reserve_ui(self.bodies, self.layout.visible_y_range());
-            let Some(ground) = &scene.walking else {
-                return None;
-            };
-            if !self
-                .bodies
-                .into_iter()
-                .zip(candidate.body_poses)
-                .zip(anchors)
-                .all(|((body, pose), anchor)| {
-                    body.zip(pose)
-                        .is_none_or(|(body, pose)| ground.contains(body, pose, anchor.y))
-                })
-            {
+            if !scene.candidate_supported(self.bodies, candidate.body_poses, anchors) {
                 return None;
             }
             state.frozen.as_mut().unwrap().anchors = anchors;
@@ -971,6 +999,13 @@ impl EncounterTerrain {
         let Some(scene) = self.frozen.as_ref().filter(|_| self.accepted) else {
             return true;
         };
+        if let Some(fishing) = &scene.fishing_ground {
+            if scene.anchors != scene.source_anchors {
+                let (Some(body), Some(mut pose)) = (scene.bodies[1], layout.body_poses[1]) else { return false; };
+                pose.translation += layout.source_displacement(offsets[1]);
+                return fishing.water.contains(body, pose, scene.anchors[1].y);
+            }
+        }
         let Some(ground) = &scene.walking else {
             return true;
         };
@@ -1096,21 +1131,17 @@ impl EncounterTerrain {
         } else {
             None
         };
-        let pairs = self
-            .frozen
-            .as_ref()
-            .filter(|scene| scene.derived_stage)
-            .and_then(|scene| {
-                scene
-                    .walking
-                    .as_ref()
-                    .map(|ground| ground.nearby_stage_pairs(scene.source_anchors, bodies))
-            })
-            .unwrap_or_default();
+        let pairs = self.frozen.as_ref().map(|s| {
+            if best.is_some() && s.fishing_ground.is_some() {
+                Vec::new()
+            } else {
+                s.candidate_pairs(bodies)
+            }
+        }).unwrap_or_default();
         let mut unsupported_stages = 0_usize;
         let mut checked_stages = 0_usize;
         for anchors in pairs {
-            let distance = anchors[0].distance(self.frozen.as_ref().unwrap().source_anchors[0]);
+            let distance = self.frozen.as_ref().unwrap().candidate_distance(anchors);
             let grass = self
                 .frozen
                 .as_ref()
@@ -1129,18 +1160,7 @@ impl EncounterTerrain {
             };
             let mut candidate = candidate.reserve_ui(bodies, layout.visible_y_range());
             let scene = self.frozen.as_mut().unwrap();
-            let Some(ground) = &scene.walking else {
-                break;
-            };
-            if !bodies
-                .into_iter()
-                .zip(candidate.body_poses)
-                .zip(anchors)
-                .all(|((body, pose), anchor)| {
-                    body.zip(pose)
-                        .is_none_or(|(body, pose)| ground.contains(body, pose, anchor.y))
-                })
-            {
+            if !scene.candidate_supported(bodies, candidate.body_poses, anchors) {
                 unsupported_stages += 1;
                 continue;
             }
@@ -1326,12 +1346,18 @@ impl EncounterTerrain {
     ) -> bool {
         self.accepted = false;
         self.fog = None;
+        let source_bodies = bodies;
         let Some(bodies)=layout.active_fit_bodies(bodies) else {
             self.reason=Some("native motion envelope no longer matches the checked battle lens");return false;
         };
         let Some(scene) = &mut self.frozen else {
             return false;
         };
+        if scene.fishing_composition_support.is_some() && scene.anchors != scene.source_anchors
+            && (scene.fishing_ground.is_none() || !scene.candidate_supported(source_bodies, layout.body_poses, scene.anchors)) {
+            self.reason = Some("complete fishing target exceeds checked water support");
+            return false;
+        }
         // Match the fragment shader: wholly discarded foreground blades cannot
         // obstruct a low shot. Crossing or background bounds remain blockers.
         let grass_cutoff = foreground_grass_cutoff(bodies, layout);
@@ -1374,19 +1400,20 @@ impl EncounterTerrain {
             self.reason = Some("scenery separates the battlers");
             return false;
         }
-        let fishing_horizon = scene.fishing_composition_support.and_then(|_| {
+        let fishing_support = scene.fishing_support();
+        let fishing_horizon = fishing_support.and_then(|_| {
             fishing_upper_body_horizon(scene.anchors, layout.hit_anchors, bodies)
         });
         let composition_visible=|horizon| {
             for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
                 let (point,min_height)=composition_sight_point(layout.hit_anchors,fraction,
-                    scene.fishing_composition_support.map(|support|support[i]),horizon);
+                    fishing_support.map(|support|support[i]),horizon);
                 let static_blocker=scene.static_blockers.blocker(layout.camera.translation,point,min_height);
                 let object_blocker=scene.objects_block(layout.camera.translation,point,f32::NEG_INFINITY);
                 if static_blocker.is_some() || object_blocker {
-                    if scene.fishing_composition_support.is_some() {
+                    if fishing_support.is_some() {
                         trace(format_args!("composition sight rejection: point={point:?} support={:?} rod_upper_horizon={horizon:?} static={static_blocker:?} object={object_blocker} eye={:?}",
-                            scene.fishing_composition_support.map(|support|support[i]),layout.camera.translation));
+                            fishing_support.map(|support|support[i]),layout.camera.translation));
                     }
                     return false;
                 }
@@ -1413,25 +1440,38 @@ impl EncounterTerrain {
             };
             let upper =
                 layout.hit_anchors[index] + Vec3::Y * body.reference_height * body.scale.y * 0.25;
-            let mut sight_points = vec![
-                layout.hit_anchors[index],
-                upper,
-                layout.hit_anchors[index] + Vec3::Y * 0.5,
-            ];
+            let mut sight_points = if fishing_support.is_some() && index == 1 {
+                // The opaque terrain proof is aimed at the actual swimmer,
+                // not an arbitrary half-unit above a half-unit-tall creature.
+                // Keep the hit center, add measured upper silhouette samples,
+                // and still check every visible animated/source-bank edge.
+                let Some(pose) = layout.body_poses[index] else {
+                    self.reason = Some("fishing target lacks a proved body pose");
+                    return false;
+                };
+                fishing_body_sight(body, pose, layout.hit_anchors[index])
+            } else {
+                vec![layout.hit_anchors[index], upper, layout.hit_anchors[index] + Vec3::Y * 0.5]
+            };
             if let Some(pose) = layout.body_poses[index] {
                 // Center rays miss a shelf clipping a wing or tail. Check the
                 // neutral body's edges as well, above the contact floor.
                 let sight=if layout.has_retained_motion_lens(){body.corners(pose)}else{body.sight_corners(pose)};
                 sight_points.extend(
                     sight.into_iter()
-                        .filter(|point| point.y > scene.anchors[index].y + 0.25),
+                        .filter(|point| point.y > scene.anchors[index].y + if fishing_support.is_some() && index == 1 { 0.001 } else { 0.25 }),
                 );
             }
+            let blocker_height = if fishing_support.is_some() && index == 1 {
+                scene.anchors[index].y + 0.001
+            } else {
+                scene.anchors[index].y + 0.25
+            };
             if sight_points.iter().any(|&point| {
                 scene.objects_block(
                     layout.camera.translation,
                     point,
-                    scene.anchors[index].y + 0.25,
+                    blocker_height,
                 )
             }) {
                 self.reason = Some("foreground scenery obstructs the battle shot");
@@ -1441,7 +1481,7 @@ impl EncounterTerrain {
                 scene.static_blockers.blocker(
                     layout.camera.translation,
                     point,
-                    scene.anchors[index].y + 0.25,
+                    blocker_height,
                 )
             }) {
                 trace(format_args!(
@@ -2243,6 +2283,92 @@ fn fishing_composition_support(cache:&TerrainRevisionCache,root:Transform,anchor
     Ok(heights)
 }
 
+#[derive(Clone)]
+struct FishingStage {
+    anchors: [Vec3; 2],
+    support: [f32; 3],
+}
+
+#[derive(Clone)]
+struct FishingGround {
+    water: WalkingGround,
+    stages: Vec<FishingStage>,
+}
+
+/// Three actual-height witnesses of the neutral target. The hit center remains
+/// mandatory, so a rock hiding the center cannot be declared visible merely
+/// because the top of its head is clear. Animated/source-bank edges are added
+/// separately by the ordinary terrain proof.
+fn fishing_body_sight(mut body: BattleBody, pose: Transform, hit: Vec3) -> Vec<Vec3> {
+    body.visual_bounds = None;
+    let top = body.corners(pose).into_iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max);
+    let upper = (hit.y + body.reference_height * body.scale.y * 0.25).min(top);
+    vec![hit, Vec3::new(hit.x, upper, hit.z), Vec3::new(hit.x, top, hit.z)]
+}
+
+// Fishing contacts use the bottom edge of a logical core tile. Native lake
+// shore rocks/reeds can occupy that exact pixel, masking an entire small
+// swimmer. Instead of declaring opaque geometry invisible or lifting the
+// model, offer a few real points inside the same authenticated water tile.
+// Each candidate retains its true built support height and exact composition
+// samples. Full target envelope, all sight rays, omitted shadows and authentic
+// bounds are still independently required by constrain_camera.
+fn fishing_ground(
+    location: &VisualBattleLocation,
+    cache: &TerrainRevisionCache,
+    root: Transform,
+    anchors: [Vec3; 2],
+    authentic: AuthenticBounds,
+) -> Option<FishingGround> {
+    let crystal_render_api::VisualBattleTarget::FishingWater { core_tile } = location.target else { return None; };
+    if core_tile != location.source.core_tile + location.source.facing
+        || location.anchors.as_ref()?.source_actor != crystal_render_api::VisualActorId::Player
+        || location.anchors.as_ref()?.target_actor.is_some() {
+        return None;
+    }
+    let frame = cache.built_frame.as_ref()?;
+    frame.validate().ok()?;
+    let profiles = cache.built_profiles.as_deref()?;
+    let local_zero = -frame.grid_size.as_vec2() * frame.tile_size * 0.5
+        - frame.grid_origin.as_vec2() * frame.tile_size;
+    let origin = root.transform_point(Vec3::new(local_zero.x, 0.0, local_zero.y));
+    let origin = Vec2::new(origin.x, origin.z);
+    let size = frame.tile_size * root.scale.x;
+    if (size - Vec2::splat(SOURCE_CELL_SIZE * RETAINED_SCALE)).abs().max_element() > 0.0001 {
+        return None;
+    }
+    let mut cells = HashMap::new();
+    for offset in [IVec2::ZERO, IVec2::X, IVec2::Y, IVec2::ONE] {
+        let cell = core_tile * 2 + offset;
+        let grid = cell - frame.grid_origin;
+        if grid.cmplt(IVec2::ZERO).any() || grid.cmpge(frame.grid_size.as_ivec2()).any() {continue;}
+        let index = grid.y as usize * frame.grid_size.x as usize + grid.x as usize;
+        let matches_cell = |tile: &&crystal_render_api::VisualTile| tile.column == grid.x as u32 && tile.row == grid.y as u32;
+        let tile = frame.tiles.get(index).filter(matches_cell).or_else(|| frame.tiles.iter().find(matches_cell))?;
+        if !walking_ground::proven_water_cell(location.source.map_id.as_ref(), &tile.source, profiles) {continue;}
+        let height = root.transform_point(Vec3::Y * *cache.built_footing_heights.get(index)?).y;
+        if !height.is_finite() {return None;}
+        cells.insert(cell, height);
+    }
+    let mut stages = Vec::new();
+    // The center (not the old bottom edge) is preferred; quarter-cell
+    // offsets cover unobstructed parts of the actual water tile. No arbitrary
+    // movement beyond the original core tile is admitted.
+    for (x,z) in [(1.,1.),(0.75,1.25),(1.25,1.25),(0.75,0.75),(1.25,0.75),
+                  (0.5,1.5),(1.5,1.5),(0.5,0.5),(1.5,0.5)] {
+        let cell = core_tile * 2 + IVec2::new((x as f32 - 0.00001).floor() as i32,(z as f32 - 0.00001).floor() as i32);
+        let Some(&height) = cells.get(&cell) else {continue;};
+        let horizontal = origin + (core_tile.as_vec2() * 2.0 + Vec2::new(x,z)) * size;
+        let target = Vec3::new(horizontal.x,height,horizontal.y);
+        if !authentic.point(target) || target.distance_squared(anchors[1]) < 0.0001 {continue;}
+        let contacts = [anchors[0],target];
+        let Ok(support) = fishing_composition_support(cache,root,contacts) else {continue;};
+        stages.push(FishingStage { anchors: contacts, support });
+    }
+    if stages.is_empty() {return None;}
+    Some(FishingGround { water: WalkingGround::from_fishing_cells(origin,cells), stages })
+}
+
 fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenScene, &'static str> {
     let _trace = crate::loading_trace::span("battle.freeze_terrain", || {
         serde_json::json!({
@@ -2261,6 +2387,10 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
         trace(format_args!("fishing actual composition support: {support:?}, feet={anchors:?}"));
         Some(support)
     } else {None};
+    let fishing_ground = fishing_ground(location, cache, root_pose, anchors, authentic);
+    if let Some(ground) = &fishing_ground {
+        trace(format_args!("fishing checked same-tile water stages: {:?}", ground.stages.iter().map(|s| s.anchors[1]).collect::<Vec<_>>()));
+    }
     let mut leaves = Vec::new();
     let mut object_surfaces = HashMap::new();
     let mut omitted = Vec::new();
@@ -2646,6 +2776,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             crystal_render_api::VisualBattleTarget::SurfWater { .. }
         ),
         fishing_composition_support,
+        fishing_ground,
         bodies: [None; 2],
         derived_stage: matches!(
             location.target,
@@ -4263,6 +4394,74 @@ mod tests {
     }
 
     #[test]
+    fn fishing_stages_use_only_witnessed_target_water_and_exact_footing() {
+        let (mut frame, mut location, mut heights) = fixture();
+        let target = IVec2::new(12,7);
+        location.target = VisualBattleTarget::FishingWater { core_tile: target };
+        Arc::make_mut(location.anchors.as_mut().unwrap()).target_actor = None;
+        for row in 0..frame.grid_size.y {
+            for column in 0..frame.grid_size.x {
+                frame.tiles.push(crystal_render_api::VisualTile {
+                    column, row, texture: frame.map_texture.clone(),
+                    animation_frames: None, priority: false,
+                    source: crystal_render_api::VisualTileSource {
+                        tileset_id: "johto".into(), metatile_id: 0,
+                        tile_index: 0x14, subtile_column: (column % 4) as u8,
+                        subtile_row: (row % 4) as u8,
+                    },
+                });
+                let cell = frame.grid_origin + IVec2::new(column as i32,row as i32);
+                if cell.x.div_euclid(2) == target.x && cell.y.div_euclid(2) == target.y {
+                    heights[row as usize*frame.grid_size.x as usize+column as usize] = -8.;
+                }
+            }
+        }
+        Arc::make_mut(location.anchors.as_mut().unwrap()).terrain.tiles = frame.tiles.clone().into();
+        let mut retained = cache(&frame, heights);
+        retained.built_profiles = Some(Arc::new(crate::live_profiles::Document::default()));
+        let (feet,root,authentic)=resolve_context(&location,&retained).unwrap();
+        let ground=fishing_ground(&location,&retained,root,feet,authentic).expect("actual four water cells");
+        let middle = ground.stages[0].anchors;
+        assert_eq!(middle[0],feet[0]);
+        assert_eq!(middle[1],feet[1] - Vec3::Z*2., "same logical tile, correct inset and built water height");
+        assert_eq!(ground.stages[0].support, fishing_composition_support(&retained,root,middle).unwrap());
+        let small=BattleBody::modeled("CHORIP",Vec3::new(-0.3,0.,-0.3),Vec3::new(0.3,0.7,0.3),1.).with_source_card_envelope(1.);
+        let pose=Transform::from_translation(middle[1]);
+        assert!(ground.water.contains(small,pose,middle[1].y));
+        assert!(!ground.water.contains(small,Transform::from_translation(middle[1]+Vec3::X*2.),middle[1].y));
+        let invalid=cache(&frame,retained.built_footing_heights.clone());
+        assert!(fishing_ground(&location,&invalid,root,feet,authentic).is_none());
+        let grid = target*2 - frame.grid_origin;
+        let index=grid.y as usize*frame.grid_size.x as usize+grid.x as usize;
+        retained.built_frame.as_mut().unwrap().tiles[index].source.tile_index=0;
+        let hole=fishing_ground(&location,&retained,root,feet,authentic).expect("other real water cells");
+        assert!(!hole.water.contains(small,pose,middle[1].y),"full animated footprint cannot bridge a drawn bank");
+    }
+
+    #[test]
+    fn leech_native_target_inset_keeps_body_height_and_tests_every_opaque_center_ray() {
+        // Exact bce64515 actual MnLeechLake rod target (32,22), CHORIP.
+        let contact=Vec3::new(2.,-0.92796606,0.);
+        let body=BattleBody::modeled("CHORIP",Vec3::new(-0.6070113,0.,-0.5549456),Vec3::new(0.6070113,1.,0.5549456),0.67310005);
+        let eye=Vec3::new(-0.39221168,7.8169656,18.56029);
+        let rock=Bounds{min:Vec3::new(1.7253885,-0.59298676,-0.45410872),
+                        max:Vec3::new(2.0092807,-0.23221904,0.22465944)};
+        let blockers=StaticBlockers::new(vec![rock]);
+        let hit=contact+Vec3::Y*body.scale.y*0.5;
+        assert!(blockers.blocker(eye,hit,contact.y+0.001).is_some(),"old target is blocked by actual shore geometry");
+        let inset=contact-Vec3::Z*2.;
+        let hit2=hit-Vec3::Z*2.;
+        let pose=Transform::from_translation(inset).with_scale(body.scale);
+        let points=fishing_body_sight(body,pose,hit2);
+        assert_eq!(points[0],hit2,"center is still mandatory");
+        assert!((points[2].y-inset.y-body.scale.y).abs()<1e-5,"top must be a measured silhouette");
+        assert!(points.iter().all(|&p| blockers.blocker(eye,p,inset.y+0.001).is_none()),"actual near-target rock clears the same-tile inset without shifting water height");
+        let wall_at=eye.lerp(hit2,0.5);
+        let wall=Bounds{min:wall_at-Vec3::splat(0.2),max:wall_at+Vec3::splat(0.2)};
+        assert!(StaticBlockers::new(vec![rock,wall]).blocker(eye,points[0],inset.y+0.001).is_some());
+    }
+
+    #[test]
     fn witnessed_leech_rod_upper_body_horizon_clears_real_shore_without_ignoring_wall() {
         // d4 native MnLeechLake bank (31,22) -> rod water (32,22):
         // KINDLIT / CHORIP, body references 1.0, actual rendered scales.
@@ -4432,6 +4631,7 @@ mod tests {
                 walking: None,
                 water: false,
                 fishing_composition_support: None,
+                fishing_ground: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -4619,6 +4819,7 @@ mod tests {
                 walking: None,
                 water: false,
                 fishing_composition_support: None,
+                fishing_ground: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -5135,6 +5336,7 @@ mod tests {
                 walking: None,
                 water: false,
                 fishing_composition_support: None,
+                fishing_ground: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -5145,10 +5347,30 @@ mod tests {
             }),
             ..default()
         };
-        // The full standard bird envelope no longer fits the old narrow
-        // fixture. Require rejection there, retaining original size and every
-        // animated bound, then exercise the finite side view with enough retained
-        // foreground for its full top-down frustum.
+        // The older -12 border can legitimately fit a refined rig. If it
+        // does, independently witness every complete animated corner and
+        // projection limit instead of silently widening that border.
+        let mut previous_fixture = primary.clone();
+        if state.constrain_layout(&mut previous_fixture,bodies,viewport) {
+            let authentic=state.frozen.as_ref().unwrap().authentic;
+            assert!(authentic.camera_limit(previous_fixture.camera,viewport).unwrap() >= previous_fixture.far);
+            for (body,pose) in bodies.into_iter().zip(previous_fixture.body_poses) {
+                assert!(body.unwrap().corners(pose.unwrap()).iter().all(|&p| authentic.point(p)));
+            }
+        } else {
+            assert_eq!(previous_fixture,primary);
+        }
+        // Clip the actual complete animated bird envelope, not the former
+        // assumed width of a rig that has since been refined. No camera can
+        // make such a cut authentic; the separate finite side-view/omission
+        // checks below still require the original terrain and full rig.
+        let animated_left = bodies.into_iter().zip(primary.body_poses)
+            .flat_map(|(body,pose)| body.unwrap().corners(pose.unwrap()))
+            .map(|p| p.x).fold(f32::INFINITY,f32::min);
+        state.frozen.as_mut().unwrap().authentic.min.x = animated_left + 0.1;
+        assert!(bodies.into_iter().zip(primary.body_poses)
+            .flat_map(|(body,pose)| body.unwrap().corners(pose.unwrap()))
+            .any(|p| !state.frozen.as_ref().unwrap().authentic.point(p)));
         let mut tight = primary.clone();
         assert!(!state.constrain_layout(&mut tight, bodies, viewport));
         assert_eq!(tight, primary);
@@ -5455,7 +5677,7 @@ mod tests {
         let original=BattleSceneLayout::for_map_bodies(bodies,anchors,viewport).unwrap().reserve_ui(bodies,Vec2::new(0.23,0.75));
         let mut state=EncounterTerrain {frozen:Some(FrozenScene{
             root:Entity::from_raw_u32(1).unwrap(),anchors,authentic:AuthenticBounds{min:Vec2::new(-46.,-68.),max:Vec2::new(210.,124.)},
-            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,fishing_composition_support:None,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
+            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,fishing_composition_support:None,fishing_ground:None,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
         }),..Default::default()};
         let mut close=original.clone();
         assert!(state.establish_camera_at(&mut close,bodies,viewport,&[24.,32.,40.],&[110.,-110.]),"actual source reservation must not force unreadable modeled animals: {:?}",state.reason());
