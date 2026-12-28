@@ -192,7 +192,163 @@ pub(super) fn append(
         "northstar/street-front",
     );
 }
+fn quilt_shell(h: &mut Structure<'_>, door: f32, snow: bool, start: usize) {
+    let wood = [0.40, 0.20, 0.12];
+    let plaster = [0.69, 0.51, 0.30];
+    let aubergine = art::colour(Kind::Quilt);
+    h.block([0.18, 7.82], [0., 0.30], [0.18, 7.82], STONE);
+    h.block([0.35, 7.65], [0.30, 4.44], [0.61, 7.42], wood);
+    // The native upper timber storey has cream infill and dark structural
+    // posts, distinct from the lower warm wall and separate roofline.
+    h.block([0.50, 7.50], [2.59, 4.27], [0.50, 0.62], plaster);
+    for x in [0.45, 2.43, 4.42, 7.53] {
+        h.block([x - 0.10, x + 0.10], [0.31, 4.42], [0.38, 0.57], DARK);
+    }
+    for y in [0.58, 0.93, 1.27, 1.62, 1.96, 2.30] {
+        h.block([0.40, 7.60], [y, y + 0.035], [0.57, 0.63], DARK);
+    }
+    for (y, t) in [(2.40, 2.57), (2.60, 2.69), (4.24, 4.44)] {
+        h.block([0.24, 7.76], [y, t], [0.31, 0.66], DARK);
+        h.block([0.27, 7.73], [y + 0.025, y + 0.070], [0.28, 0.35], IVORY);
+    }
+    // Distinct upper windows, lower casements, and the actual almost round
+    // wooden entry with an ornamented arched opening at the native pivot.
+    for x in [0.97, 1.77, 2.58] {
+        window(h, x, 3.06, 4.03, 0.28, 0.48, start);
+    }
+    window(h, 3.74, 3.06, 4.03, 0.42, 0.48, start);
+    window(h, 7.05, 3.10, 4.04, 0.28, 0.48, start);
+    window(h, 1.02, 0.93, 2.17, 0.48, 0.58, start);
+    window(h, 5.61, 0.94, 2.16, 0.63, 0.58, start);
+    h.block(
+        [door - 1.03, door + 1.03],
+        [0.30, 1.62],
+        [0.25, 0.53],
+        IVORY,
+    );
+    h.block([door - 0.78, door + 0.78], [0.33, 1.62], [0.23, 0.38], wood);
+    for (q, k) in art::quilt_arch(door) {
+        h.panel(q, k);
+    }
+    window(h, door, 1.29, 1.94, 0.42, 0.24, start);
+    h.block(
+        [door - 0.51, door + 0.51],
+        [0.48, 1.14],
+        [0.20, 0.24],
+        [0.50, 0.25, 0.105],
+    );
+    h.block([door + 0.55, door + 0.65], [0.84, 0.94], [0.17, 0.23], GOLD);
+    h.block(
+        [door - 0.96, door + 0.96],
+        [0.06, 0.30],
+        [0.07, 0.39],
+        STONE,
+    );
+    // True square compass quilt suspended from a rail with soft cloth folds.
+    h.block([4.63, 6.91], [2.25, 4.52], [0.25, 0.32], DARK);
+    for (q, k) in art::quilt_sampler() {
+        h.panel(q, k);
+    }
+    h.block([4.59, 6.95], [4.46, 4.58], [0.14, 0.31], CEDAR);
+    for x in [4.73, 5.77, 6.81] {
+        h.block([x - 0.04, x + 0.04], [4.43, 4.60], [0.13, 0.22], GOLD);
+    }
+    // Two stories continue on both side elevations; join real hip eaves
+    // without a floating cap or exposed interior triangle.
+    for x in [0.35, 7.65] {
+        let side = x + if x < 1. { -0.055 } else { 0.055 };
+        for d in [2.05, 5.73] {
+            for (b, t) in [(1.00, 2.16), (3.02, 4.04)] {
+                h.block(
+                    [side - 0.05, side + 0.05],
+                    [b - 0.08, t + 0.08],
+                    [d - 0.55, d + 0.55],
+                    IVORY,
+                );
+                h.block(
+                    [side - 0.062, side + 0.062],
+                    [b, t],
+                    [d - 0.44, d + 0.44],
+                    GLASS,
+                );
+            }
+        }
+        h.block([x - 0.045, x + 0.045], [2.43, 2.60], [0.61, 7.42], DARK);
+        for i in 0..14 {
+            let a = 0.62 + 6.80 * i as f32 / 14.;
+            let b = 0.62 + 6.80 * (i + 1) as f32 / 14.;
+            let mut q = [
+                [x, 4.44, a],
+                [x, art::quilt_roof_y(x, a), a],
+                [x, art::quilt_roof_y(x, b), b],
+                [x, 4.44, b],
+            ];
+            if x > 1. {
+                q.reverse();
+            }
+            h.panel(q, wood);
+        }
+    }
+    for (q, k) in art::roof(Kind::Quilt, snow) {
+        h.panel(q, k);
+    }
+    // Left raised small gable in the native plum roof and low back flue.
+    let (l, r, c) = (0.84, 2.54, 1.69);
+    let y = |x: f32| 5.48 - 0.56 * (x - c).abs();
+    h.panel(
+        [
+            [l, 4.53, 0.60],
+            [r, 4.53, 0.60],
+            [c, 5.48, 0.60],
+            [c, 5.48, 0.60],
+        ],
+        wood,
+    );
+    for (a, b) in [(l, c), (c, r)] {
+        let q = [
+            [a, y(a), 0.48],
+            [b, y(b), 0.48],
+            [b, y(b), 2.61],
+            [a, y(a), 2.61],
+        ];
+        h.panel(q, aubergine);
+        if snow {
+            h.panel(q.map(|[x, y, d]| [x, y + 0.075, d]), art::SNOW);
+        }
+    }
+    h.block([6.39, 7.02], [4.71, 5.30], [5.50, 6.21], wood);
+    h.block([6.30, 7.11], [5.27, 5.42], [5.42, 6.29], STONE);
+    if snow {
+        h.block([6.32, 7.09], [5.42, 5.49], [5.44, 6.27], art::SNOW);
+    }
+    for (l, r) in [(0.40, 1.75), (5.00, 6.23)] {
+        h.block([l, r], [0.23, 0.49], [0.17, 0.59], CEDAR);
+        for i in 0..4 {
+            let x = l + (r - l) * (i as f32 + 0.5) / 4.;
+            h.block(
+                [x - 0.10, x + 0.10],
+                [0.49, 0.63],
+                [0.27, 0.53],
+                [0.10, 0.27, 0.13],
+            );
+            h.block(
+                [x - 0.07, x + 0.07],
+                [0.63, 0.72],
+                [0.31, 0.49],
+                if snow { art::SNOW } else { [0.75, 0.14, 0.13] },
+            );
+        }
+    }
+    h.block([6.45, 7.50], [0.20, 0.48], [0.16, 0.75], CEDAR);
+    for (q, k) in art::net_shrub(snow) {
+        h.panel(q.map(|[x, y, d]| [x, y * 1.17, d]), k);
+    }
+}
 fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
+    if k == Kind::Quilt {
+        quilt_shell(h, door, snow, start);
+        return;
+    }
     let siding = if k == Kind::Net {
         CEDAR
     } else if k == Kind::Quilt {
@@ -367,24 +523,7 @@ fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
                 h.panel(q, k);
             }
         }
-        Kind::Quilt => {
-            // Original square sampler hangs on the right bay. Nine actual fabric
-            // panels, each separately coloured and pinned to a short wooden rail.
-            h.block([4.72, 6.96], [1.76, 3.05], [0.22, 0.30], DARK);
-            for y in 0..3 {
-                for x in 0..3 {
-                    let l = 4.79 + x as f32 * 0.70;
-                    let b = 1.82 + y as f32 * 0.39;
-                    let c = if (x + y) % 2 == 0 {
-                        [0.62, 0.17, 0.25]
-                    } else {
-                        IVORY
-                    };
-                    h.block([l, l + 0.68], [b, b + 0.37], [0.16, 0.22], c);
-                }
-            }
-            h.block([4.61, 7.05], [3.04, 3.15], [0.13, 0.29], CEDAR);
-        }
+        Kind::Quilt => unreachable!(),
         Kind::Bird => {
             // Broad native front-cross gable, not a tiny beige dormer. Its
             // source ridge meets the main redrawn roof at exactly 5.52.

@@ -216,57 +216,171 @@ pub(super) fn net_shrub(snow: bool) -> Vec<Face> {
     }
     out
 }
-pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
-    if k == Kind::Net {
-        return net_roof(snow);
-    }
-    if k == Kind::Bird {
-        return bird_roof(snow);
-    }
-    let mut out = Vec::new();
-    let col = colour(k);
-    for edge in [0.41, 7.59] {
-        let f = |l: f32, r: f32, a: f32, b: f32, lift: f32, col: [f32; 3]| {
-            let mut q = [
-                [l, roof_y(k, a) + lift, a],
-                [r, roof_y(k, a) + lift, a],
-                [r, roof_y(k, b) + lift, b],
-                [l, roof_y(k, b) + lift, b],
-            ];
-            if edge > 4. {
-                q.reverse();
-            }
-            (q, col)
-        };
-        out.push(f(0.09, 7.91, edge, 4., 0., [0.05, 0.067, 0.07]));
-        for j in 0..8 {
-            let a = edge + (4. - edge) * j as f32 / 8.;
-            let b = edge + (4. - edge) * (j + 1) as f32 / 8.;
-            for i in -1i32..13 {
-                let l = (0.12 + i as f32 * 0.63 + (j % 2) as f32 * 0.315).max(0.12);
-                let r = (l + 0.60).min(7.88);
-                if l >= r {
-                    continue;
+pub(super) fn quilt_roof_y(x: f32, d: f32) -> f32 {
+    // Shallow aubergine roof over two full timber storeys; the ridge is
+    // deliberately lower and broader than Bird's taller pointed gable.
+    let cross = ((x - 0.09).min(7.91 - x) / 1.0).clamp(0., 1.);
+    let long = ((d - 0.41).min(7.59 - d) / 2.1).clamp(0., 1.);
+    4.44 + 0.68 * cross.min(long)
+}
+fn quilt_roof(snow: bool) -> Vec<Face> {
+    let mut out = vec![];
+    let mut xs = (0..=20)
+        .map(|i| 0.09 + 7.82 * i as f32 / 20.)
+        .collect::<Vec<_>>();
+    xs.extend([1.09, 6.91]);
+    xs.sort_by(f32::total_cmp);
+    let mut ds = (0..=16)
+        .map(|i| 0.41 + 7.18 * i as f32 / 16.)
+        .collect::<Vec<_>>();
+    ds.extend([2.51, 5.49]);
+    ds.sort_by(f32::total_cmp);
+    for (i, x) in xs.windows(2).enumerate() {
+        for (j, d) in ds.windows(2).enumerate() {
+            let p = |x, d| [x, quilt_roof_y(x, d), d];
+            let q = [p(x[0], d[0]), p(x[1], d[0]), p(x[1], d[1]), p(x[0], d[1])];
+            let tint = 0.82 + 0.035 * ((i * 13 + j * 3) % 9) as f32;
+            let color = colour(Kind::Quilt).map(|v| v * tint);
+            for q in [[q[0], q[1], q[2], q[2]], [q[0], q[2], q[3], q[3]]] {
+                out.push((q, color));
+                if snow {
+                    out.push((q.map(|[x, y, d]| [x, y + 0.075, d]), SNOW));
                 }
-                out.push(f(
-                    l,
-                    r,
-                    a,
-                    b,
-                    0.028,
-                    col.map(|v| v * (0.87 + 0.035 * ((i.rem_euclid(7) + j) % 7) as f32)),
-                ));
-            }
-            if snow && j > 0 {
-                out.push(f(0.20, 7.80, a, b, 0.074, SNOW));
             }
         }
     }
     out
 }
+/// The actual quilt is a cream-bordered red and blue compass-star sampler,
+/// not a horizontal red checkerboard. Each stitch panel is a square with
+/// two differently dyed triangular fabric pieces at the four points.
+pub(super) fn quilt_sampler() -> Vec<Face> {
+    const C: [f32; 3] = [0.88, 0.78, 0.56];
+    const R: [f32; 3] = [0.61, 0.13, 0.20];
+    const B: [f32; 3] = [0.045, 0.22, 0.32];
+    let mut out = vec![];
+    let pattern = [
+        [C, C, B, C, C],
+        [C, R, B, R, C],
+        [B, B, R, B, B],
+        [C, R, B, R, C],
+        [C, C, B, C, C],
+    ];
+    for y in 0..5 {
+        for x in 0..5 {
+            let l = 4.72 + x as f32 * 0.42;
+            let b = 2.34 + y as f32 * 0.42;
+            let p = |x: f32, y: f32| {
+                [
+                    x,
+                    y,
+                    0.21 + 0.018 * ((x - 5.77) * 5.).cos() + 0.012 * ((y - 3.4) * 3.).cos(),
+                ]
+            };
+            let q = [
+                p(l, b),
+                p(l + 0.42, b),
+                p(l + 0.42, b + 0.42),
+                p(l, b + 0.42),
+            ];
+            let color = pattern[y][x];
+            if matches!((x, y), (1, 1) | (1, 3) | (3, 1) | (3, 3)) {
+                let (a, k) = if x == y { (B, R) } else { (R, B) };
+                out.push(([q[0], q[1], q[2], q[2]], a));
+                out.push(([q[0], q[2], q[3], q[3]], k));
+            } else {
+                out.push((q, color));
+            }
+        }
+    }
+    out
+}
+pub(super) fn quilt_arch(c: f32) -> Vec<Face> {
+    let mut out = vec![];
+    let (y, r, outer) = (1.62, 0.78, 1.03);
+    let p = |i: usize, a: f32, d: f32| {
+        let theta = i as f32 * std::f32::consts::PI / 20.;
+        [c + a * theta.cos(), y + a * theta.sin(), d]
+    };
+    for i in 0..20 {
+        out.push((
+            [
+                p(i, outer, 0.25),
+                p(i + 1, outer, 0.25),
+                p(i + 1, r, 0.25),
+                p(i, r, 0.25),
+            ],
+            [0.83, 0.62, 0.30],
+        ));
+        out.push((
+            [
+                [c, y, 0.29],
+                p(i, r, 0.29),
+                p(i + 1, r, 0.29),
+                p(i + 1, r, 0.29),
+            ],
+            [0.43, 0.21, 0.095],
+        ));
+    }
+    out
+}
+pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
+    match k {
+        Kind::Net => net_roof(snow),
+        Kind::Quilt => quilt_roof(snow),
+        Kind::Bird => bird_roof(snow),
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn quilt_two_story_roof_and_true_square_compass_sampler_have_complete_source_area() {
+        let clear = roof(Kind::Quilt, false);
+        let snow = roof(Kind::Quilt, true);
+        assert_eq!(snow.len(), clear.len() * 2);
+        assert!((quilt_roof_y(0.09, 4.) - 4.44).abs() < 1e-5);
+        assert!((quilt_roof_y(4., 4.) - 5.12).abs() < 1e-5);
+        let mut area = 0.;
+        for (i, (q, _)) in clear.iter().enumerate() {
+            let (a, _) = snow[i * 2];
+            let (b, k) = snow[i * 2 + 1];
+            assert_eq!(*q, a);
+            assert_eq!(k, SNOW);
+            let v = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+            let w = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+            area += (v[0] * w[1] - v[1] * w[0]) * 0.5;
+            for j in 0..4 {
+                assert_eq!(q[j][0], b[j][0]);
+                assert_eq!(q[j][2], b[j][2]);
+                assert!((b[j][1] - q[j][1] - 0.075).abs() < 1e-5);
+            }
+        }
+        assert!((area - 7.82 * 7.18).abs() < 0.002);
+        let sampler = quilt_sampler();
+        assert_eq!(sampler.len(), 29);
+        let colors = sampler
+            .iter()
+            .map(|(_, c)| c.map(f32::to_bits))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(colors.len(), 3);
+        assert!(
+            sampler
+                .iter()
+                .flat_map(|(q, _)| q)
+                .all(|p| p[0] >= 4.72 - 1e-5
+                    && p[0] <= 6.82 + 1e-5
+                    && p[1] >= 2.34 - 1e-5
+                    && p[1] <= 4.44 + 1e-5)
+        );
+        let arch = quilt_arch(3.);
+        assert_eq!(arch.len(), 40);
+        assert!(arch.iter().all(|(q, _)| {
+            let a = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
+            let b = [q[2][0] - q[0][0], q[2][1] - q[0][1]];
+            a[0] * b[1] - a[1] * b[0] > 0.
+        }));
+    }
     #[test]
     fn net_house_source_identity_has_hipped_roof_arched_door_and_full_clipped_net() {
         let clear = roof(Kind::Net, false);
