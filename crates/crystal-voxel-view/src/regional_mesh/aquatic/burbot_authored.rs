@@ -79,6 +79,31 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS,EYES,Gait,gait};
     #[test]
+    fn latchusk_original_lateral_gaze_dark_dorsal_cape_and_ward_hook() {
+        let parts:Vec<_>=FAMILY.parts.iter().filter(|p|p.species=="latchusk").collect();
+        assert_eq!(parts.len(),17);
+        let hook=parts.iter().find(|p|p.name=="living curled key barbel").unwrap();
+        assert_eq!(hook.positions[0],[0.,41.,71.]);
+        assert_eq!(*hook.positions.last().unwrap(),[19.,25.,71.5]);
+        assert!(hook.positions.iter().any(|p|p[1]<7. && p[2]>81.));
+        assert!(hook.pigments.iter().filter(|w|w[2]>0.55).count()>80);
+        let body=parts.iter().find(|p|p.name=="continuous tapering eel trunk").unwrap();
+        let cape=body.positions.iter().zip(&body.pigments).filter(|(p,w)|p[1]>60. && p[2]>-15. && p[2]<20. && w[2]>0.8).count();
+        let belly=body.positions.iter().zip(&body.pigments).filter(|(p,w)|p[1]<45. && p[2]>-15. && p[2]<20. && w[1]>0.8).count();
+        assert!(cape>100 && belly>100);
+        let mut m=Model::new([[255;3],[153,201,181],[58,70,110],[0;3]],Gaze::for_species("latchusk"));
+        assert!(super::super::sculpt(&mut m,"latchusk"));
+        assert_eq!(m.tail,Some([Vec3::new(10.,50.,-23.),Vec3::new(47.,38.,-53.)]));
+        assert_eq!(m.hinges[crate::regional_species::JAW],Some(Vec3::new(0.,42.,55.)));
+        assert_eq!(m.eyes.len(),1);
+        let eyes:Vec<_>=m.mesh.positions.iter().zip(&m.owners).filter(|(_,o)|**o>=EYES).map(|(p,_)|p).collect();
+        assert!(eyes.iter().all(|p|p[2]<71.));
+        assert!(eyes.iter().any(|p|p[0]>34.)&&eyes.iter().any(|p|p[0]< -34.));
+        m.finish();
+        assert_eq!(m.mesh.positions.len(),16232);
+    }
+
+    #[test]
     fn burbot_native_long_banded_ribbons_and_canonical_swim_joints() {
         for species in ["keypout","latchusk"] {
             let parts: Vec<_> = FAMILY.parts.iter().filter(|p|p.species==species).collect();

@@ -48,6 +48,16 @@ def coat(s,t,a,head=False):
  contour=.38*math.sin(t*math.tau*2.3+u*3.6)+.36*math.cos(t*math.tau*3.6+f*5.4)+.29*math.sin(u*7+f*3-t*17)
  pale=max(0,min(1,(contour-.12)*8));pale=max(pale,max(0,min(1,(-f-.2)*2.1)))
  if head:pale=max(.22,pale,max(0,min(1,(-f+.04)*3)))
+ if adult:
+  # The original mature burbot is not an evenly mottled lavender
+  # cylinder: an angular dark dorsal cape crowns the large lilac
+  # flank, with smaller broken markings at its physical boundary.
+  boundary=.48+.19*math.sin(4*math.tau*t+u*1.8)+.095*math.cos(8*math.tau*t-u*4)
+  flank=max(0,min(1,(boundary-f)*13))
+  islands=max(0,min(1,(contour-.45)*12))*max(0,min(1,(f+.22)*3))*max(0,min(1,(.7-f)*4))
+  pale=flank*(1-.75*islands)
+  if head:pale=max(pale,.94*max(0,min(1,(.43-f)*6)),.90*max(0,min(1,(t-.35)*4))*max(0,min(1,(.93-f)*5)))*(1-.42*islands)
+  return mix(.04*max(0,min(1,(-f-.73)*5)),.98*pale,.98*(1-pale))
  return mix(.04*max(0,min(1,(-f-.73)*5)),pale*.96,(1-pale)*.96)
 
 def section(s,name,joint,rows,head=False):
@@ -85,7 +95,16 @@ def barbel(s,adult):
  def place(t):
   return Vector(interp(points,t))
  def sample(t,a):
-  p=place(t);d=(place(min(1,t+.008))-place(max(0,t-.008))).normalized();side=d.cross(Vector((1,0,.2))).normalized();n=d.cross(side).normalized();r=(min(1,t*11)*min(1,(1-t)*10))**.52*(4.7+ (1.8 if adult else .5)*max(0,1-abs(t-.72)*4));p+=side*r*math.cos(a)+n*r*math.sin(a);band=.32*max(0,math.cos(t*math.tau*2));return tuple(p),mix(.04,1-.04-band,band)
+  p=place(t);d=(place(min(1,t+.008))-place(max(0,t-.008))).normalized();side=d.cross(Vector((1,0,.2))).normalized();n=d.cross(side).normalized();r=(min(1,t*11)*min(1,(1-t)*10))**.52*(4.7+ (1.8 if adult else .5)*max(0,1-abs(t-.72)*4));p+=side*r*math.cos(a)+n*r*math.sin(a);band=.32*max(0,math.cos(t*math.tau*2))
+  if adult:
+   # Flatten the living key's terminal hook into a curved ward
+   # rather than a round dangling blob. Keep source y and the
+   # low contact envelope exactly; the root remains in the jaw.
+   center=place(t)
+   p.x=center.x+(p.x-center.x)*(1-.48*max(0,min(1,(t-.28)*4))*max(0,min(1,(p.y-7)*.4)))
+   p.z-=6.5*max(0,min(1,(t-.84)*6.25))**1.4
+   band=max(band,.72*max(0,min(1,(math.cos(a)-.28)*3))*max(0,min(1,(t-.10)*5)))
+  return tuple(p),mix(.04,1-.04-band,band)
  surface(s,'living curled key barbel','jaw',34,24,sample)
 for s,adult in [('keypout',False),('latchusk',True)]:
  barbel(s,adult)
