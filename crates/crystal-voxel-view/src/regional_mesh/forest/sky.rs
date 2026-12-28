@@ -79,7 +79,7 @@ mod kettlurk_shape_tests {
         for (degrees,min_width,min_gap,min_arm_span) in [
             (0.0_f32,1.05,20,80.0),
             (45.0,0.77,0,75.0),(-45.0,0.77,7,60.0),
-            (90.0,0.60,9,45.0),(-90.0,0.60,9,45.0),
+            (90.0,0.68,8,36.0),(-90.0,0.68,8,36.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
             let project=|p:[f32;3]|[p[0]*cos+p[2]*sin,p[1]];
@@ -93,7 +93,7 @@ mod kettlurk_shape_tests {
                     let x=project(*p)[0];arm_lo=arm_lo.min(x);arm_hi=arm_hi.max(x);
                 }
             }
-            assert!(arm_hi-arm_lo>=min_arm_span,"arms collapsed at {degrees}°");
+            assert!(arm_hi-arm_lo>=min_arm_span,"flowing side curtains collapsed at {degrees}°");
             // A bounded interval of actual negative space, not a ray outside
             // the creature: occupied projected triangles on either side.
             let body_tris=m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/")))

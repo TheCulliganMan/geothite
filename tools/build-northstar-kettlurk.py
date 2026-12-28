@@ -49,7 +49,7 @@ def part(species,name,joint,rows,sides,sample):
  parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],normals=[[round(v.normal.x,6),round(v.normal.z,6),round(-v.normal.y,6)]for v in m.vertices],pigments=[[round(clamp(attr.data[i].color[k]),6)for k in range(3)]for i in range(len(m.vertices))],indices=[i for tri in m.loop_triangles for i in tri.vertices]));ev.to_mesh_clear()
 
 
-name='kettlurk';coll=bpy.data.collections.new(name+' / angular source-faithful waterfall guardian');scene.collection.children.link(coll);objects[name]=coll
+name='kettlurk';coll=bpy.data.collections.new(name+' / horned breaking-wave guardian');scene.collection.children.link(coll);objects[name]=coll
 def catmull(points,t,tension=.32):
  ps=list(map(Vector,points));u=t*(len(ps)-1);i=min(len(ps)-2,int(u));f=u-i
  p0=ps[max(0,i-1)];p1=ps[i];p2=ps[i+1];p3=ps[min(len(ps)-1,i+2)]
@@ -83,6 +83,7 @@ def colors(t,u,f,phase=0,foam=False):
  if foam:
   white=max(white,.88*clamp((u-.07)*2.9));dark*=.65
  return pigment(white*(1-ink),.98*(1-white)*(1-dark)*(1-ink),.99*(1-white)*dark*(1-ink))
+CURRENT_SAMPLES=[]
 def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,serrated=False,sharp=False):
  frames=[]
  def spread(P,t):
@@ -92,7 +93,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label=='interwoven current':
    gate=clamp(min(t/.19,(1-t)/.13));q*=gate*gate*(3-2*gate)
   sign=1 if phase>=0 else -1
-  return P+Vector((sign*4.8*q,0,-sign*2.2*q))
+  return P+Vector((sign*1.4*q,0,-sign*1.1*q))
  # Anatomically continuous water volumes have smooth tangent and round
  # cross-sections. Horns, gaze and distal claws alone remain razor sharp.
  fluid=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam','slanted neck and shoulder surge') or label.startswith('jagged base spray blade')
@@ -119,26 +120,29 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   p0,u0,v0=frames[j];p1,u1,v1=frames[j+1]
   if fluid:p=p0.lerp(p1,blend);U=u0.lerp(u1,blend).normalized();V=v0.lerp(v1,blend).normalized()
   else:p,U,V=frames[round(t*rows)]
-  u,f=(math.cos(a),math.sin(a)) if fluid else section(a);turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0);oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
+  u,f=(math.cos(a),math.sin(a)) if fluid else section(a);
+  if label=='interwoven current':
+   f=math.copysign(abs(f)**.74,f);u=math.copysign(abs(u)**.86,u)
+  turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0);oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
   # Sparse asymmetric ripples make broken water edges rather than inflated
   # cylinders. On serrated crests and fingers, individual teeth are geometry.
   teeth=max(0,1-abs((t*(6 if serrated else 3)+phase*.16)%1-.57)/.22) if serrated else (.5+.5*math.sin(t*PI*5+phase))**4
   if label in ('webbed palm','upper current arm','raised blade of spiral foam'):
    teeth=max(max(0,1-abs(t-c)/w)**.72*h for c,w,h in ((.28,.16,.85),(.51,.13,.5),(.79,.16,1.0)))
   skew=(.035 if fluid else .11 if serrated else .045)*math.sin(t*(7 if fluid else 13)+phase)
-  W=width(t)*r*(1+skew*u+(.30 if label=='raised blade of spiral foam' else .13 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
+  W=width(t)*r*(1+skew*u+(.44 if label=='raised blade of spiral foam' else .13 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*((.96+.04*abs(f)) if fluid else (.85+.15*abs(f)));
   if label in ('upper current arm','webbed palm'):
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
-   roll=.49 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
+   roll=.32 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
    if label=='lower current leg':roll=.57
-   if label in ('upper current arm','webbed palm'):roll=.72
+   if label in ('upper current arm','webbed palm'):roll=.34
    # Offset across the sheet so the outer edges bend along the flow,
    # and the open centre is a different plane than the upper curl.
    sweep=roll*W*(u*u-.40)*(1 if phase>=0 else -1)
-   depthfactor=.64+.28*(1-u*u) if label=='interwoven current' else .88+.10*(1-u*u)
+   depthfactor=.89+.11*(1-u*u) if label=='interwoven current' else .88+.10*(1-u*u)
    pos=p+U*(u*W)+V*(f*D*depthfactor+sweep)
   else:pos=p+U*(u*W)+V*(f*D)
   if label in ('interwoven current','upper current arm') and .012<t<.988:
@@ -180,6 +184,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if n.dot(p-spread(curve(t),t))<0:n=-n
   return p,n
  if label=='interwoven current':
+  CURRENT_SAMPLES.append(surface_normal)
   for azimuth,lo,hi in [(1.32,.17,.88),(-1.50,.25,.82)]:
    def foamtrace(t,a):
     u=lo+(hi-lo)*t;theta=azimuth+.18*math.sin(t*4+phase)+.045*math.sin(t*9+phase)
@@ -215,12 +220,12 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 # One high breaking wave with a continuous descending curtain to the
 # shallow base. The second loft is its inner return wall, joining the
 # shoulder and lower apron; never two independent horizontal ribbon loops.
-blade('interwoven current','body',[(-21,73,-4),(-9,83,-13),(8,85,-18),(25,79,-21),(34,67,-19),(35,54,-14),(31,40,-8),(25,27,0),(15,15,9),(3,10,15)],lambda t:16.0+3.5*wave(t)-3.0*t,lambda t:2.8+1.3*wave(t),38,20,.7,False,True)
-blade('interwoven current','body',[(-20,74,2),(-20,66,11),(-18,56,16),(-15,45,18),(-12,35,15),(-7,24,12),(0,16,10),(10,12,8),(17,10,7)],lambda t:11.0+3.2*wave(t)+2.0*t,lambda t:3.7+1.5*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-17,82,-8),(-4,92,-10),(10,99,-14),(23,97,-18),(34,88,-19),(43,74,-16),(45,62,-12)],lambda t:12.2+5.0*wave(t)+1.9*math.sin(4*PI*t)**2,lambda t:1.65+.8*wave(t),32,20,.1,True,True,True)
-blade('raised blade of spiral foam','body',[(-15,25,12),(-9,20,10),(1,15,12),(13,14,13),(21,13,10)],lambda t:4.0+3.2*wave(t),lambda t:1.6+1.0*wave(t),30,18,1.9,True,True,True)
-# Short asymmetric neck, visually carried on the left by the high arch.
-blade('slanted neck and shoulder surge','body',[(-23,69,-7),(-18,76,-10),(-12,82,-5),(-12,88,1),(-13,94,8)],lambda t:7.3+3.1*wave(t),lambda t:2.7+2.0*wave(t),24,20,-.7,True,False,True)
+blade('interwoven current','body',[(-25,80,12),(-13,91,1),(6,98,-15),(28,94,-26),(43,79,-24),(49,59,-16),(46,39,-2),(35,20,14),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
+blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-29,57,22),(-28,44,24),(-24,31,22),(-17,21,19),(-8,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
+blade('raised blade of spiral foam','body',[(-24,86,9),(-12,97,1),(7,102,-15),(27,99,-25),(44,87,-25),(52,71,-17),(54,60,-6)],lambda t:10.8+3.4*wave(t)+3.0*math.sin(4*PI*t)**2,lambda t:2.0+1.3*wave(t),32,20,.1,True,True,True)
+blade('raised blade of spiral foam','body',[(-26,22,18),(-15,13,22),(0,8,25),(17,8,21),(30,11,14)],lambda t:6.4+4.0*wave(t),lambda t:2.1+1.0*wave(t),30,18,1.9,True,True,True)
+# Short water face support buried within the crest instead of a visible neck.
+blade('slanted neck and shoulder surge','body',[(-30,74,1),(-24,82,1),(-18,88,1),(-12,93,4),(-13,94,8)],lambda t:10.3+3.8*wave(t),lambda t:4.7+2.4*wave(t),24,20,-.7,True,False,True)
 # Thin angular profile mask angled toward the same leftward profile as
 # the sprite. No inflated humanoid forehead or face sockets.
 
@@ -229,7 +234,7 @@ yaw=-1.02;cy=math.cos(yaw);sy=math.sin(yaw)
 def headturn(p):
  x,y,z=p;zz=(z-9)*1.10;x*=1.15;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
 def mask(t,a):
- vals=[(-28,0,79,0,0),(-21,-1,87,10.5,4.6),(-13,-1,95,15,5.2),(-4,0,98,15.3,5.1),(3,0,97,14.1,5.3),(8,0,95,12.7,5.4),(14,0,91,10.4,4.7),(20,0,87,7.8,3.8),(26,0,82,5.5,2.0),(29,0,78,0,0)]
+ vals=[(-28,0,81,0,0),(-21,-1,88,12.5,5.8),(-13,-1,95,17,6.2),(-4,0,98,17.3,6.1),(3,0,97,14.1,5.3),(8,0,95,12.7,5.4),(14,0,91,10.4,4.7),(20,0,90,9.1,3.4),(22,0,91,6.1,2.3),(23,0,92,0,0)]
  q=t*(len(vals)-1);i=min(len(vals)-2,int(q));f=q-i;z,x,y,w,h=[a+(b-a)*f for a,b in zip(vals[i],vals[i+1])]
  u,v=section(a)
  # Actual broad crest sheet bends around both flanks. The underside
@@ -239,7 +244,7 @@ def mask(t,a):
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
  dark=clamp((-.07-v)*2.7)
- white=max(foam,.7*clamp((t-.79)*4.3));eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
+ white=max(.66*foam,.35*clamp((t-.79)*4.3));eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
  return pos,pigment(white,.96*(1-white)*(1-dark),.96*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
 # Actual lateral eye slots are cut into the side of the narrow face,
@@ -267,19 +272,19 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  else:
   horn=[(7,96,-3),(6,103,-4),(10,108,-13),(14,113,-22),(18,116,-29)]
   fork=[(8,98,-3),(13,104,-8),(20,107,-16),(25,110,-26)]
- horn=[headturn(p) for p in horn];fork=[headturn(p) for p in fork]
+ horn=[headturn((x,y+2.8*max(0,(y-96)/20),z)) for x,y,z in horn];fork=[headturn((x,y+2.5*max(0,(y-96)/18),z)) for x,y,z in fork]
  blade('swept horn',crest,horn,lambda t:5.2-1.9*t+1.95*wave(t),lambda t:2.25-.45*t,24,18,s*.5,False,True,True)
  blade('forked crown crest',crest,fork,lambda t:4.6-1.8*t,lambda t:1.75,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,80,0),(-27,77,-5),(-38,68,-13),(-46,58,-17),(-48,48,-8),(-49,40,3),(-51,33,13),(-53,27,22),(-54,22,29)]
+  upper=[(-15,80,0),(-27,76,-2),(-37,67,-8),(-43,57,-9),(-47,46,-4),(-50,38,4),(-52,31,14),(-54,26,23),(-54,22,29)]
  else:
   upper=[(15,80,-8),(28,76,3),(39,67,14),(47,58,23.2),(49,48,17),(51,41,11),(53,34,5),(54,27,0),(55,21,-4)]
  # Shoulder to palm is the SAME folded moving water sheet. Width
  # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
  # Runtime three-joint skin follows the longitudinal source rings.
  palmflare=lambda t:math.exp(-((t-.82)/.22)**2)
- blade('upper current arm',arm,upper,lambda t:5.4+1.8*wave(t)+9.6*palmflare(t),lambda t:1.45+.75*palmflare(t),54,20,s*.9,False,True)
+ blade('upper current arm',arm,upper,lambda t:7.2+2.0*wave(t)+8.2*palmflare(t)+3.6*math.exp(-((t-.20)/.21)**2),lambda t:2.05+1.0*palmflare(t),54,20,s*.9,False,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
@@ -287,14 +292,14 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
   Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=13*i;points=[(s*(53+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
   blade('curved web finger',tip,points,lambda t:4.2*(1-.72*t),lambda t:1.4-.60*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
- depth=1 if s<0 else -1;leg=[(s*3,35,2),(s*7,27,depth*4),(s*13,19,depth*8),(s*22,11,depth*14),(s*32,5,depth*22),(s*38,2,depth*29)]
- blade('lower current leg',foot,leg,lambda t:5.5+19.0*t+2.0*wave(t),lambda t:1.45+.85*wave(t),24,20,s*.6,False,True)
+ depth=1 if s<0 else -1;leg=[(s*5,24,2),(s*9,20,depth*4),(s*16,14,depth*8),(s*23,9,depth*15),(s*31,4,depth*22),(s*38,2,depth*29)]
+ blade('lower current leg',foot,leg,lambda t:12.5+15.0*t+2.0*wave(t),lambda t:2.8+2.2*wave(t),24,20,s*.6,False,True)
  # Thin wedge feet: source's sharp triangular feet, not bulbous boots.
  def floorheight(t,a):
   u,f=section(a);r=stip(t)**.34;raw=1.7+.7*math.sin(t*7)+(2.6+1.1*math.sin(t*8))*r*f;return .5*(raw+math.sqrt(raw*raw+.09))
  floor0=min(floorheight(j/20,2*PI*i/20) for j in range(21) for i in range(1 if j in (0,20) else 20))
  def footmesh(t,a):
-  u,f=section(a);r=stip(t)**.34;X=s*(15+18*t)+r*(14+14*t)*u*(1+.23*math.sin(t*16)*u);Y=floorheight(t,a)-floor0;Z=depth*7+depth*31*t+5.8*r*math.sin(t*11)
+  u,f=section(a);r=stip(t)**.34;X=s*(12+20*t)+r*(16+15*t)*u*(1+.23*math.sin(t*16)*u);Y=floorheight(t,a)-floor0;Z=depth*7+depth*31*t+5.8*r*math.sin(t*11)
   return(X,Y,Z),colors(t,u,f,s*.6,True)
  part(name,'braced water foot',foot,20,20,footmesh)
  for i in (-1,1):
@@ -304,18 +309,29 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
 # Jagged froth flaring around the base of the open vortex. These are
 # pointed coherent splashes attached at the lower current, not white balls.
 for i,points in enumerate([
- [(-12,26,8),(-16,33,15),(-22,35,19),(-20,40,22)],
- [(-8,22,7),(-2,29,16),(3,31,20),(6,37,24)],
- [(4,22,7),(12,28,-7),(18,30,-12),(23,36,-19)],
- [(0,30,-1),(9,25,-8),(20,19,-14),(32,10,-21),(43,3,-27)],
- [(0,30,8),(-9,25,13),(-22,19,19),(-35,10,25),(-43,3,30)]
+ [(-19,20,10),(-23,28,15),(-28,24,22),(-37,13,24)],
+ [(-11,17,7),(-2,21,15),(4,19,23),(12,12,27)],
+ [(9,18,7),(17,23,-8),(23,19,-14),(32,9,-20)],
+ [(0,30,-1),(10,25,-8),(23,16,-17),(36,7,-25),(49,2,-30)],
+ [(0,30,8),(-10,25,13),(-24,16,19),(-37,7,27),(-49,2,32)]
 ]):
  blade('jagged base spray blade '+str(i),'body',points,(lambda t:12.8+7.0*wave(t)-2*t) if i>=3 else (lambda t:4.2+2.2*wave(t)-1.6*t),(lambda t:2.6+1.2*wave(t)) if i>=3 else (lambda t:1.3+.6*wave(t)),20,16,i*.9,True,True,True)
 # Local blade-like shadow troughs physically cut through the surface current.
 # They follow the two distinct contours and use their original ink palette.
-blade('dark angular inner current cut','body',[(-20,67,12),(-19,57,22),(-17,49,24),(-14,41,24),(-12,33,21)],lambda t:1.8+.7*wave(t),lambda t:.45,20,16,-2.5,False,True,True)
-blade('dark angular upper current cut','body',[(-7,80,-13),(3,87,-20),(12,87,-22),(21,82,-22),(29,74,-17)],lambda t:4.6+1.3*wave(t),lambda t:1.2,20,16,-2.8,True,True,True)
-scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; single descending breaker, wider articulated eye slits and continuous inner return current.'
+# Two dark channels conform to the actual bearing current as closed
+# shallow surface ribbons. They cannot hover off the newly curved sheet.
+def dark_channel(label,parent,lo,hi,azimuth):
+ def section_at(t,a):
+  q=stip(t)**.62
+  u=lo+(hi-lo)*t
+  theta=azimuth+.11*math.sin(t*5)
+  P,N=CURRENT_SAMPLES[parent](u,theta+.12*q*math.cos(a))
+  pos=P+N*(.40+.075*q*math.sin(a))
+  return tuple(pos),pigment(.02,.18+.10*wave(t),.75-.10*wave(t))
+ part(name,label,'body',20,16,section_at)
+dark_channel('dark angular inner current cut',1,.19,.78,1.0)
+dark_channel('dark angular upper current cut',0,.10,.44,-1.0)
+scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; broad rooted hollow breaking wave, distinct swept crown and original spectral-eye and curtain rig.'
 scene['native_rebuild']='tools/build-northstar-kettlurk.py'
 (out/'kettlurk-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'kettlurk-guardian.blend'),compress=True)
