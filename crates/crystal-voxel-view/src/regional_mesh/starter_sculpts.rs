@@ -1450,6 +1450,33 @@ mod tests {
     }
 
     #[test]
+    fn clinklaw_has_broad_authored_metallic_clamps_without_changing_water_support() {
+        let selected: Vec<_> = CRAYFISH.parts.iter().filter(|p|p.species=="clinklaw").collect();
+        assert_eq!(selected.len(),34);
+        for (owner,shape,count,height) in [
+            ("tip_left","flattened claw palm",1,37.), ("tip_right","flattened claw palm",1,37.),
+            ("tip_left","curved opposing claw finger",2,25.), ("tip_right","curved opposing claw finger",2,25.),
+        ] {
+            let plates: Vec<_> = selected.iter().filter(|p|p.joint==owner && p.name==shape).collect();
+            assert_eq!(plates.len(),count);
+            for p in plates {
+                let (lo,hi)=crate::species_rig::point_bounds(p.positions.iter().copied().map(Vec3::from_array));
+                assert!(hi.y-lo.y>height);
+                assert!(p.pigments.iter().any(|v|v[0]>0.5));
+                assert!(p.pigments.iter().any(|v|v[1]>0.90));
+                assert!(p.pigments.iter().any(|v|v[2]>0.90));
+            }
+        }
+        // Same physical support envelope and existing native joints.
+        let (lo,hi)=crate::species_rig::point_bounds(selected.iter().flat_map(|p|p.positions.iter().copied()).map(Vec3::from_array));
+        assert!(lo.distance(Vec3::new(-70.15511,0.,-87.))<0.0001);
+        assert!(hi.distance(Vec3::new(70.15511,89.,90.))<0.0001);
+        for owner in ["foot_left","foot_right","hind_left","hind_right"] {
+            assert!(selected.iter().filter(|p|p.joint==owner).flat_map(|p|&p.positions).any(|v|v[1].abs()<0.0001));
+        }
+    }
+
+    #[test]
     fn chorus_family_preserves_native_singing_resonators_and_webbed_anatomy() {
         for (name, count, verts, sacs) in [("chorip", 15, 12332, 1), ("choirbog", 16, 13666, 2)] {
             let selected = CHORUS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
