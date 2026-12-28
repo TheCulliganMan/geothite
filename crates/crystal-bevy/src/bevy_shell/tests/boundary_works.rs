@@ -1724,3 +1724,40 @@ fn boundary_works_real_worker_moves_to_west_lock_after_grit() -> Result<()> {
     assert!(path(&mut c,&r,(7,3)).is_none(),"next floor still requires the real valve and fish rescue");
     Ok(())
 }
+
+#[test]
+#[ignore = "actual local valve and Barbelisk release choices; no earlier dungeon replay"]
+fn boundary_works_barbelisk_visibly_relaxes_before_native_swim_and_rescue() -> Result<()> {
+    const FISH:&str="MN_BASIN_FISH";
+    let (root,r,_)=interior_life::load();
+    let map=&r.data().maps[LANDING];
+    assert!(map.scripts.contains_key("MnN2LateBasinFishReliefText"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(FISH)&&o.sprite=="SPRITE_BARBELISK"&&(o.x,o.y)==(19,29)));
+    let mut c=checkpoint(&root,&r,LANDING,(15,10),&[CLEAR,CHIEF,LATCH,LINK,GUARD,WORKER])?;
+    assert!(!event(&c,DIVERTED));assert!(!event(&c,RESCUE));
+    talk(&mut c,Up);choice(&mut c,false);finish(&mut c);assert!(!event(&c,DIVERTED));
+    talk(&mut c,Up);choice(&mut c,true);finish(&mut c);assert!(event(&c,DIVERTED));assert!(!event(&c,RESCUE));
+    walk(&mut c,&r,(19,30));talk(&mut c,Up);page(&mut c,"MnBasinFishFreeText");
+    choice(&mut c,false);finish(&mut c);assert!(!event(&c,RESCUE));
+    assert_eq!(c.snapshot()?.visible_object_runtime_tiles[FISH],TilePosition::new(19,29));
+    talk(&mut c,Up);choice(&mut c,true);page(&mut c,"MnN2LateBasinFishReliefText");
+    at(&mut c,LANDING,(19,30));
+    let s=c.snapshot()?;assert_eq!(s.visible_object_runtime_tiles[FISH],TilePosition::new(19,29));
+    assert!(!event(&c,RESCUE));assert!(s.battle.is_none());
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(8,14),Some(6));
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(9,14),Some(6));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+        c.save(dir.join("31-basin-barbelisk-relief.crystalsave"))?;
+        c=minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","31-basin-barbelisk-relief")?;
+    }
+    page(&mut c,"MnBasinFishAwayText");
+    assert!(event(&c,RESCUE));assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(FISH));
+    super::winona::cinematic_read(&mut c,"MnBasinFishAwayText",&["BARBELISK","northwest","DAM","reservoir"]);
+    assert!(!event(&c,WATCH));assert!(!event(&c,EVAC));assert!(!event(&c,RESTORED));
+    c=save(&mut c,&root,&r,"basin-barbelisk-shared-relief");
+    assert!(event(&c,DIVERTED)&&event(&c,RESCUE));
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(FISH));
+    assert!(path(&mut c,&r,(7,3)).is_some(),"real north stair only now available");
+    Ok(())
+}

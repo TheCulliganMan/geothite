@@ -2198,6 +2198,30 @@ impl GameDataSet {
                     "Take the open west path to the brass valve. Then follow the west basin to BARBELISK trapped in the net below the falls.",
                 ]);
             }
+            // The real captive should respond visibly to the player before
+            // swimming away. Keep the existing Yes/No, opened net and native
+            // swim route; do not award RESCUE until that motion completes.
+            const FISH:&str="MN_BASIN_FISH";
+            if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(FISH)&&o.script==FISH
+                && o.sprite=="SPRITE_BARBELISK"&&(o.x,o.y)==(19,29))
+            {
+                let fish=room.scripts.get_mut(FISH).and_then(Value::as_array_mut).context("actual Barbelisk rescue")?;
+                let swim=fish.iter().position(|r|*r==c("applymovement", &[FISH,"MnBasinSwim"])).context("native Barbelisk swim")?;
+                ensure!(swim>0&&fish[swim-1]==c("refreshmap", &[])
+                    && fish[..swim].contains(&c("changeblock", &["16","28","6"]))
+                    && fish[..swim].contains(&c("changeblock", &["18","28","6"]))
+                    && fish[swim..].contains(&c("setevent", &["EVENT_MN_BASIN_RESCUE"])),"real net and rescue ordering");
+                fish.splice(swim..swim,[c("faceobject", &[FISH,"PLAYER"]),c("cry", &["BARBELISK"]),
+                    c("showemote", &["EMOTE_HAPPY",FISH,"15"]),c("opentext", &[]),
+                    c("writetext", &["MnN2LateBasinFishReliefText"]),c("waitbutton", &[]),c("closetext", &[])]);
+                text(room,"MnN2LateBasinFishReliefText",&[
+                    "BARBELISK gives a gentle cry and nudges the empty net. The current is free again!",
+                    "It turns toward the open channel.",
+                ]);
+                text(room,"MnBasinFishAwayText",&[
+                    "BARBELISK swims away through the sluice. The northwest DAM stairs are open now. Follow them to the reservoir!",
+                ]);
+            }
             text(
                 room,
                 "MnBasinFreightPlanText",
