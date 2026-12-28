@@ -975,7 +975,8 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
                     let another=(0..model.height as i16*2).flat_map(|y|(0..model.width as i16*2).map(move|x|TilePosition::new(x,y)))
                         .find(|p| wet(*p)==Some(permissions::WATER)
                             && winter_water::seasonal_basin(map,*p)
-                            && !winter_water::ice_hole(map,*p,model.width*2,model.height*2)).expect("standing lake ice");
+                            && !winter_water::ice_hole(map,*p,model.width*2,model.height*2)
+                            && winter_water::ice_shack_origin(map,*p).is_none()).expect("standing lake ice");
                     assert_eq!(sample_collision(&world.map,&world.tileset,another).unwrap().permission,permissions::FLOOR);
                     // Brainerd's deliberately public launch is still accessible
                     // after Surf and never becomes a pre-badge shortcut.
@@ -1031,7 +1032,7 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
                 counts[usize::from(!standing)]+=1;
                 let open = !winter_water::seasonal_basin(map,p) || winter_water::ice_hole(map,p,w,h);
                 assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,w,h,role),
-                    if open { permissions::WATER } else { permissions::FLOOR });
+                    if open { permissions::WATER } else if winter_water::ice_shack_origin(map,p).is_some() {permissions::WALL} else { permissions::FLOOR });
                 assert_eq!(winter_water::effective_permission(map,Phase::FrozenLocked,p,w,h,role),
                     if open { permissions::WATER } else { permissions::WALL });
             } else {
@@ -1172,7 +1173,7 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
         if role==permissions::WATER {
             counts[if standing {if x>=20 {1}else if y<34 {2}else{0}}else{3}]+=1;
             for (phase,permission) in [(Phase::Open,role),
-                (Phase::Frozen,if (standing||winter_water::river_ice_at(map,p))&&!is_hole{permissions::FLOOR}else{role}),
+                (Phase::Frozen,if (standing||winter_water::river_ice_at(map,p))&&!is_hole{if winter_water::ice_shack_origin(map,p).is_some(){permissions::WALL}else{permissions::FLOOR}}else{role}),
                 (Phase::FrozenLocked,if (standing||winter_water::river_ice_at(map,p))&&!is_hole{permissions::WALL}else{role})] {
                 assert_eq!(winter_water::effective_permission(map,phase,p,width,height,role),permission,"{p:?}");
             }
@@ -1190,7 +1191,7 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
         assert!(winter_water::seasonal_basin(map,p));
         assert!(!winter_water::ice_hole(map,p,width,height),"the tiny enclosed dock pocket freezes solid; the three actual banks retain fishing");
     }
-    assert_eq!(holes,3);
+    assert_eq!(holes,3+winter_water::interior_ice_holes(map).len());
     assert_eq!(falls,16);
     assert!(module.attributes.fishing_group.is_some(),"ordinary native rods retained");
     let warm=GameDate::new(2026,7,1);
@@ -1317,7 +1318,7 @@ fn leech_and_mille_native_ice_anglers_and_bank_fishing() -> anyhow::Result<()> {
                 holes+=1;
             }
         }}
-        assert_eq!(holes,expected);
+        assert_eq!(holes,expected+winter_water::interior_ice_holes(map).len());
         let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),map,bank,false,false,false,&[]);
         let mut state=controller.shell.shell.session().state().clone();
         for (date,badge,phase) in [(warm,false,Phase::Open),(cold,false,Phase::FrozenLocked),(cold,true,Phase::Frozen)] {
@@ -1406,6 +1407,112 @@ fn old2601_lake_checkpoints_resume_and_resave() -> anyhow::Result<()> {
         assert_eq!(resumed.overworld().player.tile,land);
         assert_eq!(resumed.overworld().player.mode,MovementMode::Normal);
         assert_eq!(std::fs::read(&path)?,original);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore="requires exact Northstar winter-region controller pack"]
+fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_continue() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{
+        collision::{permissions,sample_raw_collision,sample_collision},map::{OverworldMapData,TilePosition},
+        movement::MovementMode,
+    };
+    use crystal_core::state::OverworldMemory;
+    let path=PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
+    let root=AssetRoot::new(path.parent().expect("pack parent"));
+    let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(path)?)?;
+    let data=runtime.data();
+    let mut total_holes=0; let mut total_houses=0;
+    for (name,module) in &data.maps {
+        let holes=winter_water::interior_ice_holes(name);
+        let houses=winter_water::ice_shack_origins(name);
+        if holes.is_empty()&&houses.is_empty(){continue}
+        let model=OverworldMapData::from_attributes(name,&module.attributes,module.blocks.clone());
+        let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+        let (w,h)=(model.width*2,model.height*2);
+        let raw=|p|sample_raw_collision(&model,&bank,p).unwrap().permission;
+        let occupied=|p:TilePosition|module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y));
+        for &(x,y) in holes {
+            let p=TilePosition::new(x,y);
+            assert!(!occupied(p),"{name} interior hole overlaps native content");
+            assert!(winter_water::ice_hole(name,p,w,h));
+            assert!(winter_water::standing_basin(name,p)&&winter_water::seasonal_raw_at(name,p,raw(p)));
+            assert!(winter_water::ice_shack_origin(name,p).is_none());
+            for dx in -1..=1 {for dy in -1..=1 {
+                let q=TilePosition::new(x+dx,y+dy);
+                assert!(winter_water::standing_basin(name,q)&&winter_water::seasonal_raw_at(name,q,raw(q)),
+                    "{name} new middle hole lands outside the 3x3 native ice ring");
+            }}
+            for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked] {
+                assert_eq!(winter_water::effective_permission(name,phase,p,w,h,raw(p)),permissions::WATER);
+            }
+            total_holes+=1;
+        }
+        for &(x,y) in houses {
+            assert!(x%2==0&&y%2==0,"complete authored visual footprint");
+            for dx in 0..=1 {for dy in 0..=1{
+                let p=TilePosition::new(x+dx,y+dy);
+                assert!(!occupied(p)&&!winter_water::ice_hole(name,p,w,h));
+                assert!(winter_water::standing_basin(name,p)&&winter_water::seasonal_raw_at(name,p,raw(p)));
+                assert_eq!(winter_water::ice_shack_origin(name,p),Some(TilePosition::new(x,y)));
+                for phase in [Phase::Frozen,Phase::FrozenLocked]{
+                    assert_eq!(winter_water::effective_permission(name,phase,p,w,h,raw(p)),permissions::WALL);
+                }
+                assert_eq!(winter_water::effective_permission(name,Phase::Open,p,w,h,raw(p)),permissions::WATER);
+            }}
+            total_houses+=1;
+        }
+    }
+    assert_eq!(total_holes,134);
+    assert_eq!(total_houses,33);
+    let mut time=TimeState::default();
+    let cold=(1..=28).find_map(|day|{
+        let date=GameDate::new(2026,1,day);
+        time.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&time).then_some(date)
+    }).expect("settled snowfall");
+    for (name,hole,from,house) in [
+        ("MnLeechLake",(47,16),(48,16),(46,18)),
+        ("MnMilleLacs",(28,31),(29,31),(28,28)),
+        ("MnR18C00R00",(38,39),(39,39),(38,36)),
+        ("MnRainyRiverIcefields",(25,18),(26,18),(24,20)),
+    ] {
+        let module=&data.maps[name];
+        let origin=TilePosition::new(house.0,house.1);
+        let model=OverworldMapData::from_attributes(name,&module.attributes,module.blocks.clone());
+        let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+        let land=(1..model.height as i16*2-1).flat_map(|y|(1..model.width as i16*2-1).map(move|x|(x,y)))
+            .find(|&(x,y)|sample_raw_collision(&model,&bank,TilePosition::new(x,y))
+                .is_some_and(|s|s.permission==permissions::FLOOR)
+                && !module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                && !module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))).expect("dry fixture bank");
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,land,false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        state.time.update_server_datetime(cold,12,0,0);
+        state.badges.johto[data.field_moves.surf.badge.index]=true;
+        let from=TilePosition::new(from.0,from.1);
+        let hole=TilePosition::new(hole.0,hole.1);
+        let mut world=data.overworld_session_for_traversal_with_state(name,from,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+        world.player.facing=[Direction::Up,Direction::Down,Direction::Left,Direction::Right].into_iter()
+            .find(|&d|from.moved(d)==hole).unwrap();
+        assert_eq!(world.map.seasonal_water,Phase::Frozen);
+        assert_eq!(sample_collision(&world.map,&world.tileset,origin).unwrap().permission,permissions::WALL);
+        assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+        // Reproduce the original valid saved walk on a new occupied ice tile.
+        state.overworld=OverworldMemory::Active{map_name:name.into(),tile:origin,facing:Direction::Down,mode:MovementMode::Normal};
+        data.restore_seasonal_ice_landing(&mut state)?;
+        let (_,safe,_,mode)=state.overworld.snapshot_identity().expect("saved outdoor position");
+        assert_ne!(safe,origin);
+        assert!(origin.x.abs_diff(safe.x)+origin.y.abs_diff(safe.y)<=3);
+        assert!(winter_water::ice_shack_origin(name,safe).is_none());
+        data.overworld_session_for_traversal_with_state(name,safe,state.frame_counter,mode.traversal_state(),Some(&state))?;
+        assert!(module.attributes.fishing_group.is_some());
     }
     Ok(())
 }

@@ -611,6 +611,48 @@ impl GameDataSet {
         );
     }
 
+    /// Compatibility for a save made on the former empty ice sheet before
+    /// interior rod openings, seasonal houses and new anglers existed.
+    /// The new footprints have an authenticated free ice ring. Only walking
+    /// positions on these exact additions require a nearest safe relocation;
+    /// surfing and ordinary land saves are unchanged.
+    pub fn restore_seasonal_ice_landing(&self,state:&mut GameState)->Result<()> {
+        use crystal_core::northstar::winter_water as winter;
+        use crystal_core::state::OverworldMemory;
+        let Some((name,tile,_,mode))=state.overworld.snapshot_identity() else{return Ok(())};
+        if mode.traversal_state()!=PlayerTraversalState::Walk || !winter::seasonal_water_map(name){return Ok(())}
+        let name=name.to_owned();
+        let module=self.map_module(&name)?;
+        let mut map=OverworldMapData::from_attributes(&name,&module.attributes,module.blocks.clone());
+        let tileset=self.tileset_collision(&module.attributes.tileset_name)?;
+        let added_hole=winter::interior_ice_holes(&name).contains(&(tile.x,tile.y));
+        let added_shack=winter::ice_shack_origin(&name,tile).is_some();
+        let added_angler=module.objects.iter().any(|o|winter::ice_fisher(&o.script)
+            &&(o.x as i16,o.y as i16)==(tile.x,tile.y)
+            &&winter::interior_ice_holes(&name).contains(&(tile.x+1,tile.y)));
+        if !(added_hole||added_shack||added_angler){return Ok(())}
+        if !crystal_core::world::collision::sample_raw_collision(&map,&tileset,tile)
+            .is_some_and(|s|winter::seasonal_raw_at(&name,tile,s.permission)){return Ok(())}
+        self.seasonal_water_phase(state,&mut map,&tileset,tile,PlayerTraversalState::Walk);
+        let mut candidates=Vec::new();
+        for y in tile.y.saturating_sub(3)..=tile.y.saturating_add(3) {
+            for x in tile.x.saturating_sub(3)..=tile.x.saturating_add(3) {
+                let p=TilePosition::new(x,y);
+                if p==tile || module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                    || module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                    || module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(x,y)){continue}
+                if Self::can_occupy_runtime_tile(&map,&tileset,p,PlayerTraversalState::Walk){
+                    candidates.push((x.abs_diff(tile.x)+y.abs_diff(tile.y),y,x));
+                }
+            }
+        }
+        let Some((_,y,x))=candidates.into_iter().min() else {
+            anyhow::bail!("seasonal ice compatibility: no free ring at {name} ({},{})",tile.x,tile.y)
+        };
+        if let OverworldMemory::Active{tile,..}=&mut state.overworld{*tile=TilePosition::new(x,y);}
+        Ok(())
+    }
+
     pub fn sync_seasonal_water(&self, state: &GameState, session: &mut OverworldSession) -> Result<()> {
         let previous = session.map.seasonal_water;
         self.seasonal_water_phase(state, &mut session.map, &session.tileset,
