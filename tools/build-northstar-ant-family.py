@@ -1,8 +1,8 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-ant-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -76,11 +76,19 @@ def abdomen(s,g):
   y=31+(18+r)*t+4*(-6 if g else -2)*t*(1-t)
   z=-7+(-37-r)*t
   w=mix(VIOLET,AMBER,max(0,min(1,(t-.12)*13))*max(0,min(1,(up+.86)*7)))
+  if g:
+   # Preserve native length and pivot, but round the rear of the adult
+   # honey abdomen into the actual original drop of translucent resin.
+   bulge=3.2*math.exp(-((t-.74)/.19)**2)*sin(pi*t)
+   # The source sprite has a curved dark underside, not a triangular
+   # violet stripe abruptly cutting the honey reservoir into two halves.
+   boundary=-.38+.16*sin(pi*t)-.07*x*x
+   w=mix(VIOLET,AMBER,max(0,min(1,(t-.10)*9))*max(0,min(1,(up-boundary)*4+.5)))
   # controlled broad highlights as source art, not white disconnected objects
   shine=math.exp(-((t-.51)/.105)**4-((x+.41)/.22)**4)*max(0,min(1,up*4))
   reflected=math.exp(-((t-.745)/.09)**4-((x-.79)/.14)**4)*max(0,min(1,-up*4))
   w=mix(w,WHITE,.91*max(shine,reflected*.72))
-  return (rad*x,y+rad*up,z),w
+  return ((rad+bulge if g else rad)*x,y+rad*up,z),w
  loft(s,'continuous glossy honey reservoir','body',f,36,32,True)
 def ant(s,g):
  abdomen(s,g)
@@ -101,7 +109,12 @@ def ant(s,g):
   tube(s,'bent sensory feeler '+lr,crest,[(side*6,47,25,0,0),(side*7,53,25,3.4,3.2),(side*12,68,28,2.5,2.4),(side*19,71,34,2.7,2.7),(side*21,72,34,0,0)])
   ell(s,'amber antenna sensory club '+lr,crest,(side*19,71,34),(4.7,5,4.8),AMBER,glass=True,shade=False)
   tooth=74 if g else 58
-  tube(s,'curved honey scoop mandible '+lr,'jaw',[(side*10,32,38,0,0),(side*12,30,40,6.5,5.5),(side*15,26,tooth-8,8,6.5),(side*11,28,tooth-3,6.5,5),(side*4,33,tooth,0,0)],AMBER,n=28,m=20)
+  scoop=[(side*10,32,38,0,0),(side*12,30,40,6.5,5.5),(side*15,26,tooth-8,8,6.5),(side*11,28,tooth-3,6.5,5),(side*4,33,tooth,0,0)]
+  if g:
+   # Wide thin hooked chitin blades wrap toward one another, retaining
+   # the jaw hinge and tip position instead of the old rounded sausages.
+   scoop=[(side*10,32,38,0,0),(side*12,30,40,6.5,4.1),(side*15,27,tooth-8,8,3.8),(side*11,29,tooth-3,6.5,2.4),(side*4,33,tooth,0,0)]
+  tube(s,'curved honey scoop mandible '+lr,'jaw',scoop,AMBER,n=28,m=20)
   ell(s,'gold mouth cheek '+lr,'head',(side*15,33,38),(4,3,5),AMBER,shade=False)
   if g:
    tube(s,'adult protective cheek flange '+lr,'head',[(side*14,41,32,0,0),(side*18,45,28,7,6),(side*23,51,23,5,4),(side*25,55,21,0,0)],VIOLET)
@@ -145,6 +158,8 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'ant-family.blend'))
+if '--no-preview' in sys.argv:
+ print(json.dumps(summary,indent=2));sys.exit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=96;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
