@@ -120,7 +120,14 @@ for stage,s in enumerate(specs):
   raydark=clamp(.7*(1-ray)*rear*R)
   violet=clamp(.91*darkrim+.67*raydark)
   pale=clamp(max(edge*.65,.62*spoke*rear)*(1-violet))
-  return (radial*x*(1.10+stage*.02),68+radial*up,z),pigment(.035+.84*pale,.92-.79*pale-.85*violet,.015+.92*violet)
+  P=(radial*x*(1.10+stage*.02),68+radial*up,z)
+  if stage==0:
+   # The juvenile source is a lime compass bounded by a deep-blue edge,
+   # not a pastel crystal. Follow the four true ray ridges around the lens.
+   rim=clamp((.125-abs(t-.50))*25)
+   seam=clamp((.21-abs(t-.50))*18)*(1-rim)
+   return P,pigment(.012+.13*seam,.97*(1-rim),.98*rim)
+  return P,pigment(.035+.84*pale,.92-.79*pale-.85*violet,.015+.92*violet)
  part(s,'continuous four-point north-star living lens','head',36,100,star)
  # Sharply pointed crest spark on native CREST. Juvenile shorter and
  # final form longer like the brightest ray; back remains cored.
@@ -180,6 +187,17 @@ for stage,s in enumerate(specs):
    fine=clamp((.07-abs(p+.48+.06*math.sin(7*t)))*13)
    white=clamp((.65*stripe+.48*fine)*brightness)
    green=clamp(.23+.73*stripe+.48*edge)
+   if stage==0 and name in ('layered magnetic aurora curtain','arched upper aurora shoulder sweep'):
+    # Origin art carries dark cobalt outer currents and stout lime electrical
+    # bands which wrap both surfaces. Follow actual path t and folded cross
+    # section (p), so two arcs retain readable stripes at battle distance.
+    # Hard-edged cores meet narrow transition rings, rather than washing
+    # the entire aurora green or white. Shape and articulation are unchanged.
+    u=math.cos(2*PI*(2.15*t+.09*p+phase*.24))
+    arc=clamp((u-.04)*8)
+    # Broad green bands with a thin bright inner edge; dark trough is pure ink.
+    stripe=clamp((.20-abs(p+.37-.07*math.sin(2*PI*t)))*8)*arc
+    return P,pigment(.012+.11*stripe,.95*arc*(1-.11*stripe),.98*(1-arc))
    if curtain:
     # Strong broad pale blue channels with violet folded troughs, matching
     # both F013 frontal and rear illustration. Do not paint hard ice slabs.
@@ -235,6 +253,7 @@ for stage,s in enumerate(specs):
   ell(s,'preview tiny pupil catchlight','head',(sign*8-.95,69.6,24.0),(1.1,1.35,.68),white,0,False)
 (out/'aurora-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'aurora-family.blend'))
+if '--mesh-only' in sys.argv: print('PARTS',len(parts));sys.exit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=640;scene.render.resolution_y=640;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.075,.095,.13,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.65

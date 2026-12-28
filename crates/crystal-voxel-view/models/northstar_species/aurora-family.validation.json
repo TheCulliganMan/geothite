@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "mesh_sha256": "03d9626c76b1dea366ab455fca7b5e52f445d0c3c68f04eba43bad0296d456aa",
+  "mesh_sha256": "3376a499656b8ee35315be630e158647eeeff2cae6699c0b6b3693a36383987b",
   "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
   "species": {
     "sparkveil": {
