@@ -1261,6 +1261,46 @@ fn training_court(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     }
     return col;
 }
+fn lower_geology(p:vec2<f32>,kind:f32,shore:bool,aa:f32)->vec3<f32>{
+    if shore {
+        var base=select(vec3<f32>(0.50,0.62,0.67),vec3<f32>(0.57,0.54,0.70),kind==1.);
+        if kind==2. {
+            // Real static water marks: main basin plus western notch.
+            // The gated eastern cut is deliberately excluded from sediment.
+            let a=training_rect(p,vec2<f32>(208.,160.),vec2<f32>(80.,96.),0.);
+            let b=training_rect(p,vec2<f32>(112.,208.),vec2<f32>(16.,16.),0.);
+            let d=min(a,b);
+            let shore_width=5.+2.7*sin(p.x*0.19+p.y*0.15)+1.4*sin(p.y*0.36-p.x*0.11);
+            base=vec3<f32>(0.28,0.43,0.36);
+            let sediment=vec3<f32>(0.16,0.33,0.29);
+            base=mix(base,sediment,ns_mask(d,shore_width,aa));
+            base=mix(base,vec3<f32>(0.56,0.65,0.46),ns_band(d,shore_width+1.2,0.55,aa)*0.51);
+            return base*(0.92+0.10*town_grain(p*0.85));
+        }
+        return base*(0.98+0.04*town_grain(p*0.72));
+    }
+    if kind==0. {
+        let v=fract((p.x+p.y*0.61+13.*sin(p.y/42.)+6.*sin(p.x/67.+p.y/27.))/117.)*117.;
+        let c=fract((p.y-p.x*0.29+8.*sin(p.x/45.)+5.*sin(p.y/30.))/91.)*91.;
+        let q=min(v,117.-v);
+        let r=min(c,91.-c);
+        let fissure=max(ns_mask(q,0.53,aa)*smoothstep(-0.45,0.25,sin(p.y/37.+p.x/53.)),ns_mask(r,0.43,aa)*smoothstep(-0.4,0.1,sin(p.x/39.)));
+        var col=vec3<f32>(0.25,0.43,0.54)*(0.95+0.07*sin(p.x/76.+p.y/55.));
+        col=mix(col,vec3<f32>(0.14,0.30,0.42),fissure*0.74);
+        col=mix(col,vec3<f32>(0.50,0.70,0.78),ns_band(q,1.4,0.55,aa)*0.58);
+        return col;
+    }
+    let delta=p-vec2<f32>(300.,230.);
+    let radius=length(delta*vec2<f32>(0.88,1.22));
+    let ang=atan2(delta.y,delta.x);
+    let packed=radius+11.*sin(ang*3.)+7.*sin(ang*5.+radius/110.);
+    let v=fract(packed/81.)*81.;
+    let edge=min(v,81.-v);
+    var col=vec3<f32>(0.42,0.49,0.66)*(0.94+0.075*sin(radius/36.));
+    col=mix(col,vec3<f32>(0.32,0.40,0.58),ns_mask(edge,0.55,aa)*smoothstep(-0.55,0.3,sin(ang*5.+radius/85.))*0.74);
+    col=mix(col,vec3<f32>(0.68,0.77,0.87),ns_band(edge,1.8,0.6,aa)*0.48);
+    return col;
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     if kind>=24.0 {return ns_medtech_floor(p,kind,aa);}
     if kind==23.0 {return ns_north_bell_bridge(p,aa);}
@@ -1832,6 +1872,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let p=vec2<f32>(in.uv.x-88100.0,in.uv.y-51000.0-k*512.0);
         let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
         let pigment=training_court(p,k,aa);
+        surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
+    }
+    // Exact lower-cave source film: positive UVs separate from live
+    // shoreline / training courts and every ordinary atlas coordinate.
+    let lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<61144.0;
+    if lower_geo {
+        let k=floor((in.uv.y-55000.0)/2048.0);
+        let loc=in.uv.y-55000.0-k*2048.0;
+        let shore=loc>=1024.0;
+        let p=vec2<f32>(in.uv.x-88300.0,loc-select(0.0,1024.0,shore));
+        let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
+        let pigment=lower_geology(p,k,shore,aa);
         surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
     }
     // Reserved source-guarded room finishes and live entry cloth, separate from atlas UVs,
@@ -2776,6 +2828,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
 
     if training_floor { response=vec3<f32>(0.69,0.035,0.40); }
+    if lower_geo { response=vec3<f32>(0.35,0.045,0.65); }
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
     if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
 @if(VOXEL_HDR) {
