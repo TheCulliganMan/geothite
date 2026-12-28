@@ -50,7 +50,7 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
-def curve(species,name,joint,rows,sides,center,width,depth,colour):
+def curve(species,name,joint,rows,sides,center,width,depth,colour,twist=None):
  frames=[];prev=None
  for j in range(rows+1):
   t=j/rows;p=Vector(center(t));d=(Vector(center(min(1,t+.001)))-Vector(center(max(0,t-.001)))).normalized()
@@ -64,6 +64,12 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
  def sample(t,a):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
   r=wave(t)**.48
+  if twist is not None:
+   # Rotate the actual feather cross-section about its transported shaft;
+   # the weather fan remains a solid closed vane but presents a pale face
+   # in an honest oblique battle rather than a narrow edge.
+   angle=twist(t);c=math.cos(angle);si=math.sin(angle)
+   lateral,normal=c*lateral+si*normal,-si*lateral+c*normal
   return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
@@ -72,24 +78,39 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
  # tucked chest while keeping the bird's compact, non-eagle silhouette.
  def body(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.63
-  x=r*(24 if small else 23)*u
-  yy=34+4*t+r*(21 if small else 20)*f
-  zz=-30+56*t
+  x=r*(26 if spiral else 24 if small else 23)*u
+  yy=34+4*t+r*(24 if spiral else 21 if small else 20)*f
+  zz=(-32+61*t) if spiral else (-30+56*t)
   chest=clamp((.4-f)*2.6)*clamp((t-.15)*3)
   top=clamp((f-.25)*2.5)
+  if spiral:
+   # Pale chest and broad upper mantle, blue saddle only on the rear.
+   white=clamp(chest+.24*clamp((.24-f)*1.9))
+   return(x,yy,zz),pigment(.98*white,.85*(1-max(white,top*.75)),.93*top*(1-white))
   return(x,yy,zz),pigment(.95*chest,.94*(1-max(chest,top*.78)),.95*top*(1-chest))
  mesh_part(species,'compact buoyant bird body','body',32,36,body,0)
  # White cheek, dark ear patch and icy crown are integral paint on
  # the actual gently curved plump head; no helmet or stacked spheres.
  def head(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.61
-  x=r*(22 if small else 20)*u
-  yy=y-20+40*t
-  zz=9+20*r*f
+  x=r*(25 if spiral else 22 if small else 20)*u
+  yy=(34+48*t) if spiral else (y-20+40*t)
+  zz=(14+23*r*f) if spiral else (9+20*r*f)
   cheek=clamp((f-.06)*2.8)*clamp((.8-t)*3)
   patch=clamp(1-5*abs(abs(u)-.82))*clamp(1-4*abs(t-.43))
   white=cheek*(1-patch)
   upper=clamp((t-.58)*3.3)
+  if spiral:
+   # Strong snow-white cheek and crown from front AND rear, and separate
+   # dark ear/cheek shape matching the authored 2D bird. The moving eye
+   # is placed on this larger true face by the native expression rig.
+   mask_radius=((abs(u)-.83)/.25)**2+((t-.43)/.22)**2
+   side_mask=clamp((1.15-mask_radius)*3)*clamp((f+.50)*3)
+   saddle=clamp((-f-.15)*2.5)*clamp((.72-t)*4)
+   crown=clamp((t-.45)*3.5)*(.88+.12*max(0,f))
+   cheek=clamp((f+.10)*2.1)*clamp((.86-t)*3.8)
+   pale=max(cheek,crown)*(1-side_mask)*(1-saddle*.78)
+   return(x,yy,zz),pigment(.98*pale,.87*(1-max(pale,side_mask,saddle*.78)),.72*saddle*(1-side_mask)+.12*side_mask)
   return(x,yy,zz),pigment(.96*max(white,.72*upper*(1-patch)),.90*(1-max(white,patch,upper*.62)),.95*patch+.45*clamp((-f-.5)*2)*(1-patch))
  mesh_part(species,'snow bunting rounded head','head',30,34,head,0)
  for side,arm,tip,foot in [(-1,'left','tip_left','foot_left'),(1,'right','tip_right','foot_right')]:
@@ -107,6 +128,10 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
     x=side*(13+28*t+6*wave(t)+r*8*f)
     yy=38+25*t+8*wave(t)+r*12*u;zz=2-13*t+r*5*f
    edge=clamp((t-.23)*3.5)*clamp((abs(u)-.35)*2.2)
+   if spiral:
+    # Indigo leading bone and thin icy rim are physically continuous
+    # with the feather vanes, visible from a rear-quarter camera.
+    return(x,yy,zz),pigment(.33*edge,.88*edge+.17*(1-edge),.84*(1-edge))
    return(x,yy,zz),pigment(.79*edge,.80*(1-edge)*(.72 if small else .40),.95*(1-edge)*(.28 if small else .78))
   mesh_part(species,'curved leading wing and shoulder',arm,30,30,wing,0)
   count=3 if small else 5
@@ -146,17 +171,18 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
      endpoint_y=(99,108,104,96,82)[i] if up>0 else (9,5,7,13,24)[i]
      start_x=30+2.1*i;start_y=42+up*(12+i*1.5)
      return(side*(start_x*(1-t)+endpoint_x*t+6*wave(t)),
-       start_y*(1-t)+endpoint_y*t+up*5*wave(t),
+       start_y*(1-t)+endpoint_y*t+(5 if up>0 else -2)*wave(t),
        -7+((-34-3*i) if up>0 else (30+2*i))*t+5*wave(t))
     def feather_colour(t,u,f,i=i):
      white=clamp((t-.27)*3.2)*clamp((1.02-abs(u))*3.1)
      dark=max(clamp((.29-t)*3.6),clamp((abs(u)-.68)*3.0)*clamp((.81-t)*5))
      if i==0:
-      leading=clamp((.5+u)*1.5)*clamp((t-.1)*5)
+      leading=max(clamp((.5+u)*1.5)*clamp((t-.1)*5),.86*clamp((t-.04)*5)*clamp((.98-abs(u))*4))
       dark=max(dark,leading);white*=1-leading*.90
      return pigment(.98*white,.91*(1-max(white,dark)),.98*dark*(1-white))
     curve(species,'broad snow feather vane',tip,26,24,feather_path,
-      lambda t:11.5*(.86+.38*t),lambda t:5.0*(.85+.24*t),feather_colour)
+      lambda t:12.6*(.86+.38*t),lambda t:5.0*(.85+.24*t),feather_colour,
+      lambda t:side*(.52 if up>0 else .32)*wave(t)**.75)
    else:
     mesh_part(species,'broad snow feather vane',arm if small else tip,26,24,feather,0)
   # Sculpted actual bird hock and three grasping toes with thin skin;
@@ -175,10 +201,13 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
  for i in (-1,0,1):
   def tail(t,a,i=i):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.62*(.78+.48*t)
-   x=i*4+(i*(30 if spiral else 15)+11*(1 if spiral else 0))*t+r*7*u
-   yy=33+(6 if small else (22+6*i if spiral else 7))*t-(28 if spiral else 6)*t*t+r*4*f
-   zz=-11-((65+5*i) if spiral else (31 if small else 46))*t
+   x=i*4+(i*(30 if spiral else 15)+11*(1 if spiral else 0))*t+r*(10.5 if spiral else 7)*u
+   yy=33+(6 if small else (29+8*i if spiral else 7))*t-(28 if spiral else 6)*t*t+r*4*f+(6*wave(t) if spiral else 0)
+   zz=-11-((67+12*i) if spiral else (31 if small else 46))*t
    shaft=clamp(1-5*abs(u));edge=clamp((abs(u)-.58)*2.8)
+   if spiral:
+    panel=clamp((t-.10)*2.7)*(1-edge*.75)
+    return(x,yy,zz),pigment(.98*panel,.92*(1-panel)*(1-clamp((.26-t)*4)),.90*clamp((.26-t)*4))
    return(x,yy,zz),pigment(.95*clamp((t-.18)*2.5)*(1-edge),.94*edge,.91*clamp((.25-t)*4))
   mesh_part(species,'attached tail feather streamer' if spiral else 'short attached tail feather','body',30,24,tail,0)
 scene['source']='Actual approved F154 Minnesota snow bunting line; original anatomy and wing motion'
