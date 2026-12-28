@@ -478,8 +478,8 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
             }
         }
         GrateLow | GrateRight | GrateBottom | GrateHigh => {
-            if col < 2
-                || (role == GrateLow && row < 2)
+            if (role == GrateLow && (col >= 2 || row < 2))
+                || (role != GrateLow && col < 2)
                 || (role == GrateBottom && row < 2)
                 || (role == GrateHigh && row >= 2)
             {
@@ -520,6 +520,15 @@ mod tests {
         assert!(pixel(style, site(2, 0, 0x01), 16, 0).is_none());
         assert!(pixel(style, site(0, 0, 0x01), 0, 0).is_none());
         assert!(pixel(style, site(2, 2, 0x01), 16, 16).is_none());
+        let left_grate = |x, tile| Site {
+            block: 0x4f,
+            x,
+            y: 2,
+            tile,
+            ..site(0, 2, 0x61)
+        };
+        assert!(pixel(style, left_grate(0, 0x61), 0, 16).is_some());
+        assert!(pixel(style, left_grate(2, 0x01), 16, 16).is_none());
     }
     #[test]
     fn live_drill_numeric_states_and_room_specific_native_courses_are_distinct() {
