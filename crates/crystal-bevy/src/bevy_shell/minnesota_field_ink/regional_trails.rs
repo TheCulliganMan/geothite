@@ -37,12 +37,16 @@ const MORN: Palette = [
 enum Region {
     Iron,
     Shore,
+    Harbor,
     Woodland,
     Portage,
     Border,
 }
 impl Region {
     fn for_map(map: &str) -> Self {
+        if map == "MnGrandMarais" {
+            return Self::Harbor;
+        }
         match map.get(..5).unwrap_or(map) {
             "MnR09" | "MnR10" => Self::Iron,
             "MnR11" => Self::Shore,
@@ -97,6 +101,9 @@ fn trail_alias(map: &str, bank: &str) -> Option<u8> {
     }
 }
 fn supported(map: &str, bank: &str) -> bool {
+    if bank == "mn_marais_shore" {
+        return map == "MnGrandMarais";
+    }
     // These are the living regional outdoors with Johto compact-sand address.
     // The previous region-specific Art owns southern maps and other specialized
     // fields; its successful draw has priority over this additional source.
@@ -171,11 +178,20 @@ impl<'a> Art<'a> {
                 source.map.attributes.environment.as_deref(),
                 Some("ROUTE" | "FOREST")
             ) || source.map.attributes.environment.as_deref() == Some("TOWN")
-                && matches!(map, "MnBoundaryWaters" | "MnLeechLake" | "MnEly"))
+                && matches!(
+                    map,
+                    "MnBoundaryWaters" | "MnLeechLake" | "MnEly" | "MnGrandMarais"
+                ))
         {
             return None;
         }
-        let base = native.get(6).is_some_and(authored_sand);
+        let base = native.get(6).is_some_and(|t| {
+            if map == "MnGrandMarais" {
+                exact_alias(t)
+            } else {
+                authored_sand(t)
+            }
+        });
         let alias =
             trail_alias(map, bank).filter(|&g| native.get(usize::from(g)).is_some_and(exact_alias));
         let is_sand = |g| (g == 6 && base) || alias == Some(g);
@@ -368,6 +384,7 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
     let (seed, wide, tall, grain_threshold, chip) = match region {
         Region::Iron => (117, 36, 21, 161, 9),
         Region::Shore => (271, 55, 29, 168, 11),
+        Region::Harbor => (953, 67, 23, 143, 8),
         Region::Woodland => (321, 45, 33, 177, 17),
         Region::Portage => (539, 38, 47, 161, 19),
         Region::Border => (691, 48, 19, 165, 15),
@@ -381,10 +398,25 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
     let p = hash(px + seed, py - seed);
     let u = wx.rem_euclid(11) - 3 - (p % 5) as i32;
     let v = wy.rem_euclid(9) - 2 - ((p >> 8) % 5) as i32;
+    // Small rounded Superior beach pebbles collect in the same wind-
+    // pressed sediment as the steps leading down to the boardwalk. Keep
+    // each stone only 1-2 pixels and never stamp a periodic cobblestone grid.
+    if matches!(region, Region::Harbor) && band > 151 && p % 7 <= 1 {
+        if u == 0 && v == 0 {
+            return 2;
+        }
+        if (u == 1 && v == 0) || (u == 0 && v == -1) {
+            return 1;
+        }
+    }
     if p % chip == 0 && u == 0 && v == 0 {
         return 2;
     }
-    if p % chip <= 1 && u == 1 && v == 0 && matches!(region, Region::Iron | Region::Shore) {
+    if p % chip <= 1
+        && u == 1
+        && v == 0
+        && matches!(region, Region::Iron | Region::Shore | Region::Harbor)
+    {
         return 1;
     }
     if p % 3 == 0 && u == 0 && v == 0 {
@@ -447,6 +479,7 @@ mod tests {
         let styles = [
             Region::Iron,
             Region::Shore,
+            Region::Harbor,
             Region::Woodland,
             Region::Portage,
             Region::Border,
@@ -466,6 +499,8 @@ mod tests {
             );
             variants.insert(marks);
         }
-        assert_eq!(variants.len(), 5);
+        assert_eq!(variants.len(), 6);
+        assert!(supported("MnGrandMarais", "mn_marais_shore"));
+        assert!(!supported("MnR11C00R00", "mn_marais_shore"));
     }
 }

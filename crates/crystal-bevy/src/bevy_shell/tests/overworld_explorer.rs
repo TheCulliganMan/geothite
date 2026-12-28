@@ -2070,7 +2070,7 @@ fn private_meadow_native_new_floor_and_mixed_verges_in_four_climates() -> Result
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn regional_trails_native_surface_has_geographic_grain_in_four_climates() -> Result<()> {
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
-    for name in ["MnR11C00R02","MnR14C00R00","MnR19C00R00","MnBoundaryWaters"] {
+    for name in ["MnR11C00R02","MnR14C00R00","MnR19C00R00","MnBoundaryWaters","MnGrandMarais"] {
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native path layout")?;
