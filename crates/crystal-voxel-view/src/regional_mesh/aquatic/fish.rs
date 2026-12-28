@@ -612,6 +612,38 @@ mod musketunge_shape_tests {
     use crate::regional_mesh::Gaze;
 
     #[test]
+    fn musketunge_actual_rib_roots_and_open_pressure_inlet_preserve_current_pike_art() {
+        let mut m=Model::new([[255;3],[164,189,205],[74,82,65],[0;3]],Gaze::for_species("musketunge"));
+        assert!(sculpt(&mut m,"musketunge"));
+        let trunk=m.parts.iter().find(|p|p.name.contains("/long lateral line trunk-")).unwrap();
+        let chambers:Vec<_>=m.parts.iter().filter(|p|p.name.contains("/pressure chamber-")).collect();
+        let inside=|part:&crate::species_rig::Anatomy,v:[f32;3]| {
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hit=0;
+            for t in m.mesh.indices[part.indices.clone()].chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(m.mesh.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5 {hit+=1;}
+            }
+            hit%2==1
+        };
+        for rib in m.parts.iter().filter(|p|p.name.contains("/segmented armor rib-")) {
+            let contact=m.mesh.positions[rib.vertices.clone()].iter().filter(|&&v|
+                inside(trunk,v)||chambers.iter().any(|t|inside(t,v))).count();
+            assert!(contact>150,"actual rib must remain integrated into living chamber: {contact}");
+        }
+        let mouth=m.parts.iter().find(|p|p.name.contains("/pressure mouth-")).unwrap();
+        let y=m.mesh.positions[mouth.vertices.clone()].iter().map(|p|p[1]);
+        let lo=y.clone().fold(f32::INFINITY,f32::min);
+        let hi=y.fold(f32::NEG_INFINITY,f32::max);
+        assert!(hi-lo>13.5);
+        assert!(m.mesh.positions[mouth.vertices.clone()].iter().zip(&m.mesh.colors[mouth.vertices.clone()])
+            .any(|(p,w)|p[1]<31. && w[0]>0.35));
+    }
+
+    #[test]
     fn musketunge_has_two_ribbed_pressure_chambers_open_muzzle_and_recoil_fins() {
         let mut m = Model::new(
             [[255; 3], [74, 181, 255], [74, 57, 165], [0; 3]],

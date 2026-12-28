@@ -9,7 +9,7 @@ from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:];out=Path(args[0]);out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene;parts=[];groups={}
-WORDS={'pikeling':[32767,8112,9634,0],'pikeman':[32767,3839,15713,0],'musketunge':[32767,32457,20713,0]}
+WORDS={'pikeling':[32767,8112,9634,0],'pikeman':[32767,3839,15713,0],'musketunge':[32767,26356,8521,0]}
 PALETTES={s:[tuple(round(((w>>(5*k))&31)*255/31)for k in range(3))for w in ws]for s,ws in WORDS.items()}
 for species in PALETTES:
  col=bpy.data.collections.new('Northstar / '+species);scene.collection.children.link(col);groups[species]=col
@@ -51,19 +51,21 @@ def paint(species,t,a,head=False,jaw=False):
  spots=max(0,math.cos(t*math.tau*5 + up*3.1))**2 * max(0,1-abs(up-.38)*2.7)
  if species=='musketunge':
   if head:
-   # Actual dark crown and broad glossy cyan side of source.
-   crown=max(0,min(1,(up-.12)*5.8))
-   lower=max(0,min(1,(-up-.36)*5.0))
-   crest=.19*max(0,1-abs(up-.66)*6)*max(0,math.sin(t*math.pi))**2
+   # Current actual packed source has dark olive crown, pale
+   # silver cheek and white lower jaw, no generic grey wash.
+   crown=max(0,min(1,(up-.10)*7.0))
+   lower=max(0,min(1,(-up-.29)*5.3))
+   crest=.22*max(0,1-abs(up-.66)*7)*max(0,math.sin(t*math.pi))**2
    light=max(0,1-crown-lower-crest)
-   return mix(min(1,lower+crest),light,crown*(1-crest))
-  # Distinct long rich cyan bands across indigo flanks, rather than
-  # the prior generic gradient. Violet remains the strong dorsal ink.
-  lower=max(0,min(1,(-up-.38)*4.6))
-  crown=max(0,min(1,(up-.46)*4.0))
-  bands=max(0,min(1,(math.cos(t*math.tau*3.2+up*3.5)-.12)*3.8))
-  light=(.16+.82*bands)*(1-lower)*(1-crown)
-  return mix(lower,light,(1-lower-light)*.99)
+   fissure=.18*max(0,1-abs(up-.30)*8)*max(0,math.sin(t*math.tau*1.2))
+   return mix(min(1,lower+crest),light*(1-fissure),.60*crown*(1-crest)*(1-fissure))
+  # Broad light silver oblique zigzag flanks split dark olive
+  # top and white ventral plane. Retain distinct pike silhouette.
+  lower=max(0,min(1,(-up-.36)*5.2))
+  crown=max(0,min(1,(up-.36)*5.0))
+  bands=max(0,min(1,(math.cos(t*math.tau*3.0+up*3.8)-.05)*5.0))
+  light=(.06+.94*bands)*(1-lower)*(1-crown)
+  return mix(lower,light,(1-lower-light)*.65)
  if head:spots*=.15;stripe=max(stripe,.78*(1-max(0,up)))
  light=max(stripe,.98*spots);dark=max(0,1-lower-light)
  return mix(lower,light,dark)
@@ -97,7 +99,11 @@ def fin(species,name,joint,outline,root,normal):
  for shrink,depth in [(.19,-.8),(.80,-1.8),(.97,-.75),(1,0),(.97,.75),(.80,1.8),(.19,.8)]:
   for k,q in enumerate(p):
    pos=ctr+(q-ctr)*shrink+nn*(depth*(1+.21*math.cos(k*math.pi)))
-   if shrink>.96:col=mix(0,.10,.90)
+   if species=='musketunge':
+    if shrink>.96:col=mix(0,.08,.67)
+    elif k%3==0:col=mix(.14,.80,.04)
+    else:col=mix(0,.16,.73)
+   elif shrink>.96:col=mix(0,.10,.90)
    elif k%3==0:col=mix(0,.95,.05)
    else:col=mix(0,.50,.50)
    v.append(tuple(pos));c.append(col)
@@ -123,7 +129,7 @@ for s,i in [('pikeling',1),('pikeman',2),('musketunge',3)]:
   # A high dark crown houses the forward side-facing eye, with the
   # short, broad pressure mouth underneath instead of a pointed spear.
   skull=[(28,0,46,22,20),(47,0,49,24,22),(63,0,52,25,22),(76,0,51,25,18),(91,0,48,23,13),(103,0,47,21,10),(108,0,46,19,8)]
-  jaw=[(47,0,35,13.5,7),(60,0,32,20,7.5),(79,0,30,22,6.5),(97,0,30,21,5.5),(106,0,31,19,4.8),(109,0,31,16,4)]
+  jaw=[(47,0,35,13.5,7),(60,0,32,20,7.5),(79,0,28.8,22,6.5),(97,0,27.5,21,5.5),(106,0,27.8,19,4.8),(109,0,27.8,16,4)]
  loft(s,'sloped muzzle skull','head',skull,24,True)
  loft(s,'long mobile ventral jaw','jaw',jaw,20,True,True)
  # Tail root inside fusiform trunk. Both distal lobe membranes share tip joint;
@@ -184,15 +190,15 @@ for side in (-1,1): adult_eye(side)
 # Broad open pressure inlet (rear cap -> outside lip -> interior rear
 # cap). Its dark concave mouth, pale lower rim and articulated jaw can
 # be examined directly in the Blender preview, not hidden in Rust.
-N=32; mouth_rings=[(72,0,0,35),(82,10,3.2,35),(96,18.5,4.0,35),(103.5,20,5.4,35),(106.5,19.5,4.5,35),(105.0,16.0,3.3,35),(93,13.5,2.6,35),(74,0,0,35)]
+N=32; mouth_rings=[(72,0,0,35),(82,10,3.8,35),(96,18.5,5.1,35),(103.5,20,6.8,35),(106.5,19.5,6.1,35),(105.0,16.0,4.6,35),(93,13.5,3.2,35),(74,0,0,35)]
 v=[];col=[];faces=[]
 for j,(z,w,h,y) in enumerate(mouth_rings):
  for i in range(1 if j in (0,len(mouth_rings)-1) else N):
   a=math.tau*i/N;u=math.sin(a);f=math.cos(a)
   v.append((w*u,y+h*f,z))
   if j>=5:color=mix(0,0,.05)
-  elif j==4:color=mix(.10*max(0,-f),.19*max(0,f),.34+.21*max(0,f))
-  elif j==3:color=mix(.10*max(0,-f),.30,.35)
+  elif j==4:color=mix(.55*max(0,-f),.25*max(0,f),.21+.21*max(0,f))
+  elif j==3:color=mix(.48*max(0,-f),.30,.21)
   else:color=mix(0,.45,.52)
   col.append(color)
 def ring(j,i):return 1+(j-1)*N+i%N

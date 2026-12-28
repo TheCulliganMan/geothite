@@ -18,7 +18,7 @@ def xyz(p):
     x,y,z=p; return(x/100,-z/100,y/100)
 def native(p): return [round(p.x*100,4),round(p.z*100,4),round(-p.y*100,4)]
 def pigment(w,l,d):
-    s=max(1,w+l+d);return(w/s,l/s,d/s,1)
+    w,l,d=(max(0,q) for q in (w,l,d));s=max(1,w+l+d);return(w/s,l/s,d/s,1)
 def mesh_part(name, side, joint, rows, sides, sampler, level):
     verts=[];colors=[];faces=[]
     # Single cap vertices; every intermediate control ring is hand-shaped.
@@ -70,25 +70,26 @@ for side in (-1,1):
         y=44+21*r*f
         z=-12+58*t-5*r*f
         # Dark indigo chamber sides; broken broad cyan ridge and pale lip.
-        light=.28+.50*max(0,f)*max(0,u)+.12*max(0,u)
-        white=.13*max(0,f)**3
-        return (x,y,z),pigment(white,light*(1-white),(.98-light)*(1-white))
+        stripe=max(0,min(1,(math.cos(t*math.tau*2.75+f*2.9)-.08)*5.1))
+        light=(.07+.91*stripe)*max(0,min(1,(.56-f)*2.2))*max(0,min(1,(u+.45)*2.4))
+        white=.55*max(0,min(1,(-f-.45)*3.4))
+        return (x,y,z),pigment(white,light*(1-white),(.80-light*.76)*(1-white))
     mesh_part('pressure chamber',side,'body',12,18,chamber,1)
     for rib,zc in enumerate((-3,13,29)):
         def armor(t,a,rib=rib,zc=zc):
             r=max(0,math.sin(PI*t))**.44
             u,f=math.sin(a),math.cos(a)
-            y=25+46*t
+            y=25+46*t-5.8*t**2.0
             # Long curved steel-like flute: thin side-normal lip, curved
             # rearward toward its tapered upper end, never a circular ring.
-            x=side*(24.+4.8*r+1.5*r*f+.65*math.sin(t*PI*2))
-            z=zc+8.0*r*math.copysign(abs(u)**.72,u)-11.5*t+3.8*math.sin(PI*t)
+            x=side*(24.+4.2*r+1.5*r*f+.65*math.sin(t*PI*2)-1.5*max(0,min(1,(t-.52)*2.2)))
+            z=zc+10.1*r*math.copysign(abs(u)**.68,u)-11.5*t+3.8*math.sin(PI*t)
             edge=max(0,min(1,(u-.12)*3.4))*max(0,f+.28)
             top=max(0,min(1,(t-.65)*3.))*max(0,f)
-            white=.42*edge*top
-            slot=max(0,1-abs(u+.44)*5.5)*max(0,f)*.72
-            light=(.19+.68*edge+.27*top)*(1-white)*(1-slot)
-            dark=(1-white-light)*.86*(1-slot)
+            white=.19*edge*top
+            slot=max(0,1-abs(u+.44)*4.1)*max(0,f)*.81
+            light=(.10+.81*edge+.24*top)*(1-white)*(1-slot)
+            dark=(1-white-light)*.75*(1-slot)
             return (x,y,z),pigment(white*(1-slot),light,dark)
         mesh_part('segmented armor rib',side,'body',10,16,armor,1)
     # Live anterior operculum follows the native paired pectoral joint.
@@ -102,8 +103,8 @@ for side in (-1,1):
         # Dark narrow gill aperture, pale cyan broken outside rim.
         lip=max(0,min(1,(u-.22)*2.8))*max(0,f)
         black=max(0,1-abs(u-.40)*4.6)*max(0,f)**.3*.85
-        white=.45*lip
-        return (x,y,z),pigment(white*(1-black),(.34+.52*lip)*(1-white)*(1-black),(.60-.45*lip)*(1-white)*(1-black))
+        white=.60*lip
+        return (x,y,z),pigment(white*(1-black),(.26+.61*lip)*(1-white)*(1-black),(.62-.47*lip)*(1-white)*(1-black))
     mesh_part('hinged pressure gill',side,'foot_left' if side<0 else 'foot_right',14,16,operculum,0)
     # Swept thin triangular recoil fin; distinct live shoulder attachment,
     # stiff cyan ray in a dark membrane, pointed rear-lateral tip.
@@ -116,9 +117,9 @@ for side in (-1,1):
         y=31-28.0313*t+2.1*r*f+2.5*r*abs(u)
         stripe=max(0,1-abs(u-.30)*5.5)
         edge=max(0,min(1,(abs(u)-.74)*3.1))
-        white=.27*stripe*max(0,f)
-        light=(.18+.61*stripe+.22*edge)*(1-white)
-        return (x,y,z),pigment(white,light,max(0,1-white-light)*.92)
+        white=.34*stripe*max(0,f)
+        light=(.05+.77*stripe+.27*edge)*(1-white)
+        return (x,y,z),pigment(white,light,max(0,1-white-light)*.76)
     mesh_part('recoil fin',side,'foot_left' if side<0 else 'foot_right',16,18,fin,0)
 
 # A real editable authoring scene with named mesh groups/rig weights. Show the
@@ -129,7 +130,7 @@ for ob in collection.objects:
     mat.use_nodes=True;bsdf=mat.node_tree.nodes.get('Principled BSDF')
     bsdf.inputs['Roughness'].default_value=.61;bsdf.inputs['Metallic'].default_value=.08
     colors=ob.data.color_attributes.new(name='PreviewApprovedPalette',type='FLOAT_COLOR',domain='POINT')
-    anchors=((1,1,1),(74/255,181/255,255/255),(74/255,57/255,165/255),(0,0,0))
+    anchors=((1,1,1),(164/255,189/255,205/255),(74/255,82/255,65/255),(0,0,0))
     for i,q in enumerate(ob.data.color_attributes['NativePigmentWeights'].data):
         w=q.color;rgb=[sum((w[j] if j<3 else max(0,1-sum(w[:3])))*anchors[j][k] for j in range(4)) for k in range(3)]
         colors.data[i].color=tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb)+(1,)
