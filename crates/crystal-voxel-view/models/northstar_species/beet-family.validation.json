@@ -54,9 +54,9 @@
     }
   },
   "beetynamo": {
-    "parts": 37,
-    "vertices": 16004,
-    "triangles": 31860,
+    "parts": 38,
+    "vertices": 16466,
+    "triangles": 32780,
     "bounds_min": [
       -54.000002,
       0.566541,
@@ -78,7 +78,7 @@
       "left": 1,
       "tip_left": 3,
       "foot_right": 2,
-      "crest_right": 6,
+      "crest_right": 7,
       "right": 1,
       "tip_right": 3
     }

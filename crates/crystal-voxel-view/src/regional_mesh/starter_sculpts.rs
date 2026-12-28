@@ -2294,6 +2294,57 @@ mod tests {
 
 
 
+
+    #[test]
+    fn beetynamo_real_open_root_arch_in_oblique_view_and_mature_crown_sprout() {
+        let parts: Vec<_> = BEETS.parts.iter().filter(|p| p.species=="beetynamo").collect();
+        assert_eq!(parts.len(),38);
+        assert_eq!(parts.iter().filter(|p| p.name.starts_with("curving living root arch")).count(),2);
+        let sprout=parts.last().unwrap();
+        assert_eq!(sprout.name,"small swept mature crown sprout");
+        assert_eq!(sprout.joint,"crest_right");
+        assert_eq!(sprout.positions[0],[2.,78.,-1.]);
+        assert_eq!(*sprout.positions.last().unwrap(),[11.,98.,-8.]);
+        // Evaluate the actual complete native mesh, not simply an
+        // authored root primitive or painted circle. Rasterize the
+        // orthographic projection into exactly sampled central rays.
+        let mut m=Model::new([[255;3],[205,222,98],[82,49,115],[0;3]],Gaze::for_species("beetynamo"));
+        assert!(super::super::forest::sculpt(&mut m,"beetynamo"));
+        m.finish();
+        for (angle,min_clear) in [(0.0_f32,210),(30.,205),(-30.,205),(45.,150),(-45.,150),(60.,15),(-60.,15)] {
+            let (sin,cos)=angle.to_radians().sin_cos();
+            let view=Vec3::new(sin,0.12,cos).normalize();
+            let horizontal=Vec3::new(cos,0.,-sin);
+            let vertical=view.cross(horizontal).normalize();
+            let points:Vec<_>=m.mesh.positions.iter().map(|p| {
+                let p=Vec3::from_array(*p);
+                [100.*p.dot(horizontal),100.*p.dot(vertical)]
+            }).collect();
+            let mut hits=[[false;61];13];
+            for tri in m.mesh.indices.chunks_exact(3) {
+                let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|points[i as usize]);
+                let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+                if den.abs()<0.0001 {continue;}
+                let minx=a[0].min(b[0]).min(c[0]).ceil().max(-30.) as i32;
+                let maxx=a[0].max(b[0]).max(c[0]).floor().min(30.) as i32;
+                let miny=((a[1].min(b[1]).min(c[1])-24.)/2.).ceil().max(0.) as i32;
+                let maxy=((a[1].max(b[1]).max(c[1])-24.)/2.).floor().min(12.) as i32;
+                for j in miny..=maxy {
+                    let y=(24+2*j)as f32;
+                    for i in minx..=maxx {
+                        let x=i as f32;
+                        let u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/den;
+                        let v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/den;
+                        if u>=0. && v>=0. && u+v<=1. {hits[j as usize][(i+30)as usize]=true;}
+                    }
+                }
+            }
+            let clear:usize=hits.iter().filter(|r|r[0]&&r[60])
+                .map(|r|r[20..=40].iter().filter(|&&hit|!hit).count()).sum();
+            assert!(clear>=min_clear, "bounded actual clear root aperture at {angle}: {clear}");
+        }
+    }
+
     #[test]
     fn rumblehide_real_hoof_contact_and_distinct_flexed_hock_clearance() {
         let selected: Vec<_> = BISON.parts.iter().filter(|p| p.species == "rumblehide").collect();
@@ -2817,7 +2868,7 @@ mod tests {
             ("zizalith", 40),
             ("zapsap", 20),
             ("tapacitor", 32),
-            ("beetynamo", 37),
+            ("beetynamo", 38),
             ("hissip", 13),
             ("crosspout", 18),
             ("contrakett", 30),
