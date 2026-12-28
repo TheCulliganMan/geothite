@@ -561,14 +561,14 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthPulseNeedKitchen",
             &[
-                "Visit the COMMUNITY KITCHEN. Ask the diner what went wrong with our demo monitor. No real patient was connected.",
+                "Cross the south bridge to the far southeast of town. Find the COMMUNITY KITCHEN south of the GYM. Ask the diner about our demo monitor. No real patient was connected.",
             ],
         )?;
         say(
             m,
             "MnSouthPulseNeedTrace",
             &[
-                "At DEVICE WORKS, read the trace label station and speak to the parts inspector. Bring their check back here.",
+                "DEVICE WORKS is west of this lab, on the same bank. Read the trace label station and speak to the parts inspector. Bring their check back here.",
             ],
         )?;
         text(
@@ -643,7 +643,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
                 "It isn't being used for treatment. Could you help trace the mix-up before tomorrow's exhibit?",
             ],
             &[
-                "Ask the diner at COMMUNITY KITCHEN first. Then check the trace station and parts inspector at DEVICE WORKS.",
+                "Cross the south bridge. The COMMUNITY KITCHEN is at the far southeast of town, south of the GYM. Then return to this bank and check the trace station and parts inspector at DEVICE WORKS, west of this lab.",
             ],
             &[
                 "Our demo has a verified lot number. PIPULSE and VALORYTHM are on the poster now, too!",
@@ -661,7 +661,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             true,
             &[
                 "I helped set up the monitor's training display. The practice alarm sounded as expected, and the case was still sealed.",
-                "But the handwritten SAMPLE tag said L7. The label on its shipping sleeve said L2. Ask the DEVICE WORKS inspector about those lot numbers.",
+                "But the handwritten SAMPLE tag said L7. The shipping sleeve said L2. Cross the south bridge to the west bank. DEVICE WORKS is far west of PULSE LAB. Read its trace station, then ask the inspector.",
             ],
         )
     })?;
@@ -723,7 +723,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             "MnSouthPulseInspectorText",
             &[
                 "The factory record confirms L2. VALORYTHM checked the case and fixture; it is intact.",
-                "A loose handwritten tag must be quarantined. Return to the case designer at PULSE LAB and tell her what you found.",
+                "A loose handwritten tag must be quarantined. PULSE LAB is east along this same bank. Tell its case designer what you found.",
             ],
         );
         put(

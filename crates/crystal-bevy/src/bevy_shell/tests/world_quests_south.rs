@@ -214,6 +214,42 @@ fn southern_drain_and_demo_native_decisions() {
 }
 
 #[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; local native quest contacts"]
+fn southern_monitor_witness_and_factory_cues_name_real_cross_river_destinations() {
+    let (root,r,design)=load();
+    let town=&r.data().maps["MnMinneapolis"];
+    for (point,target) in [
+        ((25,49),"MN_MINNEAPOLIS_PULSE_LAB"),
+        ((73,53),"MN_MINNEAPOLIS_COMMUNITY_KITCHEN"),
+        ((7,51),"MN_MINNEAPOLIS_DEVICE_WORKS"),
+        ((64,33),"MN_MINNEAPOLIS_GYM"),
+    ] {
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==point && w.target_map_constant==target),
+            "actual local quest doorway {target}");
+    }
+    for (flags,label,expected) in [
+        (&[q::PULSE][..],"MnSouthPulseNeedKitchenText",&["south bridge","far southeast","south of the GYM"][..]),
+        (&[q::PULSE,q::PULSE_NOTE][..],"MnSouthPulseNeedTraceText",&["DEVICE WORKS is west of this lab","trace label station","parts inspector"][..]),
+    ] {
+        let (mut c,p)=checkpoint(&root,&r,&design,"MnMinneapolisPulseLab","MnMinneapolisPulseLabTalk2",3,flags);
+        interact(&mut c,&r,p);
+        super::super::winona::cinematic_read(&mut c,label,expected);
+        assert!(!event(&c,q::PULSE_TRACE) && !event(&c,q::PULSE_QA) && !event(&c,q::PULSE_DONE));
+    }
+    let (mut c,p)=checkpoint(&root,&r,&design,"MnMinneapolisCommunityKitchen","MN_MP_KITCHEN_DINER",3,&[q::PULSE]);
+    interact(&mut c,&r,p);
+    super::super::winona::cinematic_read(&mut c,"MnSouthPulseWitnessText",
+        &["L7","L2","south bridge","west bank","DEVICE WORKS","west of PULSE LAB","trace station"]);
+    assert!(event(&c,q::PULSE_NOTE) && !event(&c,q::PULSE_TRACE) && !event(&c,q::PULSE_QA));
+    let (mut c,p)=checkpoint(&root,&r,&design,"MnMinneapolisDeviceWorks","MnMinneapolisDeviceWorksTalk2",3,
+        &[q::PULSE,q::PULSE_NOTE,q::PULSE_TRACE]);
+    interact(&mut c,&r,p);
+    super::super::winona::cinematic_read(&mut c,"MnSouthPulseInspectorText",
+        &["factory record confirms L2","PULSE LAB is east","same bank","case designer"]);
+    assert!(event(&c,q::PULSE_QA) && !event(&c,q::PULSE_DONE));
+}
+
+#[test]
 #[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
 fn southern_june_original_battle_and_show_receipt() {
     let (root, r, design) = load();
