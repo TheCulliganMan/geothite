@@ -507,6 +507,7 @@ mod route9_iron_seams;
 mod route12_bog_shore;
 mod route_complexity;
 mod route_complexity_lakes;
+mod ely_long_shore;
 mod route_hidden_items_north;
 mod world_city_north;
 mod route_complexity_west;

@@ -49,6 +49,35 @@ fn course(c: &mut VisibleShellController, key: &str, reverse: bool) {
     }
     let (name, start) = at(c);
     assert_eq!(start, points[0]);
+    // The retained seam identities are unchanged; the new long shore path
+    // must be traversed over real dry terrain, not the old 7x12 fixture.
+    if name == PASS && c.shell.shell.runtime().data().maps[PASS].attributes.height == 34 {
+        use std::collections::{BTreeMap, BTreeSet, VecDeque};
+        use crystal_core::world::{collision::{sample_raw_collision,permissions},map::{OverworldMapData,TilePosition}};
+        let target=*points.last().unwrap();
+        let runtime=c.shell.shell.runtime();
+        let room=&runtime.data().maps[PASS];
+        let model=OverworldMapData::from_attributes(PASS,&room.attributes,room.blocks.clone());
+        let bank=runtime.data().tileset_collision(&room.attributes.tileset_name).unwrap();
+        let occupied:BTreeSet<_>=room.objects.iter().map(|o|(o.x as i16,o.y as i16)).collect();
+        let mut previous=BTreeMap::from([(start,None)]);
+        let mut queue=VecDeque::from([start]);
+        while let Some(p)=queue.pop_front(){
+            if p==target{break}
+            for n in [(p.0-1,p.1),(p.0+1,p.1),(p.0,p.1-1),(p.0,p.1+1)]{
+                if previous.contains_key(&n)||occupied.contains(&n){continue}
+                if sample_raw_collision(&model,&bank,TilePosition::new(n.0,n.1))
+                    .is_some_and(|s|matches!(s.permission,permissions::FLOOR|permissions::TALL_GRASS)){
+                    previous.insert(n,Some(p));queue.push_back(n);
+                }
+            }
+        }
+        assert!(previous.contains_key(&target));
+        points.clear();let mut at=Some(target);
+        while let Some(p)=at {points.push(p);at=previous[&p];}
+        points.reverse();
+        assert!(points.len()>=70,"shore course must remain substantial");
+    }
     for pair in points.windows(2) {
         let button = match (pair[1].0 - pair[0].0, pair[1].1 - pair[0].1) {
             (1, 0) => GameButton::Right,
