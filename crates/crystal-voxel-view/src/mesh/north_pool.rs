@@ -25,7 +25,7 @@ impl Role {
 
 // Raw 2603 map drawing + final native route movement receipt. These are
 // 8px subtiles, not inferred from visible colour or collision defaults.
-fn native(p: IVec2) -> Option<(u16, u16, Role)> {
+pub(super) fn native(p: IVec2) -> Option<(u16, u16, Role)> {
     if !(48..68).contains(&p.x) || !(12..36).contains(&p.y) {
         return None;
     }

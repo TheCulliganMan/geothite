@@ -489,11 +489,17 @@ fn pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, deep: vec3<f3
 // almost zero to three tiles across an interior line. This produced giant
 // pale rectangular shelves inside the pool. Sample the true wet/dry
 // boundary instead, including the short stepped shoulders and corner caps.
-const FORMAL_NORTH_BOUNDARY: array<vec2<f32>,12> = array<vec2<f32>,12>(
-    vec2<f32>(49.0,14.0), vec2<f32>(50.0,14.0), vec2<f32>(50.0,13.0),
-    vec2<f32>(66.0,13.0), vec2<f32>(66.0,14.0), vec2<f32>(67.0,14.0),
-    vec2<f32>(67.0,32.0), vec2<f32>(64.0,32.0), vec2<f32>(64.0,34.0),
-    vec2<f32>(52.0,34.0), vec2<f32>(52.0,32.0), vec2<f32>(49.0,32.0)
+// Native effective water wings, two genuine FLOOR piers and the
+// surviving perimeter ornament. The 24 corners are source-cell exact.
+const FORMAL_NORTH_BOUNDARY: array<vec2<f32>,24> = array<vec2<f32>,24>(
+    vec2<f32>(48.0,16.0), vec2<f32>(49.0,16.0), vec2<f32>(49.0,14.0),
+    vec2<f32>(50.0,14.0), vec2<f32>(50.0,13.0), vec2<f32>(66.0,13.0),
+    vec2<f32>(66.0,14.0), vec2<f32>(67.0,14.0), vec2<f32>(67.0,16.0),
+    vec2<f32>(68.0,16.0), vec2<f32>(68.0,20.0), vec2<f32>(64.0,20.0),
+    vec2<f32>(64.0,24.0), vec2<f32>(68.0,24.0), vec2<f32>(68.0,32.0),
+    vec2<f32>(64.0,32.0), vec2<f32>(64.0,34.0), vec2<f32>(52.0,34.0),
+    vec2<f32>(52.0,32.0), vec2<f32>(48.0,32.0), vec2<f32>(48.0,24.0),
+    vec2<f32>(52.0,24.0), vec2<f32>(52.0,20.0), vec2<f32>(48.0,20.0)
 );
 const FORMAL_SOUTH_BOUNDARY: array<vec2<f32>,12> = array<vec2<f32>,12>(
     vec2<f32>(49.0,44.0), vec2<f32>(52.0,44.0), vec2<f32>(52.0,42.0),
@@ -516,7 +522,17 @@ fn formal_boundary_distance(p: vec2<f32>, boundary: array<vec2<f32>,12>) -> f32 
 }
 fn formal_pool_edge(p: vec2<f32>) -> f32 {
     if p.y < 39.0 {
-        return formal_boundary_distance(p, FORMAL_NORTH_BOUNDARY);
+        var closest_squared=16384.0;
+        for (var i=0u;i<24u;i=i+1u) {
+            let a=FORMAL_NORTH_BOUNDARY[i];
+            let b=FORMAL_NORTH_BOUNDARY[(i+1u)%24u];
+            let segment=b-a;
+            let delta=p-a;
+            let t=clamp(dot(delta,segment)/dot(segment,segment),0.0,1.0);
+            let nearest=delta-segment*t;
+            closest_squared=min(closest_squared,dot(nearest,nearest));
+        }
+        return sqrt(closest_squared);
     }
     // The original southern WALL ornament now carries a shallow curved
     // landscape. The native raw contour remains a strict outer bound.
@@ -1697,29 +1713,38 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let pixel=max(length(uv_dx),length(uv_dy));
         // Crossed, filtered capillary ripples share the native water clock.
         // The pattern is continuous over every projected source cell.
-        let ripple0=lake_wavelet(map,vec2<f32>(0.940,0.342),1.4,-phase*2.0,47.1,pixel);
-        let ripple1=lake_wavelet(map,vec2<f32>(-0.447,0.894),2.1,phase*3.0,83.9,pixel);
-        let flow=(ripple0.yz+ripple1.yz*0.8)*0.12*smoothstep(0.05,1.2,distance);
+        let ripple0=lake_wavelet(map,vec2<f32>(0.940,0.342),1.75,-phase*2.0,47.1,pixel);
+        let ripple1=lake_wavelet(map,vec2<f32>(-0.447,0.894),2.65,phase*3.0,83.9,pixel);
+        let damping=smoothstep(0.02,0.95,distance);
+        let rain=rain_ripple(map,phase,pixel);
+        let flow=(ripple0.yz+ripple1.yz*0.67)*0.15*damping+rain.xy*damping*0.084;
         water_normal=normalize(vec3<f32>(-flow.x,1.0,-flow.y));
         let fresnel=0.025+0.975*pow(1.0-clamp(dot(water_normal,surface.V),0.0,1.0),5.0);
-        // Light through shallow clear water reveals a fine, mineral bed with
-        // real wavelength attenuation. There is no literal blue texture.
-        let depth=0.26+0.70*smoothstep(0.0,3.0,distance);
+        // In sheltered shallow water the pale limestone bed is visible
+        // near the physical bank and attenuates gradually under more liquid,
+        // not a flat teal sheet or a thin painted border.
+        let depth=0.12+1.16*smoothstep(0.0,3.9,distance);
         let refracted=refract(-surface.V,water_normal,0.75);
-        let bed_point=map+refracted.xz*depth/max(abs(refracted.y),0.5);
-        let stone=mineral_field(vec3<f32>(bed_point*0.78,17.3));
+        let optical_depth=depth/max(abs(refracted.y),0.56);
+        let bed_point=map+refracted.xz*min(optical_depth,1.9);
+        let stone=mineral_field(vec3<f32>(bed_point*0.70,17.3));
         let grain=mineral_field(vec3<f32>(bed_point*4.1,8.7))*(1.0-smoothstep(0.12,0.52,pixel));
-        let substrate=mix(vec3<f32>(0.21,0.27,0.23),vec3<f32>(0.34,0.38,0.30),stone)
+        let substrate=mix(vec3<f32>(0.20,0.30,0.28),vec3<f32>(0.39,0.42,0.31),stone)
             *(0.96+grain*0.08);
-        let transmission=exp(-depth*vec3<f32>(2.15,0.80,0.54));
-        let body=vec3<f32>(0.023,0.105,0.132);
-        let pigment=mix(body,substrate,transmission);
-        let caustic=pow(max(0.0,1.0-abs(ripple0.x+ripple1.x)*2.0),6.0)
-            *0.055*exp(-depth*1.8)*(1.0-smoothstep(0.10,0.45,pixel));
-        let meniscus=(1.0-smoothstep(0.0,0.13,distance))*0.08;
-        surface.material.base_color=vec4<f32>(pigment+vec3<f32>(0.18,0.30,0.31)*meniscus,1.0);
-        water_caustic=vec3<f32>(0.35,0.53,0.48)*caustic;
-        water_reflection=vec4<f32>(fresnel,0.38,0.42,1.0);
+        let transmission=exp(-optical_depth*vec3<f32>(2.60,1.15,0.70));
+        let body=vec3<f32>(0.017,0.100,0.168);
+        let pigment=mix(body,substrate,transmission)*(0.99+0.047*ripple0.x);
+        let resolved=1.0-smoothstep(0.10,0.45,pixel);
+        let caustic=pow(max(0.0,1.0-abs(ripple0.x+ripple1.x)*2.8),5.0)
+            *0.085*exp(-optical_depth*1.85)*resolved;
+        let meniscus=(1.0-smoothstep(0.0,0.19,distance))*0.05;
+        // A broken, small-scale sky sheen follows actual slope/phase.
+        // No constant glint term or foamy ocean swells in the garden.
+        let crest=smoothstep(0.14,0.62,ripple0.x*0.68+ripple1.x*0.45);
+        let glint=crest*damping*resolved;
+        surface.material.base_color=vec4<f32>(pigment+vec3<f32>(0.15,0.25,0.26)*meniscus,1.0);
+        water_caustic=vec3<f32>(0.42,0.54,0.45)*caustic;
+        water_reflection=vec4<f32>(fresnel,glint,0.67,1.0);
         source_painted=true;
     } else if park_water {
         let map = in.uv - vec2<f32>(50000.0, -50000.0);
@@ -2216,7 +2241,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if water_reflection.w > 0.5 {
             let half_sum = surface.V + light.direction_to_light;
             let half_vector = half_sum / max(length(half_sum), 0.0001);
-            water_sun = max(water_sun, pow(max(dot(water_normal, half_vector), 0.0), 96.0));
+            water_sun = max(water_sun, pow(max(dot(water_normal, half_vector), 0.0), select(96.0,52.0,formal_park)));
         }
 @if(!VOXEL_MATERIAL_LIGHTING) {
         if town_ceramic {
@@ -2394,7 +2419,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         var sky = mix(vec3<f32>(0.15, 0.30, 0.36), vec3<f32>(0.46, 0.64, 0.68),
             clamp(water_normal.y * 0.5 + 0.5, 0.0, 1.0));
         var sky_response = water_reflection.x * 0.65 + water_reflection.y * 0.045;
-        if wind_water {
+        if wind_water || formal_park {
             let reflected = reflect(-surface.V, water_normal);
             let sky_height = smoothstep(0.0, 0.85, reflected.y);
             // Broad, low-contrast cloud reflections bend with the wave normal.
@@ -2417,6 +2442,15 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                     horizon * 0.76 + cloud * 0.22);
                 sky_response = 0.13 + water_reflection.x * 0.86 + horizon * 0.23
                     + water_reflection.y * 0.15;
+            }
+            if formal_park {
+                // A sheltered garden sees sky overhead and the muted green
+                // horizon, not exposed-lake whitecaps. Reflection depends
+                // on the viewer and live sky, not a painted landscape texture.
+                let horizon=1.0-smoothstep(0.10,0.63,reflected.y);
+                let reflected_wood=vec3<f32>(0.145,0.24,0.19);
+                sky=mix(sky,reflected_wood,horizon*0.34);
+                sky_response=0.125+water_reflection.x*0.93+water_reflection.y*0.14;
             }
             // Storm cloud decks give a broad gray reflection; moonlit water
             // reflects a low-energy actual sky instead of the daytime blue.
@@ -2446,8 +2480,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             * water_reflection.z, 0.0, 0.35);
         shaded = mix(shaded, sky * ambient_tint * ambient_gain, sky_weight);
         shaded = shaded + sun_tint * water_sun * sun_gain * visibility
-            * select(0.035 + water_reflection.x * 0.16,
-                0.65 + water_reflection.x * 1.5, wind_water) * water_reflection.z;
+            * select(select(0.035 + water_reflection.x * 0.16,
+                0.65 + water_reflection.x * 1.5, wind_water),
+                0.17+water_reflection.x*0.48+water_reflection.y*0.075,formal_park) * water_reflection.z;
         // Only direct light makes caustics. The same ripple normals determine
         // Fresnel reflection, leaving less transmitted energy at grazing views.
         shaded = max(shaded + water_caustic*sun_tint*sun_gain*visibility

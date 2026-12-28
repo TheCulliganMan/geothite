@@ -837,8 +837,9 @@ mod tests {
         let shader = include_str!("../voxel_surface.wesl");
         let edge = |a: (i32, i32), b: (i32, i32)| if a < b { (a,b) } else { (b,a) };
         for (basin, label) in [(0, "FORMAL_NORTH_BOUNDARY"), (1, "FORMAL_SOUTH_BOUNDARY")] {
+            let corners=if basin==0{24}else{12};
             let rows = shader.split_once(&format!("const {label}:")).unwrap().1
-                .split_once("= array<vec2<f32>,12>(").unwrap().1
+                .split_once(&format!("= array<vec2<f32>,{corners}>(")).unwrap().1
                 .split_once(");").unwrap().0;
             let points = rows.split("vec2<f32>(").skip(1).map(|part| {
                 let pair = part.split_once(')').unwrap().0.split_once(',').unwrap();
@@ -848,7 +849,7 @@ mod tests {
                 assert_eq!(z.fract(),0.);
                 (x as i32,z as i32)
             }).collect::<Vec<_>>();
-            assert_eq!(points.len(),12);
+            assert_eq!(points.len(),corners);
             let mut contour = BTreeSet::new();
             for (&a,&b) in points.iter().zip(points.iter().cycle().skip(1)) {
                 assert!(a!=b && (a.0==b.0 || a.1==b.1));
@@ -860,7 +861,11 @@ mod tests {
                     q=next;
                 }
             }
-            let wet=|x,z| raw_basin(IVec2::new(x,z)).is_some_and(|(owner,_)|owner==basin);
+            let wet=|x,z| if basin==0 {
+                north_pool::native(IVec2::new(x,z)).is_some_and(|(_,_,r)|r.water())
+            }else{
+                raw_basin(IVec2::new(x,z)).is_some_and(|(owner,_)|owner==basin)
+            };
             let mut actual=BTreeSet::new();
             for z in 12..56 {
                 for x in 48..68 {
@@ -886,7 +891,16 @@ mod tests {
                     let delta=bevy::prelude::Vec2::new(x,z)-a;
                     (delta-segment*(delta.dot(segment)/segment.length_squared()).clamp(0.,1.)).length()
                 }).fold(f32::INFINITY,f32::min);
-            let z=if basin==0 {22.} else {48.};
+            // At z=28 the old x52/x64 pseudo-edges lie inside actual
+            // uninterrupted Surf water. At z=22 they are now correctly
+            // genuine edges of the two native FLOOR piers.
+            let z=if basin==0 {28.} else {48.};
+            if basin==0 {
+                for x in [52.,64.] {
+                    assert_eq!(distance(x,22.),0.,"real native pier has a shoreline");
+                    assert!((distance(x-0.01,22.)-distance(x+0.01,22.)).abs()<0.021);
+                }
+            }
             for x in [52.,64.] {
                 assert!((distance(x-0.01,z)-distance(x+0.01,z)).abs()<0.021);
                 assert!(distance(x,z)>2.9,"former internal seam is not shoreline");
