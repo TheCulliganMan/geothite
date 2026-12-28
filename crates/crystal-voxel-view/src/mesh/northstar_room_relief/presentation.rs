@@ -221,7 +221,11 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
                     }
                 }
                 "marais" | "splitrock" => {
-                    if matches!(role, b'L' | b'A' | b'P') && (x + z) % 4 == 0 {
+                    if role==b'L' && z==4 && x==6 {
+                        (1.30,false,Vec3::new(0.24,0.48,0.50),t.radius+1.7)
+                    } else if z==0 && block==0x29 && (x==4 || x==8) {
+                        (1.45,true,t.window,t.radius+1.)
+                    } else if matches!(role, b'L' | b'A' | b'P') && (x + z) % 4 == 0 {
                         (0.9, false, t.lamp, t.radius)
                     } else {
                         continue;

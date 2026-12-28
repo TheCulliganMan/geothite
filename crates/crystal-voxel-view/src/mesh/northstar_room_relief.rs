@@ -47,6 +47,8 @@ pub(super) use north_bell::append_deck_floor_cell;
 mod presentation;
 #[path = "northstar_room_relief/signature.rs"]
 mod signature;
+#[path = "northstar_room_relief/lighthouse.rs"]
+mod lighthouse;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -478,7 +480,8 @@ impl Kit<'_> {
                 _ => {}
             }
         }
-        if ice_operations::floor(self, role)
+        let lighthouse_plan = &plans()[self.plot.plan];
+        if lighthouse::furniture(self, lighthouse_plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -747,6 +750,8 @@ pub(super) fn append(
             };
             if arena::champion_return(&mut k,p) {
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
+            } else if lighthouse::wall(&mut k,p) {
+                // True architectural lighthouse wall courses.
             } else if ice_operations::wall(&mut k,p) {
                 // Source-authenticated dimensional steel wall.
             } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
@@ -810,6 +815,7 @@ pub(super) fn append(
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
     boundary_plant::append(mesh, grid, plots);
+    lighthouse::append(mesh,grid,plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
@@ -850,6 +856,10 @@ pub(super) fn append(
         origin: [w, n],
         scale,
     };
+    if lighthouse::lantern(&mut k, plan) {
+        k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+        return;
+    }
     k.ring(
         [8., 8.],
         &[
