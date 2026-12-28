@@ -65,5 +65,6 @@ pub(super) fn project(
     }
     let mut room = Interior { sheet: None, cells };
     super::stoneworks_craft::apply(art, map, bank, width, blocks, &mut room)?;
+    super::marais_field_craft::apply(art, map, bank, width, blocks, &mut room)?;
     Ok(Some(room))
 }

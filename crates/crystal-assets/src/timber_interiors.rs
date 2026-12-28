@@ -19,6 +19,7 @@ mod campus_library;
 pub(crate) mod duluth;
 pub(crate) mod manor;
 mod mankato_campus_craft;
+mod marais_field_craft;
 pub(crate) mod ore_ship;
 mod homes;
 mod household_variety;
@@ -283,6 +284,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-service-interiors/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-stoneworks-craft/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-marais-field-craft/art.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-dungeon-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-homes-quality/art.json"),

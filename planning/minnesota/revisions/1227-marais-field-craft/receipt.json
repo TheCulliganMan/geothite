@@ -1,0 +1,202 @@
+[
+  {
+    "at": [
+      0,
+      0
+    ],
+    "source": "outpostRadioA",
+    "palette": "fieldLodge",
+    "block": 64,
+    "finish": "marais_field_craft_radioMain_0"
+  },
+  {
+    "at": [
+      1,
+      0
+    ],
+    "source": "outpostRadioB",
+    "palette": "fieldLodge",
+    "block": 64,
+    "finish": "marais_field_craft_radioMain_1"
+  },
+  {
+    "at": [
+      0,
+      1
+    ],
+    "source": "outpostRadioC",
+    "palette": "fieldLodge",
+    "block": 64,
+    "finish": "marais_field_craft_radioMain_2"
+  },
+  {
+    "at": [
+      1,
+      1
+    ],
+    "source": "outpostRadioD",
+    "palette": "fieldLodge",
+    "block": 64,
+    "finish": "marais_field_craft_radioMain_3"
+  },
+  {
+    "at": [
+      10,
+      0
+    ],
+    "source": "rangerTableA",
+    "palette": "fieldLodge",
+    "block": 0,
+    "finish": "marais_field_craft_surveyChart_0"
+  },
+  {
+    "at": [
+      11,
+      0
+    ],
+    "source": "rangerTableB",
+    "palette": "fieldLodge",
+    "block": 0,
+    "finish": "marais_field_craft_surveyChart_1"
+  },
+  {
+    "at": [
+      10,
+      1
+    ],
+    "source": "rangerTableC",
+    "palette": "fieldLodge",
+    "block": 0,
+    "finish": "marais_field_craft_surveyChart_2"
+  },
+  {
+    "at": [
+      11,
+      1
+    ],
+    "source": "rangerTableD",
+    "palette": "fieldLodge",
+    "block": 0,
+    "finish": "marais_field_craft_surveyChart_3"
+  },
+  {
+    "at": [
+      12,
+      0
+    ],
+    "source": "outpostRadioA",
+    "palette": "fieldHarbor",
+    "block": 0,
+    "finish": "marais_field_craft_weatherRadio_0"
+  },
+  {
+    "at": [
+      13,
+      0
+    ],
+    "source": "outpostRadioB",
+    "palette": "fieldHarbor",
+    "block": 0,
+    "finish": "marais_field_craft_weatherRadio_1"
+  },
+  {
+    "at": [
+      12,
+      1
+    ],
+    "source": "outpostRadioC",
+    "palette": "fieldHarbor",
+    "block": 0,
+    "finish": "marais_field_craft_weatherRadio_2"
+  },
+  {
+    "at": [
+      13,
+      1
+    ],
+    "source": "outpostRadioD",
+    "palette": "fieldHarbor",
+    "block": 0,
+    "finish": "marais_field_craft_weatherRadio_3"
+  },
+  {
+    "at": [
+      14,
+      0
+    ],
+    "source": "rangerBag",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_gear_0"
+  },
+  {
+    "at": [
+      15,
+      0
+    ],
+    "source": "rangerCoat",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_gear_1"
+  },
+  {
+    "at": [
+      14,
+      1
+    ],
+    "source": "rangerShelvesBaseL",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_gear_2"
+  },
+  {
+    "at": [
+      15,
+      1
+    ],
+    "source": "rangerShelvesBaseR",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_gear_3"
+  },
+  {
+    "at": [
+      12,
+      4
+    ],
+    "source": "rangerChartL",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_shoreDesk_0"
+  },
+  {
+    "at": [
+      13,
+      4
+    ],
+    "source": "rangerChartR",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_shoreDesk_1"
+  },
+  {
+    "at": [
+      12,
+      5
+    ],
+    "source": "rangerDeskFront",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_shoreDesk_2"
+  },
+  {
+    "at": [
+      13,
+      5
+    ],
+    "source": "rangerDeskFront",
+    "palette": "rangerStation",
+    "block": 0,
+    "finish": "marais_field_craft_shoreDesk_3"
+  }
+]
