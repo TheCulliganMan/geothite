@@ -5,6 +5,8 @@ mod winter_landmarks;
 mod farm_shed_roof;
 #[path="farm_shed_joinery.rs"]
 mod farm_shed_joinery;
+#[path="farm_fence_art.rs"]
+mod farm_fence_art;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
@@ -267,6 +269,10 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         let (w,e,n,s)=g.bounds(j%g.width,j/g.width);
         let u=g.tile_width.min(g.tile_height);
         let x=(w+e)*0.5;let z=(n+s)*0.5;
+        if map==FARM && t.source.tileset_id.as_ref()=="mn_prairie_kanto" {
+            for (q,c) in farm_fence_art::faces(winter) { paint(&mut mesh.solid,q.map(|[a,b,d]|Vec3::new(x+a*u,base+b*u,z+d*u)),c); }
+            continue;
+        }
         boxy(&mut mesh.solid,[x-0.17*u,x+0.17*u,base,base+1.47*u,z-0.17*u,z+0.17*u],WOOD);
         ellipsoid(&mut mesh.solid,Vec3::new(x,base+1.43*u,z),Vec3::new(0.22*u,0.17*u,0.22*u),tint(WOOD,1.12),10);
         if winter {

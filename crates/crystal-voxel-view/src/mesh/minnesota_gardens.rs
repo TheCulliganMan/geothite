@@ -102,7 +102,11 @@ pub(super) fn animated_flower(
         };
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        planting::winterberry(mesh, root, scale, angle);
+        if prairie {
+            planting::dormant_prairie(mesh, root, scale, angle);
+        } else {
+            planting::winterberry(mesh, root, scale, angle);
+        }
     }
     crate::flower::mark_sway(mesh, first, base);
     true
@@ -572,6 +576,30 @@ mod tests {
         assert_eq!(built.footing_heights, [0., 0.]);
         assert!(built.animated_solid.colors.contains(&ROSE));
         assert_eq!(built.animated_solid.quad_count(), 66);
+    }
+
+    #[test]
+    fn route_two_native_flower_is_dormant_not_a_red_berry_bush_in_snow() {
+        let mut source=source_with_tile(0x74,1,1,3);
+        source.tileset_id="mn_prairie_kanto".into();
+        let mut view=frame(1,1,vec![source]);
+        view.map_id="MnR02C00R00".into();
+        view.grid_origin=IVec2::new(105,77);
+        let build=|view:&VisualWorldFrame| {
+            let mut mesh=SurfaceMeshData::default();
+            assert!(animated_flower(&mut mesh,view,&view.tiles[0],&GRID,0.));
+            mesh
+        };
+        view.snow_ground=Some(false);let clear=build(&view);
+        view.snow_ground=Some(true);let snow=build(&view);
+        assert!(clear.positions.len()>snow.positions.len());
+        let height=|m:&SurfaceMeshData|m.positions.iter().map(|v|v[1]).fold(0.,f32::max);
+        assert!(height(&snow)<height(&clear)*0.5);
+        assert!(snow.colors.iter().all(|c|c[0]<=0.71&&c[1]>=c[2]&&c[0]>=c[1]));
+        assert!(snow.positions.iter().all(|p|p[0]>0.&&p[0]<8.&&p[2]>0.&&p[2]<8.&&p[1]>=0.));
+        assert!(snow.uvs.iter().zip(&snow.positions).all(|(uv,p)|*uv==[86000.,p[1]]));
+        view.tiles[0].source.tile_index=0x2c;
+        assert!(!animated_flower(&mut SurfaceMeshData::default(),&view,&view.tiles[0],&GRID,0.));
     }
 
     #[test]
