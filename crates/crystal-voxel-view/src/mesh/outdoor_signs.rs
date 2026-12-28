@@ -40,6 +40,7 @@ pub(super) struct Placement {
     row: usize,
     ground: [usize; 4],
     northstar: bool,
+    early_wood: bool,
     snow: bool,
 }
 impl Placement {
@@ -103,6 +104,13 @@ fn profile_owns_source(map: &str, s: &VisualTileSource, document: Option<&Docume
         })
     })
 }
+fn early_wood_site(map:&str,p:[i32;2],b:&Binding)->bool {
+    b.block==0x45 && b.kind==Kind::Modern && b.origin==[0,0] && matches!(b.tileset,"johto"|"johto_modern") && p[0]%4==0 && p[1]%4==0 && match map {
+        "MnWinona"=>matches!((p[0]/4,p[1]/4),(7,3)|(10,4)|(6,5)|(12,10)),
+        "MnMankato"=>matches!((p[0]/4,p[1]/4),(8,5)|(13,5)|(19,10)|(9,13)|(12,14)|(9,15)),
+        _=>false,
+    }
+}
 pub(super) fn resolve(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
@@ -165,6 +173,7 @@ pub(super) fn resolve(
                     row: y,
                     ground,
                     northstar,snow,
+                    early_wood:northstar&&early_wood_site(owner,local.to_array(),b),
                 };
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
@@ -233,7 +242,9 @@ pub(super) fn append(
     ];
     let height = b.kind.height() * g.tile_height;
     let m = model(b.kind);
-    if p.northstar {
+    if p.early_wood {
+        northstar::append_early_wood(&mut mesh.solid,fitted,height,m.face,p.snow);
+    } else if p.northstar {
         northstar::append(&mut mesh.solid,fitted,height,m.face,p.snow);
     } else {
         m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);

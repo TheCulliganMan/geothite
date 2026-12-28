@@ -518,3 +518,19 @@ fn sign_clearance_preserves_roots_coverage_models_and_unowned_or_forest_grass() 
         }
     }
 }
+
+#[test]
+fn exact_early_town_wooden_boards_preserve_native_lettering_and_season_shape() {
+    let b=BINDINGS.iter().find(|b|b.tileset=="johto"&&b.block==0x45&&b.origin==[0,0]).unwrap();
+    let mut count=0;
+    for map in ["MnWinona","MnMankato"] {for z in 0..72 {for x in 0..96 {
+        if early_wood_site(map,[x,z],b){count+=1;assert!(!early_wood_site(map,[x+1,z],b));assert!(!early_wood_site("MnRochester",[x,z],b));}
+    }}}
+    assert_eq!(count,10);
+    let (cells,g)=fixture(b);let refs=cells.iter().collect::<Vec<_>>();
+    let mut f=scene("MnMankato");f.grid_origin=bevy::prelude::IVec2::new(75,39);f.snow_ground=Some(false);
+    let build=|f:&VisualWorldFrame|{let p=resolve(f,&refs,&g,None,&[false;16]);assert_eq!(p.len(),1);assert!(p[0].early_wood);let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};let mut claims=[false;16];assert!(append(&mut m,&refs,&g,&p[0],&mut claims));m};
+    let a=build(&f);f.snow_ground=Some(true);let winter=build(&f);
+    assert_eq!(a.solid.positions,winter.solid.positions);assert_ne!(a.solid.colors,winter.solid.colors);
+    assert_eq!(a.textured.positions,winter.textured.positions);assert_eq!(a.textured.uvs,winter.textured.uvs);
+}
