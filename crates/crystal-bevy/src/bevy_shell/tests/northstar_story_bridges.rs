@@ -152,7 +152,7 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
     c = save(&mut c, &root, &r, "mina-quest-acknowledged");
     talk(&mut c, GameButton::Left);
     assert!(!event(&c,"EVENT_MN_REED_WORKER_RELEASED"),"no actual Sera contact yet");
-    super::winona::cinematic_read(&mut c,"MnSurveyMinaSeraText",&["SERA","ST CLOUD","station","ROUTE 4","MINNEAPOLIS","ROUTE 5","north"]);
+    super::winona::cinematic_read(&mut c,"MnSurveyMinaSeraText",&["SERA","ST CLOUD","station","ROUTE 4","MINNEAPOLIS","ROUTE 5","north","road as you enter town","north road west of the station"]);
     assert!(event(&c, QUEST));
     assert!(!event(&c,"EVENT_MN_REED_WORKER_RELEASED"));
 }

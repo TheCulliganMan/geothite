@@ -369,7 +369,15 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 &[
                     "MINA: Keep the flood date. I keep a copy of everything. SERA was on the lift that day.",
                     "She called from ST CLOUD STATION. I heard REED, then nothing.",
-                    "For your first trip, take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north to ST CLOUD. Find SERA near the station.",
+                    "For your first trip, take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north to ST CLOUD. SERA will meet you on the road as you enter town. She was at the STATION on the northeast side.",
+                ],
+            ),
+            (
+                "MnSurveyMinaSeraText",
+                &[
+                    "MINA: FINN was on the lift when it jammed. His sister SERA saw it. She's got his lamp in ST CLOUD.",
+                    "Help her reach the radio. Go west on ROUTE 4 to MINNEAPOLIS, then ROUTE 5 north to ST CLOUD.",
+                    "SERA will meet you on the road as you enter town. If you're already there, find her on the north road west of the station.",
                 ],
             ),
             (

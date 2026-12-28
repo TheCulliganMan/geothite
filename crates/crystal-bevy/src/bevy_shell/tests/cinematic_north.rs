@@ -436,7 +436,12 @@ fn northern_sera_points_to_wind_badge_before_brainerd_expedition() -> anyhow::Re
         .flat_map(|r|r["args"].as_array().into_iter().flatten()).filter_map(|a|a.as_str())
         .map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
     let mina=source_text("MnStPaulUnionDepot","MnNSTPMinaQuestText");
-    assert!(mina.contains("ROUTE 4 west through MINNEAPOLIS")&&mina.contains("ROUTE 5 north to ST CLOUD"));
+    assert!(mina.contains("ROUTE 4 west through MINNEAPOLIS")&&mina.contains("ROUTE 5 north to ST CLOUD")
+        && mina.contains("SERA will meet you on the road as you enter town")
+        && mina.contains("STATION on the northeast side"));
+    assert!(maps["MnStCloud"].events.warps.iter().any(|w|(w.x,w.y)==(37,5)
+        && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnStCloudStation")));
+    assert!(connects("MnStCloud","south","MnR05C00R00"));
     let words=["needs someone with the WIND BADGE","If you haven't got it","SAVEN","southwest ST CLOUD GYM","HM FLY","ROUTE 6 north to BRAINERD"];
     let solo=source_text("MnStCloud","MnCharacterSeraNarrowWarning");
     for word in words {assert!(solo.contains(word),"narrow route lost required cue: {word}");}
