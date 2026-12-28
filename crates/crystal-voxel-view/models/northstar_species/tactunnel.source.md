@@ -14,3 +14,14 @@ Validate: python tools/validate-tactunnel.py target/tactunnel/tactunnel.json
 
 ## Latest approved v4 identity correction
 Supersedes the obsolete ten-rayed nose geometry above. Exact actual gallery #211 and approved mn-f156/native-redesign-20261104-v4 art explicitly require five short blunt sensory lobes around one black central nostril, entirely violet face and forepaws, six white digging claws, two small hind feet, tiny tucked ears, shorter blunt tail, large wedge head and small squat body. One closed physical five-lobed pad with a 2.65-unit recessed black center replaces twenty loose rays and beads plus paired nostrils; no gold knuckle or scalp marks. Gold is only nose/back. Four small rear claws, two tiny purple ears, original limb/brush/head/eye/chin ownership preserved. 25 parts / 12,646 verts; exact five radial peak measurement; revised shape bounds height80.49, rear-66.84, width132, source topology strict closed genus zero and native physical height normalized by original rig. CPU front/back/side, genuine native pose verification pending.
+
+## Original branching coat and connected spade refinement
+The approved five-lobed recessed star nose and its geometry, all six
+front and four rear claws, tucked ears, and clean violet face/paws remain.
+Both orange dorsal glyphs now branch into narrow channels with raised
+coat relief; the low muzzle tapers, glare surfaces sit deeper, and both
+actual shoulder endcaps extend into their attached palm. Actual triangle
+containment increases from 117 to 173 shoulder vertices per spade.
+Native eyes and brow hinge owners, rear feet, brush, jaw and full neutral
+and head/eye envelope are retained. CPU exact source geometry and targeted
+validation only; actual native encounter motion remains to be checked.

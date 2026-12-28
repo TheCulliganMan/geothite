@@ -672,6 +672,37 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn tactunnel_organic_spade_connection_and_original_forked_coat() {
+        let parts=&TACTUNNEL.parts;
+        let coat=parts.iter().find(|p|p.name=="arched velvet coat with branching golden contour marks").unwrap();
+        for side in [-1.,1.] {
+            assert!(coat.positions.iter().zip(&coat.pigments).filter(|(p,w)|p[0]*side>0. && p[2] < -25. && w[1]>0.6).count()>30);
+        }
+        assert!(coat.pigments.iter().filter(|w|w[1]>0.8).count()>100);
+        let hit=|o:Vec3,[a,b,c]:[Vec3;3]| {
+            let d=Vec3::new(1.,0.013,0.021);
+            let e1=b-a;let e2=c-a;let q=d.cross(e2);let det=e1.dot(q);
+            if det.abs()<0.00000001 {return false}
+            let u=(o-a).dot(q)/det;
+            if !(0.0..=1.0).contains(&u) {return false}
+            let r=(o-a).cross(e1);let v=d.dot(r)/det;
+            v>=0. && u+v<=1. && e2.dot(r)/det>0.0001
+        };
+        for owner in ["foot_left","foot_right"] {
+            let palm=parts.iter().find(|p|p.name=="broad shovel paw palm"&&p.joint==owner).unwrap();
+            let shoulder=parts.iter().find(|p|p.name=="powerful digging shoulder"&&p.joint==owner).unwrap();
+            let tri:Vec<_>=palm.indices.chunks_exact(3).map(|i|[i[0],i[1],i[2]].map(|j|Vec3::from_array(palm.positions[j as usize]))).collect();
+            let contained=shoulder.positions.iter().filter(|p|tri.iter().filter(|&&t|hit(Vec3::from_array(**p),t)).count()%2==1).count();
+            assert!(contained>=165, "actual connected digging paw {owner}: {contained}");
+        }
+        let mut m=Model::new([[255;3],[255,172,24],[115,65,205],[0;3]],crate::regional_mesh::Gaze::for_species("tactunnel"));
+        assert!(super::super::mammals::sculpt(&mut m,"tactunnel"));
+        assert_eq!(m.eyes[0].radius,6.);
+        assert_eq!(m.hinges[LEFT_BROW],Some(Vec3::new(-16.,55.,54.)));
+        assert_eq!(m.hinges[RIGHT_BROW],Some(Vec3::new(16.,55.,54.)));
+    }
+
+    #[test]
     fn clickit_has_dark_flat_elytra_angular_spring_thighs_and_lime_feeler_tips() {
         let parts: Vec<_> = HOPPERS.parts.iter().filter(|p| p.species == "clickit").collect();
         assert_eq!(parts.len(), 37);

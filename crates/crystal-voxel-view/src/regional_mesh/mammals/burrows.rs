@@ -99,7 +99,22 @@ fn hare(m: &mut Model, adult: bool) {
 fn mole(m: &mut Model) {
     super::super::starter_sculpts::append(m, "tactunnel");
     m.brush([0, 47, -40]);
+    let start = m.mesh.positions.len();
     super::glare(m, [16, 49, 53], 8, DARK);
+    // Keep the exact glare line, moving eye owners and brow hinges.
+    // Deflate only the visible orbital surface and wrap the outer eye
+    // corner into the cheek, retaining the original mole's alert eyes.
+    for (p,n) in m.mesh.positions[start..].iter_mut().zip(&mut m.mesh.normals[start..]) {
+        let point=Vec3::from_array(*p);
+        let side=point.x.signum();
+        let origin=Vec3::new(side*16.,49.,53.);
+        let d=point-origin;
+        let (sn,cs)=(side*0.16).sin_cos();
+        let z=d.z*0.73;
+        *p=(origin+Vec3::new(cs*d.x+sn*z,d.y,-sn*d.x+cs*z)).to_array();
+        let normal=Vec3::new(n[0],n[1],n[2]/0.73);
+        *n=Vec3::new(cs*normal.x+sn*normal.z,normal.y,-sn*normal.x+cs*normal.z).normalize().to_array();
+    }
     super::chin(m, INK, [25, 68], 11);
 }
 

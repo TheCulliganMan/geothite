@@ -114,12 +114,22 @@ def body(t,a):
  x=39*R*u*(.94+.08*math.sin(PI*t))
  y=46+32*R*v-7*clamp((t-.6)*2.5)
  nx=x/39;ny=(y-46)/32;nz=(z+6)/47
- stripe=abs(abs(nx)-.46-.18*math.sin(nz*4))
- if nz<-.48:stripe=min(stripe,abs(abs(nx)-.69+.64*ny))
- light=clamp((.16-stripe)*10)*clamp(ny*4+.74)
+ # Two narrow angular branching tactile chevrons wrap both flanks
+ # from the original rear design. Sharp dark margins separate the
+ # orange channels from the purple coat instead of a smeared ribbon.
+ line=.21+.34*clamp((nz+.87)*1.62)
+ if nz>.0:line=.52-.16*clamp(nz*2.2)
+ stripe=abs(abs(nx)-line)
+ if nz<-.34:stripe=min(stripe,abs(abs(nx)-(line+.30*clamp((-.34-nz)/.48))))
+ side_mask=clamp(ny*5+.24)
+ light=clamp((.092-stripe)*28)*side_mask
+ edge=clamp((.15-stripe)*18)*side_mask*(1-light)
  fur=(.5+.5*math.cos(45*t+22*u))**5*clamp(v+.4)*.37
  p=(x*(1+.027*fur),y+.75*R*fur,z)
- return p,pigment(.075*fur,.93*light,.93*(1-light)-.06*fur)
+ # Raised coat contour with a tiny velvet ridge within the color
+ # channel. Body outer envelope remains governed by the head/paws.
+ p=(p[0],p[1]+.52*light*max(0,v),p[2])
+ return p,pigment(.04*fur,.96*light,.94*(1-light)-.06*fur-.34*edge)
 part(s,'arched velvet coat with branching golden contour marks','body',56,52,body,0)
 tube(s,'flexible curled tail','brush',[(0,46,-34),(0,41,-49),(12,44,-60),(15,51,-64)],[9,8,6,2.8],lambda t,a:pigment(.035,.06*clamp(math.cos(a)),.87),rows=34,sides=24,level=1)
 # Broad front face with low dark muzzle and precise golden nasal mark.
@@ -127,6 +137,9 @@ def head(t,a):
  R=math.sin(PI*t)**.77;u=math.cos(a);v=math.sin(a)
  cheek=clamp(1-(2*t-.65)**2*2)
  x=32*R*u*(1+.12*cheek*abs(u))
+ # Keep the broad head crown but taper the low facial cheek into
+ # the actual star-snout, rather than two round stacked bulbs.
+ x*=1-.19*clamp((.34-t)*5)
  y=18+62*t-3.2*math.sin(PI*t)
  z=30+29*R*v-2.0*cheek*clamp(-v)
  fur=(.5+.5*math.cos(19*t+3*v))**3*abs(u)**2
@@ -139,7 +152,10 @@ for side in (-1,1):
 
 def snout(t,a):
  R=math.sin(PI*t)**.82;u=math.cos(a);v=math.sin(a)
- return (24*R*u,18+32*t,48+21*R*v),pigment(.025,0,.78+.15*clamp(-v))
+ # Narrow triangular muzzle volume near the mandible; the approved
+ # five-lobed nose and the exact eye and jaw joints remain separate.
+ xx=24*R*u*(.88+.12*clamp(t*2))
+ return (xx,18+32*t,48+21*R*v),pigment(.025,0,.78+.15*clamp(-v))
 part(s,'soft dark star-snout muzzle','head',28,36,snout,0)
 # Approved latest v4: exactly FIVE short blunt fleshy lobes. A single
 # closed manifold nose pad with real central recessed black nostril;
@@ -171,10 +187,14 @@ for sign,front,hind in [(-1,'foot_left','hind_left'),(1,'foot_right','hind_right
    r=math.sin(PI*t)**.55;u,v=math.cos(a),math.sin(a)
    return (sign*28+k*4.6+2.7*r*u,8-6*t+2.0*r*v,-16+8*t),pigment(.91,.01,.04)
   part(s,'small pale hind claw',hind,14,16,rear_claw,0)
- tube(s,'powerful digging shoulder',front,[(sign*23,51,5),(sign*32,42,17),(sign*40,32,26),(sign*46,22,32)],[15,18,17,16],violet,rows=32,sides=28,level=1)
+ tube(s,'powerful digging shoulder',front,[(sign*23,51,5),(sign*32,42,17),(sign*40,30,27),(sign*46,15,33)],[15,18,16,13],violet,rows=32,sides=28,level=1)
  def paddle(t,a,sign=sign):
   R=math.sin(PI*t)**.77;u=math.cos(a);v=math.sin(a)
-  return (sign*46+20*R*u,7+30*t,32+21*R*v),pigment(.03,0,.92-.05*clamp(v))
+  # The palm's elliptical cross section flows up into the extended
+  # forearm and then broadens to the same approved six digging claws.
+  # Upper shoulder/hand overlap is organic, never a detached cuff.
+  zz=32+21*R*v-2.2*clamp((t-.55)*3)
+  return (sign*46+20*R*u,7+30*t,zz),pigment(.03,0,.92-.05*clamp(v))
  part(s,'broad shovel paw palm',front,30,36,paddle,0)
  for i in (-1,0,1):
   x0=sign*45+i*11;x1=sign*42+i*15;z1=68-i*i*5
@@ -191,6 +211,7 @@ for sign in (-1,1):
  tube(s,'preview native stern brow','head',[(sign*6,52,58),(sign*16,56,54),(sign*26,60,50)],[2.4,3.0,2],violet,rows=16,export=False)
 (out/'tactunnel.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'tactunnel.blend'))
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
