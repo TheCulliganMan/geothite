@@ -63,6 +63,7 @@ mod rochester_clerk;
 mod rochester_patient;
 mod mankato_vault_snow_art;
 mod mankato_gym;
+mod mankato_clinic;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1388,6 +1389,10 @@ fn build(
     }
     if mankato_canoe::applies(owner, door, site) {
         mankato_canoe::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
+    if mankato_clinic::applies(owner,door,site) {
+        mankato_clinic::append(mesh,grid,site,paintings,local_snow);
         return;
     }
     if mankato_gym::applies(owner,door,site) {
