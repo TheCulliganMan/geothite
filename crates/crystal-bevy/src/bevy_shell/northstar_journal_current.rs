@@ -1081,17 +1081,17 @@ fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if flags.contains("EVENT_MN_COOP_RUBBING") {
         [
-            "IN ST. PAUL, THE CAPITOL",
-            "LIBRARY IS EAST OF",
-            "CAPITOL HALL. MATCH YOUR",
+            "CAPITOL LIBRARY EAST OF",
+            "CAPITOL HALL, ST. PAUL.",
+            "ASK LIBRARIAN TO MATCH",
             "RUBBING TO A BOAT NAME.",
         ]
     } else {
         [
-            "AT ST. PAUL'S SOUTH END,",
-            "THE BOAT CO-OP IS WEST OF",
-            "SOUTH LANDING INN. TRACE",
-            "THE NAME ON A TOOL.",
+            "S. ST. PAUL BOAT CO-OP",
+            "WEST OF S. LANDING INN.",
+            "TALK TO HOST. CHOOSE",
+            "TRACE THE NAME.",
         ]
     };
     Trip {

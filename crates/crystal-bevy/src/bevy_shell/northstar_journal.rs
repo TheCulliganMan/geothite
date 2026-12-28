@@ -2545,6 +2545,25 @@ mod tests {
     }
 
     #[test]
+    fn boat_coop_note_names_actual_trace_menu_and_library_host() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index=(0..super::current::trip_count(&pack)).find(|&i| super::Trip::at(i,&flags,&pack).title=="TWO LOST VOWELS").expect("actual rubbing quest");
+        let start=super::Trip::at(index,&flags,&pack);
+        assert!(start.clues.join(" ").contains("TALK TO HOST. CHOOSE TRACE THE NAME."));
+        flags.insert("EVENT_MN_COOP_RUBBING".into());
+        let match_name=super::Trip::at(index,&flags,&pack);
+        assert!(match_name.clues.join(" ").contains("ASK LIBRARIAN TO MATCH RUBBING TO A BOAT NAME."));
+        for answer in ["MIRROR", "MINNOW", "WILLOW"] {assert!(!match_name.clues.join(" ").contains(answer));}
+        flags.insert("EVENT_MN_COOP_BOOK".into());
+        let prize=super::Trip::at(index,&flags,&pack);
+        assert!(prize.clues.join(" ").contains("ETHER"));
+        flags.insert("EVENT_MN_COOP_GIFT".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("CREW"));
+        for page in [start,match_name,prize] {assert!(page.clues.iter().all(|line|line.len()<=24));}
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
