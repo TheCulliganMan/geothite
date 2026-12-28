@@ -82,13 +82,13 @@ fn open_pokegear(controller: &mut VisibleShellController) {
             press(controller, GameButton::A);
             assert!(
                 controller.shell.pokegear_menu_open,
-                "Pokégear opens from Start"
+                "PokÃ©gear opens from Start"
             );
             return;
         }
         press(controller, GameButton::Down);
     }
-    panic!("Pokégear was not available in Start");
+    panic!("PokÃ©gear was not available in Start");
 }
 
 #[test]
@@ -1164,6 +1164,30 @@ fn cinematic_ellis_reunion_jo_thanks_player_after_real_rescue() -> anyhow::Resul
     { c=super::prairie_story::named_witness_world_parity(c,&[(JO,"mn_story_jo",(23,36)),(ELLIS,"mn_local_dispatcher",(24,36))])?; }
     assert!(!event(&c,REUNION),"3D must not consume the real reunion receipt");
     c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","minneapolis-ellis-jo-reunion")?;
+    let city=&r.data().maps["MnMinneapolis"];
+    let workshop=&r.data().maps["MnMinneapolisToolWorkshop"];
+    let constant=workshop.attributes.map_constant.as_deref().expect("actual tool workshop");
+    let entrance=city.events.warps.iter().find(|w|w.target_map_constant==constant)
+        .expect("workshop physical door");
+    assert_eq!((entrance.x,entrance.y),(24,17));
+    assert!(workshop.objects.iter().any(|o|o.script=="MN_MP_TOOLWORKSHOP_HOST"));
+    let grant=workshop.scripts["MnRewardBike"].as_array().expect("native bike offer");
+    assert!(grant.iter().any(|op|op["command"]=="checkflag" && op["args"][0]=="ENGINE_ZEPHYRBADGE"));
+    assert!(grant.iter().any(|op|op["command"]=="giveitem" && op["args"]==serde_json::json!(["BICYCLE","1"])));
+    let bike=&r.data().items["BICYCLE"];
+    let before=c.shell.shell.session().state().bag.quantity(bike);
+    let mut pages=Vec::new();
+    for _ in 0..128 {
+        let Some(t)=c.snapshot()?.ui.text else {break};
+        if t.label!="MnN2SouthReuniteText" {break;}
+        if let Some(words)=t.asm_text && pages.last()!=Some(&words) {pages.push(words);}
+        super::winona::press(&mut c,GameButton::A);
+    }
+    let words=pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+    for clue in ["TOOL WORKSHOP north of RAIL DISPATCH", "west bank", "CARE BADGE", "free BICYCLE"] {
+        assert!(words.contains(clue),"missing {clue}: {words}");
+    }
+    assert_eq!(c.shell.shell.session().state().bag.quantity(bike),before);
     page(&mut c,"MnN2SouthReunionThanksText");
     assert!(!event(&c,REUNION));
     c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","minneapolis-jo-thanks-trainer")?;

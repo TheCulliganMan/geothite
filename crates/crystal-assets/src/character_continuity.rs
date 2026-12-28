@@ -242,6 +242,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "ELLIS: I'm home. This trainer got the latch open.",
                 "The pumps went to ST. PAUL. MINA at Union Depot can stop them.",
                 "JO: Take your coat off. I'll make the tea.",
+                "JO: For your next trip, the TOOL WORKSHOP north of RAIL DISPATCH on this west bank gives CARE BADGE holders a free BICYCLE.",
                 "ELLIS: If you haven't sketched the ring yet, inspect my desk inside RAIL DISPATCH, just left of the entrance aisle.",
                 "Tell AVRIN at the GYM, then take the sketch east on ROUTE 4 to ST PAUL. Show MINA at UNION DEPOT.",
             ],
