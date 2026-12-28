@@ -78,6 +78,21 @@ def ovoid(species,name,joint,c,r,rows=36,sides=40,seed=0,band=False,cap=False,po
    caplight=clamp((y-.35)*2.2);crease=.11*facet
    c0=pigment(.10*caplight,.12*caplight,.95-.15*caplight-.05*crease)
    ridge=.007
+  if species=='agatot' and cap:
+   # The original crown is a dark irregular mineral crust with bright
+   # chips, rather than a glossy helmet. Subtle actual fracture planes
+   # live only in the cap; the polished broad quartz course stays intact.
+   capmask=clamp((h-.43)*7)*rad
+   planes=(.5+.5*math.cos(5*a+2.6*v+.3))**1.1
+   fracture=(.5+.5*math.cos(5*a+2.6*v+.3))**10
+   chip=max(0,1-((math.sin(a+.45)*1.7)**2+((v-.78)*6.0)**2))
+   chip=max(chip*.60,max(0,1-((math.sin(a-1.65)*2.5)**2+((v-.63)*9)**2))*.28)
+   # Fractures cannot change the locomotion/neck envelope: x/z are
+   # unchanged at their outer midsection, y and tip remain unchanged.
+   inset=.10*capmask*(.32+.68*fracture)
+   x*=1-inset;z*=1-inset
+   geode=helmet*clamp((h-.40)*18)*(.028+.065*planes+.83*clamp((chip-.16)*3.8))*(1-.22*fracture)
+   c0=pigment(c0[0]+geode,c0[1],max(0,c0[2]-geode))
   return(c[0]+r[0]*x*(1+ridge),c[1]+r[1]*y,c[2]+r[2]*z*(1+ridge)),c0
  part(species,name,joint,rows,sides,sample)
 
@@ -89,6 +104,14 @@ def pebble(species,name,joint,c,r,seed=0,rows=18,sides=22,rough=.12):
   facet=(1-rough*(.5+.5*math.cos(5*a+seed+3*v))**4)*(1+.025*math.cos(9*a-seed)*rad)
   xx=rad*soft(u,.51)*facet;zz=rad*soft(z,.58)*facet;yy=soft(v,.47)+.07*rad*u
   top=clamp((v-.32+.12*u)*3);seam=clamp((abs(z)-.78)*4)*top*.35
+  if species=='agatot' and name=='little dark stone fist':
+   # Irregular rounded slate chips, wider at the knuckles and tapered
+   # into the body, rather than a square plastic hand. Keep the extreme
+   # reach and the old contact points; carve solely within the surface.
+   chip=rad*(.5+.5*math.cos(4*a+3*v+seed))**3
+   xx*=1-.16*chip*max(0,1-(abs(xx)/.94)**10)
+   zz*=1-.15*chip*max(0,1-(abs(zz)/.94)**10)
+   seam+=.32*chip*clamp((v+.1)*1.85)
   return(c[0]+r[0]*xx,max(0.,c[1]+r[1]*yy),c[2]+r[2]*zz),pigment(.16*top+seam,0.,.96-.20*top-seam)
  part(species,name,joint,rows,sides,sample)
 
@@ -221,6 +244,7 @@ for i,species in enumerate(('agatot','bandrake','fortigard')):
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'agate-family.blend'),compress=True)
 for n in ('agatot','bandrake','fortigard'):
  a=[p for p in parts if p['species']==n];print(n,'parts',len(a),'vertices',sum(len(p['positions'])for p in a),'triangles',sum(len(p['indices'])//3 for p in a),flush=True)
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 # Studio proxies only: retain actual native runtime expressive eyes/mouth.
 for i,species in enumerate(('agatot','bandrake','fortigard')):
  z=33 if species=='bandrake' else 0;offset=(-1.65,0.,1.65)[i]

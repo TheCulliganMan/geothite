@@ -236,3 +236,22 @@ fn fortigard_native_pointed_shield_has_actual_slate_relief_and_one_arm_band() {
         assert_eq!(bands,1,"one broad native white arm stripe");
     }
 }
+
+#[cfg(test)]
+#[test]
+fn agatot_original_slate_crown_and_small_fractured_fists() {
+    let parts: Vec<_> = AGATES.parts.iter().filter(|p| p.species == "agatot").collect();
+    let stone = parts.iter().find(|p| p.name == "polished agate face stone").unwrap();
+    // Original back art visibly has bright mineral chips across the navy
+    // crown. Check the actual wrapped vertex material, not a texture tag.
+    for sign in [-1., 1.] {
+        assert!(stone.positions.iter().zip(&stone.pigments)
+            .filter(|(v, w)| v[1] > 60. && sign*v[2] > 0. && w[0] > 0.5)
+            .count() > 10);
+    }
+    let fists: Vec<_> = parts.iter().filter(|p| p.name == "little dark stone fist").collect();
+    assert_eq!(fists.len(), 2);
+    for fist in fists {
+        assert!(fist.pigments.iter().filter(|p| p[0] > 0.25 && p[2] > 0.4).count() >= 70);
+    }
+}
