@@ -594,6 +594,10 @@ fn ice_broadcast_cleared_microphone_cue_routes_to_real_pilot() -> Result<()> {
         assert!(maps[from].events.warps.iter().any(|w| (w.x,w.y)==(x,y)
             && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==to)),"{from} to {to}");
     }
+    let city=&maps["MnStPaul"];
+    assert!(city.events.warps.iter().any(|w|(w.x,w.y)==(8,7)
+        && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==DEPOT)));
+    assert!(city.objects.iter().any(|o|o.script=="MN_ST_PAUL_DEPOT_PASSENGER" && (o.x,o.y)==(6,9)));
     let mut c=interior_life::fixture(&root,&r,AIR,(9,6));
     for flag in [ALERT,SIGNAL,PASS,ROOK,POWER,GUARD,TECH,FEED,TOKEN,TRAIN,CLEAR,
         "EVENT_MN_RADIO_ICE_FIRST","EVENT_MN_RADIO_ICE_SECOND","EVENT_MN_RADIO_ICE_TUNED",
@@ -602,7 +606,7 @@ fn ice_broadcast_cleared_microphone_cue_routes_to_real_pilot() -> Result<()> {
     }
     prior(&mut c,&r,AIR,7)?;
     talk(&mut c,Up);
-    super::winona::cinematic_read(&mut c,"MnRadioQuietMicText",&["southwest stair","MAIL YARD","LINE ROOM","VAULT","SORTING","UNION DEPOT","pilot outside"]);
+    super::winona::cinematic_read(&mut c,"MnRadioQuietMicText",&["southwest stair","MAIL YARD","LINE ROOM","VAULT","SORTING","UNION DEPOT","pilot outside waits just west of its entrance","ride to GALE"]);
     walk(&mut c,&r,(9,12));travel(&mut c,Down,UPLINK,(21,4));
     walk(&mut c,&r,(5,30));travel(&mut c,Down,YARD,(41,4));
     walk(&mut c,&r,(23,30));travel(&mut c,Down,LINE,(15,4));

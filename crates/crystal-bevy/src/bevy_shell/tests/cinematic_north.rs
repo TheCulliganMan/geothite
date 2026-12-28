@@ -826,14 +826,15 @@ fn cinematic_transmitter_real_tech_watches_lamp_before_clear() -> anyhow::Result
     assert!(event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
     capture(&mut c,"transmitter-tech-clear");
     c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","transmitter-tech-clear")?;
-    super::winona::cinematic_read(&mut c,"MnRadioReturnText", &["UNION DEPOT","GRAND MARAIS","GALE", "southwest stair", "MAIL YARD", "LINE ROOM", "northwest lift", "SORTING"]);
+    super::winona::cinematic_read(&mut c,"MnRadioReturnText", &["UNION DEPOT","GRAND MARAIS","GALE", "southwest stair", "MAIL YARD", "LINE ROOM", "northwest lift", "SORTING",
+            "pilot outside waits just west of its entrance","Say YES for the ride north"]);
     finish(&mut c);
     assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
     continue_in_place(&mut c,&root,&r,"transmitter-tech-clear");
     assert!(event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
     assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
     talk(&mut c,Up);
-    super::winona::cinematic_read(&mut c,"MnRadioQuietMicText",&["UPLINK","southwest stair","MAIL YARD","LINE ROOM","VAULT","SORTING","UNION DEPOT","pilot outside"]);
+    super::winona::cinematic_read(&mut c,"MnRadioQuietMicText",&["UPLINK","southwest stair","MAIL YARD","LINE ROOM","VAULT","SORTING","UNION DEPOT","pilot outside waits just west of its entrance"]);
     assert!(event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
     Ok(())
 }
