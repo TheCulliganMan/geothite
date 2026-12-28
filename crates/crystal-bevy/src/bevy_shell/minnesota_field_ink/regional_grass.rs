@@ -14,6 +14,15 @@ const SOURCE: [u8; 64] = [
     0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 1, 2, 1, 1, 2, 0,
     0, 2, 1, 2, 1, 2, 0, 0, 0, 2, 2, 1, 2, 2, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, 1, 1, 2, 1, 1, 0, 0,
 ];
+// Shiner Narrows is the one green route using the longer Kanto rush
+// drawing. Its base is deliberately not the prairie wheat palette.
+const RUSH_SOURCE: [u8; 64] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 1, 1, 2, 1, 1, 2, 0,
+    0, 2, 1, 1, 2, 1, 2, 0, 1, 2, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 2, 2, 1, 1, 0, 1, 1, 2, 2, 1, 1, 0,
+];
+fn rush(map: &str, bank: &str) -> bool {
+    map.starts_with("MnR15C") && bank == "mn_shiner_narrows"
+}
 fn bank_supported(b: &str) -> bool {
     matches!(
         b,
@@ -47,6 +56,7 @@ fn bank_supported(b: &str) -> bool {
             | "mn_winter_outdoor"
             | "mn_winter_bemidji_northwoods"
             | "mn_mothlight_exterior"
+            | "mn_shiner_narrows"
     )
 }
 /// The exact 04 native blade bitplanes were copied/relocated in private
@@ -84,19 +94,31 @@ fn source_glyph(bank: &str, g: u8) -> bool {
             | ("mn_itasca_thaw", 0x76)
             | ("mn_tamarack_thaw", 0x69)
             | ("mn_mothlight_exterior", 2)
+            | ("mn_shiner_narrows", 0x52)
     )
 }
-fn mask(indices: &[u8; 64]) -> bool {
+fn source_mask(indices: &[u8; 64], source: &[u8; 64]) -> bool {
     indices
         .iter()
-        .zip(SOURCE)
+        .zip(source.iter().copied())
         .all(|(&a, b)| (a == 0) == (b == 0))
+}
+#[cfg(test)]
+fn mask(indices: &[u8; 64]) -> bool {
+    source_mask(indices, &SOURCE)
 }
 /// Each regional patch retains crisp darker individual blade outlines and
 /// deep stems rather than adopting the open-ground contour texture. Patch
 /// hue drifts smoothly with local wet/dry shade; leaf highlights lean slightly
 /// differently from one authentic tuft to the next, never transparent.
-fn art(region: Region, salt: i32, gx: i32, gy: i32, light: Light) -> ([u8; 64], [[u8; 3]; 3]) {
+fn art_source(
+    region: Region,
+    salt: i32,
+    gx: i32,
+    gy: i32,
+    light: Light,
+    source: &[u8; 64],
+) -> ([u8; 64], [[u8; 3]; 3]) {
     let (seed, wide, tall, bright, mid, root) = match region {
         Region::Civic => (31, 50, 38, [124, 208, 86], [50, 145, 73], [27, 91, 59]),
         Region::Prairie => (173, 63, 25, [142, 211, 76], [76, 151, 63], [40, 102, 51]),
@@ -133,7 +155,7 @@ fn art(region: Region, salt: i32, gx: i32, gy: i32, light: Light) -> ([u8; 64], 
     let turn = phase % 2 == 0;
     let wet = matches!(region, Region::Valley | Region::Headwaters | Region::Border);
     let indices = std::array::from_fn(|i| {
-        let old = SOURCE[i];
+        let old = source[i];
         if old == 0 {
             return 0;
         }
@@ -163,6 +185,10 @@ fn art(region: Region, salt: i32, gx: i32, gy: i32, light: Light) -> ([u8; 64], 
     });
     (indices, colors)
 }
+#[cfg(test)]
+fn art(region: Region, salt: i32, gx: i32, gy: i32, light: Light) -> ([u8; 64], [[u8; 3]; 3]) {
+    art_source(region, salt, gx, gy, light, &SOURCE)
+}
 pub(super) struct Art<'a> {
     blocks: &'a [u16],
     layout: &'a [u8],
@@ -174,6 +200,7 @@ pub(super) struct Art<'a> {
     region: Region,
     salt: i32,
     light: Light,
+    rush: bool,
 }
 impl<'a> Art<'a> {
     pub(super) fn new(
@@ -193,8 +220,18 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
+        let rush = rush(map, bank);
         let blades: [bool; 256] = std::array::from_fn(|g| {
-            source_glyph(bank, g as u8) && native.get(g).is_some_and(|t| t.indices == SOURCE)
+            source_glyph(bank, g as u8)
+                && (bank != "mn_shiner_narrows" || rush)
+                && native.get(g).is_some_and(|t| {
+                    t.indices
+                        == if rush && g == 0x52 {
+                            RUSH_SOURCE
+                        } else {
+                            SOURCE
+                        }
+                })
         });
         if !blades.contains(&true) {
             return None;
@@ -224,9 +261,14 @@ impl<'a> Art<'a> {
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             chart: chart_origin(map),
-            region: Region::for_map(map, env),
+            region: if rush {
+                Region::Headwaters
+            } else {
+                Region::for_map(map, env)
+            },
             salt: salt(map),
             light,
+            rush,
         })
     }
     pub(super) fn draw(
@@ -239,6 +281,11 @@ impl<'a> Art<'a> {
         let (a, z) = (x.div_euclid(4), y.div_euclid(4));
         let sub = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
         let q = (y.rem_euclid(4) / 2 * 2 + x.rem_euclid(4) / 2) as usize;
+        let source = if self.rush && g == 0x52 {
+            &RUSH_SOURCE
+        } else {
+            &SOURCE
+        };
         if !self.blades[usize::from(g)]
             || a < 0
             || z < 0
@@ -247,20 +294,21 @@ impl<'a> Art<'a> {
             || self.blocks.get((z * self.width + a) as usize) != Some(&b)
             || self.layout.get(usize::from(b) * 16 + sub) != Some(&g)
             || !self.eligible.get(usize::from(b)).is_some_and(|v| v[q])
-            || !mask(&t.indices)
+            || !source_mask(&t.indices, source)
         {
             return false;
         }
-        let (indices, colors) = art(
+        let (indices, colors) = art_source(
             self.region,
             self.salt,
             x + self.chart[0],
             y + self.chart[1],
             self.light,
+            source,
         );
         // Do not touch palette zero. If the source used Fill::Meadow, its native
         // transparent backing is still sampled by the original paint operation.
-        debug_assert!(mask(&indices));
+        debug_assert!(source_mask(&indices, source));
         t.indices = indices;
         t.palette[1..].copy_from_slice(&colors);
         true
@@ -275,12 +323,18 @@ pub(super) fn proof(
     time: &str,
 ) -> Option<([u8; 64], [[u8; 3]; 3])> {
     let chart = chart_origin(map);
-    Some(art(
-        Region::for_map(map, env),
+    let is_rush = map.starts_with("MnR15C");
+    Some(art_source(
+        if is_rush {
+            Region::Headwaters
+        } else {
+            Region::for_map(map, env)
+        },
         salt(map),
         gx + chart[0],
         gy + chart[1],
         Light::for_time(time)?,
+        if is_rush { &RUSH_SOURCE } else { &SOURCE },
     ))
 }
 #[cfg(test)]
@@ -295,6 +349,17 @@ mod tests {
         assert!(source_glyph("mn_winter_iron_range", 0xe3));
         assert!(source_glyph("mn_winter_border_pines_south", 0xfb));
         assert!(source_glyph("mn_headwaters_thaw", 0x62));
+        assert!(source_glyph("mn_shiner_narrows", 0x52));
+        assert!(!source_glyph("mn_prairie_kanto", 0x82));
+        assert!(rush("MnR15C00R00", "mn_shiner_narrows"));
+        assert!(!rush("MnR02C00R00", "mn_shiner_narrows"));
+        let mut variants = std::collections::BTreeSet::new();
+        for x in 0..128 {
+            let (out, _) = art_source(Region::Headwaters, 71, x, 4, Light::Day, &RUSH_SOURCE);
+            assert!(source_mask(&out, &RUSH_SOURCE));
+            variants.insert(out);
+        }
+        assert!(variants.len() > 10);
         assert!(!source_glyph("mn_prairie_headwaters", 0x5b));
         assert!(!source_glyph("johto", 0xe3));
         assert!(!source_glyph("mn_winter_iron_range", 0xfb));

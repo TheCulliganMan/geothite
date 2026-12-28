@@ -2486,7 +2486,9 @@ fn regional_private_canopies_native_thaw_species_in_four_climates() -> Result<()
 fn regional_private_grass_native_thaw_blades_in_four_climates() -> Result<()> {
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
     const SOURCE:[u8;64]=[0,0,0,0,0,0,0,0,0,2,0,0,0,2,0,0,2,0,2,0,2,0,2,0,2,1,1,2,1,1,2,0,0,2,1,2,1,2,0,0,0,2,2,1,2,2,0,0,1,1,2,2,2,1,1,0,0,1,1,2,1,1,0,0];
-    for name in ["MnR09C00R00","MnR12C00R00","MnR17C00R00","MnR20C00R00"]{
+    const RUSH:[u8;64]=[0,0,0,0,0,0,0,0,0,2,0,0,0,2,0,0,2,0,2,0,2,0,2,0,2,1,1,2,1,1,2,0,0,2,1,1,2,1,2,0,1,2,1,1,2,1,2,1,1,1,2,1,2,2,1,1,0,1,1,2,2,1,1,0];
+    for name in ["MnR09C00R00","MnR12C00R00","MnR17C00R00","MnR20C00R00","MnR15C00R00"]{
+        let original_mask=if name=="MnR15C00R00"{&RUSH}else{&SOURCE};
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let e=m.attributes.environment.as_deref().context("private blade environment")?;let bank=&m.attributes.tileset_name;
         let roles=&runtime.data().tilesets[bank].collision;let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("private blade layout")?;
         let mut patches=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];for j in 0..16{if minnesota_field_ink::regional_private_grass_glyph_proof(bank,g[j])&&r[j/8*2+(j%4)/2]=="TALL_GRASS"{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
@@ -2495,7 +2497,7 @@ fn regional_private_grass_native_thaw_blades_in_four_climates() -> Result<()> {
         for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
             let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
             let clock=if hour==12{"day"}else{"nite"};let(mut total,mut hits,mut accent)=(0usize,0usize,0usize);
-            for &(gx,gy) in &patches{let(indices,palette)=minnesota_field_ink::regional_grass_native_proof(name,e,gx,gy,clock).context("private blade native ink proof")?;for(i,(&a,&b))in indices.iter().zip(&SOURCE).enumerate(){assert_eq!(a==0,b==0);if a==0{continue;}let color=&pixels.get_pixel((gx*8+(i%8)as i32)as u32,(gy*8+(i/8)as i32)as u32).0[..3];total+=1;if palette[usize::from(a-1)].as_slice()==color{hits+=1;accent+=usize::from(a!=b);}}}
+            for &(gx,gy) in &patches{let(indices,palette)=minnesota_field_ink::regional_grass_native_proof(name,e,gx,gy,clock).context("private blade native ink proof")?;for(i,(&a,&b))in indices.iter().zip(original_mask).enumerate(){assert_eq!(a==0,b==0);if a==0{continue;}let color=&pixels.get_pixel((gx*8+(i%8)as i32)as u32,(gy*8+(i/8)as i32)as u32).0[..3];total+=1;if palette[usize::from(a-1)].as_slice()==color{hits+=1;accent+=usize::from(a!=b);}}}
             eprintln!("{name} {period}: {hits}/{total} private native blade pixels, {accent} actual new internal ink hits");
             if !frozen&&hour==12{ensure!(hits>total/2&&accent>total/100,"regional ink did not reach actual private encounter blades");}if frozen{ensure!(hits<total/8,"clear private grass leaked into snow");}
             if let Some(dir)=env::var_os("NORTHSTAR_PRIVATE_GRASS_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
