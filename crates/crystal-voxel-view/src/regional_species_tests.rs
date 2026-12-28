@@ -2550,6 +2550,59 @@ fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() 
 }
 
 #[test]
+fn flying_bat_wrist_patagium_and_thumb_share_the_real_anatomical_span() {
+    for name in ["deepulse", "noctector"] {
+        let rig = fixture(name);
+        check_skin(&rig);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+        for (arm, tip) in [(LEFT, super::LEFT_TIP), (RIGHT, RIGHT_TIP)] {
+            let patagium = rig.anatomy.iter().find(|p| {
+                p.name.starts_with(&format!("{arm}/")) && p.name.contains("/continuous scalloped flight patagium")
+            }).unwrap();
+            let lead = rig.anatomy.iter().find(|p| {
+                p.name.starts_with(&format!("{arm}/")) && p.name.contains("/leading shoulder wrist")
+            }).unwrap();
+            let root = patagium.vertices.start;
+            let end = patagium.vertices.end - 1;
+            let wrist = lead.vertices.end - 1;
+            assert!(Vec3::from_array(rig.neutral.positions[root])
+                .distance(rig.joints[arm].bind.translation) < 0.01);
+            assert!(Vec3::from_array(rig.neutral.positions[wrist])
+                .distance(rig.joints[tip].bind.translation) < 0.01);
+            assert_eq!(rig.joint_indices[root][0], BODY as u16);
+            assert!(rig.joint_weights[root][0] > 0.99);
+            assert_eq!(rig.joint_indices[end][2], tip as u16);
+            assert!(rig.joint_weights[end][2] > 0.99);
+            for part in [patagium, lead] {
+                for i in part.vertices.clone() {
+                    let p = Vec3::from_array(rig.neutral.positions[i]);
+                    let (joints, weights) = super::flying_bat_bearing(arm, p.x, &rig.joints);
+                    assert_eq!(rig.joint_indices[i], joints.map(|j| j as u16));
+                    assert_eq!(rig.joint_weights[i], weights);
+                }
+            }
+            let mut motion = [0.0_f32; 3];
+            for clip in Clip::ALL {
+                for frame in 0..=32 {
+                    rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 32.,
+                        Playback::Clamp, &mut pose).unwrap();
+                    rig.skin_matrices_into(&pose, &mut matrices).unwrap();
+                    if frame % 8 == 0 { check_attachments(&rig, &pose, frame); }
+                    let attached = matrices[BODY].transform_point3(Vec3::from_array(rig.neutral.positions[root]));
+                    assert!(rig.skin_point(root, &matrices).distance(attached) < 0.002);
+                    let rigid_end = matrices[arm].transform_point3(Vec3::from_array(rig.neutral.positions[end]));
+                    let flex = rig.skin_point(end, &matrices).distance(rigid_end);
+                    let index = match clip { Clip::Idle => 0, Clip::Attack => 1, Clip::Hit => 2 };
+                    motion[index] = motion[index].max(flex);
+                }
+            }
+            assert!(motion.iter().all(|&d| d > 0.025), "distal membrane remains flexible {name}: {motion:?}");
+        }
+    }
+}
+
+#[test]
 fn whitewhirl_weather_tail_bends_behind_flight_without_leaving_its_bearing_root() {
     let rig = fixture("whitewhirl");
     check_skin(&rig);

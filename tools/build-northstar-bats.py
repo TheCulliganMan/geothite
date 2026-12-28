@@ -69,13 +69,14 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
  # Ruff: one coherent scalloped surface, not a pile of disconnected leaves.
  def ruff(t,a):
   u,f=math.sin(a),math.cos(a);r=math.sin(math.pi*t)**.46 if 0<t<1 else 0
-  tufts=(.5+.5*math.cos(a*(7 if adult else 5)))**5
-  h=16 if adult else 11 if stage==2 else 6
-  y=58-21*t-(h*tufts*r if f>-.3 else 5*tufts*r)
+  tufts=(.5+.5*math.cos(a*(7 if adult else 5)+.18*math.sin(3*a)))**7
+  h=18 if adult else 12 if stage==2 else 7
+  y=58-21*t-(h*tufts*r*(.86+.14*math.cos(3*a)) if f>-.3 else 5*tufts*r)
   if adult:y+=15*max(0,-f)*r
-  x=(fur+3)*r*u;z=9+(21 if adult else 17)*r*f
-  rim=max(0,1-abs(t-.65)*6)*tufts
-  return (x,y,z),mix(0,.32+.46*rim,.63-.4*rim)
+  x=(fur+3)*r*u;z=9+(21 if adult else 17)*r*f+2.8*tufts*r*max(0,f)
+  rim=max(0,1-abs(t-.48)*5)*tufts
+  tip=max(0,1-abs(t-.74)*7)*tufts
+  return (x,y,z),mix(.075*rim,.31+.48*rim-.19*tip,.63-.40*rim+.18*tip)
  surface(s,'scalloped cave-fur neck ruff','body',26,44,ruff,0)
  if stage>1:
   # Distinct layered chest bib; Noctector has the long dark serrated ruff
@@ -93,12 +94,16 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
   # Raised rounded lance-shaped pinna, softly pointed upper edge, actual
   # front indentation and vivid inner pigment, dark rim visible from back.
   def pinna(t,a):
-   u,f=math.sin(a),math.cos(a);r=max(0,math.sin(math.pi*t))**.7
-   height=[0,23,28,29][stage];w=[0,10,11,12][stage]*r
-   x=side*(14+12*t+w*u);y=72+height*t;z=10-4*t+6*r*f
-   hollow=max(0,min(1,(f-.25)*2))*max(0,min(1,(.87-abs(u))*2))*r
-   z-=3*hollow
-   return (x,y,z),mix(0,.92*hollow,.88*(1-hollow))
+   u,f=math.sin(a),math.cos(a);r=max(0,math.sin(math.pi*t))**.70
+   # Broad concave pinna with a tapered upper tip, not an oval rabbit ear.
+   # Keep its original base and height while broadening the lower bowl.
+   height=[0,23,28,29][stage];w=[0,11,12,13][stage]*r*(1.25-.62*t)
+   x=side*(14+12*t+w*u);y=72+height*t
+   hollow=max(0,min(1,(f-.22)*2.2))*max(0,min(1,(.74-abs(u))*3))*r
+   z=10-4*t+6*r*f-5.6*hollow
+   inner=max(0,min(1,2.1*hollow))
+   outer=.16*max(0,-f)*r
+   return (x,y,z),mix(.035*inner,.84*inner+outer,.93*(1-inner)-outer)
   surface(s,'cupped tall pinna '+str(side),ear,28,32,pinna,0)
  for side,arm,tip in [(-1,'left','left_tip'),(1,'right','right_tip')]:
   if resting:
@@ -107,29 +112,63 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
    def fold(t,a,outer):
     f,u=math.cos(a),math.sin(a);wave=max(0,math.sin(math.pi*t))**.72
     y=(62-48*t) if not outer else (56-40*t)
+    # The wrap is a thin bowed membrane with an actual fold lip and a
+    # narrow diagonal thumb seam. Do not inflate the wing like a capsule.
+    seam_u=.24+.22*math.sin(t*2.3) if outer else -.46+.17*math.sin(t*3.2)
+    seam=max(0,1-abs(u-seam_u)*8)*wave
+    camber=4.6*wave*(1-u*u)
     if outer:
-     x=side*(14-17*t+16*wave+8*wave*u);z=10+8*wave*f+10*t
+     x=side*(14-(19 if side<0 else 15)*t+15*wave+9.0*wave*u)
+     z=10+10*t+camber+(2.0 if side<0 else -.3)*wave+(3.2+.9*seam)*wave*f
     else:
-     x=side*(11+15*wave+5*wave*u);z=-6+16*wave*f+5*t
-    seam=max(0,1-abs(u-.26)*7)*wave if outer else max(0,1-abs(u+.42)*6)*wave
-    shine=(.95 if outer else .72)*max(0,f)*max(0,1-abs(t-.32)*2.2)
-    return (x,y,z),mix(.08*shine,.88*shine,.92-.65*shine-.65*seam)
+     x=side*(11+15*wave+6.2*wave*u)
+     z=-6+5*t+camber+(7.2+1.3*seam)*wave*f
+    edge=max(0,min(1,(abs(u)-.60)*2.8))
+    shine=(.86 if outer else .50)*max(0,f)*max(0,1-abs(t-.35)*2.1)
+    tone=max(0,min(1,(.14+shine)*(1-.88*edge)*(1-.78*seam)))
+    ink=.24*edge*edge+.13*seam
+    return (x,y,z),mix(.06*tone*(1-ink),.93*tone*(1-ink),.97*(1-tone)*(1-ink))
    surface(s,'wrapped proximal wing '+str(side),arm,36,36,lambda t,a:fold(t,a,False),0)
    surface(s,'diagonal folded wing tip '+str(side),tip,36,36,lambda t,a:fold(t,a,True),0)
   else:
    # Wing perimeter follows 949b upright fan: high wrist and outer fingers,
    # two scalloped lower membranes. Width 77 and 104 unchanged from native.
    span=104 if adult else 77
-   rows=[(12,32,59,-2),(24,29,70,-4),(36,18,85,-6),(48,31,98,-7),(58,13,91,-12),(70,28,101,-16),(83,16,90,-20),(95,30,85,-25),(span,62,78,-28)] if adult else [(12,33,59,-2),(22,28,74,-4),(32,18,78,-5),(42,30,91,-6),(52,15,86,-9),(62,29,92,-12),(71,39,79,-14),(77,62,74,-16)]
+   rows=[(12,32,59,-2),(24,30,72,-4),(36,20,87,-6),(54,31,101,-10),(65,14,96,-15),(77,33,92,-22),(89,17,85,-30),(98,32,74,-38),(span,30,30,-44)] if adult else [(12,33,59,-2),(22,28,75,-4),(32,19,85,-5),(42,30,91,-6),(52,16,86,-9),(62,29,92,-12),(71,25,79,-15),(span,42,42,-19)]
+   # Digit seams radiate from the true wrist to the sculpted low finger
+   # tips, rather than forming evenly spaced parallel stripes.
+   wrist=(span*.52,85 if adult else 81)
+   fingers=[rows[i] for i in (2,4,6,len(rows)-1)]
+   rays=[]
+   for px,py,_,_ in fingers:
+    dx=px-wrist[0];dy=py-wrist[1];length=math.hypot(dx,dy);rays.append((dx/length,dy/length,length))
    def wing(t,a):
-    x,lo,hi,zc=interpolate(rows,t);scale=1 if .04<t<.96 else max(0,min(t/.04,(1-t)/.04))
+    q=t*(len(rows)-1);j=min(len(rows)-2,int(q));f=q-j;e=f*f*(3-2*f)
+    p0,p1=rows[j],rows[j+1]
+    x=p0[0]+(p1[0]-p0[0])*f
+    lo,hi,zc=[p0[k]+(p1[k]-p0[k])*e for k in (1,2,3)]
+    scale=1 if .04<t<.96 else max(0,min(t/.04,(1-t)/.04))
     f,u=math.sin(a),math.cos(a);mid=(hi+lo)/2; y=mid+(hi-lo)*.5*u*scale
-    # Three real leading ridge channels ripple in the membrane thickness.
-    phase=t*3.9 + (1-u)*.47;rib=max(0,1-abs(math.sin(phase*math.pi))*2.8)
-    z=zc+(1.5+2.4*rib)*f*scale+4*scale*(1-u*u)
-    rim=max(0,(abs(u)-.65)*3.2);tone=max(0,min(1,1-.90*rim-.93*rib))
-    if adult:tone*=.78
-    return (side*x,y,z),mix(.02*tone,.94*tone,.96*(1-tone))
+    # Thin flexible patagium: curved diverging finger ribs fan away from
+    # the upraised wrist, framing each softly scalloped membrane bay.
+    # No parallel flat accordion slabs or inflated air-filled panels.
+    dx,dy=x-wrist[0],y-wrist[1]
+    distances=[];ribs=[]
+    for rx,ry,length in rays:
+     along=dx*rx+dy*ry
+     distance=abs(dx*ry-dy*rx)
+     gate=max(0,min(1,along/7,(length+5-along)/5))
+     distances.append(distance+(1-gate)*14)
+     ribs.append(math.exp(-(distance/(1.15 if adult else .9))**2)*gate)
+    rib=max(ribs);broad=max(0,min(1,min(distances)/9))
+    edge=max(0,min(1,(abs(u)-.58)*2.5))
+    thickness=(.85+1.65*rib)*(1-.48*edge)
+    billow=(2.6+1.2*t)*(1-u*u)*(1-.44*rib)
+    z=zc+scale*(thickness*f+billow)
+    panel=(.40+.38*broad) if adult else (.62+.29*broad)
+    tone=max(0,min(1,panel*(1-.88*edge)*(1-.85*rib)))
+    ink=.22*edge*edge+.13*rib
+    return (side*x,y,z),mix(.035*tone*(1-ink),.93*tone*(1-ink),.97*(1-tone)*(1-ink))
    surface(s,'continuous scalloped flight patagium '+str(side),arm,60,44,wing,0)
    # Genuine bony leading arm ridge rooted inside the body, no detached stick.
    def ridge(t,a):

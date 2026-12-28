@@ -337,6 +337,20 @@ fn kettlurk_arm_bearing(t: f32, arm: usize) -> ([usize;4], [f32;4]) {
 fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
     lo + (hi - lo) * crate::kettlurk_flow::loft_ring_t(vertex, n, sides)
 }
+
+// The real bat shoulder begins at the thorax and the long raised ridge
+// terminates at the thumb. A common span field keeps the thin membrane,
+// bony leading arm, and wrist thumb together through the native wingbeat.
+fn flying_bat_bearing(arm: usize, x: f32, joints: &[Joint]) -> ([usize; 4], [f32; 4]) {
+    let tip = if arm == LEFT { LEFT_TIP } else { RIGHT_TIP };
+    let shoulder_x = joints[arm].bind.translation.x.abs();
+    let wrist_x = joints[tip].bind.translation.x.abs();
+    let upper = (wrist_x - shoulder_x).max(0.001);
+    let span = x.abs();
+    let attached = smooth((span - shoulder_x) / (0.44 * upper));
+    let flex = smooth((span - wrist_x + 0.24 * upper) / (0.74 * upper));
+    ([BODY, arm, tip, 0], [1. - attached, attached * (1. - flex), attached * flex, 0.])
+}
 fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     let neutral = model.mesh;
     let bounds = species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
@@ -482,6 +496,9 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         let p = Vec3::from_array(point);
         let (bearing, blend) = if let Some((range,arm,sides,lo,hi))=cascade_arm_parts.iter().find(|(r,_,_,_,_)|r.contains(&vertex)) {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
+        } else if matches!(name, "deepulse" | "noctector") && matches!(owner, LEFT | RIGHT | LEFT_TIP | RIGHT_TIP) {
+            let arm = if matches!(owner, LEFT | LEFT_TIP) { LEFT } else { RIGHT };
+            flying_bat_bearing(arm, p.x, &joints)
         } else if let Some(range) = tail_streamers.iter().find(|r| r.contains(&vertex)) {
             let i = vertex - range.start;
             let rows = 1 + (range.len() - 2) / 24;
