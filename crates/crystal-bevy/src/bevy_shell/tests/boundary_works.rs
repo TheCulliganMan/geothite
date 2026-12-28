@@ -1021,31 +1021,18 @@ fn boundary_works_reverse_floats_and_old_foreman() -> Result<()> {
         "LADDER",
         "the actual return callback must leave the north ladder open; block={block}"
     );
-    let arrived = c.snapshot()?;
-    eprintln!(
-        "Boundary return: map={} tile={:?} facing={:?} text={:?} pending={} notice={:?} warp={:?}",
-        arrived.overworld.map_name, arrived.overworld.tile, arrived.overworld.facing,
-        arrived.ui.text.as_ref().map(|t| &t.label), c.has_pending_script_work(),
-        c.shell.field_notice, c.shell.visible_walk_warp_phase,
-    );
-    // The original immediate reverse remains mandatory. Report live native
-    // movement and blockers instead of masking the defect with a save/warp.
-    for _ in 0..12 {
-        let s = c.snapshot()?;
-        if s.overworld.map_name == CROSSING && (s.overworld.tile.x,s.overworld.tile.y)==(49,76) {
-            break;
-        }
-        press(&mut c, Up);
-        let after=c.snapshot()?;
-        eprintln!(
-            "Boundary reverse step: map={} tile={:?} facing={:?} text={:?} pending={} notice={:?} warp={:?} last_movement={:?}",
-            after.overworld.map_name, after.overworld.tile, after.overworld.facing,
-            after.ui.text.as_ref().map(|t| &t.label), c.has_pending_script_work(),
-            c.shell.field_notice, c.shell.visible_walk_warp_phase,
-            c.shell.shell.last_frame().map(|f| (&f.movement,f.input_mask,f.pressed_mask)),
-        );
-    }
-    at(&mut c,CROSSING,(49,76));
+    // This synthetic old-B1 checkpoint predates the mandatory cinematic:
+    // the first actual return correctly stages the worker's overview. Do
+    // not send directions while its real waitbutton owns the joypad.
+    const LANDING_INTRO: &str = "EVENT_MN_N2_LANDING_SEEN";
+    assert!(!event(&c, LANDING_INTRO));
+    page(&mut c, "MnN2LateLandingText");
+    at(&mut c, LANDING, (43, 4));
+    assert!(!event(&c, LANDING_INTRO), "receipt precedes the real text acknowledgement");
+    finish(&mut c);
+    assert!(event(&c, LANDING_INTRO));
+    assert!(event(&c, EVAC) && event(&c, WEST) && event(&c, EAST));
+    travel(&mut c, Up, CROSSING, (49, 76));
     for (x, top, bottom) in [(27, 44, 55), (71, 42, 57)] {
         walk(&mut c, &r, (x, bottom));
         walk(&mut c, &r, (x, top));
