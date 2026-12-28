@@ -8,7 +8,7 @@ use super::weather::{Region, Sky};
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
-        | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
+        | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
         | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
@@ -56,6 +56,10 @@ pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
         // within these bounds form single four-connected components (16,
         // 32, 48, 36, 36 cells). Their other channels touch external map
         // edges; never freeze the west/south flowing water of Route 6.
+        // Grand Rapids' authored mill basin is one sealed 280-cell WATER
+        // component with no map-edge connection or waterfall. The boardwalk
+        // and dry mill shore remain native; no other river is changed.
+        "MnGrandRapids" => (6..=41).contains(&tile.x) && (34..=43).contains(&tile.y),
         "MnR01C00R00" => (4..=7).contains(&tile.x) && (4..=7).contains(&tile.y),
         "MnR05C00R00" => (6..=13).contains(&tile.x) && (6..=11).contains(&tile.y),
         "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
@@ -115,6 +119,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         // Each mouth has verified raw WATER, a dry FLOOR neighbour and no
         // event/actor/warp overlap in the current installed map.
         "MnBrainerd" => &[(40,15),(56,21)],
+        "MnGrandRapids" => &[(19,36),(28,36)], // dry bank at (19,35), dock at (27,36)
         "MnBemidji" => &[(32,28),(30,42)],
         "MnMankato" => &[(36,8),(39,29)],
         "MnRochester" => &[(32,24)],
@@ -267,5 +272,21 @@ mod tests {
         assert_eq!(effective_permission(map,Phase::Frozen,TilePosition::new(35,23),80,80,permissions::WATER),permissions::WATER);
         assert_eq!(effective_permission("MnRainyRiverIcefields",Phase::Open,pos,80,80,permissions::ICE),permissions::WATER);
         assert_eq!(effective_permission("MnStillrootGrove",Phase::Open,pos,80,80,permissions::ICE),permissions::ICE);
+    }
+}
+#[cfg(test)]
+mod grand_rapids_basin_tests {
+    use super::*;
+    #[test]
+    fn enclosed_mill_basin_freezes_without_surrounding_land_or_new_holes() {
+        for p in [TilePosition::new(6,34),TilePosition::new(41,41),TilePosition::new(19,36),TilePosition::new(28,36)] {
+            assert!(seasonal_raw_at("MnGrandRapids",p,permissions::WATER));
+            assert!(!seasonal_raw_at("MnGrandRapids",p,permissions::FLOOR));
+        }
+        assert!(!seasonal_raw_at("MnGrandRapids",TilePosition::new(23,33),permissions::WATER));
+        assert!(!seasonal_raw_at("MnGrandRapids",TilePosition::new(42,42),permissions::WATER));
+        assert!(ice_hole("MnGrandRapids",TilePosition::new(19,36),48,48));
+        assert!(ice_hole("MnGrandRapids",TilePosition::new(28,36),48,48));
+        assert!(!ice_hole("MnGrandRapids",TilePosition::new(20,36),48,48));
     }
 }

@@ -584,6 +584,13 @@ impl<'a> Native<'a> {
         self.field.block(x,y)==Some(block)&&super::shiner_winter::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             && super::shiner_winter::paint(tile,glyph,self.light,[u,v])
     }
+    pub(super) fn draw_winona_retaining(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if self.field.map.map_name!="MnWinona"||self.field.tileset.tileset_id!="johto_glacier_rail"||self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("WALL")||!crystal_core::northstar::winter_scenery::winona_retaining(block,v.rem_euclid(4)as usize,u.rem_euclid(4)as usize,glyph.into()){return false;}
+        // Snow sits on native warm horizontal shelves; dark fissures and
+        // vertical rock remain exposed. Preserve the actual indexed shape.
+        tile.palette=self.light.illuminate([[239,249,252],[204,218,224],[157,137,112],[84,68,61]]);
+        true
+    }
     pub(super) fn draw_duluth_pontoon(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         if self.field.map.map_name!="MnDuluth" || self.field.tileset.tileset_id!="mn_duluth_expanded" || self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("FLOOR") || !crystal_core::northstar::harbor_props::pontoon_receipt(u,v,block,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into()) {return false;}
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};

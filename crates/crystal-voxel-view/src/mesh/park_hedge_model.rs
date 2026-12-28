@@ -93,7 +93,12 @@ pub(super) fn append(
                 .normalize()
                 .to_array(),
         );
-        mesh.colors.push(m.colors[i]);
+        let mut color=m.colors[i];
+        if winter && m.positions[i][1]>0.055 && m.normals[i][1]>0.20 {
+            let mix=(m.normals[i][1]*0.65+0.18).clamp(0.,0.83);
+            for k in 0..3 {color[k]=color[k]*(1.-mix)+[0.87,0.93,0.96][k]*mix;}
+        }
+        mesh.colors.push(color);
         mesh.uvs.push([0.; 2]);
     }
     mesh.indices.extend(m.indices.iter().map(|&i| start + i));

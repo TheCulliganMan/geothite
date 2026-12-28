@@ -88,7 +88,7 @@ fn sculpture(x: i32, y: i32) -> Option<Ink> {
 
 // The bridge already has a rail. Return it around both blocked banks
 // and the far shore without painting across the walkable ends of the deck.
-fn fence(x: i32, y: i32) -> Option<Ink> {
+fn fence(x: i32, y: i32, snow: bool) -> Option<Ink> {
     let edge = x.min(159 - x);
     let (along, across) = if y >= 80 && edge >= 8 {
         (x - 8, y - 88)
@@ -113,7 +113,7 @@ fn fence(x: i32, y: i32) -> Option<Ink> {
         (_, -1 | 3) => 1,
         _ => return None,
     };
-    Some([[76, 46, 48], [155, 86, 52], [222, 151, 82], [255, 222, 150]][wood])
+    Some(if snow {[ [61,55,58],[139,111,91],[180,164,146],[236,246,250] ][wood]} else {[[76,46,48],[155,86,52],[222,151,82],[255,222,150]][wood]})
 }
 pub(super) fn paint(
     source: &ResolvedRenderSource<'_>,
@@ -155,7 +155,7 @@ pub(super) fn paint(
                 let x = tx * 8 + u as i32;
                 let y = ty * 8 + v as i32;
                 let ink = if rail {
-                    fence(x, y)
+                    fence(x, y, snow)
                 } else {
                     if snow && y >= 39 { None } else { sculpture(x - 24, y) }
                 };

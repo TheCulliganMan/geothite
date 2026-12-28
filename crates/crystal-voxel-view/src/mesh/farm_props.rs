@@ -212,6 +212,21 @@ fn append_pontoons(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Vi
     }
 }
 
+fn append_winona_retaining(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
+    for (i,t) in cells.iter().enumerate(){let map=owner(frame,t);let p=local(frame,t);let s=&t.source;
+        if map!="MnWinona"||s.tileset_id.as_ref()!="johto_glacier_rail"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_core::northstar::winter_scenery::winona_retaining(s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index){continue;}
+        let winter=snow(frame,map,p);let base=mesh.footing_heights[i];let (w,e,n,d)=g.bounds(i%g.width,i/g.width);let u=g.tile_width.min(g.tile_height);
+        let rock=[0.62,0.43,0.28,1.];
+        // A retaining course has the same fixed walking datum and original
+        // blocked footprint, with real irregular joints and an exposed top.
+        for k in 0..3 {let h=base+k as f32*0.43*u;let inset=(2-k)as f32*0.022*u;
+            boxy(&mut mesh.solid,[w+inset,e-inset,h,h+0.40*u,n+inset,d-inset],tint(rock,0.79+((p.x+p.y+k)%5)as f32*0.075));
+        }
+        if winter {boxy(&mut mesh.solid,[w+0.025*u,e-0.025*u,base+1.26*u,base+1.34*u,n+0.035*u,d-0.035*u],SNOW);}
+        claimed[i]=true;mesh.authored_cells[i]=Some("northstar/winona-retaining-course");
+    }
+}
+
 pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     let by_map: HashMap<_,_> = cells.iter().enumerate().map(|(i,t)| ((owner(frame,t),local(frame,t)),i)).collect();
     for (origin,width,blocks,green) in [(IVec2::new(108,44),12,&RED[..],false),(IVec2::new(24,0),16,&GREEN[..],true)] {
@@ -252,6 +267,7 @@ pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cel
     append_shop(mesh,frame,cells,g,claimed,reserved,&by_map);
     append_watertower(mesh,frame,cells,g,claimed,reserved,&by_map);
     append_pontoons(mesh,frame,cells,g,claimed,reserved);
+    append_winona_retaining(mesh,frame,cells,g,claimed,reserved);
 }
 
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
