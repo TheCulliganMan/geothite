@@ -2,6 +2,20 @@
 //! Coordinates describe source art only; they never change the battle front.
 pub fn focus(stem: &str) -> Option<[usize; 4]> {
     let stem = stem.strip_prefix("battle-trainer:").unwrap_or(stem);
+    // ICE's latest comic art has deliberately fallen/asymmetric figures.
+    // Use their actual eyes, even when the face is low and off-centre.
+    let comic_ice = match stem {
+        "mn_portrait_ice_agent" => Some([4, 5, 28, 28]),
+        "mn_portrait_ice_operative" => Some([3, 14, 28, 28]),
+        "mn_portrait_ice_enforcer" => Some([3, 9, 28, 28]),
+        "mn_ice_dax" => Some([2, 0, 28, 28]),
+        "mn_ice_tova" => Some([5, 0, 28, 28]),
+        "mn_ice_bell" => Some([3, 12, 28, 28]),
+        _ => None,
+    };
+    if comic_ice.is_some() {
+        return comic_ice;
+    }
     let x: usize = match stem {
         "mn_cabin_ryan" => 25,
         "mn_city_cyclist_f" | "mn_city_cyclist_m" => 27,
@@ -9,9 +23,6 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_elite_flint" => 28,
         "mn_elite_halden" => 24,
         "mn_elite_veil" => 25,
-        "mn_ice_bell" => 26,
-        "mn_ice_dax" => 32,
-        "mn_ice_tova" => 28,
         "mn_leader_avrin" => 27,
         "mn_leader_brannic" => 29,
         "mn_leader_norek" => 28,
@@ -34,9 +45,6 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_portrait_gentleman" => 22,
         "mn_portrait_guitarist" => 27,
         "mn_portrait_hiker" => 23,
-        "mn_portrait_ice_agent" => 33,
-        "mn_portrait_ice_enforcer" => 30,
-        "mn_portrait_ice_operative" => 32,
         "mn_portrait_juggler" => 28,
         "mn_portrait_lass" => 24,
         "mn_portrait_lode" => 25,

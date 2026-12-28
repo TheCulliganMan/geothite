@@ -3,9 +3,9 @@ from pathlib import Path
 from collections import deque, Counter
 import json, math, sys, hashlib
 
-ROOT=Path(__file__).resolve().parents[4]
-ART=Path(__file__).resolve().parent
-OUT=ROOT/'target/ice-battle-v3-review'
+ROOT=Path(r'D:\Geothite-20261211\1228-ice-battle-v3')
+ART=Path(r'C:\Users\rrcul\northstar-art-review-20261228')
+OUT=ROOT/'target/ice-slip-v4-review'
 OUT.mkdir(parents=True,exist_ok=True)
 S=Image.open(ART/'team-ice-concept.png').convert('RGB')
 assert S.size==(1536,1024), S.size
@@ -65,45 +65,48 @@ def reduced(img,height,width,colors=21):
 INK='#201d24'; BROW='#392a29'; SKIN='#c69571'; LIGHT='#f5d8ad'
 EYE='#fff0d2'; RED='#c83e30'; REDL='#f88b66'; WHITE='#e5e4d6'; DARK='#35343c'; GOLD='#d0ac63'
 def retouch(id,im):
-    # Five native pixel rows at the edge of the tiny capture orb are hand
-    # clustered so adaptive quantization cannot erase its red/white identity.
+    # Explicit cartoon expressions, not generic cool or threatening eyes.
     d=ImageDraw.Draw(im)
-    def p(x,y,color): d.point((x,y),fill=color)
-    def points(coords,color):
-        for x,y in coords:p(x,y,color)
+    def p(x,y,c): d.point((x,y),fill=c)
+    def eye(x,y):
+        for dy,row in enumerate(('www','www','www')):
+            for dx,ch in enumerate(row): p(x+dx-1,y+dy-1,INK if ch=='i' else EYE)
+        p(x+1,y,INK)
+    def mouth(x,y):
+        for dy,row in enumerate(('iiii','irri','iwwi','iiii')):
+            for dx,ch in enumerate(row): p(x+dx-1,y+dy-1,{'i':INK,'r':'#a84b42','w':'#e18a70'}[ch])
     def ball(cx,cy):
         for dy,row in enumerate(('..iii..','.irrri.','irllrri','iiibiii','iwwbwwi','.iwwwi.','..iii..')):
             for dx,ch in enumerate(row):
                 if ch in 'irwlb':p(cx+dx-3,cy+dy-3,{'i':INK,'r':RED,'l':REDL,'w':WHITE,'b':EYE}[ch])
-    if id=='mn_portrait_ice_agent':
-        ball(22,21)
-        points([(31,12),(34,12)],BROW);points([(31,13),(34,13)],EYE); points([(32,13),(35,13)],INK)
-        points([(30,14),(33,14),(36,14)],SKIN)
-        points([(29,8),(30,8),(31,8)],DARK)
-        points([(29,22),(30,21),(30,23),(31,22)],GOLD)
-    elif id=='mn_portrait_ice_operative':
-        points([(30,5),(31,4),(32,4)],LIGHT)
-        points([(30,6),(31,5)],BROW);p(31,6,EYE);p(32,6,INK);p(30,7,SKIN)
-        points([(28,13),(29,12),(29,14),(30,13)],GOLD)
-    elif id=='mn_portrait_ice_enforcer':
-        points([(29,3),(30,3)],LIGHT);points([(30,4),(31,4)],BROW)
-        p(30,5,EYE);p(31,5,INK);p(31,6,SKIN);points([(29,7),(30,7)],BROW)
-        points([(28,16),(29,15),(29,17),(30,16)],GOLD)
-    elif id=='mn_ice_dax':
-        ball(22,7)
-        points([(30,4),(33,4)],BROW);points([(30,5),(33,5)],EYE);points([(31,5),(34,5)],INK)
-        points([(29,6),(32,6),(35,6)],SKIN)
-        points([(30,15),(31,14),(31,16),(32,15)],GOLD)
-    elif id=='mn_ice_tova':
-        # Hand-drafted anime face asymmetry and a continuous radio antenna.
-        points([(26,6),(29,6)],BROW);points([(26,7),(29,7)],EYE);points([(27,7),(30,7)],INK)
-        p(27,9,SKIN);p(29,10,BROW);points([(25,8),(28,9)],LIGHT)
-        for y in range(5,11):p(18 if y<8 else 19,y,INK)
-        p(19,11,DARK);p(20,11,GOLD);p(20,12,DARK)
-        points([(29,16),(30,15),(30,17),(31,16)],GOLD)
-    elif id=='mn_ice_bell':
-        points([(25,5),(26,5),(27,5)],BROW);p(26,6,EYE);p(27,6,INK);p(27,7,SKIN);p(26,8,BROW)
-        points([(26,13),(27,12),(27,14),(28,13)],GOLD)
+    specs={
+      'mn_portrait_ice_agent':((17,19),(20,18),None),
+      'mn_portrait_ice_operative':((15,28),(19,28),(17,31)),
+      'mn_portrait_ice_enforcer':((15,23),(19,22),(17,27)),
+      'mn_ice_dax':((15,11),(18,10),(16,14)),
+      'mn_ice_tova':((17,12),(20,12),(19,15)),
+      'mn_ice_bell':((14,26),(19,25),(18,29))}
+    e1,e2,m=specs[id];eye(*e1);eye(*e2)
+    if m:mouth(*m)
+    if id=='mn_ice_dax':ball(8,39)
+    # Existing comic surprise/droplet accents are intentional detached ink.
+    # Make them legible at 1x without creating new floating flecks. Components
+    # above the head which are not the radio/ball get an icy light/dark finish.
+    pts={(x,y) for y in range(56) for x in range(56) if im.getpixel((x,y))[3]}
+    comps=[]
+    while pts:
+        q=[pts.pop()];comp=set(q)
+        while q:
+            x,y=q.pop(); near={(x+dx,y+dy) for dx in [-1,0,1] for dy in [-1,0,1]}&pts
+            pts-=near;q.extend(near);comp|=near
+        comps.append(comp)
+    comps.sort(key=len,reverse=True)
+    x1,y1=min(x for x,y in comps[0]),min(y for x,y in comps[0])
+    for comp in comps[1:]:
+        # Tiny clusters are deliberate panic markers, not the dropped props.
+        if len(comp)<=12:
+            # dark border plus pale center depending on position, readable at 1x.
+            for x,y in comp:p(x,y,'#9bc9d8' if (x+y)%3 else INK)
     return im
 
 def encode(id,img):
@@ -130,7 +133,7 @@ for id,rel,col,row,height,width in roles:
     original=json.loads((ROOT/rel).read_text()); assert original['id']==id,(id,original['id'])
     before.append(decode(original))
     box=(col*512,row*512,(col+1)*512,(row+1)*512)
-    draft=retouch(id,reduced(cutout(S.crop(box)),height,width))
+    draft=retouch(id,reduced(cutout(S.crop(box)),52,52,colors=21))
     after.append(draft)
     output=encode(id,draft)
     (OUT/(id+'.json')).write_text(json.dumps(output,indent=2)+'\n')
