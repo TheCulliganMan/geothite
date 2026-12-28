@@ -39,6 +39,7 @@ mod regional_trails;
 mod regional_meadows;
 mod regional_canopies;
 mod regional_grass;
+mod regional_crop;
 mod regional_gravel;
 mod bridge_approaches;
 mod stair_landings;
@@ -56,6 +57,8 @@ pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&s
 pub(super) fn regional_gravel_native_proof(map:&str,env:&str,x:i32,y:i32)->[u8;64]{regional_gravel::proof(map,env,x,y)}
 #[cfg(test)]
 pub(super) fn regional_private_grass_glyph_proof(bank:&str,g:u8)->bool{regional_grass::proof_private_glyph(bank,g)}
+#[cfg(test)]
+pub(super) fn regional_crop_native_proof(map:&str,g:u8,x:i32,y:i32,time:&str)->Option<([u8;64],Palette)>{regional_crop::proof(map,g,x,y,time)}
 #[cfg(test)]
 pub(super) fn regional_grass_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<([u8;64],[[u8;3];3])>{regional_grass::proof(map,env,x,y,time)}
 #[cfg(test)]
@@ -375,6 +378,7 @@ pub(super) struct Sheet<'a> {
     regional_meadows: Option<regional_meadows::Art<'a>>,
     regional_canopies: Option<regional_canopies::Art<'a>>,
     regional_grass: Option<regional_grass::Art<'a>>,
+    regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
@@ -406,6 +410,7 @@ impl<'a> Sheet<'a> {
             regional_meadows: None,
             regional_canopies: None,
             regional_grass: None,
+            regional_crop: None,
             regional_gravel: None,
             bridge_approaches: None,
             regional_flowers: None,
@@ -492,6 +497,7 @@ pub(super) fn sheet<'a>(
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);
     classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, tiles, ground);
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
+    classic.regional_crop = regional_crop::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
@@ -833,6 +839,11 @@ impl Sheet<'_> {
             && south.winter_crop(position,block,glyph,native.palette,frame)
         {
             return Some(Paint { slot, fill: Fill::Tile });
+        }
+        // Standing crop art is clear-season only and exact to the two native
+        // harvest donors; preserve both source holes and collision.
+        if !animated && self.regional_crop.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)) {
+            return Some(Paint {slot,fill:Fill::Tile});
         }
         let stair = !animated
             && self
