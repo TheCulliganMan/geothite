@@ -1377,16 +1377,32 @@ impl EncounterTerrain {
         let fishing_horizon = scene.fishing_composition_support.and_then(|_| {
             fishing_upper_body_horizon(scene.anchors, layout.hit_anchors, bodies)
         });
-        for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
-            let (point,min_height)=composition_sight_point(layout.hit_anchors,fraction,
-                scene.fishing_composition_support.map(|support|support[i]), fishing_horizon);
-            let static_blocker=scene.static_blockers.blocker(layout.camera.translation,point,min_height);
-            let object_blocker=scene.objects_block(layout.camera.translation,point,f32::NEG_INFINITY);
-            if static_blocker.is_some() || object_blocker {
-                if scene.fishing_composition_support.is_some() {
-                    trace(format_args!("composition sight rejection: point={point:?} support={:?} rod_upper_horizon={fishing_horizon:?} static={static_blocker:?} object={object_blocker} eye={:?}",
-                        scene.fishing_composition_support.map(|support|support[i]),layout.camera.translation));
+        let composition_visible=|horizon| {
+            for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
+                let (point,min_height)=composition_sight_point(layout.hit_anchors,fraction,
+                    scene.fishing_composition_support.map(|support|support[i]),horizon);
+                let static_blocker=scene.static_blockers.blocker(layout.camera.translation,point,min_height);
+                let object_blocker=scene.objects_block(layout.camera.translation,point,f32::NEG_INFINITY);
+                if static_blocker.is_some() || object_blocker {
+                    if scene.fishing_composition_support.is_some() {
+                        trace(format_args!("composition sight rejection: point={point:?} support={:?} rod_upper_horizon={horizon:?} static={static_blocker:?} object={object_blocker} eye={:?}",
+                            scene.fishing_composition_support.map(|support|support[i]),layout.camera.translation));
+                    }
+                    return false;
                 }
+            }
+            true
+        };
+        if !composition_visible(fishing_horizon) {
+            // A low reed between actual bank and water is not a visual divider
+            // if the shared sight horizon at the *real raised actor's neutral
+            // silhouette* is clear. No arbitrary scenery-based camera lift:
+            // all three columns still test every opaque static/object blocker,
+            // and both battlers must independently pass every body sight ray.
+            let higher=fishing_horizon.and_then(|horizon|
+                fishing_neutral_top_horizon(scene.anchors,bodies,layout.body_poses)
+                    .filter(|top| *top>horizon));
+            if !higher.is_some_and(|top| composition_visible(Some(top))) {
                 self.reason = Some("foreground scenery divides the battle composition");
                 return false;
             }
@@ -2191,6 +2207,21 @@ fn fishing_upper_body_horizon(feet:[Vec3;2],hits:[Vec3;2],bodies:[Option<BattleB
     let body=bodies[raised]?;
     let horizon=hits[raised].y+body.reference_height*body.scale.y*0.25;
     (horizon.is_finite()&&horizon>feet[raised].y).then_some(horizon)
+}
+
+// The upper witness comes from the actual transformed neutral geometry, not
+// the deliberately oversized source-animation bank or a guessed prop height.
+fn fishing_neutral_top_horizon(
+    feet:[Vec3;2], bodies:[Option<BattleBody>;2], poses:[Option<Transform>;2],
+)->Option<f32> {
+    let delta=feet[0].y-feet[1].y;
+    if !delta.is_finite()||delta.abs()<0.5 {return None;}
+    let raised=usize::from(delta<0.);
+    let mut body=bodies[raised]?;
+    body.visual_bounds=None;
+    let top=body.corners(poses[raised]?).into_iter()
+        .map(|p| p.y).fold(f32::NEG_INFINITY,f32::max);
+    (top.is_finite()&&top>feet[raised].y).then_some(top)
 }
 
 fn fishing_composition_support(cache:&TerrainRevisionCache,root:Transform,anchors:[Vec3;2])
@@ -4276,6 +4307,41 @@ mod tests {
         assert!(fishing_upper_body_horizon(feet,hits,[None,bodies[1]]).is_none());
         let nonrod=composition_sight_point(hits,0.5,None,Some(horizon));
         assert_eq!(nonrod,composition_sight_point(hits,0.5,None,None),"non-rod proof unchanged");
+    }
+
+    #[test]
+    fn exact_real_rod_tall_reed_horizon_is_capped_by_the_raised_neutral_model() {
+        // 6655212 actual MnLeechLake (31,22)->(32,22), Kindlit/Clinklaw.
+        let feet=[Vec3::new(-2.,0.92796606,0.),Vec3::new(2.,-0.92796606,0.)];
+        let mut kindlit=BattleBody::modeled("KINDLIT",Vec3::new(-0.35399494,0.,-0.49675414),Vec3::new(0.35399494,1.,0.49675414),1.);
+        kindlit.scale=Vec3::splat(0.87503);
+        // The oversized complete card envelope must never set the horizon.
+        kindlit.visual_bounds=Some((Vec3::splat(-1.982),Vec3::splat(4.072381)));
+        let mut clinklaw=BattleBody::modeled("CLINKLAW",Vec3::new(-0.7882597,0.,-0.994382),Vec3::new(0.7882597,1.,0.994382),1.);
+        clinklaw.scale=Vec3::splat(0.53848);
+        let bodies=[Some(kindlit),Some(clinklaw)];
+        let poses=[Some(Transform::from_translation(feet[0]).with_scale(kindlit.scale)),
+            Some(Transform::from_translation(feet[1]).with_scale(clinklaw.scale))];
+        let hits=[feet[0]+Vec3::Y*kindlit.scale.y*0.5,feet[1]+Vec3::Y*clinklaw.scale.y*0.5];
+        let support=[0.92796606,0.19222164,0.19222164];
+        let torso=fishing_upper_body_horizon(feet,hits,bodies).unwrap();
+        let top=fishing_neutral_top_horizon(feet,bodies,poses).unwrap();
+        assert!((top-1.802996).abs()<1e-5);
+        assert!(top>torso);
+        let eye=Vec3::new(-0.38967282,17.437363,4.04607);
+        let actual=Bounds{min:Vec3::new(0.033795,0.7911506,-1.0662637),max:Vec3::new(1.0188771,1.7192974,0.1223402)};
+        let blocker=StaticBlockers::new(vec![actual]);
+        let blocked=composition_sight_point(hits,0.75,Some(support[2]),Some(torso));
+        assert!(blocker.blocker(eye,blocked.0,blocked.1).is_some());
+        for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
+            let (point,min)=composition_sight_point(hits,fraction,Some(support[i]),Some(top));
+            assert_eq!(min,f32::NEG_INFINITY);
+            assert!(blocker.blocker(eye,point,min).is_none());
+            // A genuine obstruction at any higher witness is still rejected.
+            let wall_at=eye.lerp(point,0.3);
+            let wall=Bounds{min:wall_at-Vec3::splat(0.5),max:wall_at+Vec3::splat(0.5)};
+            assert!(StaticBlockers::new(vec![wall]).blocker(eye,point,min).is_some());
+        }
     }
 
     #[test]

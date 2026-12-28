@@ -61,6 +61,45 @@ pub(super) fn triangle_grass_coverage(mesh: &Mesh) -> Option<std::sync::Arc<[Aab
     triangle_coverage_inner(mesh, 2)
 }
 
+// Sight needs a conservative cover of actual opaque surfaces, not a solid
+// box around the air between reed clusters or above a sloping shoreline.
+// Fine evidence has a separate finite budget; exhaustion retains the original
+// coarse cover, never an incomplete collection of sight blockers.
+type SightBuckets = std::collections::BTreeMap<(i32, i32, i32), (Vec3, Vec3)>;
+const SIGHT_BUCKET_LIMIT: usize = 16_384;
+fn add_precise_sight(
+    buckets: &mut Option<SightBuckets>,
+    points: [Vec3; 3],
+    depth: u8,
+) {
+    if buckets.is_none() { return; }
+    let min = points[0].min(points[1]).min(points[2]);
+    let max = points[0].max(points[1]).max(points[2]);
+    let span = max - min;
+    // Bisect sloped triangles. Four source units are a quarter tile. The
+    // subtriangles cover the exact original face, without altering its mesh.
+    if depth < 6 && span.y > 2. && span.x.max(span.z) > 4. {
+        let [a, b, c] = points;
+        let edges = [(a, b, c), (b, c, a), (c, a, b)];
+        let (a, b, c) = edges.into_iter().max_by(|l, r|
+            l.0.distance_squared(l.1).total_cmp(&r.0.distance_squared(r.1))).unwrap();
+        let mid = a * 0.5 + b * 0.5;
+        add_precise_sight(buckets, [a, mid, c], depth + 1);
+        add_precise_sight(buckets, [mid, b, c], depth + 1);
+        return;
+    }
+    let center = (min * 0.5 + max * 0.5) / 4.;
+    let key = (center.x.floor() as i32, center.y.floor() as i32, center.z.floor() as i32);
+    let map = buckets.as_mut().unwrap();
+    let epsilon = Vec3::splat((min.abs().max(max.abs()).max_element() * f32::EPSILON * 8.).max(0.00001));
+    let min=min-epsilon; let max=max+epsilon;
+    map.entry(key).and_modify(|bounds| {
+        bounds.0 = bounds.0.min(min);
+        bounds.1 = bounds.1.max(max);
+    }).or_insert((min, max));
+    if map.len() > SIGHT_BUCKET_LIMIT { *buckets = None; }
+}
+
 fn triangle_coverage_inner(mesh: &Mesh, kind: u8) -> Option<std::sync::Arc<[Aabb]>> {
     let sight = kind != 0;
     use bevy::mesh::VertexAttributeValues;
@@ -84,6 +123,8 @@ fn triangle_coverage_inner(mesh: &Mesh, kind: u8) -> Option<std::sync::Arc<[Aabb
     // One core tile per bucket. A long triangle retains its whole bound,
     // rather than pretending its center proves all of its source acreage.
     let mut buckets = BTreeMap::<(i32, i32, i32), (Vec3, Vec3)>::new();
+    let mut precise_sight = Some(SightBuckets::new());
+    let mut coarse_overflow = false;
     let mut indices = indices.iter();
     while let Some(a) = indices.next() {
         let triangle = [a, indices.next()?, indices.next()?];
@@ -94,13 +135,18 @@ fn triangle_coverage_inner(mesh: &Mesh, kind: u8) -> Option<std::sync::Arc<[Aabb
                 .iter()
                 .all(|index| uvs.get(*index).is_some_and(|uv| uv[0] == 84000.0))
         });
-        if (kind == 1 && grass) || (kind == 2 && !grass) {
+        if ((kind == 1 || kind == 3) && grass) || (kind == 2 && !grass) {
             continue;
         }
         let points = triangle.map(|index| positions.get(index).map(|p| Vec3::from_array(*p)));
         let points = [points[0]?, points[1]?, points[2]?];
         if points.iter().any(|p| !p.is_finite()) {
             return None;
+        }
+        if kind == 1 { add_precise_sight(&mut precise_sight, points, 0); }
+        if coarse_overflow {
+            if precise_sight.is_none() { return None; }
+            continue;
         }
         let min = points[0].min(points[1]).min(points[2]);
         let max = points[0].max(points[1]).max(points[2]);
@@ -126,8 +172,14 @@ fn triangle_coverage_inner(mesh: &Mesh, kind: u8) -> Option<std::sync::Arc<[Aabb
             })
             .or_insert((min, max));
         if buckets.len() > 4096 {
-            return None;
+            if kind != 1 || precise_sight.is_none() { return None; }
+            coarse_overflow = true;
+            buckets.clear();
         }
+    }
+    if kind == 1 {
+        if let Some(precise) = precise_sight { buckets = precise; }
+        else if coarse_overflow { return None; }
     }
     Some(
         buckets
@@ -168,6 +220,7 @@ fn triangle_coverages(mesh: &Mesh) -> [Option<std::sync::Arc<[Aabb]>>; 3] {
     };
     let mut buckets: [Option<BTreeMap<(i32, i32, i32), (Vec3, Vec3)>>; 3] =
         std::array::from_fn(|_| Some(BTreeMap::new()));
+    let mut precise_sight = Some(SightBuckets::new());
     let mut indices = indices.iter();
     while let Some(a) = indices.next() {
         let (Some(b), Some(c)) = (indices.next(), indices.next()) else {
@@ -180,7 +233,8 @@ fn triangle_coverages(mesh: &Mesh) -> [Option<std::sync::Arc<[Aabb]>>; 3] {
                 .all(|&index| uvs.get(index).is_some_and(|uv| uv[0] == 84000.0))
         });
         let fine_domain = if grass { 2 } else { 1 };
-        if buckets[0].is_none() && buckets[fine_domain].is_none() {
+        if buckets[0].is_none() && buckets[fine_domain].is_none()
+            && (grass || precise_sight.is_none()) {
             continue;
         }
         let points = triangle.map(|index| positions.get(index).map(|p| Vec3::from_array(*p)));
@@ -191,9 +245,11 @@ fn triangle_coverages(mesh: &Mesh) -> [Option<std::sync::Arc<[Aabb]>>; 3] {
             _ => {
                 buckets[0] = None;
                 buckets[fine_domain] = None;
+                if !grass { precise_sight = None; }
                 continue;
             }
         };
+        if !grass { add_precise_sight(&mut precise_sight, points, 0); }
         let min = points[0].min(points[1]).min(points[2]);
         let max = points[0].max(points[1]).max(points[2]);
         for domain in [0, fine_domain] {
@@ -227,6 +283,7 @@ fn triangle_coverages(mesh: &Mesh) -> [Option<std::sync::Arc<[Aabb]>>; 3] {
             }
         }
     }
+    if precise_sight.is_some() { buckets[1] = precise_sight; }
     buckets.map(|bucket| {
         bucket.map(|bucket| {
             bucket
@@ -1399,11 +1456,48 @@ mod tests {
         let mesh = data.into_compact_mesh();
         assert_eq!(triangle_coverage(&mesh).unwrap().len(), 1);
         let sight = triangle_sight_coverage(&mesh).unwrap();
-        assert_eq!(sight.len(), 2);
-        let bank = sight.iter().find(|bounds| bounds.center.x < 16.).unwrap();
-        assert_eq!(bank.center.y + bank.half_extents.y, 4.);
-        let wall = sight.iter().find(|bounds| bounds.center.x > 16.).unwrap();
-        assert_eq!(wall.center.y + wall.half_extents.y, 40.);
+        assert!(sight.len() >= 2);
+        let bank_top = sight.iter().filter(|bounds| bounds.center.x < 16.)
+            .map(|bounds| bounds.center.y + bounds.half_extents.y).fold(f32::NEG_INFINITY,f32::max);
+        assert!((bank_top-4.).abs()<0.001);
+        let wall_top = sight.iter().filter(|bounds| bounds.center.x > 16.)
+            .map(|bounds| bounds.center.y + bounds.half_extents.y).fold(f32::NEG_INFINITY,f32::max);
+        assert!((wall_top-40.).abs()<0.001);
+    }
+
+    #[test]
+    fn precise_shore_sight_keeps_sloped_faces_and_reed_stems_not_the_air_between() {
+        let mut data = SurfaceMeshData::default();
+        let bank = [Vec3::new(0., 16., 0.), Vec3::new(32., -8., 0.), Vec3::new(32., -8., 16.)];
+        append_triangle(&mut data, bank.map(|v| v.to_array()), false);
+        let reeds = [
+            [[0.5, 16., 0.5], [1.5, 28., 0.5], [2.5,16.,0.5]],
+            [[13.5,16.,13.5], [14.5,28.,13.5], [15.5,16.,13.5]],
+        ];
+        for reed in reeds { append_triangle(&mut data, reed, false); }
+        let mesh = data.into_compact_mesh();
+        let sight = triangle_sight_coverage(&mesh).unwrap();
+        let contains = |p: Vec3| sight.iter().any(|b| {
+            let center=Vec3::from(b.center);
+            let extents=Vec3::from(b.half_extents)+Vec3::splat(0.0001);
+            (p-center).abs().cmple(extents).all()
+        });
+        for i in 0..=32 { for j in 0..=32-i {
+            let a=i as f32/32.; let b=j as f32/32.;
+            assert!(contains(bank[0]*(1.-a-b)+bank[1]*a+bank[2]*b),
+                "all original bank surface points remain covered");
+        }}
+        for reed in reeds {
+            let [a,b,c]=reed.map(Vec3::from_array);
+            assert!(contains((a+b+c)/3.));
+        }
+        assert!(!contains(Vec3::new(8.,24.,8.)), "reed boxes cannot make the open air solid");
+        assert!(!contains(Vec3::new(28.,14.,4.)), "sloping bank must not fill the air above its waterward end");
+        let legacy = triangle_coverage_inner(&mesh, 3).unwrap();
+        assert!(legacy.iter().any(|b| {
+            let p=Vec3::new(8.,24.,8.);
+            (p-Vec3::from(b.center)).abs().cmple(Vec3::from(b.half_extents)).all()
+        }), "original coarse reed coverage falsely encloses the gap");
     }
 
     #[test]
@@ -1428,11 +1522,9 @@ mod tests {
             2,
             "grass remains in authentic geometry and shadow coverage"
         );
-        assert_eq!(
-            sight.len(),
-            1,
-            "only the shader's body aperture avoids a sight blocker"
-        );
+        assert!(!sight.is_empty());
+        assert!(sight.iter().all(|b| b.center.x+b.half_extents.x <= 20.001),
+            "only the shader's body aperture avoids a sight blocker");
         let grass = triangle_grass_coverage(&mesh).unwrap();
         assert_eq!(
             grass.len(),
