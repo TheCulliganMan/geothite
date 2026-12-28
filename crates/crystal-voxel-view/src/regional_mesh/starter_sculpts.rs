@@ -1875,7 +1875,8 @@ mod tests {
     fn kindlit_authored_pelt_mask_and_snowshoe_parts_are_not_detached_spot_primitives() {
         let parts: Vec<_> = ART.parts.iter().filter(|p| p.species == "kindlit").collect();
         let pelt = parts.iter().find(|p| p.name == "sculpted lynx pelt").unwrap();
-        assert!(pelt.pigments.iter().filter(|w| w[2] > 0.6).count() > 40);
+        assert!(pelt.pigments.iter().filter(|w| w[2] > 0.9).count() * 100 / pelt.pigments.len() >= 18,
+            "pelt ash bands must have real dark interior, not smeared mixed vertices");
         let skull = parts.iter().find(|p| p.name == "continuous masked lynx skull").unwrap();
         assert_eq!(skull.joint, "head");
         assert!(skull.pigments.iter().filter(|w| w[0] > 0.7).count() > 150);
