@@ -2,7 +2,7 @@
 use crate::foliage::{GroveFamily, Tree};
 use crystal_core::northstar::lake_groves::{self, Crown};
 use crystal_render_api::VisualTileSource;
-fn family(crown: Crown, snow: bool) -> (GroveFamily, f32) {
+pub(super) fn family(crown: Crown, snow: bool) -> (GroveFamily, f32) {
     let (clear, scale) = match crown {
         Crown::Birch => (Tree::Birch, 0.84),
         Crown::Maple => (Tree::Maple, 0.86),

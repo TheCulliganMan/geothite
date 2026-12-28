@@ -1781,6 +1781,19 @@ pub(super) fn append_tree_with_groves(
                 ],
             ) >= 0.5);
     floor(mesh, cells, shapes, g, rect, sample, claimed);
+    // The Falls civic 81 private forest is projected to one historical
+    // forest05 4x4 plot. Its actual classic view has four distinct short
+    // trees. Reuse the already claimed native ground exactly once.
+    let coordinates=[map_origin[0]+p.column as i32,map_origin[1]+p.row as i32];
+    if kind==Asset::GroveTree
+        && let Some(recipes)=super::falls_native_canopies::split(map,coordinates,cells,g,p,winter_tree)
+    {
+        if let Some(groves)=groves {groves.extend(recipes);} else {for recipe in recipes {recipe.append(mesh);}}
+        let label=if winter_tree {crate::foliage::GroveFamily::WinterPine.label()}
+            else {crate::foliage::GroveFamily::from_drawing("forest",4,4).label()};
+        mark_authored_rect(mesh,g,rect,label);
+        return true;
+    }
     if park_tree {
         let coordinates = [map_origin[0] + p.column as i32, map_origin[1] + p.row as i32];
         let family = crate::foliage::GroveFamily::ParkBroadleaf;
@@ -1942,6 +1955,8 @@ pub(super) fn append_tree_with_groves(
                 .or_else(||super::mankato_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree))
                 .or_else(||super::metro_south_canopies::screen(map,coordinates,
+                    &cells[p.row*g.width+p.column].source,p.height,winter_tree))
+                .or_else(||super::shore_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree))
                 .or_else(||super::boundary_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree))
@@ -5987,6 +6002,46 @@ mod tests {
             .is_none(),
             "partial tree drawings must not acquire a shared grove claim"
         );
+    }
+
+    #[test]
+    fn falls_actual_imported_civic_forest_keeps_full_ground_and_four_seasonal_roots(){
+        let lawn=[96,97,96,96,97,96,97,97,96,97,97,97,98,97,97,96];
+        let sources=(0..4).flat_map(|y|(0..8).map(move|x|{
+            let mut s=super::super::tests::source_with_tile(if x<4{5}else{0x80},
+                (x%4)as u8,y as u8,
+                if x<4{0x0c+y*0x10+x}else{lawn[(y*4+x-4)as usize]});
+            s.tileset_id=if x<4{"forest"}else{"mn_international_falls"}.into();
+            s
+        })).collect();
+        let frame=super::super::tests::frame(8,4,sources);
+        let g=GridGeometry{width:8,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let cells:Vec<_>=frame.tiles.iter().collect();
+        let shapes:Vec<_>=cells.iter().map(|t|shape_for_source(&t.source)).collect();
+        let p=TreePlacement{column:0,row:0,width:4,height:4,ground_tile_index:5,ground_metatile_id:None,
+            base_height:0.,rounded:true,outline_mask:true,remove_all_ground:false,card_thickness:0.};
+        let render=|winter|{
+            let mut mesh=TerrainMeshData{footing_heights:vec![0.;32],authored_cells:vec![None;32],
+                snow_ground:Some(winter),..Default::default()};
+            let mut claimed=vec![false;32];let mut recipes=vec![];
+            assert!(append_tree_with_groves(&mut mesh,&cells,&shapes,&g,"MnInternationalFalls",p,
+                &mut claimed,[0,0],Some(&mut recipes)));
+            assert_eq!(recipes.len(),4);
+            assert_eq!(mesh.textured.quad_count(),16);
+            assert_eq!(mesh.footing_heights,vec![0.;32]);
+            assert_eq!(claimed,(0..32).map(|i|i%8<4).collect::<Vec<_>>());
+            (mesh,recipes)
+        };
+        let (clear,a)=render(false);
+        let (snow,b)=render(true);
+        assert_eq!(clear.textured,snow.textured);
+        for i in 0..4{
+            assert_eq!(a[i].bounds,b[i].bounds);
+            assert_eq!(a[i].coordinates,b[i].coordinates);
+            assert_eq!(a[i].tile_height,b[i].tile_height);
+            assert!(matches!((a[i].family,b[i].family),(crate::foliage::GroveFamily::Minnesota{tree:a,..},
+                crate::foliage::GroveFamily::Minnesota{tree:b,..})if a.winter_form()==b));
+        }
     }
 
     #[test]

@@ -207,6 +207,7 @@ mod shore_native_canopies;
 mod moorhead_native_canopies;
 mod boundary_native_canopies;
 mod lake_native_canopies;
+mod falls_native_canopies;
 mod winona_native_canopies;
 #[path = "mesh/outdoor_mountains.rs"]
 mod outdoor_mountains;

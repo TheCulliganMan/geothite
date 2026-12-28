@@ -229,6 +229,23 @@ pub fn private_movement(
 }
 /// After the native renderer validates a complete normalized JOHTO 05
 /// 2x4 half, retain its physical clear species. Stock 05 represents two
+// International Falls uses the exact raw all-WALL 81 private 16-glyph
+// forest. Unlike Grand Rapids its projection chooses forest05, one complete
+// four-by-four plot. Four native 16px movement roots in this block are
+// precisely the four trees that the civic mixed_stand painter draws.
+// The little fifth background spruce is decorative overlap, not another plot.
+const FALLS_STOCK:[u16;14] = [
+    0xffff,0xffff,0xffc7,0xe787,0xe383,0xc003,0x9287,
+    0x8003,0xc1c7,0xe3ef,0xf00f,0xf09f,0xfbff,0xfbff,
+];
+pub fn falls_stand(map:&str,p:[i32;2])->Option<[Crown;4]>{
+    if map!="MnInternationalFalls"||p[0].rem_euclid(4)!=0||p[1].rem_euclid(4)!=0{return None;}
+    let (x,y)=(p[0].div_euclid(4),p[1].div_euclid(4));
+    if (0..16).contains(&x)&&(0..14).contains(&y)&&FALLS_STOCK[y as usize]&(1<<x)==0{return None;}
+    // Its native border is the exact same private 81 tree recipe.
+    Some(std::array::from_fn(|i|mixed_pick(x,y,i)))
+}
+
 /// 2D short stems vertically; the front (southern) stem is the single 3D
 /// root. The other classic silhouettes are a denser projected depiction.
 pub fn half(map: &str, p: [i32; 2]) -> Option<Crown> {
@@ -269,6 +286,23 @@ pub fn mixed_half(map: &str, p: [i32; 2], donor: u16) -> Option<Crown> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn falls_native_full_plots_retain_all_four_original_tree_anchors(){
+        let mut counts=[0;3];
+        for y in 0..14{for x in 0..16{
+            let Some(trees)=falls_stand("MnInternationalFalls",[x*4,y*4])else{
+                assert_eq!(FALLS_STOCK[y as usize]&(1<<x),0);continue;
+            };
+            for (i,tree) in trees.into_iter().enumerate(){
+                assert_eq!(tree,mixed_pick(x,y,i));
+                counts[match tree{Crown::Birch=>0,Crown::WhitePine=>1,Crown::Spruce=>2,_=>panic!()}]+=1;
+            }
+        }}
+        assert_eq!(counts.iter().sum::<usize>(),580);
+        assert!(counts.iter().all(|n|*n>0),"{counts:?}");
+        assert!(falls_stand("MnGrandRapids",[0,0]).is_none());
+        assert!(falls_stand("MnInternationalFalls",[2,0]).is_none());
+    }
     #[test]
     fn six_remaining_mixed_stock_maps_share_the_exact_classic_front_anchor() {
         for (map,blocks) in [("MnLakeItasca",184),("MnBrainerd",330),("MnGrandMarais",62),
