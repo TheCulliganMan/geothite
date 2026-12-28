@@ -36,7 +36,7 @@ const CHARTS:&[(&str,[u16;2],[i32;2],Region,u32)]=&[
     ("MnDevilsKettle", [20,18], [0,0], Region::Shore, 0x61f0633e),
     ("MnDuluth", [64,46], [0,0], Region::Shore, 0x680ecb59),
     ("MnEly", [20,18], [0,0], Region::Shore, 0x738873a7),
-    ("MnElyShorePass", [7,12], [0,0], Region::Shore, 0xbec32973),
+    ("MnElyShorePass", [7,34], [0,0], Region::Shore, 0xbec32973),
     ("MnFieldMargin", [14,16], [0,0], Region::Prairie, 0x7e6e0553),
     ("MnFormerShores", [18,14], [0,0], Region::Shore, 0x9ee56d39),
     ("MnGrandMarais", [20,19], [0,0], Region::Shore, 0xb2d27967),

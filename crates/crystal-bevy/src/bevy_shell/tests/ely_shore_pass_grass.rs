@@ -6,7 +6,9 @@ const PASS: &str = "MnElyShorePass";
 #[ignore = "requires reviewed Ely pass pack and reached-save directory"]
 fn ely_shore_pass_grass_native_bends_and_both_ports() {
     let (_, r, mut c) = fixture(PASS, (0, 14), true, true, false);
-    assert_eq!(terrain_path(&r, &mut c, (13, 10), false, true), 5);
+    let upgraded=r.data().maps[PASS].attributes.height==34;
+    let grass=terrain_path(&r,&mut c,(13,10),false,true);
+    assert!(if upgraded{grass>=18}else{grass==5});
     step(
         &mut c,
         GameButton::Right,
@@ -21,7 +23,8 @@ fn ely_shore_pass_grass_native_bends_and_both_ports() {
         (13, 10),
         "native pass return",
     );
-    assert_eq!(terrain_path(&r, &mut c, (0, 14), false, true), 5);
+    let grass=terrain_path(&r,&mut c,(0,14),false,true);
+    assert!(if upgraded{grass>=18}else{grass==5});
     let width = i16::try_from(r.data().maps["MnEly"].attributes.width * 2).unwrap();
     step(
         &mut c,

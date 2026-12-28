@@ -19,7 +19,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
-        || formerly_frozen(map) || river_ice_map(map)
+        || formerly_frozen(map) || river_ice_map(map) || map=="MnElyShorePass"
 }
 
 fn formerly_frozen(map: &str) -> bool {
@@ -301,6 +301,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR06C00R00" => &[(12,9),(29,43)],
         "MnR06C00R01" => &[(49,33),(28,12)],
         "MnR04C00R00" => &[(26,10),(31,11)], // upper fishing pond, verified public piers
+        "MnElyShorePass" => &[(6,26),(7,35)],
         "MnFormerShores" => &[(30,7)], // documented side fishing pond
         "MnTallTaleTrail" => &[(6,9)], // Babehemoth pool, separate from rare encounter
 
