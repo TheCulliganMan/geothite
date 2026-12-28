@@ -43,7 +43,14 @@ fn load() -> (AssetRoot, CrystalRuntime) {
                 read_loaded_verified_compiled_game_pack(&p).expect("strict actual cohesion pack"),
             )
             .expect("native cohesion runtime");
-            assert_eq!(runtime.data().maps.len(), 681);
+            if runtime.data().maps.len()!=681 {
+                // The full synchronized 2D release includes all predecessor
+                // rooms and the reviewed later layouts/dialogue. Authenticate
+                // this exact hosted content, never accept arbitrary counts.
+                assert_eq!(runtime.data().maps.len(),842);
+                assert_eq!(runtime.pack_identity().content_hash,
+                    "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72");
+            }
             (root, runtime)
         })
         .clone()
@@ -506,8 +513,22 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
                 .expect("dossier JSON");
         let map = source["id"].as_str().expect("map");
         for actor in dossier["actors"].as_array().expect("optional trainers") {
-            let target = point(&actor["tile"]);
             let (_root, r) = load();
+            let id=actor["id"].as_str().expect("trainer id");
+            let release=r.data().maps.len()==842;
+            // Exact exported 2801 native roster receipts (the Cedar approach
+            // was reshaped, and all four return speeches were rewritten).
+            let reviewed=match id {
+                "MN_COHESION_DETROIT_KEEPER" => ((7,15),"MN_VAR_PARK_RANGER","TAM","outside bend."),
+                "MN_COHESION_DETROIT_WALKER" => ((24,21),"LASS","IRIS","stumps home now."),
+                "MN_COHESION_MARAIS_KEEPER" => ((15,11),"MN_VAR_WILDLIFE_RANGER","CEDAR","a firm step."),
+                "MN_COHESION_MARAIS_WALKER" => ((31,15),"LASS","MIRA","at DEVIL'S KETTLE."),
+                _ => panic!("unexpected optional trainer {id}"),
+            };
+            let target=if release {reviewed.0}else{point(&actor["tile"])};
+            let installed=r.data().maps[map].objects.iter().find(|o|o.script==id)
+                .expect("actual optional trainer object");
+            assert_eq!((installed.x as i16,installed.y as i16),target);
             let approach = [
                 GameButton::Up,
                 GameButton::Down,
@@ -546,7 +567,14 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
                 "native actor collision"
             );
             press(&mut c, GameButton::A);
-            play_with_move(&mut c, "PSYCHIC_M");
+            if release {
+                super::leech_shore::play_with_selected_move(&mut c,|battle|{
+                    assert!(matches!(&battle.kind,crystal_runtime::RuntimeBattleKind::Trainer{
+                        trainer_id,trainer_class,trainer_name,event_flag,..
+                    } if trainer_id==id && trainer_class==reviewed.1 && trainer_name.contains(reviewed.2) && event_flag==flag));
+                    "PSYCHIC_M"
+                });
+            }else{play_with_move(&mut c,"PSYCHIC_M");}
             full_text(&mut c);
             let after = c.snapshot().expect("actual battle result");
             assert!(after.battle.is_none());
@@ -572,7 +600,8 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
                 .current_pp;
             press(&mut c, approach.1);
             press(&mut c, GameButton::A);
-            assert!(full_text(&mut c).contains("Safe travels!"));
+            let repeated=full_text(&mut c);
+            assert!(repeated.contains(if release {reviewed.3}else{"Safe travels!"}),"{id}: {repeated}");
             assert!(c.snapshot().expect("once").battle.is_none());
             assert_eq!(c.shell.shell.session().state().money, paid);
             assert_eq!(
