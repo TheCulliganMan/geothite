@@ -4517,6 +4517,25 @@ struct VisualWorldWindow {
     size: UVec2,
 }
 
+// The native LCD and the visual-world atlas are separate row-major surfaces.
+// A guide overview intentionally has no halo; its LCD still needs the entire
+// padded classic rectangle (plots, priority, shadows, transitions). Scanning
+// only the atlas compacted LCD slots and selected unrelated building owners.
+fn classic_scan_window(start: IVec2) -> VisualWorldWindow {
+    VisualWorldWindow {
+        origin: start-IVec2::splat(i32::from(CLASSIC_SCROLL_HALO_TILES)),
+        size: UVec2::new(CLASSIC_SCROLL_TILES_X as u32,CLASSIC_SCROLL_TILES_Y as u32),
+    }
+}
+fn union_scan_windows(a: VisualWorldWindow,b: VisualWorldWindow) -> VisualWorldWindow {
+    let origin=a.origin.min(b.origin);
+    let end=(a.origin+a.size.as_ivec2()).max(b.origin+b.size.as_ivec2());
+    VisualWorldWindow {origin,size:(end-origin).as_uvec2()}
+}
+fn inside_scan_window(window: VisualWorldWindow,p: IVec2) -> bool {
+    p.cmpge(window.origin).all() && p.cmplt(window.origin+window.size.as_ivec2()).all()
+}
+
 fn visual_world_grid_window(enabled: bool, viewport_origin: IVec2) -> VisualWorldWindow {
     let (halo, width, height) = visual_world_grid_dimensions(enabled);
     let native = viewport_origin - IVec2::splat(i32::from(halo));
@@ -6322,13 +6341,17 @@ fn render_playfield(
         );
         #[cfg(not(feature = "voxel-view"))]
         let visual_window = desired_visual_window;
+        // Include both actual surfaces in source resolution. The full-map
+        // guide atlas may be smaller than the classic padded LCD on any side.
+        let classic_scan=classic_scan_window(IVec2::new(i32::from(start_x),i32::from(start_y)));
+        let source_scan=union_scan_windows(visual_window,classic_scan);
         // Resolve every region inside the preload area, even when several small
         // intervening maps put it beyond the regular connection neighborhood.
         let connected_maps = match if cfg!(feature = "voxel-view") && visual_world_enabled {
             connected_world_sources::placements(
                 &map.map_name,
                 &snapshot.maps,
-                visual_window,
+                source_scan,
             )
         } else {
             connected_render_map_placements(&map.map_name, &snapshot.maps)
@@ -6817,26 +6840,29 @@ fn render_playfield(
         // scan the classic surface here; it must keep exact source animation/OAM.
         let (scan_min, scan_max) = if restored_room.is_some() {
             (IVec2::ZERO, IVec2::ZERO)
-        } else if retain_visual_world {
-            let min = IVec2::new(visual_padding_x, visual_padding_y)
-                - IVec2::splat(i32::from(CLASSIC_SCROLL_HALO_TILES));
-            (
-                min,
-                min + IVec2::new(CLASSIC_SCROLL_TILES_X as i32, CLASSIC_SCROLL_TILES_Y as i32),
-            )
         } else {
-            (IVec2::ZERO, visual_window.size.as_ivec2())
+            // Reused visual atlas needs only the complete LCD. A new one is
+            // scanned over the union; each destination retains independent
+            // membership and ordering even if either origin is negative.
+            let scan=if retain_visual_world { classic_scan } else { source_scan };
+            let min=scan.origin-visual_window.origin;
+            (min,min+scan.size.as_ivec2())
         };
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
                 let x = visual_x - visual_padding_x as i16;
                 let y = visual_y - visual_padding_y as i16;
-                let inside_scroll_surface = x >= -CLASSIC_SCROLL_HALO_TILES
-                    && y >= -CLASSIC_SCROLL_HALO_TILES
-                    && x < VIEWPORT_TILES_X + CLASSIC_SCROLL_HALO_TILES
-                    && y < VIEWPORT_TILES_Y + CLASSIC_SCROLL_HALO_TILES;
                 let map_x = i32::from(start_x) + i32::from(x);
                 let map_y = i32::from(start_y) + i32::from(y);
+                let point=IVec2::new(map_x,map_y);
+                let inside_scroll_surface=inside_scan_window(classic_scan,point);
+                let inside_visual_surface=inside_scan_window(visual_window,point);
+                if !inside_scroll_surface && !inside_visual_surface {continue;}
+                if inside_scroll_surface {
+                    let local=point-classic_scan.origin;
+                    debug_assert_eq!(transition_tiles.len(),local.y as usize*classic_scan.size.x as usize+local.x as usize,
+                        "classic slot must use the complete padded viewport origin");
+                }
                 let (source, source_x, source_y) =
                     resolved_render_source_at(&render_sources, map_x, map_y);
                 let sheet = source_art_by_map.get(source.map.map_name.as_str());
@@ -6989,7 +7015,7 @@ fn render_playfield(
                     viewport_tile_handles.push(tile_handle);
                 }
                 #[cfg(any(test, feature = "voxel-view"))]
-                if !retain_visual_world {
+                if !retain_visual_world && inside_visual_surface {
                     let (visual_source,sx,sy)=if visual_world_enabled {
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
@@ -7053,6 +7079,8 @@ fn render_playfield(
                     let (seasonal_visual,thaw_frames)=(false,None);
                     #[cfg(feature = "voxel-view")]
                     if visual_world_enabled { visual_world_tile_handles.push(tile_handle.clone()); }
+                    debug_assert_eq!(visual_tiles.len(),visual_y as usize*visual_window.size.x as usize+visual_x as usize,
+                        "visual atlas slot must use its exact map-relative origin");
                     visual_tiles.push(crystal_render_api::VisualTile {
                         column: visual_x as u32,
                         row: visual_y as u32,
