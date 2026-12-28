@@ -258,6 +258,33 @@ impl GameDataSet {
             );
             self.maps.insert(cache.map.into(), revised);
         }
+        // The west entrance sign currently points to the dam and Detroit
+        // travel circuit, but nothing tells a player the optional metal
+        // technique is hidden at the little west-bank stone ledge. Keep
+        // every existing direction and append a physical local clue.
+        const DAM_MAP: &str = "MnR15C00R00";
+        const DAM_SIGN: &str = "MN_R15_SIGN_01Text";
+        const MARKER: &str = "\"Old dam lesson\"";
+        let room = &self.maps[DAM_MAP];
+        ensure!(
+            room.events.bg_events.iter().any(|e| e.script == "MN_R15_SIGN_01" && (e.x, e.y) == (3, 21))
+                && room.events.bg_events.iter().any(|e| e.script == "MN_OFFSHOOT_NORTH_DAM_STONE" && (e.x, e.y) == (25, 19))
+                && collision(self, room, (25, 20)) == Some("FLOOR"),
+            "Route 15 real sign and stone cache approach"
+        );
+        if !room.scripts[DAM_SIGN].as_array().context("native dam sign")?.iter().any(|r| r["args"][0] == MARKER) {
+            crate::world_quests_north::edit(self, DAM_MAP, |room| {
+                let rows = room.scripts.get_mut(DAM_SIGN).context("actual Route 15 sign")?.as_array_mut().context("native sign rows")?;
+                let done = rows.pop().context("empty dam sign")?;
+                ensure!(done["command"] == "done", "dam sign terminator");
+                rows.extend([
+                    c("para", &[MARKER]), c("line", &["\"left by the crew.\""]),
+                    c("para", &["\"West bank: check\""]), c("line", &["\"east end of ledge.\""]),
+                ]);
+                rows.push(done);
+                Ok(())
+            })?;
+        }
         Ok(())
     }
 }

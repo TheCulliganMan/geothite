@@ -723,3 +723,38 @@ fn northstar_offshoot_visible_tm_ball_and_legacy_landing() -> anyhow::Result<()>
     );
     Ok(())
 }
+
+/// The original west entrance sign routes a player to a physical hidden TM.
+/// Two local public checkpoints isolate the clue and reward, no route bypass
+/// or campaign receipt is altered in production.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK; native Route 15 sign and one optional hidden TM"]
+fn route15_west_bank_sign_leads_to_actual_dam_stone_hidden_tm() -> anyhow::Result<()> {
+    let (root, runtime) = load();
+    let data = runtime.data();
+    let room = &data.maps["MnR15C00R00"];
+    let sign = room.events.bg_events.iter().find(|e| e.script == "MN_R15_SIGN_01").expect("real west entrance sign");
+    let cache = room.events.bg_events.iter().find(|e| e.script == "MN_OFFSHOOT_NORTH_DAM_STONE").expect("real stone cache");
+    assert_eq!((sign.x, sign.y), (3, 21));
+    assert_eq!((cache.x, cache.y), (25, 19));
+    assert_eq!(collision(&runtime, room, (25, 20)), Some("FLOOR"));
+    let item = &data.items["TM_IRON_TAIL"];
+    let flag = "EVENT_MN_OFFSHOOT_NORTH_DAM_STONE";
+    let mut reader = fixture(&root, &runtime, room, sign);
+    assert_eq!(reader.shell.shell.current_overworld_interaction_checked()?.expect("public sign").script, sign.script);
+    let start = reader.shell.shell.session().state().bag.quantity(item);
+    super::super::winona::press(&mut reader, GameButton::A);
+    super::super::winona::cinematic_read(&mut reader, "MN_R15_SIGN_01Text", &["DETROIT LAKES", "BRAINERD", "ICE BEAM", "LAKE CIRCUIT", "Old dam lesson", "West bank: check east end of ledge."]);
+    assert_eq!(reader.shell.shell.session().state().bag.quantity(item), start);
+    assert!(!reader.shell.shell.session().state().flags.is_event_flag_set(flag).expect("native hidden TM receipt"));
+    let mut c = fixture(&root, &runtime, room, cache);
+    assert_eq!(c.shell.shell.session().overworld().player.mode, MovementMode::Normal);
+    let before = c.shell.shell.session().state().bag.quantity(item);
+    search(&mut c, cache, Search::Collected);
+    assert!(c.shell.shell.session().state().flags.is_event_flag_set(flag).expect("native hidden TM receipt"));
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), before + 1);
+    let mut c = continue_at_site(&root, &runtime, &mut c, false);
+    search(&mut c, cache, Search::Spent);
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), before + 1);
+    Ok(())
+}
