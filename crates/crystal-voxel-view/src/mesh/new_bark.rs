@@ -1097,12 +1097,13 @@ pub(super) fn modeled_tree_ground(
         // all other restored private crowns. Admit only an authenticated
         // flat local lawn sample; keep the trunk support at the original
         // plot datum. Never borrow a path, water, tree or other map family.
-        if map != "MnR02C00R00" || placement.width!=2 || placement.height!=4
+        if !matches!(map,"MnR02C00R00"|"MnR15C00R00") || placement.width!=2 || placement.height!=4
             || cells[placement.row*geometry.width+placement.column].source.metatile_id!=5
         {return None;}
         cells.iter().zip(shapes).enumerate().filter(|(_, (tile,shape))|{
             matches!(shape,CellShape::Flat|CellShape::PlaneAt{height:0.})
-              && matches!(tile.source.tileset_id.as_ref(),"kanto"|"mn_prairie_kanto")
+              && (tile.source.tileset_id.as_ref()=="kanto"
+                  || matches!((map,tile.source.tileset_id.as_ref()),("MnR02C00R00","mn_prairie_kanto")|("MnR15C00R00","mn_shiner_narrows")))
               && ground_material(&tile.source)==Some(GroundMaterial::Lawn)
         }).min_by_key(|(i,_)|i.div_euclid(geometry.width).abs_diff(placement.row)+
             (i%geometry.width).abs_diff(placement.column)).map(|(i,_)|i)
@@ -1523,6 +1524,18 @@ impl GroveRecipe {
     }
 }
 
+fn shiner_native_crown(map:&str,coordinates:[i32;2],source:&crystal_render_api::VisualTileSource,height:usize,snow:bool)
+    ->Option<(crate::foliage::GroveFamily,f32)> {
+    use crate::foliage::{GroveFamily,Tree};
+    if height!=4 || source.tileset_id.as_ref()!="johto" || source.metatile_id!=5
+        || source.tile_index!=0x1e || source.subtile_row!=0
+        || source.subtile_column!=coordinates[0].rem_euclid(4) as u8 {return None;}
+    let h=crystal_core::northstar::tree_seasons::shiner::half_at(map,coordinates[0],coordinates[1])?;
+    let (clear,scale)=if h.hardwood {(Tree::Oak,if h.short{0.64}else{0.85})}
+        else {(Tree::ScreenSpruce,if h.short{0.76}else{1.0})};
+    Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},scale))
+}
+
 /// The Device Works frontage is a low spruce screen in the original city
 /// drawing, not a riverside orchard. Keep every authenticated tree footprint
 /// and ground/collision owner while restoring the building's name sightline.
@@ -1630,6 +1643,7 @@ pub(super) fn claim_grove(
     let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
     let screening = device_works_pine_screen(map, coordinates, source, placement.height,snowy)
         .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
+        .or_else(||shiner_native_crown(map,coordinates,source,placement.height,snowy))
         .or_else(|| {
             // The exact private 2x4 Route 2 crown has already passed the
             // native complete tree + local terrain guard above. Tractor
@@ -5676,6 +5690,24 @@ mod tests {
             let mut wrong=shapes.clone();for i in 0..wrong.len(){if i%6>=4{wrong[i]=CellShape::Water;}}
             assert!(modeled_tree_ground(&f.map_id,&cells,&wrong,&g,plot).is_none());
         }
+    }
+
+    #[test]
+    fn shiner_source_halves_keep_both_families_and_original_height_phase() {
+        use crate::foliage::{GroveFamily,Tree};
+        let mut count=[0;2];
+        for y in (0..72).step_by(4) {for x in (0..128).step_by(2) {
+            let p=[x,y]; let Some(h)=crystal_core::northstar::tree_seasons::shiner::half_at("MnR15C00R00",x,y) else {continue;};
+            let src=source_with_tile(5,(x%4) as u8,0,0x1e);
+            let (clear,scale)=if h.hardwood {(Tree::Oak,if h.short{0.64}else{0.85})}
+                else {(Tree::ScreenSpruce,if h.short{0.76}else{1.0})};
+            count[usize::from(h.hardwood)]+=1;
+            for snow in [false,true] {assert_eq!(shiner_native_crown("MnR15C00R00",p,&src,4,snow),
+                Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},scale)));}
+            assert!(shiner_native_crown("MnR15C00R00",p,&src,2,false).is_none());
+            assert!(shiner_native_crown("MnR16C00R00",p,&src,4,false).is_none());
+        }}
+        assert_eq!(count,[286,72]);
     }
 
     #[test]

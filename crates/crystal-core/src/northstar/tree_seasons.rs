@@ -1,6 +1,8 @@
 //! Seasonal taxonomy is selected before weather. The original prairie
 //! painter chooses clear oak/maple by this movement-square hash; both views
 //! can render the same native crown without independently inventing species.
+#[path="tree_seasons/shiner.rs"]
+pub mod shiner;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrchardTree { Oak, Maple }
 
