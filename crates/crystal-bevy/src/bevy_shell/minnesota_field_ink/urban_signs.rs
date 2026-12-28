@@ -153,7 +153,7 @@ fn palette(style: Style, light: Light, snow: bool) -> Palette {
 // summer tile, not snow. These three exact reference pigments are the
 // observed legacy background; already weathered or specialty underlays
 // (stone, paving, monument grounds) retain their own original inks.
-fn backing(ground:Color,light:Light,snow:bool)->Color {
+pub(super) fn backing(ground:Color,light:Light,snow:bool)->Color {
     if snow && matches!(ground,[222,255,222]|[231,255,132]|[123,115,198]) {
         light.illuminate([[213,228,239];4])[0]
     } else {ground}

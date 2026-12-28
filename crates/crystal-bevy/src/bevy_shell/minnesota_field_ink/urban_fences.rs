@@ -160,7 +160,11 @@ impl Fences {
         }
         let ground = frame.palette[0];
         frame.palette = palette(self.style, self.snow, self.light);
-        frame.palette[0] = ground;
+        // This is the exact same inherited summer reference that was
+        // visible between native sign-board legs. Only the exposed
+        // authentic fence frame gets the snowy backing; glyph 6 above
+        // remains owned entirely by the existing adjoining floor.
+        frame.palette[0] = super::urban_signs::backing(ground,self.light,self.snow);
         if shape == Shape::Horizontal {
             let r = match self.style {
                 Style::Timber => &TIMBER,
@@ -190,6 +194,26 @@ mod tests {
             palette: [[174, 211, 124], [134, 91, 57], [87, 66, 52], [37, 40, 31]],
         }
     }
+    #[test]
+    fn native_snow_fence_backing_matches_neighboring_packed_snow_only() {
+        for style in [Style::Iron,Style::Timber,Style::Fair] {
+            let f=Fences{blocks:vec![[Some(Shape::Horizontal),None,None,None]],style,light:Light::Day,snow:true};
+            let mut raw_top=raw(&["00333000","03000300","03000300","03222300","33222333","00011100","22222222","33333333"]);
+            raw_top.palette[0]=[222,255,222];
+            let clear=Fences{blocks:f.blocks.clone(),style,light:Light::Day,snow:false};
+            let mut clear_tile=raw_top.clone();
+            let mut snow_tile=raw_top.clone();
+            assert!(clear.draw([0,0],0,0x5a,&mut clear_tile));
+            assert!(f.draw([0,0],0,0x5a,&mut snow_tile));
+            assert_eq!(clear_tile.indices,snow_tile.indices);
+            assert_eq!(clear_tile.palette[0],[222,255,222]);
+            assert_eq!(snow_tile.palette[0],[213,228,239]);
+            raw_top.palette[0]=[192,199,197];
+            assert!(f.draw([0,0],0,0x5a,&mut raw_top));
+            assert_eq!(raw_top.palette[0],[192,199,197]);
+        }
+    }
+
     #[test]
     fn complete_native_fence_panels_authenticate_then_keep_floor_and_priority() {
         let mut tiles = vec![raw(&["00000000"; 8]); 256];
