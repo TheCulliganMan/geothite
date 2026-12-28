@@ -83,17 +83,21 @@ impl Kit<'_>{
 }
 fn rear_wall(k:&mut Kit<'_>,x:usize){
     // Continuous physical walnut and slate memorial wall, source row 0.
-    k.block([0.,16.,0.,31.8,0.,4.5],NAVY);
+    k.block([0.,16.,0.,42.4,0.,4.5],NAVY);
     for (lo,hi,d,color) in [(0.,1.6,5.4,DARK),(1.6,3.25,5.7,EDGE),
-        (29.4,30.15,5.3,GOLD),(30.15,31.65,5.8,EDGE),(31.65,32.3,6.2,CREAM)] {
+        (32.5,33.25,5.3,GOLD),(33.25,35.1,5.8,WALNUT),(35.1,35.65,6.2,CREAM),(35.65,39.35,5.45,EDGE),(39.35,40.05,5.95,GOLD),(40.05,41.9,6.1,WALNUT),(41.9,42.4,6.4,CREAM)] {
         k.block([0.,16.,lo,hi,0.,d],color);
     }
+    // Continuous cornice above the real rear archive wall, not new pillars.
+    k.block([1.2,14.8,36.05,38.95,5.45,5.75],DARK);
+    k.block([1.55,14.45,36.4,38.6,5.75,5.89],WALNUT);
+    k.block([2.0,14.0,36.83,38.17,5.89,5.99],EDGE);
     if ![10,11].contains(&x){
         // Actual rear alcove drawings alternate gold ribs and memorial panes.
         let pillar=matches!(x,0|4|8|9|12|13|17|21);
         if pillar {
-            k.block([1.2,14.8,3.5,29.1,4.5,5.2],WALNUT);
-            for xx in [3.,7.,11.] {k.block([xx,xx+1.35,5.0,27.3,5.2,5.65],GOLD);}
+            k.block([1.2,14.8,3.5,32.5,4.5,5.2],WALNUT);
+            for xx in [3.,7.,11.] {k.block([xx,xx+1.35,5.0,31.8,5.2,5.65],GOLD);}
             return;
         }
         k.block([1.4,14.6,9.2,25.4,4.5,5.0],DARK);
@@ -137,9 +141,14 @@ fn archive(k:&mut Kit<'_>,x:usize,z:usize){
     k.block([0.20,15.80,0.,0.72,0.35,31.65],DARK);
     k.block([0.46,15.54,0.72,1.18,0.70,31.30],EDGE);
     k.block([0.66,15.34,1.18,base_h-0.50,1.0,28.8],WALNUT);
-    k.block([0.34,15.66,base_h-0.50,base_h,0.70,29.6],EDGE);
+    k.block([0.34,15.66,base_h-0.50,base_h,0.70,29.6],WALNUT);
     k.block([0.82,15.18,base_h-0.27,base_h-0.06,29.50,29.82],GOLD);
 
+    // Thin inset trim breaks up the polished structural return.
+    for (a,b) in [(0.86,1.10),(14.90,15.14)]{
+        k.block([a,b,base_h,base_h+0.075,1.3,29.0],GOLD);
+    }
+    k.block([1.10,14.90,base_h,base_h+0.075,28.75,29.0],GOLD);
     // The archive's lower drawers are genuinely framed, with a recessed
     // panel, tiny brass label, keyhole, and projecting handle. The south face
     // is visible above the next lower row at the natural south camera.
@@ -160,14 +169,31 @@ fn archive(k:&mut Kit<'_>,x:usize,z:usize){
     // are individually solid, with visible spines, cap bands and staggered
     // ends; the rest of the lower top remains at a human writing height.
     let back=3.0;
-    let lip=21.0;
+    let lip=14.8;
     k.block([0.73,15.27,base_h,shelf_h-0.65,1.50,back],WALNUT);
     k.block([0.74,15.26,base_h+0.09,shelf_h-0.45,back,back+0.22],DARK);
     for (a,b) in [(0.70,1.43),(14.57,15.30)] {
         k.block([a,b,base_h,shelf_h-0.20,1.65,lip],EDGE);
     }
-    k.block([0.55,15.45,shelf_h-0.75,shelf_h-0.34,1.25,lip+0.2],EDGE);
-    k.block([0.28,15.72,shelf_h-0.34,shelf_h,1.05,lip+0.48],EDGE);
+    // Narrow roof returns above the actual book spines with dark bevel,
+    // raised inset veneer, gold bead and thin edge moulding.
+    k.block([0.55,15.45,shelf_h-0.88,shelf_h-0.58,1.25,lip+0.2],DARK);
+    k.block([0.38,15.62,shelf_h-0.58,shelf_h-0.31,1.12,lip+0.44],WALNUT);
+    k.block([0.22,15.78,shelf_h-0.31,shelf_h-0.14,0.98,lip+0.65],EDGE);
+    k.block([0.50,15.50,shelf_h-0.14,shelf_h,1.24,lip+0.34],DARK);
+    k.block([1.08,14.92,shelf_h,shelf_h+0.08,1.85,lip-0.32],WALNUT);
+    for (a,b) in [(0.81,1.08),(14.92,15.19)]{
+        k.block([a,b,shelf_h,shelf_h+0.06,1.55,lip-0.02],GOLD);
+    }
+    for z in [1.45,lip-0.07]{
+        k.block([0.81,15.19,shelf_h,shelf_h+0.065,z,z+0.16],GOLD);
+    }
+    for i in 0..5{
+        let z=2.2+i as f32*2.1;
+        let c=if (x+z as usize+i)%2==0{EDGE}else{WALNUT};
+        k.block([1.55,14.40,shelf_h+0.08,shelf_h+0.11,z,z+0.035],c);
+    }
+
     k.block([0.90,15.10,shelf_h-0.65,shelf_h-0.42,lip+0.08,lip+0.40],GOLD);
     k.block([1.0,15.0,base_h+0.03,base_h+0.38,back,lip+0.2],DARK);
     k.block([1.0,15.0,base_h+0.30,base_h+0.53,lip-0.50,lip+0.2],GOLD);
@@ -241,16 +267,24 @@ fn archive(k:&mut Kit<'_>,x:usize,z:usize){
             side(k,0.05,0.14,base_h-2.08,base_h-1.56,c-1.10,c+1.10,GOLD);
             side(k,0.02,0.05,base_h-1.96,base_h-1.67,c-0.65,c+0.65,CREAM);
         }
+        if z==4 {
+            // Actual innermost drawer on each side contains a trainer portrait.
+            side(k,0.05,0.40,2.05,base_h-0.48,20.1,28.35,DARK);
+            side(k,0.02,0.05,2.44,base_h-0.84,20.47,27.98,GOLD);
+            side(k,0.012,0.02,2.84,base_h-1.22,20.88,27.57,GLASS);
+            side(k,0.006,0.012,3.12,base_h-2.55,22.15,26.3,CREAM);
+            side(k,0.002,0.006,base_h-3.1,base_h-1.65,23.3,25.15,CREAM);
+        }
         // Blue bound-volume ends above each inner drawer, readable across
         // the aisle even when the main shelf faces away from the camera.
-        side(k,0.16,0.70,base_h+0.35,shelf_h-0.55,2.2,20.0,DARK);
-        side(k,0.08,0.44,base_h+0.16,base_h+0.52,1.85,20.4,GOLD);
-        side(k,0.10,0.42,shelf_h-0.72,shelf_h-0.42,1.9,20.4,EDGE);
-        for j in 0..7 {
-            let a=2.55+j as f32*2.50;
+        side(k,0.16,0.70,base_h+0.35,shelf_h-0.55,2.2,14.0,DARK);
+        side(k,0.08,0.44,base_h+0.16,base_h+0.52,1.85,14.4,GOLD);
+        side(k,0.10,0.42,shelf_h-0.72,shelf_h-0.42,1.9,14.4,EDGE);
+        for j in 0..5 {
+            let a=2.40+j as f32*2.22;
             let bh=(shelf_h-base_h-1.15)*(0.78+((x+z+j)%3) as f32*0.075);
-            side(k,0.05,0.36,base_h+0.56,base_h+0.56+bh,a,a+2.08,books[(z+j+1)%books.len()]);
-            side(k,0.02,0.05,base_h+1.08,base_h+1.32,a+0.15,a+1.93,CREAM);
+            side(k,0.05,0.36,base_h+0.56,base_h+0.56+bh,a,a+1.86,books[(z+j+1)%books.len()]);
+            side(k,0.02,0.05,base_h+1.08,base_h+1.32,a+0.15,a+1.72,CREAM);
         }
     }
 }
@@ -365,7 +399,7 @@ mod tests {
                 .filter(|((p,n),c)|p[2]>29.4&&n[2]>0.9&&c[0]>c[2]*1.6&&c[0]>0.45).count();
             assert!(drawer>=16,"visible real drawer handles and labels");
             let cap=m.positions.iter().filter(|p|p[1]>top(m)-0.8).map(|p|p[2]).fold(0.,f32::max);
-            assert!(cap<22.,"the raised shelf cap must not cover the entire body");
+            assert!(cap<16.,"the raised shelf cap must not cover the entire body");
         }
         assert!(top(&west)<top(&outer)&&top(&front)<top(&west)&&top(&west)>20.&&top(&outer)>25.&&top(&front)>17.);
         let side_books=|m:&super::super::SurfaceMeshData,right:bool|{
@@ -402,7 +436,7 @@ mod tests {
         assert!(mesh.textured.positions.is_empty());
         assert_eq!(mesh.solid.uvs.iter().filter(|v|(84050.0..84900.0).contains(&v[0])&&(32528.0..33552.0).contains(&v[1])).count(),44*28*4);
         assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&p[0]>=0.&&p[0]<=352.&&p[2]>=0.&&p[2]<=224.));
-        assert!(mesh.solid.positions.iter().any(|p|p[1]>=32.&&p[2]<8.));
+        assert!(mesh.solid.positions.iter().any(|p|p[1]>=42.&&p[2]<8.));
         // High geometry must never enter a native FLOOR or active warp.
         for p in mesh.solid.positions.iter().filter(|p|p[1]>0.05){
             // Vertices on a shared exact boundary may touch an adjacent
