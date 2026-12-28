@@ -918,7 +918,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnCupReedWin",
                 &[
                     "REED: You got me! No excuses. That was a good match.",
-                    "Your Cup prize is at the annex.",
+                    "Go through the south door here, then the south door of the TRIAL HALL. The prize clerk on the east side of the ANNEX has your SCOPE LENS.",
                 ],
             ),
         ],

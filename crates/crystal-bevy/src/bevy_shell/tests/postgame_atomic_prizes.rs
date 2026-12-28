@@ -196,6 +196,45 @@ fn quantity(c: &VisibleShellController, r: &CrystalRuntime, p: &Prize) -> u16 {
         .quantity(&r.data().items[p.item])
 }
 #[test]
+#[ignore = "requires current Champion Cup rooms and native post-title prize"]
+fn champion_cup_prize_clue_and_two_south_doors_reach_the_actual_clerk() -> Result<()> {
+    let (root,r)=load();
+    let final_room=&r.data().maps["MnChampionFinal"];
+    let words=final_room.script_text_bodies["MnCupReedWin"].commands.iter()
+        .filter(|op|["text","line","para"].contains(&op.command.as_str()))
+        .flat_map(|op|op.args.iter().map(|arg|arg.trim_matches('"')))
+        .collect::<Vec<_>>().join(" ");
+    for clue in ["south door here","south door of the TRIAL HALL",
+        "east side of the ANNEX","SCOPE LENS"] {
+        assert!(words.contains(clue),"missing {clue}: {words}");
+    }
+    assert!(final_room.scripts["MnCupReedReady"].as_array().context("actual final battle")?
+        .iter().any(|op|op["command"]=="jumptext"&&op["args"][0]=="MnCupReedWin"));
+    let mut c=fixture(&root,&r,"MnChampionFinal",(13,18));
+    let prize=&PRIZES[0];
+    setup_flags(&mut c,&r,prize)?;
+    assert_eq!(quantity(&c,&r,prize),0);
+    assert!(!event(&c,prize.flag));
+    super::winona::travel(&mut c,Down,"MnChampionTrials",(13,2));
+    walk(&mut c,&r,(13,18));
+    super::winona::travel(&mut c,Down,"MnChampionAnnex",(13,2));
+    assert!(!event(&c,prize.flag));
+    let actor=r.data().maps[prize.map].objects.iter().find(|o|o.script==prize.actor)
+        .context("actual east prize clerk")?;
+    assert_eq!((actor.x,actor.y),(20,12));
+    walk(&mut c,&r,(20,13));
+    talk(&mut c,Up);
+    page(&mut c,prize.given);
+    assert!(event(&c,prize.flag));
+    assert_eq!(quantity(&c,&r,prize),1);
+    finish(&mut c);
+    talk(&mut c,Up);
+    finish(&mut c);
+    assert_eq!(quantity(&c,&r,prize),1);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires integrated Northstar pack, four local prize fixtures and real save Continue; no campaign replay"]
 fn postgame_prizes_full_bag_retry_atomic_first_receipt_and_continue() -> Result<()> {
     let (root, r) = load();
