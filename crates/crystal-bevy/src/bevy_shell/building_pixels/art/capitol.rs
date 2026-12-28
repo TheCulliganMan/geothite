@@ -184,13 +184,21 @@ impl Sprite {
             }
         }
         for x in [0, 32, 160] {
-            self.rect(x, 32, 32, 32, 0x306a48);
+            // These are the three native planted terrace beds, not paving
+            // or a retaining wall. The low hedge keeps exactly its outline
+            // and stone border; only its horizontal surfaces collect snow.
+            let (base, hedge, rim, shadow) = if self.snow {
+                (0xb5ccd5, 0xd8e9ec, [SNOW, super::ICE], 0x91aebc)
+            } else {
+                (0x306a48, 0x629644, [0xbfd86b, 0x8cba4b], 0x457844)
+            };
+            self.rect(x, 32, 32, 32, base);
             for dx in 0..32 {
                 let ledge = 37 + (dx + x / 4) % 13 / 4;
-                self.rect(x + dx, ledge, 1, 60 - ledge, 0x629644);
-                self.courses(x + dx, ledge, 1, &[0xbfd86b, 0x8cba4b]);
+                self.rect(x + dx, ledge, 1, 60 - ledge, hedge);
+                self.courses(x + dx, ledge, 1, &rim);
                 let shade = 50 + (dx / 4 + x / 8) % 4;
-                self.rect(x + dx, shade, 1, 56 - shade, 0x457844);
+                self.rect(x + dx, shade, 1, 56 - shade, shadow);
             }
             for row in 0..2 {
                 for dx in (0..32).step_by(8) {
@@ -214,6 +222,54 @@ impl Sprite {
                 self.rect(x + dx, 34, 2, 7, glow);
             }
             self.courses(x - 3, 42, 7, &[BRASS, BEAM]);
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::{CLEAR, Fixtures, Kind};
+    #[test]
+    fn capitol_mall_retains_granite_flights_lamps_and_dormant_sprigs() {
+        for night in [false, true] {
+            let make = |snow| {
+                let mut sprite = Sprite {
+                    depth: 0, w: 192, h: 96, door: -1, kind: Kind::CapitolMall,
+                    double: false, seed: 0, snow, night, roof: COPPER, wall: STONE,
+                    pixels: vec![CLEAR;192*96], fixtures: Fixtures::default(),
+                };
+                sprite.capitol_mall();
+                sprite.pixels
+            };
+            let clear = make(false);
+            let winter = make(true);
+            let thaw = make(false);
+            assert_eq!(clear, thaw, "thaw restores original palette and geometry");
+            for x in [0,32,160] {
+                let mut summer_hedge = 0;
+                for y in 32..56 {
+                    for col in x..x+32 {
+                        let i = y*192+col;
+                        if clear[i] & 0xffffff == 0x629644 {
+                            summer_hedge += 1;
+                            assert!(matches!(winter[i] & 0xffffff, 0xd8e9ec | 0x91aebc | SNOW | super::super::ICE | 0x20324e | 0x255267 | 0x439897));
+                        }
+                    }
+                }
+                assert!(summer_hedge >= 100);
+            }
+            for y in 0..96 {
+                for x in 0..192 {
+                    let bed = (32..56).contains(&y) && ((0..64).contains(&x) || (160..192).contains(&x));
+                    // Existing sprigs extend above the top of the hedge;
+                    // only compare pavement, walls, lamps and granite edges.
+                    if !bed && !(24..32).contains(&y) {
+                        assert_eq!(clear[y*192+x], winter[y*192+x], "non-bed pixel ({x},{y})");
+                    }
+                }
+            }
         }
     }
 }
