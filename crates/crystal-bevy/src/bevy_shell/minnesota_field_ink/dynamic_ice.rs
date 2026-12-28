@@ -1,22 +1,35 @@
 //! Quiet, translucent lake ice. A pair of sparse fracture systems is
 //! sampled at world-space pixels, without random state or tile-local noise.
 //! Native authored ice courses and fishing holes retain their existing art.
-/// The actual Route17's old outdoor slip ponds thaw with the RTC and now
+/// Authenticated Gunflint, North Shore, Border Pines and Rainy River old outdoor slip ponds thaw with the RTC and now
 /// have natural outdoor ice permission when frozen. These two imported
 /// legacy glyphs still rendered a different turquoise lake in snow. Keep
 /// other authored ice art (especially indoor puzzles) on its existing path.
-pub(super) fn r17_seasonal_source(
+pub(super) fn legacy_seasonal_source(
     name:&str,bank:&str,layout:&[u8],palette:&[u8],block:u16,glyph:u8,x:usize,y:usize,raw:&str,
     indices:&[u8;64],
 )->bool {
-    if !matches!(name,"MnR17C00R00"|"MnR17C00R01")||bank!="mn_winter_border_pines"||raw!="ICE"
+    let authorized=match (name,bank){
+        ("MnR17C00R00"|"MnR17C00R01","mn_winter_border_pines")=>matches!(block,0x3e|0x76|0x77|0x7a|0x7e),
+        ("MnR12C00R00","mn_winter_gunflint")=>matches!(block,0x3e|0x78|0x7a|0x7b),
+        ("MnR13C00R00","mn_outdoor_winter_stairs")=>block==0x85,
+        ("MnR13C00R01","mn_winter_north_shore")=>matches!(block,0xbd|0xbe),
+        ("MnRainyRiverIcefields","mn_winter_outdoor")=>block==0x3e,
+        _=>false,
+    };
+    if !authorized||raw!="ICE"
         ||x>=4||y>=4||palette.get(glyph as usize)!=Some(&11){return false;}
-    let recipe=match block{
-        0x3e=>[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228],
-        0x76=>[230,231,230,231,234,235,234,235,224,225,228,229,225,224,229,228],
-        0x77=>[228,229,230,231,229,228,234,235,224,225,230,231,225,224,234,235],
-        0x7a=>[230,231,230,231,234,235,234,235,228,229,224,225,229,228,225,224],
-        0x7e=>[230,231,228,229,234,235,229,228,230,231,255,96,234,235,97,98],
+    let recipe=match (bank,block){
+        (_,0x3e)|("mn_outdoor_winter_stairs",0x85)=>[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228],
+        ("mn_winter_border_pines",0x76)=>[230,231,230,231,234,235,234,235,224,225,228,229,225,224,229,228],
+        ("mn_winter_border_pines",0x77)=>[228,229,230,231,229,228,234,235,224,225,230,231,225,224,234,235],
+        ("mn_winter_border_pines",0x7a)=>[230,231,230,231,234,235,234,235,228,229,224,225,229,228,225,224],
+        ("mn_winter_border_pines",0x7e)=>[230,231,228,229,234,235,229,228,230,231,255,96,234,235,97,98],
+        ("mn_winter_gunflint",0x78)=>[228,229,224,225,229,228,225,224,230,231,224,225,234,235,225,224],
+        ("mn_winter_gunflint",0x7a)=>[228,229,228,229,229,228,229,228,230,231,230,231,234,235,234,235],
+        ("mn_winter_gunflint",0x7b)=>[84,85,228,229,86,87,229,228,230,231,230,231,234,235,234,235],
+        ("mn_winter_north_shore",0xbd)=>[228,229,230,231,229,228,234,235,228,229,230,231,229,228,234,235],
+        ("mn_winter_north_shore",0xbe)=>[228,229,230,231,229,228,234,235,224,225,224,225,225,224,225,224],
         _=>return false,
     };
     let mask=match glyph{
@@ -151,8 +164,31 @@ fn r17_authentic_seasonal_ice_requires_actual_native_source_and_excludes_permane
     let mut layout=vec![0;0x3f0];layout[0x3e0..0x3f0].copy_from_slice(&[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228]);
     let mut palette=[0;256];palette[228]=11;
     let mask=b"1111221211122121112212111221211222121122212112221211222121122212".map(|v|v-b'0');
-    assert!(r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
-    assert!(!r17_seasonal_source("MnVoyageursIce","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
-    assert!(!r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"FLOOR",&mask));
-    layout[0x3e1]=228;assert!(!r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+    assert!(legacy_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+    assert!(!legacy_seasonal_source("MnVoyageursIce","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+    assert!(!legacy_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"FLOOR",&mask));
+    layout[0x3e1]=228;assert!(!legacy_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+}
+
+
+#[cfg(test)]
+#[test]
+fn late_northern_legacy_ice_authenticates_seasonal_source_only(){
+    let mut layout=vec![0;256*16];
+    let mut palette=[0;256];palette[228]=11;palette[229]=11;
+    let mask=b"1111221211122121112212111221211222121122212112221211222121122212".map(|v|v-b'0');
+    let solid=[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228];
+    for (name,bank,b,recipe) in [
+        ("MnR12C00R00","mn_winter_gunflint",0x3e,solid),
+        ("MnR13C00R00","mn_outdoor_winter_stairs",0x85,solid),
+        ("MnR13C00R01","mn_winter_north_shore",0xbd,[228,229,230,231,229,228,234,235,228,229,230,231,229,228,234,235]),
+        ("MnRainyRiverIcefields","mn_winter_outdoor",0x3e,solid),
+    ]{
+        let n=usize::from(b)*16;layout[n..n+16].copy_from_slice(&recipe);
+        assert!(legacy_seasonal_source(name,bank,&layout,&palette,b,228,0,0,"ICE",&mask));
+        assert!(!legacy_seasonal_source(name,bank,&layout,&palette,b,228,0,0,"WATER",&mask));
+        assert!(!legacy_seasonal_source("MnVoyageursIce",bank,&layout,&palette,b,228,0,0,"ICE",&mask));
+        layout[n+1]=0;
+        assert!(!legacy_seasonal_source(name,bank,&layout,&palette,b,228,0,0,"ICE",&mask));
+    }
 }

@@ -692,12 +692,12 @@ pub(super) fn seasonal_water_paint<'a>(
         }
         // Warm native water remains on the existing animated water sheet.
         if !phase.frozen() && matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
-        // Authenticated seasonal Route17 ponds share the same real winter
+        // Authenticated outdoor seasonal legacy ponds share the same real winter
         // pressure-crack field as frozen water. Preserve the legacy art of
         // every other authored ice course and all permanent indoor puzzles.
-        let r17_pond=phase.frozen()&&frame.priority_from_row.is_none()&&dynamic_ice::r17_seasonal_source(
+        let legacy_pond=phase.frozen()&&frame.priority_from_row.is_none()&&dynamic_ice::legacy_seasonal_source(
             name,&source.tileset.tileset_id,layout,&source.tileset.palette_map,block,glyph,sub_x,sub_y,raw,&frame.indices);
-        if phase.frozen() && !hole && !park_edge && !r17_pond && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
+        if phase.frozen() && !hole && !park_edge && !legacy_pond && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         // Former ice cells are real open water in the thaw. Use the regional
         // animated ripple field, not a uniform arithmetic stipple that repeats
         // visibly across the entire Rainy River basin. Native water already
