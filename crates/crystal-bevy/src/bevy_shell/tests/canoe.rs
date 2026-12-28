@@ -249,7 +249,7 @@ fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
             press(&mut c, GameButton::A);
         }
     }
-    panic!("registered Good Rod never hooked a Pokémon from the canoe");
+    panic!("registered Good Rod never hooked a PokÃ©mon from the canoe");
 }
 
 fn quantity(c: &VisibleShellController, runtime: &CrystalRuntime) -> u16 {
@@ -283,6 +283,26 @@ fn canoe_controller_shop_badge_gift_dialogue_repeat_and_continue() {
     const SHOP: &str = "MnStPaulAnglerHouse";
     let (root, runtime) = load();
     let (doorstep, arrival) = city_port(&runtime, CITY, SHOP);
+    let data = runtime.data();
+    let city = &data.maps[CITY];
+    let shop = &data.maps[SHOP];
+    let gym = &data.maps["MnStPaulGym"];
+    // Northstar's current authored Capitol award must lead to the actual
+    // southwest canoe-shop door, not a nondescript angler house.
+    if gym.scripts.contains_key("MnN2SouthBrannicMission") {
+        let constant = shop.attributes.map_constant.as_deref().expect("canoe shop map");
+        let entrance = city.events.warps.iter().find(|w| w.target_map_constant == constant)
+            .expect("native canoe shop facade");
+        assert_eq!((entrance.x, entrance.y), (11, 63));
+        let cue = gym.script_text_bodies["MnStPaulGymLeaderGiftText"].commands.iter()
+            .filter(|op| ["text", "line", "para"].contains(&op.command.as_str()))
+            .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
+            .collect::<Vec<_>>().join(" ");
+        for phrase in ["CAPITOL BADGE", "HM SURF", "free CANOE", "bridge on the west side",
+            "south bank west", "southwest boardwalk", "CANOE SHOP sign"] {
+            assert!(cue.contains(phrase), "missing {phrase}: {cue}");
+        }
+    }
     let sign = runtime.data().maps[CITY]
         .events
         .bg_events

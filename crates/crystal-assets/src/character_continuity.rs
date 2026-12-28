@@ -287,6 +287,17 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnStPaulGym",
+        &[(
+            "MnStPaulGymLeaderGiftText",
+            &[
+                "BRANNIC: I award the CAPITOL BADGE and my TM for STEEL WING! Any objections? The gavel snores.",
+                "Show your badge at the ST PAUL CANOE SHOP for HM SURF and a free CANOE.",
+                "Cross the bridge on the west side of the city, then follow the south bank west to the little shop on the southwest boardwalk. Read the CANOE SHOP sign.",
+            ],
+        )],
+    ),
+    (
         "MnStPaulUnionDepot",
         &[
             (
