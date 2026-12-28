@@ -3074,6 +3074,8 @@ pub(super) mod cave_finish;
 pub(super) mod city_paving;
 #[path = "forest_floor.rs"]
 mod forest_floor;
+#[path = "minnesota_turf.rs"]
+mod minnesota_turf;
 #[path = "ground_blend.rs"]
 mod ground_blend;
 #[path = "ice_rim.rs"]
@@ -3901,6 +3903,19 @@ impl<'a> GroundFinish<'a> {
             + self.map_origin[0];
         let row = ((n - self.geometry.origin_z) / self.geometry.tile_height).round() as i32
             + self.map_origin[1];
+        // A native Northstar lawn needs a continuous, short physical turf
+        // rather than many isolated paper flecks. Never touch its walking
+        // plane or force encounters, and never emit summer tufts over snow.
+        let center = [column as f32 + 0.5, row as f32 + 0.5];
+        if material == GroundMaterial::Lawn
+            && let Some((short, snow)) = self.path_palette.and_then(|p| p.regional_turf(center))
+        {
+            minnesota_turf::append(
+                mesh, positions, self.geometry, [column, row], short, snow,
+                |p| self.color(material, p),
+            );
+            return;
+        }
         if self.forest && material == GroundMaterial::Lawn {
             let canopy = (self.tree_darkness([(w + e) * 0.5, positions[0][1], (n + s) * 0.5])
                 / 0.30)
@@ -8769,6 +8784,32 @@ mod tests {
             assert_eq!(pool.color(material, point), harbor.color(material, point));
         }
     }
+    #[test]
+    fn northstar_turf_keeps_the_verified_ground_plane_and_winter_walkway() {
+        let f = frame(1, 1, vec![source_with_tile(0x01, 0, 0, 0x05)]);
+        let g = geometry(&f);
+        let cells: Vec<_> = f.tiles.iter().collect();
+        let mut finish = GroundFinish::new("MnMinneapolis", &cells, &g, [10, 9]);
+        let (w, e, n, s) = g.bounds(0, 0);
+        let footprint = [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]];
+        finish.path_palette = Palette::for_ground("MnMinneapolis", Some(false));
+        let mut lawn = SurfaceMeshData::default();
+        finish.append_surface(&mut lawn, GroundMaterial::Lawn, footprint);
+        let mut dry_path = SurfaceMeshData::default();
+        finish.append_surface(&mut dry_path, GroundMaterial::Path, footprint);
+        finish.path_palette = Palette::for_ground("MnMinneapolis", Some(true));
+        let mut snow = SurfaceMeshData::default();
+        finish.append_surface(&mut snow, GroundMaterial::Lawn, footprint);
+        let mut snow_path = SurfaceMeshData::default();
+        finish.append_surface(&mut snow_path, GroundMaterial::Path, footprint);
+        assert!(footprint.iter().all(|p| lawn.positions.contains(p) && snow.positions.contains(p)));
+        assert!(lawn.positions.iter().any(|p| p[1] > g.tile_height * 0.06));
+        assert!(snow.positions.iter().all(|p| p[1] == 0.));
+        assert_eq!(dry_path.positions, snow_path.positions);
+        assert_eq!(dry_path.indices, snow_path.indices);
+        assert_eq!(lawn.positions.iter().filter(|p| p[1] == 0.).count(), snow.positions.len());
+    }
+
     #[test]
     fn surface_grain_and_color_remain_anchored_when_the_source_grid_scrolls() {
         let frame = frame(1, 1, vec![source_with_tile(0x01, 0, 0, 0x06)]);
