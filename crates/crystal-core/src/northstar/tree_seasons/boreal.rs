@@ -36,6 +36,15 @@ const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xfff
 #[rustfmt::skip]
 const ELY_PASS:[u32;12]=[0x7f,0x67,0x71,0x71,0x61,0xb,0x60,0x68,0x71,0x61,0x61,0x7f];
 
+// Route1 Driftless source: eight exact all-WALL private native 9d..9f/
+// c8..cb crown recipes (a5/a6/b0..b5), earlier southern style 0.
+#[rustfmt::skip]
+const DRIFTLESS:[u32;20]=[
+0xffffffff,0xfffffe07,0xffffe183,0xfffb4001,0xfff88001,0xd2d00003,0xc8400087,0x80400007,
+0x80400043,0xb0400041,0xb0838029,0x80044051,0x3000800,0xe30c616b,0xf80e8067,0xf001401f,
+0xf8210001,0xf0018001,0xe300e001,0xfffffc01,
+];
+
 // Three Bluff Trail sections: actual complete all-WALL private crown
 // recipes in mn_outdoor_headwaters_stairs and mn_headwaters, all f0..fe.
 // Their earlier classic southern painter uses style 1, not regional River.
@@ -93,6 +102,7 @@ fn southern_kind(col:i32,row:i32,style:u8)->HeadwatersTree{
 pub fn headwaters_half(map:&str,p:[i32;2])->Option<HeadwatersTree>{
     if p[0]%2!=0||p[1]%4!=0{return None;}
     let(width,rows,chart,style):(i32,&[u32],[i32;2],u8)=match map{
+        "MnR01C00R00"=>(32,&DRIFTLESS,[0,0],0),
         "MnR05C00R00"=>(32,&BLUFF_NORTH,[0,0],1),"MnR05C00R01"=>(32,&BLUFF_MIDDLE,[0,96],1),
         "MnR05C00R02"=>(32,&BLUFF_SOUTH,[0,192],1),
         "MnR08C00R00"=>(32,&HEADWATERS_NW,[0,0],2),"MnR08C00R01"=>(32,&HEADWATERS_SW,[0,96],2),
@@ -280,6 +290,19 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn driftless_native_private_crowns_match_original_southern_style_zero(){
+    let mut count=0;let mut different=0;
+    for y in 0..20{for x in 0..32{for side in [0,2]{
+        let p=[x*4+side,y*4];let owned=DRIFTLESS[y as usize]&(1<<x)!=0;
+        let(col,row)=(p[0]/2,p[1]/2+1);
+        let expected=owned.then(||southern_kind(col,row,0));
+        assert_eq!(headwaters_half("MnR01C00R00",p),expected);count+=usize::from(owned);
+        if let Some(kind)=expected{different+=usize::from(kind!=headwaters_kind(col,row));}
+    }}}
+    assert_eq!(count,504);assert!(different>50);
+    assert!(headwaters_half("MnR01Cave1F",[0,0]).is_none());
+ }
+
  #[test]fn bluff_three_native_sheets_keep_original_southern_style_one(){
     let mut counts=[0;3];let mut different=0;
     for(i,map,rows,y_offset)in[(0,"MnR05C00R00",&BLUFF_NORTH[..],0),(1,"MnR05C00R01",&BLUFF_MIDDLE[..],96),(2,"MnR05C00R02",&BLUFF_SOUTH[..],192)]{
