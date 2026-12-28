@@ -1034,7 +1034,11 @@ pub(super) fn append(
             u,
             winter,
         );
-        mesh.solid.uvs[sculpture_start..].fill(super::park_basin::SCULPTURE);
+        for uv in &mut mesh.solid.uvs[sculpture_start..] {
+            if !super::park_basin::sculpture_owned(*uv) {
+                *uv=super::park_basin::SCULPTURE;
+            }
+        }
         let rail_start=mesh.solid.uvs.len();
         for (i,[a,b]) in CHERRY_RAILS.into_iter().enumerate() {
             let position=|p:[f32;2]|Vec3::new(w+p[0]*u,0.,n+p[1]*u);

@@ -16,6 +16,10 @@ pub(super) use north_pool::OWNER as NORTH_POOL_LANDSCAPE;
 /// Temporary CPU-only ownership label on the sculpture's actual vertices.
 /// Cleared before final shader/vertex publication.
 pub(super) const SCULPTURE: [f32; 2] = [42971., 13517.];
+pub(super) fn sculpture_tag(role:u8)->[f32;2]{[SCULPTURE[0],SCULPTURE[1]+f32::from(role.min(3))]}
+pub(super) fn sculpture_owned(uv:[f32;2])->bool{
+    uv[0]==SCULPTURE[0] && (SCULPTURE[1]..=SCULPTURE[1]+3.).contains(&uv[1])
+}
 /// Distinct temporary owner for the dry outline fence; territory fitting
 /// seats it to the final plaza, then clears the marker before publication.
 pub(super) const CHERRY_RAIL_TAG:[f32;2]=[42972.,13519.];
@@ -264,7 +268,7 @@ fn remove_old_ice(
         });
         let hole = owner.is_some_and(|i| cells[i].source.tileset_id.as_ref() == "mn_live_ice_hole")
             && ids.iter().all(|&i| surface.normals[i][1] > 0.80);
-        let keep_sculpture = ids.iter().any(|&i| surface.uvs[i] == SCULPTURE);
+        let keep_sculpture = ids.iter().any(|&i| sculpture_owned(surface.uvs[i]));
         if owner.is_none() || keep_sculpture || !(lake_ice || hole) {
             indices.extend_from_slice(tri);
         }
@@ -278,7 +282,7 @@ fn fit_sculpture(mesh: &mut TerrainMeshData, target: Option<f32>, unit: f32) {
         .positions
         .iter()
         .zip(&mesh.solid.uvs)
-        .filter(|(_, uv)| **uv == SCULPTURE)
+        .filter(|(_, uv)| sculpture_owned(**uv))
         .map(|(p, _)| p[1])
         .fold(f32::INFINITY, f32::min);
     if !bottom.is_finite() {
@@ -286,9 +290,9 @@ fn fit_sculpture(mesh: &mut TerrainMeshData, target: Option<f32>, unit: f32) {
     }
     let lift = target.map_or(0., |y| y - bottom - 0.025 * unit);
     for (p, uv) in mesh.solid.positions.iter_mut().zip(&mut mesh.solid.uvs) {
-        if *uv == SCULPTURE {
+        if sculpture_owned(*uv) {
             p[1] += lift;
-            *uv = [0.; 2];
+            *uv = [86610. + (uv[1]-SCULPTURE[1]), 0.];
         }
     }
 }
@@ -758,6 +762,21 @@ mod tests {
         assert_eq!(mesh.solid.indices.len(),12);
         assert!(mesh.solid.uvs[6..10].iter().all(|v|v[0]>54000.));
         assert!(mesh.solid.indices[9..].iter().all(|&i|mesh.solid.uvs[i as usize]==north_pool::FACADE_UV));
+    }
+
+    #[test]
+    fn sculpture_fit_keeps_each_optical_role_and_relative_geometry() {
+        let mut mesh=TerrainMeshData::default();
+        for role in 1..=3 {
+            let a=Vec3::new(1.,role as f32,1.);
+            append_cherry_triangle(&mut mesh.solid,[a,a+Vec3::X,a+Vec3::Z],
+                [[0.70,0.20,0.10,1.];3],[sculpture_tag(role);3]);
+        }
+        fit_sculpture(&mut mesh,Some(3.),8.);
+        for (i,role) in (1..=3).enumerate() {
+            assert_eq!(mesh.solid.uvs[i*3],[86610.+role as f32,0.]);
+            assert!((mesh.solid.positions[i*3][1]-(2.8+i as f32)).abs()<1e-5);
+        }
     }
 
     #[test]

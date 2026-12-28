@@ -125,6 +125,7 @@ struct Piece {
     metallic: f32,
     wheel_part: fair_wheel_motion::Part,
     gate_header: bool,
+    spoon_role: u8,
 }
 
 // These named parts are the actual authored span in the Gate Five GLB,
@@ -273,6 +274,10 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
                     metallic: pbr.metallic_factor(),
                     wheel_part: fair_wheel_motion::role(node.name().unwrap_or("")),
                     gate_header: gate_header(node.name().unwrap_or("")),
+                    spoon_role: match mat.name().unwrap_or("") {
+                        "lacquer vermilion" => 1, "stem bronze" => 2,
+                        "stainless polished" | "stainless underside" => 3, _ => 0,
+                    },
                 });
             }
         }
@@ -405,6 +410,33 @@ pub(in crate::mesh) fn append_spoon(
     )
 }
 
+// Retain authenticated GLB topology and bowl contact; refine the cherry's
+// upper shoulders, narrowed base, deep stem cleft and curved bronze stem.
+fn spoon_shape(p: Vec3, role: u8) -> Vec3 {
+    let center=Vec3::new(9.04,2.45,-4.03);
+    let v=p-center;
+    if role==1 {
+        let h=(v.y/1.13).clamp(-1.,1.);
+        let shoulder=((h-0.31)/0.46).powi(2);
+        let flare=1.0+0.11*(-shoulder).exp()+0.13*h;
+        let cleft=(-((v.x/0.42).powi(2)+(v.z/0.48).powi(2))).exp()
+            * ((h-0.35)/0.65).clamp(0.,1.).powi(2);
+        center+Vec3::new(v.x*flare+0.045*h,v.y-0.25*cleft,v.z*flare*1.035)
+    } else if role==2 {
+        let t=((v.y-1.0)/1.44).clamp(0.,1.);
+        center+Vec3::new(v.x-0.29*t*t+0.045,v.y-0.23*(1.-t).powi(2),v.z-0.20*t*t)
+    } else { p }
+}
+fn spoon_normal(p: Vec3, n: Vec3, role: u8) -> Vec3 {
+    if role!=1 && role!=2 { return n; }
+    let ref_axis=if n.y.abs()>0.8 {Vec3::X} else {Vec3::Y};
+    let t=ref_axis.cross(n).normalize_or_zero();
+    let b=n.cross(t).normalize_or_zero();
+    let step=0.002;
+    let a=spoon_shape(p+t*step,role)-spoon_shape(p-t*step,role);
+    let c=spoon_shape(p+b*step,role)-spoon_shape(p-b*step,role);
+    a.cross(c).normalize_or_zero()
+}
 fn append_transformed(
     asset: Asset,
     target: &mut SurfaceMeshData,
@@ -441,7 +473,10 @@ fn append_transformed(
                 std::mem::swap(&mut b, &mut c);
             }
             let points =
-                [a, b, c].map(|i| origin + scale * Vec3::from_array(primitive.positions[i]));
+                [a, b, c].map(|i| {
+                    let p=Vec3::from_array(primitive.positions[i]);
+                    origin+scale*if asset==Asset::Spoon {spoon_shape(p,primitive.spoon_role)} else {p}
+                });
             if (points[1] - points[0])
                 .cross(points[2] - points[0])
                 .length_squared()
@@ -454,9 +489,16 @@ fn append_transformed(
             // is not indexed by a second degenerate triangle.
             for i in [a, b, c, a] {
                 let p = Vec3::from_array(primitive.positions[i]);
-                let normal = (Vec3::from_array(primitive.normals[i]) / scale).normalize();
-                let q = origin + scale * p;
+                let n=Vec3::from_array(primitive.normals[i]);
+                let normal = ((if asset==Asset::Spoon {spoon_normal(p,n,primitive.spoon_role)} else {n})/scale).normalize();
+                let q = origin+scale*if asset==Asset::Spoon {spoon_shape(p,primitive.spoon_role)} else {p};
                 let mut color = primitive.pigment;
+                if asset==Asset::Spoon && primitive.spoon_role==1 {
+                    let h=((p.y-1.32)/2.26).clamp(0.,1.);
+                    color=[0.34+0.38*h,0.009+0.023*h,0.025+0.023*h,1.];
+                } else if asset==Asset::Spoon && primitive.spoon_role==2 {
+                    color=[0.14,0.105,0.055,1.];
+                }
                 if matches!(asset, Asset::Bungalow | Asset::Store | Asset::Lodge)
                     && primitive.finish == Finish::Roof
                     && variant >= 3
@@ -491,7 +533,7 @@ fn append_transformed(
                 // Preserve authored base colors, per-material optics and
                 // smooth normals with the live field shader; winter coats
                 // only upward roof and coping surfaces, never glass or letters.
-                if snowy
+                let winter_dusting=snowy
                     && (p.y > 3.92
                         || (primitive.finish == Finish::Roof && p.y > 2.5)
                         || (asset == Asset::Spoon
@@ -501,8 +543,8 @@ fn append_transformed(
                     && matches!(
                         primitive.finish,
                         Finish::Metal | Finish::Roof | Finish::Stone
-                    )
-                {
+                    );
+                if winter_dusting {
                     let alpha = 0.72 + (normal.y - 0.72).max(0.) * 0.4;
                     for k in 0..3 {
                         color[k] += ([0.83, 0.91, 0.98][k] - color[k]) * alpha;
@@ -516,6 +558,9 @@ fn append_transformed(
                     Finish::Roof => [p.x, scenery_finish::TOWN_SLATE_BASE + p.y.min(7.) * 0.27],
                     _ => scenery_finish::ATLAS_PAINT_UV,
                 };
+                if asset==Asset::Spoon {
+                    uv=crate::mesh::park_basin::sculpture_tag(primitive.spoon_role);
+                }
                 if asset == Asset::Wheel {
                     let light = primitive.finish == Finish::Light;
                     uv = fair_wheel_motion::uv(primitive.wheel_part, p, scale, light).unwrap_or(
@@ -751,6 +796,28 @@ mod tests {
         assert!(prepared_source_blocks(g, Vec3::new(48., 75., -64.), Vec3::new(48., 16., -5.)));
         assert!(!prepared_source_blocks(g, Vec3::new(48., 12., 8.), Vec3::new(48., 12., -40.)));
         assert!(!prepared_source_blocks(g, Vec3::new(8., 75., 32.), Vec3::new(8., 16., -27.)));
+    }
+
+    #[test]
+    fn spoon_uses_distinct_materials_and_deformed_smooth_berry_without_moving_steel() {
+        let model=model(Asset::Spoon).expect("actual authored spoon asset");
+        for role in 1..=3 {
+            assert!(model.iter().any(|p|p.spoon_role==role));
+        }
+        let center=Vec3::new(9.04,2.45,-4.03);
+        let upper=center+Vec3::new(0.8,0.35,0.);
+        let lower=center+Vec3::new(0.8,-0.80,0.);
+        assert!(spoon_shape(upper,1).x>upper.x);
+        assert!(spoon_shape(lower,1).x<lower.x);
+        let top=center+Vec3::Y;
+        assert!(spoon_shape(top,1).y<top.y-0.1);
+        assert_eq!(spoon_shape(lower,3),lower);
+        for p in model.iter().filter(|p|p.spoon_role==1 || p.spoon_role==2) {
+            for (&v,&n) in p.positions.iter().zip(&p.normals) {
+                let n=spoon_normal(Vec3::from_array(v),Vec3::from_array(n),p.spoon_role);
+                assert!(n.is_finite() && n.length_squared()>0.9);
+            }
+        }
     }
 
     #[test]
