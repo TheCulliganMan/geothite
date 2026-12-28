@@ -28,6 +28,7 @@ pub(super) struct Palette {
     paving: Paving,
     snow: SnowLine,
     live_snow: bool,
+    regional: bool,
     south: Option<SouthStreet>,
 }
 
@@ -351,9 +352,18 @@ impl Palette {
             landscape,
             paving,
             live_snow: ground.is_some(),
+            regional: minnesota::outdoors(map),
             snow: if map == "MnStillrootGrove" { SnowLine::Winter } else { match ground { Some(true) => SnowLine::Winter, Some(false) => SnowLine::Clear, None => SnowLine::for_map(map) } },
             south: SouthStreet::for_map(map),
         })
+    }
+
+    /// Only Northstar's authored outdoor turf opts into physical lawn blades.
+    /// These are decoration, not wild-grass encounter tiles. The same source
+    /// climate as the ground pigment governs their seasonal appearance.
+    pub(super) fn regional_turf(self, point: [f32; 2]) -> Option<(bool, f32)> {
+        self.regional
+            .then(|| (matches!(self.landscape, Landscape::Town(_)), self.snow.cover(point)))
     }
 
     pub(super) fn pigment(self, material: GroundMaterial, point: [f32; 2], broad: f32) -> Color {
@@ -604,6 +614,23 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn regional_turf_uses_live_climate_and_distinguishes_mown_parks_from_country() {
+        let point = [24., 12.];
+        assert_eq!(
+            Palette::for_ground("MnMinneapolis", Some(false)).unwrap().regional_turf(point),
+            Some((true, 0.))
+        );
+        assert_eq!(
+            Palette::for_ground("MnR16C00R00", Some(false)).unwrap().regional_turf(point),
+            Some((false, 0.))
+        );
+        for map in ["MnMinneapolis", "MnR16C00R00"] {
+            assert_eq!(Palette::for_ground(map, Some(true)).unwrap().regional_turf(point).unwrap().1, 1.);
+        }
+        assert!(Palette::for_map("NewBarkTown").unwrap().regional_turf(point).is_none());
+    }
+
     #[test]
     fn regional_blades_share_the_native_silhouette_and_sway_coordinates() {
         let mut mesh = SurfaceMeshData::default();
