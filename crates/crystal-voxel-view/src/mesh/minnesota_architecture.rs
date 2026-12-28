@@ -1502,8 +1502,12 @@ fn stall(
         _ => [0.77, 0.35, 0.06],
     };
     // Keep the counter low enough to see the attendants' feet and hands.
-    stand.block([0.08, span - 0.08], [0., 0.55], [0.1, 1.76], color);
-    stand.block([0., span], [0.54, 0.74], [0.04, 1.86], CREAM);
+    if address == [8, 24] && width == 8 {
+        midway::quiz_counter(&mut stand);
+    } else {
+        stand.block([0.08, span - 0.08], [0., 0.55], [0.1, 1.76], color);
+        stand.block([0., span], [0.54, 0.74], [0.04, 1.86], CREAM);
+    }
     for x in [0.48, span - 0.48] {
         stand.block([x - 0.19, x + 0.19], [0., 2.68], [2.98, 4.42], TIMBER);
         let lamp = stand.surface.positions.len();
@@ -2256,6 +2260,35 @@ mod tests {
                 if height > 2.84 * 8. {
                     assert!((-16.0..=0.0).contains(&depth), "vendor aisle at {x},{y}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn fair_quiz_counter_respects_the_exact_u_and_open_attendant_cells() {
+        // Original 80 [COUNTER,FLOOR,COUNTER,COUNTER] and
+        // 81 [FLOOR,COUNTER,COUNTER,COUNTER]. The quiz host stands in
+        // the left central FLOOR at (9,24), right central FLOOR is open.
+        let grid = GridGeometry {
+            width: 8, height: 8, tile_width: 8., tile_height: 8.,
+            origin_x: 0., origin_z: 0.,
+        };
+        let mut surface = super::SurfaceMeshData::default();
+        super::midway::quiz_counter(&mut super::Structure {
+            surface: &mut surface, grid: &grid, west: 0., south: 0.,
+        });
+        assert!(surface.positions.len() > 200);
+        for &[x,y,z] in &surface.positions {
+            let (x,y,d)=(x/8.,y/8.,-z/8.);
+            assert!((0.0..=8.).contains(&x));
+            if y < 1. {
+                assert!((0.0..=4.).contains(&d), "counter leaves original front course");
+                assert!(d <= 2. || x < 2. || x > 6.,
+                    "ground-supported fitting intrudes into resident floor: {x},{y},{d}");
+                assert!(y <= 0.72);
+            } else {
+                assert!(d > 3.5 && d < 4.5 && y <= 2.8,
+                    "rear sign overhangs actor's face or course: {x},{y},{d}");
             }
         }
     }

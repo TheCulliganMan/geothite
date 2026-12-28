@@ -32,6 +32,49 @@ pub(super) fn stripe([x, y]: [i32; 2], bay: usize) -> Option<Paint> {
     }
 }
 
+/// Exact Wheel/QUIZ booth: native 80/81 front course has four COUNTER
+/// cells south and two COUNTER returns north; the two middle northern
+/// movement cells are FLOOR and hold the standing quiz host at (9,24).
+/// The U-shaped joinery replaces the oversized blank straight plank.
+pub(super) fn quiz_counter(h: &mut Structure<'_>) {
+    let cedar = [0.37, 0.17, 0.095];
+    let lacquer = [0.67, 0.082, 0.093];
+    let enamel = [0.045, 0.22, 0.43];
+    // All ground-supported pieces stay within the authentic U footprint.
+    for (x, d) in [([0.12, 7.88], [0.12, 1.62]), ([0.12, 1.82], [1.62, 3.76]),
+                   ([6.18, 7.88], [1.62, 3.76])] {
+        h.block(x, [0., 0.46], d, cedar);
+        h.block([x[0]-0.04, x[1]+0.04], [0.46, 0.59], [d[0]-0.04, d[1]+0.04], CREAM);
+    }
+    // Painted recessed joinery, split into four panels so the frontage
+    // reads as an actual fitted service counter, not a plain timber wall.
+    for i in 0..4 {
+        let x = i as f32 * 2.;
+        h.block([x+0.23, x+1.77], [0.08, 0.42], [0.09, 0.14], lacquer);
+        h.block([x+0.40, x+1.60], [0.14, 0.36], [0.055, 0.091], enamel);
+        for xx in [x+0.25, x+1.75] {
+            h.block([xx, xx+0.055], [0.115, 0.39], [0.025, 0.09], GOLD);
+        }
+    }
+    // Prize-token tray on each actual blocked return, never in the
+    // attendant's two middle standing tiles.
+    for x in [0.92, 7.08] {
+        h.block([x-0.48,x+0.48],[0.60,0.65],[2.28,3.26],cedar);
+        for i in 0..3 {
+            let d=2.42+i as f32*0.31;
+            h.block([x-0.27,x+0.27],[0.65,0.71],[d,d+0.19],GOLD);
+        }
+    }
+    // Shallow inset enamel fascia, low enough for hands and face to remain
+    // visible. A second real sign mounts on the existing rear canopy.
+    h.block([2.28,5.72],[0.10,0.43],[0.02,0.10],enamel);
+    for (i,c) in b"QUIZ".iter().copied().enumerate() {
+        vendors::paint_letter(h,c,Vec2::new(3.15+i as f32*0.46,0.15),
+            Vec2::new(0.087,0.039),0.018,CREAM,false);
+    }
+    vendors::label(h,"QUIZ",enamel,Vec2::new(4.,2.25),4.12);
+}
+
 pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize, snowy: bool) {
     if vendors::append(stand, address, width) {
         vendors::countercraft(stand, address, width);
