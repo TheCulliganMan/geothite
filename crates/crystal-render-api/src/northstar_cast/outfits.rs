@@ -361,8 +361,20 @@ fn signature(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool) {
             canvas.layer(5, 11, &["zggggz", "cCzzCc"]);
             canvas.layer(11, 11, &["..g", ".sT#", "#vcc#", "#c#C#"]);
         }
+        ("mn_leader_orlis", Back) => {
+            // Shearling cape: irregular hem and central clasp seam, not a bare tunic.
+            canvas.layer(3, 10, &["vvwwwwvwwv", "cvwvwvwvvc", "CvvcvcvvCC"]);
+        }
+        ("mn_leader_norek", Back) => {
+            // Blue wool coat and the white storm collar around the neck.
+            canvas.layer(3, 10, &["qwwwwwwwwq", "vvccccccvv", ".CccccccC."]);
+        }
         ("mn_leader_norek", Front) if !step => {
             canvas.layer(2, 11, &["#vccssccvvC#", ".#vccCCccC#", "...g....g"]);
+        }
+        ("mn_elite_flint", Back | Profile) => {
+            // The actual armor has independent pauldrons with lower dark edges.
+            canvas.layer(3, 10, &["vwq....qwv", "zq......qz"]);
         }
         ("mn_elite_flint", Front) if !step => {
             canvas.layer(2, 11, &["#llss#ssssl#", ".#qzsslzq#", "..##DD##"]);

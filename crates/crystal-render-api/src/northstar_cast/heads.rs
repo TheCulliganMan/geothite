@@ -748,14 +748,23 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         "mn_leader_varel" | "mn_leader_sivren" | "mn_elite_fern" => {
             ([".ff..ff.", ".w#ls#w.", "bm#ls#mb"], [".ff.", ".#w.", "l#mb"])
         }
-        "mn_elite_halden" | "mn_leader_brannic" | "mn_leader_norek" => {
+        "mn_leader_norek" => {
+            ([".qq..qq.", "Sw#ls#wS", ".s#ss#s."], [".qq.", ".#ws", "S#ss"])
+        }
+        "mn_elite_halden" | "mn_leader_brannic" => {
             (["fff..fff", "Sw#ls#wS", ".n#ss#n."], ["fff.", ".#wS", "S#nS"])
         }
         "mn_elite_veil" => {
             ([".TT..TT.", "qw#..#wq", ".z#ls#z."], [".TT.", ".#wq", ".#z."])
         }
-        "mn_leader_torven" | "mn_leader_orlis" | "mn_resident_fishing_guru" => {
+        "mn_leader_orlis" => {
+            ([".hh..hh.", "Sw#ls#wS", ".ebllbe."], [".hh.", ".#w.", "lSeb"])
+        }
+        "mn_leader_torven" | "mn_resident_fishing_guru" => {
             ([".hh..hh.", "Sw#ls#wS", ".e#ll#e."], [".hh.", ".#w.", "l#e."])
+        }
+        "mn_elite_flint" => {
+            (["ff....ff", "S#lss#wS", ".eSllSe."], ["ff..", ".#ws", "Sles"])
         }
         "mn_duty_ice_a"
         | "mn_duty_ice_b"
@@ -763,7 +772,6 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         | "mn_portrait_ice_enforcer"
         | "mn_portrait_ice_operative"
         | "mn_portrait_executive_m"
-        | "mn_elite_flint"
         | "mn_portrait_blackbelt_t" => {
             (["ff....ff", "Sw#..#wS", "Sn#SS#nS"], ["ff..", ".#ws", "S#nS"])
         }

@@ -372,6 +372,9 @@ mod tests {
             "mn_rival_reed",
             "mn_portrait_champion",
             "mn_leader_varel",
+            "mn_leader_norek",
+            "mn_leader_orlis",
+            "mn_elite_flint",
             "mn_portrait_bug_catcher",
             "mn_portrait_camper",
             "mn_portrait_cooltrainer_m",
@@ -412,6 +415,26 @@ mod tests {
             assert!(refresh(id, &mut rgba, None), "{id} stock art");
             assert_eq!(rgba, expected.as_flattened(), "{id} replacement");
             assert!(!refresh(id, &mut rgba, None), "{id} already current");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn three_major_faces_keep_native_silhouette_and_dark_pupils() -> Result<()> {
+        let npcs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../planning/minnesota/npcs");
+        for (id, y, pupils) in [
+            ("mn_elite_flint", 9, [27, 31]),
+            ("mn_leader_orlis", 7, [26, 30]),
+            ("mn_leader_norek", 10, [25, 30]),
+        ] {
+            let original = cast_pixels::portrait(id, &fs::read(npcs.join(format!("northstar-v02/portraits/{id}.json")))?)?;
+            let revised = cast_pixels::portrait(id, &fs::read(npcs.join(format!("northstar-v03/portraits/{id}.json")))?)?;
+            assert_ne!(original, revised);
+            assert!(original.iter().zip(&revised).all(|(a,b)| a[3] == b[3]), "{id} silhouette");
+            assert_eq!(&original[18 * 56..], &revised[18 * 56..], "{id} body");
+            for x in pupils {
+                assert_eq!(revised[y * 56 + x], [19,14,43,255], "{id} pupil");
+            }
         }
         Ok(())
     }

@@ -159,3 +159,20 @@ fn team_ice_uniforms_keep_eyes_rank_and_complete_contact_frames() {
     assert_eq!(super::team_ice_source("rocket"), None);
     assert_eq!(super::team_ice_source("officer"), None);
 }
+
+
+#[test]
+fn major_leaders_retain_distinct_faces_and_clothing_in_each_stride() {
+    for (id, x, y, expected) in [
+        ("mn_elite_flint", 4, 10, [255, 250, 250, 255]),
+        ("mn_leader_orlis", 5, 11, [255, 250, 250, 255]),
+        ("mn_leader_norek", 7, 10, [255, 250, 250, 255]),
+    ] {
+        let sheet = find(id).unwrap().walking_sheet(None);
+        // Their distinctive rear costume details are visible in both gait frames.
+        for pose in [1, 4] {
+           let i = (y * 16 + x) * 4;
+           assert_eq!(&sheet[pose][i..i+4], &expected, "{id} rear silhouette");
+        }
+    }
+}
