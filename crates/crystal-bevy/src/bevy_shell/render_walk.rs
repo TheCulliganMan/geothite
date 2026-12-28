@@ -503,6 +503,49 @@ fn walk_steps_release_after_a_warp_to_identical_coordinates() {
     assert!(position_changed(Some(&start), "RedsHouse2F", start.1));
 }
 
+// The review writes ButtonInput directly, after the physical keyboard event
+// adapter. It must use the shell's logical keys. Physical Backspace is only
+// translated to Select at the external KeyboardInput event boundary.
+fn review_logical_key(c: char) -> Result<KeyCode> {
+    match c {
+        'R' => Ok(KeyCode::ArrowRight),
+        'L' => Ok(KeyCode::ArrowLeft),
+        'U' => Ok(KeyCode::ArrowUp),
+        'D' => Ok(KeyCode::ArrowDown),
+        'A' => Ok(KeyCode::KeyZ),
+        'B' => Ok(KeyCode::KeyX),
+        'S' => Ok(KeyCode::Enter),
+        'F' => Ok(KeyCode::ShiftRight),
+        _ => Err(anyhow::anyhow!(
+            "--walk accepts only R,L,U,D,A,B,S,F (Select)"
+        )),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn native_fishing_review_select_is_the_logical_button_and_releases_between_casts() {
+    let key = review_logical_key('F').unwrap();
+    assert_eq!(key, KeyCode::ShiftRight);
+    let mut input = ButtonInput::<KeyCode>::default();
+    // Test the actual production overworld keyboard collector, not just a
+    // parser label. Releasing must allow a subsequent ordinary cast.
+    input.press(key);
+    assert_eq!(
+        collect_overworld_keyboard_buttons(&input, false, false, false, false, false),
+        vec![GameButton::Select]
+    );
+    input.release(key);
+    assert!(
+        collect_overworld_keyboard_buttons(&input, false, false, false, false, false).is_empty()
+    );
+    input.press(key);
+    assert_eq!(
+        collect_overworld_keyboard_buttons(&input, false, false, false, false, false),
+        vec![GameButton::Select]
+    );
+}
+
 pub(super) fn install(
     app: &mut App,
     route: &str,
@@ -532,17 +575,7 @@ pub(super) fn install(
     }
     let route = route
         .chars()
-        .map(|c| match c {
-            'R' => Ok(KeyCode::ArrowRight),
-            'L' => Ok(KeyCode::ArrowLeft),
-            'U' => Ok(KeyCode::ArrowUp),
-            'D' => Ok(KeyCode::ArrowDown),
-            'A' => Ok(KeyCode::KeyZ),
-            'B' => Ok(KeyCode::KeyX),
-            'S' => Ok(KeyCode::Enter),
-            'F' => Ok(KeyCode::Backspace),
-            _ => Err(anyhow::anyhow!("--walk accepts only R,L,U,D,A,B,S,F (Select)")),
-        })
+        .map(review_logical_key)
         .collect::<Result<Vec<_>>>()?;
     anyhow::ensure!(!route.is_empty(), "--walk must contain directions");
     let pc_input_pulse = match std::env::var("CRYSTAL_RENDER_TEST_WALK_PC_PULSE").as_deref() {
@@ -681,10 +714,15 @@ fn inject_synthetic_keys(
     if walk.synthetic_input && walk.started() && !walk.finished {
         input.keys = keyboard.clone();
         if std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some()
-            && keyboard.just_pressed(KeyCode::KeyZ)
+            && (keyboard.just_pressed(KeyCode::KeyZ) || keyboard.just_pressed(KeyCode::ShiftRight))
         {
             eprintln!(
-                "review A: pose={:?} walk_ticks={} moving_objects={} interaction={:?}",
+                "review {}: pose={:?} walk_ticks={} moving_objects={} interaction={:?}",
+                if keyboard.just_pressed(KeyCode::ShiftRight) {
+                    "SELECT"
+                } else {
+                    "A"
+                },
                 shell.shell.session().snapshot(),
                 shell.player_walk_frame_ticks,
                 shell.object_walk_from.len(),
@@ -740,14 +778,25 @@ pub(super) fn drive(
         && ((walk.hold_on_battle && visible_battle)
             || (walk.hold_on_move_menu && visible_move_menu))
     {
-        if walk.route.contains(&KeyCode::Backspace) {
-            let origin=runtime.battle_origin.published().expect("native fishing requires a real battle origin");
-            assert_eq!(origin.kind,BattleOriginKind::Wild);
-            assert_eq!(origin.battle_type,"BATTLETYPE_FISH");
-            assert!(matches!(&origin.contact,Some(BattleOriginContact::FishingWaterTarget{map_id,..}) if map_id==&origin.source.map_name));
-            assert!(runtime.battle_origin.bound_fishing.as_ref().is_some_and(|bound|bound.publication.is_some() && bound.anchors.is_some()),
-                "native fishing requires witnessed rendered shoreline, not a synthetic battle stage");
-            println!("witnessed native fishing battle: {:?}",origin.contact);
+        if walk.route.contains(&KeyCode::ShiftRight) {
+            let origin = runtime
+                .battle_origin
+                .published()
+                .expect("native fishing requires a real battle origin");
+            assert_eq!(origin.kind, BattleOriginKind::Wild);
+            assert_eq!(origin.battle_type, "BATTLETYPE_FISH");
+            assert!(
+                matches!(&origin.contact,Some(BattleOriginContact::FishingWaterTarget{map_id,..}) if map_id==&origin.source.map_name)
+            );
+            assert!(
+                runtime
+                    .battle_origin
+                    .bound_fishing
+                    .as_ref()
+                    .is_some_and(|bound| bound.publication.is_some() && bound.anchors.is_some()),
+                "native fishing requires witnessed rendered shoreline, not a synthetic battle stage"
+            );
+            println!("witnessed native fishing battle: {:?}", origin.contact);
         }
         if walk.running_input {
             let origin = runtime
@@ -1008,7 +1057,8 @@ pub(super) fn drive(
     if walk.first_builds.is_none() {
         if settings.enabled {
             if status.active_frames < 90
-                || (frame.active && !visible_battle
+                || (frame.active
+                    && !visible_battle
                     && !render_capture::recording_world_ready(capture.as_deref()))
             {
                 return;
