@@ -51,8 +51,17 @@ def trout_pigment(s,t,a,head=False):
  # Distinct original markings: ice-blue juvenile's angled light lateral band
  # and narrow dash streaks; adult broad ochre trout-salmon flank patches.
  if adult:
-  mark=max(max(0,1-((t-q)/.095)**2-((f-.03)/.35)**2) for q in (.25,.42,.61,.78))
-  light=max(.78*stripe,min(1,1.65*mark))
+  # Mature trout has a dark emerald back, oblique gold bars and
+  # a wide pale band above a rounded warm belly, not oval juvenile
+  # polka dots. Native pigment weights follow actual flank height.
+  mark=max(max(0,1-abs((t-q+.060*f)/.12)-abs((f+.005)/.35)) for q in (.23,.42,.62,.81))
+  light=max(.90*max(0,min(1,(1-abs(f+.80)*3.6))),min(1,2.15*mark),.70*stripe)
+  white=max(0,min(1,(.25-abs(f+.44+.04*math.sin(t*math.tau)))*7))
+  white=max(white,.45*max(0,(-f-.79)*4))
+  if head:
+   light=max(light,.9*max(0,min(1,(.37-abs(f+.12))*4)))
+   white=max(white,.92*max(0,min(1,(-f+.05)*4)))
+   return mix(white,(1-white)*light,(1-white)*(1-light))
  else:
   mark=max(0,math.cos((t*5.3 + f*.83)*math.tau))**4*max(0,1-abs(f-.12)*3.1)
   light=max(.91*stripe,min(1,1.25*mark))
@@ -66,6 +75,10 @@ def body(s,adult):
  rows=[(-43,22,52,0,0),(-35,14,50,11,10),(-22,7,49,w*.71,h*.69),(-5,1,48,w,h),(12,0,48,w*.98,h*.97),(29,0,49,w*.81,h*.86),(40,0,49,w*.38,h*.49),(43,0,49,0,0)]
  def sample(t,a):
   z,x,y,wx,hy=interp(rows,t);u,f=math.sin(a),math.cos(a);p=(x+wx*u,y+hy*f,z)
+  if adult:
+   # Deep mature barrel and curved golden keel. Actual body stays
+   # above the existing lower anal fin and leaves every fin anchor.
+   p=(p[0],p[1]-5.4*math.sin(math.pi*t)**1.5*max(0,-f)**2.6,z)
   return p,trout_pigment(s,t,a)
  surface(s,'continuous deep trout body','body',52,48,sample)
 
@@ -73,7 +86,7 @@ def muzzle(s,adult):
  w=34 if adult else 27
  # Rounded head becomes heavier brow in adult. Forehead and tapered gill
  # shoulder meet the native blinking eyes; short trout mouth, not spear pike.
- rows=[(22,49,0,0),(27,52,w*.70,19),(39,52,w*.85 if adult else 25.9,22),(50,49,w*.71 if adult else 25.0,17),(59,44,w*.52,11),(65 if adult else 68.43859,42,0,0)]
+ rows=[(22,49,0,0),(27,52,w*.70,19),(39,52,w*.85 if adult else 25.9,22),(50,49,w*.71 if adult else 25.0,17),(59,44,w*.52,11),(68.43859,42,0,0)]
  def sample(t,a):
   z,y,wx,hy=interp(rows,t);u,f=math.sin(a),math.cos(a);yy=y+hy*f
   if not adult:
@@ -85,7 +98,14 @@ def muzzle(s,adult):
    w,l,d=trout_pigment(s,t,a,True)[:3]
    black=.55*orbit
    return (x,yy,z),mix(w*(1-black),l*(1-black),d*(1-black))
-  return (wx*u,yy,z),trout_pigment(s,t,a,True)
+  # The mature head has a real recessed lateral orbit seated in
+  # its high brow and a dark orbital plane. The natural extended
+  # upper snout retains the previous eye-owned front envelope.
+  orbit=max(0,1-((z-52)/8)**2-((yy-50)/10)**2)*abs(u)**3
+  x=wx*u-0.75*math.copysign(orbit,u)
+  w,l,d=trout_pigment(s,t,a,True)[:3]
+  black=.45*orbit
+  return (x,yy,z),mix(w*(1-black),l*(1-black),d*(1-black))
  surface(s,'short trout muzzle and brow','head',36,40,sample)
 
 def tail(s):
@@ -101,7 +121,16 @@ def fin(s,name,joint,cage,width,thick,normal,kind):
  def sample(t,a):
   p=bezier(ps,t);tan=(bezier(ps,min(1,t+.005))-bezier(ps,max(0,t-.005))).normalized();across=tan.cross(guide).normalized();nn=across.cross(tan).normalized();u,f=math.cos(a),math.sin(a);wave=max(0,math.sin(math.pi*t))**(1.05 if kind=='dorsal' else .94)
   ridge=max(0,1-abs(math.sin((u*3.7+t*.6)*math.pi))*4);p+=across*width*wave*u*(1.02-.37*t)+nn*wave*(thick*.72*f*(1+.28*ridge)+1.8*u*u)
-  rim=max(0,min(1,(abs(u)-.72)*4));pale=.82*rim if s=='rillbow' else .30*rim;light=(1-pale)*(.27+.61*rim+.15*ridge);return tuple(p),mix(pale,light,1-pale-light)
+  rim=max(0,min(1,(abs(u)-.72)*4));pale=.82*rim if s=='rillbow' else .30*rim;light=(1-pale)*(.27+.61*rim+.15*ridge)
+  if s=='torrout':
+   # Gold outlined dark fins like the original backsprite, with
+   # exposed angular ray tips rather than a uniformly pale leaf.
+   rim=max(rim,.6*max(0,min(1,(t-.63)*3.5)))
+   pale=.14*rim
+   light=(1-pale)*(.12+.83*rim+.09*ridge*(1-rim))
+   if kind=='dorsal' and name=='large rayed dorsal fin':
+    p.z-=1.5*math.sin(math.pi*t)*(.5+.5*math.cos(5*a+2*t))
+  return tuple(p),mix(pale,light,1-pale-light)
  surface(s,name,joint,32,28,sample)
 
 def gill(s,side,adult):
