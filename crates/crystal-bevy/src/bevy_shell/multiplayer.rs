@@ -1089,6 +1089,9 @@ impl MultiplayerRuntime {
             session.disconnect();
         }
         mark_link_disconnected(runtime_shell.shell.session_mut().state_mut());
+        // Clear before attempting a fresh socket/discovery session: even
+        // if reconnecting fails, the departed player's look is gone.
+        clear_link_peer_look(runtime_shell);
         #[cfg(feature = "meshtastic")]
         if let (Some(io), Some(config)) = (meshtastic_io, self.meshtastic_config.as_ref()) {
             let descriptor = runtime_shell.shell.link_session_descriptor(
@@ -1129,7 +1132,6 @@ impl MultiplayerRuntime {
         }
         self.last_presence = None;
         self.remote_presences.clear();
-        clear_link_peer_look(runtime_shell);
         self.peer_player_id = None;
         self.peer_player_name = None;
         self.last_sent_link_room = None;
@@ -1184,7 +1186,13 @@ impl MultiplayerRuntime {
     ) -> Result<()> {
         match event {
             crystal_net::LinkEndpointEvent::PeerHello(hello) => {
-                clear_link_peer_look(runtime_shell);
+                // Authenticated identical Hello retransmissions are valid
+                // (particularly on a low-bandwidth link). Session start
+                // already clears the prior appearance; only a different
+                // peer can invalidate the look after that.
+                if self.peer_player_id != Some(hello.player().id()) {
+                    clear_link_peer_look(runtime_shell);
+                }
                 self.peer_player_id = Some(hello.player().id());
                 self.peer_player_name = Some(hello.player().display_name().to_string());
                 runtime_shell.last_action_status = Some(format!(

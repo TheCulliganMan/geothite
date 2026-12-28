@@ -249,6 +249,24 @@ fn paired_native_trade_room_receives_other_players_art_and_clears_on_disconnect(
         assert_ne!(rgba.as_slice(), own.sprite(*direction, false).as_slice(),
             "the other trainer must not inherit the local look");
     }
+    // The authenticated endpoint accepts an identical retransmitted Hello.
+    // Applying that actual framed event must not erase an already received
+    // appearance or require the remote to resend its party/profile.
+    eb.send_hello()?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let mut duplicate = false;
+        for event in ea.poll()? {
+            duplicate |= matches!(&event, crystal_net::LinkEndpointEvent::PeerHello(hello)
+                if hello.player().id() == 2);
+            a_mp.handle_endpoint_event(&mut a.world_mut().resource_mut::<BevyRuntimeShell>(), event)?;
+        }
+        if duplicate { break; }
+        assert!(Instant::now() < deadline, "actual duplicate authenticated Hello");
+        std::thread::yield_now();
+    }
+    assert_eq!(link_peer_look(a.world().resource::<BevyRuntimeShell>()), Some(b_look));
+    assert_eq!(proxy_pixels(&mut a).len(), 1, "duplicate Hello retains real peer");
     // Disconnect arrives as an actual framed peer message. The recipient
     // clears its presentation immediately, while the sender is still live.
     eb.send(LinkMessage::Disconnect { player_id: 2, reason: "left room".into() })?;
