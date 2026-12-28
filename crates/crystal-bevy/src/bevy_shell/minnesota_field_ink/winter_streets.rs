@@ -652,6 +652,16 @@ impl<'a> Native<'a> {
         }
         true
     }
+    pub(super) fn draw_native_gravel(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if !matches!(self.field.map.map_name.as_str(),"MnR06C00R01"|"MnR07C00R01") || !matches!(glyph,0xe3|0xe4) {return false;}
+        let x=u.div_euclid(2); let y=v.div_euclid(2);
+        let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
+        let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
+        let Some(roles)=self.field.tileset.collision.get(&format!("{block:02x}"))else{return false;};
+        self.field.block(x,y)==Some(block)
+            && super::native_gravel::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,roles,palette)
+            && super::native_gravel::paint(tile,glyph,self.light)
+    }
     pub(super) fn draw_marais_rocks(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         if self.field.map.map_name!="MnGrandMarais"||!matches!(block,0x8a..=0x8d|0xb3){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
