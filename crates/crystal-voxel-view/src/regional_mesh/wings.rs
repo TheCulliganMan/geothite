@@ -133,23 +133,28 @@ fn bat(m: &mut Model, name: &str) {
     bat_authored::append(m, name);
     // The approved folded bat still has an open expressive eye; the same
     // existing gaze, blink and jaw tracks move the authored face.
-    m.ball(HEAD, DARK, [0, 56, 36], [6, 4, 3]);
-    m.pair(HEAD, INK, [3, 57, 39], [2; 3]);
-    let jaw = m.jaw([0, 50, 28]);
-    m.ball(jaw, INK, [0, 49, 34], [10, 3, 5]);
-    m.ball(jaw, LIGHT, [0, 47, 36], [5, 2, 3]);
-    m.ball(jaw, LIGHT, [0, 45, 32], [9, 3, 6]);
+    let front = if adult { 5 } else { 0 };
+    m.ball(HEAD, DARK, [0, 56, 36 + front], [6, 4, 3]);
+    m.pair(HEAD, INK, [3, 57, 39 + front], [2; 3]);
+    let jaw = m.jaw([0, 50, 28 + front]);
+    m.ball(jaw, INK, [0, 49, 34 + front], [10, 3, 5]);
+    m.ball(jaw, LIGHT, [0, 47, 36 + front], [5, 2, 3]);
+    m.ball(jaw, LIGHT, [0, 45, 32 + front], [9, 3, 6]);
     let y = if resting { 64 } else { 65 };
-    let eye = if resting { 6 } else { 7 };
+    let eye = if adult { 9 } else if resting { 6 } else { 7 };
+    let spacing = if adult { 14 } else { 12 };
     let (lid, _) = m.eye_joints(HEAD, y, eye);
-    m.pair(lid, WHITE, [12, y, 31], [eye + 1, eye + 2, 4]);
-    m.eyes(HEAD, [0, y, 34], 12, eye);
+    // The adult has a bold oblique white eye socket, with individually
+    // rigged black pupils, on the real forward cheek rather than behind
+    // the sculpted head. These stay absent from a true rear view.
+    m.pair(lid, WHITE, [spacing, y, 31 + front], [eye + 1, eye + 2, 4]);
+    m.eyes(HEAD, [0, y, 34 + front], spacing, eye);
     for (s, ear) in EARS {
         m.hinge(ear, [s * 15, 74, 11]);
-        m.brow([s * 11, 69, 30], if adult { DARK } else { LIGHT },
-            [10, 4, 4], if resting { -s * 9 } else { s * 23 });
+        m.brow([s * spacing, if adult { 73 } else { 69 }, 30 + front], if adult { DARK } else { LIGHT },
+            if adult { [11, 3, 4] } else { [10, 4, 4] }, if resting { -s * 9 } else { s * 23 });
         if !resting {
-            m.taper(HEAD, WHITE, [8 * s, 51, 36], [8 * s, 45, 36], 2, 0);
+            m.taper(HEAD, WHITE, [8 * s, 51, 36 + front], [8 * s, 45, 36 + front], 2, 0);
         }
     }
     for (s, arm, tip) in WINGS {

@@ -73,6 +73,30 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS, EYES, Gait, gait};
     #[test]
+    fn noctector_membranes_keep_the_forward_face_clear_and_native_rib_contrast() {
+        let parts = FAMILY.parts.iter().filter(|p| p.species == "noctector").collect::<Vec<_>>();
+        let face = parts.iter().find(|p| p.name == "sculpted masked face").unwrap();
+        let forward = face.positions.iter().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+        assert!(forward > 40. && forward < 43., "actual adult cheek, not a global model scale");
+        for p in parts.iter().filter(|p| p.name.contains("flight patagium")) {
+            let back = p.positions.last().unwrap();
+            assert!((back[0].abs()-104.).abs() < 0.001);
+            assert!(back[2] < -17. && back[2] > -23., "adult membrane remains lateral, without wrapping around the face");
+            assert!(p.positions.iter().all(|v| v[2] < 4.), "wing cannot enter the actual forward cheek plane");
+            let bright = p.pigments.iter().map(|v| v[1]).sum::<f32>() / p.pigments.len() as f32;
+            assert!(bright > 0.44 && bright < 0.60, "purple bay reads without bleaching dark ribs");
+            assert!(p.pigments.iter().filter(|v| v[2] > v[1]).count() > p.pigments.len()/3);
+        }
+        let mut m = Model::new([[255;3],[189,82,247],[41,58,173],[0;3]], Gaze::for_species("noctector"));
+        assert!(super::super::sculpt(&mut m,"noctector"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].radius,9.);
+        assert!(m.mesh.positions.iter().zip(&m.owners).filter(|(_,joint)| **joint >= EYES).all(|(p,_)| p[2] > 30.),
+                "rigged eye assemblies stay on the actual front cheek, never pasted onto the back");
+        m.finish();
+    }
+
+    #[test]
     fn bat_family_distinct_folded_and_flight_silhouettes_retain_native_eye_and_wing_joints() {
         for (species, span) in [("hushbat", 45.), ("deepulse", 77.), ("noctector", 104.)] {
             let parts: Vec<_> = FAMILY

@@ -51,13 +51,30 @@ def skin(s,name,joint,profile,kind):
   # Sculpt face cheek contours with a low muzzle, upper crown and darker
   # side facial mask; the exact existing expression controller supplies eyes.
   if kind=='head':
+   if s=='noctector':
+    # Adult's alert head projects in front of the deep neck ruff.
+    # Keep the native crown height and silhouette; lift only the
+    # cheek/forehead surfaces, not the head scale or attachment.
+    z+=5.4*max(0,math.sin(math.pi*t))**.75
    if f>0:
     z+=2.8*max(0,1-((t-.25)/.20)**2)*max(0,1-((abs(u)-.32)/.38)**2)
     z-=1.8*max(0,1-((t-.58)/.20)**2)*max(0,1-((abs(u)-.53)/.29)**2)
    mask=max(0,min(1,(abs(u)-.46)*4))*max(0,min(1,(.78-t)*5))
-   shade=mix(.20*max(0,f)*max(0,math.sin(t*math.pi))**4,.94*(1-mask),.90*mask)
+   if s=='noctector':
+    # Bright adult face and upper rear cap, indigo cheek edge. White
+    # tint remains a modest natural glint rather than a pasted eye.
+    crown=max(0,1-abs(t-.73)*5)
+    face=max(0,f)*max(0,math.sin(t*math.pi))
+    shade=mix(.10*face+.08*crown,.80-.48*mask+.09*crown,.15+.45*mask)
+   else:
+    shade=mix(.20*max(0,f)*max(0,math.sin(t*math.pi))**4,.94*(1-mask),.90*mask)
   else:
-   shade=mix(0,.22+.40*max(0,f)*max(0,1-abs(t-.65)*3),.78-.40*max(0,f)*max(0,1-abs(t-.65)*3))
+   if s=='noctector':
+    belly=.54*max(0,f)*max(0,1-abs(t-.65)*3)
+    shoulder=.12*max(0,-f)*max(0,1-abs(t-.78)*4)
+    shade=mix(.035*belly,.29+belly+shoulder,.69-belly-shoulder)
+   else:
+    shade=mix(0,.22+.40*max(0,f)*max(0,1-abs(t-.65)*3),.78-.40*max(0,f)*max(0,1-abs(t-.65)*3))
   return (x,y,z),shade
  surface(s,name,joint,32,40,sample,0)
 
@@ -76,6 +93,11 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
   x=(fur+3)*r*u;z=9+(21 if adult else 17)*r*f+2.8*tufts*r*max(0,f)
   rim=max(0,1-abs(t-.48)*5)*tufts
   tip=max(0,1-abs(t-.74)*7)*tufts
+  if adult:
+   # Preserve the two serrated ruff tiers, but give the crown-facing
+   # fold enough contrast to read from the player's actual rear view.
+   highlight=max(0,1-abs(t-.35)*3.5)*r
+   return (x,y,z),mix(.09*highlight,.48+.35*rim+.10*highlight-.20*tip,.45-.26*rim-.08*highlight+.19*tip)
   return (x,y,z),mix(.075*rim,.31+.48*rim-.19*tip,.63-.40*rim+.18*tip)
  surface(s,'scalloped cave-fur neck ruff','body',26,44,ruff,0)
  if stage>1:
@@ -102,8 +124,8 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
    hollow=max(0,min(1,(f-.22)*2.2))*max(0,min(1,(.74-abs(u))*3))*r
    z=10-4*t+6*r*f-5.6*hollow
    inner=max(0,min(1,2.1*hollow))
-   outer=.16*max(0,-f)*r
-   return (x,y,z),mix(.035*inner,.84*inner+outer,.93*(1-inner)-outer)
+   outer=(.34 if adult else .16)*max(0,-f)*r
+   return (x,y,z),mix((.10 if adult else .035)*inner,.84*inner+outer,.93*(1-inner)-outer)
   surface(s,'cupped tall pinna '+str(side),ear,28,32,pinna,0)
  for side,arm,tip in [(-1,'left','left_tip'),(1,'right','right_tip')]:
   if resting:
@@ -134,7 +156,7 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
    # Wing perimeter follows 949b upright fan: high wrist and outer fingers,
    # two scalloped lower membranes. Width 77 and 104 unchanged from native.
    span=104 if adult else 77
-   rows=[(12,32,59,-2),(24,30,72,-4),(36,20,87,-6),(54,31,101,-10),(65,14,96,-15),(77,33,92,-22),(89,17,85,-30),(98,32,74,-38),(span,30,30,-44)] if adult else [(12,33,59,-2),(22,28,75,-4),(32,19,85,-5),(42,30,91,-6),(52,16,86,-9),(62,29,92,-12),(71,25,79,-15),(span,42,42,-19)]
+   rows=[(12,32,59,-2),(24,30,66,-4),(36,20,84,-6),(54,31,101,-10),(65,14,96,-12),(77,33,92,-14),(89,17,85,-16),(98,32,74,-18),(span,30,30,-20)] if adult else [(12,33,59,-2),(22,28,75,-4),(32,19,85,-5),(42,30,91,-6),(52,16,86,-9),(62,29,92,-12),(71,25,79,-15),(span,42,42,-19)]
    # Digit seams radiate from the true wrist to the sculpted low finger
    # tips, rather than forming evenly spaced parallel stripes.
    wrist=(span*.52,85 if adult else 81)
@@ -165,10 +187,14 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
     thickness=(.85+1.65*rib)*(1-.48*edge)
     billow=(2.6+1.2*t)*(1-u*u)*(1-.44*rib)
     z=zc+scale*(thickness*f+billow)
-    panel=(.40+.38*broad) if adult else (.62+.29*broad)
+    panel=(.68+.27*broad) if adult else (.68+.25*broad)
     tone=max(0,min(1,panel*(1-.88*edge)*(1-.85*rib)))
-    ink=.22*edge*edge+.13*rib
-    return (side*x,y,z),mix(.035*tone*(1-ink),.93*tone*(1-ink),.97*(1-tone)*(1-ink))
+    ink=.15*edge*edge+.10*rib
+    # Raised rim and digit ridges read indigo; bright membrane bays
+    # receive a small highlight across both physical sides, not an
+    # emissive overlay. Preserve the original four-ink palette.
+    glint=(.14 if adult else .08)*tone*max(0,1-abs(u)*1.7)*broad
+    return (side*x,y,z),mix(glint,.97*tone*(1-ink),.94*(1-tone)*(1-ink))
    surface(s,'continuous scalloped flight patagium '+str(side),arm,60,44,wing,0)
    # Genuine bony leading arm ridge rooted inside the body, no detached stick.
    def ridge(t,a):
