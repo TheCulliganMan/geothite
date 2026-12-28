@@ -42,10 +42,14 @@ struct Visitor {
 }
 
 pub(crate) static PLANS: LazyLock<Vec<Plan>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!(
+    let mut plans: Vec<Plan> = serde_json::from_str(include_str!(
         "../../../planning/minnesota/revisions/1227-interior-quality/plans.json"
     ))
-    .expect("authored room architecture")
+    .expect("authored room architecture");
+    plans.push(serde_json::from_str(include_str!(
+        "../../../planning/minnesota/revisions/1228-grandstand-stadium/plan.json"
+    )).expect("authored Fair grandstand"));
+    plans
 });
 
 pub(crate) fn plan(map: &str) -> Option<&'static Plan> {
@@ -266,6 +270,21 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fair_grandstand_retains_old_addresses_and_has_real_seating_banks() {
+        let p = plan("MnFairGrandstand").expect("Fair stadium plan");
+        assert_eq!((p.old_width, p.old_height, p.width, p.height), (6, 7, 18, 14));
+        for y in 0..7 {
+            assert_eq!(&p.blocks[y * 18..y * 18 + 6], &p.old[y * 6..y * 6 + 6]);
+        }
+        let seats = p.draw.iter().flatten().filter(|art| art.starts_with("fairSeat")).count();
+        assert_eq!(seats, 96);
+        for y in [5, 7, 9, 11] {
+            assert_eq!(&p.blocks[y * 18 + 11..y * 18 + 13], &[4, 4]);
+        }
+        assert!(p.visitor.is_some());
+        assert_eq!(p.notes.len(), 2);
+    }
     #[test]
     fn distinct_quality_plans_keep_all_addresses_and_have_full_native_art() {
         let mut ids = BTreeSet::new();
