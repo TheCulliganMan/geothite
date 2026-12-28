@@ -108,7 +108,10 @@ fn pepin_controller_land_observations_wait_for_acknowledgment_and_continue() {
     at(&mut c, BANK, (22, 11));
     c = continued(&mut c, &root, &r, "pepin-held-sketch.crystalsave");
     assert!(!event(&c, &flag("DOCK_SKETCH_READ")));
-    settle(&mut c, "acknowledged dock sketch");
+    let bank=&r.data().maps[BANK];
+    assert!(bank.objects.iter().any(|o|o.script=="MnPepinDock" && (o.x,o.y)==(22,10)));
+    assert!(bank.events.bg_events.iter().any(|e|(e.x,e.y)==(24,10) && e.script=="MnPepinEddy"));
+    super::winona::cinematic_read(&mut c,"MnPepinText_artist_foam",&["one boat but two wakes", "foam just east of me", "dry bank beside me", "face east", "wake turn with the current"]);
     assert!(event(&c, &flag("DOCK_SKETCH_READ")));
     walk(&mut c, &r, (23, 10));
     press(&mut c, GameButton::Right);
@@ -117,6 +120,15 @@ fn pepin_controller_land_observations_wait_for_acknowledgment_and_continue() {
     settle(&mut c, "acknowledged dry-land eddy");
     assert!(event(&c, &flag("EDDY_OBSERVED")));
     assert!(!event(&c, &flag("REEDS_OBSERVED")));
+    assert!(!event(&c, &flag("SAFE_INLET_IDENTIFIED")));
+    for (map,direction,target) in [(BANK,"north","MnMississippiLowerWoodsC00R00"),
+        ("MnMississippiLowerWoodsC00R00","east",INLET),(INLET,"south",REEDS)] {
+        assert!(r.data().maps[map].attributes.connections.iter().any(|e|
+            e.direction==direction && e.target_map==target));
+    }
+    assert!(r.data().maps[REEDS].objects.iter().any(|o|o.script=="MnPepinOperator" && (o.x,o.y)==(50,16)));
+    walk(&mut c,&r,(22,11));press(&mut c,GameButton::Up);press(&mut c,GameButton::A);
+    super::winona::cinematic_read(&mut c,"MnPepinText_artist_skipper",&["CANOE or SURF north", "bend east", "then south", "far east bank", "landing"]);
     assert!(!event(&c, &flag("SAFE_INLET_IDENTIFIED")));
     c = continued(&mut c, &root, &r, "pepin-land-observations.crystalsave");
     assert!(event(&c, &flag("DOCK_SKETCH_READ")) && event(&c, &flag("EDDY_OBSERVED")));

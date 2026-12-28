@@ -564,6 +564,25 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnMississippiLowerWoodsC00R01",
+        &[
+            (
+                "MnPepinText_artist_foam",
+                &[
+                    "ARTIST: I counted one boat but two wakes. Check the foam just east of me.",
+                    "Stand on the dry bank beside me and face east toward the circle in the water. Did that narrow wake turn with the current?",
+                ],
+            ),
+            (
+                "MnPepinText_artist_skipper",
+                &[
+                    "ARTIST: Straight through the foam, too? The skipper needs to hear this.",
+                    "Take a CANOE or SURF north along the river. Follow the broad bend east, then south along the far east bank to his landing.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnFormerShores",
         &[(
             "MnBasinText_surveyor_compare",
