@@ -53,15 +53,29 @@ fn shell(h: &mut Structure<'_>, door: f32, snow: bool, start: usize) {
     h.block([0.31, 11.69], [0.30, 3.60], [0.57, 7.44], BRICK);
     h.block([1.51, 10.49], [3.80, 4.70], [0.92, 7.13], BRICK);
     h.block([3.03, 8.97], [4.86, 5.91], [1.70, 6.43], BRICK);
-    for [l, r, b, t, a, e] in art::roof_steps() {
-        h.block([l, r], [b, b + 0.08], [a, e], DARK);
-        h.block([l, r], [b + 0.08, t - 0.07], [a, e], IVORY);
+    for step @ [l, r, b, t, a, e] in art::roof_steps() {
+        // Restrained contrast: the trophy retains gold, while the actual
+        // wide roof plates are patinated bronze-red. The tiny cream fascia
+        // line follows the source's warm masonry/Art-Deco trim.
+        h.block([l, r], [b, b + 0.065], [a, e], DARK);
+        h.block([l, r], [b + 0.065, t - 0.07], [a, e], art::COPPER_EDGE);
+        h.block(
+            [l - 0.012, r + 0.012],
+            [b + 0.075, b + 0.113],
+            [a - 0.012, e + 0.012],
+            IVORY,
+        );
         h.block(
             [l + 0.04, r - 0.04],
             [t - 0.07, t],
             [a + 0.04, e - 0.04],
-            GOLD,
+            art::COPPER_CAP,
         );
+        if !snow {
+            for (q, k) in art::copper_panels(step) {
+                h.panel(q, k);
+            }
+        }
     }
     // True exposed terrace surfaces, not snow on vertical trim.
     if snow {

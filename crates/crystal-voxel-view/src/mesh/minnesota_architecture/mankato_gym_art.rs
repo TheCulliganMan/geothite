@@ -89,9 +89,64 @@ pub(super) fn roof_steps() -> [[f32; 6]; 3] {
         [2.87, 9.13, 5.91, 6.15, 1.44, 6.65],
     ]
 }
+// Native warm bronze-red roof, not the trophy's yellow gold. Three exposed
+// copper tiers retain the same top datum and exact winter cap footprint.
+pub(super) const COPPER_EDGE: [f32; 3] = [0.39, 0.13, 0.075];
+pub(super) const COPPER_CAP: [f32; 3] = [0.46, 0.165, 0.092];
+const COPPER_SEAM: [f32; 3] = [0.23, 0.070, 0.045];
+const COPPER_RIM: [f32; 3] = [0.61, 0.255, 0.135];
+pub(super) fn copper_panels(step: [f32; 6]) -> Vec<Face> {
+    let [l, r, _, t, a, e] = step;
+    let [l, r, a, e] = [l + 0.045, r - 0.045, a + 0.045, e - 0.045];
+    let mut out = vec![];
+    let w = r - l;
+    let columns = (w * 1.4).ceil() as usize;
+    let q = |l: f32, r: f32, a: f32, e: f32, k| {
+        (
+            [
+                [l, t + 0.003, a],
+                [r, t + 0.003, a],
+                [r, t + 0.003, e],
+                [l, t + 0.003, e],
+            ],
+            k,
+        )
+    };
+    for i in 0..columns {
+        let left = l + w * i as f32 / columns as f32;
+        let right = l + w * (i + 1) as f32 / columns as f32;
+        let shade = 0.92 + 0.032 * ((i * 7) % 5) as f32;
+        out.push(q(left, left + 0.027, a, e, COPPER_SEAM));
+        out.push(q(left + 0.027, left + 0.052, a, e, COPPER_RIM));
+        out.push(q(left + 0.052, right, a, e, COPPER_CAP.map(|v| v * shade)));
+    }
+    out
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn each_clear_roof_is_real_copper_plate_not_trophy_gold_and_snow_datum_is_unmodified() {
+        for step @ [l, r, _, t, a, e] in roof_steps() {
+            let panels = copper_panels(step);
+            assert!(panels.len() > 20);
+            let mut area = 0.;
+            for (q, k) in panels {
+                assert!(k[0] > k[1] * 2. && k[1] > k[2] && k != GOLD);
+                assert!(q.iter().all(|p| p[0] >= l
+                    && p[0] <= r
+                    && p[2] >= a
+                    && p[2] <= e
+                    && (p[1] - t - 0.003).abs() < 1e-5));
+                let v = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+                let w = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+                let area_part = v[0] * w[1] - v[1] * w[0];
+                assert!(area_part > 0.);
+                area += area_part;
+            }
+            assert!((area - (r - l - 0.09) * (e - a - 0.09)).abs() < 0.001);
+        }
+    }
     #[test]
     fn original_trophy_relief_and_roof_steps_fit_the_lot() {
         let faces = trophy(6., 4.65, 0.26);
