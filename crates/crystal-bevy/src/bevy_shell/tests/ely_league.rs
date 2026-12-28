@@ -460,6 +460,7 @@ fn ely_league_controller_seam_services_and_independent_registration() {
 fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
     let (root, r, _, mut c) = fixture("MnEly", [24, 1], 8, true);
     prior(&mut c, true);
+    let linear=r.data().maps["MnLeagueRoom1"].objects.iter().any(|o|o.script=="MnLeagueRoom1Challenge"&&(o.x,o.y)==(11,7));
     let mut partner = r
         .data()
         .create_pokemon(
@@ -501,7 +502,7 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
     registrar(&mut c, &r);
     choice(&mut c, true);
     finish(&mut c);
-    at(&mut c, "MnLeagueRoom1", (4, 16));
+    at(&mut c, "MnLeagueRoom1", if linear {(11,16)}else{(4,16)});
     assert!(event(&c, ACTIVE));
     c = continued(c, &root, &r, "ely-registered");
     for index in 1..=5 {
@@ -519,6 +520,22 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
         );
         assert_eq!(run(&c), index - 1);
         restore_partner(&mut c, &r);
+        let axis:u16=if index<=2 {11}else{13};
+        let leader=if linear {(axis,if index==5{8}else{7})}else{(5,7)};
+        if linear {
+            let current=super::module(&mut c,&r);
+            assert!(current.objects.iter().any(|o|(o.x,o.y)==leader && o.script==format!("{map}Challenge")));
+            let front=(leader.0,leader.1+1);
+            assert!(current.events.coord_events.iter().any(|e|(e.x,e.y)==front
+                && e.script==format!("{map}WalkUpAt{}x{}",front.0,front.1)));
+            // The real far gate is sealed before the fight; the walk-up
+            // scene owns the middle aisle, so do not cross it pretending
+            // the old side-interaction can skip the required challenge.
+            for warp in current.events.warps.iter().filter(|w|matches!(w.index,3|4)){
+                assert!(super::path(&r,&current,super::at(&mut c),(warp.x,warp.y)).is_none(),"pre-match far gate bypass {map}");
+            }
+            walk_to(&mut c,&r,front);
+        }else{
         walk_to(&mut c, &r, (4, 4));
         if index < 5 {
             press(&mut c, GameButton::Up);
@@ -532,10 +549,11 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
                 here
             );
         }
+        }
         let lead = c.snapshot().expect("League lead").party.slots[0]
             .pokemon
             .clone();
-        interact(&mut c, &r, (5, 7));
+        if !linear {interact(&mut c,&r,leader);}
         accept_first_match(&mut c, &r, index);
         play_with_selected_move(&mut c, |b| {
             let index = super::super::rochester_earned::best_attack(&r, b, &lead);
@@ -545,7 +563,7 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
         assert_eq!(run(&c), index, "only actual win advances the run");
         assert!(!event(&c, CHAMPION), "Hall of Fame recording is separate");
         let money = c.shell.shell.session().state().money;
-        interact(&mut c, &r, (5, 7));
+        interact(&mut c,&r,leader);
         finish(&mut c);
         assert_eq!(
             c.shell.shell.session().state().money,
@@ -553,7 +571,7 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
             "repeat cannot award battle money"
         );
         c = continued(c, &root, &r, &format!("ely-win-{index}"));
-        walk_to(&mut c, &r, if index == 5 { (4, 2) } else { (4, 3) });
+        walk_to(&mut c,&r,if linear {(axis,if index==5{3}else{5})}else if index==5{(4,2)}else{(4,3)});
         let next = if index == 5 {
             "MnLeagueHallOfFame".into()
         } else if index == 4 {
@@ -571,7 +589,7 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
         });
     c.shell.quick_save_path = Some(path.clone());
     let team = c.shell.shell.session().state().storage.party.clone();
-    interact(&mut c, &r, (5, 5));
+    interact(&mut c,&r,if linear {(11,5)}else{(5,5)});
     for _ in 0..128 {
         if c.shell.credits_screen.is_some() {
             break;
@@ -613,12 +631,12 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
     registrar(&mut c, &r);
     choice(&mut c, true);
     finish(&mut c);
-    at(&mut c, "MnLeagueRoom1", (4, 16));
+    at(&mut c, "MnLeagueRoom1", if linear {(11,16)}else{(4,16)});
     assert!(
         event(&c, ACTIVE) && event(&c, CHAMPION) && run(&c) == 0,
         "rematch registration preserves past championship"
     );
-    walk_to(&mut c, &r, (5, 16));
+    walk_to(&mut c,&r,if linear {(11,16)}else{(5,16)});
     until_map(&mut c, GameButton::Down, "MnLeagueLobby");
     assert!(
         !event(&c, ACTIVE) && run(&c) == 0,
