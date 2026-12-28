@@ -1091,14 +1091,14 @@ impl GameDataSet {
                 put(room,branch,vec![c("jumptextfaceplayer", &[label])]);
             }
             let gale=[
-                "ENGINEER: Stay on the steps, IVY! GALE runs the north shore rescue frequency. Find her before you approach the intake. She can help reach the skipper.",
-                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep along the coast to GRAND MARAIS.",
-                "Find GALE there first. She'll know what to do about the rescue boat.",
+                "ENGINEER: Stay on the steps, IVY! GALE runs the north shore rescue frequency. She can reach the skipper. Go to GRAND MARAIS before approaching the intake.",
+                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep north, then turn east along the coast to GRAND MARAIS.",
+                "GALE will meet you as you enter town. She'll know what to do about the rescue boat.",
             ];
             text(room,"MnOverhaulHarborDirectionsText",&gale);
             text(room,"MN_HARBOR_RECEIVERDoneText",&[
-                "IVY and FINN are still trapped. GALE runs the rescue frequency in GRAND MARAIS. Find her first.",
-                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep along the coast to GRAND MARAIS.",
+                "IVY and FINN are still trapped. GALE runs the rescue frequency in GRAND MARAIS. She will meet you as you enter town.",
+                "Take ROUTE 11 north along the coast, past SPLIT ROCK. Don't turn west onto ELY SHORE PASS. Keep north, then turn east along the coast to GRAND MARAIS.",
             ]);
             text(room,"MnN2LateHarborAlarmActiveText",&[
                 "The fake dam warning is still on air! Go to MINA at UNION DEPOT in ST. PAUL. JOSIE beside the GRAND MARAIS Pokemon Center can fly you there.",
@@ -1110,7 +1110,7 @@ impl GameDataSet {
                 "Take the open stairs by the paddles in the southeast of the shop. They lead to B1 FREIGHT LANDING, not straight to the intake. Follow the crew below.",
             ]);
             text(room,"MnN2LateHarborRadioClearText",&[
-                "The false warning is off the air. Find GALE at GRAND MARAIS. Take its north road and go WEST through the shore gate to ROUTE 12, not up Kettle steps.",
+                "The false warning is off the air. If you haven't reported to GALE, she will meet you when you return to GRAND MARAIS. Then take its north road and go WEST through the shore gate to ROUTE 12, not up Kettle steps.",
                 "Take the north fork by the ranger hut to the CANOE LANDING. Follow it west to BOUNDARY WATERS. Find HALE at CEDAR TACKLE on the east side of the camp lake.",
             ]);
             Ok(())
