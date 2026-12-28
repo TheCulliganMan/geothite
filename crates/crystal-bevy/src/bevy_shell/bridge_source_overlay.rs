@@ -81,58 +81,47 @@ pub(super) fn overlay_spec(
 /// the wooden deck. Authenticate the actual source map and board glyph,
 /// not visual color alone. Resolve per source, including the east/west
 /// connection that divides the smaller bridge down its center.
-pub(super) fn prairie_snow_board(
+pub(super) fn prairie_board_position(
     source: &ResolvedRenderSource<'_>, block: u16, [x,y]: [i32;2], glyph: u8,
-) -> bool {
-    if source.tileset.tileset_id!="mn_prairie_headwaters" || x<0 || y<0 {
-        return false;
-    }
+) -> Option<[i32;2]> {
+    if source.tileset.tileset_id!="mn_prairie_headwaters" || x<0 || y<0 {return None;}
     let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
-    let expected=match source.map.map_name.as_str() {
+    let (expected,origin_x,origin_y,carry)=match source.map.map_name.as_str() {
         "MnR16C00R00" if (source.map.attributes.width,source.map.attributes.height)==(32,24)
-            && (5..=12).contains(&bx) && (11..=12).contains(&by) => 0xca+(by-11) as u16,
+            && (5..=12).contains(&bx) && (11..=12).contains(&by) => (0xca+(by-11) as u16,20,46,0),
         "MnR16C00R00" if (source.map.attributes.width,source.map.attributes.height)==(32,24)
-            && bx==31 && (14..=15).contains(&by) => 0xca+(by-14) as u16,
+            && bx==31 && (14..=15).contains(&by) => (0xca+(by-14) as u16,124,58,0),
         "MnR16C01R00" if (source.map.attributes.width,source.map.attributes.height)==(16,24)
-            && bx==0 && (14..=15).contains(&by) => 0xca+(by-14) as u16,
-        _ => return false,
+            && bx==0 && (14..=15).contains(&by) => (0xca+(by-14) as u16,0,58,32),
+        _ => return None,
     };
-    block==expected && source.map.blocks.get((by*i32::from(source.map.attributes.width)+bx) as usize)==Some(&block)
+    let valid=block==expected && source.map.blocks.get((by*i32::from(source.map.attributes.width)+bx) as usize)==Some(&block)
         && match block {
             0xca => matches!(glyph,0xd3..=0xd7) && y.rem_euclid(4)>=2,
             0xcb => matches!(glyph,0xd9|0xdb|0xdc) && y.rem_euclid(4)<2,
             _ => false,
-        }
+        };
+    valid.then_some([(x-origin_x)*8+carry,(y-origin_y)*8])
 }
 
-/// Tint only the original opaque source board pixels on the bridge layer.
-/// Same native four-ink geometry and alpha; the untouched water layer
-/// remains animated and fully passable in either season. The explicit
-/// native day/night RGB555 ramps are authenticated by the rendered 2603
-/// source proof; other pigments are not guessed or globally desaturated.
-pub(super) fn snow_prairie_boards(mask:&[bool], data:&mut [u8]) {
+/// Dress only authenticated opaque source board pixels. The narrower
+/// bridge carries its longitudinal coordinate across the native map seam.
+pub(super) fn paint_prairie_boards(mask:&[Option<[i32;2]>], data:&mut [u8],snow:bool,night:bool) {
     let cols=super::CLASSIC_SCROLL_TILES_X as usize;
     let rows=super::CLASSIC_SCROLL_TILES_Y as usize;
     let width=cols*8;
     if mask.len()!=cols*rows || data.len()!=cols*rows*64*4 {return;}
-    for (tile,enabled) in mask.iter().enumerate() {
-        if !enabled {continue;}
+    for (tile,position) in mask.iter().enumerate() {
+        let Some([x,y])=*position else {continue;};
         let (tx,ty)=(tile%cols*8,tile/cols*8);
         for v in 0..8 {
             for u in 0..8 {
                 let p=(ty+v)*width*4+(tx+u)*4;
                 if data[p+3]!=255 {continue;}
-                let old=[data[p],data[p+1],data[p+2]];
-                let new=match old {
-                    [198,148,57] => [222,234,241],
-                    [165,123,24] => [172,189,204],
-                    [57,57,57] => [75,94,111],
-                    [99,74,123] => [111,131,206],
-                    [66,33,41] => [86,105,179],
-                    [0,0,0] => [37,52,108],
-                    _ => continue,
-                };
-                data[p..p+3].copy_from_slice(&new);
+                let ink=super::minnesota_field_ink::prairie_craft(x+u as i32,y+v as i32,snow);
+                let [_,r,g,b]=ink.to_be_bytes();
+                let rgb=if night {[r/2,g/2+g/16,b/2+b/4+26]} else {[r,g,b]};
+                data[p..p+3].copy_from_slice(&rgb);
             }
         }
     }

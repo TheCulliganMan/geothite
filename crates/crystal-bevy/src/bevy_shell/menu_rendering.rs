@@ -6719,7 +6719,7 @@ fn render_playfield(
             }
         };
         let mut bridge_viewport_tiles = Vec::new();
-        let mut snow_prairie_board_tiles = Vec::new();
+        let mut prairie_board_tiles = Vec::new();
         let mut transition_tiles = Vec::new();
         let building_window = rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y, snow,
@@ -6880,8 +6880,9 @@ fn render_playfield(
                     } else {
                         None
                     };
-                    snow_prairie_board_tiles.push(snow && bridge.is_some()
-                        && bridge_source_overlay::prairie_snow_board(source,block,[source_x,source_y],source_tile_index));
+                    prairie_board_tiles.push(if bridge.is_some() {
+                        bridge_source_overlay::prairie_board_position(source,block,[source_x,source_y],source_tile_index)
+                    } else {None});
                     bridge_viewport_tiles.push(bridge);
 
                     if let Some((art, classic)) = sheet {
@@ -7385,13 +7386,13 @@ fn render_playfield(
             None
         };
         if !facing_only_redraw && !retained_texture_content
-            && (crossings.active() || snow_prairie_board_tiles.iter().any(|v| *v))
+            && (crossings.active() || prairie_board_tiles.iter().any(Option::is_some))
             && let Some(handle) = &bridge_viewport_texture
             && let Some(mut image) = images.get_mut(handle)
             && let Some(data) = image.data.as_mut()
         {
             crossings.deck(data);
-            bridge_source_overlay::snow_prairie_boards(&snow_prairie_board_tiles,data);
+            bridge_source_overlay::paint_prairie_boards(&prairie_board_tiles,data,snow,matches!(effective_time_of_day,"nite"|"night"));
         }
         rendered.map_bridge_texture.clone_from(&bridge_viewport_texture);
         // Retain the background's transition copy with its lighting and artwork.
