@@ -30,7 +30,14 @@ pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
     if rear {
         let pane=block==0x29 || (p.map=="MnGrandMaraisLighthouse" && matches!(block,0x41|0x42|0x43));
         k.block([0.,16.,1.5,5.5,15.6,15.85],cap);
-        if pane {
+        // Actual signal-panel sign at (width-5,1) replaces this one native
+        // window quarter. The functional clue must not be swallowed by glass.
+        if p.map.ends_with("Lantern") && k.plot.z==1 && k.plot.x+5==p.width && block==0x29 {
+            k.block([0.68,15.32,7.2,22.65,15.61,15.86],IRON);
+            k.block([1.15,14.85,7.8,22.1,15.87,15.95],SILVER);
+            k.block([1.60,14.4,8.35,21.65,15.96,15.98],GLASS);
+            signal_gear(k,[8.,15.4],[4.3,4.5],15.995);
+        } else if pane {
             k.block([0.5,15.5,9.,23.,15.6,15.9],IRON);
             k.block([1.,15.,9.5,22.45,15.90,15.96],GLASS);
             // Glazing reflections and metal muntins read as window
@@ -384,6 +391,115 @@ fn entry_fixture(k:&mut Kit<'_>,kind:EntryFixture){
         }
     }
 }
+// Exact upper gallery art: two narrative telescopes, actual source gauge
+// and drive panels, and the historic deck's calibration/map/winding stations.
+// The remaining wall/void M quarters are not four generic instrument desks.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum DeckFixture {Scope,Gauge,Gear,Calibration,CliffView,Chart,Winder}
+const DECK:&[(DeckFixture,&str,[usize;4])]=&[
+    (DeckFixture::Scope,"MnGrandMaraisLighthouseLantern",[10,8,1,1]),
+    (DeckFixture::Gauge,"MnGrandMaraisLighthouseLantern",[3,10,1,2]),
+    (DeckFixture::Gear,"MnGrandMaraisLighthouseLantern",[10,10,1,2]),
+    (DeckFixture::Calibration,"MnR11SplitRockLighthouseLantern",[12,2,2,2]),
+    (DeckFixture::Scope,"MnR11SplitRockLighthouseLantern",[12,8,1,1]),
+    (DeckFixture::CliffView,"MnR11SplitRockLighthouseLantern",[12,9,2,1]),
+    (DeckFixture::Chart,"MnR11SplitRockLighthouseLantern",[2,10,2,2]),
+    (DeckFixture::Winder,"MnR11SplitRockLighthouseLantern",[12,10,2,2]),
+];
+fn deck_room(p:&Plan)->bool {admits(p)&&p.height==14&&((p.map=="MnGrandMaraisLighthouseLantern"&&p.width==14)||(p.map=="MnR11SplitRockLighthouseLantern"&&p.width==16))}
+fn deck_source(p:&Plan,name:&str,[x,z,w,h]:[usize;4])->bool {deck_room(p)&&p.map==name&&(z..z+h).all(|zz|(x..x+w).all(|xx|p.cell(xx,zz)==Some((0x3e,b'M'))))}
+fn signal_gear(k:&mut Kit<'_>,[x,y]:[f32;2],[rx,ry]:[f32;2],z:f32){
+    let gold=[0.91,0.65,0.24];
+    face_dial(k,[x,y],[rx,ry],z,gold,0.63);
+    for i in 0..8 {let a=i as f32*std::f32::consts::TAU/8.;let q=|r:f32,d:f32|[x+rx*r*a.cos()-d*a.sin(),y+ry*r*a.sin()+d*a.cos(),z];k.face([q(0.86,-0.32),q(1.12,-0.32),q(1.12,0.32),q(0.86,0.32)],gold);}
+    face_dial(k,[x,y],[rx*0.20,ry*0.20],z,gold,0.);
+}
+// A genuinely angled, capped cylinder. The old telescope was an axis-
+// aligned gold rectangular block on three vertical sticks.
+fn scope_tube(k:&mut Kit<'_>,a:[f32;3],b:[f32;3],r:f32,s:f32,c:Paint,cap:Option<Paint>){
+    let d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];let len=(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]).sqrt();let xz=(d[0]*d[0]+d[2]*d[2]).sqrt();
+    let u=if xz<0.001 {[1.,0.,0.]}else{[d[2]/xz,0.,-d[0]/xz]};
+    let v=[(d[1]*u[2]-d[2]*u[1])/len,(d[2]*u[0]-d[0]*u[2])/len,(d[0]*u[1]-d[1]*u[0])/len];
+    let q=|j:usize,p:[f32;3],r:f32|{let t=j as f32*std::f32::consts::TAU/16.;std::array::from_fn(|i|p[i]+r*(u[i]*t.cos()+v[i]*t.sin()))};
+    for i in 0..16 {k.face([q(i,a,r),q(i+1,a,r),q(i+1,b,s),q(i,b,s)],c);if let Some(cap)=cap{k.face([q(i,b,s),q(i+1,b,s),b,b],cap);}}
+}
+fn observation_scope(k:&mut Kit<'_>,historic:bool){
+    let metal=if historic{GOLD}else{[0.72,0.49,0.24]};
+    let hub=[7.7,10.7,8.4];
+    for foot in [[2.5,0.65,3.4],[12.8,0.65,5.0],[8.0,0.65,14.1]] {
+        scope_tube(k,foot,hub,0.28,0.52,IRON,Some(SILVER));
+        k.block([foot[0]-0.63,foot[0]+0.63,0.12,0.7,foot[2]-0.63,foot[2]+0.63],IRON);
+    }
+    k.ring([hub[0],hub[2]],&[(1.06,10.55,IRON),(1.24,10.90,metal),(0.82,11.2,SILVER),(0.33,12.8,IRON)]);
+    let a=[4.8,12.3,11.6];let b=[11.3,16.0,4.4];let at=|t:f32|std::array::from_fn(|i|a[i]+(b[i]-a[i])*t);
+    scope_tube(k,at(0.0),at(0.18),0.66,0.83,IRON,Some(IRON));
+    scope_tube(k,at(0.18),at(0.80),0.96,1.48,metal,None);
+    for (lo,hi,r) in [(0.18,0.22,1.1),(0.53,0.57,1.30),(0.80,0.88,1.58)] {scope_tube(k,at(lo),at(hi),r,r,SILVER,None);}
+    scope_tube(k,at(0.88),at(1.0),1.50,1.28,metal,Some(GLASS));
+    scope_tube(k,at(1.0),at(1.015),1.16,1.03,GLASS,Some(LENS));
+}
+fn deck_fixture(k:&mut Kit<'_>,kind:DeckFixture,historic:bool){
+    let warm=[0.64,0.38,0.17];let cream=[0.90,0.83,0.60];let dark=[0.09,0.13,0.17];
+    k.block([0.,16.,0.025,0.12,0.,16.],IRON);
+    match kind {
+        DeckFixture::Scope=>observation_scope(k,historic),
+        DeckFixture::Gauge|DeckFixture::Gear=>{
+            k.block([0.55,15.45,0.12,1.3,0.75,15.1],IRON);
+            k.block([0.75,15.25,1.3,14.65,1.0,12.65],IRON);
+            k.block([0.52,15.48,14.65,15.15,0.65,12.92],SILVER);
+            k.block([1.15,14.85,2.1,14.02,12.66,13.33],GLASS);
+            if kind==DeckFixture::Gauge {
+                face_dial(k,[8.,9.65],[4.4,4.25],13.35,SILVER,0.);
+                face_dial(k,[8.,9.65],[3.7,3.75],13.40,cream,0.);
+                k.block([7.78,8.22,9.6,12.6,13.43,13.53],dark);
+                k.block([7.95,10.75,9.42,9.85,13.43,13.53],dark);
+            }else{signal_gear(k,[8.,9.65],[4.2,4.25],13.36);}
+            for x in [3.2,6.8,10.4] {k.block([x,x+2.0,3.0,4.65,13.35,13.65],SILVER);k.block([x+0.32,x+1.68,3.25,4.4,13.66,13.77],cream);}
+        }
+        DeckFixture::Calibration=>{
+            drawers(k,warm,OAK);
+            k.block([0.85,15.15,6.3,12.8,0.8,4.3],OAK);
+            k.block([1.1,7.2,6.8,12.45,4.31,4.7],dark);
+            face_dial(k,[4.15,9.6],[2.55,2.47],4.71,cream,0.);
+            k.block([4.0,4.30,9.5,11.5,4.72,4.8],IRON);
+            k.block([7.85,14.83,6.8,12.45,4.31,4.85],SILVER);
+            k.block([8.3,14.4,7.55,11.6,4.86,5.15],IRON);
+            k.block([8.65,14.05,7.85,11.3,5.16,5.27],GLASS);
+            for y in [8.4,9.15,9.9] {k.block([9.1,13.6,y,y+0.20,5.28,5.33],SILVER);}
+        }
+        DeckFixture::CliffView=>{
+            // Existing source lower two blue lake/cliff illustrations under
+            // the telescope; no new floor traversals or interaction panel.
+            k.block([0.42,15.58,0.12,1.2,0.72,15.3],dark);
+            k.block([0.6,15.4,1.2,5.9,0.9,14.6],SILVER);
+            for (a,b) in [(1.0,7.8),(8.2,15.0)] {
+                k.block([a,b,2.1,5.6,14.61,14.84],GLASS);
+                k.block([a+0.23,b-0.23,2.3,3.7,14.85,14.93],[0.34,0.64,0.73]);
+                let x=(a+b)*0.5;k.face([[a+0.2,3.7,14.94],[x,5.1,14.94],[b-0.2,4.15,14.94],[b-0.2,3.7,14.94]],IRON);
+            }
+            k.block([0.4,15.6,5.9,6.25,0.6,14.92],OAK);
+        }
+        DeckFixture::Chart=>{
+            drawers(k,warm,OAK);open_book(k,1.15,1.65,7.35,10.4,6.3);
+            k.block([1.7,3.7,6.68,6.76,3.6,3.88],IRON);
+            k.block([3.5,3.8,6.68,6.76,3.6,7.0],IRON);
+            k.block([3.8,6.5,6.68,6.76,6.72,7.0],IRON);
+            k.ring([11.55,6.0],&[(2.25,6.3,OAK),(2.38,6.55,GOLD),(2.04,6.60,IRON),(1.9,6.63,cream),(0.,6.63,cream)]);
+            k.block([11.36,11.74,6.64,6.76,4.55,7.32],IRON);
+        }
+        DeckFixture::Winder=>{
+            drawers(k,warm,OAK);
+            k.block([0.65,15.35,6.3,7.04,0.75,14.92],SILVER);
+            for (x,r) in [(4.15,2.0),(11.2,1.78)] {
+                k.block([x-r-0.45,x+r+0.45,7.04,11.9,1.2,10.65],IRON);
+                for z in [2.0,9.4] {scope_tube(k,[x,9.65,z],[x,9.65,z+0.46],r+0.27,r+0.27,SILVER,Some(IRON));}
+                scope_tube(k,[x,9.65,2.46],[x,9.65,9.4],r*0.72,r*0.72,GOLD,None);
+                k.block([x-0.58,x+0.58,8.4,10.8,10.66,11.15],SILVER);
+            }
+            k.block([2.0,14.0,11.9,12.27,1.0,10.9],OAK);
+        }
+    }
+}
 pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
     if !admits(p) {return false;}
     let Some((id,role))=p.cell(k.plot.x,k.plot.z) else{return false;};
@@ -403,6 +519,14 @@ pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
         return true;
     }
     if split_keeper(p) && id==0x3e {k.top(0.02);return true;}
+    if deck_room(p)&&id==0x3e&&role==b'M' {
+        k.top(0.02);
+        if matches!((p.map.as_str(),k.plot.x,k.plot.z),
+          ("MnGrandMaraisLighthouseLantern",2|3,8)|( "MnGrandMaraisLighthouseLantern",3,9)|( "MnGrandMaraisLighthouseLantern",10,9)|( "MnGrandMaraisLighthouseLantern",11,8)|( "MnR11SplitRockLighthouseLantern",13,8)) {
+            let (body,cap)=colors(p);k.block([0.,16.,0.025,2.3,0.,16.],body);k.block([0.,16.,2.3,2.6,0.,16.],cap);
+        }
+        return true;
+    }
     if entry_room(p)&&role==b'M' {
         k.top(0.02);
         // Existing half-block source wall strips at (7,6/7) and (3,4/5)
@@ -475,6 +599,16 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]) {
             if !entry_source(p,name,block,rect){continue;}
             if let Some(pp)=link::group(mesh,g,plots,b'M',rect){
                 let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));entry_fixture(&mut k,kind);
+                k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+            }
+        }
+        return;
+    }
+    if deck_room(p) {
+        for &(kind,name,rect) in DECK {
+            if !deck_source(p,name,rect){continue;}
+            if let Some(pp)=link::group(mesh,g,plots,b'M',rect){
+                let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));deck_fixture(&mut k,kind,!modern(p));
                 k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
             }
         }
@@ -564,6 +698,17 @@ pub(super) fn lantern(k:&mut Kit<'_>,p:&Plan)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lantern_deck_scopes_and_signal_panel_keep_actual_narrative_positions() {
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for &(kind,name,[x,z,w,h]) in DECK {
+            let id=plans().iter().position(|p|p.map==name).unwrap();let p=&plans()[id];assert!(deck_source(p,name,[x,z,w,h]));assert_eq!(p.cell(p.width-5,1),Some((0x29,b'W')));
+            if kind==DeckFixture::Scope {assert_eq!((x,z,w,h),(p.width-4,8,1,1));}
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role:b'M',plan:id},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};deck_fixture(&mut k,kind,!modern(p));
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=19.).contains(&p[1])));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+    }
     #[test]
     fn lighthouse_ground_story_stations_keep_exact_native_block_and_half_wall_approaches() {
         let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
