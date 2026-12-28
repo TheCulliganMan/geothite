@@ -49,6 +49,7 @@ pub(crate) static PLANS: LazyLock<Vec<Plan>> = LazyLock::new(|| {
     plans.push(serde_json::from_str(include_str!(
         "../../../planning/minnesota/revisions/1228-grandstand-stadium/plan.json"
     )).expect("authored Fair grandstand"));
+    plans.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../planning/minnesota/revisions/1228-fair-barn-dairy/plans.json")).expect("authored Fair exhibits"));
     plans
 });
 

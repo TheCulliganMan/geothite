@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
+#[path = "northstar_room_relief/fair_exhibits.rs"]
+mod fair_exhibits;
 #[path = "northstar_room_relief/champion_floor.rs"]
 mod champion_floor;
 #[path = "northstar_room_relief/boundary_plant.rs"]
@@ -68,6 +70,7 @@ fn plans() -> &'static [Plan] {
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/north_bell.json")).expect("source-authenticated North Bell ship"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/grandstand.json"))
             .expect("source-authenticated Fair stadium"));
+        all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/fair_exhibits.json")).expect("source-authenticated Fair exhibit wings"));
         all
     })
 }
@@ -238,6 +241,8 @@ struct Finish {
 }
 fn finish(style: &str) -> Finish {
     let (body, cap, edge, glow, dark) = match style {
+        "fairBarnWing" => ([0.46,0.25,0.13],[0.68,0.42,0.22],[0.75,0.49,0.19],[0.91,0.67,0.35],[0.16,0.079,0.04]),
+        "fairDairyWing" => ([0.39,0.51,0.49],[0.68,0.75,0.67],[0.11,0.37,0.39],[0.91,0.82,0.48],[0.09,0.18,0.20]),
         "fairStadium" => (
             [0.24, 0.29, 0.30],
             [0.40, 0.43, 0.43],
@@ -441,6 +446,7 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
+        if fair_exhibits::fixture(self, role) { return; }
         if plans()[self.plot.plan].style == "fairStadium" {
             match role {
                 b'q' => {
@@ -767,7 +773,7 @@ pub(super) fn append(
         };
         // All higher relief can disappear in the real camera cutaway. Its
         // projected floor image is not retained beneath geometry by mistake.
-        if matches!(
+        if (matches!(p.style.as_str(), "fairBarnWing"| "fairDairyWing") && matches!(plot.role,b'1'..=b'7')) || matches!(
             plot.role,
             b'W' | b'S'
                 | b'P'
