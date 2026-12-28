@@ -2097,6 +2097,42 @@ fn regional_trails_native_surface_has_geographic_grain_in_four_climates() -> Res
     Ok(())
 }
 
+/// City streets use the exact original compact path donor, not the existing
+/// Duluth flagstones, waterfront piers, rails, planted grass or winter roads.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_city_paths_preserve_duluth_flags_and_vary_in_four_climates()->Result<()>{
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    for(name,bank)in [("MnDuluth","mn_duluth_expanded"),("MnBrainerd","mn_outdoor_johto_stairs"),("MnDetroitLakes","mn_detroit_lakes_glacier_rail")]{
+        let m=&runtime.data().maps[name];let old=m.blocks.clone();let w=usize::from(m.attributes.width);
+        ensure!(m.attributes.tileset_name==bank,"actual city trail source bank");
+        let roles=&runtime.data().tilesets[bank].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("city trail native layout")?;
+        let fields:Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|{
+            (roles[&format!("{b:02x}")].iter().map(String::as_str).eq(["FLOOR";4])&&layout.get(usize::from(b)*16..(usize::from(b)+1)*16).is_some_and(|g|g==[6;16])).then_some(((i%w*32)as u32,(i/w*32)as u32))
+        }).collect();
+        ensure!(fields.len()>20,"actual city floor road cells");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut layer=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut layer)?;
+            let time=if hour==12{"day"}else{"nite"};let(mut n,mut hits,mut marks,mut drawn)=(0usize,0usize,0usize,0usize);
+            let(mut reserved,mut reserved_ordinary)=(0usize,0usize);
+            for &(left,top)in &fields{for y in top+8..top+24{for x in left+8..left+24{
+                let(ink,expected)=minnesota_field_ink::regional_trail_proof_ink(name,x as i32,y as i32,time).context("city path proof")?;
+                let hit=expected.iter().any(|c|c.as_slice()==&pixels.get_pixel(x,y).0[..3]);
+                if name=="MnDuluth"&&super::super::place_pixels::duluth_path_reserved((x/8)as i32,(y/8)as i32){reserved+=1;reserved_ordinary+=usize::from(hit);continue;}
+                n+=1;hits+=usize::from(hit);if ink!=0{marks+=1;drawn+=usize::from(hit);}
+            }}}
+            eprintln!("{name} {period}: {hits}/{n} authentic ordinary trail, {drawn}/{marks} real grain, {reserved_ordinary}/{reserved} reserved authored course");
+            if frozen{ensure!(hits<n/3,"clear city path leaked into snow");}else{ensure!(hits>n*2/3&&marks>n/100&&drawn>marks/2,"native city path surface absent");}
+            if name=="MnDuluth"{ensure!(reserved>1000&&reserved_ordinary<reserved/4,"authored Duluth flagstone was lost");}
+            if let Some(dir)=env::var_os("NORTHSTAR_CITY_TRAIL_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,old);
+    }
+    Ok(())
+}
+
 /// Native compact trails copied to private thaw bank addresses are still
 /// eligible only as exact FLOOR cells (never cliffs, grass or deck art).
 #[test]
