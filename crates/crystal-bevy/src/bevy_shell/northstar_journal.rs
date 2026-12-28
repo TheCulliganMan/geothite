@@ -1533,10 +1533,10 @@ const TRIPS: &[Trip] = &[
         title: "THE GARDEN",
         flag: Some("EVENT_MN_PRAIRIE_NOTEBOOK"),
         clues: [
-            "VISIT MANKATO'S GARDEN",
-            "IN THE SOUTH OF TOWN.",
-            "READ THE NOTEBOOK LEFT",
-            "OF THE GARDENER.",
+            "SOUTH MANKATO GARDEN:",
+            "PAPER WEST OF GARDENER.",
+            "FACE IT FROM BELOW; A.",
+            "OPTIONAL SURVEY CLUE.",
         ],
     },
     Trip {
@@ -1767,6 +1767,23 @@ impl Trip {
                         "BRING LAKE BADGE TO THE",
                         "DETROIT RANGER CABIN.",
                         "FREE SLOT FOR MAX REPEL.",
+                    ]
+                };
+            }
+            Some("EVENT_MN_PRAIRIE_NOTEBOOK") if trip.completed(flags, pack) => {
+                trip.clues = if flags.contains("EVENT_MN_HEADWATERS_REPORT") {
+                    [
+                        "YOU READ THE MANKATO",
+                        "COPY IN THE GARDEN.",
+                        "YOUR SURVEY REPORT HAS",
+                        "NOW BEEN FILED.",
+                    ]
+                } else {
+                    [
+                        "YOU READ BOTH PAGES.",
+                        "KEEP THIS MANKATO COPY",
+                        "IN MIND WHEN COMPARING",
+                        "EVIDENCE WITH OFFICER.",
                     ]
                 };
             }
@@ -2268,6 +2285,25 @@ mod tests {
         assert!(paid.completed(&flags, CURRENT));
         assert!(paid.clues.join(" ").contains("PIPULSE JOINED YOUR TEAM"));
         for trip in [initial, offer, paid] {
+            assert!(trip.clues.iter().all(|line| line.len() <= 24));
+        }
+    }
+
+    #[test]
+    fn mankato_garden_note_preserves_optional_evidence_and_report_receipt() {
+        let mut flags = BTreeSet::new();
+        let index = TRIPS.iter().position(|trip| trip.title == "THE GARDEN").unwrap();
+        let first: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(first.clues.join(" ").contains("FACE IT FROM BELOW; A."));
+        assert!(first.clues.join(" ").contains("OPTIONAL SURVEY CLUE."));
+        flags.insert("EVENT_MN_PRAIRIE_NOTEBOOK".to_owned());
+        let read: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(read.completed(&flags, CURRENT));
+        assert!(read.clues.join(" ").contains("COMPARING EVIDENCE WITH OFFICER."));
+        flags.insert("EVENT_MN_HEADWATERS_REPORT".to_owned());
+        let filed: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(filed.clues.join(" ").contains("NOW BEEN FILED."));
+        for trip in [first, read, filed] {
             assert!(trip.clues.iter().all(|line| line.len() <= 24));
         }
     }
