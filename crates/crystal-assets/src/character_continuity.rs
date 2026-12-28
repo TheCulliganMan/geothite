@@ -604,6 +604,33 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnLayeredFen",
+        &[
+            (
+                "MnFenText_observer_intro",
+                &[
+                    "Ever hear of a lost mitten that waves back? I waved. A root tipped me in!",
+                    "Look for THREE things: a root by the sapling west between the pools, a wet notch south of it on the lower cove's northwest bank, and a low fir east of the cove.",
+                    "Examine each from the dry bank. Any order will do. No need to go back to the same spot.",
+                ],
+            ),
+            (
+                "MnFenText_folded_path",
+                &[
+                    "The pines part just east of the central clearing, at its north end.",
+                    "Follow the fresh tracks through the gap into the hollow. Something waves from within.",
+                ],
+            ),
+            (
+                "MnFenText_hollow_open",
+                &[
+                    "The pines part just east of the central clearing, at its north end.",
+                    "Follow the fresh tracks through the gap into the hollow. Something waves from within.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnTallTaleTrail",
         &[(
             "MnTaleText_worker_partial",

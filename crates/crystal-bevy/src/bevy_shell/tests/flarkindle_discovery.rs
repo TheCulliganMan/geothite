@@ -172,6 +172,57 @@ fn ask(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
     choice(c, yes);
 }
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native three-observation MITWIST circuit"]
+fn mitwist_current_three_visible_observations_open_the_real_hollow_once() {
+    let (root, r, mut c) = setup(&[], false, false);
+    enter(&mut c, &r);
+    // The watcher marker now occupies the old west-facing approach; the
+    // observer can still be addressed from the dry southern trail.
+    read(&mut c, &r, (36, 18), GameButton::Up);
+    super::winona::cinematic_read(
+        &mut c, "MnFenText_observer_intro",
+        &["THREE things", "root by the sapling", "wet notch", "low fir east", "Any order"],
+    );
+    assert!(event(&c, &flag("OBSERVER_READ")));
+    // Deliberately use the pool first, then the root, then the fir.
+    for (point, key) in [((11, 18), "POOL_READ"), ((11, 12), "ROOT_READ")] {
+        read(&mut c, &r, point, GameButton::Right);
+        assert!(!event(&c, &flag(key)));
+        settle(&mut c, "one acknowledged field observation");
+        assert!(event(&c, &flag(key)));
+        assert!(!event(&c, &flag("FOLDED_PATH_REVEALED")));
+    }
+    read(&mut c, &r, (29, 12), GameButton::Right);
+    assert!(!event(&c, &flag("RIB_READ")));
+    c = continued(&mut c, &root, &r, "mitwist-held-third-observation.crystalsave");
+    assert!(!event(&c, &flag("FOLDED_PATH_REVEALED")));
+    // Third read automatically recognizes the three observations; no extra
+    // observer visit or obsolete second set of selectors is required.
+    let mut opening_read = false;
+    for _ in 0..128 {
+        if let Some(text) = c.snapshot().expect("native third observation").ui.text {
+            if ["MnFenText_folded_path", "MnFenText_hollow_open"].contains(&text.label.as_str()) {
+                super::winona::cinematic_read(
+                    &mut c, &text.label,
+                    &["east of the central clearing", "north end", "through the gap", "hollow"],
+                );
+                opening_read = true;
+                break;
+            }
+        }
+        press(&mut c, GameButton::A);
+    }
+    assert!(opening_read, "the real reveal must name the opened pine gap");
+    assert!(event(&c, &flag("RIB_READ")) && event(&c, &flag("LAYERS_COMPARED")));
+    assert!(event(&c, &flag("FOLDED_PATH_REVEALED")));
+    walk(&mut c, &r, (25, 8));
+    travel(&mut c, GameButton::Right, FIELD, (26, 8));
+    walk(&mut c, &r, (32, 6));
+    assert!(visible(&mut c));
+    assert!(!event(&c, &flag("CAUGHT")));
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with native layered-fen discovery"]
 fn flarkindle_controller_clues_wrong_order_held_solution_and_restored_native_path() {
     let (root, r, mut c) = setup(&[], false, false);
