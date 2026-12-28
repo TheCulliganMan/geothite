@@ -470,6 +470,69 @@ pub(super) fn plowed_pavement(tile:&mut BattleTransitionTile,light:Light,[u,v]:[
     }
 }
 
+// Eight actual open-air BWCA benches, block $83. The only occupied SE
+// quadrant has two native backrest and two seat/leg glyphs; the other
+// twelve meadow tiles retain their existing snow underlay and navigation.
+const BOUNDARY_BENCH:[u8;16]=[6,6,6,6,6,6,6,6,6,6,0x35,0x5b,6,6,0x9d,0x9e];
+fn boundary_bench_powder(tile:&mut BattleTransitionTile,glyph:u8,light:Light)->bool {
+    let raw:&[u8;16]=match glyph {
+        0x35=>&[0x00,0x00,0x3c,0x3c,0x7f,0x7f,0x80,0xff,0x80,0x80,0x80,0x92,0x80,0x9a,0x80,0x80],
+        0x5b=>&[0x00,0x00,0x3c,0x3c,0xfe,0xfe,0x01,0xff,0x01,0x01,0x01,0xd9,0x01,0xd1,0x01,0x01],
+        0x9d=>&[0x80,0x9a,0x80,0x9a,0x80,0x80,0x7f,0x7f,0x3c,0x24,0x24,0xe7,0x18,0xff,0x00,0x00],
+        0x9e=>&[0x01,0x29,0x01,0xa9,0x01,0x01,0xfe,0xfe,0x3c,0x24,0x24,0xe7,0x18,0xff,0x00,0x00],
+        _=>return false,
+    };
+    let native=std::array::from_fn::<_,64,_>(|i|{let bit=7-i%8;let row=i/8*2;((raw[row]>>bit)&1)|(((raw[row+1]>>bit)&1)<<1)});
+    if tile.indices!=native || tile.priority_from_row.is_some(){return false;}
+    // Snow on the exposed upper back rail and seat, not the upright planks,
+    // braces, legs or surrounding snowy ground. The original top/back glyphs
+    // never use ink1; the lower glyphs use it only in their seat highlight.
+    let top=matches!(glyph,0x35|0x5b);
+    let left=matches!(glyph,0x35|0x9d);
+    tile.palette[1]=light.illuminate([[0;3],[236,246,250],[0;3],[0;3]])[1];
+    for y in 0..8 { for x in 0..8 {
+        let i=y*8+x;let ax=x+if left{0}else{8};
+        let cap=if top { (y==1 && matches!(ax,3..=4|11..=12)) || (y==2 && (3..=12).contains(&ax)) || (y==3 && (2..=13).contains(&ax)) }
+            else { y==3 && (2..=13).contains(&ax) };
+        // Ink0 is shared by the upright wood and the baked ground.
+        // The exact furthest rows are open around the silhouette; its
+        // interior backrest/wood grain remains original warm ink0.
+        let bare_ground= native[i]==0 && if top {y<=2} else {y>=4};
+        if (cap && native[i]>=2) || bare_ground {tile.indices[i]=1;}
+    }}
+    true
+}
+
+#[cfg(test)]
+#[test]
+fn native_boundary_bench_powder_preserves_ground_legs_and_day_night_source(){
+    let masks=[
+        (0x35,["00000000","00333300","03333333","32222222","30000000","30020020","30022020","30000000"]),
+        (0x5b,["00000000","00333300","33333330","22222223","00000003","22022003","22020003","00000003"]),
+        (0x9d,["30022020","30022020","30000000","03333333","00311300","22300322","22233222","00000000"]),
+        (0x9e,["00202003","20202003","00000003","33333330","00311300","22300322","22233222","00000000"]),
+    ];
+    for (glyph,rows) in masks {
+        let original=std::array::from_fn::<_,64,_>(|i|rows[i/8].as_bytes()[i%8]-b'0');
+        for light in [Light::Day,Light::Night] {
+            let palette=light.illuminate([[220,237,242],[230,183,101],[196,128,51],[81,55,48]]);
+            let mut tile=BattleTransitionTile{indices:original,palette,priority_from_row:None};
+            assert!(boundary_bench_powder(&mut tile,glyph,light));
+            assert!(tile.indices.iter().zip(original).filter(|(a,b)|**a!=*b).count()>=4);
+            for i in 0..64 {
+                let row=i/8;
+                let top=matches!(glyph,0x35|0x5b);
+                if top && row>=4 || !top && row<3 || !top && row>=4&&original[i]>=2 {assert_eq!(tile.indices[i],original[i]);}
+                if original[i]==0 && (top&&row<=2 || !top&&row>=4) {assert_eq!(tile.indices[i],1);}
+            }
+            for i in [0,2,3] {assert_eq!(tile.palette[i],palette[i]);}
+            assert_eq!(tile.palette[1],light.illuminate([[0;3],[236,246,250],[0;3],[0;3]])[1]);
+            let mut damaged=BattleTransitionTile{indices:original,palette,priority_from_row:None};damaged.indices[0]=1;
+            assert!(!boundary_bench_powder(&mut damaged,glyph,light));
+        }
+    }
+}
+
 /// Generic native roads may use neutral/brown material palettes outside the
 /// special street drawers. Classify a repeated tile by the actual installed
 /// block and walking cells; never repaint a facade, flower, sign, moving
@@ -660,6 +723,17 @@ impl<'a> Native<'a> {
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
         self.field.block(x,y)==Some(block)&&super::snow_ledge::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,self.layout,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             && super::snow_ledge::paint(tile,glyph,self.light)
+    }
+    pub(super) fn draw_boundary_bench(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        let q=&self.field;
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if !(q.map.map_name=="MnBoundaryWaters" || q.map.map_name.starts_with("MnBoundarySafariC"))
+            || q.tileset.tileset_id!="mn_boundary_safari" || block!=0x83 || q.block(x,y)!=Some(block)
+            || q.cell(x,y)!=Some("WALL") || self.layout.get(0x83*16..0x84*16)!=Some(BOUNDARY_BENCH.as_slice())
+            || BOUNDARY_BENCH[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph
+            || q.tileset.palette_map.get(usize::from(glyph))!=Some(&(if matches!(glyph,0x35|0x5b){5}else{13}))
+        {return false;}
+        boundary_bench_powder(tile,glyph,self.light)
     }
     pub(super) fn draw_boundary_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         if self.field.map.map_name!="MnBoundaryWaters"||!matches!(glyph,0xc8..=0xd1){return false;}
