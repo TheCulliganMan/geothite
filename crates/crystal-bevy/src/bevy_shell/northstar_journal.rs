@@ -932,10 +932,10 @@ fn dispatch(flags: &BTreeSet<String>) -> Entry {
         (
             "THE CARGO FEED",
             [
-                "TAKE THE NORTHWEST",
-                "STAIRS IN DISPATCH.",
-                "IN CARGO, SWITCH OFF THE",
+                "NW DISPATCH STAIRS.",
+                "PAST THE CARGO GUARD TO",
                 "SOUTHEAST BREAKER.",
+                "FACE IT: A, SAY YES.",
             ],
         )
     } else if flags.contains("EVENT_MN_ICE_HQ_CARD_RECEIVED") {
@@ -3379,6 +3379,11 @@ mod tests {
             let page = field_notes(&flags, &badges, CURRENT);
             native(&page);
             assert_eq!(page.heading, heading);
+            if heading == "THE CARGO FEED" {
+                assert!(page.body.join(" ").contains(
+                    "PAST THE CARGO GUARD TO SOUTHEAST BREAKER. FACE IT: A, SAY YES."
+                ));
+            }
             if heading == "A BROKEN RING" {
                 // The captive has been freed, but the authenticated desk
                 // copy at (9,11) is still outstanding. Home dialogue only
