@@ -848,6 +848,28 @@ mod tests {
     }
 
     #[test]
+    fn rimefoil_four_broad_spatial_sails_read_from_both_oblique_sides() {
+        let wings=DRAGONFLIES.parts.iter().filter(|p|p.species=="rimefoil"&&p.name.starts_with("mature taut white foil wing")).collect::<Vec<_>>();
+        assert_eq!(wings.len(),4);
+        for wing in wings {
+            assert!(matches!(wing.joint.as_str(),"tip_left"|"tip_right"));
+            let mut surface=0.0_f32;
+            let mut projected=[0.0_f32;2];
+            for tri in wing.indices.chunks_exact(3) {
+                let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|Vec3::from_array(wing.positions[i as usize]));
+                let cross=(b-a).cross(c-a)*0.5;
+                surface+=cross.length();
+                for (i,sign) in [-1.0_f32,1.0].into_iter().enumerate() {
+                    projected[i]+=cross.dot(Vec3::new(sign*0.8,0.25,0.55)).abs();
+                }
+            }
+            assert!(surface>7_000.0,"broad two-sided physical membrane");
+            assert!(projected.iter().all(|&a|a>2_100.0),"sail cannot vanish edge-on at native oblique angles");
+            assert!(wing.pigments.iter().filter(|w|w[0]>0.60).count()>400);
+        }
+    }
+
+    #[test]
     fn vergloom_has_long_matted_dark_grooves_and_tiny_native_hidden_gaze() {
         let parts = &VERGLOOM.parts;
         assert_eq!(parts.len(), 64);

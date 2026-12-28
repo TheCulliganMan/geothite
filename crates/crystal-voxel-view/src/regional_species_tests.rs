@@ -2389,3 +2389,16 @@ fn snowplow_beasts_four_spring_feet_keep_native_walk_and_charge_motion() {
         }
     }
 }
+
+#[test]
+fn rimefoil_broad_ice_sails_keep_native_wing_attachment_and_motion() {
+    let rig=fixture("rimefoil");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

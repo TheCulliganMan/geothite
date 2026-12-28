@@ -2,12 +2,13 @@
 import bpy, bmesh, math, json, os, collections
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.abspath(__import__('sys').argv[__import__('sys').argv.index('--')+1]) if '--' in __import__('sys').argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
 WHITE=(1,0,0); AMBER=(0,1,0); VIOLET=(0,0,1); INK=(0,0,0)
 palettes={'skimnymph':[(255,255,255),(82,246,197),(41,74,197),(0,0,0)],'rimefoil':[(255,255,255),(57,230,255),(82,57,205),(0,0,0)]}
+def clamp01(v):return max(0,min(1,v))
 def mix(a,b,t): return tuple(x+(y-x)*max(0,min(1,t)) for x,y in zip(a,b))
 def V(p):return Vector((p[0]/100,-p[2]/100,p[1]/100))
 def native(p):return [round(p.x*100,6),round(p.z*100,6),round(-p.y*100,6)]
@@ -17,8 +18,8 @@ def mat(species,glass):
  if key in material:return material[key]
  m=bpy.data.materials.new(species+(' faceted ice' if glass else ' chitin and membrane'));m.use_nodes=True
  nt=m.node_tree;n=nt.nodes;link=nt.links.new
- bs=n.get('Principled BSDF');bs.inputs['Roughness'].default_value=.32 if glass else .58
- bs.inputs['Coat Weight'].default_value=.18 if glass else .04
+ bs=n.get('Principled BSDF');bs.inputs['Roughness'].default_value=(.45 if species=='rimefoil' else .32) if glass else .58
+ bs.inputs['Coat Weight'].default_value=(.06 if species=='rimefoil' else .18) if glass else .04
  vc=n.new('ShaderNodeVertexColor');vc.layer_name='PreviewColor'
  link(vc.outputs['Color'],bs.inputs['Base Color']);material[key]=m;return m
 def mesh(species,name,joint,verts,faces,weights,glass=False):
@@ -114,14 +115,34 @@ def dragonfly(s,adult):
   base=Vector(base);tip=Vector(tip);axis=(tip-base).normalized();U=axis.cross(Vector((0,0,1)))
   if U.length<.01:U=axis.cross(Vector((0,1,0)))
   U.normalize();W=U.cross(axis).normalized();B=Vector(bend);B-=axis*B.dot(axis)
+  if adult and wing:
+   # Four actual broad sails, not coplanar narrow paddles. The upper
+   # wing presents one oblique face, the lower nearly horizontal foil
+   # catches native overhead light. Motion stays on existing tip joint.
+   is_lower=name.endswith('1')
+   sign=-1 if 'left' in name else 1
+   theta=math.radians((40 if not is_lower else 72)*sign)
+   oldU,oldW=U,W;U=oldU*cos(theta)+oldW*sin(theta);W=-oldU*sin(theta)+oldW*cos(theta)
+
   def f(t,a):
    u=cos(a);v=sin(a);q=sin(pi*t)**(.50 if adult and wing else .70);w=width*q*(.54+.67*t if wing else 1-.36*t)
+   if adult and wing:
+    # The tapered organic sail is broad through its central third,
+    # with a swept narrow root and close rounded wingtip.
+    w=width*q*(.68+.50*t)*(1+.10*u*sin(pi*t))
    spar=max(0,1-8*abs(u));vein=max(0,1-13*abs(t-.52-.18*abs(u)))
    p=base.lerp(tip,t)+B*q+U*u*w+W*q*(v*depth*(.90-.35*t)+.7*max(0,v)*spar+.32*vein*max(0,v))
    if wing:
     edge=max(0,min(1,(abs(u)-.86)*10),min(1,max(0,(.18-t)*18)))
     if adult:
-     c=mix(WHITE,AMBER,max(spar,vein,.9*max(0,min(1,(abs(u)-.68)*7))))
+     # Pale wing fields, real blue longitudinal spar and a thick
+     # leading edge. Smaller trailing edge; dark leading stripe on
+     # both broad membrane faces, never a wash of shiny plastic.
+     lead=u if 'left' in name else -u
+     edge=max(clamp01((lead-.64)*5),clamp01((-lead-.91)*10),clamp01((.15-t)*16))
+     vein2=max(0,1-15*abs(t-.29-.17*abs(u)))
+     vein3=max(0,1-15*abs(t-.73-.12*abs(u)))
+     c=mix(WHITE,AMBER,max(.9*spar,.75*vein,.65*vein2,.65*vein3,.50*clamp01((abs(u)-.63)*4)))
     else:c=mix(AMBER,WHITE,.25*max(spar,vein))
     c=mix(c,VIOLET,edge)
     c=mix(c,VIOLET,max(0,1-18*abs(t-.83))*max(0,min(1,(abs(u)-.57)*5))*.88)
@@ -142,7 +163,7 @@ def dragonfly(s,adult):
   for i in (0,1):
    a=(sign*7,36,9-15*i);end=(sign*(span-9*i),h-25*i,-18-30*i)
    ell(s,'wing socket '+lr+str(i),arm,a,(7,7,7),AMBER,shade=False,n=12,m=16)
-   blade(('mature taut white foil wing ' if adult else 'small ice paddle wing ')+lr+str(i),tip if adult else arm,a,end,16 if adult else 10,4.5,(sign*3,11-4*i,0),True,36,30)
+   blade(('mature taut white foil wing ' if adult else 'small ice paddle wing ')+lr+str(i),tip if adult else arm,a,end,(25 if i==0 else 28) if adult else 10,2.9 if adult else 4.5,(sign*3,11-4*i,0),True,36,30)
   # True six segmented ice runner legs, opposite middle owner, same
   # native original stance and contacts. 6 organically attached
   # blade-edge pads instead of disconnected skates.
@@ -193,7 +214,7 @@ for s,obs in species_objects.items():
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'dragonfly-family.blend'))
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
-scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
 scene.world.color=(.35,.35,.35);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.75
 bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=1.95
@@ -204,6 +225,6 @@ for s,obs in species_objects.items():
  for t,oo in species_objects.items():
   for ob in oo:ob.hide_render=(s!=t)
  cam.data.ortho_scale=1.78 if s=='skimnymph' else 2.42
- for label,loc in [('front',(2.3,-3.2,1.8)),('rear',(-2.6,3.4,1.7))]:
+ for label,loc in [('front',(2.3,-3.2,1.8)),('rear',(-2.6,3.4,1.7)),('side',(4.1,-1.5,1.8))]:
   cam.location=loc;target(cam,(0,.27,.45));scene.render.filepath=os.path.join(OUT,s+'-'+label+'.png');bpy.ops.render.render(write_still=True)
 print(json.dumps(summary,indent=2))

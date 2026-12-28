@@ -47,3 +47,6 @@ normals, nondegenerate faces, valid native pigments, ≤16,500 source verts.
 Four real Studio images from exact meshes. Native executable not run in
 cloud; desktop focused actual model normal/shiny, face, foil flight,
 leg/ice running animation tests. No full campaign.
+
+## Adult Rimefoil broad membrane correction
+Exact F155 original features four broad pale ice sails with dark leading edges. Actual native gallery 210 rendered four narrow mostly edge-on paddles, especially at the actual oblique camera. Four organic wider swept sails now have upper/lower blade planes rotated 40/72 degrees in opposite directions and real two-sided dark edge and spar/crossveins. Double-sided physical area per membrane rose 4,092–4,600 to 7,242–7,287 native square units; worst oblique projected surface area 762 to 2,170, both sides. Four existing source wing roots/tip joints unchanged, all other Rimefoil records exact and Skimnymph byte-identical. Same 61 parts / 16,352 vertices, width about186 vs184, height92.37 vs91.47, ground and z extents unchanged. Strict Blender manifold/winding/normal/4-ink tests pass. CPU source front/rear/side proof; actual native capture pending.
