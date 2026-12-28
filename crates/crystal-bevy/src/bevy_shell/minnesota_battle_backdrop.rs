@@ -58,44 +58,10 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         Setting::Tunnel
     } else {
         let time = &snapshot.progression.time;
-        let weather = outdoor_weather_policy::sample(name, environment, time);
-        let snowy = name.starts_with("MnVoyageursIce")
-            || name.contains("Icefields")
-            || name == "MnStillrootGrove"
-            || outdoor_weather_policy::snow_cover(time);
         let afloat = environment == "WATER"
             || matches!(world.mode, MovementMode::Surf | MovementMode::SurfPika);
-        let fishing = snapshot
-            .battle
-            .as_ref()
-            .is_some_and(|b| b.battle_type == "BATTLETYPE_FISH");
-        let landscape = Landscape::at(name);
-        let shore = if snowy {
-            Shore::Snow
-        } else if landscape == Landscape::Prairie && !afloat && !fishing {
-            Shore::Wheat
-        } else if matches!(
-            landscape,
-            Landscape::Kettle
-                | Landscape::Superior
-                | Landscape::Harbor
-                | Landscape::Marais
-                | Landscape::Bluff
-        ) {
-            Shore::Rock
-        } else {
-            Shore::Grass
-        };
-        Setting::Outdoor {
-            landscape,
-            period: time.time_of_day,
-            sky: outdoor_weather_policy::sky(name, time),
-            snowy,
-            flakes: weather.snow >= 0.5,
-            rain: weather.rain >= 0.5,
-            near: if afloat { Shore::Water } else { shore },
-            far: if afloat || fishing { Shore::Water } else { shore },
-        }
+        let fishing = snapshot.battle.as_ref().is_some_and(|b| b.battle_type == "BATTLETYPE_FISH");
+        outdoor_setting(name, environment, time, afloat, fishing)
     };
     let stage = Stage::new(snapshot, setting);
     let panel = Panel {
@@ -103,6 +69,83 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         pixels: stage.still(),
     };
     (panel, snapshot.battle.as_ref().map(|_| stage))
+}
+
+/// Exterior battle scenes follow the same actual clock-derived climate as
+/// the field. A map called Icefields is not permanent ice: Rainy River
+/// melts every year. The permanent Voyageurs cavern and sacred Stillroot
+/// retain their authored frost.
+fn outdoor_setting(
+    name: &str,
+    environment: &str,
+    time: &crystal_core::systems::time::TimeState,
+    afloat: bool,
+    fishing: bool,
+) -> Setting {
+    let weather = outdoor_weather_policy::sample(name, environment, time);
+    let snowy = name.starts_with("MnVoyageursIce")
+        || (name.contains("Icefields") && name != "MnRainyRiverIcefields")
+        || name == "MnStillrootGrove"
+        || outdoor_weather_policy::snow_cover(time);
+    let landscape = Landscape::at(name);
+    let shore = if snowy {
+        Shore::Snow
+    } else if landscape == Landscape::Prairie && !afloat && !fishing {
+        Shore::Wheat
+    } else if matches!(landscape, Landscape::Kettle | Landscape::Superior | Landscape::Harbor
+        | Landscape::Marais | Landscape::Bluff) {
+        Shore::Rock
+    } else {
+        Shore::Grass
+    };
+    Setting::Outdoor {
+        landscape,
+        period: time.time_of_day,
+        sky: outdoor_weather_policy::sky(name, time),
+        snowy,
+        flakes: weather.snow >= 0.5,
+        rain: weather.rain >= 0.5,
+        near: if afloat { Shore::Water } else { shore },
+        far: if afloat || fishing { Shore::Water } else { shore },
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn rainy_river_actual_clock_battle_ground_matches_thaw_and_winter() {
+    use crystal_core::battle::damage::Weather;
+    use crystal_core::systems::time::{GameDate, TimeState};
+    let mut time = TimeState::default();
+    let green = GameDate::new(2026, 7, 1);
+    let cold = (1..=28).find_map(|day| {
+        let date=GameDate::new(2026,1,day);
+        time.update_server_datetime(date,12,0,0);
+        outdoor_weather_policy::snow_cover(&time).then_some(date)
+    }).expect("actual winter front");
+    for hour in [12,22] {
+        let mut rendered = Vec::new();
+        for date in [green,cold] {
+            time.update_server_datetime(date,hour,0,0);
+            let expected = outdoor_weather_policy::snow_cover(&time);
+            assert_eq!(expected,date==cold,"native RTC preview");
+            for (afloat,fishing) in [(false,false),(false,true),(true,false)] {
+                let setting=outdoor_setting("MnRainyRiverIcefields","ROUTE",&time,afloat,fishing);
+                let Setting::Outdoor {snowy,near,far,..} = &setting else {panic!("outdoor lake")};
+                assert_eq!(*snowy,expected);
+                let land=if expected { Shore::Snow } else { Shore::Grass };
+                assert!(*near==if afloat {Shore::Water}else{land});
+                assert!(*far==if fishing || afloat {Shore::Water}else{land});
+                let mut scene=Scene::new(0);
+                setting.draw(&mut scene,false,Weather::None);
+                if !afloat && !fishing {rendered.push(scene.0);}
+            }
+            for map in ["MnStillrootGrove","MnVoyageursIceB1F"] {
+                assert!(matches!(outdoor_setting(map,"FOREST",&time,false,false),
+                    Setting::Outdoor{snowy:true,near:Shore::Snow,far:Shore::Snow,..}));
+            }
+        }
+        assert_ne!(rendered[0],rendered[1],"native painted backdrop changes with the real season");
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
