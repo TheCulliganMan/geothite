@@ -76,6 +76,26 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS, EYES, Gait, gait};
     #[test]
+    fn rillbow_eyes_are_lateral_seated_lenses_not_forward_protruding_balls() {
+        let mut m = Model::new([[255;3],[189,214,206],[49,107,123],[0;3]], Gaze::for_species("rillbow"));
+        assert!(super::super::sculpt(&mut m,"rillbow"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,50.);
+        assert_eq!(m.eyes[0].radius,9.);
+        let eye = EYES+1;
+        let pupils = m.owners.iter().zip(&m.mesh.positions).filter(|(j,_)|**j==eye);
+        for (_,p) in pupils {
+            assert!(p[0].abs()>20. && p[2]<54., "pupil must sit on the lateral orbital face");
+        }
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-50.,12.12646,-74.),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(75.,104.0601,68.43859),0.00001));
+        assert_eq!(m.tail,Some([Vec3::new(13.,52.,-20.), Vec3::new(49.,75.,-52.)]));
+        m.finish();
+        assert!(m.neck.abs_diff_eq(Vec3::new(-0.13596764,0.38622284,0.47160262),0.000001));
+    }
+
+    #[test]
     fn authored_trout_deep_body_adipose_curved_fork_and_gill_keep_native_swim_skin() {
         for species in ["rillbow", "torrout"] {
             let parts: Vec<_> = FAMILY

@@ -351,12 +351,56 @@ fn paddlefish(m: &mut Model, adult: bool) {
     m.tail_pivots([8,47,-34],[28,53,-60]);
 }
 
+/// A juvenile trout has lateral, shallow eye lenses, not forward-facing
+/// spherical doll eyes. Retain the original eyelid/pupil meshes and
+/// blink/gaze line, but mount each actual closed surface in its cheek.
+fn rillbow_eyes(m: &mut Model) {
+    use bevy::prelude::Quat;
+    let first = m.mesh.positions.len();
+    let (lid,_) = m.eye_joints(HEAD,50,9);
+    m.pair(lid,DARK,[19,50,54],[10,11,9]);
+    let dark=m.pigment(DARK);
+    let pale=m.pigment(WHITE);
+    // A thin pale reflection on the seated orbital rim, not an exposed
+    // white eyeball. The native iris/pupil and both catchlights remain.
+    for i in first..m.mesh.positions.len() {
+        let p=Vec3::from_array(m.mesh.positions[i]);
+        let glint=((p.y-51.)/5.).clamp(0.,1.)*((p.z-55.)/5.).clamp(0.,1.);
+        m.mesh.colors[i]=dark.lerp(pale,0.65*glint).extend(1.).to_array();
+    }
+    m.eyes(HEAD,[0,50,62],19,9);
+    let scale = Vec3::new(0.78,0.76,0.42);
+    // The original eye+head envelope is 58 source units wide. Preserve
+    // that physical extent and the actual neck anchor while seating the
+    // lateral optics farther back, with a shallower projecting lens.
+    for side in [-1.,1.] {
+        let old_center = Vec3::new(side*19.,50.,54.);
+        let yaw = Quat::from_rotation_y(side*70_f32.to_radians());
+        let transform = |p:Vec3| yaw*((p-old_center)*scale);
+        let outer = m.mesh.positions[first..].iter()
+            .filter(|p|p[0]*side>0.)
+            .map(|&p| transform(Vec3::from_array(p)).x*side)
+            .fold(f32::NEG_INFINITY,f32::max);
+        let center = Vec3::new(side*(29.-outer),50.,48.);
+        for i in first..m.mesh.positions.len() {
+            let p=Vec3::from_array(m.mesh.positions[i]);
+            if p.x*side<=0. {continue}
+            m.mesh.positions[i]=(center+transform(p)).to_array();
+            m.mesh.normals[i]=(yaw*(Vec3::from_array(m.mesh.normals[i])/scale)).normalize().to_array();
+        }
+    }
+}
+
 fn trout(m: &mut Model, adult: bool) {
     super::trout_authored::append(m, if adult { "torrout" } else { "rillbow" });
-    // The original short, expressive trout jaw and dynamic eyes remain native;
-    // the narrow authored opercula and true fin membranes carry the same joints.
-    eyes(m, [50, 54], 19, 10);
-    mouth(m, LIGHT, [35, 66], if adult { 20 } else { 16 }, 21, if adult { -4 } else { 4 });
+    // Keep both evolved/native eye tracks, jaw and fin hinges unchanged.
+    // Only the juvenile's visible optics and short upper snout differ.
+    if adult {
+        eyes(m, [50,54],19,10);
+    } else {
+        rillbow_eyes(m);
+    }
+    mouth(m, LIGHT, [35, 66], if adult { 20 } else { 16 }, 21, if adult { -4 } else { 1 });
     m.pair(HEAD, DARK, [8, 44, 61], [2, 2, 3]);
     for (side, joint) in FINS {
         m.hinge(joint, [side * 20, 39, 13]);
