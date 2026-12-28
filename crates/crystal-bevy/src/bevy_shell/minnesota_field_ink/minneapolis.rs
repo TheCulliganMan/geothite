@@ -121,7 +121,7 @@ impl<'a> Streets<'a> {
                 && urban::roof_lot(x.div_euclid(2), y.div_euclid(2)).is_none()
                 && !self.field.reserved(x, y)
             {
-                super::city_trees::draw(tile, [u, v], self.light);
+                super::city_trees::draw(tile, [u, v], self.light, self.snow);
                 if self.snow {
                     super::winter_streets::coat(
                         tile,

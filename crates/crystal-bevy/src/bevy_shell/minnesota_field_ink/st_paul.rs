@@ -93,7 +93,7 @@ impl<'a> Streets<'a> {
             && !rail_curve
             && (block == 0x0f || (block == 0x13 && rim && !by_water))
         {
-            super::city_trees::draw(tile, [tx, ty], self.light);
+            super::city_trees::draw(tile, [tx, ty], self.light, self.snow);
             if self.snow {
                 super::winter_streets::coat(
                     tile,
