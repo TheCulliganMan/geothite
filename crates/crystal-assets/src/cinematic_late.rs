@@ -2177,7 +2177,45 @@ impl GameDataSet {
             );
             Ok(())
         })?;
-        edit(self, "MnBoundaryReservoir", |_, room| {
+        edit(self, "MnBoundaryReservoir", |data, room| {
+            // The native pilot actually signals from the authored mooring
+            // side after the real winch raises the pontoon. No extra crew,
+            // new gate or invented rescue flag; the existing launch is
+            // acknowledged before the NE service lift opens.
+            const PILOT:&str="MN_BASIN_PILOT";
+            if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(PILOT)&&o.script==PILOT
+                && (o.x,o.y)==(57,9)&&o.move_range_x==0&&o.move_range_y==0)
+                && [(58,9),(59,9),(59,10),(60,10),(61,10)].into_iter().all(|(x,y)|floor(data,room,x,y))
+                && room.events.bg_events.iter().any(|e|(e.x,e.y)==(60,7)&&e.script=="MnBasinDockNotice")
+            {
+                let pilot=room.scripts.get_mut(PILOT).and_then(Value::as_array_mut).context("actual evacuation pilot")?;
+                let at=pilot.iter().position(|r|*r==c("setevent", &["EVENT_MN_BASIN_EVAC"])).context("actual evacuation receipt")?;
+                ensure!(at>=2&&pilot[..at].contains(&c("checkevent", &["EVENT_MN_BASIN_PONTOON"]))
+                    && pilot[at+1..].starts_with(&[c("changeblock", &["78","2","5"]),c("refreshmap", &[])])
+                    && pilot.last()==Some(&c("jumptext", &["MnBasinPilotText"])),"native pilot gate sequence changed");
+                pilot.insert(at,c("scall", &["MnN2LateBasinPilotLocalIn"]));
+                pilot.pop();pilot.extend(say("MnBasinPilotText"));
+                pilot.extend([c("scall", &["MnN2LateBasinPilotLocalOut"]),c("end", &[])]);
+                put(room,"MnN2LateBasinPilotEnd",end());
+                for (local,body) in [("MnN2LateBasinPilotLocalIn","MnN2LateBasinPilotSignal"),
+                    ("MnN2LateBasinPilotLocalOut","MnN2LateBasinPilotRestore")] {
+                    put(room,local,vec![c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["57","MnN2LateBasinPilotEnd"]),
+                        c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["10","MnN2LateBasinPilotEnd"]),c("sjump", &[body])]);
+                }
+                for (label,steps) in [("MnN2LateBasinPilotWalk",&["RIGHT","RIGHT","DOWN","RIGHT","RIGHT"][..]),
+                    ("MnN2LateBasinPilotBack",&["LEFT","LEFT","UP","LEFT","LEFT"][..])] {
+                    let mut movement=steps.iter().map(|dir|c("step", &[*dir])).collect::<Vec<_>>();movement.push(c("step_end", &[]));put(room,label,movement);
+                }
+                put(room,"MnN2LateBasinPilotSignal",vec![c("applymovement", &[PILOT,"MnN2LateBasinPilotWalk"]),
+                    c("turnobject", &[PILOT,"UP"]),c("showemote", &["EMOTE_HAPPY",PILOT,"15"]),
+                    c("setlasttalked", &[PILOT]),c("end", &[])]);
+                put(room,"MnN2LateBasinPilotRestore",vec![c("applymovement", &[PILOT,"MnN2LateBasinPilotBack"]),
+                    c("faceobject", &[PILOT,"PLAYER"]),c("setlasttalked", &["-1"]),c("end", &[])]);
+            }
+            text(room,"MnBasinPilotText",&[
+                "PILOT: All clear! The raised pontoon gets the crew to the launch. I'll get everyone out of this chamber.",
+                "Take the northeast LIFT back to B1. Find the FORK stairs west of the motor to reach the twin creeks.",
+            ]);
             text(
                 room,
                 "MnBasinReservoirPlanText",
