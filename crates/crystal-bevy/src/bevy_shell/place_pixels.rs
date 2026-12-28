@@ -104,7 +104,7 @@ pub(super) fn paint(
         south_plazas::paint(source, col, row, data, tiles, ground_snow);
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
-        world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow);
+        world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow, frozen);
         // The classic furniture plans already include complete rugs and
         // thresholds. A second print clipped by collision leaves fragments.
         let name = source.map.map_name.as_str();
