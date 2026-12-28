@@ -14,6 +14,7 @@ pub(super) struct Streets<'a> {
     lawn: [BattleTransitionTile; 16],
     small_tree: [BattleTransitionTile; 4],
     oak_valid: Vec<bool>,
+    roof_valid: bool,
 }
 
 const LIMESTONE: Palette = [
@@ -90,6 +91,7 @@ impl<'a> Streets<'a> {
             lawn,
             small_tree,
             oak_valid,
+            roof_valid:layout.get(5*16..6*16).is_some_and(|r|r==crystal_core::northstar::winter_scenery::METRO_ROOF_DRAWING),
             field: Field {
                 map,
                 tileset: source.tileset,
@@ -137,6 +139,7 @@ impl<'a> Streets<'a> {
                 self.light,
                 &self.lawn,
                 &self.small_tree,
+                self.snow&&self.roof_valid,
             );
             return true;
         }

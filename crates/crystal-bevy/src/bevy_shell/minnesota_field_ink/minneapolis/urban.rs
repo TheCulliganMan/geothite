@@ -130,6 +130,7 @@ pub(super) fn draw(
     light: Light,
     lawn: &[BattleTransitionTile; 16],
     small_tree: &[BattleTransitionTile; 4],
+    snow:bool,
 ) {
     let (x, y) = (u.div_euclid(2), v.div_euclid(2));
     let plot = Plot::district(x, y);
@@ -176,13 +177,19 @@ pub(super) fn draw(
         });
         return;
     }
-    tile.palette = light.illuminate(plot.palette(x));
+    let roof_plane=plot==Plot::Roof&&snow&&winter_plane(u,v);
+    tile.palette = light.illuminate(if roof_plane {
+        // Cold roof skin and exposed ridge retain the dark standing seams.
+        // The clerestory beneath the eave continues to use its warm facade.
+        [[238,248,251],[199,221,229],[151,184,197],[54,77,101]]
+    } else {plot.palette(x)});
     tile.indices = std::array::from_fn(|i| {
         let px = u * 8 + i as i32 % 8;
         let py = v * 8 + i as i32 / 8;
         let (a, b) = (px.rem_euclid(32), py.rem_euclid(32));
         edge.ink(a, b).unwrap_or_else(|| match plot {
             Plot::Service => service(px, py),
+            Plot::Roof if roof_plane=>winter_roof(px,py),
             Plot::Roof => roof(px, py),
             Plot::Garden => unreachable!("garden has already been drawn"),
         })
@@ -260,14 +267,34 @@ fn service(x: i32, y: i32) -> u8 {
 // Distinct solid compounds behind the grain exchange, theater and library.
 // These rectangles are inside the verified former pine mask; there is no
 // invented door. Positions are metatile coordinates.
-const ROOF_LOTS: &[(i32, i32, i32, i32)] =
-    &[(6, 0, 9, 3), (22, 0, 26, 3), (26, 0, 31, 2), (36, 0, 40, 3)];
-
 pub(super) fn roof_lot(x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {
-    ROOF_LOTS
-        .iter()
-        .copied()
-        .find(|&(l, t, r, b)| (l..r).contains(&x) && (t..b).contains(&y))
+    crystal_core::northstar::winter_scenery::metro_roof_lot(x,y)
+}
+
+fn winter_plane(u:i32,v:i32)->bool {
+    roof_lot(u.div_euclid(4),v.div_euclid(4)).is_some_and(|(_,top,_,bottom)|{
+        v*8+7 < (bottom-top)*32-26+top*32
+    })
+}
+fn winter_roof(x:i32,y:i32)->u8 {
+    let Some((left,top,right,_))=roof_lot(x.div_euclid(32),y.div_euclid(32))else{return roof(x,y)};
+    let (u,v,w)=(x-left*32,y-top*32,(right-left)*32);
+    let c=if u<w/2{w/4}else{w*3/4};let a=u-c;
+    // Snow does not fill the recessed rooflight panes. Their mullions and
+    // cold glass remain visible within the original two skylight outlines.
+    if (-9..=9).contains(&a)&&(9..=19).contains(&v) {
+        return if a==0||v==14 {3}else if a==-9||v==9 {0}else{2};
+    }
+    roof(x,y)
+}
+
+#[cfg(test)]
+#[test]
+fn metro_roof_snow_stops_before_facade_and_keeps_skylight() {
+    assert!(winter_plane(24,0));assert!(winter_plane(24,7));assert!(!winter_plane(24,8));
+    assert!(winter_plane(104,3));assert!(!winter_plane(104,4));
+    assert_eq!(winter_roof(6*32+24,14),3);
+    assert_eq!(winter_roof(6*32+24+3,15),2);
 }
 
 // Taller rear wall, roof cornice, a standing-seam roof and broad recessed

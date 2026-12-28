@@ -187,6 +187,9 @@ impl<'a> Projection<'a> {
     /// identical forest elsewhere must continue to project as trees.
     pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
         block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        if crystal_core::northstar::winter_scenery::metro_roof_source(map,tileset,x,y,block,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winter_scenery::causeway_native_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -957,4 +960,25 @@ fn actual_causeway_source_does_not_become_disconnected_donor_stakes() {
         }}
         assert_eq!(actual,expected);
     }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires verified CRYSTAL_INTERIOR_PACK"]
+fn actual_metro_roof_blocks_remain_closed_architectural_source() {
+    let pack=crystal_assets::read_verified_compiled_game_pack(std::path::PathBuf::from(std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("native pack"))).expect("verified pack");
+    let map=&pack.data().maps["MnMinneapolis"];let bank=&map.attributes.tileset_name;
+    let layout=&pack.runtime_files()[&format!("data/tilesets/{bank}_metatiles.bin")];
+    let mut count=0;
+    for (l,t,r,b) in crystal_core::northstar::winter_scenery::METRO_ROOF_LOTS {
+        for y in t*4..b*4 {for x in l*4..r*4 {
+            let b=map.blocks[(y as usize/4)*usize::from(map.attributes.width)+x as usize/4];
+            let glyph=layout[usize::from(b)*16+(y as usize%4)*4+x as usize%4];
+            assert_eq!(b,5);
+            let mut source=VisualTileSource{tileset_id:Arc::from("forest"),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:(y%4)as u8,tile_index:44};
+            Projection::farm_plot_source("MnMinneapolis",bank,x,y,b,x as usize%4,y as usize%4,glyph,&mut source);
+            assert_eq!(source.tileset_id.as_ref(),"mn_minneapolis_city");assert_eq!(source.tile_index,u16::from(glyph));count+=1;
+        }}
+    }
+    assert_eq!(count,688);
 }

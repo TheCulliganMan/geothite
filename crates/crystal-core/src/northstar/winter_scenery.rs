@@ -235,3 +235,28 @@ fn causeway_receipt_claims_only_exact_native_glyphs() {
     assert!(!a("MnStCloud","mn_outdoor_modern_stairs_glacier_rail",43,32,0x44,74));
     assert!(!a("MnR20C00R01","mn_winter_tamarack",80,86,0x81,32));
 }
+
+/// Native Minneapolis closed backdrop roof groups. The raw $05 is a WALL
+/// collision donor, not a forest inside these four verified compounds.
+pub const METRO_ROOF_LOTS:[(i32,i32,i32,i32);4]=[(6,0,9,3),(22,0,26,3),(26,0,31,2),(36,0,40,3)];
+pub const METRO_ROOF_DRAWING:[u8;16]=[30,31,30,31,19,21,19,21,19,21,19,21,62,63,62,63];
+pub fn metro_roof_lot(x:i32,y:i32)->Option<(i32,i32,i32,i32)> {
+    METRO_ROOF_LOTS.into_iter().find(|&(l,t,r,b)|(l..r).contains(&x)&&(t..b).contains(&y))
+}
+pub fn metro_roof_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
+    map=="MnMinneapolis"&&bank=="mn_minneapolis_city"&&block==5&&metro_roof_lot(x.div_euclid(4),y.div_euclid(4)).is_some()
+        &&u16::from(METRO_ROOF_DRAWING[(y.rem_euclid(4)*4+x.rem_euclid(4))as usize])==glyph
+}
+#[cfg(test)]
+#[test]
+fn four_metro_roofs_own_only_actual_blocked_drawing() {
+    let mut count=0;
+    for y in 0..128 {for x in 0..160 {
+        let g=METRO_ROOF_DRAWING[(y%4*4+x%4)as usize];
+        if metro_roof_source("MnMinneapolis","mn_minneapolis_city",x,y,5,g.into()) {count+=1;}
+        assert!(!metro_roof_source("MnMinneapolis","mn_minneapolis_city",x,y,5,255));
+    }}
+    assert_eq!(count,688);
+    assert!(!metro_roof_source("MnMinneapolis","mn_minneapolis_city",23,0,5,31));
+    assert!(!metro_roof_source("MnStPaul","mn_minneapolis_city",24,0,5,30));
+}
