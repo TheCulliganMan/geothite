@@ -65,8 +65,104 @@ pub(super) fn machine(k:&mut Kit<'_>){
     for x in [0.45,12.70] {timing(k,x,x>5.);}
     for x in [3.08,12.53] {k.block([x,x+0.38,2.0,15.35,10.0,12.3],BRIGHT);}
 }
-pub(super) fn records(k:&mut Kit<'_>){
-    // Actual front red/ivory low counter with books, reader, and small plant.
-    service_counter(k,true);
+fn archive_plant(k:&mut Kit<'_>,cx:f32,cz:f32,base:f32) {
+    let pot=[0.73,0.72,0.60];
+    let leaf=[0.16,0.45,0.22];
+    let lit=[0.34,0.62,0.31];
+    k.block([cx-0.56,cx+0.56,base,base+1.45,cz-0.70,cz+0.70],pot);
+    k.block([cx-0.67,cx+0.67,base+1.45,base+1.66,cz-0.88,cz+0.88],WHITE);
+    k.block([cx-0.53,cx+0.53,base+1.66,base+1.72,cz-0.69,cz+0.69],[0.21,0.18,0.11]);
+    for (i,a) in [0.1_f32,1.30,2.55,3.82,5.0].into_iter().enumerate(){
+        let (u,v)=a.sin_cos();
+        let root=[cx,base+1.65,cz];
+        let middle=[cx+0.48*u,base+2.65+(i%2)as f32*0.45,cz+0.65*v];
+        let tip=[cx+0.86*u,base+3.30+(i%2)as f32*0.45,cz+1.18*v];
+        let left=[middle[0]-0.15*v,middle[1],middle[2]+0.28*u];
+        let right=[middle[0]+0.15*v,middle[1],middle[2]-0.28*u];
+        k.face([root,left,tip,middle],leaf);
+        k.face([root,middle,tip,right],lit);
+        k.face([middle,tip,left,root],leaf);
+        k.face([right,tip,middle,root],lit);
+    }
 }
-#[cfg(test)]mod tests{use super::*;#[test]fn native_time_archive_has_one_exact_nonwalkable_machine_slot(){let p=plans().iter().find(|p|p.map=="TimeCapsule").unwrap();assert!(source(p,12,2));assert!(!source(p,12,10));let q=plans().iter().find(|p|p.map=="TradeCenter").unwrap();assert!(!source(q,12,2));assert!((10..12).all(|z|(12..18).all(|x|p.cell(x,z)==Some((3,b'j')))));}}
+fn archive_books(k:&mut Kit<'_>,x:f32,h:f32) {
+    for (j,c) in [NAVY,BLUE,RED,WHITE,BRIGHT].into_iter().enumerate(){
+        let xx=x+j as f32*0.36;
+        let y=h+1.95+(j%3)as f32*0.58;
+        k.block([xx,xx+0.31,h,y,2.4,5.3],c);
+        k.block([xx+0.05,xx+0.26,h+0.33,h+0.54,5.3,5.39],WHITE);
+    }
+}
+pub(super) fn records(k:&mut Kit<'_>){
+    // Actual northstar Time Archive six-unit fore counter: books, red
+    // reader, brass lamp, ivory drawer records, books and planted pot.
+    // Reduce the otherwise huge generic white counter foreground: a
+    // shallow planted cabinet, six separate faces and low blocked
+    // base sill that preserves the existing native footprint.
+    let h=6.25;
+    k.block([0.2,15.8,0.08,0.48,0.6,14.95],NAVY);
+    k.block([0.38,15.62,0.48,0.84,1.1,13.6],BLUE);
+    k.block([0.42,15.58,0.84,1.22,1.45,11.45],INK);
+    for i in 0..6 {
+        let x=0.50+i as f32*2.53;
+        let w=2.42;
+        k.block([x,x+w,1.22,5.6,1.7,9.7],RED);
+        k.block([x-0.03,x+w+0.03,5.6,h,1.25,10.1],WHITE);
+        k.block([x+0.15,x+w-0.15,1.6,5.28,9.7,9.94],NAVY);
+        k.block([x+0.28,x+w-0.28,1.85,5.05,9.94,10.08],RED);
+        for y in [2.18,4.65]{k.block([x+0.35,x+w-0.35,y,y+0.19,10.08,10.23],LIGHT);}
+        k.block([x+0.9,x+1.52,4.18,4.5,10.09,10.32],WHITE);
+    }
+    archive_books(k,0.83,h);
+    // Closed red original archive reader, angled panel with status light.
+    let x=3.1;
+    k.block([x,x+2.15,h,h+0.34,1.7,7.8],INK);
+    k.block([x+0.08,x+2.07,h+0.34,h+3.0,1.9,6.3],RED);
+    k.block([x+0.22,x+1.93,h+0.85,h+2.55,6.3,6.5],INK);
+    k.block([x+0.38,x+1.77,h+1.08,h+2.31,6.51,6.63],SCREEN);
+    k.block([x+0.4,x+1.75,h+1.25,h+1.43,6.64,6.70],CYAN);
+    k.block([x+0.28,x+1.87,h+0.44,h+0.64,6.5,7.7],LIGHT);
+    // The source lamp is an actual gold/brass post and warm shade.
+    let x=6.7;
+    k.block([x-0.78,x+0.78,h,h+0.25,3.6,7.5],GOLD);
+    k.block([x-0.15,x+0.15,h+0.25,h+2.7,5.0,5.55],GOLD);
+    k.block([x-0.7,x+0.7,h+2.4,h+3.19,4.1,6.5],LIGHT);
+    k.block([x-0.52,x+0.52,h+3.19,h+3.46,4.4,6.2],GOLD);
+    // Ivory archival drawer tower, not a repeated computer.
+    let x=8.15;
+    k.block([x,x+2.18,h,h+3.4,2.1,6.7],BLUE);
+    for y in [h+0.25,h+1.8]{
+        k.block([x+0.12,x+2.06,y,y+1.3,6.70,6.84],WHITE);
+        k.block([x+0.35,x+1.83,y+0.55,y+0.77,6.84,6.91],NAVY);
+        k.block([x+1.7,x+1.88,y+0.95,y+1.12,6.84,6.92],RED);
+    }
+    archive_books(k,10.96,h);
+    archive_plant(k,14.4,5.2,h);
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn native_time_archive_has_one_exact_nonwalkable_machine_slot(){
+        let p=plans().iter().find(|p|p.map=="TimeCapsule").unwrap();
+        assert!(source(p,12,2));
+        assert!(!source(p,12,10));
+        let q=plans().iter().find(|p|p.map=="TradeCenter").unwrap();
+        assert!(!source(q,12,2));
+        assert!((10..12).all(|z|(12..18).all(|x|p.cell(x,z)==Some((3,b'j')))));
+    }
+    #[test]
+    fn native_archive_counter_has_shallow_six_unit_physical_furnishings(){
+        let plan=plans().iter().position(|p|p.map=="TimeCapsule").unwrap();
+        let p=&plans()[plan];
+        assert!((10..12).all(|z|(12..18).all(|x|p.cell(x,z)==Some((3,b'j')))));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut mesh=TerrainMeshData::default();
+        let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:12,z:10,role:b'j',plan},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};
+        records(&mut k);
+        assert!(k.mesh.solid.positions.iter().all(|v|v.iter().all(|n|n.is_finite())&&(0.0..=16.).contains(&v[0])&&(0.0..=16.).contains(&v[2])&&(0.0..=10.2).contains(&v[1])));
+        assert!(k.mesh.solid.positions.iter().filter(|v|v[2]>11.5).all(|v|v[1]<1.3));
+        for i in 0..6 {let x=0.50+i as f32*2.53;assert!(k.mesh.solid.positions.iter().any(|v|v[0]>x&&v[0]<x+2.42&&v[1]>7.5));}
+        assert!(k.mesh.authored_cells.is_empty()&&k.mesh.footing_heights.is_empty());
+    }
+}
