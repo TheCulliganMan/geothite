@@ -61,6 +61,7 @@ mod mankato_seed;
 mod rochester_clock;
 mod rochester_clerk;
 mod rochester_patient;
+mod rochester_neighbors;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -534,6 +535,9 @@ fn locate(
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
     }
+    if let Some(site) = rochester_neighbors::locate(cells, grid, tile, owner) {
+        return Some(site);
+    }
     if let Some(site) = winona_homes::locate(cells, grid, tile, owner) {
         return Some(site);
     }
@@ -720,7 +724,7 @@ impl Facade {
             }
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
             ("MnWinona", Timber) => winona_homes::applies(owner,door,self),
-            ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9]),
+            ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9]) || rochester_neighbors::applies(owner, door, self),
             ("MnDetroitLakes", Timber) => matches!(door, [25, 3] | [33, 27] | [41, 27]),
             _ => true,
         }
@@ -1315,6 +1319,10 @@ fn build(
         winona_homes::append(mesh,grid,site,paintings,door,local_snow);
         return;
     }
+    if rochester_neighbors::applies(owner, door, site) {
+        rochester_neighbors::append(mesh, grid, site, paintings, door, local_snow);
+        return;
+    }
     if rochester_patient::applies(owner, door, site) {
         rochester_patient::append(mesh, grid, site, paintings, local_snow);
         return;
@@ -1740,7 +1748,7 @@ pub(super) fn append_facades(
             claimed[i]
                 || reserved[i]
                 || mesh.authored_cells.get(i).is_some_and(Option::is_some)
-                || ((south_districts::recognized(site) || owner == "MnWinona" && site.style == Timber)
+                || ((south_districts::recognized(site) || matches!(owner,"MnWinona"|"MnRochester") && site.style == Timber)
                     && frame.scenery_map_at(cells[i].column, cells[i].row) != owner)
         }) {
             continue;
