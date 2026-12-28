@@ -164,6 +164,22 @@ fn discover(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntime
     walk(c, r, (28, 17));
     press(c, GameButton::Up);
     at(c, MAP, (28, 17)); // Native timber collision seals the only camp throat.
+    // Even with every real observation acknowledged, the blocked log still
+    // requires the worker comparison. Its own read must tell a cold player
+    // how to obtain that permission, not send them back to completed clues.
+    assert!(!event(c,&flag("CAMP_DIRECTIONS")));
+    for (x,y,script) in [(28,16,"MnTalePath"),(23,29,"MnTaleCulvert"),
+        (17,15,"MnTalePrints")] {
+        assert!(r.data().maps[MAP].events.bg_events.iter().any(|e|
+            (e.x,e.y)==(x,y) && e.script==script));
+    }
+    assert!(r.data().maps[MAP].objects.iter().any(|o|o.script=="MnTaleWorker" && (o.x,o.y)==(10,34)));
+    open(c,r,(28,17),GameButton::Up);
+    super::winona::cinematic_read(c,"MnTaleText_worker_partial",&[
+        "camp path", "road worker", "southwest entrance", "findings first",
+        "Tell him", "pipe", "pool", "fallen logs"]);
+    assert!(!event(c,&flag("CAMP_DIRECTIONS")) && !event(c,&flag("CAMP_PATH_ACKNOWLEDGED")));
+    at(c,MAP,(28,17));
 
     read(c, r, (10, 35), GameButton::Up);
     assert!(event(c, &flag("CAMP_DIRECTIONS")));

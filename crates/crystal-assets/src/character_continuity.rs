@@ -583,6 +583,16 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnTallTaleTrail",
+        &[(
+            "MnTaleText_worker_partial",
+            &[
+                "A loose log blocks the camp path. The road worker near the southwest entrance needs your findings first.",
+                "Tell him what you saw at the pipe, pool and fallen logs. He can tell you which tree is safe to move.",
+            ],
+        )],
+    ),
+    (
         "MnFormerShores",
         &[(
             "MnBasinText_surveyor_compare",
