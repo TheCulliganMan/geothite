@@ -434,11 +434,90 @@ fn strongroom_door(k:&mut Kit<'_>) {
     for i in 0..4 {vault_handle(k,i as f32*std::f32::consts::FRAC_PI_2);}
     vault_ring(k,8.,14.,&[(0.74,14.28,VAULT_DARK),(0.74,14.86,VAULT_BRASS),(0.58,15.06,VAULT_HONEY),(0.44,15.13,VAULT_BRASS),(0.,15.13,VAULT_HONEY)]);
 }
+const TRANSFORMER_DARK:Paint=[0.07,0.16,0.20];
+const TRANSFORMER_CASE:Paint=[0.22,0.40,0.45];
+const TRANSFORMER_METAL:Paint=[0.50,0.62,0.64];
+const TRANSFORMER_COPPER:Paint=[0.70,0.30,0.10];
+const TRANSFORMER_GOLD:Paint=[0.94,0.56,0.15];
+const TRANSFORMER_EDGE:Paint=[0.99,0.77,0.37];
+const TRANSFORMER_CYAN:Paint=[0.24,0.82,0.94];
+const TRANSFORMER_LIGHT:Paint=[0.72,0.96,1.0];
+
+fn exchange_source(p:&Plan)->bool {
+    p.map=="MnDepotExchange" && p.bank=="mn_depot_exchange" && (p.width,p.height)==(34,26)
+        && (10..14).all(|z|(28..32).all(|x| {
+            let expected=match (x<30,z<12) {(true,true)=>0x1f,(false,true)=>0x20,(true,false)=>0x21,_=>0x22};
+            p.cell(x,z)==Some((expected,b'Z'))
+        }))
+}
+// The two original copper bars are long multi-coil banks, running north
+// and south on either side of the cyan discharge lane. Compensate for
+// the four-square floor group's x/y scaling to make circular windings.
+fn exchange_coil(k:&mut Kit<'_>,cx:f32,cy:f32,profile:&[(f32,f32,Paint)]) {
+    for pair in profile.windows(2) {
+        let (r,z,c)=pair[0];let (s,t,_)=pair[1];
+        for i in 0..20 {
+            let a=i as f32*std::f32::consts::TAU/20.;
+            let b=(i+1)as f32*std::f32::consts::TAU/20.;
+            let p=|r:f32,z:f32,a:f32|[cx+r*a.cos(),cy+2.*r*a.sin(),z];
+            let mut v=[p(r,z,a),p(r,z,b),p(s,t,b),p(s,t,a)];
+            if r==0. {v.rotate_left(1);}
+            k.face(v,c);
+        }
+    }
+}
+fn exchange_bus(k:&mut Kit<'_>,a:[f32;2],b:[f32;2]) {
+    let dx=b[0]-a[0];let dz=b[1]-a[1];
+    let l=(dx*dx+dz*dz).sqrt();
+    let n=[-dz/l*0.14,dx/l*0.14];
+    let p=|v:[f32;2],s:f32,y:f32|[v[0]+n[0]*s,y,v[1]+n[1]*s];
+    k.face([p(a,-1.,8.1),p(a,1.,8.1),p(b,1.,8.1),p(b,-1.,8.1)],TRANSFORMER_CYAN);
+    for t in [-1.,1.] {k.face([p(a,t,7.6),p(a,t,8.1),p(b,t,8.1),p(b,t,7.6)],TRANSFORMER_LIGHT);}
+}
+fn exchange_transformer(k:&mut Kit<'_>) {
+    k.block([0.6,15.4,2.1,3.25,0.6,15.4],TRANSFORMER_CASE);
+    k.block([0.4,15.6,3.25,3.75,0.4,15.6],TRANSFORMER_METAL);
+    k.block([1.,15.,3.75,4.1,1.,15.],TRANSFORMER_DARK);
+    for cx in [3.85,12.15] {
+        for z in [1.7,13.2] {
+            k.block([cx-2.05,cx+2.05,4.1,5.5,z,z+1.1],TRANSFORMER_CASE);
+            k.block([cx-1.8,cx+1.8,5.5,6.0,z+0.08,z+1.02],TRANSFORMER_METAL);
+        }
+        let cy=8.0;
+        exchange_coil(k,cx,cy,&[(0.,1.2,TRANSFORMER_DARK),(1.65,1.2,TRANSFORMER_METAL),(1.65,1.8,TRANSFORMER_DARK),(1.37,2.05,TRANSFORMER_DARK),(1.37,13.95,TRANSFORMER_DARK),(1.65,14.2,TRANSFORMER_METAL),(1.65,14.8,TRANSFORMER_METAL),(0.,14.8,TRANSFORMER_DARK)]);
+        // Six distinct copper winding bands seen in the exact source.
+        for j in 0..6 {
+            let z=2.18+j as f32*1.83;
+            exchange_coil(k,cx,cy,&[(1.38,z,TRANSFORMER_COPPER),(1.66,z+0.12,TRANSFORMER_COPPER),(1.82,z+0.25,TRANSFORMER_GOLD),(1.82,z+1.28,TRANSFORMER_EDGE),(1.70,z+1.46,TRANSFORMER_COPPER),(1.39,z+1.58,TRANSFORMER_COPPER)]);
+            exchange_coil(k,cx,cy,&[(1.822,z+0.26,TRANSFORMER_GOLD),(1.822,z+0.41,TRANSFORMER_METAL)]);
+        }
+        for z in [1.1,14.9] {
+            k.block([cx-0.3,cx+0.3,7.65,8.35,z-0.3,z+0.3],TRANSFORMER_COPPER);
+        }
+    }
+    // Source central cyan channel, framed like the original electric bus.
+    k.block([6.0,10.,4.1,5.15,0.8,15.2],TRANSFORMER_CASE);
+    for x in [6.1,9.35] {
+        k.block([x,x+0.55,5.15,8.4,1.,15.],TRANSFORMER_DARK);
+        k.block([x+0.05,x+0.5,8.4,8.6,1.,15.],TRANSFORMER_CYAN);
+    }
+    let path=[[7.0,1.65],[9.0,3.75],[7.0,5.9],[9.0,8.0],[7.0,10.1],[9.0,12.25],[7.0,14.35]];
+    for point in path {k.block([point[0]-0.25,point[0]+0.25,5.15,7.65,point[1]-0.25,point[1]+0.25],TRANSFORMER_METAL);}
+    for pair in path.windows(2){exchange_bus(k,pair[0],pair[1]);}
+    // Original side-fed twin copper tubes enter the outer enclosure
+    // from the existing adjacent solid trunk, no extension over aisles.
+    for z in [4.1,11.9] {
+        k.block([0.,1.9,4.1,6.1,z-0.72,z+0.72],TRANSFORMER_COPPER);
+        k.block([0.15,0.65,3.9,6.3,z-0.85,z+0.85],TRANSFORMER_METAL);
+    }
+}
 fn big_machine(k: &mut Kit<'_>, _pp: &[&Plot], vault: bool) {
     let f = k.p;
     k.block([0.15, 15.85, 0., 2.1, 0.15, 15.85], f.dark);
     if vault {
         strongroom_door(k);
+    } else if exchange_source(&plans()[k.plot.plan]) {
+        exchange_transformer(k);
     } else {
         // A single broad transformer/rotor in the power exchange bay.
         k.block([1., 15., 2.1, 6.0, 1., 15.], f.body);
@@ -525,6 +604,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     let sb = mesh.solid.positions.len();
     let tb = mesh.textured.positions.len();
     if plan.style=="vault" && (!vault_source(plan) || (x,z)!=(16,4)) {return;}
+    if plan.style=="exchange" && (!exchange_source(plan) || (x,z)!=(28,10)) {return;}
     big_machine(&mut kit(mesh, g, &pp, f), &pp, plan.style == "vault");
     mesh.solid
         .cutaway_ranges
@@ -549,6 +629,14 @@ mod vault_tests {
         assert_eq!(counts,[5,13,6]);
         assert_eq!(uplink_kind(p,24,12),None); // existing ON AIR plaque
         assert_eq!(uplink_kind(p,24,16),None); // broadcast signal plaque
+    }
+    #[test]
+    fn exchange_transformer_uses_the_four_original_coil_plates() {
+        let p=plans().iter().find(|p|p.map=="MnDepotExchange").unwrap();
+        assert!(exchange_source(p));
+        assert_eq!((0..p.height).flat_map(|z|(0..p.width).filter_map(move|x|(p.role(x,z)==b'Z').then_some((x,z)))).count(),16);
+        assert_ne!(p.role(27,10),b'Z'); // neighboring twin tube trunk
+        assert_ne!(p.role(32,10),b'Z'); // external wall
     }
     #[test]
     fn strongroom_uses_only_the_original_four_quarters() {
