@@ -1205,6 +1205,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var water_reflection = vec4<f32>(0.0);
     var water_caustic = vec3<f32>(0.0);
     var wind_water = false;
+    // This material role is also read by the world lighting outside the
+    // optional vertex-UV block. UV-less primitives remain ordinary water.
+    var formal_park = false;
     var enclosing_wall = false;
     var frozen_platform = false;
     var cave_portal = false;
@@ -1701,7 +1704,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     // Water material ownership comes from the two verified native basins
     // after terrain fitting. Explicitly skip the generic sampled atlas mask.
-    let formal_park = in.uv.x > 54040.0 && in.uv.x < 54075.0
+    formal_park = in.uv.x > 54040.0 && in.uv.x < 54075.0
         && in.uv.y > -53995.0 && in.uv.y < -53935.0;
     let park_water = in.uv.x > 40000.0 && in.uv.x < 60000.0 && in.uv.y < -40000.0;
     if formal_park {
