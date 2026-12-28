@@ -208,7 +208,8 @@ pub(crate) fn has_back_wall(tileset: &str) -> bool {
 
 /// Open-air terraces share room atlases but use the outdoor sky and clock.
 pub(crate) fn open_air_roof(map: &str, tileset: &str) -> bool {
-    crystal_render_api::is_open_air_rooftop(map, tileset)
+    (map == "MnDuluthOreDeck" && tileset == "house")
+        || crystal_render_api::is_open_air_rooftop(map, tileset)
 }
 
 /// These two enclosed rooms share atlases with outdoor water and caves.
@@ -217,7 +218,8 @@ pub(crate) fn open_air_roof(map: &str, tileset: &str) -> bool {
 /// not seed a rectangular enclosure across the black separation or alcoves.
 pub(crate) fn has_room_perimeter(map: &str, tileset: &str) -> bool {
     if map.starts_with("Mn") {
-        return !crate::minnesota::outdoors(map) && !crate::minnesota::cave(map);
+        return !(map == "MnDuluthOreDeck" && tileset == "house")
+            && !crate::minnesota::outdoors(map) && !crate::minnesota::cave(map);
     }
     (has_back_wall(tileset)
         || matches!(

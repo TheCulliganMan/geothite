@@ -1001,6 +1001,50 @@ fn course(k: &mut Kit<'_>, role: u8, deck: bool) {
         _ => {}
     }
 }
+// A source-authenticated blocked lake around the North Bell is a visual
+// sea surface, never a walkable deck extension. Keep its datum just above
+// the finite source's old blue lake cards and far below all native footing.
+fn superior_apron(surface:&mut SurfaceMeshData, origin:[f32;2], tile:[f32;2]) {
+    let [tx,tz]=tile;
+    let rect=|a:f32,b:f32,c:f32,d:f32,y:f32|[
+        [origin[0]+a*tx,y,origin[1]+c*tz],
+        [origin[0]+a*tx,y,origin[1]+d*tz],
+        [origin[0]+b*tx,y,origin[1]+d*tz],
+        [origin[0]+b*tx,y,origin[1]+c*tz],
+    ];
+    let paint=|x:f32,z:f32|{
+        let d=((x-36.).abs()/126.).max((z-14.).abs()/126.).min(1.);
+        let far=d*d;
+        let ripple=((x*0.16+z*0.12).sin()+(z*0.23-x*0.07).sin())*0.014;
+        [0.055+far*0.25+ripple,0.23+far*0.29+ripple,0.32+far*0.27+ripple,1.]
+    };
+    let h=-7.58*tz/8.;
+    // Finite apron matches the live view halo; distant vertices fade into the
+    // cool sky. World coordinates make the gradient stable while walking.
+    for z in (-112..140).step_by(7) {
+        for x in (-112..184).step_by(7) {
+            let (a,c)=(x as f32,z as f32);
+            let (b,d)=(a+7.,c+7.);
+            append_quad_colors(surface,rect(a,b,c,d,h),[0.,1.,0.],[[0.,0.];4],
+                [paint(a,c),paint(a,d),paint(b,d),paint(b,c)]);
+        }
+    }
+    // Narrow, much subtler Superior wind lines, not a repeated 8px water
+    // texture. They can run under the hull without overlapping the deck.
+    for rz in -44_i32..58 {
+        for rx in -40_i32..65 {
+            let seed=(rx.wrapping_mul(73856093)^rz.wrapping_mul(19349663)) as u32;
+            if seed%5!=0 {continue;}
+            let x=rx as f32*2.7+(seed%13) as f32*0.1;
+            let z=rz as f32*2.5+((seed>>8)%9) as f32*0.085;
+            let edge=((x-36.).abs().max((z-14.).abs())/122.).min(1.);
+            let color=paint(x,z);
+            let hi=0.035*(1.-edge);
+            append_solid_quad(surface,rect(x,x+0.55+(seed%7) as f32*0.15,z,z+0.035,h+0.025*tz/8.),
+                [0.,1.,0.],[color[0]+hi,color[1]+hi*1.5,color[2]+hi*1.6,1.]);
+        }
+    }
+}
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let p = &plans()[first.plan];
@@ -1013,6 +1057,15 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             .iter()
             .all(|&i| m.authored_cells[i] == Some("northstar/room-relief"))
     };
+    // A complete role-t plot has the signed native source identity; do not
+    // infer an ocean on any other ship room or damaged/source-fallback map.
+    if p.map=="MnDuluthOreDeck" && p.width==36 && p.height==14
+        && let Some(water)=plots.iter().find(|v| v.role==b't' && own(mesh,v))
+    {
+        let (x,_,z,_)=g.bounds(water.column,water.row);
+        superior_apron(&mut mesh.solid,[x-2.*water.x as f32*g.tile_width,z-2.*water.z as f32*g.tile_height],
+            [g.tile_width,g.tile_height]);
+    }
     for &group in models {
         let pp: Vec<_> = plots
             .iter()
@@ -1323,4 +1376,18 @@ fn north_bell_deckhouse_weather_openings_and_numbered_hatches_match_exact_source
         digits[0], digits[1],
         "actual hatch 01 and 02 cannot reuse a blank or one stencil"
     );
+}
+
+#[cfg(test)]
+#[test]
+fn superior_ship_apron_has_only_visual_water_depth_and_a_stable_soft_horizon() {
+    let mut s=SurfaceMeshData::default();
+    superior_apron(&mut s,[64.,32.],[8.,8.]);
+    assert!(s.positions.len()>6000);
+    assert_eq!(s.positions.len(),s.colors.len());
+    assert!(s.cutaway_ranges.is_empty());
+    assert!(s.positions.iter().all(|p|p[1] < -7.5 && p[1]>-7.6));
+    assert!(s.positions.iter().any(|p|p[0] < -800.));
+    assert!(s.positions.iter().any(|p|p[2]>1000.));
+    assert!(s.colors.iter().all(|c|c[0]<c[1] && c[1]<c[2] && c[3]==1.));
 }
