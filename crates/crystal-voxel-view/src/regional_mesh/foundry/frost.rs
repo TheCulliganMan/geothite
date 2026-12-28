@@ -31,21 +31,18 @@ pub(super) fn hockey(m: &mut Model, name: &str) {
 
 pub(super) fn fence(m: &mut Model, name: &str) {
     let rails = match name { "driftpeg" => 1, "fencicle" => 2, _ => 3 };
-    let span = 23 + 8 * rails;
     let neck = 36 + 3 * rails;
     m.eye_joints(HEAD, neck + 2, 6);
     m.jaw([0, neck - 9, 40]);
     for (s, arm, _, _, foot) in SIDES {
-        if name=="driftpeg" {
-            // Original juvenile has four planted supports below its
-            // actual vertical ice pegs, not two humanoid feet.
-            m.hinge(arm,[s*20,25,17]);
-            m.hinge(foot,[s*20,21,17]);
-            let hind=if s<0 {crate::regional_species::LEFT_HIND} else {crate::regional_species::RIGHT_HIND};
-            m.hinge(hind,[s*20,21,-23]);
-        } else {
-            m.hinge(arm, [s * span, 32 + 6 * rails, 0]);
-        }
+        // The entire original ice fence family is quadrupedal.
+        // Each real front/hind foot follows its grown post and its
+        // existing native gait, while the shelter rails stay BODY.
+        let (x,front,hind_z)=match rails {1=>(20,17,-23),2=>(23,19,-48),_=>(26,21,-59)};
+        m.hinge(arm,[s*x,25,front]);
+        m.hinge(foot,[s*x,21,front]);
+        let hind=if s<0 {crate::regional_species::LEFT_HIND} else {crate::regional_species::RIGHT_HIND};
+        m.hinge(hind,[s*x,21,hind_z]);
         let brow = if s < 0 {
             crate::regional_species::LEFT_BROW
         } else {

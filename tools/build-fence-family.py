@@ -223,7 +223,103 @@ def fence(s,rails):
  ell(s,'nose glint','head',(-2,neck-2,51.8 if rails==1 else 58),((.65,.65,.45) if rails==1 else (1,1,1)),WHITE,shade=False,n=10,m=12)
  ell(s,'articulated mouth seam','jaw',(0,neck-10,47 if rails==1 else 48),((6,1.2,2) if rails==1 else (9,2,7)),INK,shade=False,n=12,m=16)
  ell(s,'articulated ice chin','jaw',(0,neck-12,44),((10,3,5) if rails==1 else (11,4,10)),AMBER,shade=False,n=12,m=18)
-for s,rails in [('driftpeg',1),('fencicle',2),('rimeguard',3)]:fence(s,rails)
+def evolved_fence(s,rails):
+ # Evolved packed originals are four-footed shelter creatures. Slats
+ # run FRONT to HIND along each flank, not a vertical humanoid ladder.
+ mature=rails==3
+ side=26 if mature else 23
+ zfront=21 if mature else 19
+ zback=-59 if mature else -48
+ neck=36+3*rails
+ def sp(v,p=.43):return math.copysign(abs(v)**p,v)
+ def torso(t,a):
+  r=sin(pi*t)**.45;u,v=cos(a),sin(a)
+  return((side-4)*r*sp(u),23+13*r*sp(v),zback-5+(zfront-zback+12)*t),mix(VIOLET,AMBER,.28+.42*max(0,v))
+ loft(s,'low elongated quadrupedal ice trunk','body',torso,30,28,True)
+ for sign,lr in [(-1,'left'),(1,'right')]:
+  x=sign*side
+  for i in range(rails):
+   y0=(28+20*i) if mature else (34+25*i)
+   rise=(15+2*i) if mature else 1.5
+   def slat(t,a,i=i,y0=y0,rise=rise,x=x,sign=sign):
+    r=min(1,t*15,(1-t)*15)**.27;u,v=cos(a),sin(a)
+    z=zback-1+(zfront-zback+2)*t
+    bend=rise*sin(pi*t)
+    yy=y0+bend+(7.4 if mature else 6.8)*r*sp(v,.40)
+    xx=x+(7.8 if mature else 7.0)*r*sp(u,.38)
+    snow=max(0,min(1,(v-.27)*3.1))
+    glint=max(0,min(1,(.16-abs(v-.12-.12*sin(7*t)))*6))
+    tint=mix(VIOLET,AMBER,.40+.54*max(0,u*sign))
+    return(xx,yy,z),mix(mix(tint,WHITE,.35*glint),WHITE,snow)
+   loft(s,('longitudinal arched shelter slat ' if mature else 'longitudinal straight ice slat ')+lr+' '+str(i+1),'body',slat,36,24,True)
+  for front in [True,False]:
+   z=zfront if front else zback
+   owner=lr if front else 'body';foot='foot_'+lr if front else 'hind_'+lr
+   top=(90 if mature else 75)+(2 if not front else 0)+(1 if sign>0 else -1)
+   def peg(t,a,x=x,z=z,top=top):
+    r=min(1,t*13,(1-t)*10)**.25;u,v=cos(a),sin(a)
+    cap=max(0,min(1,(t-.82)*8.0));outer=1+.035*cos(4*a+sign)*cap
+    yy=15+(top-15)*t+1.8*cap*r*cos(3*a)
+    xx=x+(11.8 if mature else 10.6)*r*sp(u)*outer;zz=z+(12.6 if mature else 11.5)*r*sp(v)*outer
+    ice=mix(VIOLET,AMBER,max(0,min(1,(u*sign+.9)*1.4)))
+    bright=max(0,min(1,1-abs(u-.38)*8))*(1-cap)*.47
+    return(xx,yy,zz),mix(mix(ice,WHITE,bright),WHITE,cap)
+   loft(s,'tall grown corner snow peg '+lr+(' front' if front else ' hind'),owner,peg,32,26,True)
+   tube(s,'splayed quadrupedal ice strut '+lr+(' front' if front else ' hind'),foot,[(x,44 if mature else 37,z,0,0),(x,31,z,11,12),(x+sign*3,16,z+1,12,13),(x+sign*3,7,z+4,0,0)],VIOLET,n=24,m=20)
+   def paw(t,a,x=x,z=z,sign=sign):
+    r=sin(pi*t)**.30;u,v=sp(cos(a),.48),sp(sin(a),.48);snow=max(0,min(1,(t-.43)*3.7))
+    return(x+sign*3+(15 if mature else 13)*r*u,17*t,z+5+(16 if mature else 14)*r*v),mix(mix(VIOLET,AMBER,.65),WHITE,snow)
+   loft(s,'wide four-footed snowy paw '+lr+(' front' if front else ' hind'),foot,paw,22,24,True)
+  if mature:
+   def apex(t,a,x=x):
+    r=min(1,t*13,(1-t)*10)**.25;u,v=cos(a),sin(a);cap=max(0,min(1,(t-.82)*8))
+    return(x-sign*12+10.5*r*sp(u),27+76*t+1.6*cap*r*cos(3*a),-16+11*r*sp(v)),mix(mix(VIOLET,AMBER,.36+.52*max(0,u*sign)),WHITE,cap)
+   loft(s,'high central arch support snow peg '+lr,'body',apex,32,26,True)
+ # Face remains a genuinely attached ice animal head with native eyes.
+ # Ice animal body neck extends forward of shelter as in original.
+ tube(s,'dark ice neck connecting rails and face','body',[(0,32,-7,0,0),(0,35,0,16,14),(0,neck,24,14,12),(0,neck,26,0,0)],VIOLET,n=24,m=18)
+ ell(s,'solid shoulder ice shell','body',(0,neck+2,14),(18,15,22),AMBER,shade=False,n=18,m=22,glass=True)
+ # sloping helmet/face cap; native face geometry coordinates exact.
+ width=17+2*rails
+ def cap(t,a):
+  q=sin(pi*t)**.61;down=sin(a);side=cos(a)
+  p=(width*sp(side,.65)*q,neck+9-13*t-17*sp(down,.74)*q,9+41*t)
+  snow=max(0,min(1,(.08-down)*5));jaw=max(0,min(1,(down-.38)*2.1));w=mix(AMBER,WHITE,snow);w=mix(w,VIOLET,jaw)
+  return p,w
+ loft(s,'sloping ice face and sculpted snow cap','head',cap,28,32,True)
+ for sign in (-1,1):
+  lr='left' if sign<0 else 'right'
+  tube(s,'cheek snow fringe '+lr,'head',[(sign*14,neck+6,35,0,0),(sign*14,neck+1,35,5,4),(sign*16,neck-11,34,0,0)],WHITE,n=14,m=12)
+  # Eyes are embedded dark and frosty focused, not cartoon bulbous eyes.
+  ell(s,'embedded dark ice eye socket '+lr,'lid_0',(sign*11,neck+2,45),(6,6,2.5),VIOLET,shade=False,n=12,m=18)
+  ell(s,'ice blue iris '+lr,'lid_0',(sign*11,neck+2,47.2),(4.5,5.2,1.5),AMBER,shade=False,n=12,m=16)
+  ell(s,'focused gaze '+lr,'focus_0',(sign*11,neck+2.3,48.7),(2.8,3.8,.9),INK,shade=False,n=12,m=16)
+  ell(s,'small eye glint '+lr,'focus_0',(sign*11-1,neck+3.8,49.4),(.8,1.0,.4),WHITE,shade=False,n=10,m=12)
+  ell(s,'moving eyelid edge '+lr,'edge_0',(sign*11,neck+6.6,47.9),(4.0,.8,.8),VIOLET,shade=False,n=10,m=12)
+  ell(s,'articulated stern snow brow '+lr,'brow_'+lr,(sign*11,neck+10,43),(10,4,5),AMBER if rails==3 else WHITE,sign*(11*rails-8),shade=False,n=14,m=18)
+ if rails>=1:
+  # One snow blanket grown across upper face. No disconnected
+  # ear/cap balls obscuring the large friendly ice face.
+  def snowlid(t,a):
+   r=sin(pi*t)**.41;u,v=cos(a),sin(a)
+   return((22+2*(rails-1))*r*sp(u,.58),neck+17-15*t+4.5*r*v,8+42*t),mix(AMBER,WHITE,max(0,min(1,(v+.36)*3.8)))
+  loft(s,'single sloping packed snow face blanket','head',snowlid,30,30)
+ # Faceted projecting face ledge, not a round animal muzzle.
+ def muzzle(t,a):
+  q=sin(pi*t)**.34;u=cos(a);v=sin(a)
+  return (10*sp(u,.62)*q,neck-5-8*cos(pi*t),43+5*sp(v,.62)*q),mix(AMBER,WHITE,max(0,min(1,(t-.20)*2)))
+ loft(s,'angular projecting snow covered face ledge','head',muzzle,18,24)
+ def nose(t,a):
+  q=sin(pi*t)**.32;u=cos(a);v=sin(a)
+  return (3*sp(u,.50)*q,neck-3-3*cos(pi*t),50.2+1.5*sp(v,.50)*q),VIOLET
+ loft(s,'faceted dark ice nose','head',nose,12,16,True)
+ ell(s,'nose glint','head',(-2,neck-2,51.8),(.65,.65,.45),WHITE,shade=False,n=10,m=12)
+ ell(s,'articulated mouth seam','jaw',(0,neck-10,47),(6,1.2,2),INK,shade=False,n=12,m=16)
+ ell(s,'articulated ice chin','jaw',(0,neck-12,44),(10,3,5),AMBER,shade=False,n=12,m=18)
+
+fence('driftpeg',1)
+evolved_fence('fencicle',2)
+evolved_fence('rimeguard',3)
 
 # Evaluate EXACT Blender geometry to native format; certify closed, orientable, manifold parts.
 dg=bpy.context.evaluated_depsgraph_get();summary={}
@@ -266,6 +362,6 @@ for s,obs in species_objects.items():
  for t,oo in species_objects.items():
   for ob in oo:ob.hide_render=(s!=t)
  cam.data.ortho_scale=1.56 if s=='driftpeg' else 1.86 if s=='fencicle' else 2.1
- for label,loc in [('front',(2.8,-2.8,1.6)),('rear',(-2.6,3.4,1.7))]:
+ for label,loc in [('front',(2.8,-2.8,1.6)),('rear',(-2.6,3.4,1.7)),('side',(4.0,0,1.55))]:
   cam.location=loc;target(cam,(0,.03,.49));scene.render.filepath=os.path.join(OUT,s+'-'+label+'.png');bpy.ops.render.render(write_still=True)
 print(json.dumps(summary,indent=2))

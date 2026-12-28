@@ -2518,3 +2518,26 @@ fn driftpeg_four_native_paws_stay_attached_through_original_motion() {
         }
     }
 }
+
+#[test]
+fn evolved_ice_fence_quadrupeds_keep_all_four_native_feet_and_open_rail_attachment() {
+    for name in ["fencicle","rimeguard"] {
+        let rig=fixture(name);
+        check_skin(&rig);
+        assert!(super::gait(name)==Some(super::Gait::Step));
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("/wide four-footed snowy paw")).count(),4);
+        for id in [LEFT_FOOT,RIGHT_FOOT,super::LEFT_HIND,super::RIGHT_HIND] {
+            assert!(rig.joint_indices.iter().zip(&rig.joint_weights).any(|(indices,weights)|
+                indices.iter().zip(weights).any(|(&joint,&weight)|usize::from(joint)==id && weight>0.65)));
+        }
+        assert!(rig.joints[LEFT_FOOT].bind.translation.z>rig.joints[super::LEFT_HIND].bind.translation.z+0.65);
+        assert!(rig.joints[RIGHT_FOOT].bind.translation.z>rig.joints[super::RIGHT_HIND].bind.translation.z+0.65);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in 0..=16 {
+                rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+                check_attachments(&rig,&pose,frame);
+            }
+        }
+    }
+}

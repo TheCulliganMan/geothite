@@ -1019,6 +1019,44 @@ mod tests {
         }
     }
     #[test]
+    fn fencicle_and_rimeguard_have_longitudinal_open_slats_and_four_real_feet() {
+        for (name,n,vertices,parts_count,mature) in [("fencicle",2,14_114,40,false),("rimeguard",3,14_507,44,true)] {
+            let parts=FENCES.parts.iter().filter(|p|p.species==name).collect::<Vec<_>>();
+            assert_eq!(parts.len(),parts_count);
+            assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),vertices);
+            assert_eq!(parts.iter().filter(|p|p.name.starts_with("tall grown corner snow peg")).count(),4);
+            assert_eq!(parts.iter().filter(|p|p.name.starts_with("high central arch support snow peg")).count(),if mature {2} else {0});
+            for side in ["left","right"] {
+                let slats=parts.iter().filter(|p|p.name.starts_with("longitudinal ") && p.name.contains(side)).collect::<Vec<_>>();
+                assert_eq!(slats.len(),n);
+                let mut intervals=Vec::new();
+                for p in slats {
+                    assert_eq!(p.joint,"body");
+                    let a=p.positions.first().unwrap();
+                    let b=p.positions.last().unwrap();
+                    assert!((a[2]-b[2]).abs()>if mature {80.0} else {67.0});
+                    assert!((a[0]-b[0]).abs()<0.01);
+                    let z=(a[2]+b[2])*0.5;
+                    let middle=p.positions.iter().filter(|v|(v[2]-z).abs()<1.5).collect::<Vec<_>>();
+                    let center=middle.iter().map(|v|v[1]).sum::<f32>()/middle.len() as f32;
+                    let rise=center-(a[1]+b[1])*0.5;
+                    assert!(if mature {rise>14.0} else {(1.3..1.7).contains(&rise)});
+                    let lo=middle.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+                    let hi=middle.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max);
+                    intervals.push((lo,hi));
+                }
+                for pair in intervals.windows(2) {
+                    assert!(pair[1].0-pair[0].1>if mature {7.0} else {11.0},"true open gap between longitudinal slats");
+                }
+                for (end,joint) in [("front",format!("foot_{side}")),("hind",format!("hind_{side}"))] {
+                    let paw=parts.iter().find(|p|p.name==format!("wide four-footed snowy paw {side} {end}")).unwrap();
+                    assert_eq!(paw.joint,joint);
+                    assert!(paw.positions.iter().any(|v|v[1]==0.0));
+                }
+            }
+        }
+    }
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1749,8 +1787,8 @@ mod tests {
             ("trapnack", 54),
             ("tactunnel", 25),
             ("driftpeg", 37),
-            ("fencicle", 68),
-            ("rimeguard", 83),
+            ("fencicle", 40),
+            ("rimeguard", 44),
             ("burrowbill", 20),
             ("bankwing", 28),
             ("tussnip", 35),
