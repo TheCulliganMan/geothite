@@ -29,6 +29,7 @@ pub mod fair_surface;
 pub mod minnesota_places;
 pub mod northstar_cast;
 mod player_style;
+pub mod snowfall;
 mod streamed_images;
 pub mod timber;
 pub use battle::*;
