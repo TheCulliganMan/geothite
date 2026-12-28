@@ -1374,14 +1374,17 @@ impl EncounterTerrain {
             self.reason = Some("scenery separates the battlers");
             return false;
         }
+        let fishing_horizon = scene.fishing_composition_support.and_then(|_| {
+            fishing_upper_body_horizon(scene.anchors, layout.hit_anchors, bodies)
+        });
         for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
             let (point,min_height)=composition_sight_point(layout.hit_anchors,fraction,
-                scene.fishing_composition_support.map(|support|support[i]));
+                scene.fishing_composition_support.map(|support|support[i]), fishing_horizon);
             let static_blocker=scene.static_blockers.blocker(layout.camera.translation,point,min_height);
             let object_blocker=scene.objects_block(layout.camera.translation,point,f32::NEG_INFINITY);
             if static_blocker.is_some() || object_blocker {
                 if scene.fishing_composition_support.is_some() {
-                    trace(format_args!("composition sight rejection: point={point:?} support={:?} static={static_blocker:?} object={object_blocker} eye={:?}",
+                    trace(format_args!("composition sight rejection: point={point:?} support={:?} rod_upper_horizon={fishing_horizon:?} static={static_blocker:?} object={object_blocker} eye={:?}",
                         scene.fishing_composition_support.map(|support|support[i]),layout.camera.translation));
                 }
                 self.reason = Some("foreground scenery divides the battle composition");
@@ -2161,14 +2164,33 @@ const COMPOSITION_FRACTIONS:[f32;3]=[0.25,0.50,0.75];
 // encounter the sight target must be above the actual supporting surface,
 // not an imaginary line through the pier structure. Do not ignore any
 // blocker on the adjusted ray (including low shore vegetation or rails).
-fn composition_sight_point(anchors:[Vec3;2],fraction:f32,support:Option<f32>)->(Vec3,f32) {
+fn composition_sight_point(anchors:[Vec3;2],fraction:f32,support:Option<f32>,rod_upper_horizon:Option<f32>)->(Vec3,f32) {
     let mut point=anchors[0].lerp(anchors[1],fraction);
     if let Some(surface)=support {
         point.y=point.y.max(surface+0.25);
+        if let Some(horizon)=rod_upper_horizon { point.y=point.y.max(horizon); }
         (point,f32::NEG_INFINITY)
     } else {
         (point,point.y*0.5)
     }
+}
+
+// A witnessed rod battle can straddle a bank/dock and much lower water.
+// The straight body-center chord crosses below the upper shoreline and
+// asks the lens to see into the physical bank at its middle. Use the
+// raised battler's already-checked upper-body sight height as the
+// composition horizon, only for a genuine large support step. This is the
+// same real anatomical sample tested individually below, not scenery-derived
+// clearance or an arbitrary camera lift. All intervening static/object
+// blockers still intersect the ray and the lower battler's own complete
+// retained-motion sight points remain individually required.
+fn fishing_upper_body_horizon(feet:[Vec3;2],hits:[Vec3;2],bodies:[Option<BattleBody>;2])->Option<f32> {
+    let delta=feet[0].y-feet[1].y;
+    if !delta.is_finite()||delta.abs()<0.5 {return None;}
+    let raised=usize::from(delta<0.0);
+    let body=bodies[raised]?;
+    let horizon=hits[raised].y+body.reference_height*body.scale.y*0.25;
+    (horizon.is_finite()&&horizon>feet[raised].y).then_some(horizon)
 }
 
 fn fishing_composition_support(cache:&TerrainRevisionCache,root:Transform,anchors:[Vec3;2])
@@ -4198,8 +4220,8 @@ mod tests {
         let hits=[feet[0]+Vec3::Y*0.42,feet[1]+Vec3::Y*0.38];
         let eye=Vec3::new(-1.2,3.2,5.);
         let deck=Bounds{min:Vec3::new(-2.8,-1.,-1.5),max:Vec3::new(0.,feet[0].y,1.5)};
-        let original=composition_sight_point(hits,0.25,None);
-        let repaired=composition_sight_point(hits,0.25,Some(feet[0].y));
+        let original=composition_sight_point(hits,0.25,None,None);
+        let repaired=composition_sight_point(hits,0.25,Some(feet[0].y),None);
         assert_eq!(original.0.x,repaired.0.x);
         assert_eq!(original.0.z,repaired.0.z);
         assert!(StaticBlockers::new(vec![deck]).blocker(eye,original.0,original.1).is_some());
@@ -4207,6 +4229,53 @@ mod tests {
         let rail=eye.lerp(repaired.0,0.8);
         let rail=Bounds{min:rail-Vec3::splat(0.12),max:rail+Vec3::splat(0.12)};
         assert!(StaticBlockers::new(vec![deck,rail]).blocker(eye,repaired.0,repaired.1).is_some());
+    }
+
+    #[test]
+    fn witnessed_leech_rod_upper_body_horizon_clears_real_shore_without_ignoring_wall() {
+        // d4 native MnLeechLake bank (31,22) -> rod water (32,22):
+        // KINDLIT / CHORIP, body references 1.0, actual rendered scales.
+        let feet=[Vec3::new(-2.,0.92796606,0.),Vec3::new(2.,-0.92796606,0.)];
+        let mut kindlit=BattleBody::modeled("KINDLIT",Vec3::new(-0.35399494,0.,-0.49675414),Vec3::new(0.35399494,1.,0.49675414),1.);
+        kindlit.scale=Vec3::splat(0.87503);
+        let mut chorip=BattleBody::modeled("CHORIP",Vec3::new(-0.6070113,0.,-0.5549456),Vec3::new(0.6070113,1.,0.5549456),1.);
+        chorip.scale=Vec3::splat(0.67310005);
+        let bodies=[Some(kindlit),Some(chorip)];
+        // Hit centers use the same native reference height/pose scale as
+        // BattleSceneLayout::for_anchored_bodies. The original center chord
+        // is below the exact d4 support-clamped aim at y=0.44222164.
+        let hits=[feet[0]+Vec3::Y*kindlit.scale.y*0.5,feet[1]+Vec3::Y*chorip.scale.y*0.5];
+        let supports=[0.92796606,0.19222164,0.19222164];
+        let actual=[
+            Bounds{min:Vec3::new(-0.063670635,0.071914256,-1.0838752),max:Vec3::new(1.0076109,1.1857617,0.6271038)},
+            Bounds{min:Vec3::new(-1.097819,0.933034,0.23071957),max:Vec3::new(0.052420378,1.4795823,0.86612606)},
+            Bounds{min:Vec3::new(-1.,0.9279664,-1.),max:Vec3::new(0.,0.93749887,0.)},
+        ];
+        let eye=Vec3::new(-0.3922122,17.399094,6.0417643);
+        let blockers=StaticBlockers::new(actual.to_vec());
+        let old=composition_sight_point(hits,0.5,Some(supports[1]),None);
+        assert!((old.0.y-0.44222164).abs()<1e-5);
+        assert!(blockers.blocker(eye,old.0,old.1).is_some());
+        let horizon=fishing_upper_body_horizon(feet,hits,bodies).unwrap();
+        assert!((horizon-(hits[0].y+kindlit.scale.y*0.25)).abs()<1e-6);
+        assert!(horizon>actual[1].max.y);
+        for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate(){
+            let point=composition_sight_point(hits,fraction,Some(supports[i]),Some(horizon));
+            assert_eq!(point.0.x,hits[0].lerp(hits[1],fraction).x);
+            assert_eq!(point.1,f32::NEG_INFINITY,"no geometry height filter");
+            assert!(blockers.blocker(eye,point.0,point.1).is_none(),"exact retained shore clear toward raised torso");
+        }
+        let point=composition_sight_point(hits,0.5,Some(supports[1]),Some(horizon));
+        // True opaque obstruction in the foreground, separated from both
+        // actor endpoints. Never accept it just because this is fishing.
+        let wall_at=eye.lerp(point.0,0.30);
+        let wall=Bounds{min:wall_at-Vec3::new(0.3,1.,0.3),max:wall_at+Vec3::new(0.3,1.,0.3)};
+        assert!(StaticBlockers::new(vec![wall]).blocker(eye,point.0,point.1).is_some());
+        let flat=[Vec3::new(-2.,0.,0.),Vec3::new(2.,0.,0.)];
+        assert!(fishing_upper_body_horizon(flat,hits,bodies).is_none());
+        assert!(fishing_upper_body_horizon(feet,hits,[None,bodies[1]]).is_none());
+        let nonrod=composition_sight_point(hits,0.5,None,Some(horizon));
+        assert_eq!(nonrod,composition_sight_point(hits,0.5,None,None),"non-rod proof unchanged");
     }
 
     #[test]
