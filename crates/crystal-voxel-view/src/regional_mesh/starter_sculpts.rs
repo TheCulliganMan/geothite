@@ -1461,6 +1461,25 @@ mod tests {
             }
             assert_eq!(selected.iter().filter(|p| p.name == "continuous three-webbed rear foot").count(), 2);
             assert_eq!(selected.iter().filter(|p| p.name == "raised frog orbital crest").count(), 2);
+            if name == "chorip" {
+                let frills: Vec<_> = selected.iter().filter(|p| p.name == "swept jade cheek frill" && p.joint == "head").collect();
+                assert_eq!(frills.len(), 2);
+                for frill in frills {
+                    assert!(frill.positions.iter().any(|p| p[0].abs() > 50. && p[1] > 74.));
+                    assert!(frill.pigments.iter().any(|w| w[1] > 0.9));
+                }
+                let sac = selected.iter().find(|p| p.name == "single bell throat sac").unwrap();
+                assert!(sac.positions.iter().any(|p| p[1] >= 69.));
+                assert!(sac.positions.iter().any(|p| p[0].abs() >= 34.));
+                // Exact longstanding neutral envelope: does not change
+                // authentic-water support, scale or attachment pivots.
+                let (lo, hi) = crate::species_rig::point_bounds(selected.iter().flat_map(|p| p.positions.iter().copied()).map(Vec3::from_array));
+                assert!(lo.distance(Vec3::new(-55.44637, 1.59932, -40.44481)) < 0.0001);
+                assert!(hi.distance(Vec3::new(55.51612, 93., 61.)) < 0.0001);
+            } else {
+                assert_eq!(selected.iter().filter(|p| p.name == "integrated tympanic cheek disk").count(), 2);
+            }
+
             assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
         }
     }
