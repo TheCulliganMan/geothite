@@ -1,6 +1,7 @@
 //! Quiet standing poses, independent of the supplied crouched combat Idle.
 //! Only the weighted skin moves; actor position and facing remain authoritative.
 pub(crate) mod battle_portrait;
+mod field_personality;
 
 use self::battle_portrait::BattlePortrait;
 use crate::new_bark_actors::town_props;
@@ -27,6 +28,8 @@ struct Manner {
     elbow_tuck: f32,
     elbow: [f32; 2],
     stagger: f32,
+    chest_pitch: f32,
+    head_pitch: f32,
 }
 
 fn manner(kind: CharacterKind) -> Manner {
@@ -44,6 +47,8 @@ fn manner(kind: CharacterKind) -> Manner {
         elbow_tuck: 0.,
         elbow: [0.13, 0.18],
         stagger: 0.018,
+        chest_pitch: 0.,
+        head_pitch: 0.,
     };
     match kind {
         Northstar(model) => {
@@ -159,6 +164,7 @@ pub(crate) struct HumanIdle {
     hips: Vec3,
     width: f32,
     manner: Manner,
+    battle_manner: Manner,
     phase: f32,
     hands: crate::hand_pose::Hands,
 }
@@ -168,7 +174,24 @@ impl HumanIdle {
         let rest = rig.nodes.clone();
         let hips = world(rig, &rest, rig.skin_nodes[rig.hips_joint]).transform_point3(Vec3::ZERO);
         let units = rig.height / REFERENCE_HEIGHT;
-        let manner = manner(kind);
+        let battle_manner = manner(kind);
+        let mut manner = battle_manner;
+        // The idle cast used to share nearly identical resting posture.
+        // Apply authored body language without touching the battle or prop
+        // controls, and without changing the original ankle targets.
+        if let CharacterKind::Northstar(model) = kind {
+            if let Some(p) = field_personality::for_source(model.source()) {
+                manner.period = p.period;
+                manner.sway = p.sway;
+                manner.lean = p.lean;
+                manner.glance = p.glance;
+                // Preserve costume clearance already encoded by manner().
+                let clearance = [manner.elbow[0] - 0.18, manner.elbow[1] - 0.25];
+                manner.elbow = std::array::from_fn(|side| (p.elbow[side] + clearance[side].max(0.)).min(0.45));
+                manner.chest_pitch = p.chest_pitch;
+                manner.head_pitch = p.head_pitch;
+            }
+        }
         let feet = std::array::from_fn(|side| {
             let shin = rig.skin_nodes[rig.leg_joints[side][1]];
             let foot = *rig
@@ -246,7 +269,11 @@ impl HumanIdle {
         pose: &mut [Transform],
     ) {
         pose.copy_from_slice(&self.rest);
-        let m = self.manner;
+        let m = if trainer.is_some_and(TrainerPose::is_battle) {
+            self.battle_manner
+        } else {
+            self.manner
+        };
         // Separate slow clocks give breathing, weight transfer and occasional
         // glances their own rhythm. No large bob, knee pumping or root travel.
         let breathing_phase = seconds.rem_euclid(m.period) / m.period * TAU + self.phase;
@@ -297,7 +324,7 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder,
-                breath * 0.014,
+                m.chest_pitch + breath * 0.014,
                 -offset.x / units * 0.28 + gesture.shift * 1.25,
             ),
         );
@@ -315,7 +342,7 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.look,
-                gaze - breath * 0.007 + release * 0.002 + gesture.nod,
+                gaze + m.head_pitch - breath * 0.007 + release * 0.002 + gesture.nod,
                 m.lean * 0.30 - gesture.shift * 0.72,
             ),
         );
@@ -743,6 +770,55 @@ pub(crate) mod validation {
         );
     }
 
+    #[cfg(test)]
+    #[test]
+    #[ignore = "requires supplied human rigs"]
+    fn northstar_role_poses_are_grounded_and_battle_samples_are_bit_exact() {
+        use crate::northstar_people::Model;
+        use crystal_render_api::VisualBattleSide;
+
+        for source in [
+            "mn_rival_reed", "mn_story_jo", "mn_story_ivy", "mn_portrait_ice_enforcer",
+            "mn_var_miner", "mn_var_field_ranger", "mn_var_fossil_researcher_copper",
+            "mn_var_schoolboy_sand", "mn_var_ice_angler_f", "mn_var_camp_cook",
+        ] {
+            let kind = CharacterKind::Northstar(Model::find(source).unwrap());
+            let rig = crate::open_people::get(crate::npc_appearance::look(kind).base).unwrap();
+            let gait = HumanLocomotion::for_character(rig, kind);
+            let role = HumanIdle::new(rig, kind);
+            let mut baseline = HumanIdle::new(rig, kind);
+            baseline.manner = baseline.battle_manner;
+            assert_eq!(role.feet, baseline.feet, "{source}: changed field shoe targets");
+            let mut actual = rig.nodes.clone();
+            let mut original = actual.clone();
+            let head = rig.skin_nodes[rig.head_joint];
+            let chest = rig.skin_nodes[rig.chest_joint];
+            let mut difference: f32 = 0.;
+            for time in [0., 0.7, 1.9, 3.2, 6.] {
+                role.sample(rig, &gait, time, &mut actual);
+                baseline.sample(rig, &gait, time, &mut original);
+                for joint in [head, chest] {
+                    difference = difference.max(actual[joint].rotation.angle_between(original[joint].rotation));
+                }
+                for (side, leg) in rig.leg_joints.iter().enumerate() {
+                    let shin = rig.skin_nodes[leg[1]];
+                    let foot = rig.skin_nodes.iter().find(|&&n| rig.parents[n] == Some(shin)).copied().unwrap();
+                    assert!(world(rig, &actual, foot).w_axis.truncate().distance(role.feet[side].0) < 0.002,
+                        "{source}: idle shoe drifted");
+                }
+                for battle in [
+                    TrainerPose::battle(VisualBattleSide::Enemy),
+                    TrainerPose::battle(VisualBattleSide::Player),
+                    TrainerPose::throwing(0.52),
+                ] {
+                    role.sample_field(rig, &gait, time, Some(battle), &mut actual);
+                    baseline.sample_field(rig, &gait, time, Some(battle), &mut original);
+                    assert_eq!(actual, original, "{source}: field personality leaked into a battle pose");
+                }
+            }
+            assert!(difference > 0.025, "{source}: posture barely changed");
+        }
+    }
     #[cfg_attr(test, test)]
     #[cfg_attr(test, ignore = "requires supplied human rigs")]
     fn relaxed_idle_skin_and_walk_transitions_stay_above_floor_and_inside_bounds() {

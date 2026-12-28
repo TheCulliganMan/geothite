@@ -366,6 +366,11 @@ impl TrainerPose {
         self.throw_progress.map_or(0., |p| 1. - ease((p - 0.48) / 0.14))
     }
 
+    /// Field personality must never alter an authored combat or throw pose.
+    pub(crate) fn is_battle(self) -> bool {
+        self.battle.is_some()
+    }
+
     pub(crate) fn is_opponent(self) -> bool {
         self.battle == Some(VisualBattleSide::Enemy)
     }
