@@ -1596,7 +1596,7 @@ mod tests {
             ("rimefoil", 61),
             ("vergloom", 64),
             ("loomlet", 17),
-            ("inverveil", 33),
+            ("inverveil", 40),
             ("sparkveil", 7),
             ("aurorill", 13),
             ("polarisma", 17),

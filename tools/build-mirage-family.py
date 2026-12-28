@@ -2,7 +2,7 @@
 import bpy, bmesh, math, json, os, collections
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.abspath(__import__('sys').argv[__import__('sys').argv.index('--')+1]) if '--' in __import__('sys').argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -17,8 +17,8 @@ def mat(species,glass):
  if key in material:return material[key]
  m=bpy.data.materials.new(species+(' reflected optical sheen' if glass else ' mirage current'));m.use_nodes=True
  nt=m.node_tree;n=nt.nodes;link=nt.links.new
- bs=n.get('Principled BSDF');bs.inputs['Roughness'].default_value=.32 if glass else .52
- bs.inputs['Coat Weight'].default_value=.22 if glass else .06
+ bs=n.get('Principled BSDF');bs.inputs['Roughness'].default_value=(.50 if species=='inverveil' else .32) if glass else .52
+ bs.inputs['Coat Weight'].default_value=(.05 if species=='inverveil' else .22) if glass else .06
  vc=n.new('ShaderNodeVertexColor');vc.layer_name='PreviewColor'
  link(vc.outputs['Color'],bs.inputs['Base Color']);material[key]=m;return m
 def mesh(species,name,joint,verts,faces,weights,glass=False):
@@ -79,7 +79,9 @@ def mirage(s,upper):
   f=sin(a);x=cos(a);w=(max(0,1-abs(2*t-1))**(.67 if upper else .82));r=35 if upper else 24
   # Flatten front/back surfaces, pronounced pointed bottom/crest.
   zz=16.5*math.copysign(abs(f)**.48,f)*sin(pi*t)**.5
+  if upper: zz*=.78
   yy=56+43*t+w*(7*abs(x)+4*x)
+  if upper: yy=56+51*t+w*(5*abs(x)**3)
   px=w*r*math.copysign(abs(x)**.78,x)
   stripe=max(0,1-13*abs(t-.23));shine=max(0,1-15*abs(t-.79+.13*x))
   c=mix(AMBER,VIOLET,stripe);c=mix(c,WHITE,.75*shine)
@@ -101,10 +103,11 @@ def mirage(s,upper):
   q=sin(pi*t)**.68;u=cos(a);v=sin(a)
   width=31 if upper else 18
   x=width*q*u;y=17-12*cos(pi*t);z=-4+14*q*v
+  if upper: y=12-7*cos(pi*t)+q*(4*abs(u)+2*u);z=-3+8*q*v
   angle=math.radians(-11);px=x*cos(angle)-(y-17)*sin(angle);py=x*sin(angle)+(y-17)*cos(angle)+17
   c=mix(VIOLET,AMBER,.23*max(0,v)*max(0,min(1,(t-.25)*2)))
   return (px,py,z),c
- loft(s,'dark real low mirage pool','body',pool,28,36,True)
+ loft(s,'dark real low mirage pool','body',pool,28 if not upper else 22,36 if not upper else 28,True)
  # Curved thin spectral ribbons, with flattened angular edges.
  def ribbon(name,j,base,tip,width,depth,bend,color,n=26,m=22):
   base=Vector(base);tip=Vector(tip);axis=(tip-base).normalized();U=axis.cross(Vector((0,0,1)))
@@ -116,13 +119,40 @@ def mirage(s,upper):
    crest=max(0,1-abs(u)*4);c=mix(color,WHITE,.22*crest*max(0,v));c=mix(c,VIOLET,.22*abs(u)**5)
    return tuple(p),c
   return loft(s,name,j,f,n,m,True)
+ # Adult lift-fins are curved, flattened currents, not spherical
+ # wrists. A plane-normal frame has no roll at the tight hooked tips.
+ def current(name,j,controls,n=30,m=24):
+  def sample(t):
+   k=min(len(controls)-2,int(t*(len(controls)-1)));u=t*(len(controls)-1)-k
+   a,b,c,d=[controls[max(0,k-1)],controls[k],controls[k+1],controls[min(len(controls)-1,k+2)]]
+   return [.5*((2*y)+(-x+z)*u+(2*x-5*y+4*z-w)*u*u+(-x+3*y-3*z+w)*u*u*u) for x,y,z,w in zip(a,b,c,d)]
+  def f(t,a):
+   x,y,z,r,d=sample(t);P=Vector((x,y,z));axis=Vector(sample(min(1,t+.001))[:3])-Vector(sample(max(0,t-.001))[:3]);axis.normalize()
+   U=axis.cross(Vector((0,0,1))).normalized();W=U.cross(axis).normalized()
+   q=P if t in (0,1) else P+U*(max(.001,r)*cos(a))+W*(max(.001,d)*sin(a))
+   # Strong pale directional outer rim with dark underfold across the
+   # swept cloth-like surface; fronts/rears both describe the real curl.
+   ridge=max(0,1-abs(abs(cos(a))-.83)*4)
+   w=mix(VIOLET,AMBER,.025+.56*max(0,(q.y-y)/max(1,r))+.14*ridge)
+   w=mix(w,WHITE,.48*ridge*max(0,(q.y-y)/max(1,r)))
+   return tuple(q),w
+  return loft(s,name,j,f,n,m,True)
+ if upper:
+  # Pointed little true creature, distinct from the projected false mask.
+  # Two slanted actual whites on the lower face, visible under the swept keel.
+  current('true creature swept central keel','body',[(0,8,19,0,0),(0,15,14,4,4),(0,24,2,8,5),(0,36,-9,7,3),(0,40,-19,0,0)],28,22)
+  for side in (-1,1):
+   lr='left' if side<0 else 'right'
+   ell(s,'true creature eye dark socket '+lr,'body',(side*10,15,14.5),(7.1,4.5,2.6),INK,side*-28,False,False,n=12,m=16)
+   ell(s,'true creature white eye '+lr,'body',(side*11,15,16.7),(5.5,2.9,.8),WHITE,side*-28,False,False,n=12,m=16)
+   ell(s,'true creature focused pupil '+lr,'body',(side*10,14.5,17.4),(1.9,2.0,.65),INK,side*-28,False,False,n=10,m=14)
  for sign in (-1,1):
   lr='left' if sign<0 else 'right';crest='crest' if sign<0 else 'crest_right';arm=lr;tip='tip_'+lr;foot='foot_'+lr
   # Original art has unusual long slanted dark spectral eye glyphs.
   # Preserve native lid/focus/edge track, but avoid generic googly eyes.
-  ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,16.0),(5.9,9,2.0),VIOLET,sign*30 if upper else sign*24,True,False,n=20,m=24)
-  ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,17.5),(4.0,6.5,1.1),VIOLET,sign*30 if upper else sign*24,False,False,n=14,m=18)
-  ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,18.45),(.7,1.4,.5),AMBER,sign*24,False,False,n=10,m=14)
+  ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,16.0),((3.6,10.6,1.7) if upper else (5.9,9,2.0)),VIOLET,sign*40 if upper else sign*24,True,False,n=20,m=24)
+  ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,17.5),((1.3,6.5,.45) if upper else (4.0,6.5,1.1)),AMBER if upper else VIOLET,sign*40 if upper else sign*24,False,False,n=14,m=18)
+  ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,18.45),(.45,.85,.3) if upper else (.7,1.4,.5),AMBER,sign*24,False,False,n=10,m=14)
   ell(s,'moving eye edge '+lr,'edge_0',(sign*10,83,17.0),(5,1.1,1.1),VIOLET,sign*30,False,False,n=12,m=16)
   if upper:
    ell(s,'angled spectral brow '+lr,'brow_'+lr,(sign*11,84,13),(8,2,4),VIOLET,sign*24,False,False,n=12,m=18)
@@ -132,21 +162,22 @@ def mirage(s,upper):
    w=56-i*4 if upper else 21
    ribbon('long stepped reflected light plane '+lr+str(i),'head',(0,76-10*i,-1),(w*sign,96-11*i,1),6,7,(sign*2,-3,2),AMBER,n=30,m=24)
    if upper:ribbon('dark underside of reflected plane '+lr+str(i),'head',(0,72-10*i,-2),(w*sign,92-11*i,0),5,5,(sign*1,-3,-1),VIOLET,n=28,m=22)
-  xx=3*sign if upper else 21+5*sign
-  ribbon('crest distorted refraction tip '+lr,crest,(4*sign,72,0),(xx,107,-7),9,8,(sign*2,2,-4),AMBER,n=28,m=24)
+  xx=sign*41 if upper else 21+5*sign
+  ribbon('crest distorted refraction tip '+lr,crest,((17 if upper else 4)*sign,72,0),(xx,105 if upper else 107,-7),9,4 if upper else 8,(sign*2,2,-4),AMBER,n=28,m=24)
   # Small low-body curved undertow appendages exact original rest
   # source positions and foot bindings.
   def undertow(t,a):
    f=sin(a);u=cos(a);q=sin(pi*t)**.59;c0=cos(3*a+7*t)
    p=(sign*(36*t-3),24-21*t+q*(1.5-10*sign*u),-3+15*t+q*(12*f+4*c0))
+   if upper:p=(sign*(36*t-3),17-14*t+q*(.8-5*sign*u),-5+11*t+q*(6*f+2*c0))
    c=mix(VIOLET,AMBER,.58*(.5+.5*c0)**4)
    return p,c
   loft(s,'low spreading undertow foot '+lr,foot,undertow,28,30,True)
   if upper:
    # Separate arm and tip, broad curled two-part lower current, same
    # physical pivot roots and elbow/wrist ownership from native code.
-   ribbon('lower current arm '+lr,arm,(sign*2,19,-4),(sign*52,22,4),13,12,(sign*1,8,-3),AMBER,n=34,m=28)
-   ribbon('lower curled current wrist '+lr,tip,(sign*27,23,-2),(sign*58,12,15),10,8,(sign*3,9,4),VIOLET,n=32,m=26)
+   current('lower current arm '+lr,arm,[(sign*2,19,-4,0,0),(sign*12,19,-3,9,6),(sign*26,20,0,10,6),(sign*36,22,2,8,5),(sign*43,25,1,0,0)],30,24)
+   current('lower curled current wrist '+lr,tip,[(sign*27,21,1,0,0),(sign*34,22,2,8,5),(sign*43,26,1,9,5),(sign*49,34,0,7,4),(sign*47,43,-1,5,3),(sign*40,46,-2,3.5,2),(sign*36,42,-2,0,0)],34,24)
 for s,upper in [('loomlet',False),('inverveil',True)]:mirage(s,upper)
 
 # Evaluate EXACT Blender geometry to native format; certify closed, orientable, manifold parts.
@@ -179,7 +210,7 @@ for s,obs in species_objects.items():
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'mirage-family.blend'))
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
-scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
 scene.world.color=(.35,.35,.35);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.8
 bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=1.95
@@ -190,6 +221,6 @@ for s,obs in species_objects.items():
  for t,oo in species_objects.items():
   for ob in oo:ob.hide_render=(s!=t)
  cam.data.ortho_scale=1.56 if s=='loomlet' else 1.92
- for label,loc in [('front',(2.3,-3.2,1.8)),('rear',(-2.6,3.4,1.7))]:
+ for label,loc in [('front',(1.3,-3.9,1.4)),('rear',(-1.4,4.1,1.4))]:
   cam.location=loc;target(cam,(0,.02,.54));scene.render.filepath=os.path.join(OUT,s+'-'+label+'.png');bpy.ops.render.render(write_still=True)
 print(json.dumps(summary,indent=2))

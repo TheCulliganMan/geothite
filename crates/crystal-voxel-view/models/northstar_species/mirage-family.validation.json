@@ -26,22 +26,22 @@
     }
   },
   "inverveil": {
-    "parts": 33,
-    "vertices": 14869,
-    "triangles": 29606,
+    "parts": 40,
+    "vertices": 15453,
+    "triangles": 30746,
     "bounds_min": [
-      -58.478135,
-      0.802255,
-      -17.982031
+      -56.0,
+      2.274684,
+      -19.0
     ],
     "bounds_max": [
-      58.478135,
+      56.0,
       107.000005,
-      19.001409
+      19.0
     ],
     "joint_counts": {
       "head": 13,
-      "body": 2,
+      "body": 9,
       "lid_0": 2,
       "focus_0": 4,
       "edge_0": 2,

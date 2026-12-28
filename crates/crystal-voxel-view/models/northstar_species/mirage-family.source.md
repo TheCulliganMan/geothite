@@ -53,3 +53,6 @@ nondegenerate triangles, native topology equality, normalized pigments,
 source reference, editable Blender model. Native executable not run in
 cloud; desktop targeted native normal/shiny eyes/crests/current arms and
 rest motion, no full campaign.
+
+## Adult silhouette repair
+Compared actual native 17f gallery #155 with approved mn-f080/thematic-refinement-20261104-v2 front/back. The lower true creature previously had no eyes and rounded straight current wrists. New closed swept two-part curled lift-fins, central pointed keel and two slanted true eyes read independently of the upper optical false mask. Upper eye geometry remains on original dynamic lid/focus/edge joints; all arm/tip/crest/foot joint IDs and pivots unchanged. Loomlet authored mesh records are exactly equal. 40 parts / 15,453 source vertices. Blender manifold/normal/positive-volume assertions pass. Native clip test added; deployment and native capture pending.

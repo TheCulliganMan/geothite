@@ -2286,3 +2286,29 @@ fn native_lakernaut_recessed_ore_holds_and_single_steam_stay_attached_through_mo
         }
     }
 }
+
+#[test]
+fn inverveil_true_creature_retains_two_eyes_hooked_fins_and_live_pose() {
+    let rig = fixture("inverveil");
+    check_skin(&rig);
+    for side in ["left", "right"] {
+        for label in ["true creature eye dark socket", "true creature white eye", "true creature focused pupil"] {
+            assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(&format!("{label} {side}-"))).count(),1);
+        }
+        let fin=rig.anatomy.iter().find(|p|p.name.contains(&format!("lower curled current wrist {side}-"))).expect("real hooked lift-fin");
+        let points=&rig.neutral.positions[fin.vertices.clone()];
+        // Native normalized coordinates preserve the inward hook and raised tip.
+        let hi_y=points.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max);
+        let lo_y=points.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+        let out=points.iter().map(|v|v[0].abs()).fold(0.0_f32,f32::max);
+        assert!(hi_y-lo_y>0.12);
+        assert!(out-points.last().unwrap()[0].abs()>0.05);
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
