@@ -854,6 +854,7 @@ fn build_terrain_mesh_internal_with_background(
     let mut claimed_by_tree = live_claimed;
     if authored_enabled {
         leech_erratic::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
+        fallen_cedar::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         headwaters_crossings::append(&mut mesh,frame,&original_cells,&geometry,&headwaters_rails,&mut claimed_by_tree);
         metro_closed_roofs::append(&mut mesh,&geometry,&metro_roofs,&mut claimed_by_tree);
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);

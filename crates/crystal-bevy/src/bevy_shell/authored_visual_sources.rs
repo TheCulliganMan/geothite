@@ -248,6 +248,30 @@ impl<'a> Projection<'a> {
             subtile_column: column as u8, subtile_row: row as u8, tile_index: glyph.into() };
     }
 
+    /// The complete original plot must still be all-WALL and own the
+    /// exact private art. Retain only the foreground glyphs of its real
+    /// horizontal cedar; the rear of the tall source plot stays forest.
+    pub(super) fn fallen_cedar_source(map:&crate::RuntimeMapCatalogSnapshot,tileset:&crate::RuntimeTilesetCatalogSnapshot,
+        layout:&[u8],x:i32,y:i32,block:u16,column:usize,row:usize,glyph:u8,source:&mut VisualTileSource) {
+        use crystal_core::northstar::fallen_cedar as cedar;
+        if !cedar::capture(&map.map_name,&tileset.tileset_id,x,y,block,column,row,glyph.into()){return;}
+        let Some(site)=cedar::SITES.iter().find(|s|s.map==map.map_name)else{return;};
+        let width=usize::from(map.attributes.width);
+        let complete=site.blocks.iter().enumerate().all(|(i,&b)|{
+            let bx=site.origin[0]as usize/4+i%(site.span[0]/4);
+            let by=site.origin[1]as usize/4+i/(site.span[0]/4);
+            bx<width&&by<usize::from(map.attributes.height)
+                &&map.blocks.get(by*width+bx)==Some(&b)
+                &&tileset.collision.get(&format!("{b:02x}")).is_some_and(|r|r.iter().map(String::as_str).eq(["WALL";4]))
+                &&cedar::recipe(b).is_some_and(|r|layout.get(usize::from(b)*16..usize::from(b)*16+16)==Some(r.as_slice())
+                    &&r.into_iter().all(|g|tileset.palette_map.get(usize::from(g))==Some(&8)))
+        });
+        if complete {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset.tileset_id.as_str()),metatile_id:block,
+                subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};
+        }
+    }
+
     /// Keep the real colored texture while identifying its original geometry.
     /// Native snow canopy is a color remap of the exact forest05 drawing.
     /// Read that donor's glyph identities from the supplied runtime pack once
@@ -1073,4 +1097,48 @@ fn actual_metro_roof_blocks_remain_closed_architectural_source() {
         }}
     }
     assert_eq!(count,688);
+}
+
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires verified CRYSTAL_INTERIOR_PACK"]
+fn authentic_five_fallen_cedar_foregrounds_retain_only_the_full_native_guarded_plot(){
+    use crystal_core::northstar::fallen_cedar as cedar;
+    let pack=crystal_assets::read_verified_compiled_game_pack(std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("native pack"))).expect("verified pack");
+    let raw=&pack.data().tilesets["mn_boundary_safari"];
+    let tileset=crate::RuntimeTilesetCatalogSnapshot{tileset_id:"mn_boundary_safari".into(),
+        collision:raw.collision.clone(),palette_map:raw.palette_map.clone()};
+    let layout=&pack.runtime_files()["data/tilesets/mn_boundary_safari_metatiles.bin"];
+    let mut count=0;
+    for s in cedar::SITES {
+        let raw=&pack.data().maps[s.map];
+        let mut map=crate::RuntimeMapCatalogSnapshot{map_name:s.map.into(),id:raw.id.clone(),
+            attributes:raw.attributes.clone(),metadata:None,scenes:Default::default(),
+            events:raw.events.clone(),objects:Vec::new(),blocks:raw.blocks.clone()};
+        let w=usize::from(map.attributes.width);
+        let donor=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:5,subtile_column:0,subtile_row:0,tile_index:0x1e};
+        for y in s.origin[1]..s.origin[1]+s.span[1]as i32{for x in s.origin[0]..s.origin[0]+s.span[0]as i32{
+            let b=map.blocks[y as usize/4*w+x as usize/4];
+            let col=x.rem_euclid(4)as usize;let row=y.rem_euclid(4)as usize;
+            let g=layout[usize::from(b)*16+row*4+col];
+            assert_eq!(s.expected(x,y),Some((b,g.into())));
+            assert!(tileset.collision[&format!("{b:02x}")].iter().map(String::as_str).eq(["WALL";4]));
+            let mut source=donor.clone();
+            Projection::fallen_cedar_source(&map,&tileset,layout,x,y,b,col,row,g,&mut source);
+            if y>=s.foreground()[1] {
+                assert_eq!((source.tileset_id.as_ref(),source.metatile_id,source.tile_index),("mn_boundary_safari",b,g.into()));count+=1;
+            }else{assert_eq!(source,donor);}
+        }}
+        // A changed rear block invalidates the whole authentic native plot,
+        // not just the individual glyph being drawn at the foreground.
+        let first=s.origin[1]as usize/4*w+s.origin[0]as usize/4;
+        map.blocks[first]=2;
+        let [x,y]=s.foreground();let (b,g)=s.expected(x,y).unwrap();
+        let mut source=donor.clone();
+        Projection::fallen_cedar_source(&map,&tileset,layout,x,y,b,0,0,g as u8,&mut source);
+        assert_eq!(source,donor);
+    }
+    assert_eq!(count,256);
 }

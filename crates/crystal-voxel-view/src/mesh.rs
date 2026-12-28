@@ -74,6 +74,7 @@ mod winona_boardwalk;
 mod winona_plaza;
 mod winona_retaining;
 mod leech_erratic;
+mod fallen_cedar;
 mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;

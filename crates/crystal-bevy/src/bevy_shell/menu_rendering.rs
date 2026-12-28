@@ -7052,6 +7052,10 @@ fn render_playfield(
                     }
                     authored_visual_sources::Projection::farm_plot_source(&visual_source.map.map_name,
                         &source_tileset.tileset_id,sx,sy,block,sub_x,sub_y,source_tile_index,&mut shape);
+                    if let Some(art)=source_art {
+                        authored_visual_sources::Projection::fallen_cedar_source(visual_source.map, source_tileset,
+                            &art.metatile_layout,sx,sy,block,sub_x,sub_y,source_tile_index,&mut shape);
+                    }
                     let (source_tile_index, tile_handle) = source_art
                         .and_then(|art| {
                             authored_visual_sources::boundary_water(

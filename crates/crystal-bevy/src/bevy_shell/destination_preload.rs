@@ -494,6 +494,8 @@ pub(super) fn source_frame(
             art.rooms.shape(source, sx, sy, &mut shape, block, index);
             authored_visual_sources::Projection::farm_plot_source(&source.map.map_name,
                 &source.tileset.tileset_id,sx,sy,block,sub_x,sub_y,index,&mut shape);
+            authored_visual_sources::Projection::fallen_cedar_source(source.map,source.tileset,
+                &art.metatile_layout,sx,sy,block,sub_x,sub_y,index,&mut shape);
             let (index, texture) = authored_visual_sources::boundary_water(
                 &source.tileset.tileset_id,
                 art,
