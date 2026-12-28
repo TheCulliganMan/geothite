@@ -108,6 +108,13 @@ fn moose(m: &mut Model, stage: i32) {
 fn deer(m: &mut Model, adult: bool) {
     let back = if adult { -34 } else { -23 };
     m.brush([0, 49, back - 6]);
+    // Both stages share the four actual authored cervid ankles. The
+    // default half-width pivot would otherwise follow Shedstag's detached
+    // antler span and place the hock rotation forward of the real hoof.
+    for (side, front, hind) in LEGS {
+        m.hinge(front, [side * 15, 12, 16]);
+        m.hinge(hind, [side * 15, 12, back - 4]);
+    }
     if adult {
         // The spectral tethers share HEAD, the parent of both crest joints.
         // Place each antler's actual root at its existing distinct beam base,

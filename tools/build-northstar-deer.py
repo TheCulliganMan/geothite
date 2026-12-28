@@ -13,6 +13,9 @@ PAL={s:[tuple(round(((w>>(5*k))&31)*255/31)for k in range(3))for w in ws]for s,w
 for s in PAL:groups[s]=bpy.data.collections.new('Northstar / '+s);scene.collection.children.link(groups[s])
 def xyz(p):x,y,z=p;return(x/100,-z/100,y/100)
 def native(p):return[round(p.x*100,5),round(p.z*100,5),round(-p.y*100,5)]
+def clamp(v):return max(0,min(1,v))
+def smooth(a,b,x):
+ t=clamp((x-a)/(b-a));return t*t*(3-2*t)
 def mix(w,l,d):
  w,l,d=[max(0,x)for x in (w,l,d)];n=max(1,w+l+d);return(w/n,l/n,d/n,1)
 def pigment(s,c):return tuple(sum((c[j] if j<3 else max(0,1-sum(c[:3])))*PAL[s][j][k]/255 for j in range(4))for k in range(3))
@@ -45,24 +48,53 @@ def interp(rows,t):
 def body(s,adult):
  rows=[(-51 if adult else -40,48,0,0),(-42 if adult else -32,48,14,14),(-26 if adult else -22,49,21 if adult else 18,17),(-5,46,17 if adult else 16,15),(15,48,22 if adult else 18,18),(28,51,19 if adult else 15,16),(40 if adult else 35,50,0,0)]
  def sample(t,a):
-  z,y,w,h=interp(rows,t);u,f=math.sin(a),math.cos(a);x=w*u;y+=h*f;pale=max(0,min(1,(-f-.58)*3))
+  z,y,w,h=interp(rows,t);u,f=math.sin(a),math.cos(a)
+  # Preserve the real whitetail shoulder/haunch proportions and tuck the
+  # flank up slightly under the belly instead of inflating a smooth barrel.
+  tuck=math.exp(-((z+5)/16)**2)*max(0,-f)
+  x=w*u*(1-.09*tuck);y+=h*f+3.3*tuck
+  # Green fawn undercoat / purple adult ghost undercoat are indigenous
+  # palette masks, aligned with the chest, lower flank and haunch. The
+  # gently broken boundary follows the original pixel dither, not fur noise.
+  fringe=.08*math.sin(.16*z+3*a)+.04*math.sin(.33*z-5*a)
+  under=smooth(.04,.48,-f+fringe)
+  haunch=smooth(-.10,.36,-f+fringe)*math.exp(-((z+30)/16)**2)
+  shoulder=smooth(-.16,.38,-f+fringe)*math.exp(-((z-18)/14)**2)
+  shade=clamp((.68 if adult else .73)*under+.28*haunch+.24*shoulder)
   if not adult:
-   dots=max(max(0,1-((z-zz)/6.0)**2-((f-ff)/.23)**2) for zz,ff in [(-26,.36),(-12,.52),(1,.30)])
-   pale=max(pale,min(1,dots*1.50)*max(0,1-((abs(u)-.9)/.24)**2));return(x,y,z),mix(pale,1-pale,0)
-  dark=max(0,min(1,(abs(u)-.65)*2))*max(0,min(1,(-f+.2)*3))*.3;return(x,y,z),mix(pale,(1-pale)*(1-dark),(1-pale)*dark)
- surface(s,'continuous deer shoulder and barrel','body',40,40,sample)
+   # Three distinct white spots on each high rump, with a short crisp
+   # painted fringe, not diffuse white blobs smeared across the golden coat.
+   dots=max(1-smooth(.77,1.15,((z-zz)/5.3)**2+((f-ff)/.19)**2)
+            for zz,ff in [(-30,.62),(-18,.23),(-6,.62)])
+   white=clamp(dots*smooth(.54,.78,abs(u)))
+   return(x,y,z),mix(white,(1-white)*(1-shade),(1-white)*shade)
+  pale=.08*smooth(.72,.98,-f)
+  return(x,y,z),mix(pale,.98*(1-pale)*(1-shade),.98*(1-pale)*shade)
+ surface(s,'continuous deer shoulder and barrel','body',40 if adult else 56,40 if adult else 48,sample)
 def neck(s,adult):
  rows=[(43,18,0,0),(49,22,15,13),(57,25,13,11),(65,29,11,9),(74,33,9,8),(80,35,0,0)]
  def sample(t,a):
-  y,z,w,d=interp(rows,t);u,f=math.sin(a),math.cos(a);cream=max(0,min(1,(f-.60)*3.5))*max(0,1-abs(t-.48)*2);dark=0 if not adult else max(0,min(1,(f-.16)*2.7))*max(0,1-abs(t-.42)*2)*.58
-  return(u*w,y,z+d*f),mix(cream,(1-cream)*(1-dark),(1-cream)*dark)
+  y,z,w,d=interp(rows,t);u,f=math.sin(a),math.cos(a)
+  # Defined throat/scruff undercoat reaching the jaw, broken along the
+  # front flanks. Native white belongs to the muzzle, spots and tail, not
+  # an invented broad cream bib.
+  fringe=.10*math.sin(14*t+3*a)+.035*math.sin(25*t-5*a)
+  bib=smooth(.12,.54,f+fringe)*smooth(.03,.21,t)
+  dark=clamp((.91 if adult else .79)*bib)
+  return(u*w,y,z+d*f),mix(0,.97*(1-dark),.97*dark)
  surface(s,'arched deer throat and scruff','body',28,32,sample)
 def head(s,adult):
- rows=[(24,75,0,0),(31,76,14 if adult else 16,16),(39,75,18 if adult else 19,17),(49,72,14,12),(57,68,9,7),(62,68,0,0)]
+ rows=[(24,75,0,0),(31,76,13 if adult else 15,15),(39,75,16.7 if adult else 18,16),(49,72,13.2 if adult else 13.8,11),(57,68,8.8,6.8),(62,68,0,0)]
  def sample(t,a):
-  z,y,w,h=interp(rows,t);u,f=math.sin(a),math.cos(a);white=max(0,min(1,(-f-.18)*3))*max(0,min(1,(t-.38)*4));stripe=max(0,min(1,1-6*abs(u)))*max(0,f)*max(0,1-2*abs(t-.52))
-  if adult:return(u*w,y+h*f,z),mix(white,.95*(1-white)*(1-.73*stripe),.92*(1-white)*.73*stripe)
-  return(u*w,y+h*f,z),mix(max(white,.6*stripe),1-max(white,.6*stripe),0)
+  z,y,w,h=interp(rows,t);u,f=math.sin(a),math.cos(a)
+  # Fine tapered deer muzzle, subtle cheek plane, lower white lip only.
+  cheek=1.1*math.exp(-((t-.59)/.21)**2)*abs(u)*max(0,-f+.35)
+  x=u*(w+cheek);white=smooth(.16,.60,-f)*smooth(.48,.83,t)
+  fringe=.09*math.sin(14*t+2*a)
+  jaw=smooth(.10,.50,-f+fringe)*smooth(.12,.41,t)*(1-smooth(.72,.96,t))
+  brow=smooth(.36,.70,f)*smooth(.44,.66,abs(u))*math.exp(-((t-.54)/.22)**2)
+  dark=clamp((.79 if adult else .64)*jaw+(.52 if adult else .42)*brow)
+  return(x,y+h*f,z),mix(white,.97*(1-white)*(1-dark),.96*(1-white)*dark)
  surface(s,'tapered cervid face and muzzle','head',32,32,sample)
 def bezier(ps,t):p,q,r,s=ps;u=1-t;return u*u*u*p+3*u*u*t*q+3*u*t*t*r+t*t*t*s
 def sweep(s,name,joint,path,width,depth,kind,normal=(0,0,1)):
@@ -70,24 +102,61 @@ def sweep(s,name,joint,path,width,depth,kind,normal=(0,0,1)):
  def sample(t,a):
   u,f=math.sin(a),math.cos(a);p=bezier(ps,t);tan=(bezier(ps,min(1,t+.003))-bezier(ps,max(0,t-.003))).normalized();across=tan.cross(guide).normalized();n=across.cross(tan).normalized();r=max(0,math.sin(math.pi*t))**.70
   if kind in ('antler','bud'):
-   r=(min(1,t*18)*min(1,(1-t)*12))**.56*(1-.70*t);grooves=1+.09*(math.cos(5*a+4*t))**3;p+=across*(width*r*u*grooves)+n*(depth*r*f*grooves);col=mix(.95 if kind=='antler' else 0,0 if kind=='antler' else .13,.05 if kind=='antler' else .82)
+   r=(min(1,t*18)*min(1,(1-t)*12))**.56*(1-.70*t);grooves=1+.09*(math.cos(5*a+4*t))**3;p+=across*(width*r*u*grooves)+n*(depth*r*f*grooves)
+   if kind=='antler':
+    # Ghost shed bone retains its white identity; the original violet
+    # four-ink root and inner-rim accent follows the raised ridges.
+    root=(1-smooth(.04,.43,t))*.53
+    inner=smooth(.02,.78,-f+.10*math.sin(11*t+3*a))*.64
+    violet=clamp(root+inner*(1-root))
+    col=mix(.96*(1-violet),.06*violet,.94*violet)
+   else:col=mix(0,.13,.82)
   elif kind=='ear':
-   cup=max(0,f)*max(0,1-abs(u)*1.1)*r;p+=across*(width*r*u)+n*(depth*r*f-2.6*cup);col=mix(0,.95*(1-cup),.96*cup)
-  else:p+=across*(width*r*u)+n*(depth*r*f);col=mix(.92,.08,0)
+   cup=max(0,f)*smooth(.10,.72,1-abs(u))*r
+   ear_r=r*(1.22-.53*t)
+   p+=across*(width*ear_r*u)+n*(depth*r*f-3.8*cup)
+   inside=clamp(1.55*cup)
+   col=mix(0,.96*(1-inside),.95*inside)
+  else:
+   # The adult white tuft has a lightly broken edge and rounded
+   # longitudinal ribs, but remains a single native brush-owned tail.
+   flare=(1+.13*math.cos(3*a)*math.sin(math.pi*t)) if s=='shedstag' and kind=='tail' else 1
+   p+=across*(width*r*u*flare)+n*(depth*r*f*flare)
+   tint=.09*smooth(.05,.68,-f)
+   if kind=='tether':
+    # Tethers exist for the native physical bearing handoff. Use the
+    # ghost coat inks rather than a bright chalk-white physical rod,
+    # so the pale detached shed beams keep their floating visual identity.
+    spectral=smooth(.20,.84,t)
+    col=mix(.07*spectral,.65-.39*spectral,.30+.34*spectral)
+   else:col=mix(.94-tint,.06,tint)
   return tuple(p),col
  surface(s,name,joint,16 if kind=='tether' else 26 if kind=='antler' else 24,12 if kind=='tether' else 24,sample)
 def leg(s,adult,side,joint,z,hind):
  rows=[(46,side*12,z,0,0),(42,side*13,z,8 if hind else 6,8 if hind else 7),(35,side*13,z-2 if hind else z+1,7 if hind else 5,6),(27,side*14,z-8 if hind else z-1,4,5),(19,side*15,z-9 if hind else z-3,3,4),(12,side*15,z-4,3,3),(5,side*15,z-4,3,4),(3,side*15,z-4,0,0)]
  def sample(t,a):
-  y,x,z,w,d=interp(rows,t);shade=max(0,min(1,(t-.58)*5));dark=.84 if adult else shade*.93;return(x+w*math.sin(a),y,z+d*math.cos(a)),mix(0,1-dark,dark)
+  y,x,z,w,d=interp(rows,t);u,f=math.sin(a),math.cos(a)
+  # Distinct upper coat and green/violet lower stocking, with the
+  # anatomical hock profile retained and a small natural inner-leg shade.
+  fringe=.025*math.sin(10*a+18*t)
+  shade=smooth(.50,.81,t+fringe)
+  inner=smooth(.14,.72,-side*u)*smooth(.06,.36,t)*(1-smooth(.56,.86,t))
+  dark=clamp(.94*shade+(.29 if adult else .21)*inner)
+  return(x+w*u,y,z+d*f),mix(0,.97*(1-dark),.98*dark)
  surface(s,'articulated deer leg '+joint,joint,24,24,sample)
  for toe in (-1,1):
   def hoof(t,a):
-   r=min(1,max(0,min(t,1-t)*13));u,f=math.sin(a),math.cos(a);x=side*15+toe*(2.4+.45*f)+2.5*r*u;y=7.2*t;zz=z-4+2+5.3*r*f;return(x,y,zz),mix(0,0,.78 if not adult else .12)
+   r=min(1,max(0,min(t,1-t)*8))
+   u,f=math.sin(a),math.cos(a);u=math.copysign(abs(u)**.66,u);f=math.copysign(abs(f)**.69,f)
+   x=side*15+toe*(2.4+.38*f)+2.45*r*u*(1-.10*t)
+   y=7.2*t;zz=z-4+2+1.4*(1-t)+5.3*r*f*(1-.12*t)
+   edge=.16*smooth(.46,.92,f)*smooth(.1,.6,t)
+   stocking=.26*smooth(.60,.91,t)
+   return(x,y,zz),mix(0,0,.10+stocking+edge)
   surface(s,'cloven hoof '+joint+' '+str(toe),joint,12,18,hoof)
 for s,adult in [('velvawn',False),('shedstag',True)]:
  body(s,adult);neck(s,adult);head(s,adult);back=-34 if adult else -23
- sweep(s,'raised white tail','brush',[(0,49,back-6),(0,54,back-15),(0,66,back-22),(0,74 if adult else 65,back-26)],8 if adult else 7,5,'tail',(0,1,0))
+ sweep(s,'raised white tail','brush',[(0,49,back-6),(0,54,back-15),(0,66,back-22),(0,74 if adult else 65,back-26)],10 if adult else 7,6 if adult else 5,'tail',(0,1,0))
  for side,front,hind in [(-1,'foot_left','hind_left'),(1,'foot_right','hind_right')]:
   leg(s,adult,side,front,20,False);leg(s,adult,side,hind,back,True)
   sweep(s,'cupped deer ear '+str(side),'head',[(side*8,78,34),(side*19,85,29),(side*30,95,29),(side*34,104 if not adult else 102,34)],11 if not adult else 10,5,'ear')
