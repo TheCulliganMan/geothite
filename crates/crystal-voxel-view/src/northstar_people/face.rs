@@ -286,7 +286,7 @@ impl Face {
 // the head and proportions::fit shrank it again, resulting in tiny caps and
 // faces on the otherwise life-size regional adults. A single fitted profile
 // keeps the eyes/jaw readable and the accessories on the skull.
-fn portrait_scale(d: &Design) -> Vec3 {
+pub(super) fn portrait_scale(d: &Design) -> Vec3 {
     // Match the authentic oversized 16px ICE heads, but grade the actual
     // native skull and head-owned clothing exactly once around the same
     // neck pivot. Never change field world scale or the animation skeleton.

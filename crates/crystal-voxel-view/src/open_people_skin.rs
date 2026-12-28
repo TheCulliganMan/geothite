@@ -38,7 +38,7 @@ pub(crate) struct PeopleGpu(
 #[derive(Clone)]
 pub(crate) struct Gpu {
     mesh: Handle<Mesh>,
-    field_ice_body: Option<(Handle<Mesh>, (Vec3, Vec3))>,
+    field_readable_body: Option<(Handle<Mesh>, (Vec3, Vec3))>,
     material: Handle<StandardMaterial>,
     remote: Handle<StandardMaterial>,
     binds: Handle<SkinnedMeshInverseBindposes>,
@@ -593,31 +593,37 @@ impl PeopleGpu {
             } else {
                 source_binds.clone()
             };
-            // ICE field variants derive once, while the already-prepared
-            // CPU body still exists. The normal cached mesh and its battle
-            // layer are unchanged, and no extra pose work runs per frame.
-            let field_ice_body = if let CharacterKind::Northstar(model) = kind
-                && crystal_render_api::northstar_cast::team_ice_source(model.source()).is_some()
+            // Field tailoring derives once, while the already-prepared
+            // body is available on the CPU. The cached battle model and
+            // its presentation layer remain completely unchanged.
+            let field_readable_body = if let CharacterKind::Northstar(model) = kind
+                && (crystal_render_api::northstar_cast::team_ice_source(model.source()).is_some()
+                    || crate::northstar_people::field_miner::supported(model.source()))
             {
                 let mut field_positions = positions.clone();
                 let Some(VertexAttributeValues::Float32x3(source_normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL) else {
-                    panic!("prepared ICE field normals");
+                    panic!("prepared field normals");
                 };
                 let mut field_normals = source_normals.clone();
-                let reach = crate::northstar_people::field_ice::grade(
-                    model.source(), &mut field_positions, &mut field_normals, ids,
-                    &rig.northstar_bones,
-                ).expect("catalogued ICE field variant");
-                let mut field_mesh = mesh.clone();
-                field_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, field_positions);
-                field_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, field_normals);
-                let extra = Vec3::splat(reach + 0.02);
-                Some((meshes.add(field_mesh), (bounds.0 - extra, bounds.1 + extra)))
+                let reach = if crate::northstar_people::field_miner::supported(model.source()) {
+                    crate::northstar_people::field_miner::grade(model, &mut field_positions,
+                        &mut field_normals, ids, &rig.northstar_bones)
+                } else {
+                    crate::northstar_people::field_ice::grade(model.source(), &mut field_positions,
+                        &mut field_normals, ids, &rig.northstar_bones)
+                };
+                reach.map(|reach| {
+                    let mut field_mesh = mesh.clone();
+                    field_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, field_positions);
+                    field_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, field_normals);
+                    let extra = Vec3::splat(reach + 0.02);
+                    (meshes.add(field_mesh), (bounds.0 - extra, bounds.1 + extra))
+                })
             } else { None };
             Gpu {
                 bounds,
                 mesh: meshes.add(mesh),
-                field_ice_body,
+                field_readable_body,
                 material: materials.add(material),
                 remote: materials.add(ghost),
                 binds: body_binds,
@@ -927,7 +933,7 @@ impl PeopleGpu {
             skin_joints.extend_from_slice(&arm.nodes);
         }
         let (body_mesh, body_bounds) = if render_layer == crate::VOXEL_RENDER_LAYER {
-            gpu.field_ice_body.as_ref().map_or((&gpu.mesh, gpu.bounds), |(mesh, bounds)| (mesh, *bounds))
+            gpu.field_readable_body.as_ref().map_or((&gpu.mesh, gpu.bounds), |(mesh, bounds)| (mesh, *bounds))
         } else { (&gpu.mesh, gpu.bounds) };
         commands.entity(nodes[rig.mesh_node]).insert((
             (
