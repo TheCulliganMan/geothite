@@ -318,6 +318,42 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
 }
 
 #[test]
+#[ignore = "requires materialized northern character scenes from revised pack"]
+fn northern_character_replies_require_an_actual_local_visible_companion() {
+    let (_, r) = load();
+    for (map, body, support, reply) in [
+        ("MnStCloud", "MnN2NorthMnStCloudArrivalBody", "MnN2NorthMnStCloudActorReed", "MnCharacterReedSeraReply"),
+        ("MnBrainerd", "MnN2NorthMnBrainerdCrisisBody", "MnN2NorthMnBrainerdActorJosie", "MnCharacterJosieLakeReply"),
+    ] {
+        let scripts = &r.data().maps[map].scripts;
+        let together = format!("{body}Together");
+        let jump = |target: &str| serde_json::json!({"command":"sjump", "args":[target]});
+        let appear = serde_json::json!({"command":"appear", "args":[support]});
+        let speak = serde_json::json!({"command":"writetext", "args":[reply]});
+        assert!(scripts[&together].as_array().unwrap().contains(&speak));
+        assert!(!scripts[body].as_array().unwrap().contains(&speak));
+        let mut paired = 0;
+        for (stage, script) in scripts {
+            let Some(rows) = script.as_array() else { continue };
+            if rows.last() == Some(&jump(&together)) {
+                assert!(rows.contains(&appear), "{stage} must actually show {support}");
+                paired += 1;
+            }
+            if rows.last() == Some(&jump(body)) {
+                assert!(!rows.contains(&appear), "{stage} should use the paired body");
+            }
+        }
+        assert!(paired > 0, "{map} still has actual paired cinematics");
+        // Both bodies retain the original ordered event receipt commands.
+        let receipts = |name: &str| scripts[name].as_array().unwrap().iter()
+            .filter(|row| row["command"] == "setevent")
+            .cloned().collect::<Vec<_>>();
+        assert_eq!(receipts(body), receipts(&together));
+        assert!(!receipts(body).is_empty());
+    }
+}
+
+#[test]
 #[ignore = "targeted staged character checkpoint fixtures, not a full campaign"]
 fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() -> anyhow::Result<()>
 {
