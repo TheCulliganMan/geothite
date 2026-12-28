@@ -219,7 +219,9 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         "mn_var_ore_surveyor"
         | "mn_var_rockhound"
         | "mn_var_prospector"
-        | "mn_var_fossil_researcher" => belt_tool(m, d, true),
+        | "mn_var_fossil_researcher"
+        | "mn_var_fossil_researcher_silver"
+        | "mn_var_fossil_researcher_copper" => belt_tool(m, d, true),
         _ => {}
     }
 }

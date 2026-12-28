@@ -12,6 +12,8 @@ use crate::{GameDataSet, TrainerPortraitOverrides, cast_pixels, minnesota_native
 
 const WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json");
+const RESEARCHER_WARDROBES: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/researcher-variants.json");
 const ASSIGNMENTS: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/assignments.json");
 
@@ -44,6 +46,33 @@ impl Binding {
     fn sprite(&self) -> String {
         format!("SPRITE_{}", self.wardrobe.to_ascii_uppercase())
     }
+}
+
+// Hand-selected actual people, not another rotating palette or battle class.
+// Marlow and Dane keep the original; the other four have two authored looks.
+const RESEARCHER_IDENTITIES: [(&str, &str); 4] = [
+    ("MN_R11_T14", "mn_var_fossil_researcher_copper"),
+    ("MN_R14_T06", "mn_var_fossil_researcher_silver"),
+    ("MN_RIVER_FUN_LOWER_BEAU", "mn_var_fossil_researcher_copper"),
+    ("MN_RIVER_FUN_UPSTREAM_KIP", "mn_var_fossil_researcher_silver"),
+];
+
+fn researcher_wardrobe(
+    bindings: &mut BTreeMap<String, Binding>,
+) -> Vec<&'static str> {
+    let mut selected = Vec::new();
+    for (id, wardrobe) in RESEARCHER_IDENTITIES {
+        if let Some(binding) = bindings.get_mut(id)
+            && binding.class == "MN_VAR_FOSSIL_RESEARCHER"
+            && binding.wardrobe == "mn_var_fossil_researcher"
+        {
+            // Only the look changes. Keep the actual class, old class,
+            // phone/script operands, trainer ID and every team untouched.
+            binding.wardrobe = wardrobe.into();
+            selected.push(wardrobe);
+        }
+    }
+    selected
 }
 
 fn class_operand(kind: &str) -> Option<usize> {
@@ -253,7 +282,8 @@ impl GameDataSet {
         files: &mut BTreeMap<String, Vec<u8>>,
         portraits: &mut TrainerPortraitOverrides,
     ) -> Result<()> {
-        let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
         ensure!(art.len() == wardrobe.len(), "duplicate wardrobe");
@@ -374,6 +404,10 @@ impl GameDataSet {
                 );
             }
         }
+        for stem in researcher_wardrobe(&mut bindings) {
+            ensure!(art.get(stem).is_some_and(|w| w.visual_only.as_deref() == Some("MN_VAR_FOSSIL_RESEARCHER")), "missing exact researcher wardrobe {stem}");
+            used.insert(stem);
+        }
         // Publish both native four-ink banks and the matching color PNG companions
         // from authoring grids. The field and battle renderers and Guide all use
         // the exact same immutable files. No direct Crystal assets are copied.
@@ -446,10 +480,11 @@ mod tests {
 
     #[test]
     fn trainer_variety_authoring_matches_wardrobes() -> Result<()> {
-        let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 61);
+        assert_eq!(art.len(), 63);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
             32
@@ -490,6 +525,46 @@ mod tests {
             let field = cast_pixels::field(stem, &serde_json::to_vec(&w.field)?)?;
             assert_eq!(portrait.len(), 56 * 56);
             assert_eq!(field.len(), 16 * 96);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn researcher_variants_keep_their_canonical_class_and_distinct_pixel_ownership() -> Result<()> {
+        let variants: Vec<Wardrobe> = serde_json::from_str(RESEARCHER_WARDROBES)?;
+        let base: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        let original = base.iter().find(|w| w.id == "mn_var_fossil_researcher").unwrap();
+        let mut portraits = BTreeSet::new();
+        let mut fields = BTreeSet::new();
+        for w in std::iter::once(original).chain(&variants) {
+            let pixels = cast_pixels::portrait(&w.id, &serde_json::to_vec(&w.portrait)?)?;
+            let walking = cast_pixels::field(&w.id, &serde_json::to_vec(&w.field)?)?;
+            // Real authored shapes, not only a palette swap.
+            assert!(portraits.insert(pixels.iter().map(|p| p[3]).collect::<Vec<_>>()));
+            assert!(fields.insert(walking.iter().map(|p| p[3]).collect::<Vec<_>>()));
+            assert!(crate::trainer_talking::focus(&w.id).is_some());
+            let native = minnesota_native_npc::compile_with_alpha(&serde_json::to_string(&w.native)?)?;
+            assert!(native.contains_key(&format!("gfx/sprites/{}.color.png", w.id)));
+            assert!(native.contains_key(&format!("gfx/trainers/{}.color.png", w.id)));
+        }
+        assert_eq!(portraits.len(), 3);
+        assert_eq!(fields.len(), 3);
+        let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
+        let mut bindings: BTreeMap<_, _> = assignments.into_iter()
+            .filter(|a| a.wardrobe == "mn_var_fossil_researcher")
+            .map(|a| (a.id, Binding { old_class:a.previous_class, class:"MN_VAR_FOSSIL_RESEARCHER".into(), wardrobe:a.wardrobe }))
+            .collect();
+        assert_eq!(bindings.len(), 6);
+        let selected = researcher_wardrobe(&mut bindings);
+        assert_eq!(selected.len(), 4);
+        for (id, b) in &bindings {
+            assert_eq!(b.class, "MN_VAR_FOSSIL_RESEARCHER");
+            let expected = RESEARCHER_IDENTITIES.iter().find(|(key,_)| *key == id.as_str()).map(|(_,v)| *v).unwrap_or("mn_var_fossil_researcher");
+            assert_eq!(b.wardrobe, expected);
+            let mut program = json!([{"command":"loadtrainer","args":[b.old_class,id]}]);
+            assert!(rewrite_source(&mut program, &bindings));
+            assert_eq!(program[0]["args"][0], "MN_VAR_FOSSIL_RESEARCHER");
+            assert_eq!(program[0]["args"][1], id.as_str());
         }
         Ok(())
     }

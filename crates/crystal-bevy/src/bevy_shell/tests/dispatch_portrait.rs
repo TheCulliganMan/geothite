@@ -271,7 +271,24 @@ fn northstar_generic_trainer_talking_portrait_uses_bound_native_pose() -> Result
         bound.len(),
         all.len()
     );
-    for id in ["MN_R01_T01", "MN_R05_T03", "MN_R18_T01"] {
+    let researchers = [
+        ("MN_R03_T11", "mn_var_fossil_researcher"),
+        ("MN_R11_T14", "mn_var_fossil_researcher_copper"),
+        ("MN_R14_T06", "mn_var_fossil_researcher_silver"),
+        ("MN_R19_T04", "mn_var_fossil_researcher"),
+        ("MN_RIVER_FUN_LOWER_BEAU", "mn_var_fossil_researcher_copper"),
+        ("MN_RIVER_FUN_UPSTREAM_KIP", "mn_var_fossil_researcher_silver"),
+    ];
+    for (id, expected) in researchers {
+        let trainer = &runtime.data().trainers.trainers[id];
+        assert_eq!(trainer.trainer_class, "MN_VAR_FOSSIL_RESEARCHER");
+        assert_eq!(runtime.trainer_portrait(id, &trainer.trainer_class), expected);
+        let actual = runtime.data().maps.values().flat_map(|m| &m.objects)
+            .find(|o| o.script == id || o.object_identifier.as_deref() == Some(id))
+            .context("actual researcher actor")?;
+        assert_eq!(actual.sprite, format!("SPRITE_{}", expected.to_ascii_uppercase()));
+    }
+    for id in ["MN_R01_T01", "MN_R05_T03", "MN_R18_T01", "MN_R11_T14", "MN_R14_T06", "MN_RIVER_FUN_LOWER_BEAU", "MN_RIVER_FUN_UPSTREAM_KIP"] {
         let (name, room, object) = runtime
             .data()
             .maps

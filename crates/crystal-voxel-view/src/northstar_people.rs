@@ -303,13 +303,16 @@ mod tests {
                 Some(d.source)
             );
         }
-        assert_eq!(sources.len(), 448);
+        assert_eq!(sources.len(), 450);
         let json: serde_json::Value = serde_json::from_str(include_str!(
             "../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json"
         ))
         .unwrap();
+        let researchers: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/npcs/route-variety-v1/researcher-variants.json"
+        )).unwrap();
         let mut meshes = HashSet::new();
-        for row in json.as_array().unwrap() {
+        for row in json.as_array().unwrap().iter().chain(researchers.as_array().unwrap()) {
             let source = row["id"].as_str().unwrap();
             let model = Model::find(source)
                 .expect("every exact native field and battle wardrobe is volumetric");
@@ -379,7 +382,7 @@ mod tests {
                 "duplicate volumetric wardrobe {source}"
             );
         }
-        assert_eq!(meshes.len(), 61);
+        assert_eq!(meshes.len(), 63);
         for source in [
             "mn_ice_dax",
             "mn_ice_tova",

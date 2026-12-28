@@ -56,6 +56,8 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_var_beekeeper" => 28,
         "mn_var_bird_keeper_cedar" | "mn_var_bird_keeper_ochre" => 29,
         "mn_var_botanist" => 28,
+        "mn_var_fossil_researcher_silver" => 22,
+        "mn_var_fossil_researcher_copper" => 28,
         "mn_var_bug_catcher_cedar" | "mn_var_bug_catcher_ochre" => 24,
         "mn_var_camp_cook" => 30,
         "mn_var_camper_cedar" | "mn_var_camper_ochre" => 24,
@@ -118,7 +120,8 @@ pub fn mouth(stem: &str) -> Option<[usize; 4]> {
         "mn_portrait_cooltrainer_m"
         | "mn_var_cooltrainer_m_cedar"
         | "mn_var_cooltrainer_m_lake"
-        | "mn_var_cooltrainer_m_ochre" => Some([27, 14, 5, 2]),
+        | "mn_var_cooltrainer_m_ochre"
+        | "mn_var_fossil_researcher_copper" => Some([27, 14, 5, 2]),
         _ => None,
     }
 }

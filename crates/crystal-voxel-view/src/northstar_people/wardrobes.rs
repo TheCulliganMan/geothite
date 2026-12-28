@@ -95,6 +95,20 @@ pub(super) const WARDROBES: &[Design] = &[
         (Hair::Wave, Hat::Cap, Cut::Coat, Mark::Spectacles),
     ),
     field_design(
+        "mn_var_fossil_researcher_silver",
+        true,
+        [1.39, 0.99],
+        [0xbc895d, 0xa5a3a6, 0x607d88, 0x526371, 0xa6b5b5, 0xc8a26a, 0x343b45],
+        (Hair::Bob, Hat::None, Cut::Skirt, Mark::Spectacles),
+    ),
+    field_design(
+        "mn_var_fossil_researcher_copper",
+        false,
+        [1.42, 1.00],
+        [0xe7af77, 0x332c39, 0x6e8688, 0x4c453b, 0xc9d4c3, 0xb3a184, 0x302733],
+        (Hair::Windswept, Hat::None, Cut::Vest, Mark::Satchel),
+    ),
+    field_design(
         "mn_var_courier",
         true,
         [1.39, 1.01],
