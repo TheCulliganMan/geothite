@@ -647,7 +647,16 @@ pub(super) fn finish(
 pub(super) fn finish_north_pool_relics(
     mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,
 ) {
-    let mask=cells.iter().enumerate().map(|(i,t)|basin(frame,t)==Some(0) && mesh.authored_cells.get(i).copied().flatten()!=Some(NORTH_POOL_LANDSCAPE)).collect::<Vec<_>>();
+    let mask=cells.iter().enumerate().map(|(i,t)| {
+        // The late park limestone pass may append terrain faces after the
+        // north basin already rendered. Authored ownership is not evidence
+        // those new residual faces are safe. Only the authenticated wet role
+        // participates; the two native walkable side piers and coping do not.
+        match north_pool::role(frame,t) {
+            Some(role) => role.water(),
+            None => basin(frame,t)==Some(0) && mesh.authored_cells.get(i).copied().flatten()!=Some(NORTH_POOL_LANDSCAPE),
+        }
+    }).collect::<Vec<_>>();
     if !mask.iter().any(|&b|b) {return;}
     remove_cherry_relics(&mut mesh.textured,&mask,g,true);
     remove_cherry_relics(&mut mesh.animated_textured,&mask,g,true);
@@ -725,16 +734,21 @@ mod tests {
         };
         let cells=frame.tiles.iter().collect::<Vec<_>>();
         let g=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
-        let mut mesh=TerrainMeshData{footing_heights:vec![2.,-0.96],..Default::default()};
+        let mut mesh=TerrainMeshData{footing_heights:vec![2.,-0.96],authored_cells:vec![Some(NORTH_POOL_LANDSCAPE);2],..Default::default()};
         let bank=[Vec3::new(9.,0.,1.),Vec3::new(9.,4.,6.),Vec3::new(14.,4.,6.)];
         append_cherry_triangle(&mut mesh.solid,bank,[[0.44,0.38,0.29,1.];3],[[88049.,-20014.];3]);
         append_cherry_triangle(&mut mesh.solid,bank.map(|p|p-Vec3::X*8.),[[0.44,0.38,0.29,1.];3],[[88048.,-20014.];3]);
         append_formal_pool(&mut mesh.solid,[8.,16.,0.,8.],-0.96,IVec2::new(49,14));
+        // A real authored dry-facing stone facet meets this wet cell's
+        // edge; it has its own reserved paver/stone UV, not old terrain.
+        let new_face=[Vec3::new(8.,-0.96,1.),Vec3::new(8.,2.,1.),Vec3::new(8.,2.,5.)];
+        append_cherry_triangle(&mut mesh.solid,new_face,[[0.44,0.43,0.36,1.];3],[north_pool::FACADE_UV;3]);
         finish_north_pool_relics(&mut mesh,&frame,&cells,&g);
         assert_eq!(mesh.footing_heights,[2.,-0.96]);
         assert_eq!(&mesh.solid.indices[..3],&[3,4,5]);
-        assert_eq!(mesh.solid.indices.len(),9);
-        assert!(mesh.solid.uvs[6..].iter().all(|v|v[0]>54000.));
+        assert_eq!(mesh.solid.indices.len(),12);
+        assert!(mesh.solid.uvs[6..10].iter().all(|v|v[0]>54000.));
+        assert!(mesh.solid.indices[9..].iter().all(|&i|mesh.solid.uvs[i as usize]==north_pool::FACADE_UV));
     }
 
     #[test]

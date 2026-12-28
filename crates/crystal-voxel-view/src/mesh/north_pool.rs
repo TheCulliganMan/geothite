@@ -10,6 +10,9 @@ use crate::{mesh::append_quad, profile::CellShape};
 use bevy::prelude::IVec2;
 
 pub(in crate::mesh) const OWNER: &str = "northstar/formal-north-pool";
+// Same reserved neutral stone channel as the new pavers. Explicitly
+// distinct from legacy untagged mineral slopes in the late residue pass.
+pub(super) const FACADE_UV: [f32;2] = [66000.,-80000.];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Role {
     Wet,
@@ -165,7 +168,7 @@ fn facade(
             [0., 0., 1.],
         ),
     };
-    append_quad(mesh, [p[3], p[2], p[1], p[0]], normal, [[0.; 2]; 4], ink);
+    append_quad(mesh, [p[3], p[2], p[1], p[0]], normal, [FACADE_UV; 4], ink);
 }
 fn paver(
     mesh: &mut SurfaceMeshData,
