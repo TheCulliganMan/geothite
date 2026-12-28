@@ -6,6 +6,7 @@ mod major_portraits;
 mod everyday_portraits;
 mod clothes;
 mod face;
+pub(crate) mod field_ice;
 mod gear;
 mod occupation_authored;
 mod player;
@@ -184,6 +185,50 @@ mod tests {
     use crate::battle_view::trainers;
     use crate::new_bark_actors::character_meshes::{CharacterKind, kind_for_source};
     use std::collections::HashSet;
+
+    #[test]
+    fn ice_field_chibi_grade_keeps_every_shoe_hand_and_original_battle_figure() {
+        use super::{field_ice, surface::HEAD};
+        use bevy::math::Vec3;
+        let bone_ids = std::array::from_fn(|i| i as u16);
+        for source in ["mn_portrait_ice_agent", "mn_portrait_ice_operative", "mn_portrait_ice_enforcer",
+            "mn_ice_dax", "mn_ice_tova", "mn_ice_bell"] {
+            let m = Model::find(source).unwrap();
+            let base = m.figure();
+            let mut positions = base.positions.clone();
+            let mut normals = base.normals.clone();
+            let reach = field_ice::grade(source, &mut positions, &mut normals, &base.joints, &bone_ids).unwrap();
+            assert!((0.08..0.4).contains(&reach), "{source} field envelope");
+            let head = base.joints.iter().position(|j| j[0] == HEAD).unwrap();
+            // The authored face starts with 12 rings of 40 skull points;
+            // measure just that continuous skull, not hair or a helmet.
+            let span = |ps: &[[f32; 3]]| {
+                let (lo, hi) = ps[head..head + 480].iter().map(|p| Vec3::from_array(*p))
+                    .fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)), |(lo,hi), p| (lo.min(p),hi.max(p)));
+                hi - lo
+            };
+            let before = span(&base.positions);
+            let after = span(&positions);
+            assert!(after.x > before.x * 1.16 && after.y > before.y * 1.08,
+                "{source} must improve actual facial silhouette rather than root scale");
+            for (i, p) in base.positions.iter().enumerate() {
+                if p[1] < 0.49 || matches!(base.joints[i][0], 7 | 10 | 13 | 16) {
+                    assert_eq!(positions[i], *p, "{source}: shoe/hand anchor {i}");
+                }
+            }
+            assert!(positions.iter().flatten().all(|x| x.is_finite()));
+            assert!(normals.iter().all(|n| Vec3::from_array(*n).is_normalized()));
+            // Regenerating the same battle model returns exactly the base
+            // figure. The field GPU grade is only applied to a separate copy.
+            assert_eq!(m.figure().positions, base.positions);
+        }
+        let player = Model::find("mn_player_m").unwrap().figure();
+        let mut p = player.positions.clone();
+        let mut n = player.normals.clone();
+        assert!(field_ice::grade("mn_player_m", &mut p, &mut n, &player.joints, &bone_ids).is_none());
+        assert_eq!(p, player.positions);
+        assert_eq!(n, player.normals);
+    }
 
     #[test]
     fn ice_uniforms_share_the_field_palette_and_skin_the_frost_crest_to_the_coat() {
