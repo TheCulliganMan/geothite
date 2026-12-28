@@ -3,6 +3,8 @@
 //! can render the same native crown without independently inventing species.
 #[path="tree_seasons/shiner.rs"]
 pub mod shiner;
+#[path="tree_seasons/boundary.rs"]
+pub mod boundary;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrchardTree { Oak, Maple }
 

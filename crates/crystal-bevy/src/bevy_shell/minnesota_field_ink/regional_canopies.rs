@@ -614,6 +614,13 @@ impl<'a> Art<'a> {
             .is_some_and(|r| r[(y % 2 * 2 + x % 2) as usize])
     }
     fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
+        if self.name=="MnBoundaryWaters" {
+            if x<0 || y<0 || x>=self.width*2 || y>=self.height*2
+                || !self.is_forest(x,y) || !self.is_forest(x,y^1) {return None;}
+            let raw=*self.blocks.get((y/2*self.width+x/2)as usize)?;
+            let recipe=self.layout.get(raw as usize*16..raw as usize*16+16)?;
+            return crystal_core::northstar::tree_seasons::boundary::movement(self.name,self.bank,x,y,raw,recipe);
+        }
         if !matches!(self.name,"MnMankato"|"MnRochester"|"MnR03C00R00"|"MnR03C00R01")
            || x<0 || y<0 || x>=self.width*2 || y>=self.height*2
            || !self.is_forest(x,y) || !self.is_forest(x,y^1) {return None;}

@@ -1938,7 +1938,9 @@ pub(super) fn append_tree_with_groves(
             // this complete-tree path instead of the projected Johto donor.
             // Preserve the shared exact evergreen family in either path.
             let native=super::mankato_native_canopies::screen(map,coordinates,
-                &cells[p.row*g.width+p.column].source,p.height,winter_tree);
+                &cells[p.row*g.width+p.column].source,p.height,winter_tree)
+                .or_else(||super::boundary_native_canopies::screen(map,coordinates,
+                    &cells[p.row*g.width+p.column].source,p.height,winter_tree));
             let recipe = super::new_bark::GroveRecipe {
                 family: native.map(|v|v.0).unwrap_or_else(||native_family.regional_ground(map, coordinates, mesh.snow_ground)),
                 bounds: b,

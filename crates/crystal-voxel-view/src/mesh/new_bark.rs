@@ -1644,6 +1644,7 @@ pub(super) fn claim_grove(
     let screening = device_works_pine_screen(map, coordinates, source, placement.height,snowy)
         .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(||shiner_native_crown(map,coordinates,source,placement.height,snowy))
+        .or_else(||super::boundary_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(|| {
             // The exact private 2x4 Route 2 crown has already passed the
             // native complete tree + local terrain guard above. Tractor
