@@ -16,6 +16,7 @@ pub(super) const GOLD: u32 = 0xf3af38;
 pub(super) fn build(m: &mut Figure, d: &Design) {
     let body = outfit(m, d, None);
     if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
+        ice_winter_layers(m, d, &body);
         ice_frost_badges(m, &body);
     }
     // All inlays follow fitted bodice skin weights, rather than floating
@@ -45,6 +46,27 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
             body.paint(m,d.accent,1.,0.041,&[(1.76,-0.17,0.17),(1.79,-0.17,0.17)]);
         }
         _ => {}
+    }
+}
+
+// Padded jacket and pocket seams remain on the actual fitted coat surface
+// and inherit its skin weights. No shoulder props or fake tactical gear.
+fn ice_winter_layers(m:&mut Figure,d:&Design,body:&Bodice) {
+    let trim = shade(d.top,1.13);
+    let lining=0x34372e;
+    let pale=shade(d.trim,1.09);
+    let mid=shade(d.top,0.80);
+    // A broad charcoal inner collar and khaki zipper contrast with olive.
+    body.paint(m,lining,1.,0.041,&[(2.18,-0.071,0.071),(2.35,-0.14,0.14),(2.49,-0.17,0.17)]);
+    body.paint(m,pale,1.,0.043,&[(1.47,-0.018,0.018),(1.92,-0.018,0.018),(2.18,-0.018,0.018)]);
+    // Agent has a short jacket, operative an asymmetric long radio coat,
+    // while Voss's exposed long greatcoat reads with dark folded lapels.
+    for side in [-1.,1.] {
+        let offset=if d.source=="mn_portrait_ice_operative" && side>0. {0.07} else {0.};
+        body.paint(m,mid,side,0.025,&[(1.57,0.105,0.30),(1.78+offset,0.105,0.32),(1.86+offset,0.13,0.31)]);
+        body.paint(m,trim,side,0.034,&[(1.80+offset,0.094,0.34),(1.87+offset,0.11,0.32)]);
+        body.paint(m,pale,side,0.039,&[(1.80+offset,0.155,0.175),(1.85+offset,0.155,0.175)]);
+        body.paint(m,lining,side,0.045,&[(2.06,0.044,0.084),(2.30,0.111,0.171),(2.45,0.15,0.21)]);
     }
 }
 

@@ -23,6 +23,16 @@ pub(super) fn fit(m: &mut Figure, d: &Design) {
     } else {
         0.881
     };
+    let ice = crystal_render_api::northstar_cast::team_ice_source(d.source);
+    let padded = match ice {
+        Some("mn_portrait_ice_agent") => 0.052,
+        Some("mn_portrait_ice_operative") => 0.038,
+        Some("mn_portrait_ice_enforcer") => 0.062,
+        Some("mn_ice_dax") => 0.053,
+        Some("mn_ice_tova") => 0.047,
+        Some("mn_ice_bell") => 0.056,
+        _ => 0.,
+    };
     for i in 0..m.positions.len() {
         let [x, y, z] = m.positions[i];
         let s = x.signum();
@@ -43,7 +53,7 @@ pub(super) fn fit(m: &mut Figure, d: &Design) {
                     0.017 - 0.013 * a + 0.036 * b,
                 );
                 let wrist = ((t - 1.20) * 7.).clamp(0., 1.);
-                let shrink = 1. - adult * (0.141 - 0.025 * wrist);
+                let shrink = 1. - adult * (0.141 - 0.025 * wrist) + padded * (1. - 0.62*wrist);
                 (
                     center,
                     v(1., shrink, shrink),
@@ -64,7 +74,7 @@ pub(super) fn fit(m: &mut Figure, d: &Design) {
                 let draw_in = hip * hip * (3. - 2. * hip);
                 (
                     center,
-                    v(taper - 0.065 * draw_in, 1., 1. - adult * 0.151),
+                    v(taper - 0.065 * draw_in + padded*rise, 1., 1. - adult * 0.151 + padded*rise),
                     v(
                         -s * (0.068 * draw_in + 0.012 * rise) * adult,
                         0.198 * rise * adult,
@@ -75,10 +85,10 @@ pub(super) fn fit(m: &mut Figure, d: &Design) {
             _ => {
                 let lift = ((2.492 - y) * 0.843).clamp(0., 1.);
                 let neck = ((y - 2.39) * 4.).clamp(0., 1.);
-                let w = width + neck * 0.045;
+                let w = width + neck * 0.045 + padded*(1.-neck);
                 (
                     Vec3::ZERO,
-                    v(w, 1., 1. - adult * 0.213),
+                    v(w, 1., 1. - adult * 0.213 + padded*(1.-neck)),
                     v(0., lift * 0.198 * adult, 0.),
                 )
             }

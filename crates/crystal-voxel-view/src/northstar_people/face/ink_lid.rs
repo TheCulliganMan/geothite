@@ -54,6 +54,17 @@ impl Lid {
         }
     }
 
+    pub(super) fn field_ice(mut self) -> Self {
+        // Same original eye center and cant, just broader iris aperture
+        // for the steep native field camera. Pupils remain neutral black.
+        self.width *= 1.075;
+        self.upper *= 1.18;
+        self.lower *= 1.24;
+        self.iris_height *= 1.16;
+        self.pupil_radius *= 1.08;
+        self
+    }
+
     pub(super) fn x(self, spacing: f32, side: f32, t: f32) -> f32 {
         side * (spacing + self.width * (t - 0.5))
     }
