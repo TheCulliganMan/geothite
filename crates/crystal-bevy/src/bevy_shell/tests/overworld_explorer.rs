@@ -2789,3 +2789,28 @@ fn duluth_native_terrace_corners_and_stair_abutments_match_surrounding_winter_st
     }
     ensure!(runtime.data().maps[name].blocks==original,"native terrace/stairs collision changed");Ok(())
 }
+
+/// Route15's native public fishing dock, stone rim, and the tiny dry
+/// backing aliases match the frozen lake. The covered bridge is separate.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn shiner_route15_native_fishing_pier_and_stone_rim_have_coherent_winter_ground() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnR15C00R00";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Shiner source")?;
+    ensure!(map.attributes.tileset_name=="mn_shiner_narrows"&&ts.collision["47"]==["HOP_RIGHT","WALL","HOP_RIGHT","WALL"]&&ts.collision["8d"]==["FLOOR";4],"authentic original Shiner geometry");
+    let mut cells=Vec::new();let mut covered=Vec::new();for y in 0..h*4{for x in 0..w*4{let b=original[y/4*w+x/4];let g=layout[b as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2].as_str();let p=(x as u32*8,y as u32*8);
+        let kind=if matches!(b,0x07|0x47|0x5b)&&matches!(g,0x24|0x34|0x37)&&role=="WALL"{Some(0)}else if matches!(b,0x8b..=0x8d)&&matches!(g,0x60..=0x67|0x6e|0x6f)&&role=="FLOOR"{Some(1)}else if(b==0x47&&g==0x0d&&role=="WALL")||(b==0x8d&&g==0x23&&role=="FLOOR"){Some(2)}else{None};
+        if let Some(k)=kind{cells.push((p.0,p.1,k));}if matches!(g,0x60..=0x67|0x6e|0x6f)&&role=="BRIDGE_NS_DECK"{covered.push(p);}
+    }}
+    ensure!(cells.len()>=80&&!covered.is_empty(),"actual native exposed pier and separate covered bridge");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22]{let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
+        let warm=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};let pale=if hour==12{[[255,247,206],[214,189,148],[148,123,107],[74,57,66]]}else{[[165,156,214],[123,115,173],[82,74,132],[33,33,66]]};let stone=[[219,236,242],[174,195,201],[117,142,151],[56,86,105]].map(tint);let backing=[[213,228,239],[177,201,222],[152,181,208],[79,107,138]].map(tint);let timber=if hour==12{[[224,238,246],[211,198,172],[164,148,140],[88,89,103]]}else{[[106,117,210],[98,95,168],[73,67,117],[29,36,75]]};let mut counts=[0;3];
+        for &(x,y,k)in &cells{let pal=if k==2{pale}else{warm};let target=match k{0=>stone,1=>timber,_=>backing};let mut indices=Vec::new();for i in 0..64{let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(q)=pal.iter().position(|c|p[..3]==*c){indices.push(q);}else{break;}}
+            if indices.len()!=64{continue;}let matched=(0..64).all(|i|{let px=frozen.get_pixel(x+i%8,y+i/8).0;let q=indices[i as usize];if k==1&&q==1{px[..3]==target[0]||px[..3]==target[1]}else{px[..3]==target[q]}});if matched{counts[k]+=1;}
+        }
+        ensure!(counts[0]>=24&&counts[1]>=32&&counts[2]>=16,"actual native Route15 seasonal mismatch hour={hour}, verified {counts:?}");
+        ensure!(covered.iter().all(|&(x,y)|!(0..64).all(|i|timber.iter().any(|c|frozen.get_pixel(x+i%8,y+i/8).0[..3]==*c))),"exposed fishing pier artist leaked into covered bridge deck");
+        if let Some(dir)=env::var_os("NORTHSTAR_SHINER_WINTER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native Shiner collision changed");Ok(())
+}
