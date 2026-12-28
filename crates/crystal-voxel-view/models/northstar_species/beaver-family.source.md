@@ -33,3 +33,9 @@ blender -b --threads 4 --python tools/build-northstar-beavers.py -- target/beave
 The CPU proofs include labelled studio approximations of the retained animated
 eyes and nose only. Native runtime screenshots are the authoritative gameplay
 verification, not these studio images.
+
+Castoroar's exposed shield surfaces now have actual recessed transverse mineral
+faults and contrasted pale slate planes; the four angular palms and twelve
+stone toes retain their exact native sole and joint owners. The incisors have
+a weathered chisel flank with a subtle shallow mineral notch, preserving the
+original terminal tip and head bounds. Castorock is byte-for-byte unchanged.
