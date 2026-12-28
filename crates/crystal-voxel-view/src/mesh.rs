@@ -62,6 +62,7 @@ mod minnesota_fair;
 mod minnesota_gardens;
 mod minnesota_route_art;
 mod prairie_timber;
+mod rapids_quay;
 mod valley_bridge;
 mod voyageurs_causeway;
 mod stcloud_causeway;
