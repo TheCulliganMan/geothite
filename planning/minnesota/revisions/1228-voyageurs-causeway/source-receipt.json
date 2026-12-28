@@ -1,0 +1,464 @@
+{
+  "pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "map": "MnR20C00R00",
+  "tileset": "mn_winter_tamarack",
+  "dimensions_metatiles": [
+    32,
+    24
+  ],
+  "metatile_rectangle_exclusive": [
+    19,
+    20,
+    25,
+    22
+  ],
+  "walk_rectangle_exclusive": [
+    38,
+    40,
+    50,
+    44
+  ],
+  "glyph_rectangle_exclusive": [
+    76,
+    80,
+    100,
+    88
+  ],
+  "deck_walk_cells": 24,
+  "rail_walk_cells": 24,
+  "deck_glyph_cells": 96,
+  "rail_glyph_cells": 96,
+  "layout_sha256": "376551bfbf56a007bef6de5e3c5a3bf3ed3d92b4c90a7e668a7e17cc364d2413",
+  "exact_native_cells": [
+    {
+      "metatile": [
+        19,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        20,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        21,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        22,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        23,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        24,
+        20
+      ],
+      "block": 130,
+      "glyphs": [
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "WALL",
+        "FLOOR",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        19,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        20,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        21,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        22,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        23,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        24,
+        21
+      ],
+      "block": 129,
+      "glyphs": [
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        32,
+        32,
+        32,
+        32,
+        48,
+        48,
+        48,
+        48
+      ],
+      "roles": [
+        "FLOOR",
+        "FLOOR",
+        "WALL",
+        "WALL"
+      ]
+    }
+  ],
+  "native_object_count": 6,
+  "native_objects": [
+    [
+      11,
+      43,
+      "MN_R20_T01"
+    ],
+    [
+      55,
+      31,
+      "MN_R20_T02"
+    ],
+    [
+      5,
+      45,
+      "MN_R20_FALLS_WARDEN"
+    ],
+    [
+      55,
+      43,
+      "MN_R20_RANGER"
+    ],
+    [
+      13,
+      26,
+      "MN_R20_ITEM_02"
+    ],
+    [
+      20,
+      32,
+      "MN_R20_PATH_ROCK"
+    ]
+  ],
+  "draw_only": true,
+  "pack_assets_changed": false,
+  "native_after_capture": "pending exact integrated build",
+  "native_guide_before": {
+    "renderer_source": "3e84e4b15608e720420aec7a1177a1fee4c26222",
+    "hosted_version": 2026122801,
+    "crop_walk_tiles": [
+      34,
+      35,
+      54,
+      46
+    ],
+    "sources": {
+      "day": {
+        "file": "route-20-day-e64ba69ab508a63ea357304a90ec3e8b4339b0047487b77b7fe1b634e8788f47.png",
+        "sha256": "e64ba69ab508a63ea357304a90ec3e8b4339b0047487b77b7fe1b634e8788f47",
+        "crop_sha256": "0a50dd3fe0a527553001d3ce257c348a5ccffee8e01cfcf719b6d24809c49225"
+      },
+      "snow-day": {
+        "file": "route-20-snow-day-5421e4a0ad225f4be3d13a202e4619681b79144fbe264e154055af23f66d056a.png",
+        "sha256": "5421e4a0ad225f4be3d13a202e4619681b79144fbe264e154055af23f66d056a",
+        "crop_sha256": "6a2fc66a4ac35a4c9d7e458587703c477083032b67b5d4ef25974ae6abd2f2f1"
+      }
+    }
+  }
+}

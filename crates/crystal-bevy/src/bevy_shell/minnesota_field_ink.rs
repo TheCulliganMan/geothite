@@ -49,6 +49,7 @@ mod regional_gravel;
 mod boundary_rock_faces;
 mod basin_cliff;
 mod bridge_approaches;
+pub(super) mod voyageurs_causeway;
 mod r18_buoy;
 mod stair_landings;
 mod regional_flowers;
