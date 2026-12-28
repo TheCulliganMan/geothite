@@ -1803,7 +1803,7 @@ fn prepare_route36_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
 /// player casts with ordinary inputs; bite, species and combat remain untouched.
 #[cfg(feature = "location-tester")]
 fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<BevyRuntimeShell> {
-    use crate::core::world::collision::{Terrain, describe_collision, sample_collision};
+    use crate::core::world::collision::{Terrain, describe_collision, sample_raw_collision};
     anyhow::ensure!(shell.quick_save_path.is_none(), "fishing preview cannot write a user save");
     complete_visible_smoke_player_name_if_needed(&mut shell, Some("CHRIS"))?;
     let initial = shell.shell.snapshot()?;
@@ -1829,14 +1829,20 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     let tileset = data.tileset_collision(data.map_tileset_name(map_name)?)
         .context("compiled shoreline collision")?;
     let (width, height) = map.tile_bounds();
-    let effective_permission = |tile:TilePosition| sample_collision(&map,&tileset,tile).map(|sample| {
+    let effective_permission = |tile:TilePosition| sample_raw_collision(&map,&tileset,tile).map(|sample| {
         if regional {winter_water::effective_permission(map_name,initial.seasonal_water,tile,width,height,sample.permission)}
         else {sample.permission}
     });
     let mut shoreline = None;
-    'tiles: for y in 0..height {
-        for x in 0..width {
-            let shore = TilePosition::new(x as i16, y as i16);
+    // Regional diagnostics authenticate the requested source bank, rather
+    // than silently relocating to the first (possibly offshore) dry tile.
+    // Older Johto review fixtures keep their preexisting search behavior.
+    let candidates = if regional {
+        vec![initial.overworld.tile]
+    } else {
+        (0..height).flat_map(|y| (0..width).map(move |x| TilePosition::new(x as i16,y as i16))).collect()
+    };
+    'tiles: for shore in candidates {
             if effective_permission(shore) != Some(crate::core::world::collision::permissions::FLOOR)
                 || data.maps[map_name].objects.iter().any(|object| object_tile_position_checked(object)==Some(shore))
                 || (regional && (data.maps[map_name].events.warps.iter().any(|w| (w.x as i16,w.y as i16)==(shore.x,shore.y))
@@ -1849,13 +1855,12 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
                     shore, facing, crate::core::world::movement::StepOptions::default().stride_tiles,
                 ) else { continue; };
                 if effective_permission(water).is_some_and(|permission| describe_collision(permission).terrain == Terrain::Water) {
-                    shoreline = Some((shore, facing));
+                    shoreline = Some((shore, facing, water));
                     break 'tiles;
                 }
             }
-        }
     }
-    let (shore, facing) = shoreline.with_context(|| format!("{map_name} has no unoccupied land/water edge"))?;
+    let (shore, facing, water) = shoreline.with_context(|| format!("{map_name} has no unoccupied native land/water edge at the requested diagnostic location"))?;
     shell.shell.add_party_pokemon(
         if regional {"KINDLIT"} else {"CYNDAQUIL"}, 20, None, None, &initial.trainer.player_name,
         initial.trainer.player_id, Dv::from_non_hp(9, 9, 9, 9),
@@ -1879,7 +1884,14 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     anyhow::ensure!(ready.battle.is_none() && ready.overworld.map_name == map_name
         && ready.overworld.tile == shore && ready.overworld.facing == facing,
         "fishing fixture must await actual input at the native shore");
-    if regional { println!("native regional rod contact: {map_name} ({},{}) facing {facing:?}",shore.x,shore.y); }
+    if regional {
+        // Check the actual runtime fishing command's own target resolver,
+        // not merely the map's raw terrain. The controller will cast there.
+        let session = shell.shell.session();
+        anyhow::ensure!(data.checked_fishing_water_target(session.state(), session.overworld())? == water,
+            "native regional shoreline does not match the actual fishing command target");
+        println!("native regional rod contact: {map_name} ({},{}) facing {facing:?} -> ({},{})",shore.x,shore.y,water.x,water.y);
+    }
     mark_runtime_snapshot_dirty(&mut shell);
     Ok(shell)
 }
