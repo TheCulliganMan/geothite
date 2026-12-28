@@ -134,8 +134,8 @@ fn glyph(c: u8) -> [u8; 5] {
     }
 }
 fn raised_label(k: &mut Kit<'_>, text: &str) {
-    let is_time=plans()[k.plot.plan].style=="link-time";
-    let height = if is_time { 1.18 } else { 0.78 };
+    let raised_exchange = matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade");
+    let height = if raised_exchange { 1.18 } else { 0.78 };
     let slots = (text.len() * 4 - 1) as f32;
     let pitch = (height * k.scale[1] / k.scale[0]).min(13.9 / slots);
     // The lobby sign is located immediately above the first staffed portion
@@ -151,7 +151,7 @@ fn raised_label(k: &mut Kit<'_>, text: &str) {
                     continue;
                 }
                 let x = left + (4 * i + column) as f32 * pitch;
-                let y = if is_time { 28.0 } else { 22.65 } - (row + 1) as f32 * height;
+                let y = if raised_exchange { 28.0 } else { 22.65 } - (row + 1) as f32 * height;
                 k.block([x, x + pitch, y, y + height, 15.90, 16.0], CREAM);
             }
         }
@@ -176,13 +176,13 @@ fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
         accent(&plans()[k.plot.plan].style),
     );
     let label = match plans()[k.plot.plan].style.as_str() {
-        "link-trade" => "TRADE ROOM",
+        "link-trade" => "TRADE EXCHANGE",
         "link-time" => "TIME ARCHIVE",
         "link-battle" => "BATTLE ARENA",
         _ => "NETWORK DESK",
     };
-    if plans()[k.plot.plan].style=="link-time" {
-        // Actual TIME ARCHIVE source plaque above the machine, enlarged
+    if matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade") {
+        // Actual source exchange/archive plaque above the machine, enlarged
         // on the exact blocked rear group, never a floating overlay.
         k.block([4.05,11.95,22.05,28.7,13.,15.60],DARK);
         k.block([4.,12.,28.7,29.1,12.6,16.],BRASS);
@@ -316,6 +316,32 @@ fn lobby_furnishing(k: &mut Kit<'_>, p: &[&Plot], [x,z,_,_]: [usize;4]) {
         _ => cabinet(k,p,6.7),
     }
 }
+// The native Trade Exchange has six ivory/blue storage units, not the
+// giant generic white desktop used as fallback. Model their discrete closed
+// trays, hinged fronts, label recesses and handles in the exact j rectangle.
+fn trade_records(k: &mut Kit<'_>) {
+    let p=&plans()[k.plot.plan];
+    debug_assert_eq!(p.map,"TradeCenter");
+    debug_assert!((10..12).all(|z|(12..18).all(|x|p.cell(x,z)==Some((3,b'j')))));
+    k.block([0.28,15.72,0.1,1.0,0.55,15.35],DARK);
+    k.block([0.40,15.60,1.0,1.75,0.7,15.2],STEEL);
+    for i in 0..6 {
+        let x=0.46+i as f32*2.53;
+        k.block([x,x+2.42,1.75,10.2,1.1,14.7],CASE);
+        k.block([x-0.07,x+2.49,10.2,10.55,0.86,14.92],CREAM);
+        for y in [2.15,6.1] {
+            k.block([x+0.12,x+2.3,y,y+3.45,14.71,14.93],DARK);
+            k.block([x+0.27,x+2.15,y+0.25,y+3.2,14.94,15.02],CREAM);
+            k.block([x+0.50,x+1.92,y+0.62,y+2.80,15.03,15.12],STEEL);
+            k.block([x+0.65,x+1.77,y+2.15,y+2.43,15.13,15.31],DARK);
+            k.block([x+0.77,x+1.65,y+2.20,y+2.37,15.32,15.43],CREAM);
+        }
+        // Actual source top storage finish is cream with subdued inset blue.
+        k.block([x+0.17,x+2.25,10.56,10.7,2.1,13.8],STEEL);
+        k.block([x+0.3,x+2.12,10.71,10.82,2.28,13.55],CREAM);
+        k.block([x+0.65,x+1.77,10.83,10.91,8.3,10.7],DARK);
+    }
+}
 fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
     if mode=="link-time" && time_archive::source(&plans()[k.plot.plan],k.plot.x,k.plot.z) {
         floor_material::furnishing_base(k,8,4);
@@ -373,6 +399,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'h' => cabinet(&mut k, &pp, 6.7),
             b'i' => console(&mut k, &pp, &p.style),
             b'j' if p.style == "link-time" => time_archive::records(&mut k),
+            b'j' if p.style == "link-trade" => trade_records(&mut k),
             b'j' => cabinet(&mut k, &pp, 8.8),
             _ => {}
         }
@@ -396,6 +423,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trade_record_drawers_are_six_distinct_exact_source_cases() {
+        let plan=plans().iter().position(|p|p.map=="TradeCenter").unwrap();
+        let p=&plans()[plan];assert!((10..12).all(|z|(12..18).all(|x|p.cell(x,z)==Some((3,b'j')))));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut mesh=TerrainMeshData::default();
+        let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:12,z:10,role:b'j',plan},p:finish("link-trade"),origin:[0.,0.],scale:[1.,1.,1.]};
+        trade_records(&mut k);
+        assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=11.).contains(&p[1])));
+        for i in 0..6 {let x=0.46+i as f32*2.53;assert!(mesh.solid.positions.iter().any(|p|p[0]>x&&p[0]<x+2.42&&p[1]>10.8));}
+        assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+    }
     #[test]
     fn lobby_fittings_are_distinct_volumes_inside_original_blocked_groups() {
         let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();

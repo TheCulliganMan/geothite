@@ -85,6 +85,18 @@ def capsule(x,color):
  disc('Capsule docking recess',x,-.365,.82,.245,.048,'rubber',32)
  ring('Raised transfer bezel',x,-.408,.82,.236,.046,'white_steel')
  disc('Unoccupied transfer surface',x,-.394,.82,.177,.035,'glass_blue',28)
+ # The native 2D exchange chambers have distinct red/blue and ivory
+ # spherical docking emblems. Model the device's recessed physical badge,
+ # not a permanent Pokemon or ball asset in the actual trade queue.
+ for upper,paint in [(True,color),(False,'porcelain')]:
+  a0=0 if upper else math.pi
+  pts=[(x,-.429,.82)]+[(x+.155*math.cos(a0+math.pi*i/20),-.429,.82+.155*math.sin(a0+math.pi*i/20)) for i in range(21)]
+  verts=[(xx,yy+off,zz) for off in [0.,-.014] for xx,yy,zz in pts];n=len(pts)
+  fs=[tuple(range(n-1,-1,-1)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+  me=bpy.data.meshes.new('Dimensional exchange hatch status enamel');me.from_pydata(verts,[],fs);me.update();obj=bpy.data.objects.new('Status emblem '+color+(' upper' if upper else ' lower'),me);active.objects.link(obj);me.materials.append(materials[paint])
+ cube('Badge dark equatorial rail',(x,-.449,.82),(.308,.017,.029),'rubber',.003,2)
+ disc('Badge inset switch rim',x,-.464,.82,.047,.020,'rubber',24)
+ disc('Badge center white status switch',x,-.483,.82,.032,.018,'porcelain',24)
  cube('Under capsule status bar',(x,-.381,.49),(.49,.039,.067),'porcelain',.018)
  cube('Capsule miniature readiness lamp',(x,-.407,.49),(.27,.010,.027),'screen_glow',.007)
  cube('Capsule molded top hood',(x,.08,1.30),(.90,.72,.23),'porcelain',.10,4)
@@ -95,7 +107,14 @@ def trade():
  cube('Sculpted service platform',(0,0,.29),(3.63,1.16,.19),'clinic_shadow',.082,4)
  capsule(-1.12,'clinic_red');capsule(1.12,'clinic_blue')
  cube('Recessed exchange bridge casing',(0,.15,.72),(1.20,.66,.69),'clinic_teal',.09,4)
- meter(0,-.23,.90,1.04,.49)
+ # The actual source center station shows a green circular readiness
+ # marker, not the clinical ECG waveform used by the medtech equipment.
+ cube('Exchange readiness bezel',(0,-.23,.90),(1.04,.105,.49),'rubber',.045,3)
+ cube('Exchange readiness screen',(0,-.296,.90),(.945,.025,.395),'screen',.018)
+ disc('Neutral green readiness ring',0,-.322,.94,.12,.018,'screen_glow',32)
+ disc('Readiness center',0,-.335,.94,.075,.015,'screen',32)
+ cube('Readiness center horizontal',(0,-.349,.94),(.126,.008,.018),'screen_glow',.002,2)
+ for yy,w in [(0.735,.44),(0.77,.65)]:cube('Exchange readiness status line',(0,-.324,yy),(w,.012,.014),'screen_glow',.003,2)
  cube('Metal connector track',(0,-.38,.48),(1.28,.39,.12),'steel',.035)
  for x,col in [(-.25,'clinic_red'),(.25,'clinic_blue')]:
   cube('Partner confirmation control',(x,-.44,.567),(.32,.21,.05),col,.03,3)
@@ -137,11 +156,15 @@ def time_archive():
  cube('Archive base indicator rail',(0,-.51,.35),(1.75,.15,.15),'clinic_teal',.035)
  for j in range(7):cube('Gold readiness lamp',(-.63+j*.21,-.595,.35),(.12,.022,.051),'alert_yellow',.010)
 
-heal();service();trade();battle();time_archive();bpy.context.view_layer.update()
+if '--only-trade' in args:
+ trade();bpy.context.view_layer.update()
+else:
+ heal();service();trade();battle();time_archive();bpy.context.view_layer.update()
 # Share the checked static mesh exporter with the signature furniture library.
 export_source=src.split('# Existing repository static furniture mesh encoding, split by true material.')[1].split('stats={name:export(name,col)')[0]
 exec(compile(export_source,'static_furniture_export','exec'))
 stats={name:export(name,col) for name,col in assets.items()};print('CLINIC_SUITE',json.dumps(stats),flush=True)
+if '--only-trade' in args:sys.exit(0)
 for name,col in assets.items():
  bpy.ops.object.select_all(action='DESELECT')
  for obj in col.objects:obj.select_set(True)
