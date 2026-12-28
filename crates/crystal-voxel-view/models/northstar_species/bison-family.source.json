@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "bison-family.blend",
-    "sha256": "85255c35d142a5ee1c5a701a44a51cd860d99f2d094a7ad92c5702ab3930df27"
+    "sha256": "9da4214dc7fe567b6e70ff33d655f702b0eb80fbec4955489df79a19e004dc67"
   },
   "evaluated_native_mesh": {
     "filename": "bison-family.json",
-    "sha256": "03e3a58b9b4ed85c5983d4cc537ad8d31db00e2ceceefe97c0f267dc85f3687f"
+    "sha256": "dfb068855dc1b01747ed84b318c97b21ff35c1fcaae0ea1126395de9a26ca9b9"
   },
   "builder": "tools/build-northstar-bison.py",
   "cpu_preview": "tools/render-northstar-bison.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks. Thundraze raised ventral barrel/mane, distinct shoulder locks and tapering hocks, real cloven toes own the exact previous native floor; all three original thunder planes and species extents unchanged. Sodcalf and Rumblehide unchanged; runtime dynamic face not included in studio preview.",
   "species": [
     {
       "name": "sodcalf",

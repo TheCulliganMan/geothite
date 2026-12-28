@@ -2292,6 +2292,35 @@ mod tests {
 
 
 
+
+    #[test]
+    fn thundraze_real_cloven_support_and_visible_raised_ventral_clearance() {
+        let selected: Vec<_> = BISON.parts.iter().filter(|p| p.species == "thundraze").collect();
+        let minimum = |p: &Part| p.positions.iter().map(|v| v[1]).fold(f32::INFINITY,f32::min);
+        let trunk = selected.iter().find(|p| p.name == "continuous sloping bison shoulder and low rump").unwrap();
+        let cloak = selected.iter().find(|p| p.name == "continuous layered shaggy high bison mane").unwrap();
+        assert!(minimum(trunk)>18. && minimum(cloak)>17., "actual belly and cloak clear the floor");
+        let supports: Vec<_> = selected.iter().filter(|p| minimum(p)<1.).collect();
+        assert_eq!(supports.len(),8);
+        assert!(supports.iter().all(|p| p.name == "individual cloven bison hoof digit"
+            && (minimum(p)-0.94922).abs()<0.00001), "actual toe tips own the exact former whole-model minimum");
+        for joint in ["foot_left","foot_right","hind_left","hind_right"] {
+            assert_eq!(supports.iter().filter(|p| p.joint==joint).count(),2);
+        }
+        let mut m=Model::new([[255;3],[255,197,49],[82,66,49],[0;3]],Gaze::for_species("thundraze"));
+        assert!(super::super::mammals::sculpt(&mut m,"thundraze"));
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-67.66495,0.94922,-71.65216),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(67.66495,101.15947,78.),0.00001));
+        m.finish();
+        let floor: Vec<_> = m.mesh.positions.iter().zip(&m.owners).filter(|(p,_)|p[1].abs()<0.000001)
+            .map(|(_,owner)|*owner).collect();
+        assert_eq!(floor.len(),8);
+        for j in [LEFT_FOOT, RIGHT_FOOT, LEFT_HIND, RIGHT_HIND] {
+            assert_eq!(floor.iter().filter(|&&owner| owner==j).count(),2);
+        }
+    }
+
     #[test]
     fn barbelisk_adult_actual_side_armor_projects_and_shovel_tip_is_flat() {
         let parts: Vec<_> = STURGEON.parts.iter().filter(|p| p.species == "barbelisk").collect();
