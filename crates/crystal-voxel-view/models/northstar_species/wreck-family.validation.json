@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "sha256": "815000e19a962df3c5fe5115c50c4510b48c5410ef91e9faad26978fbc7d9862",
+  "vertices": 16238,
+  "parts": 45,
+  "true_closed_genus_one_metal_rings": 18,
+  "bell_front_depth_rays": [
+    [
+      -8,
+      38,
+      16.8185,
+      "open concave bell chamber and silver rolled lip"
+    ],
+    [
+      8,
+      38,
+      16.8185,
+      "open concave bell chamber and silver rolled lip"
+    ],
+    [
+      -6,
+      43,
+      16.9755,
+      "open concave bell chamber and silver rolled lip"
+    ],
+    [
+      6,
+      43,
+      16.9753,
+      "open concave bell chamber and silver rolled lip"
+    ],
+    [
+      0,
+      36,
+      30.875,
+      "separate solid bell clapper"
+    ]
+  ]
+}

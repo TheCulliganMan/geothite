@@ -2224,3 +2224,19 @@ fn native_aurora_four_ray_family_keeps_star_and_all_curtains_through_motion() {
         }
     }
 }
+
+#[test]
+fn native_wreckquiem_real_chain_links_and_bell_remain_attached_through_motion() {
+    let rig=fixture("wreckquiem");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("cast open chain link")).count(),16);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("open concave bell chamber")).count(),1);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.,
+                Playback::Clamp,&mut pose).expect("native chain and bell motion");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
