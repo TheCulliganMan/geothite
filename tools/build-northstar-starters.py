@@ -119,14 +119,17 @@ def pelt(t,a):
  # fur surface. They are not separate seed-shaped disks on the thighs.
  stripe=0
  for center,skew,width in [(.25,.12,.085),(.46,-.10,.060),(.61,.055,.043)]:
-  d=abs(t-center-skew*f);stripe=max(stripe,soft((width-d)*43)*soft((abs(u)-.32)*5)*soft((.82-f)*5))
+  d=abs(t-center-skew*f);# Deliberately tight pigment boundary, sampled on the full evaluated
+  # high-resolution pelt. No blurred low-resolution subdivided color
+  # mask: native Crystal ash marks are broad cohesive black clusters.
+  stripe=max(stripe,soft((width-d)*115)*soft((abs(u)-.32)*14)*soft((.82-f)*16))
  ruff=soft((t-.70)*6)*soft((-f-.05)*3)*.91
  # Pale flecks concentrated between shoulder blades, not a uniformly
  # overlit yellow blob. White belongs to the lower chest and dorsal ruff.
  fleck=.15*soft((f-.46)*4)*math.exp(-((t-.60)/.18)**2)*(0.38+.62*math.cos(24*t+16*u)**4)
- ash=max(.97*stripe,.52*soft((-f-.22)*2.5))
+ ash=max(.995*stripe,.58*soft((-f-.22)*6.5))
  return(x,y,z),pigment(ruff+fleck,(1-ruff-fleck)*(1-ash)*.96,(1-ruff-fleck)*ash)
-mesh_part('kindlit','sculpted lynx pelt','body',26,32,pelt,1)
+mesh_part('kindlit','sculpted lynx pelt','body',68,56,pelt,0)
 
 # Four sealed sculpted limbs, not stacked discs. Paw, hock and shoulder
 # share one surface and retain the original independent foot owners.
@@ -153,11 +156,11 @@ for side in [-1,1]:
    # Rounded digit lobes are integral to the pad instead of attached balls.
    lobe=(.5+.5*math.cos(ux*8.8))*soft((f-.32)*3)*soft((11-y)/6)
    z=zc+rz*f+1.8*lobe-2.2*notch;x=side*xc+rx*ux
-   sock=soft((16.8-y+3.2*side*ux+1.7*f)/3.2)
+   sock=soft((16.8-y+3.2*side*ux+1.7*f)/1.25)
    # Dark boot edge sits under the gold thigh and connects to the flank
    # markings, with tapered black ash along the outer calf.
-   slash=soft((side*ux-.17)*5.4)*math.exp(-((y-(32 if rear else 22)-6*f)/9.5)**2)
-   ash=max(sock,.99*slash);white=.67*soft((-side*ux-.22)*3)*soft((y-25)/10) if not rear else 0.
+   slash=soft((side*ux-.17)*13.5)*soft((8.6-abs(y-(32 if rear else 22)-6*f))*1.1)
+   ash=max(sock,.995*slash);white=.67*soft((-side*ux-.22)*3)*soft((y-25)/10) if not rear else 0.
    dark=(1-white)*ash
    return (x,y,z),pigment(white,(1-white-dark)*.98,dark*(1-.63*notch))
   mesh_part('kindlit','continuous snowshoe '+key,key,40,36,limb,0)
@@ -172,7 +175,11 @@ def cub_head(t,a):
  z=29+25*r*f+3.6*jowl*max(0,f)**3-4.8*tuft
  # The brow plane and cheek socket wrap the original moving iris;
  # preserve its pupil and lid track instead of placing eyeballs on a ball.
- z+=3.6*math.exp(-((abs(u)-.42)/.25)**2-((t-.55)/.17)**2)*max(0,f)**3
+ # Wrap the iris at its original coordinate instead of letting its
+ # socket float in front of the cheek. The thin moving eye relief stays
+ # visible over this fitted facial plane, which never changes the AABB.
+ z+=6.8*math.exp(-((abs(u)-.42)/.30)**2-((t-.55)/.19)**2)*max(0,f)**3
+ z=min(z,59.9)
  y-=3.6*tuft
  # The white mask curves under both animated eyes and runs into the cheek.
  # An orange forehead stripe remains between the actual dark ears.

@@ -892,6 +892,15 @@ fn kindlit_snowshoe_limbs_keep_original_battle_scale_and_live_foot_owners() {
         assert!(floor.clone().all(|i| rig.joint_weights[i][0] > 0.95));
         assert!(part.vertices.clone().any(|i| rig.neutral.positions[i][1] > 0.37));
     }
+    // The expressive eye bank is broad and shallow, not a pair of
+    // floating glass beads; retain the independent native pupil owner.
+    let eye_points = rig.neutral.positions.iter().zip(&rig.joint_indices)
+        .filter(|(p, j)| p[0] > 0. && j[0] as usize == super::EYES + 1)
+        .map(|(p, _)| Vec3::from_array(*p));
+    let (eye_lo, eye_hi) = species_rig::point_bounds(eye_points);
+    let eye_span = eye_hi - eye_lo;
+    assert!(eye_span.x > 0.072 && eye_span.y > 0.080 && eye_span.z < 0.021,
+        "Kindlit moving pupil must stay broad, tall and shallow: {eye_span:?}");
     assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous masked lynx skull")).count(), 1);
     assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous snowshoe")).count(), 4);
 }

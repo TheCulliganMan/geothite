@@ -239,9 +239,44 @@ fn kindlit(m: &mut Model) {
     // Keep the exact eye line, pupil position, brow center and hinge tracks.
     let (lid, _) = m.eye_joints(HEAD, 57, 6);
     for s in [-1, 1] {
-        m.tilt(lid, WHITE, [s * 13, 57, 51], [9, 7, 4], [0, 0, s * 19]);
+        m.tilt(lid, WHITE, [s * 13, 57, 51], [10, 8, 3], [0, 0, s * 19]);
+        // Same eye assembly, blink axis and pupil/catchlight owners, but
+        // grade its relief to fit the new sculpted orbital plane. This is
+        // the kindlit-only face fit, not a shared model/gaze rule.
+        let first = m.mesh.positions.len();
         m.eye(HEAD, [s * 12, 57, 57], 6);
-        m.brow([s * 13, 63, 52], DARK, [10, 2, 4], s * 21);
+        let front = m.mesh.positions[first..].iter().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+        use bevy::prelude::{Mat3, Vec3};
+        let side = s as f32;
+        let center_x = side * 12.;
+        for i in first..m.mesh.positions.len() {
+            let owner = m.owners[i];
+            let (pivot, depth) = if owner == lid + 1 {
+                // The moving pupil and tiny white catchlights share the
+                // outer face of the original relief, not bulbous globes.
+                (front, 0.29)
+            } else if owner == lid + 2 {
+                (59.5, 0.40)
+            } else {
+                (59., 0.48)
+            };
+            let p = Vec3::from_array(m.mesh.positions[i]);
+            let x = p.x - center_x;
+            // Readable anime outer-corner lift and orbital turn, with the
+            // pupil, glints, iris and closing rim following one local fit.
+            // A normal is transformed by the inverse transpose of this
+            // affine adjustment, never by the position transform.
+            let warp = Mat3::from_cols(Vec3::new(1.19, side * 0.12, -side * 0.24),
+                Vec3::new(0., 1.09, 0.), Vec3::new(0., 0., depth));
+            let origin = Vec3::new(center_x, 57., pivot);
+            let local = Vec3::new(x, p.y - 57., p.z - pivot);
+            m.mesh.positions[i] = (origin + warp * local).to_array();
+            let normal = Vec3::from_array(m.mesh.normals[i]);
+            m.mesh.normals[i] = (warp.inverse().transpose() * normal).normalize().to_array();
+        }
+        let seated_front = m.mesh.positions[first..].iter().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+        for p in &mut m.mesh.positions[first..] { p[2] += front - seated_front; }
+        m.brow([s * 13, 63, 52], DARK, [9, 1, 3], s * 21);
     }
     whisker_spots(m, 47, 56);
     super::nose(m, [49, 56], 5);

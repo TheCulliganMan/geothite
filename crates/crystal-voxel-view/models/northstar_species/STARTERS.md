@@ -13,8 +13,10 @@ three bold dark bark markings on both views, plus white swept forehead
 blaze. Kindlit gets an integrated low lynx pelt, short bobtail (no invented
 tail flame), and two dark triangular ears with swept ember tufts. Its four complete snowshoe legs now have a continuous paw/hock/shoulder
 surface with integral toe lobes, ash socks, and a curved white skull mask.
-Three painted flank marks wrap the pelt rather than being floating leaf
-primitives. Existing ear, bobtail, eye/jaw joints, neutral extent, and normal
+Three crisp painted flank marks wrap the directly sampled high-resolution
+pelt rather than floating leaf primitives or smoothed coarse weights.
+The seated eye geometry grades the original moving iris, lid and pupil
+around a curved socket plane, retaining the original front extent. Existing ear, bobtail, eye/jaw joints, neutral extent, and normal
 and shiny palette ownership remain.
 
 The editable Blend file and evaluated JSON use the original regional
