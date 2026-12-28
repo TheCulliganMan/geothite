@@ -74,6 +74,33 @@ fn route3_bank_palette(glyph:u8,u:i32,v:i32)->Palette {
     }
 }
 
+// Map-space glyph receipt of the actual 2603 native strandline atlas,
+// after its authored `strandlines.json` relief has been materialized. Only
+// upper/lower rock edges and the original fossil relief are selected; the
+// already snowy 0x3c gravel faces, swale, grass and cavern are not repainted.
+const FORMER_SHORE: &str = include_str!(
+    "../../../../../planning/minnesota/discoveries/former-shores-v01/winter-strandlines.txt"
+);
+fn former_shore_glyph(u: i32, v: i32) -> Option<u8> {
+    let row = FORMER_SHORE.lines().nth(usize::try_from(v).ok()?)?;
+    Some(match *row.as_bytes().get(usize::try_from(u).ok()?)? {
+        b'[' => 0x2b, b':' => 0x2c, b']' => 0x2d,
+        b'>' => 0x3d, b'(' => 0x4b, b'=' => 0x4c, b')' => 0x4d,
+        g @ b'a'..=b'm' => 0xc0 + (g - b'a'),
+        _ => return None,
+    })
+}
+fn former_shore_palette(glyph: u8) -> Palette {
+    match glyph {
+        // The shell relief remains cream/ivory against a weathered slate
+        // seam: its original shape and high contrast still lead the survey.
+        0xc1..=0xc4 | 0xc9..=0xcc =>
+            [[250,238,210],[187,192,190],[135,149,155],[73,91,107]],
+        0x2b..=0x2d => [[233,246,250],[205,222,230],[137,157,170],[82,104,125]],
+        _ => [[217,231,236],[173,188,198],[119,142,159],[73,91,108]],
+    }
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -180,6 +207,22 @@ impl<'a> Native<'a> {
                     && recipe[(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize]==glyph)
         {
             tile.palette=self.light.illuminate(route3_bank_palette(glyph,u,v));
+            return true;
+        }
+        // Former Shores mixes original stone cap/foot glyphs and authored
+        // shell-bearing relief with its already snowy gravel and swale.
+        // Authenticate each map-space tile and the installed native recipe.
+        if self.field.map.map_name == "MnFormerShores"
+            && self.field.tileset.tileset_id == "mn_prairie_headwaters"
+            && (self.field.map.attributes.width, self.field.map.attributes.height) == (18, 14)
+            && former_shore_glyph(u, v) == Some(glyph)
+            && self.field.block(x, y) == Some(block)
+            && self.layout.get(usize::from(block)*16
+                + (v.rem_euclid(4)*4 + u.rem_euclid(4)) as usize) == Some(&glyph)
+            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5)
+            && matches!(self.field.cell(x, y), Some("FLOOR" | "WALL" | "UP_WALL" | "TALL_GRASS"))
+        {
+            tile.palette = self.light.illuminate(former_shore_palette(glyph));
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
@@ -293,5 +336,21 @@ impl<'a> Native<'a> {
             },
         );
         true
+    }
+}
+
+#[cfg(test)]
+mod former_shores_tests {
+    use super::*;
+    #[test]
+    fn former_shores_receipt_excludes_meadow_gravel_and_swale() {
+        assert_eq!(FORMER_SHORE.lines().count(),56);
+        assert!(FORMER_SHORE.lines().all(|row| row.len()==72));
+        let glyphs: Vec<_> = (0..56).flat_map(|v|(0..72).filter_map(move |u|former_shore_glyph(u,v))).collect();
+        assert_eq!(glyphs.len(),208);
+        assert!(glyphs.iter().all(|g|matches!(g,0x2b..=0x2d|0x3d|0x4b..=0x4d|0xc0..=0xcc)));
+        let shell=former_shore_palette(0xc1);
+        assert!(shell[0][0]>shell[0][2] && shell[0][0]-shell[3][0]>150);
+        assert_ne!(shell,former_shore_palette(0x2c));
     }
 }
