@@ -1,0 +1,402 @@
+[
+  {
+    "at": [
+      10,
+      6
+    ],
+    "source": "casegearA",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_gear_0"
+  },
+  {
+    "at": [
+      11,
+      6
+    ],
+    "source": "casegearB",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_gear_1"
+  },
+  {
+    "at": [
+      10,
+      7
+    ],
+    "source": "casegearC",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_gear_2"
+  },
+  {
+    "at": [
+      11,
+      7
+    ],
+    "source": "casegearD",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_gear_3"
+  },
+  {
+    "at": [
+      14,
+      6
+    ],
+    "source": "casetrainA",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_train_0"
+  },
+  {
+    "at": [
+      15,
+      6
+    ],
+    "source": "casetrainB",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_train_1"
+  },
+  {
+    "at": [
+      14,
+      7
+    ],
+    "source": "casetrainC",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_train_2"
+  },
+  {
+    "at": [
+      15,
+      7
+    ],
+    "source": "casetrainD",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_train_3"
+  },
+  {
+    "at": [
+      18,
+      6
+    ],
+    "source": "caseboatA",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_boat_0"
+  },
+  {
+    "at": [
+      19,
+      6
+    ],
+    "source": "caseboatB",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_boat_1"
+  },
+  {
+    "at": [
+      18,
+      7
+    ],
+    "source": "caseboatC",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_boat_2"
+  },
+  {
+    "at": [
+      19,
+      7
+    ],
+    "source": "caseboatD",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_boat_3"
+  },
+  {
+    "at": [
+      28,
+      6
+    ],
+    "source": "mplsLatheLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheA_0"
+  },
+  {
+    "at": [
+      29,
+      6
+    ],
+    "source": "mplsLatheRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheA_1"
+  },
+  {
+    "at": [
+      28,
+      7
+    ],
+    "source": "workRailLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheA_2"
+  },
+  {
+    "at": [
+      29,
+      7
+    ],
+    "source": "workRailRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheA_3"
+  },
+  {
+    "at": [
+      30,
+      6
+    ],
+    "source": "mplsIron",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_rollsA_0"
+  },
+  {
+    "at": [
+      31,
+      6
+    ],
+    "source": "mplsRoll",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_rollsA_1"
+  },
+  {
+    "at": [
+      30,
+      7
+    ],
+    "source": "casegearC",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_rollsA_2"
+  },
+  {
+    "at": [
+      31,
+      7
+    ],
+    "source": "casegearD",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_rollsA_3"
+  },
+  {
+    "at": [
+      10,
+      10
+    ],
+    "source": "mplsLatheLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheB_0"
+  },
+  {
+    "at": [
+      11,
+      10
+    ],
+    "source": "mplsLatheRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheB_1"
+  },
+  {
+    "at": [
+      10,
+      11
+    ],
+    "source": "mplsIron",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheB_2"
+  },
+  {
+    "at": [
+      11,
+      11
+    ],
+    "source": "mplsIron",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_latheB_3"
+  },
+  {
+    "at": [
+      12,
+      10
+    ],
+    "source": "mplsLatheLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_runner_0"
+  },
+  {
+    "at": [
+      13,
+      10
+    ],
+    "source": "mplsLatheRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_runner_1"
+  },
+  {
+    "at": [
+      12,
+      11
+    ],
+    "source": "mplsIron",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_runner_2"
+  },
+  {
+    "at": [
+      13,
+      11
+    ],
+    "source": "mplsRoll",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_runner_3"
+  },
+  {
+    "at": [
+      26,
+      10
+    ],
+    "source": "mplsPressHead",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_press_0"
+  },
+  {
+    "at": [
+      27,
+      10
+    ],
+    "source": "mplsPressHead",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_press_1"
+  },
+  {
+    "at": [
+      26,
+      11
+    ],
+    "source": "mplsPressBed",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_press_2"
+  },
+  {
+    "at": [
+      27,
+      11
+    ],
+    "source": "mplsPressBed",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_press_3"
+  },
+  {
+    "at": [
+      4,
+      16
+    ],
+    "source": "mplsModelLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_mill_0"
+  },
+  {
+    "at": [
+      5,
+      16
+    ],
+    "source": "mplsModelRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_mill_1"
+  },
+  {
+    "at": [
+      4,
+      17
+    ],
+    "source": "workRailLeft",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_mill_2"
+  },
+  {
+    "at": [
+      5,
+      17
+    ],
+    "source": "workRailRight",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_mill_3"
+  },
+  {
+    "at": [
+      6,
+      16
+    ],
+    "source": "mplsPressHead",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_forge_0"
+  },
+  {
+    "at": [
+      7,
+      16
+    ],
+    "source": "mplsIron",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_forge_1"
+  },
+  {
+    "at": [
+      6,
+      17
+    ],
+    "source": "mplsPressBed",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_forge_2"
+  },
+  {
+    "at": [
+      7,
+      17
+    ],
+    "source": "mplsRoll",
+    "palette": "mplsFoundry",
+    "block": 2,
+    "finish": "foundry_craft_forge_3"
+  }
+]
