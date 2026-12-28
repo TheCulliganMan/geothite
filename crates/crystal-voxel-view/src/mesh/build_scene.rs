@@ -2722,6 +2722,9 @@ fn build_terrain_mesh_internal_with_background(
     if authored_enabled && let Some(images) = images {
         buoy_course::append_from_frame(&mut mesh,&original_cells,&geometry,images,&claimed_by_tree,Some(frame));
     }
+    if authored_enabled {
+        ely_rock_rim::append(&mut mesh,&original_cells,&shapes,&geometry,frame,&claimed_by_tree);
+    }
 
     if authored_enabled && let Some(images) = images {
         kanto_paving::finish_in_frame(&mut mesh, &original_cells, &source_shapes, &geometry,
