@@ -98,6 +98,9 @@ for s in specs:
   x=23*R*u*(1.10 if adult else .93);y=38+20*R*v+(t-.45)*14
   ventral=clamp((-v+.04)*2.0);bib=clamp((t-.45)*4)
   p=clamp(ventral*(.72+.28*bib))
+  if not adult:
+   # Original juvenile rusty breast rises visibly up to the throat.
+   p=max(p,clamp((t-.43)*5)*clamp((.48-v)*3.7))
   return (x,y,z),pigment(.02+.05*ventral,.02+.93*p,.94-.88*p)
  part(s,'streamlined feathered body','body',29,32,torso)
  def skull(t,a):
@@ -110,7 +113,10 @@ for s in specs:
   if not adult:
    # Smooth round cap and broad contiguous orange cheek; no erroneous
    # bird-horn silhouettes. Keep pale crown fleck in the original cap.
-   p=clamp((.46-v)*3.8)*clamp((t-.29)*5.5)*clamp((.98-t)*8)
+   # The packed original has a broad continuous orange ocular cheek
+   # and throat below a narrow blue cap. Wrap it over the frontal side
+   # of the actual skull so it still reads at a battle side camera.
+   p=clamp((t-.20)*6)*clamp((.60-v)*5)
    white=.24*clamp((v-.56)*3)*clamp((.8-t)*3)
    return (x,y,z),pigment(white,.96*p,.96*(1-p)*(1-white))
   return (x,y,z),pigment(.025+.025*p,.01+.94*p,.93-.89*p)
@@ -135,6 +141,10 @@ for s in specs:
    R=math.sin(PI*t)**.74;u=math.cos(a);v=math.sin(a)
    x=sign*(4+(31 if adult else 23)*t)+(12 if adult else 10)*R*u;y=31+(54 if adult else 39)*t+6*R*v;z=-12-(62 if adult else 47)*t
    interior=clamp((.68-abs(u))*5)*clamp((.95-t)*12)
+   if not adult:
+    # Blue sickle vanes with one narrow rust-colored internal streak,
+    # never broad pink horn-like faces.
+    interior=clamp((.28-abs(u))*10)*clamp((.86-t)*10)*clamp((t-.12)*7)
    return (x,y,z),pigment(.02,.91*interior,.94-.88*interior)
   part(s,'forked sickle tail feather','body',31,24,tail)
  for sign,arm,tip,foot in [(-1,'left','tip_left','foot_left'),(1,'right','tip_right','foot_right')]:
@@ -180,9 +190,9 @@ for s in specs:
     if not adult:
      # Short folded, overlapping actual vanes following the flank
      # rather than four edge-on parallel spikes.
-     x=sign*(sx+(ex-sx)*t+3.5*R*v)
+     x=sign*(sx+(ex-sx)*t+2.9*R*v)
      y=sy+(ey-sy)*t+8.2*R*u
-     z=3+ez*t+4*R*v
+     z=3+ez*t+3.0*R*v
      p=clamp((t-.22)*5)*clamp((.90-t)*10)*clamp((v+.6)*2)
     return (x,y,z),pigment(.03,(.92 if adult else .94)*p,.94-(.87 if adult else .90)*p)
    part(s,'layered sickle-shaped primary vane',tip,27,22,feather)
@@ -207,6 +217,7 @@ for s in specs:
  tube(s,'preview reinforced native beak','head',[(0,53,33),(0,53,43),(0,51,62 if adult else 55)],[8,7,.4],blue,rows=18,sides=14,export=False)
 (out/'bank-swallow-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'bank-swallow-family.blend'))
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8

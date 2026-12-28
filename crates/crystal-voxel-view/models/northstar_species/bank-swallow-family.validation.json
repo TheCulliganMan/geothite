@@ -1,21 +1,21 @@
 {
   "status": "PASS",
-  "mesh_sha256": "98fa9a3c0f77c016dd1476fbead8a24451a3c4e61cb3cc6a829a165921e8d002",
+  "mesh_sha256": "b2babab9407ee537733326586afc6c181e94d77c667612648739c057044ab365",
   "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
   "species": {
     "burrowbill": {
-      "components": 24,
-      "vertices": 11638,
-      "triangles": 23180,
+      "components": 20,
+      "vertices": 10294,
+      "triangles": 20508,
       "bounds_native": [
         [
-          -42.99107,
-          17.82293,
+          -38.68678,
+          14.36817,
           -59.0
         ],
         [
-          42.99107,
-          79.75418,
+          38.68678,
+          76.90139,
           39.0
         ]
       ],
