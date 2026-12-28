@@ -45,6 +45,35 @@ fn fen_shore_glyph(x: i32, y: i32) -> Option<u8> {
     })
 }
 
+// Seven mixed 2603 valley shore recipes. BUOY marks a solid bank in
+// this exact route, not an ice field or navigation marker. Glyph 0x14
+// remains the original animated river surface even inside these blocks.
+fn route3_bank_recipe(block: u16) -> Option<[u8;16]> {
+    Some(match block {
+        0x89 => [0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14],
+        0x8a => [0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b],
+        0x8b => [0x4c,0x4c,0x4c,0x4c, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14],
+        0x8c => [0x5c,0x4c,0x4c,0x4c, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14],
+        0x8d => [0x4c,0x4c,0x4c,0x5d, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b, 0x14,0x14,0x14,0x3b],
+        0x8e => [0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x14,0x14,0x14,0x14, 0x4c,0x4c,0x4c,0x4c],
+        0x8f => [0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x3d,0x14,0x14,0x14, 0x4c,0x4c,0x4c,0x4c],
+        _=>return None,
+    })
+}
+
+fn route3_bank_palette(glyph:u8,u:i32,v:i32)->Palette {
+    // Broad runs share the same frost depth; the lower wet rock sides
+    // remain exposed slate while the bank's top receives soft snow caps.
+    let drift=(u.div_euclid(7)*3+v.div_euclid(8)*5).rem_euclid(4);
+    if matches!(glyph,0x4c|0x5c|0x5d) && drift!=2 {
+        [[233,245,249],[184,205,215],[125,148,164],[64,84,102]]
+    } else if matches!(glyph,0x3b|0x3d) {
+        [[215,229,235],[168,190,202],[113,137,153],[59,80,99]]
+    } else {
+        [[223,237,244],[178,196,207],[122,145,160],[64,84,102]]
+    }
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -134,6 +163,23 @@ impl<'a> Native<'a> {
             // Palette only: original 2bpp contour, ice-hole eligibility,
             // Surf/Waterfall and all collision/encounters are unchanged.
             tile.palette = self.light.illuminate(FEN_GRANITE);
+            return true;
+        }
+        // Only the exact Route 3 valley's solid stone bank. The normal
+        // in-game shore artist deliberately skips BUOY so the river's
+        // outline and waterway remain authentic; tint only its stone ink.
+        if self.field.map.map_name=="MnR03C00R00"
+            && self.field.tileset.tileset_id=="mn_outdoor_headwaters_stairs"
+            && (self.field.map.attributes.width,self.field.map.attributes.height)==(24,24)
+            && self.field.block(x,y)==Some(block)
+            && self.field.cell(x,y)==Some("BUOY")
+            && matches!(glyph,0x3b|0x3d|0x4c|0x5c|0x5d)
+            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p|p&7==5)
+            && route3_bank_recipe(block).is_some_and(|recipe|
+                self.layout.get(usize::from(block)*16..usize::from(block)*16+16)==Some(recipe.as_slice())
+                    && recipe[(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize]==glyph)
+        {
+            tile.palette=self.light.illuminate(route3_bank_palette(glyph,u,v));
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
