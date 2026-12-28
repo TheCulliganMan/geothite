@@ -44,3 +44,19 @@ The historical 13a core/assets native Fair, city, Scraplow and Split Rock source
 ## Champion wall-only finish
 
 119 exact library tests (46 pack-backed and 73 source-only). Add `champion_recessed_sconces_own_only_exact_blocked_wall_and_preserve_axis` (assets, normal) and the actual `champion_ceremonial_court_native_review` (Bevy, ignored, `CRYSTAL_WINONA_TEST_PACK`, required `NORTHSTAR_CHAMPION_REVIEW_DIR` automatically created). The latter is a local declared four-wins checkpoint and exact straight walk-up, not a campaign playthrough. It renders Champion and the protected original Hall of Fame and checks actual original blocked alcoves as well as retained north gate and former pillar floor.
+
+## Held future Grand Marais harbor deck
+
+120 exact library tests (46 pack-backed and 74 source-only) **only if** held production source `848f526f` has been integrated. Add ordinary assets source unit `grand_marais_harbor_deck_owns_only_exact_native_footprints`. It asserts all 49 original blocks, all ten preserved stair/optic/telescope cells, 186 authored draw cells and wrong-preimage rejection. Prior native optical panel and northern lighthouse quest fixture entries remain unchanged. The frozen 4957f269 candidate deliberately excludes this later wave and should continue using its 119-test manifest.
+
+## Held future Cedar Portage checkpoint
+
+Add ordinary assets source unit `cedar_portage_checkpoint_preserves_exact_native_passage_and_exhibits` **only if** held source `abf83ccd` is integrated. It checks all 30 native metatiles, both exact opposed warp mat art pairs, six original title cells, the existing blocked canoe/locker/exhibit coordinates, complete native projection and changed-preimage rejection. This is one additional source test (120 total if used alone with frozen 4957f269; 121 if the independent held Grand Marais harbor deck is also integrated). No native pass claim or extra pack requirement.
+
+## Held future fifth-floor TM showroom
+
+Add ordinary assets unit `tm_showroom_uses_exact_native_counter_and_blocked_merchandise_ownership` **only if** held source `5d0bdb0b` is integrated. It checks exact 84 native metatiles, 134 authored cells limited to original blocked merchandise, established U-counter and flat runner regions, retained 20 prior fallback cells and projection rejection on wrong source. Independent addendum to frozen 4957f269 (120 tests if alone; 122 if both held Marais and Cedar source additions are also integrated). No extra pack dependency; native pass not yet claimed.
+
+## Consolidated held landmark candidate
+
+The three independent exact source tests are now combined in a 122-test manifest (46 pack-backed, 76 source-only) only after integrating the combined source. This is the same three source receipts, not a change to the frozen 4957f269 test count.

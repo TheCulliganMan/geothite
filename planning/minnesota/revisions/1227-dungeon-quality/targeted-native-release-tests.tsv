@@ -118,3 +118,6 @@
 "crystal-voxel-view"	"normal"	""	""	"art"	"north_pool_native_claims_and_render_keep_dry_support_and_real_wet_plane"
 "crystal-assets"	"normal"	""	""	"art"	"champion_recessed_sconces_own_only_exact_blocked_wall_and_preserve_axis"
 "crystal-bevy"	"ignored"	"CRYSTAL_WINONA_TEST_PACK"	"NORTHSTAR_CHAMPION_REVIEW_DIR"	"art"	"champion_ceremonial_court_native_review"
+"crystal-assets"	"normal"	""	""	"art"	"grand_marais_harbor_deck_owns_only_exact_native_footprints"
+"crystal-assets"	"normal"	""	""	"art"	"cedar_portage_checkpoint_preserves_exact_native_passage_and_exhibits"
+"crystal-assets"	"normal"	""	""	"art"	"tm_showroom_uses_exact_native_counter_and_blocked_merchandise_ownership"
