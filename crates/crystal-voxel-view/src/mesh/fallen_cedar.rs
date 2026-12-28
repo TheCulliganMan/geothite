@@ -77,7 +77,38 @@ mod tests {
             for i in 0..w*h{let expected=i/w>=h-4;assert_eq!(bc[i],expected);assert_eq!(b.authored_cells[i],expected.then_some(LABEL));n+=usize::from(expected);}
             assert_eq!(a.footing_heights,b.footing_heights);assert!(b.footing_heights.iter().all(|v|*v==0.));
             assert!(a.solid.positions.len()>1000&&b.solid.positions.len()>a.solid.positions.len());
-            assert!(b.solid.colors.contains(&art::SNOW));
+            // Production inserts the unchanged footing first and the clear
+            // timber/endgrain/branches as an identical prefix. Every snow
+            // face uses deliberately modulated SNOW (.87..=.998); no face
+            // is the unshaded constant. Verify the *entire* elevated
+            // seasonal suffix rather than an impossible flat-color match.
+            let clear_vertices=a.solid.positions.len();
+            let ground_vertices=w*4*4;
+            assert_eq!(a.solid.positions,b.solid.positions[..clear_vertices]);
+            assert_eq!(a.solid.colors[ground_vertices..],b.solid.colors[ground_vertices..clear_vertices]);
+            assert!(a.solid.colors[ground_vertices..].iter().all(|c|c[0]<0.91 || c[2]<0.70),
+                "clear timber cannot own icy powder");
+            let clear_faces=art::faces(w as f32,false);
+            let winter_faces=art::faces(w as f32,true);
+            assert_eq!(clear_faces,winter_faces[..clear_faces.len()]);
+            let (west,_,north,_)=g.bounds(0,h-4);
+            let mut expected_pos=Vec::new();
+            let mut expected_color=Vec::new();
+            for &(quad,color) in &winter_faces[clear_faces.len()..] {
+                let p=quad.map(|[x,y,z]|Vec3::new(west+x*g.tile_width,y*g.tile_height,north+z*g.tile_height));
+                let normal=(p[1]-p[0]).cross(p[2]-p[0]).normalize_or_zero();
+                if normal.length_squared()<=0.5 {continue;}
+                let ratio=color[0]/art::SNOW[0];
+                assert!((0.869..=0.999).contains(&ratio));
+                assert!(color[..3].iter().zip(art::SNOW).all(|(&a,b)|(a-b*ratio).abs()<0.00001));
+                assert_eq!(color[3],1.);
+                assert!(p.iter().all(|v|v.y>0.8));
+                expected_pos.extend(p.map(|v|v.to_array()));
+                expected_color.extend([color;4]);
+            }
+            assert!(expected_pos.len()>120);
+            assert_eq!(b.solid.positions[clear_vertices..],expected_pos);
+            assert_eq!(b.solid.colors[clear_vertices..],expected_color);
             f.tiles[(h-1)*w+1].source.tile_index^=1;
             let (c,cc)=build(&f);assert!(cc.iter().all(|v|!*v)&&c.solid.positions.is_empty());
         }
