@@ -308,7 +308,7 @@ export function storyRoute(world, spatial, practice) {
     ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE'], ['ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
   if (cinematic) scene(3,'ellis-reunion','Return to Minneapolis and reunite Ellis and Jo',
     'MnMinneapolis','MnN2SouthMetroEntry','N2_ELLIS_REUNION',['ICE_CAPTIVE_RESCUED','N2_JO_MET'],
-    {via:['MnN2SouthMetroRescued','MnN2SouthReunite']});
+    {via:['MnN2SouthMetroRescued','MnN2SouthReunite','MnN2SouthReuniteActed']});
   badge(3, 'Minneapolis');
   if(cinematic) scene(4,'mina-tip','A runner directs you to Mina at Union Depot','MnStPaul',
     'MnN2SouthStPaulEntry','N2_MINA_MET',['ICE_CAPTIVE_RESCUED','DISPATCH_NOTE','N2_JO_MET'],
@@ -520,7 +520,7 @@ export function storyRoute(world, spatial, practice) {
   stage(8, 'radio-bell', 'Defeat Bell at the transmitter', tower, 'MN_RADIO_BELL',
     'RADIO_ICE_BELL', ['RADIO_ICE_FEED','RADIO_ICE_TRAIN']);
   stage(8, 'radio-clear', 'Broadcast the all clear at the microphone', tower, 'MnRadioMic',
-    'RADIO_ICE_CLEAR', ['RADIO_ICE_BELL', 'RADIO_ICE_FEED']);
+    'RADIO_ICE_CLEAR', ['RADIO_ICE_BELL', 'RADIO_ICE_FEED'], cinematic ? {via:['MnN2LateRadioMicAct','MnN2LateRadioMicFallback']} : {});
   flight('north', 'Ask the pilot outside Union Depot to fly back to Grand Marais', 'MnStPaul',
     'MN_ST_PAUL_DEPOT_PASSENGER', 'MnRadioFlightNorth');
 
@@ -543,7 +543,7 @@ export function storyRoute(world, spatial, practice) {
   if(cinematic) {
     scene(8,'cedar-latch','Ivy calls for help and the assistant reveals the hidden stair',shelter,
       'MnShelterBoatOnAir',['BASIN_LATCH','ARC_LINK_SENT'],['SURVEY_CHIEF_DEFEATED',clear],
-      {via:['MnN2LateCedarLegacyDispatch0','MnShelterBoat','MN_BOUNDARY_SURVEY_RECEIVER']});
+      {via:['MnN2LateCedarLegacyDispatch0','MnShelterBoat','MN_BOUNDARY_SURVEY_RECEIVER','MnN2LateCedarAssistantReveal','MnN2LateCedarRevealFallback']});
     stage(8,'link','Use the old paddle-rack action if a previous save still needs it',shelter,
       'MnCedarPaddles','ARC_LINK_SENT',['BASIN_LATCH',clear],
       {category:'alternate',legacy:clearance,via:['MnCedarLatch','MnCedarSlide']});
@@ -619,7 +619,7 @@ export function storyRoute(world, spatial, practice) {
   badge(8, 'Duluth');
 
   if(cinematic) late(9,'ely-arrival','The Ely ranger directs you to League registration','MnEly','ElyArrival',
-    'N2_ELY_ARRIVAL_SEEN',['SURVEY_RESTORED','GYM_8_DEFEATED']);
+    'N2_ELY_ARRIVAL_SEEN',['SURVEY_RESTORED','GYM_8_DEFEATED'],{via:['MnN2LateElyArrivalFallback','MnN2LateEinoArrival']});
   stage(9, 'league', 'Register in Ely', 'MnLeagueLobby', 'MnElyRegister',
     'LEAGUE_RUN_ACTIVE', [...badgeFlags, 'SURVEY_RESTORED']);
   for (const [run, suffix] of ['Room1', 'Room2', 'Room3', 'Room4', 'Champion'].entries()) {
