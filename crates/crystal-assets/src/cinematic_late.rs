@@ -1797,7 +1797,7 @@ impl GameDataSet {
                 vec![
                     "WORKER: B3 TWIN CREEKS. Both floats must rise to open the middle bridge.",
                     "Turn the brass wheel on the WEST bank and operate the fish ladder on the EAST bank, either order.",
-                    "Then challenge VALE on the middle bridge. Restore the REED BED first and the LAKE gate second. Return to B1 and stop RUSK.",
+                    "Challenge VALE on the middle bridge. Beyond him, restore the west REED BED first. Then use the LAKE gate on the east bank.",
                 ],
             ),
             (
@@ -1861,7 +1861,7 @@ impl GameDataSet {
                         room,
                         "MnBasinKeeperAfterText",
                         &[
-                            "VALE: Fine! Both gates are open. Restore the reed bed first, then the lake gate just north. Return to B1 and confront RUSK at the motor hall.",
+                            "VALE: Fine! Both gates are open. Go north through the marsh. Use the REEDS gate on the west bank first. It will lift the east walkway to LAKE.",
                         ],
                     ),
                     _ => {}

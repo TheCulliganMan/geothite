@@ -1481,6 +1481,39 @@ fn boundary_works_legacy_cleared_depot_can_begin_and_continue() -> Result<()> {
 }
 
 #[test]
+#[ignore = "isolated actual B3 arrival and physical lock checkpoint"]
+fn boundary_crossing_mandatory_cue_names_west_reeds_before_east_lake() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let flags = [CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH,
+        ISOLATED, POWER, DRAINED, PONTOON, EVAC, "EVENT_MN_N2_LANDING_SEEN"];
+    let room = &r.data().maps[CROSSING];
+    assert!(room.events.bg_events.iter().any(|e| (e.x,e.y)==(41,9) && e.script=="MnBasinReedbed"));
+    assert!(room.events.bg_events.iter().any(|e| (e.x,e.y)==(57,11) && e.script=="MnBasinLake"));
+    let after = room.scripts["MnBasinKeeperAfterText"].as_array().unwrap().iter()
+        .filter_map(|row|row["args"][0].as_str())
+        .map(|row|row.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(after.contains("REEDS gate on the west bank first") && after.contains("east walkway to LAKE"));
+    let mut c = checkpoint(&root, &r, LANDING, (43,4), &flags)?;
+    travel(&mut c, Up, CROSSING, (49,76));
+    super::winona::cinematic_read(&mut c,"MnN2LateCrossingText",&[
+        "VALE", "middle bridge", "west REED BED first", "LAKE gate on the east bank"]);
+    assert!(event(&c,"EVENT_MN_N2_CROSSING_SEEN"));
+    for flag in [WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, RESTORED] { assert!(!event(&c,flag)); }
+    assert!(path(&mut c,&r,(49,41)).is_none());
+    // An already-earned keeper victory still does not open the east control
+    // prematurely: the real REEDS control is the only way to lift that walk.
+    let earned = flags.into_iter().chain([WEST,EAST,KEEPER,"EVENT_MN_N2_CROSSING_SEEN"]).collect::<Vec<_>>();
+    let mut c = checkpoint(&root,&r,CROSSING,(41,10),&earned)?;
+    assert!(path(&mut c,&r,(57,12)).is_none());
+    talk(&mut c,Up);
+    choice(&mut c,true);
+    super::winona::cinematic_read(&mut c,"MnBasinReedbedDoneText",&["east walkway", "LAKE", "east bank"]);
+    assert!(event(&c,REEDBED) && !event(&c,LAKE) && !event(&c,FOREMAN));
+    assert!(path(&mut c,&r,(57,12)).is_some());
+    Ok(())
+}
+
+#[test]
 #[ignore = "isolated solved/unsolved Boundary Works checkpoint"]
 fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<()> {
     let (root, r, _) = interior_life::load();
