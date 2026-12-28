@@ -157,7 +157,51 @@ fn raised_label(k: &mut Kit<'_>, text: &str) {
         }
     }
 }
+// Northstar's widened PC2F native art has separate NETWORK DESK and PC
+// plates above their actual service positions, with brass wall ribs between
+// the dark blue inset panels. Do not stretch one tiny heading across both.
+fn lobby_plate(k:&mut Kit<'_>, [x0,x1]:[f32;2], text:&str, color:Paint) {
+    k.block([x0,x1,23.15,30.45,12.9,15.74],DARK);
+    k.block([x0,x1,30.15,30.47,15.74,15.97],color);
+    k.block([x0,x1,23.15,23.45,15.74,15.97],color);
+    for x in [x0,x1-0.05] {k.block([x,x+0.05,23.45,30.15,15.75,15.97],color);}
+    let slots=(text.len()*4-1) as f32;
+    let step=(1.20*k.scale[1]/k.scale[0]).min((x1-x0-0.38)/slots);
+    let left=(x0+x1-slots*step)*0.5;
+    for (i,c) in text.bytes().enumerate(){for (row,bits) in glyph(c).into_iter().enumerate(){for j in 0..3 {
+        if bits&(4>>j)!=0 {let x=left+(4*i+j) as f32*step;let y=29.75-(row+1) as f32*1.20;k.block([x,x+step,y,y+1.20,15.86,16.0],CREAM);}
+    }}}
+}
+fn lobby_rear(k:&mut Kit<'_>) {
+    let p=&plans()[k.plot.plan];debug_assert_eq!(p.map,"Pokecenter2F");
+    debug_assert!((0..2).all(|z|(16..26).all(|x|p.cell(x,z)==Some((0,b'a')))));
+    k.block([0.,16.,0.,1.25,12.55,16.],DARK);
+    k.block([0.,16.,1.25,23.2,13.05,15.6],CASE);
+    k.block([0.,16.,30.5,31.0,12.55,16.],STEEL);
+    k.block([0.,16.,31.0,31.27,12.4,16.],BRASS);
+    // Native 2D blue recessed wall sections and the two gold support ribs.
+    for (a,b) in [(0.20,1.55),(3.22,4.7),(4.9,6.35),(6.55,8.0),(8.2,9.65),(9.85,11.12),(12.85,14.1),(14.3,15.82)] {
+        k.block([a,b,5.0,22.55,15.62,15.82],DARK);
+        k.block([a+0.085,b-0.085,5.4,22.12,15.83,15.92],STEEL);
+        k.block([a+0.15,b-0.15,5.8,21.72,15.93,15.97],CASE);
+        k.block([a+0.25,b-0.25,18.75,19.12,15.98,16.0],[0.29,0.49,0.63]);
+    }
+    for (a,b) in [(1.65,3.10),(11.23,12.71)] {
+        k.block([a,b,1.3,23.15,12.75,15.80],CASE);
+        k.block([a,b,18.0,22.6,15.81,15.92],BRASS);
+        for i in 0..5 {let x=a+0.11+i as f32*(b-a-0.22)/5.;k.block([x,x+0.09,18.2,22.4,15.93,16.0],CREAM);}
+        k.block([a-0.08,b+0.08,17.4,18.0,15.82,16.0],BRASS);
+    }
+    k.block([0.,16.,4.45,4.8,15.60,16.],BRASS);
+    lobby_plate(k,[0.11,7.88],"NETWORK DESK",[0.15,0.58,0.49]);
+    lobby_plate(k,[8.10,12.71],"PC",[0.36,0.65,0.86]);
+    // Remaining right header is the original dark blue/gold wall trim,
+    // unlabelled rather than a duplicate or made-up destination.
+    k.block([12.85,15.90,23.15,30.45,13.05,15.7],CASE);
+    k.block([12.85,15.90,30.0,30.3,15.72,16.],BRASS);
+}
 fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
+    if plans()[k.plot.plan].style == "link-lobby" { lobby_rear(k); return; }
     k.block([0., 16., 0., 1.2, 12.5, 16.], DARK);
     k.block([0., 16., 1.2, 23., 13., 15.6], CASE);
     k.block([0., 16., 23., 24.5, 12.6, 16.], STEEL);
@@ -290,6 +334,29 @@ fn ticket_console(k: &mut Kit<'_>) {
     k.block([4.15,10.7,3.4,3.82,14.67,15.04],DARK);
     k.block([11.6,12.8,3.1,4.1,14.65,15.15],RED);
 }
+// The source far-right desk is two different small fixtures: a rooted
+// ivory planter at x24 and a red/cream bell counter at x25. Keep the actual
+// PC next door independently owned by its native computer renderer.
+fn lobby_bell_counter(k:&mut Kit<'_>) {
+    let p=&plans()[k.plot.plan];debug_assert_eq!(p.map,"Pokecenter2F");
+    debug_assert!((24..26).all(|x|p.cell(x,2)==Some((5,b'g'))));
+    let leaf=[0.16,0.39,0.21];let young=[0.42,0.66,0.28];
+    k.ring([3.75,8.2],&[(1.6,0.15,DARK),(2.1,0.30,CREAM),(2.4,3.4,CREAM),(2.52,3.68,STEEL),(2.06,3.91,CREAM),(1.83,3.98,[0.24,0.21,0.11]),(0.,3.98,[0.24,0.21,0.11])]);
+    for (a,h) in [(0.1_f32,8.6),(1.35,7.5),(2.65,9.2),(3.85,7.8),(5.0,8.7)] {
+        let (u,v)=(a.cos(),a.sin());let mid=[3.75+u*1.2,6.35,8.2+v*2.0];let top=[3.75+u*2.2,h,8.2+v*3.2];let root=[3.75,3.9,8.2];
+        let l=[mid[0]-v*0.62,mid[1],mid[2]+u*0.62];let r=[mid[0]+v*0.62,mid[1],mid[2]-u*0.62];
+        k.face([root,l,top,mid],leaf);k.face([root,mid,top,r],young);
+        k.face([mid,top,l,root],leaf);k.face([r,top,mid,root],young);
+    }
+    k.block([8.1,15.85,0.08,0.85,0.75,15.25],DARK);
+    k.block([8.3,15.65,0.85,7.0,0.95,14.95],RED);
+    k.block([8.05,15.9,7.0,7.75,0.65,15.35],CREAM);
+    k.block([8.55,15.4,1.6,6.55,14.96,15.08],DARK);
+    k.block([8.75,15.2,1.9,6.25,15.09,15.25],RED);
+    k.block([8.9,15.05,5.85,6.12,15.26,15.42],BRASS);
+    // Small metallic service bell, mounted on the native cream counter.
+    k.ring([12.,7.45],&[(2.10,7.75,DARK),(2.28,7.95,BRASS),(2.08,8.20,BRASS),(1.65,8.68,[0.83,0.64,0.28]),(1.25,9.40,BRASS),(0.65,9.66,[0.84,0.63,0.27]),(0.22,10.05,DARK),(0.42,10.30,BRASS),(0.,10.32,CREAM)]);
+}
 fn visitor_seats(k: &mut Kit<'_>) {
     for x in [1.0,8.3] {
         k.block([x,x+6.6,0.1,0.6,2.0,13.9],DARK);
@@ -417,6 +484,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'c' => cabinet(&mut k, &pp, 11.),
             b'd' => ticket_console(&mut k),
             b'g' if region == [18, 2, 4, 1] => signature::service(&mut k, true),
+            b'g' if p.style=="link-lobby" && region==[24,2,2,1] => lobby_bell_counter(&mut k),
             b'g' => cabinet(&mut k, &pp, 8.4),
             b'h' if p.style == "link-lobby" => lobby_furnishing(&mut k,&pp,region),
             b'h' => cabinet(&mut k, &pp, 6.7),
@@ -447,6 +515,21 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lobby_two_native_service_plates_and_bell_counter_are_distinct() {
+        let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();let p=&plans()[plan];
+        assert!((0..2).all(|z|(16..26).all(|x|p.cell(x,z)==Some((0,b'a')))));
+        assert!((24..26).all(|x|p.cell(x,2)==Some((5,b'g'))));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for (x,z,role) in [(16,0,b'a'),(24,2,b'g')] {
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role,plan},p:finish("link-lobby"),origin:[0.,0.],scale:[1.,1.,1.]};
+            if role==b'a' {lobby_rear(&mut k);}else{lobby_bell_counter(&mut k);}
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=32.).contains(&p[1])));
+            if role==b'a' {for (a,b) in [(0.0,8.0),(8.0,12.8)] {assert!(mesh.solid.positions.iter().any(|p|p[0]>a&&p[0]<b&&p[1]>25.0&&p[2]>15.8));}}
+            else {assert!(mesh.solid.positions.iter().any(|p|p[0]<7.0&&p[1]>8.0));assert!(mesh.solid.positions.iter().any(|p|p[0]>9.0&&p[1]>10.0));}
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+    }
     #[test]
     fn battle_spectator_chairs_remain_on_exact_native_south_row() {
         let plan=plans().iter().position(|p|p.map=="Colosseum").unwrap();
