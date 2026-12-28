@@ -42,7 +42,24 @@ const ST_CLOUD:[u32;18]=[
 0x6fff,0xc3efff,0xc3ee03,0xc0c803,0xc0e803,0xc0c003,0x800003,0x800000,
 0x0,0x0,0x0,0xff,0x703,0xe305,0x3,0x380007,0x38c00b,0x3fefff,
 ];
+// Exact c782 hosted Rochester $05 modern all-WALL forest. The eighty
+// previously authenticated western evergreen halves remain owned by the
+// shared windbreak selector; only the surviving ordinary stock halves use
+// the already-painted classic Civic front crown, identical to Winona.
+#[rustfmt::skip]
+const ROCHESTER:[u32;16]=[
+0xfffff,0xff903,0xe0003,0x80001,0x80003,0xc0001,0xc0003,0xc0003,
+0xc0003,0x00000,0x80067,0xc0067,0x80067,0x80007,0x8000f,0xfffff,
+];
 pub fn half_at(map:&str,x:i32,y:i32)->Option<(u16,CivicTree)> {
+    if map=="MnRochester" {
+        if x<0||y<0||x%2!=0||y%4!=0{return None;}
+        let (bx,by)=(x/4,y/4);
+        if bx>=20||by>=16||ROCHESTER[by as usize]&(1<<bx)==0
+            ||super::native_windbreak(map,[x,y]).is_some(){return None;}
+        return Some((5,civic_tree(hash(x/2+salt(map),y/2+1-salt(map))as usize)));
+    }
+
     if map=="MnStCloud" {
         if x.rem_euclid(2)!=0||y.rem_euclid(4)!=0{return None;}
         let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
@@ -59,6 +76,21 @@ pub fn half_at(map:&str,x:i32,y:i32)->Option<(u16,CivicTree)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn rochester_native_remaining_civic_crowns_do_not_replace_west_evergreen_screen(){
+        let mut count=[0;7];let mut excluded=0;
+        for y in 0..16 {for x in 0..20 {for side in [0,2] {
+            let p=[x*4+side,y*4];let native=ROCHESTER[y as usize]&(1<<x)!=0;
+            let west=super::super::native_windbreak("MnRochester",p).is_some();
+            let found=half_at("MnRochester",p[0],p[1]);
+            assert_eq!(found.is_some(),native&&!west);
+            if west {assert!(native);excluded+=1;}
+            if let Some((raw,t))=found {assert_eq!(raw,5);assert_eq!(t,civic_tree(hash(p[0]/2+salt("MnRochester"),p[1]/2+1-salt("MnRochester"))as usize));count[t as usize]+=1;}
+            assert!(half_at("MnRochester",p[0]+1,p[1]).is_none());
+        }}}
+        assert_eq!(excluded,80);assert_eq!(count.iter().sum::<usize>(),130);
+        assert!(count[..6].iter().all(|n|*n>0),"{count:?}");
+        assert!(half_at("MnRochester",80,60).is_none());assert!(half_at("MnRochester",20,64).is_none());
+    }
     #[test]fn st_cloud_actual_modern_stock_keeps_the_exact_existing_civic_front_tree(){
         let mut counts=[0;7];
         for y in 0..18{for x in 0..24{for side in [0,2]{
