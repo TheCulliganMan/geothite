@@ -120,6 +120,16 @@ mod tests {
     }
 
     #[test]
+    fn champion_floor_uses_only_the_authored_axial_court() {
+        let mut stamps=Vec::new();
+        draw("MnLeagueChampion",&mut |p|stamps.push((p.x,p.y)));
+        assert!(stamps.is_empty(),"retired narrow-room stamp covered the left edge: {stamps:?}");
+        let mut outside=Vec::new();
+        draw("MnWinonaStation",&mut |p|outside.push((p.x,p.y)));
+        assert!(outside.contains(&(9,14))&&outside.contains(&(12,14)));
+    }
+
+    #[test]
     fn gym_floor_art_is_owned_by_the_pack() {
         for city in [
             "Rochester",
