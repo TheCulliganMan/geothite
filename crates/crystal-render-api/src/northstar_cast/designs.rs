@@ -607,27 +607,27 @@ pub const CAST: &[Design] = &[
         false,
         [1.38, 1.03],
         [
-            0xffbc8b, 0x68392d, 0x335ecb, 0x234b9a, 0xade2ff, 0xefc944, 0x203968,
+            0xffbc8b, 0x68392d, 0x37526e, 0x26364c, 0xa4c5d5, 0x8ee3f2, 0x1d293b,
         ],
-        (Hair::Crop, Hat::Visor, Cut::Jacket, Mark::Mittens),
+        (Hair::Crop, Hat::Knit, Cut::Jacket, Mark::Mittens),
     ),
     look(
         "mn_portrait_ice_operative",
         true,
         [1.40, 0.99],
         [
-            0xbc714b, 0x232235, 0x263564, 0x202d4b, 0x648fda, 0x89dbfe, 0x21305c,
+            0xbc714b, 0x232235, 0x273d55, 0x202a3a, 0x9bbbc8, 0x89dbfe, 0x1b2536,
         ],
-        (Hair::Bob, Hat::Visor, Cut::Police, Mark::Radio),
+        (Hair::Bob, Hat::Hood, Cut::Jacket, Mark::Radio),
     ),
     look(
         "mn_portrait_ice_enforcer",
         false,
         [1.53, 1.17],
         [
-            0xd1927a, 0x41485c, 0x3f536c, 0x243346, 0x667b92, 0x8ed0e2, 0x242938,
+            0xf7ce9c, 0x252523, 0x4a5a20, 0x202018, 0x323d16, 0xf7ce9c, 0x171918,
         ],
-        (Hair::Fringe, Hat::None, Cut::Peacoat, Mark::Cuffs),
+        (Hair::Crop, Hat::None, Cut::Peacoat, Mark::Cuffs),
     ),
     // Residents
     look(

@@ -186,6 +186,30 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn ice_uniforms_share_the_field_palette_and_skin_the_frost_crest_to_the_coat() {
+        use super::surface::{CHEST, SHOULDERS, pigment};
+        for source in [
+            "mn_portrait_ice_agent", "mn_portrait_ice_operative", "mn_portrait_ice_enforcer",
+            "mn_ice_dax", "mn_ice_tova", "mn_ice_bell",
+        ] {
+            let d = crystal_render_api::northstar_cast::find(source).unwrap();
+            let model = Model::find(source).unwrap();
+            assert_eq!((d.skin, d.top, d.bottom, d.hair_color), (model.design().skin,
+                model.design().top, model.design().bottom, model.design().hair_color));
+            let f = model.figure();
+            let icy = pigment(0x8edbed);
+            let mut front = false;
+            let mut back = false;
+            for ((p, c), j) in f.positions.iter().zip(&f.colors).zip(&f.joints) {
+                if *c == icy && matches!(j[0], CHEST | SHOULDERS) {
+                    front |= p[2] > 0.15;
+                    back |= p[2] < -0.15;
+                }
+            }
+            assert!(front && back, "{source}: missing front or back skin-bound crystal");
+        }
+    }
+    #[test]
     fn voss_native_revised_olive_coat_preserves_the_existing_body_and_skin() {
         let model=Model::find("mn_portrait_ice_enforcer").unwrap();
         let old=CAST.iter().find(|d|d.source==model.source()).unwrap();

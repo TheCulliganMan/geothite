@@ -17,6 +17,15 @@ const REVISIONS: &[Revision] = include!(concat!(env!("OUT_DIR"), "/trainer_portr
 // and transparent ink on clothing. Match the decoded RGBA, including
 // alpha, so an author's own corrections always take priority.
 fn original_color(id: &str, hash: &sha2::digest::Output<Sha256>) -> bool {
+    let previous_ice = match id {
+        "mn_portrait_ice_agent" => Some("e68bf90d5906bb61cb96d23f5afb49796e675056c983a6e2c9958145b0a36e22"),
+        "mn_portrait_ice_operative" => Some("cbdb51aba71dfde36a193e022d5e735f897f5ec0940204077cbad7cbc8bf6204"),
+        "mn_portrait_ice_enforcer" => Some("85ec58aac29cab1e650ed8caece906fb0f085d095e796a9b71160269c5220db2"),
+        _ => None,
+    };
+    if previous_ice.is_some_and(|expected| format!("{hash:x}") == expected) {
+        return true;
+    }
     let expected = match id {
         "mn_elite_fern" => "c0439c9d8c7e552d787e595f7e98e31394d6230b7be847e5b80ec698d0abbd62",
         "mn_elite_halden" => "994e10c86d206e04d757e11feae4bec73ed2cde267c2859c2b4183b484cb999b",
@@ -101,6 +110,35 @@ fn original_color(id: &str, hash: &sha2::digest::Output<Sha256>) -> bool {
     format!("{hash:x}") == expected
 }
 
+// The radio crew was created later, with its own three native four-ink
+// portraits. Match each exact old transparent or indexed native source so
+// the colour redesign never overwrites a custom portrait or mask.
+fn ice_crew_color(id: &str, rgba: &mut [u8], palette: Option<&[[u8; 3]; 4]>) -> Option<bool> {
+    let (color, indexed, art): (_, _, &[u8]) = match id {
+        "mn_ice_dax" => ("c0d2dc5846a4f99ff4d0c02532eac9e9b5dcdefa4f02aaa9bf3251d1ddb70e71",
+            "53f681202a92db8818283e9465a58b1ec3a25d4d25387197931b7dbff270607f",
+            include_bytes!("ice_broadcast/crew/redesign/dax.json")),
+        "mn_ice_tova" => ("c517f1d8bba31ba813a89645e411408c7a44b484ffe6e92478952e4c5366d24d",
+            "1c4643bdc898a62f4f8ed134a7b345b42e15d2d001d97220ad640e8b7666cec8",
+            include_bytes!("ice_broadcast/crew/redesign/tova.json")),
+        "mn_ice_bell" => ("abdc029d958b581831df315f61baa2d6186df0f2d3e8cadbdc71375a103cb007",
+            "f31be5ec66961e8568cd59a5c76ceb49295841b39b2381fd89755335b6b8b807",
+            include_bytes!("ice_broadcast/crew/redesign/bell.json")),
+        _ => return None,
+    };
+    let matched = if let Some(palette) = palette {
+        let hash = Sha256::new().chain_update(palette.as_flattened()).chain_update(&rgba[..]).finalize();
+        format!("{hash:x}") == indexed
+    } else {
+        let hash = Sha256::digest(&*rgba);
+        format!("{hash:x}") == color
+    };
+    if matched {
+        let pixels = cast_pixels::portrait(id, art).expect("validated Team ICE colour portrait");
+        rgba.copy_from_slice(pixels.as_flattened());
+    }
+    Some(matched)
+}
 /// Refresh an original 56×56 Minnesota trainer portrait in place.
 ///
 /// Pass the filename stem, the decoded RGBA image and the expanded palette
@@ -113,6 +151,9 @@ fn original_color(id: &str, hash: &sha2::digest::Output<Sha256>) -> bool {
 pub fn refresh(stem: &str, rgba: &mut [u8], palette: Option<&[[u8; 3]; 4]>) -> bool {
     if rgba.len() != 56 * 56 * 4 {
         return false;
+    }
+    if let Some(matched) = ice_crew_color(stem, rgba, palette) {
+        return matched;
     }
     let id = match stem {
         "mn_city_cyclist_f" => "mn_portrait_city_cyclist_f",
@@ -153,6 +194,28 @@ mod tests {
     use super::{REVISIONS, original_color, refresh};
     use crate::{cast_pixels, minnesota_native_npc, minnesota_pokemon_pixel_art};
 
+    #[test]
+    fn ice_radio_crew_refreshes_exact_predecessors_but_not_custom_masks() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ice_broadcast/crew");
+        for name in ["dax", "tova", "bell"] {
+            let id = format!("mn_ice_{name}");
+            let old = root.join(format!("{name}.json"));
+            let current = root.join(format!("redesign/{name}.json"));
+            let expected = cast_pixels::portrait(&id, &fs::read(current)?)?.into_flattened();
+            let source = fs::read_to_string(&old)?;
+            let files = minnesota_native_npc::compile_with_alpha(&source)?;
+            let key = format!("gfx/trainers/{id}.color.png");
+            let mut rgba = image::load_from_memory(&files[&key])?.into_rgba8().into_raw();
+            let mut custom = rgba.clone();
+            custom[3] = 255;
+            assert!(!refresh(&id, &mut custom, None), "{id} custom mask replaced");
+            assert!(refresh(&id, &mut rgba, None), "{id} known transparent source");
+            assert_eq!(rgba, expected);
+            assert!(!refresh(&id, &mut rgba, None), "{id} already current");
+            check_revision(&old, &id, &expected)?;
+        }
+        Ok(())
+    }
     #[test]
     fn costume_whites_and_enclosed_spaces_have_distinct_alpha() -> Result<()> {
         for (name, x, y, alpha) in [

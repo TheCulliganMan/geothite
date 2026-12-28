@@ -130,7 +130,7 @@ impl Design {
         let mut canvas = Canvas([[b'.'; 16]; 16]);
         if self.source == bug_catcher::ID {
             bug_catcher::draw(&mut canvas, facing, stride);
-        } else {
+        } else if !super::ice_uniform::draw(&mut canvas, self, facing, stride) {
             outfits::draw(&mut canvas, self, facing, stride);
             heads::draw(&mut canvas, self, facing);
             if self.source.starts_with("mn_duty_") {
