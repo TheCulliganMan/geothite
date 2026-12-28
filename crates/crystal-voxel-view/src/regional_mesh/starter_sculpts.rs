@@ -1331,7 +1331,7 @@ mod tests {
             assert!(max-min>40., "broad wedge forelimb");
         }
         let torso=adult.iter().find(|p|p.name=="continuous low badger body and dorsal force bands").unwrap();
-        assert!(torso.pigments.iter().filter(|w|w[1]>.7).count()>350);
+        assert!(torso.pigments.iter().filter(|w|w[1]>0.7).count()>350);
         let ridge_height=adult.iter().filter(|p|p.name=="curved raised shoulder force ridge")
             .map(|p|max_y(p)).fold(f32::NEG_INFINITY,f32::max);
         assert!(ridge_height-max_y(torso)<1., "natural surface-following fur ridges, not tall fins");
