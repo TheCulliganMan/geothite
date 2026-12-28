@@ -92,10 +92,10 @@ pub(super) fn append_lake_triangle(
     out.indices.extend([idx,idx+1,idx+2]);
 }
 
-// A lake edge is not a perfectly straight blue rectangle in winter. Use only
-// known dry neighbours, never the streaming boundary or a fishing hole. The
-// frost reaches inward less than one visual cell; collision, ice support and
-// the authored fishing square are identical. Only edge faces subdivide.
+// A seasonal ice edge has a frosted fracture lip against either real bank
+// or the remaining flowing channel. Never invent a neighbour at a streaming
+// boundary or treat an authored fishing hole as a river. The frost reaches
+// inward less than one visual cell; ice support and collision stay exact.
 fn lake_shore_distance(p: Vec3, g: &GridGeometry, cells: &[&VisualTile]) -> f32 {
     let q = Vec2::new(
         (p.x - g.origin_x) / g.tile_width,
@@ -113,7 +113,11 @@ fn lake_shore_distance(p: Vec3, g: &GridGeometry, cells: &[&VisualTile]) -> f32 
             if matches!(
                 t.source.tileset_id.as_ref(),
                 "mn_live_ice" | "mn_live_ice_hole"
-            ) || !matches!(
+            ) {
+                continue;
+            }
+            let flowing = crate::profile::shape_for_source(&t.source) == CellShape::Water;
+            if !flowing && !matches!(
                 new_bark::ground_material(&t.source),
                 Some(
                     new_bark::GroundMaterial::Lawn
@@ -710,6 +714,26 @@ mod lake_tests {
         );
         assert_eq!(unknown.indices.len(), 6);
     }
+    #[test]
+    fn flowing_channel_has_a_frosted_lip_at_the_exact_ice_datum() {
+        let g = GridGeometry {width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let make = |column, id: &str| VisualTile {
+            column,row:0,animation_frames:None,priority:false,texture:Default::default(),
+            source:VisualTileSource {tileset_id:id.into(),metatile_id:1,subtile_column:0,subtile_row:0,tile_index:0x14},
+        };
+        let tiles=[make(0,"mn_live_ice"),make(1,"mn_live_water")];
+        let cells=tiles.iter().collect::<Vec<_>>();
+        let edge=Vec3::new(8.,0.,4.);
+        let inside=Vec3::new(0.,0.,4.);
+        assert_eq!(lake_shore_distance(edge,&g,&cells),0.);
+        assert!(lake_shore_distance(inside,&g,&cells)>=1.);
+        assert!(lake_shore_pigment(edge,&g,[0,0],&cells)[0]>lake_pigment(edge,&g,[0,0])[0]+0.2);
+        let mut mesh=SurfaceMeshData::default();
+        append_lake_shore(&mut mesh,[[0.,0.,0.],[0.,0.,8.],[8.,0.,8.],[8.,0.,0.]],&g,[0,0],&cells);
+        assert_eq!(mesh.indices.len(),16*6);
+        assert!(mesh.positions.iter().all(|p|p[1]==0.&&(0. ..=8.).contains(&p[0])));
+    }
+
     #[test]
     fn native_fishing_quarters_fit_the_two_by_two_marker_and_share_corner() {
         let g = GridGeometry {

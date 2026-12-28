@@ -1025,11 +1025,11 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         for y in 0..h as i16 { for x in 0..w as i16 {
             let p = TilePosition::new(x,y);
             let role = raw(p);
-            let standing = winter_water::seasonal_basin(map,p);
+            let standing = winter_water::standing_basin(map,p);
             assert_eq!(winter_water::effective_permission(map,Phase::Open,p,w,h,role),role);
             if role == permissions::WATER {
                 counts[usize::from(!standing)]+=1;
-                let open = !standing || winter_water::ice_hole(map,p,w,h);
+                let open = !winter_water::seasonal_basin(map,p) || winter_water::ice_hole(map,p,w,h);
                 assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,w,h,role),
                     if open { permissions::WATER } else { permissions::FLOOR });
                 assert_eq!(winter_water::effective_permission(map,Phase::FrozenLocked,p,w,h,role),
@@ -1061,9 +1061,10 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             let p=TilePosition::new(x,y);
             let raw=sample_raw_collision(&model,&tileset,p).unwrap().permission;
             if raw!=permissions::WATER { continue; }
-            if winter_water::seasonal_basin(map,p) { basin+=1; } else {
+            if winter_water::standing_basin(map,p) { basin+=1; } else {
                 flowing+=1;
-                assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,model.width*2,model.height*2,raw),permissions::WATER);
+                assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,model.width*2,model.height*2,raw),
+                    if winter_water::river_ice_at(map,p) {permissions::FLOOR} else {permissions::WATER});
             }
         }}
         assert_eq!(basin,expected,"{map} exact standing-water footprint");
@@ -1115,8 +1116,26 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
         }
     }
-    for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnDuluth","MnGrandMarais"] {
-        assert!(!winter_water::seasonal_water_map(river),"{river} flowing or harbor water");
+    for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnStPaul","MnR16C00R00","MnR16C01R00"] {
+        assert!(winter_water::seasonal_water_map(river));
+        let module=&data.maps[river];
+        let model=crystal_core::world::map::OverworldMapData::from_attributes(river,&module.attributes,module.blocks.clone());
+        let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+        let (w,h)=(model.width*2,model.height*2);
+        let mut count=[0,0];
+        for y in 0..h as i16 {for x in 0..w as i16 {
+            let p=TilePosition::new(x,y);
+            let raw=sample_raw_collision(&model,&bank,p).unwrap().permission;
+            let ice=winter_water::river_ice_at(river,p)&&raw==permissions::WATER;
+            if raw==permissions::WATER {count[usize::from(ice)]+=1;}
+            assert_eq!(winter_water::effective_permission(river,Phase::Open,p,w,h,raw),raw);
+            assert_eq!(winter_water::effective_permission(river,Phase::Frozen,p,w,h,raw),if ice{permissions::FLOOR}else{raw});
+            assert_eq!(winter_water::effective_permission(river,Phase::FrozenLocked,p,w,h,raw),if ice{permissions::WALL}else{raw});
+        }}
+        assert!(count.iter().all(|n|*n>0),"{river} must show both ice and open water");
+    }
+    for superior in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
+        assert!(!winter_water::seasonal_water_map(superior));
     }
     Ok(())
 }
@@ -1147,14 +1166,14 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
     for y in 0..height as i16 { for x in 0..width as i16 {
         let p=TilePosition::new(x,y);
         let role=raw(p);
-        let standing=winter_water::seasonal_basin(map,p);
+        let standing=winter_water::standing_basin(map,p);
         let is_hole=winter_water::ice_hole(map,p,width,height);
         if is_hole {assert_eq!(role,permissions::WATER);assert!(standing);holes+=1;}
         if role==permissions::WATER {
             counts[if standing {if x>=20 {1}else if y<34 {2}else{0}}else{3}]+=1;
             for (phase,permission) in [(Phase::Open,role),
-                (Phase::Frozen,if standing&&!is_hole{permissions::FLOOR}else{role}),
-                (Phase::FrozenLocked,if standing&&!is_hole{permissions::WALL}else{role})] {
+                (Phase::Frozen,if (standing||winter_water::river_ice_at(map,p))&&!is_hole{permissions::FLOOR}else{role}),
+                (Phase::FrozenLocked,if (standing||winter_water::river_ice_at(map,p))&&!is_hole{permissions::WALL}else{role})] {
                 assert_eq!(winter_water::effective_permission(map,phase,p,width,height,role),permission,"{p:?}");
             }
         } else {
