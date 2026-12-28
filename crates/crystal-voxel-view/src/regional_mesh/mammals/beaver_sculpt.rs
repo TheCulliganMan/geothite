@@ -198,10 +198,24 @@ fn castoroar_mineral_chisels_dorsal_armor_and_planted_paw_roots() {
     for shield in shields {
         assert!(shield.positions.iter().filter(|&&v|inside(torso,v)).count()>60);
         assert!(shield.pigments.iter().filter(|w|w[2]>0.7).count()>150);
+        // Broad pale fractured planes on both exposed side faces,
+        // not merely a faint dorsal groove hidden under battle lighting.
+        assert!(shield.pigments.iter().filter(|w|w[0]>0.35).count()>200);
+        assert!(shield.pigments.iter().filter(|w|w[1]>0.35).count()>200);
     }
     for leg in parts.iter().filter(|p|p.name=="weight-bearing forelimb"||p.name=="rounded rear haunch") {
         let paw=parts.iter().find(|p|p.joint==leg.joint&&p.name=="low broad grounded palm").unwrap();
         assert!(leg.positions.iter().filter(|&&v|inside(paw,v)).count()>20);
         assert!(leg.positions.iter().filter(|&&v|inside(torso,v)).count()>50);
+        // All three angular distal toe stones remain connected to the
+        // actual support palm through their complete animated owner.
+        let toes: Vec<_> = parts.iter().filter(|p|p.joint==leg.joint && p.name=="separate webbed fossil digit").collect();
+        assert_eq!(toes.len(),3);
+        assert_eq!(paw.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min),0.);
+        assert!(paw.pigments.iter().filter(|w|w[0]>0.35).count()>100);
+        assert!(paw.pigments.iter().filter(|w|w[2]>0.7).count()>120);
+        for toe in toes {
+            assert!(toe.positions.iter().filter(|&&v|inside(paw,v)).count()>27);
+        }
     }
 }

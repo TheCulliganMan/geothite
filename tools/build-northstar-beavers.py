@@ -92,7 +92,16 @@ for species,adult in [('castorock',False),('castoroar',True)]:
     # and outer source length; add a planar lateral mineral shadow.
     xx=side*(7.4+2.5*t)+(xx-side*(7.4+2.5*t))*(1-.12*clamp((t-.38)*3))
     edge=clamp((abs(x)-.43)*2.8)*clamp((t-.15)*4)
-    return(xx,yy,zz),pigment(.94*(1-edge*.74),.84*edge,.35*edge*rim)
+    # Weathered chisel planes: side/front faces receive separate mineral
+    # deposits. A shallow diagonal chip is cut into the flank, away from
+    # tooth-root contact and the actual distal tip / native head envelope.
+    band=clamp(1-4.5*abs(t-.56+.14*x))*clamp((t-.22)*5)*clamp((.88-t)*7)
+    notch=band*clamp((abs(x)-.53)*3)*wave(t)
+    xx-=side*.95*notch
+    yy+=1.15*notch
+    stain=clamp((abs(x)-.25)*2.25)*clamp((t-.10)*4)
+    weather=clamp(.74*stain+.86*band+.45*rim)
+    return(xx,yy,zz),pigment(.96*(1-weather),.99*weather*(1-.45*band),.86*weather*band+.35*weather*rim)
    return(xx,yy,zz),pigment(.97-.43*rim-.08*groove,.31*rim+.07*groove,.08*rim)
   part(species,'separate ivory chisel incisor','head',24,22,tusk)
   for joint,z0,isfront in [(foot,gap,True),(hind,-gap,False)]:
@@ -107,15 +116,41 @@ for species,adult in [('castorock',False),('castoroar',True)]:
      yy-=4.0*wave(t)*clamp((t-.57)*5)
      if not isfront:zz+=4.0*wave(t)*clamp((t-.32)*3.4)
     face=clamp((v-.04)*1.7)*clamp((.75-t)*2.0)
+    if adult:
+     # Weight-bearing rock limbs have distinct fractured axial planes,
+     # light outer shale faces, and dark joints rather than rubber blobs.
+     facet=abs(math.sin(3*a+.35))**2
+     xx=side*(r-5+3*t)+(xx-side*(r-5+3*t))*(1-.21*facet*rad)
+     zz=z0+(zz-z0)*(1-.13*facet*rad)
+     if not isfront:xx-=side*2.4*rad*clamp((.52-t)*4)
+     face=clamp((side*x+.34)*2.4)*clamp((t-.10)*4)*clamp((.97-t)*5)
+     fracture=clamp(1-5*abs(math.sin(2.5*PI*t+.81*v+.43*side)))*face
+     light=face*(1-fracture)
+     return(xx,yy,zz),pigment(.50*light,.80*light+.21*(1-face),.91*(1-light))
     return(xx,yy,zz),pigment(.08*face,.76*face,.94*(1-face))
    part(species,'weight-bearing forelimb' if isfront else 'rounded rear haunch',joint,20,20,limb)
    def paw(t,a):
     x,v=math.cos(a),math.sin(a);rad=wave(t)**.58
+    if adult:
+     # Broad angular stone palms still have exactly the same cardinal
+     # width and sole point. Flatten the top and cut mineral facets.
+     xx=side*(r-1)+rad*13*soft(x,.52)
+     yy=7+rad*7*soft(v,.49)
+     fracture=clamp(1-3.7*abs(math.sin(3.2*PI*t+1.8*x)))
+     light=clamp((v+.16)*2.4)*(1-.88*fracture)
+     return(xx,yy,z0-8+29*t),pigment(.44*light,.80*light,.92*(1-light))
     return(side*(r-1)+rad*13*x,7+rad*7*v,z0-8+29*t),pigment(.05*clamp(v),.24*clamp(v),.94-.23*clamp(v))
    part(species,'low broad grounded palm',joint,18,20,paw)
    for digit in (-1,0,1):
     def toe(t,a):
      x,v=math.cos(a),math.sin(a);rad=wave(t)**.48
+     if adult:
+      # Clearly separate three dark stone toes with pale mineral
+      # knuckles and angled narrow terminal claws.
+      width=4.6*rad*(1-.32*clamp((t-.45)*2.0))
+      cap=clamp((v+.15)*2.2)*clamp((.84-t)*5)
+      claw=clamp((t-.50)*2.4)*clamp((v+.22)*2.0)
+      return(side*(r-1)+digit*7+width*soft(x,.46),5.3+rad*4.1*soft(v,.64),z0+15+11*t-abs(digit)*2),pigment(.73*cap,.42*cap+.72*claw,.94*(1-cap)*(1-.65*claw))
      return(side*(r-1)+digit*7+rad*4.6*x,5.3+rad*4.1*v,z0+15+11*t-abs(digit)*2),pigment(.04*clamp(v),.75*clamp(v)*clamp(1.5-1.4*t),.90-.52*clamp(v)-.58*clamp((t-.68)*4))
     part(species,'separate webbed fossil digit',joint,10,12,toe)
   # Continuous arched overlapping basalt courses. Curved plates follow the
@@ -140,10 +175,17 @@ for species,adult in [('castorock',False),('castoroar',True)]:
      zz=cz+(zz-cz)*(1-.29*bevel*rad)
      yy-=3.4*bevel*rad*clamp(v+.25)
      xx-=side*(1.8+1.8*(k==2))*rad*clamp((t-.15)*2.5)
-     grain=(.5+.5*math.cos(17*t+7*x+k))**5
-     mineral=clamp((abs(x)-.64)*3)*top*(1-.72*grain)
-     dark=clamp(1-top+.87*grain*top+.35*bevel*top)
-     return(xx,yy,zz),pigment(.90*mineral*(1-dark),.84*top*(1-mineral)*(1-dark),.94*dark)
+     # Strong pale fractured armor facets across each actual plate,
+     # not low-contrast grooves restricted to its outer seam. Cut
+     # transverse fault in the exposed face, keep the rooted end intact.
+     fault=clamp(1-3.1*abs(math.sin(3.6*PI*t+2.1*x+.8*k)))
+     fault*=clamp((t-.12)*4)*top*rad
+     xx-=side*3.2*fault
+     yy-=3.5*fault
+     grain=clamp(1-3.2*abs(math.sin(4.3*PI*t+2.0*x+k)))
+     mineral=clamp((v+.02)*2.7)*(1-.84*grain)
+     dark=clamp(1-top+.98*grain*top+.22*bevel*top)
+     return(xx,yy,zz),pigment(.70*mineral*(1-dark),.84*top*(1-.35*mineral)*(1-dark),.96*dark)
     return(xx,yy,zz),pigment((.90 if adult else .53)*edge+.16*top*(1-edge),.86*top*(1-edge)-fissure,.94*(1-top)+.77*fissure)
    part(species,'overlapping fractured dorsal shield','body',26,26,shield)
  # Centerline weathered stone ridges, pronounced points on the older stage.
@@ -159,7 +201,9 @@ for species,adult in [('castorock',False),('castoroar',True)]:
     xx*=1-.16*wave(t)*abs(math.sin(3*a+k))
     zz=z0-7*t+(zz-(z0-7*t))*(1-.15*wave(t)*abs(math.cos(3*a+k)))
     vein=clamp(1-4.2*abs(math.sin(5*PI*t+1.7*x+k)))*clamp((t-.2)*3)
-    return(xx,yy,zz),pigment(.76*cap*seam*(1-vein),.83*cap*(1-seam)*(1-vein)+.41*(1-cap)*clamp(v+.45),.88*max(vein,(1-cap)*(1-clamp(v+.45))))
+    fracture=clamp(1-4.2*abs(math.sin(3.8*PI*t+2.4*x+k)))
+    pale=clamp((t-.16)*2.3)*clamp((v+.55)*2.2)*(1-.88*fracture)
+    return(xx,yy,zz),pigment(.67*pale,.77*pale+.48*cap*(1-fracture),.96*max(fracture,(1-pale)*(1-clamp(v+.55))))
    return(xx,yy,zz),pigment(.72*cap*seam,.85*cap*(1-seam)+.58*(1-cap)*clamp(v+.45),.82*(1-cap)*(1-clamp(v+.45)))
   part(species,'weathered dorsal ridge block','body',16,20,ridge)
  def stem(t,a):
