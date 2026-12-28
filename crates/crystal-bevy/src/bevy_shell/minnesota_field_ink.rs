@@ -68,6 +68,7 @@ mod tall_tale_rock;
 mod duluth_terrace;
 mod shiner_winter;
 mod marais_rocks;
+mod itasca_marker;
 mod north_shore_pebbles;
 mod ely_entrance_snow;
 mod native_mushroom;
@@ -940,7 +941,7 @@ impl Sheet<'_> {
         // a different fill (e.g. animated water, cave or grass underlay).
         if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile,..}))
             && let Some(streets)=&self.snow_paving
-            && (streets.draw_cedar_plaza(position,block,glyph,frame) || streets.draw_meadow(position,block,glyph,frame) || streets.draw_trail(position,block,glyph,frame) || streets.draw_r18_pier(position,block,glyph,frame) || streets.draw_mille_rim(position,block,glyph,frame) || streets.draw_leech_boulder(position,block,glyph,frame) || streets.draw_boundary_bench(position,block,glyph,frame) || streets.draw_boundary_pier(position,block,glyph,frame) || streets.draw_winona_retaining(position,block,glyph,frame) || streets.draw_snow_ledge(position,block,glyph,frame) || streets.draw_duluth_pontoon(position,block,glyph,frame) || streets.draw_duluth_terrace(position,block,glyph,frame) || streets.draw_shiner_winter(position,block,glyph,frame) || streets.draw_native_mushroom(position,block,glyph,frame) || streets.draw_native_pier_alias(position,block,glyph,frame) || streets.draw_marais_rocks(position,block,glyph,frame) || streets.draw_north_shore_pebbles(position,block,glyph,frame) || streets.draw_ely_entrance(position,block,glyph,frame) || streets.draw_native_gravel(position,block,glyph,frame) || streets.draw_r20_buoy(position,block,glyph,frame) || streets.draw_park_rim(position,block,glyph,frame))
+            && (streets.draw_cedar_plaza(position,block,glyph,frame) || streets.draw_meadow(position,block,glyph,frame) || streets.draw_trail(position,block,glyph,frame) || streets.draw_r18_pier(position,block,glyph,frame) || streets.draw_mille_rim(position,block,glyph,frame) || streets.draw_leech_boulder(position,block,glyph,frame) || streets.draw_boundary_bench(position,block,glyph,frame) || streets.draw_boundary_pier(position,block,glyph,frame) || streets.draw_winona_retaining(position,block,glyph,frame) || streets.draw_snow_ledge(position,block,glyph,frame) || streets.draw_duluth_pontoon(position,block,glyph,frame) || streets.draw_duluth_terrace(position,block,glyph,frame) || streets.draw_shiner_winter(position,block,glyph,frame) || streets.draw_native_mushroom(position,block,glyph,frame) || streets.draw_native_pier_alias(position,block,glyph,frame) || streets.draw_marais_rocks(position,block,glyph,frame) || streets.draw_itasca_marker(position,block,glyph,frame) || streets.draw_north_shore_pebbles(position,block,glyph,frame) || streets.draw_ely_entrance(position,block,glyph,frame) || streets.draw_native_gravel(position,block,glyph,frame) || streets.draw_r20_buoy(position,block,glyph,frame) || streets.draw_park_rim(position,block,glyph,frame))
         {return Some(Paint{slot,fill:Fill::Tile});}
         painted
     }
