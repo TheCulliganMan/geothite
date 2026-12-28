@@ -1,0 +1,242 @@
+[
+  {
+    "at": [
+      0,
+      2
+    ],
+    "source": "mplsLatheLeft",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_cutting_0"
+  },
+  {
+    "at": [
+      1,
+      2
+    ],
+    "source": "mplsLatheRight",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_cutting_1"
+  },
+  {
+    "at": [
+      0,
+      3
+    ],
+    "source": "walnutDrawers",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_cutting_2"
+  },
+  {
+    "at": [
+      1,
+      3
+    ],
+    "source": "sideboard",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_cutting_3"
+  },
+  {
+    "at": [
+      2,
+      2
+    ],
+    "source": "cloudViseNW",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseRaw_0"
+  },
+  {
+    "at": [
+      3,
+      2
+    ],
+    "source": "cloudViseNE",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseRaw_1"
+  },
+  {
+    "at": [
+      2,
+      3
+    ],
+    "source": "cloudViseSW",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseRaw_2"
+  },
+  {
+    "at": [
+      3,
+      3
+    ],
+    "source": "cloudViseSE",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseRaw_3"
+  },
+  {
+    "at": [
+      2,
+      6
+    ],
+    "source": "cloudGraySlab",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_rough_0"
+  },
+  {
+    "at": [
+      3,
+      6
+    ],
+    "source": "cloudRoseSlab",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_rough_1"
+  },
+  {
+    "at": [
+      2,
+      7
+    ],
+    "source": "cloudGrayCut",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_rough_2"
+  },
+  {
+    "at": [
+      3,
+      7
+    ],
+    "source": "cloudRoseCut",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_rough_3"
+  },
+  {
+    "at": [
+      12,
+      0
+    ],
+    "source": "cloudGraySlab",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_polished_0"
+  },
+  {
+    "at": [
+      13,
+      0
+    ],
+    "source": "cloudRoseSlab",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_polished_1"
+  },
+  {
+    "at": [
+      12,
+      1
+    ],
+    "source": "cloudGrayCut",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_polished_2"
+  },
+  {
+    "at": [
+      13,
+      1
+    ],
+    "source": "cloudRoseCut",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_polished_3"
+  },
+  {
+    "at": [
+      14,
+      0
+    ],
+    "source": "cloudViseNW",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseFine_0"
+  },
+  {
+    "at": [
+      15,
+      0
+    ],
+    "source": "cloudViseNE",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseFine_1"
+  },
+  {
+    "at": [
+      14,
+      1
+    ],
+    "source": "cloudViseSW",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseFine_2"
+  },
+  {
+    "at": [
+      15,
+      1
+    ],
+    "source": "cloudViseSE",
+    "palette": "cloudGranite",
+    "block": 2,
+    "finish": "stoneworks_viseFine_3"
+  },
+  {
+    "at": [
+      14,
+      4
+    ],
+    "source": "displayrock",
+    "palette": "studio",
+    "block": 2,
+    "finish": "stoneworks_samples_0"
+  },
+  {
+    "at": [
+      15,
+      4
+    ],
+    "source": "rightBenchmallet",
+    "palette": "studio",
+    "block": 2,
+    "finish": "stoneworks_samples_1"
+  },
+  {
+    "at": [
+      14,
+      5
+    ],
+    "source": "benchL",
+    "palette": "studio",
+    "block": 2,
+    "finish": "stoneworks_samples_2"
+  },
+  {
+    "at": [
+      15,
+      5
+    ],
+    "source": "benchR",
+    "palette": "studio",
+    "block": 2,
+    "finish": "stoneworks_samples_3"
+  }
+]

@@ -34,6 +34,7 @@ mod quality;
 mod service;
 mod saint_paul;
 pub(crate) mod st_cloud;
+mod stoneworks_craft;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
 pub use landmark_rooms::has_landmark_plan;
@@ -277,6 +278,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-field-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-service-interiors/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-stoneworks-craft/art.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-dungeon-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-homes-quality/art.json"),
