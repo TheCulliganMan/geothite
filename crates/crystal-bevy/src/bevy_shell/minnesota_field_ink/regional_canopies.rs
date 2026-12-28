@@ -15,6 +15,28 @@ const LEGACY: [u8; 16] = [
 const MODERN: [u8; 16] = [
     0x1e, 0x1f, 0x1e, 0x1f, 0x13, 0x15, 0x13, 0x15, 0x13, 0x15, 0x13, 0x15, 0x3e, 0x3f, 0x3e, 0x3f,
 ];
+// The Marais Cedar Approach's private map pack relocated the complete
+// old forest sheet. Authenticate every raw crown donor, not just glyph ID.
+const CEDAR_RECIPE: [u8; 16] = [3, 4, 3, 4, 5, 6, 5, 6, 5, 6, 5, 6, 7, 8, 7, 8];
+const CEDAR_SOURCE: [&[u8; 64]; 6] = [
+    b"1010100301210130101020300001031110133313013031230033323200311332",
+    b"3010100013210101131020102231010022333010222323212323331033322300",
+    b"1312111303331122103113210313332331122333331321230331112231132111",
+    b"2222223022223331323223003223323033323323332323332232333023232323",
+    b"3322322203232232103323320013331301111311011131101011123101001113",
+    b"2222223323223231333233002233310121311110211311102322110011110001",
+];
+fn cedar_native(tiles: &[BattleTransitionTile]) -> bool {
+    CEDAR_SOURCE.iter().enumerate().all(|(i, source)| {
+        tiles.get(i + 3).is_some_and(|t| {
+            t.priority_from_row.is_none()
+                && t.indices
+                    .iter()
+                    .zip(source.iter())
+                    .all(|(&a, &b)| a == b - b'0')
+        })
+    })
+}
 fn supported(bank: &str) -> bool {
     matches!(
         bank,
@@ -50,6 +72,7 @@ fn supported(bank: &str) -> bool {
             | "mn_winter_headwaters_stairs"
             | "mn_winter_headwaters"
             | "mn_winter_itasca_trail"
+            | "mn_mothlight_exterior"
     )
 }
 // Each private winter-bank family has a different packed tree address. The
@@ -102,7 +125,8 @@ fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
     if !roles.iter().map(String::as_str).eq(["WALL"; 4]) || g.len() != 16 || !supported(bank) {
         return false;
     }
-    g == LEGACY
+    (bank == "mn_mothlight_exterior" && g == CEDAR_RECIPE)
+        || g == LEGACY
         || g == MODERN
         || matches!(
             bank,
@@ -181,6 +205,8 @@ impl<'a> Art<'a> {
             || !name.starts_with("Mn")
             || !matches!(env, "TOWN" | "ROUTE" | "FOREST")
             || !supported(bank)
+            || (bank == "mn_mothlight_exterior"
+                && (name != "MnMaraisCedarApproach" || !cedar_native(native)))
         {
             return None;
         }
@@ -340,6 +366,14 @@ mod tests {
             &surfaces
         ));
         assert!(!private_quad("johto", "WALL", g, &surfaces));
+        let wall = vec!["WALL".to_owned(); 4];
+        assert!(recipe("mn_mothlight_exterior", &wall, &CEDAR_RECIPE));
+        assert!(!recipe("johto", &wall, &CEDAR_RECIPE));
+        assert!(!recipe(
+            "mn_mothlight_exterior",
+            &["WALL".into(), "FLOOR".into(), "WALL".into(), "WALL".into()],
+            &CEDAR_RECIPE
+        ));
         surfaces[0xd1] = Surface::Snow;
         assert!(!private_quad("mn_winter_iron_range", "WALL", g, &surfaces));
         assert!(private_map("MnR09C00R00", "mn_winter_iron_range"));

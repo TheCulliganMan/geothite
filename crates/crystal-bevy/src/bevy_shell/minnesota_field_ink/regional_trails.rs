@@ -15,6 +15,12 @@ const DAY: Palette = [
     [148, 123, 107],
     [74, 57, 66],
 ];
+const CEDAR_DAY: Palette = [
+    [255, 247, 206],
+    [214, 189, 148],
+    [148, 123, 107],
+    [74, 57, 66],
+];
 const NIGHT: Palette = [
     [165, 156, 214],
     [123, 115, 173],
@@ -75,6 +81,9 @@ fn exact_alias(tile: &BattleTransitionTile) -> bool {
             .all(|(&v, &n)| v == n - b'0')
 }
 fn trail_alias(map: &str, bank: &str) -> Option<u8> {
+    if map == "MnMaraisCedarApproach" && bank == "mn_mothlight_exterior" {
+        return Some(1);
+    }
     match (map.get(..5)?, bank) {
         ("MnR08", "mn_headwaters_thaw")
         | ("MnR10", "mn_iron_descent_thaw")
@@ -124,6 +133,7 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "mn_winter_gunflint"
                 | "mn_winter_north_shore"
                 | "mn_outdoor_winter_stairs"
+                | "mn_mothlight_exterior"
         )
 }
 fn trail_palette(p: Palette, light: Light) -> bool {
@@ -138,6 +148,7 @@ pub(super) struct Art<'a> {
     chart: [i32; 2],
     light: Light,
     region: Region,
+    cedar: bool,
 }
 impl<'a> Art<'a> {
     pub(super) fn new(
@@ -246,7 +257,12 @@ impl<'a> Art<'a> {
             meadows,
             chart: chart_origin(map),
             light,
-            region: Region::for_map(map),
+            region: if map == "MnMaraisCedarApproach" {
+                Region::Shore
+            } else {
+                Region::for_map(map)
+            },
+            cedar: map == "MnMaraisCedarApproach",
         })
     }
     fn cell(&self, x: i32, y: i32) -> Option<Cell> {
@@ -269,13 +285,26 @@ impl<'a> Art<'a> {
         let [x, y] = position;
         if tile.priority_from_row.is_some()
             || self.cell(x, y) != Some(Cell::Sand(glyph))
-            || !trail_palette(tile.palette, self.light)
+            || !(trail_palette(tile.palette, self.light)
+                || self.cedar
+                    && (tile.palette[..2] == CEDAR_DAY[..2]
+                        || tile.palette[..2] == NIGHT[..2]
+                        || tile.palette[..2] == self.light.illuminate(CEDAR_DAY)[..2]))
         {
             return false;
         }
         let (a, b) = (x.div_euclid(4), y.div_euclid(4));
         if self.blocks.get((b * self.width + a) as usize) != Some(&block) {
             return false;
+        }
+        if self.cedar {
+            // Keep the actual weathered pale local sand, rather than importing
+            // the brighter route-wide day trail palette into the manor clearing.
+            tile.palette = match self.light {
+                Light::Day => CEDAR_DAY,
+                Light::Night => NIGHT,
+                _ => self.light.illuminate(CEDAR_DAY),
+            };
         }
         let neighbours =
             [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(u, v)| match self.cell(u, v) {
@@ -363,10 +392,20 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
 #[cfg(test)]
 pub(super) fn proof_ink(map: &str, x: i32, y: i32, time: &str) -> Option<(u8, [[u8; 3]; 2])> {
     let c = chart_origin(map);
-    let i = gravel(Region::for_map(map), x + c[0] * 8, y + c[1] * 8);
+    let i = gravel(
+        if map == "MnMaraisCedarApproach" {
+            Region::Shore
+        } else {
+            Region::for_map(map)
+        },
+        x + c[0] * 8,
+        y + c[1] * 8,
+    );
     let light = Light::for_time(time)?;
     let native = if matches!(time, "nite" | "night") {
         NIGHT
+    } else if map == "MnMaraisCedarApproach" {
+        CEDAR_DAY
     } else {
         DAY
     };
