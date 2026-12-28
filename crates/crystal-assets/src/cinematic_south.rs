@@ -388,6 +388,7 @@ impl GameDataSet {
             ("MnMinneapolisDispatchOffice", dispatch),
             ("MnIceRecords", ada),
             ("MnStPaul", st_paul),
+            ("MnStPaulGym", brannic_gym),
             ("MnStPaulUnionDepot", mina_board),
         ] {
             let original = self
@@ -906,6 +907,66 @@ fn avrin_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "AVRIN: The CURRENT BADGE is yours! Take my TM for THUNDERPUNCH, too.",
         "For HM STRENGTH, show the badge at the mill foreman's house south of us.",
     ]);
+    Ok(())
+}
+fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    const BRANNIC:&str="MnStPaulGymLeader";
+    const REWARD:&str="MnStPaulGymLeaderReward";
+    const FIRST:&str="MnN2SouthBrannicFirstAward";
+    let original=rows(room,REWARD)?.clone();
+    let close=original.iter().position(|op|*op==c("closetext", &[])).context("Brannic award text")?;
+    ensure!(original[..close].contains(&c("giveitem", &["TM_STEEL_WING","1"]))
+        && original[close+1..].contains(&c("iffalse", &["MnSurveyBrannicLost"]))
+        && original[close+1..].contains(&c("iffalse", &["MnBadgeBrannicMina"]))
+        && original[close+1..].contains(&c("iffalse", &["MnSurveyBrannicSera"])));
+    // No fresh flag: this follows either real court variant's shared victory
+    // exactly once. An old full-TM reward may still offer the original retry.
+    let mut grant=original[..=close].to_vec();grant.push(end());put(room,"MnN2SouthBrannicGrant",grant);
+    for (label,lines) in [
+        ("MnN2SouthBrannicWitnessText",&["BRANNIC: The CAPITOL BADGE is yours. A stamped order isn't proof that the water was moved lawfully. We need a witness."][..]),
+        ("MnN2SouthBrannicRescueText",&["BRANNIC: ELLIS saw those orders. Find him at RAIL DISPATCH on MINNEAPOLIS' west bank. Get him safely out first."][..]),
+        ("MnN2SouthBrannicSketchText",&["BRANNIC: ELLIS is safe at JO's house, just south of RAIL DISPATCH. Return there in MINNEAPOLIS for his broken-ring sketch."][..]),
+        ("MnN2SouthBrannicDepotText",&["BRANNIC: Show Ellis's sketch to the courier at UNION DEPOT, northwest of here. Then see MINA and hear her request.","REED has been seen at the Depot, too. Settle this here before heading north."][..]),
+        ("MnN2SouthBrannicReedText",&["BRANNIC: Find REED at UNION DEPOT. Talk to MINA about the northbound investigation before you leave town."][..]),
+        ("MnN2SouthBrannicNorthText",&["BRANNIC: MINA needs SERA's account. Look for her west of the station in ST CLOUD.","Take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north. SAVEN's WIND BADGE will let you fly back here."][..]),
+    ] {
+        text(room,label,lines);
+        if label!="MnN2SouthBrannicWitnessText" {
+            let script=label.trim_end_matches("Text");let mut body=page(label);body.push(end());put(room,script,body);
+        }
+    }
+    put(room,"MnN2SouthBrannicDirection",vec![
+        c("checkevent", &[RESCUED]),c("iffalse", &["MnN2SouthBrannicRescue"]),
+        c("checkevent", &[NOTE]),c("iffalse", &["MnN2SouthBrannicSketch"]),
+        c("checkevent", &["EVENT_MN_DEEP_BORE_MANIFEST_READ"]),c("iffalse", &["MnN2SouthBrannicDepot"]),
+        c("checkevent", &["EVENT_MN_REED_STPAUL_DEFEATED"]),c("iffalse", &["MnN2SouthBrannicReed"]),
+        c("sjump", &["MnN2SouthBrannicNorth"]),
+    ]);
+    let mut mission=vec![c("setlasttalked", &[BRANNIC])];mission.extend(page("MnN2SouthBrannicWitnessText"));
+    mission.extend([c("scall", &["MnN2SouthBrannicDirection"]),c("setlasttalked", &["-1"]),end()]);
+    put(room,"MnN2SouthBrannicMission",mission);
+    let mut call=c("scall", &["MnN2SouthBrannicMission"]);
+    if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(BRANNIC)&&o.script==BRANNIC&&(o.x,o.y)==(15,2))
+        && [(14,2),(14,3)].into_iter().all(|(x,y)|staging_floor(data,room,x,y,&[])
+            && !room.events.coord_events.iter().any(|e|e.x==x&&e.y==y))
+    {
+        movement(room,"MnN2SouthBrannicIn",&["LEFT","DOWN"]);movement(room,"MnN2SouthBrannicOut",&["UP","RIGHT"]);
+        put(room,"MnN2SouthBrannicAct",vec![c("applymovement", &[BRANNIC,"MnN2SouthBrannicIn"]),
+            c("faceobject", &[BRANNIC,"PLAYER"]),c("scall", &["MnN2SouthBrannicMission"]),
+            c("applymovement", &[BRANNIC,"MnN2SouthBrannicOut"]),c("turnobject", &[BRANNIC,"DOWN"]),end()]);
+        put(room,"MnN2SouthBrannicLocal",vec![c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["15","MnN2SouthBrannicMission"]),
+            c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["3","MnN2SouthBrannicMission"]),c("sjump", &["MnN2SouthBrannicAct"])]);
+        call=c("scall", &["MnN2SouthBrannicLocal"]);
+    }
+    put(room,"MnN2SouthBrannicFirstMission",vec![c("checkevent", &["EVENT_MN_HEADWATERS_REPORT"]),c("iftrue", &[DONE]),
+        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),c("iftrue", &[DONE]),call,end()]);
+    put(room,FIRST,vec![c("scall", &["MnN2SouthBrannicFirstMission"]),c("sjump", &["MnN2SouthBrannicGrant"])]);
+    let won=rows(room,"MnCapitolWon")?;
+    ensure!(won.contains(&c("setflag", &["ENGINE_FOGBADGE"]))&&won.contains(&c("setevent", &["EVENT_MN_GYM_4_DEFEATED"]))
+        && won.last()==Some(&c("sjump", &[REWARD])));
+    *won.last_mut().context("Brannic victory award")?=c("sjump", &[FIRST]);
+    // The repeat hint must also use Ellis's actual post-rescue home.
+    text(room,"MnSurveyBrannicLostText",&["BRANNIC: MINA needs Ellis's broken-ring sketch. If ICE still has him, look at RAIL DISPATCH, west-bank MINNEAPOLIS.","If he's safe, ask him at JO's house just south of DISPATCH."]);
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
