@@ -788,6 +788,10 @@ fn timber_crossing(
     }
 }
 
+pub(super) fn append_farm_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
+    farm_props::append_yards(mesh,frame,cells,g,claimed,reserved);
+}
+
 /// Append before generic trees. The original plot identities and full
 /// native footprint must still match; no inference from palette/collision.
 pub(super) fn append(

@@ -182,6 +182,26 @@ impl<'a> Projection<'a> {
         }
     }
 
+    /// Tractor paintings reuse forest crowns as collision donors. Preserve
+    /// their actual native provenance only inside the two authored plots;
+    /// identical forest elsewhere must continue to project as trees.
+    pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
+        block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        if map != "MnR02C00R00" || tileset != "mn_prairie_kanto" { return; }
+        let red = [0x95,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93];
+        let green = [0x95,0x98,0x95,0x95,0x98,0x95,0x94,0x93];
+        let expected = if (108..120).contains(&x) && (44..56).contains(&y) {
+            red[((y-44)/4*3+(x-108)/4) as usize]
+        } else if (24..40).contains(&x) && (0..8).contains(&y) {
+            green[(y/4*4+(x-24)/4) as usize]
+        } else if (100..112).contains(&x) && (60..68).contains(&y) {
+            [0x20,0x54,0x21,0x37,0x3a,0x7e][((y-60)/4*3+(x-100)/4) as usize]
+        } else { return; };
+        if block != expected { return; }
+        *source = VisualTileSource { tileset_id: Arc::from(tileset), metatile_id: block,
+            subtile_column: column as u8, subtile_row: row as u8, tile_index: glyph.into() };
+    }
+
     /// Keep the real colored texture while identifying its original geometry.
     /// Native snow canopy is a color remap of the exact forest05 drawing.
     /// Read that donor's glyph identities from the supplied runtime pack once
@@ -864,5 +884,21 @@ mod tests {
         assert!((8..16).all(|row| {
             (16..24).all(|column| rejected[row * width + column] != CellCoverageKind::Building)
         }));
+    }
+}
+
+#[cfg(test)]
+mod farm_plot_projection_tests {
+    use super::*;
+    #[test]
+    fn native_farm_plots_do_not_become_donor_forest_or_generic_buildings() {
+        for (x,y,b,g) in [(108,44,0x95,0xf8),(116,52,0x93,0xfe),(24,0,0x95,0xf8),(100,60,0x20,0x4c),(104,64,0x3a,0x32)] {
+            let mut source=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:5,subtile_column:0,subtile_row:0,tile_index:0x44};
+            Projection::farm_plot_source("MnR02C00R00","mn_prairie_kanto",x,y,b,0,0,g,&mut source);
+            assert_eq!(source.tileset_id.as_ref(),"mn_prairie_kanto");assert_eq!(source.metatile_id,b);assert_eq!(source.tile_index,u16::from(g));
+            let prior=source.clone();
+            Projection::farm_plot_source("MnR02C00R00","mn_prairie_kanto",x+120,y,b,0,0,g,&mut source);
+            assert_eq!(source,prior);
+        }
     }
 }
