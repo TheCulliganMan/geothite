@@ -2,7 +2,7 @@
 //! gallery and broken east spire are deliberately different heights.
 
 use super::{
-    BEAM, BERRY, BRASS, EAVE, GOLD, Ink, LIGHT, LINE, LIT, PORCH, Ramp, SNOW, Sprite, TRIM, WALL,
+    BEAM, BERRY, BRASS, EAVE, GOLD, ICE, Ink, LIGHT, LINE, LIT, PORCH, Ramp, SNOW, Sprite, TRIM, WALL,
 };
 
 const ASH: Ramp = [0x211d32, 0x48384a, 0x765765, 0xab8180, 0xe4be9b];
@@ -11,6 +11,28 @@ const LINTEL: Ramp = [0x262039, 0x493f55, 0x7a7284, 0xb8a6a3, 0xf3dcbb];
 const PATINA: Ramp = [0x17253a, 0x223b47, 0x305d5c, 0x538871, 0x8ac696];
 const IVY: Ramp = [0x1c2437, 0x1b3f42, 0x33624d, 0x63934a, 0xaeb967];
 const MIST: Ink = 0x72ffda | LIT;
+
+// Snow on this abandoned slate roof is wind-scoured into connected patches.
+// Narrow dark joints and the missing slates still describe the manor; only
+// the upper roof faces, not the stone or ghost-lit window, use these inks.
+fn wing_snow(x:i32,y:i32,tile:i32,ink:Ink)->Ink {
+    let drift=6+(x.div_euclid(13)*17).rem_euclid(12);
+    let shoulder=(x.div_euclid(19)+y.div_euclid(8)*2).rem_euclid(5);
+    if tile==0||y%4==3 {return if y<23+drift&&shoulder!=3 {0x8492ae}else{ink};}
+    if y<23+drift || (shoulder!=3&&shoulder!=4&&y<=49) {
+        if y%4==0||(x+y*3).rem_euclid(11)==0 {SNOW}else if y%4==2 {ICE}else{0xc9deeb}
+    } else {ink}
+}
+fn spire_snow(j:i32,r:i32,dx:i32,rise:i32,chip:bool,ink:Ink)->Ink {
+    if chip||dx.abs()==r{return ink;}
+    // The narrow lee-side face collects a strip from the finial down to the
+    // dented copper eave. The shaded slate face remains recognisably violet.
+    let width=(r*3/5).max(1);
+    if dx<0&&dx>=-width&&j%5!=4 || j>rise*3/4&&dx<r/3&&j%5<=2&&dx.abs()<r-1 {
+        if j%5==0||dx==-width{SNOW}else{0xc2d4e3}
+    }else if j%5==3&&dx<0&&dx>=-width{ICE}else{ink}
+}
+
 
 impl Sprite {
     pub(super) fn manor(&mut self) {
@@ -73,7 +95,7 @@ impl Sprite {
                     (0, 1..=5) => SHALE[3],
                     _ => SHALE[2],
                 };
-                self.dot(x, y, ink);
+                self.dot(x, y, if self.snow {wing_snow(x,y,tile,ink)} else {ink});
             }
         }
         self.courses(25, 22, 174, &[LINE, SHALE[4], SHALE[2], LINE]);
@@ -93,6 +115,9 @@ impl Sprite {
         }
         if self.snow {
             self.drift(27, 22, 170);
+            // Exposed chimney coping only; warmed brick and the old vents
+            // keep their original dark faces.
+            for (x,y) in [(115,9),(164,16)] {self.rect(x-1,y,14,1,SNOW);self.rect(x,y+1,12,1,ICE);}
         }
         for x in [55, 120, 170] {
             self.lancet(x, 59, 15, false);
@@ -183,7 +208,7 @@ impl Sprite {
                 } else {
                     SHALE[tone]
                 };
-                self.dot(c + dx, top + j, ink);
+                self.dot(c + dx, top + j, if self.snow {spire_snow(j,r,dx,rise,chip,ink)} else {ink});
             }
         }
         self.courses(c - 24, eave - 1, 49, &[LINE, PATINA[4], PATINA[2], PATINA[1], LINE]);
@@ -204,6 +229,10 @@ impl Sprite {
             let top = 17 + dx.abs() * 5 / 4;
             self.rect(x, top, 1, 54 - top, SHALE[1]);
             self.courses(x, top, 1, &[LINE, PATINA[4], PATINA[2], LINE, ASH[4], LINE]);
+            if self.snow {
+                self.dot(x,top+1,SNOW);
+                if dx.abs()<21 {self.dot(x,top+2,ICE);if dx<0&&dx.rem_euclid(6)<4 {self.dot(x,top+3,0xc9deeb);}}
+            }
             for y in [51, 82, 117] {
                 self.courses(x, y - side, 1, &[LINE, LINTEL[4], LINTEL[2], LINTEL[1], LINE]);
             }
@@ -232,6 +261,10 @@ impl Sprite {
             }
             let cap = if self.snow { SNOW } else { SHALE[4] };
             self.courses(x, top, 1, &[LINE, cap, SHALE[2], SHALE[1], LINE, ASH[4], BEAM]);
+            if self.snow {
+                self.dot(x,top+2,ICE);
+                if dx.rem_euclid(7)<4 { self.dot(x,top+3,0xd7e6ee); }
+            }
             if dx % 4 == 0 {
                 self.courses(x, top + 7, 2, &[ASH[4], ASH[2], LINE]);
             }
@@ -305,6 +338,7 @@ impl Sprite {
         for i in 0..3 {
             let r = 17 + 3 * i;
             self.courses(c - r, 119 + i * 3, 2 * r, &[LINE, LINTEL[3], LINTEL[1]]);
+            if self.snow {for x in [c-r+1,c+10] {self.rect(x,120+i*3,(r-11).max(1),1,SNOW);}}
             self.courses(c - 8, 119 + i * 3, 16, &[BERRY[1], BERRY[3], BERRY[2]]);
         }
         for x in [c - 7, c + 6] {
@@ -323,9 +357,22 @@ impl Sprite {
                 &["  oo  oo ", " o+#oo=#o", "o#+#=##.o", " o##==.o ", "  o==.o  ", "   oo    "],
                 IVY,
             );
+            if self.snow && j%3==0 {self.dot(x+dx-2,top,ICE);self.dot(x+dx+3,top,SNOW);}
             if j % 4 == 0 {
                 self.dot(x + dx, top + 2, BERRY[3]);
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn winter_slate_retains_joints_and_storm_damage() {
+    let mut coated=0;let mut bare=0;
+    for y in 23..55 {for x in 30..195 {
+        let tile=(x+4*(y/4%2))%8;let ink=SHALE[2];let paint=wing_snow(x,y,tile,ink);
+        if paint!=ink {coated+=1}else{bare+=1;}
+    }}
+    assert!(coated>2200&&bare>1000);
+    for j in 0..45 {for dx in -8..=8 {assert_eq!(spire_snow(j,9,dx,45,true,SHALE[0]),SHALE[0]);}}
 }
