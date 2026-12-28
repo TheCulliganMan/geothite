@@ -1865,16 +1865,48 @@ impl GameDataSet {
             }
             Ok(())
         })?;
-        edit(self, "MnLeagueChampion", |_, room| {
-            text(
-                room,
-                "MnLeagueChampionBeforeText",
-                &[
-                    "CHAMPION CASEY: Every harbor I've visited has a story about you. But you came all this way with a team of your own.",
-                    "Now we're here. No more emergency calls, no more missing friends. Just you and me and our Pokemon.",
-                    "Show me what the journey has taught you!",
-                ],
-            );
+        edit(self, "MnLeagueChampion", |data, room| {
+            text(room,"MnLeagueChampionBeforeText",&[
+                "CHAMPION CASEY: Every harbor I've visited has a story about you. But you came all this way with a team of your own.",
+                "Now we're here. No more emergency calls, no more missing friends. Just you and me and our Pokemon.",
+                "Show me what the journey has taught you!",
+            ]);
+            text(room,"MnLeagueChampionWonText",&[
+                "CASEY: You and your team won! You've earned the way to the HALL OF FAME.",
+            ]);
+            // Casey's old win line promised to come along, although the
+            // recorder says she went outside. Give her an actual farewell
+            // and clear the central aisle once, after the native gate opens.
+            const CASEY:&str="MNLEAGUECHAMPION_NPC1";
+            if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(CASEY)
+                && o.script=="MnLeagueChampionChallenge" && o.sprite=="SPRITE_MN_CASEY" && (o.x,o.y)==(13,8))
+                && [(13,7),(14,7),(15,7)].into_iter().all(|(x,y)|floor(data,room,x,y))
+            {
+                let battle=room.scripts.get_mut("MnLeagueChampionBattleStart").and_then(Value::as_array_mut)
+                    .context("actual first Champion victory")?;
+                let at=battle.iter().position(|r|*r==c("sjump", &["MnLeagueChampionAfter"]))
+                    .context("actual Champion after-win handoff")?;
+                ensure!(at>0 && battle[at-1]==c("refreshmap", &[])
+                    && battle[..at].contains(&c("loadmem", &["wMnLeagueRun","5"])));
+                battle.insert(at,c("scall", &["MnN2LateCaseyFarewellIfLocal"]));
+                put(room,"MnN2LateCaseyFarewellEnd",end());
+                put(room,"MnN2LateCaseyFarewellIfLocal",vec![
+                    c("checkevent", &[TITLE]),c("iftrue", &["MnN2LateCaseyFarewellEnd"]),
+                    c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["13","MnN2LateCaseyFarewellEnd"]),
+                    c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["9","MnN2LateCaseyFarewellEnd"]),
+                    c("sjump", &["MnN2LateCaseyFarewellAct"]),
+                ]);
+                let mut moves=["UP","RIGHT","RIGHT"].into_iter().map(|dir|c("step", &[dir])).collect::<Vec<_>>();
+                moves.push(c("step_end", &[]));put(room,"MnN2LateCaseyYieldWalk",moves);
+                text(room,"MnN2LateCaseyFarewellText",&[
+                    "CASEY: This moment belongs to you. Go straight north to the recorder. I'll tell the crowd outside!",
+                ]);
+                let mut acted=vec![c("applymovement", &[CASEY,"MnN2LateCaseyYieldWalk"]),
+                    c("faceobject", &[CASEY,"PLAYER"]),c("showemote", &["EMOTE_HAPPY",CASEY,"15"]),
+                    c("setlasttalked", &[CASEY])];
+                acted.extend(say("MnN2LateCaseyFarewellText"));acted.push(c("end", &[]));
+                put(room,"MnN2LateCaseyFarewellAct",acted);
+            }
             Ok(())
         })?;
         edit(self, "MnWinona", |data, room| {
