@@ -273,6 +273,27 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // Cabin-specific grain and exact fixture art. The old display
+                // fish is removed because the native sign confirms its release.
+                if self.name=="MnGrandRapidsRiverCabin"
+                    && self.palette=="northCabin" && block==0x0a
+                {
+                    let fixture=match (x,y) {
+                        (2..=3,2..=3)=>Some(("RiverTank",2,2,["lakeTankA","lakeTankB","lakeTankC","lakeTankD"])),
+                        (6..=7,2..=3)=>Some(("RiverBench",6,2,["lakeCoverA","lakeCoverB","lakeCoverC","lakeCoverD"])),
+                        (6..=7,4..=5)=>Some(("RiverChest",6,4,["walnutDrawers","displaylamp","lakeShelfB","lakeShelfB"])),
+                        (2..=3,6..=7)=>Some(("RiverOars",2,6,["lakeOarsA","lakeOarsB","lakeOarsC","lakeOarsD"])),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy,expected))=fixture {
+                        let i=(y-oy)*2+x-ox;
+                        if name==expected[i] {
+                            let suffix=char::from(b'A'+i as u8);
+                            cell.set_classic(art,&format!("craft_{prefix}{suffix}"),&self.palette)
+                                .context("river cabin actual fixture finish")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -440,4 +461,34 @@ mod tackle_shop_art_tests {
         assert!(room.project(art,"house",6,&wrong)?.is_none());
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn river_cabin_fixtures_preserve_released_fish_sign_and_lure_reward() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnGrandRapidsRiverCabin").expect("river cabin");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(5,5));
+    assert_eq!(room.signs[0].at,[2,3]);
+    assert_eq!(room.residents[0].at,[4,4]);
+    assert_eq!(room.quest.as_ref().unwrap().item,"LURE_BALL");
+    assert_eq!(room.quest.as_ref().unwrap().claimed,"EVENT_MN_NORTH_RIVER_LURE");
+    let projection=room.project(art,"house",5,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_River") {
+            let (x,y)=(i%10,i/10);
+            assert!(((2..=3).contains(&x)&&((2..=3).contains(&y)||(6..=7).contains(&y))) ||
+                ((6..=7).contains(&x)&&(2..=5).contains(&y)));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,16);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",5,&wrong)?.is_none());
+    Ok(())
 }
