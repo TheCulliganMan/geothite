@@ -227,6 +227,28 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // All four northern warming-house pieces retain exact source
+                // roles. Only these sixteen existing blocked cells receive
+                // their new cozy, three-quarter classic art.
+                if self.name=="MnInternationalFallsWarmingHouse"
+                    && self.palette=="northWarming" && block==0x0a
+                {
+                    let furniture=match (x,y) {
+                        (2..=3,2..=3)=>Some(("WarmBench",2,2,["lakeCoverA","lakeCoverB","lakeCoverC","lakeCoverD"])),
+                        (6..=7,2..=3)=>Some(("WarmStove",6,2,["districtHearthA","districtHearthB","districtHearthC","districtHearthD"])),
+                        (2..=3,6..=7)=>Some(("WarmScarfTable",2,6,["lakeSewA","lakeSewB","lakeSewC","lakeSewD"])),
+                        (6..=7,4..=5)=>Some(("WarmSupply",6,4,["lakeShelfA","displayjar","lakeShelfB","lakeShelfB"])),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy,expected))=furniture {
+                        let i=(y-oy)*2+x-ox;
+                        if name==expected[i] {
+                            let suffix=char::from(b'A'+i as u8);
+                            cell.set_classic(art,&format!("craft_{prefix}{suffix}"),&self.palette)
+                                .context("warming house original furniture finish")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -324,6 +346,37 @@ mod weather_station_art_tests {
         assert_eq!(changed,24);
         let mut wrong=blocks.clone();wrong[0]^=1;
         assert!(room.project(art,"house",6,&wrong)?.is_none());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod warming_house_art_tests {
+    use super::*;
+    #[test]
+    fn falls_warming_house_art_keeps_all_sixteen_native_furniture_cells_and_sign() -> Result<()> {
+        let art=super::super::drawings()?;
+        let room=plan("MnInternationalFallsWarmingHouse").expect("warming house");
+        let blocks=room.blocks()?;
+        assert_eq!((room.width(),room.height()),(5,5));
+        assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[2,7]]);
+        assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[4,4]]);
+        let projection=room.project(art,"house",5,&blocks)?.unwrap();
+        let mut changed=0;
+        for (i,cell) in projection.cells.iter().enumerate() {
+            let cell=cell.unwrap();
+            if cell.classic().name.starts_with("craft_Warm") {
+                let (x,y)=(i%10,i/10);
+                assert!(((2..=3).contains(&x)&&((2..=3).contains(&y)||(6..=7).contains(&y)))||
+                    ((6..=7).contains(&x)&&(2..=5).contains(&y)));
+                assert_eq!(cell.block,0x0a);
+                assert_ne!(cell.classic().glyphs(),cell.glyphs());
+                changed+=1;
+            }
+        }
+        assert_eq!(changed,16);
+        let mut wrong=blocks.clone();wrong[0]^=1;
+        assert!(room.project(art,"house",5,&wrong)?.is_none());
         Ok(())
     }
 }

@@ -264,6 +264,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/northern-districts.json"),
             include_str!("../../../planning/minnesota/revisions/1227-logging-museum/art.json"),
             include_str!("../../../planning/minnesota/revisions/1229-falls-weather-room/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1229-falls-warming-house/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/medical-device-district.json"),
             include_str!("../../../planning/minnesota/revisions/world-city-south/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-river-archive/art.json"),
