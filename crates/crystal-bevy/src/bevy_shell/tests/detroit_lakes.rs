@@ -685,6 +685,68 @@ fn detroit_lakes_controller_ranger_denies_each_missing_requirement() {
     }
 }
 
+/// The old hint said to look into a pond, discover shoots, or talk to a
+/// particular man. Those aren't registered interactions by themselves. Read
+/// the actual visible missing-note page and prove that the named signposts
+/// and walkers exist on the native route without inventing another flag.
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with Detroit Lakes"]
+fn detroit_ranger_missing_note_names_real_interactions_and_only_missing_clue() {
+    let (root, r, _) = load();
+    let map = &r.data().maps["MnR19C00R00"];
+    for (id,x,y) in [
+        ("MN_R19_OBSERVE_PINE",54,14),
+        ("MN_R19_OBSERVE_WETLAND",40,34),
+        ("MN_R19_OBSERVE_PRAIRIE",22,44),
+    ] {
+        assert!(map.events.bg_events.iter().any(|b| b.script==id && b.x==x && b.y==y));
+    }
+    for id in ["MN_R19_OAK_READER","MN_R19_PRAIRIE_WALKER"] {
+        assert!(map.objects.iter().any(|o| o.script==id));
+    }
+    let clues=[
+        ("MnDetroitPineNoteText","PINES: Read the","road to ITASCA."),
+        ("MnDetroitWetlandNoteText","POND: Read the","the flower bend."),
+        ("MnDetroitPrairieNoteText","FLOWERS: Read the","flower bend."),
+    ];
+    for (missing,(expected,verb,landmark)) in clues.into_iter().enumerate() {
+        let mut c=fixture(&root,&r,RANGER,(6,4));
+        flags(&mut c,true,Some(missing));
+        let before=quantity(&c,&r);
+        press(&mut c,GameButton::Up);
+        press(&mut c,GameButton::A);
+        let mut pages: BTreeMap<String,Vec<String>>=BTreeMap::new();
+        for _ in 0..160 {
+            c.wait_frames(128).expect("fully printed ranger page");
+            let snap=c.snapshot().expect("actual native clue");
+            if let Some(text)=snap.ui.text.as_ref() {
+                if let Some(page)=text.asm_text.as_ref() {
+                    let seen=pages.entry(text.label.clone()).or_default();
+                    if seen.last()!=Some(page) {
+                        seen.push(page.clone());
+                        if text.label==expected {
+                            let stem=format!("detroit-missing-{missing}-p{:02}",seen.len());
+                            eprintln!("NATIVE DETROIT {stem}: {}",page.replace('\n'," | "));
+                            c=super::minneapolis::capture(c,"NORTHSTAR_DETROIT_CLUE_PROOF_DIR",&stem)
+                                .expect("native ranger framebuffer");
+                        }
+                    }
+                }
+            } else if !snap.ui.text_window_open && !c.has_pending_script_work() { break; }
+            press(&mut c,GameButton::A);
+        }
+        let visible=|label:&str| pages.get(label).map(|p|p.join(" ").split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+        let intro=visible("MnDetroitNotesMissingText");
+        assert!(intro.contains("ROUTE 19") && intro.contains("Read three signs"),"{intro}");
+        let cue=visible(expected);
+        assert!(cue.contains(verb) && cue.contains(landmark),"{expected}: {cue}");
+        for (other,_,_) in clues { assert_eq!(pages.contains_key(other),other==expected); }
+        assert_eq!(quantity(&c,&r),before);
+        assert!(!event(&c,DONE));
+        for (i,flag) in NOTES.iter().enumerate() { assert_eq!(event(&c,flag),i!=missing); }
+    }
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with Detroit Lakes"]
 fn detroit_lakes_controller_observations_persist_on_the_real_itasca_return() {

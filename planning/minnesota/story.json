@@ -6567,27 +6567,30 @@
           ["BRAINERD. Bring it", "here to help."]
         ],
         "MnDetroitNotesMissingText": [
-          ["RANGER: I think I", "got the spring's"],
-          ["direction wrong.", "The wind may have"],
-          ["fooled me. I need", "three facts from"],
-          ["ROUTE 19."],
-          ["Head north. Ask", "the two walkers or"],
-          ["check the spots", "yourself."],
-          ["Bring me all three", "for a MAX REPEL."],
-          ["Here's what I", "still need."]
+          ["RANGER: The wind", "fooled my map!"],
+          ["Which way does", "the spring flow?"],
+          ["Take the north", "gate to ROUTE 19."],
+          ["Read three signs", "or ask the two"],
+          ["walkers there."],
+          ["Return here with", "all three findings"],
+          ["for a MAX REPEL."],
+          ["You still need:"]
         ],
         "MnDetroitPineNoteText": [
-          ["Pines. The man", "north of the old"],
-          ["man knows where", "new shoots grow."]
+          ["PINES: Read the", "sign on the east"],
+          ["road to ITASCA."],
+          ["Or ask the walker", "north of flowers."]
         ],
         "MnDetroitWetlandNoteText": [
-          ["Water. Ask the man", "north of the"],
-          ["old man which way", "the grass bends"],
-          ["under the water."]
+          ["POND: Read the", "sign northeast of"],
+          ["the flower bend."],
+          ["Or ask the walker", "north of flowers."],
+          ["Which way do the", "pond grasses bend?"]
         ],
         "MnDetroitPrairieNoteText": [
-          ["Flowers. Ask the", "old man by the"],
-          ["south bend which", "side opens first."]
+          ["FLOWERS: Read the", "sign at the south"],
+          ["flower bend."],
+          ["Or ask the elder", "near that bend."]
         ],
         "MnDetroitNotesReviewText": [
           ["RANGER: Flowers on", "the sunny side."],
@@ -48299,47 +48302,30 @@
           ]
         ],
         "MnDetroitNotesMissingText": [
-          [
-            "My spring map's",
-            "got a few gaps."
-          ],
-          [
-            "North gate",
-            "to ROUTE 19."
-          ]
+          ["RANGER: The wind", "fooled my map!"],
+          ["Which way does", "the spring flow?"],
+          ["Take the north", "gate to ROUTE 19."],
+          ["Read three signs", "or ask the two"],
+          ["walkers there."],
+          ["Return here with", "all three findings"],
+          ["for a MAX REPEL."],
+          ["You still need:"]
         ],
         "MnDetroitPrairieNoteText": [
-          [
-            "At the south bend,",
-            "look for a gap"
-          ],
-          [
-            "in the pink",
-            "flowers."
-          ]
+          ["FLOWERS: Read the", "sign at the south"],
+          ["flower bend."],
+          ["Or ask the elder", "near that bend."]
         ],
         "MnDetroitWetlandNoteText": [
-          [
-            "At the bend,",
-            "go northeast."
-          ],
-          [
-            "Look in the pond."
-          ],
-          [
-            "Which way do the",
-            "grasses lean?"
-          ]
+          ["POND: Read the", "sign northeast of"],
+          ["the flower bend."],
+          ["Or ask the walker", "north of flowers."],
+          ["Which way do the", "pond grasses bend?"]
         ],
         "MnDetroitPineNoteText": [
-          [
-            "Take the east road",
-            "toward ITASCA."
-          ],
-          [
-            "Find shoots",
-            "between the pines."
-          ]
+          ["PINES: Read the", "sign on the east"],
+          ["road to ITASCA."],
+          ["Or ask the walker", "north of flowers."]
         ],
         "MnDetroitNotesReviewText": [
           [
@@ -96609,29 +96595,25 @@
     },
     "MnDetroitLakesRangerCabin": {
       "MnDetroitPineNoteText": [
-        ["Pines on ROUTE 19."],
-        ["Ask the walker", "north of the old"],
-        ["man where new", "shoots grow."]
+        ["PINES: Read the", "sign on the east"],
+        ["road to ITASCA."],
+        ["Or ask the walker", "north of flowers."]
       ],
       "MnDetroitWetlandNoteText": [
-        ["RANGER: Ask", "the walker north"],
-        ["of the flower bend", "about the pond."],
-        ["He also knows", "the pines."],
-        ["Under the water,", "which way does"],
-        ["the grass lean?"]
+        ["POND: Read the", "sign northeast of"],
+        ["the flower bend."],
+        ["Or ask the walker", "north of flowers."],
+        ["Which way do the", "pond grasses bend?"]
       ],
       "MnDetroitNotesMissingText": [
-        ["RANGER: The wind", "fooled me. I drew"],
-        ["the spring running", "the wrong way!"],
-        ["Go through", "the north gate"],
-        ["to ROUTE 19."],
-        ["Ask both walkers", "about the flowers,"],
-        ["pines and pond."],
-        ["You can check", "all three places"],
-        ["yourself, too."],
-        ["Bring me all", "three findings"],
+        ["RANGER: The wind", "fooled my map!"],
+        ["Which way does", "the spring flow?"],
+        ["Take the north", "gate to ROUTE 19."],
+        ["Read three signs", "or ask the two"],
+        ["walkers there."],
+        ["Return here with", "all three findings"],
         ["for a MAX REPEL."],
-        ["Here's what", "I'm missing."]
+        ["You still need:"]
       ],
       "MnDetroitNotesAfterText": [
         ["RANGER: I turned", "the arrow around!"],
