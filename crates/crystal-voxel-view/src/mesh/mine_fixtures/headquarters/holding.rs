@@ -4,8 +4,11 @@ use super::{CYAN, GOLD, PAPER};
 use crate::mesh::mine_fixtures::{AMBER, COPPER, IRON, Machine, RED, RIM, STEEL};
 
 pub(super) fn crate_stack(m: &mut Machine<'_>, sealed: bool) {
-    let wood = [0.51, 0.27, 0.1];
-    let trim = [0.78, 0.49, 0.22];
+    // Original ICE cargo room art is amber freight with dark blue
+    // structural framing and bright label, not pale unfinished lumber.
+    let wood = if sealed {[0.57,0.29,0.12]} else {[0.61,0.34,0.16]};
+    let trim = [0.18,0.28,0.37];
+    let rib = [0.43,0.55,0.62];
     let height = if sealed { 15. } else { 10. };
     m.plate([0., height / 2., 0.], [30., height, 30.], wood);
     for x in [-14., 14.] {
@@ -13,6 +16,28 @@ pub(super) fn crate_stack(m: &mut Machine<'_>, sealed: bool) {
     }
     for z in [-14., 14.] {
         m.plate([0., height, z], [31., 2., 3.], trim);
+    }
+    // Welded blue-gray base/crown and inset amber slats on both real
+    // visible faces. Every piece remains inside the original 32px lot
+    // and the previous crate height/support envelope.
+    for z in [-15.35,15.35] {
+        m.plate([0.,1.15,z],[29.5,1.7,0.7],trim);
+        m.plate([0.,height-1.15,z],[29.5,1.7,0.7],trim);
+        for x in [-10.,0.,10.] {
+            m.plate([x,height/2.,z],[0.45,height-3.2,0.18],[0.28,0.17,0.11]);
+        }
+        for x in [-12.7,12.7] {
+            for y in [1.15,height-1.15] {
+                m.plate([x,y,z.signum()*15.82],[1.0,1.0,0.25],rib);
+            }
+        }
+        if !sealed {
+            m.plate([0.,height*0.53,z.signum()*15.6],[8.,4.,0.32],trim);
+            m.plate([0.,height*0.53,z.signum()*15.81],[6.,2.8,0.22],PAPER);
+            for x in [-1.5,0.,1.5] {
+                m.plate([x,height*0.53,z.signum()*15.95],[0.35,1.8,0.10],IRON);
+            }
+        }
     }
     if sealed {
         for x in [-9., 9.] {

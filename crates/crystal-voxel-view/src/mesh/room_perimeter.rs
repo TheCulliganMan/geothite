@@ -306,6 +306,70 @@ fn rear_paint_template(
     Some(row)
 }
 
+// The Cargo Basement's actual 2801 steel belt was being recolored by a
+// generic legacy underground perimeter donor. Its native battle camera
+// faces the real south return, so even the otherwise correct crates had
+// a completely wrong brown void behind them. Build the same source
+// profile in a dimensional, steel-blue wall, then let the ordinary
+// perimeter machinery preserve cutaway ranges, map edges and warps.
+fn cargo_template(
+    out:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,
+)->Option<usize>{
+    if frame.map_id.as_ref()!="MnIceCargoBasement"
+        || frame.source_map_size_core_tiles!=Some(bevy::prelude::UVec2::new(30,24))
+        || cells.len()!=g.width*g.height {return None;}
+    const DRAWING:[u16;16]=[254,253,254,253,252,251,252,251,250,249,250,249,248,247,248,247];
+    let (col,row)= (0..g.height.saturating_sub(3)).find_map(|row|{
+        (0..g.width.saturating_sub(3)).find_map(|col|{
+            let x=frame.grid_origin.x+col as i32;
+            let z=frame.grid_origin.y+row as i32;
+            if x<0 || z<0 || x>=60 || z>=48 || x%4!=0 || z%4!=0
+                || !(z==0||z==44||x==0||x==56) {return None;}
+            (0..4).all(|dy|(0..4).all(|dx|{
+                let t=&cells[(row+dy)*g.width+col+dx].source;
+                t.tileset_id.as_ref()=="underground" && t.metatile_id==0x40
+                    && t.subtile_column as usize==dx && t.subtile_row as usize==dy
+                    && t.tile_index==DRAWING[dy*4+dx]
+            })).then_some((col,row))
+        })
+    })?;
+    let w=g.origin_x+col as f32*g.tile_width;
+    let front=g.origin_z+(row+2) as f32*g.tile_height;
+    let sx=g.tile_width/8.;
+    let sy=g.tile_height/8.;
+    let navy=[0.085,0.15,0.22];
+    let steel=[0.18,0.29,0.39];
+    let edge=[0.38,0.54,0.61];
+    let deep=[0.047,0.087,0.13];
+    let cyan=[0.22,0.68,0.77];
+    let mut panel=|b:[f32;6],paint:[f32;3]|{
+        architecture_box(&mut out.solid,
+            [w+b[0]*sx,w+b[1]*sx,b[2]*sy,b[3]*sy,front+b[4]*sy,front+b[5]*sy],paint);
+    };
+    // Layered enclosed steel backing and bolted face. All relief is
+    // recessed into the exact wall thickness, never the combat floor.
+    panel([0.,16.,0.,32.,-4.8,-1.0],navy);
+    panel([0.,16.,0.,2.0,-1.0,0.],deep);
+    panel([0.,16.,30.5,32.,-1.0,0.],edge);
+    panel([1.0,15.0,3.0,22.0,-1.0,-0.65],deep);
+    panel([1.5,14.5,3.5,21.5,-0.65,-0.45],steel);
+    for x in [0.3,15.0] {panel([x,x+0.70,2.,30.5,-1.0,0.],edge);}
+    // Two broad cargo wall fields matching the 2D bulkhead, cyan
+    // conduction line and ventilator. Thin braces catch sidelight.
+    for y in [2.5,22.4,28.8] {panel([0.9,15.1,y,y+0.55,-0.65,-0.1],edge);}
+    panel([1.1,14.9,23.0,27.8,-1.0,-0.68],deep);
+    for x in [1.8,3.6,5.4,7.2,9.,10.8,12.6,14.0] {
+        panel([x,x+0.46,23.45,27.35,-0.66,-0.35],steel);
+    }
+    panel([1.1,14.9,29.25,30.0,-0.55,-0.24],cyan);
+    panel([1.1,14.9,29.02,29.2,-0.70,-0.20],deep);
+    for x in [2.2,13.8] { for y in [4.2,20.8] {
+        panel([x-.35,x+.35,y-.35,y+.35,-0.45,-0.12],edge);
+    }}
+    out.solid.uvs.fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    Some(row)
+}
+
 /// Legacy rooms retain source-band walls instead of a modeled panel. Continue
 /// those exact bands, including their atlas paint, over a closed backing.
 fn source_band_template(
@@ -574,7 +638,9 @@ pub(in crate::mesh) fn append(
             )
         });
     let mut template = TerrainMeshData::default();
-    let donor_row = if frame.map_id.as_ref() == "VermilionGym" {
+    let donor_row = if let Some(row)=cargo_template(&mut template,frame,cells,g) {
+        row
+    } else if frame.map_id.as_ref() == "VermilionGym" {
         let Some(row) = vermilion_room::template(&mut template, frame, cells, g, profiles) else {
             return;
         };
@@ -939,6 +1005,40 @@ pub(in crate::mesh) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cargo_native_guard_room_shell_uses_exact_steel_border_and_preserves_contact() {
+        use crate::mesh::tests::frame;
+        let sources=[254,253,254,253,252,251,252,251,250,249,250,249,248,247,248,247]
+            .into_iter().enumerate().map(|(i,tile_index)|VisualTileSource{
+                tileset_id:"underground".into(),metatile_id:0x40,
+                subtile_column:(i%4) as u8,subtile_row:(i/4)as u8,tile_index
+            }).collect();
+        let mut room=frame(4,4,sources);
+        room.map_id="MnIceCargoBasement".into();
+        room.source_map_size_core_tiles=Some(UVec2::new(30,24));
+        room.grid_origin=IVec2::ZERO;
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let cells=room.tiles.iter().collect::<Vec<_>>();
+        let mut t=TerrainMeshData::default();
+        assert_eq!(cargo_template(&mut t,&room,&cells,&g),Some(0));
+        assert!(t.footing_heights.is_empty() && t.textured.indices.is_empty());
+        assert!(t.solid.positions.iter().all(|v|v[1]>=0. && v[2]<=16.));
+        assert!(t.solid.positions.iter().any(|v|v[1]>30.));
+        assert!(t.solid.colors.iter().any(|c|c[2]>c[0]*2. && c[1]>c[0]*2.));
+        // Rotate the actual same-map wall through its south return. It
+        // remains outside the room and has the same camera cutaway plane
+        // used by the encounter terrain witness and support solver.
+        let mut scene=TerrainMeshData::default();
+        let b=[0.,16.,11.2,16.];
+        append_section(&mut scene,&t.solid,&t.textured,b,Edge::South,48.,0.,16.);
+        assert!(scene.solid.positions.iter().all(|p|p[2]>=48.));
+        assert_eq!(scene.camera_wall_solid_ranges.len(),1);
+        assert!(scene.footing_heights.is_empty());
+        room.tiles[0].source.tile_index=0;
+        let cells=room.tiles.iter().collect::<Vec<_>>();
+        assert!(cargo_template(&mut TerrainMeshData::default(),&room,&cells,&g).is_none());
+    }
 
     #[test]
     fn minnesota_clinic_returns_repeat_the_wall_paint_only() {
