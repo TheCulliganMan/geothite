@@ -156,7 +156,15 @@ impl Benches {
             frame.palette[1] = snow_back[1];
             return true;
         }
-        let floor = if self.snow && self.style == Style::Fair {snow_back[0]} else {frame.palette[0]};
+        let floor = if self.snow && self.style == Style::Fair {
+            snow_back[0]
+        } else {
+            // Minneapolis uses the same legacy summer reference as its
+            // native fence and sign boards. The lower plaza owns its
+            // independent masonry/shadow, so only this authenticated upper
+            // bench backing changes (never any real wood or iron).
+            super::urban_signs::backing(frame.palette[0],self.light,self.snow)
+        };
         frame.palette = palette(self.style, self.snow, self.light);
         frame.palette[0] = floor;
         frame.indices = std::array::from_fn(|k| pixel(self.style, x * 8 + k % 8, y * 8 + k / 8));
@@ -232,6 +240,30 @@ mod tests {
                 }
                 let mut bad=original.clone();bad.indices[0]^=1;assert!(!winter.draw(p,0x86,g,&mut bad));
             }
+        }
+    }
+    #[test]
+    fn minneapolis_snow_bench_replaces_only_native_warm_upper_background() {
+        for (light,legacy) in [(Light::Day,[222,255,222]),(Light::Night,[123,115,198])] {
+            let winter=Benches{style:Style::City,block:0x8e,light,snow:true};
+            let dry=Benches{style:Style::City,block:0x8e,light,snow:false};
+            let mut count=0;
+            for (i,&g) in CITY.iter().enumerate() {
+                let p=[(i%4)as i32,(i/4)as i32];let mut original=raw(i);
+                original.palette[0]=legacy;
+                let mut snow=original.clone();let mut clear=original.clone();
+                assert_eq!(winter.draw(p,0x8e,g,&mut snow),i<8);
+                assert_eq!(dry.draw(p,0x8e,g,&mut clear),i<8);
+                assert_eq!(snow.indices,clear.indices);
+                if i<8 {
+                    assert_eq!(clear.palette[0],legacy);
+                    assert_eq!(snow.palette[0],light.illuminate([[213,228,239];4])[0]);
+                    count+=snow.indices.iter().filter(|&&x|x==0).count();
+                } else {
+                    assert_eq!(snow.palette,original.palette);assert_eq!(snow.indices,original.indices);
+                }
+            }
+            assert_eq!(count,206);
         }
     }
     #[test]
