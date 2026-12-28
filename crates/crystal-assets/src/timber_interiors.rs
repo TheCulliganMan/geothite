@@ -41,7 +41,7 @@ mod union_hall_craft;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
 pub use landmark_rooms::has_landmark_plan;
-pub use projection::{Cell, Glyph, Interior, resolve};
+pub use projection::{Cell, Glyph, Interior, resolve, resolve_before_household_variety};
 
 type Palette = [[u8; 12]; 8];
 type Detail = (usize, usize, String, [String; 4]);

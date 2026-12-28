@@ -450,11 +450,26 @@ impl PublicRoom {
 pub fn resolve(
     map: &str, tileset: &str, width: usize, blocks: &[u16], layout: &[u8],
 ) -> Result<Option<Interior>> {
+    let mut base=resolve_before_household_variety(map,tileset,width,blocks,layout)?;
+    if let Some(room)=&mut base {
+        let art=drawings()?;
+        super::household_variety::apply(art,map,width,room)?;
+        super::field_architecture::apply(art,map,room)?;
+    }
+    Ok(base)
+}
+
+/// The exact renderer preimage immediately before household and architecture
+/// finishes. This shares the production resolver stages; native integration
+/// receipts use it to distinguish a flat finish from the existing model
+/// owner rather than assuming their names have to be identical.
+#[doc(hidden)]
+pub fn resolve_before_household_variety(
+    map: &str, tileset: &str, width: usize, blocks: &[u16], layout: &[u8],
+) -> Result<Option<Interior>> {
     if crate::service_interiors::plan(map).is_some() {
         let art = drawings()?;
-        if let Some(mut interior) = super::service::project(art, map, tileset, width, blocks, layout)? {
-            super::household_variety::apply(art, map, width, &mut interior)?;
-            super::field_architecture::apply(art, map, &mut interior)?;
+        if let Some(interior) = super::service::project(art, map, tileset, width, blocks, layout)? {
             return Ok(Some(interior));
         }
     }
@@ -466,8 +481,6 @@ pub fn resolve(
         super::river_archive::apply(art, map, tileset, width, blocks, room)?;
         super::foundry_craft::apply(art, map, tileset, width, blocks, room)?;
         super::campus_library::apply(art, map, tileset, width, blocks, room)?;
-        super::household_variety::apply(art, map, width, room)?;
-        super::field_architecture::apply(art, map, room)?;
     }
     Ok(base)
 }

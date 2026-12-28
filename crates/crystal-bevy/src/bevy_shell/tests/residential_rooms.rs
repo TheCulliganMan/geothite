@@ -124,12 +124,17 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
     assert_eq!(profiles.len(),128);
     let mut counts=std::collections::BTreeMap::<String,(usize,usize)>::new();
     let mut rooms=0;
+    let mut layered_rail=0;
     for (name,profile) in profiles {
         let map=runtime.data().maps.get(&name).expect("existing profiled Minnesota room");
         let bank=&map.attributes.tileset_name;
         let w=usize::from(map.attributes.width);
         let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).unwrap_or(&[]);
         let Some(room)=timber_interiors::resolve(&name,bank,w,&map.blocks,layout)? else{continue};
+        let original=timber_interiors::resolve_before_household_variety(&name,bank,w,&map.blocks,layout)?
+            .expect("exact pre-household native room");
+        assert_eq!(room.cells.len(),original.cells.len());
+        assert_eq!(room.sheet,original.sheet);
         let collision=&runtime.data().tilesets[bank].collision;
         let mut furniture=0;
         let mut material=0;
@@ -137,6 +142,14 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
             let Some(cell)=cell else{continue};
             let classic=cell.classic();
             let Some(variant)=classic.name.strip_prefix("hv_") else{continue};
+            let prior=original.cells[i].expect("exact pre-existing native cell");
+            let prior_classic=prior.classic();
+            assert_eq!(cell.block,prior.block,"{name}/{i} native block owner");
+            assert_eq!(cell.classic_only(),prior.classic_only(),"{name}/{i} projection role");
+            if !cell.classic_only() {
+                assert_eq!(cell.name,prior.name,"{name}/{i} original modeled owner");
+                assert!(cell.glyphs()==prior.glyphs(),"{name}/{i} original model pixels and palette");
+            }
             let x=i%(w*2);
             let y=i/(w*2);
             let live=map.blocks[y/2*w+x/2];
@@ -152,12 +165,16 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
                 if matches!(base,"travelChest"|"mixedBooks"|"sideboard"|"receiver"|"lantern"){
                     assert!(!warp,"furnishing may not replace an actual warp");
                     assert_eq!(variant,format!("{base}_{profile}"));
-                    if !cell.classic_only(){assert_eq!(cell.name,base);}
+                    assert_eq!(prior_classic.name,base,"{name}/{x},{y} actual preceding flat furnishing");
                     furniture+=1;
                 }else{
                     let source=variant.split('_').next().unwrap();
                     assert!(matches!(source,"oakBoard"|"oakShade"|"oakJoin"|"oakShadeJoin"|"pine"|"pineLight"|"ash"|"ashLight"|"dlCrown"|"dlFront"|"dlFoot"));
-                    if !cell.classic_only(){assert_eq!(cell.name,source);}
+                    assert_eq!(prior_classic.name,source,"{name}/{x},{y} actual preceding flat material");
+                    if prior.name=="hallRail" && matches!(source,"oakBoard"|"oakJoin") {
+                        assert!(prior.has_finish() && !cell.classic_only());
+                        layered_rail+=1;
+                    }
                     material+=1;
                 }
             }
@@ -172,6 +189,7 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
     assert!(counts.values().map(|&(f,_)|f).sum::<usize>()>=150,"{counts:?}");
     assert!(counts.values().map(|&(_,m)|m).sum::<usize>()>=150,"{counts:?}");
     assert!(rooms>=70,"real native furnished rooms: {rooms}");
+    assert!(layered_rail>0,"the composed Duluth hallRail→board→household variant must preserve its actual 3D model owner");
     eprintln!("native household variety: {rooms} furniture rooms, {counts:?}");
     Ok(())
 }
