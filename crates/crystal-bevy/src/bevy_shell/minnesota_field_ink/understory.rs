@@ -172,7 +172,21 @@ fn snag(x: i32, y: i32, snow: bool, put: &mut Pen<'_>) {
         "    kk                     ",
     ].iter().enumerate() {
         for (u, mark) in row.bytes().enumerate() {
-            let c = match mark {
+            // This is the actual fallen-wood crown of the original snag,
+            // not new snow particles or a tint over the forest. The previous
+            // winter only coated seven moss pixels, leaving the top almost
+            // entirely summer-orange. Keep its broken limbs, cut end, deep
+            // fissures and exact ten-row silhouette in both seasons.
+            let exposed_bark = matches!(mark,b'b'|b'o') && match v {
+                2 => u==16,
+                3 => (13..=21).contains(&u),
+                4 => (7..=19).contains(&u),
+                5 => (6..=12).contains(&u),
+                _=>false,
+            };
+            let c = if snow && exposed_bark {
+                if v<=3 {0xe1f9fd} else if v==4 {0xd1eaf1} else {0xa0c6d5}
+            } else {match mark {
                 b'k' => 0x403337,
                 b'b' => 0x9c5b35,
                 b'o' => 0x694334,
@@ -181,7 +195,7 @@ fn snag(x: i32, y: i32, snow: bool, put: &mut Pen<'_>) {
                 b's' if snow => 0xe1f9fd,
                 b's' => 0x9ab951,
                 _ => continue,
-            };
+            }};
             put(x + u as i32, y - 9 + v as i32, c, 255);
         }
     }
@@ -265,4 +279,23 @@ impl Drift {
             put(x + tilt, y, 0xaa5837, alpha);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn native_fallen_snag_snow_preserves_shape_endgrain_and_every_clear_ink(){
+    use std::collections::BTreeMap;
+    let paint=|snow|{let mut out=BTreeMap::new();snag(2,15,snow,&mut|x,y,c,a|{assert_eq!(a,255);out.insert((x,y),c);});out};
+    let clear=paint(false);let snow=paint(true);
+    assert!(clear.keys().eq(snow.keys()));
+    let mut changed=0;let mut powder=0;let mut endgrain=0;
+    for (&p,&c) in &clear {
+        let b=snow[&p];
+        if matches!(c,0x403337|0xf3bb72|0x274536) {assert_eq!(b,c);}
+        if c==0xf3bb72 {endgrain+=1;}
+        if c!=b {assert!(p.1<=11);assert!(matches!(b,0xe1f9fd|0xd1eaf1|0xa0c6d5));changed+=1;}
+        if matches!(b,0xe1f9fd|0xd1eaf1|0xa0c6d5) {powder+=1;}
+    }
+    assert_eq!(endgrain,22);assert_eq!(clear.values().filter(|&&c|c==0x9ab951).count(),7);
+    assert!(changed>=30 && powder>=30,"real exposed snag powder {changed} {powder}");
 }
