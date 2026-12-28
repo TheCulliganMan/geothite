@@ -4613,3 +4613,49 @@ fn cinematic_brannic_capitol_badge_keeps_unresolved_depot_objective_visible() {
     mark_runtime_snapshot_dirty(&mut c.shell);press(&mut c,GameButton::Up);press(&mut c,GameButton::A);finish(&mut c);
     assert!(event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
 }
+
+#[test]
+#[ignore = "single real Pine badge battle with prior signed report and full Giga Drain stack"]
+fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
+    const GYM:&str="MnBemidjiGym";
+    const ORLIS:&str="MnBemidjiGymLeader";
+    const WON:&str="EVENT_MN_GYM_7_DEFEATED";
+    const TM:&str="EVENT_MN_GYM_7_TM_RECEIVED";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[GYM];
+    assert!(map.scripts.contains_key("MnN2NorthOrlisMineAct"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(ORLIS)&&(o.x,o.y)==(12,3)));
+    let mut c=super::interior_life::fixture(&root,&r,GYM,(12,4));
+    let state=c.shell.shell.session_mut().state_mut();
+    state.badges.johto=[true,true,true,true,true,true,false,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..6] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
+    for flag in ["EVENT_MN_HEADWATERS_REPORT","EVENT_MN_GYM_7_COURT_OPEN","EVENT_MN_GYM_7_TRAINER_1_DEFEATED",
+        "EVENT_MN_GYM_7_TRAINER_2_DEFEATED","EVENT_MN_GYM_7_TRAINER_3_DEFEATED","EVENT_MN_REED_WORKER_RELEASED"] {
+        state.flags.set_event_flag(flag,true).expect("declared prior signed report and court preparation");
+    }
+    for species in ["BOREALYNX","VALORYTHM","MUSKETUNGE"] {
+        let p=r.data().create_pokemon(species,90,Dv::default()).expect("trained original partner");
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    let item=&r.data().items["TM_GIGA_DRAIN"];
+    assert!(state.bag.add_item(item,99).expect("saturated exact TM stack"));
+    state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c,GameButton::Up);press(&mut c,GameButton::A);battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnN2NorthOrlisMinePermitText");
+    assert!(event(&c,WON));assert!(event(&c,"EVENT_MN_HEADWATERS_REPORT"));
+    assert!(c.shell.shell.session().state().badges.johto[6]);assert!(!event(&c,TM));
+    assert_eq!(c.snapshot().expect("local Orlis pose").visible_object_runtime_tiles[ORLIS],crystal_core::world::map::TilePosition::new(13,4));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("25-orlis-permit.crystalsave")).expect("actual local mine permission checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","25-orlis-permit").expect("native 2D frame");
+    }
+    super::winona::cinematic_read(&mut c,"MnN2NorthOrlisMinePermitText",&["PINE BADGE","signed report","EAST","BEMIDJI","ROUTE 9","railway keeper","Nell"]);
+    assert!(!event(&c,"EVENT_MN_N2_RAIL_WARNING"));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
+    assert!(!event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
+    assert_eq!(c.snapshot().expect("Orlis source restored").visible_object_runtime_tiles[ORLIS],crystal_core::world::map::TilePosition::new(12,3));
+    c=continue_save(&mut c,&root,&r);assert!(event(&c,WON));assert!(!event(&c,TM));
+    assert!(c.shell.shell.session_mut().state_mut().bag.remove_item(item,1).expect("make room for real retry"));
+    mark_runtime_snapshot_dirty(&mut c.shell);press(&mut c,GameButton::Up);press(&mut c,GameButton::A);finish(&mut c);
+    assert!(event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
+}
