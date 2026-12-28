@@ -31,6 +31,52 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Headwaters uses the earlier southern stand painter (style 2), NOT the
+// regional Boreal salt. Preserve that precise source-defined family choice.
+#[derive(Clone,Copy,Debug,Eq,PartialEq)]
+pub enum HeadwatersTree{Birch,Oak,Maple,WhitePine,Spruce,Fir}
+#[rustfmt::skip]
+const HEADWATERS_NW:[u32;24]=[
+0xffffefff,0xe0206fdf,0xc003081f,0x8803f803,0x3f003,0x38000007,0x38000007,0xf80c0007,
+0xf80c0007,0xb0000007,0x20000007,0x7,0x7,0x7,0x100003,0x100007,0x7,0x1,0x1,0x1,0x601,0x80f01,0xfa0c3fa1,0xfe0fffff,
+];
+#[rustfmt::skip]
+const HEADWATERS_SW:[u32;24]=[
+0xfe007fff,0xb80007f9,0xb800034f,0x6800000b,0x1e409,0x12007,0x1c007,0x10cef,
+0x1d83,0x2dfb,0x1df3,0x1dff,0x5ff,0x21bf,0x713f,0x79ff,0xcb0,0x30190,0x30000,0x100000,0x180026,0x7ff107ee,0x7fff07be,0x0,
+];
+#[rustfmt::skip]
+const HEADWATERS_NE:[u32;24]=[
+0xff,0xdf,0x87,0x85,0x84,0x88,0x80,0x8f,0x8f,0xcf,0xee,0xe4,0xe0,0xc0,0x88,0x88,0x88,0x80,0x80,0x84,0x90,0xc1,0xe1,0xff,
+];
+#[rustfmt::skip]
+const HEADWATERS_SE:[u32;24]=[
+0xff,0xab,0xc5,0x88,0x83,0x80,0x80,0x80,0xe0,0xe0,0xe0,0xe0,0xe0,0xc0,0xc0,0x0,0x0,0x0,0x0,0x0,0x6,0x2,0x2,0x0,
+];
+fn southern_variation(x:i32,y:i32)->usize{
+    let n=(x as u32).wrapping_mul(0x9e37_79b9)^(y as u32).wrapping_mul(0x85eb_ca6b);
+    ((n^(n>>16)).wrapping_mul(0x7feb_352d)>>16)as usize
+}
+pub fn headwaters_kind(col:i32,row:i32)->HeadwatersTree{
+    use HeadwatersTree::*;
+    let local=southern_variation(col,row);
+    let stand=southern_variation(col.div_euclid(5),row.div_euclid(6));
+    if stand%7==1&&local%5!=0 {
+        if local%4==0{Birch}else if local%2==0{Oak}else{Maple}
+    }else{[WhitePine,Spruce,Fir][local%3]}
+}
+pub fn headwaters_half(map:&str,p:[i32;2])->Option<HeadwatersTree>{
+    if p[0]%2!=0||p[1]%4!=0{return None;}
+    let(width,rows,chart):(i32,&[u32],[i32;2])=match map{
+        "MnR08C00R00"=>(32,&HEADWATERS_NW,[0,0]),"MnR08C00R01"=>(32,&HEADWATERS_SW,[0,96]),
+        "MnR08C01R00"=>(8,&HEADWATERS_NE,[128,0]),"MnR08C01R01"=>(8,&HEADWATERS_SE,[128,96]),
+        _=>return None,
+    };
+    let(x,y)=(p[0].div_euclid(4),p[1].div_euclid(4));
+    if (0..width).contains(&x)&&(0..rows.len()as i32).contains(&y)&&rows[y as usize]&(1<<x)==0{return None;}
+    Some(headwaters_kind((p[0]+chart[0]).div_euclid(2),(p[1]+chart[1]).div_euclid(2)+1))
+}
+
 // West Itasca Trail native late-thaw full crown recipes. All 18 exact
 // originals are authenticated by the classic private donor hash and roles.
 #[rustfmt::skip]
@@ -206,6 +252,25 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn headwaters_all_four_sheets_match_southern_style_two_source_chart(){
+    let mut counts=[0;4];
+    let mut kinds=[0;6];
+    for(i,map,width,rows,chart)in[(0,"MnR08C00R00",32,&HEADWATERS_NW,[0,0]),(1,"MnR08C00R01",32,&HEADWATERS_SW,[0,96]),
+        (2,"MnR08C01R00",8,&HEADWATERS_NE,[128,0]),(3,"MnR08C01R01",8,&HEADWATERS_SE,[128,96])]{
+        for y in 0..24{for x in 0..width{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let(col,row)=((p[0]+chart[0])/2,(p[1]+chart[1])/2+1);
+            let expected=owned.then(||headwaters_kind(col,row));
+            assert_eq!(headwaters_half(map,p),expected);
+            if let Some(kind)=expected{counts[i]+=1;kinds[kind as usize]+=1;}
+        }}}
+    }
+    assert_eq!(counts,[388,450,170,96]);
+    assert!(kinds.iter().all(|n|*n>0),"{kinds:?}");
+    assert_eq!(headwaters_half("MnR08C00R00",[128,0]),headwaters_half("MnR08C01R00",[0,0]));
+    assert_eq!(headwaters_half("MnR08C00R00",[0,96]),headwaters_half("MnR08C00R01",[0,0]));
+ }
+
  #[test]fn west_itasca_thaw_crowns_match_original_boreal_chart_across_east_sheet(){
     let mut counts=[0;2];
     for (i,map,rows,offset) in [(0,"MnR14C00R00",&ITASCA_WEST_NORTH[..],0),(1,"MnR14C00R01",&ITASCA_WEST_SOUTH[..],96)]{
