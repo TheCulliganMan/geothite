@@ -243,6 +243,7 @@ impl HumanIdle {
             hips,
             width: look.width,
             manner,
+            battle_manner,
             phase: (seed % 997) as f32 / 997. * TAU,
             hands: crate::hand_pose::Hands::new(rig),
         }
