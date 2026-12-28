@@ -82,7 +82,144 @@ fn bird_roof(snow: bool) -> Vec<Face> {
     }
     out
 }
+pub(super) fn net_roof_y(x: f32, d: f32) -> f32 {
+    let side = (x - 0.09).min(7.91 - x) / 1.45;
+    3.46 + 1.04 * ((1. - ((d - 4.) / 3.59).abs()).max(0.)).min(side.clamp(0., 1.))
+}
+fn net_roof(snow: bool) -> Vec<Face> {
+    // The whole roof hips down at the eaves. Its dark green tiles have
+    // coherent staggered patches; every snow face uses the same geometry.
+    let mut out = vec![];
+    let mut xs = (0..=20)
+        .map(|i| 0.09 + 7.82 * i as f32 / 20.)
+        .collect::<Vec<_>>();
+    xs.extend([1.54, 6.46]);
+    xs.sort_by(f32::total_cmp);
+    let ds = (0..=16)
+        .map(|i| 0.41 + 7.18 * i as f32 / 16.)
+        .collect::<Vec<_>>();
+    for (i, x) in xs.windows(2).enumerate() {
+        for (j, d) in ds.windows(2).enumerate() {
+            let p = |x, d| [x, net_roof_y(x, d), d];
+            let q = [p(x[0], d[0]), p(x[1], d[0]), p(x[1], d[1]), p(x[0], d[1])];
+            let tint = 0.74 + 0.045 * ((i * 19 + j * 7) % 9) as f32;
+            let color = colour(Kind::Net).map(|v| v * tint);
+            for q in [[q[0], q[1], q[2], q[2]], [q[0], q[2], q[3], q[3]]] {
+                out.push((q, color));
+                if snow {
+                    out.push((q.map(|[x, y, d]| [x, y + 0.075, d]), SNOW));
+                }
+            }
+        }
+    }
+    out
+}
+/// Thin diagonal cords clipped to the real wide upper net frame; no chord
+/// stretches across the door or beyond the native facade.
+pub(super) fn net_lattice() -> Vec<[[f32; 3]; 4]> {
+    let mut out = vec![];
+    let (l, r, b, t) = (0.78f32, 6.45f32, 2.70f32, 3.25f32);
+    for dir in [-1., 1.] {
+        for i in -2..17 {
+            let x = l + i as f32 * 0.43;
+            let dx = dir * (t - b) * 0.82;
+            let low = ((l + 0.04 - x) / dx).min((r - 0.04 - x) / dx).max(0.);
+            let high = ((l + 0.04 - x) / dx).max((r - 0.04 - x) / dx).min(1.);
+            if high - low < 0.02 {
+                continue;
+            }
+            let a = [x + dx * low, b + (t - b) * low];
+            let z = [x + dx * high, b + (t - b) * high];
+            let depth = if dir > 0. { 0.23 } else { 0.225 };
+            out.push([
+                [a[0] - 0.035, a[1], depth],
+                [a[0] + 0.035, a[1], depth],
+                [z[0] + 0.035, z[1], depth],
+                [z[0] - 0.035, z[1], depth],
+            ]);
+        }
+    }
+    out
+}
+/// The native red door is a rounded panel with a substantial warm carved
+/// border. Rings and center fan share a true semicircular doorway silhouette.
+pub(super) fn net_arch(c: f32) -> Vec<Face> {
+    let mut out = vec![];
+    let (y, r, outer) = (1.78, 0.70, 0.91);
+    let p = |i: usize, a: f32, d: f32| {
+        let theta = i as f32 * std::f32::consts::PI / 16.;
+        [c + a * theta.cos(), y + a * theta.sin(), d]
+    };
+    for i in 0..16 {
+        out.push((
+            [
+                p(i, outer, 0.27),
+                p(i + 1, outer, 0.27),
+                p(i + 1, r, 0.27),
+                p(i, r, 0.27),
+            ],
+            [0.80, 0.59, 0.29],
+        ));
+        out.push((
+            [
+                [c, y, 0.31],
+                p(i, r, 0.31),
+                p(i + 1, r, 0.31),
+                p(i + 1, r, 0.31),
+            ],
+            [0.57, 0.09, 0.055],
+        ));
+    }
+    out
+}
+/// Native front planter shrub: overlapping small leafy boughs, not a second
+/// tree. Snow caps only the upper faces; the evergreen form remains.
+pub(super) fn net_shrub(snow: bool) -> Vec<Face> {
+    let mut out = vec![];
+    for (i, [x, y, d, r]) in [
+        [6.94, 0.66, 0.50, 0.48],
+        [6.70, 1.02, 0.50, 0.40],
+        [7.12, 1.04, 0.51, 0.38],
+        [6.92, 1.38, 0.51, 0.43],
+        [6.79, 1.69, 0.50, 0.33],
+        [7.04, 1.94, 0.51, 0.30],
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let center = [x, y, d];
+        let n = 8;
+        let rim = |j: usize| {
+            let a = j as f32 * std::f32::consts::TAU / n as f32;
+            [
+                center[0] + r * a.cos(),
+                center[1],
+                center[2] + r * 0.67 * a.sin(),
+            ]
+        };
+        let top = [x, y + r * 0.84, d];
+        let bottom = [x, y - r * 0.84, d];
+        for j in 0..n {
+            let a = rim(j);
+            let b = rim((j + 1) % n);
+            let tint = 0.85 + 0.04 * ((i + j) % 5) as f32;
+            let leaf = [0.09 * tint, 0.29 * tint, 0.13 * tint];
+            out.push(([top, a, b, b], leaf));
+            out.push(([bottom, b, a, a], leaf.map(|v| v * 0.66)));
+            if snow {
+                let u = top;
+                let a = std::array::from_fn(|k| top[k] * 0.46 + a[k] * 0.54);
+                let b = std::array::from_fn(|k| top[k] * 0.46 + b[k] * 0.54);
+                out.push(([u, a, b, b].map(|[x, y, d]| [x, y + 0.025, d]), SNOW));
+            }
+        }
+    }
+    out
+}
 pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
+    if k == Kind::Net {
+        return net_roof(snow);
+    }
     if k == Kind::Bird {
         return bird_roof(snow);
     }
@@ -130,6 +267,59 @@ pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn net_house_source_identity_has_hipped_roof_arched_door_and_full_clipped_net() {
+        let clear = roof(Kind::Net, false);
+        let snow = roof(Kind::Net, true);
+        assert_eq!(snow.len(), 2 * clear.len());
+        assert!((net_roof_y(0.09, 4.) - 3.46).abs() < 1e-5);
+        assert!((net_roof_y(4., 4.) - 4.50).abs() < 1e-5);
+        let mut area = 0.;
+        for (i, (q, _)) in clear.iter().enumerate() {
+            let (a, _) = snow[i * 2];
+            let (b, k) = snow[i * 2 + 1];
+            assert_eq!(*q, a);
+            assert_eq!(k, SNOW);
+            let v = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+            let w = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+            area += (v[0] * w[1] - v[1] * w[0]) * 0.5;
+            for j in 0..4 {
+                assert_eq!(q[j][0], b[j][0]);
+                assert_eq!(q[j][2], b[j][2]);
+                assert!((b[j][1] - q[j][1] - 0.075).abs() < 1e-5);
+            }
+        }
+        assert!((area - 7.82 * 7.18).abs() < 0.002);
+        let cords = net_lattice();
+        assert!(cords.len() >= 24);
+        assert!(
+            cords
+                .iter()
+                .flatten()
+                .all(|p| p[0] >= 0.78 && p[0] <= 6.45 && p[1] >= 2.70 && p[1] <= 3.25)
+        );
+        let front = net_arch(3.);
+        assert_eq!(front.len(), 32);
+        assert!(front.iter().all(|(q, _)| {
+            let a = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
+            let b = [q[2][0] - q[0][0], q[2][1] - q[0][1]];
+            a[0] * b[1] - a[1] * b[0] > 0.
+        }));
+        let shrubs = net_shrub(false);
+        let winter = net_shrub(true);
+        assert_eq!(shrubs.len(), 96);
+        assert_eq!(winter.len(), 144);
+        assert!(winter.iter().flat_map(|(q, _)| q).all(|p| p[0] > 6.
+            && p[0] < 8.
+            && p[1] > 0.
+            && p[2] > 0.
+            && p[2] < 1.));
+        assert!(winter.iter().filter(|(_, k)| *k == SNOW).all(|(q, _)| {
+            let a = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+            let b = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+            a[0] * b[1] - a[1] * b[0] > 0.
+        }));
+    }
     #[test]
     fn bird_cross_gable_meets_main_ridge_without_detached_dormer_or_snow_hole() {
         let [l, c, r] = BIRD_GABLE;

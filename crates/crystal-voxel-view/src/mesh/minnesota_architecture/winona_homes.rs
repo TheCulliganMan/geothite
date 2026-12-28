@@ -210,17 +210,37 @@ fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
             h.block([x - 0.02, x + 0.02], [y, y + 0.025], [0.63, 7.40], DARK);
         }
     }
-    for x in [0.35, 7.65] {
-        let mut q = [
-            [x, 3.46, 0.41],
-            [x, art::roof_y(k, 4.), 4.],
-            [x, 3.46, 7.59],
-            [x, 3.46, 4.],
-        ];
-        if x > 1. {
-            q.reverse();
+    if k != Kind::Net {
+        for x in [0.35, 7.65] {
+            let mut q = [
+                [x, 3.46, 0.41],
+                [x, art::roof_y(k, 4.), 4.],
+                [x, 3.46, 7.59],
+                [x, 3.46, 4.],
+            ];
+            if x > 1. {
+                q.reverse();
+            }
+            h.panel(q, siding);
         }
-        h.panel(q, siding);
+    } else {
+        // Close the narrow hip/eave gap over the two real side walls.
+        for x in [0.35, 7.65] {
+            for i in 0..14 {
+                let a = 0.62 + 6.80 * i as f32 / 14.;
+                let b = 0.62 + 6.80 * (i + 1) as f32 / 14.;
+                let mut q = [
+                    [x, 3.46, a],
+                    [x, art::net_roof_y(x, a), a],
+                    [x, art::net_roof_y(x, b), b],
+                    [x, 3.46, b],
+                ];
+                if x > 1. {
+                    q.reverse();
+                }
+                h.panel(q, siding);
+            }
+        }
     }
     for (q, c) in art::roof(k, snow) {
         h.panel(q, c);
@@ -230,27 +250,51 @@ fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
     for x in [0.46, 4.38, 7.54] {
         h.block([x - 0.09, x + 0.09], [0.33, 3.18], [0.31, 0.57], IVORY);
     }
-    let door_col = if k == Kind::Net {
-        [0.65, 0.11, 0.07]
+    if k != Kind::Net {
+        h.block(
+            [door - 0.90, door + 0.90],
+            [0.32, 2.83],
+            [0.48, 0.67],
+            IVORY,
+        );
+        h.block(
+            [door - 0.76, door + 0.76],
+            [0.35, 2.65],
+            [0.45, 0.55],
+            [0.12, 0.27, 0.24],
+        );
+        window(h, door, 1.47, 2.38, 0.52, 0.43, start);
+        h.block([door + 0.54, door + 0.64], [0.98, 1.08], [0.37, 0.45], GOLD);
+        window(h, 1.08, 0.94, 2.49, 0.50, 0.59, start);
+        window(h, 5.94, 0.94, 2.49, 0.80, 0.59, start);
     } else {
-        [0.12, 0.27, 0.24]
-    };
-    h.block(
-        [door - 0.90, door + 0.90],
-        [0.32, 2.83],
-        [0.48, 0.67],
-        IVORY,
-    );
-    h.block(
-        [door - 0.76, door + 0.76],
-        [0.35, 2.65],
-        [0.45, 0.55],
-        door_col,
-    );
-    window(h, door, 1.47, 2.38, 0.52, 0.43, start);
-    h.block([door + 0.54, door + 0.64], [0.98, 1.08], [0.37, 0.45], GOLD);
-    window(h, 1.08, 0.94, 2.49, 0.50, 0.59, start);
-    window(h, 5.94, 0.94, 2.49, 0.80, 0.59, start);
+        // Complete rounded source red door, mounted at the true entry.
+        h.block(
+            [door - 0.91, door + 0.91],
+            [0.32, 1.78],
+            [0.27, 0.52],
+            IVORY,
+        );
+        h.block(
+            [door - 0.70, door + 0.70],
+            [0.35, 1.78],
+            [0.25, 0.37],
+            [0.57, 0.09, 0.055],
+        );
+        for (q, k) in art::net_arch(door) {
+            h.panel(q, k);
+        }
+        h.block(
+            [door - 0.48, door + 0.48],
+            [0.55, 1.1],
+            [0.22, 0.27],
+            [0.41, 0.065, 0.045],
+        );
+        window(h, door, 1.21, 1.73, 0.47, 0.25, start);
+        h.block([door + 0.54, door + 0.64], [0.91, 1.01], [0.20, 0.25], GOLD);
+        window(h, 1.08, 0.96, 2.27, 0.49, 0.59, start);
+        window(h, 5.62, 0.96, 2.27, 0.65, 0.59, start);
+    }
     for x in [0.35, 7.65] {
         let e = x + if x < 1. { -0.06 } else { 0.06 };
         for d in [2.13, 5.47] {
@@ -270,38 +314,57 @@ fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
     }
     match k {
         Kind::Net => {
-            // The native net mender's actual small hanging diamond net and floats.
-            for i in 0..5 {
-                let a = 1.14 + i as f32 * 0.43;
-                let b = 4.35 - i as f32 * 0.43;
-                h.panel(
-                    [
-                        [a, 2.88, 0.30],
-                        [a + 0.035, 2.88, 0.30],
-                        [b + 0.035, 3.15, 0.30],
-                        [b, 3.15, 0.30],
-                    ],
-                    IVORY,
-                );
-                h.panel(
-                    [
-                        [b, 2.88, 0.29],
-                        [b + 0.035, 2.88, 0.29],
-                        [a + 0.035, 3.15, 0.29],
-                        [a, 3.15, 0.29],
-                    ],
-                    IVORY,
-                );
+            // Deep wood-framed net spanning the actual upper story, with the
+            // two crossed cord directions and warm fishing floats visible.
+            h.block([0.70, 6.53], [2.62, 3.34], [0.31, 0.58], DARK);
+            h.block(
+                [0.79, 6.44],
+                [2.69, 3.26],
+                [0.25, 0.34],
+                [0.42, 0.24, 0.095],
+            );
+            for q in art::net_lattice() {
+                h.panel(q, [0.80, 0.55, 0.20]);
             }
-            for i in 0..6 {
-                let x = 1.17 + i as f32 * 0.59;
-                h.block([x - 0.06, x + 0.06], [3.13, 3.24], [0.24, 0.33], GOLD);
+            h.block([0.70, 6.53], [3.25, 3.37], [0.18, 0.29], IVORY);
+            h.block([0.70, 6.53], [2.62, 2.70], [0.18, 0.29], CEDAR);
+            for i in 0..9 {
+                let x = 0.95 + i as f32 * 0.64;
+                h.block([x - 0.065, x + 0.065], [3.16, 3.29], [0.16, 0.25], GOLD);
             }
+            // The original square left dormer has a tiny dark roof brim and
+            // visible blue sash; use matching snow rather than a floating cap.
             h.block([1.16, 2.62], [3.56, 4.49], [1.04, 2.68], siding);
             window(h, 1.89, 3.89, 4.36, 0.48, 1.02, start);
             h.block([1.00, 2.76], [4.49, 4.67], [0.91, 2.81], art::colour(k));
             if snow {
                 h.block([1.03, 2.73], [4.67, 4.75], [0.96, 2.76], art::SNOW);
+            }
+            for (l, r) in [(0.42, 1.75), (4.74, 6.16)] {
+                h.block([l, r], [0.22, 0.49], [0.18, 0.60], CEDAR);
+                for i in 0..4 {
+                    let x = l + (r - l) * (i as f32 + 0.5) / 4.;
+                    h.block(
+                        [x - 0.10, x + 0.10],
+                        [0.49, 0.64],
+                        [0.27, 0.53],
+                        [0.10, 0.27, 0.13],
+                    );
+                    if snow {
+                        h.block([x - 0.10, x + 0.10], [0.64, 0.70], [0.27, 0.53], art::SNOW);
+                    } else {
+                        h.block(
+                            [x - 0.075, x + 0.075],
+                            [0.63, 0.74],
+                            [0.31, 0.49],
+                            [0.8, 0.18, 0.13],
+                        );
+                    }
+                }
+            }
+            h.block([6.45, 7.50], [0.20, 0.48], [0.16, 0.75], CEDAR);
+            for (q, k) in art::net_shrub(snow) {
+                h.panel(q, k);
             }
         }
         Kind::Quilt => {
