@@ -89,11 +89,25 @@ fn southern_lost_kite_native_checkpoints() {
         (-1, -1),
         "quest host must be visible at every native time of day"
     );
+    assert_eq!((kid.x,kid.y),(16,23));
+    let town=&r.data().maps["MnWinona"];
+    for (point,target) in [
+        ((19,13),"MN_WINONA_NET_HOUSE"),
+        ((17,7),"MN_WINONA_POKECENTER_1F"),
+        ((18,19),"MN_WINONA_FIELD_STATION"),
+    ] {
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==point && w.target_map_constant==target));
+    }
+    let route=&r.data().maps["MnR01C00R00"];
+    for (point,script) in [((17,35),"MnSouthKiteBundle"),((23,35),"MN_R01_CREEK_CHILD")] {
+        assert!(route.objects.iter().any(|o|(o.x,o.y)==point && o.script==script));
+    }
     let (mut c, p) = checkpoint(&root, &r, &design, "MnWinona", "MN_W_KITE_KID", 0, &[]);
     interact(&mut c, &r, p);
     c = capture(c, frames.as_deref(), "01-kite-offer.png");
     choice(&mut c, true);
-    finish(&mut c);
+    super::super::winona::cinematic_read(&mut c,"MnSouthKiteKidStartText",
+        &["NET HOUSE southeast of the POKEMON CENTER","river street"]);
     assert!(event(&c, q::KITE));
     assert!(!event(&c, q::KITE_FOUND));
     let (mut c, p) = checkpoint(
@@ -106,7 +120,8 @@ fn southern_lost_kite_native_checkpoints() {
         &[q::KITE],
     );
     interact(&mut c, &r, p);
-    finish(&mut c);
+    super::super::winona::cinematic_read(&mut c,"MnSouthKiteMenderText",
+        &["ROUTE 1 west","south below the bluff","dock is west of the creek kid"]);
     assert!(event(&c, q::KITE_CLUE));
     let (mut c, p) = checkpoint(
         &root,
@@ -119,7 +134,8 @@ fn southern_lost_kite_native_checkpoints() {
     );
     interact(&mut c, &r, p);
     c = capture(c, frames.as_deref(), "02-kite-dock.png");
-    finish(&mut c);
+    super::super::winona::cinematic_read(&mut c,"MnSouthKiteFoundText",
+        &["Return east to WINONA","southwest of the FIELD STATION"]);
     assert!(event(&c, q::KITE_FOUND));
     let (mut c, p) = checkpoint(
         &root,

@@ -239,13 +239,13 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
         say(
             m,
             "MnSouthKiteNeedNet",
-            &["The NET HOUSE is near the river. Ask the net mender about the broken cord."],
+            &["The NET HOUSE is southeast of the POKEMON CENTER, on the river street. Ask the net mender about the broken cord."],
         )?;
         say(
             m,
             "MnSouthKiteNeedDock",
             &[
-                "My blue kite blew onto ROUTE 1. Look at the wooden fishing dock south of the bluff. The creek kid knows it.",
+                "My blue kite blew west onto ROUTE 1. Take the trail south below the bluff. The fishing dock is just west of the creek kid and fishing house.",
             ],
         )?;
         reward(
@@ -284,7 +284,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
                 "Oh no! My blue kite snapped off its string in the river wind. It flew out of town.",
                 "Mum won't let me go alone. Could you help find it?",
             ],
-            &["Ask the net mender in the NET HOUSE first. He saw which way the wind took it."],
+            &["Ask the net mender at the NET HOUSE southeast of the POKEMON CENTER, on the river street. He saw which way the wind took it."],
             &[
                 "Look! Two loops just like he showed me. My kite stays up now, even when the wind gusts.",
             ],
@@ -301,7 +301,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
             true,
             &[
                 "I saw something blue catch on a dock post out on ROUTE 1. The broken cord was trailing behind.",
-                "It's the fishing dock below the bluff, south of the main trail. Follow the creek kid. Tell our kite flyer I'll mend the cord.",
+                "Take ROUTE 1 west, then the trail south below the bluff. The fishing dock is west of the creek kid and fishing house. Tell our kite flyer I'll mend the cord.",
             ],
         )
     })?;
@@ -361,7 +361,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
         &mut m,
         "MnSouthKiteFoundText",
         &[
-            "You untangle the blue kite from the post. The frame is whole! Roll it around the broken cord and return to the kite kid in WINONA.",
+            "You untangle the blue kite from the post. The frame is whole! Roll it around the broken cord. Return east to WINONA. The kite kid is just southwest of the FIELD STATION.",
         ],
     );
     put(
@@ -387,7 +387,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
         &mut m,
         "MnSouthKiteCreekHint",
         &[
-            "See the blue bundle on the fishing dock? It came floating along the creek. You can reach it on the planks.",
+            "See the blue bundle on the fishing dock just west of me? It came floating along the creek. Follow the planks and press A at the bundle.",
         ],
     )?;
     replace(
