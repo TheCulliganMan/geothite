@@ -1,7 +1,8 @@
 //! Inked adult portrait with tapered lids and a small reflected catchlight.
 use super::super::surface::Stitch;
 use super::H;
-use super::{Design, Expression, Face, Figure, INK, mix, v};
+use super::ink_lid::Lid;
+use super::{Design, Expression, Face, Figure, Gaze, INK, mix, v};
 
 pub(super) fn face(m: &mut Figure, d: &Design, f: &Face, e: &Expression) {
     for side in [-1., 1.] {
@@ -30,10 +31,15 @@ pub(super) fn face(m: &mut Figure, d: &Design, f: &Face, e: &Expression) {
 }
 
 pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) {
-    let x = |t: f32| s * (e.spacing + 0.251 * (t - 0.5));
+    // Sharp and Level used to route through one fixed upturned shape,
+    // losing the authored expression tilt and making adult cast faces
+    // read alike. Their curved lids now preserve the actual gaze intent.
+    let sharp = e.gaze == Gaze::Sharp;
     let y = f.eye + 0.013 + 0.003 * s;
-    let top = |t: f32| y - 0.019 + 0.048 * t + 0.193 * t * (1. - t) - 0.015 * t.powi(3);
-    let low = |t: f32| y - 0.019 - 0.164 * t * (1. - t) + 0.033 * t * t;
+    let lid = Lid::new(sharp, e.tilt, y, s);
+    let x = |t: f32| lid.x(e.spacing, s, t);
+    let top = |t: f32| lid.top(t);
+    let low = |t: f32| lid.low(t);
     let lash = 0x201329;
     let fold = mix(d.skin, 0x692034, 0.47);
     f.panel(m, [0xfffbeb, 0xded6e0], [x(0.), x(1.)], 0.009, |t| {
@@ -41,7 +47,8 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     });
     // The upper lid occludes the iris. Start the lower crescent above the
     // lash line, leaving a fine wedge of sclera on both sides.
-    let center = 0.455 - 0.013 * s;
+    let center = lid.center;
+    let iris_y = lid.iris_y();
     let accent = if (e.iris >> 16) > (e.iris & 255) {
         0xffcf87
     } else {
@@ -49,38 +56,53 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     };
     let ice = mix(e.iris, accent, 0.42);
     for (r, h, offset, colors) in [
-        (0.229, 0.066, 0.014, [0x103a53, 0x170f26]),
-        (0.183, 0.058, 0.019, [ice, mix(e.iris, INK, 0.76)]),
-        (0.112, 0.043, 0.024, [0x123754, 0x0d1027]),
+        // Keep the coloured ring from the exact authored iris palette;
+        // the centre pupil is neutral black on every hue, not lake-blue.
+        (
+            0.229,
+            lid.iris_height,
+            0.014,
+            [mix(e.iris, INK, 0.62), 0x170f26],
+        ),
+        (
+            0.183,
+            lid.iris_height * 0.90,
+            0.019,
+            [ice, mix(e.iris, INK, 0.76)],
+        ),
+        (
+            lid.pupil_radius,
+            lid.iris_height * 0.72,
+            0.024,
+            [0x15121c, 0x0b0c14],
+        ),
     ] {
         f.panel(m, colors, [x(center - r), x(center + r)], offset, |t| {
             let u = 2. * t - 1.;
-            let dy = h * (1. - u * u).sqrt();
+            let dy = h * (1. - u * u).max(0.).sqrt();
             let p = center + r * u;
-            [
-                (y + 0.007 - dy).max(low(p) + 0.002),
-                (y + 0.007 + dy).min(top(p)),
-            ]
+            [(iris_y - dy).max(low(p) + 0.002), (iris_y + dy).min(top(p))]
         });
     }
     f.spot(
         m,
         0xffffff,
-        v(x(center) - 0.019, y + 0.017, 0.028),
-        0.013,
-        0.012,
+        v(x(center) - 0.013, iris_y + 0.013, 0.028),
+        0.015,
+        0.014,
     );
     f.spot(
         m,
-        0xc8fbf2,
-        v(x(center) + 0.023, y - 0.024, 0.029),
+        mix(ice, 0xfff8e9, 0.62),
+        v(x(center) + 0.018, iris_y - 0.019, 0.029),
         0.006,
-        0.008,
+        0.007,
     );
     // A single calligraphic stroke, turning sharply at the wing.
-    f.panel(m, [0x160f24, lash], [x(-0.04), x(1.16)], 0.035, |t| {
-        let a = t * 1.2 - 0.04;
-        let q = top(a.min(0.897)) + (a - 0.897).max(0.) * 0.121;
+    let outer = if sharp { 1.16 } else { 1.085 };
+    f.panel(m, [0x160f24, lash], [x(-0.04), x(outer)], 0.035, |t| {
+        let a = t * (outer + 0.04) - 0.04;
+        let q = top(a.min(0.897)) + (a - 0.897).max(0.) * lid.wing;
         let w = (0.024 * t + 0.006) * (1. - ((t - 0.79).max(0.) / 0.21).powi(2)).max(0.);
         [q - w * 0.43, q + w * 0.57]
     });
@@ -99,8 +121,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     });
     let brow = mix(INK, d.hair_color, 0.45);
     f.panel(m, [INK, brow], [x(-0.067), x(1.074)], 0.015, |t| {
-        let q = y + 0.079 + 0.079 * t - 0.163 * (t - 0.705).max(0.) + 0.008 * s;
-        let r = 0.0127 * (1. - t).powf(0.57) * (1.02 + 0.119 * t);
+        let q = y + 0.079 + lid.brow_rise * t - (0.07 + 1.2 * lid.brow_rise) * (t - 0.705).max(0.)
+            + 0.008 * s;
+        let r = lid.brow_inner * (1. - t).powf(0.57) * (1.02 + 0.119 * t);
         [q - r, q + r]
     });
 }
@@ -145,5 +168,42 @@ pub(super) fn nose(m: &mut Figure, d: &Design, f: &Face) {
             .lerp(normal, strength)
             .normalize()
             .to_array();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::northstar_people::{Model, surface::pigment};
+
+    #[test]
+    fn inked_eyes_keep_distinct_actual_meshes_and_black_pupils_across_iris_palettes() {
+        let d = Model::find("mn_leader_varel").unwrap().design();
+        let f = Face::new(d);
+        let mut e = Expression::for_design(d);
+        let mut sharp = Figure::default();
+        eye(&mut sharp, d, &f, &e, 1.);
+        e.gaze = Gaze::Level;
+        let mut level = Figure::default();
+        eye(&mut level, d, &f, &e, 1.);
+        assert_ne!(sharp.positions, level.positions);
+
+        // Keep the skull/expression fixed and change only the iris paint.
+        // A warm iris must not retain the former hardcoded blue pupil rim.
+        e.iris = 0xad5c23;
+        let mut honey = Figure::default();
+        eye(&mut honey, d, &f, &e, 1.);
+        assert_eq!(honey.positions, level.positions);
+        assert_ne!(honey.colors, level.colors);
+        for m in [&sharp, &level, &honey] {
+            assert!(m.positions.iter().flatten().all(|p| p.is_finite()));
+            assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
+            assert!(m.joints.iter().all(|j| j[0] == H));
+            assert!(m.colors.contains(&pigment(0x0b0c14)), "missing dark pupil");
+            assert!(
+                m.colors.contains(&pigment(0xffffff)),
+                "missing eye catchlight"
+            );
+        }
     }
 }
