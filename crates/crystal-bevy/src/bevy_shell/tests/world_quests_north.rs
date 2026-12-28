@@ -701,3 +701,61 @@ fn moorhead_grain_lot_actual_dock_sorter_choice_and_consensual_native_battle() -
     assert_eq!(quantity(&c,"TM_SUNNY_DAY"),before+1);assert!(c.snapshot()?.battle.is_none());
     Ok(())
 }
+
+
+/// A consented four-mark physical dry-carry course. No story receipts seeded.
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local actual movement and Continue only"]
+fn detroit_shorecraft_actual_visible_four_cross_walk_and_earned_protect_tm() -> Result<()> {
+    use crystal_assets::detroit_shorecraft_drill::{START,RIB,PADDLE,SW,NW,NE,SE,PRIZE};
+    const ROOM:&str="MnWcnDetroitShorecraftExchange";
+    const HOST:&str="MnWcnDetroitShorecraftExchangeTalk1";
+    const RIBS:&str="MnWcnDetroitShorecraftExchangeRead0";
+    const RACK:&str="MnWcnDetroitShorecraftExchangeRead1";
+    let (root,r)=load();
+    // The real room and physical props remain exactly where the source art
+    // places them, and every new trigger is a visible unblocked floor cross.
+    assert_eq!(point(&r,ROOM,HOST)?,(11,8));
+    assert_eq!(point(&r,ROOM,RIBS)?,(7,5));
+    assert_eq!(point(&r,ROOM,RACK)?,(11,3));
+    let m=&r.data().maps[ROOM];
+    for (at,script) in [((6,8),"MnShorecraftSW"),((6,6),"MnShorecraftNW"),((9,6),"MnShorecraftNE"),((9,8),"MnShorecraftSE")] {
+        assert_eq!(collision(&r,m,at),Some("FLOOR"));
+        assert_eq!(m.events.coord_events.iter().filter(|e|e.script_name==script&&(e.x as i16,e.y as i16)==at).count(),1);
+    }
+    let mut c=fixture(&root,&r,"MnDetroitLakes",(7,18));
+    super::winona::enter_room(&mut c,Up,ROOM);
+    let approach=|c:&mut VisibleShellController,script:&str|->Result<GameButton>{let (at,dir)=candidates(&r,ROOM,script)?[0];walk(c,&r,at);Ok(dir)};
+    let dir=approach(&mut c,HOST)?;talk(&mut c,dir);page(&mut c,"MnShorecraftOfferText");choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,START));
+    walk(&mut c,&r,(6,8));assert!(!event(&c,SW));
+    let dir=approach(&mut c,HOST)?;talk(&mut c,dir);choice(&mut c,true);page(&mut c,"MnShorecraftAcceptText");finish(&mut c);
+    assert!(event(&c,START)&&!event(&c,RIB));
+    // The wrong exhibit remains its original service until the first lesson.
+    let dir=approach(&mut c,RACK)?;talk(&mut c,dir);page(&mut c,"MnWcnDetroitShorecraftExchangeRead1Text");finish(&mut c);assert!(!event(&c,PADDLE));
+    let dir=approach(&mut c,RIBS)?;talk(&mut c,dir);page(&mut c,"MnWcnDetroitShorecraftExchangeRead0Text");page(&mut c,"MnShorecraftRibText");finish(&mut c);assert!(event(&c,RIB));
+    let dir=approach(&mut c,RACK)?;talk(&mut c,dir);page(&mut c,"MnShorecraftRackText");finish(&mut c);assert!(event(&c,PADDLE));
+    // An upper-right cross visited too early has no consequence. We move
+    // around the right edge then the bottom row to the true start.
+    walk(&mut c,&r,(9,6));assert!(!event(&c,NE)&&!event(&c,SW));
+    walk(&mut c,&r,(9,9));walk(&mut c,&r,(6,9));
+    let step=|c:&mut VisibleShellController,button:GameButton,at:(i16,i16),label:&str,receipt:&str|->Result<()>{
+        for _ in 0..8 {if (c.snapshot()?.overworld.tile.x,c.snapshot()?.overworld.tile.y)==at {break}press(c,button);}
+        assert_eq!((c.snapshot()?.overworld.tile.x,c.snapshot()?.overworld.tile.y),at,"actual native practice cross");
+        page(c,label);finish(c);assert!(event(c,receipt));Ok(())
+    };
+    step(&mut c,Up,(6,8),"MnShorecraftSWStepText",SW)?;
+    walk(&mut c,&r,(6,7));step(&mut c,Up,(6,6),"MnShorecraftNWStepText",NW)?;
+    c=continued(c,&root,&r,"detroit-shorecraft-midcourse");
+    assert!(event(&c,START)&&event(&c,RIB)&&event(&c,PADDLE)&&event(&c,SW)&&event(&c,NW)&&!event(&c,NE));
+    walk(&mut c,&r,(8,6));step(&mut c,Right,(9,6),"MnShorecraftNEStepText",NE)?;
+    walk(&mut c,&r,(9,7));step(&mut c,Down,(9,8),"MnShorecraftSEStepText",SE)?;
+    let before=quantity(&c,"TM_PROTECT");
+    let dir=approach(&mut c,HOST)?;talk(&mut c,dir);page(&mut c,"MnShorecraftRewardText");finish(&mut c);
+    assert!(event(&c,PRIZE));assert_eq!(quantity(&c,"TM_PROTECT"),before+1);
+    c=continued(c,&root,&r,"detroit-shorecraft-earned");
+    for receipt in [START,RIB,PADDLE,SW,NW,NE,SE,PRIZE]{assert!(event(&c,receipt),"persist {receipt}")}
+    let dir=approach(&mut c,HOST)?;talk(&mut c,dir);page(&mut c,"MnShorecraftAfterText");finish(&mut c);
+    assert_eq!(quantity(&c,"TM_PROTECT"),before+1);assert!(c.snapshot()?.battle.is_none());
+    Ok(())
+}
