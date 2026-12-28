@@ -827,9 +827,11 @@ mod tests {
     }
 
     #[test]
-    fn kettlurk_has_thin_cambered_surf_sheets_not_round_anatomical_volumes() {
-        // Measure opposite diameter ratios on genuine loft rings, not
-        // apparent thickness from a helpful camera angle.
+    fn kettlurk_has_deep_rooted_breaker_and_thin_articulated_curtains() {
+        // The previous narrow-sheet ratio passed source tests but actual
+        // native 2fc battle rendered a lanky humanoid. The main breaker
+        // must now be a deep, grounded curling volume; only the arm
+        // curtains remain intentionally thin and articulated.
         let streams:Vec<_>=KETTLURK.parts.iter().filter(|p|p.name=="interwoven current").collect();
         assert_eq!(streams.len(),2);
         let ratio=|p:&Part, ring:usize| {
@@ -839,9 +841,14 @@ mod tests {
             });
             d.clone().fold(f32::INFINITY,f32::min)/d.fold(0.,f32::max)
         };
+        let span=|p:&Part,axis:usize|p.positions.iter().map(|v|v[axis]).fold(f32::NEG_INFINITY,f32::max)
+            -p.positions.iter().map(|v|v[axis]).fold(f32::INFINITY,f32::min);
+        assert!(span(streams[0],0)>90. && span(streams[0],1)>105. && span(streams[0],2)>70.);
+        assert!(span(streams[0],2)>2.5*span(streams[1],2), "one dominant breaker, not two equal narrow tubes");
+        assert!(streams.iter().all(|p|p.positions.iter().any(|v|v[1]<1.)));
         for r in [11,17,23,29] {
-            assert!(ratio(streams[0],r)<0.26);
-            assert!(ratio(streams[1],r)<0.35);
+            assert!((0.65..0.96).contains(&ratio(streams[0],r)));
+            assert!((0.40..0.70).contains(&ratio(streams[1],r)));
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
             }
