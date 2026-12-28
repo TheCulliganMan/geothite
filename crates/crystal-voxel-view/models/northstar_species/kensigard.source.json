@@ -4,11 +4,11 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "kensigard.blend",
-    "sha256": "cfd17551aa31c39c77cdf9356359cc6261f51497fb4227f66aa795e84b4e0d89"
+    "sha256": "e0979eadf6d81ccd538ffdc31c3bfd51d640e7f6d614036edcf2f19671f38a99"
   },
   "evaluated_native_mesh": {
     "filename": "kensigard.json",
-    "sha256": "5fdaa1ea04f4f1a0e7a44271bd3c806c6cc959fc198dc55ecb6a6071c82c5344"
+    "sha256": "b06968e476f5341b804abb6468fa92a5838bc96c6734cbf1e07240106b8f375c"
   },
   "builder": "tools/build-northstar-kensigard.py",
   "cpu_preview": "tools/render-northstar-kensigard.py",
@@ -42,5 +42,6 @@
         "right"
       ]
     }
-  ]
+  ],
+  "identity_revision": "Sharply chipped sandstone stele, four individually incised fictional native runes, separate carved eye beds instead of glass visor, slate side facets, diagonal rear fractures and angular tan stone arms. All native eye motion retained."
 }
