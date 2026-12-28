@@ -2156,6 +2156,36 @@ mod tests {
     }
 
     #[test]
+    fn radio_field_notes_follow_real_uplink_pilot_and_gale_receipts() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_LIGHTHOUSE_SIGNAL".into(),
+            "EVENT_MN_RADIO_ICE_TRAIN".into(),
+        ]);
+        let page = field_notes(&flags, &badges, &pack);
+        native(&page);
+        assert_eq!(page.heading, "ACROSS THE TRACKS");
+        assert!(page.body.join(" ").contains("NORTH PLATFORM EAST TO NE B7"));
+        assert!(page.body.join(" ").contains("B8 STAIR IS NORTH-CENTER."));
+        flags.insert("EVENT_MN_RADIO_ICE_CLEAR".into());
+        let page = field_notes(&flags, &badges, &pack);
+        native(&page);
+        assert_eq!(page.heading, "IVY'S CALL");
+        assert!(page.body.join(" ").contains("PILOT WAITS JUST WEST OF DOOR."));
+        assert!(page.body.join(" ").contains("GALE MEETS YOU ON ENTRY."));
+        flags.insert("EVENT_MN_N2_GALE_RESCUE_HANDOFF".into());
+        let page = field_notes(&flags, &badges, &pack);
+        native(&page);
+        assert_eq!(page.heading, "IVY'S CALL");
+        assert!(page.body.join(" ").contains("NORTH FROM GRAND MARAIS. WEST TO ROUTE 12"));
+        assert!(page.body.join(" ").contains("CEDAR ON EAST LAKE SHORE."));
+        assert!(!page.body.join(" ").contains("PILOT"));
+        flags.insert("EVENT_MN_SURVEY_CHIEF_DEFEATED".into());
+        assert_eq!(field_notes(&flags, &badges, &pack).heading, "RESCUE BOAT");
+    }
+
+    #[test]
     fn basin_field_notes_name_actual_numbered_controls_and_shortcut() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);

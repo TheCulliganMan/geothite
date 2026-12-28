@@ -337,15 +337,31 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
 fn broadcast(flags: &BTreeSet<String>) -> Entry {
     let has = |flag: &str| flags.contains(flag);
     if has("EVENT_MN_RADIO_ICE_CLEAR") {
+        // Gale's actual arrival scene is the authority on the next
+        // rescue leg. Do not send the player back to the pilot after
+        // that handoff has already been earned.
+        if has("EVENT_MN_N2_GALE_RESCUE_HANDOFF") {
+            return note_at(
+                Town("BOUNDARY WATERS"),
+                Harbor,
+                "IVY'S CALL",
+                [
+                    "NORTH FROM GRAND MARAIS.",
+                    "WEST TO ROUTE 12, THEN",
+                    "NORTH FORK AT RANGER HUT.",
+                    "CEDAR ON EAST LAKE SHORE.",
+                ],
+            );
+        }
         return note_at(
-            Town("BOUNDARY WATERS"),
+            Town("GRAND MARAIS"),
             Harbor,
             "IVY'S CALL",
             [
-                "THE DEPOT PILOT CAN FLY",
-                "YOU TO GRAND MARAIS.",
-                "SEE GALE, THEN ROUTE 12",
-                "TO CEDAR TACKLE.",
+                "EXIT UNION DEPOT. PILOT",
+                "WAITS JUST WEST OF DOOR.",
+                "SAY YES TO GRAND MARAIS.",
+                "GALE MEETS YOU ON ENTRY.",
             ],
         );
     }
@@ -368,10 +384,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "ACROSS THE TRACKS",
             [
-                "THE TRAIN MOVED. FOLLOW",
-                "THE B5 TRACK NORTH TO",
-                "WEST B7. LOOK FOR THE",
-                "TRANSMITTER STAIRS.",
+                "CROSS TRACK, THEN TAKE",
+                "NORTH PLATFORM EAST TO",
+                "NE B7. WEST UPLINK'S",
+                "B8 STAIR IS NORTH-CENTER.",
             ],
         );
     }
