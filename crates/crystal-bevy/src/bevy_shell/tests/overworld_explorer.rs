@@ -2017,7 +2017,24 @@ fn split_rock_actual_fresnel_lens_exhibit_and_existing_stairs() -> Result<()> {
     assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(7,7) && e.script=="MnR11SplitRockFresnelExhibit"));
     assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(11,1) && e.script=="MnR11SplitRockLighthouseSignalPanel"));
     assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(12,8) && e.script=="MnR11SplitRockLighthouseTelescope"));
-    assert!(map.events.warps.iter().any(|w|(w.x,w.y)==(2,2) && w.target_map==QUARTERS));
+    // Compiled map events keep the exact map constant in BOTH raw fields.
+    // Prove the genuine indexed reciprocal stair through native collision
+    // and the runtime resolver, not a comparison to the display map name.
+    for (from,at,to,target,arrival,index) in [
+        (LANTERN,(2,2),QUARTERS,"MN_R11_SPLIT_ROCK_LIGHTHOUSE_QUARTERS",(12,2),2),
+        (QUARTERS,(12,2),LANTERN,"MN_R11_SPLIT_ROCK_LIGHTHOUSE_LANTERN",(2,2),1),
+    ] {
+        let mut world=runtime.data().overworld_session(from,
+            crystal_core::world::map::TilePosition::new(at.0,at.1),0)?;
+        world.player.facing=crystal_core::world::map::Direction::Up;
+        let trigger=world.check_warp_checked()?.context("actual active lighthouse stair")?;
+        assert_eq!(trigger.warp.target_map_constant,target);
+        assert_eq!(trigger.warp.target_map,target);
+        assert_eq!(trigger.warp.target_warp_id,index);
+        let destination=runtime.data().resolve_warp_transition(&trigger)?.destination;
+        assert_eq!(destination.map_name,to);
+        assert_eq!((destination.tile.x,destination.tile.y),arrival);
+    }
     for (x,y) in [(2,10),(3,11),(12,2),(13,3),(12,10),(13,11),(1,8),(14,7)] {
         assert_ne!(interior_life::collision(&runtime,map,(x,y)),Some("FLOOR"),"original blocked service fixtures");
     }
