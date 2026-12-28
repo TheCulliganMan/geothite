@@ -1871,6 +1871,36 @@ mod tests {
         }
     }
     #[test]
+    fn rimepelt_ember_tufts_attach_to_ears_and_the_ruff_wraps_the_real_pelt() {
+        let parts = EVOLUTIONS.parts.iter().filter(|p| p.species == "rimepelt").collect::<Vec<_>>();
+        assert_eq!(parts.len(),8);
+        for (side, owner) in [(-1., "crest"),(1., "crest_right")] {
+            let ear = parts.iter().find(|p| p.joint == owner && p.name == "mature dark ear").unwrap();
+            let flame = parts.iter().find(|p| p.joint == owner && p.name == "plumed ember tuft").unwrap();
+            assert_eq!(flame.positions[0],[side*24.,86.,34.]);
+            assert_eq!(*flame.positions.last().unwrap(),[side*40.59626,116.,8.]);
+            let distance = ear.positions.iter().flat_map(|a| flame.positions.iter()
+                .map(move |b| Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))))
+                .fold(f32::INFINITY,f32::min);
+            assert!(distance < 1., "ember flames must actually contact the matching animated dark ear");
+        }
+        let ruffs = parts.iter().filter(|p| p.name == "flowing ember shoulder mantle").collect::<Vec<_>>();
+        assert_eq!(ruffs.len(),2);
+        for r in ruffs {
+            assert_eq!(r.joint,"body");
+            assert!(r.positions.iter().zip(&r.pigments).filter(|(p,w)| p[1]>72.66 && w[1]>0.8).count()>250,
+                "orange ruff must clear the real pelt upper envelope, not sink into it");
+            assert!(r.positions.iter().zip(&r.pigments).filter(|(p,w)| p[2] < -20. && p[1]>58. && w[1]>0.8).count()>350,
+                "swept ember ruff must read from behind as well");
+            assert!(r.positions.iter().filter(|p| p[0].abs()<4. && p[1]>64. && p[2]<0.).count()>220,
+                "both cape halves must reach the central dorsal seam");
+        }
+        let (lo,hi) = crate::species_rig::point_bounds(parts.iter().flat_map(|p| p.positions.iter().copied()).map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-40.59626,22.24027,-60.),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(40.59626,116.,43.),0.00001));
+    }
+
+    #[test]
     fn borealynx_frost_cape_covers_pelt_and_ember_ruff_wraps_native_shoulders() {
         let find = |name| EVOLUTIONS.parts.iter().find(|p|
             p.species == "borealynx" && p.name == name).unwrap();
