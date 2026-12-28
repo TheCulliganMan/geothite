@@ -95,6 +95,93 @@ fn instruments(k:&mut Kit<'_>,body:Paint,cap:Paint,optic:bool) {
         for x in [2.4,6.4,10.4] {k.block([x,x+2.8,6.31,7.2,10.0,13.8],GOLD);}
     }
 }
+// Actual Grand Marais keeper quarters are deliberately offset from the
+// even metatile grid. Their four B quarters are ONE bed, not four little
+// beds; former generic D/C groups on the outer wall/void were not cabinets.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum Keeper {Bed,SideTable,DayDesk,Lockers,Vent,HarborLog}
+const KEEPER:&[(Keeper,u8,[usize;4])]=&[
+    (Keeper::Bed,b'B',[3,4,2,2]),
+    (Keeper::SideTable,b'D',[5,4,1,2]),
+    (Keeper::DayDesk,b'D',[10,4,2,2]),
+    (Keeper::Lockers,b'C',[12,4,2,2]),
+    (Keeper::Vent,b'D',[4,8,2,2]),
+    (Keeper::HarborLog,b'D',[10,8,2,2]),
+];
+fn marais_keeper(p:&Plan)->bool {p.map=="MnGrandMaraisLighthouseQuarters"&&p.width==16&&p.height==12&&admits(p)}
+fn keeper_source(p:&Plan,role:u8,[x,z,w,h]:[usize;4])->bool {
+    marais_keeper(p)&&(z..z+h).all(|zz|(x..x+w).all(|xx|p.cell(xx,zz)==Some((0x3e,role))))
+}
+fn open_book(k:&mut Kit<'_>,x:f32,z:f32,w:f32,h:f32,y:f32) {
+    k.block([x,x+w,y,y+0.20,z,z+h],IRON);
+    for (a,b) in [(x+0.15,x+w*0.49),(x+w*0.51,x+w-0.15)] {
+        k.block([a,b,y+0.20,y+0.32,z+0.17,z+h-0.17],[0.93,0.83,0.53]);
+        for dz in [0.48,0.92,1.36] {let zz=z+h*dz/2.;k.block([a+0.11,b-0.11,y+0.32,y+0.36,zz,zz+0.06],OAK);}
+    }
+}
+fn keeper_fixture(k:&mut Kit<'_>,kind:Keeper) {
+    let cool=[0.58,0.72,0.74];let pale=[0.85,0.87,0.78];let teal=[0.20,0.48,0.41];let light=[0.43,0.70,0.58];
+    // Only the completed source rectangle covers its fallback art. Keep the
+    // original fixture foot and room collision, rather than add walkable area.
+    k.block([0.,16.,0.025,0.12,0.,16.],IRON);
+    match kind {
+        Keeper::Bed=>{
+            for x in [0.75,13.8] {for z in [0.75,13.8] {k.block([x,x+1.02,0.12,2.4,z,z+1.02],IRON);}}
+            k.block([0.40,15.60,2.4,3.10,0.45,15.55],SILVER);
+            k.block([0.70,15.30,3.1,4.8,0.7,15.25],pale);
+            k.block([0.72,15.28,4.8,5.5,6.05,15.26],teal);
+            k.block([1.60,14.40,5.5,5.64,6.5,14.9],light);
+            for z in [8.5,11.0,13.4] {k.block([1.0,15.0,5.65,5.73,z,z+0.16],teal);}
+            k.block([1.0,15.0,4.84,6.0,1.3,5.5],[0.94,0.91,0.70]);
+            k.block([0.45,15.55,2.5,7.6,0.45,1.08],IRON);
+            k.block([0.7,15.3,6.8,7.6,0.37,1.15],SILVER);
+            for x in [1.0,14.0] {k.block([x,x+0.60,3.0,6.0,14.7,15.35],IRON);}
+        }
+        Keeper::SideTable=>{
+            drawers(k,cool,SILVER);k.block([1.7,14.3,6.3,6.65,1.1,14.8],pale);
+        }
+        Keeper::DayDesk=>{
+            drawers(k,cool,SILVER);
+            // Cup rests beside the keeper's open paper on actual blue cabinet.
+            k.ring([3.1,6.1],&[(1.15,6.3,IRON),(1.20,6.5,pale),(1.12,8.1,pale),(0.87,8.1,SILVER),(0.73,7.7,IRON),(0.,7.7,IRON)]);
+            k.block([4.18,4.8,6.85,7.9,5.75,6.4],pale);
+            open_book(k,7.4,2.2,6.8,9.2,6.3);
+        }
+        Keeper::Lockers=>{
+            for i in 0..2 {let x=0.65+i as f32*7.4;
+                k.block([x,x+7.1,0.12,1.2,0.9,15.0],IRON);
+                k.block([x+0.12,x+6.98,1.2,13.0,1.0,14.45],cool);
+                k.block([x+0.46,x+6.65,7.0,12.4,14.46,14.71],IRON);
+                for y in [7.5,8.65,9.8,10.95] {k.block([x+0.8,x+6.30,y,y+0.4,14.72,14.87],SILVER);}
+                k.block([x+0.46,x+6.65,1.7,6.6,14.46,14.71],if i==0{GOLD}else{SILVER});
+                k.block([x+3.0,x+4.1,4.4,4.8,14.72,14.98],IRON);
+                k.block([x-0.04,x+7.14,13.0,13.45,0.7,14.75],SILVER);
+            }
+        }
+        Keeper::Vent=>{
+            k.block([0.6,15.4,0.12,1.05,0.7,15.15],IRON);
+            k.block([0.8,15.2,1.05,12.7,0.95,14.1],SILVER);
+            k.block([1.35,14.65,3.05,12.0,14.11,14.45],IRON);
+            for i in 0..7 {let y=3.40+i as f32*1.19;k.block([1.62,14.38,y,y+0.42,14.46,14.93],pale);}
+            k.block([10.25,13.75,1.5,2.65,14.11,14.51],cool);
+            k.block([12.04,13.14,1.78,2.37,14.52,14.72],IRON);
+        }
+        Keeper::HarborLog=>{
+            drawers(k,cool,SILVER);
+            // Actual CLIMB DECK log sign at (10,8): readable physical harbor
+            // channel chart beside the telemetry panel (not another lamp).
+            open_book(k,1.2,2.0,6.4,9.6,6.3);
+            k.block([1.65,4.1,6.68,6.76,3.3,3.6],IRON);
+            k.block([4.1,4.45,6.68,6.76,3.3,7.1],IRON);
+            k.block([4.45,6.5,6.68,6.76,7.0,7.35],IRON);
+            k.block([8.25,14.8,6.3,7.7,1.1,10.75],IRON);
+            k.block([8.8,14.25,7.7,8.05,1.7,10.15],SILVER);
+            k.block([9.15,13.9,8.05,8.17,2.05,9.8],GLASS);
+            for (a,b,z) in [(9.7,11.1,4.0),(11.0,12.4,4.7),(12.3,13.25,4.45)] {k.block([a,b,8.17,8.22,z,z+0.24],LENS);}
+            for x in [9.3,11.05,12.8] {k.block([x,x+0.7,8.05,8.24,10.2,10.55],GOLD);}
+        }
+    }
+}
 pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
     if !admits(p) {return false;}
     let Some((id,role))=p.cell(k.plot.x,k.plot.z) else{return false;};
@@ -103,6 +190,16 @@ pub(super) fn furniture(k:&mut Kit<'_>,p:&Plan)->bool {
     if id==9 {k.top(0.02);return true;}
     if !matches!(role,b'D'|b'B'|b'C'|b'M'|b'L'){return false;}
     if role==b'L' {k.block([0.,16.,0.,1.3,0.,16.],IRON);return true;}
+    if marais_keeper(p) && id==0x3e {
+        // Exact visible masonry/room void in the native 2D source is not
+        // another cabinet; keep its source fallback when clipped.
+        k.top(0.02);
+        if matches!((k.plot.x,k.plot.z),(2,4)|(3,6|7|8)|(12,6|7|8)) {
+            k.block([0.,16.,0.025,2.35,0.,16.],[0.58,0.72,0.74]);
+            k.block([0.,16.,2.35,2.65,0.,16.],SILVER);
+        }
+        return true;
+    }
     if uniform_fixture(p,k.plot.x,k.plot.z,role) {
         k.block([0.,16.,0.,0.12,0.,16.],if modern(p){SILVER}else{CREAM});
         return true;
@@ -138,6 +235,16 @@ fn uniform_fixture(p:&Plan,x:usize,z:usize,role:u8)->bool {
 pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]) {
     let Some(p)=plots.first().map(|v|&plans()[v.plan]) else{return;};
     if !admits(p){return;}
+    if marais_keeper(p) {
+        for &(kind,role,rect) in KEEPER {
+            if !keeper_source(p,role,rect){continue;}
+            if let Some(pp)=link::group(mesh,g,plots,role,rect){
+                let start=mesh.solid.positions.len();let mut k=link::model(mesh,g,&pp,finish(&p.style));keeper_fixture(&mut k,kind);
+                k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+            }
+        }
+        return;
+    }
     for z in (0..p.height).step_by(2) {for x in (0..p.width).step_by(2) {
         let role=p.role(x,z);
         if !uniform_fixture(p,x,z,role){continue;}
@@ -222,6 +329,20 @@ pub(super) fn lantern(k:&mut Kit<'_>,p:&Plan)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn offset_marais_bed_and_harbor_log_own_only_exact_existing_keeper_fixtures() {
+        let id=plans().iter().position(|p|p.map=="MnGrandMaraisLighthouseQuarters").unwrap();let p=&plans()[id];
+        assert_eq!(KEEPER.iter().map(|(_,_,[_,_,w,h])|w*h).sum::<usize>(),22);
+        assert_eq!(KEEPER[0],(Keeper::Bed,b'B',[3,4,2,2]));assert_eq!(KEEPER[5],(Keeper::HarborLog,b'D',[10,8,2,2]));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for &(kind,role,[x,z,w,h]) in KEEPER {
+            assert!(keeper_source(p,role,[x,z,w,h]));
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role,plan:id},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};keeper_fixture(&mut k,kind);
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=14.).contains(&p[1])));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+        assert!(!keeper_source(p,b'B',[2,4,2,2]));assert!(!keeper_source(p,b'B',[4,4,2,2]));
+    }
     #[test]
     fn historic_fresnel_is_tall_and_modern_lamp_compact_on_exact_source_footprints() {
         let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
