@@ -52,6 +52,7 @@ jobs:
             ${{ inputs.target != 'audio' && '/modpacks/' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.json' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.txt' || '' }}
+            ${{ inputs.target != 'audio' && '/planning/minnesota/revisions/1227-boundary-visitor-craft/panels.generated.rs' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/pokemon/overworld/**/*.png' || '' }}
       - name: Check the release and prepare the pinned Rust target
         env:
