@@ -168,6 +168,13 @@ impl Expression {
         // These twelve existing wardrobe actors receive individual
         // expressions, not a single expression inherited by a whole class.
         let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_var_fossil_researcher" => (Wise,Smile,HONEY,227,4),
+            "mn_var_fossil_researcher_silver" => (Quiet,Smile,TEAL,219,-2),
+            "mn_var_fossil_researcher_copper" => (Bright,Grin,COCOA,213,11),
+            "mn_var_miner" => (Bold,Grin,COCOA,227,9),
+            "mn_var_miner_wardrobe_meg" => (Curious,Smile,HONEY,214,7),
+            "mn_var_field_ranger_wardrobe_beck" => (Bright,Grin,MOSS,216,12),
+            "mn_var_field_ranger" => (Level,Smirk,COCOA,222,9),
             "mn_var_schoolboy_copper" => (Bright, Grin, HONEY, 213, 9),
             "mn_var_schoolboy_moss" => (Quiet, Smile, MOSS, 222, -2),
             "mn_var_schoolboy_sky" => (Curious, Wonder, LAKE, 219, 1),

@@ -61,9 +61,9 @@ pub(super) const WARDROBES: &[Design] = &[
     field_design(
         "mn_var_miner",
         false,
-        [1.46, 1.13],
+        [1.48, 1.20],
         [
-            0xac7050, 0x744433, 0x437f96, 0x638693, 0x7db7ba, 0xeab13e, 0x272d33,
+            0xcb8c65, 0x735241, 0x444f78, 0x5d544d, 0x7788a8, 0xe2a83d, 0x584333,
         ],
         (Hair::Crop, Hat::Hardhat, Cut::Work, Mark::Lamp),
     ),
@@ -88,24 +88,24 @@ pub(super) const WARDROBES: &[Design] = &[
     field_design(
         "mn_var_fossil_researcher",
         false,
-        [1.40, 0.98],
+        [1.48, 1.06],
         [
-            0xe0a78e, 0xb47850, 0x76a7aa, 0x977e66, 0xbfd9cc, 0xd8995f, 0x322d35,
+            0xdeb083, 0xc98c50, 0x77845d, 0x65564e, 0xa9af85, 0xcca96b, 0x674e37,
         ],
-        (Hair::Wave, Hat::Cap, Cut::Coat, Mark::Spectacles),
+        (Hair::Wave, Hat::None, Cut::Coat, Mark::Spectacles),
     ),
     field_design(
         "mn_var_fossil_researcher_silver",
         true,
-        [1.39, 0.99],
-        [0xbc895d, 0xa5a3a6, 0x607d88, 0x526371, 0xa6b5b5, 0xc8a26a, 0x343b45],
-        (Hair::Bob, Hat::None, Cut::Skirt, Mark::Spectacles),
+        [1.43, 1.04],
+        [0xc78959, 0xc2b9bc, 0x577a84, 0x5b493f, 0x96acaa, 0xcfaa79, 0x604437],
+        (Hair::Bob, Hat::None, Cut::Jacket, Mark::Spectacles),
     ),
     field_design(
         "mn_var_fossil_researcher_copper",
         false,
-        [1.42, 1.00],
-        [0xe7af77, 0x332c39, 0x6e8688, 0x4c453b, 0xc9d4c3, 0xb3a184, 0x302733],
+        [1.37, 0.95],
+        [0xae744a, 0x735040, 0x66765c, 0x684636, 0xa7ae87, 0xd8a156, 0x543b30],
         (Hair::Windswept, Hat::None, Cut::Vest, Mark::Satchel),
     ),
     field_design(
@@ -147,9 +147,9 @@ pub(super) const WARDROBES: &[Design] = &[
     field_design(
         "mn_var_camp_cook",
         false,
-        [1.38, 1.14],
+        [1.40, 1.23],
         [
-            0xdc925d, 0x986045, 0x3f8572, 0x374350, 0xf2d6a1, 0xd36448, 0x424452,
+            0xb56d42, 0x8b8382, 0x3b8172, 0x5e493e, 0xf0d3a0, 0xd16b48, 0x50382c,
         ],
         (Hair::Crop, Hat::Band, Cut::Shirt, Mark::Pin),
     ),
@@ -183,11 +183,11 @@ pub(super) const WARDROBES: &[Design] = &[
     field_design(
         "mn_var_field_ranger",
         false,
-        [1.40, 1.05],
+        [1.47, 1.02],
         [
-            0xd19b72, 0x9e603e, 0x64975b, 0xb08c5a, 0xb5c978, 0xc49f5c, 0x343036,
+            0xdcad83, 0x895a42, 0x61724b, 0x8f6d43, 0x95a375, 0xa24433, 0x604333,
         ],
-        (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Badge),
+        (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Map),
     ),
     field_design(
         "mn_var_snowmobile",
@@ -577,5 +577,15 @@ pub(super) const WARDROBES: &[Design] = &[
             0xffc591, 0x974b36, 0xdb4443, 0x35415b, 0xfffae4, 0xffcc4b, 0x8f2b3f,
         ],
         (Hair::Bun, Hat::None, Cut::Skirt, Mark::Pin),
+    ),
+    field_design(
+        "mn_var_miner_wardrobe_meg", true, [1.40, 1.03],
+        [0xe3aa82,0x805842,0x475b91,0x374461,0x8b9cbe,0xe9ad37,0x594231],
+        (Hair::Pony,Hat::Hardhat,Cut::Work,Mark::Lamp),
+    ),
+    field_design(
+        "mn_var_field_ranger_wardrobe_beck", true, [1.42, 0.96],
+        [0xd19966,0x775040,0x677552,0xae7d30,0x9caa72,0x9f4133,0x5b412e],
+        (Hair::Braids,Hat::Cap,Cut::Jacket,Mark::Map),
     ),
 ];

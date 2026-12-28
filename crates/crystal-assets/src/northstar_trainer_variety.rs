@@ -14,6 +14,8 @@ const WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json");
 const RESEARCHER_WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/researcher-variants.json");
+const OCCUPATION_WARDROBES: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/occupation-variants.json");
 const ASSIGNMENTS: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/assignments.json");
 
@@ -75,6 +77,22 @@ fn researcher_wardrobe(
     selected
 }
 
+// Two actual people, not a new battle class or an arbitrary recolor. Meg
+// already works the ridge; Beck keeps their original Ranger trainer class.
+fn occupation_wardrobe(bindings:&mut BTreeMap<String,Binding>)->Vec<&'static str>{
+    let mut selected=Vec::new();
+    for (id,class,base,wardrobe) in [
+        ("MN_R09_T03","MN_VAR_MINER","mn_var_miner","mn_var_miner_wardrobe_meg"),
+        ("MN_R16_T07","MN_VAR_FIELD_RANGER","mn_var_field_ranger","mn_var_field_ranger_wardrobe_beck"),
+    ]{
+        if let Some(binding)=bindings.get_mut(id)
+            && binding.class==class && binding.wardrobe==base {
+            binding.wardrobe=wardrobe.into();
+            selected.push(wardrobe);
+        }
+    }
+    selected
+}
 fn class_operand(kind: &str) -> Option<usize> {
     match kind {
         "trainer" | "loadtrainer" => Some(0),
@@ -284,6 +302,7 @@ impl GameDataSet {
     ) -> Result<()> {
         let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
         ensure!(art.len() == wardrobe.len(), "duplicate wardrobe");
@@ -408,6 +427,10 @@ impl GameDataSet {
             ensure!(art.get(stem).is_some_and(|w| w.visual_only.as_deref() == Some("MN_VAR_FOSSIL_RESEARCHER")), "missing exact researcher wardrobe {stem}");
             used.insert(stem);
         }
+        for stem in occupation_wardrobe(&mut bindings) {
+            ensure!(art.get(stem).is_some_and(|w|w.visual_only.is_some()),"missing occupation wardrobe {stem}");
+            used.insert(stem);
+        }
         // Publish both native four-ink banks and the matching color PNG companions
         // from authoring grids. The field and battle renderers and Guide all use
         // the exact same immutable files. No direct Crystal assets are copied.
@@ -482,9 +505,10 @@ mod tests {
     fn trainer_variety_authoring_matches_wardrobes() -> Result<()> {
         let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 63);
+        assert_eq!(art.len(), 65);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
             32
@@ -565,6 +589,21 @@ mod tests {
             assert!(rewrite_source(&mut program, &bindings));
             assert_eq!(program[0]["args"][0], "MN_VAR_FOSSIL_RESEARCHER");
             assert_eq!(program[0]["args"][1], id.as_str());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn occupational_variants_keep_original_class_and_model_source() -> Result<()> {
+        let new:Vec<Wardrobe>=serde_json::from_str(OCCUPATION_WARDROBES)?;
+        let mut bindings=BTreeMap::from([
+            ("MN_R09_T03".into(),Binding{old_class:"HIKER".into(),class:"MN_VAR_MINER".into(),wardrobe:"mn_var_miner".into()}),
+            ("MN_R16_T07".into(),Binding{old_class:"RANGER".into(),class:"MN_VAR_FIELD_RANGER".into(),wardrobe:"mn_var_field_ranger".into()}),
+        ]);
+        assert_eq!(occupation_wardrobe(&mut bindings).len(),2);
+        for binding in bindings.values() {
+            let exact=new.iter().find(|w|w.id==binding.wardrobe).unwrap();
+            assert_eq!(exact.visual_only.as_deref(),Some(binding.class.as_str()));
         }
         Ok(())
     }

@@ -64,10 +64,10 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_var_beekeeper" => 28,
         "mn_var_bird_keeper_cedar" | "mn_var_bird_keeper_ochre" => 29,
         "mn_var_botanist" => 28,
-        "mn_var_fossil_researcher_silver" => 22,
-        "mn_var_fossil_researcher_copper" => 28,
+        "mn_var_fossil_researcher_silver" => 29,
+        "mn_var_fossil_researcher_copper" => 32,
         "mn_var_bug_catcher_cedar" | "mn_var_bug_catcher_ochre" => 24,
-        "mn_var_camp_cook" => 30,
+        "mn_var_camp_cook" => 31,
         "mn_var_camper_cedar" | "mn_var_camper_ochre" => 24,
         "mn_var_canoe_guide" => 27,
         "mn_var_cooltrainer_f_cedar"
@@ -77,13 +77,13 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         | "mn_var_cooltrainer_m_lake"
         | "mn_var_cooltrainer_m_ochre" => 28,
         "mn_var_courier" => 28,
-        "mn_var_field_ranger" => 26,
+        "mn_var_field_ranger" | "mn_var_field_ranger_wardrobe_beck" => 31,
         "mn_var_fisher_cedar" | "mn_var_fisher_lake" | "mn_var_fisher_ochre" => 35,
         "mn_var_forager" => 26,
         "mn_var_forester" | "mn_var_fossil_researcher" | "mn_var_harbor_mechanic" => 28,
         "mn_var_hiker_cedar" | "mn_var_hiker_ochre" => 23,
         "mn_var_lass_cedar" | "mn_var_lass_ochre" => 24,
-        "mn_var_miner"
+        "mn_var_miner" | "mn_var_miner_wardrobe_meg"
         | "mn_var_night_naturalist"
         | "mn_var_orchard_keeper"
         | "mn_var_photographer" => 28,
@@ -124,12 +124,15 @@ pub fn mouth(stem: &str) -> Option<[usize; 4]> {
             Some([25, 18, 5, 2])
         }
         "mn_portrait_swimmer_f" => Some([23, 16, 5, 2]),
-        "mn_var_camp_cook" => Some([28, 19, 5, 1]),
+        "mn_var_camp_cook" => Some([30,17,4,1]),
+        "mn_var_miner" => Some([28,13,3,1]),
+        "mn_var_field_ranger_wardrobe_beck" => Some([31,15,1,1]),
+        "mn_var_fossil_researcher_copper"=>Some([31,17,1,1]),
         "mn_portrait_cooltrainer_m"
         | "mn_var_cooltrainer_m_cedar"
         | "mn_var_cooltrainer_m_lake"
         | "mn_var_cooltrainer_m_ochre"
-        | "mn_var_fossil_researcher_copper" => Some([27, 14, 5, 2]),
+        => Some([27, 14, 5, 2]),
         _ => None,
     }
 }

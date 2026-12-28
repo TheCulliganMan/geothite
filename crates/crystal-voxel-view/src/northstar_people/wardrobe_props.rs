@@ -142,6 +142,41 @@ fn belt_tool(m: &mut Figure, d: &Design, survey: bool) {
     }
 }
 
+// Real fossil specimen in a stowed survey pouch, visible above the flap.
+// Distinct shape (ammonite, tablet and trilobite), hip-bound so no gait or
+// trainer battle animation grabs geometry or changes collision.
+fn fossil_sample(m:&mut Figure,d:&Design) {
+    let center=v(-0.36,1.56,0.27);
+    match d.source {
+        "mn_var_fossil_researcher_silver"=>{
+            m.oval(B,0xcaa47a,center,v(0.102,0.106,0.04));
+            for i in 0..22 {
+                let t=i as f32/21.;
+                let q=(i+1) as f32/21.;
+                let spiral=|a:f32|center + v(
+                    (a*9.4).cos()*a*0.084,(a*9.4).sin()*a*0.084,0.041);
+                m.line(B,0x7c5d45,spiral(t),spiral(q),0.010);
+            }
+        }
+        "mn_var_fossil_researcher_copper"=>{
+            m.oval(B,0x8a8886,center,v(0.102,0.115,0.043));
+            m.oval(B,0x4a4845,center+v(0.,0.,0.043),v(0.043,0.081,0.014));
+            for j in 0..6 {
+                let y=-0.053+j as f32*0.021;
+                let half=0.030+(1.-(y/0.08).abs())*0.009;
+                m.line(B,0xb1a99a,center+v(-half,y,0.056),center+v(half,y,0.056),0.009);
+            }
+        }
+        _=>{
+            m.turned(B,0xc7a97e,center,v(0.103,0.110,0.031),Quat::from_rotation_z(-0.13));
+            for j in 0..5 {
+                let y=-0.047+j as f32*0.021;
+                m.line(B,0x8b6749,center+v(-0.03,y,0.035),center+v(0.043,y+0.009,0.035),0.009);
+            }
+        }
+    }
+}
+
 fn life_paddle(m: &mut Figure, d: &Design) {
     // A stowed canoe paddle gives the guide a recognizable silhouette without
     // locking the hands or swinging through other actors.
@@ -218,10 +253,12 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         | "mn_var_smelter" => belt_tool(m, d, false),
         "mn_var_ore_surveyor"
         | "mn_var_rockhound"
-        | "mn_var_prospector"
-        | "mn_var_fossil_researcher"
-        | "mn_var_fossil_researcher_silver"
-        | "mn_var_fossil_researcher_copper" => belt_tool(m, d, true),
+        | "mn_var_prospector" => belt_tool(m,d,true),
+        "mn_var_fossil_researcher" | "mn_var_fossil_researcher_silver"
+        | "mn_var_fossil_researcher_copper" => {
+            belt_tool(m,d,true);
+            fossil_sample(m,d);
+        }
         _ => {}
     }
 }
