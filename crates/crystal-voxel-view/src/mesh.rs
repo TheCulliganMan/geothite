@@ -204,6 +204,7 @@ mod new_bark;
 mod mankato_native_canopies;
 mod boundary_native_canopies;
 mod lake_native_canopies;
+mod winona_native_canopies;
 #[path = "mesh/outdoor_mountains.rs"]
 mod outdoor_mountains;
 mod pokecom_console;

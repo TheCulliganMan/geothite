@@ -333,20 +333,14 @@ pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree,
                 )
             }
         }
-        Stand::Civic => (
-            [
-                &OAK,
-                &ASPEN,
-                &MAPLE,
-                &WHITE_PINE,
-                &CEDAR,
-                &BIRCH,
-                &MAPLE,
-                &OAK,
-                &ASPEN,
-            ][pick],
-            [1, 1, 2, 3],
-        ),
+        Stand::Civic => {
+            use crystal_core::northstar::tree_seasons::winona::{CivicTree,civic_tree};
+            (match civic_tree(pick) {
+                CivicTree::Oak=>&OAK,CivicTree::Aspen=>&ASPEN,CivicTree::Maple=>&MAPLE,
+                CivicTree::WhitePine=>&WHITE_PINE,CivicTree::Cedar=>&CEDAR,
+                CivicTree::Birch=>&BIRCH,CivicTree::Spruce=>&SPRUCE,
+            }, [1,1,2,3])
+        },
     };
     // Pale aspen/birch trunks and slightly darker conifer pockets add
     // variation inside each cohesive local palette, not random recolours.

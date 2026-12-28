@@ -5,6 +5,8 @@
 pub mod shiner;
 #[path="tree_seasons/boundary.rs"]
 pub mod boundary;
+#[path="tree_seasons/winona.rs"]
+pub mod winona;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrchardTree { Oak, Maple }
 
