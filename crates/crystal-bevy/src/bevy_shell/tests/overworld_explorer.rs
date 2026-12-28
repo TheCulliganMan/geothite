@@ -3992,3 +3992,54 @@ fn superior_ice_cave_snow_gate_native_roundtrip() -> Result<()> {
     ensure!(data.maps[cave::TWO].script_field_pickups.iter().any(|p|p.item_id.as_deref()==Some("NEVERMELTICE")));
     Ok(())
 }
+
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK; targeted native Superior cave clue and reward"]
+fn superior_ice_cave_visible_plaque_leads_to_real_hidden_frost_cache() -> Result<()> {
+    use crystal_assets::superior_ice_cave as cave;
+    use crystal_core::input::GameButton::{A, Down, Left};
+    use super::winona::{press, finish};
+
+    let (root, r) = badge_trails::load();
+    let data = r.data();
+    let one = &data.maps[cave::ONE];
+    let two = &data.maps[cave::TWO];
+    // These are authentic collision-identical wall glyphs. The former
+    // mark was an invisible read event on a walkable floor tile.
+    assert_eq!(one.blocks[7 * 14], 0x4c, "visible ice_path native wall plaque");
+    assert_eq!(&two.blocks[9 * 14 + 11..9 * 14 + 13], &[0x49, 0x49]);
+    assert_eq!(interior_life::collision(&r, one, (1, 15)), Some("WALL"));
+    assert_eq!(interior_life::collision(&r, one, (2, 15)), Some("FLOOR"));
+    assert_eq!(interior_life::collision(&r, two, (24, 18)), Some("WALL"));
+    assert_eq!(interior_life::collision(&r, two, (24, 17)), Some("FLOOR"));
+
+    let mut plaque = interior_life::fixture_at_tile(&root, &r, cave::ONE, (2,15));
+    press(&mut plaque, Left);
+    assert_eq!(plaque.shell.shell.current_overworld_interaction_checked()?.as_ref()
+        .map(|i| i.script.as_str()), Some("MnSuperiorCaveTrailMark"));
+    press(&mut plaque, A);
+    super::winona::cinematic_read(&mut plaque, "MnSuperiorCaveTrailMarkText",
+        &["East ladder", "lower cave", "Southwest ladder", "twin frost drips", "southeast wall"]);
+    finish(&mut plaque);
+
+    // Local native lower-cave checkpoint: no receipt or prize is seeded.
+    let mut cache = interior_life::fixture_at_tile(&root, &r, cave::TWO, (24,17));
+    let flag = "EVENT_MN_SUPERIOR_ICE_CAVE_REWARD";
+    let item = &data.items["NEVERMELTICE"];
+    let qty = |c: &super::super::VisibleShellController|
+        c.shell.shell.session().state().bag.quantity(item);
+    let before = qty(&cache);
+    assert!(!super::northstar_ice_lair::event(&cache, flag));
+    press(&mut cache, Down);
+    assert_eq!(cache.shell.shell.current_overworld_interaction_checked()?.as_ref()
+        .map(|i| i.script.as_str()), Some("MnSuperiorCaveCrystalCache"));
+    press(&mut cache, A);
+    finish(&mut cache);
+    assert!(super::northstar_ice_lair::event(&cache, flag));
+    assert_eq!(qty(&cache), before + 1);
+    press(&mut cache, A);
+    finish(&mut cache);
+    assert_eq!(qty(&cache), before + 1, "one native reward only");
+    Ok(())
+}

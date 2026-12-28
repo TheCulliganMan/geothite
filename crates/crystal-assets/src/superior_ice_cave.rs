@@ -64,7 +64,7 @@ impl GameDataSet {
 }
 
 // Native ice_path metatile vocabulary: # rugged rock, % alternate rock,
-// i natural ice sheet, . traversable rock, L dry ladder with adjacent floor.
+// i natural ice sheet, . traversable rock, L dry ladder, M native trail plaque.
 // Two distinct chambers with dry connected edges; ice is explorable without
 // requiring Surf or any badge. These are native collision-bearing blocks.
 const FLOOR1: [&str; 10] = [
@@ -75,7 +75,7 @@ const FLOOR1: [&str; 10] = [
     "#.....#......#",
     "###.##...###.#",
     "#...iiii.....#",
-    "#.##iiii.##..#",
+    "M.##iiii.##..#", // wall plaque, readable from the original dry aisle
     "#L...........#",
     "###%####%#####",
 ];
@@ -89,17 +89,21 @@ const FLOOR2: [&str; 10] = [
     "#....ii....#.#",
     "#.##.ii.##...#",
     "#............#",
-    "##%####%###%##",
+    "##%####%###%%#", // twin frost drips mark the optional hidden cache
 ];
 
 const TRAIL_MARK_PAGES: &[&[&str]] = &[
-    &["Ice leads deeper.", "Follow dry stone."],
-    &["The way back is", "always safe."],
+    &["SUPERIOR ICE CAVE", "Trail marker"],
+    &["East ladder goes", "to the lower cave."],
+    &["Southwest ladder", "returns to shore."],
+    &["Below, find twin", "frost drips on the"],
+    &["southeast wall.", "Look behind them."],
 ];
 const NOTICE_PAGES: &[&[&str]] = &[
     &["See that cliff?", "Snowfall opens it."],
+    &["Falling snow only.", "Not old snowpack."],
     &["Even if it thaws,", "you can climb out."],
-    &["Blue ice below...", "Search far wall."],
+    &["Read the blue", "trail sign inside."],
 ];
 
 fn text(pages: &[&[&str]]) -> Result<Value> {
@@ -121,6 +125,14 @@ fn install_room(
     events: Vec<Value>,
 ) -> Result<()> {
     let mut attrs = data.maps["MnVoyageursIce1F"].attributes.clone();
+    // The real ice_path plaque (4c) and dangling frost (49) are wall
+    // decorations with exactly the same collision as the old dark wall (48).
+    // Reject a changed tileset rather than creating or blocking walking lanes.
+    let bank = &data.tilesets[&attrs.tileset_name];
+    ensure!(attrs.tileset_name == "ice_path"
+        && ["48", "49", "4c"].iter().all(|id| bank.collision.get(*id)
+            .is_some_and(|v| v.as_slice() == ["WALL"; 4])),
+        "Superior native plaque and frost marker footing");
     attrs
         .map_group_constant
         .clone_from(&exterior.attributes.map_group_constant);
@@ -157,6 +169,7 @@ fn install_room(
             bytes.push(match tile {
                 b'#' => 0x48,
                 b'%' => 0x49,
+                b'M' => 0x4c,
                 b'.' => 0x02,
                 b'i' => 0x1f,
                 b'L' => 0x03,
@@ -249,7 +262,7 @@ impl GameDataSet {
             c("def_bg_events", &[]),
             c(
                 "bg_event",
-                &["2", "15", "BGEVENT_READ", "MnSuperiorCaveTrailMark"],
+                &["1", "15", "BGEVENT_READ", "MnSuperiorCaveTrailMark"],
             ),
             c("def_object_events", &[]),
         ];
@@ -427,6 +440,11 @@ mod tests {
     fn superior_cave_native_notice_and_trail_mark_compile() -> Result<()> {
         text(TRAIL_MARK_PAGES).context("Superior cave trail mark text")?;
         text(NOTICE_PAGES).context("Superior cave notice text")?;
+        assert_eq!(FLOOR1[7].as_bytes()[0], b'M');
+        assert_eq!(FLOOR1[7].as_bytes()[1], b'.');
+        assert_eq!(&FLOOR2[9].as_bytes()[11..13], b"%%");
+        assert_eq!(FLOOR2[8].as_bytes()[12], b'.');
+        assert!(FLOOR2.iter().filter(|r| r.contains("%%")).count() == 1);
         Ok(())
     }
 }
