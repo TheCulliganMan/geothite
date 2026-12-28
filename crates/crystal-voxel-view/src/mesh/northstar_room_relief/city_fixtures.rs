@@ -24,6 +24,8 @@ mod marais_harbor;
 mod millwright_hall;
 #[path="river_library.rs"]
 mod river_library;
+#[path="border_cafe.rs"]
+mod border_cafe;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -94,6 +96,12 @@ pub(super) enum Kind {
     LibrarySideBooks,
     LibraryStools,
     LibraryReadingDesk,
+    CafeStove,
+    CafeDrinks,
+    CafeCheckout,
+    CafeBread,
+    CafeBooth,
+    CafeTea,
 }
 
 #[derive(Clone, Copy)]
@@ -222,6 +230,14 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(MillwrightBench,[2,6,2,2],b'B',[5,5]),
         f(MillwrightSpares,[8,6,2,2],b'D',[5,5]),
     ];
+    const CAFE:&[Fixture]=&[
+        f(CafeStove,[2,2,2,2],b'D',[5,5]),
+        f(CafeDrinks,[4,2,2,2],b'D',[5,5]),
+        f(CafeCheckout,[6,2,2,2],b'D',[5,5]),
+        f(CafeBread,[8,2,2,2],b'D',[5,5]),
+        f(CafeBooth,[2,6,2,2],b'D',[5,5]),
+        f(CafeTea,[8,6,2,2],b'B',[5,5]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -238,6 +254,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnWcnMoorheadGrainExchange" => MOOR,
         "MnWcnGrandMaraisHarborCooperative" => MARAIS,
         "MnGrandRapidsMillwrightHall" => MILLWRIGHT,
+        "MnInternationalFallsBorderCafe" => CAFE,
         _ => &[],
     }
 }
@@ -251,11 +268,13 @@ fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
         Kind::MillwrightModel if x>=4=>b'B',
         Kind::LibraryRearBooks if (x,z)==(5,2)=>b'D',
         Kind::LibraryReadingDesk if z==7=>b'D',
+        Kind::CafeDrinks|Kind::CafeCheckout|Kind::CafeBread if z==3=>b'S',
+        Kind::CafeTea if z==7=>b'D',
         _=>f.role,
     };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
 }
-pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)||river_cabin::back_wall(k,role)||river_library::wall(k,role)}
+pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)||river_cabin::back_wall(k,role)||river_library::wall(k,role)||border_cafe::back_wall(k,role)}
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     if fixtures(&plans()[k.plot.plan].map).iter().any(|f| owns(f,k.plot.x,k.plot.z,role)) {
         // The weather station has a source-local physical flooring base.
@@ -282,6 +301,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             millwright_hall::floor(k);
         } else if plans()[k.plot.plan].map=="MnGrandRapidsRiverLibrary" && (k.plot.x>=4||k.plot.z>=4) {
             river_library::floor(k);
+        } else if plans()[k.plot.plan].map=="MnInternationalFallsBorderCafe" {
+            border_cafe::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -293,7 +314,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     };
     for f in fixtures(&p.map) {
-        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel|Kind::LibraryRearBooks|Kind::LibraryReadingDesk) {
+        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel|Kind::LibraryRearBooks|Kind::LibraryReadingDesk|Kind::CafeDrinks|Kind::CafeCheckout|Kind::CafeBread|Kind::CafeTea) {
             // Supply cupboard and net shelf use mixed display/bookshelf
             // quarters; require their entire authentic native lot.
             let pp:Vec<_>=plots.iter().filter(|p|owns(f,p.x,p.z,p.role)
@@ -304,7 +325,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) || millwright_hall::fixture(&mut k,f.kind) || river_library::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) || millwright_hall::fixture(&mut k,f.kind) || river_library::fixture(&mut k,f.kind) || border_cafe::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -337,7 +358,24 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 486);
+        assert_eq!(count, 510);
+        let cafe=plans().iter().find(|p|p.map=="MnInternationalFallsBorderCafe").unwrap();
+        assert_eq!((cafe.width,cafe.height),(12,10));
+        let cafe_groups=fixtures(&cafe.map);
+        assert_eq!(cafe_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),24);
+        for z in 0..10 {for x in 0..12 {
+            let role=border_cafe::rear_role(x,z);
+            if z<2 {assert_eq!(cafe.cell(x,z),role.map(|r|(0x0a,r)));}
+            else {assert_eq!(role,None);}
+        }}
+        for z in 2..8 {for x in 2..10 {
+            let intended=((2..=9).contains(&x)&&(2..=3).contains(&z)) ||
+                (((2..=3).contains(&x)||(8..=9).contains(&x))&&(6..=7).contains(&z));
+            assert_eq!(cafe_groups.iter().filter(|f|owns(f,x,z,cafe.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(cafe.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(cafe.role(6,4),b'.');
+        assert_eq!(cafe.role(8,3),b'S');
         let lib=plans().iter().find(|p|p.map=="MnGrandRapidsRiverLibrary").unwrap();
         assert_eq!((lib.width,lib.height),(10,10));
         let mut walls=0;
