@@ -2,7 +2,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use bevy::prelude::Vec3;
+use bevy::prelude::{Quat, Vec3};
 
 use super::super::{
     BODY, CREST, DARK, HEAD, INK, LEFT, LEFT_FOOT, LEFT_HIND, LIGHT, Model, RIGHT, RIGHT_CREST,
@@ -105,9 +105,29 @@ fn runner(m: &mut Model, stage: i32) {
     m.brush([0,33,-19]);
     super::riff_authored::append(m, species);
     // The same live eye and jaw controllers as the original native dragon.
-    mouth(m, WHITE, [y-8,57], 20, 19, 5-stage*2);
+    mouth(m, if stage==3 {LIGHT} else {WHITE}, [y-8,57], 20, 19, 5-stage*2);
     m.pair(HEAD, INK, [6,y+1,52], [2,2,3]);
+    let first_eye = m.mesh.positions.len();
     eyes(m,[y+2,39],15,7);
+    if stage == 3 {
+        // Narrow, side-readable adult river-dragon eyes, anchored to the
+        // exact existing blink height and original head parent.
+        for (p, n) in m.mesh.positions[first_eye..]
+            .iter_mut()
+            .zip(&mut m.mesh.normals[first_eye..])
+        {
+            let side = p[0].signum();
+            let center = Vec3::new(side * 15., (y+2) as f32, 44.);
+            let rotation = Quat::from_rotation_y(side * 0.72);
+            let seat = Vec3::new(side*1.3, 0., 1.0);
+            let mut local = Vec3::from_array(*p) - center;
+            local.y *= 0.90;
+            let mut normal = Vec3::from_array(*n);
+            normal.y /= 0.90;
+            *p = (center + seat + rotation * local).to_array();
+            *n = (rotation * normal.normalize()).to_array();
+        }
+    }
     for (s,arm,crest) in [(-1,LEFT,CREST),(1,RIGHT,RIGHT_CREST)] {
         m.brow([s*14,y+12,42],LIGHT,[12,4,6],s*(10+stage*6));
         m.hinge(arm,[s*13,38+stage*4,11]);
