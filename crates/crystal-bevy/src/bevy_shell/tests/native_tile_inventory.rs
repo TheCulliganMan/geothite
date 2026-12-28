@@ -192,6 +192,21 @@ fn export_complete_native_tile_inventory() -> Result<()> {
                     "raw_rgba_sha256":sha(cell.as_raw()),"raw_distinct_colors":distinct,
                     "raw_fully_transparent":cell.pixels().all(|p|p[3]==0),"usage":usage.value()}));
             }
+            let mut physical_glyphs = Vec::new();
+            for i in 0..source_count {
+                let cell =
+                    imageops::crop_imm(&sheet, (i as u32 % cols) * 8, (i as u32 / cols) * 8, 8, 8)
+                        .to_image();
+                let logical_ids = glyphs
+                    .iter()
+                    .filter(|g| g["source_index"].as_u64() == Some(i as u64))
+                    .map(|g| g["id"].clone())
+                    .collect::<Vec<_>>();
+                physical_glyphs.push(json!({"index":i,"raw_rgba_sha256":sha(cell.as_raw()),
+                    "logical_ids":logical_ids,"raw_fully_transparent":cell.pixels().all(|p|p[3]==0)}));
+            }
+            let raw_preview = format!("{bank}-raw-source.png");
+            sheet.save(out.join(&raw_preview))?;
             let mut previews = BTreeMap::new();
             // Base bank clock art, including actual native RGB555 choices.
             // Actual seasonal and location-specific render is in the Guide.
@@ -235,7 +250,7 @@ fn export_complete_native_tile_inventory() -> Result<()> {
             Ok(
                 json!({"active_in_guide":active,"source_png_sha256":sha(&raw),"layout_sha256":sha(&layout),
                 "source_pixel_dimensions":[sheet.width(),sheet.height()],"source_glyphs":source_count,
-                "logical_glyphs":glyphs,"metatiles":blocks,"collision":definition.collision,
+                "logical_glyphs":glyphs,"physical_glyphs":physical_glyphs,"raw_preview":{"file":raw_preview,"sha256":sha(&fs::read(out.join(&raw_preview))?)},"metatiles":blocks,"collision":definition.collision,
                 "palette_map":definition.palette_map,"base_bank_previews":previews,
                 "out_of_layout_inactive_refs":used.keys().filter(|b|usize::from(**b)>=layout.len()/16).collect::<Vec<_>>()}),
             )
