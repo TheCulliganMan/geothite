@@ -672,6 +672,54 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn cyprielle_crown_and_skirt_are_thin_orchid_petals_and_curled_stems_stay_open() {
+        let parts:Vec<_>=EVOLUTIONS.parts.iter().filter(|p|p.species=="cyprielle").collect();
+        assert_eq!(parts.len(),7);
+        for leaf in parts.iter().filter(|p|matches!(p.name.as_str(),"standard"|"petal"|"lip")) {
+            let mut spans=std::collections::HashMap::<(i32,i32),(f32,f32)>::new();
+            for p in &leaf.positions {
+                let e=spans.entry(((p[0]*1000.).round()as i32,(p[1]*1000.).round()as i32)).or_insert((p[2],p[2]));
+                e.0=e.0.min(p[2]);e.1=e.1.max(p[2]);
+            }
+            let mut depth:Vec<_>=spans.values().map(|&(l,h)|h-l).filter(|d|*d>0.1).collect();
+            depth.sort_by(f32::total_cmp);
+            assert!(depth.len()>200 && depth[depth.len()/2]<5.0 && *depth.last().unwrap()<11.5);
+        }
+        let mut m=Model::new([[255;3],[239,107,165],[33,82,65],[0;3]],crate::regional_mesh::Gaze::for_species("cyprielle"));
+        assert!(super::super::forest::sculpt(&mut m,"cyprielle"));
+        for (side,tip,arm,crest) in [(-1.,LEFT_TIP,LEFT,CREST),(1.,RIGHT_TIP,RIGHT,RIGHT_CREST)] {
+            assert_eq!(m.hinges[tip],Some(Vec3::new(side*40.,54.-side*9.,11.)));
+            assert_eq!(m.hinges[arm],Some(Vec3::new(side*4.,54.,2.)));
+            assert_eq!(m.hinges[crest],Some(Vec3::new(side*7.,78.,-1.)));
+            let curl=m.mesh.positions.iter().zip(&m.owners).filter(|(_,j)|**j==tip).map(|(p,_)|p).collect::<Vec<_>>();
+            let aperture=curl.iter().map(|p|(p[0].abs()-41.).hypot(p[1]-(64.-9.*side))).fold(f32::INFINITY,f32::min);
+            assert!(aperture>7.2, "actual negative-space aperture {aperture}");
+            let depth=curl.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max)
+                -curl.iter().map(|p|p[2]).fold(f32::INFINITY,f32::min);
+            assert!(depth<10.3, "living folded stem, not a thick round wrist");
+        }
+        m.finish();
+        let tri:Vec<_>=m.mesh.indices.chunks_exact(3).filter(|ids|ids.iter().all(|&i|m.owners[i as usize]<EYES))
+            .map(|i|[i[0],i[1],i[2]].map(|j|Vec3::from_array(m.mesh.positions[j as usize]))).collect();
+        let d=Vec3::new(-1.,0.25,0.).normalize();
+        let mut exposed=0;
+        for (i,&p) in m.mesh.positions.iter().enumerate() {
+            if m.owners[i]<EYES || Vec3::from_array(m.mesh.normals[i]).dot(d)<=0.1 {continue}
+            let o=Vec3::from_array(p)+d*0.00025;
+            let blocked=tri.iter().any(|&[a,b,c]| {
+                let e1=b-a;let e2=c-a;let q=d.cross(e2);let det=e1.dot(q);
+                if det.abs()<0.000000001{return false}
+                let u=(o-a).dot(q)/det;
+                if !(0.0..=1.0).contains(&u){return false}
+                let r=(o-a).cross(e1);let v=d.dot(r)/det;
+                v>=0.&&u+v<=1.&&e2.dot(r)/det>0.
+            });
+            if !blocked {exposed+=1}
+        }
+        assert!(exposed>=240,"actual face visibility on the shaded side: {exposed}");
+    }
+
+    #[test]
     fn slipperina_curl_reveals_native_gaze_and_lateral_petals_are_true_thin_blades() {
         let parts:Vec<_>=EVOLUTIONS.parts.iter().filter(|p|p.species=="slipperina").collect();
         assert_eq!(parts.len(),4);

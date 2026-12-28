@@ -114,7 +114,7 @@ def standard(t,a):
  u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.61*(1.3-.57*t)
  rise=math.sin(1.63*t);lateral=math.cos(1.63*t)
  p=(3+15*arch-36*t*t+17*r*u*lateral,75+30*t+14*arch-7*t**9+17*r*u*rise,
-    -2+11*t*t+r*(8*f+6*u*u-1.65*math.cos(8*u)))
+    -2+11*t*t+r*(4.9*f+6*u*u-1.2*math.cos(8*u)+1.15*max(0,f)*max(0,1-5*abs(u))))
  stripe=ribs(t,u)
  return p,pigment(.99-.94*stripe,.94*stripe,0)
 mesh_part('cyprielle','standard','crest',28,28,standard,1)
@@ -122,14 +122,14 @@ for side,joint in [(-1,'crest'),(1,'crest_right')]:
  def crown_side(t,a):
   u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.70*(.8+.52*t)
   p=(side*(4+38*t+4*arch)-4*u*r,79-15*t+8*arch-side*13*u*r,
-     -2+8*t*t+r*(6*f+6*u*u-1.4*math.cos(10*u)))
+     -2+8*t*t+r*(3.4*f+6*u*u-1.15*math.cos(10*u)+.95*max(0,f)*max(0,1-5*abs(u))))
   stripe=ribs(t,u)
   return p,pigment(.99-.92*stripe,.92*stripe,0)
  mesh_part('cyprielle','petal',joint,22,24,crown_side,0)
  def lower(t,a):
   u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.57*(.52+1.02*t)
   p=(side*(1+45*t)-8.8*u*r,49-(26+4*side)*t-3*arch-side*13*u*r,
-    -3+9*t*t+r*(8*f+4*u*u-1.6*math.cos(8*u+.65*t)))
+    -3+9*t*t+r*(4.8*f+4*u*u-1.1*math.cos(8*u+.65*t)+1.05*max(0,f)*max(0,1-4.5*abs(u))))
   vein=max(0,1-3.2*abs(side*u+.30));fold=(.5+.5*math.cos(8*u+t))**3
   return p,pigment(.57*vein+.12*fold,.96-.57*vein-.12*fold,0)
  mesh_part('cyprielle','lip','body',24,24,lower,1)
