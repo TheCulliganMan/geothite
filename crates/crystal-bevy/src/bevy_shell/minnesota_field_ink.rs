@@ -80,6 +80,7 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+mod r18_corner;
 /// The fixed map-space pressure fracture field, also used by the blocked
 /// rocks and rushes embedded in the actual frozen Preserve lakes.
 pub(super) fn lake_ice_chart(name: &str) -> [i32;2] { world_art_south::chart_origin(name) }
@@ -770,6 +771,31 @@ pub(super) fn seasonal_water_paint<'a>(
     let ice = dynamic_ice::palette(night);
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
+    // These two actual dry movement squares carry diagonal decorative
+    // water masks. In snow use the matching neighboring pressure ice, not
+    // the summer animated water and bare grass. Do not freeze a real
+    // fishing hole, an open channel, or change the FLOOR permission.
+    if phase.frozen() && raw=="FLOOR" && glyph==0x6b
+        && let Some(roles)=super::tileset_collision_tokens(source.tileset,block)
+        && let Some(art)=layout.get(usize::from(block)*16..usize::from(block)*16+16)
+        && source.tileset.palette_map.get(usize::from(glyph))==Some(&3)
+        && r18_corner::authentic(name,&source.tileset.tileset_id,position,block,art,glyph,&roles,3)
+        && frame.priority_from_row.is_none()
+        && matches!(frame.palette[0],[222,255,222]|[231,255,132]|[123,115,198])
+        && source.map.blocks.get((position[1].div_euclid(4)*i32::from(source.map.attributes.width)+position[0].div_euclid(4))as usize)==Some(&block)
+        && let Some(mask)=lake::mille_lacs_mask(glyph,water)
+        && (0..8).all(|y|(0..8).all(|x|mask.wet(x,y)==r18_corner::wet(x,y)))
+        && let Some(left_block)=source.map.blocks.get((i32::from(p.y).div_euclid(2)*i32::from(source.map.attributes.width)+i32::from(p.x-1).div_euclid(2))as usize)
+        && let Some(left_roles)=super::tileset_collision_tokens(source.tileset,*left_block)
+        && left_roles.get((p.y.rem_euclid(2)*2+(p.x-1).rem_euclid(2))as usize).is_some_and(|r|r=="WATER")
+        && winter::seasonal_raw_at(name,TilePosition::new(p.x-1,p.y),permissions::WATER)
+        && !winter::ice_hole(name,TilePosition::new(p.x-1,p.y),source.map.attributes.width*2,source.map.attributes.height*2)
+    {
+        let chart=world_art_south::chart_origin(name);
+        frame.palette=[if night{[101,112,204]}else{[213,228,239]},ice[0],ice[2],ice[1]];
+        frame.indices=r18_corner::indices([(position[0]+chart[0])*8,(position[1]+chart[1])*8],dynamic_ice::ink);
+        return Some(Paint{slot,fill:Fill::Tile});
+    }
     // The park pool edge uses actual WALL quadrants with some water art.
     // Preserve the stone perimeter and fence, but freeze the underlying
     // water glyph. Never change its original collision or sculpture.

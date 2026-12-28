@@ -497,6 +497,46 @@ fn route5_native_short_bridge_snow_replaces_only_legacy_lawn_and_iron() -> Resul
     Ok(())
 }
 
+/// The two authentic dry diagonal Route 18 masks must follow the real
+/// neighboring lake phase; they are not traversable water or fishing holes.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route18_native_diagonal_shore_masks_freeze_without_changing_floor() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR18C00R00";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(32,44),"native west shore extent");
+    ensure!(map.attributes.tileset_name=="mn_r18_shore","native west shore bank");
+    let blocks=map.blocks.clone();
+    ensure!(blocks[16*32+28]==0xa0&&blocks[17*32+28]==0xa3,"exact original diagonal course");
+    let collision=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    ensure!(collision["a0"].iter().map(String::as_str).eq(["WATER","WATER","WATER","FLOOR"]));
+    ensure!(collision["a3"].iter().map(String::as_str).eq(["FLOOR";4]));
+    let mounted=runtime.materialize_runtime_files()?;
+    let layout=fs::read(mounted.runtime_assets().join("data/tilesets/mn_r18_shore_metatiles.bin"))?;
+    ensure!(&layout[0xa0*16..0xa0*16+16]==[20,20,20,20,20,20,105,106,20,105,107,6,105,108,6,6]);
+    ensure!(&layout[0xa3*16..0xa3*16+16]==[107,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]);
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:88};
+    for (date,hour,frost) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let old_ground=if hour==12 {[222,255,222]}else{[123,115,198]};
+        let old_water=if hour==12 {[49,148,222]}else{[24,24,82]};
+        let mut grass=0;let mut liquid=0;
+        for (gx,gy) in [(114,66),(112,68)] {for y in 0..8 {for x in 0..8 {
+            let c=pixels.get_pixel(gx*8+x,gy*8+y).0;
+            if c[..3]==old_ground{grass+=1;}
+            if c[..3]==old_water{liquid+=1;}
+            ensure!(c[3]==255,"diagonal mask altered opacity");
+        }}}
+        if frost {ensure!(grass==0&&liquid==0,"summer shoreline remains inside frozen basin {grass} {liquid}");}
+        else {ensure!(grass==56&&liquid>50,"warm animated shoreline changed {grass} {liquid}");}
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks,"season art altered native roles");
+    Ok(())
+}
+
 /// Actual valley stone banks use solid BUOY quadrants, not ice. Their
 /// original amber stone pigment must be winter-integrated without tinting
 /// the adjacent open river, timber walls, or any bridge source.
