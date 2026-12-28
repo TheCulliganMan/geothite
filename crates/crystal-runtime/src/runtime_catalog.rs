@@ -261,6 +261,7 @@ impl CrystalRuntime {
             data.materialize_route17_pine_cache()?;
             data.materialize_superior_ice_cave()?;
             data.materialize_fair_admission()?;
+            data.materialize_moorhead_grain_adventure(&mut trainer_portraits)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
