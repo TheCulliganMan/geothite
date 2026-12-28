@@ -316,7 +316,7 @@ fn facial_hair(m: &mut Figure, d: &Design) {
             );
         }
     }
-    if d.mark == Mark::Beard {
+    if d.mark == Mark::Beard || matches!(d.source,"mn_var_miner"|"mn_var_fossil_researcher") {
         let r = [
             (2.516, 0.097, 0.146, 0.15),
             (2.60, 0.345, 0.328, 0.117),
@@ -342,6 +342,8 @@ fn facial_hair(m: &mut Figure, d: &Design) {
             let long = d.source == "mn_leader_torven";
             let bottom = if long {
                 2.428
+            } else if matches!(d.source,"mn_var_miner"|"mn_var_fossil_researcher") {
+                2.55
             } else if d.source == "mn_leader_norek" {
                 2.512
             } else {
@@ -390,7 +392,7 @@ fn facial_hair(m: &mut Figure, d: &Design) {
     if matches!(d.mark, Mark::Beard | Mark::Mustache | Mark::Case)
         || matches!(
             d.source,
-            "mn_portrait_scientist" | "mn_portrait_executive_m"
+            "mn_portrait_scientist" | "mn_portrait_executive_m" | "mn_var_camp_cook" | "mn_var_miner" | "mn_var_fossil_researcher"
         )
     {
         let big = matches!(
@@ -398,7 +400,7 @@ fn facial_hair(m: &mut Figure, d: &Design) {
             "mn_leader_norek" | "mn_resident_gramps" | "mn_portrait_gentleman"
         );
         for s in [-1., 1.] {
-            let up = matches!(d.mark, Mark::Mustache | Mark::Case);
+            let up = matches!(d.mark, Mark::Mustache | Mark::Case) || d.source=="mn_var_camp_cook";
             let tip = if d.source == "mn_leader_torven" {
                 2.934
             } else if up {

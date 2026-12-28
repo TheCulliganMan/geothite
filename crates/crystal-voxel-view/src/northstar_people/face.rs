@@ -63,6 +63,7 @@ impl Face {
                 | "mn_resident_granny"
                 | "mn_resident_fishing_guru"
                 | "mn_resident_gentleman"
+                | "mn_var_camp_cook" | "mn_var_fossil_researcher" | "mn_var_fossil_researcher_silver"
         );
         let angular = matches!(
             d.semantic_source(),
