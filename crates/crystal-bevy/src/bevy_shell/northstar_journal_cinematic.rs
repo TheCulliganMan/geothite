@@ -267,12 +267,21 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("BEMIDJI"),
                 Pines,
                 "THE LAST SIGNATURE",
-                [
-                    "RETURN TO BEMIDJI.",
-                    "MEET ORLIS AND THE",
-                    "FIELD OFFICER. THEY",
-                    "WILL SIGN THE REPORT.",
-                ],
+                if has("EVENT_MN_N2_ITASCA_WITNESSED") {
+                    [
+                        "RETURN EAST ON ROUTE 14.",
+                        "MINA MEETS YOU ON ENTRY.",
+                        "GIVE HER THE RIVER LOG.",
+                        "THEN SHE CAN SIGN IT.",
+                    ]
+                } else {
+                    [
+                        "RETURN TO BEMIDJI.",
+                        "MEET ORLIS AND THE",
+                        "FIELD OFFICER. THEY",
+                        "WILL SIGN THE REPORT.",
+                    ]
+                },
             ));
         }
         if has("EVENT_MN_N2_ITASCA_REQUEST") {
@@ -281,10 +290,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Pines,
                 "THE HONEST READING",
                 [
-                    "TAKE ROUTE 14 WEST",
-                    "FROM BEMIDJI. MEET THE",
-                    "KEEPER AT THE ITASCA",
-                    "BRIDGE. FOLLOW HER.",
+                    "TAKE ROUTE 14 WEST.",
+                    "GO THROUGH ITASCA",
+                    "GATEHOUSE. THE KEEPER",
+                    "MEETS YOU AT PARK GATE.",
                 ],
             ));
         }
@@ -294,10 +303,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Pines,
                 "MEET THE KEEPERS",
                 [
-                    "ROUTE 8 TO BEMIDJI.",
-                    "ORLIS AND THE FIELD",
-                    "OFFICER ARE WAITING.",
-                    "MEET THEM IN TOWN.",
+                    "ROUTE 8 NORTH TO BEMIDJI.",
+                    "MINA MEETS YOU ON ENTRY.",
+                    "GIVE ELLE'S DAWN TIME.",
+                    "SHE NEEDS THE ITASCA LOG.",
                 ],
             ));
         }
@@ -545,13 +554,13 @@ mod tests {
             &["REED_WORKER_RELEASED", "N2_LEECH_HANDOFF"],
             6,
             "MEET THE KEEPERS",
-            "ORLIS",
+            "MINA MEETS YOU ON ENTRY.",
         );
         check(
             &["REED_WORKER_RELEASED", "N2_ITASCA_REQUEST"],
             6,
             "THE HONEST READING",
-            "KEEPER",
+            "GATEHOUSE. THE KEEPER MEETS YOU AT PARK GATE.",
         );
         check(
             &[
@@ -559,6 +568,12 @@ mod tests {
                 "N2_ITASCA_WITNESSED",
                 "HEADWATERS_READING",
             ],
+            6,
+            "THE LAST SIGNATURE",
+            "RETURN EAST ON ROUTE 14. MINA MEETS YOU ON ENTRY.",
+        );
+        check(
+            &["REED_WORKER_RELEASED", "SURVEY_PROVEN"],
             6,
             "THE LAST SIGNATURE",
             "FIELD OFFICER",
