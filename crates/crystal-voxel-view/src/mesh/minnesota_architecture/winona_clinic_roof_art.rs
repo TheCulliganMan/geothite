@@ -11,8 +11,8 @@ mod tests {
         let length = run.hypot(rise);
         // Existing raised heart extends -1.07..+0.88 × 1.08 on the sloped
         // south face, not beyond the eave or past the shared ridge.
-        assert!(length * 0.46 - 1.07 * 1.08 > 0.2);
-        assert!(length * 0.46 + 0.88 * 1.08 < length - 0.2);
+        assert!(length * 0.46 - 1.16 > 0.2);
+        assert!(length * 0.46 + 1.16 < length - 0.2);
         assert!(inset < 1.5 && run < 4. && rise < 2.1 && rise > 1.5);
         assert!(RED[0] > 6. * RED[1] && RED[0] > 10. * RED[2]);
     }
