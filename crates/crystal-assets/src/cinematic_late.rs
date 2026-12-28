@@ -1215,8 +1215,9 @@ impl GameDataSet {
                 &[
                     "GALE: Your message reached every shore radio. The rangers are returning. But one station hasn't answered: Boundary Waters.",
                     "The water is falling there now. I saw pipes beneath CEDAR TACKLE. I think the fake warning was meant to leave that intake unattended.",
-                    "Take the NORTH road out of GRAND MARAIS, up the cedar trail to the BOUNDARY WATERS camp. CEDAR TACKLE is on the east side of the lake.",
-                    "HALE is inside. Find out what's happening beneath the lake.",
+                    "Take the NORTH road out of GRAND MARAIS. Go WEST through the shore gate to ROUTE 12, not up the Kettle steps.",
+                    "Take the north fork by the ranger hut. Follow the CANOE LANDING sign west to BOUNDARY WATERS.",
+                    "HALE is in CEDAR TACKLE on the EAST side of the camp lake. Find out what's happening beneath it.",
                 ],
             );
             // Pay off the exact earlier frightened resident, not another
@@ -1516,6 +1517,22 @@ impl GameDataSet {
             ("MnBoundaryWaters", "BoundaryApproach"),
         ] {
             edit(self, id, |data, room| {
+                // The Cedar route's upper stone stair reaches the optional
+                // Kettle; the rescue must pass west through the shore gate
+                // and use the *upper* west exit of Route 12, not Ely.
+                let lines: &[&str] = if id == "MnMaraisCedarApproach" {
+                    &[
+                        "RANGER: The false warning is over, but the water is dropping!",
+                        "Go WEST through the shore gate to ROUTE 12. The north steps lead to Devil's Kettle.",
+                        "Take the north fork by the ranger hut. Follow the CANOE LANDING sign west to BOUNDARY WATERS.",
+                        "GALE sent word. Find HALE in CEDAR TACKLE on the east side of the lake.",
+                    ]
+                } else {
+                    &[
+                        "RANGER: The false warning is over, but the water is dropping!",
+                        "GALE sent word. Find HALE in CEDAR TACKLE on the east side of the BOUNDARY WATERS camp. Look beneath the shop.",
+                    ]
+                };
                 intro(
                     data,
                     room,
@@ -1523,10 +1540,7 @@ impl GameDataSet {
                     "SPRITE_FISHER",
                     &[(CLEAR, true), (RESTORED, false)],
                     HANDOFF,
-                    &[
-                        "RANGER: The false warning is over, but the water is dropping!",
-                        "GALE sent word. Find HALE in CEDAR TACKLE on the east side of the BOUNDARY WATERS camp. Look beneath the shop.",
-                    ],
+                    lines,
                 );
                 Ok(())
             })?;

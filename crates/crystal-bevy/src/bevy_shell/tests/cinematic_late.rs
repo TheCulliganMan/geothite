@@ -329,6 +329,7 @@ fn cinematic_gale_all_clear_reunites_real_student_before_cedar_handoff() -> Resu
     const HANDOFF:&str="EVENT_MN_N2_GALE_RESCUE_HANDOFF";
     const STUDENT:&str="MNGRANDMARAIS_NPC3";
     let (root,r,_)=interior_life::load();
+    assert_cedar_rescue_landmarks(&r)?;
     let map=&r.data().maps["MnGrandMarais"];
     assert!(map.scripts.contains_key("MnN2LateMaraisShoreReturnAct"));
     assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(STUDENT)&&(o.x,o.y)==(12,11)));
@@ -361,7 +362,8 @@ fn cinematic_gale_all_clear_reunites_real_student_before_cedar_handoff() -> Resu
         page(&mut c,"MnN2LateGaleHandoffText");
         assert_witness(&c,STUDENT,(13,11))?;
         assert!(!event(&c,HANDOFF));
-        super::winona::cinematic_read(&mut c,"MnN2LateGaleHandoffText",&["false alarm","BOUNDARY WATERS","CEDAR TACKLE","HALE","EAST","NORTH road","GRAND MARAIS"]);
+        super::winona::cinematic_read(&mut c,"MnN2LateGaleHandoffText",&["false alarm","BOUNDARY WATERS","CEDAR TACKLE","HALE","EAST","NORTH road","GRAND MARAIS",
+            "Go WEST through the shore gate","ROUTE 12","not up the Kettle steps","north fork by the ranger hut","CANOE LANDING sign west"]);
         assert_witness(&c,STUDENT,(12,11))?;
         assert!(event(&c,HANDOFF));assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
         assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
@@ -369,6 +371,88 @@ fn cinematic_gale_all_clear_reunites_real_student_before_cedar_handoff() -> Resu
         assert_witness(&c,STUDENT,(12,11))?;
         assert!(event(&c,HANDOFF));
         assert!(!c.snapshot()?.ui.text_window_open);
+    }
+    Ok(())
+}
+
+/// Match the rescue instructions to the actual native connections and visible
+/// landmarks. The two water routes are not interchangeable westward seams.
+fn assert_cedar_rescue_landmarks(r:&crystal_runtime::CrystalRuntime) -> Result<()> {
+    let maps=&r.data().maps;
+    for (from,side,to) in [
+        ("MnGrandMarais","north","MnMaraisCedarApproach"),
+        ("MnMaraisCedarApproach","west","MnR12C00R01"),
+        ("MnR12C00R01","north","MnR12C00R00"),
+        ("MnR12C00R00","west","MnBoundaryWaters"),
+        ("MnR12C00R01","west","MnR13C00R00"),
+    ] {
+        assert!(maps[from].attributes.connections.iter()
+            .any(|e| e.direction==side && e.target_map==to),"native rescue seam {from}/{side}/{to}");
+    }
+    let warp=|map:&str,xy:(u16,u16),target:&str| maps[map].events.warps.iter().any(|w|
+        (w.x,w.y)==xy && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|to|to==target));
+    for y in [14,15] {
+        assert!(warp("MnMaraisCedarApproach",(24,y),"MnGrandMaraisShoreGate"));
+        assert!(warp("MnMaraisCedarApproach",(19,y),"MnGrandMaraisShoreGate"));
+    }
+    for x in [12,13] {
+        assert!(warp("MnMaraisCedarApproach",(x,4),"MnDevilsKettle"),"north stairs are an optional different place");
+    }
+    assert!(warp("MnR12C00R00",(49,45),"MnR12RangerHut"));
+    let upper=&maps["MnR12C00R00"];
+    let lower=&maps["MnR12C00R01"];
+    assert!(upper.events.bg_events.iter().any(|e|(e.x,e.y)==(5,27)));
+    assert!(lower.events.bg_events.iter().any(|e|(e.x,e.y)==(61,5)));
+    for (map,label,expected) in [
+        (upper,"MN_R12_SIGN_06Text","CANOE LANDING"),
+        (lower,"MN_R12_SIGN_01Text","BASECAMP north"),
+    ] {
+        let text=map.script_text_bodies[label].commands.iter()
+            .filter_map(|cmd|cmd.args.first()).map(|s|s.trim_matches('"')).collect::<Vec<_>>().join(" ");
+        assert!(text.contains(expected),"actual sign body: {text}");
+    }
+    for y in [19,20] {
+        assert!(warp("MnBoundaryWaters",(43,y),"MnBoundaryWatersSurveyShelter"));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "actual north coastal road after the cleared broadcast; no dungeon replay"]
+fn cinematic_cedar_fallback_names_west_gate_and_upper_fork_without_new_progress() -> Result<()> {
+    const CLEAR:&str="EVENT_MN_RADIO_ICE_CLEAR";
+    const HANDOFF:&str="EVENT_MN_N2_GALE_RESCUE_HANDOFF";
+    const LABEL:&str="MnN2LateCedarApproachText";
+    let (root,r,_)=interior_life::load();
+    assert_cedar_rescue_landmarks(&r)?;
+    for lane in 0..2i16 {
+        let mut c=interior_life::fixture(&root,&r,"MnGrandMarais",(u16::try_from(18+lane)?,0));
+        for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
+        for flag in [DEPOT,SIGNAL,"EVENT_MN_RADIO_ICE_ALERT",CLEAR] {
+            c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        assert!(!event(&c,HANDOFF));
+        // The real edge, not a scripted text injection, triggers the fallback
+        // if the player crosses without having heard Gale's city scene.
+        travel(&mut c,Up,"MnMaraisCedarApproach",(26+lane,23));
+        c.wait_frames(512)?;
+        assert_eq!(c.snapshot()?.ui.text.as_ref().map(|t|t.label.as_str()),Some(LABEL));
+        assert!(!event(&c,HANDOFF));
+        super::winona::cinematic_read(&mut c,LABEL,&["WEST through the shore gate","ROUTE 12",
+            "north steps lead to Devil's Kettle","north fork by the ranger hut","CANOE LANDING sign west",
+            "BOUNDARY WATERS","HALE","CEDAR TACKLE"]);
+        assert!(event(&c,HANDOFF));
+        assert!(!event(&c,"EVENT_MN_SURVEY_CHIEF_DEFEATED"));
+        assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
+        assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
+        // Re-enter the same road on the real coastal seam; shared handoff
+        // remains one-shot rather than an extra required gate or cutscene.
+        travel(&mut c,Down,"MnGrandMarais",(18+lane,0));
+        travel(&mut c,Up,"MnMaraisCedarApproach",(26+lane,23));
+        c.wait_frames(128)?;
+        assert!(!c.snapshot()?.ui.text_window_open);
+        assert!(event(&c,HANDOFF));
     }
     Ok(())
 }

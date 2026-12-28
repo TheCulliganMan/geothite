@@ -450,7 +450,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 &[
                     "GALE: Good. The false alarm's off the air. Now listen to my real one.",
                     "One station is silent: BOUNDARY WATERS. The lake is falling. I saw pipes below CEDAR TACKLE.",
-                    "Take the NORTH road out of GRAND MARAIS, up the cedar trail. Find HALE in CEDAR TACKLE on the EAST side of the camp lake. I'll stay on the radio.",
+                    "Take the NORTH road out of GRAND MARAIS. Go WEST through the shore gate to ROUTE 12, not up the Kettle steps.",
+                    "Take the north fork by the ranger hut. Follow the CANOE LANDING sign west to BOUNDARY WATERS.",
+                    "Find HALE in CEDAR TACKLE on the EAST side of the camp lake. I'll stay on the radio.",
                 ],
             ),
         ],
