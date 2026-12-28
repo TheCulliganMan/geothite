@@ -1,6 +1,7 @@
 //! Draw whole short trees at exposed edges. Inside a grove their crowns
 //! overlap, with one continuous palette across the source block seams.
 
+pub(super) mod regional;
 use super::BattleTransitionTile;
 use super::landscape;
 

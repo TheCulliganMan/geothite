@@ -2486,3 +2486,36 @@ fn regional_meadow_native_lawn_variation_preserves_all_four_climates() -> Result
     }
     Ok(())
 }
+
+/// New native trees depict distinct original whole crowns on the exact old
+/// full-wall forest sections. Neither grass nor interaction trees are edited.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_canopies_native_species_and_layering_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for name in ["MnR11C00R02","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00","MnBoundaryWaters"] {
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("native outdoor canopy environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native canopy layout")?;
+        let forest:Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|{
+            let g=layout.get(usize::from(b)*16..(usize::from(b)+1)*16)?;
+            minnesota_field_ink::regional_canopy_proof_source(&m.attributes.tileset_name,&roles[&format!("{b:02x}")],g).then_some(((i%w*32)as u32,(i/w*32)as u32))
+        }).collect();ensure!(forest.len()>=20,"actual complete canopy sections missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let palette=minnesota_field_ink::regional_canopy_proof_palette(name,env,clock).context("native canopy pigment")?;
+            let (mut total,mut matching,mut dark,mut foliage)=(0usize,0usize,0usize,0usize);let mut patches=std::collections::BTreeSet::new();
+            for &(left,top)in &forest{let mut pattern=Vec::new();for y in top+4..top+28{for x in left+4..left+28{
+                let color=&pixels.get_pixel(x,y).0[..3];total+=1;
+                if let Some(i)=palette[1..].iter().position(|p|p.as_slice()==color){matching+=1;dark+=usize::from(i==2);foliage+=usize::from(i<2);pattern.push(i as u8+1);}else{pattern.push(0);}
+            }}patches.insert(pattern);}
+            eprintln!("{name} {period}: actual authored canopy colors={matching}/{total}; distinct crown textures {}; dark trunk {dark}, foliage {foliage}",patches.len());
+            if frozen{ensure!(matching<total/8,"green whole-crown palette leaked into native winter canopy");}
+            else{ensure!(matching>total/2&&dark>total/10&&foliage>total/5&&patches.len()>12,"new native crowns absent, wrong palette or repeated flat tree");}
+            if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_CANOPY_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
