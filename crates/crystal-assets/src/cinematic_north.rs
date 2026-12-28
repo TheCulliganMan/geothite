@@ -310,7 +310,25 @@ fn stage(
                     }
                 }
             }
-            rows.push(c("sjump", &[&staged_body]));
+            if m.id == "MnLakeItasca" && actor == "MN_ITASCA_OBSERVER" {
+                // The real keeper is temporarily staging the same reading
+                // at the gate. Let her walk away on the exact reverse of
+                // her clear approach before restoring her distant post.
+                rows.push(c("scall", &[&staged_body]));
+                if dir != "STILL" {
+                    let away = format!("{cell}Return");
+                    let reverse = match dir {
+                        "LEFT" => "RIGHT", "RIGHT" => "LEFT",
+                        "UP" => "DOWN", "DOWN" => "UP", _ => unreachable!(),
+                    };
+                    put(m,&away,vec![c("step", &[reverse]),c("step_end", &[])]);
+                    rows.push(c("applymovement", &[actor,&away]));
+                }
+                rows.extend([c("disappear", &[actor]),c("moveobject", &[actor,"15","33"]),
+                    c("appear", &[actor]),c("turnobject", &[actor,"RIGHT"]),end()]);
+            } else {
+                rows.push(c("sjump", &[&staged_body]));
+            }
             put(m, &cell, rows);
             count += 1;
         }
@@ -393,7 +411,9 @@ fn beat(
     if let Some(other) = support {
         rows.push(c("disappear", &[other]));
     }
-    if next != Some("MnSurveyWitnesses") && next != Some("MnN2NorthCloudRestore") {
+    if next != Some("MnSurveyWitnesses") && next != Some("MnN2NorthCloudRestore")
+        && !(m.id == "MnLakeItasca" && actor == "MN_ITASCA_OBSERVER")
+    {
         rows.push(c("disappear", &[actor]));
     }
     for f in set {
@@ -765,8 +785,16 @@ impl GameDataSet {
                     put(&mut m, "MnN2NorthOfficerProof", proof);
                 }
                 "MnLakeItasca" => {
-                    let a = "MnN2NorthKeeper";
-                    cast(&mut m, &free, a, "SPRITE_TEACHER", &mut actors)?;
+                    // Retain the prior concealed object slot for loading
+                    // older idle checkpoints, but use the actual observer
+                    // for this cameo: one keeper, not two interchangeable
+                    // teachers on opposite ends of the same park.
+                    let old = "MnN2NorthKeeper";
+                    cast(&mut m, &free, old, "SPRITE_TEACHER", &mut actors)?;
+                    let native=m.objects.iter().any(|o|o.object_identifier.as_deref()==Some("MN_ITASCA_OBSERVER")
+                        && o.sprite=="SPRITE_TEACHER" && (o.x,o.y)==(15,33)
+                        && o.spritemovedata=="SPRITEMOVEDATA_STANDING_RIGHT" && o.event_flag=="-1");
+                    let a=if native {"MN_ITASCA_OBSERVER"} else {old};
                     beat(
                         &mut m,
                         &free,
@@ -782,9 +810,9 @@ impl GameDataSet {
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
-                            "KEEPER: Mina sent you? Good.",
-                            "I watched the river fall before dawn. ICE's survey began at noon.",
-                            "Take my reading to Mina in Bemidji. She must sign it!",
+                            "KEEPER: MINA sent you? I've brought my river log to the gate.",
+                            "Here, I marked both times. The river fell before dawn. ICE's survey began at noon!",
+                            "Take this dated reading back through this gate to MINA in BEMIDJI on ROUTE 14. She must sign it!",
                         ],
                         &[READING, WITNESS],
                         None,

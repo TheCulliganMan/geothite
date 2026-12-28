@@ -86,28 +86,39 @@ const METER: &str = "EVENT_MN_MINE_INSTRUMENT_RECOVERED";
 fn northern_itascawitness_both_gate_lanes_and_continue() {
     for tile in [(42, 24), (42, 25)] {
         let (root, runtime, mut c) = fixture(
-            "MnLakeItasca",
-            tile,
+            "MnItascaGatehouse",
+            (2,tile.1-20),
             &[REQUEST],
             Some((5, "ENGINE_MINERALBADGE")),
         );
-        arrival(&mut c);
+        travel(&mut c,Left,"MnLakeItasca",tile);
         page(&mut c, "MnN2NorthMnLakeItascaArrivalText");
         capture(&mut c, &format!("keeper-lane-{}", tile.1));
         let snapshot = c.snapshot().expect("keeper scene");
-        assert!(
-            snapshot
-                .visible_object_runtime_tiles
-                .contains_key("MnN2NorthMnLakeItascaKeeper")
-        );
+        let keeper=snapshot.visible_object_runtime_tiles["MN_ITASCA_OBSERVER"];
+        assert!(keeper.x.abs_diff(tile.0)<=4 && keeper.y.abs_diff(tile.1)<=3,
+            "the actual permanent observer must meet the player locally");
+        assert!(!snapshot.visible_object_runtime_tiles.contains_key("MnN2NorthMnLakeItascaKeeper"),
+            "no simultaneous clone of the keeper");
+        if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+            let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+            let name=format!("19-itasca-keeper-{}",tile.1);
+            c.save(dir.join(format!("{name}.crystalsave"))).expect("exact keeper checkpoint");
+            c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR",&name).expect("native 2D frame");
+        }
         assert!(!event(&c, WITNESS));
         finish(&mut c);
         assert!(event(&c, WITNESS));
         assert!(event(&c, "EVENT_MN_HEADWATERS_READING"));
         assert!(!event(&c, REPORT));
+        assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id("MN_ITASCA_OBSERVER").expect("real keeper returned"),
+            crystal_core::world::map::TilePosition::new(15,33));
+        assert_eq!(c.snapshot().expect("keeper returned").visible_object_facings["MN_ITASCA_OBSERVER"],crystal_core::world::map::Direction::Right);
         continue_in_place(&mut c, &root, &runtime, "itascawitness");
         arrival(&mut c);
         assert!(!c.snapshot().expect("repeat").ui.text_window_open);
+        assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id("MN_ITASCA_OBSERVER").expect("Continue real keeper"),
+            crystal_core::world::map::TilePosition::new(15,33));
     }
 }
 #[test]
