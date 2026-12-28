@@ -70,6 +70,9 @@ pub fn mankato_print(print: &Print) -> Option<MankatoPrint> {
 /// Only the three authored Mankato stone slab prints, not generic paths.
 pub fn mankato_slab_print(print:&Print)->bool {outdoors::mankato_slab_print(print)}
 
+/// The original Winona clinic-side stepping-stone print, not the wharf stencil.
+pub fn winona_forecourt_slabs(print:&Print)->bool {outdoors::winona_forecourt_slabs(print)}
+
 /// Authentic fallen maple leaf litter, never an architectural emblem.
 pub fn maple_print(print:&Print)->bool {outdoors::maple(print)}
 

@@ -258,6 +258,25 @@ impl TileArt<'_> {
     }
 }
 
+fn winona_slab_cell(s: &crystal_render_api::VisualTileSource, x: i32, y: i32) -> bool {
+    if !(24..=25).contains(&y) {
+        return false;
+    }
+    match x {
+        30 | 31 => {
+            s.tileset_id.as_ref() == "johto_glacier_rail"
+                && s.metatile_id == 0xb1
+                && s.tile_index == if x == 30 { 124 } else { 89 }
+        }
+        32 | 33 => {
+            matches!(s.tileset_id.as_ref(), "johto" | "johto_glacier_rail")
+                && s.metatile_id == 2
+                && s.tile_index == 5
+        }
+        _ => false,
+    }
+}
+
 pub(super) fn append(
     surface: &Surface<'_>,
     out: &mut SurfaceMeshData,
@@ -266,11 +285,16 @@ pub(super) fn append(
     print: Print,
 ) -> bool {
     let owner = region.map_or(surface.frame.map_id.as_ref(), |r| r.map_id.as_ref());
-    if owner != "MnMankato" {
+    let winona = owner == "MnWinona" && minnesota_places::winona_forecourt_slabs(&print);
+    if owner != "MnMankato" && !winona {
         return false;
     }
-    let kind = minnesota_places::mankato_print(&print);
-    let slabs = minnesota_places::mankato_slab_print(&print);
+    let kind = if winona {
+        None
+    } else {
+        minnesota_places::mankato_print(&print)
+    };
+    let slabs = winona || minnesota_places::mankato_slab_print(&print);
     if kind.is_none() && !slabs {
         return false;
     }
@@ -308,9 +332,13 @@ pub(super) fn append(
                 surface.frame.source_region_at(t.column, t.row) == region
                     && surface.frame.source_map_at(t.column, t.row) == owner
                     && !t.priority
-                    && s.tileset_id.as_ref() == "johto"
-                    && s.metatile_id == b
-                    && s.tile_index == glyph
+                    && (if winona {
+                        winona_slab_cell(s, local.x + x, local.y + y)
+                    } else {
+                        s.tileset_id.as_ref() == "johto"
+                            && s.metatile_id == b
+                            && s.tile_index == glyph
+                    })
                     && [s.subtile_column, s.subtile_row]
                         == [
                             (local.x + x).rem_euclid(4) as u8,
@@ -351,7 +379,7 @@ pub(super) fn append(
     }
     let (west, _, north, _) = g.bounds(start.x as usize, start.y as usize);
     let scale = [g.tile_width / 8., g.tile_height / 8., g.tile_height / 8.];
-    let colors = print
+    let mut colors = print
         .inks
         .map(|[r, g, b]| Color::srgb_u8(r, g, b).to_linear().to_f32_array());
     let snow = crate::minnesota::frame_snow_cover(
@@ -359,6 +387,26 @@ pub(super) fn append(
         owner,
         [local.x as f32 + 1., local.y as f32 + 1.],
     ) >= 0.5;
+    if winona {
+        // Actual local sedimentary stepping stones, not distant blocks of
+        // bright gold. Winter covers their exposed upper faces while the
+        // original shallow stone edges remain readable.
+        colors = if snow {
+            [
+                [0.87, 0.92, 0.95, 1.],
+                [0.75, 0.82, 0.86, 1.],
+                [0.53, 0.59, 0.61, 1.],
+                [0.34, 0.39, 0.42, 1.],
+            ]
+        } else {
+            [
+                [0.68, 0.61, 0.46, 1.],
+                [0.51, 0.43, 0.32, 1.],
+                [0.34, 0.29, 0.23, 1.],
+                [0.22, 0.18, 0.15, 1.],
+            ]
+        };
+    }
     let mut art = TileArt {
         mesh: out,
         west,
@@ -366,7 +414,7 @@ pub(super) fn append(
         scale,
         base: base + scale[1] * INK_LIFT,
         colors,
-        snow,
+        snow: snow && !winona,
     };
     match kind {
         Some(MankatoPrint::Cup) => art.cup(),
@@ -460,5 +508,78 @@ mod tests {
             altered.inks[0][0] ^= 1;
             assert!(!render(&f, altered).0, "not the authentic pigment identity");
         }
+    }
+    #[test]
+    fn actual_winona_clinic_slabs_preserve_seven_low_stones_and_dont_replace_wharf_print() {
+        let mut prints = Vec::new();
+        minnesota_places::draw("MnWinona", &mut |p| {
+            if minnesota_places::winona_forecourt_slabs(&p) {
+                prints.push(p);
+            }
+        });
+        assert_eq!(prints.len(), 1);
+        let print = prints[0];
+        assert_eq!((print.x, print.y), (15, 12));
+        let sources = (0..8)
+            .map(|i| {
+                let x = 30 + i % 4;
+                let y = 24 + i / 4;
+                let (b, g) = match x {
+                    30 => (0xb1, 124),
+                    31 => (0xb1, 89),
+                    _ => (2, 5),
+                };
+                let mut s = source_with_tile(b, (x % 4) as u8, (y % 4) as u8, g);
+                if x < 32 {
+                    s.tileset_id = "johto_glacier_rail".into();
+                }
+                assert!(winona_slab_cell(&s, x, y));
+                s
+            })
+            .collect();
+        let mut f = frame(4, 2, sources);
+        f.map_id = "MnWinona".into();
+        f.grid_origin = IVec2::new(30, 24);
+        let g = GridGeometry {
+            width: 4,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let render = |f: &VisualWorldFrame, print: Print| {
+            let cells = f.tiles.iter().collect::<Vec<_>>();
+            let view = Surface {
+                frame: f,
+                grid: &g,
+                field: None,
+                shapes: &[CellShape::Flat; 8],
+                heights: &[0.; 8],
+            };
+            let mut m = SurfaceMeshData::default();
+            let handled = append(&view, &mut m, &cells, None, print);
+            (handled, m)
+        };
+        f.snow_ground = Some(false);
+        let (handled, a) = render(&f, print);
+        assert!(handled);
+        assert_eq!(a.indices.len(), 7 * 9 * 3 * 3);
+        assert!(a.positions.iter().all(|p| p[0] >= 0.
+            && p[0] < 32.
+            && p[2] >= 0.
+            && p[2] < 16.
+            && p[1] >= 0.
+            && p[1] < 0.3));
+        f.snow_ground = Some(true);
+        let (_, b) = render(&f, print);
+        assert_eq!(a.positions, b.positions);
+        assert_ne!(a.colors, b.colors);
+        f.tiles[0].source.tile_index ^= 1;
+        assert!(render(&f, print).1.positions.is_empty());
+        let mut unrelated = print;
+        unrelated.x = 20;
+        unrelated.y = 20;
+        assert!(!render(&f, unrelated).0);
     }
 }

@@ -1995,6 +1995,10 @@ mod tests {
     }
 }
 
+pub(super) fn winona_forecourt_slabs(p:&super::Print)->bool {
+    (p.x,p.y)==(15,12) && p.art==SLABS.art && p.inks==SLABS.inks
+}
+
 pub(super) fn mankato_slab_print(p:&super::Print)->bool {
     matches!((p.x,p.y),(24,4)|(10,23)|(37,23)) && p.art==SLABS.art && p.inks==SLABS.inks
 }
