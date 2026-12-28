@@ -72,7 +72,15 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  # Keep original ghost extent at the real wrist/hover support.
+  if species=='flourgeist' and name=='millstone bound trailing flour curl':
+   side=-1 if joint=='tip_left' else 1
+   if q.x*side>39:
+    q.x=side*39+(q.x-side*39)*((68.08993-39)/(67.59707-39) if side<0 else (67.97730-39)/(67.60145-39))
+  if species=='flourgeist' and name=='long curling central flour-dust tail' and q.y<0:
+   q.y*=4.80832/4.74443
+  return tuple(q),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -85,11 +93,14 @@ for stage,species in enumerate(('oatlet','millimp','flourgeist')):
         seam=math.exp(-((u-.11+.29*t)/.115)**2)*smoothstep((f+.15)*3)
         crease=(.5+.5*math.cos(6*a+4*t))**8
         if ghost:
+            # One descending stream of flour. The original sprite's
+            # shroud winds diagonally into a narrow waist, not a smooth
+            # solid ghost dress; raised scallops follow the curled flow.
             curl=math.sin(12*t+3*a)
-            x=10*math.sin(9*t)+r*(12+16*t+2.8*curl)*u
+            x=13*math.sin(9*t)+r*(8+21*t+3.8*curl)*u
             yy=4+63*t+3.2*r*f*math.sin(5*t)
-            z=r*(11+13*t+1.8*curl)*f
-            shade=.13+.53*(.5+.5*curl)**4+.13*crease
+            z=r*(8+16*t+2.7*curl)*f
+            shade=.12+.63*(.5+.5*curl)**5+.13*crease
             return (x,yy,z),pigment(.98*(1-shade),.78*shade,.22*shade)
         x=3*math.sin(5*t)+r*(20+3*stage-2*seam)*u
         yy=12+53*t+3*r*f
@@ -164,7 +175,7 @@ for stage,species in enumerate(('oatlet','millimp','flourgeist')):
                 # Ghost powdered drifts remain physically tied to the
                 # spinning stone tips and approximate original curling
                 # lower ectoplasmic flour arms on both sides.
-                curve(species,'millstone bound trailing flour curl',tip,30,24,[(side*39,51,3),(side*55,48,3),(side*62,34,11),(side*49,14,16)],lambda t:9-4*t,lambda t:6-3*t,awncol)
+                curve(species,'millstone bound trailing flour curl',tip,30,24,[(side*39,51,3),(side*44,68,1),(side*57,66,4),(side*63,52,9),(side*52,44,12),(side*60,30,14),(side*49,14,16)],lambda t:6.5-3.0*t,lambda t:3.5-1.8*t,awncol)
         if not ghost:
             foot='foot_left' if side<0 else 'foot_right'
             curve(species,'short grain imp foot stem',foot,24,22,[(side*7,34,0),(side*14,19,3),(side*19,9,3)],lambda t:8.2+1*t,lambda t:8.5-.7*t,awncol)
@@ -179,8 +190,8 @@ for stage,species in enumerate(('oatlet','millimp','flourgeist')):
     if ghost:
         # Wispy flour tail curls twice but stays physically continuous with
         # shroud; note a hovering ghost has no fabricated ground legs.
-        curve(species,'long curling central flour-dust tail','body',34,26,[(2,26,0),(7,18,-1),(-3,8,2),(12,1,6),(20,12,10)],lambda t:15-11*t,lambda t:9-5*t,awncol)
-        curve(species,"short secondary drifting flour tendril","body",27,20,[(-5,27,2),(-15,21,1),(-12,10,4),(-23,7,8)],lambda t:7-5*t,lambda t:4.5-3.3*t,awncol)
+        curve(species,'long curling central flour-dust tail','body',34,26,[(2,26,0),(11,21,-1),(-5,12,2),(12,-1,6),(24,10,10)],lambda t:12-9.5*t,lambda t:6.5-4.8*t,awncol)
+        curve(species,"short secondary drifting flour tendril","body",27,20,[(-5,27,2),(-16,20,1),(-22,15,4),(-11,9,5),(-23,7,8)],lambda t:6-4.5*t,lambda t:3.0-1.7*t,awncol)
 
 scene['source']='Original MN_028/029/030 Minnesota grain mill family. Grain hull seams, real radial grinding furrows and central recessed stone sockets, ghost white flour shroud and connected wisp tail. Native normal/shiny pigment weights and original animation joint ownership.'
 (out/'mill-spirit-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')

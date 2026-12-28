@@ -1743,6 +1743,22 @@ mod tests {
         }
     }
     #[test]
+    fn flourgeist_has_high_looped_drifts_and_low_pointed_tail() {
+        let parts=MILL_SPIRITS.parts.iter().filter(|p|p.species=="flourgeist").collect::<Vec<_>>();
+        for (joint,side) in [("tip_left",-1.),("tip_right",1.)] {
+            let p=parts.iter().find(|p|p.name=="millstone bound trailing flour curl"&&p.joint==joint).unwrap();
+            assert!(p.positions.iter().any(|v|v[0]*side>48.&&v[1]>70.));
+            assert!(p.positions.iter().any(|v|v[0]*side>46.&&v[1]<17.));
+            assert!(p.positions.iter().any(|v|(v[0]*side-39.).abs()<0.01&&(v[1]-51.).abs()<0.01&&(v[2]-3.).abs()<0.01));
+        }
+        let tail=parts.iter().find(|p|p.name=="long curling central flour-dust tail").unwrap();
+        assert_eq!(tail.joint,"body");
+        assert!(tail.positions.iter().any(|v|v[0]>23.&&v[1]<12.));
+        assert!(tail.positions.iter().any(|v|v[1]< -4.5));
+        assert!(parts.iter().all(|p|!p.joint.starts_with("foot_")));
+    }
+
+    #[test]
     fn mill_spirit_family_preserves_recessed_grinding_discs_and_ghost_flour_tendrils() {
         for (name, count, verts, stones, axles) in [("oatlet", 15, 10052, 0, 0), ("millimp", 16, 13884, 2, 2), ("flourgeist", 13, 12602, 2, 0)] {
             let selected = MILL_SPIRITS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -2318,3 +2334,4 @@ mod tests {
         }
     }
 }
+

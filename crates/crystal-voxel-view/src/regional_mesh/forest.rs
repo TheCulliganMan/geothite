@@ -117,11 +117,24 @@ fn mill(m: &mut Model, name: &str) {
         }
     }
     super::starter_sculpts::append(m, name);
+    let eye_start=m.mesh.positions.len();
     m.eyes(HEAD, [0, 63, 21], 9, 6);
+    if ghost {
+        // The wispy spirit has the original small focused black eyes,
+        // not the grain imp's generic round gaze. Deform all dynamic
+        // eye surfaces together and keep the original joint envelope.
+        for (p,n) in m.mesh.positions[eye_start..].iter_mut()
+            .zip(m.mesh.normals[eye_start..].iter_mut()) {
+            let side=p[0].signum();
+            let x=p[0]-9.*side;
+            p[1]=63.+(p[1]-63.)*0.76+side*x*0.18;
+            *n=Vec3::new(n[0]-side*0.18*n[1]/0.76,n[1]/0.76,n[2]).normalize().to_array();
+        }
+    }
     botany::mouth(
         m,
         [56, 23],
-        [if ghost { 7. } else { 5. }, if small { 2. } else { -0.6 }],
+        [if ghost { 4.5 } else { 5. }, if small || ghost { 2. } else { -0.6 }],
     );
 }
 fn apple(m: &mut Model, name: &str) {
