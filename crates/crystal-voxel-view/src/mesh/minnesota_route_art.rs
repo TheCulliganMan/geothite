@@ -6,6 +6,8 @@ use std::{collections::HashMap, f32::consts::TAU};
 mod park_parterre;
 #[path = "park_hedge_model.rs"]
 mod park_hedge_model;
+#[path = "farm_props.rs"]
+mod farm_props;
 
 const PARK: &str = "MnR04C00R00";
 const FARM: &str = "MnR02C00R00";
@@ -802,6 +804,7 @@ pub(super) fn append(
     {
         return;
     }
+    farm_props::append(mesh, frame, cells, g, claimed, reserved);
     let park: HashMap<_, _> = cells
         .iter()
         .enumerate()
