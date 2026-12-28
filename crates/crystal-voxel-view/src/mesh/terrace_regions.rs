@@ -7,6 +7,8 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
+mod route2_south_ground;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct TerraceSourceRegion {
     pub map: String,
@@ -291,6 +293,7 @@ fn build(
         })
         .collect::<Vec<_>>();
     terrace_datum::fit_shore_corners(w, h, &known, &wet, &mut levels);
+    route2_south_ground::extend(&native, regions, lo, size, &owners, &wet, &mut levels);
     barriers.sort_unstable_by_key(|p| (p.y, p.x));
     barriers.dedup();
     let river_level = (0..w * h)
