@@ -817,6 +817,7 @@ fn materialize_location_world(
     if runtime_modpack_id.split('+').any(|id| id == "northstar-mille-lacs-basin-v1") {
         world.materialize_late_routes(runtime_files)?;
         world.materialize_ely_long_shore()?;
+        world.materialize_ely_clinic_verge()?;
         world.materialize_quality_creature_progression()?;
         world.materialize_local_habitat_variety()?;
         world.materialize_superior_ice_cave()?;

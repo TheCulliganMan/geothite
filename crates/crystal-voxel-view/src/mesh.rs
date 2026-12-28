@@ -120,6 +120,7 @@ mod park_flowerbed;
 #[path = "mesh/park_fountain_basin.rs"]
 mod park_fountain_basin;
 mod park_basin;
+mod ely_kettle_pond;
 #[path = "mesh/park_scenery.rs"]
 mod park_scenery;
 #[path = "mesh/park_side_fence.rs"]

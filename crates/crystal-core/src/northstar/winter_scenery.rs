@@ -14,3 +14,47 @@ pub fn winona_retaining(block:u16,row:usize,col:usize,glyph:u16)->bool {
     };let i=row*4+col;mask&(1<<i)!=0&&recipe[i]==glyph
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn limestone_is_not_rail_or_forest(){assert!(winona_retaining(0xa4,1,0,0xbb));assert!(!winona_retaining(0xa4,0,0,0xbf));assert!(!winona_retaining(0x80,1,0,0x9e));assert!(!winona_retaining(0xae,0,0,0x83));}}
+
+/// Ely's entire native 36-WATER basin is a 3x3 metatile rectangle. The
+/// shared bank painter rounds only sub-tile shoreline pixels: all native
+/// movement-cell centres remain wet or ice, including legal rod openings.
+pub fn ely_pond_glyph(x:i32,y:i32,block:u16,glyph:u16)->bool {
+    let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
+    let raw=match (bx,by) {
+        (3,4)=>0x1d,(4,4)=>0x78,(5,4)=>0x1e,
+        (3,5|6)=>0x65,(4,5|6)=>0x43,(5,5|6)=>0x64,
+        _=>return false,
+    };
+    if block!=raw {return false}
+    let (sx,sy)=(x.rem_euclid(4),y.rem_euclid(4));
+    let expected=match raw {
+        0x1d if sx==0||sy==0=>0x33,0x78 if sy==0=>0x31,
+        0x1e if sy==0=>0x33,0x1e|0x64 if sx==3=>0x54,
+        0x65 if sx==0=>0x33,_=>0x14,
+    };
+    expected==glyph
+}
+
+/// Positive is shallow/open water, or ice. Negative is the exposed bank.
+/// The coarse natural shoreline is tied to native map pixels (x=96..192,
+/// y=128..224), never screen position or incidental climate palette.
+pub fn ely_pond_depth(x:f32,y:f32)->f32 {
+    let (x,y)=(x-144.,y-176.);
+    let (a,b)=(x.abs()-36.,y.abs()-36.);
+    let d=(a.max(0.).powi(2)+b.max(0.).powi(2)).sqrt()+a.max(b).min(0.)-12.;
+    -d-(1.8+0.9*(x*0.21+y*0.09).sin()+0.6*(x*0.13-y*0.18).cos())
+}
+
+#[cfg(test)]
+#[test]
+fn ely_native_pond_retains_every_cast_or_movement_centre() {
+    let mut dry=0;
+    for y in 128..224 {for x in 96..192 {if ely_pond_depth(x as f32+0.5,y as f32+0.5)<=0.{dry+=1;}}}
+    assert!(dry>500&&dry<1400);
+    for y in 8..=13 {for x in 6..=11 {
+        assert!(ely_pond_depth(x as f32*16.+8.,y as f32*16.+8.)>2.);
+    }}
+    assert!(ely_pond_glyph(12,16,0x1d,0x33));
+    assert!(!ely_pond_glyph(12,16,0x1d,0x14));
+    assert!(!ely_pond_glyph(12,28,0x1d,0x33));
+}

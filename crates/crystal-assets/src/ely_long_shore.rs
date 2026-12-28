@@ -272,6 +272,32 @@ fn install_ranger(data: &mut GameDataSet, room: &mut MapModule, p: [u16; 2]) -> 
     Ok(())
 }
 impl GameDataSet {
+    /// Remove an orphaned, nonfunctional rail/bollard glyph beside the existing
+    /// Ely clinic. The original and donor blocks are all FLOOR; no new
+    /// junction, event, encounter zone, route, or permission is created.
+    pub fn materialize_ely_clinic_verge(&mut self) -> Result<()> {
+        const TOWN:&str="MnEly";
+        let mut town=self.maps.get(TOWN).context("Ely clinic verge")?.clone();
+        ensure!(town.attributes.tileset_name=="mn_ely_snow", "Ely clinic native bank");
+        let w=usize::from(town.attributes.width);
+        let at=11*w+4;
+        let before=*town.blocks.get(at).context("Ely verge source")?;
+        if before==0x0a {return Ok(())}
+        ensure!(before==0x22,"Ely stray rail preimage");
+        for p in [[8,22],[9,22],[8,23],[9,23]] {
+            ensure!(!occupied(&town,p)&&kind(self,&town,p)==Some("FLOOR"),"Ely verge occupied or nonfloor");
+        }
+        town.blocks[at]=0x0a;
+        for p in [[8,22],[9,22],[8,23],[9,23]] {
+            ensure!(kind(self,&town,p)==Some("FLOOR"),"Ely verge donated collision differs");
+        }
+        let label=town.attributes.blocks_label.clone().context("Ely verge blocks")?;
+        ensure!(self.maps.iter().all(|(name,m)|name==TOWN||m.attributes.blocks_label.as_ref()!=Some(&label)),"shared Ely verge blocks");
+        self.map_blocks.insert(label,encode_base64_bytes(&town.blocks.iter().copied().map(u8::try_from).collect::<std::result::Result<Vec<_>,_>>()?));
+        self.maps.insert(TOWN.into(),town);
+        Ok(())
+    }
+
     pub fn materialize_ely_long_shore(&mut self) -> Result<()> {
         let plan = layout()?;
         let mut room = self.maps.get(MAP).context("Ely shore pass")?.clone();
@@ -471,6 +497,29 @@ mod tests {
     fn ely_shore_ranger_dialogue_compiles_native_pages() -> Result<()> {
         let rows = ranger_scripts("MN_VAR_FIELD_RANGER")?;
         assert_eq!(rows.len(), 6);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore="requires exact Northstar hosted source pack"]
+    fn ely_clinic_verge_removes_only_nonfunctional_floor_rail_and_preserves_pond() -> Result<()> {
+        let pack=crate::read_verified_compiled_game_pack(std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").context("pack")?)?;
+        let mut data=pack.data().clone();
+        let before=data.maps["MnEly"].clone();let encounters=data.wild_encounters["MnEly"].clone();
+        data.materialize_ely_clinic_verge()?;
+        let after=&data.maps["MnEly"];
+        let w=usize::from(after.attributes.width);let mut expected=before.clone();
+        assert_eq!(expected.blocks[11*w+4],0x22);expected.blocks[11*w+4]=0x0a;
+        assert_eq!(after,&expected);assert_eq!(data.wild_encounters["MnEly"],encounters);
+        let mut wet=0;
+        for y in 0..after.attributes.height*2 {for x in 0..after.attributes.width*2 {
+            assert_eq!(kind(&data,&before,[x,y]),kind(&data,after,[x,y]));
+            if kind(&data,after,[x,y])==Some("WATER") {
+                wet+=1;assert!((6..=11).contains(&x)&&(8..=13).contains(&y));
+            }
+        }}
+        assert_eq!(wet,36);
+        let again=after.clone();data.materialize_ely_clinic_verge()?;assert_eq!(data.maps["MnEly"],again);
         Ok(())
     }
 

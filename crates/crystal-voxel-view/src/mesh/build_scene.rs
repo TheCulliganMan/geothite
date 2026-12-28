@@ -2817,6 +2817,7 @@ fn build_terrain_mesh_internal_with_background(
             minnesota_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
         }
         park_basin::finish(&mut mesh,frame,&original_cells,&geometry);
+        ely_kettle_pond::finish(&mut mesh,frame,&original_cells,&geometry);
         minnesota_route_art::finish_park_coping(&mut mesh, frame, &original_cells, &geometry);
         park_basin::finish_north_pool_relics(&mut mesh,frame,&original_cells,&geometry);
         // Recover the exact surviving source walking tops after native terrace
