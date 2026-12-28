@@ -54,7 +54,7 @@ impl Region {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Cell {
-    Sand,
+    Sand(u8),
     Meadow(u8),
     Other,
 }
@@ -62,6 +62,27 @@ fn authored_sand(tile: &BattleTransitionTile) -> bool {
     tile.priority_from_row.is_none()
         && tile.indices.iter().filter(|&&i| i == 0).count() == 58
         && tile.indices.iter().filter(|&&i| i == 1).count() == 6
+}
+// Thaw banks copied the compact trail donor to private addresses. Require
+// exact raw six-fleck positions, bank AND route before recognizing these.
+const ALIAS_SOURCE: &[u8; 64] = b"0000000001000001000010000000000010000000000000010000000001000000";
+fn exact_alias(tile: &BattleTransitionTile) -> bool {
+    tile.priority_from_row.is_none()
+        && tile
+            .indices
+            .iter()
+            .zip(ALIAS_SOURCE)
+            .all(|(&v, &n)| v == n - b'0')
+}
+fn trail_alias(map: &str, bank: &str) -> Option<u8> {
+    match (map.get(..5)?, bank) {
+        ("MnR08", "mn_headwaters_thaw")
+        | ("MnR10", "mn_iron_descent_thaw")
+        | ("MnR20", "mn_tamarack_thaw") => Some(0xec),
+        ("MnR14", "mn_itasca_thaw") => Some(0xf0),
+        ("MnR17", "mn_winter_border_pines_south") => Some(0x41),
+        _ => None,
+    }
 }
 fn supported(map: &str, bank: &str) -> bool {
     // These are the living regional outdoors with Johto compact-sand address.
@@ -135,8 +156,14 @@ impl<'a> Art<'a> {
                 Some("ROUTE" | "FOREST")
             ) || source.map.attributes.environment.as_deref() == Some("TOWN")
                 && matches!(map, "MnBoundaryWaters" | "MnLeechLake"))
-            || !native.get(6).is_some_and(authored_sand)
         {
+            return None;
+        }
+        let base = native.get(6).is_some_and(authored_sand);
+        let alias =
+            trail_alias(map, bank).filter(|&g| native.get(usize::from(g)).is_some_and(exact_alias));
+        let is_sand = |g| (g == 6 && base) || alias == Some(g);
+        if !base && alias.is_none() {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
@@ -185,7 +212,7 @@ impl<'a> Art<'a> {
                     let a = (y / 2 * 2) * 4 + x / 2 * 2;
                     if roles.and_then(|r| r.get(q)).map(String::as_str) != Some("FLOOR")
                         || ![a, a + 1, a + 4, a + 5].into_iter().all(|n| {
-                            glyphs[n] == 6
+                            is_sand(glyphs[n])
                                 || meadows
                                     .get(usize::from(glyphs[n]))
                                     .is_some_and(Option::is_some)
@@ -194,7 +221,7 @@ impl<'a> Art<'a> {
                         return Cell::Other;
                     }
                     match glyphs[i] {
-                        6 => Cell::Sand,
+                        g if is_sand(g) => Cell::Sand(g),
                         g @ (5 | 0xe0..=0xe2)
                             if meadows.get(usize::from(g)).is_some_and(Option::is_some) =>
                         {
@@ -205,7 +232,10 @@ impl<'a> Art<'a> {
                 })
             })
             .collect::<Vec<_>>();
-        if cells.iter().all(|c| !c.contains(&Cell::Sand)) {
+        if cells
+            .iter()
+            .all(|c| !c.iter().any(|v| matches!(v, Cell::Sand(_))))
+        {
             return None;
         }
         Some(Self {
@@ -237,9 +267,8 @@ impl<'a> Art<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let [x, y] = position;
-        if glyph != 6
-            || tile.priority_from_row.is_some()
-            || self.cell(x, y) != Some(Cell::Sand)
+        if tile.priority_from_row.is_some()
+            || self.cell(x, y) != Some(Cell::Sand(glyph))
             || !trail_palette(tile.palette, self.light)
         {
             return false;
@@ -356,6 +385,17 @@ mod tests {
     fn authentic_regional_trail_drawings_have_distinct_fine_grain() {
         assert!(!supported("MnStillrootGrove", "johto"));
         assert!(!supported("MnR11C00R00", "park"));
+        assert_eq!(
+            trail_alias("MnR10C00R00", "mn_iron_descent_thaw"),
+            Some(0xec)
+        );
+        assert_eq!(trail_alias("MnR14C00R00", "mn_itasca_thaw"), Some(0xf0));
+        assert_eq!(
+            trail_alias("MnR17C00R02", "mn_winter_border_pines_south"),
+            Some(0x41)
+        );
+        assert_eq!(trail_alias("MnR20C00R00", "mn_winter_tamarack"), None);
+        assert_eq!(trail_alias("MnR09C00R00", "mn_iron_descent_thaw"), None);
         let styles = [
             Region::Iron,
             Region::Shore,
