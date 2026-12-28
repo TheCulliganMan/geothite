@@ -7024,6 +7024,8 @@ fn render_playfield(
                     if let Some(art) = source_art {
                         art.rooms.shape(visual_source, sx, sy, &mut shape, block, source_tile_index);
                     }
+                    authored_visual_sources::Projection::farm_plot_source(&visual_source.map.map_name,
+                        &source_tileset.tileset_id,sx,sy,block,sub_x,sub_y,source_tile_index,&mut shape);
                     let (source_tile_index, tile_handle) = source_art
                         .and_then(|art| {
                             authored_visual_sources::boundary_water(

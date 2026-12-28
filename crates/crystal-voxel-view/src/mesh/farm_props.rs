@@ -65,7 +65,7 @@ fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter
     let enamel = if green {[0.24,0.49,0.22,1.]} else {[0.71,0.19,0.13,1.]};
     let dark = tint(enamel,0.69);
     let glass = [0.18,0.36,0.43,1.];
-    let mut b = |a:[f32;6],c| boxy(mesh,[x+a[0]*u,x+a[1]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
+    let mut b = |a:[f32;6],c| boxy(mesh,[x-a[1]*u,x-a[0]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
     // Horizontal chassis, reinforced hood, shaded cab and wheel fenders.
     b([0.4,5.8,0.72,1.12,-0.95,0.95],IRON);
     b([0.6,2.95,1.1,2.18,-0.96,0.96],enamel);
@@ -86,7 +86,7 @@ fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter
     }
     for (a,r) in [(1.36,0.76),(4.44,1.17)] {
         for q in [-1.37,1.37] {
-            let center=Vec3::new(x+a*u,h+r*u,z+q*u);
+            let center=Vec3::new(x-a*u,h+r*u,z+q*u);
             ellipsoid(mesh,center,Vec3::new(r*u,r*u,0.44*u),RUBBER,16);
             let face=center+Vec3::new(0.,0.,q.signum()*0.37*u);
             ellipsoid(mesh,face,Vec3::new(r*0.49*u,r*0.49*u,0.12*u),[0.67,0.65,0.51,1.],12);
@@ -94,7 +94,7 @@ fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter
         }
     }
     if green {
-        let mut b = |a:[f32;6],c| boxy(mesh,[x+a[0]*u,x+a[1]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
+        let mut b = |a:[f32;6],c| boxy(mesh,[x-a[1]*u,x-a[0]*u,h+a[2]*u,h+a[3]*u,z+a[4]*u,z+a[5]*u],c);
         b([5.7,7.0,0.67,0.87,-0.15,0.15],IRON);
         b([6.85,11.35,0.85,1.08,-1.64,1.64],WOOD);
         for q in [-1.67,1.44] {
@@ -107,14 +107,73 @@ fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter
             if winter { b([a-0.03,a+0.26,1.85,1.98,-1.44,1.44],SNOW); }
         }
         for q in [-1.60,1.60] {
-            ellipsoid(mesh,Vec3::new(x+9.33*u,h+0.71*u,z+q*u),Vec3::new(0.71*u,0.71*u,0.33*u),RUBBER,14);
+            ellipsoid(mesh,Vec3::new(x-9.33*u,h+0.71*u,z+q*u),Vec3::new(0.71*u,0.71*u,0.33*u),RUBBER,14);
         }
     }
 }
 
-pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
+// Exact native Prairie Farm sales house with the original amber gabled roof,
+// glazed storefront, central circular emblem and a single actual entrance.
+const SHOP: [u8; 6] = [0x20,0x54,0x21,0x37,0x3a,0x7e];
+fn shop_glyph(block:u8, phase:usize)->Option<u16> {
+    let a=match block {
+        0x20=>[0x4c,0x4e,0x4e,0x4e,0x5a,0x5e,0x5e,0x5e,0x5a,0x5e,0x5e,0x5e,0x5c,0x5f,0x5f,0x5f],
+        0x54=>[0x4e,0x4e,0x4e,0x4e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5f,0x5f,0x5f,0x5f],
+        0x21=>[0x4e,0x4e,0x4e,0x4d,0x5e,0x5e,0x5e,0x5a,0x5e,0x5e,0x5e,0x5a,0x5f,0x5f,0x5f,0x5d],
+        0x37=>[0x0f,0x32,0x0a,0x0a,0x0f,0x4b,0x4b,0x4b,0x0f,0x4b,0x4b,0x4b,0x1d,0x1a,0x1a,0x1a],
+        0x3a=>[0x32,0x4b,0x4b,0x32,0x4b,0x4b,0x4b,0x4b,0x0b,0x0c,0x0a,0x0a,0x1b,0x1c,0x1a,0x1a],
+        0x7e=>[0x32,0x0a,0x32,0x1f,0x4b,0x4b,0x4b,0x1f,0x4b,0x4b,0x4b,0x1f,0x1a,0x1a,0x1a,0x3c],
+        _=>return None,
+    };a.get(phase).copied()
+}
+fn append_shop(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool],by_map:&HashMap<(&str,IVec2),usize>) {
+    let o=IVec2::new(100,60); let mut plot=Vec::new();
+    for y in 0..8 {for x in 0..12 {
+        let Some(&i)=by_map.get(&(FARM,o+IVec2::new(x,y))) else {return;};
+        let s=&cells[i].source;let block=SHOP[(y/4*3+x/4) as usize];
+        if claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||s.tileset_id.as_ref()!="mn_prairie_kanto"||s.metatile_id!=u16::from(block)||s.subtile_column!=x as u8%4||s.subtile_row!=y as u8%4||shop_glyph(block,(y%4*4+x%4) as usize)!=Some(s.tile_index){return;}
+        plot.push(i);
+    }}
+    let base=mesh.footing_heights[plot[0]];
+    if plot.iter().any(|&i|(mesh.footing_heights[i]-base).abs()>0.001){return;}
+    let winter=snow(frame,FARM,o+IVec2::new(6,4));
+    let (w,_,n,_)=g.bounds(plot[0]%g.width,plot[0]/g.width);
+    let u=g.tile_width.min(g.tile_height);
+    for &i in &plot {let (a,b,c,d)=g.bounds(i%g.width,i/g.width);ground(&mut mesh.solid,[a,b,c,d],base,winter);claimed[i]=true;mesh.authored_cells[i]=Some("northstar/prairie-farm-sales-house");}
+    let wall=[0.55,0.27,0.16,1.];let frame_color=[0.27,0.16,0.10,1.];let glass=[0.11,0.37,0.39,1.];let gold=[0.91,0.62,0.21,1.];let roof=[0.59,0.24,0.12,1.];
+    let mut b=|q:[f32;6],c|boxy(&mut mesh.solid,[w+q[0]*u,w+q[1]*u,base+q[2]*u,base+q[3]*u,n+q[4]*u,n+q[5]*u],c);
+    b([0.35,11.65,0.,0.42,0.9,7.5],[0.46,0.44,0.36,1.]);
+    b([0.6,11.4,0.42,4.15,1.05,7.1],wall);
+    for y in [0.45,1.2,1.95,2.7,3.45] {b([0.57,11.43,y,y+0.07,7.1,7.14],tint(wall,0.70));}
+    for x in [0.62,3.9,6.3,11.28] {b([x,x+0.13,0.42,4.13,7.12,7.31],frame_color);}
+    for (l,r) in [(0.95,3.45),(6.43,8.35),(8.6,10.95)] {
+        b([l,r,1.2,3.4,7.14,7.25],frame_color);b([l+0.13,r-0.13,1.36,3.24,7.25,7.30],glass);
+        let mid=(l+r)/2.;b([mid-0.07,mid+0.07,1.36,3.24,7.29,7.34],frame_color);
+        b([l+0.10,r-0.10,1.9,2.02,7.29,7.34],frame_color);
+    }
+    b([4.03,6.04,0.42,3.68,7.14,7.29],frame_color);b([4.22,5.85,0.48,3.45,7.29,7.34],tint(wall,0.72));
+    b([4.36,5.70,1.95,3.28,7.34,7.39],glass);b([5.49,5.64,1.2,1.34,7.35,7.42],gold);
+    b([3.95,6.13,0.,0.18,7.10,7.75],gold);
+    b([0.21,11.79,3.96,4.19,0.65,7.58],frame_color);
+    b([9.35,10.25,4.1,6.35,1.83,2.6],tint(wall,0.78));b([9.25,10.35,6.35,6.52,1.73,2.7],frame_color);
+    if winter {b([9.21,10.39,6.52,6.62,1.7,2.74],SNOW);}
+    drop(b);
+    let v=|x:f32,y:f32,z:f32|Vec3::new(w+x*u,base+y*u,n+z*u);
+    for (a,bz) in [(0.65,4.1),(7.58,4.1)] {
+        let mut roof_face=|mut pts:[Vec3;4],c| { if a>bz {pts.reverse();} paint(&mut mesh.solid,pts,c); };
+        roof_face([v(0.20,4.2,a),v(0.20,6.18,bz),v(11.8,6.18,bz),v(11.8,4.2,a)],roof);
+        for k in 0..8 {let x=0.3+k as f32*1.43;roof_face([v(x,4.23,a),v(x,6.21,bz),v(x+0.055,6.21,bz),v(x+0.055,4.23,a)],tint(roof,0.70));}
+        if winter {let edge=a+(bz-a)*0.13;roof_face([v(0.30,4.48,edge),v(0.30,6.29,bz),v(11.7,6.29,bz),v(11.7,4.48,edge)],SNOW);}
+    }
+    // South-facing central gable and circular brass insignia, as on source art.
+    paint(&mut mesh.solid,[v(6.9,4.17,7.62),v(5.1,5.98,7.62),v(3.3,4.17,7.62),v(5.1,4.17,7.62)],frame_color);
+    paint(&mut mesh.solid,[v(6.55,4.27,7.65),v(5.1,5.66,7.65),v(3.65,4.27,7.65),v(5.1,4.27,7.65)],wall);
+    ellipsoid(&mut mesh.solid,v(5.1,4.91,7.69),Vec3::new(0.57*u,0.57*u,0.11*u),gold,16);
+    ellipsoid(&mut mesh.solid,v(5.1,4.91,7.78),Vec3::new(0.35*u,0.35*u,0.075*u),frame_color,12);
+}
+
+pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     let by_map: HashMap<_,_> = cells.iter().enumerate().map(|(i,t)| ((owner(frame,t),local(frame,t)),i)).collect();
-    let valid = |i:usize, claimed:&[bool], mesh:&TerrainMeshData| !claimed[i] && !reserved[i] && mesh.authored_cells[i].is_none() && !cells[i].priority && cells[i].animation_frames.is_none();
     for (origin,width,blocks,green) in [(IVec2::new(108,44),12,&RED[..],false),(IVec2::new(24,0),16,&GREEN[..],true)] {
         let height=blocks.len()*16/width;
         let mut plot=Vec::new();
@@ -122,7 +181,7 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
             let p=origin+IVec2::new(col as i32,row as i32);
             let Some(&i)=by_map.get(&(FARM,p)) else { continue };
             let block=blocks[row/4*(width/4)+col/4];
-            if valid(i,claimed,mesh) && tractor_source(&cells[i].source,block,row%4,col%4) { plot.push(i); }
+            if !claimed[i] && !reserved[i] && mesh.authored_cells[i].is_none() && tractor_source(&cells[i].source,block,row%4,col%4) { plot.push(i); }
         }}
         if plot.len()!=width*height { continue; }
         let base=mesh.footing_heights[plot[0]];
@@ -135,8 +194,27 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         }
         let (w,_,n,_)=g.bounds(plot[0]%g.width,plot[0]/g.width);
         let u=g.tile_width.min(g.tile_height);
-        tractor(&mut mesh.solid,w+if green {1.4*u} else {3.0*u},n+height as f32*g.tile_height/2.,base,u,green,winter);
+        let front=w+(width as f32-1.2)*u;
+        let z=n+height as f32*g.tile_height*0.67;
+        tractor(&mut mesh.solid,front,z,base,u*if green {1.10}else{1.35},green,winter);
+        // The native drawing has a timber rail behind the
+        // machinery; keep that silhouette without enclosing the vehicle in trees.
+        for k in 0..width/2 {
+            let x=w+(k as f32*2.+0.8)*u;
+            boxy(&mut mesh.solid,[x-0.11*u,x+0.11*u,base,base+1.65*u,n+2.2*u,n+2.48*u],WOOD);
+            if winter {boxy(&mut mesh.solid,[x-0.15*u,x+0.15*u,base+1.65*u,base+1.76*u,n+2.16*u,n+2.52*u],SNOW);}
+        }
+        for y in [0.55,1.22] {
+            boxy(&mut mesh.solid,[w+0.7*u,w+(width as f32-1.)*u,base+y*u,base+(y+0.15)*u,n+2.22*u,n+2.44*u],WOOD);
+            if winter {boxy(&mut mesh.solid,[w+0.7*u,w+(width as f32-1.)*u,base+(y+0.15)*u,base+(y+0.22)*u,n+2.18*u,n+2.48*u],SNOW);}
+        }
     }
+    append_shop(mesh,frame,cells,g,claimed,reserved,&by_map);
+}
+
+pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
+    let by_map: HashMap<_,_> = cells.iter().enumerate().map(|(i,t)| ((owner(frame,t),local(frame,t)),i)).collect();
+    let valid = |i:usize, claimed:&[bool], mesh:&TerrainMeshData| !claimed[i] && !reserved[i] && mesh.authored_cells[i].is_none() && !cells[i].priority && cells[i].animation_frames.is_none();
     for (i,t) in cells.iter().enumerate() {
         let map=owner(frame,t);
         if !crate::minnesota::outdoors(map) || !valid(i,claimed,mesh) { continue; }
