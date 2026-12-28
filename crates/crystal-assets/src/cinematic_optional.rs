@@ -467,8 +467,11 @@ fn mille(room: &mut MapModule) -> Result<()> {
         "MnN2OptionalMilleMeetText",
         MILLE_ENTRY_LINES,
     )?;
-    ensure!(room.scripts.contains_key("MnLakeNightText"),"actual derby night prize cue");
-    text(room,"MnLakeNightText",MILLE_NIGHT_LINES)?;
+    // This is an existing shore judge text, not a new optional-scene ID.
+    // Keep the duplicate guard for every genuinely new optional-script label.
+    ensure!(room.scripts.remove("MnLakeNightText").is_some(),
+        "actual derby night prize cue");
+    text(room, "MnLakeNightText", MILLE_NIGHT_LINES)?;
     movement(room, "MnN2OptionalMilleWalk", &["RIGHT", "RIGHT"])?;
     let mut body = vec![c("turnobject", &[kid, "DOWN"])];
     body.extend(speech("MnN2OptionalMilleMeetText"));
