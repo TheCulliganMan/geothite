@@ -336,3 +336,5 @@
 "crystal-voxel-view"	"normal"	""	""	"art"	"witnessed_d4_cave_doubles_expand_real_idle_height_without_scaling_species"
 "crystal-voxel-view"	"normal"	""	""	"art"	"witnessed_leech_rod_upper_body_horizon_clears_real_shore_without_ignoring_wall"
 "crystal-bevy"	"normal"	""	""	"art"	"sparse_encounter_grass_keeps_open_phases_and_rejects_changed_source_roles"
+"crystal-bevy"	"ignored"	"CRYSTAL_WINONA_TEST_PACK"	"NORTHSTAR_STORY_PROOF_DIR"	"story"	"cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard"
+"crystal-bevy"	"ignored"	"MN_BADGE_TRAILS_PACK"	"NORTHSTAR_LEECH_PIER_PROOF_DIR"	"art"	"leech_lake_native_fishing_pier_and_hatchery_boardwalk_share_winter_material"
