@@ -77,7 +77,18 @@ pub(super) fn sculpt(m: &mut Model) {
             material: 0,
         });
     }
+    // Smaller, angular eye apertures inside the independent mineral prongs.
+    // The actual eye track, parent and blink line stay at their old anchor.
+    let first_eye = m.mesh.positions.len();
     m.eyes(HEAD, [0, 76, 53], 20, 7);
+    for (p, n) in m.mesh.positions[first_eye..]
+        .iter_mut()
+        .zip(&mut m.mesh.normals[first_eye..])
+    {
+        p[1] = 76. + (p[1] - 76.) * 0.82;
+        n[1] /= 0.82;
+        *n = Vec3::from_array(*n).normalize().to_array();
+    }
     m.pair(HEAD, DARK, [7, 46, 67], [3, 2, 3]);
 }
 #[cfg(test)]
@@ -149,6 +160,70 @@ mod tests {
                 }
             }
             assert!(volume > 0. && edges.values().all(|&n| n == 2));
+        }
+    }
+
+    #[test]
+    fn pothollow_angular_mineral_bank_has_connected_skull_gills_and_planted_legs() {
+        let parts = &ART.parts;
+        let shell = &parts[0];
+        let skull = &parts[2];
+        let inside = |part: &Part, v: [f32; 3]| {
+            let q = Vec3::from_array(v);
+            let d = Vec3::new(0.214, 0.955, 0.24).normalize();
+            let mut count = 0;
+            for triangle in part.indices.chunks_exact(3) {
+                let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
+                    .map(|i| Vec3::from_array(part.positions[i as usize]));
+                let u = b - a;
+                let v = c - a;
+                let h = d.cross(v);
+                let det = u.dot(h);
+                if det.abs() < 1e-6 {
+                    continue;
+                }
+                let s = q - a;
+                let x = s.dot(h) / det;
+                let y = d.dot(s.cross(u)) / det;
+                let t = v.dot(s.cross(u)) / det;
+                if x > 0. && y > 0. && x + y < 1. && t > 1e-5 {
+                    count += 1;
+                }
+            }
+            count % 2 == 1
+        };
+        let contact = |moving: &Part, support: &Part| {
+            moving
+                .positions
+                .iter()
+                .filter(|&&v| inside(support, v))
+                .count()
+        };
+        assert!(contact(skull, shell) > 250);
+        assert!(contact(&parts[3], skull) > 350);
+        for i in [4, 19] {
+            assert!(contact(&parts[i], skull) > 110);
+            assert!(contact(&parts[i], &parts[i + 1]) > 160);
+        }
+        for i in [6, 7, 8, 21, 22, 23] {
+            assert!(contact(&parts[i], shell) > 200);
+        }
+        for i in [9, 14, 24, 29] {
+            assert!(contact(&parts[i], shell) > 200);
+            assert!(contact(&parts[i], &parts[i + 1]) > 90);
+            for toe in i + 2..i + 5 {
+                assert!(contact(&parts[toe], &parts[i + 1]) > 60);
+            }
+        }
+        let bottom = parts
+            .iter()
+            .flat_map(|p| p.positions.iter().map(|q| q[1]))
+            .fold(f32::INFINITY, f32::min);
+        assert!((bottom - 1.4724).abs() < 0.001);
+        for p in parts {
+            if p.positions.iter().any(|q| q[1] < bottom + 0.0001) {
+                assert_eq!(p.name, "webbed toe lobe");
+            }
         }
     }
 }
