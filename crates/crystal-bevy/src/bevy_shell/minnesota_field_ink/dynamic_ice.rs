@@ -1,6 +1,33 @@
 //! Quiet, translucent lake ice. A pair of sparse fracture systems is
 //! sampled at world-space pixels, without random state or tile-local noise.
 //! Native authored ice courses and fishing holes retain their existing art.
+/// The actual Route17's old outdoor slip ponds thaw with the RTC and now
+/// have natural outdoor ice permission when frozen. These two imported
+/// legacy glyphs still rendered a different turquoise lake in snow. Keep
+/// other authored ice art (especially indoor puzzles) on its existing path.
+pub(super) fn r17_seasonal_source(
+    name:&str,bank:&str,layout:&[u8],palette:&[u8],block:u16,glyph:u8,x:usize,y:usize,raw:&str,
+    indices:&[u8;64],
+)->bool {
+    if !matches!(name,"MnR17C00R00"|"MnR17C00R01")||bank!="mn_winter_border_pines"||raw!="ICE"
+        ||x>=4||y>=4||palette.get(glyph as usize)!=Some(&11){return false;}
+    let recipe=match block{
+        0x3e=>[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228],
+        0x76=>[230,231,230,231,234,235,234,235,224,225,228,229,225,224,229,228],
+        0x77=>[228,229,230,231,229,228,234,235,224,225,230,231,225,224,234,235],
+        0x7a=>[230,231,230,231,234,235,234,235,228,229,224,225,229,228,225,224],
+        0x7e=>[230,231,228,229,234,235,229,228,230,231,255,96,234,235,97,98],
+        _=>return false,
+    };
+    let mask=match glyph{
+        0xe4=>*b"1111221211122121112212111221211222121122212112221211222121122212",
+        0xe5=>*b"1122212112221211222121112212111121211111121111122111112211111221",
+        _=>return false,
+    }.map(|v|v-b'0');
+    layout.get(usize::from(block)*16..usize::from(block)*16+16)==Some(recipe.as_slice())
+        && recipe[y*4+x]==glyph && mask==*indices
+}
+
 pub(super) fn palette(night: bool) -> [[u8; 3]; 4] {
     if night {
         [
@@ -116,4 +143,16 @@ mod tests {
             assert_eq!(ink(east[0] * 8, y), ink(west[0] * 8 + 1024, y));
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn r17_authentic_seasonal_ice_requires_actual_native_source_and_excludes_permanent_puzzles(){
+    let mut layout=vec![0;0x3f0];layout[0x3e0..0x3f0].copy_from_slice(&[228,229,228,229,229,228,229,228,228,229,228,229,229,228,229,228]);
+    let mut palette=[0;256];palette[228]=11;
+    let mask=b"1111221211122121112212111221211222121122212112221211222121122212".map(|v|v-b'0');
+    assert!(r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+    assert!(!r17_seasonal_source("MnVoyageursIce","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
+    assert!(!r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"FLOOR",&mask));
+    layout[0x3e1]=228;assert!(!r17_seasonal_source("MnR17C00R00","mn_winter_border_pines",&layout,&palette,0x3e,228,0,0,"ICE",&mask));
 }
