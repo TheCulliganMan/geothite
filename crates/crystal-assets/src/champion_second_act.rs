@@ -750,6 +750,69 @@ fn survey(r: &mut MapModule) -> Result<()> {
     sign(r, "MnCupSurveyBoard", 6, 4);
     Ok(())
 }
+const GROVE_CLUES: &[(&str, &[&[&str]])] = &[
+    ("MnAncientMossText", &[
+        &["A long braid of", "moss hangs loose."],
+        &["The birches sway", "away from the"],
+        &["pool, but the moss", "draws toward it."],
+        &["It pulls back as", "you reach for it."],
+    ]),
+    ("MnAncientRevealedText", &[
+        &["Crunch. A birch", "steps out by the"],
+        &["pool. VERGLOOM", "shakes off snow."],
+        &["Follow the raised", "middle trail north"],
+        &["and approach it", "from the south."],
+    ]),
+    ("MnCupGrovePrompt", &[
+        &["The prints lead", "to the pool."],
+        &["What moved against", "the wind?"],
+    ]),
+];
+
+/// A baked Cup already owns all three labels. Check every original before
+/// replacing only dialogue, never create a missing cue or change a receipt.
+fn refresh_baked_grove_clues(scripts: &mut crate::MapScripts) -> Result<bool> {
+    for (label, _) in GROVE_CLUES {
+        let old = scripts.get(*label).with_context(|| format!("missing baked grove clue {label}"))?;
+        ensure!(old.as_array().is_some_and(|rows| {
+            !rows.is_empty() && rows.iter().all(|row| {
+                matches!(row.get("command").and_then(Value::as_str),
+                    Some("text" | "line" | "para" | "cont" | "done"))
+            })
+        }), "baked grove clue is not dialogue {label}");
+    }
+    let mut replacements = Vec::new();
+    for &(label, pages) in GROVE_CLUES {
+        let native = pages.iter().map(|lines| AuthoredDialoguePage {
+            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
+        }).collect::<Vec<_>>();
+        let revised = authored_dialogue::compile(&native)?;
+        if scripts.get(label) != Some(&revised) {
+            replacements.push((label, revised));
+        }
+    }
+    let changed = !replacements.is_empty();
+    for (label, revised) in replacements {
+        scripts.insert(label.into(), revised);
+    }
+    Ok(changed)
+}
+
+fn refresh_baked_stillroot(data: &mut GameDataSet) -> Result<()> {
+    const MAP: &str = "MnStillrootGrove";
+    let room = data.maps.get(MAP).context("baked Champion grove")?;
+    let mut scripts = room.scripts.clone();
+    if refresh_baked_grove_clues(&mut scripts)? {
+        // Split publication touches only the changed dialogue bodies and
+        // retains runtime geometry, actors, actions, gates and flags.
+        crate::world_quests_north::edit(data, MAP, |room| {
+            room.scripts = scripts;
+            Ok(())
+        })?;
+    }
+    Ok(())
+}
+
 fn stillroot(data: &mut GameDataSet) -> Result<()> {
     let mut r = data.maps["MnStillrootGrove"].clone();
     let ready = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
@@ -794,26 +857,9 @@ fn stillroot(data: &mut GameDataSet) -> Result<()> {
     for label in ["MnAncientMossText","MnAncientRevealedText"] {
         ensure!(r.scripts.contains_key(label),"missing original grove clue {label}");
     }
-    say(&mut r,"MnAncientMossText",&[
-        &["A long braid of", "moss hangs loose."],
-        &["The birches sway", "away from the"],
-        &["pool, but the moss", "draws toward it."],
-        &["It pulls back as", "you reach for it."],
-    ])?;
-    say(&mut r,"MnAncientRevealedText",&[
-        &["Crunch. A birch", "steps out by the"],
-        &["pool. VERGLOOM", "shakes off snow."],
-        &["Follow the raised", "middle trail north"],
-        &["and approach it", "from the south."],
-    ])?;
-    say(
-        &mut r,
-        "MnCupGrovePrompt",
-        &[
-            &["The prints lead", "to the pool."],
-            &["What moved against", "the wind?"],
-        ],
-    )?;
+    for &(label, pages) in GROVE_CLUES {
+        say(&mut r, label, pages)?;
+    }
     choice(
         &mut r,
         "MnCupGroveGuess",
@@ -856,9 +902,11 @@ impl GameDataSet {
     ) -> Result<()> {
         if !self.maps.contains_key(LOBBY)
             || !self.story_event_script_constants.global.contains_key(CHAMP)
-            || self.maps.contains_key("MnChampionAnnex")
         {
             return Ok(());
+        }
+        if self.maps.contains_key("MnChampionAnnex") {
+            return refresh_baked_stillroot(self);
         }
         flags(self)?;
         let mut art = Art::new(0)?;
@@ -1278,6 +1326,38 @@ impl GameDataSet {
 #[cfg(test)]
 mod field_story_tests {
     use super::*;
+    #[test]
+    fn baked_grove_refresh_preserves_actions_and_is_idempotent() -> Result<()> {
+        let mut scripts = crate::MapScripts::default();
+        for &(label, _) in GROVE_CLUES {
+            scripts.insert(label.into(), Value::Array(vec![c("text", &["\"Old clue.\""]), c("done", &[])]));
+        }
+        scripts.insert("MnCupGroveRight".into(), Value::Array(vec![
+            c("appear", &["MN_ANCIENT_MIRE_VERGLOOM"]),
+            c("setevent", &["EVENT_MN_ANCIENT_MIRE_TRACKS_READ"]),
+            c("jumptext", &["MnAncientRevealedText"]),
+        ]));
+        let old = scripts.clone();
+        assert!(refresh_baked_grove_clues(&mut scripts)?);
+        assert_eq!(scripts.len(), old.len());
+        assert_eq!(scripts["MnCupGroveRight"], old["MnCupGroveRight"]);
+        for &(label, _) in GROVE_CLUES {
+            assert_ne!(scripts[label], old[label]);
+        }
+        let once = scripts.clone();
+        assert!(!refresh_baked_grove_clues(&mut scripts)?);
+        assert_eq!(scripts, once);
+        scripts.remove("MnCupGrovePrompt");
+        let missing = scripts.clone();
+        assert!(refresh_baked_grove_clues(&mut scripts).is_err());
+        assert_eq!(scripts, missing);
+        scripts.insert("MnCupGrovePrompt".into(), Value::Array(vec![c("end", &[])]));
+        let wrong = scripts.clone();
+        assert!(refresh_baked_grove_clues(&mut scripts).is_err());
+        assert_eq!(scripts, wrong);
+        Ok(())
+    }
+
     #[test]
     fn post_title_field_story_compiles_exact_pages_and_names_optional_landmarks() -> Result<()> {
         for pages in [
