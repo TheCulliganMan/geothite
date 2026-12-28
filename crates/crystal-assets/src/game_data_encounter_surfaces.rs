@@ -25,24 +25,19 @@ pub(crate) fn for_surface(
     (!absent).then_some(data)
 }
 
-/// A favorable forecast moves one of the middle grass slots up to the second
-/// most common slot. Never alter the species pool, its levels, the rare tail,
-/// the water table, the encounter roll, or the number of random draws.
+// The weather projection is shared by native steps and the public Guide.
+// Do not change water/rod tables, local positive rates or RNG slot count.
+#[path = "northstar_seasonal_ecology.rs"]
+mod northstar_seasonal_ecology;
 pub(crate) fn seasonal(
     data: &WildEncounterData,
     map: &str,
     time: &crystal_core::systems::time::TimeState,
     species: &std::collections::BTreeMap<String,crystal_core::models::pokemon::PokemonSpecies>,
 ) -> Option<WildEncounterData> {
-    use crystal_core::northstar::weather::Sky;
+    use crystal_core::northstar::{weather::Sky,winter_water::snow_cover};
     use crystal_core::world::encounters::TimeOfDay;
-    let types = Sky::at(time,map).active_types();
-    let slots=data.grass.as_ref()?.slots(time.time_of_day);
-    let active=|index:usize| slots.get(index)
-        .and_then(|s|species.get(&s.species))
-        .is_some_and(|p| types.contains(&p.type1.as_str()) || types.contains(&p.type2.as_str()));
-    if slots.len()<5 || active(1) {return None;}
-    let source=(2..5).find(|&i|active(i))?;
+    let sky=Sky::at(time,map);
     let mut adjusted=data.clone();
     let grass=adjusted.grass.as_mut()?;
     let table=match time.time_of_day {
@@ -50,10 +45,23 @@ pub(crate) fn seasonal(
         TimeOfDay::Day=>&mut grass.day,
         TimeOfDay::Night=>&mut grass.night,
     };
-    table.swap(1,source);
-    Some(adjusted)
+    let snow=snow_cover(time);
+    let mut changed=northstar_seasonal_ecology::curate(table,map,sky.region,time.time_of_day,snow,species);
+    // Snow selects the actual winter ecology, not merely a swap among
+    // green-season residents. A clear-season sky may still favor a local
+    // resident, but cannot undo the curated rarity of caddis larvae.
+    if !snow && table.len()>=5 {
+        let types=sky.active_types();
+        let active=|i:usize| table.get(i).filter(|s|s.species!="TESSLARV")
+            .and_then(|s|species.get(&s.species))
+            .is_some_and(|p|types.contains(&p.type1.as_str())||types.contains(&p.type2.as_str()));
+        if !active(1) && let Some(source)=(2..5).find(|&i|active(i)) {
+            table.swap(1,source);
+            changed=true;
+        }
+    }
+    changed.then_some(adjusted)
 }
-
 
 impl crate::GameDataSet {
     /// Resolve a read-only habitat preview through the same weather and starter
@@ -142,5 +150,67 @@ mod tests {
         let data = WildEncounterData::default();
         assert!(for_surface(None, Some(EncounterSurface::Grass)).is_none());
         assert_eq!(for_surface(Some(&data), None), Some(&data));
+    }
+}
+
+#[cfg(test)]
+mod regional_ecology_pack_tests {
+    use super::*;
+    use crystal_core::{state::GameState,systems::time::GameDate,world::encounters::TimeOfDay};
+
+    #[test]
+    #[ignore = "requires the exact external Northstar candidate pack"]
+    fn weather_projects_all_outdoor_tables_without_changing_native_rates() -> anyhow::Result<()> {
+        let path=std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").expect("native pack path");
+        let pack=crate::read_verified_compiled_game_pack(path)?;
+        let data=pack.data();
+        let members=data.authored_regional_dex_numbers()?;
+        assert_eq!(members.len(),225);
+        let (mut outdoor,mut winter_replaced,mut summer_tesslarv)=(0,0,0);
+        let mut before_tesslarv=0;
+        for (map,source) in &data.wild_encounters {
+            if !map.starts_with("Mn") || !matches!(data.runtime_map_metadata_for_name(map)?.environment.as_str(),"ROUTE"|"TOWN") {continue;}
+            let mut habitats=vec![source.clone()];
+            for zone in &source.zones {
+                let mut z=source.clone(); z.grass=Some(zone.grass.clone());
+                z.grass_rates=Some(zone.grass_rates.clone()); z.zones.clear(); habitats.push(z);
+            }
+            for habitat in &habitats {
+                let Some(grass)=&habitat.grass else {continue};
+                for (time,hour) in [(TimeOfDay::Morning,7),(TimeOfDay::Day,12),(TimeOfDay::Night,22)] {
+                    let slots=grass.slots(time);
+                    if slots.len()!=7 {continue;}
+                    outdoor+=1;
+                    before_tesslarv+=slots.iter().filter(|s|s.species=="TESSLARV").count();
+                    for (date,winter) in [(GameDate::new(2026,7,1),false),(GameDate::new(2026,1,3),true)] {
+                        let mut state=GameState::default();state.time.update_server_datetime(date,hour,0,0);
+                        assert_eq!(state.time.time_of_day,time);
+                        assert_eq!(crystal_core::northstar::winter_water::snow_cover(&state.time),winter);
+                        let adjusted=seasonal(habitat,map,&state.time,&data.pokemon);
+                        let adjusted=adjusted.as_ref().unwrap_or(habitat);
+                        assert_eq!(adjusted.water,habitat.water);
+                        assert_eq!(adjusted.water_rate,habitat.water_rate);
+                        assert_eq!(adjusted.grass_rates,habitat.grass_rates);
+                        let next=adjusted.grass.as_ref().unwrap().slots(time);
+                        assert_eq!(next.len(),slots.len());
+                        let levels=|list:&[crystal_core::world::encounters::WildEncounter]| {
+                            let mut v=list.iter().map(|s|s.level).collect::<Vec<_>>();v.sort_unstable();v
+                        };
+                        assert_eq!(levels(next),levels(slots));
+                        assert!(next.iter().all(|s|members.contains_key(&s.species)),"unlisted encounter {map}");
+                        if winter {
+                            assert!(!next.iter().any(|s|s.species=="TESSLARV"),"caddis on snowy ground {map}");
+                            winter_replaced+=slots.iter().zip(next).filter(|(a,b)|a.species!=b.species).count();
+                        } else {summer_tesslarv+=next.iter().filter(|s|s.species=="TESSLARV").count();
+                            assert!(!next[..3].iter().any(|s|s.species=="TESSLARV"),"common caddis on {map}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(outdoor>=200);
+        assert!(winter_replaced>=100);
+        assert!(summer_tesslarv>0&&summer_tesslarv<before_tesslarv/2);
+        Ok(())
     }
 }
