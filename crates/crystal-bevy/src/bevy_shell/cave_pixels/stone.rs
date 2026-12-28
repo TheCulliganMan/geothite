@@ -24,6 +24,9 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         let x = site.x * 8 + (i % 8) as i32;
         let y = site.y * 8 + (i / 8) as i32;
         let source = tile.palette[tile.indices[i] as usize];
+        if let Some(color) = super::equipment::pixel(style, site, x, y) {
+            return color;
+        }
         if solid {
             let color = strata::wall(style, site, x, y);
             if inlay {

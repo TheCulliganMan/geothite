@@ -10,6 +10,7 @@ use super::BattleTransitionTile;
 mod accents;
 mod daylight;
 mod deep_caves;
+mod equipment;
 mod ice;
 mod industry;
 mod scenery;
