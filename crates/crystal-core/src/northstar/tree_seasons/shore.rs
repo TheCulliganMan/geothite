@@ -12,8 +12,8 @@ fn hash(x:i32,y:i32)->u32 {
     let mut h=(x as u32).wrapping_mul(0x85eb_ca6b)^(y as u32).wrapping_mul(0xc2b2_ae35)^0x7149_c1bf;
     h^=h>>16;h=h.wrapping_mul(0x7feb_352d);h^=h>>15;h=h.wrapping_mul(0x846c_a68b);h^(h>>16)
 }
-fn salt()->i32 {
-    ("MnDuluth".bytes().fold(2166136261u32,|a,b|(a^u32::from(b)).wrapping_mul(16777619))%4093)as i32
+fn salt(map_family:&str)->i32 {
+    (map_family.bytes().fold(2166136261u32,|a,b|(a^u32::from(b)).wrapping_mul(16777619))%4093)as i32
 }
 
 // Actual native 64x46 Duluth source, stock MODERN $05 all-WALL crown
@@ -33,15 +33,34 @@ const DULUTH:[u64;46]=[
 0x0,0x1c00c0000000000,0x1c00c0000000000,0x100000000000000,
 0x0,0x0,0x0,0x0,0x0,0x0,
 ];
+// Original North Shore private 8f/90/a2..a7 full all-WALL crown
+// recipes, all 16 glyphs in the original c8..d7 classic source run.
+#[rustfmt::skip]
+const ROUTE13_MIDDLE:[u64;24]=[
+0xc00c0907,0xc00f0007,0xc00de003,0xc0000001,0x80016001,0x80003001,0x80002001,0x80002003,
+0x8000400f,0x8000c003,0x80100079,0xe0700183,0xe0780e03,0xfff00e07,0xc2c00607,0xc0000e07,
+0xc0000607,0xc3000787,0xc3000007,0xe1000007,0xe300f007,0xe300c007,0xe200f01f,0xe200ffff,
+];
+#[rustfmt::skip]
+const ROUTE13_SOUTH:[u64;16]=[
+0xffe07fff,0xfff073fb,0xffe001f3,0xe1307d61,0xe039f001,0xc01de001,0xc009f041,0x8001f841,
+0xc0019801,0x8001bc03,0xe0003c07,0xf808fef7,0xfed07fff,0xff9cffff,0xfffcffff,0xfffdffff,
+];
 pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
-    if map!="MnDuluth"||p[0]%2!=0||p[1]%4!=0{return None;}
+    if p[0]%2!=0||p[1]%4!=0{return None;}
+    let (width,rows,chart_y,map_family):(i32,&[u64],i32,&str)=match map{
+        "MnDuluth"=>(64,&DULUTH,0,"MnDuluth"),
+        "MnR13C00R01"=>(32,&ROUTE13_MIDDLE,96,"MnR13"),
+        "MnR13C00R02"=>(32,&ROUTE13_SOUTH,192,"MnR13"),
+        _=>return None,
+    };
     let (x,y)=(p[0].div_euclid(4),p[1].div_euclid(4));
-    if (0..64).contains(&x)&&(0..46).contains(&y)&&DULUTH[y as usize]&(1<<x)==0{return None;}
+    if (0..width).contains(&x)&&(0..rows.len()as i32).contains(&y)&&rows[y as usize]&(1<<x)==0{return None;}
     // Real stock 05 border extends out of the map. The existing classic
     // regional stand picks per 16px anchor; choose its southern/front
     // movement root for the single physical two-by-four native object.
-    let (col,row)=(p[0].div_euclid(2),p[1].div_euclid(2)+1);
-    let salt=salt();
+    let (col,row)=(p[0].div_euclid(2),(p[1]+chart_y).div_euclid(2)+1);
+    let salt=salt(map_family);
     let local=hash(col+salt,row-salt);
     let cluster=hash(col.div_euclid(5)+salt,row.div_euclid(6)-salt);
     Some(shore_tree((local%9)as usize,cluster%7))
@@ -49,6 +68,21 @@ pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
 #[cfg(test)]
 mod tests {
  use super::*;
+ #[test]fn actual_private_north_shore_route_keeps_continuous_classic_front_anchors(){
+    let mut counts=[0;2];
+    for (i,map,rows,chart_y) in [(0,"MnR13C00R01",&ROUTE13_MIDDLE[..],96),(1,"MnR13C00R02",&ROUTE13_SOUTH[..],192)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let (col,row)=(p[0]/2,(p[1]+chart_y)/2+1);let s=salt("MnR13");
+            let expected=owned.then(||shore_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+            assert_eq!(half_at(map,p),expected);counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[420,568]);
+    assert_eq!(half_at("MnR13C00R01",[0,96]),half_at("MnR13C00R02",[0,0]));
+    assert!(half_at("MnR13C00R00",[0,0]).is_none());
+ }
+
  #[test]fn actual_duluth_stock_and_classic_shore_method_share_the_front_anchor(){
     let mut counts=[0;7];
     for y in 0..46{for x in 0..64{for side in [0,2]{

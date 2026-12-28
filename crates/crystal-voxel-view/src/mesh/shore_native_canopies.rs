@@ -4,7 +4,12 @@ use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
 use crystal_core::northstar::tree_seasons::shore::{ShoreTree,half_at};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
-    if height!=4||!matches!(s.tileset_id.as_ref(),"mn_duluth_expanded"|"johto_modern")
+    let correct_bank=match map{
+        "MnDuluth"=>matches!(s.tileset_id.as_ref(),"mn_duluth_expanded"|"johto_modern"),
+        "MnR13C00R01"|"MnR13C00R02"=>s.tileset_id.as_ref()=="johto",
+        _=>false,
+    };
+    if height!=4||!correct_bank
         ||s.metatile_id!=5||s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8{return None;}
     let (clear,scale)=match half_at(map,p)?{
         ShoreTree::Aspen=>(Tree::AtlasAspen,0.82),
@@ -20,6 +25,21 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[test]fn north_shore_route_private_source_owners_keep_both_climates_and_exact_guard(){
+    for (map,h,expected) in [("MnR13C00R01",96,420),("MnR13C00R02",64,568)]{
+        let mut count=0;
+        for y in (0..h).step_by(4){for x in (0..128).step_by(2){
+            let p=[x,y];let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_row:0,subtile_column:(x%4)as u8,tile_index:0x1e};
+            let Some(kind)=half_at(map,p)else{assert!(screen(map,p,&s,4,false).is_none());continue;};
+            let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,p,&s,4,false).unwrap()else{panic!()};
+            assert_eq!(screen(map,p,&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+            assert_eq!(matches!(kind,ShoreTree::Aspen|ShoreTree::Tamarack),matches!(clear,Tree::AtlasAspen|Tree::Tamarack));
+            s.tileset_id="johto_modern".into();assert!(screen(map,p,&s,4,true).is_none());count+=1;
+        }}
+        assert_eq!(count,expected);
+    }
+ }
+
  #[test]fn duluth_source_preserves_evergreen_or_deciduous_for_each_actual_half(){
     let mut count=0;
     for y in (0..184).step_by(4){for x in (0..256).step_by(2){
