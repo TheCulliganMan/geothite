@@ -1630,8 +1630,9 @@ pub(super) fn claim_grove(
         ],
         family.label(),
     );
-    let screening = device_works_pine_screen(map, coordinates, source, placement.height,
-        crate::minnesota::snow_at(mesh.snow_ground, map, coordinates.map(|v| v as f32 + 1.)) >= 0.5);
+    let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
+    let screening = device_works_pine_screen(map, coordinates, source, placement.height,snowy)
+        .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy));
     Some(GroveRecipe {
         family: screening.map(|v| v.0).unwrap_or_else(|| family.regional_ground(map, coordinates, mesh.snow_ground)),
         bounds: [west, west + width, south - depth, south],

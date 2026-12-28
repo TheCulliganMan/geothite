@@ -16,6 +16,7 @@ mod authored_conifers;
 mod bole;
 mod broadleaf;
 mod crowns;
+mod dense_screen;
 mod fringe;
 mod native_crown;
 mod spray;
@@ -47,11 +48,15 @@ pub(crate) enum Tree {
     AtlasOak,
     WinterBirch,
     WinterOak,
+    ScreenSpruce,
+    ScreenCedar,
+    ScreenSnowSpruce,
+    ScreenSnowCedar,
 }
 
 impl Tree {
     // Append new families at the end. This order is the worker wire format.
-    pub(super) const ALL: [Self; 18] = [
+    pub(super) const ALL: [Self; 22] = [
         Self::Spruce,
         Self::SnowSpruce,
         Self::Birch,
@@ -70,6 +75,10 @@ impl Tree {
         Self::AtlasOak,
         Self::WinterBirch,
         Self::WinterOak,
+        Self::ScreenSpruce,
+        Self::ScreenCedar,
+        Self::ScreenSnowSpruce,
+        Self::ScreenSnowCedar,
     ];
 
     pub(super) fn at(map: &str, at: [i32; 2], native: GroveFamily) -> Self {
@@ -143,7 +152,7 @@ impl Tree {
     pub(super) fn is_winter(self) -> bool {
         matches!(
             self,
-            Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak
+            Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak | Self::ScreenSnowSpruce | Self::ScreenSnowCedar
         )
     }
 
@@ -153,6 +162,8 @@ impl Tree {
             Self::Spruce | Self::SnowSpruce => 5.75 + 3.4 * age,
             Self::Birch | Self::WinterBirch => 5.20 + 2.6 * age,
             Self::WinterOak => 4.75 + 1.65 * age,
+            Self::ScreenSpruce | Self::ScreenSnowSpruce => 3.42 + 0.63 * age,
+            Self::ScreenCedar | Self::ScreenSnowCedar => 3.13 + 0.53 * age,
             Self::Maple => 4.55 + 2.5 * age,
             Self::Crabapple => 3.85 + 1.6 * age,
             Self::Oak => 4.20 + 1.8 * age,
@@ -204,6 +215,7 @@ impl Tree {
         // leaf vertices receive the same flex, including prototype seams.
         let stiffness = match self {
             Self::Willow | Self::Birch => 0.047,
+            Self::ScreenSpruce | Self::ScreenCedar | Self::ScreenSnowSpruce | Self::ScreenSnowCedar => 0.026,
             Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak | Self::Oak => {
                 0.023
             }
@@ -248,6 +260,9 @@ impl Tree {
     fn append_native(self, mesh: &mut SurfaceMeshData, tree: &mut Canopy, spacing: f32) {
         let root = tree.root;
         match self {
+            Self::ScreenSpruce | Self::ScreenSnowSpruce | Self::ScreenCedar | Self::ScreenSnowCedar => {
+                return tree.dense_screen(mesh,matches!(self,Self::ScreenCedar|Self::ScreenSnowCedar),self.is_winter());
+            }
             Self::WhitePine | Self::SnowPine => {
                 return tree.white_pine(mesh, self == Self::SnowPine);
             }
@@ -683,8 +698,14 @@ mod tests {
                     high = high.max(p);
                 }
                 let size = high - low;
-                assert!(size.x > 1.65 && size.z > 1.65, "{tree:?} {size:?}");
-                assert!(size.y > 3.7 && size.y < 10.);
+                if matches!(tree,Tree::ScreenSpruce|Tree::ScreenCedar|Tree::ScreenSnowSpruce|Tree::ScreenSnowCedar) {
+                    // The exact north gate windbreak is intentionally lower
+                    // than the old tall orchard family, while staying dense.
+                    assert!(size.x>1.30 && size.z>1.30 && size.y>2.8 && size.y<4.15,"{tree:?} {size:?}");
+                } else {
+                    assert!(size.x > 1.65 && size.z > 1.65, "{tree:?} {size:?}");
+                    assert!(size.y > 3.7 && size.y < 10.);
+                }
             }
         }
     }
