@@ -246,7 +246,7 @@ test('fresh native candidate: Minneapolis ponds and Leech mainland hole, river r
   const manifest=JSON.parse(await readFile(dir+'/manifest.json','utf8'));
   for(const [id,holes,ice,open] of [
     ['leech-lake',[[32,22]],[[32,23]],[]],
-    ['minneapolis',[[5,36],[15,41],[23,58]],[[10,40],[23,60]],[[34,30]]]
+    ['minneapolis',[[5,36],[15,41],[23,58],[10,40],[26,60]],[[9,40],[23,60],[25,60]],[[34,30]]]
   ]){
     const view=manifest.maps.find(v=>v.id===id);
     for(const [x,y] of holes){
@@ -262,7 +262,11 @@ test('fresh native candidate: Minneapolis ponds and Leech mainland hole, river r
         assert.ok(![...panel.querySelectorAll('.habitat-method strong')].some(v=>v.textContent==='Surf'));
       });
     }
-    for(const [x,y] of ice)assert.equal(habitatAt(index,view,x,y,'snow').group.methods.length,0);
+    // Central holes are authored fishing openings; adjacent ordinary ice must be dry to the inspector.
+    for(const [x,y] of ice){
+      assert.ok(habitatAt(index,view,x,y,'green').group.methods.some(m=>m.method==='Surf'));
+      assert.equal(habitatAt(index,view,x,y,'snow').group.methods.length,0);
+    }
     for(const [x,y] of open)assert.ok(habitatAt(index,view,x,y,'snow').group.methods.some(m=>m.method==='Surf'));
   }
 });
