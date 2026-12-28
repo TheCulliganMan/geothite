@@ -1599,17 +1599,17 @@ fn carvings(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     } else if !flags.contains("EVENT_MN_CANOE_ITASCA") {
         [
-            "GET WHIRLPOOL AT BEMIDJI",
-            "PIER. SURF TO ITASCA'S",
-            "NORTH BANK. CLEAR THE",
-            "EDDY. CHECK RIGHT.",
+            "BEMIDJI PIER: WHIRLPOOL.",
+            "ITASCA N COVE, FROM S.",
+            "CLEAR EDDY. ENTER GAP.",
+            "FACE RIGHT, PRESS A.",
         ]
     } else if !flags.contains("EVENT_MN_CANOE_MILLE") {
         [
-            "SURF TO THE NORTHEAST",
-            "COVE AT MILLE LACS.",
-            "CLEAR THE EDDY. ENTER",
-            "THE GAP AND CHECK RIGHT.",
+            "MILLE LACS NE COVE:",
+            "APPROACH FROM BELOW.",
+            "WHIRLPOOL. ENTER GAP.",
+            "FACE RIGHT, PRESS A.",
         ]
     } else {
         [
@@ -1638,6 +1638,36 @@ fn carvings(flags: &BTreeSet<String>, pack: &str) -> Trip {
         flag: Some("EVENT_MN_CANOE_LENS"),
         clues,
     }
+}
+
+#[cfg(test)]
+#[test]
+fn canoe_carving_notes_match_both_active_read_events() {
+    let mut flags = BTreeSet::from(["EVENT_MN_GYM_7_DEFEATED".to_owned()]);
+    let itasca: super::Trip = carvings(&flags, "");
+    assert_eq!(itasca.clues, [
+        "BEMIDJI PIER: WHIRLPOOL.",
+        "ITASCA N COVE, FROM S.",
+        "CLEAR EDDY. ENTER GAP.",
+        "FACE RIGHT, PRESS A.",
+    ]);
+    flags.insert("EVENT_MN_CANOE_MILLE".to_owned());
+    let reverse: super::Trip = carvings(&flags, "");
+    assert_eq!(reverse.clues, itasca.clues);
+    flags.remove("EVENT_MN_CANOE_MILLE");
+    flags.insert("EVENT_MN_CANOE_ITASCA".to_owned());
+    let mille: super::Trip = carvings(&flags, "");
+    assert_eq!(mille.clues, [
+        "MILLE LACS NE COVE:",
+        "APPROACH FROM BELOW.",
+        "WHIRLPOOL. ENTER GAP.",
+        "FACE RIGHT, PRESS A.",
+    ]);
+    flags.insert("EVENT_MN_CANOE_MILLE".to_owned());
+    let reward: super::Trip = carvings(&flags, "");
+    assert!(reward.clues.join(" ").contains("THE BEMIDJI PIER FISHER."));
+    assert!(reward.clues.join(" ").contains("SCOPE LENS"));
+    assert!(itasca.clues.iter().chain(mille.clues.iter()).chain(reward.clues.iter()).all(|line|line.len()<=24));
 }
 
 fn granite(flags: &BTreeSet<String>, _pack: &str) -> Trip {
