@@ -612,7 +612,9 @@ impl GameDataSet {
                         &[
                             "SERA: Reed, stop! You saw what happened at the relay.",
                             "I heard ICE on the station radio. They're sending a drill north, along the rail line. They aren't repairing those pumps.",
-                            "I radioed Brainerd. Find the ranger at the lake!",
+                            "I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
+                            "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
+                            "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
                         ],
                         &[RELEASED, "EVENT_MN_SERA_RADIO_SENT"],
                         Some("MnN2NorthCloudRestore"),

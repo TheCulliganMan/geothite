@@ -421,6 +421,41 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
 }
 
 #[test]
+#[ignore = "isolated St Cloud cinematic checkpoint from revised pack"]
+fn northern_sera_points_to_wind_badge_before_brainerd_expedition() -> anyhow::Result<()> {
+    const LABEL:&str="MnN2NorthMnStCloudArrivalText";
+    let (_,r,mut c)=fixture("MnStCloud",(24,35),&["EVENT_MN_REED_STPAUL_DEFEATED"],None);
+    let maps=&r.data().maps;
+    let connects=|map:&str,dir:&str,target:&str|maps[map].attributes.connections.iter().any(|e|e.direction==dir&&e.target_map==target);
+    assert!(connects("MnStPaul","west","MnR04C00R00"));
+    assert!(connects("MnMinneapolis","north","MnR05C00R02"));
+    assert!(connects("MnStCloud","north","MnR06C00R01")&&connects("MnR06C00R01","north","MnR06C00R00")&&connects("MnR06C00R00","north","MnBrainerd"));
+    assert!(maps["MnStCloud"].events.warps.iter().any(|w|(w.x,w.y)==(8,27)
+        && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnStCloudGym")));
+    let source_text=|map:&str,label:&str|maps[map].scripts[label].as_array().unwrap().iter()
+        .flat_map(|r|r["args"].as_array().into_iter().flatten()).filter_map(|a|a.as_str())
+        .map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+    let mina=source_text("MnStPaulUnionDepot","MnNSTPMinaQuestText");
+    assert!(mina.contains("ROUTE 4 west through MINNEAPOLIS")&&mina.contains("ROUTE 5 north to ST CLOUD"));
+    let words=["needs someone with the WIND BADGE","If you haven't got it","SAVEN","southwest ST CLOUD GYM","HM FLY","ROUTE 6 north to BRAINERD"];
+    let solo=source_text("MnStCloud","MnCharacterSeraNarrowWarning");
+    for word in words {assert!(solo.contains(word),"narrow route lost required cue: {word}");}
+    // The mandatory real arrival speaks before either receipt and supplies
+    // the missing Wind Badge prerequisite without closing public roads.
+    arrival(&mut c);
+    let s=c.snapshot()?;
+    assert_eq!(s.ui.text.as_ref().map(|t|t.label.as_str()),Some(LABEL));
+    assert!(!event(&c,"EVENT_MN_REED_WORKER_RELEASED"));
+    super::winona::cinematic_read(&mut c,LABEL,&words);
+    assert!(event(&c,"EVENT_MN_REED_WORKER_RELEASED")&&event(&c,"EVENT_MN_SERA_RADIO_SENT"));
+    assert!(!c.shell.shell.session().state().badges.johto[4]);
+    assert!(!event(&c,"EVENT_MN_BRAINERD_REPORT")&&!event(&c,"EVENT_MN_N2_BRAINERD_CRISIS"));
+    arrival(&mut c);
+    assert!(!c.snapshot()?.ui.text_window_open,"no repeated required cue");
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires materialized northern character scenes from revised pack"]
 fn northern_character_replies_require_an_actual_local_visible_companion() {
     let (_, r) = load();

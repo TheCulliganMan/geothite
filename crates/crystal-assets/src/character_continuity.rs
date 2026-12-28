@@ -278,7 +278,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 &[
                     "MINA: Keep the flood date. I keep a copy of everything. SERA was on the lift that day.",
                     "She called from ST CLOUD STATION. I heard REED, then nothing.",
-                    "ROUTE 5 runs north from MINNEAPOLIS. Find SERA.",
+                    "For your first trip, take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north to ST CLOUD. Find SERA near the station.",
                 ],
             ),
             (
@@ -305,7 +305,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2NorthMnStCloudArrivalText",
                 &[
                     "SERA: REED! You saw what happened at the relay. FINN could be next.",
-                    "Give me the radio. ICE is taking a drill north. I radioed BRAINERD. Find the ranger at the lake!",
+                    "Give me the radio. ICE is taking a drill north. I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
+                    "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
+                    "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
                 ],
             ),
             (
@@ -788,7 +790,9 @@ fn add_reply(
         let solo = "MnCharacterSeraNarrowWarning";
         text(room, solo, &[
             "SERA: I heard FINN's voice on the relay. I got the radio from REED.",
-            "ICE is taking a drill north. I warned BRAINERD. Find the ranger at the lake!",
+            "ICE is taking a drill north. I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
+            "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
+            "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
         ]);
         let original = room.scripts.get_mut(caller).and_then(Value::as_array_mut)
             .context("Sera narrow body")?;
