@@ -1297,6 +1297,29 @@ mod tests {
     }
 
     #[test]
+    fn reverloon_broad_transported_echo_wings_and_white_neck_keep_native_art() {
+        let parts: Vec<_> = LOONS.parts.iter().filter(|p| p.species == "reverloon").collect();
+        assert_eq!(parts.len(), 18);
+        assert_eq!(parts.iter().map(|p| p.positions.len()).sum::<usize>(), 14720);
+        let neck = parts.iter().find(|p| p.name == "curved neck").unwrap();
+        assert!(neck.pigments.iter().filter(|w| w[0] > 0.62).count() > 100);
+        assert_eq!(parts.iter().filter(|p| p.name == "primary feather").count(), 6);
+        for owner in ["tip_left", "tip_right"] {
+            let wave = parts.iter().find(|p| p.name == "spectral wave lobe" && p.joint == owner).unwrap();
+            assert!(wave.pigments.iter().filter(|w| w[1] > 0.6).count() > 400);
+            let extent = |axis: usize| {
+                let lo = wave.positions.iter().map(|p| p[axis]).fold(f32::INFINITY, f32::min);
+                let hi = wave.positions.iter().map(|p| p[axis]).fold(f32::NEG_INFINITY, f32::max);
+                hi - lo
+            };
+            assert!(extent(1) > 50. && extent(2) > 33., "echo must be a broad curled volume");
+        }
+        let scapular: Vec<_> = parts.iter().filter(|p| p.name == "scapular feathers").collect();
+        assert_eq!(scapular.len(), 2);
+        assert!(scapular.iter().all(|p| p.pigments.iter().filter(|w| w[1] > 0.6).count() > 300));
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),

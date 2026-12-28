@@ -2002,3 +2002,30 @@ fn recallisk_seven_primary_note_faces_remain_attached_through_native_articulatio
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn reverloon_wave_lobes_follow_native_wing_and_resonator_motion() {
+    let rig = fixture("reverloon");
+    check_skin(&rig);
+    for (name, count) in [
+        ("spectral wave lobe", 2),
+        ("primary feather", 6),
+        ("scapular feathers", 2),
+        ("call resonator", 1),
+    ] {
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains(name)).count(), count);
+    }
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip, rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp, &mut pose).expect("native Reverloon echo wings");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t = frame as f32/8.;
+        rig.sample_locomotion(t, t*TAU, 1., &mut pose);
+        check_attachments(&rig, &pose, frame);
+    }
+}

@@ -79,6 +79,12 @@ for species,chick,echo in [('loobit',True,False),('yodeloon',False,False),('reve
   zz+=rr*radius*f
   stripe=clamp(1-9*abs(abs(u)-.65))*clamp((t-.42)*6)
   pale=clamp((f-.30)*3)*.65
+  if echo:
+   # Native spectral loon has readable long white neck marks on
+   # both flanks, not an all-navy neck in the rear three-quarter.
+   stripe=max(clamp(1-3.6*abs(abs(u)-.62)),.94*clamp(1-5.5*abs(abs(u)-.90)))*clamp((t-.33)*5.5)
+   pale=clamp((f+.02)*2.4)*.62
+   return(x,yy,zz),pigment(.94*stripe+.07*pale,.80*pale*(1-stripe),.95*(1-max(stripe,pale)))
   return(x,yy,zz),pigment(.84*stripe+.08*pale,.80*pale,.94*(1-max(stripe,pale)))
  mesh_part(species,'curved neck','body',32,28,neck,0)
  def head(t,a):
@@ -98,7 +104,7 @@ for species,chick,echo in [('loobit',True,False),('yodeloon',False,False),('reve
   # front lower throat; both side and rear are true rounded flesh.
   radius=((x/wid)**2+((yy-(40 if chick else 46))/(21 if chick else 25))**2)**.5
   wave=(.5+.5*math.cos(PI*radius*(7.0 if echo else 5.6)))**4
-  front=clamp((f+.12)*3)
+  front=clamp((f+(.42 if echo else .12))*3)
   if chick: return(x,yy,zz),pigment(.67*clamp((f-.64)*4)*clamp((t-.4)*3),.94,.03)
   return(x,yy,zz+2.3*r*front*wave),pigment(.92*wave*front,.92*front*(1-wave),.96*(1-front))
  mesh_part(species,'call resonator','body',32,32,throat,1)
@@ -110,13 +116,19 @@ for species,chick,echo in [('loobit',True,False),('yodeloon',False,False),('reve
    if echo:
     x=side*(11+41*t+8*math.sin(PI*t)+r*13*u)
     yy=37+49*t+r*16*u+5*r*f
-    zz=-2-23*t+r*6*f
+    zz=-2-23*t+r*9*f
    else:
     x=side*(13+12*t+r*12*f)
     yy=43-16*t+r*15*u
     zz=11-48*t+r*4*f
    patch=check(t,a)*.97
    band=clamp((t-.43)*7)*clamp((.67-t)*7)*clamp((abs(u)-.25)*3)
+   if echo:
+    # Three broad pale echo bands flow across the live wing coverts.
+    rim=clamp((abs(u)-.44)*2.6)
+    wave_mark=clamp((.15-abs(t-(.35+.13*math.sin(3*PI*u))))*6)
+    pale=max(rim*.92,wave_mark*.7,band*.8)
+    return(x,yy,zz),pigment(.75*patch+.17*pale,.94*pale*(1-patch),.95*(1-pale)*(1-patch))
    return(x,yy,zz),pigment(patch+.77*band*(1-patch),.88*band*(1-patch),.94*(1-patch)*(1-band))
   mesh_part(species,'scapular feathers',arm,32,32,wing,0)
   for i in range(3):
@@ -125,23 +137,46 @@ for species,chick,echo in [('loobit',True,False),('yodeloon',False,False),('reve
     if echo:
      x=side*(24+31*t+7*i+8*math.sin(PI*t)+r*8*u)
      yy=59+23*t-15*i+16*math.sin(PI*t)+r*7*u
-     zz=-8-21*t+3*i+r*4*f
+     zz=-8-21*t+3*i+r*7*f
     else:
      x=side*(17+9*t+2*i+r*4*f);yy=40-15*t+5*i+r*6*u;zz=6-53*t-3*i+r*4*f
     band=clamp((t-.35)*9)*clamp((.82-t)*9)
     white=clamp((.3-abs(u))*6)*clamp((t-.5)*4)
+    if echo:
+     pale=max(clamp((abs(u)-.38)*2.2),.85*band)
+     glint=.48*clamp((abs(u)-.78)*4)*clamp((.9-t)*3)
+     return(x,yy,zz),pigment(.91*glint,.96*pale*(1-glint),.95*(1-pale)*(1-glint))
     return(x,yy,zz),pigment(.93*white,.85*band*(1-white),.95*(1-white)*(1-band))
    mesh_part(species,'primary feather',tip,22,20,primary,0)
   if echo:
    # A ghost wing is two curving overlapping wave-lobes, not a
    # generic spiky angel wing. Raised roots meet the native scapula.
+   # F014's broad ghost wing is a genuinely curved wave curtain.
+   # The old x/y co-linear cross-section became a skinny upright
+   # blade at native battle oblique. Transport independent broad
+   # and depth axes along the same continuous sweeping wing root.
+   from mathutils import Vector
+   def wave_center(t):
+    return Vector((side*(25+40*t+8*math.sin(PI*t)),56+34.85*math.sin(PI*t)-5*t,-13-24*t+4*math.sin(PI*t)))
    def echo_plume(t,a):
-    u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.64
-    x=side*(25+40*t+11*math.sin(PI*t)+r*12*u)
-    yy=56+43*math.sin(PI*t)-5*t+r*13*u
-    zz=-13-24*t+r*6*f
-    border=clamp((abs(u)-.50)*2.4+.42*t)
-    return(x,yy,zz),pigment(.08*border,.96*border,.95*(1-border))
+    u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.52
+    center=wave_center(t)
+    tangent=(wave_center(min(1,t+.002))-wave_center(max(0,t-.002))).normalized()
+    depth_hint=Vector((side*.52,0,.854)).normalized()
+    broad=depth_hint.cross(tangent).normalized()
+    deep=tangent.cross(broad).normalized()
+    scallop=1+.055*(.5+.5*math.cos(5*a+7*t))**3
+    wide=(21+4*math.sin(PI*t))*(1-.40*t)
+    depth=(12.5-3.5*t)
+    p=center+r*scallop*(broad*(wide*u)+deep*(depth*f))
+    # Dark central wave mass with broad bright cyan crest and
+    # curved pale streaks; both outward faces preserve the same
+    # physical wave contour. White only on a narrow raised froth.
+    rim=clamp((abs(u)-.38)*2.6+.20*t)
+    stroke=clamp((.18-abs(u-.28*math.sin(2*PI*t)))*6)*clamp((t-.12)*6)*clamp((.92-t)*5)
+    pale=max(rim,.74*stroke,.14)
+    foam=.47*clamp((abs(u)-.77)*5)*clamp((.75-t)*3)
+    return tuple(p),pigment(.94*foam,.96*pale*(1-foam),.95*(1-pale)*(1-foam))
    mesh_part(species,'spectral wave lobe',tip,30,28,echo_plume,0)
   def tail(t,a):
    from mathutils import Vector
