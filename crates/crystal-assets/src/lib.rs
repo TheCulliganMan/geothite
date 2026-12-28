@@ -471,6 +471,7 @@ mod northstar_species;
 pub mod northstar_pike_palette;
 mod quality_creature_progression;
 mod northstar_dex_balance;
+mod regional_dex_order;
 pub mod northstar_palette_repair;
 mod local_habitat_variety;
 mod northstar_trades;
