@@ -770,15 +770,34 @@ fn detroit_shorecraft_actual_visible_four_cross_walk_and_earned_protect_tm() -> 
 #[ignore = "requires integrated external Minnesota pack; local resident dialogue only"]
 fn north_resident_landmarks_and_seasonal_fishing_hints_are_visible() -> Result<()> {
     let (root, r) = load();
-    for (map, actor, at, label, words) in [
-        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_REMINDER", (28,22), "MN_NEIGHBOR_RAPIDS_REMINDERText", &["JOTLET", "ARLO", "LOGGING MUSEUM northwest"][..]),
-        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_NAILS", (16,30), "MN_NEIGHBOR_RAPIDS_NAILSText", &["TACONIB", "MILLWRIGHT HALL", "north of the Mart", "recall a lost move"][..]),
-        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_LINES", (21,34), "MN_NEIGHBOR_RAPIDS_LINESText", &["PINGLET", "lake freezes", "small ice holes"][..]),
-        ("MnInternationalFalls", "MN_FALLS_PLOW_DRIVER", (15,15), "MN_FALLS_PLOW_DRIVERText", &["WARMING HOUSE", "south of the WEATHER STATION"][..]),
-        ("MnInternationalFalls", "MN_FALLS_THERMOMETER_KEEPER", (7,17), "MN_FALLS_THERMOMETER_KEEPERText", &["minus sign", "northeast", "WEATHER STATION beyond the Mart"][..]),
+    for (map, actor, at, hour, label, words) in [
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_REMINDER", (28,22), 12, "MN_NEIGHBOR_RAPIDS_REMINDERText", &["JOTLET", "ARLO", "LOGGING MUSEUM northwest"][..]),
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_NAILS", (16,30), 12, "MN_NEIGHBOR_RAPIDS_NAILSText", &["TACONIB", "MILLWRIGHT HALL", "north of the Mart", "recall a lost move"][..]),
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_LINES", (21,34), 22, "MN_NEIGHBOR_RAPIDS_LINESText", &["PINGLET", "lake freezes", "small ice holes"][..]),
+        ("MnInternationalFalls", "MN_FALLS_PLOW_DRIVER", (15,15), 12, "MN_FALLS_PLOW_DRIVERText", &["WARMING HOUSE", "south of the WEATHER STATION"][..]),
+        ("MnInternationalFalls", "MN_FALLS_THERMOMETER_KEEPER", (7,17), 12, "MN_FALLS_THERMOMETER_KEEPERText", &["minus sign", "northeast", "WEATHER STATION beyond the Mart"][..]),
     ] {
         assert_eq!(point(&r, map, actor)?, at);
-        let (mut c, _) = open(&root, &r, map, actor, &[])?;
+        // NAILS is scheduled MORNING|DAY; LINES is NIGHT-only. Use
+        // the production RTC change + same map-entry roster refresh as the
+        // existing neighborhood camera fixtures, not a visibility override.
+        let approaches = candidates(&r, map, actor)?;
+        assert!(!approaches.is_empty(), "real dry public tile for {map}/{actor}");
+        let mut opened = None;
+        for (stand, face) in approaches {
+            let mut local = fixture(&root, &r, map, stand);
+            local.shell.shell.update_clock_from_datetime(
+                crystal_core::systems::time::GameDate::new(2000, 1, 1), hour, 0, 0,
+            )?;
+            super::overworld_explorer::refresh_street_roster(&mut local);
+            press(&mut local, face);
+            if local.shell.shell.current_overworld_interaction_checked()?.is_some_and(|i| i.script == actor) {
+                press(&mut local, A);
+                opened = Some(local);
+                break;
+            }
+        }
+        let mut c = opened.with_context(|| format!("scheduled public facing tile for {map}/{actor} at {hour}:00"))?;
         super::winona::cinematic_read(&mut c, label, words);
         assert!(c.snapshot()?.battle.is_none());
     }
