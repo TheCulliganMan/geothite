@@ -657,7 +657,7 @@ pub(super) fn resolve_at(
     });
     r.groups(Kind::IceMass, 0x19, 16.0, 16.0, groups);
     for p in &mut r.out[before..] {
-        let voyageurs = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F");
+        let voyageurs = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
         if map.starts_with("IcePath") || voyageurs {
             p.form = Form::FrozenWall;
             // Voyageurs uses the free-standing masses as glide stops.

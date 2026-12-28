@@ -4704,7 +4704,7 @@ fn polish_world_surfaces_from_sources(
                 continue;
             }
             if (map.starts_with("IcePath")
-                || matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F"))
+                || matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F"))
                 && normal[1] > 0.999
                 && positions.iter().all(|p| p[1].abs() < 0.001)
                 && matches!(material, GroundMaterial::Stone | GroundMaterial::Ice)
