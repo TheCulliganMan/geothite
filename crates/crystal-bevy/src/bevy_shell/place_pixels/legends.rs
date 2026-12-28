@@ -88,9 +88,10 @@ impl Coverage {
         sources: &[ResolvedRenderSource<'_>],
         start: [i16; 2],
         data: &mut [u8],
+        snow: bool,
     ) {
         let origin = start.map(|s| i32::from(s) - i32::from(CLASSIC_SCROLL_HALO_TILES));
-        paint(sources, origin, [COLUMNS, ROWS], data, Some(self));
+        paint(sources, origin, [COLUMNS, ROWS], data, snow, Some(self));
     }
 
     pub(in crate::bevy_shell) fn row(&self, slot: usize, y: usize) -> u8 {
@@ -156,6 +157,7 @@ pub(in crate::bevy_shell) fn paint(
     [west, north]: [i32; 2],
     [width, height]: [usize; 2],
     data: &mut [u8],
+    snow: bool,
     mut coverage: Option<&mut Coverage>,
 ) {
     for source in sources {
@@ -179,7 +181,7 @@ pub(in crate::bevy_shell) fn paint(
         }
         for tile in base
             .iter()
-            .chain(kettle::trail_tiles(source))
+            .chain(kettle::trail_tiles(source,snow))
             .chain(landings::tiles(source))
             .chain(cinematic_panels::tiles(source))
         {

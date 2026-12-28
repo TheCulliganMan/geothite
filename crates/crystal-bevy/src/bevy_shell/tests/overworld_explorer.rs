@@ -395,6 +395,70 @@ fn layered_fen_native_winter_bank_keeps_real_shore_and_clear_weather_palette() -
     Ok(())
 }
 
+/// The native Cedar Approach drawing used to retain 4,035 clear-weather
+/// cedar/stone/tread pixels, identically in winter. This uses the same
+/// source compositor as the published Guide in four actual RTC conditions.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn cedar_approach_native_trail_respects_snow_without_freezing_waterfall() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnMaraisCedarApproach";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(25,12),"native Cedar Approach extent");
+    let old_blocks=map.blocks.clone();
+    let warps=map.events.warps.clone();
+    for x in [12,13] {
+        ensure!(warps.iter().any(|w| w.x==x&&w.y==4&&w.target_map=="MN_DEVILS_KETTLE"),"preserve native Kettle entrance lanes");
+    }
+    let collision=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    for y in 0..5 {
+        for x in 4..9 {
+            let expected=if x==6&&y>=2||x==7&&y==4 {"FLOOR"}else{"WALL"};
+            let block=old_blocks[y*25+x];
+            ensure!(collision[&format!("{block:02x}")].iter().all(|role|role==expected),"native guarded cliff/tread role");
+        }
+    }
+    let section=Section{map:name.into(),x:0,y:0,width:50,height:24};
+    let mut water_counts=[0usize;2];
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let clock=if hour==12 {"day"}else{"nite"};
+        let tint=|ink:u32| {
+            let [_,r,g,b]=ink.to_be_bytes();
+            super::super::place_pixels::pigment([r,g,b],clock)
+        };
+        let summer=[0x9cc978,0x367e57,0xb2c675,0x618153,0xffedbd,0xe1d1ad,0xc6b897].map(tint);
+        let winter=[0xdaeaf1,0x8ebdc7,0xe1eff5,0xa5c9d8,0xeaf5f9,0xd9e9f1,0xc4d9e4].map(tint);
+        let water=[0xe2fcf4,0x5caed6,0x9cddec,0xc7edf2].map(tint);
+        let count=|pal:&[[u8;3]]| (0..160).map(|y|
+            (128..288).filter(|&x|pal.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb)).count()).sum::<usize>();
+        let clear_count=count(&summer);
+        let snow_count=count(&winter);
+        let water_count=count(&water);
+        eprintln!("{period}: native Cedar summer {clear_count}, snow {snow_count}, flowing water {water_count}");
+        let i=usize::from(hour!=12);
+        if frozen {
+            ensure!(clear_count<100 && snow_count>3900,"clear cedar/tread palette remains on snowy cliff");
+            ensure!(water_count==water_counts[i],"original blue/white waterfall changed in snow");
+        } else {
+            ensure!(clear_count>3900,"clear-weather Cedar artwork changed");
+            ensure!(water_count>700,"native blue/white waterfall missing");
+            water_counts[i]=water_count;
+        }
+        if let Some(path)=env::var_os("NORTHSTAR_CEDAR_WINTER_PROOF_DIR") {
+            let path=PathBuf::from(path);
+            fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("cedar-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==old_blocks,"changed native Cedar blocks");
+    ensure!(runtime.data().maps[name].events.warps==warps,"changed native Kettle entrances");
+    Ok(())
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");

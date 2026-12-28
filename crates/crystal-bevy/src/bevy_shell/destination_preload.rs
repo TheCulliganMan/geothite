@@ -555,7 +555,7 @@ pub(super) fn source_frame(
         terrace_datum: datum,
         terrain_revision: revision,
         grid_origin: window.origin,
-        map_texture: marais_atlas::compose(&handles, &sources, window, None, images),
+        map_texture: marais_atlas::compose(&handles, &sources, window, snow, None, images),
         center: Vec2::ZERO,
         view_center: Vec2::ZERO,
         viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),

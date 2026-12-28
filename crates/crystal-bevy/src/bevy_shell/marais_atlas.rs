@@ -14,6 +14,7 @@ pub(super) fn compose(
     tiles: &[Handle<Image>],
     sources: &[ResolvedRenderSource<'_>],
     window: VisualWorldWindow,
+    snow: bool,
     existing: Option<Handle<Image>>,
     images: &mut Assets<Image>,
 ) -> Handle<Image> {
@@ -26,7 +27,7 @@ pub(super) fn compose(
     let Some(rgba) = image.data.as_deref_mut() else {
         return texture;
     };
-    place_pixels::legends::paint(sources, window.origin.to_array(), [width, height], rgba, None);
+    place_pixels::legends::paint(sources, window.origin.to_array(), [width, height], rgba, snow, None);
     for source in sources.iter().filter(|s| s.map.map_name == "MnGrandMarais") {
         for (x, y, w, h, rgb) in
             building_pixels::waterfront(source.map, source.tileset, &source.art_key.time_of_day)

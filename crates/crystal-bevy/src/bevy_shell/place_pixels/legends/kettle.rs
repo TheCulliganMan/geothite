@@ -1,7 +1,7 @@
 //! Devil's Kettle is a split river, not an illustration pasted over a room.
 //! Every painted 8px tile is authenticated against the native collision role.
 //! The two channels and the bluff follow the existing 20x18 coastal map.
-use std::sync::LazyLock;
+use std::sync::OnceLock;
 
 use super::{ResolvedRenderSource, Tile};
 use crate::bevy_shell::tileset_collision_tokens;
@@ -13,9 +13,9 @@ const CLEAR: Pixel = [0; 4];
 
 /// Bind each drawing to both live warp lanes and the walkable shape of
 /// its approach. A changed or older trail keeps its native ground.
-pub(super) fn trail_tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
-    static CEDAR: LazyLock<Vec<Tile>> = LazyLock::new(trail::cedar);
-    static KETTLE: LazyLock<Vec<Tile>> = LazyLock::new(trail::return_path);
+pub(super) fn trail_tiles(source: &ResolvedRenderSource<'_>, snow: bool) -> &'static [Tile] {
+    static CEDAR: [OnceLock<Vec<Tile>>;2] = [const { OnceLock::new() };2];
+    static KETTLE: [OnceLock<Vec<Tile>>;2] = [const { OnceLock::new() };2];
     let map = source.map;
     let warp = |x, y, target: &str| {
         map.events
@@ -38,13 +38,13 @@ pub(super) fn trail_tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] 
                     (4..9).all(|x| block(x, y, (x == 6 && y >= 2) || (x == 7 && y == 4)))
                 }) =>
         {
-            &CEDAR
+            CEDAR[usize::from(snow)].get_or_init(||trail::cedar(snow))
         }
         ("MnDevilsKettle", 20, 18)
             if [32, 33].iter().all(|&y| warp(28, y, "MN_MARAIS_CEDAR_APPROACH"))
                 && (15..18).all(|y| (11..15).all(|x| block(x, y, x == 14 && y < 17))) =>
         {
-            &KETTLE
+            KETTLE[usize::from(snow)].get_or_init(||trail::return_path(snow))
         }
         _ => &[],
     }

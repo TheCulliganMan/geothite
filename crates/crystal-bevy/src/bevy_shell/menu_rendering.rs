@@ -7293,7 +7293,7 @@ fn render_playfield(
                             &art.metatile_layout, &art.transition_tiles, data,
                         );
                     }
-                    surface.scenery.landmarks.draw(&render_sources, [start_x, start_y], data);
+                    surface.scenery.landmarks.draw(&render_sources, [start_x, start_y], data, snow);
                     if !buried.is_empty() {
                         field_pickups::paint(
                             &buried, [start_x, start_y], effective_time_of_day, data, &mut transition_tiles,
@@ -7434,6 +7434,7 @@ fn render_playfield(
                             &visual_world_tile_handles,
                             &render_sources,
                             visual_window,
+                            snow,
                             rendered
                                 .visual_world_texture
                                 .clone()
