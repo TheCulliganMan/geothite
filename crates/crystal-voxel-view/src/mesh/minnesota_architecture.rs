@@ -50,6 +50,7 @@ pub(super) fn append_landmarks(
 }
 mod prairie_lab;
 mod campus_hall;
+mod mankato_canoe;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1295,6 +1296,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if mankato_canoe::applies(owner, door, site) {
+        mankato_canoe::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if campus_hall::applies(owner, door, site) {
         campus_hall::append(mesh, grid, site, paintings, local_snow);
         return;
