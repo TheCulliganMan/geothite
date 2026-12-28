@@ -15,7 +15,6 @@ enum Relief {
     Shell,
     Seep,
     Fault,
-    Copper,
     Flint,
     Cedar,
     Granite,
@@ -26,7 +25,7 @@ enum Relief {
 // Walking coordinates at the midpoint of the south edge. Keep these away
 // from item caches, destructible walls and the live pressure mechanisms.
 fn sites(map: &str) -> &'static [(i32, i32, Relief)] {
-    use Relief::{Cedar, Copper, Fan, Fault, Flint, Geode, Granite, Organ, Seep, Shell};
+    use Relief::{Cedar, Fan, Fault, Flint, Geode, Granite, Organ, Seep, Shell};
     match map {
         "MnR01Cave1F" => &[
             (17, 4, Organ),
@@ -46,15 +45,6 @@ fn sites(map: &str) -> &'static [(i32, i32, Relief)] {
             (7, 18, Fault),
             (13, 4, Fault),
             (17, 4, Fault),
-        ],
-        "MnR10Cave1F" => &[
-            (11, 6, Copper),
-            (15, 6, Fault),
-            (17, 8, Copper),
-            (21, 8, Copper),
-            (23, 2, Fault),
-            (27, 30, Seep),
-            (9, 40, Seep),
         ],
         "MnR12Cave1F" => &[
             (7, 2, Flint),
@@ -166,7 +156,6 @@ mod tests {
             "MnDriftlessLampGallery",
             "MnR03Cave1F",
             "MnR05RockCut",
-            "MnR10Cave1F",
             "MnR12Cave1F",
             "MnR13Cave1F",
             "MnR17Cave1F",

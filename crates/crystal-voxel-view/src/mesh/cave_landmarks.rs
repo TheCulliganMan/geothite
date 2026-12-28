@@ -2,7 +2,8 @@
 //! Coordinates are the midpoint of that edge in movement squares. They
 //! follow the local geography, including the separate branches of a room.
 use bevy::math::Vec3;
-use crystal_render_api::VisualWorldFrame;
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+mod ore_native;
 
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, cave_formations, cave_reliefs, new_bark,
@@ -22,6 +23,7 @@ struct Chamber {
     light: Vec3,
     feature: Feature,
     sites: &'static [(i32, i32)],
+    ore_gallery: bool,
 }
 
 fn chamber(map: &str) -> Option<Chamber> {
@@ -149,25 +151,9 @@ fn chamber(map: &str) -> Option<Chamber> {
                 (23, 10),
             ],
         ),
-        "MnR10Cave1F" => (
-            0x6c3946,
-            0xc18573,
-            0xffbd45,
-            Calcite,
-            &[
-                (5, 20),
-                (13, 6),
-                (19, 2),
-                (27, 2),
-                (23, 8),
-                (19, 16),
-                (21, 24),
-                (25, 30),
-                (15, 32),
-                (11, 38),
-                (29, 36),
-            ],
-        ),
+        // Exact upper iron gallery inlays now come from the native cell
+        // source, not arbitrary amber crystals / wood-like column motifs.
+        "MnR10Cave1F" => (0x703446, 0xb96c56, 0x60edc1, Calcite, &[]),
         "MnR12Cave1F" => (
             0x303f67,
             0x8a9abc,
@@ -263,6 +249,7 @@ fn chamber(map: &str) -> Option<Chamber> {
         light: linear(light),
         feature,
         sites,
+        ore_gallery: map == crystal_core::northstar::ore_cave_source::ROOM,
     })
 }
 
@@ -392,7 +379,9 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
             }
             _ => continue,
         };
-        let mut pigment = base.lerp(source, if kind == 8 { 0.32 } else { 0.19 });
+        let mut pigment = base.lerp(source, if kind == 8 { 0.32 }
+            else if room.ore_gallery && matches!(kind,4|5|12) { 0.075 }
+            else { 0.19 });
         if matches!(kind, 4 | 5 | 8 | 12) {
             let contact = shade.sample(surface.positions[i]);
             let strength = if kind == 8 { 0.24 } else { 0.33 };
@@ -438,7 +427,8 @@ fn shaft_sightline(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &Gri
     }
 }
 
-pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
+pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame,
+    cells: &[&VisualTile], g: &GridGeometry) {
     let Some(room) = chamber(&frame.map_id) else {
         return;
     };
@@ -446,8 +436,12 @@ pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
         shaft_sightline(mesh, frame, g);
     }
     let unit = g.tile_height;
-    cave_reliefs::append(mesh, frame, g, room.bedrock, room.dust, room.light);
-    let mut lights = Vec::with_capacity(room.sites.len());
+    let mut lights = if room.ore_gallery {
+        ore_native::append(mesh,frame,cells,g)
+    } else {
+        cave_reliefs::append(mesh, frame, g, room.bedrock, room.dust, room.light);
+        Vec::with_capacity(room.sites.len())
+    };
     for &(x, y) in room.sites {
         let col = 2 * x - frame.grid_origin.x;
         let row = 2 * y - frame.grid_origin.y;
@@ -595,7 +589,6 @@ mod tests {
             "MnIronSump",
             "MnIronPumpGallery",
             "MnIronDrillCore",
-            "MnR10Cave1F",
             "MnR12Cave1F",
             "MnR13Cave1F",
             "MnR17Cave1F",
@@ -617,10 +610,10 @@ mod tests {
                 ..Default::default()
             };
             mesh.authored_cells[..15].fill(Some("cave:exterior-rock"));
-            finish(&mut mesh, &frame, &grid);
+            finish(&mut mesh, &frame, &[], &grid);
             assert!(mesh.solid.positions.is_empty(), "{map} partial block");
             mesh.authored_cells[15] = Some("cave:exterior-rock");
-            finish(&mut mesh, &frame, &grid);
+            finish(&mut mesh, &frame, &[], &grid);
             let detail = &mesh.solid;
             assert_eq!(detail.cutaway_ranges.len(), 1, "{map}");
             assert!(!detail.indices.is_empty(), "{map}");
