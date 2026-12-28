@@ -117,6 +117,15 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
         "mn_city_cyclist_m" | "mn_city_cyclist_f" => return Some(ATHLETE),
         "mn_trail_photographer" => return Some(WATCH),
         "mn_timekeeper" => return Some(RESEARCH),
+        "mn_cabin_ryan" | "mn_cabin_adena" => return Some(LOCAL),
+        "mn_nell_keeper" => return Some(WATCH),
+        "mn_north_bell_captain" => return Some(COMMAND),
+        "mn_north_bell_lookout" => return Some(WATCH),
+        "mn_north_bell_mate" | "mn_north_bell_cadet" => return Some(DUTY),
+        "mn_north_bell_cook" => return Some(SERVICE),
+        "mn_north_bell_deck" | "mn_north_bell_greaser" | "mn_north_bell_loader" => {
+            return Some(WORK);
+        }
         _ => {}
     }
     // Variants retain their occupation's pose without reassigning their
@@ -154,6 +163,8 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "archivist",
                 "reader",
                 "pharmacist",
+                "draftsman",
+                "typesetter",
             ],
         ) {
             return Some(RESEARCH);
@@ -174,6 +185,12 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "backcountry_guide",
                 "canoe_guide",
                 "ski_patroller",
+                "birder",
+                "naturalist",
+                "guide",
+                "keeper",
+                "riverwatch",
+                "ski_guide",
             ],
         ) {
             return Some(WATCH);
@@ -194,6 +211,21 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "orchard_keeper",
                 "porter",
                 "artisan",
+                "apprentice",
+                "farmer",
+                "gardener",
+                "grower",
+                "deckhand",
+                "mason",
+                "millwright",
+                "net_mender",
+                "orchardist",
+                "press_operator",
+                "printer",
+                "quilter",
+                "repairer",
+                "seed_saver",
+                "stitcher",
             ],
         ) {
             return Some(WORK);
@@ -208,13 +240,27 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "twin",
                 "bug_catcher",
                 "lass",
+                "balloon_kid",
+                "gift_kid",
+                "juice_kid",
+                "photo_kid",
+                "nature_kid",
+                "garden_kid",
             ],
         ) {
             return Some(CHILD);
         }
-        if family(name, &["officer", "ice_agent", "ice_operative"])
-            || (source.starts_with("mn_duty_")
-                && family(name, &["city", "patrol", "ice", "rail", "harbor", "lake"]))
+        if family(
+            name,
+            &[
+                "officer",
+                "ice_agent",
+                "ice_operative",
+                "dispatcher",
+                "shift_lead",
+            ],
+        ) || (source.starts_with("mn_duty_")
+            && family(name, &["city", "patrol", "ice", "rail", "harbor", "lake"]))
         {
             return Some(DUTY);
         }
@@ -233,6 +279,8 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "baker",
                 "snack_vendor",
                 "outfitter",
+                "night_nurse",
+                "innkeeper",
             ],
         ) {
             return Some(SERVICE);
@@ -248,23 +296,51 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "kimono_girl",
                 "painter",
                 "potter",
+                "drummer",
+                "sketcher",
+                "ribbon",
             ],
         ) {
             return Some(PERFORMANCE);
         }
-        if family(name, &["gentleman", "gramps", "granny"]) {
+        if family(
+            name,
+            &[
+                "gentleman",
+                "gramps",
+                "granny",
+                "bird_elder",
+                "garden_elder",
+                "net_elder",
+                "grandmother",
+            ],
+        ) {
             return Some(SENIOR);
         }
         if family(name, &["blackbelt", "black_belt", "swimmer"]) {
             return Some(ATHLETE);
         }
-        if family(name, &["pokefan", "pokemaniac", "mom"]) {
+        if family(
+            name,
+            &["pokefan", "pokemaniac", "mom", "lakeside", "spectator"],
+        ) {
             return Some(LOCAL);
         }
         if family(name, &["executive", "lode"]) {
             return Some(COMMAND);
         }
-        if family(name, &["fisher", "fishing_guru", "ice_angler", "sailor"]) {
+        if family(
+            name,
+            &[
+                "fisher",
+                "fishing_guru",
+                "ice_angler",
+                "sailor",
+                "angler",
+                "fly_fisher",
+                "lake_fisher",
+            ],
+        ) {
             return Some(FISHER);
         }
         if family(
@@ -283,6 +359,16 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
                 "boarder",
                 "snowmobile",
                 "beekeeper",
+                "beachcomber",
+                "canoeist",
+                "cyclist",
+                "daytripper",
+                "fairgoer",
+                "rider",
+                "spelunker",
+                "traveler",
+                "walker",
+                "winter_hiker",
             ],
         ) {
             return Some(TRAVELER);
@@ -322,6 +408,14 @@ mod tests {
             ("mn_portrait_blackbelt_t", ATHLETE),
             ("mn_resident_mom", LOCAL),
             ("mn_var_orchard_keeper", WORK),
+            ("mn_local_millwright_wardrobe_bright", WORK),
+            ("mn_local_garden_kid", CHILD),
+            ("mn_local_naturalist_wardrobe_senior", WATCH),
+            ("mn_local_fly_fisher_wardrobe_gray", FISHER),
+            ("mn_local_fairgoer_wardrobe_deep", TRAVELER),
+            ("mn_local_grandmother_wardrobe_gold", SENIOR),
+            ("mn_north_bell_loader", WORK),
+            ("mn_north_bell_captain", COMMAND),
         ] {
             assert_eq!(for_source(family_source), Some(expected), "{family_source}");
         }
@@ -330,6 +424,49 @@ mod tests {
         assert_ne!(CHILD, TRAVELER);
     }
 
+    #[test]
+    fn every_authored_base_and_extended_source_token_has_body_language() {
+        // Direct source coverage includes regular locals, extended wardrobe
+        // variants and the ship's crew. Only the player (separate custom
+        // idle) and a lookup-prefix literal may intentionally be absent.
+        let inputs = [
+            include_str!("../../../crystal-render-api/src/northstar_cast/designs.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/extended.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/bug_catcher.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/civilian_looks.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/duty.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/field_details.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/field_details/chores.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/field_details/locals.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/heads.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/outfits.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/resident_looks.rs"),
+            include_str!("../../../crystal-render-api/src/northstar_cast/route_looks.rs"),
+            include_str!("../northstar_people/wardrobes.rs"),
+        ];
+        let tokens = inputs
+            .iter()
+            .flat_map(|source| source.split('"'))
+            .filter(|token| {
+                token.starts_with("mn_")
+                    && token
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        assert!(
+            tokens.len() >= 380,
+            "unexpectedly incomplete cast inventory"
+        );
+        for token in tokens {
+            if !matches!(token, "mn_player_m" | "mn_player_f" | "mn_duty_") {
+                assert!(
+                    for_source(token).is_some(),
+                    "{token} would revert to the generic cast idle"
+                );
+            }
+        }
+    }
     #[test]
     fn named_people_and_quiet_families_have_bounded_non_synchronized_poses() {
         let sources = [
