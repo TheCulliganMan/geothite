@@ -12,6 +12,7 @@ use crate::minnesota;
 mod mankato_flowers;
 mod planting;
 mod verges;
+mod winona_flowers;
 
 type Paint = [f32; 4];
 const SCARLET: Paint = [0.98, 0.036, 0.049, 1.];
@@ -120,7 +121,7 @@ pub(super) fn animated_flower(
         };
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed {
+        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed || winona_flowers::dormant(map,pos,source) {
             planting::dormant_prairie(mesh, root, scale, angle);
         } else {
             planting::winterberry(mesh, root, scale, angle);
@@ -616,6 +617,30 @@ mod tests {
             count+=1;
         }}
         assert_eq!(count,92);
+    }
+
+    #[test]
+    fn actual_winona_17_native_beds_stay_dormant_without_winterberry() {
+        let mut count=0;
+        for [x,y] in winona_flowers::PLOTS {for (sx,sy) in [(1,1),(3,1),(0,2),(2,2)] {
+            let mut src=source_with_tile(4,sx,sy,3);src.tileset_id="johto_glacier_rail".into();
+            let pos=IVec2::new(x*2+i32::from(sx),y*2+i32::from(sy));
+            assert!(winona_flowers::dormant("MnWinona",pos,&src));
+            assert!(!winona_flowers::dormant("MnRochester",pos,&src));
+            assert!(!winona_flowers::dormant("MnWinona",pos+IVec2::new(64,0),&src));
+            let mut view=frame(1,1,vec![src]);view.map_id="MnWinona".into();view.grid_origin=pos;
+            let build=|v:&VisualWorldFrame|{let mut m=SurfaceMeshData::default();assert!(animated_flower(&mut m,v,&v.tiles[0],&GRID,3.));m};
+            view.snow_ground=Some(false);let clear=build(&view);
+            view.snow_ground=Some(true);let snow=build(&view);
+            assert!(clear.positions.len()>snow.positions.len());
+            assert!(snow.colors.iter().all(|c|c[0]<=0.71&&c[1]>=c[2]&&c[0]>=c[1]));
+            assert!(snow.positions.iter().all(|p|p[0]>0.&&p[0]<8.&&p[2]>0.&&p[2]<8.&&p[1]>=3.));
+            assert!(snow.uvs.iter().zip(&snow.positions).all(|(uv,p)|*uv==[86000.,p[1]-3.]));
+            view.tiles[0].source.tile_index=5;
+            assert!(!winona_flowers::dormant("MnWinona",pos,&view.tiles[0].source));
+            count+=1;
+        }}
+        assert_eq!(count,68);
     }
 
     #[test]
