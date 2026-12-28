@@ -1219,6 +1219,23 @@ impl GameDataSet {
                     "HALE is inside. Find out what's happening beneath the lake.",
                 ],
             );
+            // Pay off the exact earlier frightened resident, not another
+            // disposable generic witness. The pilot lands (15,11), while
+            // the genuine Center exit lands (15,9). Same authentic short
+            // path as the earlier alarm, with no blocked actor/warp cell.
+            resident_reaction(data,room,"MaraisShoreReturn","MnN2LateGaleHandoffScene","MnN2LateGaleHandoffStage",HANDOFF,
+                "MNGRANDMARAIS_NPC3",(12,11),(12,11),None,&["RIGHT"],"DOWN",&[15],&[9,11],
+                &[
+                    "STUDENT: Grandpa heard the real warning! He's back at the shore station. Thank you!",
+                    "He said the other rangers are going back too. But the Boundary Waters station hasn't called in.",
+                ],
+                &["STUDENT: I'll tell Grandpa you're going to find them. Please hurry!"],
+            )?;
+            if let Some(acted)=room.scripts.get_mut("MnN2LateMaraisShoreReturnAct").and_then(Value::as_array_mut) {
+                let emote=acted.iter_mut().find(|r|**r==c("showemote", &["EMOTE_SHOCK","MNGRANDMARAIS_NPC3","15"]))
+                    .context("the returning student really shows relief")?;
+                *emote=c("showemote", &["EMOTE_HAPPY","MNGRANDMARAIS_NPC3","15"]);
+            }
             Ok(())
         })?;
         edit(self, "MnStPaulUnionDepot", |data, room| {

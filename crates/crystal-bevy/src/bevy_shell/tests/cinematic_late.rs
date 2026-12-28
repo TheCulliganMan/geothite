@@ -309,3 +309,56 @@ fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
     assert!(!event(&c, "EVENT_MN_LEAGUE_RUN_ACTIVE"));
     Ok(())
 }
+
+#[test]
+#[ignore = "real return flight and actual clinic exit after cleared broadcast; no dungeon replay"]
+fn cinematic_gale_all_clear_reunites_real_student_before_cedar_handoff() -> Result<()> {
+    use super::northstar_ice_lair::{choice,talk};
+    use crystal_core::input::GameButton::Left;
+    const CLEAR:&str="EVENT_MN_RADIO_ICE_CLEAR";
+    const HANDOFF:&str="EVENT_MN_N2_GALE_RESCUE_HANDOFF";
+    const STUDENT:&str="MNGRANDMARAIS_NPC3";
+    let (root,r,_)=interior_life::load();
+    let map=&r.data().maps["MnGrandMarais"];
+    assert!(map.scripts.contains_key("MnN2LateMaraisShoreReturnAct"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(STUDENT)&&(o.x,o.y)==(12,11)));
+    for flight in [true,false] {
+        let mut c=if flight {interior_life::fixture(&root,&r,"MnStPaul",(7,9))}
+            else {interior_life::fixture(&root,&r,"MnGrandMaraisPokecenter",(3,6))};
+        for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
+        let state=c.shell.shell.session_mut().state_mut();
+        for flag in [DEPOT,SIGNAL,"EVENT_MN_RADIO_ICE_ALERT",CLEAR] {state.flags.set_event_flag(flag,true)?;}
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        assert!(!event(&c,HANDOFF));
+        if flight {
+            talk(&mut c,Left);page(&mut c,"MnRadioPilotText");choice(&mut c,false);finish(&mut c);
+            at(&mut c,"MnStPaul",(7,9));assert!(!event(&c,HANDOFF));
+            talk(&mut c,Left);choice(&mut c,true);
+        } else {
+            travel(&mut c,Down,"MnGrandMarais",(15,9));
+        }
+        page(&mut c,"MnN2LateMaraisShoreReturnText");
+        at(&mut c,"MnGrandMarais",(15,if flight {11}else{9}));
+        assert_witness(&c,STUDENT,(13,11))?;
+        assert!(event(&c,CLEAR));assert!(!event(&c,HANDOFF));
+        assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
+        if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+            let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+            let name=if flight {"29-gale-grandpa-flight"} else {"29-gale-grandpa-clinic"};
+            c.save(dir.join(format!("{name}.crystalsave")))?;
+            c=minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR",name)?;
+        }
+        page(&mut c,"MnN2LateGaleHandoffText");
+        assert_witness(&c,STUDENT,(13,11))?;
+        assert!(!event(&c,HANDOFF));
+        super::winona::cinematic_read(&mut c,"MnN2LateGaleHandoffText",&["false alarm","Boundary Waters","CEDAR TACKLE","HALE","EAST"]);
+        assert_witness(&c,STUDENT,(12,11))?;
+        assert!(event(&c,HANDOFF));assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
+        assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
+        c=super::winona::continued(c,&root,&r,"gale-student-home");
+        assert_witness(&c,STUDENT,(12,11))?;
+        assert!(event(&c,HANDOFF));
+        assert!(!c.snapshot()?.ui.text_window_open);
+    }
+    Ok(())
+}
