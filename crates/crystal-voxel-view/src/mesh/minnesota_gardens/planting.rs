@@ -183,3 +183,36 @@ pub(super) fn winterberry(mesh: &mut SurfaceMeshData, root: Vec3, scale: Vec3, t
         plant.fruit(top * 0.87 - axis * 0.062, 0.079);
     }
 }
+
+// The authentic prairie flower stamp in snow is a resting perennial cast
+// through pale snow, not an unrelated evergreen bush or bright red berry.
+// Reuse the source root and sway identity, but model short dry leaves and
+// seed cases above the snow rather than inventing new fruit.
+pub(super) fn dormant_prairie(mesh: &mut SurfaceMeshData, root: Vec3, scale: Vec3, turn: f32) {
+    const STRAW: Paint = [0.47, 0.39, 0.28, 1.];
+    const PALE: Paint = [0.71, 0.65, 0.51, 1.];
+    const HUSK: Paint = [0.29, 0.25, 0.19, 1.];
+    let mut p = Plant { mesh, root, scale };
+    for i in 0..5 {
+        let axis = radial(turn + TAU * i as f32 / 5.);
+        let reach = 0.23 + 0.03 * (i % 3) as f32;
+        let tip = axis * reach + Vec3::Y * (0.14 + 0.04 * (i % 2) as f32);
+        let mid = tip * 0.55 + Vec3::Y * 0.08;
+        let across = Vec3::Y.cross(axis) * 0.065;
+        p.face(
+            [Vec3::ZERO, mid - across, tip, mid + across],
+            [HUSK, STRAW, PALE, STRAW],
+        );
+    }
+    for i in 0..3 {
+        let axis = radial(turn + TAU * i as f32 / 3.);
+        let top = axis * 0.12 + Vec3::Y * [0.22, 0.30, 0.19][i];
+        p.stem(top, axis, STRAW);
+        let across = Vec3::Y.cross(axis) * 0.041;
+        let edge = axis * 0.06 + Vec3::Y * 0.06;
+        p.face(
+            [top - edge, top - across, top + edge, top + across],
+            [HUSK, STRAW, PALE, STRAW],
+        );
+    }
+}
