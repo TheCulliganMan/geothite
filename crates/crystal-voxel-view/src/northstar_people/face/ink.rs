@@ -37,6 +37,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     let sharp = e.gaze == Gaze::Sharp;
     let y = f.eye + 0.013 + 0.003 * s;
     let lid = Lid::new(sharp, e.tilt, y, s);
+    let lid = if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
+        lid.field_ice()
+    } else { lid };
     let x = |t: f32| lid.x(e.spacing, s, t);
     let top = |t: f32| lid.top(t);
     let low = |t: f32| lid.low(t);
