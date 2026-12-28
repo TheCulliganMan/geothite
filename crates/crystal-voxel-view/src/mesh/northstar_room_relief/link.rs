@@ -396,8 +396,6 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
-#[path="time_archive.rs"]
-mod time_archive;
     #[test]
     fn lobby_fittings_are_distinct_volumes_inside_original_blocked_groups() {
         let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();
