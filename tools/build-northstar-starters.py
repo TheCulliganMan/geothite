@@ -91,13 +91,18 @@ def birch_tail(t,a):
  y=12+63*t;xc=31+17*t-2*math.sin(PI*t)
  x=xc+23.5*s*u;z=-36+10.5*s*f
  # Same physical panel on both sides, near edge becomes bark rim.
- panel=max(0,min(1,(abs(f)-.26)*2.15))*min(1,8*s)
- mark=0.
- for height,skew,length in [(.33,.08,.52),(.50,-.05,.62),(.68,.05,.46)]:
-  if abs(u)<length:
-   mark=max(mark,max(0,1-26*abs(t-height-skew*u)))
- # Ink markings are material coverage, not a stack of fake cuboids.
- return (x,y,z),pigment(.95*panel*(1-mark),0,.94*(1-panel))
+ panel=max(0,min(1,(abs(f)-.40)*2.22))*min(1,8*s)
+ mark=0.;groove=0.
+ for index,(height,skew,length) in enumerate([(.33,.08,.52),(.50,-.05,.62),(.68,.05,.46)]):
+  # Broader, crisp ink lenticel with a short feathered lateral end.
+  end=max(0,min(1,(length-abs(u))*15))
+  ink=max(0,min(1,(.032-abs(t-height-skew*u))*80))*end
+  mark=max(mark,ink)
+  if index!=1:groove=max(groove,ink)
+ # Two physical recessed outer lenticel grooves; the middle mark
+ # retains the original maximum tail envelope. Same bark on both sides.
+ z-=math.copysign(.82*groove*abs(f)**2,f)
+ return (x,y,z),pigment(.97*panel*(1-mark),0,.94*(1-panel))
 mesh_part('birchit','birch paddle','brush',36,32,birch_tail,1)
 def beaver(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.55
@@ -110,8 +115,10 @@ mesh_part('birchit','rounded kit torso','body',22,28,beaver,1)
 for i in [-1,0,1]:
  def tuft(t,a,i=i):
   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.66
-  x=i*6+t*(7 if i>=0 else -3)+9*r*u
-  y=78+20*t+5*r;z=29-24*t+9*r*f
+  # Three separated swept bark-white forelock points rather than
+  # overlapping broad helmet lobes. Same highest original tuft.
+  x=i*6+t*(9 if i>=0 else -6)+7.4*r*u
+  y=78+20*t+5*r;z=29-24*t+7.4*r*f
   return(x,y,z),pigment(.95,.05,0)
  mesh_part('birchit','forehead blaze','head',14,20,tuft,0)
 
