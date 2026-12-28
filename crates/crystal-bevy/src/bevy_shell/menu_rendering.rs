@@ -7319,6 +7319,7 @@ fn render_playfield(
                 rendered.building_pixels.finish_overhead(data, &mut transition_tiles);
                 if let Some((art, _)) = source_art_by_map.get(map.map_name.as_str()) {
                     minnesota_field_ink::voyageurs_causeway::paint(map,tileset,[start_x,start_y],effective_time_of_day,snow,&art.metatile_layout,data);
+                    minnesota_field_ink::stcloud_causeway::paint(map,tileset,[start_x,start_y],effective_time_of_day,snow,&art.metatile_layout,data);
                 }
             }
             base

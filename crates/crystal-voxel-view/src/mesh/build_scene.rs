@@ -837,6 +837,7 @@ fn build_terrain_mesh_internal_with_background(
     let mut claimed_by_tree = live_claimed;
     if authored_enabled {
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
+        stcloud_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
     }
     ice_shacks::append(&mut mesh,&geometry,&winter_shacks,&mut claimed_by_tree);
     northstar_room_relief::append(&mut mesh, &geometry, &northstar_room_plots, &mut claimed_by_tree);
