@@ -126,6 +126,9 @@ impl Sprite {
     }
 
     pub(super) fn factory(&mut self, y: i32) {
+        if self.industrial_elevation(y) {
+            return;
+        }
         let n = (self.w / 34).max(2);
         for i in 0..n {
             let left = i * self.w / n;

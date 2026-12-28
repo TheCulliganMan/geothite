@@ -15,6 +15,7 @@ mod fair_gate;
 mod fronts;
 mod gardens;
 mod homes;
+mod industrial_sites;
 mod landmarks;
 mod league;
 mod light;
