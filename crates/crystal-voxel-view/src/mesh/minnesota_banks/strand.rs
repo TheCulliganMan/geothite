@@ -6,6 +6,8 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::margins;
+#[path = "leech_rod_source.rs"]
+mod leech_rod_source;
 #[path = "mankato_pond_source.rs"]
 mod mankato_pond_source;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
@@ -250,6 +252,74 @@ fn mankato_pond_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow
             (h * 0.24).min(0.11),
             seed,
             [color, color * 1.17],
+        );
+    }
+}
+/// The actual Leech Lake sand/grass shore in the native rod frame is a thin
+/// reedy littoral edge, not granite cliffs. Existing terrain retains its
+/// full height and water datum; dress only its already admitted decorative
+/// shoulder with wet sediment and quiet low glacial gravel.
+fn leech_rod_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: bool) {
+    let seed = meadow_noise(cell.x as f32 * 1.71, cell.y as f32 * 1.23) + 0.5;
+    let h = (edge.lip + edge.rise * 0.5).max(0.01);
+    let left = (-0.48f32).max(edge.span[0]);
+    let right = 0.48f32.min(edge.span[1]);
+    let width = 0.12 + 0.045 * seed;
+    let knot = [
+        [-0.035, h * 0.94],
+        [width * 0.23, h * 0.61],
+        [width * 0.60, h * 0.31],
+        [width, 0.035],
+        [width + 0.028, 0.004],
+    ];
+    let inks = if snow {
+        [
+            [0.73, 0.81, 0.86, 1.],
+            [0.54, 0.62, 0.65, 1.],
+            [0.37, 0.45, 0.48, 1.],
+            [0.17, 0.25, 0.28, 1.],
+        ]
+    } else {
+        [
+            [0.38, 0.33, 0.22, 1.],
+            [0.28, 0.25, 0.19, 1.],
+            [0.20, 0.20, 0.17, 1.],
+            [0.13, 0.16, 0.14, 1.],
+        ]
+    };
+    for i in 0..4 {
+        let [a, y] = knot[i];
+        let [b, z] = knot[i + 1];
+        let mut pts = [
+            edge.point(left, a, y),
+            edge.point(right, a, y),
+            edge.point(right, b, z),
+            edge.point(left, b, z),
+        ];
+        let mut normal = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalize_or_zero();
+        if normal.y < 0. {
+            pts.reverse();
+            normal = -normal;
+        }
+        let mut ink = inks[i];
+        for c in &mut ink[..3] {
+            *c *= 0.93 + 0.13 * seed;
+        }
+        super::super::append_solid_quad(mesh, pts.map(|p| p.to_array()), normal.to_array(), ink);
+    }
+    if seed > 0.45 {
+        let gray = if snow {
+            Vec3::new(0.45, 0.53, 0.56)
+        } else {
+            Vec3::new(0.22, 0.23, 0.20)
+        };
+        edge.stone(
+            mesh,
+            [(seed - 0.5) * 0.51, 0.115],
+            [0.08 + 0.035 * seed, 0.055],
+            (h * 0.2).min(0.10),
+            seed,
+            [gray, gray * 1.2],
         );
     }
 }
@@ -526,6 +596,30 @@ pub(in crate::mesh) fn finish(
                     continue;
                 }
             }
+            if map == "MnLeechLake" && frame.scenery_map_at(cells[i].column, cells[i].row) == map {
+                let wet = cells[i];
+                let wp = frame.scenery_grid_origin_at(wet.column, wet.row)
+                    + IVec2::new(wet.column as i32, wet.row as i32);
+                let a = &wet.source;
+                let b = &dry.source;
+                if [a.subtile_column, a.subtile_row] == wp.to_array().map(|v| v.rem_euclid(4) as u8)
+                    && [b.subtile_column, b.subtile_row]
+                        == cell.to_array().map(|v| v.rem_euclid(4) as u8)
+                    && leech_rod_source::edge(
+                        wp.to_array(),
+                        &a.tileset_id,
+                        [a.metatile_id, a.tile_index],
+                        cell.to_array(),
+                        &b.tileset_id,
+                        [b.metatile_id, b.tile_index],
+                    )
+                {
+                    let winter =
+                        minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                    leech_rod_dress(&mut mesh.solid, &edge, cell, winter);
+                    continue;
+                }
+            }
             dress(
                 &mut mesh.solid,
                 &edge,
@@ -562,6 +656,40 @@ mod mankato_pond_tests {
                     && p[1] < 0.32
                     && p[2] >= -0.017
                     && p[2] <= 0.30));
+            }
+        }
+    }
+    #[test]
+    fn native_leech_sediment_is_bounded_by_existing_crest_and_shore_contact() {
+        for (lip, rise) in [(0.0625, 0.0), (0.23, 0.46), (0.31, 1.0)] {
+            let edge = Edge {
+                origin: Vec3::ZERO,
+                along: Vec3::X,
+                out: Vec3::Z,
+                up: Vec3::Y,
+                lip,
+                rise,
+                span: [-0.495, 0.495],
+            };
+            let crest = lip + rise * 0.5;
+            for y in 44..56 {
+                let build = |snow| {
+                    let mut m = SurfaceMeshData::default();
+                    leech_rod_dress(&mut m, &edge, IVec2::new(64, y), snow);
+                    m
+                };
+                let clear = build(false);
+                let snow = build(true);
+                assert_eq!(clear.positions, snow.positions);
+                assert_ne!(clear.colors, snow.colors);
+                assert!(clear.positions.iter().all(|p| p[0].abs() <= 0.495
+                    && p[2] >= -0.036
+                    && p[2] <= 0.25
+                    && p[1] <= crest + 0.001));
+                assert!(
+                    clear.positions.len() <= 72,
+                    "bounded decorative gravel, not riprap"
+                );
             }
         }
     }
