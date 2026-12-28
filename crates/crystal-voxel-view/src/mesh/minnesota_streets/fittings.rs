@@ -19,11 +19,11 @@ const CREAM: Paint = [1.0, 0.912, 0.692];
 const VERMILION: Paint = [0.97, 0.115, 0.041];
 const CEDAR: Paint = [0.52, 0.21, 0.065];
 
-pub(super) fn place(surface: &mut SurfaceMeshData, fixture: Fixture, origin: Vec3, scale: Vec3) {
+pub(super) fn place(surface: &mut SurfaceMeshData, fixture: Fixture, origin: Vec3, scale: Vec3,snow:bool) {
     let mut model = Model {
         surface,
         origin,
-        scale,
+        scale,snow,
     };
     match fixture {
         Fixture::Lanterns => model.lanterns(),
@@ -40,6 +40,7 @@ struct Model<'a> {
     surface: &'a mut SurfaceMeshData,
     origin: Vec3,
     scale: Vec3,
+    snow: bool,
 }
 
 impl Model<'_> {
@@ -110,15 +111,13 @@ impl Model<'_> {
         for i in 0..4 {
             let a = corners[i];
             let b = corners[(i + 1) % 4];
-            self.face(
-                [
-                    edge + a * 0.32,
-                    peak + a * 0.066,
-                    peak + b * 0.066,
-                    edge + b * 0.32,
-                ],
-                PATINA,
-            );
+            let roof=[edge+a*0.32,peak+a*0.066,peak+b*0.066,edge+b*0.32];
+            self.face(roof,PATINA);
+            if self.snow {
+                // Powder on the existing copper roof only: preserve the
+                // glass, frame, light emitter and exposed brass finial.
+                self.face(roof.map(|p|p+Vec3::Y*0.019),[0.88,0.94,0.98]);
+            }
         }
         self.block([x, y + 1.05, 0.], [0.144, 0.14, 0.144], BRASS);
     }
@@ -282,15 +281,11 @@ impl Model<'_> {
         // Rolled top and a raised red pickup flag on the right cheek.
         let arch = |i, z| (radial(i, 16) * 0.52 + Vec2::Y * 2.79).extend(z);
         for i in 0..8 {
-            self.face(
-                [
-                    arch(i, 0.52),
-                    arch(i, -0.52),
-                    arch(i + 1, -0.52),
-                    arch(i + 1, 0.52),
-                ],
-                ENAMEL,
-            );
+            self.face([arch(i,0.52),arch(i,-0.52),arch(i+1,-0.52),arch(i+1,0.52)],ENAMEL);
+            if self.snow&&(2..6).contains(&i) {
+                // Rolled blue enamel roof, snow only on its upper arcs.
+                self.face([arch(i,0.5),arch(i,-0.5),arch(i+1,-0.5),arch(i+1,0.5)].map(|p|p+Vec3::Y*0.023),[0.89,0.95,0.99]);
+            }
         }
         for side in [-1., 1.] {
             let cap = std::array::from_fn::<_, 9, _>(|i| {
@@ -318,6 +313,15 @@ impl Model<'_> {
         self.block([0., 1.01, 0.], [1.78, 0.49, 0.75], CEDAR);
         self.block([0., 1.24, 0.], [1.87, 0.11, 0.84], BRASS);
         self.block([0., 1.29, 0.], [1.66, 0.065, 0.69], [0.108, 0.047, 0.019]);
+        if self.snow {
+            self.block([0.,1.337,0.],[1.63,0.03,0.66],[0.94,0.97,0.99]);
+            for (x,z) in [(-0.58,0.09),(0.,-0.07),(0.58,0.09)] {
+                for (dx,h) in [(-0.07,0.18),(0.,0.28),(0.07,0.21)] {
+                    self.block([x+dx,1.35+h*0.5,z],[0.028,h,0.028],[0.43,0.29,0.16]);
+                }
+            }
+            return;
+        }
         for (x, z, angle, color) in [
             (-0.58, 0.09, 0.5, [0.93, 0.026, 0.128, 1.]),
             (0., -0.07, 1.4, [1., 0.94, 0.78, 1.]),

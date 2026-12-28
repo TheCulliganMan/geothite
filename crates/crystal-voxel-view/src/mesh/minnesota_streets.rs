@@ -193,7 +193,8 @@ pub(super) fn append(
         let origin = Vec3::new(east, base, north + grid.tile_height * 0.67);
         let scale = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height);
         let first = mesh.solid.positions.len();
-        fittings::place(&mut mesh.solid, detail, origin, scale);
+        let snow=crate::minnesota::frame_snow_cover(frame,map,[local.x as f32,local.y as f32])>=0.5;
+        fittings::place(&mut mesh.solid,detail,origin,scale,snow);
         let range = first..mesh.solid.positions.len();
         mesh.solid.cutaway_ranges.push(range.clone());
         mesh.depth_coverage_solid_ranges.push(range);
@@ -293,6 +294,25 @@ mod tests {
         }
     }
 
+    #[test]
+    fn authentic_waterfront_lantern_planter_and_mailbox_collect_snow_without_moving_notice(){
+        // Actual native source receipts: Duluth (60,50) and Grand Marais
+        // (10,10) = complete $45 sign, Duluth (66,53) and Brainerd
+        // (8,27) = complete $49 fence, Winona (12,10) = complete $45.
+        for (map,x,y,block) in [("MnDuluth",60,50,0x45),("MnGrandMarais",10,10,0x45),
+            ("MnDuluth",66,53,0x49),("MnBrainerd",8,27,0x49),("MnWinona",12,10,0x45)] {
+            let (mut clear_frame,mut clear)=site(map,x,y,block);clear_frame.snow_ground=Some(false);
+            let cells=clear_frame.tiles.iter().collect::<Vec<_>>();append(&mut clear,&clear_frame,&cells,&GRID);
+            let (mut snow_frame,mut snow)=site(map,x,y,block);snow_frame.snow_ground=Some(true);
+            let cells=snow_frame.tiles.iter().collect::<Vec<_>>();append(&mut snow,&snow_frame,&cells,&GRID);
+            assert_eq!(clear.authored_cells,snow.authored_cells);assert_eq!(clear.footing_heights,snow.footing_heights);
+            assert_eq!(clear.textured,snow.textured);
+            assert_ne!(clear.solid,snow.solid,"{map} {x},{y}");
+            assert_eq!(city_lights::collect(&clear.solid).len(),city_lights::collect(&snow.solid).len());
+            assert!(snow.solid.positions.iter().all(|p|p[0]>0.&&p[0]<16.&&p[1]>=17.&&p[2]>0.&&p[2]<8.*1.38));
+            assert_eq!(snow.solid.cutaway_ranges,[0..snow.solid.positions.len()]);
+        }
+    }
     #[test]
     fn connected_board_uses_local_address_and_rejects_incomplete_ownership() {
         let (mut view, mut mesh) = site("MnRoute", 14, 16, 0x45);
