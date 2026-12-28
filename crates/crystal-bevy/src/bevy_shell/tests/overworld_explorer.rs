@@ -2764,3 +2764,28 @@ fn native_mixed_ledge_and_stair_rock_matches_winter_cliff_without_changing_tread
         ensure!(runtime.data().maps[name].blocks==original,"native ledge altered movement geometry {name}");
     }Ok(())
 }
+
+/// Duluth's terraced streets retain the original physical cliff corners
+/// and native stair steps, but no longer switch to summer ochre at a join.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_native_terrace_corners_and_stair_abutments_match_surrounding_winter_stone() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnDuluth";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Duluth terrace source")?;
+    let blocks=[0x6a,0x6b,0x8d,0x8e,0x8f,0x90];ensure!(map.attributes.tileset_name=="mn_duluth_expanded" && ts.palette_map[0xa4]==13 && ts.palette_map[0xa5]==8 && ts.palette_map[0xa6]==8,"actual separate stair/rock source palette");
+    let mut stone=Vec::new();let mut treads=Vec::new();for y in 0..h*4 {for x in 0..w*4 {let b=original[y/4*w+x/4];if !blocks.contains(&b){continue;}
+        let g=layout[b as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2].as_str();let p=(x as u32*8,y as u32*8);
+        if matches!(g,0x2b..=0x2d|0x3b|0x3d|0xa4|0xa7|0xa8)&&matches!(role,"WALL"|"UP_WALL"){stone.push((p.0,p.1,g));}
+        if matches!(g,0xa5|0xa6)&&role=="FLOOR"{treads.push(p);}
+    }}
+    ensure!(stone.len()>=130&&treads.len()>30,"actual native Duluth terrace/stairs");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
+        let old=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};let cap=[[232,246,252],[205,222,230],[137,157,170],[82,104,125]].map(tint);let face=[[197,205,204],[166,168,165],[126,133,137],[73,91,108]].map(tint);let mut corners=0;let mut abutments=0;
+        for &(x,y,g) in &stone {let pal=if matches!(g,0x2b..=0x2d){cap}else{face};let mut indices=Vec::new();for i in 0..64 {let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(k)=old.iter().position(|c|p[..3]==*c){indices.push(k);}else{break;}}
+            if indices.len()!=64 {continue;}if (0..64).all(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==pal[indices[i as usize]]) {if matches!(g,0xa4|0xa7|0xa8){abutments+=1;}else{corners+=1;}}}
+        ensure!(corners>75&&abutments>30,"actual native corner/stair summer stone remains hour={hour}, corners={corners}, abutments={abutments}");
+        ensure!(treads.iter().all(|&(x,y)|!(0..64).all(|i|cap.iter().chain(face.iter()).any(|c|frozen.get_pixel(x+i%8,y+i/8).0[..3]==*c))),"winter granite replaced actual stair tread");
+        if let Some(dir)=env::var_os("NORTHSTAR_DULUTH_TERRACE_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native terrace/stairs collision changed");Ok(())
+}
