@@ -1394,9 +1394,9 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if has(TITLE) {
         [
             "YOU WON THE TITLE!",
-            "TALK TO CASEY BESIDE",
-            "GREYTAG IN ELY. WHO IS",
-            "YOUR FIRST LAP FOR?",
+            "ELY TOWN SQUARE: CASEY",
+            "BESIDE GREYTAG. CHOOSE",
+            "WHO GETS YOUR FIRST LAP.",
         ]
     } else if has(RESTORED) || has("EVENT_MN_CASEY_HORN") {
         [
@@ -1412,10 +1412,10 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if has("EVENT_MN_GYM_7_DEFEATED") {
         if has("EVENT_MN_GRAND_MARAIS_SIGNAL") {
             [
-                "THE LIGHT IS ON! LISTEN",
-                "FOR A WHISTLE BY THE",
-                "HARBOR IN GRAND MARAIS.",
-                "WHO'S CALLING BACK?",
+                "THE LIGHT IS ON! FIND",
+                "CASEY AT GRAND MARAIS",
+                "HARBOR. TALK, SAY YES",
+                "TO ANSWER THE WHISTLE.",
             ]
         } else {
             [
@@ -1434,10 +1434,10 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if has("EVENT_MN_GYM_4_DEFEATED") {
         [
-            "A RUNNER IS DOWN AT THE",
-            "BRAINERD FISHING PIER.",
-            "LOOK FOR THE DOCK LINE",
-            "NEAR THE RANGER.",
+            "FIND CASEY AT BRAINERD",
+            "FISHING PIER, NEAR",
+            "THE RANGER. ASK ABOUT",
+            "THE DOCK LINE.",
         ]
     } else if has("EVENT_MN_CASEY_HILL") {
         [
@@ -1448,10 +1448,10 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else {
         [
-            "BEFORE BADGE FOUR, LOOK",
-            "FOR A PAIR OF RUNNERS",
-            "ON THE HILL BY THE",
-            "COACH IN MANKATO.",
+            "BEFORE BADGE FOUR, FIND",
+            "CASEY ON MANKATO HILL",
+            "BY COACH AND GREYTAG.",
+            "SAY YES TO TIME GREYTAG.",
         ]
     };
     Trip {
@@ -1472,6 +1472,30 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         },
         flag: Some("EVENT_MN_ELY_CHEER"),
         clues,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn casey_optional_notes_match_actual_temporal_visits_and_consent() {
+    let mut flags = BTreeSet::new();
+    let page: super::Trip = casey(&flags, "");
+    assert!(page.clues.join(" ").contains("CASEY ON MANKATO HILL"));
+    assert!(page.clues.join(" ").contains("SAY YES TO TIME GREYTAG."));
+    for (receipt, clue) in [
+        ("EVENT_MN_GYM_4_DEFEATED", "FIND CASEY AT BRAINERD FISHING PIER"),
+        ("EVENT_MN_CASEY_PIER", "AFTER BADGE SEVEN"),
+        ("EVENT_MN_GYM_7_DEFEATED", "LIGHT IS OUT"),
+        ("EVENT_MN_GRAND_MARAIS_SIGNAL", "HARBOR. TALK, SAY YES TO ANSWER THE WHISTLE."),
+        ("EVENT_MN_CASEY_HORN", "THE LEAGUE IN ELY."),
+        ("EVENT_MN_LEAGUE_CHAMPION", "ELY TOWN SQUARE: CASEY BESIDE GREYTAG"),
+        ("EVENT_MN_ELY_CHEER", "ELY CHEERED FOR YOU!"),
+    ] {
+        flags.insert(receipt.to_owned());
+        let page: super::Trip = casey(&flags, "");
+        assert!(page.clues.join(" ").contains(clue), "{:?}", page.clues);
+        assert!(page.clues.iter().all(|line|line.len()<=24));
+        assert!(!page.clues.join(" ").contains("LEAVE SLACK"));
     }
 }
 
