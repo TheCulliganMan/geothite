@@ -506,6 +506,73 @@ fn route16_native_timber_bridges_keep_water_and_seasonal_boards() -> Result<()> 
     Ok(())
 }
 
+/// The original native field overlay restamped narrow vertical lines even in
+/// winter. The full rendered Guide must now show coherent drift art on the
+/// same exact floor blocks, without changing summer or field geometry.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route16_native_winter_stubble_has_buried_rows_and_unchanged_clear_fields() -> Result<()> {
+    let (root, runtime) = badge_trails::load();
+    let (green, snow) = preview_dates()?;
+    let roles = &runtime.data().tilesets["mn_prairie_headwaters"].collision;
+    ensure!(roles["83"].iter().map(String::as_str).eq(["FLOOR";4]), "stubble cannot be encounter grass");
+    let mut dark_straw = [0usize;2];
+    for (name, width) in [("MnR16C00R00",64),("MnR16C01R00",32)] {
+        let map = &runtime.data().maps[name];
+        let blocks = map.blocks.clone();
+        let w = usize::from(map.attributes.width);
+        ensure!(w*2 == width as usize && map.attributes.height == 24, "native field extent");
+        let field: Vec<_> = blocks.iter().enumerate().filter_map(|(i,&id)| {
+            (id == 0x83).then_some(((i%w) as u32*32,(i/w) as u32*32))
+        }).collect();
+        ensure!(field.len() >= 12, "native field mask unexpectedly absent in {name}");
+        let section = Section { map:name.into(), x:0,y:0,width,height:48 };
+        let total = field.len()*32*32;
+        for (label,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+            ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors = actors::Layer::new(section.width, section.height);
+            let pixels = section.render(&root,&runtime,date,hour,&mut actors)?;
+            let palette = minnesota_field_ink::red_river_winter_palette(if hour==12 {"day"} else {"nite"})
+                .context("authenticated winter field palette")?;
+            // Real existing 674 native clear field median pigments, not a
+            // new fallback color. Retain that exact legacy floor treatment.
+            let clear: [u8;3] = if hour==12 {[232,195,126]} else {[109,107,109]};
+            let mut counts = [0usize;4];
+            let mut summer = 0usize;
+            for &(left,top) in &field {
+                for y in top..top+32 {
+                    for x in left..left+32 {
+                        let color = &pixels.get_pixel(x,y).0[..3];
+                        for (i,ink) in palette.iter().enumerate() {
+                            counts[i] += usize::from(color==ink.as_slice());
+                        }
+                        summer += usize::from(color==clear.as_slice());
+                    }
+                }
+            }
+            eprintln!("{name} {label}: {} field blocks, winter ink={counts:?}, original clear ink={summer}",field.len());
+            if frozen {
+                ensure!(counts[0] > total/3 && counts[1] > total/100,
+                    "actual final terrain did not retain the new winter drift palette");
+                ensure!(counts[1] < total/2 && counts[3] < total/40,
+                    "snow must dominate, not an exposed stubble grid");
+                dark_straw[usize::from(hour!=12)] += counts[3];
+            } else {
+                ensure!(summer > total/5, "original clear field treatment changed");
+                ensure!(counts[1]+counts[2]+counts[3] < total/100,
+                    "winter-only pattern leaked into clear fields");
+            }
+            if let Some(path) = env::var_os("NORTHSTAR_R16_WINTER_FIELD_PROOF_DIR") {
+                let path=PathBuf::from(path);
+                fs::create_dir_all(&path)?;
+                write_png(&path.join(format!("{name}-{label}.png")),pixels)?;
+            }
+        }
+        ensure!(runtime.data().maps[name].blocks==blocks, "original field geometry changed");
+    }
+    ensure!(dark_straw.iter().all(|&n|n>0), "sparse exposed straw must be visible day and night");
+    Ok(())
+}
 /// The native Cedar Approach drawing used to retain 4,035 clear-weather
 /// cedar/stone/tread pixels, identically in winter. This uses the same
 /// source compositor as the published Guide in four actual RTC conditions.

@@ -2,12 +2,16 @@
 //! not new terrain: existing metatile recipes, event sites, priority rows and
 //! collision stay authoritative. All textures are original 2bpp drawings.
 mod park;
+mod red_river_winter;
 
 use super::landscape::{self, Light};
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
 use crate::bevy_shell::tileset_collision_tokens;
 
 type Color = [u8; 3];
+pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
+    Some(Light::for_time(time)?.illuminate(red_river_winter::WINTER_FIELD))
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Other,
@@ -706,6 +710,12 @@ impl<'a> Art<'a> {
             self.kind_at(x, y + 1),
             self.kind_at(x - 1, y),
         ];
+        // Only the reviewed Red River FLOOR stubble recipe reaches here.
+        // Keep clear-weather farms and all other geography on native art.
+        if self.region == Region::RedRiver && self.snow && k == Kind::Stubble {
+            red_river_winter::paint(t, x + self.chart[0], y + self.chart[1], adjacent, self.light);
+            return;
+        }
         let palette = if self.snow {
             if soil {
                 [
@@ -1278,6 +1288,9 @@ mod tests {
         let mut flower = tile();
         flower.priority_from_row = Some(3);
         assert!(!art.draw([3, 1], 2, 5, false, &mut flower));
+        let mut clear_field = tile();
+        assert!(art.draw([1, 4], 0x83, 0x35, false, &mut clear_field));
+        assert_eq!(clear_field.palette[3], art.base_lawn); // original clear headland
         art.snow = true;
         art.base_lawn = [236, 247, 254];
         let mut snow = tile();
@@ -1286,7 +1299,8 @@ mod tests {
         assert_ne!(ground.palette, snow.palette);
         let mut field = tile();
         assert!(art.draw([1, 4], 0x83, 0x35, false, &mut field));
-        assert_eq!(field.palette[3], art.base_lawn); // exact stubble/lawn edge
+        assert_eq!(field.palette[0], art.base_lawn); // clean snowy headland
+        assert_eq!(field.palette, red_river_winter::WINTER_FIELD);
     }
 
     #[test]

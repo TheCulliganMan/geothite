@@ -34,6 +34,12 @@ mod wildlife;
 mod winter;
 mod winter_streets;
 mod world_art_south;
+
+// The final source-space place painter must not restamp a legacy furrow
+// on the already-authenticated winter Red River floor treatment.
+pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
+    world_art_south::red_river_winter_palette(time)
+}
 mod dynamic_ice;
 
 use std::borrow::Cow;

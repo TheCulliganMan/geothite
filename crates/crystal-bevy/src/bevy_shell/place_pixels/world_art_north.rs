@@ -148,6 +148,15 @@ pub(super) fn paint(
             if tile.priority_from_row.is_some() || tile.palette == [[0; 3]; 4] {
                 continue;
             }
+            // The native south painter has authenticated the complete winter
+            // stubble metatile and its floor role. Do not overwrite that exact
+            // four-ink result with the old vertical grid; clear seasons and
+            // unsupported/custom source recipes keep the original painter.
+            if stubble && snow
+                && super::super::minnesota_field_ink::red_river_winter_palette(time) == Some(tile.palette)
+            {
+                continue;
+            }
             let mut colors = [[0; 3]; 64];
             let mut changed = false;
             for dy in 0..8_usize {
