@@ -209,7 +209,7 @@ impl<'a> Projection<'a> {
         // The complete native Glacier homes otherwise lose the lower-left
         // 1a doorway to a byte-identical Johto donor; Mart a1/a2 similarly
         // alias to e2/e3. Retain only exact authored parcel phases.
-        if crystal_core::northstar::winona_lots::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+        if crystal_core::northstar::winona_lots::capture(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::winona_lots::sugarloaf_capture(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {

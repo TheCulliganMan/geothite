@@ -42,6 +42,88 @@ pub fn mart(x: usize, y: usize) -> Option<(u16, u16)> {
         MART[i][y % 4 * 4 + x % 4],
     ))
 }
+/// Actual SugarLoaf right rock column, beside four untouched native conifer
+/// blocks. Final $89 would otherwise project to the generic Johto lawn.
+pub const SUGARLOAF_ORIGIN: [i32; 2] = [4, 20];
+const BLUFF: [[u16; 16]; 4] = [
+    [
+        191, 190, 189, 188, 187, 186, 185, 184, 183, 182, 180, 179, 178, 176, 175, 174,
+    ],
+    [
+        173, 172, 171, 170, 169, 168, 167, 166, 183, 182, 180, 179, 178, 176, 175, 174,
+    ],
+    [
+        173, 172, 171, 170, 169, 168, 167, 166, 165, 164, 163, 162, 161, 160, 156, 155,
+    ],
+    [
+        214, 213, 206, 205, 212, 211, 204, 203, 210, 209, 202, 201, 208, 207, 127, 126,
+    ],
+];
+pub fn sugarloaf(x: usize, y: usize) -> Option<(u16, u16)> {
+    if x >= 4 || y >= 16 {
+        return None;
+    }
+    Some(([0xa4, 0xb5, 0xb8, 0x89][y / 4], BLUFF[y / 4][y % 4 * 4 + x]))
+}
+pub fn sugarloaf_capture(
+    map: &str,
+    bank: &str,
+    x: i32,
+    y: i32,
+    block: u16,
+    column: usize,
+    row: usize,
+    glyph: u16,
+) -> bool {
+    if map != "MnWinona" || bank != BANK || column >= 4 || row >= 4 {
+        return false;
+    }
+    let (dx, dy) = (x - SUGARLOAF_ORIGIN[0], y - SUGARLOAF_ORIGIN[1]);
+    (0..4).contains(&dx)
+        && (0..16).contains(&dy)
+        && dx as usize == column
+        && dy as usize % 4 == row
+        && sugarloaf(dx as usize, dy as usize) == Some((block, glyph))
+}
+#[cfg(test)]
+#[test]
+fn sugarloaf_only_64_rock_phases_keep_their_native_identity() {
+    for y in 0..16 {
+        for x in 0..4 {
+            let (b, g) = sugarloaf(x, y).unwrap();
+            assert!(sugarloaf_capture(
+                "MnWinona",
+                BANK,
+                4 + x as i32,
+                20 + y as i32,
+                b,
+                x,
+                y % 4,
+                g
+            ));
+            assert!(!sugarloaf_capture(
+                "MnWinona",
+                BANK,
+                x as i32,
+                20 + y as i32,
+                b,
+                x,
+                y % 4,
+                g
+            ));
+            assert!(!sugarloaf_capture(
+                "MnWinona",
+                BANK,
+                4 + x as i32,
+                20 + y as i32,
+                b,
+                x,
+                y % 4,
+                g ^ 1
+            ));
+        }
+    }
+}
 /// Preserve native source identity only after exact bank, map, absolute
 /// coordinate, whole-recipe phase and indexed glyph preimage are verified.
 pub fn capture(
