@@ -460,6 +460,47 @@ fn uplink_truss(k:&mut Kit<'_>) {
         k.face([[a-0.20,1.1,za],[a-0.20,4.05,za],[b-0.20,4.05,zb],[b-0.20,1.1,zb]],UPLINK_FRAME);
     }
 }
+fn uplink_bus_source(p:&Plan,x:usize,z:usize)->bool{
+    p.map=="MnDepotUplink"&&p.bank=="mn_depot_uplink"&&(p.width,p.height)==(48,34)&&
+    [(28,2),(4,4),(24,4),(8,8),(16,10),(34,12),(20,14),(12,16),(38,18),(8,20),(24,20),(28,24),(32,28)].contains(&(x,z))&&
+    (z..z+2).all(|j|(x..x+2).all(|i|p.cell(i,j)==Some((0x28,b'd'))))
+}
+fn uplink_bus(k:&mut Kit<'_>){
+    // These thirteen actual amber ladder-like plates neighbor the violet
+    // high-voltage warning cabinets. Six copper conductor bars with
+    // ceramic-insulated ends, not the unrelated giant pale rotary cap.
+    let copper=[0.66,0.295,0.15];let bright=[0.91,0.51,0.23];
+    let glaze=[0.75,0.68,0.55];let dark=[0.26,0.11,0.14];
+    k.block([0.7,15.3,0.,0.8,0.7,15.3],UPLINK_SHADOW);
+    k.block([1.0,15.0,0.8,1.45,1.0,15.],UPLINK_BASE);
+    k.block([1.45,14.55,1.45,1.85,1.45,14.55],dark);
+    for x in [1.55,13.2]{
+        k.block([x,x+1.25,1.85,4.65,1.4,14.6],UPLINK_BASE);
+        k.block([x,x+1.25,4.65,5.05,1.4,14.6],UPLINK_FRAME);
+    }
+    for z in [1.45,13.75]{
+        k.block([2.6,13.4,1.85,3.2,z,z+0.8],UPLINK_SHADOW);
+        k.block([2.6,13.4,3.2,3.45,z,z+0.8],UPLINK_RIM);
+    }
+    for i in 0..6{
+        let z=2.60+i as f32*1.82;
+        // A flattened copper terminal bar and inset highlight on each
+        // stamped strap, with contrasting end sockets.
+        k.block([2.9,13.1,2.25,3.34,z-0.42,z+0.42],dark);
+        k.block([3.12,12.88,3.34,4.16,z-0.37,z+0.37],copper);
+        k.block([3.34,12.66,4.16,4.40,z-0.26,z+0.26],bright);
+        k.block([3.55,12.45,4.4,4.45,z-0.16,z-0.045],glaze);
+        for x in [3.25,12.75]{
+            k.ring([x,z],&[(0.63,1.85,UPLINK_SHADOW),(0.63,2.35,UPLINK_FRAME),
+                (0.44,2.55,glaze),(0.36,3.16,dark),(0.49,3.40,copper),
+                (0.42,3.65,bright),(0.,3.65,copper)]);
+        }
+    }
+    // Low, legible top rail with the original gray edge cap.
+    for (x,z) in [(2.13,1.85),(13.83,1.85),(2.13,14.15),(13.83,14.15)]{
+        k.block([x-0.12,x+0.12,5.05,5.18,z-0.15,z+0.15],UPLINK_RIM);
+    }
+}
 fn uplink_kind(p:&Plan,x:usize,z:usize)->Option<u16>{
     if p.map!="MnDepotUplink" || p.bank!="mn_depot_uplink" || (p.width,p.height)!=(48,34){return None;}
     let id=match (x,z) {
@@ -748,6 +789,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 {
                     signature::boundary_fixture(&mut k, boundary_plant::Kind::RotaryDistributor)
                 }
+                b'd' if uplink_bus_source(plan,x,z)=>uplink_bus(&mut k),
                 b'd' => rotary(&mut k, &plan.style),
                 b'w' => railcar(&mut k, &pp),
                 b's' => match uplink_kind(plan,x,z){
@@ -808,6 +850,10 @@ mod vault_tests {
             if let Some(id)=uplink_kind(p,x,z) {counts[match id{0x3c=>0,0x29=>1,0x45=>2,_=>panic!("unknown device")}]+=1;}
         }}
         assert_eq!(counts,[5,13,6]);
+        assert_eq!((0..p.height).flat_map(|z|(0..p.width).map(move|x|(x,z)))
+            .filter(|&(x,z)|uplink_bus_source(p,x,z)).count(),13);
+        assert!(uplink_bus_source(p,4,4));
+        assert!(!uplink_bus_source(p,4,6)&&!uplink_bus_source(p,8,2));
         assert_eq!(uplink_kind(p,24,12),None); // existing ON AIR plaque
         assert_eq!(uplink_kind(p,24,16),None); // broadcast signal plaque
     }
