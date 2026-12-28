@@ -1629,10 +1629,10 @@ const TRIPS: &[Trip] = &[
         title: "THE MISSING CAKE",
         flag: Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD"),
         clues: [
-            "NORTH OF GRAND MARAIS,",
-            "GO EAST ON THE CEDAR",
-            "APPROACH TO MOTHLIGHT.",
-            "LOOK FOR CRUMBS INSIDE.",
+            "N OF GRAND MARAIS: EAST",
+            "CEDAR TO MOTHLIGHT LODGE",
+            "ASK MARNIE IN MAIN HALL.",
+            "CHECK CRUMBS WITH A.",
         ],
     },
     Trip {
@@ -1675,8 +1675,8 @@ impl Trip {
                 trip.clues = [
                     "YOU FOUND THE CAKE!",
                     "KEEP AN ITEM SLOT FREE.",
-                    "TELL MARNIE INSIDE",
-                    "MOTHLIGHT LODGE.",
+                    "RETURN TO MARNIE IN THE",
+                    "MAIN HALL, NOT UPSTAIRS.",
                 ];
             }
             Some(legends::KETTLE) if trip.completed(flags, pack) => {
@@ -2058,12 +2058,13 @@ mod tests {
         };
         let first = cake(&flags);
         native(&first);
-        assert!(first.body.join(" ").contains("CRUMBS"));
+        assert!(first.body.join(" ").contains("ASK MARNIE IN MAIN HALL."));
+        assert!(first.body.join(" ").contains("CHECK CRUMBS WITH A."));
         assert!(!first.body.join(" ").contains("BOOK"));
         flags.insert("EVENT_MN_MOTHLIGHT_CAKE_FOUND".to_owned());
         let found = cake(&flags);
         native(&found);
-        assert!(found.body.join(" ").contains("MARNIE"));
+        assert!(found.body.join(" ").contains("RETURN TO MARNIE IN THE MAIN HALL"));
         assert!(!found.trip.expect("found").done);
         flags.insert("EVENT_MN_MOTHLIGHT_CAKE_REWARD".to_owned());
         let paid = cake(&flags);
