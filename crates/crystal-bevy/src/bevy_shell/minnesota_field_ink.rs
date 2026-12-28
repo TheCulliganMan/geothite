@@ -46,6 +46,7 @@ mod regional_canopies;
 mod regional_grass;
 mod regional_gravel;
 mod bridge_approaches;
+mod r18_buoy;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -638,7 +639,7 @@ impl<'a> Paint<'a> {
 pub(super) fn seasonal_water_paint<'a>(
     source: &ResolvedRenderSource<'_>, phase: crystal_core::northstar::winter_water::Phase,
     slot: usize, block: u16, sub_x: usize, sub_y: usize, glyph: u8, position: [i32; 2],
-    frame: &mut BattleTransitionTile,
+    layout: &[u8], frame: &mut BattleTransitionTile,
 ) -> Option<Paint<'a>> {
     use crystal_core::northstar::winter_water as winter;
     use crystal_core::world::{collision::permissions, map::TilePosition};
@@ -663,6 +664,19 @@ pub(super) fn seasonal_water_paint<'a>(
     // Preserve the stone perimeter and fence, but freeze the underlying
     // water glyph. Never change its original collision or sculpture.
     let park_edge = name == "MnR04C00R00" && phase.frozen() && raw == "WALL" && glyph == 0x14;
+    // The lake's original 8a west bank contains BUOY collision with two
+    // source glyphs: exposed granite and decorative water half of the
+    // adjacent genuine seasonal basin. Freeze only this exact visual
+    // counterpart of real frozen WATER; retain the original BUOY role.
+    if phase.frozen() && raw=="BUOY" && sub_x<2
+        && let Some(roles)=super::tileset_collision_tokens(source.tileset,block)
+        && roles.iter().map(String::as_str).eq(["BUOY","WATER","BUOY","WATER"])
+        && winter::seasonal_raw_at(name,TilePosition::new(p.x+1,p.y),permissions::WATER)
+        && !winter::ice_hole(name,TilePosition::new(p.x+1,p.y),source.map.attributes.width*2,source.map.attributes.height*2)
+        && r18_buoy::authentic(name,&source.tileset.tileset_id,layout,&source.tileset.palette_map,block,glyph,sub_x,sub_y)
+        && r18_buoy::paint(frame,glyph,position,source.art_key.time_of_day.as_str(),world_art_south::chart_origin(name))
+    {return Some(Paint{slot,fill:Fill::Tile});}
+
     if winter::seasonal_raw_at(name, p, permission) || park_edge {
         let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
         // New town lake outlines use the original authored native granite

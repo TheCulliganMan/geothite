@@ -2748,3 +2748,33 @@ fn route18_native_fishing_pier_has_coherent_winter_planks_and_native_seams() -> 
     }
     ensure!(runtime.data().maps[name].blocks==original,"native pier collision changed");Ok(())
 }
+
+/// Route18's decorative half-water BUOY shoreline must visually join
+/// actual frozen water; it must never acquire an ice traversal role.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route18_native_buoy_bank_matches_the_frozen_lake_without_changing_roles() -> Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{TilePosition,OverworldMapData}};
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnR18C00R00";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native BUOY shoreline source")?;
+    let recipe=[61,20,20,20,61,20,20,20,61,20,20,20,61,20,20,20];ensure!(map.attributes.tileset_name=="mn_r18_shore"&& layout.get(0x8a0..0x8b0)==Some(recipe.as_slice()) && ts.collision["8a"]==["BUOY","WATER","BUOY","WATER"],"actual native shore recipe");
+    let raw_map=OverworldMapData::from_attributes(name,&map.attributes,original.clone());let collision=runtime.data().tileset_collision(&map.attributes.tileset_name)?;
+    let mut cells=Vec::new();for y in 0..h*4 {for x in 0..w*4 {if original[y/4*w+x/4]!=0x8a||x%4>=2{continue;}let p=TilePosition::new((x/2)as i16,(y/2)as i16);let near=TilePosition::new(p.x+1,p.y);if winter_water::ice_hole(name,near,(w*2)as u16,(h*2)as u16){continue;}assert!(winter_water::seasonal_raw_at(name,near,permissions::WATER));
+        let buoy=sample_raw_collision(&raw_map,&collision,p).context("actual BUOY collision")?.permission;
+        assert_ne!(buoy,permissions::WATER);assert_ne!(buoy,permissions::FLOOR);
+        for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked]{assert_eq!(winter_water::effective_permission(name,phase,p,(w*2)as u16,(h*2)as u16,buoy),buoy);}
+        cells.push((x as u32*8,y as u32*8,x%4==0));
+    }}
+    ensure!(cells.len()>=16,"native original BUOY shore occurrences");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    let pattern="2020212212021212122021221222022111212121121212211221212222121212".as_bytes();
+    for hour in [12,22] {let mut actors=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut actors)?;let mut actors=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut actors)?;
+        let tint=|[r,g,b]:[u8;3]| {if hour==12 {[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]}};
+        let rock=[[154,164,185],[109,123,154],[62,73,103]].map(tint);let ice=if hour==12{[[187,222,237],[218,241,248],[131,179,207],[73,133,172]]}else{[[91,119,163],[118,145,185],[61,91,137],[42,70,114]]};let warm=if hour==12{[[222,165,82],[173,107,66],[82,57,57]]}else{[[99,74,123],[66,33,41],[0,0,0]]};let mut stones=0;let mut waters=0;
+        for &(x,y,stone) in &cells {if stone {if !(0..64).all(|i|clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==warm[(pattern[i]-b'0')as usize]){continue;}
+                ensure!((0..64).all(|i|frozen.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==rock[(pattern[i]-b'0')as usize]),"native stone face texture changed {x},{y}");stones+=1;
+            } else {ensure!((0..64).all(|i|ice.iter().any(|c|frozen.get_pixel(x+i%8,y+i/8).0[..3]==*c)),"liquid strip remains alongside frozen lake {x},{y}");ensure!((0..8).all(|i|frozen.get_pixel(x,y+i).0[..3]==ice[1]),"frost edge missing on original BUOY");waters+=1;}}
+        ensure!(stones>=8&&waters>=8,"native BUOY proof must exercise real stone/water {stones}/{waters}");
+        if let Some(dir)=env::var_os("NORTHSTAR_R18_BUOY_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"seasonal shore must not change native block");Ok(())
+}
