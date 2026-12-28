@@ -577,9 +577,9 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 "ONE MORE TICKET",
                 [
                     "ENTER ST. CLOUD STATION.",
-                    "REED IS IN THE LOWER",
-                    "RIGHT CORNER. TALK TO",
-                    "HIM FOR A REMATCH.",
+                    "REED: LOWER RIGHT CORNER.",
+                    "OPTIONAL REMATCH. TALK,",
+                    "SAY YES WHEN READY.",
                 ],
             )
         } else {
@@ -3324,6 +3324,24 @@ mod tests {
         let badge = super::field_notes(&flags, &badges, pack);
         native(&badge);
         assert_eq!(badge.heading, "THE CARE BADGE");
+    }
+
+    #[test]
+    fn champion_reed_note_preserves_optional_battle_consent_and_receipt() {
+        let badges = [true; 8];
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_LEAGUE_CHAMPION".to_owned(),
+            "EVENT_MN_WINONA_CHAMPION_SUPPER".to_owned(),
+        ]);
+        let page = super::trail(&flags, &badges, true);
+        native(&page);
+        assert_eq!(page.heading, "ONE MORE TICKET");
+        assert!(page.body.join(" ").contains("REED: LOWER RIGHT CORNER. OPTIONAL REMATCH. TALK, SAY YES WHEN READY."));
+        flags.insert("EVENT_MN_REED_CHAMPION_DEFEATED".to_owned());
+        let after = super::trail(&flags, &badges, true);
+        native(&after);
+        assert_eq!(after.heading, "CHAMPION");
+        assert!(!after.body.join(" ").contains("REMATCH. TALK"));
     }
 
     #[test]
