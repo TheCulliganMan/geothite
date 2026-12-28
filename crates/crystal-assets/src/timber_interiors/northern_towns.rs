@@ -206,6 +206,27 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // Weather-safety quest furniture keeps its original exact
+                // source identity and collision. Only the classic 2D
+                // instrument appearance is replaced on the verified cells.
+                if self.name == "MnInternationalFallsWeatherStation"
+                    && self.palette == "northStation" && block == 0x0a
+                {
+                    let station = match (x,y) {
+                        (2..=5,2..=3) => Some(("districtGaugeBench",2,2,4)),
+                        (6..=9,2..=3) => Some(("districtChartBench",6,2,4)),
+                        (2..=3,6..=7) => Some(("lakeRadio",2,6,2)),
+                        (8..=9,6..=7) => Some(("lakeMap",8,6,2)),
+                        _ => None,
+                    };
+                    if let Some((prefix,ox,oy,stride))=station {
+                        let suffix=char::from(b'A'+((y-oy)*stride+x-ox) as u8);
+                        if name==format!("{prefix}{suffix}") {
+                            cell.set_classic(art,&format!("craft_{name}"),&self.palette)
+                                .context("weather station instrument finish")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -273,6 +294,36 @@ mod logging_museum_art_tests {
         let mut wrong = blocks.clone();
         wrong[0] ^= 1;
         assert!(room.project(art, "house", 7, &wrong)?.is_none());
+        Ok(())
+    }
+}
+#[cfg(test)]
+mod weather_station_art_tests {
+    use super::*;
+    #[test]
+    fn falls_weather_instruments_keep_original_quest_cells_and_all_24_native_sources() -> Result<()> {
+        let art=super::super::drawings()?;
+        let room=plan("MnInternationalFallsWeatherStation").expect("actual station");
+        let blocks=room.blocks()?;
+        assert_eq!((room.width(),room.height()),(6,5));
+        assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[2,3],[8,3]]);
+        assert_eq!(room.quest.as_ref().unwrap().item,"MAX_ELIXER");
+        let projection=room.project(art,"house",6,&blocks)?.unwrap();
+        let mut changed=0;
+        for (i,cell) in projection.cells.iter().enumerate() {
+            let cell=cell.unwrap();
+            if cell.classic().name.starts_with("craft_") {
+                let (x,y)=(i%12,i/12);
+                assert!(((2..=3).contains(&y)&&(2..=9).contains(&x)) || ((6..=7).contains(&y)&&((2..=3).contains(&x)||(8..=9).contains(&x))));
+                assert_eq!(cell.block,0x0a);
+                assert_eq!(cell.classic().name,format!("craft_{}",cell.name));
+                assert_ne!(cell.classic().glyphs(),cell.glyphs());
+                changed+=1;
+            }
+        }
+        assert_eq!(changed,24);
+        let mut wrong=blocks.clone();wrong[0]^=1;
+        assert!(room.project(art,"house",6,&wrong)?.is_none());
         Ok(())
     }
 }
