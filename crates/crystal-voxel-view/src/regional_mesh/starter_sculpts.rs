@@ -1871,6 +1871,47 @@ mod tests {
         }
     }
     #[test]
+    fn flapip_is_a_glazed_griddle_cake_with_real_folded_toasted_wrist_flaps() {
+        let parts=GRIDDLE_CAKES.parts.iter().filter(|p|p.species=="flapip").collect::<Vec<_>>();
+        assert_eq!(parts.len(),10);
+        let cake=parts.iter().find(|p|p.name=="vertical toasted griddle cake disc").unwrap();
+        assert!(cake.positions.iter().zip(&cake.pigments).filter(|(p,w)|p[2]>0. && p[1]>54. && w[2]>0.8).count()>160);
+        assert!(cake.positions.iter().zip(&cake.pigments).filter(|(p,w)|p[2]>0. && p[1]<49. && w[1]>0.8).count()>80);
+        // Compare the authored front relief to its actual original disc
+        // ring z=29*t-12; the dark glaze must stand raised in geometry.
+        let raised=cake.positions.iter().zip(&cake.pigments).enumerate().skip(1)
+            .take(cake.positions.len()-2).filter(|(i,(p,w))|{
+                let t=(1+(i-1)/48) as f32/32.;
+                p[2]>29.*t-12.+0.15 && w[2]>0.8
+            }).count();
+        assert!(raised>140);
+        for owner in ["tip_left","tip_right"] {
+            let flap=parts.iter().find(|p|p.joint==owner).unwrap();
+            assert_eq!(flap.name,"rounded hanging maple syrup wrist curl");
+            assert!(flap.positions.iter().all(|p|p[1]>=29. && p[1]<=50.));
+            assert!(flap.pigments.iter().filter(|w|w[2]>0.8).count()>250);
+            assert!(flap.pigments.iter().filter(|w|w[1]>0.8).count()>250);
+        }
+        let mut m=Model::new([[255;3],[247,197,82],[140,82,41],[0;3]],Gaze::for_species("flapip"));
+        assert!(super::super::festival::sculpt(&mut m,"flapip"));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,52.);
+        assert_eq!(m.eyes[0].radius,6.);
+        let sclera=m.owners.iter().zip(&m.mesh.colors)
+            .filter(|(j,w)|**j==crate::regional_species::EYES && w[0]>0.9).count();
+        assert!(sclera>=124,"paired actual white sclera under the existing animated pupil");
+        let white_front=m.owners.iter().zip(&m.mesh.positions).zip(&m.mesh.colors)
+            .filter(|((j,_),w)|**j==crate::regional_species::EYES && w[0]>0.9)
+            .map(|((_,p),_)|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        let pupil_front=m.owners.iter().zip(&m.mesh.positions)
+            .filter(|(j,_)|**j==crate::regional_species::EYES+1)
+            .map(|(_,p)|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(pupil_front>white_front+1.,"white underlay must never occlude the native black pupil");
+        m.finish();
+        assert!(m.neck.abs_diff_eq(Vec3::new(0.0073462874,0.4545381,-0.07041298),0.000001));
+    }
+
+    #[test]
     fn rimepelt_ember_tufts_attach_to_ears_and_the_ruff_wraps_the_real_pelt() {
         let parts = EVOLUTIONS.parts.iter().filter(|p| p.species == "rimepelt").collect::<Vec<_>>();
         assert_eq!(parts.len(),8);

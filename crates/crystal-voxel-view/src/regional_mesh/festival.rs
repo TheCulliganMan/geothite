@@ -96,7 +96,17 @@ fn griddle(m: &mut Model, name: &str) {
             m.brow([s * 12, 76 + s, 34], WHITE, [10, 4, 6], s * 20 - 6);
         }
     }
-    face(m, y, z, if tall { [9., -0.7] } else { [8., 3.4] });
+    if tall {
+        face(m,y,z,[9.,-0.7]);
+    } else {
+        // The youthful Flapip has white-rimmed lively eyes and open
+        // delighted mouth in its actual native front art. Place the
+        // sclera under the original animated pupils, not on top.
+        let (lid,_) = m.eye_joints(HEAD,y,6);
+        m.pair(lid,WHITE,[11,y,z-1],[7,8,2]);
+        m.eyes(HEAD,[0,y,z],11,6);
+        smile(m,[y-8,z],8.,5.0);
+    }
 }
 fn hotdish(m: &mut Model, name: &str) {
     let large = name == "casserogre";
