@@ -173,7 +173,7 @@ fn roller(k: &mut Kit<'_>, vertical: bool) {
         tube(k, !vertical, x, 3.55, 0.70, IRON, 2.0, 13.95);
     }
 }
-fn turbine(k: &mut Kit<'_>) {
+fn turbine(k: &mut Kit<'_>, cold:bool) {
     k.block([0.6, 15.4, 0., 1.0, 0.6, 15.4], DARK);
     k.block([0.8, 15.2, 1., 3.3, 0.8, 15.2], FRAME);
     k.ring(
@@ -197,7 +197,7 @@ fn turbine(k: &mut Kit<'_>) {
                 point(5.3, 0.52, 5.0),
                 point(1.5, 0.72, 4.7),
             ],
-            SAFETY,
+            if cold {[0.19,0.53,0.65]} else {SAFETY},
         );
     }
     k.ring(
@@ -209,6 +209,64 @@ fn turbine(k: &mut Kit<'_>) {
             (0., 6.05, IRON),
         ],
     );
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum Maintenance {Valve(bool),Gauge,Fan(bool),Pipe(bool)}
+fn maintenance_kind(p:&Plan,x:usize,z:usize)->Option<Maintenance>{
+    if p.map!="MnIceMaintenance"||p.bank!="mn_ice_headquarters"||(p.width,p.height)!=(32,24){return None;}
+    let (id,kind)=match (x,z){
+        (14,2)|(14,8)|(18,14)|(18,18)=>(0x5c,Maintenance::Valve(true)),
+        (20,12)=>(0x47,Maintenance::Valve(false)),
+        (14,12)|(24,12)=>(0x5c,Maintenance::Gauge),
+        (24,8)=>(0x16,Maintenance::Fan(false)),
+        (10,12)|(8,16)=>(0x47,Maintenance::Fan(false)),
+        (18,12)|(28,12)=>(0x5c,Maintenance::Fan(false)),
+        (6,16)=>(0x5c,Maintenance::Fan(true)),
+        (18,16)=>(0x47,Maintenance::Pipe(true)),
+        _=>return None,
+    };
+    (z..z+2).all(|j|(x..x+2).all(|i|p.cell(i,j)==Some((id,b'l')))).then_some(kind)
+}
+fn valve(k:&mut Kit<'_>,vertical:bool){
+    pipe(k,vertical);
+    let (cx,cz)=if vertical{(8.,11.5)}else{(11.5,8.)};
+    let red=[0.71,0.12,0.20];let gloss=[0.92,0.24,0.27];
+    k.block([cx-0.65,cx+0.65,2.85,6.2,cz-0.65,cz+0.65],FRAME);
+    k.ring([cx,cz],&[(0.88,6.2,DARK),(0.88,6.55,IRON),(0.64,6.72,EDGE),(0.,6.72,EDGE)]);
+    let pt=|i:usize,j:usize|{
+        let a=i as f32*std::f32::consts::TAU/32.;
+        let b=j as f32*std::f32::consts::TAU/8.;
+        let r=2.8+0.47*b.cos();
+        [cx+r*a.cos(),7.23+0.47*b.sin(),cz+r*a.sin()]
+    };
+    for i in 0..32{for j in 0..8{
+        k.face([pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1)],if j==2||j==3{gloss}else{red});
+    }}
+    for i in 0..4{
+        let a=i as f32*std::f32::consts::FRAC_PI_2;
+        let q=|r:f32,s:f32,y:f32|[cx+r*a.cos()-s*a.sin(),y,cz+r*a.sin()+s*a.cos()];
+        k.face([q(0.45,-0.27,7.31),q(0.45,0.27,7.31),q(2.75,0.27,7.31),q(2.75,-0.27,7.31)],red);
+        k.face([q(0.45,0.27,6.95),q(2.75,0.27,6.95),q(2.75,0.27,7.31),q(0.45,0.27,7.31)],gloss);
+    }
+    k.ring([cx,cz],&[(0.72,6.7,DARK),(0.72,7.5,gloss),(0.,7.5,red)]);
+}
+fn gauge(k:&mut Kit<'_>){
+    // The original round ivory pressure gauge and red/blue hand, not a
+    // twin pipe crossing. True round casing and recessed annular bezel.
+    k.block([0.9,15.1,0.,0.8,0.9,15.1],DARK);
+    k.block([1.3,14.7,0.8,3.45,1.3,14.7],FRAME);
+    k.ring([8.,8.],&[(5.9,3.45,DARK),(5.9,4.1,IRON),(5.55,4.62,EDGE),
+        (4.95,4.85,EDGE),(4.65,4.71,DARK),(4.45,4.53,[0.82,0.89,0.83]),(0.,4.53,[0.82,0.89,0.83])]);
+    for i in 0..10{
+        let a=std::f32::consts::TAU*i as f32/10.;
+        let q=|r:f32,s:f32|[8.+r*a.cos()-s*a.sin(),4.56,8.+r*a.sin()+s*a.cos()];
+        k.face([q(3.7,-0.12),q(3.7,0.12),q(4.4,0.12),q(4.4,-0.12)],DARK);
+    }
+    k.face([[7.85,4.62,8.15],[8.15,4.62,7.85],[10.4,4.62,5.4],[10.13,4.62,5.65]],[0.71,0.12,0.20]);
+    k.ring([8.,8.],&[(0.48,4.53,DARK),(0.53,4.72,SIGNAL),(0.,4.72,SIGNAL)]);
+    for x in [2.2,4.25,11.5,13.55]{
+        k.block([x-0.38,x+0.38,3.45,3.75,13.1,13.8],if x<8.{SIGNAL}else{SAFETY});
+    }
 }
 fn vertical_run(p: &Plan, x: usize, z: usize, block: u16) -> bool {
     let same = |dx: isize, dz: isize| {
@@ -242,13 +300,14 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             let mut k = link::model(mesh, g, &pp, finish(&p.style));
             let vertical = vertical_run(p, x, z, block);
             match (p.map.as_str(), block) {
+                ("MnIceMaintenance", _) if maintenance_kind(p,x,z).is_some() => match maintenance_kind(p,x,z).unwrap(){
+                    Maintenance::Valve(v)=>valve(&mut k,v),
+                    Maintenance::Gauge=>gauge(&mut k),
+                    Maintenance::Fan(cold)=>turbine(&mut k,cold),
+                    Maintenance::Pipe(v)=>pipe(&mut k,v),
+                },
                 ("MnIceMaintenance", 0x5c) => pipe(&mut k, vertical),
-                ("MnIceMaintenance", 0x16) => turbine(&mut k),
-                ("MnIceMaintenance", 0x47)
-                    if [(10, 12), (20, 12), (8, 16), (18, 16)].contains(&(x, z)) =>
-                {
-                    turbine(&mut k)
-                }
+                ("MnIceMaintenance", 0x16) => turbine(&mut k,false),
                 ("MnIceTransfer", 0x5e) => roller(&mut k, vertical),
                 ("MnIceRecords", _) if archive_source(p,x,z).is_some() => archive_case(&mut k,archive_source(p,x,z).unwrap()),
                 ("MnIceRecords", 0x5d) => drawer(&mut k, &pp, 14.5),
@@ -278,4 +337,20 @@ fn exact_records_divider_and_shelf_runs_exclude_story_evidence(){
     for z in 0..p.height{for x in 0..p.width{if let Some(filing)=archive_source(p,x,z){counts[usize::from(filing)]+=1;}}}
     assert_eq!(counts,[19,9]);
     for (x,z) in [(24,12),(10,14),(18,16),(4,4),(20,4),(26,8),(20,18)]{assert_eq!(archive_source(p,x,z),None);}
+}
+
+#[cfg(test)]
+#[test]
+fn native_maintenance_exact_source_roles_override_wrong_round_stamps(){
+    let p=plans().iter().find(|p|p.map=="MnIceMaintenance").unwrap();
+    let count=(0..p.height).flat_map(|z|(0..p.width).map(move|x|(x,z)))
+        .filter(|&(x,z)|maintenance_kind(p,x,z).is_some()).count();
+    assert_eq!(count,14);
+    assert_eq!(maintenance_kind(p,20,12),Some(Maintenance::Valve(false)));
+    assert_eq!(maintenance_kind(p,18,16),Some(Maintenance::Pipe(true)));
+    assert_eq!(maintenance_kind(p,14,12),Some(Maintenance::Gauge));
+    assert_eq!(maintenance_kind(p,24,12),Some(Maintenance::Gauge));
+    assert_eq!(maintenance_kind(p,6,16),Some(Maintenance::Fan(true)));
+    assert_eq!(maintenance_kind(p,14,6),None);
+    assert_eq!(maintenance_kind(p,6,8),None);
 }
