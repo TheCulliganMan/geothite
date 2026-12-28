@@ -824,6 +824,30 @@ mod tests {
     }
 
     #[test]
+    fn snowplow_beasts_have_four_ribbed_spring_legs_never_literal_wheels() {
+        for (species,count) in [("scraplow",36),("plowzer",48)] {
+            let parts=SNOWPLOW_BEASTS.parts.iter().filter(|p|p.species==species).collect::<Vec<_>>();
+            assert_eq!(parts.len(),count);
+            assert!(parts.iter().all(|p|!p.name.contains("wheel")));
+            let peaks=|r:&[f32]|r.windows(3).filter(|w|w[1]>w[0]&&w[1]>w[2]).count();
+            for joint in ["foot_left","foot_right","hind_left","hind_right"] {
+                let boot=parts.iter().find(|p|p.name=="wide articulated tread boot"&&p.joint==joint).unwrap();
+                let ankle=parts.iter().find(|p|p.name=="ribbed spring ankle"&&p.joint==joint).unwrap();
+                assert!(boot.positions.iter().any(|p|p[1]==0.0));
+                let h=boot.positions[1..boot.positions.len()-1].chunks_exact(24)
+                    .map(|r|r.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)).collect::<Vec<_>>();
+                let w=ankle.positions[1..ankle.positions.len()-1].chunks_exact(16)
+                    .map(|r|r.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max)
+                        -r.iter().map(|p|p[0]).fold(f32::INFINITY,f32::min)).collect::<Vec<_>>();
+                assert!(peaks(&h)>=3,"actual raised boot treads");
+                assert!(peaks(&w)>=3,"actual corrugated spring ankle");
+            }
+            assert_eq!(parts.iter().filter(|p|p.name=="short curled exhaust-like tail").count(),1);
+            assert_eq!(parts.iter().filter(|p|p.name=="swept armored crest blade").count(),if species=="plowzer"{2}else{0});
+        }
+    }
+
+    #[test]
     fn vergloom_has_long_matted_dark_grooves_and_tiny_native_hidden_gaze() {
         let parts = &VERGLOOM.parts;
         assert_eq!(parts.len(), 64);
@@ -1632,8 +1656,8 @@ mod tests {
             ("pipcorn", 20),
             ("pufflare", 24),
             ("popummel", 28),
-            ("scraplow", 38),
-            ("plowzer", 50),
+            ("scraplow", 36),
+            ("plowzer", 48),
             ("doughlin", 39),
             ("crumcone", 42),
             ("pailbaron", 72),

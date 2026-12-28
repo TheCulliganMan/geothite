@@ -2369,3 +2369,23 @@ fn tactunnel_five_lobed_nose_and_purple_spade_limbs_keep_native_motion() {
         }
     }
 }
+
+#[test]
+fn snowplow_beasts_four_spring_feet_keep_native_walk_and_charge_motion() {
+    for name in ["scraplow","plowzer"] {
+        let rig=fixture(name);
+        check_skin(&rig);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in 0..=16 {
+                rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+                check_attachments(&rig,&pose,frame);
+            }
+        }
+        for frame in 0..=16 {
+            let t=frame as f32/16.0;
+            rig.sample_locomotion(t,t*TAU,1.0,&mut pose);
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

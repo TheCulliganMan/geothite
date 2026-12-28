@@ -6,7 +6,7 @@ import bpy,bmesh,json,math,sys
 from pathlib import Path
 from mathutils import Vector
 from collections import Counter
-out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
+out=Path(sys.argv[sys.argv.index('--')+1]).resolve();out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.render.threads_mode='FIXED';scene.render.threads=3
@@ -44,7 +44,8 @@ def part(species,name,joint,rows,sides,sampler,level=0,export=True):
   rows=max(10,round(rows*scale));sides=max(10,round(sides*scale))
   # Tire angular tread period has 14 teeth; 42 samples avoid aliasing
   # and preserve exact bottom contact while reducing axial oversampling.
-  if name=='solid rib-tread wheel foot': rows,sides=(16,42)
+  if name=='wide articulated tread boot': rows,sides=(24,24)
+  if name=='ribbed spring ankle':rows,sides=(24,16)
   if name=='true curved snow scoop with rolled rim': rows,sides=(31,30)
  verts=[];colors=[];faces=[]
  for j in range(rows+1):
@@ -113,28 +114,28 @@ for s in specs:
  def body(t,a):
   R=math.sin(PI*t)**.39;u=spow(math.cos(a),.44);v=spow(math.sin(a),.45)
   h=spow(math.cos(PI*t),.45);side=.91+.09*clamp(-h)
-  x=w*R*u*side;y=39+26*h;z=-10+32*R*v
+  x=w*R*u*side;y=44+23*h;z=-10+32*R*v
   bevel=clamp((abs(u*v)-.48)*2);panel=clamp((.16-abs(t-.34))*8)
   return (x,y,z),pigment(.015,.10+.44*bevel+.17*panel,.87-.46*bevel-.16*panel)
  part(s,'chamfered armored main chassis','body',31,36,body)
  def hood(t,a):
   R=math.sin(PI*t)**.43;u=spow(math.cos(a),.38);v=spow(math.sin(a),.42)
-  y=56+19*spow(math.cos(PI*t),.42);x=30*R*u*(.94+.06*math.sin(PI*t));z=13+26*R*v
+  y=56+17*spow(math.cos(PI*t),.59);x=29*R*spow(math.cos(a),.62)*(1+.06*math.sin(PI*t));z=13+25*R*spow(math.sin(a),.65)
   bevel=clamp((abs(u*v)-.6)*2.2);seam=clamp((.11-abs(t-.28))*8)
   return (x,y,z),pigment(.03+.18*bevel,.83-.27*bevel-.63*seam,.12+.07*bevel+.61*seam)
  part(s,'armored snow beast cab head','head',30,36,hood)
  if adult:
-  rounded('raised armored cab brow cap','head',(0,75,21),(33,7,23),dark,22,30,.38)
-  rounded('packed roof snow cap','head',(0,80,21),(29,6,23),white,19,26,.55)
+  rounded('raised armored cab brow cap','head',(0,69,21),(31,6,23),dark,22,30,.38)
+  rounded('packed roof snow cap','head',(0,74,23),(27,5,21),white,19,26,.55)
  else:
   rounded('narrow slanted white cab roof rib','head',(-5,74,11),(7,5,28),white,20,24,.48)
  # Rear deep shadow exhaust/vent, metallic slats as separate material
  # inside sculpted inset panel; source silhouette recognizable from back.
  if adult:
-  rounded('rear shoulder raised engine housing','body',(0,48,-43),(25,20,7),dark,20,24)
-  rounded('rear inset engine grille','body',(0,49,-51),(13,12,3),ink,18,22)
+  rounded('rear shoulder raised engine housing','body',(0,47,-40),(18,14,5),dark,20,24)
+  rounded('rear inset engine grille','body',(0,47,-45),(10,8,2),ink,18,22)
   for k in range(-2,3):
-   rounded('rear grille silver fin','body',(5*k,49,-54),(1.2,10,2),light,13,14,.5)
+   rounded('rear grille silver fin','body',(4*k,47,-47),(1.0,7,1.6),light,13,14,.5)
  else:
   rounded('rear dark radiator inset','body',(0,41,-42),(14,11,3),ink,18,22)
   for y in (35,41,47):
@@ -143,19 +144,25 @@ for s in specs:
  for sign,arm,foot,hind,crest in [(-1,'left','foot_left','hind_left','crest'),(1,'right','foot_right','hind_right','crest_right')]:
   # Articulated shovel ram, inner root stays deep inside chassis while
   # independently curved scoop half rides native arm pivot.
-  tube(s,'sculpted scoop articulated sleeve root',arm,[(sign*w/2,35,-3),(sign*w/2,35,14),(sign*w/2,34,33),(sign*w/2,34,54)],[8,10.0,8,7],dark,rows=23,sides=18)
-  tube(s,'silver central scoop ram collar',arm,[(sign*w/2,35,14),(sign*w/2,34,25),(sign*w/2,34,30)],[11,11,9.5],light,rows=17,sides=16)
+  def jaw(t,a,sign=sign):
+   r=math.sin(PI*t)**.46;u,v=math.cos(a),math.sin(a)
+   x=sign*(w*.38+2*t)+(14 if adult else 11)*r*spow(u,.54)
+   y=43-13*t+(13-3*t)*r*spow(v,.70);z=4+45*t
+   edge=clamp((v+.25)*1.1)
+   return(x,y,z),pigment(.035*edge,.62*edge,.93*(1-edge))
+  part(s,'sculpted articulated grown jaw root',arm,23,18,jaw)
+  rounded('pale jaw joint armor',arm,(sign*w*.38,38,25),(11,9,12),light,17,16,.58)
   # Each independent curved scoop: genuinely rolled cross-section,
   # broad and double-lobed, bright lower rim and distinct adult support
   # ribs formed in actual surface. Exact source native scoop extent.
   def scoop(t,a,sign=sign):
    R=min(1,24*min(t,1-t))**.46;up=math.cos(a);face=math.sin(a)
    span=R;curl=up*span;top=max(0,curl)
-   sweepline=(73-39*t+9*t*t) if adult else (61-14*t)
+   sweepline=(70-39*t+9*t*t) if adult else (62-20*t)
    scoop=(10*top*t*t if adult else -5*top*t)
    rib=(max(0,math.cos(6*PI*t))**3 if adult else .18*max(0,math.cos(4*PI*t))**4)
    x=sign*(-5+(w+19)*t+top*t*4)
-   y=31+curl*(19+3*t)+scoop
+   y=(23+13*t if adult else 24+9*t)+curl*(17+5*t)+scoop
    z=sweepline+10*curl*curl+(4.2+1.8*rib)*face*span
    rim=max(clamp((up-.82)*5.7),clamp((-up-.84)*6.2))
    ribs=clamp(rib*.9)*clamp((face+.05)*2.3)
@@ -167,37 +174,56 @@ for s in specs:
   part(s,'true curved snow scoop with rolled rim',arm,38,34,scoop)
   # Raised compact lamps, their exact original independent crest hinge
   # allows the source light/antenna animation. Jewel lens contrasts blue.
-  lampx=sign*(28 if adult else 21);lampY=88 if adult else 84;lampZ=11 if adult else 7
-  tube(s,'articulated elevated lamp stalk',crest,[(sign*18,64,11),(sign*(22 if adult else 19),76,10),(lampx,lampY,lampZ)],[6 if adult else 4,5,7 if adult else 4],dark,rows=18,sides=15)
-  rounded('beveled lamp housing',crest,(lampx,lampY,lampZ),(11 if adult else 8,10 if adult else 8,8),dark,18,22,.47)
-  rounded('deep white lamp lens',crest,(lampx,lampY+1,lampZ+7.5),(8 if adult else 6,8 if adult else 5,3.2),white,16,20,.60)
-  # Four actual treaded locomotion wheels, on native foot/hind owners.
-  # Unlike stacked boxes, a single continuous wheel has integral tread
-  # relief on outer radial ring and an inset contrasting hub disk.
+  if adult:
+   # Low backward-swept armor crest, no toy vehicle's vertical lamp
+   # posts. Same two native crest pivots, three smoothly joined surfaces.
+   tube(s,'swept armor crest root',crest,[(sign*18,64,11),(sign*22,73,16),(sign*24,80,15)],[7,9,6],dark,rows=18,sides=15)
+   def blade(t,a,sign=sign):
+    r=math.sin(PI*t)**.56;u,v=math.cos(a),math.sin(a)
+    x=sign*(17+17*t)+r*8*u;y=66+23*t+r*5*v;z=34-39*t+r*7*v
+    edge=clamp((v+.2)*2.8)
+    return(x,y,z),pigment(.22*edge,.90*edge,.90*(1-edge))
+   part(s,'swept armored crest blade',crest,22,26,blade)
+   def lip(t,a,sign=sign):
+    r=math.sin(PI*t)**.54;u,v=math.cos(a),math.sin(a)
+    return(sign*(18+15*t)+r*4*u,71+19*t+r*2*v,30-33*t+r*3*v),pigment(.94,.035,.01)
+   part(s,'swept crest white edge',crest,16,20,lip)
+  else:
+   lampx=sign*21;lampY=84;lampZ=7
+   tube(s,'articulated elevated lamp stalk',crest,[(sign*18,64,11),(sign*19,76,10),(lampx,lampY,lampZ)],[4,5,4],dark,rows=18,sides=15)
+   rounded('beveled lamp housing',crest,(lampx,lampY,lampZ),(8,8,8),dark,18,22,.47)
+   rounded('deep white lamp lens',crest,(lampx,lampY+1,lampZ+7.5),(6,5,3.2),white,16,20,.60)
+  # Actual original beasts walk on four powerfully articulated
+  # spring legs and grounded rectangular tread-pattern feet, NEVER wheels.
+  # Three closed pieces per leg, each same original foot/hind owner.
   for joint,z0 in [(foot,19),(hind,-29)]:
-   def tire(t,a,sign=sign,z0=z0):
-    R=math.sin(PI*t)**.37
-    y=math.cos(a);z=math.sin(a)
-    tooth=.5+.5*math.cos(14*(a-PI))
-    ring=(13.2+.8*tooth)*R
-    x=sign*((w-5)+13*math.cos(PI*t))
-    # Tread edge on shoulder, dark blue native base shaded into nearly ink.
-    tread=clamp((tooth-.47)*2.3);side=clamp((abs(math.cos(PI*t))-.53)*2)
-    return (x,14+ring*y,z0+16/14*ring*z),pigment(.004,.018+.065*side,.30+.48*tread)
-   part(s,'solid rib-tread wheel foot','foot_left' if joint=='foot_left' else 'foot_right' if joint=='foot_right' else joint,28,38,tire)
-   def hub(t,a,sign=sign,z0=z0):
-    R=math.sin(PI*t)**.55;u=math.cos(a);v=math.sin(a)
-    # shallow hub cab, outer polished ring and dark inset center.
-    p=clamp((.15-abs(t-.52))*8);shade=clamp((.18-t)*4)
-    return (sign*(w+4+8*t),14+10*R*u,z0+10*R*v),pigment(.02+.10*p,.87-.62*shade,.10+.61*shade)
-   part(s,'tread hub recessed metallic center',joint,20,24,hub)
+   def boot(t,a,sign=sign,z0=z0):
+    R=math.sin(PI*t)**.40;u=spow(math.cos(a),.46);v=spow(math.sin(a),.48)
+    tooth=(.5+.5*math.cos(8*PI*t))**3
+    height=(12 if adult else 8)*(1-.36*t)
+    x=sign*(w-5)+(13 if adult else 11)*R*u
+    y=height*(1+R*v)+1.6*R*tooth*max(0,v)
+    z=z0-12+((30 if adult else 25)*t)+.65*tooth*R
+    top=clamp((v+.12)*1.65);lighten=top*(.32+.62*tooth) if adult else .80*top
+    return (x,y,z),pigment(.055*lighten,.94*lighten,.92*(1-lighten))
+   part(s,'wide articulated tread boot',joint,26,30,boot)
+   # Bevel face plate rises from its boot, matching pale wedge toe of
+   # the small original beast and tread-marked face in the adult.
+   rounded('armored ankle foot collar',joint,(sign*(w-5),15 if adult else 12,z0+3),(10 if adult else 8,5,8),light,18,22,.52)
    upperz=8 if joint==foot else -19
-   tube(s,'plow beast articulated wheel suspension',joint,[(sign*(w-12),41,upperz),(sign*(w-8),30,(z0+upperz)/2),(sign*(w-5),14,z0)],[10,9.2,8.4],dark,rows=20,sides=16)
+   def spring(t,a,sign=sign,z0=z0,upperz=upperz):
+    r=math.sin(PI*t)**.32;u,v=math.cos(a),math.sin(a)
+    x=sign*((w-5)-7*t);y=11+30*t;z=z0+(upperz-z0)*t
+    rib=(.5+.5*math.cos(8*PI*t))**2
+    width=((11-2*t) if adult else (7.5-1.4*t))*(.72+.27*rib)
+    return(x+r*width*u,y,z+r*width*v),pigment(.025,.28+.61*rib,.65-.48*rib)
+   part(s,'ribbed spring ankle',joint,28,20,spring)
   # Actual side fender armor and exhaust attached to native body.
   if adult:
-   rounded('wide sculpted rear wheel fender','body',(sign*38,37,0),(14,8,41),dark,21,28,.52)
-  tube(s,'rear raised exhaust stack','body',[(sign*(w-6),45,-31),(sign*w,57,-32),(sign*(w+2),70,-34)],[6,5.5,5],dark,rows=19,sides=16)
-  rounded('dark exhaust cap','body',(sign*(w+2),72,-34),(5,2.5,5),ink,13,16)
+   rounded('sloped shoulder armor skirt','body',(sign*38,39,0),(13,9,39),dark,21,28,.52)
+  if sign<0:
+   tube(s,'short curled exhaust-like tail','body',[(0,45,-32),(1,52,-39),(6,62,-45),(11,67,-40)],[6,5.5,4,3.5],dark,rows=19,sides=16)
+   rounded('dark tail cap','body',(11,68,-40),(4,2.5,4),ink,13,16)
   rounded('rear white tail marker','body',(sign*(w-9),45,-41),(5,5,3),white,15,17)
   if adult:
    # Thick packed snow shoulder heaps: irregular compacted lobes with
@@ -206,9 +232,9 @@ for s in specs:
    for i in (-1,0,1):
     def snow(t,a,sign=sign,i=i):
      R=math.sin(PI*t)**.46;u=math.cos(a);v=math.sin(a)
-     lump=1+.13*math.cos(5*a+1.7*i)+.09*math.sin(8*a-5*t)
-     x=sign*(w-8)+16*R*u*lump;y=63+(17-i*i*5)*math.cos(PI*t);z=-15+19*i+16*R*v*lump
-     blue=clamp((t-.50)*2.4)*clamp((.50+math.cos(5*a+i)*.5))
+     lump=1+.075*math.cos(5*a+1.7*i)+.06*math.sin(8*a-5*t)
+     x=sign*(w-8)+18*R*spow(u,.72)*lump;y=65+(15-i*i*3)*spow(math.cos(PI*t),.90)+3.3*R*u*math.sin(1.2*i+0.6);z=-15+19*i+18*R*spow(v,.72)*lump
+     blue=clamp((t-.46)*2.0)*clamp((.50+math.cos(5*a+i)*.5))+.30*clamp((.5+.5*math.sin(8*a+13*t+i))**3)*clamp((.72-t)*2)
      return (x,y,z),pigment(.91-.64*blue,.07+.61*blue,.01+.12*blue)
     part(s,'irregular packed shoulder snow bank','body',23,27,snow)
  # Actual native visor remains in live code. Preview approximates dark
@@ -221,7 +247,7 @@ for s in specs:
   tube(s,'preview native angular brow','head',[(sign*3,67,42),(sign*12,70,40),(sign*22,73 if adult else 71,38)],[2.4,3.0,2],dark,rows=16,sides=12,export=False)
 (out/'snowplow-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'snowplow-family.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=640;scene.render.resolution_y=640;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.08,.10,.13,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 scene.view_settings.view_transform='Standard';scene.view_settings.look='None';scene.view_settings.exposure=-.40
@@ -232,6 +258,6 @@ camd=bpy.data.cameras.new('Studio inspection');cam=bpy.data.objects.new('Studio 
 for s in specs:
  for k,c in colls.items():c.hide_render=k!=s
  camd.ortho_scale=1.84 if s=='plowzer' else 1.59
- for view,pos in [('front',(2.7,-4.5,2.40)),('back',(-2.8,4.5,2.40))]:
+ for view,pos in [('front',(2.0,-4.5,1.7)),('back',(-2.0,4.5,1.7)),('side',(4.6,0,1.5))]:
   cam.location=pos;aim(cam,(0,0,.43));scene.render.filepath=str(out/f'{s}-{view}.png');bpy.ops.render.render(write_still=True)
 print('PARTS',len(parts))
