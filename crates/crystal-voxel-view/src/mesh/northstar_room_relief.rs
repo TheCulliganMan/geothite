@@ -19,6 +19,8 @@ mod boundary_plant;
 mod medical_rooms;
 #[path = "northstar_room_relief/city_fixtures.rs"]
 mod city_fixtures;
+#[path = "northstar_room_relief/gate_exhibits.rs"]
+mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
 mod clinic;
 #[path = "northstar_room_relief/depot.rs"]
@@ -807,6 +809,8 @@ pub(super) fn append(
                 // Real training facility wall courses.
             } else if duluth_shops::wall(&mut k,p) {
                 // Exact retail cutaway and wall glazing.
+            } else if gate_exhibits::wall(&mut k,p) {
+                // Actual checkpoint interpretation display.
             } else if lighthouse::wall(&mut k,p) {
                 // True architectural lighthouse wall courses.
             } else if ice_operations::wall(&mut k,p) {
@@ -871,6 +875,7 @@ pub(super) fn append(
     north_bell::append(mesh, grid, plots);
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
+    gate_exhibits::append(mesh,grid,plots);
     boundary_plant::append(mesh, grid, plots);
     lighthouse::append(mesh,grid,plots);
     department::append(mesh,grid,plots);
