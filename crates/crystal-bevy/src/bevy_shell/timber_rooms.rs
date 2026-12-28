@@ -425,6 +425,14 @@ fn restore_jo_original_relief_identity(
     map: &str, bank: &str, width: usize, height: usize, blocks: &[u16],
     x: i32, y: i32, tile: &mut VisualTileSource,
 ) -> bool {
+    restore_jo_original_identity(map,bank,width,height,blocks,x,y,tile,false)
+}
+
+#[cfg(any(test, feature = "voxel-view"))]
+fn restore_jo_original_identity(
+    map: &str, bank: &str, width: usize, height: usize, blocks: &[u16],
+    x: i32, y: i32, tile: &mut VisualTileSource, floor: bool,
+) -> bool {
     if map != "MnMinneapolisDispatcherHouse" || x<0 || y<0 || (width,height)!=(7,4) {
         return false;
     }
@@ -438,7 +446,7 @@ fn restore_jo_original_relief_identity(
     }
     let Some(row)=PLAN["rows"].get(cy).and_then(|v|v.as_str()) else {return false};
     let Some(cell)=row.as_bytes().get(cx*3..cx*3+3) else {return false};
-    if cell[2]==b'.' {return false;}
+    if (cell[2]==b'.') != floor {return false;}
     let Ok(id)=u16::from_str_radix(std::str::from_utf8(&cell[..2]).expect("authored hex"),16) else {return false};
     if blocks.get(cy/2*width+cx/2)!=Some(&id) ||
         usize::from(tile.subtile_column)!=x as usize%4 ||
@@ -582,6 +590,13 @@ impl Cache {
             usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
             &source.map.blocks,x,y,tile
         ) {return;}
+        // Jo's new material charts consume only exact native walking
+        // plots, never the generic remapped timber donor identities.
+        if restore_jo_original_identity(
+            &source.map.map_name,&source.map.attributes.tileset_name,
+            usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
+            &source.map.blocks,x,y,tile,true
+        ) {return;}
         if let Some((room, cell)) = self.cell(source, x, y)
             && cell.drawings.is_some()
             && cell.authored_shape
@@ -686,6 +701,11 @@ mod tests {
         assert!(!restore_jo_original_relief_identity(map,bank,7,4,&blocks,12,0,&mut source));
         source.subtile_column=0;blocks[7]=0x1b;
         assert!(!restore_jo_original_relief_identity(map,bank,7,4,&blocks,0,4,&mut source));
+        assert!(super::restore_jo_original_identity(map,bank,7,4,&blocks,0,4,&mut source,true));
+        assert_eq!(source.metatile_id,0x1b);
+        assert!(!super::restore_jo_original_identity(map,bank,7,4,&blocks,0,4,&mut source,false));
+        blocks[7]=0x20;
+        assert!(!super::restore_jo_original_identity(map,bank,7,4,&blocks,0,4,&mut source,true));
     }
 
 

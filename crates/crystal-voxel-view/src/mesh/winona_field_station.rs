@@ -750,6 +750,7 @@ enum LabFloor {
     Diamond,
     Landing,
     Annex,
+    EntranceMat,
 }
 
 fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor> {
@@ -808,6 +809,7 @@ fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor
         212..=214 => Some(LabFloor::Stone),
         215 | 216 => Some(LabFloor::Diamond),
         229 | 230 => Some(LabFloor::Landing),
+        2 | 18 if source.metatile_id==0x4d => Some(LabFloor::EntranceMat),
         _ => None,
     }
 }
@@ -982,7 +984,13 @@ pub(super) fn append_floor_cell(
     // Exact authored expansion: four eastern columns of dry 0x01 blocks,
     // rows 1..4 except the real chart/display niche at block (6,2).
     // Do not claim legacy/unknown floor donors outside the original room.
-    if style == LabFloor::Annex {
+    if style == LabFloor::EntranceMat {
+        // Exactly the original four-by-two 8px threshold of the central
+        // aisle. Its native warp remains live; only its surface changes.
+        if !(8..12).contains(&world[0]) || !(22..24).contains(&world[1]) {
+            return false;
+        }
+    } else if style == LabFloor::Annex {
         if !frame
             .source_map_size_core_tiles
             .is_some_and(|s| s.to_array() == [18, 12])
@@ -1011,6 +1019,13 @@ pub(super) fn append_floor_cell(
         LabFloor::Landing => surface.stone(world, true),
         LabFloor::Diamond => surface.diamond(world),
         LabFloor::Annex => surface.annex(world),
+        LabFloor::EntranceMat => {
+            let u=world[0] as f32*8.;
+            let v=world[1] as f32*8.;
+            let chart=|x,z| [84050.+x,31504.+z];
+            append_quad(surface.mesh, [[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]],
+                [0.,1.,0.], [chart(u,v),chart(u,v+8.),chart(u+8.,v+8.),chart(u+8.,v)], [1.;4]);
+        }
     }
     mesh.authored_cells[index] = Some("northstar/winona-survey-floor");
     true
@@ -1021,6 +1036,27 @@ mod tests {
     use super::*;
     use crate::mesh::tests::{frame, source_with_tile};
     use bevy::prelude::{IVec2, UVec2};
+    #[test]
+    fn native_winona_threshold_material_retains_level_warp_and_exact_source() {
+        let mut source=source_with_tile(0x4d,0,2,2);
+        source.tileset_id="mn_echo_survey".into();
+        let mut f=frame(1,1,vec![source]);
+        f.map_id="MnWinonaFieldStation".into();
+        f.source_map_size_core_tiles=Some(UVec2::new(18,12));
+        f.grid_origin=IVec2::new(8,22);
+        let g=GridGeometry {width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut mesh=TerrainMeshData {authored_cells:vec![None],footing_heights:vec![0.],..Default::default()};
+        let shape=crate::profile::shape_for_source_on_map("MnWinonaFieldStation",&f.tiles[0].source);
+        assert!(append_floor_cell(&mut mesh,&f,&[&f.tiles[0]],&g,0,shape));
+        assert_eq!(mesh.footing_heights,[0.]);
+        assert_eq!(mesh.authored_cells,[Some("northstar/winona-survey-floor")]);
+        assert!(mesh.solid.positions.iter().all(|p|p[1]==0.));
+        assert_eq!(mesh.solid.uvs,[[84114.,31680.],[84114.,31688.],[84122.,31688.],[84122.,31680.]]);
+        assert!(mesh.textured.positions.is_empty());
+        f.grid_origin=IVec2::new(8,18);
+        let mut other=TerrainMeshData {authored_cells:vec![None],footing_heights:vec![0.],..Default::default()};
+        assert!(!append_floor_cell(&mut other,&f,&[&f.tiles[0]],&g,0,shape));
+    }
     #[test]
     fn native_lab_annex_dry_masonry_owns_only_expanded_walkable_floor() {
         let mut source = source_with_tile(1, 0, 0, 16);
@@ -1077,7 +1113,7 @@ mod tests {
             source
         };
         // Full native floor, entry diamond and pale landing; fixture glyphs,
-        // warp-carpet phases and unproven donor art keep their original paths.
+        // warp-carpet exact phases get their woven material; unproven donors stay native.
         assert_eq!(floor_style(&source(0x53, 0, 0, 214)), Some(LabFloor::Stone));
         assert_eq!(
             floor_style(&source(0x4c, 0, 0, 216)),
@@ -1087,8 +1123,8 @@ mod tests {
             floor_style(&source(0x4b, 0, 0, 230)),
             Some(LabFloor::Landing)
         );
-        assert_eq!(floor_style(&source(0x4d, 0, 2, 2)), None);
-        assert_eq!(floor_style(&source(0x4d, 0, 3, 18)), None);
+        assert_eq!(floor_style(&source(0x4d, 0, 2, 2)), Some(LabFloor::EntranceMat));
+        assert_eq!(floor_style(&source(0x4d, 0, 3, 18)), Some(LabFloor::EntranceMat));
         assert_eq!(floor_style(&source(0x59, 0, 0, 199)), None);
         assert_eq!(floor_style(&source(0x53, 0, 0, 213)), None);
         assert_eq!(

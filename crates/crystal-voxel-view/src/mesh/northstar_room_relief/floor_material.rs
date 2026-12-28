@@ -18,7 +18,7 @@ const UV_STRIDE: f32 = 1024.;
 
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
     let c = *floors().get(name)?.get(z)?.as_bytes().get(x)?;
-    (b'a'..=b'q').contains(&c).then(|| c - b'a')
+    (b'a'..=b'q').contains(&c).then(|| c - b'a').or_else(|| (b's'..=b'u').contains(&c).then(|| c - b'a'))
 }
 fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
     [UV_START + x, UV_Y + UV_STRIDE * f32::from(kind) + z]
@@ -47,6 +47,7 @@ fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
         }
         "TradeCenter" | "Colosseum" | "TimeCapsule" => 5,
         "MnIceOperations" => 17,
+        "MnMinneapolisDispatcherHouse" => 18,
         _ => return None,
     })
 }
@@ -130,10 +131,10 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             || source.metatile_id != expected
             || source.subtile_column as usize != sx as usize % 4
             || source.subtile_row as usize != sz as usize % 4
-            || frame
+            || (kind != 20 && frame
                 .boundary_warps
                 .iter()
-                .any(|w| w.x == x as i32 && w.y == z as i32)
+                .any(|w| w.x == x as i32 && w.y == z as i32))
         {
             continue;
         }
@@ -177,6 +178,26 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dispatcher_home_material_charts_keep_original_walk_and_mat_plots() {
+        let p=plans().iter().find(|p| p.map=="MnMinneapolisDispatcherHouse").unwrap();
+        let mut counts=[0usize;3];
+        for z in 0..p.height {
+            for x in 0..p.width {
+                let (block, role)=p.cell(x,z).unwrap();
+                let got=material(&p.map,x,z);
+                if role!=b'.' {assert_eq!(got,None);continue;}
+                let kind=if (3..=6).contains(&x)&&(3..=4).contains(&z) {19}
+                    else if (5..=6).contains(&x)&&z==7 {20}
+                    else {18};
+                assert_eq!(got,Some(kind));
+                if kind==20 {assert!(matches!(block,0x21|0x22));}
+                counts[usize::from(kind-18)]+=1;
+            }
+        }
+        assert_eq!(counts,[64,8,2]);
+        assert_eq!(furnishing_kind(p,1,3,b'd'),Some(18));
+    }
     #[test]
     fn furniture_underlay_matches_room_and_lounge_zone() {
         let p = plans().iter().find(|p| p.map == "Pokecenter2F").unwrap();

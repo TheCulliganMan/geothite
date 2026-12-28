@@ -1075,7 +1075,57 @@ fn ns_industrial_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     if kind==17.0 {return steel;} // unmarked blocked furnishing underlay
     return ns_operations_markings(p,aa,steel);
 }
+// Jo's installed native home: fine walnut parquet, a woven dispatch
+// household rug and the original two directional threshold arrows.
+fn ns_dispatcher_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    let q=p*0.70710678;
+    let parquet=vec2<f32>(q.x+q.y,q.y-q.x);
+    let group=floor(parquet/11.0);
+    let wood_p=select(parquet,parquet.yx,fract((group.x+group.y)*0.5)>0.1);
+    let timber=ns_wood(wood_p,0.0,aa)*vec3<f32>(0.81,0.92,1.07);
+    if kind==18.0 { return timber; }
+    let lo=select(vec2<f32>(48.,48.),vec2<f32>(80.,112.),kind==20.0);
+    let extent=select(vec2<f32>(64.,32.),vec2<f32>(32.,16.),kind==20.0);
+    let local=p-lo;
+    let nearest=min(local,extent-local);
+    let edge=min(nearest.x,nearest.y);
+    let gold=vec3<f32>(0.54,0.37,0.19);
+    let wine=vec3<f32>(0.19,0.045,0.052);
+    let linen=vec3<f32>(0.58,0.49,0.33);
+    var carpet=mix(wine,vec3<f32>(0.10,0.027,0.032),ns_mask(edge,1.15,aa));
+    carpet=mix(carpet,gold,ns_band(edge,2.0,0.35,aa)*0.9);
+    carpet=mix(carpet,linen,ns_band(edge,3.1,0.16,aa)*0.65);
+    if kind==20.0 {
+        carpet=mix(vec3<f32>(0.30,0.16,0.085),carpet,0.42);
+        let arrow=vec2<f32>(abs((fract(local.x/16.0)-0.5)*16.0),local.y-8.0);
+        let chevron=ns_band(arrow.y+arrow.x,2.0,0.65,aa)*ns_mask(arrow.x,4.5,aa)*ns_mask(abs(arrow.y),3.5,aa);
+        carpet=mix(carpet,linen,chevron);
+    } else {
+        let centered=abs(local-extent*0.5);
+        let border=max(centered.x/14.,centered.y/11.);
+        carpet=mix(carpet,gold,ns_band(border,1.,0.045,max(0.025,aa/14.)));
+        carpet=mix(carpet,linen,ns_band(border,0.89,0.020,max(0.025,aa/14.))*0.7);
+        // An envelope motif preserves the original dispatcher's central crest.
+        let mailbox=max(centered.x/6.0,centered.y/4.7);
+        let flap=ns_band(centered.x*0.55+local.y-16.,1.,0.3,aa)*ns_mask(centered.x,5.4,aa);
+        carpet=mix(carpet,gold,max(ns_band(mailbox,1.,0.07,max(0.025,aa/6.)),flap));
+        let side=vec2<f32>(abs(abs(local.x-32.)-23.),abs(local.y-16.));
+        carpet=mix(carpet,gold,ns_band(side.x+side.y,3.2,0.3,aa)*0.7);
+    }
+    return mix(timber,carpet*ns_weave(local,aa),smoothstep(0.28-aa,0.28+aa,edge));
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind==21.0 {
+        let local=p-vec2<f32>(64.,176.);
+        let edge=min(min(local.x,32.-local.x),min(local.y,16.-local.y));
+        let binding=ns_mask(edge,0.85,aa);
+        let d=abs((fract(local.x/4.0+0.5)-0.5)*4.)+abs(min(local.y,16.-local.y)-2.1);
+        let stitch=ns_band(d,1.15,0.24,aa);
+        var cloth=mix(vec3<f32>(0.34,0.095,0.055),vec3<f32>(0.15,0.046,0.032),binding);
+        cloth=mix(cloth,vec3<f32>(0.60,0.49,0.31),stitch*0.72);
+        return cloth*ns_weave(local,aa);
+    }
+    if kind>=18.0 {return ns_dispatcher_floor(p,kind,aa);}
     if kind>=15.0 {return ns_industrial_floor(p,kind,aa);}
     if kind<=2.0 {return ns_wood(p,kind,aa);}
     if kind<=4.0 {return ns_runner(p,kind,aa);}
@@ -1611,7 +1661,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<28432.0;
+        && in.uv.y>=10000.0 && in.uv.y<32528.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2501,9 +2551,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if source_fabric { response = vec3<f32>(0.98, 0.02, 0.15); }
     if ns_floor_kind >= 0.0 {
         let k=ns_floor_kind;
-        let cloth=(k==3.0 || k==4.0 || k==7.0 || k==8.0);
+        let cloth=(k==3.0 || k==4.0 || k==7.0 || k==8.0 || k==19.0 || k==20.0 || k==21.0);
         response=select(select(vec3<f32>(0.42,0.035,0.55),vec3<f32>(0.64,0.035,0.55),k<=2.0),vec3<f32>(0.94,0.02,0.18),cloth);
-        if k>=15.0 { response=vec3<f32>(0.63,0.045,0.43); }
+        if k>=15.0 && k<=17.0 { response=vec3<f32>(0.63,0.045,0.43); }
+        if k==18.0 { response=vec3<f32>(0.64,0.035,0.55); }
     }
 
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
