@@ -72,6 +72,7 @@ mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
 mod winona_retaining;
+mod leech_erratic;
 mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;

@@ -222,6 +222,9 @@ impl<'a> Projection<'a> {
         }
         // Whole native southern limestone terraces include the old excluded
         // cap phases, but no unrelated cliff, shoreline, or tree drawing.
+        if crystal_core::northstar::leech_erratic::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winona_retaining_sites::capture(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
