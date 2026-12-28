@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { publishAgentGuide } from './stage-northstar-agent.mjs';
+import { checkedOverview } from '../web-client/explorer/overview3d.js';
 
 export const playerAssets = [
   'asset-progress.js', 'audio-unlock.js', 'audio-worker-client.js', 'browser-session.js',
@@ -31,7 +32,7 @@ export const shellAssets = [
   'northstar/companion.css', 'northstar/home.css', 'northstar/home.js', 'northstar/lake.js',
   'northstar/cry.js', 'northstar/sounds.js',
   'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
-  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js', 'explorer/habitats.js',
+  'explorer/guide.js', 'explorer/overview3d.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js', 'explorer/habitats.js',
 ];
 const previewGuideAssets = [
   'explorer/manifest.json', 'explorer/trainers.json', 'explorer/trainer-portraits.png', 'explorer/trainer-teams.png',
@@ -42,7 +43,7 @@ const previewGuideAssets = [
 
 // Only the deliberate native-export artifact types may enter production.
 // Every image is bound to the manifest, every index to the same release pack.
-export async function verifyWorldGuide(root, plan, expectedSource) {
+export async function verifyWorldGuide(root, plan, expectedSource, includeNativeOverview=process.env.NORTHSTAR_MAP_3D==="1") {
   const read = async file => {
     const path = join(root, file);
     const info = await lstat(path);
@@ -249,6 +250,17 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   if (!trainers.size || audit.maps.some(room => room.objects.some(actor => actor.kind === 'OBJECTTYPE_TRAINER'
       && !trainerIndex.posts.some(post => post.section === room.id && post.object === actor.script))))
     throw new Error('Incomplete trainer guide');
+  if(includeNativeOverview) {
+    const sidecar=await json("overview3d.json");
+    const native=checkedOverview(sidecar,manifest);
+    if(!native) throw new Error("Native 3D Guide has incomplete or mismatched map coverage");
+    for(const periods of Object.values(native)) for(const row of Object.values(periods)) {
+      const bytes=await verifyHash(row.file,row.sha256);
+      if(bytes.length<26 || bytes.readUInt32BE(0)!==0x89504e47 || bytes.readUInt32BE(16)!==row.width || bytes.readUInt32BE(20)!==row.height) throw new Error("Native 3D Guide image dimensions mismatch: "+row.file);
+      files.push(row.file);
+    }
+    files.push("overview3d.json");
+  }
   return files;
 }
 
@@ -262,7 +274,7 @@ export async function guideRevision(guideDir) {
     hash.update(file).update(await readFile(new URL('../web-client/' + file, import.meta.url)));
   }
   if (guideDir) {
-    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json', 'review-input.json', ...(existsSync(join(guideDir,'encounters.json'))?['encounters.json']:[])]) {
+    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json', 'review-input.json', ...(existsSync(join(guideDir,'encounters.json'))?['encounters.json']:[]), ...(process.env.NORTHSTAR_MAP_3D==='1'?['overview3d.json']:[])]) {
       hash.update(file).update(await readFile(join(guideDir, file)));
     }
   }
@@ -296,7 +308,7 @@ export async function stageClient(output, production, guideDir = process.env.NOR
     if (!(await lstat(source)).isFile()) throw new Error('Expected a regular client asset: ' + file);
     if (file.startsWith('explorer/') && /\.(html|js)$/.test(file)) {
       const text = await readFile(source, 'utf8');
-      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|atlas\.js|world-audit\.js|habitats\.js|manifest\.json))(?=["'])/g;
+      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|atlas\.js|world-audit\.js|habitats\.js|overview3d\.js|manifest\.json))(?=["'])/g;
       await writeFile(join(output, file), text.replace(links, '$1?v=' + revision));
     } else {
       await copyFile(source, join(output, file));

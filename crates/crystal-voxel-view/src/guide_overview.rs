@@ -1,0 +1,74 @@
+//! Guide captures use a north-up, pixel-registerable orthographic map survey.
+//! This resource exists only in explicit native location capture sessions.
+use crate::VoxelCameraPose;
+use bevy::prelude::*;
+use crystal_render_api::VisualWorldFrame;
+
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct GuideOverviewCapture {
+    pub pixels: UVec2,
+}
+
+impl GuideOverviewCapture {
+    pub fn fit(self, frame: &VisualWorldFrame) -> Option<(VoxelCameraPose, Vec2)> {
+        let core = frame.source_map_size_core_tiles?;
+        if core.max_element() > u16::MAX as u32 {
+            return None;
+        }
+        let source = core * 2;
+        // Exactly all native source cells. Never accept a viewport or donor halo.
+        if frame.grid_origin != IVec2::ZERO
+            || frame.grid_size != source
+            || core.min_element() == 0
+            || self.pixels != core * 16
+            || !frame.tile_size.is_finite()
+            || frame.tile_size.min_element() <= 0.
+            || !frame.center.is_finite()
+        {
+            return None;
+        }
+        let extent = source.as_vec2() * frame.tile_size;
+        let target = Vec3::new(frame.center.x, 0., -frame.center.y);
+        let height = extent.max_element().max(256.) + 1024.;
+        Some((
+            VoxelCameraPose {
+                eye: target + Vec3::Y * height,
+                target,
+                up: Vec3::NEG_Z,
+                vertical_fov_radians: 1.,
+                near: 0.1,
+                far: height + 4096.,
+            },
+            extent,
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn complete_map_camera_preserves_extent_and_north_up() {
+        for core in [UVec2::new(18, 8), UVec2::new(92, 72), UVec2::new(8, 36)] {
+            let mut frame = VisualWorldFrame {
+                source_map_size_core_tiles: Some(core),
+                grid_size: core * 2,
+                tile_size: Vec2::splat(8.),
+                center: Vec2::new(14., -9.),
+                ..default()
+            };
+            let capture = GuideOverviewCapture { pixels: core * 16 };
+            let (pose, extent) = capture.fit(&frame).unwrap();
+            assert_eq!(extent, core.as_vec2() * 16.);
+            let view = pose.transform();
+            let right = view.rotation * Vec3::X;
+            let up = view.rotation * Vec3::Y;
+            assert!(right.distance(Vec3::X) < 0.0001 && up.distance(Vec3::NEG_Z) < 0.0001);
+            frame.grid_origin = IVec2::new(-4, 0);
+            assert!(capture.fit(&frame).is_none());
+            frame.grid_origin = IVec2::ZERO;
+            frame.grid_size.x -= 1;
+            assert!(capture.fit(&frame).is_none());
+        }
+    }
+}

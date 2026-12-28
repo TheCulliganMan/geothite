@@ -6298,11 +6298,15 @@ fn render_playfield(
         // can cross a distant map boundary even when the entire old atlas
         // remains valid. Hashing that new contributor set would otherwise
         // misclassify ordinary camera motion as a true source-content edit.
-        let desired_visual_window = visual_world_map_window(
+        let mut desired_visual_window = visual_world_map_window(
             visual_world_enabled,
             IVec2::new(i32::from(start_x), i32::from(start_y)),
             map,
         );
+        #[cfg(all(feature = "voxel-view", feature = "location-tester"))]
+        if runtime_shell.render_test_guide_overview {
+            desired_visual_window=VisualWorldWindow{origin:IVec2::ZERO,size:UVec2::new(u32::from(map.attributes.width)*4,u32::from(map.attributes.height)*4)};
+        }
         #[cfg(feature = "voxel-view")]
         let (visual_window, source_basis_retained) = source_window::select(
             rendered.visual_world_texture.as_ref().map(|_| VisualWorldWindow {

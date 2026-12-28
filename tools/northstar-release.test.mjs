@@ -78,7 +78,7 @@ async function fixture(t) {
   const tools = join(folder,'tools');
   await mkdir(tools);
   await mkdir(join(folder,'web-client/explorer'),{recursive:true});
-  await copyFile(join(root,'web-client/explorer/guide.js'),join(folder,'web-client/explorer/guide.js'));
+  for(const asset of ['guide.js','overview3d.js']) await copyFile(join(root,'web-client/explorer',asset),join(folder,'web-client/explorer',asset));
   await writeFile(join(folder,'package.json'),JSON.stringify({type:'module'}));
   const verifierPath = join(tools, 'northstar-release.mjs');
   for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms','world-atlas','northstar-story-route'])
