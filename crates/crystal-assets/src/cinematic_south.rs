@@ -383,6 +383,7 @@ impl GameDataSet {
             ("MnMankato", mankato),
             ("MnR03C00R01", tail),
             ("MnMinneapolis", metro),
+            ("MnMinneapolisGym", avrin_gym),
             ("MnMinneapolisDispatcherHouse", jo_house),
             ("MnMinneapolisDispatchOffice", dispatch),
             ("MnIceRecords", ada),
@@ -822,6 +823,89 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     } else {
         open_scene(data, room, "MnN2SouthVarelEntry");
     }
+    Ok(())
+}
+fn avrin_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    const AVRIN:&str="MnMinneapolisGymLeader";
+    const REWARD:&str="MnMinneapolisGymLeaderReward";
+    const FIRST:&str="MnN2SouthAvrinFirstAward";
+    // Split only the first-win path. Existing retry/rematch handling still
+    // enters the original reward, including its original optional reminders.
+    let original=rows(room,REWARD)?.clone();
+    let close=original.iter().position(|op|*op==c("closetext", &[])).context("Avrin award text")?;
+    ensure!(original[..close].contains(&c("giveitem", &["TM_THUNDERPUNCH","1"]))
+        && original[close+1..].contains(&c("iffalse", &["MnBadgeAvrinDispatch"]))
+        && original[close+1..].contains(&c("iffalse", &["MnSurveyAvrinSketch"]))
+        && original[close+1..].contains(&c("iffalse", &["MnBadgeAvrinMina"])));
+    let mut directions=original[close+1..].to_vec();
+    // Use returning text pages rather than the reward's terminating jumptext
+    // branches, so the real leader can walk back to her authored court.
+    for op in &mut directions {
+        for (branch,local,_) in [
+            ("MnBadgeAvrinDispatch","MnN2SouthAvrinDispatchRead","MnBadgeAvrinDispatchText"),
+            ("MnSurveyAvrinSketch","MnN2SouthAvrinSketchRead","MnSurveyAvrinSketchText"),
+            ("MnBadgeAvrinMina","MnN2SouthAvrinMinaRead","MnBadgeAvrinMinaText"),
+        ] {
+            if *op==c("iffalse", &[branch]) {*op=c("iffalse", &[local]);}
+        }
+    }
+    for (local,label) in [("MnN2SouthAvrinDispatchRead","MnBadgeAvrinDispatchText"),
+        ("MnN2SouthAvrinSketchRead","MnSurveyAvrinSketchText"),("MnN2SouthAvrinMinaRead","MnBadgeAvrinMinaText")] {
+        ensure!(room.scripts.contains_key(label),"missing Avrin direction {label}");
+        let mut body=page(label);body.push(end());put(room,local,body);
+    }
+    put(room,"MnN2SouthAvrinDirections",directions);
+    text(room,"MnBadgeAvrinDispatchText",&[
+        "AVRIN: ICE took ELLIS. He calls me when the lights go out. Today it was VOSS who answered.",
+        "Find ELLIS at RAIL DISPATCH on the west bank of MINNEAPOLIS. Go there before you leave town.",
+    ]);
+    text(room,"MnSurveyAvrinSketchText",&[
+        "AVRIN: ELLIS rang! First time he's called me with the lights on.",
+        "He's home with JO, just south of RAIL DISPATCH. Ask about the broken-ring sketch before you leave town.",
+    ]);
+    text(room,"MnBadgeAvrinMinaText",&[
+        "AVRIN: That broken ring on Ellis's sketch marks a pump at UNION DEPOT.",
+        "Take the road EAST to ST PAUL. Find the courier at UNION DEPOT. Show him the sketch, then speak to MINA beside him.",
+    ]);
+    text(room,"MnN2SouthAvrinCurrentText",&[
+        "AVRIN: Listen. Our feeders are on, but that other hum hasn't stopped. The strange load is on the railway supply.",
+        "ELLIS was following the freight orders. We have to find out what ICE is powering.",
+    ]);
+    let mut mission=vec![c("setlasttalked", &[AVRIN])];mission.extend(page("MnN2SouthAvrinCurrentText"));
+    mission.extend([c("scall", &["MnN2SouthAvrinDirections"]),c("setlasttalked", &["-1"]),end()]);
+    put(room,"MnN2SouthAvrinMission",mission);
+    let mut first=vec![c("scall", &["MnN2SouthAvrinMission"])];
+    if room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(AVRIN)&&o.script==AVRIN&&(o.x,o.y)==(8,2))
+        && [(7,2),(7,3)].into_iter().all(|(x,y)|staging_floor(data,room,x,y,&[])
+            && !room.events.coord_events.iter().any(|e|e.x==x&&e.y==y))
+    {
+        movement(room,"MnN2SouthAvrinIn",&["LEFT","DOWN"]);movement(room,"MnN2SouthAvrinOut",&["UP","RIGHT"]);
+        put(room,"MnN2SouthAvrinAct",vec![c("applymovement", &[AVRIN,"MnN2SouthAvrinIn"]),
+            c("faceobject", &[AVRIN,"PLAYER"]),c("showemote", &["EMOTE_SHOCK",AVRIN,"12"]),
+            c("scall", &["MnN2SouthAvrinMission"]),c("applymovement", &[AVRIN,"MnN2SouthAvrinOut"]),
+            c("turnobject", &[AVRIN,"DOWN"]),end()]);
+        put(room,"MnN2SouthAvrinLocal",vec![c("readvar", &["VAR_XCOORD"]),
+            c("ifnotequal", &["8","MnN2SouthAvrinMission"]),c("readvar", &["VAR_YCOORD"]),
+            c("ifnotequal", &["3","MnN2SouthAvrinMission"]),c("sjump", &["MnN2SouthAvrinAct"])]);
+        first[0]=c("scall", &["MnN2SouthAvrinLocal"]);
+    }
+    let staged_call=first.remove(0);
+    put(room,"MnN2SouthAvrinFirstMission",vec![
+        c("checkevent", &["EVENT_MN_HEADWATERS_REPORT"]),c("iftrue", &[DONE]),
+        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),c("iftrue", &[DONE]),
+        staged_call,end(),
+    ]);
+    first.push(c("scall", &["MnN2SouthAvrinFirstMission"]));
+    first.extend_from_slice(&original[..=close]);first.push(end());put(room,FIRST,first);
+    let leader=rows(room,AVRIN)?;
+    let at=leader.iter().position(|op|*op==c("sjump", &[REWARD])).context("first Avrin victory award")?;
+    ensure!(leader[..at].contains(&c("setevent", &["EVENT_MN_GYM_3_DEFEATED"]))
+        && leader[..at].contains(&c("setflag", &["ENGINE_PLAINBADGE"])));
+    leader[at]=c("sjump", &[FIRST]);
+    text(room,"MnMinneapolisGymLeaderGiftText",&[
+        "AVRIN: The CURRENT BADGE is yours! Take my TM for THUNDERPUNCH, too.",
+        "For HM STRENGTH, show the badge at the mill foreman's house south of us.",
+    ]);
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
