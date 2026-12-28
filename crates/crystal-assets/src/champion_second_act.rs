@@ -1181,7 +1181,10 @@ const FIELD_GROVE: &[&[&str]] = &[
     &["Read the birch on", "the west path,"],
     &["prints in snow,", "moss by east pool."],
     &["Reveal VERGLOOM.", "No catch needed."],
-    &["Report to me at", "ELY LEAGUE annex."],
+    &["Return via ELY's", "LEAGUE lobby."],
+    &["Ask the southeast", "challenger for"],
+    &["the ANNEX. Ask", "the east desk for"],
+    &["the FIELD STATION.", "I'll be there."],
 ];
 
 const FIELD_TALE: &[&[&str]] = &[
@@ -1190,8 +1193,10 @@ const FIELD_TALE: &[&[&str]] = &[
     &["Read the culvert,", "the tracks and"],
     &["the timber stack.", "Help the worker."],
     &["Find the blue ox", "and camp keeper."],
-    &["No catch needed.", "Return to ROWE"],
-    &["at the field hall", "in ELY's League."],
+    &["No catch needed.", "Return via ELY's"],
+    &["LEAGUE lobby. Ask", "the challenger"],
+    &["for the ANNEX.", "Ask its east desk"],
+    &["for the FIELD", "STATION. See you!"],
 ];
 
 const FIELD_RECONCILED: &[&[&str]] = &[
@@ -1373,12 +1378,12 @@ mod field_story_tests {
             .flat_map(|p| p.iter().copied()).collect::<Vec<_>>().join(" ");
         let grove = words(FIELD_GROVE);
         for cue in ["Route 8", "STILLROOT GROVE", "west path", "prints in snow",
-            "moss by east pool", "VERGLOOM", "No catch needed", "ELY LEAGUE annex"] {
+            "moss by east pool", "VERGLOOM", "No catch needed", "LEAGUE lobby", "southeast challenger", "ANNEX", "east desk", "FIELD STATION"] {
             assert!(grove.contains(cue), "missing first field cue {cue}");
         }
         let tale = words(FIELD_TALE);
         for cue in ["BEMIDJI", "TALL TALE TRAIL", "culvert", "tracks", "timber stack",
-            "worker", "blue ox", "camp keeper", "No catch needed", "ELY"] {
+            "worker", "blue ox", "camp keeper", "No catch needed", "ELY", "LEAGUE lobby", "ANNEX", "east desk", "FIELD STATION"] {
             assert!(tale.contains(cue), "missing second field cue {cue}");
         }
         assert!(words(FIELD_RECONCILED).contains("Three rare POKEMON are seen on two trails"));

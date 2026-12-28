@@ -105,6 +105,39 @@ fn art(c: VisibleShellController, label: &str) -> Result<VisibleShellController>
     capture(c, "NORTHSTAR_FIELD_EXPEDITION_ART", label)
 }
 #[test]
+#[ignore = "requires current Northstar Champion expedition rooms; native local return path"]
+fn field_expedition_return_uses_lobby_challenger_and_annex_east_desk() -> Result<()> {
+    let (root,r)=load();
+    for (map,label,pos) in [
+        ("MnLeagueLobby","MnLeagueChallenger",(20,13)),
+        ("MnChampionAnnex","MnCupFieldDesk",(22,6)),
+        (MAP,CURATOR,(14,6)),
+    ] {
+        let actor=r.data().maps[map].objects.iter().find(|o|o.script==label).context("real return contact")?;
+        assert_eq!((actor.x,actor.y),pos);
+    }
+    let mut c=fixture(&root,&r,"MnLeagueLobby",(20,14));
+    seed(&mut c,&[CHAMP])?;
+    talk(&mut c,Up);
+    page(&mut c,"MnCupLobbyOffer");
+    choice(&mut c,true);
+    finish(&mut c);
+    super::winona::at(&mut c,"MnChampionAnnex",(13,18));
+    super::northstar_ice_lair::walk(&mut c,&r,(22,7));
+    talk(&mut c,Up);
+    page(&mut c,"MnCupFieldOffer");
+    choice(&mut c,true);
+    finish(&mut c);
+    super::winona::at(&mut c,MAP,(13,18));
+    super::northstar_ice_lair::walk(&mut c,&r,(14,7));
+    talk(&mut c,Up);
+    super::winona::cinematic_read(&mut c,"MnCupSurveyIntro",
+        &["LEAGUE lobby","southeast challenger","ANNEX","east desk","FIELD STATION"]);
+    assert!(!event(&c,GROVE) && !event(&c,TALE) && !event(&c,WON));
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires integrated Northstar pack; synthetic local prior legendary sightings, no campaign replay"]
 fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     let (root, r) = load();
@@ -121,7 +154,7 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     page(&mut c, "MnCupSurveyIntro");
     c = art(c, "survey-01-visible-field-lead")?;
     super::winona::cinematic_read(&mut c, "MnCupSurveyIntro",
-        &["Route 8", "STILLROOT GROVE", "VERGLOOM", "No catch needed", "ELY LEAGUE annex"]);
+        &["Route 8", "STILLROOT GROVE", "VERGLOOM", "No catch needed", "LEAGUE lobby", "southeast challenger", "ANNEX", "east desk", "FIELD STATION"]);
     assert!(!event(&c, GROVE));
     seed(&mut c, &[SIGHT[0]])?;
     talk(&mut c, face);
@@ -132,7 +165,8 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     talk(&mut c, face);
     select(&mut c, 0)?;
     page(&mut c, "MnCupSurveyTaleIntro");
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnCupSurveyTaleIntro",
+        &["TALL TALE TRAIL","No catch needed","LEAGUE lobby","challenger","ANNEX","east desk","FIELD STATION"]);
     assert!(event(&c, GROVE) && !event(&c, TALE));
     seed(&mut c, &[SIGHT[1]])?;
     talk(&mut c, face);
