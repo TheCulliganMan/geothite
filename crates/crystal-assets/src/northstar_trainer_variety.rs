@@ -679,6 +679,49 @@ mod tests {
     }
 
     #[test]
+    fn field_ranger_and_industrial_adults_fill_native_player_scale_without_extra_hat_width() -> Result<()> {
+        let mut art: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        art.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
+        let mut seen = BTreeSet::new();
+        for (id, sole) in [
+            ("mn_var_field_ranger",8), ("mn_var_park_ranger",8),
+            ("mn_var_wildlife_ranger",8), ("mn_var_miner",10),
+            ("mn_var_miner_wardrobe_meg",10), ("mn_var_ore_surveyor",10),
+            ("mn_var_quarry_worker",10), ("mn_var_tunnel_engineer",10),
+            ("mn_var_harbor_mechanic",10),
+        ] {
+            let w = art.iter().find(|w| w.id == id).unwrap();
+            let field = cast_pixels::field(id, &serde_json::to_vec(&w.field)?)?;
+            let frames = field.as_chunks::<256>().0;
+            assert_eq!(frames.len(),6);
+            let native = minnesota_native_npc::compile_with_alpha(&serde_json::to_string(&w.native)?)?;
+            assert!(native.contains_key(&format!("gfx/sprites/{id}.color.png")));
+            for (pose, tile) in frames.iter().enumerate() {
+                assert!(seen.insert(*tile), "{id} reused a pose");
+                let fallback = w.native["overworld_frames"][pose]["rows"].as_array().unwrap()
+                    .iter().flat_map(|r| r.as_str().unwrap().bytes()).map(|c| c!=b'.').collect::<Vec<_>>();
+                assert_eq!(tile.iter().map(|p| p[3]!=0).collect::<Vec<_>>(),fallback);
+                assert!(tile[240..].iter().any(|p| p[3]!=0));
+            }
+            let front = &frames[0];
+            let width = |row:usize| front[row*16..(row+1)*16].iter().filter(|p| p[3]!=0).count();
+            // The matching real native player has head rows 5–8 of
+            // 15/14/15/13. Measure face anatomy, not hats or carried tools.
+            for row in 5..=7 { assert_eq!(width(row),14,"{id} narrow face at {row}"); }
+            assert!(width(8)>=12 && width(8)<=14);
+            for row in 10..=12 { assert!(width(row)>=12 && width(row)<=14,"{id} body at {row}"); }
+            assert_eq!(width(15),sole);
+            assert_eq!(front[15*16+7][3],0);
+            assert_eq!(front[15*16+8][3],0);
+            for (idle, step) in [(0,3),(1,4),(2,5)] {
+                assert_ne!(&frames[idle][13*16..],&frames[step][13*16..],"{id} missing step footfall");
+            }
+        }
+        assert_eq!(seen.len(),54);
+        Ok(())
+    }
+
+    #[test]
     fn researcher_variants_keep_their_canonical_class_and_distinct_pixel_ownership() -> Result<()> {
         let variants: Vec<Wardrobe> = serde_json::from_str(RESEARCHER_WARDROBES)?;
         let base: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
