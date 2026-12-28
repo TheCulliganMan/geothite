@@ -2550,6 +2550,39 @@ fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() 
 }
 
 #[test]
+fn whitetail_four_authored_ankles_keep_split_hooves_planted_and_bear_the_gait() {
+    for name in ["velvawn", "shedstag"] {
+        let rig = fixture(name);
+        check_skin(&rig);
+        let hooves: Vec<_> = rig.anatomy.iter().filter(|p| p.name.contains("/cloven hoof ")).collect();
+        assert_eq!(hooves.len(), 8);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in 0..=16 {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16.,
+                    Playback::Clamp, &mut pose).unwrap();
+                check_attachments(&rig, &pose, frame);
+                for j in [LEFT_FOOT, RIGHT_FOOT, super::LEFT_HIND, super::RIGHT_HIND] {
+                    assert_eq!(pose[j], rig.joints[j].bind, "{name} ankle displaced in {clip:?}");
+                }
+                rig.skin_matrices_into(&pose, &mut matrices).unwrap();
+                for part in &hooves {
+                    let floor = part.vertices.clone().map(|i| rig.skin_point(i, &matrices).y)
+                        .fold(f32::INFINITY, f32::min);
+                    assert!(floor.abs() < 0.008, "grounded hoof lifted in {clip:?}: {}", part.name);
+                }
+            }
+        }
+        for step in 0..=20 {
+            let phase = step as f32 / 20.;
+            rig.sample_locomotion(phase * rig.clip(Clip::Idle).duration, TAU * phase, 1., &mut pose);
+            check_attachments(&rig, &pose, step);
+        }
+    }
+}
+
+#[test]
 fn flying_bat_wrist_patagium_and_thumb_share_the_real_anatomical_span() {
     for name in ["deepulse", "noctector"] {
         let rig = fixture(name);

@@ -104,6 +104,11 @@ mod tests {
                     .count(),
                 2
             );
+            for name in ["continuous deer shoulder and barrel", "arched deer throat and scruff"] {
+                let coat = parts.iter().find(|p| p.name == name).unwrap();
+                assert!(coat.pigments.iter().filter(|c| c[2] > 0.45).count() > coat.positions.len() / 4,
+                    "{species}: the original moss/ghost undercoat must be legible");
+            }
             for joint in ["foot_left", "foot_right", "hind_left", "hind_right"] {
                 let hooves: Vec<_> = parts
                     .iter()
@@ -115,6 +120,9 @@ mod tests {
                         .iter()
                         .all(|p| p.positions.iter().any(|v| v[1].abs() < 0.0001))
                 );
+                assert!(hooves.iter().all(|p| p.pigments.iter()
+                    .filter(|c| c.iter().sum::<f32>() < 0.50).count() > p.positions.len() * 9 / 10),
+                    "nearly black cloven hoof halves, not colored shoes");
             }
             if species == "shedstag" {
                 assert!(
@@ -127,6 +135,11 @@ mod tests {
                 assert_eq!(parts.iter().filter(|p|p.joint=="head"&&p.name.starts_with("spectral shed-antler tether")).count(),2);
 
                 for joint in ["crest", "crest_right"] {
+                    let beam = parts.iter().find(|p| p.joint == joint
+                        && p.name.starts_with("shed guardian antler main beam")).unwrap();
+                    assert!(beam.pigments.iter().filter(|c| c[0] > 0.8).count() > beam.positions.len() / 3);
+                    assert!(beam.pigments.iter().filter(|c| c[2] > 0.45).count() > beam.positions.len() / 3,
+                        "native pale bone crest retains violet inner ridges");
                     assert_eq!(
                         parts
                             .iter()
@@ -159,6 +172,41 @@ mod tests {
                         .count()
                         >= 20
                 );
+                // The white pixels represent three separated source spots
+                // on each side. Count connected vertices at the actual
+                // triangle edges so a diffuse smear cannot pass a mere
+                // white-pigment-count test.
+                for side in [-1., 1.] {
+                    use std::collections::HashSet;
+                    let mut visible: HashSet<usize> = torso.positions.iter().zip(&torso.pigments)
+                        .enumerate().filter(|(_, (v, c))| side * v[0] > 12. && v[1] > 50. && c[0] > 0.8)
+                        .map(|(i, _)| i).collect();
+                    let mut neighbors = vec![Vec::new(); torso.positions.len()];
+                    for tri in torso.indices.chunks_exact(3) {
+                        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                        for (i, j) in [(a,b), (b,c), (c,a)] {
+                            if visible.contains(&i) && visible.contains(&j) {
+                                neighbors[i].push(j);
+                                neighbors[j].push(i);
+                            }
+                        }
+                    }
+                    let mut sizes = Vec::new();
+                    while let Some(seed) = visible.iter().next().copied() {
+                        visible.remove(&seed);
+                        let mut pending = vec![seed];
+                        let mut n = 0;
+                        while let Some(i) = pending.pop() {
+                            n += 1;
+                            for &j in &neighbors[i] {
+                                if visible.remove(&j) { pending.push(j); }
+                            }
+                        }
+                        sizes.push(n);
+                    }
+                    assert_eq!(sizes.len(), 3, "three separated white side markings: {sizes:?}");
+                    assert!(sizes.iter().all(|&n| n >= 6));
+                }
             }
             for p in parts {
                 assert!(p.positions.iter().flatten().all(|x| x.is_finite()));
@@ -177,6 +225,11 @@ mod tests {
             assert!(super::super::sculpt(&mut m, species));
             for j in [LEFT_FOOT, RIGHT_FOOT, LEFT_HIND, RIGHT_HIND, BRUSH] {
                 assert!(m.owners.contains(&j));
+            }
+            let back_z = if species == "shedstag" { -38. } else { -27. };
+            for (j, side, z) in [(LEFT_FOOT, -1., 16.), (RIGHT_FOOT, 1., 16.),
+                (LEFT_HIND, -1., back_z), (RIGHT_HIND, 1., back_z)] {
+                assert_eq!(m.hinges[j], Some(Vec3::new(side * 15., 12., z)));
             }
             assert!(!m.eyes.is_empty());
             assert!(
