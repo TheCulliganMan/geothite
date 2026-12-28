@@ -132,6 +132,11 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   skew=(.035 if fluid else .11 if serrated else .045)*math.sin(t*(7 if fluid else 13)+phase)
   W=width(t)*r*(1+skew*u+(.44 if label=='raised blade of spiral foam' else .13 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*((.96+.04*abs(f)) if fluid else (.85+.15*abs(f)));
+  if label=='interwoven current' and phase>=0:
+   # A descending waterfall neck narrows into the flaring base, rather
+   # than retaining the equal tube thickness of a manufactured ring.
+   taper=1-.27*math.exp(-((t-.80)/.13)**2)*clamp((t-.58)/.08)
+   W*=taper;D*=taper
   if label in ('upper current arm','webbed palm'):
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
@@ -160,6 +165,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
      corrected=limit*.50*(1+math.tanh((extent-limit*.50)/(limit*.50)))
      pos-=direction*(extent-corrected)
   if label=="interwoven current":
+   # Actual shallow longitudinal water furrows run down the falling
+   # curtain. Each continuous groove follows the transported flow
+   # frame; no disconnected floating decoration or roughness-only hack.
+   gate=clamp(min((t-.27)/.14,(.87-t)/.15))
+   groove=2.0*gate*(.5+.5*math.cos(6*a+2.1*PI*t+phase))**2
+   if phase>=0:groove*=clamp((pos.z+41.17683)/5)
+   pos-=(pos-p).normalized()*groove
    # The new cambered breaker has a wider low lip; lift only near the
    # physical pool. No hard clipping or zero-normal underside.
    y=pos.y-.23;pos.y=.23+.5*(y+math.sqrt(y*y+.09))
@@ -167,6 +179,16 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   tipfoam=foam or (t>.68 and label in ("curved web finger","webbed palm","swept horn","forked crown crest"))
   if label=='raised blade of spiral foam':
    y=pos.y-.28;pos.y=.28+.5*(y+math.sqrt(y*y+.14))
+   if phase<.5:
+    # The upper foam shelf was higher than both horns; fold it into the
+    # true wave crest and add a sharp irregular spilling lip, preserving
+    # the shoulder-contact region.
+    peak=clamp((pos.y-97)/18)
+    pos.y-=7.5*peak*peak
+    fringe=max(0,math.cos(9*PI*t+1.4))*wave(t)
+    pos+=U*(3.3*fringe*max(0,u)**3)+V*(2.8*fringe*max(0,-f))
+    tooth=max(0,1-abs((t*9+.16)%1-.57)/.24)
+    pos.y+=3.3*tooth*max(0,f)**.9*clamp((pos.y-92)/10)
    # White surf runs along the crest lip, receding into the deep blue
    # at the folded root; its exposed edge is bright from either side.
    edge=section(a)[0]
@@ -187,7 +209,32 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    surf=max(col[0],(.88*crest_gate+.81*wash_gate)*foam_edge*(.47+.53*breakup))
    remain=(1-surf)/max(.001,1-col[0])
    col=pigment(surf,col[1]*remain,col[2]*remain)
-  return tuple(spread(pos,t)),col
+  pos=spread(pos,t)
+  if label=='interwoven current' and phase>=0:
+   # A breaker is steep near its front lip and descends along a
+   # slanted, broad sloping back. A symmetric loop is a pretzel.
+   # Shape the broad middle/lower back without moving either real
+   # shoulder or grounded root; attached foam and trough sample this
+   # same deformed surface.
+   gate=clamp(min((pos.y-18)/18,(76-pos.y)/18))
+   gate=gate*gate*(3-2*gate)
+   # Preserve the previous exact native depth limit, tapering the bend
+   # smoothly to zero at the original outermost point.
+   pos.z-=8.0*gate*(1-math.exp(-max(0,pos.z+41.17683)/8.0))
+   # Crest rises into a divergent open face, not a rounded crown dome.
+   pos.y-=4.8*clamp((pos.y-99)/14)**2
+   pos.y-=2.7*math.exp(-((t-.52)/.135)**2)*clamp((pos.y-23)/20)
+   # Thin falling current becomes a shallow wash before joining the
+   # fixed final apron, not an inflated horizontal ring segment.
+   wash=clamp((t-.73)/.12)*clamp((1-t)/.09)
+   pos.y*=1-.32*wash
+   # Seat the existing first right-arm bearing rings within the
+   # continuous upper wave rather than a nearly exposed root.
+   root=math.exp(-((pos.x-15)/11)**2-((pos.y-81)/9)**2-((pos.z+8)/10)**2)*clamp((pos.z+30)/8)
+   pos.y-=4.2*root;pos.z+=1.4*root
+  if label=='swept horn' and phase>0 and pos.y>100:
+   pos.y=100+(pos.y-100)*.9487539
+  return tuple(pos),col
  part(name,label,joint,rows,sides,sample)
  def surface_normal(t,a):
   # At a curled ribbon the radial direction is not its real normal.
@@ -212,6 +259,8 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     angle=theta+(.48*q*lobes)*math.cos(a)+.045*q*math.sin(8*PI*t)
     P,normal=surface_normal(u,angle)
     pos=P+normal*(.20+(.42+.65*max(0,math.sin(5*PI*t+phase)))*q*math.sin(a))
+    if phase>=0 and pos.z < -40.5:
+     pos.z=-40.5-.67683*math.tanh((-40.5-pos.z)/.67683)
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'surface foam eddy ribbon',joint,18,10,foamtrace)
@@ -293,14 +342,14 @@ for side in (-1,1):
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
 
  if s<0:
-  horn=[(-9,96,-3),(-8,102,-3),(-13,107,-11),(-15,111,-20),(-19,115,-28)]
-  fork=[(-8,98,-3),(-12,105,-6),(-17,108,-15),(-22,111,-25)]
+  horn=[(-9,94,-3),(-11,101,-3),(-13,107,-6),(-14,111,-9),(-19,115,-12)]
+  fork=[(-8,96,-3),(-12,103,-2),(-19,108,1),(-27,111,5)]
  else:
-  horn=[(7,96,-3),(6,103,-4),(10,108,-13),(14,113,-22),(18,116,-29)]
-  fork=[(8,98,-3),(13,104,-8),(20,107,-16),(25,110,-26)]
+  horn=[(7,94,-3),(10,102,-4),(13,108,-6),(15,113,-9),(18,116,-13)]
+  fork=[(8,96,-3),(14,103,-2),(20,107,2),(27,110,6)]
  horn=[headturn((x,y+2.8*max(0,(y-96)/20),z)) for x,y,z in horn];fork=[headturn((x,y+2.5*max(0,(y-96)/18),z)) for x,y,z in fork]
- blade('swept horn',crest,horn,lambda t:5.2-1.9*t+1.95*wave(t),lambda t:2.25-.45*t,24,18,s*.5,False,True,True)
- blade('forked crown crest',crest,fork,lambda t:4.6-1.8*t,lambda t:1.75,20,16,s*.7,False,True,True)
+ blade('swept horn',crest,horn,lambda t:9.4-3.15*t+2.7*wave(t),lambda t:4.0-1.0*t,24,18,s*.5,False,True,True)
+ blade('forked crown crest',crest,fork,lambda t:7.1-2.4*t,lambda t:2.45,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
   upper=[(-15,80,0),(-27,76,-2),(-37,67,-8),(-43,57,-9),(-47,46,-4),(-50,38,4),(-52,31,14),(-54,26,23),(-54,22,29)]
