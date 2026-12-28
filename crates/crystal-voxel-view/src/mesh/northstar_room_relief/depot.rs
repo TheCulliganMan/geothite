@@ -375,27 +375,57 @@ const UPLINK_RED:Paint=[0.74,0.16,0.22];
 const UPLINK_LIT:Paint=[1.,0.43,0.47];
 
 fn uplink_dish(k:&mut Kit<'_>) {
-    // The five original source dishes had been generic box instruments.
-    // Concave inner reflector, narrow rolled rim and red feed mast.
-    k.block([2.25,13.75,0.,1.05,3.0,13.],UPLINK_SHADOW);
-    k.block([3.0,13.,1.05,1.65,3.6,12.4],UPLINK_FRAME);
-    k.block([6.55,9.45,1.65,5.8,6.5,9.5],UPLINK_BASE);
-    k.block([4.7,11.3,5.8,6.5,6.5,9.5],UPLINK_FRAME);
-    let profile=[(0.,6.55,UPLINK_SHADOW),(1.3,6.9,UPLINK_BASE),(2.6,7.6,UPLINK_FRAME),(4.1,8.8,UPLINK_FRAME),(5.6,10.5,UPLINK_FRAME),(6.2,11.7,UPLINK_RIM),(6.0,11.98,UPLINK_RIM),(5.7,11.6,UPLINK_FRAME),(4.2,9.8,UPLINK_FRAME),(2.7,8.35,UPLINK_RIM),(1.3,7.55,UPLINK_FRAME),(0.,7.4,UPLINK_FRAME)];
+    // Five actual red-tipped aerials are visible source landmarks. Build
+    // a braced industrial azimuth stand and a tilted parabolic reflector
+    // instead of a horizontal silver bowl atop pale square masonry.
+    k.block([2.55,13.45,0.,0.7,3.15,12.85],UPLINK_SHADOW);
+    k.block([2.85,13.15,0.7,1.05,3.45,12.55],UPLINK_BASE);
+    for x in [3.4,12.0]{for z in [4.,11.65]{
+        k.block([x-0.3,x+0.3,1.05,1.35,z-0.3,z+0.3],UPLINK_FRAME);
+    }}
+    k.ring([8.,8.],&[(2.75,1.05,UPLINK_SHADOW),(2.75,1.75,UPLINK_BASE),
+        (1.9,2.15,UPLINK_FRAME),(1.2,2.35,UPLINK_BASE),(1.1,5.65,UPLINK_BASE),
+        (1.55,6.25,UPLINK_FRAME),(1.03,6.55,UPLINK_SHADOW),(0.,6.55,UPLINK_SHADOW)]);
+    for (x,s) in [(4.25,-1.),(11.75,1.)]{
+        k.block([x-0.42,x+0.42,1.05,1.5,6.1,9.9],UPLINK_FRAME);
+        let pt=|r:f32,y:f32,z:f32|[8.+s*r,y,z];
+        k.face([pt(3.75,1.5,7.15),pt(0.95,5.8,7.15),pt(0.95,5.8,8.85),pt(3.75,1.5,8.85)],UPLINK_BASE);
+        k.face([pt(3.75,1.5,7.15),pt(3.75,1.5,8.85),pt(3.65,2.,8.85),pt(3.65,2.,7.15)],UPLINK_FRAME);
+    }
+    // The actual antenna faces an approaching player: front lip is lower
+    // and the inner curved silver reflector catches the light. Rolled rim,
+    // dark exterior shell and physically raised fine radial ribs.
+    let profile=[(0.,6.55,UPLINK_SHADOW),(1.3,6.9,UPLINK_BASE),(2.6,7.6,UPLINK_BASE),
+        (4.1,8.8,UPLINK_FRAME),(5.6,10.5,UPLINK_FRAME),(6.2,11.7,UPLINK_RIM),
+        (6.0,11.98,UPLINK_RIM),(5.7,11.6,UPLINK_FRAME),(4.2,9.8,[0.51,0.68,0.73]),
+        (2.7,8.35,[0.62,0.76,0.79]),(1.3,7.55,UPLINK_FRAME),(0.,7.4,UPLINK_BASE)];
+    let pt=|r:f32,h:f32,a:f32|{let z=r*a.sin();[8.+r*a.cos(),h-0.40*z,8.+z]};
     for pair in profile.windows(2) {
         let (r,h,c)=pair[0];let (s,j,_)=pair[1];
-        for i in 0..32 {
-            let a=i as f32*std::f32::consts::TAU/32.;
-            let b=(i+1)as f32*std::f32::consts::TAU/32.;
-            let p=|r:f32,h:f32,a:f32| {let z=r*a.sin();[8.+r*a.cos(),h+0.24*z,8.+z]};
-            let mut v=[p(r,h,a),p(s,j,a),p(s,j,b),p(r,h,b)];
-            if r==0. {v.rotate_left(1);}
+        for i in 0..40{
+            let a=i as f32*std::f32::consts::TAU/40.;
+            let b=(i+1)as f32*std::f32::consts::TAU/40.;
+            let mut v=[pt(r,h,a),pt(s,j,a),pt(s,j,b),pt(r,h,b)];
+            if r==0.{v.rotate_left(1);}
             k.face(v,c);
         }
     }
+    for i in 0..8{
+        let a=i as f32*std::f32::consts::TAU/8.;
+        // Thin stamped radial seams track the exact inner profile.
+        for q in profile[6..].windows(2){
+            let (r,h,_)=q[0];let(s,j,_)=q[1];
+            if s<0.1{continue;}
+            k.face([pt(r,h+0.06,a-0.012),pt(s,j+0.06,a-0.012),
+                pt(s,j+0.06,a+0.012),pt(r,h+0.06,a+0.012)],UPLINK_RIM);
+        }
+    }
+    // Under-reflector feedline and bright original red-tipped vertical feed.
     k.block([7.65,8.35,7.45,14.45,7.65,8.35],UPLINK_SHADOW);
+    for z in [6.15,9.55]{k.block([7.9,8.1,5.35,6.32,z,z+0.25],UPLINK_FRAME);}
     k.ring([8.,8.],&[(0.65,13.65,UPLINK_SHADOW),(0.65,14.25,UPLINK_FRAME),(0.5,14.5,UPLINK_FRAME),(0.,14.5,UPLINK_FRAME)]);
-    k.ring([8.,8.],&[(0.78,14.5,UPLINK_RED),(0.78,15.62,UPLINK_RED),(0.6,15.9,UPLINK_LIT),(0.,15.9,UPLINK_LIT)]);
+    k.ring([8.,8.],&[(0.78,14.5,UPLINK_RED),(0.78,15.62,UPLINK_RED),
+        (0.6,15.9,UPLINK_LIT),(0.,15.9,UPLINK_LIT)]);
 }
 fn uplink_power(k:&mut Kit<'_>) {
     k.block([0.6,15.4,0.,1.3,0.8,15.2],UPLINK_SHADOW);
