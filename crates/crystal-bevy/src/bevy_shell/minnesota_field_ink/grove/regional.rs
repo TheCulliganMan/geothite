@@ -274,27 +274,13 @@ pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree,
             },[1,1,2,3])
         }
         Stand::Boreal => {
-            if broad < 2 && pick < 5 {
-                (
-                    [&TAMARACK, &ASPEN, &BIRCH, &TAMARACK, &CEDAR][pick],
-                    [1, 1, 2, 3],
-                )
-            } else {
-                (
-                    [
-                        &SPRUCE,
-                        &WHITE_PINE,
-                        &TAMARACK,
-                        &FIR,
-                        &CEDAR,
-                        &JACK_PINE,
-                        &SPRUCE,
-                        &WHITE_PINE,
-                        &CEDAR,
-                    ][pick],
-                    [1, 1, 2, 3],
-                )
-            }
+            use crystal_core::northstar::tree_seasons::boreal::{BorealTree,boreal_tree};
+            (match boreal_tree(pick,broad) {
+                BorealTree::Tamarack=>&TAMARACK,BorealTree::Aspen=>&ASPEN,
+                BorealTree::Birch=>&BIRCH,BorealTree::Cedar=>&CEDAR,
+                BorealTree::Spruce=>&SPRUCE,BorealTree::WhitePine=>&WHITE_PINE,
+                BorealTree::Fir=>&FIR,BorealTree::JackPine=>&JACK_PINE,
+            },[1,1,2,3])
         }
         Stand::River => {
             if broad < 4 {

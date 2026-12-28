@@ -474,3 +474,6 @@ mod tests {
 
 #[path="tree_seasons/shore.rs"]
 pub mod shore;
+
+#[path="tree_seasons/boreal.rs"]
+pub mod boreal;

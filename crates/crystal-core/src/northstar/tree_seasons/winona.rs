@@ -32,20 +32,43 @@ fn hash(x:i32,y:i32)->u32 {
     let mut h=(x as u32).wrapping_mul(0x85eb_ca6b)^(y as u32).wrapping_mul(0xc2b2_ae35)^0x7149_c1bf;
     h^=h>>16;h=h.wrapping_mul(0x7feb_352d);h^=h>>15;h=h.wrapping_mul(0x846c_a68b);h^(h>>16)
 }
-fn salt()->i32 {
-    ("MnWinona".bytes().fold(2166136261u32,|a,b|(a^u32::from(b)).wrapping_mul(16777619))%4093)as i32
+fn salt(map:&str)->i32 {
+    (map.bytes().fold(2166136261u32,|a,b|(a^u32::from(b)).wrapping_mul(16777619))%4093)as i32
 }
+// Actual St Cloud 24x18 complete modern $05 forest, painted by the
+// identical existing civic stand (not the distinct river bank vegetation).
+#[rustfmt::skip]
+const ST_CLOUD:[u32;18]=[
+0x6fff,0xc3efff,0xc3ee03,0xc0c803,0xc0e803,0xc0c003,0x800003,0x800000,
+0x0,0x0,0x0,0xff,0x703,0xe305,0x3,0x380007,0x38c00b,0x3fefff,
+];
 pub fn half_at(map:&str,x:i32,y:i32)->Option<(u16,CivicTree)> {
+    if map=="MnStCloud" {
+        if x.rem_euclid(2)!=0||y.rem_euclid(4)!=0{return None;}
+        let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
+        if (0..24).contains(&bx)&&(0..18).contains(&by)&&ST_CLOUD[by as usize]&(1<<bx)==0{return None;}
+        return Some((5,civic_tree(hash(x.div_euclid(2)+salt(map),y.div_euclid(2)+1-salt(map))as usize)));
+    }
     if map!="MnWinona"||x<0||y<0||x%2!=0||y%4!=0{return None;}
     match *PLOTS.get((y/4)as usize)?.get((x/4)as usize)? {
         b'C'=>Some((0x89,if x%4==0 {CivicTree::Spruce}else{CivicTree::Cedar})),
-        b'S'=>Some((5,civic_tree(hash(x/2+salt(),y/2+1-salt())as usize))),
+        b'S'=>Some((5,civic_tree(hash(x/2+salt(map),y/2+1-salt(map))as usize))),
         _=>None,
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn st_cloud_actual_modern_stock_keeps_the_exact_existing_civic_front_tree(){
+        let mut counts=[0;7];
+        for y in 0..18{for x in 0..24{for side in [0,2]{
+            if let Some((raw,kind))=half_at("MnStCloud",x*4+side,y*4){
+                assert_eq!(raw,5);assert_ne!(ST_CLOUD[y as usize]&(1<<x),0);counts[kind as usize]+=1;
+            }else{assert_eq!(ST_CLOUD[y as usize]&(1<<x),0);}
+        }}}
+        assert_eq!(counts.iter().sum::<usize>(),254);
+        assert!(counts[..6].iter().all(|n|*n>0),"{counts:?}");
+    }
     #[test] fn urban_source_retains_canal_evergreens_and_civic_front_choices(){
         let(mut canal,mut stock)=(0,0);
         let mut mixed=std::collections::HashSet::new();

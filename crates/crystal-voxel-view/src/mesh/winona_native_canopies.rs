@@ -6,7 +6,7 @@ use crystal_core::northstar::tree_seasons::winona::{CivicTree,half_at};
 
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)
     ->Option<(GroveFamily,f32)>{
-    if height!=4||s.tileset_id.as_ref()!="johto"||s.metatile_id!=5
+    if height!=4||s.tileset_id.as_ref()!=if map=="MnStCloud"{"johto_modern"}else{"johto"}||s.metatile_id!=5
         ||s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8
         {return None;}
     let (raw,kind)=half_at(map,p[0],p[1])?;
@@ -24,6 +24,19 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn actual_st_cloud_modern_stock_keeps_civic_clear_and_winter_crowns(){
+        let mut count=0;
+        for y in (0..72).step_by(4){for x in (0..96).step_by(2){
+            let Some((raw,_))=half_at("MnStCloud",x,y)else{continue;};
+            let mut s=VisualTileSource{tileset_id:"johto_modern".into(),metatile_id:raw,
+                subtile_column:(x%4)as u8,subtile_row:0,tile_index:0x1e};
+            let (GroveFamily::Minnesota{tree:clear,..},scale)=screen("MnStCloud",[x,y],&s,4,false).unwrap()else{panic!()};
+            assert_eq!(screen("MnStCloud",[x,y],&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+            s.tileset_id="johto".into();assert!(screen("MnStCloud",[x,y],&s,4,true).is_none());
+            count+=1;
+        }}
+        assert_eq!(count,254);
+    }
     #[test] fn canal_source_never_loses_evergreen_identity_in_winter() {
         let(mut canal,mut stock)=(0,0);
         for y in (0..56).step_by(4){for x in (0..64).step_by(2){
