@@ -21,6 +21,8 @@ mod medical_rooms;
 mod city_fixtures;
 #[path = "northstar_room_relief/granite_works.rs"]
 mod granite_works;
+#[path = "northstar_room_relief/seed_house.rs"]
+mod seed_house;
 #[path = "northstar_room_relief/gate_exhibits.rs"]
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -90,6 +92,8 @@ fn plans() -> &'static [Plan] {
     PLANS.get_or_init(|| {
         let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
             .expect("reviewed native room relief plans");
+        all.retain(|p|p.map!="MnMankatoSeedHouse");
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/seed_house.json")).expect("actual eight-by-eight Mankato seed house source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/jo_home.json"))
             .expect("source-authenticated dispatcher residence"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/north_bell.json")).expect("source-authenticated North Bell ship"));
@@ -519,7 +523,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if seed_house::fixture(self,plan) || granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
