@@ -11,6 +11,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
         | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
+        | "MnR11C00R01" | "MnR11C00R02"
         | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
         | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
@@ -95,6 +96,13 @@ pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
             || ((16..=19).contains(&tile.x) && (46..=47).contains(&tile.y)),
         "MnR14C01R01" => ((16..=19).contains(&tile.x) && (0..=5).contains(&tile.y))
             || ((22..=23).contains(&tile.x) && (0..=5).contains(&tile.y)),
+        // Three enclosed freshwater kettle ponds west of the North Shore.
+        // Exact raw WATER components: 36 and 44 on the basalt trail, 48
+        // in the wooded Split Rock approach. Superior is east of these
+        // bounds; separate waterfalls, outlet channels and coves stay wet.
+        "MnR11C00R01" => ((4..=11).contains(&tile.x) && (16..=21).contains(&tile.y))
+            || ((6..=15).contains(&tile.x) && (34..=39).contains(&tile.y)),
+        "MnR11C00R02" => (6..=15).contains(&tile.x) && (8..=15).contains(&tile.y),
         _ => seasonal_water_map(map) && !river_ice_map(map),
     }
 }
@@ -207,6 +215,8 @@ pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
         "MnR09C01R01" => &[(13,15)],
         "MnR10C00R00" => &[(59,32)],
         "MnR10C01R00" => &[(17,33),(3,35)],
+        "MnR11C00R01" => &[(8,18),(11,36)],
+        "MnR11C00R02" => &[(11,12)],
         "MnR12C00R00" => &[(31,26),(50,15),(26,10)],
         "MnR12C00R01" => &[(13,3)],
         "MnR13C00R00" => &[(11,15),(47,43)],
@@ -325,6 +335,8 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR08C00R01" => &[(34,6),(57,10),(30,26)], // 928 water/ice
         "MnR08C01R00" => &[(7,22)], // 16 water/ice
         "MnR08C01R01" => &[(7,15)], // 136 water/ice
+        "MnR11C00R01" => &[(4,18),(15,37)],
+        "MnR11C00R02" => &[(15,11)],
         "MnR12C00R00" => &[(21,8)], // 474 water/ice
         "MnR12C00R01" => &[(26,4)], // 100 water/ice
         "MnR13C00R00" => &[(47,11)], // 364 water/ice
@@ -525,5 +537,26 @@ mod grand_rapids_basin_tests {
         assert!(ice_hole("MnGrandRapids",TilePosition::new(36,39),48,48));
         assert_eq!(ice_shack_origin("MnGrandRapids",TilePosition::new(16,40)),Some(TilePosition::new(16,40)));
         assert!(!river_ice_map("MnGrandRapids"));
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn north_shore_ponds_freeze_without_superior_or_waterfalls() {
+    for (map,ice,bank,center,coast,falls) in [
+        ("MnR11C00R01",(8,17),(4,18),(8,18),(58,30),(25,24)),
+        ("MnR11C00R02",(10,9),(15,11),(11,12),(60,30),(25,24)),
+    ] {
+        let p=|(x,y)|TilePosition::new(x,y);
+        assert!(seasonal_raw_at(map,p(ice),permissions::WATER));
+        for phase in [Phase::Frozen,Phase::FrozenLocked,Phase::Open] {
+            for position in [bank,center,coast] {
+                assert_eq!(effective_permission(map,phase,p(position),64,48,permissions::WATER),permissions::WATER);
+            }
+            assert_eq!(effective_permission(map,phase,p(falls),64,48,permissions::WATERFALL),permissions::WATERFALL);
+        }
+        assert_eq!(effective_permission(map,Phase::Frozen,p(ice),64,48,permissions::WATER),permissions::FLOOR);
+        assert_eq!(effective_permission(map,Phase::FrozenLocked,p(ice),64,48,permissions::WATER),permissions::WALL);
+        assert_eq!(effective_permission(map,Phase::Open,p(ice),64,48,permissions::WATER),permissions::WATER);
     }
 }

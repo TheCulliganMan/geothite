@@ -256,7 +256,12 @@ fn outdoor_water_scene(
             checked_move_by_stride(tile, facing, StepOptions::default().stride_tiles)
                 .is_some_and(|target| winter_water::ice_hole(name, target, w, h))
         });
-    (frozen && !afloat && (!fishing || hole), hole)
+    // Mixed North Shore chunks contain small inland ponds but the coastal
+    // background remains Lake Superior. A grass or road battle here must
+    // not freeze the visible big lake simply because the inland phase is on.
+    let coast = matches!(name, "MnR11C00R01" | "MnR11C00R02");
+    let local = !coast || winter_water::standing_basin(name,tile) || hole;
+    (frozen && local && !afloat && (!fishing || hole), hole)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -746,6 +751,17 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::{Landscape, Scene, Shore, TimeOfDay, WIDTH};
+
+    #[test]
+    fn cold_north_shore_battle_does_not_freeze_superior() {
+        use super::{Direction, Phase, TilePosition, outdoor_water_scene};
+        let scene = |tile, fishing, facing| outdoor_water_scene(
+            "MnR11C00R01",Phase::Frozen,true,false,fishing,Some((64,48)),tile,facing);
+        assert_eq!(scene(TilePosition::new(42,30),false,Direction::Right),(false,false));
+        assert_eq!(scene(TilePosition::new(42,30),true,Direction::Right),(false,false));
+        assert_eq!(scene(TilePosition::new(7,18),true,Direction::Right),(true,true));
+        assert_eq!(scene(TilePosition::new(7,18),false,Direction::Right),(true,false));
+    }
 
     #[test]
     fn live_battle_ice_art_respects_runtime_phase_and_real_fishing_hole() {
