@@ -92,6 +92,51 @@ impl TileArt<'_> {
             self.stroke(f(i), f(i + 1), width, h, ink);
         }
     }
+    fn slabs(&mut self) {
+        // The original 32x16 drawing contains seven low, naturally broken
+        // shale pieces. Keep their exact staggered positions, but give them
+        // bevels and continuous stone contours instead of pixel rectangles.
+        for (index, (x, z, rx, rz)) in [
+            (6.8, 2.6, 5.0, 1.62),
+            (24.2, 2.7, 4.6, 1.66),
+            (4.6, 7.3, 3.0, 1.55),
+            (17.5, 6.9, 5.15, 1.72),
+            (28.7, 7.6, 1.6, 1.4),
+            (10.5, 12.1, 4.7, 1.92),
+            (25.4, 12.3, 3.6, 1.54),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let ring = |i: usize, r: f32, h: f32| {
+                let a = i as f32 * TAU / 9.;
+                let jitter = 0.91 + ((i * 7 + index * 13) % 6) as f32 * 0.028;
+                [
+                    x + rx * r * jitter * a.cos(),
+                    h,
+                    z + rz * r * jitter * a.sin(),
+                ]
+            };
+            let top = 0.12 + index as f32 * 0.007;
+            let pale = self.tint(0);
+            let mid = self.tint(1);
+            let dark = self.tint(2);
+            for i in 0..9 {
+                let j = (i + 1) % 9;
+                let a = ring(i, 1., 0.);
+                let b = ring(j, 1., 0.);
+                let c = ring(i, 0.83, top);
+                let d = ring(j, 0.83, top);
+                self.triangle([a, b, d], dark);
+                self.triangle([a, d, c], dark);
+                self.triangle(
+                    [[x, top + 0.016, z], c, d],
+                    if (i + index) % 5 == 0 { pale } else { mid },
+                );
+            }
+        }
+    }
+
     fn cup(&mut self) {
         let [pale, brass, plum, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
         // Same lilac cup and bronze/pale original colors, a continuous
@@ -224,9 +269,11 @@ pub(super) fn append(
     if owner != "MnMankato" {
         return false;
     }
-    let Some(kind) = minnesota_places::mankato_print(&print) else {
+    let kind = minnesota_places::mankato_print(&print);
+    let slabs = minnesota_places::mankato_slab_print(&print);
+    if kind.is_none() && !slabs {
         return false;
-    };
+    }
     let origin = region.map_or(IVec2::ZERO, |r| r.origin);
     let local = IVec2::new(print.x, print.y) * 2;
     let start = local + origin - surface.frame.grid_origin;
@@ -243,7 +290,7 @@ pub(super) fn append(
     {
         return true;
     }
-    let (b, glyph) = if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+    let (b, glyph) = if slabs || matches!(kind, Some(MankatoPrint::Cup | MankatoPrint::Arch)) {
         (1, 6)
     } else {
         (2, 5)
@@ -322,11 +369,13 @@ pub(super) fn append(
         snow,
     };
     match kind {
-        MankatoPrint::Cup => art.cup(),
-        MankatoPrint::Arch => art.bridge(),
-        MankatoPrint::Aster => art.aster(),
-        MankatoPrint::Fern => art.fern(),
-        MankatoPrint::Clover => art.clover(),
+        Some(MankatoPrint::Cup) => art.cup(),
+        Some(MankatoPrint::Arch) => art.bridge(),
+        Some(MankatoPrint::Aster) => art.aster(),
+        Some(MankatoPrint::Fern) => art.fern(),
+        Some(MankatoPrint::Clover) => art.clover(),
+        None if slabs => art.slabs(),
+        _ => return false,
     }
     true
 }

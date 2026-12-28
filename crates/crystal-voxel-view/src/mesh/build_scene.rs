@@ -2531,6 +2531,11 @@ fn build_terrain_mesh_internal_with_background(
             }
             if authored_enabled && images.is_some() && minnesota
                 && !matches!(source_shapes[index],CellShape::Cutout {solid:SolidKind::Flower,..})
+                && mankato_civic_paving::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                continue;
+            }
+            if authored_enabled && images.is_some() && minnesota
+                && !matches!(source_shapes[index],CellShape::Cutout {solid:SolidKind::Flower,..})
                 && mankato_boardwalk::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
                 continue;
             }
@@ -2572,6 +2577,10 @@ fn build_terrain_mesh_internal_with_background(
             {
                 // The 2D Mankato walk retains its actual flower decoration.
                 // Preserve animated volume and replace only its lawn underlay.
+                if authored_enabled && minnesota && mankato_civic_paving::append(
+                    &mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                    continue;
+                }
                 if authored_enabled && minnesota && mankato_boardwalk::append(
                     &mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
                     continue;
