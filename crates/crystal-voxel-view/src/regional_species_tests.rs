@@ -1954,3 +1954,24 @@ fn parafloss_domed_silk_ribs_follow_native_crest_and_hover_clips() {
         }
     }
 }
+
+#[test]
+fn thundraze_three_lightning_mane_planes_keep_native_bison_rig() {
+    let rig=fixture("thundraze");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("continuous layered shaggy high bison mane")).count(),1);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("upturned solid keratin bison horn")).count(),2);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Thundraze lightning mane");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

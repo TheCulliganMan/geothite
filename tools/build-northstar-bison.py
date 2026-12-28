@@ -76,6 +76,27 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
+# F051's adult has THREE bold connected lightning fur planes that
+# wrap the dark hump, not sparse high-frequency gold dabs. Each
+# angular tooth is an authored transverse coat line: exact four
+# native inks, no emission or separate lightning props.
+def zig(q):
+    return 1-4*abs((q%1)-.5)
+def thunder_planes(t,a):
+    f=math.sin(a)
+    around=(a%math.tau)/math.pi
+    flank=smoothstep((f+.30)*3.6)
+    gold=0.;relief=0.
+    for i,base in enumerate((.23,.46,.69)):
+        center=base+.045*zig(3.0*around+.21*i)+.018*zig(6.0*around+.43*i)
+        distance=abs(t-center)
+        stripe=smoothstep((.057-distance)/.014)*flank
+        # A low physical fur crest traces each continuous angular
+        # edge while remaining inside the existing hump silhouette.
+        edge=math.exp(-((t-center-.042)/.021)**2)*flank
+        gold=max(gold,stripe);relief=max(relief,edge)
+    return gold,relief
+
 for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
     calf=stage==0;storm=stage==2;fore=26+stage*3;back=-22-stage*5
     # Bison family has a high shoulder hump, sloping dorsal spine and
@@ -93,9 +114,12 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         z=back-23+(fore-back+48)*t
         # The lightning pattern is an actual bright zigzag around the adult
         # shoulder on both flanks, echoing source bands not generic sparks.
-        stripe=abs(f-(.44+.23*math.cos(7*PI*t+1.6*abs(u))+.15*math.sin(12*PI*t)))
-        gold=smoothstep((.115-stripe)*12)*smoothstep((t-.25)*5) if storm else 0
-        light=clamp((.82 if calf else .68 if not storm else .13)*(1-front*.6)+.13*lock*(1-front)+gold)
+        if storm:
+            gold,_=thunder_planes((z+24)/82,a)
+            # The underlying pelt retains the same broad lightning
+            # paths when a small sliver is visible between mane locks.
+            return (x,yy,z),pigment(.012*lock,.985*gold+.045*(1-gold),.94*(1-gold))
+        light=clamp((.82 if calf else .68)*(1-front*.6)+.13*lock*(1-front))
         dark=max(.88*(1-light),.27*front*shag)
         return (x,yy,z),pigment(.04*lock,.96*light,.94*dark)
     mesh_part(species,'continuous sloping bison shoulder and low rump','body',36,34,torso,0)
@@ -107,15 +131,19 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         x=u*r*(33+2*stage+1.6*droop)
         yy=51+3*t+r*f*(23+hump*.72)+r*(2.2*droop+.7*fine)*max(0,f)-r*4.5*droop*max(0,-f)
         z=back+8+(fore-back+18)*t
-        band=abs(f-(.34+.24*math.cos(7*PI*t+1.4*abs(u))+.16*math.sin(12*PI*t)))
-        gold=smoothstep((.14-band)*12)*smoothstep((t-.14)*4) if storm else 0
         if storm:
-            dors=abs(u-(.35*math.sin(6*PI*t)+.16*math.sin(12*PI*t)))
-            flash=smoothstep((.21-dors)*8)*smoothstep((f-.45)*4)*smoothstep((t-.12)*5)*smoothstep((.87-t)*5)
-            gold=max(gold,flash)
-        light=max(gold,(.58 if calf else .46 if not storm else .08)*(1-.44*droop))
+            gold,edge=thunder_planes(t,a)
+            x+=u*r*.85*edge
+            yy+=r*f*1.4*edge
+            # Preserve the original exact mature physical height.
+            yy=51.+(yy-51.)*.977165
+            # Exact original yellow ink fills broad crest stripes;
+            # dark fur separates them clearly in every oblique view.
+            light=.98*gold+.04*(1-gold)
+            return (x,yy,z),pigment(.016*fine,.98*light,.96*(1-light))
+        light=(.58 if calf else .46)*(1-.44*droop)
         return (x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
-    mesh_part(species,'continuous layered shaggy high bison mane','body',34,32,mantle,0)
+    mesh_part(species,'continuous layered shaggy high bison mane','body',64 if storm else 34,48 if storm else 32,mantle,0)
     # Shaggy front shoulder cloak. Several closed swept curls taper
     # together into a single mane silhouette; fine ridges sculpt fur,
     # lighter hair tips and darker roots follow the actual color banks.
@@ -127,8 +155,13 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                 locks=(.5+.5*math.cos(5*PI*u+13*t))**9
                 gold=0
                 if storm:
-                    gold=smoothstep((.13-abs(t-.43-.13*math.cos(u*PI*2+j)))*7)
-                light=max(gold,(.80 if calf else .48)*(1-.70*t)*(1-.40*locks))
+                    # Restore dark shoulder fur and one bold angular
+                    # stripe on each overlapping lock, continuing the
+                    # corresponding three hump planes.
+                    line=.36+.17*zig((u+1)*1.35+j*.17)
+                    gold=smoothstep((.105-abs(t-line))/.035)
+                    return pigment(.02*locks,.98*gold+.06*(1-gold),.95*(1-gold))
+                light=(.80 if calf else .48)*(1-.70*t)*(1-.40*locks)
                 return pigment(.035*locks,.94*light,.94*(1-light)+.02*locks)
             curve(species,'swept shaggy shoulder mane lock','body',24,18,ctrl,lambda t:9-5.6*t,lambda t:6-3.1*t,coat)
     # A broad muzzle, true horn roots and forehead forehead hair. Native

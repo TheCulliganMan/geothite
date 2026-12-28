@@ -1085,7 +1085,7 @@ mod tests {
     }
     #[test]
     fn bison_family_preserves_shaggy_hump_cloven_hooves_and_keratin_horns() {
-        for (name, count, verts, locks) in [("sodcalf", 24, 11944, 2), ("rumblehide", 27, 13198, 4), ("thundraze", 29, 14030, 6)] {
+        for (name, count, verts, locks) in [("sodcalf", 24, 11944, 2), ("rumblehide", 27, 13198, 4), ("thundraze", 29, 15998, 6)] {
             let selected = BISON.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
             assert_eq!(selected.len(), count);
             assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
@@ -1098,7 +1098,31 @@ mod tests {
             }
             if name == "thundraze" {
                 let mane = selected.iter().find(|p| p.name == "continuous layered shaggy high bison mane").unwrap();
-                assert!(mane.pigments.iter().filter(|p| p[1] > 0.6 && p[1] > p[2]).count() > 20);
+                assert!(mane.pigments.iter().filter(|p| p[1] > 0.8 && p[1] > p[2]).count() > 250);
+                // The authored cap/ring grid preserves its physical
+                // longitudinal ordering. In each of the 25 upper
+                // cross-section columns, count exactly 3 separated
+                // gold runs from rear to front (never disconnected dabs).
+                assert_eq!(mane.pigments.len(),63*48+2);
+                for azimuth in 0..=24 {
+                    let mut runs=0;
+                    let mut was_gold=false;
+                    for ring in 0..63 {
+                        let gold=mane.pigments[1+ring*48+azimuth][1]>0.8;
+                        if gold && !was_gold { runs+=1; }
+                        was_gold=gold;
+                    }
+                    assert_eq!(runs,3,"exact native three thunder planes at azimuth {azimuth}");
+                }
+                // Three distinct bright angular coat planes across
+                // the actual upper hump, not scattered little spots.
+                for center in [0.23,0.46,0.69] {
+                    for side in [-1.,1.] {
+                        assert!(mane.positions.iter().zip(&mane.pigments).filter(|(p,w)|
+                            p[0]*side>4. && p[1]>54. && ((p[2]+24.)/82.-center).abs()<0.11 && w[1]>0.8).count()>25);
+                    }
+                }
+
             }
             assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
         }
