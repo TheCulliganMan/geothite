@@ -110,5 +110,30 @@ fn native_skink_family_preserves_tapered_real_tail_and_regenerated_decoy() {
         assert!(m.owners.contains(&RIGHT_TIP));
         assert!(m.owners.contains(&RIGHT_HIND));
         assert_eq!(m.eyes.len(), if adult { 2 } else { 1 });
+        if adult {
+            let tail=parts.iter().find(|p|p.name=="long arched tapering native tail").unwrap();
+            let rings=tail.pigments[1..tail.pigments.len()-1].chunks_exact(40)
+                .map(|row|row.iter().filter(|w|w[0]+w[1]>0.65).count()).collect::<Vec<_>>();
+            assert!(rings.iter().skip(10).filter(|&&n|n==40).count()>=12,
+                "wide pale regeneration collars must wrap around the actual tail");
+            assert!(rings.iter().skip(10).filter(|&&n|n==0).count()>=12);
+            for (i,leaf) in parts.iter().filter(|p|p.name=="folded false-eye tail lobe").enumerate() {
+                assert!(leaf.pigments.iter().filter(|w|w.iter().sum::<f32>()<0.45).count()>=100);
+                assert!(leaf.pigments.iter().filter(|w|w[0]>0.60).count()<=12);
+                // Preserve native front false-eye surface at x44/66, y88.
+                // Ray tracing the source mesh prevents a floating eye.
+                let x=if i==0 {44.0} else {66.0};
+                let depth=leaf.indices.chunks_exact(3).filter_map(|tri| {
+                    let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|leaf.positions[i as usize]);
+                    let det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+                    if det.abs()<1e-8{return None;}
+                    let u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(88.0-c[1]))/det;
+                    let v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(88.0-c[1]))/det;
+                    (u>=0.0&&v>=0.0&&u+v<=1.0).then_some(u*a[2]+v*b[2]+(1.0-u-v)*c[2])
+                }).fold(f32::NEG_INFINITY,f32::max);
+                assert!((-14.0..-11.0).contains(&depth));
+            }
+        }
+
     }
 }

@@ -85,7 +85,16 @@ for species in ('rekink','revertail'):
   part(species,label,joint,rows,sides,sample)
  # Native moving tail split exactly at the original RIGHT and RIGHT_TIP.
  def tail(t):return (63*math.sin(2.01*t),32+41*t*t,-31-32*math.sin(PI*t)+5*t**9)
- swept('long arched tapering native tail','right',tail,lambda t:15-5*t,lambda t:12-4*t,50,40,lambda t,a:skin(t,a) if adult else pigment(0,.72*(1-smooth(.0,.35,t))*max(0,math.sin(a)),.94-.65*(1-smooth(.0,.35,t))*max(0,math.sin(a))))
+ def tail_ink(t,a):
+  # Three dorsal stripes enter the base, then turn into wide light/dark
+  # regeneration collars, continuing around the physical circumference.
+  if not adult:return pigment(0,.72*(1-smooth(.0,.35,t))*max(0,math.sin(a)),.94-.65*(1-smooth(.0,.35,t))*max(0,math.sin(a)))
+  waveform=math.cos(2*PI*(4.25*t-.10+.08*math.cos(a)))
+  band=smooth(-.23,.22,waveform)
+  r=pigment(.24*band*max(0,math.sin(a)),.96*band*(1-.24*max(0,math.sin(a))),.94*(1-band))
+  mix=smooth(.10,.28,t);base=skin(t,a)
+  return tuple((1-mix)*base[k]+mix*r[k] for k in range(4))
+ swept('long arched tapering native tail','right',tail,lambda t:15-5*t,lambda t:12-4*t,50,40,tail_ink)
  if not adult:
   def tip(t):return(55-29*t,65+19*math.sin(2*t),-36+23*t*t)
   swept('tapered regenerated tail tip','tip_right',tip,lambda t:13-5*t,lambda t:11-4*t,30,28,lambda t,a:pigment(0,.28*max(0,math.sin(a)),.93),True)
@@ -95,11 +104,26 @@ for species in ('rekink','revertail'):
   for s in (-1,1):
    def decoy(t,a):
     u,v=math.cos(a),math.sin(a);r=wave(t)**.52
-    x=55+s*(2+18*t)+r*9*soft(u,.67);y=71+26*t+r*4*u;z=-25+8*t+r*8*soft(v,.65)
+    # Two actual leaves with a narrow split neck and pointed outline,
+    # not bulbs. Opposite twists of the broad blades remain readable
+    # from oblique native battle viewpoints; the source eye anchors
+    # remain x44/66 y88 z-10 and the native joint remains tip_right.
+    q=r*(.62+.55*smooth(.08,.40,t)-.30*smooth(.66,.98,t))
+    x=55+s*(2+18*t)+q*(10.4 if s<0 else 9.0)*soft(u,.70)
+    y=71+26*t+q*2.9*u+s*2.2*wave(t)*smooth(.12,.7,t)
+    z=-25+8*t+q*(7.0*soft(v,.65)+s*3.2*u)+s*.20*wave(t)*smooth(.2,.65,t)
+    # A small raised central keel gives a leaf its actual folded profile.
+    z+=.8*q*(1-abs(u)**.6)*v
     # broad bilateral pale rim with dark central fake eye spot, native gaze
     # animates only forward false eyes, rear marking stays on tail tip.
-    rim=clamp((abs(u)-.31)*2.2);rear=max(0,-v);core=smooth(.3,.6,1-abs(u))*rear*smooth(.2,.45,t)*(1-smooth(.72,.87,t))
-    return(x,y,z),pigment(.12*rim,clamp(.83*rim+.35*rear)*(1-core),clamp(1-rim)*.88+core*.6)
+    # Both broad blade faces have the pale original iris field and
+    # a small discrete near-black false-eye spot, with native white
+    # highlight. Not a dark green patch with a pale perimeter.
+    face=smooth(.25,.65,abs(v));field=smooth(.08,.26,t)*(1-smooth(.83,.98,t))*face
+    spot=(1-smooth(.73,1.05,math.sqrt((u/.58)**2+((t-.55)/.245)**2)))*face
+    glint=(1-smooth(.075,.20,math.sqrt((u+.16)**2+((t-.50)*3.5)**2)))*spot
+    w=.83*glint
+    return(x,y,z),pigment(w,.96*field*(1-spot)*(1-w),.94*(1-field)*(1-spot))
    part(species,'folded false-eye tail lobe','tip_right',34,32,decoy)
  # Four independently articulated short tapered legs and three toes each.
  for s,front,hind in [(-1,'foot_left','hind_left'),(1,'foot_right','hind_right')]:
@@ -135,3 +159,7 @@ bpy.ops.object.camera_add();cam=bpy.context.object;cam.data.type='ORTHO';cam.dat
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=24;scene.cycles.use_denoising=True;scene.render.resolution_x=1440;scene.render.resolution_y=900;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
 for v,loc in [('front',(2.1,-5,2.7)),('rear',(-2.1,5,2.7))]:
  cam.location=loc;cam.rotation_euler=(Vector((.18,0,.46))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str(out/('rekink-family-'+v+'.png'));bpy.ops.render.render(write_still=True)
+
+scene.render.resolution_x=1000;scene.render.resolution_y=860;cam.data.ortho_scale=1.85
+for name,loc in [('front',(2.8,-4.7,1.5)),('rear',(2.8,4.7,1.5)),('side',(5.2,-1.4,1.7))]:
+ cam.location=loc;cam.rotation_euler=(Vector((1.13,0,.47))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str(out/('revertail-'+name+'-detail.png'));bpy.ops.render.render(write_still=True)

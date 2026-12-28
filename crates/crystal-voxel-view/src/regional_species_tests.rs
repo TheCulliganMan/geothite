@@ -2343,3 +2343,16 @@ fn mesablast_recessed_arm_fireboxes_keep_articulated_native_motion() {
         }
     }
 }
+
+#[test]
+fn revertail_two_marked_leaf_decoys_and_regenerative_rings_keep_native_motion() {
+    let rig=fixture("revertail");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
