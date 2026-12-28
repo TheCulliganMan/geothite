@@ -173,5 +173,41 @@ fn rear_door_header_connects_at_ceiling_without_closing_portal_or_mobile_entry()
         assert!(mesh.footing_heights.iter().all(|&h|h==1.25));
         assert_eq!(claimed.iter().filter(|&&v|v).count(),4);
         assert!((0..2).all(|y|(4..6).all(|x|!claimed[y*g.width+x])));
+        // The exact authenticated regional portal gains only its overhead
+        // sign; legacy beta geometry and source ownership remain untouched.
+        let mut regional=TerrainMeshData::default();
+        regional.footing_heights=vec![1.25;cells.len()];
+        let mut regional_claimed=vec![false;cells.len()];
+        assert!(append_regional(&mut regional,&refs,&g,p,&mut regional_claimed,true));
+        assert_eq!(regional_claimed,claimed);
+        assert_eq!(regional.textured.positions,mesh.textured.positions);
+        assert_eq!(&regional.solid.positions[..mesh.solid.positions.len()],mesh.solid.positions.as_slice());
+        let label=&regional.solid.positions[mesh.solid.positions.len()..];
+        assert!(!label.is_empty());
+        assert!(label.iter().all(|v| (16.0..=32.0).contains(&v[0]) && v[1]>=23.7 && v[2]<=16.0));
+        assert!(label.iter().any(|v|v[1]>=30.0));
+        assert_eq!(regional.footing_heights,mesh.footing_heights);
     }
+}
+
+#[test]
+fn regional_link_service_captions_are_unique_supported_and_above_native_actor_clearance() {
+    let mut labels=Vec::new();
+    for network in REAR_FIXTURES {
+        let mut sign=SurfaceMeshData::default();
+        let rendered=append_service_label(&mut sign,network,32.,48.,16.,1.);
+        if network.finish!=Finish::Doorway {
+            assert!(!rendered);
+            assert!(sign.positions.is_empty());
+            continue;
+        }
+        let (name,accent)=service_label(network).unwrap();
+        assert!(rendered);
+        assert!(name.bytes().all(|c|service_glyph(c).into_iter().any(|row| row!=0)));
+        assert!(sign.positions.iter().all(|v|(32.0..=48.0).contains(&v[0]) && (17.6..=30.4).contains(&v[1]) && (45.35..=48.).contains(&v[2])));
+        assert!(sign.colors.iter().any(|c|c[0]>0.70&&c[1]>0.70&&c[2]>0.60));
+        assert!(accent.iter().any(|&v|v<0.35));
+        labels.push(name);
+    }
+    assert_eq!(labels,["TRADE","BATTLE","TIME"]);
 }
