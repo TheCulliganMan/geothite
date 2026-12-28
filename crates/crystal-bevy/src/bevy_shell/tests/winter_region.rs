@@ -1000,6 +1000,55 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             eprintln!("{map} hole ({x},{y}) fishing from ({lx},{ly}), clear WATER / winter ICE + hole");
         }
     }
+    // The main lake now freezes across both native Needle Lake sections,
+    // independently of the southern flowing outlet. Iron Descent has one
+    // enclosed two-section lake and native rod access on both banks.
+    for (map, hole, land, expected, expected_flow) in [
+        ("MnR06C00R00", (29,43), (30,43), 549, 0),
+        ("MnR06C00R01", (28,12), (27,12), 356, 172),
+        ("MnR10C00R00", (42,34), (42,33), 189, 0),
+        ("MnR10C01R00", (9,30), (9,29), 320, 0),
+    ] {
+        let module = &data.maps[map];
+        let model = crystal_core::world::map::OverworldMapData::from_attributes(
+            map, &module.attributes, module.blocks.clone());
+        let bank = data.tileset_collision(&module.attributes.tileset_name)?;
+        let (w,h) = (model.width*2,model.height*2);
+        let hole = TilePosition::new(hole.0,hole.1);
+        let land = TilePosition::new(land.0,land.1);
+        let raw = |p|sample_raw_collision(&model,&bank,p).unwrap().permission;
+        assert_eq!(raw(hole),permissions::WATER);
+        assert_eq!(raw(land),permissions::FLOOR);
+        assert!(winter_water::ice_hole(map,hole,w,h));
+        assert!(module.attributes.fishing_group.is_some());
+        let mut counts = [0,0];
+        for y in 0..h as i16 { for x in 0..w as i16 {
+            let p = TilePosition::new(x,y);
+            let role = raw(p);
+            let standing = winter_water::seasonal_basin(map,p);
+            assert_eq!(winter_water::effective_permission(map,Phase::Open,p,w,h,role),role);
+            if role == permissions::WATER {
+                counts[usize::from(!standing)]+=1;
+                let open = !standing || winter_water::ice_hole(map,p,w,h);
+                assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,w,h,role),
+                    if open { permissions::WATER } else { permissions::FLOOR });
+                assert_eq!(winter_water::effective_permission(map,Phase::FrozenLocked,p,w,h,role),
+                    if open { permissions::WATER } else { permissions::WALL });
+            } else {
+                assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,w,h,role),role);
+            }
+        }}
+        assert_eq!(counts,[expected,expected_flow],"{map} verified lake and outlet");
+        let (_, _, controller) = fixture_with_items_on_runtime(
+            (root.clone(),runtime.clone()),map,(land.x,land.y),false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        state.time.update_server_datetime(cold,12,0,0);
+        let mut world=data.overworld_session_for_traversal_with_state(
+            map,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+        world.player.facing=[Direction::Up,Direction::Down,Direction::Left,Direction::Right]
+            .into_iter().find(|&d|land.moved(d)==hole).unwrap();
+        assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+    }
     // Exact component counts on the installed mixed watersheds. The rest
     // of each map remains WATER in January and summer, including the creek,
     // young river and their native seams.
