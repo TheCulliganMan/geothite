@@ -24,6 +24,7 @@ mod mill_rooms;
 mod landmark_rooms;
 mod minneapolis;
 pub(crate) mod northern_towns;
+mod river_archive;
 pub(crate) mod district_landmarks;
 mod projection;
 mod dungeon_quality;
@@ -250,6 +251,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-logging-museum/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/medical-device-district.json"),
             include_str!("../../../planning/minnesota/revisions/world-city-south/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-river-archive/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/landmark-districts.json"),
             include_str!("../../../planning/minnesota/towns/world-city-north/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),

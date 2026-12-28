@@ -463,6 +463,7 @@ pub fn resolve(
     super::dungeon_quality::project(art, map, tileset, width, blocks, &mut base)?;
     super::cup_courts::project(art,map,tileset,width,blocks,layout,&mut base)?;
     if let Some(room)=&mut base {
+        super::river_archive::apply(art, map, tileset, width, blocks, room)?;
         super::household_variety::apply(art, map, width, room)?;
         super::field_architecture::apply(art, map, room)?;
     }
