@@ -199,22 +199,22 @@ fn install_ranger(data: &mut GameDataSet, room: &mut MapModule, p: [u16; 2]) -> 
                     &class,
                     RANGER,
                     RANGER_FLAG,
-                    "MnElyNellSeen",
-                    "MnElyNellWon",
-                    "MnElyNellLost",
-                    "MnElyNellAfter"
+                    "MnElyShoreNellSeen",
+                    "MnElyShoreNellWon",
+                    "MnElyShoreNellLost",
+                    "MnElyShoreNellAfter"
                 ]
             )]),
         ),
         (
-            "MnElyNellAfter".into(),
+            "MnElyShoreNellAfter".into(),
             json!([
                 c("endifjustbattled", &[]),
-                c("jumptextfaceplayer", &["MnElyNellReturn"])
+                c("jumptextfaceplayer", &["MnElyShoreNellReturn"])
             ]),
         ),
         (
-            "MnElyNellSeen".into(),
+            "MnElyShoreNellSeen".into(),
             text(&[
                 "I patrol this",
                 "granite point.",
@@ -223,15 +223,15 @@ fn install_ranger(data: &mut GameDataSet, room: &mut MapModule, p: [u16; 2]) -> 
             ])?,
         ),
         (
-            "MnElyNellWon".into(),
+            "MnElyShoreNellWon".into(),
             text(&["You're ready", "for the ridge!"])?,
         ),
         (
-            "MnElyNellLost".into(),
+            "MnElyShoreNellLost".into(),
             text(&["Take the long", "shore trail."])?,
         ),
         (
-            "MnElyNellReturn".into(),
+            "MnElyShoreNellReturn".into(),
             text(&[
                 "The split pine ",
                 "at the south end",
