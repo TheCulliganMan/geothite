@@ -192,3 +192,31 @@ fn late_northern_legacy_ice_authenticates_seasonal_source_only(){
         assert!(!legacy_seasonal_source(name,bank,&layout,&palette,b,228,0,0,"ICE",&mask));
     }
 }
+
+/// Irregular current-polished river ice margin, confined to the frozen side
+/// of the original movement cell. The first 1–3 pixels are dark translucent
+/// edge ice, followed by a narrow broken frost crest and short hairline seam.
+/// The centre (distance >= 6) never acquires a false open-water cue.
+pub(super) fn river_fringe(along:i32,line:i32,distance:i32,side:usize)->Option<u8> {
+    let segment=along.div_euclid(9);let t=along.rem_euclid(9);
+    let point=|i:i32| (hash(i,line,0x4b31_21a5 ^ (side as u32%2))%4) as i32;
+    let width=(point(segment)*(9-t)+point(segment+1)*t+4)/9;
+    let grain=hash(along,line,0x1744_873d)%11;
+    if distance<width && (distance==0 || grain<9) {Some(3)}
+    else if distance==width && grain<9 {Some(1)}
+    else if distance==width+1 && grain<4 {Some(1)}
+    else if distance==width+2 && grain<5 {Some(2)}
+    else {None}
+}
+
+#[cfg(test)]
+#[test]
+fn river_fringe_varies_while_preserving_each_cell_center() {
+    let mut counts=[0usize;4];let mut widths=std::collections::BTreeSet::new();
+    for along in 0..256 {let mut dark=0;
+        for d in 0..16 {if let Some(ink)=river_fringe(along,256,d,0){assert!(d<6);counts[ink as usize]+=1;dark+=usize::from(ink==3);}}
+        widths.insert(dark);
+    }
+    assert!(widths.len()>=3 && counts[1]>200 && counts[2]>50 && counts[3]>100);
+    assert!((0..256).all(|a|river_fringe(a,512,7,0).is_none()));
+}

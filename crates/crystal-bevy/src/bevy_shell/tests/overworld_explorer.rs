@@ -4114,3 +4114,39 @@ fn route7_native_exposed_posts_and_public_pier_take_real_snow() -> Result<()> {
     }
     ensure!(runtime.data().maps[name].blocks==original,"native timber paint altered geometry");Ok(())
 }
+
+/// St Cloud and Winona are genuine river shelf mazes. A pixel rim may
+/// distinguish their open current but cannot repaint the walkable centre.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn stcloud_winona_native_river_current_has_fractured_ice_fringe() -> Result<()> {
+    use crystal_core::{northstar::winter_water as winter,world::map::TilePosition};
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for (name,expected) in [("MnStCloud",75usize),("MnWinona",19)] {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let water=|a:i32,b:i32| {if !(0..(w*2)as i32).contains(&a)||!(0..(h*2)as i32).contains(&b){return false;}
+            let (x,y)=(a as usize,b as usize);let block=original[y/2*w+x/2];ts.collision[&format!("{block:02x}")][y%2*2+x%2]=="WATER"};
+        let frozen=|x:i32,y:i32|winter::river_ice_at(name,TilePosition::new(x as i16,y as i16));
+        let mut edges=Vec::new();for y in 0..(h*2)as i32 {for x in 0..(w*2)as i32 {if !water(x,y)||!frozen(x,y){continue;}
+            let current=|a,b|water(a,b)&&!frozen(a,b);
+            let sides=[current(x,y-1),current(x+1,y),current(x,y+1),current(x-1,y)];if sides.iter().any(|v|*v){edges.push((x,y,sides));}
+        }}
+        ensure!(edges.len()==expected,"actual raw native river edge counts {name}: {}",edges.len());
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for hour in [12,22] {
+            let mut layer=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut layer)?;
+            let mut layer=actors::Layer::new(section.width,section.height);let snowed=section.render(&root,&runtime,snow,hour,&mut layer)?;
+            let deep=if hour==12{[73,133,172]}else{[42,70,114]};let base=if hour==12{[187,222,237]}else{[91,119,163]};
+            let mut dark=0;let mut clear_dark=0;let mut centre=0;let mut walked=0;
+            for &(x,y,sides) in &edges {for u in 0..16u32 {for v in 0..16u32 {
+                let p=(x as u32*16+u,y as u32*16+v);let pix=snowed.get_pixel(p.0,p.1).0;
+                let d=[v,15-u,15-v,u];let distance=(0..4).filter(|&s|sides[s]).map(|s|d[s]).min().unwrap();
+                if distance<6 {dark+=usize::from(pix[..3]==deep);clear_dark+=usize::from(clear.get_pixel(p.0,p.1).0[..3]==deep);}
+                if (6..10).contains(&u)&&(6..10).contains(&v) {centre+=usize::from(pix[..3]==base);walked+=1;}
+            }}}
+            ensure!(dark>edges.len()*8 && clear_dark==0 && centre>walked/2,"river edge source, ice centre and thaw {name} hour={hour}: dark={dark}, clear={clear_dark}, centre={centre}/{walked}");
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"river art must not change maze geometry");
+    }
+    Ok(())
+}
