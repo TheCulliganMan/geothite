@@ -187,6 +187,10 @@ impl<'a> Projection<'a> {
     /// genuine farm sales house requests its original structural provenance.
     pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
         block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        if let Some(donor)=crystal_core::northstar::tree_seasons::metro_south::paul_rim_donor(map,tileset,x,y,block,column,row,glyph.into()){
+            *source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x0f,
+                subtile_column:column as u8,subtile_row:row as u8,tile_index:donor};return;
+        }
         if crystal_core::northstar::ore_cave_source::matches(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -923,6 +927,26 @@ mod tests {
 #[cfg(test)]
 mod farm_plot_projection_tests {
     use super::*;
+    #[test]
+    fn st_paul_actual_dry_rim_tree_overdraw_does_not_convert_rail_or_waterside_rocks(){
+        // Native actual kanto_glacier_rail $13 positions:
+        // (0,2) movement square is a dry city-tree rim;
+        // (78,2) is under the rail curve and (78,50) faces native WATER.
+        for (px,py,expected_tree) in [(0,4,true),(156,4,false),(156,100,false)] {
+            for dy in 0..2 {for dx in 0..2{
+                let (x,y)=(px+dx,py+dy);
+                let glyph=[0x2a,0x3a][dy as usize]+dx as u8;
+                let mut source=VisualTileSource{tileset_id:"kanto".into(),metatile_id:0x13,
+                    subtile_column:(x%4)as u8,subtile_row:(y%4)as u8,tile_index:u16::from(glyph)};
+                Projection::farm_plot_source("MnStPaul","kanto_glacier_rail",x,y,0x13,
+                    (x%4)as usize,(y%4)as usize,glyph,&mut source);
+                assert_eq!(source.tileset_id.as_ref(),"kanto");
+                assert_eq!(source.metatile_id,if expected_tree {0x0f}else{0x13});
+                assert_eq!(source.tile_index,if expected_tree {[0x40,0x50][dy as usize]+dx as u16}else{glyph.into()});
+            }}
+        }
+    }
+
     #[test]
     fn native_farm_sales_house_keeps_provenance_and_restored_woods_use_tree_projection() {
         // Both former machinery yards are ordinary, fully blocked source

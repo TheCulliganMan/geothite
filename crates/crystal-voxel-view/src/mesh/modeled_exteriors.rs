@@ -6045,6 +6045,46 @@ mod tests {
     }
 
     #[test]
+    fn st_paul_exact_classic_rim_tree_has_a_native_grove_but_waterside_rock_does_not(){
+        let fixture=|tree:bool|{
+            let sources=(0..2).flat_map(|y|(0..3).map(move|x|{
+                let mut s=super::super::tests::source_with_tile(
+                    if x==2{0x0a}else if tree{0x0f}else{0x13},
+                    if x==2{0}else{x as u8},y as u8,
+                    if x==2{0x2c}else if tree{0x40+y*0x10+x}else{0x2a+y*0x10+x});
+                s.tileset_id="kanto".into();s
+            })).collect();
+            super::super::tests::frame(3,2,sources)
+        };
+        let g=GridGeometry{width:3,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let frame=fixture(true);
+        let cells:Vec<_>=frame.tiles.iter().collect();
+        let shapes:Vec<_>=cells.iter().map(|t|shape_for_source(&t.source)).collect();
+        let p=super::super::complete_tree_placements(&cells,&g).into_iter().find(|p|p.column==0&&p.row==0).expect("real Kanto 0f crown");
+        let render=|winter|{
+            let mut mesh=TerrainMeshData{footing_heights:vec![0.;6],authored_cells:vec![None;6],
+                snow_ground:Some(winter),..Default::default()};
+            let mut claimed=vec![false;6];let mut recipes=vec![];
+            assert!(append_tree_with_groves(&mut mesh,&cells,&shapes,&g,"MnStPaul",p,
+                &mut claimed,[0,4],Some(&mut recipes)));
+            assert_eq!(recipes.len(),1);
+            assert_eq!(claimed,[true,true,false,true,true,false]);
+            assert_eq!(mesh.textured.quad_count(),4);
+            assert_eq!(mesh.footing_heights,vec![0.;6]);
+            recipes.pop().unwrap()
+        };
+        let a=render(false);let b=render(true);
+        assert_eq!(a.bounds,b.bounds);
+        assert!(matches!((a.family,b.family),(crate::foliage::GroveFamily::Minnesota{tree:a,kanto:true},
+            crate::foliage::GroveFamily::Minnesota{tree:b,kanto:true})if a.winter_form()==b));
+        let excluded=fixture(false);
+        let cells:Vec<_>=excluded.tiles.iter().collect();
+        assert!(super::super::complete_tree_placements(&cells,&g).is_empty());
+        let shapes:Vec<_>=cells.iter().map(|t|shape_for_source(&t.source)).collect();
+        assert_eq!(super::kanto_boundary_rocks::resolve(&cells,&shapes,&g).len(),1);
+    }
+
+    #[test]
     fn large_forest_drawings_keep_ancient_tree_identity_and_full_plot() {
         let sources = (0..4)
             .flat_map(|y| {
