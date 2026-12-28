@@ -458,9 +458,9 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             "THE RECORDER",
             [
                 "JOSIE CAN HEAR YOU.",
-                "LOOK FOR THE RED REC TAG",
-                "ON THE RECORDER AT THE",
-                "BACK OF THE STUDIO.",
+                "NE STUDIO: RED REC TAG.",
+                "FACE RECORDER FROM BELOW.",
+                "PRESS A, YES TO SEND.",
             ],
         );
     }

@@ -2422,7 +2422,10 @@ mod tests {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);
         let mut flags = BTreeSet::from(["EVENT_MN_LIGHTHOUSE_SIGNAL".into(), "EVENT_MN_RADIO_ICE_TUNED".into()]);
-        assert_eq!(field_notes(&flags, &badges, &pack).heading, "THE RECORDER");
+        let recorder = field_notes(&flags, &badges, &pack);
+        native(&recorder);
+        assert_eq!(recorder.heading, "THE RECORDER");
+        assert!(recorder.body.join(" ").contains("NE STUDIO: RED REC TAG. FACE RECORDER FROM BELOW. PRESS A, YES TO SEND."));
         flags.insert("EVENT_MN_RADIO_ICE_FEED".into());
         let yard = field_notes(&flags, &badges, &pack);
         native(&yard);
