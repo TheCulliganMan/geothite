@@ -455,6 +455,8 @@ fn family(name: &str) -> &str {
     }
 }
 pub(super) struct Art<'a> {
+    name:&'a str,
+    bank:&'a str,
     blocks: &'a [u16],
     layout: &'a [u8],
     forest: Vec<[bool; 4]>,
@@ -576,6 +578,8 @@ impl<'a> Art<'a> {
             })
         });
         Some(Self {
+            name,
+            bank,
             blocks: &source.map.blocks,
             layout,
             forest,
@@ -606,6 +610,13 @@ impl<'a> Art<'a> {
             .get((y / 2 * self.width + x / 2) as usize)
             .and_then(|&b| self.forest.get(usize::from(b)))
             .is_some_and(|r| r[(y % 2 * 2 + x % 2) as usize])
+    }
+    fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
+        if !matches!(self.name,"MnMankato"|"MnR03C00R00"|"MnR03C00R01")
+           || x<0 || y<0 || x>=self.width*2 || y>=self.height*2
+           || !self.is_forest(x,y) || !self.is_forest(x,y^1) {return None;}
+        let raw=*self.blocks.get((y/2*self.width+x/2) as usize)?;
+        crystal_core::northstar::tree_seasons::movement_windbreak(self.name,self.bank,x,y,raw)
     }
     pub(super) fn draw(
         &self,
@@ -638,6 +649,7 @@ impl<'a> Art<'a> {
             self.salt,
             self.snow,
             |u, v| self.is_forest(u - chart[0] / 2, v - chart[1] / 2),
+            |u,v| self.native_windbreak(u-chart[0]/2,v-chart[1]/2),
         );
         t.palette = self.light.illuminate(t.palette);
         t.palette[0] = self.ground;
@@ -659,6 +671,22 @@ pub(super) fn proof_private(bank: &str, g: [u8; 4]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mankato_native_windbreak_rejects_wrong_source_and_preserves_both_anchors() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+        let blocks=[0,0,0,0,5];let layout=[0;96];
+        let mut forest=vec![[false;4];6];forest[5]=[true;4];
+        let mut art=Art {name:"MnMankato",bank:"johto",blocks:&blocks,layout:&layout,
+            forest,width:5,height:1,chart:[0,0],salt:0,joins:[false;4],ground:[1,2,3],
+            stand:Stand::Civic,light:Light::Day,snow:false,canopy_clearings:Default::default()};
+        let expected=art.native_windbreak(8,0).unwrap();assert!(matches!(expected,Spruce|Cedar));
+        assert_eq!(art.native_windbreak(8,1),Some(expected));
+        art.snow=true;assert_eq!(art.native_windbreak(8,0),Some(expected));
+        assert!(art.native_windbreak(7,0).is_none());
+        art.forest[5][2]=false;
+        assert!(art.native_windbreak(8,0).is_none());
+    }
+
     #[test]
     fn private_tree_requires_the_authored_bank_range_palette_and_wall() {
         use super::super::landscape::Surface;

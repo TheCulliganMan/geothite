@@ -232,6 +232,10 @@ impl Stand {
         }
     }
 }
+pub(super) fn native_tree(kind:crystal_core::northstar::tree_seasons::WindbreakTree)->&'static Tree {
+    use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+    match kind {Spruce=>&SPRUCE,Cedar=>&CEDAR,Oak=>&OAK,Maple=>&MAPLE}
+}
 fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree, [u8; 4]) {
     let broad = cluster % 7;
     let pick = (local % 9) as usize;
@@ -369,6 +373,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     salt: i32,
     snow: bool,
     tree_at: impl Fn(i32, i32) -> bool,
+    native: impl Fn(i32,i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree>,
 ) {
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
     let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
@@ -399,6 +404,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
             j,
             hash(cx.div_euclid(5) + salt, cy.div_euclid(5) - salt),
         );
+        let tree=native(cx,cy).map(native_tree).unwrap_or(tree);
         inks[0] = 1;
         stamp(
             tile,
@@ -433,6 +439,9 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
             let dx = if east { shift } else { size - 16 };
             let dy = if south { rise } else { size - 16 };
             let (tree, mut inks) = species(stand, local, group);
+            let tree=if let Some(kind)=native(col,row) {
+                inks=[1,1,2,3];native_tree(kind)
+            } else {tree};
             if interior {
                 inks[0] = 1;
             }
@@ -451,6 +460,19 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
 mod tests {
     use super::*;
     #[test]
+    fn windbreak_classic_crown_library_matches_native_species_and_seasons() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+        for (kind,clear) in [(Spruce,&SPRUCE),(Cedar,&CEDAR),(Oak,&OAK),(Maple,&MAPLE)] {
+            let tree=native_tree(kind);
+            assert_eq!(tree,clear);
+            assert_eq!(regional_season(tree,false),clear);
+            let winter=regional_season(tree,true);
+            if matches!(kind,Spruce|Cedar) {assert_eq!(winter,clear);}
+            else {assert_ne!(winter,clear);assert_eq!(winter,season_tree(clear,true));}
+        }
+    }
+
+    #[test]
     fn solid_forest_keeps_dense_understory_between_real_crowns() {
         for stand in [
             Stand::Shore,
@@ -466,7 +488,7 @@ mod tests {
                         palette: [[0; 3]; 4],
                         priority_from_row: None,
                     };
-                    draw(&mut tile, x, y, stand, 91, false, |_, _| true);
+                    draw(&mut tile, x, y, stand, 91, false, |_, _| true,|_,_|None);
                     assert!(
                         tile.indices.iter().all(|&v| v != 0),
                         "blocked interior must not read as a lawn opening"

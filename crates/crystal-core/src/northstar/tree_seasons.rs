@@ -11,9 +11,304 @@ pub fn orchard(x:i32,y:i32)->OrchardTree {
     let seed=(n^(n>>16)).wrapping_mul(0x7feb_352d)>>16;
     if seed&2==0 {OrchardTree::Oak}else{OrchardTree::Maple}
 }
+
+/// Exact original source half-crown taxonomy in the north gate and both
+/// linked Route 3 approaches. A 2x4 source-glyph half contains two coarse
+/// classic movement-square crowns but one rooted dimensional tree. Both
+/// views retain the authenticated conifer/hardwood family at this anchor.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WindbreakTree { Spruce, Cedar, Oak, Maple }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Windbreak { pub raw_block:u16, pub tree:WindbreakTree }
+const MANKATO: &[([i32;2],u16)] = &[
+    ([16, 0], 0x05),
+    ([18, 0], 0x05),
+    ([20, 0], 0x05),
+    ([22, 0], 0x05),
+    ([24, 0], 0x05),
+    ([26, 0], 0x05),
+    ([28, 0], 0x05),
+    ([30, 0], 0x05),
+    ([32, 0], 0x05),
+    ([34, 0], 0x05),
+    ([36, 0], 0x05),
+    ([38, 0], 0x05),
+    ([40, 0], 0x05),
+    ([42, 0], 0x05),
+    ([44, 0], 0x05),
+    ([46, 0], 0x05),
+    ([52, 0], 0x05),
+    ([54, 0], 0x05),
+    ([56, 0], 0x05),
+    ([58, 0], 0x05),
+    ([60, 0], 0x05),
+    ([62, 0], 0x05),
+    ([64, 0], 0x05),
+    ([66, 0], 0x05),
+    ([68, 0], 0x05),
+    ([70, 0], 0x05),
+    ([72, 0], 0x05),
+    ([74, 0], 0x05),
+    ([76, 0], 0x05),
+    ([78, 0], 0x05),
+    ([80, 0], 0x05),
+    ([82, 0], 0x05),
+    ([24, 4], 0x05),
+    ([26, 4], 0x05),
+    ([28, 4], 0x05),
+    ([30, 4], 0x05),
+    ([40, 4], 0x05),
+    ([42, 4], 0x05),
+    ([44, 4], 0x05),
+    ([46, 4], 0x05),
+    ([52, 4], 0x05),
+    ([54, 4], 0x05),
+    ([80, 4], 0x05),
+    ([82, 4], 0x05),
+    ([44, 8], 0x05),
+    ([46, 8], 0x05),
+    ([80, 8], 0x05),
+    ([82, 8], 0x05),
+];
+const ROUTE3: &[([i32;2],u16)] = &[
+    ([0, 0], 0xc1),
+    ([2, 0], 0xc1),
+    ([4, 0], 0xac),
+    ([6, 0], 0xac),
+    ([8, 0], 0xc4),
+    ([10, 0], 0xc4),
+    ([14, 0], 0xbe),
+    ([18, 0], 0xbb),
+    ([20, 0], 0xac),
+    ([22, 0], 0xac),
+    ([24, 0], 0xbc),
+    ([26, 0], 0xbc),
+    ([30, 0], 0xbe),
+    ([38, 0], 0xba),
+    ([66, 0], 0xbb),
+    ([70, 0], 0xae),
+    ([0, 4], 0xbc),
+    ([2, 4], 0xbc),
+    ([4, 4], 0xc4),
+    ([6, 4], 0xc4),
+    ([8, 4], 0xc1),
+    ([10, 4], 0xc1),
+    ([22, 4], 0xbe),
+    ([24, 4], 0xc5),
+    ([26, 4], 0xc5),
+    ([2, 8], 0xae),
+    ([2, 12], 0xae),
+    ([2, 16], 0xbb),
+    ([0, 20], 0xbc),
+    ([2, 20], 0xbc),
+    ([76, 20], 0xc5),
+    ([78, 20], 0xc5),
+    ([80, 20], 0xc2),
+    ([82, 20], 0xc2),
+    ([0, 24], 0xc1),
+    ([2, 24], 0xc1),
+    ([48, 24], 0xbc),
+    ([50, 24], 0xbc),
+    ([78, 24], 0xba),
+    ([80, 24], 0xc2),
+    ([82, 24], 0xc2),
+    ([2, 28], 0xae),
+    ([6, 28], 0xbe),
+    ([8, 28], 0xc8),
+    ([10, 28], 0xc8),
+    ([14, 28], 0xbe),
+    ([16, 28], 0xc2),
+    ([18, 28], 0xc2),
+    ([20, 28], 0xac),
+    ([22, 28], 0xac),
+    ([24, 28], 0xc1),
+    ([26, 28], 0xc1),
+    ([28, 28], 0xac),
+    ([30, 28], 0xac),
+    ([32, 28], 0xc2),
+    ([34, 28], 0xc2),
+    ([42, 28], 0xbe),
+    ([44, 28], 0xc1),
+    ([46, 28], 0xc1),
+    ([48, 28], 0xbc),
+    ([50, 28], 0xbc),
+    ([52, 28], 0xad),
+    ([54, 28], 0xad),
+    ([72, 28], 0xac),
+    ([74, 28], 0xac),
+    ([76, 28], 0xc5),
+    ([78, 28], 0xc5),
+    ([80, 28], 0xc2),
+    ([82, 28], 0xc2),
+];
+const ROUTE3_HARDWOOD: &[([i32;2],u16)] = &[
+    ([12, 0], 0xbe),
+    ([16, 0], 0xbb),
+    ([28, 0], 0xbe),
+    ([36, 0], 0xba),
+    ([64, 0], 0xbb),
+    ([68, 0], 0xae),
+    ([20, 4], 0xbe),
+    ([0, 8], 0xae),
+    ([0, 12], 0xae),
+    ([0, 16], 0xbb),
+    ([76, 24], 0xba),
+    ([0, 28], 0xae),
+    ([4, 28], 0xbe),
+    ([12, 28], 0xbe),
+    ([40, 28], 0xbe),
+];
+const ROUTE3_NORTH_PINE: &[([i32;2],u16)] = &[
+    ([0, 64], 0xc5),
+    ([2, 64], 0xc5),
+    ([6, 64], 0xe8),
+    ([90, 64], 0xe7),
+    ([92, 64], 0xef),
+    ([94, 64], 0xef),
+    ([0, 68], 0xc5),
+    ([2, 68], 0xc5),
+    ([4, 68], 0xf4),
+    ([6, 68], 0xf4),
+    ([34, 68], 0xe7),
+    ([88, 68], 0xec),
+    ([90, 68], 0xec),
+    ([92, 68], 0xf4),
+    ([94, 68], 0xf4),
+    ([0, 72], 0xea),
+    ([2, 72], 0xea),
+    ([32, 72], 0xf0),
+    ([34, 72], 0xf0),
+    ([88, 72], 0xea),
+    ([90, 72], 0xea),
+    ([92, 72], 0xf0),
+    ([94, 72], 0xf0),
+    ([2, 76], 0xe6),
+    ([32, 76], 0xea),
+    ([34, 76], 0xea),
+    ([88, 76], 0xef),
+    ([90, 76], 0xef),
+    ([94, 76], 0xe6),
+    ([2, 80], 0xe6),
+    ([34, 80], 0xe7),
+    ([90, 80], 0xc6),
+    ([92, 80], 0xf4),
+    ([94, 80], 0xf4),
+    ([2, 84], 0xc6),
+    ([32, 84], 0xee),
+    ([34, 84], 0xee),
+    ([84, 84], 0xc5),
+    ([86, 84], 0xc5),
+    ([88, 84], 0xc5),
+    ([90, 84], 0xc5),
+    ([92, 84], 0xef),
+    ([94, 84], 0xef),
+    ([0, 88], 0xf0),
+    ([2, 88], 0xf0),
+    ([4, 88], 0xf4),
+    ([6, 88], 0xf4),
+    ([34, 88], 0xe8),
+    ([86, 88], 0xe6),
+    ([88, 88], 0xea),
+    ([90, 88], 0xea),
+    ([92, 88], 0xec),
+    ([94, 88], 0xec),
+    ([0, 92], 0xec),
+    ([2, 92], 0xec),
+    ([4, 92], 0xec),
+    ([6, 92], 0xec),
+    ([8, 92], 0xef),
+    ([10, 92], 0xef),
+    ([12, 92], 0xc4),
+    ([14, 92], 0xc4),
+    ([16, 92], 0xc4),
+    ([18, 92], 0xc4),
+    ([22, 92], 0xe6),
+    ([26, 92], 0xc6),
+    ([30, 92], 0xe7),
+    ([34, 92], 0xc6),
+    ([38, 92], 0xe6),
+    ([64, 92], 0xf0),
+    ([66, 92], 0xf0),
+    ([68, 92], 0xc4),
+    ([70, 92], 0xc4),
+    ([84, 92], 0xc5),
+    ([86, 92], 0xc5),
+    ([88, 92], 0xef),
+    ([90, 92], 0xef),
+    ([94, 92], 0xe6),
+];
+const ROUTE3_NORTH_HARDWOOD: &[([i32;2],u16)] = &[
+    ([4, 64], 0xe8),
+    ([88, 64], 0xe7),
+    ([32, 68], 0xe7),
+    ([0, 76], 0xe6),
+    ([92, 76], 0xe6),
+    ([0, 80], 0xe6),
+    ([32, 80], 0xe7),
+    ([88, 80], 0xc6),
+    ([0, 84], 0xc6),
+    ([32, 88], 0xe8),
+    ([84, 88], 0xe6),
+    ([20, 92], 0xe6),
+    ([24, 92], 0xc6),
+    ([28, 92], 0xe7),
+    ([32, 92], 0xc6),
+    ([36, 92], 0xe6),
+    ([92, 92], 0xe6),
+];
+
+/// Coordinates are the top-left glyph of a complete, source-proved 2x4
+/// crown. The caller still owns actual tile/collision provenance; this table
+/// only supplies the species and raw preimage, never a collision or placement.
+pub fn native_windbreak(map:&str,p:[i32;2])->Option<Windbreak> {
+    let (conifers,hardwoods)=match map {
+        "MnMankato"=>(MANKATO,&[][..]),
+        "MnR03C00R01"=>(ROUTE3,ROUTE3_HARDWOOD),
+        "MnR03C00R00"=>(ROUTE3_NORTH_PINE,ROUTE3_NORTH_HARDWOOD),
+        _=>return None,
+    };
+    let find=|sites:&[([i32;2],u16)]|sites.iter().find(|(at,_)|*at==p).map(|(_,raw)|*raw);
+    if let Some(raw_block)=find(hardwoods) {
+        let tree=if (p[0]/2+p[1]/4)%3==0 {WindbreakTree::Maple}else{WindbreakTree::Oak};
+        return Some(Windbreak{raw_block,tree});
+    }
+    let raw_block=find(conifers)?;
+    let tree=if (p[0].div_euclid(2)+p[1].div_euclid(4)*7).rem_euclid(5)==0 {WindbreakTree::Cedar}else{WindbreakTree::Spruce};
+    Some(Windbreak{raw_block,tree})
+}
+/// Classic square anchor normalized to its original two-glyph-wide source
+/// half, with exact map/tileset/raw block authentication. Both vertical
+/// movement squares share family, not an invented one-to-one trunk geometry.
+pub fn movement_windbreak(map:&str,bank:&str,x:i32,y:i32,raw_block:u16)->Option<WindbreakTree> {
+    if !matches!((map,bank),("MnMankato","johto")|("MnR03C00R01","mn_headwaters")|("MnR03C00R00","mn_outdoor_headwaters_stairs")) {return None;}
+    let p=[x*2,y.div_euclid(2)*4];
+    let receipt=native_windbreak(map,p)?;
+    (receipt.raw_block==raw_block).then_some(receipt.tree)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exact_windbreak_source_halves_share_both_classic_movement_anchors() {
+        let mut count=[0;2];
+        for (map,bank,sites,hardwood) in [("MnMankato","johto",MANKATO,false),
+            ("MnR03C00R01","mn_headwaters",ROUTE3,false),("MnR03C00R01","mn_headwaters",ROUTE3_HARDWOOD,true),
+            ("MnR03C00R00","mn_outdoor_headwaters_stairs",ROUTE3_NORTH_PINE,false),("MnR03C00R00","mn_outdoor_headwaters_stairs",ROUTE3_NORTH_HARDWOOD,true)] {
+            for &(p,raw) in sites {
+                let receipt=native_windbreak(map,p).unwrap();
+                assert_eq!(receipt.raw_block,raw);
+                assert_eq!(matches!(receipt.tree,WindbreakTree::Oak|WindbreakTree::Maple),hardwood);
+                for y in [p[1]/2,p[1]/2+1] {
+                    assert_eq!(movement_windbreak(map,bank,p[0]/2,y,raw),Some(receipt.tree));
+                    assert_eq!(movement_windbreak(map,bank,p[0]/2,y,raw^1),None);
+                    assert_eq!(movement_windbreak(map,"foreign",p[0]/2,y,raw),None);
+                }
+                count[usize::from(hardwood)]+=1;
+            }
+        }
+        assert_eq!(count,[194,32]);
+    }
     #[test]
     fn route2_orchard_retains_original_clear_crown_selector() {
         let mut total=[0;2];

@@ -428,6 +428,7 @@ pub(super) fn southern_stand(
     y: i32,
     style: u8,
     tree_at: impl Fn(i32, i32) -> bool,
+    native: impl Fn(i32,i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree>,
 ) {
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
     let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
@@ -465,7 +466,8 @@ pub(super) fn southern_stand(
     // A second rank of saplings fills true four-way intersections.
     if interior && landscape::variation(cx, cy) % 5 == 0 {
         let seed = landscape::variation(cx, cy);
-        let small = season_tree(if style == 0 { &OAK } else { &SPRUCE }, snow);
+        let original=if style==0 {&OAK}else{&SPRUCE};
+        let small=season_tree(native(cx,cy).map(regional::native_tree).unwrap_or(original),snow);
         stamp(
             tile,
             [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
@@ -520,6 +522,8 @@ pub(super) fn southern_stand(
             } else {
                 &FIR
             };
+            let tree=native(col,row).map(regional::native_tree).unwrap_or(tree);
+            let deciduous=tree==&OAK || tree==&MAPLE || tree==&BIRCH;
             let inks = if snow {
                 [0, 1, 2, 3]
             } else if deciduous {

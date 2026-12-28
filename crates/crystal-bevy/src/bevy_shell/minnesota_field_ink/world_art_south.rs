@@ -69,6 +69,7 @@ impl Region {
 }
 pub(super) struct Art<'a> {
     region: Region,
+    name: &'a str,
     bank: &'a str,
     blocks: &'a [u16],
     layout: &'a [u8],
@@ -199,6 +200,7 @@ impl<'a> Art<'a> {
         });
         Some(Self {
             region,
+            name,
             bank,
             blocks: &source.map.blocks,
             layout,
@@ -254,6 +256,13 @@ impl<'a> Art<'a> {
             .filter(|&(a,b)| !self.canopy_clearings.contains(&(a.div_euclid(2),b.div_euclid(2))))
             .and_then(|(a, b)| self.block(a, b))
             .is_some_and(|b| self.forests.get(usize::from(b)).copied().unwrap_or(false))
+    }
+    fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
+        // Both halves of the authored source crown must remain genuine forest.
+        if !matches!(self.name,"MnR03C00R00"|"MnR03C00R01")
+            || !self.forest(x,y) || !self.forest(x,y^1) {return None;}
+        let block=self.block(x*2,y*2)?;
+        crystal_core::northstar::tree_seasons::movement_windbreak(self.name,self.bank,x,y,block)
     }
     fn kind(&self, b: u16, g: u8, x: i32, y: i32) -> Kind {
         let r = self.role(b, x, y);
@@ -483,6 +492,7 @@ impl<'a> Art<'a> {
                 y + self.chart[1],
                 style,
                 |u, v| self.forest(u - self.chart[0] / 2, v - self.chart[1] / 2),
+                |u,v| self.native_windbreak(u-self.chart[0]/2,v-self.chart[1]/2),
             );
             let edge = frame.palette[0];
             frame.palette = self.light.illuminate(frame.palette);
@@ -1287,6 +1297,7 @@ mod tests {
         roles[0x84] = [Role::Grass; 4];
         let mut art = Art {
             region: Region::RedRiver,
+            name:"MnR16C00R00",
             bank: "mn_prairie_headwaters",
             blocks: &blocks,
             layout: &layout,
@@ -1373,6 +1384,7 @@ mod tests {
         let blocks = [b];
         let mut art = Art {
             region: Region::Kettle,
+            name:"MnDevilsKettle",
             bank: "mn_north_shore",
             blocks: &blocks,
             layout: &layout,
@@ -1450,11 +1462,33 @@ mod tests {
     }
 
     #[test]
+    fn route3_native_mixed_half_keeps_one_shared_family_per_source_half() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+        let blocks=[0,0,0,0xbe];
+        let layout=vec![0;16*0xbf];
+        let mut roles=vec![[Role::Floor;4];0xbf];roles[0xbe]=[Role::Wall;4];
+        let mut forests=vec![false;0xbf];forests[0xbe]=true;
+        let mut art=Art {region:Region::Valley,name:"MnR03C00R01",bank:"mn_headwaters",
+            blocks:&blocks,layout:&layout,width:4,height:1,light:Light::Day,snow:false,
+            roles,forests,canopy_clearings:Default::default(),chart:[0,0],joins:[false;4],
+            base_lawn:[1,2,3],base_path:[4,5,6]};
+        // Authentic $BE block at x=3,y=0: 8px x=12 hardwood half, x=14 conifer.
+        let left=art.native_windbreak(6,0).unwrap();let right=art.native_windbreak(7,0).unwrap();
+        assert!(matches!(left,Oak|Maple));assert!(matches!(right,Spruce|Cedar));
+        for snow in [false,true] {art.snow=snow;assert_eq!(art.native_windbreak(6,1),Some(left));
+            assert_eq!(art.native_windbreak(7,1),Some(right));}
+        assert!(art.native_windbreak(5,0).is_none());
+        art.canopy_clearings.insert((6,1));
+        assert!(art.native_windbreak(6,0).is_none());
+    }
+
+    #[test]
     fn farm_bridge_keeps_its_native_paint_layer() {
         let blocks = vec![1; 20 * 20];
         let layout = vec![5; 32];
         let art = Art {
             region: Region::Farm,
+            name:"MnR02C00R00",
             bank: "mn_prairie_kanto",
             blocks: &blocks,
             layout: &layout,
