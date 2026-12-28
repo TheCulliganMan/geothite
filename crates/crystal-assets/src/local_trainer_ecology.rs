@@ -22,6 +22,12 @@ struct Swap {
     source: String,
     caught: String,
     access: String,
+    #[serde(default)]
+    weather: Option<String>,
+    #[serde(default)]
+    phase: Option<String>,
+    #[serde(default,rename="sourceLevel")]
+    source_level: Option<u8>,
 }
 fn swaps() -> &'static [Swap] {
     static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
@@ -43,12 +49,22 @@ fn refinements() -> &'static [Swap] {
         .expect("reviewed local trainer refinement receipts")
     })
 }
+// The third receipt is intentionally disjoint from the first two stages,
+// so complete prior save parties remain valid independently.
+fn seasonal_rows() -> &'static [Swap] {
+    static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../planning/minnesota/revisions/1227-local-trainer-ecology/seasonal-teams.json"
+        )).expect("reviewed seasonal trainer receipts")
+    })
+}
 pub(crate) fn applies(data: &GameDataSet, id: &str) -> bool {
     data.competitive_battles
         && !data.minnesota_trainer_scaling
         && !data.trainer_rematches
         && data.maps.contains_key("MnBoundaryIntake")
-        && swaps().iter().chain(refinements()).any(|s| s.trainer == id)
+        && swaps().iter().chain(refinements()).chain(seasonal_rows()).any(|s| s.trainer == id)
 }
 fn table_has(table: &WildEncounterTable, name: &str) -> bool {
     table
@@ -157,6 +173,44 @@ fn origin_at_or_below(data: &GameDataSet, s: &Swap, level: u8) -> bool {
         // particular second review.
         _ => false,
     }
+}
+/// Prove the actual timed seasonal catch, including its positive native
+/// rate and level. Never infer a winter encounter from a raw green table.
+fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
+    use crystal_core::{state::GameState, systems::time::GameDate, world::encounters::TimeOfDay};
+    if s.access != "grass" || !data.maps.contains_key(&s.source)
+        || !data.runtime_map_metadata_for_name(&s.source).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN")) {
+        return false;
+    }
+    let (time,hour)=match s.phase.as_deref() {
+        Some("morning")=>(TimeOfDay::Morning,7),
+        Some("day")=>(TimeOfDay::Day,12),
+        Some("night")=>(TimeOfDay::Night,22),
+        _=>return false,
+    };
+    let date=match s.weather.as_deref() {
+        Some("green")=>GameDate::new(2026,7,1),
+        Some("snow")=>GameDate::new(2026,1,3),
+        _=>return false,
+    };
+    let mut state=GameState::default();
+    state.time.update_server_datetime(date,hour,0,0);
+    let snow=crystal_core::northstar::winter_water::snow_cover(&state.time);
+    if snow != (s.weather.as_deref()==Some("snow")) {return false;}
+    let Some(wild)=data.wild_encounters.get(&s.source) else {return false};
+    let qualifies=|source: &crystal_core::world::encounters::WildEncounterData|{
+        if !source.grass_rates.as_ref().and_then(|r|r.get(time.as_key())).is_some_and(|r|*r>0){return false;}
+        let adjusted=crate::game_data_encounter_surfaces::seasonal(source,&s.source,&state.time,&data.pokemon);
+        adjusted.as_ref().unwrap_or(source).grass.as_ref().is_some_and(|table| {
+            table.slots(time).iter().any(|e| e.species==s.caught && e.level<=level
+                && s.source_level==Some(e.level))
+        })
+    };
+    qualifies(wild) || wild.zones.iter().any(|zone|{
+        let mut source=wild.clone();source.grass=Some(zone.grass.clone());
+        source.grass_rates=Some(zone.grass_rates.clone());source.zones.clear();
+        qualifies(&source)
+    })
 }
 fn family_root<'a>(data: &'a GameDataSet, mut species: &'a str) -> &'a str {
     // Protect against malformed branching/cycles in an unrelated modpack.
@@ -336,13 +390,19 @@ fn natural_moves(
 }
 
 pub(crate) fn prepare(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
-    prepare_rows(data, team, swaps(), false)
+    prepare_rows(data, team, swaps(), false,false)
 }
 
 /// Apply only the eight reviewed new slots to the existing prepared party.
 /// Keeping this separate permits exact previous ecology teams to resume.
 pub(crate) fn refine(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
-    prepare_rows(data, team, refinements(), true)
+    prepare_rows(data, team, refinements(), true,false)
+}
+
+/// Apply only the new ordinary season-matched partners. Existing weather
+/// does not mutate a trainer's current team; the partner was caught locally.
+pub(crate) fn seasonal_refine(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
+    prepare_rows(data, team, seasonal_rows(), true,true)
 }
 
 fn prepare_rows(
@@ -350,6 +410,7 @@ fn prepare_rows(
     team: &mut Trainer,
     rows: &[Swap],
     strict_source_level: bool,
+    seasonal_source: bool,
 ) -> Result<bool> {
     if !applies(data, &team.trainer_id) {
         return Ok(false);
@@ -359,14 +420,15 @@ fn prepare_rows(
         let Some(slot) = team.party.get(s.slot) else {
             continue;
         };
-        if slot.species != s.old
-            || slot.level < s.level
-            || slot.level > s.high
-            || !origin(data, s)
-            || strict_source_level && !origin_at_or_below(data, s, slot.level)
-        {
+        if slot.species != s.old || slot.level < s.level || slot.level > s.high {
             continue;
         }
+        let source_ok=if seasonal_source {
+            seasonal_origin(data,s,slot.level)
+        } else {
+            origin(data,s) && (!strict_source_level || origin_at_or_below(data,s,slot.level))
+        };
+        if !source_ok {continue;}
         // Bind to the actual owning encounter, never a coincidentally named
         // trainer from a different edition or a new future event.
         let Some(owner) = data.maps.get(&s.map) else {
@@ -428,6 +490,7 @@ impl GameDataSet {
             && (swaps().iter().any(|s| matches(s) && origin(self, s))
                 || refinements()
                     .iter()
-                    .any(|s| matches(s) && origin_at_or_below(self, s, s.level)))
+                    .any(|s| matches(s) && origin_at_or_below(self, s, s.level))
+                || seasonal_rows().iter().any(|s| matches(s)&&seasonal_origin(self,s,s.level)))
     }
 }

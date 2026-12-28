@@ -3613,7 +3613,18 @@ impl GameDataSet {
         let mut ecology = quality.clone();
         let ecology_changed = crate::local_trainer_ecology::prepare(self, &mut ecology)?;
         let mut refined = ecology.clone();
-        if crate::local_trainer_ecology::refine(self, &mut refined)? {
+        let refined_changed=crate::local_trainer_ecology::refine(self, &mut refined)?;
+        let mut seasonal=refined.clone();
+        if crate::local_trainer_ecology::seasonal_refine(self, &mut seasonal)? {
+            let final_party=materialize_trainer_party(
+                &seasonal,&self.pokemon,&self.learnsets,&self.moves,&self.growth_rates,
+            ).map_err(|error| anyhow::anyhow!("compiled seasonal local trainer party: {error}"))?;
+            if validate_saved_trainer_enemy_party_identity(
+                &trainer.trainer_id,enemy_party,enemy_pokemon,&final_party,
+            ).is_ok(){return Ok(());}
+        }
+        // Preserve both complete previous receipt stages for battle resumes.
+        if refined_changed {
             let final_party = materialize_trainer_party(
                 &refined, &self.pokemon, &self.learnsets, &self.moves, &self.growth_rates,
             ).map_err(|error| anyhow::anyhow!("compiled refined local trainer party: {error}"))?;
