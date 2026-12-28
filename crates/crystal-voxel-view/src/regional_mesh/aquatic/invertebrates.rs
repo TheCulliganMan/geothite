@@ -70,7 +70,26 @@ fn leech(m: &mut Model, adult: bool) {
 
 fn whirligig(m:&mut Model) {
     super::rondive_authored::append(m,"rondive");
-    for y in [32,57] {eyes(m,[y,47],14,9);}
+    for y in [32,57] {
+        // Four visible pale orbital windows are part of Rondive's
+        // actual surface/underwater vision design. Keep the two
+        // existing native eye tracks, sizes and animation centres.
+        let (lid,_)=m.eye_joints(HEAD,y,8);
+        let white_start=m.mesh.positions.len();
+        m.pair(lid,WHITE,[14,y,47],[9,10,8]);
+        for p in &mut m.mesh.positions[white_start..] {p[2]+=2.;}
+        let iris_start=m.mesh.positions.len();
+        m.eyes(HEAD,[0,y,54],14,8);
+        // Narrow vertical gaze within each real pale orbital window.
+        // Same eye joints and z-profile; no detached replacement mesh.
+        for (p,n) in m.mesh.positions[iris_start..].iter_mut()
+            .zip(m.mesh.normals[iris_start..].iter_mut()) {
+            let x=14.*p[0].signum();
+            p[0]=x+(p[0]-x)*0.66;
+            p[1]=y as f32+(p[1]-y as f32)*0.94;
+            *n=Vec3::new(n[0]/0.66,n[1]/0.94,n[2]).normalize().to_array();
+        }
+    }
     m.jaw([0,26,38]);
     for (s,arm,_,_) in SIDES {
         let crest=if s<0 {CREST}else{RIGHT_CREST};

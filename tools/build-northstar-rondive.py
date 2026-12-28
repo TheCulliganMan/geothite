@@ -58,9 +58,21 @@ for side in (-1,1):
   z,x,y,w,h=interp([(-68,side*3,50,0,0),(-48,side*12,54,13,9),(-18,side*17,56,19,18),(5,side*19,57,22,21),(23,side*15,53,17,14),(32,side*4,48,0,0)],t)
   u,f=math.sin(a),math.cos(a)
   # Smooth oblique arc of blue-green over each curved shell side.
-  line=abs(side*u-.44-.27*(t-.45));band=max(0,min(1,(.27-line)*6)) * max(0,min(1,(f+.33)*2.5))
-  rim=max(0,min(1,(-f-.25)*5));glint=.15*max(0,1-abs(line-.08)*12)*max(0,f)
-  return(x+w*u,y+h*f,z),mix(glint,band*(1-rim)*(1-glint),max(0,1-glint-band*(1-rim)))
+  line=abs(side*u-.44-.27*(t-.45));band=max(0,min(1,(.27-line)*14))*max(0,min(1,(f+.33)*5.0))
+  # Sharper coherent cyan shoulders and fine dorsal seam from the
+  # original two blue-edged wing covers. Preserve physical silhouette.
+  inner=abs(side*u+.60-.15*t)
+  seam=max(0,min(1,(.12-inner)*17))*max(0,min(1,(f-.12)*5))
+  band=max(band,.82*seam)
+  rim=max(0,min(1,(-f-.25)*5));glint=.14*max(0,1-abs(line-.08)*12)*max(0,f)
+  # Real longitudinal gap between the two closed plates. The inner
+  # edge used to cross the body midline; wings now meet on their own
+  # sides like the paired original beetle elytra.
+  xx=x+w*u
+  q=side*xx-1.25
+  if q<4:xx=side*(1.25+math.log1p(math.exp(3*q))/3)
+  soft_rib=.92*math.exp(-(line/.16)**2)*math.sin(math.pi*t)*max(0,f)
+  return(xx,y+h*f+soft_rib,z),mix(glint,band*(1-rim)*(1-glint),max(0,1-glint-band*(1-rim)))
  surface(s,'long raised striped elytron '+str(side),'body',44,40,elytron)
 # Single broad head with four eye sockets vertically separated by a
 # narrow transverse cyan waterline (the actual two native eye tracks).
@@ -71,7 +83,11 @@ def head(t,u,f):
 segment('broad fused four-eyed beetle head','head',[(15,0,44,0,0),(23,0,44,24,24),(35,0,45,33,30),(46,0,45,30,28),(53,0,45,20,22),(57,0,45,0,0)],head,34,36)
 # Warped transverse separator attaches to head, not an extra eye.
 def seam(t,a):
- q=math.sin(math.pi*t)**.46;u,f=math.cos(a),math.sin(a);return(-33+66*t,45+2.5*q*u,47+11*q*f),mix(0,.94,.06)
+ q=math.sin(math.pi*t)**.46;u,f=math.cos(a),math.sin(a)
+ # Thin actual divider between air and water eyes, not a thick lip.
+ # Bright cyan upper edge, dark lower edge, same physical depth.
+ tone=.82+.14*max(0,u)-.58*max(0,-u)
+ return(-33+66*t,45+1.5*q*u,47+11*q*f),mix(0,tone,.96-tone)
 surface(s,'continuous cyan waterline between lower and upper eyes','head',30,20,seam)
 def tube(name,joint,path,radius,paint,normal=(0,1,0),rows=26,cols=24,flat=1):
  ps=list(map(Vector,path));guide=Vector(normal).normalized()
