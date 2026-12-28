@@ -279,6 +279,7 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
         crystal_render_api::ely_shore_rim::FROZEN => return CellShape::Flat,
         _ => {}
     }
+    if crate::mesh::headwaters_crossings::water_source(source) { return CellShape::Water; }
     if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return CellShape::Water;
     }
