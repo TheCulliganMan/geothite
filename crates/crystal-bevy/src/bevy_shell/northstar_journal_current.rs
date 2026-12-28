@@ -1261,24 +1261,24 @@ fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_LOON_NORTH") {
         [
-            "AT LEECH LAKE PIER, ASK",
-            "ABOUT LOOBIT. CANOE TO",
-            "THE FAR NORTH BANK.",
-            "LISTEN TO LOOBIT.",
+            "ELLE AT LONG PIER.",
+            "CROSS NE TO NORTH BANK.",
+            "LAND RIGHT OF LOOBIT.",
+            "FACE WEST; PRESS A.",
         ]
     } else if !has("EVENT_MN_LOON_ISLAND") {
         [
-            "FROM THE NORTH BANK, GO",
-            "SOUTH TO THE ISLAND IN",
-            "LEECH LAKE. CHECK THE",
-            "ROCK ABOVE THE LEDGE.",
+            "CROSS SOUTH TO ISLAND.",
+            "LAND AT WEST BANK GAP.",
+            "FACE ROCK EAST, PRESS A.",
+            "DON'T JUMP DOWN LEDGE.",
         ]
     } else if !has("EVENT_MN_LOON_RETURN") {
         [
-            "YOU HEARD TWO CRIES.",
-            "HOW MANY LOOBIT? TELL",
-            "THE LISTENER ON LEECH",
-            "LAKE PIER.",
+            "TWO CRIES, HOW MANY?",
+            "RETURN TO ELLE AT LONG",
+            "LEECH LAKE PIER.",
+            "GIVE YOUR ANSWER.",
         ]
     } else if !has("EVENT_MN_LOON_CHARM") {
         [

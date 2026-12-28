@@ -2444,6 +2444,31 @@ mod tests {
     }
 
     #[test]
+    fn leech_echo_notes_identify_real_approaches_in_either_order() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index=(0..super::current::trip_count(&pack)).find(|&i| Trip::at(i,&flags,&pack).title=="LEECH LAKE LOOBIT").expect("actual Leech echo");
+        let start=Trip::at(index,&flags,&pack);
+        assert!(start.clues.join(" ").contains("NORTH BANK. LAND RIGHT OF LOOBIT. FACE WEST; PRESS A."));
+        flags.insert("EVENT_MN_LOON_NORTH".into());
+        let island=Trip::at(index,&flags,&pack);
+        assert!(island.clues.join(" ").contains("LAND AT WEST BANK GAP. FACE ROCK EAST, PRESS A."));
+        assert!(island.clues.join(" ").contains("DON'T JUMP DOWN LEDGE."));
+        flags.insert("EVENT_MN_LOON_ISLAND".into());
+        let answer=Trip::at(index,&flags,&pack);
+        assert!(answer.clues.join(" ").contains("HOW MANY? RETURN TO ELLE AT LONG LEECH LAKE PIER."));
+        let reverse= BTreeSet::from(["EVENT_MN_LOON_ISLAND".to_owned()]);
+        let north=Trip::at(index,&reverse,&pack);
+        assert_eq!(north.clues,start.clues);
+        flags.insert("EVENT_MN_LOON_RETURN".into());
+        let prize=Trip::at(index,&flags,&pack);
+        assert!(prize.clues.join(" ").contains("BRIGHTPOWDER"));
+        for page in [start,island,answer,north,prize] {
+            assert!(page.clues.iter().all(|line| line.len()<=24));
+        }
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
