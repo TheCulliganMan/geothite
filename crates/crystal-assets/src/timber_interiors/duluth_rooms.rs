@@ -3,7 +3,9 @@
 
 use anyhow::{Context, Result};
 
-use super::{Collection, Interior};
+use super::{Cell, Collection, Interior};
+
+mod architecture;
 
 const LIFT: [&str; 6] = [
     "dlLiftA", "dlLiftB", "dlLiftC", "dlLiftD", "dlLiftE", "dlLiftF",
@@ -85,7 +87,8 @@ pub(super) fn furnish(
             plan.home(name)
         }
         _ => Ok(()),
-    }
+    }?;
+    architecture::finish(art, name, &mut plan.room.cells)
 }
 
 struct Plan<'a> {

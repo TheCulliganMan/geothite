@@ -175,3 +175,48 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
     eprintln!("native household variety: {rooms} furniture rooms, {counts:?}");
     Ok(())
 }
+
+/// The regional map catalogue must actually own each new Duluth frame through
+/// its native shell, not an unrelated room or a guessed wall coordinate.
+#[test]
+#[ignore = "requires integrated Minnesota MN_BADGE_TRAILS_PACK"]
+fn duluth_architecture_has_native_five_role_coverage_without_moving_doors() -> anyhow::Result<()> {
+    let (_,runtime)=load();
+    let profiles:std::collections::BTreeMap<String,String>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-duluth-architecture/profiles.json"))?;
+    assert_eq!(profiles.len(),40);
+    let mut counts=std::collections::BTreeMap::<String,usize>::new();
+    for (name,profile) in profiles {
+        let map=runtime.data().maps.get(&name).expect("actual Duluth room");
+        let bank=&map.attributes.tileset_name;
+        let w=usize::from(map.attributes.width);
+        let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).unwrap_or(&[]);
+        let room=timber_interiors::resolve(&name,bank,w,&map.blocks,layout)?.expect("original native room projection");
+        let collision=&runtime.data().tilesets[bank].collision;
+        let mut count=0;
+        for (i,cell) in room.cells.iter().enumerate(){
+            let Some(cell)=cell else{continue};
+            let classic=cell.classic();
+            let Some(suffix)=classic.name.strip_prefix(&format!("df_{profile}_")) else{continue};
+            assert!(matches!(suffix,"Crown"|"Front"|"Foot"|"PostL"|"PostR"));
+            let (x,y)=(i%(w*2),i/(w*2));
+            let live=map.blocks[y/2*w+x/2];
+            assert!(live==cell.block || collision.get(&format!("{live:02x}")).is_some_and(|c|Some(c)==collision.get(&format!("{:02x}",cell.block))),"{name}/{x},{y} source collision");
+            assert!(!map.events.warps.iter().any(|e|usize::from(e.x)==x&&usize::from(e.y)==y),"{name}/{x},{y} original door/stair");
+            if !cell.classic_only() {
+                // Some original home border cells have shared 3D semantics,
+                // but must retain their preexisting underlying source role.
+                assert!(!cell.name.starts_with("df_"));
+            }
+            assert!(classic.overhang().is_none());
+            count+=1;
+        }
+        assert!(count>=10,"{name}: {count} exact architectural cells");
+        *counts.entry(profile).or_default()+=count;
+    }
+    assert_eq!(counts.len(),5);
+    assert!(counts.values().all(|n|*n>=100),"{counts:?}");
+    assert!(counts.values().sum::<usize>()>=1600,"{counts:?}");
+    eprintln!("Duluth's 40 actual native rooms have five material roles: {counts:?}");
+    Ok(())
+}
