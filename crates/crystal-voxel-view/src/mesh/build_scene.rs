@@ -679,6 +679,16 @@ fn build_terrain_mesh_internal_with_background(
         live_placements.retain(|placement| !placement.indices(width).any(|i|
             minnesota_fair::gate_art(frame, original_cells[i])));
     }
+    if authored_enabled {
+        // These raw receipt cells have a dedicated connected span/planting owner.
+        // Generic profiles must not preclaim a rail as disconnected posts.
+        live_placements.retain(|placement| !placement.indices(width).any(|i| {
+            let t=original_cells[i];
+            let p=frame.scenery_grid_origin_at(t.column,t.row)+bevy::prelude::IVec2::new(t.column as i32,t.row as i32);
+            crystal_core::northstar::winter_scenery::causeway_native_source(
+                frame.scenery_map_at(t.column,t.row),&t.source.tileset_id,p.x,p.y,t.source.metatile_id,t.source.tile_index)
+        }));
+    }
     // Mask complete overridden drawings from all compiled object matchers.
     // Texture slots stay fixed so the live mesher still uses the original art.
     let mut live_cells: Vec<VisualTile> =

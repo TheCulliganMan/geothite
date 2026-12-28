@@ -138,6 +138,155 @@ fn structure(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
         );
     }
 }
+// Native round Headbutt trees sit on small source plots, not tall forest
+// squares. Ground keeps the same regional shader and actual local phase.
+fn landing_lawn(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    let [w, e, n, s] = b;
+    let at = [
+        [p.x as f32, p.y as f32],
+        [p.x as f32, p.y as f32 + 1.],
+        [p.x as f32 + 1., p.y as f32 + 1.],
+        [p.x as f32 + 1., p.y as f32],
+    ];
+    super::append_quad_colors(
+        mesh,
+        [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
+        [0., 1., 0.],
+        at.map(|[x, z]| [66000. + x, -90000. + z]),
+        at.map(|p| super::new_bark::regional_lawn_vertex(MAP, Some(snow), p)),
+    );
+}
+fn landing_tree(mesh: &mut TerrainMeshData, b: [f32; 4], p: IVec2, unit: f32, snow: bool) {
+    use crate::foliage::GroveFamily;
+    let start = mesh.solid.positions.len();
+    crate::foliage::append_family_grove(
+        mesh,
+        b,
+        0.,
+        unit,
+        p.to_array(),
+        [false; 4],
+        GroveFamily::ParkBroadleaf,
+    );
+    // The mature park-tree mesh is genuinely rounded but its conventional
+    // crown overhangs four tiles. Fit only this compact source's authored
+    // crown to the two-glyph blocked footprint and preserve proper normals.
+    let center = [(b[0] + b[1]) * 0.5, (b[2] + b[3]) * 0.5];
+    let extent = mesh.solid.positions[start..]
+        .iter()
+        .fold([0.0f32; 3], |a, v| {
+            [
+                a[0].max((v[0] - center[0]).abs()),
+                a[1].max(v[1]),
+                a[2].max((v[2] - center[1]).abs()),
+            ]
+        });
+    let scale = [
+        unit * 0.91 / extent[0].max(unit * 0.01),
+        unit * 2.05 / extent[1].max(unit * 0.01),
+        unit * 0.91 / extent[2].max(unit * 0.01),
+    ];
+    for i in start..mesh.solid.positions.len() {
+        let v = &mut mesh.solid.positions[i];
+        v[0] = center[0] + (v[0] - center[0]) * scale[0];
+        v[1] *= scale[1];
+        v[2] = center[1] + (v[2] - center[1]) * scale[2];
+        let n = mesh.solid.normals[i];
+        mesh.solid.normals[i] =
+            bevy::prelude::Vec3::new(n[0] / scale[0], n[1] / scale[1], n[2] / scale[2])
+                .normalize_or_zero()
+                .to_array();
+    }
+    if snow {
+        // Compact evergreen round crowns collect snow on exposed upper
+        // facets; trunk and undersides retain woodland pigment.
+        for i in start..mesh.solid.positions.len() {
+            let y = mesh.solid.positions[i][1];
+            let ny = mesh.solid.normals[i][1];
+            if y > unit * 0.25 && ny > 0.22 {
+                let weight = (ny * 0.76).clamp(0., 0.76);
+                for k in 0..3 {
+                    mesh.solid.colors[i][k] =
+                        mesh.solid.colors[i][k] * (1. - weight) + [0.82, 0.90, 0.94][k] * weight;
+                }
+            }
+        }
+    }
+}
+fn append_landing(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    tiles: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+) {
+    let valid = |t: &VisualTile| {
+        let p = frame.scenery_grid_origin_at(t.column, t.row)
+            + IVec2::new(t.column as i32, t.row as i32);
+        matches!(t.source.metatile_id, 0x5d | 0x61)
+            && t.source.subtile_column == p.x.rem_euclid(4) as u8
+            && t.source.subtile_row == p.y.rem_euclid(4) as u8
+            && crystal_core::northstar::winter_scenery::causeway_native_source(
+                frame.scenery_map_at(t.column, t.row),
+                &t.source.tileset_id,
+                p.x,
+                p.y,
+                t.source.metatile_id,
+                t.source.tile_index,
+            )
+    };
+    for (i, t) in tiles.iter().enumerate() {
+        if claimed[i] || mesh.authored_cells[i].is_some() || !valid(t) {
+            continue;
+        }
+        let p = frame.scenery_grid_origin_at(t.column, t.row)
+            + IVec2::new(t.column as i32, t.row as i32);
+        let snow = crate::minnesota::frame_snow_cover(frame, MAP, [p.x as f32, p.y as f32]) >= 0.5;
+        if t.source.tile_index == 228 {
+            landing_lawn(
+                &mut mesh.solid,
+                g.bounds(i % g.width, i / g.width).into(),
+                p,
+                snow,
+            );
+            claimed[i] = true;
+            mesh.authored_cells[i] = Some("northstar/voyageurs-headbutt-lawn");
+            continue;
+        }
+        if t.source.tile_index != 230 || i % g.width + 1 >= g.width || i / g.width + 1 >= g.height {
+            continue;
+        }
+        let ids = [i, i + 1, i + g.width, i + g.width + 1];
+        if !ids.iter().zip([230, 231, 234, 235]).all(|(&j, glyph)| {
+            !claimed[j]
+                && mesh.authored_cells[j].is_none()
+                && valid(tiles[j])
+                && tiles[j].source.tile_index == glyph
+        }) {
+            continue;
+        }
+        for (j, k) in ids.into_iter().zip(0..4) {
+            let q = p + IVec2::new(k % 2, k / 2);
+            landing_lawn(
+                &mut mesh.solid,
+                g.bounds(j % g.width, j / g.width).into(),
+                q,
+                snow,
+            );
+            claimed[j] = true;
+            mesh.authored_cells[j] = Some("northstar/voyageurs-headbutt-crown");
+        }
+        let (w, _, n, _) = g.bounds(i % g.width, i / g.width);
+        landing_tree(
+            mesh,
+            [w, w + 2. * g.tile_width, n, n + 2. * g.tile_height],
+            p,
+            g.tile_width.min(g.tile_height),
+            snow,
+        );
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -145,6 +294,7 @@ pub(super) fn append(
     g: &GridGeometry,
     claimed: &mut [bool],
 ) {
+    append_landing(mesh, frame, tiles, g, claimed);
     for (i, t) in tiles.iter().enumerate() {
         if claimed[i]
             || mesh.authored_cells[i].is_some()
@@ -178,6 +328,29 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_landing_has_real_snowcap_and_stays_in_authentic_blocked_quadrant() {
+        let mut clear = TerrainMeshData::default();
+        let mut snow = TerrainMeshData::default();
+        landing_tree(&mut clear, [0., 2., 0., 2.], IVec2::new(100, 80), 1., false);
+        landing_tree(&mut snow, [0., 2., 0., 2.], IVec2::new(100, 80), 1., true);
+        assert_eq!(clear.solid.positions, snow.solid.positions);
+        assert!(
+            clear.solid.positions.len() > 100
+                && clear.solid.positions.iter().all(|p| p[0] >= 0.
+                    && p[0] <= 2.
+                    && p[2] >= 0.
+                    && p[2] <= 2.
+                    && p[1] <= 2.06)
+        );
+        assert_ne!(clear.solid.colors, snow.solid.colors);
+        assert!(
+            snow.solid
+                .normals
+                .iter()
+                .all(|n| n.iter().all(|v| v.is_finite()))
+        );
+    }
     #[test]
     fn west_voyageurs_exact_192_native_cells_have_flat_deck_and_blocked_rail_supports() {
         let mut roles = [0, 0];
