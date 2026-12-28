@@ -2233,3 +2233,47 @@ fn native_private_winter_meadow_varies_on_open_floor_not_deep_edges_or_grass() -
     }
     Ok(())
 }
+
+/// Authentic packed native winter paths are not copied snow meadow or ice.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let examples=[("MnStCloud",[[213,228,239],[235,244,250],[196,214,229],[176,198,216]]),
+        ("MnBrainerd",[[213,228,239],[232,244,251],[193,212,230],[170,191,212]]),
+        ("MnDuluth",[[210,225,235],[232,242,248],[184,204,219],[158,179,198]]),
+        ("MnR16C00R00",[[214,226,232],[236,244,247],[197,211,218],[174,192,201]])];
+    for (bank,g) in [("mn_headwaters_thaw",236u8),("mn_iron_descent_thaw",236),("mn_tamarack_thaw",236),("mn_itasca_thaw",240)] {
+        let ts=&runtime.data().tilesets[bank];let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("native private trail source")?;
+        ensure!(ts.palette_map[g as usize]==8 && layout.get(134*16..135*16)==Some(&[g;16]),"private packed trail donor {bank}");
+    }
+    for (name,colors) in examples {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let bank=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native trail source")?;
+        let donors=[6u8,57,65,1,236,240].into_iter().filter(|&g|bank.palette_map.get(g as usize).is_some_and(|p|p&7==0) && layout.chunks_exact(16).any(|m|m==[g;16])).collect::<Vec<_>>();
+        let mut floor=Vec::new();let mut protected=Vec::new();
+        for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let glyph=layout[block as usize*16+y%4*4+x%4];
+            let role=bank.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();let pos=(x as u32*8,y as u32*8);
+            if donors.contains(&glyph) && role=="FLOOR" {floor.push(pos);}
+            if donors.contains(&glyph) && role!="FLOOR" {protected.push(pos);}
+        }}
+        ensure!(floor.len()>100,"actual native path {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for (phase,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let tint=|c:[u8;3]|if hour==12 {c}else {let [r,g,b]=c.map(u16::from);[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};let palette=colors.map(tint);
+            let patch=|x:u32,y:u32|->Vec<[u8;3]>{(y..y+8).flat_map(|v|(x..x+8).map(|u|{let p=pixels.get_pixel(u,v).0;[p[0],p[1],p[2]]}).collect::<Vec<_>>()).collect()};
+            let mut variants=std::collections::BTreeSet::new();let mut painted=0;
+            let is_packed=|art:&[[u8;3]]|art.iter().all(|c|palette.contains(c)) && art.iter().any(|c|palette[1..].contains(c));
+            for &(x,y) in &floor {let art=patch(x,y);if is_packed(&art){painted+=1;variants.insert(art);}}
+            let leakage=protected.iter().filter(|&&(x,y)|is_packed(&patch(x,y))).count();
+            eprintln!("{name} {phase}: packed native FLOOR glyphs={painted}, variants={}, nonfloor packed={leakage}",variants.len());
+            if frozen {ensure!(painted>40 && variants.len()>20,"native path stayed repeated {name}");ensure!(leakage<4,"packed path crossed native traversal role");}
+            else {ensure!(painted<8,"clear season received winter path {name}");}
+            if let Some(path)=env::var_os("NORTHSTAR_PACKED_TRAIL_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"packed winter trail changed native terrain {name}");
+    }
+    Ok(())
+}

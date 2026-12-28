@@ -3,7 +3,7 @@
 use super::landscape::Light;
 use super::{BattleTransitionTile, Palette};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Region {
+pub(super) enum Region {
     Meadow,
     Pine,
     Shore,
@@ -11,9 +11,9 @@ enum Region {
 }
 #[derive(Clone, Copy)]
 pub(super) struct Chart {
-    origin: [i32; 2],
-    region: Region,
-    seed: u32,
+    pub(super) origin: [i32; 2],
+    pub(super) region: Region,
+    pub(super) seed: u32,
 }
 // Exact composed native section offsets and dimensions from the verified
 // a6703662 outdoor Guide, not camera-relative connection coordinates. Every
@@ -152,7 +152,7 @@ const LEGACY_POWDER: Palette = [
     [193, 218, 237],
     [82, 122, 148],
 ];
-fn hash(x: i32, y: i32, seed: u32) -> i32 {
+pub(super) fn hash(x: i32, y: i32, seed: u32) -> i32 {
     let n = (x as u32).wrapping_mul(0x9e3779b9) ^ (y as u32).wrapping_mul(0x85ebca6b) ^ seed;
     let z = (n ^ (n >> 16)).wrapping_mul(0x7feb352d);
     ((z ^ (z >> 15)) & 255) as i32
@@ -160,7 +160,7 @@ fn hash(x: i32, y: i32, seed: u32) -> i32 {
 fn lerp(a: i32, b: i32, t: i32) -> i32 {
     a + (b - a) * t / 256
 }
-fn field(x: i32, y: i32, sx: i32, sy: i32, seed: u32) -> i32 {
+pub(super) fn field(x: i32, y: i32, sx: i32, sy: i32, seed: u32) -> i32 {
     let (gx, gy) = (x.div_euclid(sx), y.div_euclid(sy));
     let smooth = |p: i32| p * p * (768 - 2 * p) / 65536;
     let u = smooth(x.rem_euclid(sx) * 256 / sx);

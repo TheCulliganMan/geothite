@@ -218,6 +218,7 @@ pub(super) struct Native<'a> {
     layout: &'a [u8],
     light: Light,
     private_meadow: bool,
+    trail_donors:[bool;6],
 }
 
 impl<'a> Native<'a> {
@@ -230,6 +231,7 @@ impl<'a> Native<'a> {
             layout,
             light: Light::for_time(&source.art_key.time_of_day)?,
             private_meadow:super::snow_meadow::private_bank(&source.tileset.tileset_id,layout,&source.tileset.palette_map),
+            trail_donors:super::snow_trail::donor_map(layout,&source.tileset.palette_map),
         })
     }
 
@@ -252,6 +254,30 @@ impl<'a> Native<'a> {
             && self.layout.get(80..96).is_some_and(|g|g.starts_with(&[0x1e,0x1f,0x1e,0x1f]) && g.ends_with(&[0x3e,0x3f])));
         if inland {snow_meadow::paint_inland(tile,self.light,chart,[u,v],tree,grass);}
         else {snow_meadow::paint(tile,self.light,chart,[u,v],tree,grass);}
+        true
+    }
+
+    fn trail_cell(&self,x:i32,y:i32)->bool {
+        if self.field.cell(x,y)!=Some("FLOOR"){return false;}
+        let Some(block)=self.field.block(x,y) else {return false;};
+        let at=usize::from(block)*16+y.rem_euclid(2) as usize*8+x.rem_euclid(2) as usize*2;
+        [0,1,4,5].iter().filter(|&&i|self.layout.get(at+i).is_some_and(|&g|super::snow_trail::donor(g,self.trail_donors))).count()>=3
+    }
+    pub(super) fn draw_trail(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        use super::{snow_meadow,snow_trail};
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if self.field.cell(x,y)!=Some("FLOOR") || self.field.reserved(x,y) || self.field.block(x,y)!=Some(block)
+            || !snow_trail::donor(glyph,self.trail_donors) || !snow_trail::accepts(tile,self.light)
+            || self.layout.get(usize::from(block)*16+(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize)!=Some(&glyph)
+        {return false;}
+        let Some(chart)=snow_meadow::chart(&self.field.map.map_name,self.field.map.attributes.width,self.field.map.attributes.height) else{return false;};
+        let neighbors=[(x-1,y),(x+1,y),(x,y-1),(x,y+1)];
+        if neighbors.iter().any(|&(x,y)|self.field.cell(x,y)==Some("DOOR")){return false;}
+        let horizontal=[-2,-1,1,2].iter().filter(|&&d|self.trail_cell(x+d,y)).count();
+        let vertical=[-2,-1,1,2].iter().filter(|&&d|self.trail_cell(x,y+d)).count();
+        let axis=if horizontal>vertical{snow_trail::Axis::Horizontal}else if vertical>horizontal{snow_trail::Axis::Vertical}else{snow_trail::Axis::Junction};
+        let soft=neighbors.map(|(x,y)| matches!(self.field.cell(x,y),Some("FLOOR"|"TALL_GRASS")) && !self.trail_cell(x,y));
+        snow_trail::paint(tile,self.light,chart,[u,v],axis,soft);
         true
     }
 
