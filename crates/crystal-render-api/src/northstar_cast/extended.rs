@@ -2782,14 +2782,14 @@ pub const FAMILY_MOM_LOOKS: [Design; 6] = [
 // kit a shared regional identity so 2D, 3D and the Guide agree.
 pub const ICE_CREW: &[Design] = &[
     field_design("mn_ice_dax", false, [1.43, 1.07],
-        [0x976040, 0x282726, 0x555543, 0x47433a, 0x80725b, 0xb7a272, 0x93794e],
-        (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Radio)),
+        [0xa8714f, 0x39302c, 0x68634a, 0x3b3738, 0x88765a, 0xbc9d62, 0x9b8056],
+        (Hair::Windswept, Hat::None, Cut::Coat, Mark::Ball)),
     field_design("mn_ice_tova", true, [1.38, 1.00],
-        [0xe4a47b, 0x6e4530, 0x66614b, 0x494539, 0x81745b, 0xc0a36b, 0x93794e],
-        (Hair::Pony, Hat::Band, Cut::Jacket, Mark::Radio)),
+        [0xe4a47b, 0x92543b, 0x5f6046, 0x49433e, 0x88765b, 0xc0a36b, 0x9b8056],
+        (Hair::Pony, Hat::None, Cut::Peacoat, Mark::Radio)),
     field_design("mn_ice_bell", false, [1.48, 1.12],
-        [0xffd59c, 0x655047, 0x514f3c, 0x3d3a32, 0x77694d, 0xc0a36b, 0x94744f],
-        (Hair::Wave, Hat::Cap, Cut::Peacoat, Mark::Badge)),
+        [0xe8b28a, 0x48403a, 0x514e42, 0x3d3a38, 0x77694d, 0xc0a36b, 0x94744f],
+        (Hair::Wave, Hat::Cap, Cut::Coat, Mark::Badge)),
 ];
 pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
     ICE_CREW,
