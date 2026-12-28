@@ -70,7 +70,7 @@ pub(super) fn append(
                 "models/northstar_woodlands/white_pine.mesh.json"
             ))
         }),
-        Tree::Spruce | Tree::SnowSpruce | Tree::AtlasSpruce => SPRUCE.get_or_init(|| {
+        Tree::Spruce | Tree::SnowSpruce | Tree::AtlasSpruce | Tree::SnowAtlasSpruce => SPRUCE.get_or_init(|| {
             Model::checked(include_model!(
                 "models/northstar_woodlands/spruce.mesh.json"
             ))

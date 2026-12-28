@@ -240,7 +240,7 @@ pub(crate) fn append(
     static CACHE: [OnceLock<Option<Crown>>; 6] = [const { OnceLock::new() }; 6];
     let (slot, key, evergreen) = match tree {
         Tree::AtlasSpruce => (0, "spruce", true),
-        Tree::AtlasCedar => (1, "cedar", true),
+        Tree::AtlasCedar | Tree::SnowAtlasCedar => (1, "cedar", true),
         Tree::AtlasAspen => (2, "aspen", false),
         Tree::AtlasMaple => (3, "maple", false),
         Tree::AtlasElm => (4, "elm", false),
