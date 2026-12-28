@@ -503,3 +503,6 @@ pub(super) static COMPASS: LazyLock<Panel<2, 2>> = LazyLock::new(|| {
         ],
     )
 });
+
+// Enlarged original crafted exhibit faces are separate from the native model.
+include!("../../../../../../planning/minnesota/revisions/1227-boundary-visitor-craft/panels.generated.rs");

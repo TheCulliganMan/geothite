@@ -29,7 +29,19 @@ pub(super) fn project(
                     block,
                     palette: &panels::COLORS,
                     chair_back: None,
-                    classic: Classic::Shared,
+                    classic: match (name, x, y) {
+                        ("lakeChart", 2..=7, 10..=11) => Classic::Replacement {
+                            name: "visitorLakeSurvey",
+                            tile: &panels::CRAFT_LAKE_CHART[y - 10][x - 2],
+                            palette: &panels::COLORS,
+                        },
+                        ("canoeRack", 16..=21, 10..=11) => Classic::Replacement {
+                            name: "visitorCanoeCraft",
+                            tile: &panels::CRAFT_CANOE_RACK[y - 10][x - 16],
+                            palette: &panels::COLORS,
+                        },
+                        _ => Classic::Shared,
+                    },
                 }
             } else if (2..=3).contains(&x) && (5..=6).contains(&y) {
                 // The recessed tray is two squares west of the nurse.
@@ -117,5 +129,39 @@ fn timber(x: usize, y: usize) -> &'static str {
             5 => "rangerKnot",
             _ => "rangerOak",
         },
+    }
+}
+
+#[cfg(test)]
+mod exhibit_tests {
+    use super::*;
+    #[test]
+    fn boundary_visitor_lake_and_canoe_exhibits_keep_true_native_panel_owners()->Result<()>{
+        let art=crate::timber_interiors::drawings()?;
+        let width=HALL[0].len();
+        let blocks=HALL.as_flattened();
+        let room=project(art,"mn_echo_league",width,blocks)?.unwrap();
+        let mut count=0;
+        for (i,cell) in room.cells.iter().enumerate(){
+            let (x,y)=(i%(width*2),i/(width*2));
+            let cell=cell.unwrap();
+            let expected=match (x,y){
+                (2..=7,10..=11)=>Some(("lakeChart","visitorLakeSurvey")),
+                (16..=21,10..=11)=>Some(("canoeRack","visitorCanoeCraft")),
+                _=>None,
+            };
+            if let Some((owner,finish))=expected{
+                assert_eq!(cell.name,owner);
+                assert_eq!(cell.classic().name,finish);
+                assert!(std::ptr::eq(cell.tile,panel(x,y).unwrap().1));
+                assert_eq!(cell.block,blocks[y/2*width+x/2]);
+                assert!(cell.glyphs()!=cell.classic().glyphs());
+                count+=1;
+            }else{assert!(!cell.has_finish())}
+        }
+        assert_eq!(count,24);
+        let mut wrong=blocks.to_vec();wrong[0]^=1;
+        assert!(project(art,"mn_echo_league",width,&wrong)?.is_none());
+        Ok(())
     }
 }
