@@ -38,14 +38,21 @@ enum Region {
     Iron,
     Shore,
     Harbor,
+    Hillside,
+    RailTown,
+    LakeTown,
     Woodland,
     Portage,
     Border,
 }
 impl Region {
     fn for_map(map: &str) -> Self {
-        if map == "MnGrandMarais" {
-            return Self::Harbor;
+        match map {
+            "MnGrandMarais" => return Self::Harbor,
+            "MnDuluth" => return Self::Hillside,
+            "MnBrainerd" => return Self::RailTown,
+            "MnDetroitLakes" => return Self::LakeTown,
+            _ => {}
         }
         match map.get(..5).unwrap_or(map) {
             "MnR09" | "MnR10" => Self::Iron,
@@ -101,6 +108,14 @@ fn trail_alias(map: &str, bank: &str) -> Option<u8> {
     }
 }
 fn supported(map: &str, bank: &str) -> bool {
+    if matches!(map, "MnDuluth" | "MnBrainerd" | "MnDetroitLakes") {
+        return matches!(
+            (map, bank),
+            ("MnDuluth", "mn_duluth_expanded")
+                | ("MnBrainerd", "mn_outdoor_johto_stairs")
+                | ("MnDetroitLakes", "mn_detroit_lakes_glacier_rail")
+        );
+    }
     if bank == "mn_marais_shore" {
         return map == "MnGrandMarais";
     }
@@ -180,13 +195,22 @@ impl<'a> Art<'a> {
             ) || source.map.attributes.environment.as_deref() == Some("TOWN")
                 && matches!(
                     map,
-                    "MnBoundaryWaters" | "MnLeechLake" | "MnEly" | "MnGrandMarais"
+                    "MnBoundaryWaters"
+                        | "MnLeechLake"
+                        | "MnEly"
+                        | "MnGrandMarais"
+                        | "MnDuluth"
+                        | "MnBrainerd"
+                        | "MnDetroitLakes"
                 ))
         {
             return None;
         }
         let base = native.get(6).is_some_and(|t| {
-            if map == "MnGrandMarais" {
+            if matches!(
+                map,
+                "MnGrandMarais" | "MnDuluth" | "MnBrainerd" | "MnDetroitLakes"
+            ) {
                 exact_alias(t)
             } else {
                 authored_sand(t)
@@ -308,7 +332,9 @@ impl<'a> Art<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let [x, y] = position;
-        if tile.priority_from_row.is_some()
+        if (matches!(self.region, Region::Hillside)
+            && super::super::place_pixels::duluth_path_reserved(x, y))
+            || tile.priority_from_row.is_some()
             || self.cell(x, y) != Some(Cell::Sand(glyph))
             || !(trail_palette(tile.palette, self.light)
                 || self.cedar
@@ -385,6 +411,9 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
         Region::Iron => (117, 36, 21, 161, 9),
         Region::Shore => (271, 55, 29, 168, 11),
         Region::Harbor => (953, 67, 23, 143, 8),
+        Region::Hillside => (163, 39, 67, 148, 7),
+        Region::RailTown => (411, 60, 23, 159, 10),
+        Region::LakeTown => (1081, 76, 37, 175, 14),
         Region::Woodland => (321, 45, 33, 177, 17),
         Region::Portage => (539, 38, 47, 161, 19),
         Region::Border => (691, 48, 19, 165, 15),
@@ -409,13 +438,35 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
             return 1;
         }
     }
+    // Open inland streets take their material cues from their geography:
+    // angular gray ore chips, packed railway gravel, and washed lake sand.
+    if matches!(region, Region::Hillside) && band > 155 && p % 6 <= 1 {
+        if u == 0 && v == 0 {
+            return 2;
+        }
+        if (u == 1 && v == 0) || (u == 0 && v == -1) || (u == -1 && v == 0) {
+            return 1;
+        }
+    } else if matches!(region, Region::RailTown) && band > 162 && p % 9 <= 1 {
+        if u == 0 && v == 0 {
+            return 2;
+        }
+        if u == 1 && v == 1 {
+            return 1;
+        }
+    } else if matches!(region, Region::LakeTown) && band > 192 && n % 11 == 1 {
+        return 1;
+    }
     if p % chip == 0 && u == 0 && v == 0 {
         return 2;
     }
     if p % chip <= 1
         && u == 1
         && v == 0
-        && matches!(region, Region::Iron | Region::Shore | Region::Harbor)
+        && matches!(
+            region,
+            Region::Iron | Region::Shore | Region::Harbor | Region::Hillside | Region::RailTown
+        )
     {
         return 1;
     }
@@ -480,6 +531,9 @@ mod tests {
             Region::Iron,
             Region::Shore,
             Region::Harbor,
+            Region::Hillside,
+            Region::RailTown,
+            Region::LakeTown,
             Region::Woodland,
             Region::Portage,
             Region::Border,
@@ -499,7 +553,11 @@ mod tests {
             );
             variants.insert(marks);
         }
-        assert_eq!(variants.len(), 6);
+        assert_eq!(variants.len(), 9);
+        assert!(supported("MnDuluth", "mn_duluth_expanded"));
+        assert!(supported("MnBrainerd", "mn_outdoor_johto_stairs"));
+        assert!(!supported("MnDuluth", "mn_outdoor_johto_stairs"));
+        assert!(supported("MnDetroitLakes", "mn_detroit_lakes_glacier_rail"));
         assert!(supported("MnGrandMarais", "mn_marais_shore"));
         assert!(!supported("MnR11C00R00", "mn_marais_shore"));
     }

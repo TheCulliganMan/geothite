@@ -11,6 +11,7 @@ use super::{
 #[cfg(test)]
 mod coverage;
 mod duluth;
+pub(super) fn duluth_path_reserved(x:i32,y:i32)->bool{duluth::path_reserved(x,y)}
 pub(super) mod legends;
 mod residences;
 mod spoon;

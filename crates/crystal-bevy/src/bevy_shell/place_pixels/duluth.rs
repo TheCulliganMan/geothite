@@ -78,6 +78,15 @@ const STONES: [&str; 16] = [
     "................",
 ];
 
+// Expose exact authored sidewalk and garden footprints to the ordinary
+// native path artist so it never paints beneath these special courses.
+pub(super) fn path_reserved(x: i32, y: i32) -> bool {
+    district(x / 2, y / 2).is_some()
+        || GARDEN
+            .iter()
+            .any(|&(u, v)| (u..u + 2).contains(&x) && (v..v + 2).contains(&y))
+}
+
 pub(super) fn paint(
     source: &ResolvedRenderSource<'_>,
     col: i32,
