@@ -963,6 +963,28 @@ mod tests {
             .flat_map(|p|p.pigments.iter()).filter(|w|w[1]>0.6).count();
         assert_eq!(warm,1424);
     }
+
+    #[test]
+    fn mosquitan_two_true_flight_membranes_and_two_annulated_feelers_match_packed_art() {
+        let parts=MOSQUITAN.parts.iter().filter(|p|p.species=="mosquitan").collect::<Vec<_>>();
+        assert_eq!(parts.len(),40);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),14_946);
+        let wings=parts.iter().filter(|p|p.name=="broad venated primary flight membrane").collect::<Vec<_>>();
+        let cuffs=parts.iter().filter(|p|p.name=="articulated compact flight hinge cuff").collect::<Vec<_>>();
+        assert_eq!(wings.len(),2);
+        assert_eq!(cuffs.len(),2);
+        assert!(parts.iter().all(|p|p.name!="articulated narrow secondary membrane" && !p.name.contains("antenna comb") && p.name!="antenna dorsal ridge"));
+        for (wing,tip) in [("left","tip_left"),("right","tip_right")] {
+            let part=wings.iter().find(|p|p.joint==wing).unwrap();
+            let cuff=cuffs.iter().find(|p|p.joint==tip).unwrap();
+            assert_eq!(part.pigments.iter().filter(|w|w[0]>0.7).count(),540);
+            let width=|p:&Part|p.positions.iter().map(|v|v[0]).fold(f32::NEG_INFINITY,f32::max)-p.positions.iter().map(|v|v[0]).fold(f32::INFINITY,f32::min);
+            assert!(width(part)>69.0 && width(cuff)<19.0);
+        }
+        let feelers=parts.iter().filter(|p|p.name=="long bent segmented antenna").collect::<Vec<_>>();
+        assert_eq!(feelers.len(),2);
+        assert!(feelers.iter().all(|p|p.pigments.iter().filter(|w|w[1]>0.65).count()==65));
+    }
     #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
@@ -1678,7 +1700,7 @@ mod tests {
             ("crappeller", 40),
             ("wrigglet", 11),
             ("pupump", 25),
-            ("mosquitan", 48),
+            ("mosquitan", 40),
             ("burrbud", 34),
             ("burroot", 44),
             ("dewdant", 36),

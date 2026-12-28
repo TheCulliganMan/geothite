@@ -141,28 +141,40 @@ part(s,'armored adult head','head',30,32,head,0)
 ell(s,'native jaw cuff','jaw',(0,55,36),(7,6,6),dark,0)
 tube(s,'long pressure lance proboscis','jaw',[(0,57,31),(0,54,45),(0,48,64),(0,40,83),(0,32,98)],[5.2,4.2,2.9,1.8,.12],lambda t,a:pigment(.075*clamp(math.cos(a)),.59*clamp(math.cos(a))*clamp(1-t),.88-.48*clamp(math.cos(a))*clamp(1-t)),rows=40,sides=20)
 for sign,ear in [(-1,'crest'),(1,'crest_right')]:
- tube(s,'long bent segmented antenna',ear,[(sign*5,71,21),(sign*10,82,25),(sign*16,91,29),(sign*17,94,30)],[3,2.1,1.8,.45],dark,rows=24)
- for i in range(3):
-  tube(s,'lime antenna comb '+str(i),ear,[(sign*(8+3*i),77+5*i,23+2*i),(sign*(15+3*i),80+5*i,18+i*2)],[2.2,.35],acid,rows=12)
- tube(s,'antenna dorsal ridge',ear,[(sign*5,73,22),(sign*11,82,27),(sign*18,94,32)],[2.7,2.1,.5],acid,rows=16)
+ # Two original bent annulated feelers, without the incorrect three
+ # branching comb prongs and duplicate dorsal antenna bars.
+ def annulated(t,a):
+  band=clamp((.17-abs((t*7)%1-.5))*9)
+  return pigment(.08*band,.92*band,.94*(1-band))
+ tube(s,'long bent segmented antenna',ear,[(sign*5,71,21),(sign*10,82,25),(sign*16,91,29),(sign*21,92,34)],[3,2.3,1.9,.45],annulated,rows=36,sides=14)
  tube(s,'short needle palp','jaw',[(sign*4,55,34),(sign*6,51,42),(sign*7,47,48)],[2.8,1.8,.3],dark,rows=18)
  tube(s,'pale adult fang','head',[(sign*7,53,35),(sign*7,49,38),(sign*6,45,41)],[2.7,1.7,.12],lambda t,a:pigment(.94,.04,0),rows=16)
  ell(s,'cheek lime ridge','head',(sign*15,57,28),(5,3,7),acid,0)
  # long transparent-looking wing membranes carry sculpted vein relief and
  # exact 4-ink weights; bright bone edge and violet major veins.
 for sign,arm,tip in [(-1,'left','tip_left'),(1,'right','tip_right')]:
- for k,root,end,w in [(0,(sign*4,43,0),(sign*76,79,-34),21),(1,(sign*7,44,-4),(sign*76,57,-43),13)]:
-  def wing(t,a,root=root,end=end,w=w,k=k):
-   R=math.sin(PI*t)**.62;u=math.cos(a);v=math.sin(a)
-   dx=end[0]-root[0];dy=end[1]-root[1];L=math.hypot(dx,dy)
-   x=root[0]+dx*t-R*w*u*dy/L
-   y=root[1]+dy*t+R*w*u*dx/L+R*(5 if k==0 else 1)
-   z=root[2]+(end[2]-root[2])*t+R*4*u+R*(2.7*v+1.5*clamp(1-abs(u)*6))
-   edge=clamp((abs(u)-.77)*6);mid=clamp(1-abs(u)*10)
-   branches=max(clamp(1-18*abs(t-(.29+.22*abs(u)))),clamp(1-18*abs(t-(.56+.15*abs(u)))),clamp(1-22*abs(t-(.78+.10*abs(u)))))
-   vein=max(edge,.74*mid,.80*branches)
-   return (x,y,z),pigment(.93*(1-vein),.46*(1-vein)*(1-clamp(v+.1)),.89*vein)
-  part(s,'broad venated primary flight membrane' if k==0 else 'articulated narrow secondary membrane',arm if k==0 else tip,42,40,wing,0)
+ # The packed front and revised rear art explicitly show a single
+ # large wing per side, not a dragonfly's four separate membranes.
+ # Both native wing joints share the span-weighted skin, including
+ # small root cuffs that close the wing hinge without a second blade.
+ root=(sign*7,47,-3);end=(sign*76,83,-42);w=21
+ def wing(t,a,root=root,end=end,w=w):
+  R=math.sin(PI*t)**.62;u=math.cos(a);v=math.sin(a)
+  dx=end[0]-root[0];dy=end[1]-root[1];L=math.hypot(dx,dy)
+  x=root[0]+dx*t-R*w*u*dy/L
+  y=root[1]+dy*t+R*w*u*dx/L+R*5
+  z=root[2]+(end[2]-root[2])*t+R*5*u+R*(2.4*v+1.7*clamp(1-abs(u)*5))
+  edge=clamp((abs(u)-.91)*9)
+  spine=clamp((.24-abs(u))*8)
+  front=clamp((v+.08)*5)
+  branch=max(clamp(1-20*abs(t-(.30+.20*abs(u)))),clamp(1-20*abs(t-(.58+.18*abs(u)))))
+  vein=max(edge,spine,.82*branch*front)
+  return (x,y,z),pigment(.98*(1-vein),0,.95*vein)
+ part(s,'broad venated primary flight membrane',arm,42,40,wing,0)
+ def root_cuff(t,a,sign=sign):
+  R=math.sin(PI*t)**.65;u=math.cos(a);v=math.sin(a)
+  return (sign*(7+17*t)+5.0*R*u,47+10*t+6*R*v,-3-9*t+4*R*u),pigment(.04,.05,.90)
+ part(s,'articulated compact flight hinge cuff',tip,24,24,root_cuff,0)
  # taller original giant legs, alternating native tripod bindings preserved.
 for sign,fore,middle,rear in [(-1,'foot_left','foot_right','hind_left'),(1,'foot_right','foot_left','hind_right')]:
  for i,j in [(-1,rear),(0,middle),(1,fore)]:
@@ -179,7 +191,7 @@ for sign in (-1,1):
  tube(s,'preview native severe brow','head',[(sign*4,66,38),(sign*8,69,38),(sign*15,72,35)],[2.3,3,2],dark,rows=14,export=False)
 (out/'mosquitan-guardian.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'mosquitan-guardian.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
