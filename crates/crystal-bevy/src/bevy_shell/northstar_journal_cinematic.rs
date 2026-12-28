@@ -319,12 +319,21 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("DULUTH"),
                 Harbor,
                 "THE NORTH BELL",
-                [
-                    "SOUTHWEST DOCKS: SHIP.",
-                    "BOARD THE NORTH BELL.",
-                    "MIDDECK LADDER TO HOLD.",
-                    "STOP THE ICE SHIPMENT.",
-                ],
+                if has("EVENT_MN_N2_NORTH_BELL_GUARD_WON") {
+                    [
+                        "VOSS LOST. GET MANIFEST.",
+                        "THE HOLD SCENE CONTINUES.",
+                        "IF NEEDED, TALK TO THE",
+                        "LOADER OR CADET IN HOLD.",
+                    ]
+                } else {
+                    [
+                        "SOUTHWEST DOCKS: SHIP.",
+                        "BOARD THE NORTH BELL.",
+                        "MIDDECK LADDER TO HOLD.",
+                        "BATTLE VOSS FOR MANIFEST.",
+                    ]
+                },
             ));
         }
         return Some(note_at(
@@ -814,7 +823,13 @@ mod tests {
             &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED"],
             7,
             "THE NORTH BELL",
-            "SOUTHWEST DOCKS: SHIP. BOARD THE NORTH BELL. MIDDECK LADDER TO HOLD.",
+            "SOUTHWEST DOCKS: SHIP. BOARD THE NORTH BELL. MIDDECK LADDER TO HOLD. BATTLE VOSS FOR MANIFEST.",
+        );
+        check(
+            &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED", "N2_NORTH_BELL_GUARD_WON"],
+            7,
+            "THE NORTH BELL",
+            "VOSS LOST. GET MANIFEST. THE HOLD SCENE CONTINUES. IF NEEDED, TALK TO THE LOADER OR CADET IN HOLD.",
         );
         check(
             &[
