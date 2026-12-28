@@ -66,8 +66,10 @@ fn main() -> Result<()> {
     #[cfg(feature = "operation-trace")]
     let _trace = crystal_bevy::operation_trace::start();
     let mut args = parse_args(env::args().skip(1))?;
-    if args.guide_overview && (args.view!=ViewMode::TwoPointFiveD || args.map.is_none() || args.date.is_none() || args.screenshot.is_none() || args.save.is_some() || args.walk.is_some() || args.live || args.all_maps || !args.maps.is_empty() || args.preview_flag.is_some() || args.preview_doll.is_some() || args.native_fishing || args.record.is_some() || args.measure.is_some()) {
-        bail!("--guide-overview requires single fresh --map --view 3d fixed --date and --screenshot, without other modes");
+    if args.guide_overview {
+        validate_guide_overview_args(&args,
+            env::var("CRYSTAL_RENDER_TEST_HEADLESS").as_deref()==Ok("1")
+            &&env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET").as_deref()==Ok("image"))?;
     }
     if args.preview_doll.is_some()
         && (args.map.as_deref() != Some("PlayersHouse2F")
@@ -175,10 +177,50 @@ fn main() -> Result<()> {
             "same-view 3D temporal capture requires one --map and --screenshot, without --live or --walk"
         );
     }
+    if args.guide_overview && !args.maps.is_empty() {
+        return render_guide_batch(&args, &runtime, &asset_root, &pack_path);
+    }
     if args.all_maps || !args.maps.is_empty() {
         return render_map_batch(&args, &runtime, &asset_root, &pack_path);
     }
     render_single_map(args, runtime, asset_root, pack_path, temporal_3d, started)
+}
+
+/// A native Guide batch is the same exact fresh location capture repeated on
+/// an immutable verified runtime. Only the pack load is shared, never a
+/// player session, Bevy App, renderer, camera, frame, target or pixels.
+fn validate_guide_overview_args(args:&Args,headless_image_target:bool)->Result<()> {
+    let common=args.view==ViewMode::TwoPointFiveD&&args.date.is_some()
+        &&args.save.is_none()&&args.walk.is_none()&&!args.live&&!args.all_maps
+        &&!args.perimeter&&!args.list_maps&&args.tile_x.is_none()&&args.tile_y.is_none()
+        &&args.preview_flag.is_none()&&args.preview_doll.is_none()&&!args.native_fishing
+        &&args.record.is_none()&&args.measure.is_none();
+    let single=args.map.is_some()&&args.maps.is_empty()&&args.screenshot.is_some()&&args.output_dir.is_none();
+    let mut ids=std::collections::BTreeSet::new();
+    let batch=args.map.is_none()&&(2..=8).contains(&args.maps.len())&&args.screenshot.is_none()
+        &&args.output_dir.is_some()&&headless_image_target
+        &&args.maps.iter().all(|map|!map.is_empty()&&map.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_')&&ids.insert(map.to_ascii_lowercase()));
+    if !common||!(single||batch) {
+        bail!("--guide-overview requires a fresh --map --screenshot, or explicit headless image-target --maps of 2-8 distinct source IDs --output-dir; fixed --date --view 3d, no overrides");
+    }
+    Ok(())
+}
+
+fn render_guide_batch(args:&Args,runtime:&CrystalRuntime,asset_root:&AssetRoot,pack_path:&PathBuf)->Result<()> {
+    let output=args.output_dir.as_ref().context("native Guide batch needs output directory")?;
+    std::fs::create_dir_all(output)?;
+    for map in &args.maps {
+        let mut single=parse_args([
+            "--pack".to_owned(),pack_path.to_string_lossy().into_owned(),
+            "--map".into(),map.clone(),"--view".into(),"3d".into(),
+            "--hour".into(),args.hour.to_string(),"--guide-overview".into(),
+            "--screenshot".into(),output.join(format!("{map}.png")).to_string_lossy().into_owned(),
+        ])?;
+        single.date=args.date;
+        validate_guide_overview_args(&single,true)?;
+        render_single_map(single,runtime.clone(),asset_root.clone(),pack_path.clone(),false,std::time::Instant::now())?;
+    }
+    Ok(())
 }
 
 fn render_single_map(
@@ -910,6 +952,7 @@ fn print_usage() {
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
+Native Guide --maps accepts 2-8 explicit IDs only with headless image target; each independently registers its exact full map.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );
 }
@@ -917,6 +960,23 @@ Preview flags also support explicit --maps lists; each map gets a fresh disposab
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guide_batch_is_only_bounded_fresh_headless_source_captures() {
+        let parse=|flags:&str|parse_args(format!("--pack pack --view 3d --date 2026-01-03 --guide-overview {flags}").split_whitespace().map(str::to_owned)).unwrap();
+        assert!(validate_guide_overview_args(&parse("--map MnWinona --screenshot a.png"),false).is_ok());
+        let batch=parse("--maps MnWinona,MnMankato --output-dir pngs");
+        assert!(validate_guide_overview_args(&batch,true).is_ok());
+        assert!(validate_guide_overview_args(&batch,false).is_err());
+        for flags in ["--maps MnWinona,MnWinona --output-dir pngs","--maps MnWinona --output-dir pngs",
+            "--maps A,B,C,D,E,F,G,H,I --output-dir pngs","--maps A,B --output-dir pngs --perimeter",
+            "--maps A,B --output-dir pngs --map A","--maps A,B --output-dir pngs --screenshot a.png",
+            "--maps A,B --output-dir pngs --x 1","--maps A,B --output-dir pngs --all-maps",
+            "--maps A,B --output-dir pngs --preview-flag EVENT_TEST","--maps A,B --output-dir pngs --walk R",
+            "--map A --screenshot a.png --y 2"] {
+            assert!(validate_guide_overview_args(&parse(flags),true).is_err(),"{flags}");
+        }
+    }
 
     #[test]
     fn native_fishing_requires_disposable_pair_and_actual_select_inputs() {
