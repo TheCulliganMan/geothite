@@ -1441,6 +1441,40 @@ mod tests {
         assert!(feelers.iter().all(|p|p.pigments.iter().filter(|w|w[1]>0.65).count()==65));
     }
     #[test]
+    fn mosquitan_real_six_toe_support_and_front_leg_roots() {
+        let parts:Vec<_>=MOSQUITAN.parts.iter().filter(|p|p.species=="mosquitan").collect();
+        let reservoir=parts.iter().find(|p|p.name=="expanded four-pleat reservoir abdomen").unwrap();
+        let thorax=parts.iter().find(|p|p.name=="hunched pressurized thorax").unwrap();
+        let min=|p:&Part|p.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+        assert!(min(reservoir)>6.);
+        let toes:Vec<_>=parts.iter().filter(|p|p.name=="hooked toe").collect();
+        assert_eq!(toes.len(),6);
+        for toe in toes {assert_eq!(min(toe),0.61914);}
+        let inside=|part:&Part,v:[f32;3]| {
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hit=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5 {hit+=1;}
+            }
+            hit%2==1
+        };
+        let legs:Vec<_>=parts.iter().filter(|p|p.name=="long angular pressure-hunter leg").collect();
+        assert_eq!(legs.len(),6);
+        for leg in legs {
+            assert!(leg.positions.iter().filter(|&&v|inside(thorax,v)||inside(reservoir,v)).count()>28);
+            assert!(leg.pigments.iter().any(|w|w[1]>0.7));
+        }
+        let lance=parts.iter().find(|p|p.name=="long pressure lance proboscis").unwrap();
+        assert!(lance.pigments.iter().any(|w|w[1]>0.75));
+        assert!(lance.pigments.iter().any(|w|w[2]>0.75));
+        assert_eq!(lance.joint,"jaw");
+    }
+
+    #[test]
     fn driftpeg_has_five_upright_snow_pegs_and_four_independent_planted_paws() {
         let parts=FENCES.parts.iter().filter(|p|p.species=="driftpeg").collect::<Vec<_>>();
         assert_eq!(parts.len(),37);
