@@ -9,6 +9,7 @@ use crate::exterior_models::Kind;
 use crate::kanto_cliff;
 use crate::minnesota;
 
+mod mankato_flowers;
 mod planting;
 mod verges;
 
@@ -90,9 +91,10 @@ pub(super) fn animated_flower(
     }
     let map=frame.scenery_map_at(tile.column,tile.row);
     let pos=frame.scenery_grid_origin_at(tile.column,tile.row)+IVec2::new(tile.column as i32,tile.row as i32);
+    let mankato_bed = mankato_flowers::native_bed(map, source.tileset_id.as_ref(), source.metatile_id, source.tile_index, pos.to_array(), [source.subtile_column, source.subtile_row]);
     let prairie=matches!(source.tileset_id.as_ref(),"mn_prairie_headwaters"|"mn_prairie_kanto");
     let winter = (regional || minnesota::outdoors(map) && !minnesota::route(map))
-        && minnesota::frame_snow_cover(frame,map,if regional {[pos.x as f32,pos.y as f32]}else{[0.,0.]})>=0.5;
+        && minnesota::frame_snow_cover(frame,map,if regional || mankato_bed {[pos.x as f32,pos.y as f32]}else{[0.,0.]})>=0.5;
     let regional_palette=match source.tileset_id.as_ref() {
         "mn_north_shore"|"mn_duluth_expanded"|"mn_marais_shore"|"mn_shiner_narrows"=>[[0.54,0.16,0.70,1.],[0.95,0.78,0.30,1.]],
         "mn_boundary_safari"|"mn_headwaters"|"mn_outdoor_headwaters_stairs"|"mn_itasca_thaw"|"mn_headwaters_thaw"|"mn_ely_snow"|"mn_tamarack_thaw"=>[[0.69,0.24,0.56,1.],[0.90,0.83,0.58,1.]],
@@ -118,7 +120,7 @@ pub(super) fn animated_flower(
         };
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        if prairie || rochester_dormant_flower(map,pos,source) {
+        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed {
             planting::dormant_prairie(mesh, root, scale, angle);
         } else {
             planting::winterberry(mesh, root, scale, angle);
@@ -640,6 +642,31 @@ mod tests {
         assert!(!animated_flower(&mut SurfaceMeshData::default(),&view,&view.tiles[0],&GRID,0.));
     }
 
+    #[test]
+    fn mankato_native_civic_plant_follows_snow_without_becoming_berries() {
+        // Actual $04 bed at map blocks (14,12), four glyph03 roots.
+        let mut view = frame(1, 1, vec![source_with_tile(4, 1, 1, 3)]);
+        view.map_id = "MnMankato".into();
+        view.grid_origin = IVec2::new(57, 49);
+        let build = |view: &VisualWorldFrame| {
+            let mut mesh = SurfaceMeshData::default();
+            assert!(animated_flower(&mut mesh, view, &view.tiles[0], &GRID, 3.));
+            mesh
+        };
+        view.snow_ground = Some(false);
+        let clear = build(&view);
+        view.snow_ground = Some(true);
+        let snow = build(&view);
+        assert!(clear.colors.contains(&GOLD) || clear.colors.contains(&SCARLET));
+        assert!(clear.positions.len() > snow.positions.len());
+        assert!(snow.colors.iter().all(|c| c[0] <= 0.71 && c[0] >= c[1] && c[1] >= c[2]));
+        assert!(snow.positions.iter().zip(&snow.uvs).all(|(p, uv)| {
+            p[0] > 0. && p[0] < 8. && p[2] > 0. && p[2] < 8.
+                && p[1] >= 3. && p[1] < 5. && *uv == [86000., p[1]-3.]
+        }));
+        view.snow_ground = Some(false);
+        assert_eq!(build(&view), clear);
+    }
     #[test]
     fn town_flowers_follow_the_local_plot_across_a_connected_edge() {
         use bevy::math::UVec2;
