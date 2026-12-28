@@ -43,6 +43,7 @@ mod link;
 pub(crate) mod luminaires;
 #[path = "northstar_room_relief/manor.rs"]
 mod manor;
+mod manor_steamers;
 #[path = "northstar_room_relief/north_bell.rs"]
 mod north_bell;
 #[path = "northstar_room_relief/north_bell_deck.rs"]
@@ -961,6 +962,10 @@ fn append_manor_displays(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots:
             continue;
         };
         let plan = &plans()[first.plan];
+        let steamer = if role == b'J' {
+            let Some(authentic) = manor_steamers::source(plan) else {continue;};
+            Some(authentic.0)
+        } else {None};
         let expected = (0..plan.height)
             .map(|z| (0..plan.width).filter(|&x| plan.role(x, z) == role).count())
             .sum::<usize>();
@@ -997,67 +1002,8 @@ fn append_manor_displays(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots:
         };
         if role == b'O' {
             signature::organ(&mut k);
-        } else {
-            // The lake-captain's model schooner: pronounced dark keel,
-            // curved bright hull planks, two masts, triangular cloth sails.
-            k.block([0.3, 15.7, 2.82, 4.35, 0.4, 15.6], f.body);
-            k.block([0.1, 15.9, 4.35, 4.75, 0.2, 15.8], f.edge);
-            let col = [0.52, 0.24, 0.11];
-            let rail = [0.84, 0.54, 0.20];
-            for sign in [-1., 1.] {
-                let z = 8. + sign * 2.;
-                let tip = 8. + sign * 0.3;
-                k.face(
-                    [
-                        [1.4, 7.1, tip],
-                        [3.5, 5.7, z],
-                        [12.7, 5.7, z],
-                        [14.7, 7.1, tip],
-                    ],
-                    f.dark,
-                );
-                k.face(
-                    [
-                        [1.4, 7.1, tip],
-                        [14.7, 7.1, tip],
-                        [12.7, 9.0, z],
-                        [3.5, 9.0, z],
-                    ],
-                    col,
-                );
-                k.face(
-                    [
-                        [1.4, 7.1, tip],
-                        [3.5, 9.0, z],
-                        [12.7, 9.0, z],
-                        [14.7, 7.1, tip],
-                    ],
-                    rail,
-                );
-            }
-            k.block([3.6, 12.6, 8.1, 8.7, 6.55, 9.45], f.cap);
-            for (x, h) in [(5.7, 15.3), (10.3, 17.3)] {
-                k.block([x - 0.12, x + 0.12, 8.7, h, 7.85, 8.15], f.edge);
-                let cloth = [0.87, 0.76, 0.52];
-                k.face(
-                    [
-                        [x, 9.6, 8.],
-                        [x + 3.0, 10.15, 8.1],
-                        [x, h - 0.5, 8.],
-                        [x, 9.6, 8.],
-                    ],
-                    cloth,
-                );
-                k.face(
-                    [
-                        [x, 9.6, 8.],
-                        [x, h - 0.5, 8.],
-                        [x + 3.0, 10.15, 8.1],
-                        [x, 9.6, 8.],
-                    ],
-                    cloth,
-                );
-            }
+        } else if let Some(kind)=steamer {
+            manor_steamers::fixture(&mut k,kind);
         }
         mesh.solid
             .cutaway_ranges
