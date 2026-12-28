@@ -119,6 +119,55 @@ fn stand_for(name: &str, env: &str) -> Stand {
         Stand::for_map(name, env)
     }
 }
+// The modern Johto-shaped sheet remaps the packed sculpted crown donor
+// to seven logical addresses. Native d4 inventory authenticates all seven.
+const MODERN_PACKED: [(u8, &[u8; 64]); 7] = [
+    (
+        0xca,
+        b"3322222211322222111332222211232212212332112223221322332222333222",
+    ),
+    (
+        0xcb,
+        b"2122232223232232233232231232233212322232223223322323323332233322",
+    ),
+    (
+        0xcc,
+        b"2231122223122331332232232233223132322232232332323322233222333223",
+    ),
+    (
+        0xd1,
+        b"2223322221222322221232322232223332233223122233321122322222232222",
+    ),
+    (
+        0xd2,
+        b"2223111122311211231121123212212233233112223223212222311222231122",
+    ),
+    (
+        0xe1,
+        b"2222222232222222232222222233222222232222122233223122322222332222",
+    ),
+    (
+        0xe2,
+        b"2222222322222231222223112222311122231121222332112222231122223112",
+    ),
+];
+fn packed_tree(g: u8) -> bool {
+    MODERN_PACKED.iter().any(|(v, _)| *v == g)
+}
+fn modern_packed(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
+    bank == "johto_modern"
+        && matches!(name, "MnStaplesRailJunction" | "MnRochester")
+        && MODERN_PACKED.iter().all(|(g, s)| {
+            tiles
+                .get(usize::from(*g))
+                .is_some_and(|t| t.indices.iter().zip(s.iter()).all(|(&a, &b)| a == b - b'0'))
+        })
+}
+fn packed_full(roles: &[String], g: &[u8]) -> bool {
+    roles.iter().map(String::as_str).eq(["WALL"; 4])
+        && g.len() == 16
+        && g.iter().all(|&v| packed_tree(v))
+}
 fn supported(bank: &str) -> bool {
     matches!(
         bank,
@@ -302,6 +351,7 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
+        let packed = modern_packed(name, bank, native);
         let private = private_map(name, bank)
             .then(|| super::winter::surfaces(bank, &source.art_key.time_of_day, native));
         let forest = layout
@@ -309,7 +359,7 @@ impl<'a> Art<'a> {
             .enumerate()
             .map(|(id, g)| {
                 let roles = tileset_collision_tokens(source.tileset, id as u16);
-                if roles.is_some_and(|r| recipe(bank, r, g)) {
+                if roles.is_some_and(|r| recipe(bank, r, g) || packed && packed_full(r, g)) {
                     return [true; 4];
                 }
                 // Mixed wall/floor eave shapes own a priority layer in the
@@ -329,6 +379,11 @@ impl<'a> Art<'a> {
                     let a = q / 2 * 8 + q % 2 * 2;
                     roles.and_then(|r| r.get(q)).is_some_and(|role| {
                         crown_quadrant(bank, role, [g[a], g[a + 1], g[a + 4], g[a + 5]])
+                            || (packed
+                                && role == "WALL"
+                                && [g[a], g[a + 1], g[a + 4], g[a + 5]]
+                                    .into_iter()
+                                    .all(packed_tree))
                             || private.as_ref().is_some_and(|surfaces| {
                                 private_quad(
                                     bank,
@@ -432,7 +487,7 @@ pub(super) fn proof_palette(map: &str, env: &str, time: &str) -> Option<[[u8; 3]
 }
 #[cfg(test)]
 pub(super) fn proof_source(bank: &str, roles: &[String], layout: &[u8]) -> bool {
-    recipe(bank, roles, layout)
+    recipe(bank, roles, layout) || (bank == "johto_modern" && packed_full(roles, layout))
 }
 #[cfg(test)]
 pub(super) fn proof_private(bank: &str, g: [u8; 4]) -> bool {
@@ -461,6 +516,12 @@ mod tests {
         assert!(recipe("mn_mothlight_exterior", &wall, &CEDAR_RECIPE));
         assert!(recipe("mn_winter_bemidji", &wall, &BEMIDJI_RECIPE));
         assert!(recipe("mn_ely_snow", &wall, &ELY_RECIPE));
+        assert!(packed_full(&wall, &[0xd1; 16]));
+        assert!(!packed_full(&wall, &[0x6; 16]));
+        assert!(!packed_full(
+            &["WALL".into(), "WALL".into(), "WALL".into(), "FLOOR".into()],
+            &[0xd1; 16]
+        ));
         assert!(!recipe("johto", &wall, &ELY_RECIPE));
         assert!(crown_quadrant(
             "mn_winter_bemidji_northwoods",

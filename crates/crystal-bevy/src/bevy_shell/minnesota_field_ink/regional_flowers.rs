@@ -31,6 +31,8 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "MnDetroitLakesApproach"
                 | "MnTallTaleTrail"
                 | "MnMaraisCedarApproach"
+                | "MnStaplesRailJunction"
+                | "MnRochester"
         ))
         && matches!(
             bank,
@@ -74,7 +76,9 @@ fn private_native_palette(frame: &BattleTransitionTile, light: Light) -> bool {
         || frame.palette[..3] == [[87, 117, 135], [66, 100, 111], [29, 71, 89]]
 }
 fn region(map: &str, env: &str) -> Region {
-    if map.starts_with("MnR01") || map.starts_with("MnR03") {
+    if map == "MnStaplesRailJunction" {
+        Region::Prairie
+    } else if map.starts_with("MnR01") || map.starts_with("MnR03") {
         Region::Valley
     } else {
         Region::for_map(map, env)

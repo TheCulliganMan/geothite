@@ -2245,6 +2245,38 @@ fn regional_canopies_native_species_and_layering_in_four_climates() -> Result<()
     Ok(())
 }
 
+/// The relocated modern crown's seven logical IDs must be painted only
+/// on authentic full WALL crown quadrants, not a house or rail crossing.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn modern_packed_crowns_native_staples_rochester_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let allowed=[0xca,0xcb,0xcc,0xd1,0xd2,0xe1,0xe2];
+    for name in ["MnStaplesRailJunction","MnRochester"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("packed canopy env")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("modern packed canopy source")?;
+        let mut patches=Vec::new();
+        for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];
+            if r[0]=="FLOOR"&&r[1]=="FLOOR"&&r[2..].iter().all(|v|v=="WALL"){continue;}
+            for q in 0..4{let j=q/2*8+q%2*2;if r[q]=="WALL"&&[j,j+1,j+4,j+5].into_iter().all(|k|allowed.contains(&g[k])){patches.push(((i%w*32+q%2*16)as u32,(i/w*32+q/2*16)as u32));}}
+        }
+        ensure!(patches.len()>40,"actual modern packed tree sections missing");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let palette=minnesota_field_ink::regional_canopy_proof_palette(name,env,clock).context("packed crown pigment")?;
+            let(mut hits,mut total)=(0usize,0usize);let mut distinct=std::collections::BTreeSet::new();
+            for &(left,top)in &patches {let mut pattern=Vec::new();for y in top+3..top+13{for x in left+3..left+13{let c=&pixels.get_pixel(x,y).0[..3];let p=palette[1..].iter().position(|v|v.as_slice()==c);total+=1;hits+=usize::from(p.is_some());pattern.push(p);}}distinct.insert(pattern);}
+            eprintln!("{name} {period}: actual packed crown inks {hits}/{total}, {} distinct patches",distinct.len());
+            if frozen{ensure!(hits<total/8,"clear crowns leaked into snow");}else{ensure!(hits>total/2&&distinct.len()>10,"packed canopy wasn't varied natively");}
+            if let Some(dir)=env::var_os("NORTHSTAR_MODERN_PACKED_CROWNS_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Actual native 04 encounter blades receive genuine internal ink variation
 /// with the exact archived alpha silhouette, original movement and priority.
 #[test]
@@ -2400,7 +2432,7 @@ fn regional_flowers_native_distinct_route_beds_and_four_climates() -> Result<()>
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
     const BED:[u8;16]=[5,5,5,5,5,3,5,3,3,5,3,5,5,5,5,5];
     let mut regional=std::collections::BTreeSet::new();
-    for name in ["MnR01C00R00","MnR11C00R01","MnR16C01R00"]{
+    for name in ["MnR01C00R00","MnR11C00R01","MnR16C01R00","MnStaplesRailJunction","MnRochester"]{
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let e=m.attributes.environment.as_deref().context("flower bed environment")?;
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("flower bed layout")?;
         let mut patches=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];if g==BED&&r.iter().all(|v|v=="FLOOR"){for j in [5,7,8,10]{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
