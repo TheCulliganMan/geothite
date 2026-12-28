@@ -139,11 +139,44 @@ for species,adult in [('cubluff',False),('talursa',True)]:
    return(x,y,z),pigment(.94*edge,.95*cap*(1-edge)+vein*(1-cap),.9*(1-cap)*(1-vein))
   mesh_part(species,'basalt cliff growth','body',20,24,sample,0)
  if adult:
-  for st in [(0,66,13,14,15,34,-3,.2),(-15,60,14,11,13,30,-3,.9),(16,59,14,11,13,30,2,1.4),(0,62,-7,14,14,30,2,2),(-18,56,-7,11,12,28,-3,.8),(18,56,-7,11,12,26,3,1.1),(0,57,-27,12,11,20,3,.9)]:
-   stone(*st)
-  for s in [-1,1]:
-   stone(s*29,43,19,9,12,35,s*3,1.5)
-   stone(s*36,36,4,8,9,25,s*2,2.1)
+  # F150 adult has five staggered broad rock slabs like the ledges of
+  # an escarpment, not a cluster of uniform upright cylindrical stumps.
+  # Each is a closed asymmetric faceted mineral growth rooted in the hide.
+  def slab(cx,cy,cz,wide,depth,high,lean,phase):
+   def sample(t,a):
+    u=math.cos(a);v=math.sin(a)
+    # Tight bevel around a flattened irregular polygon, sloped cap.
+    r=(min(t/.14,(1-t)/.15,1))**.38
+    facet=math.cos(PI/5)/math.cos((a+phase+PI/5)%(2*PI/5)-PI/5)*(1+.11*math.sin(3*a+phase))
+    sx=u*facet;sz=v*facet
+    tilt=.34 if cx<=0 else -.27
+    X=wide*sx;Z=depth*sz
+    x=cx+lean*t+r*(X*math.cos(tilt)-Z*math.sin(tilt))
+    z=cz+r*(X*math.sin(tilt)+Z*math.cos(tilt))+4*t
+    y=cy+high*t+r*(8*sx+10.5*sz)
+    # Native white stone edge confined to top and exposed broken ridge.
+    cap=clamp((t-.72)*6);rim=clamp((t-.77)*25)*clamp((.90-t)*24)
+    face=clamp((t-.40)*3)*clamp((sz+.68)*2)
+    return(x,y,z),pigment(.42*rim,.97*max(cap,face)*(1-.55*rim),.95*(1-max(cap,face))*(1-.55*rim))
+   mesh_part(species,'adult broad angular dorsal basalt slab','body',18,24,sample,0)
+  for st in [(0,72,16,22,14,23,-2,.2),(-12,67,-1,22,16,24,-5,.9),(8,64,-18,22,16,22,2,1.6),(-9,58,-35,19,13,18,-2,2.2),(6,51,-47,13,9,16,2,1.0)]:slab(*st)
+  # Three exposed broken-column shoulders per flank in a graduated
+  # row as in the original front/rear; faceted hexagonal shafts.
+  def column(cx,cy,cz,wide,depth,high,phase):
+   def sample(t,a):
+    u=math.cos(a);v=math.sin(a)
+    r=(min(t/.12,(1-t)/.14,1))**.26
+    # regular six-sided mineral profile with chipped asymmetric tip
+    facet=math.cos(PI/6)/math.cos((a+phase+PI/6)%(PI/3)-PI/6)
+    x=cx+wide*r*u*facet;z=cz+depth*r*v*facet
+    y=cy+high*t+r*(2.8*u-1.9*v)
+    cap=clamp((t-.78)*7);rim=clamp((t-.76)*25)*clamp((.94-t)*17)
+    stripe=.30*clamp((math.cos(6*(a+phase))-.65)*5)
+    return(x,y,z),pigment(.91*rim,.93*cap*(1-rim)+stripe*(1-cap),.93*(1-cap)*(1-stripe))
+   mesh_part(species,'adult exposed broken basalt flank column','body',16,24,sample,0)
+  for sign in (-1,1):
+   for x,y,z,w,d,h,p in [(27,47,24,10,10,40,.16),(34,40,7,10,11,35,.40),(31,37,-9,8,9,29,.12)]:
+    column(sign*x,y,z,w,d,h,p)
  else:
   for st in [(-17,59,5,10,10,23,-2,.5),(0,63,-3,10,11,26,1,1.4),(17,54,2,9,10,22,2,2)]:
    stone(*st)
