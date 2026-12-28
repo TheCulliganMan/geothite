@@ -75,6 +75,10 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
     ] {
         paint(ink, color);
     }
+    if super::team_ice_source(d.source).is_some() {
+        paint(b'm', 0xb29c70);
+        paint(b'n', 0x252824);
+    }
     if d.source == bug_catcher::ID {
         for (ink, color) in bug_catcher::INKS {
             paint(ink, color);

@@ -1,5 +1,5 @@
-//! Original Team ICE field animation. Every face is uncovered; the cold
-//! weather kit, frost diamond and high collar are the faction identity, not
+//! Original Team ICE field animation. Patrol grunts wear dark face coverings; the cold
+//! weather kit, ochre frost diamond and high collar are the faction identity, not
 //! a stock Rocket suit or opaque sunglasses. The existing contact feet are
 //! retained so all characters keep the native walking cadence.
 
@@ -244,10 +244,22 @@ pub(super) fn draw(canvas: &mut Canvas, design: &Design, facing: Facing, stride:
             &[".#zzZvcC#.", "#CcmccCcC#", "#CcmccCcC#", ".#Cccccc#."],
         ),
     }
+    // Patrol grunts in knitted or hooded winter kit cover their lower faces.
+    if matches!(design.source, "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_ice_dax") {
+        match facing {
+            Facing::Front => canvas.layer(4, 7, &["#nnhhnn#", ".#nnnn#."]),
+            Facing::Profile => canvas.layer(3, 7, &["#nnnhH#", ".#nHH#."]),
+            Facing::Back => {}
+        }
+    }
+    // Heavy square winter garment with two stitched pockets, not heroic armor.
+    if facing == Facing::Front {
+        canvas.layer(4, 10, &["Tz#zTz", "Cz#zcC"]);
+    }
     // Dot the icy crest in the center of the back. Named commander has
     // a second shoulder rank tab but shares the same frost insignia.
     if facing == Facing::Back {
-        canvas.layer(6, 10, &[".mm.", "mwwm", ".mm."]);
+        canvas.layer(6, 10, &[".aa.", "atta", ".aa."]);
     }
     if matches!(design.source, "mn_ice_bell" | "mn_portrait_ice_enforcer")
         && facing != Facing::Profile

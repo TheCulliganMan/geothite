@@ -115,7 +115,7 @@ fn assert_connected(pixels: &[[u8; 4]], id: &str, pose: usize) {
 }
 
 #[test]
-fn team_ice_uniforms_keep_open_faces_rank_and_complete_contact_frames() {
+fn team_ice_uniforms_keep_eyes_rank_and_complete_contact_frames() {
     let roles = ["mn_portrait_ice_agent", "mn_portrait_ice_operative", "mn_portrait_ice_enforcer",
         "mn_ice_dax", "mn_ice_tova", "mn_ice_bell"];
     let mut unique = HashSet::new();
@@ -135,7 +135,7 @@ fn team_ice_uniforms_keep_open_faces_rank_and_complete_contact_frames() {
         assert_eq!(front[6*16+6], [0x13,0x0e,0x2b,255]);
         assert_eq!(front[6*16+9], [0x13,0x0e,0x2b,255]);
         assert_eq!(front[6*16+8], [((d.skin >> 16) & 255) as u8, ((d.skin >> 8)&255) as u8, (d.skin&255) as u8,255]);
-        assert_eq!(sheet[1].as_chunks::<4>().0[11*16+7], [255,250,250,255]);
+        assert_ne!(sheet[1].as_chunks::<4>().0[11*16+7], [255,250,250,255]);
         for facing in 0..3 {
             assert_eq!(&sheet[facing][..10*16*4], &sheet[facing+3][..10*16*4]);
             assert_ne!(&sheet[facing][14*16*4..], &sheet[facing+3][14*16*4..]);

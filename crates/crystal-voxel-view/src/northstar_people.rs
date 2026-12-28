@@ -197,7 +197,7 @@ mod tests {
             assert_eq!((d.skin, d.top, d.bottom, d.hair_color), (model.design().skin,
                 model.design().top, model.design().bottom, model.design().hair_color));
             let f = model.figure();
-            let icy = pigment(0x8edbed);
+            let icy = pigment(0xc0a36b);
             let mut front = false;
             let mut back = false;
             for ((p, c), j) in f.positions.iter().zip(&f.colors).zip(&f.joints) {
@@ -216,7 +216,7 @@ mod tests {
         let d=model.design();
         assert_eq!((d.height,d.width,d.female),(old.height,old.width,old.female));
         assert_eq!(d.top,0x4a5a20);
-        assert_eq!(d.accent,0xf7ce9c);
+        assert_eq!(d.accent,0xc0a36b);
         assert!(d.hair==super::designs::Hair::Crop);
         let f=model.figure();
         assert_eq!(f.positions.len(),f.joints.len());

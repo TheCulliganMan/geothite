@@ -24,7 +24,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
 // curve. They share the underlying garment's skin weights; no floating
 // police badge, projection plane, or rigid attachments across the shoulders.
 fn ice_frost_badges(m: &mut Figure, body: &Bodice) {
-    for (color, scale, rise) in [(INK, 1., 0.018), (0x8edbed, 0.84, 0.024), (0xe9faff, 0.42, 0.030)] {
+    for (color, scale, rise) in [(INK, 1., 0.018), (0xc0a36b, 0.84, 0.024), (0xe6d1a2, 0.42, 0.030)] {
         let (cx, cy) = (0.18, 2.16);
         let rows = [
             (cy - 0.105 * scale, cx - 0.008 * scale, cx + 0.008 * scale),
