@@ -920,7 +920,7 @@ mod tests {
         for (name, parts, vertices, valves, sails, crown) in [
             ("podlet", 8, 5678, 2, 0, 0),
             ("flossail", 10, 7158, 0, 2, 0),
-            ("parafloss", 13, 9366, 0, 2, 1),
+            ("parafloss", 21, 11814, 0, 2, 1),
         ] {
             let selected = MILKWEED.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
             assert_eq!(selected.len(), parts);
@@ -933,6 +933,34 @@ mod tests {
             }
             assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
         }
+    }
+
+    #[test]
+    fn parafloss_has_three_elevated_broad_inked_silk_lobes_not_a_propeller() {
+        let parts:Vec<_>=MILKWEED.parts.iter().filter(|p|p.species=="parafloss").collect();
+        let fans:Vec<_>=parts.iter().filter(|p|p.name=="rounded silk bloom side fan").collect();
+        assert_eq!(fans.len(),2);
+        let rib_parts:Vec<_>=parts.iter().filter(|p|p.name.starts_with("grown ")&&p.name.ends_with(" rib")).collect();
+        assert_eq!(rib_parts.len(),8);
+        assert!(rib_parts.iter().all(|p|matches!(p.joint.as_str(),"crest"|"crest_right")&&p.pigments.iter().all(|w|w[2]>0.8)));
+        for rib in &rib_parts {
+            let fan=fans.iter().find(|p|p.joint==rib.joint).unwrap();
+            let nearest=rib.positions.iter().flat_map(|a|fan.positions.iter().map(move |b|
+                Vec3::from_array(*a).distance_squared(Vec3::from_array(*b)))).fold(f32::INFINITY,f32::min);
+            assert!(nearest<0.16,"grown rib must remain in contact with its native membrane");
+        }
+        let span=|p:&Part,axis:usize|{let (a,b)=p.positions.iter().map(|q|q[axis]).fold((f32::INFINITY,f32::NEG_INFINITY),|r,x|(r.0.min(x),r.1.max(x)));b-a};
+        for p in fans {
+            assert!(span(p,1)>43.,"domed silk side fan must stand broad and high, not thin");
+            assert!(p.positions.iter().any(|v|v[1]>104.));
+            for direction in [-1.,1.] {
+                let face=p.positions.iter().zip(&p.pigments).filter(|(v,_)|v[2]*direction>8.);
+                assert!(face.clone().filter(|(_,w)|w[0]>0.70).count()>30,"white silk face on both views");
+                assert!(face.clone().filter(|(_,w)|w[2]>0.65).count()>8,"dark structural rib on both views");
+            }
+        }
+        let crown=parts.iter().find(|p|p.name=="raised mature central floss lobe").unwrap();
+        assert!(span(crown,1)>39. && span(crown,0)>50.);
     }
 
     #[test]
@@ -1355,7 +1383,7 @@ mod tests {
             ("furrowbank", 22),
             ("podlet", 8),
             ("flossail", 10),
-            ("parafloss", 13),
+            ("parafloss", 21),
             ("chorip", 15),
             ("choirbog", 16),
             ("bristub", 45),

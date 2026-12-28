@@ -1938,3 +1938,19 @@ fn castanake_paired_resonator_cups_remain_attached_through_every_native_clip() {
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn parafloss_domed_silk_ribs_follow_native_crest_and_hover_clips() {
+    let rig=fixture("parafloss");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("grown domed silk fork rib")).count(),4);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("grown lateral silk fan rib")).count(),4);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Parafloss domed canopy");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

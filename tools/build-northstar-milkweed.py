@@ -174,10 +174,25 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
     if mature:
      span=wave(t)**.33*(.60+.50*t);length=60
      x=side*(3+length*t+2.5*span*math.cos(4*PI*u))
-     y=72+19*span+3*t+3.5*u*span
-     z=36*span*u
-     ridge=(.5+.5*math.cos(5*PI*u-1.2*t))**8
-     y+=f*3.2*span-2.0*ridge*span-.26*z
+     # True elevated broad domed fluff lobes. The obsolete side
+     # lofts were nearly horizontal (only 25 raw vertical units)
+     # and turned into thin propeller blades in the native rear shot.
+     # The rounded canopy rises from the same actual stalk to form
+     # a wide three-lobed physical parachute instead of a rotor.
+     scallop=.72*(.5+.5*math.cos(6*PI*t+.8*u))**3
+     y=72+14*span+11*t+span*(25*u+scallop*abs(u))
+     # Front and back both present substantial silk surface. Keep
+     # the original total fore/aft envelope while dome breadth is
+     # raised vertically; no size or pivot changes.
+     z=(36.1107*span*f)
+     rib=math.exp(-((u+.39-.16*math.sin(PI*t))/.115)**2)*smoothstep((t-.035)*7)
+     z+=math.copysign(1.25*span*rib*abs(u),f)
+     lower=smoothstep((-u+.04)*2.4)
+     basal=smoothstep((.46-t)*4)
+     white=1-max(.63*lower,.62*basal,.91*rib)
+     purple=max(.62*lower,.56*basal,.75*rib)
+     return (x,y,z),pigment(.98*white,.90*purple*(1-.83*rib),.96*rib)
+
     else:
      span=wave(t)**.80*(.40+1.05*t);length=50
      x=side*(2+length*t)
@@ -191,6 +206,31 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
     shade=max(.14,rim*.88,underside*.85,vein)
     return (x,y,z),pigment(.96*(1-shade),.92*shade*(1-rim*.52),.94*max(rim*.72,vein*.45,underside*.37))
    mesh_part(species,'rounded silk bloom side fan' if mature else 'triangular silk sail half','crest' if side<0 else 'crest_right',38,38,sail,0)
+   if mature:
+    # Authentic dark supporting branches across both view faces.
+    # Sweep each organic rib along its own physical fan surface,
+    # with its root embedded in the existing common stalk. The
+    # steep inner fork meets the crown and the lateral branch
+    # supports the wide lobe's lower third.
+    joint='crest' if side<0 else 'crest_right'
+    for face in (-1,1):
+     for inside in (False,True):
+      points=[(side*2,73,0)]
+      for k in range(7):
+       q=(k+1)/7
+       if inside:
+        t=.025+.30*q
+        u=-.20+1.11*q
+       else:
+        t=.025+.83*q
+        u=-.39+.16*math.sin(PI*t)
+       f=face*math.sqrt(max(0,1-u*u))
+       pos,_=sail(t,math.atan2(f,u))
+       points.append((pos[0],pos[1],pos[2]-.43*face))
+      curve(species,'grown domed silk fork rib' if inside else 'grown lateral silk fan rib',joint,20,16,points,
+         lambda t:2.3*(1-.63*t),lambda t:1.9*(1-.5*t),
+         lambda t,u,f:pigment(.015,.10,.94))
+
    # The earlier crest hinge is below the canopy. Preserve its original
    # contact through the animated stalk split instead of a detached sail.
    def stem(t,a):
@@ -205,10 +245,13 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
     x=r*27*u
     y=79+40*t+3*r*f
     z=-3+3*t+r*14*f
-    ribs=(.5+.5*math.cos(5*a+2*t))**6
-    rim=smoothstep((abs(u)-.87)*8)*smoothstep((t-.12)*7)
-    shade=max(.76*rim,.65*ribs,.72*smoothstep((.49-t)*4),.24)
-    return (x,y,z),pigment(.98*(1-shade),.94*shade,.43*rim)
+    # A bright broad center hood, dark lateral V ribs and
+    # pale purple basal silk are identical front and rear.
+    rim=smoothstep((abs(u)-.80)*7)*smoothstep((t-.06)*5)
+    lower=.76*smoothstep((.63-t)*4)
+    fine=.13*(.5+.5*math.cos(5*a+2*t))**6*smoothstep((.85-t)*5)
+    shade=max(.90*rim,lower,fine)
+    return (x,y,z),pigment(.98*(1-shade),.94*max(lower,fine)*(1-.8*rim),.96*rim)
    mesh_part(species,'raised mature central floss lobe','body',36,34,crown,0)
 
 scene['source']='Original Minnesota MN_125-127 milkweed evolution, exact approved native pigment roles, pointed seedpod and broad silk sails; native dynamic eyes/mouth assembled in Rust.'
