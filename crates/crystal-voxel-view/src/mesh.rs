@@ -204,6 +204,7 @@ mod terraces;
 pub(crate) use terraces::RailHeights;
 #[path = "mesh/train_station_scenery.rs"]
 mod train_station_scenery;
+mod station_hall;
 #[path = "mesh/violet_gym_pits.rs"]
 mod violet_gym_pits;
 pub(crate) fn native_healing_owner_allows(
