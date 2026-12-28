@@ -123,7 +123,7 @@ fn gym(m: &mut MapModule) -> Result<()> {
         "MnStCloudGymLeaderGiftText",
         &[
             "SAVEN: The tiny vane on your WIND BADGE really turns! Take my SWIFT TM too.",
-            "I flew home after my first badge. Mom couldn't believe it!",
+            "I flew home after my first badge. Mom couldn't believe it! SERA warned BRAINERD. Take the north road, ROUTE 6, and find the ranger at the east pier.",
         ],
     );
     text(

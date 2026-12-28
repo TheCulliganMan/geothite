@@ -306,14 +306,14 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2NorthMnBrainerdCrisisText",
                 &[
                     "RANGER: The survey boat is stranded. Fish are trapped in the shallows.",
-                    "I have the date. Beat SIVREN at the GYM, then meet me here for SURF.",
+                    "I have the date. Beat SIVREN at the GYM, then find me at the east pier, just north of the OUTFITTER, for HM SURF.",
                 ],
             ),
             (
                 "MnN2NorthMnBrainerdExpeditionText",
                 &[
                     "RANGER: Well done, you beat SIVREN! The lake at Leech fell too.",
-                    "Find ELLE on the LEECH LAKE shore. She saw the survey boat. Talk to me for SURF first.",
+                    "Meet me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE. Find ELLE; she saw the survey boat.",
                 ],
             ),
         ],
