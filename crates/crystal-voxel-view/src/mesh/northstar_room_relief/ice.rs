@@ -268,6 +268,40 @@ fn gauge(k:&mut Kit<'_>){
         k.block([x-0.38,x+0.38,3.45,3.75,13.1,13.8],if x<8.{SIGNAL}else{SAFETY});
     }
 }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum TransferFixture{Rail(bool),SignalRail,SignalBox}
+fn transfer_fixture_source(p:&Plan,x:usize,z:usize)->Option<TransferFixture>{
+    if p.map!="MnIceTransfer"||p.bank!="mn_ice_headquarters"||(p.width,p.height)!=(32,24){return None;}
+    let (id,kind)=match (x,z){
+        (6,10)|(20,12)=>(0x47,TransferFixture::Rail(false)),
+        (16,10)=>(0x47,TransferFixture::Rail(true)),
+        (24,6)=>(0x06,TransferFixture::Rail(false)),
+        (22,6)=>(0x06,TransferFixture::SignalBox),
+        (16,12)|(22,12)|(28,12)=>(0x5e,TransferFixture::SignalRail),
+        _=>return None,
+    };
+    (z..z+2).all(|j|(x..x+2).all(|i|p.cell(i,j)==Some((id,b'l')))).then_some(kind)
+}
+fn transfer_warning(k:&mut Kit<'_>,on_rail:bool){
+    let red=[0.87,0.16,0.21];let pale=[1.,0.45,0.42];
+    if on_rail{roller(k,false);}
+    let y=if on_rail{4.65}else{0.};
+    // Static red indicator housing on the real barrier, not a new lock
+    // or a replacement for an actual shutter. The source red lamp remains
+    // obvious at overhead camera angle.
+    let (x0,x1,z0,z1)=if on_rail{(0.85,5.2,4.3,11.4)}else{(1.2,14.8,2.0,14.0)};
+    k.block([x0,x1,y,y+0.95,z0,z1],DARK);
+    k.block([x0+0.18,x1-0.18,y+0.95,y+5.0,z0+0.18,z1-0.18],FRAME);
+    k.block([x0+0.03,x1-0.03,y+5.0,y+5.45,z0+0.03,z1-0.03],EDGE);
+    k.block([x0+0.32,x1-0.32,y+5.45,y+5.52,z0+0.5,z1-0.5],DARK);
+    k.block([x0+0.60,x1-0.60,y+5.52,y+5.78,z0+0.8,z0+2.9],red);
+    k.block([x0+0.70,x1-0.70,y+5.78,y+5.86,z0+0.86,z0+1.12],pale);
+    for i in 0..3{
+        let z=z0+3.25+i as f32*1.05;
+        k.block([x0+0.63,x1-0.63,y+5.52,y+5.68,z,z+0.40],FRAME);
+    }
+    k.block([x0+0.25,x1-0.25,y+3.2,y+4.15,z1-0.18,z1-0.02],red);
+}
 fn transfer_pallet_source(p:&Plan)->bool{
     p.map=="MnIceTransfer"&&p.bank=="mn_ice_headquarters"&&(p.width,p.height)==(32,24)&&
     (14..18).all(|z|(4..8).all(|x|p.cell(x,z)==Some((if z<16{0x12}else{0x13},b'l'))))
@@ -363,6 +397,11 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 },
                 ("MnIceMaintenance", 0x5c) => pipe(&mut k, vertical),
                 ("MnIceMaintenance", 0x16) => turbine(&mut k,false),
+                ("MnIceTransfer", _) if transfer_fixture_source(p,x,z).is_some()=>match transfer_fixture_source(p,x,z).unwrap(){
+                    TransferFixture::Rail(v)=>roller(&mut k,v),
+                    TransferFixture::SignalRail=>transfer_warning(&mut k,true),
+                    TransferFixture::SignalBox=>transfer_warning(&mut k,false),
+                },
                 ("MnIceTransfer", 0x5e) => roller(&mut k, vertical),
                 ("MnIceRecords", _) if archive_source(p,x,z).is_some() => archive_case(&mut k,archive_source(p,x,z).unwrap()),
                 ("MnIceRecords", 0x5d) => drawer(&mut k, &pp, 14.5),
@@ -419,4 +458,18 @@ fn transfer_cargo_original_four_blocks_form_one_pallet_not_four_desks(){
     assert_ne!(p.cell(10,10).unwrap().1,b'l');
     assert_ne!(p.cell(16,6).unwrap().1,b'l');
     assert_ne!(p.cell(20,16).unwrap().1,b'l');
+}
+
+#[cfg(test)]
+#[test]
+fn native_transfer_static_rail_warnings_do_not_replace_live_shutters_or_read_faces(){
+    let p=plans().iter().find(|p|p.map=="MnIceTransfer").unwrap();
+    let n=(0..p.height).flat_map(|z|(0..p.width).map(move|x|(x,z)))
+        .filter(|&(x,z)|transfer_fixture_source(p,x,z).is_some()).count();
+    assert_eq!(n,8);
+    assert_eq!(transfer_fixture_source(p,16,10),Some(TransferFixture::Rail(true)));
+    assert_eq!(transfer_fixture_source(p,22,12),Some(TransferFixture::SignalRail));
+    for (x,z) in [(16,6),(20,16),(10,10),(4,18),(4,14),(6,16)]{
+        assert!(transfer_fixture_source(p,x,z).is_none());
+    }
 }
