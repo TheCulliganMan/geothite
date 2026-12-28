@@ -385,10 +385,30 @@ impl Scene {
         }
     }
 
+    fn pine_radius(row: i32) -> i32 {
+        ((row + row % 5) / 5).min(row / 2)
+    }
     fn pine(&mut self, x: i32, base: i32, height: i32, ink: Ink) {
         for i in 0..height {
-            let radius = ((i + i % 5) / 5).min(i / 2);
+            let radius = Self::pine_radius(i);
             self.span(x - radius, base - height + i, 2 * radius + 1, ink);
+        }
+    }
+    /// Paint snow only on the actual upper-facing needle tiers. This cannot
+    /// create a different tree silhouette, new crown anchor, or extend ice
+    /// into the clear air between adjoining tree species.
+    fn snow_on_pine(&mut self, x:i32, base:i32, height:i32, ink:Ink) {
+        if height<2 {return;}
+        self.span(x,base-height,1,ink);
+        for row in 1..height {
+            let r=Self::pine_radius(row);
+            let previous=Self::pine_radius(row-1);
+            if r>previous {
+                let width=(r-previous).min(2);
+                let y=base-height+row;
+                self.span(x-r,y,width,ink);
+                self.span(x+r-width+1,y,width,ink);
+            }
         }
     }
 
@@ -570,7 +590,9 @@ impl Scene {
         };
         self.band(40, HEIGHT - 40, grass);
         for x in (0..WIDTH).step_by(6) {
-            self.pine(x, 46, 14 + (x * 7) % 17, 0x447d74);
+            let h=14+(x*7)%17;
+            self.pine(x,46,h,0x447d74);
+            if snowy {self.snow_on_pine(x,46,h,0xb6d6e0);}
         }
         for y in 46..HEIGHT {
             self.span(0, y, 54 - (y - 46) / 2 + y * 7 % 11, shade);
@@ -584,6 +606,7 @@ impl Scene {
                 self.span(x + bend, y, if y % 11 < 2 { 1 } else { 3 }, 0xe8e1be);
             }
             self.pine(x + 5, base + 2, 16, 0x366b62);
+            if snowy {self.snow_on_pine(x+5,base+2,16,0xd4e8f1);}
         }
     }
 
@@ -876,6 +899,28 @@ mod tests {
             (false, false),
             "the flowing gorge must never freeze"
         );
+    }
+
+    #[test]
+    fn winter_battle_pine_caps_never_change_the_tree_silhouette() {
+        for h in [3,6,10,14,16,22,32] {
+            let mut clear=Scene::new(0);
+            let mut winter=Scene::new(0);
+            for scene in [&mut clear,&mut winter] {scene.pine(80,52,h,0x306375);}
+            winter.snow_on_pine(80,52,h,0xd4e8f1);
+            let mut snow=0;
+            let mut needles=0;
+            for (a,b) in clear.0.iter().zip(winter.0.iter()) {
+                assert_eq!(a[3],b[3],"non-tree pixels cannot change");
+                if a!=b {assert_eq!(*b,[0xd4,0xe8,0xf1,255]);snow+=1;}
+                if *b==[0x30,0x63,0x75,255] {needles+=1;}
+            }
+            assert!(snow>0 && needles>snow/2,"dark living pine stays beneath the snow cap");
+        }
+        let mut forest=Scene::new(0);
+        forest.clearing(true);
+        assert!(forest.0.iter().filter(|&&p|p==[0xb6,0xd6,0xe0,255]).count()>40);
+        assert!(forest.0.iter().filter(|&&p|p==[0x44,0x7d,0x74,255]).count()>70);
     }
 
     #[test]

@@ -59,7 +59,9 @@ impl Scene {
             self.post(x, base, 1, HORIZON - base, 0x719fac);
         }
         for x in (0..WIDTH).step_by(3) {
-            self.pine(x, HORIZON, 3 + (x - INLET).abs() / 10 + x * 7 % 5, 0x5e9098);
+            let h=3+(x-INLET).abs()/10+x*7%5;
+            self.pine(x,HORIZON,h,0x5e9098);
+            if snowy {self.snow_on_pine(x,HORIZON,h,0x9ebecb);}
         }
         if frozen {
             self.band(HORIZON, HEIGHT - HORIZON, 0xc6e6eb);
@@ -105,13 +107,7 @@ impl Scene {
                 self.pine(x + direction, base, h, 0x518c84);
                 self.pine(x, base, h, 0x306375);
                 self.post(x, base - 3, 1, 4, 0x306375);
-                if snowy {
-                    // Snow settles on the actual northwoods branches;
-                    // retain darker pines underneath for readable depth.
-                    for yy in [base-h+2, base-h/2, base-2] {
-                        self.span(x-1, yy, 3, 0xcce5ed);
-                    }
-                }
+                if snowy {self.snow_on_pine(x,base,h,0xcce5ed);}
                 if !frozen {
                     self.post(x, base + 1, 2, h / 3, 0x6aabb0);
                 }
