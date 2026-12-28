@@ -1284,6 +1284,115 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fresh_mille_optional_authoring_replaces_the_native_night_text_once() -> Result<()> {
+        let mut room = MapModule {
+            id: "MnMilleLacs".into(),
+            attributes: crystal_core::map::MapAttributes {
+                tileset_name: "johto".to_string(),
+                border_block: 0,
+                width: 24,
+                height: 20,
+                connections: vec![],
+                time_of_day: None,
+                phone_service: 0,
+                phone_flag: false,
+                environment: Some("route".to_string()),
+                location: Some("johto".to_string()),
+                music: None,
+                palette: None,
+                fishing_group: None,
+                map_constant: Some("MN_MILLE_LACS".into()),
+                map_group_constant: None,
+                blocks_label: None,
+                map_scripts_label: None,
+                map_events_label: None,
+                connection_flags: None,
+            },
+            scripts: Default::default(),
+            trainer_scripts: BTreeMap::new(),
+            scripted_trainer_battles: Vec::new(),
+            scripted_wild_battles: Vec::new(),
+            script_item_grants: Vec::new(),
+            script_item_checks: Vec::new(),
+            script_item_takes: Vec::new(),
+            script_economy_commands: Vec::new(),
+            gift_pokemon_scripts: Vec::new(),
+            script_flag_commands: Vec::new(),
+            script_scene_commands: Vec::new(),
+            script_audio_commands: Vec::new(),
+            script_block_changes: Vec::new(),
+            script_object_commands: Vec::new(),
+            script_movements: Vec::new(),
+            script_map_commands: Vec::new(),
+            script_text_commands: Vec::new(),
+            script_text_bodies: BTreeMap::new(),
+            script_menu_definitions: BTreeMap::new(),
+            script_vertical_menus: BTreeMap::new(),
+            script_elevators: BTreeMap::new(),
+            script_variable_commands: Vec::new(),
+            script_control_commands: Vec::new(),
+            script_field_pickups: Vec::new(),
+            script_shop_commands: Vec::new(),
+            script_phone_commands: Vec::new(),
+            script_runtime_commands: Vec::new(),
+            script_swarm_commands: Vec::new(),
+            map_script_section_commands: Vec::new(),
+            map_event_section_commands: Vec::new(),
+            scenes: crystal_core::map::MapSceneTable::default(),
+            events: crystal_core::map::MapEvents::default(),
+            objects: Vec::new(),
+            blocks: vec![1; 24 * 20],
+        };
+        // These are the established shore judge's programs, not optional-scene
+        // labels. The fresh authoring path must accept their existing text.
+        let canonical: Value = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/story.json"
+        ))?;
+        let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(
+            canonical["current_shores"]["MnMilleLacs"]["MnLakeNightText"].clone()
+        )?;
+        room.scripts.insert("MnLakeNightText".into(), compile(&pages)?);
+        let original = vec![
+            c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+            c("iffalse", &["MnLakeLow"]),
+            c("checkevent", &["EVENT_MN_LAKE_LATCHUSK"]),
+            c("iftrue", &["MnLakeNightPrize"]),
+            c("jumptext", &["MnLakeNightText"]),
+        ];
+        put(&mut room, "MnLakeFinal", original.clone())?;
+        let judge = vec![
+            c("faceplayer", &[]),
+            c("checkevent", &["EVENT_MN_LAKE_RIBBON"]),
+            c("iftrue", &["MnLakeWinner"]),
+            c("checkevent", &["EVENT_MN_LAKE_PRIZE"]),
+            c("iftrue", &["MnLakeFinal"]),
+            c("checkevent", &["EVENT_MN_LAKE_DERBY"]),
+            c("iftrue", &["MnLakeStatus"]),
+            c("opentext", &[]),
+            c("writetext", &["MnLakeStartText"]),
+            c("yesorno", &[]),
+            c("iffalse", &["MnLakeLater"]),
+            c("setevent", &["EVENT_MN_LAKE_DERBY"]),
+            c("closetext", &[]),
+            c("sjump", &["MnLakeBoth"]),
+        ];
+        put(&mut room, "MnLakeJudge", judge.clone())?;
+        mille(&mut room)?;
+        let expected = MILLE_NIGHT_LINES.chunks(2).map(|pair| AuthoredDialoguePage {
+            lines: pair.iter().map(|v| (*v).to_owned()).collect(),
+        }).collect::<Vec<_>>();
+        assert_eq!(room.scripts["MnLakeNightText"], compile(&expected)?);
+        assert_eq!(room.scripts["MnLakeFinal"], Value::Array(original));
+        assert_eq!(room.scripts["MnLakeJudge"], Value::Array(judge));
+        assert_eq!(room.scripts["MnN2OptionalMillePierAccept"],
+            Value::Array(vec![c("closetext", &[]), c("sjump", &["MnLakeJudge"])]));
+        assert_eq!(room.objects.iter().filter(|a| a.script == "MnN2OptionalMilleKid").count(), 1);
+        assert_eq!(room.events.coord_events.iter().filter(|e| e.script_name == "MnN2OptionalMilleEntry").count(), 4);
+        assert!(text(&mut room, "MnN2OptionalMilleMeetText", MILLE_ENTRY_LINES).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn falls_optional_circuit_dialogue_has_distinct_registration_and_crossing_requirements() -> Result<()> {
         for lines in [FALLS_CIRCUIT_RANGER, FALLS_CIRCUIT_WELCOME, FALLS_CIRCUIT_OFFER, FALLS_CIRCUIT_REGISTERED] {
             let pages = lines.chunks(2).map(|pair| AuthoredDialoguePage {
