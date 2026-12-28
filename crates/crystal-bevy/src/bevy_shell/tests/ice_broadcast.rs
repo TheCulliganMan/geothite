@@ -922,7 +922,8 @@ fn ice_broadcast_sorter_next_action_tracks_pass_rook_and_breaker() -> Result<()>
     assert!(maps[EXCHANGE].objects.iter().any(|o|(o.x,o.y,o.script.as_str())==(27,14,"MN_RADIO_ROOK")));
     let source_text=|map:&str,label:&str|maps[map].scripts[label].as_array().unwrap().iter()
         .flat_map(|r|r["args"].as_array().into_iter().flatten())
-        .filter_map(|a|a.as_str()).collect::<Vec<_>>().join(" ");
+        .filter_map(|a|a.as_str()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ")
+        .split_whitespace().collect::<Vec<_>>().join(" ");
     let pax=source_text(VAULT,"MnRadioPAXAfterText");
     assert!(pax.contains("WEST vault lift")&&pax.contains("southeast LIFT C"));
     let rook=source_text(EXCHANGE,"MnRadioROOKAfterText");
