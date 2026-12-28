@@ -50,4 +50,3 @@ for n,(city,suf,a,b) in enumerate(proof):
  x=n%2*450;y=n//2*178;d.text((x+4,y+5),f'{city} {suf} | native before / exact source repaint',fill='white')
  for i,img in enumerate([a,b]):canvas.paste(ImageOps.contain(img,(214,150),Image.Resampling.NEAREST),(x+4+i*220,y+21))
 canvas.save(out/'fences-native-before-source-after.png')
-

@@ -32,6 +32,7 @@ mod surface;
 mod understory;
 mod urban_signs;
 mod urban_fences;
+mod urban_benches;
 mod wildlife;
 mod winter;
 mod winter_streets;
@@ -347,6 +348,7 @@ pub(super) struct Sheet<'a> {
     snow_paving: Option<winter_streets::Native<'a>>,
     urban_signs: Option<urban_signs::Signs>,
     urban_fences: Option<urban_fences::Fences>,
+    urban_benches: Option<urban_benches::Benches>,
 }
 
 impl<'a> Sheet<'a> {
@@ -372,6 +374,7 @@ impl<'a> Sheet<'a> {
             snow_paving: None,
             urban_signs: None,
             urban_fences: None,
+            urban_benches: None,
         }
     }
 }
@@ -408,6 +411,7 @@ pub(super) fn sheet<'a>(
     classic.snow = ground == Ground::Snow;
     classic.urban_signs = urban_signs::Signs::new(source, tiles, layout, classic.snow);
     classic.urban_fences = urban_fences::Fences::new(source, tiles, layout, classic.snow);
+    classic.urban_benches = urban_benches::Benches::new(source, tiles, layout, classic.snow);
     classic.landscape = landscape::Landscape::new(source, tiles, layout, classic.snow);
     classic.st_paul = st_paul::Streets::new(source, classic.snow);
     classic.fairgrounds = fairgrounds::Grounds::new(source, classic.snow);
@@ -782,6 +786,9 @@ impl Sheet<'_> {
             return Some(Paint {slot,fill:Fill::Tile});
         }
         if !animated && self.urban_fences.as_ref().is_some_and(|fences| fences.draw(position,block,glyph,frame)) {
+            return Some(Paint {slot,fill:Fill::Tile});
+        }
+        if !animated && self.urban_benches.as_ref().is_some_and(|benches| benches.draw(position,block,glyph,frame)) {
             return Some(Paint {slot,fill:Fill::Tile});
         }
         // The shared seasons pass supplies the native harvest pigments.
