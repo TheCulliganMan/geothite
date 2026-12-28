@@ -85,7 +85,7 @@ fn oars(k:&mut Kit<'_>) {
     k.block([0.75,15.25,4.1,4.65,1.5,14.6],HONEY);
     // Low open rack retains the recognizable pair of paddle shafts/blades.
     for z in [2.5,12.4] {k.block([1.4,14.6,4.65,5.35,z,z+0.7],OAK);}
-    for (x,z) in [(3.1,4.1),(6.1,7.0)] {
+    for (x,z) in [(3.1,7.0),(6.1,3.9)] {
         let u:[f32;2]=[0.76,0.65];let n=[-u[1],u[0]];
         let p=|t:f32,w:f32,y:f32|[x+u[0]*t+n[0]*w,y,z+u[1]*t+n[1]*w];
         let profile=[(-1.0,0.65),(0.0,1.05),(2.1,1.05),(3.45,0.27),(10.6,0.27),(10.95,0.43)];
