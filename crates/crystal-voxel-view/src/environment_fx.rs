@@ -425,6 +425,12 @@ fn setup(
     }
 }
 
+// Keep airborne flakes visible at ordinary field camera scale without
+// adding emitters, distance haze, or a camera-space snow overlay.
+fn snow_flake_diameter(size: f32, edge: f32, light: f32) -> f32 {
+    (1.2 + 2.8 * size.powi(2)) * edge * light
+}
+
 fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transform {
     let seed = slot as f32 * 2.399963;
     let phase = (t * match kind {
@@ -455,7 +461,7 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
                 flake.eddy + seed.sin() * 4.0,
             );
             let edge = (phase.min(1.0 - phase) * 9.0).min(1.0);
-            let diameter = (0.95 + 2.15 * flake.size.powi(2)) * edge * flake.light;
+            let diameter = snow_flake_diameter(flake.size, edge, flake.light);
             transform.rotation = camera * Quat::from_rotation_z(flake.angle);
             transform.scale = Vec3::new(diameter * flake.width, diameter, 1.0);
         }
@@ -557,6 +563,16 @@ fn animate(
 mod tests {
     use super::*;
     use crystal_render_api::{VisualTile, VisualTileSource};
+    #[test]
+    fn snowflake_diameter_keeps_bounded_depth_variation_and_phase_fade() {
+        assert_eq!(snow_flake_diameter(0.0, 1.0, 1.0), 1.2);
+        assert!((snow_flake_diameter(1.0, 1.0, 1.0) - 4.0).abs() < 1e-5);
+        assert_eq!(snow_flake_diameter(0.7, 0.0, 1.0), 0.0);
+        assert_eq!(snow_flake_diameter(0.7, 1.0, 0.0), 0.0);
+        assert!(snow_flake_diameter(0.75, 1.0, 1.0) > snow_flake_diameter(0.25, 1.0, 1.0));
+        assert!(snow_flake_diameter(0.7, 0.5, 1.0) < snow_flake_diameter(0.7, 1.0, 1.0));
+    }
+
     fn fixture(map: &str, tileset: &str, index: u16) -> VisualWorldFrame {
         VisualWorldFrame {
             active: true,
