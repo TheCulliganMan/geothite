@@ -12,6 +12,7 @@ pub mod winter_scenery;
 pub mod ore_cave_source;
 pub mod winona_lots;
 pub mod winona_boardwalk;
+pub mod mankato_boardwalk;
 pub mod winona_retaining_sites;
 pub mod weather;
 

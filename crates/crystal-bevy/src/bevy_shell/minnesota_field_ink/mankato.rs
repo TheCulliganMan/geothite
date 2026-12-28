@@ -172,43 +172,7 @@ impl Surface {
 /// turns. The long, irregular exposed scuffs are in existing walked lanes,
 /// and snow fills most joints rather than repeating a thawed patch per plank.
 fn winter_boardwalk(u:i32,v:i32,edge:i32)->u8 {
-    let (along,across)=if v<30*16 && (u<32*16 || u>=42*16) {(u,v)}else{(v,u)};
-    let course=across.div_euclid(8);
-    let joint=across.rem_euclid(8);
-    let grain=(along+course*13).rem_euclid(29);
-    // Actual existing north landing, lower west/east boardwalks and
-    // southern promenade. Coordinates are map pixels, fixed across camera.
-    // The compacted foot track follows the actual walkway around each
-    // pond instead of isolated elliptical holes. The exposed wood widens
-    // at corners and narrows into snow-covered stretches, with short
-    // interruptions where sheltered sections retain a layer of powder.
-    let worn=|a:i32,c:i32,start:i32,end:i32,centre:i32,seed:i32|{
-        if a<start || a>=end {return false;}
-        let taper=(a-start).min(end-1-a).div_euclid(3).min(7);
-        let wiggle=(a.div_euclid(19)+seed).rem_euclid(3)-1;
-        let width=(3+(a.div_euclid(11)+seed*3).rem_euclid(5)).min(taper);
-        let gap=(a.div_euclid(12)+seed).rem_euclid(8)==3;
-        width>0 && !gap && (c-centre-wiggle).abs()<width
-    };
-    let exposed=(v>=192 && v<224 && worn(u,v,580,636,207,1))
-        || (u>=480 && u<512 && worn(v,u,386,447,495,2))
-        || (u>=672 && u<704 && worn(v,u,354,506,687,3))
-        || (v>=480 && v<512 && worn(u,v,515,669,495,4))
-        || (u>=480 && u<512 && worn(v,u,513,544,496,5));
-    if edge<2 { return 0; }
-    if exposed {
-        if joint==0 || (joint==7 && grain<4) {return 3;}
-        if (joint==1 && grain<4) || (grain==0 && joint>3) {return 1;}
-        return 2;
-    }
-    // The light seam reads as a shallow filled wood joint, not a raised
-    // obstruction. Exposed nail heads are rare beneath continuous cover.
-    let drift=(along.div_euclid(17)*3+course.div_euclid(3)*5).rem_euclid(7);
-    if edge<4 {return 0;}
-    if joint==0 && drift<5 {return 1;}
-    if joint==1 && drift<2 {return 1;}
-    if grain==0 && joint==5 && course%4==1 && drift==0 {return 3;}
-    if drift<2 && joint>=3 && joint<=5 {1}else{0}
+    crystal_core::northstar::mankato_boardwalk::winter_ink(u,v,edge)
 }
 
 // A split geode, set in the same purple and gold as the field hall pennants.

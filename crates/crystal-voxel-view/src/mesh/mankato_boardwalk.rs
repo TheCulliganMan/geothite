@@ -60,6 +60,10 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
+    if snow >= 0.5 {
+        winter_cell(out, b, p);
+        return;
+    }
     // Preserve original board orientation: west/east walks have transverse
     // planks, the bottom promenade and north landing turn ninety degrees.
     let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
@@ -113,7 +117,7 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
         let shade = 0.91 + (course.wrapping_mul(17).rem_euclid(13) as f32) * 0.014;
         let oak = paint([0.53, 0.35, 0.20], shade);
         let joint = paint([0.23, 0.15, 0.10], 1.);
-        let gap = 0.012;
+        let gap = 0.026;
         strip(out, a, a + gap, 0., 1., joint, course);
         let butt = (along + course.rem_euclid(3)).rem_euclid(4) == 0;
         if butt {
@@ -126,6 +130,81 @@ fn cell(out: &mut SurfaceMeshData, b: [f32; 4], p: [i32; 2], snow: f32) {
     }
 }
 
+/// Match the actual native 2D winter tread, retaining a solid elevation-zero
+/// timber deck. Run-length merge identical adjacent source pixels so fresh
+/// powder is continuous, not a disconnected overlay or extra walking plane.
+fn winter_cell(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], p: [i32; 2]) {
+    let [tx, tz] = p.map(|v| v.div_euclid(2));
+    let borders = [
+        installed_block(tx - 1, tz).is_none(),
+        installed_block(tx + 1, tz).is_none(),
+        installed_block(tx, tz - 1).is_none(),
+        installed_block(tx, tz + 1).is_none(),
+    ];
+    let pixel = |x: i32, z: i32| {
+        let u = p[0] * 8 + x;
+        let v = p[1] * 8 + z;
+        let edge = [
+            u.rem_euclid(16),
+            15 - u.rem_euclid(16),
+            v.rem_euclid(16),
+            15 - v.rem_euclid(16),
+        ]
+        .into_iter()
+        .zip(borders)
+        .filter_map(|(d, b)| b.then_some(d))
+        .min()
+        .unwrap_or(16);
+        crystal_core::northstar::mankato_boardwalk::winter_ink(u, v, edge)
+    };
+    // Native powder, compressed seams, warm exposed cedar, dark wet joints.
+    // Leave exposed wood grain only in the authentic worn strip; snowfall
+    // must not inherit the orange timber grain material.
+    let paint = [
+        [0.86, 0.92, 0.95, 1.],
+        [0.57, 0.68, 0.76, 1.],
+        [0.39, 0.29, 0.21, 1.],
+        [0.14, 0.16, 0.18, 1.],
+    ];
+    let coord = |x: i32, z: i32| [w + (e - w) * x as f32 / 8., 0., n + (s - n) * z as f32 / 8.];
+    for z in 0..8 {
+        let mut x = 0;
+        while x < 8 {
+            let ink = pixel(x, z);
+            let mut end = x + 1;
+            while end < 8 && pixel(end, z) == ink {
+                end += 1;
+            }
+            let corners = [
+                coord(x, z),
+                coord(x, z + 1),
+                coord(end, z + 1),
+                coord(end, z),
+            ];
+            let uv = if ink == 2 {
+                let horizontal = p[1] < 60 && (p[0] < 64 || p[0] >= 84);
+                let [along, cross] = if horizontal { p } else { [p[1], p[0]] };
+                corners.map(|q| {
+                    let (long, across) = if horizontal {
+                        ((q[0] - w) / (e - w), (q[2] - n) / (s - n))
+                    } else {
+                        ((q[2] - n) / (s - n), (q[0] - w) / (e - w))
+                    };
+                    let course = cross * 2 + (across * 2.).floor().min(1.) as i32;
+                    [
+                        course.rem_euclid(12) as f32 + across,
+                        crate::scenery_finish::TOWN_TIMBER_BASE
+                            + ((along + course.rem_euclid(3)).rem_euclid(4) as f32 + long) * 2.1,
+                    ]
+                })
+            } else {
+                [crate::scenery_finish::ATLAS_PAINT_UV; 4]
+            };
+            append_quad_colors(out, corners, [0., 1., 0.], uv, [paint[ink as usize]; 4]);
+            x = end;
+        }
+    }
+}
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -214,12 +293,47 @@ mod tests {
                     })
                     .sum();
                 assert!((area - 64.).abs() < 0.001);
-                assert!(
-                    mesh.uvs
-                        .iter()
-                        .all(|uv| crate::scenery_finish::town_timber_coordinates(*uv).is_some())
-                );
+                assert!(mesh.uvs.iter().all(|uv| {
+                    crate::scenery_finish::town_timber_coordinates(*uv).is_some()
+                        || (snow >= 0.5 && *uv == crate::scenery_finish::ATLAS_PAINT_UV)
+                }));
             }
         }
+    }
+    #[test]
+    fn actual_west_walk_has_powder_and_only_intermittent_native_tread() {
+        let mut powder = 0usize;
+        let mut wood = 0usize;
+        for row in 48..60 {
+            for col in 60..64 {
+                let mut mesh = SurfaceMeshData::default();
+                winter_cell(&mut mesh, [0., 8., 0., 8.], [col, row]);
+                assert!(mesh.positions.iter().all(|q| q[1] == 0.));
+                assert!(
+                    mesh.positions.len() / 4 <= 64,
+                    "run merging cannot add source pixels"
+                );
+                powder += mesh
+                    .uvs
+                    .iter()
+                    .filter(|&&uv| uv == crate::scenery_finish::ATLAS_PAINT_UV)
+                    .count();
+                wood += mesh
+                    .uvs
+                    .iter()
+                    .filter(|&&uv| crate::scenery_finish::town_timber_coordinates(uv).is_some())
+                    .count();
+            }
+        }
+        assert!(powder > wood && wood > 0);
+        // After the real wear lane ends (v447) the same wood is entirely buried.
+        let mut covered = SurfaceMeshData::default();
+        winter_cell(&mut covered, [0., 8., 0., 8.], [61, 58]);
+        assert!(
+            covered
+                .uvs
+                .iter()
+                .all(|&uv| uv == crate::scenery_finish::ATLAS_PAINT_UV)
+        );
     }
 }
