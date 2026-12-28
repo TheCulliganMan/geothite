@@ -130,10 +130,11 @@ impl<'a> Art<'a> {
         let bank = source.tileset.tileset_id.as_str();
         if ground != Ground::Green
             || !supported(map, bank)
-            || !matches!(
+            || !(matches!(
                 source.map.attributes.environment.as_deref(),
                 Some("ROUTE" | "FOREST")
-            )
+            ) || source.map.attributes.environment.as_deref() == Some("TOWN")
+                && matches!(map, "MnBoundaryWaters" | "MnLeechLake"))
             || !native.get(6).is_some_and(authored_sand)
         {
             return None;
