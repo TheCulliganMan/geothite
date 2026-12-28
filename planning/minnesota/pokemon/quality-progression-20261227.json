@@ -1091,6 +1091,12 @@
       "move_id": "LOW_KICK",
       "before": 24,
       "after": 16
+    },
+    {
+      "species": "SCRAPLOW",
+      "move_id": "RAIL_SPIKE",
+      "before": 16,
+      "after": 24
     }
   ]
 }
