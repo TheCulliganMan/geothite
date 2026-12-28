@@ -480,6 +480,20 @@ fn details(name: &str, t: f32, pose: &mut Pose) {
             pose[CREST].rotation *= Quat::from_rotation_x(-0.14*listen);
             pose[RIGHT_CREST].rotation *= Quat::from_rotation_x(0.10*listen);
         }
+        "shedstag" => {
+            // Mature guardian breathes, listens, and brings its detached
+            // shed branches forward in staggered spectral arcs.
+            let inhale=pulse(t,0.08,0.40);
+            let attention=pulse(t,0.35,0.68);
+            pose[BODY].rotation *= Quat::from_rotation_x(-0.035*inhale);
+            pose[HEAD].rotation *= Quat::from_rotation_x(-0.085*attention);
+            pose[HEAD].translation.y += 0.020*attention;
+            for (crest,side,lag) in [(CREST,-1.,0.),(RIGHT_CREST,1.,0.08)] {
+                let drift=pulse(t,0.28+lag,0.78+lag);
+                pose[crest].rotation *= Quat::from_rotation_y(side*0.13*drift)
+                    * Quat::from_rotation_z(-side*0.085*drift);
+            }
+        }
         "flurrit" | "hareskift" | "velvawn" | "kindlit" | "rimepelt" | "borealynx" => {
             // Pick up a sound with one ear, listen with the other, release.
             let long = matches!(name, "flurrit" | "hareskift");

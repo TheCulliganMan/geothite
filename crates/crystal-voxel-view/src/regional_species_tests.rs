@@ -2550,6 +2550,36 @@ fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() 
 }
 
 #[test]
+fn whitetail_scruff_bends_with_head_and_juvenile_leaf_ears_follow_their_roots() {
+    for name in ["velvawn","shedstag"] {
+        let rig=fixture(name);
+        let neck=rig.anatomy.iter().find(|p|p.name.contains("/arched deer throat and scruff-")).unwrap();
+        let weight=|i:usize,j:usize|rig.joint_indices[i].iter().zip(rig.joint_weights[i])
+            .filter(|(id,_)|**id as usize==j).map(|(_,w)|w).sum::<f32>();
+        let start=neck.vertices.start;
+        let end=neck.vertices.end-1;
+        assert!(weight(start,BODY)>0.99);
+        assert!(weight(end,HEAD)>0.99);
+        assert!(neck.vertices.clone().any(|i|weight(i,BODY)>0.25 && weight(i,HEAD)>0.25));
+        for row in 1..26 {
+            let a=start+1+(row-1)*32;
+            let b=a+32;
+            assert!((weight(a,HEAD)-weight(b,HEAD)).abs()<0.22);
+        }
+        if name=="velvawn" {
+            for (joint,side) in [(CREST,"-1"),(RIGHT_CREST,"1")] {
+                let ear=rig.anatomy.iter().find(|p|p.name.contains(&format!("/cupped deer ear {side}-"))).unwrap();
+                assert!(weight(ear.vertices.end-2,joint)>0.9);
+            }
+        } else {
+            let left=&rig.joints[CREST].bind.translation;
+            let right=&rig.joints[RIGHT_CREST].bind.translation;
+            assert!(left.x<0. && right.x>0. && (left.z-right.z).abs()<0.001);
+        }
+    }
+}
+
+#[test]
 fn whitetail_four_authored_ankles_keep_split_hooves_planted_and_bear_the_gait() {
     for name in ["velvawn", "shedstag"] {
         let rig = fixture(name);

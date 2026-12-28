@@ -492,10 +492,20 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         model.parts.iter().filter(|p| p.name.contains("/attached tail feather streamer-"))
             .map(|p| p.vertices.clone()).collect::<Vec<_>>()
     } else { Vec::new() };
+    // Whitetail sculpt separates throat/scruff from the torso for native
+    // pigment authoring. Blend its actual longitudinal loft into the head,
+    // rather than rotating a rigid head over a frozen cylindrical neck.
+    let deer_neck=if matches!(name,"velvawn"|"shedstag") {
+        model.parts.iter().find(|p|p.name.contains("/arched deer throat and scruff-"))
+            .map(|p|p.vertices.clone())
+    } else {None};
     for (vertex, (&point, owner)) in neutral.positions.iter().zip(model.owners).enumerate() {
         let p = Vec3::from_array(point);
         let (bearing, blend) = if let Some((range,arm,sides,lo,hi))=cascade_arm_parts.iter().find(|(r,_,_,_,_)|r.contains(&vertex)) {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
+        } else if deer_neck.as_ref().is_some_and(|r|r.contains(&vertex)) {
+            let head=smooth((p.y-0.48)/0.23);
+            ([BODY,HEAD,0,0],[1.-head,head,0.,0.])
         } else if matches!(name, "deepulse" | "noctector") && matches!(owner, LEFT | RIGHT | LEFT_TIP | RIGHT_TIP) {
             let arm = if matches!(owner, LEFT | LEFT_TIP) { LEFT } else { RIGHT };
             flying_bat_bearing(arm, p.x, &joints)
