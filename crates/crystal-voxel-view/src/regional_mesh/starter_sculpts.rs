@@ -2670,6 +2670,40 @@ mod tests {
         }
     }
     #[test]
+    fn muffiend_jagged_crust_and_five_fangs_are_physically_rooted() {
+        let parts:Vec<_>=BERRY_MUFFINS.parts.iter().filter(|p|p.species=="muffiend").collect();
+        let crust=parts.iter().find(|p|p.name=="deeply split uneven baked muffin crust").unwrap();
+        let inside=|v:[f32;3]| {
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hit=0;
+            for t in crust.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(crust.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5 {hit+=1;}
+            }
+            hit%2==1
+        };
+        let teeth:Vec<_>=parts.iter().filter(|p|p.name=="ivory jagged tooth").collect();
+        assert_eq!(teeth.len(),5);
+        for tooth in teeth {
+            assert!(tooth.positions.iter().filter(|&&v|inside(v)).count()>25);
+            assert!(tooth.positions.iter().any(|v|v[2]>37.4));
+        }
+        assert!(crust.pigments.iter().filter(|w|w[2]>0.35).count()>20);
+        assert!(crust.pigments.iter().filter(|w|w[2]>0.27).count()>200);
+        let mut m=Model::new([[255;3],[222,165,98],[58,49,115],[0;3]],Gaze::for_species("muffiend"));
+        assert!(super::super::festival::sculpt(&mut m,"muffiend"));
+        assert_eq!(m.hinges[crate::regional_species::JAW],Some(Vec3::new(0.,58.,28.)));
+        let mouth:Vec<_>=m.mesh.positions.iter().zip(&m.owners).filter(|(_,o)|**o==crate::regional_species::JAW).map(|(p,_)|p).collect();
+        let xlo=mouth.iter().map(|p|p[0]).fold(f32::INFINITY,f32::min);
+        let xhi=mouth.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(xhi-xlo>50.);
+        m.finish();
+    }
+
+    #[test]
     fn griddle_cakes_preserve_toasted_single_disc_and_three_layer_syrup_stack() {
         for (name, count, verts, layers) in [("flapip", 10, 6528, 1), ("stackajack", 16, 13266, 3)] {
             let selected = GRIDDLE_CAKES.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();

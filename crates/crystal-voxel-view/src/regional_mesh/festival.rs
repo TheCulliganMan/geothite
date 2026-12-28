@@ -145,7 +145,20 @@ fn muffin(m: &mut Model, name: &str) {
     super::starter_sculpts::append(m, name);
     if baked {
         let jaw = m.jaw([0, 58, 28]);
+        let mouth_start=m.mesh.positions.len();
         m.tilt(jaw, INK, [0, 55, 33], [22, 7, 4], [0, 0, -5]);
+        // The baked monster's broad serrated cavity follows the
+        // rounded crust surface; keep its actual animated jaw owner.
+        for (p,n) in m.mesh.positions[mouth_start..].iter_mut().zip(&mut m.mesh.normals[mouth_start..]) {
+            let v=Vec3::from_array(*p);
+            let a=v.x/22.;
+            let wave=(a*3.5*std::f32::consts::PI).sin();
+            let slope=2.1*3.5*std::f32::consts::PI/22.*(a*3.5*std::f32::consts::PI).cos();
+            let z_slope=-5.6*a/22.;
+            *p=Vec3::new(v.x*1.16,55.+(v.y-55.)*1.18+2.1*wave,v.z-2.8*a*a).to_array();
+            *n=Vec3::new((n[0]-slope*n[1]/1.18-z_slope*n[2])/1.16,n[1]/1.18,n[2])
+                .normalize().to_array();
+        }
         for s in [-1, 1] {
             m.brow([s * 14, 75 + s, 25], DARK, [9, 3, 6], s * 23 - 6);
         }
