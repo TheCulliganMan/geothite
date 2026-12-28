@@ -128,14 +128,16 @@ pub(super) fn mayfly(m: &mut Model, name: &str) {
 // remains on its separate native procedural model.
 pub(super) fn mosquito_authored(m: &mut Model, name: &str) {
     super::super::starter_sculpts::append(m, name);
-    let (lid, _) = m.eye_joints(HEAD, 63, 6);
-    m.pair(lid, WHITE, [10, 63, 34], [7, 9, 5]);
-    m.eyes(HEAD, [0, 63, 38], 10, 6);
+    let adult = name == "skeeterex";
+    let (x,y,z,r) = if adult { (11,67,43,8) } else { (10,63,34,6) };
+    let (lid, _) = m.eye_joints(HEAD,y,r);
+    m.pair(lid, WHITE, [x,y,z], if adult { [8,8,5] } else { [7,9,5] });
+    m.eyes(HEAD, [0,y,z+4], x,r);
     m.jaw([0, 57, 32]);
     for (s, ear) in EARS {
         m.hinge(ear, [s * 5, 71, 21]);
-        if name == "skeeterex" {
-            m.brow([s * 9, 69, 36], DARK, [10, 3, 4], s * 29);
+        if adult {
+            m.brow([s * 10, 74, 43], DARK, [10, 3, 4], s * 29);
         }
     }
 }

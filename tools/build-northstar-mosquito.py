@@ -95,10 +95,17 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
   broad=(21 if adult else 13)*R*(.79+.27*t)
   if adult:broad*=.94+.09*pleat
   x=side*broad
-  y=47-25*t + top*broad*(.98 if adult else .90)
+  # The mature vampire is no longer a horizontal generic arachnid:
+  # the heavy abdomen slopes down behind the high narrow collar.
+  y=(48-32*t if adult else 47-25*t) + top*broad*(.98 if adult else .90)
   z=9-72*t
   belly=clamp((-top+.23)*2.8);edge=clamp((pleat-.37)*2.6);glint=clamp(1-5*abs(side+.55))*clamp(top*2.8)*clamp(1-6*abs(t-.44))
-  return (x,y,z),pigment(glint*.38,(.87 if adult else .69)*(1-.75*edge)*(1-.45*belly),(.84 if adult else .79)*edge+.15*belly)
+  if adult:
+   # Bright uninterrupted scarlet chambers separated by narrow, deep
+   # sclerite lines; both dorsal and flank views show the blood reservoir.
+   band=clamp((pleat-.72)*3.9)
+   return (x,y,z),pigment(glint*.32,.94*(1-.84*band)*(1-.20*belly),.94*band+.08*belly)
+  return (x,y,z),pigment(glint*.38,.69*(1-.75*edge)*(1-.45*belly),.79*edge+.15*belly)
  part(s,'expandable ribbed abdomen' if adult else 'slender segmented larval abdomen','body',40,32,abdomen,0)
  def thorax(t,a):
   q=math.sin(PI*t)**.8;x=math.cos(a);z=math.sin(a)
@@ -111,13 +118,29 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
   x=R*(18 if adult else 17)*u; y=47+32*t
   z=23+R*(16.5 if adult else 16)*v+1.3*math.sin(PI*t)
   light=clamp((v+.2)*1.2)
-  return (x,y,z),pigment(.035*light, (.12 if adult else .83)*light, .89-.46*light)
+  if adult:
+   # Sculpt the visible pointed face forward of the neck without moving
+   # the original head joint. The actual eye geometry is fitted in Rust.
+   y+=4.0*R;z+=5.4*R*clamp((v+.4)*1.1)
+   plate=clamp(1-abs(u)*1.5)*clamp((v-.08)*1.8)*clamp((t-.24)*3)
+   return (x,y,z),pigment(.08*plate,.61*plate+.13*light,.91-.61*plate)
+  return (x,y,z),pigment(.035*light,.83*light,.89-.46*light)
  part(s,'facial exoskeleton','head',24,28,crown,0)
  # Antennae sweep like the actual source, branching combs for mature male.
  for sign,n in [(-1,'crest'),(1,'crest_right')]:
-  tube(s,'tapered bent antenna',n,[(5*sign,71,21),(10*sign,82,25),(16*sign,91,29),(17*sign,94,30)],[2.9,2.1,1.8,.5],dark)
+  antenna=[(5*sign,71,21),(10*sign,82,25),(16*sign,91,29),(17*sign,94,30)]
+  if adult:
+   antenna=[(5*sign,71,21),(9*sign,85,24),(18*sign,90.8,31),(25*sign,93.78,37)]
+  tube(s,'tapered bent antenna',n,antenna,[2.9,2.1,1.8,.5],dark)
   for j in range(3):
-   tube(s,'antenna barb '+str(j),n,[(sign*(8+3*j),77+5*j,23+2*j),(sign*(14+3*j),81+5*j,18+2*j),(sign*(15+3*j),80+5*j,18+2*j)],[1.7,1.4,.2],lambda t,a:pigment(.05,.55 if adult else .4,.51))
+   if adult:
+    # Fine dark sensory serrations hug the swept antenna; the sprite's
+    # slender curved antennae never read as bulky pink branches.
+    start=(sign*(8+3*j),79+4*j,24+2*j)
+    branch=[start,(start[0]+sign*3,start[1]+2,start[2]-1),(start[0]+sign*4,start[1]+2,start[2]-1)]
+    tube(s,'antenna barb '+str(j),n,branch,[1.05,.72,.1],dark)
+   else:
+    tube(s,'antenna barb '+str(j),n,[(sign*(8+3*j),77+5*j,23+2*j),(sign*(14+3*j),81+5*j,18+2*j),(sign*(15+3*j),80+5*j,18+2*j)],[1.7,1.4,.2],lambda t,a:pigment(.05,.4,.51))
   # Thin cheek-side stylized palps and native pale vampire fang forms
   tube(s,'needle palp','jaw',[(sign*4,55,34),(sign*6,51,42),(sign*7,47,48)],[2.5,1.7,.25],dark)
   if adult:
@@ -125,11 +148,20 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
    def collar(t,a):
     R=math.sin(PI*t)**.66;u=math.cos(a);v=math.sin(a)
     # broad cupped blade rising behind cheeks to pointed Dracula collar
-    return (sign*(0+39*t+R*11*u),48+33*t+R*7*u,11-7*t+v*R*6),pigment(.06*clamp(v),.82*clamp(1-abs(u)*2.4)*clamp(v+.1),.89-.59*clamp(1-abs(u)*2.4)*clamp(v+.1))
+    # Dramatic triangular inner-red, dark-backed vampire collar rises
+    # behind each cheek. Both faces have real physical red surface.
+    x=sign*(5+34*t+R*9*u)
+    y=48+35*t+R*(11*u+3)
+    z=16-8*t+v*R*8
+    rim=clamp((abs(u)-.68)*4.4)*clamp((t-.11)*5)
+    inner=clamp(1-rim)*clamp(.32+abs(v)*1.12)
+    return (x,y,z),pigment(.02*inner,.92*inner,.96*(1-inner))
    part(s,'high pointed cloak collar','head',24,24,collar,0)
  # Functional mouth is separate native JAW owner, same pivot (0,57,32).
  ell(s,'needle hinge cuff','jaw',(0,55,36),(7,5.5,6),dark)
- tube(s,'long sculpted piercing proboscis','jaw',[(0,57,31),(0,54,40),(0,48,54),(0,39,66),(0,32,75)],[5,4.5,2.7,1.6,.18],lambda t,a:pigment(.11*clamp(math.cos(a)),.54*clamp(math.cos(a))*clamp(1-t),.83-.42*clamp(math.cos(a))*clamp(1-t)),rows=32)
+ needle=[(0,57,31),(0,54,40),(0,48,54),(0,39,66),(0,32,75)]
+ if adult:needle=[(0,57,31),(0,57,40),(0,52,54),(0,44,66),(0,38,75)]
+ tube(s,'long sculpted piercing proboscis','jaw',needle,[5,4.5,2.4 if adult else 2.7,1.3 if adult else 1.6,.18],lambda t,a:pigment(.11*clamp(math.cos(a)),.54*clamp(math.cos(a))*clamp(1-t),.83-.42*clamp(math.cos(a))*clamp(1-t)),rows=32)
  # Featherless pair of venated membrane wings; adult separated shaped cape
  # lobes remain attached to original left/right and tip joints.
  for sign,arm,tip in [(-1,'left','tip_left'),(1,'right','tip_right')]:
@@ -149,17 +181,21 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
      return (x,y,z),pigment(white,.42*(1-white),.78*vein)
     part(s,'upper translucent membrane' if k==0 else 'lower translucent membrane',arm if k==0 else tip,34,32,wing,0)
   else:
-   tube(s,'armored cape spar',arm,[(sign*9,50,4),(sign*36,66,-5),(sign*56,48,-14)],[9,7,4.8],dark)
+   # A thin chitin leading edge is a wing spar, not an extra spider leg.
+   tube(s,'armored cape spar',arm,[(sign*9,50,4),(sign*36,70,-5),(sign*56,48,-14)],[5.8,4.5,2.8],dark)
    for k,root,end,width in [(0,(sign*15,55,2),(sign*76,25,-34),21),(1,(sign*13,53,3),(sign*41,12,-10),13),(2,(sign*29,53,3),(sign*61,18,-10),13)]:
     def cape(t,a,k=k,root=root,end=end,width=width):
      u=math.cos(a);v=math.sin(a);R=math.sin(PI*t)**.66
      # hooked sickle silhouette, layered pigment edge, raised parallel veins
      x=root[0]+(end[0]-root[0])*t+sign*8*R
-     y=root[1]+(end[1]-root[1])*t+(19 if k==0 else 3)*R+R*width*.66*u
-     z=root[2]+(end[2]-root[2])*t+R*width*.35*u+R*2.8*v
-     hem=clamp((abs(u)-.66)*4+.4*clamp((t-.78)*5));vein=clamp(1-11*abs(u))*.8
-     shade=max(hem,vein,.45+.24*clamp(-u))
-     return (x,y,z),pigment(.045*clamp(v)*(1-shade),.75*(1-shade),.92*shade+.21*(1-shade))
+     # Three broad physical cape bays with a curled leading silhouette;
+     # edge/rib ink is grown in the actual two-sided membrane.
+     y=root[1]+(end[1]-root[1])*t+(20 if k==0 else 5)*R+R*width*.89*u
+     z=root[2]+(end[2]-root[2])*t+R*width*.46*u+R*2.2*v
+     hem=clamp((abs(u)-.70)*5+.38*clamp((t-.83)*6))
+     vein=clamp(1-14*abs(u+.11*math.sin(PI*t)))*.92
+     shade=max(hem,vein,.14+.20*clamp(-u))
+     return (x,y,z),pigment(.025*clamp(v)*(1-shade),.96*(1-shade),.96*shade+.10*(1-shade))
     part(s,'upper hooked cloak' if k==0 else ('inner split cloak lobe '+str(k)),tip,36,32,cape,0)
  # Six thin native tripod gait legs, delicate hook toes, adult angular armor.
  for sign,fore,mid,rear in [(-1,'foot_left','foot_right','hind_left'),(1,'foot_right','foot_left','hind_right')]:
@@ -170,15 +206,21 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
  # The native renderer attaches real articulated eye meshes; studio-only
  # matching stand-ins are not exported and must not replace native gaze.
  for sign in (-1,1):
-  ell(s,'preview native eye sclera','head',(sign*10,63,34),(7,7.1 if adult else 9,5),lambda t,a:pigment(.95,.03,0),export=False)
-  ell(s,'preview native pupil','head',(sign*10,63,38.3),(4.1,5.2 if adult else 6.2,1.8),lambda t,a:pigment(0,.02,.18),export=False)
-  ell(s,'preview eye glint','head',(sign*10-1.1,66,39.8),(1.4,1.4,.6),lambda t,a:pigment(.97,.01,0),export=False)
-  if adult:tube(s,'preview native scowling brow','head',[(sign*4,66,38),(sign*8,69,38),(sign*15,72,35)],[2.3,3,2],dark,rows=14,export=False)
+  eye_x,eye_y,eye_z=(11,67,43) if adult else (10,63,34)
+  ell(s,'preview native eye sclera','head',(sign*eye_x,eye_y,eye_z),(8.2 if adult else 7,7.8 if adult else 9,4.6 if adult else 5),lambda t,a:pigment(.95,.03,0),export=False)
+  ell(s,'preview native pupil','head',(sign*eye_x,eye_y,eye_z+4.3),(3.2 if adult else 4.1,5.7 if adult else 6.2,1.8),lambda t,a:pigment(0,.02,.18),export=False)
+  ell(s,'preview eye glint','head',(sign*eye_x-1.1,eye_y+3,eye_z+5.8),(1.4,1.4,.6),lambda t,a:pigment(.97,.01,0),export=False)
+  if adult:tube(s,'preview native scowling brow','head',[(sign*4,70,46),(sign*8,73,44),(sign*15,76,40)],[2.3,3,2],dark,rows=14,export=False)
 # Native JSON geometry remains in exact source pose/units.
 (out/'mosquito-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 # Studio framing and honest comparison: each original model separately rendered
 # from front 3/4 and back 3/4. Editable .blend includes all models (named collections).
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'mosquito-family.blend'))
+# Source-only builds can keep the native bank and editable Blender without
+# launching the expensive studio render pass during integration.
+if '--no-preview' in sys.argv:
+ print('PARTS',[(s,sum(p['species']==s for p in parts)) for s in specs])
+ sys.exit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=64
 scene.cycles.use_denoising=False;scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8

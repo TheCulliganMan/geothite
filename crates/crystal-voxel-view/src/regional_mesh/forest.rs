@@ -182,8 +182,21 @@ fn milkweed(m: &mut Model, name: &str) {
     super::starter_sculpts::append(m, name);
     // Native blink/gaze, lip shape and animation are unchanged; do not bake
     // a second texture eye onto the Blender face.
-    m.eyes(HEAD, [0, 32, 17], 8, 5);
-    botany::mouth(m, [25, 18], [4.5, if pod { 1.2 } else { 2.6 }]);
+    if mature {
+        // Original Parafloss has two dark-rimmed white almond eyes on
+        // the actual front pendant. The old eye sat inside the new sculpt;
+        // fit it to the forward cheek, retaining the animated native joints.
+        let (lid, _) = m.eye_joints(HEAD,32,6);
+        m.pair(lid, WHITE, [9,32,21], [6,7,4]);
+        m.eyes(HEAD,[0,32,24],9,6);
+        for side in [-1,1] {
+            m.brow([side*9,39,20],DARK,[6,2,3],side*18);
+        }
+        botany::mouth(m,[24,22],[4.5,2.6]);
+    } else {
+        m.eyes(HEAD, [0, 32, 17], 8, 5);
+        botany::mouth(m, [25, 18], [4.5, if pod { 1.2 } else { 2.6 }]);
+    }
 }
 
 fn vergloom_authored(m: &mut Model) {

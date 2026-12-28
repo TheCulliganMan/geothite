@@ -1383,6 +1383,26 @@ mod tests {
     }
 
     #[test]
+    fn skeeterex_and_parafloss_keep_distinct_inked_mature_anatomy() {
+        let mosquito:Vec<_>=MOSQUITOES.parts.iter().filter(|p|p.species=="skeeterex").collect();
+        let cloak:Vec<_>=mosquito.iter().filter(|p|p.name=="upper hooked cloak"||p.name.starts_with("inner split cloak lobe")).collect();
+        assert_eq!(cloak.len(),6);
+        for bay in cloak {
+            assert!(matches!(bay.joint.as_str(),"tip_left"|"tip_right"));
+            assert!(bay.pigments.iter().filter(|w|w[1]>0.5).count()>400);
+            assert!(bay.pigments.iter().filter(|w|w[2]>0.7).count()>250);
+        }
+        let face=mosquito.iter().find(|p|p.name=="facial exoskeleton").unwrap();
+        assert!(face.positions.iter().any(|v|v[2]>45.));
+        let milkweed:Vec<_>=MILKWEED.parts.iter().filter(|p|p.species=="parafloss").collect();
+        let pendant=milkweed.iter().find(|p|p.joint=="head").unwrap();
+        assert!(pendant.positions.iter().any(|v|v[2]>22.));
+        let tips:Vec<_>=milkweed.iter().filter(|p|p.name=="inward hooked mature leaf tip").collect();
+        assert_eq!(tips.len(),2);
+        assert!(tips.iter().all(|p|p.positions.iter().all(|v|v[1]>=1.)));
+    }
+
+    #[test]
     fn chorus_family_preserves_native_singing_resonators_and_webbed_anatomy() {
         for (name, count, verts, sacs) in [("chorip", 15, 12332, 1), ("choirbog", 16, 13666, 2)] {
             let selected = CHORUS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
