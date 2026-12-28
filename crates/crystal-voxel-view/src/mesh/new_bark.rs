@@ -4918,7 +4918,7 @@ fn polish_world_surfaces_from_sources(
                 // The three genuine Winona canal boulder platforms already
                 // share a continuous 0a hull. The old canyon color ignored
                 // live snow. Locate the actual owned rock cell (not the
-                // face's borrowed atlas paint) and change its material only.
+                // face's borrowed atlas paint) and fit inward rock relief without altering the hull.
                 if map=="MnWinona" && let Some(i)=cell_at(geometry,
                     midpoint.x-normal[0]*geometry.tile_width*0.001,
                     midpoint.z-normal[2]*geometry.tile_height*0.001)
@@ -4928,9 +4928,9 @@ fn polish_world_surfaces_from_sources(
                     if mesh.authored_cells.get(i).is_some_and(Option::is_none)
                         && crystal_render_api::winter_scenery::winona_canal_rock(map,&s.tileset_id,local[0],local[1],
                             s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index)
-                        && crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45
                     {
-                        outdoor_stone::append_winona_canal_winter(&mut mesh.solid,positions,normal,geometry,map_origin);
+                        let winter=crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45;
+                        outdoor_stone::append_winona_canal_relief(&mut mesh.solid,positions,normal,geometry,map_origin,local,winter);
                         continue;
                     }
                 }

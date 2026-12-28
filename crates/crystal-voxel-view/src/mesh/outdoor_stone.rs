@@ -1,6 +1,8 @@
 //! World-anchored mineral grain, weathering and moss on native outdoor stone.
 use super::*;
 use bevy::prelude::{Vec2, Vec3Swizzles};
+#[path="winona_canal_relief_art.rs"]
+mod winona_canal_relief_art;
 
 /// Outdoor rock erodes beneath its source cap. A bounded downward field
 /// preserves planar fractures even where the ice crown field is positive.
@@ -1464,6 +1466,23 @@ fn winona_canal_winter_color(p:Vec3,n:Vec3)->[f32;4]{
     let powder=(uplift*(0.77+0.19*broad+0.07*grain)+side_powder).clamp(0.,1.);
     stone.lerp(Vec3::new(0.79,0.87,0.91)*(0.91+0.09*grain),powder).extend(1.).to_array()
 }
+/// Exact three blocked boulder plots only. Surrounding path and water
+/// retain their native source planes. Per-face edge nodes are fixed.
+pub(super) fn append_winona_canal_relief(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2],local:[i32;2],snow:bool){
+    let unit=g.tile_width.min(g.tile_height);
+    let chart=|q:[f32;3]| [(q[0]-g.origin_x)/g.tile_width+origin[0]as f32,(q[2]-g.origin_z)/g.tile_height+origin[1]as f32];
+    let wholly_owned=p.iter().all(|&q|{let [x,y]=chart(q);x>=51.999&&x<=56.001&&y>=23.999&&y<=36.001});
+    let seed=(local[0]as u32).wrapping_mul(131)^(local[1]as u32).wrapping_mul(313);
+    if wholly_owned && let Some(faces)=winona_canal_relief_art::faces(p,n,unit,seed,snow){
+        for (mut q,c) in faces{ let [a,b,c0,_]=q.map(Vec3::from_array); let mut normal=(b-a).cross(c0-a).normalize_or_zero();
+            if normal.length_squared()<0.5{continue;}
+            if normal.dot(Vec3::from_array(n))<0.{ q.reverse(); normal=-normal; }
+            super::append_quad_colors(s,q,normal.to_array(),[crate::scenery_finish::ATLAS_PAINT_UV;4],[c;4]);
+        }
+        return;
+    }
+    if snow{append_winona_canal_winter(s,p,n,g,origin);}else{append_canyon(s,p,n,g,origin);}
+}
 pub(super) fn append_winona_canal_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2]){
     append_with_pigment(s,p,n,g,origin,winona_canal_winter_color,40000.);
 }
@@ -1682,6 +1701,23 @@ mod tests {
         let dry=geological_color(Habitat::Superior,p,3.,1.,false);
         let frost=geological_color(Habitat::Superior,p,3.,1.,true);
         assert!(frost.z>dry.z&&frost.x>dry.x);
+    }
+
+    #[test]
+    fn actual_winona_owned_slope_relief_is_same_clear_snow_and_finite() {
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let p=[[0.,4.,0.],[0.,10.,8.],[8.,10.,8.],[8.,4.,0.]];
+        let n=[0.,0.8,-0.6];
+        let mut a=SurfaceMeshData::default();let mut b=SurfaceMeshData::default();
+        append_winona_canal_relief(&mut a,p,n,&g,[52,24],[52,24],false);
+        append_winona_canal_relief(&mut b,p,n,&g,[52,24],[52,24],true);
+        assert_eq!(a.positions,b.positions);assert_eq!(a.indices,b.indices);assert_ne!(a.colors,b.colors);
+        assert!(a.positions.len()>=24*4);
+        assert!(a.normals.iter().flatten().all(|v|v.is_finite()));
+        assert!(a.uvs.iter().all(|uv|*uv==crate::scenery_finish::ATLAS_PAINT_UV));
+        let mut fallback=SurfaceMeshData::default();
+        append_winona_canal_relief(&mut fallback,p,n,&g,[51,24],[52,24],false);
+        assert_ne!(a.uvs,fallback.uvs);
     }
 
     #[test]
