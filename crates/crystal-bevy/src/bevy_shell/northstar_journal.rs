@@ -2228,6 +2228,26 @@ mod tests {
     }
 
     #[test]
+    fn harbor_restoration_note_follows_actual_cedar_shuttle_and_return_scene() {
+        let pack = format!("{CURRENT}+northstar-shores-v1+northstar-mille-lacs-basin-v1");
+        let mut badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from(["EVENT_MN_SURVEY_RESTORED".into(), "EVENT_MN_ICE_CAPTIVE_RESCUED".into()]);
+        let before = field_notes(&flags, &badges, &pack);
+        native(&before);
+        assert_eq!(before.heading, "THE BOATS ARE BACK");
+        assert!(before.body.join(" ").contains("NW COUNTER: YES, DULUTH."));
+        assert!(before.body.join(" ").contains("ENGINEER MEETS YOU THERE."));
+        flags.insert("EVENT_MN_N2_HARBOR_RESTORED_SEEN".into());
+        let after = field_notes(&flags, &badges, &pack);
+        native(&after);
+        assert_eq!(after.heading, "THE BOATS ARE BACK");
+        assert!(after.body.join(" ").contains("NOREK REOPENED THE GYM. GYM WEST OF MAIN CENTER."));
+        assert!(!after.body.join(" ").contains("CEDAR"));
+        badges[7] = true;
+        assert_eq!(field_notes(&flags, &badges, &pack).heading, "ROAD TO ELY");
+    }
+
+    #[test]
     fn basin_field_notes_require_worker_valve_fish_then_wick() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);

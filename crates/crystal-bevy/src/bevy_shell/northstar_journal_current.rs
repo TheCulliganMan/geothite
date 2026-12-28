@@ -127,12 +127,30 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                 Town("DULUTH"),
                 Harbor,
                 "THE BOATS ARE BACK",
-                [
-                    "FLY OR ASK CEDAR CLERK.",
-                    "RETURN TO DULUTH FOR",
-                    "YOUR HARBOR BADGE.",
-                    "THEN HEAD TO ELY.",
-                ],
+                if pack.split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+                    if has("EVENT_MN_N2_HARBOR_RESTORED_SEEN") {
+                        [
+                            "NOREK REOPENED THE GYM.",
+                            "GYM WEST OF MAIN CENTER.",
+                            "WIN THE HARBOR BADGE.",
+                            "THEN GO NORTH TO ELY.",
+                        ]
+                    } else {
+                        [
+                            "ASK CEDAR TACKLE CLERK.",
+                            "NW COUNTER: YES, DULUTH.",
+                            "OR FLY TO DULUTH.",
+                            "ENGINEER MEETS YOU THERE.",
+                        ]
+                    }
+                } else {
+                    [
+                        "FLY OR ASK CEDAR CLERK.",
+                        "RETURN TO DULUTH FOR",
+                        "YOUR HARBOR BADGE.",
+                        "THEN HEAD TO ELY.",
+                    ]
+                },
             );
         }
         if badges[1] && !badges[2] && has(ELLIS) {
