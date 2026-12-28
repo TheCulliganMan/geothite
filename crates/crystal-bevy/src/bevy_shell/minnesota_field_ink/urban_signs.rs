@@ -8,6 +8,8 @@ use super::{BattleTransitionTile, Palette, ResolvedRenderSource, landscape::Ligh
 enum Style {
     Timber,
     Enamel,
+    Civic,
+    Fair,
 }
 
 const JOHTO_GLYPHS: [u8; 4] = [0x4e, 0x4f, 0x5e, 0x5f];
@@ -60,6 +62,54 @@ const ENAMEL: [&[u8; 16]; 16] = [
     b"0002220002220000",
     b"0000000000000000",
 ];
+// A civic information board has a slim enamel enclosure on a single
+// pedestal; a fair sign instead uses a broad awning and two wooden legs.
+const CIVIC: [&[u8; 16]; 16] = [
+    b"0000000000000000",
+    b"0033333333333300",
+    b"0322222222222230",
+    b"0311111111111130",
+    b"0313331111311130",
+    b"0313131111111130",
+    b"0313331133331130",
+    b"0311111111111130",
+    b"0311313133131130",
+    b"0322222222222230",
+    b"0033333333333300",
+    b"0000003213000000",
+    b"0000003213000000",
+    b"0000033333300000",
+    b"0000022222200000",
+    b"0000000000000000",
+];
+const FAIR: [&[u8; 16]; 16] = [
+    b"0000000000000000",
+    b"0003333333333000",
+    b"0031121121121300",
+    b"0311221221221130",
+    b"0333333333333330",
+    b"0031111111111300",
+    b"0031333131331300",
+    b"0031111111111300",
+    b"0031311331311300",
+    b"0031111111111300",
+    b"0033333333333300",
+    b"0003200000230000",
+    b"0003200000230000",
+    b"0003320002330000",
+    b"0002220002220000",
+    b"0000000000000000",
+];
+fn contextual(style: Style, bank: &str) -> Style {
+    if style != Style::Timber {
+        return style;
+    }
+    match bank {
+        "mn_minneapolis_city" | "mn_duluth_expanded" => Style::Civic,
+        "mn_state_fair_native" => Style::Fair,
+        _ => Style::Timber,
+    }
+}
 fn fingerprint(inks: &[u8; 64]) -> u64 {
     inks.iter().fold(0xcbf29ce484222325u64, |v, &n| {
         (v ^ u64::from(n)).wrapping_mul(0x100000001b3)
@@ -88,6 +138,10 @@ fn palette(style: Style, light: Light, snow: bool) -> Palette {
     let colors = match (style, snow) {
         (Style::Timber, false) => [[0; 3], [229, 198, 132], [114, 78, 45], [42, 38, 36]],
         (Style::Timber, true) => [[0; 3], [220, 232, 228], [121, 93, 70], [40, 48, 55]],
+        (Style::Civic, false) => [[0; 3], [239, 232, 200], [62, 125, 135], [36, 53, 69]],
+        (Style::Civic, true) => [[0; 3], [230, 241, 238], [82, 131, 144], [33, 52, 70]],
+        (Style::Fair, false) => [[0; 3], [252, 218, 144], [182, 80, 65], [66, 50, 53]],
+        (Style::Fair, true) => [[0; 3], [234, 239, 229], [175, 87, 77], [61, 56, 67]],
         (Style::Enamel, false) => [[0; 3], [229, 219, 170], [67, 116, 120], [31, 53, 69]],
         (Style::Enamel, true) => [[0; 3], [224, 238, 237], [83, 127, 142], [30, 51, 75]],
     };
@@ -146,7 +200,7 @@ impl Signs {
                     {
                         return None;
                     }
-                    authentic(glyphs, tiles, q)
+                    authentic(glyphs, tiles, q).map(|s| contextual(s, bank))
                 })
             })
             .collect::<Vec<_>>();
@@ -178,6 +232,8 @@ impl Signs {
         let (ids, hashes, rows) = match style {
             Style::Timber => (JOHTO_GLYPHS, JOHTO_HASHES, &TIMBER),
             Style::Enamel => (KANTO_GLYPHS, KANTO_HASHES, &ENAMEL),
+            Style::Civic => (JOHTO_GLYPHS, JOHTO_HASHES, &CIVIC),
+            Style::Fair => (JOHTO_GLYPHS, JOHTO_HASHES, &FAIR),
         };
         if glyph != ids[i]
             || fingerprint(&frame.indices) != hashes[i]
@@ -196,6 +252,25 @@ impl Signs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_city_sign_family_has_contextual_silhouettes() {
+        assert_eq!(
+            contextual(Style::Timber, "mn_minneapolis_city"),
+            Style::Civic
+        );
+        assert_eq!(
+            contextual(Style::Timber, "mn_state_fair_native"),
+            Style::Fair
+        );
+        assert_eq!(contextual(Style::Timber, "mn_headwaters"), Style::Timber);
+        assert_eq!(
+            contextual(Style::Enamel, "mn_minneapolis_city"),
+            Style::Enamel
+        );
+        assert_ne!(CIVIC, TIMBER);
+        assert_ne!(FAIR, CIVIC);
+        assert_ne!(FAIR, TIMBER);
+    }
     const RAW_JOHTO: [&str; 16] = [
         "0000000000000000",
         "0233333333333320",

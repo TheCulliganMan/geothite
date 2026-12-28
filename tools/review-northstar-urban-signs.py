@@ -8,12 +8,16 @@ rs=Path('crates/crystal-bevy/src/bevy_shell/minnesota_field_ink/urban_signs.rs')
 def rows(name,raw=False):
  part=rs.split('const '+name+':')[1].split('= [',1)[1].split('];')[0]
  return re.findall(r'"([0-3]{16})"',part)
-sign={'timber':rows('TIMBER'),'enamel':rows('ENAMEL')}
-raw={'timber':rows('RAW_JOHTO'),'enamel':rows('RAW_KANTO')}
+sign={'timber':rows('TIMBER'),'enamel':rows('ENAMEL'),'civic':rows('CIVIC'),'fair':rows('FAIR')}
+raw={'timber':rows('RAW_JOHTO'),'enamel':rows('RAW_KANTO'),'civic':rows('RAW_JOHTO'),'fair':rows('RAW_JOHTO')}
 assert all(len(v)==16 for v in [*sign.values(),*raw.values()])
 def ink(style,season,time):
  if style=='timber':
   pal=[None,(229,198,132),(114,78,45),(42,38,36)] if not season else [None,(220,232,228),(121,93,70),(40,48,55)]
+ elif style=='civic':
+  pal=[None,(239,232,200),(62,125,135),(36,53,69)] if not season else [None,(230,241,238),(82,131,144),(33,52,70)]
+ elif style=='fair':
+  pal=[None,(252,218,144),(182,80,65),(66,50,53)] if not season else [None,(234,239,229),(175,87,77),(61,56,67)]
  else:
   pal=[None,(229,219,170),(67,116,120),(31,53,69)] if not season else [None,(224,238,237),(83,127,142),(30,51,75)]
  # Runtime Light::Night formula, for source demonstration.
@@ -40,7 +44,7 @@ def apply(im,x,y,style,season,time):
    q=int(n)
    im.putpixel((x+dx,y+dy),ground[dy//8*2+dx//8] if q==0 else pal[q])
  return True
-specs=[('winona','johto_glacier_rail','45',0,'timber'),('st-paul','kanto_glacier_rail','79',3,'enamel'),('minneapolis','mn_minneapolis_city','45',0,'timber')]
+specs=[('winona','johto_glacier_rail','45',0,'timber'),('st-paul','kanto_glacier_rail','79',3,'enamel'),('minneapolis','mn_minneapolis_city','45',0,'civic')]
 proof=[]
 for city,bank,bid,q,style in specs:
  sites=inventory[bank][bid]['sites']
