@@ -777,6 +777,14 @@ impl<'a> Native<'a> {
         r18_board_snow(tile,glyph,self.light,[u+ox,v+oy])
     }
 
+    pub(super) fn draw_tall_tale_rock(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
+        let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
+        self.field.block(x,y)==Some(block)
+            && super::tall_tale_rock::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u,v,self.field.cell(x,y),palette)
+            && super::tall_tale_rock::paint(tile,glyph,self.light)
+    }
     pub(super) fn draw_north_timber(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source,north_timber_recipe};
         let Some(role)=north_timber_source(&self.field.map.map_name,&self.field.tileset.tileset_id,u,v,block,u16::from(glyph))else{return false};

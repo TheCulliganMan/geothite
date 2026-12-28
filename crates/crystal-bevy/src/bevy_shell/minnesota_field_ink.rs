@@ -64,6 +64,7 @@ mod mille_rim;
 mod leech_boulder;
 mod boundary_pier;
 mod snow_ledge;
+mod tall_tale_rock;
 mod duluth_terrace;
 mod shiner_winter;
 mod marais_rocks;
@@ -920,6 +921,10 @@ impl Sheet<'_> {
             && let Some(streets)=&self.snow_paving
             && streets.draw_north_timber(position,block,glyph,frame)
         {return painted.or(Some(Paint{slot,fill:Fill::Tile}));}
+        if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile,..}))
+            && let Some(streets)=&self.snow_paving
+            && streets.draw_tall_tale_rock(position,block,glyph,frame)
+        {return Some(Paint{slot,fill:Fill::Tile});}
         // Exact final legacy meadow art only: the existing dedicated artists
         // resolve first, including any entrance or house plot. Do not replace
         // a different fill (e.g. animated water, cave or grass underlay).
