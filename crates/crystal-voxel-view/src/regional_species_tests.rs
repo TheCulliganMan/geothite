@@ -2500,6 +2500,56 @@ fn kettlurk_continuous_curtain_arm_skin_moves_from_body_through_arm_into_distal_
 }
 
 #[test]
+fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() {
+    let rig = fixture("kettlurk");
+    let fingers: Vec<_> = rig.anatomy.iter()
+        .filter(|p| p.name.contains("/curved web finger-")).collect();
+    assert_eq!(fingers.len(), 6);
+    let bearings: Vec<_> = fingers.iter().map(|finger| {
+        let (arm, tip) = if finger.name.starts_with(&format!("{}/", super::LEFT_TIP)) {
+            (LEFT, super::LEFT_TIP)
+        } else {
+            (RIGHT, RIGHT_TIP)
+        };
+        let parent = rig.anatomy.iter().find(|p| {
+            p.name.starts_with(&format!("{arm}/")) && p.name.contains("/upper current arm-")
+        }).unwrap();
+        let root = finger.vertices.start;
+        let (near, t) = crate::kettlurk_flow::nearest_loft_ring(
+            &rig.neutral.positions[parent.vertices.clone()], 20, rig.neutral.positions[root],
+        );
+        let bearing = parent.vertices.start + near;
+        assert!(t > 0.70, "finger has to belong to distal sheet");
+        assert_eq!(rig.joint_indices[root], rig.joint_indices[bearing]);
+        for (finger_weight, bearing_weight) in rig.joint_weights[root].iter().zip(rig.joint_weights[bearing]) {
+            assert!((*finger_weight - bearing_weight).abs() < 0.00001,
+                "root leaves the moving current's exact influence");
+        }
+        let end = finger.vertices.end - 1;
+        assert!(rig.joint_indices[end].iter().zip(rig.joint_weights[end])
+            .any(|(&j, w)| usize::from(j) == tip && w > 0.99));
+        let gap = Vec3::from_array(rig.neutral.positions[root])
+            .distance(Vec3::from_array(rig.neutral.positions[bearing]));
+        assert!(gap < 0.05, "root starts on the physical water sheet");
+        (root, bearing, gap, &finger.name)
+    }).collect();
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=64 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 64.,
+                Playback::Clamp, &mut pose).unwrap();
+            rig.skin_matrices_into(&pose, &mut matrices).unwrap();
+            for (root, bearing, gap, name) in &bearings {
+                let posed_gap = rig.skin_point(*root, &matrices).distance(rig.skin_point(*bearing, &matrices));
+                assert!(posed_gap <= gap * 1.05 + 0.001,
+                    "{name}: finger detached from the curtain at {clip:?} frame {frame}");
+            }
+        }
+    }
+}
+
+#[test]
 fn driftpeg_four_native_paws_stay_attached_through_original_motion() {
     let rig=fixture("driftpeg");
     check_skin(&rig);

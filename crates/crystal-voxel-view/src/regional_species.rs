@@ -335,10 +335,7 @@ fn kettlurk_arm_bearing(t: f32, arm: usize) -> ([usize;4], [f32;4]) {
     ([BODY,arm,tip,0],[1.0-entered,entered*(1.0-distal),entered*distal,0.0])
 }
 fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
-    let rows=1+(n-2)/sides;
-    let t=if vertex==0 {0.0} else if vertex==n-1 {1.0}
-        else {(1+(vertex-1)/sides) as f32/rows as f32};
-    lo+(hi-lo)*t
+    lo + (hi - lo) * crate::kettlurk_flow::loft_ring_t(vertex, n, sides)
 }
 fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     let neutral = model.mesh;
@@ -452,6 +449,21 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     });
     let cascade_arm_parts=if name=="kettlurk" {
         model.parts.iter().filter_map(|p| {
+            // Distal fingers grow from the curled water sheet. They used to
+            // take the legacy wrist radius rule (partly ARM even where the
+            // palm was fully TIP), opening a crease as the water unfurled.
+            // Register the root to the identical bearing ring used by the
+            // moving surface texture, then carry its influence to the tip.
+            if p.name.contains("/curved web finger-") {
+                let arm = if p.name.starts_with(&format!("{LEFT_TIP}/")) { LEFT } else { RIGHT };
+                let parent = model.parts.iter().find(|part| {
+                    part.name.starts_with(&format!("{arm}/")) && part.name.contains("/upper current arm-")
+                }).expect("bearing Kettlurk curtain");
+                let (_, lo) = crate::kettlurk_flow::nearest_loft_ring(
+                    &neutral.positions[parent.vertices.clone()], 20, neutral.positions[p.vertices.start]
+                );
+                return Some((p.vertices.clone(), arm, 16, lo, 1.0));
+            }
             let (sides,lo,hi)=if p.name.contains("/upper current arm-") {(20,0.0,1.0)}
                 else if p.name.contains("/arm whitewater seam-") {(8,0.09,0.96)}
                 else {return None;};

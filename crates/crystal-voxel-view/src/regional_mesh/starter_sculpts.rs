@@ -594,6 +594,7 @@ pub(super) fn append(m: &mut Model, species: &str) {
     } else {
         &*EVOLUTIONS
     };
+    let part_offset = m.parts.len();
     for p in asset.parts.iter().filter(|p| p.species == species) {
         let joint = match p.joint.as_str() {
             "body" => BODY,
@@ -640,7 +641,18 @@ pub(super) fn append(m: &mut Model, species: &str) {
             (w / w.element_sum().max(1.)).extend(1.).to_array()
         }));
         if species == "kettlurk" {
-            m.mesh.uvs.extend(crate::kettlurk_flow::loft_uv(&p.name, m.parts.len(), &p.pigments));
+            let uv = if p.name == "curved web finger" {
+                let side = p.joint.strip_prefix("tip_").expect("guardian finger side");
+                let (arm_index, arm) = asset.parts.iter().enumerate()
+                    .find(|(_, part)| part.name == "upper current arm" && part.joint == side)
+                    .expect("bearing guardian arm");
+                crate::kettlurk_flow::finger_uv(
+                    &arm.positions, part_offset + arm_index, &p.positions, &p.pigments,
+                )
+            } else {
+                crate::kettlurk_flow::loft_uv(&p.name, m.parts.len(), &p.pigments)
+            };
+            m.mesh.uvs.extend(uv);
         } else {
             m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
         }
@@ -672,7 +684,19 @@ mod tests {
             let n=part.positions.len();
             let uv=&m.mesh.uvs[first..first+n];
             assert_eq!(&m.mesh.positions[first..first+n],part.positions.as_slice(),"source geometry is immutable");
-            assert_eq!(uv,crate::kettlurk_flow::loft_uv(&part.name,i,&part.pigments).as_slice());
+            if part.name == "curved web finger" {
+                let side = part.joint.strip_prefix("tip_").unwrap();
+                let (arm_index, arm) = KETTLURK.parts.iter().enumerate()
+                    .find(|(_, p)| p.name == "upper current arm" && p.joint == side).unwrap();
+                let (near, _) = crate::kettlurk_flow::nearest_loft_ring(&arm.positions, 20, part.positions[0]);
+                let arm_uv = crate::kettlurk_flow::loft_uv(&arm.name, arm_index, &arm.pigments);
+                assert_eq!(uv[0][0], arm_uv[near][0], "finger starts at bearing current phase");
+                let span = uv[n - 1][0] - uv[0][0];
+                assert!((0.32..0.82).contains(&span), "branch current spans its real arc length: {span}");
+                assert!(uv.windows(2).all(|p| p[1][0] >= p[0][0]));
+            } else {
+                assert_eq!(uv,crate::kettlurk_flow::loft_uv(&part.name,i,&part.pigments).as_slice());
+            }
             if part.name=="interwoven current" {
                 assert!(uv[n-1][0]-uv[0][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[1][0]>=p[0][0]));
