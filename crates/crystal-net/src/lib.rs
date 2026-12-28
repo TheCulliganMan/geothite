@@ -1023,6 +1023,12 @@ enum WireLinkMessage {
     InteractionRequest(MultiplayerInteractionRequest),
     InteractionResponse(MultiplayerInteractionResponse),
     Disconnect { player_id: PlayerId, reason: String },
+    // Appended variants preserve all existing binary discriminants. The
+    // enclosing WireLinkFrame already carries the exact session identity;
+    // large composed modpacks need not serialize a third copy in checkpoint
+    // or summary. Each payload still carries its own save-pack identity.
+    CompactSaveSummary(crystal_core::save::SaveGameSummary),
+    CompactSaveCheckpoint(SaveCheckpointFrame),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1277,6 +1283,8 @@ impl From<WireLinkMessage> for LinkMessage {
             WireLinkMessage::SaveResumeReplay(bundle) => Self::SaveResumeReplay(bundle),
             WireLinkMessage::SaveSummary(summary) => Self::SessionSaveSummary(summary),
             WireLinkMessage::SaveCheckpoint(checkpoint) => Self::SessionSaveCheckpoint(checkpoint),
+            WireLinkMessage::CompactSaveSummary(summary) => Self::SaveSummary(summary),
+            WireLinkMessage::CompactSaveCheckpoint(checkpoint) => Self::SaveCheckpoint(checkpoint),
             WireLinkMessage::StateHash(checksum) => Self::StateHash(checksum),
             WireLinkMessage::CommandChecksum(result) => Self::CommandChecksum(result.into()),
             WireLinkMessage::RuntimeCommand(command) => Self::SessionRuntimeCommand(command),
@@ -1341,14 +1349,36 @@ impl LinkFrameCodec {
         let session = message_session(message, self.session.as_ref())?;
         validate_link_message(message)?;
         validate_frame_session(&session, message)?;
-        let wire_frame = WireLinkFrame {
+        let mut wire_frame = WireLinkFrame {
             message: WireLinkMessage::from_link_message(message, &session)?,
             session,
         };
-        let payload = bincode::serde::encode_to_vec(&wire_frame, link_frame_binary_config())
-            .map_err(|error| TransportError::InvalidPayload {
-                message: error.to_string(),
-            })?;
+        let encode = |frame: &WireLinkFrame| {
+            bincode::serde::encode_to_vec(frame, link_frame_binary_config())
+                .map_err(|error| TransportError::InvalidPayload {
+                    message: error.to_string(),
+                })
+        };
+        let mut payload = encode(&wire_frame)?;
+        // Keep the original wire representation whenever it fits. A real
+        // Northstar composed ID is ~25 KiB: Hello fits with two copies, but
+        // a session-bound save checkpoint/summary formerly triplicated it.
+        // Omit only the redundant nested session, never validation or limits.
+        if payload.len() > self.max_frame_bytes - HEADER_LEN {
+            let compact = match &wire_frame.message {
+                WireLinkMessage::SaveSummary(summary) => Some(
+                    WireLinkMessage::CompactSaveSummary(summary.summary().clone()),
+                ),
+                WireLinkMessage::SaveCheckpoint(checkpoint) => Some(
+                    WireLinkMessage::CompactSaveCheckpoint(checkpoint.checkpoint().clone()),
+                ),
+                _ => None,
+            };
+            if let Some(compact) = compact {
+                wire_frame.message = compact;
+                payload = encode(&wire_frame)?;
+            }
+        }
         if payload.len() > u32::MAX as usize {
             return Err(TransportError::MessageTooLarge);
         }
@@ -1432,7 +1462,17 @@ impl LinkFrameCodec {
                 .map_err(session_mismatch_error)?;
         }
         validate_wire_frame_session(&wire_frame.session, &wire_frame.message)?;
-        let message = wire_frame.message.into();
+        let message = match wire_frame.message {
+            WireLinkMessage::CompactSaveSummary(summary) => LinkMessage::SessionSaveSummary(
+                SessionSaveSummaryFrame::new(wire_frame.session.clone(), summary)
+                    .map_err(|error| TransportError::InvalidMessage { message: error.to_string() })?,
+            ),
+            WireLinkMessage::CompactSaveCheckpoint(checkpoint) => LinkMessage::SessionSaveCheckpoint(
+                SessionSaveCheckpointFrame::new(wire_frame.session.clone(), checkpoint)
+                    .map_err(|error| TransportError::InvalidMessage { message: error.to_string() })?,
+            ),
+            message => message.into(),
+        };
         if self.session.is_none() && !matches!(message, LinkMessage::Hello(_)) {
             return Err(TransportError::MissingSessionBinding);
         }
@@ -1684,6 +1724,17 @@ fn validate_wire_frame_session(
                 .map_err(|error| TransportError::InvalidMessage {
                     message: error.to_string(),
                 })?;
+        }
+        // The compact forms have no independent nested session. Validate
+        // their pack identity and summary/checksum against the exact outer
+        // session before the caller converts them to normal bound messages.
+        WireLinkMessage::CompactSaveSummary(summary) => {
+            SessionSaveSummaryFrame::new(session.clone(), summary.clone())
+                .map_err(|error| TransportError::InvalidMessage { message: error.to_string() })?;
+        }
+        WireLinkMessage::CompactSaveCheckpoint(checkpoint) => {
+            SessionSaveCheckpointFrame::new(session.clone(), checkpoint.clone())
+                .map_err(|error| TransportError::InvalidMessage { message: error.to_string() })?;
         }
         _ => {}
     }
@@ -2129,6 +2180,57 @@ mod tests {
         };
         assert_eq!(bound.session(), &session());
         assert_eq!(bound.checkpoint(), &checkpoint);
+    }
+
+    #[test]
+    fn long_composed_pack_checkpoints_keep_exact_identity_inside_the_frame_bound() {
+        // The verified current Northstar pack's runtime_modpack_id is 25,046
+        // ASCII bytes. Use that exact length with legal unique components;
+        // no private pack data is needed to reproduce the wire-size defect.
+        let parts = (0..1000).map(|i| format!("component-{i:04}-xxxxxxxxx")).collect::<Vec<_>>();
+        let mut id = parts.join("+");
+        assert!(id.len() < 25_046);
+        let tail = 25_046 - id.len() - 1;
+        id.push('+');
+        id.push_str(&"z".repeat(tail));
+        assert_eq!(id.len(), 25_046);
+        let identity = SaveModpackIdentity::new(&id, modpack().hash()).expect("realistic long pack identity");
+        let session = LinkSessionIdentity::new("long-composed-pack", identity, pack_content_hash()).expect("session");
+        let codec = LinkFrameCodec::for_session(DEFAULT_MAX_FRAME_BYTES, session.clone()).expect("codec");
+        let summary = save_summary_for_modpack(&id, modpack().hash(), 144, 0xaabb_ccdd);
+        let checkpoint = SaveCheckpointFrame::new(summary.clone(), StateChecksumFrame::new(2, Frame(144), 0xaabb_ccdd)).expect("checkpoint");
+        let bound = SessionSaveCheckpointFrame::new(session.clone(), checkpoint.clone()).expect("bound checkpoint");
+        let legacy = frame_from_wire_frame(WireLinkFrame { session: session.clone(), message: WireLinkMessage::SaveCheckpoint(bound.clone()) });
+        assert!(legacy.len() > DEFAULT_MAX_FRAME_BYTES, "actual-size triple identity exceeds fixed bound");
+        assert_eq!(codec.decode(&legacy), Err(TransportError::MessageTooLarge));
+        let hello = LinkMessage::Hello(LinkHello::from_session(session.clone(), player(2,"BETA")).expect("hello"));
+        let hello_frame = codec.encode(&hello).expect("large authentic Hello still fits");
+        assert_eq!(codec.decode(&hello_frame).expect("hello round trip"), hello);
+        let message = LinkMessage::SessionSaveCheckpoint(bound);
+        let frame = codec.encode(&message).expect("compact authenticated checkpoint fits");
+        assert!(frame.len() < DEFAULT_MAX_FRAME_BYTES && frame.len() < legacy.len());
+        assert_eq!(codec.decode(&frame).expect("exact reconstructed checkpoint"), message);
+        let wire: WireLinkFrame = bincode::serde::decode_from_slice(&frame[HEADER_LEN..], link_frame_binary_config()).expect("wire").0;
+        assert_eq!(wire.session, session);
+        assert!(matches!(wire.message, WireLinkMessage::CompactSaveCheckpoint(c) if c==checkpoint));
+        let summary_message = LinkMessage::SessionSaveSummary(SessionSaveSummaryFrame::new(session.clone(), summary).expect("summary"));
+        let frame = codec.encode(&summary_message).expect("compact authenticated summary fits");
+        assert_eq!(codec.decode(&frame).expect("exact reconstructed summary"), summary_message);
+        let wire: WireLinkFrame = bincode::serde::decode_from_slice(&frame[HEADER_LEN..], link_frame_binary_config()).expect("wire").0;
+        assert!(matches!(wire.message, WireLinkMessage::CompactSaveSummary(_)));
+        // Smaller configured limits are still hard bounds; this is not a
+        // transport-wide relaxation. A forged outer session or saved pack
+        // identity is rejected even when the compact payload fits.
+        let small = LinkFrameCodec::for_session(32 * 1024, session.clone()).expect("small codec");
+        assert_eq!(small.encode(&message), Err(TransportError::MessageTooLarge));
+        let wrong_summary = save_summary(144);
+        let wrong_checkpoint = SaveCheckpointFrame::new(wrong_summary, StateChecksumFrame::new(2, Frame(144), 0xaabb_ccdd)).expect("valid but wrong pack checkpoint");
+        let forged = frame_from_wire_frame(WireLinkFrame { session: session.clone(), message: WireLinkMessage::CompactSaveCheckpoint(wrong_checkpoint) });
+        assert!(forged.len() < DEFAULT_MAX_FRAME_BYTES);
+        assert!(matches!(codec.decode(&forged), Err(TransportError::InvalidMessage {..})));
+        let wrong_session = LinkSessionIdentity::new("wrong-session", session.modpack().clone(), pack_content_hash()).expect("wrong session");
+        let forged = frame_from_wire_frame(WireLinkFrame { session: wrong_session, message: WireLinkMessage::CompactSaveCheckpoint(checkpoint) });
+        assert!(matches!(codec.decode(&forged), Err(TransportError::SessionMismatch {..})));
     }
 
     #[test]
