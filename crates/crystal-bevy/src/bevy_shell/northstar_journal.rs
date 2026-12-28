@@ -1593,10 +1593,10 @@ const TRIPS: &[Trip] = &[
         title: "A CROOKED ARROW",
         flag: Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED"),
         clues: [
-            "BRING THE LAKE BADGE",
-            "TO THE RANGER CABIN IN",
-            "DETROIT LAKES. COMPARE",
-            "THREE SITES ON ROUTE 19.",
+            "LAKE BADGE: ASK RANGER",
+            "AT DETROIT LAKES CABIN.",
+            "NORTH GATE TO ROUTE 19.",
+            "READ PINE, POND, PRAIRIE",
         ],
     },
     Trip {
@@ -1688,6 +1688,51 @@ impl Trip {
                     "GO UPSTAIRS AND TALK",
                     "TO THE RECORDER ON 2F.",
                 ];
+            }
+            Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "THE RANGER CHECKED YOUR",
+                    "THREE FINDINGS AT DAWN.",
+                    "THE ARROW IS CORRECTED.",
+                    "YOU RECEIVED MAX REPEL.",
+                ];
+            }
+            Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED")
+                if [
+                    "EVENT_MN_LAKE_OBSERVATION_01",
+                    "EVENT_MN_LAKE_OBSERVATION_02",
+                    "EVENT_MN_LAKE_OBSERVATION_03",
+                ].iter().any(|flag| flags.contains(*flag)) =>
+            {
+                trip.clues = if !flags.contains("EVENT_MN_LAKE_OBSERVATION_01") {
+                    [
+                        "ROUTE 19: STILL NEED",
+                        "PINE EDGE SIGN ON THE",
+                        "EAST ROAD TO ITASCA.",
+                        "READ AND ACKNOWLEDGE IT.",
+                    ]
+                } else if !flags.contains("EVENT_MN_LAKE_OBSERVATION_02") {
+                    [
+                        "ROUTE 19: STILL NEED",
+                        "WETLAND SIGN NORTHEAST",
+                        "OF THE FLOWER BEND.",
+                        "READ AND ACKNOWLEDGE IT.",
+                    ]
+                } else if !flags.contains("EVENT_MN_LAKE_OBSERVATION_03") {
+                    [
+                        "ROUTE 19: STILL NEED",
+                        "FLOWER PRAIRIE SIGN.",
+                        "SOUTHWEST OF THE POND.",
+                        "READ AND ACKNOWLEDGE IT.",
+                    ]
+                } else {
+                    [
+                        "ALL THREE FINDINGS.",
+                        "BRING LAKE BADGE TO THE",
+                        "DETROIT RANGER CABIN.",
+                        "FREE SLOT FOR MAX REPEL.",
+                    ]
+                };
             }
             Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD") if trip.completed(flags, pack) => {
                 trip.clues = [
@@ -2119,6 +2164,36 @@ mod tests {
         native(&paid);
         assert!(paid.trip.expect("reward").done);
         assert!(!paid.body.join(" ").contains("ITEM SLOT"));
+    }
+
+    #[test]
+    fn crooked_arrow_notes_follow_each_actual_observation() {
+        let flags = BTreeSet::new();
+        let index = TRIPS.iter().position(|trip| trip.title == "A CROOKED ARROW").unwrap();
+        let initial: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(initial.clues.join(" ").contains("READ PINE, POND, PRAIRIE"));
+        let observations = [
+            "EVENT_MN_LAKE_OBSERVATION_01",
+            "EVENT_MN_LAKE_OBSERVATION_02",
+            "EVENT_MN_LAKE_OBSERVATION_03",
+        ];
+        for (missing, cue) in ["PINE EDGE", "WETLAND SIGN", "FLOWER PRAIRIE SIGN"].iter().enumerate() {
+            let mut flags: BTreeSet<String> = observations.iter().enumerate()
+                .filter(|(index, _)| *index != missing)
+                .map(|(_, flag)| (*flag).to_owned()).collect();
+            let trip: super::Trip = super::Trip::at(index, &flags, CURRENT);
+            assert!(trip.clues.join(" ").contains(*cue), "{:?}", trip.clues);
+            assert!(!trip.completed(&flags, CURRENT));
+            assert!(trip.clues.iter().all(|line| line.len() <= 24));
+            flags.insert(observations[missing].to_owned());
+            let complete: super::Trip = super::Trip::at(index, &flags, CURRENT);
+            assert!(complete.clues.join(" ").contains("FREE SLOT FOR MAX REPEL."));
+            assert!(!complete.completed(&flags, CURRENT));
+            flags.insert("EVENT_MN_LAKE_OBSERVATIONS_REWARDED".to_owned());
+            let paid: super::Trip = super::Trip::at(index, &flags, CURRENT);
+            assert!(paid.completed(&flags, CURRENT));
+            assert!(paid.clues.join(" ").contains("YOU RECEIVED MAX REPEL."));
+        }
     }
 
     #[test]
