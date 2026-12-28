@@ -12,6 +12,8 @@ mod galleries;
 mod harbor;
 mod landscape;
 mod substation;
+mod northern_venues;
+ pub(super) use northern_venues::{shell as northern_venue_shell,floor as northern_venue_floor};
 
 type Drawing = (&'static str, [u8; 4]);
 

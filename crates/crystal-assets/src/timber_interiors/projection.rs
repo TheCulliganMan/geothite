@@ -469,6 +469,9 @@ pub fn resolve(
 pub fn resolve_before_household_variety(
     map: &str, tileset: &str, width: usize, blocks: &[u16], layout: &[u8],
 ) -> Result<Option<Interior>> {
+    if matches!(map,"MnBemidjiGym"|"MnBrainerdGym") {
+        if let Some(room)=super::northern_gyms::project(drawings()?,map,tileset,width,blocks)? {return Ok(Some(room));}
+    }
     if super::lower_geology::has_plan(map) {
         if let Some(room)=super::lower_geology::project(drawings()?,map,tileset,width,blocks)? {return Ok(Some(room));}
     }
