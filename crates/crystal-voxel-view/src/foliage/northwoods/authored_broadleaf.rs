@@ -67,12 +67,16 @@ pub(super) fn append(
     static MAPLE: OnceLock<Option<Model>> = OnceLock::new();
     static OAK: OnceLock<Option<Model>> = OnceLock::new();
     static ELM: OnceLock<Option<Model>> = OnceLock::new();
+    static WILLOW: OnceLock<Option<Model>> = OnceLock::new();
     let model = match species {
         Tree::AtlasAspen => ASPEN.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/aspen.mesh.json"))
         }),
         Tree::AtlasMaple => MAPLE.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/maple.mesh.json"))
+        }),
+        Tree::Willow => WILLOW.get_or_init(|| {
+            Model::checked(include_model!("models/northstar_woodlands/willow.mesh.json"))
         }),
         Tree::AtlasElm => ELM.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/elm.mesh.json"))
@@ -180,6 +184,30 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn riparian_willow_uses_authored_pendulous_crown_with_actual_leaf_lod() {
+        let m=Model::checked(include_model!("models/northstar_woodlands/willow.mesh.json")).expect("original evaluated willow");
+        assert_eq!((m.positions.len(),m.indices.len()/3,m.far_vertices,m.far_indices.len()/3),(6206,8060,2714,2540));
+        let side=leaf_area_from_side(&m,&m.indices);let far=leaf_area_from_side(&m,&m.far_indices);
+        assert!(side>3.25 && far>2.29 && far/side>0.69, "the distant crown must retain actual hanging leaf surfaces");
+        let bounds=|indices:&[u32]|indices.iter().fold((Vec3::splat(f32::INFINITY),Vec3::splat(f32::NEG_INFINITY)),|(a,b),&i|{let p=Vec3::from_array(m.positions[i as usize]);(a.min(p),b.max(p))});
+        assert_eq!(bounds(&m.indices),bounds(&m.far_indices));
+        let (lo,hi)=bounds(&m.indices);
+        assert_eq!(lo.to_array(),[-0.9171835,0.,-0.8183725]);
+        assert_eq!(hi.to_array(),[0.9922333,1.015,0.8958556]);
+        assert!(m.positions.iter().all(|p|p[0].hypot(p[2])<1.07));
+        assert!(m.colors.iter().zip(&m.leafs).filter(|(_,leaf)|**leaf).all(|(p,_)|p[0]<0.21 && p[1]<0.45 && p[2]<0.13));
+        for indices in [&m.indices,&m.far_indices] {
+            assert!(indices.chunks_exact(3).all(|tri|{let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|Vec3::from_array(m.positions[i as usize]));(b-a).cross(c-a).length_squared()>0.0}));
+        }
+        // Selection is the existing riparian enum, not a new map actor or
+        // a substitute species. The original canopy fit/wind/root survives.
+        let mut mesh=SurfaceMeshData::default();
+        let canopy=Canopy{root:Vec3::ZERO,width:2.,height:4.,phase:0.,detail:Default::default()};
+        assert!(append(&mut mesh,&canopy,Tree::Willow).is_some());
+        assert_eq!(mesh.positions.len(),6206);
+    }
+
     #[test]
     fn native_elm_replaces_neon_atlas_fallback_at_exact_footprint_and_bounded_lod() {
         let m=Model::checked(include_model!("models/northstar_woodlands/elm.mesh.json")).expect("actual exported elm");
