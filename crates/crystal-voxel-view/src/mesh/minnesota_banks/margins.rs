@@ -194,6 +194,45 @@ pub(super) fn cattails(
     }
 }
 
+/// Continuous curved petal ribbons. The apex has a tapered end, the fall
+/// curls down, and the upper standard cups inward. Both sides are lit; the
+/// narrow yellow native vein does not paint the entire broad blade gold.
+fn iris_ribbon(
+    mesh: &mut SurfaceMeshData,
+    heart: Vec3,
+    axis: Vec3,
+    width: Vec3,
+    up: Vec3,
+    rows: &[[f32; 3]; 4],
+    inks: [Paint; 4],
+) {
+    let ring = |i: usize| {
+        let [r, h, w] = rows[i];
+        let c = heart + axis * r + up * h;
+        [c - width * w, c + width * w]
+    };
+    for i in 0..3 {
+        let a = ring(i);
+        let b = ring(i + 1);
+        let p = [a[0], b[0], b[1], a[1]];
+        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize();
+        mesh::append_quad_colors(
+            mesh,
+            p.map(|v| v.to_array()),
+            n.to_array(),
+            [[0.; 2]; 4],
+            [inks[i], inks[i + 1], inks[i + 1], inks[i]],
+        );
+        mesh::append_quad_colors(
+            mesh,
+            [p[0], p[3], p[2], p[1]].map(|v| v.to_array()),
+            (-n).to_array(),
+            [[0.; 2]; 4],
+            [inks[i], inks[i], inks[i + 1], inks[i + 1]],
+        );
+    }
+}
+
 pub(super) fn blue_flags(
     mesh: &mut SurfaceMeshData,
     root: Vec3,
@@ -201,9 +240,12 @@ pub(super) fn blue_flags(
     out: Vec3,
     variation: f32,
 ) {
-    const SAFFRON: Paint = [1., 0.755, 0.072, 1.];
-    const INDIGO: Paint = [0.147, 0.115, 0.748, 1.];
-    const LILAC: Paint = [0.653, 0.538, 1., 1.];
+    const GOLD: Paint = [0.89, 0.60, 0.078, 1.];
+    const CREAM: Paint = [0.83, 0.72, 0.45, 1.];
+    const VEIN: Paint = [0.31, 0.18, 0.46, 1.];
+    const VIOLET: Paint = [0.16, 0.095, 0.42, 1.];
+    const INDIGO: Paint = [0.205, 0.17, 0.63, 1.];
+    const LILAC: Paint = [0.59, 0.46, 0.85, 1.];
     fan(mesh, root, along, out, variation);
     let up = Vec3::Y * along.length();
     for offset in [-0.152, 0.135] {
@@ -216,21 +258,51 @@ pub(super) fn blue_flags(
             let (s, c) = (TAU * (variation + i as f32 / 3.)).sin_cos();
             let axis = along * c + out * s;
             let width = Vec3::Y.cross(axis);
-            super::leaf(
+            // Three drooping violet falls with narrow cream throat and
+            // rounded violet edge, not large rectangular purple panels.
+            iris_ribbon(
                 mesh,
                 heart,
-                heart + axis * 0.194 - up * 0.054,
-                width * 0.089,
-                SAFFRON,
-                INDIGO,
+                axis,
+                width,
+                up,
+                &[
+                    [0.004, 0.004, 0.012],
+                    [0.065, 0.026, 0.043],
+                    [0.137, 0.006, 0.056],
+                    [0.194, -0.056, 0.008],
+                ],
+                [VEIN, INDIGO, LILAC, VIOLET],
             );
-            super::leaf(
+            iris_ribbon(
+                mesh,
+                heart + up * 0.004,
+                axis,
+                width,
+                up,
+                &[
+                    [0.006, 0.006, 0.006],
+                    [0.037, 0.023, 0.013],
+                    [0.071, 0.026, 0.011],
+                    [0.109, 0.014, 0.002],
+                ],
+                [VEIN, GOLD, CREAM, INDIGO],
+            );
+            // Three narrow upright standards. Preserve maximum height and
+            // original flower origin, curling their tips toward the stem.
+            iris_ribbon(
                 mesh,
                 heart,
-                heart - axis * 0.103 + up * 0.178,
-                width * 0.078,
-                INDIGO,
-                LILAC,
+                -axis,
+                width,
+                up,
+                &[
+                    [0.002, 0.005, 0.011],
+                    [0.024, 0.063, 0.035],
+                    [0.035, 0.133, 0.043],
+                    [0.011, 0.178, 0.007],
+                ],
+                [VIOLET, INDIGO, LILAC, INDIGO],
             );
         }
     }

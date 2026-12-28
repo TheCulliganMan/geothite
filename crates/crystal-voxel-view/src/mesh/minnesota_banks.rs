@@ -712,8 +712,9 @@ mod tests {
                         false,
                     );
                     assert_ne!(flowers.positions, reeds.positions);
-                    for mesh in [flowers, reeds, basalt, shingle] {
-                        assert!((1..=252).contains(&mesh.positions.len()));
+                    for (kind,mesh) in [flowers, reeds, basalt, shingle].into_iter().enumerate() {
+                        let budget=if kind==0 {540}else{252};
+                        assert!((1..=budget).contains(&mesh.positions.len()));
                         assert!(mesh.positions.iter().any(|p| p[1] <= 0.));
                         assert!(mesh.positions.iter().all(|&[x, y, z]| x.abs() < 0.5
                             && z.abs() < 0.5
