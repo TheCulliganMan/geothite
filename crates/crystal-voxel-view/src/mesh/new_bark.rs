@@ -4378,6 +4378,39 @@ fn polish_world_surfaces_from_sources(
         if let Some(&(forest, johto)) = styles.get(map) {
             finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         }
+        // Exposed Route13 shield/St Cloud granite cap. Replace only a complete
+        // unclaimed, exact source plane; the terrace pass later lifts these
+        // same coordinates with its existing actor datum. No overlay or new
+        // plane occurs on stairs, waterfall, lake, ledge face or canopy.
+        if normal == [0.,1.,0.]
+            && let Some(i)=sampled_cell(&uvs,geometry)
+            && cell_at(geometry,midpoint.x,midpoint.z)==Some(i)
+            && mesh.authored_cells.get(i).is_some_and(Option::is_none)
+            && !cells[i].priority
+            && matches!(shape_for_source(&cells[i].source),CellShape::Flat|CellShape::PlaneAt{height:0.0})
+            && crystal_render_api::shore_terrace::cap(map,&cells[i].source.tileset_id,cells[i].source.metatile_id,cells[i].source.subtile_column,cells[i].source.subtile_row,cells[i].source.tile_index)
+            && let Some(stone)=crystal_render_api::shore_terrace::owner(map,&cells[i].source.tileset_id)
+        {
+            let (w,e,n,s)=geometry.bounds(i%geometry.width,i/geometry.width);
+            let y=positions[0][1];
+            if positions==[[w,y,n],[w,y,s],[e,y,s],[e,y,n]] {
+                let local=[map_origin[0]+cells[i].column as i32,map_origin[1]+cells[i].row as i32];
+                let snow=crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45;
+                let palette=crystal_render_api::shore_terrace::palette(stone,snow);
+                let chart_y=if map=="MnR13C00R01"{96}else{0};
+                // Quarter-cell mineral facets retain planar support. World
+                // coordinates, not cell template indices, carry the grain.
+                for zz in 0..4 {for xx in 0..4 {
+                    let x0=w+(e-w)*xx as f32/4.;let x1=w+(e-w)*(xx+1)as f32/4.;
+                    let z0=n+(s-n)*zz as f32/4.;let z1=n+(s-n)*(zz+1)as f32/4.;
+                    let pts=[[x0,y,z0],[x0,y,z1],[x1,y,z1],[x1,y,z0]];
+                    let q=crystal_render_api::shore_terrace::ink(stone,local[0]*8+xx*2+1,(local[1]+chart_y)*8+zz*2+1,snow)as usize;
+                    let rgb=palette[q].map(|c|(c as f32/255.).powf(2.2));
+                    append_quad_colors(&mut mesh.solid,pts,[0.,1.,0.],[[0.,0.];4],[[rgb[0],rgb[1],rgb[2],1.];4]);
+                }}
+                continue;
+            }
+        }
         if crate::minnesota::outdoors(map) && normal[1] > 0.999
             && let Some(i)=sampled_cell(&uvs,geometry)
             && cell_at(geometry, midpoint.x, midpoint.z)==Some(i)

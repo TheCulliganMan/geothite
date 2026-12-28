@@ -12,6 +12,7 @@ mod battle;
 mod battle_location;
 pub mod glacier_line;
 pub mod station_hall;
+pub mod shore_terrace;
 // These pure native source receipts are also compiled by the simulation's
 // northstar module. Import the same guarded definitions for optional renderers;
 // no presentation dependency on the core simulation and no duplicate recipes.
