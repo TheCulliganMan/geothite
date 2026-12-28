@@ -1,6 +1,8 @@
 use super::*;
 #[path="winter_landmarks.rs"]
 mod winter_landmarks;
+#[path="farm_shed_roof.rs"]
+mod farm_shed_roof;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
@@ -67,11 +69,37 @@ fn append_shop(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     let (w,_,n,_)=g.bounds(plot[0]%g.width,plot[0]/g.width);
     let u=g.tile_width.min(g.tile_height);
     for &i in &plot {let (a,b,c,d)=g.bounds(i%g.width,i/g.width);ground(&mut mesh.solid,[a,b,c,d],base,winter);claimed[i]=true;mesh.authored_cells[i]=Some("northstar/prairie-farm-sales-house");}
-    let wall=[0.55,0.27,0.16,1.];let frame_color=[0.27,0.16,0.10,1.];let glass=[0.11,0.37,0.39,1.];let gold=[0.91,0.62,0.21,1.];let roof=[0.59,0.24,0.12,1.];
+    let wall=[0.36,0.16,0.095,1.];let frame_color=[0.105,0.043,0.025,1.];let glass=[0.036,0.23,0.26,1.];let gold=[0.71,0.37,0.084,1.];
     let mut b=|q:[f32;6],c|boxy(&mut mesh.solid,[w+q[0]*u,w+q[1]*u,base+q[2]*u,base+q[3]*u,n+q[4]*u,n+q[5]*u],c);
     b([0.35,11.65,0.,0.42,0.9,7.5],[0.46,0.44,0.36,1.]);
     b([0.6,11.4,0.42,4.15,1.05,7.1],wall);
-    for y in [0.45,1.2,1.95,2.7,3.45] {b([0.57,11.43,y,y+0.07,7.1,7.14],tint(wall,0.70));}
+    // The actual storefront art wraps its dark timber returns around a
+    // working agricultural shed. Give the camera-facing rear wall real
+    // courses, braces and broad sash, not featureless orange boards.
+    for y in [0.45,0.82,1.19,1.56,1.93,2.30,2.67,3.04,3.41,3.78] {
+        b([0.57,11.43,y,y+0.035,1.01,1.065],tint(wall,0.72));
+        b([0.57,11.43,y,y+0.035,7.10,7.14],tint(wall,0.72));
+        b([0.555,0.605,y,y+0.035,1.05,7.10],tint(wall,0.77));
+        b([11.395,11.445,y,y+0.035,1.05,7.10],tint(wall,0.77));
+    }
+    for (l,r) in [(1.05,3.33),(4.54,6.82),(8.06,10.67)] {
+        b([l-0.12,r+0.12,1.42,3.16,0.89,1.05],frame_color);
+        b([l,r,1.55,3.02,0.86,0.91],glass);
+        b([(l+r)*0.5-0.035,(l+r)*0.5+0.035,1.55,3.02,0.82,0.88],frame_color);
+        b([l,r,2.25,2.32,0.82,0.88],frame_color);
+        b([l-0.19,r+0.19,1.37,1.52,0.78,1.06],gold);
+    }
+    for (x,side) in [(0.57,-1.),(11.43,1.)] {
+        let lo=x+(0.13f32*side).min(0.);
+        let hi=x+(0.13f32*side).max(0.);
+        for z in [2.45,5.0] {
+            b([lo,hi,1.45,3.13,z-0.65,z+0.65],frame_color);
+            let edge=x+0.14*side;
+            b([edge-0.025,edge+0.025,1.55,3.02,z-0.51,z+0.51],glass);
+            b([edge-0.045,edge+0.045,2.25,2.32,z-0.51,z+0.51],frame_color);
+            b([edge-0.06,edge+0.06,1.39,1.50,z-0.77,z+0.77],gold);
+        }
+    }
     for x in [0.62,3.9,6.3,11.28] {b([x,x+0.13,0.42,4.13,7.12,7.31],frame_color);}
     for (l,r) in [(0.95,3.45),(6.43,8.35),(8.6,10.95)] {
         b([l,r,1.2,3.4,7.14,7.25],frame_color);b([l+0.13,r-0.13,1.36,3.24,7.25,7.30],glass);
@@ -82,21 +110,46 @@ fn append_shop(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     b([4.36,5.70,1.95,3.28,7.34,7.39],glass);b([5.49,5.64,1.2,1.34,7.35,7.42],gold);
     b([3.95,6.13,0.,0.18,7.10,7.75],gold);
     b([0.21,11.79,3.96,4.19,0.65,7.58],frame_color);
-    b([9.35,10.25,4.1,6.35,1.83,2.6],tint(wall,0.78));b([9.25,10.35,6.35,6.52,1.73,2.7],frame_color);
-    if winter {b([9.21,10.39,6.52,6.62,1.7,2.74],SNOW);}
+    // A small brick flue with courses and a real opening, never a cuboid
+    // that dominates the shed roof. Leave the flue open in snow.
+    b([9.45,10.12,5.02,6.47,1.91,2.65],tint(wall,0.76));
+    for y in [5.12,5.37,5.62,5.87,6.12,6.37] {
+        b([9.43,10.14,y,y+0.025,1.89,2.67],frame_color);
+    }
+    b([9.38,10.19,6.43,6.58,1.82,2.74],frame_color);
+    b([9.50,10.07,6.58,6.60,1.94,2.62],[0.026,0.023,0.021,1.]);
+    if winter {
+        for (l,r,a,d) in [(9.38,9.50,1.82,2.74),(10.07,10.19,1.82,2.74),(9.50,10.07,1.82,1.94),(9.50,10.07,2.62,2.74)]{
+            b([l,r,6.58,6.65,a,d],SNOW);
+        }
+    }
     drop(b);
     let v=|x:f32,y:f32,z:f32|Vec3::new(w+x*u,base+y*u,n+z*u);
-    for (a,bz) in [(0.65,4.1),(7.58,4.1)] {
-        let mut roof_face=|mut pts:[Vec3;4],c| { if a>bz {pts.reverse();} paint(&mut mesh.solid,pts,c); };
-        roof_face([v(0.20,4.2,a),v(0.20,6.18,bz),v(11.8,6.18,bz),v(11.8,4.2,a)],roof);
-        for k in 0..8 {let x=0.3+k as f32*1.43;roof_face([v(x,4.23,a),v(x,6.21,bz),v(x+0.055,6.21,bz),v(x+0.055,4.23,a)],tint(roof,0.70));}
-        if winter {let edge=a+(bz-a)*0.13;roof_face([v(0.30,4.48,edge),v(0.30,6.29,bz),v(11.7,6.29,bz),v(11.7,4.48,edge)],SNOW);}
+    // Close both end gables. Natural timber remains behind the clay eaves;
+    // the old roof had only two slope panels and no physical end wall.
+    for (x,west_end) in [(0.58,true),(11.42,false)] {
+        let mut end=[v(x,4.12,0.89),v(x,6.12,4.10),v(x,4.12,7.33),v(x,4.12,4.10)];
+        if west_end {end.reverse();}
+        paint(&mut mesh.solid,end,tint(wall,0.76));
+        let offset=if west_end{-0.035}else{0.035};
+        for y in [4.42,4.76,5.10,5.44,5.78] {
+            let span=(6.12-y)*1.58;
+            let mut q=[v(x+offset,y,4.10-span),v(x+offset,y+0.035,4.10-span+0.06),v(x+offset,y+0.035,4.10+span-0.06),v(x+offset,y,4.10+span)];
+            if west_end {q.reverse();}
+            paint(&mut mesh.solid,q,frame_color);
+        }
     }
+    for (q,c) in farm_shed_roof::faces(winter) {paint(&mut mesh.solid,q.map(|[x,y,z]|v(x,y,z)),c);}
     // South-facing central gable and circular brass insignia, as on source art.
-    paint(&mut mesh.solid,[v(6.9,4.17,7.62),v(5.1,5.98,7.62),v(3.3,4.17,7.62),v(5.1,4.17,7.62)],frame_color);
-    paint(&mut mesh.solid,[v(6.55,4.27,7.65),v(5.1,5.66,7.65),v(3.65,4.27,7.65),v(5.1,4.27,7.65)],wall);
-    ellipsoid(&mut mesh.solid,v(5.1,4.91,7.69),Vec3::new(0.57*u,0.57*u,0.11*u),gold,16);
-    ellipsoid(&mut mesh.solid,v(5.1,4.91,7.78),Vec3::new(0.35*u,0.35*u,0.075*u),frame_color,12);
+    paint(&mut mesh.solid,[v(6.9,4.17,7.62),v(5.1,6.34,7.62),v(3.3,4.17,7.62),v(5.1,4.17,7.62)],frame_color);
+    paint(&mut mesh.solid,[v(6.55,4.27,7.65),v(5.1,6.01,7.65),v(3.65,4.27,7.65),v(5.1,4.27,7.65)],wall);
+    ellipsoid(&mut mesh.solid,v(5.1,5.12,7.69),Vec3::new(0.57*u,0.57*u,0.11*u),gold,16);
+    ellipsoid(&mut mesh.solid,v(5.1,5.12,7.78),Vec3::new(0.35*u,0.35*u,0.075*u),frame_color,12);
+    for i in 0..8 {
+        let a=i as f32*TAU/8.;
+        let x=5.1+0.51*a.cos();let y=5.12+0.51*a.sin();
+        boxy(&mut mesh.solid,[w+(x-0.10)*u,w+(x+0.10)*u,base+(y-0.10)*u,base+(y+0.10)*u,n+7.71*u,n+7.86*u],gold);
+    }
 }
 
 fn append_watertower(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool],by_map:&HashMap<(&str,IVec2),usize>) {
