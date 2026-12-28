@@ -1523,6 +1523,39 @@ impl GroveRecipe {
     }
 }
 
+/// The Device Works frontage is a low spruce screen in the original city
+/// drawing, not a riverside orchard. Keep every authenticated tree footprint
+/// and ground/collision owner while restoring the building's name sightline.
+fn device_works_pine_screen(
+    map: &str,
+    coordinates: [i32; 2],
+    source: &crystal_render_api::VisualTileSource,
+    height: usize,
+    snow: bool,
+) -> Option<(crate::foliage::GroveFamily, f32)> {
+    use crate::foliage::{GroveFamily, Tree};
+    let [x, z] = coordinates;
+    if map != "MnMinneapolis" || source.tileset_id.as_ref() != "johto"
+        || source.metatile_id != 5 || source.tile_index != 0x1e || height != 4
+    {
+        return None;
+    }
+    let scale = if (4..12).contains(&x) && (104..108).contains(&z) {
+        0.50
+    } else if ((0..4).contains(&x) && (96..108).contains(&z))
+        || ((4..16).contains(&x) && (108..112).contains(&z))
+    {
+        0.61
+    } else {
+        return None;
+    };
+    let tree = if snow { Tree::SnowSpruce } else if x.rem_euclid(4) == 0 {
+        Tree::AtlasSpruce
+    } else {
+        Tree::AtlasCedar
+    };
+    Some((GroveFamily::Minnesota { tree, kanto: false }, scale))
+}
 pub(super) fn claim_grove(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
@@ -1597,12 +1630,14 @@ pub(super) fn claim_grove(
         ],
         family.label(),
     );
+    let screening = device_works_pine_screen(map, coordinates, source, placement.height,
+        crate::minnesota::snow_at(mesh.snow_ground, map, coordinates.map(|v| v as f32 + 1.)) >= 0.5);
     Some(GroveRecipe {
-        family: family.regional_ground(map, coordinates, mesh.snow_ground),
+        family: screening.map(|v| v.0).unwrap_or_else(|| family.regional_ground(map, coordinates, mesh.snow_ground)),
         bounds: [west, west + width, south - depth, south],
         base_height: placement.base_height,
         tile_height: geometry.tile_height
-            * if small_forest || complete_mixed_tree(cells, geometry, placement) {
+            * if let Some((_, scale)) = screening { scale } else if small_forest || complete_mixed_tree(cells, geometry, placement) {
                 if crate::minnesota::outdoors(map) {
                     0.74
                 } else {
@@ -11574,4 +11609,26 @@ fn shiner_mixed_forest_floor_finishes_only_proved_cross_atlas_backing() {
     assert_eq!(surface_material("MnR15C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[Some("northstar/mixed-forest-stand"),None]),Some(GroundMaterial::Lawn));
     assert_eq!(surface_material("MnR15C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[None,None]),None);
     assert_eq!(surface_material("MnR14C00R00",&p,[0.,1.,0.],sample,&cells,&grid,&[Some("northstar/mixed-forest-stand"),None]),None);
+}
+
+#[cfg(test)]
+mod medtech_screen_tests {
+    use super::*;
+    #[test]
+    fn preserve_only_native_screen_by_device_works_and_season() {
+        use crate::foliage::{GroveFamily, Tree};
+        let mut source = crystal_render_api::VisualTileSource {
+            tileset_id: "johto".into(), metatile_id: 5,
+            subtile_column: 0, subtile_row: 0, tile_index: 0x1e,
+        };
+        assert_eq!(device_works_pine_screen("MnMinneapolis", [4, 104], &source, 4, false),
+            Some((GroveFamily::Minnesota { tree: Tree::AtlasSpruce, kanto: false }, 0.50)));
+        assert_eq!(device_works_pine_screen("MnMinneapolis", [6, 104], &source, 4, true),
+            Some((GroveFamily::Minnesota { tree: Tree::SnowSpruce, kanto: false }, 0.50)));
+        assert_eq!(device_works_pine_screen("MnMinneapolis", [14, 108], &source, 4, false).unwrap().1, 0.61);
+        assert!(device_works_pine_screen("MnMinneapolis", [48, 104], &source, 4, false).is_none());
+        assert!(device_works_pine_screen("MnDuluth", [4, 104], &source, 4, false).is_none());
+        source.metatile_id = 7;
+        assert!(device_works_pine_screen("MnMinneapolis", [4, 104], &source, 4, false).is_none());
+    }
 }

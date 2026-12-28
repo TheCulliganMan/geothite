@@ -45,6 +45,7 @@ pub(super) fn append_landmarks(
     cedar_plaza::append(mesh, frame, cells, g, claimed);
 }
 mod prairie_lab;
+mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
 pub(in crate::mesh) mod south_districts;
@@ -1315,6 +1316,12 @@ fn build(
         return;
     }
     if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
+        return;
+    }
+    if owner == "MnMinneapolis" && door == [25, 55] && site.style == Timber
+        && site.width == 16 && site.height == 8
+    {
+        city_greenhouse::append(mesh, grid, site, paintings);
         return;
     }
     if site.prairie_lab(owner, door) {
