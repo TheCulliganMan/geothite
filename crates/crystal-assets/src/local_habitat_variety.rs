@@ -13,6 +13,9 @@ use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
+#[path = "northstar_headbutt_variety.rs"]
+mod northstar_headbutt_variety;
+
 #[derive(Deserialize)]
 struct Plan {
     schema: u8,
@@ -171,9 +174,10 @@ impl GameDataSet {
                 fish += 1;
             }
         }
-        if changed > 0 || fish > 0 {
+        let trees = northstar_headbutt_variety::refine(self)?;
+        if changed > 0 || fish > 0 || trees > 0 {
             eprintln!(
-                "Northstar local habitat variety: {changed} timed walking/swimming slots, {fish} nighttime rod alternatives"
+                "Northstar local habitat variety: {changed} timed walking/swimming slots, {fish} nighttime rod alternatives, {trees} reviewed tree tables"
             );
         }
         Ok(())
