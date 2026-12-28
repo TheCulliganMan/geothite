@@ -23,6 +23,7 @@ mod fronts;
 mod homes;
 mod marais;
 mod north_bays;
+mod regional_returns;
 mod north_districts;
 pub(super) fn reserve_landmarks(
     frame: &VisualWorldFrame,
@@ -1127,6 +1128,9 @@ impl Structure<'_> {
             }
             // Houses and storefronts carry the glazing around their corners.
             if matches!(site.style, Timber | Clinic | Market) {
+                continue;
+            }
+            if regional_returns::append(self, site, wall, back, x, outward, first) {
                 continue;
             }
             // Framed glass bays on the side returns and a raised sill for
