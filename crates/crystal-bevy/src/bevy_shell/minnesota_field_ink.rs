@@ -37,6 +37,7 @@ mod wildlife;
 mod winter;
 mod winter_streets;
 mod snow_meadow;
+mod snow_trail;
 mod world_art_south;
 mod northern_floor;
 mod regional_trails;
@@ -754,7 +755,7 @@ impl Sheet<'_> {
         // a different fill (e.g. animated water, cave or grass underlay).
         if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile,..}))
             && let Some(streets)=&self.snow_paving
-            && streets.draw_meadow(position,block,glyph,frame)
+            && (streets.draw_meadow(position,block,glyph,frame) || streets.draw_trail(position,block,glyph,frame))
         {return Some(Paint{slot,fill:Fill::Tile});}
         painted
     }
