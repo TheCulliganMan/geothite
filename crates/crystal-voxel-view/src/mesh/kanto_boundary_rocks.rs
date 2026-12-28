@@ -435,6 +435,21 @@ mod tests {
                 mesh.solid.positions.iter().map(|p| p[1]).fold(0., f32::max)
             };
             assert!(peak(&country) > peak(&city));
+            // Live snowfall reaches the same dry split-stone owner even
+            // though Route2's authored terrain is normally clear. Thaw
+            // restores its exact natural pigment; no source footing moves.
+            view.snow_ground = Some(true);
+            let country_snow = render(&view);
+            assert_eq!(country_snow.solid.positions, country.solid.positions);
+            assert_eq!(country_snow.solid.normals, country.solid.normals);
+            assert_eq!(country_snow.solid.indices, country.solid.indices);
+            assert_eq!(country_snow.solid.uvs, country.solid.uvs);
+            assert_eq!(country_snow.textured, country.textured);
+            assert_ne!(country_snow.solid.colors, country.solid.colors);
+            assert!(country_snow.solid.colors.iter().any(|c| c[2]>0.88 && c[1]>0.8));
+            view.snow_ground = Some(false);
+            assert_eq!(render(&view).solid, country.solid);
+            view.snow_ground = None;
             view.map_id = "MnEly".into();
             let winter = render(&view);
             assert_eq!(winter.solid.positions, city.solid.positions);

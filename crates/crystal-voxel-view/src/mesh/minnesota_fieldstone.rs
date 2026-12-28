@@ -5,7 +5,7 @@ use bevy::prelude::{IVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use crate::mesh::{SurfaceMeshData, append_quad_colors};
-use crate::minnesota::{self, SnowLine};
+use crate::minnesota;
 use crate::scenery_finish::SOURCE_STONE_UV;
 
 fn variation(seed: u32, index: u32) -> f32 {
@@ -39,7 +39,11 @@ pub(super) fn append(
     let center = Vec3::new((west + east) * 0.5, base, (north + south) * 0.5);
     let half = Vec3::new(east - west, south - north, south - north) * 0.5;
     let garden = !minnesota::route(map);
-    let snow = SnowLine::for_map(map).cover((at.as_vec2() + Vec2::ONE).to_array());
+    // Native Route2 and Rochester mineral plots receive transient snowfall
+    // even though their legacy authored climate is Clear. The exact same
+    // source stone and seeded fractured geometry must retain its winter cap
+    // until live thaw, just like the surrounding terrain.
+    let snow = minnesota::frame_snow_cover(frame, map, (at.as_vec2() + Vec2::ONE).to_array());
 
     // In the planted beds the back course rises behind lower foreground
     // slabs. Leave room for the spires in the seam of the four quadrants.
