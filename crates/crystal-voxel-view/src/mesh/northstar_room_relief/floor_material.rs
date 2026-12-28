@@ -24,7 +24,7 @@ fn material(name: &str, x: usize, z: usize) -> Option<u8> {
         // Keep the eight bus/rail blocks, grilles, shutters, stairs and
         // original control faces native; no repaint of a gameplay sign.
         return plans().iter().find(|p|p.map==name)?.cell(x,z)
-            .filter(|&(b,r)|b==0x48 && r==b'.').map(|_|17);
+            .filter(|&(b,r)|b==0x48 && r==b'.').map(|_|26);
     }
     let c = *floors().get(name)?.get(z)?.as_bytes().get(x)?;
     (b'a'..=b'q').contains(&c).then(|| c - b'a').or_else(|| (b's'..=b'x').contains(&c).then(|| c - b'a'))
@@ -263,16 +263,53 @@ mod tests {
         let mut count=0;
         for z in 0..p.height {for x in 0..p.width{
             let (block,role)=p.cell(x,z).unwrap();
-            let want=(block==0x48 && role==b'.').then_some(17);
+            let want=(block==0x48 && role==b'.').then_some(26);
             assert_eq!(material(&p.map,x,z),want);
             if want.is_some(){count+=1;}
         }}
         assert!(count>150);
-        assert_eq!(material(&p.map,11,12),Some(17),"actual player guard approach");
-        assert_eq!(material(&p.map,12,12),Some(17),"actual guard approach");
-        assert_eq!(material(&p.map,9,12),Some(17),"actual witnessed battle target");
+        assert_eq!(material(&p.map,11,12),Some(26),"actual player guard approach");
+        assert_eq!(material(&p.map,12,12),Some(26),"actual guard approach");
+        assert_eq!(material(&p.map,9,12),Some(26),"actual witnessed battle target");
         assert_eq!(material(&p.map,5,18),None,"real exit untouched");
         assert_eq!(material(&p.map,23,4),None,"relay warp untouched");
+    }
+
+    #[test]
+    fn witnessed_cargo_battle_cells_keep_steel_and_lane_geometry_at_actual_padded_origin() {
+        use bevy::prelude::{IVec2,UVec2};
+        use crystal_render_api::VisualTileSource;
+        let origin=IVec2::splat(-36);
+        let glyphs=[246,245,246,245,244,243,244,243,246,245,246,245,244,243,244,243];
+        let mut frame=VisualWorldFrame{
+            map_id:"MnIceCargoBasement".into(),source_map_size_core_tiles:Some(UVec2::new(30,24)),
+            grid_origin:origin,grid_size:UVec2::splat(120),tile_size:bevy::prelude::Vec2::splat(32.),
+            ..Default::default()
+        };
+        for (x,z) in [(9,12),(11,12),(12,14)] {for dy in 0..2 {for dx in 0..2 {
+            let (sx,sz)=(x*2+dx,z*2+dy);
+            frame.tiles.push(VisualTile {
+                column:(sx-origin.x) as u32,row:(sz-origin.y) as u32,
+                source:VisualTileSource{tileset_id:"underground".into(),
+                    metatile_id:if z==14{0x55}else{0x48},
+                    subtile_column:(sx%4)as u8,subtile_row:(sz%4)as u8,
+                    tile_index:glyphs[(sz%4*4+sx%4)as usize]},
+                texture:Default::default(),animation_frames:None,priority:false,
+            });
+        }}}
+        let grid=GridGeometry {width:120,height:120,tile_width:32.,tile_height:32.,origin_x:0.,origin_z:0.};
+        let mut mesh=TerrainMeshData {footing_heights:vec![0.;14400],authored_cells:vec![None;14400],..Default::default()};
+        append(&mut mesh,&frame,&grid);
+        let is_cargo=|v:&[f32;2]|(84050.0..84900.0).contains(&v[0])&&(36624.0..37648.0).contains(&v[1]);
+        assert_eq!(mesh.solid.uvs.iter().filter(|v|is_cargo(v)).count(),8*4);
+        assert!(mesh.solid.positions.len()>8*4,"painted lane and physical panel details must accompany correct source");
+        assert!(mesh.solid.positions.iter().all(|p|p[1] <= 0.64 && p[1]>=0.));
+        assert!(mesh.footing_heights.iter().all(|&v|v==0.));
+        assert!(mesh.authored_cells.iter().all(Option::is_none));
+        frame.tiles[0].source.tile_index^=1;
+        let mut changed=TerrainMeshData{footing_heights:mesh.footing_heights,authored_cells:mesh.authored_cells,..Default::default()};
+        append(&mut changed,&frame,&grid);
+        assert_eq!(changed.solid.uvs.iter().filter(|v|is_cargo(v)).count(),7*4);
     }
 
     #[test]

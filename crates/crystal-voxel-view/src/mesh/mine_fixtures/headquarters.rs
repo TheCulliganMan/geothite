@@ -52,6 +52,18 @@ impl Room {
     }
 }
 
+// Full native ordinary and sealed cargo wall metatile drawings. A borrowed
+// glyph or a changed phase may retain the legacy model, but cannot acquire
+// the new detailed Cargo Basement-only physical panel.
+fn cargo_crate_recipe(id:u16,glyph:impl Fn(usize)->u16)->bool {
+    let art=match id {
+        0x0b=>[67,68,67,68,83,84,83,84,67,68,67,68,83,84,83,84],
+        0x57=>[181,138,138,181,137,136,136,137,137,139,139,137,181,138,138,181],
+        _=>return false
+    };
+    art.into_iter().enumerate().all(|(i,v)|glyph(i)==v)
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -116,7 +128,12 @@ pub(super) fn append(
             scale,
         };
         match (sheet, id) {
-            ("underground", 0x0b | 0x57) => holding::crate_stack(&mut m, id == 0x57),
+            ("underground", 0x0b | 0x57) => {
+                let rich=matches!(room,Cargo) && cargo_crate_recipe(id,|i| {
+                    cells[(z+i/4)*grid.width+x+i%4].source.tile_index
+                });
+                holding::crate_stack(&mut m,id==0x57,rich);
+            }
             ("underground", 0x55)
                 if pos == room.workstation()
                     && block(cells, grid, sheet, x + 4, z) == Some(0x56) =>
@@ -232,5 +249,23 @@ fn pad(m: &mut Machine<'_>, letter: usize) {
                 m.plate([x, 0.78, z], [2.5, 0.24, 2.], [0.9, 1., 1.]);
             }
         }
+    }
+}
+
+
+#[cfg(test)]
+mod cargo_tests {
+    use super::*;
+    #[test]
+    fn cargo_relief_requires_every_native_crate_glyph() {
+        let a=[67,68,67,68,83,84,83,84,67,68,67,68,83,84,83,84];
+        let b=[181,138,138,181,137,136,136,137,137,139,139,137,181,138,138,181];
+        assert!(cargo_crate_recipe(0x0b,|i|a[i]));
+        assert!(cargo_crate_recipe(0x57,|i|b[i]));
+        for phase in 0..16 {
+            assert!(!cargo_crate_recipe(0x0b,|i|if i==phase{a[i]^1}else{a[i]}));
+            assert!(!cargo_crate_recipe(0x57,|i|if i==phase{b[i]^1}else{b[i]}));
+        }
+        assert!(!cargo_crate_recipe(0x48,|i|a[i]));
     }
 }
