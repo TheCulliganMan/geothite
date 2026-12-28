@@ -2381,6 +2381,42 @@ fn prairie_geology_native_ancient_shores_and_field_furrows_in_four_climates() ->
     Ok(())
 }
 
+/// Native Shield rock faces acquire authentic uninterrupted interior
+/// weathering on dry WALL, without touching water or the original outlines.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn boundary_shield_native_dry_rock_face_weathering_in_four_climates()->Result<()>{
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    for name in ["MnBoundarySafariC00R00","MnBoundarySafariC01R00","MnBoundarySafariC00R01","MnBoundarySafariC01R01"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native Shield cliff layout")?;
+        let mut patches=Vec::new();
+        for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];for j in 0..16{
+            if r[j/8*2+(j%4)/2]=="WALL"&&matches!(g[j],0x2b..=0x2d|0x3b..=0x3d|0x4b..=0x4d){patches.push((g[j],(i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}
+        }}
+        ensure!(patches.len()>100,"native Shield dry rock source missing");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let(mut total,mut hits)=(0usize,0usize);
+            for &(g,x,y)in &patches{
+                let time=if hour==12{"day"}else{"nite"};
+                let(old,ink,palette)=minnesota_field_ink::boundary_rock_face_proof(name,g,x,y,time).context("native Shield weathering source")?;
+                for(j,(&a,&b))in ink.iter().zip(&old).enumerate(){
+                    assert_eq!(a==0,b==0);assert_eq!(a==3,b==3);
+                    if a!=b{total+=1;hits+=usize::from(palette[usize::from(a-1)].as_slice()==&pixels.get_pixel((x*8+j as i32%8)as u32,(y*8+j as i32/8)as u32).0[..3]);}
+                }
+            }
+            eprintln!("{name} {period}: actual shield weathering {hits}/{total}");
+            if frozen{ensure!(hits<total/2,"clear dry Shield weathering leaked into winter");}else{ensure!(total>100&&hits>total/2,"native Shield weathering absent");}
+            if let Some(dir)=env::var_os("NORTHSTAR_BOUNDARY_SHIELD_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Native approach paint is confined to dry floor; the real bridge's own
 /// surface remains independently rendered and the source collision unchanged.
 #[test]

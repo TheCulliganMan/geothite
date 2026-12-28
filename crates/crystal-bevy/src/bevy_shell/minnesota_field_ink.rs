@@ -41,6 +41,7 @@ mod regional_canopies;
 mod regional_grass;
 mod regional_crop;
 mod regional_gravel;
+mod boundary_rock_faces;
 mod bridge_approaches;
 mod stair_landings;
 mod regional_flowers;
@@ -53,6 +54,8 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
 mod dynamic_ice;
 #[cfg(test)]
 pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];3]>{regional_flowers::proof(map,env,x,y,time)}
+#[cfg(test)]
+pub(super) fn boundary_rock_face_proof(map:&str,g:u8,x:i32,y:i32,time:&str)->Option<([u8;64],[u8;64],[[u8;3];2])>{boundary_rock_faces::proof(map,g,x,y,time)}
 #[cfg(test)]
 pub(super) fn regional_gravel_native_proof(map:&str,env:&str,x:i32,y:i32)->[u8;64]{regional_gravel::proof(map,env,x,y)}
 #[cfg(test)]
@@ -380,6 +383,7 @@ pub(super) struct Sheet<'a> {
     regional_grass: Option<regional_grass::Art<'a>>,
     regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
+    boundary_rock_faces: Option<boundary_rock_faces::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
@@ -412,6 +416,7 @@ impl<'a> Sheet<'a> {
             regional_grass: None,
             regional_crop: None,
             regional_gravel: None,
+            boundary_rock_faces: None,
             bridge_approaches: None,
             regional_flowers: None,
             st_paul: None,
@@ -499,6 +504,7 @@ pub(super) fn sheet<'a>(
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_crop = regional_crop::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
+    classic.boundary_rock_faces = boundary_rock_faces::Art::new(source,layout,tiles,ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
     classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
@@ -890,6 +896,10 @@ impl Sheet<'_> {
         if !animated && !stair && !southern
             && self.regional_gravel.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         { terrain=Some(Paint {slot,fill:Fill::Tile}); }
+        if !animated && !stair && !southern
+            && self.boundary_rock_faces.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){
+            terrain=Some(Paint{slot,fill:Fill::Tile});
+        }
         if !stair && !southern && let Some(art)=&self.regional_flowers {
             if art.private() {
                 if !animated && art.draw(position,block,glyph,frame) {
