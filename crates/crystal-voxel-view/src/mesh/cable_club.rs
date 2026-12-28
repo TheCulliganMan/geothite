@@ -354,14 +354,12 @@ pub(super) fn append_regional(
         // Sparse source ownership suppresses only verified native floor art.
         for i in p.indices(g.width) {
             let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
-            modeled_interiors::cable_club_floor_cell(
-                &mut mesh.solid,
-                [w, e, n, s],
-                [
-                    p.grid_origin[0] + (i % g.width) as i32,
-                    p.grid_origin[1] + (i / g.width) as i32,
-                ],
-            );
+            let world=[p.grid_origin[0]+(i%g.width)as i32,p.grid_origin[1]+(i/g.width)as i32];
+            if regional_refit {
+                regional_design::floor_cell(&mut mesh.solid, [w,e,n,s], world);
+            } else {
+                modeled_interiors::cable_club_floor_cell(&mut mesh.solid,[w,e,n,s],world);
+            }
             claimed[i] = true;
         }
         return true;

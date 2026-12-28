@@ -12,10 +12,12 @@ fn accent(style: &str) -> Paint {
         _ => [0.10, 0.47, 0.44],
     }
 }
-const CASE: Paint = [0.19, 0.28, 0.37];
-const STEEL: Paint = [0.49, 0.65, 0.71];
+const CASE: Paint = [0.125, 0.245, 0.43];
+const RED: Paint = [0.66, 0.17, 0.18];
+const BRASS: Paint = [0.74, 0.49, 0.22];
+const STEEL: Paint = [0.38, 0.53, 0.64];
 const DARK: Paint = [0.07, 0.12, 0.19];
-const CREAM: Paint = [0.81, 0.81, 0.68];
+const CREAM: Paint = [0.91, 0.82, 0.62];
 const SCREEN: Paint = [0.21, 0.75, 0.69];
 
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
@@ -209,15 +211,100 @@ fn cabinet(k: &mut Kit<'_>, p: &[&Plot], h: f32) {
         );
     }
 }
-fn table(k: &mut Kit<'_>) {
-    // Thick enamel top with real inset metal pedestal pair and foot rail.
-    k.block([0.65, 15.35, 5.2, 5.75, 1.05, 14.95], DARK);
-    k.block([0.95, 15.05, 5.75, 6.45, 1.35, 14.65], CREAM);
-    for x in [3.15, 12.85] {
-        k.block([x - 0.55, x + 0.55, 0.75, 5.2, 6.0, 10.0], STEEL);
-        k.block([x - 1.8, x + 1.8, 0.12, 0.75, 3.5, 12.5], CASE);
+fn books(k: &mut Kit<'_>, x: f32, z: f32, base: f32, span: f32) {
+    for (i, color) in [CASE, RED, CREAM, [0.14,0.40,0.31], BRASS].into_iter().enumerate() {
+        let w=span/5.;
+        let left=x+i as f32*w;
+        let h=2.1+(i%3) as f32*0.52;
+        k.block([left,left+w-0.10,base,base+h,z,z+2.05],color);
+        k.block([left+0.12,left+w-0.22,base+0.35,base+0.51,z+2.05,z+2.13],CREAM);
     }
-    k.block([3.0, 13.0, 1.7, 2.15, 7.65, 8.35], DARK);
+}
+fn planter(k: &mut Kit<'_>, x: f32, z: f32, base: f32, bloom: bool) {
+    let pot=if bloom {[0.53,0.21,0.12]}else{[0.79,0.70,0.48]};
+    k.block([x-1.35,x+1.35,base,base+1.4,z-1.2,z+1.2],pot);
+    k.block([x-1.5,x+1.5,base+1.4,base+1.65,z-1.35,z+1.35],CREAM);
+    for (dx,dz,h) in [(-0.85,-0.3,2.8),(0.1,0.3,3.6),(0.84,-0.15,2.55)] {
+        let y=base+h;
+        k.block([x+dx-0.16,x+dx+0.16,base+1.5,y,z+dz-0.15,z+dz+0.15],[0.16,0.32,0.16]);
+        k.block([x+dx-0.72,x+dx+0.72,y-0.5,y,z+dz-0.38,z+dz+0.38],[0.23,0.56,0.26]);
+        k.block([x+dx-0.37,x+dx+0.37,y,y+0.48,z+dz-0.31,z+dz+0.31],
+            if bloom { [0.91,0.34,0.36] } else { [0.38,0.67,0.29] });
+    }
+}
+fn reader(k: &mut Kit<'_>, x: f32, z: f32, base: f32, span: f32) {
+    k.block([x,x+span,base,base+0.45,z,z+2.1],DARK);
+    k.block([x+0.18,x+span-0.18,base+0.45,base+0.63,z+0.18,z+1.93],CREAM);
+    k.block([x+0.40,x+span-0.40,base+0.63,base+0.76,z+0.31,z+1.08],SCREEN);
+    for i in 0..3 {
+        let a=x+span*(0.18+i as f32*0.23);
+        k.block([a,a+span*0.15,base+0.63,base+0.80,z+1.32,z+1.72],CASE);
+    }
+}
+fn service_counter(k: &mut Kit<'_>, tall: bool) {
+    let h=if tall {10.2} else {6.5};
+    k.block([0.4,15.6,0.05,1.1,0.8,15.2],DARK);
+    k.block([0.55,15.45,1.1,h-0.8,1.0,14.95],RED);
+    k.block([0.42,15.58,h-0.82,h,0.65,15.35],CREAM);
+    // Ivory front panels and brass reveal, directly reflecting the
+    // source red/cream counter rather than a generic clinical cabinet.
+    for i in 0..3 {
+        let a=0.8+i as f32*5.1;
+        k.block([a,a+4.25,1.9,h-1.2,14.95,15.12],DARK);
+        k.block([a+0.16,a+4.09,2.15,h-1.45,15.12,15.27],CREAM);
+        k.block([a+0.43,a+3.82,h-2.1,h-1.77,15.28,15.44],BRASS);
+    }
+    if tall {
+        books(k,0.85,1.1,h,4.0);
+        k.block([5.25,8.15,h,h+3.45,0.9,3.5],RED);
+        k.block([5.55,7.85,h+0.65,h+2.95,3.51,3.68],DARK);
+        k.block([5.80,7.60,h+1.0,h+2.60,3.70,3.84],SCREEN);
+        reader(k,5.1,4.15,h,3.2);
+        planter(k,10.25,2.1,h,false);
+        k.block([13.1,14.7,h,h+0.35,1.35,2.95],BRASS);
+        k.block([13.67,14.13,h+0.35,h+3.15,2.0,2.36],DARK);
+        k.block([12.72,15.1,h+2.85,h+3.6,1.05,3.35],BRASS);
+        k.block([13.05,14.77,h+3.6,h+3.9,1.38,3.02],CREAM);
+    } else { reader(k,5.4,5.8,h,5.2); }
+}
+fn ticket_console(k: &mut Kit<'_>) {
+    // The source gold service kiosk in the teal lounge is upright and
+    // practical; it must not become another featureless white table.
+    k.block([1.1,14.9,0.1,1.4,1.4,14.7],DARK);
+    k.block([1.35,14.65,1.4,10.1,1.65,14.4],[0.64,0.34,0.09]);
+    k.block([1.1,14.9,10.1,11.2,1.4,14.65],BRASS);
+    k.block([2.2,13.8,2.3,9.65,14.42,14.65],BRASS);
+    k.block([3.1,12.9,5.6,8.75,14.66,14.88],DARK);
+    k.block([3.6,12.4,6.1,8.25,14.90,15.04],CREAM);
+    k.block([4.1,11.9,6.6,7.75,15.05,15.18],[0.44,0.22,0.065]);
+    k.block([4.15,10.7,3.4,3.82,14.67,15.04],DARK);
+    k.block([11.6,12.8,3.1,4.1,14.65,15.15],RED);
+}
+fn visitor_seats(k: &mut Kit<'_>) {
+    for x in [1.0,8.3] {
+        k.block([x,x+6.6,0.1,0.6,2.0,13.9],DARK);
+        k.block([x+0.4,x+6.2,0.6,2.7,2.45,13.45],CASE);
+        k.block([x+0.1,x+6.5,2.7,4.1,2.0,13.7],RED);
+        k.block([x+0.1,x+6.5,2.5,7.35,2.0,3.7],CREAM);
+        k.block([x+0.28,x+6.32,6.85,7.55,1.8,3.95],RED);
+    }
+}
+fn lobby_furnishing(k: &mut Kit<'_>, p: &[&Plot], [x,z,_,_]: [usize;4]) {
+    match (x,z) {
+        (2,12) => {
+            cabinet(k,p,5.5);
+            planter(k,3.6,5.2,5.5,true);
+            planter(k,8.0,6.6,5.5,true);
+            planter(k,12.3,5.2,5.5,true);
+        }
+        (8,12) | (22,10) => {
+            cabinet(k,p,6.7);
+            books(k,1.3,5.2,6.7,12.9);
+        }
+        (16,10) => service_counter(k,false),
+        (20,12) => visitor_seats(k),
+        _ => cabinet(k,p,6.7),
+    }
 }
 fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
     signature::link_console(k, mode);
@@ -264,10 +351,12 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         match role {
             b'a' => rear(&mut k, &pp),
             b'b' => sofa(&mut k),
+            b'c' if p.style == "link-lobby" => service_counter(&mut k,true),
             b'c' => cabinet(&mut k, &pp, 11.),
-            b'd' => table(&mut k),
+            b'd' => ticket_console(&mut k),
             b'g' if region == [18, 2, 4, 1] => signature::service(&mut k, true),
             b'g' => cabinet(&mut k, &pp, 8.4),
+            b'h' if p.style == "link-lobby" => lobby_furnishing(&mut k,&pp,region),
             b'h' => cabinet(&mut k, &pp, 6.7),
             b'i' => console(&mut k, &pp, &p.style),
             b'j' => cabinet(&mut k, &pp, 8.8),
@@ -287,5 +376,38 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 .cutaway_ranges
                 .push(first_t..k.mesh.textured.positions.len());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lobby_fittings_are_distinct_volumes_inside_original_blocked_groups() {
+        let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let variants=[(18,8,b'c'),(4,12,b'd'),(2,12,b'h'),(8,12,b'h'),(22,10,b'h'),(16,10,b'h'),(20,12,b'h')];
+        let mut counts=Vec::new();
+        for (x,z,role) in variants {
+            assert_eq!(plans()[plan].role(x,z),role);
+            let mut mesh=TerrainMeshData::default();
+            let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role,plan},
+                p:finish("link-lobby"),origin:[0.,0.],scale:[1.,1.,1.]};
+            match role {
+                b'c'=>service_counter(&mut k,true),
+                b'd'=>ticket_console(&mut k),
+                _=>lobby_furnishing(&mut k,&[],[x,z,2,1]),
+            }
+            let surface=&mesh.solid;
+            assert!(!surface.indices.is_empty());
+            assert!(surface.positions.iter().all(|p| p.iter().all(|v|v.is_finite())
+                && (0.0..=16.).contains(&p[0]) && (0.0..=16.).contains(&p[2]) && p[1]>=0.));
+            assert!(mesh.footing_heights.is_empty() && mesh.authored_cells.is_empty());
+            counts.push(surface.positions.len());
+        }
+        assert_ne!(counts[0],counts[1]);
+        assert_ne!(counts[2],counts[3]);
+        assert_eq!(counts[3],counts[4]); // matched book stacks in the two lounges
+        assert_ne!(counts[5],counts[6]);
     }
 }
