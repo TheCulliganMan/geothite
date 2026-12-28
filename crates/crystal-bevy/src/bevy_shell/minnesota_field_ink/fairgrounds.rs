@@ -430,6 +430,23 @@ fn word_pixel(label: &str, x: i32, y: i32, scale: i32) -> bool {
     glyph_x % 6 < 5 && glyph(letter)[(y / scale) as usize] & (16 >> (glyph_x % 6)) != 0
 }
 
+// The source Waymarks are flat direction paint embedded in the real
+// pedestrian aisle, never vertical sheltered signs. Snow banks the
+// authentic 2px outside course. The traveled label field is kept visible
+// through thin, subdued cold pavement rather than burying the arrow/text.
+fn waymark_palette(m:Mark,snow:bool,light:Light)->Palette {
+    let mut colors=m.colors;
+    if snow {
+        colors[0]=[239,247,248]; // high contrast readable letters and arrow
+        let blend=|old:[u8;3],cold:[u8;3],n:u16,d:u16|std::array::from_fn(|i|
+            ((u16::from(old[i])*(d-n)+u16::from(cold[i])*n+d/2)/d) as u8);
+        colors[1]=blend(colors[1],[194,218,229],2,3);
+        colors[2]=[211,229,239]; // the exact exposed outer snow course
+        colors[3]=blend(colors[3],[128,150,167],1,4);
+    }
+    light.illuminate(colors)
+}
+
 fn direction_pixel(m: Mark, px: i32, py: i32) -> u8 {
     let w = m.w * 16;
     let h = m.h * 16;
@@ -611,7 +628,7 @@ impl<'a> Grounds<'a> {
         if self.field.cell(x, y) == Some("FLOOR") {
             if let Some(mark) = waymark(x, y) {
                 tile.priority_from_row = None;
-                tile.palette = self.light.illuminate(mark.colors);
+                tile.palette = waymark_palette(mark,self.snow,self.light);
                 tile.indices = std::array::from_fn(|i| {
                     direction_pixel(
                         mark,
@@ -754,6 +771,27 @@ mod district_tests {
             let left=if fish{35}else{23};for y in 2..=5 {for x in left..left+8 {assert_eq!(mosaic(x,y),Some((left,2,fish)));}}
             assert!(mosaic(left,1).is_none());assert!(mosaic(left+8,2).is_none());
         }}
+    }
+    #[test]
+    fn native_floor_waymark_snow_retains_every_readable_arrow_and_clipped_border() {
+        use crystal_render_api::fair_surface::WAYMARKS;
+        let mut cells=0;
+        for mark in WAYMARKS {
+            cells+=mark.w*mark.h;
+            for light in [Light::Day,Light::Night] {
+                assert_eq!(waymark_palette(mark,false,light),light.illuminate(mark.colors));
+                let p=waymark_palette(mark,true,light);
+                assert_eq!(p[2],light.illuminate([[211,229,239];4])[0]);
+                let luminance=|c:[u8;3]|u16::from(c[0])*3+u16::from(c[1])*6+u16::from(c[2]);
+                assert!(luminance(p[0])>luminance(p[3])+600,"{} remains readable under clock light",mark.label);
+                let mut counts=[0;4];
+                for y in 0..mark.h*16 {for x in 0..mark.w*16 {let k=direction_pixel(mark,x,y);counts[k as usize]+=1;
+                    if x<2||y<2||x>=mark.w*16-2||y>=mark.h*16-2 {assert_eq!(k,2);}
+                }}
+                assert!(counts[0]>350&&counts[3]>500&&counts[2]>300,"{} {counts:?}",mark.label);
+            }
+        }
+        assert_eq!(cells,80);
     }
     #[test]
     fn all_21_native_counter_roofs_have_snow_but_no_label_or_service_change() {
