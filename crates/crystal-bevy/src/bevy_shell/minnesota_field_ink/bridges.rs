@@ -25,6 +25,19 @@ enum Style {
     Valley,
 }
 
+// Exact known metatile courses at the original authored crossing
+// addresses. Preserve the separately validated collision quadrants.
+fn native_block(style:Style,u:i32,v:i32)->u16 {
+    match style {
+        Style::Narrows if v==0=>0xab+(u/2) as u16,
+        Style::Narrows if v==5=>[0xaf,0xb0,0xb0,0xb1][(u/2) as usize],
+        Style::Narrows=>0x86,
+        Style::StoneArch=>0x9a+(v/2) as u16,
+        Style::Iron=>0x80+(u/2) as u16,
+        Style::Cedar=>0x91+v as u16,
+        Style::Valley=>0x83+(u/2) as u16,
+    }
+}
 struct Span {
     style: Style,
     at: Point,
@@ -61,7 +74,8 @@ impl Crossings {
                         _ if v == 0 || v == h - 1 => "BRIDGE_NS_RAIL",
                         _ => "BRIDGE_NS_DECK",
                     };
-                    if field.cell(x + u, y + v) != Some(role) {
+                    if field.cell(x + u, y + v) != Some(role)
+                        || field.block(x+u,y+v)!=Some(native_block(style,u,v)) {
                         return;
                     }
                 }
@@ -110,10 +124,10 @@ impl Crossings {
         for span in &self.spans {
             let mut p = Brush { window: self.window, origin: span.at, data, overhead: false };
             match span.style {
-                Style::Narrows => p.gallery(),
-                Style::StoneArch => p.limestone(),
-                Style::Iron => p.iron(),
-                Style::Cedar => p.cedar(),
+                Style::Narrows => p.gallery(self.snow),
+                Style::StoneArch => p.limestone(self.snow),
+                Style::Iron => p.iron(self.snow),
+                Style::Cedar => p.cedar(self.snow),
                 Style::Valley => p.valley(self.snow),
             }
         }
@@ -169,7 +183,7 @@ impl Brush<'_> {
         }
     }
 
-    fn gallery(&mut self) {
+    fn gallery(&mut self,snow:bool) {
         // Timber floor in reflected red light with sunlit open ends.
         for u in 0..128 {
             for v in 16..80 {
@@ -184,6 +198,13 @@ impl Brush<'_> {
                     (1, _, false) => 0xcf8552,
                     _ => OAK,
                 };
+                // The enclosed red gallery is sheltered. Only its two
+                // windblown open thresholds have a shallow packed apron.
+                let edge=u.min(127-u);
+                let drift=4+(v*7+v/5).rem_euclid(7);
+                let ink=if snow && edge<drift {match (u%8,edge==drift-1){
+                    (0,_)=>0x93a9b6,(_,true)=>0xc6dce5,_=>0xe5f2f7
+                }}else{ink};
                 self.dot(u, v, ink);
             }
         }
@@ -259,8 +280,8 @@ impl Brush<'_> {
             self.rect(u + 1, 80, 3, 11, PAINT);
             self.rect(u + 1, 80, 1, 11, RED);
         }
-        self.bands(0, 77, 128, &[LINE, MILK, OAK, DARK]);
-        self.bands(0, 90, 128, &[DARK, HONEY, OAK, DARK, LINE, 0x1e4552]);
+        self.bands(0, 77, 128, if snow { &[LINE,0xe9f6fb,0xa8c4d0,DARK] } else { &[LINE,MILK,OAK,DARK] });
+        self.bands(0, 90, 128, if snow { &[DARK,0xdcebf1,0x91aab8,DARK,LINE,0x1e4552] } else { &[DARK,HONEY,OAK,DARK,LINE,0x1e4552] });
         for u in [1, 32, 63, 94, 124] {
             self.rect(u, 79, 4, 14, LINE);
             self.rect(u + 1, 80, 2, 12, HONEY);
@@ -286,7 +307,7 @@ impl Brush<'_> {
         }
     }
 
-    fn limestone(&mut self) {
+    fn limestone(&mut self,snow:bool) {
         // Twin Cities stone parapets with keystones and recessed arches.
         for y in [0, 80] {
             self.rect(0, y, 64, 16, LINE);
@@ -300,11 +321,12 @@ impl Brush<'_> {
                     self.rect(x, y + 10 + curve, 1, 6 - curve, 0x286584);
                 }
             }
-            self.bands(0, y, 64, &[LINE, MILK, 0xd9995b, DARK]);
+            self.bands(0,y,64,if snow{&[LINE,0xeaf4f9,0xaec8d5,DARK]}else{&[LINE,MILK,0xd9995b,DARK]});
             for x in [2, 30, 58] {
                 self.rect(x, y, 4, 15, DARK);
                 self.rect(x + 1, y, 2, 13, HONEY);
-                self.dot(x + 1, y + 3, MILK);
+                self.dot(x + 1, y + 3, if snow {0xeaf5fa}else{MILK});
+                if snow {self.bands(x,y,4,&[LINE,0xeaf5fa,0xb8d0dc]);}
             }
         }
         // The river surface stays animated below the deck. Carry the brick
@@ -314,25 +336,29 @@ impl Brush<'_> {
                 let ink = match v {
                     32..=63 => {
                         let color = super::minneapolis::brick(u + self.origin[0], v + self.origin[1]);
-                        [0xfed59c, 0xdd9267, 0xcb7d5c, 0xa35d4e][usize::from(color)]
+                        // Snowy masonry seams remain visible; no yellow
+                        // summer lane pasted across the snow-covered city.
+                        if snow {[0xe3eef3,0xd2e1e8,0xb8ccd8,0x8da6b7][usize::from(color)]}
+                        else {[0xfed59c, 0xdd9267, 0xcb7d5c, 0xa35d4e][usize::from(color)]}
                     }
                     16 | 79 => DARK,
-                    17 | 78 => MILK,
-                    _ if (u + v / 8 * 8) % 16 == 0 || v % 8 == 0 => 0xb99880,
-                    _ => 0xe8ceab,
+                    17 | 78 => if snow{0xf0f7f9}else{MILK},
+                    _ if (u + v / 8 * 8) % 16 == 0 || v % 8 == 0 => if snow{0xabc2cf}else{0xb99880},
+                    _ => if snow{0xdce9ee}else{0xe8ceab},
                 };
                 self.dot(u, v, ink);
             }
         }
     }
 
-    fn iron(&mut self) {
+    fn iron(&mut self,snow:bool) {
         // Along the Saint Paul channel the rails run north/south.
         // Keep the channel on its own layer so Surf still passes below.
         for v in 0..32 {
             for u in 16..80 {
                 let shade = masonry::deck(self.origin[0] + u, self.origin[1] + v);
-                self.dot(u, v, [0x404458, 0x897266, 0xbe9f79, 0xe9d4a0][usize::from(shade)]);
+                self.dot(u,v,if snow {[0x738b9a,0xa8bdc9,0xcbdde5,0xe3eef4][usize::from(shade)]}
+                    else {[0x404458,0x897266,0xbe9f79,0xe9d4a0][usize::from(shade)]});
             }
         }
         for u in [0, 80] {
@@ -342,7 +368,7 @@ impl Brush<'_> {
                     self.rect(u + x, 0, 1, 32, RED);
                 }
                 for y in [0, 14, 28] {
-                    self.bands(u, y, 16, &[LINE, HONEY, PAINT, LINE]);
+                    self.bands(u,y,16,if snow {&[LINE,0xe1f0f6,PAINT,LINE]}else{&[LINE,HONEY,PAINT,LINE]});
                     self.dot(u + 3, y + 2, MILK);
                     self.dot(u + 12, y + 2, MILK);
                 }
@@ -360,7 +386,7 @@ impl Brush<'_> {
                 self.rect(x + 1, 0, 1, 32, 0xa7ded1);
             }
             for v in [0, 14, 28] {
-                self.bands(u, v, 16, &[LINE, 0xbbedde, 0x43897e, LINE]);
+                self.bands(u,v,16,if snow{&[LINE,0xe1f0f6,0x43897e,LINE]}else{&[LINE,0xbbedde,0x43897e,LINE]});
                 self.dot(u + 2, v + 2, MILK);
                 self.dot(u + 13, v + 2, MILK);
             }
@@ -376,18 +402,46 @@ impl Brush<'_> {
         }
     }
 
-    fn cedar(&mut self) {
+    fn cedar(&mut self,snow:bool) {
+        if snow {
+            for y in 0..32 {
+                for x in 0..32 {
+                    self.dot(x,y,if x%4==0 {0xaac2d0}else if (x+y*3)%13==0 {0xc8dce4}else{0xe1eff5});
+                }
+            }
+        }
         for x in (0..32).step_by(4) {
-            self.rect(x, 0, 1, 32, OAK);
-            self.rect(x + 1, 4, 1, 22, HONEY);
+            self.rect(x,0,1,32,if snow{0x9ab2bf}else{OAK});
+            self.rect(x+1,4,1,22,if snow{0xc5dbe5}else{HONEY});
             self.dot(x + 2, 5, DARK);
             self.dot(x + 2, 26, DARK);
         }
         for y in [0, 29] {
-            self.bands(0, y, 32, &[DARK, HONEY, OAK]);
+            self.bands(0,y,32,if snow{&[DARK,0xe8f4f9,0x9db8c7]}else{&[DARK,HONEY,OAK]});
             for x in [1, 27] {
-                self.bands(x, y, 4, &[LINE, MILK, DARK]);
+                self.bands(x,y,4,if snow{&[LINE,0xf0f8fb,DARK]}else{&[LINE,MILK,DARK]});
             }
+        }
+    }
+}
+
+
+#[cfg(test)]
+mod exact_crossing_courses {
+    use super::*;
+    #[test]
+    fn snow_overlays_share_the_original_native_rail_deck_courses() {
+        // These are the actual immutable pack's walking-grid receipts,
+        // not a generic match on all WALL/FLOOR art or neighboring water.
+        let cases=[(Style::Narrows,8,6,vec![0xab,0xac,0xad,0xae,0x86,0xaf,0xb0,0xb1]),
+            (Style::StoneArch,4,6,vec![0x9a,0x9b,0x9c]),
+            (Style::Iron,6,2,vec![0x80,0x81,0x82]),
+            (Style::Cedar,2,2,vec![0x91,0x92]),
+            (Style::Valley,6,6,vec![0x83,0x84,0x85])];
+        for (style,w,h,expected) in cases {
+            let found=(0..h).flat_map(|v|(0..w).map(move|u|native_block(style,u,v)))
+                .collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(found,expected.into_iter().collect());
         }
     }
 }

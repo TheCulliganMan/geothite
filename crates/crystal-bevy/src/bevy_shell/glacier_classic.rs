@@ -463,6 +463,29 @@ impl Window {
         }
     }
 
+    // Accumulation is confined to authored upward-facing ballast, timber
+    // and coping inks. Rail heads remain polished, iron webs and warning
+    // hardware remain readable. Exposed sleepers have irregular white tops
+    // rather than becoming an unbroken white stripe over the track gauge.
+    fn winter_track_ink(ink: Ink, base: [u8;3], time: &str, x:i32,y:i32)->[u8;3] {
+        let (powder,shadow)=match time {
+            "nite"=>([153,184,210],[93,124,157]),
+            "morn"=>([233,242,245],[162,193,210]),
+            _=>([233,246,250],[170,198,217]),
+        };
+        let h=seed(x,y);
+        let blend=|cover:[u8;3],amount:u16| std::array::from_fn(|i|
+            ((u16::from(base[i])*(100-amount)+u16::from(cover[i])*amount)/100) as u8);
+        match ink {
+            Ink::Ballast=>blend(if h%11<2{shadow}else{powder},if h%13==0{54}else{78}),
+            Ink::Gravel=>blend(shadow,72),
+            Ink::Timber if (seed(x.div_euclid(2),y.div_euclid(2))%7)<5=>blend(powder,81),
+            Ink::Timber=>blend(shadow,22),
+            Ink::Coping=>blend(powder,91),
+            _=>base,
+        }
+    }
+
     // The St. Paul marquee and ticket booths stand in front of the
     // elevated tracks. Keep the two walk lanes clear of the girder shadow.
     pub(super) fn foreground_fair_gate(&mut self) {
@@ -491,7 +514,7 @@ impl Window {
 
     /// Keep the rail heads opaque. Other steelwork repeats the base color
     /// at partial opacity, revealing an actor only where one passes behind it.
-    pub(super) fn paint_overhead(&self, data: &mut [u8], time: &str) {
+    pub(super) fn paint_overhead(&self, data: &mut [u8], time: &str,snow:bool) {
         let palette = Self::palette(time);
         let width = CLASSIC_SCROLL_TILES_X as usize;
         for (col, row, cell) in self.visible() {
@@ -505,7 +528,10 @@ impl Window {
                         Ink::Clear | Ink::Shadow => Ink::Recess,
                         ink => ink,
                     };
-                    data[dest..dest + 3].copy_from_slice(&palette[ink as usize]);
+                    let base=palette[ink as usize];
+                    let rgb=if snow{Self::winter_track_ink(ink,base,time,
+                        cell.x*8+(i%8) as i32,cell.y*8+(i/8) as i32)}else{base};
+                    data[dest..dest + 3].copy_from_slice(&rgb);
                     data[dest + 3] = alpha;
                 }
             }
@@ -547,6 +573,11 @@ impl Window {
                             *channel = ((2 * u16::from(*channel) + u16::from(shade)) / 3) as u8;
                         }
                     }
+                    _ if snow => {
+                        let x=cell.x*8+(i%8) as i32;
+                        let y=cell.y*8+(i/8) as i32;
+                        rgb.copy_from_slice(&Self::winter_track_ink(ink,palette[ink as usize],time,x,y));
+                    }
                     _ => rgb.copy_from_slice(&palette[ink as usize]),
                 }
                 colors[i].copy_from_slice(rgb);
@@ -572,6 +603,23 @@ mod tests {
             return Ink::Clear;
         };
         TRACK[index].pixels[(y.rem_euclid(8) * 8 + x.rem_euclid(8)) as usize]
+    }
+
+    #[test]
+    fn snow_coats_sleepers_and_ballast_but_never_hides_either_rail_or_signal() {
+        for time in ["day","morn","nite"] {
+            let palette=Window::palette(time);
+            for ink in [Ink::Rail,Ink::Iron,Ink::Stop,Ink::Brass,Ink::Girder] {
+                for i in 0..64 {assert_eq!(Window::winter_track_ink(ink,palette[ink as usize],time,i,i/2),palette[ink as usize]);}
+            }
+            let mut sleeper_colors=std::collections::BTreeSet::new();
+            for i in 0..128 {
+                sleeper_colors.insert(Window::winter_track_ink(Ink::Timber,palette[Ink::Timber as usize],time,i,i/5));
+                assert_ne!(Window::winter_track_ink(Ink::Ballast,palette[Ink::Ballast as usize],time,i,i/3),palette[Ink::Ballast as usize]);
+            }
+            assert!(sleeper_colors.len()>1);
+            assert_ne!(Window::winter_track_ink(Ink::Coping,palette[Ink::Coping as usize],time,0,0),palette[Ink::Coping as usize]);
+        }
     }
 
     #[test]
@@ -682,7 +730,7 @@ mod tests {
             let mut base = [31, 92, 60, 255].repeat(len);
             let mut priority = vec![0; len * 4];
             window.paint(&mut base, &mut [], time, false);
-            window.paint_overhead(&mut priority, time);
+            window.paint_overhead(&mut priority,time,false);
             let mut rail = None;
             let mut open = 0;
             for x in 59 * 32..60 * 32 {
@@ -707,7 +755,7 @@ mod tests {
             assert!(open > 200);
             let i = rail.expect("overhead rail above the road");
             priority[i..i + 4].copy_from_slice(&[10, 50, 80, 255]);
-            window.paint_overhead(&mut priority, time);
+            window.paint_overhead(&mut priority,time,false);
             assert_eq!(&priority[i..i + 4], &[10, 50, 80, 255]);
             for y in north..north + 24 {
                 let i = index(62 * 32 + 8, y);
@@ -727,7 +775,7 @@ mod tests {
             let render = |map, [x, y]: [i16; 2]| {
                 let window = Window::at(map, x, y).expect("crossing in frame");
                 let mut data = vec![0; width * CLASSIC_SCROLL_TILES_Y as usize * 8 * 4];
-                window.paint_overhead(&mut data, "day");
+                window.paint_overhead(&mut data,"day",false);
                 (window, data)
             };
             let (window, data) = render(map, origin);

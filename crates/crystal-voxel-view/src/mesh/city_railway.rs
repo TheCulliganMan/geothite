@@ -30,9 +30,10 @@ fn block(mesh: &mut SurfaceMeshData, b: [f32; 6], ink: [f32; 3]) {
     }
 }
 
-fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32, ballast: [f32; 3]) {
+fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32, ballast: [f32; 3], snow:bool) {
     let [w, e, n, s] = b;
     let u = (s - n) / 3.;
+    let ballast=if snow{[0.64,0.75,0.81]}else{ballast};
     append_solid_quad(
         mesh,
         [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
@@ -47,7 +48,7 @@ fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32, ba
             for i in 0..count {
                 let z0 = n + u * (a + (b - a) * i as f32 / count as f32) + u * 0.014;
                 let z1 = n + u * (a + (b - a) * (i + 1) as f32 / count as f32) - u * 0.014;
-                block(mesh, [w, e, 0., u * 0.14, z0, z1], [0.70, 0.68, 0.59]);
+                block(mesh, [w, e, 0., u * 0.14, z0, z1], if snow {[0.76,0.84,0.88]}else{[0.70,0.68,0.59]});
             }
         }
     } else {
@@ -85,6 +86,11 @@ fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32, ba
             ],
             [0.38 + tone, 0.29 + tone, 0.22 + tone],
         );
+        if snow && seed%5!=2 {
+            for (z0,z1) in [(0.18,0.36),(0.64,2.36),(2.64,2.82)] {
+                block(mesh,[center-half*0.92,center+half*0.92,u*0.06,u*0.078,n+u*z0,n+u*z1],[0.88,0.94,0.96]);
+            }
+        }
         block(
             mesh,
             [
@@ -190,7 +196,7 @@ pub(super) fn append(
                 [w, e, n, s],
                 crossing,
                 seed,
-                [0.47, 0.44, 0.36],
+                [0.47, 0.44, 0.36],false,
             );
             for y in 0..3 {
                 let i = (row + y) * g.width + col;
@@ -247,7 +253,7 @@ pub(super) fn append_platform_track(
             [w, e, n + 0.5 * u, n + 3.5 * u],
             false,
             x.wrapping_mul(0x85ebca6b),
-            ballast,
+            ballast,false,
         );
         for z in [n, n + 3.5 * u] {
             block(

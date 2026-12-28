@@ -132,7 +132,10 @@ pub(super) fn append(
                     v: grid.tile_height * depth as f32 / 4.,
                 };
                 let seed = address[0] + 2 * i as i32;
+                let snow=crate::minnesota::frame_snow_cover(frame,map,
+                    [(address[0]*2+4*i as i32) as f32,(address[1]*2) as f32])>=0.5;
                 let out = &mut mesh.solid;
+                let first=out.positions.len();
                 match span {
                     Span::EastPier => fishing::append(&panel, out, seed, i + 1 == count),
                     Span::WestPier => {
@@ -148,6 +151,7 @@ pub(super) fn append(
                         }
                     }
                 }
+                if snow {panel.snow_top(out,first);}
                 // Actual dressed board crest, shared by field presentation footing and battle anchors.
                 if r18 {
                     let top = panel.base + fishing::PLANK_TOP * panel.v;
