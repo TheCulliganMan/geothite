@@ -227,32 +227,22 @@ fn kindlit(m: &mut Model) {
     m.hinge(CREST, [-15, 67, 27]);
     m.hinge(RIGHT_CREST, [15, 67, 27]);
     super::super::starter_sculpts::append(m, "kindlit");
-    for (s, front, hind) in LEGS {
-        m.ball(hind, LIGHT, [s * 20, 30, -23], [15, 20, 18]);
-        m.leaf(hind, DARK, [s * 23, 44, -35], [s * 36, 27, -26], 5, 4);
-        super::leg(m, hind, DARK, [s * 21, 24, -25], [s * 24, 8, -20], [12, 9]);
-        super::leg(m, front, LIGHT, [s * 17, 40, 14], [s * 24, 12, 24], [12, 9]);
-        m.leaf(front, WHITE, [s * 14, 42, 23], [s * 28, 29, 27], 7, 6);
-        m.tilt(front, DARK, [s * 22, 22, 22], [12, 9, 12], [28, 0, s * 15]);
-        m.taper(front, DARK, [s * 23, 22, 30], [s * 30, 32, 23], 5, 0);
-        super::paw(m, front, DARK, DARK, [s * 24, 31], 14);
-        super::paw(m, hind, DARK, DARK, [s * 24, -18], 12);
-    }
-    super::head(m, super::Skull::Lynx, LIGHT, [0, 55, 29], [31, 23, 25]);
-    m.pair(HEAD, WHITE, [9, 47, 46], [15, 10, 10]);
-    m.pair(HEAD, LIGHT, [21, 50, 36], [11, 8, 10]);
+    // Authored skull and complete four snowshoe legs replace the old
+    // round thigh/paw/toe clusters. Existing eye and jaw tracks stay native.
     for s in [-1, 1] {
-        m.taper(HEAD, LIGHT, [s * 24, 52, 34], [s * 36, 55, 20], 8, 0);
-        m.taper(HEAD, WHITE, [s * 18, 47, 43], [s * 31, 48, 35], 7, 0);
-        m.leaf(HEAD, DARK, [s * 28, 56, 37], [s * 21, 53, 49], 3, 3);
         m.tilt(HEAD, INK, [s * 4, 44, 56], [5, 1, 1], [0, 0, s * 17]);
     }
     let jaw = m.jaw([0, 44, 48]);
     m.ball(jaw, INK, [0, 43, 54], [7, 2, 3]);
     m.ball(jaw, WHITE, [0, 40, 51], [9, 3, 5]);
-    super::glare(m, [13, 57, 51], 8, LIGHT);
-    m.leaf(HEAD, WHITE, [-9, 67, 48], [4, 76, 40], 4, 3);
-    m.leaf(HEAD, WHITE, [-3, 66, 49], [8, 73, 43], 2, 3);
+    // Flatten the existing white eyeball rim into the new curved socket.
+    // Keep the exact eye line, pupil position, brow center and hinge tracks.
+    let (lid, _) = m.eye_joints(HEAD, 57, 6);
+    for s in [-1, 1] {
+        m.tilt(lid, WHITE, [s * 13, 57, 51], [9, 7, 4], [0, 0, s * 19]);
+        m.eye(HEAD, [s * 12, 57, 57], 6);
+        m.brow([s * 13, 63, 52], DARK, [10, 2, 4], s * 21);
+    }
     whisker_spots(m, 47, 56);
     super::nose(m, [49, 56], 5);
 }

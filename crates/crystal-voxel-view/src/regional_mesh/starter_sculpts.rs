@@ -1872,11 +1872,27 @@ mod tests {
     }
 
     #[test]
+    fn kindlit_authored_pelt_mask_and_snowshoe_parts_are_not_detached_spot_primitives() {
+        let parts: Vec<_> = ART.parts.iter().filter(|p| p.species == "kindlit").collect();
+        let pelt = parts.iter().find(|p| p.name == "sculpted lynx pelt").unwrap();
+        assert!(pelt.pigments.iter().filter(|w| w[2] > 0.6).count() > 40);
+        let skull = parts.iter().find(|p| p.name == "continuous masked lynx skull").unwrap();
+        assert_eq!(skull.joint, "head");
+        assert!(skull.pigments.iter().filter(|w| w[0] > 0.7).count() > 150);
+        for joint in ["foot_left", "foot_right", "hind_left", "hind_right"] {
+            let leg = parts.iter().find(|p| p.name == format!("continuous snowshoe {joint}")).unwrap();
+            assert_eq!(leg.joint, joint);
+            assert!(leg.positions.iter().any(|p| p[1] == 0.));
+            assert!(leg.pigments.iter().filter(|p| p[2] > 0.65).count() * 100 / leg.pigments.len() > 15);
+        }
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
             ("birchit", 5),
-            ("kindlit", 6),
+            ("kindlit", 11),
             ("slipperina", 4),
             ("cyprielle", 7),
             ("portabeau", 5),

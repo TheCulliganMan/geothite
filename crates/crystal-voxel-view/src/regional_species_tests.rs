@@ -875,6 +875,28 @@ fn swimming_tail_forks_bend_at_the_spine() {
 }
 
 #[test]
+fn kindlit_snowshoe_limbs_keep_original_battle_scale_and_live_foot_owners() {
+    let rig = fixture("kindlit");
+    check_skin(&rig);
+    let (lo, hi) = rig.neutral_bounds;
+    // Same native extent before/after the four continuous limbs and skull.
+    assert!(lo.abs_diff_eq(Vec3::new(-0.35399494, 0., -0.49675414), 1e-5));
+    assert!(hi.abs_diff_eq(Vec3::new(0.35399494, 1., 0.49675414), 1e-5));
+    for (name, owner) in [("foot_left", LEFT_FOOT), ("foot_right", RIGHT_FOOT),
+        ("hind_left", super::LEFT_HIND), ("hind_right", super::RIGHT_HIND)] {
+        let part = rig.anatomy.iter().find(|p| p.name.contains(&format!("continuous snowshoe {name}")))
+            .expect("complete independently articulated lynx leg");
+        let floor = part.vertices.clone().filter(|&i| rig.neutral.positions[i][1] < 0.03);
+        assert!(floor.clone().count() >= 10, "{name} foot has no broad contact");
+        assert!(floor.clone().all(|i| rig.joint_indices[i][0] as usize == owner));
+        assert!(floor.clone().all(|i| rig.joint_weights[i][0] > 0.95));
+        assert!(part.vertices.clone().any(|i| rig.neutral.positions[i][1] > 0.37));
+    }
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous masked lynx skull")).count(), 1);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous snowshoe")).count(), 4);
+}
+
+#[test]
 fn field_gaze_leads_the_body_without_turning_planted_feet() {
     let rig = fixture("kindlit");
     let bind: Vec<_> = rig.joints.iter().map(|joint| joint.bind).collect();

@@ -11,8 +11,11 @@ face and moving petal system remain. Birchit gets an integrated plump gold
 kit torso, real single birch-paddle tail with pale interior and exactly
 three bold dark bark markings on both views, plus white swept forehead
 blaze. Kindlit gets an integrated low lynx pelt, short bobtail (no invented
-tail flame), and two dark triangular ears with swept ember tufts. Its
-original four paws, face and eye/jaw motion remain.
+tail flame), and two dark triangular ears with swept ember tufts. Its four complete snowshoe legs now have a continuous paw/hock/shoulder
+surface with integral toe lobes, ash socks, and a curved white skull mask.
+Three painted flank marks wrap the pelt rather than being floating leaf
+primitives. Existing ear, bobtail, eye/jaw joints, neutral extent, and normal
+and shiny palette ownership remain.
 
 The editable Blend file and evaluated JSON use the original regional
 Head/Body/Crest/Brush/arm ownership and native four-ink pigment coverage;
@@ -24,7 +27,7 @@ Rebuild:
 
     blender -b --threads 2 --python tools/build-northstar-starters.py -- target/starter-sculpts
 
-All 14 imported components independently validated finite coordinates,
+All 19 imported components independently validated finite coordinates,
 closed genus-zero triangle topology, every triangle edge used exactly
 twice, unit normals, bounded pigment coverage and valid indices.
 The native test also checks original joint ownership. In-engine native
