@@ -4912,6 +4912,25 @@ fn polish_world_surfaces_from_sources(
                         ) && cells[i].source.metatile_id == 0x0a
                     }))
             {
+                // The three genuine Winona canal boulder platforms already
+                // share a continuous 0a hull. The old canyon color ignored
+                // live snow. Locate the actual owned rock cell (not the
+                // face's borrowed atlas paint) and change its material only.
+                if map=="MnWinona" && let Some(i)=cell_at(geometry,
+                    midpoint.x-normal[0]*geometry.tile_width*0.001,
+                    midpoint.z-normal[2]*geometry.tile_height*0.001)
+                {
+                    let t=cells[i];let s=&t.source;
+                    let local=[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32];
+                    if mesh.authored_cells.get(i).is_some_and(Option::is_none)
+                        && crystal_render_api::winter_scenery::winona_canal_rock(map,&s.tileset_id,local[0],local[1],
+                            s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index)
+                        && crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45
+                    {
+                        outdoor_stone::append_winona_canal_winter(&mut mesh.solid,positions,normal,geometry,map_origin);
+                        continue;
+                    }
+                }
                 // The byte-identical $0a drawing shares one mineral finish
                 // across towns and routes, including coastal copies.
                 // Mountain cap/face samples belong to the same ochre source

@@ -1451,6 +1451,23 @@ pub(super) fn append_kettle_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3
     append_with_pigment(s,p,n,g,origin,|point,normal|kettle_winter_color(point,normal,wet),40000.);
 }
 
+/// Exposed limestone of the actual Winona canal rocks. Snow collects on
+/// upper facets, with a thin broken frost band on the mineral strata.
+/// The existing canyon tessellation and texture tag remain identical.
+fn winona_canal_winter_color(p:Vec3,n:Vec3)->[f32;4]{
+    let broad=noise(p/12.);let grain=noise(p/2.1);
+    let band=(p.y*0.62+noise(p/9.)*1.8).sin().abs();
+    let seam=((band-0.08)/0.22).clamp(0.,1.);
+    let stone=Vec3::new(0.25,0.29,0.31)*(0.78+broad*0.34+grain*0.12)*(0.73+seam*0.27);
+    let uplift=((n.y-0.13)/0.73).clamp(0.,1.);
+    let side_powder=(1.-seam)*((broad-0.25)*0.18).clamp(0.,0.12);
+    let powder=(uplift*(0.77+0.19*broad+0.07*grain)+side_powder).clamp(0.,1.);
+    stone.lerp(Vec3::new(0.79,0.87,0.91)*(0.91+0.09*grain),powder).extend(1.).to_array()
+}
+pub(super) fn append_winona_canal_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2]){
+    append_with_pigment(s,p,n,g,origin,winona_canal_winter_color,40000.);
+}
+
 /// Bare water-edge mineral keeps its authenticated source pigment. Reuse the
 /// world-seeded fractured shelf and closed wall relief, without meadow moss.
 pub(in crate::mesh) fn append_coast(
@@ -1665,6 +1682,21 @@ mod tests {
         let dry=geological_color(Habitat::Superior,p,3.,1.,false);
         let frost=geological_color(Habitat::Superior,p,3.,1.,true);
         assert!(frost.z>dry.z&&frost.x>dry.x);
+    }
+
+    #[test]
+    fn winona_canal_winter_limestone_keeps_the_existing_rock_geometry_and_wet_joints(){
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let p=[[0.,24.,0.],[0.,24.,8.],[8.,24.,8.],[8.,24.,0.]];
+        let mut dry=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
+        append_canyon(&mut dry,p,[0.,1.,0.],&g,[52,24]);
+        append_winona_canal_winter(&mut snow,p,[0.,1.,0.],&g,[52,24]);
+        assert_eq!(dry.positions,snow.positions);assert_eq!(dry.indices,snow.indices);
+        assert_eq!(dry.normals,snow.normals);assert_eq!(dry.uvs,snow.uvs);
+        assert!(snow.colors.iter().all(|c|c[2]>0.55&&c[1]>0.55));
+        let q=Vec3::new(3.,12.,4.);
+        let top=winona_canal_winter_color(q,Vec3::Y);let side=winona_canal_winter_color(q,Vec3::X);
+        assert!(top[2]>side[2]+0.35&&side[2]>side[0]);
     }
 
     #[test]

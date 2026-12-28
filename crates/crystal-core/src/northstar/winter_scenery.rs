@@ -260,3 +260,32 @@ fn four_metro_roofs_own_only_actual_blocked_drawing() {
     assert!(!metro_roof_source("MnMinneapolis","mn_minneapolis_city",23,0,5,31));
     assert!(!metro_roof_source("MnStPaul","mn_minneapolis_city",24,0,5,30));
 }
+
+
+// Three native Winona canal boulder platforms at block column 13, rows
+// 6..8. All source quadrants are WALL; the Johto projection keeps the
+// identical legacy 0a recipe. Water, masonry, and other cliff plots are
+// not this exposed winter stone.
+pub fn winona_canal_rock(map:&str,bank:&str,x:i32,y:i32,block:u16,row:usize,col:usize,glyph:u16)->bool{
+    if map!="MnWinona"||!matches!(bank,"johto_glacier_rail"|"johto"|"johto_modern")
+        ||!(52..56).contains(&x)||!(24..36).contains(&y)||block!=0x0a
+        ||row!=y.rem_euclid(4)as usize||col!=x.rem_euclid(4)as usize {return false;}
+    [0x2b,0x2c,0x2c,0x2d,0x3b,0x3c,0x3c,0x3d,0x3b,0x3c,0x3c,0x3d,0x4b,0x4c,0x4c,0x4d][row*4+col]==glyph
+}
+#[cfg(test)]mod winona_canal_tests{
+    use super::*;
+    #[test]fn actual_three_canal_platforms_are_exact_walls_not_water_or_neighboring_retaining_course(){
+        let recipe=[0x2b,0x2c,0x2c,0x2d,0x3b,0x3c,0x3c,0x3d,0x3b,0x3c,0x3c,0x3d,0x4b,0x4c,0x4c,0x4d];
+        let mut count=0;
+        for y in 24..36{for x in 52..56{
+            let r=y%4;let c=x%4;let g=recipe[(r*4+c)as usize];
+            assert!(winona_canal_rock("MnWinona","johto_glacier_rail",x,y,10,r as usize,c as usize,g));
+            assert!(winona_canal_rock("MnWinona","johto",x,y,10,r as usize,c as usize,g));
+            assert!(!winona_canal_rock("MnWinona","johto",x,y,0x35,r as usize,c as usize,g));
+            assert!(!winona_canal_rock("MnRochester","johto",x,y,10,r as usize,c as usize,g));
+            assert!(!winona_canal_rock("MnWinona","johto",x-4,y,10,r as usize,c as usize,g));
+            count+=1;
+        }}
+        assert_eq!(count,48);
+    }
+}
