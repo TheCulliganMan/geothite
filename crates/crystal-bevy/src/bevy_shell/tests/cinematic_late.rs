@@ -426,7 +426,7 @@ fn cinematic_cedar_fallback_names_west_gate_and_upper_fork_without_new_progress(
     let (root,r,_)=interior_life::load();
     assert_cedar_rescue_landmarks(&r)?;
     for lane in 0..2i16 {
-        let mut c=interior_life::fixture(&root,&r,"MnGrandMarais",(u16::try_from(18+lane)?,0));
+        let mut c=interior_life::fixture(&root,&r,"MnGrandMarais",(i16::try_from(18+lane)?,0));
         for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
         for flag in [DEPOT,SIGNAL,"EVENT_MN_RADIO_ICE_ALERT",CLEAR] {
             c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
