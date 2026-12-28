@@ -49,6 +49,7 @@ mod rooflines;
 mod shopfronts;
 pub(in crate::mesh) mod south_districts;
 mod visitor_center;
+mod fair_grandstand;
 mod warehouse;
 mod winona_clinic;
 use self::elevation::Elevation;
@@ -514,6 +515,9 @@ fn locate(
     let source = &tile.source;
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
+    }
+    if let Some(site) = fair_grandstand::locate(cells, grid, tile, owner) {
+        return Some(site);
     }
     if let Some(site) = visitor_center::locate(cells, grid, tile, owner) {
         return Some(site);
@@ -1284,6 +1288,10 @@ fn build(
     site: Facade,
     paintings: &mut northstar::Paintings,
 ) {
+    if fair_grandstand::applies(owner, door, site) {
+        fair_grandstand::append(mesh, grid, site, paintings);
+        return;
+    }
     if owner == "MnR13C00R02" && site.style == Civic && door == [27, 17] {
         visitor_center::append(mesh, grid, site, paintings);
         return;
