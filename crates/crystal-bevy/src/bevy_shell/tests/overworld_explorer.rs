@@ -4175,3 +4175,30 @@ fn devils_kettle_native_outer_rock_rim_is_snowy_but_falls_stay_live() -> Result<
     }
     ensure!(runtime.data().maps[name].blocks==original,"native Kettle warp and bedrock traversal not touched");Ok(())
 }
+
+/// The real Mothlight plaza's 3 planter boxes, 2 benches and shore gate
+/// were bare on the live 624 winter export, even with snowy surrounding firs.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn cedar_approach_native_furniture_and_shore_gate_match_winter_lodge() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnMaraisCedarApproach";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let sites=[(11,5,0xa9),(12,5,0xaa),(18,5,0xa9),(18,6,0xaa),(18,7,0xa9)];
+    for (x,y,b) in sites {ensure!(original[y*w+x]==b&&ts.collision[&format!("{b:02x}")]==["WALL","WALL","WALL","WALL"],"native Cedar plaza receipt");}
+    for (x,y,b) in [(9,7,0x0e),(12,7,0x0b)]{ensure!(original[y*w+x]==b,"native two-way movement warp receipt");}
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {
+        let mut layer=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut layer)?;
+        let mut layer=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut layer)?;
+        for (x,y,b) in sites {let (a,c)=(x as u32*32,y as u32*32);let mut changed=0;
+            for v in if b==0xa9{c+16..c+32}else{c..c+32}{for u in a..a+32{changed+=usize::from(clear.get_pixel(u,v)!=frozen.get_pixel(u,v));}}
+            ensure!(changed>250,"native furniture cold surface missing {x},{y} at {hour}");
+        }
+        let (x,y)=(18*16u32,12*16u32);let mut roof=0;for dy in 4..21 {for dx in 32..96 {roof+=usize::from(clear.get_pixel(x+dx,y+dy)!=frozen.get_pixel(x+dx,y+dy));}}
+        ensure!(roof>400,"native ShoreGate top roof stayed bare, hour {hour}");
+        for (dx,dy) in [(21,39),(106,55),(50,38),(67,47)] {ensure!(clear.get_pixel(x+dx,y+dy)==frozen.get_pixel(x+dx,y+dy),"native gate rug/counter ink changed at {dx},{dy}");}
+        ensure!(clear.get_pixel(748,200)==frozen.get_pixel(748,200),"open Superior must not acquire ice");
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native Marais map changed");Ok(())
+}

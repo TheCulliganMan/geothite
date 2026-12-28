@@ -22,7 +22,10 @@ impl Sprite {
                     5 => CEDAR[1],
                     _ => CEDAR[3],
                 };
-                self.rect(x, 32, 1, 32, wood);
+                let outside=if self.snow && u<14 && u%6!=0 {
+                    if u%6==5 {0x9eafb7}else{0xdce8eb}
+                }else{wood};
+                self.rect(x, 32, 1, 32, outside);
                 for y in [33, 62] {
                     if u % 6 == 3 {
                         self.dot(x, y, BEAM);
@@ -62,6 +65,21 @@ impl Sprite {
         }
         self.courses(42, 2, 44, &[LINE, COPPER[4], COPPER[2], COPPER[1], LINE]);
         self.courses(32, 20, 64, &[LINE, COPPER[4], COPPER[2], COPPER[1], LINE]);
+        if self.snow {
+            // Snow on the flared copper roof, not the glazed counter or
+            // the colored runner that marks the live side warps. The lower
+            // flashing remains dark teal so the original seam is legible.
+            for x in 32i32..96 {
+                let bevel=(43-x.min(127-x)).max(0);let y=4+bevel;
+                let depth=(18-y).max(0);
+                if depth>0 {
+                    self.rect(x,y+1,1,depth,if x.rem_euclid(7)==0{0xc1d9e0}else{0xe9f4f4});
+                    if depth>3 && (x.div_euclid(4)+bevel).rem_euclid(5)>1 {self.dot(x,y+depth,0xa3c3d0);}
+                }
+            }
+            self.courses(42,2,44,&[LINE,0xf4fbfa,0xdceef1,0xbad5df,LINE]);
+            self.courses(33,20,62,&[0xdceef1,0xe9f4f4,0x9abfc9,COPPER[1]]);
+        }
         self.courses(34, 25, 60, &[CEDAR[4], CEDAR[2], CEDAR[1], LINE, CEDAR[3], BEAM, LINE]);
         self.fixtures.eave = Some(24);
 
