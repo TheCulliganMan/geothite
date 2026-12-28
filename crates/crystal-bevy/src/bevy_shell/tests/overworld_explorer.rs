@@ -2740,3 +2740,27 @@ fn boundary_waters_native_fishing_pier_and_survey_boardwalk_have_real_winter_woo
     }
     ensure!(runtime.data().maps[name].blocks==original,"native pier role/footprint changed");Ok(())
 }
+
+/// Original late-route cliff lips and stair-side abutments are visible
+/// stone, not an extra stair, hop, wall, tree, or walking rule.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_mixed_ledge_and_stair_rock_matches_winter_cliff_without_changing_treads() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for (name,blocks,min) in [("MnR19C00R00",vec![0x56,0x80,0xd3],15),("MnBrainerd",vec![0x80],4),("MnR07C00R01",vec![0x75],4),("MnDetroitLakesApproach",vec![0x56],4),("MnLakeItasca",vec![0x56],4),("MnMississippiLowerWoodsC01R01",vec![0x56],4),("MnMississippiConfluenceC02R00",vec![0x56],3),("MnPreservePineEntry",vec![0x56],4)] {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native mixed ledge source")?;
+        let mut stones=Vec::new();let mut other=Vec::new();for y in 0..h*4{for x in 0..w*4{let b=original[y/4*w+x/4];if !blocks.contains(&b){continue;}let g=layout[b as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2].as_str();let p=(x as u32*8,y as u32*8);
+            if matches!(g,0x3d|0x4c|0x4d)&&role=="WALL"&&ts.palette_map[g as usize]==5 {stones.push(p);}else{other.push(p);}
+        }}
+        ensure!(stones.len()>=min,"original native mixed ledge rock {name}");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for hour in [12,22]{let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+            let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};let old=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};let rock=[[205,215,213],[166,178,185],[123,138,150],[76,101,122]].map(tint);
+            let mut matching=0;for &(x,y)in &stones{let mut shape=Vec::new();for i in 0..64{let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(k)=old.iter().position(|c|p[..3]==*c){shape.push(k);}else{break;}}
+                if shape.len()!=64{continue;}if (0..64).all(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==rock[shape[i as usize]]){matching+=1;}}
+            ensure!(matching>=min.min(stones.len()),"native stair/ledge summer rock remains {name} hour={hour}, verified={matching}");
+            ensure!(other.iter().all(|&(x,y)|!(0..64).all(|i|rock.iter().any(|c|frozen.get_pixel(x+i%8,y+i/8).0[..3]==*c))),"native tread or grass got ledge material {name}");
+            if let Some(dir)=env::var_os("NORTHSTAR_MIXED_LEDGE_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"native ledge altered movement geometry {name}");
+    }Ok(())
+}
