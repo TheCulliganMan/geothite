@@ -778,6 +778,8 @@ impl FrozenScene {
 
 #[derive(Resource, Clone, Default)]
 pub(super) struct EncounterTerrain {
+    // Opt in only after admitting a witnessed outdoor route trainer.
+    route_trainer_portrait: bool,
     shot_score: Option<f32>,
     generation: Option<u64>,
     frozen: Option<FrozenScene>,
@@ -913,7 +915,9 @@ impl CameraFitSearch {
         }
         if let Some((_, mut candidate, anchors)) = self.best.take() {
             state.frozen.as_mut().unwrap().anchors = anchors;
-            if state.constrain_camera(&mut candidate, self.bodies, self.viewport) {
+            if state.constrain_camera(&mut candidate, self.bodies, self.viewport)
+                && state.refine_route_trainer_portrait(&mut candidate, self.bodies, self.viewport)
+            {
                 self.layout = candidate;
                 return Some(true);
             }
@@ -1225,7 +1229,9 @@ impl EncounterTerrain {
         ));
         if let Some((_, mut candidate, anchors)) = best {
             self.frozen.as_mut().unwrap().anchors = anchors;
-            if self.constrain_camera(&mut candidate, bodies, viewport) {
+            if self.constrain_camera(&mut candidate, bodies, viewport)
+                && self.refine_route_trainer_portrait(&mut candidate, bodies, viewport)
+            {
                 *layout = candidate;
                 return true;
             }
@@ -1390,6 +1396,66 @@ impl EncounterTerrain {
             "no readable low shot on checked ground"
         });
         false
+    }
+
+    // Keep the already chosen source stage, facing and source-bank reservation.
+    // This runs once after normal stage ranking, not at every searched angle.
+    fn refine_route_trainer_portrait(
+        &mut self,
+        layout: &mut BattleSceneLayout,
+        bodies: [Option<BattleBody>; 2],
+        viewport: Vec2,
+    ) -> bool {
+        if !self.route_trainer_portrait || layout.has_retained_motion_lens() {
+            return true;
+        }
+        let [Some(a), Some(b)] = bodies else { return true; };
+        let [Some(pa), Some(pb)] = layout.body_poses else { return true; };
+        if [a, b].iter().any(|body| !body.modeled || !body.regional || body.human) {
+            return true;
+        }
+        let physical = [(a.max.y - a.min.y) * pa.scale.y, (b.max.y - b.min.y) * pb.scale.y];
+        let neutral_extents = |shot: &BattleSceneLayout| {
+            [(a, pa), (b, pb)].map(|(mut body, pose)| {
+                body.visual_bounds = None;
+                body.source_bank_bounds = None;
+                let (lo, hi) = body.corners(pose).into_iter()
+                    .map(|point| shot.project_point(point, viewport))
+                    .fold((Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+                        |(lo, hi), point| (lo.min(point), hi.max(point)));
+                hi - lo
+            })
+        };
+        let before = neutral_extents(layout);
+        if !route_disparate_portrait_needed(physical, before) {
+            return true;
+        }
+        let Some(mut closer) = layout.retained_motion_portrait(bodies) else { return true; };
+        let after = neutral_extents(&closer);
+        if !route_disparate_portrait_improves(before, after)
+            || closer.origins != layout.origins || closer.body_poses != layout.body_poses
+            || closer.hit_anchors != layout.hit_anchors
+        {
+            return true;
+        }
+        let Some(scene) = &self.frozen else { return false; };
+        let originally_faded: std::collections::HashSet<_> = scene.objects.iter()
+            .filter(|(_, object)| object.faded).map(|(id, _)| *id).collect();
+        // The retained lens may narrow the full source envelope only after the
+        // original source camera passed above; it must pass motion, real
+        // opaque scenery, support, UI and projection proofs independently.
+        if self.constrain_camera(&mut closer, bodies, viewport)
+            && self.frozen.as_ref().is_some_and(|scene| scene.objects.iter()
+                .all(|(id, object)| !object.faded || originally_faded.contains(id)))
+        {
+            trace(format_args!("route trainer optional motion portrait admitted: physical={physical:?} neutral_before={before:?} neutral_after={after:?}"));
+            *layout = closer;
+            return true;
+        }
+        trace(format_args!("route trainer optional motion portrait rejected: {:?}", self.reason));
+        // A rejected alternate changed transient admission/opacity bookkeeping.
+        // Reprove and reapply the original checked camera before publication.
+        self.constrain_camera(layout, bodies, viewport)
     }
 
     pub(super) fn constrain_camera(
@@ -1634,6 +1700,33 @@ impl EncounterTerrain {
         self.accepted = true;
         true
     }
+}
+
+fn valid_neutral_extents(extents: [Vec2; 2]) -> bool {
+    extents.iter().all(|extent| extent.is_finite() && extent.min_element() > 0.0)
+}
+
+fn route_disparate_portrait_needed(physical: [f32; 2], extents: [Vec2; 2]) -> bool {
+    if !valid_neutral_extents(extents)
+        || physical.iter().any(|height| !height.is_finite() || *height <= 0.0)
+    {
+        return false;
+    }
+    let small = usize::from(physical[1] < physical[0]);
+    let large = 1 - small;
+    physical[small] < physical[large] * 0.40
+        && extents[small].y < 0.10 && extents[large].y >= 0.15
+        && extents[small].y < extents[large].y * 0.45
+}
+
+fn route_disparate_portrait_improves(before: [Vec2; 2], after: [Vec2; 2]) -> bool {
+    if !valid_neutral_extents(before) || !valid_neutral_extents(after) {
+        return false;
+    }
+    let small = usize::from(before[1].y < before[0].y);
+    let gain = after[small].y - before[small].y;
+    gain > 0.01 && gain > before[small].y * 0.10
+        && before.iter().zip(after).all(|(old, new)| (new + Vec2::splat(0.001)).cmpge(*old).all())
 }
 
 /// Conservative camera-plane rejection. False positives cause a fallback,
@@ -2118,6 +2211,8 @@ pub(super) fn prepare(world: &mut World) {
                         state.attempted_roots = Some(roots);
                         match freeze(world, &location) {
                             Ok(frozen) => {
+                                state.route_trainer_portrait = crate::minnesota::route(&location.source.map_id)
+                                    && matches!(location.target, crystal_render_api::VisualBattleTarget::Trainer { .. });
                                 state.frozen = Some(frozen);
                                 state.reason = None;
                             }
@@ -2996,6 +3091,27 @@ pub(super) fn sync(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn optional_route_trainer_portrait_only_admits_real_small_body_gain() {
+        // Source R19 reported .875/4.039 neutral body heights; screen
+        // estimates ~26px/138px on a 576px native image. These values
+        // exercise the policy, not a synthetic claim of a verified arena.
+        let physical = [0.875, 4.039];
+        let base = [Vec2::new(0.028, 0.046), Vec2::new(0.19, 0.240)];
+        let closer = [Vec2::new(0.04, 0.061), Vec2::new(0.22, 0.275)];
+        assert!(route_disparate_portrait_needed(physical, base));
+        assert!(route_disparate_portrait_needed([physical[1], physical[0]], [base[1], base[0]]));
+        assert!(!route_disparate_portrait_needed([2.0, 3.0], base));
+        assert!(!route_disparate_portrait_needed(physical, [Vec2::splat(0.115), base[1]]));
+        assert!(!route_disparate_portrait_needed(physical, [base[0], Vec2::splat(0.12)]));
+        assert!(route_disparate_portrait_improves(base, closer));
+        assert!(route_disparate_portrait_improves([base[1], base[0]], [closer[1], closer[0]]));
+        assert!(!route_disparate_portrait_improves(base, base));
+        assert!(!route_disparate_portrait_improves(base, [base[0], closer[1]]));
+        assert!(!route_disparate_portrait_improves(base, [closer[0], Vec2::new(0.18, 0.23)]));
+        assert!(!route_disparate_portrait_improves(base, [closer[0], Vec2::splat(f32::NAN)]));
+    }
+
     #[test]
     fn indexed_objects_preserve_flat_sight_at_edges_and_height_limits() {
         let mut objects = HashMap::new();
