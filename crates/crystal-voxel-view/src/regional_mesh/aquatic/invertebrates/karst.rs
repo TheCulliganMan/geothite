@@ -1,6 +1,6 @@
 //! Original Driftless karst limestone anatomy in the native regional rig.
 //! The upper shelf, lower jaw, legs and braces are independently owned.
-use crate::regional_mesh::{DARK, Model};
+use crate::regional_mesh::{DARK, Model, WHITE};
 use crate::regional_species::{
     BODY, HEAD, JAW, LEFT, LEFT_FOOT, LEFT_HIND, RIGHT, RIGHT_FOOT, RIGHT_HIND,
 };
@@ -95,6 +95,12 @@ pub(super) fn sculpt(m: &mut Model, stage: usize) {
         });
     }
     let (spacing, y, z, r) = [(10, 31, 40, 5), (11, 31, 41, 5), (13, 45, 51, 6)][stage];
+    if stage == 0 {
+        // The original dark cave aperture carries two small white-rimmed
+        // eyes. Seat the enamel below the existing moving black pupils.
+        let (lid,_) = m.eye_joints(HEAD,y,r);
+        m.pair(lid,WHITE,[spacing,y,z-1],[6,4,2]);
+    }
     m.eyes(HEAD, [0, y, z], spacing, r);
     if stage == 2 {
         for side in [-1, 1] {
@@ -107,6 +113,50 @@ mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
     use std::collections::BTreeMap;
+    #[test]
+    fn driptip_has_real_eroded_beds_a_dark_cave_window_and_recessed_native_white_eyes() {
+        let crown=ART.parts.iter().find(|p|p.species=="driptip"&&p.name=="blunt dripstone crown and overhang").unwrap();
+        assert!(Vec3::from_array(*crown.positions.last().unwrap()).abs_diff_eq(Vec3::new(7.,82.,-12.),0.00005));
+        for (lo,hi,count) in [(0.16,0.4,90),(0.43,0.70,50)] {
+            let dark=crown.pigments.iter().enumerate().skip(1).take(crown.pigments.len()-2)
+                .filter(|(i,w)|{let t=(1+(i-1)/40)as f32/28.;t>=lo&&t<=hi&&w[2]>0.65}).count();
+            assert!(dark>count,"native diagonal bedding grooves must remain visible");
+        }
+        // The actual pale rock has a recessed dark groove in front, not
+        // merely a painted horizontal ring over a smooth cone.
+        let cut=crown.positions.iter().zip(&crown.pigments).enumerate().skip(1).take(crown.positions.len()-2)
+            .filter(|(i,(p,w))| {
+                let t=(1+(i-1)/40)as f32/28.;
+                let v=(std::f32::consts::TAU*((i-1)%40)as f32/40.).sin();
+                let original=-12.*t+37.*(std::f32::consts::PI*t).sin().max(0.).powf(0.35)*(1.-0.72*t)*v.max(0.).powf(0.49);
+                t>0.1 && v>0.2 && w[2]>0.65 && p[2]<original-0.5
+            }).count();
+        assert!(cut>=14);
+        let lip=ART.parts.iter().find(|p|p.species=="driptip"&&p.name=="broad asymmetric dripstone lip").unwrap();
+        let jaw=ART.parts.iter().find(|p|p.species=="driptip"&&p.name=="compact narrow hinged lower stone lip").unwrap();
+        let lo=lip.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+        let hi=jaw.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(lo-hi>8.,"readable open dark cave window between the upper and lower shelves");
+        let mut m=Model::new([[255;3],[222,206,156],[99,82,99],[0;3]],Gaze::for_species("driptip"));
+        sculpt(&mut m,0);
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,31.);
+        assert_eq!(m.eyes[0].radius,5.);
+        let e=crate::regional_species::EYES;
+        let sclera=m.owners.iter().zip(&m.mesh.positions).zip(&m.mesh.colors)
+            .filter(|((j,_),w)|**j==e&&w[0]>0.9);
+        assert!(sclera.clone().count()>=124);
+        let white_front=sclera.map(|((_,p),_)|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        let pupil_front=m.owners.iter().zip(&m.mesh.positions).filter(|(j,_)|**j==e+1)
+            .map(|(_,p)|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(pupil_front>white_front+1.);
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-35.83969,-2.57374,-34.56071),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(34.44957,82.,54.22026),0.00001));
+        m.finish();
+        assert!(m.neck.abs_diff_eq(Vec3::new(0.,0.50077677,-0.1285358),0.000001));
+    }
+
     #[test]
     fn original_karst_family_has_real_stone_layers_column_teeth_and_native_joint_ownership() {
         for (stage, name) in ["driptip", "sinknook", "karstalker"]

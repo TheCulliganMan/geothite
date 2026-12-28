@@ -93,6 +93,21 @@ def ledge(species,name,joint,center,rx,rz,h,slope=0,phase=0,rows=24,sides=40,sha
   y=center[1]+h*(t-.5)+slope*radial*sq(v)+r*(3.2*math.sin(3*a+phase)-3.0*flake+1.9*u)
   shadow=clamp((.38-t)*3.7+(.80 if shade else .72)*beds+.32*fracture+shade)
   gleam=clamp((t-.73)*3.1)*clamp((v+.3)*1.8)*(1-shade)
+  if species=='driptip' and name=='broad asymmetric dripstone lip':
+   # Individual hard chipped teeth in the front edge of the juvenile's
+   # limestone ledge. The exact outer plot silhouette and head width
+   # are retained; the irregular brow is cut vertically into real stone.
+   chipped=(.5+.5*math.cos(5*a+.55))**5
+   notch=(.5+.5*math.cos(7*a-.71))**8
+   y-=r*max(0,v)*(1-t)*(8.8*chipped-2.3*notch)
+   y+=r*t*1.65*notch*(.3+.7*abs(u))
+   shadow=max(shadow,.92*clamp((.52-t)*3.6)*max(0,v)*(.65+.35*chipped))
+   gleam=max(gleam,.45*chipped*clamp((t-.56)*3.4))
+  if species=='driptip' and name=='compact narrow hinged lower stone lip':
+   # Leave a readable dark cave window below the upper stone; the
+   # lower shelf remains on the exact jaw rig, not a human-like smile.
+   y-=2.8
+   shadow=max(shadow,.35*max(0,-v))
   return(x,y,z),pigment(.62*gleam,.97*clamp((1-shadow)*(1-gleam)),(.40 if shade>.9 else .96)*shadow*(1-gleam))
  mesh_part(species,name,joint,rows,sides,p,0)
 
@@ -116,12 +131,25 @@ for stage,species in enumerate(('driptip','sinknook','karstalker')):
   def crown(t,a):
    u=math.cos(a);v=math.sin(a);r=wave(t)**.35*(1-.72*t)
    fracture=clamp((.5+.5*math.cos(6*a))**6)
-   x=7*t+34*r*sq(u,.44)*(1-.16*fracture)
-   z=-12*t+37*r*sq(v,.49)
-   y=34+48*t+4.2*r*v
-   seam=clamp(1-16*abs(t-.29))+.68*clamp(1-13*abs(t-.58))
-   pale=clamp(.53+.48*t-.94*seam)
-   return(x,y,z),pigment(.48*clamp(t+.2)*pale,.98*pale,.96*(1-pale))
+   # Sloping eroded bedding planes are cut into the actual dripstone
+   # volume. The broad original lip, apex and exact deep rear extent
+   # remain stable across the closed irregular conical shape.
+   first=clamp(1-20*abs(t-(.27+.075*u-.035*v)))
+   second=clamp(1-18*abs(t-(.57-.060*u+.045*v)))
+   seam=max(first,.86*second)
+   chip=fracture*(.5+.5*math.cos(PI*t*5+.8))**5
+   x=(7*t+34*r*sq(u,.39)*(1-.16*fracture))*(1-.115*seam)+1.7*r*chip*u
+   z0=-12*t+37*r*sq(v,.49 if v<0 else .33)
+   z=z0*(1-.10*seam*clamp((z0+28)*.18))+r*chip*1.2*v
+   if z0< -28.:z=z0
+   y=34+48*t+4.2*r*v+r*(1-t)*(2.4*chip-1.8*seam)
+   # The bright asymmetric mineral face is segmented by real dark
+   # incised bands and fractured planes instead of two smooth circles.
+   side_shadow=clamp((u+.04-.30*t)*2.7)
+   light=clamp(.68+.33*t+.12*max(0,v)-.82*seam-.24*chip-.43*side_shadow)
+   glint=clamp((-.12-u+.22*t)*2.5)*clamp((v+.4)*1.6)
+   white=.80*clamp(t+.18)*light*glint
+   return(x,y,z),pigment(white,.96*light*(1-white),.96*(1-light))
   mesh_part(species,'blunt dripstone crown and overhang','head',28,40,crown,0)
   ledge(species,'broad asymmetric dripstone lip','head',(0,43,6),34,34,14,phase=.7,rows=22,sides=40)
  else:
