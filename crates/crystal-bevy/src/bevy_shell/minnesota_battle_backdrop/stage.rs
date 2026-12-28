@@ -12,7 +12,7 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use super::duel::{Duel, Entrance};
 use super::spotlight::Strike;
-use super::{Landscape, Scene, Shore, cave_pixels, geology, halls};
+use super::{Landscape, Scene, Shore, cave_pixels, facility, geology, halls};
 use super::{atmosphere, baptism};
 use crate::bevy_shell::{BattleScene, BevyRuntimeShell, double_motion, northstar_opening};
 
@@ -54,7 +54,7 @@ impl Setting {
                 atmosphere::underground(scene, false);
             }
             Self::Hall(name) => {
-                if !halls::paint(scene, name, doubles) {
+                if !halls::paint(scene, name, doubles) && !facility::paint(scene,name,doubles) {
                     scene.gym();
                 }
             }

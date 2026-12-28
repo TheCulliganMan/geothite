@@ -3,6 +3,7 @@
 mod atmosphere;
 mod baptism;
 mod duel;
+mod facility;
 mod geology;
 mod halls;
 mod lake;
@@ -46,6 +47,10 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         .unwrap_or_default();
     let setting = if baptism::venue(snapshot) {
         Setting::Porch
+    } else if facility::recognizes(name) {
+        // Authoritative exact room families take precedence over the
+        // generic DUNGEON / CAVE / INDOOR environment classification.
+        Setting::Hall(name.clone())
     } else if let Some(style) =
         map.and_then(|m| cave_pixels::Style::room(name, &m.attributes.tileset_name))
     {
