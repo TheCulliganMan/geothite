@@ -33,7 +33,11 @@ fn exercise_full_guide_map(name: &str, x: i16, y: i16) {
         },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),..Default::default()}).unwrap();
         shell.render_test_guide_overview=overview;
         let before=shell.shell.snapshot().unwrap().state_checksum;
+        // Bare static App: the real player sprite synchronizer's Idle
+        // SystemParam requires Time even when voxel presentation is active.
+        // Keep its clock frozen, exactly like this no-movement comparison.
         let mut app=App::new();app.insert_resource(shell)
+            .insert_resource(bevy::prelude::Time::<()>::default())
             .init_resource::<RenderedViewport>().init_resource::<RenderedTilesetArt>()
             .init_resource::<Assets<Image>>()
             .init_resource::<crystal_render_api::VisualWorldFrame>()

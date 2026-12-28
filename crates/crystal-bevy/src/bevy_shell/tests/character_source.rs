@@ -48,7 +48,10 @@ fn mankato_full_native_guide_keeps_every_lcd_building_slot_and_exact_map_atlas()
         },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),..Default::default()}).unwrap();
         shell.render_test_guide_overview=overview;
         let before=shell.shell.snapshot().unwrap().state_checksum;
+        // Static headless sprite sync requires the native Idle clock
+        // resource even when no idle animation is being advanced.
         let mut app=App::new();app.insert_resource(shell)
+            .insert_resource(bevy::prelude::Time::<()>::default())
             .init_resource::<RenderedViewport>().init_resource::<RenderedTilesetArt>()
             .init_resource::<Assets<Image>>()
             .init_resource::<crystal_render_api::VisualWorldFrame>()
@@ -135,7 +138,10 @@ fn aligned_source_windows_publish_the_player_on_its_authoritative_gameplay_tile(
             spawn_identifier,map_name:map.into(),tile_x:x,tile_y:y,
         },BevyShellConfig {smoke_player_name:Some("CHRIS".into()),..Default::default()}).unwrap();
         let before=shell.shell.snapshot().unwrap().state_checksum;
+        // Static headless sprite sync requires the native Idle clock
+        // resource even when no idle animation is being advanced.
         let mut app=App::new();app.insert_resource(shell)
+            .insert_resource(bevy::prelude::Time::<()>::default())
             .init_resource::<RenderedViewport>().init_resource::<RenderedTilesetArt>()
             .init_resource::<Assets<Image>>()
             .init_resource::<crystal_render_api::VisualWorldFrame>()
@@ -226,6 +232,7 @@ fn classic_player_keeps_human_art_when_item_balls_share_the_map() {
         assert_eq!(runtime_shell.shell.snapshot().unwrap().overworld.mode, MovementMode::Normal);
         let mut app = App::new();
         app.insert_resource(runtime_shell)
+            .insert_resource(bevy::prelude::Time::<()>::default())
             .insert_resource(RenderedViewport::default())
             .insert_resource(RenderedTilesetArt::default())
             .init_resource::<Assets<Image>>()
