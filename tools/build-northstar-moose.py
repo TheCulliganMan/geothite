@@ -102,6 +102,23 @@ for stage,species in enumerate(('wadebud','rakehorn','marshrack')):
   # Root-linked antler palm. Three rounded lobes rise from a SINGLE
   # cupped sheet, with deep channels sculpted across both colored faces.
   # Calf is a narrow two-lobe fork; adolescent broad; mature huge.
+  # Four substantive broad flattened tines on the adult's ONE
+  # continuous palmate rack, separated by deep rounded notches. Solve
+  # the upper surface envelope on the existing 40 authoring stations
+  # so crest reach, normalized head height and native gait remain exact.
+  def mature_tines(t):
+   peaks=[(.175,1.0,.082),(.375,.95,.088),(.600,.88,.094),(.825,.76,.095)]
+   broad=max(g*math.exp(-((t-c)/w)**6) for c,g,w in peaks)
+   return (11+26*broad)/max(.50,wave(t)**.44)
+  def adult_antler_scale():
+   lo,hi=0.,2.
+   for _ in range(48):
+    k=(lo+hi)/2
+    height=max(82+11*t+2.5*wave(t)+wave(t)**.52*mature_tines(t)*k for t in (j/40 for j in range(41)))
+    if height<125.73155:lo=k
+    else:hi=k
+   return (lo+hi)/2
+  antler_scale=adult_antler_scale() if stage==2 else 1.
   def palm(t,a):
    f=math.sin(a);u=math.cos(a);r=wave(t)**.52
    spread=[25,42,58][stage]
@@ -110,14 +127,20 @@ for stage,species in enumerate(('wadebud','rakehorn','marshrack')):
    lobes=2 if stage==0 else 3
    comb=(.5+.5*math.cos(2*PI*(t-.18)*lobes))**2
    upper=(6+stage*5)+(8+stage*6)*comb
+   if stage==2:upper=mature_tines(t)*antler_scale
    lower=3+stage*4
    y=82+[19,14,11][stage]*t+2.5*b+r*(upper if u>=0 else lower)*u
    groove=(.5+.5*math.cos(2*PI*t*lobes+2.4*u))**9
    z=fore+9-9*t+3*b+r*(4+stage*2.8)*f-2.1*groove*r*f
+   if stage==2:
+    # Palinately flattened woody rack, not rounded conical spikes.
+    # A thin continuous antler surface follows actual four-tine crest.
+    z=fore+9-9*t+3*b+r*(5.7-1.8*groove)*f
    border=clamp((abs(u)-.73)*3.2)
    if stage==0:return(x,y,z),pigment(.17*border,.08*(1-groove),.96)
    if stage==1:return(x,y,z),pigment(.18*border,.95*(1-groove),.95*groove)
-   return(x,y,z),pigment(.31*border,.16*groove,.95*(1-border))
+   ridge=clamp((abs(u)-.64)*5)*clamp((mature_tines(t)-15)/20)
+   return(x,y,z),pigment(.19*border+.08*ridge,.06*groove,.96*(1-.33*border-.12*ridge)*(1-.41*groove))
   mesh_part(species,'scalloped rake palm',antler,40,28,palm,0)
   # Individually articulated long legs with knee/hock taper and broad
   # split bog hooves: preserve its actual moving hind and front joints.
@@ -149,6 +172,16 @@ for stage,species in enumerate(('wadebud','rakehorn','marshrack')):
  if stage:
   def bell(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.62
+   if stage==2:
+    # Adult marsh moose has a visible hanging browsing bell beneath the
+    # muzzle. One flattened tapered root leaf bends toward the front,
+    # rather than a short round blob recessed between its legs.
+    taper=r*(1-.38*t)
+    x=taper*14*u
+    y=52-29*t+r*1.5*f
+    z=fore+20+13*t+r*3.8*f
+    central=clamp(1-2.8*abs(u))
+    return(x,y,z),pigment(.16*central*clamp(f),.92*clamp((f+.18)*2.1)*(.65+.35*central),.91*clamp((-f+.25)*2.1))
    return(r*(8+stage*2)*u,51-25*t+r*2*f,fore+20+8*t+r*7*f),pigment(.14*clamp(f),.94*clamp((f+.25)*2.0),.88*clamp((-f+.1)*2.2))
   mesh_part(species,'hanging root bell','body',24,20,bell,0)
 
