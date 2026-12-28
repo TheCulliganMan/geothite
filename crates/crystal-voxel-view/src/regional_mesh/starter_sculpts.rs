@@ -1019,6 +1019,26 @@ mod tests {
     }
 
     #[test]
+    fn sparkveil_has_native_cobalt_and_lime_bands_on_both_surfaces_of_its_electric_arcs() {
+        let parts = AURORAS.parts.iter().filter(|p| p.species == "sparkveil").collect::<Vec<_>>();
+        let lens = parts.iter().find(|p| p.name == "continuous four-point north-star living lens").unwrap();
+        assert!(lens.pigments.iter().filter(|w| w[1] > 0.8).count() > 2500);
+        assert!(lens.pigments.iter().filter(|w| w[2] > 0.8).count() > 600);
+        let arcs = parts.iter().filter(|p| matches!(p.name.as_str(),
+            "arched upper aurora shoulder sweep" | "layered magnetic aurora curtain")).collect::<Vec<_>>();
+        assert_eq!(arcs.len(), 4);
+        for p in arcs {
+            let sides = if p.name == "arched upper aurora shoulder sweep" {23} else {26};
+            let rings = p.pigments[1..p.pigments.len()-1].chunks_exact(sides);
+            let majority: Vec<_> = rings.map(|r| r.iter().filter(|w| w[1] > w[2]).count() > sides/2).collect();
+            assert!(p.pigments.iter().filter(|w| w[1] > 0.8).count() > 250);
+            assert!(p.pigments.iter().filter(|w| w[2] > 0.8).count() > 290);
+            assert!(majority.windows(2).filter(|r| r[0] != r[1]).count() >= 4,
+                "each curved limb needs multiple actual alternating electrical bands, not a washed-out gradient");
+        }
+    }
+
+    #[test]
     fn whitewhirl_banking_wings_have_wide_five_tip_arcs_and_pale_open_faces() {
         let parts=BUNTINGS.parts.iter().filter(|p|p.species=="whitewhirl").collect::<Vec<_>>();
         assert_eq!(parts.len(),25);
