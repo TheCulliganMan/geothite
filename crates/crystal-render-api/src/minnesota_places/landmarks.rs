@@ -487,27 +487,10 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (BORDER, &[(3, 5), (4, 5), (5, 5), (6, 5)]),
             ],
         ),
-        "MnLeagueChampion" => (
-            HONEY,
-            &[
-                (CROWN, &[(3, 9), (6, 9)]),
-                (
-                    RAIL,
-                    &[
-                        (3, 11),
-                        (3, 12),
-                        (3, 13),
-                        (3, 14),
-                        (6, 11),
-                        (6, 12),
-                        (6, 13),
-                        (6, 14),
-                    ],
-                ),
-                (KNOT, &[(3, 10), (6, 10), (3, 15), (6, 15)]),
-                (WING, &[(3, 18), (3, 17), (6, 18), (6, 17)]),
-            ],
-        ),
+        // The rebuilt axial ceremonial floor supplies its own compass and
+        // bronze border. The old small-room stamps used only the left side
+        // of the expanded floor and are absent from the actual 2D artwork.
+        "MnLeagueChampion" => return,
         "MnLeagueHallOfFame" => (
             NAVY,
             &[
