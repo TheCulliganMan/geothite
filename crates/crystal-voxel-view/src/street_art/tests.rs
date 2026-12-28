@@ -66,6 +66,37 @@ fn artwork_has_finite_faces_and_moving_parts_keep_their_pivots() {
 }
 
 #[test]
+fn mankato_four_curved_metal_vanes_keep_lights_joint_and_board_clearance() {
+    let item = EXHIBITS.iter().find(|e| e.town == "MnMankato").unwrap();
+    assert!(matches!(item.design.form, Form::Mill(4)));
+    assert_eq!(item.boards, &[[26, 10], [38, 20]]);
+    let mesh = item.design.moving();
+    assert!((1000..4096).contains(&mesh.positions.len()));
+    assert!(
+        mesh.positions
+            .iter()
+            .all(|&p| p[0].hypot(p[1]) < 1.045 && p[2].abs() < 0.3)
+    );
+    assert!(mesh.normals.iter().all(|&n| Vec3::from(n).is_normalized()));
+    let bulbs = item.design.lights();
+    for bulb in bulbs.positions.as_chunks::<24>().0 {
+        let center = bulb.iter().copied().map(Vec3::from).sum::<Vec3>() / 24.;
+        assert!(
+            mesh.positions
+                .iter()
+                .any(|&p| center.abs_diff_eq(Vec3::from(p), 1e-5))
+        );
+    }
+    for step in 0..96 {
+        let q = item.design.form.rotation(step as f32 * 0.25, 0.8);
+        for &p in &mesh.positions {
+            let pos = item.design.form.pivot() + q * Vec3::from(p);
+            assert!(pos.y > 2.35 && pos.x.abs() < 1.045);
+        }
+    }
+}
+
+#[test]
 fn lake_vanes_keep_their_lights_on_the_rig_and_clear_the_sign() {
     for (town, address) in [("MnGrandMarais", [12, 14]), ("MnLeechLake", [16, 14])] {
         let item = EXHIBITS

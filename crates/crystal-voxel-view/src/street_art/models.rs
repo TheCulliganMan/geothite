@@ -187,6 +187,7 @@ impl Design {
                     let color = if i % 2 == 0 { a } else { b };
                     let tip = along * 1.04;
                     match self.form {
+                        Form::Mill(4) => m.mankato_vane(along, across, color),
                         Form::Mill(_) => {
                             // A folded vane catches light along its curled return.
                             let fold = along * 0.51 + across * 0.46 + Vec3::Z * 0.17;
@@ -304,6 +305,73 @@ impl Sculpture {
         }
     }
 
+    fn mankato_vane(&mut self, along: Vec3, across: Vec3, enamel: u32) {
+        // Four-piece civic wind sculpture. The old two coplanar folds read
+        // as cardboard. Give the authentic lilac/lemon vanes curved metal
+        // across their width, rolled edges, a return and a spoke connection.
+        // Every radial section stays inside the former rotating footprint.
+        const RINGS: [(f32, f32, f32, f32); 7] = [
+            (0.20, 0.02, 0.085, 0.028),
+            (0.32, 0.09, 0.15, 0.070),
+            (0.48, 0.15, 0.22, 0.115),
+            (0.64, 0.16, 0.25, 0.126),
+            (0.79, 0.08, 0.21, 0.084),
+            (0.91, 0.0, 0.13, 0.040),
+            (1.02, -0.06, 0.038, 0.012),
+        ];
+        let point = |(r, sweep, w, depth): (f32, f32, f32, f32), v: f32, front: bool| {
+            // Curved cross-section: gentle cup on the main metal face,
+            // returned trailing edge with increased depth as the vane curls.
+            let curl = (1. - v * v) * 0.052 + v * 0.078;
+            let z = depth + curl - 0.052 + if front { 0.009 } else { -0.009 };
+            along * r + across * (sweep + w * v) + Vec3::Z * z
+        };
+        let cols = [-1., -0.62, 0., 0.62, 1.];
+        for pair in RINGS.windows(2) {
+            for c in cols.windows(2) {
+                let p = point(pair[0], c[0], true);
+                let q = point(pair[1], c[0], true);
+                let r = point(pair[1], c[1], true);
+                let s = point(pair[0], c[1], true);
+                self.face([p, q, r, s], enamel);
+                self.face(
+                    [
+                        point(pair[0], c[1], false),
+                        point(pair[1], c[1], false),
+                        point(pair[1], c[0], false),
+                        point(pair[0], c[0], false),
+                    ],
+                    enamel,
+                );
+            }
+            for edge in [-1., 1.] {
+                let a = point(pair[0], edge, true);
+                let b = point(pair[1], edge, true);
+                let d = point(pair[0], edge, false);
+                let c = point(pair[1], edge, false);
+                self.face([a, b, c, d], BRONZE);
+                // Narrow folded brass edge catches light without a giant gold
+                // decoration; it is connected continuously along each return.
+                self.rod(a, b, 0.014, BRASS);
+            }
+        }
+        for ring in [RINGS[0], RINGS[6]] {
+            for c in cols.windows(2) {
+                self.face(
+                    [
+                        point(ring, c[0], true),
+                        point(ring, c[1], true),
+                        point(ring, c[1], false),
+                        point(ring, c[0], false),
+                    ],
+                    BRONZE,
+                );
+            }
+        }
+        let mount = along * 0.20 + Vec3::Z * 0.027;
+        self.rod(Vec3::ZERO, mount, 0.055, IRON);
+        self.rod(mount, along * 0.91 + Vec3::Z * 0.04, 0.021, BRONZE);
+    }
     fn kite(&mut self, a: u32, b: u32) {
         let cross = Vec3::new(-0.34, 4.12, 0.);
         let chest = cross + Vec3::Z * 0.28;
