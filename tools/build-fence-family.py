@@ -1,8 +1,8 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-fence-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.abspath(sys.argv[sys.argv.index('--')+1]) if '--' in sys.argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -73,6 +73,45 @@ def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
   elif color==AMBER:w=mix(AMBER,VIOLET,.22*max(0,-sin(a)))
   return tuple(q),w
  return loft(s,name,j,f,n,m)
+def driftpeg_posts(s):
+ # Original packed Driftpeg is a compact FOUR-legged glacial animal
+ # with vertical snow-covered pegs across its back, not a standing
+ # humanoid holding an ice slat. Four grown supports and one taller
+ # central dorsal peg; all five have physically squared side faces.
+ def sp(v,p=.43):return math.copysign(abs(v)**p,v)
+ def trunk(t,a):
+  r=sin(pi*t)**.44;u,v=cos(a),sin(a)
+  return(23*r*sp(u),26+16*r*sp(v),-31+57*t),mix(VIOLET,AMBER,.26+.50*max(0,v))
+ loft(s,'compact quadrupedal glacial trunk','body',trunk,30,28,True)
+ for side,lr in [(-1,'left'),(1,'right')]:
+  for front in [True,False]:
+   z=17 if front else -23; x=side*20
+   owner=lr if front else 'body'
+   foot='foot_'+lr if front else 'hind_'+lr
+   height=(49 if front else 57)+(1 if side>0 else -1)
+   def peg(t,a,x=x,z=z,height=height):
+    r=min(1,t*12,(1-t)*10)**.25
+    cap=max(0,min(1,(t-.77)*7.4))
+    capfront=1+(.10*cos(4*a+side))*cap
+    xx=x+10.5*r*sp(cos(a))*capfront;zz=z+10.8*r*sp(sin(a))*capfront
+    yy=15+(height-15)*t+1.5*r*cap*cos(3*a)
+    ice=mix(VIOLET,AMBER,max(0,min(1,(cos(a)*side+.85)*1.8)))
+    stripe=max(0,min(1,1-abs(cos(a)-.38)*9))*max(0,min(1,(t-.11)*3))*max(0,min(1,(.82-t)*5))
+    return(xx,yy,zz),mix(mix(ice,WHITE,.46*stripe),WHITE,cap)
+   loft(s,'snow-capped vertical grown ice peg '+lr+(' front' if front else ' hind'),owner,peg,28,28,True)
+   # Four individually articulated tapered legs, anchored under each
+   # corresponding grown post, ending in big low snowy paws.
+   tube(s,'short thick quadrupedal ice leg '+lr+(' front' if front else ' hind'),foot,[(x,31,z,0,0),(x,25,z,10,10),(x,13,z+2,11,11),(x,7,z+3,0,0)],VIOLET,n=22,m=20)
+   def paw(t,a,x=x,z=z):
+    r=sin(pi*t)**.30;u,v=sp(cos(a),.48),sp(sin(a),.48)
+    cap=max(0,min(1,(t-.52)*3.4))
+    return(x+13.0*r*u,16*t,z+5+14*r*v),mix(mix(VIOLET,AMBER,.68),WHITE,cap)
+   loft(s,'broad planted snowy paw '+lr+(' front' if front else ' hind'),foot,paw,20,24,True)
+ def central(t,a):
+  r=min(1,t*12,(1-t)*10)**.25;u,v=cos(a),sin(a);cap=max(0,min(1,(t-.77)*8))
+  return(10.8*r*sp(u),22+40*t+1.6*cap*r*cos(3*a),-27+10.5*r*sp(v)),mix(mix(VIOLET,AMBER,.35+.48*max(0,u)),WHITE,cap)
+ loft(s,'highest central snowy dorsal ice peg','body',central,30,28,True)
+
 def fence(s,rails):
  span=23+8*rails;top=34+22*rails;neck=36+3*rails
  # Squarish glacial cross sections with beveled edges, no generic
@@ -80,7 +119,8 @@ def fence(s,rails):
  def sp(x,p=.48):return math.copysign(abs(x)**p,x)
  # Distinct sag, two slats, and adult arched shelter retaining source
  # negative spaces. Layered raised cornice sculpted into each rail.
- for i in range(rails):
+ if rails==1:driftpeg_posts(s)
+ for i in range(0 if rails==1 else rails):
   height=31+23*i
   def rail(t,a):
    x=2*t-1;q=max(0,1-x*x)**.22;back=sin(a);up=cos(a)
@@ -113,10 +153,9 @@ def fence(s,rails):
  loft(s,'sloping ice face and sculpted snow cap','head',cap,28,32,True)
  for sign in (-1,1):
   lr='left' if sign<0 else 'right';arm=lr;foot='foot_'+lr;x=sign*span;peak=top+sign*(2+rails)
-  ell(s,'rounded snow brow cap '+lr,'head',(sign*8,neck+15,27),(12,8,20),WHITE,shade=False,n=12,m=18)
+  if rails>1:ell(s,'rounded snow brow cap '+lr,'head',(sign*8,neck+15,27),(12,8,20),WHITE,shade=False,n=12,m=18)
   if rails==1:
-   ell(s,'juvenile ice cheek ear '+lr,'head',(sign*16,neck+14,23),(9,12,8),AMBER,-sign*24,True,False,n=12,m=18)
-   ell(s,'dark facet of ear '+lr,'head',(sign*19,neck+15,29),(5,7,4),VIOLET,-sign*24,False,False,n=10,m=14)
+   pass # Packed juvenile has a single smooth snowlid, not ears.
   else:
    tube(s,'swept head ice cheek crest '+lr,'head',[(sign*13,neck+9,24,0,0),(sign*17,neck+12,20,9,7),(sign*(14+5*rails),neck+19+3*rails,11,0,0)],AMBER,n=18,m=14)
   if rails==3:
@@ -124,12 +163,13 @@ def fence(s,rails):
    tube(s,'long cheek icicle '+lr,'head',[(sign*14,neck,38,0,0),(sign*16,neck-5,39,6,5),(sign*21,neck-21,42,0,0)],WHITE,n=16,m=12)
   tube(s,'cheek snow fringe '+lr,'head',[(sign*14,neck+6,35,0,0),(sign*14,neck+1,35,5,4),(sign*16,neck-11,34,0,0)],WHITE,n=14,m=12)
   # Eyes are embedded dark and frosty focused, not cartoon bulbous eyes.
-  ell(s,'embedded dark ice eye socket '+lr,'lid_0',(sign*11,neck+2,43),(8,8,6),VIOLET,shade=False,n=12,m=18)
-  ell(s,'ice blue iris '+lr,'lid_0',(sign*11,neck+2,48),(5.8,6.2,2.6),AMBER,shade=False,n=12,m=16)
-  ell(s,'focused gaze '+lr,'focus_0',(sign*11,neck+2.3,50.2),(3.1,4.7 if rails==1 else 3.5,1.8),INK,shade=False,n=12,m=16)
-  ell(s,'small eye glint '+lr,'focus_0',(sign*11-1,neck+3.8,51.7),(.9,1.1,.6),WHITE,shade=False,n=10,m=12)
-  ell(s,'moving eyelid edge '+lr,'edge_0',(sign*11,neck+6.6,49),(5.0,1,1.5),VIOLET,shade=False,n=10,m=12)
+  ell(s,'embedded dark ice eye socket '+lr,'lid_0',(sign*11,neck+2,45 if rails==1 else 43),((6,6,2.5) if rails==1 else (8,8,6)),VIOLET,shade=False,n=12,m=18)
+  ell(s,'ice blue iris '+lr,'lid_0',(sign*11,neck+2,47.2 if rails==1 else 48),((4.5,5.2,1.5) if rails==1 else (5.8,6.2,2.6)),AMBER,shade=False,n=12,m=16)
+  ell(s,'focused gaze '+lr,'focus_0',(sign*11,neck+2.3,48.7 if rails==1 else 50.2),((2.8,3.8,.9) if rails==1 else (3.1,3.5,1.8)),INK,shade=False,n=12,m=16)
+  ell(s,'small eye glint '+lr,'focus_0',(sign*11-1,neck+3.8,49.4 if rails==1 else 51.7),((.8,1.0,.4) if rails==1 else (.9,1.1,.6)),WHITE,shade=False,n=10,m=12)
+  ell(s,'moving eyelid edge '+lr,'edge_0',(sign*11,neck+6.6,47.9 if rails==1 else 49),((4.0,.8,.8) if rails==1 else (5.0,1,1.5)),VIOLET,shade=False,n=10,m=12)
   ell(s,'articulated stern snow brow '+lr,'brow_'+lr,(sign*11,neck+10,43),(10,4,5),AMBER if rails==3 else WHITE,sign*(11*rails-8),shade=False,n=14,m=18)
+  if rails==1:continue
   if rails>1:
    tube(s,'vertical fixed ice mortise '+lr,'body',[(x-sign*5,29,0,0,0),(x-sign*5,38,0,8,7),(x-sign*5,top-21,0,0,0)],VIOLET,n=16,m=14)
    tube(s,'neck brace into snow rail '+lr,'body',[(sign*10,neck-5,14,0,0),(sign*20,neck-7,9,11,9),(x,31,0,0,0)],VIOLET,n=18,m=14)
@@ -164,18 +204,25 @@ def fence(s,rails):
   loft(s,'planted faceted ice foot '+lr,foot,hoof,18,24,True)
   ell(s,'snow-covered toe '+lr,foot,(x,10,15),(14,5,11),WHITE,shade=False,n=12,m=18)
   ell(s,'rear snow heel '+lr,foot,(x,10,-8),(11,6,10),WHITE,shade=False,n=10,m=16)
+ if rails==1:
+  # One snow blanket grown across upper face. No disconnected
+  # ear/cap balls obscuring the large friendly ice face.
+  def snowlid(t,a):
+   r=sin(pi*t)**.41;u,v=cos(a),sin(a)
+   return(22*r*sp(u,.58),neck+17-15*t+4.5*r*v,8+42*t),mix(AMBER,WHITE,max(0,min(1,(v+.36)*3.8)))
+  loft(s,'single sloping packed snow face blanket','head',snowlid,30,30)
  # Faceted projecting face ledge, not a round animal muzzle.
  def muzzle(t,a):
   q=sin(pi*t)**.34;u=cos(a);v=sin(a)
-  return (12*sp(u,.62)*q,neck-5-8*cos(pi*t),43+10*sp(v,.62)*q),mix(AMBER,WHITE,max(0,min(1,(t-.20)*2)))
+  return ((10 if rails==1 else 12)*sp(u,.62)*q,neck-5-8*cos(pi*t),43+(5 if rails==1 else 10)*sp(v,.62)*q),mix(AMBER,WHITE,max(0,min(1,(t-.20)*2)))
  loft(s,'angular projecting snow covered face ledge','head',muzzle,18,24)
  def nose(t,a):
   q=sin(pi*t)**.32;u=cos(a);v=sin(a)
-  return (5*sp(u,.50)*q,neck-3-3*cos(pi*t),53.8+4*sp(v,.50)*q),VIOLET
+  return ((3 if rails==1 else 5)*sp(u,.50)*q,neck-3-3*cos(pi*t),(50.2 if rails==1 else 53.8)+(1.5 if rails==1 else 4)*sp(v,.50)*q),VIOLET
  loft(s,'faceted dark ice nose','head',nose,12,16,True)
- ell(s,'nose glint','head',(-2,neck-2,58),(1,1,1),WHITE,shade=False,n=10,m=12)
- ell(s,'articulated mouth seam','jaw',(0,neck-10,48),(9,2,7),INK,shade=False,n=12,m=16)
- ell(s,'articulated ice chin','jaw',(0,neck-12,44),(11,4,10),AMBER,shade=False,n=12,m=18)
+ ell(s,'nose glint','head',(-2,neck-2,51.8 if rails==1 else 58),((.65,.65,.45) if rails==1 else (1,1,1)),WHITE,shade=False,n=10,m=12)
+ ell(s,'articulated mouth seam','jaw',(0,neck-10,47 if rails==1 else 48),((6,1.2,2) if rails==1 else (9,2,7)),INK,shade=False,n=12,m=16)
+ ell(s,'articulated ice chin','jaw',(0,neck-12,44),((10,3,5) if rails==1 else (11,4,10)),AMBER,shade=False,n=12,m=18)
 for s,rails in [('driftpeg',1),('fencicle',2),('rimeguard',3)]:fence(s,rails)
 
 # Evaluate EXACT Blender geometry to native format; certify closed, orientable, manifold parts.
@@ -208,7 +255,7 @@ for s,obs in species_objects.items():
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'fence-family.blend'))
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
-scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
 scene.world.color=(.35,.35,.35);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.95
 bpy.ops.object.camera_add();cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=1.95

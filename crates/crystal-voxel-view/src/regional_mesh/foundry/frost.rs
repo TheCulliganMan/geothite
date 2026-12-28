@@ -35,8 +35,17 @@ pub(super) fn fence(m: &mut Model, name: &str) {
     let neck = 36 + 3 * rails;
     m.eye_joints(HEAD, neck + 2, 6);
     m.jaw([0, neck - 9, 40]);
-    for (s, arm, _, _, _) in SIDES {
-        m.hinge(arm, [s * span, 32 + 6 * rails, 0]);
+    for (s, arm, _, _, foot) in SIDES {
+        if name=="driftpeg" {
+            // Original juvenile has four planted supports below its
+            // actual vertical ice pegs, not two humanoid feet.
+            m.hinge(arm,[s*20,25,17]);
+            m.hinge(foot,[s*20,21,17]);
+            let hind=if s<0 {crate::regional_species::LEFT_HIND} else {crate::regional_species::RIGHT_HIND};
+            m.hinge(hind,[s*20,21,-23]);
+        } else {
+            m.hinge(arm, [s * span, 32 + 6 * rails, 0]);
+        }
         let brow = if s < 0 {
             crate::regional_species::LEFT_BROW
         } else {

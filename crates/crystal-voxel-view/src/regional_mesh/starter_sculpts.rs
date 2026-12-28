@@ -993,6 +993,32 @@ mod tests {
         assert!(feelers.iter().all(|p|p.pigments.iter().filter(|w|w[1]>0.65).count()==65));
     }
     #[test]
+    fn driftpeg_has_five_upright_snow_pegs_and_four_independent_planted_paws() {
+        let parts=FENCES.parts.iter().filter(|p|p.species=="driftpeg").collect::<Vec<_>>();
+        assert_eq!(parts.len(),37);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),14_126);
+        assert_eq!(parts.iter().filter(|p|p.name.starts_with("snow-capped vertical grown ice peg")).count(),4);
+        assert_eq!(parts.iter().filter(|p|p.name=="highest central snowy dorsal ice peg").count(),1);
+        assert!(parts.iter().all(|p|!p.name.starts_with("snow-capped ice rail") && !p.name.contains("juvenile ice cheek ear")));
+        for side in ["left","right"] {
+            for (end,joint) in [("front",format!("foot_{side}")),("hind",format!("hind_{side}"))] {
+                let paw=parts.iter().find(|p|p.name==format!("broad planted snowy paw {side} {end}")).unwrap();
+                let leg=parts.iter().find(|p|p.name==format!("short thick quadrupedal ice leg {side} {end}")).unwrap();
+                assert_eq!(paw.joint,joint);
+                assert_eq!(leg.joint,joint);
+                assert!(paw.positions.iter().any(|p|p[1]==0.0));
+                let z=paw.positions.iter().map(|v|v[2]).sum::<f32>()/paw.positions.len() as f32;
+                assert!(if end=="front" {z>20.0} else {z< -15.0});
+            }
+        }
+        for p in parts.iter().filter(|p|p.name.contains("grown ice peg") || p.name.contains("dorsal ice peg")) {
+            let lo=p.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+            let hi=p.positions.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max);
+            assert!(hi-lo>30.0);
+            assert!(p.pigments.iter().filter(|w|w[0]>0.8).count()>60);
+        }
+    }
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1722,7 +1748,7 @@ mod tests {
             ("clinklaw", 34),
             ("trapnack", 54),
             ("tactunnel", 25),
-            ("driftpeg", 53),
+            ("driftpeg", 37),
             ("fencicle", 68),
             ("rimeguard", 83),
             ("burrowbill", 20),

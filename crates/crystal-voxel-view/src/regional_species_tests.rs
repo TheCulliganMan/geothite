@@ -2498,3 +2498,23 @@ fn kettlurk_continuous_curtain_arm_skin_moves_from_body_through_arm_into_distal_
         }
     }
 }
+
+#[test]
+fn driftpeg_four_native_paws_stay_attached_through_original_motion() {
+    let rig=fixture("driftpeg");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("/broad planted snowy paw")).count(),4);
+    for id in [LEFT_FOOT,RIGHT_FOOT,super::LEFT_HIND,super::RIGHT_HIND] {
+        assert!(rig.joint_indices.iter().zip(&rig.joint_weights).any(|(indices,weights)|
+            indices.iter().zip(weights).any(|(&joint,&weight)|usize::from(joint)==id && weight>0.65)));
+    }
+    assert!(rig.joints[LEFT_FOOT].bind.translation.z>rig.joints[super::LEFT_HIND].bind.translation.z+0.45);
+    assert!(rig.joints[RIGHT_FOOT].bind.translation.z>rig.joints[super::RIGHT_HIND].bind.translation.z+0.45);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
