@@ -64,6 +64,7 @@ mod minnesota_route_art;
 mod prairie_timber;
 mod north_exposed_piers;
 mod rapids_quay;
+mod mill_waterfront;
 mod valley_bridge;
 mod voyageurs_causeway;
 mod stcloud_causeway;
