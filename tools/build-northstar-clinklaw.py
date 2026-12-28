@@ -1,5 +1,5 @@
 """Original Northstar Clinklaw and Trapnack crayfish sculpture; native 4-ink joint skin.
-Blender --background --threads 3 --python build-northstar-tactunnel.py -- OUTPUT
+Blender --background --threads 3 --python build-northstar-clinklaw.py -- OUTPUT [--mesh-only]
 Native model units x across, y up, +z face. Pose parts retain original pivots.
 """
 import bpy,bmesh,json,math,sys
@@ -18,6 +18,8 @@ def native(p):return [round(p.x*100,5),round(p.z*100,5),round(-p.y*100,5)]
 def pigment(w=0,l=0,d=0):
  a=[max(0,min(1,x)) for x in (w,l,d)];s=max(1,sum(a));return (*[x/s for x in a],1)
 def clamp(x):return max(0,min(1,x))
+def soften(x):
+ x=clamp(x);return x*x*(3-2*x)
 def materials(species):
  mat=bpy.data.materials.new(species+' native pigment studio');mat.use_nodes=True
  nodes=mat.node_tree.nodes;links=mat.node_tree.links
@@ -99,6 +101,14 @@ for s in specs:
   flank=(.92+.08*math.cos(PI*2*t))
   x=36*R*u*flank;y=40+29*R*v
   rim=clamp((abs(v)-.44)*3)*.6
+  if not adult:
+   # Broad copper mantle with crisp slate underside; the rear band joins
+   # original segmented tail, not a dull all-grey generic shell.
+   copper=soften((v+.13)*5)
+   stripe=soften((.12-abs(t-.27))*10)*.78
+   steel=max(1-copper,stripe)
+   gleam=.12*soften((v-.78)*6)*(1-steel)
+   return (x,y,z),pigment(gleam,.96*(1-steel)*(1-gleam),.93*steel)
   return (x,y,z),pigment(.012,.08+.18*rim,.89-.18*rim)
  part(s,'continuous cephalothorax','body',26,28,core)
  for i in range(5 if adult else 3):
@@ -109,6 +119,10 @@ for s in specs:
    R=math.sin(PI*t)**.38;u=math.cos(a);v=math.sin(a)
    rib=.9+.1*math.cos(2*PI*t);zz=z+10*math.cos(PI*t)
    b=clamp((.18-abs(t-.20))*9)+clamp((t-.83)*10)
+   if not adult:
+    steel=soften((b-.16)*2.1)
+    glare=.22*soften((v-.87)*8)*soften((.18-abs(t-.29))*8)*(1-steel)
+    return (wid*R*u*rib,40-i*1.7+h*R*v+5*R*max(0,v)**2,zz),pigment(glare,.93*(1-steel)*(1-glare),.96*steel)
    return (wid*R*u*rib,40-i*1.7+h*R*v,zz),pigment(.035*b,.80-.73*b,.17+.70*b)
   part(s,'overlapping abdominal carapace plate','body',15,26,plate)
  # helmet with broad tapered rostrum, separate jaw remains native animated
@@ -122,7 +136,17 @@ for s in specs:
  for sign,joint,tip,feeler,foot,hind in [(-1,'left','tip_left','crest','foot_left','hind_left'),(1,'right','tip_right','crest_right','foot_right','hind_right')]:
   # Tall lively eyestalks, canonical native gaze sits at [±20,78,47].
   tube(s,'organic jointed eyestalk','head',[(sign*12,49,37),(sign*16,59,38),(sign*19,72,40),(sign*20,78,41)],[6,5.5,4.6,5],shell,rows=17,sides=14)
-  ell(s,'eyestalk terminal shield','head',(sign*20,78,41),(11,11,11),shell)
+  if adult:
+   ell(s,'eyestalk terminal shield','head',(sign*20,78,41),(11,11,11),shell)
+  else:
+   # The approved large white eye caps continue into the copper stalk.
+   # Actual moving pupil/lid remain assembled by Rust at the same hinge.
+   def eye_cap(t,a):
+    front=math.sin(a)
+    white=soften((front-.10)*5)*soften((.87-t)*5)
+    rim=soften((.19-abs(front-.14))*8)*.33
+    return pigment(.97*white,.91*(1-white)*(1-rim),rim*(1-white))
+   ell(s,'eyestalk terminal shield','head',(sign*20,78,41),(11,11,11),eye_cap)
   tube(s,'segmented curved sensory antenna',feeler,[(sign*7,45,51),(sign*15,58,58),(sign*(33 if adult else 24),66,68),(sign*(51 if adult else 35),66,78)],[3.5,3,2.2,1.2],edge,rows=22,sides=10)
   # Three separate walking limbs on real gait owners, with triangular armored
   # tarsal feet and a visible light cuticle edge.
@@ -133,7 +157,16 @@ for s in specs:
   def palm(t,a):
    R=math.sin(PI*t)**.67;u=math.cos(a);v=math.sin(a);z=36+32*t
    w=r*(.75+.25*math.sin(PI*t));y=43+r*.78*R*v
+   if not adult:
+    # Vertical shield-like palm, not a little horizontal ball. Keep x/z
+    # support extent and the exact original native claw-owner pivot.
+    y=43+r*1.19*R*math.copysign(abs(v)**.76,v)
    stripe=clamp((v-.23)*2);bevel=clamp((abs(u)-.55)*3)
+   if not adult:
+    outer=soften((sign*u+.13)*5)
+    steel=1-outer
+    ridge=max(.38*soften((.20-abs(sign*u+.10))*7)*soften((v-.30)*3),.57*soften((v-.62)*5)*soften((.19-abs(t-.32))*8))
+    return (sign*49+w*R*u,y,z),pigment(ridge,.95*(1-steel)*(1-ridge),.93*steel*(1-ridge))
    return (sign*49+w*R*u,y,z),pigment(.025+.10*bevel,.19+.48*stripe,.76-.47*stripe)
   part(s,'flattened claw palm',tip,24,24,palm)
   for finger in (-1,1):
@@ -146,6 +179,15 @@ for s in specs:
     z=53+37*t
     thickness=(r-5)*(1-t)+2
     ridge=clamp((t-.48)*2.2)*.80
+    if not adult:
+     # Claws have large opposing, tapered metallic blades. Broaden the
+     # vertical section into a plate while keeping x/z and hinge invariant.
+     y=47+(y-47)*1.10
+     yy=y+thickness*1.28*R*math.copysign(abs(v)**.62,v)
+     outside=soften((sign*u+.16)*4.8)
+     steel=max(1-outside,soften((t-.61)*7)*.85)
+     edge=max(.63*soften((.16-abs(sign*u+.12))*8)*soften((v+.02)*2.6)*soften((.91-t)*5),.73*soften((v-.66)*5)*soften((.22-abs(t-.43))*8))
+     return (sign*x+thickness*R*u,yy,z),pigment(edge,.93*(1-steel)*(1-edge),.95*steel*(1-edge))
     return (sign*x+thickness*R*u,y+thickness*.76*R*v,z),pigment(.20*ridge,.12+.62*ridge,.82-.61*ridge)
    part(s,'interlocking trap pincer' if adult else 'curved opposing claw finger',tip,25,20,digit)
    if adult:
@@ -179,7 +221,8 @@ for s in specs:
   ell(s,'preview black pupil','head',(sign*20,77,52),(3.5,4,2),ink,0,False)
  tube(s,'preview tucked oral seam','head',[(-12,36,58),(0,33,63),(12,36,58)],[2,2,2],ink,rows=15,sides=12,export=False)
 (out/'crayfish-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'crayfish-family.blend'))
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'crayfish-family.blend'),compress=True)
+if '--mesh-only' in sys.argv: sys.exit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
