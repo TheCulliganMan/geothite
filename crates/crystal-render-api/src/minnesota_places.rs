@@ -60,6 +60,8 @@ pub enum MankatoPrint {
     Cup,
     Millwheel,
     Braid,
+    Care,
+    Shop,
     Arch,
     Aster,
     Fern,

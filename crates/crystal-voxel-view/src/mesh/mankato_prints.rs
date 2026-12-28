@@ -1,4 +1,4 @@
-//! Dimensional equivalents of just twelve original Mankato source prints.
+//! Dimensional equivalents of just fourteen original Mankato source prints.
 //! The original indexed art/ink identity is shared with the LCD renderer;
 //! no generic floor stamp is reinterpreted and no gameplay object moves.
 use super::*;
@@ -137,6 +137,86 @@ impl TileArt<'_> {
         }
     }
 
+    fn service_seal(&mut self, shop: bool) {
+        let [light, trim, ink, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
+        // Original open corners leave the actual paving visible. Keep their
+        // positions; connect each into a slender L-shaped enamel border.
+        for (x, z, dx, dz) in [
+            (1.6, 1.6, 1., 1.),
+            (14.4, 1.6, -1., 1.),
+            (1.6, 14.4, 1., -1.),
+            (14.4, 14.4, -1., -1.),
+        ] {
+            self.stroke([x, z], [x + 2.0 * dx, z], 0.55, 0.009, trim);
+            self.stroke([x, z], [x, z + 1.8 * dz], 0.55, 0.009, trim);
+            self.oval([x, z], [0.3, 0.3], 0.012, trim);
+        }
+        for z in [1.6, 14.4] {
+            self.stroke([6., z], [10., z], 0.67, 0.009, deep);
+        }
+        if shop {
+            // Actual green shopping-bag seal: open arch handle and broad
+            // softly tapered bag, with a dark fold and pale rim.
+            self.arch_line([8., 5.7], [1.8, 2.5], 0.85, 0.019, deep, false);
+            self.arch_line([8., 5.7], [1.8, 2.5], 0.39, 0.024, light, false);
+            let outline = [
+                [4.1, 5.9],
+                [11.9, 5.9],
+                [11.45, 10.6],
+                [10.85, 11.2],
+                [5.15, 11.2],
+                [4.55, 10.6],
+            ];
+            self.flat(&outline, 0.026, deep);
+            let shape = [
+                [4.65, 6.2],
+                [11.35, 6.2],
+                [10.9, 10.4],
+                [10.5, 10.7],
+                [5.5, 10.7],
+                [5.1, 10.4],
+            ];
+            self.flat(&shape, 0.033, ink);
+            self.stroke([5.0, 6.4], [11.0, 6.4], 0.44, 0.038, light);
+            self.stroke([8., 6.7], [8., 10.4], 0.44, 0.038, deep);
+            self.stroke([5.6, 7.1], [5.85, 9.5], 0.24, 0.039, trim);
+        } else {
+            // The native care heart is two rounded lobes narrowing to one
+            // point. A fan anchored at the central hub is concave-safe.
+            let outline = [
+                [8., 4.5],
+                [6.7, 3.55],
+                [5.4, 3.65],
+                [4.35, 4.5],
+                [3.95, 5.8],
+                [4.25, 7.2],
+                [5.3, 8.65],
+                [6.65, 10.1],
+                [8., 11.1],
+                [9.35, 10.1],
+                [10.7, 8.65],
+                [11.75, 7.2],
+                [12.05, 5.8],
+                [11.65, 4.5],
+                [10.6, 3.65],
+                [9.3, 3.55],
+            ];
+            let hub = [8., 6.25];
+            let inset = outline.map(|p| {
+                [
+                    hub[0] + (p[0] - hub[0]) * 0.87,
+                    hub[1] + (p[1] - hub[1]) * 0.87,
+                ]
+            });
+            for i in 0..outline.len() {
+                let j = (i + 1) % outline.len();
+                self.flat(&[hub, outline[i], outline[j]], 0.019, deep);
+                self.flat(&[hub, inset[i], inset[j]], 0.027, ink);
+            }
+            self.stroke([5.1, 4.95], [6.1, 4.35], 0.43, 0.035, light);
+            self.stroke([9.4, 4.32], [10.4, 4.5], 0.36, 0.035, trim);
+        }
+    }
     fn braid(&mut self, anchor_x: i32) {
         // Original bronze road weave made of two shallow inlaid ribbons.
         // Source prints at 38 and 40 are consecutive 32px sections; use an
@@ -382,7 +462,13 @@ pub(super) fn append(
     let (b, glyph) = if slabs
         || matches!(
             kind,
-            Some(MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Braid)
+            Some(
+                MankatoPrint::Cup
+                    | MankatoPrint::Arch
+                    | MankatoPrint::Braid
+                    | MankatoPrint::Care
+                    | MankatoPrint::Shop
+            )
         ) {
         (1, 6)
     } else {
@@ -435,7 +521,7 @@ pub(super) fn append(
         return true;
     }
     // Also refuse a grade interpolated within source cells, not only changes
-    // between their center supports. All current twelve native source prints
+    // between their center supports. All current fourteen native source prints
     // are flat and the newly drawn motifs are themselves level.
     if let Some(field) = &surface.field {
         let (w, _, n, _) = g.bounds(start.x as usize, start.y as usize);
@@ -500,6 +586,8 @@ pub(super) fn append(
         Some(MankatoPrint::Cup) => art.cup(),
         Some(MankatoPrint::Millwheel) => art.millwheel(),
         Some(MankatoPrint::Braid) => art.braid(print.x),
+        Some(MankatoPrint::Care) => art.service_seal(false),
+        Some(MankatoPrint::Shop) => art.service_seal(true),
         Some(MankatoPrint::Arch) => art.bridge(),
         Some(MankatoPrint::Aster) => art.aster(),
         Some(MankatoPrint::Fern) => art.fern(),
@@ -522,14 +610,18 @@ mod tests {
                 prints.push(p);
             }
         });
-        assert_eq!(prints.len(), 12);
+        assert_eq!(prints.len(), 14);
         for print in prints {
             let kind = minnesota_places::mankato_print(&print).unwrap();
             let width = (print.art[0].len() / 8) as u32;
             let height = (print.art.len() / 8) as u32;
             let (b, glyph) = if matches!(
                 kind,
-                MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Braid
+                MankatoPrint::Cup
+                    | MankatoPrint::Arch
+                    | MankatoPrint::Braid
+                    | MankatoPrint::Care
+                    | MankatoPrint::Shop
             ) {
                 (1, 6)
             } else {
@@ -595,6 +687,8 @@ mod tests {
                         | MankatoPrint::Arch
                         | MankatoPrint::Millwheel
                         | MankatoPrint::Braid
+                        | MankatoPrint::Care
+                        | MankatoPrint::Shop
                 ) {
                     assert!(y < 0.1);
                 }
