@@ -2800,6 +2800,9 @@ fn build_terrain_mesh_internal_with_background(
         park_basin::finish(&mut mesh,frame,&original_cells,&geometry);
         minnesota_route_art::finish_park_coping(&mut mesh, frame, &original_cells, &geometry);
         park_basin::finish_north_pool_relics(&mut mesh,frame,&original_cells,&geometry);
+        // Recover the exact surviving source walking tops after native terrace
+        // and basin fitting, but before the final street and landmark details.
+        new_bark::recover_native_floor(&mut mesh,frame,&original_cells,&geometry);
         atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {
             mineral_paint::finish_on_map(&mut mesh.solid, &geometry, frame);
