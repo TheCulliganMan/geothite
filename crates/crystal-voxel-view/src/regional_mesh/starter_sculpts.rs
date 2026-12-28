@@ -2796,6 +2796,35 @@ mod tests {
     }
 
     #[test]
+    fn waywolf_mature_level_plume_and_grounded_hocks_keep_native_owners() {
+        let parts: Vec<_> = WOLVES.parts.iter().filter(|p|p.species=="waywolf").collect();
+        let brush=parts.iter().find(|p|p.name=="white tipped sweeping tail").unwrap();
+        let span=|p:&Part,axis:usize| {
+            p.positions.iter().map(|v|v[axis]).fold(f32::NEG_INFINITY,f32::max)
+                -p.positions.iter().map(|v|v[axis]).fold(f32::INFINITY,f32::min)
+        };
+        assert!(span(brush,1)<25. && span(brush,0)>38. && span(brush,2)>75.);
+        assert_eq!(brush.positions[0],[0.,53.,-29.]);
+        assert!(brush.positions.last().unwrap()[2]< -105.);
+        for side in ["left","right"] {
+            let hock=parts.iter().find(|p|p.joint==format!("hind_{side}")&&p.name=="hind hock").unwrap();
+            let paw=parts.iter().find(|p|p.joint==hock.joint&&p.name=="shaped three-toe paw").unwrap();
+            assert!(hock.positions.iter().any(|p|p[2]< -43.));
+            let near=hock.positions.iter().filter(|a|paw.positions.iter().any(|b|
+                Vec3::from_array(**a).distance_squared(Vec3::from_array(*b))<1.5)).count();
+            assert!(near>8,"the distal hock must actually meet its own planted paw");
+        }
+        let mut m=Model::new([[255;3],[89,222,255],[90,33,198],[0;3]],Gaze::for_species("waywolf"));
+        assert!(super::super::mammals::sculpt(&mut m,"waywolf"));
+        m.finish();
+        let eyes:Vec<_>=m.mesh.positions.iter().zip(&m.owners).filter(|(_,o)|**o>=17).map(|(p,_)|p).collect();
+        let max_y=eyes.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
+        let min_y=eyes.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+        assert!(max_y-min_y<0.115);
+        assert!(eyes.iter().all(|p|p[2]<0.72));
+    }
+
+    #[test]
     fn talursa_dorsal_angular_slabs_are_distinct_from_its_exposed_flank_columns() {
         let p: Vec<_> = BEARS.parts.iter().filter(|p| p.species == "talursa").collect();
         let span = |part: &Part, axis: usize| {
