@@ -2415,3 +2415,16 @@ fn pelletor_twin_rear_ports_follow_native_body_and_all_motion_clips() {
         }
     }
 }
+
+#[test]
+fn whitewhirl_broad_banking_fans_keep_native_distal_motion_and_attachments() {
+    let rig=fixture("whitewhirl");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

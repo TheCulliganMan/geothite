@@ -101,8 +101,8 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
    if small:
     x=side*(12+12*t+r*8*f);yy=36-6*t+r*13*u;zz=7-28*t+r*5*f
    elif spiral:
-    x=side*(12+30*t+8*wave(t)-12*t*t+r*7*f)
-    yy=39+up*(21*t+11*wave(t))+r*11*u;zz=2-15*t+r*5*f
+    x=side*(12+28*t+15*wave(t)-4*t*t+r*5*f)
+    yy=39+up*(20*t+11*wave(t))+r*11*u;zz=2-20*t+r*7*f
    else:
     x=side*(13+28*t+6*wave(t)+r*8*f)
     yy=38+25*t+8*wave(t)+r*12*u;zz=2-13*t+r*5*f
@@ -138,15 +138,25 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
     # Parallel transported feather frames keep the actual curved bank
     # broad and manifold through the C-shaped outer bend.
     def feather_path(t,i=i):
-     return(side*(25+26*wave(t)+(8*i+2)*t-23*t*t),
-       42+up*(8+((53-7*i) if up>0 else (30-4*i))*t+6*wave(t)),
-       -4-(14+4*i)*t)
-    def feather_colour(t,u,f):
-     white=clamp((t-.32)*2.8)*clamp((.86-abs(u))*2.7)
-     dark=clamp((.31-t)*3.2)
-     return pigment(.96*white,.95*(1-max(white,dark)),.94*dark*(1-white))
+     # Broad curved C-fan with a genuinely separate arc of five
+     # broad rounded tips. Roots stay across the existing distal
+     # articulated wing; staggered depths expose the white faces
+     # from the native battle rear/oblique view.
+     endpoint_x=(9,22,35,49,61)[i]
+     endpoint_y=(99,108,104,96,82)[i] if up>0 else (9,5,7,13,24)[i]
+     start_x=30+2.1*i;start_y=42+up*(12+i*1.5)
+     return(side*(start_x*(1-t)+endpoint_x*t+6*wave(t)),
+       start_y*(1-t)+endpoint_y*t+up*5*wave(t),
+       -7+((-34-3*i) if up>0 else (30+2*i))*t+5*wave(t))
+    def feather_colour(t,u,f,i=i):
+     white=clamp((t-.27)*3.2)*clamp((1.02-abs(u))*3.1)
+     dark=max(clamp((.29-t)*3.6),clamp((abs(u)-.68)*3.0)*clamp((.81-t)*5))
+     if i==0:
+      leading=clamp((.5+u)*1.5)*clamp((t-.1)*5)
+      dark=max(dark,leading);white*=1-leading*.90
+     return pigment(.98*white,.91*(1-max(white,dark)),.98*dark*(1-white))
     curve(species,'broad snow feather vane',tip,26,24,feather_path,
-      lambda t:7.7*(.80+.52*t),lambda t:4.8*(.85+.38*t),feather_colour)
+      lambda t:11.5*(.86+.38*t),lambda t:5.0*(.85+.24*t),feather_colour)
    else:
     mesh_part(species,'broad snow feather vane',arm if small else tip,26,24,feather,0)
   # Sculpted actual bird hock and three grasping toes with thin skin;

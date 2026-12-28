@@ -919,6 +919,29 @@ mod tests {
     }
 
     #[test]
+    fn whitewhirl_banking_wings_have_wide_five_tip_arcs_and_pale_open_faces() {
+        let parts=BUNTINGS.parts.iter().filter(|p|p.species=="whitewhirl").collect::<Vec<_>>();
+        assert_eq!(parts.len(),25);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),13_908);
+        for (joint,upper) in [("tip_left",false),("tip_right",true)] {
+            let fan=parts.iter().filter(|p|p.name=="broad snow feather vane" && p.joint==joint).collect::<Vec<_>>();
+            assert_eq!(fan.len(),5);
+            let tips=fan.iter().map(|p|*p.positions.last().unwrap()).collect::<Vec<_>>();
+            assert!(tips.windows(2).all(|p|(p[0][0]-p[1][0]).abs()>11.0));
+            assert!((tips[0][0]-tips[4][0]).abs()>50.0);
+            if upper {
+                assert!(tips[1][1]>105.0 && tips[4][1]<85.0);
+                assert!(tips.iter().all(|p|p[2]< -40.0));
+            } else {
+                assert!(tips[1][1]<8.0 && tips[4][1]>20.0);
+                assert!(tips.iter().all(|p|p[2]>22.0));
+            }
+            assert!(fan.iter().skip(1).all(|p|p.pigments.iter().filter(|w|w[0]>0.6).count()>180));
+        }
+        assert!(parts.iter().flat_map(|p|p.positions.iter()).all(|v| v[1]>0.0));
+    }
+
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
