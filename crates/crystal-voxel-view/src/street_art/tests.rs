@@ -66,6 +66,49 @@ fn artwork_has_finite_faces_and_moving_parts_keep_their_pivots() {
 }
 
 #[test]
+fn compact_winona_kites_keep_complete_art_lights_and_original_tether_while_uncluttering_plaza() {
+    use super::models::Design;
+    let item = EXHIBITS.iter().find(|e| e.town == "MnWinona").unwrap();
+    assert!(matches!(item.design.form, Form::WinonaKite));
+    assert_eq!(item.boards, &[[14, 6], [20, 8], [14, 16]]);
+    let original = Design {
+        form: Form::Kite,
+        colors: item.design.colors,
+    };
+    for (big, small) in [
+        (original.moving(), item.design.moving()),
+        (original.lights(), item.design.lights()),
+    ] {
+        assert_eq!(big.positions.len(), small.positions.len());
+        assert_eq!(big.indices, small.indices);
+        assert_eq!(big.normals, small.normals);
+        assert_eq!(big.colors, small.colors);
+        for (&a, &b) in big.positions.iter().zip(&small.positions) {
+            assert!((Vec3::from(a) * 0.55).abs_diff_eq(Vec3::from(b), 1e-6));
+        }
+    }
+    let form = item.design.form;
+    assert_eq!(form.pivot(), original.form.pivot());
+    assert_eq!(
+        form.pedestal().positions,
+        original.form.pedestal().positions
+    );
+    for i in 0..96 {
+        let t = i as f32 * 0.25;
+        assert_eq!(form.rotation(t, 0.8), original.form.rotation(t, 0.8));
+    }
+    let grand = EXHIBITS.iter().find(|e| e.town == "MnGrandRapids").unwrap();
+    assert!(matches!(grand.design.form, Form::Kite));
+    let peak = item
+        .design
+        .moving()
+        .positions
+        .iter()
+        .map(|p| form.pivot().y + p[1])
+        .fold(0., f32::max);
+    assert!((4.4..4.7).contains(&peak));
+}
+#[test]
 fn mankato_four_curved_metal_vanes_keep_lights_joint_and_board_clearance() {
     let item = EXHIBITS.iter().find(|e| e.town == "MnMankato").unwrap();
     assert!(matches!(item.design.form, Form::Mill(4)));
