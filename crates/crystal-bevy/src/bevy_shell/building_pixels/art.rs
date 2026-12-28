@@ -8,6 +8,7 @@ mod backdrop;
 mod boundary_center;
 mod capitol;
 mod details;
+mod detroit_gate;
 mod downtown;
 mod duluth;
 mod fair;
@@ -195,7 +196,10 @@ fn render(
     if edges.is_empty() {
         sprite.street();
     }
-    if matches!(
+    let detroit_gate=detroit_gate::applies(plot,street);
+    if detroit_gate {
+        sprite.detroit_underpass();
+    } else if matches!(
         plot.kind,
         SugarLoaf
             | Headframe
@@ -286,6 +290,7 @@ fn render(
         sprite.forecourt();
     }
     if street.is_some()
+        && !detroit_gate
         && plot.height * 8 == h
         && !matches!(plot.kind, Beacon | OreCarrier | Manor)
         && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))

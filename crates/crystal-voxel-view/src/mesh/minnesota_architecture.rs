@@ -17,6 +17,7 @@ mod authored_civic;
 mod cedar_plaza;
 pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
+mod detroit_gate;
 pub(super) mod depots;
 mod elevation;
 mod fronts;
@@ -1288,9 +1289,14 @@ fn build(
     door: [i32; 2],
     site: Facade,
     paintings: &mut northstar::Paintings,
+    local_snow: bool,
 ) {
     if fair_grandstand::applies(owner, door, site) {
         fair_grandstand::append(mesh, grid, site, paintings);
+        return;
+    }
+    if owner == "MnDetroitLakes" && door == [25, 3] && (site.width, site.height, site.door) == (8, 8, 2) {
+        detroit_gate::append(mesh, grid, site, paintings, local_snow);
         return;
     }
     if owner == "MnR13C00R02" && site.style == Civic && door == [27, 17] {
@@ -1752,7 +1758,8 @@ pub(super) fn append_facades(
                 );
             }
         }
-        build(mesh, grid, door_owner, door, site, paintings);
+        let local_snow=crate::minnesota::frame_snow_cover(frame,door_owner,[door[0] as f32*2.,door[1] as f32*2.])>=0.5;
+        build(mesh, grid, door_owner, door, site, paintings,local_snow);
     }
 }
 
