@@ -404,6 +404,50 @@ fn wingbeat(style: Gesture, t: f32, pose: &mut Pose) {
 // additional timers, controller updates or per-frame species lookup.
 fn details(name: &str, t: f32, pose: &mut Pose) {
     match name {
+        "bunjant" => {
+            // Old timber moves with weight: the roots stay planted while
+            // one massive log fist rolls inward, then the other answers.
+            // The outer moss follows the shoulder rather than snapping
+            // with the smaller head turn. Show the actual end-grain.
+            let first = pulse(t, 0.15, 0.48);
+            let second = pulse(t, 0.50, 0.85);
+            let lag = pulse(t, 0.22, 0.55) - pulse(t, 0.56, 0.90);
+            pose[BODY].translation.y -= 0.027 * (first + second);
+            pose[BODY].rotation *= Quat::from_rotation_y(0.09 * (first - second));
+            pose[HEAD].rotation *= Quat::from_rotation_x(0.074 * (first + second));
+            for (arm, tip, crown, side, load) in [
+                (LEFT, LEFT_TIP, CREST, -1., first),
+                (RIGHT, RIGHT_TIP, RIGHT_CREST, 1., second),
+            ] {
+                pose[arm].rotation *= Quat::from_rotation_x(-0.15 * load)
+                    * Quat::from_rotation_y(-side * 0.13 * load);
+                pose[tip].rotation *= Quat::from_rotation_y(side * 0.30 * load);
+                pose[crown].rotation *= Quat::from_rotation_z(side * 0.055 * lag);
+            }
+        }
+        "vergloom" => {
+            // The cryptid slowly lowers its hunched silhouette, peers from
+            // under the hanging moss, and drags its heavy knuckles inward.
+            // Crest foliage trails the head instead of turning as a helmet.
+            let crouch = pulse(t, 0.16, 0.57);
+            let peek = pulse(t, 0.42, 0.80);
+            let shake = pulse(t, 0.55, 0.78) - 0.45 * pulse(t, 0.76, 0.91);
+            pose[BODY].translation.y -= 0.048 * crouch;
+            pose[BODY].rotation *= Quat::from_rotation_x(0.095 * crouch);
+            pose[HEAD].translation += Vec3::new(0., -0.040 * crouch, 0.035 * peek);
+            pose[HEAD].rotation *= Quat::from_rotation_x(0.16 * crouch - 0.15 * peek);
+            for (arm, tip, tuft, side, delay) in [
+                (LEFT, LEFT_TIP, CREST, -1., 0.),
+                (RIGHT, RIGHT_TIP, RIGHT_CREST, 1., 0.09),
+            ] {
+                let drag = pulse(t, 0.22 + delay, 0.58 + delay);
+                pose[arm].translation.z += 0.036 * drag;
+                pose[arm].rotation *= Quat::from_rotation_x(-0.15 * drag)
+                    * Quat::from_rotation_y(side * 0.12 * drag);
+                pose[tip].rotation *= Quat::from_rotation_x(0.12 * peek);
+                pose[tuft].rotation *= Quat::from_rotation_z(side * 0.12 * shake);
+            }
+        }
         "hushbat" => {
             // Unlike the broad flying bats, its resting wrap has almost no
             // lateral lever. Open the folded sleeve at its real shoulder,
@@ -444,6 +488,37 @@ fn details(name: &str, t: f32, pose: &mut Pose) {
             let lift = pulse(t, 0.56, 0.86) - 0.25 * pulse(t, 0.79, 0.955);
             pose[HEAD].rotation *= Quat::from_rotation_x(-0.15 * lift);
             pose[HEAD].translation.y += 0.018 * lift;
+        }
+        _ => {}
+    }
+}
+
+// Species-specific follow-through layered onto the same native attack
+// receipt. No new timing keys, body lift or moving foot contacts.
+fn forest_legend_strike(name: &str, t: f32, pose: &mut Pose) {
+    match name {
+        "bunjant" => {
+            let load = pulse(t, 0.08, 0.40);
+            let swing = pulse(t, 0.28, 0.67);
+            let settle = pulse(t, 0.55, 0.91);
+            pose[RIGHT].rotation *= Quat::from_rotation_y(-0.22 * load)
+                * Quat::from_rotation_x(-0.27 * swing);
+            pose[RIGHT_TIP].rotation *= Quat::from_rotation_y(0.30 * swing)
+                * Quat::from_rotation_x(0.12 * settle);
+            pose[LEFT].rotation *= Quat::from_rotation_x(0.10 * load - 0.08 * settle);
+            pose[LEFT_TIP].rotation *= Quat::from_rotation_y(-0.12 * load);
+        }
+        "vergloom" => {
+            let gather = pulse(t, 0.10, 0.39);
+            let rake = pulse(t, 0.31, 0.69);
+            let trail = pulse(t, 0.50, 0.90);
+            pose[HEAD].rotation *= Quat::from_rotation_x(0.11 * gather - 0.08 * rake);
+            pose[LEFT].rotation *= Quat::from_rotation_x(-0.25 * rake)
+                * Quat::from_rotation_y(0.15 * gather);
+            pose[RIGHT].rotation *= Quat::from_rotation_x(-0.13 * trail);
+            pose[LEFT_TIP].rotation *= Quat::from_rotation_x(0.17 * trail);
+            pose[CREST].rotation *= Quat::from_rotation_z(-0.09 * trail);
+            pose[RIGHT_CREST].rotation *= Quat::from_rotation_z(0.11 * trail);
         }
         _ => {}
     }
@@ -554,7 +629,10 @@ pub(super) fn animation(
                     }
                     attention(gaze, mode, t, &mut pose);
                 }
-                Clip::Attack => strikes::strike(style, mode, t, joints, &mut pose),
+                Clip::Attack => {
+                    strikes::strike(style, mode, t, joints, &mut pose);
+                    forest_legend_strike(name, t, &mut pose);
+                }
                 Clip::Hit => hit(style, mode, t, &mut pose),
             }
             connect(joints, &mut pose);
@@ -703,6 +781,37 @@ mod tests {
             assert_eq!(pose[super::LEFT].rotation.x < -0.13, left);
             assert_eq!(pose[super::RIGHT].rotation.x < -0.13, right);
         }
+    }
+
+    #[test]
+    fn forest_legends_have_distinct_deliberate_weight_bearing_motion() {
+        for name in ["bunjant", "vergloom"] {
+            let rig = fixtures::fixture(name);
+            for cue in [Clip::Idle, Clip::Attack] {
+                let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+                for phase in [0.21, 0.31, 0.48, 0.66, 0.85] {
+                    rig.sample_into(cue, phase * rig.clip(cue).duration, Playback::Clamp, &mut pose)
+                        .expect("native rooted forest guardian");
+                    for foot in [super::LEFT_FOOT, super::RIGHT_FOOT] {
+                        assert_eq!(pose[foot], rig.joints[foot].bind, "{name} root must stay planted");
+                    }
+                }
+            }
+            assert_eq!(rig.clip(Clip::Attack).duration, 0.58);
+            assert_eq!(rig.clip(Clip::Hit).duration, 0.38);
+        }
+        let mut first = [Transform::IDENTITY; super::JOINTS];
+        let mut second = first;
+        super::details("bunjant", 0.315, &mut first);
+        super::details("bunjant", 0.675, &mut second);
+        assert!(first[super::LEFT_TIP].rotation.y.abs() > 0.13);
+        assert!(first[super::RIGHT_TIP].rotation.y.abs() < 0.01);
+        assert!(second[super::RIGHT_TIP].rotation.y.abs() > 0.13);
+        assert!(second[super::LEFT_TIP].rotation.y.abs() < 0.01);
+        let mut cryptid = [Transform::IDENTITY; super::JOINTS];
+        super::details("vergloom", 0.365, &mut cryptid);
+        assert!(cryptid[super::BODY].translation.y < -0.04);
+        assert!(cryptid[super::LEFT].translation.z > 0.02);
     }
 
     #[test]

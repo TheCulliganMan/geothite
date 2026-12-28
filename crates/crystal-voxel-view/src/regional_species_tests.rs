@@ -2175,3 +2175,20 @@ fn native_vernacape_frost_collar_and_petal_mantle_remain_connected_in_motion() {
         }
     }
 }
+
+#[test]
+fn native_forest_legends_heavy_gestures_keep_all_wood_and_moss_attached() {
+    for name in ["bunjant", "vergloom"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in 0..=16 {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16.,
+                    Playback::Clamp, &mut pose).expect("native rooted heavy gesture");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
