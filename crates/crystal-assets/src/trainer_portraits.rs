@@ -217,74 +217,70 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn six_ice_v3_portraits_are_distinct_connected_native_silhouettes() -> Result<()> {
+    fn six_ice_slip_portraits_have_distinct_comic_poses_and_intact_bodies() -> Result<()> {
         let crew = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ice_broadcast/crew/redesign");
         let mut silhouettes = std::collections::BTreeSet::new();
-        for (id, crew_file, eye) in [
-            ("mn_portrait_ice_agent", None, [31, 13]),
-            ("mn_portrait_ice_operative", None, [31, 6]),
-            ("mn_portrait_ice_enforcer", None, [30, 5]),
-            ("mn_ice_dax", Some("dax.json"), [30, 5]),
-            ("mn_ice_tova", Some("tova.json"), [26, 7]),
-            ("mn_ice_bell", Some("bell.json"), [26, 6]),
+        for (id, crew_file, eye, prop) in [
+            ("mn_portrait_ice_agent", None, [17, 19], None),
+            ("mn_portrait_ice_operative", None, [15, 28], None),
+            ("mn_portrait_ice_enforcer", None, [15, 23], None),
+            ("mn_ice_dax", Some("dax.json"), [15, 11], Some([4, 35, 11, 42])),
+            ("mn_ice_tova", Some("tova.json"), [17, 12], Some([37, 2, 46, 13])),
+            ("mn_ice_bell", Some("bell.json"), [14, 26], None),
         ] {
             let rgba = if let Some(file) = crew_file {
                 cast_pixels::portrait(id, &fs::read(crew.join(file))?)?
             } else {
-                let art = REVISIONS
-                    .iter()
-                    .find(|r| r.id == id)
-                    .context("ICE revision")?
-                    .art;
+                let art = REVISIONS.iter().find(|r| r.id == id).context("ICE revision")?.art;
                 cast_pixels::portrait(id, art)?
             };
             assert_eq!(rgba.len(), 56 * 56);
             assert!(rgba.iter().all(|p| p[3] == 0 || p[3] == 255));
             let mask: Vec<bool> = rgba.iter().map(|p| p[3] == 255).collect();
             let occupied = mask.iter().filter(|&&p| p).count();
-            assert!((650..=1200).contains(&occupied), "{id} silhouette area");
+            assert!((900..=1400).contains(&occupied), "{id} full comedic body area");
             assert!(silhouettes.insert(mask.clone()), "{id} repeated silhouette");
-            let first = mask.iter().position(|&p| p).context("ICE visible figure")?;
             let mut seen = vec![false; mask.len()];
-            let mut pending = vec![first];
-            seen[first] = true;
-            while let Some(i) = pending.pop() {
-                let (x, y) = (i % 56, i / 56);
-                for (nx, ny) in [
-                    (x.wrapping_sub(1), y),
-                    (x + 1, y),
-                    (x, y.wrapping_sub(1)),
-                    (x, y + 1),
-                ] {
-                    if nx < 56 && ny < 56 {
-                        let n = ny * 56 + nx;
-                        if mask[n] && !seen[n] {
-                            seen[n] = true;
-                            pending.push(n);
+            let mut components = Vec::new();
+            for first in 0..mask.len() {
+                if !mask[first] || seen[first] { continue; }
+                let mut pending = vec![first];
+                seen[first] = true;
+                let mut component = Vec::new();
+                while let Some(i) = pending.pop() {
+                    component.push(i);
+                    let (x, y) = (i % 56, i / 56);
+                    for (nx, ny) in [(x.wrapping_sub(1), y), (x + 1, y), (x, y.wrapping_sub(1)), (x, y + 1)] {
+                        if nx < 56 && ny < 56 {
+                            let n = ny * 56 + nx;
+                            if mask[n] && !seen[n] { seen[n] = true; pending.push(n); }
                         }
                     }
                 }
+                components.push(component);
             }
-            assert_eq!(
-                seen.iter().filter(|&&p| p).count(),
-                occupied,
-                "{id} disconnected ink"
-            );
-            assert_eq!(
-                rgba[eye[1] * 56 + eye[0]],
-                [255, 240, 210, 255],
-                "{id} actual anime eye highlight"
-            );
-            let [left, top, width, height] =
-                crate::trainer_talking::focus(id).context("ICE talking focal area")?;
-            assert!(
-                eye[0] >= left && eye[0] < left + width && eye[1] >= top && eye[1] < top + height,
-                "{id} face crop misses eye"
-            );
+            components.sort_by_key(|c| std::cmp::Reverse(c.len()));
+            assert!(components[0].len() >= 1000, "{id} disconnected figure");
+            assert!(components[0].len() * 100 >= occupied * 93, "{id} fragmented body");
+            // Detached panic marks are intentional. Only Dax's dropped capture
+            // orb and Tova's airborne radio may be larger separate components.
+            let mut props = 0;
+            for c in &components[1..] {
+                if c.len() <= 12 { continue; }
+                let [left, top, right, bottom] = prop.context("unexpected detached ICE object")?;
+                assert!((40..=65).contains(&c.len()), "{id} prop size");
+                assert!(c.iter().all(|i| {let (x,y)=(i % 56,i / 56); x>=left && x<=right && y>=top && y<=bottom}), "{id} prop boundary");
+                props += 1;
+            }
+            assert_eq!(props, if prop.is_some() { 1 } else { 0 }, "{id} prop count");
+            assert_eq!(rgba[eye[1] * 56 + eye[0]], [255, 240, 210, 255], "{id} wide comic eye");
+            let [left, top, width, height] = crate::trainer_talking::focus(id).context("ICE talking focal area")?;
+            assert!(eye[0] >= left && eye[0] < left + width && eye[1] >= top && eye[1] < top + height, "{id} face crop misses eye");
         }
         assert_eq!(silhouettes.len(), 6);
         Ok(())
     }
+
     #[test]
     fn costume_whites_and_enclosed_spaces_have_distinct_alpha() -> Result<()> {
         for (name, x, y, alpha) in [
