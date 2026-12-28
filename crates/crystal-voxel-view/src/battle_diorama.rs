@@ -376,7 +376,7 @@ fn canopy_tuft(
         mesh.indices.extend([b, a, tip]);
     }
 }
-fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
+fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
     if env == Env::Cave {
         return;
     }
@@ -417,18 +417,28 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
                 continue;
             }
             let root = wooded_point(layer, x, t, env) - Vec3::Y * 0.13;
-            let pine = env == Env::Ice || seed(id + 61) > 0.60;
+            let pine = (!seasonal_bank && env == Env::Ice) || seed(id + 61) > 0.60;
             let r = 0.17 + 0.13 * seed(id + 74);
             let h = 0.31 + 0.15 * seed(id + 96);
-            canopy_tuft(
-                mesh,
-                root,
-                r,
-                h,
-                seed(id + 53) * 6.28,
-                wooded_paint(layer, x, t, env),
-                pine,
-            );
+            if seasonal_bank && env == Env::Ice && !pine {
+                // These are the same tiny distant hardwood anchors as the
+                // thawed bank. Preserve their rounded/forked silhouette as
+                // bare twigs instead of inventing a new pine skyline.
+                let a = seed(id + 53) * 6.28;
+                let bark = Vec3::new(0.24,0.24,0.23);
+                for j in 0..3 {
+                    let angle=a+j as f32*std::f32::consts::TAU/3.;
+                    let out=RIGHT*angle.cos()+BACK*angle.sin();
+                    let side=Vec3::Y.cross(out)*r*0.085;
+                    let stem=root+Vec3::Y*h*0.20;
+                    let tip=root+out*r*0.72+Vec3::Y*h*0.75;
+                    triangle(mesh,stem-side,stem+side,tip,tint(bark,0.85));
+                    triangle(mesh,stem+side,stem-side,tip,tint(bark,0.85));
+                }
+            } else {
+                canopy_tuft(mesh,root,r,h,seed(id+53)*6.28,
+                    wooded_paint(layer,x,t,env),pine);
+            }
         }
     }
 }
@@ -501,38 +511,34 @@ fn cracks(mesh: &mut SurfaceMeshData, env: Env) {
         }
     }
 }
+// The Rainy River winter route and its thawed meadow use this same set
+// of planted anchors, including row openings. Only the crown form changes.
+fn meadow_trees(forest: bool, snowy: bool) -> impl Iterator<Item=(u32,f32,f32,Tree,f32)> {
+    (0..2).flat_map(move |row| (0..15).filter_map(move |i| {
+        if !forest && row==0 && i%5==2 {return None;}
+        let id=(row*15+i) as u32;
+        let x=(i as f32-7.)*2.02+(seed(id+73)-0.5)*1.4;
+        let d=7.1+row as f32*3.4+2.6*(1.-(x.abs()/14.).min(1.))+seed(id+89)*1.6;
+        let clear=match id%5 {
+            0=>Tree::AtlasMaple,1=>Tree::AtlasOak,2=>Tree::AtlasAspen,
+            3=>Tree::WhitePine,_=>Tree::AtlasCedar,
+        };
+        let kind=if snowy {clear.winter_form()}else{clear};
+        Some((id,x,d,kind,0.65+seed(id+77)*0.54))
+    }))
+}
 pub(super) fn landscape(
     ground: &mut SurfaceMeshData,
     mesh: &mut SurfaceMeshData,
     env: Env,
     palette: &ArenaPalette,
+    seasonal_bank: bool,
 ) {
     terrain(ground, env, palette);
-    ridges(mesh, env);
+    ridges(mesh,env,seasonal_bank);
     if matches!(env, Env::Meadow | Env::Forest) {
-        let forest = env == Env::Forest;
-        for row in 0..2 {
-            for i in 0..15 {
-                let id = (row * 15 + i) as u32;
-                let x = (i as f32 - 7.) * 2.02 + (seed(id + 73) - 0.5) * 1.4;
-                // Stands frame the two sides; center rear is lower and
-                // deeper, giving the actors an uncluttered negative space.
-                let d = 7.1
-                    + row as f32 * 3.4
-                    + 2.6 * (1. - (x.abs() / 14.).min(1.))
-                    + seed(id + 89) * 1.6;
-                if !forest && row == 0 && i % 5 == 2 {
-                    continue;
-                }
-                let kind = match id % 5 {
-                    0 => Tree::AtlasMaple,
-                    1 => Tree::AtlasOak,
-                    2 => Tree::AtlasAspen,
-                    3 => Tree::WhitePine,
-                    _ => Tree::AtlasCedar,
-                };
-                tree(mesh, x, d, env, id, kind, 0.65 + seed(id + 77) * 0.54);
-            }
+        for (id,x,d,kind,size) in meadow_trees(env==Env::Forest,false) {
+            tree(mesh,x,d,env,id,kind,size);
         }
         for i in 0..420 {
             let x = (seed(i * 9 + 11) - 0.5) * 28.;
@@ -555,6 +561,11 @@ pub(super) fn landscape(
         }
     } else if env == Env::Ice {
         cracks(mesh, env);
+        if seasonal_bank {
+            for (id,x,d,kind,size) in meadow_trees(false,true) {
+                tree(mesh,x,d,env,id,kind,size);
+            }
+        } else {
         for row in 0..2 {
             for i in 0..12 {
                 let id = (row * 12 + i) as u32;
@@ -593,6 +604,7 @@ pub(super) fn landscape(
                 },
                 1.35,
             );
+        }
         }
         for i in 0..34 {
             let x = (seed(i * 7 + 82) - 0.5) * 28.;
@@ -690,7 +702,7 @@ mod tests {
     fn distant_bluffs_form_smooth_volumetric_woodland_without_stage_geometry() {
         for env in [Env::Meadow, Env::Forest, Env::Ice] {
             let mut m = SurfaceMeshData::default();
-            ridges(&mut m, env);
+            ridges(&mut m, env,false);
             assert!(m.positions.len() > 2 * 171 * 19 && m.positions.len() < 7800);
             assert!(m.indices.len() / 3 > 12240 && m.indices.len() / 3 < 13500);
             assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
@@ -721,8 +733,26 @@ mod tests {
             }
         }
         let mut m = SurfaceMeshData::default();
-        ridges(&mut m, Env::Cave);
+        ridges(&mut m, Env::Cave,false);
         assert!(m.positions.is_empty());
+    }
+
+    #[test]
+    fn rainy_river_frozen_bank_keeps_every_thawed_tree_anchor_and_species() {
+        let thaw=meadow_trees(false,false).collect::<Vec<_>>();
+        let frozen=meadow_trees(false,true).collect::<Vec<_>>();
+        assert_eq!(thaw.len(),27);
+        assert_eq!(frozen.len(),thaw.len());
+        let mut hardwoods=0;
+        for ((a,x,d,kind,size),(b,x2,d2,winter,size2)) in thaw.into_iter().zip(frozen) {
+            assert_eq!((a,x,d,size),(b,x2,d2,size2));
+            assert_eq!(winter,kind.winter_form());
+            if matches!(kind,Tree::AtlasMaple|Tree::AtlasOak|Tree::AtlasAspen) {
+                hardwoods+=1;
+                assert!(matches!(winter,Tree::WinterAtlasMaple|Tree::WinterAtlasOak|Tree::WinterAtlasAspen));
+            }
+        }
+        assert!(hardwoods>12);
     }
 
     #[test]

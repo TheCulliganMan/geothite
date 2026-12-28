@@ -449,7 +449,7 @@ fn resolve_battle_profile(
 #[derive(Component)]
 struct BattleLight;
 #[derive(Component)]
-struct BattleArena(VisualBattleEnvironment, bool, bool);
+struct BattleArena(VisualBattleEnvironment, bool, bool, bool);
 #[derive(Component)]
 struct BattleGround;
 #[derive(Component)]
@@ -2330,11 +2330,12 @@ fn sync_battle_scene(
     // can adjust the spacing without rebuilding scenery.
     let mut create_stage = active && regional_stage;
     let kettle_stage = kettle_arena(&frame);
+    let seasonal_bank=rainy_river_seasonal_bank(&frame);
     let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
         if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
-        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() && stage.2 == kettle_stage {
+        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() && stage.2 == kettle_stage && stage.3 == seasonal_bank {
             visibility.set_if_neq(Visibility::Visible);
             transform.set_if_neq(stage_pose);
             create_stage = false;
@@ -2348,7 +2349,7 @@ fn sync_battle_scene(
         let (mut geometry, mut ground) = if kettle_stage {
             let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
             kettle::append(&mut g,&mut m,&mut gorge_stone,&mut gorge_falls);(m,g)
-        } else {arena_parts(frame.environment, frame.doubles.is_some())};
+        } else {arena_parts_for_bank(frame.environment, frame.doubles.is_some(),seasonal_bank)};
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
             ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
@@ -2357,7 +2358,7 @@ fn sync_battle_scene(
         }
         let stage = commands
             .spawn((
-                BattleArena(frame.environment, frame.doubles.is_some(), kettle_stage),
+                BattleArena(frame.environment, frame.doubles.is_some(), kettle_stage,seasonal_bank),
                 Mesh3d(meshes.add(geometry.into_mesh())),
                 MeshMaterial3d(scene.surface_material.clone()),
                 stage_pose,
@@ -3624,6 +3625,10 @@ mod kettle;
 fn kettle_arena(frame:&VisualBattleFrame)->bool {
     frame.map_id.as_ref()=="MnDevilsKettle" && frame.environment==VisualBattleEnvironment::Water
 }
+fn rainy_river_seasonal_bank(frame:&VisualBattleFrame)->bool {
+    frame.map_id.as_ref()=="MnRainyRiverIcefields" && matches!(frame.environment,
+        VisualBattleEnvironment::Meadow|VisualBattleEnvironment::Ice)
+}
 #[path = "battle_diorama.rs"]
 mod diorama;
 #[path = "battle_ground_material.rs"]
@@ -3639,7 +3644,11 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
     ground
 }
 
+#[cfg(test)]
 fn arena_parts(environment: VisualBattleEnvironment, doubles: bool) -> (SurfaceMeshData, SurfaceMeshData) {
+    arena_parts_for_bank(environment,doubles,false)
+}
+fn arena_parts_for_bank(environment: VisualBattleEnvironment, doubles: bool, seasonal_bank: bool) -> (SurfaceMeshData, SurfaceMeshData) {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
     let mut ground = SurfaceMeshData::default();
@@ -3649,7 +3658,7 @@ fn arena_parts(environment: VisualBattleEnvironment, doubles: bool) -> (SurfaceM
         return (mesh, ground);
     }
     if environment != VisualBattleEnvironment::Interior {
-        diorama::landscape(&mut ground, &mut mesh, environment, p);
+        diorama::landscape(&mut ground, &mut mesh, environment, p,seasonal_bank);
         return (mesh, ground);
     }
     append_cylinder(
@@ -5011,6 +5020,27 @@ pub(super) mod tests {
             }
         }
     }
+    #[test]
+    fn rainy_river_same_species_arena_keeps_the_actual_ice_surface_and_other_biomes() {
+        use VisualBattleEnvironment::{Ice,Meadow,Water};
+        let mut frame=VisualBattleFrame {map_id:"MnRainyRiverIcefields".into(),environment:Meadow,..default()};
+        assert!(rainy_river_seasonal_bank(&frame));
+        frame.environment=Ice;
+        assert!(rainy_river_seasonal_bank(&frame));
+        frame.environment=Water;
+        assert!(!rainy_river_seasonal_bank(&frame));
+        for map in ["MnVoyageursIceB1F","MnStillrootGrove","IcePath1F"] {
+            frame.map_id=map.into();frame.environment=Ice;
+            assert!(!rainy_river_seasonal_bank(&frame));
+        }
+        let (bank,ground)=arena_parts_for_bank(Ice,false,true);
+        let (other,other_ground)=arena_parts_for_bank(Ice,false,false);
+        assert_eq!(ground,other_ground,"seasonal tree continuity may not alter the frozen floor");
+        assert_ne!(bank.positions,other.positions,"permanent ice scenery remains distinct");
+        assert!(bank.positions.iter().all(|v|Vec3::from_array(*v).is_finite()));
+        assert!(bank.positions.iter().filter(|v|v[1]>1.2).count()>1000);
+    }
+
     #[test]
     fn outdoor_battle_arenas_include_dimensional_regional_scenery() {
         for environment in [VisualBattleEnvironment::Meadow, VisualBattleEnvironment::Forest, VisualBattleEnvironment::Ice] {
