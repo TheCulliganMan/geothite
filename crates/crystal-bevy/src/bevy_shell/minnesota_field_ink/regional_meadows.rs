@@ -46,7 +46,7 @@ const COLD_THAW: Palette = [
     [121, 187, 118],
 ];
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Region {
+pub(super) enum Region {
     Civic,
     Prairie,
     Valley,
@@ -56,7 +56,7 @@ enum Region {
     Border,
 }
 impl Region {
-    fn for_map(map: &str, env: &str) -> Self {
+    pub(super) fn for_map(map: &str, env: &str) -> Self {
         if matches!(
             map,
             "MnBoundaryWaters" | "MnLeechLake" | "MnMilleLacs" | "MnLakeItasca"

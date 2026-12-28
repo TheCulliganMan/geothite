@@ -2108,3 +2108,37 @@ fn regional_canopies_native_species_and_layering_in_four_climates() -> Result<()
     }
     Ok(())
 }
+
+/// Actual native 04 encounter blades receive genuine internal ink variation
+/// with the exact archived alpha silhouette, original movement and priority.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_grass_native_blade_ink_preserves_mask_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    const SOURCE:[u8;64]=[0,0,0,0,0,0,0,0,0,2,0,0,0,2,0,0,2,0,2,0,2,0,2,0,2,1,1,2,1,1,2,0,0,2,1,2,1,2,0,0,0,2,2,1,2,2,0,0,1,1,2,2,2,1,1,0,0,1,1,2,1,1,0,0];
+    for name in ["MnR04C00R00","MnR11C00R02","MnBoundaryWaters","MnDetroitLakesApproach"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("grass source environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native grass layout")?;
+        let mut patches=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];for j in 0..16{if g[j]==4&&r[j/8*2+(j%4)/2]=="TALL_GRASS"{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
+        ensure!(patches.len()>=30,"authentic generic grass source missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let(mut total,mut matched,mut changed,mut changed_matched)=(0usize,0usize,0usize,0usize);
+            for &(gx,gy)in &patches{let(indices,palette)=minnesota_field_ink::regional_grass_native_proof(name,env,gx,gy,clock).context("native grass ink target")?;
+                for(i,(&expected,&old))in indices.iter().zip(&SOURCE).enumerate(){assert_eq!(expected==0,old==0,"priority alpha silhouette changed");if expected==0{continue;}
+                    let (x,y)=((gx*8+(i%8)as i32)as u32,(gy*8+(i/8)as i32)as u32);
+                    let color=&pixels.get_pixel(x,y).0[..3];let ok=palette[usize::from(expected-1)].as_slice()==color;
+                    total+=1;matched+=usize::from(ok);if old!=expected{changed+=1;changed_matched+=usize::from(ok);}
+                }
+            }
+            eprintln!("{name} {period}: true native encounter blade pixels {matched}/{total}; altered internal index hits {changed_matched}/{changed}, zero mask identical");
+            if frozen{ensure!(matched<total/8,"clear grass ink leaked into snow");}
+            else{ensure!(matched>total*3/4&&changed>total/100&&changed_matched>changed/2,"actual native encounter grass still has stock blade ink or lost the foreground");}
+            if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_GRASS_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
