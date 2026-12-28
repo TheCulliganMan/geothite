@@ -1070,12 +1070,33 @@ impl GameDataSet {
                         a,
                         &[(METER, true), (RAPIDS, false), (DEPOT, false)],
                         &[
-                            "TECH: Nell told me you rescued Finn! Is that his meter?",
-                            "Come to the Survey Depot. We can read it there.",
+                            "TECH: Nell told me you rescued Finn! Is that his meter? We can read it at the SURVEY DEPOT.",
+                            "The depot is the clock-front building on the NORTH side of the main street, EAST of the Pokemon Center. I'll meet you inside!",
                         ],
                         &[RAPIDS],
                         None,
                     )?;
+                    // Both true Route 9 arrivals are the west main street.
+                    // Finish the already local approach with a visual step
+                    // toward the real clock-front building, not another
+                    // mysterious objective or a forced walk through town.
+                    let depot=m.events.warps.iter().any(|w|(w.x,w.y)==(21,23)&&w.target_map_constant=="MN_GRAND_RAPIDS_SURVEY_DEPOT");
+                    let center=m.events.warps.iter().any(|w|(w.x,w.y)==(9,21)&&w.target_map_constant=="MN_GRAND_RAPIDS_POKECENTER_1F");
+                    let stage="MnN2NorthArrivalStageX0Y24";
+                    let original_body="MnN2NorthArrivalBody";
+                    let native_step=m.scripts.get(stage).and_then(Value::as_array).is_some_and(|r|
+                        r.contains(&c("moveobject", &[a,"3","24"]))
+                        && r.contains(&c("applymovement", &[a,"MnN2NorthArrivalStageX0Y24Walk"]))
+                        && r.last()==Some(&c("sjump", &[original_body])))
+                        && m.scripts.get("MnN2NorthArrivalStageX0Y24Walk").and_then(Value::as_array).is_some_and(|r|
+                            *r==vec![c("step", &["DOWN"]),c("step_end", &[])]);
+                    if depot && center && native_step && free.contains(&(4,25)) {
+                        put(&mut m,"MnN2NorthRapidsPointEast",vec![c("step", &["RIGHT"]),c("step_end", &[])]);
+                        put(&mut m,"MnN2NorthRapidsStreetGuide",vec![c("applymovement", &[a,"MnN2NorthRapidsPointEast"]),
+                            c("turnobject", &[a,"RIGHT"]),c("sjump", &[original_body])]);
+                        let rows=m.scripts.get_mut(stage).and_then(Value::as_array_mut).context("actual west depot guide")?;
+                        *rows.last_mut().context("local depot body")?=c("sjump", &["MnN2NorthRapidsStreetGuide"]);
+                    }
                 }
                 "MnGrandRapidsSurveyDepot" => {
                     let a = "MnN2NorthReader";
@@ -1344,8 +1365,8 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
         m,
         "MnGrandRapidsEastCheckEvidenceText",
         &[
-            "TECH: Wait! The depot must read Finn's meter.",
-            "Find the Survey Depot in town before going east to Duluth.",
+            "OFFICER: Wait! The depot must read Finn's meter before you go east to Duluth.",
+            "Go WEST along this main street. The SURVEY DEPOT is the clock-front building on the NORTH side, east of the Pokemon Center.",
         ],
     ));
     gate.extend([
