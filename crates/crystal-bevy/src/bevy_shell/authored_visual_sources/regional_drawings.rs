@@ -379,6 +379,24 @@ fn valley_bridge_source(name:&str,block:u16,art:&[u8;16],collision:&[String])->b
     art.iter().enumerate().all(|(i,&g)|g==if (block==0x83&&i%4==0)||(block==0x85&&i%4==3){0x4a}else{6})
 }
 
+// Effective d4 native source imports Kanto $77 capped boundary stakes
+// into eight other regional sheets. They are separate narrow posts, not
+// trees, a terrain wall or one continuous rail. Their native upper half
+// is walkable dotted path and lower half is WALL. Verify full glyph
+// composition, native roles and the original indexed pixels before using
+// the already-modeled Kanto geometry.
+fn boundary_posts_source(name:&str,index:u16,glyphs:&[u8;16])->bool {
+    match (name,index) {
+        ("mn_headwaters"|"mn_outdoor_headwaters_stairs"|"mn_prairie_headwaters"|
+         "mn_winter_iron_range"|"mn_winter_tamarack",0x81) |
+        ("mn_itasca_thaw"|"mn_tamarack_thaw",0xd6) =>
+            glyphs==&[6,6,6,6,6,6,6,6,32,32,32,32,48,48,48,48],
+        ("mn_headwaters_thaw",0x9b) =>
+            glyphs==&[236,236,236,236,236,236,236,236,253,253,253,253,254,254,254,254],
+        _=>false
+    }
+}
+
 struct Sheet<'a> {
     layout: &'a [[u8; 16]],
     pixels: &'a [[u8; 16]],
@@ -413,6 +431,16 @@ impl<'a> Sheet<'a> {
                 .zip(other.glyph(y))
                 .is_some_and(|(x, y)| x == y)
         })
+    }
+
+    fn boundary_posts(&self, name:&str,index:u16,donor:&Self,collision:&[String])->Option<Drawing<'static>> {
+        let art=self.layout.get(usize::from(index))?;
+        let native=donor.layout.get(0x77)?;
+        if collision != ["FLOOR","FLOOR","WALL","WALL"]
+            || native!=&[0x39,0x39,0x39,0x39,0x39,0x39,0x39,0x39,0x0e,0x0e,0x0e,0x0e,0x55,0x55,0x55,0x55]
+            || !boundary_posts_source(name,index,art)
+            || !self.same_art(art,donor,native) {return None;}
+        Some(Drawing {tileset:"kanto",block:0x77,glyphs:*native})
     }
 
     fn marais_reef(
@@ -633,6 +661,19 @@ pub(super) fn resolve<'a>(
             }
         }
     }
+    // Do not broaden the general donor list to Kanto: unrelated terrain
+    // would acquire the wrong geometry. These exact complete post signatures
+    // alone borrow the existing capped-post model and per-tile backing.
+    if source.layout.iter().enumerate().any(|(i,art)|boundary_posts_source(name,i as u16,art))
+        && let (Some(sheet),Some(donor))=(runtime.data().tilesets.get(name),Sheet::from_runtime(runtime,"kanto")) {
+        for (i,drawing) in result.iter_mut().enumerate() {
+            if !source.layout.get(i).is_some_and(|art|boundary_posts_source(name,i as u16,art)) {continue;}
+            if let Some(matched)=sheet.collision.get(&format!("{i:02x}"))
+                .and_then(|roles|source.boundary_posts(name,i as u16,&donor,roles)) {
+                *drawing=Some(matched);
+            }
+        }
+    }
     Some(result)
 }
 
@@ -698,6 +739,37 @@ mod tests {
         let mixed_johto=[0xfe,0xfc,0xfe,0xfd,0xfb,0xfa,0xfb,0xfa,0xfb,0xfa,0xfb,0xfa,0xf9,0xf8,0xf3,0xf2];
         assert!(!route_canopy("johto",0xe6,&mixed_johto));
     }
+    #[test]
+    fn imported_boundary_posts_copy_only_exact_kanto_source_art_and_native_roles() {
+        use super::boundary_posts_source;
+        let mut layout=vec![[0;16];0x82];
+        layout[0x81]=[6,6,6,6,6,6,6,6,32,32,32,32,48,48,48,48];
+        let mut classic=vec![[0;16];0x78];
+        classic[0x77]=[0x39,0x39,0x39,0x39,0x39,0x39,0x39,0x39,0x0e,0x0e,0x0e,0x0e,0x55,0x55,0x55,0x55];
+        let mut pixels=vec![[0;16];0x80];
+        let mut donor_pixels=vec![[0;16];0x80];
+        for (source,target,ink) in [(6,0x39,1),(32,0x0e,2),(48,0x55,3)] {
+            pixels[source]=[ink;16]; donor_pixels[target]=[ink;16];
+        }
+        let palette=vec![0;0x80];
+        let donor=Sheet{layout:&classic,pixels:&donor_pixels,palettes:&palette};
+        let source=Sheet{layout:&layout,pixels:&pixels,palettes:&palette};
+        let mut roles=["FLOOR","FLOOR","WALL","WALL"].map(String::from);
+        let drawing=source.boundary_posts("mn_headwaters",0x81,&donor,&roles).unwrap();
+        assert_eq!((drawing.tileset,drawing.block,drawing.glyphs),("kanto",0x77,classic[0x77]));
+        assert_eq!(drawing.cell(3,0),("kanto",0x77,0x39));
+        assert_eq!(drawing.cell(3,2),("kanto",0x77,0x0e));
+        assert_eq!(drawing.cell(3,3),("kanto",0x77,0x55));
+        roles[2]="FLOOR".into();
+        assert!(source.boundary_posts("mn_headwaters",0x81,&donor,&roles).is_none());
+        roles[2]="WALL".into();
+        assert!(source.boundary_posts("mn_headwaters",0x80,&donor,&roles).is_none());
+        assert!(!boundary_posts_source("mn_headwaters",0x81,&[6;16]));
+        pixels[32][0]=9;
+        let altered=Sheet{layout:&layout,pixels:&pixels,palettes:&palette};
+        assert!(altered.boundary_posts("mn_headwaters",0x81,&donor,&roles).is_none());
+    }
+
     #[test]
     fn late_route_crowns_require_both_native_id_and_full_crown_glyphs() {
         assert!(route_canopy("mn_winter_north_shore", 0xa2, &[0xc8; 16]));
