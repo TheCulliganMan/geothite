@@ -193,7 +193,7 @@ fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
         Some("snow")=>GameDate::new(2026,1,3),
         _=>return false,
     };
-    let mut state=GameState::default();
+    let mut state=GameState::reset_wram_for_new_game();
     state.time.update_server_datetime(date,hour,0,0);
     let snow=crystal_core::northstar::winter_water::snow_cover(&state.time);
     if snow != (s.weather.as_deref()==Some("snow")) {return false;}
