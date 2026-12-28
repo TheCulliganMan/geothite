@@ -151,6 +151,15 @@ const PRAIRIE: Swatches = Swatches {
     water: RIVER,
     tips: OATS,
 };
+// Route19's native 2D map is a green oak opening transitioning from the
+// pine margin to warm meadow, not the wheat-coloured southern farm belt.
+// Only this exact connected landscape receives different turf pigments;
+// the original portage-to-prairie path and water endpoints remain intact.
+const ROUTE19_MEADOW: Swatches = Swatches {
+    lawn: [0.27, 0.49, 0.127],
+    tips: [0.83, 1.19, 0.36],
+    ..PRAIRIE
+};
 const PORTAGE: Swatches = Swatches {
     lawn: [0.109, 0.312, 0.167],
     path: [0.587, 0.411, 0.251],
@@ -273,7 +282,7 @@ impl Landscape {
     fn sample(self, [x, z]: [f32; 2]) -> Swatches {
         match self {
             Self::Town(habitat) | Self::Country(habitat) => habitat,
-            Self::PrairieForest { .. } => PORTAGE.blend(PRAIRIE, habitat::prairie_weight([x, z])),
+            Self::PrairieForest { .. } => PORTAGE.blend(ROUTE19_MEADOW, habitat::prairie_weight([x, z])),
             Self::Preserve { .. } => {
                 let area = Preserve::at([x, z]);
                 let pines = PORTAGE.blend(
@@ -604,10 +613,34 @@ mod tests {
         let oak = terrain(north, [68., 52.]);
         let prairie = terrain(south, [48., 6.]);
         assert!(pine[0] < oak[0] && oak[0] < prairie[0]);
-        assert!(pine[1] > pine[0] && prairie[0] > prairie[1]);
+        assert!(pine[1] > pine[0] && oak[1] > oak[0] && prairie[1] > prairie[0]);
         for x in [0., 46., 96., 122.] {
             assert_eq!(terrain(north, [x, 96.]), terrain(south, [x, 0.]));
         }
+    }
+
+    #[test]
+    fn native_route19_meadow_is_green_and_only_the_turf_livery_changes() {
+        let north = Palette::for_ground("MnR19C00R00", Some(false)).unwrap();
+        let south = Palette::for_ground("MnR19C00R01", Some(false)).unwrap();
+        for [x,z] in [[64.,58.],[66.,58.],[48.,42.],[88.,70.],[112.,24.]] {
+            let at=[x,z];let w=habitat::prairie_weight(at);
+            let old=PORTAGE.blend(PRAIRIE,w);
+            let new=north.landscape.sample(at);
+            assert_eq!(old.path,new.path);assert_eq!(old.water,new.water);
+            for broad in [-0.5,0.,0.5] {
+                let c=north.pigment(GroundMaterial::Lawn,at,broad);
+                assert!(c[1]>c[0]&&c[1]>c[2]);
+            }
+        }
+        assert_eq!(PRAIRIE.lawn,[0.608,0.465,0.093]);
+        for x in [0.,34.,64.,96.,127.] {
+            for broad in [-0.5,0.,0.5] {
+                assert_eq!(north.pigment(GroundMaterial::Lawn,[x,96.],broad),south.pigment(GroundMaterial::Lawn,[x,0.],broad));
+            }
+        }
+        let snow=Palette::for_ground("MnR19C00R00",Some(true)).unwrap().pigment(GroundMaterial::Lawn,[64.,58.],0.);
+        assert!(snow[2]>snow[0]&&snow[1]>snow[0]);
     }
 
     #[test]
