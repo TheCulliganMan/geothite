@@ -142,7 +142,7 @@ pub(super) fn finish(
 #[cfg(test)]
 #[test]
 fn authentic_ely_pond_builds_rounded_bank_in_both_phases_without_changing_footing() {
-    use super::super::tests as fixture;
+    use super::tests as fixture;
     let mut sources = Vec::new();
     for y in 16..28 {
         for x in 12..24 {
