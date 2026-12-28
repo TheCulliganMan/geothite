@@ -1617,10 +1617,10 @@ const TRIPS: &[Trip] = &[
         title: "THE NIGHT SHIFT",
         flag: Some("EVENT_MN_INTERIOR_UNION_REWARD"),
         clues: [
-            "ASK THE TALLY KEEPER AT",
-            "DULUTH'S ORE WAREHOUSE.",
-            "BRING THE NAMES TO THE",
-            "UNION HALL UPSTAIRS.",
+            "DULUTH ORE WAREHOUSE:",
+            "ASK TALLY KEEPER ON 2F.",
+            "TAKE THE NIGHT CREW LIST",
+            "TO UNION HALL RECORDER.",
         ],
     },
     Trip {
@@ -1660,6 +1660,34 @@ impl Trip {
             }
             Some(legends::KETTLE) if legends::enabled(pack) => {
                 trip.clues = legends::falls(flags);
+            }
+            Some("EVENT_MN_INTERIOR_UNION_REWARD") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "THE CREW NAMES ARE IN",
+                    "THE UNION HALL BOOK.",
+                    "CHECK THE BOOK ON 2F.",
+                    "YOU RECEIVED AN ETHER.",
+                ];
+            }
+            Some("EVENT_MN_INTERIOR_UNION_REWARD")
+                if flags.contains("EVENT_MN_INTERIOR_UNION_NAMES_ENTERED") =>
+            {
+                trip.clues = [
+                    "THE CREW BOOK IS FILLED.",
+                    "FREE AN ITEM SLOT FOR",
+                    "AN ETHER. SEE RECORDER",
+                    "IN UNION HALL ON 2F.",
+                ];
+            }
+            Some("EVENT_MN_INTERIOR_UNION_REWARD")
+                if flags.contains("EVENT_MN_INTERIOR_SHIFT_NAMES") =>
+            {
+                trip.clues = [
+                    "YOU HAVE THE CREW LIST.",
+                    "VISIT UNION HALL.",
+                    "GO UPSTAIRS AND TALK",
+                    "TO THE RECORDER ON 2F.",
+                ];
             }
             Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD") if trip.completed(flags, pack) => {
                 trip.clues = [
@@ -2044,6 +2072,26 @@ mod tests {
                     (stage < 2).then_some(index)
                 );
             }
+        }
+    }
+
+    #[test]
+    fn night_shift_receipt_notes_follow_list_book_and_saved_ether() {
+        let mut flags = BTreeSet::new();
+        let index = TRIPS.iter().position(|trip| trip.title == "THE NIGHT SHIFT").unwrap();
+        let initial: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(initial.clues.join(" ").contains("ASK TALLY KEEPER ON 2F."));
+        for (flag, cue) in [
+            ("EVENT_MN_INTERIOR_SHIFT_NAMES", "RECORDER ON 2F."),
+            ("EVENT_MN_INTERIOR_UNION_NAMES_ENTERED", "FREE AN ITEM SLOT"),
+            ("EVENT_MN_INTERIOR_UNION_REWARD", "YOU RECEIVED AN ETHER."),
+        ] {
+            flags.insert(flag.to_owned());
+            let trip: super::Trip = super::Trip::at(index, &flags, CURRENT);
+            assert!(trip.clues.join(" ").contains(cue), "{:?}", trip.clues);
+            assert!(trip.clues.iter().all(|line| line.len() <= 24));
+            assert_eq!(trip.completed(&flags, CURRENT), flag.ends_with("REWARD"));
+            assert!(!trip.clues.join(" ").contains("TALLY KEEPER"));
         }
     }
 
