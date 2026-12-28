@@ -2762,6 +2762,24 @@ fn rochester_campus_paving(
                 && matches!(s.metatile_id, 1|2|4)))
 }
 
+// Exact western Minneapolis district from the actual native 2D Tech
+// surface painter. The southern brick road is the private 06/47 FLOOR
+// drawing, never the bridge in columns 16/17 or bank/structure glyph.
+pub(super) fn minneapolis_medical_street(map: &str, [x,z]: [i32;2], t: &VisualTile) -> Option<GroundMaterial> {
+    let s=&t.source;
+    if map!="MnMinneapolis" || t.priority || !matches!(s.tileset_id.as_ref(),"mn_minneapolis_city"|"johto"|"johto_modern")
+        || !matches!(shape_for_source(s),CellShape::Flat|CellShape::PlaneAt {height:0.}) {return None;}
+    let [bx,bz]=[x.div_euclid(4),z.div_euclid(4)];
+    if (matches!((bx,bz),(2..=13,23..=26)|(4..=9,27..=28))
+        || matches!((bx,bz),(2..=9,29)|(9..=13,28)))
+        && matches!(s.metatile_id,1|0x45) && s.tile_index==6 {
+        return Some(GroundMaterial::Path);
+    }
+    if bz==28 && matches!(bx,14|15|18..=20) && s.metatile_id==6 && s.tile_index==47 {
+        return Some(GroundMaterial::Pavers);
+    }
+    None
+}
 fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
     // The winter forest's blue checker is the sliding ice field. Preserve
     // the edge drawings and open channels as distinct surfaces.
@@ -3343,7 +3361,7 @@ impl<'a> GroundFinish<'a> {
                 if t.priority && northstar_native_ground::material(&t.source).is_some() {
                     return None;
                 }
-                if rochester_campus_paving(map,[x+t.column as i32,z+t.row as i32],t) {
+                if let Some(m)=minneapolis_medical_street(map,[x+t.column as i32,z+t.row as i32],t) { Some(m) } else if rochester_campus_paving(map,[x+t.column as i32,z+t.row as i32],t) {
                     Some(GroundMaterial::Pavers)
                 } else {
                     outdoor_material(map,&t.source)
@@ -3428,7 +3446,7 @@ impl<'a> GroundFinish<'a> {
         let city_paving = (cells.iter().any(|t| {
             matches!(
                 owner(t.column as usize, t.row as usize),
-                "GoldenrodCity" | "NationalPark" | "NationalParkBugContest"
+                "GoldenrodCity" | "NationalPark" | "NationalParkBugContest" | "MnMinneapolis"
             )
         }) || tower_courtyard)
             .then(|| {
@@ -3439,6 +3457,9 @@ impl<'a> GroundFinish<'a> {
                         let map = owner(t.column as usize, t.row as usize);
                         let map_origin = origin(t.column as usize, t.row as usize);
                         let park_paving = matches!(map, "NationalPark" | "NationalParkBugContest");
+                        if map=="MnMinneapolis" {
+                            return minneapolis_medical_street(map,[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32],t).is_some();
+                        }
                         if tower_courtyard_source(&t.source) {
                             return materials[i] == Some(GroundMaterial::Pavers);
                         }
@@ -3469,7 +3490,9 @@ impl<'a> GroundFinish<'a> {
                 let mut flags = city_paving::borders(&local, geometry);
                 for (i, flag) in flags.iter_mut().enumerate() {
                     if eligible[i] {
-                        *flag |= if matches!(
+                        *flag |= if owner(i % geometry.width, i / geometry.width)=="MnMinneapolis" {
+                            0x10
+                        } else if matches!(
                             owner(i % geometry.width, i / geometry.width),
                             "NationalPark" | "NationalParkBugContest"
                         ) || tower_courtyard_source(&cells[i].source)
@@ -3713,6 +3736,22 @@ impl<'a> GroundFinish<'a> {
             self.floor_material(material, [(w + e) * 0.5, positions[0][1], (n + s) * 0.5]);
         let full_cell = (e - w - self.geometry.tile_width).abs() < 0.001
             && (s - n - self.geometry.tile_height).abs() < 0.001;
+        // The exact district is marked from source cells, not atlas colour.
+        // Partition the sidewalk and curb into physical, disjoint faces at
+        // the original walking datum before the generic regional palette.
+        if full_cell && positions.iter().all(|p|p[1].abs()<0.001) && matches!(material,GroundMaterial::Path|GroundMaterial::Pavers)
+            && let Some(flags)=self.city_paving.as_ref().and_then(|b| cell_at(self.geometry,(w+e)*0.5,(n+s)*0.5).and_then(|i|b.get(i))).copied()
+            && flags & 0x10 != 0 {
+            let first=mesh.positions.len();
+            city_paving::append(mesh,positions,self.geometry,self.map_origin,material,flags&15);
+            let local=[((w-self.geometry.origin_x)/self.geometry.tile_width).round() as i32+self.map_origin[0],((n-self.geometry.origin_z)/self.geometry.tile_height).round() as i32+self.map_origin[1]];
+            let district=matches!((local[0].div_euclid(4),local[1].div_euclid(4)),(2..=13,23..=26)|(4..=9,27..=28));
+            let (base,tint)=if material==GroundMaterial::Pavers {([0.57,0.43,0.35],[0.483,0.231,0.153])} else if district {([0.72,0.69,0.60],[0.46,0.59,0.60])} else {([0.72,0.69,0.60],[0.70,0.60,0.46])};
+            let snow=self.path_palette.map_or(0.,|p|p.street_frost([local[0] as f32+0.5,local[1] as f32+0.5]));
+            for i in first..mesh.positions.len(){let shade=self.darkness(mesh.positions[i]);for c in 0..3{mesh.colors[i][c]=((mesh.colors[i][c]*tint[c]/base[c])*(1.-snow)+[0.79,0.86,0.92][c]*snow)*(1.-shade);}}
+            self.tag_floor(mesh,first_floor,GroundMaterial::Pavers);
+            return;
+        }
         if full_cell
             && let Some(palette) = self.path_palette
             && (palette.inlay.is_some_and(|inlay| {
@@ -4574,6 +4613,8 @@ fn polish_world_surfaces_from_sources(
             if t.priority && northstar_native_ground::material(&t.source).is_some() {
                 return None;
             }
+            if normal[1]>0.999 && positions.iter().all(|p|p[1].abs()<0.001)
+                && let Some(m)=minneapolis_medical_street(map,[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32],t) { return Some(m); }
             if normal[1] > 0.999
                 && positions.iter().all(|p| p[1].abs() < 0.001)
                 && rochester_campus_paving(map,[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32],t)
@@ -11630,5 +11671,31 @@ mod medtech_screen_tests {
         assert!(device_works_pine_screen("MnDuluth", [4, 104], &source, 4, false).is_none());
         source.metatile_id = 7;
         assert!(device_works_pine_screen("MnMinneapolis", [4, 104], &source, 4, false).is_none());
+    }
+}
+#[cfg(test)]
+mod medtech_paving_tests {
+    use super::*;
+    use super::super::tests::{frame,source_with_tile};
+    #[test]
+    fn source_owned_tech_walk_and_brick_approach_are_not_bridges_or_banks() {
+        let mut floor=source_with_tile(1,0,0,6);
+        floor.tileset_id="mn_minneapolis_city".into();
+        let mut f=frame(1,1,vec![floor]);
+        let t=&f.tiles[0];
+        assert_eq!(minneapolis_medical_street("MnMinneapolis",[24,104],t),Some(GroundMaterial::Path));
+        assert_eq!(minneapolis_medical_street("MnMinneapolis",[10,116],t),Some(GroundMaterial::Path));
+        assert_eq!(minneapolis_medical_street("MnMinneapolis",[50,112],t),Some(GroundMaterial::Path));
+        assert!(minneapolis_medical_street("MnStPaul",[24,104],t).is_none());
+        assert!(minneapolis_medical_street("MnMinneapolis",[24,80],t).is_none());
+        f.tiles[0].source.metatile_id=6;f.tiles[0].source.tile_index=47;
+        assert_eq!(minneapolis_medical_street("MnMinneapolis",[56,112],&f.tiles[0]),Some(GroundMaterial::Pavers));
+        assert!(minneapolis_medical_street("MnMinneapolis",[64,112],&f.tiles[0]).is_none());
+        f.tiles[0].source.metatile_id=0x9b;
+        assert!(minneapolis_medical_street("MnMinneapolis",[56,112],&f.tiles[0]).is_none());
+        f.tiles[0].source.metatile_id=0x45; f.tiles[0].source.tile_index=78;
+        assert!(minneapolis_medical_street("MnMinneapolis",[20,104],&f.tiles[0]).is_none());
+        f.tiles[0].source.tile_index=6; f.tiles[0].priority=true;
+        assert!(minneapolis_medical_street("MnMinneapolis",[20,104],&f.tiles[0]).is_none());
     }
 }

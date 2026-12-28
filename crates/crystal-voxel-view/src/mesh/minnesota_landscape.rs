@@ -401,6 +401,9 @@ impl Palette {
         mix(base, winter, t)
     }
 
+    pub(super) fn street_frost(self, at: [f32;2]) -> f32 {
+        if self.live_snow { self.snow.cover(at) * 0.78 } else { 0. }
+    }
     /// Lay the city's disjoint coursed stones on verified level streets.
     /// Keep beaches, partial bank caps, doors and height transitions intact.
     pub(super) fn pave(
