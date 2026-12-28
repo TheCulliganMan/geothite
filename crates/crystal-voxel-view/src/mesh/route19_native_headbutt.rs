@@ -61,9 +61,92 @@ pub(super) fn screen(
     Some((GroveFamily::Minnesota { tree, kanto: false }, 0.74))
 }
 
+// Separate full native WALL crowns: the original north packed art differs
+// from the south forest and from the tiny interactive Headbutt drawing.
+pub(super) fn tall(
+    map: &str,
+    p: [i32; 2],
+    s: &VisualTileSource,
+    width: usize,
+    height: usize,
+    snow: bool,
+) -> Option<(GroveFamily, f32)> {
+    if width != 2
+        || height != 4
+        || s.tileset_id.as_ref() != "johto"
+        || s.metatile_id != 5
+        || s.tile_index != 0x1e
+        || s.subtile_row != 0
+        || s.subtile_column != p[0].rem_euclid(4) as u8
+    {
+        return None;
+    }
+    use crystal_core::northstar::tree_seasons::route19::{Crown, crown_at};
+    let clear = match crown_at(map, p[0], p[1])? {
+        Crown::Cedar => Tree::ScreenCedar,
+        Crown::Spruce => Tree::ScreenSpruce,
+    };
+    Some((
+        GroveFamily::Minnesota {
+            tree: if snow { clear.winter_form() } else { clear },
+            kanto: false,
+        },
+        1.,
+    ))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_packed_evergreens_keep_the_two_native_forms_and_original_scale() {
+        let mut count = [0; 2];
+        use crystal_core::northstar::tree_seasons::route19::{Crown, crown_at};
+        for y in (0i32..96).step_by(4) {
+            for x in (0i32..128).step_by(2) {
+                let p = [x, y];
+                let Some(kind) = crown_at("MnR19C00R00", x, y) else {
+                    continue;
+                };
+                let mut s = VisualTileSource {
+                    tileset_id: "johto".into(),
+                    metatile_id: 5,
+                    tile_index: 0x1e,
+                    subtile_column: (x % 4) as u8,
+                    subtile_row: 0,
+                };
+                let clear = match kind {
+                    Crown::Cedar => Tree::ScreenCedar,
+                    Crown::Spruce => Tree::ScreenSpruce,
+                };
+                count[usize::from(kind == Crown::Spruce)] += 1;
+                assert_eq!(
+                    tall("MnR19C00R00", p, &s, 2, 4, false),
+                    Some((
+                        GroveFamily::Minnesota {
+                            tree: clear,
+                            kanto: false
+                        },
+                        1.
+                    ))
+                );
+                assert_eq!(
+                    tall("MnR19C00R00", p, &s, 2, 4, true),
+                    Some((
+                        GroveFamily::Minnesota {
+                            tree: clear.winter_form(),
+                            kanto: false
+                        },
+                        1.
+                    ))
+                );
+                assert!(tall("MnR19C00R01", p, &s, 2, 4, true).is_none());
+                assert!(tall("MnR19C00R00", p, &s, 2, 2, false).is_none());
+                s.tile_index = 0x1f;
+                assert!(tall("MnR19C00R00", p, &s, 2, 4, false).is_none());
+            }
+        }
+        assert_eq!(count, [298, 298]);
+    }
     #[test]
     fn actual_161_crown_origins_exclude_tall_forest_and_south_chunk() {
         let mut count = 0;

@@ -344,8 +344,7 @@ fn private_crown(name:&str,block:u16,glyphs:&[u8;16])->bool {
 fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
     match name {
         "mn_shiner_narrows"=>crystal_core::northstar::tree_seasons::shiner::exact_recipe(name,block,glyphs),
-        "mn_outdoor_johto_stairs" => matches!(block, 0xa5 | 0xa6 | 0xb0..=0xb5)
-            && glyphs.iter().all(|g| matches!(g, 0x9d..=0x9f | 0xc8..=0xcb)),
+        "mn_outdoor_johto_stairs" => crystal_core::northstar::tree_seasons::route19::exact_recipe(block,glyphs),
         "mn_outdoor_headwaters_stairs" if crystal_core::northstar::tree_seasons::route3_north::known_recipe(block)=>
             crystal_core::northstar::tree_seasons::route3_north::exact_recipe(block,glyphs),
         "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" =>
@@ -695,6 +694,15 @@ pub(super) fn resolve<'a>(
             if drawing.is_none() && source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art,roles)|
                 private_shore(name,i as u16,art,roles)) {
                 *drawing=Some(Drawing {tileset:name,block:i as u16,glyphs:source.layout[i]});
+                continue;
+            }
+            // A known Route19 packed crown with corrupted source art or
+            // non-WALL roles must not survive as a previously matched stock donor.
+            if name=="mn_outdoor_johto_stairs" && crystal_core::northstar::tree_seasons::route19::known_recipe(i as u16)
+                && !source.layout.get(i).zip(sheet.collision.get(&format!("{i:02x}"))).is_some_and(|(art,roles)|
+                    crystal_core::northstar::tree_seasons::route19::exact_recipe(i as u16,art)
+                        && roles.len()==4 && roles.iter().all(|role|role=="WALL")) {
+                *drawing=None;
                 continue;
             }
             if source.layout.get(i).is_some_and(|art| route_canopy(name, i as u16, art))

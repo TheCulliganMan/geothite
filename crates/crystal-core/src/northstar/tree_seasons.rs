@@ -3,6 +3,8 @@
 //! can render the same native crown without independently inventing species.
 #[path="tree_seasons/shiner.rs"]
 pub mod shiner;
+#[path="tree_seasons/route19.rs"]
+pub mod route19;
 #[path="tree_seasons/route3_north.rs"]
 pub mod route3_north;
 #[path="tree_seasons/metro_south.rs"]
