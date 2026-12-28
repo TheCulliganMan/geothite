@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::Landscape::{City, Stars};
+use super::Landscape::{City, Harbor, Stars};
 use super::{Entry, RuntimeShellSnapshot, Town, current, note, note_at};
 
 pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
@@ -25,10 +25,32 @@ pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
             return Some(page);
         }
     }
+    if let Some(page) = restored_intake(flags, &room.map_name, &snapshot.boot.modpack_id) {
+        return Some(page);
+    }
     if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
         return None;
     }
     dispatch(flags, &room.map_name, room.tile.x, room.tile.y)
+}
+
+// Outside the Intake the Harbor badge reminder is right. Inside it, the
+// real restored clean-bypass panel offers a freight lift back to Cedar.
+// No Fly or clerk access is possible until the player leaves the chamber.
+fn restored_intake(flags: &BTreeSet<String>, room: &str, pack: &str) -> Option<Entry> {
+    if room != "MnBoundaryIntake"
+        || !pack.split('+').any(|part| part == "northstar-mille-lacs-basin-v1")
+        || !["EVENT_MN_VERDIGRIM_CLEAN_BYPASS", "EVENT_MN_KETTLURK_RELEASED", "EVENT_MN_SURVEY_RESTORED"]
+            .into_iter().all(|flag| flags.contains(flag))
+    {
+        return None;
+    }
+    Some(note_at(Town("BOUNDARY WATERS"), Harbor, "BACK TO CEDAR", [
+        "READ PANEL 3 AGAIN.",
+        "FACE NORTH AT CLEAN",
+        "BYPASS. ANSWER YES TO",
+        "RIDE TO CEDAR TACKLE.",
+    ]))
 }
 
 // The title survives a loss. Only the current run counter opens the next door.
@@ -326,7 +348,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::Entry;
-    use super::{cup, dispatch, league};
+    use super::{cup, dispatch, league, restored_intake};
 
     fn check(page: Entry, expected: &str) {
         assert!(
@@ -335,6 +357,21 @@ mod tests {
         );
         assert!(page.body.join(" ").contains(expected), "{page:?}");
         assert_eq!(page.render().len(), 160 * 144 * 4);
+    }
+
+    #[test]
+    fn restored_intake_note_requires_actual_lift_receipts_and_local_room() {
+        const PACK: &str = "northstar-mille-lacs-basin-v1";
+        let mut flags = BTreeSet::new();
+        for flag in ["EVENT_MN_VERDIGRIM_CLEAN_BYPASS", "EVENT_MN_KETTLURK_RELEASED", "EVENT_MN_SURVEY_RESTORED"] {
+            assert!(restored_intake(&flags, "MnBoundaryIntake", PACK).is_none());
+            flags.insert(flag.to_owned());
+        }
+        let page = restored_intake(&flags, "MnBoundaryIntake", PACK).expect("actual service lift unlocked");
+        assert_eq!(page.heading, "BACK TO CEDAR");
+        check(page, "READ PANEL 3 AGAIN. FACE NORTH AT CLEAN BYPASS. ANSWER YES TO RIDE TO CEDAR TACKLE.");
+        assert!(restored_intake(&flags, "MnBoundarySurveyShelter", PACK).is_none());
+        assert!(restored_intake(&flags, "MnBoundaryIntake", "legacy").is_none());
     }
 
     #[test]
