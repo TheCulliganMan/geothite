@@ -60,9 +60,9 @@ pub(super) fn cargo(
     let v = sz as f32 * 8.;
     let px = (u / 32.).floor() * 32.;
     let pz = (v / 32.).floor() * 32.;
-    let seam = [0.15, 0.22, 0.27];
-    let weld = [0.43, 0.51, 0.53];
-    let bolt = [0.25, 0.35, 0.39];
+    let seam = [0.11, 0.17, 0.21];
+    let weld = [0.48, 0.61, 0.65];
+    let bolt = [0.17, 0.24, 0.29];
     // A recessed joint at each real core metatile edge, not repeated
     // poster/decals. Its companion seam catches directional light.
     for x in [px, px + 32.] {
@@ -73,7 +73,7 @@ pub(super) fn cargo(
             row,
             sx,
             sz,
-            [x - 0.50, x + 0.50, v, v + 8.],
+            [x - 0.76, x + 0.76, v, v + 8.],
             y,
             seam,
         );
@@ -84,7 +84,7 @@ pub(super) fn cargo(
             row,
             sx,
             sz,
-            [x + 0.65, x + 1.1, v, v + 8.],
+            [x + 0.90, x + 1.62, v, v + 8.],
             y,
             weld,
         );
@@ -97,7 +97,7 @@ pub(super) fn cargo(
             row,
             sx,
             sz,
-            [u, u + 8., z - 0.50, z + 0.50],
+            [u, u + 8., z - 0.76, z + 0.76],
             y,
             seam,
         );
@@ -108,7 +108,7 @@ pub(super) fn cargo(
             row,
             sx,
             sz,
-            [u, u + 8., z + 0.65, z + 1.1],
+            [u, u + 8., z + 0.90, z + 1.62],
             y,
             weld,
         );
@@ -122,7 +122,7 @@ pub(super) fn cargo(
                 row,
                 sx,
                 sz,
-                [x - 0.7, x + 0.7, z - 0.7, z + 0.7],
+                [x - 1.0, x + 1.0, z - 1.0, z + 1.0],
                 y + 0.002 * g.tile_height / 8.,
                 bolt,
             );
@@ -131,8 +131,8 @@ pub(super) fn cargo(
     // Durable muted safety-yellow dashed travel lanes are grounded in the
     // native open rows/columns. Crossing fragments stop at the exact source
     // furniture/rail boundary because rect never admits other metatiles.
-    let amber = [0.66, 0.46, 0.18];
-    let faded = [0.46, 0.36, 0.20];
+    let amber = [0.80, 0.57, 0.21];
+    let faded = [0.36, 0.28, 0.16];
     for z in [12usize * 16 + 3, 14 * 16 - 4, 8 * 16 + 3, 10 * 16 - 4] {
         let z = z as f32;
         let x = (u / 16.).floor() * 16.;
@@ -144,7 +144,7 @@ pub(super) fn cargo(
                 row,
                 sx,
                 sz,
-                [x + 2., x + 12., z, z + 1.75],
+                [x + 2., x + 12., z, z + 2.60],
                 y + 0.004 * g.tile_height / 8.,
                 faded,
             );
@@ -155,7 +155,7 @@ pub(super) fn cargo(
                 row,
                 sx,
                 sz,
-                [x + 2.7, x + 11.3, z + 0.22, z + 1.50],
+                [x + 2.7, x + 11.3, z + 0.38, z + 2.16],
                 y + 0.006 * g.tile_height / 8.,
                 amber,
             );
@@ -172,7 +172,7 @@ pub(super) fn cargo(
                 row,
                 sx,
                 sz,
-                [x, x + 1.75, z + 2., z + 12.],
+                [x, x + 2.60, z + 2., z + 12.],
                 y + 0.004 * g.tile_height / 8.,
                 faded,
             );
@@ -183,7 +183,7 @@ pub(super) fn cargo(
                 row,
                 sx,
                 sz,
-                [x + 0.22, x + 1.50, z + 2.7, z + 11.3],
+                [x + 0.38, x + 2.16, z + 2.7, z + 11.3],
                 y + 0.006 * g.tile_height / 8.,
                 amber,
             );

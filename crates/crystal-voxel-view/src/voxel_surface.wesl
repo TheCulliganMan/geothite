@@ -1302,7 +1302,30 @@ fn lower_geology(p:vec2<f32>,kind:f32,shore:bool,aa:f32)->vec3<f32>{
     col=mix(col,vec3<f32>(0.68,0.77,0.87),ns_band(edge,1.8,0.6,aa)*0.48);
     return col;
 }
+// Only the exact Cargo Basement plain steel floor is assigned kind 26.
+// Industrial brushed panels, subtle use-polish and the native upper-left
+// bevel survive low-angle battle framing without false raised obstacles.
+fn ns_cargo_steel(p:vec2<f32>,aa:f32)->vec3<f32> {
+    let plate=floor(p/32.0);
+    let q=p-plate*32.0;
+    let edge=min(min(q.x,32.0-q.x),min(q.y,32.0-q.y));
+    let micro=1.0-smoothstep(0.40,2.0,aa);
+    let brush=town_grain(vec2<f32>(p.x*0.22,p.y*2.1));
+    let grit=town_grain(p*1.76);
+    let wear=town_grain(vec2<f32>(p.x*0.046,p.y*0.09));
+    let plate_tone=town_grain(plate+vec2<f32>(21.0,17.0));
+    var col=vec3<f32>(0.31,0.39,0.445)*(0.91+plate_tone*0.125+wear*0.09
+        +(brush-0.5)*0.20*micro+(grit-0.5)*0.10*micro);
+    col=mix(col,vec3<f32>(0.10,0.16,0.20),ns_mask(edge,0.70,aa)*0.88);
+    let lit=min(q.x,q.y);
+    col=mix(col,vec3<f32>(0.55,0.66,0.71),ns_band(lit,1.40,0.28,aa)*0.72);
+    let bolt=length(abs(q-vec2<f32>(16.0))-vec2<f32>(13.0));
+    col=mix(col,vec3<f32>(0.15,0.21,0.25),ns_mask(bolt,0.90,aa)*0.88);
+    col=mix(col,vec3<f32>(0.59,0.66,0.67),ns_band(bolt,0.76,0.12,aa)*0.57);
+    return col;
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind==26.0 {return ns_cargo_steel(p,aa);}
     if kind>=24.0 {return ns_medtech_floor(p,kind,aa);}
     if kind==23.0 {return ns_north_bell_bridge(p,aa);}
     if kind==22.0 {return ns_hall_of_fame_floor(p,aa);}
@@ -1856,7 +1879,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<36624.0;
+        && in.uv.y>=10000.0 && in.uv.y<37648.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2826,6 +2849,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if k==23.0 { response=vec3<f32>(0.63,0.035,0.42); }
         if k==24.0 { response=vec3<f32>(0.48,0.035,0.60); }
         if k==25.0 { response=vec3<f32>(0.68,0.035,0.38); }
+        if k==26.0 { response=vec3<f32>(0.57,0.045,0.53); }
     }
 
     if training_floor { response=vec3<f32>(0.69,0.035,0.40); }
