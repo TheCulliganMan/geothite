@@ -56,7 +56,91 @@ fn conveyor(k: &mut Kit<'_>, vertical: bool) {
         tube(k, !vertical, x, 3.7, 0.86, f.cap, 2.7, 13.3);
     }
 }
+const MAIL_DARK:Paint=[0.09,0.15,0.23];
+const MAIL_STEEL:Paint=[0.30,0.40,0.48];
+const MAIL_OCHRE:Paint=[0.80,0.43,0.095];
+const MAIL_BOX:Paint=[0.96,0.64,0.18];
+const MAIL_TAPE:Paint=[1.,0.87,0.50];
+const MAIL_LEATHER:Paint=[0.55,0.26,0.15];
+const MAIL_PAPER:Paint=[0.84,0.85,0.74];
+const MAIL_CITY:Paint=[0.40,0.15,0.16];
+const MAIL_AIR:Paint=[0.08,0.39,0.50];
+fn mail_kind(p:&Plan,x:usize,z:usize)->Option<(u16,u8)> {
+    if p.map!="MnDepotRings" || p.bank!="mn_depot_rings" || (p.width,p.height)!=(48,34){return None;}
+    let xy=(x&!1,z&!1);
+    let (id,role)=match xy {
+        (38,12)|(22,20)|(22,24)=>(0x0b,b'h'),
+        (8,10)|(22,10)|(34,10)|(8,18)|(12,18)|(38,18)=>(0x25,b'v'),
+        (30,8)|(14,12)|(26,18)|(30,20)|(14,24)=>(0x39,b'a'),
+        (6,4)|(14,4)|(6,28)|(22,28)|(38,28)=>(0x3d,b'a'),
+        (4,10)|(42,10)|(42,18)|(4,26)|(42,26)=>(0x3e,b'a'),
+        (8,4)|(30,28)=>(0x42,b'h'),
+        (10,4)|(32,28)=>(0x43,b'h'),
+        (24,8)|(18,24)=>(0x46,b'h'),
+        (26,8)|(20,24)=>(0x47,b'h'),
+        _=>return None,
+    };
+    (xy.1..xy.1+2).all(|j|(xy.0..xy.0+2).all(|i|p.cell(i,j)==Some((id,role)))).then_some((id,role))
+}
+fn mail_box(k:&mut Kit<'_>) {
+    k.block([4.05,11.95,5.25,9.2,4.1,11.9],MAIL_OCHRE);
+    k.block([4.15,11.85,9.2,9.45,4.2,11.8],MAIL_BOX);
+    k.block([7.24,8.76,9.45,9.54,4.15,11.85],MAIL_TAPE);
+    k.block([4.15,11.85,9.54,9.63,7.15,8.85],MAIL_TAPE);
+    k.block([7.24,8.76,5.25,9.45,11.90,11.99],MAIL_TAPE);
+    k.block([4.65,6.7,5.85,7.35,11.90,12.0],MAIL_PAPER);
+    for y in [6.12,6.68] {k.block([4.85,6.5,y,y+0.18,12.0,12.07],MAIL_DARK);}
+}
+fn mail_sack(k:&mut Kit<'_>) {
+    k.ring([8.,8.],&[(3.0,5.25,MAIL_LEATHER),(3.75,6.0,MAIL_LEATHER),(4.1,7.65,MAIL_LEATHER),(3.4,9.1,MAIL_OCHRE),(1.65,10.2,MAIL_LEATHER),(1.4,10.65,MAIL_TAPE),(1.55,10.95,MAIL_LEATHER),(1.85,11.7,MAIL_OCHRE),(0.,11.7,MAIL_LEATHER)]);
+    k.block([5.4,8.3,10.45,10.82,7.8,8.2],MAIL_TAPE);
+}
+fn mail_letter(k:&mut Kit<'_>) {
+    k.block([3.55,12.45,5.25,5.65,4.15,11.85],MAIL_PAPER);
+    k.face([[3.6,5.67,4.25],[8.,5.67,8.25],[12.4,5.67,4.25],[12.4,5.67,4.25]],[0.72,0.75,0.68]);
+    for (a,b) in [([3.65,4.3],[8.,8.2]),([8.,8.2],[12.35,4.3])] {
+        let [x,z]=a;let [y,w]=b;
+        k.face([[x-0.11,5.7,z],[y-0.11,5.7,w],[y+0.11,5.7,w],[x+0.11,5.7,z]],MAIL_DARK);
+    }
+}
+fn mail_glyph(c:char)->[u8;5] {match c {
+    'A'=>[2,5,7,5,5],'C'=>[7,4,4,4,7],'I'=>[7,2,2,2,7],
+    'L'=>[4,4,4,4,7],'M'=>[5,7,7,5,5],'R'=>[6,5,6,5,5],
+    'T'=>[7,2,2,2,2],'Y'=>[5,5,2,2,2],_=>[0;5]
+}}
+fn mail_marquee(k:&mut Kit<'_>,city:bool) {
+    let accent=if city {MAIL_CITY}else{MAIL_AIR};
+    let ink=if city {MAIL_TAPE}else{[0.67,0.97,1.]};
+    for x in [0.6,14.95] {
+        k.block([x,x+0.45,5.25,12.1,1.5,2.7],MAIL_STEEL);
+        k.block([x-0.2,x+0.65,5.25,5.8,1.3,2.9],MAIL_DARK);
+    }
+    k.block([0.6,15.4,8.0,12.3,1.5,2.75],MAIL_DARK);
+    k.block([0.8,15.2,8.18,12.12,2.75,2.9],accent);
+    for y in [8.31,11.88] {k.block([1.0,15.0,y,y+0.16,2.9,3.03],ink);}
+    let label=if city {"CITY MAIL"}else{"AIR MAIL"};
+    let begin=(16.-label.len()as f32*1.50)/2.;
+    for (j,c) in label.chars().enumerate(){
+        for (row,mask) in mail_glyph(c).iter().enumerate(){
+            for col in 0..3 {
+                if mask&(1<<(2-col))!=0 {
+                    let x=begin+j as f32*1.5+col as f32*0.38;
+                    let y=11.5-row as f32*0.61;
+                    k.block([x,x+0.35,y-0.53,y,2.91,3.06],ink);
+                }
+            }
+        }
+    }
+}
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
+    if role==b'a' {
+        if let Some((id,_))=mail_kind(&plans()[k.plot.plan],k.plot.x,k.plot.z) {
+            if matches!(id,0x39|0x3d|0x3e){
+                conveyor(k,id==0x3e);
+                return true;
+            }
+        }
+    }
     let f = k.p;
     match role {
         b'h' | b'v' => conveyor(k, role == b'v'),
@@ -540,6 +624,33 @@ fn big_machine(k: &mut Kit<'_>, _pp: &[&Plot], vault: bool) {
         }
     }
 }
+fn append_mail(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot],plan:&Plan) {
+    if plan.map!="MnDepotRings"{return;}
+    for z in (0..plan.height).step_by(2) {
+        for x in (0..plan.width).step_by(2) {
+            let Some((id,role))=mail_kind(plan,x,z)else{continue;};
+            let wide=match id {
+                0x42=>mail_kind(plan,x+2,z)==Some((0x43,b'h')),
+                0x46=>mail_kind(plan,x+2,z)==Some((0x47,b'h')),
+                0x43|0x47=>continue,
+                _=>false,
+            };
+            if matches!(id,0x42|0x46)&&!wide{continue;}
+            let Some(pp)=rect(mesh,g,plots,role,x,z,if wide{4}else{2},2)else{continue;};
+            let start=mesh.solid.positions.len();
+            let mut k=kit(mesh,g,&pp,finish(&plan.style));
+            match id {
+                0x0b|0x25=>mail_box(&mut k),
+                0x39=>mail_letter(&mut k),
+                0x3d|0x3e=>mail_sack(&mut k),
+                0x42|0x46=>mail_marquee(&mut k,id==0x42),
+                _=>continue,
+            }
+            let end=k.mesh.solid.positions.len();
+            k.mesh.solid.cutaway_ranges.push(start..end);
+        }
+    }
+}
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let plan = &plans()[first.plan];
@@ -547,6 +658,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     }
     let f = finish(&plan.style);
+    append_mail(mesh,g,plots,plan);
     for z in (0..plan.height).step_by(2) {
         for x in (0..plan.width).step_by(2) {
             let role = plan.role(x, z);
@@ -629,6 +741,20 @@ mod vault_tests {
         assert_eq!(counts,[5,13,6]);
         assert_eq!(uplink_kind(p,24,12),None); // existing ON AIR plaque
         assert_eq!(uplink_kind(p,24,16),None); // broadcast signal plaque
+    }
+    #[test]
+    fn actual_ring_mail_preserves_parcels_letters_sacks_and_signs(){
+        let p=plans().iter().find(|p|p.map=="MnDepotRings").unwrap();
+        let mut counts=[0;4];
+        for z in (0..p.height).step_by(2){for x in (0..p.width).step_by(2){
+            if let Some((id,_))=mail_kind(p,x,z){counts[match id{
+                0x0b|0x25=>0,0x39=>1,0x3d|0x3e=>2,0x42|0x43|0x46|0x47=>3,_=>panic!("unexpected parcel")
+            }]+=1;}
+        }}
+        assert_eq!(counts,[9,5,10,8]);
+        assert_eq!(mail_kind(p,8,4),Some((0x42,b'h')));
+        assert_eq!(mail_kind(p,10,4),Some((0x43,b'h')));
+        assert_eq!(mail_kind(p,4,4),None);
     }
     #[test]
     fn exchange_transformer_uses_the_four_original_coil_plates() {
