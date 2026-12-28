@@ -112,6 +112,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(feature = "voxel-view")]
     #[test]
     fn tiny_walk_does_not_change_distant_source_membership_inside_resident_guard() {
         use super::super::source_window;
