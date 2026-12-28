@@ -4,8 +4,10 @@
 mod meadow;
 
 use super::*;
+use bevy::image::ImageSampler;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use crystal_render_api::snowfall;
 
 // Restrict the production emitters to Minnesota. Generic source emitter
 // fixtures exercise other regions without enabling their weather in game.
@@ -39,7 +41,7 @@ impl Kind {
     fn count(self) -> usize {
         match self {
             Self::Leaf => 40,
-            Self::Snow => 48,
+            Self::Snow => 157,
             Self::Mist => 16,
             Self::Frost => 20,
         }
@@ -321,6 +323,19 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    let mut crystal = Image::new(
+        Extent3d {
+            width: snowfall::SIDE,
+            height: snowfall::SIDE,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        snowfall::pixels(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    crystal.sampler = ImageSampler::linear();
+    let snow = images.add(crystal);
     let mist = images.add(Image::new(
         Extent3d {
             width: 64,
@@ -346,7 +361,7 @@ fn setup(
     for kind in [Kind::Leaf, Kind::Snow, Kind::Mist, Kind::Frost] {
         let mesh = meshes.add(match kind {
             Kind::Leaf => leaf_mesh(),
-            Kind::Snow => Mesh::from(Sphere::new(0.45).mesh().uv(6, 4)),
+            Kind::Snow => Mesh::from(Rectangle::new(1.0, 1.0)),
             Kind::Mist => Mesh::from(Rectangle::new(1.0, 1.0)),
             Kind::Frost => Mesh::from(
                 Cone {
@@ -360,23 +375,24 @@ fn setup(
         let material = materials.add(StandardMaterial {
             base_color: match kind {
                 Kind::Leaf => Color::WHITE,
-                Kind::Snow => Color::srgb(0.82, 0.94, 1.0),
+                Kind::Snow => Color::WHITE,
                 Kind::Mist => Color::WHITE,
                 Kind::Frost => Color::srgb(0.48, 0.79, 0.92),
             },
             base_color_texture: match kind {
+                Kind::Snow => Some(snow.clone()),
                 Kind::Mist => Some(mist.clone()),
                 Kind::Leaf => Some(leaf.clone()),
                 _ => None,
             },
-            alpha_mode: if kind == Kind::Mist {
+            alpha_mode: if matches!(kind, Kind::Mist | Kind::Snow) {
                 AlphaMode::Blend
             } else {
                 AlphaMode::Opaque
             },
             perceptual_roughness: if kind == Kind::Frost { 0.18 } else { 0.85 },
             metallic: if kind == Kind::Frost { 0.25 } else { 0.0 },
-            unlit: kind == Kind::Mist,
+            unlit: matches!(kind, Kind::Mist | Kind::Snow),
             double_sided: true,
             cull_mode: None,
             ..default()
@@ -400,7 +416,7 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
     let seed = slot as f32 * 2.399963;
     let phase = (t * match kind {
         Kind::Leaf => 0.13,
-        Kind::Snow => 0.10,
+        Kind::Snow => 0.085 + 0.032 * seed.cos(),
         _ => 0.07,
     } + seed.fract())
     .fract();
@@ -417,12 +433,18 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
             transform.scale = Vec3::new(1.4, 0.8, 0.9) * envelope;
         }
         Kind::Snow => {
+            let flake = snowfall::flake(slot, t);
+            // Keep the entire fall in world space so roofs and trees occlude it.
+            let height = 52.0 + 18.0 * flake.size;
             transform.translation += Vec3::new(
-                (seed + t * 0.8).sin() * 7.0,
-                2.0 + (1.0 - phase) * 34.0,
-                (seed + t * 0.6).cos() * 5.0,
+                (phase - 0.5) * 14.0 + flake.sway * 0.54,
+                0.7 + (1.0 - phase) * height,
+                flake.eddy + seed.sin() * 4.0,
             );
-            transform.scale = Vec3::splat(envelope * (0.5 + seed.sin().abs() * 0.5));
+            let edge = (phase.min(1.0 - phase) * 9.0).min(1.0);
+            let diameter = (0.95 + 2.15 * flake.size.powi(2)) * edge * flake.light;
+            transform.rotation = camera * Quat::from_rotation_z(flake.angle);
+            transform.scale = Vec3::new(diameter * flake.width, diameter, 1.0);
         }
         Kind::Mist => {
             transform.translation +=
@@ -490,7 +512,14 @@ fn animate(
             }
             continue;
         }
-        let anchor = anchors[particle.slot] + offset;
+        // A stride coprime to the snow pool spreads partial fronts across
+        // the row-ordered terrain without reshuffling as intensity changes.
+        let slot = if particle.kind == Kind::Snow {
+            particle.slot * 97 % anchors.len()
+        } else {
+            particle.slot
+        };
+        let anchor = anchors[slot] + offset;
         if *visibility != Visibility::Visible {
             *visibility = Visibility::Visible;
         }
@@ -614,7 +643,7 @@ mod tests {
                 t.translation
             })
             .collect();
-        assert_eq!(before.len(), 48);
+        assert_eq!(before.len(), Kind::Snow.count());
         app.world_mut()
             .resource_mut::<Time>()
             .advance_by(std::time::Duration::from_secs(1));
@@ -640,7 +669,7 @@ mod tests {
                 .iter(app.world())
                 .filter(|(_, _, v, _)| **v == Visibility::Visible)
                 .count(),
-            48
+            Kind::Snow.count()
         );
         assert_eq!(
             assets,

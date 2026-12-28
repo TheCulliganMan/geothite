@@ -10,6 +10,7 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_core::battle::damage::Weather as BattleWeather;
 use crystal_core::northstar::weather::{Season, Weather as Front};
 use crystal_core::state::GameState;
+use crystal_render_api::snowfall;
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::{
@@ -18,53 +19,24 @@ use super::{
     outdoor_weather_policy::Weather, visible_overworld_camera_offset,
 };
 
-const SNOWFLAKES: usize = 48;
+const SNOWFLAKES: usize = 112;
 const RAINDROPS: usize = 80;
 const CLASSIC_BATTLE_PARTICLES: usize = 24;
 
-// All flakes share a six-armed crystal. Keep white in transparent texels
-// so small rotating flakes have a soft white edge against dark scenery.
 fn snowflake() -> Image {
-    let mask = [
-        "    +    ",
-        " . +#+ . ",
-        "+#  #  #+",
-        " ++###++ ",
-        "   ###   ",
-        " ++###++ ",
-        "+#  #  #+",
-        " . +#+ . ",
-        "    +    ",
-    ];
-    let mut pixels = Vec::with_capacity(9 * 9 * 4);
-    for row in mask {
-        for mark in row.bytes() {
-            let alpha = match mark {
-                b'#' => 255,
-                b'+' => 192,
-                b'.' => 85,
-                _ => 0,
-            };
-            pixels.extend_from_slice(&[245, 252, 255, alpha]);
-        }
-    }
     let mut image = Image::new(
         Extent3d {
-            width: 9,
-            height: 9,
+            width: snowfall::SIDE,
+            height: snowfall::SIDE,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
-        pixels,
+        snowfall::pixels(),
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     );
     image.sampler = ImageSampler::linear();
     image
-}
-
-fn flake_depth(index: usize) -> f32 {
-    (index * 17 % 31) as f32 / 30.0
 }
 
 #[derive(Component)]
@@ -143,22 +115,23 @@ pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) 
     outdoor_weather_policy::sample(&world.map_name, environment, &state.time)
 }
 
-fn position(index: usize, seconds: f32, extent: Vec2, rain: bool, scroll_fall: f32) -> Vec2 {
+fn position(
+    index: usize,
+    seconds: f32,
+    extent: Vec2,
+    snow: Option<&snowfall::Flake>,
+    scroll_fall: f32,
+) -> Vec2 {
     let phase = index as f32 * 2.399_963;
-    let (drift, fall) = if rain {
+    let (drift, fall) = if let Some(flake) = snow {
+        (
+            seconds * (5.0 + flake.size * 9.0) + flake.sway,
+            seconds * (24.0 + flake.size * 48.0 + phase.sin() * 4.0) + flake.eddy,
+        )
+    } else {
         (
             seconds * 22.0 + phase.sin() * 4.0,
             seconds * (180.0 + (index % 5) as f32 * 7.0) + scroll_fall,
-        )
-    } else {
-        // A broad gust carries nearby flakes together. Each flake then
-        // tumbles at its own rate, with faster motion in the foreground.
-        let depth = flake_depth(index);
-        let gust = (seconds * 0.68 + phase.sin() * 0.4).sin();
-        let flutter = seconds * (1.4 + depth * 0.9) + phase;
-        (
-            seconds * (6.0 + depth * 8.0) + gust * 18.0 + flutter.sin() * (5.0 + depth * 6.0),
-            seconds * (34.0 + depth * 38.0) + flutter.cos() * 2.0,
         )
     };
     wrap(index, drift, fall, extent)
@@ -360,16 +333,19 @@ pub(super) fn animate(
             Visibility::Hidden
         };
         if visible {
-            let (size, angle, opacity) = if particle.rain {
-                (Vec2::new(3.0, 16.0), -0.15, 0.72)
-            } else {
+            let snow = (!particle.rain).then(|| snowfall::flake(particle.index, seconds));
+            let (size, angle, opacity) = if let Some(flake) = &snow {
                 if sprite.image.id() != crystal.id() {
                     sprite.image.clone_from(crystal);
                 }
-                let layer = flake_depth(particle.index);
-                let phase = particle.index as f32 * 2.399_963;
-                let tilt = phase + (seconds * (0.9 + layer) + phase).sin() * 0.7;
-                (Vec2::splat(5.0 + 8.0 * layer), tilt, 0.52 + 0.46 * layer)
+                let diameter = 4.5 + 12.0 * flake.size.powi(2);
+                (
+                    Vec2::new(diameter * flake.width, diameter),
+                    flake.angle,
+                    (0.54 + 0.46 * flake.size) * flake.light,
+                )
+            } else {
+                (Vec2::new(3.0, 16.0), -0.15, 0.72)
             };
             sprite.custom_size = Some(size);
             let bounds = if classic_battle {
@@ -382,7 +358,7 @@ pub(super) fn animate(
                     particle.index,
                     seconds,
                     bounds,
-                    particle.rain,
+                    snow.as_ref(),
                     if battle { 0.0 } else { *scroll_fall },
                 );
             *transform = Transform::from_xyz(at.x, at.y, depth)
@@ -390,19 +366,25 @@ pub(super) fn animate(
             sprite.color = if particle.rain {
                 Color::srgba(0.66, 0.80, 0.94, strength * opacity)
             } else {
-                Color::srgba(1.0, 1.0, 1.0, strength * opacity)
+                // Dissolve at the wrap seam, including above the command panel.
+                let margin = bounds * 0.5 - (at - center).abs();
+                let fade = (margin.min_element() / size.y).clamp(0.0, 1.0);
+                Color::srgba(1.0, 1.0, 1.0, strength * opacity * fade)
             };
         }
     }
     if let Ok((mut sprite, mut transform, mut visibility)) = shade.single_mut() {
         let front=field_sky.map(|s|s.weather);
-        *visibility = if weather.rain > 0.0 || front==Some(Front::Mist) {
+        let overcast = native && !battle && weather.snow > 0.0;
+        *visibility = if overcast || weather.rain > 0.0 || front == Some(Front::Mist) {
             Visibility::Visible
         } else {
             Visibility::Hidden
         };
         sprite.custom_size = Some(extent);
-        sprite.color = if front==Some(Front::Mist) {
+        sprite.color = if overcast && front != Some(Front::Mist) {
+            Color::srgba(0.10, 0.20, 0.36, weather.snow * 0.18)
+        } else if front == Some(Front::Mist) {
             Color::srgba(0.75,0.85,0.94,0.19+0.03*(seconds*0.32).sin())
         }else if front==Some(Front::Storm) && !still && seconds.rem_euclid(8.7)<0.36 {
             Color::srgba(0.72,0.83,1.,0.23*(1.0-seconds.rem_euclid(8.7)/0.36))
@@ -415,7 +397,7 @@ pub(super) fn animate(
 
 #[cfg(test)]
 mod tests {
-    use super::{RAINDROPS, SNOWFLAKES, ScrollSample, position};
+    use super::{RAINDROPS, SNOWFLAKES, ScrollSample, position, snowfall};
     use crate::bevy_shell::{
         RenderedViewport, TILE_SIZE, overworld_walk_camera_offset_for_duration_with_subframe,
     };
@@ -423,12 +405,16 @@ mod tests {
 
     #[test]
     fn precipitation_moves_inside_a_bounded_pool_at_different_window_sizes() {
-        assert_eq!(RAINDROPS + SNOWFLAKES, 128);
+        assert_eq!(RAINDROPS + SNOWFLAKES, 192);
         for extent in [Vec2::new(640.0, 576.0), Vec2::new(1280.0, 720.0)] {
             for (rain, count) in [(false, SNOWFLAKES), (true, RAINDROPS)] {
                 for index in 0..count {
-                    let start = position(index, 0.0, extent, rain, 0.0);
-                    let after = position(index, 2.0, extent, rain, 0.0);
+                    let sample = |seconds| {
+                        let snow = (!rain).then(|| snowfall::flake(index, seconds));
+                        position(index, seconds, extent, snow.as_ref(), 0.0)
+                    };
+                    let start = sample(0.0);
+                    let after = sample(2.0);
                     assert_ne!(start, after);
                     for at in [start, after] {
                         assert!(at.x.abs() <= extent.x * 0.5 && at.y.abs() <= extent.y * 0.5);
@@ -450,8 +436,8 @@ mod tests {
             let dt = 0.02;
             let world_scroll = scroll.downward_world_motion(Some("route"), 92.0, scale);
             assert_eq!(world_scroll, 8.0 * scale);
-            let before = position(10, 0.0, extent, true, 0.0);
-            let after = position(10, dt, extent, true, world_scroll);
+            let before = position(10, 0.0, extent, None, 0.0);
+            let after = position(10, dt, extent, None, world_scroll);
             // Upward travel moves the ground down. Rain must descend faster
             // than that ground in screen coordinates as well as on screen.
             assert!(after.y < before.y - world_scroll);
@@ -478,8 +464,8 @@ mod tests {
             assert_eq!(scroll.downward_world_motion(None, 0.0, scale), 0.0);
         }
         assert_eq!(
-            position(10, 0.02, extent, false, 0.0),
-            position(10, 0.02, extent, false, 9.0)
+            position(10, 0.02, extent, Some(&snowfall::flake(10, 0.02)), 0.0),
+            position(10, 0.02, extent, Some(&snowfall::flake(10, 0.02)), 9.0)
         );
     }
 
@@ -493,7 +479,7 @@ mod tests {
         let mut scroll = ScrollSample::default();
         let extent = Vec2::new(640.0, 576.0);
         let mut fall = 0.0;
-        let mut previous_rain = position(1, 0.0, extent, true, fall).y;
+        let mut previous_rain = position(1, 0.0, extent, None, fall).y;
         for frame in 0..=8 {
             let remaining = 8 - frame;
             let offset = overworld_walk_camera_offset_for_duration_with_subframe(
@@ -502,7 +488,7 @@ mod tests {
             let camera_y = 18.0 * TILE_SIZE + offset.y;
             let world_motion = scroll.downward_world_motion(Some("route"), camera_y, 1.0);
             fall += world_motion;
-            let rain = position(1, frame as f32 * 0.01, extent, true, fall).y;
+            let rain = position(1, frame as f32 * 0.01, extent, None, fall).y;
             if frame > 0 {
                 assert!(rain < previous_rain - world_motion);
             }
