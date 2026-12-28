@@ -72,7 +72,16 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  if species=='nibbin' and name=='continuous curled striped brush':
+   # Juvenile brush softly scallops into three groups of gathered fur,
+   # not a mathematically uniform bent tube.
+   r*=1+.075*(.5+.5*math.cos(5*a+4*t))**4
+  q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='nibbin' and name=='continuous curled striped brush':
+   # Preserve source neutral x/z envelope about the actual tail root.
+   if q.x>0:q.x*=65.04261/67.05758
+   if q.z<-14:q.z=-14+(q.z+14)*36.18303/36.61647
+  return tuple(q),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
@@ -86,8 +95,10 @@ for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
    waist=1-.18*math.exp(-((t-.65)/.17)**2);belly=math.exp(-((t-.34)/.27)**2)
    p=(x*r*(23+4*belly)*waist,4+62*t,-1+5*t+f*r*(20+5*belly))
    pale=smoothstep((f-.18)*4)*smoothstep((.78-t)*5)
-   stripe=smoothstep((-f-.28)*4)*smoothstep((t-.18)*5)
-   return p,pigment(.92*pale,.91*(1-pale)*(1-stripe),.93*stripe*(1-pale))
+   # The original juvenile rear is ochre with a narrow dark dorsal
+   # stripe, extending from the skull toward its curled brush.
+   stripe=smoothstep((.43-abs(x))*8)*smoothstep((-f-.08)*4)*smoothstep((t-.12)*5)
+   return p,pigment(.92*pale,.95*(1-pale)*(1-stripe),.72*stripe*(1-pale))
   mesh_part(species,'continuous seed-belly and shoulders','body',32,32,torso,0)
  else:
   def torso(t,a):
@@ -112,8 +123,13 @@ for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
   pale=smoothstep((f-.20)*3)*smoothstep((.50-t)*5)
   light=smoothstep((abs(x)-.14)*5)*smoothstep((.80-t)*4)
   if upright:
-   stripe=smoothstep((.35-abs(x))*5)*smoothstep((t-.53)*4)
-   return (xx,yy,zz),pigment(.9*pale,.91*(1-pale)*(1-stripe),.95*stripe*(1-pale))
+   # Broader cream cheek and authentic dark narrow head stripe,
+   # including the visible rear neck. No new markings on evolutions.
+   pale=max(pale,.95*smoothstep((f-.03)*5)*smoothstep((.57-t)*5)*smoothstep((abs(x)-.12)*5))
+   back=smoothstep((-f-.06)*5)*smoothstep((.48-abs(x))*7)*smoothstep((t-.14)*5)
+   top=smoothstep((.29-abs(x))*9)*smoothstep((t-.57)*5)
+   stripe=max(back,top)
+   return (xx,yy,zz),pigment(.95*pale,.94*(1-pale)*(1-stripe),.74*stripe*(1-pale))
   return (xx,yy,zz),pigment(.85*pale,.93*light*(1-pale),.94*(1-light)*(1-pale))
  mesh_part(species,'sculpted seed cheek skull and brow','head',36,32,skull,0)
  # Short pointed ears, actual stage proportions and inner concave pigment.
@@ -164,8 +180,8 @@ for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
  # Nibbin and Furrowbank; the middle stage retains its tucked small brush.
  if upright:
   path=[(0,23,-14),(18,30,-26),(40,38,-34),(50,56,-37),(42,75,-39),(26,77,-40),(17,63,-35)]
-  width=lambda t:10+5*wave(t)
-  depth=lambda t:9+3*wave(t)
+  width=lambda t:8.5+8.5*wave(t)
+  depth=lambda t:7.5+5*wave(t)
  elif adult:
   path=[(0,35,-32),(13,42,-51),(28,63,-67),(22,84,-75),(4,91,-76),(-5,78,-68)]
   width=lambda t:12+5*wave(t)
@@ -178,6 +194,11 @@ for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
   border=smoothstep((.51-abs(u))*11)
   band=smoothstep((.7*math.cos(5*PI*t)+.15)*4)
   dark=max(border, .44*band)
+  if upright:
+   # Dark inside of the curled brush and clean ochre outer rim.
+   central=smoothstep((.60-abs(u))*9)
+   dark=max(central,.20*band)
+   return pigment(.02*smoothstep(f),.96*(1-dark),.68*dark)
   return pigment(.02*smoothstep(f),.96*(1-dark),.94*dark)
  curve(species,'continuous curled striped brush','brush',42,28,path,width,depth,tailpaint)
  # Cacheek has one blue-gray cache shell with paired gold disks; Furrowbank
