@@ -802,18 +802,11 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         *entry.last_mut().context("Varel handoff dispatch")?=c("sjump", &["MnN2SouthVarelLocal"]);
         let mut arrival=entry[..entry.len()-1].to_vec();
         // Only the authentic south doorway landings trigger the local guide.
-        // The native entry warp is (12,15), while the facing-adjusted arrival
-        // can be (12,16). Entry scenes may see either coordinate; do not
-        // miss an older player's unreceived assignment on the raw anchor.
         // All other reward interactions retain their original local Varel cue.
-        arrival.extend([c("readvar", &["VAR_YCOORD"]),
-            c("ifequal", &["15","MnN2SouthVarelArrivalColumn"]),
-            c("ifequal", &["16","MnN2SouthVarelArrivalColumn"]),end()]);
-        put(room,"MnN2SouthVarelArrival",arrival);
-        put(room,"MnN2SouthVarelArrivalColumn",vec![
+        arrival.extend([c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["16",DONE]),
             c("readvar", &["VAR_XCOORD"]),c("ifequal", &["12","MnN2SouthVarelGuideAct"]),
-            c("ifequal", &["13","MnN2SouthVarelGuideAct"]),end(),
-        ]);
+            c("ifequal", &["13","MnN2SouthVarelGuideAct"]),end()]);
+        put(room,"MnN2SouthVarelArrival",arrival);
         movement(room,"MnN2SouthVarelGuideIn",&["LEFT","LEFT"]);
         movement(room,"MnN2SouthVarelGuideOut",&["RIGHT","RIGHT"]);
         seen(room,"MnN2SouthVarelGuideCue",B1,&[
