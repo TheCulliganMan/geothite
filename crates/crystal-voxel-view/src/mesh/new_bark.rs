@@ -5679,6 +5679,64 @@ mod tests {
     }
 
     #[test]
+    fn route2_removed_tractor_plots_restore_all_native_orchard_crowns_in_both_seasons() {
+        use crate::foliage::{GroveFamily, Tree};
+        // Both original WALL plots consisted entirely of exact native crown
+        // recipes. Normal live/preload projection recovers each as two Johto
+        // $05 crowns once the farm-prop override is removed. Keep the real
+        // map-local anchors, and a nearby genuine Kanto lawn donor.
+        for (origin, width, height) in [([108,44],12u32,12u32),([24,0],16,8)] {
+            let stride=width+2;
+            let mut sources=Vec::new();
+            for y in 0..height { for x in 0..stride {
+                let source=if x<width {
+                    source_with_tile(5,(x%4) as u8,(y%4) as u8,
+                        match y%4 {0=>0x1e,3=>0x3e,_=>0x2e}+u16::from((x%2) as u8))
+                } else {
+                    let mut t=source_with_tile(0x0a,(x%4) as u8,(y%4) as u8,0x2c);
+                    t.tileset_id="kanto".into();t
+                };
+                // Explicit WALL crowns; lawn is never included in a claim.
+                if x<width {assert_eq!(shape_for_source(&source).solid_kind(),SolidKind::Tree);}
+                sources.push(source);
+            }}
+            let mut f=frame(stride,height,sources);
+            f.map_id="MnR02C00R00".into();
+            let g=geometry(&f);
+            let cells=f.tiles.iter().collect::<Vec<_>>();
+            let shapes=cells.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
+            let plots=tree_placements(&f.map_id,&cells,&g);
+            assert_eq!(plots.len(),(width*height/8) as usize);
+            for snow in [false,true] {
+                let mut mesh=TerrainMeshData {
+                    snow_ground:Some(snow),
+                    authored_cells:vec![None;cells.len()],
+                    footing_heights:vec![0.;cells.len()],
+                    ..Default::default()
+                };
+                let mut claimed=vec![false;cells.len()];
+                for plot in &plots {
+                    let recipe=claim_grove(&mut mesh,&cells,&shapes,&g,&f.map_id,
+                        *plot,&mut claimed,origin).expect("removed tractor donor is a complete native crown");
+                    let anchor=[origin[0]+plot.column as i32,origin[1]+plot.row as i32];
+                    assert_eq!(recipe.coordinates,anchor);
+                    let clear=Tree::orchard([anchor[0],anchor[1]+2]);
+                    assert!(matches!(clear,Tree::Oak|Tree::Maple));
+                    assert_eq!(recipe.family,GroveFamily::Minnesota {
+                        tree:if snow {clear.winter_form()} else {clear},kanto:false
+                    });
+                    assert_eq!(recipe.base_height,0.0);
+                    assert!((recipe.tile_height/g.tile_height-0.79).abs()<0.0001);
+                }
+                assert_eq!(claimed.iter().filter(|v|**v).count(),(width*height) as usize);
+                assert!(claimed.iter().enumerate().all(|(i,v)|*v==(i%(stride as usize)<width as usize)));
+                assert!(mesh.footing_heights.iter().all(|h|*h==0.0));
+                assert!(mesh.textured.positions.iter().all(|p|p[1]==0.0));
+            }
+        }
+    }
+
+    #[test]
     fn staples_corner_crown_keeps_three_quadrants_of_open_lawn() {
         let mut sources = Vec::new();
         for y in 0..4 {
