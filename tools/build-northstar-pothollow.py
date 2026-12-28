@@ -64,6 +64,9 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
   frames.append((p,lateral.copy(),normal));prev=d
  def sample(t,a):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
+  if name in ('sculpted layered lake-bank gill fold','thick rooted amphibian weight-bearing leg'):
+   # Broken stone ridges and broad mineral facets, not a round gill tube.
+   u=math.copysign(abs(u)**.74,u);f=math.copysign(abs(f)**.74,f)
   r=wave(t)**.48
   return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
@@ -71,6 +74,9 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
 def oval(species,name,joint,center,radii,colour,rows=18,sides=22):
  def p(t,a):
   r=wave(t);u=math.cos(a);v=math.sin(a)
+  if name=='living sensory eye socket':
+   # Tapered mineral prong, not a round eyeball on a stem.
+   r*=1-.32*clamp((t-.5)*2);u=math.copysign(abs(u)**.66,u);v=math.copysign(abs(v)**.66,v)
   return(center[0]+r*radii[0]*u,center[1]-radii[1]*math.cos(PI*t),center[2]+r*radii[2]*v),colour(t,u,v)
  mesh_part(species,name,joint,rows,sides,p,0)
 
@@ -93,7 +99,21 @@ def basin(t,a):
  stratum=clamp((.36+.48*math.sin(y*.47+.9*math.cos(a*9)))*1.45)
  # mineral seams are incised into the existing shell relief
  rr*=1-.031*(1-stratum)*clamp((.6-t)*6)
- return(rr*rough*math.cos(a),y+(1.8*math.sin(7*a)+1.3*math.cos(4*a))*wave(t),rr*.91*rough*math.sin(a)-8),pigment(.10*glint,.67*glint+.16*stratum*(1-glint),.98*(1-glint)*(1-.17*stratum))
+ x=rr*rough*math.cos(a);z=rr*.91*rough*math.sin(a)-8
+ # The reference is an angular broken rock bowl with broad flat sides.
+ # Square the outer bank progressively, leaving the actual inside basin
+ # untouched. The existing physical extremes remain exactly fixed.
+ edge=clamp((.75-t)*4)*clamp(t*6)
+ def stone_plane(value,lo,hi,mid):
+  if abs(value-lo)<.001 or abs(value-hi)<.001:return value
+  lim=hi-mid if value>=mid else mid-lo;u=(value-mid)/lim
+  return mid+lim*(u+(math.copysign(abs(u)**.59,u)-u)*edge)
+ x=stone_plane(x,-55.51844,59.16766,0);z=stone_plane(z,-60.76491,43.15707,-8)
+ # Oxidized green rim, dark purple broken exposed strata and bright
+ # narrow wet edges; edge angles carry the original two-tone rock.
+ glint=clamp((y-63)*.30)*clamp((.76-t)*10)
+ seam=clamp((.40+.62*math.sin(y*.60+.65*math.cos(a*9)))*3)
+ return(x,y+(1.8*math.sin(7*a)+1.3*math.cos(4*a))*wave(t),z),pigment(.08*glint,.72*glint+.18*seam*(1-glint),.98*(1-glint)*(1-.20*seam))
 mesh_part(species,'continuous deep concave pothole shell and layered bank','body',75,52,basin,0)
 def water(t,a):
  # Closed volume with planar surface, smooth but subtle rings and
@@ -107,20 +127,20 @@ mesh_part(species,'closed shallow reflecting water volume inside open basin','bo
 # Actual flattened amphibian head and cheek stripe rather than round orb.
 def head(t,a):
  u=math.cos(a);v=math.sin(a);r=wave(t)**.54
- x=(31-12*t)*r*math.copysign(abs(u)**.75,u)
- y=40-3*t+r*19*math.copysign(abs(v)**.83,v)
+ x=(31-12*t)*r*math.copysign(abs(u)**.55,u)
+ y=40-3*t+r*19*math.copysign(abs(v)**.56,v)
  z=16+57*t
- stripe=clamp((-.25-v)*2.7)
- return(x,y,z),pigment(.06*clamp(v),.98*(1-stripe),.95*stripe)
+ stripe=clamp((-.12-v)*4.2);brow=clamp((v-.58)*4.8)*clamp((.80-t)*6)
+ return(x,y,z),pigment(.06*clamp(v),.98*(1-max(stripe,.65*brow)),.95*max(stripe,brow))
 mesh_part(species,'flat broad amphibian skull with waterline cheek band','head',30,32,head,0)
-oval(species,'independent rounded lower mouth jaw','jaw',(0,31,53),(24,7,22),lambda t,u,v:pigment(.06,.93,.17),18,28)
+oval(species,'independent rounded lower mouth jaw','jaw',(0,31,53),(24,7,22),lambda t,u,v:pigment(.04,.94*clamp((t-.52)*4),.93*clamp((.63-t)*5)),18,28)
 for s in (-1,1):
  # Antennal eye stalks and three folded side gills each.
- curve(species,'upright amphibian sensory eye stalk','head',22,20,lambda t,s=s:(s*(11+10*t),48+29*t,41+4*t),lambda t:8*(1-.3*t),lambda t:7*(1-.32*t),lambda t,u,v:pigment(.04,.66*clamp(v+.4),.95*clamp(.65-v)))
- oval(species,'living sensory eye socket','head',(s*20,75,46),(10,12,10),lambda t,u,v:pigment(.09,.92,.08),18,20)
+ curve(species,'upright amphibian sensory eye stalk','head',22,20,lambda t,s=s:(s*(11+10*t),48+29*t,41+4*t),lambda t:7.3*(1-.38*t),lambda t:6.7*(1-.37*t),lambda t,u,v:pigment(.04,.76*clamp(v+.4),.95*clamp(.65-v)))
+ oval(species,'living sensory eye socket','head',(s*20,75,46),(10,12,10),lambda t,u,v:pigment(.05,.94*clamp((v+.32)*1.6),.97*clamp((.35-v)*1.8)),18,20)
  for k in range(3):
   z=17-k*20
-  curve(species,'sculpted layered lake-bank gill fold','body',18,20,lambda t,s=s,z=z:(s*(34+18*t),46-18*t,z-21*t),lambda t:9*(1-.74*t),lambda t:8*(1-.64*t),lambda t,u,v:pigment(.05,.92*clamp(v+.65),.97*clamp(-v+.25)))
+  curve(species,'sculpted layered lake-bank gill fold','body',18,20,lambda t,s=s,z=z:(s*(34+(21.4 if s<0 else 24.5)*t**1.3),46-18*t,z-21*t),lambda t:11*(1-.78*t),lambda t:6*(1-.58*t),lambda t,u,v:pigment(.05,.92*clamp(v+.65),.97*clamp(-v+.25)))
  for joint,z in [('foot_'+('left' if s<0 else 'right'),19),('hind_'+('left' if s<0 else 'right'),-35)]:
   curve(species,'thick rooted amphibian weight-bearing leg',joint,22,24,lambda t,s=s,z=z:(s*(24+17*t),37-29*t,z+8*t),lambda t:15*(1-.16*t),lambda t:12*(1-.13*t),lambda t,u,v:pigment(.04,.81*clamp(v+.42),.95*clamp(.62-v)))
   oval(species,'flattened lake-dwelling webbed foot',joint,(s*41,9,z+10),(15,7,18),lambda t,u,v:pigment(.04,.96,.12),16,24)
