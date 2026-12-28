@@ -2212,3 +2212,31 @@ fn regional_stair_landings_native_geology_in_four_climates() -> Result<()> {
     }
     Ok(())
 }
+
+/// Native animated flower beds remain FLOOR with their original composited
+/// transparent backing, but actual route regions no longer all grow red roses.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_flowers_native_distinct_route_beds_and_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    const BED:[u8;16]=[5,5,5,5,5,3,5,3,3,5,3,5,5,5,5,5];
+    let mut regional=std::collections::BTreeSet::new();
+    for name in ["MnR01C00R00","MnR11C00R01","MnR16C01R00"]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let e=m.attributes.environment.as_deref().context("flower bed environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("flower bed layout")?;
+        let mut patches=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];if g==BED&&r.iter().all(|v|v=="FLOOR"){for j in [5,7,8,10]{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
+        ensure!(patches.len()>=4,"authenticated flower beds missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let time=if hour==12{"day"}else{"nite"};let mut hits=0;let mut accent=0;
+            for &(gx,gy)in &patches{let p=minnesota_field_ink::regional_flower_native_proof(name,e,gx,gy,time).context("flower palette")?;if !frozen&&hour==12{regional.insert(p);}for i in 0..64{let c=&pixels.get_pixel((gx*8+i%8)as u32,(gy*8+i/8)as u32).0[..3];if let Some(index)=p.iter().position(|v|v.as_slice()==c){hits+=1;accent+=usize::from(index==2);}}}
+            eprintln!("{name} {period}: {hits}/{} native local petal pixels, {accent} interior accents",patches.len()*64);
+            if !frozen&&hour==12{ensure!(hits>patches.len()*16,"native floor bed is still the identical stock rose color");}
+            if frozen{ensure!(hits<patches.len()*8,"dry petal pigment leaked into winter");}
+            if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_FLOWER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    assert!(regional.len()>=3);Ok(())
+}
