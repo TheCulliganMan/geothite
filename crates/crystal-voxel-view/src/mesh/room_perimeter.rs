@@ -499,6 +499,11 @@ pub(in crate::mesh) fn append(
     images: Option<&TerrainImageSamples>,
     profiles: Option<&Document>,
 ) {
+    // The open North Bell weather deck uses the house artwork bank, but
+    // is not a house interior. Only the exact native shell owns this sea.
+    if super::super::northstar_room_relief::append_north_bell_deck_shell(mesh, frame, cells, g) {
+        return;
+    }
     if super::super::northstar_room_relief::champion_source_shell_complete(frame,cells,g,mesh) {
         return;
     }
