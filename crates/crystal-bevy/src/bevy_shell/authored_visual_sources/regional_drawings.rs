@@ -305,6 +305,8 @@ fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
         "mn_shiner_narrows"=>crystal_core::northstar::tree_seasons::shiner::exact_recipe(name,block,glyphs),
         "mn_outdoor_johto_stairs" => matches!(block, 0xa5 | 0xa6 | 0xb0..=0xb5)
             && glyphs.iter().all(|g| matches!(g, 0x9d..=0x9f | 0xc8..=0xcb)),
+        "mn_outdoor_headwaters_stairs" if crystal_core::northstar::tree_seasons::route3_north::known_recipe(block)=>
+            crystal_core::northstar::tree_seasons::route3_north::exact_recipe(block,glyphs),
         "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" =>
             glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe)),
         "mn_winter_headwaters_stairs" =>

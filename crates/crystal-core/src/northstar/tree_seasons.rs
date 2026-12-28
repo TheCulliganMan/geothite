@@ -3,6 +3,10 @@
 //! can render the same native crown without independently inventing species.
 #[path="tree_seasons/shiner.rs"]
 pub mod shiner;
+#[path="tree_seasons/route3_north.rs"]
+pub mod route3_north;
+#[path="tree_seasons/metro_south.rs"]
+pub mod metro_south;
 #[path="tree_seasons/moorhead.rs"]
 pub mod moorhead;
 #[path="tree_seasons/boundary.rs"]
@@ -381,7 +385,9 @@ pub fn native_windbreak(map:&str,p:[i32;2])->Option<Windbreak> {
         let tree=if (p[0]/2+p[1]/4)%3==0 {WindbreakTree::Maple}else{WindbreakTree::Oak};
         return Some(Windbreak{raw_block,tree});
     }
-    let raw_block=find(conifers)?;
+    let Some(raw_block)=find(conifers) else {
+        return if map=="MnR03C00R00" {route3_north::half_at(p)}else{None};
+    };
     let tree=if (p[0].div_euclid(2)+p[1].div_euclid(4)*7).rem_euclid(5)==0 {WindbreakTree::Cedar}else{WindbreakTree::Spruce};
     Some(Windbreak{raw_block,tree})
 }

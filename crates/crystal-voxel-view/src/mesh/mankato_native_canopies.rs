@@ -74,7 +74,7 @@ mod tests {
                 assert!(screen("MnR20C00R00",p,&source(p,0x1e),4,true).is_none());
             }}
         }
-        assert_eq!(count,[194,32]);
+        assert_eq!(count,[378,110]);
         for p in [[36,12],[24,20],[40,20]] {
             assert!(screen("MnR03C00R01",p,&source(p,0x1e),4,false).is_none());
         }

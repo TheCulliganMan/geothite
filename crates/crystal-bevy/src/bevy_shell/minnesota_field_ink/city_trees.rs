@@ -72,7 +72,8 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, [u, v]: [i32; 2], light: Lig
         .expect("authored Northstar landscape motifs")
     });
     let (bx, by) = (u.div_euclid(4), v.div_euclid(4));
-    let grain = landscape::variation(bx, by);
+    let grain = crystal_core::northstar::tree_seasons::metro_south::motif_grain(bx, by);
+    debug_assert_eq!(grain,landscape::variation(bx,by));
     let birch = grain % 7 == 0;
     let motif = &atlas.motifs[if birch {
         "birch"

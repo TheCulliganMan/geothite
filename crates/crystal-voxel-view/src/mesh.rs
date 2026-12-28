@@ -202,6 +202,7 @@ mod native_home_timber;
 #[path = "mesh/new_bark.rs"]
 mod new_bark;
 mod mankato_native_canopies;
+mod metro_south_canopies;
 mod moorhead_native_canopies;
 mod boundary_native_canopies;
 mod lake_native_canopies;

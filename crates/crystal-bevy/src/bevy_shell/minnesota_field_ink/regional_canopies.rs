@@ -505,6 +505,10 @@ impl<'a> Art<'a> {
             .enumerate()
             .map(|(id, g)| {
                 let roles = tileset_collision_tokens(source.tileset, id as u16);
+                if bank=="mn_outdoor_headwaters_stairs"&&crystal_core::northstar::tree_seasons::route3_north::known_recipe(id as u16)
+                    && !crystal_core::northstar::tree_seasons::route3_north::exact_recipe(id as u16,g) {
+                    return [false;4];
+                }
                 let whole = |q: usize| {
                     let a=q/2*8+q%2*2;
                     [g[a],g[a+1],g[a+4],g[a+5]].into_iter().all(|id| native.get(usize::from(id)).is_some_and(|t|t.priority_from_row.is_none()))

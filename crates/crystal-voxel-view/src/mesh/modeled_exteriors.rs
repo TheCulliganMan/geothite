@@ -1941,6 +1941,8 @@ pub(super) fn append_tree_with_groves(
                 &cells[p.row*g.width+p.column].source,p.width,p.height,winter_tree)
                 .or_else(||super::mankato_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree))
+                .or_else(||super::metro_south_canopies::screen(map,coordinates,
+                    &cells[p.row*g.width+p.column].source,p.height,winter_tree))
                 .or_else(||super::boundary_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree))
                 .or_else(||super::winona_native_canopies::screen(map,coordinates,
