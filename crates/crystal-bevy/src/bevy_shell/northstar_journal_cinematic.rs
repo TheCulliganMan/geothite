@@ -185,33 +185,89 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             if !has("EVENT_MN_SURVEY_GROVE") {
                 if has("EVENT_MN_ANCIENT_MIRE_TRACKS_READ") || has("EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT") {
                     return Some(note_at(Town("ELY"), Pines, "FIELD EXPEDITION", [
-                        "REPORT THE BIRCH SIGHTING", "TO ROWE AT THE LEAGUE",
-                        "ANNEX FIELD STATION.", "NO CAPTURE IS REQUIRED.",
+                        "AT ELY LEAGUE, ASK SE", "CHALLENGER FOR ANNEX.",
+                        "EAST DESK: FIELD STATION.", "REPORT BIRCH TO ROWE.",
                     ]));
                 }
-                return Some(note_at(Road(8), Pines, "FIELD EXPEDITION", [
-                    "ROWE AT THE ELY ANNEX", "NEEDS A BIRCH SIGHTING.",
-                    "READ STILLROOT'S 3 CLUES.", "REVEAL THE OLD GUARDIAN.",
-                ]));
+                let timber = has("EVENT_MN_ANCIENT_MIRE_TIMBER");
+                let prints = has("EVENT_MN_ANCIENT_MIRE_FOOTPRINT");
+                let moss = has("EVENT_MN_ANCIENT_MIRE_MOSS");
+                return Some(note_at(Road(8), Pines, "FIELD EXPEDITION", if timber && prints && moss {
+                    [
+                        "READ ANY CLUE AGAIN.", "WHAT MOVED AGAINST",
+                        "THE WIND? COMPARE THE", "MOSS AND THE PRINTS.",
+                    ]
+                } else {
+                    [
+                        "STILLROOT GROVE, ROUTE 8.",
+                        if timber { "BIRCH: READ." } else { "FALLEN BIRCH: WEST PATH." },
+                        if prints { "PRINTS: READ." } else { "READ SNOW PRINTS CENTER." },
+                        if moss { "MOSS: READ." } else { "MOSS: EAST OF POOL." },
+                    ]
+                }));
             }
             if !has("EVENT_MN_SURVEY_TALE") {
                 if (has("EVENT_MN_TALL_TALE_OX_REVEALED") || has("EVENT_MN_TALL_TALE_BABEHEMOTH_CAUGHT"))
                     && (has("EVENT_MN_TALL_TALE_CAMP_KEEPER_REVEALED") || has("EVENT_MN_TALL_TALE_BUNJANT_CAUGHT")) {
                     return Some(note_at(Town("ELY"), Pines, "FIELD EXPEDITION", [
-                        "BOTH KEEPERS WERE FOUND.", "RETURN TO ROWE AT THE",
-                        "LEAGUE ANNEX FIELD", "STATION WITH YOUR NOTES.",
+                        "AT ELY LEAGUE, ASK SE", "CHALLENGER FOR ANNEX.",
+                        "EAST DESK: FIELD STATION.", "REPORT BOTH TO ROWE.",
                     ]));
                 }
-                return Some(note_at(Town("BEMIDJI"), Pines, "FIELD EXPEDITION", [
-                    "FOLLOW TALL TALE TRAIL.", "READ THE THREE CLUES.",
-                    "HELP THE WORKER FIND", "BOTH OLD GUARDIANS.",
-                ]));
+                let pipe = has("EVENT_MN_TALL_TALE_CULVERT_READ");
+                let prints = has("EVENT_MN_TALL_TALE_PRINTS_READ");
+                let stack = has("EVENT_MN_TALL_TALE_STACK_READ");
+                return Some(note_at(Town("BEMIDJI"), Pines, "FIELD EXPEDITION", if has("EVENT_MN_TALL_TALE_LOG_ACCOUNT_READ") {
+                    [
+                        "THE MARKED LOG IS READ.", "RETURN TO ROAD WORKER",
+                        "AT SOUTHWEST ENTRANCE.", "REPORT WHAT YOU FOUND.",
+                    ]
+                } else if has("EVENT_MN_TALL_TALE_CAMP_PATH_ACKNOWLEDGED") {
+                    [
+                        "THE CAMP PATH IS OPEN.", "GO NORTH THROUGH GAP.",
+                        "READ THE MARKED LOG.", "THEN RETURN TO WORKER.",
+                    ]
+                } else if has("EVENT_MN_TALL_TALE_CAMP_DIRECTIONS") {
+                    [
+                        "WORKER GAVE DIRECTIONS.", "FIND THE BLOCKED TIMBER",
+                        "ON THE NORTH CAMP PATH.", "FACE IT, PRESS A, YES.",
+                    ]
+                } else if pipe && prints && stack {
+                    [
+                        "ALL THREE CLUES READ.", "RETURN TO ROAD WORKER",
+                        "AT SOUTHWEST ENTRANCE.", "REPORT YOUR FINDINGS.",
+                    ]
+                } else {
+                    [
+                        "FOLLOW TALL TALE TRAIL.",
+                        if pipe { "CULVERT: READ." } else { "READ THE CULVERT." },
+                        if prints { "TRACKS: READ." } else { "READ TRACKS BY THE POOL." },
+                        if stack { "TIMBER: READ." } else { "READ THE TIMBER STACK." },
+                    ]
+                }));
             }
             if !has("EVENT_MN_CUP_FIELD_ROWE_GIFT") {
-                return Some(note_at(Town("ELY"), Pines, "ROWE'S FIELD TRIAL", [
-                    "THE FIELD MAP IS READY.", "RETURN TO ROWE AT THE",
-                    if has("EVENT_MN_CUP_FIELD_ROWE_WON") { "ANNEX FOR YOUR PRIZE." } else { "ANNEX FOR A BATTLE." },
-                    "FOUR PARTNERS LV 58-61.",
+                return Some(note_at(Town("ELY"), Pines, "ROWE'S FIELD TRIAL", if has("EVENT_MN_CUP_FIELD_ROWE_WON") {
+                    [
+                        "THE TRIAL IS WON.", "ASK ROWE AT FIELD STATION",
+                        "FOR HIS LEFTOVERS PRIZE.", "RETURN VIA ANNEX.",
+                    ]
+                } else if !has("EVENT_MN_SURVEY_PRIZE") {
+                    [
+                        "FIELD STATION EAST CLERK", "HAS 3 PP UP FOR YOU.",
+                        "ROWE'S OPTIONAL TRIAL:", "FOUR PARTNERS LV 58-61.",
+                    ]
+                } else {
+                    [
+                        "THE FIELD MAP IS READY.", "RETURN TO ROWE AT THE",
+                        "FIELD STATION FOR BATTLE.", "FOUR PARTNERS LV 58-61.",
+                    ]
+                }));
+            }
+            if !has("EVENT_MN_SURVEY_PRIZE") {
+                return Some(note_at(Town("ELY"), Pines, "FIELD EXPEDITION", [
+                    "BOTH REPORTS SUBMITTED.", "ROWE'S TRIAL WON.",
+                    "FIELD STATION EAST CLERK", "STILL HAS YOUR 3 PP UP.",
                 ]));
             }
             return Some(note_at(
@@ -627,6 +683,54 @@ mod tests {
                 assert!(page.body.iter().all(|line| line.len() <= 25));
             }
         }
+    }
+    #[test]
+    fn field_expedition_notes_follow_actual_clue_reports_and_both_prizes() {
+        let mut state = flags(&[
+            "LEAGUE_CHAMPION",
+            "WATCH_BRIEF", "WATCH_FISH", "WATCH_BIRD", "WATCH_RESCUED",
+            "WATCH_DONE", "WATCH_GIFT", "N2_HOME_FINALE_SEEN",
+            "REED_CHAMPION_DEFEATED",
+        ]);
+        let next = |state: &BTreeSet<String>, heading: &str, phrase: &str| {
+            let page = lead(state, &badges(8)).expect("field expedition objective");
+            assert_eq!(page.heading, heading);
+            assert!(page.body.join(" ").contains(phrase), "{page:?}");
+            assert!(page.body.iter().all(|line| line.len() <= 25));
+            assert_eq!(page.render().len(), 160 * 144 * 4);
+        };
+        next(&state, "FIELD EXPEDITION", "FALLEN BIRCH: WEST PATH");
+        for (receipt, phrase) in [
+            ("ANCIENT_MIRE_TIMBER", "BIRCH: READ."),
+            ("ANCIENT_MIRE_FOOTPRINT", "PRINTS: READ."),
+            ("ANCIENT_MIRE_MOSS", "WHAT MOVED AGAINST"),
+            ("ANCIENT_MIRE_TRACKS_READ", "REPORT BIRCH TO ROWE."),
+            ("SURVEY_GROVE", "READ THE CULVERT."),
+            ("TALL_TALE_CULVERT_READ", "CULVERT: READ."),
+            ("TALL_TALE_PRINTS_READ", "TRACKS: READ."),
+            ("TALL_TALE_STACK_READ", "RETURN TO ROAD WORKER"),
+            ("TALL_TALE_CAMP_DIRECTIONS", "FIND THE BLOCKED TIMBER"),
+            ("TALL_TALE_CAMP_PATH_ACKNOWLEDGED", "READ THE MARKED LOG."),
+            ("TALL_TALE_LOG_ACCOUNT_READ", "REPORT WHAT YOU FOUND."),
+            ("TALL_TALE_OX_REVEALED", "REPORT WHAT YOU FOUND."),
+            ("TALL_TALE_CAMP_KEEPER_REVEALED", "REPORT BOTH TO ROWE."),
+        ] {
+            state.insert(format!("EVENT_MN_{receipt}"));
+            next(&state, "FIELD EXPEDITION", phrase);
+        }
+        state.insert("EVENT_MN_SURVEY_TALE".into());
+        next(&state, "ROWE'S FIELD TRIAL", "HAS 3 PP UP FOR YOU.");
+        // Both prizes may be collected in either order. Never hide the
+        // unclaimed PP UP behind the optional battle reward.
+        let mut clerk_first = state.clone();
+        clerk_first.insert("EVENT_MN_SURVEY_PRIZE".into());
+        next(&clerk_first, "ROWE'S FIELD TRIAL", "FIELD STATION FOR BATTLE.");
+        state.insert("EVENT_MN_CUP_FIELD_ROWE_WON".into());
+        next(&state, "ROWE'S FIELD TRIAL", "FOR HIS LEFTOVERS PRIZE.");
+        state.insert("EVENT_MN_CUP_FIELD_ROWE_GIFT".into());
+        next(&state, "FIELD EXPEDITION", "STILL HAS YOUR 3 PP UP.");
+        state.insert("EVENT_MN_SURVEY_PRIZE".into());
+        next(&state, "WATERSHED STEWARD", "CHAMPION CUP IN ELY.");
     }
 
     #[test]
