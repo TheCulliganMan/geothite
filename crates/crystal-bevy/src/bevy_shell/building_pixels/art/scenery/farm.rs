@@ -366,14 +366,9 @@ impl Sprite {
         self.rect(x + 35, y - 11, 9, 2, SLATE[3]);
         self.tire(x + 17, y - 15, 15);
         self.tire(x + 58, y - 10, 10);
+        let fender = if self.snow { [LINE, SNOW, ICE, LINE] } else { [LINE, body[4], body[2], LINE] };
         for i in -16i32..=16 {
-            self.courses(
-                x + 17 + i,
-                y - 34 + i * i / 30,
-                1,
-                if self.snow { &[LINE, SNOW, ICE, LINE] }
-                else { &[LINE, body[4], body[2], LINE] },
-            );
+            self.courses(x + 17 + i, y - 34 + i * i / 30, 1, &fender);
         }
         if self.snow {
             for i in -8i32..=8 {
