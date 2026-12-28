@@ -11,6 +11,7 @@ pub mod lake_groves;
 pub mod winter_scenery;
 pub mod ore_cave_source;
 pub mod winona_lots;
+pub mod winona_boardwalk;
 pub mod weather;
 
 use std::collections::BTreeMap;

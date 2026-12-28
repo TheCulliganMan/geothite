@@ -212,6 +212,11 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::winona_lots::capture(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::winona_lots::sugarloaf_capture(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
+        // The Winona timber promenade has its own exact source chart; do not
+        // turn its native floor glyphs into horizontal borrowed stone paving.
+        if crystal_core::northstar::winona_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -972,6 +977,19 @@ mod farm_plot_projection_tests {
         }
     }
 
+    #[test]
+    fn winona_promendade_restores_all_native_floor_phases_only() {
+        use crystal_core::northstar::winona_boardwalk as wharf;
+        let mut hits=0;
+        for y in 0..56 {for x in 0..64 {for b in [0xad,0xbc,0xbd]{for g in 81..=85{
+            let (c,r)=((x%4)as usize,(y%4)as usize);
+            if !wharf::site("MnWinona",wharf::BANK,x,y,b,c,r,g){continue;}
+            let donor=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:1,subtile_row:r as u8,subtile_column:c as u8,tile_index:5};
+            let mut native=donor.clone();Projection::farm_plot_source("MnWinona",wharf::BANK,x,y,b,c,r,g as u8,&mut native);
+            assert_eq!(native.tileset_id.as_ref(),wharf::BANK);assert_eq!((native.metatile_id,native.tile_index),(b,g));
+            let mut outside=donor.clone();Projection::farm_plot_source("MnWinona",wharf::BANK,x+64,y,b,c,r,g as u8,&mut outside);assert_eq!(outside,donor);hits+=1;
+        }}}}assert_eq!(hits,160);
+    }
     #[test]
     fn native_farm_sales_house_keeps_provenance_and_restored_woods_use_tree_projection() {
         // Both former machinery yards are ordinary, fully blocked source
