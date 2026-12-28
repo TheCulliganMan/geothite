@@ -282,6 +282,80 @@ fn gantry(k: &mut Kit<'_>) {
         k.block([4.3, 11.7, 4.3, 5.25, z, z + 0.6], f.dark);
     }
 }
+const UPLINK_BASE:Paint=[0.12,0.21,0.28];
+const UPLINK_SHADOW:Paint=[0.045,0.085,0.13];
+const UPLINK_FRAME:Paint=[0.43,0.56,0.64];
+const UPLINK_RIM:Paint=[0.67,0.78,0.80];
+const UPLINK_CYAN:Paint=[0.24,0.81,0.94];
+const UPLINK_RED:Paint=[0.74,0.16,0.22];
+const UPLINK_LIT:Paint=[1.,0.43,0.47];
+
+fn uplink_dish(k:&mut Kit<'_>) {
+    // The five original source dishes had been generic box instruments.
+    // Concave inner reflector, narrow rolled rim and red feed mast.
+    k.block([2.25,13.75,0.,1.05,3.0,13.],UPLINK_SHADOW);
+    k.block([3.0,13.,1.05,1.65,3.6,12.4],UPLINK_FRAME);
+    k.block([6.55,9.45,1.65,5.8,6.5,9.5],UPLINK_BASE);
+    k.block([4.7,11.3,5.8,6.5,6.5,9.5],UPLINK_FRAME);
+    let profile=[(0.,6.55,UPLINK_SHADOW),(1.3,6.9,UPLINK_BASE),(2.6,7.6,UPLINK_FRAME),(4.1,8.8,UPLINK_FRAME),(5.6,10.5,UPLINK_FRAME),(6.2,11.7,UPLINK_RIM),(6.0,11.98,UPLINK_RIM),(5.7,11.6,UPLINK_FRAME),(4.2,9.8,UPLINK_FRAME),(2.7,8.35,UPLINK_RIM),(1.3,7.55,UPLINK_FRAME),(0.,7.4,UPLINK_FRAME)];
+    for pair in profile.windows(2) {
+        let (r,h,c)=pair[0];let (s,j,_)=pair[1];
+        for i in 0..32 {
+            let a=i as f32*std::f32::consts::TAU/32.;
+            let b=(i+1)as f32*std::f32::consts::TAU/32.;
+            let p=|r:f32,h:f32,a:f32| {let z=r*a.sin();[8.+r*a.cos(),h+0.24*z,8.+z]};
+            let mut v=[p(r,h,a),p(s,j,a),p(s,j,b),p(r,h,b)];
+            if r==0. {v.rotate_left(1);}
+            k.face(v,c);
+        }
+    }
+    k.block([7.65,8.35,7.45,14.45,7.65,8.35],UPLINK_SHADOW);
+    k.ring([8.,8.],&[(0.65,13.65,UPLINK_SHADOW),(0.65,14.25,UPLINK_FRAME),(0.5,14.5,UPLINK_FRAME),(0.,14.5,UPLINK_FRAME)]);
+    k.ring([8.,8.],&[(0.78,14.5,UPLINK_RED),(0.78,15.62,UPLINK_RED),(0.6,15.9,UPLINK_LIT),(0.,15.9,UPLINK_LIT)]);
+}
+fn uplink_power(k:&mut Kit<'_>) {
+    k.block([0.6,15.4,0.,1.3,0.8,15.2],UPLINK_SHADOW);
+    k.block([0.95,15.05,1.3,12.7,1.2,14.8],UPLINK_BASE);
+    k.block([0.6,15.4,12.7,13.5,0.81,15.2],UPLINK_FRAME);
+    // Original violet warning inset, lightning bolt and pilots.
+    k.block([2.,14.,2.3,11.7,14.8,15.05],UPLINK_SHADOW);
+    k.block([2.7,13.3,5.0,11.2,15.05,15.2],[0.27,0.10,0.24]);
+    let p=|x,y|[x,y,15.26];
+    k.face([p(7.7,11.),p(6.4,8.05),p(9.15,8.05),p(11.0,11.)],UPLINK_LIT);
+    k.face([p(8.1,8.05),p(5.1,5.1),p(11.2,8.7),p(11.2,8.7)],UPLINK_LIT);
+    for i in 0..5 {
+        let x=3.1+2.1*i as f32;
+        k.block([x,x+0.65,2.8,4.55,15.05,15.25],UPLINK_FRAME);
+    }
+    k.block([2.0,3.5,11.75,12.15,14.86,15.12],UPLINK_RED);
+    k.block([12.8,13.8,11.75,12.15,14.86,15.12],UPLINK_CYAN);
+}
+fn uplink_truss(k:&mut Kit<'_>) {
+    // Source cyan zig-zag between ON AIR / broadcast plates is a low
+    // floor-side bus rack; leave original signs and paths untouched.
+    k.block([3.,13.,0.,0.9,0.,16.],UPLINK_SHADOW);
+    for x in [3.3,12.1] {
+        k.block([x,x+0.6,0.9,4.5,0.,16.],UPLINK_FRAME);
+        k.block([x+0.09,x+0.49,4.5,4.75,0.,16.],UPLINK_CYAN);
+    }
+    for z in [0.2,8.,15.7] {
+        k.block([3.7,12.3,0.9,3.5,z-0.15,z+0.15],UPLINK_BASE);
+    }
+    for (a,b,za,zb) in [(3.8,12.4,0.25,8.),(12.4,3.8,8.,15.75)] {
+        k.face([[a-0.20,4.05,za],[b-0.20,4.05,zb],[b+0.20,4.05,zb],[a+0.20,4.05,za]],UPLINK_CYAN);
+        k.face([[a-0.20,1.1,za],[a-0.20,4.05,za],[b-0.20,4.05,zb],[b-0.20,1.1,zb]],UPLINK_FRAME);
+    }
+}
+fn uplink_kind(p:&Plan,x:usize,z:usize)->Option<u16>{
+    if p.map!="MnDepotUplink" || p.bank!="mn_depot_uplink" || (p.width,p.height)!=(48,34){return None;}
+    let id=match (x,z) {
+        (8,2)|(38,2)|(12,4)|(16,6)|(42,20)=>0x3c,
+        (28,4)|(4,6)|(24,6)|(8,10)|(16,12)|(34,14)|(20,16)|(12,18)|(38,20)|(8,22)|(24,22)|(28,26)|(32,30)=>0x29,
+        (24,8|10|14|18|26|30)=>0x45,
+        _=>return None,
+    };
+    (z..z+2).all(|j|(x..x+2).all(|i|p.cell(i,j)==Some((id,b's')))).then_some(id)
+}
 fn instrument(k: &mut Kit<'_>, p: &[&Plot]) {
     let f = k.p;
     k.block([0.3, 15.7, 0., 1.3, 0.4, 15.6], f.dark);
@@ -416,7 +490,12 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 }
                 b'd' => rotary(&mut k, &plan.style),
                 b'w' => railcar(&mut k, &pp),
-                b's' => instrument(&mut k, &pp),
+                b's' => match uplink_kind(plan,x,z){
+                    Some(0x3c)=>uplink_dish(&mut k),
+                    Some(0x29)=>uplink_power(&mut k),
+                    Some(0x45)=>uplink_truss(&mut k),
+                    _=>instrument(&mut k,&pp),
+                },
                 _ => {}
             }
             mesh.solid
@@ -460,6 +539,17 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod vault_tests {
     use super::*;
+    #[test]
+    fn uplink_models_only_exact_original_instrument_quarters(){
+        let p=plans().iter().find(|p|p.map=="MnDepotUplink").unwrap();
+        let mut counts=[0;3];
+        for z in 0..p.height {for x in 0..p.width {
+            if let Some(id)=uplink_kind(p,x,z) {counts[match id{0x3c=>0,0x29=>1,0x45=>2,_=>panic!("unknown device")}]+=1;}
+        }}
+        assert_eq!(counts,[5,13,6]);
+        assert_eq!(uplink_kind(p,24,12),None); // existing ON AIR plaque
+        assert_eq!(uplink_kind(p,24,16),None); // broadcast signal plaque
+    }
     #[test]
     fn strongroom_uses_only_the_original_four_quarters() {
         let p=plans().iter().find(|p|p.map=="MnDepotVault").unwrap();
