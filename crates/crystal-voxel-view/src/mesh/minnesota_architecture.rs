@@ -52,6 +52,7 @@ mod prairie_lab;
 mod campus_hall;
 mod mankato_canoe;
 mod mankato_press;
+mod mankato_bakery;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1337,6 +1338,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if mankato_bakery::applies(owner, door, site) {
+        mankato_bakery::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if mankato_press::applies(owner, door, site) {
         mankato_press::append(mesh, grid, site, paintings, local_snow);
         return;
