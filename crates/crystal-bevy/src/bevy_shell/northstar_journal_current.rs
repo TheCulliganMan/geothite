@@ -1312,17 +1312,21 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_MILL_WEST") {
         [
-            "ASK AT THE GRAND",
-            "RAPIDS DEPOT ABOUT THE",
-            "BELL. GO WEST THEN NORTH",
-            "PAST THE CENTER.",
+            "ASK MIRI AT DEPOT.",
+            "GO WEST, N PAST CENTER.",
+            "FACE BELL ROPE, PRESS A.",
+            if has("EVENT_MN_MILL_EAST") {
+                "THEN RETURN TO MIRI."
+            } else {
+                "THEN FIND EAST TRAIL."
+            },
         ]
     } else if !has("EVENT_MN_MILL_EAST") {
         [
-            "FROM GRAND RAPIDS DEPOT",
-            "GO EAST, THEN NORTH.",
-            "LOOK FOR TRACKS NEAR",
-            "THE FLOUR SACK.",
+            "FROM DEPOT EAST THEN N.",
+            "TRACKS AT FLOUR SACK.",
+            "FACE SACK AND PRESS A.",
+            "THEN RETURN TO MIRI.",
         ]
     } else if !has("EVENT_MN_MILL_BELL") {
         [
@@ -1348,9 +1352,9 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if !has("EVENT_MN_MILL_HOME") {
         [
             "FINN IS HOME. MEET HIM",
-            "AT THE MILL BELL ON THE",
-            "WEST TRAIL IN GRAND",
-            "RAPIDS. TAKE THE ROPE.",
+            "AT WEST TRAIL MILL BELL.",
+            "TALK TO FINN, SAY YES.",
+            "HE'LL GIVE YOU THE ROPE.",
         ]
     } else {
         [

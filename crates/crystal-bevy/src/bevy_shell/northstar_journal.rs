@@ -2470,6 +2470,32 @@ mod tests {
     }
 
     #[test]
+    fn mill_bell_notes_name_actual_observations_and_finn_consent() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index=(0..super::current::trip_count(&pack)).find(|&i| super::Trip::at(i,&flags,&pack).title=="THE MILL BELL").expect("actual Mill Bell trip");
+        let west=super::Trip::at(index,&flags,&pack);
+        assert!(west.clues.join(" ").contains("FACE BELL ROPE, PRESS A."));
+        flags.insert("EVENT_MN_MILL_EAST".into());
+        let west_after_east=super::Trip::at(index,&flags,&pack);
+        assert_eq!(west_after_east.clues[3],"THEN RETURN TO MIRI.");
+        flags.remove("EVENT_MN_MILL_EAST");
+        flags.insert("EVENT_MN_MILL_WEST".into());
+        let east=super::Trip::at(index,&flags,&pack);
+        assert!(east.clues.join(" ").contains("FACE SACK AND PRESS A."));
+        flags.insert("EVENT_MN_MILL_EAST".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("TELL THE WOMAN"));
+        for flag in ["EVENT_MN_MILL_BELL", "EVENT_MN_MILL_COAT", "EVENT_MN_SURVEY_RESTORED"] {flags.insert(flag.into());}
+        let reunion=super::Trip::at(index,&flags,&pack);
+        assert!(reunion.clues.join(" ").contains("TALK TO FINN, SAY YES."));
+        flags.insert("EVENT_MN_MILL_HOME".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("TWO RINGS"));
+        for page in [west,west_after_east,east,reunion] {
+            assert!(page.clues.iter().all(|line| line.len()<=24));
+        }
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
