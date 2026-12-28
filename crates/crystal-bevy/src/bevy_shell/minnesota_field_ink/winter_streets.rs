@@ -263,12 +263,31 @@ const PICKET_TOP: [u8;64] = post_indices([
 const PICKET_BOTTOM: [u8;64] = post_indices([
     "03112300","03112300","03112300","03112300","02313200","00222220","22222222","00002222",
 ]);
+const PICKET_VERTICAL: [u8;64] = post_indices([
+    "03000320","03000302","03222320","03122302","03022320","03032322","03232322","03233322",
+]);
+// The native side rails and four bent ends are six original Johto recipes.
+// In both lower turns the last top picket sits over a vertical rail, not
+// the ordinary 59 bottom half. Authenticate each full recipe to avoid
+// treating another same-ID wall, sign or reused prop as a fence corner.
+const PICKET_TURNS: [[u8;16];6] = [
+    [90,90,90,90,74,89,89,89,74,6,6,6,74,6,6,6],
+    [90,90,90,90,89,89,89,74,6,6,6,74,6,6,6,74],
+    [74,6,6,6,74,6,6,6,74,6,6,6,74,6,6,6],
+    [6,6,6,74,6,6,6,74,6,6,6,74,6,6,6,74],
+    [74,6,6,6,74,6,6,6,90,90,90,90,89,89,89,89],
+    [6,6,6,74,6,6,6,74,90,90,90,90,89,89,89,89],
+];
 const PICKET_RECIPE: [u8;16] = [0x5a,0x5a,0x5a,0x5a,0x59,0x59,0x59,0x59,6,6,6,6,6,6,6,6];
 fn picket_backing(glyph:u8,art:&[u8],column:usize,row:usize,role:Option<&str>,indices:&[u8;64],palette:Palette,light:Light)->Option<[u8;3]> {
     if role!=Some("WALL") || column>=4 || row>=4 || art.len()!=16 {return None;}
     let upper=row/2*8+column;
-    if (art[upper],art[upper+4])!=(0x5a,0x59) || art[row*4+column]!=glyph {return None;}
-    let expected=if row%2==0 {&PICKET_TOP}else{&PICKET_BOTTOM};
+    if art[row*4+column]!=glyph {return None;}
+    let turn=PICKET_TURNS.iter().any(|r|r==art);
+    let expected=if glyph==0x4a && turn {&PICKET_VERTICAL}
+        else if glyph==0x5a && row%2==0 && ((art[upper],art[upper+4])==(0x5a,0x59) || turn && art[upper+4]==0x4a) {&PICKET_TOP}
+        else if glyph==0x59 && row%2==1 && (art[upper],art[upper+4])==(0x5a,0x59) {&PICKET_BOTTOM}
+        else{return None;};
     if indices!=expected {return None;}
     let warm:Palette=[[255,247,206],[214,189,148],[148,123,107],[74,57,66]];
     let warm_night:Palette=[[165,156,214],[123,115,173],[82,74,132],[33,33,66]];
@@ -278,7 +297,7 @@ fn picket_backing(glyph:u8,art:&[u8],column:usize,row:usize,role:Option<&str>,in
     // Already snow-colored iron fences and custom city/market art are
     // deliberately not overwritten even if they borrow these numeric IDs.
     if ![warm,warm_night,green,green_night,morning(warm),morning(green)].contains(&palette) {return None;}
-    let snow=if row%2==0 {[232,245,250]}else{[216,231,241]};
+    let snow=if glyph==0x5a {[232,245,250]}else{[216,231,241]};
     Some(light.illuminate([snow;4])[0])
 }
 
@@ -565,9 +584,11 @@ impl<'a> Native<'a> {
         // The existing Johto fence recipe proves this atlas really carries
         // the same original pair. Guard the live WALL quadrant and original
         // pixel/pigment in addition to this canonical native donor.
-        if matches!(glyph,0x59|0x5a)
+        if matches!(glyph,0x4a|0x59|0x5a)
             && self.layout.get(0x410..0x420)==Some(PICKET_RECIPE.as_slice())
             && self.field.tileset.palette_map.get(0x59..0x5b)==Some(&[0,0])
+            && (glyph!=0x4a || self.field.tileset.palette_map.get(0x4a)==Some(&0)
+                && self.layout.get(0x440..0x450)==Some(PICKET_TURNS[2].as_slice()))
             && self.field.block(x,y)==Some(block)
             && let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)
             && let Some(backing)=picket_backing(glyph,art,u.rem_euclid(4) as usize,v.rem_euclid(4) as usize,
@@ -913,5 +934,15 @@ mod picket_tests {
             let mut wrong=PICKET_RECIPE;wrong[4]=6;
             assert!(picket_backing(g,&wrong,0,row,Some("WALL"),i,warm,Light::Day).is_none());
         }
+        for turn in PICKET_TURNS {
+            for (at,glyph) in turn.into_iter().enumerate() {
+                if glyph!=0x4a {continue;}
+                assert!(picket_backing(glyph,&turn,at%4,at/4,Some("WALL"),&PICKET_VERTICAL,warm,Light::Day).is_some());
+                let mut unrelated=turn;unrelated[(at+2)%16]=0x35;
+                assert!(picket_backing(glyph,&unrelated,at%4,at/4,Some("WALL"),&PICKET_VERTICAL,warm,Light::Day).is_none());
+            }
+        }
+        assert!(picket_backing(0x5a,&PICKET_TURNS[0],0,0,Some("WALL"),&PICKET_TOP,warm,Light::Day).is_some());
+        assert!(picket_backing(0x5a,&PICKET_TURNS[1],3,0,Some("WALL"),&PICKET_TOP,warm,Light::Day).is_some());
     }
 }
