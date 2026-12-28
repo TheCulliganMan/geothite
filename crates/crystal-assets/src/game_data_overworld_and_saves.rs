@@ -3615,7 +3615,17 @@ impl GameDataSet {
         let mut refined = ecology.clone();
         let refined_changed=crate::local_trainer_ecology::refine(self, &mut refined)?;
         let mut seasonal=refined.clone();
-        if crate::local_trainer_ecology::seasonal_refine(self, &mut seasonal)? {
+        let seasonal_changed=crate::local_trainer_ecology::seasonal_refine(self, &mut seasonal)?;
+        let mut identity=seasonal.clone();
+        if crate::local_trainer_ecology::identity_refine(self, &mut identity)? {
+            let party=materialize_trainer_party(
+                &identity,&self.pokemon,&self.learnsets,&self.moves,&self.growth_rates,
+            ).map_err(|error| anyhow::anyhow!("compiled early trainer identity party: {error}"))?;
+            if validate_saved_trainer_enemy_party_identity(
+                &trainer.trainer_id,enemy_party,enemy_pokemon,&party,
+            ).is_ok(){return Ok(());}
+        }
+        if seasonal_changed {
             let final_party=materialize_trainer_party(
                 &seasonal,&self.pokemon,&self.learnsets,&self.moves,&self.growth_rates,
             ).map_err(|error| anyhow::anyhow!("compiled seasonal local trainer party: {error}"))?;

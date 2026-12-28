@@ -59,12 +59,20 @@ fn seasonal_rows() -> &'static [Swap] {
         )).expect("reviewed seasonal trainer receipts")
     })
 }
+// Fourth receipt: improve three exact early class identities. Willow's
+// older complete local party remains a separate accepted resume version.
+fn identity_rows() -> &'static [Swap] {
+    static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
+    ROWS.get_or_init(|| serde_json::from_str(include_str!(
+        "../../../planning/minnesota/revisions/1227-local-trainer-ecology/identity-teams.json"
+    )).expect("reviewed early trainer identity receipts"))
+}
 pub(crate) fn applies(data: &GameDataSet, id: &str) -> bool {
     data.competitive_battles
         && !data.minnesota_trainer_scaling
         && !data.trainer_rematches
         && data.maps.contains_key("MnBoundaryIntake")
-        && swaps().iter().chain(refinements()).chain(seasonal_rows()).any(|s| s.trainer == id)
+        && swaps().iter().chain(refinements()).chain(seasonal_rows()).chain(identity_rows()).any(|s| s.trainer == id)
 }
 fn table_has(table: &WildEncounterTable, name: &str) -> bool {
     table
@@ -178,7 +186,7 @@ fn origin_at_or_below(data: &GameDataSet, s: &Swap, level: u8) -> bool {
 /// rate and level. Never infer a winter encounter from a raw green table.
 fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
     use crystal_core::{state::GameState, systems::time::GameDate, world::encounters::TimeOfDay};
-    if s.access != "grass" || !data.maps.contains_key(&s.source)
+    if !matches!(s.access.as_str(), "grass" | "GOOD_ROD") || !data.maps.contains_key(&s.source)
         || !data.runtime_map_metadata_for_name(&s.source).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN")) {
         return false;
     }
@@ -197,6 +205,16 @@ fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
     state.time.update_server_datetime(date,hour,0,0);
     let snow=crystal_core::northstar::winter_water::snow_cover(&state.time);
     if snow != (s.weather.as_deref()==Some("snow")) {return false;}
+    if s.access == "GOOD_ROD" {
+        // Exact native inclusive threshold rolls, not just a named species in
+        // an inactive table. Good Rod is a free Route 3 gift before Route 7.
+        if snow || !data.maps.contains_key("MnRiverValleyFishingGuruHouse") { return false; }
+        let Some(group)=data.maps[&s.source].attributes.fishing_group.as_deref() else {return false};
+        if !data.fishing.groups.get(group).is_some_and(|g|g.bite_threshold>0) {return false;}
+        return (0..=u8::MAX).any(|roll|crystal_core::world::fishing::resolve_fishing_slot(
+            &data.fishing,group,"GOOD_ROD",time,roll
+        ).is_ok_and(|e|e.species==s.caught && e.level<=level && s.source_level==Some(e.level)));
+    }
     let Some(wild)=data.wild_encounters.get(&s.source) else {return false};
     let qualifies=|source: &crystal_core::world::encounters::WildEncounterData|{
         if !source.grass_rates.as_ref().and_then(|r|r.get(time.as_key())).is_some_and(|r|*r>0){return false;}
@@ -405,6 +423,10 @@ pub(crate) fn seasonal_refine(data: &GameDataSet, team: &mut Trainer) -> Result<
     prepare_rows(data, team, seasonal_rows(), true,true)
 }
 
+pub(crate) fn identity_refine(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
+    prepare_rows(data, team, identity_rows(), true, true)
+}
+
 fn prepare_rows(
     data: &GameDataSet,
     team: &mut Trainer,
@@ -491,6 +513,13 @@ impl GameDataSet {
                 || refinements()
                     .iter()
                     .any(|s| matches(s) && origin_at_or_below(self, s, s.level))
-                || seasonal_rows().iter().any(|s| matches(s)&&seasonal_origin(self,s,s.level)))
+                || seasonal_rows().iter().chain(identity_rows()).any(|s| matches(s)&&seasonal_origin(self,s,s.level))
+                // Authored-to-final analytics can acknowledge the exact two
+                // validated Willow transitions without declaring unrelated
+                // old/current members interchangeable for save validation.
+                || identity_rows().iter().any(|last| last.trainer==id && last.slot==index && last.new==new
+                    && seasonal_origin(self,last,last.level)
+                    && swaps().iter().any(|first|first.trainer==id && first.slot==index && first.old==old
+                        && first.new==last.old && origin(self,first))))
     }
 }

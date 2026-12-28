@@ -1,0 +1,53 @@
+[
+  {
+    "trainer": "MN_R07_T04",
+    "map": "MnR07C00R01",
+    "slot": 1,
+    "old": "RICELING",
+    "new": "MAYQUIP",
+    "level": 26,
+    "high": 26,
+    "source": "MnR07C00R01",
+    "caught": "MAYQUIP",
+    "access": "GOOD_ROD",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 20,
+    "className": "BUG CATCHER",
+    "basis": "exact native same-map positively rated catch before trainer level"
+  },
+  {
+    "trainer": "MN_R07_T02",
+    "map": "MnR07C00R01",
+    "slot": 1,
+    "old": "FLOSSAIL",
+    "new": "PIKELING",
+    "level": 26,
+    "high": 26,
+    "source": "MnR07C00R01",
+    "caught": "PIKELING",
+    "access": "GOOD_ROD",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 20,
+    "className": "CANOE GUIDE",
+    "basis": "exact native same-map positively rated catch before trainer level"
+  },
+  {
+    "trainer": "MN_R08_T02",
+    "map": "MnR08C00R01",
+    "slot": 1,
+    "old": "THAWBONNET",
+    "new": "FENCICLE",
+    "level": 29,
+    "high": 29,
+    "source": "MnR08C00R01",
+    "caught": "FENCICLE",
+    "access": "grass",
+    "weather": "snow",
+    "phase": "day",
+    "sourceLevel": 27,
+    "className": "SKI PATROLLER",
+    "basis": "exact native same-map positively rated catch before trainer level"
+  }
+]
