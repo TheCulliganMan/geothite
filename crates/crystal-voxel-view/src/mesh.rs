@@ -1402,13 +1402,17 @@ pub(crate) fn build_animated_scene(
             continue;
         };
         let (shapes, grounds) = &*flower_ground;
-        let ground = grounds.flower(ground_tile_index, &tile.source).ok_or(
-            TerrainMeshError::MissingGroundSample {
-                column: tile.column,
-                row: tile.row,
-                tile_index: ground_tile_index,
-            },
-        )?;
+        let ground = match grounds.flower(ground_tile_index,&tile.source) {
+            Some(i)=>i,
+            // A clipped private source may omit all twelve surrounding
+            // same-bank donor glyphs. Static admission already leaves the
+            // native flat image in that case: do not fabricate a bloom or
+            // reject the retained animation frame.
+            None if crate::flower::regional_flower_family(tile.source.tileset_id.as_ref()).is_some()=>continue,
+            None=>return Err(TerrainMeshError::MissingGroundSample {
+                column:tile.column,row:tile.row,tile_index:ground_tile_index,
+            }),
+        };
         let base_height = shapes[ground].surface_height(geometry.tile_height);
         let base_height = elevated_piers::garden_flower_base(&frame.map_id, &tile.source)
             .map_or(base_height, |h| {

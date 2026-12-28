@@ -14,17 +14,31 @@ const FLOWER_GROUNDS: [(&str, u16); 5] = [
 
 pub(crate) const SOURCE_BLOOM_TAG: f32 = 86200.;
 
+/// Exact original native metatile signatures from the installed regional
+/// banks: four identical flower glyphs over twelve known plain FLOOR
+/// subtiles; this is not a generic "mn_" prefix or glyph-number guess.
+pub(crate) fn regional_flower_family(bank: &str) -> Option<(u16,u16)> {
+    match bank {
+        "mn_headwaters" | "mn_outdoor_headwaters_stairs" | "mn_outdoor_johto_stairs"
+        | "mn_prairie_headwaters" | "mn_state_fair_native" | "mn_north_shore"
+        | "mn_outdoor_modern_stairs_glacier_rail" | "mn_boundary_safari"
+        | "mn_duluth_expanded" | "mn_r18_shore" | "johto_glacier_rail"
+        | "mn_itasca_thaw" | "mn_headwaters_thaw" | "mn_minneapolis_city"
+        | "mn_detroit_lakes_glacier_rail" | "mn_marais_shore"
+        | "mn_iron_descent_thaw" | "mn_tamarack_thaw" => Some((4,5)),
+        "mn_prairie_kanto" | "mn_shiner_narrows" | "mn_ely_snow" | "kanto_glacier_rail" => Some((0x74,0x2c)),
+        _ => None,
+    }
+}
+
 pub(crate) fn flower_shape(source: &VisualTileSource) -> Option<CellShape> {
     if source.tile_index != 0x03 {
         return None;
     }
-    // The regional prairie bank preserves the original flower glyph but
-    // was never admitted as a volumetric bloom. Only the four native FLOOR
-    // phases of the original flower-bed block are authenticated.
-    if source.tileset_id.as_ref() == "mn_prairie_headwaters" {
-        return (source.metatile_id == 0x04
+    if let Some((block,ground)) = regional_flower_family(source.tileset_id.as_ref()) {
+        return (source.metatile_id == block
             && matches!((source.subtile_column, source.subtile_row), (1,1)|(3,1)|(0,2)|(2,2)))
-            .then_some(CellShape::Cutout { ground_tile_index: 0x05, solid: SolidKind::Flower });
+            .then_some(CellShape::Cutout { ground_tile_index: ground, solid: SolidKind::Flower });
     }
     let ground = FLOWER_GROUNDS.iter().find_map(|(tileset, ground)| {
         (source.tileset_id.as_ref() == *tileset).then_some(*ground)
@@ -130,6 +144,30 @@ mod tests {
             source.extension.grass_rustle
         );
         assert_eq!(animated.extension.cutaway, source.extension.cutaway);
+    }
+
+    #[test]
+    fn complete_reviewed_regional_flower_signatures_reject_other_glyph_and_phases() {
+        let banks=["mn_headwaters","mn_outdoor_headwaters_stairs","mn_outdoor_johto_stairs",
+            "mn_prairie_headwaters","mn_state_fair_native","mn_north_shore",
+            "mn_outdoor_modern_stairs_glacier_rail","mn_boundary_safari","mn_duluth_expanded",
+            "mn_r18_shore","johto_glacier_rail","mn_itasca_thaw","mn_headwaters_thaw",
+            "mn_minneapolis_city","mn_detroit_lakes_glacier_rail","mn_marais_shore",
+            "mn_iron_descent_thaw","mn_tamarack_thaw","mn_prairie_kanto","mn_shiner_narrows",
+            "mn_ely_snow","kanto_glacier_rail"];
+        for bank in banks {
+            let (id,ground)=regional_flower_family(bank).unwrap();
+            for row in 0..4 {
+                for col in 0..4 {
+                    let mut src=VisualTileSource{tileset_id:bank.into(),metatile_id:id,subtile_column:col,subtile_row:row,tile_index:3};
+                    let active=matches!((col,row),(1,1)|(3,1)|(0,2)|(2,2));
+                    assert_eq!(flower_shape(&src),active.then_some(CellShape::Cutout{ground_tile_index:ground,solid:SolidKind::Flower}));
+                    src.tile_index=ground;assert!(flower_shape(&src).is_none());
+                    src.tile_index=3;src.metatile_id=id+1;assert!(flower_shape(&src).is_none());
+                }
+            }
+        }
+        assert!(regional_flower_family("mn_unknown_custom").is_none());
     }
 
     #[test]

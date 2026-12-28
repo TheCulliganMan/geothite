@@ -24,6 +24,7 @@ struct TileSamples {
     dry: Option<usize>,
     relief: Option<usize>,
     native: [Option<usize>; 3],
+    regional_bloom: HashMap<std::sync::Arc<str>, usize>,
 }
 
 #[derive(Default)]
@@ -82,6 +83,22 @@ impl GroundSamples {
                 CellShape::PlaneAt { height: 0. } => samples.by_tile.entry(tile).or_default(),
                 _ => continue,
             };
+            // Only exact reviewed private flower families can borrow these
+            // ground donors. Keep the original bank and level floor; a
+            // connected bank's same glyph number is not the same artwork.
+            if crate::flower::regional_flower_family(cell.source.tileset_id.as_ref())
+                .is_some_and(|(_, ground)| ground == tile)
+                && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
+            {
+                let bank = &cell.source.tileset_id;
+                if samples_for_tile
+                    .regional_bloom
+                    .get(bank)
+                    .is_none_or(|&old| position(i) < position(old))
+                {
+                    samples_for_tile.regional_bloom.insert(bank.clone(), i);
+                }
+            }
             if let Some(slot) = native_slot(&cell.source) {
                 let sample = &mut samples_for_tile.native[slot];
                 if sample.is_none_or(|old| native_rank(i) < native_rank(old)) {
@@ -107,9 +124,18 @@ impl GroundSamples {
                     .by_tile
                     .get(&ground_tile_index)
                     .is_some_and(|samples| {
-                        samples.first_flat.is_some()
-                            && native_slot(&cell.source)
-                                .is_none_or(|slot| samples.native[slot].is_some())
+                        let regional = crate::flower::flower_shape(&cell.source).is_some()
+                            && crate::flower::regional_flower_family(
+                                cell.source.tileset_id.as_ref(),
+                            )
+                            .is_some_and(|(_, ground)| ground == ground_tile_index);
+                        if regional {
+                            samples.regional_bloom.contains_key(&cell.source.tileset_id)
+                        } else {
+                            samples.first_flat.is_some()
+                                && native_slot(&cell.source)
+                                    .is_none_or(|slot| samples.native[slot].is_some())
+                        }
                     }),
                 CellShape::Relief {
                     ground_tile_index, ..
@@ -129,6 +155,17 @@ impl GroundSamples {
     }
 
     pub(super) fn ground(&self, tile: u16, source: &VisualTileSource) -> Option<usize> {
+        if crate::flower::regional_flower_family(source.tileset_id.as_ref())
+            .is_some_and(|(_, ground)| ground == tile)
+            && crate::flower::flower_shape(source).is_some()
+        {
+            return self
+                .by_tile
+                .get(&tile)?
+                .regional_bloom
+                .get(&source.tileset_id)
+                .copied();
+        }
         if let Some(slot) = native_slot(source) {
             return self.by_tile.get(&tile)?.native[slot];
         }
@@ -141,6 +178,12 @@ impl GroundSamples {
     /// frame order. Never lift those blooms onto a bank during a refresh.
     pub(super) fn flower(&self, tile: u16, source: &VisualTileSource) -> Option<usize> {
         let entry = self.by_tile.get(&tile)?;
+        if crate::flower::regional_flower_family(source.tileset_id.as_ref())
+            .is_some_and(|(_, ground)| ground == tile)
+            && crate::flower::flower_shape(source).is_some()
+        {
+            return entry.regional_bloom.get(&source.tileset_id).copied();
+        }
         match native_slot(source) {
             Some(slot) => entry.native[slot],
             None => entry.first_flat,
@@ -196,6 +239,41 @@ mod tests {
         assert_eq!(samples.waterfall, None);
     }
 
+    #[test]
+    fn private_bloom_donors_never_cross_banks_or_raise_a_native_floor() {
+        let mut flower = fixture::source_with_tile(4, 1, 1, 3);
+        flower.tileset_id = "mn_headwaters".into();
+        let mut local = fixture::source_with_tile(4, 0, 0, 5);
+        local.tileset_id = flower.tileset_id.clone();
+        let mut wrong = local.clone();
+        wrong.tileset_id = "mn_outdoor_headwaters_stairs".into();
+        let f = fixture::frame(4, 1, vec![wrong, local.clone(), flower.clone(), local]);
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        let cut = crate::flower::flower_shape(&flower).unwrap();
+        let mut shapes = vec![
+            CellShape::Flat,
+            CellShape::RaisedTop {
+                height: 8.,
+                solid: SolidKind::Bank,
+            },
+            cut,
+            CellShape::Flat,
+        ];
+        assert_eq!(
+            GroundSamples::new(&cells, &shapes).ground(5, &flower),
+            Some(3)
+        );
+        assert_eq!(
+            GroundSamples::new(&cells, &shapes).flower(5, &flower),
+            Some(3)
+        );
+        shapes[3] = CellShape::Water;
+        let samples = GroundSamples::new(&cells, &shapes);
+        assert_eq!(samples.ground(5, &flower), None);
+        assert_eq!(samples.flower(5, &flower), None);
+        GroundSamples::flatten_unsupported(&cells, &mut shapes);
+        assert_eq!(shapes[2], CellShape::Flat);
+    }
     #[test]
     fn waterfall_accepts_only_matching_water_or_cave_floor() {
         let mut frame = fixture::frame(4, 1, vec![fixture::source_with_tile(1, 0, 0, 0x14); 4]);
