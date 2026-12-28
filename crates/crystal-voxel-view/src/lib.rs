@@ -2201,6 +2201,12 @@ fn sync_voxel_atmosphere(
     } else {
         1.0
     };
+    // Only a complete, registered Minnesota outdoor Guide survey may use
+    // the cartographic light. A normal viewport or interior cannot.
+    let survey_day = if frame.active && settings.enabled && minnesota::outdoors(&frame.map_id)
+        && overview.as_ref().is_some_and(|g|g.fit(&frame).is_some()) {
+        cycle.map_or(0., |c|GuideOverviewCapture::daylight_weight(c.direct_gain))
+    } else {0.};
     let bounce = if !frame.active || !settings.enabled || cave || unlit_map {
         regional_atmosphere::palette::LightPair::NEUTRAL
     } else {
@@ -2209,6 +2215,9 @@ fn sync_voxel_atmosphere(
             |local| local.light.at_energy(cycle.map(|v| v.direct_gain)),
         )
     };
+    let bounce = if survey_day > 0. {
+        bounce.mix(regional_atmosphere::palette::LightPair::NEUTRAL, survey_day * 0.64)
+    } else {bounce};
     if let Some(ambient) = ambient.as_mut() {
         let brightness = GlobalAmbientLight::default().brightness
             * ambient_gain
@@ -2248,6 +2257,7 @@ fn sync_voxel_atmosphere(
     for (mut light, mut cascade, transform) in &mut lights {
         if let Some(mut transform) = transform {
             let direction = cycle.map_or(Vec3::new(180.0, 320.0, 220.0), |cycle| cycle.direction);
+            let direction=GuideOverviewCapture::survey_sun(direction,survey_day);
             let desired = Transform::from_translation(direction).looking_at(Vec3::ZERO, Vec3::Y);
             if *transform != desired {
                 *transform = desired;
@@ -2271,6 +2281,7 @@ fn sync_voxel_atmosphere(
         } else {
             Color::WHITE
         };
+        let regional_color = if survey_day > 0. { regional_color.mix(&Color::WHITE, survey_day * 0.72) } else {regional_color};
         let color = if let Some(cycle) = cycle {
             // Keep the authored regional daylight at noon; the clock adds
             // dawn/moon temperature rather than erasing coastal/ice lighting.
