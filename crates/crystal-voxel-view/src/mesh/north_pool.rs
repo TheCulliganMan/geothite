@@ -12,7 +12,7 @@ use bevy::prelude::IVec2;
 pub(in crate::mesh) const OWNER: &str = "northstar/formal-north-pool";
 // Same reserved neutral stone channel as the new pavers. Explicitly
 // distinct from legacy untagged mineral slopes in the late residue pass.
-pub(super) const FACADE_UV: [f32;2] = [66000.,-80000.];
+pub(super) const FACADE_UV: [f32; 2] = [66000., -80000.];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Role {
     Wet,
@@ -26,7 +26,7 @@ impl Role {
     }
 }
 
-// Raw 2603 map drawing + final native route movement receipt. These are
+// Effective d4 native map drawing and all-bank collision receipt. These are
 // 8px subtiles, not inferred from visible colour or collision defaults.
 pub(super) fn native(p: IVec2) -> Option<(u16, u16, Role)> {
     if !(48..68).contains(&p.x) || !(12..36).contains(&p.y) {
@@ -54,19 +54,14 @@ pub(super) fn native(p: IVec2) -> Option<(u16, u16, Role)> {
                 21, 21, 21, 21, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
             ],
         ),
-        (12, 4..=7) => (
-            0x41,
-            [
-                21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20,
-            ],
-        ),
-        (16, 4..=7) => (
-            0x42,
-            [
-                20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21,
-            ],
-        ),
-        (13..=15, 4..=7) => (0x07, [20; 16]),
+        // d4 effective native source uses real block07 WATER_21 right
+        // across both wings; the previous side-bank blocks 41/42 are
+        // obsolete blocked terrain. Its two opposing piers now use actual
+        // floor block01 (not blocked 41/42). Keep all 20×12 wet side
+        // phases and both 4×4 piers authenticated, including the outer
+        // x=48/67 boundary; otherwise generic terrain creates tall ramps.
+        (12 | 16, 5) => (0x01, [0, 22, 0, 22, 6, 0, 6, 0, 0, 22, 0, 22, 6, 0, 6, 0]),
+        (12..=16, 4..=7) => (0x07, [20; 16]),
         (12 | 16, 8) => (
             0x40,
             [35, 36, 35, 36, 51, 52, 51, 52, 0, 22, 0, 22, 6, 0, 6, 0],
@@ -232,9 +227,10 @@ pub(super) fn render(
             } else {
                 append_formal_pool(&mut mesh.solid, b, level, p);
             }
-            // Existing raw core support follows the native basin plane,
-            // just as the previous renderer did. Side wing/player support
-            // and actual dry pier feet remain untouched.
+            // Every actual block07 WATER_21 support follows the same
+            // physical surface (including the restored two broad wings).
+            // Original FLOOR piers and blocked ornamental water keep
+            // their original support.
             if native(p).is_some_and(|(block, _, _)| block == 7) {
                 mesh.footing_heights[i] = level;
             }
@@ -312,11 +308,12 @@ mod tests {
         // with 68 dry coping subtiles; 16 corners remain public FLOOR.
         assert_eq!(count, [288, 32, 68, 76]);
         for x in 48..68 {
-            assert_eq!(native(IVec2::new(x, 16)).unwrap().2, Role::Wet);
-            assert_eq!(native(IVec2::new(x, 31)).unwrap().2, Role::Wet);
+            assert_eq!(native(IVec2::new(x, 16)), Some((7, 20, Role::Wet)));
+            assert_eq!(native(IVec2::new(x, 31)), Some((7, 20, Role::Wet)));
         }
         for x in [48, 50, 64, 66] {
             for z in 20..24 {
+                assert_eq!(native(IVec2::new(x, z)).unwrap().0, 1);
                 assert_eq!(native(IVec2::new(x, z)).unwrap().2, Role::Pier);
             }
         }
@@ -374,6 +371,14 @@ mod tests {
         let mut changed = f.tiles[80].clone();
         changed.source.tile_index = 0x53;
         assert!(role(&f, &changed).is_none());
+        // Old WALL wing/pier block IDs cannot accidentally claim the
+        // modern native source, even if they share the same water glyph.
+        let mut old_wing = f.tiles[81].clone();
+        old_wing.source.metatile_id = 0x41;
+        assert!(role(&f, &old_wing).is_none());
+        let mut old_pier = f.tiles[160].clone();
+        old_pier.source.metatile_id = 0x41;
+        assert!(role(&f, &old_pier).is_none());
         render(&mut mesh, &f, &cells, &g, 0., -0.96, false);
         assert!(
             mesh.solid
@@ -383,11 +388,11 @@ mod tests {
         );
         assert_eq!(
             mesh.footing_heights.iter().filter(|&&h| h == -0.96).count(),
-            192
+            288
         );
         assert_eq!(
             mesh.footing_heights.iter().filter(|&&h| h == 0.17).count(),
-            288
+            192
         );
         // Every authentic visible wet and ornamental-water tile has its
         // own flat native water sample, including former shelf glyphs.
