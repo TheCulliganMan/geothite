@@ -3458,6 +3458,11 @@ mod tests {
                     "PAST THE CARGO GUARD TO SOUTHEAST BREAKER. FACE IT: A, SAY YES."
                 ));
             }
+            if heading == "THE RING STAMP" {
+                assert!(page.body.join(" ").contains(
+                    "ENTER NW UNION DEPOT. COURIER SEES YOUR SKETCH. WIN HIS BATTLE FOR LEAD."
+                ));
+            }
             if heading == "A BROKEN RING" {
                 // The captive has been freed, but the authenticated desk
                 // copy at (9,11) is still outstanding. Home dialogue only

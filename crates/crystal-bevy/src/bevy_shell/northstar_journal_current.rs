@@ -248,9 +248,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             "THE RING STAMP",
             [
                 "ROUTE 4 EAST TO ST. PAUL.",
-                "AT UNION DEPOT IN THE",
-                "NORTHWEST, SHOW ELLIS'S",
-                "SKETCH TO THE COURIER.",
+                "ENTER NW UNION DEPOT.",
+                "COURIER SEES YOUR SKETCH.",
+                "WIN HIS BATTLE FOR LEAD.",
             ],
         );
     }
