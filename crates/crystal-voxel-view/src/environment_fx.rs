@@ -202,16 +202,29 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
     }
 }
 
-fn update_visible(emitters: &mut Emitters, offset: Vec3) {
+// Same ground-space reference used by the native orbit camera. Older
+// screen-centred frames retain ZERO through their default view_center.
+fn weather_camera_ground(frame: &VisualWorldFrame) -> Vec3 {
+    let point = frame
+        .actors
+        .iter()
+        .find(|actor| actor.id == crystal_render_api::VisualActorId::Player)
+        .map(|player| crate::footing::actor_ground_point(frame, player))
+        .filter(|point| point.is_finite())
+        .unwrap_or(frame.view_center);
+    crate::footing::visual_point_to_voxel(point, 0.0)
+}
+
+fn update_visible(emitters: &mut Emitters, relative_offset: Vec3) {
     // The soft outer edge covers a full tile of camera travel. Avoid rescanning
     // every connected tree and snow cell during subpixel interpolation.
     if emitters
         .view_offset
-        .is_some_and(|last| last.distance_squared(offset) < 8.0 * 8.0)
+        .is_some_and(|last| last.distance_squared(relative_offset) < 8.0 * 8.0)
     {
         return;
     }
-    let distance_squared = |p: Vec3| (p + offset).xz().length_squared();
+    let distance_squared = |p: Vec3| (p + relative_offset).xz().length_squared();
     let candidates = &mut emitters.candidates;
     for (visible, (kind, anchors)) in emitters.visible.iter_mut().zip([
         (Kind::Leaf, &emitters.leaves),
@@ -248,8 +261,8 @@ fn update_visible(emitters: &mut Emitters, offset: Vec3) {
             }
         }
     }
-    emitters.patches.refresh(offset);
-    emitters.view_offset = Some(offset);
+    emitters.patches.refresh(relative_offset);
+    emitters.view_offset = Some(relative_offset);
 }
 
 // Soft, uneven density, with zero alpha at every edge. Built in memory once;
@@ -493,8 +506,12 @@ fn animate(
         .transform()
         .rotation;
     let offset = terrain_transform(&frame).translation;
+    let camera_ground = weather_camera_ground(&frame);
     if active {
-        update_visible(&mut emitters, offset);
+        // Terrain and particles live in absolute, retained map space. The
+        // candidate cache and distance fade are relative to the actual camera
+        // ground pivot, not map origin (often thousands of pixels away).
+        update_visible(&mut emitters, offset - camera_ground);
     }
     for (particle, mut transform, mut visibility) in &mut particles {
         let anchors = match particle.kind {
@@ -530,7 +547,7 @@ fn animate(
             time.elapsed_secs(),
             camera,
         );
-        let distance = anchor.xz().length_squared();
+        let distance = (anchor - camera_ground).xz().length_squared();
         transform.scale *=
             ((212.0 * 212.0 - distance) / (212.0 * 212.0 - 168.0 * 168.0)).clamp(0.0, 1.0);
     }
@@ -603,6 +620,87 @@ mod tests {
                 assert_eq!(old, next);
             }
         }
+    }
+
+    #[test]
+    fn actual_anchored_mankato_weather_culls_at_camera_not_world_zero() {
+        use crystal_render_api::{VisualActor, VisualActorId, VisualOutdoorWeather, VisualSkyFront};
+        // Real native Mankato Market camera audit was near (-1312,1888),
+        // over 2200 units from origin. Preserve absolute particle transforms.
+        let mut frame = fixture("MnMankato", "johto", 0);
+        frame.snow_ground = Some(true);
+        frame.center = Vec2::new(-1312.0, 1888.0);
+        frame.actors.push(VisualActor {
+            id: VisualActorId::Player,
+            source_id: "mn_player_m".into(),
+            model_palette: None,
+            texture: default(),
+            center: frame.center,
+            size: Vec2::splat(16.0),
+            flip_x: false,
+            above_priority: false,
+            facing: Some(Vec2::NEG_Y),
+        });
+        let native_pivot = Vec3::new(-1312.0, 0.0, -1888.0);
+        assert_eq!(weather_camera_ground(&frame), native_pivot);
+        let mut app = App::new();
+        app.insert_resource(frame)
+            .insert_resource(VoxelViewSettings {
+                enabled: true,
+                ..default()
+            })
+            .insert_resource(VoxelViewStatus {
+                active: true,
+                ..default()
+            })
+            .insert_resource(VisualOutdoorWeather {
+                intensity: Some(Vec2::new(0.0, 1.0)),
+                front: Some(VisualSkyFront::Snow),
+            })
+            .init_resource::<Time>()
+            .init_resource::<Emitters>()
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<Image>>()
+            .add_systems(Startup, setup)
+            .add_systems(Update, animate);
+        app.update();
+        let before = app.world().resource::<Emitters>().visible[1].clone();
+        assert_eq!(before.len(), Kind::Snow.count());
+        let mut query = app.world_mut().query::<(&Particle, &Transform, &Visibility)>();
+        let visible_near = query.iter(app.world()).filter(|(p, t, v)| {
+            p.kind == Kind::Snow
+                && **v == Visibility::Visible
+                && t.scale.x > 0.01
+                && (t.translation - native_pivot).xz().length() < 40.0
+        }).count();
+        assert!(visible_near > Kind::Snow.count() / 2);
+        // A small player substep cannot reshuffle retained anchor ownership.
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].center.x += 4.0;
+        app.update();
+        assert_eq!(app.world().resource::<Emitters>().visible[1], before);
+        // A genuine distant camera leaves this small source terrain behind.
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].center.x += 300.0;
+        app.update();
+        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Snow)
+            .all(|(_, _, v)| *v == Visibility::Hidden));
+        // No-player retained cameras use their explicit camera origin.
+        {
+            let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
+            frame.actors.clear();
+            frame.view_center = frame.center;
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Emitters>().visible[1], before);
+        // Settled winter ground alone must not create falling snow.
+        {
+            let mut weather = app.world_mut().resource_mut::<VisualOutdoorWeather>();
+            weather.intensity = Some(Vec2::ZERO);
+            weather.front = Some(VisualSkyFront::Clear);
+        }
+        app.update();
+        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Snow)
+            .all(|(_, _, v)| *v == Visibility::Hidden));
     }
 
     #[test]
