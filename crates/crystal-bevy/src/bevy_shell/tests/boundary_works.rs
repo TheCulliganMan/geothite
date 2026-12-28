@@ -1761,3 +1761,40 @@ fn boundary_works_barbelisk_visibly_relaxes_before_native_swim_and_rescue() -> R
     assert!(path(&mut c,&r,(7,3)).is_some(),"real north stair only now available");
     Ok(())
 }
+
+#[test]
+#[ignore = "actual local winch, dock pilot interaction and return lift; no replay of earlier floors"]
+fn boundary_works_pilot_visibly_signals_at_dock_after_real_winch() -> Result<()> {
+    const PILOT:&str="MN_BASIN_PILOT";
+    let (root,r,_)=interior_life::load();
+    let map=&r.data().maps[RESERVOIR];
+    assert!(map.scripts.contains_key("MnN2LateBasinPilotSignal"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(PILOT)&&(o.x,o.y)==(57,9)));
+    let mut c=checkpoint(&root,&r,RESERVOIR,(75,42),&[CLEAR,CHIEF,LATCH,LINK,GUARD,WORKER,DIVERTED,RESCUE,WATCH,ISOLATED,POWER,DRAINED])?;
+    assert!(!event(&c,PONTOON));assert!(!event(&c,EVAC));
+    assert!(path(&mut c,&r,(57,10)).is_none(),"real dock is inaccessible before winch");
+    talk(&mut c,Up);choice(&mut c,false);finish(&mut c);assert!(!event(&c,PONTOON));
+    talk(&mut c,Up);choice(&mut c,true);finish(&mut c);assert!(event(&c,PONTOON));assert!(!event(&c,EVAC));
+    walk(&mut c,&r,(57,10));assert!(path(&mut c,&r,(79,3)).is_none());
+    assert_ne!(c.shell.shell.session().overworld().map.metatile_at(39,1),Some(5));
+    talk(&mut c,Up);page(&mut c,"MnBasinPilotText");
+    at(&mut c,RESERVOIR,(57,10));
+    let s=c.snapshot()?;assert_eq!(s.visible_object_runtime_tiles[PILOT],TilePosition::new(61,10));
+    assert_eq!(s.visible_object_facings[PILOT],Direction::Up);
+    assert!(event(&c,EVAC));assert!(!event(&c,FOREMAN));assert!(!event(&c,RESTORED));
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(39,1),Some(5));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+        c.save(dir.join("32-basin-pilot-signal.crystalsave"))?;
+        c=minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","32-basin-pilot-signal")?;
+    }
+    super::winona::cinematic_read(&mut c,"MnBasinPilotText",&["pontoon","launch","northeast LIFT","B1","FORK"]);
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(PILOT)?,TilePosition::new(57,9));
+    c=save(&mut c,&root,&r,"basin-pilot-real-signal");
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(PILOT)?,TilePosition::new(57,9));
+    assert!(event(&c,EVAC)&&event(&c,PONTOON));
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(39,1),Some(5));
+    walk(&mut c,&r,(79,4));travel(&mut c,Up,LANDING,(79,4));
+    assert!(!event(&c,FOREMAN));assert!(!event(&c,RESTORED));
+    Ok(())
+}
