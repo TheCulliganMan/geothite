@@ -1,6 +1,6 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups, createGuideImageLoader, mapPreviewPeriod } from './guide.js';
 import { loadAtlas, displayAtlas } from './atlas.js';
-import { checkedOverview } from './overview3d.js';
+import { checkedOverview, overviewRow } from './overview3d.js';
 import { loadWorldAudit } from './world-audit.js';
 import { createHabitats, habitatViewKeys } from './habitats.js';
 
@@ -107,7 +107,9 @@ function imagePeriod(view) {
 
 function terrainFile(view) {
   const p = imagePeriod(view);
-  return guideAsset((mapRender === '3d' && nativeOverviews?.[view.id]?.[p] || view[p]).file);
+  const row=overviewRow(view,p,nativeOverviews,mapRender);
+  if(!row) throw Error('The requested native overhead is unavailable for this map and time');
+  return guideAsset(row.file);
 }
 
 function showHabitat(hx,hy,focus=false) {
@@ -411,8 +413,11 @@ function openView() {
   habitats?.clear({preserveOverlay:true});
   const overview = map === atlas;
   mapRender = nativeOverviews && params.get('render') === '3d' ? '3d' : '2d';
-  byId('map-render').hidden = !nativeOverviews || overview;
+  byId('map-render').hidden = !nativeOverviews;
   byId('map-render').value = mapRender;
+  const unavailable3D='Native 3D overhead is not available for this release. Showing classic 2D.';
+  if(params.get('render')==='3d' && !nativeOverviews) byId('notice').textContent=unavailable3D;
+  else if(byId('notice').textContent===unavailable3D) byId('notice').textContent='';
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
   document.body.classList.toggle('overview-mode',overview);
@@ -436,10 +441,10 @@ function openView() {
       fitting=false;
       draw();
       stage.focus({preventScroll:true});
-    });
+    },mapRender==='3d'?nativeOverviews:null);
   }
   byId('review').href = '/guide/v1/maps/' + map.id + '.json';
-  byId('subtitle').textContent = map.subtitle || '';
+  byId('subtitle').textContent = (map.subtitle || '')+(overview && mapRender==='3d'?' · Native overheads load as you move. Blank panels are pending or unavailable, never classic art.':'');
   byId('sequence').hidden = false;
   for (const [id, delta] of [['previous', -1], ['next', 1]]) {
     const control = byId(id);

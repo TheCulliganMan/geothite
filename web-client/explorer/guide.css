@@ -81,6 +81,11 @@ dd { margin:2px 0; font:13px/1.4 monospace }
 .atlas-cell { position:absolute; display:block; background-repeat:no-repeat; cursor:pointer }
 .atlas-cell.inset { outline:1px dashed #a4b9d8; outline-offset:2px }
 .atlas-cell img { width:100%; height:100%; display:block; pointer-events:none; image-rendering:pixelated }
+.atlas-cell[hidden],.atlas-cell img[hidden] { display:none }
+.atlas-cell.native-atlas-cell img { image-rendering:auto }
+.atlas-cell.native-atlas-cell:not([data-terrain="ready"]) { background:repeating-linear-gradient(135deg,#172237 0 5px,#1b2b40 5px 10px); outline:1px solid #39536b }
+.atlas-cell.native-atlas-cell[data-terrain="failed"] { outline:2px dashed #e5a36a }
+
 .atlas-cell:is(:focus-visible,:hover) { z-index:4; outline:2px solid var(--gold) }
 .atlas-cell span { position:absolute; z-index:2; top:50%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; font:700 12px/20px system-ui; color:#ffdd8e; background:#041124da; box-shadow:0 1px 4px #0006; border-radius:5px; padding:0 6px }
 .atlas-cell.town span { color:white }

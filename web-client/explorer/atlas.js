@@ -1,4 +1,5 @@
 import { guideAsset, mapPreviewPeriod, createGuideImageLoader } from './guide.js';
+import { overviewRow } from './overview3d.js';
 
 const get = id => document.getElementById(id);
 
@@ -11,11 +12,51 @@ export async function loadAtlas(capture) {
   return {...data, tilePixels:capture.tilePixels, addressed:capture.terrainAddressing==='sha256', exits:[], landmarks:[]};
 }
 
-export function displayAtlas(data, maps, period, weather, focus) {
+// Keep the world atlas responsive when native overheads are much larger
+// than the compact Classic sprite sheet. Only visible sections enter the
+// bounded queue; panning or changing season cancels superseded requests.
+export function createAtlasRequests(limit=4) {
+  const waiting=new Map(),active=new Map();
+  let disposed=false;
+  function drain() {
+    if(disposed) return;
+    while(active.size<limit && waiting.size) {
+      const [key,job]=waiting.entries().next().value;
+      waiting.delete(key);active.set(key,job);
+      job.start(()=>{
+        if(active.get(key)!==job || disposed) return;
+        active.delete(key);drain();
+      });
+    }
+  }
+  function stop(key) {
+    const job=active.get(key)||waiting.get(key);
+    if(!job)return;
+    active.delete(key);waiting.delete(key);job.cancel();
+  }
+  return {
+    add(key,start,cancel) {
+      if(disposed||active.has(key)||waiting.has(key))return;
+      waiting.set(key,{start,cancel});drain();
+    },
+    retain(visible) {
+      for(const key of [...waiting.keys(),...active.keys()]) if(!visible.has(key))stop(key);
+      drain();
+    },
+    dispose() {
+      disposed=true;
+      for(const key of [...waiting.keys(),...active.keys()])stop(key);
+    },
+  };
+}
+
+export function displayAtlas(data, maps, period, weather, focus, nativeOverviews=null) {
   const host = get('atlas'), list = get('areas'), input = get('area-search');
   const views = new Map(maps.map(v=>[v.id,v]));
   const {sheet,panels} = data;
   const nodes = new Map();
+  const requests=nativeOverviews?createAtlasRequests():null;
+  const viewParams=nativeOverviews?{render:'3d'}:{};
   const atlasPeriod=weather==='snow' && sheet['snow-'+period] ? 'snow-'+period : period;
   const preview = guideAsset('atlas-'+atlasPeriod+(data.addressed?'-'+sheet[atlasPeriod]:'')+'.png');
   const byPriority = [...panels].sort((a,b)=>Number(b.town)-Number(a.town) ||
@@ -23,15 +64,21 @@ export function displayAtlas(data, maps, period, weather, focus) {
   for (const p of byPriority) {
     const view = views.get(p.id);
     const a = document.createElement('a');
-    a.className = 'atlas-cell'+(p.region?' inset':'')+(p.town?' town':'');
+    a.className = 'atlas-cell'+(p.region?' inset':'')+(p.town?' town':'')+(nativeOverviews?' native-atlas-cell':'');
     a.dataset.map = p.id;
     a.title = view.name;
     a.setAttribute('aria-label',view.name);
     a.draggable = false;
-    const [x,y,w,h] = sheet.slots[p.id];
-    a.style.backgroundImage = 'url("'+preview+'")';
-    a.style.backgroundSize = sheet.width/w*100+'% '+sheet.height/h*100+'%';
-    a.style.backgroundPosition = x/(sheet.width-w||1)*100+'% '+y/(sheet.height-h||1)*100+'%';
+    if(!nativeOverviews) {
+      const [x,y,w,h] = sheet.slots[p.id];
+      a.style.backgroundImage = 'url("'+preview+'")';
+      a.style.backgroundSize = sheet.width/w*100+'% '+sheet.height/h*100+'%';
+      a.style.backgroundPosition = x/(sheet.width-w||1)*100+'% '+y/(sheet.height-h||1)*100+'%';
+    } else {
+      a.dataset.terrain='pending';
+      a.title=view.name+' - Native 3D overhead pending';
+      a.setAttribute('aria-label',a.title);
+    }
     const label = document.createElement('span');
     label.textContent = view.route ? 'Route '+view.route : view.name;
     a.append(label);
@@ -76,13 +123,13 @@ export function displayAtlas(data, maps, period, weather, focus) {
       }
       for (const action of p.actions || []) {
         const script=document.createElement('a');
-        script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,weather,guide:'audit',audit:action.room+':script:'+action.script});
+        script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,weather,guide:'audit',audit:action.room+':script:'+action.script,...viewParams});
         script.textContent=action.name+' · '+action.script+' checks '+action.checks.join(', ');
         evidence.append(script);
       }
       if (p.champion) {
         const proof=document.createElement('a');
-        proof.href='/#maps?'+new URLSearchParams({map:p.id,time:period,guide:'audit',audit:p.champion.join(':script:')});
+        proof.href='/#maps?'+new URLSearchParams({map:p.id,time:period,weather,guide:'audit',audit:p.champion.join(':script:'),...viewParams});
         proof.textContent='Champion check · '+p.champion[1];
         evidence.append(proof);
       }
@@ -123,42 +170,73 @@ export function displayAtlas(data, maps, period, weather, focus) {
   for (const item of nodes.values()) item.width=Math.ceil(font.measureText(item.label.textContent).width)+14;
   let last;
   audit.ontoggle=kind.onchange=input.oninput=()=>{filter();if (last) paint(...last);};
-  paint.dispose = () => { for (const node of nodes.values()) node.loader?.cancel(); };
+  paint.dispose = () => {
+    requests?.dispose();
+    for (const node of nodes.values()) {
+      node.loader?.cancel();
+      node.a.querySelector('img')?.removeAttribute('src');
+    }
+  };
   return paint;
   function paint(unit,x,y,w,h,labels) {
     last=[unit,x,y,w,h,labels];
     const used=[];
     const left=Math.round(x*unit-w/2), top=Math.round(y*unit-h/2);
-    for (const p of byPriority) {
-      const node=nodes.get(p.id);
-      const {a,label,width}=node;
+    const panelBox=p=>{
       const l=Math.round(p.x*unit), t=Math.round(p.y*unit);
       const pw=Math.round((p.x+p.width)*unit)-l, ph=Math.round((p.y+p.height)*unit)-t;
       const cx=l+pw/2-left, cy=t+ph/2-top;
-      const visible=cx+pw/2>=0 && cx-pw/2<w && cy+ph/2>=0 && cy-ph/2<h;
+      return {l,t,pw,ph,cx,cy,visible:cx+pw/2>=0 && cx-pw/2<w && cy+ph/2>=0 && cy-ph/2<h};
+    };
+    requests?.retain(new Set(panels.filter(p=>panelBox(p).visible).map(p=>p.id)));
+    for (const p of byPriority) {
+      const node=nodes.get(p.id);
+      const {a,label,width}=node;
+      const {l,t,pw,ph,cx,cy,visible}=panelBox(p);
       a.hidden=!visible;
       const image=a.querySelector('img');
-      if (visible && unit>2.2) {
+      if (visible && (nativeOverviews || unit>2.2)) {
         if (!image) {
           const img=new Image();
           img.draggable=false;
           img.alt='';
           img.decoding='async';
-          // Keep the correctly colored atlas sheet visible while the detailed
-          // image loads. Never replace it with a bad or opposite-season tile.
           const view=views.get(p.id);
+          const status=newState=>{
+            if(!nativeOverviews)return;
+            a.dataset.terrain=newState;
+            a.title=view.name+' - Native 3D overhead'+(newState==='ready'?'':newState==='failed'?' unavailable; open map to retry':' pending');
+            a.setAttribute('aria-label',a.title);
+            a.setAttribute('aria-busy',newState==='pending');
+          };
+          // Classic may retain its matching compact sheet. Native mode has
+          // no Classic fallback: a pending section is explicitly a placeholder.
           img.hidden=true;
           a.prepend(img);
           node.loader=createGuideImageLoader(img);
-          node.loader.show({
-            file:guideAsset(view[mapPreviewPeriod(view,period,weather)].file),
-            width:view.width*data.tilePixels,height:view.height*data.tilePixels,
-            onReady:()=>{img.hidden=false;},
-          });
+          const row=overviewRow(view,mapPreviewPeriod(view,period,weather),nativeOverviews,nativeOverviews?'3d':'2d');
+          const start=done=>{
+            if(!row) {status('failed');done();return;}
+            node.loader.show({
+              file:guideAsset(row.file),
+              width:view.width*data.tilePixels,height:view.height*data.tilePixels,
+              onLoading:()=>status('pending'),
+              onReady:()=>{img.hidden=false;status('ready');done();},
+              onFailure:()=>{status('failed');done();},
+            });
+          };
+          if(requests)requests.add(p.id,start,()=>{node.loader.cancel();img.removeAttribute('src');});
+          else start(()=>{});
         }
       } else if (image) {
         node.loader?.cancel();
+        image.removeAttribute('src');
         image.remove();
+        if(nativeOverviews) {
+          a.dataset.terrain='pending';
+          a.title=views.get(p.id).name+' - Native 3D overhead pending';
+          a.setAttribute('aria-label',a.title);
+        }
       }
       if (!visible) continue;
       Object.assign(a.style,{left:l+'px',top:t+'px',width:pw+'px',height:ph+'px'});

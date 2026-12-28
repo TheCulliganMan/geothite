@@ -44,14 +44,26 @@ def jobs(manifest, views):
     found = {}
     for view in views:
         assert view.get("sections"), f'{view["id"]}: no source sections'
-        for p in required_periods(view):
+        assert type(view["width"]) is int and view["width"] > 0
+        assert type(view["height"]) is int and view["height"] > 0
+        sections = view["sections"]
+        for i, part in enumerate(sections):
+            assert all(type(part[k]) is int for k in ("x", "y", "width", "height"))
+            assert 0 <= part["x"] < view["width"] and 0 <= part["y"] < view["height"]
+            assert 0 < part["width"] <= view["width"] - part["x"] and 0 < part["height"] <= view["height"] - part["y"]
+            for previous in sections[:i]:
+                assert not (part["x"] < previous["x"] + previous["width"] and previous["x"] < part["x"] + part["width"]
+                            and part["y"] < previous["y"] + previous["height"] and previous["y"] < part["y"] + part["height"]), f'{view["id"]}: overlapping source sections'
+        periods = required_periods(view)
+        assert "day" in periods and "night" in periods, f'{view["id"]}: missing base day/night capture'
+        assert ("snow-day" in periods) == ("snow-night" in periods), f'{view["id"]}: missing snow time pair'
+        for p in periods:
             season = "snow" if p.startswith("snow-") else "green"
             hour = capture["hours"][p.removeprefix("snow-")]
             date = capture["terrainDates"][season]
-            for part in view["sections"]:
-                assert all(isinstance(part[k], int) for k in ("x", "y", "width", "height"))
-                assert 0 <= part["x"] < view["width"] and 0 <= part["y"] < view["height"]
-                assert 0 < part["width"] <= view["width"] - part["x"] and 0 < part["height"] <= view["height"] - part["y"]
+            assert type(hour) is int and 0 <= hour <= 23, f'{view["id"]}: invalid capture hour'
+            assert all(type(date[k]) is int for k in ("year", "month", "day")), f'{view["id"]}: invalid capture date'
+            for part in sections:
                 key = (part["map"], season, hour)
                 job = {"map": part["map"], "date": date, "hour": hour, "coreSize": [part["width"],part["height"]],
                        "pixels": [part["width"]*tile,part["height"]*tile]}
@@ -60,9 +72,8 @@ def jobs(manifest, views):
     return found
 
 
-def validate(image, receipt, job, binding):
-    assert image.is_file() and receipt.is_file(), f"missing native capture for {job}"
-    proof = load(receipt)
+def validate_receipt(image, proof, job, binding):
+    assert image.is_file(), f"missing native capture for {job}"
     for k in ("map", "date", "hour", "coreSize", "pixels"):
         assert proof[k] == job[k], f"native capture {k} disagreement: {proof[k]} != {job[k]}"
     assert proof["projection"] == "native-orthographic-north-up"
@@ -72,7 +83,13 @@ def validate(image, receipt, job, binding):
     with Image.open(image) as art:
         assert art.size == tuple(job["pixels"]), "native pixels not registered"
         assert len(art.getcolors(maxcolors=32) or []) != 1, "uniform GPU readback"
+        assert art.convert("RGBA").getchannel("A").getextrema()[1] > 0, "fully transparent GPU readback"
     return proof
+
+
+def validate(image, receipt, job, binding):
+    assert receipt.is_file(), f"missing native receipt for {job}"
+    return validate_receipt(image, load(receipt), job, binding)
 
 
 def native_capture(exe, pack, image, receipt, job, binding):
@@ -98,6 +115,14 @@ def assemble(manifest, views, records, output, binding):
     capture = manifest["capture"]
     tile = capture["tilePixels"]
     results = {}
+    # Revalidate each unique source from the exact bytes used for assembly.
+    # A stale or substituted file/forged receipt cannot get a canonical sidecar
+    # merely because the caller handed assemble an in-memory record.
+    expected = jobs(manifest, views)
+    assert set(records) == set(expected), "incomplete or extra native source records"
+    for key, job in expected.items():
+        image, proof = records[key]
+        validate_receipt(image, proof, job, binding)
     for view in views:
         sizes = (view["width"]*tile,view["height"]*tile)
         periods = {}

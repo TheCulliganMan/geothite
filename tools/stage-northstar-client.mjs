@@ -256,7 +256,7 @@ export async function verifyWorldGuide(root, plan, expectedSource, includeNative
     if(!native) throw new Error("Native 3D Guide has incomplete or mismatched map coverage");
     for(const periods of Object.values(native)) for(const row of Object.values(periods)) {
       const bytes=await verifyHash(row.file,row.sha256);
-      if(bytes.length<26 || bytes.readUInt32BE(0)!==0x89504e47 || bytes.readUInt32BE(16)!==row.width || bytes.readUInt32BE(20)!==row.height) throw new Error("Native 3D Guide image dimensions mismatch: "+row.file);
+      if(bytes.length<26 || bytes.readUInt32BE(0)!==0x89504e47 || bytes.readUInt32BE(4)!==0x0d0a1a0a || bytes.readUInt32BE(16)!==row.width || bytes.readUInt32BE(20)!==row.height || bytes[25]!==6) throw new Error("Native 3D Guide RGBA image registration mismatch: "+row.file);
       files.push(row.file);
     }
     files.push("overview3d.json");
