@@ -9,11 +9,76 @@ pub(super) enum Intro {
     Faceoff,
     LiftBridge,
     Compass,
+    Woodland,
+    Prairie,
+    City,
+    Cave,
+    TeamIce,
 }
 
 impl Intro {
-    pub(super) const ALL: [Self; 4] =
-        [Self::Moonrise, Self::Faceoff, Self::LiftBridge, Self::Compass];
+    #[cfg(test)]
+    pub(super) const ALL: [Self; 9] = [
+        Self::Moonrise,
+        Self::Faceoff,
+        Self::LiftBridge,
+        Self::Compass,
+        Self::Woodland,
+        Self::Prairie,
+        Self::City,
+        Self::Cave,
+        Self::TeamIce,
+    ];
+
+    /// No landmarks are drawn in unrelated regions. Trainer identity takes
+    /// precedence in the caller; these are ordinary location choices only.
+    pub(super) fn location(map: &str, cave: bool) -> Self {
+        if cave || map.contains("Cave") || map.starts_with("MnIron") {
+            return Self::Cave;
+        }
+        if matches!(map, "MnDuluth" | "MnDuluthOreBridge" | "MnDuluthOreDeck") {
+            return Self::LiftBridge;
+        }
+        if map.contains("Rink") || map == "MnStPaulWestsideArena" {
+            return Self::Faceoff;
+        }
+        if let Some(route) = map
+            .strip_prefix("MnR")
+            .and_then(|s| s.get(..2))
+            .and_then(|s| s.parse::<u8>().ok())
+        {
+            return match route {
+                2 | 16 => Self::Prairie,
+                4 => Self::City,
+                7 | 11 | 15 | 17 | 18 | 20 => Self::Moonrise,
+                _ => Self::Woodland,
+            };
+        }
+        if map.contains("Lake")
+            || map == "MnMilleLacs"
+            || map.contains("Shore")
+            || map.contains("RainyRiver")
+        {
+            return Self::Moonrise;
+        }
+        if matches!(map, "MnMoorhead" | "MnMankato" | "MnFieldMargin") {
+            return Self::Prairie;
+        }
+        if [
+            "MnRochester",
+            "MnMinneapolis",
+            "MnStPaul",
+            "MnStCloud",
+            "MnDuluth",
+            "MnWinona",
+        ]
+        .iter()
+        .any(|name| map.starts_with(name))
+        {
+            return Self::City;
+        }
+        Self::Woodland
+    }
 
     pub(super) fn draw(self, canvas: &mut Canvas, t: f32, loobit: Option<&image::RgbaImage>) {
         match self {
@@ -21,6 +86,132 @@ impl Intro {
             Self::Faceoff => faceoff::draw(canvas, t),
             Self::LiftBridge => lift_bridge::draw(canvas, t),
             Self::Compass => racing_stripes(canvas, t),
+            Self::Woodland | Self::Cave => {
+                let center = (canvas.width / 2, canvas.height / 2);
+                let style = if self == Self::Cave {
+                    art::Style::Geode
+                } else {
+                    art::Style::Aurora
+                };
+                super::landscape::draw(canvas, style, center, t);
+            }
+            Self::Prairie | Self::City => local_horizon(canvas, t, self == Self::City),
+            Self::TeamIce => super::gym_vs::relay_opening(canvas, (t * 35.).clamp(0., 35.) as u16),
+        }
+    }
+}
+
+/// Layered southern crop rows or a city skyline. The establishing image
+/// contains no VS lettering: that belongs to the later portrait card.
+fn local_horizon(c: &mut Canvas, t: f32, city: bool) {
+    let (w, h) = (c.width, c.height);
+    let horizon = h * 3 / 5;
+    for y in 0..horizon {
+        let ink = super::landscape::mix(0x24365b, 0xf9c184, (y * 16 / horizon).min(16), 16);
+        c.span(0, y, w, ink);
+    }
+    c.disc(w * 3 / 4, horizon - 29, 21, 0xffdf9c);
+    if city {
+        for layer in 0..2 {
+            let step = 12 + layer * 7;
+            let base = horizon + layer * 13;
+            let mut x = -15;
+            while x < w {
+                let seed = (x + 90) * 13 + layer * 91;
+                let ht = 18 + seed.rem_euclid(41);
+                let ink = if layer == 0 { 0x536477 } else { 0x293952 };
+                let top = base - ht;
+                for y in top..base {
+                    c.span(x, y, step - 2, ink);
+                }
+                // Rooftops step from low masonry to narrow utility towers.
+                let roof = seed.rem_euclid(5);
+                if roof < 3 {
+                    for y in 1..=3 + roof {
+                        c.span(x + 2, top - y, step - 6, ink);
+                    }
+                }
+                if roof == 3 {
+                    c.span(x + step / 3, top - 4, step / 3, ink);
+                    c.line(x + step / 2, top - 12, x + step / 2, top, ink);
+                }
+                c.line(x + step - 3, top, x + step - 3, base - 2, 0x213147);
+                for y in (base - ht + 5..base - 2).step_by(8) {
+                    for col in (x + 3..x + step - 3).step_by(5) {
+                        if (col + y + seed).rem_euclid(4) != 0 {
+                            c.span(col, y, 2, 0xe4ab64);
+                        }
+                    }
+                }
+                x += step;
+            }
+            for y in base..h {
+                c.span(0, y, w, 0x28384c);
+            }
+        }
+        // The foreground is the river, not a second flat building band.
+        // Long warm reflections separate the city layers in the dawn.
+        for y in horizon + 14..h {
+            let d = y - horizon - 14;
+            c.span(
+                0,
+                y,
+                w,
+                super::landscape::mix(0x394967, 0x17283e, d * 12 / (h - horizon - 14).max(1), 12),
+            );
+            for i in 0..9 {
+                let x = (i * 37 + d * 17 + ((t * 9.) as i32)).rem_euclid(w);
+                let len = 2 + (i * 7 + d * 3).rem_euclid(13);
+                if (d + i * 4).rem_euclid(3) == 0 {
+                    c.span(x, y, len, if i % 4 == 0 { 0x815f59 } else { 0x4c6277 });
+                }
+            }
+        }
+    } else {
+        for y in horizon..h {
+            c.span(0, y, w, 0x75864f);
+        }
+        for x in 0..w {
+            let u = x as f32;
+            let ridge = horizon + ((u * 0.041).sin() * 5. + (u * 0.079 + 0.9).sin() * 3.) as i32;
+            c.line(x, ridge, x, h, 0x75864f);
+            if x % 17 == 5 {
+                super::landscape::pine(c, x, ridge + 2, 7 + (x * 3).rem_euclid(5), 0x455e49);
+            }
+        }
+        // A small farm and grain tower at the distant ridge. These are
+        // silhouettes, not oversized generic architecture in the foreground.
+        let fx = w / 4;
+        let fy = horizon + 2;
+        for y in fy - 13..fy {
+            c.span(fx, y, 18, 0x5c6150);
+        }
+        for i in 0..6 {
+            c.span(fx - 3 + i * 2, fy - 14 - i, 24 - i * 4, 0x394e45);
+        }
+        c.span(fx + 8, fy - 9, 5, 0xc4ae75);
+        for y in fy - 21..fy {
+            c.span(fx + 22, y, 7, 0x64705a);
+        }
+        c.disc(fx + 25, fy - 21, 3, 0x40534a);
+        for y in horizon + 7..h {
+            let depth = (y - horizon) as f32 / (h - horizon) as f32;
+            let band = (depth * 13. + (depth * 3.).sin()).floor() as i32;
+            let shade = if band % 2 == 0 { 0xb29b53 } else { 0x718844 };
+            for x in 0..w {
+                let row = (x - c.width / 2) as f32 / (8. + depth * 70.);
+                let furrow = (row + (t * 0.17)).fract().abs();
+                let ink = if furrow < 0.20 {
+                    0x485c3f
+                } else if (x * 31 + y * 19).rem_euclid(23) < 2 {
+                    0xe5c879
+                } else if (x * 7 + y * 13).rem_euclid(11) == 0 {
+                    0x8b844e
+                } else {
+                    shade
+                };
+                c.dot(x, y, ink);
+            }
         }
     }
 }

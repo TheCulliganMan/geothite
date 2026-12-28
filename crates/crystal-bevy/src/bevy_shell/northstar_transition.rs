@@ -38,49 +38,25 @@ pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {
             .is_some_and(|origin| origin.source.map_name.starts_with("Mn"))
 }
 
-/// Only trainer encounters draw from this rotation. Keep the choice through
-/// resizes, preparation holds and repeated presentation of the same battle.
+/// Cache portrait art once per battle through the 3D preparation hold.
 #[derive(Default)]
 pub(super) struct TrainerIntros {
-    last: Option<(u64, Intro)>,
-    remaining: Vec<Intro>,
     loobit: Option<image::RgbaImage>,
     matchup: Option<(u64, Option<gym_vs::Matchup>)>,
-}
-
-impl TrainerIntros {
-    fn choose(&mut self, origin: &BattlePresentationOrigin) -> Intro {
-        if let Some((generation, intro)) = self.last
-            && generation == origin.generation
-        {
-            return intro;
-        }
-        if self.remaining.is_empty() {
-            self.remaining.extend(Intro::ALL);
-        }
-        // The encounter frame is frozen with the origin. It varies the order
-        // without consuming game randomness or depending on render speed.
-        let mut index = (origin.source.frame % self.remaining.len() as u64) as usize;
-        if self
-            .last
-            .is_some_and(|(_, last)| last == self.remaining[index])
-        {
-            // The previous choice is available again only after a refill.
-            index = (index + 1) % self.remaining.len();
-        }
-        let intro = self.remaining.swap_remove(index);
-        self.last = Some((origin.generation, intro));
-        intro
-    }
 }
 
 fn style(
     origin: &BattlePresentationOrigin,
     transition: VisibleBattleTransition,
-    intros: &mut TrainerIntros,
+    entry: Option<gym_vs::Card>,
 ) -> Style {
     if transition.trainer_battle {
-        Style::Duel(intros.choose(origin))
+        let theme = match entry {
+            Some(gym_vs::Card::Relay(_)) => Intro::TeamIce,
+            Some(gym_vs::Card::Local(intro)) => intro,
+            _ => Intro::location(&origin.source.map_name, transition.cave_environment),
+        };
+        Style::Duel(theme)
     } else if origin.kind == BattleOriginKind::StaticWild {
         Style::Eclipse
     } else if matches!(
@@ -108,6 +84,45 @@ fn style(
     }
 }
 
+/// Only ordinary Minnesota wild encounters get the playful compact opener.
+/// Static legendary encounters and all classic/nonregional timings stay
+/// untouched. The controller and renderer both use this exact clock.
+pub(super) fn native_wild_duration(
+    origin: &BattlePresentationOrigin,
+    transition: &VisibleBattleTransition,
+) -> Option<u16> {
+    (!transition.trainer_battle
+        && origin.kind == BattleOriginKind::Wild
+        && origin.source.map_name.starts_with("Mn")
+        && origin.battle_type != "BATTLETYPE_TUTORIAL")
+        .then_some(56)
+}
+
+pub(super) fn duration(shell: &BevyRuntimeShell, transition: &VisibleBattleTransition) -> u16 {
+    shell
+        .battle_origin
+        .active
+        .as_deref()
+        .and_then(|origin| native_wild_duration(origin, transition))
+        .unwrap_or_else(|| visible_battle_transition_total_frames(transition))
+}
+
+pub(super) fn preparation_hold_frame(
+    shell: &BevyRuntimeShell,
+    transition: &VisibleBattleTransition,
+) -> u16 {
+    if let Some(short) = shell
+        .battle_origin
+        .active
+        .as_deref()
+        .and_then(|origin| native_wild_duration(origin, transition))
+    {
+        return short.saturating_sub(2);
+    }
+    let prefix = if transition.trainer_battle { 4 } else { 3 };
+    prefix + 74
+}
+
 const REVEAL_FRAMES: u8 = 20;
 
 fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
@@ -116,7 +131,17 @@ fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
     let crate::RuntimeBattleKind::Trainer { trainer_id, .. } = &battle.kind else {
         return None;
     };
-    gym_vs::Card::for_battle(trainer_id, &origin.source.map_name)
+    if !origin.source.map_name.starts_with("Mn") {
+        return None;
+    }
+    gym_vs::Card::for_battle(trainer_id, &origin.source.map_name).or_else(|| {
+        Some(gym_vs::Card::Local(Intro::location(
+            &origin.source.map_name,
+            shell
+                .visible_battle_transition
+                .is_some_and(|t| t.cave_environment),
+        )))
+    })
 }
 
 /// End the short matchup at its authored beat, or early on a fresh A/B
@@ -126,12 +151,12 @@ pub(super) fn gym_cut_requested(
     confirm: bool,
     cel: Option<&Cel>,
 ) -> bool {
-    // Keep the original skip window. Only an animated matchup needs extra ticks.
-    let offset = if !confirm && cel.is_some_and(|c| c.card.is_some() && !c.still) {
-        gym_vs::PRELUDE
-    } else {
-        0
+    // A missing portrait retains the existing fallback wipe and duration.
+    // Confirmation may skip the settled portrait, never its establishing shot.
+    let Some(cel) = cel.filter(|c| c.card.is_some()) else {
+        return false;
     };
+    let offset = if !cel.still { gym_vs::PRELUDE } else { 0 };
     shell.visible_battle_transition.is_some_and(|transition| {
         transition.trainer_battle && gym_cut_due(transition.frame.saturating_sub(offset), confirm)
     }) && entry_card(shell).is_some()
@@ -153,7 +178,12 @@ fn load_matchup(
 ) -> Option<gym_vs::Matchup> {
     let snapshot = shell.battle_message_scene.as_deref()?;
     let battle = snapshot.battle.as_ref()?;
-    let crate::RuntimeBattleKind::Trainer { trainer_class, .. } = &battle.kind else {
+    let crate::RuntimeBattleKind::Trainer {
+        trainer_class,
+        trainer_name,
+        ..
+    } = &battle.kind
+    else {
         return None;
     };
     let root = &shell.asset_root;
@@ -191,7 +221,22 @@ fn load_matchup(
         })
     };
     let name: String = snapshot.trainer.player_name.chars().take(7).collect();
+    let challenger = trainer_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ')
+        .collect::<String>()
+        .to_ascii_uppercase();
+    let challenger = challenger
+        .trim()
+        .chars()
+        .rev()
+        .take(11)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
     Some(gym_vs::Matchup {
+        challenger,
         name: if name.trim().is_empty() {
             "PLAYER".into()
         } else {
@@ -275,7 +320,7 @@ fn next_cel(
         }
         let still = reduced
             || previous.map_or_else(northstar_opening::prefers_reduced_motion, |cel| cel.still);
-        let duration = visible_battle_transition_total_frames(&transition) - 1;
+        let duration = duration(shell, &transition) - 1;
         // A still reaches full opacity a third of the way in. Reuse that image
         // through the rest of the entrance, including any preparation hold.
         let frame = if still {
@@ -292,11 +337,7 @@ fn next_cel(
         });
         return Some(Cel {
             generation: origin.generation,
-            style: if card.is_some() || matches!(entry, Some(gym_vs::Card::Relay(_))) {
-                Style::Geode
-            } else {
-                style(origin, transition, intros)
-            },
+            style: style(origin, transition, entry),
             card,
             size,
             frame: if card.is_some() {
@@ -422,7 +463,7 @@ mod tests {
     use super::super::BattleOriginVisualStep;
     use super::{
         BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode,
-        Style, TrainerIntros, VisibleBattleTransition, style,
+        Style, VisibleBattleTransition, style,
     };
 
     #[test]
@@ -462,61 +503,87 @@ mod tests {
     }
 
     #[test]
-    fn trainer_intros_hold_for_one_battle_and_vary_across_rematches() {
-        let mut intros = TrainerIntros::default();
+    fn trainer_openers_are_local_and_team_ice_never_uses_the_bridge() {
         let mut origin = encounter();
+        let transition = VisibleBattleTransition {
+            frame: 0,
+            stronger_enemy: false,
+            cave_environment: false,
+            trainer_battle: true,
+        };
         origin.kind = BattleOriginKind::Trainer;
-        let mut previous = None;
-        for frame in 0..4 {
-            origin.source.frame = frame;
-            let mut seen = Vec::new();
-            for _ in Intro::ALL {
-                let intro = intros.choose(&origin);
-                assert_eq!(intros.choose(&origin), intro, "same encounter");
-                assert_ne!(Some(intro), previous, "repeat across rotations");
-                assert!(!seen.contains(&intro), "repeat within a rotation");
-                seen.push(intro);
-                previous = Some(intro);
-                origin.generation += 1;
+        for (map, intro) in [
+            ("MnR16C00R00", Intro::Prairie),
+            ("MnR01C00R00", Intro::Woodland),
+            ("MnLeechLake", Intro::Moonrise),
+            ("MnDuluth", Intro::LiftBridge),
+            ("MnR03Cave1F", Intro::Cave),
+            ("MnMinneapolis", Intro::City),
+        ] {
+            origin.source.map_name = map.into();
+            for frame in 0..12 {
+                origin.source.frame = frame;
+                assert_eq!(style(&origin, transition, None), Style::Duel(intro));
+                assert_eq!(
+                    style(&origin, transition, Some(super::gym_vs::Card::Relay(0))),
+                    Style::Duel(Intro::TeamIce)
+                );
             }
         }
     }
 
     #[test]
+    fn only_ordinary_minnesota_wild_gets_a_shorter_entry_clock() {
+        let mut origin = encounter();
+        let mut t = VisibleBattleTransition {
+            frame: 0,
+            stronger_enemy: false,
+            cave_environment: false,
+            trainer_battle: false,
+        };
+        assert_eq!(super::native_wild_duration(&origin, &t), Some(56));
+        t.cave_environment = true;
+        assert_eq!(super::native_wild_duration(&origin, &t), Some(56));
+        origin.battle_type = "BATTLETYPE_TUTORIAL".into();
+        assert_eq!(super::native_wild_duration(&origin, &t), None);
+        origin.battle_type = "BATTLETYPE_NORMAL".into();
+        origin.kind = BattleOriginKind::StaticWild;
+        assert_eq!(super::native_wild_duration(&origin, &t), None);
+        origin.kind = BattleOriginKind::Wild;
+        origin.source.map_name = "Route1".into();
+        assert_eq!(super::native_wild_duration(&origin, &t), None);
+        origin.source.map_name = "MnR01C00R00".into();
+        t.trainer_battle = true;
+        assert_eq!(super::native_wild_duration(&origin, &t), None);
+    }
+
+    #[test]
     fn encounter_context_selects_the_illustration() {
         let mut origin = encounter();
-        let mut intros = TrainerIntros::default();
         let mut transition = VisibleBattleTransition {
             frame: 0,
             stronger_enemy: false,
             cave_environment: false,
             trainer_battle: false,
         };
-        assert_eq!(style(&origin, transition, &mut intros), Style::Aurora);
+        assert_eq!(style(&origin, transition, None), Style::Aurora);
         transition.stronger_enemy = true;
-        assert_eq!(style(&origin, transition, &mut intros), Style::Eclipse);
+        assert_eq!(style(&origin, transition, None), Style::Eclipse);
         transition.cave_environment = true;
-        assert_eq!(style(&origin, transition, &mut intros), Style::Geode);
+        assert_eq!(style(&origin, transition, None), Style::Geode);
         origin.source.mode = MovementMode::Surf;
-        assert_eq!(style(&origin, transition, &mut intros), Style::Beacon);
+        assert_eq!(style(&origin, transition, None), Style::Beacon);
         origin.source.mode = MovementMode::Normal;
         origin.contact = Some(BattleOriginContact::FishingWaterTarget {
             map_id: origin.source.map_name.clone(),
             tile: origin.source.tile.moved(origin.source.facing),
         });
-        assert_eq!(style(&origin, transition, &mut intros), Style::Beacon);
+        assert_eq!(style(&origin, transition, None), Style::Beacon);
         origin.contact = None;
         origin.kind = BattleOriginKind::StaticWild;
-        assert_eq!(style(&origin, transition, &mut intros), Style::Eclipse);
-        assert!(
-            intros.last.is_none(),
-            "wild battles leave the rotation alone"
-        );
+        assert_eq!(style(&origin, transition, None), Style::Eclipse);
         origin.kind = BattleOriginKind::Trainer;
         transition.trainer_battle = true;
-        assert!(matches!(
-            style(&origin, transition, &mut intros),
-            Style::Duel(_)
-        ));
+        assert!(matches!(style(&origin, transition, None), Style::Duel(_)));
     }
 }

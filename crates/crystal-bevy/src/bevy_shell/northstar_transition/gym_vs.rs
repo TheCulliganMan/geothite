@@ -9,6 +9,7 @@ mod veil;
 mod vignette;
 
 use super::art::Canvas;
+use super::duel::Intro;
 use super::landscape;
 use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 
@@ -16,6 +17,7 @@ use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 pub(super) enum Card {
     Gym(u8),
     Relay(usize),
+    Local(Intro),
     Josie,
     Fern,
     Flint,
@@ -133,7 +135,16 @@ impl Card {
             "MN_ICE_CARGO_GUARD"
             | "MN_ICE_RELAY_GUARD"
             | "MN_ICE_ARC_INTAKE_WEST"
-            | "MN_ICE_ARC_INTAKE_RECORDS" => Some(Self::Relay(0)),
+            | "MN_ICE_ARC_INTAKE_RECORDS"
+            | "MN_RADIO_PAX"
+            | "MN_RADIO_ROOK"
+            | "MN_RADIO_MOSS"
+            | "MN_RADIO_DAX"
+            | "MN_RADIO_TOVA"
+            | "MN_RADIO_BELL"
+            | "MN_ICE_DAX"
+            | "MN_ICE_TOVA"
+            | "MN_ICE_BELL" => Some(Self::Relay(0)),
             id if id.starts_with("MN_ICE_HQ_") => Some(Self::Relay(0)),
             _ => DESIGNS
                 .iter()
@@ -161,6 +172,15 @@ impl Card {
                 0x28536c,
                 0x9ce7ed,
             ),
+            Self::Local(theme) => match theme {
+                Intro::Cave => ("TRAINER", "CAVERN", 0x302245, 0x63478c, 0xe8bfff),
+                Intro::Prairie => ("TRAINER", "PRAIRIE", 0x463b29, 0x897441, 0xf5de92),
+                Intro::Moonrise => ("TRAINER", "LAKELAND", 0x24384b, 0x386c87, 0xace8ef),
+                Intro::LiftBridge => ("TRAINER", "DULUTH", 0x253b55, 0x537c93, 0xffc58e),
+                Intro::Faceoff => ("TRAINER", "ARENA", 0x253b55, 0x456b99, 0xd1f1ff),
+                Intro::City => ("TRAINER", "CITY", 0x27344a, 0x566789, 0xffc58e),
+                _ => ("TRAINER", "NORTHSTAR", 0x243e3d, 0x456d57, 0xbce5a1),
+            },
             Self::Josie => ("JOSIE", "TRAIL FRIEND", 0x432744, 0xaa4257, 0xffcd78),
             Self::Fern => ("FERN", "ELITE FOUR", 0x143c3b, 0x278365, 0xc1fa73),
             Self::Flint => ("FLINT", "ELITE FOUR", 0x462239, 0xb45436, 0xffc364),
@@ -182,6 +202,9 @@ impl Card {
         match self {
             Self::Gym(slot) => vignette::draw(canvas, slot, frame),
             Self::Relay(_) => relay::draw(canvas, frame),
+            Self::Local(intro) => {
+                intro.draw(canvas, f32::from(frame) / f32::from(PRELUDE - 1), None)
+            }
             Self::Josie => josie::draw(canvas, frame, partner),
             Self::Fern => fern::draw(canvas, frame, partner),
             Self::Flint => flint::draw(canvas, frame),
@@ -189,6 +212,10 @@ impl Card {
             Self::Halden => halden::draw(canvas, frame),
         }
     }
+}
+
+pub(super) fn relay_opening(canvas: &mut Canvas, frame: u16) {
+    relay::draw(canvas, frame);
 }
 
 pub(super) struct Portrait {
@@ -199,6 +226,7 @@ pub(super) struct Portrait {
 
 pub(super) struct Matchup {
     pub(super) name: String,
+    pub(super) challenger: String,
     pub(super) player: Portrait,
     pub(super) leader: Portrait,
     pub(super) partner: Option<Portrait>,
@@ -321,6 +349,8 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
                 relay::meter(canvas, x, top + 14, 4);
             } else if card == Card::Josie {
                 josie::camera(canvas, x, top + 10);
+            } else if matches!(card, Card::Local(_)) {
+                canvas.glint(x, top + 10, 2, d.light);
             } else {
                 let rank = match card {
                     Card::Fern => 1,
@@ -361,7 +391,13 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
     canvas.span(center - half, bottom - 18, 2 * half, d.light);
     canvas.span(center - half, bottom, 2 * half, d.light);
     label(canvas, center - offset, bottom - 12, &art.name, 1, CREAM);
-    let scale = if d.name.len() as i32 * 12 <= half - 4 {
+    let challenger =
+        if matches!(card, Card::Local(_) | Card::Relay(0)) && !art.challenger.is_empty() {
+            art.challenger.as_str()
+        } else {
+            d.name
+        };
+    let scale = if challenger.len() as i32 * 12 <= half - 4 {
         2
     } else {
         1
@@ -370,7 +406,7 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
         canvas,
         center + half / 2,
         bottom - 9 - 3 * scale,
-        d.name,
+        challenger,
         scale,
         CREAM,
     );
@@ -520,6 +556,7 @@ mod tests {
         };
         let matchup = Matchup {
             name: "PLAYER".into(),
+            challenger: "TRAINER".into(),
             player: portrait(),
             leader: portrait(),
             partner: None,
@@ -547,6 +584,60 @@ mod tests {
                 assert!(settled.chunks_exact(4).all(|p| p[3] == 255));
             }
         }
+    }
+
+    #[test]
+    fn team_ice_receives_its_own_opening_and_local_trainer_cards_show_actual_labels() {
+        for id in [
+            "MN_ICE_HQ_OPERATIONS_GUARD",
+            "MN_RADIO_DAX",
+            "MN_RADIO_TOVA",
+            "MN_RADIO_BELL",
+            "MN_RADIO_PAX",
+            "MN_RADIO_ROOK",
+            "MN_RADIO_MOSS",
+            "MN_ICE_ARC_INTAKE_WEST",
+        ] {
+            assert_eq!(
+                Card::for_battle(id, "MnDuluth"),
+                Some(Card::Relay(0)),
+                "{id}"
+            );
+        }
+        for id in [
+            "MN_ICE_FISHER_1",
+            "MN_ICE_BOARDER_NILS",
+            "MN_ICE_SKIER_ELSA",
+            "MN_R16_T01",
+        ] {
+            assert_eq!(Card::for_battle(id, "MnDuluth"), None, "{id}");
+        }
+        let portrait = || Portrait {
+            width: 1,
+            height: 1,
+            rgba: vec![0; 4],
+        };
+        let mut matchup = Matchup {
+            name: "PLAYER".into(),
+            challenger: "LYLE".into(),
+            player: portrait(),
+            leader: portrait(),
+            partner: None,
+        };
+        let card = Card::Local(super::Intro::Prairie);
+        let opening = art::paint_card(160, 144, card, &matchup, 18, false);
+        let settled = art::paint_card(160, 144, card, &matchup, super::PRELUDE + SETTLED, false);
+        assert_ne!(opening, settled);
+        assert_ne!(
+            opening,
+            art::paint_card(160, 144, Card::Relay(0), &matchup, 18, false)
+        );
+        assert_eq!(settled, art::paint_card(160, 144, card, &matchup, 0, true));
+        matchup.challenger = "NORA".into();
+        assert_ne!(
+            settled,
+            art::paint_card(160, 144, card, &matchup, super::PRELUDE + SETTLED, false)
+        );
     }
 
     #[test]
@@ -580,6 +671,9 @@ mod tests {
             ("MN_ICE_CARGO_GUARD", "MnIceCargoBasement"),
             ("MN_ICE_ENFORCER", "MnIceRelayFloor"),
             ("MN_REED_RELAY", "MnIceRelayFloor"),
+            ("MN_RADIO_DAX", "MnIceRelayFloor"),
+            ("MN_RADIO_TOVA", "MnIceRelayFloor"),
+            ("MN_RADIO_BELL", "MnIceRelayFloor"),
             ("MN_GYM_8", "MnDuluthGym"),
         ] {
             let trainer = &runtime.data().trainers.trainers[id];
@@ -593,6 +687,7 @@ mod tests {
             );
             let matchup = Matchup {
                 name: "CHRIS".into(),
+                challenger: trainer.name.clone(),
                 player: portrait("battle-player:chris_back")?,
                 leader: portrait(&format!("battle-trainer:{asset}"))?,
                 partner: None,

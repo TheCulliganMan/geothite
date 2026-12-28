@@ -937,8 +937,7 @@ fn apply_keyboard_input(
                     && runtime_shell
                         .visible_battle_transition
                         .is_some_and(|transition| {
-                            let prefix = if transition.trainer_battle { 4 } else { 3 };
-                            transition.frame >= prefix + 74
+                            transition.frame >= northstar_transition::preparation_hold_frame(&runtime_shell,&transition)
                         })
                 {
                     // Keep the neutral field after the flashes until the 3D
