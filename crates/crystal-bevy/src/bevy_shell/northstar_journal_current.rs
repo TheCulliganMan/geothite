@@ -1077,7 +1077,7 @@ fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
             "YOU FOUND THE BOAT!",
             "FREE AN ITEM SLOT FOR",
             "YOUR ETHER. RETURN TO",
-            "ST. PAUL CAPITOL LIBRARY.",
+            "ST PAUL CAPITOL LIBRARY.",
         ]
     } else if flags.contains("EVENT_MN_COOP_RUBBING") {
         [
