@@ -2525,6 +2525,48 @@ fn regional_trails_native_surface_has_geographic_grain_in_four_climates() -> Res
     Ok(())
 }
 
+/// Native compact trails copied to private thaw bank addresses are still
+/// eligible only as exact FLOOR cells (never cliffs, grass or deck art).
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_private_trail_aliases_native_grain_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    for (name,glyph) in [("MnR10C00R00",0xec),("MnR14C00R00",0xf0),("MnR20C01R00",0xec)] {
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("private trail raw layout")?;
+        let mut fields=Vec::new();
+        for (i,&b) in m.blocks.iter().enumerate() {
+            let Some(g)=layout.get(usize::from(b)*16..(usize::from(b)+1)*16) else {continue};
+            let (left,top)=(i%w*32,i/w*32);
+            for q in 0..4 {
+                let a=q/2*8+q%2*2;
+                if roles[&format!("{b:02x}")][q]!="FLOOR" || ![a,a+1,a+4,a+5].into_iter().all(|j|g[j]==glyph){continue;}
+                fields.push(((left+q%2*16)as u32,(top+q/2*16)as u32));
+            }
+        }
+        ensure!(fields.len()>=8,"private path donor alias absent on {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);
+            let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let(mut total,mut hits,mut feature,mut drawn)=(0usize,0usize,0usize,0usize);
+            for &(left,top) in &fields {for y in top+4..top+12{for x in left+4..left+12{
+                let (ink,colors)=minnesota_field_ink::regional_trail_proof_ink(name,x as i32,y as i32,clock).context("private path proof")?;
+                let yes=colors.iter().any(|c|c.as_slice()==&pixels.get_pixel(x,y).0[..3]);
+                total+=1;hits+=usize::from(yes);if ink!=0{feature+=1;drawn+=usize::from(yes);}
+            }}}
+            eprintln!("{name} {period}: private trail exact inks {hits}/{total}; features {drawn}/{feature}");
+            if frozen {ensure!(hits<total/3,"clear private trail leaked into snow");}
+            else {ensure!(hits>total*3/4 && feature>total/100 && drawn>feature/2,"native private trail lost authored grain");}
+            if let Some(dir)=env::var_os("NORTHSTAR_PRIVATE_TRAIL_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Broad authentic stock lawn: geographically distinct connected pigment
 /// drawings on real Guide maps, not a blanket recolor or encounter change.
 #[test]
