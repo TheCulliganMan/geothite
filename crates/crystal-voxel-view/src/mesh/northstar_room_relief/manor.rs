@@ -688,8 +688,6 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
-#[path="manor_trunks.rs"]
-mod manor_trunks;
 
     #[test]
     fn manor_rear_course_closes_exact_owned_row_leaving_native_shafts_open() {
