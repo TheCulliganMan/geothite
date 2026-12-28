@@ -356,6 +356,27 @@ fn walk(c: &mut VisibleShellController, r: &CrystalRuntime, to: Point) {
     }
     for _ in 0..128 {
         let from = at(c);
+        // Gate 5 now has a mandatory OATLET arrival offer, including when
+        // approaching the plaza from inside the fair. The native scene owns
+        // joypad input until its choice is answered, even on a walkable tile.
+        // Service-only errands decline it through the actual controller; do
+        // not seed the welcome flag, move the player, or skip other dialogue.
+        if m.id == FAIR
+            && matches!(from, (92, 68) | (93, 68) | (91, 69))
+            && c.snapshot()
+                .expect("fair arrival snapshot")
+                .ui
+                .text
+                .as_ref()
+                .is_some_and(|text| text.label == "MnN2OptionalFairOfferText")
+        {
+            super::super::northstar_ice_lair::choice(c, false);
+            finish(c);
+            assert!(event(c, "EVENT_MN_N2_FAIR_WELCOME"));
+            assert!(!event(c, "EVENT_MN_N2_FAIR_CHASE"));
+            assert!(!event(c, "EVENT_MN_N2_FAIR_REUNION"));
+            assert_eq!(at(c), from, "declining the offer keeps the plaza tile");
+        }
         if from == to {
             return;
         }
@@ -688,6 +709,9 @@ fn state_fair_controller_counters_food_stamps_rooms_battle_and_continue() {
         let plaza = (92 + lane, 69);
         let gate = (28 + lane, 2);
         walk(&mut c, &r, plaza);
+        assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
+        assert!(!event(&c, "EVENT_MN_N2_FAIR_CHASE"));
+        assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
         for _ in 0..4 {
             press(&mut c, GameButton::Down);
             if c.snapshot().expect("exit gate").overworld.map_name != FAIR {
