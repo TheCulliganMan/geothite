@@ -2389,6 +2389,11 @@ mod tests {
             let page = field_notes(&flags, &badges, &pack);
             native(&page);
             assert_eq!(page.heading, heading, "{receipt}");
+            if receipt == "ARC_LINK_SENT" {
+                assert!(page.body.join(" ").contains(
+                    "STAIRS BEHIND PADDLE RACK TO B1 FREIGHT LANDING. BATTLE GRIT JUST AHEAD."
+                ));
+            }
         }
     }
 

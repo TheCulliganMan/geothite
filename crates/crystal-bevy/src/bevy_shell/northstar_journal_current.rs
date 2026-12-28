@@ -820,9 +820,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
         "THE HATCH",
         [
             "THE BOAT CAN'T LAND.",
-            "TAKE THE STAIRS BEHIND",
-            "THE PADDLE RACK TO",
-            "THE FREIGHT LIFT.",
+            "STAIRS BEHIND PADDLE RACK",
+            "TO B1 FREIGHT LANDING.",
+            "BATTLE GRIT JUST AHEAD.",
         ],
     )
 }
