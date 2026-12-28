@@ -153,6 +153,18 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 ],
             ),
             (
+                "MnNICEPowerLockedText",
+                &[
+                    "ELLIS: They wired the latch to a switch downstairs!",
+                    "Take the northwest loading stair to CARGO. Cut its breaker if it is still on.",
+                    "Then go up to OPERATIONS. Use its southeast stairs to RELAY. Beat REED and switch off CELL LOCK.",
+                ],
+            ),
+            (
+                "MnMPCellLockedText",
+                &["ELLIS: The power is off. VOSS is still guarding the cell. Beat him, then try this latch again!"],
+            ),
+            (
                 "MnFlowEllisAtDeskText",
                 &[
                     "ELLIS: That broken ring on my desk is from the bad pump. ICE sent a matching one to ST. PAUL.",

@@ -133,7 +133,20 @@ fn overhaul_holding_fence_requires_shutdown_and_battle_then_opens_on_acknowledgm
         assert!(!event(&c, RESCUED) && !event(&c, NOTE));
         press(&mut c, GameButton::Right);
         at(&mut c, ROOM, (11, 6));
-        finish(&mut c);
+        let expected: &[&str] = if label == "MnNICEPowerLockedText" {
+            assert!(r.data().maps[ROOM].events.warps.iter().any(|w|
+                (w.x,w.y)==(5,2) && w.target_map_constant=="MN_ICE_CARGO_BASEMENT"));
+            assert!(r.data().maps["MnIceCargoBasement"].events.warps.iter().any(|w|
+                (w.x,w.y)==(23,4) && w.target_map_constant=="MN_ICE_OPERATIONS"));
+            assert!(r.data().maps["MnIceOperations"].events.warps.iter().any(|w|
+                (w.x,w.y)==(27,18) && w.target_map_constant=="MN_ICE_RELAY_FLOOR"));
+            &["northwest loading stair", "CARGO", "breaker", "OPERATIONS", "southeast stairs", "RELAY", "REED", "CELL LOCK"]
+        } else {
+            &["power is off", "VOSS", "Beat him", "latch again"]
+        };
+        super::super::winona::cinematic_read(&mut c,label,expected);
+        assert_eq!(gate(&c),0x38);
+        assert!(!event(&c,RESCUED) && !event(&c,NOTE));
         press(&mut c, GameButton::Right);
         at(&mut c, ROOM, (11, 6));
     }
