@@ -60,6 +60,9 @@ function Invoke-Capture([string]$Name,[string]$Exe,[string[]]$Arguments) {
 }
 function Require-Pair([string[]]$Images,[string]$ExpectedIdentity,[switch]$WitnessedBattle) {
     foreach ($image in $Images) { Require-Png $image }
+    if ($Images.Count -ne 2 -or (Hash $Images[0]) -eq (Hash $Images[1])) {
+        throw 'Paired captures are identical or incomplete (entry curtain or inactive renderer).'
+    }
     $pair = @($Images | ForEach-Object { [IO.Path]::ChangeExtension($_,'paired-state.txt') } | Where-Object { Test-Path -LiteralPath $_ })
     if ($pair.Count -ne 1) { throw 'Expected one native paired-state receipt.' }
     $proof=Get-Content -LiteralPath $pair[0] -Raw
@@ -104,6 +107,8 @@ function Kettle-Case([string]$Name,[switch]$Action) {
         $rows=@(Import-Csv -LiteralPath $timing); $frames=@(Get-ChildItem -LiteralPath $dir -Filter 'frame-*.png' -File)
         if ($rows.Count -lt 60 -or $frames.Count -lt 30) {throw "Insufficient real recording: $($rows.Count) updates, $($frames.Count) frames."}
         foreach($frame in $frames){Require-Png $frame.FullName}
+        $uniqueFrames = @($frames | ForEach-Object {Hash $_.FullName} | Sort-Object -Unique)
+        if ($uniqueFrames.Count -lt 8) {throw 'Native motion recording has too few distinct actual frames.'}
         if (@($rows | Where-Object {$_.map -ne 'MnDevilsKettle' -or $_.player_species -ne 'KETTLURK' -or $_.enemy_species -ne 'KETTLURK' -or $_.view_mode -ne 'modeled_3d'}).Count) {throw 'Kettlurk view/species/map changed during recording.'}
         # The mirror matchup has the same species on both sides; the 17f native CSV
         # records Player, not the battle textbox's apparent wild nickname. Either actual
