@@ -50,7 +50,13 @@ function Invoke-Capture([string]$Name,[string]$Exe,[string[]]$Arguments) {
     & $Exe @Arguments *> $log
     if ($LASTEXITCODE -ne 0) { throw "$Name exited $LASTEXITCODE; see $log" }
     Require-File $log
-    Get-Content -LiteralPath $log -Raw
+    $output = Get-Content -LiteralPath $log -Raw
+    # Visible PNG and paired-state success do not prove the GPU compiled
+    # materials. Bevy can render partial fallback surfaces after a shader error.
+    if ($output -match '(?im)failed to process shader error|shader validation error|pipeline_cache:\s+failed to process shader|wgpu.*(?:validation|pipeline).*error') {
+        throw "$Name has a native GPU shader/pipeline failure; inspect $log"
+    }
+    $output
 }
 function Require-Pair([string[]]$Images,[string]$ExpectedIdentity,[switch]$WitnessedBattle) {
     foreach ($image in $Images) { Require-Png $image }
