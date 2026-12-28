@@ -329,10 +329,13 @@ pub(super) fn append(
                     GroveFamily::JohtoPine
                 };
                 let recipe = new_bark::GroveRecipe {
-                    family: family.regional_ground(map, coordinates, mesh.snow_ground),
+                    family: if map=="MnR02C00R00" {
+                        let clear=crate::foliage::Tree::orchard([coordinates[0],coordinates[1]+depth as i32-2]);
+                        GroveFamily::Minnesota{tree:if winter{clear.winter_form()}else{clear},kanto:false}
+                    } else {family.regional_ground(map, coordinates, mesh.snow_ground)},
                     bounds: [wx, wx + 2. * u, south - 2. * v, south],
                     base_height: 0.,
-                    tile_height: v,
+                    tile_height: v*if map=="MnR02C00R00"{0.79}else{1.},
                     coordinates,
                     neighbors: [false; 4],
                     understory_bounds: None,

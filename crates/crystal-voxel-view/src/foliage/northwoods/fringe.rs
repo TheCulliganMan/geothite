@@ -111,8 +111,8 @@ impl Canopy {
         tree: Tree,
     ) -> CrownDetail {
         match tree {
-            Tree::AtlasSpruce | Tree::AtlasCedar => {
-                self.whorls(mesh, first, tree == Tree::AtlasCedar)
+            Tree::AtlasSpruce | Tree::AtlasCedar | Tree::SnowAtlasCedar => {
+                self.whorls(mesh, first, matches!(tree,Tree::AtlasCedar|Tree::SnowAtlasCedar))
             }
             _ => {
                 // Leaves sculpt the existing broadleaf crown in place and

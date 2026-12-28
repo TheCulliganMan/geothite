@@ -6,6 +6,7 @@ pub use cabin::{Cabin, Furniture};
 mod family;
 pub mod frontier;
 pub mod harbor_props;
+pub mod tree_seasons;
 pub mod winter_scenery;
 pub mod weather;
 

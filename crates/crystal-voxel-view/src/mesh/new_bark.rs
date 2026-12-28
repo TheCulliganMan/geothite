@@ -1549,11 +1549,8 @@ fn device_works_pine_screen(
     } else {
         return None;
     };
-    let tree = if snow { Tree::SnowSpruce } else if x.rem_euclid(4) == 0 {
-        Tree::AtlasSpruce
-    } else {
-        Tree::AtlasCedar
-    };
+    let clear = if x.rem_euclid(4)==0 {Tree::AtlasSpruce} else {Tree::AtlasCedar};
+    let tree=if snow {clear.winter_form()} else {clear};
     Some((GroveFamily::Minnesota { tree, kanto: false }, scale))
 }
 pub(super) fn claim_grove(
@@ -1632,7 +1629,19 @@ pub(super) fn claim_grove(
     );
     let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
     let screening = device_works_pine_screen(map, coordinates, source, placement.height,snowy)
-        .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy));
+        .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
+        .or_else(|| {
+            // The exact private 2x4 Route 2 crown has already passed the
+            // native complete tree + local terrain guard above. Tractor
+            // and sales-house source glyphs never receive this donor.
+            (map=="MnR02C00R00" && placement.width==2 && placement.height==4
+                && source.tileset_id.as_ref()=="johto" && source.metatile_id==5
+                && source.tile_index==0x1e).then(||{
+                    let clear=crate::foliage::Tree::orchard([coordinates[0],coordinates[1]+2]);
+                    let tree=if snowy{clear.winter_form()}else{clear};
+                    (crate::foliage::GroveFamily::Minnesota{tree,kanto:false},0.79)
+                })
+        });
     Some(GroveRecipe {
         family: screening.map(|v| v.0).unwrap_or_else(|| family.regional_ground(map, coordinates, mesh.snow_ground)),
         bounds: [west, west + width, south - depth, south],
@@ -11746,7 +11755,7 @@ mod medtech_screen_tests {
         assert_eq!(device_works_pine_screen("MnMinneapolis", [4, 104], &source, 4, false),
             Some((GroveFamily::Minnesota { tree: Tree::AtlasSpruce, kanto: false }, 0.50)));
         assert_eq!(device_works_pine_screen("MnMinneapolis", [6, 104], &source, 4, true),
-            Some((GroveFamily::Minnesota { tree: Tree::SnowSpruce, kanto: false }, 0.50)));
+            Some((GroveFamily::Minnesota { tree: Tree::SnowAtlasCedar, kanto: false }, 0.50)));
         assert_eq!(device_works_pine_screen("MnMinneapolis", [14, 108], &source, 4, false).unwrap().1, 0.61);
         assert!(device_works_pine_screen("MnMinneapolis", [48, 104], &source, 4, false).is_none());
         assert!(device_works_pine_screen("MnDuluth", [4, 104], &source, 4, false).is_none());

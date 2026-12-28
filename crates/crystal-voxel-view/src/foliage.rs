@@ -47,7 +47,7 @@ impl GroveFamily {
             Self::ParkBroadleaf => "world-exterior/park_tree",
             Self::WinterPine => "winter/pine",
             Self::Minnesota {
-                tree: Tree::SnowSpruce | Tree::SnowPine | Tree::ScreenSnowSpruce | Tree::ScreenSnowCedar,
+                tree: Tree::SnowSpruce | Tree::SnowPine | Tree::ScreenSnowSpruce | Tree::ScreenSnowCedar | Tree::SnowAtlasSpruce | Tree::SnowAtlasCedar,
                 ..
             } => "winter/pine",
             Self::Minnesota { kanto: true, .. } => "world-exterior/kanto_canopy",

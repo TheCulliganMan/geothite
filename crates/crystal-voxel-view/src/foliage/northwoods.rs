@@ -52,11 +52,21 @@ pub(crate) enum Tree {
     ScreenCedar,
     ScreenSnowSpruce,
     ScreenSnowCedar,
+    WinterMaple,
+    WinterCrabapple,
+    WinterWillow,
+    WinterTamarack,
+    WinterAtlasAspen,
+    WinterAtlasMaple,
+    WinterAtlasElm,
+    WinterAtlasOak,
+    SnowAtlasSpruce,
+    SnowAtlasCedar,
 }
 
 impl Tree {
     // Append new families at the end. This order is the worker wire format.
-    pub(super) const ALL: [Self; 22] = [
+    pub(super) const ALL: [Self; 32] = [
         Self::Spruce,
         Self::SnowSpruce,
         Self::Birch,
@@ -79,6 +89,16 @@ impl Tree {
         Self::ScreenCedar,
         Self::ScreenSnowSpruce,
         Self::ScreenSnowCedar,
+        Self::WinterMaple,
+        Self::WinterCrabapple,
+        Self::WinterWillow,
+        Self::WinterTamarack,
+        Self::WinterAtlasAspen,
+        Self::WinterAtlasMaple,
+        Self::WinterAtlasElm,
+        Self::WinterAtlasOak,
+        Self::SnowAtlasSpruce,
+        Self::SnowAtlasCedar,
     ];
 
     pub(super) fn at(map: &str, at: [i32; 2], native: GroveFamily) -> Self {
@@ -102,34 +122,58 @@ impl Tree {
         .offset[1];
         let seed = super::variation((x + left as i32) ^ 179, (z + top as i32) ^ 43).offset[0];
         let mix = stand * 0.67 + seed * 0.33;
+        // Species is chosen from the clear habitat ONCE. The snow flag is
+        // a material/leaf-state transform of that exact species, never a
+        // second ecological draw. Route 2's actual 2D crowns are oak/maple,
+        // selected by the same movement-square hash as the orchard painter.
+        let clear = if map == "MnR02C00R00" {
+            Self::orchard([x,z])
+        } else {
+            crate::mesh::atlas_groves::pick(map, area, seed, mix)
+        };
         if (ground.is_none() && native == GroveFamily::WinterPine)
             || minnesota::snow_at(ground, map, point) >= 0.5
-        {
-            // Southern hardwood stands shed their leaves in winter. Keep
-            // the native northern boreal forest evergreen; a sparse stand of
-            // snow-laden hardwoods belongs only in the southern floodplain,
-            // prairie, city parks and bluff margins.
-            if ground == Some(true) {
-                let hardwood = match area {
-                    Habitat::Bluffs | Habitat::Prairie => mix < 0.14,
-                    Habitat::Bottomland | Habitat::Town => mix < 0.30,
-                    _ => false,
-                };
-                if hardwood {
-                    return if area == Habitat::Bottomland || seed < -0.15 {
-                        Self::WinterBirch
-                    } else {
-                        Self::WinterOak
-                    };
-                }
-            }
-            return match area {
-                Habitat::Granite | Habitat::Tamarack if mix > -0.25 => Self::SnowPine,
-                Habitat::Iron | Habitat::Lakes | Habitat::Fen if mix > 0.27 => Self::SnowPine,
-                _ => Self::SnowSpruce,
-            };
+        { clear.winter_form() } else { clear }
+    }
+
+    pub(crate) fn orchard([x,z]:[i32;2]) -> Self {
+        use crystal_core::northstar::tree_seasons::{orchard,OrchardTree};
+        match orchard(x.div_euclid(2),z.div_euclid(2)) {
+            OrchardTree::Oak=>Self::Oak, OrchardTree::Maple=>Self::Maple,
         }
-        crate::mesh::atlas_groves::pick(map, area, seed, mix)
+    }
+
+    pub(crate) fn winter_form(self) -> Self {
+        match self {
+            Self::Spruce=>Self::SnowSpruce, Self::WhitePine=>Self::SnowPine,
+            Self::Birch=>Self::WinterBirch, Self::Oak=>Self::WinterOak,
+            Self::Maple=>Self::WinterMaple, Self::Crabapple=>Self::WinterCrabapple,
+            Self::Willow=>Self::WinterWillow, Self::Tamarack=>Self::WinterTamarack,
+            Self::AtlasAspen=>Self::WinterAtlasAspen, Self::AtlasMaple=>Self::WinterAtlasMaple,
+            Self::AtlasElm=>Self::WinterAtlasElm, Self::AtlasOak=>Self::WinterAtlasOak,
+            Self::AtlasSpruce=>Self::SnowAtlasSpruce, Self::AtlasCedar=>Self::SnowAtlasCedar,
+            Self::ScreenSpruce=>Self::ScreenSnowSpruce, Self::ScreenCedar=>Self::ScreenSnowCedar,
+            _=>self,
+        }
+    }
+
+    pub(super) fn clear_form(self) -> Self {
+        match self {
+            Self::SnowSpruce=>Self::Spruce, Self::SnowPine=>Self::WhitePine,
+            Self::WinterBirch=>Self::Birch, Self::WinterOak=>Self::Oak,
+            Self::WinterMaple=>Self::Maple, Self::WinterCrabapple=>Self::Crabapple,
+            Self::WinterWillow=>Self::Willow, Self::WinterTamarack=>Self::Tamarack,
+            Self::WinterAtlasAspen=>Self::AtlasAspen, Self::WinterAtlasMaple=>Self::AtlasMaple,
+            Self::WinterAtlasElm=>Self::AtlasElm, Self::WinterAtlasOak=>Self::AtlasOak,
+            Self::SnowAtlasSpruce=>Self::AtlasSpruce, Self::SnowAtlasCedar=>Self::AtlasCedar,
+            Self::ScreenSnowSpruce=>Self::ScreenSpruce, Self::ScreenSnowCedar=>Self::ScreenCedar,
+            _=>self,
+        }
+    }
+
+    pub(super) fn is_deciduous(self)->bool {
+        matches!(self.clear_form(),Self::Birch|Self::Oak|Self::Maple|Self::Crabapple|
+            Self::Willow|Self::Tamarack|Self::AtlasAspen|Self::AtlasMaple|Self::AtlasElm|Self::AtlasOak)
     }
 
     #[cfg(test)]
@@ -141,6 +185,7 @@ impl Tree {
                 | Self::WhitePine
                 | Self::SnowPine
                 | Self::AtlasSpruce
+                | Self::SnowAtlasSpruce
                 | Self::AtlasAspen
                 | Self::AtlasMaple
                 | Self::AtlasElm
@@ -149,14 +194,11 @@ impl Tree {
         )
     }
 
-    pub(super) fn is_winter(self) -> bool {
-        matches!(
-            self,
-            Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak | Self::ScreenSnowSpruce | Self::ScreenSnowCedar
-        )
-    }
+    pub(crate) fn is_winter(self) -> bool { self.clear_form()!=self }
 
     pub(super) fn height(self, at: [i32; 2]) -> f32 {
+        let clear=self.clear_form();
+        if clear!=self {return clear.height(at);}
         let age = super::non_ancient_height_factor(at) - 0.5;
         match self {
             Self::Spruce | Self::SnowSpruce => 5.75 + 3.4 * age,
@@ -176,6 +218,7 @@ impl Tree {
             Self::AtlasCedar => 4.05 + 1.83 * age,
             Self::AtlasAspen => 4.38 + 1.54 * age,
             Self::AtlasMaple | Self::AtlasElm | Self::AtlasOak => 3.95 + 1.38 * age,
+            _=>unreachable!("seasonal form already resolved"),
         }
     }
 
@@ -213,7 +256,7 @@ impl Tree {
         let detail = self.append_tree(mesh, tree, spacing);
         // A cantilever bends most at the tip. All coincident branch and
         // leaf vertices receive the same flex, including prototype seams.
-        let stiffness = match self {
+        let stiffness = match self.clear_form() {
             Self::Willow | Self::Birch => 0.047,
             Self::ScreenSpruce | Self::ScreenCedar | Self::ScreenSnowSpruce | Self::ScreenSnowCedar => 0.026,
             Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak | Self::Oak => {
@@ -251,7 +294,21 @@ impl Tree {
         }
         if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
         {
-            return tree.fringe(mesh, first, self);
+            let detail=tree.fringe(mesh, first, self);
+            if self.is_winter() {
+                for i in first..mesh.positions.len() {
+                    let p=Vec3::from_array(mesh.positions[i])-root;
+                    let n=Vec3::from_array(mesh.normals[i]);
+                    let c=&mut mesh.colors[i];
+                    if p.y>tree.height*0.12 && n.y>0.18 && c[1]>c[0]&&c[1]>c[2] {
+                        let f=((n.y-0.18)*1.7).min(0.9);
+                        for (v,snow) in c[..3].iter_mut().zip([0.83,0.92,1.]) {
+                            *v=*v*(1.-f)+snow*f;
+                        }
+                    }
+                }
+            }
+            return detail;
         }
         self.append_native(mesh, &mut tree, spacing);
         CrownDetail::Native(tree.detail)
@@ -260,16 +317,17 @@ impl Tree {
     fn append_native(self, mesh: &mut SurfaceMeshData, tree: &mut Canopy, spacing: f32) {
         let root = tree.root;
         match self {
-            Self::ScreenSpruce | Self::ScreenSnowSpruce | Self::ScreenCedar | Self::ScreenSnowCedar => {
-                return tree.dense_screen(mesh,matches!(self,Self::ScreenCedar|Self::ScreenSnowCedar),self.is_winter());
+            Self::ScreenSpruce | Self::ScreenSnowSpruce | Self::ScreenCedar | Self::ScreenSnowCedar | Self::SnowAtlasCedar | Self::SnowAtlasSpruce => {
+                return tree.dense_screen(mesh,matches!(self,Self::ScreenCedar|Self::ScreenSnowCedar|Self::SnowAtlasCedar),self.is_winter());
             }
             Self::WhitePine | Self::SnowPine => {
                 return tree.white_pine(mesh, self == Self::SnowPine);
             }
             Self::Willow => return tree.willow(mesh),
             Self::Tamarack => return tree.tamarack(mesh),
-            Self::WinterBirch | Self::WinterOak => {
-                return tree.winter_hardwood(mesh, spacing, self == Self::WinterBirch);
+            Self::WinterTamarack => return tree.winter_tamarack(mesh,spacing),
+            _ if self.is_winter() && self.is_deciduous() => {
+                return tree.winter_hardwood(mesh, spacing, self.clear_form());
             }
             Self::Birch => {
                 tree.birch_trunk(mesh, spacing);
@@ -434,27 +492,33 @@ mod tests {
         }
     }
     #[test]
-    fn live_winter_bluffs_have_leafless_stands_but_boreal_forest_stays_green_under_snow() {
-        let mut hardwood = 0;
-        let mut conifer = 0;
-        for x in (0..128).step_by(2) {
-            for z in (0..96).step_by(2) {
-                let pick =
-                    |map, snow| Tree::at_ground(map, [x, z], GroveFamily::JohtoPine, Some(snow));
-                let south = pick("MnR01C00R00", true);
-                hardwood += usize::from(matches!(south, Tree::WinterBirch | Tree::WinterOak));
-                conifer += usize::from(matches!(south, Tree::SnowPine | Tree::SnowSpruce));
-                assert!(!pick("MnR01C00R00", false).is_winter());
-                assert!(matches!(
-                    pick("MnR12C00R00", true),
-                    Tree::SnowSpruce | Tree::SnowPine
-                ));
+    fn every_clear_tree_has_the_same_species_in_snow_and_thaw() {
+        for tree in Tree::ALL {
+            let warm=tree.clear_form();
+            let cold=warm.winter_form();
+            assert!(!warm.is_winter());
+            assert!(cold.is_winter());
+            assert_eq!(cold.clear_form(),warm);
+            assert_eq!(cold.is_deciduous(),warm.is_deciduous());
+            assert_eq!(cold.height([4,6]),warm.height([4,6]));
+        }
+        let mut hardwood=0;let mut conifer=0;
+        for map in ["MnR01C00R00","MnR02C00R00","MnR03C00R00","MnR12C00R00",
+            "MnMankato","MnDuluth","MnLayeredFen","MnEly"] {
+            for x in (0..128).step_by(2) {
+                for z in (0..96).step_by(2) {
+                    let warm=Tree::at_ground(map,[x,z],GroveFamily::JohtoPine,Some(false));
+                    let cold=Tree::at_ground(map,[x,z],GroveFamily::WinterPine,Some(true));
+                    assert_eq!(cold,warm.winter_form(),"{map} {x},{z}");
+                    assert_eq!(cold.clear_form(),warm);
+                    assert_eq!(cold.is_deciduous(),warm.is_deciduous());
+                    if map=="MnR02C00R00" {assert!(matches!(warm,Tree::Oak|Tree::Maple));}
+                    hardwood+=usize::from(warm.is_deciduous());
+                    conifer+=usize::from(!warm.is_deciduous());
+                }
             }
         }
-        assert!(
-            hardwood > 300 && conifer > 300,
-            "{hardwood} hardwoods, {conifer} conifers"
-        );
+        assert!(hardwood>300&&conifer>300);
     }
 
     #[test]
@@ -468,7 +532,7 @@ mod tests {
             let pick = |map| Tree::at(map, at, native);
             assert_eq!(native.regional("NewBarkTown", at), native);
             assert_eq!(native.regional("MnWinonaGym", at), native);
-            assert_eq!(pick("MnEly"), Tree::SnowSpruce);
+            assert!(pick("MnEly").is_winter());
             spring |= pick("MnWinona") == Tree::Crabapple;
             prairie |= pick("MnR02C00R00") == Tree::Oak;
             shore |= pick("MnR11C00R03") == Tree::Spruce;
@@ -482,18 +546,15 @@ mod tests {
             ("MnR03C00R00", Tree::Willow),
             ("MnR11C00R03", Tree::WhitePine),
             ("MnLayeredFen", Tree::Tamarack),
-            ("MnR12C00R00", Tree::SnowPine),
+            ("MnR12C00R00", Tree::WhitePine),
         ] {
             let mut count = 0;
             for x in (0..64).step_by(2) {
                 for z in (0..48).step_by(2) {
                     let tree = Tree::at(map, [x, z], GroveFamily::JohtoPine);
-                    count += usize::from(tree == expected);
-                    if map == "MnR12C00R00" {
-                        assert_eq!(
-                            GroveFamily::Minnesota { tree, kanto: false }.label(),
-                            "winter/pine"
-                        );
+                    count += usize::from(tree.clear_form() == expected);
+                    if map=="MnR12C00R00" {
+                        assert_eq!(tree.is_winter(),crate::minnesota::snow_cover(map,[x as f32+1.,z as f32+1.])>=0.5);
                     }
                 }
             }
@@ -538,12 +599,12 @@ mod tests {
                     let point = [x as f32 + 1., z as f32 + 1.];
                     let snowy = crate::minnesota::snow_cover(map, point) >= 0.5;
                     assert_eq!(
-                        matches!(tree, Tree::SnowSpruce | Tree::SnowPine),
+                        tree.is_winter(),
                         snowy,
                         "{map} {plot:?}"
                     );
                     clear += usize::from(!snowy);
-                    atlas += usize::from(matches!(
+                    if !snowy { atlas += usize::from(matches!(
                         tree,
                         Tree::AtlasSpruce
                             | Tree::AtlasCedar
@@ -551,7 +612,7 @@ mod tests {
                             | Tree::AtlasMaple
                             | Tree::AtlasElm
                             | Tree::AtlasOak
-                    ));
+                    ) || (map=="MnR02C00R00" && matches!(tree,Tree::Oak|Tree::Maple))); }
                 }
             }
             if clear > 0 {

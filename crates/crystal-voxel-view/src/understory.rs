@@ -212,10 +212,7 @@ fn models() -> &'static [Model; SPECIES] {
 pub(crate) fn variant_for_family(variant: usize, family: GroveFamily) -> usize {
     match family {
         GroveFamily::Minnesota { tree, .. } => {
-            let winter = matches!(
-                tree,
-                Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak | Tree::ScreenSnowSpruce | Tree::ScreenSnowCedar
-            );
+            let winter = tree.is_winter();
             variant % PALETTE_VARIANTS + PALETTE_VARIANTS * if winter { 2 } else { 1 }
         }
         _ => variant % PALETTE_VARIANTS,

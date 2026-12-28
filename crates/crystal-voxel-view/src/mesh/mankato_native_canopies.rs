@@ -272,7 +272,8 @@ pub(super) fn screen(
         // not the tall riparian leaf-strip mesh selected by regional
         // fallback. Winter uses the matching real frosted branching oak.
         let maple = (p[0] / 2 + p[1] / 4) % 3 == 0;
-        let tree = if snow { Tree::WinterOak } else if maple { Tree::Maple } else { Tree::Oak };
+        let clear=if maple {Tree::Maple}else{Tree::Oak};
+        let tree=if snow{clear.winter_form()}else{clear};
         return Some((GroveFamily::Minnesota { tree, kanto: false }, 0.79));
     }
     if !sites.contains(&p) {
@@ -303,7 +304,7 @@ mod tests {
                 assert!(matches!(screen(map, p, &s, 4, false),
                     Some((GroveFamily::Minnesota { tree: Tree::Maple | Tree::Oak, .. }, _))));
                 assert!(matches!(screen(map, p, &s, 4, true),
-                    Some((GroveFamily::Minnesota { tree: Tree::WinterOak, .. }, _))));
+                    Some((GroveFamily::Minnesota { tree: Tree::WinterOak | Tree::WinterMaple, .. }, _))));
                 assert!(screen(map, p, &source(p, 0x05), 4, false).is_none());
             }
         }
