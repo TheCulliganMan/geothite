@@ -561,7 +561,7 @@ pub(in crate::mesh) fn blades_ground(mesh: &mut SurfaceMeshData, first: usize, m
 
 #[cfg(test)]
 mod tests {
-    use super::{GridGeometry, GroundMaterial, Palette, SouthStreet, SurfaceMeshData, blades};
+    use super::{GridGeometry, GroundMaterial, Palette, SouthStreet, SurfaceMeshData, PORTAGE, PRAIRIE, blades, habitat};
     use crate::grass_blades;
 
     #[test]
