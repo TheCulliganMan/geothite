@@ -9,6 +9,13 @@ pub(super) enum Kind {
     Cot,
     TestBench,
     Fabrication,
+    AuxiliaryMonitor,
+    PartsAmber,
+    PartsGreen,
+    InstrumentCabinet,
+    Metrology,
+    TraceStation,
+    TraceAssembly,
     Logging,
     Mill,
     RiverArchive,
@@ -35,10 +42,24 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(Ecg, [2, 2, 4, 2], b'D', [8, 5]),
         f(TestBench, [10, 2, 4, 2], b'D', [8, 5]),
         f(Cot, [2, 6, 6, 2], b'D', [8, 5]),
+        f(AuxiliaryMonitor,[6,2,2,2],b'M',[8,5]),
+        f(InstrumentCabinet,[14,2,2,2],b'D',[8,5]),
+        f(AuxiliaryMonitor,[12,6,2,2],b'D',[8,5]),
+        f(PartsAmber,[14,6,2,2],b'D',[8,5]),
+        f(AuxiliaryMonitor,[12,8,2,2],b'M',[8,5]),
+        f(PartsGreen,[14,8,2,2],b'D',[8,5]),
+        f(InstrumentCabinet,[2,10,4,2],b'D',[8,5]),
     ];
     const DEVICE: &[Fixture] = &[
         f(Fabrication, [2, 2, 8, 2], b'D', [8, 5]),
-        f(Fabrication, [10, 2, 8, 2], b'D', [8, 5]),
+        f(TraceAssembly,[10,2,8,2],b'D',[8,5]),
+        f(PartsAmber,[2,6,4,2],b'D',[8,5]),
+        f(PartsAmber,[8,6,4,2],b'D',[8,5]),
+        f(Metrology,[12,6,2,2],b'M',[8,5]),
+        f(Metrology,[2,8,2,2],b'M',[8,5]),
+        f(PartsAmber,[4,8,2,2],b'D',[8,5]),
+        f(TraceStation,[16,8,2,2],b'D',[8,5]),
+        f(InstrumentCabinet,[2,10,4,2],b'D',[8,5]),
     ];
     const MOBILITY: &[Fixture] = &[
         f(Cot, [2, 2, 6, 2], b'D', [8, 5]),
@@ -64,7 +85,7 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
         role == f.role && (x..x + w).contains(&k.plot.x) && (z..z + h).contains(&k.plot.z)
     }) {
         // Retain original complete painted fallback in a cropped view.
-        k.top(0.02);
+        if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
         false
@@ -81,7 +102,11 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        signature::field_fixture(&mut k, f.kind, f.rect[2], f.rect[3], f.donor);
+        if medical_rooms::fixture(&mut k,f.kind) {
+            floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
+        } else {
+            signature::field_fixture(&mut k, f.kind, f.rect[2], f.rect[3], f.donor);
+        }
         k.mesh
             .solid
             .cutaway_ranges
@@ -108,6 +133,18 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 100);
+        assert_eq!(count, 172);
+        for name in ["MnMinneapolisPulseLab","MnMinneapolisDeviceWorks"] {
+            let p=plans().iter().find(|p|p.map==name).unwrap();
+            for z in 2..p.height-2 {for x in 2..p.width-2 {
+                let role=p.role(x,z);
+                if matches!(role,b'M'|b'D') {
+                    assert_eq!(fixtures(name).iter().filter(|f| {
+                        let [l,t,w,h]=f.rect;
+                        (l..l+w).contains(&x)&&(t..t+h).contains(&z)&&f.role==role
+                    }).count(),1,"{name} {x},{z} entire device footprint");
+                }
+            }}
+        }
     }
 }

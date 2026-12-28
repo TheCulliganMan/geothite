@@ -474,12 +474,13 @@ pub(super) fn field_fixture(
     use city_fixtures::Kind;
     let (a, hi) = match slot {
         Kind::Ecg => (Asset::Ecg, 21.),
-        Kind::Cot => (Asset::Cot, 13.),
+        Kind::Cot => (Asset::Cot, if plans()[k.plot.plan].map == "MnMinneapolisPulseLab" { 10.5 } else { 13. }),
         Kind::TestBench => (Asset::TestBench, 19.),
         Kind::Fabrication => (Asset::Fabrication, 22.),
         Kind::Logging => (Asset::Logging, 15.),
         Kind::Mill => (Asset::Mill, 15.),
         Kind::RiverArchive => (Asset::RiverArchive, 12.),
+        _ => return, // Source-exact clinical/quality stations have their own physical kit.
     };
     underlay(k, w, h, donor);
     fit(k, a, [0.2, 15.8, 0.4, 15.6], hi);

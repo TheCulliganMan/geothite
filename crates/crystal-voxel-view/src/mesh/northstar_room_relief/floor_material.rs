@@ -16,7 +16,9 @@ const UV_START: f32 = 84050.;
 const UV_Y: f32 = 10000.;
 const UV_STRIDE: f32 = 1024.;
 
+fn medical_kind(name:&str)->Option<u8> { match name { "MnMinneapolisPulseLab"=>Some(24), "MnMinneapolisDeviceWorks"=>Some(25), _=>None } }
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
+    if let Some(kind)=medical_kind(name) { return plans().iter().find(|p|p.map==name)?.cell(x,z).filter(|&(b,r)| b==0 && r==b'.').map(|_|kind); }
     if name=="MnIceCargoBasement" {
         // Plain steel deck from the exact underground $48 source.
         // Keep the eight bus/rail blocks, grilles, shutters, stairs and
@@ -35,6 +37,7 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if let Some(kind)=medical_kind(&p.map) { return (matches!(role,b'D'|b'M') && x>=2 && z>=2 && x+2<p.width && z+2<p.height).then_some(kind); }
     Some(match p.map.as_str() {
         "MnDuluthManorHall" => 0,
         "MnDuluthManorGallery" => 1,
@@ -117,7 +120,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
     };
-    if (p.map!="MnIceCargoBasement" && !floors().contains_key(&p.map))
+    if (p.map!="MnIceCargoBasement" && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles
             .is_some_and(|s| s.x as usize == p.width && s.y as usize == p.height)
@@ -151,6 +154,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
                 continue;
             }
         }
+        if medical_kind(&p.map).is_some() && source.tile_index!=16 {continue;}
         let reviewed_threshold = reviewed_threshold(&p.map, x, z, expected, kind);
         if source.tileset_id.as_ref() != p.bank
             || source.metatile_id != expected
@@ -371,5 +375,28 @@ mod tests {
         assert_eq!(material("Pokecenter2F", 13, 11), Some(9));
         assert_eq!(material("MnDuluthManorHall", 11, 6), Some(3));
         assert_eq!(material("MnDuluthManorHall", 20, 2), None);
+    }
+}
+
+#[cfg(test)]
+mod medtech_tests {
+    use super::*;
+    #[test]
+    fn clinical_steel_and_ceramic_floors_admit_only_exact_house_blocks() {
+        for (name,kind) in [("MnMinneapolisPulseLab",24),("MnMinneapolisDeviceWorks",25)] {
+            let p=plans().iter().find(|p|p.map==name).unwrap();
+            let mut count=0;
+            for z in 0..p.height {for x in 0..p.width {
+                let (block,role)=p.cell(x,z).unwrap();
+                assert_eq!(material(name,x,z),(block==0 && role==b'.').then_some(kind));
+                if material(name,x,z).is_some() {count+=1;}
+            }}
+            assert!(count>75);
+            assert_eq!(material(name,0,4),None);
+            assert_eq!(material(name,p.width/2,12),None);
+            assert_eq!(furnishing_kind(p,2,2,b'D'),Some(kind));
+            assert_eq!(furnishing_kind(p,2,0,b'M'),None);
+            assert_eq!(furnishing_kind(p,8,4,b'.'),None);
+        }
     }
 }
