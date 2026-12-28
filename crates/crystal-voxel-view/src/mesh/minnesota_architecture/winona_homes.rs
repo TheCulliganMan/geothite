@@ -318,42 +318,54 @@ fn shell(h: &mut Structure<'_>, k: Kind, door: f32, snow: bool, start: usize) {
             h.block([4.61, 7.05], [3.04, 3.15], [0.13, 0.29], CEDAR);
         }
         Kind::Bird => {
-            // Steep green roof and a tall original front attic gable window.
-            let c = 4.;
-            h.block([2.80, 5.20], [3.57, 4.78], [0.93, 2.55], siding);
-            for (a, b) in [(2.64, c), (c, 5.36)] {
-                let y = |x: f32| 5.65 - (x - c).abs() * 0.67;
-                h.panel(
-                    [
-                        [a, y(a), 0.80],
-                        [b, y(b), 0.80],
-                        [b, y(b), 2.55],
-                        [a, y(a), 2.55],
-                    ],
-                    art::colour(k),
-                );
-                if snow {
-                    h.panel(
-                        [
-                            [a, y(a) + 0.075, 0.91],
-                            [b, y(b) + 0.075, 0.91],
-                            [b, y(b) + 0.075, 2.47],
-                            [a, y(a) + 0.075, 2.47],
-                        ],
-                        art::SNOW,
-                    );
-                }
-            }
+            // Broad native front-cross gable, not a tiny beige dormer. Its
+            // source ridge meets the main redrawn roof at exactly 5.52.
+            let [l, c, r] = art::BIRD_GABLE;
             h.panel(
                 [
-                    [2.80, 4.78, 0.88],
-                    [5.20, 4.78, 0.88],
-                    [4., 5.57, 0.88],
-                    [4., 4.78, 0.88],
+                    [l, 3.46, 0.46],
+                    [r, 3.46, 0.46],
+                    [c, 5.52, 0.46],
+                    [c, 5.52, 0.46],
                 ],
-                siding,
+                [0.26, 0.18, 0.125],
             );
-            window(h, 4., 3.92, 4.71, 0.67, 0.90, start);
+            // Distinct dark teal rake boards with glowing thin cream edges,
+            // aligned to the same roof height function and source frontage.
+            for (a, b) in [(l, c), (c, r)] {
+                let y = art::bird_gable_y;
+                h.panel(
+                    [
+                        [a, y(a) - 0.26, 0.39],
+                        [b, y(b) - 0.26, 0.39],
+                        [b, y(b) - 0.025, 0.39],
+                        [a, y(a) - 0.025, 0.39],
+                    ],
+                    DARK,
+                );
+                h.panel(
+                    [
+                        [a, y(a) - 0.18, 0.36],
+                        [b, y(b) - 0.18, 0.36],
+                        [b, y(b) - 0.10, 0.36],
+                        [a, y(a) - 0.10, 0.36],
+                    ],
+                    IVORY,
+                );
+            }
+            h.block([l + 0.12, r - 0.12], [3.46, 3.58], [0.32, 0.47], IVORY);
+            window(h, c, 3.76, 4.70, 0.57, 0.45, start);
+            h.block(
+                [c - 0.81, c + 0.81],
+                [3.57, 3.72],
+                [0.25, 0.45],
+                art::colour(k),
+            );
+            // Two small slatted panels preserve the actual warm cedar facade
+            // and central blue attic glazing without a flat beige triangle.
+            for x in [c - 0.91, c + 0.91] {
+                h.block([x - 0.045, x + 0.045], [3.58, 4.05], [0.36, 0.46], IVORY);
+            }
         }
     }
     // All three original buildings have a restrained roof flue.

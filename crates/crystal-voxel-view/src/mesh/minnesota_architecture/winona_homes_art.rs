@@ -34,7 +34,58 @@ pub(super) fn colour(k: Kind) -> [f32; 3] {
         Kind::Bird => [0.035, 0.21, 0.19],
     }
 }
+// The bird house has a complete broad front-cross gable, whose ridge meets
+// the main ridge at the same height. The union is one continuous shell:
+// the old little dormer did not replace or join the large roof underneath.
+pub(super) const BIRD_GABLE: [f32; 3] = [2.12, 4.64, 7.18];
+pub(super) fn bird_gable_y(x: f32) -> f32 {
+    let [l, c, r] = BIRD_GABLE;
+    let span = if x < c { c - l } else { r - c };
+    3.46 + 2.06 * (1. - ((x - c) / span).abs()).max(0.)
+}
+pub(super) fn bird_roof_y(x: f32, d: f32) -> f32 {
+    let main = roof_y(Kind::Bird, d);
+    if d <= 4. {
+        main.max(bird_gable_y(x))
+    } else {
+        main
+    }
+}
+fn bird_roof(snow: bool) -> Vec<Face> {
+    // Global lattice includes every ridge/eave break; triangles share all
+    // world coordinates, including the cross-wing valley. The snow follows
+    // that exact same continuous topology rather than separate roof tiles.
+    let mut out = vec![];
+    let mut xs = (0..=24)
+        .map(|i| 0.09 + 7.82 * i as f32 / 24.)
+        .collect::<Vec<_>>();
+    xs.extend(BIRD_GABLE);
+    xs.sort_by(f32::total_cmp);
+    let ds = (0..=24)
+        .map(|i| 0.41 + 7.18 * i as f32 / 24.)
+        .collect::<Vec<_>>();
+    for (i, x) in xs.windows(2).enumerate() {
+        for (j, d) in ds.windows(2).enumerate() {
+            let [a, b] = [x[0], x[1]];
+            let [l, r] = [d[0], d[1]];
+            let p = |x: f32, d: f32| [x, bird_roof_y(x, d), d];
+            let q = [p(a, l), p(b, l), p(b, r), p(a, r)];
+            let tint = 0.88 + 0.032 * ((i * 13 + j * 7) % 7) as f32;
+            let color = colour(Kind::Bird).map(|v| v * tint);
+            for tri in [[q[0], q[1], q[2], q[2]], [q[0], q[2], q[3], q[3]]] {
+                out.push((tri, color));
+                if snow {
+                    out.push((tri.map(|[x, y, d]| [x, y + 0.075, d]), SNOW));
+                }
+            }
+        }
+    }
+    out
+}
 pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
+    if k == Kind::Bird {
+        return bird_roof(snow);
+    }
     let mut out = Vec::new();
     let col = colour(k);
     for edge in [0.41, 7.59] {
@@ -79,6 +130,32 @@ pub(super) fn roof(k: Kind, snow: bool) -> Vec<Face> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bird_cross_gable_meets_main_ridge_without_detached_dormer_or_snow_hole() {
+        let [l, c, r] = BIRD_GABLE;
+        assert!((bird_roof_y(c, 0.41) - bird_roof_y(c, 4.)).abs() < 1e-5);
+        assert!((bird_roof_y(l, 0.41) - 3.46).abs() < 1e-5);
+        assert!((bird_roof_y(r, 0.41) - 3.46).abs() < 1e-5);
+        let clear = roof(Kind::Bird, false);
+        let snow = roof(Kind::Bird, true);
+        assert_eq!(snow.len(), 2 * clear.len());
+        let mut area = 0.;
+        for (i, (q, _)) in clear.iter().enumerate() {
+            let (a, _) = snow[i * 2];
+            let (b, k) = snow[i * 2 + 1];
+            assert_eq!(*q, a);
+            assert_eq!(k, SNOW);
+            let v = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+            let w = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+            area += (v[0] * w[1] - v[1] * w[0]) * 0.5;
+            for j in 0..4 {
+                assert_eq!(q[j][0], b[j][0]);
+                assert_eq!(q[j][2], b[j][2]);
+                assert!((b[j][1] - q[j][1] - 0.075).abs() < 1e-5);
+            }
+        }
+        assert!((area - 7.82 * 7.18).abs() < 0.002);
+    }
     #[test]
     fn exact_recipe_and_distinct_season_roofs() {
         let mut n = 0;
