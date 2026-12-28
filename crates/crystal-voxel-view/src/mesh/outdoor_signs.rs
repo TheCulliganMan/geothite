@@ -40,6 +40,7 @@ pub(super) struct Placement {
     row: usize,
     ground: [usize; 4],
     northstar: bool,
+    snow: bool,
 }
 impl Placement {
     pub(super) fn indices(&self, width: usize) -> impl Iterator<Item = usize> + '_ {
@@ -156,12 +157,14 @@ pub(super) fn resolve(
                 if b.tileset == "johto_modern" && b.block == 0x45 && !northstar {
                     continue;
                 }
+                let local=frame.source_grid_origin_at(corner.column,corner.row)+bevy::prelude::IVec2::new(corner.column as i32,corner.row as i32);
+                let snow=northstar&&crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
                 let p = Placement {
                     binding: b,
                     column: x,
                     row: y,
                     ground,
-                    northstar,
+                    northstar,snow,
                 };
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
@@ -231,7 +234,7 @@ pub(super) fn append(
     let height = b.kind.height() * g.tile_height;
     let m = model(b.kind);
     if p.northstar {
-        northstar::append(&mut mesh.solid, fitted, height, m.face);
+        northstar::append(&mut mesh.solid,fitted,height,m.face,p.snow);
     } else {
         m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
     }

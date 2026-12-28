@@ -41,11 +41,20 @@ impl Board<'_> {
         );
     }
 
-    fn cap(&mut self, eave: f32) {
+    fn cap(&mut self, eave: f32,snow:bool) {
         // Both slopes share a ridge. The brass edge wraps both gable ends.
         self.block([0., eave - 0.024, 0.], [1., eave, 1.], BRASS);
         for (a, b, c, d) in [(0., eave, 0.5, 1.), (0.5, 1., 1., eave)] {
             self.face([[0., b, a], [0., d, c], [1., d, c], [1., b, a]], ENAMEL);
+        }
+        if snow {
+            // The actual copper notice roof catches a thin snow sheet.
+            // Inset from brass drips and copper ridge; preserve the original
+            // fitted plot and exact maximum height, inscription untouched.
+            let h=|z:f32| (eave+(1.-eave)*(1.-(2.*z-1.).abs())+0.014).min(1.);
+            for (a,b) in [(0.035,0.479),(0.521,0.965)] {
+                self.face([[0.02,h(a),a],[0.02,h(b),b],[0.98,h(b),b],[0.98,h(a),a]],[0.90,0.96,0.99]);
+            }
         }
         for (x, a, b) in [(0., 1., 0.), (1., 0., 1.)] {
             self.face(
@@ -83,6 +92,7 @@ pub(super) fn append(
     [west, east, north, south]: [f32; 4],
     height: f32,
     [left, right, bottom, top, front]: [f32; 5],
+    snow: bool,
 ) {
     let mut board = Board {
         mesh,
@@ -117,5 +127,5 @@ pub(super) fn append(
         );
     }
     board.star(y, front - 0.042, radius);
-    board.cap(eave);
+    board.cap(eave,snow);
 }

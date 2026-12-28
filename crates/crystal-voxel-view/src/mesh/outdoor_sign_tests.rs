@@ -382,6 +382,30 @@ fn northstar_frames_keep_native_lettering_and_feet_across_connected_maps() {
 }
 
 #[test]
+fn exact_northstar_notice_roofs_snow_in_place_without_covering_the_live_lettering(){
+    for b in BINDINGS.iter().filter(|b|matches!(b.block,0x45|0x08|0x79)).chain([&MODERN_NOTICE]) {
+        let (cells,g)=fixture(b);let refs=cells.iter().collect::<Vec<_>>();
+        let mut view=scene("MnWinona");view.snow_ground=Some(false);
+        let mut clear_p=resolve(&view,&refs,&g,None,&[false;16]);
+        assert_eq!(clear_p.len(),1);let clear_p=clear_p.remove(0);assert!(clear_p.northstar&&!clear_p.snow);
+        view.snow_ground=Some(true);let mut snow_p=resolve(&view,&refs,&g,None,&[false;16]);
+        assert_eq!(snow_p.len(),1);let snow_p=snow_p.remove(0);assert!(snow_p.northstar&&snow_p.snow);
+        let build=|p:&Placement|{
+            let mut mesh=TerrainMeshData{footing_heights:vec![crate::port::PIER_HEIGHT;cells.len()],authored_cells:vec![None;cells.len()],..Default::default()};
+            let mut claimed=[false;16];assert!(append(&mut mesh,&refs,&g,p,&mut claimed));(mesh,claimed)
+        };
+        let (clear,claims)=build(&clear_p);let (snow,other)=build(&snow_p);
+        assert_eq!(claims,other);assert_eq!(clear.authored_cells,snow.authored_cells);
+        assert_eq!(clear.footing_heights,snow.footing_heights);assert_eq!(clear.textured,snow.textured);
+        assert_eq!(snow.solid.positions.len(),clear.solid.positions.len()+8);
+        let ymax=|m:&TerrainMeshData|m.solid.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
+        assert_eq!(ymax(&clear),ymax(&snow));
+        let (west,_,_,south)=g.bounds(1,2);
+        assert!(snow.solid.positions.iter().all(|p|(west..=west+2.*g.tile_width).contains(&p[0])&&(south-g.tile_height..=south).contains(&p[2])));
+    }
+}
+
+#[test]
 fn elevated_pier_notice_and_its_floor_follow_the_deck_without_changing_ownership() {
     let binding = BINDINGS
         .iter()
