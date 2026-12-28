@@ -69,6 +69,47 @@ pub(super) fn append(m: &mut Model, species: &str) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tesslarv_stones_have_real_staggered_seams_and_no_exposed_mortar_pokes() {
+        let larva: Vec<_> = FAMILY.parts.iter().filter(|p| p.species=="tesslarv").collect();
+        let hull=larva.iter().find(|p| p.name=="continuous dark mortar case").unwrap();
+        let stones: Vec<_> = larva.iter().filter(|p| p.name.starts_with("beveled case tile")).collect();
+        assert_eq!(stones.len(),16);
+        // A shared staggered interior rim has visibly angled seams.
+        let span = |row: usize| {
+            let z=&hull.positions[row*6..row*6+6];
+            z.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max)
+                -z.iter().map(|p|p[2]).fold(f32::INFINITY,f32::min)
+        };
+        assert!(span(1)>8. && span(3)>8.);
+        let tri = |p: &Part, i: &[u32]| [Vec3::from_array(p.positions[i[0] as usize]),Vec3::from_array(p.positions[i[1] as usize]),Vec3::from_array(p.positions[i[2] as usize])];
+        let ht: Vec<_> = hull.indices.chunks_exact(3).map(|i|tri(hull,i)).collect();
+        let ray = |o: Vec3, d: Vec3, [a,b,c]: [Vec3;3]| {
+            let e1=b-a; let e2=c-a; let q=d.cross(e2); let det=e1.dot(q);
+            if det.abs()<0.000001 {return false}
+            let u=(o-a).dot(q)/det;
+            if !(0.0..=1.0).contains(&u) {return false}
+            let r=(o-a).cross(e1); let v=d.dot(r)/det;
+            v>=0. && u+v<=1. && e2.dot(r)/det>0.01
+        };
+        for stone in stones {
+            assert!(stone.pigments[..4].iter().all(|w|w.iter().sum::<f32>()<0.01));
+            let center=stone.positions.iter().map(|p|Vec3::from_array(*p)).sum::<Vec3>()/16.;
+            let radial=Vec3::new(center.x,center.y-35.,0.);
+            for idx in stone.indices.chunks_exact(3).filter(|i|i.iter().all(|&k|k>=12)) {
+                let [a,b,c]=tri(stone,idx);
+                let mut dir=(b-a).cross(c-a).normalize();
+                if radial.dot(dir)<0. {dir=-dir;}
+                for i in 1..12 {for j in 1..12-i {
+                    let o=(a*((12-i-j)as f32)+b*i as f32+c*j as f32)/12.;
+                    assert!(!ht.iter().any(|&t|ray(o,dir,t)), "{} mortar intersects exposed stone",stone.name);
+                }}
+            }
+        }
+        let head=larva.iter().find(|p|p.name=="larval exposed head").unwrap();
+        assert!(head.positions.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max)>36.);
+    }
+
     use super::*;
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{gait, Gait, EYES, EYE_TRACKS};
