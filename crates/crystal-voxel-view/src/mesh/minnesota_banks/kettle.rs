@@ -52,6 +52,8 @@ pub(super) fn append(
         let course = (frame.grid_origin.y + z as i32) as f32;
         let scale = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height);
         let origin = Vec3::new(west, 0., north);
+        let local=frame.scenery_grid_origin_at(tile.column,tile.row)+bevy::prelude::IVec2::new(tile.column as i32,tile.row as i32);
+        let snowy=minnesota::frame_snow_cover(frame,"MnDevilsKettle",[local.x as f32,local.y as f32])>0.45;
         let divider = (0..4).all(|row| {
             let start = index + row * grid.width;
             shapes[start - 1] == CellShape::Water && shapes[start + 4] == CellShape::Water
@@ -82,7 +84,9 @@ pub(super) fn append(
                     (frame.grid_origin.y as f32 + nz as f32) * 0.53,
                 ) + 0.5;
                 let out = Vec3::new(dx as f32, 0., dz as f32);
+                let start=mesh.solid.positions.len();
                 talus(&mut mesh.solid, center, out, scale, seed);
+                if snowy {snow_finish(&mut mesh.solid,start,false); }
             }
             continue;
         }
@@ -120,6 +124,7 @@ pub(super) fn append(
             mesh.solid
                 .cutaway_ranges
                 .push(start..mesh.solid.positions.len());
+            if snowy {snow_finish(&mut mesh.solid,start,true); }
             continue;
         }
         let tip = s.metatile_id == 0x8c;
@@ -144,8 +149,18 @@ pub(super) fn append(
             let grain = new_bark::meadow_noise(course * 0.76, i as f32 * 1.33) + 0.5;
             let center = origin + Vec3::new(x, 0., z) * scale;
             let size = Vec3::new(w, drop * (h + grain * 0.54), d) * scale;
+            let start=mesh.solid.positions.len();
             rock(&mut mesh.solid, center, size, grain, true);
+            if snowy {snow_finish(&mut mesh.solid,start,true); }
         }
+    }
+}
+
+// Reuse the same physical facet pigment on the real talus and basalt
+// sculptures added after the ground finish. No extra mesh or cap height.
+fn snow_finish(mesh:&mut SurfaceMeshData,start:usize,wet:bool) {
+    for i in start..mesh.positions.len() {
+        mesh.colors[i]=crate::mesh::outdoor_stone::kettle_winter_color(Vec3::from_array(mesh.positions[i]),Vec3::from_array(mesh.normals[i]),wet);
     }
 }
 
@@ -277,4 +292,18 @@ mod tests {
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn original_kettle_basalt_and_talus_get_snow_only_on_exposed_facets() {
+    let p=Vec3::new(20.,12.,10.);
+    let top=crate::mesh::outdoor_stone::kettle_winter_color(p,Vec3::Y,false);
+    let face=crate::mesh::outdoor_stone::kettle_winter_color(p,Vec3::X,false);
+    let wet=crate::mesh::outdoor_stone::kettle_winter_color(p,Vec3::X,true);
+    assert!(top[0]>face[0]+0.30&&face[0]>wet[0]&&top[2]>top[0]);
+    let mut mesh=SurfaceMeshData::default();talus(&mut mesh,Vec3::ZERO,Vec3::X,Vec3::ONE,0.76);
+    let old=mesh.clone();snow_finish(&mut mesh,0,false);
+    assert_eq!(mesh.positions,old.positions);assert_eq!(mesh.normals,old.normals);assert_eq!(mesh.indices,old.indices);
+    assert_ne!(mesh.colors,old.colors);
 }

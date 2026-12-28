@@ -4631,6 +4631,23 @@ fn polish_world_surfaces_from_sources(
         {
             continue;
         }
+        // The actual native Kettle 0a canyon donor is byte-identical to
+        // Johto's canonical supplier. This seasonal finish is map-specific
+        // and exact to the source 4x4 rock recipe: never the falls or streams.
+        if map=="MnDevilsKettle" && let Some(i)=sampled_cell(&uvs,geometry) {
+            let t=cells[i];let source=&t.source;
+            let raw=[0x2b,0x2c,0x2c,0x2d,0x3b,0x3c,0x3c,0x3d,0x3b,0x3c,0x3c,0x3d,0x4b,0x4c,0x4c,0x4d];
+            let rim=matches!(source.tileset_id.as_ref(),"johto"|"mn_north_shore") && source.metatile_id==0x0a
+                && source.subtile_column<4 && source.subtile_row<4
+                && raw[usize::from(source.subtile_row)*4+usize::from(source.subtile_column)]==source.tile_index;
+            let spine=crate::minnesota::kettle_divider(source)&&!crate::minnesota::kettle_channel(source);
+            let local=[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32];
+            if (rim||spine)&&shape_for_source(source)!=CellShape::Water
+                && crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45 {
+                outdoor_stone::append_kettle_winter(&mut mesh.solid,positions,normal,geometry,map_origin,spine);
+                continue;
+            }
+        }
         if map == "MnDevilsKettle"
             && let Some(i) = sampled_cell(&uvs, geometry)
             && crate::minnesota::kettle_divider(&cells[i].source)

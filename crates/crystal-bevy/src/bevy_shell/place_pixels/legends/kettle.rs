@@ -76,7 +76,8 @@ impl Guard {
             return false;
         };
         match self {
-            Self::Bedrock => role == "WALL" && matches!(block, 0x0a | 0x89..=0x8c),
+            Self::Bedrock => source.map.map_name == "MnDevilsKettle" && source.tileset.tileset_id == "mn_north_shore"
+                && role == "WALL" && matches!(block, 0x0a | 0x89..=0x8c),
             Self::Falls => role == "WATERFALL",
             Self::Water => role == "WATER",
         }
@@ -166,7 +167,7 @@ fn facet(x: i32, y: i32, spine: bool) -> u32 {
     }
 }
 
-fn rock(x: i32, y: i32) -> Pixel {
+fn rock(x: i32, y: i32, snow: bool) -> Pixel {
     let (bx, by) = (x / 32, y / 32);
     let (u, v) = (x % 32, y % 32);
     let (north, south, west, east) = (
@@ -201,7 +202,29 @@ fn rock(x: i32, y: i32) -> Pixel {
         } else {
             facet(x, y, spine)
         };
-    ink(color, 255)
+    if !snow { return ink(color,255); }
+    // Keep the original angular plate seams and silhouette. The front of
+    // each mineral plate is cool stone; only a true upper face and the
+    // exposed canyon crown carries deposited powder. Wet spine remains dark.
+    let snowy=if !north && v<=top && v>0 {
+        if v<=2+(x.div_euclid(5)+by).rem_euclid(3) {0xe4f0f3} else {0xbbd0d8}
+    } else { match color {
+        0x595347 | 0x746655 | 0x454f50 => 0x505d65,
+        0x74845b => 0xc0d6dd,
+        0xc7b690 => 0xe4f0f3,
+        0x8e816d => 0x8296a0,
+        0x716858 => 0x63747b,
+        0xdcc7a0 | 0xd3c1a0 => if (x.div_euclid(7)+y.div_euclid(5)).rem_euclid(7)<5 {0xd6e6e9} else {0xaebfc6},
+        0xc2ad8c | 0xb6a78c => 0xa1b4bb,
+        0xa6997b | 0x928774 => 0x879ba3,
+        0x786a58 | 0x6c6555 => 0x677c86,
+        0x9da69b if spine => 0x9eb8c4,
+        0x87918a if spine => 0x78939f,
+        0x687574 if spine => 0x587481,
+        0x505d60 if spine => 0x415764,
+        _=>color,
+    }};
+    ink(snowy,255)
 }
 
 // Smooth directional lines, broad shadowed sheets, and broken white lips.
@@ -282,7 +305,7 @@ fn water(x: i32, y: i32) -> Pixel {
     CLEAR
 }
 
-fn tile(x: i32, y: i32, guard: Guard, paint: fn(i32, i32) -> Pixel) -> Option<Tile> {
+fn tile(x: i32, y: i32, guard: Guard, paint: impl Fn(i32, i32) -> Pixel) -> Option<Tile> {
     let pixels = std::array::from_fn(|i| paint(x * 8 + i as i32 % 8, y * 8 + i as i32 / 8));
     pixels.iter().any(|p| p[3] != 0).then_some(Tile {
         x,
@@ -292,7 +315,7 @@ fn tile(x: i32, y: i32, guard: Guard, paint: fn(i32, i32) -> Pixel) -> Option<Ti
     })
 }
 
-pub(super) fn tiles() -> Vec<Tile> {
+pub(super) fn tiles(snow: bool) -> Vec<Tile> {
     let mut result = Vec::new();
     for by in 0..18 {
         for bx in 0..20 {
@@ -301,7 +324,7 @@ pub(super) fn tiles() -> Vec<Tile> {
             }
             for y in by * 4..by * 4 + 4 {
                 for x in bx * 4..bx * 4 + 4 {
-                    result.extend(tile(x, y, Guard::Bedrock, rock));
+                    result.extend(tile(x, y, Guard::Bedrock, |x,y|rock(x,y,snow)));
                 }
             }
         }
@@ -325,7 +348,7 @@ mod tests {
 
     #[test]
     fn only_two_channels_and_no_painted_sky_or_approach() {
-        let art = tiles();
+        let art = tiles(false);
         assert!(
             art.iter()
                 .filter(|t| matches!(t.guard, Some(Guard::Falls)))
@@ -338,4 +361,24 @@ mod tests {
         assert_eq!(water(160, 188), ink(0x2b5067, 228));
         assert_eq!(water(256, 196), CLEAR);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn winter_overlay_preserves_both_channels_and_every_cliff_pixel_mask() {
+    let (green,snow)=(tiles(false),tiles(true));
+    assert_eq!(green.len(),snow.len());
+    let mut changed=0;let mut powder=0;let mut bedrock=0;
+    for (a,b) in green.iter().zip(&snow) {
+        assert_eq!((a.x,a.y),(b.x,b.y));
+        if matches!(a.guard,Some(Guard::Bedrock)) {
+            bedrock+=1;
+            for (g,s) in a.pixels.iter().zip(&b.pixels) {
+                assert_eq!(g[3],s[3]);
+                changed+=usize::from(g!=s);
+                powder+=usize::from(s[3]==255 && s[0]>200 && s[1]>=s[0] && s[2]>=s[1]);
+            }
+        } else {assert_eq!(a.pixels,b.pixels,"snow changed the real falls/river");}
+    }
+    assert!(bedrock>1000 && changed>50000 && powder>1500,"{bedrock} native rock placements {changed} cold pixels {powder} powder pixels");
 }
