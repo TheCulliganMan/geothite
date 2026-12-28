@@ -38,6 +38,7 @@ pub(super) fn reserve_landmarks(
     cedar_plaza::reserve(frame, cells, g, reserved);
     shore_gate::reserve(frame,cells,g,reserved);
     winona_mart::reserve(frame,cells,g,reserved);
+    rochester_gym::reserve(frame,cells,g,reserved);
 }
 pub(super) fn append_landmarks(
     mesh: &mut TerrainMeshData,
@@ -51,6 +52,7 @@ pub(super) fn append_landmarks(
     cedar_plaza::append(mesh, frame, cells, g, claimed);
     shore_gate::append(mesh,frame,cells,g,claimed);
     winona_mart::append(mesh,frame,cells,g,claimed);
+    rochester_gym::append(mesh,frame,cells,g,claimed);
 }
 mod prairie_lab;
 mod campus_hall;
@@ -77,6 +79,7 @@ mod warehouse;
 mod winona_clinic;
 mod winona_homes;
 mod winona_mart;
+mod rochester_gym;
 mod winona_clinic_roof_art;
 use self::elevation::Elevation;
 
@@ -2578,4 +2581,3 @@ mod tests {
         assert!(render(&frame, &[false; 64]).0.solid.positions.is_empty());
     }
 }
-
