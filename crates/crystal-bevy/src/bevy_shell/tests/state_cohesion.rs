@@ -548,6 +548,21 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
             })
             .expect("legal adjacent trainer approach");
             let (root, r, mut c) = fixture(map, approach.0, &flags, true, true);
+            if release {
+                // Explicit pre-battle party: the old sole Psychic move cannot
+                // damage the current Dark-type local trainers. Use legal
+                // coverage and a trained but near-level partner instead.
+                let level=if map=="MnDetroitLakesApproach"{40}else{53};
+                let mut p=r.data().create_pokemon("MEW",level,Dv::default()).expect("local review partner");
+                p.moves=["PSYCHIC_M","ICE_BEAM","FLAMETHROWER","ROCK_SMASH"].into_iter().map(|name|{
+                    assert!(p.species.tmhm_learnset.iter().any(|m|m==name));
+                    LearnedMove{name:name.into(),current_pp:r.data().moves[name].pp,pp_ups:0}
+                }).collect();
+                let state=c.shell.shell.session_mut().state_mut();
+                state.storage.party.pokemon[0]=Some(p);
+                state.sync_party_from_storage();
+                mark_runtime_snapshot_dirty(&mut c.shell);
+            }
             let before = c.snapshot().expect("before optional battle");
             let money = c.shell.shell.session().state().money;
             let flag = actor["event_flag"].as_str().expect("defeat flag");
@@ -572,16 +587,21 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
                     assert!(matches!(&battle.kind,crystal_runtime::RuntimeBattleKind::Trainer{
                         trainer_id,trainer_class,trainer_name,event_flag,..
                     } if trainer_id==id && trainer_class==reviewed.1 && trainer_name.contains(reviewed.2) && event_flag==flag));
-                    "PSYCHIC_M"
+                    match battle.enemy_pokemon.species.id.as_str(){
+                        "CROOKVEIL"=>"ROCK_SMASH",
+                        "INVERVEIL"|"LASSERP"|"PITCHWICK"=>"ICE_BEAM",
+                        "MOTHOSAIC"=>"FLAMETHROWER",
+                        "FLOSSAIL"|"PODLET"=>"PSYCHIC_M",
+                        other=>panic!("unexpected current team species {other}")
+                    }
                 });
             }else{play_with_move(&mut c,"PSYCHIC_M");}
             full_text(&mut c);
             let after = c.snapshot().expect("actual battle result");
             assert!(after.battle.is_none());
-            assert!(
-                after.party.slots[0].pokemon.moves[0].current_pp
-                    < before.party.slots[0].pokemon.moves[0].current_pp
-            );
+            let after_pp=after.party.slots[0].pokemon.moves.iter().map(|m|u32::from(m.current_pp)).sum::<u32>();
+            let before_pp=before.party.slots[0].pokemon.moves.iter().map(|m|u32::from(m.current_pp)).sum::<u32>();
+            assert!(after_pp<before_pp,"{id}: actual move PP after={after_pp} before={before_pp}");
             assert!(c.shell.shell.session().state().money > money);
             assert!(
                 c.shell
@@ -595,9 +615,7 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
             c = continue_game(c, &root, &r, actor["id"].as_str().expect("trainer id"));
             let paid = c.shell.shell.session().state().money;
             let pp = c.snapshot().expect("continued PP").party.slots[0]
-                .pokemon
-                .moves[0]
-                .current_pp;
+                .pokemon.moves.iter().map(|m|u32::from(m.current_pp)).sum::<u32>();
             press(&mut c, approach.1);
             press(&mut c, GameButton::A);
             let repeated=full_text(&mut c);
@@ -606,9 +624,7 @@ fn state_cohesion_controller_four_optional_trainers_real_pp_money_once_and_conti
             assert_eq!(c.shell.shell.session().state().money, paid);
             assert_eq!(
                 c.snapshot().expect("no repeated battle PP").party.slots[0]
-                    .pokemon
-                    .moves[0]
-                    .current_pp,
+                    .pokemon.moves.iter().map(|m|u32::from(m.current_pp)).sum::<u32>(),
                 pp
             );
         }

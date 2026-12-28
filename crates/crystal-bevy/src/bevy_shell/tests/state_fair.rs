@@ -797,6 +797,18 @@ fn state_fair_controller_counters_food_stamps_rooms_battle_and_continue() {
     );
     assert_eq!(quantity(&c, &r, "FAIR_COOKIE_PAIL"), 0);
     buy(&mut c, &r, (55, 12), "FAIR_COOKIE_PAIL");
+    // The mandatory arrival offer and two actual city round-trips precede
+    // this service checkpoint. Establish the injured partner fixture here,
+    // rather than assuming initial HP survives all of those interactions.
+    let snap=c.snapshot().expect("completed native cookie purchase");
+    assert_eq!(snap.overworld.map_name,FAIR);
+    assert!(snap.battle.is_none());
+    let state=c.shell.shell.session_mut().state_mut();
+    let partner=state.storage.party.pokemon[0].as_mut().expect("fixture partner");
+    assert!(partner.max_hp>100);
+    partner.hp=partner.max_hp-100;
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
     eat(&mut c, &r, "FAIR_COOKIE_PAIL", 50);
     buy(&mut c, &r, (59, 12), "FAIR_CORN_STICK");
     eat(&mut c, &r, "FAIR_CORN_STICK", 20);

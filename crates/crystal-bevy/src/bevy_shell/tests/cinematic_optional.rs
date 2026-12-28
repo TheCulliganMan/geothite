@@ -134,9 +134,14 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     let dairy=runtime.data().maps[map].objects.iter().find(|o|o.script==DAIRY).expect("authored Dairy trainer");
     assert_eq!((dairy.x,dairy.y,dairy.radius),(89,61,8));
     assert_eq!(dairy.sightline_direction_override.as_deref(),Some("DOWN"));
-    let mut partner=runtime.data().create_pokemon("VALORYTHM",80,crystal_core::models::Dv::default())?;
-    assert!(partner.species.tmhm_learnset.iter().any(|m|m=="THUNDERBOLT"));
-    partner.moves=vec![crystal_core::models::LearnedMove{name:"THUNDERBOLT".into(),current_pp:runtime.data().moves["THUNDERBOLT"].pp,pp_ups:0}];
+    // Kai's real second partner is Ground type; the former one-move Electric
+    // fixture was guaranteed to lose regardless of level. Use a legal nearby
+    // stage/level with natural attacks covering both actual opponents.
+    let mut partner=runtime.data().create_pokemon("CADENSET",29,crystal_core::models::Dv::default())?;
+    partner.moves=["MACH_PUNCH","DOUBLE_KICK","SPARK"].into_iter().map(|name|{
+        assert!(runtime.data().learnsets["CADENSET"].iter().any(|m|m.0<=29&&m.1==name));
+        crystal_core::models::LearnedMove{name:name.into(),current_pp:runtime.data().moves[name].pp,pp_ups:0}
+    }).collect();
     let state=c.shell.shell.session_mut().state_mut();assert!(state.storage.party.add_pokemon(partner));state.sync_party_from_storage();
     super::super::mark_runtime_snapshot_dirty(&mut c.shell);
     assert!(!event(&c,DAIRY_WON));

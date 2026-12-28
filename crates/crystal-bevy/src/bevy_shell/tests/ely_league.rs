@@ -563,7 +563,12 @@ fn ely_league_controller_five_wins_native_hall_of_fame_and_postgame_continue() {
         assert_eq!(run(&c), index, "only actual win advances the run");
         assert!(!event(&c, CHAMPION), "Hall of Fame recording is separate");
         let money = c.shell.shell.session().state().money;
-        interact(&mut c,&r,leader);
+        let repeat=if linear && index==5 {
+            let pose=c.snapshot().expect("actual Casey farewell pose").visible_object_runtime_tiles["MNLEAGUECHAMPION_NPC1"];
+            assert_eq!(pose,crystal_core::world::map::TilePosition::new(15,7));
+            (15,7)
+        }else{leader};
+        interact(&mut c,&r,repeat);
         finish(&mut c);
         assert_eq!(
             c.shell.shell.session().state().money,
