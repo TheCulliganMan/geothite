@@ -74,6 +74,7 @@ mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;
 mod valley_bridge;
+pub(crate) mod headwaters_crossings;
 mod voyageurs_causeway;
 mod stcloud_causeway;
 mod shiner_bridge;
