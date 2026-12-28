@@ -449,7 +449,37 @@ fn trout(m: &mut Model, adult: bool) {
 
 fn burbot(m: &mut Model, adult: bool) {
     super::burbot_authored::append(m, if adult { "latchusk" } else { "keypout" });
-    eyes(m,[53,61],22,9);
+    if adult {
+        // A mature burbot has a narrow lateral orbital rim embedded in
+        // its broad cheek, not two exposed forward-facing white globes.
+        // Keep the same reactive eye line, pupil/blink tracks and owners.
+        use bevy::prelude::Quat;
+        let first=m.mesh.positions.len();
+        let (lid,_)=m.eye_joints(HEAD,53,8);
+        m.pair(lid,DARK,[22,53,61],[9,10,8]);
+        let dark=m.pigment(DARK);
+        let pale=m.pigment(WHITE);
+        for i in first..m.mesh.positions.len() {
+            let p=Vec3::from_array(m.mesh.positions[i]);
+            let glint=((p.y-52.)/5.).clamp(0.,1.)*((p.z-62.)/5.).clamp(0.,1.);
+            m.mesh.colors[i]=dark.lerp(pale,0.22+0.78*glint).extend(1.).to_array();
+        }
+        m.eyes(HEAD,[0,53,68],22,8);
+        let scale=Vec3::new(0.84,0.76,0.47);
+        for side in [-1.,1.] {
+            let old=Vec3::new(side*22.,53.,61.);
+            let center=Vec3::new(side*29.8,53.,61.);
+            let yaw=Quat::from_rotation_y(side*63_f32.to_radians());
+            for i in first..m.mesh.positions.len() {
+                let p=Vec3::from_array(m.mesh.positions[i]);
+                if p.x*side<=0. {continue;}
+                m.mesh.positions[i]=(center+yaw*((p-old)*scale)).to_array();
+                m.mesh.normals[i]=(yaw*(Vec3::from_array(m.mesh.normals[i])/scale)).normalize().to_array();
+            }
+        }
+    } else {
+        eyes(m,[53,61],22,9);
+    }
     mouth(m,LIGHT,[42,76],if adult {26}else{21},21,-3);
     // The authored barbel is skinned directly to this original jaw hinge.
     for (s,joint) in FINS {m.hinge(joint,[s*21,39,22]);}
