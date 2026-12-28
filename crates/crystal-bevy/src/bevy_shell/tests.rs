@@ -877,3 +877,6 @@ mod route17_pine_cache;
 
 #[path = "tests/mille_seam.rs"]
 mod mille_seam;
+
+#[path = "tests/tile_usage_ledger.rs"]
+mod tile_usage_ledger;
