@@ -135,7 +135,10 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnDetroitLakes" => &[(12,26),(27,31)], // 277 water/ice
         "MnLayeredFen" => &[(15,7),(23,17),(32,16)], // two standing ponds, dry-bank access
         "MnLakeItasca" => &[(26,16),(23,33)], // 380 water/ice
-        "MnLeechLake" => &[(35,23),(51,40),(55,6),(57,24)], // 783 water/ice
+        // The mainland shore opening (32,22), reachable from dry
+        // (31,22) or (32,21), supports rods before the Surf badge.
+        // Retain the four native offshore holes and both angler sites.
+        "MnLeechLake" => &[(35,23),(51,40),(55,6),(57,24),(32,22)], // 783 water/ice
         "MnMilleLacs" => &[(30,15),(36,23),(17,29)], // 567 water/ice
         "MnR07C00R00" => &[(6,6),(31,7)], // 880 water/ice
         "MnR07C00R01" => &[(47,4),(27,13),(60,16)], // 927 water/ice

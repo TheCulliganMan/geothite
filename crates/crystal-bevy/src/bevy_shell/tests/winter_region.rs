@@ -985,6 +985,104 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
     Ok(())
 }
 
+/// Fishing from the mainland must remain possible before Surf, while
+/// offshore trainers remain weather- and traversal-gated.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn leech_and_mille_native_ice_anglers_and_bank_fishing() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::systems::time::{GameDate, TimeState};
+    use crystal_core::world::{collision::{permissions, sample_raw_collision, sample_collision},
+        map::{TilePosition, OverworldMapData}, movement::MovementMode};
+    let (root,runtime)=super::badge_trails::load();
+    let data=runtime.data();
+    let warm=GameDate::new(2026,7,1);
+    let mut time=TimeState::default();
+    let cold=(1..=28).find_map(|day| {
+        let date=GameDate::new(2026,1,day);
+        time.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&time).then_some(date)
+    }).expect("actual winter front");
+    for (map,bank,hole,expected,anglers) in [
+        ("MnLeechLake",(31,22),(32,22),5,[
+            ("MN_ICE_FISHER_LEECH_HOLT",(34,23),(35,23)),
+            ("MN_ICE_FISHER_LEECH_INEZ",(50,40),(51,40))]),
+        ("MnMilleLacs",(16,29),(17,29),3,[
+            ("MN_ICE_FISHER_MILLE_GUS",(29,15),(30,15)),
+            ("MN_ICE_FISHER_MILLE_BECK",(35,23),(36,23))]),
+    ] {
+        let module=&data.maps[map];
+        let tiles=data.tileset_collision(&module.attributes.tileset_name)?;
+        let raw_map=OverworldMapData::from_attributes(map,&module.attributes,module.blocks.clone());
+        let pos=|(x,y)|TilePosition::new(x,y);
+        let raw=|p|sample_raw_collision(&raw_map,&tiles,p).expect("native lake tile").permission;
+        let land=pos(bank);
+        let target=pos(hole);
+        assert_eq!(raw(land),permissions::FLOOR);
+        assert_eq!(raw(target),permissions::WATER);
+        assert_eq!(land.moved(Direction::Right),target);
+        let dims=(raw_map.width*2,raw_map.height*2);
+        let occupied=|p:TilePosition| module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y));
+        assert!(!occupied(land) && !occupied(target));
+        // Prove this is an ordinary mainland approach, not an island that
+        // only happens to have a dry tile. Use actual raw walkable land.
+        let mut reach=std::collections::BTreeSet::new();
+        let mut queue=VecDeque::new();
+        let inside=|p:TilePosition| p.x>=0 && p.y>=0 && p.x<dims.0 as i16 && p.y<dims.1 as i16;
+        for y in 0..dims.1 as i16 { for x in 0..dims.0 as i16 {
+            let p=pos((x,y));
+            if (x==0 || y==0 || x+1==dims.0 as i16 || y+1==dims.1 as i16)
+                && raw(p)==permissions::FLOOR && !occupied(p) && reach.insert((x,y)) {
+                queue.push_back(p);
+            }
+        }}
+        while let Some(p)=queue.pop_front() {
+            for d in [Direction::Up,Direction::Down,Direction::Left,Direction::Right] {
+                let n=p.moved(d);
+                if inside(n) && !occupied(n) && matches!(raw(n),permissions::FLOOR|permissions::TALL_GRASS)
+                    && reach.insert((n.x,n.y)) {queue.push_back(n);}
+            }
+        }
+        assert!(reach.contains(&(land.x,land.y)),"bank reachable without Surf");
+        assert!(module.attributes.fishing_group.is_some());
+        assert!(winter_water::ice_hole(map,target,dims.0,dims.1));
+        let mut holes=0;
+        for y in 0..dims.1 as i16 { for x in 0..dims.0 as i16 {
+            let p=pos((x,y));
+            if winter_water::ice_hole(map,p,dims.0,dims.1) {
+                assert_eq!(raw(p),permissions::WATER);
+                holes+=1;
+            }
+        }}
+        assert_eq!(holes,expected);
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),map,bank,false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        for (date,badge,phase) in [(warm,false,Phase::Open),(cold,false,Phase::FrozenLocked),(cold,true,Phase::Frozen)] {
+            state.time.update_server_datetime(date,12,0,0);
+            state.badges.johto[data.field_moves.surf.badge.index]=badge;
+            let mut session=data.overworld_session_for_traversal_with_state(map,land,state.frame_counter,
+                MovementMode::Normal.traversal_state(),Some(&state))?;
+            assert_eq!(session.map.seasonal_water,phase);
+            session.player.facing=Direction::Right;
+            assert_eq!(data.checked_fishing_water_target(&state,&session)?,target);
+            for (id,actor,offshore_hole) in anglers {
+                let actor=pos(actor);
+                let offshore_hole=pos(offshore_hole);
+                let event=session.objects.iter().find(|o|o.script==id).expect("stable native optional ice angler");
+                assert_eq!((event.x as i16,event.y as i16),(actor.x,actor.y));
+                assert_eq!(session.is_object_visible(event),phase==Phase::Frozen);
+                assert_eq!(sample_collision(&session.map,&session.tileset,actor).unwrap().permission,
+                    match phase {Phase::Frozen=>permissions::FLOOR,Phase::FrozenLocked=>permissions::WALL,_=>permissions::WATER});
+                assert_eq!(sample_collision(&session.map,&session.tileset,offshore_hole).unwrap().permission,permissions::WATER);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Real binary checkpoints from the retained 2601 native renderer, not newly
 /// serialized in the candidate. Exercise both RTC transitions and a re-save.
 #[test]
