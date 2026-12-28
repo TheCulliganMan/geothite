@@ -58,17 +58,29 @@ for side,joint in [(-1,'left'),(1,'right')]:
   y=10+(61+4*side)*t-8*side*u*r
   # Curved thick blade wraps forward around golden face rather than
   # upright flat wings. Its inside bends sharply at the darker edge.
-  veins=(.5+.5*math.cos(25*t-8*abs(u)))**3
-  z=25-13*t+r*(14+8*f-10*side*u-4*t+2*veins)
-  rib=max(0,1-5*abs(u));glint=.12*rib*r+.045*veins
-  return (x,y,z),pigment(glint,.06+.12*rib,.83-.14*rib)
+  # Thinner clasping organic blades, not bulky mitten-shaped pieces.
+  # The long central midrib is a genuine raised fold; fine forked
+  # lateral veins alternate with subtle shallow troughs on both faces.
+  rib=max(0,1-3.7*abs(u))
+  # Three actual forks connect to the single central dark rib.
+  vein=max(max(0,1-13*abs(t-c-.25*abs(u))) for c in (.24,.42,.60))*max(0,1-abs(u)**3)
+  crest=rib*2.3+vein*.65
+  z=25-13*t+r*(14+3.8*f-10*side*u-4*t+crest*max(0,f)-.65*vein*max(0,-f))
+  dark_rim=max(0,(abs(u)-.78)*4.5)
+  vein_ink=max(.43*rib,.32*vein,.29*dark_rim)
+  shine=max(0,1-6*abs(abs(u)-.30))*r*max(0,f)
+  glint=.025*max(0,f)+.11*shine
+  return (x,y,z),pigment(glint,.035,.95-vein_ink-.08*shine)
  mesh_part('pouchid','bract',joint,22,24,bract,1)
 def hood(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t));width=r**.58*(1.25-.58*t)
  x=29-69*t+5*r*u;y=68+12*t+22*r+14*width*u
  z=-3+27*t+width*(21*f-7*(u-.12)**2+1.7*math.cos(7*u))
- stripe=max(0,1-4.7*abs(u-.28+.31*t))
- return (x,y,z),pigment(.94-.43*stripe,.06+.43*stripe,0)
+ # The original white curled hood has a narrow gold arcing seam.
+ # Strong inner gold core rather than an almost-white yellow mist.
+ across=.57+.13*math.sin(PI*t)
+ stripe=max(0,min(1,(.16-abs(u-across))*14))*max(0,min(1,(t-.12)*16))*max(0,min(1,(.88-t)*16))
+ return (x,y,z),pigment(.97-.82*stripe,.03+.82*stripe,0)
 mesh_part('pouchid','hood','head',30,32,hood,1)
 
 # BIRCHIT / voyageur beaver kit. The approved chunky pale-bark tail is

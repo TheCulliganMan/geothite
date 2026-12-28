@@ -159,22 +159,24 @@ fn side_petal(m: &mut Model, joint: usize, side: f32, white: Vec3, gold: Vec3) {
 
 fn back_leaf(m: &mut Model, side: f32) {
     let green = m.pigment(DARK);
-    let rib = green.lerp(m.pigment(LIGHT), 0.31);
+    let shine = green.lerp(m.pigment(WHITE), 0.12);
     m.surface(BODY, "calyx", [28, 18], |row, angle| {
         let t = row as f32 / 18.;
         let (front, across) = angle.sin_cos();
         let span = (PI * t).sin().max(0.).powf(0.8);
         let point = Vec3::new(
-            side * (19. * t - 3.) + 15. * span * across,
+            side * (19. * t - 3.) + 17.5 * span * across,
             12. + 48. * t - side * span * across * 6.,
             -8. - 26. * t + span * (7. * front + 6. * across.abs() - 7.),
         );
-        let stripe = (1. - 5. * across.abs()).max(0.) * span;
-        let lateral = (0.5 + 0.5 * (25. * t - 7. * across.abs()).cos()).powi(4);
-        (
-            point,
-            green.lerp(rib, 0.23 * t + 0.74 * stripe.max(lateral * 0.51)),
-        )
+        let stripe = (1. - 3.8 * across.abs()).max(0.) * span;
+        let lateral = [0.24_f32,0.43,0.62].into_iter()
+            .map(|c| (1. - 12. * (t-c-0.22*across.abs()).abs()).max(0.))
+            .fold(0.0_f32,f32::max) * span;
+        let vein = (0.46 * stripe).max(0.31 * lateral);
+        // The packed rear portrait has dark midribs and branches, drawn
+        // into broad green leaf tissue instead of yellow mottling.
+        (point, green.lerp(shine, 0.38 * front.abs() * span) * (1. - vein))
     });
 }
 
