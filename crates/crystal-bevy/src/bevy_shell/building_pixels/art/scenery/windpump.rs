@@ -20,6 +20,11 @@ impl Sprite {
         self.brace((57, 88), (36, 31), CEDAR);
         self.brace((20, 71), (51, 71), CEDAR);
         self.brace((27, 55), (45, 55), CEDAR);
+        if self.snow {
+            // Snow collects on static crossbars, not the moving rotor.
+            self.girder((21, 69), (50, 69), SNOW);
+            self.girder((28, 53), (44, 53), ICE);
+        }
         self.girder((20, 71), (45, 55), LINE);
         self.girder((51, 71), (27, 55), LINE);
         self.girder((14, 88), (51, 71), SLATE[1]);
@@ -48,7 +53,11 @@ impl Sprite {
         // Rolled rim and wooden staves. Keep this water visibly contained
         // above the field rather than suggesting a crossing.
         self.rect(4, 79, 39, 12, LINE);
-        self.courses(5, 80, 37, &[GOLD, COPPER[1], COPPER[2], ICE, BEAM]);
+        self.courses(
+            5, 80, 37,
+            if self.snow { &[SNOW, ICE, COPPER[2], ICE, BEAM] }
+            else { &[GOLD, COPPER[1], COPPER[2], ICE, BEAM] },
+        );
         self.rect(8, 82, 8, 1, ICE);
         self.rect(19, 82, 3, 1, SNOW);
         for x in (6..41).step_by(5) {
@@ -144,6 +153,14 @@ impl Sprite {
         for dx in [4, 13] {
             self.rect(x + dx, y + 1, 2, 17, BEAM);
             self.rect(x + dx, y + 2, 1, 13, CEDAR[3]);
+        }
+        if self.snow {
+            // Keep the bindings and straw visible below the powder cap.
+            self.rect(x + 2, y, 15, 2, SNOW);
+            self.rect(x + 1, y + 2, 17, 2, ICE);
+            for dx in 2..17 {
+                self.dot(x + dx, y + 2 + (dx % 4 == 0) as i32, SNOW);
+            }
         }
     }
 }

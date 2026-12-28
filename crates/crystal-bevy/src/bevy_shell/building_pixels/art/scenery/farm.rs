@@ -8,7 +8,7 @@ use super::super::{
 // Parking aprons stay within the same native blocked plot. Two shallow
 // compacted tire tracks and irregular slush edges separate packed snow from
 // actual cultivated fields; most of the apron still reads as continuous snow.
-fn tractor_winter_yard_ink(x: i32, y: i32, w: i32, h: i32, top: i32) -> u32 {
+fn farm_winter_yard_ink(x: i32, y: i32, w: i32, h: i32, top: i32) -> u32 {
     let wave = (x / 13 + x / 31).rem_euclid(4) - 1;
     let rut = (y - (h - 8 + wave)).abs().min((y - (h - 16 + wave)).abs());
     let weather = (x / 7 * 13 + x / 19 * 5 + y / 4 * 17).rem_euclid(13);
@@ -37,8 +37,8 @@ impl Sprite {
                 self.dot(
                     x,
                     y,
-                    if self.snow && self.kind == super::super::Kind::Tractor {
-                        tractor_winter_yard_ink(x, y, self.w, self.h, top)
+                    if self.snow {
+                        farm_winter_yard_ink(x, y, self.w, self.h, top)
                     } else { match fleck {
                         0..=2 => IVORY[2],
                         3..=6 => 0xf8de89,
@@ -53,7 +53,17 @@ impl Sprite {
 
     fn fence(&mut self, base: i32) {
         for y in [base - 13, base - 7] {
-            self.courses(2, y, self.w - 4, &[BEAM, IVORY[4], IVORY[2], BEAM]);
+            self.courses(
+                2, y, self.w - 4,
+                if self.snow { &[SNOW, ICE, 0xb5b2ac, BEAM] }
+                else { &[BEAM, IVORY[4], IVORY[2], BEAM] },
+            );
+            if self.snow {
+                // Powder on the upper rail, not an indiscriminate white face.
+                for x in (5..self.w - 5).step_by(7) {
+                    self.rect(x, y + 1, 3, 1, SNOW);
+                }
+            }
         }
         let count = (self.w - 8) / 14;
         for n in 0..=count {
@@ -61,7 +71,16 @@ impl Sprite {
             self.rect(x - 2, base - 16, 5, 17, LINE);
             self.rect(x - 1, base - 15, 3, 15, CEDAR[2]);
             self.rect(x - 1, base - 15, 1, 14, CEDAR[4]);
-            self.courses(x - 2, base - 17, 5, &[LINE, IVORY[4], BEAM]);
+            self.courses(
+                x - 2, base - 17, 5,
+                if self.snow { &[LINE, SNOW, ICE] }
+                else { &[LINE, IVORY[4], BEAM] },
+            );
+            if self.snow {
+                self.dot(x - 2, base - 16, SNOW);
+                self.dot(x + 2, base - 16, ICE);
+                self.rect(x - 1, base - 14, 2, 2, 0xcbdde6);
+            }
             for y in [base - 12, base - 6] {
                 self.dot(x, y, LINE);
             }
@@ -191,7 +210,11 @@ impl Sprite {
             for y in (24..h - 2).step_by(12) {
                 self.rect(x - 1, y - 11, 4, 13, BEAM);
                 self.rect(x, y - 11, 2, 13, IVORY[3]);
-                self.courses(x - 2, y - 9, 6, &[LINE, IVORY[4], CEDAR[2], BEAM]);
+                self.courses(
+                    x - 2, y - 9, 6,
+                    if self.snow { &[LINE, SNOW, ICE, BEAM] }
+                    else { &[LINE, IVORY[4], CEDAR[2], BEAM] },
+                );
             }
         }
         // Feed rack with split timber supports, hay and a hanging brass bell.
@@ -204,6 +227,7 @@ impl Sprite {
             let top = y - 7 + (x - 24).abs() / 3 + x % 3;
             self.rect(x, top, 1, y + 11 - top, GOLD);
             self.rect(x, top, 1, 5, IVORY[4]);
+            if self.snow { self.rect(x, top, 1, 2 + (x % 3 == 0) as i32, SNOW); }
             if x % 4 == 0 {
                 self.rect(x, y + 1, 2, 10, BEAM);
             }
@@ -211,7 +235,11 @@ impl Sprite {
         for dy in [0, 9] {
             self.courses(10, y + dy, 29, &[LINE, CEDAR[4], CEDAR[2], BEAM]);
         }
-        self.courses(9, y - 16, 36, &[LINE, BERRY[3], BERRY[2], BERRY[1], LINE]);
+        self.courses(
+            9, y - 16, 36,
+            if self.snow { &[LINE, SNOW, ICE, BERRY[1], LINE] }
+            else { &[LINE, BERRY[3], BERRY[2], BERRY[1], LINE] },
+        );
         self.motif(
             38,
             y - 11,
@@ -227,7 +255,7 @@ impl Sprite {
             trough + 1,
             h - 30,
             21,
-            &[SLATE[4], COPPER[1], COPPER[2], ICE, SLATE[1]],
+            if self.snow { &[SNOW, ICE, COPPER[2], ICE, SLATE[1]] } else { &[SLATE[4], COPPER[1], COPPER[2], ICE, SLATE[1]] },
         );
         self.rect(trough + 1, h - 25, 21, 5, SLATE[3]);
         self.rect(trough + 3, h - 25, 5, 5, SLATE[4]);
@@ -289,6 +317,13 @@ impl Sprite {
                 self.rect(col, y - 31, 3, 20, CEDAR[1]);
                 self.rect(col, y - 31, 1, 20, CEDAR[4]);
             }
+            if self.snow {
+                self.courses(7, y - 32, 33, &[SNOW, ICE]);
+                for col in [10, 22, 34] {
+                    self.rect(col - 1, y - 33, 5, 2, SNOW);
+                    self.dot(col + 3, y - 31, ICE);
+                }
+            }
             self.tire(23, y - 9, 9);
         }
         self.rect(x + 11, y - 24, 53, 15, LINE);
@@ -303,7 +338,17 @@ impl Sprite {
             if self.snow { ICE } else { body[3] }, body[2], LINE]);
         self.rect(x + 51, y - 43, 5, 20, LINE);
         self.rect(x + 52, y - 42, 2, 17, SLATE[3]);
-        self.courses(x + 50, y - 45, 8, &[LINE, SLATE[4], LINE]);
+        self.courses(
+            x + 50, y - 45, 8,
+            if self.snow { &[LINE, SNOW, ICE] } else { &[LINE, SLATE[4], LINE] },
+        );
+        if self.snow {
+            for col in x + 11..x + 42 {
+                let sag = ((col - x) / 6 % 3 == 1) as i32;
+                self.dot(col, y - 50 - sag, SNOW);
+                self.dot(col, y - 49, ICE);
+            }
+        }
         self.rect(x + 29, y - 29, 39, 17, LINE);
         self.rect(x + 30, y - 28, 37, 15, body[2]);
         self.courses(
@@ -326,8 +371,16 @@ impl Sprite {
                 x + 17 + i,
                 y - 34 + i * i / 30,
                 1,
-                &[LINE, body[4], body[2], LINE],
+                if self.snow { &[LINE, SNOW, ICE, LINE] }
+                else { &[LINE, body[4], body[2], LINE] },
             );
+        }
+        if self.snow {
+            for i in -8i32..=8 {
+                let crest = y - 20 + i * i / 17;
+                self.dot(x + 58 + i, crest, SNOW);
+                self.dot(x + 58 + i, crest + 1, ICE);
+            }
         }
         for x in [6, 18, self.w - 11] {
             self.greenery(x, self.h - 2, 1);

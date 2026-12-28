@@ -206,7 +206,13 @@ fn post_backing(
     let [top, bottom] = post_pair(bank)?;
     // An actual wooden WALL post is a top/bottom pair in the same walk
     // cell. Do not tint old bridge rail aliases or custom northern art.
-    if role != Some("WALL") || column >= 4 || row >= 4 || art.len() != 16 {
+    // A stock prairie 1b boundary has an intentionally passable FLOOR
+    // variant in its native collision bank. Its decorative post still
+    // collects snow; do not infer physical collision from its silhouette.
+    let prairie_floor = bank == "mn_prairie_kanto"
+        && role == Some("FLOOR")
+        && art == [14,14,35,35,85,85,35,35,14,14,35,35,85,85,35,35];
+    if (role != Some("WALL") && !prairie_floor) || column >= 4 || row >= 4 || art.len() != 16 {
         return None;
     }
     let upper = row / 2 * 2 * 4 + column;
@@ -251,6 +257,43 @@ fn post_backing(
         [236, 247, 254]
     };
     Some(light.illuminate([snow; 4])[0])
+}
+
+// Keep native wood and outline inks. Powder overlaps the crown's
+// bevel, slightly hangs down its shoulders, and collects around the foot.
+// These pixels are confined to the already-authenticated original silhouette.
+fn post_powder(tile: &mut BattleTransitionTile, upper: bool, snow: [u8; 3]) {
+    tile.palette[0] = snow;
+    if upper {
+        for (x,y) in [(3,2),(4,2),(2,3),(5,3),(2,5),(5,5),(2,6),(5,6),(3,7)] {
+            tile.indices[y*8+x] = 0;
+        }
+    } else {
+        for (x,y) in [(1,5),(3,6),(4,6),(6,5)] {
+            tile.indices[y*8+x] = 0;
+        }
+    }
+}
+
+// East Route 2 uses a genuine two-block-course dry rubble boundary rather
+// than the round stock picket. Authenticate the full meadow/rubble recipes
+// and original 2bpp stone before lifting its pale exposed faces into snow.
+const PRAIRIE_RUBBLE: [u8; 64] = post_indices([
+    "33110103","33111011","03310130","30303311","03010310","31101101","31010030","31101003",
+]);
+fn prairie_rubble_snow(art: &[u8], glyph: u8, column: usize, row: usize,
+                      role: Option<&str>, tile: &mut BattleTransitionTile, light: Light) -> bool {
+    const FIELD: [u8;16] = [39,39,17,17,39,39,17,17,39,39,17,17,39,39,17,17];
+    const ROCK: [u8;16] = [39,44,44,44,39,44,44,44,39,44,44,44,39,44,44,44];
+    if glyph != 0x27 || column >= 4 || row >= 4
+        || (art != FIELD && art != ROCK)
+        || art[row*4+column] != glyph
+        || !matches!(role, Some("WALL" | "FLOOR"))
+        || tile.indices != PRAIRIE_RUBBLE || tile.priority_from_row.is_some() {
+        return false;
+    }
+    tile.palette = light.illuminate([[235,247,251],[204,221,230],[135,155,171],[81,98,115]]);
+    true
 }
 
 // The horizontal stock picket fence is a different original shape from
@@ -710,7 +753,16 @@ impl<'a> Native<'a> {
                 self.light,
             )
         {
-            tile.palette[0] = backing;
+            post_powder(tile, v.rem_euclid(2) == 0, backing);
+            return true;
+        }
+        if bank == "mn_prairie_kanto"
+            && self.field.tileset.palette_map.get(0x27).is_some_and(|p| p & 7 == 5)
+            && self.field.block(x,y) == Some(block)
+            && let Some(art) = self.layout.get(usize::from(block)*16..usize::from(block)*16+16)
+            && prairie_rubble_snow(art,glyph,u.rem_euclid(4) as usize,v.rem_euclid(4) as usize,
+                self.field.cell(x,y),tile,self.light)
+        {
             return true;
         }
         // The existing Johto fence recipe proves this atlas really carries
@@ -727,6 +779,11 @@ impl<'a> Native<'a> {
                 self.field.cell(x,y),&tile.indices,tile.palette,self.light)
         {
             tile.palette[0]=backing;
+            if glyph == 0x5a {
+                for i in [3,4,11,12,19,20,24+3,24+4] { tile.indices[i]=0; }
+            } else if glyph == 0x59 {
+                for i in [5*8+2,5*8+3,5*8+4] { tile.indices[i]=0; }
+            }
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
