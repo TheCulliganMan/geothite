@@ -1512,7 +1512,7 @@ mod tests {
         let brush=parts.iter().find(|p|p.name=="white tipped sweeping tail").unwrap();
         assert_eq!(brush.joint,"brush");
         assert!(brush.positions.iter().all(|p|p[1]<90.));
-        assert!(brush.positions.iter().any(|p|p[2]<-105.));
+        assert!(brush.positions.iter().any(|p|p[2]< -105.));
         assert!(brush.pigments.iter().filter(|w|w[0]>0.7).count()>200);
     }
 
