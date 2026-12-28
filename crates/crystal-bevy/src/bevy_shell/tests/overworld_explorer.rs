@@ -2283,11 +2283,11 @@ fn modern_packed_crowns_native_staples_rochester_in_four_climates() -> Result<()
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn late_thaw_crowns_native_itasca_tamarack_in_four_climates()->Result<()>{
     let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
-    for name in ["MnR14C00R00","MnR14C00R01","MnR20C01R00","MnR20C01R01"]{
+    for name in ["MnR14C00R00","MnR14C00R01","MnR20C01R00","MnR20C01R01","MnRainyRiverIcefields"]{
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("late native forest env")?;
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("late native forest layout")?;
-        let allowed=|g|if name.starts_with("MnR14"){matches!(g,0x79..=0x7e|0xc9..=0xdf|0xe6..=0xeb)}else{matches!(g,0x6c..=0x71|0xc1..=0xdf|0xe6..=0xeb)};
+        let allowed=|g|if name=="MnRainyRiverIcefields"{matches!(g,0xd1..=0xdf|0xfe)}else if name.starts_with("MnR14"){matches!(g,0x79..=0x7e|0xc9..=0xdf|0xe6..=0xeb)}else{matches!(g,0x6c..=0x71|0xc1..=0xdf|0xe6..=0xeb)};
         let mut patches=Vec::new();
         for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];
             if r[0]=="FLOOR"&&r[1]=="FLOOR"&&r[2..].iter().all(|v|v=="WALL"){continue;}
