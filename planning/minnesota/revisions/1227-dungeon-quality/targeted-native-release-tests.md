@@ -60,3 +60,7 @@ Add ordinary assets unit `tm_showroom_uses_exact_native_counter_and_blocked_merc
 ## Consolidated held landmark candidate
 
 The three independent exact source tests are now combined in a 122-test manifest (46 pack-backed, 76 source-only) only after integrating the combined source. This is the same three source receipts, not a change to the frozen 4957f269 test count.
+
+## Integrated whole-interior and cave art family wave
+
+129 exact tests after three consolidated landmark additions and seven interior/cave rows. Actual household source and pack ownership, geologically distinct cave rock, sparse frozen reflections, mixed blocks and native stair/ice controls. No native execution claim yet.
