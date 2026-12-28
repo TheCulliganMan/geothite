@@ -201,7 +201,9 @@ fn held_frames_freeze_the_flight_and_reduced_motion_hides_it() {
     app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::new(0.,0.8)),front:Some(VisualSkyFront::Snow)});
     for _ in 0..30 {app.update();}
     assert!(visible(&app).is_none());
-    assert!(parts.iter(app.world()).all(|(_,_,v)|*v==Visibility::Hidden));
+    let mut all_parts = app.world_mut().query::<(&Part, &Visibility)>();
+    assert_eq!(all_parts.iter(app.world()).count(), 2);
+    assert!(all_parts.iter(app.world()).all(|(_, v)| *v == Visibility::Hidden));
     app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)});
     app.update();
     let resumed=visible(&app).expect("the same leisure flight resumes");
