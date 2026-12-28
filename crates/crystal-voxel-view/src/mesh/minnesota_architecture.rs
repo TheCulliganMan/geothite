@@ -15,6 +15,7 @@ use crate::profile::CellShape;
 
 mod authored_civic;
 mod cedar_plaza;
+mod shore_gate;
 pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
 mod detroit_gate;
@@ -34,6 +35,7 @@ pub(super) fn reserve_landmarks(
 ) {
     north_districts::reserve_landmarks(frame, cells, g, reserved);
     cedar_plaza::reserve(frame, cells, g, reserved);
+    shore_gate::reserve(frame,cells,g,reserved);
 }
 pub(super) fn append_landmarks(
     mesh: &mut TerrainMeshData,
@@ -44,6 +46,7 @@ pub(super) fn append_landmarks(
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
     cedar_plaza::append(mesh, frame, cells, g, claimed);
+    shore_gate::append(mesh,frame,cells,g,claimed);
 }
 mod prairie_lab;
 mod city_greenhouse;

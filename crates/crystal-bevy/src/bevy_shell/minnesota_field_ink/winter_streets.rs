@@ -559,6 +559,36 @@ impl<'a> Native<'a> {
         self.field.block(x,y)==Some(block)&&super::r20_buoy::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             && super::r20_buoy::paint(tile,self.light,stock)
     }
+    /// These five blocked Mothlight plaza plots already have physical winter
+    /// furniture in voxel. Reconcile the native LCD/Guide art, preserving the
+    /// individually snow-covered shrubs and the original timber joins.
+    pub(super) fn draw_cedar_plaza(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if self.field.map.map_name!="MnMaraisCedarApproach"||self.field.tileset.tileset_id!="mn_mothlight_exterior" {return false;}
+        let bx=u.div_euclid(4);let by=v.div_euclid(4);let x=u.div_euclid(2);let y=v.div_euclid(2);
+        let recipe=match (bx,by,block) {
+            (11,5,0xa9)|(18,5|7,0xa9)=>[133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148],
+            (12,5,0xaa)|(18,6,0xaa)=>[131,132,131,132,149,150,150,151,152,153,154,155,132,131,132,131],
+            (13,9,0x56)=>[1,1,1,1,1,1,1,1,1,1,1,1,30,30,30,30],
+            _=>return false,
+        };
+        let subrow=v.rem_euclid(4);let idx=(subrow*4+u.rem_euclid(4))as usize;
+        let role=self.field.cell(x,y);
+        if self.field.block(x,y)!=Some(block)||self.layout.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(recipe.as_slice())||recipe[idx]!=glyph
+            || if block==0x56 {if subrow<2{role!=Some("HOP_DOWN")}else{role!=Some("WALL")}}else{role!=Some("WALL")} {return false;}
+        if block==0xa9 && subrow<2 {return false;}
+        let paving=matches!(glyph,0x83|0x84|0x91..=0x94|1);
+        tile.palette=self.light.illuminate(if paving {[[238,247,250],[211,225,231],[159,180,192],[79,96,111]]}
+            else if block==0x56 {[[226,240,246],[177,200,213],[115,142,160],[61,82,101]]}
+            else {[[239,247,247],[203,185,163],[143,120,105],[73,66,71]]});
+        // Exposed bench top and seat, and planter lip: preserve the lower
+        // wood body and dark outline. Palette0 is the original light grain.
+        if matches!(glyph,0x8d..=0x90|0x95..=0x9b) {
+            for py in 0..8 {for px in 0..8 {let i=py*8+px;
+                if tile.indices[i]==1 && py<2+(u*3+v+px as i32).rem_euclid(3)as usize {tile.indices[i]=0;}
+            }}
+        }
+        true
+    }
     pub(super) fn draw_marais_rocks(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         if self.field.map.map_name!="MnGrandMarais"||!matches!(block,0x8a..=0x8d|0xb3){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);

@@ -488,6 +488,17 @@ mod tests {
     }
 
     #[test]
+    fn shore_gate_snow_preserves_side_warp_rugs_and_counter() {
+        let clear=Plot{rear_inset:0,kind:Kind::ShoreGate,width:8,height:4,x:18,y:12,seed:0,door:-1,double:false,snow:false,full_height:64,crop:0};
+        let snow=Plot{snow:true,..clear};
+        for time in ["day","nite"] {let (a,b)=(draw(clear,time),draw(snow,time));
+            assert_eq!(a.len(),128*64);assert_eq!(b.len(),a.len());
+            for (x,y) in [(64,8),(8,40),(119,48)] {assert_ne!(a[y*128+x],b[y*128+x]);}
+            for (x,y) in [(21,39),(106,55),(50,38),(67,47)] {assert_eq!(a[y*128+x],b[y*128+x]);}
+        }
+    }
+
+    #[test]
     fn lighthouse_native_roof_snow_keeps_lantern_and_join_exact() {
         for seed in [0,1] {
             let clear=Plot{rear_inset:0,kind:Kind::Beacon,width:8,height:20,x:0,y:0,seed,door:24,double:false,snow:false,full_height:160,crop:0};

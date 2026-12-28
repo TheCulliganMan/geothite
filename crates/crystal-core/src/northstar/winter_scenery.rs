@@ -173,3 +173,26 @@ fn north_timber_receipt_counts_every_authored_glyph() {
     }
     assert_eq!(counts,[264,264,304]);
 }
+
+/// Exact native Marais shore-gate central shelter. The two 0e/0b side
+/// warp-carpet lanes and their ordinary floor neighbours are never owned.
+pub fn cedar_shore_gate_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
+    if map!="MnMaraisCedarApproach"||bank!="mn_mothlight_exterior"{return false;}
+    let recipe=match (x.div_euclid(4),y.div_euclid(4),block) {
+        (10,6,8)=>[9,10,10,10,11,12,12,12,11,12,12,12,13,14,14,14],
+        (11,6,9)=>[10,10,10,15,12,12,12,16,12,12,12,16,14,14,14,17],
+        (10,7,0x10)=>[19,20,20,20,19,21,21,20,19,20,20,20,22,23,23,23],
+        (11,7,0x11)=>[20,20,20,24,20,21,21,24,20,20,20,24,23,23,23,25],
+        _=>return false,
+    };recipe[(y.rem_euclid(4)*4+x.rem_euclid(4))as usize]==glyph
+}
+
+#[cfg(test)]
+#[test]
+fn cedar_gate_never_claims_warp_carpet_or_other_houses() {
+    assert!(cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",40,24,8,9));
+    assert!(cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",47,31,0x11,25));
+    assert!(!cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",36,28,0x0e,1));
+    assert!(!cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",48,28,0x0b,18));
+    assert!(!cedar_shore_gate_source("MnMaraisCedarApproach","mn_mothlight_exterior",40,24,8,18));
+}
