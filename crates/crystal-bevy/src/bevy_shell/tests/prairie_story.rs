@@ -914,6 +914,16 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         state.flags.set_event_flag(flag, true)?;
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
+    // The debrief is in Winona, not Rochester: every named next action
+    // must match the real westbound first route and distinct second route.
+    let maps=&r.data().maps;
+    let west=|map:&str,target:&str|maps[map].attributes.connections.iter().any(|e|e.direction=="west"&&e.target_map==target);
+    assert!(west("MnWinona","MnR01C00R00")&&west("MnR01C00R00","MnRochester"));
+    assert!(west("MnRochester","MnR02C00R00")&&west("MnR02C00R00","MnMankato"));
+    assert!(maps["MnR01C00R00"].events.warps.iter().any(|w|(w.x,w.y)==(49,15)
+        && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnR01Farmhouse")));
+    assert!(maps["MnR01Farmhouse"].objects.iter().any(|o|o.object_identifier.as_deref()==Some("MN_FRIEND_NELSON")&&(o.x,o.y)==(8,4)));
+    assert!(maps["MnR01C00R00"].objects.iter().any(|o|o.object_identifier.as_deref()==Some("MN_FRIEND_BLUFF")&&(o.x,o.y)==(29,13)));
     // Real current native south carpet landing (4,11); the cinematic
     // also accepts (4,10) for older rooms, but the fixture must not guess.
     travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 11));
@@ -933,7 +943,8 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         c,
         "MnN2SouthDebriefText",
         "02-winona-debrief",
-        &["same hour", "VAREL", "MANKATO"],
+        &["same hour", "ROUTE 1 west back to ROCHESTER", "If you still need a GYM VOUCHER", "NELSON FARM",
+            "two ROUTE 1 trainers", "bluff west of the farm", "VAREL", "ROCHESTER GYM", "ROUTE 2", "MANKATO"],
         &["MN_W_AIDE", "MN_W_TAMARACK"],
         true,
     )?;

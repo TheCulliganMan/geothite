@@ -583,8 +583,9 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         DEBRIEF,
         &[
             "TAMARACK: The water fell in both towns at the same hour. Rain can't explain that. Someone is moving it!",
-            "TORVEN in MANKATO maintains the prairie pumps. I'll call him. First tell VAREL what we found and earn her badge.",
-            "Then take Route 2 west to MANKATO. Find TORVEN at his GYM. Keep your own Pokemon safe, too.",
+            "TORVEN in MANKATO maintains the prairie pumps. I'll call him. Take ROUTE 1 west back to ROCHESTER.",
+            "If you still need a GYM VOUCHER, visit JOSIE inside NELSON FARM, north of the road. For that voucher, beat any two ROUTE 1 trainers, then battle JOSIE at the bluff west of the farm.",
+            "Show VAREL this report at ROCHESTER GYM. Earn her badge, then leave ROCHESTER west on ROUTE 2 to TORVEN at MANKATO GYM.",
         ],
     );
     put(
@@ -737,7 +738,7 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthVarelWaitText",
         &[
-            "VAREL: Ivy sent for Tamarack. Take the report back to the WINONA FIELD STATION. I'll be here when you're back.",
+            "VAREL: Ivy sent for Tamarack. Follow ROUTE 1 east to WINONA. Take the report to the FIELD STATION, then return to this GYM in ROCHESTER. I'll wait.",
         ],
     );
     put(
