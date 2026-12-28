@@ -167,6 +167,45 @@ fn backdrop_cells_projected(
     cells
 }
 
+/// Fishing can prove two visible bodies while an authentic foreground
+/// boulder dominates the gap. Rank already admitted shots by visible solid
+/// scenery in that gap. No rock or anchor moves; the ordinary sight, contact
+/// and support proofs run unchanged before and after ranking.
+fn rod_gap_bounds(layout: &BattleSceneLayout, viewport: Vec2) -> Option<(Vec2, Vec2)> {
+    let [a,b] = layout.hit_anchors.map(|anchor| layout.project_point(anchor,viewport));
+    if !a.is_finite() || !b.is_finite() { return None; }
+    let xlo=a.x.min(b.x); let xhi=a.x.max(b.x); let dx=xhi-xlo;
+    if dx<0.08 { return None; }
+    let band=layout.visible_y_range();
+    let top=(a.y.min(b.y)-0.12).max(band.x);
+    let bottom=(a.y.max(b.y)+0.12).min(band.y);
+    (bottom>top).then_some((Vec2::new(xlo+dx*0.17,top),Vec2::new(xhi-dx*0.17,bottom)))
+}
+fn rod_foreground_cells(bounds: Bounds, layout: &BattleSceneLayout, viewport: Vec2,
+    pair_depth: f32, gap: (Vec2, Vec2)) -> u32 {
+    let forward=*layout.camera.forward();
+    let center=(bounds.min+bounds.max)*0.5;
+    // Far-bank scenery keeps its normal backdrop reward.
+    if (center-layout.camera.translation).dot(forward)>pair_depth+0.2 { return 0; }
+    let mut lo=Vec2::splat(f32::INFINITY); let mut hi=Vec2::splat(f32::NEG_INFINITY);
+    let mut projected=0;
+    for i in 0..8 {
+        let point=Vec3::new(if i&1==0{bounds.min.x}else{bounds.max.x},
+            if i&2==0{bounds.min.y}else{bounds.max.y},if i&4==0{bounds.min.z}else{bounds.max.z});
+        if (point-layout.camera.translation).dot(forward)<=0.1 { continue; }
+        let p=layout.project_point(point,viewport);
+        if !p.is_finite() { continue; }
+        lo=lo.min(p); hi=hi.max(p); projected+=1;
+    }
+    if projected==0 { return 0; }
+    let mut mask=0;
+    for row in 0..4 { for col in 0..8 {
+        let p=gap.0+(gap.1-gap.0)*Vec2::new((col as f32+0.5)/8.,(row as f32+0.5)/4.);
+        if p.cmpge(lo).all() && p.cmple(hi).all(){mask|=1<<(row*8+col);}
+    }}
+    mask
+}
+
 fn camera_trial_requested(value: Option<&str>) -> bool {
     value == Some("1")
 }
@@ -1305,9 +1344,24 @@ impl EncounterTerrain {
                 // behind either one hides its face and foreshortens the fight;
                 // prefer readable profiles before rewarding more distant walls.
                 // Rear views remain available when the actual map requires them.
+                // This is a bounded soft score only for authentic fishing
+                // battles, so ordinary route/cave/trainer shot ranks stay exact.
+                let mut rod_cells=0_u32;
+                if scene.fishing_ground.is_some() {
+                    if let Some(gap)=rod_gap_bounds(&candidate,viewport) {
+                        let min_y=scene.anchors[0].y.min(scene.anchors[1].y)+0.25;
+                        for bounds in scene.static_blockers.iter().copied().chain(
+                            scene.objects.values().filter(|o|!o.faded).map(|o|o.bounds)) {
+                            if bounds.max.y<=min_y || bounds.max.y-bounds.min.y<0.35 { continue; }
+                            rod_cells|=rod_foreground_cells(bounds,&candidate,viewport,pair_depth,gap);
+                            if rod_cells==u32::MAX { break; }
+                        }
+                    }
+                }
                 let rear_view = yaw.to_radians().cos().abs();
                 let score = scenery_score.ln_1p() * 20.0
                     - foreground as f32 * 1000.0
+                    - rod_cells.count_ones() as f32 * 5.0
                     - rear_view * 50.0
                     - candidate.distance * 0.5
                     - elevation * 0.5
@@ -3184,6 +3238,24 @@ mod tests {
             0,
             "foreground occluders never earn a backdrop reward"
         );
+    }
+
+    #[test]
+    fn rod_gap_ranking_penalizes_real_near_boulders_not_far_shore_or_offscreen() {
+        let mut layout=BattleSceneLayout::default();
+        layout.camera=Transform::from_xyz(0.,2.,8.).looking_at(Vec3::new(0.,1.,0.),Vec3::Y);
+        layout.hit_anchors=[Vec3::new(-2.,1.,0.),Vec3::new(2.,1.,0.)];
+        let viewport=Vec2::new(1280.,800.);
+        let gap=rod_gap_bounds(&layout,viewport).expect("separate actual bodies");
+        let depth=(Vec3::new(0.,1.,0.)-layout.camera.translation).dot(*layout.camera.forward());
+        let boulder=Bounds{min:Vec3::new(-0.8,0.1,1.8),max:Vec3::new(0.8,2.1,2.6)};
+        let near=rod_foreground_cells(boulder,&layout,viewport,depth,gap);
+        assert!(near.count_ones()>=6,"central near boulder consumes fight space {near:#x}");
+        let far=Bounds{min:boulder.min-Vec3::Z*7.,max:boulder.max-Vec3::Z*7.};
+        assert_eq!(rod_foreground_cells(far,&layout,viewport,depth,gap),0);
+        let off=Bounds{min:boulder.min+Vec3::X*30.,max:boulder.max+Vec3::X*30.};
+        assert_eq!(rod_foreground_cells(off,&layout,viewport,depth,gap),0);
+        assert_eq!((near|near).count_ones(),near.count_ones(),"overlapping geometry counts once");
     }
 
     #[test]
