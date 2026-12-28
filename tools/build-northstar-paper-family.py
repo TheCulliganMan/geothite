@@ -85,15 +85,37 @@ def sheet(species,name,joint,c,w,h,tilt=0,fold=1,depth=1.8,pitch=0,flip=1):
  def sample(t,a):
   q=-math.cos(PI*t);r=(max(0,1-q**24))**.16
   su,sv=math.cos(a),math.sin(a)
-  u=r*math.copysign(abs(su)**.28,su)
+  u=r*math.copysign(abs(su)**(.20 if species=="recallisk" else .28),su)
   v=q
   # Real diagonal crease turns the corner back (front face stays flat).
-  corner=max(0,flip*u+v-1.07)*fold
+  crease_line=flip*u+v-1.07
+  if species=='recallisk':
+   # The actual grown side of the adult page is a broad diagonal
+   # triangular fold, not a tiny dog ear. It turns into the green
+   # reverse-facing keratin-like paper underside at the real crease.
+   crease_line=flip*u+.75*v-.85
+  corner=max(0,crease_line)*fold
   du=flip*(u-flip*.43*corner)
   x=w*du;y=h*(v-.39*corner)
   z=r*depth*math.copysign(abs(sv)**.32,sv)+17*corner+1.5*(u*u)-.6*v
-  crease=clamp((.09-abs(flip*u+v-1.07))*12)*clamp(fold)
+  crease=clamp((.09-abs(crease_line))*12)*clamp(fold)
   dark=clamp(.8*corner+(.70 if sv<0 else 0)+.83*crease+.27*max(0,(abs(u)-.87)*6))
+  if species=='recallisk':
+   # The promoted F087 redesign has pale ivory paper faces on BOTH
+   # sides. Green is only the recessed crease, folded triangular
+   # underside and narrow edge (the previous global 70% rear tint
+   # rendered the entire guardian as a green mass).
+   support=name in ('underfolded dark backing support','articulated accordion paper upper arm')
+   edge=clamp((abs(u)-.86)*7)
+   fold_shade=max(clamp(2.35*corner),.88*crease,.30*edge)
+   dark=clamp(fold_shade+(.65 if support else 0.))
+   # A broad readable adhesive top strip and fine crease line,
+   # part of each page, not an added office accessory or text.
+   band=clamp((v-.58)*5)
+   header_seam=clamp(1-19*abs(v-.59))*(1-dark)
+   dark=max(dark,.30*header_seam)
+   white=.22*band*(1-dark)
+   return(c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp),pigment(white,.985*(1-dark)*(1-white),.98*dark)
   return(c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp),pigment(.04*(1-dark),.98*(1-dark),.95*dark)
  mesh_part(species,name,joint,24,28,sample,0)
 
@@ -104,25 +126,40 @@ for stage,species in enumerate(('jotlet','memofold','recallisk'),1):
  sheet(species,'single folded rectangular front note face','head',(0,y,5),26+2*(stage-1),25,0,1.0,2)
  sheet(species,'underfolded dark backing support','body',(0,y-12,-5),22,18,0,.45,2.8,-.3)
  sheet(species,'native crest dog-eared reminder fold','crest',(15,y+15,5),10,11,.23,1.0,1.5,.35)
- for s in (-1,1):
-  arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
-  # Back-folded segmented paper leg with a folded boot/toe at ground.
-  sheet(species,'angular folded paper leg',foot,(s*14,(y-12)*.5,1),6,(y-14)*.5,s*.17,.38,1.9,-.38)
-  sheet(species,'flat upturned paper toe',foot,(s*19,6,12),12 if stage>1 else 10,12,s*.1,.66,1.7,1.32)
-  if stage==1:
-   sheet(species,'small loose paper hand',arm,(s*23,y-14,5),8,8,s*.65,.8,1.4,.43)
-  else:
-   sheet(species,'articulated accordion paper upper arm',arm,(s*23,y-9,0),12,10,s*.5,.6,2.2,-.2)
-   sheet(species,'outer bent reminder hand page',arm,(s*31,y-7,-2),20,17,-s*.29,.85,2,.15)
-   sheet(species,'movable curled lower hand tip',tip,(s*38,y-11,0),10,10,s*.35,.9,1.7,.42)
-  if stage==3:
-   # Recallisk is a layered paper guardian, not Memofold recolored:
-   # upper and lower signed sheets are articulated separately.
-   sheet(species,'raised overlapping upper guardian note',arm,(s*34,y+16,-9),17,18,-s*.48,1,2,-.22,flip=s)
-   sheet(species,'lower guardian note protecting folded base',tip,(s*38,y-19,-3),17,17,s*.38,.9,2,.32,flip=-s)
-   sheet(species,'stacked rear archive leaf', 'body',(s*18,y+6,-13),20,22,s*.25,.72,1.8,-.3,flip=s)
- if stage>1:
-  sheet(species,'rear folded reminder sheet','body',(0,y+4,-10),24,23,-.2,.9,1.8,-.18)
+ if stage==3:
+  # The exact promoted adult is a seven-note organism: one central
+  # face + two tiered rear pages + two wide curled gripping pages +
+  # two broad base pages. Other parts below are small folded seams
+  # and rigid headers of those SAME seven pages, never a conventional
+  # humanoid limb or a clutter stack of additional loose notes.
+  for s in (-1,1):
+   arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
+   # Two broad folded base sheets, rather than thin conventional legs.
+   sheet(species,'broad folded base note',foot,(s*14,19.5,4),14,18,s*.12,.56,2.1,-.78,flip=s)
+   sheet(species,'flat upturned paper toe',foot,(s*19,(5.93943 if s<0 else 6),(11.98646 if s<0 else 12)),12,12,s*.1,.66,1.7,1.32)
+   # Supporting accordion fold meets the face and underlying same
+   # page. The large side page itself stays on the established arm.
+   sheet(species,'articulated accordion paper upper arm',arm,(s*19,43,0),9,8,s*.42,.48,2.2,-.2)
+   sheet(species,'outer bent reminder hand page',arm,((-33.56914 if s<0 else 39.65644),46,-2),21.7,20,-s*.29,.85,2,.15,flip=s)
+   sheet(species,'movable curled lower hand tip',tip,(s*45,39,8),9,10,s*.75,.9,1.7,.75,flip=-s)
+   # Two tall stepped rear notes, both broad and pale rather than
+   # three indistinguishable dark leaf backs. Their actual folded
+   # bases remain connected into the common body.
+   sheet(species,'raised overlapping upper guardian note','body',(s*18,(69.31901 if s>0 else 63),-14.40163),20,23,s*.17,.72,1.8,-.23,flip=s)
+ else:
+  for s in (-1,1):
+   arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
+   # Back-folded segmented paper leg with a folded boot/toe at ground.
+   sheet(species,'angular folded paper leg',foot,(s*14,(y-12)*.5,1),6,(y-14)*.5,s*.17,.38,1.9,-.38)
+   sheet(species,'flat upturned paper toe',foot,(s*19,6,12),12 if stage>1 else 10,12,s*.1,.66,1.7,1.32)
+   if stage==1:
+    sheet(species,'small loose paper hand',arm,(s*23,y-14,5),8,8,s*.65,.8,1.4,.43)
+   else:
+    sheet(species,'articulated accordion paper upper arm',arm,(s*23,y-9,0),12,10,s*.5,.6,2.2,-.2)
+    sheet(species,'outer bent reminder hand page',arm,(s*31,y-7,-2),20,17,-s*.29,.85,2,.15)
+    sheet(species,'movable curled lower hand tip',tip,(s*38,y-11,0),10,10,s*.35,.9,1.7,.42)
+  if stage>1:
+   sheet(species,'rear folded reminder sheet','body',(0,y+4,-10),24,23,-.2,.9,1.8,-.18)
 scene['source']='Original Northstar living note creatures with individually folded closed paper sheets in approved yellow, pink and ivory/green native pigment palettes.'
 (out/'paper-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'paper-family.blend').resolve()),compress=True)

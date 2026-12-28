@@ -1975,3 +1975,30 @@ fn thundraze_three_lightning_mane_planes_keep_native_bison_rig() {
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn recallisk_seven_primary_note_faces_remain_attached_through_native_articulation() {
+    let rig=fixture("recallisk");
+    check_skin(&rig);
+    for (name,count) in [
+        ("single folded rectangular front note face",1),
+        ("raised overlapping upper guardian note",2),
+        ("outer bent reminder hand page",2),
+        ("broad folded base note",2),
+    ] {
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),count);
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native seven-note Recallisk");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

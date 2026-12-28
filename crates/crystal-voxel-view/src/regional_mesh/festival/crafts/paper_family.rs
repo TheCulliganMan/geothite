@@ -92,6 +92,34 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
 mod tests {
     use super::*;
     #[test]
+    fn recallisk_seven_primary_notes_show_ivory_on_both_faces_and_green_folds() {
+        let p: Vec<_>=ART.parts.iter().filter(|p|p.species=="recallisk").collect();
+        let primary:Vec<_>=p.iter().filter(|p|matches!(p.name.as_str(),
+            "single folded rectangular front note face"|"raised overlapping upper guardian note"|
+            "outer bent reminder hand page"|"broad folded base note")).collect();
+        assert_eq!(primary.len(),7);
+        assert_eq!(p.len(),15);
+        assert_eq!(p.iter().map(|p|p.positions.len()).sum::<usize>(),9690);
+        for joint in ["body","head","crest","left","right","left_tip","right_tip","foot_left","foot_right"] {
+            assert!(p.iter().any(|p|p.joint==joint),"original animated paper owner {joint}");
+        }
+        for page in primary {
+            let pale=page.pigments.iter().filter(|w|w[1]>0.72).count();
+            assert!(pale>page.pigments.len()/2,"{} must read as pale cream paper",page.name);
+            assert!(page.pigments.iter().any(|w|w[2]>0.55),"{} must retain green fold shade",page.name);
+            // Native closed sheet rings have faces on both halves of
+            // every cross-section. Never tint the rear a solid green.
+            let sides=28;
+            for face in [0,1] {
+                let n=(1..24).flat_map(|r|(0..sides).filter(move |a|
+                    if face==0 { *a>0&&*a<14 } else { *a>14 }).map(move |a|1+(r-1)*sides+a))
+                    .filter(|&i|page.pigments[i][1]>0.72).count();
+                assert!(n>120,"{} pale outer paper face on both views",page.name);
+            }
+        }
+    }
+
+    #[test]
     fn original_paper_family_closed_rectangular_faces_and_distinct_layered_guardian() {
         for (i, species) in ["jotlet", "memofold", "recallisk"].into_iter().enumerate() {
             let p: Vec<_> = ART.parts.iter().filter(|p| p.species == species).collect();
