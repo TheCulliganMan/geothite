@@ -86,6 +86,52 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use crate::regional_species::{EYE_TRACKS,EYES,Gait,gait};
     #[test]
+    fn rondive_has_four_visible_white_orbital_windows_and_a_real_elytra_suture() {
+        let parts=&FAMILY.parts;
+        for (name,side) in [("long raised striped elytron -1",-1.),("long raised striped elytron 1",1.)] {
+            let p=parts.iter().find(|p|p.name==name).unwrap();
+            assert!(p.positions.iter().all(|p|side*p[0]>=1.24),"paired shell plates overlap");
+        }
+        let divider=parts.iter().find(|p|p.name=="continuous cyan waterline between lower and upper eyes").unwrap();
+        let (lo,hi)=divider.positions.iter().fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),p|(lo.min(p[1]),hi.max(p[1])));
+        assert!(hi-lo<3.1);
+        let mut m=Model::new([[255;3],[107,198,210],[38,60,90],[0;3]],Gaze::for_species("rondive"));
+        assert!(super::super::sculpt(&mut m,"rondive"));
+        assert_eq!(m.eyes.len(),2);
+        for cx in [-14.,14.] {
+            for cy in [32.,57.] {
+                let mut pale=0;let mut dark=0;
+                for dx in [-6.,-5.,-4.,0.,4.,5.,6.] {
+                    for dy in [-5.,-3.,0.,3.,5.] {
+                        let x=cx+dx;let y=cy+dy;
+                        let mut depth=f32::NEG_INFINITY;let mut pigment=Vec3::ZERO;
+                        for tri in m.mesh.indices.chunks_exact(3) {
+                            let [i,j,k]=[tri[0] as usize,tri[1] as usize,tri[2] as usize];
+                            let a=Vec3::from_array(m.mesh.positions[i]);
+                            let b=Vec3::from_array(m.mesh.positions[j])-a;
+                            let c=Vec3::from_array(m.mesh.positions[k])-a;
+                            let den=b.x*c.y-b.y*c.x;
+                            if den.abs()<1e-7 {continue;}
+                            let u=((x-a.x)*c.y-(y-a.y)*c.x)/den;
+                            let v=(b.x*(y-a.y)-b.y*(x-a.x))/den;
+                            if u<0.||v<0.||u+v>1.{continue;}
+                            let z=a.z+u*b.z+v*c.z;
+                            if z>depth {
+                                depth=z;
+                                let w=|i:usize|Vec3::from_array(m.mesh.colors[i][..3].try_into().unwrap());
+                                pigment=w(i)*(1.-u-v)+w(j)*u+w(k)*v;
+                            }
+                        }
+                        if pigment.x>0.60 {pale+=1;}
+                        if depth.is_finite()&&pigment.element_sum()<0.1 {dark+=1;}
+                    }
+                }
+                assert!(pale>=15&&dark>0,"the actual foremost ocular window must show ivory sclera and a dark pupil");
+            }
+        }
+    }
+
+    #[test]
     fn rondive_two_elytra_six_paddles_four_native_eyes_and_antenna_skin() {
         let parts=&FAMILY.parts;
         assert!(parts.iter().map(|p|p.positions.len()).sum::<usize>()<=16500);
