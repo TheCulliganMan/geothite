@@ -149,7 +149,14 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     finish(&mut c);
     assert!(event(&c, TALE));
     assert!(CAUGHT.iter().all(|f| !event(&c, f)));
+    // A valid post-title fixture has all eight real badges, not just the
+    // Champion event receipt. Badge 8 permits traded partners at any
+    // level, and the earlier badges also grant their native battle boosts.
+    c.shell.shell.session_mut().state_mut().badges.johto = [true; 8];
+    mark_runtime_snapshot_dirty(&mut c.shell);
     c = continued(c, &root, &r, "field-survey-reports");
+    assert_eq!(c.shell.shell.session().state().badges.johto, [true; 8]);
+    let player_id = c.shell.shell.session().state().player_id;
     // Explicitly synthetic high-level native legal party isolates the new
     // encounter and reward mechanics, not the difficulty tuning.
     for s in [
@@ -165,11 +172,20 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
             None,
             None,
             "CHRIS",
-            1,
+            player_id,
             Dv::from_non_hp(13, 13, 13, 13),
         )?;
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
+    let initial_party = c.snapshot()?.party;
+    for slot in &initial_party.slots {
+        for learned in &slot.pokemon.moves {
+            let native = &r.data().moves[&learned.name];
+            assert!(!matches!(native.effect.as_str(),
+                "BATON_PASS" | "METRONOME" | "MIRROR_MOVE" | "SLEEP_TALK" | "ASSIST"),
+                "legal field fixture cannot use a called/switch move: {}", learned.name);
+        }
+    }
     let item = &r.data().items["LEFTOVERS"];
     let before = c.shell.shell.session().state().bag.quantity(item);
     talk(&mut c, face);
