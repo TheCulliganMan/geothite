@@ -33,6 +33,14 @@ const DULUTH:[u64;46]=[
 0x0,0x1c00c0000000000,0x1c00c0000000000,0x100000000000000,
 0x0,0x0,0x0,0x0,0x0,0x0,
 ];
+// North Route13 uses the distinct native winter-stairs bank. Its
+// 8f/90/9b..a0 complete all-WALL crown recipes use d0..df, not c8..d7.
+#[rustfmt::skip]
+const ROUTE13_NORTH:[u64;24]=[
+0xfffe7fff,0xffff3803,0xfffe6001,0xfc0140fd,0xf0780703,0xe0780403,0xf0580403,0xf0017c03,
+0xe0037c03,0xe0017c03,0xe0026e03,0xf802c207,0xf800c00f,0xf800000f,0xfc00e00f,0xf80aefdf,
+0xf000dfff,0xf2100187,0xff001087,0xffc01007,0xf0221007,0xf02c1907,0xc03c1907,0xc03c1907,
+];
 // Original North Shore private 8f/90/a2..a7 full all-WALL crown
 // recipes, all 16 glyphs in the original c8..d7 classic source run.
 #[rustfmt::skip]
@@ -50,6 +58,7 @@ pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
     if p[0]%2!=0||p[1]%4!=0{return None;}
     let (width,rows,chart_y,map_family):(i32,&[u64],i32,&str)=match map{
         "MnDuluth"=>(64,&DULUTH,0,"MnDuluth"),
+        "MnR13C00R00"=>(32,&ROUTE13_NORTH,0,"MnR13"),
         "MnR13C00R01"=>(32,&ROUTE13_MIDDLE,96,"MnR13"),
         "MnR13C00R02"=>(32,&ROUTE13_SOUTH,192,"MnR13"),
         _=>return None,
@@ -69,8 +78,8 @@ pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
 mod tests {
  use super::*;
  #[test]fn actual_private_north_shore_route_keeps_continuous_classic_front_anchors(){
-    let mut counts=[0;2];
-    for (i,map,rows,chart_y) in [(0,"MnR13C00R01",&ROUTE13_MIDDLE[..],96),(1,"MnR13C00R02",&ROUTE13_SOUTH[..],192)]{
+    let mut counts=[0;3];
+    for (i,map,rows,chart_y) in [(0,"MnR13C00R00",&ROUTE13_NORTH[..],0),(1,"MnR13C00R01",&ROUTE13_MIDDLE[..],96),(2,"MnR13C00R02",&ROUTE13_SOUTH[..],192)]{
         for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
             let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
             let (col,row)=(p[0]/2,(p[1]+chart_y)/2+1);let s=salt("MnR13");
@@ -78,9 +87,10 @@ mod tests {
             assert_eq!(half_at(map,p),expected);counts[i]+=usize::from(owned);
         }}}
     }
-    assert_eq!(counts,[420,568]);
+    assert_eq!(counts,[666,420,568]);
     assert_eq!(half_at("MnR13C00R01",[0,96]),half_at("MnR13C00R02",[0,0]));
-    assert!(half_at("MnR13C00R00",[0,0]).is_none());
+    assert_eq!(half_at("MnR13C00R00",[124,96]),half_at("MnR13C00R01",[124,0]));
+    assert!(half_at("MnR13Cave1F",[0,0]).is_none());
  }
 
  #[test]fn actual_duluth_stock_and_classic_shore_method_share_the_front_anchor(){

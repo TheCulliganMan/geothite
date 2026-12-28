@@ -6,7 +6,7 @@ use crystal_core::northstar::tree_seasons::shore::{ShoreTree,half_at};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
     let correct_bank=match map{
         "MnDuluth"=>matches!(s.tileset_id.as_ref(),"mn_duluth_expanded"|"johto_modern"),
-        "MnR13C00R01"|"MnR13C00R02"=>s.tileset_id.as_ref()=="johto",
+        "MnR13C00R00"|"MnR13C00R01"|"MnR13C00R02"=>s.tileset_id.as_ref()=="johto",
         _=>false,
     };
     if height!=4||!correct_bank
@@ -26,7 +26,7 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 mod tests{
  use super::*;
  #[test]fn north_shore_route_private_source_owners_keep_both_climates_and_exact_guard(){
-    for (map,h,expected) in [("MnR13C00R01",96,420),("MnR13C00R02",64,568)]{
+    for (map,h,expected) in [("MnR13C00R00",96,666),("MnR13C00R01",96,420),("MnR13C00R02",64,568)]{
         let mut count=0;
         for y in (0..h).step_by(4){for x in (0..128).step_by(2){
             let p=[x,y];let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_row:0,subtile_column:(x%4)as u8,tile_index:0x1e};
