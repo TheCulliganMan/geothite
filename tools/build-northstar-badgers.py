@@ -105,7 +105,14 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
             slope=smoothstep((f+.29)*2.75)
             groove=(.5+.5*math.cos((t+.16*abs(u)+.035*u)*2*PI*3))**3
             orange=max(.91*slope*(1-.77*groove),.34*stripe)
-        white=.62*stripe*(.70 if stage==0 else .24)
+        if stage==0:
+            # Young badger has a broad gold mantle over indigo flanks
+            # and one real diagonal dark valley, not thin separate
+            # stripes on an otherwise blue bean.
+            slope=smoothstep((f+.24)*2.8)
+            valley=smoothstep((.09-abs(t-.38-.12*abs(u)))*16)
+            orange=.96*slope*(1-.89*valley)
+        white=.62*stripe*(.33 if stage==0 else .24)
         return (x,yy,z),pigment(white,.95*orange*(1-white),.95*(1-orange)*(1-white))
     mesh_part(species,'continuous low badger body and dorsal force bands','body',38,36,torso,0)
     # A pair of curved shoulder rails, broad adult ridge bands with
@@ -124,6 +131,7 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
                 exposed=smoothstep((f+.28)*3)
                 light=.89*exposed*(1-lip*.72)*(1-.27*ridge)
                 if stage==2:light=.94*exposed*(1-lip*.40)*(1-.18*ridge)
+                if stage==0:light=.96*exposed*(1-lip*.25)*(1-.10*ridge)
                 return pigment(.06*ridge,.95*light,.97*(1-light))
             if stage==2:
                 # The adult's three load ridges are actual shallow,
@@ -143,6 +151,28 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
                     light=clamp(.91-.69*shade+.06*f)
                     return tuple(pos),pigment(.06*max(0,f)*(1-shade),.97*light,.94*(1-light))
                 mesh_part(species,'curved raised shoulder force ridge','body',26,20,mantle,0)
+            elif stage==0:
+                # Source juvenile's gold dorsal mantle is one broad
+                # fur plate with shallow bilateral raised load seams.
+                # The previous round detached-looking blue shoulders
+                # were tubular rails. Lay both closed ridges directly
+                # on the actual torso's curved flank.
+                def young_mantle(t,a):
+                    R=wave(t)**.48;u=math.cos(a);f=math.sin(a)
+                    around=PI/2-side*(1.28*t)
+                    tt=clamp(.46-.075*t+.10*R*u)
+                    P=Vector(torso(tt,around)[0])
+                    base_y=38+6*math.exp(-((tt-.65)/.24)**2)
+                    N=Vector((P.x,P.y-base_y,0)).normalized()
+                    height=.20+R*(2.2+6.0*f)*(1-.22*abs(u))
+                    pos=P+N*height
+                    # Keep the original juvenile's neutral crest height
+                    # without scaling the animal or moving limb roots.
+                    if pos.y>68:pos.y=68+(pos.y-68)*5.49649/3.44282
+                    shade=smoothstep((abs(u)-.62)*3)
+                    light=clamp(.95-.74*shade+.05*f)
+                    return tuple(pos),pigment(.06*max(0,f)*(1-shade),.96*light,.94*(1-light))
+                mesh_part(species,'curved raised shoulder force ridge','body',26,20,young_mantle,0)
             else:
                 curve(species,'curved raised shoulder force ridge','body',26,20,ctrl,lambda t:(9.0+1.1*stage)-3*t,lambda t:(3.8+stage*.44)-1.4*t,ropecol)
     # Angular pale badger face and two broad navy eye stripes. Real
@@ -162,7 +192,16 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
         blue=max(.96*stripe,.21*(1-dorsal)*(1-muzzle))
         white=clamp((.84*(1-blue)+.23*muzzle)*(1-.21*cheek))
         orange=.40*dorsal*(1-blue)*(1-muzzle)
-        return (x,yy,z),pigment(white*(1-orange),orange,.77*blue)
+        if stage==0:
+            # Original first form's broad indigo diagonal mask extends
+            # through both eye sockets into the cheek and leaves a
+            # clean narrow ivory blaze. More than detached eye ovals.
+            edge=.49+.13*t
+            mask=smoothstep((.33-abs(abs(u)-edge))*10)*smoothstep((f+.36)*4)*smoothstep((.92-t)*6)
+            blue=max(blue,.98*mask)
+            white=clamp(.97*(1-blue)+.16*muzzle)
+            orange=.66*dorsal*(1-blue)*(1-muzzle)*smoothstep((.50-t)*3)
+        return (x,yy,z),pigment(white*(1-orange),orange,.92*blue if stage==0 else .77*blue)
     mesh_part(species,'tapered white-blaze navy-mask badger skull','head',38,34,skull,0)
     for side in (-1,1):
         def ear(t,a):
@@ -260,3 +299,4 @@ scene['source']='Original native Minnesota MN_348/349/350 badger earth-shear fam
 (out/'badger-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'badger-family.blend').resolve()),compress=True)
 print('parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
+
