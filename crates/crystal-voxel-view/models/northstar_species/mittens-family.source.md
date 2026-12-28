@@ -37,3 +37,6 @@ blender -b --threads 4 --python tools/build-northstar-mittens.py -- target/mitte
 Mesh audit validates finite vertices, unit normals, closed two-manifold edge
 use, bounded native pigments, and stage-specific anatomy and joint ownership.
 Native runtime screenshots remain the authoritative final game proof.
+
+## Shawlter adult silhouette repair
+Actual native 17f gallery 153 side-on loses the formerly thin shawl. Exact approved F076 wardrobe-v7 native-smile-v10 art requires a billowing white triangular shawl with distinct blue patch, gold edge panels, three tabs and a rear diagonal seam, plus distinctly tall blue and shorter gold mittens. The adult shell now curves in depth 39.31 units (prior 14.55) and has 63/52-unit tall palms (prior 58/58); width, silhouette height, 11 parts, 16,042 vertices, eye pivots/thumb hinges unchanged. Earlier Mitwist/Mispair records exactly equal. Source topology, pigment and normals checks passed. Native recapture pending.

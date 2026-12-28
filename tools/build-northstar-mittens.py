@@ -64,6 +64,14 @@ def mitten(species,x,y,side,single,arm,tip):
   dx=20*rad*soft(u,.82)*cuff;dz=13.3*rad*soft(f,.83);k=knit_relief(t,a)
   seam=abs(u)**16*.55;relief=rad*(.78*k+.45*seam)
   xx=x+dx+side*4*t**3+relief*u;yy=y+58*t-23;zz=dz+6*t**4-3.3*math.sin(PI*t)+relief*f
+  if species=='shawlter':
+   # The approved blue mate is taller, narrower and softly crooked,
+   # the yellow mate actually squat. Taper wool side-relief without
+   # moving the live eye or thumb roots.
+   yy+=(5 if blue else -6)*clamp((t-.50)*2)**1.5
+   xx+=(-2.3 if blue else 1.7)*rad*u*clamp((t-.22)*2)
+   zz-=.24*dz*abs(u)**1.5
+   xx-=relief*u*.36;zz-=relief*f*.36
   # Actual gold mitten only has broad diagonal blue course near its bottom.
   # Tilt the broad course with a gentle sloping structure: source does not
   # have stripes on the blue mate. A perimeter seam is darker wool.
@@ -95,7 +103,11 @@ def outline(u):
  v=abs(u);return (46+25*v**1.6-3*u, 7+64*v**1.35-3*u)
 def cloth_center(u,v):
  # Low soft folds sweep from the hanging point out toward both stitch ends.
- return -9+5*(1-u*u)+13*abs(u)**2+2.1*math.cos(3.7*PI*u+1.8*v)*(1-abs(u))+.75*math.sin(PI*v)
+ # The shawl now billows behind both mittens and curves back to their
+ # sides. Unlike the old near-flat plate, the large curved cloth panel
+ # has a readable oblique silhouette and the white fold is visible
+ # from both front and rear battle views.
+ return -22+6*(1-u*u)+35*abs(u)**2+3.8*math.cos(2.15*PI*u+1.15*v)*(1-abs(u))+2*math.sin(PI*v)+4*u*(1-v*v)
 def cloth_front(x,y):
  u=x/68;top,bottom=outline(u);v=max(-1,min(1,(2*y-top-bottom)/(top-bottom)))
  a=soft(v,1/.52);f=math.sqrt(max(0,1-a*a))
@@ -118,11 +130,14 @@ for species in ('mitwist','mispair','shawlter'):
   z=fold+3*soft(f,.65)*span+.32*weave*f
   # White cloth, a blue woven diamond seen on both sides, and actual gold
   # tips on the two outer hems. No facial disk or third pair of eyes.
-  diamond=clamp((1-abs((u+.235)/.185)-abs((vv+.06)/.62))*3.0)
-  edge=clamp((abs(u)-.77)*8)*clamp((-.05-vv)*4)
+  diamond=clamp((1-abs((u+.235)/.25)-abs((vv+.06)/.70))*4.0)
+  edge=clamp((abs(u)-.71)*9)*clamp((.17-vv)*4)
   hem=clamp((abs(vv)-.90)*10)*clamp((abs(u)-.60)*4)*.32
-  white=(1-diamond)*(1-edge)*(1-.14*(1-weave)-hem)
-  return(x,y,z),pigment(white,edge*(1-diamond),diamond)
+  # One physical diagonal sewn rear lap (reference rear portrait).
+  # Restrained pigment only at the actual seam, not a fake third face.
+  lap=clamp((.065-abs(vv+.14+.95*u))*15)*clamp((abs(u)-.14)*4) if f<0 else 0
+  white=(1-diamond)*(1-edge)*(1-.11*(1-weave)-hem-.43*lap)
+  return(x,y,z-.85*lap),pigment(white,edge*(1-diamond),diamond)
  part(species,'shawl','body',68,64,cloth)
  def fold_stitch(t,a):
   f,u=math.sin(a),math.cos(a);rad=wave(t)**.50;x=12+11*(2*t-1);y=27-5*math.sin(PI*t)
@@ -132,7 +147,7 @@ for species in ('mitwist','mispair','shawlter'):
  for x,y in [(-18,22),(0,12),(18,22)]:
   def tassel(t,a):
    f,u=math.cos(a),math.sin(a);rad=wave(t)**.42;rib=.50+.5*math.cos(7*a+2*t)
-   xx=x+rad*(3.8+.46*rib)*soft(u,.61);yy=y+7-15*t;zz=-5+rad*(2.7+.38*rib)*f+.8*t
+   xx=x+rad*(3.8+.46*rib)*soft(u,.61);yy=y+7-15*t;zz=cloth_center(x/68,-1)+rad*(2.7+.38*rib)*f+.8*t
    return(xx,yy,zz),thread_color(False,.19*(1-rib),rib)
   part(species,'gold hanging knit tab','body',25,20,tassel)
 
@@ -163,4 +178,6 @@ scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=24;s
 for name,loc in [('front',(1.1,-6,2.2)),('rear',(-1.1,6,2.2))]:
  cam.location=loc;cam.rotation_euler=(Vector((0,0,.48))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str(out/('mittens-family-'+name+'.png'));bpy.ops.render.render(write_still=True)
 # Detailed textile close-up of the final stage with original eye proxies.
-cam.data.ortho_scale=1.6;cam.location=(2.2,-3.8,1.7);cam.rotation_euler=(Vector((1.55,0,.60))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.resolution_x=1000;scene.render.resolution_y=820;scene.render.filepath=str(out/'shawlter-knit-detail.png');bpy.ops.render.render(write_still=True)
+cam.data.ortho_scale=1.65;scene.render.resolution_x=920;scene.render.resolution_y=820
+for name,loc in [('front',(2.6,-3.8,1.4)),('rear',(2.6,3.8,1.4)),('oblique',(5.3,-2.1,1.4))]:
+ cam.location=loc;cam.rotation_euler=(Vector((1.55,0,.50))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str(out/('shawlter-'+name+'-detail.png'));bpy.ops.render.render(write_still=True)

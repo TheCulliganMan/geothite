@@ -138,6 +138,16 @@ fn original_haunted_knit_anatomy_keeps_native_mates_cuffs_tabs_and_no_third_face
             assert_eq!(count_mates("gold hanging knit tab"), 3);
             let cloth = parts.iter().find(|p| p.name == "shawl").unwrap();
             assert_eq!(cloth.joint, "body");
+            let span = |axis: usize| cloth.positions.iter().map(|p|p[axis]).fold(f32::NEG_INFINITY,f32::max)
+                -cloth.positions.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
+            assert!(span(2)>38.0, "actual billowing depth, not a near-flat shawl");
+            let palm_height=|joint:&str| {
+                let p=parts.iter().find(|p|p.name=="mitten"&&p.joint==joint).unwrap();
+                p.positions.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max)
+                    -p.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min)
+            };
+            assert!(palm_height("left")>palm_height("right")+10.0);
+
             assert!(
                 cloth
                     .positions
