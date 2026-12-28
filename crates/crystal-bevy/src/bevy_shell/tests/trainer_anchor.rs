@@ -308,6 +308,53 @@ fn trainer_encounter_music_transitions_in_northstar_pack() -> anyhow::Result<()>
 }
 
 #[test]
+#[ignore = "requires revised native Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn native_arena_review_checkpoint_preserves_double_and_prairie_gates() -> anyhow::Result<()> {
+    for (map, object, receipt, doubles) in [
+        ("MnR01Cave1F", "MN_CAVE_DRIFTLESS_ROOKIE", "EVENT_MN_CAVE_DRIFTLESS_ROOKIE", true),
+        ("MnMinneapolisGym", "MN_GYM_3_TRAINER_1", "EVENT_MN_GYM_3_TRAINER_1_DEFEATED", false),
+    ] {
+        let (root, runtime) = super::winona::load();
+        let shell = initialize_bevy_runtime_shell(
+            root, runtime.clone(), BevyShellStart::NewGameAtRuntimeTile {
+                spawn_identifier: runtime.title_new_game_spawn_identifier()?,
+                map_name: map.into(), tile_x: 5, tile_y: 5,
+            }, BevyShellConfig { smoke_player_name: Some("CHRIS".into()), ..Default::default() },
+        )?;
+        let shell = prepare_map_trainer_encounter_preview_for_object(shell, map, Some(object))?;
+        let snapshot = shell.shell.snapshot()?;
+        let state = shell.shell.session().state();
+        let contact = shell.shell.current_overworld_interaction_checked()?.expect("native contact");
+        assert_eq!(contact.script, object);
+        assert_eq!(snapshot.party.slots.len(), if doubles { 2 } else { 1 });
+        assert!(snapshot.party.slots.iter().all(|slot| slot.pokemon.hp > 0));
+        assert_eq!(state.can_start_double_battle(), doubles);
+        assert_eq!(state.badges.johto.iter().filter(|&&b| b).count(), if doubles { 0 } else { 2 });
+        assert!(!state.flags.is_event_flag_set(receipt)?);
+        if !doubles {
+            let mut unearned = state.clone();
+            unearned.flags.set_engine_flag("ENGINE_HIVEBADGE", false)?;
+            assert_eq!(runtime.data().resolve_overworld_interaction_dispatch(&unearned, &contact)?.unwrap().script,
+                "MnMinneapolisGymRequirements");
+            assert_eq!(runtime.data().resolve_overworld_interaction_dispatch(state, &contact)?.unwrap().script,
+                object);
+        }
+        let mut controller = VisibleShellController { shell };
+        for _ in 0..96 {
+            if controller.snapshot()?.battle.is_some() { break }
+            controller.press(GameButton::A)?;
+        }
+        let entered = controller.snapshot()?;
+        let battle = entered.battle.expect("ordinary input starts original native arena battle");
+        let original = runtime.data().trainers.get(object).expect("actual trainer party");
+        assert_eq!(battle.enemy_party.iter().map(|p| p.species.id.as_str()).collect::<Vec<_>>(),
+            original.party.iter().map(|p| p.species.as_str()).collect::<Vec<_>>());
+        assert!(!controller.shell.shell.session().state().flags.is_event_flag_set(receipt)?);
+    }
+    Ok(())
+}
+
+#[test]
 fn scripted_leader_review_first_a_opens_original_surge_intro_at_blocked_contact() {
     let shell = prepare_map_trainer_encounter_preview_for_object(
         trainer_anchor_initial_shell(), "VermilionGym", Some("VERMILIONGYM_SURGE")).unwrap();

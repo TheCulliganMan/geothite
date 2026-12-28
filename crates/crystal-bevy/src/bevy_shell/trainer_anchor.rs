@@ -774,7 +774,7 @@ fn prepare_map_trainer_encounter_preview_for_object(mut shell: BevyRuntimeShell,
         && sample_collision(&map, &tileset, tile)
             .is_some_and(|sample| walking_plain_support(sample.permission))
         && !module.events.warps.iter().any(|warp| warp_tile_position_checked(warp) == Some(tile));
-    let mut best: Option<((bool, usize), TilePosition, Direction, String)> = None;
+    let mut best: Option<((bool, usize), TilePosition, Direction, String, bool)> = None;
     for object in &module.objects {
         if !matches!(object.object_type.as_str(), "OBJECTTYPE_TRAINER" | "OBJECTTYPE_SCRIPT")
             || !(object.spritemovedata.starts_with("SPRITEMOVEDATA_STANDING_")
@@ -802,17 +802,40 @@ fn prepare_map_trainer_encounter_preview_for_object(mut shell: BevyRuntimeShell,
             // both types. An explicit object request can select its gym leader.
             let rank = (object.object_type == "OBJECTTYPE_TRAINER", score);
             if best.as_ref().is_none_or(|(old, _, _, _)| rank > *old) {
-                best = Some((rank, from, facing, request.event_flag.clone()));
+                best = Some((rank, from, facing, request.event_flag.clone(),
+                    crate::core::battle::double_trainers::is_double_trainer(
+                        &request.trainer_class, &request.trainer_id)));
             }
         }
     }
-    let (_, from, facing, event_flag) = best.context("map has no checked stationary-trainer contact")?;
+    let (_, from, facing, event_flag, doubles) = best.context("map has no checked stationary-trainer contact")?;
     anyhow::ensure!(event_flag.is_empty() || !shell.shell.session().state().flags.is_event_flag_set(&event_flag)
         .map_err(|error| anyhow::anyhow!("check trainer event: {error}"))?,
         "trainer review requires an unbeaten original trainer");
     let starter = if map_name.starts_with("Mn") && data.pokemon.contains_key("KINDLIT") { "KINDLIT" } else { "CYNDAQUIL" };
     shell.shell.add_party_pokemon(starter, 20, None, None,
         &initial.trainer.player_name, initial.trainer.player_id, Dv::from_non_hp(9, 9, 9, 9))?;
+    // This is a disposable location checkpoint, never a player save. Match
+    // the actual declared pair format with a catchable Route 1 partner rather
+    // than bypassing its real healthy-party guard.
+    if doubles {
+        anyhow::ensure!(map_name.starts_with("Mn") && data.pokemon.contains_key("NIBBIN"),
+            "native double review requires a legal regional second partner");
+        shell.shell.add_party_pokemon("NIBBIN", 20, None, None,
+            &initial.trainer.player_name, initial.trainer.player_id, Dv::from_non_hp(9, 9, 9, 9))?;
+        anyhow::ensure!(shell.shell.session().state().can_start_double_battle(),
+            "native pair review requires two healthy partners");
+    }
+    if map_name == "MnMinneapolisGym" {
+        // Explicit pre-Badge-3 checkpoint: only the previous two gym badges.
+        // Do not set a trainer/result/consent flag or bypass the ordinary gate.
+        let state = shell.shell.session_mut().state_mut();
+        for (i, badge) in ["ENGINE_ZEPHYRBADGE", "ENGINE_HIVEBADGE"].into_iter().enumerate() {
+            state.flags.set_engine_flag(badge, true)
+                .map_err(|e| anyhow::anyhow!("review prior badge {badge}: {e}"))?;
+            state.badges.johto[i] = true;
+        }
+    }
     {
         let (state, overworld) = shell.shell.session_mut().state_and_overworld_mut();
         data.transition_overworld_session(state, overworld, map_name, from,
