@@ -48,7 +48,7 @@ pub(super) fn append(
         minnesota_places::draw(&frame.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, None, print)
                 && !prairie_thistle::append(&surface,&mut mesh.solid,cells,None,print) {
-                surface.paint(&mut mesh.solid, None, print);
+                surface.paint(&mut mesh.solid, cells, None, print);
             }
         });
         return;
@@ -63,7 +63,7 @@ pub(super) fn append(
         minnesota_places::draw(&region.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, Some(region), print)
                 && !prairie_thistle::append(&surface,&mut mesh.solid,cells,Some(region),print) {
-                surface.paint(&mut mesh.solid, Some(region), print);
+                surface.paint(&mut mesh.solid, cells, Some(region), print);
             }
         });
     }
@@ -78,7 +78,7 @@ struct Surface<'a> {
 }
 
 impl Surface<'_> {
-    fn paint(&self, out: &mut SurfaceMeshData, region: Option<&VisualSourceRegion>, print: Print) {
+    fn paint(&self, out: &mut SurfaceMeshData, cells:&[&VisualTile], region: Option<&VisualSourceRegion>, print: Print) {
         // Source regions are positioned in 8px cells. Runs already contain the
         // 16px anchor, so translation only depends on the owning map and crop.
         let origin = region.map_or(IVec2::ZERO, |r| r.origin);
@@ -97,9 +97,11 @@ impl Surface<'_> {
         if start.cmpge(limit).any() || (start + size).cmple(crop).any() {
             return;
         }
-        let inks = print
-            .inks
-            .map(|[r, g, b]| Color::srgb_u8(r, g, b).to_linear().to_f32_array());
+        let owner=region.map_or(self.frame.map_id.as_ref(),|r|r.map_id.as_ref());
+        let linear=|palette:[[u8;3];4]| palette.map(|[r,g,b]|Color::srgb_u8(r,g,b).to_linear().to_f32_array());
+        let clear=minnesota_places::seasonal_ground_inks(&print,false,false,false).map(linear);
+        let snow=minnesota_places::seasonal_ground_inks(&print,true,false,false).map(linear);
+        let snow_liquid=minnesota_places::seasonal_ground_inks(&print,true,false,true).map(linear);
         print.runs(|left, right, row, ink| {
             if row < crop.y.max(0) || row >= limit.y {
                 return;
@@ -112,7 +114,20 @@ impl Surface<'_> {
                 let next = end.min((col + 1) * CELL);
                 if self.frame.source_region_at(col as u32, (y / CELL) as u32) == region {
                     let i = (y / CELL) as usize * self.grid.width + col as usize;
-                    self.strip(out, i, x % CELL, next - col * CELL, y % CELL, inks[ink]);
+                    // The native seasonal source alias owns its entire ice,
+                    // fishing hole or small hut surface. Never obscure it with
+                    // legacy water lilies, frost pixels or old footprint ink.
+                    let Some(tile)=cells.get(i) else {x=next;continue;};
+                    if matches!(tile.source.tileset_id.as_ref(),"mn_live_ice"|"mn_live_ice_hole"|"mn_live_ice_shack") {
+                        x=next;continue;
+                    }
+                    let local=[(crop.x/CELL+col) as f32+0.5,(crop.y/CELL+y/CELL) as f32+0.5];
+                    let winter=crate::minnesota::frame_snow_cover(self.frame,owner,local)>=0.5;
+                    let liquid=matches!(self.shapes[i],CellShape::Water|CellShape::PlaneAt{height:WATER_HEIGHT});
+                    let palette=if !winter {clear}else if liquid {snow_liquid}else{snow};
+                    if let Some(inks)=palette {
+                        self.strip(out, i, x % CELL, next - col * CELL, y % CELL, inks[ink]);
+                    }
                 }
                 x = next;
             }
@@ -313,13 +328,57 @@ mod tests {
             art: &["111111112222222233333333"],
             inks: [[0; 3], [255; 3], [128, 0, 255], [0; 3]],
         };
-        surface.paint(&mut out, view.source_regions.get(1), print);
+        surface.paint(&mut out, &view.tiles.iter().collect::<Vec<_>>(), view.source_regions.get(1), print);
         // The west cell belongs to the base map. The east one is border fill.
         assert_eq!(out.quad_count(), 1);
         assert_eq!(out.positions[0], [8., -2. + INK_LIFT, 0.]);
         assert_eq!(out.positions[2], [16., -2. + INK_LIFT, 1.]);
         assert!((out.colors[0][0] - 0.21586).abs() < 0.0001);
         assert_eq!(out.normals[0], [0., 1., 0.]);
+    }
+
+    #[test]
+    fn witnessed_route14_frost_paws_and_drifts_disappear_on_live_thaw_and_respect_joined_source() {
+        // Current2fc actual paired capture at MnR14C01R00 (7,46)
+        // shows the three lower Route14 prints intruding into clear weather.
+        let grid=GridGeometry{width:48,height:8,..GRID};
+        let count=grid.width*grid.height;
+        let mut view=frame(grid.width as u32,grid.height as u32,
+            vec![source_with_tile(1,0,0,5);count]);
+        view.map_id="MnR14C01R00".into();
+        view.source_map_size_core_tiles=Some(UVec2::new(32,48));
+        view.grid_origin=IVec2::new(0,88);
+        let mut prints=Vec::new();
+        minnesota_places::draw("MnR14C01R00",&mut|p|if p.y==45&&minnesota_places::snow_only(&p){prints.push(p)});
+        assert_eq!(prints.len(),3);
+        let render=|v:&crystal_render_api::VisualWorldFrame|{
+            let heights=vec![0.;count];let shapes=vec![CellShape::Flat;count];
+            let surface=Surface{frame:v,grid:&grid,field:None,shapes:&shapes,heights:&heights};
+            let cells=v.tiles.iter().collect::<Vec<_>>();
+            let mut out=SurfaceMeshData::default();
+            for &p in &prints {surface.paint(&mut out,&cells,v.source_regions.get(1),p);}
+            out
+        };
+        view.snow_ground=Some(false);
+        assert!(render(&view).positions.is_empty());
+        view.snow_ground=Some(true);
+        let winter=render(&view);
+        assert!(!winter.positions.is_empty());
+        assert!(winter.positions.iter().all(|p|p[1]==INK_LIFT));
+        // Same exact Route14 cells when visible through a connected region;
+        // the owner's map-local climate must not be the base frame's name.
+        view.map_id="MnWinona".into();
+        view.source_regions=[
+            VisualSourceRegion{map_id:view.map_id.clone(),origin:IVec2::ZERO,size:UVec2::new(20,20)},
+            VisualSourceRegion{map_id:"MnR14C01R00".into(),origin:IVec2::new(100,0),size:UVec2::new(64,96)},
+        ].into();
+        view.grid_origin=IVec2::new(100,88);
+        assert_eq!(render(&view).positions,winter.positions);
+        view.snow_ground=Some(false);
+        assert!(render(&view).positions.is_empty());
+        view.snow_ground=Some(true);
+        for t in &mut view.tiles {t.source.tileset_id="mn_live_ice_hole".into();}
+        assert!(render(&view).positions.is_empty(),"native fishing holes never receive old tracks");
     }
 
     #[test]
@@ -347,6 +406,7 @@ mod tests {
         let mut out = SurfaceMeshData::default();
         surface.paint(
             &mut out,
+            &view.tiles.iter().collect::<Vec<_>>(),
             None,
             Print {
                 x: 1,
