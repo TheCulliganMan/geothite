@@ -41,3 +41,6 @@ The historical 13a core/assets native Fair, city, Scraplow and Split Rock source
 ## 71b5ad0c future candidate additions
 
 117 exact library tests (45 pack-backed, 72 source-only). Add both Reverloon native profile/wing/resonator tests (`77921fea`) and both North Pool authored wet/dry role/geometry tests (`6039ceb6`), all four ordinary `crystal-voxel-view` tests. No extra external pack or proof directory. Existing North Pool residual shelf and full native geometry receipts remain in the manifest.
+## Champion wall-only finish
+
+119 exact library tests (46 pack-backed and 73 source-only). Add `champion_recessed_sconces_own_only_exact_blocked_wall_and_preserve_axis` (assets, normal) and the actual `champion_ceremonial_court_native_review` (Bevy, ignored, `CRYSTAL_WINONA_TEST_PACK`, required `NORTHSTAR_CHAMPION_REVIEW_DIR` automatically created). The latter is a local declared four-wins checkpoint and exact straight walk-up, not a campaign playthrough. It renders Champion and the protected original Hall of Fame and checks actual original blocked alcoves as well as retained north gate and former pillar floor.
