@@ -2776,6 +2776,17 @@ fn fast_host_field_a_latch_rejects_shell_only_modal_and_focus_loss() -> anyhow::
     assert!(!may_latch_idle_overworld_a(&mut shell));
     shell.start_menu_cursor = None;
     assert!(may_latch_idle_overworld_a(&mut shell));
+    // The desktop overlay's actual early-return cancellation must remove
+    // its prior field receipt, not a distinct queued modal A or direction.
+    shell.pending_overworld_a_press = true;
+    shell.pending_ui_button_presses.extend([KeyCode::KeyZ, KeyCode::ArrowUp]);
+    cancel_latched_overworld_a(&mut shell);
+    assert!(!shell.pending_overworld_a_press);
+    assert_eq!(shell.pending_ui_button_presses.iter().copied().collect::<Vec<_>>(), vec![KeyCode::ArrowUp]);
+    shell.pending_ui_button_presses.push_back(KeyCode::KeyZ);
+    cancel_latched_overworld_a(&mut shell);
+    assert_eq!(shell.pending_ui_button_presses.iter().copied().collect::<Vec<_>>(), vec![KeyCode::ArrowUp, KeyCode::KeyZ]);
+    shell.pending_ui_button_presses.clear();
 
     let mut app = integrated_shell_test_app(shell);
     app.update();

@@ -141,6 +141,10 @@ fn apply_keyboard_input(
     let _profile_span = native_profile::input();
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     if desktop.is_some_and(|prefs| prefs.block_game) {
+        // The desktop overlay can open between the physical edge and its
+        // source tick. It intentionally waits for release before reopening
+        // gameplay; never replay that old field tap behind the overlay.
+        cancel_latched_overworld_a(&mut runtime_shell);
         timer.stage_presentation_ticks(0);
         return;
     }
@@ -3802,6 +3806,15 @@ fn update_visible_stationary_movement_frame(runtime_shell: &mut BevyRuntimeShell
         scene.visible_object_facings.insert(object_id, facing);
     }
     Ok(())
+}
+
+/// Cancel only the pending ordinary-field A receipt, not an unrelated modal
+/// key or direction. An overlay takes input ownership before the source tick.
+#[cfg(any(test, all(feature = "standalone", not(target_arch = "wasm32"))))]
+fn cancel_latched_overworld_a(runtime_shell: &mut BevyRuntimeShell) {
+    if std::mem::take(&mut runtime_shell.pending_overworld_a_press) {
+        runtime_shell.pending_ui_button_presses.retain(|key| *key != KeyCode::KeyZ);
+    }
 }
 
 /// Do not use the general A dispatcher alone: naming/mail and other
