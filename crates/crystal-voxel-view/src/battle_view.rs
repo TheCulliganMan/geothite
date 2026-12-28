@@ -2292,14 +2292,16 @@ fn sync_battle_scene(
     }
     if create_stage {
         let mut gorge_stone=SurfaceMeshData::default();
+        let mut gorge_falls=SurfaceMeshData::default();
         let (mut geometry, mut ground) = if kettle_stage {
             let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
-            kettle::append(&mut g,&mut m,&mut gorge_stone);(m,g)
+            kettle::append(&mut g,&mut m,&mut gorge_stone,&mut gorge_falls);(m,g)
         } else {arena_parts(frame.environment, frame.doubles.is_some())};
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
             ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
             gorge_stone.colors=vertex_lit_colors(&gorge_stone,Quat::IDENTITY);
+            gorge_falls.colors=diffuse_vertex_colors(&gorge_falls,Quat::IDENTITY,[0.85,0.91,0.94],0.08,0.18);
         }
         let stage = commands
             .spawn((
@@ -2311,7 +2313,7 @@ fn sync_battle_scene(
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
-        if let Some(slot) = (if kettle_stage {Some(ground_material::BRULE_BASALT)} else {ground_material::slot(frame.environment)})
+        if let Some(slot) = (if kettle_stage {Some(ground_material::BRULE_SHELF)} else {ground_material::slot(frame.environment)})
             && !ground.indices.is_empty()
         {
             let mut ground_mesh = ground.into_mesh();
@@ -2334,6 +2336,11 @@ fn sync_battle_scene(
             commands.spawn((Mesh3d(meshes.add(cliff_mesh)),
                 MeshMaterial3d(scene.ground_materials[ground_material::BRULE_BASALT].clone()),
                 Transform::IDENTITY,Visibility::Inherited,RenderLayers::layer(BATTLE_LAYER),ChildOf(stage)));
+            let mut fall_mesh=gorge_falls.into_mesh();
+            if !scene.vertex_lighting {let _=fall_mesh.generate_tangents();}
+            commands.spawn((Mesh3d(meshes.add(fall_mesh)),
+                MeshMaterial3d(scene.ground_materials[ground_material::BRULE_FALLS].clone()),
+                Transform::IDENTITY,Visibility::Inherited,bevy::light::NotShadowCaster,RenderLayers::layer(BATTLE_LAYER),ChildOf(stage)));
             kettle::populate(&mut commands,&mut meshes,&mut materials,&scene.surface_material,stage);
         } else if frame.environment == VisualBattleEnvironment::Water {
             shore::populate(&mut commands, &mut meshes, &scene.surface_material, stage);
@@ -2383,7 +2390,10 @@ fn sync_battle_scene(
         material.base_color = base_color;
         material.emissive = emissive;
     }
-    if let Some(slot) = (if kettle_stage {Some(ground_material::BRULE_BASALT)} else {ground_material::slot(frame.environment)}) {
+    let stage_slots = if kettle_stage {
+        [Some(ground_material::BRULE_BASALT),Some(ground_material::BRULE_SHELF),Some(ground_material::BRULE_FALLS)]
+    } else { [ground_material::slot(frame.environment),None,None] };
+    for slot in stage_slots.into_iter().flatten() {
         let handle = &scene.ground_materials[slot];
         if materials.get(handle).is_some_and(|material| {
             material.base_color != base_color || material.emissive != emissive

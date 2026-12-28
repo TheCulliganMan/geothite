@@ -8,8 +8,10 @@ use bevy::{
 };
 use crystal_render_api::VisualBattleEnvironment as Env;
 
-pub(super) const COUNT: usize = 5;
+pub(super) const COUNT: usize = 7;
 pub(super) const BRULE_BASALT: usize = 4;
+pub(super) const BRULE_SHELF: usize = 5;
+pub(super) const BRULE_FALLS: usize = 6;
 pub(super) fn slot(env: Env) -> Option<usize> {
     Some(match env {
         Env::Meadow | Env::Forest => 0,
@@ -50,6 +52,8 @@ fn encoded(slot: usize) -> [&'static [u8]; 3] {
         2 => maps!("ice"),
         3 => maps!("slate"),
         BRULE_BASALT => maps!("brule-basalt"),
+        BRULE_SHELF => maps!("brule-shelf"),
+        BRULE_FALLS => maps!("brule-falls"),
         _ => unreachable!(),
     }
 }
@@ -150,7 +154,7 @@ pub(super) fn material(
         normal_map_texture: norm,
         metallic_roughness_texture: rough,
         perceptual_roughness: 1.,
-        reflectance: if i == 2 { 0.34 } else { 0.15 },
+        reflectance: if i == 2 || i == BRULE_FALLS { 0.34 } else { 0.15 },
         metallic: 0.,
         unlit: vertex_lighting,
         ..default()
