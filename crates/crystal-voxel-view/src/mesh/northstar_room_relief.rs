@@ -49,6 +49,8 @@ mod presentation;
 mod signature;
 #[path = "northstar_room_relief/lighthouse.rs"]
 mod lighthouse;
+#[path = "northstar_room_relief/duluth_shops.rs"]
+mod duluth_shops;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -70,6 +72,7 @@ fn plans() -> &'static [Plan] {
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/north_bell.json")).expect("source-authenticated North Bell ship"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/grandstand.json"))
             .expect("source-authenticated Fair stadium"));
+        all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-duluth-shops/relief.json")).expect("exact five Duluth shop plans"));
         all
     })
 }
@@ -481,7 +484,7 @@ impl Kit<'_> {
             }
         }
         let lighthouse_plan = &plans()[self.plot.plan];
-        if lighthouse::furniture(self, lighthouse_plan) || ice_operations::floor(self, role)
+        if duluth_shops::fixture(self,lighthouse_plan) || lighthouse::furniture(self, lighthouse_plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -666,6 +669,7 @@ pub(super) fn finish_scene(
     grid: &GridGeometry,
 ) {
     floor_material::append(mesh, frame, grid);
+    duluth_shops::floor(mesh,frame,grid);
     champion_floor::append(mesh, frame, grid);
     presentation::finish(mesh, frame, grid);
 }
@@ -750,6 +754,8 @@ pub(super) fn append(
             };
             if arena::champion_return(&mut k,p) {
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
+            } else if duluth_shops::wall(&mut k,p) {
+                // Exact retail cutaway and wall glazing.
             } else if lighthouse::wall(&mut k,p) {
                 // True architectural lighthouse wall courses.
             } else if ice_operations::wall(&mut k,p) {
