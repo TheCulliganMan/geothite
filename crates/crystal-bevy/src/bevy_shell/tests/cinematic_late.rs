@@ -42,6 +42,16 @@ fn cinematic_late_native_freight_battle_retreat_and_legacy() -> Result<()> {
             assert!(!event(&c, GUARD) && !event(&c, SHIP));
         } else {
             page(&mut c, "MnN2LateFreightText");
+            let hold=&r.data().maps["MnDuluthOreHold"];
+            for (label,words) in [
+                ("MnN2LateFreightText",["LODE wants the ore beneath the lakes", "ICE wants the shore houses empty"]),
+                ("MnN2LateFreightWon",["first pumps are already drawing water", "won't stop for a piece of paper"]),
+            ] {
+                let actual=hold.script_text_bodies[label].commands.iter().filter_map(|row|row.args.first())
+                    .map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+                for word in words {assert!(actual.contains(word),"actual mandatory {label} must expose {word:?}");}
+            }
+
             c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-north-bell-freight-guard")?;
             assert!(!event(&c, GUARD) && !event(&c, SHIP) && !event(&c, SIGNAL));
             assert!(rochester_earned::try_battle(

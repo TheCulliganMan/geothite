@@ -640,6 +640,10 @@ fn finish_from_relay(
         "EVENT_MN_ICE_ENFORCER_DEFEATED"
     ));
     finish(&mut c);
+    let warning=r.data().maps["MnMinneapolisDispatchOffice"].script_text_bodies["MnMPICEWonText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(warning.contains("ELLIS stays locked")&&warning.contains("east wall"),"Voss's actual battle result points to the next genuine cell interaction");
+    assert!(!event(&c,RESCUED),"enforcer's defeat never silently frees Ellis");
     walk(&mut c, r, (11, 6));
     talk(&mut c, GameButton::Right);
     choice(&mut c, true);

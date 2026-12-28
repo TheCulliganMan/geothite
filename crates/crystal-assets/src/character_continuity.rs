@@ -95,8 +95,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnNICECaptainOfferText",
                 &[
-                    "VOSS: One call from that dispatcher stops our train. Take his key, REED.",
-                    "I'll see that your kit and pay are waiting when the pump leaves.",
+                    "VOSS: ELLIS could stop our train. Anyone who might warn the shore goes on my list.",
+                    "Take his key, REED. Your kit and pay wait when the pump leaves.",
                 ],
             ),
             (
@@ -138,7 +138,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnMPICEWonText",
                 &[
                     "A whistle blows.",
-                    "VOSS: Right on time. Your win means nothing to the train.",
+                    "VOSS: Right on time. Freight is gone. Forget what I told REED. ELLIS stays locked.",
+                    "His cell is on the east wall. I won't open it.",
                 ],
             ),
             (
@@ -416,13 +417,22 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
     ),
     (
         "MnDuluthOreHold",
-        &[(
-            "MnN2LateFreightText",
-            &[
-                "VOSS: That crate doesn't appear on your manifest. I'd keep it that way.",
-                "Get off this ship. Or try to make me.",
-            ],
-        )],
+        &[
+            (
+                "MnN2LateFreightText",
+                &[
+                    "VOSS: LODE wants the ore beneath the lakes. ICE wants the shore houses empty.",
+                    "A pump does both. This crate isn't your business. Get off my ship!",
+                ],
+            ),
+            (
+                "MnN2LateFreightWon",
+                &[
+                    "VOSS: Keep the manifest. The first pumps are already drawing water.",
+                    "Our crew won't stop for a piece of paper.",
+                ],
+            ),
+        ],
     ),
     (
         "MnBoundaryIntake",

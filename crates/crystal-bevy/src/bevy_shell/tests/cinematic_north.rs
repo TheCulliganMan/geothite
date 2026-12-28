@@ -721,7 +721,7 @@ fn cinematic_harbor_manifest_engineer_tunes_real_console_before_signal() -> anyh
     let tile=c.snapshot()?.visible_object_runtime_tiles[ENGINEER];
     assert_eq!((tile.x,tile.y),(11,5),"engineer returns to station before the genuine receipt");
     assert!(!event(&c,SIGNAL));
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MN_HARBOR_RECEIVERText",&["FINN's meter","pumps taking water","coastal rescue frequency"]);
     assert!(event(&c,SIGNAL));
     assert!(!event(&c,"EVENT_MN_RADIO_ICE_CLEAR"));
     assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));
