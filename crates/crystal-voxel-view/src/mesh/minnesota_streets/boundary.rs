@@ -373,6 +373,16 @@ impl Model<'_> {
             ],
             paint,
         );
+        if self.snow {
+            // Existing dry granite shoulder, same outline and mineral side.
+            // The real thin cap fits the final tilted cross-section rather
+            // than painting its wet base or the entire vertical rock face.
+            self.mass(&[
+                [x-w*0.12,y+h*0.87,z+d*0.04,w*0.74,d*0.70],
+                [x-w*0.18,y+h+0.014,z,w*0.55,d*0.54],
+                [x-w*0.20,y+h+0.042,z-d*0.01,w*0.49,d*0.48],
+            ],[0.84,0.91,0.96]);
+        }
     }
 
     fn flowers(&mut self, x: f32, z: f32, tone: Paint) {
@@ -568,6 +578,14 @@ impl Model<'_> {
                 ],
                 [0.85, 0.71, 0.612],
             );
+            if self.snow {
+                // The high flat ledge is a separate, precise upper surface.
+                // Leave its pink feldspar face and quartz ribbon uncovered.
+                self.mass(&[
+                    [x-0.17,h,z,w*0.73,w*0.56],
+                    [x-0.19,h+0.035,z,w*0.70,w*0.54],
+                ],[0.88,0.94,0.98]);
+            }
             self.stone([x - 0.24, h - 0.03, z], [w * 0.46, 0.126, w * 0.43], LICHEN);
         }
         self.flowers(1.34, 1.34, [0.98, 0.21, 0.17]);
@@ -795,6 +813,22 @@ mod tests {
         assert!(scene(&view).textured.positions.is_empty());
     }
 
+    #[test]
+    fn boundary_granite_portage_and_palisade_caps_keep_lower_mineral_and_exact_plots(){
+        // Actual pack native 0x91, all four WALL, 16 original f0..fe glyphs:
+        // [68,12] portage and [104,72] palisade normalized to Johto stock05.
+        for (map,x,y) in [("MnBoundarySafariC00R02",34,6),("MnBoundarySafariC01R00",52,36)] {
+            let mut view=plot(map,x,y);view.snow_ground=Some(false);let clear=scene(&view);
+            view.snow_ground=Some(true);let snow=scene(&view);
+            assert_eq!(clear.authored_cells,snow.authored_cells);assert_eq!(clear.footing_heights,snow.footing_heights);
+            assert_eq!(clear.textured,snow.textured);
+            assert_eq!(&clear.solid.positions[..32],&snow.solid.positions[..32]);
+            assert_eq!(&clear.solid.colors[..32],&snow.solid.colors[..32]);
+            assert!(snow.solid.positions.iter().zip(&snow.solid.colors).any(|(p,c)|p[1]>12.&&c[0]>0.8&&c[1]>0.9&&c[2]>0.95));
+            assert!(snow.solid.positions.iter().all(|p|(0.0..32.).contains(&p[0])&&(0.0..32.).contains(&p[2])));
+            assert_eq!(snow.solid.cutaway_ranges,[0..snow.solid.positions.len()]);
+        }
+    }
     #[test]
     fn native_boundary_jack_pine_and_stored_canoe_preserve_exact_plots_when_snowing(){
         for (map,x,y) in [("MnBoundarySafariC00R00",34,26),("MnBoundarySafariC01R01",40,44),("MnBoundaryWaters",26,8)] {
