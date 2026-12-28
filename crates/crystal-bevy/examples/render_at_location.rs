@@ -58,6 +58,7 @@ struct Args {
     live: bool,
     preview_flag: Option<String>,
     preview_doll: Option<String>,
+    native_fishing: bool,
 }
 
 fn main() -> Result<()> {
@@ -115,6 +116,9 @@ fn main() -> Result<()> {
             || args.date.is_some())
     {
         bail!("--save requires a single saved scene without batch or preview overrides");
+    }
+    if args.native_fishing && env::var("CRYSTAL_RENDER_TEST_HOLD_BATTLE").as_deref() != Ok("1") {
+        bail!("--native-fishing must hold on the actual cast battle");
     }
     let started = std::time::Instant::now();
     if args.view == ViewMode::Both
@@ -250,6 +254,7 @@ fn render_single_map(
         args.preview_flag,
         (
             args.preview_doll.as_ref(),
+            args.native_fishing,
             args.save
                 .as_ref()
                 .map(|path| { std::fs::metadata(path).and_then(|m| m.modified()) })
@@ -323,7 +328,8 @@ fn render_single_map(
                 .transpose()?,
             render_test_preview_flag: args.preview_flag,
             render_test_preview_doll: args.preview_doll,
-            render_test_party: args.save.is_none(),
+            render_test_party: args.save.is_none() && !args.native_fishing,
+            render_test_fishing_encounter: args.native_fishing,
             ..Default::default()
         },
     )?;
@@ -712,6 +718,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut live = false;
     let mut preview_flag = None;
     let mut preview_doll = None;
+    let mut native_fishing = false;
     let mut values = values.into_iter();
     while let Some(flag) = values.next() {
         match flag.as_str() {
@@ -735,6 +742,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
                 kanto_interiors = true;
             }
             "--live" => live = true,
+            "--native-fishing" => native_fishing = true,
             "--preview-flag" => preview_flag = Some(next_value(&mut values, "--preview-flag")?),
             "--preview-doll" | "--preview-big-doll" => {
                 preview_doll = Some(next_value(&mut values, &flag)?)
@@ -764,6 +772,15 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             }
             _ => bail!("unknown argument '{flag}'"),
         }
+    }
+    if native_fishing && (save.is_some() || !map.as_deref().is_some_and(|m|m.starts_with("Mn"))
+        || view != Some(ViewMode::Both) || date.is_none() || screenshot.is_none()
+        || walk.as_deref().is_none_or(|route| !route.starts_with('F') || route.len()>128
+            || !route.chars().all(|c|matches!(c,'F'|'A')))
+        || live || list_maps || all_maps || !maps.is_empty() || output_dir.is_some()
+        || record.is_some() || measure.is_some() || preview_flag.is_some() || preview_doll.is_some())
+    {
+        bail!("--native-fishing requires a fresh single Minnesota map, fixed date, --view both, screenshot, and ordinary F/A input; no saves or preview flags");
     }
     if date.is_some() && (save.is_some() || list_maps) {
         bail!("--date applies only to fresh location fixtures, never saved games or map lists");
@@ -827,6 +844,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
         live,
         preview_flag,
         preview_doll,
+        native_fishing,
     })
 }
 
@@ -877,7 +895,8 @@ fn print_usage() {
          (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] | \
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
          [--view 2d|3d|both] [--hour <0..23>] [--date YYYY-MM-DD]]
-Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture."#
+Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
+--native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );
 }
 
@@ -885,6 +904,16 @@ Preview flags also support explicit --maps lists; each map gets a fresh disposab
 mod tests {
     use super::*;
 
+    #[test]
+    fn native_fishing_requires_disposable_pair_and_actual_select_inputs() {
+        let parse=|extra:&str| parse_args("--pack pack --map MnLeechLake --date 2026-07-01 --view both --screenshot lake.png --native-fishing"
+            .split_whitespace().chain(extra.split_whitespace()).map(str::to_owned));
+        assert!(parse("--walk FAAAAFAAAA").unwrap().native_fishing);
+        for extra in ["--walk AAAA","--walk FR","--walk FAAAA --save player","--walk FAAAA --preview-flag EVENT_TEST",
+            "--walk FAAAA --map Route32","--walk FAAAA --view 3d","--walk FAAAA --all-maps"] {
+            assert!(parse(extra).is_err(),"{extra}");
+        }
+    }
     #[test]
     fn timed_captures_use_only_standalone_location_fixtures() {
         let parse = |extra: &str| {

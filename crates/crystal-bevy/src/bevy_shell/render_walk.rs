@@ -540,7 +540,8 @@ pub(super) fn install(
             'A' => Ok(KeyCode::KeyZ),
             'B' => Ok(KeyCode::KeyX),
             'S' => Ok(KeyCode::Enter),
-            _ => Err(anyhow::anyhow!("--walk accepts only R,L,U,D,A,B,S")),
+            'F' => Ok(KeyCode::Backspace),
+            _ => Err(anyhow::anyhow!("--walk accepts only R,L,U,D,A,B,S,F (Select)")),
         })
         .collect::<Result<Vec<_>>>()?;
     anyhow::ensure!(!route.is_empty(), "--walk must contain directions");
@@ -739,6 +740,15 @@ pub(super) fn drive(
         && ((walk.hold_on_battle && visible_battle)
             || (walk.hold_on_move_menu && visible_move_menu))
     {
+        if walk.route.contains(&KeyCode::Backspace) {
+            let origin=runtime.battle_origin.published().expect("native fishing requires a real battle origin");
+            assert_eq!(origin.kind,BattleOriginKind::Wild);
+            assert_eq!(origin.battle_type,"BATTLETYPE_FISH");
+            assert!(matches!(&origin.contact,Some(BattleOriginContact::FishingWaterTarget{map_id,..}) if map_id==&origin.source.map_name));
+            assert!(runtime.battle_origin.bound_fishing.as_ref().is_some_and(|bound|bound.publication.is_some() && bound.anchors.is_some()),
+                "native fishing requires witnessed rendered shoreline, not a synthetic battle stage");
+            println!("witnessed native fishing battle: {:?}",origin.contact);
+        }
         if walk.running_input {
             let origin = runtime
                 .battle_origin
