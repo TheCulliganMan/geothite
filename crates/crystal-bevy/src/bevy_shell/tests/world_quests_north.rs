@@ -461,6 +461,66 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
     assert!(!event(&c, "EVENT_MN_FALLS_VOYAGEURS_ARRIVAL"));
     Ok(())
 }
+/// Returning to the keeper or artist should reveal the specific outstanding
+/// clue, including the horn action (not just reading), without setting it.
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_two_lights_visible_reminders_follow_actual_missing_receipt() -> Result<()> {
+    let (root,r)=load();
+    let keeper="MnR11SplitRockLighthouseQuarters";
+    let keeper_script="MnR11SplitRockLighthouseCaretaker";
+    let artist="MnGrandMaraisArtistHouse";
+    let artist_script="MnGrandMaraisArtistHouseArtist";
+    const START: &[&str]=&["LIGHT_START"];
+    const CLIFF: &[&str]=&["LIGHT_START","LIGHT_SPLIT"];
+    const HORN: &[&str]=&["LIGHT_START","LIGHT_SPLIT","LIGHT_HORN"];
+    const ALL: &[&str]=&["LIGHT_START","LIGHT_SPLIT","LIGHT_HORN","LIGHT_MARAIS"];
+    const DONE: &[&str]=&["LIGHT_START","LIGHT_SPLIT","LIGHT_HORN","LIGHT_MARAIS","LIGHT_DONE"];
+    const FLAGS: &[&str]=&["LIGHT_START","LIGHT_SPLIT","LIGHT_HORN","LIGHT_MARAIS","LIGHT_DONE","LIGHT_CHOICE","LIGHT_PRIZE"];
+    for (room,script,seeded,label,expected) in [
+        (keeper,keeper_script,START,"MnWqnKeeperCliffText","telescope"),
+        (keeper,keeper_script,CLIFF,"MnWqnKeeperHornText","say YES"),
+        (keeper,keeper_script,HORN,"MnWqnKeeperHarborText","GRAND MARAIS"),
+        (keeper,keeper_script,ALL,"MnWqnKeeperArtistText","ARTIST HOUSE"),
+        (keeper,keeper_script,DONE,"MnWqnKeeperRewardText","PACK"),
+        (artist,artist_script,START,"MnWqnArtistSplitText","telescope"),
+        (artist,artist_script,CLIFF,"MnWqnArtistHornText","say YES"),
+        (artist,artist_script,HORN,"MnWqnArtistMaraisText","telescope"),
+    ] {
+        let (mut c,face)=open(&root,&r,room,script,seeded)?;
+        let before=quantity(&c,"WATER_STONE");
+        page(&mut c,label);
+        let mut seen=Vec::<String>::new();
+        for _ in 0..64 {
+            c.wait_frames(128)?;
+            let snap=c.snapshot()?;
+            let Some(text)=snap.ui.text.as_ref() else {break};
+            if text.label!=label {break}
+            if let Some(page)=text.asm_text.as_ref() {
+                if seen.last()!=Some(page) {
+                    seen.push(page.clone());
+                    let name=format!("{label}-p{:02}",seen.len());
+                    eprintln!("NATIVE LIGHTHOUSE REMINDER {name}: {}",page.replace('\n'," | "));
+                    c=art(c,&name)?;
+                }
+            }
+            press(&mut c,A);
+        }
+        let visible=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(visible.contains(expected),"{label}: {visible}");
+        finish(&mut c);
+        assert_eq!(before,quantity(&c,"WATER_STONE"));
+        for flag in FLAGS { assert_eq!(has(&c,flag),seeded.contains(flag)); }
+        // Reopening is a durable reminder, not a transient invitation or
+        // a quest reward. The keeper's original lore follows as usual.
+        talk(&mut c,face);
+        page(&mut c,label);
+        finish(&mut c);
+        for flag in FLAGS { assert_eq!(has(&c,flag),seeded.contains(flag)); }
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
 fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {

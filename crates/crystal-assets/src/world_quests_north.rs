@@ -792,7 +792,8 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
 }
 fn light_keeper(room: &mut MapModule) -> Result<()> {
     let mut rows = vec![c("faceplayer", &[])];
-    rows.extend(on(LIGHT, "MnWqnLightKeeperOld"));
+    rows.extend(on(LIGHT_PRIZE, "MnWqnLightKeeperOld"));
+    rows.extend(on(LIGHT, "MnWqnLightKeeperProgress"));
     rows.push(go("MnWqnLightOffer"));
     wrap(
         room,
@@ -816,11 +817,30 @@ fn light_keeper(room: &mut MapModule) -> Result<()> {
         "MnWqnLightAccept",
         LIGHT,
         &[
-            "Look through the telescope upstairs, then read the FOG SIGNAL exhibit on the ground floor.",
-            "When you reach GRAND MARAIS, look through that beacon's telescope. My niece is in the ARTIST HOUSE there.",
+            "Go upstairs to the lantern gallery. Face the telescope and press A. Then go down to the ground floor and read the FOG SIGNAL exhibit. Test its horn!",
+            "At GRAND MARAIS, climb the harbor beacon and use its telescope. Bring the three findings to SIV in the ARTIST HOUSE. Come back here if you need a reminder.",
         ],
         vec![],
     );
+    // The invitation persists, but the original keeper used to give only
+    // static tower lore on every return, even when the player forgot which
+    // exhibit to use. Point to the next real missing interaction, then keep
+    // his original conversation accessible.
+    let mut progress = on(LIGHT_DONE, "MnWqnKeeperReward").to_vec();
+    progress.extend(off(LIGHT_SPLIT, "MnWqnKeeperCliff"));
+    progress.extend(off(LIGHT_HORN, "MnWqnKeeperHorn"));
+    progress.extend(off(LIGHT_MARAIS, "MnWqnKeeperHarbor"));
+    progress.push(go("MnWqnKeeperArtist"));
+    put(room, "MnWqnLightKeeperProgress", progress);
+    for (label, lines) in [
+        ("MnWqnKeeperCliff", &["LEIF: Go upstairs to the lantern gallery. Face the telescope and press A. We still need the cliff light."][..]),
+        ("MnWqnKeeperHorn", &["LEIF: Take the stairs down to the ground floor. Read the FOG SIGNAL exhibit and say YES to test its horn."][..]),
+        ("MnWqnKeeperHarbor", &["LEIF: You've checked this tower! Head north to GRAND MARAIS. Climb the harbor beacon and use its telescope."][..]),
+        ("MnWqnKeeperArtist", &["LEIF: All three findings are ready. Talk to SIV in the ARTIST HOUSE at GRAND MARAIS for your postcard."][..]),
+        ("MnWqnKeeperReward", &["LEIF: SIV still has your gift at the GRAND MARAIS ARTIST HOUSE. Leave room in your PACK and go see her."][..]),
+    ] {
+        revisit(room, label, lines, "MnWqnLightKeeperOld");
+    }
     Ok(())
 }
 fn light_telescope(
@@ -888,7 +908,7 @@ fn light_artist(room: &mut MapModule) -> Result<()> {
     rows.extend(on(LIGHT_PRIZE, "MnWqnArtistReturn"));
     rows.extend(on(LIGHT_DONE, "MnWqnLightPrize"));
     rows.extend(off(LIGHT_SPLIT, "MnWqnArtistSplit"));
-    rows.extend(off(LIGHT_HORN, "MnWqnArtistSplit"));
+    rows.extend(off(LIGHT_HORN, "MnWqnArtistHorn"));
     rows.extend(off(LIGHT_MARAIS, "MnWqnArtistMarais"));
     rows.push(go("MnWqnArtistChoice"));
     wrap(
@@ -901,14 +921,21 @@ fn light_artist(room: &mut MapModule) -> Result<()> {
         room,
         "MnWqnArtistSplit",
         &[
-            "SIV: Uncle Leif wanted the cliff station and horn notes first. Read the telescope upstairs and the ground floor FOG SIGNAL exhibit at SPLIT ROCK.",
+            "SIV: I'm missing the cliff light. Go to SPLIT ROCK lighthouse. Climb to the lantern gallery and press A at the telescope.",
+        ],
+    );
+    line(
+        room,
+        "MnWqnArtistHorn",
+        &[
+            "SIV: I've got the cliff light! Go back to SPLIT ROCK. Read the ground floor FOG SIGNAL exhibit and say YES to test its horn.",
         ],
     );
     line(
         room,
         "MnWqnArtistMarais",
         &[
-            "SIV: Now look through the telescope at the GRAND MARAIS beacon upstairs. Watch how low it stands against the harbor.",
+            "SIV: Only our harbor light is missing! Climb the GRAND MARAIS lighthouse and press A at the upstairs telescope. Then come back here.",
         ],
     );
     menu(
