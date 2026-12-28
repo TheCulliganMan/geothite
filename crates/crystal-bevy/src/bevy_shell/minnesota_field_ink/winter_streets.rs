@@ -500,7 +500,7 @@ impl<'a> Native<'a> {
     }
 
     pub(super) fn draw_park_rim(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if self.field.map.map_name!="MnR04C00R00"||!matches!(block,0x1c..=0x26){return false;}
+        if self.field.map.map_name!="MnR04C00R00"||!matches!(block,0x1c..=0x26|0x40|0x43|0x46|0x47){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
