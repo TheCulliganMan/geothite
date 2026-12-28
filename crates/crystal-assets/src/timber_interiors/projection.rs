@@ -458,6 +458,7 @@ pub fn resolve(
         super::duluth_shops::apply(art,map,tileset,width,blocks,room)?;
         super::training_courts::apply(art,map,tileset,width,blocks,room)?;
         super::department_venues::apply(art,map,tileset,width,blocks,room)?;
+        super::capitol_archives::apply(art,map,tileset,width,blocks,room)?;
     }
     Ok(base)
 }

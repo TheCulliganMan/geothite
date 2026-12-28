@@ -59,6 +59,8 @@ mod duluth_shops;
 mod training_courts;
 #[path = "northstar_room_relief/department.rs"]
 mod department;
+#[path = "northstar_room_relief/capitol_archives.rs"]
+mod capitol_archives;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -86,6 +88,7 @@ fn plans() -> &'static [Plan] {
         let department:Vec<Plan>=serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-department-venues/relief.json")).expect("exact department floor source");
         all.retain(|p|!department.iter().any(|d|d.map==p.map));
         all.extend(department);
+        all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-capitol-archives/relief.json")).expect("exact Capitol records source"));
         all
     })
 }
@@ -500,7 +503,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -774,6 +777,8 @@ pub(super) fn append(
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
             } else if medical_rooms::wall(&mut k,p) {
                 // Source-authenticated clinical/cleanroom wall courses.
+            } else if capitol_archives::wall(&mut k,p) {
+                // Native records-shell construction.
             } else if department::wall(&mut k,p) {
                 // Shared department construction and native sign faces.
             } else if training_courts::wall(&mut k,p) {
