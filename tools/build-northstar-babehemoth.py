@@ -74,7 +74,35 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
    groove=.5+.5*math.cos(5*a+1.8*t+PI)
    r*=1+.075*ridge*wave(t)**.7
    c=pigment(c[0]*(1-.19*groove*wave(t)),c[1]+.15*groove*wave(t),c[2])
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),c
+  delta=r*(width(t)*u*lateral+depth(t)*f*normal)
+  if 'crescent ivory ox horn' in name:
+   # Actual legendary ivory is a crescent blade rather than a
+   # swollen tube. Preserve the exposed silhouette's outer bend
+   # and exact horn points; hollow the inner curve and sharpen its
+   # depth along the true longitudinal root.
+   inward=max(0,-math.copysign(1,p.x)*delta.x)
+   delta.x+=math.copysign(1,p.x)*inward*.49*clamp((t-.12)*4)
+   delta.z*=1-.43*clamp((t-.10)*4)
+   seat=clamp(1-t/.34)**1.45
+   p=p+Vector((-math.copysign(1,p.x)*12.0*seat,-12.0*seat,0))
+   line=clamp(1-9*abs(math.sin(5*PI*t+.15*u)))
+   c=pigment(c[0],c[1]+.12*line*wave(t),c[2]+.09*line*wave(t))
+  if 'shoulder fur lock' in name or 'chest beard and mane lock' in name:
+   # Layered snowy fur hangs from the real neck, with tapered
+   # sharp ends and longitudinal folds instead of cotton ropes.
+   delta.z*=1-.38*clamp((t-.13)*3.5)
+   delta.x*=1-.24*clamp((t-.50)*3.5)
+   delta.z+=1.15*wave(t)*math.cos(3*a+2*t)*clamp((t-.2)*3)
+  if 'haunch and hock' in name:
+   # Shift the genuine upper shank rearward and return into its
+   # existing cloven toe support. Articulate anatomical hock.
+   delta.x*=1-.18*clamp((t-.36)*4)*clamp((.97-t)*6)
+   p=p+Vector((0,0,-5.5*math.sin(2*PI*t)*wave(t)*clamp((t-.18)*4)+7.5*wave(t)*clamp((t-.62)*4)))
+  if 'foreleg musculature' in name:
+   delta.x*=1-.21*clamp((t-.30)*3.5)*clamp((.94-t)*5)
+   delta.z*=1-.14*clamp((t-.16)*3.5)*clamp((.94-t)*5)
+   p=p+Vector((0,0,3.5*math.sin(2*PI*t)*wave(t)))
+  return tuple(p+delta),c
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 def oval(species,name,joint,center,radii,colour,rows=18,sides=22):
@@ -94,6 +122,9 @@ def body(t,a):
  rump=math.exp(-((t-.32)/.26)**2)
  x=r*(33+11*shoulder+5*rump)*u
  y=46+10*shoulder+r*(28+9*shoulder)*v
+ # The approved ox has a pointed white withers crest rather than a
+ # perfectly spherical back. Raise the real continuous fur surface.
+ y+=7.0*max(0,1-abs(t-.71)/.095)**.70*max(0,v)**6
  z=-62+114*t
  # The approved snowy mantle covers the upper shoulder well down the
  # back, with broad overlapping fur points, not a ring of narrow locks.
@@ -118,7 +149,7 @@ def skull(t,a):
  width=25*(1-.25*t)+3.5*math.exp(-((t-.74)/.2)**2)
  x=r*width*u;y=62-16*t+r*(21-7*t)*v;z=32+56*t
  brow=clamp((v-.13)*2.8)*clamp((.66-t)*3.5)*clamp(.66+1.3*(.55-abs(u)))
- dark=clamp((t-.60)*3.5+(-v-.12)*1.8)
+ dark=clamp((t-.56)*3.5+(-v-.12)*1.8+.35*clamp((abs(u)-.48)*2.6)*clamp((v+.1)*3))
  return(x,y,z),pigment(.90*brow,.96*(1-max(brow,dark)),.96*dark*(1-brow))
 mesh_part(species,'long angular powerful bovine skull','head',30,32,skull,0)
 # Broad, real flat-front ox nose/muzzle rounded at lower edge. Its actual
@@ -156,7 +187,8 @@ for s in [-1,1]:
  for j in range(4):
   z=(36,20,2,-18)[j]
   def fur(t,s=s,j=j,z=z):
-   return(s*(21+(18-j)*wave(t*.81)+3*t),81-(43+3*(j%2))*t+1.3*j,z-(12+3*j)*t)
+   seat=clamp(1-t/.55)**1.7
+   return(s*(21+(18-j)*wave(t*.81)+3*t-(3+j*.8)*seat),81-(43+3*(j%2))*t+1.3*j-(7+3.9*j)*seat,z-(12+3*j)*t)
   curve(species,'layered cascading white shoulder fur lock','body',18,18,fur,lambda t:(11.5-j*.65)*(1-.68*t),lambda t:(12.0-j*.65)*(1-.55*t),lambda t,u,v:pigment(.98*clamp(.79+.26*v),.38*clamp(-v),.12*clamp(-v)))
  # Additional actual chest mane taper hangs over foreleg above shoulder.
  def breast(t,s=s):
@@ -202,6 +234,7 @@ scene['source']='Original legendary Minnesota blue ox Babehemoth, exact source i
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'babehemoth.blend').resolve()),compress=True)
 print('BABEHEMOTH_PARTS',len(parts),'vertices',sum(len(p['positions'])for p in parts))
 
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 # CPU front/rear studio proof from actual source geometry only.
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=900;scene.render.resolution_y=820;scene.render.resolution_percentage=100
