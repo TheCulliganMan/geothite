@@ -167,6 +167,17 @@ pub(super) fn finish(
         {
             continue;
         }
+        // Mankato's exact original grassy peninsula is not exposed rock.
+        // The generic shore rule would steal its authentic lawn top from
+        // the later civic-turf owner, painting a full mustard source cell.
+        // Keep existing terrain faces and datum for the normal turf pass;
+        // the adjoining actual ShoreBand and liquid retain their owners.
+        let tile = cells[i];
+        let p = [origin[0] + tile.column as i32, origin[1] + tile.row as i32];
+        if shapes[i] == CellShape::Flat && super::mankato_civic_turf::pond_lawn_source(map, p, tile)
+        {
+            continue;
+        }
         let Some(palette) =
             palettes[usize::from(cells[i].source.tileset_id.as_ref() == "johto_modern")]
         else {
@@ -217,6 +228,100 @@ mod external_tests;
 mod tests {
     use super::*;
 
+    #[test]
+    fn native_mankato_peninsula_turf_is_not_stolen_by_generic_rock_bank() {
+        // Actual native [16,12] south lawn row at x64..66, y51,
+        // followed by water block [16,13]: real ShoreBand at west x64,
+        // water glyph20 at x65 and x66, not a newly authorized shore.
+        let g = GridGeometry {
+            width: 3,
+            height: 3,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut images = TerrainImageSamples::default();
+        let mut handles = bevy::prelude::Assets::<bevy::prelude::Image>::default();
+        let texture = handles.add(bevy::prelude::Image::default());
+        images.pixels.insert(
+            texture.id(),
+            TileImageSample::Rgba(
+                (0..64)
+                    .flat_map(|p| {
+                        [[57, 57, 57, 255], [165, 123, 24, 255], [198, 148, 57, 255]][p % 3]
+                    })
+                    .collect(),
+            ),
+        );
+        let tiles = (0..9)
+            .map(|i| {
+                let x = 64 + i % 3;
+                let y = 50 + i / 3;
+                let (b, glyph) = if y == 52 {
+                    (0x58, if x == 64 { 61 } else { 20 })
+                } else {
+                    (2, 5)
+                };
+                let source =
+                    super::super::tests::source_with_tile(b, (x % 4) as u8, (y % 4) as u8, glyph);
+                VisualTile {
+                    column: (i % 3) as u32,
+                    row: (i / 3) as u32,
+                    source,
+                    texture: texture.clone(),
+                    animation_frames: None,
+                    priority: false,
+                }
+            })
+            .collect::<Vec<_>>();
+        let cells = tiles.iter().collect::<Vec<_>>();
+        let shapes = cells
+            .iter()
+            .map(|t| shape_for_source(&t.source))
+            .collect::<Vec<_>>();
+        assert!(bank(4, &cells, &shapes, &g));
+        assert!(bank(5, &cells, &shapes, &g));
+        let mut mesh = TerrainMeshData::default();
+        mesh.authored_cells = vec![None; 9];
+        mesh.footing_heights = shapes.iter().map(|s| s.surface_height(8.)).collect();
+        for (i, s) in shapes.iter().enumerate() {
+            append_top(
+                &mut mesh.textured,
+                g.bounds(i % 3, i / 3).into(),
+                s.surface_height(8.),
+                g.uv(i % 3, i / 3),
+            );
+        }
+        let before = mesh.footing_heights.clone();
+        let mut other = mesh.clone();
+        finish(
+            &mut mesh,
+            "MnMankato",
+            &cells,
+            &shapes,
+            &g,
+            [64, 50],
+            &images,
+        );
+        finish(
+            &mut other,
+            "MnRochester",
+            &cells,
+            &shapes,
+            &g,
+            [64, 50],
+            &images,
+        );
+        assert_eq!(mesh.footing_heights, before);
+        assert_eq!(mesh.authored_cells[4], None);
+        assert_eq!(mesh.authored_cells[5], None);
+        assert_eq!(mesh.authored_cells[6], Some(LABEL));
+        assert_eq!(mesh.authored_cells[7], None);
+        assert_eq!(other.authored_cells[4], Some(LABEL));
+        assert_eq!(other.authored_cells[5], Some(LABEL));
+        assert!(mesh.textured.quad_count() > other.textured.quad_count());
+    }
     #[test]
     fn bare_lake_banks_share_the_cliff_face_on_all_four_edges_without_moving_water() {
         for direction in Direction::ALL {

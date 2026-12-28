@@ -33,6 +33,32 @@ pub(super) fn source(map: &str, p: [i32; 2], t: &VisualTile) -> bool {
     };
     s.tile_index == g
 }
+// Actual south Market peninsula, raw [16,12] full-floor $02 lawn.
+// It is genuine grass even where its southern native glyphs contact water.
+pub(super) fn pond_lawn_source(map: &str, p: [i32; 2], t: &VisualTile) -> bool {
+    (64..68).contains(&p[0])
+        && (48..52).contains(&p[1])
+        && source(map, p, t)
+        && t.source.metatile_id == 2
+        && t.source.tile_index == 5
+}
+
+fn damp_peninsula([x, z]: [f32; 2], turf: [f32; 3], snow: f32) -> [f32; 3] {
+    // Called only from the verified native turf owner. Keep the actual
+    // rectangular shoreline extent, but give wet soil a soft irregular
+    // green/turf transition within that same grade, not a tile-wide brown
+    // cap. The neighboring actual rock bank remains physically distinct.
+    if !(64. ..=68.).contains(&x) || !(48. ..=52.).contains(&z) {
+        return turf;
+    }
+    let edge = (68. - x).min(52. - z).max(0.);
+    let noise = new_bark::meadow_noise(x * 2.3 - 19., z * 2.1 + 6.);
+    let width = 0.67 + noise * 0.34;
+    let near = (1. - edge / width).clamp(0., 1.);
+    let f = near * near * (3. - 2. * near) * 0.48 * (1. - snow.clamp(0., 1.));
+    let damp = [0.16 + noise * 0.025, 0.30 + noise * 0.027, 0.075];
+    std::array::from_fn(|i| turf[i] + (damp[i] - turf[i]) * f)
+}
 pub(super) fn color([x, z]: [f32; 2], snow: f32) -> [f32; 4] {
     let broad = new_bark::meadow_noise(x * 0.31 + 2., z * 0.31 - 6.) + 0.5;
     let small = new_bark::meadow_noise(x * 2.7 + 12., z * 2.7 - 9.) + 0.5;
@@ -47,11 +73,49 @@ pub(super) fn color([x, z]: [f32; 2], snow: f32) -> [f32; 4] {
     let winter = [0.71 + 0.15 * t, 0.80 + 0.12 * t, 0.86 + 0.10 * t];
     let f = snow.clamp(0., 1.);
     let c = std::array::from_fn::<_, 3, _>(|i| clear[i] * (1. - f) + winter[i] * f);
+    let c = damp_peninsula([x, z], c, snow);
     [c[0], c[1], c[2], 1.]
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn verified_pond_peninsula_has_softer_damp_grass_not_brown_or_winter_mud() {
+        for z in 48i32..52 {
+            for x in 64i32..68 {
+                let p = [x, z];
+                let mut t = crate::mesh::tests::frame(
+                    1,
+                    1,
+                    vec![crate::mesh::tests::source_with_tile(
+                        2,
+                        (x % 4) as u8,
+                        (z % 4) as u8,
+                        5,
+                    )],
+                )
+                .tiles[0]
+                    .clone();
+                assert!(pond_lawn_source("MnMankato", p, &t));
+                assert!(!pond_lawn_source("MnRochester", p, &t));
+                t.source.tile_index = 0x14;
+                assert!(!pond_lawn_source("MnMankato", p, &t));
+            }
+        }
+        let dry = [0.31, 0.47, 0.17];
+        let edge = damp_peninsula([67.99, 51.75], dry, 0.);
+        assert!(edge[1] > edge[0] && edge[1] < dry[1]);
+        assert_eq!(damp_peninsula([65., 49.], dry, 0.), dry);
+        assert_eq!(damp_peninsula([63.99, 51.75], dry, 0.), dry);
+        assert_eq!(damp_peninsula([67.99, 51.75], dry, 1.), dry);
+        let mut prior = damp_peninsula([65.5, 51.], dry, 0.);
+        for d in 1..=100 {
+            let q = damp_peninsula([65.5, 51. + d as f32 / 100.], dry, 0.);
+            assert!((q[0] - prior[0]).abs() < 0.01);
+            assert!(q[1] > q[0]);
+            prior = q;
+        }
+    }
     #[test]
     fn exact_lawn_plots_exclude_crops_roads_water_and_building() {
         let count = (0..96)
