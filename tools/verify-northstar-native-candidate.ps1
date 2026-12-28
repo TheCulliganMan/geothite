@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory)][string]$Output,
     [Parameter(Mandatory)][string]$BuildReceipt,
     [Parameter(Mandatory)][string]$NativeTest,
+    [Parameter(Mandatory)][ValidateRange(1,10000)][int]$ExpectedMaps,
     [Parameter(Mandatory)][string]$GuideExe,
     [Parameter(Mandatory)][string]$VerifyExe,
     [string]$MaterializeExe,
@@ -46,7 +47,8 @@ function AssertFrozen {
 }
 $envNames = @('MN_BADGE_TRAILS_PACK','NORTHSTAR_MAP_DIR','NORTHSTAR_MAP_SOURCE',
     'NORTHSTAR_MAP_ONLY','CRYSTAL_KEEPSAKES_PACK','POKEDEX_RENDER_DIR',
-    'NORTHSTAR_AGENT_SITE','RUST_MIN_STACK','CRYSTAL_NORTHSTAR_RELEASE')
+    'NORTHSTAR_AGENT_SITE','RUST_MIN_STACK','CRYSTAL_NORTHSTAR_RELEASE',
+    'NORTHSTAR_HABITAT_FIXTURE_DIR','NORTHSTAR_HABITAT_FRESH_PONDS')
 $oldEnv = @{}
 foreach ($name in $envNames) { $oldEnv[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 # Resolve caller-relative paths before selecting the frozen checkout.
@@ -101,6 +103,8 @@ try {
     $env:CRYSTAL_KEEPSAKES_PACK = $HostedPack
     $env:POKEDEX_RENDER_DIR = Join-Path $Output 'dex'
     $env:NORTHSTAR_AGENT_SITE = Join-Path $Output 'web'
+    $env:NORTHSTAR_HABITAT_FIXTURE_DIR = $env:NORTHSTAR_MAP_DIR
+    $env:NORTHSTAR_HABITAT_FRESH_PONDS = '1'
 
     Run $NativeTest @('bevy_shell::tests::overworld_explorer::export_maps','--exact','--ignored','--nocapture') (Join-Path $Output 'map-export.log')
     Require ((Get-Content (Join-Path $Output 'map-export.log') -Raw) -match '1 passed') 'Native map-export test did not actually run'
@@ -108,14 +112,23 @@ try {
     AssertFrozen
     Run 'node' @('tools/stage-northstar-client.mjs',$env:NORTHSTAR_AGENT_SITE) (Join-Path $Output 'guide-stage.log')
     Run 'py' @('-3','tools/native-northstar-guide-encounter-qa.py',$env:NORTHSTAR_MAP_DIR,'--source',$ExpectedSource,
-        '--version',"$($plan.version)",'--pack',$HostedPack,'--receipt',(Join-Path $Output 'encounters-receipt.json')) (Join-Path $Output 'encounters-qa.log')
-    Run 'node' @('--test','tools/world-guide-release.test.mjs','tools/agent-guide.test.mjs') (Join-Path $Output 'guide-tests.log')
+        '--version',"$($plan.version)",'--pack',$HostedPack,'--expected-maps',"$ExpectedMaps",'--receipt',(Join-Path $Output 'encounters-receipt.json')) (Join-Path $Output 'encounters-qa.log')
+    Run 'node' @('--test','tools/world-guide-release.test.mjs','tools/agent-guide.test.mjs','web-client/explorer/habitats.test.mjs') (Join-Path $Output 'guide-tests.log')
     AssertFrozen
     Run $NativeTest @('bevy_shell::tests::northstar_dex::dex_reconciliation::northstar_effective_dex_records_and_water_starter',
         '--exact','--ignored','--nocapture') (Join-Path $Output 'dex-export.log')
     Require ((Get-Content (Join-Path $Output 'dex-export.log') -Raw) -match '1 passed') 'Native Dex test did not actually run'
 
-    $m = (Get-Content (Join-Path $env:NORTHSTAR_MAP_DIR 'manifest.json') -Raw | ConvertFrom-Json).capture
+    $manifest = Get-Content (Join-Path $env:NORTHSTAR_MAP_DIR 'manifest.json') -Raw | ConvertFrom-Json
+    $m = $manifest.capture
+    $builds = @($m.builds.PSObject.Properties)
+    Require ($builds.Count -gt 0 -and @($manifest.maps).Count -eq $ExpectedMaps) 'Unexpected map inventory or missing native build witnesses'
+    foreach ($mapBuild in $builds) {
+        Require ($mapBuild.Value.source -ceq $ExpectedSource -and $mapBuild.Value.executableSha256 -ceq $build.nativeTest) "Native map build identity mismatch: $($mapBuild.Name)"
+    }
+    foreach ($view in $manifest.maps) {
+        Require ($view.build -cin $builds.Name) "Missing native build witness for $($view.id)"
+    }
     $d = Get-Content (Join-Path $env:POKEDEX_RENDER_DIR 'provenance.json') -Raw | ConvertFrom-Json
     Require ($m.source -ceq $ExpectedSource -and $m.packSha256 -ceq $plan.hosted -and
         $m.contentSha256 -ceq $plan.content -and $m.hostedEdition -ceq $plan.edition -and

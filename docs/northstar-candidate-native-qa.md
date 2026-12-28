@@ -66,17 +66,17 @@ the repository's locked dependencies and native staging scripts.
 ```powershell
 # Existing verified hosted package:
 & tools/verify-northstar-native-candidate.ps1 -Mode Base2603Diagnostic `
-  -ExpectedSource $source -RawPack $raw -HostedPack $hosted -Output $output `
+  -ExpectedSource $source -ExpectedMaps 409 -RawPack $raw -HostedPack $hosted -Output $output `
   -BuildReceipt $receipt -NativeTest $testExe -GuideExe $guideExe -VerifyExe $verifyExe
 
 # Or independently reproduce the hosted archive from the exact raw source:
 & tools/verify-northstar-native-candidate.ps1 -Mode ReleaseCandidate `
-  -ExpectedSource $source -RawPack $raw -HostedPack $newHosted -Output $newOutput `
+  -ExpectedSource $source -ExpectedMaps 409 -RawPack $raw -HostedPack $newHosted -Output $newOutput `
   -BuildReceipt $receipt -NativeTest $testExe -GuideExe $guideExe -VerifyExe $verifyExe `
   -GenerateHosted -MaterializeExe $materializeExe
 ```
 
-Both modes require the committed plan's actual archive digests. The second
+Both modes require the committed plan's actual archive digests and independently reviewed expected map count (409 for the December 27 overhaul). Every declared terrain PNG is decoded and each view must point to a native exporter witness matching the frozen source and exact executable. The second
 command needs a previously reviewed plan and a fresh ignored hosted destination.
 If an offline authoring change yields an unknown digest, first materialize in a
 separate scratch directory, inspect/hash, and commit the reviewed plan in its
