@@ -316,7 +316,7 @@ fn facial_hair(m: &mut Figure, d: &Design) {
             );
         }
     }
-    if d.mark == Mark::Beard || matches!(d.source,"mn_var_miner"|"mn_var_fossil_researcher") {
+    if d.mark == Mark::Beard || matches!(d.source,"mn_var_miner"|"mn_var_fossil_researcher"|"mn_var_river_warden_wardrobe_noah") {
         let r = [
             (2.516, 0.097, 0.146, 0.15),
             (2.60, 0.345, 0.328, 0.117),
@@ -392,7 +392,7 @@ fn facial_hair(m: &mut Figure, d: &Design) {
     if matches!(d.mark, Mark::Beard | Mark::Mustache | Mark::Case)
         || matches!(
             d.source,
-            "mn_portrait_scientist" | "mn_portrait_executive_m" | "mn_var_camp_cook" | "mn_var_miner" | "mn_var_fossil_researcher"
+            "mn_portrait_scientist" | "mn_portrait_executive_m" | "mn_var_camp_cook" | "mn_var_miner" | "mn_var_fossil_researcher" | "mn_var_river_warden_wardrobe_noah"
         )
     {
         let big = matches!(

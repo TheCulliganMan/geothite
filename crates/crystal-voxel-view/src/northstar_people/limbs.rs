@@ -20,7 +20,9 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
         || matches!(d.cut, Cut::Shirt | Cut::Shorts | Cut::Jersey)
         || (d.cut == Cut::Vest && d.source != "mn_trail_photographer");
     let brawn = d.width >= 1.08 || d.mark == Mark::Cuffs;
-    let color = if bare && !voss {
+    let color = if d.source == "mn_portrait_pokefan_m_wardrobe_max" {
+        d.trim // lavender shirt under the denim overalls
+    } else if bare && !voss {
         d.skin
     } else if d.cut == Cut::Vest && matches!(d.mark, Mark::Whistle | Mark::Beard | Mark::Pack) {
         d.trim

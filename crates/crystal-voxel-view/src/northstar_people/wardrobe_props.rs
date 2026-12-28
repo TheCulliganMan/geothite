@@ -225,6 +225,16 @@ fn beekeeper(m: &mut Figure) {
 }
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
+    if d.source == "mn_portrait_gentleman_wardrobe_faye" {
+        // Slim, brass-clipped judging clipboard stowed at the hip; weighted
+        // to the hips so the ordinary walking cycle can remain unchanged.
+        m.block(B,0x78563c,v(-0.39,1.49,0.18),v(0.13,0.21,0.035));
+        m.block(B,0xf3e6c5,v(-0.39,1.49,0.22),v(0.114,0.184,0.012));
+        m.block(B,0x886b47,v(-0.39,1.68,0.23),v(0.047,0.024,0.014));
+        for y in [1.56,1.50,1.44] {
+            m.line(B,0xb39873,v(-0.46,y,0.234),v(-0.32,y,0.234),0.008);
+        }
+    }
     match d.semantic_source() {
         "mn_var_camp_cook" => {
             if !super::super::occupation_authored::cook(m, d) {

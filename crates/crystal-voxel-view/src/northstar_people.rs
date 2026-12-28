@@ -330,7 +330,7 @@ mod tests {
         // 448 after Ivy, + one portrait-matched named Jo, + silver and
         // copper fossil researcher wardrobes. Jo's original patch updated
         // the CAST count but not this aggregate identity receipt.
-        assert_eq!(sources.len(), 457);
+        assert_eq!(sources.len(), 461);
         for added in ["mn_story_jo", "mn_var_fossil_researcher_silver",
                       "mn_var_fossil_researcher_copper"] {
             assert!(sources.contains(added), "missing exact named identity {added}");
@@ -348,8 +348,11 @@ mod tests {
         let cyclists: serde_json::Value = serde_json::from_str(include_str!(
             "../../../planning/minnesota/npcs/route-variety-v1/cyclist-variants.json"
         )).unwrap();
+        let local: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/npcs/route-variety-v1/local-distinct-variants.json"
+        )).unwrap();
         let mut meshes = HashSet::new();
-        for row in json.as_array().unwrap().iter().chain(researchers.as_array().unwrap()).chain(occupations.as_array().unwrap()).chain(cyclists.as_array().unwrap()) {
+        for row in json.as_array().unwrap().iter().chain(researchers.as_array().unwrap()).chain(occupations.as_array().unwrap()).chain(cyclists.as_array().unwrap()).chain(local.as_array().unwrap()) {
             let source = row["id"].as_str().unwrap();
             let model = Model::find(source)
                 .expect("every exact native field and battle wardrobe is volumetric");
@@ -419,7 +422,7 @@ mod tests {
                 "duplicate volumetric wardrobe {source}"
             );
         }
-        assert_eq!(meshes.len(), 69);
+        assert_eq!(meshes.len(), 73);
         for source in [
             "mn_ice_dax",
             "mn_ice_tova",

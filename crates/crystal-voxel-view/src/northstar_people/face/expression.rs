@@ -50,6 +50,10 @@ impl Expression {
         const SLATE: u32 = 0x4b5a72;
         // The final two columns control eye spacing and cant in thousandths of a bind unit.
         let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_portrait_gentleman_wardrobe_faye" => (Wise, Smile, HONEY, 218, 7),
+            "mn_var_river_warden_wardrobe_noah" => (Kind, Grin, MOSS, 226, 13),
+            "mn_portrait_cooltrainer_f_wardrobe_sol" => (Sharp, Call, COCOA, 212, 31),
+            "mn_portrait_pokefan_m_wardrobe_max" => (Bright, Laugh, LAKE, 214, -5),
             "mn_city_cyclist_m_wardrobe_amber" => (Wise, Calm, HONEY, 225, 6),
             "mn_city_cyclist_m_wardrobe_wine" => (Bold, Grin, COCOA, 221, 19),
             "mn_city_cyclist_f_wardrobe_braid" => (Sharp, Set, HONEY, 209, 23),
@@ -174,6 +178,10 @@ impl Expression {
         // These twelve existing wardrobe actors receive individual
         // expressions, not a single expression inherited by a whole class.
         let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_portrait_gentleman_wardrobe_faye" => (Wise, Smile, HONEY, 218, 7),
+            "mn_var_river_warden_wardrobe_noah" => (Kind, Grin, MOSS, 226, 13),
+            "mn_portrait_cooltrainer_f_wardrobe_sol" => (Sharp, Call, COCOA, 212, 31),
+            "mn_portrait_pokefan_m_wardrobe_max" => (Bright, Laugh, LAKE, 214, -5),
             "mn_var_fossil_researcher" => (Wise,Smile,HONEY,227,4),
             "mn_var_fossil_researcher_silver" => (Quiet,Smile,TEAL,219,-2),
             "mn_var_fossil_researcher_copper" => (Bright,Grin,COCOA,213,11),

@@ -23,6 +23,10 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_city_cyclist_m_wardrobe_wine" => return Some([8, 13, 28, 28]),
         "mn_city_cyclist_f_wardrobe_braid" => 25,
         "mn_city_cyclist_f_wardrobe_basket" => 26,
+        "mn_portrait_gentleman_wardrobe_faye" => 29,
+        "mn_var_river_warden_wardrobe_noah" => 29,
+        "mn_portrait_cooltrainer_f_wardrobe_sol" => 29,
+        "mn_portrait_pokefan_m_wardrobe_max" => 29,
         "mn_elite_fern" => 29,
         "mn_elite_flint" => 28,
         "mn_elite_halden" => 24,
@@ -128,6 +132,9 @@ pub fn mouth(stem: &str) -> Option<[usize; 4]> {
             Some([25, 18, 5, 2])
         }
         "mn_portrait_swimmer_f" => Some([23, 16, 5, 2]),
+        "mn_var_river_warden_wardrobe_noah" => Some([29,13,2,1]),
+        "mn_portrait_cooltrainer_f_wardrobe_sol" => Some([30,17,1,1]),
+        "mn_portrait_pokefan_m_wardrobe_max" => Some([29,13,2,1]),
         "mn_city_cyclist_m_wardrobe_wine" => Some([22,25,1,1]),
         "mn_city_cyclist_f_wardrobe_basket" => Some([26,10,1,1]),
         "mn_var_camp_cook" => Some([30,17,4,1]),

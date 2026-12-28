@@ -18,6 +18,34 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
         ice_frost_badges(m, &body);
     }
+    // All inlays follow fitted bodice skin weights, rather than floating
+    // shoulder panels. These three ordinary trainers carry real role clothing.
+    match d.source {
+        "mn_portrait_gentleman_wardrobe_faye" => {
+            // Wine rosette with gold center and two ribbon tails on the blazer.
+            body.paint(m, d.trim, 1., 0.025, &[(2.04,0.17,0.29),(2.16,0.15,0.31),(2.25,0.18,0.29)]);
+            body.paint(m, d.accent, 1., 0.036, &[(2.12,0.20,0.26),(2.18,0.20,0.26)]);
+            body.paint(m, d.trim, 1., 0.028, &[(1.91,0.15,0.21),(2.04,0.18,0.24)]);
+        }
+        "mn_var_river_warden_wardrobe_noah" => {
+            for side in [-1.,1.] {
+                body.paint(m,d.trim,side,0.035,&[(1.58,0.055,0.34),(1.82,0.052,0.375),(2.13,0.075,0.30),(2.33,0.135,0.25)]);
+                body.paint(m,INK,side,0.048,&[(1.78,0.07,0.35),(1.82,0.07,0.35)]);
+                body.paint(m,INK,side,0.048,&[(2.04,0.08,0.31),(2.08,0.08,0.31)]);
+            }
+        }
+        "mn_portrait_pokefan_m_wardrobe_max" => {
+            // Lavender between denim suspenders. A stitched pocket and
+            // restrained brass buckles restore the actual bib silhouette.
+            body.paint(m,d.trim,1.,0.025,&[(2.02,-0.28,0.28),(2.31,-0.32,0.32),(2.40,-0.20,0.20)]);
+            for side in [-1.,1.] {
+                body.paint(m,d.top,side,0.037,&[(2.01,0.13,0.26),(2.30,0.17,0.29),(2.40,0.15,0.22)]);
+                body.paint(m,d.accent,side,0.048,&[(2.15,0.16,0.23),(2.21,0.16,0.23)]);
+            }
+            body.paint(m,d.accent,1.,0.041,&[(1.76,-0.17,0.17),(1.79,-0.17,0.17)]);
+        }
+        _ => {}
+    }
 }
 
 // Embroidered chest crystal and a larger back patch sit on the actual coat
