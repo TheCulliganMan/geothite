@@ -179,6 +179,9 @@ pub(super) fn append(
         ],
         0.48 * g.tile_height,
     );
+    // The field station's complete real facade participates in the same
+    // nearby-source-actor reveal as other outdoor buildings.
+    mesh.coverage_fade_ranges.push(start..mesh.solid.positions.len());
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::plinth_covered(mesh, g, rect, false, snow);
     super::super::mark_authored_rect(mesh, g, rect, "northstar/field-station");

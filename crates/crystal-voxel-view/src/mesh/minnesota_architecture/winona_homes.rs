@@ -179,6 +179,11 @@ pub(super) fn append(
         south,
     };
     shell(&mut h, kind, s.door as f32 + 1., snow, start);
+    // Real source actors near these houses are allowed the same exterior
+    // building reveal as original authored cottages. Do not force fading;
+    // actual live triangle intersection remains the only trigger.
+    mesh.coverage_fade_ranges
+        .push(start..mesh.solid.positions.len());
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::super::mark_authored_rect(
         mesh,
@@ -401,6 +406,59 @@ mod tests {
     use super::*;
     use crate::mesh::tests as fixture;
 
+    #[test]
+    fn native_house_reveal_registers_exact_geometry_and_only_real_ray_hits() {
+        let g = GridGeometry {
+            width: 8,
+            height: 8,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let site = Facade {
+            left: 0,
+            top: 0,
+            width: 8,
+            height: 8,
+            roof_rows: 4,
+            door: 2,
+            double: false,
+            west_sign: false,
+            style: Timber,
+        };
+        for door in [[19, 13], [7, 15], [21, 7]] {
+            for snow in [false, true] {
+                let mut mesh = TerrainMeshData::default();
+                let mut paintings = northstar::Paintings::default();
+                append(&mut mesh, &g, site, &mut paintings, door, snow);
+                assert_eq!(mesh.coverage_fade_ranges, mesh.solid.cutaway_ranges);
+                assert_eq!(mesh.coverage_fade_ranges, mesh.depth_coverage_solid_ranges);
+                let range = mesh.coverage_fade_ranges[0].clone();
+                let (_, mut groups) = crate::occluder_fade::prepare(mesh.solid);
+                assert_eq!(groups.len(), 1);
+                crate::occluder_fade::use_source_depth_coverage_fade(&mut groups, &[range.clone()]);
+                crate::occluder_fade::use_building_reveal(&mut groups, &[range]);
+                assert_eq!(
+                    crate::occluder_fade::prepared_reveal_policies(&groups),
+                    vec![(false, true, 0.18_f32.to_bits())]
+                );
+                let group = &groups[0];
+                // Genuine nearby actor behind the solid side needs a reveal;
+                // the same camera/actor line on the unobstructed west path does not.
+                assert!(crate::occluder_fade::prepared_source_blocks(
+                    group,
+                    Vec3::new(28., 80., 128.),
+                    Vec3::new(28., 16., -16.)
+                ));
+                assert!(!crate::occluder_fade::prepared_source_blocks(
+                    group,
+                    Vec3::new(-16., 80., 128.),
+                    Vec3::new(-16., 16., -16.)
+                ));
+            }
+        }
+    }
     #[test]
     fn complete_native_glacier_lots_render_once_and_reject_corrupted_source() {
         let (width, height) = (64usize, 56usize);

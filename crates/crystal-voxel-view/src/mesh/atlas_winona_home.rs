@@ -207,6 +207,8 @@ pub(super) fn append(
             }
         }
     }
+    mesh.coverage_fade_ranges
+        .push(start..mesh.solid.positions.len());
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::plinth_covered(mesh, g, rect, true, snow);
     super::super::mark_authored_rect(mesh, g, rect, "northstar/winona-home");
@@ -244,6 +246,8 @@ mod tests {
                 64
             );
             assert_eq!(mesh.rigid_buildings.len(), 1);
+            assert_eq!(mesh.coverage_fade_ranges, mesh.solid.cutaway_ranges);
+            assert_eq!(mesh.coverage_fade_ranges, mesh.depth_coverage_solid_ranges);
             assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(x, z));
             let range = mesh.rigid_buildings[0].vertices.clone();
             assert!(
