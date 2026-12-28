@@ -360,6 +360,8 @@ fn render_single_map(
             },
             render_test_live: args.live,
             #[cfg(not(target_arch = "wasm32"))]
+            render_test_record_field: args.record.is_some(),
+            #[cfg(not(target_arch = "wasm32"))]
             render_test_record: args.record.map(|directory| (directory, args.seconds)),
             #[cfg(not(target_arch = "wasm32"))]
             render_test_measure: args.measure.map(|directory| (directory, args.seconds)),
