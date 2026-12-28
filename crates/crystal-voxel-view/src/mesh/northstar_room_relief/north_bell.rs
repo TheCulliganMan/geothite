@@ -1632,7 +1632,7 @@ fn bridge_safety_rings_and_console_are_source_specific_bounded_physical_relief()
     let pane=(0..24).map(|i|Plot{x:i%12,z:i/12,column:0,row:0,role:b'v',plan}).collect::<Vec<_>>();
     assert!(pane.iter().all(|q|p.cell(q.x,q.z).unwrap().1==b'v'));
     let mut mesh=TerrainMeshData::default();
-    let mut k=Kit{mesh:&mut mesh,grid:&g,plot:&pane[0],p:finish("north-bell"),origin:[0.,0.],scale:[12.,1.,2.]};
+    let mut k=Kit{mesh:&mut mesh,grid:&g,plot:pane[0],p:finish("north-bell"),origin:[0.,0.],scale:[12.,1.,2.]};
     wheelhouse_glass(&mut k,false);
     assert!(mesh.solid.positions.iter().any(|p|p[1]>35.));
 }
