@@ -25,11 +25,11 @@ fn text(lines: &[&str]) -> Result<Value> {
 fn programs() -> Result<BTreeMap<String, Value>> {
     let mut scripts = BTreeMap::new();
     for (label, lines) in [
-        ("MnFairAdmissionOfferText", &["STATE FAIR GATE 5", "Admission: 100", "POKEDOLLARS.", "Ticket is reusable.", "Buy a ticket?"][..]),
+        ("MnFairAdmissionOfferText", &["STATE FAIR GATE 5", "Admission: 100", "POKEDOLLARS.", "Reusable ticket.", "Buy a ticket?"][..]),
         ("MnFairAdmissionPaidText", &["Ticket purchased!", "100 POKEDOLLARS", "received. Keep it", "for future visits."][..]),
         ("MnFairAdmissionPoorText", &["You need 100", "POKEDOLLARS.", "Return when you", "have enough."][..]),
         ("MnFairAdmissionNoText", &["No problem.", "See you another", "time!"][..]),
-    ] { scripts.insert(label.into(), text(lines)?); }
+    ] { scripts.insert(label.into(), text(lines).with_context(|| format!("Fair admission text {label}"))?); }
     for (label, x) in [(WEST, "92"), (EAST, "93")] {
         let pass = format!("{label}Pass");
         scripts.insert(label.into(), Value::Array(vec![
@@ -122,6 +122,18 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn admission_dialogue_fits_native_pages_and_explains_price_and_reuse() -> Result<()> {
+        let scripts = programs()?;
+        for label in ["MnFairAdmissionOfferText", "MnFairAdmissionPaidText", "MnFairAdmissionPoorText", "MnFairAdmissionNoText"] {
+            let body = scripts[label].as_array().context("admission dialogue commands")?;
+            assert_eq!(body.last().context("dialogue end")?["command"], "done");
+        }
+        let offer = scripts["MnFairAdmissionOfferText"].to_string();
+        assert!(offer.contains("Admission: 100") && offer.contains("Reusable ticket.") && offer.contains("Buy a ticket?"));
+        Ok(())
+    }
+
     #[test]
     fn both_gates_check_funds_before_one_saved_receipt_and_keep_lane() -> Result<()> {
         let scripts = programs()?;

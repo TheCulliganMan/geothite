@@ -152,7 +152,7 @@ impl GameDataSet {
                             .cloned()
                             .map(|lines| AuthoredDialoguePage { lines })
                             .collect::<Vec<_>>(),
-                    )?,
+                    ).with_context(|| format!("native interior {}/display{n}", p.id))?,
                 );
                 notes.push(command(
                     "bg_event",
@@ -194,7 +194,7 @@ impl GameDataSet {
                             .cloned()
                             .map(|lines| AuthoredDialoguePage { lines })
                             .collect::<Vec<_>>(),
-                    )?,
+                    ).with_context(|| format!("native interior {}/visitor", p.id))?,
                 );
                 let standing = "SPRITEMOVEDATA_STANDING_DOWN";
                 room.objects.push(ObjectEvent {
@@ -270,6 +270,20 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn all_quality_interior_signs_and_visitors_compile_native_pages() -> Result<()> {
+        for p in PLANS.iter() {
+            for (n, note) in p.notes.iter().enumerate() {
+                compile(&note.lines.iter().cloned().map(|lines| AuthoredDialoguePage { lines }).collect::<Vec<_>>())
+                    .with_context(|| format!("native interior {}/display{n}", p.id))?;
+            }
+            if let Some(visitor) = &p.visitor {
+                compile(&visitor.lines.iter().cloned().map(|lines| AuthoredDialoguePage { lines }).collect::<Vec<_>>())
+                    .with_context(|| format!("native interior {}/visitor", p.id))?;
+            }
+        }
+        Ok(())
+    }
     #[test]
     fn fair_grandstand_retains_old_addresses_and_has_real_seating_banks() {
         let p = plan("MnFairGrandstand").expect("Fair stadium plan");

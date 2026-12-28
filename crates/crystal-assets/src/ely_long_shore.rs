@@ -135,6 +135,58 @@ fn next_event(data: &mut GameDataSet, flag: &str) -> Result<()> {
         .insert(flag.into(), next);
     Ok(())
 }
+fn ranger_scripts(class: &str) -> Result<BTreeMap<String, Value>> {
+    Ok(BTreeMap::from([
+        (
+            RANGER.into(),
+            json!([c(
+                "trainer",
+                &[
+                    class,
+                    RANGER,
+                    RANGER_FLAG,
+                    "MnElyShoreNellSeen",
+                    "MnElyShoreNellWon",
+                    "MnElyShoreNellLost",
+                    "MnElyShoreNellAfter"
+                ]
+            )]),
+        ),
+        (
+            "MnElyShoreNellAfter".into(),
+            json!([
+                c("endifjustbattled", &[]),
+                c("jumptextfaceplayer", &["MnElyShoreNellReturn"])
+            ]),
+        ),
+        (
+            "MnElyShoreNellSeen".into(),
+            text(&[
+                "I patrol this",
+                "granite point.",
+                "Let's test your",
+                "trail partners.",
+            ])?,
+        ),
+        (
+            "MnElyShoreNellWon".into(),
+            text(&["You're ready", "for the ridge!"])?,
+        ),
+        (
+            "MnElyShoreNellLost".into(),
+            text(&["Take the long", "shore trail."])?,
+        ),
+        (
+            "MnElyShoreNellReturn".into(),
+            text(&[
+                "The split pine ",
+                "at the south end",
+                "hides an old",
+                "weather TM.",
+            ])?,
+        ),
+    ]))
+}
 fn install_ranger(data: &mut GameDataSet, room: &mut MapModule, p: [u16; 2]) -> Result<()> {
     // The variety pass has already installed the field-ranger wardrobe,
     // where available. Retain a real native class in older compatible packs.
@@ -190,56 +242,7 @@ fn install_ranger(data: &mut GameDataSet, room: &mut MapModule, p: [u16; 2]) -> 
             .is_none(),
         "ranger ID"
     );
-    let rows: BTreeMap<String, Value> = BTreeMap::from([
-        (
-            RANGER.into(),
-            json!([c(
-                "trainer",
-                &[
-                    &class,
-                    RANGER,
-                    RANGER_FLAG,
-                    "MnElyShoreNellSeen",
-                    "MnElyShoreNellWon",
-                    "MnElyShoreNellLost",
-                    "MnElyShoreNellAfter"
-                ]
-            )]),
-        ),
-        (
-            "MnElyShoreNellAfter".into(),
-            json!([
-                c("endifjustbattled", &[]),
-                c("jumptextfaceplayer", &["MnElyShoreNellReturn"])
-            ]),
-        ),
-        (
-            "MnElyShoreNellSeen".into(),
-            text(&[
-                "I patrol this",
-                "granite point.",
-                "Let's test your",
-                "trail partners.",
-            ])?,
-        ),
-        (
-            "MnElyShoreNellWon".into(),
-            text(&["You're ready", "for the ridge!"])?,
-        ),
-        (
-            "MnElyShoreNellLost".into(),
-            text(&["Take the long", "shore trail."])?,
-        ),
-        (
-            "MnElyShoreNellReturn".into(),
-            text(&[
-                "The split pine ",
-                "at the south end",
-                "hides an old",
-                "weather TM.",
-            ])?,
-        ),
-    ]);
+    let rows = ranger_scripts(&class)?;
     ensure!(
         rows.keys()
             .all(|k| !room.scripts.contains_key(k) && !data.map_scripts.contains_key(k)),
@@ -464,6 +467,13 @@ mod tests {
         map::{Direction, TilePosition},
         movement::MovementMode,
     };
+    #[test]
+    fn ely_shore_ranger_dialogue_compiles_native_pages() -> Result<()> {
+        let rows = ranger_scripts("MN_VAR_FIELD_RANGER")?;
+        assert_eq!(rows.len(), 6);
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires exact Northstar hosted MnElyShorePass source pack"]
     fn ely_long_shore_preserves_ports_has_real_water_and_native_reward() -> Result<()> {

@@ -600,7 +600,7 @@ const ANGLERS: &[Angler] = &[
         seen: &["The old mill pond", "has frozen solid.", "PIKEMAN came up", "through this hole!"],
         won: &["What a catch!", "The ice is quiet."],
         lost: &["There's time for", "another cast."],
-        after: &["The west shack is", "good for shelter.", "Try the middle hole", "with your ROD."],
+        after: &["The west shack is", "good for shelter.", "Fish a center hole", "with your ROD."],
     },
 ];
 
@@ -900,6 +900,24 @@ impl GameDataSet {
                 .global
                 .insert(flag, next_event);
             self.story_event_script_constants.global.insert(id, *number);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_winter_angler_dialogue_compiles_native_pages() -> Result<()> {
+        for row in ANGLERS {
+            for (kind, lines) in [
+                ("seen", row.seen), ("won", row.won),
+                ("lost", row.lost), ("return", row.after),
+            ] {
+                text(lines).with_context(|| format!("winter angler {}/{kind}", row.suffix))?;
+            }
         }
         Ok(())
     }

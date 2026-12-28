@@ -92,6 +92,16 @@ const FLOOR2: [&str; 10] = [
     "##%####%###%##",
 ];
 
+const TRAIL_MARK_PAGES: &[&[&str]] = &[
+    &["Ice leads deeper.", "Follow dry stone."],
+    &["The way back is", "always safe."],
+];
+const NOTICE_PAGES: &[&[&str]] = &[
+    &["See that cliff?", "Snowfall opens it."],
+    &["Even if it thaws,", "you can climb out."],
+    &["Blue ice below...", "Search far wall."],
+];
+
 fn text(pages: &[&[&str]]) -> Result<Value> {
     crate::authored_dialogue::compile(
         &pages
@@ -258,10 +268,7 @@ impl GameDataSet {
         ];
         self.map_scripts.insert(
             "MnSuperiorCaveTrailMarkText".into(),
-            text(&[
-                &["Ice leads deeper.", "Follow dry stone."],
-                &["The way back is", "always safe."],
-            ])?,
+            text(TRAIL_MARK_PAGES).context("Superior cave trail mark text")?,
         );
         self.map_scripts.insert(
             "MnSuperiorCaveTrailMark".into(),
@@ -289,11 +296,7 @@ impl GameDataSet {
         room.objects.push(actor);
         room.scripts.insert(
             format!("{label}Text"),
-            text(&[
-                &["See that cliff?", "Snow opens a crack"],
-                &["Even if it thaws,", "you can climb out."],
-                &["Blue ice below...", "Search far wall."],
-            ])?,
+            text(NOTICE_PAGES).context("Superior cave notice text")?,
         );
         room.scripts.insert(
             label.into(),
@@ -367,6 +370,19 @@ impl GameDataSet {
             }
             self.wild_encounters.insert(name.into(), wild);
         }
+        Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn superior_cave_native_notice_and_trail_mark_compile() -> Result<()> {
+        text(TRAIL_MARK_PAGES).context("Superior cave trail mark text")?;
+        text(NOTICE_PAGES).context("Superior cave notice text")?;
         Ok(())
     }
 }
