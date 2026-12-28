@@ -4518,3 +4518,51 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     legacy=continue_save(&mut legacy,&root,&r);assert!(event(&legacy,B1));
     assert!(!legacy.snapshot().expect("no replay").ui.text_window_open);
 }
+
+#[test]
+#[ignore = "single real third-badge battle with a saturated TM stack and authentic prior story checkpoint"]
+fn cinematic_avrin_current_badge_mission_precedes_full_tm_retry() {
+    const GYM:&str="MnMinneapolisGym";
+    const AVRIN:&str="MnMinneapolisGymLeader";
+    const WON:&str="EVENT_MN_GYM_3_DEFEATED";
+    const TM:&str="EVENT_MN_GYM_3_TM_RECEIVED";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[GYM];
+    assert!(map.scripts.contains_key("MnN2SouthAvrinAct"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(AVRIN)&&(o.x,o.y)==(8,2)));
+    let mut c=super::interior_life::fixture(&root,&r,GYM,(8,3));
+    let state=c.shell.shell.session_mut().state_mut();
+    state.badges.johto=[true,true,false,false,false,false,false,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..2] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
+    for flag in ["EVENT_MN_GYM_3_COURT_OPEN","EVENT_MN_GYM_3_TRAINER_1_DEFEATED","EVENT_MN_GYM_3_TRAINER_2_DEFEATED",
+        "EVENT_MN_ICE_CAPTIVE_RESCUED","EVENT_MN_DISPATCH_NOTE"] {
+        state.flags.set_event_flag(flag,true).expect("declared genuine prior local results");
+    }
+    for species in ["BOREALYNX","VALORYTHM","MUSKETUNGE"] {
+        let p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    let item=&r.data().items["TM_THUNDERPUNCH"];
+    assert!(state.bag.add_item(item,99).expect("saturated exact TM stack"));
+    state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c,GameButton::Up);press(&mut c,GameButton::A);battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnN2SouthAvrinCurrentText");
+    assert!(event(&c,WON));assert!(c.shell.shell.session().state().badges.johto[2]);assert!(!event(&c,TM));
+    assert_eq!(c.snapshot().expect("local Avrin pose").visible_object_runtime_tiles[AVRIN],crystal_core::world::map::TilePosition::new(7,3));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("23-avrin-current.crystalsave")).expect("actual local battle checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","23-avrin-current").expect("native 2D frame");
+    }
+    // Advance the opening without generic finish swallowing the actual route cue.
+    super::northstar_ice_lair::page(&mut c,"MnBadgeAvrinMinaText");
+    assert_eq!(c.snapshot().expect("actual mission speaker").visible_object_runtime_tiles[AVRIN],crystal_core::world::map::TilePosition::new(7,3));
+    super::winona::cinematic_read(&mut c,"MnBadgeAvrinMinaText",&["EAST","ST PAUL","UNION DEPOT","courier","MINA"]);
+    assert!(!event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
+    assert_eq!(c.snapshot().expect("Avrin source restored").visible_object_runtime_tiles[AVRIN],crystal_core::world::map::TilePosition::new(8,2));
+    c=continue_save(&mut c,&root,&r);assert!(event(&c,WON));assert!(!event(&c,TM));
+    assert!(c.shell.shell.session_mut().state_mut().bag.remove_item(item,1).expect("make room for actual retry"));
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c,GameButton::Up);press(&mut c,GameButton::A);finish(&mut c);
+    assert!(event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
+}
