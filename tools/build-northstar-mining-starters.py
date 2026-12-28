@@ -51,6 +51,8 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def soften(t):
+ t=clamp(t);return t*t*(3-2*t)
 def curve(species,name,joint,rows,sides,center,width,depth,colour):
  frames=[];prev=None
  for j in range(rows+1):
@@ -95,6 +97,22 @@ def rock(species,name,joint,c,rr,phase,hot=0,rows=14,sides=18,box=.65):
   z=rr[2]*rad*math.copysign(abs(f)**box,f)
   y=rr[1]*math.copysign(abs(v)**.78,v)+r*2.5*math.sin(3*a+phase)
   fire=max(back_seam,hot*fissure*clamp((t-.22)*2.8))
+  if species=='cindore':
+   # Keep original geometry and paint a physically distinct graphite
+   # clinker face rather than smooth near-black gorilla armor. Tiny white
+   # fracture tips match the bright flecks in the original sprite.
+   face=soften((v+.1)*2.7)*soften((math.cos(5*a+phase+5*t)-.32)*3)
+   fleck=.36*soften((face-.62)*3.4)*soften((.15-abs(math.sin(5.2*a+7*t+phase)))*8)
+   if name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets'):
+    # One ore fracture runs through every actual rear shell plate. A shared
+    # world-space zigzag crosses overlaps without coloring side/front stone.
+    # The native source rear has a narrow bright jagged orange vein.
+    px,py=c[0]+x,c[1]+y
+    path2=8*2/PI*math.asin(math.sin((py-6)*PI/25+.65))
+    vein=soften((6.8-abs(px-path2))*1.4)*soften((-f-.13)*4.0)
+    vein*=soften((py-6)*.45)*soften((77-py)*.45)
+    fire=max(.23*fire,vein)
+   return(c[0]+x,c[1]+y,c[2]+z),pigment(fleck*(1-fire)+.09*fire,.99*fire,.99*(1-fire)*(1-fleck))
   spec=clamp((u*.5+f*.3+v*.7)*.25+.1)
   return(c[0]+x,c[1]+y,c[2]+z),pigment(.06*spec+.31*fire, .98*fire,.94*(1-fire)*(.89+spec*.11))
  mesh_part(species,name,joint,rows,sides,sample,0)
@@ -183,6 +201,11 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
    y=60+33*t
    z=r*(15+4*stage)*(1-.5*t)*v-8*t
    fire=clamp((t-.34)*3.3+(.16-abs(math.sin(a*3+t*6)))*3.5)
+   if stage==0:
+    # One solid molten orange splinter, rooted in graphite ore, with
+    # a dark tapering edge on the side. No spotted red party hat.
+    fire=soften((t-.10)*3.5)*(.60+.40*soften((abs(v)-.10)*2.8))
+    return(x,y,z),pigment(.17*fire*soften((t-.65)*4),.99*fire,.97*(1-fire))
    return(x,y,z),pigment(.12*fire*clamp(t-.35),.98*fire,.97*(1-fire))
   mesh_part(species,'splitting molten iron ore crown','crest',28,24,crown,0)
   for s in (-1,1):
@@ -193,7 +216,27 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
   if stage==0:
    # Physical zigzag in molten seam follows rear armor curvature
    
-   curve(species,'glowing Cindore lower mouth seam','head',18,20,lambda t:(-18+36*t,43-7*wave(t),21+5*wave(t)),lambda t:4.5,lambda t:3.5,lambda t,u,v:pigment(.15,.97,.03))
+   # Measure the actual sculpt face. The molten smile is a thin angular
+   # seam sitting across the charcoal shell, not a floating orange tube.
+   faces=[p for p in parts if p['species']==species and p['name'] in ('continuous sculpted furnace torso','angular charcoal brow and head cap')]
+   def front_depth(px,py):
+    z=-1e9
+    for p in faces:
+     vs=p['positions'];idx=p['indices']
+     for i in range(0,len(idx),3):
+      a,b,c=(vs[idx[i+j]] for j in range(3))
+      det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+      if abs(det)<1e-8:continue
+      u=((b[1]-c[1])*(px-c[0])+(c[0]-b[0])*(py-c[1]))/det
+      v=((c[1]-a[1])*(px-c[0])+(a[0]-c[0])*(py-c[1]))/det
+      if u>=0 and v>=0 and u+v<=1:z=max(z,u*a[2]+v*b[2]+(1-u-v)*c[2])
+    assert z>-100,(px,py)
+    return z
+   def molten_smile(t):
+    x=-22+44*t
+    y=45.4727-7*wave(t)+.85*2/PI*math.asin(math.sin(7*PI*t))
+    return(x,y,front_depth(x,y)+.9)
+   curve(species,'glowing Cindore lower mouth seam','head',18,20,molten_smile,lambda t:4.9+1.2*wave(t),lambda t:1.9,lambda t,u,v:pigment(.09*soften((u-.45)*4),.99,0))
   else:
    # Authentic round golden central pellet core set into dark collar.
    oval(species,'faceted dark furnace core collar','body',(0,32,24),(18,18,7),lambda t,u,v:pigment(.02,.15,.95),18,24)
@@ -223,7 +266,7 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
  for s in (-1,1):
   arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
   if stage==2:shoulder_firebox(species,s,arm)
-  else:rock(species,'heavy articulated ore shoulder',arm,(s*w,45,0),(14,17+3*stage,17+4*stage),s,.14,20,26,.52)
+  else:rock(species,'heavy articulated ore shoulder',arm,(s*w,36 if stage==0 else 45,0),(14,11 if stage==0 else 17+3*stage,17+4*stage),s,.14,20,26,.52)
   rock(species,'faceted articulated ore fist',tip,(s*(w+10),25+2*stage,8),(14+6*(stage==2),13+3*stage,14+3*stage),s+2,.12,18,24,.46)
   rock(species,'weight bearing armored mining foot',foot,(s*(23 if stage<2 else 20),10,8),(17,10,20),s+3,.06,18,24,.4)
   if stage==2:
@@ -233,6 +276,7 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
 scene['source']='Original Northstar ore starters: Cindore splitting cinder, Pelletor clustered ore heart, Mesablast armored furnace with hollow chimney and actual articulated fists.'
 (out/'mining-starters.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'mining-starters.blend').resolve()),compress=True)
+if '--mesh-only' in sys.argv:sys.exit(0)
 for s in ('cindore','pelletor','mesablast'):print(s,sum(len(p['positions'])for p in parts if p['species']==s))
 
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
