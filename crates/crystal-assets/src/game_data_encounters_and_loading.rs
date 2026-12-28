@@ -1791,6 +1791,9 @@ impl GameDataSet {
         self.wild_encounters
             .get(map_name)
             .is_some_and(|encounters| wild_encounter_data_has(encounters, species, level))
+            || (self.pokemon.contains_key(species)
+                && crate::game_data_encounter_surfaces::route17_pathfang_origin(
+                    self.wild_encounters.get(map_name), map_name, species, level))
             || self
                 .field_encounters
                 .get(map_name)
