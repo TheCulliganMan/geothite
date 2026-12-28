@@ -1,0 +1,13943 @@
+{
+ "baseline_source": "a67036626580a7f425fda82cfb347c3c5da36783",
+ "projection": "only whole 16px exact unambiguous old source RGB, not native runtime recapture",
+ "profiles": {
+  "civic": {
+   "rooms": 27,
+   "furniture": 119,
+   "material": 440,
+   "changed_pixels": 9391
+  },
+  "domestic": {
+   "rooms": 20,
+   "furniture": 67,
+   "material": 239,
+   "changed_pixels": 5533
+  },
+  "hospitality": {
+   "rooms": 11,
+   "furniture": 31,
+   "material": 292,
+   "changed_pixels": 3093
+  },
+  "water": {
+   "rooms": 30,
+   "furniture": 80,
+   "material": 469,
+   "changed_pixels": 6983
+  },
+  "craft": {
+   "rooms": 31,
+   "furniture": 131,
+   "material": 435,
+   "changed_pixels": 11529
+  },
+  "garden": {
+   "rooms": 9,
+   "furniture": 27,
+   "material": 70,
+   "changed_pixels": 2292
+  }
+ },
+ "maps": 128,
+ "furniture_cells": 455,
+ "material_cells": 1945,
+ "changed_pixels": 38821,
+ "map_source_claims": {
+  "MnBemidjiHeritageHouse": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "mixedBooks": 2,
+    "sideboard": 2,
+    "material": 17,
+    "oakJoin": 10,
+    "pineLight": 7
+   },
+   "changed_pixels": 352,
+   "exact_cells": [
+    [
+     10,
+     1,
+     "mixedBooks"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     12,
+     1,
+     "sideboard"
+    ],
+    [
+     13,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnBemidjiNorthHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 2,
+    "material": 7,
+    "oakShadeJoin": 2,
+    "oakJoin": 1,
+    "travelChest": 1,
+    "oakShade": 1,
+    "pineLight": 3
+   },
+   "changed_pixels": 247,
+   "exact_cells": [
+    [
+     2,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "travelChest"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnBemidjiShelfHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 8,
+    "oakShadeJoin": 1,
+    "oakJoin": 3,
+    "oakShade": 1,
+    "pineLight": 3
+   },
+   "changed_pixels": 90,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnBoundaryRootBeerCabin": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 14,
+    "oakShade": 6,
+    "pineLight": 6,
+    "oakJoin": 2
+   },
+   "changed_pixels": 105,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakShade"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnBrainerdCreelHome": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 72,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnBrainerdOutfitter": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "lantern": 1,
+    "material": 4,
+    "oakJoin": 3,
+    "pineLight": 1
+   },
+   "changed_pixels": 42,
+   "exact_cells": [
+    [
+     3,
+     0,
+     "lantern"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnBrainerdPaddleHome": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 72,
+   "exact_cells": [
+    [
+     9,
+     1,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnDetroitLakesCanoeCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 1,
+    "material": 13,
+    "pineLight": 6,
+    "oakJoin": 7,
+    "travelChest": 1
+   },
+   "changed_pixels": 200,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "travelChest"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDetroitLakesRangerCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2,
+    "material": 13,
+    "pineLight": 6,
+    "oakJoin": 7
+   },
+   "changed_pixels": 202,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDriftlessFishingGuruHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "sideboard": 1,
+    "travelChest": 1,
+    "material": 9,
+    "oakShade": 2,
+    "oakShadeJoin": 1,
+    "pineLight": 4,
+    "oakJoin": 2
+   },
+   "changed_pixels": 218,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "travelChest"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakShade"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthBeachShelter": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 9,
+    "dlCrown": 1,
+    "furniture": 2,
+    "travelChest": 1,
+    "receiver": 1,
+    "pineLight": 2,
+    "oakShade": 2,
+    "oakJoin": 4
+   },
+   "changed_pixels": 152,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     5,
+     3,
+     "travelChest"
+    ],
+    [
+     8,
+     3,
+     "receiver"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnDuluthBicycleHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "travelChest": 1,
+    "material": 16,
+    "oakShade": 4,
+    "oakBoard": 4,
+    "oakJoin": 5,
+    "oakShadeJoin": 3,
+    "sideboard": 1
+   },
+   "changed_pixels": 256,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "travelChest"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakBoard"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     0,
+     3,
+     "sideboard"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ]
+   ]
+  },
+  "MnDuluthClockmakerHome": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "lantern": 1,
+    "material": 2,
+    "oakShade": 2
+   },
+   "changed_pixels": 47,
+   "exact_cells": [
+    [
+     8,
+     0,
+     "lantern"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnDuluthFisherCottage": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 14,
+    "dlCrown": 1,
+    "oakShadeJoin": 1,
+    "furniture": 1,
+    "travelChest": 1,
+    "pineLight": 5,
+    "oakShade": 2,
+    "oakJoin": 5
+   },
+   "changed_pixels": 125,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     1,
+     5,
+     "travelChest"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "oakShade"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthForemanHome": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "material": 11,
+    "dlCrown": 1,
+    "furniture": 1,
+    "mixedBooks": 1,
+    "oakShadeJoin": 1,
+    "pineLight": 4,
+    "oakShade": 1,
+    "oakJoin": 4
+   },
+   "changed_pixels": 115,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     3,
+     3,
+     "mixedBooks"
+    ],
+    [
+     4,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthGlassHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 2,
+    "material": 30,
+    "oakShade": 4,
+    "oakShadeJoin": 2,
+    "oakJoin": 13,
+    "mixedBooks": 1,
+    "oakBoard": 11,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 463,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     10,
+     0,
+     "lantern"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     0,
+     4,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "travelChest"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "sideboard"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "oakBoard"
+    ],
+    [
+     9,
+     9,
+     "oakBoard"
+    ],
+    [
+     2,
+     10,
+     "oakBoard"
+    ],
+    [
+     4,
+     10,
+     "oakBoard"
+    ],
+    [
+     6,
+     10,
+     "oakShade"
+    ],
+    [
+     8,
+     10,
+     "oakBoard"
+    ],
+    [
+     10,
+     10,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnDuluthHarborHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 14,
+    "oakShade": 4,
+    "furniture": 1,
+    "receiver": 1,
+    "oakJoin": 4,
+    "pineLight": 6
+   },
+   "changed_pixels": 102,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakShade"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthHillHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 13,
+    "pineLight": 6,
+    "oakJoin": 7
+   },
+   "changed_pixels": 105,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthHillRanger": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 8,
+    "dlCrown": 1,
+    "furniture": 4,
+    "lantern": 3,
+    "oakShadeJoin": 1,
+    "pineLight": 2,
+    "oakShade": 1,
+    "oakJoin": 3,
+    "mixedBooks": 1
+   },
+   "changed_pixels": 177,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     2,
+     2,
+     "lantern"
+    ],
+    [
+     6,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "lantern"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     9,
+     8,
+     "lantern"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnDuluthHillsideHostel1F": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "material": 38,
+    "oakJoin": 15,
+    "furniture": 3,
+    "mixedBooks": 1,
+    "oakShadeJoin": 1,
+    "pineLight": 19,
+    "oakShade": 3,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 360,
+   "exact_cells": [
+    [
+     15,
+     2,
+     "oakJoin"
+    ],
+    [
+     19,
+     2,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     15,
+     3,
+     "pineLight"
+    ],
+    [
+     19,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     18,
+     4,
+     "pineLight"
+    ],
+    [
+     20,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     18,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "travelChest"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ],
+    [
+     14,
+     7,
+     "oakJoin"
+    ],
+    [
+     16,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "oakShade"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ],
+    [
+     18,
+     8,
+     "pineLight"
+    ],
+    [
+     20,
+     8,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     15,
+     9,
+     "pineLight"
+    ],
+    [
+     17,
+     9,
+     "pineLight"
+    ],
+    [
+     19,
+     9,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthHillsideHostel2F": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 51,
+    "oakShadeJoin": 2,
+    "oakJoin": 29,
+    "pineLight": 19,
+    "oakShade": 1
+   },
+   "changed_pixels": 224,
+   "exact_cells": [
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     10,
+     "pineLight"
+    ],
+    [
+     4,
+     10,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ],
+    [
+     8,
+     10,
+     "pineLight"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     5,
+     11,
+     "pineLight"
+    ],
+    [
+     6,
+     11,
+     "oakJoin"
+    ],
+    [
+     10,
+     11,
+     "oakJoin"
+    ],
+    [
+     12,
+     11,
+     "oakJoin"
+    ],
+    [
+     5,
+     12,
+     "oakJoin"
+    ],
+    [
+     9,
+     12,
+     "oakJoin"
+    ],
+    [
+     13,
+     12,
+     "oakJoin"
+    ],
+    [
+     4,
+     13,
+     "oakJoin"
+    ],
+    [
+     8,
+     13,
+     "oakJoin"
+    ],
+    [
+     9,
+     13,
+     "pineLight"
+    ],
+    [
+     13,
+     13,
+     "pineLight"
+    ],
+    [
+     6,
+     14,
+     "pineLight"
+    ],
+    [
+     10,
+     14,
+     "pineLight"
+    ],
+    [
+     12,
+     14,
+     "pineLight"
+    ],
+    [
+     3,
+     15,
+     "pineLight"
+    ],
+    [
+     7,
+     15,
+     "pineLight"
+    ],
+    [
+     11,
+     15,
+     "pineLight"
+    ],
+    [
+     12,
+     15,
+     "oakJoin"
+    ],
+    [
+     2,
+     16,
+     "pineLight"
+    ],
+    [
+     3,
+     16,
+     "oakJoin"
+    ],
+    [
+     7,
+     16,
+     "oakJoin"
+    ],
+    [
+     9,
+     16,
+     "oakJoin"
+    ],
+    [
+     11,
+     16,
+     "oakJoin"
+    ],
+    [
+     13,
+     16,
+     "oakJoin"
+    ],
+    [
+     2,
+     17,
+     "oakJoin"
+    ],
+    [
+     4,
+     17,
+     "oakJoin"
+    ],
+    [
+     6,
+     17,
+     "oakJoin"
+    ],
+    [
+     8,
+     17,
+     "oakJoin"
+    ],
+    [
+     10,
+     17,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthHistoryHouse": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 23,
+    "dlCrown": 2,
+    "pineLight": 10,
+    "furniture": 3,
+    "mixedBooks": 2,
+    "sideboard": 1,
+    "oakJoin": 9,
+    "oakBoard": 2
+   },
+   "changed_pixels": 279,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     2,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "sideboard"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     10,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     14,
+     4,
+     "oakJoin"
+    ],
+    [
+     16,
+     4,
+     "oakJoin"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     13,
+     5,
+     "oakJoin"
+    ],
+    [
+     17,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "pineLight"
+    ],
+    [
+     15,
+     6,
+     "pineLight"
+    ],
+    [
+     17,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "oakBoard"
+    ],
+    [
+     8,
+     7,
+     "oakBoard"
+    ],
+    [
+     10,
+     7,
+     "pineLight"
+    ],
+    [
+     12,
+     7,
+     "pineLight"
+    ],
+    [
+     14,
+     7,
+     "pineLight"
+    ],
+    [
+     16,
+     7,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthLakesideHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "material": 9,
+    "oakShadeJoin": 1,
+    "pineLight": 2,
+    "furniture": 1,
+    "lantern": 1,
+    "oakShade": 1,
+    "oakJoin": 5
+   },
+   "changed_pixels": 56,
+   "exact_cells": [
+    [
+     6,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     1,
+     6,
+     "lantern"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthLakeviewFlat": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "lantern": 1,
+    "mixedBooks": 1,
+    "material": 1,
+    "oakShade": 1
+   },
+   "changed_pixels": 98,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     9,
+     0,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnDuluthLookoutLodge1F": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "material": 17,
+    "oakShadeJoin": 1,
+    "furniture": 3,
+    "mixedBooks": 1,
+    "pineLight": 6,
+    "oakShade": 3,
+    "oakJoin": 7,
+    "sideboard": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 301,
+   "exact_cells": [
+    [
+     6,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "oakShade"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     10,
+     9,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnDuluthLookoutLodge2F": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "material": 43,
+    "oakJoin": 23,
+    "pineLight": 20,
+    "furniture": 2,
+    "travelChest": 1,
+    "lantern": 1
+   },
+   "changed_pixels": 251,
+   "exact_cells": [
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     2,
+     7,
+     "travelChest"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     10,
+     7,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     6,
+     8,
+     "lantern"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ],
+    [
+     2,
+     10,
+     "oakJoin"
+    ],
+    [
+     4,
+     10,
+     "oakJoin"
+    ],
+    [
+     6,
+     10,
+     "oakJoin"
+    ],
+    [
+     8,
+     10,
+     "oakJoin"
+    ],
+    [
+     10,
+     10,
+     "oakJoin"
+    ],
+    [
+     5,
+     11,
+     "oakJoin"
+    ],
+    [
+     6,
+     11,
+     "pineLight"
+    ],
+    [
+     10,
+     11,
+     "pineLight"
+    ],
+    [
+     12,
+     11,
+     "pineLight"
+    ],
+    [
+     7,
+     12,
+     "pineLight"
+    ],
+    [
+     9,
+     12,
+     "pineLight"
+    ],
+    [
+     13,
+     12,
+     "pineLight"
+    ],
+    [
+     8,
+     13,
+     "pineLight"
+    ],
+    [
+     9,
+     13,
+     "oakJoin"
+    ],
+    [
+     13,
+     13,
+     "oakJoin"
+    ],
+    [
+     4,
+     14,
+     "oakJoin"
+    ],
+    [
+     10,
+     14,
+     "oakJoin"
+    ],
+    [
+     12,
+     14,
+     "oakJoin"
+    ],
+    [
+     3,
+     15,
+     "oakJoin"
+    ],
+    [
+     5,
+     15,
+     "oakJoin"
+    ],
+    [
+     11,
+     15,
+     "oakJoin"
+    ],
+    [
+     12,
+     15,
+     "pineLight"
+    ],
+    [
+     7,
+     16,
+     "pineLight"
+    ],
+    [
+     9,
+     16,
+     "pineLight"
+    ],
+    [
+     11,
+     16,
+     "pineLight"
+    ],
+    [
+     13,
+     16,
+     "pineLight"
+    ],
+    [
+     6,
+     17,
+     "pineLight"
+    ],
+    [
+     8,
+     17,
+     "pineLight"
+    ],
+    [
+     10,
+     17,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthMusicHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 7,
+    "lantern": 2,
+    "material": 1,
+    "oakShade": 1,
+    "mixedBooks": 4,
+    "sideboard": 1
+   },
+   "changed_pixels": 466,
+   "exact_cells": [
+    [
+     0,
+     0,
+     "lantern"
+    ],
+    [
+     13,
+     0,
+     "lantern"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     4,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     10,
+     1,
+     "mixedBooks"
+    ],
+    [
+     13,
+     5,
+     "sideboard"
+    ],
+    [
+     13,
+     6,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnDuluthPilotHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 21,
+    "oakShade": 3,
+    "oakBoard": 6,
+    "oakJoin": 12,
+    "furniture": 2,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 205,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakBoard"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     9,
+     4,
+     "receiver"
+    ],
+    [
+     0,
+     5,
+     "travelChest"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthPointGardenHome": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "material": 8,
+    "dlCrown": 1,
+    "furniture": 1,
+    "mixedBooks": 1,
+    "pineLight": 4,
+    "oakJoin": 3
+   },
+   "changed_pixels": 93,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthPotteryHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "material": 11,
+    "dlCrown": 1,
+    "pineLight": 4,
+    "oakShade": 2,
+    "oakJoin": 4,
+    "furniture": 2,
+    "lantern": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 175,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "lantern"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     9,
+     "sideboard"
+    ],
+    [
+     7,
+     9,
+     "oakShade"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthPrintFlat": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 14,
+    "oakShade": 4,
+    "oakBoard": 3,
+    "oakJoin": 6,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 128,
+   "exact_cells": [
+    [
+     0,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakBoard"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakShade"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthQuarryPractice": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "material": 11,
+    "dlCrown": 2,
+    "furniture": 4,
+    "lantern": 1,
+    "mixedBooks": 1,
+    "sideboard": 1,
+    "receiver": 1,
+    "oakJoin": 5,
+    "pineLight": 4
+   },
+   "changed_pixels": 289,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     3,
+     2,
+     "lantern"
+    ],
+    [
+     8,
+     2,
+     "mixedBooks"
+    ],
+    [
+     9,
+     3,
+     "sideboard"
+    ],
+    [
+     13,
+     3,
+     "receiver"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthRailFlat": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 192,
+   "exact_cells": [
+    [
+     0,
+     3,
+     "travelChest"
+    ],
+    [
+     7,
+     5,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnDuluthReadingHall1F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 3,
+    "dlCrown": 3,
+    "furniture": 10,
+    "sideboard": 5,
+    "lantern": 1,
+    "mixedBooks": 3,
+    "travelChest": 1
+   },
+   "changed_pixels": 750,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     20,
+     1,
+     "dlCrown"
+    ],
+    [
+     9,
+     3,
+     "sideboard"
+    ],
+    [
+     2,
+     4,
+     "sideboard"
+    ],
+    [
+     8,
+     4,
+     "lantern"
+    ],
+    [
+     10,
+     4,
+     "mixedBooks"
+    ],
+    [
+     2,
+     5,
+     "mixedBooks"
+    ],
+    [
+     8,
+     5,
+     "sideboard"
+    ],
+    [
+     11,
+     5,
+     "sideboard"
+    ],
+    [
+     2,
+     6,
+     "sideboard"
+    ],
+    [
+     3,
+     6,
+     "mixedBooks"
+    ],
+    [
+     12,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnDuluthReadingHall2F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 2,
+    "dlCrown": 2,
+    "furniture": 11,
+    "mixedBooks": 4,
+    "receiver": 1,
+    "sideboard": 2,
+    "travelChest": 2,
+    "lantern": 2
+   },
+   "changed_pixels": 738,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     13,
+     3,
+     "receiver"
+    ],
+    [
+     8,
+     5,
+     "mixedBooks"
+    ],
+    [
+     9,
+     5,
+     "sideboard"
+    ],
+    [
+     12,
+     5,
+     "travelChest"
+    ],
+    [
+     7,
+     6,
+     "lantern"
+    ],
+    [
+     8,
+     6,
+     "lantern"
+    ],
+    [
+     7,
+     7,
+     "mixedBooks"
+    ],
+    [
+     8,
+     7,
+     "sideboard"
+    ],
+    [
+     2,
+     9,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnDuluthSailorClub1F": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 42,
+    "dlCrown": 3,
+    "oakJoin": 16,
+    "oakShadeJoin": 1,
+    "pineLight": 19,
+    "oakShade": 3,
+    "furniture": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 227,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     20,
+     1,
+     "dlCrown"
+    ],
+    [
+     15,
+     2,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     15,
+     3,
+     "pineLight"
+    ],
+    [
+     21,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "oakShade"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     18,
+     4,
+     "pineLight"
+    ],
+    [
+     20,
+     4,
+     "pineLight"
+    ],
+    [
+     22,
+     4,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     18,
+     5,
+     "oakJoin"
+    ],
+    [
+     22,
+     5,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     14,
+     7,
+     "oakJoin"
+    ],
+    [
+     16,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ],
+    [
+     18,
+     8,
+     "pineLight"
+    ],
+    [
+     20,
+     8,
+     "pineLight"
+    ],
+    [
+     22,
+     8,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     12,
+     9,
+     "travelChest"
+    ],
+    [
+     15,
+     9,
+     "pineLight"
+    ],
+    [
+     17,
+     9,
+     "pineLight"
+    ],
+    [
+     19,
+     9,
+     "pineLight"
+    ],
+    [
+     23,
+     9,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthSailorClub2F": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 54,
+    "dlCrown": 2,
+    "oakShadeJoin": 3,
+    "oakShade": 2,
+    "pineLight": 21,
+    "furniture": 2,
+    "lantern": 1,
+    "oakJoin": 26,
+    "travelChest": 1
+   },
+   "changed_pixels": 307,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "lantern"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     2,
+     9,
+     "travelChest"
+    ],
+    [
+     2,
+     10,
+     "pineLight"
+    ],
+    [
+     4,
+     10,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ],
+    [
+     8,
+     10,
+     "pineLight"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     5,
+     11,
+     "pineLight"
+    ],
+    [
+     6,
+     11,
+     "oakJoin"
+    ],
+    [
+     10,
+     11,
+     "oakJoin"
+    ],
+    [
+     12,
+     11,
+     "oakJoin"
+    ],
+    [
+     7,
+     12,
+     "oakJoin"
+    ],
+    [
+     9,
+     12,
+     "oakJoin"
+    ],
+    [
+     13,
+     12,
+     "oakJoin"
+    ],
+    [
+     8,
+     13,
+     "oakJoin"
+    ],
+    [
+     9,
+     13,
+     "pineLight"
+    ],
+    [
+     13,
+     13,
+     "pineLight"
+    ],
+    [
+     4,
+     14,
+     "pineLight"
+    ],
+    [
+     10,
+     14,
+     "pineLight"
+    ],
+    [
+     12,
+     14,
+     "pineLight"
+    ],
+    [
+     3,
+     15,
+     "pineLight"
+    ],
+    [
+     5,
+     15,
+     "pineLight"
+    ],
+    [
+     11,
+     15,
+     "pineLight"
+    ],
+    [
+     12,
+     15,
+     "oakJoin"
+    ],
+    [
+     2,
+     16,
+     "pineLight"
+    ],
+    [
+     3,
+     16,
+     "oakJoin"
+    ],
+    [
+     7,
+     16,
+     "oakJoin"
+    ],
+    [
+     9,
+     16,
+     "oakJoin"
+    ],
+    [
+     11,
+     16,
+     "oakJoin"
+    ],
+    [
+     13,
+     16,
+     "oakJoin"
+    ],
+    [
+     2,
+     17,
+     "oakJoin"
+    ],
+    [
+     4,
+     17,
+     "oakJoin"
+    ],
+    [
+     6,
+     17,
+     "oakJoin"
+    ],
+    [
+     8,
+     17,
+     "oakJoin"
+    ],
+    [
+     10,
+     17,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthSandHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "material": 12,
+    "oakShadeJoin": 2,
+    "pineLight": 4,
+    "oakShade": 1,
+    "furniture": 1,
+    "travelChest": 1,
+    "oakJoin": 5
+   },
+   "changed_pixels": 127,
+   "exact_cells": [
+    [
+     4,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     1,
+     7,
+     "travelChest"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthSlipHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 15,
+    "dlCrown": 1,
+    "furniture": 4,
+    "lantern": 3,
+    "mixedBooks": 1,
+    "oakShadeJoin": 1,
+    "pineLight": 5,
+    "oakShade": 1,
+    "oakJoin": 7
+   },
+   "changed_pixels": 206,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     2,
+     2,
+     "lantern"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     1,
+     7,
+     "lantern"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     9,
+     8,
+     "lantern"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthTerraceHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 1,
+    "material": 10,
+    "pineLight": 5,
+    "sideboard": 1,
+    "oakJoin": 5
+   },
+   "changed_pixels": 193,
+   "exact_cells": [
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     1,
+     6,
+     "sideboard"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthUnionHall1F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 41,
+    "dlCrown": 3,
+    "pineLight": 14,
+    "furniture": 6,
+    "mixedBooks": 2,
+    "oakJoin": 24,
+    "travelChest": 1,
+    "lantern": 1,
+    "sideboard": 2
+   },
+   "changed_pixels": 539,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     20,
+     1,
+     "dlCrown"
+    ],
+    [
+     15,
+     2,
+     "pineLight"
+    ],
+    [
+     19,
+     2,
+     "pineLight"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     14,
+     3,
+     "pineLight"
+    ],
+    [
+     15,
+     3,
+     "oakJoin"
+    ],
+    [
+     19,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     14,
+     4,
+     "oakJoin"
+    ],
+    [
+     16,
+     4,
+     "oakJoin"
+    ],
+    [
+     18,
+     4,
+     "oakJoin"
+    ],
+    [
+     20,
+     4,
+     "oakJoin"
+    ],
+    [
+     22,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     5,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     17,
+     5,
+     "oakJoin"
+    ],
+    [
+     18,
+     5,
+     "pineLight"
+    ],
+    [
+     22,
+     5,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "pineLight"
+    ],
+    [
+     17,
+     6,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     10,
+     7,
+     "pineLight"
+    ],
+    [
+     12,
+     7,
+     "travelChest"
+    ],
+    [
+     14,
+     7,
+     "pineLight"
+    ],
+    [
+     16,
+     7,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     11,
+     8,
+     "mixedBooks"
+    ],
+    [
+     12,
+     8,
+     "lantern"
+    ],
+    [
+     16,
+     8,
+     "oakJoin"
+    ],
+    [
+     18,
+     8,
+     "oakJoin"
+    ],
+    [
+     20,
+     8,
+     "oakJoin"
+    ],
+    [
+     22,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "sideboard"
+    ],
+    [
+     12,
+     9,
+     "sideboard"
+    ],
+    [
+     15,
+     9,
+     "oakJoin"
+    ],
+    [
+     17,
+     9,
+     "oakJoin"
+    ],
+    [
+     19,
+     9,
+     "oakJoin"
+    ],
+    [
+     23,
+     9,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthUnionHall2F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 49,
+    "dlCrown": 2,
+    "oakJoin": 23,
+    "furniture": 2,
+    "travelChest": 2,
+    "pineLight": 24
+   },
+   "changed_pixels": 301,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     12,
+     5,
+     "travelChest"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     12,
+     7,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     12,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     9,
+     "travelChest"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ],
+    [
+     2,
+     10,
+     "oakJoin"
+    ],
+    [
+     4,
+     10,
+     "oakJoin"
+    ],
+    [
+     6,
+     10,
+     "oakJoin"
+    ],
+    [
+     8,
+     10,
+     "oakJoin"
+    ],
+    [
+     10,
+     10,
+     "oakJoin"
+    ],
+    [
+     5,
+     11,
+     "oakJoin"
+    ],
+    [
+     6,
+     11,
+     "pineLight"
+    ],
+    [
+     10,
+     11,
+     "pineLight"
+    ],
+    [
+     12,
+     11,
+     "pineLight"
+    ],
+    [
+     7,
+     12,
+     "pineLight"
+    ],
+    [
+     9,
+     12,
+     "pineLight"
+    ],
+    [
+     13,
+     12,
+     "pineLight"
+    ],
+    [
+     8,
+     13,
+     "pineLight"
+    ],
+    [
+     9,
+     13,
+     "oakJoin"
+    ],
+    [
+     13,
+     13,
+     "oakJoin"
+    ],
+    [
+     4,
+     14,
+     "oakJoin"
+    ],
+    [
+     10,
+     14,
+     "oakJoin"
+    ],
+    [
+     12,
+     14,
+     "oakJoin"
+    ],
+    [
+     3,
+     15,
+     "oakJoin"
+    ],
+    [
+     5,
+     15,
+     "oakJoin"
+    ],
+    [
+     11,
+     15,
+     "oakJoin"
+    ],
+    [
+     12,
+     15,
+     "pineLight"
+    ],
+    [
+     2,
+     16,
+     "oakJoin"
+    ],
+    [
+     3,
+     16,
+     "pineLight"
+    ],
+    [
+     7,
+     16,
+     "pineLight"
+    ],
+    [
+     9,
+     16,
+     "pineLight"
+    ],
+    [
+     11,
+     16,
+     "pineLight"
+    ],
+    [
+     13,
+     16,
+     "pineLight"
+    ],
+    [
+     2,
+     17,
+     "pineLight"
+    ],
+    [
+     4,
+     17,
+     "pineLight"
+    ],
+    [
+     6,
+     17,
+     "pineLight"
+    ],
+    [
+     8,
+     17,
+     "pineLight"
+    ],
+    [
+     10,
+     17,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnDuluthWeatherStudy1F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 33,
+    "dlCrown": 3,
+    "pineLight": 13,
+    "furniture": 4,
+    "receiver": 1,
+    "oakJoin": 17,
+    "travelChest": 1,
+    "mixedBooks": 2
+   },
+   "changed_pixels": 349,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     20,
+     1,
+     "dlCrown"
+    ],
+    [
+     15,
+     2,
+     "pineLight"
+    ],
+    [
+     9,
+     3,
+     "receiver"
+    ],
+    [
+     14,
+     3,
+     "pineLight"
+    ],
+    [
+     15,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     14,
+     4,
+     "oakJoin"
+    ],
+    [
+     16,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     17,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     15,
+     6,
+     "pineLight"
+    ],
+    [
+     17,
+     6,
+     "pineLight"
+    ],
+    [
+     2,
+     7,
+     "travelChest"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     13,
+     7,
+     "mixedBooks"
+    ],
+    [
+     14,
+     7,
+     "pineLight"
+    ],
+    [
+     16,
+     7,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     16,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ],
+    [
+     12,
+     9,
+     "mixedBooks"
+    ],
+    [
+     15,
+     9,
+     "oakJoin"
+    ],
+    [
+     17,
+     9,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnDuluthWeatherStudy2F": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 29,
+    "dlCrown": 2,
+    "furniture": 4,
+    "receiver": 1,
+    "oakJoin": 15,
+    "pineLight": 12,
+    "travelChest": 1,
+    "mixedBooks": 2
+   },
+   "changed_pixels": 342,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "dlCrown"
+    ],
+    [
+     11,
+     1,
+     "dlCrown"
+    ],
+    [
+     13,
+     3,
+     "receiver"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     2,
+     7,
+     "travelChest"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     13,
+     7,
+     "mixedBooks"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     11,
+     8,
+     "pineLight"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     6,
+     9,
+     "mixedBooks"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ],
+    [
+     2,
+     10,
+     "oakJoin"
+    ],
+    [
+     4,
+     10,
+     "oakJoin"
+    ],
+    [
+     6,
+     10,
+     "oakJoin"
+    ],
+    [
+     8,
+     10,
+     "oakJoin"
+    ],
+    [
+     10,
+     10,
+     "oakJoin"
+    ],
+    [
+     5,
+     11,
+     "oakJoin"
+    ],
+    [
+     6,
+     11,
+     "pineLight"
+    ],
+    [
+     10,
+     11,
+     "pineLight"
+    ],
+    [
+     12,
+     11,
+     "pineLight"
+    ],
+    [
+     7,
+     12,
+     "pineLight"
+    ],
+    [
+     9,
+     12,
+     "pineLight"
+    ],
+    [
+     13,
+     12,
+     "pineLight"
+    ],
+    [
+     8,
+     13,
+     "pineLight"
+    ],
+    [
+     9,
+     13,
+     "oakJoin"
+    ],
+    [
+     13,
+     13,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnGrandMaraisArtistHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 1,
+    "receiver": 1,
+    "material": 10,
+    "oakShade": 3,
+    "oakJoin": 2,
+    "oakShadeJoin": 1,
+    "pineLight": 4
+   },
+   "changed_pixels": 155,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     1,
+     "receiver"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnGrandMaraisFisherHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 10,
+    "oakShade": 2,
+    "furniture": 1,
+    "receiver": 1,
+    "pineLight": 5,
+    "oakJoin": 2,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 83,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnGrandRapidsLoggingMuseum": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1
+   },
+   "changed_pixels": 70,
+   "exact_cells": [
+    [
+     3,
+     6,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnGrandRapidsRiverCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "lantern": 1
+   },
+   "changed_pixels": 24,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ]
+   ]
+  },
+  "MnGrandRapidsRiverLibrary": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2
+   },
+   "changed_pixels": 140,
+   "exact_cells": [
+    [
+     4,
+     2,
+     "mixedBooks"
+    ],
+    [
+     3,
+     4,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnLeechLakeFisherHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2,
+    "material": 12,
+    "oakShade": 3,
+    "pineLight": 7,
+    "oakJoin": 1,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 194,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnMankatoBakery": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 3,
+    "material": 28,
+    "pineLight": 12,
+    "oakShade": 2,
+    "oakJoin": 13,
+    "lantern": 1,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 392,
+   "exact_cells": [
+    [
+     5,
+     2,
+     "sideboard"
+    ],
+    [
+     15,
+     2,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "oakShade"
+    ],
+    [
+     9,
+     3,
+     "sideboard"
+    ],
+    [
+     10,
+     3,
+     "oakShade"
+    ],
+    [
+     14,
+     3,
+     "pineLight"
+    ],
+    [
+     15,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     14,
+     4,
+     "oakJoin"
+    ],
+    [
+     16,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     17,
+     5,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "lantern"
+    ],
+    [
+     15,
+     6,
+     "pineLight"
+    ],
+    [
+     17,
+     6,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ],
+    [
+     14,
+     7,
+     "pineLight"
+    ],
+    [
+     16,
+     7,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     11,
+     8,
+     "pineLight"
+    ],
+    [
+     12,
+     8,
+     "oakShadeJoin"
+    ],
+    [
+     16,
+     8,
+     "oakJoin"
+    ],
+    [
+     15,
+     9,
+     "oakJoin"
+    ],
+    [
+     17,
+     9,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnMankatoBoatHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 10,
+    "lantern": 1,
+    "sideboard": 7,
+    "material": 19,
+    "oakShadeJoin": 3,
+    "receiver": 1,
+    "pineLight": 6,
+    "oakShade": 1,
+    "oakJoin": 9,
+    "travelChest": 1
+   },
+   "changed_pixels": 836,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "sideboard"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     2,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     2,
+     "pineLight"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     3,
+     "pineLight"
+    ],
+    [
+     11,
+     3,
+     "sideboard"
+    ],
+    [
+     1,
+     4,
+     "oakShade"
+    ],
+    [
+     5,
+     4,
+     "pineLight"
+    ],
+    [
+     6,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakJoin"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "sideboard"
+    ],
+    [
+     2,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMankatoCampusHall": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 9,
+    "lantern": 2,
+    "sideboard": 4,
+    "receiver": 1,
+    "mixedBooks": 2
+   },
+   "changed_pixels": 586,
+   "exact_cells": [
+    [
+     3,
+     2,
+     "lantern"
+    ],
+    [
+     3,
+     3,
+     "sideboard"
+    ],
+    [
+     9,
+     3,
+     "sideboard"
+    ],
+    [
+     13,
+     3,
+     "receiver"
+    ],
+    [
+     2,
+     8,
+     "lantern"
+    ],
+    [
+     2,
+     9,
+     "sideboard"
+    ],
+    [
+     3,
+     9,
+     "mixedBooks"
+    ],
+    [
+     12,
+     9,
+     "mixedBooks"
+    ],
+    [
+     13,
+     9,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMankatoMusicHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 9,
+    "lantern": 2,
+    "sideboard": 5,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 693,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     11,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     5,
+     1,
+     "receiver"
+    ],
+    [
+     7,
+     1,
+     "sideboard"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     3,
+     "sideboard"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMankatoPress": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 10,
+    "lantern": 1,
+    "sideboard": 6,
+    "receiver": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 792,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     13,
+     1,
+     "sideboard"
+    ],
+    [
+     15,
+     1,
+     "sideboard"
+    ],
+    [
+     19,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMankatoRiverHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 6,
+    "oakShade": 1,
+    "oakJoin": 2,
+    "pineLight": 3
+   },
+   "changed_pixels": 98,
+   "exact_cells": [
+    [
+     5,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakShade"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnMankatoSeedHouse": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "lantern": 1
+   },
+   "changed_pixels": 38,
+   "exact_cells": [
+    [
+     0,
+     0,
+     "lantern"
+    ]
+   ]
+  },
+  "MnMankatoStoneHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "material": 10,
+    "oakShade": 2,
+    "mixedBooks": 2,
+    "oakJoin": 2,
+    "oakShadeJoin": 1,
+    "pineLight": 5
+   },
+   "changed_pixels": 192,
+   "exact_cells": [
+    [
+     7,
+     2,
+     "lantern"
+    ],
+    [
+     4,
+     3,
+     "oakShade"
+    ],
+    [
+     7,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakShade"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "mixedBooks"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnMankatoStudentHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 8,
+    "lantern": 1,
+    "mixedBooks": 4,
+    "sideboard": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 583,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     6,
+     0,
+     "mixedBooks"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     7,
+     4,
+     "mixedBooks"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMankatoWeaverHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 9,
+    "lantern": 2,
+    "sideboard": 5,
+    "material": 18,
+    "oakShadeJoin": 2,
+    "receiver": 1,
+    "oakJoin": 8,
+    "pineLight": 7,
+    "oakShade": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 767,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     11,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "sideboard"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     2,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "pineLight"
+    ],
+    [
+     9,
+     2,
+     "pineLight"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     4,
+     3,
+     "oakShade"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     8,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     6,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisAnglerHome": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 1,
+    "material": 22,
+    "oakShadeJoin": 5,
+    "receiver": 1,
+    "oakShade": 2,
+    "oakJoin": 6,
+    "oakBoard": 9,
+    "travelChest": 1
+   },
+   "changed_pixels": 295,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     12,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     12,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisArrivalInfo": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "sideboard": 2,
+    "receiver": 1,
+    "mixedBooks": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 359,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "mixedBooks"
+    ],
+    [
+     8,
+     5,
+     "sideboard"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisArtsStudio": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "material": 28,
+    "oakShade": 6,
+    "oakShadeJoin": 3,
+    "oakJoin": 9,
+    "furniture": 3,
+    "sideboard": 2,
+    "pineLight": 10,
+    "travelChest": 1
+   },
+   "changed_pixels": 395,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     16,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     0,
+     3,
+     "sideboard"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "oakShade"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisBoatHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 1,
+    "material": 18,
+    "oakShadeJoin": 4,
+    "receiver": 2,
+    "oakShade": 1,
+    "oakJoin": 5,
+    "oakBoard": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 325,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     11,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisBookbinder": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "mixedBooks": 4,
+    "material": 21,
+    "oakShade": 2,
+    "oakJoin": 9,
+    "oakShadeJoin": 2,
+    "pineLight": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 472,
+   "exact_cells": [
+    [
+     12,
+     0,
+     "mixedBooks"
+    ],
+    [
+     14,
+     0,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     13,
+     2,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisBridgeHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "mixedBooks": 2,
+    "receiver": 1,
+    "material": 18,
+    "oakShadeJoin": 5,
+    "sideboard": 2,
+    "oakShade": 1,
+    "oakJoin": 5,
+    "oakBoard": 7
+   },
+   "changed_pixels": 425,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     1,
+     "receiver"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisCedarHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 1,
+    "receiver": 1,
+    "material": 23,
+    "oakShadeJoin": 5,
+    "pineLight": 10,
+    "oakJoin": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 269,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     1,
+     "receiver"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "travelChest"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnMinneapolisCommunityLibrary": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 12,
+    "mixedBooks": 12,
+    "material": 6,
+    "oakShadeJoin": 4,
+    "oakShade": 2
+   },
+   "changed_pixels": 857,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     10,
+     1,
+     "mixedBooks"
+    ],
+    [
+     5,
+     2,
+     "mixedBooks"
+    ],
+    [
+     11,
+     2,
+     "mixedBooks"
+    ],
+    [
+     28,
+     2,
+     "mixedBooks"
+    ],
+    [
+     27,
+     3,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "mixedBooks"
+    ],
+    [
+     4,
+     4,
+     "mixedBooks"
+    ],
+    [
+     11,
+     5,
+     "mixedBooks"
+    ],
+    [
+     0,
+     6,
+     "mixedBooks"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     6,
+     7,
+     "oakShade"
+    ],
+    [
+     31,
+     7,
+     "mixedBooks"
+    ],
+    [
+     1,
+     8,
+     "oakShadeJoin"
+    ],
+    [
+     21,
+     9,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnMinneapolisCooperativeFlat": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "sideboard": 2,
+    "material": 21,
+    "oakShadeJoin": 6,
+    "receiver": 1,
+    "oakShade": 2,
+    "oakJoin": 5,
+    "mixedBooks": 1,
+    "pineLight": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 455,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "sideboard"
+    ],
+    [
+     13,
+     3,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "travelChest"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ]
+   ]
+  },
+  "MnMinneapolisCornerHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 7,
+    "travelChest": 1,
+    "receiver": 1,
+    "sideboard": 5
+   },
+   "changed_pixels": 617,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "travelChest"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     12,
+     1,
+     "sideboard"
+    ],
+    [
+     0,
+     7,
+     "sideboard"
+    ],
+    [
+     0,
+     9,
+     "sideboard"
+    ],
+    [
+     0,
+     11,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisCouriersDesk": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 2,
+    "material": 25,
+    "oakShadeJoin": 9,
+    "receiver": 1,
+    "oakShade": 1,
+    "oakJoin": 5,
+    "pineLight": 10,
+    "travelChest": 1
+   },
+   "changed_pixels": 431,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     15,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     17,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     15,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisFieldClub": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 2,
+    "material": 40,
+    "oakShade": 4,
+    "oakShadeJoin": 3,
+    "oakJoin": 17,
+    "travelChest": 1,
+    "pineLight": 16
+   },
+   "changed_pixels": 333,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     10,
+     1,
+     "mixedBooks"
+    ],
+    [
+     12,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     16,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     18,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "travelChest"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnMinneapolisGardenFlat": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "material": 11,
+    "oakShadeJoin": 3,
+    "furniture": 4,
+    "travelChest": 2,
+    "oakJoin": 3,
+    "pineLight": 5,
+    "sideboard": 2
+   },
+   "changed_pixels": 388,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     0,
+     3,
+     "travelChest"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "sideboard"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "sideboard"
+    ],
+    [
+     7,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisGardenersHome": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "material": 21,
+    "oakShadeJoin": 5,
+    "oakShade": 1,
+    "oakJoin": 6,
+    "oakBoard": 9,
+    "furniture": 3,
+    "sideboard": 1,
+    "mixedBooks": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 318,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     0,
+     5,
+     "sideboard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "mixedBooks"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     7,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisGrainExchange": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 3
+   },
+   "changed_pixels": 210,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnMinneapolisGreenhouse": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 251,
+   "exact_cells": [
+    [
+     1,
+     5,
+     "sideboard"
+    ],
+    [
+     7,
+     5,
+     "sideboard"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisLakeCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "sideboard": 2,
+    "material": 19,
+    "oakShadeJoin": 4,
+    "receiver": 1,
+    "oakJoin": 5,
+    "mixedBooks": 1,
+    "oakBoard": 10,
+    "travelChest": 1
+   },
+   "changed_pixels": 444,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "mixedBooks"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisMillForemanHome": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 7,
+    "sideboard": 2,
+    "material": 27,
+    "oakShadeJoin": 6,
+    "receiver": 1,
+    "oakShade": 3,
+    "oakJoin": 7,
+    "oakBoard": 11,
+    "mixedBooks": 2,
+    "travelChest": 2
+   },
+   "changed_pixels": 682,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "sideboard"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     14,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "oakBoard"
+    ],
+    [
+     13,
+     5,
+     "oakBoard"
+    ],
+    [
+     15,
+     5,
+     "mixedBooks"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "mixedBooks"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     15,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisMillWorkersHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 1,
+    "material": 24,
+    "oakShadeJoin": 5,
+    "receiver": 1,
+    "oakJoin": 7,
+    "travelChest": 2,
+    "oakBoard": 11,
+    "oakShade": 1
+   },
+   "changed_pixels": 434,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "travelChest"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     12,
+     4,
+     "oakShade"
+    ],
+    [
+     14,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "oakBoard"
+    ],
+    [
+     13,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisNortheastHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 1,
+    "material": 18,
+    "oakShadeJoin": 4,
+    "receiver": 1,
+    "oakShade": 1,
+    "oakJoin": 5,
+    "pineLight": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 283,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisPatternStudio": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "mixedBooks": 1,
+    "receiver": 4,
+    "material": 31,
+    "oakShadeJoin": 5,
+    "oakShade": 1,
+    "oakJoin": 10,
+    "pineLight": 15
+   },
+   "changed_pixels": 374,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     1,
+     "receiver"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     10,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     12,
+     1,
+     "receiver"
+    ],
+    [
+     18,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnMinneapolisPrintShop": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "receiver": 1,
+    "mixedBooks": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 215,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnMinneapolisRiverFamilyHome": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 7,
+    "sideboard": 2,
+    "material": 25,
+    "oakShadeJoin": 5,
+    "receiver": 2,
+    "mixedBooks": 1,
+    "oakShade": 1,
+    "oakJoin": 7,
+    "oakBoard": 12,
+    "travelChest": 2
+   },
+   "changed_pixels": 603,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "receiver"
+    ],
+    [
+     14,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     12,
+     4,
+     "oakBoard"
+    ],
+    [
+     14,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "oakBoard"
+    ],
+    [
+     13,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     8,
+     7,
+     "travelChest"
+    ],
+    [
+     15,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisRiverInn": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 6,
+    "receiver": 4,
+    "material": 26,
+    "oakShade": 3,
+    "travelChest": 2,
+    "pineLight": 13,
+    "oakJoin": 9,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 438,
+   "exact_cells": [
+    [
+     2,
+     1,
+     "receiver"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "travelChest"
+    ],
+    [
+     10,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "oakShade"
+    ],
+    [
+     12,
+     1,
+     "receiver"
+    ],
+    [
+     16,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "travelChest"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnMinneapolisRiverNaturalist": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 9,
+    "oakShadeJoin": 2,
+    "oakJoin": 2,
+    "oakShade": 1,
+    "furniture": 3,
+    "mixedBooks": 1,
+    "pineLight": 4,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 263,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     0,
+     5,
+     "mixedBooks"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisSouthMarket": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "material": 2,
+    "pineLight": 2,
+    "furniture": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 97,
+   "exact_cells": [
+    [
+     14,
+     3,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     5,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisToolFlat": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 6,
+    "sideboard": 3,
+    "material": 26,
+    "oakShadeJoin": 5,
+    "receiver": 1,
+    "oakShade": 2,
+    "oakJoin": 8,
+    "oakBoard": 11,
+    "travelChest": 2
+   },
+   "changed_pixels": 627,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     12,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     12,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     11,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     10,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnMinneapolisToolWorkshop": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 1,
+    "receiver": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 282,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     21,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnPineCountryFishingGuruHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "sideboard": 1,
+    "travelChest": 1,
+    "material": 10,
+    "oakShadeJoin": 1,
+    "pineLight": 6,
+    "oakJoin": 3
+   },
+   "changed_pixels": 223,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "travelChest"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     5,
+     4,
+     "pineLight"
+    ],
+    [
+     6,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnR02ToolShed": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 13,
+    "oakBoard": 7,
+    "oakJoin": 6
+   },
+   "changed_pixels": 124,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "oakBoard"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ]
+   ]
+  },
+  "MnR06NeedleCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2,
+    "material": 13,
+    "oakShade": 4,
+    "pineLight": 6,
+    "oakJoin": 2,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 199,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     8,
+     5,
+     "mixedBooks"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnR15LakeCabin": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 13,
+    "oakShade": 4,
+    "pineLight": 6,
+    "oakJoin": 2,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 125,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ]
+   ]
+  },
+  "MnR17RangerHut": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 14,
+    "oakShadeJoin": 2,
+    "oakJoin": 5,
+    "furniture": 1,
+    "travelChest": 1,
+    "pineLight": 7
+   },
+   "changed_pixels": 128,
+   "exact_cells": [
+    [
+     7,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     0,
+     4,
+     "travelChest"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnRiverValleyFishingGuruHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "sideboard": 1,
+    "travelChest": 1,
+    "material": 9,
+    "oakShade": 1,
+    "oakShadeJoin": 1,
+    "pineLight": 4,
+    "oakJoin": 3
+   },
+   "changed_pixels": 218,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "travelChest"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnRochesterBikeHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 7,
+    "lantern": 2,
+    "mixedBooks": 2,
+    "material": 17,
+    "ashLight": 9,
+    "receiver": 1,
+    "sideboard": 1,
+    "pineLight": 8,
+    "travelChest": 1
+   },
+   "changed_pixels": 528,
+   "exact_cells": [
+    [
+     4,
+     0,
+     "lantern"
+    ],
+    [
+     11,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     5,
+     1,
+     "ashLight"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     8,
+     1,
+     "mixedBooks"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     2,
+     "ashLight"
+    ],
+    [
+     2,
+     3,
+     "ashLight"
+    ],
+    [
+     4,
+     3,
+     "ashLight"
+    ],
+    [
+     6,
+     3,
+     "ashLight"
+    ],
+    [
+     10,
+     3,
+     "ashLight"
+    ],
+    [
+     1,
+     4,
+     "ashLight"
+    ],
+    [
+     5,
+     4,
+     "ashLight"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "ashLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnRochesterCameraHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 1,
+    "mixedBooks": 1,
+    "sideboard": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 398,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "sideboard"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnRochesterClerkHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 227,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     9,
+     2,
+     "travelChest"
+    ],
+    [
+     9,
+     3,
+     "mixedBooks"
+    ]
+   ]
+  },
+  "MnRochesterPatientHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2,
+    "material": 12,
+    "oakShade": 3,
+    "pineLight": 7,
+    "oakJoin": 1,
+    "oakShadeJoin": 1
+   },
+   "changed_pixels": 165,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "mixedBooks"
+    ],
+    [
+     5,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnRochesterTeaHouse": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 6,
+    "lantern": 1,
+    "mixedBooks": 1,
+    "sideboard": 4,
+    "material": 8,
+    "oakShadeJoin": 2,
+    "oakJoin": 1,
+    "oakShade": 2,
+    "pineLight": 3
+   },
+   "changed_pixels": 500,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "mixedBooks"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "sideboard"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     0,
+     7,
+     "sideboard"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStCloudBridgeHouse": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "lantern": 1,
+    "receiver": 1,
+    "material": 16,
+    "oakShade": 3,
+    "mixedBooks": 1,
+    "pineLight": 5,
+    "oakJoin": 8,
+    "sideboard": 1
+   },
+   "changed_pixels": 285,
+   "exact_cells": [
+    [
+     8,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "receiver"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     0,
+     2,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     0,
+     3,
+     "sideboard"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "oakShade"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStCloudCampusLibrary": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "mixedBooks": 2,
+    "material": 41,
+    "oakShade": 3,
+    "oakShadeJoin": 7,
+    "oakJoin": 18,
+    "pineLight": 13
+   },
+   "changed_pixels": 252,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "mixedBooks"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     18,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "mixedBooks"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     18,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     18,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     19,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     14,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakShadeJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ],
+    [
+     18,
+     8,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnStCloudCutterHome": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "lantern": 1,
+    "mixedBooks": 1,
+    "material": 14,
+    "oakShade": 3,
+    "pineLight": 7,
+    "oakShadeJoin": 2,
+    "oakJoin": 2
+   },
+   "changed_pixels": 168,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "oakShade"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnStCloudDepotDuplex": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 2,
+    "travelChest": 1,
+    "material": 15,
+    "oakShade": 1,
+    "pineLight": 5,
+    "oakJoin": 9,
+    "mixedBooks": 1
+   },
+   "changed_pixels": 201,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "travelChest"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "mixedBooks"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStCloudRiverCafe": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 2,
+    "material": 22,
+    "oakShade": 3,
+    "oakShadeJoin": 4,
+    "oakJoin": 11,
+    "sideboard": 1,
+    "oakBoard": 4
+   },
+   "changed_pixels": 233,
+   "exact_cells": [
+    [
+     5,
+     0,
+     "lantern"
+    ],
+    [
+     10,
+     0,
+     "lantern"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     11,
+     3,
+     "sideboard"
+    ],
+    [
+     6,
+     4,
+     "oakBoard"
+    ],
+    [
+     10,
+     4,
+     "oakBoard"
+    ],
+    [
+     1,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     3,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakBoard"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStCloudStudentFlat": {
+   "role": "domestic",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "lantern": 1,
+    "mixedBooks": 2,
+    "material": 21,
+    "oakShade": 5,
+    "oakShadeJoin": 2,
+    "oakJoin": 8,
+    "pineLight": 6,
+    "travelChest": 1
+   },
+   "changed_pixels": 312,
+   "exact_cells": [
+    [
+     7,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "mixedBooks"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     2,
+     2,
+     "oakShade"
+    ],
+    [
+     3,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     6,
+     2,
+     "mixedBooks"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "oakShade"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "travelChest"
+    ],
+    [
+     2,
+     6,
+     "oakShade"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStPaulAnglerHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 48,
+    "oakShade": 5,
+    "furniture": 3,
+    "mixedBooks": 1,
+    "pineLight": 20,
+    "oakJoin": 20,
+    "oakShadeJoin": 3,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 429,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     11,
+     1,
+     "oakShade"
+    ],
+    [
+     13,
+     1,
+     "mixedBooks"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakShadeJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     11,
+     9,
+     "oakShade"
+    ],
+    [
+     13,
+     9,
+     "pineLight"
+    ],
+    [
+     2,
+     10,
+     "pineLight"
+    ],
+    [
+     4,
+     10,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ],
+    [
+     8,
+     10,
+     "pineLight"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     14,
+     10,
+     "pineLight"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ],
+    [
+     15,
+     11,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulArchiveAnnex": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "receiver": 1,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 207,
+   "exact_cells": [
+    [
+     15,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ],
+    [
+     15,
+     11,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulBoatCoop": {
+   "role": "water",
+   "matched_exact_cells": {
+    "material": 22,
+    "oakShade": 2,
+    "furniture": 5,
+    "receiver": 2,
+    "sideboard": 2,
+    "pineLight": 10,
+    "oakJoin": 10,
+    "travelChest": 1
+   },
+   "changed_pixels": 429,
+   "exact_cells": [
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "receiver"
+    ],
+    [
+     13,
+     1,
+     "sideboard"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulCapitolArchive": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 165,
+   "exact_cells": [
+    [
+     5,
+     0,
+     "lantern"
+    ],
+    [
+     15,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnStPaulEastWorkshop": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "material": 50,
+    "oakJoin": 25,
+    "pineLight": 25,
+    "furniture": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 298,
+   "exact_cells": [
+    [
+     2,
+     2,
+     "oakJoin"
+    ],
+    [
+     3,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "pineLight"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     4,
+     3,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     8,
+     3,
+     "pineLight"
+    ],
+    [
+     14,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     14,
+     4,
+     "oakJoin"
+    ],
+    [
+     16,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     13,
+     5,
+     "oakJoin"
+    ],
+    [
+     17,
+     5,
+     "oakJoin"
+    ],
+    [
+     2,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     13,
+     6,
+     "pineLight"
+    ],
+    [
+     17,
+     6,
+     "pineLight"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     10,
+     7,
+     "pineLight"
+    ],
+    [
+     12,
+     7,
+     "pineLight"
+    ],
+    [
+     14,
+     7,
+     "pineLight"
+    ],
+    [
+     16,
+     7,
+     "pineLight"
+    ],
+    [
+     1,
+     8,
+     "pineLight"
+    ],
+    [
+     3,
+     8,
+     "pineLight"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     11,
+     8,
+     "pineLight"
+    ],
+    [
+     12,
+     8,
+     "oakJoin"
+    ],
+    [
+     16,
+     8,
+     "oakJoin"
+    ],
+    [
+     2,
+     9,
+     "pineLight"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     15,
+     9,
+     "oakJoin"
+    ],
+    [
+     17,
+     9,
+     "oakJoin"
+    ],
+    [
+     2,
+     10,
+     "oakJoin"
+    ],
+    [
+     4,
+     10,
+     "oakJoin"
+    ],
+    [
+     6,
+     10,
+     "oakJoin"
+    ],
+    [
+     8,
+     10,
+     "oakJoin"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     14,
+     10,
+     "oakJoin"
+    ],
+    [
+     15,
+     10,
+     "pineLight"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnStPaulFairAgricultureHall": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 2,
+    "travelChest": 1
+   },
+   "changed_pixels": 251,
+   "exact_cells": [
+    [
+     2,
+     7,
+     "sideboard"
+    ],
+    [
+     9,
+     7,
+     "travelChest"
+    ],
+    [
+     12,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulFairBreederBarn": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "mixedBooks": 1,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 235,
+   "exact_cells": [
+    [
+     13,
+     1,
+     "mixedBooks"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ],
+    [
+     15,
+     11,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulFairCraftHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 1,
+    "sideboard": 2,
+    "material": 19,
+    "oakShade": 2,
+    "receiver": 1,
+    "pineLight": 8,
+    "oakJoin": 9,
+    "travelChest": 1
+   },
+   "changed_pixels": 449,
+   "exact_cells": [
+    [
+     11,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShade"
+    ],
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulFairInfoHouse": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 1,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 207,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnStPaulFairQuizPavilion": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 2,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 289,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulFreightOffice": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 1,
+    "mixedBooks": 1,
+    "material": 1,
+    "oakJoin": 1
+   },
+   "changed_pixels": 77,
+   "exact_cells": [
+    [
+     6,
+     3,
+     "mixedBooks"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStPaulSouthLandingInn": {
+   "role": "hospitality",
+   "matched_exact_cells": {
+    "material": 43,
+    "oakJoin": 15,
+    "furniture": 1,
+    "mixedBooks": 1,
+    "oakShadeJoin": 3,
+    "pineLight": 22,
+    "oakShade": 3
+   },
+   "changed_pixels": 192,
+   "exact_cells": [
+    [
+     15,
+     2,
+     "oakJoin"
+    ],
+    [
+     19,
+     2,
+     "oakJoin"
+    ],
+    [
+     3,
+     3,
+     "mixedBooks"
+    ],
+    [
+     4,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     8,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     10,
+     3,
+     "oakShadeJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     15,
+     3,
+     "pineLight"
+    ],
+    [
+     19,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakShade"
+    ],
+    [
+     12,
+     4,
+     "pineLight"
+    ],
+    [
+     14,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     18,
+     4,
+     "pineLight"
+    ],
+    [
+     20,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     18,
+     5,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     15,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     14,
+     7,
+     "oakJoin"
+    ],
+    [
+     16,
+     7,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "oakShade"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ],
+    [
+     18,
+     8,
+     "pineLight"
+    ],
+    [
+     20,
+     8,
+     "pineLight"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     11,
+     9,
+     "pineLight"
+    ],
+    [
+     15,
+     9,
+     "pineLight"
+    ],
+    [
+     17,
+     9,
+     "pineLight"
+    ],
+    [
+     19,
+     9,
+     "pineLight"
+    ]
+   ]
+  },
+  "MnStPaulSouthLandingSurvey": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "lantern": 1,
+    "material": 15,
+    "oakJoin": 9,
+    "mixedBooks": 1,
+    "pineLight": 6,
+    "sideboard": 1
+   },
+   "changed_pixels": 232,
+   "exact_cells": [
+    [
+     2,
+     2,
+     "lantern"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     6,
+     "mixedBooks"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     3,
+     7,
+     "sideboard"
+    ],
+    [
+     6,
+     7,
+     "pineLight"
+    ],
+    [
+     8,
+     7,
+     "pineLight"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "pineLight"
+    ],
+    [
+     7,
+     8,
+     "pineLight"
+    ],
+    [
+     11,
+     8,
+     "pineLight"
+    ],
+    [
+     3,
+     9,
+     "oakJoin"
+    ],
+    [
+     7,
+     9,
+     "oakJoin"
+    ],
+    [
+     9,
+     9,
+     "oakJoin"
+    ],
+    [
+     11,
+     9,
+     "oakJoin"
+    ]
+   ]
+  },
+  "MnStPaulStreetGardenHouse": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 1,
+    "material": 22,
+    "oakShadeJoin": 2,
+    "receiver": 2,
+    "pineLight": 10,
+    "oakJoin": 10,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 396,
+   "exact_cells": [
+    [
+     2,
+     0,
+     "lantern"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     11,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     7,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulSummitExhibitionClub": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 3,
+    "mixedBooks": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 277,
+   "exact_cells": [
+    [
+     5,
+     0,
+     "lantern"
+    ],
+    [
+     12,
+     0,
+     "lantern"
+    ],
+    [
+     19,
+     0,
+     "lantern"
+    ],
+    [
+     13,
+     1,
+     "mixedBooks"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnStPaulSummitMoveStudyHouse": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 3,
+    "sideboard": 1,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 207,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnStPaulSummitPressHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "sideboard": 2,
+    "receiver": 1,
+    "travelChest": 1
+   },
+   "changed_pixels": 331,
+   "exact_cells": [
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulTransitHeritageHouse": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "furniture": 5,
+    "lantern": 1,
+    "sideboard": 2,
+    "receiver": 1,
+    "material": 21,
+    "oakJoin": 11,
+    "pineLight": 10,
+    "travelChest": 1
+   },
+   "changed_pixels": 386,
+   "exact_cells": [
+    [
+     2,
+     0,
+     "lantern"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "oakJoin"
+    ],
+    [
+     3,
+     2,
+     "pineLight"
+    ],
+    [
+     7,
+     2,
+     "pineLight"
+    ],
+    [
+     9,
+     2,
+     "pineLight"
+    ],
+    [
+     11,
+     2,
+     "pineLight"
+    ],
+    [
+     2,
+     3,
+     "pineLight"
+    ],
+    [
+     4,
+     3,
+     "pineLight"
+    ],
+    [
+     6,
+     3,
+     "pineLight"
+    ],
+    [
+     10,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "pineLight"
+    ],
+    [
+     10,
+     4,
+     "oakJoin"
+    ],
+    [
+     12,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakJoin"
+    ],
+    [
+     3,
+     5,
+     "oakJoin"
+    ],
+    [
+     7,
+     5,
+     "oakJoin"
+    ],
+    [
+     9,
+     5,
+     "oakJoin"
+    ],
+    [
+     11,
+     5,
+     "oakJoin"
+    ],
+    [
+     2,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     6,
+     "oakJoin"
+    ],
+    [
+     8,
+     6,
+     "oakJoin"
+    ],
+    [
+     9,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     13,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulWestSeventhBooks": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 42,
+    "oakShade": 5,
+    "furniture": 3,
+    "receiver": 1,
+    "pineLight": 15,
+    "oakJoin": 19,
+    "oakShadeJoin": 3,
+    "travelChest": 1,
+    "sideboard": 1
+   },
+   "changed_pixels": 321,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     15,
+     1,
+     "receiver"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     11,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "oakShade"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "oakShade"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     7,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     11,
+     9,
+     "pineLight"
+    ],
+    [
+     13,
+     9,
+     "pineLight"
+    ],
+    [
+     2,
+     10,
+     "pineLight"
+    ],
+    [
+     4,
+     10,
+     "pineLight"
+    ],
+    [
+     8,
+     10,
+     "pineLight"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     14,
+     10,
+     "oakShade"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ],
+    [
+     15,
+     11,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnStPaulWestsideCommunity": {
+   "role": "civic",
+   "matched_exact_cells": {
+    "material": 69,
+    "oakShade": 6,
+    "furniture": 3,
+    "mixedBooks": 1,
+    "receiver": 1,
+    "oakShadeJoin": 4,
+    "pineLight": 28,
+    "oakJoin": 31,
+    "travelChest": 1
+   },
+   "changed_pixels": 380,
+   "exact_cells": [
+    [
+     5,
+     1,
+     "oakShade"
+    ],
+    [
+     7,
+     1,
+     "oakShade"
+    ],
+    [
+     11,
+     1,
+     "oakShade"
+    ],
+    [
+     13,
+     1,
+     "mixedBooks"
+    ],
+    [
+     15,
+     1,
+     "receiver"
+    ],
+    [
+     16,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     20,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     22,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     2,
+     "pineLight"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     7,
+     2,
+     "oakJoin"
+    ],
+    [
+     9,
+     2,
+     "oakJoin"
+    ],
+    [
+     11,
+     2,
+     "oakJoin"
+    ],
+    [
+     13,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     15,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     14,
+     3,
+     "oakJoin"
+    ],
+    [
+     15,
+     3,
+     "pineLight"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     16,
+     4,
+     "pineLight"
+    ],
+    [
+     18,
+     4,
+     "pineLight"
+    ],
+    [
+     20,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "oakShade"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     11,
+     5,
+     "oakShade"
+    ],
+    [
+     13,
+     5,
+     "pineLight"
+    ],
+    [
+     17,
+     5,
+     "pineLight"
+    ],
+    [
+     18,
+     5,
+     "oakJoin"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "oakShade"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     13,
+     6,
+     "oakJoin"
+    ],
+    [
+     17,
+     6,
+     "oakJoin"
+    ],
+    [
+     4,
+     7,
+     "oakJoin"
+    ],
+    [
+     6,
+     7,
+     "oakJoin"
+    ],
+    [
+     8,
+     7,
+     "oakJoin"
+    ],
+    [
+     10,
+     7,
+     "oakJoin"
+    ],
+    [
+     12,
+     7,
+     "oakJoin"
+    ],
+    [
+     16,
+     7,
+     "oakJoin"
+    ],
+    [
+     1,
+     8,
+     "oakJoin"
+    ],
+    [
+     3,
+     8,
+     "oakJoin"
+    ],
+    [
+     5,
+     8,
+     "oakJoin"
+    ],
+    [
+     7,
+     8,
+     "oakJoin"
+    ],
+    [
+     11,
+     8,
+     "oakJoin"
+    ],
+    [
+     12,
+     8,
+     "pineLight"
+    ],
+    [
+     16,
+     8,
+     "pineLight"
+    ],
+    [
+     18,
+     8,
+     "pineLight"
+    ],
+    [
+     20,
+     8,
+     "pineLight"
+    ],
+    [
+     2,
+     9,
+     "oakJoin"
+    ],
+    [
+     3,
+     9,
+     "pineLight"
+    ],
+    [
+     9,
+     9,
+     "pineLight"
+    ],
+    [
+     11,
+     9,
+     "pineLight"
+    ],
+    [
+     13,
+     9,
+     "pineLight"
+    ],
+    [
+     15,
+     9,
+     "pineLight"
+    ],
+    [
+     17,
+     9,
+     "pineLight"
+    ],
+    [
+     19,
+     9,
+     "pineLight"
+    ],
+    [
+     2,
+     10,
+     "pineLight"
+    ],
+    [
+     4,
+     10,
+     "pineLight"
+    ],
+    [
+     6,
+     10,
+     "pineLight"
+    ],
+    [
+     10,
+     10,
+     "pineLight"
+    ],
+    [
+     14,
+     10,
+     "pineLight"
+    ],
+    [
+     15,
+     10,
+     "oakJoin"
+    ],
+    [
+     19,
+     10,
+     "oakJoin"
+    ],
+    [
+     21,
+     10,
+     "oakJoin"
+    ],
+    [
+     0,
+     11,
+     "travelChest"
+    ]
+   ]
+  },
+  "MnWinonaBirdHouse": {
+   "role": "garden",
+   "matched_exact_cells": {
+    "furniture": 4,
+    "lantern": 1,
+    "material": 8,
+    "ashLight": 4,
+    "sideboard": 2,
+    "pineLight": 4,
+    "travelChest": 1
+   },
+   "changed_pixels": 322,
+   "exact_cells": [
+    [
+     0,
+     0,
+     "lantern"
+    ],
+    [
+     5,
+     1,
+     "ashLight"
+    ],
+    [
+     2,
+     3,
+     "ashLight"
+    ],
+    [
+     4,
+     3,
+     "ashLight"
+    ],
+    [
+     6,
+     3,
+     "ashLight"
+    ],
+    [
+     7,
+     3,
+     "sideboard"
+    ],
+    [
+     6,
+     4,
+     "pineLight"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     7,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnWinonaNetHouse": {
+   "role": "water",
+   "matched_exact_cells": {
+    "furniture": 8,
+    "lantern": 1,
+    "mixedBooks": 2,
+    "sideboard": 3,
+    "material": 18,
+    "oakShadeJoin": 3,
+    "receiver": 1,
+    "oakShade": 2,
+    "oakJoin": 6,
+    "pineLight": 7,
+    "travelChest": 1
+   },
+   "changed_pixels": 626,
+   "exact_cells": [
+    [
+     3,
+     0,
+     "lantern"
+    ],
+    [
+     2,
+     1,
+     "mixedBooks"
+    ],
+    [
+     3,
+     1,
+     "sideboard"
+    ],
+    [
+     5,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     7,
+     1,
+     "receiver"
+    ],
+    [
+     10,
+     1,
+     "mixedBooks"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     2,
+     "oakShade"
+    ],
+    [
+     7,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     9,
+     2,
+     "oakShadeJoin"
+    ],
+    [
+     4,
+     3,
+     "oakJoin"
+    ],
+    [
+     6,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     10,
+     3,
+     "oakJoin"
+    ],
+    [
+     5,
+     4,
+     "oakJoin"
+    ],
+    [
+     10,
+     4,
+     "pineLight"
+    ],
+    [
+     1,
+     5,
+     "oakShade"
+    ],
+    [
+     3,
+     5,
+     "pineLight"
+    ],
+    [
+     5,
+     5,
+     "pineLight"
+    ],
+    [
+     9,
+     5,
+     "pineLight"
+    ],
+    [
+     2,
+     6,
+     "pineLight"
+    ],
+    [
+     4,
+     6,
+     "pineLight"
+    ],
+    [
+     8,
+     6,
+     "pineLight"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     0,
+     7,
+     "travelChest"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  },
+  "MnWinonaQuiltHouse": {
+   "role": "craft",
+   "matched_exact_cells": {
+    "furniture": 9,
+    "lantern": 2,
+    "mixedBooks": 2,
+    "sideboard": 4,
+    "material": 15,
+    "oakShadeJoin": 2,
+    "receiver": 1,
+    "oakBoard": 8,
+    "oakJoin": 5
+   },
+   "changed_pixels": 706,
+   "exact_cells": [
+    [
+     1,
+     0,
+     "lantern"
+    ],
+    [
+     11,
+     0,
+     "lantern"
+    ],
+    [
+     0,
+     1,
+     "mixedBooks"
+    ],
+    [
+     1,
+     1,
+     "sideboard"
+    ],
+    [
+     3,
+     1,
+     "oakShadeJoin"
+    ],
+    [
+     5,
+     1,
+     "receiver"
+    ],
+    [
+     7,
+     1,
+     "mixedBooks"
+    ],
+    [
+     9,
+     1,
+     "sideboard"
+    ],
+    [
+     11,
+     1,
+     "sideboard"
+    ],
+    [
+     2,
+     2,
+     "oakBoard"
+    ],
+    [
+     3,
+     2,
+     "oakJoin"
+    ],
+    [
+     2,
+     3,
+     "oakJoin"
+    ],
+    [
+     8,
+     3,
+     "oakJoin"
+    ],
+    [
+     1,
+     4,
+     "oakJoin"
+    ],
+    [
+     1,
+     5,
+     "oakBoard"
+    ],
+    [
+     3,
+     5,
+     "oakBoard"
+    ],
+    [
+     5,
+     5,
+     "oakBoard"
+    ],
+    [
+     7,
+     5,
+     "oakBoard"
+    ],
+    [
+     9,
+     5,
+     "oakShadeJoin"
+    ],
+    [
+     2,
+     6,
+     "oakBoard"
+    ],
+    [
+     4,
+     6,
+     "oakBoard"
+    ],
+    [
+     8,
+     6,
+     "oakBoard"
+    ],
+    [
+     9,
+     6,
+     "oakJoin"
+    ],
+    [
+     11,
+     7,
+     "sideboard"
+    ]
+   ]
+  }
+ }
+}

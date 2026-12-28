@@ -452,12 +452,15 @@ pub fn resolve(
 ) -> Result<Option<Interior>> {
     if crate::service_interiors::plan(map).is_some() {
         let art = drawings()?;
-        if let Some(interior) = super::service::project(art, map, tileset, width, blocks, layout)? {
+        if let Some(mut interior) = super::service::project(art, map, tileset, width, blocks, layout)? {
+            super::household_variety::apply(art, map, width, &mut interior)?;
             return Ok(Some(interior));
         }
     }
     let mut base = resolve_prior(map, tileset, width, blocks, layout)?;
-    super::dungeon_quality::project(drawings()?, map, tileset, width, blocks, &mut base)?;
+    let art=drawings()?;
+    super::dungeon_quality::project(art, map, tileset, width, blocks, &mut base)?;
+    if let Some(room)=&mut base { super::household_variety::apply(art, map, width, room)?; }
     Ok(base)
 }
 

@@ -110,3 +110,68 @@ fn residential_room_frames() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+
+/// Actual installed regional map catalogue, no player fixture or game
+/// progression. Verify the new artwork is owned only by the exact existing
+/// source cell and preserves the renderer's collision/warp identity.
+#[test]
+#[ignore = "requires integrated Minnesota MN_BADGE_TRAILS_PACK"]
+fn household_variety_has_real_native_role_coverage_without_moving_interactions() -> anyhow::Result<()> {
+    let (_,runtime)=load();
+    let profiles:std::collections::BTreeMap<String,String>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-household-variety/profiles.json"))?;
+    assert_eq!(profiles.len(),128);
+    let mut counts=std::collections::BTreeMap::<String,(usize,usize)>::new();
+    let mut rooms=0;
+    for (name,profile) in profiles {
+        let map=runtime.data().maps.get(&name).expect("existing profiled Minnesota room");
+        let bank=&map.attributes.tileset_name;
+        let w=usize::from(map.attributes.width);
+        let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).unwrap_or(&[]);
+        let Some(room)=timber_interiors::resolve(&name,bank,w,&map.blocks,layout)? else{continue};
+        let collision=&runtime.data().tilesets[bank].collision;
+        let mut furniture=0;
+        let mut material=0;
+        for (i,cell) in room.cells.iter().enumerate(){
+            let Some(cell)=cell else{continue};
+            let classic=cell.classic();
+            let Some(variant)=classic.name.strip_prefix("hv_") else{continue};
+            let x=i%(w*2);
+            let y=i/(w*2);
+            let live=map.blocks[y/2*w+x/2];
+            assert!(live==cell.block || collision.get(&format!("{live:02x}")).is_some_and(|c|Some(c)==collision.get(&format!("{:02x}",cell.block))),"{name}/{x},{y} source collision");
+            let warp=map.events.warps.iter().any(|e|usize::from(e.x)==x&&usize::from(e.y)==y);
+            if warp {
+                // Invisible floor warps may have subtle interior grain, but
+                // authored stairs/mats/threshold owners must not be touched.
+                assert_eq!(collision.get(&format!("{live:02x}")).and_then(|c|c.get(y%2*2+x%2)).map(String::as_str),Some("FLOOR"),"{name} native warp art");
+            }
+            assert!(classic.overhang().is_none());
+            if let Some((base,_))=variant.rsplit_once('_') {
+                if matches!(base,"travelChest"|"mixedBooks"|"sideboard"|"receiver"|"lantern"){
+                    assert!(!warp,"furnishing may not replace an actual warp");
+                    assert_eq!(variant,format!("{base}_{profile}"));
+                    if !cell.classic_only(){assert_eq!(cell.name,base);}
+                    furniture+=1;
+                }else{
+                    let source=variant.split('_').next().unwrap();
+                    assert!(matches!(source,"oakBoard"|"oakShade"|"oakJoin"|"oakShadeJoin"|"pine"|"pineLight"|"ash"|"ashLight"|"dlCrown"|"dlFront"|"dlFoot"));
+                    if !cell.classic_only(){assert_eq!(cell.name,source);}
+                    material+=1;
+                }
+            }
+        }
+        if furniture>0 {rooms+=1;}
+        let entry=counts.entry(profile).or_default();entry.0+=furniture;entry.1+=material;
+    }
+    // All six materially different profiles must actually occur in the
+    // installed runtime, not exist only in an unused illustration registry.
+    assert_eq!(counts.len(),6);
+    assert!(counts.values().all(|&(f,_)|f>0),"{counts:?}");
+    assert!(counts.values().map(|&(f,_)|f).sum::<usize>()>=150,"{counts:?}");
+    assert!(counts.values().map(|&(_,m)|m).sum::<usize>()>=150,"{counts:?}");
+    assert!(rooms>=70,"real native furnished rooms: {rooms}");
+    eprintln!("native household variety: {rooms} furniture rooms, {counts:?}");
+    Ok(())
+}

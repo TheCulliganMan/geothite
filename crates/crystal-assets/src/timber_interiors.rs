@@ -16,6 +16,7 @@ pub(crate) mod duluth;
 pub(crate) mod manor;
 pub(crate) mod ore_ship;
 mod homes;
+mod household_variety;
 mod hq;
 mod mill_rooms;
 mod landmark_rooms;
@@ -267,6 +268,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-dungeon-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-homes-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/st-cloud.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-household-variety/art.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
             let public: PublicRooms = serde_json::from_str(plan)?;
