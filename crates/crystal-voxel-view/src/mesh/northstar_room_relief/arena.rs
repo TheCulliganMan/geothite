@@ -394,106 +394,75 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
 fn champion_plinth(k: &mut Kit<'_>, lantern: bool, crest: bool) {
     let left = k.plot.x < 13;
     let xx = |v: f32| if left { v } else { 16. - v };
-    let bounds = |a: f32, b: f32| if left { [a, b] } else { [16. - b, 16. - a] };
-    let dark = [0.059, 0.11, 0.18];
-    let bronze = [0.62, 0.39, 0.14];
-    let stone = [0.52, 0.49, 0.43];
-    let glass = [0.11, 0.30, 0.41];
-    let [a, b] = bounds(0.25, 3.45);
-    k.block([a, b, 0., 15.4, 1., 15.], dark);
-    let [a, b] = bounds(0.3, 5.1);
-    k.block([a, b, 0., 1.1, 0.8, 15.2], stone);
-    k.block([a, b, 14.6, 15.15, 0.8, 15.2], stone);
-    for z in [1.2, 14.8] {
-        let [a, b] = bounds(0.25, 4.8);
-        k.block([a, b, 1., 14.85, z - 0.6, z + 0.6], stone);
+    let bounds = |a:f32,b:f32| if left { [a,b] } else { [16.-b,16.-a] };
+    let slate=[0.15,0.21,0.28];let dark=[0.043,0.077,0.12];
+    let stone=[0.35,0.41,0.44];let silver=[0.53,0.58,0.57];
+    let bronze=[0.62,0.39,0.14];let gold=[0.86,0.63,0.28];
+    let glass=[0.10,0.24,0.35];let cyan=[0.23,0.51,0.66];
+    // An architectural alcove, NOT a freestanding pillar. Its stone floor
+    // overlays the original flat miniature only when the exact 2x2 object
+    // is source-owned. All relief is attached to the blocked wall side.
+    k.block([0.,16.,0.025,0.20,0.,16.],slate);
+    let box_=|k:&mut Kit<'_>,[x0,x1,y0,y1,z0,z1]:[f32;6],c|{let [a,b]=bounds(x0,x1);k.block([a,b,y0,y1,z0,z1],c);};
+    box_(k,[0.,6.5,0.20,1.6,0.35,15.65],dark);
+    box_(k,[0.,6.65,1.6,2.15,0.1,15.9],stone);
+    box_(k,[0.05,3.5,2.15,24.4,0.2,15.8],slate);
+    box_(k,[3.49,3.66,2.35,23.0,1.5,14.5],dark);
+    box_(k,[3.67,3.78,3.1,20.7,1.8,14.2],glass);
+    // Continuous returned arch jambs and cap; deep side reveal gives the
+    // actual south-facing native camera a physical ceremonial silhouette.
+    for (z0,z1) in [(0.55,1.7),(14.3,15.45)] {
+        box_(k,[0.05,5.05,2.15,15.9,z0,z1],stone);
+        box_(k,[4.95,5.28,2.7,15.85,z0+0.17,z1-0.17],bronze);
     }
-    let mut wall = [
-        [xx(3.47), 1.25, 2.],
-        [xx(3.47), 1.25, 14.],
-        [xx(3.47), 13.3, 14.],
-        [xx(3.47), 13.3, 2.],
-    ];
-    if left {
-        wall.reverse();
+    let at=|i:usize,r:f32,x:f32| {let a=i as f32*std::f32::consts::PI/16.;[xx(x),15.25+r*1.12*a.sin(),8.+r*a.cos()]};
+    let face=|k:&mut Kit<'_>,mut v:[[f32;3];4],c| {if left {v.reverse();}k.face(v,c);};
+    // Smooth metal voussoir band, returned into a sculpted stone arch.
+    for i in 0..16 {
+        face(k,[at(i,6.05,5.25),at(i,6.82,5.25),at(i+1,6.82,5.25),at(i+1,6.05,5.25)],if i%4==0{gold}else{bronze});
+        face(k,[at(i,6.82,3.50),at(i,6.82,5.25),at(i+1,6.82,5.25),at(i+1,6.82,3.50)],stone);
+        face(k,[at(i+1,6.05,3.78),at(i+1,6.05,5.25),at(i,6.05,5.25),at(i,6.05,3.78)],silver);
     }
-    k.face(wall, glass);
-    // The face of the metal arch has 10 original-profile voussoirs.
-    for i in 0..10 {
-        let point = |j: usize, r: f32| {
-            let a = j as f32 * std::f32::consts::PI / 10.;
-            [xx(4.0), 11.2 + r * 0.63 * a.sin(), 8. + r * a.cos()]
-        };
-        let mut face = [
-            point(i, 6.1),
-            point(i, 6.7),
-            point(i + 1, 6.7),
-            point(i + 1, 6.1),
-        ];
-        if left {
-            face.reverse();
-        }
-        k.face(face, if i % 2 == 0 { bronze } else { stone });
-    }
-    let [a, b] = bounds(3.5, 6.3);
-    k.block([a, b, 1., 1.7, 3.8, 12.2], bronze);
-    let [a, b] = bounds(3.55, 5.8);
-    k.block([a, b, 1.7, 2.05, 4.1, 11.9], stone);
-    let root = xx(4.72);
+    box_(k,[0.,5.3,23.95,24.6,0.2,15.8],stone);
+    box_(k,[0.,5.5,24.6,25.05,0.,16.],silver);
+    box_(k,[4.95,5.55,25.05,25.25,0.15,15.85],gold);
+    // A recessed lower sill, shaped gold molding and real exhibit plinth.
+    box_(k,[3.7,6.9,2.5,3.15,1.7,14.3],silver);
+    box_(k,[3.7,7.12,3.15,3.55,1.45,14.55],bronze);
+    box_(k,[4.15,6.95,3.55,3.9,2.0,14.0],stone);
+    let root=xx(5.5);
     if lantern {
-        // The original center alcove contains a warm bronze lantern.
-        // Cast bracket, luminous amber body and ringed cap read as a
-        // wall fixture, clear of the walkable axial battle arena.
-        let [a, b] = bounds(3.5, 6.05);
-        k.block([a, b, 12.1, 12.48, 7.45, 8.55], bronze);
-        let [a, b] = bounds(4.48, 4.96);
-        k.block([a, b, 10.9, 12.12, 7.78, 8.22], bronze);
-        k.ring(
-            [root, 8.],
-            &[
-                (1.45, 4.7, bronze),
-                (1.7, 5.1, bronze),
-                (1.48, 5.35, [0.92, 0.42, 0.08]),
-                (1.44, 9.45, [1., 0.67, 0.24]),
-                (1.73, 9.7, bronze),
-                (1.15, 10.3, bronze),
-                (0.52, 11., bronze),
-            ],
-        );
-        for z in [6.74, 9.26] {
-            let [a, b] = bounds(4.4, 5.08);
-            k.block([a, b, 5.28, 9.55, z - 0.12, z + 0.12], bronze);
-        }
+        // Warm cylindrical light suspended in the actual lantern niche.
+        box_(k,[3.78,6.85,18.1,18.55,7.0,9.0],bronze);
+        box_(k,[5.25,5.75,16.8,18.1,7.78,8.22],bronze);
+        k.ring([root,8.],&[(1.48,7.0,bronze),(1.9,7.5,gold),(1.62,8.05,bronze),(1.43,8.38,[0.90,0.40,0.09]),(1.43,13.5,[1.0,0.73,0.29]),(1.73,13.78,bronze),(1.93,14.35,gold),(1.03,15.4,bronze),(0.6,16.8,bronze),(0.,16.9,gold)]);
+        for z in [6.64,9.36] {box_(k,[5.21,5.77,8.05,13.82,z-0.14,z+0.14],bronze);}
+        box_(k,[6.60,6.82,8.1,13.75,7.9,8.10],gold);
+        box_(k,[4.20,6.80,6.4,6.8,5.9,10.1],dark);
     } else if crest {
-        // The original southern niche holds the gold regional medallion.
-        for i in 0..16 {
-            let v = |j: usize, r: f32| {
-                let a = j as f32 * std::f32::consts::TAU / 16.;
-                [xx(4.2), 7.2 + r * a.sin(), 8. + r * a.cos()]
-            };
-            let mut face = [v(i, 2.65), v(i, 2.9), v(i + 1, 2.9), v(i + 1, 2.65)];
-            if left {
-                face.reverse();
-            }
-            k.face(face, bronze);
+        // The southern source object is the gold maritime regional wheel.
+        // Raised hub and eight solid radial arms, not a flat painted cross.
+        let center_y=12.25;let r=3.75;
+        let a=|i:usize,rad:f32,ux:f32|{let t=i as f32*std::f32::consts::TAU/24.;[xx(ux),center_y+rad*t.sin(),8.+rad*t.cos()]};
+        for i in 0..24 {
+            face(k,[a(i,r,6.05),a(i+1,r,6.05),a(i+1,r-0.52,6.05),a(i,r-0.52,6.05)],gold);
+            face(k,[a(i+1,r,5.3),a(i,r,5.3),a(i,r,6.05),a(i+1,r,6.05)],bronze);
+            face(k,[a(i,r-0.52,5.3),a(i+1,r-0.52,5.3),a(i+1,r-0.52,6.05),a(i,r-0.52,6.05)],bronze);
         }
-        let [a, b] = bounds(3.8, 4.4);
-        k.block([a, b, 4.5, 9.9, 7.7, 8.3], bronze);
-        k.block([a, b, 6.9, 7.5, 5.3, 10.7], bronze);
+        for i in 0..8 {
+            let t=i as f32*std::f32::consts::TAU/8.;let p=|r:f32,d:f32,x:f32|[xx(x),center_y+r*t.sin()+d*t.cos(),8.+r*t.cos()-d*t.sin()];
+            face(k,[p(0.43,-0.19,6.07),p(4.2,-0.19,6.07),p(4.2,0.19,6.07),p(0.43,0.19,6.07)],gold);
+            face(k,[p(0.43,-0.19,5.7),p(4.2,-0.19,5.7),p(4.2,-0.19,6.07),p(0.43,-0.19,6.07)],bronze);
+        }
+        box_(k,[5.15,5.85,5.7,10.4,7.58,8.42],bronze);
+        box_(k,[5.75,6.42,center_y-0.54,center_y+0.54,7.46,8.54],gold);
     } else {
-        // North niche has the original icy crystal on a recessed shelf.
-        k.ring(
-            [root, 8.],
-            &[
-                (1.3, 2.05, bronze),
-                (1.45, 2.4, bronze),
-                (0.8, 3., stone),
-                (0.55, 3.5, stone),
-                (2.05, 6.95, [0.22, 0.55, 0.74]),
-                (0.68, 10.28, [0.49, 0.74, 0.85]),
-                (0., 10.95, [0.70, 0.87, 0.96]),
-            ],
-        );
+        // The northern icy trophy is a small family of luminous crystal
+        // facets, grounded on the original bronze ceremonial plinth.
+        k.ring([root,8.],&[(1.7,4.0,bronze),(1.95,4.45,gold),(1.7,5.0,bronze),(1.2,5.7,stone),(1.75,9.6,cyan),(1.2,13.6,[0.42,0.70,0.82]),(0.0,17.3,[0.70,0.88,0.95])]);
+        for (z,hi,r) in [(5.0,12.1,1.08),(10.9,13.0,1.20)] {
+            k.ring([root,z],&[(r*0.70,5.7,stone),(r,8.2,cyan),(r*0.64,hi-1.2,[0.43,0.70,0.82]),(0.0,hi,[0.68,0.89,0.96])]);
+        }
     }
 }
 
@@ -514,6 +483,13 @@ pub(super) fn champion_return(k:&mut Kit<'_>,p:&Plan)->bool {
             k.block([0.,16.,0.8,1.0,12.23,12.4],bronze);
         }
         return true;
+    }
+    let niche_row=matches!(q.z,4|5|10|11|16|17);
+    if niche_row && (q.x<2 || q.x+2>=p.width) && p.cell(q.x,q.z)==Some((0,b'W')) {
+        // Source artwork's third wall quarter joins its alcove to the
+        // room's side footing. This is a low continuous plinth, no column.
+        k.block([0.,16.,0.025,1.6,0.,16.],deep);
+        k.block([0.,16.,1.6,2.15,0.,16.],stone);
     }
     let west=q.x==0;
     if !west && q.x+1!=p.width {return true;}
@@ -571,6 +547,20 @@ mod tests {
     use super::*;
     use bevy::prelude::{IVec2, UVec2};
     use crystal_render_api::VisualTileSource;
+    #[test]
+    fn champion_six_attached_arches_keep_every_original_blocked_niche() {
+        let id=plans().iter().position(|p|p.map=="MnLeagueChampion").unwrap();let p=&plans()[id];
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for x in [2,22] {for z in [4,10,16] {
+            assert!((z..z+2).all(|zz|(x..x+2).all(|xx|p.cell(xx,zz)==Some((0,b'E')))));
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x,z,role:b'E',plan:id},p:finish("champion"),origin:[0.,0.],scale:[1.,1.,1.]};
+            champion_plinth(&mut k,z==10,z==16);
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=26.).contains(&p[1])));
+            assert!(mesh.solid.positions.iter().any(|p|p[1]>25.));
+            assert!(mesh.solid.positions.iter().filter(|p|p[1]>0.21).all(|p|if x==2{p[0]<8.0}else{p[0]>8.0}));
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }}
+    }
     #[test]
     fn native_champion_side_wall_has_its_own_stone_shell_and_rejects_changed_source() {
         let id=plans().iter().position(|p|p.map=="MnLeagueChampion").unwrap();
