@@ -907,8 +907,9 @@ impl GameDataSet {
                     let mut cue=vec![c("setlasttalked", &[ORLIS])];
                     cue.extend(say(&mut m,"MnN2NorthOrlisMinePermitText",&[
                         "ORLIS: You earned the PINE BADGE! Mina's signed report gives you the proof. Now you have permission to enter the mine.",
-                        "Sera is counting on us to find Finn. Take the EAST exit out of BEMIDJI onto ROUTE 9. Follow the railway to the survey cave.",
-                        "Talk to the railway keeper on the way. Nell knows the crew inside. Don't let them down!",
+                        "Sera needs us to find Finn. Take the EAST exit out of BEMIDJI onto ROUTE 9.",
+                        "Cross the TIMBER CREEK bridge. The SURVEY MINE sign marks the cliff just beyond it.",
+                        "Listen to the railway keeper on the road. Find Nell inside the mine!",
                     ]));
                     cue.extend([c("setlasttalked", &["-1"]),end()]);
                     put(&mut m,"MnN2NorthOrlisMineCue",cue);
@@ -977,9 +978,9 @@ impl GameDataSet {
                             (DEPOT, false),
                         ],
                         &[
-                            "KEEPER: Stop! The railway ahead is unsafe.",
-                            "ICE's drill is shaking the tracks. No trains can pass.",
-                            "Find Nell at the Route 9 survey cave near the railway.",
+                            "KEEPER: ICE's drill is shaking our tracks. No trains can pass!",
+                            "The mine is west of the tracks, just east of the TIMBER CREEK bridge.",
+                            "Look for SURVEY MINE at the north cliff by the trail. Nell is inside!",
                         ],
                         &[RAIL],
                         None,

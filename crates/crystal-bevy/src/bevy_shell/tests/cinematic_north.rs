@@ -278,6 +278,63 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
 }
 
 #[test]
+#[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK; both physical Route 9 entrance lanes"]
+fn northern_rail_keeper_points_to_real_timber_creek_survey_mine_before_tracks() {
+    const RAIL:&str = "EVENT_MN_N2_RAIL_WARNING";
+    const ROUTE:&str = "MnR09C00R01";
+    const LABEL:&str = "MnN2NorthMnR09C00R01ArrivalText";
+    for lane in 0..2 {
+        let (_, r, mut c) = fixture(
+            "MnBemidji", (43, 24 + lane), &[REPORT, "EVENT_MN_HEADWATERS_READING",
+                "EVENT_MN_GYM_7_DEFEATED"], Some((6, "ENGINE_GLACIERBADGE")),
+        );
+        // The player earned the first seven badges and the signed report.
+        // Do not set the railway warning, cave challenge, meter or rescue.
+        let state=c.shell.shell.session_mut().state_mut();
+        for (i, f) in crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..6].iter().enumerate() {
+            state.badges.johto[i]=true;
+            state.flags.set_engine_flag(f,true).expect("prior badge");
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        // Verify the actual authored landmarks and both ordinary gates, not
+        // fabricated coordinates or directions from a planning-only note.
+        let mine = &r.data().maps["MnR09C00R00"];
+        for (x,y) in [(40,41),(40,42)] {
+            assert!(mine.events.warps.iter().any(|w| (w.x,w.y)==(x,y)
+                && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m| m=="MnR09Cave1F")));
+        }
+        assert!(mine.events.bg_events.iter().any(|e|(e.x,e.y)==(20,44)));
+        assert!(mine.events.bg_events.iter().any(|e|(e.x,e.y)==(38,42)));
+        assert!(r.data().maps["MnR09C01R00"].events.bg_events.iter().any(|e|(e.x,e.y)==(32,40)));
+        assert!(!event(&c,RAIL));
+        travel(&mut c,Right,ROUTE,(0,2+lane));
+        // Only the ordinary eastward entrance was pressed. No A or optional
+        // sign interaction may be needed to reach the scripted warning.
+        c.wait_frames(512).expect("actual rail keeper arrives");
+        let s=c.snapshot().expect("unavoidable route warning");
+        assert_eq!(s.ui.text.as_ref().map(|t|t.label.as_str()),Some(LABEL));
+        assert!(!event(&c,RAIL),"warning receipt follows the actual dialogue");
+        assert!(s.visible_object_runtime_tiles.contains_key("MnN2NorthMnR09C00R01RailKeeper"));
+        capture(&mut c,&format!("rail-keeper-mine-lane-{lane}"));
+        super::winona::cinematic_read(&mut c,LABEL,&["west of the tracks","TIMBER CREEK bridge",
+            "SURVEY MINE","north cliff","Nell is inside"]);
+        assert!(event(&c,RAIL));
+        for flag in ["EVENT_MN_N2_NELL_WARNING","EVENT_MN_DEPOT_FOREMAN_DEFEATED",
+            "EVENT_MN_DRILL_STOPPED",METER,"EVENT_MN_DEPOT_CLEARED"] {
+            assert!(!event(&c,flag),"warning must not grant {flag}");
+        }
+        assert_eq!(c.shell.shell.session().state().badges.johto,[true,true,true,true,true,true,true,false]);
+        travel(&mut c,Left,"MnBemidji",(47,24+lane));
+        travel(&mut c,Right,ROUTE,(0,2+lane));
+        c.wait_frames(128).expect("ordinary revisit");
+        let s=c.snapshot().expect("no duplicate warning");
+        assert!(!s.ui.text_window_open && !s.visible_object_runtime_tiles.contains_key(
+            "MnN2NorthMnR09C00R01RailKeeper"));
+        assert!(event(&c,RAIL));
+    }
+}
+
+#[test]
 #[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK and isolated checkpoints"]
 fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     let (root, r, mut c) = fixture(

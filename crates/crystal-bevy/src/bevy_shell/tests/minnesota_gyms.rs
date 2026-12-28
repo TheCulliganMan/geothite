@@ -4650,7 +4650,7 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
         c.save(dir.join("25-orlis-permit.crystalsave")).expect("actual local mine permission checkpoint");
         c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","25-orlis-permit").expect("native 2D frame");
     }
-    super::winona::cinematic_read(&mut c,"MnN2NorthMnBemidjiGymOrlisMinePermitText",&["PINE BADGE","signed report","EAST","BEMIDJI","ROUTE 9","railway keeper","Nell"]);
+    super::winona::cinematic_read(&mut c,"MnN2NorthMnBemidjiGymOrlisMinePermitText",&["PINE BADGE","signed report","EAST","BEMIDJI","ROUTE 9","TIMBER CREEK bridge","SURVEY MINE sign","cliff","railway keeper","Nell"]);
     assert!(!event(&c,"EVENT_MN_N2_RAIL_WARNING"));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
     assert!(!event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
     assert_eq!(c.snapshot().expect("Orlis source restored").visible_object_runtime_tiles[ORLIS],crystal_core::world::map::TilePosition::new(12,3));
