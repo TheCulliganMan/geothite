@@ -101,8 +101,28 @@ fn trail_wolf(m: &mut Model, stage: i32) {
     super::super::starter_sculpts::append(m, name);
 
     let (lid, _) = m.eye_joints(HEAD, y + 2, 6);
+    let start = m.mesh.positions.len();
     m.pair(lid, WHITE, [13, y + 2, z + 18], [6, 7, 5]);
     m.eyes(HEAD, [0, y + 2, z + 21], 13, 6);
+    if stage == 2 {
+        // Mature wolf gaze hugs the outer angular cheek and reads from
+        // the side. Retain the exact eye line, native blink tracks and
+        // pupils instead of replacing them with static painted eyes.
+        for (p, n) in m.mesh.positions[start..].iter_mut().zip(&mut m.mesh.normals[start..]) {
+            let v = Vec3::from_array(*p);
+            let side = v.x.signum();
+            let pivot = Vec3::new(side * 13., (y + 2) as f32, (z + 18) as f32);
+            let d = v - pivot;
+            let (sn, cs) = (side * 0.38).sin_cos();
+            let depth = d.z * 0.68;
+            let slope = side * 0.23;
+            *p = (pivot + Vec3::new(cs*d.x + sn*depth + side*2.3,
+                d.y*0.70 + slope*d.x, -sn*d.x + cs*depth - 0.2)).to_array();
+            let normal = Vec3::new(n[0]-slope*n[1]/0.70,n[1]/0.70,n[2]/0.68);
+            *n = Vec3::new(cs*normal.x+sn*normal.z,normal.y,-sn*normal.x+cs*normal.z)
+                .normalize().to_array();
+        }
+    }
     for s in [-1, 1] {
         m.brow(
             [s * 13, y + 10, z + 17],

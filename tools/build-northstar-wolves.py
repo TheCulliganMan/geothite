@@ -109,6 +109,11 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
    x=side*(13+7*t)+r*10*u
    yy=y+7+(28+stage*1.5)*t
    zz=z+2-(7+stage)*t*t+r*6*f-2.2*r*clamp(f)**4
+   if stage==2:
+    # Mature sentinel's angular swept ear, with actual thin inner
+    # surface and broad taper instead of an inflated puppy cone.
+    x=side*(13+7*t)+r*(10-2.6*t)*math.copysign(abs(u)**.68,u)
+    zz=z+2-(7+stage)*t*t+r*3.9*math.copysign(abs(f)**.82,f)-1.4*r*clamp(f)**4
    inner=clamp((f-.06)*2.3)*clamp((.9-t)*4)
    rim=clamp((abs(u)-.72)*3)
    return(x,yy,zz),pigment(.91*inner*(1-rim)*.64,.83*rim+.22*inner,.93*(1-max(inner,rim)))
@@ -128,6 +133,17 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
     x=side*(15+stage+3*t)+r*(11-5*t+stage*1.3*(1-t))*u
     yy=h+9-(h+1)*t
     zz=z0+(3 if front_leg else -5)*t+(-5 if front_leg else 9)*math.sin(PI*t)+r*(12-5*t)*f
+    if stage==2:
+     # Real flexed hock and carpal taper, seated into existing
+     # shoulder/hip and exact planted paws; no extra cosmetic spheres.
+     mid=wave(t)
+     x-=side*2.6*mid
+     zz+=(-1.7 if front_leg else 6.5)*math.sin(2*PI*t)*mid
+     yy+=2.2*mid
+     if not front_leg:
+      zz-=2.5*mid
+      zz+=3.5*mid*clamp((t-.67)*5)
+      yy-=6.5*mid*clamp((t-.67)*5)
     sock=clamp((t-.64)*7)
     stripe=clamp(1-8*abs(abs(u)-.55))*clamp((.78-t)*8)*clamp((t-.42)*7)
     white=max(sock,stripe*(.96 if stage==2 and not front_leg else .83))
@@ -158,11 +174,11 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
      across=Vector((1,0,0));across=(across-axis*across.dot(axis)).normalized()
      normal=across.cross(axis).normalized()
      r=wave(t)**.48*(1-.48*t)
-     taper=1+.10*math.sin(6*PI*t+.65*i)*abs(u)**3
-     W=(15-1.1*i)*r*taper;D=(8.5-1.0*i)*r
+     taper=1+.19*math.sin(6*PI*t+.65*i)*abs(u)**3
+     W=(15-1.1*i)*r*taper*(1-.38*clamp((t-.62)*3));D=(8.5-1.0*i)*r*(1-.26*clamp((t-.28)*2))
      outer=math.copysign(abs(u)**.70,u);depth=math.copysign(abs(f)**.80,f)
      p+=across*(W*outer)+normal*(D*depth+.10*W*(outer*outer-.50)*side)
-     line=clamp((abs(u)-.23)*1.7)*clamp((t-.12)*5)
+     line=clamp((abs(u)-.23)*2.8)*clamp((t-.12)*5)
      white=.42*clamp((abs(u)-.76)*5)*clamp((.85-t)*3)*clamp((t-.18)*4)
      return tuple(p),pigment(white,.96*line*(1-white),.96*(1-line)*(1-white))
     x=side*(7+13*t+r*6*u)
@@ -186,9 +202,15 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
   if stage==2:
    # Long natural level plume tapers at its actual brush tip; the
    # split fur-edge scallops are real shallow contour, not new parts.
-   r*=1-.50*clamp((t-.63)*2.7)
-   r*=1+.11*math.cos(6*a+7*t)*clamp((t-.18)*2.4)*clamp((.97-t)*4)
-  p+=across*(r*(14+stage*2)*u)+lateral*(r*(15+stage*1.3)*f)
+   # Flatten the broad plume into its original jagged wind-swept
+   # leaf silhouette. The cross-section is genuinely asymmetric and
+   # ridged, while the exact native brush root and rear tip stay put.
+   r*=1-.68*clamp((t-.60)*2.7)
+   r*=1+.17*math.cos(6*a+8*t)*clamp((t-.18)*2.4)*clamp((.97-t)*4)
+   p+=across*(r*18*math.copysign(abs(u)**.72,u))+lateral*(r*9.0*math.copysign(abs(f)**.8,f))
+   p.y-=5.5*wave(t)
+  else:
+   p+=across*(r*(14+stage*2)*u)+lateral*(r*(15+stage*1.3)*f)
   white=clamp((t-.67)*6)
   band=clamp((t-.34)*4)
   return tuple(p),pigment(.98*white,.90*band*(1-white),.94*(1-band)*(1-white))
