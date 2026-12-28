@@ -22,27 +22,40 @@ def grid(u,v,nx,ny,s):
 
 def tint(v,coeff):return tuple(clamp(v*c,.12,1.) for c in coeff)
 def shelf(u,v,x,y):
-    # One periodic irregular lattice, not painted repetitive dirt.
-    # Use the true signed distance to the nearest shared fracture boundary.
-    count=5; xx=(u+.027*sin(TAU*(v*2+u)))*count; yy=(v+.024*sin(TAU*(u*3-v)))*count
-    ix=floor(xx);iy=floor(yy);nearest=(1e10,0,0);second=1e10
-    for dy in (-1,0,1):
-        for dx in (-1,0,1):
-            cx=ix+dx;cy=iy+dy; px=cx+.19+.62*h(cx%count,cy%count,101);py=cy+.20+.60*h(cx%count,cy%count,139)
-            d=(xx-px)**2+(yy-py)**2
-            if d<nearest[0]:second=nearest[0];nearest=(d,cx%count,cy%count)
-            elif d<second:second=d
-    dist=(sqrt(second)-sqrt(nearest[0]))*.65
-    dist=max(0., dist+.025*(grid(u,v,47,47,281)-.5))
-    micro=grid(u,v,72,72,271);grain=h(x,y,197);vein=grid(u,v,13,13,270)
-    seam=1-ease(dist/.085);rim=(1-ease(abs(dist-.06)/.045))*(1-seam)
-    slab=.79+.12*h(nearest[1],nearest[2],209)+.10*(vein-.5)+.105*(micro-.5)+.05*(grain-.5)
-    moss=seam*ease((grid(u,v,11,11,211)-.47)*3.8)
-    pebble=seam*ease((micro-.66)*3.)
-    val=slab-.30*seam+.11*rim+.12*pebble
-    color=tint(val,(.98+.015*vein-.15*moss,1.0+.035*moss,.99-.21*moss))
-    height=.55+.035*(micro-.5)+.014*(grain-.5)-.17*seam+.04*rim+.06*pebble
-    return color,height,.78+.13*seam-.08*rim
+    # Exposed river-worn basalt: three staggered, anisotropic boundaries,
+    # interrupted by continuing faces. Not a closed polygon/cobblestone
+    # lattice. Long basalt fracture bands bend and fork around mineral seams.
+    coarse=grid(u,v,3,3,220); weather=grid(u,v,8,5,221)
+    flecks=grid(u,v,89,67,271); medium=grid(u,v,23,19,270)
+    grain=h(x,y,197)
+    # Fracture directions are periodic and nonparallel; the patch mask breaks
+    # many entirely so the visible rock faces cannot resemble laid pavers.
+    A=2*u+3*v+.26*(grid(u,v,7,8,201)-.5)+.12*sin(TAU*(u-v))+.105*(grid(u,v,29,25,225)-.5)
+    B=4*u-v+.32*(grid(u,v,9,6,202)-.5)+.10*sin(TAU*(2*v+u))+.085*(grid(u,v,27,31,226)-.5)
+    da=abs(A-round(A));db=abs(B-round(B))
+    gap_a=ease((grid(u,v,5,6,203)-.30)*3.3)
+    gap_b=ease((grid(u,v,6,4,204)-.54)*4.)
+    crack_a=(1-ease(da/.031))*gap_a
+    crack_b=(1-ease(db/.021))*gap_b*.74
+    crack=max(crack_a,crack_b)
+    # Thin offshoots and chips follow the parent fissures; sparse rough
+    # mineral grain is fine-scale, not cloudy displacement.
+    fork=(1-ease(abs(B-round(B)-.055)/.017))*gap_b*ease((medium-.47)*4.)*.55
+    crack=max(crack,fork)
+    lip=(1-ease(abs(da-.043)/.038))*gap_a*(1-crack)*.52
+    # Mineral layers extend across cracks and change gradually over broad
+    # worn faces, rather than assigning a random uniform color to every cell.
+    flow=grid((u+v)%1,v,5,20,251)
+    mineral=ease((flow-.62)*3.5)*ease((weather-.28)*2.1)
+    wet=ease((grid(u,v,9,7,244)-.47)*2.6)*(.30+.70*coarse)
+    moss=ease((grid(u,v,14,11,241)-.62)*4.)*(.17+.83*crack)*(.50+.50*weather)
+    # Fine mottled rock granularity, subtle cool-gray/iron minerals, no thick
+    # green grout and no golden or pale paving pigment.
+    face=.36+.14*(coarse-.5)+.09*(weather-.5)+.072*(medium-.5)+.070*(flecks-.5)+.045*(grain-.5)
+    val=face-.115*crack-.060*wet+.070*mineral+.045*lip+.034*ease((flecks-.68)*6.)
+    color=tint(val,(.94+.10*mineral-.14*moss,1.0+.055*moss,1.055-.11*mineral-.19*moss))
+    height=.53+.052*(weather-.5)+.026*(medium-.5)+.019*(flecks-.5)+.010*(grain-.5)-.067*crack+.025*lip
+    return color,height,clamp(.77+.07*weather-.20*wet+.07*crack)
 
 def cliff(u,v,x,y):
     # Stacked volcanic flow horizons have chipped irregular vertical joints,
@@ -97,5 +110,6 @@ def emit(out,name,fn):
     for channel,pixels in [('albedo',rows),('normal',normals),('roughness',rough)]:png(out/f'{name}-{channel}.png',pixels)
     print(name,'512px periodic RGB, original geometry-informed channels')
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('output',type=Path);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
-    for key,fn in [('brule-basalt',cliff),('brule-shelf',shelf),('brule-falls',falling)]:emit(a.output,key,fn)
+    p=argparse.ArgumentParser();p.add_argument('output',type=Path);p.add_argument('--only',choices=['brule-basalt','brule-shelf','brule-falls']);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    for key,fn in [('brule-basalt',cliff),('brule-shelf',shelf),('brule-falls',falling)]:
+        if a.only is None or a.only==key:emit(a.output,key,fn)
