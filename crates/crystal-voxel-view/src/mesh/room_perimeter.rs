@@ -499,6 +499,9 @@ pub(in crate::mesh) fn append(
     images: Option<&TerrainImageSamples>,
     profiles: Option<&Document>,
 ) {
+    if super::super::northstar_room_relief::champion_source_shell_complete(frame,cells,g,mesh) {
+        return;
+    }
     if winona_home::append(mesh, frame, cells, g) {
         return;
     }

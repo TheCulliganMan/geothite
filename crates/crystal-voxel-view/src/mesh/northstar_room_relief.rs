@@ -104,6 +104,39 @@ impl Plan {
     }
 }
 
+/// A native champion room already has its source-authenticated blocked
+/// W perimeter. Do not clone an unrelated interior wall template over it.
+/// If any complete visible W plot has changed ownership or source, retain
+/// the existing inferred-shell fallback for that edition.
+pub(super) fn champion_source_shell_complete(
+    frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,mesh:&TerrainMeshData
+)->bool {
+    if frame.map_id.as_ref()!="MnLeagueChampion" ||
+        frame.source_map_size_core_tiles.map(|s|s.to_array())!=Some([26,24]) ||
+        cells.len()!=g.width*g.height || mesh.authored_cells.len()!=cells.len() {return false;}
+    let p=plans().iter().find(|p|p.map=="MnLeagueChampion").expect("native champion plan");
+    let mut count=0;
+    for z in 0..p.height {
+        for x in 0..p.width {
+            if p.cell(x,z)!=Some((0,b'W')) {continue;}
+            let (c,r)=(x as i32*2-frame.grid_origin.x,z as i32*2-frame.grid_origin.y);
+            if c<0||r<0||c+1>=g.width as i32||r+1>=g.height as i32 {continue;}
+            for dy in 0..2usize {
+                for dx in 0..2usize {
+                    let i=(r as usize+dy)*g.width+c as usize+dx;
+                    let s=&cells[i].source;
+                    if s.tileset_id.as_ref()!=p.bank||s.metatile_id!=0||
+                        usize::from(s.subtile_column)!=2*(x%2)+dx||
+                        usize::from(s.subtile_row)!=2*(z%2)+dy||
+                        mesh.authored_cells[i]!=Some("northstar/room-relief"){return false;}
+                }
+            }
+            count+=1;
+        }
+    }
+    count>0
+}
+
 pub(super) fn resolve(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
@@ -662,7 +695,9 @@ pub(super) fn append(
             } else {
                 11.5
             };
-            if ice_operations::wall(&mut k,p) {
+            if arena::champion_return(&mut k,p) {
+                // Exact blocked ceremonial wall returns, not an inferred room donor.
+            } else if ice_operations::wall(&mut k,p) {
                 // Source-authenticated dimensional steel wall.
             } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
                 // Keep the original wall texture as a low architectural

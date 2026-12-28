@@ -41,7 +41,7 @@ fn palette(map: &str, sheet: &str) -> Finish {
             metal: [0.91, 0.57, 0.19],
             bounce: Vec3::new(0.055, 0.084, 0.076),
         }
-    } else if map.contains("Gym") || sheet == "elite_four_room" {
+    } else if map=="MnLeagueChampion" || map.contains("Gym") || sheet == "elite_four_room" {
         Finish {
             timber: [0.047, 0.072, 0.124],
             enamel: [0.105, 0.205, 0.34],

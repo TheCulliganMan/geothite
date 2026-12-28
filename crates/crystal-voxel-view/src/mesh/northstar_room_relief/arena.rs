@@ -151,7 +151,45 @@ fn kit<'a>(
 // native camera cannot see all of it this inset segment remains genuine
 // architecture, not a flat picture carved into the floor. All depth is
 // inside the blocked $00 wall row; it never spans the central gate.
+// A built wall instead of a freestanding gallery board. Both full native
+// ten-plot murals and the cropped two-plot fallback sit in the original
+// blocked rear band. No columns in the arena, no lintel over the live gate.
+fn champion_gallery_shell(k:&mut Kit<'_>, bays:usize, front:f32) {
+    let slate=[0.092,0.145,0.205];
+    let stone=[0.30,0.36,0.41];
+    let lighter=[0.43,0.49,0.50];
+    let brass=[0.62,0.43,0.18];
+    let recess=[0.043,0.091,0.15];
+    // Continuous structural backing rising above the original 30px mural.
+    // Thick return side and visible top are real geometry; the front
+    // construction remains entirely inside the original wall's depth.
+    k.block([0.,16.,0.,36.8,front-3.0,front],slate);
+    k.block([0.,16.,36.8,38.0,front-3.15,front+0.4],stone);
+    k.block([0.,16.,38.0,38.7,front-3.35,front+0.7],lighter);
+    k.block([0.,16.,35.8,36.12,front,front+0.17],brass);
+    k.block([0.,16.,30.1,30.55,front,front+0.27],stone);
+    // Recessed upper clerestory: finely divided cast-metal ribs, subdued
+    // blue glass and tiny faceted Northstar emblems repeat as wall joinery.
+    for i in 0..bays {
+        let a=16.*i as f32/bays as f32;
+        let b=16.*(i+1) as f32/bays as f32;
+        let dx=(b-a)*0.035;
+        k.block([a+dx,b-dx,30.9,35.55,front,front+0.115],recess);
+        let c=(a+b)*0.5;
+        let r=(b-a)*0.18;
+        let z=front+0.125;
+        k.face([[c-r,33.1,z],[c,31.12,z],[c+r,33.1,z],[c,35.18,z]],stone);
+        k.face([[c-r*0.52,33.1,z+0.012],[c,32.02,z+0.012],
+            [c+r*0.52,33.1,z+0.012],[c,34.2,z+0.012]],brass);
+        if i+1<bays {
+            // Small proud rib on the wall, not a freestanding pillar.
+            k.block([b-dx*0.65,b+dx*0.65,30.5,35.8,front,front+0.23],stone);
+        }
+    }
+}
+
 fn champion_gallery_segment(k: &mut Kit<'_>, cells: usize) {
+    champion_gallery_shell(k,cells,10.15);
     let stone = [0.66, 0.57, 0.42];
     let brass = [0.70, 0.48, 0.20];
     let dark = [0.055, 0.097, 0.16];
@@ -259,7 +297,9 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
         for x in [2, 14] {
             if let Some(pp) = exact_rect(mesh, g, plots, b'N', x, 0, 10, 3) {
                 let start = mesh.solid.positions.len();
-                signature::champion_elevation(&mut kit(mesh, g, &pp, f));
+                let mut k=kit(mesh,g,&pp,f);
+                champion_gallery_shell(&mut k,10,12.25);
+                signature::champion_elevation(&mut k);
                 let range = start..mesh.solid.positions.len();
                 let south = pp.iter().map(|p| p.row).max().unwrap() + 1;
                 let (_, _, _, z) = g.bounds(pp[0].column, south);
@@ -301,6 +341,16 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
         let Some(pp) = exact_rect(mesh, g, plots, b'N', x, 0, 1, height) else {
             continue;
         };
+        if plan.style=="champion" && (x<2 || x+2>=plan.width) {
+            let start=mesh.solid.positions.len();
+            champion_gallery_shell(&mut kit(mesh,g,&pp,f),1,12.8);
+            let range=start..mesh.solid.positions.len();
+            let south=pp.iter().map(|p|p.row).max().unwrap()+1;
+            let (_,_,_,z)=g.bounds(pp[0].column,south);
+            mesh.solid.cutaway_ranges.push(range.clone());
+            mesh.camera_wall_solid_ranges.push((range,[0.,1.,z]));
+            continue;
+        }
         let top = pp.iter().min_by_key(|p| p.row).unwrap();
         let last = pp.iter().max_by_key(|p| p.row).unwrap();
         let (w, _, _, _) = g.bounds(top.column, top.row);
@@ -447,6 +497,42 @@ fn champion_plinth(k: &mut Kit<'_>, lantern: bool, crest: bool) {
     }
 }
 
+/// Source-authenticated original W side and southern returns. The middle
+/// native gate remains empty; this is only invoked for blocked W plots.
+pub(super) fn champion_return(k:&mut Kit<'_>,p:&Plan)->bool {
+    if p.map!="MnLeagueChampion" {return false;}
+    let q=k.plot;
+    let slate=[0.095,0.16,0.215];
+    let deep=[0.043,0.077,0.12];
+    let stone=[0.33,0.38,0.42];
+    let bronze=[0.57,0.40,0.17];
+    k.block([0.,16.,-0.035,0.025,0.,16.],deep);
+    if q.z+2>=p.height {
+        if q.z+1==p.height {
+            k.block([0.,16.,-3.8,1.25,12.4,16.],slate);
+            k.block([0.,16.,1.25,1.62,12.15,16.],stone);
+            k.block([0.,16.,0.8,1.0,12.23,12.4],bronze);
+        }
+        return true;
+    }
+    let west=q.x==0;
+    if !west && q.x+1!=p.width {return true;}
+    let low=if west {0.} else {12.5};
+    let high=if west {3.5} else {16.};
+    let (in0,in1)=if west {(3.5,3.67)} else {(12.33,12.5)};
+    // The southern camera cut slowly lowers the side shell. No wall is
+    // added over open battle or travel spaces.
+    let h=10.5-5.6*q.z as f32/p.height as f32;
+    k.block([low,high,-3.8,0.8,0.,16.],deep);
+    k.block([low,high,0.8,h-0.9,0.,16.],slate);
+    k.block([low,high,h-0.9,h,0.,16.],stone);
+    k.block([in0,in1,0.9,1.22,0.,16.],bronze);
+    k.block([in0,in1,h-1.25,h-1.0,0.,16.],bronze);
+    // Recessed ashlar joints, never columns in the walkable aisle.
+    k.block([in0,in1,1.3,h-1.28,7.89,8.11],deep);
+    true
+}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let plan = &plans()[first.plan];
@@ -485,6 +571,36 @@ mod tests {
     use super::*;
     use bevy::prelude::{IVec2, UVec2};
     use crystal_render_api::VisualTileSource;
+    #[test]
+    fn native_champion_side_wall_has_its_own_stone_shell_and_rejects_changed_source() {
+        let id=plans().iter().position(|p|p.map=="MnLeagueChampion").unwrap();
+        let p=&plans()[id];
+        let g=GridGeometry {width:2,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let frame=VisualWorldFrame {map_id:p.map.as_str().into(),
+            source_map_size_core_tiles:Some(UVec2::new(26,24)),grid_origin:IVec2::new(0,8),..Default::default()};
+        assert_eq!(p.cell(0,4),Some((0,b'W')));
+        let mut tiles=(0..4).map(|i|VisualTile {
+            column:(i%2) as u32,row:(i/2) as u32,
+            source:VisualTileSource {tileset_id:p.bank.as_str().into(),metatile_id:0,
+                subtile_column:(i%2) as u8,subtile_row:(i/2) as u8,tile_index:0},
+            texture:Default::default(),animation_frames:None,priority:false,
+        }).collect::<Vec<_>>();
+        let refs=tiles.iter().collect::<Vec<_>>();
+        let mut reserves=vec![false;4];
+        let plots=resolve(&frame,&refs,&g,&mut reserves);
+        assert_eq!(plots.len(),1);
+        let mut mesh=TerrainMeshData {authored_cells:vec![None;4],footing_heights:vec![0.;4],..Default::default()};
+        super::super::append(&mut mesh,&g,&plots,&mut [false;4]);
+        assert!(super::super::champion_source_shell_complete(&frame,&refs,&g,&mesh));
+        assert!(mesh.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=16.&&p[2]>=0.&&p[2]<=16.));
+        assert!(mesh.solid.positions.iter().any(|p|p[1]>8.0));
+        assert!(mesh.textured.positions.is_empty(),"no raw brown donor");
+        assert_eq!(mesh.footing_heights,vec![0.;4]);
+        tiles[0].source.metatile_id=1;
+        let changed=tiles.iter().collect::<Vec<_>>();
+        assert!(!super::super::champion_source_shell_complete(&frame,&changed,&g,&mesh));
+    }
+
     #[test]
     fn cropped_champion_rear_row_keeps_real_gallery_with_no_gate_or_pillars() {
         // Actual native rightward crop of the lower rear drawing, no
@@ -540,7 +656,11 @@ mod tests {
         };
         append(&mut mesh, &g, &plots);
         assert_eq!(mesh.camera_wall_solid_ranges.len(), 1);
-        assert!(mesh.solid.positions.iter().any(|p| p[1] > 28.));
+        assert!(mesh.solid.positions.iter().any(|p| p[1] > 38.));
+        // A true upper wall has closed thickness, not a taller billboard.
+        let crown=mesh.solid.positions.iter().filter(|p|p[1]>=36.8).collect::<Vec<_>>();
+        assert!(crown.iter().any(|v|v[2]<8.));
+        assert!(crown.iter().any(|v|v[2]>10.5));
         assert!(
             mesh.solid
                 .positions

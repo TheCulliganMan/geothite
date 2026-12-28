@@ -471,10 +471,12 @@ fn restore_champion_gallery_identity(
         ||x<0||y<0||x>=52||y>=48 {return false;}
     let (cx,cz)=(x as usize/2,y as usize/2);
     // A full native 26x24 authored room has its rear pane row and six
-    // blocked wall alcoves, plus the central floor inlay. Bare side
-    // corridor, dynamic north gate and south entrance keep their donors.
+    // blocked wall alcoves, original W shell returns, plus central inlay.
+    // Bare corridor, dynamic north gate and south entrance keep donors.
     let gallery=raw_block==0 && (
-        cz<=2 && ((2..12).contains(&cx)||(14..24).contains(&cx))
+        cz<=2 && (cx<12 || cx>=14)
+        || (3..22).contains(&cz) && (cx<2 || cx>=24)
+        || cz>=22 && (cx<12 || cx>=14)
         || [4,10,16].iter().any(|r|(*r..*r+2).contains(&cz))
             && ((2..4).contains(&cx)||(22..24).contains(&cx))
     );
@@ -620,14 +622,14 @@ mod tests {
         use crystal_render_api::VisualTileSource;
         let donor=VisualTileSource{tileset_id:"house".into(),metatile_id:0x29,
             subtile_column:0,subtile_row:0,tile_index:9};
-        for (x,y,raw) in [(8,4,0),(44,20,0),(24,22,0x10)]{
+        for (x,y,raw) in [(8,4,0),(44,20,0),(24,22,0x10),(0,16,0),(50,30,0),(46,44,0)]{
             let mut restored=donor.clone();
             assert!(restore_champion_gallery_identity("MnLeagueChampion","mn_echo_champion",(13,12),x,y,raw,88,&mut restored));
             assert_eq!(restored.tileset_id.as_ref(),"mn_echo_champion");
             assert_eq!((restored.metatile_id,restored.tile_index),(raw,88));
             assert_eq!((restored.subtile_column,restored.subtile_row),((x%4) as u8,(y%4) as u8));
         }
-        for (x,y,raw) in [(24,0,0x0a),(24,0,0x0b),(24,44,0x08),(24,22,0),(8,4,0x10),(8,30,0)]{
+        for (x,y,raw) in [(24,0,0x0a),(24,0,0x0b),(24,44,0x08),(24,44,0),(4,16,0),(24,22,0),(8,4,0x10),(8,30,0)]{
             let mut unchanged=donor.clone();
             assert!(!restore_champion_gallery_identity("MnLeagueChampion","mn_echo_champion",(13,12),x,y,raw,88,&mut unchanged));
             assert_eq!(unchanged,donor);
