@@ -411,7 +411,7 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthSeedNeedRead",
             &[
-                "Go back to ROUTE 2. Read the field notes at LIND FARM and the NURSERY BANK. Then talk to the drain keeper by the bridge.",
+                "Go east to ROUTE 2. Read the LIND FARM board southeast of the farmhouse on the west bank. Cross the bridge, then go northeast to the NURSERY BANK board north of the tool shed. Meet the drain keeper at the east end of the bridge.",
             ],
         )?;
         reward(
@@ -447,7 +447,7 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
                 "You've traveled those fields. Would you find out what is wrong?",
             ],
             &[
-                "Read the LIND FARM and NURSERY BANK field boards. Take what you learn to the drain keeper.",
+                "On ROUTE 2, read the LIND FARM board southeast of the farmhouse. Cross the bridge and head northeast to the NURSERY BANK board north of the tool shed. Take what you learn to the drain keeper at the east end of the bridge.",
                 "Don't wade into the drain; he'll handle the equipment.",
             ],
             &[
@@ -488,14 +488,14 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
             m,
             "MnSouthDrainNeed",
             &[
-                "Read the lower LIND FARM board and raised NURSERY BANK board first. We should know what is happening before changing the water.",
+                "Read the LIND FARM board southeast of the west-bank farmhouse, and the NURSERY BANK board northeast of this bridge. We need both field notes before changing the water.",
             ],
         )?;
         say(
             m,
             "MnSouthDrainAfter",
             &[
-                "The low field drains freely now. Let the seed keeper in MANKATO know the seedlings will be safe.",
+                "The low field drains freely now. Head west to MANKATO. Tell the seed keeper in the house just east of the prairie greenhouse.",
             ],
         )?;
         text(
@@ -527,7 +527,7 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
             "MnSouthDrainRight",
             &[
                 "Right. I'll clear the blocked drain from the service bank. You stay on the bridge.",
-                "There! Water flows out of the low field again. Tell the seed keeper in MANKATO what we found.",
+                "There! Water flows out of the low field again. Return west to MANKATO. Tell the seed keeper in the house just east of the prairie greenhouse.",
             ],
             Some(SEED_FIXED),
         )?;

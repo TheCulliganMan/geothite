@@ -141,6 +141,44 @@ fn southern_lost_kite_native_checkpoints() {
 }
 
 #[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; local native field clues"]
+fn southern_seed_field_boards_and_return_match_real_farmland() {
+    let (root,r,design)=load();
+    let route=&r.data().maps["MnR02C00R00"];
+    for (point,label) in [((15,15),"MN_R02_FARM_BOARD"),((51,19),"MN_R02_BANK_BOARD")] {
+        assert!(route.events.bg_events.iter().any(|e|(e.x,e.y)==point && e.script==label));
+    }
+    assert!(route.objects.iter().any(|o|(o.x,o.y)==(37,23) && o.script=="MN_R02_DRAIN_KEEPER"));
+    let town=&r.data().maps["MnMankato"];
+    for (point,target) in [
+        ((15,27),"MnMankatoPrairieLab"),((21,27),"MnMankatoSeedHouse")
+    ] {
+        let constant=r.data().maps[target].attributes.map_constant.as_deref().expect("town destination constant");
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==point && w.target_map_constant==constant));
+    }
+    let (mut c,p)=checkpoint(&root,&r,&design,"MnMankatoSeedHouse","MN_MK_SEEDER",2,&[q::SEED]);
+    interact(&mut c,&r,p);
+    super::super::winona::cinematic_read(&mut c,"MnSouthSeedNeedReadText",
+        &["southeast of the farmhouse","west bank","Cross the bridge","northeast","north of the tool shed","east end of the bridge"]);
+    assert!(!event(&c,q::SEED_LOW) && !event(&c,q::SEED_HIGH) && !event(&c,q::SEED_FIXED));
+    for (flag,label,text,prior) in [
+        (q::SEED_LOW,"MN_R02_FARM_BOARD","MnSouthSeedFarmNoteText",&[q::SEED][..]),
+        (q::SEED_HIGH,"MN_R02_BANK_BOARD","MnSouthSeedBankNoteText",&[q::SEED,q::SEED_LOW][..]),
+    ] {
+        let (mut c,p)=checkpoint(&root,&r,&design,"MnR02C00R00",label,2,prior);
+        interact(&mut c,&r,p);
+        super::super::winona::cinematic_read(&mut c,text,&["FIELD NOTE"]);
+        assert!(event(&c,flag) && !event(&c,q::SEED_FIXED));
+    }
+    let (mut c,p)=checkpoint(&root,&r,&design,"MnR02C00R00","MN_R02_DRAIN_KEEPER",2,
+        &[q::SEED,q::SEED_LOW,q::SEED_HIGH,q::SEED_FIXED]);
+    interact(&mut c,&r,p);
+    super::super::winona::cinematic_read(&mut c,"MnSouthDrainAfterText",
+        &["west to MANKATO","east of the prairie greenhouse"]);
+    assert!(!event(&c,q::SEED_DONE));
+}
+
+#[test]
 #[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
 fn southern_drain_and_demo_native_decisions() {
     let (root, r, design) = load();
