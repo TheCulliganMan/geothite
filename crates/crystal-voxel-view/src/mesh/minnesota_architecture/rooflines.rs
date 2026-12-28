@@ -688,7 +688,12 @@ impl Roof {
                     [[a, ya, 0.], [b, yb, 0.], [b, yb, d], [a, ya, d]],
                     self.metal.map(|v| v * shade),
                 );
-                if (self.st_paul_frost||self.mankato_frost) && j > 0 && j + 1 < divisions {
+                if self.mankato_frost {
+                    // Native Mankato snow is a continuous cap over all
+                    // opaque vault slopes, even the shoulder panels. The
+                    // narrow underlying metal seam is lower than the snow.
+                    house.panel(super::mankato_vault_snow_art::cap(a,b,ya,yb,d),SNOW);
+                } else if self.st_paul_frost && j > 0 && j + 1 < divisions {
                     // Snow follows the actual extruded roof panel, clear
                     // metal seams/edge beams and both end-window planes.
                     let inset = (b - a) * 0.11;

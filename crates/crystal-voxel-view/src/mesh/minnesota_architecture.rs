@@ -61,6 +61,7 @@ mod mankato_seed;
 mod rochester_clock;
 mod rochester_clerk;
 mod rochester_patient;
+mod mankato_vault_snow_art;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
