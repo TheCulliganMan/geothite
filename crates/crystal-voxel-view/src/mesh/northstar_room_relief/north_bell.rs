@@ -2,6 +2,7 @@
 //! timber_interiors/ore_ship.rs. A whole named apparatus owns its exact
 //! blocked source footprint, never the adjoining gangway, ladder or aisle.
 use super::*;
+use super::super::{append_quad_colors, SurfaceMeshData};
 
 const STEEL: Paint = [0.22, 0.31, 0.34];
 const DARK: Paint = [0.07, 0.13, 0.16];
@@ -455,9 +456,18 @@ fn hatch(k: &mut Kit<'_>) {
     }
     // Welded square number plate, native physical marking, not a
     // stretched pixel image. Hatch x10 is 01; x20 is 02 in the approved drawing.
-    k.block([6.45, 9.55, 4.68, 4.86, 6.55, 9.9], DARK);
+    // A welded backing lip bridges the high cover ribs. Actual brass
+    // corners, bevel cap and raised ivory registration numbers sit above it.
+    k.block([6.18,9.82,4.66,4.98,6.30,10.15],RED);
+    k.block([6.38,9.62,4.98,5.13,6.5,9.95],BRASS);
+    k.block([6.52,9.48,5.13,5.26,6.64,9.81],DARK);
+    for x in [6.47,9.42] {
+        for z in [6.56,9.78] {
+            k.block([x,x+0.11,5.13,5.33,z,z+0.1],LIGHT);
+        }
+    }
     let line = |k: &mut Kit<'_>, x: f32, z: f32, w: f32, h: f32| {
-        k.block([x, x + w, 4.86, 4.90, z, z + h], CREAM)
+        k.block([x, x + w, 5.26, 5.39, z, z + h], CREAM)
     };
     line(k, 6.82, 6.96, 0.17, 2.44);
     line(k, 7.67, 6.96, 0.17, 2.44);
@@ -997,6 +1007,156 @@ fn course(k: &mut Kit<'_>, role: u8, deck: bool) {
         _ => {}
     }
 }
+// The weather deck is native steel plating, not forty adjacent copies of
+// the old 16px pixel stamp. Only complete known walkable source quarters may
+// exchange their visual top. The authoritative footing and all routes/warps
+// remain untouched, including the three real companionway landings.
+fn native_deck_glyph(block:u16,x:usize,z:usize)->Option<u16> {
+    if x>=4||z>=4 {return None;}
+    Some(match block {
+        0x0f=>1,
+        0x25=>[76,77,1,1,92,93,1,1,1,1,1,1,1,1,1,1][z*4+x],
+        0x0b=>[1,1,1,1,1,1,1,1,4,4,4,4,20,20,20,20][z*4+x],
+        _=>return None,
+    })
+}
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum DeckPart { Plate, Ladder, Gangplank, Exit }
+fn deck_part(block:u16,x:usize,z:usize)->Option<DeckPart> {
+    match (block,x,z) {
+        (0x0b,4|5,12)=>Some(DeckPart::Gangplank),
+        (0x0b,4|5,13)=>Some(DeckPart::Exit),
+        (0x25,6|18|28,6)=>Some(DeckPart::Ladder),
+        (0x25|0x0f,_,_)=>Some(DeckPart::Plate),
+        _=>None,
+    }
+}
+fn deck_geometry(out:&mut SurfaceMeshData,part:DeckPart,x:usize,z:usize,base:[f32;2],scale:[f32;3]) {
+    let [ox,oz]=base;
+    let [sx,sy,sz]=scale;
+    let mut b=|[a,d,l,h,n,s]:[f32;6],c:Paint|{
+        architecture_box(out,[ox+a*sx,ox+d*sx,l*sy,h*sy,oz+n*sz,oz+s*sz],c);
+    };
+    const PLATE:Paint=[0.28,0.39,0.43];
+    const JOINT:Paint=[0.11,0.20,0.23];
+    const WELD:Paint=[0.37,0.48,0.50];
+    const TREAD:Paint=[0.30,0.35,0.34];
+    if matches!(part,DeckPart::Gangplank|DeckPart::Exit) {
+        // Physical wood planks on a recessed marine-steel gangway chassis.
+        // The shoulder rail only occupies the authored outside ends x4/x5;
+        // the entire central walking/warp strip still has its old datum.
+        b([0.,16.,-1.15,0.,0.,16.],STEEL);
+        b([0.35,15.65,-0.13,0.015,0.25,15.75],OAK);
+        for i in 0..5 {
+            let n=i as f32*3.15+0.15;
+            b([0.50,15.50,0.015,0.045,n,n+2.92],
+                if (i+z)%3==0 {[0.48,0.29,0.15]}else{[0.39,0.24,0.12]});
+            b([0.50,15.50,-0.03,0.03,n+2.92,n+3.04],DARK);
+        }
+        let edge=if x==4 {0.35}else{14.95};
+        let inner=if x==4 {0.95}else{14.35};
+        b([edge,edge+0.52,if part==DeckPart::Exit {-4.5}else{-1.8},0.24,0.,16.],DARK);
+        b([edge,edge+0.58,0.24,0.55,0.,16.],BRASS);
+        for row in [1.0,14.8] {
+            b([edge+0.05,edge+0.46,0.55,5.45,row,row+0.38],LIGHT);
+            b([inner,inner+0.4,0.05,0.35,row-0.18,row+0.59],DARK);
+        }
+        b([edge+0.03,edge+0.5,5.36,5.68,0.,16.],CREAM);
+        b([edge+0.09,edge+0.43,2.90,3.13,0.,16.],LIGHT);
+        if part==DeckPart::Exit {
+            // Contrasting safety nosing on the actual yellow downward warp
+            // cue: short flush treads, never a raised invisible obstacle.
+            for n in [3.0,8.0,13.0] {
+                b([1.,15.,0.045,0.11,n,n+0.48],BRASS);
+                b([1.6,14.4,0.11,0.15,n+0.08,n+0.37],CREAM);
+            }
+        }
+        return;
+    }
+    b([0.,16.,-0.19,0.,0.,16.],PLATE);
+    // Alternating wide steel skin courses with sparse real weld beads,
+    // not per-cell solid checker islands. Joints meet at the same datum.
+    if z%2==0 {b([0.,16.,0.,0.025,0.04,0.16],JOINT);b([0.,16.,0.025,0.04,0.18,0.26],WELD);}
+    let weld=(x+z.div_euclid(2)*2)%4==0;
+    if weld {b([0.06,0.17,0.,0.025,0.,16.],JOINT);b([0.19,0.29,0.025,0.04,0.,16.],WELD);}
+    if weld && z%2==0 {
+        for [rx,rz] in [[0.75,0.75],[0.75,15.2]] {
+            b([rx-0.14,rx+0.14,0.035,0.11,rz-0.14,rz+0.14],STEEL);
+        }
+    }
+    for i in 0..3 {
+        let n=2.2+i as f32*5.0;
+        b([1.05,14.95,0.,0.009,n,n+0.025],WELD);
+    }
+    if part==DeckPart::Ladder {
+        // Native cabin steps occupy this one real stair quarter only.
+        // The lowest tread and the landing meet the authoritative deck plane.
+        b([1.1,14.9,-0.13,0.045,0.4,15.6],DARK);
+        for i in 0..5 {
+            let n=i as f32*2.8+0.7;
+            b([1.7,14.3,0.045,0.115,n,n+2.42],TREAD);
+            b([1.7,14.3,0.115,0.17,n+2.35,n+2.62],LIGHT);
+        }
+        for a in [0.55,14.6] {
+            b([a,a+0.65,0.,4.15,1.1,1.55],LIGHT);
+            b([a,a+0.65,0.,4.15,14.2,14.65],LIGHT);
+            b([a,a+0.65,4.02,4.31,0.8,15.0],CREAM);
+        }
+        return;
+    }
+    // Exact weather-deck promenade stencil positions from ore_ship::DECK
+    // rows 8/9. Fine cream paint stays flush; every directional arrow is a
+    // vector wedge rather than a magnified jagged LCD symbol.
+    if z==8 || z==9 {
+        let (n,s)=if z==8 {(0.8,1.2)}else{(14.8,15.2)};
+        b([2.,14.,0.02,0.055,n,s],CREAM);
+    }
+    let arrow=z==9 && matches!(x,11|12|14|20|21|23|24);
+    if arrow {b([5.2,12.7,0.025,0.06,7.55,8.45],CREAM);}
+    if z==11 && matches!(x,11|12|21|22) {
+        // Flush deck access/drain strips, actual marked positions only.
+        b([2.4,13.6,0.015,0.08,4.45,11.55],JOINT);
+        for i in 0..4 {
+            let n=5.0+i as f32*1.7;
+            b([3.0,13.0,0.08,0.12,n,n+0.27],LIGHT);
+        }
+    }
+    drop(b);
+    if arrow {
+        let vertices=[[3.0,0.061,8.0],[7.0,0.061,10.85],[7.0,0.061,5.15],[3.0,0.061,8.0]]
+            .map(|[a,y,z]|[ox+a*sx,y*sy,oz+z*sz]);
+        append_solid_quad(out,vertices,[0.,1.,0.],[CREAM[0],CREAM[1],CREAM[2],1.]);
+    }
+}
+pub(in crate::mesh) fn append_deck_floor_cell(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,index:usize)->bool {
+    if frame.map_id.as_ref()!="MnDuluthOreDeck" || frame.source_map_size_core_tiles.map(|s|s.to_array())!=Some([36,14]) {return false;}
+    let (c,r)=(index%g.width,index/g.width);
+    let (cx,rz)=(frame.grid_origin.x+c as i32,frame.grid_origin.y+r as i32);
+    if !(0..72).contains(&cx)||!(0..28).contains(&rz) {return false;}
+    let (x,z)=(cx as usize/2,rz as usize/2);
+    let plan=plans().iter().find(|p|p.map=="MnDuluthOreDeck").expect("native ship deck plan");
+    let Some((block,b'.'))=plan.cell(x,z) else{return false;};
+    let Some(part)=deck_part(block,x,z) else{return false;};
+    let (dx,dz)=(cx as usize%2,rz as usize%2);
+    if c<dx||r<dz {return false;}
+    let (a,b)=(c-dx,r-dz);
+    if a+1>=g.width||b+1>=g.height {return false;}
+    if (0..4).any(|j|{
+        let i=(b+j/2)*g.width+a+j%2;
+        if mesh.authored_cells.get(i).is_some_and(Option::is_some) {return true;}
+        let s=&cells[i].source;
+        let (u,v)=(2*(x%2)+j%2,2*(z%2)+j/2);
+        s.tileset_id.as_ref()!="house" || s.metatile_id!=block ||
+            usize::from(s.subtile_column)!=u||usize::from(s.subtile_row)!=v||
+            native_deck_glyph(block,u,v)!=Some(s.tile_index)
+    }){return false;}
+    if dx==0&&dz==0 {
+        let (w,_,n,_)=g.bounds(a,b);
+        deck_geometry(&mut mesh.solid,part,x,z,[w,n],[g.tile_width/8.,g.tile_height/8.,g.tile_height/8.]);
+    }
+    true
+}
+
 // A source-authenticated blocked lake around the North Bell is a visual
 // sea surface, never a walkable deck extension. Keep its datum just above
 // the finite source's old blue lake cards and far below all native footing.
@@ -1386,4 +1546,24 @@ fn superior_ship_apron_has_only_visual_water_depth_and_a_stable_soft_horizon() {
     assert!(s.positions.iter().any(|p|p[0] < -800.));
     assert!(s.positions.iter().any(|p|p[2]>1000.));
     assert!(s.colors.iter().all(|c|c[0]<c[1] && c[1]<c[2] && c[3]==1.));
+}
+
+#[cfg(test)]
+#[test]
+fn native_ship_weather_deck_materials_never_claim_an_anchor_or_change_the_ladder_path() {
+    assert_eq!(native_deck_glyph(0x25,0,1),Some(92));
+    assert_eq!(native_deck_glyph(0x0b,2,3),Some(20));
+    assert!(native_deck_glyph(0x07,0,0).is_none());
+    let p=plans().iter().find(|p|p.map=="MnDuluthOreDeck").unwrap();
+    for (x,z,part) in [(4,12,DeckPart::Gangplank),(5,13,DeckPart::Exit),(6,6,DeckPart::Ladder),(18,6,DeckPart::Ladder),(28,6,DeckPart::Ladder),(11,9,DeckPart::Plate)] {
+        let (block,role)=p.cell(x,z).unwrap();
+        assert_eq!(role,b'.');
+        assert!(deck_part(block,x,z)==Some(part));
+        let mut out=SurfaceMeshData::default();
+        deck_geometry(&mut out,part,x,z,[0.,0.],[1.;3]);
+        assert!(!out.positions.is_empty());
+        assert!(out.positions.iter().all(|p| (0.0..=16.).contains(&p[0]) && (0.0..=16.).contains(&p[2])));
+        assert!(out.positions.iter().filter(|p|p[1]>0.2).all(|p|p[0]<2.0||p[0]>14.0));
+        assert!(out.positions.iter().any(|p|p[1]==0.));
+    }
 }

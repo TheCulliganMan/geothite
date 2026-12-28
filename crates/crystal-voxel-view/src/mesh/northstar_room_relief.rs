@@ -39,6 +39,7 @@ pub(crate) mod luminaires;
 mod manor;
 #[path = "northstar_room_relief/north_bell.rs"]
 mod north_bell;
+pub(super) use north_bell::append_deck_floor_cell;
 #[path = "northstar_room_relief/presentation.rs"]
 mod presentation;
 #[path = "northstar_room_relief/signature.rs"]
