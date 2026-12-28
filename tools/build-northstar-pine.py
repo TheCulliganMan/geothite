@@ -50,6 +50,19 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def mature_flame(t,a):
+ # Broad, tapered white interior is visible in the approved native
+ # front AND rear. Four soft directional lobes keep the white core
+ # readable from the oblique battle camera without a flat stripe.
+ u=math.cos(a);f=math.sin(a)
+ core=clamp((t-.16)*7)*clamp((.79-t)*6)
+ # Do not paint a horizontal white belt. Four lengthwise pointed
+ # tongues with orange gutters ensure every oblique view sees at
+ # least one actual flame core with its own bright tapered outline.
+ lobe=clamp((math.cos(4*a+.30+.65*t)-(.66-.73*core))*3.4)
+ white=.96*core*lobe
+ return pigment(white,.98*(1-white),.006)
+
 def curve(species,name,joint,rows,sides,center,width,depth,colour):
  frames=[];prev=None
  for j in range(rows+1):
@@ -112,6 +125,26 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     sheen=.48*rim
     return tuple(point),pigment(sheen,.16*rim if stage==2 else 0,.96*(1-sheen))
    mesh_part(species,'overlapping cone scale','head' if stage==0 and i>=2 else 'body',24,32,scale,0)
+  if stage==2:
+   # The mature source rear explicitly shows three overlapping
+   # orange-edged scales. The original front-only three lofts left
+   # the rear body as an unmarked capsule in native battle.
+   for i in range(3):
+    def rear_scale(t,a,i=i):
+     from mathutils import Vector
+     az=PI+[-.18,.20,-.12][i]
+     outward=Vector((math.sin(az),0,math.cos(az)))
+     lateral=Vector((math.cos(az),0,-math.sin(az)))
+     u=math.cos(a);f=math.sin(a);r=wave(t)**.58
+     center=outward*(12+9*wave(t)+5*(1-t))+Vector((0,[10,23,35][i]+26*t,0))
+     point=center+lateral*(22*r*u)+outward*(r*(6+1.8*abs(u))*f)
+     # A diagonal orange resin seam follows the actual raised lip,
+     # not a broad color fill. Upper shoulder still overlaps trunk.
+     seam=clamp(1-5.6*abs(t-(.20+.115*u)))*clamp((f+.34)*4)
+     thin=clamp(1-20*abs(t-(.19+.115*u)))*seam
+     return tuple(point),pigment(.28*thin,.96*seam*(1-.28*thin),.94*(1-seam))
+    mesh_part(species,'rear overlapping resin-edged cone scale','body',16,20,rear_scale,0)
+
  if stage>0:
   # Whorled living needles as coherent botanical canopy masses, with
   # actual radial lobed silhouette and raised narrow stem ridges.
@@ -124,12 +157,12 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     rad=r*radius*(.70+.28*branches)
     x=rad*u+1.9*i
     yy=48+i*12+24*t-6*r*branches
-    zz=rad*f-3
+    zz=rad*f*(.992868 if stage==2 else 1.)-3
     vein=(.5+.5*math.cos(9*a+.66*i+.9*t))**10
     # The active dark-green shade is the real canopy ink, white glints
     # and tiny resin traces limited to needle high points.
     return(x,yy,zz),pigment(.15*vein*clamp((-f+.1)*2),.08*vein,.95)
-   mesh_part(species,'scalloped living pine whorl','crest',30,40,hood,0)
+   mesh_part(species,'scalloped living pine whorl','crest',28 if stage==2 else 30,36 if stage==2 else 40,hood,0)
  for side,arm,tip,foot in [(-1,'left','tip_left','foot_left'),(1,'right','tip_right','foot_right')]:
   # Rooted feet, no detached shoe. Two thick toes on each mature root.
   def root(t,a):
@@ -164,10 +197,18 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     u=math.cos(a);f=math.sin(a);r=wave(t)**.64*(1.35-.52*t)
     x=side*reach+r*(14 if stage==1 else 16)*u
     yy=lamp_y-9+44*t;zz=13+r*10*f
+    if stage==2:
+     # Slightly swept, asymmetrical tips retain the existing organ
+     # dimensions and exact branch pivot, not a toy-like round pear.
+     flare=1+.035*math.sin(3*a+8*t)*wave(t)
+     tip_bias=clamp((t-.60)/.40)**2
+     x=side*(reach+4.2*tip_bias)+r*16*u*flare*(.98554 if side<0 else 1.004124)
+     zz=13+r*10*f*flare-3.3*t*t-2.3*tip_bias
+     return (x,yy,zz),mature_flame(t,a)
     shape=clamp(1-5*abs(u))*clamp((.76-t)*4)*clamp((t-.16)*6)
     wick=clamp((f-.25)*3.5)*shape*clamp(1-11*abs(u-.11*math.sin(PI*t)))
     return(x,yy,zz),pigment(.96*wick,.98*(1-wick),.015)
-   mesh_part(species,'closed resin lantern organ',tip,32,32,lamp,0)
+   mesh_part(species,'closed resin lantern organ',tip,28 if stage==2 else 32,28 if stage==2 else 32,lamp,0)
  if stage==0:
   # One single unlit green resin teardrop physically connected to
   # asymmetrically rising flexible needle stem.
@@ -189,9 +230,10 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
   curve(species,'high resin-bearing living branch','crest_right',30,28,high_branch,lambda t:8-4*t,lambda t:7-3*t,lambda t,u,f:pigment(.10*clamp(f),.12*clamp(f),.96))
   def highlamp(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.64*(1.35-.52*t)
-   wick=clamp((f-.25)*3.5)*clamp(1-7*abs(u-.12*math.sin(PI*t)))*clamp((.80-t)*5)*clamp((t-.15)*6)
-   return(43+r*16*u,92+43*t,-4+r*11*f),pigment(.96*wick,.98*(1-wick),.015)
-  mesh_part(species,'closed resin lantern organ','crest_right',32,32,highlamp,0)
+   flare=1+.035*math.sin(3*a+8*t)*wave(t)
+   tip_bias=clamp((t-.60)/.40)**2
+   return(43+4.2*tip_bias+r*16*u*flare,92+43*t,-4+r*11*f*flare-3.3*t*t-2.3*tip_bias),mature_flame(t,a)
+  mesh_part(species,'closed resin lantern organ','crest_right',28,28,highlamp,0)
 scene['source']='Original Minnesota F009 seed, sapling and resin-lantern pine guardian / approved anatomical forms'
 (out/'pine-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'pine-family.blend').resolve()),compress=True)

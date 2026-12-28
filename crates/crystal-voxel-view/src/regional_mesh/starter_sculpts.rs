@@ -863,6 +863,29 @@ mod tests {
     }
 
     #[test]
+    fn pyropine_lantern_white_core_wraps_both_sides_and_rear_scales_are_real() {
+        let parts = PINES.parts.iter().filter(|p| p.species == "pyropine").collect::<Vec<_>>();
+        assert_eq!(parts.len(), 22);
+        assert!(parts.iter().map(|p|p.positions.len()).sum::<usize>() < 16_500);
+        let lanterns = parts.iter().filter(|p| p.name == "closed resin lantern organ");
+        for p in lanterns {
+            let mid = p.positions.iter().map(|p| p[2]).fold((f32::INFINITY, f32::NEG_INFINITY),|a,z|(a.0.min(z),a.1.max(z)));
+            let center = (mid.0+mid.1)*0.5;
+            for side in [-1.,1.] {
+                assert!(p.positions.iter().zip(&p.pigments).filter(|(v,w)| (v[2]-center)*side > 1. && w[0] > 0.58).count()>30,
+                    "{} must retain a pale tapered core in both native views",p.joint);
+            }
+        }
+        let scales=parts.iter().filter(|p|p.name=="rear overlapping resin-edged cone scale").collect::<Vec<_>>();
+        assert_eq!(scales.len(),3);
+        for p in scales {
+            assert_eq!(p.joint,"body");
+            assert!(p.positions.iter().all(|v|v[2]<0.));
+            assert!(p.pigments.iter().filter(|w|w[1]>0.5).count()>8);
+        }
+    }
+
+    #[test]
     fn seed_cheek_family_has_original_armor_progression_and_limb_owners() {
         for (name, parts, vertices, armor) in [
             ("nibbin", 11, 6810, 0),
@@ -1251,7 +1274,7 @@ mod tests {
             ("verdigrim", 20),
             ("pinit", 18),
             ("pitchwick", 13),
-            ("pyropine", 19),
+            ("pyropine", 22),
             ("scutlet", 22),
             ("barbelisk", 28),
             ("riceling", 20),

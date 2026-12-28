@@ -1894,3 +1894,24 @@ fn borealynx_frost_and_ember_capes_keep_native_skin_and_planted_poses() {
         check_attachments(&rig, &pose, frame);
     }
 }
+
+#[test]
+fn pyropine_three_lanterns_and_rear_scales_keep_native_rig_attachment() {
+    let rig = fixture("pyropine");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("closed resin lantern organ")).count(),3);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("rear overlapping resin-edged cone scale")).count(),3);
+    let mut pose = vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Pyropine pose");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}
