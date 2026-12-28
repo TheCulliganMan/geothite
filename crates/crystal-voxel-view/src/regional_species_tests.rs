@@ -2550,6 +2550,64 @@ fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() 
 }
 
 #[test]
+fn whitewhirl_weather_tail_bends_behind_flight_without_leaving_its_bearing_root() {
+    let rig = fixture("whitewhirl");
+    check_skin(&rig);
+    let tails: Vec<_> = rig.anatomy.iter()
+        .filter(|p| p.name.contains("/attached tail feather streamer-")).collect();
+    assert_eq!(tails.len(), 3);
+    for part in &tails {
+        let start = part.vertices.start;
+        let end = part.vertices.end - 1;
+        assert_eq!(rig.joint_indices[start][0], BODY as u16);
+        assert_eq!(rig.joint_weights[start][0], 1.);
+        assert_eq!(rig.joint_indices[end][1], super::BRUSH as u16);
+        assert_eq!(rig.joint_weights[end][1], 1.);
+        for row in 1..28 {
+            let a = start + 1 + (row - 1) * 24;
+            let b = a + 24;
+            let step = rig.joint_weights[b][1] - rig.joint_weights[a][1];
+            assert!(step >= 0. && step <= 0.10,
+                "the feather must not hinge abruptly on any ring");
+        }
+    }
+
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        let mut extension = [0.0_f32; 3];
+        for frame in 0..=32 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 32.,
+                Playback::Clamp, &mut pose).unwrap();
+            rig.skin_matrices_into(&pose, &mut matrices).unwrap();
+            if frame % 8 == 0 { check_attachments(&rig, &pose, frame); }
+            for (part, departure) in tails.iter().zip(&mut extension) {
+                let root = part.vertices.start;
+                let end = part.vertices.end - 1;
+                let body_root = matrices[BODY].transform_point3(Vec3::from_array(rig.neutral.positions[root]));
+                assert!(rig.skin_point(root, &matrices).abs_diff_eq(body_root, 0.00001));
+                let rigid_end = matrices[BODY].transform_point3(Vec3::from_array(rig.neutral.positions[end]));
+                *departure = (*departure).max(rig.skin_point(end, &matrices).distance(rigid_end));
+                for v in part.vertices.clone() {
+                    let p = rig.skin_point(v, &matrices);
+                    assert!(p.cmpge(rig.animated_bounds.0).all() && p.cmple(rig.animated_bounds.1).all());
+                    assert!(p.y > -0.01, "weather plume struck the floor");
+                }
+            }
+        }
+        assert!(extension.iter().all(|&d| d > 0.06),
+            "all three vanes need visibly independent follow-through in {clip:?}: {extension:?}");
+    }
+    for name in ["snowpip", "squallfin"] {
+        let juvenile = fixture(name);
+        for part in juvenile.anatomy.iter().filter(|p| p.name.contains("/short attached tail feather-")) {
+            assert!(part.vertices.clone().all(|i| juvenile.joint_indices[i]
+                .iter().zip(juvenile.joint_weights[i]).all(|(&joint, w)| joint != super::BRUSH as u16 || w == 0.)));
+        }
+    }
+}
+
+#[test]
 fn driftpeg_four_native_paws_stay_attached_through_original_motion() {
     let rig=fixture("driftpeg");
     check_skin(&rig);

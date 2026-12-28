@@ -6,7 +6,7 @@ use std::f32::consts::{PI, TAU};
 use bevy::prelude::{Quat, Transform, Vec3};
 
 use super::{
-    BODY, CREST, Gait, HEAD, JOINTS, LEFT, LEFT_FOOT, LEFT_HIND, LEFT_TIP, RIGHT, RIGHT_CREST,
+    BODY, BRUSH, CREST, Gait, HEAD, JOINTS, LEFT, LEFT_FOOT, LEFT_HIND, LEFT_TIP, RIGHT, RIGHT_CREST,
     RIGHT_FOOT, RIGHT_HIND, RIGHT_TIP,
 };
 use crate::regional_mesh::Gaze;
@@ -722,6 +722,44 @@ pub(in crate::species_rig) fn sample_gesture(
     }
     let phase = (left as f32 + t) / last as f32;
     super::expression::sample(cue, phase, clip.duration, pose);
+    if clip.name.starts_with("whitewhirl.") {
+        pose[BRUSH].rotation = whitewhirl_streamer(cue, phase);
+    }
+}
+
+// An adult snow bunting banks into a gust: the three long weather vanes
+// catch up after the wing fans brake. Preserve the body-local attachment
+// and the source's original move/HP clocks, but avoid a rigid tail or
+// generic mammalian wag. Pitch only raises the low feathers off the floor.
+fn whitewhirl_streamer(cue: Clip, t: f32) -> Quat {
+    let (yaw, pitch, roll) = match cue {
+        Clip::Idle => {
+            // Four broad wing beats in Glide; the tail makes two slower,
+            // delayed cross-current adjustments rather than echoing each flap.
+            let wind = (TAU * 2. * t).sin();
+            let late = pulse(t, 0.24, 0.68);
+            let turn = (TAU * t).sin();
+            (-0.22 * wind + 0.09 * late,
+             0.16 * turn * turn + 0.04 * late,
+             0.09 * wind)
+        }
+        Clip::Attack => {
+            let catch = pulse(t, 0.08, 0.44);
+            let fan = pulse(t, 0.29, 0.70);
+            let settle = pulse(t, 0.56, 0.97);
+            (-0.33 * catch + 0.24 * fan - 0.08 * settle,
+             0.12 * catch + 0.24 * fan,
+             0.12 * (fan - catch))
+        }
+        Clip::Hit => {
+            let recoil = pulse(t, 0.04, 0.50);
+            let recover = pulse(t, 0.31, 0.94);
+            (0.26 * recoil - 0.18 * recover,
+             0.18 * recoil + 0.07 * recover,
+             -0.12 * recoil)
+        }
+    };
+    Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch) * Quat::from_rotation_z(roll)
 }
 
 #[cfg(test)]

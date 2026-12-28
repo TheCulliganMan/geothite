@@ -471,10 +471,24 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             Some((p.vertices.clone(),arm,sides,lo,hi))
         }).collect::<Vec<_>>()
     } else {Vec::new()};
+    // Whitewhirl's three long curved streamers are genuine tail feathers,
+    // not frozen spikes on its torso. Retain the exact source loft and pin
+    // the first rings to BODY; only the distal fan follows the local hinge.
+    let tail_streamers = if name == "whitewhirl" {
+        model.parts.iter().filter(|p| p.name.contains("/attached tail feather streamer-"))
+            .map(|p| p.vertices.clone()).collect::<Vec<_>>()
+    } else { Vec::new() };
     for (vertex, (&point, owner)) in neutral.positions.iter().zip(model.owners).enumerate() {
         let p = Vec3::from_array(point);
         let (bearing, blend) = if let Some((range,arm,sides,lo,hi))=cascade_arm_parts.iter().find(|(r,_,_,_,_)|r.contains(&vertex)) {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
+        } else if let Some(range) = tail_streamers.iter().find(|r| r.contains(&vertex)) {
+            let i = vertex - range.start;
+            let rows = 1 + (range.len() - 2) / 24;
+            let t = if i == 0 { 0. } else if i == range.len() - 1 { 1. }
+                else { (1 + (i - 1) / 24) as f32 / rows as f32 };
+            let tail = smooth((t - 0.07) / 0.58);
+            ([BODY, BRUSH, 0, 0], [1. - tail, tail, 0., 0.])
         } else if let Some((range,lo,hi))=&knit
             && range.contains(&vertex) {
             let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
