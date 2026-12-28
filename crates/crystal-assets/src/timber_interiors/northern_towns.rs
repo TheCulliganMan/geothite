@@ -192,3 +192,35 @@ impl DistrictRoom {
         Ok(Some(Interior { sheet: None, cells }))
     }
 }
+
+#[cfg(test)]
+mod medical_art_tests {
+    use super::*;
+
+    #[test]
+    fn medical_native_rooms_have_distinct_drawings_on_existing_solid_cells() {
+        let art = super::super::drawings().unwrap();
+        let mut named = std::collections::BTreeSet::new();
+        for room in MED_ROOMS.iter() {
+            let width = usize::from(room.width());
+            let blocks = room.blocks().unwrap();
+            let projection = room.project(art, "house", width, &blocks).unwrap().unwrap();
+            assert_eq!(projection.cells.len(), blocks.len() * 4);
+            for raw in room.rows.iter().flat_map(|r| r.split_ascii_whitespace()) {
+                if raw.starts_with("Med") {
+                    let tile = art.tiles.get(raw).unwrap();
+                    for y in 0..2 {
+                        for x in 0..2 {
+                            tile.glyph(x, y).unwrap();
+                        }
+                    }
+                    assert!(named.insert(raw), "unexpected reused device art {raw}");
+                }
+            }
+        }
+        assert_eq!(named.len(), 128);
+        assert!(named.contains("MedFabPickPlaceA"));
+        assert!(named.contains("MedFabSealedChamberA"));
+        assert!(named.contains("MedPulseExplodedCaseA"));
+    }
+}
