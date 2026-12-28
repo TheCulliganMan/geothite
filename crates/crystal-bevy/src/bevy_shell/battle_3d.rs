@@ -2345,6 +2345,64 @@ fn battle_glyph_scale(source_pixels: f32, pixels_per_unit: f32, display_dpi: f32
     snapped.min(source_pixels) / (4.0 * pixels_per_unit)
 }
 
+/// Four actual gauge rectangles and the untouched command board. On wide
+/// screens the two allies occupy the unused space left and right of the
+/// menu, instead of taking a whole additional horizontal band from battle.
+#[derive(Clone, Copy)]
+struct DoubleHudGeometry {
+    flank: bool,
+    gauge_size: Vec2,
+    gap: f32,
+    top_y: f32,
+    ally_y: f32,
+    ally_x: f32,
+    top_safe: f32,
+    bottom_safe: f32,
+}
+fn double_hud_geometry(
+    view: Vec2, pixel: f32, command_width: f32, command_height: f32, inset: f32,
+) -> DoubleHudGeometry {
+    let size=Vec2::new(78.,22.)*pixel;
+    let gap=pixel*2.;
+    // Preserve the original font size and actual menu width. A flank may
+    // never overlap the controller's message or commands at small sizes.
+    let flank=command_width + 2.*size.x + 4.*gap <= view.x
+        && command_height >= size.y + gap;
+    let top_y=view.y*0.5-gap-size.y*0.5;
+    let ally_y=if flank{
+        -view.y*0.5+inset+size.y*0.5+gap
+    }else{
+        -view.y*0.5+inset+command_height+gap+size.y*0.5
+    };
+    let ally_x=if flank{ command_width*0.5+gap+size.x*0.5 }else{(size.x+gap)*0.5};
+    let bottom_safe=if flank {
+        1.-(inset+command_height+gap)/view.y
+    }else{
+        1.-(inset+command_height+size.y+2.*gap)/view.y
+    };
+    DoubleHudGeometry{
+        flank,gauge_size:size,gap,top_y,ally_y,ally_x,
+        top_safe:(size.y+2.*gap)/view.y,bottom_safe,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn native_double_hud_flanks_preserve_full_font_and_expand_actual_visible_stage(){
+    let wide=double_hud_geometry(Vec2::new(1024.,576.),3.,480.,144.,16.);
+    assert!(wide.flank);
+    assert_eq!(wide.gauge_size,Vec2::new(234.,66.));
+    assert!(wide.ally_x-wide.gauge_size.x*0.5>=240.+wide.gap);
+    assert!(wide.ally_x+wide.gauge_size.x*0.5<512.);
+    assert!(wide.bottom_safe-wide.top_safe>0.56);
+    let narrow=double_hud_geometry(Vec2::new(540.,570.),2.,320.,96.,12.);
+    assert!(!narrow.flank);
+    assert_eq!(narrow.gauge_size,Vec2::new(156.,44.));
+    assert!(narrow.ally_y-narrow.gauge_size.y*0.5>=-285.+12.+96.);
+    let same_font_wide=double_hud_geometry(Vec2::new(900.,570.),2.,320.,96.,12.);
+    assert!(same_font_wide.flank && narrow.bottom_safe<same_font_wide.bottom_safe);
+}
+
 // Size source glyphs in display pixels. A fixed world-unit cap becomes an
 // eight-pixel font when the native LCD camera uses less than one pixel/unit.
 fn immersive_battle_source_ui_scale(
@@ -2723,15 +2781,17 @@ Visibility::Hidden,),
         let pixel = (scale * TILE_SIZE / SOURCE_TILE_SIZE as f32)
             .min((view.x - BATTLE_UI_GAP) / 160.)
             .min(view.y / 196.);
-        let size = Vec2::new(78., 22.) * pixel;
-        let gap = pixel * 2.;
-        let top = view.y * 0.5 - gap - size.y * 0.5;
-        let bottom = -view.y * 0.5 + command_inset + command_height + gap + size.y * 0.5;
-        ui_bounds.reserve(
-            physical,
-            (size.y + 2. * gap) / view.y,
-            1. - (command_inset + command_height + size.y + 2. * gap) / view.y,
-        );
+        let command_pixels=if expanded_board {
+            (minnesota_battle::wide::MOVES_WIDTH as f32).max(160.)
+        }else{160.};
+        let command_width=command_pixels*command_scale*TILE_SIZE/SOURCE_TILE_SIZE as f32;
+        let geo=double_hud_geometry(view,pixel,command_width,command_height,command_inset);
+        if geo.flank {
+            ui_bounds.reserve_doubles_flanks(physical,geo.top_safe,geo.bottom_safe);
+        }else{
+            ui_bounds.reserve(physical,geo.top_safe,geo.bottom_safe);
+        }
+        let size=geo.gauge_size;
         for (gauge, mut sprite, mut transform, mut visibility) in &mut gauges {
             let slot = gauge.0;
             let ally = slot % 2 == 0;
@@ -2755,8 +2815,9 @@ Visibility::Hidden,),
             sprite.image = texture.clone();
             sprite.rect = Some(Rect::from_corners(origin, origin + Vec2::new(78., 22.)));
             sprite.custom_size = Some(size);
-            let x = (size.x + gap) * if slot < 2 { -0.5 } else { 0.5 };
-            transform.translation = Vec3::new(x, if ally { bottom } else { top }, 3.25);
+            let lane = if ally {geo.ally_x}else{(size.x+geo.gap)*0.5};
+            let x=lane*if slot<2{-1.}else{1.};
+            transform.translation=Vec3::new(x,if ally{geo.ally_y}else{geo.top_y},3.25);
         }
     }
     let mut bounds = [None::<Rect>; 2];
@@ -2779,7 +2840,7 @@ Visibility::Hidden,),
     // Reserve the measured HUD backing plus a small visible gap. Keep the
     // full command/narration window's height, so input and cosmetic erasure
     // cannot reframe the battle halfway through a turn.
-    if let Some(height) = bounds
+    if (double_frame.is_none() || board.is_none()) && let Some(height) = bounds
         .iter()
         .flatten()
         .map(|rect| rect.height())

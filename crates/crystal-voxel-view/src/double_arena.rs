@@ -34,6 +34,8 @@ struct FitKey {
     safe_y: Vec2,
     native: bool,
     trainers: [Option<std::sync::Arc<str>>; 2],
+    idle_bounds: Option<[(Vec3,Vec3);4]>,
+    model_ids: [Option<std::sync::Arc<str>>;4],
 }
 pub(super) struct FitCache {
     key: FitKey,
@@ -41,6 +43,8 @@ pub(super) struct FitCache {
     command_layout: BattleSceneLayout,
     formation: Formation,
 }
+pub(super) type IdleVolumes = ((Vec3,Vec3),Vec<(Vec3,Vec3)>);
+
 pub(super) fn cached_layout(
     cache: &mut Option<FitCache>,
     bodies: [BattleBody; 4],
@@ -49,6 +53,7 @@ pub(super) fn cached_layout(
     bounds: &BattleUiBounds,
     native: bool,
     command: bool,
+    idle: Option<[&IdleVolumes;4]>,
 ) -> (BattleSceneLayout, Formation) {
     let key = FitKey {
         bodies,
@@ -56,6 +61,8 @@ pub(super) fn cached_layout(
         safe_y: bounds.for_viewport(viewport),
         native,
         trainers: std::array::from_fn(|i| frame.trainers[i].as_ref().map(|t| t.source_id.clone())),
+        idle_bounds: idle.map(|volumes|volumes.map(|v|v.0)),
+        model_ids: std::array::from_fn(|i|frame.actor(i).map(|b|std::sync::Arc::from(b.model_id()))),
     };
     if let Some(saved) = cache.as_ref().filter(|saved| saved.key == key) {
         return (
@@ -84,7 +91,13 @@ pub(super) fn cached_layout(
     };
     let command_layout = checked_action
         .as_ref()
-        .and_then(|action| native_formation_lens(action, bodies, formation, viewport, false))
+        .and_then(|action| {
+            idle.and_then(|volumes|{
+                native_idle_points(bodies,formation,volumes).and_then(|points|{
+                    formation_lens_from_points(action,bodies,formation,viewport,&points,true)
+                })
+            }).or_else(||native_formation_lens(action,bodies,formation,viewport,false))
+        })
         .or_else(|| checked_action.clone())
         .unwrap_or_else(|| wide.clone());
     let action_layout = checked_action.unwrap_or(wide);
@@ -230,6 +243,46 @@ fn native_motion_points(
     Some(points)
 }
 
+/// During a command there is no clip, recoil, source-card offset or scale.
+/// Fit the exact authored rig's cached idle/hover boxes, as singles do,
+/// rather than reserving every move's spatial envelope. The full motion
+/// camera remains separately checked at the identical four stations.
+fn native_idle_points(
+    bodies:[BattleBody;4],formation:Formation,idle:[&IdleVolumes;4],
+)->Option<Vec<Vec3>>{
+    let mut points=Vec::new();
+    let epsilon=Vec3::splat(0.0001);
+    for i in 0..4 {
+        let body=bodies[i];
+        let ((lo,hi),boxes)=idle[i];
+        if !body.modeled || !body.regional || body.human
+            || !lo.is_finite() || !hi.is_finite()
+            || !lo.cmple(body.min+epsilon).all() || !hi.cmpge(body.max-epsilon).all()
+            || (hi-lo).min_element()<=0.{
+            return None;
+        }
+        let mut native=body;
+        // Also retain neutral geometry's entire authored reference box. It
+        // keeps a held pose readable even when the idle rig has many parts.
+        native.visual_bounds=None;
+        points.extend(native.corners(formation.poses[i]));
+        if boxes.is_empty(){
+            native.visual_bounds=Some((*lo,*hi));
+            points.extend(native.corners(formation.poses[i]));
+        }else{
+            for &(a,b) in boxes {
+                if !a.is_finite() || !b.is_finite() || !a.cmple(b).all()
+                    || !a.cmpge(*lo-epsilon).all() || !b.cmple(*hi+epsilon).all(){
+                    return None;
+                }
+                native.visual_bounds=Some((a,b));
+                points.extend(native.corners(formation.poses[i]));
+            }
+        }
+    }
+    Some(points)
+}
+
 fn neutral_rects(
     layout: &BattleSceneLayout,
     bodies: [BattleBody; 4],
@@ -257,18 +310,30 @@ fn native_formation_lens(
     action: bool,
 ) -> Option<BattleSceneLayout> {
     let points = native_motion_points(bodies, formation, action)?;
+    formation_lens_from_points(wide,bodies,formation,viewport,&points,false)
+}
+
+fn formation_lens_from_points(
+    wide:&BattleSceneLayout,bodies:[BattleBody;4],formation:Formation,viewport:Vec2,
+    points:&[Vec3],idle:bool,
+)->Option<BattleSceneLayout>{
     let baseline = neutral_rects(wide, bodies, formation, viewport);
     let height = |r: (Vec2, Vec2)| (r.1 - r.0).y;
     let before = baseline.map(height);
     let mut best = None::<(f32, BattleSceneLayout)>;
     // Moderate eye-level perspective, rather than a top-down board.
     // Small side bias exposes backs/fronts while keeping four lanes distinct.
-    for yaw in [-22.0_f32, -14., -7., 0., 7., 14., 22.] {
-        for pitch in [16.0_f32, 21., 26., 31., 36.] {
+    // A broader perspective search during ordinary idle only can favor
+    // the genuinely smaller lane (without resizing it); action shots retain
+    // their proven camera sweep and all source-motion coverage.
+    let yaws:&[f32]=if idle{&[-42.,-34.,-26.,-18.,-10.,0.,10.,18.,26.,34.,42.]}else{&[-22.,-14.,-7.,0.,7.,14.,22.]};
+    let pitches:&[f32]=if idle{&[12.,16.,20.,24.,28.,32.,36.,40.]}else{&[16.,21.,26.,31.,36.]};
+    for &yaw in yaws {
+        for &pitch in pitches {
             let mut candidate = wide.clone();
             candidate.camera.rotation = Quat::from_rotation_y(yaw.to_radians())
                 * Quat::from_rotation_x(-pitch.to_radians());
-            if !candidate.fit_native_formation(&points) {
+            if !candidate.fit_native_formation(points) {
                 continue;
             }
             let rects = neutral_rects(&candidate, bodies, formation, viewport);
@@ -289,6 +354,15 @@ fn native_formation_lens(
             });
             if overlap {
                 continue;
+            }
+            if idle {
+                let centers=rects.map(|(lo,hi)|(lo+hi)*0.5);
+                // Keep the same physical left/right lanes, forward enemy
+                // line, and opposing contact order as the HUD and inputs.
+                if centers[0].x>=centers[2].x || centers[1].x>=centers[3].x
+                    || centers[1].y>=centers[0].y || centers[3].y>=centers[2].y {
+                    continue;
+                }
             }
             let smallest = sizes.into_iter().fold(f32::INFINITY, f32::min);
             let old_small = before.into_iter().fold(f32::INFINITY, f32::min);
@@ -544,6 +618,77 @@ impl Effects {
 mod native_camera_tests {
     use super::*;
     #[test]
+    fn witnessed_d4_cave_doubles_expand_real_idle_height_without_scaling_species() {
+        // Same actual frame and four earned starters/opponents as the d4
+        // 1024x576 paired native capture, not model-shaped mock boxes.
+        let data=[
+            ("KINDLIT","kindlit",0.3302),
+            ("HUSHISS","hushiss",0.5588),
+            ("NIBBIN","nibbin",0.2032),
+            ("TESSLARV","tesslarv",0.1778),
+        ];
+        let rigs=data.map(|(_,token,_)|crate::regional_species::tests::fixture(token));
+        let bodies=std::array::from_fn(|i|{
+            let (id,_,meters)=data[i];
+            let rig=&rigs[i];
+            let (min,max)=rig.neutral_bounds;
+            let factor=crate::battle_layout::model_scale(id,Some(meters),min,max).unwrap();
+            let mut body=BattleBody::modeled(id,min,max,factor);
+            body.visual_bounds=Some(crate::species_rig::motion::battle_bounds(rig));
+            body.with_source_card_envelope(1.)
+        });
+        let volumes=rigs.each_ref().map(crate::species_rig::motion::battle_idle_view_boxes);
+        let idle=volumes.each_ref();
+        let mut frame=VisualBattleFrame::default();
+        frame.trainers[1]=Some(crystal_render_api::VisualBattleTrainer{
+            source_id:"schoolboy".into(),visible:false,release_progress:None,
+        });
+        let viewport=Vec2::new(1024.,576.);
+        // Native d4 old HUD: top row physically ~12%; forced legacy margin
+        // 23%; upper edge of ally gauges around y=346 with a visible gap.
+        let mut old_ui=BattleUiBounds::default();
+        old_ui.reserve(viewport,0.136,0.585);
+        let mut old_cache=None;
+        let (old,old_formation)=cached_layout(&mut old_cache,bodies,&frame,viewport,&old_ui,true,true,None);
+        // The exact wide command/gauge geometry's reserved top and bottom.
+        let mut ui=BattleUiBounds::default();
+        ui.reserve_doubles_flanks(viewport,78./576.,1.-166./576.);
+        let safe=ui.for_viewport(viewport);
+        assert!(safe.x<0.15 && safe.y>0.70 && safe.y-safe.x>0.56);
+        let mut cache=None;
+        let (close,formation)=cached_layout(&mut cache,bodies,&frame,viewport,&ui,true,true,Some(idle));
+        let (action,again)=cached_layout(&mut cache,bodies,&frame,viewport,&ui,true,false,Some(idle));
+        assert_eq!(old_formation.origins,formation.origins);
+        assert_eq!(old_formation.poses,formation.poses);
+        assert_eq!(formation.poses,again.poses);
+        assert_eq!(formation.origins,again.origins);
+        let old_rects=neutral_rects(&old,bodies,old_formation,viewport);
+        let rects=neutral_rects(&close,bodies,formation,viewport);
+        let min_height=|r:[(Vec2,Vec2);4]|r.into_iter().map(|(lo,hi)|(hi.y-lo.y)*viewport.y)
+            .fold(f32::INFINITY,f32::min);
+        assert!(min_height(rects)>=min_height(old_rects)*1.25,
+            "smallest native idle body-pixel height {} vs old {}",min_height(rects),min_height(old_rects));
+        assert!(min_height(rects)>=24.,
+            "d4 smallest native model still only {} px",min_height(rects));
+        for p in native_idle_points(bodies,formation,idle).unwrap(){
+            let uv=close.project_point(p,viewport);
+            assert!(uv.x>=0.0899 && uv.x<=0.9101 && uv.y>=safe.x && uv.y<=safe.y);
+        }
+        for p in native_motion_points(bodies,formation,true).unwrap(){
+            let uv=action.project_point(p,viewport);
+            assert!(uv.x>=0.0899 && uv.x<=0.9101 && uv.y>=safe.x && uv.y<=safe.y);
+        }
+        for (i,pose) in formation.poses.iter().enumerate(){
+            assert_eq!(pose.scale,bodies[i].scale);
+        }
+        let centers=rects.map(|(lo,hi)|(lo+hi)*0.5);
+        assert!(centers[0].x<centers[2].x && centers[1].x<centers[3].x);
+        assert!(centers[1].y<centers[0].y && centers[3].y<centers[2].y);
+        let (same,_)=cached_layout(&mut cache,bodies,&frame,viewport,&ui,true,true,Some(idle));
+        assert_eq!(same,close);
+    }
+
+    #[test]
     fn witnessed_cave_doubles_keep_four_station_feet_and_full_native_motion_in_readable_hud() {
         // Exact d684 capture pair and original Pokédex feet/inches. The
         // dedicated source sculpts use the same test rig and motion builder
@@ -572,8 +717,8 @@ mod native_camera_tests {
         let ui = BattleUiBounds::default();
         let (wide, old) = layout(bodies, &frame, viewport, &ui);
         let mut cache = None;
-        let (action, new) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, false);
-        let (close, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true);
+        let (action, new) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, false,None);
+        let (close, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true,None);
         assert_eq!(old.origins, new.origins);
         assert_eq!(old.hits, new.hits);
         assert_eq!(old.poses, new.poses);
@@ -617,10 +762,10 @@ mod native_camera_tests {
         let mut unknown = bodies;
         unknown[1].native_motion_bounds = None;
         assert!(native_formation_lens(&wide, unknown, new, viewport, true).is_none());
-        let (first, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true);
-        let (again, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true);
+        let (first, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true,None);
+        let (again, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, true, true,None);
         assert_eq!(first, again);
-        let (source, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, false, false);
+        let (source, _) = cached_layout(&mut cache, bodies, &frame, viewport, &ui, false, false,None);
         assert_eq!(source, wide);
     }
 }

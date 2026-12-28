@@ -1043,7 +1043,27 @@ fn sync_battle_layout(
         // the same stations and cannot change mid-action.
         let command=frame.doubles.as_ref().is_some_and(|d|d.objects.is_empty()
             && d.poses.iter().all(|pose|pose.cue.is_none() && pose.offset==Vec2::ZERO && pose.scale==1.));
-        let (arena, formation) = double_arena::cached_layout(&mut scene.double_fit,bodies,&frame,viewport,&ui_bounds,native,command);
+        let scene=&mut *scene;
+        if native {
+            for slot in 0..4 {
+                if let Some(battler)=frame.actor(slot) {
+                    let id=battler.model_id();
+                    if !scene.native_idle_bounds.contains_key(id)
+                        && let Some(rig)=crate::species_rig::for_species(id) {
+                        scene.native_idle_bounds.insert(std::sync::Arc::from(id),
+                            crate::species_rig::motion::battle_idle_view_boxes(rig));
+                    }
+                }
+            }
+        }
+        let volumes=std::array::from_fn(|slot|frame.actor(slot)
+            .and_then(|b|scene.native_idle_bounds.get(b.model_id())));
+        let idle=match volumes{
+            [Some(a),Some(b),Some(c),Some(d)] if native=>Some([a,b,c,d]),
+            _=>None,
+        };
+        let (arena, formation) = double_arena::cached_layout(
+            &mut scene.double_fit,bodies,&frame,viewport,&ui_bounds,native,command,idle);
         scene.formation = Some(formation);
         layout.set_if_neq(arena);
         return;

@@ -882,6 +882,30 @@ impl BattleUiBounds {
             self.safe_y = next;
         }
     }
+    /// A native doubles command board can put both ally gauges beside the
+    /// actual menu on a sufficiently wide viewport. Its entire measured
+    /// unobstructed strip is then safe, rather than inheriting singles'
+    /// historical 23% upper margin. Repeated frames never shrink a previous
+    /// reservation or change the lens midway through a source clip.
+    pub fn reserve_doubles_flanks(&mut self, viewport: Vec2, top: f32, bottom: f32) {
+        if !viewport.is_finite() || viewport.min_element() <= 0.0
+            || !top.is_finite() || !bottom.is_finite()
+            || top < 0.0 || bottom > 1.0 || bottom - top < 0.04 {
+            return;
+        }
+        // Preserve breathing room above the physical stage even on large
+        // desktop windows, but do not reserve empty space below the top HUD.
+        let next = Vec2::new(top.max(0.105), bottom.min(0.86));
+        if next.y - next.x < 0.04 {return;}
+        if self.viewport == viewport {
+            let stable = Vec2::new(self.safe_y.x.max(next.x), self.safe_y.y.min(next.y));
+            self.safe_y = if stable.y-stable.x>=0.04 {stable}else{next};
+        } else {
+            self.viewport=viewport;
+            self.safe_y=next;
+        }
+    }
+
     pub(crate) fn for_viewport(&self, viewport: Vec2) -> Vec2 {
         if self.viewport == viewport {
             self.safe_y
