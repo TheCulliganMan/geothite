@@ -15,7 +15,16 @@ pub(super) fn agate(m: &mut Model, name: &str) {
     let long = name == "bandrake";
     let z = if long { 33 } else { 0 };
     let (lid, _) = m.eye_joints(HEAD, 51, 6);
-    m.pair(lid, WHITE, [12, 51, z + 26], [8, 8, 4]);
+    if long {
+        m.pair(lid, WHITE, [12, 51, z + 26], [8, 8, 4]);
+    } else {
+        // The two pale enamel eye windows follow the stone curvature,
+        // rather than sitting like paired protruding white beads. Keep
+        // the actual pupil/iris rig center and its native blink motion.
+        for side in [-1, 1] {
+            m.tilt(lid, WHITE, [side * 11, 51, 26], [7, 8, 3], [0, side * 16, 0]);
+        }
+    }
     m.eyes(HEAD, [0, 51, z + 29], 11, 5);
     let jaw = m.jaw([0, 43, z + 20]);
     let ink = m.pigment(INK);
