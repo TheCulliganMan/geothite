@@ -18,6 +18,8 @@ mod south_plazas;
 mod st_cloud;
 mod stairs;
 mod world_art_north;
+pub(super) fn regional_stair_palette(map:&str,snow:bool,time:&str)->Option<[[u8;3];4]>{world_art_north::stair_palette(map,snow,time)}
+pub(super) fn regional_stair_landing_pixel(map:&str,snow:bool,time:&str,top:bool,old:[u8;3],x:i32,y:i32)->Option<[u8;3]>{world_art_north::landing_pixel(map,snow,time,top,old,x,y)}
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;

@@ -47,6 +47,7 @@ mod regional_grass;
 mod regional_gravel;
 mod bridge_approaches;
 mod r18_buoy;
+mod stair_landings;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.

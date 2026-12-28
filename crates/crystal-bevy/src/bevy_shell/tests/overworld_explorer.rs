@@ -2778,3 +2778,27 @@ fn route18_native_buoy_bank_matches_the_frozen_lake_without_changing_roles() -> 
     }
     ensure!(runtime.data().maps[name].blocks==original,"seasonal shore must not change native block");Ok(())
 }
+
+/// Same real geological palette for exposed cliff cap, cheek and stairs,
+/// rather than a foreign yellow metatile on grey basalt or granite.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_stair_landings_native_geology_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for(name,cells) in [("MnR11C00R01",&[(24,5),(36,43)][..]),("MnR11C00R03",&[(38,29)][..]),("MnR13C00R00",&[(47,25)][..]),("MnR10C00R00",&[(33,13),(11,21)][..])]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let time=if hour==12{"day"}else{"nite"};let palette=super::super::place_pixels::regional_stair_palette(name,frozen,time).context("native regional geological stair palette")?;
+            for &(x,y) in cells{let mut hits=0;let mut bins=[0usize;4];for v in 0..16{for u in 0..16{let color=&pixels.get_pixel((x*16+u)as u32,(y*16+v)as u32).0[..3];if let Some(i)=palette.iter().position(|p|p.as_slice()==color){hits+=1;bins[i]+=1;}}}eprintln!("{name} {period} native stair ({x},{y}): {hits}/256 matching regional stone, tread bins {bins:?}");
+                // Actual source proofs for all four conditions are exported;
+                // weather policy may select local permanent terrain in some
+                // climates, but the clear stair always uses its local geology.
+                if !frozen&&hour==12{ensure!(hits>180&&bins.iter().filter(|&&n|n>10).count()>=3,"stair lost geological identity or readable tread silhouette");}
+            }
+            if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_STAIR_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}

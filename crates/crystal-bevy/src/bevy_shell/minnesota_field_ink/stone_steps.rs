@@ -79,6 +79,7 @@ pub(super) struct Flights {
     // One entry per metatile, one direction per walk square.
     blocks: Vec<[Option<Ascent>; 4]>,
     colors: Palette,
+    landings: Option<super::stair_landings::Art>,
 }
 
 impl Flights {
@@ -117,13 +118,24 @@ impl Flights {
             return None;
         }
         let stone = if snow {
-            [[240, 249, 252], [174, 204, 221], [95, 119, 151], [44, 55, 80]]
+            [
+                [240, 249, 252],
+                [174, 204, 221],
+                [95, 119, 151],
+                [44, 55, 80],
+            ]
         } else {
-            [[255, 241, 197], [221, 186, 142], [151, 105, 78], [78, 55, 59]]
+            [
+                [255, 241, 197],
+                [221, 186, 142],
+                [151, 105, 78],
+                [78, 55, 59],
+            ]
         };
         Some(Self {
             blocks,
             colors: light.illuminate(stone),
+            landings: super::stair_landings::Art::new(source, layout, snow),
         })
     }
 
@@ -133,6 +145,13 @@ impl Flights {
         block: u16,
         tile: &mut BattleTransitionTile,
     ) -> bool {
+        let site = self.landings.as_ref().and_then(|a| a.part([x, y], block));
+        if let Some(part) = site
+            && let Some(art) = &self.landings
+            && art.draw(part, [x, y], tile)
+        {
+            return true;
+        }
         let Some(squares) = self.blocks.get(usize::from(block)) else {
             return false;
         };
@@ -141,7 +160,14 @@ impl Flights {
         let Some(ascent) = squares[row / 2 * 2 + col / 2] else {
             return false;
         };
-        tile.palette = self.colors;
+        tile.palette = if matches!(site, Some(super::stair_landings::Part::Steps)) {
+            self.landings
+                .as_ref()
+                .and_then(|a| a.palette())
+                .unwrap_or(self.colors)
+        } else {
+            self.colors
+        };
         for (i, ink) in tile.indices.iter_mut().enumerate() {
             let u = col % 2 * 8 + i % 8;
             let v = row % 2 * 8 + i / 8;

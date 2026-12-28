@@ -3,6 +3,8 @@
 //! World coordinates are section-stable, so the border does not flicker when
 //! the camera enters a neighboring map or an atlas requests a partial render.
 mod stone;
+pub(super) fn stair_palette(map:&str,snow:bool,time:&str)->Option<[[u8;3];4]>{Some(stone::stair_palette(stone::material(map)?,snow,time))}
+pub(super) fn landing_pixel(map:&str,snow:bool,time:&str,top:bool,old:[u8;3],x:i32,y:i32)->Option<[u8;3]>{let (ox,oy)=section_offset(map);Some(stone::landing_pixel(stone::material(map)?,snow,time,top,old,ox+x,oy+y))}
 use super::{
     BattleTransitionTile, COLUMNS, ROWS, ResolvedRenderSource, cave_pixels,
     resolved_render_source_at, source_block_at, tileset_collision_tokens,
