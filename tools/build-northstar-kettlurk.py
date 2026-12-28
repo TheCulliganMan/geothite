@@ -17,7 +17,7 @@ def live_mix(label,w):
  # Studio uses the same vertex pigment binding as the native Rust view.
  # The editable native four-ink weights remain separate and unmodified.
  if label in ('narrow angular spectral eye socket','tiny pointed spectral gaze','sharp angled brow blade','swept horn','forked crown crest'):return w
- transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.43,.36),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.48,.48)}
+ transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.43,.36),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.10,.30),'interwoven current':(.24,.38),'slanted neck and shoulder surge':(.12,.36)}
  a,b=transfers.get(label,(.15,.42) if label.startswith('jagged base spray blade') else (.38,.38))
  x,y,z,k=w
  return(x*(1-a),y+x*a+z*b,z*(1-b),k)
@@ -166,12 +166,28 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label=="lower current leg" or label.startswith('jagged base spray blade'):pos.y=max(.25,pos.y)
   tipfoam=foam or (t>.68 and label in ("curved web finger","webbed palm","swept horn","forked crown crest"))
   if label=='raised blade of spiral foam':
+   y=pos.y-.28;pos.y=.28+.5*(y+math.sqrt(y*y+.14))
    # White surf runs along the crest lip, receding into the deep blue
    # at the folded root; its exposed edge is bright from either side.
-   crest=clamp((.82-abs(section(a)[0]))*1.9);white=.22+.76*crest
+   edge=section(a)[0]
+   crest=clamp((.82-abs(edge))*1.9)
+   scallop=.52+.48*math.sin(9*PI*t+2.1*edge)
+   white=.28+.69*clamp(crest+.34*scallop*max(0,edge))
    return tuple(pos),pigment(white,.95*(1-white),.02*(1-white))
   paint_u,paint_f=section(a)
-  return tuple(spread(pos,t)),colors(t,paint_u,paint_f,phase,tipfoam)
+  col=colors(t,paint_u,paint_f,phase,tipfoam)
+  if label=='interwoven current':
+   # Advancing fingers of whitewater along actual curling geometry.
+   crest_gate=clamp((.41-t)/.28)
+   wash_gate=clamp((t-.70)/.22)
+   finger_wave=math.sin(22*t+phase+2.8*paint_u)
+   fork_wave=math.sin(43*t+phase*2-4.0*paint_u)
+   foam_edge=clamp((.17+.19*crest_gate+.12*wash_gate-abs(paint_u-.26-.13*finger_wave))*6)
+   breakup=clamp((.20+finger_wave+.25*fork_wave)*1.3)
+   surf=max(col[0],(.88*crest_gate+.81*wash_gate)*foam_edge*(.47+.53*breakup))
+   remain=(1-surf)/max(.001,1-col[0])
+   col=pigment(surf,col[1]*remain,col[2]*remain)
+  return tuple(spread(pos,t)),col
  part(name,label,joint,rows,sides,sample)
  def surface_normal(t,a):
   # At a curled ribbon the radial direction is not its real normal.
@@ -192,9 +208,10 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     # Conform both sides of this closed whitewater skin to the exact round
     # current. It is a soft surface layer, not a tangent board standing off
     # the wave, so the white edge has no false black shadow gap.
-    angle=theta+.48*q*math.cos(a)
+    lobes=.78+.22*math.sin(7*PI*t+phase)+.12*math.sin(13*PI*t+phase*.7)
+    angle=theta+(.48*q*lobes)*math.cos(a)+.045*q*math.sin(8*PI*t)
     P,normal=surface_normal(u,angle)
-    pos=P+normal*(.19+.085*q*math.sin(a))
+    pos=P+normal*(.20+(.42+.65*max(0,math.sin(5*PI*t+phase)))*q*math.sin(a))
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'surface foam eddy ribbon',joint,18,10,foamtrace)
@@ -222,10 +239,10 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 # shoulder and lower apron; never two independent horizontal ribbon loops.
 blade('interwoven current','body',[(-25,80,12),(-13,91,1),(6,98,-15),(28,94,-26),(43,79,-24),(49,59,-16),(46,39,-2),(35,20,14),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
 blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-29,57,22),(-28,44,24),(-24,31,22),(-17,21,19),(-8,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-24,86,9),(-12,97,1),(7,102,-15),(27,99,-25),(44,87,-25),(52,71,-17),(54,60,-6)],lambda t:10.8+3.4*wave(t)+3.0*math.sin(4*PI*t)**2,lambda t:2.0+1.3*wave(t),32,20,.1,True,True,True)
-blade('raised blade of spiral foam','body',[(-26,22,18),(-15,13,22),(0,8,25),(17,8,21),(30,11,14)],lambda t:6.4+4.0*wave(t),lambda t:2.1+1.0*wave(t),30,18,1.9,True,True,True)
+blade('raised blade of spiral foam','body',[(-32,83,12),(-23,91,8),(-10,99,0),(7,103,-15),(27,99,-25),(44,87,-25),(52,71,-17),(54,60,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
+blade('raised blade of spiral foam','body',[(-31,19,20),(-15,12,25),(0,7,28),(17,8,24),(33,11,15)],lambda t:7.8+5.3*wave(t)+2.4*math.sin(5*PI*t)**2,lambda t:2.3+1.6*wave(t),30,18,1.9,True,True,True)
 # Short water face support buried within the crest instead of a visible neck.
-blade('slanted neck and shoulder surge','body',[(-30,74,1),(-24,82,1),(-18,88,1),(-12,93,4),(-13,94,8)],lambda t:10.3+3.8*wave(t),lambda t:4.7+2.4*wave(t),24,20,-.7,True,False,True)
+blade('slanted neck and shoulder surge','body',[(-32,74,7),(-28,81,9),(-21,88,10),(-14,93,8),(-13,94,8)],lambda t:9.1+5.5*wave(t),lambda t:3.7+2.6*wave(t),24,20,-.7,True,False,True)
 # Thin angular profile mask angled toward the same leftward profile as
 # the sprite. No inflated humanoid forehead or face sockets.
 
@@ -240,11 +257,20 @@ def mask(t,a):
  # Actual broad crest sheet bends around both flanks. The underside
  # remains concave and dark, white water spills across the upper lip.
  y-=w*.24*u*u; z+=w*.13*u*u
+ # Crest fingers at the rear blend into the body; fixed eye landmarks
+ # remain untouched on the forward profile.
+ rear=clamp((.58-t)/.36)
+ ridge=max(0,v)*rear*(.45+.55*math.sin(5*PI*t+2.8*u)**2)
+ y+=3.6*ridge
+ z-=1.8*ridge*max(0,v)
  curl=max(0,1-abs((t*4.5+.15)%1-.61)/.23);w*=1+.08*curl*max(0,-u)
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
  dark=clamp((-.07-v)*2.7)
- white=max(.66*foam,.35*clamp((t-.79)*4.3));eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
+ white=max(.87*foam,.32*clamp((t-.79)*4.3))
+ foam_finger=rear*clamp((v+.18)*2.0)*(.75+.25*math.sin(7*PI*t+3*u))
+ white=max(white,.94*foam_finger,.58*clamp((.37-t)/.25)*clamp((abs(u)-.35)*2.7))
+ eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
  return pos,pigment(white,.96*(1-white)*(1-dark),.96*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
 # Actual lateral eye slots are cut into the side of the narrow face,

@@ -31,7 +31,9 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
         "curved web finger" => (0.23, 0.50),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
-        "angular water mask" => (0.48, 0.48),
+        "angular water mask" => (0.10, 0.30),
+        "interwoven current" => (0.24, 0.38),
+        "slanted neck and shoulder surge" => (0.12, 0.36),
         _ => (0.38, 0.38),
     };
     let w = white * white_transfer;
