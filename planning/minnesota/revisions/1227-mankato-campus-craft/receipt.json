@@ -1,0 +1,310 @@
+[
+  {
+    "at": [
+      4,
+      6
+    ],
+    "source": "caserockA",
+    "palette": "hallBrickyard",
+    "block": 66,
+    "finish": "mankato_craft_strata_0",
+    "group": "strata"
+  },
+  {
+    "at": [
+      5,
+      6
+    ],
+    "source": "caserockB",
+    "palette": "hallBrickyard",
+    "block": 66,
+    "finish": "mankato_craft_strata_1",
+    "group": "strata"
+  },
+  {
+    "at": [
+      4,
+      7
+    ],
+    "source": "caserockC",
+    "palette": "hallBrickyard",
+    "block": 66,
+    "finish": "mankato_craft_strata_2",
+    "group": "strata"
+  },
+  {
+    "at": [
+      5,
+      7
+    ],
+    "source": "caserockD",
+    "palette": "hallBrickyard",
+    "block": 66,
+    "finish": "mankato_craft_strata_3",
+    "group": "strata"
+  },
+  {
+    "at": [
+      10,
+      6
+    ],
+    "source": "fossilTray",
+    "palette": "hallBrickyard",
+    "block": 84,
+    "finish": "mankato_craft_fossil_0",
+    "group": "fossil"
+  },
+  {
+    "at": [
+      11,
+      6
+    ],
+    "source": "displayrock",
+    "palette": "hallBrickyard",
+    "block": 84,
+    "finish": "mankato_craft_fossil_1",
+    "group": "fossil"
+  },
+  {
+    "at": [
+      10,
+      7
+    ],
+    "source": "fieldJournals",
+    "palette": "hallBrickyard",
+    "block": 84,
+    "finish": "mankato_craft_fossil_2",
+    "group": "fossil"
+  },
+  {
+    "at": [
+      11,
+      7
+    ],
+    "source": "ledger",
+    "palette": "hallBrickyard",
+    "block": 84,
+    "finish": "mankato_craft_fossil_3",
+    "group": "fossil"
+  },
+  {
+    "at": [
+      16,
+      2
+    ],
+    "source": "dlChartA",
+    "palette": "duluthPort",
+    "block": 10,
+    "finish": "mankato_craft_riverChart_0",
+    "group": "riverChart"
+  },
+  {
+    "at": [
+      17,
+      2
+    ],
+    "source": "dlChartB",
+    "palette": "duluthPort",
+    "block": 10,
+    "finish": "mankato_craft_riverChart_1",
+    "group": "riverChart"
+  },
+  {
+    "at": [
+      16,
+      3
+    ],
+    "source": "dlChartC",
+    "palette": "duluthPort",
+    "block": 10,
+    "finish": "mankato_craft_riverChart_2",
+    "group": "riverChart"
+  },
+  {
+    "at": [
+      17,
+      3
+    ],
+    "source": "dlChartD",
+    "palette": "duluthPort",
+    "block": 10,
+    "finish": "mankato_craft_riverChart_3",
+    "group": "riverChart"
+  },
+  {
+    "at": [
+      18,
+      2
+    ],
+    "source": "deskVolumes",
+    "palette": "capitolWalnut",
+    "block": 10,
+    "finish": "mankato_craft_sampleFiles_0",
+    "group": "sampleFiles"
+  },
+  {
+    "at": [
+      19,
+      2
+    ],
+    "source": "deskBoxes",
+    "palette": "capitolWalnut",
+    "block": 10,
+    "finish": "mankato_craft_sampleFiles_1",
+    "group": "sampleFiles"
+  },
+  {
+    "at": [
+      18,
+      3
+    ],
+    "source": "deskVolumes",
+    "palette": "capitolWalnut",
+    "block": 10,
+    "finish": "mankato_craft_sampleFiles_2",
+    "group": "sampleFiles"
+  },
+  {
+    "at": [
+      19,
+      3
+    ],
+    "source": "deskBoxes",
+    "palette": "capitolWalnut",
+    "block": 10,
+    "finish": "mankato_craft_sampleFiles_3",
+    "group": "sampleFiles"
+  },
+  {
+    "at": [
+      16,
+      6
+    ],
+    "source": "qi_seat_0_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_bench_0",
+    "group": "bench"
+  },
+  {
+    "at": [
+      17,
+      6
+    ],
+    "source": "qi_seat_1_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_bench_1",
+    "group": "bench"
+  },
+  {
+    "at": [
+      16,
+      7
+    ],
+    "source": "qi_seat_0_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_bench_2",
+    "group": "bench"
+  },
+  {
+    "at": [
+      17,
+      7
+    ],
+    "source": "qi_seat_1_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_bench_3",
+    "group": "bench"
+  },
+  {
+    "at": [
+      18,
+      6
+    ],
+    "source": "qi_class_0_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_0",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      19,
+      6
+    ],
+    "source": "qi_class_1_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_1",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      20,
+      6
+    ],
+    "source": "qi_class_2_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_2",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      21,
+      6
+    ],
+    "source": "qi_class_3_0",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_3",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      18,
+      7
+    ],
+    "source": "qi_class_0_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_4",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      19,
+      7
+    ],
+    "source": "qi_class_1_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_5",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      20,
+      7
+    ],
+    "source": "qi_class_2_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_6",
+    "group": "classLab"
+  },
+  {
+    "at": [
+      21,
+      7
+    ],
+    "source": "qi_class_3_1",
+    "palette": "qiSchool",
+    "block": 10,
+    "finish": "mankato_craft_classLab_7",
+    "group": "classLab"
+  }
+]

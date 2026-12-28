@@ -18,6 +18,7 @@ pub(crate) mod brainerd;
 mod campus_library;
 pub(crate) mod duluth;
 pub(crate) mod manor;
+mod mankato_campus_craft;
 pub(crate) mod ore_ship;
 mod homes;
 mod household_variety;
@@ -274,6 +275,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-landmarks/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-interior-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-campus-library/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-mankato-campus-craft/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-field-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),

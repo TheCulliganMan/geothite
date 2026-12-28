@@ -60,5 +60,7 @@ pub(super) fn project(
             cells[i] = prior.cells[y * old_width + x];
         }
     }
-    Ok(Some(Interior { sheet: None, cells }))
+    let mut room = Interior { sheet: None, cells };
+    super::mankato_campus_craft::apply(art, map, bank, width, blocks, &mut room)?;
+    Ok(Some(room))
 }
