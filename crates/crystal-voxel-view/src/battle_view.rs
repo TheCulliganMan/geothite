@@ -5541,16 +5541,51 @@ pub(super) mod tests {
     }
 
     #[test]
+    #[ignore = "requires CRYSTAL_RENDER_TEST_PACK, the verified Northstar actor bank"]
     fn kettlurk_flow_updates_only_its_live_material_and_yields_to_native_palette() {
+        // A cold renderer-only fixture has no game client publishing the
+        // active regional species bank. Mount the exact verified source
+        // first, like the native battle client; never seed global slots
+        // with synthetic portrait art or rely on another test warming it.
+        let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK")
+            .expect("verified Northstar pack required for this native material receipt");
+        let pack = crystal_assets::read_verified_compiled_game_pack(path)
+            .expect("verified Northstar Kettlurk source pack");
+        assert!(crate::regional_species::prepare_regional_species("KETTLURK", |key|
+            pack.runtime_files().get(key).cloned()), "complete native Kettlurk bank");
+        let rig = crate::species_rig::for_species("KETTLURK").expect("actual native Guardian skin");
+        assert_eq!(rig.species.name(), "kettlurk");
+        let digits = pack.data().pokedex_entries["KETTLURK"].height_digits;
+        assert!(digits > 0 && digits % 100 < 12);
+        let height = f32::from(digits / 100 * 12 + digits % 100) * 0.0254;
+        let bytes = pack.runtime_files().get("gfx/pokemon/kettlurk/normal.gbcpal")
+            .expect("original normal four-ink bank");
+        assert_eq!(bytes.len(),8);
+        let palette = std::array::from_fn(|i| {
+            let word = u16::from_le_bytes([bytes[2*i], bytes[2*i+1]]);
+            [0,5,10].map(|shift| {
+                let v=((word >> shift)&31) as u8;
+                (v<<3)|(v>>2)
+            })
+        });
         let mut app=headless_battle_app();
         {
             let mut frame=app.world_mut().resource_mut::<VisualBattleFrame>();
             let player=frame.battlers[0].as_mut().unwrap();
             player.species_id=Arc::from("KETTLURK");
-            player.pokedex_size_m=Some(2.1336);
+            player.pokedex_size_m=Some(height);
+            player.model_palette=Some(crystal_render_api::VisualPokemonModelPalette {
+                normal: palette, appearance: palette,
+            });
             frame.battlers[1].as_mut().unwrap().species_id=Arc::from("CYNDAQUIL");
         }
         app.update();
+        let native_modeled=|app:&App| {
+            let status=app.world().resource::<BattleViewStatus>();
+            assert!(status.modeled_species.iter().any(|name|name=="KETTLURK"));
+            assert!(!status.source_art_species.iter().any(|name|name=="KETTLURK"));
+        };
+        native_modeled(&app);
         let (handle,mesh,other)={
             let s=app.world().resource::<BattleScene>();
             let k=s.actors[0].as_ref().expect("actual Kettlurk actor");
@@ -5565,6 +5600,7 @@ pub(super) mod tests {
         let image_count=app.world().resource::<Assets<Image>>().len();
         app.world_mut().resource_mut::<BattleScene>().elapsed=0.79;
         app.update();
+        native_modeled(&app);
         let next=material(&app,&handle);
         assert_ne!(first.uv_transform,next.uv_transform);
         assert_eq!(first.base_color_texture,next.base_color_texture);
@@ -5574,11 +5610,13 @@ pub(super) mod tests {
         // canvas colors are not multiplied by the flowing water material.
         app.world_mut().resource_mut::<VisualBattleFrame>().source=Some(source_test_frame(0x1b));
         app.update();
+        native_modeled(&app);
         let flash=material(&app,&handle);
         assert!(flash.base_color_texture.is_none() && flash.emissive_texture.is_none() && flash.metallic_roughness_texture.is_none());
         app.world_mut().resource_mut::<VisualBattleFrame>().source=Some(source_test_frame(0xe4));
         app.world_mut().insert_resource(crate::ReducedMotion(true));
         app.update();
+        native_modeled(&app);
         let paused=material(&app,&handle);
         assert!(paused.base_color_texture.is_some());
         assert_eq!(paused.uv_transform,bevy::math::Affine2::IDENTITY);
