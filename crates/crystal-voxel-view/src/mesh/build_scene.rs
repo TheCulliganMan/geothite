@@ -2572,13 +2572,21 @@ fn build_terrain_mesh_internal_with_background(
             } else {
                 (frame.map_id.as_ref(), frame.grid_origin)
             };
+            let crop=authored_enabled && crate::grass_blades::native_crop(grass_owner,&cells[index].source);
             if images.is_some()
                 && let CellShape::Cutout {
                     ground_tile_index,
                     solid: SolidKind::Grass,
                 } = shapes[index]
                 && let Some(ground) = grounds.ground(ground_tile_index, &cells[index].source)
-                && (new_bark::append_connected_grass(
+                && ((crop && {
+                    let (w,e,n,s)=geometry.bounds(column,row);
+                    let at=[grass_origin.x+column as i32,grass_origin.y+row as i32];
+                    let snow=crate::minnesota::snow_at(frame.snow_ground,grass_owner,at.map(|v|v as f32+0.5));
+                    crate::grass_blades::append_crop(&mut mesh.solid,[w,e,n,s],shapes[ground].surface_height(geometry.tile_height),at,
+                        ((w+e)*0.5/geometry.tile_width).hypot((n+s)*0.5/geometry.tile_height)<10.,snow);
+                    true
+                }) || new_bark::append_connected_grass(
                     &mut mesh.solid,
                     grass_owner,
                     cells[index],
@@ -2604,7 +2612,7 @@ fn build_terrain_mesh_internal_with_background(
                     shapes[ground].surface_height(geometry.tile_height),
                     geometry.uv(ground % width, ground / width),
                 );
-                if minnesota && crate::minnesota::outdoors(grass_owner) {
+                if !crop && minnesota && crate::minnesota::outdoors(grass_owner) {
                     let cell = [grass_origin.x + column as i32, grass_origin.y + row as i32];
                     new_bark::minnesota_landscape::blades_ground(
                         &mut mesh.solid, grass_start, grass_owner, cell, geometry.tile_height, frame.snow_ground,

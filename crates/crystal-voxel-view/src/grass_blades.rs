@@ -2,6 +2,8 @@
 //! and encounter ownership stay in the source grid.
 use crate::mesh::SurfaceMeshData;
 use bevy::prelude::Vec3;
+mod grain;
+pub(crate) use grain::{append_crop,native_crop};
 
 fn random(x: i32, z: i32, i: u32) -> f32 {
     let mut n = (x as u32).wrapping_mul(0x9e3779b9)
