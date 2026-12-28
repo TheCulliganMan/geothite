@@ -659,6 +659,9 @@ fn moorhead_grain_lot_actual_dock_sorter_choice_and_consensual_native_battle() -
     assert_eq!(point(&r,TOWN,WORKER)?,(12,29));
     assert_eq!(point(&r,ROOM,EXHIBIT)?,(5,3));
     assert_eq!(point(&r,ROOM,SCIENTIST)?,(8,9));
+    // The pending emote runtime receipt must retain the exact actor token,
+    // not a LAST_TALKED alias rewritten by native event dispatch.
+    assert_eq!(r.data().maps[TOWN].scripts["MnGrainCorrect"][1]["args"], serde_json::json!(["EMOTE_HAPPY", CLERK, "12"]));
     let trainer=r.data().trainers.get("MN_GRAIN_LOT_NELL").context("native local scientist")?;
     assert_eq!(trainer.trainer_class,"SCIENTIST");
     assert_eq!(trainer.party.iter().map(|p|(p.species.as_str(),p.level)).collect::<Vec<_>>(),[("RICELING",32),("CROWSCARE",31)]);
@@ -719,6 +722,7 @@ fn detroit_shorecraft_actual_visible_four_cross_walk_and_earned_protect_tm() -> 
     assert_eq!(point(&r,ROOM,RIBS)?,(7,5));
     assert_eq!(point(&r,ROOM,RACK)?,(11,3));
     let m=&r.data().maps[ROOM];
+    assert_eq!(m.scripts["MnShorecraftReward"][0]["args"], serde_json::json!(["EMOTE_HAPPY", HOST, "12"]));
     for (at,script) in [((6,8),"MnShorecraftSW"),((6,6),"MnShorecraftNW"),((9,6),"MnShorecraftNE"),((9,8),"MnShorecraftSE")] {
         assert_eq!(collision(&r,m,at),Some("FLOOR"));
         assert_eq!(m.events.coord_events.iter().filter(|e|e.script_name==script&&(e.x as i16,e.y as i16)==at).count(),1);

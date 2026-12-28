@@ -269,7 +269,7 @@ fn room_script(room: &mut MapModule) -> Result<()> {
         room,
         "MnShorecraftReward",
         vec![
-            c("showemote", &["EMOTE_HAPPY", "LAST_TALKED", "12"]),
+            c("showemote", &["EMOTE_HAPPY", HOST, "12"]),
             c("opentext", &[]),
             c("writetext", &["MnShorecraftRewardText"]),
             c("waitbutton", &[]),

@@ -193,7 +193,7 @@ fn town(room: &mut MapModule) -> Result<()> {
         "MnGrainCorrect",
         vec![
             c("closetext", &[]),
-            c("showemote", &["EMOTE_HAPPY", "LAST_TALKED", "12"]),
+            c("showemote", &["EMOTE_HAPPY", CLERK, "12"]),
             c("opentext", &[]),
             c("writetext", &["MnGrainCorrectText"]),
             c("waitbutton", &[]),
