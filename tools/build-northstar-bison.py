@@ -155,7 +155,14 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             # The underlying pelt retains the same broad lightning
             # paths when a small sliver is visible between mane locks.
             return (x,yy,z),pigment(.012*lock,.985*gold+.045*(1-gold),.94*(1-gold))
-        if stage==1 and yy<23: yy=23-(23-yy)*.43
+        if stage==1:
+            if yy<23: yy=23-(23-yy)*.43
+            # Rumblehide's pixel artwork has an ochre rump and upper
+            # flanks, separated from the dark shoulder by a sharp
+            # ragged pelt line. Keep the belly naturally dark.
+            gold=smoothstep((.62-t+.055*zig(3*a/math.pi))/.12)*smoothstep((f+.59)*5)
+            light=.94*gold+.055*(1-gold)
+            return(x,yy,z),pigment(.012*lock,.98*light,.96*(1-light))
         light=clamp((.82 if calf else .68)*(1-front*.6)+.13*lock*(1-front))
         dark=max(.88*(1-light),.27*front*shag)
         return (x,yy,z),pigment(.04*lock,.96*light,.94*dark)
@@ -191,8 +198,14 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                 line=k+.075*math.sin(2*a+i*.6)
                 ridge=max(ridge,smoothstep((.078-abs(t-line))/.024)*smoothstep((f+.35)*2.9))
             x*=1+.055*ridge
-            light=(.65-.52*ridge)*(1-.31*droop)
-            return(x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
+            # The middle stage is a dark shaggy cloak with broken warm
+            # ochre tufts on the crest and flank edges, not three broad
+            # Thundraze thunder bands. Keep existing relief continuous.
+            cap=smoothstep((f-.84-.065*zig(t*8))/.105)
+            edge=smoothstep((.19-abs(t-.23-.045*zig(a*2)))/.065)*smoothstep((f+.25)*2.3)
+            tip=smoothstep((fine-.57)*4.4)*smoothstep((f-.12)*2)*.63
+            light=.06+.90*max(cap*(1-.65*droop),edge*.58,tip)
+            return(x,yy,z),pigment(.016*fine,.99*light,.97*(1-light))
         light=(.58 if calf else .46)*(1-.44*droop)
         return (x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
     mesh_part(species,'continuous layered shaggy high bison mane','body',64 if storm else 34,48 if storm else 32,mantle,0)
@@ -213,6 +226,13 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                     line=.36+.17*zig((u+1)*1.35+j*.17)
                     gold=smoothstep((.105-abs(t-line))/.035)
                     return pigment(.02*locks,.98*gold+.06*(1-gold),.95*(1-gold))
+                if stage==1:
+                    # Dark shoulder shafts, two warmer jagged lateral
+                    # fur strands and lower pointed ochre ends.
+                    tip=smoothstep((t-.66+.08*zig(2.5*u+j*.3))/.17)
+                    ribbon=smoothstep((.21-abs(abs(u)-.62+.08*zig(t*5)))/.09)*smoothstep((t-.22)*4)
+                    light=.05+.91*max(tip*.83,ribbon*.82)
+                    return pigment(.01*locks,.99*light,.97*(1-light))
                 light=(.80 if calf else .48)*(1-.70*t)*(1-.40*locks)
                 return pigment(.035*locks,.94*light,.94*(1-light)+.02*locks)
             curve(species,'swept shaggy shoulder mane lock','body',24,18,ctrl,lambda t:9-5.6*t,lambda t:6-3.1*t,coat)
@@ -227,6 +247,15 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         nose=smoothstep((t-.57)*5)
         light=(.84 if calf else .55)*(1-nose)*(.82+.16*tuft)
         stroke=0
+        if stage==1:
+            # Gold cap over the brow and a large temple/cheek plane,
+            # read equally on each side in the native opposing camera.
+            # Dark nose and muzzle are a crisp natural division.
+            cap=smoothstep((f-.16+.08*zig(5*t))/.19)
+            cheek=smoothstep((abs(u)-.48)/.24)*smoothstep((t-.18)/.14)*smoothstep((.91-t)/.18)*smoothstep((f+.58)/.25)
+            blaze=max(cap,cheek)*smoothstep((.94-t)/.13)
+            light=.07+.92*blaze
+            return(x,yy,z),pigment(.015*tuft,.99*light,.97*(1-light))
         if storm:
             stroke=smoothstep((.21-abs(f-(.55-.3*abs(u))))*7)*smoothstep((t-.18)*4)*smoothstep((.90-t)*4)
             flash=smoothstep((.20-abs(u-.27*math.sin(10*PI*t)))*9)*smoothstep((f-.38)*4)*smoothstep((t-.15)*5)*smoothstep((.86-t)*5)
@@ -268,7 +297,10 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                 hair=(.5+.5*math.cos(6*PI*u+18*t))**8
                 light=(.69 if calf else .42)*(1-.35*t)
                 if stage==1:
-                    light=.48*smoothstep((.67-t)*2.7)+.12*hair*(1-t)
+                    # Strong gold forearm and hind thigh, sharp lower
+                    # dark cuff with an irregular edge at the fetlock.
+                    plane=smoothstep((.86-t+.04*zig(2.8*u))/ .13)
+                    light=.08+.90*plane*(.86+.14*hair)
                 if storm:
                     # Original adult has small actual golden cuff
                     # accents on its black weight-bearing limbs.
@@ -289,6 +321,11 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                     yy=ground+(14-ground)*t
                     zz=z-3+r*(9.5-1.8*t)*f+1.5*(1-t)
                     shade=.84+.13*smoothstep((-f-.15)*3)
+                    if stage==1:
+                        # Pale keratin gleams on the toe tip only; the
+                        # two actual dark split hoof owners remain.
+                        ivory=.82*smoothstep((.32-t)/.18)*smoothstep((f-.26)/.49)
+                        return(x,yy,zz),pigment(ivory,.025*(1-ivory),.96*(1-ivory))
                     return (x,yy,zz),pigment(.025*smoothstep(f),.06*(1-shade),.94*shade)
                 mesh_part(species,'individual cloven bison hoof digit',owner,16,16,hoof,0)
     # Continuous native brush-owned low bison tail and layered fork tip.

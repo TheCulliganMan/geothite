@@ -2148,6 +2148,29 @@ mod tests {
             assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
         }
     }
+
+    #[test]
+    fn rumblehide_has_ochre_temple_and_foreleg_planes_against_dark_mane() {
+        let parts = BISON.parts.iter().filter(|p| p.species == "rumblehide").collect::<Vec<_>>();
+        let skull = parts.iter().find(|p| p.name == "heavy tapering muzzle and horn-bearing skull").unwrap();
+        let mane = parts.iter().find(|p| p.name == "continuous layered shaggy high bison mane").unwrap();
+        let torso = parts.iter().find(|p| p.name == "continuous sloping bison shoulder and low rump").unwrap();
+        for side in [-1., 1.] {
+            assert!(skull.positions.iter().zip(&skull.pigments).filter(|(p,w)| p[0]*side>10. && p[1]>45. && w[1]>0.8).count()>130,
+                "actual lateral gold cheek and brow must survive the opposing battle camera");
+            assert!(skull.positions.iter().zip(&skull.pigments).filter(|(p,w)| p[0]*side>10. && w[2]>0.8).count()>80);
+            assert!(mane.positions.iter().zip(&mane.pigments).filter(|(p,w)| p[0]*side>10. && w[2]>0.8).count()>220);
+            assert!(torso.positions.iter().zip(&torso.pigments).filter(|(p,w)| p[0]*side>10. && p[1]>45. && w[1]>0.8).count()>50);
+        }
+        for leg in parts.iter().filter(|p| p.name == "weight bearing bison leg") {
+            assert!(leg.pigments.iter().filter(|w| w[1]>0.8).count()>320);
+            assert!(leg.pigments.iter().filter(|w| w[2]>0.8).count()>60);
+        }
+        for hoof in parts.iter().filter(|p| p.name == "individual cloven bison hoof digit") {
+            assert!(hoof.positions.iter().zip(&hoof.pigments).filter(|(p,w)| p[1]<6. && w[0]>0.65).count()>10);
+            assert!(hoof.pigments.iter().filter(|w| w[2]>0.8).count()>200);
+        }
+    }
     #[test]
     fn portabeau_young_sash_and_canvas_roll_are_visible_and_buckles_seated() {
         let parts=EVOLUTIONS.parts.iter().filter(|p|p.species=="portabeau").collect::<Vec<_>>();
