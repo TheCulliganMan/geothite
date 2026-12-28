@@ -7,7 +7,6 @@ pub(super) const SNOW: [f32; 3] = [0.87, 0.94, 0.98];
 const GOLD: [f32; 3] = [0.74, 0.37, 0.08];
 const CRUST: [f32; 3] = [0.83, 0.49, 0.18];
 const FILLING: [f32; 3] = [0.34, 0.034, 0.036];
-const PLUM: [f32; 3] = [0.13, 0.028, 0.041];
 fn tint(c: [f32; 3], n: f32) -> [f32; 3] {
     c.map(|v| v * n)
 }
@@ -82,55 +81,122 @@ pub(super) fn roof(snow: bool) -> Vec<Face> {
     }
     out
 }
-// Separate pie-shaped enamel medallion. The fluted crust surrounds actual
-// woven lattice straps over a red berry filling, matching the native icon.
+// Native side-view baked pie: shallow broad dish, golden curved crust, and
+// two steam wisps. A faintly rounded relief reads as a real hot pie on the
+// facade rather than the old face-on circular waffle/coin.
 pub(super) fn pie(c: f32, h: f32, d: f32) -> Vec<Face> {
     use std::f32::consts::TAU;
+    const PAN: [f32; 3] = [0.43, 0.21, 0.08];
+    const STEAM: [f32; 3] = [0.94, 0.78, 0.43];
     let mut out = Vec::new();
-    let p = |r: f32, a: f32, z: f32| [c + r * a.cos(), h + r * a.sin(), z];
+    let point = |x: f32, y: f32, z: f32| [c + x, h + y, z];
+    let front = |q: [[f32; 3]; 4], k: [f32; 3]| (q.map(|[x, y, z]| point(x, y, z)), k);
+    // The lower dish is tapered and scalloped across the original horizontal
+    // pastry silhouette. Layer the actual pan rim in front of the baked lid.
+    for i in 0..12 {
+        let l = -1. + i as f32 / 6.;
+        let r = l + 1. / 6.;
+        let y = |u: f32| -0.39 + 0.13 * u.abs().powi(3);
+        let z = |u: f32| d - 0.10 + 0.045 * u.abs();
+        out.push(front(
+            [
+                [l * 0.76, y(l), z(l)],
+                [r * 0.76, y(r), z(r)],
+                [r, -0.082, d - 0.045],
+                [l, -0.082, d - 0.045],
+            ],
+            tint(PAN, 0.90 + ((i * 7) % 5) as f32 * 0.06),
+        ));
+        out.push(front(
+            [
+                [l * 0.76, y(l), z(l)],
+                [r * 0.76, y(r), z(r)],
+                [r * 0.75, y(r) + 0.052, z(r) - 0.006],
+                [l * 0.75, y(l) + 0.052, z(l) - 0.006],
+            ],
+            GOLD,
+        ));
+    }
+    // Flattened oval top crust, rounded continuously in shallow depth.
+    let ring =
+        |r: f32, a: f32, depth: f32| point(1.04 * r * a.cos(), 0.105 + 0.30 * r * a.sin(), depth);
     for i in 0..32 {
         let a = i as f32 * TAU / 32.;
         let b = (i + 1) as f32 * TAU / 32.;
-        for (ri, ro, z, k) in [
-            (0.84, 0.96, d, PLUM),
-            (0.72, 0.84, d - 0.04, GOLD),
-            (0.56, 0.72, d - 0.075, CRUST),
-            (0., 0.56, d - 0.086, FILLING),
+        for (ri, ro, zi, zo, k) in [
+            (0.82, 1., d - 0.082, d - 0.047, GOLD),
+            (0.58, 0.82, d - 0.11, d - 0.082, CRUST),
+            (0., 0.58, d - 0.128, d - 0.11, [0.89, 0.57, 0.23]),
         ] {
             out.push((
-                [p(ro, a, z), p(ro, b, z), p(ri, b, z), p(ri, a, z)],
-                if i % 2 == 0 { k } else { tint(k, 0.93) },
+                [
+                    ring(ro, a, zo),
+                    ring(ro, b, zo),
+                    ring(ri, b, zi),
+                    ring(ri, a, zi),
+                ],
+                tint(k, 0.94 + (i % 4) as f32 * 0.025),
             ));
         }
     }
-    // Lattice strips clipped exactly to the round pie interior.
-    for side in [1.0f32, -1.0] {
-        let angle = side * TAU / 8.;
-        for lane in -2i32..=2 {
-            let offset = lane as f32 * 0.177;
-            let r = (0.55f32.powi(2) - offset.powi(2)).sqrt();
-            let p = |x: f32, y: f32, z: f32| {
+    // Bright raised pie lip across the front bowl, fluted but never a grid.
+    for i in 0..16 {
+        let x = -1. + i as f32 / 8.;
+        let r = x + 0.125;
+        let top = |u: f32| 0.015 + 0.024 * u.abs();
+        let lower = |u: f32| -0.078 + 0.055 * u.abs();
+        out.push(front(
+            [
+                [x, lower(x), d - 0.147],
+                [r, lower(r), d - 0.147],
+                [r, top(r), d - 0.153],
+                [x, top(x), d - 0.153],
+            ],
+            if i % 2 == 0 {
+                [0.88, 0.56, 0.18]
+            } else {
+                CRUST
+            },
+        ));
+    }
+    // Three short baked vents on the dome, varied and shallow rather than a
+    // dense waffle lattice. The two original steaming curls remain separate.
+    for x in [-0.49, -0.02, 0.45] {
+        out.push(front(
+            [
+                [x - 0.11, 0.13, d - 0.142],
+                [x - 0.02, 0.12, d - 0.142],
+                [x + 0.13, 0.29, d - 0.143],
+                [x + 0.05, 0.29, d - 0.143],
+            ],
+            FILLING,
+        ));
+    }
+    let steam = |x: f32| {
+        [
+            [x, 0.44],
+            [x + 0.035, 0.50],
+            [x - 0.022, 0.58],
+            [x - 0.045, 0.65],
+            [x + 0.025, 0.74],
+        ]
+    };
+    for x in [-0.32, 0.29] {
+        for w in steam(x).windows(2) {
+            let [[a, b], [e, f]] = [w[0], w[1]];
+            out.push(front(
                 [
-                    c + x * angle.cos() - y * angle.sin(),
-                    h + x * angle.sin() + y * angle.cos(),
-                    z,
-                ]
-            };
-            let z = d - 0.106 - if side < 0. { 0.016 } else { 0. };
-            out.push((
-                [
-                    p(-r, offset - 0.045, z),
-                    p(r, offset - 0.045, z),
-                    p(r, offset + 0.045, z),
-                    p(-r, offset + 0.045, z),
+                    [a - 0.028, b, d - 0.12],
+                    [a + 0.028, b, d - 0.12],
+                    [e + 0.023, f, d - 0.12],
+                    [e - 0.023, f, d - 0.12],
                 ],
-                CRUST,
+                STEAM,
             ));
         }
     }
     out
-}
-// Alternating fabric bands fall from a proper sloped canopy; their rounded
+} // Alternating fabric bands fall from a proper sloped canopy; their rounded
 // valance is articulated by three short facets, not a solid block.
 pub(super) fn awning() -> Vec<Face> {
     let red = [0.48, 0.040, 0.06];
@@ -185,12 +251,12 @@ mod tests {
             let b = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
             assert!(a[0] * b[1] - a[1] * b[0] > 0.);
         }
-        assert_eq!(pie(4., 4.47, 0.26).len(), 138);
+        assert_eq!(pie(4., 4.47, 0.26).len(), 147);
         assert!(
             pie(4., 4.47, 0.26)
                 .iter()
                 .flat_map(|(q, _)| q)
-                .all(|v| v[0] > 3. && v[0] < 5. && v[1] > 3.5 && v[1] < 5.5 && v[2] > 0.1)
+                .all(|v| v[0] > 2.9 && v[0] < 5.1 && v[1] > 4.0 && v[1] < 5.3 && v[2] > 0.1)
         );
         assert_eq!(awning().len(), 48);
         assert!(awning().iter().flat_map(|(q, _)| q).all(|v| v[0] > 0.
@@ -199,5 +265,29 @@ mod tests {
             && v[2] < 1.
             && v[1] > 2.7
             && v[1] < 3.6));
+    }
+    #[test]
+    fn native_steaming_pie_has_wide_side_silhouette_and_no_reversed_front() {
+        let p = pie(4., 4.47, 0.26);
+        let mut lo = [f32::INFINITY; 2];
+        let mut hi = [f32::NEG_INFINITY; 2];
+        for (q, _) in &p {
+            let signed = (0..4)
+                .map(|i| q[i][0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * q[i][1])
+                .sum::<f32>();
+            assert!(signed > 0.);
+            for v in q {
+                for i in 0..2 {
+                    lo[i] = lo[i].min(v[i]);
+                    hi[i] = hi[i].max(v[i]);
+                }
+            }
+        }
+        assert!(hi[0] - lo[0] > 1.70 * (hi[1] - lo[1]));
+        let steam = p
+            .iter()
+            .filter(|(q, _)| q.iter().all(|v| v[1] > 4.88))
+            .count();
+        assert_eq!(steam, 8);
     }
 }
