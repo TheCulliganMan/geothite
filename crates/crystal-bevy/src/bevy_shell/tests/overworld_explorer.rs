@@ -4250,3 +4250,52 @@ fn fair_native_counter_roof_crest_and_picnics_are_snowy_without_repainting_label
     }
     ensure!(runtime.data().maps[name].blocks==original,"native fair changed geometry");Ok(())
 }
+
+/// The two actual map-owner camera charts must render the same native terrain
+/// in the band north of the former red-tractor site. Four clocks; no save.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route2_rochester_native_shared_seam_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let a=&runtime.data().maps["MnR02C00R00"];
+    let b=&runtime.data().maps["MnRochester"];
+    ensure!((a.attributes.width,a.attributes.height)==(30,22));
+    ensure!((b.attributes.width,b.attributes.height)==(20,16));
+    // The common world chart is Route2 movement coordinates. Rochester's
+    // native connection origin is (+60,-4) movement cells.
+    let origin=(54*STEP,20*STEP); let extent=(10*STEP,8*STEP);
+    for (tag,date,hour) in [("clear-day",green,12),("clear-night",green,22),("snow-day",snow,12),("snow-night",snow,22)] {
+        let (left,ox,oy)=frame(&root,&runtime,"MnR02C00R00",TilePosition::new(56,25),date,hour,None)?;
+        let (right,rx,ry)=frame(&root,&runtime,"MnRochester",TilePosition::new(2,29),date,hour,None)?;
+        let crop=|image:&RgbaImage,x:i32,y:i32|->Result<RgbaImage> {
+            let (sx,sy)=(origin.0-x,origin.1-y);
+            ensure!(sx>=0&&sy>=0&&sx+extent.0<=image.width()as i32&&sy+extent.1<=image.height()as i32,"native seam crop outside camera viewport: {tag}: {sx},{sy}");
+            Ok(imageops::crop_imm(image,sx as u32,sy as u32,extent.0 as u32,extent.1 as u32).to_image())
+        };
+        let left=crop(&left,ox,oy)?;
+        let right=crop(&right,rx+60*STEP,ry-4*STEP)?;
+        if let Some(out)=env::var_os("NORTHSTAR_SEAM_PROOF_DIR") {
+            let out=PathBuf::from(out);fs::create_dir_all(&out)?;
+            write_png(&out.join(format!("route-owner-{tag}.png")),left.clone())?;
+            write_png(&out.join(format!("rochester-owner-{tag}.png")),right.clone())?;
+        }
+        // Compare actual terrain pixels on the four consecutive native wall
+        // squares closest to the boundary. Exclude a remote map's outer band
+        // and effects elsewhere; the same world glyph should agree in color.
+        let mut compared=0usize;let mut mismatch=0usize;
+        for y in 21..27 {for x in 58..62 {
+            let (map,local)=if x<60{(a,(x,y))}else{(b,(x-60,y+4))};
+            ensure!(interior_life::collision(&runtime,map,local)==Some("WALL"),"unexpected non-forest native role {x},{y}");
+            for v in 0..STEP {for u in 0..STEP {
+                let xx=((x-54)as i32*STEP+u)as u32;let yy=((y-20)as i32*STEP+v)as u32;
+                let p=left.get_pixel(xx,yy).0;let q=right.get_pixel(xx,yy).0;
+                compared+=1;
+                if p[..3].iter().zip(q[..3].iter()).any(|(p,q)|p.abs_diff(*q)>1){mismatch+=1;}
+            }}
+        }}
+        eprintln!("{tag}: {mismatch}/{compared} native cross-owner woodland pixels disagree");
+        ensure!(mismatch*100<=compared*5,"{tag} native seam disagrees between actual camera owners: {mismatch}/{compared}");
+    }
+    Ok(())
+}
