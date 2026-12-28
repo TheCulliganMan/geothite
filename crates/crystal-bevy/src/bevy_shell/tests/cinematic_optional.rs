@@ -126,6 +126,20 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     }
 
     let mut c = fixture(&root, &runtime, map, (92, 67));
+    // This accepted local chase crosses the deliberate Dairy trainer ray.
+    // No trainer flag or victory is seeded. Give the review player a legal
+    // partner so the real mandatory challenge can actually be completed.
+    const DAIRY:&str="MN_FAIR_DAIRY_KID_TRAINER";
+    const DAIRY_WON:&str="EVENT_MN_FAIR_DAIRY_KID_TRAINER_DEFEATED";
+    let dairy=runtime.data().maps[map].objects.iter().find(|o|o.script==DAIRY).expect("authored Dairy trainer");
+    assert_eq!((dairy.x,dairy.y,dairy.radius),(89,61,8));
+    assert_eq!(dairy.sightline_direction_override.as_deref(),Some("DOWN"));
+    let mut partner=runtime.data().create_pokemon("VALORYTHM",80,crystal_core::models::Dv::default())?;
+    assert!(partner.species.tmhm_learnset.iter().any(|m|m=="THUNDERBOLT"));
+    partner.moves=vec![crystal_core::models::LearnedMove{name:"THUNDERBOLT".into(),current_pp:runtime.data().moves["THUNDERBOLT"].pp,pp_ups:0}];
+    let state=c.shell.shell.session_mut().state_mut();assert!(state.storage.party.add_pokemon(partner));state.sync_party_from_storage();
+    super::super::mark_runtime_snapshot_dirty(&mut c.shell);
+    assert!(!event(&c,DAIRY_WON));
     press(&mut c, Down);
     finish_dialogue(&mut c, true);
     choice(&mut c, true);
@@ -144,6 +158,22 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     }
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
     c = super::minneapolis::capture(c, "NORTHSTAR_CINEMATIC_QA_DIR", "n2-optional-fair-chase")?;
+    // The live x89,68 approach is within the intentionally preserved Dairy
+    // sightline. Generic interior walking stops at the native field notice;
+    // acknowledge and perform this real trainer battle before continuing.
+    walk(&mut c,&runtime,(89,68));
+    let notice=c.snapshot()?;assert_eq!(notice.overworld.tile,TilePosition::new(89,68));
+    assert!(notice.ui.text.as_ref().is_some_and(|t|t.label=="visible-shell:field-notice"));
+    assert!(!event(&c,DAIRY_WON));assert!(!event(&c,"EVENT_MN_N2_FAIR_REUNION"));
+    for _ in 0..96 {
+        if c.snapshot()?.battle.is_some(){break;}
+        press(&mut c,crystal_core::input::GameButton::A);
+    }
+    assert!(matches!(c.snapshot()?.battle.expect("actual Dairy ray battle").kind,
+        crystal_runtime::RuntimeBattleKind::Trainer{trainer_id,event_flag,..} if trainer_id==DAIRY && event_flag==DAIRY_WON));
+    assert!(super::rochester_earned::try_battle(&mut c,&runtime,DAIRY,DAIRY_WON));
+    finish(&mut c);assert!(event(&c,DAIRY_WON));
+    assert!(!event(&c,"EVENT_MN_N2_FAIR_REUNION"));
     walk(&mut c, &runtime, (28, 50));
     c = super::minneapolis::capture(
         c,
