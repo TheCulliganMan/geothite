@@ -11,6 +11,7 @@ mod ice_uniform;
 mod outfits;
 mod resident_looks;
 mod route_looks;
+mod ranger_looks;
 mod walking;
 
 #[cfg(test)]
