@@ -148,40 +148,92 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]) {
         k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
     }}
 }
+// Precision lathed glass and bronze. The general game ring has eight
+// sides, visibly chunky at the large historic Fresnel focal-lens scale.
+fn optic_ring(k:&mut Kit<'_>, profile:&[(f32,f32,Paint)]) {
+    for pair in profile.windows(2) {
+        let ((r,y,_),(s,h,c))=(pair[0],pair[1]);
+        for i in 0..32 {
+            let q=|j:usize,r:f32,y:f32| {let a=std::f32::consts::TAU*j as f32/32.;[8.+r*a.cos(),y,8.+r*a.sin()]};
+            k.face([q(i,r,y),q(i,s,h),if s==0.{q(i+1,r,y)}else{q(i+1,s,h)},q(i+1,r,y)],c);
+        }
+    }
+}
+// Actual blue concentric bull's-eye on the front (and back) of the lens,
+// constructed from multiple beveled circles rather than a flat texture.
+fn bullseye(k:&mut Kit<'_>, cy:f32, rx:f32, ry:f32, surface:f32, outward:f32, metal:Paint) {
+    let q=|j:usize,r:f32,d:f32|{let a=j as f32*std::f32::consts::TAU/32.;[8.+r*rx*a.cos(),cy+r*ry*a.sin(),8.+outward*(surface+d)]};
+    let face=|k:&mut Kit<'_>,mut v:[[f32;3];4],c| {if outward<0.{v.reverse();}k.face(v,c);};
+    // The front lens bezel seats against the cylindrical body via an actual
+    // returned curved collar; its edge never floats over the faceted lens.
+    let back=|i:usize|{let a=i as f32*std::f32::consts::TAU/32.;let x=rx*a.cos();let depth=((surface-0.35).powi(2)-x*x).max(0.).sqrt();[8.+x,cy+ry*a.sin(),8.+outward*depth]};
+    for i in 0..32 {face(k,[back(i+1),back(i),q(i,1.,0.),q(i+1,1.,0.)],metal);}
+    for (outer,inner,d0,d1,col) in [(1.0,0.90,0.0,0.25,metal),(0.90,0.76,0.25,0.43,GLASS),(0.76,0.56,0.43,0.63,LENS),(0.56,0.30,0.63,0.76,[0.63,0.88,0.86]),(0.30,0.,0.76,0.84,[0.86,0.97,0.88])] {
+        for i in 0..32 {
+            if inner==0. {face(k,[q(i,outer,d0),q(i+1,outer,d0),q(i+1,0.,d1),q(i+1,0.,d1)],col);}
+            else{face(k,[q(i,outer,d0),q(i+1,outer,d0),q(i+1,inner,d1),q(i,inner,d1)],col);}
+        }
+    }
+}
 pub(super) fn lantern(k:&mut Kit<'_>,p:&Plan)->bool {
     if !admits(p)||!p.map.ends_with("Lantern"){return false;}
-    let contemporary=modern(p);
-    let metal=if contemporary{SILVER}else{GOLD};
-    // One full original blocked optical plinth. Rotating cup, bearing
-    // flange, riser and concentric Fresnel prism bands are separate
-    // manufactured forms rather than an opaque cylinder and flat sticker.
-    k.ring([8.,8.],&[(6.9,1.3,IRON),(6.9,2.05,metal),(5.7,2.55,IRON),(5.2,4.1,metal),
-      (3.6,4.6,IRON),(3.6,6.8,metal),(5.5,7.2,metal),(5.5,7.7,IRON)]);
-    let radius=if contemporary{4.45}else{5.25};
-    let glass_top=if contemporary{17.5}else{21.5};
-    let bands=if contemporary{7}else{10};
+    // Split Rock's genuine 4x4 artwork is larger than Grand Marais's 2x2.
+    // The earlier fit only stretched the old squat rotor horizontally. A
+    // properly proportioned historic glass lantern now rises naturally from
+    // its existing mounting ring. Grand Marais retains a compact modern optic.
+    let modern=modern(p);let metal=if modern{SILVER}else{GOLD};
+    let (expected,radius,low,hi,bands,cap) = if modern {
+        (4,4.15,7.4,16.9,8,19.65)
+    }else{(16,4.65,9.0,31.0,14,36.2)};
+    if (0..p.height).flat_map(|z|(0..p.width).map(move |x|(x,z))).filter(|&(x,z)|p.cell(x,z)==Some((0x3e,b'L'))).count()!=expected {return false;}
+    let foot=if modern{6.4}else{6.1};
+    optic_ring(k,&[(foot,1.3,IRON),(foot,1.82,metal),(foot-0.12,2.23,IRON),(foot-0.6,2.85,metal),(foot-0.9,3.28,IRON),
+        (foot-1.05,4.0,metal),(2.82,4.35,IRON),(2.82,low-1.55,IRON),(radius+0.47,low-0.94,metal),(radius+0.47,low-0.5,IRON),(radius+0.18,low,metal)]);
+    // Authentic rotating base gear and gold carriage support, entirely on
+    // the original solid source plinth; no live machine interaction changed.
+    for i in 0..24 {
+        let a=i as f32*std::f32::consts::TAU/24.;let r=foot-0.55;
+        let x=8.+a.cos()*r;let z=8.+a.sin()*r;
+        k.block([x-0.16,x+0.16,2.28,2.72,z-0.16,z+0.16],metal);
+    }
+    // Independent prismatic ridges remain tightly fitted; larger brass
+    // bands and separators are structural rather than broad opaque metal.
     for i in 0..bands {
-        let y=8.+i as f32*(glass_top-8.)/bands as f32;
-        let dy=(glass_top-8.)/bands as f32;
+        let dy=(hi-low)/bands as f32;let y=low+i as f32*dy;
         let t=((i as f32+0.5)/bands as f32-0.5).abs()*2.;
-        let r=radius*(1.-0.23*t*t);
-        k.ring([8.,8.],&[(r-0.23,y,GLASS),(r+0.20,y+dy*0.43,LENS),
-            (r,y+dy*0.67,[0.34,0.70,0.73]),(r-0.23,y+dy,GLASS)]);
+        let r=radius*(1.-0.17*t*t);
+        optic_ring(k,&[(r-0.12,y,GLASS),(r+0.12,y+dy*0.24,[0.28,0.54,0.64]),(r+0.22,y+dy*0.42,LENS),(r+0.08,y+dy*0.61,[0.38,0.72,0.74]),(r-0.12,y+dy,GLASS)]);
     }
-    let rr=radius+0.35;
+    // Fore/aft optical bulls-eyes from the native illustrated circle.
+    let cy=(low+hi)*0.5;
+    for outward in [-1.,1.] {bullseye(k,cy,if modern{2.0}else{2.30},if modern{3.0}else{6.45},radius+0.19,outward,metal);}
+    // The historic lantern's 8 slender bronze uprights and modern silver
+    // enclosure remain open, allowing the glass facets to visibly dominate.
+    let rr=radius+0.45;
     for i in 0..8 {
-        let a=i as f32*std::f32::consts::TAU/8.;
-        let x=8.+a.cos()*rr;
-        let z=8.+a.sin()*rr;
-        k.block([x-0.14,x+0.14,7.55,glass_top+0.35,z-0.14,z+0.14],metal);
+        let a=(i as f32+0.5)*std::f32::consts::TAU/8.;let x=8.+a.cos()*rr;let z=8.+a.sin()*rr;
+        k.block([x-0.115,x+0.115,low-0.35,hi+0.55,z-0.115,z+0.115],metal);
     }
-    k.ring([8.,8.],&[(radius+0.45,glass_top,metal),(radius+0.45,glass_top+0.5,IRON),
-      (radius*0.70,glass_top+1.8,metal),(1.8,glass_top+2.4,metal),(0.,glass_top+2.5,IRON)]);
+    for y in [low+0.05,hi-0.32] {optic_ring(k,&[(radius+0.48,y,metal),(radius+0.48,y+0.18,metal),(radius+0.09,y+0.26,IRON)]);}
+    optic_ring(k,&[(radius+0.46,hi,metal),(radius+0.46,hi+0.55,metal),(radius+0.22,hi+1.05,IRON),(radius*0.73,hi+1.67,metal),(radius*0.33,cap-0.45,metal),(0.,cap,IRON)]);
     true
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn historic_fresnel_is_tall_and_modern_lamp_compact_on_exact_source_footprints() {
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for (name,want,high) in [("MnGrandMaraisLighthouseLantern",4,19.65_f32),("MnR11SplitRockLighthouseLantern",16,36.2_f32)] {
+            let plan=plans().iter().position(|p|p.map==name).unwrap();let p=&plans()[plan];
+            assert_eq!((0..p.height).flat_map(|z|(0..p.width).map(move |x|(x,z))).filter(|&(x,z)|p.cell(x,z)==Some((0x3e,b'L'))).count(),want);
+            let mut mesh=TerrainMeshData::default();let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:6,z:4,plan,role:b'L'},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};assert!(lantern(&mut k,p));
+            assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(1.0..=37.).contains(&p[1])));
+            assert!((mesh.solid.positions.iter().map(|v|v[1]).fold(0.,f32::max)-high).abs()<0.02);
+            assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+        }
+    }
     #[test]
     fn all_six_tower_plans_keep_exact_stair_metatiles_and_lens_footprints() {
         let towers:Vec<_>=plans().iter().filter(|p|admits(p)).collect();
