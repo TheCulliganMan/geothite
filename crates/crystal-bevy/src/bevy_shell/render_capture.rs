@@ -572,11 +572,11 @@ pub(super) fn install(
 
 // A recording needs the explicit GPU image route, but must not start a
 // one-shot capture that freezes the move or waits for the input route to end.
-pub(super) fn install_recording_target(app: &mut App, path: PathBuf, world_walk: bool) -> Result<()> {
+pub(super) fn install_recording_target(app: &mut App, path: PathBuf, field_warmup: bool) -> Result<()> {
     install(app, path, None, false)?;
     let mut capture = app.world_mut().resource_mut::<Capture>();
     capture.recording_target_only = true;
-    capture.recording_world_warmup = world_walk.then(RecordingWorldWarmup::default);
+    capture.recording_world_warmup = field_warmup.then(RecordingWorldWarmup::default);
     Ok(())
 }
 
@@ -590,7 +590,7 @@ fn validate_recording_world(capture: &mut Capture, status: &crystal_voxel_view::
     if warmup.accepted { return; }
     let started = *warmup.started.get_or_insert_with(Instant::now);
     if started.elapsed().as_secs() > capture.timeout_seconds {
-        eprintln!("recording rejected: no visible world GPU target before movement");
+        eprintln!("recording rejected: no visible world GPU target before recording");
         exit.write(AppExit::error());
         return;
     }
@@ -866,7 +866,7 @@ fn capture(
     }
     if capture.recording_target_only {
         if settings.enabled && frame.active && !battle_frame.active
-            && walk.as_ref().is_some_and(|walk| !walk.started()) {
+            && walk.as_ref().is_none_or(|walk| !walk.started()) {
             validate_recording_world(&mut capture, &status, primary_window.single().ok(), &mut commands, &mut exit);
         }
         return;

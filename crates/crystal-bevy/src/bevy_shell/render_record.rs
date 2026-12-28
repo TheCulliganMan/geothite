@@ -383,6 +383,16 @@ impl Recording {
     }
 }
 
+fn needs_field_warmup(
+    capture_images: bool,
+    on_move: bool,
+    on_capture: bool,
+    explicit_field: bool,
+    world_walk: bool,
+) -> bool {
+    capture_images && !on_move && !on_capture && (explicit_field || world_walk)
+}
+
 pub(super) fn install(
     app: &mut App,
     directory: &Path,
@@ -390,6 +400,7 @@ pub(super) fn install(
     capture_images: bool,
     on_move: bool,
     on_capture: bool,
+    explicit_field: bool,
 ) -> Result<()> {
     anyhow::ensure!(
         (1..=300).contains(&seconds),
@@ -420,13 +431,17 @@ pub(super) fn install(
     let arm_timeout_seconds =
         requested_arm_timeout(std::env::var("CRYSTAL_CAPTURE_ARM_SECONDS").ok().as_deref())?;
     if capture_images
-        && std::env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET").as_deref() == Ok("image")
+        && (explicit_field
+            || std::env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET").as_deref() == Ok("image"))
         && !app
             .world()
             .contains_resource::<super::render_capture::Capture>()
     {
-        let world_walk = !on_move && !on_capture && app.world().contains_resource::<super::render_walk::RenderWalk>();
-        super::render_capture::install_recording_target(app, directory.join("target-only.png"), world_walk)?;
+        let world_walk = app.world().contains_resource::<super::render_walk::RenderWalk>();
+        let field_warmup = needs_field_warmup(capture_images, on_move, on_capture, explicit_field, world_walk);
+        super::render_capture::install_recording_target(
+            app, directory.join("target-only.png"), field_warmup,
+        )?;
     }
     std::fs::create_dir_all(directory)?;
     anyhow::ensure!(
@@ -638,8 +653,13 @@ fn record(
         // The ordinary walk helper warms the classic renderer before its
         // first input as well. Waiting for a 3D status in classic mode skipped
         // the entire introduction and smoke before recording could begin.
-        let world_ready = (status.active && status.active_frames >= 30 && !status.profiles_pending)
-            || (!settings.enabled && walk.as_ref().is_some_and(|walk| walk.started()));
+        let native_field_ready = status.active && status.active_frames >= 30 && !status.profiles_pending;
+        let classic_walk_ready = !settings.enabled && walk.as_ref().is_some_and(|walk| walk.started());
+        let world_ready = recording_world_start_ready(
+            native_field_ready,
+            classic_walk_ready,
+            super::render_capture::recording_world_ready(capture_target.as_deref()),
+        );
         let battle_ready = recording_battle_ready(
             battle_presented,
             recording.presented_battle_frames,
@@ -961,6 +981,14 @@ fn is_capture_cue(kind: crystal_render_api::VisualBattleCueKind) -> bool {
     )
 }
 
+fn recording_world_start_ready(
+    native_ready: bool,
+    classic_walk_ready: bool,
+    gpu_world_ready: bool,
+) -> bool {
+    (native_ready && gpu_world_ready) || classic_walk_ready
+}
+
 fn recording_start_ready(
     on_move: bool,
     on_capture: bool,
@@ -1263,6 +1291,22 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn stationary_native_field_capture_waits_for_real_gpu_terrain_without_gating_battles() {
+        assert!(needs_field_warmup(true, false, false, true, false));
+        assert!(needs_field_warmup(true, false, false, false, true));
+        assert!(!needs_field_warmup(true, false, false, false, false));
+        assert!(!needs_field_warmup(false, false, false, true, false));
+        assert!(!needs_field_warmup(true, true, false, true, true));
+        assert!(!needs_field_warmup(true, false, true, true, true));
+        assert!(!recording_world_start_ready(true, false, false));
+        assert!(recording_world_start_ready(true, false, true));
+        assert!(!recording_world_start_ready(false, false, true));
+        assert!(recording_world_start_ready(false, true, false));
+        let battle = crystal_render_api::VisualBattleFrame::default();
+        assert!(recording_start_ready(false, false, false, true, &battle));
     }
 
     #[test]

@@ -175,6 +175,8 @@ fn main() -> Result<()> {
             render_test_walk: walk,
             render_test_window_size: window_size,
             #[cfg(not(target_arch = "wasm32"))]
+            render_test_record_field: modeled && record.is_some(),
+            #[cfg(not(target_arch = "wasm32"))]
             render_test_record: record.map(|path| (path, seconds)),
             #[cfg(not(target_arch = "wasm32"))]
             render_test_measure: measure.map(|path| (path, seconds)),

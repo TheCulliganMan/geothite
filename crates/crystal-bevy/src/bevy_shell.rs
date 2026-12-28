@@ -500,6 +500,10 @@ pub struct BevyShellConfig {
     /// Native developer-only game-frame recording: output directory and seconds.
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     pub render_test_record: Option<(PathBuf, u32)>,
+    /// Fresh native 3D field recorder, including a stationary location.
+    /// Require a complete GPU-visible world before recording time starts.
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+    pub render_test_record_field: bool,
     /// Arm recording until the first actually presented battle move; never drives input.
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     pub render_test_record_on_move: bool,
@@ -6420,6 +6424,8 @@ pub fn run_bevy_shell(
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let render_test_record = config.render_test_record.clone();
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+    let render_test_record_field = config.render_test_record_field;
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let render_test_record_on_move = config.render_test_record_on_move;
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let render_test_record_on_capture = config.render_test_record_on_capture;
@@ -7210,11 +7216,12 @@ pub fn run_bevy_shell(
             true,
             render_test_record_on_move,
             render_test_record_on_capture,
+            render_test_record_field,
         )?;
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_measure.as_ref() {
-        render_record::install(&mut app, directory, *seconds, false, false, false)?;
+        render_record::install(&mut app, directory, *seconds, false, false, false, false)?;
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if headless_capture {
