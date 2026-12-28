@@ -2878,6 +2878,33 @@ mod tests {
     }
 
     #[test]
+    fn current_field_note_matches_mandatory_st_cloud_arrival() {
+        let badges = std::array::from_fn(|i| i < 4);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned(),
+            "EVENT_MN_ICE_CAPTIVE_RESCUED".into(),
+            "EVENT_MN_DISPATCH_NOTE".into(),
+            "EVENT_MN_COURIER_DEFEATED".into(),
+            "EVENT_MN_REED_STPAUL_DEFEATED".into(),
+            "EVENT_MN_DEEP_BORE_MANIFEST_READ".into(),
+        ]);
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let page = field_notes(&flags, &badges, &pack);
+        native(&page);
+        assert_eq!(page.heading, "WHO WAS ON THE LIFT?");
+        assert!(page.body.join(" ").contains("SERA MEETS YOU ON ENTRY."));
+        assert!(page.body.join(" ").contains("WEST OF THE STATION."));
+        // The mandatory town approach grants the worker receipt and sends
+        // the radio warning. Progress immediately to the next badge.
+        flags.insert("EVENT_MN_REED_WORKER_RELEASED".into());
+        flags.insert("EVENT_MN_SERA_RADIO_SENT".into());
+        let next = field_notes(&flags, &badges, &pack);
+        native(&next);
+        assert_eq!(next.heading, "THE WIND BADGE");
+        assert!(next.body.join(" ").contains("SAVEN"));
+    }
+
+    #[test]
     fn current_prior_reports_and_league_runs_remain_valid() {
         let mut flags = BTreeSet::from(["EVENT_MN_HEADWATERS_REPORT".to_owned()]);
         let heading = |flags: &BTreeSet<String>| field_notes(flags, &[true; 8], CURRENT).heading;
@@ -2940,6 +2967,13 @@ mod tests {
             .find(|entry| entry.heading == "A CALL FOR SERA")
             .expect("original station directions");
         assert!(manual.body.join(" ").contains("CLERK TO RADIO NELL"));
+        let first = current_trip(
+            &BTreeSet::from(["EVENT_MN_DEEP_BORE_MANIFEST_READ".to_owned()]),
+            "SERA'S WARNING",
+        );
+        assert!(first.body.join(" ").contains("SERA MEETS YOU ON ENTRY TO ST. CLOUD."));
+        assert!(first.body.join(" ").contains("WEST OF THE STATION."));
+        assert!(!first.trip.expect("awaiting Sera").done);
         for milestone in ["EVENT_MN_REED_WORKER_RELEASED", "EVENT_MN_SERA_RADIO_SENT"] {
             flags.insert(milestone.into());
             let visit = current_trip(&flags, "SERA'S WARNING");

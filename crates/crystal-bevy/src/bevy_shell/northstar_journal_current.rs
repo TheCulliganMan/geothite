@@ -252,9 +252,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             Rail,
             "WHO WAS ON THE LIFT?",
             [
-                "FROM MINNEAPOLIS TAKE",
-                "ROUTE 5 TO ST. CLOUD.",
-                "TALK TO SERA OUTSIDE,",
+                "ROUTE 5 N TO ST. CLOUD.",
+                "SERA MEETS YOU ON ENTRY.",
+                "ALREADY HERE? FIND HER",
                 "WEST OF THE STATION.",
             ],
         );
@@ -854,10 +854,10 @@ pub(super) fn radio(flags: &BTreeSet<String>) -> (&'static str, [&'static str; 4
         ]
     } else if flags.contains("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
         [
-            "STAND WITH SERA WEST OF",
-            "ST. CLOUD STATION. SHE",
-            "NEEDS THE RADIO TO REACH",
-            "THE MINE.",
+            "SERA MEETS YOU ON ENTRY",
+            "TO ST. CLOUD. IF ALREADY",
+            "HERE, FIND HER ON ROAD",
+            "WEST OF THE STATION.",
         ]
     } else {
         return (
