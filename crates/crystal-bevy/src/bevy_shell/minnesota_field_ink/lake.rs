@@ -24,6 +24,10 @@ impl WaterMask {
         Self { rows: wet.to_le_bytes().map(u8::reverse_bits), ramp: None }
     }
 
+    pub(super) fn shoreline(wet:u64,ramp:Palette)->Self {
+        Self{rows:wet.to_le_bytes().map(u8::reverse_bits),ramp:Some(ramp)}
+    }
+
     pub(super) const OPEN: Self = Self {
         rows: [u8::MAX; 8],
         ramp: None,

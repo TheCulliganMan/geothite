@@ -226,6 +226,7 @@ impl CrystalRuntime {
             data.materialize_route_complexity_ridge()?;
             data.materialize_route12_bog_shore()?;
             data.materialize_ely_long_shore()?;
+            data.materialize_ely_clinic_verge()?;
             let added = data.materialize_trainer_event_receipts()?;
             if !added.is_empty() {
                 eprintln!("Northstar trainer receipt declarations ({}): {}", added.len(), added.join(", "));

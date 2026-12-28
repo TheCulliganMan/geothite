@@ -734,6 +734,38 @@ pub(super) fn seasonal_water_paint<'a>(
 
     if winter::seasonal_raw_at(name, p, permission) || park_edge {
         let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
+        // The original Ely pool uses six repeated straight concrete-looking
+        // banks. Round just its authentic source shoreline; all water/ice
+        // movement cells and both rod openings stay intact. Warm shallow
+        // pixels remain on the continuous animated lake field.
+        if name=="MnEly" && source.map.attributes.tileset_name=="mn_ely_snow" && !hole
+            && crystal_core::northstar::winter_scenery::ely_pond_glyph(position[0],position[1],block,u16::from(glyph))
+            && (0..8).any(|y|(0..8).any(|x|crystal_core::northstar::winter_scenery::ely_pond_depth((position[0]*8+x) as f32+0.5,(position[1]*8+y) as f32+0.5)<3.5))
+        {
+            let palette=if phase.frozen() {
+                if night {[[134,160,194],[80,111,142],[123,178,210],[84,137,175]]}
+                else {[[231,244,247],[122,157,172],[186,224,235],[128,183,215]]}
+            } else if night {[[66,97,96],[94,108,105],[59,75,80],[148,167,173]]}
+                else {[[161,197,106],[185,172,127],[112,126,119],[217,213,188]]};
+            frame.palette=palette;
+            let mut wet=0u64;
+            for y in 0..8 { for x in 0..8 {
+                let (gx,gy)=(position[0]*8+x as i32,position[1]*8+y as i32);
+                let d=crystal_core::northstar::winter_scenery::ely_pond_depth(gx as f32+0.5,gy as f32+0.5);
+                let speck=(gx*13+gy*17).rem_euclid(19);
+                let i=y*8+x;
+                frame.indices[i]=if phase.frozen() {
+                    if d < -1.6 {0} else if d<0.7 {if speck<5{0}else{1}}
+                    else if d<2.1 || speck==0 {3} else {2}
+                } else if d>0.7 {
+                    wet|=1u64<<i;
+                    if d<2.4{1}else if speck<2{1}else{2}
+                } else if d> -1.2 {2} else if speck<3 {3} else {if d< -3.2{0}else{1}};
+            }}
+            frame.priority_from_row=None;
+            return Some(Paint{slot,fill:if phase.frozen(){Fill::Tile}
+                else{Fill::Lake(lake::Ripples::at(position),lake::WaterMask::shoreline(wet,water))}})
+        }
         // New town lake outlines use the original authored native granite
         // shore glyphs in some WATER quadrants. Keep them as frosted banks
         // rather than painting their vertical rock face flat ice. The open
