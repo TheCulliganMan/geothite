@@ -17,8 +17,8 @@ def live_mix(label,w):
  # Studio uses the same vertex pigment binding as the native Rust view.
  # The editable native four-ink weights remain separate and unmodified.
  if label in ('narrow angular spectral eye socket','tiny pointed spectral gaze','sharp angled brow blade','swept horn','forked crown crest'):return w
- transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.71,.60),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.48,.48)}
- a,b=transfers.get(label,(.15,.42) if label.startswith('jagged base spray blade') else (.61,.65))
+ transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.43,.36),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.48,.48)}
+ a,b=transfers.get(label,(.15,.42) if label.startswith('jagged base spray blade') else (.38,.38))
  x,y,z,k=w
  return(x*(1-a),y+x*a+z*b,z*(1-b),k)
 def material(species):
@@ -126,19 +126,19 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label in ('webbed palm','upper current arm','raised blade of spiral foam'):
    teeth=max(max(0,1-abs(t-c)/w)**.72*h for c,w,h in ((.28,.16,.85),(.51,.13,.5),(.79,.16,1.0)))
   skew=(.035 if fluid else .11 if serrated else .045)*math.sin(t*(7 if fluid else 13)+phase)
-  W=width(t)*r*(1+skew*u+(.075 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
+  W=width(t)*r*(1+skew*u+(.30 if label=='raised blade of spiral foam' else .13 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*((.96+.04*abs(f)) if fluid else (.85+.15*abs(f)));
   if label in ('upper current arm','webbed palm'):
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
-   roll=.08 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
+   roll=.49 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
    if label=='lower current leg':roll=.57
-   if label in ('upper current arm','webbed palm'):roll=.43
+   if label in ('upper current arm','webbed palm'):roll=.72
    # Offset across the sheet so the outer edges bend along the flow,
    # and the open centre is a different plane than the upper curl.
    sweep=roll*W*(u*u-.40)*(1 if phase>=0 else -1)
-   depthfactor=.72+.24*(1-u*u) if label=='interwoven current' else .88+.10*(1-u*u)
+   depthfactor=.64+.28*(1-u*u) if label=='interwoven current' else .88+.10*(1-u*u)
    pos=p+U*(u*W)+V*(f*D*depthfactor+sweep)
   else:pos=p+U*(u*W)+V*(f*D)
   if label in ('interwoven current','upper current arm') and .012<t<.988:
@@ -155,6 +155,10 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     if extent>limit*.50:
      corrected=limit*.50*(1+math.tanh((extent-limit*.50)/(limit*.50)))
      pos-=direction*(extent-corrected)
+  if label=="interwoven current":
+   # The new cambered breaker has a wider low lip; lift only near the
+   # physical pool. No hard clipping or zero-normal underside.
+   y=pos.y-.23;pos.y=.23+.5*(y+math.sqrt(y*y+.09))
   if label=="lower current leg" or label.startswith('jagged base spray blade'):pos.y=max(.25,pos.y)
   tipfoam=foam or (t>.68 and label in ("curved web finger","webbed palm","swept horn","forked crown crest"))
   if label=='raised blade of spiral foam':
@@ -183,7 +187,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     # Conform both sides of this closed whitewater skin to the exact round
     # current. It is a soft surface layer, not a tangent board standing off
     # the wave, so the white edge has no false black shadow gap.
-    angle=theta+.31*q*math.cos(a)
+    angle=theta+.48*q*math.cos(a)
     P,normal=surface_normal(u,angle)
     pos=P+normal*(.19+.085*q*math.sin(a))
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
@@ -199,7 +203,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     lo,hi=(.09,.96) if label=='upper current arm' else (.08,.91)
     v=lo+(hi-lo)*t;theta=azimuth+.12*math.sin(4*t+phase)+.035*math.sin(9*t+phase)
     taper=stip(t)**.60
-    angle=theta+(.40 if label=='upper current arm' else .24)*taper*math.cos(a)
+    angle=theta+(.55 if label=='upper current arm' else .24)*taper*math.cos(a)
     P,normal=surface_normal(v,angle)
     pos=P+normal*(.45+.13*taper*math.sin(a))
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
@@ -211,12 +215,12 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 # One high breaking wave with a continuous descending curtain to the
 # shallow base. The second loft is its inner return wall, joining the
 # shoulder and lower apron; never two independent horizontal ribbon loops.
-blade('interwoven current','body',[(-21,73,-4),(-9,83,-13),(8,85,-18),(25,79,-21),(34,67,-19),(35,54,-14),(31,40,-8),(25,27,0),(15,15,9),(3,10,15)],lambda t:12.8+5.8*wave(t)-2.0*t,lambda t:9.3+3.7*wave(t),38,20,.7,False,True)
-blade('interwoven current','body',[(-20,74,2),(-20,66,11),(-18,56,16),(-15,45,18),(-12,35,15),(-7,24,12),(0,16,10),(10,12,8),(17,10,7)],lambda t:8.8+4.4*wave(t)+2.2*t,lambda t:6.0+3.2*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-17,82,-8),(-4,92,-10),(10,99,-14),(23,97,-18),(34,88,-19),(43,74,-16),(45,62,-12)],lambda t:10.4+5.0*wave(t),lambda t:2.8+1.3*wave(t),32,20,.1,True,True,True)
+blade('interwoven current','body',[(-21,73,-4),(-9,83,-13),(8,85,-18),(25,79,-21),(34,67,-19),(35,54,-14),(31,40,-8),(25,27,0),(15,15,9),(3,10,15)],lambda t:16.0+3.5*wave(t)-3.0*t,lambda t:2.8+1.3*wave(t),38,20,.7,False,True)
+blade('interwoven current','body',[(-20,74,2),(-20,66,11),(-18,56,16),(-15,45,18),(-12,35,15),(-7,24,12),(0,16,10),(10,12,8),(17,10,7)],lambda t:11.0+3.2*wave(t)+2.0*t,lambda t:3.7+1.5*wave(t),38,20,-1.6,False,True)
+blade('raised blade of spiral foam','body',[(-17,82,-8),(-4,92,-10),(10,99,-14),(23,97,-18),(34,88,-19),(43,74,-16),(45,62,-12)],lambda t:12.2+5.0*wave(t)+1.9*math.sin(4*PI*t)**2,lambda t:1.65+.8*wave(t),32,20,.1,True,True,True)
 blade('raised blade of spiral foam','body',[(-15,25,12),(-9,20,10),(1,15,12),(13,14,13),(21,13,10)],lambda t:4.0+3.2*wave(t),lambda t:1.6+1.0*wave(t),30,18,1.9,True,True,True)
 # Short asymmetric neck, visually carried on the left by the high arch.
-blade('slanted neck and shoulder surge','body',[(-23,69,-7),(-18,76,-10),(-12,82,-5),(-12,88,1),(-13,94,8)],lambda t:7.7+3.5*wave(t),lambda t:4.1+2.5*wave(t),24,20,-.7,True,False,True)
+blade('slanted neck and shoulder surge','body',[(-23,69,-7),(-18,76,-10),(-12,82,-5),(-12,88,1),(-13,94,8)],lambda t:7.3+3.1*wave(t),lambda t:2.7+2.0*wave(t),24,20,-.7,True,False,True)
 # Thin angular profile mask angled toward the same leftward profile as
 # the sprite. No inflated humanoid forehead or face sockets.
 
@@ -258,33 +262,33 @@ for side in (-1,1):
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
 
  if s<0:
-  horn=[(-9,96,-3),(-8,102,-3),(-10,107,-10),(-10,111,-18),(-9,115,-25)]
-  fork=[(-8,98,-3),(-12,105,-6),(-14,108,-14),(-15,111,-21)]
+  horn=[(-9,96,-3),(-8,102,-3),(-13,107,-11),(-15,111,-20),(-19,115,-28)]
+  fork=[(-8,98,-3),(-12,105,-6),(-17,108,-15),(-22,111,-25)]
  else:
-  horn=[(7,96,-3),(6,103,-4),(7,108,-12),(9,113,-20),(10,116,-26)]
-  fork=[(8,98,-3),(13,104,-8),(17,107,-16),(19,110,-23)]
+  horn=[(7,96,-3),(6,103,-4),(10,108,-13),(14,113,-22),(18,116,-29)]
+  fork=[(8,98,-3),(13,104,-8),(20,107,-16),(25,110,-26)]
  horn=[headturn(p) for p in horn];fork=[headturn(p) for p in fork]
- blade('swept horn',crest,horn,lambda t:4.9-1.8*t+1.8*wave(t),lambda t:2.8-.5*t,24,18,s*.5,False,True,True)
- blade('forked crown crest',crest,fork,lambda t:4.3-1.7*t,lambda t:2.1,20,16,s*.7,False,True,True)
+ blade('swept horn',crest,horn,lambda t:5.2-1.9*t+1.95*wave(t),lambda t:2.25-.45*t,24,18,s*.5,False,True,True)
+ blade('forked crown crest',crest,fork,lambda t:4.6-1.8*t,lambda t:1.75,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,80,0),(-27,77,-5),(-36,68,-13),(-42,58,-17),(-44,48,-8),(-47,40,3),(-50,34,12),(-53,28,22),(-54,22,29)]
+  upper=[(-15,80,0),(-27,77,-5),(-38,68,-13),(-46,58,-17),(-48,48,-8),(-49,40,3),(-51,33,13),(-53,27,22),(-54,22,29)]
  else:
-  upper=[(15,80,-8),(28,76,3),(38,67,14),(44,58,23.2),(46,48,17),(49,41,11),(52,34,5),(54,28,0),(55,21,-4)]
+  upper=[(15,80,-8),(28,76,3),(39,67,14),(47,58,23.2),(49,48,17),(51,41,11),(53,34,5),(54,27,0),(55,21,-4)]
  # Shoulder to palm is the SAME folded moving water sheet. Width
  # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
  # Runtime three-joint skin follows the longitudinal source rings.
  palmflare=lambda t:math.exp(-((t-.82)/.22)**2)
- blade('upper current arm',arm,upper,lambda t:8.2+1.8*wave(t)+6.7*palmflare(t),lambda t:3.5+1.3*palmflare(t),54,20,s*.9,False,True)
+ blade('upper current arm',arm,upper,lambda t:5.4+1.8*wave(t)+9.6*palmflare(t),lambda t:1.45+.75*palmflare(t),54,20,s*.9,False,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
   X=s*(53+6.9*i);outer=s*(5+5*i);Y=28+1.5*abs(i)
   Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=13*i;points=[(s*(53+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
-  blade('curved web finger',tip,points,lambda t:4.6*(1-.72*t),lambda t:3.0-1.15*t,24,16,s*.9+i*.6,True,True,True)
+  blade('curved web finger',tip,points,lambda t:4.2*(1-.72*t),lambda t:1.4-.60*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
  depth=1 if s<0 else -1;leg=[(s*3,35,2),(s*7,27,depth*4),(s*13,19,depth*8),(s*22,11,depth*14),(s*32,5,depth*22),(s*38,2,depth*29)]
- blade('lower current leg',foot,leg,lambda t:8.0+16.0*t+3.0*wave(t),lambda t:3.0+1.3*wave(t),24,20,s*.6,False,True)
+ blade('lower current leg',foot,leg,lambda t:5.5+19.0*t+2.0*wave(t),lambda t:1.45+.85*wave(t),24,20,s*.6,False,True)
  # Thin wedge feet: source's sharp triangular feet, not bulbous boots.
  def floorheight(t,a):
   u,f=section(a);r=stip(t)**.34;raw=1.7+.7*math.sin(t*7)+(2.6+1.1*math.sin(t*8))*r*f;return .5*(raw+math.sqrt(raw*raw+.09))
