@@ -1,0 +1,74 @@
+[
+  {
+    "id": "mn_portrait_ice_agent",
+    "bbox": [
+      7,
+      5,
+      49,
+      54
+    ],
+    "opaque": 946,
+    "palette": 30,
+    "sha256": "99e096b2e077f58d2f467c63f69be1be044579ca91352aab46c02a7a0be1f8c2"
+  },
+  {
+    "id": "mn_portrait_ice_operative",
+    "bbox": [
+      17,
+      1,
+      39,
+      54
+    ],
+    "opaque": 732,
+    "palette": 27,
+    "sha256": "f94d5f991981407d3a04d62926d5da623ca1ef9dd944f69d3f31c1218852b6aa"
+  },
+  {
+    "id": "mn_portrait_ice_enforcer",
+    "bbox": [
+      14,
+      1,
+      42,
+      54
+    ],
+    "opaque": 914,
+    "palette": 27,
+    "sha256": "187f2f9222ae68f5fe1141be1805c9dfbe5952667fb3c3d96e8bb27490855f8f"
+  },
+  {
+    "id": "mn_ice_dax",
+    "bbox": [
+      9,
+      1,
+      46,
+      54
+    ],
+    "opaque": 1082,
+    "palette": 29,
+    "sha256": "423956eeacf79a5dbd704653f64c54f37895bd5d7585977aa1f3cbe794260445"
+  },
+  {
+    "id": "mn_ice_tova",
+    "bbox": [
+      14,
+      2,
+      41,
+      54
+    ],
+    "opaque": 768,
+    "palette": 28,
+    "sha256": "aba890e9e517e628939b14ca5c7ad130deb2dffeb91a97efbcf76a1d58e1a8a4"
+  },
+  {
+    "id": "mn_ice_bell",
+    "bbox": [
+      12,
+      1,
+      43,
+      54
+    ],
+    "opaque": 959,
+    "palette": 26,
+    "sha256": "0f56ef286d83ddd14db35e395c53c6dfb8d1733506be9cfdf74b3863f98476fc"
+  }
+]

@@ -217,6 +217,75 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn six_ice_v3_portraits_are_distinct_connected_native_silhouettes() -> Result<()> {
+        let crew = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ice_broadcast/crew/redesign");
+        let mut silhouettes = std::collections::BTreeSet::new();
+        for (id, crew_file, eye) in [
+            ("mn_portrait_ice_agent", None, [31, 13]),
+            ("mn_portrait_ice_operative", None, [31, 6]),
+            ("mn_portrait_ice_enforcer", None, [30, 5]),
+            ("mn_ice_dax", Some("dax.json"), [30, 5]),
+            ("mn_ice_tova", Some("tova.json"), [26, 7]),
+            ("mn_ice_bell", Some("bell.json"), [26, 6]),
+        ] {
+            let rgba = if let Some(file) = crew_file {
+                cast_pixels::portrait(id, &fs::read(crew.join(file))?)?
+            } else {
+                let art = REVISIONS
+                    .iter()
+                    .find(|r| r.id == id)
+                    .context("ICE revision")?
+                    .art;
+                cast_pixels::portrait(id, art)?
+            };
+            assert_eq!(rgba.len(), 56 * 56);
+            assert!(rgba.iter().all(|p| p[3] == 0 || p[3] == 255));
+            let mask: Vec<bool> = rgba.iter().map(|p| p[3] == 255).collect();
+            let occupied = mask.iter().filter(|&&p| p).count();
+            assert!((650..=1200).contains(&occupied), "{id} silhouette area");
+            assert!(silhouettes.insert(mask.clone()), "{id} repeated silhouette");
+            let first = mask.iter().position(|&p| p).context("ICE visible figure")?;
+            let mut seen = vec![false; mask.len()];
+            let mut pending = vec![first];
+            seen[first] = true;
+            while let Some(i) = pending.pop() {
+                let (x, y) = (i % 56, i / 56);
+                for (nx, ny) in [
+                    (x.wrapping_sub(1), y),
+                    (x + 1, y),
+                    (x, y.wrapping_sub(1)),
+                    (x, y + 1),
+                ] {
+                    if nx < 56 && ny < 56 {
+                        let n = ny * 56 + nx;
+                        if mask[n] && !seen[n] {
+                            seen[n] = true;
+                            pending.push(n);
+                        }
+                    }
+                }
+            }
+            assert_eq!(
+                seen.iter().filter(|&&p| p).count(),
+                occupied,
+                "{id} disconnected ink"
+            );
+            assert_eq!(
+                rgba[eye[1] * 56 + eye[0]],
+                [255, 240, 210, 255],
+                "{id} actual anime eye highlight"
+            );
+            let [left, top, width, height] =
+                crate::trainer_talking::focus(id).context("ICE talking focal area")?;
+            assert!(
+                eye[0] >= left && eye[0] < left + width && eye[1] >= top && eye[1] < top + height,
+                "{id} face crop misses eye"
+            );
+        }
+        assert_eq!(silhouettes.len(), 6);
+        Ok(())
+    }
+    #[test]
     fn costume_whites_and_enclosed_spaces_have_distinct_alpha() -> Result<()> {
         for (name, x, y, alpha) in [
             ("bird_keeper", 40, 44, 0),
