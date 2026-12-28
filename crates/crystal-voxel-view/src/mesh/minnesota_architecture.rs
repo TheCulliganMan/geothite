@@ -49,6 +49,7 @@ pub(super) fn append_landmarks(
     shore_gate::append(mesh,frame,cells,g,claimed);
 }
 mod prairie_lab;
+mod campus_hall;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -1294,6 +1295,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if campus_hall::applies(owner, door, site) {
+        campus_hall::append(mesh, grid, site, paintings, local_snow);
+        return;
+    }
     if fair_grandstand::applies(owner, door, site) {
         fair_grandstand::append(mesh, grid, site, paintings);
         return;
