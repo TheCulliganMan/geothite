@@ -17,6 +17,13 @@ const UV_Y: f32 = 10000.;
 const UV_STRIDE: f32 = 1024.;
 
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
+    if name=="MnIceCargoBasement" {
+        // Plain steel deck from the exact underground $48 source.
+        // Keep the eight bus/rail blocks, grilles, shutters, stairs and
+        // original control faces native; no repaint of a gameplay sign.
+        return plans().iter().find(|p|p.map==name)?.cell(x,z)
+            .filter(|&(b,r)|b==0x48 && r==b'.').map(|_|17);
+    }
     let c = *floors().get(name)?.get(z)?.as_bytes().get(x)?;
     (b'a'..=b'q').contains(&c).then(|| c - b'a').or_else(|| (b's'..=b'x').contains(&c).then(|| c - b'a'))
 }
@@ -101,7 +108,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
     };
-    if !floors().contains_key(&p.map)
+    if (p.map!="MnIceCargoBasement" && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles
             .is_some_and(|s| s.x as usize == p.width && s.y as usize == p.height)
@@ -128,6 +135,13 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         };
         let source = &tile.source;
+        if p.map=="MnIceCargoBasement" {
+            const GLYPHS:[u16;16]=[246,245,246,245,244,243,244,243,246,245,246,245,244,243,244,243];
+            if source.subtile_row>=4 || source.subtile_column>=4
+                || source.tile_index!=GLYPHS[source.subtile_row as usize*4+source.subtile_column as usize] {
+                continue;
+            }
+        }
         let reviewed_threshold=kind==20 ||
             (kind==23 && p.map=="MnDuluthOreBridge" && z==9 && (4..=5).contains(&x));
         if source.tileset_id.as_ref() != p.bank
@@ -181,6 +195,24 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cargo_steel_floor_only_owns_authentic_plain_deck(){
+        let p=plans().iter().find(|p|p.map=="MnIceCargoBasement").unwrap();
+        let mut count=0;
+        for z in 0..p.height {for x in 0..p.width{
+            let (block,role)=p.cell(x,z).unwrap();
+            let want=(block==0x48 && role==b'.').then_some(17);
+            assert_eq!(material(&p.map,x,z),want);
+            if want.is_some(){count+=1;}
+        }}
+        assert!(count>150);
+        assert_eq!(material(&p.map,11,12),Some(17),"actual player guard approach");
+        assert_eq!(material(&p.map,12,12),Some(17),"actual guard approach");
+        assert_eq!(material(&p.map,9,12),Some(17),"actual witnessed battle target");
+        assert_eq!(material(&p.map,5,18),None,"real exit untouched");
+        assert_eq!(material(&p.map,23,4),None,"relay warp untouched");
+    }
+
     #[test]
     fn dispatcher_home_material_charts_keep_original_walk_and_mat_plots() {
         let p=plans().iter().find(|p| p.map=="MnMinneapolisDispatcherHouse").unwrap();
