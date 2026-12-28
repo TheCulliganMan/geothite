@@ -17,6 +17,8 @@ mod footings;
 mod joinery;
 #[path = "atlas_mankato.rs"]
 mod mankato;
+#[path = "atlas_winona_field.rs"]
+mod winona_field;
 #[path = "atlas_tulips.rs"]
 mod tulips;
 pub(super) use tulips::tree_border;
@@ -88,6 +90,9 @@ pub(super) fn append(
         if lot.authored_neighborhood(mesh, paintings, Asset::Bungalow, label, "MnWinona", [7, 7]) {
             return true;
         }
+    }
+    if label == "northstar/field-station" && winona_field::append(mesh, grid, paintings, rect, entrance) {
+        return true;
     }
     let model = match (label, rect[2], rect[3], entrance) {
         ("northstar/glacier-station", 8, 8, 3) => STATION,
