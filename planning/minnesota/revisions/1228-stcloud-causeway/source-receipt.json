@@ -1,0 +1,246 @@
+{
+  "pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "map": "MnStCloud",
+  "tileset": "mn_outdoor_modern_stairs_glacier_rail",
+  "dimensions_metatiles": [
+    24,
+    18
+  ],
+  "metatile_rectangle_exclusive": [
+    11,
+    8,
+    13,
+    11
+  ],
+  "walk_rectangle_exclusive": [
+    22,
+    16,
+    26,
+    22
+  ],
+  "glyph_rectangle_exclusive": [
+    44,
+    32,
+    52,
+    44
+  ],
+  "deck_walk_cells": 12,
+  "rail_walk_cells": 12,
+  "deck_glyph_cells": 48,
+  "rail_glyph_cells": 48,
+  "layout_sha256": "589242035b55741fc8ceac2a68fe051657ac406e7ef3726392fcc2a1c0621a49",
+  "exact_native_cells": [
+    {
+      "metatile": [
+        11,
+        8
+      ],
+      "block": 68,
+      "glyphs": [
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "FLOOR",
+        "WALL",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        12,
+        8
+      ],
+      "block": 70,
+      "glyphs": [
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74
+      ],
+      "roles": [
+        "FLOOR",
+        "WALL",
+        "FLOOR",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        11,
+        9
+      ],
+      "block": 68,
+      "glyphs": [
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "FLOOR",
+        "WALL",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        12,
+        9
+      ],
+      "block": 70,
+      "glyphs": [
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74
+      ],
+      "roles": [
+        "FLOOR",
+        "WALL",
+        "FLOOR",
+        "WALL"
+      ]
+    },
+    {
+      "metatile": [
+        11,
+        10
+      ],
+      "block": 68,
+      "glyphs": [
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6
+      ],
+      "roles": [
+        "WALL",
+        "FLOOR",
+        "WALL",
+        "FLOOR"
+      ]
+    },
+    {
+      "metatile": [
+        12,
+        10
+      ],
+      "block": 70,
+      "glyphs": [
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74,
+        6,
+        6,
+        6,
+        74
+      ],
+      "roles": [
+        "FLOOR",
+        "WALL",
+        "FLOOR",
+        "WALL"
+      ]
+    }
+  ],
+  "native_object_count": 10,
+  "draw_only": true,
+  "pack_assets_changed": false,
+  "native_after_capture": "pending exact integrated build",
+  "native_guide_before": {
+    "renderer_source": "3e84e4b15608e720420aec7a1177a1fee4c26222",
+    "hosted_version": 2026122801,
+    "crop_walk_tiles": [
+      18,
+      13,
+      47,
+      31
+    ],
+    "sources": {
+      "day": {
+        "file": "st-cloud-day-5871e123ee2e02d336443a92f6f7909f35c2ef0e4d536cfb1e7b0532ab2e0d2c.png",
+        "sha256": "5871e123ee2e02d336443a92f6f7909f35c2ef0e4d536cfb1e7b0532ab2e0d2c",
+        "crop_sha256": "adba47050850579bd8589b6360f66bca10e839b00d7adca5d4c6a95dce69c806"
+      },
+      "snow-day": {
+        "file": "st-cloud-snow-day-72e5333068d036e543210adbfde26c422f5981a51688bda7c77a1e39a84f74a4.png",
+        "sha256": "72e5333068d036e543210adbfde26c422f5981a51688bda7c77a1e39a84f74a4",
+        "crop_sha256": "a3fb473af9b4b42d0f8ed2e5f3144309be36fcf1ea03eb6843475bdabf9c3f07"
+      }
+    }
+  }
+}
