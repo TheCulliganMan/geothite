@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { installers, readUpdate, release, validateRelease } from './northstar-release.mjs';
 import { stageClient } from './stage-northstar-client.mjs';
+import { refreshDexShell } from './refresh-northstar-dex-shell.mjs';
 import { writeGuideFixture } from './agent-guide-fixture.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
@@ -81,7 +82,7 @@ async function fixture(t) {
   await copyFile(join(root,'web-client/explorer/guide.js'),join(folder,'web-client/explorer/guide.js'));
   await writeFile(join(folder,'package.json'),JSON.stringify({type:'module'}));
   const verifierPath = join(tools, 'northstar-release.mjs');
-  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms','world-atlas','northstar-story-route'])
+  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms','world-atlas','northstar-story-route','refresh-northstar-dex-shell'])
     await copyFile(join(import.meta.dirname,name+'.mjs'),join(tools,name+'.mjs'));
   await writeFile(join(tools, 'northstar-release.json'), JSON.stringify(plan));
   const key = t.mock.method(crypto, 'createPublicKey', () => publicKey);
@@ -139,6 +140,9 @@ async function stageWeb({ folder, site, plan }) {
   execFileSync(shell, ['-s', '--', 'web'], { cwd: folder, input: script.replaceAll('\r\n', '\n') });
   await mkdir(join(site, 'tui'));
   await mkdir(join(site, 'pokedex/releases/fixture-1'), { recursive: true });
+  await mkdir(join(site, 'pokedex/species'), { recursive: true });
+  const dexShell = await readFile(join(site,'index.html'),'utf8');
+  const dexPage = (page, data='') => refreshDexShell(dexShell,'<title>Northstar Dex '+page+'</title><template id="guide-page" data-page="'+page+'">'+data+'</template>');
   await mkdir(join(site, 'northstar/sounds/Recordings'), { recursive: true });
   for (const file of ['app.js', 'state-fair.js', 'style.css']) {
     await copyFile(join(client, 'pokedex', file), join(site, 'pokedex', file));
@@ -147,10 +151,11 @@ async function stageWeb({ folder, site, plan }) {
   for (const [file, data] of Object.entries({
     'northstar/index.html': 'redirect',
     'tui/index.html': '<meta content="0;url=/#play/2d">',
-    'pokedex/index.html': '<template id="guide-page"><a href="/pokedex/releases/fixture-1/pokedex.json"></a></template>',
-    'pokedex/moves.html': 'moves',
+    'pokedex/index.html': dexPage('index','<a href="/pokedex/releases/fixture-1/pokedex.json"></a>'),
+    'pokedex/moves.html': dexPage('moves'),
+    'pokedex/species/fixture.html': dexPage('entry'),
     'pokedex/releases/fixture-1/pokedex.json': '[]',
-    'pokedex/state-fair.html': 'fair',
+    'pokedex/state-fair.html': dexPage('state-fair'),
     'northstar/minnesota.mp4': 'movie',
     'northstar/sounds/index.html': '<script data-file="Recordings/track.wavz"></script>',
     'northstar/sounds/Recordings/track.wavz': 'track',
@@ -178,6 +183,11 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   }
   const check = () => verifier.checkSite(site);
   const result = await check();
+  const speciesPage=join(site,'pokedex/species/fixture.html');
+  const currentSpecies=await readFile(speciesPage,'utf8');
+  await writeFile(speciesPage,currentSpecies.replace('href="/#maps"','href="#maps"'));
+  await assert.rejects(check(), /Stale Dex shell pages/);
+  await writeFile(speciesPage,currentSpecies);
   assert.equal(result.recordings, 1);
   assert.equal(result.installers.windows, items.windows.installer);
   const record = {

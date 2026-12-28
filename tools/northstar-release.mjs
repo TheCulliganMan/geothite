@@ -8,6 +8,7 @@ import { dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { playerAssets, shellAssets, verifyWorldGuide } from './stage-northstar-client.mjs';
 import { publishAgentGuide } from './stage-northstar-agent.mjs';
+import { refreshStagedSite } from './refresh-northstar-dex-shell.mjs';
 
 export const release = JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
 const { desktop } = release;
@@ -260,6 +261,9 @@ export async function checkSite(root, record) {
     'Staged renderer does not match the signed desktop release');
   allowed.add(selector[1]);
   for (const name of [module, binary, worker[0], audio + '.js', audio + '.wasm']) allowed.add(name.slice(2));
+  // Copied predecessor Dex templates may carry an obsolete site shell. Every
+  // staged page must share the canonical home navigation and current revision.
+  await refreshStagedSite(root,true);
   const dex = await read('pokedex/index.html');
   assert.match(dex, /id="guide-page"/);
   // Existing exports can retain versioned media and catalog URLs.
