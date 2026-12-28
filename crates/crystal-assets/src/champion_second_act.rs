@@ -1106,6 +1106,73 @@ const BIRCH_SEEN: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
 const OX_SEEN: &str = "EVENT_MN_TALL_TALE_OX_REVEALED";
 const KEEPER_SEEN: &str = "EVENT_MN_TALL_TALE_CAMP_KEEPER_REVEALED";
 
+const FIELD_GROVE: &[&[&str]] = &[
+    &["ROWE: The water", "is back. So are"],
+    &["the old stories.", "People want proof."],
+    &["Help mark safe", "paths to keep"],
+    &["visitors away", "from the nests."],
+    &["Take Route 8 to", "STILLROOT GROVE."],
+    &["Read the birch on", "the west path,"],
+    &["prints in snow,", "moss by east pool."],
+    &["Reveal VERGLOOM.", "No catch needed."],
+    &["Report to me at", "ELY LEAGUE annex."],
+];
+
+const FIELD_TALE: &[&[&str]] = &[
+    &["ROWE: You found", "the birch spirit!"],
+    &["Now for BEMIDJI.", "TALL TALE TRAIL."],
+    &["Read the culvert,", "the tracks and"],
+    &["the timber stack.", "Help the worker."],
+    &["Find the blue ox", "and camp keeper."],
+    &["No catch needed.", "Return to ROWE"],
+    &["at the field hall", "in ELY's League."],
+];
+
+const FIELD_RECONCILED: &[&[&str]] = &[
+    &["ROWE: Three rare", "POKEMON are seen"],
+    &["on two trails.", "Good evidence!"],
+    &["Now I can mark", "the paths away"],
+    &["from their homes.", "Thanks, CHAMPION."],
+    &["Ask the clerk", "for your PP UP."],
+    &["If you want one", "more challenge,"],
+    &["talk to me again."],
+];
+
+const FIELD_TRIAL_OFFER: &[&[&str]] = &[
+    &["ROWE: Keepers", "guard these paths."],
+    &["My four partners", "patrol the lakes"],
+    &["and the woods.", "Their LV is 58-61."],
+    &["A keeper's match?", "It's your choice."],
+];
+
+const FIELD_TRIAL_WIN: &[&[&str]] = &[
+    &["ROWE: Well done.", "I'd trust your"],
+    &["team on my trail.", "Take a field prize"],
+    &["from me whenever", "you're ready."],
+];
+
+const FIELD_RESTORED: &[&[&str]] = &[
+    &["ROWE: The safe", "paths are marked."],
+    &["Kids can explore", "without chasing"],
+    &["rare POKEMON.", "Let them roam."],
+    &["Thank you for", "knowing their ways"],
+];
+
+const FIELD_DESK_OFFER: &[&[&str]] = &[
+    &["ROWE is planning", "safe trails."],
+    &["Find 3 legends.", "Sightings count."],
+    &["No catch needed.", "Then, if you want,"],
+    &["battle ROWE at", "the station."],
+    &["Visit our station?"],
+];
+
+const FIELD_LOBBY_OFFER: &[&[&str]] = &[
+    &["CHAMPION!", "The Cup is open."],
+    &["Four strong foes", "or help ROWE map"],
+    &["the restored land.", "Your choice."],
+    &["Go to the annex?"],
+];
+
 impl GameDataSet {
     /// Extend the existing optional Champion field survey with a genuine
     /// end-of-expedition trainer challenge. No title or legendary gate moves.
@@ -1138,25 +1205,9 @@ impl GameDataSet {
         let mut r = self.maps["MnChampionSurvey"].clone();
         // Every prior text label and menu destination remains present, even
         // on an existing save with either completed report or caught rare.
-        say(&mut r, "MnCupSurveyIntro", &[
-            &["ROWE: A field map", "needs witnesses."],
-            &["Route 8 leads to", "STILLROOT GROVE."],
-            &["Read all 3 clues.", "Reveal VERGLOOM."],
-            &["A sighting is", "enough. No catch."],
-            &["Return here with", "your field notes."],
-        ])?;
-        say(&mut r, "MnCupSurveyTaleIntro", &[
-            &["ROWE: Good work.", "Next: BEMIDJI."],
-            &["TALL TALE TRAIL.", "Read the culvert,"],
-            &["the tracks and", "the timber stack."],
-            &["Help the worker.", "Find both keepers."],
-            &["No catch needed.", "Report back here."],
-        ])?;
-        say(&mut r, "MnCupSurveyDone", &[
-            &["ROWE: Two legends", "now have records."],
-            &["Claim your PP UP", "from the clerk."],
-            &["One last test.", "Talk to me again."],
-        ])?;
+        say(&mut r, "MnCupSurveyIntro", FIELD_GROVE)?;
+        say(&mut r, "MnCupSurveyTaleIntro", FIELD_TALE)?;
+        say(&mut r, "MnCupSurveyDone", FIELD_RECONCILED)?;
         talk(&mut r, "MnCupSurveyBoard", &[
             &["FIELD EXPEDITION", "1. STILLROOT"],
             &["2. TALL TALE", "Just observe."],
@@ -1189,40 +1240,52 @@ impl GameDataSet {
             c("sjump", &["MnFieldRowe"]),
         ]);
         fight(&mut r, "MnFieldRowe", &class, SURVEY_TRAINER, SURVEY_WON, Some(TALE),
-            &[
-                &["ROWE: Every trail", "has its keepers."],
-                &["My team knows", "lake and woods."],
-                &["Four partners.", "LV 58-61."],
-                &["Ready to battle?"],
-            ],
-            &[
-                &["ROWE: Well done!", "You know the land."],
-                &["Your field prize", "is here with me."],
-            ],
+            FIELD_TRIAL_OFFER,
+            FIELD_TRIAL_WIN,
         )?;
         // The existing clerk PP UP prize remains unchanged. The new reward
         // has its own saved claim with the standard full-Bag retry.
         prize(&mut r, "MnFieldRowePrize", SURVEY_WON, SURVEY_GIFT, "LEFTOVERS", "1")?;
-        talk(&mut r, "MnFieldRowePrizeDone", &[
-            &["ROWE: Our map is", "open to everyone."],
-            &["Let the legends", "roam in peace."],
-        ])?;
+        talk(&mut r, "MnFieldRowePrizeDone", FIELD_RESTORED)?;
         crate::world_quests_north::edit(self, "MnChampionSurvey", |room| {
             room.scripts = r.scripts;
             Ok(())
         })?;
-        crate::world_quests_north::edit(self, "MnChampionAnnex", |a| say(a, "MnCupFieldOffer", &[
-            &["ROWE needs help", "with our map."],
-            &["Find 3 legends.", "Catch none if you"],
-            &["wish. Then battle", "the curator."],
-            &["Visit our station?"],
-        ]))?;
-        crate::world_quests_north::edit(self, LOBBY, |lobby| say(lobby, "MnCupLobbyOffer", &[
-            &["CHAMPION!", "The Cup is open."],
-            &["Four strong foes", "or a new field"],
-            &["expedition with", "ROWE. Your choice."],
-            &["Go to the annex?"],
-        ]))?;
+        crate::world_quests_north::edit(self, "MnChampionAnnex", |a| say(a, "MnCupFieldOffer", FIELD_DESK_OFFER))?;
+        crate::world_quests_north::edit(self, LOBBY, |lobby| say(lobby, "MnCupLobbyOffer", FIELD_LOBBY_OFFER))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod field_story_tests {
+    use super::*;
+    #[test]
+    fn post_title_field_story_compiles_exact_pages_and_names_optional_landmarks() -> Result<()> {
+        for pages in [
+            FIELD_GROVE, FIELD_TALE, FIELD_RECONCILED, FIELD_TRIAL_OFFER,
+            FIELD_TRIAL_WIN, FIELD_RESTORED, FIELD_DESK_OFFER, FIELD_LOBBY_OFFER,
+        ] {
+            let native = pages.iter().map(|p| AuthoredDialoguePage {
+                lines: p.iter().map(|l| (*l).to_owned()).collect()
+            }).collect::<Vec<_>>();
+            authored_dialogue::compile(&native)?;
+        }
+        let words = |pages: &[&[&str]]| pages.iter()
+            .flat_map(|p| p.iter().copied()).collect::<Vec<_>>().join(" ");
+        let grove = words(FIELD_GROVE);
+        for cue in ["Route 8", "STILLROOT GROVE", "west path", "prints in snow",
+            "moss by east pool", "VERGLOOM", "No catch needed", "ELY LEAGUE annex"] {
+            assert!(grove.contains(cue), "missing first field cue {cue}");
+        }
+        let tale = words(FIELD_TALE);
+        for cue in ["BEMIDJI", "TALL TALE TRAIL", "culvert", "tracks", "timber stack",
+            "worker", "blue ox", "camp keeper", "No catch needed", "ELY"] {
+            assert!(tale.contains(cue), "missing second field cue {cue}");
+        }
+        assert!(words(FIELD_RECONCILED).contains("Three rare POKEMON are seen on two trails"));
+        assert!(words(FIELD_TRIAL_OFFER).contains("It's your choice."));
+        assert!(words(FIELD_LOBBY_OFFER).contains("Your choice."));
         Ok(())
     }
 }

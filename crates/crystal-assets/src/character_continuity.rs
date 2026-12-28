@@ -641,7 +641,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 &[
                     "TAMARACK: CHAMPION! Come look at our old stake. Water's up to the mark again.",
                     "Your first partner's grown a bit, too. I'm proud of you.",
-                    "Go see your family. The field station can wait until tomorrow.",
+                    "Go see your family. When you're ready, come by the FIELD STATION to collect your restoration reward, if you haven't already.",
                 ],
             ),
             (

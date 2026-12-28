@@ -1969,7 +1969,7 @@ impl GameDataSet {
                 &[
                     "TAMARACK: Welcome home, CHAMPION! Come and see the river.",
                     "The little Pokemon are back where we first saw them. They have a home again, just as you do.",
-                    "TAMARACK: Go see your family and rest. The region will still be here tomorrow.",
+                    "TAMARACK: Go see your family. If you haven't collected your restoration reward, come by the FIELD STATION whenever you're ready.",
                 ],
             );
             followup(

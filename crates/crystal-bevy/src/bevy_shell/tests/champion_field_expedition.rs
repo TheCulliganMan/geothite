@@ -120,7 +120,8 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     talk(&mut c, face);
     page(&mut c, "MnCupSurveyIntro");
     c = art(c, "survey-01-visible-field-lead")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c, "MnCupSurveyIntro",
+        &["Route 8", "STILLROOT GROVE", "VERGLOOM", "No catch needed", "ELY LEAGUE annex"]);
     assert!(!event(&c, GROVE));
     seed(&mut c, &[SIGHT[0]])?;
     talk(&mut c, face);
@@ -146,7 +147,8 @@ fn postgame_survey_observation_reports_and_native_rowe_battle() -> Result<()> {
     select(&mut c, 1)?;
     page(&mut c, "MnCupSurveyDone");
     c = art(c, "survey-02-three-sightings-submitted")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c, "MnCupSurveyDone",
+        &["Three rare POKEMON", "two trails", "PP UP", "If you want one more challenge"]);
     assert!(event(&c, TALE));
     assert!(CAUGHT.iter().all(|f| !event(&c, f)));
     // A valid post-title fixture has all eight real badges, not just the
