@@ -750,6 +750,8 @@ pub struct VisibleShellController {
 fn sync_visible_controller_host_clock(shell: &mut BevyRuntimeShell) -> Result<()> {
     if startup_policy::is_minnesota(&shell.runtime) {
         let sample = NativeRtcSource::system_local().sample();
+        #[cfg(test)]
+        let sample = shell.test_controller_rtc_sample.unwrap_or(sample);
         let clock = &shell.shell.session().state().time;
         if clock.current_date != sample.date
             || clock.registers.hours != sample.hour
@@ -1260,6 +1262,10 @@ struct BevyRuntimeShell {
     runtime: CrystalRuntime,
     shell: RuntimeGameShell,
     latest_rtc_sample: Option<RuntimeRtcSample>,
+    // Only in native tests: deterministic local RTC for an explicit field
+    // controller fixture. Release controllers always sample the host clock.
+    #[cfg(test)]
+    test_controller_rtc_sample: Option<RuntimeRtcSample>,
     splash_screen: Option<VisibleSplashScreen>,
     intro_screen: Option<VisibleIntroScreen>,
     intro_audio_clock: Option<VisibleIntroSourceAudioClock>,
@@ -9612,6 +9618,8 @@ fn initialize_bevy_runtime_shell(
         runtime,
         shell,
         latest_rtc_sample: None,
+        #[cfg(test)]
+        test_controller_rtc_sample: None,
         splash_screen,
         intro_screen,
         intro_audio_clock: Some(VisibleIntroSourceAudioClock::new()?),
