@@ -79,6 +79,8 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
         paint(b'm', 0xd4b879);
         paint(b'n', 0x302d32);
         paint(b'#',0x201c24);
+        paint(b'S',mix(d.skin,0x754b38,38));
+        paint(b'e',mix(d.skin,0x4f352c,64));
     }
     if d.source == bug_catcher::ID {
         for (ink, color) in bug_catcher::INKS {
