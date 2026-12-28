@@ -14,7 +14,16 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
  verts=[];colors=[];faces=[]
  for j in range(rows+1):
   for i in range(1 if j in (0,rows) else sides):
-   p,c=sampler(j/rows,2*PI*i/sides);verts.append(xyz(p));colors.append(c)
+   p,c=sampler(j/rows,2*PI*i/sides)
+   if species=='valorythm' and name in ('electrode palm','padded electrode digit','padded thumb') and p[1]<53:
+    # The adult's lower two hands splay outwards in the actual
+    # packed art, not a duplicate upright upper-hand stance.
+    # Rotate each entire lower hand together around its exact
+    # pulse wrist, preserving all digit meshes and tip owners.
+    x,y,z=p;side=math.copysign(1,x);dx=x-side*44;dy=y-28
+    sn,cs=math.sin(-side*.35),math.cos(-side*.35)
+    p=(side*44+.92597114*(cs*dx-sn*dy),28+sn*dx+cs*dy,z)
+   verts.append(xyz(p));colors.append(c)
  def ring(j,i):return 1+(j-1)*sides+i%sides
  for i in range(sides):
   faces.append((0,ring(1,i),ring(1,i+1)))
@@ -66,7 +75,24 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
  def sample(t,a):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
   r=wave(t)**.42
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='valorythm' and name=='sweeping rhythm crest':
+   # The adult's conductor is a broad curved golden blade, not
+   # swollen rubber. Thin its actual depth, keeping the tallest
+   # part and silhouette's existing y-envelope exactly.
+   q.z=p.z+(q.z-p.z)*(.62-.14*clamp((t-.5)*2))
+  if species=='valorythm' and name=='rhythm arm':
+   # Broad native shoulder flows into a visibly narrow elbow
+   # and tapered wrist. Keep endpoint anchors where hands move.
+   delta=q-p
+   q=p+delta*(1-.18*wave(t)*clamp((t-.21)*2.7))
+   if p.y<40:
+    q.y+=2.5*wave(t)
+    if center(0)[1]<40:
+     seat=clamp(1-t/.30)**1.4
+     q.x-=math.copysign(1,p.x)*3.0*seat
+     q.y+=4.0*seat
+  return tuple(q),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
  y=52 if n==1 else 69
@@ -80,6 +106,7 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
    hip=math.exp(-((t-.28)/.18)**2)
    chest=math.exp(-((t-.73)/.21)**2)
    x=r*(12+13*hip+9*chest+(n-2)*2)*u;yy=10+49*t
+   if n==3:yy+=14*(1-t)**2;x*=1-.15*wave(t)*clamp((.58-t)*4)
    zz=3+r*(13+5*hip+5*chest)*f
   front=clamp((f-.04)*2.6)
   mark1=clamp(1-12*abs(t-(.57+.16*abs(u))))
@@ -100,6 +127,11 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
   yy=y-21+42*t;zz=2+21*r*f-7*t**3
   mask=clamp((f-.04)*3)*clamp((.77-t)*5)
   edge=clamp(1-8*abs(f-.18))*clamp((.83-t)*4)
+  if n==3:
+   # Original adult has a sharply bounded pale face and gold
+   # forehead slash around the brow. Avoid infant white globes.
+   mask=clamp((f-.17)*3.7)*clamp((.75-t)*6)
+   edge=max(edge,clamp(1-9*abs(f-.48))*clamp((t-.48)*5)*clamp((.92-t)*7))
   return(x,yy,zz),pigment(.95*mask,.94*edge*(1-mask),.96*(1-max(mask,edge)))
  mesh_part(species,'sculpted rhythm skull','head',28,32,head,0)
  def muzzle(t,a):
@@ -132,7 +164,14 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
   span=13+n*4
   def leg(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.45
-   return(side*(span*.44+span*.54*t)+r*(10-3*t)*u,31-23*t,6*t+r*(10-4*t)*f),pigment(.08*clamp(f),.93*clamp((t-.65)*4.2),.96*clamp((.80-t)*4.5))
+   x=side*(span*.44+span*.54*t)+r*(10-3*t)*u;yy=31-23*t;z=6*t+r*(10-4*t)*f
+   if n==3:
+    # Longer exposed adult thighs emerge from a higher pelvis,
+    # with a flexed shank and actual fixed planted sole.
+    x+=side*2.5*wave(t)*clamp((.90-t)*5)
+    z-=3.8*math.sin(2*PI*t)*wave(t)
+    yy+=3.5*wave(t)*clamp((.88-t)*5)
+   return(x,yy,z),pigment(.08*clamp(f),.93*clamp((t-.65)*4.2),.96*clamp((.80-t)*4.5))
   mesh_part(species,'resilient foot shank',foot,23,24,leg,0)
   def paw(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.55

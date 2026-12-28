@@ -1587,6 +1587,42 @@ mod tests {
     }
 
     #[test]
+    fn valorythm_mature_exposed_shanks_and_splayed_lower_electrodes_are_rooted() {
+        let parts:Vec<_>=RHYTHM.parts.iter().filter(|p|p.species=="valorythm").collect();
+        let body=parts.iter().find(|p|p.name=="elastic two-lobe torso").unwrap();
+        assert!(body.positions.iter().all(|v|v[1]>=23.9));
+        let inside=|part:&Part,v:[f32;3]| {
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hit=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5 {hit+=1;}
+            }
+            hit%2==1
+        };
+        for leg in parts.iter().filter(|p|p.name=="resilient foot shank") {
+            let foot=parts.iter().find(|p|p.joint==leg.joint&&p.name=="planted padded foot").unwrap();
+            assert!(leg.positions.iter().filter(|&&v|inside(body,v)).count()>80);
+            assert!(leg.positions.iter().filter(|&&v|inside(foot,v)).count()>60);
+        }
+        for side in ["left","right"] {
+            let lower=parts.iter().find(|p|p.joint==side&&p.name=="rhythm arm"&&p.positions.iter().all(|q|q[1]<42.)).unwrap();
+            let joint=format!("tip_{side}");
+            let palm=parts.iter().find(|p|p.joint==joint&&p.name=="electrode palm"&&p.positions.iter().all(|q|q[1]<45.)).unwrap();
+            assert!(lower.positions.iter().filter(|&&v|inside(body,v)).count()>60);
+            assert!(lower.positions.iter().filter(|&&v|inside(palm,v)).count()>90);
+            let sign=if side=="left"{-1.}else{1.};
+            let digits:Vec<_>=parts.iter().filter(|p|p.joint==joint&&p.name=="padded electrode digit"&&p.positions.iter().all(|q|q[1]<53.)).collect();
+            assert_eq!(digits.len(),3);
+            assert!(digits.iter().any(|p|p.positions.last().unwrap()[0]*sign>58.),
+                "lower hand visibly angled away from upper one");
+        }
+    }
+
+    #[test]
     fn verdigrim_has_high_canine_head_real_ore_knuckles_heavy_tail_and_live_mandible() {
         let parts:Vec<_>=VERDIGRIM.parts.iter().filter(|p|p.species=="verdigrim").collect();
         assert_eq!(parts.len(),20);

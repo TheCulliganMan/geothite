@@ -205,8 +205,19 @@ fn rhythm(m: &mut Model, name: &str) {
     m.hinge(CREST, [4, y + 12, 3]);
     super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, y, 6);
+    let first=m.mesh.positions.len();
     m.pair(lid, WHITE, [12, y, 20], [7, 8, 5]);
     m.eyes(HEAD, [0, y, 26], 12, 6);
+    if n==3 {
+        // Adult's alert angular eyes instead of infant circles. Keep
+        // exact width and forward eye envelope, live blink and pupil.
+        for (p, normal) in m.mesh.positions[first..].iter_mut().zip(&mut m.mesh.normals[first..]) {
+            let side=p[0].signum();
+            let slope=side*0.16;
+            p[1]=(y as f32)+(p[1]-(y as f32))*0.76+slope*(p[0]-side*12.);
+            *normal=Vec3::new(normal[0]-slope*normal[1]/0.76,normal[1]/0.76,normal[2]).normalize().to_array();
+        }
+    }
     let jaw = m.jaw([0, y - 6, 23]);
     m.taper(jaw, DARK, [0, y - 6, 24], [0, y - 9, 30], 4, 2);
     if n > 1 {
