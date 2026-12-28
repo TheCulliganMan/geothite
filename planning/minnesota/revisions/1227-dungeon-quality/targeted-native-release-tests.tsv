@@ -88,3 +88,8 @@
 "crystal-voxel-view"	"normal"	""	""	"species"	"prairie_rattler_original_closed_body_and_tail_native_owners"
 "crystal-voxel-view"	"normal"	""	""	"species"	"native_prairie_rattlers_keep_coiling_body_and_articulated_mouth_and_rattle"
 "crystal-bevy"	"normal"	""	""	"season"	"rainy_river_3d_battle_uses_actual_live_water_phase_and_permanent_ice_exceptions"
+"crystal-core"	"normal"	""	""	"correction"	"fair_dairy_fixed_ray_loads_at_authored_eight_tile_range_only"
+"crystal-bevy"	"ignored"	"CRYSTAL_CINEMATIC_STORY_PACK"	""	"correction"	"cinematic_optional_entrances_remain_optional"
+"crystal-voxel-view"	"normal"	""	""	"species"	"parafloss_has_three_elevated_broad_inked_silk_lobes_not_a_propeller"
+"crystal-voxel-view"	"normal"	""	""	"species"	"parafloss_domed_silk_ribs_follow_native_crest_and_hover_clips"
+"crystal-voxel-view"	"normal"	""	""	"species"	"milkweed_family_preserves_closed_valves_and_distinct_sail_canopies"
