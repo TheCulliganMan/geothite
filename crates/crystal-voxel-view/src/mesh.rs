@@ -203,6 +203,7 @@ mod native_home_timber;
 mod new_bark;
 mod mankato_native_canopies;
 mod metro_south_canopies;
+mod shore_native_canopies;
 mod moorhead_native_canopies;
 mod boundary_native_canopies;
 mod lake_native_canopies;

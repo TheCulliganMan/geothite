@@ -1,0 +1,39 @@
+//! The genuine Duluth MODERN full-crown owner uses the classic shore
+//! stand's actual native front tree. All other claims keep their old models.
+use crate::foliage::{GroveFamily,Tree};
+use crystal_render_api::VisualTileSource;
+use crystal_core::northstar::tree_seasons::shore::{ShoreTree,half_at};
+pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
+    if height!=4||!matches!(s.tileset_id.as_ref(),"mn_duluth_expanded"|"johto_modern")
+        ||s.metatile_id!=5||s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8{return None;}
+    let (clear,scale)=match half_at(map,p)?{
+        ShoreTree::Aspen=>(Tree::AtlasAspen,0.82),
+        ShoreTree::JackPine=>(Tree::WhitePine,0.74), // compact wind-carved pine
+        ShoreTree::Cedar=>(Tree::ScreenCedar,1.),
+        ShoreTree::WhitePine=>(Tree::WhitePine,0.91),
+        ShoreTree::Fir=>(Tree::Spruce,0.84), // pointed fir silhouette
+        ShoreTree::Spruce=>(Tree::ScreenSpruce,1.),
+        ShoreTree::Tamarack=>(Tree::Tamarack,0.86),
+    };
+    Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},scale))
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ #[test]fn duluth_source_preserves_evergreen_or_deciduous_for_each_actual_half(){
+    let mut count=0;
+    for y in (0..184).step_by(4){for x in (0..256).step_by(2){
+        let p=[x,y];let Some(kind)=half_at("MnDuluth",p)else{continue;};
+        let mut s=VisualTileSource{tileset_id:"johto_modern".into(),metatile_id:5,subtile_row:0,subtile_column:(x%4)as u8,tile_index:0x1e};
+        let (GroveFamily::Minnesota{tree: clear,..},scale)=screen("MnDuluth",p,&s,4,false).unwrap()else{panic!()};
+        assert_eq!(screen("MnDuluth",p,&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+        assert_eq!(matches!(kind,ShoreTree::Aspen|ShoreTree::Tamarack),matches!(clear,Tree::AtlasAspen|Tree::Tamarack));
+        assert!(screen("MnGrandMarais",p,&s,4,false).is_none());
+        s.tile_index=0x1f;
+        assert!(screen("MnDuluth",p,&s,4,true).is_none());
+        count+=1;
+    }}
+    assert_eq!(count,1198);
+ }
+}
+

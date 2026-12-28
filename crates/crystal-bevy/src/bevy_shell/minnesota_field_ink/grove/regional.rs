@@ -266,24 +266,12 @@ pub(super) fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree,
     let pick = (local % 9) as usize;
     let (tree, mut inks) = match stand {
         Stand::Shore => {
-            if broad == 0 && pick < 4 {
-                (&ASPEN, [1, 1, 2, 3])
-            } else {
-                (
-                    [
-                        &JACK_PINE,
-                        &CEDAR,
-                        &JACK_PINE,
-                        &WHITE_PINE,
-                        &CEDAR,
-                        &FIR,
-                        &SPRUCE,
-                        &JACK_PINE,
-                        &TAMARACK,
-                    ][pick],
-                    [1, 1, 2, 3],
-                )
-            }
+            use crystal_core::northstar::tree_seasons::shore::{ShoreTree,shore_tree};
+            (match shore_tree(pick,broad) {
+                ShoreTree::Aspen=>&ASPEN,ShoreTree::JackPine=>&JACK_PINE,
+                ShoreTree::Cedar=>&CEDAR,ShoreTree::WhitePine=>&WHITE_PINE,
+                ShoreTree::Fir=>&FIR,ShoreTree::Spruce=>&SPRUCE,ShoreTree::Tamarack=>&TAMARACK,
+            },[1,1,2,3])
         }
         Stand::Boreal => {
             if broad < 2 && pick < 5 {

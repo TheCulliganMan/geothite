@@ -471,3 +471,6 @@ mod tests {
         assert!(total.into_iter().all(|n|n>1000));
     }
 }
+
+#[path="tree_seasons/shore.rs"]
+pub mod shore;
