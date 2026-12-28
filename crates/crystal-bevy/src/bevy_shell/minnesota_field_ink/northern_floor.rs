@@ -37,9 +37,45 @@ fn ids(map: &str, bank: &str) -> &'static [u16] {
         ("MnR17", "mn_winter_border_pines") => &[0x01, 0x3c],
         ("MnR17", "mn_winter_border_pines_south") => &[0x01],
         ("MnR20", "mn_tamarack_thaw") => &[0x87],
+        ("MnR20", "mn_winter_tamarack") => &[0x02],
+        _ if map == "MnRainyRiverIcefields" && bank == "mn_winter_outdoor" => &[0x3c],
         _ if map == "MnElyShorePass" && bank == "mn_winter_north_shore" => &[0x83],
         _ => &[],
     }
+}
+// Original private lawn donor indices. Each is fully opaque; the 0xe1
+// checkered ground is not encounter grass, whose blades are separate 0xe3.
+const FLOOR_INK: [&[u8; 64]; 3] = [
+    b"1111111211111211111111121111111121111111111111111111211112111111",
+    b"2121211112321212212131211112121121212121121212321111212111121211",
+    b"1111111111111211112111111111111111111212112111211111111111111111",
+];
+fn authentic_lawn(source: &[BattleTransitionTile]) -> bool {
+    FLOOR_INK.iter().enumerate().all(|(j, mask)| {
+        source.get(0xe0 + j).is_some_and(|t| {
+            t.priority_from_row.is_none()
+                && t.indices
+                    .iter()
+                    .zip(mask.iter())
+                    .all(|(&i, &v)| i == v - b'0')
+        })
+    })
+}
+fn mixed_quadrants(roles: &[String], g: &[u8]) -> [u8; 16] {
+    std::array::from_fn(|i| {
+        let (x, y) = (i % 4, i / 4);
+        let q = y / 2 * 2 + x / 2;
+        let a = q / 2 * 8 + q % 2 * 2;
+        if roles.get(q).map(String::as_str) == Some("FLOOR")
+            && [a, a + 1, a + 4, a + 5]
+                .into_iter()
+                .all(|j| matches!(g[j], 0xe0..=0xe2))
+        {
+            g[i]
+        } else {
+            u8::MAX
+        }
+    })
 }
 fn recipe(roles: &[String], layout: &[u8]) -> bool {
     roles.iter().map(String::as_str).eq(["FLOOR"; 4]) && layout == MEADOW
@@ -58,6 +94,7 @@ impl Style {
             "MnR09" | "MnR10" => Self::IronLichen,
             "MnR12" | "MnR13" => Self::LowlandMoss,
             "MnR20" => Self::BorderSedge,
+            _ if name == "MnRainyRiverIcefields" => Self::BorderSedge,
             _ if name == "MnElyShorePass" => Self::LowlandMoss,
             _ => Self::PineLitter,
         }
@@ -68,6 +105,7 @@ pub(super) struct Art<'a> {
     width: i32,
     height: i32,
     approved: Vec<u16>,
+    mixed: Vec<[u8; 16]>,
     wooded: Vec<bool>,
     chart: [i32; 2],
     light: Light,
@@ -89,7 +127,11 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
-        let approved = ids(&source.map.map_name, &source.tileset.tileset_id)
+        let ids = ids(&source.map.map_name, &source.tileset.tileset_id);
+        if ids.is_empty() {
+            return None;
+        }
+        let approved = ids
             .iter()
             .copied()
             .filter(|&id| {
@@ -99,7 +141,23 @@ impl<'a> Art<'a> {
                     .is_some_and(|(layout, roles)| recipe(roles, layout))
             })
             .collect::<Vec<_>>();
-        if approved.is_empty() {
+        let mixed = if authentic_lawn(source_tiles) {
+            layout
+                .chunks_exact(16)
+                .enumerate()
+                .map(|(id, g)| {
+                    if approved.contains(&(id as u16)) {
+                        [u8::MAX; 16]
+                    } else {
+                        tileset_collision_tokens(source.tileset, id as u16)
+                            .map_or([u8::MAX; 16], |r| mixed_quadrants(r, g))
+                    }
+                })
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        if approved.is_empty() && mixed.iter().all(|g| g.iter().all(|&v| v == u8::MAX)) {
             return None;
         }
         let surfaces = super::winter::surfaces(
@@ -123,6 +181,7 @@ impl<'a> Art<'a> {
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             approved,
+            mixed,
             wooded,
             chart: chart_origin(&source.map.map_name),
             light,
@@ -142,6 +201,16 @@ impl<'a> Art<'a> {
         self.block(x, y)
             .is_some_and(|id| self.wooded.get(usize::from(id)).copied().unwrap_or(false))
     }
+    fn meadow_glyph(&self, x: i32, y: i32) -> bool {
+        let Some(b) = self.block(x.div_euclid(4), y.div_euclid(4)) else {
+            return false;
+        };
+        self.approved.contains(&b)
+            || self
+                .mixed
+                .get(usize::from(b))
+                .is_some_and(|g| g[(y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize] != u8::MAX)
+    }
     pub(super) fn draw(
         &self,
         position: [i32; 2],
@@ -152,9 +221,17 @@ impl<'a> Art<'a> {
         let [x, y] = position;
         // Runtime map owns the coordinates. Exclude borrowed borders, altered
         // dynamic blocks and overlays, even if their numeric ID matches.
-        if !self.approved.contains(&block)
+        let full = self.approved.contains(&block);
+        let i = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
+        let authentic = if full {
+            MEADOW[i] == glyph
+        } else {
+            self.mixed
+                .get(usize::from(block))
+                .is_some_and(|g| g[i] == glyph && matches!(glyph, 0xe0..=0xe2))
+        };
+        if !authentic
             || self.block(x.div_euclid(4), y.div_euclid(4)) != Some(block)
-            || MEADOW[(y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize] != glyph
             || tile.priority_from_row.is_some()
         {
             return false;
@@ -166,6 +243,32 @@ impl<'a> Art<'a> {
         } else {
             return false;
         };
+        if !full {
+            // The complete adjacent native FLOOR glyphs share the same world
+            // contour; only a narrow original verge touches other roles.
+            let edges = [
+                !self.meadow_glyph(x, y - 1),
+                !self.meadow_glyph(x + 1, y),
+                !self.meadow_glyph(x, y + 1),
+                !self.meadow_glyph(x - 1, y),
+            ];
+            for (i, value) in tile.indices.iter_mut().enumerate() {
+                let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+                let wx = (x + self.chart[0]) * 8 + u;
+                let wy = (y + self.chart[1]) * 8 + v;
+                let d = [v, 7 - u, 7 - v, u]
+                    .into_iter()
+                    .zip(edges)
+                    .filter_map(|(d, e)| e.then_some(d))
+                    .min()
+                    .unwrap_or(8);
+                if d == 0 || d == 1 && hash(wx, wy) % 3 != 0 {
+                    continue;
+                }
+                *value = [base, light, moss, deep][ink(self.style, wx, wy) as usize];
+            }
+            return true;
+        }
         let (mx, my) = (x.div_euclid(4), y.div_euclid(4));
         let sides = [
             !self.meadow(mx, my - 1),
@@ -338,6 +441,14 @@ mod tests {
         let mut mixed = floor.clone();
         mixed[3] = "TALL_GRASS".into();
         assert!(!recipe(&mixed, &MEADOW));
+        let q = mixed_quadrants(&mixed, &MEADOW);
+        assert_eq!(q.iter().filter(|&&g| g == u8::MAX).count(), 4);
+        assert_eq!(q[10], u8::MAX);
+        assert_eq!(q[11], u8::MAX);
+        assert_eq!(q[14], u8::MAX);
+        assert_eq!(q[15], u8::MAX);
+        assert_eq!(ids("MnRainyRiverIcefields", "mn_winter_outdoor"), &[0x3c]);
+        assert_eq!(ids("MnR20C00R00", "mn_winter_tamarack"), &[0x02]);
         let mut fake = MEADOW;
         fake[4] = 6;
         assert!(!recipe(&floor, &fake));
