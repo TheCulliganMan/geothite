@@ -330,7 +330,9 @@ fn append_with_detail(
     // readable margin. A uniform XZ fit retains branches, folded needles
     // and their winding; a per-vertex envelope can crease narrow tips.
     // Scale about the rooted stem, preserving its authored center and base.
-    let margin = spacing * 0.75;
+    // A few f32 ULPs of inset avoid a fitted branch overshooting the
+    // exact source margin when multiplied back around its translated stem.
+    let margin = spacing * (0.75 - 0.00001);
     let limits = [
         bounds[0] - margin,
         bounds[1] + margin,

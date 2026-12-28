@@ -57,6 +57,18 @@ impl Model {
     }
 }
 
+// The native spruce export has nine-vertex trunk rings. Its first
+// grounded ring reaches 0.308 model units, too wide for the original
+// 0.175-plot root allowance after arbitrary instance rotation. Fit only
+// the first three authentic trunk rings, not low woody boughs/needles.
+fn basal_spruce_fit(species:Tree,index:usize)->f32 {
+    if matches!(species.clear_form(),Tree::Spruce|Tree::AtlasSpruce) {
+        if index<18 {return 0.74;}
+        if index<27 {return 0.86;}
+    }
+    1.
+}
+
 pub(super) fn append(
     mesh: &mut SurfaceMeshData,
     tree: &Canopy,
@@ -85,7 +97,9 @@ pub(super) fn append(
     let winter = species.is_winter();
     for i in 0..model.positions.len() {
         let local = Vec3::from_array(model.positions[i]);
-        let n = (turn * (Vec3::from_array(model.normals[i]) / scale)).normalize();
+        let basal=basal_spruce_fit(species,i);
+        let fitted=scale*Vec3::new(basal,1.,basal);
+        let n = (turn * (Vec3::from_array(model.normals[i]) / fitted)).normalize();
         let mut color = model.colors[i];
         // Accumulation varies by local branch and actual slope. A winter
         // pine retains its green undersides and wood, even in heavy snow.
@@ -101,7 +115,7 @@ pub(super) fn append(
             }
         }
         mesh.positions
-            .push((tree.root + turn * (local * scale)).to_array());
+            .push((tree.root + turn * (local * fitted)).to_array());
         mesh.normals.push(n.to_array());
         mesh.colors.push(color);
         mesh.uvs.push([0., 0.]);
@@ -135,6 +149,19 @@ mod tests {
                 Some((cross.x + cross.z) * 0.25)
             })
             .sum()
+    }
+    #[test]
+    fn authored_spruce_ground_ring_is_fitted_without_shrinking_its_crown() {
+        let model=Model::checked(include_model!("models/northstar_woodlands/spruce.mesh.json")).unwrap();
+        assert!(model.positions[..9].iter().all(|p|p[1]==0.));
+        assert!(model.positions[9..18].iter().all(|p|(0.03..0.05).contains(&p[1])));
+        assert!(model.positions[18..27].iter().all(|p|(0.11..0.13).contains(&p[1])));
+        assert!(model.needles[..27].iter().all(|v|!*v));
+        for t in [Tree::Spruce,Tree::SnowSpruce,Tree::AtlasSpruce,Tree::SnowAtlasSpruce] {
+            assert!(model.positions[..9].iter().enumerate().all(|(i,p)|p[0].hypot(p[2])*0.71*basal_spruce_fit(t,i)<0.175));
+            assert!((27..model.positions.len()).all(|i|basal_spruce_fit(t,i)==1.));
+        }
+        assert!((0..model.positions.len()).all(|i|basal_spruce_fit(Tree::WhitePine,i)==1.));
     }
     #[test]
     fn foliage_has_real_side_on_volume_in_both_lods() {
