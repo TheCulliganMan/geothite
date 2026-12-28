@@ -883,6 +883,48 @@ fn kettle(room: &mut MapModule) -> Result<()> {
         .as_deref()
         .context("keeper identity")?
         .to_owned();
+    // The repeat ranger was keyed only to restored water. In a real caught
+    // state (or a partial older rescue) he still told players to search the
+    // empty pool. Match the existing actor callback's three story receipts;
+    // this is a clue only, not an extra access condition or encounter trigger.
+    let ranger = room.scripts.get_mut(keeper_script)
+        .and_then(Value::as_array_mut).context("Kettle ranger clue")?;
+    let old = vec![
+        c("faceplayer", &[]),
+        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+        c("iffalse", &["MnKettleRangerBefore"]),
+        c("jumptext", &["MnDevilsKettleRangerText"]),
+    ];
+    if *ranger == old {
+        *ranger = vec![
+            c("faceplayer", &[]),
+            c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+            c("iffalse", &["MnKettleRangerBefore"]),
+            c("checkevent", &["EVENT_MN_KETTLURK_RELEASED"]),
+            c("iffalse", &["MnN2KettleRangerWaiting"]),
+            c("checkevent", &["EVENT_MN_DEVILS_KETTLE_CAUGHT"]),
+            c("iftrue", &["MnN2KettleRangerQuiet"]),
+            c("jumptext", &["MnN2KettleRangerReturnText"]),
+        ];
+        terminal(room,"MnN2KettleRangerWaiting", &[
+            "RANGER: The stream", "is flowing again.",
+            "But that hollow", "wake hasn't come.",
+            "Finish the rescue", "at the waterworks.",
+        ])?;
+        terminal(room,"MnN2KettleRangerQuiet", &[
+            "RANGER: The leaf", "came back ashore.",
+            "KETTLURK left the", "pool with you.",
+            "There's no need", "to search here.",
+        ])?;
+        text(room,"MnN2KettleRangerReturnText", &[
+            "RANGER: See that", "leaf with a hole?",
+            "It came back from", "the twin falls!",
+            "Walk up the east", "bank to the pool.",
+            "If KETTLURK dives,", "go back to CEDAR",
+            "APPROACH, then", "climb here again.",
+            "You don't have to", "battle it at all.",
+        ])?;
+    }
     movement(room, "MnN2OptionalKettleMeet", &["DOWN", "DOWN", "DOWN"])?;
     let mut rows = vec![
         c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),

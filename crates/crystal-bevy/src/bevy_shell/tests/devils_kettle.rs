@@ -232,6 +232,56 @@ fn devils_kettle_controller_stairs_both_story_requirements_and_continue() {
     }
 }
 
+/// The ranger's repeat clue follows the same native release/restoration/caught
+/// conditions as the actual optional animal, not the water flag alone.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Devil's Kettle branch"]
+fn devils_kettle_ranger_visible_retry_and_caught_cues_match_native_actor() {
+    for (released,restored,caught,label,expected) in [
+        (false,true,false,"MnN2KettleRangerWaitingText","Finish the rescue"),
+        (true,true,false,"MnN2KettleRangerReturnText","go back to CEDAR"),
+        (true,true,true,"MnN2KettleRangerQuietText","no need"),
+    ] {
+        let (_,runtime,mut c)=setup(released,restored);
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(CAUGHT,caught).unwrap();
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        enter(&mut c,&runtime);
+        assert_eq!(visible(&mut c),released&&restored&&!caught);
+        let ranger=runtime.data().maps[MAP].objects.iter().find(|o|o.script=="MnDevilsKettleRanger").unwrap();
+        let (x,y)=(ranger.x as i16,ranger.y as i16);
+        let (stand,face)=[((x,y+1),GameButton::Up),((x-1,y),GameButton::Right),((x+1,y),GameButton::Left),((x,y-1),GameButton::Down)]
+            .into_iter().find(|(at,_)|super::interior_life::collision(&runtime,&runtime.data().maps[MAP],*at)==Some("FLOOR") && !runtime.data().maps[MAP].objects.iter().any(|o|(o.x as i16,o.y as i16)==*at)).expect("actual walking bank beside ranger");
+        walk(&mut c,&runtime,stand);
+        press(&mut c,face);
+        assert_eq!(c.shell.shell.current_overworld_interaction_checked().unwrap().as_ref().map(|h|h.script.as_str()),Some("MnDevilsKettleRanger"));
+        press(&mut c,GameButton::A);
+        super::northstar_ice_lair::page(&mut c,label);
+        let mut seen=Vec::<String>::new();
+        for _ in 0..64 {
+            c.wait_frames(128).unwrap();
+            let snap=c.snapshot().unwrap();
+            let Some(text)=snap.ui.text.as_ref() else{break};
+            if text.label!=label{break}
+            if let Some(page)=text.asm_text.as_ref(){
+                if seen.last()!=Some(page){
+                    seen.push(page.clone());
+                    let name=format!("{label}-p{:02}",seen.len());
+                    eprintln!("NATIVE KETTLE RANGER {name}: {}",page.replace('\n'," | "));
+                    c=super::minneapolis::capture(c,"NORTHSTAR_KETTLE_CLUE_PROOF_DIR",&name).unwrap();
+                }
+            }
+            press(&mut c,GameButton::A);
+        }
+        let spoken=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(spoken.contains(expected),"{label}: {spoken}");
+        settle(&mut c,"ranger repeat clue");
+        assert_eq!(event(&c,CAUGHT),caught);
+        assert_eq!(event(&c,"EVENT_MN_KETTLURK_RELEASED"),released);
+        assert_eq!(event(&c,"EVENT_MN_SURVEY_RESTORED"),restored);
+        assert_eq!(visible(&mut c),released&&restored&&!caught);
+    }
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Devil's Kettle branch"]
 fn devils_kettle_controller_refusal_run_hidden_continue_and_physical_retry() {
