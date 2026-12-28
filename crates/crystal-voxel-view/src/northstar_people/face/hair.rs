@@ -798,6 +798,36 @@ fn lengths(m: &mut Figure, d: &Design, s: f32) {
     }
 }
 
+// Beck's original field art has short woven braids beside the collar.
+// A connected helical three-lobe surface keeps that silhouette, rather
+// than the generic waist-length zigzag sweeps that resembled spare arms
+// in the actual Route16 rear view.
+fn beck_braid(m: &mut Figure, d: &Design, side_sign: f32) {
+    let c = d.hair_color;
+    let dark = mix(c, INK, 0.28);
+    let light = mix(c, 0xffd7aa, 0.18);
+    const SIDES: usize = 16;
+    const LENGTH: usize = 40;
+    m.fabric(SIDES, LENGTH, side_sign < 0.0, |i, j| {
+        let t = j as f32 / LENGTH as f32;
+        let theta = std::f32::consts::TAU * i as f32 / SIDES as f32;
+        let twist = theta * 3.0 + std::f32::consts::TAU * t * 6.0;
+        let lobe = (twist.cos() + 1.0) * 0.5;
+        let center_x = 0.445 + 0.062 * (std::f32::consts::PI * t).sin();
+        let center_y = 3.10 - 0.69 * t;
+        let center_z = -0.335 - 0.112 * t;
+        let radius = (0.105 - 0.037 * t) * (0.82 + 0.18 * lobe);
+        let p = v(side_sign * (center_x + radius * theta.cos()),
+            center_y, center_z + 0.86 * radius * theta.sin());
+        let ink = mix(dark, light, 0.18 + 0.79 * lobe);
+        Stitch::new(p, H, ink)
+    });
+    // Original rust-colored tie and a short gathered end by the collar.
+    m.oval(H, d.accent, v(0.445 * side_sign, 2.405, -0.447), v(0.076, 0.052, 0.075));
+    lock(m, c, side(side_sign, [[0.446, 2.405, -0.447],
+        [0.458, 2.345, -0.448], [0.432, 2.282, -0.463]]), 0.061);
+}
+
 fn style(m: &mut Figure, d: &Design) {
     let c = d.hair_color;
     let dark = mix(c, INK, 0.34);
@@ -806,6 +836,9 @@ fn style(m: &mut Figure, d: &Design) {
     for s in [-1., 1.] {
         match d.hair {
             Hair::Mane | Hair::Bob => lengths(m, d, s),
+            Hair::Braids if d.source == "mn_var_field_ranger_wardrobe_beck" => {
+                beck_braid(m, d, s);
+            }
             Hair::Braids => {
                 for j in 0..8 {
                     let t = j as f32;
@@ -1489,5 +1522,39 @@ fn pony(m: &mut Figure, d: &Design) {
             let base = mix(dark, c, 0.714 + 0.226 * cs);
             Stitch::new(p, H, mix(base, glint, light))
         });
+    }
+}
+
+#[cfg(test)]
+mod beck_tests {
+    use super::*;
+
+    #[test]
+    fn beck_native_braids_are_continuous_short_head_bound_collar_strands() {
+        let d = super::super::super::Model::find("mn_var_field_ranger_wardrobe_beck")
+            .unwrap().design();
+        assert!(d.hair == Hair::Braids);
+        for sign in [-1.0, 1.0] {
+            let mut m = Figure::default();
+            beck_braid(&mut m, d, sign);
+            let braid_vertices = 17 * 41;
+            assert!(m.positions.len() > braid_vertices);
+            assert_eq!(m.indices[..16*40*6].iter().copied().max(), Some((braid_vertices-1) as u32));
+            for j in 0..41 {
+                let row = &m.positions[j*17..j*17+17];
+                // Shared closed cross-section and continuous length: no
+                // separated, capped zigzag segment spanning each row.
+                assert!((Vec3::from_array(row[0])-Vec3::from_array(row[16])).length() < 0.0001);
+                if j > 0 {
+                    for i in 0..17 {
+                        let prior = Vec3::from_array(m.positions[(j-1)*17+i]);
+                        assert!((Vec3::from_array(row[i])-prior).length() < 0.15);
+                    }
+                }
+            }
+            assert!(m.positions.iter().all(|p| p[0] * sign > 0.25
+                && p[0].abs() < 0.66 && p[1] >= 2.26 && p[1] <= 3.12));
+            assert!(m.joints.iter().all(|joint| joint[0] == H));
+        }
     }
 }
