@@ -13,6 +13,8 @@ mod mothlight;
 mod encounter_grass;
 #[path="mixed_forest.rs"]
 mod mixed_forest;
+#[path="wave_water.rs"]
+mod wave_water;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -688,6 +690,28 @@ pub(super) fn resolve<'a>(
             if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|roles.len()==4&&roles.iter().all(|v|v=="WALL"))
                 && source.same_art(art,&donor,native) {
                 *drawing=Some(Drawing{tileset:"johto",block,glyphs:*native});
+            }
+        }
+    }
+    // Decorative surface crests are part of the same continuous WATER
+    // body, never little zero-height land plates. Keep native texture and
+    // animation handles; only the geometry identity is borrowed. Require
+    // the exact full authored wave tile, every native WATER quadrant, and
+    // the true source indexed marks. Other shore, fish and waterfall art
+    // remains untouched.
+    if source.layout.iter().enumerate().any(|(i,art)|wave_water::donor(name,i as u16,art).is_some())
+        && let (Some(sheet),Some(waves),Some(water))=(runtime.data().tilesets.get(name),
+            Sheet::from_runtime(runtime,"mn_north_shore"),Sheet::from_runtime(runtime,"johto")) {
+        if wave_water::MARKS.iter().all(|(glyph,bytes)|waves.glyph(*glyph)==Some(bytes))
+            && water.layout.get(0x35)==Some(&[0x14;16]) {
+            for (i,drawing) in result.iter_mut().enumerate() {
+                let Some(art)=source.layout.get(i) else{continue;};
+                let Some(block)=wave_water::donor(name,i as u16,art) else{continue;};
+                let Some(native)=waves.layout.get(usize::from(block)) else{continue;};
+                if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|wave_water::roles(roles))
+                    && source.same_art(art,&waves,native) {
+                    *drawing=Some(Drawing{tileset:"johto",block:0x35,glyphs:[0x14;16]});
+                }
             }
         }
     }
