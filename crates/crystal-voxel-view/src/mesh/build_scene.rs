@@ -1322,6 +1322,10 @@ fn build_terrain_mesh_internal_with_background(
                 &mut mesh, frame, &cells, &geometry, &mut claimed_by_tree,
             );
         }
+        if authored_enabled && minnesota {
+            mixed_forest::append(&mut mesh,frame,&original_cells,&shapes,&geometry,&mut claimed_by_tree,
+                &claimed_by_building,(grove_sink.is_some()||deferred_groves.is_some()).then_some(&mut detached_groves));
+        }
         // Missing 3D trees retain exact source tiles. Never substitute the
         // legacy voxel hull for unavailable canonical tree assets.
         for placement in new_bark::tree_placements(frame.map_id.as_ref(), &cells, &geometry) {

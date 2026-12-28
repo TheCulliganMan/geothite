@@ -11,6 +11,8 @@ use crystal_runtime::CrystalRuntime;
 mod mothlight;
 #[path = "encounter_grass.rs"]
 mod encounter_grass;
+#[path="mixed_forest.rs"]
+mod mixed_forest;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -504,6 +506,21 @@ pub(super) fn resolve<'a>(
             if let Some(matched)=sheet.collision.get(&format!("{i:02x}"))
                 .and_then(|roles|source.boundary_posts(name,i as u16,&donor,roles)) {
                 *drawing=Some(matched);
+            }
+        }
+    }
+    // Mixed authored forest plots have genuine ground decorations, not
+    // missing branches. Preserve their exact individual species/art layout
+    // even when a previous broad crown match would have flattened it.
+    if source.layout.iter().enumerate().any(|(i,art)|mixed_forest::donor(name,i as u16,art).is_some())
+        && let (Some(sheet),Some(donor))=(runtime.data().tilesets.get(name),Sheet::from_runtime(runtime,"johto")) {
+        for (i,drawing) in result.iter_mut().enumerate() {
+            let Some(art)=source.layout.get(i) else{continue;};
+            let Some(block)=mixed_forest::donor(name,i as u16,art) else{continue;};
+            let Some(native)=donor.layout.get(usize::from(block)) else{continue;};
+            if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|roles.len()==4&&roles.iter().all(|v|v=="WALL"))
+                && source.same_art(art,&donor,native) {
+                *drawing=Some(Drawing{tileset:"johto",block,glyphs:*native});
             }
         }
     }
