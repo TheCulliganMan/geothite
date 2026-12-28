@@ -561,10 +561,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "ST. PAUL UNION DEPOT",
             [
-                "JOSIE HAS A RIDE BY THE",
-                "GRAND MARAIS CENTER.",
+                "JOSIE: MARAIS CENTER RIDE",
                 "DEPOT WEST STAIRS TO B1.",
-                "ASK ABOUT THE MAIL LIFTS.",
+                "NW STAIR, LIFT A THEN B.",
+                "BEAT PAX FOR CREW PASS.",
             ],
         );
     }

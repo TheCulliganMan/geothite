@@ -2398,6 +2398,7 @@ mod tests {
         let badges = std::array::from_fn(|i| i < 7);
         let mut flags = BTreeSet::from(["EVENT_MN_LIGHTHOUSE_SIGNAL".into()]);
         for (receipt, heading, phrase) in [
+            ("RADIO_ICE_ALERT", "ST. PAUL UNION DEPOT", "DEPOT WEST STAIRS TO B1. NW STAIR, LIFT A THEN B. BEAT PAX FOR CREW PASS."),
             ("RADIO_ICE_PASS", "THE CREW PASS", "SOUTHEAST RED SHUTTER. LIFT C TO EAST B2. BATTLE ROOK"),
             ("RADIO_ICE_ROOK", "THE BREAKER", "FACE NORTH AT BREAKER. PRESS A AND ANSWER YES."),
             ("RADIO_ICE_POWER", "UNION RADIO", "B2 NORTH-CENTER STAIR TO B3 VAULT. USE THE NORTH B4 STUDIO STAIR."),
