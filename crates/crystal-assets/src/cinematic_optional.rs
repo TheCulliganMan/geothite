@@ -199,9 +199,12 @@ fn fair(room: &mut MapModule) -> Result<()> {
     // The fair already uses all 255 actor slots. Reuse two incidental guests.
     let steward = "MnFairMazeGuest148";
     let child = "MnFairMazeGuest145";
+    // Leave the fixed Dairy sightline x=89 clear. These are adjacent native
+    // plaza floor positions, preserving both actors and the entrance scene.
+    pos(room, 88, 64)?;
     for (id, x, y, sprite) in [
         (steward, 91, 65, "SPRITE_POKEFAN_F"),
-        (child, 89, 64, "SPRITE_YOUNGSTER"),
+        (child, 88, 64, "SPRITE_YOUNGSTER"),
     ] {
         let actor = room
             .objects
@@ -282,7 +285,7 @@ fn fair(room: &mut MapModule) -> Result<()> {
         ],
     )?;
     movement(room, "MnN2OptionalFairOatRun", &["LEFT", "LEFT", "LEFT"])?;
-    movement(room, "MnN2OptionalFairFollow", &["LEFT", "LEFT"])?;
+    movement(room, "MnN2OptionalFairFollow", &["LEFT", "DOWN"])?;
     let mut intro = vec![
         c("checkevent", &[FAIR]),
         c("iftrue", &[END]),
@@ -363,6 +366,23 @@ fn fair(room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 
+// A previous baked pack may already contain the introduction and its flags.
+// Repair only its exact old actors/program, rather than re-allocating flags or
+// replacing an independently authored Fair scene.
+fn repair_baked_fair_lane(data: &mut GameDataSet) -> Result<()> {
+    const MAP: &str = "MnStateFairgrounds";
+    const CHILD: &str = "MnFairMazeGuest145";
+    const FOLLOW: &str = "MnN2OptionalFairFollow";
+    let Some(mut room) = data.maps.get(MAP).cloned() else { return Ok(()) };
+    let old = Value::Array(vec![c("step", &["LEFT"]), c("step", &["LEFT"]), c("step_end", &[])]);
+    let new = Value::Array(vec![c("step", &["LEFT"]), c("step", &["DOWN"]), c("step_end", &[])]);
+    if room.scripts.get(FOLLOW) != Some(&old) { return Ok(()) }
+    let Some(index) = room.objects.iter().position(|a| a.script == CHILD && a.object_identifier.as_deref() == Some(CHILD) && (a.x, a.y) == (89, 64)) else { return Ok(()) };
+    pos(&room, 88, 64)?;
+    room.objects[index].x = 88;
+    room.scripts.insert(FOLLOW.into(), new);
+    publish(data, room)
+}
 fn mille(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let kid = "MnN2OptionalMilleKid";
@@ -935,7 +955,7 @@ impl GameDataSet {
             .iter()
             .all(|f| self.saved_story_event_constant_declares_flag(f))
         {
-            return Ok(());
+            return repair_baked_fair_lane(self);
         }
         let mut next = self
             .story_event_script_constants

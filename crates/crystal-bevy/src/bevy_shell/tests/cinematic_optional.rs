@@ -115,6 +115,12 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     assert!(!event(&c, "EVENT_MN_N2_FAIR_CHASE"));
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
     assert_eq!(runtime.data().maps[map].objects.len(), 255);
+    let child = "MnFairMazeGuest145";
+    let child_actor = runtime.data().maps[map].objects.iter()
+        .find(|actor| actor.script == child).expect("original Fair child");
+    assert_eq!((child_actor.x, child_actor.y), (88, 64));
+    let view = c.snapshot()?;
+    assert!(view.visible_object_runtime_tiles.contains_key(child), "child visible at gate");
     for f in untouched {
         assert!(!event(&c, f), "{map} granted {f} on decline");
     }
@@ -125,6 +131,17 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     choice(&mut c, true);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_CHASE"));
+    // The real actors completed their authored movement, neither resting on
+    // the fixed Dairy trainer's x=89 ray after the chase.
+    let world = c.shell.shell.session().overworld();
+    use crystal_core::world::map::TilePosition;
+    for (id, x, y) in [
+        ("MnFairMazeGuest145", 88, 64),
+        ("MnFairMazeGuest148", 90, 66),
+        ("MnFairExhibit01", 88, 66),
+    ] {
+        assert_eq!(world.object_runtime_tile_by_id(id)?, TilePosition::new(x, y), "{id}");
+    }
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
     c = super::minneapolis::capture(c, "NORTHSTAR_CINEMATIC_QA_DIR", "n2-optional-fair-chase")?;
     walk(&mut c, &runtime, (28, 50));
