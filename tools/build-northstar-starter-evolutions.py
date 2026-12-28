@@ -276,7 +276,8 @@ for species,adult in [('rimepelt',False),('borealynx',True)]:
    x=side*(15+9*t)+15*r*u;y=(71 if adult else 68)+26*t
    z=(40 if adult else 38)-7*t+8*r*f
    white=max(0,min(1,(f-.25)*1.7))*max(0,1-abs(u)*1.5)*.80
-   return(x,y,z),pigment(white,0,.32*(1-white))
+   if adult:white*=.62
+   return(x,y,z),pigment(white,0,(.20 if adult else .32)*(1-white))
   mesh_part(species,'mature dark ear',joint,18,24,ear,0)
   def flame(t,a,side=side,adult=adult):
    u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.55*(1-.16*t)
@@ -298,7 +299,17 @@ for species,adult in [('rimepelt',False),('borealynx',True)]:
     # shaped orange feather ridges take over above the attachment.
     dark=max(0,1-6*t)*.90
     return(x,y,z),pigment(core*(1-dark),(.97-core)*(1-dark),.94*dark)
-   return(x,y,z),pigment(core,.96-core,0)
+   # Adult flame is a long raked crest integrated in its pointed ear,
+   # not an orange balloon floating on a tiny cyan cone. Its maximum
+   # reach and original 119-unit height remain intact.
+   notch=1-.38*math.exp(-((t-.51)/.095)**2)
+   width=12.7*max(0,math.sin(PI*t))**.60*(1-t)**.82*notch
+   x=side*(24+16.59626*t)+width*math.copysign(abs(u)**.72,u)
+   y=89+30.00001*t+2.0*r*f-1.55*r*max(0,math.cos(3*PI*t+.35))*abs(u)
+   z=36-24*t+3.5*math.sin(PI*t)+r*(4.65+1.0*math.sin(3*PI*t))*f
+   core=.61*max(0,1-3.55*abs(u-.12))*max(0,1-1.15*t)
+   dark=max(0,1-5.7*t)*.93
+   return(x,y,z),pigment(core*(1-dark),(.97-core)*(1-dark),.97*dark)
   mesh_part(species,'plumed ember tuft',joint,18,24,flame,0)
 for side in [-1,1]:
  def flame_shoulder(t,a,side=side):

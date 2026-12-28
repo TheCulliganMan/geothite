@@ -672,6 +672,48 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn borealynx_fire_tufts_join_real_ears_and_continuous_legs_keep_planted_toes() {
+        let parts:Vec<_>=EVOLUTIONS.parts.iter().filter(|p|p.species=="borealynx").collect();
+        assert_eq!(parts.len(),12);
+        let hit=|o:Vec3,[a,b,c]:[Vec3;3]| {
+            let d=Vec3::new(1.,0.013,0.021);let e1=b-a;let e2=c-a;let q=d.cross(e2);let det=e1.dot(q);
+            if det.abs()<0.00000001{return false}
+            let u=(o-a).dot(q)/det;
+            if !(0.0..=1.0).contains(&u){return false}
+            let r=(o-a).cross(e1);let v=d.dot(r)/det;
+            v>=0.&&u+v<=1.&&e2.dot(r)/det>0.0001
+        };
+        for owner in ["crest","crest_right"] {
+            let ear=parts.iter().find(|p|p.name=="mature dark ear"&&p.joint==owner).unwrap();
+            let flame=parts.iter().find(|p|p.name=="plumed ember tuft"&&p.joint==owner).unwrap();
+            let tris:Vec<_>=ear.indices.chunks_exact(3).map(|i|[i[0],i[1],i[2]].map(|j|Vec3::from_array(ear.positions[j as usize]))).collect();
+            let overlap=flame.positions.iter().filter(|p|tris.iter().filter(|&&t|hit(Vec3::from_array(**p),t)).count()%2==1).count();
+            assert!(overlap>=28,"actual connected ember/ear vertices {overlap}");
+            assert!(flame.positions.iter().any(|p|p[1]>118.9));
+        }
+        let mut m=Model::new([[255;3],[247,123,49],[140,214,231],[0;3]],crate::regional_mesh::Gaze::for_species("borealynx"));
+        assert!(super::super::mammals::sculpt(&mut m,"borealynx"));
+        let limbs=m.parts.iter().filter(|p|p.name.contains("/continuous frost-pelt leg-")).collect::<Vec<_>>();
+        assert_eq!(limbs.len(),4);
+        for (owner,contact) in [(LEFT_FOOT,294),(RIGHT_FOOT,294),(LEFT_HIND,244),(RIGHT_HIND,244)] {
+            let surface=limbs.iter().find(|p|m.owners[p.vertices.start]==owner).unwrap();
+            assert!(surface.vertices.clone().all(|i|m.owners[i]==owner));
+            assert_eq!(surface.indices.len(),6*(surface.vertices.len()-2));
+            let pad_top=if matches!(owner,LEFT_HIND|RIGHT_HIND){20.}else{24.};
+            let frost=surface.vertices.clone().filter(|&i|m.mesh.positions[i][1]>pad_top && m.mesh.colors[i][2]>0.6).count();
+            assert!(frost>20,"visible native cyan fur transition above the real pad");
+            assert_eq!(m.mesh.positions.iter().zip(&m.owners).filter(|(p,j)|**j==owner && p[1]<=5.95).count(),contact);
+        }
+        assert_eq!(m.hinges[CREST],Some(Vec3::new(-15.,73.,40.)));
+        assert_eq!(m.hinges[RIGHT_CREST],Some(Vec3::new(15.,73.,40.)));
+        assert_eq!(m.hinges[crate::regional_species::JAW],Some(Vec3::new(0.,51.,60.)));
+        assert_eq!(m.hinges[BRUSH],Some(Vec3::new(0.,49.,-39.)));
+        m.finish();
+        assert!(m.mesh.positions.len()<=20_000);
+        assert!(m.mesh.positions.iter().all(|p|p.iter().all(|v|v.is_finite())));
+    }
+
+    #[test]
     fn cyprielle_crown_and_skirt_are_thin_orchid_petals_and_curled_stems_stay_open() {
         let parts:Vec<_>=EVOLUTIONS.parts.iter().filter(|p|p.species=="cyprielle").collect();
         assert_eq!(parts.len(),7);

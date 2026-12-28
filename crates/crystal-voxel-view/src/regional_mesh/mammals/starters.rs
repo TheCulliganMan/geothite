@@ -331,20 +331,55 @@ fn rimepelt(m: &mut Model) {
     super::nose(m, [54, 68], 4);
 }
 
+/// One contiguous fur volume rolls from the shoulder into the frosted
+/// ankle. Colors track the original charcoal leg/cyan ankle transition;
+/// the existing independent paw, toes and native motion owner remain.
+fn borealynx_flowing_limb(m:&mut Model, joint:usize, side:f32, hind:bool) {
+    // (height, lateral center, fore-aft center, width, depth)
+    let rings: &[[f32;5]] = if hind {
+        &[[8.,28.,-39.,0.,0.],[10.,28.,-38.,11.,12.],
+          [16.,28.,-36.,14.,15.],[22.,26.,-34.,13.5,14.],
+          [30.,24.,-31.,15.,17.],[38.,23.,-31.,17.,18.],
+          [45.,22.,-29.,14.,15.],[54.,23.,-31.,0.,0.]]
+    } else {
+        &[[9.,29.,32.,0.,0.],[12.,29.,32.,12.,13.],
+          [18.,29.,31.,16.,17.],[24.,28.,29.,14.4,15.],
+          [33.,26.,25.,13.,14.5],[43.,24.,21.,15.8,17.],
+          [52.,23.,20.,17.2,16.],[60.,23.,20.,11.,11.],
+          [65.45,24.,20.,0.,0.]]
+    };
+    let dark=m.pigment(INK);
+    let ice=m.pigment(DARK);
+    m.surface(joint,"continuous frost-pelt leg",[28,24],|row,angle| {
+        let v=row as f32/24.*(rings.len()-1)as f32;
+        let i=(v.floor()as usize).min(rings.len()-2);
+        let t=v-i as f32;
+        let smooth=t*t*(3.-2.*t);
+        let [y,x,z,w,d]=std::array::from_fn(|k|rings[i][k]+(rings[i+1][k]-rings[i][k])*smooth);
+        let (front,across)=angle.sin_cos();
+        let fold=(0.5+0.5*(7.*angle+0.08*y).cos()).powi(4);
+        let point=Vec3::new(side*x+w*across*(1.+0.025*fold),y,z+d*front);
+        // The narrow irregular frost hem follows real fur tissue rather
+        // than a separately stacked ring/cuff above the white pad.
+        let stop=(if hind {29.}else{33.})+1.6*(4.*angle+0.3).cos();
+        let frost=((stop-y)/6.).clamp(0.,1.);
+        let color=dark.lerp(ice,0.13*front.max(0.)+0.83*frost);
+        (point,color)
+    });
+}
+
 fn borealynx(m: &mut Model) {
     m.brush([0, 49, -39]);
     m.hinge(CREST, [-15, 73, 40]);
     m.hinge(RIGHT_CREST, [15, 73, 40]);
     super::super::starter_sculpts::append(m, "borealynx");
     for (s, front, hind) in LEGS {
-        m.ball(hind, INK, [s * 23, 33, -31], [17, 21, 20]);
-        super::leg(m, hind, DARK, [s * 24, 32, -30], [s * 28, 8, -39], [13, 14]);
-        super::leg(m, front, INK, [s * 24, 47, 20], [s * 29, 12, 32], [16, 15]);
-        m.ball(front, DARK, [s * 29, 19, 30], [17, 11, 17]);
+        borealynx_flowing_limb(m, front, s as f32, false);
+        borealynx_flowing_limb(m, hind, s as f32, true);
+        // Keep the actual planted native pads, toes and individual claw
+        // endpoints. Only the upper pelt/ankle surfaces are reauthored.
         super::paw(m, front, WHITE, WHITE, [s * 29, 34], 18);
         super::paw(m, hind, WHITE, WHITE, [s * 28, -36], 16);
-        m.tilt(front, DARK, [s * 29, 19, 39], [16, 6, 13], [15, 0, 0]);
-        m.tilt(hind, DARK, [s * 28, 17, -32], [15, 6, 13], [15, 0, 0]);
         for claw in [-1, 1] {
             m.taper(
                 front,
@@ -368,9 +403,11 @@ fn borealynx(m: &mut Model) {
     m.taper(HEAD, LIGHT, [0, 79, 55], [0, 59, 69], 8, 2);
     super::glare(m, [13, 66, 65], 8, INK);
     let jaw = m.jaw([0, 51, 60]);
-    m.ball(jaw, INK, [0, 46, 67], [13, 9, 8]);
-    m.ball(jaw, LIGHT, [0, 42, 72], [8, 4, 3]);
-    m.ball(jaw, WHITE, [0, 38, 65], [12, 4, 6]);
+    // Neutral expression rests the lower lip closer to the muzzle;
+    // the same jaw still opens in the attack clip.
+    m.ball(jaw, INK, [0, 48, 67], [13, 6, 8]);
+    m.ball(jaw, LIGHT, [0, 45, 72], [8, 2, 3]);
+    m.ball(jaw, WHITE, [0, 41, 65], [12, 4, 6]);
     for s in [-1, 1] {
         m.taper(HEAD, WHITE, [s * 9, 53, 72], [s * 7, 46, 75], 3, 0);
         m.taper(jaw, WHITE, [s * 9, 41, 71], [s * 8, 45, 73], 2, 0);
