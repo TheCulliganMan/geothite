@@ -80,6 +80,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn elite_four_glazed_bays_own_only_original_blocked_sidelights() -> Result<()> {
+        let plans=crate::grand_arenas::plans()?;
+        let art=super::super::super::drawings()?;
+        let mut count=0;
+        for (name,theme,starts) in [
+            ("MnLeagueRoom1","Fern",[1,5,15,19]),
+            ("MnLeagueRoom2","Flint",[1,5,15,19]),
+            ("MnLeagueRoom3","Veil",[1,5,19,23]),
+            ("MnLeagueRoom4","Halden",[1,5,19,23]),
+        ] {
+            let p=plans.iter().find(|p|p.id==name).context("Elite court")?;
+            let width=usize::from(p.width);
+            let cols=width*2;
+            let axis=usize::from(p.axis.context("unchanged northbound axis")?);
+            let mut expected=std::collections::BTreeSet::new();
+            for (i,x) in starts.into_iter().enumerate() {
+                for y in 1..=2 {
+                    for xx in x..x+2 {
+                        assert_eq!(p.blocks[y/2*width+xx/2],0,"original blocked wall");
+                        assert_ne!(xx,axis);
+                        assert_ne!(xx,axis+1);
+                        assert!(!p.dynamic.contains_key(&(y*cols+xx)));
+                        let wanted=format!("arenaE4Glazed{theme}{i}_{}_{}|arenaE4Glazed{theme}",xx-x,y-1);
+                        assert_eq!(p.cells[y*cols+xx],wanted);
+                        let (tile,pal)=wanted.split_once('|').unwrap();
+                        assert!(art.cell(tile,0,pal).is_some(),"native source glyph");
+                        expected.insert(y*cols+xx);
+                        count+=1;
+                    }
+                }
+            }
+            let actual=p.cells.iter().enumerate().filter_map(|(i,n)|n.starts_with("arenaE4Glazed").then_some(i)).collect::<std::collections::BTreeSet<_>>();
+            assert_eq!(actual,expected);
+        }
+        assert_eq!(count,64);
+        for p in plans.iter().filter(|p|!matches!(p.id.as_str(),"MnLeagueRoom1"|"MnLeagueRoom2"|"MnLeagueRoom3"|"MnLeagueRoom4")) {
+            assert!(!p.cells.iter().any(|t|t.starts_with("arenaE4Glazed")),"untouched other rooms");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn champion_recessed_sconces_own_only_exact_blocked_wall_and_preserve_axis() -> Result<()> {
         const MAP: &str = "MnLeagueChampion";
         let plans = crate::grand_arenas::plans()?;
