@@ -1,6 +1,6 @@
 //! Actual native Route15 16×16 source cell bridge. Physical geometry only.
 use super::{
-    GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame, kanto_craft,
+    GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame, modeled_exteriors::bridge_craft_block,
     prairie_timber,
 };
 use crate::profile::CellShape;
@@ -86,7 +86,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     let stone = [0.32, 0.35, 0.36];
     let cap = [0.52, 0.56, 0.56];
     let start = mesh.positions.len();
-    kanto_craft::block(
+    bridge_craft_block(
         mesh,
         [w, e, -0.40 * unit, 0.04 * unit, z - v * 0.24, z + v * 0.24],
         0.035 * unit,
@@ -95,7 +95,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
         unit,
     );
     for (h, thick) in [(0.43, 0.105), (0.83, 0.145)] {
-        kanto_craft::block(
+        bridge_craft_block(
             mesh,
             [
                 w,
@@ -120,7 +120,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
         } else {
             (e - 1.38 * u, e - 0.10 * u)
         };
-        kanto_craft::block(
+        bridge_craft_block(
             mesh,
             [
                 lo,
@@ -135,7 +135,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
             2.,
             unit,
         );
-        kanto_craft::block(
+        bridge_craft_block(
             mesh,
             [
                 lo - 0.035 * u,
@@ -152,7 +152,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
         );
     } else if col % 4 == 0 {
         let c = w + u * 0.50;
-        kanto_craft::block(
+        bridge_craft_block(
             mesh,
             [
                 c - u * 0.14,
@@ -167,7 +167,7 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
             3.,
             unit,
         );
-        kanto_craft::block(
+        bridge_craft_block(
             mesh,
             [
                 c - u * 0.18,

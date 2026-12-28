@@ -12,6 +12,17 @@ mod ecruteak_houses;
 mod kanto_brick_office;
 #[path = "kanto_craft.rs"]
 mod kanto_craft;
+// The native bridge shares the exterior kit's closed bevel geometry.
+pub(super) fn bridge_craft_block(
+    out: &mut SurfaceMeshData,
+    bounds: [f32; 6],
+    bevel: f32,
+    color: [f32; 3],
+    kind: f32,
+    unit: f32,
+) {
+    kanto_craft::block(out, bounds, bevel, color, kind, unit);
+}
 #[path = "kanto_flat_house.rs"]
 mod kanto_flat_house;
 #[path = "kanto_gym.rs"]
