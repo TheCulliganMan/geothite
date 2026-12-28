@@ -230,15 +230,44 @@ for species,adult in [('rimepelt',False),('borealynx',True)]:
    x=side*(24+8*t+5*math.sin(PI*t))+8*r*u;y=(95 if adult else 92)+24*t+3*r
    z=(33 if adult else 31)-16*t+5*math.sin(PI*t)+7*r*f
    core=max(0,1-4.5*abs(u-.15))*.43
+   if not adult:
+    # Actual juvenile flame grows into the dark ear at its rim, with an
+    # elongated raked tip instead of a detached orange balloon.
+    # The broad lower wedge tapers into a genuinely pointed raked crest.
+    # Preserve the exact outermost x/height of the original envelope.
+    notch=1-.32*math.exp(-((t-.55)/.10)**2)
+    width=11*max(0,math.sin(PI*t))**.60*(1-t)**.90*notch
+    x=side*(24+16.59626*t)+width*math.copysign(abs(u)**.72,u)
+    y=86+30*t+2*r*f-1.5*r*max(0,math.cos(3*PI*t+.45))*abs(u)
+    z=34-26*t+2.6*math.sin(PI*t)+r*(4.3+1.1*math.sin(3*PI*t))*f
+    core=.56*max(0,1-3.9*abs(u-.13))*max(0,1-1.4*t)
+    # A narrow dark base integrates the actual tuft into the black ear;
+    # shaped orange feather ridges take over above the attachment.
+    dark=max(0,1-6*t)*.90
+    return(x,y,z),pigment(core*(1-dark),(.97-core)*(1-dark),.94*dark)
    return(x,y,z),pigment(core,.96-core,0)
   mesh_part(species,'plumed ember tuft',joint,18,24,flame,0)
 for side in [-1,1]:
  def flame_shoulder(t,a,side=side):
-  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.68
-  x=side*(7+28*t)+15*r*u
-  y=60-13*t+15*r*f;z=22-38*t-8*r
-  glint=.12*max(0,f)
-  return(x,y,z),pigment(glint,.96-glint,0.)
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.48
+  # The orange blaze is a fitted flame-ruff over the actual living pelt,
+  # following its spine and sloped flank; it is no longer two separate
+  # orange blobs on a grey capsule. Each of the original two BODY lofts
+  # gives the same high dorsal join and a low, scalloped outer hem.
+  hem=(.5+.5*math.cos(6*PI*t+.7))**2
+  theta=.74*r*(1+u)+.25*r*max(0,u)*hem
+  z=32-64*t-9*r*hem*max(0,u)
+  qt=(z+53)/96
+  skin=max(0,math.sin(PI*qt))**.5
+  center=41+7*qt+3*math.sin(PI*qt)
+  thickness=.7+2.4*r*(.5+.5*f)+3.2*r*hem*max(0,u)
+  x=side*(29*skin+thickness)*math.sin(theta)
+  y=center+(25*skin+thickness)*math.cos(theta)
+  # Thin orange ridges and dark undercoat follow the directional hem
+  # where the ruff meets the real dark pelt, not arbitrary chest bands.
+  pale=.17*max(0,f)*(.35+.65*hem)
+  dark=.27*max(0,u)*max(0,-f)*hem
+  return(x,y,z),pigment(pale,.97-pale-dark,.92*dark)
  mesh_part('rimepelt','flowing ember shoulder mantle','body',22,24,flame_shoulder,1)
 # Borealynx's native white and cyan frost mantle is a fitted cape over
 # the actual pelt. The earlier loft's maximum y=71.9 fell *inside* the
