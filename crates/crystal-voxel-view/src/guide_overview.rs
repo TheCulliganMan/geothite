@@ -10,6 +10,16 @@ pub struct GuideOverviewCapture {
 }
 
 impl GuideOverviewCapture {
+    /// Fit the single sun cascade to the real map's vertical relief, not
+    /// the empty distance from the survey camera. Projection stays intact:
+    /// even unusually tall geometry outside this budget remains visible.
+    pub(crate) fn shadow_depth(pose: VoxelCameraPose, tile_size: Vec2) -> (f32, f32) {
+        // A generous 64 native cells above and below ground covers ordinary
+        // landmarks, tree crowns, bridge supports and subterranean relief.
+        let relief = (tile_size.max_element() * 64.).max(512.);
+        ((pose.eye.y - relief).max(pose.near), (pose.eye.y + relief).min(pose.far))
+    }
+
     pub fn fit(self, frame: &VisualWorldFrame) -> Option<(VoxelCameraPose, Vec2)> {
         let core = frame.source_map_size_core_tiles?;
         if core.max_element() > u16::MAX as u32 {
@@ -60,6 +70,10 @@ mod tests {
             let capture = GuideOverviewCapture { pixels: core * 16 };
             let (pose, extent) = capture.fit(&frame).unwrap();
             assert_eq!(extent, core.as_vec2() * 16.);
+            let (shadow_near, shadow_far) = GuideOverviewCapture::shadow_depth(pose, frame.tile_size);
+            assert!(shadow_near > pose.near && shadow_far < pose.far);
+            assert!(shadow_near <= pose.eye.y - 512. && shadow_far >= pose.eye.y + 512.);
+            assert_eq!(shadow_far - shadow_near, 1024.);
             let view = pose.transform();
             let right = view.rotation * Vec3::X;
             let up = view.rotation * Vec3::Y;
