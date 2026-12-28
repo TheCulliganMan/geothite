@@ -42,7 +42,7 @@
 "crystal-core"	"normal"	""	""	"season"	"minneapolis_only_standing_water_freezes_around_its_flows"
 "crystal-core"	"normal"	""	""	"season"	"ice_and_thaw_are_safe_at_shore"
 "crystal-voxel-view"	"normal"	""	""	"art"	"devil_kettle_stage_has_two_distinct_falls_connected_basalt_and_clear_support_datum"
-"crystal-voxel-view"	"normal"	""	""	"art"	"kettlurk_flow_updates_only_its_live_material_and_yields_to_native_palette"
+"crystal-voxel-view"	"ignored"	"CRYSTAL_RENDER_TEST_PACK"	""	"art"	"kettlurk_flow_updates_only_its_live_material_and_yields_to_native_palette"
 "crystal-voxel-view"	"normal"	""	""	"art"	"source_effect_pools_stay_hidden_through_toggle_and_interruption"
 "crystal-voxel-view"	"normal"	""	""	"art"	"native_elm_replaces_neon_atlas_fallback_at_exact_footprint_and_bounded_lod"
 "crystal-voxel-view"	"normal"	""	""	"art"	"exact_blender_broadleaf_models_have_shared_lod_and_leaf_paint"
