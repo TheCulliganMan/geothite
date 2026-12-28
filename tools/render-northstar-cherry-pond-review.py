@@ -26,6 +26,10 @@ def clip(tri,wet):
   prev,pd=p,d
  return out
 def height(d):return -.12+.15*min(max(d,0)/.85,1)
+def bank_color(p):
+ d=max(0.,distance(*p));t=min(1,max(0,(d-.24)/.54));green=t*t*(3-2*t);damp=min(1,d/.23)
+ wet=(.25,.29,.25);gravel=(.44,.43,.35);grass=(.20,.39,.14)
+ return tuple((wet[i]*(1-damp)+gravel[i]*damp)*(1-green)+grass[i]*green for i in range(3))+(1.,)
 def matte(name,ink,rough=.84):
  m=bpy.data.materials.new(name);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*ink,1);b.inputs['Roughness'].default_value=rough;return m
 def paint(m,name,pts,faces,materials):
@@ -38,10 +42,13 @@ for label in ['raw-native-footprint','curved-native-landscape']:
  bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
  water=matte('still pond, studio material only',(.028,.16,.19),.19)
  wb=water.node_tree.nodes['Principled BSDF'];wb.inputs['IOR'].default_value=1.333;wb.inputs['Coat Weight'].default_value=.32
- stone=matte('exposed mineral edge',(.26,.265,.22));grass=matte('upper native garden bank',(.29,.34,.19))
+ stone=matte('exposed mineral edge',(.44,.43,.35));grass=matte('upper native garden bank',(.20,.39,.14))
+ if label.startswith('curved'):
+  for mat in (stone,grass):
+   node=mat.node_tree.nodes.new('ShaderNodeVertexColor');node.layer_name='BankPaint';mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
  path=matte('retained park paving context',(.46,.43,.34))
  floor=matte('studio base',(.08,.10,.09))
- pts=[];faces=[];ids=[]
+ pts=[];faces=[];ids=[];colors=[]
  for z in range(40,56):
   for x in range(48,68):
    b=mask(x,z);wet=bool(masks[b]&(1<<((z%4)*4+x%4)))
@@ -58,14 +65,17 @@ for label in ['raw-native-footprint','curved-native-landscape']:
        for k in range(1,len(poly)-1):
         uv=[poly[0],poly[k],poly[k+1]]
         h=[-.12]*3 if iswater else [height(distance(*p)) if label.startswith('curved') and not public else .03 for p in uv]
-        j=len(pts);pts.extend(native(p,y) for p,y in zip(uv,h));faces.append((j,j+1,j+2))
+        j=len(pts);pts.extend(native(p,y) for p,y in zip(uv,h));faces.append((j,j+1,j+2));colors.extend(bank_color(p)for p in uv)
         ids.append(0 if iswater else 3 if public or not label.startswith('curved') else 1 if sum(max(0,distance(*p))for p in uv)/3<.7 else 2)
  mesh=bpy.data.meshes.new('exact southern basin layout');o=paint(mesh,'exact native footprint and clipped bank',pts,faces,[water,stone,grass,path])
  for poly,i in zip(mesh.polygons,ids):poly.material_index=i
  if label.startswith('curved'):
+  attr=mesh.color_attributes.new(name='BankPaint',type='FLOAT_COLOR',domain='POINT')
+  for i,c in enumerate(colors):attr.data[i].color=c
+ if label.startswith('curved'):
   kit=Path(__file__).resolve().parents[1]/'crates/crystal-voxel-view/models/northstar_woodlands'
-  beds={'wildflower_green':[(49,44),(49,51),(51,53),(52,54),(66,44),(65,54)],
-        'sedge_green':[(52,42),(49,50),(50,52),(66,53)]}
+  beds={'wildflower_green':[(49,42),(51,42),(49,44),(49,51),(51,53),(52,54),(66,42),(66,44),(65,54),(66,54),(50,54),(49,53)],
+        'sedge_green':[(52,42),(50,43),(49,50),(50,52),(64,42),(66,53)]}
   for species,positions in beds.items():
    data=json.loads((kit/(species+'.mesh.json')).read_text());mesh=bpy.data.meshes.new(species)
    pts=[(x,-z,y)for x,y,z in data['positions']];idx=data['indices']
@@ -78,7 +88,24 @@ for label in ['raw-native-footprint','curved-native-landscape']:
     obj=bpy.data.objects.new(species,mesh);bpy.context.collection.objects.link(obj)
     obj.location=native((x+.5,z+.5),height(distance(x+.5,z+.5)))
     obj.rotation_euler.z=((x*73^z*151)%19)/19*6.283185
-    obj.scale=(.48,.48,.49)if species.startswith('wildflower')else(.28,.28,.44)
+    obj.scale=(.56,.56,.54)if species.startswith('wildflower')else(.32,.32,.50)
+ if label.startswith('curved'):
+  bronze=matte('site bronze rail',(.43,.32,.15),.48)
+  postmat=matte('bronze posts',(.25,.20,.10),.54)
+  def box(a,b,mat):
+   x,y,z=[(a[i]+b[i])/2 for i in range(3)];bpy.ops.mesh.primitive_cube_add(size=1,location=(x,y,z));o=bpy.context.object
+   o.scale=tuple(abs(a[i]-b[i])for i in range(3));o.data.materials.append(mat)
+  lines=[((48.45,42.45),(48.45,55.55)),((67.55,42.45),(67.55,55.55)),((48.45,55.55),(67.55,55.55))]
+  for i,(a,b) in enumerate(lines):
+   steps=max(1,round(math.dist(a,b)/2))
+   points=[tuple(a[k]+(b[k]-a[k])*j/steps for k in range(2))for j in range(steps+1)]
+   for j,(x,z) in enumerate(points):
+    if i==2 and j in (0,steps):continue
+    p=native((x,z),0.);box((p[0]-.07,p[1]-.07,-.13),(p[0]+.07,p[1]+.07,.71),postmat);box((p[0]-.11,p[1]-.11,.71),(p[0]+.11,p[1]+.11,.78),bronze)
+   for a,b in zip(points,points[1:]):
+    for h in (.25,.57):
+     a0=native(a,h);b0=native(b,h)
+     box((min(a0[0],b0[0])-.041,min(a0[1],b0[1])-.041,h-.037),(max(a0[0],b0[0])+.041,max(a0[1],b0[1])+.041,h+.037),bronze)
  bpy.ops.import_scene.gltf(filepath=str(asset))
  for o in bpy.context.selected_objects:
   o.location+=(Vector((-5.7,-3.3,-.250653)))

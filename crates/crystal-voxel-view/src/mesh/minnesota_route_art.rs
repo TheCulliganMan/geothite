@@ -532,6 +532,82 @@ fn sculpture(mesh: &mut SurfaceMeshData, at: Vec3, u: f32, snow: bool) {
         curved_tube(mesh, &top, 0.075 * u, 0.22 * u, [0.87, 0.94, 0.98, 1.]);
     }
 }
+// The old fence sat at x49/66.5 within the water glyph mask. The new
+// bronze fence follows the true WALL-only outside edge of the ornament,
+// including its posts and bars. Relative to raw central pool origin 52,44.
+pub(super) const CHERRY_RAILS:[[[f32;2];2];3]=[
+    [[-3.55,-1.55],[-3.55,11.55]],
+    [[15.55,-1.55],[15.55,11.55]],
+    [[-3.55,11.55],[15.55,11.55]],
+];
+fn cherry_rail(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, u: f32, snow: bool, shared_corners:bool) {
+    // Smaller grounded posts and a warm, restrained bronze rail. The
+    // original park hoop/rail decoration remains recognizable; no rustic
+    // chunky timber beams cutting across the cherry's reflection.
+    let wood = [0.25, 0.20, 0.10, 1.];
+    let cap = if snow {
+        [0.85, 0.92, 0.95, 1.]
+    } else {
+        [0.43, 0.32, 0.15, 1.]
+    };
+    let steps = ((b - a).length() / u / 2.).round().max(1.) as usize;
+    let points = (0..=steps)
+        .map(|i| a.lerp(b, i as f32 / steps as f32))
+        .collect::<Vec<_>>();
+    for (i,&p) in points.iter().enumerate() {
+        if shared_corners && (i==0 || i==steps) {continue;}
+        boxy(
+            mesh,
+            [
+                p.x - 0.070 * u,
+                p.x + 0.070 * u,
+                p.y - 0.13 * u,
+                p.y + 0.71 * u,
+                p.z - 0.070 * u,
+                p.z + 0.070 * u,
+            ],
+            wood,
+        );
+        boxy(
+            mesh,
+            [
+                p.x - 0.11 * u,
+                p.x + 0.11 * u,
+                p.y + 0.71 * u,
+                p.y + 0.78 * u,
+                p.z - 0.11 * u,
+                p.z + 0.11 * u,
+            ],
+            cap,
+        );
+    }
+    for h in [0.25, 0.57] {
+        let elevated = points
+            .iter()
+            .map(|p| *p + Vec3::Y * h * u)
+            .collect::<Vec<_>>();
+        // Use boxes for a real timber rail (not a stretched flat drawing).
+        for pair in elevated.windows(2) {
+            let x = pair[0].x.min(pair[1].x);
+            let xx = pair[0].x.max(pair[1].x);
+            let z = pair[0].z.min(pair[1].z);
+            let zz = pair[0].z.max(pair[1].z);
+            boxy(
+                mesh,
+                [
+                    x - 0.041 * u,
+                    xx + 0.041 * u,
+                    pair[0].y - 0.037 * u,
+                    pair[0].y + 0.037 * u,
+                    z - 0.041 * u,
+                    zz + 0.041 * u,
+                ],
+                cap,
+            );
+        }
+    }
+}
+
 fn rail(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, u: f32, snow: bool) {
     let wood = [0.38, 0.19, 0.08, 1.];
     let cap = if snow {
@@ -931,22 +1007,12 @@ pub(super) fn append(
             winter,
         );
         mesh.solid.uvs[sculpture_start..].fill(super::park_basin::SCULPTURE);
-        for (a, b) in [
-            (
-                Vec3::new(w - 3. * u, 0., n - 1.5 * u),
-                Vec3::new(w - 3. * u, 0., n + 9.5 * u),
-            ),
-            (
-                Vec3::new(w + 14.5 * u, 0., n - 1.5 * u),
-                Vec3::new(w + 14.5 * u, 0., n + 9.5 * u),
-            ),
-            (
-                Vec3::new(w - 3. * u, 0., n + 9.5 * u),
-                Vec3::new(w + 14.5 * u, 0., n + 9.5 * u),
-            ),
-        ] {
-            rail(&mut mesh.solid, a, b, u, winter);
+        let rail_start=mesh.solid.uvs.len();
+        for (i,[a,b]) in CHERRY_RAILS.into_iter().enumerate() {
+            let position=|p:[f32;2]|Vec3::new(w+p[0]*u,0.,n+p[1]*u);
+            cherry_rail(&mut mesh.solid,position(a),position(b),u,winter,i==2);
         }
+        mesh.solid.uvs[rail_start..].fill(super::park_basin::CHERRY_RAIL_TAG);
     }
 }
 
