@@ -223,6 +223,8 @@ pub(crate) fn cave(map: &str) -> bool {
             "MnDriftlessLampGallery"
                 | "MnInnerBasin"
                 | "MnIronDrillApproach"
+                | "MnSuperiorIceCave1F"
+                | "MnSuperiorIceCaveB1F"
                 | "MnVoyageursIce1F"
                 | "MnVoyageursIceB1F"
         )

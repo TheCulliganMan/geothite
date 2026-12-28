@@ -11,6 +11,7 @@ pub(super) fn flight(map: &str, tile: &VisualTile, origin: [i32; 2]) -> Form {
     match (map, source.tileset_id.as_ref(), source.metatile_id) {
         ("MnR01Cave1F", "cave", 0x07) if at(21, 9) => Form::CaveShaft,
         ("MnVoyageursIce1F", "ice_path", 0x03) if at(35, 9) => Form::IceShaft,
+        ("MnSuperiorIceCave1F", "ice_path", 0x03) if at(25, 5) => Form::IceShaft,
         // The foreman replaces solid rock with this ladder. Both exits
         // from the crosscut climb, to the public mine and to Haulage.
         ("MnR09Cave1F", "cave", 0x07) if at(25, 9) => Form::MineShaft,

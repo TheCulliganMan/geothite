@@ -18,6 +18,18 @@ struct Glacier {
 
 fn chamber(map: &str) -> Option<Glacier> {
     match map {
+        "MnSuperiorIceCave1F" => Some(Glacier {
+            deep: Vec3::new(0.060, 0.19, 0.25),
+            vein: Vec3::new(0.26, 1.10, 1.32),
+            frost: Vec3::new(0.80, 1.00, 1.20),
+            crests: &[(3, 0), (5, 0), (9, 0), (11, 0), (7, 2), (2, 5), (10, 5)],
+        }),
+        "MnSuperiorIceCaveB1F" => Some(Glacier {
+            deep: Vec3::new(0.035, 0.090, 0.30),
+            vein: Vec3::new(0.12, 0.88, 1.38),
+            frost: Vec3::new(0.62, 0.96, 1.36),
+            crests: &[(2, 0), (4, 0), (7, 0), (11, 1), (6, 4), (9, 5), (11, 6)],
+        }),
         "MnVoyageursIce1F" => Some(Glacier {
             deep: Vec3::new(0.078, 0.093, 0.37),
             vein: Vec3::new(0.27, 0.92, 1.32),

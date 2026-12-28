@@ -43,7 +43,7 @@ pub(super) fn ceiling(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
     if !crate::minnesota::cave(map) {
         return None;
     }
-    let ice = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F");
+    let ice = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
     let (base, inset) = match (s.tileset_id.as_ref(), s.metatile_id) {
         ("cave", 0x50) => return Some([0x16; 16]),
         ("ice_path", 0x47) if ice => {
