@@ -2104,7 +2104,7 @@ fn regional_trails_native_surface_has_geographic_grain_in_four_climates() -> Res
 fn regional_private_trail_aliases_native_grain_in_four_climates() -> Result<()> {
     let (root,runtime)=badge_trails::load();
     let (green,snow)=preview_dates()?;
-    for (name,glyph) in [("MnR10C00R00",0xec),("MnR14C00R00",0xf0),("MnR20C01R00",0xec)] {
+    for (name,glyph) in [("MnR10C00R00",0xec),("MnR14C00R00",0xf0),("MnR20C01R00",0xec),("MnMaraisCedarApproach",0x01)] {
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("private trail raw layout")?;
@@ -2217,7 +2217,7 @@ fn regional_meadow_native_lawn_variation_preserves_all_four_climates() -> Result
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn regional_canopies_native_species_and_layering_in_four_climates() -> Result<()> {
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
-    for name in ["MnR11C00R02","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00","MnBoundaryWaters"] {
+    for name in ["MnR11C00R02","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00","MnBoundaryWaters","MnMaraisCedarApproach"] {
         let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("native outdoor canopy environment")?;
         let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native canopy layout")?;
