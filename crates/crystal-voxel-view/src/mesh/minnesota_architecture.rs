@@ -1708,10 +1708,34 @@ pub(super) fn append_facades(
                         | ("mn_mothlight_exterior", 0xa8)
                 )
         });
+        // Two actual garden frontages in the medical district enter the
+        // near-camera cutaway in the native paired proof. Their foundation
+        // may not borrow a repeated atlas glyph from the street (the old
+        // pale stippled slab and huge stripe). Authenticate the full facade
+        // and the neighboring real floor donor, then lay solid stone at the
+        // same zero datum. The building/cutaway remains independently owned.
+        let city_foundation=owner=="MnMinneapolis"
+            && matches!((door,site.width,site.height),([5,57],8,8)|([25,55],16,8))
+            && cells.get(approach).is_some_and(|t| {
+                let o=frame.scenery_grid_origin_at(t.column,t.row);
+                frame.scenery_map_at(t.column,t.row)==owner
+                    && super::new_bark::minneapolis_medical_street(owner,[o.x+t.column as i32,o.y+t.row as i32],t).is_some()
+            });
         for i in indices {
             claimed[i] = true;
             let bounds = grid.bounds(i % grid.width, i / grid.width);
-            if let Some(tile) = sample {
+            if city_foundation {
+                let (w,e,n,s)=bounds;
+                let first=mesh.solid.positions.len();
+                let origin=frame.scenery_grid_origin_at(cells[i].column,cells[i].row).to_array();
+                let local=[origin[0]+cells[i].column as i32,origin[1]+cells[i].row as i32];
+                super::new_bark::city_paving::append(&mut mesh.solid,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]],grid,origin,super::new_bark::GroundMaterial::Path,0);
+                let tint=if door==[25,55] {[0.46,0.59,0.60]} else {[0.70,0.60,0.46]};
+                let frost=crate::minnesota::snow_at(mesh.snow_ground,owner,[local[0] as f32+0.5,local[1] as f32+0.5])*0.78;
+                for color in &mut mesh.solid.colors[first..] {
+                    for c in 0..3 { color[c]=(color[c]*tint[c]/[0.72,0.69,0.60][c])*(1.-frost)+[0.79,0.86,0.92][c]*frost; }
+                }
+            } else if let Some(tile) = sample {
                 super::append_top(
                     &mut mesh.textured,
                     bounds.into(),
