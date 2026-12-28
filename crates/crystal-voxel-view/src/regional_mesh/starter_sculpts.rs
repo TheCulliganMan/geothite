@@ -2240,6 +2240,29 @@ mod tests {
         }
     }
     #[test]
+    fn braclaw_middle_mantle_mask_and_continuous_oblique_forearm_ridges() {
+        let parts:Vec<_>=BADGERS.parts.iter().filter(|p|p.species=="braclaw").collect();
+        let torso=parts.iter().find(|p|p.name=="continuous low badger body and dorsal force bands").unwrap();
+        let skull=parts.iter().find(|p|p.name=="tapered white-blaze navy-mask badger skull").unwrap();
+        assert!(torso.pigments.iter().filter(|w|w[1]>0.7).count()>425);
+        assert!(skull.pigments.iter().filter(|w|w[2]>0.6).count()>260);
+        for side in ["left","right"] {
+            let joint=format!("foot_{side}");
+            let arm=parts.iter().find(|p|p.joint==joint&&p.name=="powerful excavating forelimb").unwrap();
+            let guard=parts.iter().find(|p|p.joint==joint&&p.name=="curved force-bending forearm guard ridge").unwrap();
+            let min=guard.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min);
+            let max=guard.positions.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max);
+            assert!(min<21. && max>48.1,"oblique upper forearm ridge instead of circumferential cuff");
+            assert!(guard.positions.iter().filter(|a|arm.positions.iter().any(|b|
+                Vec3::from_array(**a).distance_squared(Vec3::from_array(*b))<4.)).count()>50);
+            for claw in parts.iter().filter(|p|p.joint==joint&&p.name=="individual ivory earth-shear claw") {
+                assert!(claw.pigments.iter().filter(|w|w[2]>0.7).count()>25);
+                assert!(claw.pigments.iter().filter(|w|w[0]>0.7).count()>100);
+            }
+        }
+    }
+
+    #[test]
     fn riftmaul_native_asymmetric_wedge_forelimbs_and_fused_fur_plane() {
         let adult=BADGERS.parts.iter().filter(|p|p.species=="riftmaul").collect::<Vec<_>>();
         let fore=|joint|adult.iter().find(|p|p.name=="powerful excavating forelimb" && p.joint==joint).unwrap();

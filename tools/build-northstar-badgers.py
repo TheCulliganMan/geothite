@@ -79,6 +79,26 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
    r=(max(0,min(1,t*4,(1-t)*5)))**.36
    crease=(.5+.5*math.cos(5*a+.55*math.sin(6*t)))**6
    return tuple(p+r*((1-.08*crease)*width(t)*U*lateral+(1-.12*crease)*depth(t)*F*normal)),colour(t,u,f)
+  if species=='braclaw':
+   if name=='powerful excavating forelimb':
+    # The middle stage already has strong spade muscles. Turn the
+    # round upper-arm capsule into coherent tapered shoulder planes,
+    # seating the actual hand and shoulder without changing paws.
+    U=math.copysign(abs(u)**.53,u);F=math.copysign(abs(f)**.65,f)
+    crease=(.5+.5*math.cos(4*a+.7*math.sin(6*t)))**5
+    taper=(max(0,min(1,t*4,(1-t)*5)))**.43
+    wedge=taper*((1-.09*crease)*width(t)*U*lateral+(1-.13*crease)*depth(t)*F*normal)
+    original=r*(width(t)*u*lateral+depth(t)*f*normal)
+    blend=clamp((.88-t)*5)*clamp((t-.04)*5)
+    return tuple(p+original.lerp(wedge,blend)),colour(t,u,f)
+   if name=='curved raised shoulder force ridge':
+    # Keep the actual crest height and its native torso owner, but
+    # taper the broad ridge toward the shoulder rather than inflate
+    # each lateral end like a separate rounded robotic tube.
+    delta=r*(width(t)*u*lateral+depth(t)*f*normal)
+    delta.x*=1-.20*clamp((t-.28)*2.2)
+    delta.z*=1-.44*clamp((t-.28)*2.2)
+    return tuple(p+delta),colour(t,u,f)
   return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
@@ -105,6 +125,12 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
             slope=smoothstep((f+.29)*2.75)
             groove=(.5+.5*math.cos((t+.16*abs(u)+.035*u)*2*PI*3))**3
             orange=max(.91*slope*(1-.77*groove),.34*stripe)
+        if stage==1:
+            # The packed middle form already bears a broad copper
+            # mantle wrapping the back with two broken angular seams.
+            slope=smoothstep((f+.22)*3.1)
+            valley=max(smoothstep((.082-abs(t-.35-.11*abs(u)))*18),smoothstep((.078-abs(t-.64-.17*abs(u)))*18))
+            orange=max(.91*slope*(1-.88*valley),.34*stripe)
         if stage==0:
             # Young badger has a broad gold mantle over indigo flanks
             # and one real diagonal dark valley, not thin separate
@@ -201,7 +227,15 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
             blue=max(blue,.98*mask)
             white=clamp(.97*(1-blue)+.16*muzzle)
             orange=.66*dorsal*(1-blue)*(1-muzzle)*smoothstep((.50-t)*3)
-        return (x,yy,z),pigment(white*(1-orange),orange,.92*blue if stage==0 else .77*blue)
+        if stage==1:
+            # The actual broad purple diagonal mask surrounds the eye
+            # and cheek and leaves a narrow pale slash across the nose.
+            edge=.48+.19*t
+            mask=smoothstep((.35-abs(abs(u)-edge))*11)*smoothstep((f+.52)*4)*smoothstep((.96-t)*6)
+            blue=max(blue,.99*mask)
+            white=clamp(.96*(1-blue)+.10*muzzle)
+            orange=.82*dorsal*(1-blue)*(1-muzzle)*smoothstep((.60-t)*3)
+        return (x,yy,z),pigment(white*(1-orange),orange,.92*blue if stage<2 else .77*blue)
     mesh_part(species,'tapered white-blaze navy-mask badger skull','head',38,34,skull,0)
     for side in (-1,1):
         def ear(t,a):
@@ -260,7 +294,11 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
             # Broad individual curved ivory claws, authentic geometry
             # with chisel-like tips and actual rooted connection.
             ctrl=[(side*x+j*9,16,gap+23),(side*x+j*10,10,gap+30+2*stage),(side*x+j*11,2,gap+38+4*stage)]
-            curve(species,'individual ivory earth-shear claw',fore,17,16,ctrl,lambda t:6.7-3.8*t,lambda t:5.3-3.0*t,lambda t,u,f:pigment(.93,.04,.035))
+            if stage==1:
+                curve(species,'individual ivory earth-shear claw',fore,17,16,ctrl,lambda t:6.7-3.8*t,lambda t:4.8-2.7*t,
+                      lambda t,u,f:pigment(.96*smoothstep((t-.10)*4),.025,.95*(1-smoothstep((t-.10)*4))))
+            else:
+                curve(species,'individual ivory earth-shear claw',fore,17,16,ctrl,lambda t:6.7-3.8*t,lambda t:5.3-3.0*t,lambda t,u,f:pigment(.93,.04,.035))
         for j in range(stage):
             # Adult bracing cuff is curved and flattened into the arm,
             # native foreleg owner so the plates move with wrist.
@@ -287,6 +325,14 @@ for stage,species in enumerate(('settkit','braclaw','riftmaul')):
                     return pigment(.08*top,.95*top,.85*dark*(1-top))
                 curve(species,'curved force-bending forearm guard ridge',fore,26,24,ctrl,
                       lambda t:(8.1-3.9*t),lambda t:(3.3-1.7*t),muscle)
+            elif stage==1:
+                ctrl=[(side*(width-4),47,gap-4),(side*(width+7),38,gap+10),
+                      (side*(width+13),28,gap+17),(side*(x+1),21,gap+17)]
+                def middle_muscle(t,u,f):
+                    top=smoothstep((f+.23)*3)
+                    return pigment(.04*top,.96*top,.94*(1-top))
+                curve(species,'curved force-bending forearm guard ridge',fore,26,24,ctrl,
+                      lambda t:8.8-3.8*t,lambda t:4.3-1.9*t,middle_muscle)
             else:
                 mesh_part(species,'curved force-bending forearm guard ridge',fore,26,24,cuff,0)
     # Actual short curved brush on original native tail owner. Its root

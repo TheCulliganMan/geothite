@@ -140,7 +140,20 @@ fn badger(m: &mut Model, stage: i32) {
     m.brush([0, 33, -gap]);
     super::super::starter_sculpts::append(m, name);
     for s in [-1, 1] {
+        let first=m.mesh.positions.len();
         m.eye(HEAD, [s * 12, 49, gap + 42], 5);
+        if stage==1 {
+            let origin=Vec3::new((s*12) as f32,49.,(gap+42) as f32);
+            let (sn,cs)=(s as f32*0.23).sin_cos();
+            let slope=s as f32*0.18;
+            for (p,n) in m.mesh.positions[first..].iter_mut().zip(&mut m.mesh.normals[first..]) {
+                let d=Vec3::from_array(*p)-origin;
+                let z=d.z*0.72;
+                *p=(origin+Vec3::new(cs*d.x+sn*z,d.y*0.83+slope*d.x,-sn*d.x+cs*z-0.35)).to_array();
+                let normal=Vec3::new(n[0]-slope*n[1]/0.83,n[1]/0.83,n[2]/0.72);
+                *n=Vec3::new(cs*normal.x+sn*normal.z,normal.y,-sn*normal.x+cs*normal.z).normalize().to_array();
+            }
+        }
     }
     super::nose(m, [39, gap + 48], 7);
     super::chin(m, WHITE, [30, gap + 47], 13);
