@@ -11,6 +11,10 @@ pub(super) struct WalkingGround {
     grass_cells: std::collections::HashSet<IVec2>,
 }
 impl WalkingGround {
+    pub(super) fn from_fishing_cells(origin: Vec2, cells: HashMap<IVec2, f32>) -> Self {
+        Self { origin, cells, grass_cells: Default::default() }
+    }
+
     pub(super) fn grass_contacts(&self, anchors: [Vec3; 2]) -> usize {
         anchors
             .into_iter()
@@ -376,7 +380,7 @@ impl WalkingGround {
 
 /// Collision permission alone cannot prove the shape actually built beneath
 /// the waterline. A live profile can override either the drawing or its ground.
-fn proven_water_cell(
+pub(super) fn proven_water_cell(
     map: &str,
     source: &crystal_render_api::VisualTileSource,
     profiles: &crate::live_profiles::Document,
