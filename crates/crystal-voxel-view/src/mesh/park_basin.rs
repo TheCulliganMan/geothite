@@ -32,30 +32,20 @@ fn raw_basin(p: IVec2) -> Option<(usize, u16)> {
     if !(12..=16).contains(&x) {
         return None;
     }
+    // One authoritative current source mask for the north basin.
+    // Legacy 41/42 blocked wings were replaced by native WATER_21 block07
+    // and FLOOR piers in the current pack; don't resurrect them via fallback.
+    if z < 10 {
+        return north_pool::native(p).and_then(|(block,_,role)| role.water().then_some((0,block)));
+    }
     let block = match z {
-        3 => {
-            if x == 12 {
-                0x08
-            } else if x == 16 {
-                0x09
-            } else {
-                0x44
-            }
-        }
-        4..=7 | 11..=12 => {
+        11..=12 => {
             if x == 12 {
                 0x41
             } else if x == 16 {
                 0x42
             } else {
                 0x07
-            }
-        }
-        8 => {
-            if x == 12 || x == 16 {
-                0x40
-            } else {
-                0x46
             }
         }
         10 => {
@@ -78,15 +68,11 @@ fn raw_basin(p: IVec2) -> Option<(usize, u16)> {
     };
     let mask: u16 = match block {
         0x07 => 0xffff,
-        0x08 => 0xeec0,
-        0x09 => 0x7730,
         0x0c => 0x0cee,
         0x0d => 0x0377,
         0x41 => 0xeeee,
         0x42 => 0x7777,
-        0x44 => 0xfff0,
         0x45 => 0x0fff,
-        0x46 => 0x00ff,
         0x47 => 0xff00,
         _ => 0,
     };
@@ -142,6 +128,9 @@ fn basin(frame: &VisualWorldFrame, t: &VisualTile) -> Option<usize> {
         return None;
     }
     let (basin, raw) = raw_basin(point(frame, t))?;
+    if basin == 0 {
+        return north_pool::role(frame,t).is_some_and(|role|role.water()).then_some(0);
+    }
     let native = matches!(s.tileset_id.as_ref(), "park" | "mn_river_park")
         && (s.metatile_id == raw
             || (s.tileset_id.as_ref() == "park" && crate::cave_water::standing_water_source(s)));
@@ -1041,7 +1030,12 @@ mod tests {
         };
         t.column = 49;
         t.row = 24;
-        assert_eq!(basin(&frame, &t), Some(0));
+        assert_eq!(basin(&frame, &t), None); // obsolete blocked wing
+        t.source.metatile_id = 7;
+        assert_eq!(basin(&frame, &t), Some(0)); // true current native WATER_21
+        t.row = 20;
+        assert_eq!(basin(&frame, &t), None); // current dry FLOOR pier
+        t.source.metatile_id = 0x41;
         t.row = 45;
         assert_eq!(basin(&frame, &t), Some(1));
         t.source.tile_index = 0x15;
