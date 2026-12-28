@@ -3,18 +3,26 @@ use crate::profile::CellShape;
 use bevy::prelude::IVec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-/// Same two explicit source crossings as native bridge_source_overlay:
+/// Native Route16's two crossings and the separate western fishing pier:
 /// bank + cell + exact raw board glyph, never the animated water half.
 /// The smaller crossing spans the source-map seam.
 fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     let (bx, bz) = (p.x.div_euclid(4), p.y.div_euclid(4));
-    let (row, ox, oz, carry) = match map {
-        "MnR16C00R00" if (5..=12).contains(&bx) && (11..=12).contains(&bz) => (bz - 11, 20, 46, 0),
-        "MnR16C00R00" if bx == 31 && (14..=15).contains(&bz) => (bz - 14, 124, 58, 0),
-        "MnR16C01R00" if bx == 0 && (14..=15).contains(&bz) => (bz - 14, 0, 58, 4),
+    let (first, row, ox, oz, carry) = match map {
+        // Actual d4 native trainer Lyle stands on the optional pier, not
+        // the longer crossing. C7/C8 share the board glyphs but have
+        // WATER + ordinary FLOOR quadrants, rather than bridge permissions.
+        "MnR16C00R00" if (6..=9).contains(&bx) && (7..=8).contains(&bz) => {
+            (0xc7, bz - 7, 24, 30, 0)
+        }
+        "MnR16C00R00" if (5..=12).contains(&bx) && (11..=12).contains(&bz) => {
+            (0xca, bz - 11, 20, 46, 0)
+        }
+        "MnR16C00R00" if bx == 31 && (14..=15).contains(&bz) => (0xca, bz - 14, 124, 58, 0),
+        "MnR16C01R00" if bx == 0 && (14..=15).contains(&bz) => (0xca, bz - 14, 0, 58, 4),
         _ => return None,
     };
-    if block != 0xca + row as u16 {
+    if block != first + row as u16 {
         return None;
     }
     let x = p.x.rem_euclid(4);
@@ -170,6 +178,37 @@ mod tests {
             &g,
             0.
         ));
+    }
+    #[test]
+    fn witnessed_lyle_pier_uses_c7_c8_and_excludes_every_wet_cell() {
+        let mut found = 0;
+        for z in 28..36 {
+            for x in 24..40 {
+                let row = (z - 28) / 4;
+                let sub = z % 4;
+                let glyph = match (row, sub) {
+                    (0, 2) => 215,
+                    (0, 3) => 211 + x % 4,
+                    (1, 0) => 219 + x % 2,
+                    (1, 1) => 217,
+                    _ => 20,
+                };
+                let got = deck_position(
+                    "MnR16C00R00",
+                    IVec2::new(x, z),
+                    0xc7 + row as u16,
+                    glyph as u16,
+                );
+                assert_eq!(got.is_some(), (30..34).contains(&z));
+                found += usize::from(got.is_some());
+            }
+        }
+        assert_eq!(found, 64);
+        assert_eq!(
+            deck_position("MnR16C00R00", IVec2::new(24, 32), 0xc8, 219),
+            Some(IVec2::new(0, 2))
+        );
+        assert!(deck_position("MnR16C00R00", IVec2::new(24, 32), 0xcb, 219).is_none());
     }
     #[test]
     fn prairie_bridge_preserves_native_deck_and_water_halves_across_seam() {
