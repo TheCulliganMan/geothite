@@ -1121,17 +1121,17 @@ fn canoe(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if flags.contains("EVENT_MN_CEDAR_RIB") {
         [
-            "HELP LAUNCH THE CANOE.",
-            "IN DULUTH, HARBOR HOUSE",
-            "IS WEST OF HISTORY HOUSE",
-            "AND SOUTH OF THE GYM.",
+            "DULUTH HARBOR HOUSE:",
+            "WEST OF HISTORY HOUSE.",
+            "ASK HOST WHERE TO LAUNCH",
+            "THE CANOE. PICK A SITE.",
         ]
     } else {
         [
-            "IN EAST DULUTH, FIND THE",
-            "BOAT BUILDER SOUTH OF",
-            "THE FIELD CLINIC. HELP",
-            "THE APPRENTICE FIT A RIB.",
+            "BOAT BUILDER, E DULUTH.",
+            "SOUTH OF FIELD CLINIC.",
+            "ASK APPRENTICE HOW TO",
+            "BEND THE CEDAR RIB.",
         ]
     };
     Trip {

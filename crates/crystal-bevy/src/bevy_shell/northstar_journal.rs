@@ -2564,6 +2564,27 @@ mod tests {
     }
 
     #[test]
+    fn cedar_rib_note_names_actual_apprentice_and_launch_host() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index=(0..super::current::trip_count(&pack)).find(|&i| super::Trip::at(i,&flags,&pack).title=="A CEDAR RIB").expect("actual cedar rib quest");
+        let builder=super::Trip::at(index,&flags,&pack);
+        assert!(builder.clues.join(" ").contains("ASK APPRENTICE HOW TO BEND THE CEDAR RIB."));
+        assert!(!builder.clues.join(" ").contains("STEAM"));
+        flags.insert("EVENT_MN_CEDAR_RIB".into());
+        let launch=super::Trip::at(index,&flags,&pack);
+        assert!(launch.clues.join(" ").contains("HARBOR HOUSE: WEST OF HISTORY HOUSE."));
+        assert!(launch.clues.join(" ").contains("ASK HOST WHERE TO LAUNCH THE CANOE. PICK A SITE."));
+        assert!(!launch.clues.join(" ").contains("PUBLIC PIER"));
+        flags.insert("EVENT_MN_CEDAR_LAUNCH".into());
+        let prize=super::Trip::at(index,&flags,&pack);
+        assert!(prize.clues.join(" ").contains("MAX REPEL"));
+        flags.insert("EVENT_MN_CEDAR_GIFT".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("HELD"));
+        for page in [builder,launch,prize] {assert!(page.clues.iter().all(|line|line.len()<=24));}
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
