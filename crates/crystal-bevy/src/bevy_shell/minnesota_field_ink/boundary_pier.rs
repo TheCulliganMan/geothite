@@ -31,6 +31,14 @@ pub(super) fn authentic(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,x:usize
     name=="MnBoundaryWaters"&&bank=="mn_boundary_safari"&&role==Some("FLOOR")&&palette==13&&x<4&&y<4
         &&recipe(block).is_some_and(|r|r==art&&r[y*4+x]==glyph)&&original(glyph).is_some()
 }
+/// Detroit Lakes' exposed pier imports the same timber bitmap shapes eight
+/// slots later. Only the wholly timber middle blocks miss the mixed-water
+/// winter painter; leave the already cold shore end and rails alone.
+pub(super) fn detroit_alias(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,x:usize,y:usize,role:Option<&str>,palette:u8)->Option<u8>{
+    const DECK:[u8;16]=[212,212,212,212,208,209,210,211,216,217,216,217,210,211,208,209];
+    if name!="MnDetroitLakes"||bank!="mn_detroit_lakes_glacier_rail"||block!=0x8b||art!=DECK||role!=Some("FLOOR")||palette!=13||x>=4||y>=4||DECK[y*4+x]!=glyph||!matches!(glyph,0xd0..=0xd3|0xd8|0xd9){return None;}
+    Some(glyph-8)
+}
 pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i32;2])->bool {
     let Some(old)=original(glyph)else{return false;};
     if tile.indices!=old||tile.priority_from_row.is_some(){return false;}
@@ -52,3 +60,22 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i
     let mut variants=std::collections::BTreeSet::new();let mut powder=0;let mut exposed=0;
     for b in [0x85,0x86,0xc8,0xc9,0xcc,0xce,0xcf,0xea] {let a=recipe(b).unwrap();for i in 0..16 {let g=a[i];let Some(indices)=original(g)else{continue;};assert!(authentic("MnBoundaryWaters","mn_boundary_safari",b,&a,g,i%4,i/4,Some("FLOOR"),13));assert!(!authentic("MnBoundaryWaters","mn_boundary_safari",b,&a,g,i%4,i/4,Some("BRIDGE_NS_DECK"),13));assert!(!authentic("MnBoundarySafariC00R00","mn_boundary_safari",b,&a,g,i%4,i/4,Some("FLOOR"),13));let mut t=BattleTransitionTile{indices,palette:[[255,222,148],[222,165,82],[173,107,66],[82,57,57]],priority_from_row:None};assert!(paint(&mut t,g,Light::Day,[i as i32+24,b as i32%17+32]));for k in 0..64{if indices[k]>=2{assert_eq!(t.indices[k],indices[k]);}else if t.indices[k]==0{powder+=1;}else{exposed+=1;}}variants.insert(t.indices);assert!(!paint(&mut t,g,Light::Day,[0,0]));}}assert!(powder>500&&exposed>500&&variants.len()>30,"powder={powder}, exposed={exposed}, motifs={}",variants.len());
 }}
+
+#[cfg(test)]
+#[test]
+fn detroit_middle_pier_alias_matches_real_timber_and_rejects_other_roles(){
+    let deck=[212,212,212,212,208,209,210,211,216,217,216,217,210,211,208,209];
+    for i in 0..16{
+        let g=deck[i];
+        let get=|role|detroit_alias("MnDetroitLakes","mn_detroit_lakes_glacier_rail",0x8b,&deck,g,i%4,i/4,Some(role),13);
+        assert_eq!(get("FLOOR"),if g==212{None}else{Some(g-8)});
+        assert_eq!(get("WATER"),None);
+        assert_eq!(get("BRIDGE_NS_DECK"),None);
+        if let Some(alias)=get("FLOOR"){
+            let indices=original(alias).unwrap();
+            let mut tile=BattleTransitionTile{indices,palette:[[255,222,148],[222,165,82],[173,107,66],[82,57,57]],priority_from_row:None};
+            assert!(paint(&mut tile,alias,Light::Day,[34+i as i32%4,56+i as i32/4]));
+            for n in 0..64{if indices[n]>=2{assert_eq!(indices[n],tile.indices[n]);}}
+        }
+    }
+}
