@@ -926,7 +926,7 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
     let rows:Vec<serde_json::Value>=serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/identity-teams.json"
     ))?;
-    ensure!(rows.len()==3,"exact class identity scope");
+    ensure!(rows.len()==4,"exact class identity scope");
     let group=data.maps["MnR07C00R01"].attributes.fishing_group.as_deref().context("real local rod group")?;
     let fish_group=&data.fishing.groups[group];
     ensure!(group=="FISHGROUP_MN_ECO_MNR07C00R01"&&fish_group.bite_threshold==128,"exact native lake fishing group and positive chance");
@@ -938,7 +938,25 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
     // The separate earned_rods_native_claim_helper_all_three_houses_and_continue
     // test exercises the real prior Route 3 door and reusable Good Rod gift.
     ensure!(data.maps.contains_key("MnRiverValleyFishingGuruHouse"),"Good Rod house exists before Route 7");
+    // Sal's field partner is an actual stage-one nursery catch available
+    // before the unchanged Lv28 trainer. The very same native/Guide weather
+    // projection must show it only in green daytime grass, at 30% conditional
+    // odds (one of the first two native slots), not a winter-only substitute.
+    use crystal_core::{systems::time::GameDate, world::encounters::EncounterSurface};
+    let source=&data.wild_encounters["MnR07C00R00"];
+    ensure!(source.grass_rates.as_ref().and_then(|r|r.get("day")).is_some_and(|r|*r>0),"positive local marsh walking rate");
+    for (date,expected) in [(GameDate::new(2026,7,1),true),(GameDate::new(2026,1,3),false)] {
+        let mut state=GameState::reset_wram_for_new_game();
+        state.time.update_server_datetime(date,12,0,0);
+        let projection=data.guide_encounter_snapshot(&state,source,EncounterSurface::Grass,true).context("native/Guide rice field")?;
+        ensure!(projection.grass_rates==source.grass_rates && projection.water==source.water && projection.water_rate==source.water_rate,"same wild and fishing rates");
+        let entries=projection.grass.as_ref().context("marsh day table")?.slots(TimeOfDay::Day);
+        let wadebud=entries.iter().enumerate().filter(|(_,e)|e.species=="WADEBUD"&&e.level==17).collect::<Vec<_>>();
+        if expected {ensure!(wadebud.len()==1&&wadebud[0].0<2,"exact green native 30-percent level17 nursery");}
+        else {ensure!(wadebud.is_empty()&&entries.iter().any(|e|e.species=="SNOWPIP"&&e.level==17),"winter projection instead contains Snowpip, no forced warm catch");}
+    }
     let mut previous=data.clone();
+    previous.wild_encounters.get_mut("MnR07C00R00").context("Sal native field")?.grass_rates.as_mut().context("Sal walking rate")?.insert("day".into(),0);
     previous.fishing.groups.get_mut(group).context("rod group")?.bite_threshold=0;
     let zone=previous.wild_encounters.get_mut("MnR08C00R01").context("Willow local habitat")?
         .zones.iter_mut().find(|z|z.id=="MN_GLADE_R08").context("Willow local glade")?;
@@ -973,7 +991,11 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
             ensure!(current.enemy_party[0]==prior.enemy_party[0]&&slot==1,"keep actual first partner");
             let new_partner=&current.enemy_party[slot];
             ensure!(new_partner.species.id==new&&prior.enemy_party[slot].species.id==old,"actual class-specific swap {id}");
-            let desired_type=match id {"MN_R07_T04"=>"BUG","MN_R07_T02"=>"WATER", "MN_R08_T02"=>"ICE", _=>unreachable!()};
+            let desired_type=match id {"MN_R07_T04"=>"BUG","MN_R07_T02"=>"WATER", "MN_R08_T02"=>"ICE", "MN_R07_T05"=>"GRASS", _=>unreachable!()};
+            if id=="MN_R07_T05" {
+                ensure!(current.enemy_party[0].species.id=="RICELING" && current.enemy_party[0].level==27 && new_partner.level==28,"unchanged rice specialist level and first partner");
+                ensure!(current.enemy_party[1].moves.iter().any(|m|data.moves[&m.name].move_type.as_str()=="GRASS"&&data.moves[&m.name].power>1),"natural Grass STAB retained");
+            }
             ensure!(new_partner.species.type1.as_str()==desired_type || new_partner.species.type2.as_str()==desired_type,"class identity");
             let bst=|m:&crystal_core::models::Pokemon|{let b=&m.species.base_stats; b.hp+b.attack+b.defense+b.special_attack+b.special_defense+b.speed};
             ensure!(bst(new_partner).abs_diff(bst(&prior.enemy_party[slot]))<=50,"bounded ordinary partner pressure");
@@ -991,6 +1013,6 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
             checked+=1;
         }
     }
-    ensure!(checked==6,"all three exact native endpoint receipts");
+    ensure!(checked==8,"all four exact native endpoint receipts");
     Ok(())
 }

@@ -49,5 +49,22 @@
     "sourceLevel": 27,
     "className": "SKI PATROLLER",
     "basis": "exact native same-map positively rated catch before trainer level"
+  },
+  {
+    "trainer": "MN_R07_T05",
+    "map": "MnR07C00R00",
+    "slot": 1,
+    "old": "VELVAWN",
+    "new": "WADEBUD",
+    "level": 28,
+    "high": 28,
+    "source": "MnR07C00R00",
+    "caught": "WADEBUD",
+    "access": "grass",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 17,
+    "className": "RICE HARVESTER",
+    "basis": "same-map native green day Wadebud nursery catch; keep Riceling27 and the existing Grass role"
   }
 ]

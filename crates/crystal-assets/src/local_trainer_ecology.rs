@@ -59,7 +59,7 @@ fn seasonal_rows() -> &'static [Swap] {
         )).expect("reviewed seasonal trainer receipts")
     })
 }
-// Fourth receipt: improve three exact early class identities. Willow's
+// Fourth receipt: improve exact early class identities. Willow's
 // older complete local party remains a separate accepted resume version.
 fn identity_rows() -> &'static [Swap] {
     static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
