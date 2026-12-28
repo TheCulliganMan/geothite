@@ -2396,6 +2396,33 @@ mod tests {
     }
 
     #[test]
+    fn mille_lacs_derby_notes_explain_real_bites_and_seasonal_holes() {
+        let pack = format!("{CURRENT}+{}+northstar-mille-lacs-basin-v1", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let start = (0..super::current::trip_count(&pack)).map(|i| Trip::at(i, &flags, &pack))
+            .find(|trip| trip.title == "MILLE LACS DERBY").expect("actual derby");
+        assert_eq!(start.clues[0], "DOT: SE LONG DOCK.");
+        assert_eq!(start.clues[2], "PIER OR MARKED ICE HOLE.");
+        assert!(start.clues.join(" ").contains("BITES COUNT, NO CATCH."));
+        for flag in ["EVENT_MN_LAKE_DERBY", "EVENT_MN_LAKE_KEYPOUT", "EVENT_MN_LAKE_CRAPPELLER", "EVENT_MN_LAKE_PRIZE", "EVENT_MN_SURVEY_RESTORED"] {
+            flags.insert(flag.to_owned());
+        }
+        let index=(0..super::current::trip_count(&pack)).find(|&i| Trip::at(i, &flags, &pack).title=="MILLE LACS DERBY").expect("actual derby index");
+        let night = Trip::at(index, &flags, &pack);
+        assert_eq!(night.clues[0], "AT NIGHT, USE SUPER ROD.");
+        assert!(night.clues.join(" ").contains("MARKED ICE HOLE. NO CATCH NEEDED."));
+        flags.insert("EVENT_MN_LAKE_LATCHUSK".into());
+        let prize = Trip::at(index, &flags, &pack);
+        assert!(prize.clues.join(" ").contains("KING'S ROCK"));
+        flags.insert("EVENT_MN_LAKE_RIBBON".into());
+        let done = Trip::at(index, &flags, &pack);
+        assert!(done.clues.join(" ").contains("THREE BITES"));
+        for page in [start, night, prize, done] {
+            assert!(page.clues.iter().all(|line| line.len() <= 24), "{:?}",page.clues);
+        }
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
@@ -3194,7 +3221,7 @@ mod tests {
                     ("EVENT_MN_LAKE_PRIZE", "WATER RISES"),
                     ("EVENT_MN_SURVEY_RESTORED", "NIGHT"),
                     ("EVENT_MN_LAKE_LATCHUSK", "KING'S ROCK"),
-                    ("EVENT_MN_LAKE_RIBBON", "THREE CATCHES"),
+                    ("EVENT_MN_LAKE_RIBBON", "THREE BITES"),
                 ],
             ),
             (

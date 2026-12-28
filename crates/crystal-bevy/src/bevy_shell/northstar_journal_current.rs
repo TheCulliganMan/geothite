@@ -1475,17 +1475,17 @@ fn derby(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if has("EVENT_MN_LAKE_RIBBON") {
         [
-            "THREE CATCHES ON MILLE",
+            "THREE BITES ON MILLE",
             "LACS. DOT AT THE DOCK",
             "GAVE YOU A KING'S ROCK.",
             "EVEN LATCHUSK BIT!",
         ]
     } else if !has("EVENT_MN_LAKE_DERBY") {
         [
-            "TALK TO THE DERBY HOST",
-            "ON THE MILLE LACS DOCK",
-            "BEFORE YOU CAST. EVERY",
-            "BITE COUNTS.",
+            "DOT: SE LONG DOCK.",
+            "ASK TO JOIN BEFORE CAST.",
+            "PIER OR MARKED ICE HOLE.",
+            "BITES COUNT, NO CATCH.",
         ]
     } else if !has("EVENT_MN_LAKE_KEYPOUT") {
         [
@@ -1521,10 +1521,10 @@ fn derby(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     } else if !has("EVENT_MN_LAKE_LATCHUSK") {
         [
-            "CAST AT MILLE LACS AT",
-            "NIGHT. USE THE SUPER",
-            "ROD TO HOOK LATCHUSK.",
-            "REPORT TO DOT.",
+            "AT NIGHT, USE SUPER ROD.",
+            "HOOK LATCHUSK FROM",
+            "PIER OR MARKED ICE HOLE.",
+            "NO CATCH NEEDED. SEE DOT",
         ]
     } else {
         [
