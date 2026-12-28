@@ -146,6 +146,109 @@ fn kit<'a>(
         scale: [(e - w) / 16., g.tile_height / 8., (s - n) / 16.],
     }
 }
+// Cropped arena windows only need their authenticated south wall course.
+// The sculpted rear elevation normally owns a complete 10x3 bay; if the
+// native camera cannot see all of it this inset segment remains genuine
+// architecture, not a flat picture carved into the floor. All depth is
+// inside the blocked $00 wall row; it never spans the central gate.
+fn champion_gallery_segment(k: &mut Kit<'_>, cells: usize) {
+    let stone = [0.66, 0.57, 0.42];
+    let brass = [0.70, 0.48, 0.20];
+    let dark = [0.055, 0.097, 0.16];
+    let glass = [0.08, 0.22, 0.33];
+    k.block([0., 16., 0., 29., 10.2, 14.1], dark);
+    k.block([0., 16., 0., 1.8, 9.8, 15.5], [0.20, 0.28, 0.34]);
+    k.block([0., 16., 1.8, 3.0, 9.4, 15.6], stone);
+    k.block([0., 16., 27., 29.8, 9.6, 15.4], stone);
+    k.block([0., 16., 28.35, 29.2, 9.15, 15.8], brass);
+    for x in [0., 15.4] {
+        k.block([x, x + 0.6, 2.9, 27.1, 10.1, 15.15], stone);
+    }
+    // Dark recessed window field; slender bronze mullions and a real
+    // chamfered stone top course give the gallery ceremonial depth.
+    let z = 14.24;
+    k.face(
+        [
+            [0.95, 4., z],
+            [15.05, 4., z],
+            [15.05, 24.6, z],
+            [0.95, 24.6, z],
+        ],
+        glass,
+    );
+    let ridge = [
+        (0.95, 11.7),
+        (2.14, 13.8),
+        (3.66, 12.5),
+        (5.25, 15.7),
+        (7.12, 12.8),
+        (8.7, 14.4),
+        (11.4, 11.65),
+        (13.05, 14.7),
+        (15.05, 12.4),
+    ];
+    for v in ridge.windows(2) {
+        let [(a, h), (b, j)] = [v[0], v[1]];
+        k.face(
+            [
+                [a, 4.2, z + 0.015],
+                [b, 4.2, z + 0.015],
+                [b, j, z + 0.015],
+                [a, h, z + 0.015],
+            ],
+            [0.10, 0.29, 0.39],
+        );
+    }
+    let ridge = [
+        (0.95, 8.4),
+        (3.05, 10.4),
+        (5.55, 8.9),
+        (8.5, 11.1),
+        (11.65, 9.2),
+        (15.05, 10.1),
+    ];
+    for v in ridge.windows(2) {
+        let [(a, h), (b, j)] = [v[0], v[1]];
+        k.face(
+            [
+                [a, 4.2, z + 0.032],
+                [b, 4.2, z + 0.032],
+                [b, j, z + 0.032],
+                [a, h, z + 0.032],
+            ],
+            [0.16, 0.40, 0.50],
+        );
+    }
+    // The original upper pane depicts green aurora over dark lake bluffs;
+    // reproduce that motif as a calm tapered ribbon, not a bitmap texture.
+    let arc = [
+        (0.95, 20.2),
+        (3.7, 20.8),
+        (6.3, 22.6),
+        (9.5, 22.9),
+        (12.4, 22.2),
+        (15.05, 21.5),
+    ];
+    for v in arc.windows(2) {
+        let [(a, h), (b, j)] = [v[0], v[1]];
+        k.face(
+            [
+                [a, h - 0.55, z + 0.04],
+                [b, j - 0.55, z + 0.04],
+                [b, j + 0.19, z + 0.04],
+                [a, h + 0.19, z + 0.04],
+            ],
+            [0.24, 0.48, 0.37],
+        );
+    }
+    for i in 1..cells {
+        let x = 16. * i as f32 / cells as f32;
+        k.block([x - 0.12, x + 0.12, 3.4, 25.8, 14.36, 14.78], stone);
+    }
+    k.block([0.72, 15.28, 3.45, 4., 13.6, 15.42], stone);
+    k.block([0.72, 15.28, 24.6, 25.6, 13.6, 15.42], stone);
+    k.block([0.72, 15.28, 26.15, 26.45, 13.65, 15.35], brass);
+}
 fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Plan, f: Finish) {
     // Extract an unbroken vertical bay from the actual original upper three
     // source rows. Preserve the entire window and arch panorama in one plane;
@@ -163,6 +266,27 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
                 mesh.solid.cutaway_ranges.push(range.clone());
                 mesh.camera_wall_solid_ranges.push((range, [0., 1., z]));
                 champion_bays.push(x..x + 10);
+            }
+        }
+        // Independent small panels, stable in source coordinates.
+        // A clipped boundary is rendered as one intact visible pane,
+        // instead of requiring every offscreen tile of the full model.
+        for span in [2..12, 14..24] {
+            for x in span.clone().step_by(2) {
+                if champion_bays.iter().any(|r| r.contains(&x)) {
+                    continue;
+                }
+                // Fixed source pane boundaries, no camera-dependent reflow.
+                let Some(pp) = exact_rect(mesh, g, plots, b'N', x, 2, 2, 1) else {
+                    continue;
+                };
+                let first = mesh.solid.positions.len();
+                champion_gallery_segment(&mut kit(mesh, g, &pp, f), 2);
+                let range = first..mesh.solid.positions.len();
+                let (_, _, _, z) = g.bounds(pp[0].column, pp[0].row + 1);
+                mesh.solid.cutaway_ranges.push(range.clone());
+                mesh.camera_wall_solid_ranges.push((range, [0., 1., z]));
+                champion_bays.push(x..x + 2);
             }
         }
     }
@@ -214,58 +338,115 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
         mesh.camera_wall_textured_ranges.push((tr, [0., 1., s]));
     }
 }
-fn champion_plinth(k: &mut Kit<'_>, brazier: bool) {
-    let f = k.p;
-    let marble = [0.32, 0.40, 0.43];
-    let crystal = [0.47, 0.78, 0.87];
-    k.block([0.3, 15.7, 0., 1.3, 0.3, 15.7], f.dark);
-    k.block([1., 15., 1.3, 3.0, 1., 15.], marble);
-    k.block([2., 14., 3., 4.2, 2., 14.], f.edge);
-    if brazier {
-        // Solid bronze bowl, sculpted feet and three facets of flame.
+// The six side drawings are actual recessed wall alcoves, not the old
+// freestanding pillars. Their blocked 2x2 footprint is invariant, including
+// the earlier 2D change that deliberately freed the old pillar squares.
+fn champion_plinth(k: &mut Kit<'_>, lantern: bool, crest: bool) {
+    let left = k.plot.x < 13;
+    let xx = |v: f32| if left { v } else { 16. - v };
+    let bounds = |a: f32, b: f32| if left { [a, b] } else { [16. - b, 16. - a] };
+    let dark = [0.059, 0.11, 0.18];
+    let bronze = [0.62, 0.39, 0.14];
+    let stone = [0.52, 0.49, 0.43];
+    let glass = [0.11, 0.30, 0.41];
+    let [a, b] = bounds(0.25, 3.45);
+    k.block([a, b, 0., 15.4, 1., 15.], dark);
+    let [a, b] = bounds(0.3, 5.1);
+    k.block([a, b, 0., 1.1, 0.8, 15.2], stone);
+    k.block([a, b, 14.6, 15.15, 0.8, 15.2], stone);
+    for z in [1.2, 14.8] {
+        let [a, b] = bounds(0.25, 4.8);
+        k.block([a, b, 1., 14.85, z - 0.6, z + 0.6], stone);
+    }
+    let mut wall = [
+        [xx(3.47), 1.25, 2.],
+        [xx(3.47), 1.25, 14.],
+        [xx(3.47), 13.3, 14.],
+        [xx(3.47), 13.3, 2.],
+    ];
+    if left {
+        wall.reverse();
+    }
+    k.face(wall, glass);
+    // The face of the metal arch has 10 original-profile voussoirs.
+    for i in 0..10 {
+        let point = |j: usize, r: f32| {
+            let a = j as f32 * std::f32::consts::PI / 10.;
+            [xx(4.0), 11.2 + r * 0.63 * a.sin(), 8. + r * a.cos()]
+        };
+        let mut face = [
+            point(i, 6.1),
+            point(i, 6.7),
+            point(i + 1, 6.7),
+            point(i + 1, 6.1),
+        ];
+        if left {
+            face.reverse();
+        }
+        k.face(face, if i % 2 == 0 { bronze } else { stone });
+    }
+    let [a, b] = bounds(3.5, 6.3);
+    k.block([a, b, 1., 1.7, 3.8, 12.2], bronze);
+    let [a, b] = bounds(3.55, 5.8);
+    k.block([a, b, 1.7, 2.05, 4.1, 11.9], stone);
+    let root = xx(4.72);
+    if lantern {
+        // The original center alcove contains a warm bronze lantern.
+        // Cast bracket, luminous amber body and ringed cap read as a
+        // wall fixture, clear of the walkable axial battle arena.
+        let [a, b] = bounds(3.5, 6.05);
+        k.block([a, b, 12.1, 12.48, 7.45, 8.55], bronze);
+        let [a, b] = bounds(4.48, 4.96);
+        k.block([a, b, 10.9, 12.12, 7.78, 8.22], bronze);
         k.ring(
-            [8., 8.],
+            [root, 8.],
             &[
-                (3.3, 4.2, f.dark),
-                (4.8, 6., f.edge),
-                (6., 8.2, f.edge),
-                (5.15, 8.2, f.dark),
-                (4.6, 7.1, [0.52, 0.18, 0.07]),
-                (0., 7.1, f.dark),
+                (1.45, 4.7, bronze),
+                (1.7, 5.1, bronze),
+                (1.48, 5.35, [0.92, 0.42, 0.08]),
+                (1.44, 9.45, [1., 0.67, 0.24]),
+                (1.73, 9.7, bronze),
+                (1.15, 10.3, bronze),
+                (0.52, 11., bronze),
             ],
         );
-        for (x, z, h) in [(5.8, 8., 11.2), (8., 7.3, 14.4), (10.2, 8.45, 12.2)] {
-            k.ring(
-                [x, z],
-                &[
-                    (1.3, 7.2, [0.85, 0.25, 0.08]),
-                    (1., 9., [1., 0.59, 0.17]),
-                    (0.48, h - 1.4, [1., 0.82, 0.38]),
-                    (0., h, [1., 0.71, 0.23]),
-                ],
-            );
+        for z in [6.74, 9.26] {
+            let [a, b] = bounds(4.4, 5.08);
+            k.block([a, b, 5.28, 9.55, z - 0.12, z + 0.12], bronze);
         }
+    } else if crest {
+        // The original southern niche holds the gold regional medallion.
+        for i in 0..16 {
+            let v = |j: usize, r: f32| {
+                let a = j as f32 * std::f32::consts::TAU / 16.;
+                [xx(4.2), 7.2 + r * a.sin(), 8. + r * a.cos()]
+            };
+            let mut face = [v(i, 2.65), v(i, 2.9), v(i + 1, 2.9), v(i + 1, 2.65)];
+            if left {
+                face.reverse();
+            }
+            k.face(face, bronze);
+        }
+        let [a, b] = bounds(3.8, 4.4);
+        k.block([a, b, 4.5, 9.9, 7.7, 8.3], bronze);
+        k.block([a, b, 6.9, 7.5, 5.3, 10.7], bronze);
     } else {
-        // Inset diamond standing on an engraved stone socle. The four gold
-        // pins visibly support the jewel instead of floating in the corridor.
+        // North niche has the original icy crystal on a recessed shelf.
         k.ring(
-            [8., 8.],
+            [root, 8.],
             &[
-                (3.8, 4.2, f.dark),
-                (4.8, 5.0, f.edge),
-                (3.4, 6., marble),
-                (1.3, 6.3, f.edge),
-                (0.8, 7., f.edge),
-                (4.2, 10.4, crystal),
-                (2.8, 12.2, [0.72, 0.89, 0.94]),
-                (0., 15.1, [0.88, 0.96, 1.]),
+                (1.3, 2.05, bronze),
+                (1.45, 2.4, bronze),
+                (0.8, 3., stone),
+                (0.55, 3.5, stone),
+                (2.05, 6.95, [0.22, 0.55, 0.74]),
+                (0.68, 10.28, [0.49, 0.74, 0.85]),
+                (0., 10.95, [0.70, 0.87, 0.96]),
             ],
         );
-        for (x, z) in [(5., 5.), (11., 5.), (5., 11.), (11., 11.)] {
-            k.block([x - 0.3, x + 0.3, 4.2, 6.1, z - 0.3, z + 0.3], f.edge);
-        }
     }
 }
+
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let plan = &plans()[first.plan];
@@ -289,12 +470,89 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             for z in [4, 10, 16] {
                 if let Some(pp) = exact_rect(mesh, g, plots, b'E', x, z, 2, 2) {
                     let start = mesh.solid.positions.len();
-                    champion_plinth(&mut kit(mesh, g, &pp, f), z == 10);
+                    champion_plinth(&mut kit(mesh, g, &pp, f), z == 10, z == 16);
                     mesh.solid
                         .cutaway_ranges
                         .push(start..mesh.solid.positions.len());
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::prelude::{IVec2, UVec2};
+    use crystal_render_api::VisualTileSource;
+    #[test]
+    fn cropped_champion_rear_row_keeps_real_gallery_with_no_gate_or_pillars() {
+        // Actual native rightward crop of the lower rear drawing, no
+        // complete 10x3 elevation nor upper row. One full pane is visible.
+        let id = plans()
+            .iter()
+            .position(|p| p.map == "MnLeagueChampion")
+            .unwrap();
+        let p = &plans()[id];
+        let g = GridGeometry {
+            width: 4,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let tiles = (0..2)
+            .flat_map(|r| {
+                (0..4).map(move |c| {
+                    let (x, z) = (c + 8, r + 4);
+                    assert_eq!(p.cell(x / 2, z / 2), Some((0, b'N')));
+                    VisualTile {
+                        column: c as u32,
+                        row: r as u32,
+                        source: VisualTileSource {
+                            tileset_id: p.bank.as_str().into(),
+                            metatile_id: 0,
+                            subtile_column: (x % 4) as u8,
+                            subtile_row: (z % 4) as u8,
+                            tile_index: 0,
+                        },
+                        texture: Default::default(),
+                        animation_frames: None,
+                        priority: false,
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        let frame = VisualWorldFrame {
+            map_id: p.map.as_str().into(),
+            source_map_size_core_tiles: Some(UVec2::new(26, 24)),
+            grid_origin: IVec2::new(8, 4),
+            ..Default::default()
+        };
+        let mut reserves = vec![false; 8];
+        let plots = resolve(&frame, &tiles.iter().collect::<Vec<_>>(), &g, &mut reserves);
+        assert_eq!(plots.len(), 2);
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![Some("northstar/room-relief"); 8],
+            footing_heights: vec![0.; 8],
+            ..Default::default()
+        };
+        append(&mut mesh, &g, &plots);
+        assert_eq!(mesh.camera_wall_solid_ranges.len(), 1);
+        assert!(mesh.solid.positions.iter().any(|p| p[1] > 28.));
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|p| p[0] >= 0. && p[0] <= 32. && p[2] >= 0. && p[2] <= 16.)
+        );
+        assert!(mesh.footing_heights.iter().all(|&h| h == 0.));
+        // A live changed cell is not relieved as a solid wall.
+        mesh.authored_cells[0] = None;
+        mesh.solid = Default::default();
+        mesh.camera_wall_solid_ranges.clear();
+        append(&mut mesh, &g, &plots);
+        assert!(mesh.solid.positions.is_empty());
     }
 }

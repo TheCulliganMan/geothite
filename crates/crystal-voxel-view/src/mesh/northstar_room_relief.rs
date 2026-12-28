@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
+#[path = "northstar_room_relief/champion_floor.rs"]
+mod champion_floor;
 #[path = "northstar_room_relief/boundary_plant.rs"]
 mod boundary_plant;
 #[path = "northstar_room_relief/city_fixtures.rs"]
@@ -578,6 +580,7 @@ pub(super) fn finish_scene(
     grid: &GridGeometry,
 ) {
     floor_material::append(mesh, frame, grid);
+    champion_floor::append(mesh, frame, grid);
     presentation::finish(mesh, frame, grid);
 }
 
