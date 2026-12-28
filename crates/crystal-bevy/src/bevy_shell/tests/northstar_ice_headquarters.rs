@@ -20,6 +20,60 @@ const KEY: &str = "EVENT_MN_ICE_HQ_CARD_RECEIVED";
 const POWER: &str = "EVENT_MN_ICE_HOLDING_POWER_OFF";
 const RESCUED: &str = "EVENT_MN_ICE_CAPTIVE_RESCUED";
 
+#[test]
+#[ignore = "two local native Records pad checkpoints, no full campaign"]
+fn cinematic_ada_real_staff_pad_handoff_and_separate_records_pocket() -> anyhow::Result<()> {
+    const ADA:&str="MN_ICE_HQ_ADA";
+    const SEARCH:&str="EVENT_MN_N2_JO_SEARCH_STARTED";
+    // The second case is a deliberately old/local checkpoint in a distinct
+    // Transfer pocket: its actual E crossing may not magically hand the key
+    // through the upper Records wall, even if a legacy bag lacks the key.
+    for (start,landing,staff) in [((13,5),(20,5),true),((21,5),(20,19),false)] {
+        let (root,r)=load();
+        let shell=initialize_bevy_runtime_shell(root.clone(),r.clone(),
+            BevyShellStart::NewGameAtRuntimeTile {
+                spawn_identifier:r.title_new_game_spawn_identifier()?,map_name:"MnIceTransfer".into(),
+                tile_x:start.0,tile_y:start.1,
+            },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),..Default::default()})?;
+        let mut c=VisibleShellController{shell};
+        complete_visible_smoke_player_name_if_needed(&mut c.shell,Some("CHRIS"))?;
+        let state=c.shell.shell.session_mut().state_mut();
+        state.flags.set_event_flag(SEARCH,true)?;
+        state.flags.set_event_flag("EVENT_MN_REED_JOINED_ICE",true)?;
+        state.badges.johto[0]=true;state.badges.johto[1]=true;
+        for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..2] {state.flags.set_engine_flag(flag,true)?;}
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        travel(&mut c,GameButton::Up,"MnIceRecords",landing);
+        if !staff {
+            c.wait_frames(180)?;
+            assert!(!c.has_pending_script_work());
+            assert!(!event(&c,KEY));
+            assert!(path(&mut c,&r,(24,5)).is_none(),"Pad E's pocket cannot physically reach Ada");
+            assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(ADA)?,crystal_core::world::map::TilePosition::new(25,5));
+            continue;
+        }
+        page(&mut c,"MnIceHQCardOfferText");
+        assert!(!event(&c,KEY));
+        assert_eq!(c.snapshot()?.visible_object_runtime_tiles[ADA],crystal_core::world::map::TilePosition::new(22,5));
+        assert_eq!(c.snapshot()?.visible_object_facings[ADA],crystal_core::world::map::Direction::Left);
+        if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+            let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+            c.save(dir.join("17-ada-staff-key.crystalsave"))?;
+            c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","17-ada-staff-key")?;
+        }
+        page(&mut c,"MnIceHQCardGivenText");
+        assert!(event(&c,KEY));
+        super::winona::cinematic_read(&mut c,"MnIceHQCardGivenText",&["PAD H","OPERATIONS","CARGO","RELAY","ELLIS"]);
+        assert!(event(&c,KEY));
+        assert_eq!(c.shell.shell.session().state().bag.quantity(&r.data().items["CARD_KEY"]),1);
+        assert_eq!(c.snapshot()?.visible_object_runtime_tiles[ADA],crystal_core::world::map::TilePosition::new(25,5));
+        let c=save(&mut c,&root,&r,"ada-local-card-continue");
+        assert!(event(&c,KEY));
+        assert!(!event(&c,POWER));assert!(!event(&c,RESCUED));
+    }
+    Ok(())
+}
+
 fn source() -> Value {
     serde_json::from_str(
         &std::fs::read_to_string(

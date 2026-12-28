@@ -1739,7 +1739,8 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnIceHQCardGivenText",
         &[
-            "Go to CARGO. Shut off the feed. Then head to RELAY and cut holding power. Ellis is locked upstairs!",
+            "Take PAD H, southeast of my desk, to OPERATIONS. The CARD KEY opens the blue shutters.",
+            "Take the CARGO stairs and shut off the feed. Then go back to OPERATIONS and take the southeast stairs to RELAY. Cut holding power. ELLIS is locked upstairs!",
         ],
     );
     // Key acquisition and inventory success remain actual actions.
@@ -1760,19 +1761,45 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iffalse", &[DONE]),
             c("checkevent", &["EVENT_MN_ICE_HQ_CARD_RECEIVED"]),
             c("iftrue", &[DONE]),
-            // Arrival on the public Records stair is separated from Ada's staff wing.
-            // Preserve the actual pad A/B traversal before the key can be obtained.
+            // Pad E has the same x as Pad B, but its lower Records
+            // pocket is completely walled off from the staff wing. Only
+            // actual nearby staff-wing landings may initiate this scene.
             c("readvar", &["VAR_XCOORD"]),
-            c("ifless", &["20", DONE]),
-            c("applymovement", &["MN_ICE_HQ_ADA", "MnN2SouthAdaApproach"]),
-            c("turnobject", &["MN_ICE_HQ_ADA", "LEFT"]),
-            c("scall", &["MnN2SouthAdaGive"]),
-            c("applymovement", &["MN_ICE_HQ_ADA", "MnN2SouthAdaReturn"]),
+            c("ifequal", &["20", "MnN2SouthAdaByB"]),
+            c("ifequal", &["26", "MnN2SouthAdaByH"]),
             end(),
         ],
     );
-    movement(room, "MnN2SouthAdaApproach", &["LEFT", "LEFT"]);
-    movement(room, "MnN2SouthAdaReturn", &["RIGHT", "RIGHT"]);
+    const ADA:&str="MN_ICE_HQ_ADA";
+    for (tag,landing,tiles,walk,back) in [
+        ("B",(20,5),&[(24,5),(23,5),(22,5)][..],&["LEFT","LEFT","LEFT"][..],&["RIGHT","RIGHT","RIGHT"][..]),
+        ("H",(26,9),&[(25,6),(25,7),(26,7)][..],&["DOWN","DOWN","RIGHT"][..],&["LEFT","UP","UP"][..]),
+    ] {
+        let check=format!("MnN2SouthAdaBy{tag}");
+        let scene=format!("MnN2SouthAda{tag}Scene");
+        let path=format!("{scene}Walk");
+        let return_path=format!("{scene}Return");
+        let correct_port=room.events.warps.iter().any(|w|(w.x,w.y)==landing);
+        let correct_actor=room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(ADA) && (o.x,o.y)==(25,5));
+        let clear=tiles.iter().all(|&(x,y)| staging_floor(data,room,x,y,&[ADA])
+            && !room.events.coord_events.iter().any(|e|(e.x,e.y)==(x,y)));
+        if !correct_port || !correct_actor || !clear {
+            // A changed or legacy layout still supports the original manual
+            // card-key talk. It cannot accidentally give the key remotely.
+            put(room,&check,vec![end()]);
+            continue;
+        }
+        put(room,&check,vec![c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &[&landing.1.to_string(),&scene]),end()]);
+        movement(room,&path,walk);
+        movement(room,&return_path,back);
+        put(room,&scene,vec![c("applymovement", &[ADA,&path]),
+            c("faceobject", &[ADA,"PLAYER"]),
+            c("showemote", &["EMOTE_SHOCK",ADA,"15"]),
+            c("scall", &["MnN2SouthAdaGive"]),
+            c("applymovement", &[ADA,&return_path]),
+            c("turnobject", &[ADA,"DOWN"]),end()]);
+    }
     speaker(room, "MnN2SouthAdaGive", "MN_ICE_HQ_ADA")?;
     open_scene(data, room, "MnN2SouthAdaEntry");
     Ok(())
