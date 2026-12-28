@@ -6,13 +6,49 @@ use super::{CLEAR, Pixel, Tile, facet, ink};
 struct Trail {
     width: i32,
     pixels: Vec<Pixel>,
+    snow: bool,
+}
+
+// Every input is an original authored trail pigment, not an arbitrary
+// color threshold: the snow caps on the cedar crowns/rock ledges and the
+// compacted stair treads cool with the neighboring native forest. The
+// waterfall foam, moving-water blue and trail blaze have no snow mapping.
+fn snow_ink(color: u32) -> u32 {
+    match color {
+        // Ledge shadow, dormant moss and snow-catching cap.
+        0x37453d => 0x43566b, 0x576456 => 0x6b8292,
+        0xb2c675 => 0xe1eff5, 0x618153 => 0xa5c9d8,
+        // Cedar needles retain the deep, distinct evergreen shadow.
+        0x163e36 => 0x263f50, 0x9cc978 => 0xdaeaf1,
+        0x195142 => 0x426f7a, 0x367e57 => 0x8ebdc7,
+        // Facet: exposed cold bedrock, not a solid white wall.
+        0x454f50 => 0x435563, 0x746655 => 0x667988,
+        0x505d60 => 0x536a78, 0x687574 => 0x748b96,
+        0x87918a => 0x96a9b3, 0x9da69b => 0xb3c8d5,
+        0x786a58 => 0x697d92, 0xa6997b => 0x9eb1c0,
+        0xc2ad8c => 0xb7cad7, 0xdcc7a0 => 0xe2edf3,
+        0x6c6555 => 0x61778b, 0x928774 => 0x869eaf,
+        0xb6a78c => 0xaebfc9, 0xd3c1a0 => 0xd5e5ed,
+        // Cairn caps; leave the blue wayfinding blaze untouched.
+        0x313b3e => 0x364b60, 0x596466 => 0x60788a,
+        0x89928c => 0x8fa5b4, 0xaab1a2 => 0xb7ccd9,
+        0xe3dbbb => 0xe7f2f7, 0x414946 => 0x435b6d,
+        // Packed snow on the horizontal tread, darker original risers.
+        0xffedbd => 0xeaf5f9, 0x63594c => 0x576c81,
+        0x89765e => 0x8198a9, 0xa08a71 => 0x90a8ba,
+        0xad9b7b => 0xafc2cf, 0xc6b897 => 0xc4d9e4,
+        0xe1d1ad => 0xd9e9f1, 0x877863 => 0x8095a7,
+        0x937753 => 0x90a9ba, 0xe5c589 => 0xd8e7ef,
+        _ => color,
+    }
 }
 
 impl Trail {
-    fn new(width: i32, height: i32) -> Self {
+    fn new(width: i32, height: i32, snow: bool) -> Self {
         Self {
             width,
             pixels: vec![CLEAR; (width * height) as usize],
+            snow,
         }
     }
 
@@ -20,7 +56,7 @@ impl Trail {
         if (0..self.width).contains(&x)
             && let Some(pixel) = self.pixels.get_mut((y * self.width + x) as usize)
         {
-            *pixel = ink(color, 255);
+            *pixel = ink(if self.snow { snow_ink(color) } else { color }, 255);
         }
     }
 
@@ -158,8 +194,8 @@ impl Trail {
     }
 }
 
-pub(super) fn cedar() -> Vec<Tile> {
-    let mut trail = Trail::new(160, 160);
+pub(super) fn cedar(snow: bool) -> Vec<Tile> {
+    let mut trail = Trail::new(160, 160, snow);
     trail.falls();
     for (x, y, size, height) in [
         (35, 45, 12, 30), (105, 41, 22, 52), (53, 85, 30, 45),
@@ -215,8 +251,8 @@ pub(super) fn cedar() -> Vec<Tile> {
     trail.tiles(8, 0)
 }
 
-pub(super) fn return_path() -> Vec<Tile> {
-    let mut trail = Trail::new(128, 96);
+pub(super) fn return_path(snow: bool) -> Vec<Tile> {
+    let mut trail = Trail::new(128, 96, snow);
     trail.ledge(72, 44, 22, 36);
     trail.ledge(48, 62, 24, 37);
     trail.ledge(86, 91, 17, 31);
@@ -246,4 +282,31 @@ pub(super) fn return_path() -> Vec<Tile> {
     }
     trail.cairn(85, 31);
     trail.tiles(22, 30)
+}
+
+#[cfg(test)]
+mod seasonal_tests {
+    use super::*;
+
+    #[test]
+    fn source_trail_snow_is_palette_only_and_keeps_flowing_water() {
+        for build in [cedar as fn(bool)->Vec<Tile>,return_path] {
+            let clear=build(false);
+            let snow=build(true);
+            assert_eq!(clear.len(),snow.len());
+            let mut changed=0;
+            for (a,b) in clear.iter().zip(&snow) {
+                assert_eq!((a.x,a.y),(b.x,b.y));
+                for (&old,&new) in a.pixels.iter().zip(&b.pixels) {
+                    assert_eq!(old[3],new[3],"source silhouette changed");
+                    let pigment=u32::from_be_bytes([0,old[0],old[1],old[2]]);
+                    if matches!(pigment,0xe2fcf4|0x5caed6|0x9cddec|0xc7edf2|0x80cbd6|0x3387a5|0xa6ecf5|0x1687ab) {
+                        assert_eq!(old,new,"flowing water or blue trail blaze changed");
+                    }
+                    changed+=usize::from(old!=new);
+                }
+            }
+            assert!(changed>2500,"seasonal coloring must cover the actual source trail");
+        }
+    }
 }
