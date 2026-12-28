@@ -8,7 +8,7 @@ use super::{
     world_art_south::chart_origin,
 };
 
-const MEADOW: [u8; 16] = [
+pub(super) const MEADOW: [u8; 16] = [
     0xe0, 0xe1, 0xe0, 0xe0, 0xe1, 0xe0, 0xe1, 0xe1, 0xe0, 0xe1, 0xe1, 0xe1, 0xe2, 0xe1, 0xe1, 0xe0,
 ];
 const NATIVE: Palette = [
@@ -215,7 +215,7 @@ impl<'a> Art<'a> {
     }
 }
 
-fn hash(x: i32, y: i32) -> u32 {
+pub(super) fn hash(x: i32, y: i32) -> u32 {
     let mut h =
         (x as u32).wrapping_mul(0x85eb_ca6b) ^ (y as u32).wrapping_mul(0xc2b2_ae35) ^ 0x7149_c1bf;
     h ^= h >> 16;
@@ -227,7 +227,7 @@ fn hash(x: i32, y: i32) -> u32 {
 // Smooth bilinear interpolation of seeded control points. This leaves no
 // periodic 8px/metatile boundary and produces flowing contours at north/south
 // and east/west chart seams without looking like a generated noise map.
-fn contour(wx: i32, wy: i32, sx: i32, sy: i32, seed: i32) -> u32 {
+pub(super) fn contour(wx: i32, wy: i32, sx: i32, sy: i32, seed: i32) -> u32 {
     let (cx, cy) = (wx.div_euclid(sx), wy.div_euclid(sy));
     let smooth = |v: i32, t: i32| {
         let n = v * 256 / t;

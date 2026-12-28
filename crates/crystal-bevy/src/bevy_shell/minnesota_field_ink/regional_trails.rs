@@ -1,0 +1,382 @@
+//! Worn compact sand and fine native gravel on the actual uncovered regional
+//! trail glyph. Keep every movement quadrant, encounter, stair, shoreline,
+//! bridge, animated slot and priority mask. The verge bends a pixel or two
+//! only into the exact native neighbouring meadow pigment.
+use super::super::tileset_collision_tokens;
+use super::{
+    BattleTransitionTile, Ground, Palette, ResolvedRenderSource,
+    landscape::Light,
+    northern_floor::{contour, hash},
+    world_art_south::chart_origin,
+};
+const DAY: Palette = [
+    [255, 247, 206],
+    [231, 214, 173],
+    [148, 123, 107],
+    [74, 57, 66],
+];
+const NIGHT: Palette = [
+    [165, 156, 214],
+    [123, 115, 173],
+    [82, 74, 132],
+    [33, 33, 66],
+];
+const MORN: Palette = [
+    [255, 239, 198],
+    [239, 206, 165],
+    [156, 115, 99],
+    [82, 49, 57],
+];
+#[derive(Clone, Copy)]
+enum Region {
+    Iron,
+    Shore,
+    Woodland,
+    Portage,
+    Border,
+}
+impl Region {
+    fn for_map(map: &str) -> Self {
+        match map.get(..5).unwrap_or(map) {
+            "MnR09" | "MnR10" => Self::Iron,
+            "MnR11" => Self::Shore,
+            "MnR20" => Self::Border,
+            "MnR12" | "MnR13" => Self::Portage,
+            _ if map.starts_with("MnBoundary")
+                || map == "MnPreservePineEntry"
+                || map == "MnLeechLake" =>
+            {
+                Self::Portage
+            }
+            _ => Self::Woodland,
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cell {
+    Sand,
+    Meadow(u8),
+    Other,
+}
+fn authored_sand(tile: &BattleTransitionTile) -> bool {
+    tile.priority_from_row.is_none()
+        && tile.indices.iter().filter(|&&i| i == 0).count() == 58
+        && tile.indices.iter().filter(|&&i| i == 1).count() == 6
+}
+fn supported(map: &str, bank: &str) -> bool {
+    // These are the living regional outdoors with Johto compact-sand address.
+    // The previous region-specific Art owns southern maps and other specialized
+    // fields; its successful draw has priority over this additional source.
+    (map.starts_with("MnR")
+        || map.starts_with("MnBoundary")
+        || map.starts_with("MnMississippi")
+        || matches!(
+            map,
+            "MnPreservePineEntry"
+                | "MnLeechLake"
+                | "MnDetroitLakesApproach"
+                | "MnMilleLacs"
+                | "MnMaraisCedarApproach"
+                | "MnElyShorePass"
+        ))
+        && matches!(
+            bank,
+            "johto"
+                | "mn_outdoor_johto_stairs"
+                | "mn_outdoor_headwaters_stairs"
+                | "mn_headwaters"
+                | "mn_north_shore"
+                | "mn_boundary_safari"
+                | "mn_r18_shore"
+                | "mn_winter_iron_range"
+                | "mn_iron_descent_thaw"
+                | "mn_winter_iron_descent"
+                | "mn_itasca_thaw"
+                | "mn_winter_itasca_trail"
+                | "mn_winter_tamarack"
+                | "mn_tamarack_thaw"
+                | "mn_winter_border_pines"
+                | "mn_winter_border_pines_south"
+                | "mn_winter_headwaters"
+                | "mn_winter_headwaters_stairs"
+                | "mn_headwaters_thaw"
+                | "mn_winter_gunflint"
+                | "mn_winter_north_shore"
+                | "mn_outdoor_winter_stairs"
+        )
+}
+fn trail_palette(p: Palette, light: Light) -> bool {
+    p == DAY || p == NIGHT || p == MORN || p == light.illuminate(DAY)
+}
+pub(super) struct Art<'a> {
+    blocks: &'a [u16],
+    width: i32,
+    height: i32,
+    cells: Vec<[Cell; 16]>,
+    meadows: Vec<Option<[u8; 3]>>,
+    chart: [i32; 2],
+    light: Light,
+    region: Region,
+}
+impl<'a> Art<'a> {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'a>,
+        layout: &[u8],
+        native: &[BattleTransitionTile],
+        colored: &[BattleTransitionTile],
+        ground: Ground,
+    ) -> Option<Self> {
+        let map = source.map.map_name.as_str();
+        let bank = source.tileset.tileset_id.as_str();
+        if ground != Ground::Green
+            || !supported(map, bank)
+            || !matches!(
+                source.map.attributes.environment.as_deref(),
+                Some("ROUTE" | "FOREST")
+            )
+            || !native.get(6).is_some_and(authored_sand)
+        {
+            return None;
+        }
+        let light = Light::for_time(&source.art_key.time_of_day)?;
+        let mut meadows = vec![None; colored.len()];
+        let winter_meadow = layout
+            .chunks_exact(16)
+            .any(|c| c == super::northern_floor::MEADOW);
+        for id in [5usize, 0xe0, 0xe1, 0xe2] {
+            // Existing weather-adjusted palette. Sample actual exposed lawn ink, not
+            // an invented green or indiscriminate terrain-slot color.
+            let Some(original) = native.get(id) else {
+                continue;
+            };
+            let mut original_inks = [0u8; 4];
+            for &i in &original.indices {
+                original_inks[usize::from(i)] += 1;
+            }
+            if id == 5 && !matches!(original_inks, [37, 24, 3, 0] | [30, 30, 4, 0])
+                || id != 5 && !winter_meadow
+            {
+                continue;
+            }
+            if let Some(t) = colored.get(id) {
+                let mut count = [0u8; 4];
+                for &ink in &t.indices {
+                    count[usize::from(ink)] += 1;
+                }
+                if t.priority_from_row.is_none() {
+                    let c = t.palette[count
+                        .iter()
+                        .enumerate()
+                        .max_by_key(|&(i, n)| (*n, std::cmp::Reverse(i)))
+                        .map(|(i, _)| i)?];
+                    meadows[id] = Some(c);
+                }
+            }
+        }
+        let cells = layout
+            .chunks_exact(16)
+            .enumerate()
+            .map(|(block, glyphs)| {
+                let roles = tileset_collision_tokens(source.tileset, block as u16);
+                std::array::from_fn(|i| {
+                    let (x, y) = (i % 4, i / 4);
+                    let q = y / 2 * 2 + x / 2;
+                    let a = (y / 2 * 2) * 4 + x / 2 * 2;
+                    if roles.and_then(|r| r.get(q)).map(String::as_str) != Some("FLOOR")
+                        || ![a, a + 1, a + 4, a + 5].into_iter().all(|n| {
+                            glyphs[n] == 6
+                                || meadows
+                                    .get(usize::from(glyphs[n]))
+                                    .is_some_and(Option::is_some)
+                        })
+                    {
+                        return Cell::Other;
+                    }
+                    match glyphs[i] {
+                        6 => Cell::Sand,
+                        g @ (5 | 0xe0..=0xe2)
+                            if meadows.get(usize::from(g)).is_some_and(Option::is_some) =>
+                        {
+                            Cell::Meadow(g)
+                        }
+                        _ => Cell::Other,
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        if cells.iter().all(|c| !c.contains(&Cell::Sand)) {
+            return None;
+        }
+        Some(Self {
+            blocks: &source.map.blocks,
+            width: i32::from(source.map.attributes.width),
+            height: i32::from(source.map.attributes.height),
+            cells,
+            meadows,
+            chart: chart_origin(map),
+            light,
+            region: Region::for_map(map),
+        })
+    }
+    fn cell(&self, x: i32, y: i32) -> Option<Cell> {
+        let (a, b) = (x.div_euclid(4), y.div_euclid(4));
+        if a < 0 || b < 0 || a >= self.width || b >= self.height {
+            return None;
+        }
+        let id = *self.blocks.get((b * self.width + a) as usize)?;
+        self.cells
+            .get(usize::from(id))
+            .map(|cells| cells[(y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize])
+    }
+    pub(super) fn draw(
+        &self,
+        position: [i32; 2],
+        block: u16,
+        glyph: u8,
+        tile: &mut BattleTransitionTile,
+    ) -> bool {
+        let [x, y] = position;
+        if glyph != 6
+            || tile.priority_from_row.is_some()
+            || self.cell(x, y) != Some(Cell::Sand)
+            || !trail_palette(tile.palette, self.light)
+        {
+            return false;
+        }
+        let (a, b) = (x.div_euclid(4), y.div_euclid(4));
+        if self.blocks.get((b * self.width + a) as usize) != Some(&block) {
+            return false;
+        }
+        let neighbours =
+            [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(u, v)| match self.cell(u, v) {
+                Some(Cell::Meadow(i)) => self.meadows.get(usize::from(i)).copied().flatten(),
+                _ => None,
+            });
+        let grass = neighbours.iter().flatten().next().copied();
+        if let Some(grass) = grass {
+            tile.palette[3] = grass;
+        }
+        let (sx, sy) = ((x + self.chart[0]) * 8, (y + self.chart[1]) * 8);
+        for (i, ink) in tile.indices.iter_mut().enumerate() {
+            let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+            let (wx, wy) = (sx + u, sy + v);
+            let nearest = [v, 7 - u, 7 - v, u]
+                .into_iter()
+                .zip(neighbours)
+                .enumerate()
+                .filter_map(|(side, (d, c))| (c.is_some() && c == grass).then_some((d, side)))
+                .min_by_key(|v| v.0);
+            if let Some((d, side)) = nearest {
+                let along = if side % 2 == 0 { wx } else { wy };
+                let profile = contour(along, side as i32 * 17, 19, 23, 47);
+                let verge = if profile > 188 {
+                    2
+                } else if profile > 113 {
+                    1
+                } else {
+                    0
+                };
+                if d < verge {
+                    *ink = 3;
+                    continue;
+                }
+                if d < verge + 3
+                    && hash(wx.div_euclid(2), wy.div_euclid(2)) % 7 < (verge + 3 - d).min(4) as u32
+                {
+                    *ink = 1;
+                    continue;
+                }
+            }
+            *ink = gravel(self.region, wx, wy);
+        }
+        true
+    }
+}
+/// Region-specific tiny grain forms on the same actual compact sand. Narrow
+/// irregular silt beds follow a larger continuous field; occasional paired
+/// slate/mineral chips and needles are modeled as one or two native pixels,
+/// never a tiled gravel mat or fake obstacle.
+fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
+    let (seed, wide, tall, grain_threshold, chip) = match region {
+        Region::Iron => (117, 36, 21, 161, 9),
+        Region::Shore => (271, 55, 29, 168, 11),
+        Region::Woodland => (321, 45, 33, 177, 17),
+        Region::Portage => (539, 38, 47, 161, 19),
+        Region::Border => (691, 48, 19, 165, 15),
+    };
+    let band = contour(wx, wy, wide, tall, seed);
+    let n = hash(wx.div_euclid(2), wy.div_euclid(2));
+    if band > grain_threshold && n % 13 < 3 {
+        return 1;
+    }
+    let (px, py) = (wx.div_euclid(11), wy.div_euclid(9));
+    let p = hash(px + seed, py - seed);
+    let u = wx.rem_euclid(11) - 3 - (p % 5) as i32;
+    let v = wy.rem_euclid(9) - 2 - ((p >> 8) % 5) as i32;
+    if p % chip == 0 && u == 0 && v == 0 {
+        return 2;
+    }
+    if p % chip <= 1 && u == 1 && v == 0 && matches!(region, Region::Iron | Region::Shore) {
+        return 1;
+    }
+    if p % 3 == 0 && u == 0 && v == 0 {
+        return 1;
+    }
+    if p % 4 == 0 && u == -1 && v == 1 {
+        return 1;
+    }
+    if n % 47 == 0 && (wx + wy).rem_euclid(3) == 0 {
+        return 1;
+    }
+    0
+}
+#[cfg(test)]
+pub(super) fn proof_ink(map: &str, x: i32, y: i32, time: &str) -> Option<(u8, [[u8; 3]; 2])> {
+    let c = chart_origin(map);
+    let i = gravel(Region::for_map(map), x + c[0] * 8, y + c[1] * 8);
+    let light = Light::for_time(time)?;
+    let native = if matches!(time, "nite" | "night") {
+        NIGHT
+    } else {
+        DAY
+    };
+    Some((
+        i,
+        [
+            native[usize::from(i)],
+            light.illuminate(DAY)[usize::from(i)],
+        ],
+    ))
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn authentic_regional_trail_drawings_have_distinct_fine_grain() {
+        assert!(!supported("MnStillrootGrove", "johto"));
+        assert!(!supported("MnR11C00R00", "park"));
+        let styles = [
+            Region::Iron,
+            Region::Shore,
+            Region::Woodland,
+            Region::Portage,
+            Region::Border,
+        ];
+        let mut variants = std::collections::BTreeSet::new();
+        for region in styles {
+            let marks = (0..65536)
+                .map(|i| gravel(region, i % 256, i / 256))
+                .collect::<Vec<_>>();
+            let mut counts = [0usize; 3];
+            for &v in &marks {
+                counts[usize::from(v)] += 1;
+            }
+            assert!(
+                counts[0] > 49_000 && counts[1] > 1000 && counts[2] > 10 && counts[2] < 1000,
+                "quiet varied genuine trail grain {counts:?}"
+            );
+            variants.insert(marks);
+        }
+        assert_eq!(variants.len(), 5);
+    }
+}
