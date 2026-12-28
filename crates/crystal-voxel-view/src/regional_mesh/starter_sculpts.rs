@@ -941,6 +941,28 @@ mod tests {
         assert!(parts.iter().flat_map(|p|p.positions.iter()).all(|v| v[1]>0.0));
     }
 
+#[test]
+    fn burrowbill_round_cap_folded_wings_and_high_forked_tail_match_original_art() {
+        let parts=BANK_SWALLOWS.parts.iter().filter(|p|p.species=="burrowbill").collect::<Vec<_>>();
+        assert_eq!(parts.len(),20);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),10_294);
+        assert!(parts.iter().all(|p|p.name!="swept swallow crown feather" && p.name!="golden swept cheek tuft"));
+        assert_eq!(parts.iter().filter(|p|p.name=="rounded blue cap and golden ear patches").count(),1);
+        let tails=parts.iter().filter(|p|p.name=="forked sickle tail feather").collect::<Vec<_>>();
+        assert_eq!(tails.len(),2);
+        assert!(tails.iter().all(|p|p.joint=="body" && p.positions.last().unwrap()[1]>=70.0));
+        let x0=tails[0].positions.last().unwrap()[0];
+        let x1=tails[1].positions.last().unwrap()[0];
+        assert!((x0-x1).abs()>=54.0);
+        let folded=parts.iter().filter(|p|p.name=="layered sickle-shaped primary vane").collect::<Vec<_>>();
+        assert_eq!(folded.len(),8);
+        for joint in ["tip_left","tip_right"] {
+            assert_eq!(folded.iter().filter(|p|p.joint==joint).count(),4);
+        }
+        let warm=parts.iter().filter(|p|p.name.contains("vane") || p.name.contains("shoulder"))
+            .flat_map(|p|p.pigments.iter()).filter(|w|w[1]>0.6).count();
+        assert_eq!(warm,1424);
+    }
     #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
@@ -1674,7 +1696,7 @@ mod tests {
             ("driftpeg", 53),
             ("fencicle", 68),
             ("rimeguard", 83),
-            ("burrowbill", 24),
+            ("burrowbill", 20),
             ("bankwing", 28),
             ("tussnip", 35),
             ("silksod", 46),

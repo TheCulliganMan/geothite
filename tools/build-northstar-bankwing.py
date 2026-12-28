@@ -107,6 +107,12 @@ for s in specs:
   ear=clamp((.48-v)*4)*clamp((abs(u)-.22)*3.4)*clamp((t-.18)*5)
   nape=clamp((.15-v)*2)*clamp((t-.42)*6)
   p=max(ear,nape)
+  if not adult:
+   # Smooth round cap and broad contiguous orange cheek; no erroneous
+   # bird-horn silhouettes. Keep pale crown fleck in the original cap.
+   p=clamp((.46-v)*3.8)*clamp((t-.29)*5.5)*clamp((.98-t)*8)
+   white=.24*clamp((v-.56)*3)*clamp((.8-t)*3)
+   return (x,y,z),pigment(white,.96*p,.96*(1-p)*(1-white))
   return (x,y,z),pigment(.025+.025*p,.01+.94*p,.93-.89*p)
  part(s,'rounded blue cap and golden ear patches','head',26,30,skull)
  # Swept back swallow crest: two shaped living feathers, each with a
@@ -116,18 +122,18 @@ for s in specs:
    R=math.sin(PI*t)**.60;u=math.cos(a);v=math.sin(a)
    x=sign*(5+17*t)+7*R*u;y=66+(19 if adult else 13)*t+4.2*R*v;z=29-37*t
    return (x,y,z),pigment(.03,.15*clamp(abs(u)-.40),.93-.15*clamp(abs(u)-.40))
-  part(s,'swept swallow crown feather','head',23,18,crown)
+  if adult:part(s,'swept swallow crown feather','head',23,18,crown)
  # Curved golden jaw feather shields; actual beak remains native rig.
  for sign in (-1,1):
   def cheek(t,a,sign=sign):
    R=math.sin(PI*t)**.6;u=math.cos(a);v=math.sin(a)
    return (sign*(10+19*t)+6*R*u,52+3*t+6*R*v,35-15*t),gold(t,a)
-  part(s,'golden swept cheek tuft','head',18,16,cheek)
+  if adult:part(s,'golden swept cheek tuft','head',18,16,cheek)
  # Forked swallow tail with strong aerial swept curves, distinct wide adult.
  for sign in (-1,1):
   def tail(t,a,sign=sign):
    R=math.sin(PI*t)**.74;u=math.cos(a);v=math.sin(a)
-   x=sign*(4+(31 if adult else 19)*t)+12*R*u;y=31+(54 if adult else 31)*t+6*R*v;z=-12-(62 if adult else 47)*t
+   x=sign*(4+(31 if adult else 23)*t)+(12 if adult else 10)*R*u;y=31+(54 if adult else 39)*t+6*R*v;z=-12-(62 if adult else 47)*t
    interior=clamp((.68-abs(u))*5)*clamp((.95-t)*12)
    return (x,y,z),pigment(.02,.91*interior,.94-.88*interior)
   part(s,'forked sickle tail feather','body',31,24,tail)
@@ -151,7 +157,12 @@ for s in specs:
    # Chick has gently folded tear-drop wing and no adult tunnel arch.
    def root(t,a,sign=sign):
     R=math.sin(PI*t)**.62;u=math.cos(a);v=math.sin(a)
-    return (sign*(13+18*t)+12*R*u,47-11*t+11*R*v,9-28*t),pigment(.015,.07+.20*clamp(-v),.91-.20*clamp(-v))
+    # Whole folded teardrop wing remains on shoulder; broad orange
+    # scalloped band on outer/back-facing surface, dark leading edge.
+    x=sign*(13+16*t+9*R*math.cos(a))
+    y=47-12*t+13*R*math.sin(a);z=9-29*t
+    band=clamp((.27-abs(t-.60))*7)*clamp((math.cos(a)+.28)*2.2)
+    return (x,y,z),pigment(.08*clamp(v+.2),.92*band,.95*(1-band))
    part(s,'juvenile folded primary shoulder',arm,23,24,root)
   # Overlapping feathers shaped as swept closed blades. Individually
   # articulated distal rig owners with warm marks, not flat boards.
@@ -159,14 +170,21 @@ for s in specs:
    if adult:
     sx=54-i*5;sy=78-3*i;ex=105-i*8;ey=53-9*i;ez=-23-i*1.8
    else:
-    sx=27-i*5;sy=42-i*3;ex=40-i*5;ey=27-i*3;ez=-29-i*2
+    sx=27-i*2;sy=44-i*4;ex=38-i*2;ey=29-i*4;ez=-32-i*3
    def feather(t,a,sign=sign,sx=sx,sy=sy,ex=ex,ey=ey,ez=ez,i=i):
     R=math.sin(PI*t)**.72;u=math.cos(a);v=math.sin(a)
     x=sign*(sx+(ex-sx)*t)+8*R*u
     y=sy+(ey-sy)*t+5.7*R*v+4*math.sin(PI*t)
     z=0+ez*t+10*R*u-5*math.sin(PI*t)
     p=clamp((.58-abs(u))*5)*clamp((t-.32)*4)*clamp((1-t)*12)
-    return (x,y,z),pigment(.03,.92*p,.94-.87*p)
+    if not adult:
+     # Short folded, overlapping actual vanes following the flank
+     # rather than four edge-on parallel spikes.
+     x=sign*(sx+(ex-sx)*t+3.5*R*v)
+     y=sy+(ey-sy)*t+8.2*R*u
+     z=3+ez*t+4*R*v
+     p=clamp((t-.22)*5)*clamp((.90-t)*10)*clamp((v+.6)*2)
+    return (x,y,z),pigment(.03,(.92 if adult else .94)*p,.94-(.87 if adult else .90)*p)
    part(s,'layered sickle-shaped primary vane',tip,27,22,feather)
   # Three small overlapping upper coverts that follow the wing as it lifts.
   for i in range(3):
@@ -189,7 +207,7 @@ for s in specs:
  tube(s,'preview reinforced native beak','head',[(0,53,33),(0,53,43),(0,51,62 if adult else 55)],[8,7,.4],blue,rows=18,sides=14,export=False)
 (out/'bank-swallow-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'bank-swallow-family.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'

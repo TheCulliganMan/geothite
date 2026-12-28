@@ -2428,3 +2428,16 @@ fn whitewhirl_broad_banking_fans_keep_native_distal_motion_and_attachments() {
         }
     }
 }
+
+#[test]
+fn burrowbill_folded_wings_and_forked_tail_keep_native_skin_and_motion() {
+    let rig=fixture("burrowbill");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
