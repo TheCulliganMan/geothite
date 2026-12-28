@@ -78,8 +78,8 @@ mod kettlurk_shape_tests {
             -m.mesh.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
         for (degrees,min_width,min_gap,min_arm_span) in [
             (0.0_f32,1.05,20,80.0),
-            (45.0,0.77,7,75.0),(-45.0,0.77,7,60.0),
-            (90.0,0.60,7,45.0),(-90.0,0.60,7,45.0),
+            (45.0,0.77,9,75.0),(-45.0,0.77,7,60.0),
+            (90.0,0.60,9,45.0),(-90.0,0.60,9,45.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
             let project=|p:[f32;3]|[p[0]*cos+p[2]*sin,p[1]];

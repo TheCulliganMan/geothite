@@ -768,6 +768,9 @@ mod tests {
             assert!(span(pool,0)>55. && span(pool,2)>30. && span(pool,1)<8.,
                 "grounded support must look like a wide shallow tidal pool, not a shoe");
             assert!(pool.positions.iter().any(|p|p[1]==0.));
+            assert!(pool.normals.iter().all(|n| (Vec3::from_array(*n).length()-1.).abs()<0.002),
+                "no collapsed floor clamp or zero normals on the planted liquid base");
+
         }
         assert_eq!(parts.iter().filter(|p|p.name=="tiny pointed spectral gaze"&&p.joint=="focus_0").count(),2);
         assert!(parts.iter().flat_map(|p|&p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v))&&w.iter().sum::<f32>()<=1.00001));
@@ -795,7 +798,7 @@ mod tests {
         assert_eq!(volumes, 6);
         // The rejected native ice-like model had 283 abrupt normal jumps.
         // Keep the rounded flow continuous, including the inner elbow.
-        assert!(abrupt <= 60, "abrupt loft normal jumps: {abrupt}");
+        assert!(abrupt <= 45, "abrupt loft normal jumps: {abrupt}");
     }
 
     #[test]

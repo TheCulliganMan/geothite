@@ -26,8 +26,8 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
         | "sharp angled brow blade" | "swept horn" | "forked crown crest" => return weights,
         "surface foam eddy ribbon" | "raised blade of spiral foam" | "foaming foot spur"
         | "arm whitewater seam" | "palm whitewater seam" => (0.015, 0.30),
-        "upper current arm" => (0.51, 0.58),
-        "webbed palm" => (0.30, 0.53),
+        "upper current arm" => (0.71, 0.60),
+        "webbed palm" => (0.75, 0.60),
         "curved web finger" => (0.23, 0.50),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
@@ -88,10 +88,10 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
         ("surface foam eddy ribbon", 2) => (0.25, 0.82, 0.14),
         ("surface foam eddy ribbon", 4) => (0.17, 0.88, 0.53),
         ("surface foam eddy ribbon", 5) => (0.25, 0.82, 0.53),
-        ("arm whitewater seam", 19 | 20) => (0.13, 0.86, (18_f32 * 0.173).fract()),
-        ("palm whitewater seam", 22 | 23) => (0.15, 0.91, (21_f32 * 0.173).fract()),
-        ("arm whitewater seam", 34 | 35) => (0.13, 0.86, (33_f32 * 0.173).fract()),
-        ("palm whitewater seam", 37 | 38) => (0.15, 0.91, (36_f32 * 0.173).fract()),
+        ("arm whitewater seam", 19 | 20) => (0.13, 0.94, (18_f32 * 0.173).fract()),
+        ("palm whitewater seam", 22 | 23) => (0.08, 0.91, (21_f32 * 0.173).fract()),
+        ("arm whitewater seam", 34 | 35) => (0.13, 0.94, (33_f32 * 0.173).fract()),
+        ("palm whitewater seam", 37 | 38) => (0.08, 0.91, (36_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
     };
     pigments
@@ -163,7 +163,7 @@ fn sample(u: f32, v: f32) -> WaveSample {
         albedo: 1. - surface * ((1. - foam) * (0.05 - 0.035 * glint)
             + foam * (0.12 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.205 + 0.083 * (1. - glint)) + foam * 0.85),
+            + surface * ((1. - foam) * (0.285 + 0.090 * (1. - glint)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
         glint: surface * (1. - foam) * (0.16 + 0.72 * glint + 0.12 * capillary),
