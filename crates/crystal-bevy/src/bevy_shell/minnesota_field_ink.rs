@@ -63,6 +63,8 @@ pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&s
 #[cfg(test)]
 pub(super) fn regional_gravel_native_proof(map:&str,env:&str,x:i32,y:i32)->[u8;64]{regional_gravel::proof(map,env,x,y)}
 #[cfg(test)]
+pub(super) fn regional_private_grass_glyph_proof(bank:&str,g:u8)->bool{regional_grass::proof_private_glyph(bank,g)}
+#[cfg(test)]
 pub(super) fn regional_grass_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<([u8;64],[[u8;3];3])>{regional_grass::proof(map,env,x,y,time)}
 #[cfg(test)]
 pub(super) fn regional_private_canopy_proof(bank:&str,g:[u8;4])->bool{regional_canopies::proof_private(bank,g)}

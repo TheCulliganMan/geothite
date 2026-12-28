@@ -35,6 +35,55 @@ fn bank_supported(b: &str) -> bool {
             | "mn_winter_north_shore"
             | "johto_modern"
             | "park"
+            | "mn_winter_iron_range"
+            | "mn_winter_gunflint"
+            | "mn_winter_border_pines"
+            | "mn_winter_border_pines_south"
+            | "mn_winter_tamarack"
+            | "mn_outdoor_winter_stairs"
+            | "mn_winter_headwaters_stairs"
+            | "mn_winter_headwaters"
+            | "mn_winter_itasca_trail"
+            | "mn_winter_outdoor"
+            | "mn_winter_bemidji_northwoods"
+            | "mn_mothlight_exterior"
+    )
+}
+/// The exact 04 native blade bitplanes were copied/relocated in private
+/// seasonal banks. Numbers alone never authorize the replacement: new()
+/// checks the complete original 64 indices and the actual movement quadrant.
+fn source_glyph(bank: &str, g: u8) -> bool {
+    if !bank_supported(bank) {
+        return false;
+    }
+    if g == 4 {
+        return true;
+    }
+    matches!(
+        (bank, g),
+        (
+            "mn_winter_iron_range"
+                | "mn_winter_gunflint"
+                | "mn_winter_border_pines"
+                | "mn_winter_north_shore"
+                | "mn_winter_tamarack"
+                | "mn_outdoor_winter_stairs"
+                | "mn_iron_descent_thaw"
+                | "mn_winter_headwaters_stairs"
+                | "mn_winter_headwaters"
+                | "mn_winter_itasca_trail"
+                | "mn_winter_outdoor"
+                | "mn_tamarack_thaw"
+                | "mn_headwaters_thaw"
+                | "mn_itasca_thaw"
+                | "mn_winter_bemidji_northwoods",
+            0xe3
+        ) | ("mn_winter_border_pines_south", 0xfb)
+            | ("mn_headwaters_thaw", 0x62)
+            | ("mn_iron_descent_thaw", 0x66)
+            | ("mn_itasca_thaw", 0x76)
+            | ("mn_tamarack_thaw", 0x69)
+            | ("mn_mothlight_exterior", 2)
     )
 }
 fn mask(indices: &[u8; 64]) -> bool {
@@ -118,6 +167,7 @@ pub(super) struct Art<'a> {
     blocks: &'a [u16],
     layout: &'a [u8],
     eligible: Vec<[bool; 4]>,
+    blades: [bool; 256],
     width: i32,
     height: i32,
     chart: [i32; 2],
@@ -139,11 +189,16 @@ impl<'a> Art<'a> {
             || !map.starts_with("Mn")
             || !matches!(env, "ROUTE" | "FOREST" | "TOWN")
             || !bank_supported(bank)
-            || native.get(4)?.indices != SOURCE
         {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
+        let blades: [bool; 256] = std::array::from_fn(|g| {
+            source_glyph(bank, g as u8) && native.get(g).is_some_and(|t| t.indices == SOURCE)
+        });
+        if !blades.contains(&true) {
+            return None;
+        }
         let eligible = layout
             .chunks_exact(16)
             .enumerate()
@@ -152,7 +207,9 @@ impl<'a> Art<'a> {
                 std::array::from_fn(|q| {
                     let a = q / 2 * 8 + q % 2 * 2;
                     roles.and_then(|r| r.get(q)).map(String::as_str) == Some("TALL_GRASS")
-                        && [a, a + 1, a + 4, a + 5].into_iter().any(|i| g[i] == 4)
+                        && [a, a + 1, a + 4, a + 5]
+                            .into_iter()
+                            .any(|i| blades[usize::from(g[i])])
                 })
             })
             .collect::<Vec<_>>();
@@ -163,6 +220,7 @@ impl<'a> Art<'a> {
             blocks: &source.map.blocks,
             layout,
             eligible,
+            blades,
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             chart: chart_origin(map),
@@ -181,7 +239,7 @@ impl<'a> Art<'a> {
         let (a, z) = (x.div_euclid(4), y.div_euclid(4));
         let sub = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
         let q = (y.rem_euclid(4) / 2 * 2 + x.rem_euclid(4) / 2) as usize;
-        if g != 4
+        if !self.blades[usize::from(g)]
             || a < 0
             || z < 0
             || a >= self.width
@@ -226,8 +284,21 @@ pub(super) fn proof(
     ))
 }
 #[cfg(test)]
+pub(super) fn proof_private_glyph(bank: &str, g: u8) -> bool {
+    g != 4 && source_glyph(bank, g)
+}
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn private_blade_addresses_are_bank_authenticated_and_wheat_excluded() {
+        assert!(source_glyph("mn_winter_iron_range", 0xe3));
+        assert!(source_glyph("mn_winter_border_pines_south", 0xfb));
+        assert!(source_glyph("mn_headwaters_thaw", 0x62));
+        assert!(!source_glyph("mn_prairie_headwaters", 0x5b));
+        assert!(!source_glyph("johto", 0xe3));
+        assert!(!source_glyph("mn_winter_iron_range", 0xfb));
+    }
     #[test]
     fn native_encounter_grass_preserves_every_zero_and_has_distinct_blade_shading() {
         let regions = [
