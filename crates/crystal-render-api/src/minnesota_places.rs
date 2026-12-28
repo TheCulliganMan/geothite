@@ -73,6 +73,9 @@ pub fn mankato_slab_print(print:&Print)->bool {outdoors::mankato_slab_print(prin
 /// Authentic fallen maple leaf litter, never an architectural emblem.
 pub fn maple_print(print:&Print)->bool {outdoors::maple(print)}
 
+/// The exact native floating lily motif, not an eddy, wake or ripple.
+pub fn water_lily_print(print: &Print) -> bool { outdoors::lily(print) }
+
 /// Exact existing thistle pixels and pigment identity; only the dimensional
 /// renderer replaces this native stencil by its physical botanical model.
 pub fn thistle_print(print:&Print)->bool {outdoors::thistle(print)}

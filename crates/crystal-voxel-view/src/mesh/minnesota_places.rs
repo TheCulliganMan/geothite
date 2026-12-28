@@ -15,6 +15,8 @@ mod mankato_prints;
 mod prairie_thistle;
 #[path="fallen_maple.rs"]
 mod fallen_maple;
+#[path = "water_lily_print.rs"]
+mod water_lily_print;
 #[path = "room_fittings.rs"]
 mod room_fittings;
 
@@ -50,7 +52,8 @@ pub(super) fn append(
         minnesota_places::draw(&frame.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, None, print)
                 && !prairie_thistle::append(&surface,&mut mesh.solid,cells,None,print)
-                && !fallen_maple::append(&surface,&mut mesh.solid,cells,None,print) {
+                && !fallen_maple::append(&surface,&mut mesh.solid,cells,None,print)
+                && !water_lily_print::append(&surface,&mut mesh.solid,cells,None,print) {
                 surface.paint(&mut mesh.solid, cells, None, print);
             }
         });
@@ -66,7 +69,8 @@ pub(super) fn append(
         minnesota_places::draw(&region.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, Some(region), print)
                 && !prairie_thistle::append(&surface,&mut mesh.solid,cells,Some(region),print)
-                && !fallen_maple::append(&surface,&mut mesh.solid,cells,Some(region),print) {
+                && !fallen_maple::append(&surface,&mut mesh.solid,cells,Some(region),print)
+                && !water_lily_print::append(&surface,&mut mesh.solid,cells,Some(region),print) {
                 surface.paint(&mut mesh.solid, cells, Some(region), print);
             }
         });
