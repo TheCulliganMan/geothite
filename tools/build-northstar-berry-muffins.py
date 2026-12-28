@@ -72,7 +72,16 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='muffiend' and name=='ivory jagged tooth':
+   # Fangs actually grow out of the baked upper crust. Before,
+   # every tooth mesh had zero real vertices inside the cake.
+   # Keep the existing forward tips and exact native head bounds.
+   seat=clamp(1-t/.42)**1.2
+   q.z-=8.2*seat
+   q.y+=2.0*seat
+   q.y-=2.5*clamp((t-.40)*1.67)*(1 if round(p.x/8)%2==0 else .25)
+  return tuple(q),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -84,22 +93,33 @@ for baked,species in enumerate(('berryboo','muffiend')):
         def wrapper(t,a):
             u,f=math.cos(a),math.sin(a);r=wave(t)**.20
             pleat=math.cos(16*a)
-            radius=r*(24+12*t+2.5*pleat)
-            return(radius*u,14+42*t+r*2*pleat*t,radius*f),pigment(.04,.78-.26*pleat,.12+.20*pleat)
+            radius=r*(24+12*t+3.5*pleat)
+            return(radius*u,14+42*t+r*2*pleat*t,radius*f),pigment(.04,.69-.22*pleat,.20+.34*pleat)
         mesh_part(species,'sixteen crimped baking-paper pleats','body',25,80,wrapper,0)
         def crust(t,a):
             u,f=math.cos(a),math.sin(a);r=wave(t)**.56
             fissure=(.5+.5*math.cos(7*a+3*t))**16
             crumb=(.5+.5*math.sin(32*a+73*t))**8*(.5+.5*math.cos(27*a-52*t))**6
             radius=r*(41-2.8*fissure+2.7*crumb)
-            return(radius*u,39+47*t+r*(2.8*math.sin(5*a)-4.0*fissure),radius*f*.84),pigment(.09+.14*crumb,.80-.37*fissure-.14*crumb,.08+.15*fissure)
+            # Jagged sloped baked lobes split along the original
+            # diagonal crown crack. Preserve the outer head envelope
+            # at cardinal azimuths, carving actual interior furrows.
+            side_mask=clamp((.96-max(abs(u),abs(f)))*8)
+            crack=clamp((.14-abs(u-.12-.54*(t-.48)))*10)*clamp((t-.34)*3.4)*clamp((f+.12)*3.0)*r
+            jag=(.5+.5*math.cos(9*a+5*t))**4
+            notch=side_mask*clamp((t-.17)*3)*clamp((.9-t)*4)*r
+            radius*=1-.07*jag*notch
+            y=39+47*t+r*(2.8*math.sin(5*a)-4.0*fissure)-9.0*crack-2.0*jag*notch
+            split=clamp(.9*crack+.56*fissure+.18*jag*notch)
+            return(radius*u,y,radius*f*.84),pigment(.10+.30*crumb*(1-split),.81*(1-split),.07+.45*split)
         mesh_part(species,'deeply split uneven baked muffin crust','head',40,64,crust,0)
         for i,(x,y,z) in enumerate(((-28,74,13),(-15,82,-12),(0,85,14),(17,82,-14),(29,73,16),(5,76,-26))):
             def berry(t,a,x=x,y=y,z=z,i=i):
                 u,f=math.cos(a),math.sin(a);r=wave(t)**.66
                 lobe=(.5+.5*math.cos(5*a))**3
                 shine=(.5+.5*math.cos(a-2.3))**7*wave(t)
-                return (x+r*u*(7.9+.5*lobe),y-5+13*t+r*lobe,z+r*f*(7.5+.6*lobe)),pigment(.10*shine,.12*shine,.88-.18*shine)
+                U=math.copysign(abs(u)**.70,u);F=math.copysign(abs(f)**.78,f)
+                return (x+r*U*(7.9+.5*lobe),y-5+13*t+r*lobe,z+r*F*(7.5+.6*lobe)),pigment(.10*shine,.12*shine,.88-.18*shine)
             mesh_part(species,f'baked blueberry {i+1}','crest',18,24,berry,0)
         for i in range(-2,3):
             curve(species,'ivory jagged tooth','head',15,13,[(i*8,60,34),(i*8+.6,56,36),(i*8,52,35)],lambda t:3.7*(1-.75*t),lambda t:2.4*(1-.70*t),lambda t,u,f:pigment(.90,.08,0))
@@ -125,6 +145,8 @@ for baked,species in enumerate(('berryboo','muffiend')):
             lobes=(.5+.5*math.cos(5*a))**2
             rad=r*(12+2.4*lobes)
             star=smoothstep((t-.68)*6)*(.32+.68*lobes)
+            if baked:
+                return(side*(39+5*t)+u*rad,36-f*rad,9+20*t+r*(3+2.5*lobes)),pigment(.06*star,.12+.52*(1-star)*clamp((.64-t)*3),.86-.43*(1-star)*clamp((.64-t)*3))
             return(side*(39+5*t)+u*rad,36-f*rad,9+20*t+r*(3+2.5*lobes)),pigment(.04*star,.14+.58*star,.77-.56*star)
         mesh_part(species,'five-lobed wrist berry calyx',tip,26,34,calyx,0)
 scene['source']='Original Berryboo/Muffiend: waxy native blueberry bloom, five-point folded calyx, crimped baking-paper pleats and split crust, baked berries and dynamic native face preserved.'
