@@ -4,7 +4,8 @@ use crate::world::map::TilePosition;
 use super::weather::{Region, Sky};
 
 /// Natural outdoor ice may cause one extra step. Authored indoor puzzles keep native sliding.
-/// Rivers, waterfalls, harbors and permanent magical ice retain their authored collision.
+/// Standing lakes freeze, including inland waters on routes near Superior.
+/// Waterfalls, open Superior and permanent magical ice keep authored collision.
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
@@ -13,6 +14,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
         | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
+        | "MnR10C00R00" | "MnR10C01R00"
         | "MnR14C00R00" | "MnR14C01R00" | "MnR14C01R01")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
@@ -53,14 +55,15 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
 pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
     match map {
         // Exact closed ponds from native 3db3b059 geometry, WATER cells
-        // within these bounds form single four-connected components (16,
-        // 32, 48, 36, 36 cells). Their other channels touch external map
-        // edges; never freeze the west/south flowing water of Route 6.
+        // of the early creek routes. Route 6 has an additional real lake,
+        // Needle Lake, crossing the native seam north of its separate outlet.
         "MnR01C00R00" => (4..=7).contains(&tile.x) && (4..=7).contains(&tile.y),
         "MnR05C00R00" => (6..=13).contains(&tile.x) && (6..=11).contains(&tile.y),
         "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
-        "MnR06C00R00" => (10..=17).contains(&tile.x) && (4..=9).contains(&tile.y),
-        "MnR06C00R01" => (46..=53).contains(&tile.x) && (28..=33).contains(&tile.y),
+        "MnR06C00R00" => ((10..=17).contains(&tile.x) && (4..=9).contains(&tile.y))
+            || ((1..=39).contains(&tile.x) && (26..=47).contains(&tile.y)),
+        "MnR06C00R01" => ((46..=53).contains(&tile.x) && (28..=33).contains(&tile.y))
+            || ((2..=39).contains(&tile.x) && (0..=15).contains(&tile.y)),
         // Actual Minneapolis standing-water components in the 2603 city
         // bank: lake neighborhood (80 cells), its enclosed 4-cell dock
         // pocket at 14..15,32..33, and south pond (32). All are
@@ -127,8 +130,8 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR01C00R00" => &[(6,7)],
         "MnR05C00R00" => &[(10,11)],
         "MnR05C00R01" => &[(52,19)],
-        "MnR06C00R00" => &[(12,9)],
-        "MnR06C00R01" => &[(49,33)],
+        "MnR06C00R00" => &[(12,9),(29,43)],
+        "MnR06C00R01" => &[(49,33),(28,12)],
         "MnR04C00R00" => &[(26,10),(31,11)], // upper fishing pond, verified public piers
         "MnFormerShores" => &[(30,7)], // documented side fishing pond
         "MnTallTaleTrail" => &[(6,9)], // Babehemoth pool, separate from rare encounter
@@ -156,6 +159,10 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR09C00R00" => &[(54,24),(55,39),(15,11)],
         "MnR09C01R00" => &[(7,32),(54,7),(59,31)],
         "MnR09C01R01" => &[(15,19)],
+        // Iron Range Descent has one connected lake, not an active river.
+        // Upper east-bank landing is an authored native fishing site.
+        "MnR10C00R00" => &[(42,34)],
+        "MnR10C01R00" => &[(9,30),(27,33)],
         "MnR14C00R00" => &[(17,12),(14,21),(32,5)],
         "MnR14C01R00" => &[(24,21)],
         "MnR14C01R01" => &[(18,5),(22,3)],
@@ -220,7 +227,7 @@ mod tests {
             ("MnR01C00R00", (5,5), (6,7), (12,33)),
             ("MnR05C00R00", (10,9), (10,11), (44,0)),
             ("MnR05C00R01", (52,15), (52,19), (52,36)),
-            ("MnR06C00R00", (14,6), (12,9), (6,26)),
+            ("MnR06C00R00", (14,6), (12,9), (6,25)),
             ("MnR06C00R01", (49,30), (49,33), (26,23)),
         ] {
             let pos = |(x,y)| TilePosition::new(x,y);
