@@ -2,6 +2,8 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors};
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::{collections::HashMap, f32::consts::TAU};
+#[path = "park_parterre.rs"]
+mod park_parterre;
 
 const PARK: &str = "MnR04C00R00";
 const FARM: &str = "MnR02C00R00";
@@ -978,6 +980,10 @@ pub(super) fn append(
             mesh.authored_cells[j] = Some("northstar/rose-parterre");
         }
     }
+    // 0x6d..72 are the custom southern mixed rose/FLOOR quadrants,
+    // not original whole-block hedge plots. Their exact source draws
+    // require real low planted strips and unchanged limestone paths.
+    park_parterre::append(mesh,frame,cells,g,&park,claimed,reserved);
     // Three native 4x4 water blocks wide, two deep. The 2D spoon artwork
     // overlays this pond only. Place the sculpture exactly in the lower pool.
     let start = IVec2::new(52, 44);
