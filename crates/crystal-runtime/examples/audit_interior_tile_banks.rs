@@ -22,7 +22,8 @@ fn main() -> Result<()> {
     let mut maps=BTreeMap::<String,Value>::new();
     let mut glyphs=BTreeMap::<String,Value>::new();
     for (name,m) in &data.maps {
-        if !name.starts_with("Mn") && !crystal_assets::link_club::is_link_club_map(name) { continue; }
+        if !name.starts_with("Mn") && !crystal_assets::link_club::is_link_club_map(name)
+            && !matches!(name.as_str(),"MobileBattleRoom"|"MobileTradeRoom") { continue; }
         let env=m.attributes.environment.as_deref().unwrap_or("");
         if !matches!(env,"INDOOR"|"GATE"|"DUNGEON"|"CAVE"|"ENVIRONMENT_5") { continue; }
         let bank=&m.attributes.tileset_name;

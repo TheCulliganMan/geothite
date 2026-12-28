@@ -76,7 +76,7 @@ def source_art():
  return art,palettes,owners,patterns,palette_keys
 def map_scope(data,name):
  m=data['maps'].get(name)
- return bool(m and (name.startswith('Mn') or name in {'Pokecenter2F','TradeCenter','Colosseum','TimeCapsule'}) and m['attributes'].get('environment') in ENV)
+ return bool(m and (name.startswith('Mn') or name in {'Pokecenter2F','TradeCenter','Colosseum','TimeCapsule','MobileBattleRoom','MobileTradeRoom'}) and m['attributes'].get('environment') in ENV)
 def physical_address(count,logical,vram):
  # Exact renderer resolve_tileset_tile_index in bitmap_font.rs.
  if not count:return 0
@@ -174,7 +174,7 @@ def collect_raw(pack,out):
    state='uniform_base' if uniform else 'identical_donor_glyph' if equal else 'changed_donor_glyph' if linked else 'no_donor_relation'
    row={'bank':b,'tile':i,'vram_bank':vb,'physical_index':phys,'raw_uses':used,'raw_maps':len(consumers),'roles':dict(roles[b].get(i,{})),
     'raw_map_uses':dict(consumers),'source':'native_png','raw_index_sha256':digest(g),'palette_slot':pv&7,'palette_byte':pv,
-    'priority_source':fg.get(f'{i:02x}',fg.get(str(i))) if isinstance(fg,dict) else None,
+    'foreground_color_override':fg.get(str(i)) if isinstance(fg,dict) else None,
     'uniform_index':g[0] if uniform else None,'zero_mask_pixels':g.count(0),'source_png_transparent_pixels':alpha[phys],
     'native_2bpp_matches_png':phys<len(native) and native[phys]==g,'donor_bank':donor,'donor_tile_ids':linked,
     'equal_donor_tile_ids':equal,'classification':state}
@@ -320,7 +320,7 @@ def main():
   'used_tile_slots':sum(r['raw_uses']>0 for r in tiles),'used_metatiles':sum(r['raw_uses']>0 for r in metas),'physical_tile_slots':len(physical),'active_physical_slots':sum(r['raw_uses']>0 for r in physical),
   'used_classes':dict(Counter(r['classification'] for r in tiles if r['raw_uses']>0)),
   'used_occurrences_by_class':{c:sum(r['raw_uses'] for r in tiles if r['classification']==c) for c in {r['classification'] for r in tiles}}}
- result={'schema':1,'pack_sha256':sha,'scope_note':'Raw baseline and authenticated earlier native Guide, not frozen effective runtime. RGB equivalence is visual only, not approval or source ownership. Uniform base slots may be purposeful; zero is transparent only in the priority mask.',
+ result={'schema':1,'pack_sha256':sha,'scope_note':'Raw baseline and authenticated earlier native Guide, not frozen effective runtime. RGB equivalence is visual only, not approval or source ownership. Uniform base slots may be purposeful; zero is transparent only in the priority mask. Foreground color overrides do not prove a runtime priority layer.',
   'raw_summary':rawstats,'raw_tiles':tiles,'raw_physical_tiles':physical,'raw_metatiles':metas,'known_current_source_art':{'tiles':len(art),'palettes':len(pals)},**guide}
  (a.output/'interior-tiles.json').write_text(json.dumps(result,separators=(',',':')),encoding='utf-8')
  csvwrite(a.output/'raw-bank-tile-usage.csv',tiles);csvwrite(a.output/'raw-bank-physical-usage.csv',physical);csvwrite(a.output/'raw-bank-metatile-usage.csv',metas)
