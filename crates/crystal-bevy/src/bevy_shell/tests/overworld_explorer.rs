@@ -2567,6 +2567,44 @@ fn regional_private_trail_aliases_native_grain_in_four_climates() -> Result<()> 
     Ok(())
 }
 
+/// Native golden standing crops must not become lawn or a fixed repeated
+/// checker; only their source holes and encounter collision stay identical.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn standing_crop_native_harvest_variety_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for name in ["MnFieldMargin","MnR16C00R00","MnR16C01R00"] {
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native crop layout")?;
+        let mut fields=Vec::new();
+        for (i,&b) in m.blocks.iter().enumerate(){
+            let Some(g)=layout.get(usize::from(b)*16..(usize::from(b)+1)*16)else{continue};
+            if !matches!(b,0x84|0xe6..=0xe8) || !roles[&format!("{b:02x}")].iter().map(String::as_str).eq(["TALL_GRASS";4]) || !g.iter().all(|&v|matches!(v,0x35|0x5b)){continue;}
+            // Interior of each metatile: unambiguously not at a field edge.
+            for j in [5,6,9,10]{fields.push((g[j],(i%w*4+j%4) as i32,(i/w*4+j/4) as i32));}
+        }
+        ensure!(fields.len()>=8,"original private standing grain absent on {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};
+            let(mut total,mut hits)=(0usize,0usize);
+            for &(g,x,y) in &fields {
+                let (ink,palette)=minnesota_field_ink::regional_crop_native_proof(name,g,x,y,clock).context("standing grain native proof")?;
+                for (j,&v) in ink.iter().enumerate(){if v!=0{
+                    total+=1;hits+=usize::from(palette[usize::from(v)].as_slice()==&pixels.get_pixel((x*8+j as i32%8)as u32,(y*8+j as i32/8)as u32).0[..3]);
+                }}
+            }
+            eprintln!("{name} {period}: authentic golden foreground {hits}/{total}");
+            if frozen{ensure!(hits<total/4,"clear standing crop artist leaked into winter");}else{ensure!(hits>total/2,"native standing golden crop variety missing");}
+            if let Some(dir)=env::var_os("NORTHSTAR_STANDING_CROP_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Broad authentic stock lawn: geographically distinct connected pigment
 /// drawings on real Guide maps, not a blanket recolor or encounter change.
 #[test]
