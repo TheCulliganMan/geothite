@@ -45,7 +45,6 @@ pub(super) enum Kind {
     NelsonFarm,
     LogSled,
     WindPump,
-    Tractor,
     Paddock,
     Granite,
     Portage,
@@ -590,8 +589,6 @@ pub(super) fn build(
         "MnR02C00R00" => {
             add(12, 36, 6, 6, 0x96, 0x85, Kind::WindPump, -1, 96);
             add(0, 22, 6, 6, 0x85, 0x93, Kind::Paddock, -1, 96);
-            add(54, 22, 6, 6, 0x95, 0x93, Kind::Tractor, -1, 96);
-            add(12, 0, 8, 4, 0x95, 0x93, Kind::Tractor, -1, 64);
         }
         "MnR16C01R00" => add(12, 0, 8, 4, 0xeb, 0xea, Kind::Paddock, -1, 64),
         "MnFieldMargin" => add(24, 2, 4, 6, 0xee, 0xee, Kind::Paddock, -1, 96),

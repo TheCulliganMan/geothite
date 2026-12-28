@@ -1,33 +1,9 @@
 use super::*;
 #[path="winter_landmarks.rs"]
 mod winter_landmarks;
-#[path="farm_tractor_model.rs"]
-mod farm_tractor_model;
 
 const SNOW: [f32; 4] = [0.92, 0.96, 0.98, 1.];
 const WOOD: [f32; 4] = [0.49, 0.30, 0.14, 1.];
-
-// Real authored tractor plots; replacing a shared tile ID globally would
-// incorrectly turn distant forest/wall blocks into machinery.
-const RED: [u8; 9] = [0x95,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93];
-const GREEN: [u8; 8] = [0x95,0x98,0x95,0x95,0x98,0x95,0x94,0x93];
-fn tractor_glyph(block: u8, phase: usize) -> Option<u16> {
-    let recipe = match block {
-        0x95 => [0xf8,0xf7,0xf0,0xef,0xfe,0xfd,0xf6,0xf5,0xfa,0xf9,0xf2,0xf1,0xf8,0xf7,0xf0,0xef],
-        0x93 => [0xfe,0xfd,0xf8,0xf7,0xfc,0xfb,0xfe,0xfd,0xfa,0xf9,0xfa,0xf9,0xf8,0xf7,0xf8,0xf7],
-        0x94 => [0xf8,0xf7,0xfe,0xfd,0xfe,0xfd,0xfc,0xfb,0xfa,0xf9,0xfa,0xf9,0xf8,0xf7,0xf8,0xf7],
-        0x98 => [0xfe,0xfd,0xf0,0xef,0xfc,0xfb,0xf6,0xf5,0xfa,0xf9,0xf2,0xf1,0xf8,0xf7,0xf0,0xef],
-        0x86 => [0xfe,0xfd,0xf6,0xf5,0xfc,0xfb,0xf4,0xf3,0xfa,0xf9,0xf2,0xf1,0xf8,0xf7,0xf0,0xef],
-        0x96 => [0xf8,0xf7,0xf6,0xf5,0xfe,0xfd,0xf4,0xf3,0xfa,0xf9,0xf2,0xf1,0xf8,0xf7,0xf0,0xef],
-        _ => return None,
-    };
-    recipe.get(phase).copied()
-}
-fn tractor_source(s: &VisualTileSource, block: u8, row: usize, col: usize) -> bool {
-    s.tileset_id.as_ref() == "mn_prairie_kanto" && s.metatile_id == u16::from(block)
-        && usize::from(s.subtile_row) == row && usize::from(s.subtile_column) == col
-        && tractor_glyph(block, row * 4 + col) == Some(s.tile_index)
-}
 
 // Exact vertical post pair recipes from the original metatile bank.
 // No loose matches against twelve other uses of these glyphs.
@@ -63,12 +39,6 @@ fn post(s: &VisualTileSource) -> Option<u16> {
 fn ground(mesh: &mut SurfaceMeshData, b: [f32;4], h: f32, winter: bool) {
     flat(mesh,b,h,if winter {[0.78,0.86,0.90,1.]} else {[0.65,0.51,0.31,1.]});
 }
-fn tractor(mesh: &mut SurfaceMeshData, x:f32,z:f32,h:f32,u:f32,green:bool,winter:bool) {
-    for (points,color) in farm_tractor_model::faces(green,winter) {
-        paint(mesh, points.map(|q| Vec3::new(x-q[0]*u,h+q[1]*u,z+q[2]*u)),color);
-    }
-}
-
 // Exact native Prairie Farm sales house with the original amber gabled roof,
 // glazed storefront, central circular emblem and a single actual entrance.
 const SHOP: [u8; 6] = [0x20,0x54,0x21,0x37,0x3a,0x7e];
@@ -186,41 +156,6 @@ fn append_winona_retaining(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cel
 
 pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     let by_map: HashMap<_,_> = cells.iter().enumerate().map(|(i,t)| ((owner(frame,t),local(frame,t)),i)).collect();
-    for (origin,width,blocks,green) in [(IVec2::new(108,44),12,&RED[..],false),(IVec2::new(24,0),16,&GREEN[..],true)] {
-        let height=blocks.len()*16/width;
-        let mut plot=Vec::new();
-        for row in 0..height { for col in 0..width {
-            let p=origin+IVec2::new(col as i32,row as i32);
-            let Some(&i)=by_map.get(&(FARM,p)) else { continue };
-            let block=blocks[row/4*(width/4)+col/4];
-            if !claimed[i] && !reserved[i] && mesh.authored_cells[i].is_none() && tractor_source(&cells[i].source,block,row%4,col%4) { plot.push(i); }
-        }}
-        if plot.len()!=width*height { continue; }
-        let base=mesh.footing_heights[plot[0]];
-        if plot.iter().any(|&i|(mesh.footing_heights[i]-base).abs()>0.001) { continue; }
-        let winter=snow(frame,FARM,origin+IVec2::new(width as i32/2,height as i32/2));
-        for &i in &plot {
-            let (w,e,n,s)=g.bounds(i%g.width,i/g.width);
-            ground(&mut mesh.solid,[w,e,n,s],base,winter);
-            claimed[i]=true; mesh.authored_cells[i]=Some("northstar/route-two-tractor-yard");
-        }
-        let (w,_,n,_)=g.bounds(plot[0]%g.width,plot[0]/g.width);
-        let u=g.tile_width.min(g.tile_height);
-        let front=w+(width as f32-1.2)*u;
-        let z=n+height as f32*g.tile_height*0.67;
-        tractor(&mut mesh.solid,front,z,base,u*if green {1.10}else{1.35},green,winter);
-        // The native drawing has a timber rail behind the
-        // machinery; keep that silhouette without enclosing the vehicle in trees.
-        for k in 0..width/2 {
-            let x=w+(k as f32*2.+0.8)*u;
-            boxy(&mut mesh.solid,[x-0.11*u,x+0.11*u,base,base+1.65*u,n+2.2*u,n+2.48*u],WOOD);
-            if winter {boxy(&mut mesh.solid,[x-0.15*u,x+0.15*u,base+1.65*u,base+1.76*u,n+2.16*u,n+2.52*u],SNOW);}
-        }
-        for y in [0.55,1.22] {
-            boxy(&mut mesh.solid,[w+0.7*u,w+(width as f32-1.)*u,base+y*u,base+(y+0.15)*u,n+2.22*u,n+2.44*u],WOOD);
-            if winter {boxy(&mut mesh.solid,[w+0.7*u,w+(width as f32-1.)*u,base+(y+0.15)*u,base+(y+0.22)*u,n+2.18*u,n+2.48*u],SNOW);}
-        }
-    }
     append_shop(mesh,frame,cells,g,claimed,reserved,&by_map);
     append_watertower(mesh,frame,cells,g,claimed,reserved,&by_map);
     append_pontoons(mesh,frame,cells,g,claimed,reserved);
@@ -281,20 +216,5 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         if winter {
             ellipsoid(&mut mesh.solid,Vec3::new(x,base+1.58*u,z),Vec3::new(0.23*u,0.11*u,0.23*u),SNOW,10);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn exact_tractor_receipts_cover_both_complete_yards() {
-        assert_eq!(RED.len()*16,144);
-        assert_eq!(GREEN.len()*16,128);
-        for &block in RED.iter().chain(GREEN.iter()) {
-            assert!((0..16).all(|phase| tractor_glyph(block,phase).is_some()));
-            assert!(tractor_glyph(block,16).is_none());
-        }
-        assert!(tractor_glyph(0x80,0).is_none());
     }
 }

@@ -2145,44 +2145,58 @@ fn former_shores_native_shell_ridges_keep_winter_rock_and_warm_clues() -> Result
     Ok(())
 }
 
-/// Native tractor plots are blocked wall scenery, not walkable soil. The
-/// same farm machines remain visible but their parking aprons carry snow.
+/// The two former machinery displays must now be real orchard/woodland
+/// using their own existing fully blocked crown blocks, in all four clock
+/// and seasonal combinations, not empty invisible collision or yard paint.
 #[test]
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
-fn route2_native_tractor_aprons_show_packed_snow_without_changing_footprints() -> Result<()> {
+fn route2_restored_woods_show_native_crowns_without_changing_footprints() -> Result<()> {
     let (root,runtime)=badge_trails::load();
     let (green,snow)=preview_dates()?;
     let name="MnR02C00R00";
     let map=&runtime.data().maps[name];
     ensure!((map.attributes.width,map.attributes.height)==(30,22),"native Prairie map extent");
     let original=map.blocks.clone();
-    let plots=[(12,0,8,4),(54,22,6,6)];
-    for (x,y,w,h) in plots {
+    let plots=[
+        (12,0,8,4,&[0x95u16,0x98,0x95,0x95,0x98,0x95,0x94,0x93][..]),
+        (54,22,6,6,&[0x95u16,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93][..]),
+    ];
+    for (x,y,w,h,blocks) in plots {
         for v in y..y+h {for u in x..x+w {
-            ensure!(interior_life::collision(&runtime,map,(u,v))==Some("WALL"),"native tractor blocked donor {u},{v}");
+            let native=map.blocks[(v/2*30+u/2) as usize];
+            ensure!(native==blocks[((v-y)/2*(w/2)+(u-x)/2) as usize],"native crown block changed {u},{v}");
+            ensure!(interior_life::collision(&runtime,map,(u,v))==Some("WALL"),"restored woodland wall {u},{v}");
         }}
     }
     let section=Section{map:name.into(),x:0,y:0,width:60,height:44};
     for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
         let mut actors=actors::Layer::new(section.width,section.height);
         let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
-        let straw=if hour==12 {[231,191,115]}else{[90,91,91]};
-        let frost=if hour==12 {[[220,234,242],[232,241,247]]}else{[[85,111,173],[90,114,177]]};
-        for (x,y,w,h) in plots {
+        for (x,y,w,h,_) in plots {
             let left=x as u32*16;let top=y as u32*16;let width=w as u32*16;let height=h as u32*16;
-            let apron=imageops::crop_imm(&pixels,left+3,top+height-34,width-6,34).to_image();
-            let bare=apron.pixels().filter(|p|p.0[..3]==straw).count();
-            let packed=apron.pixels().filter(|p|frost.iter().any(|rgb|p.0[..3]==*rgb)).count();
-            eprintln!("{period} tractor at {x},{y}: bare={bare}, packed={packed}");
-            if frozen {ensure!(bare<40 && packed>980,"tractor yard remained a summer-colored patch");}
-            else {ensure!(bare>980 && packed<40,"clear season original straw apron changed");}
+            let wood=imageops::crop_imm(&pixels,left,top,width,height).to_image();
+            let total=wood.width()*wood.height();
+            if hour==12 {
+                let yard=wood.pixels().filter(|p|p.0[..3]==[231,191,115]).count();
+                let vehicle=wood.pixels().filter(|p|p.0[..3]==[221,61,72]||p.0[..3]==[37,135,121]).count();
+                let foliage=wood.pixels().filter(|p|{
+                    let [r,g,b,_]=p.0.map(u16::from);
+                    if frozen {b>r+8&&g>=r} else {g>r+12&&g>b+10}
+                }).count();
+                ensure!(yard<80 && vehicle<30,"former machinery overlay still visible");
+                let percent=if frozen {55}else{25};
+                ensure!(foliage>(total as usize)*percent/100,
+                    "{period} restored crown did not visibly cover the blocked plot: {foliage}/{total}");
+            }
+            let unique=wood.pixels().map(|p|p.0).collect::<std::collections::HashSet<_>>();
+            ensure!(unique.len()>=4,"{period} restored woods are blank");
         }
-        if let Some(path)=env::var_os("NORTHSTAR_TRACTOR_WINTER_PROOF_DIR") {
+        if let Some(path)=env::var_os("NORTHSTAR_RESTORED_WOODS_PROOF_DIR") {
             let path=PathBuf::from(path);fs::create_dir_all(&path)?;
-            write_png(&path.join(format!("route2-tractors-{period}.png")),pixels)?;
+            write_png(&path.join(format!("route2-restored-woods-{period}.png")),pixels)?;
         }
     }
-    ensure!(runtime.data().maps[name].blocks==original,"art changed native tractor plot geometry");
+    ensure!(runtime.data().maps[name].blocks==original,"visual retirement changed map source geometry");
     Ok(())
 }
 

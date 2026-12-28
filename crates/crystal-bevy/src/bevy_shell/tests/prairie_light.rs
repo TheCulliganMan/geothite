@@ -18,7 +18,7 @@ use crate::bevy_shell::{
 
 #[test]
 #[ignore = "requires MN_BADGE_TRAILS_PACK and PRAIRIE_LIGHT_DIR"]
-fn prairie_tractor_clock_frames() {
+fn prairie_restored_woodland_clock_frames() {
     render(&[("MnR02C00R00", (52, 23))]);
 }
 

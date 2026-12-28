@@ -135,7 +135,7 @@ fn render(
         Manor => (PLUM, STONE),
         FlourMill | ClockTower => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
-        Tractor | Paddock => (CLAY, IVORY),
+        Paddock => (CLAY, IVORY),
         PressureRidge | Crossing => (LAKE, STONE),
         Granite | Portage | FallenCedar | ParkGate | ShoreGate | HeadwatersPost => (PINE, CEDAR),
         Clinic => (BERRY, IVORY),
@@ -213,7 +213,6 @@ fn render(
             | NelsonFarm
             | LogSled
             | WindPump
-            | Tractor
             | Paddock
             | Granite
             | Portage

@@ -94,7 +94,6 @@ impl Sprite {
             Kind::LogSled => self.logging_exhibit(),
             Kind::WindPump => self.wind_pump(morning),
             Kind::Paddock => self.paddock(),
-            Kind::Tractor => self.tractor(),
             Kind::PressureRidge => self.pressure_ridge(plot.x),
             Kind::Granite => self.granite(plot.x + plot.y),
             Kind::Portage => self.portage(plot.x == 24 || plot.x == 68),
