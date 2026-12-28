@@ -12,6 +12,7 @@ use serde::Deserialize;
 mod duluth_rooms;
 mod field_rooms;
 mod field_architecture;
+mod cup_courts;
 pub(crate) mod brainerd;
 pub(crate) mod duluth;
 pub(crate) mod manor;
@@ -266,6 +267,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-interior-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-field-architecture/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-service-interiors/art.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-dungeon-quality/art.json"),

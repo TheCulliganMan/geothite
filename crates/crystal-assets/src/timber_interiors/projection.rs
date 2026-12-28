@@ -461,6 +461,7 @@ pub fn resolve(
     let mut base = resolve_prior(map, tileset, width, blocks, layout)?;
     let art=drawings()?;
     super::dungeon_quality::project(art, map, tileset, width, blocks, &mut base)?;
+    super::cup_courts::project(art,map,tileset,width,blocks,layout,&mut base)?;
     if let Some(room)=&mut base {
         super::household_variety::apply(art, map, width, room)?;
         super::field_architecture::apply(art, map, room)?;

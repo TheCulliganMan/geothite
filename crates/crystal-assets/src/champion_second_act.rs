@@ -1226,3 +1226,13 @@ impl GameDataSet {
         Ok(())
     }
 }
+
+/// Source-only test receipt from the exact production Cup bank authoring.
+#[cfg(test)]
+pub(crate) fn court_native_preimage(kind:usize) -> Result<(Vec<u16>,Vec<u8>,TilesetDefinition)> {
+    let mut art=Art::new(kind)?;
+    let border=art.border;
+    art.block([border;4])?;
+    let blocks=art.map()?.into_iter().map(u16::from).collect();
+    Ok((blocks,art.layout,art.def))
+}
