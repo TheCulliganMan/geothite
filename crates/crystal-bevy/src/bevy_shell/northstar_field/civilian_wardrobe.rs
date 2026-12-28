@@ -7,88 +7,24 @@ use crystal_render_api::northstar_cast::Mark;
 
 pub(super) use crystal_render_api::northstar_cast::CIVILIAN_WARDROBES as DESIGNS;
 
-fn family(source: &str) -> &[Design] {
-    match source {
-        "mn_resident_scientist" => &DESIGNS[0..6],
-        "mn_local_geologist" => &DESIGNS[6..9],
-        "mn_local_surveyor" => &DESIGNS[9..12],
-        "mn_local_botanist" => &DESIGNS[12..15],
-        "mn_resident_nurse" => &DESIGNS[15..19],
-        "mn_local_pharmacist" => &DESIGNS[19..21],
-        "mn_resident_clerk" => &DESIGNS[21..24],
-        "mn_resident_receptionist" => &DESIGNS[24..26],
-        "mn_resident_teacher" => &DESIGNS[26..30],
-        "mn_resident_gentleman" => &DESIGNS[30..34],
-        "mn_resident_pokefan_m" => &DESIGNS[34..38],
-        "mn_resident_pokefan_f" => &DESIGNS[38..41],
-        "mn_resident_lass" => &DESIGNS[41..45],
-        "mn_resident_youngster" => &DESIGNS[45..49],
-        "mn_resident_granny" => &DESIGNS[49..52],
-        "mn_resident_gramps" => &DESIGNS[52..55],
-        "mn_resident_twin" => &DESIGNS[55..58],
-        "mn_resident_super_nerd" => &DESIGNS[58..61],
-        "mn_resident_sailor" => &DESIGNS[61..64],
-        "mn_resident_gym_guide" => &DESIGNS[64..67],
-        "mn_resident_fisher" => &DESIGNS[67..70],
-        "mn_resident_fishing_guru" => &DESIGNS[70..72],
-        "mn_resident_cooltrainer_m" => &DESIGNS[72..74],
-        "mn_resident_cooltrainer_f" => &DESIGNS[74..76],
-        "mn_resident_beauty" => &DESIGNS[76..78],
-        "mn_local_daytripper" => &DESIGNS[78..80],
-        "mn_local_traveler" => &DESIGNS[80..82],
-        "mn_local_naturalist" => &DESIGNS[82..84],
-        "mn_local_nature_kid" => &DESIGNS[84..86],
-        "mn_local_school_kid" => &DESIGNS[86..88],
-        "mn_local_walker" => &DESIGNS[88..90],
-        "mn_local_birder" => &DESIGNS[90..92],
-        "mn_local_runner" => &DESIGNS[92..94],
-        "mn_local_millwright" => &DESIGNS[94..96],
-        "mn_local_camper" => &DESIGNS[96..98],
-        "mn_local_spectator" => &DESIGNS[98..100],
-        "mn_local_apprentice" => &DESIGNS[100..102],
-        "mn_local_lakeside" => &DESIGNS[102..104],
-        "mn_local_archivist" => &DESIGNS[104..106],
-        "mn_local_fairgoer" => &DESIGNS[106..108],
-        "mn_local_angler" => &DESIGNS[108..110],
-        "mn_local_reader" => &DESIGNS[110..112],
-        "mn_local_artisan" => &DESIGNS[112..114],
-        "mn_local_outfitter" => &DESIGNS[114..116],
-        "mn_local_ribbon" => &DESIGNS[116..118],
-        "mn_local_deckhand" => &DESIGNS[118..120],
-        "mn_local_baker" => &DESIGNS[120..122],
-        "mn_local_guide" => &DESIGNS[122..124],
-        "mn_local_gardener" => &DESIGNS[124..126],
-        "mn_local_painter" => &DESIGNS[126..128],
-        "mn_local_spelunker" => &DESIGNS[128..130],
-        "mn_local_fly_fisher" => &DESIGNS[130..132],
-        "mn_local_seed_saver" => &DESIGNS[132..134],
-        "mn_local_garden_elder" => &DESIGNS[134..136],
-        "mn_local_shipwright" => &DESIGNS[136..138],
-        "mn_local_porter" => &DESIGNS[138..140],
-        "mn_local_trail_elder" => &DESIGNS[140..142],
-        "mn_local_riverwatch" => &DESIGNS[142..144],
-        "mn_local_grandmother" => &DESIGNS[144..146],
-        "mn_local_quilter" => &DESIGNS[146..148],
-        "mn_local_snack_vendor" => &DESIGNS[148..150],
-        "mn_local_grower" => &DESIGNS[150..152],
-        "mn_duty_ranger_a" => &DESIGNS[152..154],
-        "mn_duty_ranger_b" => &DESIGNS[154..156],
-        "mn_duty_city_a" => &DESIGNS[156..158],
-        "mn_duty_city_b" => &DESIGNS[158..160],
-        "mn_duty_patrol_a" => &DESIGNS[160..162],
-        "mn_duty_patrol_b" => &DESIGNS[162..164],
-        "mn_duty_works_a" => &DESIGNS[164..166],
-        "mn_duty_works_b" => &DESIGNS[166..168],
-        "mn_duty_trail_a" => &DESIGNS[168..170],
-        "mn_duty_trail_b" => &DESIGNS[170..172],
-        "mn_duty_lake_a" => &DESIGNS[172..174],
-        "mn_duty_lake_b" => &DESIGNS[174..176],
-        "mn_duty_harbor_a" => &DESIGNS[176..178],
-        "mn_duty_harbor_b" => &DESIGNS[178..180],
-        "mn_duty_rail_a" => &DESIGNS[180..182],
-        "mn_duty_rail_b" => &DESIGNS[182..184],
-        _ => &[],
-    }
+use crystal_render_api::northstar_cast::CROWD_WARDROBES;
+use std::{collections::BTreeMap, sync::LazyLock};
+
+mod curated;
+
+fn all_designs() -> impl Iterator<Item = &'static Design> {
+    DESIGNS.iter().chain(CROWD_WARDROBES)
+}
+
+fn family(source: &str) -> &[&'static Design] {
+    static FAMILIES: LazyLock<BTreeMap<&'static str, Vec<&'static Design>>> = LazyLock::new(|| {
+        let mut result: BTreeMap<&str, Vec<&Design>> = BTreeMap::new();
+        for design in all_designs() {
+            result.entry(design.semantic_source()).or_default().push(design);
+        }
+        result
+    });
+    FAMILIES.get(source).map(Vec::as_slice).unwrap_or_default()
 }
 
 // The same identifiable actor may appear in a second room or on another shift.
@@ -143,11 +79,16 @@ fn explicit(id: &str, script: &str) -> Option<&'static Design> {
         "MN_DL_SAND" => "mn_local_geologist_wardrobe_deep",
         "MN_NDRILL_ENGINEER" => "mn_local_geologist_wardrobe_amber",
         "MN_DL_MEDIC" => "mn_resident_scientist_wardrobe_scrubs",
+        "MnGrandMaraisPainter" | "MnGrandMaraisArtistHouseArtist" => "mn_local_painter_wardrobe_marais_studio",
+        "MN_NEIGHBOR_MARAIS_PALETTE" => "mn_local_painter_wardrobe_marais_palette",
+        "MnDuluth_MN_DULUTH_ISLAND_ARTIST" => "mn_local_painter_wardrobe_island_artist",
+        "MN_DL_SKETCH" => "mn_local_painter_wardrobe_duluth_sketch",
+        "MN_NEIGHBOR_MARAIS_ROCKS" => "mn_resident_lass_wardrobe_shore",
         "MN_RC_NIGHT_NURSE" => return None,
         _ if id == "MNROCHESTERFOSSILLAB_NPC2" => "mn_local_geologist_wardrobe_deep",
         _ => return None,
     };
-    DESIGNS.iter().find(|d| d.source == source)
+    all_designs().find(|d| d.source == source)
 }
 
 /// Choose only from the actor's actual role. Named story characters and
@@ -175,13 +116,18 @@ pub(super) fn select(base: &Design, id: &str, script: &str) -> Option<&'static D
     if base.source == "mn_local_night_nurse" || script == "MN_RC_NIGHT_NURSE" {
         return None;
     }
+    if let Some(source) = curated::wardrobe(base.source, id, script) {
+        if let Some(design) = all_designs().find(|d| d.source == source && d.semantic_source() == base.source) {
+            return Some(design);
+        }
+    }
     let choices = family(base.source);
     if choices.is_empty() {
         return None;
     }
     let key = if id.is_empty() { script } else { id };
     let at = stable_index(key, choices.len() + 1);
-    at.checked_sub(1).map(|index| &choices[index])
+    at.checked_sub(1).and_then(|index| choices.get(index).copied())
 }
 
 #[cfg(test)]
@@ -190,10 +136,26 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn audited_wardrobes_preserve_roles_and_distinct_shore_cast() {
+        assert!(curated::ASSIGNMENTS.windows(2).all(|w| (w[0].0,w[0].1)<(w[1].0,w[1].1)));
+        for &(role, script, source) in curated::ASSIGNMENTS {
+            assert_eq!(curated::wardrobe(role, "", script), Some(source));
+            assert!(all_designs().any(|design| design.source == source && design.semantic_source() == role));
+        }
+        let base = crystal_render_api::northstar_cast::find("mn_local_painter").unwrap_or(&CROWD_WARDROBES[0]);
+        let mut images = HashSet::new();
+        for script in ["MnGrandMaraisPainter", "MN_NEIGHBOR_MARAIS_PALETTE", "MnDuluth_MN_DULUTH_ISLAND_ARTIST", "MN_DL_SKETCH", "MN_NEIGHBOR_MARAIS_ROCKS"] {
+            let design = select(base, script, script).unwrap();
+            assert!(images.insert(design.walking_sheet(None)[0]), "{script}");
+        }
+        assert_eq!(select(base,"a","MnGrandMaraisPainter").unwrap().source, select(base,"b","MnGrandMaraisArtistHouseArtist").unwrap().source);
+    }
+
+    #[test]
     fn reviewed_residents_have_six_unique_poses_and_stable_ids() {
         let mut ids = HashSet::new();
         let mut poses = HashSet::new();
-        for design in DESIGNS {
+        for design in all_designs() {
             assert!(ids.insert(design.source), "{}", design.source);
             let frames = design.walking_sheet(None);
             for frame in frames {

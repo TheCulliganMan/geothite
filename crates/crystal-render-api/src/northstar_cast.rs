@@ -1,6 +1,7 @@
 //! Northstar character designs for field sprites and articulated models.
 mod bug_catcher;
 mod civilian_looks;
+mod crowd_wardrobes;
 mod designs;
 mod duty;
 mod extended;
@@ -18,6 +19,7 @@ mod tests;
 pub use designs::{CAST, Cut, Design, Hair, Hat, Mark, look as field_design};
 pub use field_details::{Gesture, Outerwear};
 pub use extended::*;
+pub use crowd_wardrobes::CROWD_WARDROBES;
 use walking::Canvas;
 pub use walking::Facing;
 pub fn team_ice_source(source: &str) -> Option<&'static str> { ice_uniform::source(source) }
