@@ -113,6 +113,11 @@ pub(super) fn select(base: &Design, id: &str, script: &str) -> Option<&'static D
     if let Some(d) = explicit(id, script) {
         return Some(d);
     }
+    // Keep the original baker's silhouette for the milk stall. The two
+    // neighboring curd and kettle vendors have distinct authored wardrobes.
+    if base.source == "mn_local_baker" && script == "MnFairMilkVendor" {
+        return None;
+    }
     if base.source == "mn_local_night_nurse" || script == "MN_RC_NIGHT_NURSE" {
         return None;
     }

@@ -16,6 +16,8 @@ const RESEARCHER_WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/researcher-variants.json");
 const OCCUPATION_WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/occupation-variants.json");
+const CYCLIST_WARDROBES: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/cyclist-variants.json");
 const ASSIGNMENTS: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/assignments.json");
 
@@ -92,6 +94,27 @@ fn occupation_wardrobe(bindings:&mut BTreeMap<String,Binding>)->Vec<&'static str
         }
     }
     selected
+}
+// Same city, actual initial actor coordinates: spread repeated cyclists to
+// at least 43/44 Manhattan tiles at the default spawn (male/female).
+// Stable IDs retain routes, class, challenge line and teams.
+fn cyclist_wardrobe(id: &str, class: &str, current: &str) -> Option<&'static str> {
+    let number = id.strip_prefix("MN_EXTRA_MPLS_CYCLE_")?;
+    let number: u8 = number.parse().ok()?;
+    if id != format!("MN_EXTRA_MPLS_CYCLE_{number:02}") {
+        return None;
+    }
+    match (class, current, number) {
+        ("CAMPER", "mn_city_cyclist_m" | "mn_portrait_city_cyclist_m", 5 | 11 | 17) =>
+            Some("mn_city_cyclist_m_wardrobe_amber"),
+        ("CAMPER", "mn_city_cyclist_m" | "mn_portrait_city_cyclist_m", 7 | 9 | 13) =>
+            Some("mn_city_cyclist_m_wardrobe_wine"),
+        ("PICNICKER", "mn_city_cyclist_f" | "mn_portrait_city_cyclist_f", 4 | 10 | 16) =>
+            Some("mn_city_cyclist_f_wardrobe_braid"),
+        ("PICNICKER", "mn_city_cyclist_f" | "mn_portrait_city_cyclist_f", 8 | 12 | 14) =>
+            Some("mn_city_cyclist_f_wardrobe_basket"),
+        _ => None,
+    }
 }
 fn class_operand(kind: &str) -> Option<usize> {
     match kind {
@@ -303,6 +326,7 @@ impl GameDataSet {
         let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(CYCLIST_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
         ensure!(art.len() == wardrobe.len(), "duplicate wardrobe");
@@ -357,7 +381,9 @@ impl GameDataSet {
         // stable trainer-ID order, rather than selecting at random or at render time.
         let mut alternatives: BTreeMap<&str, Vec<&Wardrobe>> = BTreeMap::new();
         for w in &wardrobe {
-            if let Some(class) = &w.visual_only {
+            if let Some(class) = &w.visual_only
+                && !w.id.starts_with("mn_city_cyclist_")
+            {
                 alternatives.entry(class).or_default().push(w);
             }
         }
@@ -367,6 +393,18 @@ impl GameDataSet {
                 continue;
             }
             let class = trainer.trainer_class.as_str();
+            if id.starts_with("MN_EXTRA_MPLS_CYCLE_") {
+                let current = portraits.resolve(id, class);
+                if let Some(stem) = cyclist_wardrobe(id, class, &current) {
+                    let selected = art.get(stem).context("city cyclist appearance")?;
+                    ensure!(selected.visual_only.as_deref() == Some(class), "cyclist class");
+                    used.insert(stem);
+                    bindings.insert(id.clone(), Binding {
+                        old_class: class.into(), class: class.into(), wardrobe: stem.into(),
+                    });
+                }
+                continue;
+            }
             // New authored regional roles (such as winter-only anglers) already
             // have their actual class in the trainer catalog. Bind their portrait
             // and field presentation without rewriting their battle class.
@@ -506,9 +544,10 @@ mod tests {
         let mut wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(CYCLIST_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 65);
+        assert_eq!(art.len(), 69);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
             32
@@ -605,6 +644,25 @@ mod tests {
             let exact=new.iter().find(|w|w.id==binding.wardrobe).unwrap();
             assert_eq!(exact.visual_only.as_deref(),Some(binding.class.as_str()));
         }
+        Ok(())
+    }
+
+    #[test]
+    fn city_cyclists_keep_exact_classes_and_custom_art() -> Result<()> {
+        let variants: Vec<Wardrobe> = serde_json::from_str(CYCLIST_WARDROBES)?;
+        let mut used = BTreeMap::<&str, usize>::new();
+        for n in 1..=18 {
+            let id = format!("MN_EXTRA_MPLS_CYCLE_{n:02}");
+            let (class, rider) = if n % 2 == 1 { ("CAMPER", "mn_city_cyclist_m") } else { ("PICNICKER", "mn_city_cyclist_f") };
+            assert_eq!(cyclist_wardrobe(&id, class, "custom_art"), None);
+            if let Some(stem) = cyclist_wardrobe(&id, class, rider) {
+                assert!(variants.iter().any(|w| w.id == stem && w.visual_only.as_deref() == Some(class)));
+                *used.entry(stem).or_default() += 1;
+                assert!(crate::trainer_talking::focus(stem).is_some());
+            }
+        }
+        assert_eq!(used.len(), 4);
+        assert!(used.values().all(|&n| n == 3));
         Ok(())
     }
 

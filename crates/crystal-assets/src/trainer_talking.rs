@@ -19,6 +19,10 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
     let x: usize = match stem {
         "mn_cabin_ryan" => 25,
         "mn_city_cyclist_f" | "mn_city_cyclist_m" => 27,
+        "mn_city_cyclist_m_wardrobe_amber" => 31,
+        "mn_city_cyclist_m_wardrobe_wine" => return Some([8, 13, 28, 28]),
+        "mn_city_cyclist_f_wardrobe_braid" => 25,
+        "mn_city_cyclist_f_wardrobe_basket" => 26,
         "mn_elite_fern" => 29,
         "mn_elite_flint" => 28,
         "mn_elite_halden" => 24,
@@ -124,6 +128,8 @@ pub fn mouth(stem: &str) -> Option<[usize; 4]> {
             Some([25, 18, 5, 2])
         }
         "mn_portrait_swimmer_f" => Some([23, 16, 5, 2]),
+        "mn_city_cyclist_m_wardrobe_wine" => Some([22,25,1,1]),
+        "mn_city_cyclist_f_wardrobe_basket" => Some([26,10,1,1]),
         "mn_var_camp_cook" => Some([30,17,4,1]),
         "mn_var_miner" => Some([28,13,3,1]),
         "mn_var_field_ranger_wardrobe_beck" => Some([31,15,1,1]),
