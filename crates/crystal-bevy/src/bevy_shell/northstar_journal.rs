@@ -993,10 +993,10 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
         (
             "THE DRILL CORE",
             [
-                "THE FEED IS OFF.",
-                "GET PAST REED IN THE",
-                "CORE. USE THE CONTROL",
-                "TO STOP THE DRIVE.",
+                "FEED OFF. PUMP GALLERY:",
+                "NE SHAFT TO DRILL CORE.",
+                "BATTLE REED INSIDE.",
+                "THEN STOP THE DRIVE.",
             ],
         )
     } else if flags.contains("EVENT_MN_IRON_VENT_PRESSURE_OFF")
@@ -3083,7 +3083,8 @@ mod tests {
         let mut flags = BTreeSet::from(["EVENT_MN_DRILL_FEED_ISOLATED".to_owned()]);
         let before = super::mine(&flags);
         native(&before);
-        assert!(before.body.join(" ").contains("GET PAST REED"));
+        assert!(before.body.join(" ").contains("PUMP GALLERY: NE SHAFT TO DRILL CORE."));
+        assert!(before.body.join(" ").contains("BATTLE REED INSIDE. THEN STOP THE DRIVE."));
         flags.insert("EVENT_MN_REED_MINE_DEFEATED".to_owned());
         let after = super::mine(&flags);
         native(&after);
