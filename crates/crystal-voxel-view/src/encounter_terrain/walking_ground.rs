@@ -682,6 +682,7 @@ mod onix_camera_tests {
                     grass_cells: default(),
                 }),
                 water: false,
+                fishing_composition_support: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
