@@ -293,28 +293,78 @@ fn instrument(k: &mut Kit<'_>, p: &[&Plot]) {
         k.block([x, x + 0.42, 1.5, 10.9, 14.8, 15.1], f.cap);
     }
 }
-fn big_machine(k: &mut Kit<'_>, pp: &[&Plot], vault: bool) {
+const VAULT_NAVY: Paint=[0.11,0.19,0.28];
+const VAULT_DARK: Paint=[0.062,0.105,0.17];
+const VAULT_STEEL: Paint=[0.37,0.51,0.58];
+const VAULT_SILVER: Paint=[0.68,0.75,0.72];
+const VAULT_BRASS: Paint=[0.85,0.51,0.15];
+const VAULT_HONEY: Paint=[0.99,0.72,0.29];
+
+// Four original strongroom blocks are 64 source pixels across. The vertical
+// axis of this four-square model uses half the horizontal scale. Compensate
+// explicitly so the actual door and handle are round, not a squashed ellipse.
+fn vault_ring(k:&mut Kit<'_>,cx:f32,cy:f32,profile:&[(f32,f32,Paint)]) {
+    for q in profile.windows(2) {
+        let (r,z,c)=q[0];let (s,t,_)=q[1];
+        for i in 0..40 {
+            let a=std::f32::consts::TAU*i as f32/40.;
+            let b=std::f32::consts::TAU*(i+1)as f32/40.;
+            let p=|r:f32,z:f32,a:f32|[cx+r*a.cos(),cy+2.*r*a.sin(),z];
+            k.face([p(r,z,a),p(r,z,b),p(s,t,b),p(s,t,a)],c);
+        }
+    }
+}
+fn vault_handle(k:&mut Kit<'_>,a:f32) {
+    let p=|r:f32,t:f32,z:f32|[8.+r*a.cos()-t*a.sin(),14.+2.*(r*a.sin()+t*a.cos()),z];
+    // Solid steel-brass handle spokes extending from the circular hub to
+    // the real outer brass wheel. The original wheel is not a flat decal.
+    let c=VAULT_BRASS;let s=VAULT_HONEY;
+    k.face([p(0.66,-0.19,14.95),p(2.3,-0.19,14.95),p(2.3,0.19,14.95),p(0.66,0.19,14.95)],s);
+    for j in [-0.19,0.19] {
+        k.face([p(0.66,j,14.56),p(2.3,j,14.56),p(2.3,j,14.95),p(0.66,j,14.95)],c);
+    }
+}
+fn vault_source(p:&Plan)->bool {
+    p.map=="MnDepotVault" && p.bank=="mn_depot_vault" && (p.width,p.height)==(34,26)
+        && (4..8).all(|z|(16..20).all(|x| {
+            let expected=match (x<18,z<6) {(true,true)=>0x1f,(false,true)=>0x20,(true,false)=>0x21,_=>0x22};
+            p.cell(x,z)==Some((expected,b'Z'))
+        }))
+}
+fn strongroom_door(k:&mut Kit<'_>) {
+    k.block([0.35,15.65,2.1,25.1,0.45,12.8],VAULT_NAVY);
+    k.block([0.15,15.85,25.1,26.2,0.15,13.45],VAULT_STEEL);
+    k.block([0.52,15.48,2.35,24.85,12.8,13.20],VAULT_DARK);
+    // Original gray square plate and four actual corner fasteners.
+    k.block([0.85,15.15,2.85,24.35,13.2,13.40],VAULT_STEEL);
+    k.block([1.1,14.9,3.3,23.9,13.4,13.55],VAULT_NAVY);
+    for (x,y) in [(1.45,4.1),(14.55,4.1),(1.45,23.),(14.55,23.)] {
+        vault_ring(k,x,y,&[(0.39,13.53,VAULT_DARK),(0.39,13.65,VAULT_STEEL),(0.29,13.78,VAULT_SILVER),(0.,13.78,VAULT_SILVER)]);
+    }
+    // Thick concentric steel annulus, bevel and deeply coloured door disk.
+    // Modelled 40-sided full faces and extrusion replace enlarged pixels.
+    vault_ring(k,8.,14.,&[(5.17,13.47,VAULT_DARK),(5.17,13.74,VAULT_STEEL),(4.96,13.9,VAULT_SILVER),(4.60,14.05,VAULT_SILVER),(4.37,14.04,VAULT_STEEL),(4.23,13.93,VAULT_DARK),(3.66,13.96,VAULT_STEEL),(3.52,14.04,VAULT_NAVY),(0.,14.04,VAULT_NAVY)]);
+    for i in 0..12 {
+        let a=i as f32*std::f32::consts::TAU/12.;
+        let x=8.+3.94*a.cos();let y=14.+7.88*a.sin();
+        vault_ring(k,x,y,&[(0.14,14.02,VAULT_DARK),(0.14,14.15,VAULT_STEEL),(0.,14.18,VAULT_SILVER)]);
+    }
+    // Hinges on the native right edge and locking lugs around the rim.
+    for y in [7.2,18.4] {
+        k.block([13.2,14.65,y,y+2.8,13.52,14.33],VAULT_DARK);
+        k.block([13.35,14.4,y+0.35,y+2.45,14.33,14.62],VAULT_STEEL);
+        k.block([13.7,14.09,y-0.12,y+2.92,14.62,14.79],VAULT_SILVER);
+    }
+    // Four spokes, round center and a separate raised handle rim.
+    vault_ring(k,8.,14.,&[(2.69,14.39,VAULT_DARK),(2.69,14.77,VAULT_BRASS),(2.58,14.97,VAULT_HONEY),(2.28,14.97,VAULT_BRASS),(2.16,14.79,VAULT_DARK),(2.16,14.42,VAULT_DARK)]);
+    for i in 0..4 {vault_handle(k,i as f32*std::f32::consts::FRAC_PI_2);}
+    vault_ring(k,8.,14.,&[(0.74,14.28,VAULT_DARK),(0.74,14.86,VAULT_BRASS),(0.58,15.06,VAULT_HONEY),(0.44,15.13,VAULT_BRASS),(0.,15.13,VAULT_HONEY)]);
+}
+fn big_machine(k: &mut Kit<'_>, _pp: &[&Plot], vault: bool) {
     let f = k.p;
     k.block([0.15, 15.85, 0., 2.1, 0.15, 15.85], f.dark);
     if vault {
-        // Whole native safe drawing becomes an upright strongroom door, with
-        // a thick actual round lock wheel and hinge bars, not a row of lockers.
-        k.block([0.35, 15.65, 2.1, 21., 0.45, 13.8], f.body);
-        k.block([0.15, 15.85, 21., 22., 0.15, 14.05], f.edge);
-        full_front(k, pp, 20.8, 2.2, 13.82, 0.45);
-        for x in [1.1, 14.2] {
-            k.block([x, x + 0.65, 4.5, 18.8, 13.8, 14.4], f.edge);
-        }
-        // Lock wheel lies in the vertical door plane.
-        let center = [8., 12.0, 14.6];
-        for i in 0..12 {
-            let a = i as f32 * std::f32::consts::TAU / 12.;
-            let b = (i + 1) as f32 * std::f32::consts::TAU / 12.;
-            let p = |a: f32, r: f32| [center[0] + r * a.cos(), center[1] + r * a.sin(), center[2]];
-            k.face([p(a, 4.15), p(b, 4.15), p(b, 3.7), p(a, 3.7)], f.edge);
-        }
-        k.block([7.65, 8.35, 8.3, 15.7, 14.4, 14.85], f.edge);
-        k.block([4.3, 11.7, 11.65, 12.35, 14.4, 14.85], f.edge);
+        strongroom_door(k);
     } else {
         // A single broad transformer/rotor in the power exchange bay.
         k.block([1., 15., 2.1, 6.0, 1., 15.], f.body);
@@ -395,6 +445,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     };
     let sb = mesh.solid.positions.len();
     let tb = mesh.textured.positions.len();
+    if plan.style=="vault" && (!vault_source(plan) || (x,z)!=(16,4)) {return;}
     big_machine(&mut kit(mesh, g, &pp, f), &pp, plan.style == "vault");
     mesh.solid
         .cutaway_ranges
@@ -403,5 +454,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         mesh.textured
             .cutaway_ranges
             .push(tb..mesh.textured.positions.len());
+    }
+}
+
+#[cfg(test)]
+mod vault_tests {
+    use super::*;
+    #[test]
+    fn strongroom_uses_only_the_original_four_quarters() {
+        let p=plans().iter().find(|p|p.map=="MnDepotVault").unwrap();
+        assert!(vault_source(p));
+        assert_eq!((0..p.height).flat_map(|z|(0..p.width).filter_map(move|x|(p.role(x,z)==b'Z').then_some((x,z)))).count(),16);
+        assert_ne!(p.role(15,4),b'Z');
+        assert_ne!(p.role(20,4),b'Z');
     }
 }
