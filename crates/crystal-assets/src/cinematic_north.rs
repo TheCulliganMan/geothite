@@ -999,6 +999,28 @@ impl GameDataSet {
                 }
                 "MnIronDrillCore" => {
                     install_arrival = false;
+                    // The native battle win already says Reed steps away.
+                    // Make that consequential beat actually happen in the
+                    // local chamber; no forced movement of the player and no
+                    // persisted source rewrite affecting postgame Reed.
+                    const REED:&str="MN_NDRILL_REED";
+                    if m.objects.iter().any(|o|o.object_identifier.as_deref()==Some(REED)&&o.script==REED&&(o.x,o.y)==(10,10))
+                        && [(9,10),(11,10)].into_iter().all(|p|free.contains(&p))
+                    {
+                        let mut battle=m.scripts.get(REED).and_then(Value::as_array).context("native mine rival")?.clone();
+                        let at=battle.iter().position(|v|*v==c("sjump", &["MnNDrillReedAfter"]))
+                            .context("genuine mine rival victory")?;
+                        ensure!(battle[..at].contains(&c("setevent", &["EVENT_MN_REED_MINE_DEFEATED"])));
+                        battle.insert(at,c("scall", &["MnN2NorthReedYield"]));put(&mut m,REED,battle);
+                        put(&mut m,"MnN2NorthReedSideRight",vec![c("step", &["RIGHT"]),c("step_end", &[])]);
+                        put(&mut m,"MnN2NorthReedSideLeft",vec![c("step", &["LEFT"]),c("step_end", &[])]);
+                        put(&mut m,"MnN2NorthReedYield",vec![
+                            c("readvar", &["VAR_XCOORD"]),c("ifequal", &["11","MnN2NorthReedYieldLeft"]),
+                            c("applymovement", &[REED,"MnN2NorthReedSideRight"]),c("faceobject", &[REED,"PLAYER"]),end(),
+                        ]);
+                        put(&mut m,"MnN2NorthReedYieldLeft",vec![c("applymovement", &[REED,"MnN2NorthReedSideLeft"]),
+                            c("faceobject", &[REED,"PLAYER"]),end()]);
+                    }
                     for label in ["MnNDrillStop", "MN_NDRILL_FINN"] {
                         let mut rows = m
                             .scripts
@@ -1027,7 +1049,7 @@ impl GameDataSet {
                         "MnNDrillMeterQuestText",
                         &[
                             "FINN: Thanks! Take my meter. It recorded the drill's first pulse.",
-                            "Bring it to the Survey Depot in Grand Rapids. They can read it!",
+                            "Return to ROUTE 9 and follow the railway EAST to GRAND RAPIDS. Find the SURVEY DEPOT. They can read it!",
                         ],
                     );
                     text(
