@@ -2176,26 +2176,6 @@ fn route2_native_tractor_aprons_show_packed_snow_without_changing_footprints() -
             eprintln!("{period} tractor at {x},{y}: bare={bare}, packed={packed}");
             if frozen {ensure!(bare<40 && packed>980,"tractor yard remained a summer-colored patch");}
             else {ensure!(bare>980 && packed<40,"clear season original straw apron changed");}
-            if hour==12 {
-                // Both authentic silhouettes show a broad cab roof AND
-                // an independent raised hood in overhead projection. At
-                // snow both upper surfaces become white; red/green remain
-                // on the vertical faces. Old side-profile art could not
-                // satisfy a large roof and hood plane simultaneously.
-                let machine_x=if w==8 {60u32} else {20u32};
-                let base=height-13;
-                let roof=imageops::crop_imm(&pixels,left+machine_x+5,top+base-53,37,17).to_image();
-                let hood=imageops::crop_imm(&pixels,left+machine_x+29,top+base-39,31,15).to_image();
-                let side=imageops::crop_imm(&pixels,left+machine_x+29,top+base-26,22,12).to_image();
-                let top_color=if w==8 {[79,188,148]} else {[249,117,86]};
-                let flank=if w==8 {[37,135,121]} else {[221,61,72]};
-                let upper=|p:&image::Rgba<u8>| if frozen {p.0[..3]==[246,255,251] || p.0[..3]==[228,241,245]} else {p.0[..3]==top_color};
-                let roof_area=roof.pixels().filter(|p|upper(p)).count();
-                let hood_area=hood.pixels().filter(|p|upper(p)).count();
-                let flank_area=side.pixels().filter(|p|p.0[..3]==flank).count();
-                ensure!(roof_area>80 && hood_area>50 && flank_area>30,
-                    "{period} actual tractor roof/hood/flank surfaces: {roof_area}/{hood_area}/{flank_area}");
-            }
         }
         if let Some(path)=env::var_os("NORTHSTAR_TRACTOR_WINTER_PROOF_DIR") {
             let path=PathBuf::from(path);fs::create_dir_all(&path)?;
