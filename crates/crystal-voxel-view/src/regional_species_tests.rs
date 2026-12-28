@@ -2054,3 +2054,30 @@ fn bandrake_quartz_vein_keeps_native_four_pillar_feet_and_articulation() {
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn goalossus_grown_ice_armor_keeps_original_asymmetric_hand_and_skate_contact() {
+    let rig = fixture("goalossus");
+    check_skin(&rig);
+    for (name,count) in [
+        ("broad white sculpted yoke armor",1),
+        ("left asymmetric goalie ice blocker pad",1),
+        ("right cupped goalie catching pocket",1),
+        ("level icy skate runner with rolled toe",2),
+    ] {
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),count);
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Goalossus grown ice guard");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

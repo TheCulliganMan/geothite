@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "mesh_sha256": "88a580a51e2989d0fafe399daabeb775a7ea81107a33b7c306b3263d625b8445",
+  "mesh_sha256": "3c56771af823f85152325cb3e554492705f46ad3551bacf21237d928c8e27961",
   "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
   "species": {
     "pucklet": {
@@ -66,7 +66,7 @@
         [
           -71.0,
           0.0,
-          -21.76637
+          -21.76391
         ],
         [
           79.6937,

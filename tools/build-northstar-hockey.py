@@ -133,19 +133,60 @@ for stage,s in enumerate(specs):
    lightw=max(yoke,belt)
    return (x,y,z),pigment(.025+.92*border,.88*lightw*(1-border),.93-.87*lightw-.58*border)
   part(s,'contoured native ice chest guard','body',34,35,chest)
-  roundbox('broad white sculpted yoke armor','body',(0,61,4),(35 if goal else 22,8,21),white,23,28,.58)
+  if goal:
+   # The mature guardian's cut ice yoke is one continuous angular shield
+   # growing out of both sides of its torso. The rear view has the large
+   # triangular cyan plate with a pale top and dark sculpted lower folds
+   # in the actual approved close-back sprite, not a horizontal collar.
+   def yoke(t,a):
+    # Closed front and rear triangular cut-ice faces. A steep narrow
+    # perimeter bridges the two planes; neither face shrinks into a
+    # rounded collar at its lower point.
+    u=math.cos(a);v=math.sin(a);R=math.sin(PI*t)**.46
+    x=31*R*spow(u,.80)*(.86+.40*v)
+    y=51+23.5*R*spow(v,.82)
+    side=math.cos(PI*t);face=min(1,abs(side)*4.5)
+    z=4+math.copysign(23.5*face,side)
+    z+=math.copysign(1.8*face*(1-abs(u)*R)**3,side)
+    upper=clamp((y-56-.42*x)*.30) if side<0 else clamp((y-58+.17*x)*.22)
+    central=.80*clamp((1.7-abs(x))/1.7)*clamp((y-34)*.12)*clamp(-side*4)
+    outer=clamp((abs(x)-10)*.052)
+    shade=clamp(.96-.64*outer-.58*clamp((54-y)*.11)+.10*clamp(x*.07)) if side<0 else clamp(.96-.64*outer-.32*clamp((47-y)*.11)+.10*clamp(x*.07))
+    whiteweight=max(.96*upper,central)*(.7+.3*face)
+    return (x,y,z),pigment(whiteweight,.98*shade*(1-whiteweight),.98*(1-shade)*(1-whiteweight))
+   part(s,'broad white sculpted yoke armor','body',23,28,yoke)
+  else:
+   roundbox('broad white sculpted yoke armor','body',(0,61,4),(22,8,21),white,23,28,.58)
   ell(s,'dark collar under helmet','body',(0,70,6),(17,17,16),blue)
   # Native ice mask narrows at chin and sweeps back on Skatuff; broad
   # goalie's solid naturally grown mask with dark side vents.
   def helmet(t,a):
    R=math.sin(PI*t)**.48;u=math.cos(a);v=math.sin(a)
-   wid=29 if goal else 22;reach=8 if goal else 24
-   x=u*R*wid*(.67+.6*t);y=55+53*t-reach*t*v*R*.47;z=16+24*R*v-reach*t*t
+   wid=23.8 if goal else 22;reach=8 if goal else 24
+   if goal:
+    # Cross-section is a bevelled angular head rather than a round helmet.
+    fac=.68+.32/max(1.,abs(u)+abs(v))
+    y=55+53*t-reach*t*v*R*.47-5.2*R*abs(u)
+    x=u*R*wid*(.58+.42*math.sin(PI*t)**.8)*fac
+    z=16+24*R*v*fac-reach*t*t
+   else:
+    x=u*R*wid*(.67+.6*t);y=55+53*t-reach*t*v*R*.47;z=16+24*R*v-reach*t*t
    face=clamp((v*R+.09)*12);crown=1 if goal else clamp((t+.23*abs(u)-.58)*9)
    stripe=clamp((.14-abs(abs(u)-.48))*8)
    band=clamp((.07-abs(t-.52))*23) if goal else clamp((.18-abs(t-.64-.29*v))*9)
    dark=max(stripe,band*clamp(-v*2))
    p=clamp(crown*face)
+   if goal and v<0:
+    # The native rear of the mask is pale glacial crystal with long,
+    # slender indigo vents; these follow the real mask surface toward
+    # the crown rather than a black toy helmet with round projections.
+    back=clamp(-v*R*8)
+    vents=max(clamp((.13-abs(abs(u)-.31))*25),clamp((.115-abs(abs(u)-.67))*25))
+    vents*=clamp((t-.28)*13)*clamp((.96-t)*16)*back
+    brim=clamp((t-.69-.12*u)*8)*back
+    pale=clamp(.54*back+.41*brim)*(1-vents)
+    p=max(p,pale)*(1-vents)
+    dark=max(vents,.72*dark*(1-back))
    return (x,y,z),pigment(.025+.92*p,.92*(1-dark)*(1-p),.94*dark*(1-p))
   part(s,'sculpted tapered native living ice helmet','head',38,42,helmet)
   if goal:
@@ -153,21 +194,39 @@ for stage,s in enumerate(specs):
    # panel with deep dark vertical vent pigment, external narrow struts.
    def cage(t,a):
     R=math.sin(PI*t)**.42;u=spow(math.cos(a),.60);v=math.sin(a)
-    x=16*R*u;y=67+10*math.cos(PI*t);z=35+6*R*v
+    h=math.cos(PI*t);x=16*R*u*(.63+.37*(.5+.5*h));y=67+12*h;z=35+6*R*v
     stripes=clamp((.12-abs(math.sin(x/6*PI)))*8)*clamp((.8-abs(math.cos(PI*t)))*3)
     return (x,y,z),pigment(.94-.87*stripes,.04+.12*stripes,.015+.72*stripes)
    part(s,'grown ice mask jaw cage with recessed vents','head',27,30,cage)
    for i in (-2,-1,0,1,2):
-    roundbox('actual dark recessed goalie breath slit','head',(i*6,67,41.1),(1.5,5.6,1.2),blue,13,14,.55)
+    roundbox('actual dark recessed goalie breath slit','head',(i*4.7,65+abs(i)*1.65,40.65),(1.25,6.1-abs(i)*.8,.65),blue,13,14,.47)
    for sign in (-1,1):
-    tube(s,'ice mask cheek protective arch','head',[(sign*18,64,35),(sign*20,78,38),(sign*22,88,30)],[4.6,4,3.2],white,rows=21,sides=15)
+    tube(s,'ice mask cheek protective arch','head',[(sign*13,64,35),(sign*17,78,38),(sign*18,88,30)],[3.8,3.4,2.5],white,rows=21,sides=15)
     for y in (86,94):
-     ell(s,'deep mask side vent','head',(sign*24,y,22),(4,3,4),blue)
-    tube(s,'lower visor icy jaw edge','head',[(sign*1,77,42),(sign*9,77,42),(sign*20,75,37)],[2.5,2.8,2],ice,rows=15,sides=14)
-   roundbox('rear mask dark clasp','head',(0,82,-9),(9,9,4),blue,18,20)
-   roundbox('rear mask frosted clasp inset','head',(0,82,-12),(5,5,2),white,14,17)
+     ell(s,'deep mask side vent','head',(sign*(19 if y==86 else 15),y,20),(1.5,4.0,2.3),blue)
+    tube(s,'lower visor icy jaw edge','head',[(sign*1,77,42),(sign*9,77,42),(sign*16,75,37)],[2.5,2.8,2],ice,rows=15,sides=14)
+   def clasp(t,a):
+    R=math.sin(PI*t)**.6;u=spow(math.cos(a),.58);v=math.sin(a)
+    x=3.2*R*u*(.7+.3*t);y=73+18*t-2.2*R*abs(u)
+    z=-9+1.35*R*v
+    return (x,y,z),pigment(.04,.45*clamp(t*1.4),.92-.42*clamp(t*1.4))
+   part(s,'rear mask dark clasp','head',18,20,clasp)
+   def inset(t,a):
+    R=math.sin(PI*t)**.54;u=math.cos(a);v=math.sin(a)
+    return (1.6*R*u,77+10*t,-10.1+.65*R*v),pigment(.71,.26,.015)
+   part(s,'rear mask frosted clasp inset','head',14,17,inset)
    tube(s,'center mask slender upper bridge','head',[(0,74,44),(0,83,45),(0,92,44)],[2.0,1.8,1.6],white,rows=17,sides=12)
-   roundbox('goalie thick curved rear crest','crest',(0,100,-2),(7,8,20),blue,20,22,.60)
+   def crest(t,a):
+    R=math.sin(PI*t)**.45;u=math.cos(a);v=math.sin(a)
+    # Crest is a sharply faceted wedge blended into the mask, swept
+    # rearward and pale along the crown exactly like the source ice hood.
+    x=7*R*spow(u,.70)
+    y=92+16*t-2.4*R*abs(u)
+    z=-2+20*R*spow(v,.65)
+    cap=clamp((t-.47+.08*u)*5)
+    white=.30+.64*cap*clamp((v+.8)*1.5)
+    return (x,y,z),pigment(white,.90*(1-white)*(.7+.3*cap),.25*(1-white))
+   part(s,'goalie thick curved rear crest','crest',20,22,crest)
   else:
    # Skatuff's distinctive swept icy skate-shaped crest (not bulky cage).
    tube(s,'swept back skater blade crest','crest',[(0,94,13),(0,108,-4),(0,120,-39)],[12,10,1.0],ice,rows=25,sides=18)
@@ -199,6 +258,16 @@ for stage,s in enumerate(specs):
   def shoulder(t,a,sign=sign,x=x):
    R=math.sin(PI*t)**.51;u=math.cos(a);v=math.sin(a);h=math.cos(PI*t)
    snowcap=clamp((h-.35)*2.4);stripe=clamp((.09-abs(t-.51))*10)
+   if goal:
+    # Flat-edged oval crystal pads are dark indigo with one broad
+    # diagonal cyan highlight, not white snow spheres or cloth padding.
+    R=math.sin(PI*t)**.38
+    u=spow(u,.76);v=spow(v,.70)
+    facet=.82+.18/max(1.,abs(u)+abs(v))
+    u*=facet;v*=facet
+    light=.94*clamp((h+.34*sign*u-.17*v-.28)*3.0)
+    rim=.12*clamp((.11-abs(t-.25))*9)
+    return (sign*x+18*R*u,66+16*h,2+19*R*v),pigment(rim,.95*light*(1-rim),.96*(1-light)*(1-rim))
    return (sign*x+18*R*u,66+16*h,2+19*R*v),pigment(.025+.90*snowcap,.85-.77*snowcap-.7*stripe,.11+.65*stripe)
   part(s,'contoured living ice shoulder pad',arm,29,30,shoulder)
   tube(s,'forearm under shoulder ice shell',arm,[(sign*x,64,0),(sign*(x+5),54,4),(sign*(x+9),45,10)],[11,10,9],blue,rows=20,sides=18)
@@ -207,13 +276,13 @@ for stage,s in enumerate(specs):
     # Asymmetrical left goalie blocker: sculpted, bevel-corrected flat
     # face with raised real reinforcing ribs, not a generic round glove.
     def blocker(t,a):
-     R=math.sin(PI*t)**.40;u=spow(math.cos(a),.52);v=spow(math.sin(a),.45)
-     y=44+24*spow(math.cos(PI*t),.45);x=-55+16*R*u
+     R=math.sin(PI*t)**.30;u=spow(math.cos(a),.34);v=spow(math.sin(a),.31)
+     y=44+24*spow(math.cos(PI*t),.38);x=-55+16*R*u
      z=20+15*R*v;front=clamp((v-.1)*3);edge=clamp((abs(u)-.69)*4)
      return (x,y,z),pigment(.025+.80*edge*front,.92*front-.70*edge*front,.92*(1-front)+.04)
     part(s,'left asymmetric goalie ice blocker pad',tip,28,29,blocker)
     for k in (-1,0,1):
-     roundbox('raised relief blocker reinforcement rib',tip,(-55+k*8,44,34),(2.7,16,2.3),blue,16,15,.52)
+     roundbox('raised relief blocker reinforcement rib',tip,(-55+k*8,44,32.8),(1.4,15,1.1),blue,16,15,.37)
    else:
     # Right catching glove has genuinely cupped surface and open inner
     # pocket, dark depth surrounded by raised white/blue ice lip.
@@ -250,7 +319,11 @@ for stage,s in enumerate(specs):
     return (xx+14*R*u,24+17*h,10+13*R*v),pigment(.025+.27*stripe,.85*front-.35*stripe,.91-.79*front+.09*stripe)
    part(s,'broad goalie leg ice pad','foot_left' if sign<0 else 'foot_right',29,28,legpad)
    for yy in (17,26,35):
-    roundbox('raised goalie front pad bolster',foot,(xx,yy,19),(13,4.8,6),ice,17,20)
+    def bolster(t,a,yy=yy):
+     R=math.sin(PI*t)**.40;u=spow(math.cos(a),.62);v=math.sin(a)
+     h=math.cos(PI*t);x=xx+12.3*R*u;y=yy+4.1*h+1.4*R*sign*u
+     return (x,y,20.5+2.4*R*v),pigment(.05+.46*clamp(h-.2),.90-.35*clamp(h-.2),.04)
+    part(s,'raised goalie front pad bolster',foot,17,20,bolster)
   else:
    roundbox('skater narrow shin protection scree',foot,(sign*17,28,6),(9,13,7),ice,19,21,.60)
   roundbox('chamfered ice skate boot',foot,(xx,14,8),(12,9,19),blue,23,25,.49)

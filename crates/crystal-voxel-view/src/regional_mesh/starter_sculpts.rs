@@ -1339,6 +1339,28 @@ mod tests {
     }
 
     #[test]
+    fn goalossus_grown_ice_guard_has_two_angular_faces_and_dark_mask_vents() {
+        let parts: Vec<_> = HOCKEY_ICE.parts.iter().filter(|p| p.species == "goalossus").collect();
+        assert_eq!(parts.len(), 59);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(), 16450);
+        let yoke = parts.iter().find(|p|p.name=="broad white sculpted yoke armor").unwrap();
+        let mask = parts.iter().find(|p|p.name=="sculpted tapered native living ice helmet").unwrap();
+        let rear_ice = |p: &[f32;3]| p[2] < -13.;
+        assert!(yoke.positions.iter().any(|p|rear_ice(p)&&p[1]<36.),
+            "triangular rear ice plate extends to its point, not a collar");
+        assert!(yoke.positions.iter().zip(&yoke.pigments).filter(|(p,w)|rear_ice(p)&&w[0]>0.7).count()>50);
+        assert!(yoke.positions.iter().zip(&yoke.pigments).filter(|(p,w)|rear_ice(p)&&w[2]>0.7).count()>10);
+        assert!(mask.positions.iter().zip(&mask.pigments).filter(|(p,w)|p[2]<0.&&w[2]>0.65).count()>45);
+        assert!(mask.positions.iter().zip(&mask.pigments).filter(|(p,w)|p[2]<0.&&w[0]>0.55).count()>15);
+        let shoulders: Vec<_> = parts.iter().filter(|p|p.name=="contoured living ice shoulder pad").collect();
+        assert_eq!(shoulders.len(),2);
+        for pad in shoulders {
+            assert!(pad.pigments.iter().filter(|w|w[2]>0.7).count()>280);
+            assert!(pad.pigments.iter().filter(|w|w[1]>0.7).count()>120);
+        }
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
