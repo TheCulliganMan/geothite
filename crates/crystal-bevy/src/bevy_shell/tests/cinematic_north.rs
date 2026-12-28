@@ -498,17 +498,19 @@ fn northern_brainerd_expedition_and_elle_actual_seam_lanes() -> anyhow::Result<(
     // Both lanes from the south, and both northbound-return lanes, are
     // independently legitimate city arrivals. Seed the earned Lake badge
     // and earlier crisis only; neither new scene receipt is granted.
+    // Runtime coordinates are local to the 64x48 chunk: the southern
+    // R01 seam is y=47, whereas its stitched Guide atlas coordinate is 95.
     for (city, road, x, y, key, to_y, label, scene, actors) in [
         ("MnBrainerd", "MnR06C00R00", 42, 0, Up, 47,
             "MnN2NorthMnBrainerdExpeditionText", "EVENT_MN_N2_NORTH_EXPEDITION",
             ["MnN2NorthMnBrainerdRanger", "MnN2NorthMnBrainerdActorSivren"]),
-        ("MnBrainerd", "MnR07C00R01", 20, 95, Down, 0,
+        ("MnBrainerd", "MnR07C00R01", 20, 47, Down, 0,
             "MnN2NorthMnBrainerdExpeditionText", "EVENT_MN_N2_NORTH_EXPEDITION",
             ["MnN2NorthMnBrainerdRanger", "MnN2NorthMnBrainerdActorSivren"]),
         ("MnLeechLake", "MnR07C00R00", 20, 0, Up, 47,
             "MnN2NorthMnLeechLakeArrivalText", "EVENT_MN_N2_LEECH_HANDOFF",
             ["MnN2NorthMnLeechLakeElle", "MnN2NorthMnLeechLakeActorLoobit"]),
-        ("MnLeechLake", "MnR08C00R01", 26, 95, Down, 0,
+        ("MnLeechLake", "MnR08C00R01", 26, 47, Down, 0,
             "MnN2NorthMnLeechLakeArrivalText", "EVENT_MN_N2_LEECH_HANDOFF",
             ["MnN2NorthMnLeechLakeElle", "MnN2NorthMnLeechLakeActorLoobit"]),
     ] {
