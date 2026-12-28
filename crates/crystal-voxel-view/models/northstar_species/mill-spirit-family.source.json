@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "mill-spirit-family.blend",
-    "sha256": "a971ab996f38c0f56bc07c04c648890665c81dea5c423d61cf6bf44906cc4bd6"
+    "sha256": "01d7e4aaa8f02490672d9816b0d02e2768c471f7422d69767c21f8904273f0b6"
   },
   "evaluated_native_mesh": {
     "filename": "mill-spirit-family.json",
-    "sha256": "660410d4cd79222834ac201ca42c7bd7839427ec9a88be07182a041037732a0d"
+    "sha256": "0746d95e89308683d5ea648de0247cb6256d7acee20d1974dd90ec5bbbea9d29"
   },
   "builder": "tools/build-northstar-mill-spirits.py",
   "cpu_preview": "tools/render-northstar-mill-spirits.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Flourgeist revised from its approved wispy sprite: high curled wrist drifts, descending ribbon shroud, pointed lower tail; no change to Millimp or Oatlet.",
   "species": [
     {
       "name": "oatlet",
