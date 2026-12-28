@@ -11,7 +11,7 @@ const TUNED: &str = "EVENT_MN_RADIO_ICE_TUNED";
 const FEED: &str = "EVENT_MN_RADIO_ICE_FEED";
 
 pub(super) fn install(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
-    // Exact original headphones on the north face of the desk, not an
+    // Exact original headphones on the accessible north edge of the desk, not an
     // invented extra door, marker or clue hidden in a menu.
     let headphone = 45u16; // ice_broadcast/art::SYMBOLS ('h')
     ensure!(
@@ -22,19 +22,23 @@ pub(super) fn install(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
             && room.blocks.get(4 * 9 + 5) == Some(&headphone),
         "studio headset source changed"
     );
+    // The south apron (y10) has FLOOR permission but is isolated by the
+    // foreground chair and speaker. The actual relay gallery runs directly
+    // north of the desk at y7, with an open approach from the studio stair.
+    // Attach the read event to the physical headset's north edge.
     let mut faces = 0;
     for x in [10, 11] {
-        if floor(data, room, x, 10) && !room.events.bg_events.iter().any(|e| e.x == x && e.y == 9) {
+        if floor(data, room, x, 7) && !room.events.bg_events.iter().any(|e| e.x == x && e.y == 8) {
             room.events.bg_events.push(BackgroundEvent {
                 x,
-                y: 9,
+                y: 8,
                 event_type: "BGEVENT_READ".into(),
                 script: "MnRadioHeadset".into(),
             });
             faces += 1;
         }
     }
-    ensure!(faces > 0, "no reachable studio headset face");
+    ensure!(faces == 2, "both reachable studio headset faces required");
     for (name, lines) in [
         (
             "MnRadioOrderText",

@@ -849,7 +849,7 @@ pub(super) fn play_earned(
 #[ignore = "requires installed Northstar Basin pack"]
 fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
     let (root,r,_)=interior_life::load();
-    let mut c=interior_life::fixture(&root,&r,STUDIO,(9,6));
+    let mut c=interior_life::fixture(&root,&r,STUDIO,(4,10));
     for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
     let first="EVENT_MN_RADIO_ICE_FIRST";
     let second="EVENT_MN_RADIO_ICE_SECOND";
@@ -863,12 +863,19 @@ fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
     c.wait_frames(48)?;
     let headset=r.data().maps[STUDIO].events.bg_events.iter()
         .find(|e|e.script=="MnRadioHeadset").expect("authored headset");
-    assert_eq!(headset.y,9);
-    let at=(headset.x as i16,10);
+    assert_eq!(headset.y,8);
+    let at=(headset.x as i16,7);
     let listen=|c:&mut VisibleShellController,label:&str| {
-        walk(c,&r,at);talk(c,Up);page(c,label);finish(c);
+        walk(c,&r,at);talk(c,Down);page(c,label);finish(c);
     };
-    listen(&mut c,"MnRadioOrderText");
+    // The source stair lands at (3,10); the adjacent floor (4,10)
+    // is ordinary arrival space. Both north edges must have live paths
+    // from this room entrance, not just the FLOOR token behind the desk.
+    for x in [10, 11] {
+        assert!(path(&mut c,&r,(x,7)).is_some(), "headset north face {x}");
+        walk(&mut c,&r,(x,7));talk(&mut c,Down);
+        page(&mut c,"MnRadioOrderText");finish(&mut c);
+    }
     // Wrong first input is a real reset; no progression skipped.
     walk(&mut c,&r,(12,6));talk(&mut c,Up);page(&mut c,"MnRadioResetText");finish(&mut c);
     assert!(!event(&c,first)&&!event(&c,second)&&!event(&c,tuned));

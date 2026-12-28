@@ -276,7 +276,15 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(!c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorHallSpirit"));
     let repeat=read(&mut c,&r,(6,3),"MnManorKeysText");
     assert!(!repeat.contains("MnManorIonaEchoText"),"old receipt must not replay the apparition");
-    walk(&mut c,&r,(15,5));
+    // The shared room-walk oracle intentionally reserves all authored actors,
+    // including one that has departed. Reach the adjacent true floor normally,
+    // then make the actual controller step onto the now-vacant source square.
+    walk(&mut c, &r, (14, 5));
+    for _ in 0..8 {
+        if at(&mut c) == (15, 5) { break; }
+        super::super::winona::press(&mut c, GameButton::Right);
+    }
+    assert_eq!(at(&mut c), (15, 5), "native movement onto departed IONA floor");
     super::super::winona::continue_in_place(&mut c,&root,&r,"manor-departed-iona");
     assert_eq!(at(&mut c),(15,5),"Continue must preserve the vacated original IONA square");
     assert!(event(&c,"EVENT_MN_DULUTH_NELL_MITTEN"));
@@ -291,7 +299,12 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(!c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorGallerySpirit"));
     let repeat=read(&mut c,&r,(19,7),"MnManorWheelText");
     assert!(!repeat.contains("MnManorMarenEchoText"));
-    walk(&mut c,&r,(15,6));
+    walk(&mut c, &r, (16, 6));
+    for _ in 0..8 {
+        if at(&mut c) == (15, 6) { break; }
+        super::super::winona::press(&mut c, GameButton::Left);
+    }
+    assert_eq!(at(&mut c), (15, 6), "native movement onto departed MAREN floor");
     super::super::winona::continue_in_place(&mut c,&root,&r,"manor-departed-maren");
     assert_eq!(at(&mut c),(15,6),"Continue must preserve the vacated original MAREN square");
     assert!(event(&c,"EVENT_MN_DULUTH_NELL_KEY"));
