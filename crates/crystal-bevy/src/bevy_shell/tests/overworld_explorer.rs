@@ -4080,3 +4080,37 @@ fn superior_ice_cave_visible_plaque_leads_to_real_hidden_frost_cache() -> Result
     assert_eq!(qty(&cache), before + 1, "one native reward only");
     Ok(())
 }
+
+/// Exact 624 native Route7 post crowns and public pier in both lightings.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route7_native_exposed_posts_and_public_pier_take_real_snow() -> Result<()> {
+    use crystal_core::northstar::winter_scenery::{NorthTimber,north_timber_source};
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnR07C00R00";let map=&runtime.data().maps[name];let original=map.blocks.clone();
+    let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native pier/post layout")?;
+    let mut sources=Vec::new();let mut counts=[0;3];
+    for y in 0..h*4 {for x in 0..w*4 {
+        let block=original[y/4*w+x/4];let glyph=layout[usize::from(block)*16+y%4*4+x%4];
+        let Some(role)=north_timber_source(name,&map.attributes.tileset_name,x as i32,y as i32,block,glyph.into()) else{continue;};
+        let expected=if role==NorthTimber::Pier{"FLOOR"}else{"WALL"};
+        ensure!(ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2]==expected,"native timber collision preimage");
+        counts[match role {NorthTimber::PostCap=>0,NorthTimber::PostBody=>1,NorthTimber::Pier=>2}]+=1;
+        sources.push((x as u32*8,y as u32*8,role));
+    }}
+    ensure!(counts==[80,80,80],"native exact timber ownership: {counts:?}");
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {
+        let mut layer=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut layer)?;
+        let mut layer=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut layer)?;
+        let tint=|[r,g,b]:[u8;3]| {if hour==12{[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]}};
+        let mut changed=[0;3];let mut cold=[0;3];let mut cold_clear=[0;3];
+        for &(x,y,role) in &sources {let (j,ink)=match role{NorthTimber::PostCap=>(0,tint([236,249,252])),NorthTimber::PostBody=>(1,tint([192,170,146])),NorthTimber::Pier=>(2,tint([242,249,252]))};
+            for i in 0..64 {let a=clear.get_pixel(x+i%8,y+i/8);let b=frozen.get_pixel(x+i%8,y+i/8);changed[j]+=usize::from(a!=b);cold[j]+=usize::from(b.0[..3]==ink);cold_clear[j]+=usize::from(a.0[..3]==ink);}
+        }
+        ensure!(cold[0]>500 && cold[1]>200 && cold[2]>800 && changed.iter().all(|x|*x>700) && cold_clear==[0;3],"actual timber powder and grain hour={hour} changed={changed:?} snow={cold:?} clear={cold_clear:?}");
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native timber paint altered geometry");Ok(())
+}

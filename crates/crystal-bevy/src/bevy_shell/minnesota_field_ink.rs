@@ -871,6 +871,12 @@ impl Sheet<'_> {
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
         let painted=self.place_native(slot,glyph,block,position,animated,frame);
+        // The round exposed post can legitimately have a separate meadow
+        // underlay; preserve that underlay while replacing only its wood ink.
+        if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile|Fill::Meadow(..),..}))
+            && let Some(streets)=&self.snow_paving
+            && streets.draw_north_timber(position,block,glyph,frame)
+        {return painted.or(Some(Paint{slot,fill:Fill::Tile}));}
         // Exact final legacy meadow art only: the existing dedicated artists
         // resolve first, including any entrance or house plot. Do not replace
         // a different fill (e.g. animated water, cave or grass underlay).

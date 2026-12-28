@@ -652,6 +652,38 @@ impl<'a> Native<'a> {
         r18_board_snow(tile,glyph,self.light,[u+ox,v+oy])
     }
 
+    pub(super) fn draw_north_timber(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source,north_timber_recipe};
+        let Some(role)=north_timber_source(&self.field.map.map_name,&self.field.tileset.tileset_id,u,v,block,u16::from(glyph))else{return false};
+        let Some(recipe)=north_timber_recipe(role,block)else{return false};
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if self.field.block(x,y)!=Some(block)||self.field.cell(x,y)!=Some(if role==NorthTimber::Pier{"FLOOR"}else{"WALL"})
+            ||self.layout.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(recipe.as_slice()){return false}
+        // Snow on exposed crowns and horizontal plank highlights; the deep
+        // timber seams and outline remain exactly the original ink geometry.
+        // Background (ink0) on fence-post glyphs is untouched.
+        let ground=tile.palette[0];
+        match role {
+            NorthTimber::Pier=>{
+                tile.palette=self.light.illuminate([[242,249,252],[213,197,174],[151,142,130],[79,81,91]]);
+                for y in 0..8 {for x in 0..8 {let i=y*8+x;
+                    if tile.indices[i]==1 && ((u*11+v*7+x as i32*3+y as i32*5).rem_euclid(17)<12 || y<1){tile.indices[i]=0;}
+                }}
+            }
+            NorthTimber::PostCap=>{
+                tile.palette=self.light.illuminate([[232,244,248],[236,249,252],[165,137,112],[76,65,68]]);tile.palette[0]=ground;
+                // The genuine round cap has transparent central holes.
+                // Fill only the enclosed crown, leaving the outline legible.
+                for (y,left,right) in [(3,3,4),(4,2,5),(5,3,4)]{for x in left..=right{tile.indices[y*8+x]=1;}}
+                for y in 6..8 {for x in 0..8 {let i=y*8+x;if tile.indices[i]==1{tile.indices[i]=2;}}}
+            }
+            NorthTimber::PostBody=>{
+                tile.palette=self.light.illuminate([[232,244,248],[192,170,146],[144,111,90],[76,65,68]]);tile.palette[0]=ground;
+            }
+        }
+        true
+    }
+
     pub(super) fn draw(
         &self,
         [u, v]: [i32; 2],
