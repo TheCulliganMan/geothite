@@ -515,10 +515,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Farm,
                 "FOLLOW THE CONVOY",
                 [
-                    "TAKE ROUTE 3 NORTH.",
-                    "AN ICE GRUNT LAGS",
-                    "BEHIND THE SQUAD.",
-                    "FOLLOW TO MINNEAPOLIS.",
+                    "ROUTE 3 NORTH OF MANKATO.",
+                    "BATTLE THE ICE GRUNT",
+                    "AT THE SOUTH APPROACH.",
+                    "THEN GO TO MINNEAPOLIS.",
                 ],
             ));
         }
@@ -528,10 +528,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 City,
                 "THE SAME UNIFORMS",
                 [
-                    "FOLLOW ICE TO THE CITY.",
-                    "JO IS AT THE APPROACH.",
+                    "CLERK TAKEN TO DISPATCH.",
+                    "GO NORTH TO MINNEAPOLIS.",
+                    "JO MEETS YOU ON ENTRY.",
                     "SHE NEEDS YOUR HELP.",
-                    "MEET HER IN THE STREET.",
                 ],
             ));
         }
@@ -632,12 +632,12 @@ mod tests {
             "THE ICE CONVOY",
             "ROUTE 3",
         );
-        check(&["N2_CONVOY_LEFT"], 2, "FOLLOW THE CONVOY", "ICE GRUNT");
+        check(&["N2_CONVOY_LEFT"], 2, "FOLLOW THE CONVOY", "BATTLE THE ICE GRUNT");
         check(
             &["N2_CONVOY_LEFT", "N2_CONVOY_TAIL_DEFEATED"],
             2,
             "THE SAME UNIFORMS",
-            "JO",
+            "CLERK TAKEN TO DISPATCH. GO NORTH TO MINNEAPOLIS. JO MEETS YOU ON ENTRY.",
         );
         check(
             &["N2_CONVOY_LEFT", "N2_CONVOY_TAIL_DEFEATED", "N2_JO_MET"],
