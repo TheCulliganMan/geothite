@@ -100,12 +100,16 @@ fn cinematic_harbor_distress_cue_sends_gale_before_radio_and_intake() -> Result<
     assert!(connects("MnR11C00R02","west","MnElyShorePass"));
     assert!(connects("MnR11C00R02","north","MnR11C00R01")&&connects("MnR11C00R01","north","MnR11C00R00"));
     assert!(connects("MnR11C00R00","east","MnR11C01R00")&&connects("MnR11C01R00","east","MnGrandMarais"));
+    assert!(maps["MnBoundaryWaters"].events.warps.iter().any(|w|
+        (w.x,w.y)==(43,20) && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnBoundaryWatersSurveyShelter")));
+    assert!(maps["MnBoundaryWatersSurveyShelter"].events.warps.iter().any(|w|
+        (w.x,w.y)==(13,8) && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnBoundaryLanding")));
     let stages=[
         (vec![],"MnOverhaulHarborDirectionsText",&["GALE","ROUTE 11 north","SPLIT ROCK","Don't turn west onto ELY SHORE PASS","GRAND MARAIS","Find GALE there first"][..]),
         (vec![SIGNAL],"MN_HARBOR_RECEIVERDoneText",&["GALE","Find her first","ROUTE 11 north","GRAND MARAIS"][..]),
         (vec![SIGNAL,ALERT],"MnN2LateHarborAlarmActiveText",&["fake dam warning","MINA at UNION DEPOT","JOSIE","return to GALE"][..]),
         (vec![SIGNAL,ALERT,CLEAR],"MnN2LateHarborRadioClearText",&["WEST through the shore gate","ROUTE 12","north fork","CANOE LANDING","CEDAR TACKLE"][..]),
-        (vec![SIGNAL,ALERT,CLEAR,LINK],"MnHarborIntakeReturnText",&[][..]),
+        (vec![SIGNAL,ALERT,CLEAR,LINK],"MnHarborIntakeReturnText",&["CEDAR TACKLE","east shore","paddle rack","southeast","B1 FREIGHT LANDING"][..]),
         (vec![SIGNAL,ALERT,CLEAR,LINK,RESTORED],"MnHarborSurveyReturnText",&[][..]),
     ];
     for (prior,label,words) in stages {

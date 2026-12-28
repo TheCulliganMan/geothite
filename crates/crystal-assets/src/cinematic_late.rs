@@ -1104,6 +1104,11 @@ impl GameDataSet {
                 "The fake dam warning is still on air! Go to MINA at UNION DEPOT in ST. PAUL. JOSIE beside the GRAND MARAIS Pokemon Center can fly you there.",
                 "Stop that broadcast before the shore crews leave. Then return to GALE.",
             ]);
+            text(room,"MnHarborIntakeReturnText",&[
+                "ENGINEER: No boat can reach IVY and FINN. Their rescue route is still open.",
+                "Return to CEDAR TACKLE, on the east shore of the BOUNDARY WATERS camp lake. The paddle rack has been moved.",
+                "Take the open stairs by the paddles in the southeast of the shop. They lead to B1 FREIGHT LANDING, not straight to the intake. Follow the crew below.",
+            ]);
             text(room,"MnN2LateHarborRadioClearText",&[
                 "The false warning is off the air. Find GALE at GRAND MARAIS. Take its north road and go WEST through the shore gate to ROUTE 12, not up Kettle steps.",
                 "Take the north fork by the ranger hut to the CANOE LANDING. Follow it west to BOUNDARY WATERS. Find HALE at CEDAR TACKLE on the east side of the camp lake.",
@@ -1672,6 +1677,12 @@ impl GameDataSet {
                     "The assistant pulls the paddle rack aside. Stairs descend into B1 FREIGHT LANDING. Hurry!",
                 ],
             );
+            text(room,"MnArcLinkAfterText",&[
+                "CLERK: The rack is open. Take the stairs by the paddles in the southeast, down to B1 FREIGHT LANDING. The crew is below!",
+            ]);
+            text(room,"MnWayStopDriveText",&[
+                "CLERK: The boat still can't get in. Use the open stairs beside the paddle rack in the southeast, down to B1 FREIGHT LANDING.",
+            ]);
             let mut reveal = vec![
                 c("checkevent", &[LINK]),
                 c("iftrue", &["MnCedarSteps"]),

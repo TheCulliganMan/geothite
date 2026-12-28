@@ -469,9 +469,10 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
     walk(&mut open, &r, (13, 4));
     talk(&mut open, Up);
     page(&mut open, "MnArcLinkAfterText");
-    finish(&mut open);
+    super::winona::cinematic_read(&mut open,"MnArcLinkAfterText",&["paddles", "southeast", "B1 FREIGHT LANDING"]);
     assert!(event(&open, LINK) && !event(&open, LATCH));
     enter(&mut open, &r);
+    assert!(!event(&open, GUARD) && !event(&open, RESTORED));
 
     // These legacy players earned the passage before the broadcast existed.
     for proof in [RESTORED, "EVENT_MN_GYM_8_DEFEATED", "ENGINE_RISINGBADGE"] {
