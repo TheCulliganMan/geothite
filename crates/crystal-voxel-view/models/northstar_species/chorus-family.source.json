@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "chorus-family.blend",
-    "sha256": "75c70bcbfae59ff9491249a73ec70417702cb354bf2027f03a7e1475ae8fcaaa"
+    "sha256": "7fcd5b2488b8ecef7149a06803407c1fe298e329c3741c27b6ee338b66604bbb"
   },
   "evaluated_native_mesh": {
     "filename": "chorus-family.json",
-    "sha256": "23fedf30d773be7fee4b5a78fc6f2ee74be70d8a00713058d528d3dab5285630"
+    "sha256": "c80904057b997642aae795f8465859ae4f11a897f9790042c42189edcb63d7d8"
   },
   "builder": "tools/build-northstar-chorus.py",
   "cpu_preview": "tools/render-northstar-chorus.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks; juvenile Chorip swept jade cheek frills and prominent resonator aligned to native 2D, with unchanged neutral support/rig envelope. Adult Choirbog exact; runtime dynamic face assembled by native code.",
   "species": [
     {
       "name": "chorip",

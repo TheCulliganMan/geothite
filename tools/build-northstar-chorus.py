@@ -89,7 +89,7 @@ for adult,species in enumerate(('chorip','choirbog')):
         for t0,ang in [(.35,3.7),(.57,4.6),(.76,3.5),(.40,5.9),(.65,5.4),(.80,5.8)]:
             d=(a-ang+PI)%(2*PI)-PI
             spots=max(spots,math.exp(-((t-t0)/.095)**2-(d/.27)**2))
-        pale=smoothstep((spots-.30)*2.5)
+        pale=smoothstep((spots-.30)*2.5) if adult else 0.
         return (x,y,z),pigment(.04*pale,.92*pale,.94*(1-pale))
     mesh_part(species,'spotted rounded wetland torso','body',38,38,body,0)
     def skull(t,a):
@@ -107,21 +107,29 @@ for adult,species in enumerate(('chorip','choirbog')):
     for side in ((0,) if not adult else (-1,1)):
         def sac(t,a):
             u,f=math.cos(a),math.sin(a);r=wave(t)**.55
-            x=side*(17+10*r)+(32 if not adult else 22)*r*u
-            y=(5 if not adult else 10)+(54 if not adult else 47)*t+adult*side*1.8
+            x=side*(17+10*r)+(35 if not adult else 22)*r*u
+            y=(5 if not adult else 10)+(65 if not adult else 47)*t+adult*side*1.8
             z=29+3*math.sin(PI*t)+(29 if not adult else 22)*r*f
             ribs=(.5+.5*math.cos(7*a+2*t))**8
             snug=smoothstep((.14-t)*5)+smoothstep((t-.84)*6)
             glint=math.exp(-((a-.53)/.36)**2-((t-.66)/.16)**2)
             d=clamp(.18*snug+.14*ribs+.24*smoothstep((-f-.1)*3))
+            if not adult:
+                # A sharply readable jade resonator with blue-violet edge,
+                # concentrated powdered highlight, and no generic pearly blur.
+                edge=smoothstep((.23-f)*2.7)*.83
+                base=.40*smoothstep((.20-t)*7)
+                d=clamp(max(edge,base))
+                glint=math.exp(-((a-2.10)/.26)**2-((t-.75)/.12)**2)
+                return (x,y,z),pigment(.84*glint,.97*(1-d)*(1-glint*.83),d)
             return (x,y,z),pigment(.76*glint,.98*(1-d)*(1-glint*.72),d)
         mesh_part(species,'inflated paired choir resonator' if adult else 'single bell throat sac','head',38,36,sac,0)
     for side in (-1,1):
         def crest(t,a):
             u,f=math.cos(a),math.sin(a);r=wave(t)**.52
-            x=side*(19+3*t)+14*r*u
+            x=side*(19+3*t)+14*r*u*(1 if adult else 1-.20*smoothstep((t-.48)*4))
             y=63+30*t
-            z=17+3*t+14*r*f
+            z=17+3*t+14*r*f+(0 if adult else 5*r*max(0,f)*(1-.90*smoothstep((t-.49)*4)))
             # dark orbital rim; smooth, connected eye socket bump.
             return (x,y,z),pigment(.03,.25*smoothstep(f),.95*(1-.25*smoothstep(f)))
         mesh_part(species,'raised frog orbital crest','head',28,30,crest,0)
@@ -160,7 +168,25 @@ for adult,species in enumerate(('chorip','choirbog')):
             z=9+10*r*f
             rim=smoothstep((abs(t-.5)-.22)*7)
             return (x,y,z),pigment(.04,.89*rim,.92*(1-rim))
-        mesh_part(species,'integrated tympanic cheek disk','head',20,28,disk,0)
+        if adult:
+            mesh_part(species,'integrated tympanic cheek disk','head',20,28,disk,0)
+        else:
+            # Native 2D silhouette has raised lateral jade fins (visible from
+            # front and rear), not featureless round tympanic button discs.
+            # The root is buried in the cheek and folds rearward toward a
+            # broad swept tip; this is a thick closed surface, not a billboard.
+            def frill(t,a):
+                u,f=math.cos(a),math.sin(a);r=wave(t)**.50
+                # Organic scalloped paired fin with broad lower and upper lobe.
+                ridge=(1-.40*t)*(1+.20*math.sin(4*PI*t)*smoothstep((t-.12)*6))
+                x=side*(31+20*t+r*7*u*ridge)
+                y=54+31*t-r*7*u*ridge
+                z=11-5*t+4*r*f+1.8*r*math.cos(2*a)
+                base=.84*smoothstep((.26-t)*5)
+                rim=.56*smoothstep((abs(u)-.75)*5)
+                dark=clamp(max(base,rim))
+                return (x,y,z),pigment(.05*(1-dark),.95*(1-dark),dark)
+            mesh_part(species,'swept jade cheek frill','head',20,28,frill,0)
 
 scene['source']='Original Minnesota chorus frog evolution, approved four native pigments. Original large single bell chorus sac matures into paired choir resonators, with actual folded amphibian limbs; dynamic eyes and mouth remain Rust runtime geometry.'
 (out/'chorus-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
