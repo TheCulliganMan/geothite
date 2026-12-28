@@ -73,7 +73,9 @@ impl Site {
             })
             && self.ground.iter().enumerate().all(|(dy, blocks)| {
                 self.rows[dy].iter().all(|&b| uniform(b, "WALL"))
-                    && blocks.iter().all(|&b| uniform(b, if b == 0x35 { "WATER" } else { "FLOOR" }))
+                    && blocks
+                        .iter()
+                        .all(|&b| uniform(b, if b == 0x35 { "WATER" } else { "FLOOR" }))
             })
     }
 
@@ -97,5 +99,68 @@ pub(super) fn restore_ground(data: &mut GameDataSet) {
     if SPLIT_NORTH.matches(data) && SPLIT_SOUTH.matches(data) {
         SPLIT_NORTH.restore(data);
         SPLIT_SOUTH.restore(data);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anyhow::{Context, Result};
+
+    #[test]
+    #[ignore = "requires CRYSTAL_CINEMATIC_STORY_PACK with verified compact Split Rock coast"]
+    fn superior_cave_keeps_real_split_rock_ground_and_trainer_overlay() -> Result<()> {
+        let path =
+            std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").context("verified hosted pack")?;
+        let pack = crystal_assets::read_verified_compiled_game_pack(path)?;
+        let mut data = pack.into_parts().1;
+        // This is the actual runtime preimage and actual restoration, not
+        // manually changed fixture terrain. Both halves must match first.
+        assert!(SPLIT_NORTH.matches(&data) && SPLIT_SOUTH.matches(&data));
+        let original = data.maps[SPLIT_SOUTH.map].clone();
+        assert_eq!(&original.blocks[25..27], &[0x13, 0x0f]);
+        super::super::apply(&mut data);
+        let before = data.maps[SPLIT_SOUTH.map].clone();
+        let north_before = data.maps[SPLIT_NORTH.map].clone();
+        assert_eq!(&before.blocks[25..27], &[1, 1]);
+        // Inspect the split payload through the exact production assembler.
+        // Remove only the live cache for that inspection, then put the real
+        // runtime-restored map back before invoking the cave materializer.
+        let cached = data
+            .maps
+            .remove(SPLIT_SOUTH.map)
+            .context("restored shore")?;
+        let assembled = data.assemble_map_module_from_compiled_payloads(SPLIT_SOUTH.map)?;
+        assert_eq!(
+            &assembled.blocks[25..27],
+            &[0x13, 0x0f],
+            "reproduce stale split block payload after genuine runtime restore"
+        );
+        data.maps.insert(SPLIT_SOUTH.map.into(), cached);
+
+        data.materialize_superior_ice_cave()?;
+        let after = &data.maps[SPLIT_SOUTH.map];
+        assert_eq!(after.blocks, before.blocks);
+        assert_eq!(after.attributes, before.attributes);
+        assert_eq!(after.events.coord_events, before.events.coord_events);
+        assert_eq!(after.events.bg_events, before.events.bg_events);
+        assert_eq!(after.scenes, before.scenes);
+        assert_eq!(after.events.warps.len(), before.events.warps.len() + 2);
+        assert!(after.events.warps.starts_with(&before.events.warps));
+        assert_eq!(after.objects.len(), before.objects.len() + 1);
+        assert!(after.objects.starts_with(&before.objects));
+        // Read back independently once more: the serialized authoritative
+        // ground must now match the retained live map, not the old wall art.
+        let cached = data.maps.remove(SPLIT_SOUTH.map).context("revised shore")?;
+        let assembled = data.assemble_map_module_from_compiled_payloads(SPLIT_SOUTH.map)?;
+        assert_eq!(assembled.blocks, cached.blocks);
+        assert_eq!(assembled.attributes, cached.attributes);
+        assert_eq!(assembled.events, cached.events);
+        assert_eq!(assembled.objects, cached.objects);
+        data.maps.insert(SPLIT_SOUTH.map.into(), cached);
+        assert_eq!(data.maps[SPLIT_NORTH.map], north_before);
+        assert!(data.maps.contains_key("MnSuperiorIceCave1F"));
+        assert!(data.maps.contains_key("MnSuperiorIceCaveB1F"));
+        Ok(())
     }
 }
