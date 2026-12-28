@@ -48,6 +48,7 @@ mod regional_crop;
 mod regional_gravel;
 mod boundary_rock_faces;
 mod basin_cliff;
+mod route20_islands;
 mod bridge_approaches;
 mod r18_buoy;
 mod stair_landings;
@@ -402,6 +403,7 @@ pub(super) struct Sheet<'a> {
     regional_gravel: Option<regional_gravel::Art<'a>>,
     boundary_rock_faces: Option<boundary_rock_faces::Art<'a>>,
     basin_cliff: Option<basin_cliff::Art<'a>>,
+    route20_islands: Option<route20_islands::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
@@ -439,6 +441,7 @@ impl<'a> Sheet<'a> {
             regional_gravel: None,
             boundary_rock_faces: None,
             basin_cliff: None,
+            route20_islands: None,
             bridge_approaches: None,
             regional_flowers: None,
             st_paul: None,
@@ -484,6 +487,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.snow = ground == Ground::Snow;
+    classic.route20_islands=route20_islands::Art::new(source,layout,classic.snow);
     classic.urban_signs = urban_signs::Signs::new(source, tiles, layout, classic.snow);
     classic.urban_fences = urban_fences::Fences::new(source, tiles, layout, classic.snow);
     classic.urban_benches = urban_benches::Benches::new(source, tiles, layout, classic.snow);
@@ -837,6 +841,7 @@ impl Sheet<'_> {
     // thousands of additional 8px materials in the bounded season cache.
     fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
         frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
+        if !animated && self.route20_islands.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.basin_cliff.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if let Some(civic) = &self.north_civic
             && !animated && civic.draw(position,block,frame) {
