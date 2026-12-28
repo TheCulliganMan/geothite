@@ -665,7 +665,7 @@ mod tests {
     fn kettlurk_uv_advection_follows_actual_loft_and_white_foam_without_changing_geometry() {
         let mut m=Model::new([[255;3],[98,205,238],[57,57,164],[0;3]],Gaze::for_species("kettlurk"));
         append(&mut m,"kettlurk");
-        assert_eq!(m.mesh.positions.len(),15768);
+        assert_eq!(m.mesh.positions.len(),16360);
         assert_eq!(m.mesh.uvs.len(),m.mesh.positions.len());
         let mut first=0;
         for (i,part) in KETTLURK.parts.iter().enumerate() {
@@ -682,7 +682,7 @@ mod tests {
                 assert!(m.mesh.colors[first..first+n].iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n>=80);
                 assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
             }
-            if part.name=="surface foam eddy ribbon" {
+            if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
                 assert!(uv.iter().all(|t|t[1]>0.65), "actual crest remains continuous white foam");
             }
             if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"sharp angled brow blade") {
@@ -702,9 +702,9 @@ mod tests {
     #[test]
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
         let parts=&KETTLURK.parts;
-        assert_eq!(parts.len(),45);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),15768);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),31356);
+        assert_eq!(parts.len(),53);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16360);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),32508);
         for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
             let ink=|w:&[f32;3]|(1.-w[0]-w[1]-w[2]).max(0.);
@@ -744,6 +744,25 @@ mod tests {
         assert_eq!(parts.iter().filter(|p|p.name=="surface foam eddy ribbon"&&p.joint=="body").count(),4);
         for sheet in parts.iter().filter(|p|p.name=="surface foam eddy ribbon") {
             assert!(sheet.pigments.iter().all(|p|p[0]>0.76),"actual white crest surface");
+        }
+        // Both exposed faces of both actual shoulders and palms carry
+        // physically attached shallow whitewater seams, not water-wide pigment.
+        for (name, joint, parent) in [
+            ("arm whitewater seam","left","upper current arm"),
+            ("arm whitewater seam","right","upper current arm"),
+            ("palm whitewater seam","tip_left","webbed palm"),
+            ("palm whitewater seam","tip_right","webbed palm"),
+        ] {
+            let seams: Vec<_> = parts.iter().filter(|p|p.name==name&&p.joint==joint).collect();
+            let surface=parts.iter().find(|p|p.name==parent&&p.joint==joint).unwrap();
+            assert_eq!(seams.len(),2);
+            for seam in seams {
+                assert!(seam.pigments.iter().all(|p|p[0]>0.81));
+                let nearest=seam.positions.iter().flat_map(|a|surface.positions.iter()
+                    .map(move |b|Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))))
+                    .fold(f32::INFINITY,f32::min);
+                assert!(nearest < 0.5, "foam must physically follow its native sheet");
+            }
         }
         for pool in parts.iter().filter(|p|p.name=="braced water foot") {
             assert!(span(pool,0)>55. && span(pool,2)>30. && span(pool,1)<8.,
@@ -1342,7 +1361,7 @@ mod tests {
             ("trailpup", 19),
             ("pathfang", 21),
             ("waywolf", 23),
-            ("kettlurk", 45),
+            ("kettlurk", 53),
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),

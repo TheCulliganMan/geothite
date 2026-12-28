@@ -24,7 +24,11 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
     let (white_transfer, indigo_transfer) = match label {
         "narrow angular spectral eye socket" | "tiny pointed spectral gaze"
         | "sharp angled brow blade" | "swept horn" | "forked crown crest" => return weights,
-        "surface foam eddy ribbon" | "raised blade of spiral foam" | "foaming foot spur" => (0.04, 0.30),
+        "surface foam eddy ribbon" | "raised blade of spiral foam" | "foaming foot spur"
+        | "arm whitewater seam" | "palm whitewater seam" => (0.015, 0.30),
+        "upper current arm" => (0.51, 0.58),
+        "webbed palm" => (0.30, 0.53),
+        "curved web finger" => (0.23, 0.50),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
         "angular water mask" => (0.32, 0.48),
@@ -42,6 +46,7 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
     let n = pigments.len();
     let sides = match label {
         "surface foam eddy ribbon" => 10,
+        "arm whitewater seam" | "palm whitewater seam" => 8,
         "narrow angular spectral eye socket"
         | "tiny pointed spectral gaze"
         | "sharp angled brow blade"
@@ -83,6 +88,10 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
         ("surface foam eddy ribbon", 2) => (0.25, 0.82, 0.14),
         ("surface foam eddy ribbon", 4) => (0.17, 0.88, 0.53),
         ("surface foam eddy ribbon", 5) => (0.25, 0.82, 0.53),
+        ("arm whitewater seam", 19 | 20) => (0.13, 0.86, (18_f32 * 0.173).fract()),
+        ("palm whitewater seam", 22 | 23) => (0.15, 0.91, (21_f32 * 0.173).fract()),
+        ("arm whitewater seam", 34 | 35) => (0.13, 0.86, (33_f32 * 0.173).fract()),
+        ("palm whitewater seam", 37 | 38) => (0.15, 0.91, (36_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
     };
     pigments
@@ -102,7 +111,7 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
             // White foam stays matte. Indigo and cyan are deep water; the
             // cross-section angle breaks the advancing ripple into curls.
             let white = liquid_pigment(label, *w)[0].clamp(0., 1.);
-            let foam = if label == "surface foam eddy ribbon" {
+            let foam = if matches!(label, "surface foam eddy ribbon" | "arm whitewater seam" | "palm whitewater seam") {
                 // A true raised continuous ribbon should never be
                 // classified as trough just because its rim is cyan.
                 0.92 + 0.08 * white

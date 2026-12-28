@@ -32,7 +32,9 @@ def part(species,name,joint,rows,sides,sample):
   faces.append((0,ring(1,i),ring(1,i+1)))
   for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
   faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
- label=f'{species} / {name} / {joint}';me=bpy.data.meshes.new(label);me.from_pydata(verts,[],faces);me.update();bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(me);bm.free();attr=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ label=f'{species} / {name} / {joint}';me=bpy.data.meshes.new(label);me.from_pydata(verts,[],faces);me.update();bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));
+ if bm.calc_volume(signed=True)<0:bmesh.ops.reverse_faces(bm,faces=list(bm.faces))
+ bm.to_mesh(me);bm.free();attr=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
  for i,c in enumerate(weights):attr.data[i].color=c
  for poly in me.polygons:poly.use_smooth=True
  ob=bpy.data.objects.new(label,me);objects[species].objects.link(ob);ob['native_joint']=joint;ob['native_part']=name;ob['native_species']=species;me.materials.append(material(species));bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get();ev=ob.evaluated_get(graph);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph);m.calc_loop_triangles();attr=m.color_attributes['NativePigmentWeights']
@@ -109,11 +111,29 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     P=Vector(sample(u,theta)[0]);C=frames[round(u*rows)][0]
     normal=(P-C).normalized()
     across=(Vector(sample(u,theta+.02)[0])-Vector(sample(u,theta-.02)[0])).normalized()
-    q=stip(t)**.56;d=1.1+.7*wave(t)
-    pos=P+across*(math.cos(a)*q*d)+normal*(.05+.27*q*math.sin(a))
+    q=stip(t)**.46;d=2.1+1.45*wave(t)
+    pos=P+across*(math.cos(a)*q*d)+normal*(.08+.34*q*math.sin(a))
     white=.77+.22*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'surface foam eddy ribbon',joint,18,10,foamtrace)
+
+ # The raised white lip physically follows the actual local sheet, on
+ # both exposed faces. Same attachment as the parent water, not a new
+ # floating decorative limb. Each seam feathers into the cyan surface.
+ if label in ('upper current arm','webbed palm'):
+  for azimuth in (-1.36,1.43):
+   def arm_foam(t,a):
+    lo,hi=(.13,.86) if label=='upper current arm' else (.15,.91)
+    v=lo+(hi-lo)*t;theta=azimuth+.29*math.sin(6*t+phase)+.12*math.sin(13*t+phase)
+    P=Vector(sample(v,theta)[0]);C=frames[round(v*rows)][0]
+    normal=(P-C).normalized()
+    across=(Vector(sample(v,theta+.02)[0])-Vector(sample(v,theta-.02)[0])).normalized()
+    taper=stip(t)**.40;d=(2.25+1.55*wave(t)) if label=='upper current arm' else (2.9+1.65*wave(t))
+    pos=P+across*(math.cos(a)*d*taper)+normal*(.08+.42*taper*math.sin(a))
+    white=.82+.17*wave(t)
+    return tuple(pos),pigment(white,.98*(1-white),0)
+   part(name,'arm whitewater seam' if label=='upper current arm' else 'palm whitewater seam',joint,10,8,arm_foam)
+
 
 
 # Source front: strongly slanted upper breakwater arch and open, curled

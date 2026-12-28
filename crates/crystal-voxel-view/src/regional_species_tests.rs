@@ -1063,6 +1063,9 @@ fn kettlurk_battle_plants_both_wave_feet_without_losing_native_swirl() {
     assert!(super::gait("kettlurk")==Some(super::Gait::Hover));
     assert!(super::battle_support_gait("kettlurk",super::Gait::Hover)==super::Gait::Step);
     assert!(!species_rig::motion::battle_hovers("KETTLURK"));
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("arm whitewater seam")).count(), 4);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("palm whitewater seam")).count(), 4);
     let feet:Vec<_>=rig.anatomy.iter().filter(|p|p.name.contains("/braced water foot-")).collect();
     assert_eq!(feet.len(),2);
     let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
@@ -1070,6 +1073,7 @@ fn kettlurk_battle_plants_both_wave_feet_without_losing_native_swirl() {
     for clip in Clip::ALL {
         for frame in 0..=64 {
             rig.sample_into(clip,rig.clip(clip).duration*frame as f32/64.,Playback::Clamp,&mut pose).expect("guardian native clip");
+            if frame % 8 == 0 { check_attachments(&rig, &pose, frame); }
             let root=pose[0];
             species_rig::motion::battle_float(&rig,&mut pose);
             assert_eq!(pose[0],root,"no presentation-only flight clearance");
