@@ -1886,6 +1886,26 @@ mod tests {
         }
     }
     #[test]
+    fn settkit_integrated_gold_mantle_and_navy_blaze_match_the_young_badger() {
+        let parts=BADGERS.parts.iter().filter(|p|p.species=="settkit").collect::<Vec<_>>();
+        let torso=parts.iter().find(|p|p.name=="continuous low badger body and dorsal force bands").unwrap();
+        let crests=parts.iter().filter(|p|p.name=="curved raised shoulder force ridge").collect::<Vec<_>>();
+        assert_eq!(crests.len(),2);
+        assert!(torso.positions.iter().zip(&torso.pigments).filter(|(v,w)|v[1]>52.&&w[1]>0.65).count()>200);
+        for p in crests {
+            // Real mesh proximity to the curved actual body, rather
+            // than a detachable closed tube above the animal's back.
+            assert!(p.positions.iter().filter(|v|torso.positions.iter().any(|q|
+                Vec3::from_array(**v).distance_squared(Vec3::from_array(*q))<9.)).count()>200);
+        }
+        let skull=parts.iter().find(|p|p.name=="tapered white-blaze navy-mask badger skull").unwrap();
+        assert!(skull.positions.iter().zip(&skull.pigments).filter(|(v,w)|
+            v[2]>32.&&v[0].abs()>8.&&w[2]>0.5).count()>100);
+        assert!(skull.positions.iter().zip(&skull.pigments).filter(|(v,w)|
+            v[2]>32.&&v[0].abs()<5.&&w[0]>0.65).count()>150);
+    }
+
+    #[test]
     fn badger_family_preserves_earth_shear_claws_orbital_roots_and_force_ridges() {
         for (name, count, verts, ridges, guards) in [("settkit", 23, 11824, 2, 0), ("braclaw", 27, 14032, 4, 2), ("riftmaul", 31, 16240, 6, 4)] {
             let selected = BADGERS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();

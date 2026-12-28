@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "badger-family.blend",
-    "sha256": "93c474b372e4daf7095290f8d6a74d4d44ba7127615bae882bb5dde2f6ffceeb"
+    "sha256": "fbfdfaf34ff31ca786bf8949a751d05cabecb04587cfcf7e9799cdcfac173aa0"
   },
   "evaluated_native_mesh": {
     "filename": "badger-family.json",
-    "sha256": "ee160e74cb21b6b37c6e87a81203522efa9b55b1d1aab4aba42da73bcf39899b"
+    "sha256": "eb85dc966d2c0f93d294e786f22c77ad69931ed0dfcce64497ab4f6000ff7168"
   },
   "builder": "tools/build-northstar-badgers.py",
   "cpu_preview": "tools/render-northstar-badgers.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Riftmaul adult only: asymmetric natural wedge forelimbs, diagonal fused muscle ridges and actual surface-following dorsal fur planes per F159; earlier two geometry records unchanged.",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Riftmaul adult only: asymmetric natural wedge forelimbs, diagonal fused muscle ridges and actual surface-following dorsal fur planes per F159; earlier two geometry records unchanged. Settkit wears its original broad gold mantle with physically integrated shallow bilateral load ridges and extended navy eye masks; Braclaw/Riftmaul are unchanged.",
   "species": [
     {
       "name": "settkit",
