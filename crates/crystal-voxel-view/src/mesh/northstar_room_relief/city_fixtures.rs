@@ -10,6 +10,8 @@ pub(super) enum Kind {
     TestBench,
     Fabrication,
     AuxiliaryMonitor,
+    MobilityScan,
+    MobilityCalibration,
     PartsAmber,
     PartsGreen,
     InstrumentCabinet,
@@ -64,6 +66,10 @@ fn fixtures(map: &str) -> &'static [Fixture] {
     const MOBILITY: &[Fixture] = &[
         f(Cot, [2, 2, 6, 2], b'D', [8, 5]),
         f(Ecg, [10, 2, 4, 2], b'D', [8, 5]),
+        f(MobilityScan,[2,6,4,2],b'D',[8,5]),
+        f(MobilityCalibration,[12,6,4,2],b'D',[8,5]),
+        f(AuxiliaryMonitor,[2,10,2,2],b'M',[8,5]),
+        f(InstrumentCabinet,[14,10,2,2],b'D',[8,5]),
     ];
     const LOGGING: &[Fixture] = &[
         f(Logging, [2, 2, 4, 2], b'S', [6, 5]),
@@ -133,8 +139,8 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 172);
-        for name in ["MnMinneapolisPulseLab","MnMinneapolisDeviceWorks"] {
+        assert_eq!(count, 196);
+        for name in ["MnMinneapolisPulseLab","MnMinneapolisDeviceWorks","MnRochesterMobilityLab"] {
             let p=plans().iter().find(|p|p.map==name).unwrap();
             for z in 2..p.height-2 {for x in 2..p.width-2 {
                 let role=p.role(x,z);

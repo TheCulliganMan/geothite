@@ -16,7 +16,7 @@ const UV_START: f32 = 84050.;
 const UV_Y: f32 = 10000.;
 const UV_STRIDE: f32 = 1024.;
 
-fn medical_kind(name:&str)->Option<u8> { match name { "MnMinneapolisPulseLab"=>Some(24), "MnMinneapolisDeviceWorks"=>Some(25), _=>None } }
+fn medical_kind(name:&str)->Option<u8> { match name { "MnMinneapolisPulseLab"|"MnRochesterMobilityLab"=>Some(24), "MnMinneapolisDeviceWorks"=>Some(25), _=>None } }
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
     if let Some(kind)=medical_kind(name) { return plans().iter().find(|p|p.map==name)?.cell(x,z).filter(|&(b,r)| b==0 && r==b'.').map(|_|kind); }
     if name=="MnIceCargoBasement" {
@@ -386,7 +386,7 @@ mod medtech_tests {
     use super::*;
     #[test]
     fn clinical_steel_and_ceramic_floors_admit_only_exact_house_blocks() {
-        for (name,kind) in [("MnMinneapolisPulseLab",24),("MnMinneapolisDeviceWorks",25)] {
+        for (name,kind) in [("MnMinneapolisPulseLab",24),("MnMinneapolisDeviceWorks",25),("MnRochesterMobilityLab",24)] {
             let p=plans().iter().find(|p|p.map==name).unwrap();
             let mut count=0;
             for z in 0..p.height {for x in 0..p.width {
