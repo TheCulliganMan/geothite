@@ -315,6 +315,47 @@ mod tests {
         let baseline = data.wild_encounters.clone();
         let original_fishing = data.fishing.clone();
         data.materialize_local_habitat_variety()?;
+        // Route 1's repeated caddis larvae in the optional return-by-Surf
+        // pool now make space for a genuinely younger aquatic siphon grub.
+        // Test every native percentile, both seasons, and every period; the
+        // same source feeds the Guide. Retain the old exact night and
+        // morning captures, all grass/cave/rod habitats and unchanged odds.
+        {
+            use crystal_core::{state::GameState, systems::time::GameDate, world::encounters::{EncounterSurface, select_wild_encounter}};
+            let old=&baseline["MnR01C00R00"];
+            let now=&data.wild_encounters["MnR01C00R00"];
+            let before=old.water.as_ref().context("old local Surf table")?;
+            let after=now.water.as_ref().context("new local Surf table")?;
+            assert_eq!((&before.day[1].species,before.day[1].level),(&"TESSLARV".to_owned(),22));
+            assert_eq!((&after.day[1].species,after.day[1].level),(&"WRIGGLET".to_owned(),22));
+            assert_eq!(before.morning,after.morning);
+            assert_eq!(before.night[1],after.night[1]);
+            assert_eq!(before.day[0],after.day[0]);
+            assert_eq!(before.day[2],after.day[2]);
+            assert_eq!(old.water_rate,now.water_rate);
+            assert!(data.evolutions.0["WRIGGLET"].iter().any(|e|e.level==Some(30)),"return-by-Surf nursery precedes evolution");
+            for date in [GameDate::new(2026,7,1),GameDate::new(2026,1,3)] {
+                for (period,hour,tess,grub) in [(TimeOfDay::Morning,7,10,0),(TimeOfDay::Day,12,0,30),(TimeOfDay::Night,22,30,0)] {
+                    let mut state=GameState::reset_wram_for_new_game();
+                    state.time.update_server_datetime(date,hour,0,0);
+                    let guide=data.guide_encounter_snapshot(&state,now,EncounterSurface::Water,true).context("actual local water preview")?;
+                    assert_eq!(guide.water_rate,now.water_rate);
+                    assert_eq!(guide.water,now.water);
+                    let mut counts=(0,0);
+                    for roll in 1..=100 {
+                        let catch=select_wild_encounter(&guide,&data.encounter_slot_tables,EncounterSurface::Water,period,roll,0)?.context("actual native Surf slot")?;
+                        match catch.encounter.species.as_str() {
+                            "TESSLARV"=>counts.0+=1,
+                            "WRIGGLET"=>{counts.1+=1; assert_eq!(catch.level,22);},
+                            _=>{},
+                        }
+                    }
+                    assert_eq!(counts,(tess,grub),"preserve exact timed Surf odds");
+                }
+            }
+            assert!(data.saved_wild_encounter_exists("MnR01C00R00","TESSLARV",22));
+            assert!(data.saved_wild_encounter_exists("MnR01C00R00","TESSLARV",24));
+        }
         let mut habitats = BTreeSet::new();
         for row in &plan().slots {
             assert!(

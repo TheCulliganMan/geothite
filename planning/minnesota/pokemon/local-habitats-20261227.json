@@ -955,6 +955,16 @@
       "map": "MnR01C00R00",
       "method": "water",
       "zone": null,
+      "phase": "day",
+      "index": 1,
+      "before": "TESSLARV",
+      "level": 22,
+      "after": "WRIGGLET"
+    },
+    {
+      "map": "MnR01C00R00",
+      "method": "water",
+      "zone": null,
       "phase": "night",
       "index": 2,
       "before": "RONDIVE",
