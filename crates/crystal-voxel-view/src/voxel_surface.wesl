@@ -1864,6 +1864,29 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         water_caustic=vec3<f32>(0.42,0.54,0.45)*caustic;
         water_reflection=vec4<f32>(fresnel,glint,0.67,1.0);
         source_painted=true;
+    } else if abs(in.uv.x-58000.0)<800.0 && abs(in.uv.y+58000.0)<800.0 {
+        // Only the verified North Bell hull emits this maritime material.
+        // The house atlas's painted freshwater is not a wall, snow tile, or
+        // inland ice. Continue independently directed capillary wavelets over
+        // the entire open lake, without fetching a fictitious local mask.
+        let map = in.uv - vec2<f32>(58000.0,-58000.0);
+        let phase = mesh_view_bindings::globals.time * 0.55;
+        let pixel=max(length(uv_dx),length(uv_dy));
+        let swell=lake_wavelet(map,vec2<f32>(0.940,0.342),0.91,-phase,23.7,pixel);
+        let chop0=lake_wavelet(map,vec2<f32>(0.781,-0.625),3.65,-phase*2.0,47.1,pixel);
+        let chop1=lake_wavelet(map,vec2<f32>(0.242,0.970),6.20,phase*3.0,83.9,pixel);
+        let slope=(swell.yz*0.18+chop0.yz*0.40+chop1.yz*0.27)*0.16;
+        water_normal=normalize(vec3<f32>(-slope.x,1.0,-slope.y));
+        let facing=clamp(dot(water_normal,surface.V),0.0,1.0);
+        let fresnel=0.025+0.975*pow(1.0-facing,5.0);
+        let body=vec3<f32>(0.018,0.083,0.146)*(0.98+swell.x*0.075);
+        let crest=smoothstep(0.40,0.77,chop0.x*0.68+chop1.x*0.35);
+        let resolved=1.0-smoothstep(0.09,0.45,pixel);
+        let glint=crest*resolved*0.72;
+        surface.material.base_color=vec4<f32>(body+vec3<f32>(0.04,0.09,0.13)*glint,1.0);
+        wind_water=true;
+        water_reflection=vec4<f32>(fresnel,glint,0.82,1.0);
+        source_painted=true;
     } else if park_water {
         let map = in.uv - vec2<f32>(50000.0, -50000.0);
         let optics = pool_optics(map, 1.8, 1.8,

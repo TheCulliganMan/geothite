@@ -943,10 +943,14 @@ fn model(k: &mut Kit<'_>, kind: u8) {
 fn course(k: &mut Kit<'_>, role: u8, deck: bool) {
     match role {
         b'z' if deck => {
-            // Actual shell wraps down into water, not a high foreground wall.
-            k.block([0., 16., -7.8, -4.4, 0., 16.], DARK);
-            k.block([0.1, 15.9, -4.4, 0.5, 0.1, 15.9], RED);
-            k.block([0., 16., 0.5, 1.2, 0., 16.], RED_TRIM);
+            // The old complete-width painted red slab read as a floating
+            // dock. Retain the authentic blocked edge as a low steel flange;
+            // the source-guarded exterior shell contributes the real hull,
+            // narrow red bulwark and stanchions at its actual outer boundary.
+            // The inset backing also keeps a coherent fallback under a
+            // changed or partially clipped native source.
+            k.block([0.1, 15.9, -7.8, -0.05, 0.1, 15.9], DARK);
+            k.block([0., 16., 0.04, 0.12, 0., 16.], STEEL);
         }
         b'g' if deck => {
             k.block([0., 16., -0.3, 2.0, 6.8, 9.2], RED);
