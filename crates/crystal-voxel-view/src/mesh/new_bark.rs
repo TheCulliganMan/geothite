@@ -1641,7 +1641,8 @@ pub(super) fn claim_grove(
         family.label(),
     );
     let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
-    let screening = device_works_pine_screen(map, coordinates, source, placement.height,snowy)
+    let screening = super::lake_native_canopies::screen(map,coordinates,source,placement.width,placement.height,snowy)
+        .or_else(||device_works_pine_screen(map, coordinates, source, placement.height,snowy))
         .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(||shiner_native_crown(map,coordinates,source,placement.height,snowy))
         .or_else(||super::boundary_native_canopies::screen(map,coordinates,source,placement.height,snowy))

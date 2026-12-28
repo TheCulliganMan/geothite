@@ -7,6 +7,7 @@ mod family;
 pub mod frontier;
 pub mod harbor_props;
 pub mod tree_seasons;
+pub mod lake_groves;
 pub mod winter_scenery;
 pub mod ore_cave_source;
 pub mod weather;

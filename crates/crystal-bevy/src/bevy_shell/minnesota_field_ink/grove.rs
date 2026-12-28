@@ -92,10 +92,10 @@ pub(super) fn mixed_stand(
     stamp(tile, [9 - u, 6 - v], &SPRUCE, 15, seed, [1, 2, 2, 3]);
     for (i, (left, top)) in [(0, 0), (15, 0), (0, 15), (15, 15)].into_iter().enumerate() {
         let pick = landscape::variation(2 * col + i as i32 % 2, 2 * row + i as i32 / 2);
-        let birch = cluster(col, row) || seed.is_multiple_of(5);
-        let (tree, inks) = match (birch, pick % 5) {
-            (true, 0..=2) | (false, 0) => (&BIRCH, [0, 1, 2, 3]),
-            (_, 1 | 3) => (&WHITE_PINE, [1, 1, 2, 3]),
+        use crystal_core::northstar::lake_groves::{Crown,mixed_pick};
+        let (tree, inks) = match mixed_pick(col,row,i) {
+            Crown::Birch => (&BIRCH, [0, 1, 2, 3]),
+            Crown::WhitePine => (&WHITE_PINE, [1, 1, 2, 3]),
             _ => (&SPRUCE, [1, 2, 2, 3]),
         };
         let size = 15 + (pick % 3) as i32;

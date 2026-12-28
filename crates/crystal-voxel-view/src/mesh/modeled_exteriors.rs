@@ -1937,8 +1937,10 @@ pub(super) fn append_tree_with_groves(
             // Modern stock pine plots in the adjacent Rochester source use
             // this complete-tree path instead of the projected Johto donor.
             // Preserve the shared exact evergreen family in either path.
-            let native=super::mankato_native_canopies::screen(map,coordinates,
-                &cells[p.row*g.width+p.column].source,p.height,winter_tree)
+            let native=super::lake_native_canopies::screen(map,coordinates,
+                &cells[p.row*g.width+p.column].source,p.width,p.height,winter_tree)
+                .or_else(||super::mankato_native_canopies::screen(map,coordinates,
+                    &cells[p.row*g.width+p.column].source,p.height,winter_tree))
                 .or_else(||super::boundary_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree));
             let recipe = super::new_bark::GroveRecipe {
