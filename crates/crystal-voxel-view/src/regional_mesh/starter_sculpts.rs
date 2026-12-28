@@ -1743,6 +1743,26 @@ mod tests {
         }
     }
     #[test]
+    fn zizalith_low_arched_reed_haven_has_pale_sill_and_teal_cross_braces() {
+        let parts=RICE.parts.iter().filter(|p|p.species=="zizalith").collect::<Vec<_>>();
+        let opening=parts.iter().find(|p|p.name=="inward turned hollow reed haven entrance").unwrap();
+        assert_eq!(opening.joint,"head");
+        let span=|axis:usize| {
+            let (lo,hi)=opening.positions.iter().fold((f32::INFINITY,f32::NEG_INFINITY),
+                |(lo,hi),v|(lo.min(v[axis]),hi.max(v[axis])));
+            hi-lo
+        };
+        assert!(span(0)>1.5*span(1),"opening must be low and broad, not a round nozzle");
+        assert!(opening.positions.iter().zip(&opening.pigments).filter(|(p,w)|p[1]<28.&&w[0]>0.40).count()>10);
+        assert!(opening.positions.iter().zip(&opening.pigments).filter(|(p,w)|p[2]<31.&&w.iter().sum::<f32>()<0.45).count()>20);
+        let hull=parts.iter().find(|p|p.name=="ribbed living grain hull").unwrap();
+        assert!(hull.positions.iter().zip(&hull.pigments).filter(|(p,w)|p[2]>12.&&w[2]>0.75).count()>25);
+        for side in [-1.,1.] {
+            assert!(hull.positions.iter().zip(&hull.pigments).filter(|(p,w)|p[2]<0.&&side*p[0]>1.&&w[2]>0.75).count()>10);
+        }
+    }
+
+    #[test]
     fn flourgeist_has_high_looped_drifts_and_low_pointed_tail() {
         let parts=MILL_SPIRITS.parts.iter().filter(|p|p.species=="flourgeist").collect::<Vec<_>>();
         for (joint,side) in [("tip_left",-1.),("tip_right",1.)] {
