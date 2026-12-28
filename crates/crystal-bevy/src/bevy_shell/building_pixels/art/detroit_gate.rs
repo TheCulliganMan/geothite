@@ -103,7 +103,7 @@ impl Sprite {
 #[cfg(test)]
 #[test]
 fn snow_caps_do_not_fill_the_real_doorway_or_paint_the_train() {
-    use super::super::{CLEAR, Fixtures, Kind};
+    use super::{CLEAR, Fixtures, Kind};
     let make = |snow| {
         let mut s = Sprite {
             depth: 0,
