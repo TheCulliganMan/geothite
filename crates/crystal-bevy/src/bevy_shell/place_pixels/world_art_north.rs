@@ -3,8 +3,29 @@
 //! World coordinates are section-stable, so the border does not flicker when
 //! the camera enters a neighboring map or an atlas requests a partial render.
 mod stone;
-pub(super) fn stair_palette(map:&str,snow:bool,time:&str)->Option<[[u8;3];4]>{Some(stone::stair_palette(stone::material(map)?,snow,time))}
-pub(super) fn landing_pixel(map:&str,snow:bool,time:&str,top:bool,old:[u8;3],x:i32,y:i32)->Option<[u8;3]>{let (ox,oy)=section_offset(map);Some(stone::landing_pixel(stone::material(map)?,snow,time,top,old,ox+x,oy+y))}
+pub(super) fn stair_palette(map: &str, snow: bool, time: &str) -> Option<[[u8; 3]; 4]> {
+    Some(stone::stair_palette(stone::material(map)?, snow, time))
+}
+pub(super) fn landing_pixel(
+    map: &str,
+    snow: bool,
+    time: &str,
+    top: bool,
+    old: [u8; 3],
+    x: i32,
+    y: i32,
+) -> Option<[u8; 3]> {
+    let (ox, oy) = section_offset(map);
+    Some(stone::landing_pixel(
+        stone::material(map)?,
+        snow,
+        time,
+        top,
+        old,
+        ox + x,
+        oy + y,
+    ))
+}
 use super::{
     BattleTransitionTile, COLUMNS, ROWS, ResolvedRenderSource, cave_pixels,
     resolved_render_source_at, source_block_at, tileset_collision_tokens,
@@ -89,6 +110,7 @@ pub(super) fn paint(
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
     snow: bool,
+    frozen: bool,
 ) {
     let name = source.map.map_name.as_str();
     let bank = source.tileset.tileset_id.as_str();
@@ -130,6 +152,16 @@ pub(super) fn paint(
                     Some("FLOOR" | "WALL" | "UP_WALL" | "DOWN_WALL" | "LEFT_WALL" | "RIGHT_WALL")
                 )
             });
+            let spring = name == "MnR13C00R00"
+                && bank == "mn_outdoor_winter_stairs"
+                && block == 0x85
+                && role == Some("ICE")
+                && (92..96).contains(&x)
+                && (16..32).contains(&y)
+                && (4..8).all(|r| source_block_at(source, 92, r * 4) == 0x85)
+                && source_block_at(source, 92, 12) == 0x70
+                && source_block_at(source, 92, 32) == 0x83
+                && !(frozen && x / 2 == 47 && y / 2 == 11); // native fishing aperture
             let stubble = field && block == 0x83 && role == Some("FLOOR");
             let apron = material.and_then(|m| {
                 if role == Some("FLOOR") && rock.is_none() {
@@ -138,7 +170,7 @@ pub(super) fn paint(
                     None
                 }
             });
-            if rock.is_none() && apron.is_none() && !stubble {
+            if rock.is_none() && apron.is_none() && !stubble && !spring {
                 continue;
             }
             let slot = sy as usize * COLUMNS + sx as usize;
@@ -154,8 +186,10 @@ pub(super) fn paint(
             // stubble metatile and its floor role. Do not overwrite that exact
             // four-ink result with the old vertical grid; clear seasons and
             // unsupported/custom source recipes keep the original painter.
-            if stubble && snow
-                && super::super::minnesota_field_ink::red_river_winter_palette(time) == Some(tile.palette)
+            if stubble
+                && snow
+                && super::super::minnesota_field_ink::red_river_winter_palette(time)
+                    == Some(tile.palette)
             {
                 continue;
             }
@@ -171,6 +205,14 @@ pub(super) fn paint(
                     let (wx, wy) = (ox + x * 8 + dx as i32, oy + y * 8 + dy as i32);
                     let new = if pixel[3] == 0 {
                         old
+                    } else if spring {
+                        stone::spring_rim(
+                            frozen,
+                            old,
+                            time,
+                            x * 8 + dx as i32 - 736,
+                            y * 8 + dy as i32 - 128,
+                        )
                     } else if let Some((m, s)) = rock {
                         stone::pixel(m, s, snow, old, time, wx, wy)
                     } else if let Some((m, v)) = apron {

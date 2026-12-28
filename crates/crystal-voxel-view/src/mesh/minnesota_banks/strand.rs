@@ -218,6 +218,128 @@ fn natural(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> bool {
     }
 }
 
+// Authenticated Route 13 spring: four 0x85 blocks on the upper cliff,
+// with native edge rather than a rectangular liquid/forest junction.
+// A shallow wet-rock toe hugs the true seam; no footing or water ownership
+// is touched, and the existing frozen fishing opening remains unobstructed.
+fn route13_spring_rim(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+) {
+    for (i, t) in cells.iter().enumerate() {
+        if frame.scenery_map_at(t.column, t.row) != "MnR13C00R00"
+            || t.priority
+            || t.source.metatile_id != 0x85
+        {
+            continue;
+        }
+        let p = frame.scenery_grid_origin_at(t.column, t.row)
+            + IVec2::new(t.column as i32, t.row as i32);
+        if !(92..96).contains(&p.x)
+            || !(16..32).contains(&p.y)
+            || t.source.subtile_column != p.x.rem_euclid(4) as u8
+            || t.source.subtile_row != p.y.rem_euclid(4) as u8
+        {
+            continue;
+        }
+        let frozen = t.source.tileset_id.as_ref() == "mn_live_ice";
+        if !(frozen
+            || (t.source.tileset_id.as_ref() == "mn_live_water" && shapes[i] == CellShape::Water))
+        {
+            continue;
+        }
+        if mesh.authored_cells[i].is_some() {
+            continue;
+        }
+        let (x, z) = (i % g.width, i / g.width);
+        let (w, e, n, s) = g.bounds(x, z);
+        let level = mesh.footing_heights[i]
+            + if frozen {
+                0.
+            } else {
+                CellShape::Water.surface_height(g.tile_height)
+            };
+        let u = g.tile_width.min(g.tile_height);
+        // No polygon crosses a source cell or exceeds 0.14 of its width.
+        for (edge, active) in [p.x == 92, p.x == 95, p.y == 16, p.y == 31]
+            .into_iter()
+            .enumerate()
+        {
+            if !active {
+                continue;
+            }
+            let (dx, dz) = [(-1isize, 0isize), (1, 0), (0, -1), (0, 1)][edge];
+            let Some(nx) = x.checked_add_signed(dx) else {
+                continue;
+            };
+            let Some(nz) = z.checked_add_signed(dz) else {
+                continue;
+            };
+            if nx >= g.width || nz >= g.height {
+                continue;
+            }
+            let j = nz * g.width + nx;
+            let dry = cells[j];
+            if frame.scenery_map_at(dry.column, dry.row) != "MnR13C00R00"
+                || dry.source.tileset_id.as_ref() != "mn_outdoor_winter_stairs"
+                || !matches!(
+                    dry.source.metatile_id,
+                    0x70 | 0x8f | 0x90 | 0x9f | 0xa6 | 0xa1 | 0x83
+                )
+            {
+                continue;
+            }
+            let (a, b, inward) = match edge {
+                0 => (Vec3::new(w, 0., s), Vec3::new(w, 0., n), Vec3::X),
+                1 => (Vec3::new(e, 0., n), Vec3::new(e, 0., s), -Vec3::X),
+                2 => (Vec3::new(w, 0., n), Vec3::new(e, 0., n), Vec3::Z),
+                _ => (Vec3::new(e, 0., s), Vec3::new(w, 0., s), -Vec3::Z),
+            };
+            let rise = (mesh.footing_heights[j] - level).clamp(0.01 * u, 0.10 * u);
+            let points = |k: usize| {
+                let t = k as f32 / 4.;
+                let seed = meadow_noise(
+                    p.x as f32 * 2.3 + t + edge as f32 * 23.,
+                    p.y as f32 * 2.7 + t,
+                );
+                let d = (0.10 + 0.07 * seed) * u;
+                let rim = a.lerp(b, t) + Vec3::Y * (level + rise);
+                (rim, rim + inward * d - Vec3::Y * (rise - 0.006 * u))
+            };
+            for k in 0..4 {
+                let (outer0, inner0) = points(k);
+                let (outer1, inner1) = points(k + 1);
+                let ink = if frozen {
+                    [0.59, 0.72, 0.79, 1.]
+                } else {
+                    let tint =
+                        0.85 + 0.23 * meadow_noise(p.x as f32 + k as f32, p.y as f32 + edge as f32);
+                    [0.25 * tint, 0.23 * tint, 0.26 * tint, 1.]
+                };
+                let surface = [outer0, outer1, inner1, inner0];
+                let normal = (surface[1] - surface[0])
+                    .cross(surface[2] - surface[0])
+                    .normalize_or_zero();
+                let normal = if normal.y < 0. { -normal } else { normal };
+                let ordered = if (surface[1] - surface[0]).cross(surface[2] - surface[0]).y < 0. {
+                    [outer1, outer0, inner0, inner1]
+                } else {
+                    surface
+                };
+                super::super::append_solid_quad(
+                    &mut mesh.solid,
+                    ordered.map(|p| p.to_array()),
+                    normal.to_array(),
+                    ink,
+                );
+            }
+        }
+    }
+}
+
 pub(in crate::mesh) fn finish(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -225,6 +347,7 @@ pub(in crate::mesh) fn finish(
     shapes: &[CellShape],
     grid: &GridGeometry,
 ) {
+    route13_spring_rim(mesh, frame, cells, shapes, grid);
     let open = |i: usize| {
         shapes[i] == CellShape::Water
             && !cells[i].priority
@@ -240,6 +363,15 @@ pub(in crate::mesh) fn finish(
     for i in 0..cells.len() {
         if !open(i) {
             continue;
+        }
+        if frame.scenery_map_at(cells[i].column, cells[i].row) == "MnR13C00R00"
+            && cells[i].source.metatile_id == 0x85
+        {
+            let p = frame.scenery_grid_origin_at(cells[i].column, cells[i].row)
+                + IVec2::new(cells[i].column as i32, cells[i].row as i32);
+            if (92..96).contains(&p.x) && (16..32).contains(&p.y) {
+                continue;
+            }
         }
         let (x, z) = (i % grid.width, i / grid.width);
         for dir in Direction::ALL {

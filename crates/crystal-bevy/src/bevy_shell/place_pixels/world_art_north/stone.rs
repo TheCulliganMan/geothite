@@ -9,6 +9,7 @@ pub(super) enum Stone {
     Iron,
     Basalt,
     Granite,
+    Shield,
     Moraine,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +99,9 @@ pub(super) fn material(map: &str) -> Option<Stone> {
         Some(Stone::Iron)
     } else if map.starts_with("MnR11C") {
         Some(Stone::Basalt)
-    } else if map.starts_with("MnR12C") || map.starts_with("MnR13C") {
+    } else if map.starts_with("MnR13C") {
+        Some(Stone::Shield)
+    } else if map.starts_with("MnR12C") {
         Some(Stone::Granite)
     } else if map.starts_with("MnR19C") || map.starts_with("MnR20C") {
         Some(Stone::Moraine)
@@ -118,6 +121,18 @@ struct Finish {
     lichen: Color,
 }
 fn finish(stone: Stone, snow: bool) -> Finish {
+    if snow && stone == Stone::Shield {
+        return Finish {
+            base: [211, 225, 231],
+            pale: [245, 249, 247],
+            seam: [113, 142, 158],
+            layer: [177, 199, 211],
+            ore: [165, 151, 157],
+            shade: [58, 72, 88],
+            rim: [216, 233, 239],
+            lichen: [166, 187, 192],
+        };
+    }
     if snow {
         // Snow settles on upper rock, not the near-vertical faces. Blue exposed
         // seams and a small warm mineral note prevent a monochrome white shelf.
@@ -129,7 +144,7 @@ fn finish(stone: Stone, snow: bool) -> Finish {
             ore: match stone {
                 Stone::Iron => [166, 138, 132],
                 Stone::Basalt => [110, 148, 165],
-                Stone::Granite => [161, 149, 161],
+                Stone::Granite | Stone::Shield => [161, 149, 161],
                 Stone::Moraine => [171, 161, 146],
             },
             shade: [59, 77, 94],
@@ -167,6 +182,16 @@ fn finish(stone: Stone, snow: bool) -> Finish {
             shade: [77, 66, 79],
             rim: [230, 213, 188],
             lichen: [135, 150, 96],
+        },
+        Stone::Shield => Finish {
+            base: [177, 164, 154],
+            pale: [218, 205, 180],
+            seam: [104, 94, 103],
+            layer: [144, 133, 133],
+            ore: [177, 129, 121],
+            shade: [62, 53, 67],
+            rim: [223, 208, 184],
+            lichen: [113, 141, 91],
         },
         Stone::Moraine => Finish {
             base: [193, 167, 124],
@@ -223,23 +248,113 @@ const LICHEN: [&str; 7] = [
     "............",
 ];
 
+// A continuous Canadian Shield outcrop. Two crossing cleavage sets divide the
+// rock into uneven oblique plates. Small pockets of bare stone and oxidized
+// mica interrupt the drift, rather than printing a repeating slab grid.
+fn shield(snow: bool, x: i32, y: i32) -> Color {
+    let f = finish(Stone::Shield, snow);
+    let bend = [0, 1, 3, 5, 5, 3, 2, 0][x.div_euclid(13).rem_euclid(8) as usize];
+    let u = y + x.div_euclid(5) + bend;
+    let bed = u.div_euclid(39);
+    let v = u.rem_euclid(39);
+    let fault = x - y.div_euclid(3) + bed.rem_euclid(5) * 17;
+    let span = 37 + bed.rem_euclid(4) * 11;
+    let joint = fault.rem_euclid(span);
+    let facet = (fault.div_euclid(span) + bed * 3).rem_euclid(7);
+    let mut c = match facet {
+        0 => mix(f.base, f.layer, 8),
+        1 | 4 => mix(f.base, f.pale, 5),
+        3 => mix(f.base, f.seam, 4),
+        6 if !snow => mix(f.base, f.ore, 6),
+        _ => f.base,
+    };
+    if v == 0 || (joint == 0 && (4..35).contains(&v)) {
+        c = mix(c, f.seam, 13);
+    } else if v == 1 || (joint == 1 && (5..34).contains(&v)) {
+        c = mix(c, f.pale, 12);
+    } else if v == 2 || (joint == 2 && (5..34).contains(&v)) {
+        c = mix(c, f.layer, 9);
+    } else if (22..=25).contains(&v) && (facet == 0 || facet == 3) {
+        c = mix(c, f.layer, 11);
+    }
+    let px = fault.rem_euclid(83);
+    if (10..26).contains(&px) && (10..18).contains(&v) && (facet + bed).rem_euclid(3) == 0 {
+        c = match FLAKE[(v - 10) as usize].as_bytes()[(px - 10) as usize] {
+            b'h' => mix(c, f.pale, 12),
+            b'+' => mix(c, f.pale, 8),
+            b'~' => mix(c, f.ore, 7),
+            b'=' => mix(c, f.layer, 9),
+            b's' => mix(c, f.seam, 11),
+            _ => c,
+        };
+    }
+    if (28..35).contains(&v)
+        && (50..62).contains(&px)
+        && (facet + bed).rem_euclid(3) == 1
+        && LICHEN[(v - 28) as usize].as_bytes()[(px - 50) as usize] == b'l'
+    {
+        c = mix(c, if snow { f.ore } else { f.lichen }, 10);
+    }
+    let grain = (x.wrapping_mul(37) ^ y.wrapping_mul(101)).rem_euclid(43);
+    if grain < 2 {
+        mix(c, f.pale, 8)
+    } else if grain > 40 {
+        mix(c, f.seam, 7)
+    } else {
+        c
+    }
+}
+
+// Rim sits INSIDE the authentic 32 x 128 px spring; the untouched central
+// channel retains actual water animation or frozen water art. No new terrain,
+// object, tile or collision is created. Jagged rim depth is 2-4 pixels.
+pub(super) fn spring_rim(frozen: bool, rgb: Color, time: &str, x: i32, y: i32) -> Color {
+    if !(0..32).contains(&x) || !(0..128).contains(&y) {
+        return rgb;
+    }
+    let d = x.min(31 - x).min(y.min(127 - y));
+    let along = if x.min(31 - x) < y.min(127 - y) { y } else { x };
+    let width = [2, 3, 3, 4, 3, 2, 2][along.div_euclid(5).rem_euclid(7) as usize];
+    if d >= width {
+        return rgb;
+    }
+    let f = finish(Stone::Shield, frozen);
+    let c = if d == 0 {
+        mix(f.seam, f.shade, 5)
+    } else if d == 1 {
+        if frozen { f.rim } else { f.layer }
+    } else if frozen {
+        mix(f.base, f.pale, 8)
+    } else {
+        mix(f.seam, [65, 125, 143], 9)
+    };
+    if d == width - 1 {
+        mix(rgb, light(c, time), 12)
+    } else {
+        light(c, time)
+    }
+}
+
 /// Stepped, lithographic rock plates. Broad strata sag across the ridge then
 /// break along short seams; different material changes the period and mineral
 /// tone, not the silhouette. Ground facets have low contrast; actual wall and
 /// ledge collision always remains visually dominant.
 fn top(stone: Stone, snow: bool, x: i32, y: i32) -> Color {
+    if stone == Stone::Shield {
+        return shield(snow, x, y);
+    }
     let f = finish(stone, snow);
     let period = match stone {
         Stone::Iron => 53,
         Stone::Basalt => 66,
-        Stone::Granite => 71,
+        Stone::Granite | Stone::Shield => 71,
         Stone::Moraine => 61,
     };
     let bend = [0, 0, 1, 2, 3, 4, 5, 5, 4, 3, 2, 1][(x.div_euclid(11).rem_euclid(12)) as usize];
     let tilt = match stone {
         Stone::Iron => x.div_euclid(7),
         Stone::Basalt => x.div_euclid(11),
-        Stone::Granite => -x.div_euclid(17),
+        Stone::Granite | Stone::Shield => -x.div_euclid(17),
         Stone::Moraine => x.div_euclid(19),
     };
     let z = y + tilt + bend;
@@ -373,6 +488,9 @@ pub(super) fn pixel(
         return rgb;
     }
     if shape == Shape::Scree {
+        if stone == Stone::Shield {
+            return light(shield(snow, x, y), time);
+        }
         let f = finish(stone, snow);
         let plate = top(stone, snow, x, y);
         let seed = (x.wrapping_mul(29) ^ y.wrapping_mul(71)).rem_euclid(31);
@@ -522,5 +640,75 @@ pub(super) fn chips(
 
 /// Shared bedrock swatch and stratum, applied only to authenticated stair
 /// cuts by the native terrain painter; preserve the drawing of all treads.
-pub(super) fn stair_palette(stone:Stone,snow:bool,time:&str)->[Color;4]{let f=finish(stone,snow);[f.rim,f.base,f.seam,f.shade].map(|c|light(c,time))}
-pub(super) fn landing_pixel(stone:Stone,snow:bool,time:&str,cap:bool,old:Color,x:i32,y:i32)->Color{if cap{light(top(stone,snow,x,y),time)}else{face(stone,snow,old,time)}}
+pub(super) fn stair_palette(stone: Stone, snow: bool, time: &str) -> [Color; 4] {
+    let f = finish(stone, snow);
+    [f.rim, f.base, f.seam, f.shade].map(|c| light(c, time))
+}
+pub(super) fn landing_pixel(
+    stone: Stone,
+    snow: bool,
+    time: &str,
+    cap: bool,
+    old: Color,
+    x: i32,
+    y: i32,
+) -> Color {
+    if cap {
+        light(top(stone, snow, x, y), time)
+    } else {
+        face(stone, snow, old, time)
+    }
+}
+
+#[cfg(test)]
+mod shield_tests {
+    use super::*;
+    #[test]
+    fn route13_cleavage_is_varied_and_continuous_in_snow() {
+        assert_eq!(material("MnR13C00R00"), Some(Stone::Shield));
+        assert_eq!(material("MnR13C00R01"), Some(Stone::Shield));
+        assert_eq!(material("MnR12C00R00"), Some(Stone::Granite));
+        for snow in [false, true] {
+            let ink: std::collections::HashSet<_> = (0..128)
+                .flat_map(|x| (0..128).map(move |y| shield(snow, x, y)))
+                .collect();
+            assert!(ink.len() > 20);
+            for x in 0..128 {
+                assert_eq!(
+                    pixel(
+                        Stone::Shield,
+                        Shape::Flat,
+                        snow,
+                        [180, 147, 115],
+                        "day",
+                        x,
+                        768
+                    ),
+                    shield(snow, x, 768)
+                );
+            }
+        }
+        for old in [[24, 80, 154], [24, 80, 20]] {
+            assert_eq!(
+                pixel(Stone::Shield, Shape::Flat, false, old, "day", 25, 10),
+                old
+            );
+        }
+    }
+    #[test]
+    fn spring_rim_is_perimeter_only_and_seasonal() {
+        let old = [47, 136, 192];
+        for frozen in [false, true] {
+            for y in 4..124 {
+                for x in 4..28 {
+                    assert_eq!(spring_rim(frozen, old, "day", x, y), old);
+                }
+            }
+        }
+        assert_ne!(
+            spring_rim(true, old, "day", 1, 15),
+            spring_rim(false, old, "day", 1, 15)
+        );
+        assert_eq!(spring_rim(true, old, "day", -1, 15), old);
+    }
+}

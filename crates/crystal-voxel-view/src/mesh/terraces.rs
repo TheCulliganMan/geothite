@@ -923,6 +923,14 @@ fn append_drop_faces_with_lips_on_map(
                 cells[i].source.tileset_id.as_ref() == "kanto" && field.jump_cell(i, cells)
             }) {
                 town_ledge_lip::append_kanto(out, p, normal.to_array(), g, field.origin);
+            } else if map.starts_with("MnR13C") && cell_at(g,middle.x,middle.y).is_some_and(|i| {
+                let s=&cells[i].source;
+                matches!(s.tileset_id.as_ref(),"mn_outdoor_winter_stairs"|"mn_winter_north_shore")
+                    && matches!(s.metatile_id,0x68..=0x72|0xa1|0xa3|0xa4|0xab|0xac|0xad)
+            }) {
+                // Dimensional broken schist, exactly the existing drop plane.
+                // Silhouette, endpoints and support stay attached to the terrace.
+                super::new_bark::ledge_finish::append_shore(out,p,normal.to_array(),g,field.origin,[[0.47,0.38,0.39],[0.20,0.19,0.23]]);
             } else if closed_lips {
                 town_ledge_lip::append(out, p, normal.to_array(), g, field.origin);
             } else if !super::new_bark::ledge_finish::append(
