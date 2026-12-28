@@ -266,9 +266,13 @@ fn season_tree(tree: &'static Tree, snow: bool) -> &'static Tree {
     if !snow { return tree; }
     if tree == &OAK { &BARE_OAK } else if tree == &MAPLE { &BARE_MAPLE } else if tree == &BIRCH { &BARE_BIRCH } else { tree }
 }
-fn grove_species(farm: bool, seed: usize) -> &'static Tree {
-    if farm { if seed & 2 == 0 { &OAK } else { &MAPLE } }
-    else { match seed % 9 { 0 => &BIRCH, 1..=4 => &SPRUCE, _ => &FIR } }
+fn grove_species(farm: bool, x: i32, y: i32) -> &'static Tree {
+    if farm {
+        use crystal_core::northstar::tree_seasons::{orchard, OrchardTree};
+        match orchard(x,y) { OrchardTree::Oak => &OAK, OrchardTree::Maple => &MAPLE }
+    } else {
+        match landscape::variation(x,y) % 9 { 0 => &BIRCH, 1..=4 => &SPRUCE, _ => &FIR }
+    }
 }
 // The ink set is shared across the entire grove. Gold belongs to an
 // individual crown, even when part of it overlaps the next source block.
@@ -399,7 +403,7 @@ pub(super) fn draw(
             let dx = if east { shift } else { size - 16 };
             let dy = if south { rise } else { size - 16 };
             let origin = [(col - gx) * 16 - left - dx, (row - gy) * 16 - top - dy];
-            let tree = season_tree(grove_species(farm, seed), snowy);
+            let tree = season_tree(grove_species(farm, col, row), snowy);
             let inks = if snowy || !farm {
                 [u8::from(cluster(col, row)), 1, 2, 3]
             } else {
@@ -563,15 +567,16 @@ mod tests {
 
     #[test]
     fn orchard_and_boreal_taxonomy_survive_snow() {
-        for seed in 0..256 {
-            let farm = grove_species(true, seed);
+        for y in 0..44 { for x in 0..60 {
+            let farm = grove_species(true, x, y);
+            assert_eq!(farm, if landscape::variation(x,y)&2==0 {&OAK} else {&MAPLE});
             assert_eq!(season_tree(farm, false), farm);
             let winter = season_tree(farm, true);
             assert!(winter == &BARE_OAK || winter == &BARE_MAPLE);
-            let forest = grove_species(false, seed);
+            let forest = grove_species(false, x, y);
             if forest == &BIRCH { assert_eq!(season_tree(forest, true), &BARE_BIRCH); }
             else { assert_eq!(season_tree(forest, true), forest); }
-        }
+        }}
     }
     #[test]
     fn accent_colours_form_groups_in_both_directions() {
