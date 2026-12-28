@@ -1629,10 +1629,10 @@ fn granite(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else {
         [
-            "BRING FLASH FROM ROUTE 1",
-            "TO ROUTE 17'S GRANITE",
-            "DEN. GO EAST THEN NORTH",
-            "TO THE RESEARCHER.",
+            "ROUTE 1 CAVE: GET FLASH.",
+            "ROUTE 17 WEST: GRANITE.",
+            "USE FLASH. EAST THEN N.",
+            "ASK RESEARCHER, SAY YES.",
         ]
     };
     Trip {

@@ -2423,6 +2423,27 @@ mod tests {
     }
 
     #[test]
+    fn granite_den_note_names_active_flash_and_researcher_consent() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index = (0..super::current::trip_count(&pack)).find(|&i| Trip::at(i,&flags,&pack).title=="GRANITE DEN").expect("actual Granite Den trip");
+        let start = Trip::at(index,&flags,&pack);
+        assert_eq!(start.clues[0], "ROUTE 1 CAVE: GET FLASH.");
+        assert_eq!(start.clues[1], "ROUTE 17 WEST: GRANITE.");
+        assert!(start.clues.join(" ").contains("USE FLASH. EAST THEN N. ASK RESEARCHER, SAY YES."));
+        flags.insert("EVENT_MN_GRANITE_STUDY".into());
+        let retry = Trip::at(index,&flags,&pack);
+        assert!(retry.clues.join(" ").contains("QUICK CLAW"));
+        assert!(!retry.clues.join(" ").contains("USE FLASH"));
+        flags.insert("EVENT_MN_GRANITE_CLAW".into());
+        let done = Trip::at(index,&flags,&pack);
+        assert!(done.clues.join(" ").contains("YOU A QUICK CLAW."));
+        for page in [start,retry,done] {
+            assert!(page.clues.iter().all(|line| line.len()<=24));
+        }
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];
