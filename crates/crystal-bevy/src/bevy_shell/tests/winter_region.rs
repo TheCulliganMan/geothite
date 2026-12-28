@@ -786,8 +786,8 @@ fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Res
         // story witness test. The actual previously heard Elle receipt is
         // already present; no new battle or fishing result is seeded.
         state.flags.set_event_flag("EVENT_MN_N2_LEECH_HANDOFF",true)?;
-        assert!(state.bag.add_item(&r.data().items["HM_SURF"],1)?);
-        assert!(state.bag.add_item(&r.data().items[ROD],1)?);
+        assert!(state.bag.add_item(&r.data().items["HM_SURF"],1).map_err(anyhow::Error::msg)?);
+        assert!(state.bag.add_item(&r.data().items[ROD],1).map_err(anyhow::Error::msg)?);
         state.flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",false)?;
         world.set_player_facing(Direction::Up);
         state.overworld=crystal_core::state::OverworldMemory::from_snapshot(&world.snapshot());
