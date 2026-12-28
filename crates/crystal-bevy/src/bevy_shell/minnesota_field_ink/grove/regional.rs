@@ -99,6 +99,27 @@ const WILLOW: Tree = [
     b"......323.......",
     b".....33333......",
 ];
+// Low thimbleberry and hazel understory. It sits behind every complete
+// blocked crown square, so the gaps between lofty trunks read as dense
+// impassable shrubs rather than inviting grass clearings.
+const UNDERSTORY: Tree = [
+    b"................",
+    b"................",
+    b"................",
+    b"......33........",
+    b"....331133......",
+    b"...31122233.....",
+    b"..31122223333...",
+    b".3112222111223..",
+    b".31222211222233.",
+    b"3112122221222233",
+    b"3122222222222223",
+    b".32222232222333.",
+    b"..333333233333..",
+    b"...3333333333...",
+    b".....333333.....",
+    b"................",
+];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bevy_shell::minnesota_field_ink) enum Stand {
     Shore,
@@ -298,7 +319,12 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
         .into_iter()
         .all(|(a, b)| tree_at(cx + a, cy + b));
     tile.palette = stand.inks();
-    tile.indices.fill(if interior { 2 } else { 0 });
+    tile.indices.fill(if interior { 3 } else { 0 });
+    // Layered low brush always belongs to an actual blocked anchor. Mature
+    // crowns stamp over it below; where their shifted branches leave a gap,
+    // this original lobed shrub still reads as a physical woodland barrier.
+    let root = hash(gx + salt, gy - salt);
+    stamp(tile, [-u, -v], &UNDERSTORY, 16, root as usize, [1, 2, 2, 3]);
     if !interior && !tree_at(gx, gy + 1) {
         for (i, p) in tile.indices.iter_mut().enumerate() {
             let a = u + (i % 8) as i32;
@@ -310,11 +336,12 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     }
     let j = hash(cx + salt, cy - salt);
     if interior && j % 4 == 0 {
-        let (tree, inks) = species(
+        let (tree, mut inks) = species(
             stand,
             j,
             hash(cx.div_euclid(5) + salt, cy.div_euclid(5) - salt),
         );
+        inks[0] = 1;
         stamp(
             tile,
             [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
@@ -347,7 +374,10 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
             let size = 16 + shift.min(rise).min(5);
             let dx = if east { shift } else { size - 16 };
             let dy = if south { rise } else { size - 16 };
-            let (tree, inks) = species(stand, local, group);
+            let (tree, mut inks) = species(stand, local, group);
+            if interior {
+                inks[0] = 1;
+            }
             stamp(
                 tile,
                 [(col - gx) * 16 - u - dx, (row - gy) * 16 - v - dy],
@@ -362,6 +392,31 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn solid_forest_keeps_dense_understory_between_real_crowns() {
+        for stand in [
+            Stand::Shore,
+            Stand::Boreal,
+            Stand::River,
+            Stand::Prairie,
+            Stand::Civic,
+        ] {
+            for y in 0..24 {
+                for x in 0..24 {
+                    let mut tile = BattleTransitionTile {
+                        indices: [0; 64],
+                        palette: [[0; 3]; 4],
+                        priority_from_row: None,
+                    };
+                    draw(&mut tile, x, y, stand, 91, |_, _| true);
+                    assert!(
+                        tile.indices.iter().all(|&v| v != 0),
+                        "blocked interior must not read as a lawn opening"
+                    );
+                }
+            }
+        }
+    }
     #[test]
     fn signature_tree_drawings_are_distinct_and_full_height() {
         let forms = [&TAMARACK, &JACK_PINE, &CEDAR, &ASPEN, &WILLOW];
