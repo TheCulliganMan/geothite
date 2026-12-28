@@ -223,8 +223,21 @@ fn finn_climbs_from_the_ladder() -> Result<()> {
         page(&mut c, "MnNDrillMeterQuestText");
         assert!(event(&c, "EVENT_MN_DRILL_STOPPED"));
         assert!(!event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
-        settle(&mut c, "Finn gave his meter");
+        let maps = &review.runtime.data().maps;
+        assert!(maps["MnR09C00R00"].events.warps.iter().any(|w|
+            (w.x,w.y)==(40,41) && review.runtime.data().map_name_for_constant(&w.target_map_constant)
+                .is_ok_and(|map|map=="MnR09Cave1F")));
+        assert!(maps["MnR09C00R00"].attributes.connections.iter().any(|w|
+            w.direction=="east" && w.target_map=="MnR09C01R00"));
+        assert!(maps["MnR09C01R00"].attributes.connections.iter().any(|w|
+            w.direction=="east" && w.target_map=="MnGrandRapids"));
+        assert!(maps["MnGrandRapids"].events.warps.iter().any(|w|
+            (w.x,w.y)==(21,23) && w.target_map_constant=="MN_GRAND_RAPIDS_SURVEY_DEPOT"));
+        super::winona::cinematic_read(&mut c,"MnNDrillMeterQuestText",&[
+            "ROUTE 9", "trail EAST", "RECLAIMED QUARRY", "Cross the railway",
+            "east exit", "GRAND RAPIDS", "clock-front SURVEY DEPOT"]);
         assert!(event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
+        assert!(!event(&c,"EVENT_MN_DEPOT_CLEARED"));
         return review.save(&mut c, "07-safe");
     }
     choice(&mut c, true);

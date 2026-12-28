@@ -1089,7 +1089,8 @@ impl GameDataSet {
                         "MnNDrillMeterQuestText",
                         &[
                             "FINN: Thanks! Take my meter. It recorded the drill's first pulse.",
-                            "Return to ROUTE 9 and follow the railway EAST to GRAND RAPIDS. Find the SURVEY DEPOT. They can read it!",
+                            "Back on ROUTE 9, take the trail EAST past the RECLAIMED QUARRY. Cross the railway and follow the trail to the east exit for GRAND RAPIDS.",
+                            "Look for the clock-front SURVEY DEPOT on its main street. They can read my meter!",
                         ],
                     );
                     text(
