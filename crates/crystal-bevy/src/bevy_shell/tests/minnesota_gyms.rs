@@ -4703,3 +4703,53 @@ fn cinematic_reed_first_mine_defeat_really_yields_and_points_around_motor_bank()
     for point in [(10,13),(10,15),(17,15),(17,5),(17,4)] {walk_to(&mut c,&r,point);}
     assert_eq!(at(&mut c),(17,4));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
 }
+
+#[test]
+#[ignore = "one actual North Bell freight guard battle and physical loader manifest handoff"]
+fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
+    const MAP:&str="MnDuluthOreHold";
+    const LOADER:&str="MnBellLoader";
+    const GUARD:&str="EVENT_MN_N2_NORTH_BELL_GUARD_WON";
+    const SHIP:&str="EVENT_MN_N2_NORTH_BELL_CLEARED";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[MAP];
+    assert!(map.scripts.contains_key("MnN2LateFreightLoaderAct"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(LOADER)&&(o.x,o.y)==(2,7)));
+    let mut c=super::interior_life::fixture(&root,&r,"MnDuluthOreDeck",(18,7));
+    let state=c.shell.shell.session_mut().state_mut();
+    state.badges.johto=[true,true,true,true,true,true,true,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..7] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
+    state.flags.set_event_flag("EVENT_MN_DEPOT_CLEARED",true).expect("actual earlier meter receipt");
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+        assert!(p.species.tmhm_learnset.iter().any(|m|m==movement));
+        p.moves.retain(|m|m.name!=movement);p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});p.moves.truncate(4);
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
+    super::winona::travel(&mut c,GameButton::Up,MAP,(8,10));
+    super::northstar_ice_lair::page(&mut c,"MnN2LateFreightText");
+    assert!(!event(&c,GUARD));assert!(!event(&c,SHIP));
+    battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnN2LateFreightLoaderText");
+    assert!(event(&c,GUARD));assert!(!event(&c,SHIP));
+    assert_eq!(c.snapshot().expect("actual loader pose").visible_object_runtime_tiles[LOADER],crystal_core::world::map::TilePosition::new(6,8));
+    assert_eq!(at(&mut c),(8,10));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("28-north-bell-loader.crystalsave")).expect("actual loader copy checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","28-north-bell-loader").expect("native frame");
+    }
+    super::northstar_ice_lair::page(&mut c,"MnN2LateCaptainText");
+    assert_eq!(c.snapshot().expect("actual loader and captain").visible_object_runtime_tiles[LOADER],crystal_core::world::map::TilePosition::new(6,8));
+    assert!(c.snapshot().expect("actual captain").visible_object_runtime_tiles.contains_key("MN_N2_LATE_FREIGHTCAPTAIN"));
+    assert!(!event(&c,SHIP));
+    super::winona::cinematic_read(&mut c,"MnN2LateCaptainText",&["NORTH SHORE","HARBOR WORKSHOP"]);
+    assert!(event(&c,SHIP));assert!(!event(&c,"EVENT_MN_LIGHTHOUSE_SIGNAL"));
+    for flag in ["EVENT_MN_DULUTH_SIGNAL_GOLD","EVENT_MN_DULUTH_SIGNAL_RED","EVENT_MN_DULUTH_SIGNAL_COAT"] {assert!(!event(&c,flag));}
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(LOADER).expect("actual loader source restored"),crystal_core::world::map::TilePosition::new(2,7));
+    c=continue_save(&mut c,&root,&r);assert!(event(&c,SHIP));
+    super::winona::travel(&mut c,GameButton::Down,"MnDuluthOreDeck",(18,7));
+    finish(&mut c);super::winona::travel(&mut c,GameButton::Up,MAP,(8,10));finish(&mut c);
+    assert!(event(&c,SHIP));assert!(!c.snapshot().expect("no replay").ui.text_window_open);
+}
