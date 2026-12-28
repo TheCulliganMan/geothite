@@ -13,6 +13,7 @@ mod duluth_rooms;
 mod duluth_shops;
 mod training_courts;
 mod lower_geology;
+mod northern_gyms;
  pub use lower_geology::has_plan as has_lower_geology_plan;
 mod field_rooms;
 mod foundry_craft;
@@ -277,6 +278,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1228-duluth-shops/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-training-courts/art.json"),
             include_str!("../../../planning/minnesota/revisions/1228-lower-geology/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1228-northern-gyms/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/duluth.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/ore-ship.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/manor.json"),

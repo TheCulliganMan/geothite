@@ -841,6 +841,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     ice_shacks::append(&mut mesh,&geometry,&winter_shacks,&mut claimed_by_tree);
     northstar_room_relief::append(&mut mesh, &geometry, &northstar_room_plots, &mut claimed_by_tree);
+    if authored_enabled {northstar_gyms::northern_venue_shell(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);}
     hall_of_fame_mn::append(&mut mesh,&geometry,&mn_hall_of_fame,&mut claimed_by_tree);
     glacier_clearing::append(&mut mesh, &geometry, &clearing, &mut claimed_by_tree);
     if authored_enabled && images.is_some() {
@@ -2859,6 +2860,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     if authored_enabled && images.is_some() {
         northstar_room_relief::finish_scene(&mut mesh, frame, &geometry);
+        northstar_gyms::northern_venue_floor(&mut mesh,frame,&geometry);
         lower_geology::append(&mut mesh,frame,&geometry);
     }
     if let Some(deferred) = deferred_groves {
