@@ -115,6 +115,7 @@ fn advance_visible_radio_broadcast(
         }
         if suspended {
             shell.pending_ui_button_presses.clear();
+            shell.pending_overworld_a_press = false;
         }
         // The later hotkey system must not sample input on the frame that
         // finishes a suspended FarCall. PokeGear reaches DelayFrame first.

@@ -1297,6 +1297,10 @@ pub(super) fn drive(
     // the native menu finishes rendering; the capture still waits for it.
     if (review_battle_menu && move_menu_is_presented(&runtime, true))
         || ((pulse_pc || review_battle_menu) && walk.tick % 32 >= 8)
+        // A repeated A segment must contain actual source button-up frames.
+        // Releasing and pressing on the same host update is not a new joypad
+        // press after the source sampled the previous held input.
+        || (walk.hold_on_battle && key == KeyCode::KeyZ && walk.tick % 32 >= 8)
         || (walk.step_input && position_changed(walk.segment_position.as_ref(), map, tile))
     {
         keyboard.release(key);

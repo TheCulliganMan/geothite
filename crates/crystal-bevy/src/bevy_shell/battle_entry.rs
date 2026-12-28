@@ -122,6 +122,7 @@ fn prepare_visible_battle_entry_with_music_reset(
     if battle.battle_type == "BATTLETYPE_TUTORIAL" {
         runtime_shell.visible_catch_tutorial = Some(VisibleCatchTutorial::default());
         runtime_shell.pending_ui_button_presses.clear();
+        runtime_shell.pending_overworld_a_press = false;
     }
     runtime_shell.battle_entry_messages_remaining = runtime_shell.battle_messages.len();
     Ok(())

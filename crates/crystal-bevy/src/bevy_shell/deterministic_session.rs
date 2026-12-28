@@ -176,6 +176,7 @@ fn apply_keyboard_input(
     let tutorial_keys = ButtonInput::<KeyCode>::default();
     let keys = if runtime_shell.visible_catch_tutorial.is_some() {
         runtime_shell.pending_ui_button_presses.clear();
+        runtime_shell.pending_overworld_a_press = false;
         &tutorial_keys
     } else {
         &*keys
@@ -277,6 +278,22 @@ fn apply_keyboard_input(
         let alt_pressed = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
         let ctrl_pressed =
             keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+        // The modal hotkey system may already handle a press on a host-only
+        // frame. Only an idle, ordinary field-owned A needs an authoritative
+        // joypad transaction on the next source tick.
+        if !shift_pressed
+            && !alt_pressed
+            && !ctrl_pressed
+            && keys.just_pressed(KeyCode::KeyZ)
+            && runtime_shell.player_walk_frame_ticks == 0
+            && runtime_shell.visible_ledge_jump.is_none()
+            && !runtime_shell.screen_fade.is_some_and(|fade| fade.alpha != 0)
+            && !customization_is_open()
+            && !save_manager_is_open()
+            && has_visible_shell_a_action(&mut runtime_shell).is_ok_and(|modal| !modal)
+        {
+            runtime_shell.pending_overworld_a_press = true;
+        }
         if !shift_pressed
             && !alt_pressed
             && !ctrl_pressed
@@ -325,6 +342,7 @@ fn apply_keyboard_input(
         runtime_shell.field_text_consumed_b = keys.just_pressed(KeyCode::KeyX);
     }
     let pending_direction_press = runtime_shell.pending_overworld_direction_press.take();
+    let pending_field_a = std::mem::take(&mut runtime_shell.pending_overworld_a_press);
     // Preserve the entire chord from short taps, including WASD and diagonals.
     let movement_vector = if elapsed_input_ticks > 0 {
         runtime_shell.natural_movement.take_input(movement_vector)
@@ -1685,6 +1703,9 @@ fn apply_keyboard_input(
     } else {
         false
     };
+    if plain_input && !shell_consumes_a {
+        restore_latched_field_a_edge(&mut keys, pending_field_a);
+    }
     let shell_consumes_b = plain_input
         && keys.pressed(KeyCode::KeyX)
         && has_visible_shell_b_action(&mut runtime_shell);
@@ -2710,6 +2731,7 @@ fn release_input_on_focus_loss(
         mouse.reset_all();
     }
     runtime_shell.pending_overworld_direction_press = None;
+    runtime_shell.pending_overworld_a_press = false;
     runtime_shell.pending_ui_button_presses.clear();
     let _ = runtime_shell.natural_movement.take_input(Vec2::ZERO);
     runtime_shell.ui_held_direction = None;
@@ -3787,6 +3809,17 @@ fn update_visible_stationary_movement_frame(runtime_shell: &mut BevyRuntimeShell
     Ok(())
 }
 
+/// A latched field press may still be physically held when the next source
+/// tick samples it. ButtonInput::press on an already-held key is a no-op;
+/// rebuild only the local sampled edge, without manufacturing a release or
+/// mutating the real physical keyboard. The caller takes the latch once.
+fn restore_latched_field_a_edge(keys: &mut ButtonInput<KeyCode>, pending: bool) {
+    if pending && keys.pressed(KeyCode::KeyZ) && !keys.just_pressed(KeyCode::KeyZ) {
+        keys.reset(KeyCode::KeyZ);
+        keys.press(KeyCode::KeyZ);
+    }
+}
+
 fn collect_overworld_keyboard_buttons(
     keys: &ButtonInput<KeyCode>,
     shell_consumes_direction: bool,
@@ -3952,6 +3985,7 @@ fn apply_runtime_hotkeys(
         // Never replay a booth input as a field interaction on the way out.
         runtime_shell.pending_ui_button_presses.clear();
         runtime_shell.pending_overworld_direction_press = None;
+        runtime_shell.pending_overworld_a_press = false;
         if customization_is_open() || save_manager_is_open() {
             return;
         }
