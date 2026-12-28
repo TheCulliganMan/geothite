@@ -121,8 +121,14 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
    # Keep its original base and height while broadening the lower bowl.
    height=[0,23,28,29][stage];w=[0,11,12,13][stage]*r*(1.25-.62*t)
    x=side*(14+12*t+w*u);y=72+height*t
+   if resting:
+    # Broad pointed cave-bat pinnae, leaned backward over the shroud,
+    # not a pair of long upright rabbit ears. Keep crown tip height.
+    w=12.6*max(0,math.sin(math.pi*t))**.43*(1.54-.99*t)
+    x=side*(14+9*t+w*u)
+    if x*side>29.9:x=side*(29.9+(x*side-29.9)*.12)
    hollow=max(0,min(1,(f-.22)*2.2))*max(0,min(1,(.74-abs(u))*3))*r
-   z=10-4*t+6*r*f-5.6*hollow
+   z=10-(10 if resting else 4)*t+6*r*f-5.6*hollow
    inner=max(0,min(1,2.1*hollow))
    outer=(.34 if adult else .16)*max(0,-f)*r
    return (x,y,z),mix((.10 if adult else .035)*inner,.84*inner+outer,.93*(1-inner)-outer)
@@ -134,6 +140,10 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
    def fold(t,a,outer):
     f,u=math.cos(a),math.sin(a);wave=max(0,math.sin(math.pi*t))**.72
     y=(62-48*t) if not outer else (56-40*t)
+    # The juvenile sleeps inside its actual wing wrap. Sweep the upper
+    # thumb fold up and over the side of its cheek while the proximal
+    # membrane rises into the rear mantle. Rest roots stay unchanged.
+    y+=(10 if not outer else (29 if side<0 else 24))*wave*(1-t)
     # The wrap is a thin bowed membrane with an actual fold lip and a
     # narrow diagonal thumb seam. Do not inflate the wing like a capsule.
     seam_u=.24+.22*math.sin(t*2.3) if outer else -.46+.17*math.sin(t*3.2)
@@ -141,14 +151,20 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
     camber=4.6*wave*(1-u*u)
     if outer:
      x=side*(14-(19 if side<0 else 15)*t+15*wave+9.0*wave*u)
-     z=10+10*t+camber+(2.0 if side<0 else -.3)*wave+(3.2+.9*seam)*wave*f
+     z=10+10*t+camber+(2.0 if side<0 else -.3)*wave+(3.2+.9*seam)*wave*f+4.8*wave*(1-t)
     else:
-     x=side*(11+15*wave+6.2*wave*u)
-     z=-6+5*t+camber+(7.2+1.3*seam)*wave*f
+     # The backward-facing fold curls over the real posterior flank
+     # toward the body centre. Preserve maximum lateral wing width,
+     # but avoid a completely bare back between two side sleeves.
+     x=side*(11+9.3*wave+11.9*wave*u)
+     z=-6+5*t+camber+(7.2+1.3*seam)*wave*f-19.6*wave*(1+.13*(1-u*u))
+     if z<-6:z=-6+(z+6)*20/22.83766
     edge=max(0,min(1,(abs(u)-.60)*2.8))
-    shine=(.86 if outer else .50)*max(0,f)*max(0,1-abs(t-.35)*2.1)
-    tone=max(0,min(1,(.14+shine)*(1-.88*edge)*(1-.78*seam)))
-    ink=.24*edge*edge+.13*seam
+    shine=(.88 if outer else .56)*max(0,f)*max(0,1-abs(t-.35)*2.1)
+    rib=max(0,1-abs(u-(.18+.32*math.sin(4*t)))*6)*wave
+    rear_rib=.68*max(0,-f)*max(0,1-abs(u+.40-.62*math.sin(2.4*t))*6.5)*wave
+    tone=max(0,min(1,(.14+shine+.22*rib+rear_rib)*(1-.88*edge)*(1-.92*seam)))
+    ink=.28*edge*edge+.18*seam
     return (x,y,z),mix(.06*tone*(1-ink),.93*tone*(1-ink),.97*(1-tone)*(1-ink))
    surface(s,'wrapped proximal wing '+str(side),arm,36,36,lambda t,a:fold(t,a,False),0)
    surface(s,'diagonal folded wing tip '+str(side),tip,36,36,lambda t,a:fold(t,a,True),0)

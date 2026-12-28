@@ -97,6 +97,33 @@ mod tests {
     }
 
     #[test]
+    fn hushbat_upper_fold_wraps_both_cheeks_without_covering_the_sleepy_gaze() {
+        let parts=FAMILY.parts.iter().filter(|p|p.species=="hushbat").collect::<Vec<_>>();
+        for side in [-1.,1.] {
+            let suffix=if side<0. {"-1"}else{"1"};
+            let wing=parts.iter().find(|p|p.name==format!("diagonal folded wing tip {suffix}")).unwrap();
+            assert!(wing.positions.iter().filter(|v|v[0]*side>18.&&v[1]>60.).count()>20);
+            assert!(wing.positions.iter().all(|v|v[2]<28.));
+            let back=parts.iter().find(|p|p.name==format!("wrapped proximal wing {suffix}")).unwrap();
+            assert!(back.positions.iter().filter(|v|
+                v[0]*side>8.&&v[0]*side<14.&&(30.0..50.0).contains(&v[1])&&v[2]< -20.).count()>25);
+            let ear=parts.iter().find(|p|p.name==format!("cupped tall pinna {suffix}")).unwrap();
+            assert!(ear.positions.iter().any(|v|(v[1]-95.).abs()<0.001&&v[2]<1.));
+        }
+        let mut m=Model::new([[255;3],[198,115,239],[66,57,165],[0;3]],Gaze::for_species("hushbat"));
+        assert!(super::super::sculpt(&mut m,"hushbat"));
+        assert_eq!(m.hinges[LEFT],Some(Vec3::new(-11.,62.,-6.)));
+        assert_eq!(m.hinges[RIGHT],Some(Vec3::new(11.,62.,-6.)));
+        assert_eq!(m.hinges[LEFT_TIP],Some(Vec3::new(-14.,56.,10.)));
+        assert_eq!(m.hinges[RIGHT_TIP],Some(Vec3::new(14.,56.,10.)));
+        let gaze=m.mesh.positions.iter().zip(&m.owners).filter(|(_,j)|**j>=EYES)
+            .map(|(p,_)|p).collect::<Vec<_>>();
+        let (lo,hi)=gaze.iter().fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),p|(lo.min(p[1]),hi.max(p[1])));
+        assert!(hi-lo<9.5 && gaze.iter().all(|p|p[2]>26.5));
+        assert_eq!(m.eyes[0].radius,6.);
+    }
+
+    #[test]
     fn bat_family_distinct_folded_and_flight_silhouettes_retain_native_eye_and_wing_joints() {
         for (species, span) in [("hushbat", 45.), ("deepulse", 77.), ("noctector", 104.)] {
             let parts: Vec<_> = FAMILY

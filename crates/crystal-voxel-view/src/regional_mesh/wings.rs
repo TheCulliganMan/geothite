@@ -137,22 +137,52 @@ fn bat(m: &mut Model, name: &str) {
     m.ball(HEAD, DARK, [0, 56, 36 + front], [6, 4, 3]);
     m.pair(HEAD, INK, [3, 57, 39 + front], [2; 3]);
     let jaw = m.jaw([0, 50, 28 + front]);
+    let mouth_start=m.mesh.positions.len();
     m.ball(jaw, INK, [0, 49, 34 + front], [10, 3, 5]);
     m.ball(jaw, LIGHT, [0, 47, 36 + front], [5, 2, 3]);
     m.ball(jaw, LIGHT, [0, 45, 32 + front], [9, 3, 6]);
+    if resting {
+        for (p,n) in m.mesh.positions[mouth_start..].iter_mut()
+            .zip(m.mesh.normals[mouth_start..].iter_mut()) {
+            p[0]*=0.65;
+            *n=Vec3::new(n[0]/0.65,n[1],n[2]).normalize().to_array();
+        }
+    }
     let y = if resting { 64 } else { 65 };
     let eye = if adult { 9 } else if resting { 6 } else { 7 };
     let spacing = if adult { 14 } else { 12 };
+    let eye_start=m.mesh.positions.len();
     let (lid, _) = m.eye_joints(HEAD, y, eye);
     // The adult has a bold oblique white eye socket, with individually
     // rigged black pupils, on the real forward cheek rather than behind
     // the sculpted head. These stay absent from a true rear view.
     m.pair(lid, WHITE, [spacing, y, 31 + front], [eye + 1, eye + 2, 4]);
     m.eyes(HEAD, [0, y, 34 + front], spacing, eye);
+    if resting {
+        // Half-lidded wrap is the original sleeping juvenile pose, not
+        // the adult's big staring eyes. Retain radius, track and blink
+        // ownership while flattening the existing moving eye surfaces.
+        for (p,n) in m.mesh.positions[eye_start..].iter_mut()
+            .zip(m.mesh.normals[eye_start..].iter_mut()) {
+            let side=p[0].signum();
+            let x=p[0]-12.*side;
+            p[1]=64.+(p[1]-64.)*0.36+side*x*0.10;
+            *n=Vec3::new(n[0]-side*0.10*n[1]/0.36,n[1]/0.36,n[2]).normalize().to_array();
+        }
+    }
     for (s, ear) in EARS {
         m.hinge(ear, [s * 15, 74, 11]);
-        m.brow([s * spacing, if adult { 73 } else { 69 }, 30 + front], if adult { DARK } else { LIGHT },
+        let brow_start=m.mesh.positions.len();
+        m.brow([s * spacing, if adult { 73 } else { 69 }, 30 + front], if adult || resting { DARK } else { LIGHT },
             if adult { [11, 3, 4] } else { [10, 4, 4] }, if resting { -s * 9 } else { s * 23 });
+        if resting {
+            for (p,n) in m.mesh.positions[brow_start..].iter_mut()
+                .zip(m.mesh.normals[brow_start..].iter_mut()) {
+                p[0]=12.*s as f32+(p[0]-12.*s as f32)*0.9;
+                p[1]=69.+(p[1]-69.)*0.5;
+                *n=Vec3::new(n[0]/0.9,n[1]/0.5,n[2]).normalize().to_array();
+            }
+        }
         if !resting {
             m.taper(HEAD, WHITE, [8 * s, 51, 36 + front], [8 * s, 45, 36 + front], 2, 0);
         }
