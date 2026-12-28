@@ -214,7 +214,7 @@ pub(crate) fn variant_for_family(variant: usize, family: GroveFamily) -> usize {
         GroveFamily::Minnesota { tree, .. } => {
             let winter = matches!(
                 tree,
-                Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak
+                Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak | Tree::ScreenSnowSpruce | Tree::ScreenSnowCedar
             );
             variant % PALETTE_VARIANTS + PALETTE_VARIANTS * if winter { 2 } else { 1 }
         }

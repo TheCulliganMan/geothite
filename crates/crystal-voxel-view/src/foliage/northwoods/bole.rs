@@ -22,7 +22,7 @@ impl Canopy {
             _ => Vec3::new(0.18, 0.083, 0.037),
         };
         let moss = match tree {
-            Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak => {
+            Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak | Tree::ScreenSnowSpruce | Tree::ScreenSnowCedar => {
                 Vec3::new(0.78, 0.907, 1.)
             }
             Tree::Spruce | Tree::WhitePine => Vec3::new(0.083, 0.27, 0.137),
