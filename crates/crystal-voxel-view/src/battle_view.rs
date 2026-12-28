@@ -966,6 +966,20 @@ struct PendingBattleCameraFit {
     )>,
 }
 
+/// A retained native lens is a command presentation, not an unsafe crop
+/// during source-timed action. Switch at explicit action/portrait boundaries,
+/// not when the source offset first appears in the middle of an attack.
+fn retained_source_lens_phase(frame:&VisualBattleFrame)->bool {
+    frame.trainers.iter().flatten().any(|trainer|trainer.visible)
+        || frame.capture.is_some()
+        || frame.source.as_ref().is_some_and(|source|source.battler_rows.iter().any(Option::is_some)
+            || source.battler_offsets.iter().any(|&offset|offset!=Vec2::ZERO))
+        || frame.cues.iter().any(|cue|matches!(cue.kind,
+            VisualBattleCueKind::SourcePicture | VisualBattleCueKind::Move | VisualBattleCueKind::Impact
+            | VisualBattleCueKind::Faint | VisualBattleCueKind::SendOut | VisualBattleCueKind::Withdraw
+            | VisualBattleCueKind::Capture | VisualBattleCueKind::CaptureDeflect))
+}
+
 fn sync_battle_layout(
     frame: Res<VisualBattleFrame>,
     reduced: Option<Res<crate::ReducedMotion>>,
@@ -1336,7 +1350,8 @@ fn sync_battle_layout(
                 .iter()
                 .flatten()
                 .any(|b| uses_source_picture(&frame, b));
-        let literal_safety = (base.has_native_crop() && literal_picture)
+        let literal_safety = ((base.has_native_crop() && literal_picture)
+            || (base.has_retained_motion_lens() && (literal_picture || retained_source_lens_phase(&frame))))
             .then(|| base.native_source_safety(shot_bodies));
         let base = literal_safety.as_ref().unwrap_or(base);
         let next = if frame.map_id.starts_with("Mn") && reduced.as_deref().is_some_and(|v| v.0) {
@@ -3827,6 +3842,23 @@ fn capture_ball_mesh() -> SurfaceMeshData {
 
 #[cfg(test)]
 pub(super) mod tests {
+    #[test]
+    fn retained_motion_camera_uses_wide_view_for_whole_source_action() {
+        let mut frame=VisualBattleFrame::default();
+        assert!(!retained_source_lens_phase(&frame));
+        for kind in [VisualBattleCueKind::Move,VisualBattleCueKind::Impact,VisualBattleCueKind::SendOut,VisualBattleCueKind::Withdraw,VisualBattleCueKind::Faint,VisualBattleCueKind::Capture,VisualBattleCueKind::CaptureDeflect,VisualBattleCueKind::SourcePicture] {
+            for progress in [0.,0.5,1.] {
+                frame.cues=vec![VisualBattleCue{kind,side:VisualBattleSide::Player,move_id:Arc::from("TEST"),element:Arc::from("NORMAL"),progress,damaging:true}];
+                assert!(retained_source_lens_phase(&frame),"the wide lens already starts at action zero, not at a later offset");
+            }
+        }
+        frame.cues.clear();
+        assert!(!retained_source_lens_phase(&frame));
+        frame.trainers[1]=Some(crystal_render_api::VisualBattleTrainer{source_id:Arc::from("mn_local_fisher"),visible:true,release_progress:None});
+        assert!(retained_source_lens_phase(&frame));
+        frame.trainers[1].as_mut().unwrap().visible=false;
+        assert!(!retained_source_lens_phase(&frame));
+    }
     use super::*;
 
     #[test]

@@ -891,6 +891,14 @@ impl BattleUiBounds {
     }
 }
 
+/// Independently checked wide presentation of the very same retained stage.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RetainedSourceLens {
+    camera: Transform,
+    distance: f32,
+    far: f32,
+}
+
 /// Shared render-only projection for actors, source OAM, rows and hit anchors.
 /// Fits both neutral bodies; visible animation cues may direct the camera,
 /// while transient offsets never resize or reposition an individual Pokémon.
@@ -909,6 +917,7 @@ pub struct BattleSceneLayout {
     // Only a genuine freestanding modeled pair can use this tight idle fit.
     // The rendered posed skin is checked again after its actual update.
     native_crop_bounds: Option<[(Vec3, Vec3); 2]>,
+    retained_source_lens: Option<RetainedSourceLens>,
 }
 impl Default for BattleSceneLayout {
     fn default() -> Self {
@@ -927,6 +936,7 @@ impl Default for BattleSceneLayout {
             safe_y: Vec2::new(0.23, 0.75),
             regional_portrait_arc: None,
             native_crop_bounds: None,
+            retained_source_lens: None,
         }
     }
 }
@@ -1136,12 +1146,54 @@ impl BattleSceneLayout {
     pub(crate) fn has_native_crop(&self) -> bool {
         self.native_crop_bounds.is_some()
     }
+    pub(crate) fn has_retained_motion_lens(&self) -> bool {
+        self.retained_source_lens.is_some()
+    }
+    // A source card or trainer envelope must never be mistaken for the
+    // real native rig. Accept only two measured animated Northstar models.
+    fn retained_motion_bodies(bodies: [Option<BattleBody>; 2]) -> Option<[Option<BattleBody>;2]> {
+        let mut chosen = bodies;
+        for entry in &mut chosen {
+            let body = entry.as_mut()?;
+            if !body.regional || !body.modeled || body.human || body.source_bank_bounds.is_none() {return None;}
+            let (lo,hi)=body.native_motion_bounds?;
+            if !lo.is_finite() || !hi.is_finite() || !lo.cmple(body.min).all() || !hi.cmpge(body.max).all()
+                || (hi-lo).min_element()<=0. || (lo==body.min && hi==body.max) {return None;}
+            body.visual_bounds=Some((lo,hi));
+            body.source_bank_bounds=None;
+        }
+        Some(chosen)
+    }
+    pub(crate) fn active_fit_bodies(&self,bodies:[Option<BattleBody>;2])->Option<[Option<BattleBody>;2]> {
+        if self.has_retained_motion_lens() {Self::retained_motion_bodies(bodies)}else{Some(bodies)}
+    }
+    /// A full source-camera scene has already passed all authentic terrain,
+    /// bank/trainer, body and shadow checks. Try a second lens at the exact
+    /// same opposing contact poses for the independently measured full rig
+    /// motion. The terrain owner must also prove that closer view. No idle
+    /// shortcut, enlarged species, moved stage, or changed source anchors.
+    pub(crate) fn retained_motion_portrait(&self,bodies:[Option<BattleBody>;2])->Option<Self> {
+        if self.has_retained_motion_lens() || self.has_native_crop() {return None;}
+        let native=Self::retained_motion_bodies(bodies)?;
+        let points:Vec<_>=native.into_iter().zip(self.body_poses).map(|(b,p)|Some(b?.corners(p?))).collect::<Option<Vec<_>>>()?.into_iter().flatten().collect();
+        let mut next=self.clone();
+        if !next.fit_asymmetric_portrait(&points) || next.distance>=self.distance {return None;}
+        next.retained_source_lens=Some(RetainedSourceLens{camera:self.camera,distance:self.distance,far:self.far});
+        Some(next)
+    }
+
     /// Remain on the very same composition when a legacy source-picture
     /// row is captured, reserving its complete original safety envelope.
     pub(crate) fn native_source_safety(&self, bodies: [Option<BattleBody>; 2]) -> Self {
         let mut c = self.clone();
         c.native_crop_bounds = None;
         c.regional_portrait_arc = None;
+        // Return the literal wide view already proven at this same stage.
+        // A second unconstrained refit could expose a missing map edge.
+        if let Some(lens)=c.retained_source_lens.take() {
+            c.camera=lens.camera;c.distance=lens.distance;c.far=lens.far;
+            return c;
+        }
         let points: Vec<_> = bodies
             .into_iter()
             .zip(c.body_poses)
@@ -1487,6 +1539,7 @@ impl BattleSceneLayout {
         if self.has_native_crop() {
             return Some(self.clone());
         }
+        let bodies=self.active_fit_bodies(bodies)?;
         let delta = self.origins[1] - self.origins[0];
         let axis = Vec3::new(delta.x, 0.0, delta.z).try_normalize()?;
         let points: Vec<Vec3> = bodies
@@ -1525,6 +1578,7 @@ impl BattleSceneLayout {
     /// world-space hit anchors and do not resize or move either participant.
     /// At the end of the cue its angular caller returns the original camera.
     pub(crate) fn action_dolly(&self, bodies: [Option<BattleBody>; 2], strength: f32) -> Self {
+        let Some(bodies)=self.active_fit_bodies(bodies) else {return self.clone();};
         let [Some(a), Some(b)] = bodies else {
             return self.clone();
         };

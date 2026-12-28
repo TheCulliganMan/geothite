@@ -875,6 +875,15 @@ impl EncounterTerrain {
         };
         let previous = scene.anchors;
         scene.anchors = anchors;
+        // Native worker results may only be published after both immutable
+        // source and native-motion lenses recheck against the live scene.
+        if layout.has_retained_motion_lens() {
+            let mut source=layout.native_source_safety(bodies);
+            if !self.constrain_camera(&mut source,bodies,viewport) {
+                self.frozen.as_mut().unwrap().anchors=previous;
+                return false;
+            }
+        }
         if self.constrain_camera(layout, bodies, viewport) {
             return true;
         }
@@ -1203,28 +1212,27 @@ impl EncounterTerrain {
                     ));
                     continue;
                 }
-                let actor_extents: Vec<Vec2> = bodies
-                    .into_iter()
-                    .zip(candidate.body_poses)
-                    .filter_map(|(body, pose)| body.zip(pose))
-                    .map(|(mut body, pose)| {
-                        body.visual_bounds = None;
-                        let mut lo = Vec2::splat(f32::INFINITY);
-                        let mut hi = Vec2::splat(f32::NEG_INFINITY);
-                        for point in body.corners(pose) {
-                            let point = candidate.project_point(point, viewport);
-                            lo = lo.min(point);
-                            hi = hi.max(point);
-                        }
-                        hi - lo
-                    })
-                    .collect();
-                let visible_height = actor_extents
-                    .iter()
-                    .map(|extent| extent.y)
-                    .fold(0.0_f32, f32::max);
-                if visible_height < 0.15 {
-                    continue;
+                let neutral_extents = |candidate: &BattleSceneLayout| {
+                    bodies.into_iter().zip(candidate.body_poses).filter_map(|(body,pose)|body.zip(pose)).map(|(mut body,pose)| {
+                        body.visual_bounds=None;
+                        let mut lo=Vec2::splat(f32::INFINITY);let mut hi=Vec2::splat(f32::NEG_INFINITY);
+                        for point in body.corners(pose) {let point=candidate.project_point(point,viewport);lo=lo.min(point);hi=hi.max(point);}
+                        hi-lo
+                    }).collect::<Vec<_>>()
+                };
+                let visible_height=|extents:&[Vec2]|extents.iter().map(|extent|extent.y).fold(0.0_f32,f32::max);
+                let mut actor_extents=neutral_extents(&candidate);
+                if visible_height(&actor_extents)<0.15 {
+                    // Full source trainer/card envelopes can dwarf the
+                    // genuine rig (e.g. Kindlit/Leechimp on native R16).
+                    // The wide source shot above passed every original
+                    // safety proof. Keep it and independently admit a
+                    // readable full-native-motion fit at the same anchors.
+                    let Some(mut native)=candidate.retained_motion_portrait(bodies) else {continue;};
+                    let extents=neutral_extents(&native);
+                    if visible_height(&extents)<0.15 || !self.constrain_camera(&mut native,bodies,viewport) {continue;}
+                    actor_extents=extents;
+                    candidate=native;
                 }
                 let scene = self.frozen.as_ref().unwrap();
                 let forward = *candidate.camera.forward();
@@ -1314,6 +1322,9 @@ impl EncounterTerrain {
     ) -> bool {
         self.accepted = false;
         self.fog = None;
+        let Some(bodies)=layout.active_fit_bodies(bodies) else {
+            self.reason=Some("native motion envelope no longer matches the checked battle lens");return false;
+        };
         let Some(scene) = &mut self.frozen else {
             return false;
         };
@@ -1385,9 +1396,9 @@ impl EncounterTerrain {
             if let Some(pose) = layout.body_poses[index] {
                 // Center rays miss a shelf clipping a wing or tail. Check the
                 // neutral body's edges as well, above the contact floor.
+                let sight=if layout.has_retained_motion_lens(){body.corners(pose)}else{body.sight_corners(pose)};
                 sight_points.extend(
-                    body.sight_corners(pose)
-                        .into_iter()
+                    sight.into_iter()
                         .filter(|point| point.y > scene.anchors[index].y + 0.25),
                 );
             }
@@ -5191,6 +5202,59 @@ mod tests {
             state.reason(),
             Some("no readable low shot on checked ground")
         );
+    }
+
+    #[test]
+    fn witnessed_r16_tiny_native_pair_keeps_checked_source_and_readable_motion_lenses() {
+        // Exact 0b848ed7 prairie trainer receipt: real authored direct pair
+        // neutral, source-bank/human reservation and full native rig bounds.
+        // The controlled empty blocker set isolates the projection/preflight
+        // mechanism; it does not claim the captured map has been rendered.
+        let mut a=BattleBody::modeled("KINDLIT",Vec3::new(-0.35399494,0.,-0.49675414),Vec3::new(0.35399494,1.,0.49675414),0.87503);
+        let mut b=BattleBody::modeled("LEECHIMP",Vec3::new(-0.7440894,0.,-0.65858185),Vec3::new(0.7440894,1.,0.65858185),0.40386003);
+        a.native_motion_bounds=Some((Vec3::new(-0.5599564,-0.0001,-0.789152),Vec3::new(0.5472438,1.1486223,0.7839401)));
+        b.native_motion_bounds=Some((Vec3::new(-0.882367,-0.09011161,-0.7901811),Vec3::new(0.90302664,1.378119,1.155123)));
+        a.source_bank_bounds=Some((Vec3::new(-1.9821323,0.,-1.9821323),Vec3::new(1.9821323,4.072381,1.9821323)));
+        b.source_bank_bounds=Some((Vec3::new(-2.9527557,0.,-2.9527557),Vec3::new(2.9527557,9.448819,2.9527557)));
+        a.visual_bounds=Some((Vec3::new(-1.9821323,-0.0001,-1.9821323),Vec3::new(1.9821323,4.072381,1.9821323)));
+        b.visual_bounds=Some((Vec3::new(-2.9527557,-0.09011161,-2.9527557),Vec3::new(2.9527557,9.448819,2.9527557)));
+        let bodies=[Some(a),Some(b)];
+        let anchors=[Vec3::new(4.,-0.018357873,0.),Vec3::new(-4.,0.018357992,0.)];
+        let viewport=Vec2::new(1024.,576.);
+        let original=BattleSceneLayout::for_map_bodies(bodies,anchors,viewport).unwrap().reserve_ui(bodies,Vec2::new(0.23,0.75));
+        let mut state=EncounterTerrain {frozen:Some(FrozenScene{
+            root:Entity::from_raw_u32(1).unwrap(),anchors,authentic:AuthenticBounds{min:Vec2::new(-46.,-68.),max:Vec2::new(210.,124.)},
+            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],grass_contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
+        }),..Default::default()};
+        let mut close=original.clone();
+        assert!(state.establish_camera_at(&mut close,bodies,viewport,&[24.,32.,40.],&[110.,-110.]),"actual source reservation must not force unreadable modeled animals: {:?}",state.reason());
+        assert!(close.has_retained_motion_lens());
+        assert_eq!(close.origins,anchors);
+        assert_eq!(close.body_poses,original.body_poses);
+        assert_eq!(close.hit_anchors,original.hit_anchors);
+        // Exact full source bank is stored and checked independently.
+        let mut wide=close.native_source_safety(bodies);
+        assert!(!wide.has_retained_motion_lens());
+        assert!(state.constrain_camera(&mut wide,bodies,viewport));
+        assert_eq!(wide.body_poses,close.body_poses);
+        assert!(wide.distance>close.distance);
+        let measure=|layout:&BattleSceneLayout|bodies.into_iter().zip(layout.body_poses).map(|(body,pose)| {
+            let mut body=body.unwrap();body.visual_bounds=None;
+            let (lo,hi)=body.corners(pose.unwrap()).into_iter().fold((f32::INFINITY,f32::NEG_INFINITY),|(a,b),p| {let y=layout.project_point(p,viewport).y;(a.min(y),b.max(y))});hi-lo
+        }).fold(0.0_f32,f32::max);
+        assert!(measure(&wide)<0.15 && measure(&close)>=0.15);
+        let native=close.active_fit_bodies(bodies).unwrap();
+        for (body,pose) in native.into_iter().zip(close.body_poses) {
+            for point in body.unwrap().corners(pose.unwrap()) {let q=close.project_point(point,viewport);assert!((0.0899..=0.9101).contains(&q.x)&&(0.23..=0.75).contains(&q.y));}
+        }
+        assert!(state.apply_fit(&mut close,anchors,bodies,viewport));
+        // A wide-only blocker must fail the dual preflight, even though
+        // the close motion portrait itself still faces the correct pair.
+        let obstruction=wide.camera.translation.lerp(wide.hit_anchors[0],0.13);
+        state.frozen.as_mut().unwrap().static_blockers.push(Bounds{min:obstruction-Vec3::splat(0.4),max:obstruction+Vec3::splat(0.4)});
+        assert!(!state.apply_fit(&mut close,anchors,bodies,viewport));
+        let mut unknown=bodies;unknown[1].as_mut().unwrap().native_motion_bounds=None;
+        assert!(wide.retained_motion_portrait(unknown).is_none());
     }
 
     #[test]
