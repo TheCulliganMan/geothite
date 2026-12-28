@@ -77,13 +77,19 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
   u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   shoulder=.76+.28*math.exp(-((t-.68)/.24)**2)
   if adult:
-   x=r*26*shoulder*arc(u,.76)*(.82+.18*abs(f))
-   y=37+4*t+r*18*shoulder*arc(f,.73)
+   # Adult has visible broad dark mineral rows across the flanks
+   # rather than a generic slender striped catfish. Each rib follows
+   # the actual native body surface; the existing lateral scutes retain
+   # root overlap and project as individual plates over these ribs.
+   flank=clamp((abs(u)-.30)*3.4)*(.5+.5*math.cos(2*PI*(t*5+.25*abs(f))))**3.2
+   relief=.07*flank*clamp((t-.08)*5)*clamp((.95-t)*5)
+   x=r*26*shoulder*arc(u,.76)*(.82+.18*abs(f))*(1+relief)
+   y=37+4*t+r*18*shoulder*arc(f,.73)+1.7*flank*wave(t)*f
    z=-length*.64+(length*.64+44)*t
-   flank=clamp((abs(u)-.38)*4)*band(t*5+.25*abs(f))
    dorsal=clamp((f-.24)*2.5)
    edge=clamp((abs(u)-.45)*3)*band(t*5+.32*f+.10)
-   return(x,y,z),pigment(.38*edge,.96*(1-max(.85*dorsal,.72*flank)),.96*max(.85*dorsal,.72*flank))
+   armor=max(.92*dorsal,.94*flank)
+   return(x,y,z),pigment(.28*edge,.96*(1-armor),.96*armor)
   x=r*(25 if adult else 25)*shoulder*u
   y=37+4*t+r*(18 if adult else 20)*shoulder*f
   z=-length*.64+(length*.64+44)*t
@@ -100,9 +106,17 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
    x=r*30*(1-.52*t)*arc(u,.70)
    y=39+4*t+r*(17-9*t)*arc(f,.64)
    z=15+62*t
-   dark=clamp((f-.48)*2.2)*clamp((.82-t)*4)
+   # The original shovel head is a flattened armored wedge. Preserve
+   # extreme original head width and the forward point, but compress
+   # upper/downward snout cross-section beyond the true eye sockets.
+   shovel=clamp((t-.66)*3.2)
+   y=39+4*t+(y-39-4*t)*(1-.46*shovel)
+   dark=clamp((f-.40)*2.5)*clamp((.93-t)*4)
    brow=clamp((abs(u)-.60)*4)*band(t*2.1+.1)*clamp(f+.4)
-   return(x,y,z),pigment(.70*brow,.97*(1-max(.84*dark,.55*brow)),.95*.84*dark)
+   panel=clamp((f-.08)*3)*band(t*3.2+.08*abs(u))
+   white=.47*panel+.55*brow
+   armor=max(.92*dark,.72*panel)
+   return(x,y,z),pigment(white,.97*(1-armor)*(1-white),.95*armor*(1-white))
   width=(29 if adult else 27)*(1-.52*t)
   x=r*width*u
   y=39+4*t+r*(16-8*t)*f
@@ -145,11 +159,16 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
     if adult:
      # Shallow raised chevrons seated into tapered hull, not isolated beads.
      r=tapered(t)
-     x=side*(13+10*scl*t+r*5.5*arc(f,.57))
+     # Seat the root inside the real hull but raise the mature
+     # overlapping shield-like side scutes: original dark angular
+     # patches now actually stand proud instead of disappearing inside
+     # the smooth fish barrel. The pectoral/tail rig is not touched.
+     x=side*(13+10*scl*t+r*5.5*arc(f,.57)+3.4*wave(t)+1.5*t)
      y=31+17*scl*t+r*3.4*arc(u,.63)
      z=z0+6-8*t+r*10*scl*arc(u,.62)
-     glint=clamp((f-.30)*3)*clamp((.88-t)*5)
-     return(x,y,z),pigment(.68*glint,.34*glint,.97*(1-glint))
+     glint=clamp((f-.42)*3.6)*clamp((.90-t)*6)*clamp(1-1.4*abs(u))
+     edge=clamp((abs(u)-.56)*4)*clamp((f+.2)*2)
+     return(x,y,z),pigment(.65*glint+.20*edge,.36*glint+.13*edge,.97*(1-.65*glint-.25*edge))
     x=side*(18+(6*scl)*wave(t))+r*(5*scl)*f
     y=36+12*scl*(2*t-1)+r*3*u
     z=z0+1+r*(11*scl)*u
