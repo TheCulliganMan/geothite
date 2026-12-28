@@ -67,6 +67,7 @@ mod prairie_timber;
 mod north_exposed_piers;
 mod rapids_quay;
 mod mill_waterfront;
+mod metro_closed_roofs;
 mod duluth_berth;
 mod valley_bridge;
 mod voyageurs_causeway;

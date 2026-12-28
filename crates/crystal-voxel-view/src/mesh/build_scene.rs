@@ -295,6 +295,7 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
+    let metro_roofs=if authored_enabled {metro_closed_roofs::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winter_shacks = if authored_enabled {
         ice_shacks::reserve(frame,&original_cells,&geometry,&mut authored_reserved)
     } else { Vec::new() };
@@ -846,6 +847,7 @@ fn build_terrain_mesh_internal_with_background(
     let mut claimed_by_building = vec![false; cell_count];
     let mut claimed_by_tree = live_claimed;
     if authored_enabled {
+        metro_closed_roofs::append(&mut mesh,&geometry,&metro_roofs,&mut claimed_by_tree);
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         north_exposed_piers::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         stcloud_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
