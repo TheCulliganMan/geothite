@@ -805,6 +805,28 @@ mod tests {
     }
 
     #[test]
+    fn kettlurk_breaker_descends_into_base_and_has_readable_spectral_gaze() {
+        let streams=KETTLURK.parts.iter().filter(|p|p.name=="interwoven current").collect::<Vec<_>>();
+        assert_eq!(streams.len(),2);
+        // Former ring-like streams ended high off the base and curled back
+        // upward. The main breaker now pours to the ground; the inner wall
+        // returns to the same apron with no second horizontal loop.
+        for p in streams {
+            let first=p.positions[0];
+            let end=*p.positions.last().unwrap();
+            assert!(first[1]-end[1]>60. && end[1]<=16.);
+            let last_half=&p.positions[p.positions.len()/2..];
+            assert!(last_half.iter().map(|v|v[1]).fold(f32::NEG_INFINITY,f32::max)<70.);
+        }
+        let eyes=KETTLURK.parts.iter().filter(|p|p.name=="tiny pointed spectral gaze").collect::<Vec<_>>();
+        assert_eq!(eyes.len(),2);
+        for p in eyes {
+            assert!(Vec3::from_array(p.positions[0]).distance(Vec3::from_array(*p.positions.last().unwrap()))>8.5);
+            assert!(p.pigments.iter().all(|w|w[0]>0.9));
+        }
+    }
+
+    #[test]
     fn kettlurk_water_volume_continues_smoothly_through_real_loft_elbows() {
         let mut abrupt = 0usize;
         let mut volumes = 0;
