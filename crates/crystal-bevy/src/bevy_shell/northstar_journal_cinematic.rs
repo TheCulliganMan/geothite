@@ -170,20 +170,21 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("WINONA"),
                 Bluffs,
                 "BACK TO THE RIVER",
-                [
-                    "RETURN TO WINONA.",
-                    "TAMARACK MEETS ON ENTRY.",
-                    if has("EVENT_MN_MASTER_BALL_RECEIVED") {
-                        "SEE MOM DOWNSTAIRS IN"
-                    } else {
-                        "OPTIONAL: FIELD STATION"
-                    },
-                    if has("EVENT_MN_MASTER_BALL_RECEIVED") {
-                        "THE NORTHWEST HOUSE."
-                    } else {
-                        "HAS YOUR MASTER BALL."
-                    },
-                ],
+                if has("EVENT_MN_MASTER_BALL_RECEIVED") {
+                    [
+                        "RETURN TO WINONA.",
+                        "TAMARACK MEETS ON ENTRY.",
+                        "SEE MOM DOWNSTAIRS IN",
+                        "THE NORTHWEST HOUSE.",
+                    ]
+                } else {
+                    [
+                        "WINONA: TAMARACK ON ENTRY",
+                        "MOM: NW HOUSE DOWNSTAIRS.",
+                        "OPTIONAL MASTER BALL AT",
+                        "THE FIELD STATION.",
+                    ]
+                },
             ));
         }
         if has("EVENT_MN_WATCH_DONE") && has("EVENT_MN_REED_CHAMPION_DEFEATED") {
@@ -709,8 +710,9 @@ mod tests {
         ]);
         let pending = lead(&state, &badges(8)).expect("home finale");
         assert_eq!(pending.heading, "BACK TO THE RIVER");
-        assert!(pending.body.join(" ").contains("TAMARACK MEETS ON ENTRY."));
-        assert!(pending.body.join(" ").contains("OPTIONAL: FIELD STATION HAS YOUR MASTER BALL."));
+        assert!(pending.body.join(" ").contains("WINONA: TAMARACK ON ENTRY"));
+        assert!(pending.body.join(" ").contains("MOM: NW HOUSE DOWNSTAIRS."));
+        assert!(pending.body.join(" ").contains("OPTIONAL MASTER BALL AT THE FIELD STATION."));
         state.insert("EVENT_MN_MASTER_BALL_RECEIVED".into());
         let claimed = lead(&state, &badges(8)).expect("home still pending");
         assert_eq!(claimed.heading, "BACK TO THE RIVER");
