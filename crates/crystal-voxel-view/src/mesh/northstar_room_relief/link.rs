@@ -444,9 +444,100 @@ fn legacy_upper(k:&mut Kit<'_>, x:usize, title:&str, tint:Paint) {
         k.block([1.4,14.6,18.3,28.4,15.96,16.],CASE);
     }
 }
+// Exact packed Pokécenter source upper wall quarters. The Trade/Battle
+// doors at x5 and x9 are native DOOR, never a wall model. The actual Time
+// entrance lower down and all other original consoles keep their owners.
+fn lobby_west_source(p:&Plan,x:usize)->Option<(u16,[u16;4])> {
+    if p.map!="Pokecenter2F" || p.bank!="pokecenter" || (p.width,p.height)!=(28,16){return None;}
+    let (block,art)=match x {
+        0|1=>(0x13,[2,2,2,2]),
+        2=>(0x31,[2,2,2,2]),
+        3=>(0x31,[22,23,22,23]),
+        4=>(0x2b,[8,9,24,25]),
+        6|10=>(0x0b,[2,2,2,15]),
+        7|11=>(0x0b,[22,23,22,23]),
+        8=>(0x0a,[38,39,40,41]),
+        12=>(0x18,[6,54,6,54]),
+        13=>(0x18,[31,92,45,46]),
+        14=>(0x19,[55,7,55,7]),
+        15=>(0x19,[22,23,22,23]),
+        _=>return None,
+    };
+    (p.cell(x,0)==Some((block,b'.'))).then_some((block,art))
+}
+fn lobby_west_bay(k:&mut Kit<'_>,x:usize){
+    // Rear architectural strip lies entirely within the original blocked
+    // north quarter. Unlike the low sparse partitions this closes the
+    // source wall while leaving all actual portal footprints open.
+    k.block([0.,16.,0.15,1.2,0.45,3.6],DARK);
+    k.block([0.,16.,1.2,32.8,0.8,3.0],CASE);
+    k.block([0.,16.,32.8,33.35,0.65,3.5],STEEL);
+    k.block([0.,16.,33.35,33.78,0.4,3.8],BRASS);
+    if x<4 {
+        k.block([0.1,15.9,23.1,31.4,3.03,3.55],DARK);
+        for y in [23.1,31.05]{k.block([0.1,15.9,y,y+0.35,3.55,3.68],[0.19,0.43,0.72]);}
+        // Physical LINK CLUB (the actual source plaque), clipped between
+        // the four authenticated source wall quarters.
+        let local=x as f32*16.;
+        for (j,c) in b"LINK CLUB".iter().enumerate(){
+            for (row,bits) in glyph(*c).into_iter().enumerate(){for col in 0..3 {
+                if bits&(4>>col)==0 {continue;}
+                let left=8.4+(4*j+col) as f32*1.29-local;
+                let a=left.max(0.0);let b=(left+1.23).min(16.);
+                if b<=a {continue;}
+                let y=30.15-(row+1) as f32*1.2;
+                k.block([a,b,y,y+1.1,3.68,3.80],CREAM);
+            }}
+        }
+    }
+    if matches!(x,2|6|10|14) {
+        // Actual golden fluted capitals in the blue arcade.
+        k.block([2.2,13.8,17.5,22.7,3.03,3.50],BRASS);
+        for i in 0..6 {let a=3.0+i as f32*1.65;k.block([a,a+0.45,17.7,22.48,3.51,3.72],CREAM);}
+        k.block([1.8,14.2,17.05,17.5,3.12,3.8],BRASS);
+    } else if x>=4 {
+        let tint=if x<8{RED}else if x<12{[0.15,0.40,0.76]}else{BRASS};
+        k.block([0.75,15.25,20.0,30.8,3.03,3.48],DARK);
+        k.block([1.3,14.7,20.6,30.2,3.48,3.60],STEEL);
+        k.block([1.9,14.1,21.2,29.6,3.60,3.66],CASE);
+        k.block([2.4,13.6,21.35,21.73,3.66,3.77],tint);
+    } else {
+        k.block([1.0,15.,6.0,21.9,3.03,3.35],DARK);
+        k.block([1.6,14.4,6.55,21.35,3.35,3.52],STEEL);
+        k.block([2.2,13.8,7.1,20.8,3.52,3.62],CASE);
+    }
+}
+fn lobby_west_rear(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGeometry,plan:usize) {
+    let p=&plans()[plan];
+    if !frame.source_map_size_core_tiles.is_some_and(|s|s.x==28&&s.y==16){return;}
+    for x in 0..16 {
+        let Some((id,glyphs))=lobby_west_source(p,x)else{continue;};
+        let (Ok(col),Ok(row))=(usize::try_from(x as i32*2-frame.grid_origin.x),usize::try_from(-frame.grid_origin.y))else{continue;};
+        if col+1>=g.width || row+1>=g.height {continue;}
+        let plot=Plot{column:col,row,x,z:0,role:b'W',plan};
+        let live=plot.indices(g.width).into_iter().enumerate().all(|(i,idx)|{
+            let (c,r)=(idx%g.width,idx/g.width);
+            let Some(t)=frame.tiles.iter().find(|t|t.column as usize==c&&t.row as usize==r)else{return false;};
+            let s=&t.source;
+            let owner=mesh.authored_cells.get(idx).copied().flatten();
+            s.tileset_id.as_ref()=="pokecenter"&&s.metatile_id==id
+                && s.subtile_column as usize==2*(x%2)+i%2 && s.subtile_row as usize==i/2
+                && s.tile_index==glyphs[i]
+                && owner.is_none_or(|v|v.starts_with("pokecenter/cable_club_")||v=="special-room:connected-enclosure")
+        });
+        if !live || frame.boundary_warps.iter().any(|w|(w.x,w.y)==(x as i32,0)){continue;}
+        let (w,_,n,_)=g.bounds(col,row);
+        let mut k=Kit{mesh,grid:g,plot,p:finish(&p.style),origin:[w,n],scale:[g.tile_width/8.,g.tile_height/8.,g.tile_height/8.]};
+        let start=k.mesh.solid.positions.len();
+        lobby_west_bay(&mut k,x);
+        let end=k.mesh.solid.positions.len();
+        k.mesh.solid.cutaway_ranges.push(start..end);
+    }
+}
 pub(super) fn legacy_rear(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGeometry) {
     let Some(plan)=plans().iter().position(|p|p.map==frame.map_id.as_ref())else{return;};
     let p=&plans()[plan];
+    if p.map=="Pokecenter2F"{lobby_west_rear(mesh,frame,g,plan);return;}
     let title=match p.map.as_str() {"TradeCenter"=>"TRADE","Colosseum"=>"BATTLE","TimeCapsule"=>"TIME",_=>return};
     if p.bank!="gate" || (p.width,p.height)!=(22,14)
         || !frame.source_map_size_core_tiles.is_some_and(|s|s.x==22&&s.y==14)
@@ -603,6 +694,16 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lobby_upper_shell_uses_only_native_wall_and_never_door(){
+        let p=plans().iter().find(|p|p.map=="Pokecenter2F").unwrap();
+        let cells=(0..16).filter(|&x|lobby_west_source(p,x).is_some()).collect::<Vec<_>>();
+        assert_eq!(cells,[0,1,2,3,4,6,7,8,10,11,12,13,14,15]);
+        assert_eq!(p.cell(5,0),Some((0x2b,b'.')));
+        assert_eq!(p.cell(9,0),Some((0x0a,b'.')));
+        assert!(lobby_west_source(p,5).is_none()&&lobby_west_source(p,9).is_none());
+        assert!(lobby_west_source(p,16).is_none());
+    }
     #[test]
     fn link_cable_replacement_preserves_platform_and_mosaic(){
         for (name,expected) in [("TradeCenter",12),("TimeCapsule",9),("Colosseum",0)]{
