@@ -387,6 +387,7 @@ impl GameDataSet {
             ("MnMinneapolisDispatchOffice", dispatch),
             ("MnIceRecords", ada),
             ("MnStPaul", st_paul),
+            ("MnStPaulUnionDepot", mina_board),
         ] {
             let original = self
                 .maps
@@ -1802,6 +1803,48 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     }
     speaker(room, "MnN2SouthAdaGive", "MN_ICE_HQ_ADA")?;
     open_scene(data, room, "MnN2SouthAdaEntry");
+    Ok(())
+}
+fn mina_board(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    // The accepted first date offer is different from the later lake-log
+    // comparison. Only this actual pre-St Cloud handoff needs the train cue.
+    const MINA:&str="MN_NSTP_MINA";
+    let on_post=room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(MINA) && (o.x,o.y)==(18,16));
+    let board=room.events.bg_events.iter().any(|e|(e.x,e.y)==(21,15) && e.script=="MN_GLACIER_LINE_TIMETABLE");
+    // Keep one clear sight tile before the board; (20,15) is the
+    // retained player-only depot arrival trigger, not a staging floor.
+    let path=[(18,15),(19,15)];
+    if !on_post || !board || !path.iter().all(|&(x,y)|staging_floor(data,room,x,y,&[MINA])
+        && !room.events.coord_events.iter().any(|e|(e.x,e.y)==(x,y))) {
+        return Ok(());
+    }
+    let original=rows(room,"MnFlowMinaOfferDate")?;
+    let at=original.iter().position(|r|*r==c("writetext", &["MnNSTPMinaQuestText"]))
+        .context("acknowledged Mina travel offer")?;
+    ensure!(at>=2 && original[at-2..at]==[c("yesorno", &[]),c("iffalse", &["MnNSTPMinaDeclined"])]
+        && original[at..].contains(&c("setevent", &["EVENT_MN_DEEP_BORE_MANIFEST_READ"])));
+    original.insert(at,c("scall", &["MnN2SouthMinaBoardIfLocal"]));
+    // Respect the actual player's lane, and never stage an actor across the
+    // player or move them from an emergency callback's temporary post.
+    put(room,"MnN2SouthMinaBoardIfLocal",vec![
+        c("checkevent", &["EVENT_MN_RADIO_ICE_ALERT"]),c("iftrue", &[DONE]),
+        c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["19",DONE]),
+        c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["16",DONE]),
+        c("sjump", &["MnN2SouthMinaBoardAct"]),
+    ]);
+    text(room,"MnN2SouthMinaBoardText",&[
+        "MINA: The northbound train calls at ST CLOUD. That's where REED said he'd go.",
+        "SERA was on the lift that day. We have to hear her before ICE hushes her too!",
+    ]);
+    movement(room,"MnN2SouthMinaBoardWalk",&["UP","RIGHT"]);
+    movement(room,"MnN2SouthMinaBoardReturn",&["LEFT","DOWN"]);
+    let mut acted=vec![c("closetext", &[]),c("applymovement", &[MINA,"MnN2SouthMinaBoardWalk"]),
+        c("turnobject", &[MINA,"RIGHT"]),c("showemote", &["EMOTE_SHOCK",MINA,"15"]),
+        c("setlasttalked", &[MINA])];
+    acted.extend(page("MnN2SouthMinaBoardText"));
+    acted.extend([c("applymovement", &[MINA,"MnN2SouthMinaBoardReturn"]),
+        c("faceobject", &[MINA,"PLAYER"]),c("opentext", &[]),end()]);
+    put(room,"MnN2SouthMinaBoardAct",acted);
     Ok(())
 }
 fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
