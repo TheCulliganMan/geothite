@@ -1172,7 +1172,15 @@ fn rescue(
     c = shot(c, "crew")?;
     page(&mut c, "MnArcIntakeDoneText");
     assert!(!event(&c, RESTORED));
-    finish(&mut c);
+    let claimed = event(&c, "EVENT_MN_MASTER_BALL_RECEIVED");
+    let ball = &r.data().items["MASTER_BALL"];
+    let before = c.shell.shell.session().state().bag.quantity(ball);
+    super::winona::cinematic_read(&mut c, "MnArcIntakeDoneText",
+        &["WINONA", "TAMARACK inside the FIELD STATION", "MASTER BALL",
+            "whenever you visit", "No need to turn back now", "CEDAR TACKLE", "eighth badge", "ELY"]);
+    assert_eq!(event(&c, "EVENT_MN_MASTER_BALL_RECEIVED"), claimed);
+    assert_eq!(c.shell.shell.session().state().bag.quantity(ball), before,
+        "the optional home reward is not handed out by the Intake scene");
     c = save(&mut c, root, r, "works-restored");
     at(&mut c, INTAKE, (13, 15));
     for flag in [
@@ -1602,7 +1610,19 @@ fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
         .map(|row| row.trim_matches('"'))
         .collect::<Vec<_>>()
         .join(" ");
+    let field_station = &r.data().maps["MnWinonaFieldStation"];
+    assert!(field_station.objects.iter().any(|o| o.script == "MN_W_TAMARACK"));
+    let reward = field_station.scripts["MnRewardTamarack"].as_array().expect("actual claim program");
+    assert!(reward.iter().any(|op| op["command"] == "checkevent"
+        && op["args"][0] == "EVENT_MN_SURVEY_RESTORED"));
+    assert!(reward.iter().any(|op| op["command"] == "giveitem"
+        && op["args"] == serde_json::json!(["MASTER_BALL","1"])));
+    assert!(reward.iter().any(|op| op["command"] == "setevent"
+        && op["args"][0] == "EVENT_MN_MASTER_BALL_RECEIVED"));
     let ordered = [
+        "TAMARACK inside the FIELD STATION",
+        "MASTER BALL",
+        "No need to turn back now",
         "Read CLEAN BYPASS again",
         "up to CEDAR TACKLE",
         "ride to DULUTH",

@@ -741,6 +741,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                     "IVY takes his hand and starts at one.",
                     "FINN: The pumps are quiet. Look at the water flowing past the empty cage!",
                     "Visit me later by the mill bell in GRAND RAPIDS, past the CENTER.",
+                    "IVY: When you get back to WINONA, see TAMARACK inside the FIELD STATION. She saved one MASTER BALL for you.",
+                    "You can collect it whenever you visit. No need to turn back now.",
                     "NOREK: The boats are afloat! DULUTH GYM is open again.",
                     "IVY: Read CLEAN BYPASS again. The freight lift takes us up to CEDAR TACKLE.",
                     "Ask the clerk for a ride to DULUTH. Win your eighth badge at the harbor.",
