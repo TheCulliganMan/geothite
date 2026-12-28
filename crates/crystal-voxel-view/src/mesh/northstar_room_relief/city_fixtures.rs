@@ -16,6 +16,8 @@ mod mille_observatory;
 mod brainerd_lockworks;
 #[path="ely_portage.rs"]
 mod ely_portage;
+#[path="moorhead_grain.rs"]
+mod moorhead_grain;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -67,6 +69,12 @@ pub(super) enum Kind {
     ElyHarness,
     ElyPacks,
     ElyCounter,
+    MoorSorter,
+    MoorSoil,
+    MoorDesk,
+    MoorCabinet,
+    MoorSacks,
+    MoorSamples,
 }
 
 #[derive(Clone, Copy)]
@@ -168,6 +176,14 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(ElyPacks,[12,6,2,2],b'D',[8,5]),
         f(ElyCounter,[12,8,2,2],b'D',[8,5]),
     ];
+    const MOOR:&[Fixture]=&[
+        f(MoorSorter,[2,2,4,2],b'D',[8,6]),
+        f(MoorSoil,[10,2,4,2],b'D',[8,6]),
+        f(MoorDesk,[2,4,2,2],b'D',[8,6]),
+        f(MoorCabinet,[14,4,2,2],b'D',[8,6]),
+        f(MoorSacks,[2,8,4,2],b'D',[8,6]),
+        f(MoorSamples,[12,8,4,2],b'D',[8,6]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -181,6 +197,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnWcnMilleLacsObservatory" => MILLE,
         "MnWcnBrainerdLockworks" => LOCKWORKS,
         "MnWcnElyPortageWorkshop" => ELY,
+        "MnWcnMoorheadGrainExchange" => MOOR,
         _ => &[],
     }
 }
@@ -213,6 +230,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             brainerd_lockworks::floor(k);
         } else if plans()[k.plot.plan].map=="MnWcnElyPortageWorkshop" {
             ely_portage::floor(k);
+        } else if plans()[k.plot.plan].map=="MnWcnMoorheadGrainExchange" {
+            moorhead_grain::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -235,7 +254,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -268,7 +287,20 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 376);
+        assert_eq!(count, 416);
+        let moor=plans().iter().find(|p|p.map=="MnWcnMoorheadGrainExchange").unwrap();
+        assert_eq!((moor.width,moor.height),(18,14));
+        let moor_groups=fixtures(&moor.map);
+        assert_eq!(moor_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),40);
+        for z in 2..10 {for x in 2..16 {
+            let intended=(((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&z)) ||
+                (((2..=3).contains(&x)||(14..=15).contains(&x))&&(4..=5).contains(&z)) ||
+                (((2..=5).contains(&x)||(12..=15).contains(&x))&&(8..=9).contains(&z));
+            assert_eq!(moor_groups.iter().filter(|f|owns(f,x,z,moor.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(moor.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(moor.role(8,6),b'.');
+        assert_eq!(moor.role(5,3),b'D');
         let ely=plans().iter().find(|p|p.map=="MnWcnElyPortageWorkshop").unwrap();
         assert_eq!((ely.width,ely.height),(16,12));
         let ely_groups=fixtures(&ely.map);

@@ -346,6 +346,29 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // The actual Wet Seed Lot investigation uses the original
+                // sorter at (5,3). Preserve that source and its blocked cells,
+                // simply depict dry/wet trays and the neighboring soil layers.
+                if self.name=="MnWcnMoorheadGrainExchange"
+                    && self.palette=="WcnMoorPalette" && block==0x0a
+                {
+                    let fixture=match (x,y) {
+                        (2..=5,2..=3)=>Some(("grainHoppers",2,2)),
+                        (10..=13,2..=3)=>Some(("grainSacks",10,2)),
+                        (2..=3,4..=5)=>Some(("orderDesk",2,4)),
+                        (14..=15,4..=5)=>Some(("grainCabinet",14,4)),
+                        (2..=5,8..=9)=>Some(("sampleSacks",2,8)),
+                        (12..=15,8..=9)=>Some(("prairieSamples",12,8)),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy))=fixture {
+                        let (ix,iy)=(x-ox,y-oy);
+                        if name==format!("WcnMoor{prefix}{ix}_{iy}") {
+                            cell.set_classic(art,&format!("craft_Moor_{prefix}{ix}_{iy}"),&self.palette)
+                                .context("Moorhead actual grain equipment")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -628,5 +651,35 @@ fn ely_native_outfitter_retains_portage_and_harness_signs() -> Result<()> {
     assert_eq!(changed,32);
     let mut wrong=blocks.clone();wrong[0]^=1;
     assert!(room.project(art,"house",8,&wrong)?.is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn moorhead_grain_quality_displays_preserve_original_investigation() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnWcnMoorheadGrainExchange").expect("grain exchange");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(9,7));
+    assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[5,3],[11,3]]);
+    assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[8,6],[8,9]]);
+    assert_eq!(room.shop.as_ref().unwrap().id,"MART_WCN_MOOR");
+    let projection=room.project(art,"house",9,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_Moor_") {
+            let (x,y)=(i%18,i/18);
+            assert!((((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&y)) ||
+                (((2..=3).contains(&x)||(14..=15).contains(&x))&&(4..=5).contains(&y)) ||
+                (((2..=5).contains(&x)||(12..=15).contains(&x))&&(8..=9).contains(&y)));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,40);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",9,&wrong)?.is_none());
     Ok(())
 }
