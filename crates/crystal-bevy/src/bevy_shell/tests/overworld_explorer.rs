@@ -2907,6 +2907,43 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
     Ok(())
 }
 
+/// The actual two pump chambers' existing basalt cliff metatiles carry
+/// continuous wet layers and retain every protected dark contour in winter.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn basin_cliff_native_walls_have_distinct_wet_stone_without_terrain_changes()->Result<()>{
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let mounted=runtime.materialize_runtime_files()?;
+    for (name,side,face,start,w,h) in [("MnBoundaryCrossing",0x31,0x32,0xe1,50,40),("MnBoundaryLanding",0x28,0x29,0xac,44,36)]{
+        let m=&runtime.data().maps[name];let old=m.blocks.clone();
+        ensure!((m.attributes.width,m.attributes.height)==(w,h),"native basin room bounds");
+        let layout=fs::read(mounted.runtime_assets().join(format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)))?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let mut sites=Vec::new();
+        for (i,&b) in old.iter().enumerate(){if b!=side&&b!=face{continue;}
+            ensure!(roles[&format!("{b:02x}")].iter().all(|r|r=="WALL"),"original basin cliff collision");
+            for q in 0..16{let g=layout[usize::from(b)*16+q];ensure!((start..start+6).contains(&g),"original native cliff donor");
+                let x=(i%usize::from(w)*4+q%4)as i32;let y=(i/usize::from(w)*4+q/4)as i32;
+                sites.push((g,x,y));}
+        }
+        ensure!(sites.len()>3000,"original native cliff placements");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(w)*2,height:i32::from(h)*2};
+        for(period,date,hour)in[("day",green,12),("night",green,22),("snow-day",snow,12),("snow-night",snow,22)]{
+            let mut layer=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut layer)?;
+            let(mut hits,mut n)=(0usize,0usize);let mut colors=std::collections::BTreeSet::new();
+            for &(g,x,y) in &sites{let (ink,pal)=minnesota_field_ink::basin_cliff_proof(name,g,x,y).context("authenticated basin cliff pigment")?;
+                for(i,&v)in ink.iter().enumerate(){if !matches!(v,1|2){continue;}let wanted=pal[usize::from(v-1)];n+=1;
+                    let c=&pixels.get_pixel((x*8+(i%8)as i32)as u32,(y*8+(i/8)as i32)as u32).0[..3];if c==wanted.as_slice(){hits+=1;colors.insert(wanted);}}
+            }
+            eprintln!("{name} {period}: {hits}/{n} native slate face pixels, {} distinct pigments",colors.len());
+            ensure!(hits>n*3/4&&colors.len()>20,"basin slate not visible or wall palette flat");
+            if let Some(dir)=env::var_os("NORTHSTAR_BASIN_CLIFF_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,old);
+    }
+    Ok(())
+}
+
 /// Native Shield rock faces acquire authentic uninterrupted interior
 /// weathering on dry WALL, without touching water or the original outlines.
 #[test]

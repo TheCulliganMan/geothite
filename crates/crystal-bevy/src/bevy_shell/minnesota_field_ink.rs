@@ -47,6 +47,7 @@ mod regional_grass;
 mod regional_crop;
 mod regional_gravel;
 mod boundary_rock_faces;
+mod basin_cliff;
 mod bridge_approaches;
 mod r18_buoy;
 mod stair_landings;
@@ -68,6 +69,8 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
 mod dynamic_ice;
 #[cfg(test)]
 pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];3]>{regional_flowers::proof(map,env,x,y,time)}
+#[cfg(test)]
+pub(super) fn basin_cliff_proof(map:&str,g:u8,x:i32,y:i32)->Option<([u8;64],[[u8;3];2])>{basin_cliff::proof(map,g,x,y)}
 #[cfg(test)]
 pub(super) fn boundary_rock_face_proof(map:&str,g:u8,x:i32,y:i32,time:&str)->Option<([u8;64],[u8;64],[[u8;3];2])>{boundary_rock_faces::proof(map,g,x,y,time)}
 #[cfg(test)]
@@ -398,6 +401,7 @@ pub(super) struct Sheet<'a> {
     regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
     boundary_rock_faces: Option<boundary_rock_faces::Art<'a>>,
+    basin_cliff: Option<basin_cliff::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
@@ -434,6 +438,7 @@ impl<'a> Sheet<'a> {
             regional_crop: None,
             regional_gravel: None,
             boundary_rock_faces: None,
+            basin_cliff: None,
             bridge_approaches: None,
             regional_flowers: None,
             st_paul: None,
@@ -468,7 +473,9 @@ pub(super) fn sheet<'a>(
         &source.map.map_name,
         source.map.attributes.environment.as_deref(),
     ) {
-        return Sheet::native(tiles);
+        let mut classic=Sheet::native(tiles);
+        classic.basin_cliff=basin_cliff::Art::new(source,layout,tiles);
+        return classic;
     }
     let mut classic = outdoor_sheet(
         &source.tileset.tileset_id,
@@ -826,6 +833,7 @@ impl Sheet<'_> {
     // thousands of additional 8px materials in the bounded season cache.
     fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
         frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
+        if !animated && self.basin_cliff.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if let Some(civic) = &self.north_civic
             && !animated && civic.draw(position,block,frame) {
             return Some(Paint { slot, fill: Fill::Tile });
