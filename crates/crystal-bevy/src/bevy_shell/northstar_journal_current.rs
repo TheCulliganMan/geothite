@@ -751,9 +751,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE RESERVOIR",
             [
                 "BARBELISK SWAM FREE.",
-                "TAKE THE DAM STAIRS IN",
-                "THE NORTHWEST. FOLLOW THE",
-                "CABLE TO THE SWITCHES.",
+                "NW DAM STAIRS TO B2.",
+                "BATTLE WICK FIRST.",
+                "THEN USE FOUR CONTROLS.",
             ],
         );
     }
@@ -764,9 +764,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "SLACK WATER",
             [
                 "THE CURRENT HAS SLOWED.",
-                "CROSS THE SLUICE BRIDGE",
-                "AND CHECK THE NET BELOW",
-                "THE FALLS.",
+                "FOLLOW WEST BASIN TO",
+                "BARBELISK BELOW FALLS.",
+                "FACE FISH, A, SAY YES.",
             ],
         );
     }
@@ -776,10 +776,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "THE WEST GATE",
             [
-                "A BARBELISK IS CAUGHT",
-                "IN THE SLUICE. TAKE THE",
-                "WEST GATE AND CHECK THE",
-                "WHEEL ON THE FAR BANK.",
+                "A BARBELISK IS CAUGHT.",
+                "TAKE OPEN WEST PATH.",
+                "FACE THE BRASS VALVE.",
+                "PRESS A AND ANSWER YES.",
             ],
         );
     }
@@ -791,7 +791,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "GRIT LEFT HIS POST, BUT",
                 "THE GATES ARE STILL SHUT.",
-                "TALK TO THE WORKER",
+                "WORKER AT THE WEST LOCK",
                 "NORTH OF THE LIFT.",
             ],
         );

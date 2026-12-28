@@ -2228,6 +2228,31 @@ mod tests {
     }
 
     #[test]
+    fn basin_field_notes_require_worker_valve_fish_then_wick() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_LIGHTHOUSE_SIGNAL".into(),
+            "EVENT_MN_SURVEY_CHIEF_DEFEATED".into(),
+            "EVENT_MN_ARC_LINK_SENT".into(),
+            "EVENT_MN_RADIO_ICE_CLEAR".into(),
+        ]);
+        for (receipt, heading, phrase) in [
+            ("BASIN_GUARD", "THE LIFT WORKER", "WORKER AT THE WEST LOCK"),
+            ("BASIN_WORKER", "THE WEST GATE", "OPEN WEST PATH. FACE THE BRASS VALVE. PRESS A AND ANSWER YES."),
+            ("BASIN_DIVERTED", "SLACK WATER", "WEST BASIN TO BARBELISK BELOW FALLS. FACE FISH, A, SAY YES."),
+            ("BASIN_RESCUE", "THE RESERVOIR", "NW DAM STAIRS TO B2. BATTLE WICK FIRST."),
+            ("BASIN_WATCH", "TWO SWITCHES", "1: E CUT"),
+        ] {
+            flags.insert(format!("EVENT_MN_{receipt}"));
+            let page = field_notes(&flags, &badges, &pack);
+            native(&page);
+            assert_eq!(page.heading, heading);
+            assert!(page.body.join(" ").contains(phrase), "{page:?}");
+        }
+    }
+
+    #[test]
     fn basin_field_notes_name_actual_numbered_controls_and_shortcut() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);
