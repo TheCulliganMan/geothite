@@ -287,6 +287,20 @@ impl Face {
 // faces on the otherwise life-size regional adults. A single fitted profile
 // keeps the eyes/jaw readable and the accessories on the skull.
 fn portrait_scale(d: &Design) -> Vec3 {
+    // Match the authentic oversized 16px ICE heads, but grade the actual
+    // native skull and head-owned clothing exactly once around the same
+    // neck pivot. Never change field world scale or the animation skeleton.
+    if let Some(source)=crystal_render_api::northstar_cast::team_ice_source(d.source) {
+        return match source {
+            "mn_portrait_ice_agent" => v(0.627,0.704,0.685),
+            "mn_portrait_ice_operative" => v(0.616,0.702,0.677),
+            "mn_portrait_ice_enforcer" => v(0.601,0.684,0.652),
+            "mn_ice_dax" => v(0.617,0.698,0.671),
+            "mn_ice_tova" => v(0.624,0.704,0.676),
+            "mn_ice_bell" => v(0.614,0.698,0.675),
+            _ => unreachable!(),
+        };
+    }
     let young = d.height < 1.22;
     let broad = d.width > 1.08;
     if young {
@@ -362,13 +376,13 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     features::draw(m, d, &f, &e, style);
     if style.is_none() && matches!(d.source, "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_ice_dax") {
         // Curved knitted face covering, head-joint bound, below the eyes.
-        f.panel(m, [0x222321, 0x393a33], [-0.44, 0.44], 0.105, |t| {
+        f.panel(m, [0x242720, 0x394035], [-0.45, 0.45], 0.075, |t| {
             let x = (2. * t - 1.).abs();
-            [2.70 + 0.105*x, 2.938 + 0.024*x]
+            [2.70 + 0.105*x, 2.914 + 0.028*x]
         });
-        f.panel(m, [0x292b27, 0x45463b], [-0.42, 0.42], 0.111, |t| {
+        f.panel(m, [0x293027, 0x535b48], [-0.43, 0.43], 0.081, |t| {
             let x = (2. * t - 1.).abs();
-            [2.915 + 0.024*x, 2.935 + 0.024*x]
+            [2.898 + 0.028*x, 2.916 + 0.028*x]
         });
     }
     let locks = m.positions.len();
@@ -438,6 +452,31 @@ mod tests {
                     joint[0] == SHOULDERS && x.abs() < 0.15 && z.abs() < 0.18 && y > chin + 0.05
                 });
             assert!(overlap, "{} has a gap above the neck", d.source);
+        }
+    }
+
+    #[test]
+    fn ice_field_skulls_have_compact_readable_anime_proportions() {
+        use super::super::Model;
+        for source in ["mn_portrait_ice_agent", "mn_portrait_ice_operative",
+            "mn_portrait_ice_enforcer", "mn_ice_dax", "mn_ice_tova", "mn_ice_bell"] {
+            let model = Model::find(source).expect("catalogued ICE role");
+            let d = model.design();
+            let mut m = Figure::default();
+            build(&mut m, d);
+            let skull = &m.positions[..Face::new(d).rows.len() * SKULL_SECTIONS];
+            let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+            for point in skull.iter().copied().map(Vec3::from_array) {
+                lo = lo.min(point);
+                hi = hi.max(point);
+            }
+            let size = hi - lo;
+            // Player-quality adult chibi, not a uniformly stretched character.
+            assert!((0.65..0.71).contains(&size.x), "{source}: head width {}", size.x);
+            assert!((0.70..0.75).contains(&size.y), "{source}: head height {}", size.y);
+            assert!((0.90..0.98).contains(&(size.x / size.y)), "{source}: skull aspect");
+            assert!(m.normals.iter().all(|n| Vec3::from_array(*n).is_normalized()));
+            assert!(m.joints[..skull.len()].iter().all(|j| j[0] == H));
         }
     }
 

@@ -61,6 +61,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         super::super::everyday_portraits::profile(d)
             .map_or((w, h), |p| (w * p[3].sqrt(), h * p[3]))
     } else { (w, h) };
+    let (w,h) = if !closed && crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
+        (w*1.08,h*1.24)
+    } else {(w,h)};
     let line = match d.source {
         "mn_leader_varel" => 0.039,
         "mn_leader_torven" | "mn_portrait_pokefan_m" => 0.035,
