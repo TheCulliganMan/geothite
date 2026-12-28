@@ -795,6 +795,8 @@ pub(super) fn append(
                 // Original source museum shell.
             } else if capitol_archives::wall(&mut k,p) {
                 // Native records-shell construction.
+            } else if p.map=="MnWcnBrainerdLockworks" && city_fixtures::floor(&mut k,b'W') {
+                // Exact freestanding native interlocking signal display.
             } else if department::wall(&mut k,p) {
                 // Shared department construction and native sign faces.
             } else if training_courts::wall(&mut k,p) {

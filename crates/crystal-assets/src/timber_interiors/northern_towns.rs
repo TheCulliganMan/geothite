@@ -306,6 +306,25 @@ impl DistrictRoom {
                             .context("Mille Lacs bathymetric exhibit finish")?;
                     }
                 }
+                // The actual Brainerd rail signal and lock demonstrations
+                // keep their original solid source lot and event coordinates.
+                if self.name=="MnWcnBrainerdLockworks"
+                    && self.palette=="WcnBrainerdPalette" && block==0x0a
+                    && (2..=3).contains(&y)
+                {
+                    let display=match x {
+                        2..=5=>Some(("signalPanel",2)),
+                        10..=13=>Some(("lockModel",10)),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox))=display {
+                        let (ix,iy)=(x-ox,y-2);
+                        if name==format!("WcnBrainerd{prefix}{ix}_{iy}") {
+                            cell.set_classic(art,&format!("craft_Brainerd_{prefix}{ix}_{iy}"),&self.palette)
+                                .context("Brainerd actual signal and lock displays")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -528,6 +547,34 @@ fn mille_lacs_bathymetric_exhibit_keeps_actual_sonar_and_shop() -> Result<()> {
         }
     }
     assert_eq!(changed,24);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",8,&wrong)?.is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn brainerd_lockwork_displays_respect_original_signal_and_lock_signs() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnWcnBrainerdLockworks").expect("Brainerd lockworks");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(8,6));
+    assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[3,3],[11,3]]);
+    assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[8,5],[11,8]]);
+    assert_eq!(room.shop.as_ref().unwrap().id,"MART_WCN_BRAINERD");
+    let projection=room.project(art,"house",8,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_Brainerd_") {
+            let (x,y)=(i%16,i/16);
+            assert!(((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&y));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,16);
     let mut wrong=blocks.clone();wrong[0]^=1;
     assert!(room.project(art,"house",8,&wrong)?.is_none());
     Ok(())
