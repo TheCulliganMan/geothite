@@ -520,7 +520,7 @@ fn beat(
         ];
         reply.extend(say(m, "MnN2NorthSivrenShoreText", &[
             "SIVREN: I'll check the northern landing. Meet our ranger at the east pier, just north of the OUTFITTER. He has HM SURF for you.",
-            "Then follow ROUTE 7 north to LEECH LAKE. I'll warn the others.",
+            "Then follow ROUTE 7 north to LEECH LAKE. I'll warn ELLE to meet you on the shore as you enter.",
         ]));
         reply.push(c("setlasttalked", &[actor]));
         acted.splice(at..at, reply);
@@ -699,7 +699,7 @@ impl GameDataSet {
                         ],
                         &[
                             "RANGER: You beat Sivren! The same thing happened at Leech Lake.",
-                            "Sivren is heading north. Find Elle on the shore. She saw the survey boat.",
+                            "Sivren is heading north. ELLE will meet you at the shore as you enter LEECH LAKE. She saw the survey boat.",
                             "Find me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE.",
                         ],
                         &[EXPEDITION, "EVENT_MN_BRAINERD_REPORT"],
@@ -734,7 +734,7 @@ impl GameDataSet {
                         &[
                             "ELLE: That LOOBIT used to nest beside the water. It hurt its wing trying to reach a shrinking pool!",
                             "I saw an ICE truck pass at dawn, then heard a pump start. I wrote down the time for Mina.",
-                            "Josie went after it. Take ROUTE 8 north to BEMIDJI. Find Officer MINA and tell her what I saw!",
+                            "Josie went after it. Take the road out of the north end of LEECH LAKE to ROUTE 8. Officer MINA will meet you as you enter BEMIDJI. Tell her I heard the pump at dawn!",
                         ],
                         &[LEECH],
                         None,

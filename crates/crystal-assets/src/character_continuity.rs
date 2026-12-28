@@ -433,7 +433,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2NorthMnBrainerdExpeditionText",
                 &[
                     "RANGER: Well done, you beat SIVREN! The lake at Leech fell too.",
-                    "Meet me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE. Find ELLE; she saw the survey boat.",
+                    "Meet me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE. ELLE will meet you as you enter; she saw the survey boat.",
                 ],
             ),
         ],

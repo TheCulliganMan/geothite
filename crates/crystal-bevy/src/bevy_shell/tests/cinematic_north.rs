@@ -723,9 +723,10 @@ fn northern_brainerd_expedition_and_elle_actual_seam_lanes() -> anyhow::Result<(
                 assert!(r.data().maps[city].objects.iter().any(|o|
                     o.script == "MN_BRAINERD_RANGER" && (o.x,o.y) == (49,20)));
                 super::winona::cinematic_read(&mut c,reply,
-                    &["east pier","OUTFITTER","HM SURF","ROUTE 7","LEECH LAKE"]);
+                    &["east pier","OUTFITTER","HM SURF","ROUTE 7","LEECH LAKE","ELLE to meet you on the shore as you enter"]);
             } else {
-                super::winona::cinematic_read(&mut c,label,&["ROUTE 8","BEMIDJI","MINA"]);
+                super::winona::cinematic_read(&mut c,label,&[
+                    "north end of LEECH LAKE","ROUTE 8","MINA will meet you as you enter BEMIDJI","pump at dawn"]);
             }
             finish(&mut c);
             assert!(event(&c,scene));
