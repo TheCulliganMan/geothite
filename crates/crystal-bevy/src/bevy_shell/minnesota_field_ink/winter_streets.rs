@@ -499,6 +499,14 @@ impl<'a> Native<'a> {
         true
     }
 
+    pub(super) fn draw_boundary_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if self.field.map.map_name!="MnBoundaryWaters"||!matches!(glyph,0xc8..=0xd1){return false;}
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
+        let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
+        self.field.block(x,y)==Some(block)&&super::boundary_pier::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
+            && super::boundary_pier::paint(tile,glyph,self.light,[u,v])
+    }
     pub(super) fn draw_mille_rim(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};

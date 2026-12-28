@@ -2887,3 +2887,31 @@ fn mille_lacs_native_dry_rim_and_shared_pier_have_matching_winter_material() -> 
         ensure!(runtime.data().maps[name].blocks==original,"native dry rim changed collision {name}");
     }Ok(())
 }
+
+/// The late-game Boundary Waters' original lake pier and survey deck both
+/// use authentic winter wood while retaining the original native joints.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn boundary_waters_native_fishing_pier_and_survey_boardwalk_have_real_winter_wood() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnBoundaryWaters";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Boundary Waters pier source")?;
+    let blocks=[0x85,0x86,0xc8,0xc9,0xcc,0xce,0xcf,0xea];ensure!(map.attributes.tileset_name=="mn_boundary_safari"&&ts.palette_map.get(0xc8..0xd2)==Some(&[13;10]),"native ten-piece deck palette");
+    let mut board=Vec::new();let mut protected=Vec::new();for y in 0..h*4 {for x in 0..w*4 {let b=original[y/4*w+x/4];let g=layout[b as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2].as_str();let xy=(x as u32*8,y as u32*8);
+        if blocks.contains(&b)&&matches!(g,0xc8..=0xd1){if role=="FLOOR"{board.push(xy);}else {protected.push(xy);}}
+    }}
+    ensure!(board.len()>=150,"actual original lake and boardwalk deck area");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {let mut actors=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut actors)?;let mut actors=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut actors)?;
+        let old=if hour==12 {[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let new=if hour==12 {[[224,238,246],[211,198,172],[164,148,140],[88,89,103]]}else{[[106,117,210],[98,95,168],[73,67,117],[29,36,75]]};
+        let mut changed=0;let mut snowy=0;let mut main=0;let mut survey=0;let mut variants=std::collections::BTreeSet::new();
+        for &(x,y) in &board {let mut indices=Vec::new();let mut art=Vec::new();for i in 0..64 {let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(k)=old.iter().position(|c|p[..3]==*c){indices.push(k);}else{break;}let p=frozen.get_pixel(x+i%8,y+i/8).0;art.push([p[0],p[1],p[2]]);}
+            if indices.len()!=64||!art.iter().all(|c|new.contains(c)){continue;}if art.iter().any(|&c|c==new[0]){snowy+=1;if x<520{main+=1;}else{survey+=1;}}
+            for i in 0..64 {if indices[i]>=2 {assert_eq!(art[i],new[indices[i]],"winter pier dark join or timber grain lost");}else {assert!(art[i]==new[0]||art[i]==new[1]);}}
+            changed+=1;variants.insert(art);
+        }
+        let leaked=protected.iter().filter(|&&(x,y)|(0..64).any(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==new[0])).count();
+        ensure!(changed>80&&snowy>70&&main>20&&survey>20&&variants.len()>40&&leaked==0,"Boundary Waters native winter deck hour={hour}, changed={changed}, snowy={snowy}, lake={main}, survey={survey}, motifs={}, nonfloor leakage={leaked}",variants.len());
+        if let Some(dir)=env::var_os("NORTHSTAR_BOUNDARY_PIER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native pier role/footprint changed");Ok(())
+}
