@@ -568,7 +568,7 @@ fn cinematic_restored_harbor_engineer_harbor_badge_then_ely() -> anyhow::Result<
     assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
     capture(&mut c,"restored-harbor-engineer");
     c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","restored-harbor-engineer")?;
-    super::winona::cinematic_read(&mut c,"MnN2LateHarborThanksText", &["NOREK","HARBOR BADGE","ELY","LEAGUE"]);
+    super::winona::cinematic_read(&mut c,"MnN2LateHarborThanksText", &["MINA","freight papers","meter","radio tape","witnesses","NOREK","HARBOR BADGE","ELY","LEAGUE"]);
     finish(&mut c);
     assert!(event(&c,HARBOR));
     assert!(event(&c,RESTORED));

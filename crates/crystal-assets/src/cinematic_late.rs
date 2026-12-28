@@ -808,6 +808,8 @@ impl GameDataSet {
                 HARBOR,
                 &[
                     "ENGINEER: The creek gauges are rising! Winona called. Rochester called. Boats are afloat again. You did it!",
+                    "MINA called too. Ellis's freight papers, Finn's meter and the real radio tape are together in her report now.",
+                    "She says nobody gets to call this a dry spell again. You brought the witnesses home.",
                     "NOREK has reopened DULUTH GYM. He wants to challenge you himself.",
                     "Once you win the HARBOR BADGE, go north to ELY and register for the LEAGUE.",
                 ],
