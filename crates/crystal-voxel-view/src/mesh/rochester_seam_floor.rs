@@ -34,9 +34,6 @@ impl Side {
     pub(super) fn pigment(self, source: [f32; 4], local: [f32; 2], snow: f32) -> [f32; 4] {
         let [x, y] = self.world(local);
         let weight = rochester_seam_weight(x, y);
-        if weight <= 0. {
-            return source;
-        }
         // Linear colors of shared moss and shaded fresh snow. Continuous
         // grain is keyed in common world coordinates, not the camera frame.
         let broad = super::new_bark::meadow_noise(x * 0.25, y * 0.25);
@@ -44,6 +41,23 @@ impl Side {
         let variation = broad * 0.055 + fine * 0.035;
         let clear = [0.244, 0.402, 0.168];
         let winter = [0.81, 0.87, 0.92];
+        // A tree-backed Route2 plot is orchard turf in the native 2D art,
+        // even south of the actual overlapping Rochester edge. It must not
+        // inherit the yellow open field pigment simply because the nearest
+        // authenticated plain-lawn donor comes from the prairie bank.
+        // No crop/road/flower is admitted by Side::owned.
+        let mut source = source;
+        if self == Self::Route {
+            let orchard = [0.235, 0.365, 0.135];
+            let live_clear = 1. - snow.clamp(0., 1.);
+            for i in 0..3 {
+                source[i] =
+                    (source[i] + (orchard[i] + variation - source[i]) * live_clear).clamp(0., 1.);
+            }
+        }
+        if weight <= 0. {
+            return source;
+        }
         let target: [f32; 3] = std::array::from_fn(|i| {
             clear[i] + (winter[i] - clear[i]) * snow.clamp(0., 1.) + variation
         });
@@ -73,7 +87,11 @@ mod tests {
                 }
             }
         }
-        assert_eq!(Side::Route.pigment(farm, [82., 26.], 0.), farm);
+        let orchard = Side::Route.pigment(farm, [82., 26.], 0.);
+        assert!(orchard[1] > orchard[0] && orchard[1] > orchard[2]);
+        let south = Side::Route.pigment(farm, [116., 67.], 0.);
+        assert!(south[1] > south[0] && south[1] > south[2]);
+        assert_eq!(Side::Route.pigment(farm, [116., 67.], 1.), farm);
         assert_eq!(Side::Rochester.pigment(city, [38., 34.], 0.), city);
         assert!(Side::owned("MnR02C00R00", Some("johto/tree")).is_some());
         assert!(Side::owned("MnRochester", Some("winter/pine")).is_some());
