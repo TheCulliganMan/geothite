@@ -1412,6 +1412,24 @@ mod tests {
     }
 
     #[test]
+    fn nibbin_has_original_dark_dorsal_stripe_bright_cheeks_and_dark_inner_brush() {
+        let parts=SEED_CHEEKS.parts.iter().filter(|p|p.species=="nibbin").collect::<Vec<_>>();
+        for name in ["continuous seed-belly and shoulders","sculpted seed cheek skull and brow"] {
+            let p=parts.iter().find(|p|p.name==name).unwrap();
+            assert!(p.positions.iter().zip(&p.pigments)
+                .filter(|(v,w)|v[2]< -2.&&v[0].abs()<6.&&w[2]>0.5).count()>45);
+            assert!(p.positions.iter().zip(&p.pigments)
+                .filter(|(v,w)|v[2]< -2.&&v[0].abs()>14.&&w[1]>0.65).count()>40);
+            assert!(p.positions.iter().zip(&p.pigments)
+                .filter(|(v,w)|v[2]>12.&&w[0]>0.7).count()>125);
+        }
+        let tail=parts.iter().find(|p|p.name=="continuous curled striped brush").unwrap();
+        assert_eq!(tail.joint,"brush");
+        assert!(tail.pigments.iter().filter(|w|w[2]>0.5).count()>300);
+        assert!(tail.pigments.iter().filter(|w|w[1]>0.65).count()>500);
+    }
+
+    #[test]
     fn seed_cheek_family_has_original_armor_progression_and_limb_owners() {
         for (name, parts, vertices, armor) in [
             ("nibbin", 11, 6810, 0),

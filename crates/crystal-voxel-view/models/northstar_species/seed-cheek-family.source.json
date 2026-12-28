@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "seed-cheek-family.blend",
-    "sha256": "6a8987fe5ded258bacfc40a4a121d83cd3d5430085c8c85b6ac50cebba5b8a5b"
+    "sha256": "5c60ce3a367add53615fbe3526543547629656f717f506feb975c2b3e57ab55c"
   },
   "evaluated_native_mesh": {
     "filename": "seed-cheek-family.json",
-    "sha256": "4e08db98420ace46eabf11379f3674e762faf499bda50fb21390af7ab97b1f6f"
+    "sha256": "a5b8fda2ed4ac757514c967e716128781a2ee43ada6adb199b3a5846213e41f2"
   },
   "builder": "tools/build-northstar-seed-cheeks.py",
   "cpu_preview": "tools/render-northstar-seed-cheeks.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview. Nibbin juvenile rear stripe, cream cheek and sculpted dark inner brush refined to match the approved native sprite; Cacheek/Furrowbank preserved.",
   "species": [
     {
       "name": "nibbin",
