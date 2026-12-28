@@ -3624,3 +3624,38 @@ fn town_native_buoy_chains_match_frozen_lakes_without_changing_roles() -> Result
     }
     Ok(())
 }
+
+/// The River Park's dormant rose beds already have genuine snow. Their
+/// original raised brick frames must have frosted caps too, keeping every
+/// authored wall/flower/footpath and original brick mask.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route4_native_parterre_rims_match_winter_promenade_without_changing_wall() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnR04C00R00";let map=&runtime.data().maps[name];let original=map.blocks.clone();
+    let(w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native park parterre rim source")?;
+    ensure!(map.attributes.tileset_name=="mn_river_park","native River Park source");
+    let mut sites=Vec::new();for y in 0..h*4{for x in 0..w*4{
+        let b=original[y/4*w+x/4];let g=layout[b as usize*16+y%4*4+x%4];let role=&ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2];
+        if matches!(b,0x1c|0x1d|0x1e|0x20|0x22|0x24|0x25|0x26)&&matches!(g,0x37..=0x39|0x47|0x49|0x57..=0x59)&&role=="WALL"&&ts.palette_map[g as usize]==5{sites.push((x as u32*8,y as u32*8));}
+    }}
+    ensure!(sites.len()==124,"native parterre exact footprint");
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22]{
+        let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+        let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let warm=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let tint=|[r,g,b]:[u8;3]|if hour==12{[r,g,b]}else{let(r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
+        let powder=[[236,247,254],[207,213,208],[176,150,127],[92,87,92]].map(tint);
+        let mut verified=0;for &(x,y)in &sites{
+            let mut indices=Vec::new();for i in 0..64{let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(n)=warm.iter().position(|c|p[..3]==*c){indices.push(n);}else{break;}}
+            if indices.len()==64&&(0..64).all(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==powder[indices[i as usize]]){verified+=1;}
+        }
+        ensure!(verified==124,"native park winter rim shape {verified}/124 hour={hour}");
+        if let Some(dir)=env::var_os("NORTHSTAR_PARK_RIM_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native park wall/terrain changed");
+    Ok(())
+}
