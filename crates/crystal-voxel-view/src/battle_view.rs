@@ -708,6 +708,7 @@ struct BattleScene {
     actors: [Option<ActorInstance>; 2],
     partners: [Option<ActorInstance>; 2],
     formation: Option<double_arena::Formation>,
+    double_fit: Option<double_arena::FitCache>,
     species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
     native_idle_bounds: HashMap<Arc<str>, ((Vec3, Vec3),Vec<(Vec3,Vec3)>)>,
@@ -1027,12 +1028,28 @@ fn sync_battle_layout(
             }
             BattleBody::source_card(battler.texture_size.x / battler.texture_size.y)
         });
-        let (arena, formation) = double_arena::layout(bodies, &frame, viewport, &ui_bounds);
+        let native=!frame.use_source_scene && !frame.uses_source_scanlines() && frame.capture.is_none()
+            && frame.trainers.iter().flatten().all(|trainer|!trainer.visible)
+            && (0..4).all(|slot|frame.actor(slot).is_some_and(|battler|
+                battler.allow_species_model && !uses_source_picture(&frame,battler)
+                && (!battler.shiny || battler.model_palette.is_some())))
+            && frame.doubles.as_ref().is_some_and(|d|d.poses.iter().all(|pose| {
+                let faint=pose.cue.as_ref().is_some_and(|cue|cue.kind==VisualBattleCueKind::Faint);
+                pose.scale<=1. && pose.offset.x.abs()<=16. &&
+                (faint || pose.offset.y.abs()<=18.)
+            }));
+        // A closer command lens is valid only when no source card/clip
+        // displaces the real rig. The full-motion lens is pre-proved at
+        // the same stations and cannot change mid-action.
+        let command=frame.doubles.as_ref().is_some_and(|d|d.objects.is_empty()
+            && d.poses.iter().all(|pose|pose.cue.is_none() && pose.offset==Vec2::ZERO && pose.scale==1.));
+        let (arena, formation) = double_arena::cached_layout(&mut scene.double_fit,bodies,&frame,viewport,&ui_bounds,native,command);
         scene.formation = Some(formation);
         layout.set_if_neq(arena);
         return;
     }
     scene.formation = None;
+    scene.double_fit = None;
     let bodies: [Option<BattleBody>; 2] = std::array::from_fn(|index| {
         let Some(battler) = frame.battlers[index].as_ref() else {
             // A temporarily empty active-party slot is not a renderer switch.

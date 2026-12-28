@@ -956,6 +956,12 @@ impl BattleSceneLayout {
         self.fit_camera(points);
     }
 
+    /// A four-station native rig fit uses the same HUD frustum solver as
+    /// singles, not the oversized legacy trainer/card rectangle.
+    pub(crate) fn fit_native_formation(&mut self, points:&[Vec3])->bool {
+        self.fit_asymmetric_portrait(points)
+    }
+
     pub(crate) fn for_bodies(bodies: [Option<BattleBody>; 2], viewport: Vec2) -> Self {
         Self::for_free_stage(bodies, viewport, true)
     }
