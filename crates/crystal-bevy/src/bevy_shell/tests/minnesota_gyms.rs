@@ -4458,3 +4458,63 @@ fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
     }
 }
 
+
+#[test]
+#[ignore = "real first badge battle and older-save door-local handoff; not a campaign run"]
+fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
+    const GYM:&str="MnRochesterGym";
+    const VAREL:&str="MnRochesterGymLeader";
+    const GUIDE:&str="MnRochesterGymGuide";
+    const B1:&str="EVENT_MN_N2_B1_HANDOFF";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[GYM];
+    assert!(map.scripts.contains_key("MnN2SouthVarelLocal"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(VAREL)&&(o.x,o.y)==(10,2)));
+    let mut c=super::interior_life::fixture(&root,&r,GYM,(10,3));
+    let state=c.shell.shell.session_mut().state_mut();
+    for flag in ["EVENT_MN_DELIVERED_ROCHESTER_PARCEL","EVENT_MN_N2_IVY_REPORT_SENT","EVENT_MN_N2_TAMARACK_DEBRIEF",
+        "EVENT_MN_JOSIE_BLUFF_WON","EVENT_MN_GYM_1_COURT_OPEN","EVENT_MN_GYM_1_TRAINER_1_DEFEATED","EVENT_MN_GYM_1_TRAINER_2_DEFEATED"] {
+        state.flags.set_event_flag(flag,true).expect("declared prior first-court condition");
+    }
+    for species in ["BOREALYNX","VALORYTHM"] {
+        let p=r.data().create_pokemon(species,80,Dv::default()).expect("original local review partner");
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c,GameButton::Up);press(&mut c,GameButton::A);
+    battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnN2SouthVarelCueText");
+    assert_eq!(c.snapshot().expect("local leader pose").visible_object_runtime_tiles[VAREL],crystal_core::world::map::TilePosition::new(9,3));
+    assert!(c.shell.shell.session().state().badges.johto[0]);
+    assert!(!event(&c,B1));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("22-varel-handoff.crystalsave")).expect("actual first badge checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","22-varel-handoff").expect("native 2D frame");
+    }
+    super::winona::cinematic_read(&mut c,"MnN2SouthVarelCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
+    finish(&mut c);
+    assert!(event(&c,B1));assert!(event(&c,"EVENT_MN_GYM_1_TM_RECEIVED"));
+    assert_eq!(c.snapshot().expect("leader restored").visible_object_runtime_tiles[VAREL],crystal_core::world::map::TilePosition::new(10,2));
+    c=continue_save(&mut c,&root,&r);assert!(event(&c,B1));
+    // An older first-badge save that never heard the handoff walks through the
+    // actual city facade; the standing southern guide owns that local scene.
+    let mut legacy=super::interior_life::fixture(&root,&r,"MnRochester",(26,19));
+    let state=legacy.shell.shell.session_mut().state_mut();
+    state.badges.johto[0]=true;
+    state.flags.set_engine_flag("ENGINE_ZEPHYRBADGE",true).expect("older care badge");
+    for flag in ["EVENT_MN_GYM_1_DEFEATED","EVENT_MN_N2_IVY_REPORT_SENT","EVENT_MN_N2_TAMARACK_DEBRIEF","EVENT_MN_DELIVERED_ROCHESTER_PARCEL"] {
+        state.flags.set_event_flag(flag,true).expect("older story state");
+    }
+    assert!(state.storage.party.add_pokemon(r.data().create_pokemon("KINDLIT",12,Dv::default()).expect("existing older-save partner")));
+    state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut legacy.shell);
+    super::winona::travel(&mut legacy,GameButton::Up,GYM,(12,16));
+    super::northstar_ice_lair::page(&mut legacy,"MnN2SouthVarelGuideCueText");
+    assert_eq!(legacy.snapshot().expect("local legacy guide").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(14,15));
+    super::winona::cinematic_read(&mut legacy,"MnN2SouthVarelGuideCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
+    finish(&mut legacy);assert!(event(&legacy,B1));
+    assert_eq!(legacy.snapshot().expect("guide restored").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(16,15));
+    legacy=continue_save(&mut legacy,&root,&r);assert!(event(&legacy,B1));
+    assert!(!legacy.snapshot().expect("no replay").ui.text_window_open);
+}
