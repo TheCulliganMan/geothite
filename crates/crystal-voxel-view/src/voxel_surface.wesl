@@ -3063,17 +3063,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Resolve sky occlusion even on flat painted surfaces that receive
         // direct light. Avoid applying a second directional shadow.
         shaded *= mix(vec3<f32>(1.0), indirect_occlusion, 0.6 * day);
-        // Scatter cool sky light through the middle distance. The near
-        // street keeps its painted colors, while successive blocks and
-        // treelines lose contrast before the far terrain fog takes over.
-        // Survey camera altitude is not horizontal haze. Preserve the same
-        // clock, cloud plane, snow, shadows and pigment response without
-        // blanket-fogging every tile from the high orthographic eye.
-        let range_cells = -view_position.z * terrain.sun_plane.z;
-        let air = select(smoothstep(21.0, 77.0, range_cells), 0.0, terrain.guide_survey.x > 0.5);
-        let vapor = mix(vec3<f32>(0.015, 0.043, 0.078),
-            ambient_tint * vec3<f32>(0.47, 0.64, 0.76), ambient_gain);
-        shaded = mix(shaded, vapor, air * (0.13 + 0.08 * day));
+        // Keep all terrain pigments at their actual lighting and contrast,
+        // including distant terrain, rather than adding a second fog layer.
         // Keep the warm key in the sunlit faces without clipping the
         // brightest autumn reds and golds to the same flat pigment.
         let excess = max(shaded - vec3<f32>(0.65), vec3<f32>(0.0));

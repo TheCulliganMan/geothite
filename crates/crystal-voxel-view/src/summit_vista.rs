@@ -133,22 +133,17 @@ pub(super) fn register(app: &mut App) {
         .init_resource::<SummitBackdropStatus>()
         .init_resource::<Build>()
         .add_systems(Update, sync.after(crate::sync_voxel_view))
-        .add_systems(Update, summit_fog.after(crate::sync_voxel_atmosphere));
+        .add_systems(Update, summit_projection.after(crate::sync_voxel_atmosphere));
 }
-fn summit_fog(
+fn summit_projection(
     frame: Res<VisualWorldFrame>,
     settings: Res<VoxelViewSettings>,
-    clock: Option<Res<crystal_render_api::VisualWorldClock>>,
     build: Option<Res<Build>>,
-    mut cameras: Query<
-        (&mut bevy::pbr::DistanceFog, Option<&mut Projection>),
-        With<crate::VoxelWorldCamera>,
-    >,
+    mut cameras: Query<&mut Projection, With<crate::VoxelWorldCamera>>,
 ) {
     if !enabled(&frame) || !settings.enabled {
         return;
     }
-    let second = clock.and_then(|c| c.seconds_of_day()).unwrap_or(43200);
     let scale = tower_fit::transform(
         &frame,
         IVec2::ZERO,
@@ -156,15 +151,8 @@ fn summit_fog(
     )
     .scale
     .x;
-    for (mut fog, projection) in &mut cameras {
-        fog.color = crate::day_cycle::DayCycle::at_seconds(second).horizon;
-        fog.falloff = bevy::pbr::FogFalloff::Linear {
-            start: 1600. * world_units(&frame) * scale,
-            end: 5000. * world_units(&frame) * scale,
-        };
-        if let Some(mut projection) = projection
-            && let Projection::Perspective(p) = &mut *projection
-        {
+    for mut projection in &mut cameras {
+        if let Projection::Perspective(p) = &mut *projection {
             p.far = p.far.max(6000. * world_units(&frame) * scale);
         }
     }
@@ -1414,10 +1402,10 @@ mod tests {
         );
     }
     #[test]
-    fn summit_haze_tracks_the_clock_and_clears_in_other_rooms() {
+    fn summit_projection_keeps_clear_distance_and_clock_sky() {
         use bevy::{
             anti_alias::fxaa::Fxaa,
-            pbr::{DistanceFog, FogFalloff},
+            pbr::DistanceFog,
         };
         use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldClock};
         let mut app = App::new();
@@ -1449,40 +1437,29 @@ mod tests {
             second_of_minute: 0,
         })
         .init_resource::<crate::live_profiles::LiveProfiles>()
-        .add_systems(Update, (crate::sync_voxel_atmosphere, summit_fog).chain());
+        .add_systems(Update, (crate::sync_voxel_atmosphere, summit_projection).chain());
         let camera = app
             .world_mut()
             .spawn((
                 crate::VoxelWorldCamera,
                 Camera::default(),
-                DistanceFog::default(),
+                Projection::Perspective(PerspectiveProjection::default()),
                 Fxaa::default(),
             ))
             .id();
         app.update();
-        let day = app.world().get::<DistanceFog>(camera).unwrap().color;
-        assert!(matches!(
-            app.world().get::<DistanceFog>(camera).unwrap().falloff,
-            FogFalloff::Linear {
-                start: 1600.,
-                end: 5000.
-            }
-        ));
-        app.world_mut()
-            .resource_mut::<VisualWorldClock>()
-            .minute_of_day = Some(0);
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
+        assert!(matches!(app.world().get::<Projection>(camera).unwrap(),
+            Projection::Perspective(p) if p.far >= 6000.));
+        let day=app.world().get::<Camera>(camera).unwrap().clear_color.clone();
+        app.world_mut().resource_mut::<VisualWorldClock>().minute_of_day = Some(0);
         app.update();
-        let night = app.world().get::<DistanceFog>(camera).unwrap().color;
-        assert!(
-            night.to_linear().to_vec4().truncate().length()
-                < day.to_linear().to_vec4().truncate().length()
-        );
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
+        let night=app.world().get::<Camera>(camera).unwrap().clear_color.clone();
+        assert_ne!(format!("{day:?}"),format!("{night:?}"));
         app.world_mut().resource_mut::<VisualWorldFrame>().map_id = "TinTower9F".into();
         app.update();
-        assert_eq!(
-            app.world().get::<DistanceFog>(camera).unwrap().color,
-            Color::NONE
-        );
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
     }
     #[test]
     fn city_anchor_stays_at_the_real_tower_door_when_the_roof_grid_moves() {

@@ -283,7 +283,6 @@ mod tests {
             .world_mut()
             .spawn((
                 Camera::default(),
-                DistanceFog::default(),
                 bevy::anti_alias::fxaa::Fxaa::default(),
                 VoxelWorldCamera,
             ))

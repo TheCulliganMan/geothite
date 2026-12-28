@@ -12,7 +12,7 @@ use bevy::{
     image::ImageSampler,
     light::CascadeShadowConfigBuilder,
     mesh::skinning::SkinnedMeshInverseBindposes,
-    pbr::{DistanceFog, FogFalloff},
+    pbr::DistanceFog,
     prelude::*,
     reflect::TypePath,
     render::{
@@ -1622,14 +1622,6 @@ fn setup_battle_scene(
         ),
         RenderLayers::layer(BATTLE_LAYER),
         BattleCamera,
-        DistanceFog {
-            color: rgb(palette(VisualBattleEnvironment::Meadow).sky),
-            falloff: FogFalloff::Linear {
-                start: 19.0,
-                end: 39.0,
-            },
-            ..default()
-        },
         Fxaa {
             enabled: true,
             ..default()
@@ -2122,7 +2114,6 @@ fn sync_battle_scene(
         (
             &mut Camera,
             &mut Transform,
-            &mut DistanceFog,
             &mut Projection,
         ),
         (
@@ -2270,7 +2261,7 @@ fn sync_battle_scene(
     status.map_scenery_fallback_reason = (settings.enabled && frame.active
         && frame.doubles.is_none() && !scenery.accepted())
         .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
-    for (mut camera, mut transform, mut fog, mut projection) in &mut cameras {
+    for (mut camera, mut transform, mut projection) in &mut cameras {
         if camera.is_active != active {
             camera.is_active = active;
         }
@@ -2281,18 +2272,7 @@ fn sync_battle_scene(
                     p.far = layout.far;
                 }
             }
-            let (fog_start, fog_end) = scenery
-                .fog_range()
-                .unwrap_or((layout.distance + 10.0, layout.distance + 30.0));
             let kettle_gorge = regional_stage && kettle_arena(&frame);
-            let fallback_water = regional_stage && frame.environment == VisualBattleEnvironment::Water && !kettle_gorge;
-            let former_alpha = if frame.map_id.starts_with("Route") {0.12} else {0.38};
-            fog.falloff = FogFalloff::Linear {
-                start: fog_start,
-                end: if fallback_water {
-                    shore::horizon_fog_end(fog_start, fog_end, layout.far, former_alpha)
-                } else { fog_end },
-            };
             let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
             let sky = (if kettle_gorge { Color::srgb(0.40, 0.51, 0.55) } else { rgb(palette(frame.environment).sky) })
                 .mix(&Color::BLACK, dark)
@@ -2300,23 +2280,7 @@ fn sync_battle_scene(
             if !matches!(camera.clear_color, ClearColorConfig::Custom(color) if color == sky) {
                 camera.clear_color = ClearColorConfig::Custom(sky);
             }
-            // Keep route battle backgrounds as clear as their field view.
-            // Dedicated forests retain the existing authored atmosphere.
-            let fog_color = if kettle_gorge { sky.with_alpha(0.72) } else if fallback_water {
-                // Continue open water into the actual sky without altering
-                // the original local shore fog, unlike a transparent fog cap.
-                sky
-            } else if frame.map_id.starts_with("Route") {
-                sky.with_alpha(0.12)
-            } else if regional_stage {
-                // Keep the distant shoreline visible through the lake haze.
-                sky.with_alpha(0.38)
-            } else {
-                sky
-            };
-            if fog.color != fog_color {
-                fog.color = fog_color;
-            }
+
         }
     }
     for mut visibility in &mut lights {
@@ -5332,18 +5296,19 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn route_battle_fog_stays_faint_without_changing_forest_atmosphere() {
+    fn battle_distance_fog_is_absent_in_all_environments() {
         let mut app = headless_battle_app();
-        for (map, alpha) in [("Route29", 0.12), ("Route26", 0.12), ("IlexForest", 1.0)] {
+        for map in ["Route29", "Route26", "IlexForest", "MnWinona", "MnRainyRiverIcefields"] {
             app.world_mut().resource_mut::<VisualBattleFrame>().map_id = map.into();
             app.update();
             assert!(app.world().resource::<BattleViewStatus>().active);
             let world = app.world_mut();
-            let fog = world
-                .query_filtered::<&DistanceFog, With<BattleCamera>>()
+            let (camera,fog) = world
+                .query_filtered::<(&Camera,Option<&DistanceFog>), With<BattleCamera>>()
                 .single(world)
                 .unwrap();
-            assert!((fog.color.alpha() - alpha).abs() < 0.001, "{map}");
+            assert!(fog.is_none(), "{map} must keep its actual scenery clear");
+            assert!(matches!(camera.clear_color,ClearColorConfig::Custom(_)));
         }
     }
 

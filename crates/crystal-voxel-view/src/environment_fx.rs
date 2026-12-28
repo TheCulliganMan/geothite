@@ -767,17 +767,14 @@ mod tests {
             .id();
         let camera = app
             .world_mut()
-            .spawn((DistanceFog::default(), Fxaa::default(), VoxelWorldCamera))
+            .spawn((Fxaa::default(), VoxelWorldCamera))
             .id();
         app.update();
         assert_eq!(
             app.world().get::<DirectionalLight>(sun).unwrap().color,
             Color::srgb(1.0, 0.94, 0.82)
         );
-        assert_eq!(
-            app.world().get::<DistanceFog>(camera).unwrap().color,
-            Color::NONE
-        );
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
         *app.world_mut().resource_mut::<VisualWorldFrame>() =
             fixture("IcePath1F", "ice_path", ice_path::SMOOTH_ICE_TILE);
         app.update();
@@ -792,16 +789,10 @@ mod tests {
             app.world().get::<DirectionalLight>(sun).unwrap().color,
             Color::WHITE
         );
-        assert_eq!(
-            app.world().get::<DistanceFog>(camera).unwrap().color,
-            Color::NONE
-        );
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
         *app.world_mut().resource_mut::<VisualWorldFrame>() = fixture("Route29", "johto", 0x26);
         app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
         app.update();
-        assert_eq!(
-            app.world().get::<DistanceFog>(camera).unwrap().color,
-            Color::NONE
-        );
+        assert!(app.world().get::<DistanceFog>(camera).is_none());
     }
 }

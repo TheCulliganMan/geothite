@@ -257,7 +257,7 @@ use bevy::{
     light::{CascadeShadowConfigBuilder, DirectionalLightShadowMap},
     mesh::MeshVertexBufferLayoutRef,
     pbr::{
-        DistanceFog, ExtendedMaterial, FogFalloff, Material, MaterialExtension, MaterialPipeline,
+        DistanceFog, ExtendedMaterial, Material, MaterialExtension, MaterialPipeline,
         MaterialPipelineKey, MaterialPlugin,
     },
     prelude::*,
@@ -1287,11 +1287,6 @@ fn setup_voxel_view(
                 DebandDither::Disabled,
             ),
             RenderLayers::layer(VOXEL_RENDER_LAYER),
-            DistanceFog {
-                color: Color::NONE,
-                directional_light_color: Color::NONE,
-                ..default()
-            },
             // Smooth modeled silhouette edges without changing the faithful
             // 2D camera or its nearest-neighbor sprite textures.
             Fxaa {
@@ -1999,17 +1994,11 @@ fn sync_voxel_atmosphere(
         ),
         With<VoxelSun>,
     >,
-    mut cameras: Query<(&mut DistanceFog, &mut Fxaa, Option<&mut Camera>), With<VoxelWorldCamera>>,
+    mut cameras: Query<(&mut Fxaa, Option<&mut Camera>), With<VoxelWorldCamera>>,
     mut ambient: Option<ResMut<GlobalAmbientLight>>,
-    mut woodland: Local<(Option<(TerrainCacheKey, bool)>, f32)>,
 ) {
     if status.as_ref().is_some_and(|status| status.scene_held) {
         return;
-    }
-    let source_key = (TerrainCacheKey::from_frame(&frame), frame.active);
-    if woodland.0.as_ref() != Some(&source_key) {
-        woodland.1 = sky::woodland_strength(&frame);
-        woodland.0 = Some(source_key);
     }
     let cycle = clock
         .as_ref()
@@ -2037,39 +2026,13 @@ fn sync_voxel_atmosphere(
     // warm windows and snowy terrain readable instead of tinting all blue.
     let overcast = sky::cloud_cover(&frame, weather.as_deref());
     let horizon = if overcast > 0. { sky::storm_color(horizon, overcast) } else { horizon };
-    let woodland_haze = if settings.enabled && !unlit_map && overview.is_none() {
-        // Routes need clear landmarks. Retain only a faint distant veil;
-        // dedicated forests keep their authored atmosphere.
-        woodland.1
-            * regional.map_or_else(
-                || {
-                    if frame.map_id.starts_with("Route") {
-                        0.12
-                    } else {
-                        1.0
-                    }
-                },
-                |regional| regional.haze_scale,
-            )
-    } else {
-        0.0
-    };
-    let fog_horizon = if woodland_haze > 0.0 {
-        Color::from(
-            horizon
-                .to_linear()
-                .mix(&sky::woodland_color(horizon).to_linear(), woodland_haze),
-        )
-    } else {
-        horizon
-    };
     // Atmosphere owns the clear color, including the clock-only updates that
     // do not rebuild terrain or move the camera. Preserve idle change ticks.
-    for (_, _, camera) in &mut cameras {
+    for (_, camera) in &mut cameras {
         if let Some(mut camera) = camera {
-            if !matches!(camera.clear_color, ClearColorConfig::Custom(color) if color == fog_horizon)
+            if !matches!(camera.clear_color, ClearColorConfig::Custom(color) if color == horizon)
             {
-                camera.clear_color = ClearColorConfig::Custom(fog_horizon);
+                camera.clear_color = ClearColorConfig::Custom(horizon);
             }
         }
     }
@@ -2082,52 +2045,8 @@ fn sync_voxel_atmosphere(
     {
         return;
     }
-    let atmosphere = profiles.document.atmosphere.as_ref().filter(|atmosphere| {
-        overview.is_none() &&
-        frame.active
-            && settings.enabled
-            && atmosphere
-                .maps
-                .iter()
-                .any(|map| map == frame.map_id.as_ref())
-    });
+    // Caverns retain their actual light energy, never a fog overlay.
     let cave = interior_cutaway::is_cave(&frame);
-    // Caverns reduce actual light energy uniformly. Darkness is not a fog
-    // overlay or a player-centered mask; explicit authored fog still applies.
-    let atmosphere = atmosphere
-        .map(|a| (a.start_tiles, a.end_tiles, a.opacity))
-        .or_else(|| {
-            // Aerial perspective starts beyond the trainer. At a low orbit
-            // this also separates successive shoreline and forest silhouettes.
-            (frame.active && settings.enabled && !unlit_map && minnesota::outdoors(&frame.map_id))
-                .then(|| {
-                    // Use the same blended distances as the landscape. Keep
-                    // nearby buildings and clearings in color on both sides
-                    // of a town/route connection, then fade the far canopy.
-                    // Clear air retains near and middle-detail contrast; a
-                    // true mist/precipitation front brings the veil closer.
-                    let mist = sky::front(&frame,weather.as_deref())
-                        ==Some(crystal_render_api::VisualSkyFront::Mist);
-                    let haze = if mist {0.85} else {overcast*0.65};
-                    let (start,end)=regional.map_or((24.,64.),|r|(r.fog_start,r.fog_end));
-                    (start*(0.87-0.28*haze),end*(1.06-0.21*haze),
-                         0.19+0.08*woodland_haze+0.23*haze)
-                })
-        })
-        // Match the battle camera's distance-fog treatment: keep the player
-        // and nearby scenery clear, then dissolve the finite forest edge.
-        .or_else(|| {
-            (woodland_haze > 0.0).then_some(regional.map_or_else(
-                || {
-                    if frame.map_id.starts_with("Route") {
-                        (32.0, 64.0, woodland_haze)
-                    } else {
-                        (24.0, 56.0, woodland_haze)
-                    }
-                },
-                |regional| (regional.fog_start, regional.fog_end, woodland_haze),
-            ))
-        });
     let cavern_lit = cave && frame.active && settings.enabled;
     let dark = cavern_lit
         && frame
@@ -2367,7 +2286,7 @@ fn sync_voxel_atmosphere(
             light.shadow_normal_bias = bias;
         }
     }
-    for (mut fog, mut fxaa, _) in &mut cameras {
+    for (mut fxaa, _) in &mut cameras {
         let enabled = frame.active
             && settings.enabled
             && (cave || new_bark_models::supports_map(&frame.map_id))
@@ -2375,25 +2294,7 @@ fn sync_voxel_atmosphere(
         if fxaa.enabled != enabled {
             fxaa.enabled = enabled;
         }
-        if let Some((start_tiles, end_tiles, opacity)) = atmosphere.filter(|_|overview.is_none()) {
-            let pose = settings.camera.pose(frame.viewport_size);
-            let target_distance = pose.eye.distance(pose.target);
-            let color = fog_horizon.with_alpha(opacity);
-            if fog.color != color {
-                fog.color = color;
-            }
-            let start = target_distance + start_tiles * frame.tile_size.y;
-            let end = target_distance + end_tiles * frame.tile_size.y;
-            if !matches!(&fog.falloff, FogFalloff::Linear {start: old_start, end: old_end}
-                if *old_start == start && *old_end == end)
-            {
-                fog.falloff = FogFalloff::Linear { start, end };
-            }
-        } else {
-            if fog.color != Color::NONE {
-                fog.color = Color::NONE;
-            }
-        }
+
     }
 }
 
@@ -5051,7 +4952,6 @@ mod renderer_tests {
                 Or<(
                     Changed<DirectionalLight>,
                     Changed<bevy::light::CascadeShadowConfig>,
-                    Changed<DistanceFog>,
                     Changed<Fxaa>,
                 )>,
             >,
@@ -5082,7 +4982,7 @@ mod renderer_tests {
             ))
             .id();
         app.world_mut()
-            .spawn((DistanceFog::default(), Fxaa::default(), VoxelWorldCamera));
+            .spawn((Fxaa::default(), VoxelWorldCamera));
         app.update();
         assert!(app.world().resource::<Changes>().0 > 0);
         app.world_mut().resource_mut::<Changes>().0 = 0;

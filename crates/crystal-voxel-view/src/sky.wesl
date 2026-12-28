@@ -137,7 +137,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let h = ray.y + sky.parameters.w * (1.0 - smoothstep(0.0, 0.55, ray.y));
     let horizon = sky.horizon.rgb;
     // The overhead camera sees the underside of the dome at the map edge.
-    // Leave the real fog color there. No cloud samples below the horizon.
+    // Leave the actual horizon color there. No cloud samples below the horizon.
     if h <= 0.0 {
         return horizon;
     }
@@ -249,8 +249,8 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let farline=0.008+relief*(0.011+0.032*r0);
     let midline=0.004+relief*(0.008+0.022*r1);
     let nearline=0.002+relief*(0.005+0.014*r2)+treeline(dir,forest);
-    // Far geometry approaches the true fog palette; each nearer ridge gains
-    // mineral/foliage color and a slightly directional relief shadow.
+    // The distant silhouette has its own mineral/foliage pigment, with
+    // modest relief shading rather than a veil of sky-colored fog.
     let air=sky.horizon.rgb;
     let sun=0.52+0.48*dot(dir,sky.sun.xz/max(length(sky.sun.xz),0.001));
     let illumination=0.76+0.23*sun;
@@ -261,9 +261,9 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let pigment=daylight*illumination*(0.81+0.24*texture);
     let night_dark=vec3<f32>(0.28,0.36,0.49);
     let ground=mix(pigment,air*night_dark,night*0.95);
-    let distant=mix(ground,air,0.79+0.08*shore);
-    let middle=mix(ground,air,0.60+0.06*shore);
-    let close=mix(ground,air,0.30+0.07*shore);
+    let distant=ground*0.73;
+    let middle=ground*0.87;
+    let close=ground;
     // Analytic edge antialiasing keeps fine crowns in place during a walking
     // camera orbit rather than making the horizon crawl.
     var hills_color=mix(distant,sky_color,smoothstep(farline-edge,farline+edge,height));

@@ -526,123 +526,64 @@ mod tests {
     }
 
     #[test]
-    fn forest_distance_fog_tracks_night_and_clears_on_room_entry() {
-        use bevy::{
-            anti_alias::fxaa::Fxaa,
-            pbr::{DistanceFog, FogFalloff},
-        };
+    fn forest_distance_fog_is_absent_and_clock_still_lights_the_sky() {
+        use bevy::{anti_alias::fxaa::Fxaa,pbr::DistanceFog};
         let mut app = App::new();
         app.insert_resource(grove_frame())
-            .insert_resource(VoxelViewSettings {
-                enabled: true,
-                ..Default::default()
-            })
-            .insert_resource(VisualWorldClock {
-                minute_of_day: Some(720),
-                second_of_minute: 0,
-            })
+            .insert_resource(VoxelViewSettings {enabled:true,..Default::default()})
+            .insert_resource(VisualWorldClock {minute_of_day:Some(720),second_of_minute:0})
             .init_resource::<crate::live_profiles::LiveProfiles>()
-            .add_systems(Update, crate::sync_voxel_atmosphere);
-        let entity = app
-            .world_mut()
-            .spawn((
-                VoxelWorldCamera,
-                Camera::default(),
-                DistanceFog::default(),
-                Fxaa::default(),
-            ))
-            .id();
-        app.update();
-        let day = app.world().get::<DistanceFog>(entity).unwrap().color;
-        assert!(
-            day.to_linear().to_vec4().distance(
-                woodland_color(DayCycle::at_seconds(12 * 3600).horizon)
-                    .to_linear()
-                    .to_vec4()
-            ) < 0.000001
-        );
-        let pose = app
-            .world()
-            .resource::<VoxelViewSettings>()
-            .camera
-            .pose(Vec2::new(160., 144.));
-        let target_distance = pose.eye.distance(pose.target);
-        assert!(
-            matches!(app.world().get::<DistanceFog>(entity).unwrap().falloff,
-            FogFalloff::Linear { start, end }
-            if start == target_distance + 192. && end == target_distance + 448.)
-        );
-        app.world_mut()
-            .resource_mut::<VisualWorldClock>()
-            .minute_of_day = Some(0);
-        app.update();
-        let night = app.world().get::<DistanceFog>(entity).unwrap().color;
-        assert!(
-            night.to_linear().to_vec4().truncate().length()
-                < day.to_linear().to_vec4().truncate().length()
-        );
+            .add_systems(Update,crate::sync_voxel_atmosphere);
+        let entity=app.world_mut().spawn((VoxelWorldCamera,Camera::default(),Fxaa::default())).id();
+        for minute in [720,0] {
+            app.world_mut().resource_mut::<VisualWorldClock>().minute_of_day=Some(minute);
+            app.update();
+            assert!(app.world().get::<DistanceFog>(entity).is_none());
+            assert!(matches!(app.world().get::<Camera>(entity).unwrap().clear_color,
+                bevy::camera::ClearColorConfig::Custom(color) if color==DayCycle::at(minute).horizon));
+        }
         {
-            let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
-            frame.tiles[0].source.metatile_id = 0;
-            frame.tiles[0].source.tile_index = 0x14;
-            frame.terrain_revision += 1;
+            let mut frame=app.world_mut().resource_mut::<VisualWorldFrame>();
+            frame.tiles[0].source.metatile_id=0;
+            frame.tiles[0].source.tile_index=0x14;
+            frame.terrain_revision+=1;
         }
         app.update();
-        assert_eq!(
-            app.world().get::<DistanceFog>(entity).unwrap().color,
-            Color::NONE
-        );
-        assert!(
-            matches!(app.world().get::<Camera>(entity).unwrap().clear_color,
-            bevy::camera::ClearColorConfig::Custom(color) if color == DayCycle::at(0).horizon)
-        );
+        assert!(app.world().get::<DistanceFog>(entity).is_none());
+        assert!(matches!(app.world().get::<Camera>(entity).unwrap().clear_color,
+            bevy::camera::ClearColorConfig::Custom(color) if color==DayCycle::at(0).horizon));
         {
-            let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
-            for tile in &mut frame.tiles {
-                tile.source.tileset_id = "house".into();
-            }
-            frame.terrain_revision += 1;
+            let mut frame=app.world_mut().resource_mut::<VisualWorldFrame>();
+            for tile in &mut frame.tiles {tile.source.tileset_id="house".into();}
+            frame.terrain_revision+=1;
         }
         app.update();
-        assert_eq!(
-            app.world().get::<DistanceFog>(entity).unwrap().color,
-            Color::NONE
-        );
+        assert!(app.world().get::<DistanceFog>(entity).is_none());
     }
 
     #[test]
-    fn route_haze_is_faint_and_starts_beyond_nearby_landmarks() {
-        use bevy::{
-            anti_alias::fxaa::Fxaa,
-            pbr::{DistanceFog, FogFalloff},
-        };
-        for map in ["Route26", "Route29"] {
-            let mut frame = grove_frame();
-            frame.map_id = map.into();
-            let mut app = App::new();
+    fn distance_fog_stays_absent_in_clear_snow_rain_and_mist() {
+        use bevy::{anti_alias::fxaa::Fxaa,pbr::DistanceFog};
+        for map in ["Route26","Route29","MnWinona","MnR03C00R00"] {
+            let mut frame=grove_frame();frame.map_id=map.into();
+            let mut app=App::new();
             app.insert_resource(frame)
-                .insert_resource(VoxelViewSettings {
-                    enabled: true,
-                    ..Default::default()
-                })
+                .insert_resource(VoxelViewSettings{enabled:true,..Default::default()})
+                .insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)})
                 .init_resource::<crate::live_profiles::LiveProfiles>()
-                .add_systems(Update, crate::sync_voxel_atmosphere);
-            let camera = app
-                .world_mut()
-                .spawn((DistanceFog::default(), Fxaa::default(), VoxelWorldCamera))
-                .id();
-            app.update();
-            let fog = app.world().get::<DistanceFog>(camera).unwrap();
-            assert!(fog.color.alpha() <= 0.12);
-            let pose = app
-                .world()
-                .resource::<VoxelViewSettings>()
-                .camera
-                .pose(Vec2::new(160., 144.));
-            let distance = pose.eye.distance(pose.target);
-            assert!(matches!(fog.falloff, FogFalloff::Linear { start, end }
-                if start == distance + 256. && end == distance + 512.));
+                .add_systems(Update,crate::sync_voxel_atmosphere);
+            let camera=app.world_mut().spawn((Camera::default(),Fxaa::default(),VoxelWorldCamera)).id();
+            for (rain,snow,front) in [(0.,0.,VisualSkyFront::Clear),(0.,1.,VisualSkyFront::Clear),
+                (1.,0.,VisualSkyFront::Clear),(0.,0.,VisualSkyFront::Mist)] {
+                app.world_mut().insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::new(rain,snow)),front:Some(front)});
+                app.update();
+                assert!(app.world().get::<DistanceFog>(camera).is_none(),"{map} haze");
+                assert!(matches!(app.world().get::<Camera>(camera).unwrap().clear_color,
+                    bevy::camera::ClearColorConfig::Custom(_)));
+            }
         }
+        let terrain=include_str!("voxel_surface.wesl");
+        assert!(!terrain.contains("shaded = mix(shaded, vapor"),"no second material haze layer");
     }
 
     #[test]
