@@ -21,6 +21,8 @@ mod atlas_houses;
 mod atlas_promenade;
 #[path = "mesh/mankato_boardwalk.rs"]
 mod mankato_boardwalk;
+#[path = "mesh/mankato_civic_paving.rs"]
+mod mankato_civic_paving;
 #[path = "mesh/house_shell.rs"]
 mod house_shell;
 #[path = "mesh/hull.rs"]

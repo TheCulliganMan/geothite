@@ -67,6 +67,9 @@ pub fn mankato_print(print: &Print) -> Option<MankatoPrint> {
     outdoors::mankato_print(print)
 }
 
+/// Only the three authored Mankato stone slab prints, not generic paths.
+pub fn mankato_slab_print(print:&Print)->bool {outdoors::mankato_slab_print(print)}
+
 /// Exact existing thistle pixels and pigment identity; only the dimensional
 /// renderer replaces this native stencil by its physical botanical model.
 pub fn thistle_print(print:&Print)->bool {outdoors::thistle(print)}

@@ -1993,6 +1993,10 @@ mod tests {
     }
 }
 
+pub(super) fn mankato_slab_print(p:&super::Print)->bool {
+    matches!((p.x,p.y),(24,4)|(10,23)|(37,23)) && p.art==SLABS.art && p.inks==SLABS.inks
+}
+
 pub(super) fn mankato_print(p: &super::Print) -> Option<super::MankatoPrint> {
     use super::MankatoPrint::*;
     let (kind, motif) = match (p.x, p.y) {
