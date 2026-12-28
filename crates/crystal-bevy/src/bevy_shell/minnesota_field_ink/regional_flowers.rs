@@ -53,6 +53,26 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "mn_tamarack_thaw"
         )
 }
+// In the private seasonal banks the old flower-bed donor was packed at
+// two new addresses and given the green lawn palette. Its exact petal drawing
+// is still present in clear weather, but reads only as a dull green stamp.
+fn private_bed(map: &str, bank: &str) -> Option<(u8, u8)> {
+    match (map.get(..5)?, bank) {
+        ("MnR08", "mn_winter_headwaters_stairs")
+        | ("MnR10", "mn_iron_descent_thaw")
+        | ("MnR14", "mn_itasca_thaw" | "mn_winter_itasca_trail")
+        | ("MnR20", "mn_winter_tamarack") => Some((0xe4, 0xe5)),
+        ("MnR09", "mn_winter_iron_range") => Some((0xea, 0xeb)),
+        _ => None,
+    }
+}
+fn private_native_palette(frame: &BattleTransitionTile, light: Light) -> bool {
+    const GREEN: [[u8; 3]; 3] = [[181, 239, 132], [135, 202, 103], [52, 137, 87]];
+    let expected = light.illuminate([GREEN[0], GREEN[1], GREEN[2], frame.palette[3]]);
+    frame.palette[..3] == expected[..3]
+        || frame.palette[..3] == GREEN
+        || frame.palette[..3] == [[87, 117, 135], [66, 100, 111], [29, 71, 89]]
+}
 fn region(map: &str, env: &str) -> Region {
     if map.starts_with("MnR01") || map.starts_with("MnR03") {
         Region::Valley
@@ -137,6 +157,8 @@ fn petals(frame: [u8; 64], gx: i32, gy: i32, salt: i32) -> [u8; 64] {
 pub(super) struct Art<'a> {
     blocks: &'a [u16],
     beds: Vec<bool>,
+    flower: u8,
+    private: bool,
     width: i32,
     height: i32,
     chart: [i32; 2],
@@ -153,11 +175,23 @@ impl<'a> Art<'a> {
     ) -> Option<Self> {
         let map = source.map.map_name.as_str();
         let env = source.map.attributes.environment.as_deref()?;
+        let private = private_bed(map, &source.tileset.tileset_id);
+        let (lawn, flower) = private.unwrap_or((5, 3));
         if ground != Ground::Green
             || !matches!(env, "ROUTE" | "FOREST" | "TOWN")
-            || !supported(map, &source.tileset.tileset_id)
-            || native.get(3)?.indices != SOURCE
-            || native.get(3)?.priority_from_row.is_some()
+            || (private.is_none() && !supported(map, &source.tileset.tileset_id))
+            || native.get(usize::from(flower))?.indices != SOURCE
+            || native.get(usize::from(flower))?.priority_from_row.is_some()
+            || (private.is_some()
+                && !native.get(usize::from(lawn)).is_some_and(|t| {
+                    const SOURCE_LAWN: &[u8; 64] =
+                        b"1010100001210101101020100001010010101010010101210000101000010100";
+                    t.priority_from_row.is_none()
+                        && t.indices
+                            .iter()
+                            .zip(SOURCE_LAWN)
+                            .all(|(&a, &v)| a == v - b'0')
+                }))
         {
             return None;
         }
@@ -165,7 +199,9 @@ impl<'a> Art<'a> {
             .chunks_exact(16)
             .enumerate()
             .map(|(b, g)| {
-                g == BED
+                g.iter()
+                    .copied()
+                    .eq(BED.map(|v| if v == 5 { lawn } else { flower }))
                     && tileset_collision_tokens(source.tileset, b as u16)
                         .is_some_and(|r| r.len() == 4 && r.iter().all(|v| v == "FLOOR"))
             })
@@ -176,6 +212,8 @@ impl<'a> Art<'a> {
         Some(Self {
             blocks: &source.map.blocks,
             beds,
+            flower,
+            private: private.is_some(),
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             chart: chart_origin(map),
@@ -183,6 +221,9 @@ impl<'a> Art<'a> {
             salt: salt(map),
             light: Light::for_time(&source.art_key.time_of_day)?,
         })
+    }
+    pub(super) fn private(&self) -> bool {
+        self.private
     }
     pub(super) fn draw(
         &self,
@@ -193,7 +234,7 @@ impl<'a> Art<'a> {
     ) -> bool {
         let (bx, by) = (x.div_euclid(4), y.div_euclid(4));
         let i = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
-        if g != 3
+        if g != self.flower
             || BED[i] != 3
             || bx < 0
             || by < 0
@@ -202,6 +243,8 @@ impl<'a> Art<'a> {
             || self.blocks.get((by * self.width + bx) as usize) != Some(&b)
             || !self.beds.get(usize::from(b)).copied().unwrap_or(false)
             || frame.priority_from_row.is_some()
+            || (self.private
+                && (frame.indices != SOURCE || !private_native_palette(frame, self.light)))
         {
             return false;
         }
@@ -235,6 +278,15 @@ mod tests {
     use super::*;
     #[test]
     fn authored_flowers_retain_all_animated_phase_holes_and_bed_hue() {
+        assert_eq!(
+            private_bed("MnR20C00R01", "mn_winter_tamarack"),
+            Some((0xe4, 0xe5))
+        );
+        assert_eq!(
+            private_bed("MnR09C01R01", "mn_winter_iron_range"),
+            Some((0xea, 0xeb))
+        );
+        assert_eq!(private_bed("MnR20C01R00", "mn_tamarack_thaw"), None);
         let mut changed = 0;
         for y in -16..16 {
             for x in -16..16 {

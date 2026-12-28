@@ -890,8 +890,14 @@ impl Sheet<'_> {
         if !animated && !stair && !southern
             && self.regional_gravel.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         { terrain=Some(Paint {slot,fill:Fill::Tile}); }
-        if !stair && !southern && matches!(terrain.as_ref(),Some(Paint{fill:Fill::Meadow(0,_),..})) {
-            if let Some(art)=&self.regional_flowers {art.draw(position,block,glyph,frame);}
+        if !stair && !southern && let Some(art)=&self.regional_flowers {
+            if art.private() {
+                if !animated && art.draw(position,block,glyph,frame) {
+                    terrain=Some(Paint{slot,fill:Fill::Tile});
+                }
+            } else if matches!(terrain.as_ref(),Some(Paint{fill:Fill::Meadow(0,_),..})) {
+                art.draw(position,block,glyph,frame);
+            }
         }
         // Use the resolved wave frame and seasonal palette. Glints are tied
         // to the owning map, including when viewed across a connection.

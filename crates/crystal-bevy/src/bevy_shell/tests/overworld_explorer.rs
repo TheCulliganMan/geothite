@@ -2419,6 +2419,39 @@ fn regional_flowers_native_distinct_route_beds_and_four_climates() -> Result<()>
     assert!(regional.len()>=3);Ok(())
 }
 
+/// Private seasonal banks packed authentic flower beds into green palette
+/// donor addresses. The native thaw blooms should now be visible but never
+/// affect the original movement, collision, or frozen ground.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn private_flower_beds_native_thaw_blooms_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for (name,lawn,flower) in [("MnR08C00R00",0xe4,0xe5),("MnR09C01R01",0xea,0xeb),("MnR10C00R00",0xe4,0xe5),("MnR14C00R00",0xe4,0xe5),("MnR20C00R01",0xe4,0xe5)]{
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let e=m.attributes.environment.as_deref().context("private bed environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("private flower layout")?;
+        let bed=[lawn,lawn,lawn,lawn,lawn,flower,lawn,flower,flower,lawn,flower,lawn,lawn,lawn,lawn,lawn];
+        let mut patches=Vec::new();
+        for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];if g==bed&&r.iter().all(|v|v=="FLOOR"){for j in [5,7,8,10]{patches.push(((i%w*4+j%4)as i32,(i/w*4+j/4)as i32));}}}
+        ensure!(patches.len()>=4,"native private bed missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let time=if hour==12{"day"}else{"nite"};let (mut hits,mut accent)=(0usize,0usize);
+            for &(gx,gy)in &patches{
+                let p=minnesota_field_ink::regional_flower_native_proof(name,e,gx,gy,time).context("private bloom pigment")?;
+                for i in 0..64 {let c=&pixels.get_pixel((gx*8+i%8)as u32,(gy*8+i/8)as u32).0[..3];if let Some(index)=p.iter().position(|v|v.as_slice()==c){hits+=1;accent+=usize::from(index==2);}}
+            }
+            eprintln!("{name} {period}: native local private blooms {hits}/{}; accents {accent}",patches.len()*64);
+            if frozen{ensure!(hits<patches.len()*8,"thaw private blossom color leaked into snow");}
+            else {ensure!(hits>patches.len()*25&&accent>0,"private bloom remains camouflaged green");}
+            if let Some(dir)=env::var_os("NORTHSTAR_PRIVATE_FLOWER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
+
 /// Private winter-bank forests keep their own actual source families. Thawed
 /// crowns use geographic species, not generic source snow shapes; snow art
 /// and original WALL / interaction geometry remain independent.
