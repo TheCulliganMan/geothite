@@ -2563,3 +2563,49 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
     }
     Ok(())
 }
+
+/// The original horizontal picket's baked green/amber backing is seasonal
+/// ground, not its wooden/metal rails. Inspect the actual native four moods.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_snow() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let top="0033300003000300030003000322230033222333000111002222222233333333".as_bytes();
+    let bottom="0311230003112300031123000311230002313200002222202222222200002222".as_bytes();
+    let recipe=[0x5a,0x5a,0x5a,0x5a,0x59,0x59,0x59,0x59,6,6,6,6,6,6,6,6];
+    let warm=[[255,247,206],[214,189,148],[148,123,107],[74,57,66]];
+    let green_old=[[222,255,222],[173,173,173],[107,107,107],[57,57,57]];
+    let warm_night=[[165,156,214],[123,115,173],[82,74,132],[33,33,66]];
+    let green_night=[[123,115,198],[90,90,156],[57,57,99],[0,0,0]];
+    for name in ["MnR01C00R00","MnMinneapolis","MnDuluth","MnR20C01R00"] {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native picket recipe")?;
+        ensure!(layout.get(0x410..0x420)==Some(recipe.as_slice()) && ts.palette_map.get(0x59..0x5b)==Some(&[0,0]),"native fence source {name}");
+        let mut cells=Vec::new();for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let at=block as usize*16;let upper=y%4/2*8+x%4;
+            if (layout[at+upper],layout[at+upper+4])!=(0x5a,0x59) {continue;}
+            let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();if role=="WALL" {cells.push((x as u32*8,y as u32*8,if y%2==0{top}else{bottom},y%2));}
+        }}
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for hour in [12,22] {
+            let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+            let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+            let old=if hour==12{[warm,green_old]}else{[warm_night,green_night]};let mut verified=0;
+            let tint=|c:[u8;3]|if hour==12 {c}else {let [r,g,b]=c.map(u16::from);[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
+            for &(x,y,shape,row) in &cells {
+                let clear_matches=old.iter().any(|pal|(0..64).all(|i|clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==pal[(shape[i]-b'0')as usize]));
+                if !clear_matches {continue;}
+                let backing=tint(if row==0{[232,245,250]}else{[216,231,241]});
+                ensure!((0..64).all(|i|{
+                    let px=frozen.get_pixel(x+i as u32%8,y+i as u32/8).0;
+                    if shape[i]==b'0'{px[..3]==backing}else{px[..3]==clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]}
+                }),"native fence backing or rail ink mismatch {name} ({x},{y}) hour={hour}");verified+=1;
+            }
+            ensure!(verified>0,"never exercised actual warm/green fence {name} hour={hour}");
+            eprintln!("{name} hour={hour}: exact native fence glyphs verified {verified}");
+            if let Some(dir)=env::var_os("NORTHSTAR_PICKET_FENCE_PROOF_DIR") {let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"native fence geometry changed {name}");
+    }
+    Ok(())
+}
