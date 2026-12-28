@@ -217,7 +217,7 @@ impl<'a> Projection<'a> {
         }
         // The Winona timber promenade has its own exact source chart; do not
         // turn its native floor glyphs into horizontal borrowed stone paving.
-        if crystal_core::northstar::winona_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) {
+        if crystal_core::northstar::winona_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::winona_plaza::site(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {

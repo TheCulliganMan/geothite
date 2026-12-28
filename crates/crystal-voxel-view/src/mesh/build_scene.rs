@@ -298,6 +298,7 @@ fn build_terrain_mesh_internal_with_background(
     let headwaters_rails=if authored_enabled && images.is_some() {headwaters_crossings::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
     headwaters_crossings::restore_profile(&headwaters_rails,&mut source_shapes);
     let winona_wharf=if authored_enabled {winona_boardwalk::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
+    let winona_plaza=if authored_enabled {winona_plaza::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winona_terraces=if authored_enabled {winona_retaining::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
     let metro_roofs=if authored_enabled {metro_closed_roofs::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winter_shacks = if authored_enabled {
@@ -857,6 +858,7 @@ fn build_terrain_mesh_internal_with_background(
         metro_closed_roofs::append(&mut mesh,&geometry,&metro_roofs,&mut claimed_by_tree);
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         winona_boardwalk::append(&mut mesh,frame,&geometry,&winona_wharf,&mut claimed_by_tree);
+        winona_plaza::append(&mut mesh,frame,&geometry,&winona_plaza,&mut claimed_by_tree);
         winona_retaining::append(&mut mesh,frame,&geometry,&winona_terraces,&mut claimed_by_tree);
         north_exposed_piers::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         tall_tale_rock::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);

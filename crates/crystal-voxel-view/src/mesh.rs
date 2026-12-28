@@ -71,6 +71,7 @@ mod prairie_timber;
 mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
+mod winona_plaza;
 mod winona_retaining;
 mod leech_erratic;
 mod mill_waterfront;
