@@ -672,10 +672,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 Mine,
                 "IRON RANGE",
                 [
-                    "TAKE ROUTE 9 OUT OF",
-                    "BEMIDJI. SHOW THE PINE",
-                    "BADGE AND THE REPORT",
-                    "TO THE MINE FOREMAN.",
+                    "ROUTE 9 EAST OF BEMIDJI.",
+                    "MINE PAST TIMBER CREEK.",
+                    "PINE BADGE AND REPORT.",
+                    "BATTLE FOREMAN INSIDE.",
                 ],
             )
         };
@@ -3402,7 +3402,11 @@ mod tests {
             }
             flags.insert(milestone.to_owned());
         }
-        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "IRON RANGE");
+        let iron = field_notes(&flags, &badges, CURRENT);
+        native(&iron);
+        assert_eq!(iron.heading, "IRON RANGE");
+        assert!(iron.body.join(" ").contains("ROUTE 9 EAST OF BEMIDJI. MINE PAST TIMBER CREEK."));
+        assert!(iron.body.join(" ").contains("PINE BADGE AND REPORT. BATTLE FOREMAN INSIDE."));
         flags.remove("EVENT_MN_HEADWATERS_REPORT");
         flags.remove("EVENT_MN_SURVEY_PROVEN");
         let compare = field_notes(&flags, &badges, CURRENT);
