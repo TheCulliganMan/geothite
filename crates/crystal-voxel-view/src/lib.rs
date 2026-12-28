@@ -277,6 +277,8 @@ use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame, WorldRend
 pub use healing_effects::{native_clinic_healing_map, native_clinic_healing_supported};
 pub use rescue_line::RescueCrew;
 
+mod guide_overview;
+pub use guide_overview::GuideOverviewCapture;
 pub use camera::{CAMERA_PITCH_DEGREES, VoxelCameraControls, VoxelCameraPose, camera_pose};
 pub use cave_water::outdoor as outdoor_water_map;
 pub use footing::{
@@ -689,7 +691,7 @@ fn toggle_voxel_view(keyboard: Res<ButtonInput<KeyCode>>, mut settings: ResMut<V
 }
 
 #[derive(Component)]
-struct VoxelWorldCamera;
+pub struct VoxelWorldCamera;
 
 #[derive(Component)]
 struct VoxelSun;
@@ -1364,6 +1366,7 @@ fn sync_voxel_view(
         Option<ResMut<destination_preload::PreparedWorld>>,
         Option<ResMut<WorldStreamStatus>>,
         Option<Res<crystal_render_api::VisualBattleFrame>>,
+        Option<Res<GuideOverviewCapture>>,
     ),
     mut status: ResMut<VoxelViewStatus>,
     mut last_failure: Local<Option<String>>,
@@ -1404,6 +1407,7 @@ fn sync_voxel_view(
         mut prepared_world,
         mut streaming,
         battle_frame,
+        overview,
     ) = presentation;
     if battle_frame.as_ref().is_none_or(|frame| !frame.active) {
         grove_stream::clear_battle_interest(&mut terrain_cache);
@@ -1476,6 +1480,7 @@ fn sync_voxel_view(
     }
     healing_status.consumed = false;
     let holding_lighthouse = retain_lighthouse_room(&frame, &terrain_cache);
+    let guide_fit = overview.as_ref().and_then(|guide| guide.fit(&frame));
     let failure = if !settings.enabled {
         Some("disabled")
     } else if !frame.active {
@@ -1484,6 +1489,8 @@ fn sync_voxel_view(
         && frame.validate().is_err()
     {
         Some("world frame validation failed")
+    } else if overview.is_some() && guide_fit.is_none() {
+        Some("guide capture does not contain the complete registered map")
     } else if !supports_frame_profile(&frame) {
         Some("world frame is not supported by the visual profile")
     } else if !images.contains(&frame.map_texture) && !holding_lighthouse {
@@ -1514,7 +1521,7 @@ fn sync_voxel_view(
             })
         })
     } else {
-        set_output_active(&scene, false, &mut cameras, pose)
+        set_output_active(&scene, false, &mut cameras, pose, None)
     };
     if valid && !output_ready {
         let failure = "voxel world camera is unavailable";
@@ -1581,7 +1588,7 @@ fn sync_voxel_view(
             status.active_frames = 0;
             status.inactive_reason = Some(failure.clone());
             report_inactive_change(&mut last_failure, &failure);
-            set_output_active(&scene, false, &mut cameras, pose);
+            set_output_active(&scene, false, &mut cameras, pose, None);
             return;
         }
     };
@@ -1620,6 +1627,7 @@ fn sync_voxel_view(
             &terrain_cache.footing_heights,
             traversal.as_deref(),
         );
+        if let Some((overview_pose,_)) = guide_fit { pose = overview_pose; }
         if previous_root != destination_preload::roots(&terrain_cache).next()
             || (previous_build_pending && terrain_builds.key.is_none())
         {
@@ -1639,7 +1647,7 @@ fn sync_voxel_view(
             );
         }
         if !holding_lighthouse {
-            set_output_active(&scene, true, &mut cameras, pose);
+            set_output_active(&scene, true, &mut cameras, pose, guide_fit.map(|(_,extent)|extent));
         }
     }
     status.terrain_builds = terrain_builds.started;
@@ -1659,10 +1667,10 @@ fn sync_voxel_view(
                     pose.near,
                     pose.far,
                 )),
-                _ => None,
+                _ => guide_fit.map(|(_,extent)| Mat4::orthographic_rh(-extent.x*0.5,extent.x*0.5,-extent.y*0.5,extent.y*0.5,pose.near,pose.far)),
             });
         if let Some(projection) = projection {
-            let view_projection = projection * Mat4::look_at_rh(pose.eye, pose.target, Vec3::Y);
+            let view_projection = projection * Mat4::look_at_rh(pose.eye, pose.target, pose.up);
             status.terrain_pending |= grove_stream::sync(
                 &frame,
                 view_projection,
@@ -1685,7 +1693,7 @@ fn sync_voxel_view(
         return;
     }
     if holding_lighthouse {
-        set_output_active(&scene, true, &mut cameras, pose);
+        set_output_active(&scene, true, &mut cameras, pose, guide_fit.map(|(_,extent)|extent));
     }
     if must_wait_for_initial_terrain(terrain_state, &terrain_cache) {
         // Initial activation has no authored mesh to present yet. Keep the
@@ -1696,7 +1704,7 @@ fn sync_voxel_view(
         status.active = false;
         status.active_frames = 0;
         status.inactive_reason = Some("building authored terrain".to_owned());
-        set_output_active(&scene, false, &mut cameras, pose);
+        set_output_active(&scene, false, &mut cameras, pose, None);
         return;
     }
 
@@ -1706,7 +1714,7 @@ fn sync_voxel_view(
         status.active_frames = 0;
         status.inactive_reason = Some("actor card mesh is unavailable".to_owned());
         report_inactive_change(&mut last_failure, "actor card mesh is unavailable");
-        set_output_active(&scene, false, &mut cameras, pose);
+        set_output_active(&scene, false, &mut cameras, pose, None);
         return;
     };
     let healing_allowed = frame.actors.iter().any(healing_effects::is_healing)
@@ -1729,7 +1737,7 @@ fn sync_voxel_view(
         status.active_frames = 0;
         status.inactive_reason = Some(failure.clone());
         report_inactive_change(&mut last_failure, &failure);
-        set_output_active(&scene, false, &mut cameras, pose);
+        set_output_active(&scene, false, &mut cameras, pose, None);
         return;
     }
     if let Some(entity) = actor_cache.entities.get(&VisualActorId::Player) {
@@ -1763,6 +1771,7 @@ fn set_output_active(
     active: bool,
     cameras: &mut Query<(&mut Camera, &mut Projection, &mut Transform), VoxelWorldCameraFilter>,
     pose: VoxelCameraPose,
+    guide_extent: Option<Vec2>,
 ) -> bool {
     let mut camera_ready = false;
     if let Some(camera_entity) = scene.camera
@@ -1779,7 +1788,13 @@ fn set_output_active(
             if *transform != next_transform {
                 *transform = next_transform;
             }
-            if voxel_projection_needs_update(&projection, pose) {
+            if let Some(extent) = guide_extent {
+                if !matches!(&*projection, Projection::Orthographic(p) if p.near==pose.near && p.far==pose.far && matches!(&p.scaling_mode, ScalingMode::Fixed { width,height } if *width==extent.x && *height==extent.y)) {
+                    *projection = Projection::Orthographic(OrthographicProjection {
+                        near:pose.near,far:pose.far,scaling_mode:ScalingMode::Fixed{width:extent.x,height:extent.y},..OrthographicProjection::default_3d()
+                    });
+                }
+            } else if voxel_projection_needs_update(&projection, pose) {
                 *projection = Projection::Perspective(PerspectiveProjection {
                     fov: pose.vertical_fov_radians,
                     near: pose.near,
@@ -1974,6 +1989,7 @@ fn sync_voxel_atmosphere(
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     profiles: Res<live_profiles::LiveProfiles>,
     settings: Res<VoxelViewSettings>,
+    overview: Option<Res<GuideOverviewCapture>>,
     adapter: Option<Res<RenderAdapterInfo>>,
     mut lights: Query<
         (
@@ -2021,7 +2037,7 @@ fn sync_voxel_atmosphere(
     // warm windows and snowy terrain readable instead of tinting all blue.
     let overcast = sky::cloud_cover(&frame, weather.as_deref());
     let horizon = if overcast > 0. { sky::storm_color(horizon, overcast) } else { horizon };
-    let woodland_haze = if settings.enabled && !unlit_map {
+    let woodland_haze = if settings.enabled && !unlit_map && overview.is_none() {
         // Routes need clear landmarks. Retain only a faint distant veil;
         // dedicated forests keep their authored atmosphere.
         woodland.1
@@ -2067,6 +2083,7 @@ fn sync_voxel_atmosphere(
         return;
     }
     let atmosphere = profiles.document.atmosphere.as_ref().filter(|atmosphere| {
+        overview.is_none() &&
         frame.active
             && settings.enabled
             && atmosphere
@@ -2278,7 +2295,9 @@ fn sync_voxel_atmosphere(
         if light.shadow_maps_enabled != shadows {
             light.shadow_maps_enabled = shadows;
         }
-        let desired_cascade = if render_quality::requested().materials() {
+        let desired_cascade = if let Some((pose,_)) = overview.as_ref().and_then(|g|g.fit(&frame)) {
+            CascadeShadowConfigBuilder { num_cascades:1, maximum_distance:pose.eye.y+512., first_cascade_far_bound:pose.eye.y+512., ..default() }.build()
+        } else if render_quality::requested().materials() {
             render_quality::shadow_config(
                 frame.viewport_size,
                 settings.camera,
@@ -2337,7 +2356,7 @@ fn sync_voxel_atmosphere(
         if fxaa.enabled != enabled {
             fxaa.enabled = enabled;
         }
-        if let Some((start_tiles, end_tiles, opacity)) = atmosphere {
+        if let Some((start_tiles, end_tiles, opacity)) = atmosphere.filter(|_|overview.is_none()) {
             let pose = settings.camera.pose(frame.viewport_size);
             let target_distance = pose.eye.distance(pose.target);
             let color = fog_horizon.with_alpha(opacity);

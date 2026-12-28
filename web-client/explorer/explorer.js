@@ -1,5 +1,6 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups, createGuideImageLoader, mapPreviewPeriod } from './guide.js';
 import { loadAtlas, displayAtlas } from './atlas.js';
+import { checkedOverview } from './overview3d.js';
 import { loadWorldAudit } from './world-audit.js';
 import { createHabitats, habitatViewKeys } from './habitats.js';
 
@@ -8,7 +9,7 @@ if (embedded) document.documentElement.dataset.embedded = '';
 else if (window.parent === window) {
   const query = new URLSearchParams(location.search);
   const params = new URLSearchParams();
-  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY',...habitatViewKeys]) {
+  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','render','habitatX','habitatY',...habitatViewKeys]) {
     if (query.has(key)) params.set(key,query.get(key));
   }
   for (const [key,value] of new URLSearchParams(location.hash.slice(1).replaceAll('&amp;', '&'))) params.set(key,value);
@@ -51,7 +52,7 @@ let guide, worldAudit, selection, people = true;
 const trail = [];
 let atlas, drawAtlas, labels = true;
 let weather = "green", weatherAvailable = false, habitats, habitat;
-let capture, viewRequest = 0;
+let capture, viewRequest = 0, nativeOverviews = null, mapRender = '2d';
 const layer = byId('actor-layer');
 const targets = byId('targets');
 const terrainLoader = createGuideImageLoader(art);
@@ -69,6 +70,7 @@ function link(id, view = false) {
   }
   if (period === 'night') params.set('time', period);
   if (weatherAvailable) params.set('weather', weather);
+  if (mapRender === '3d' && nativeOverviews) params.set('render','3d');
   if (view && id===map.id && !selection) {
     if(habitat){params.set('habitatX',habitat.x); params.set('habitatY',habitat.y);}
     habitats?.writeView(params,period);
@@ -104,7 +106,8 @@ function imagePeriod(view) {
 }
 
 function terrainFile(view) {
-  return guideAsset(view[imagePeriod(view)].file);
+  const p = imagePeriod(view);
+  return guideAsset((mapRender === '3d' && nativeOverviews?.[view.id]?.[p] || view[p]).file);
 }
 
 function showHabitat(hx,hy,focus=false) {
@@ -166,7 +169,7 @@ async function recoverChangedRelease(token, view, file) {
     const entry = data.maps?.find(m => m.id === view.id);
     if (!entry || !data.capture) return;
     const next = entry[mapPreviewPeriod(entry,period,weather)]?.file;
-    if (next && (guideAsset(next) !== file || data.capture.source !== capture.source ||
+    if (next && ((mapRender === "2d" && guideAsset(next) !== file) || data.capture.source !== capture.source ||
         data.capture.hostedVersion !== capture.hostedVersion || data.capture.packSha256 !== capture.packSha256))
       refreshGuide();
   } catch {
@@ -180,7 +183,8 @@ function showImage(force = false) {
   byId('day').setAttribute('aria-pressed', period === 'day');
   byId('night').setAttribute('aria-pressed', period === 'night');
   byId('download').href = file;
-  art.alt = name + (map.snowPreview ? ' · '+weather+' cover' : '') + ' · full ' + period + ' map, north up';
+  art.classList.toggle('native-overview',mapRender==='3d');
+  art.alt = name + (mapRender==='3d'?' · native 3D overhead':'') + (map.snowPreview ? ' · '+weather+' cover' : '') + ' · full ' + period + ' map, north up';
   terrainLoader.show({file,width:map.width*tile,height:map.height*tile,force,
     onLoading: () => mapMessage('Loading ' + name + '…'),
     onRetry: () => mapMessage('Refreshing ' + name + ' map…'),
@@ -406,6 +410,9 @@ function openView() {
   habitat=null;
   habitats?.clear({preserveOverlay:true});
   const overview = map === atlas;
+  mapRender = nativeOverviews && params.get('render') === '3d' ? '3d' : '2d';
+  byId('map-render').hidden = !nativeOverviews || overview;
+  byId('map-render').value = mapRender;
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
   document.body.classList.toggle('overview-mode',overview);
@@ -591,6 +598,10 @@ function controls() {
     displayActors();
     updateLinks();
     saveView();
+  };
+  byId('map-render').onchange=()=>{
+    mapRender=byId('map-render').value;
+    saveView();openView();
   };
   byId('weather').onchange=()=>{
     weather=byId('weather').value;
@@ -801,6 +812,10 @@ async function init() {
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
   capture = data.capture;
+  try {
+    const overviewResponse=await fetch(guideAsset('overview3d.json'),{cache:'no-cache'});
+    if(overviewResponse.ok) nativeOverviews=checkedOverview(await overviewResponse.json(),data);
+  } catch {}
   maps = labelMaps(data.maps);
   for (const room of maps.filter(m => m.generatedRoom)) {
     room.name = room.name.replace(/^R0?(\d+) /, 'Route $1 · ').replace(/([a-z])(\d+F)\b/, '$1 $2');

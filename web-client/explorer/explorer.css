@@ -156,3 +156,8 @@ main { display:grid; min-height:0; min-width:0; grid-template-columns:minmax(0,1
 #stage[data-habitat-mode]:active { cursor:grabbing }
 .habitat-attempt { display:block; font-size:10px; color:var(--dim); margin-top:2px; white-space:nowrap }
 .habitat-species-match { background:#1c3b40 }
+
+/* The native survey has real rendered geometry, not enlarged pixel sprites. */
+#art.native-overview { image-rendering:auto }
+#map-render { padding:0 6px; min-height:40px; flex:none; font-size:13px;color:var(--mint);font-weight:650 }
+@media(max-width:600px) {#map-render{padding:0 3px;max-width:87px;font-size:12px}}

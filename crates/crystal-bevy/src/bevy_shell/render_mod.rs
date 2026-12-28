@@ -767,6 +767,8 @@ fn publish_visual_world_frame(
             bevy::log::warn!("connected actor presentation unavailable: {error:#}");
         }
     }
+    #[cfg(feature = "location-tester")]
+    if runtime_shell.render_test_guide_overview { actors.clear(); }
     let view_center = view_center + camera_movement;
     let player_facing = actors
         .iter()
@@ -783,6 +785,9 @@ fn publish_visual_world_frame(
         }
         return;
     }
+    let mut full_viewport = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
+    #[cfg(feature = "location-tester")]
+    if runtime_shell.render_test_guide_overview { full_viewport = full_viewport.min(published_grid_size.as_vec2()*TILE_SIZE); }
     let next = crystal_render_api::VisualWorldFrame {
         snow_ground,
         active: true,
@@ -805,7 +810,7 @@ fn publish_visual_world_frame(
         map_texture: published_map_texture,
         center,
         view_center,
-        viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),
+        viewport_size: full_viewport,
         tile_size: Vec2::splat(TILE_SIZE),
         grid_size: published_grid_size,
         tiles: rendered.visual_tiles.clone(),

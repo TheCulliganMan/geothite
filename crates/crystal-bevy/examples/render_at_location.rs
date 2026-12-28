@@ -59,12 +59,16 @@ struct Args {
     preview_flag: Option<String>,
     preview_doll: Option<String>,
     native_fishing: bool,
+    guide_overview: bool,
 }
 
 fn main() -> Result<()> {
     #[cfg(feature = "operation-trace")]
     let _trace = crystal_bevy::operation_trace::start();
     let mut args = parse_args(env::args().skip(1))?;
+    if args.guide_overview && (args.view!=ViewMode::TwoPointFiveD || args.map.is_none() || args.date.is_none() || args.screenshot.is_none() || args.save.is_some() || args.walk.is_some() || args.live || args.all_maps || !args.maps.is_empty() || args.preview_flag.is_some() || args.preview_doll.is_some() || args.native_fishing || args.record.is_some() || args.measure.is_some()) {
+        bail!("--guide-overview requires single fresh --map --view 3d fixed --date and --screenshot, without other modes");
+    }
     if args.preview_doll.is_some()
         && (args.map.as_deref() != Some("PlayersHouse2F")
             || args.screenshot.is_none()
@@ -214,12 +218,17 @@ fn render_single_map(
         .data()
         .saved_map_tile_bounds(&map)
         .with_context(|| format!("unknown or dimensionless map {map}"))?;
+    let guide_anchor = if args.guide_overview { Some(nearest_walkable_tile(&runtime,&map,width,height,width/2,height/2).or_else(|_| {
+        (0..height).flat_map(|y|(0..width).map(move|x|(x as i16,y as i16))).find(|&(x,y)|runtime.data().overworld_session(&map,crystal_core::world::map::TilePosition::new(x,y),0).is_ok()).context("No legal disposable Guide anchor")
+    })?) } else { None };
     let tile_x = args
         .tile_x
+        .or_else(|| guide_anchor.map(|p|p.0))
         .or_else(|| saved_pose.as_ref().map(|p| p.1.x))
         .unwrap_or_else(|| i16::try_from(width / 2).unwrap_or(i16::MAX));
     let tile_y = args
         .tile_y
+        .or_else(|| guide_anchor.map(|p|p.1))
         .or_else(|| saved_pose.as_ref().map(|p| p.1.y))
         .unwrap_or_else(|| i16::try_from(height / 2).unwrap_or(i16::MAX));
     require_in_bounds(&map, tile_x, tile_y, width, height)?;
@@ -328,7 +337,8 @@ fn render_single_map(
                 .transpose()?,
             render_test_preview_flag: args.preview_flag,
             render_test_preview_doll: args.preview_doll,
-            render_test_party: args.save.is_none() && !args.native_fishing,
+            render_test_party: args.save.is_none() && !args.native_fishing && !args.guide_overview,
+            render_test_guide_overview: args.guide_overview.then_some((u32::from(width)*16,u32::from(height)*16)),
             render_test_fishing_encounter: args.native_fishing,
             ..Default::default()
         },
@@ -719,6 +729,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut preview_flag = None;
     let mut preview_doll = None;
     let mut native_fishing = false;
+    let mut guide_overview = false;
     let mut values = values.into_iter();
     while let Some(flag) = values.next() {
         match flag.as_str() {
@@ -743,6 +754,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             }
             "--live" => live = true,
             "--native-fishing" => native_fishing = true,
+            "--guide-overview" => guide_overview = true,
             "--preview-flag" => preview_flag = Some(next_value(&mut values, "--preview-flag")?),
             "--preview-doll" | "--preview-big-doll" => {
                 preview_doll = Some(next_value(&mut values, &flag)?)
@@ -846,6 +858,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
         preview_flag,
         preview_doll,
         native_fishing,
+        guide_overview,
     })
 }
 
@@ -890,12 +903,12 @@ fn print_usage() {
     println!(
         r#"cargo run -p crystal-bevy --example render_at_location --features location-tester -- \
          --pack <game.crystalpack> [--list-maps | --save <game.crystalsave> | --map <id> [--x <tile>] [--y <tile>] \
-         [--view 2d|3d|both] [--hour <0..23>] [--date YYYY-MM-DD] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
+         [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
          [--preview-flag <verified-flag,...>] [--preview-doll <decoration-id>] | \
          --map <id> --view 3d [--x <tile>] [--y <tile>] [--hour <0..23>] [--date YYYY-MM-DD] \
          (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] | \
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
-         [--view 2d|3d|both] [--hour <0..23>] [--date YYYY-MM-DD]]
+         [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );

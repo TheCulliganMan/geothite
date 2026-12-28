@@ -288,6 +288,7 @@ fn sync(
     clock: Option<Res<VisualWorldClock>>,
     period: Option<Res<VisualWorldLighting>>,
     weather: Option<Res<VisualOutdoorWeather>>,
+    overview: Option<Res<crate::GuideOverviewCapture>>,
     cameras: Query<Ref<Transform>, (With<VoxelWorldCamera>, Without<SkyDome>)>,
     mut domes: Query<
         (
@@ -299,7 +300,7 @@ fn sync(
     >,
     mut materials: ResMut<Assets<SkyMaterial>>,
 ) {
-    let visible = frame.active
+    let visible = overview.is_none() && frame.active
         && settings.enabled
         && outdoors(&frame)
         && !matches!(period.as_deref(), Some(VisualWorldLighting::Dark));

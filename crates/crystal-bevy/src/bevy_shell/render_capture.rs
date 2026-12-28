@@ -461,7 +461,7 @@ pub(super) fn install(
         !same_second_view || !live,
         "same-view temporal captures require one-shot verification mode"
     );
-    let image_target_mode = requested_image_target(live)?;
+    let image_target_mode = app.world().contains_resource::<crystal_voxel_view::GuideOverviewCapture>() || requested_image_target(live)?;
     anyhow::ensure!(
         !image_target_mode || !live,
         "image-target capture is a one-shot verification mode; live review requires window capture"
@@ -494,6 +494,8 @@ pub(super) fn install(
         );
     }
     let state_receipt = path.with_extension("paired-state.txt");
+    let guide_receipt = path.with_extension("guide.json");
+    if app.world().contains_resource::<crystal_voxel_view::GuideOverviewCapture>() { match std::fs::remove_file(&guide_receipt) { Ok(())=>{}, Err(e) if e.kind()==std::io::ErrorKind::NotFound=>{}, Err(e)=>return Err(e.into()) } }
     for path in std::iter::once(&path)
         .chain(second.iter())
         .chain(std::iter::once(&state_receipt))
@@ -645,8 +647,28 @@ fn prepare_image_target(
     mut images: ResMut<Assets<Image>>,
     mut targets: Query<(Entity, &mut bevy::camera::RenderTarget, Has<Camera2d>), With<Camera>>,
     mut commands: Commands,
+    overview: Option<Res<crystal_voxel_view::GuideOverviewCapture>>,
+    world_camera: Query<(),With<crystal_voxel_view::VoxelWorldCamera>>,
 ) {
     if !capture.image_target_mode {
+        return;
+    }
+    if let Some(overview)=overview {
+        if capture.image_target.is_none() {
+            let size=overview.pixels;
+            let handle=images.add(Image::new_target_texture(size.x,size.y,bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,None));
+            capture.image_target=Some(bevy::camera::ImageRenderTarget{handle,scale_factor:1.0});
+            capture.image_size=size;
+            capture.frame=0;
+        }
+        for (entity,mut target,_) in targets.iter_mut() {
+            if world_camera.get(entity).is_ok() {
+                let image=capture.image_target.as_ref().unwrap();
+                if !matches!(&*target,bevy::camera::RenderTarget::Image(current) if current==image) {
+                    *target=bevy::camera::RenderTarget::Image(image.clone());
+                }
+            }
+        }
         return;
     }
     let Capture {
@@ -756,6 +778,7 @@ fn capture(
         Option<Res<SendOutFrameHold>>,
         Option<Res<VerifiedPcLcdCapture>>,
         Option<Res<EntryFrameHold>>,
+        Option<Res<crystal_voxel_view::GuideOverviewCapture>>,
     ),
     mut settings: ResMut<crystal_voxel_view::VoxelViewSettings>,
     primary_window: Query<Entity, With<PrimaryWindow>>,
@@ -763,7 +786,7 @@ fn capture(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let (send_out_hold, verified_pc_lcd, entry_hold) = review_proofs;
+    let (send_out_hold, verified_pc_lcd, entry_hold, overview) = review_proofs;
     if let Some(request) = entry_hold.as_ref().filter(|r| r.throw_frame) {
         if capture.started.elapsed().as_secs() > capture.timeout_seconds {
             eprintln!("trainer release frame {} capture timed out", request.after);
@@ -1015,7 +1038,9 @@ fn capture(
             .is_some_and(|id| render_walk::pc_lcd_review_ready(&runtime, &id))
         && retained_field_fullscreen_active(&runtime)
         && walk.as_ref().is_some_and(|walk| walk.settled());
-    let settled = if settings.enabled {
+    let settled = if let Some(overview)=overview.as_ref() {
+        settings.enabled && status.active && !status.terrain_pending && !status.profiles_pending && status.active_frames>=30 && overview.fit(&frame).is_some() && capture.image_size==overview.pixels
+    } else if settings.enabled {
         (status.active && !status.profiles_pending && status.active_frames >= 30)
             || (battle_status.active && battle_status.active_frames >= 30)
             || source_fallback
@@ -1184,6 +1209,10 @@ fn capture(
             })
         ).collect()));
     }
+    let guide_receipt=overview.as_ref().map(|guide| {
+        let state=runtime.shell.session().state();
+        serde_json::json!({"map":frame.map_id.as_ref(),"coreSize":frame.source_map_size_core_tiles.map(|s|s.to_array()),"sourceGrid":frame.grid_size.to_array(),"origin":frame.grid_origin.to_array(),"pixels":guide.pixels.to_array(),"projection":"native-orthographic-north-up","date":state.time.current_date,"hour":state.time.registers.hours,"snowGround":frame.snow_ground,"terrainRevision":frame.terrain_revision})
+    });
     let preserve_alpha = capture.preserve_alpha;
     let completion = capture.completion.clone();
     commands
@@ -1206,6 +1235,10 @@ fn capture(
                     image::DynamicImage::ImageRgb8(image.to_rgb8())
                 };
                 crate::capture_archive::write_capture_png(&path, &output)?;
+                if let Some(receipt)=&guide_receipt {
+                    anyhow::ensure!(receipt["pixels"][0].as_u64()==Some(u64::from(output.width())) && receipt["pixels"][1].as_u64()==Some(u64::from(output.height())), "guide image dimensions mismatch");
+                    std::fs::write(path.with_extension("guide.json"),serde_json::to_vec_pretty(receipt)?)?;
+                }
                 Ok(())
             })()
             .map_err(|error| format!("{error:#}"));

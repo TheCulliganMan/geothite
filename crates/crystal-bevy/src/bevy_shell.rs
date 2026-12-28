@@ -495,6 +495,8 @@ pub struct BevyShellConfig {
     /// Explicit developer capture viewport; normal play keeps its window settings.
     #[cfg(feature = "location-tester")]
     pub render_test_window_size: Option<(u32, u32)>,
+    #[cfg(feature = "location-tester")]
+    pub render_test_guide_overview: Option<(u32,u32)>,
     /// Native developer-only game-frame recording: output directory and seconds.
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     pub render_test_record: Option<(PathBuf, u32)>,
@@ -1286,6 +1288,8 @@ struct BevyRuntimeShell {
     last_error: Option<String>,
     #[cfg(feature = "location-tester")]
     render_test_error: Option<String>,
+    #[cfg(feature = "location-tester")]
+    render_test_guide_overview: bool,
     last_action_status: Option<String>,
     last_audio_events: Vec<String>,
     pending_audio: Vec<BevyAudioCommand>,
@@ -6334,6 +6338,8 @@ pub fn run_bevy_shell(
     #[cfg(feature = "location-tester")]
     let render_test_window_size = config.render_test_window_size;
     #[cfg(feature = "location-tester")]
+    let render_test_guide_overview = config.render_test_guide_overview;
+    #[cfg(feature = "location-tester")]
     let render_test_second_screenshot = config.render_test_second_screenshot.clone();
     #[cfg(feature = "location-tester")]
     let render_test_live = config.render_test_live;
@@ -7150,6 +7156,10 @@ pub fn run_bevy_shell(
     }
     #[cfg(feature = "location-tester")]
     if let Some(path) = render_test_screenshot.clone() {
+        #[cfg(feature = "voxel-view")]
+        if let Some((width,height))=render_test_guide_overview {
+            app.insert_resource(crystal_voxel_view::GuideOverviewCapture{pixels:UVec2::new(width,height)});
+        }
         render_capture::install(
             &mut app,
             path,
@@ -9553,6 +9563,17 @@ fn initialize_bevy_runtime_shell(
         title_state.lucky_number_day = saved_state.lucky_number_day;
         title_state.lucky_id_number = saved_state.lucky_id_number;
     }
+    #[cfg(feature = "location-tester")]
+    if config.render_test_guide_overview.is_some() {
+        anyhow::ensure!(runtime_tile_start && config.quick_save_path.is_none(), "Guide fixture must never use a real save");
+        let name = shell.session().overworld().map.name.clone();
+        if crystal_core::northstar::winter_water::seasonal_water_map(&name) {
+            let req=shell.runtime().data().field_moves.surf.badge.clone();
+            let state=shell.session_mut().state_mut();
+            let badges=if req.region.eq_ignore_ascii_case("kanto") { &mut state.badges.kanto } else { &mut state.badges.johto };
+            if let Some(badge)=badges.get_mut(req.index) { *badge=true; }
+        }
+    }
     #[cfg(any(test, feature = "location-tester"))]
     if config.render_test_date.is_some() {
         anyhow::ensure!(runtime_tile_start && config.quick_save_path.is_none() && config.render_test_hour.is_some(),"render-test date requires a fresh disposable location fixture and fixed hour");
@@ -9634,6 +9655,8 @@ fn initialize_bevy_runtime_shell(
         last_error: None,
         #[cfg(feature = "location-tester")]
         render_test_error: None,
+        #[cfg(feature = "location-tester")]
+        render_test_guide_overview: config.render_test_guide_overview.is_some(),
         last_action_status: None,
         last_audio_events: Vec::new(),
         pending_audio: Vec::new(),

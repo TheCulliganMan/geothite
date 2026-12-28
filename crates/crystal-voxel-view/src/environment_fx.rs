@@ -447,10 +447,11 @@ fn animate(
     scope: Option<Res<MinnesotaWeather>>,
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     reduced: Option<Res<crate::ReducedMotion>>,
+    overview: Option<Res<crate::GuideOverviewCapture>>,
     mut was_active: Local<bool>,
     mut particles: Query<(&Particle, &mut Transform, &mut Visibility)>,
 ) {
-    let active = frame.active
+    let active = overview.is_none() && frame.active
         && settings.enabled
         && status.active
         && !reduced.as_deref().is_some_and(|r| r.0)
