@@ -53,6 +53,8 @@ mod signature;
 mod lighthouse;
 #[path = "northstar_room_relief/duluth_shops.rs"]
 mod duluth_shops;
+#[path = "northstar_room_relief/training_courts.rs"]
+mod training_courts;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -75,6 +77,7 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/grandstand.json"))
             .expect("source-authenticated Fair stadium"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-duluth-shops/relief.json")).expect("exact five Duluth shop plans"));
+        all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-training-courts/relief.json")).expect("exact training court plans"));
         all
     })
 }
@@ -177,7 +180,7 @@ pub(super) fn resolve(
             let Some((block, role)) = p.cell(x, z) else {
                 continue;
             };
-            if role == b'.' {
+            if role == b'.' || (role==b'F' && p.style=="training-court") {
                 continue;
             }
             let (Ok(column), Ok(row)) = (
@@ -486,7 +489,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if medical_rooms::wall(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -672,6 +675,7 @@ pub(super) fn finish_scene(
 ) {
     floor_material::append(mesh, frame, grid);
     duluth_shops::floor(mesh,frame,grid);
+    training_courts::floor(mesh,frame,grid);
     champion_floor::append(mesh, frame, grid);
     presentation::finish(mesh, frame, grid);
 }
@@ -758,6 +762,8 @@ pub(super) fn append(
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
             } else if medical_rooms::wall(&mut k,p) {
                 // Source-authenticated clinical/cleanroom wall courses.
+            } else if training_courts::wall(&mut k,p) {
+                // Real training facility wall courses.
             } else if duluth_shops::wall(&mut k,p) {
                 // Exact retail cutaway and wall glazing.
             } else if lighthouse::wall(&mut k,p) {
