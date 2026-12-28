@@ -311,8 +311,9 @@ fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32
     }
 }
 
-/// Gentle raised crop ridges use world-space phases. No elevation/support
-/// or movement changes. Ends taper beside real tracks and encounter grass.
+/// Shallow cultivated beds and separate cut straw. Their topology follows
+/// only the verified Prairie Farm source phases, never encounter wheat.
+/// World coordinates keep facets joined through camera/chunk boundaries.
 fn furrow(
     mesh: &mut SurfaceMeshData,
     b: [f32; 4],
@@ -325,54 +326,73 @@ fn furrow(
     let [w, e, n, s] = b;
     let unit = (e - w).min(s - n);
     let east = point.x >= 64;
-    let pale = if snow {
-        [0.78, 0.86, 0.90, 1.]
-    } else if soil {
-        [0.55, 0.28, 0.095, 1.]
-    } else {
-        [0.73, 0.45, 0.17, 1.]
+    let matter = match (snow, soil) {
+        (true, true) => [0.76, 0.835, 0.89, 1.],
+        (true, false) => [0.80, 0.865, 0.91, 1.],
+        (false, true) => [0.49, 0.345, 0.212, 1.],
+        (false, false) => [0.65, 0.52, 0.315, 1.],
     };
-    let (nx, nz) = if east { (4, 2) } else { (2, 4) };
+    let margin = if snow {
+        [0.79, 0.855, 0.90, 1.]
+    } else {
+        [0.61, 0.475, 0.290, 1.]
+    };
+    // Spend facets on the actual soil grooves, not smooth stubble floor.
+    // Native farm has many more stubble glyphs than cultivated soil: this
+    // distribution reduces total mesh quads despite the finer soil profile.
+    let (nx, nz) = if !soil { (2, 2) } else if east { (8, 2) } else { (2, 8) };
     let vertex = |i: usize, j: usize| {
         let fx = i as f32 / nx as f32;
         let fz = j as f32 / nz as f32;
-        let across = if east {
-            point.x as f32 * 8. + fx * 8. + 2.
-        } else {
-            point.y as f32 * 8. + fz * 8.
-        };
-        let wave = 0.5 + 0.5 * (TAU * across / 10.).cos();
-        let edge = |on: bool, v: f32| if on { (v * 4.).clamp(0., 1.) } else { 1. };
+        let x = (point.x as f32 + fx) * 8.;
+        let y = (point.y as f32 + fz) * 8.;
+        let (across, along) = if east { (x, y) } else { (y, x) };
+        // Two gentle hand-shaped rows per glyph. Slight longitudinal
+        // meander and crumbled ridges break broad uninterrupted color bars.
+        let phase = TAU * (across + 0.16 * (along * 0.31).sin()) / 4.;
+        let crest = (0.5 + 0.5 * phase.cos()).powf(2.25);
+        let grain = (x * 1.03 + y * 0.89).sin() * (x * 0.53 - y * 1.21).cos()
+            + 0.38 * (x * 1.62 - y * 0.63).sin();
+        let edge = |on: bool, v: f32| if on { (v * 3.).clamp(0., 1.) } else { 1. };
         let taper = edge(edges[0], fz)
             .min(edge(edges[1], 1. - fx))
             .min(edge(edges[2], 1. - fz))
             .min(edge(edges[3], fx));
+        let relief = if soil {
+            (0.022 * crest * (0.86 + 0.14 * (along * 0.76).cos()) + 0.002 * (1.38 + grain)) * taper
+        } else { 0. };
+        let value = if soil { 0.98 + 0.075 * crest + 0.024 * grain }
+            else { 1. + 0.036 * grain };
+        let color = std::array::from_fn(|k| {
+            (matter[k] * taper + margin[k] * (1. - taper)) * if k==3 { 1. } else { 1. + (value - 1.)*taper }
+        });
         (
-            Vec3::new(
-                w + (e - w) * fx,
-                base + unit * 0.075 * wave * taper,
-                n + (s - n) * fz,
-            ),
-            tint(pale, 0.83 + 0.17 * wave),
+            Vec3::new(w + (e - w) * fx, base + unit * relief, n + (s - n) * fz),
+            color,
         )
     };
     for i in 0..nx {
         for j in 0..nz {
-            let q = [
-                vertex(i, j),
-                vertex(i, j + 1),
-                vertex(i + 1, j + 1),
-                vertex(i + 1, j),
-            ];
+            let q = [vertex(i, j),vertex(i, j + 1),vertex(i + 1, j + 1),vertex(i + 1, j)];
             let p = q.map(|v| v.0);
             let normal = (p[1] - p[0]).cross(p[3] - p[0]).normalize_or_zero();
-            append_quad_colors(
-                mesh,
-                p.map(|v| v.to_array()),
-                normal.to_array(),
-                [[0.; 2]; 4],
-                q.map(|v| v.1),
-            );
+            append_quad_colors(mesh,p.map(|v| v.to_array()),normal.to_array(),[[0.; 2]; 4],q.map(|v| v.1));
+        }
+    }
+    // Only the native CUT-straw phases get occasional tiny broken stems.
+    // Keep them much shorter than encounter grass, below the step height,
+    // with no extra support/collision, even in snowy harvested fields.
+    let seed = (point.x as u32).wrapping_mul(747796405) ^ (point.y as u32).wrapping_mul(2891336453);
+    if !soil && seed % 5 == 0 {
+        let straw = if snow { [0.62,0.51,0.32,1.] } else { [0.68,0.48,0.245,1.] };
+        for k in 0..2 {
+            let fx = 0.29 + k as f32 * 0.30 + ((seed >> (7+k)) & 7) as f32 * 0.012;
+            let fz = 0.34 + ((seed >> (16+k*3)) & 7) as f32 * 0.042;
+            let x = w + (e-w)*fx; let z = n + (s-n)*fz;
+            let (dx,dz) = if east {(0.014,0.038)} else {(0.038,0.014)};
+            let h = unit * if snow {0.028} else {0.052};
+            paint(mesh,[Vec3::new(x-unit*dx,base,z-unit*dz),Vec3::new(x+unit*dx,base,z+unit*dz),
+                Vec3::new(x+unit*(dx+0.014),base+h,z+unit*dz),Vec3::new(x-unit*(dx-0.014),base+h,z-unit*dz)],straw);
         }
     }
 }
@@ -894,11 +914,13 @@ pub(super) fn append(
         {
             continue;
         }
+        let soil = t.source.tile_index == 0x11;
         let edges = [IVec2::NEG_Y, IVec2::X, IVec2::Y, IVec2::NEG_X].map(|off| {
             (p.x >= 64) != ((p + off).x >= 64)
-                || farm
-                    .get(&(p + off))
-                    .is_some_and(|j| !field(&cells[*j].source))
+                || farm.get(&(p + off)).is_some_and(|j| {
+                    let source = &cells[*j].source;
+                    !field(source) || soil != (source.tile_index == 0x11)
+                })
         });
         let b = g.bounds(i % g.width, i / g.width);
         furrow(
@@ -907,7 +929,7 @@ pub(super) fn append(
             p,
             mesh.footing_heights[i],
             snow(frame, FARM, p),
-            t.source.tile_index == 0x11,
+            soil,
             edges,
         );
         claimed[i] = true;
@@ -2051,37 +2073,38 @@ mod tests {
     }
     #[test]
     fn furrows_join_at_world_phase_and_do_not_raise_support() {
-        let mut m = SurfaceMeshData::default();
-        furrow(
-            &mut m,
-            [0., 8., 0., 8.],
-            IVec2::new(2, 0),
-            0.,
-            false,
-            false,
-            [false; 4],
-        );
-        let before = m
-            .positions
-            .iter()
-            .filter(|v| v[2] == 8.)
-            .cloned()
-            .collect::<Vec<_>>();
-        let off = m.positions.len();
-        furrow(
-            &mut m,
-            [0., 8., 8., 16.],
-            IVec2::new(2, 1),
-            0.,
-            false,
-            false,
-            [false; 4],
-        );
-        let next = m.positions[off..]
-            .iter()
-            .filter(|v| v[2] == 8.)
-            .collect::<Vec<_>>();
-        assert!(before.iter().all(|v| next.contains(&v)));
-        assert!(m.positions.iter().all(|v| v[1] >= 0. && v[1] <= 0.6));
+        for snow in [false,true] {
+            for soil in [false,true] {
+                for x in [2,70] {
+                    let mut m=SurfaceMeshData::default();
+                    furrow(&mut m,[0.,8.,0.,8.],IVec2::new(x,0),0.,snow,soil,[false;4]);
+                    let first=m.positions.len();
+                    furrow(&mut m,[0.,8.,8.,16.],IVec2::new(x,1),0.,snow,soil,[false;4]);
+                    for (i,p) in m.positions[..first].iter().enumerate().filter(|(_,p)|p[2]==8.) {
+                        assert!(m.positions[first..].iter().enumerate().any(|(j,q)| {
+                            q==p && m.colors[first+j]==m.colors[i]
+                        }),"visible coordinate seam at {x} snow={snow} soil={soil}");
+                    }
+                    assert!(m.positions.iter().all(|v| v[1]>=0. && v[1]<=0.5));
+                    if soil { assert!(m.positions.iter().any(|v|v[1]>0.13)); }
+                }
+            }
+        }
+    }
+    #[test]
+    fn harvested_straw_and_cultivated_soil_are_distinct_and_join_flush() {
+        for snow in [false,true] {
+            let mut m=SurfaceMeshData::default();
+            furrow(&mut m,[0.,8.,0.,8.],IVec2::new(2,0),0.,snow,true,[false,false,true,false]);
+            let split=m.positions.len();
+            furrow(&mut m,[0.,8.,8.,16.],IVec2::new(2,1),0.,snow,false,[true,false,false,false]);
+            assert!(m.positions.iter().filter(|v|v[2]==8.).all(|v|v[1]==0.));
+            let soil_edge=m.positions[..split].iter().enumerate().find(|(_,p)|p[2]==8.).unwrap().0;
+            let straw_edge=m.positions[split..].iter().position(|p|p[2]==8.).unwrap()+split;
+            assert_eq!(m.colors[soil_edge],m.colors[straw_edge]);
+            assert!(m.positions[..split].iter().any(|p|p[1]>0.11));
+            assert!(m.positions[split..].iter().filter(|p|p[2]==8.).all(|p|p[1]==0.));
+            assert!(m.positions.len()-split<=24,"cut straw must not cost as much as the grooves");
+        }
     }
 }
