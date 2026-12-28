@@ -174,6 +174,12 @@ impl<'a> Streets<'a> {
                 },
             );
         }
+        if self.snow && !landing && matches!(finish,Finish::Brick|Finish::Flagstone)
+            && !(inlay && (0..64).any(|i|masonry::inlay(tx*8+i%8,ty*8+i/8,self.midway_open)))
+        {
+            use super::winter_streets::{plow_edges,plowed_pavement};
+            plowed_pavement(tile,self.light,[tx,ty],plow_edges(&self.field,x,y),true);
+        }
         true
     }
 }

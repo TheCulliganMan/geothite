@@ -296,6 +296,49 @@ pub(super) fn coat(tile: &mut BattleTransitionTile, light: Light, material: Mate
     }
 }
 
+/// Only authentic open municipal lanes may collect plowed curb snow.
+/// Door landings, water edges, occupied/event squares and decorated plazas
+/// keep their own existing source artist. The walk permission never changes.
+pub(super) fn plow_edges(field:&Field<'_>,x:i32,y:i32)->[bool;4] {
+    if field.cell(x,y)!=Some("FLOOR") || field.reserved(x,y) {return [false;4];}
+    let neighbors=[(x-1,y),(x+1,y),(x,y-1),(x,y+1)];
+    if neighbors.iter().any(|&(a,b)|field.cell(a,b)==Some("DOOR")) {return [false;4];}
+    neighbors.map(|(a,b)|matches!(field.cell(a,b),Some("WALL"|"UP_WALL"|"DOWN_WALL")))
+}
+fn plow_ink(u:i32,v:i32,edges:[bool;4])->Option<u8> {
+    let x=u.rem_euclid(16);let y=v.rem_euclid(16);
+    let mut snow=false;let mut slush=false;
+    for (i,(on,distance,along)) in [(edges[0],x,v),(edges[1],15-x,v),(edges[2],y,u),(edges[3],15-y,u)].into_iter().enumerate() {
+        if !on {continue;}
+        // Long uneven wind-packed runs, not alternating per-square patches.
+        // The phase is based on actual map pixels so it crosses 8px subtiles.
+        let a=(along+i as i32*23).rem_euclid(83);
+        let b=(along+i as i32*31).rem_euclid(47);
+        let taper=(a.min(83-a)/13 + b.min(47-b)/19).min(4);
+        let width=1+taper;
+        if distance<width {snow=true;}
+        else if distance==width && (along*7+i as i32*5).rem_euclid(17)<8 {slush=true;}
+    }
+    if snow {Some(0)} else if slush {Some(1)} else {None}
+}
+/// Paint powder at the curb, and retain the original exposed wet masonry
+/// of the traveled lane. Minnesota city cores differ in their slush tint.
+pub(super) fn plowed_pavement(tile:&mut BattleTransitionTile,light:Light,[u,v]:[i32;2],edges:[bool;4],old_city:bool) {
+    if !edges.iter().any(|&e|e) || tile.priority_from_row.is_some() {return;}
+    let mut touched=false;
+    for (i,index) in tile.indices.iter_mut().enumerate() {
+        if let Some(ink)=plow_ink(u*8+i as i32%8,v*8+i as i32/8,edges) {
+            *index=ink;touched=true;
+        }
+    }
+    // Only the light bevel ink is replaced on a touched edge tile. Joints,
+    // exposed limestone and flagstone retain their previous clock pigments.
+    if touched {
+        let powder=if old_city {[226,237,243]}else{[236,247,252]};
+        tile.palette[0]=light.illuminate([powder;4])[0];
+    }
+}
+
 /// Generic native roads may use neutral/brown material palettes outside the
 /// special street drawers. Classify a repeated tile by the actual installed
 /// block and walking cells; never repaint a facade, flower, sign, moving
@@ -733,5 +776,26 @@ mod wood_posts_tests {
             }
         }
         assert!(post_pair("unrelated").is_none());
+    }
+}
+
+#[cfg(test)]
+mod plow_tests {
+    use super::*;
+    #[test]
+    fn authentic_plowed_edges_keep_clear_cores_and_vary_through_subtiles() {
+        assert!((0..128).all(|v|(0..16).all(|u|plow_ink(u,v,[false;4]).is_none())));
+        let widths:std::collections::BTreeSet<_>=(0..166).map(|v|(0..16).take_while(|&u|plow_ink(u,v,[true,false,false,false])==Some(0)).count()).collect();
+        assert!(widths.len()>=4 && widths.iter().all(|w|(1..=5).contains(w)));
+        for v in 0..166 {
+            assert!((6..16).all(|u|plow_ink(u,v,[true,false,false,false]).is_none()));
+            assert_eq!(plow_ink(0,v,[true,false,false,false]),Some(0));
+        }
+        let mut t=BattleTransitionTile{priority_from_row:None,indices:[2;64],palette:[[201,210,220],[171,182,191],[110,125,140],[70,91,108]]};
+        let old=t.clone();plowed_pavement(&mut t,Light::Day,[0,0],[true,false,false,false],false);
+        assert_eq!(t.palette[0],[236,247,252]);assert_eq!(t.palette[1..],old.palette[1..]);
+        assert!(t.indices.iter().any(|&i|i==0));assert!(t.indices.iter().any(|&i|i==2));
+        let mut other=old.clone();plowed_pavement(&mut other,Light::Day,[0,0],[true,false,false,false],true);
+        assert_eq!(other.palette[0],[226,237,243]);assert_ne!(t.palette[0],other.palette[0]);
     }
 }
