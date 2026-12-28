@@ -18,7 +18,7 @@ mod works;
 
 static TALL_TALE: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([48, 0], include_bytes!("legends/tall-tale.png")));
-static TWIN_FALLS: LazyLock<Vec<Tile>> = LazyLock::new(kettle::tiles);
+static TWIN_FALLS: [OnceLock<Vec<Tile>>; 2] = [const { OnceLock::new() }; 2];
 static WALKING_BIRCH: [OnceLock<Vec<Tile>>; 2] = [const { OnceLock::new() }; 2];
 static TRAILHEAD: LazyLock<Vec<Tile>> = LazyLock::new(stillroot::trailhead);
 
@@ -53,10 +53,10 @@ fn decode([left, top]: [i32; 2], png: &[u8]) -> Vec<Tile> {
     tiles
 }
 
-fn landmark(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
+fn landmark(source: &ResolvedRenderSource<'_>, snow: bool) -> &'static [Tile] {
     match source.map.map_name.as_str() {
         "MnTallTaleTrail" => &TALL_TALE,
-        "MnDevilsKettle" => &TWIN_FALLS,
+        "MnDevilsKettle" => TWIN_FALLS[usize::from(snow)].get_or_init(|| kettle::tiles(snow)),
         "MnR08C00R00"
             if source.map.events.bg_events.iter().any(|e| {
                 (e.x, e.y) == (58, 21) && e.script == "MnStillrootTrail"
@@ -173,7 +173,7 @@ pub(in crate::bevy_shell) fn paint(
             continue;
         }
         let room = works::tiles(source);
-        let base = room.as_deref().unwrap_or_else(|| landmark(source));
+        let base = room.as_deref().unwrap_or_else(|| landmark(source,snow));
         if !base.is_empty()
             && let Some(view) = coverage.as_deref_mut()
         {

@@ -4150,3 +4150,28 @@ fn stcloud_winona_native_river_current_has_fractured_ice_fringe() -> Result<()> 
     }
     Ok(())
 }
+
+/// Regress the actual final place-pixel overlay rather than only the lower
+/// palette artist: in 624 all 70 native basalt rim blocks rendered summer.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn devils_kettle_native_outer_rock_rim_is_snowy_but_falls_stay_live() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnDevilsKettle";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Kettle bedrock layout")?;
+    ensure!(map.attributes.tileset_name=="mn_north_shore" && layout[0xa0..0xb0]==[43,44,44,45,59,60,60,61,59,60,60,61,75,76,76,77] && ts.collision["0a"]==["WALL","WALL","WALL","WALL"],"authentic Kettle rock donor");
+    let blocks=original.iter().enumerate().filter(|(_,id)|**id==0x0a).map(|(i,_)|((i%w)as u32*32,(i/w)as u32*32)).collect::<Vec<_>>();
+    ensure!(blocks.len()==70,"exact native outer basalt placement");
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {
+        let mut layer=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut layer)?;
+        let mut layer=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut layer)?;
+        let tint=|rgb:[u8;3]| {let gain=if hour==12{[255,255,255]}else{[119,146,195]};std::array::from_fn::<u8,3,_>(|i|((u16::from(rgb[i])*gain[i]+127)/255)as u8)};
+        let white=[tint([228,240,243]),tint([214,230,233])];let dark=[tint([80,93,101]),tint([103,124,134])];let mut powder=0;let mut mineral=0;let mut changed=0;
+        for &(a,b) in &blocks {for y in b..b+32 {for x in a..a+32 {let p=clear.get_pixel(x,y).0;let q=frozen.get_pixel(x,y).0;powder+=usize::from(white.iter().any(|c|q[..3]==*c));mineral+=usize::from(dark.iter().any(|c|q[..3]==*c));changed+=usize::from(p!=q);}}}
+        ensure!(powder>700&&mineral>3000&&changed>40000,"native Kettle deposited snow + deep rock hour={hour} snow={powder} mineral={mineral} changed={changed}");
+        for &(x,y) in &[(160,128),(256,128),(160,188)] {ensure!(clear.get_pixel(x,y)==frozen.get_pixel(x,y),"real water column/pothole ink changed {x},{y}");}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native Kettle warp and bedrock traversal not touched");Ok(())
+}

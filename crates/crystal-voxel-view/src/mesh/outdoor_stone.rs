@@ -1436,6 +1436,21 @@ pub(super) fn append_canyon(
     append_with_pigment(s, p, n, g, origin, canyon_color, 40000.0);
 }
 
+/// Snow follows exposed Kettle rock facets, not a uniform white material.
+/// The dark wet vertical joints stay mineral; the up-facing shelves collect
+/// irregular powder. Geometry, corner seams and actor datum are untouched.
+pub(super) fn kettle_winter_color(p: Vec3, n: Vec3, wet: bool) -> [f32;4] {
+    let coarse=noise(p/15.);let grain=noise(p/2.4);
+    let stone=if wet {Vec3::new(0.075,0.14,0.18)} else {Vec3::new(0.19,0.24,0.28)};
+    let face=stone*(0.78+coarse*0.34+grain*0.14);
+    let upward=((n.y-0.24)/0.64).clamp(0.,1.);
+    let deposit=(upward*(0.63+coarse*0.30+grain*0.10)).clamp(0.,1.);
+    face.lerp(Vec3::new(0.76,0.84,0.88)*(0.90+grain*0.10),deposit).extend(1.).to_array()
+}
+pub(super) fn append_kettle_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2],wet:bool) {
+    append_with_pigment(s,p,n,g,origin,|point,normal|kettle_winter_color(point,normal,wet),40000.);
+}
+
 /// Bare water-edge mineral keeps its authenticated source pigment. Reuse the
 /// world-seeded fractured shelf and closed wall relief, without meadow moss.
 pub(in crate::mesh) fn append_coast(
