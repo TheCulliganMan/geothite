@@ -127,5 +127,19 @@ pub(super) fn curate(slots:&mut[WildEncounter],map:&str,region:Region,time:TimeO
             if slot.species!=id {slot.species=id.to_owned();used.insert(id.to_owned());changed=true;}
         }
     }
+    // Own-map winter morning catch for Snow Rider Sten's level-42
+    // Rimeguard. The east section's reviewed rare Fencicle@47 means its
+    // duplicate-avoidance pool cannot supply the older Fencicle@42 receipt.
+    // Exchange precisely these two west-section winter identities; the
+    // daytime Pitchwick@42 and every green encounter stay intact. Keep the
+    // original level and probability of all seven native slots.
+    if snow && map == "MnR20C00R00" && time == TimeOfDay::Morning
+        && slots[0].species == "PITCHWICK" && slots[0].level == 42
+        && slots[3].species == "FENCICLE" && slots[3].level == 45
+    {
+        slots[0].species = "FENCICLE".to_owned();
+        slots[3].species = "PITCHWICK".to_owned();
+        changed = true;
+    }
     changed
 }

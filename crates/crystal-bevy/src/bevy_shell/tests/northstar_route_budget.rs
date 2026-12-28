@@ -785,6 +785,37 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/seasonal-teams.json"
     ))?;
     ensure!(rows.len()==10,"seasonal receipt scope");
+    // The current local-variety overlay already has Fencicle@47 in the
+    // eastern section. Preserve the actual Sten plan through the shared
+    // native/Guide seasonal projection on his own western section instead.
+    use crystal_core::{systems::time::GameDate, world::encounters::{EncounterSurface, TimeOfDay}};
+    let source = data.wild_encounters.get("MnR20C00R00").context("Sten's own grass habitat")?;
+    for (date, hour, phase, winter) in [
+        (GameDate::new(2026, 1, 3), 7, TimeOfDay::Morning, true),
+        (GameDate::new(2026, 1, 3), 12, TimeOfDay::Day, true),
+        (GameDate::new(2026, 7, 1), 7, TimeOfDay::Morning, false),
+    ] {
+        let mut state = GameState::reset_wram_for_new_game();
+        state.time.update_server_datetime(date, hour, 0, 0);
+        let projected = data.guide_encounter_snapshot(&state, source, EncounterSurface::Grass, true)
+            .context("local native encounter snapshot")?;
+        ensure!(projected.grass_rates == source.grass_rates, "preserve native encounter rate");
+        let entries = projected.grass.as_ref().context("local grass slots")?.slots(phase);
+        let mut levels=entries.iter().map(|e|e.level).collect::<Vec<_>>();
+        // The preexisting green forecast may swap whole encounter slots.
+        // Winter preserves their exact odds/level sequence.
+        if !winter { levels.sort_unstable(); }
+        ensure!(levels == (42..=48).collect::<Vec<_>>(), "preserve native levels");
+        if winter && phase == TimeOfDay::Morning {
+            ensure!(entries.iter().map(|e|e.species.as_str()).eq([
+                "FENCICLE","LATCHQUILL","PASQUIB","PITCHWICK","THAWBONNET","FLURRIT","SNOWPIP",
+            ]), "exact cold-morning species identities, including retained Pitchwick");
+        } else {
+            ensure!(entries.iter().any(|e|e.species=="PITCHWICK" && e.level==42),
+                "ordinary daytime or summer Pitchwick habitat must remain");
+        }
+    }
+
     let earlier:Vec<serde_json::Value>=serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
     ))?;
