@@ -2650,7 +2650,11 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
     let top="0033300003000300030003000322230033222333000111002222222233333333".as_bytes();
     let bottom="0311230003112300031123000311230002313200002222202222222200002222".as_bytes();
+    let vertical="0300032003000302032223200312230203022320030323220323232203233322".as_bytes();
     let recipe=[0x5a,0x5a,0x5a,0x5a,0x59,0x59,0x59,0x59,6,6,6,6,6,6,6,6];
+    let turns=[[90,90,90,90,74,89,89,89,74,6,6,6,74,6,6,6],[90,90,90,90,89,89,89,74,6,6,6,74,6,6,6,74],
+        [74,6,6,6,74,6,6,6,74,6,6,6,74,6,6,6],[6,6,6,74,6,6,6,74,6,6,6,74,6,6,6,74],
+        [74,6,6,6,74,6,6,6,90,90,90,90,89,89,89,89],[6,6,6,74,6,6,6,74,90,90,90,90,89,89,89,89]];
     let warm=[[255,247,206],[214,189,148],[148,123,107],[74,57,66]];
     let green_old=[[222,255,222],[173,173,173],[107,107,107],[57,57,57]];
     let warm_night=[[165,156,214],[123,115,173],[82,74,132],[33,33,66]];
@@ -2661,14 +2665,17 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
         ensure!(layout.get(0x410..0x420)==Some(recipe.as_slice()) && ts.palette_map.get(0x59..0x5b)==Some(&[0,0]),"native fence source {name}");
         let mut cells=Vec::new();for y in 0..h*4 {for x in 0..w*4 {
             let block=original[y/4*w+x/4];let at=block as usize*16;let upper=y%4/2*8+x%4;
-            if (layout[at+upper],layout[at+upper+4])!=(0x5a,0x59) {continue;}
-            let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();if role=="WALL" {cells.push((x as u32*8,y as u32*8,if y%2==0{top}else{bottom},y%2));}
+            let pair=(layout[at+upper],layout[at+upper+4]);let glyph=layout[at+y%4*4+x%4];let turn=turns.iter().any(|r|r.as_slice()==&layout[at..at+16]);
+            let (shape,kind)=if glyph==0x4a && turn && ts.palette_map.get(0x4a)==Some(&0) && layout.get(0x440..0x450)==Some(turns[2].as_slice()) {(vertical,2)}
+                else if glyph==0x5a && y%2==0 && (pair==(0x5a,0x59)||turn&&pair==(0x5a,0x4a)) {(top,0)}
+                else if glyph==0x59 && y%2==1 && pair==(0x5a,0x59) {(bottom,1)} else {continue;};
+            let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();if role=="WALL" {cells.push((x as u32*8,y as u32*8,shape,kind));}
         }}
         let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
         for hour in [12,22] {
             let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
             let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
-            let old=if hour==12{[warm,green_old]}else{[warm_night,green_night]};let mut verified=0;
+            let old=if hour==12{[warm,green_old]}else{[warm_night,green_night]};let mut verified=0;let mut side=0;
             let tint=|c:[u8;3]|if hour==12 {c}else {let [r,g,b]=c.map(u16::from);[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
             for &(x,y,shape,row) in &cells {
                 let clear_matches=old.iter().any(|pal|(0..64).all(|i|clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==pal[(shape[i]-b'0')as usize]));
@@ -2677,8 +2684,9 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
                 ensure!((0..64).all(|i|{
                     let px=frozen.get_pixel(x+i as u32%8,y+i as u32/8).0;
                     if shape[i]==b'0'{px[..3]==backing}else{px[..3]==clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]}
-                }),"native fence backing or rail ink mismatch {name} ({x},{y}) hour={hour}");verified+=1;
+                }),"native fence backing or rail ink mismatch {name} ({x},{y}) hour={hour}");verified+=1;if row==2{side+=1;}
             }
+            if matches!(name,"MnR01C00R00"|"MnDuluth"){ensure!(side>0,"native vertical fence is untested {name}");}
             ensure!(verified>0,"never exercised actual warm/green fence {name} hour={hour}");
             eprintln!("{name} hour={hour}: exact native fence glyphs verified {verified}");
             if let Some(dir)=env::var_os("NORTHSTAR_PICKET_FENCE_PROOF_DIR") {let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
