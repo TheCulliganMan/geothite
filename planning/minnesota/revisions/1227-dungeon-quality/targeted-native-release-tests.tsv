@@ -246,3 +246,6 @@
 "crystal-voxel-view"	"normal"	""	""	"species"	"native_fortigard_fused_slate_crust_and_arms_remain_attached_during_all_clips"
 "crystal-voxel-view"	"normal"	""	""	"species"	"native_riftmaul_wedge_forelimbs_and_fused_fur_planes_stay_attached"
 "crystal-voxel-view"	"normal"	""	""	"species"	"native_lakernaut_recessed_ore_holds_and_single_steam_stay_attached_through_motion"
+"crystal-bevy"	"normal"	""	""	"art"	"original_dry_shore_owns_only_actual_stone"
+"crystal-bevy"	"ignored"	"MN_BADGE_TRAILS_PACK"	"NORTHSTAR_MILLE_RIM_PROOF_DIR"	"art"	"mille_lacs_native_dry_rim_and_shared_pier_have_matching_winter_material"
+"crystal-voxel-view"	"normal"	""	""	"species"	"inverveil_true_creature_retains_two_eyes_hooked_fins_and_live_pose"
