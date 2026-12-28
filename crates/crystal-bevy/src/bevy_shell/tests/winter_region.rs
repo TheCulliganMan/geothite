@@ -1613,9 +1613,24 @@ fn mille_lacs_derby_credits_real_open_water_and_frozen_bank_hole_bites() -> anyh
     let lines=|label:&str|source.scripts[label].as_array().unwrap().iter()
         .filter_map(|v|v["args"][0].as_str()).map(|v|v.trim_matches('"')).collect::<Vec<_>>().join(" ");
     let night=lines("MnLakeNightText");
-    for cue in ["crew is safe","LATCHUSK","night","SUPER ROD","marked ice holes","No catch needed","KING'S ROCK"] {
+    for cue in ["crew is safe","LATCHUSK","night","SUPER ROD","marked ice holes","No catch needed",
+        "ROUTE 6 house by the east-bank pier","KING'S ROCK"] {
         assert!(night.contains(cue),"actual judge missing {cue}: {night}");
     }
+    // Confirm the named physical house and free, native Super Rod grant,
+    // rather than sending the derby player to a late unrelated tackle shop.
+    let house=&data.maps["MnPineCountryFishingGuruHouse"];
+    let constant=house.attributes.map_constant.as_deref().expect("actual fishing guru map");
+    let mut doors=data.maps.values()
+        .filter(|m|m.id.starts_with("MnR06"))
+        .flat_map(|m|m.events.warps.iter().filter(|w|w.target_map_constant==constant)
+            .map(move |w|(m.id.as_str(),w.x,w.y)))
+        .collect::<Vec<_>>();
+    doors.sort_unstable();
+    assert_eq!(doors,[("MnR06C00R00",37,39),("MnR06C00R00",37,40)]);
+    assert!(house.objects.iter().any(|o|o.script=="MnPineCountryFishingGuruHouseGuru"));
+    assert!(house.scripts["MnPineCountryFishingGuruHouseGuru"].as_array().unwrap().iter()
+        .any(|op|op["command"]=="verbosegiveitem" && op["args"]==serde_json::json!(["SUPER_ROD","1"])));
     let kid=lines("MnN2OptionalMilleKidText");
     assert!(kid.contains("marked holes")&&kid.contains("DOT counts bites")&&!kid.contains("cut ice holes"));
     for (label,item,receipt) in [("MnLakeAward","FOCUS_BAND",PRIZE),("MnLakeNightPrize","KINGS_ROCK",RIBBON)] {

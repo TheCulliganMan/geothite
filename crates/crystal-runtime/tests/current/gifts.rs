@@ -170,7 +170,7 @@ fn the_judge_accepts_either_first_catch_and_awards_each_prize_once() -> Result<(
         assert_eq!(room.scripts["MnLakeAward"][0]["args"], serde_json::json!([item, "1"]));
         assert_eq!(room.scripts["MnLakeNightPrize"][0]["args"], serde_json::json!(["KINGS_ROCK", "1"]));
         let night = if room.scripts.contains_key("MnN2OptionalMilleMeetText") {
-            vec!["night here with", "SUPER ROD", "marked ice holes", "No catch needed"]
+            vec!["night here with", "SUPER ROD", "marked ice holes", "No catch needed", "ROUTE 6 house by the east-bank pier"]
         } else {
             vec!["night in this lake", "SUPER ROD"]
         };

@@ -450,6 +450,8 @@ const MILLE_NIGHT_LINES: &[&str] = &[
     "Hook LATCHUSK at", "night here with",
     "a SUPER ROD.", "Use open water or",
     "marked ice holes.", "No catch needed.",
+    "Need a rod? The", "ROUTE 6 house by",
+    "the east-bank pier", "has a SUPER ROD.",
     "I'll give you my", "KING'S ROCK!",
 ];
 
