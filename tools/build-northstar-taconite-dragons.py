@@ -104,19 +104,35 @@ for stage,species in enumerate(('taconib','pelletank','taconarch'),1):
   curve(species,'upper jaw individual ivory fang','head',16,14,lambda t,s=s:(s*(12-2*t),42-10*t,66+2*t),lambda t:3*(1-.8*t),lambda t:3*(1-.8*t),lambda t,u,v:pigment(.97,.02,0))
   curve(species,'armored sweeping reptilian cheek flange','head',22,20,lambda t,s=s:(s*(16+9*t),52+15*t,44-27*t),lambda t:8*(1-.68*t),lambda t:6*(1-.6*t),lambda t,u,v:pigment(.04,.93*clamp(v+.67),.97*clamp(-v+.25)))
   joint='crest' if stage==3 else 'head'
-  curve(species,'tapered faceted backward horn',joint,22,20,lambda t,s=s:(s*(12+(6+stage*4)*t),66+(12+stage*5)*t,26-15*t),lambda t:8*(1-.82*t),lambda t:7*(1-.77*t),lambda t,u,v:pigment(.03,.23*clamp(v),.99*clamp(.83-v*.18)))
+  if stage<3:curve(species,'tapered faceted backward horn',joint,22,20,lambda t,s=s:(s*(12+(6+stage*4)*t),66+(12+stage*5)*t,26-15*t),lambda t:8*(1-.82*t),lambda t:7*(1-.77*t),lambda t,u,v:pigment(.03,.23*clamp(v),.99*clamp(.83-v*.18)))
   if stage>=2:
    curve(species,'raised mineral brow ridge','head',20,18,lambda t,s=s:(s*(6+10*t),67+(5 if stage==2 else 8)*t,50-26*t),lambda t:5.7*(1-.62*t),lambda t:4.5*(1-.55*t),lambda t,u,v:pigment(.04,.96,.1))
   if stage==3:
-   # The large crest is one pair of continuous swept blades, bounded
-   # by sharp ridges and moving together around the native crest hinge.
-   curve(species,'mature fluted ore crown swept shield blade','crest',22,20,lambda t,s=s:(s*(13+31*t),63+18*t,29-56*t),lambda t:12*(1-.64*t),lambda t:9*(1-.72*t),lambda t,u,v:pigment(.035,.96*clamp(v+.7),.97*clamp(-v+.25)))
-   curve(species,'mature crown pointed dorsal fin','crest',18,16,lambda t,s=s:(s*(11+15*t),73+19*t,31-36*t),lambda t:9*(1-.80*t),lambda t:6*(1-.74*t),lambda t,u,v:pigment(.035,.96*clamp(v+.7),.97*clamp(-v+.25)))
- # Distinct graduated armor: two/three/four real wraparound scutes.
- for k in range(stage+1):
-  z=13-k*17;y=54-k*4
-  def plate(t,a,z=z,y=y):
+   # F050's adult crown has exactly two broad swept mineral blades,
+   # not a cluster of horns. Flat face folds and one dark underside.
+   def crown(t,a):
+    r=wave(t)**.46;u=math.cos(a);v=math.sin(a)
+    x=s*(12+20*t)+r*(10-3*t)*u
+    y=62+31*t+r*(10.2-5.9*t)*v+2.8*r*(1-u*u)
+    z=51-78*t
+    return (x,y,z),pigment(.025,.96*clamp((v+.42)*2),.98*clamp((.45-v)*2))
+   mesh_part(species,'mature fluted ore crown swept shield blade','crest',30,26,crown,0)
+ # Distinct graduated armor: the approved adult has three large
+ # overlapping smooth scallops rather than four narrow spiked bands.
+ for k in range(3 if stage==3 else stage+1):
+  z=(12-k*23) if stage==3 else 13-k*17
+  y=(61-k*4) if stage==3 else 54-k*4
+  def plate(t,a,z=z,y=y,k=k):
    u=-math.cos(PI*t);r=wave(t)**.52;f=math.cos(a);v=math.sin(a)
+   if stage==3:
+    # Substantial dorsal mineral plates, each wrapping down both flanks.
+    # The rounded edge narrows toward the flank. Dark seams remain open visually.
+    x=u*(37-1.5*k)
+    py=y-19*u*u+r*(15-1.5*k)*v
+    pz=z-10*u*u+r*(19-1.7*k)*f-3*r*v
+    lip=clamp((-f-.64)*5)*clamp(v+.95)
+    pigment_light=clamp((v+.42)*2)*(.96-.66*lip)
+    return(x,py,pz),pigment(.025,pigment_light,.97*(1-pigment_light))
    crest=math.exp(-(u/.27)**2)
    x=u*(27+2.7*stage)
    py=y-15*u*u+r*(12+stage*2+7*crest-2.3*math.exp(-((abs(u)-.33)/.11)**2))*v
@@ -124,28 +140,32 @@ for stage,species in enumerate(('taconib','pelletank','taconarch'),1):
    lip=clamp((-f-.48)*3)*clamp(v+.6)
    ridge=clamp((.17-abs(abs(u)-.33))*9)*clamp(v+.25)
    return(x,py,pz),pigment(.05*clamp(v),.97*(1-max(lip,ridge)),.96*max(lip,ridge))
-  mesh_part(species,'overlapping wrapped taconite dorsal armor scute','body',18,20,plate,0)
-  if stage==3:
-   curve(species,'adult pointed dorsal ore scute ridge','body',18,18,lambda t,z=z,y=y:(0,y+16+18*t,z-17*t),lambda t:10*(1-.79*t),lambda t:7*(1-.74*t),lambda t,u,v:pigment(.035,.95*clamp(v+.7),.96*clamp(-v+.25)))
+  mesh_part(species,'overlapping wrapped taconite dorsal armor scute','body',24 if stage==3 else 18,26 if stage==3 else 20,plate,0)
  # Long articulated taper and armored ore tail fan, curling upward.
  curve(species,'long muscular armored ore dragon tail','brush',28,20,lambda t:(16*t*t,31-13*t+8*t**5,-30-58*t),lambda t:19*(1-.70*t),lambda t:16*(1-.71*t),lambda t,u,v:pigment(.04,.28*clamp(v+.5),.95*clamp(.78-v*.3)))
  for k in range(stage):
   curve(species,'overlapping armored tail scute','brush',18,20,lambda t,k=k:(6+k*4+6*t,32-k*3+7*t,-44-k*11-14*t),lambda t:(13-k*2)*(1-.62*t),lambda t:8*(1-.57*t),lambda t,u,v:pigment(.04,.96,.12))
- curve(species,'upturned tapered armored tail tip','brush',22,22,lambda t:(12+22*t,22+25*t,-74-29*t),lambda t:11*(1-.81*t),lambda t:10*(1-.78*t),lambda t,u,v:pigment(.04,.96*clamp(v+.7),.98*clamp(-v+.2)))
+ if stage==3:
+  # Tail is a substantial plate rising and curling inward, not a thin thorn.
+  curve(species,'upturned tapered armored tail tip','brush',32,28,lambda t:(12+13*math.sin(PI*t),22+35*t,-74-27*math.sin(PI*t)+6*t),lambda t:16*(1-.34*t),lambda t:9*(1-.48*t),lambda t,u,v:pigment(.03,.95*clamp(v+.75),.97*clamp(-v+.30)))
+ else:
+  curve(species,'upturned tapered armored tail tip','brush',22,22,lambda t:(12+22*t,22+25*t,-74-29*t),lambda t:11*(1-.81*t),lambda t:10*(1-.78*t),lambda t,u,v:pigment(.04,.96*clamp(v+.7),.98*clamp(-v+.2)))
  for s in (-1,1):
   # Four grounded animal legs with large mineral shoulder plates
   # continuous to the joints and articulated individual ivory claws.
   arm='left' if s<0 else 'right'
-  oval(species,'moving armored shoulder mineral plate',arm,(s*24,38,16),(17+stage,17,17),lambda t,u,v:pigment(.035,.85*clamp(v+.3),.97*clamp(.63-v)),16,18)
+  if stage==3:
+   oval(species,'moving armored shoulder mineral plate',arm,(s*24,38,16),(17+stage,17,17),lambda t,u,v,s=s:pigment(.025,.96*clamp((s*u-.1)*4),.97*clamp((.52-s*u)*4)),16,18)
+  else:
+   oval(species,'moving armored shoulder mineral plate',arm,(s*24,38,16),(17+stage,17,17),lambda t,u,v:pigment(.035,.85*clamp(v+.3),.97*clamp(.63-v)),16,18)
   if stage>1:
-   oval(species,'rear ore haunch facet','body',(s*25,43,-28),(15,15,15),lambda t,u,v:pigment(.04,.91*clamp(v+.55),.94*clamp(-v+.29)),16,20)
+   oval(species,'rear ore haunch facet','body',(s*25,43,-28),(15,15,15),lambda t,u,v,s=s:pigment(.025,.96*clamp((s*u-.1)*4),.97*clamp((.52-s*u)*4)) if stage==3 else pigment(.04,.91*clamp(v+.55),.94*clamp(-v+.29)),16,20)
   for joint,z in [('foot_'+('left' if s<0 else 'right'),24),('hind_'+('left' if s<0 else 'right'),-34)]:
    curve(species,'weight-bearing muscular ore dragon leg',joint,16,18,lambda t,s=s,z=z:(s*(23+5*t),40-32*t,z+4*t),lambda t:12+stage*(1-.27*t),lambda t:12*(1-.24*t),lambda t,u,v:pigment(.04,.91*clamp(v+.45),.96*clamp(.7-v)))
    oval(species,'broad planted mineral armored foot',joint,(s*28,8,z+10),(15,8,17),lambda t,u,v:pigment(.035,.16,.97),12,16)
    for k in (-1,0,1):
     curve(species,'individual ivory ore dragon claw',joint,12,12,lambda t,s=s,z=z,k=k:(s*28+k*(8+2*t),8-5*t,z+21+(12-k*k*4)*t),lambda t:4*(1-.74*t),lambda t:4*(1-.72*t),lambda t,u,v:pigment(.96,.04,0))
-  if stage==3:
-   curve(species,'adult broad flank straked ore plate','body',18,18,lambda t,s=s:(s*(23+20*t),30+30*t,-7-16*t),lambda t:13*(1-.73*t),lambda t:11*(1-.65*t),lambda t,u,v:pigment(.035,.96*clamp(v+.65),.95*clamp(-v+.3)))
+
 scene['source']='Original Northstar Taconib, Pelletank and Taconarch; quadruped armored ore dragons with approved brown/slate/cold blue mineral palettes, progressive scutes and actual independent claws.'
 (out/'taconite-dragons.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'taconite-dragons.blend').resolve()),compress=True)

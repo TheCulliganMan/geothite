@@ -101,6 +101,25 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
 mod tests {
     use super::*;
     #[test]
+    fn taconarch_has_three_broad_scallops_two_long_flat_crown_blades_and_curled_tail() {
+        let p: Vec<_> = ART.parts.iter().filter(|p| p.species == "taconarch").collect();
+        let span = |part: &Part, axis: usize| {
+            part.positions.iter().map(|v| v[axis]).fold(f32::NEG_INFINITY, f32::max)
+                - part.positions.iter().map(|v| v[axis]).fold(f32::INFINITY, f32::min)
+        };
+        let plates: Vec<_> = p.iter().filter(|p| p.name == "overlapping wrapped taconite dorsal armor scute").collect();
+        assert_eq!(plates.len(), 3);
+        assert!(plates.iter().all(|p| span(p, 0) > 67. && span(p, 2) > 34.));
+        assert!(span(plates[0], 0) > span(plates[1], 0) && span(plates[1], 0) > span(plates[2], 0));
+        let crown: Vec<_> = p.iter().filter(|p| p.name == "mature fluted ore crown swept shield blade").collect();
+        assert_eq!(crown.len(), 2);
+        assert!(crown.iter().all(|p| p.joint == "crest" && span(p, 2) > 75. && span(p, 1) > 30.));
+        assert!(p.iter().all(|p| !p.name.contains("pointed dorsal ore scute") && !p.name.contains("backward horn")));
+        let tail = p.iter().find(|p| p.name == "upturned tapered armored tail tip").unwrap();
+        assert_eq!(tail.joint, "brush");
+        assert!(span(tail, 1) > 39. && span(tail, 2) > 38.);
+    }
+    #[test]
     fn original_taconite_dragons_progressive_armor_horns_and_native_claws() {
         for (i, species) in ["taconib", "pelletank", "taconarch"]
             .into_iter()
@@ -114,7 +133,7 @@ mod tests {
                             && p.joint == "body"
                     )
                     .count(),
-                i + 2
+                [2, 3, 3][i]
             );
             assert_eq!(
                 p.iter()
