@@ -10,7 +10,7 @@ use bevy::prelude::*;
 
 const RIGHT: Vec3 = Vec3::new(0.830, 0., -0.558);
 const BACK: Vec3 = Vec3::new(-0.558, 0., -0.830);
-const WATER: [f32; 4] = [0.047, 0.37, 0.43, 1.];
+const WATER: [f32; 4] = [0.038, 0.285, 0.325, 1.];
 const CLIFF: [f32; 4] = [0.24, 0.31, 0.34, 1.];
 const FALLS: [(f32, f32, f32); 2] = [(-4.5, 2.55, 6.4), (2.1, 4.60, 8.1)];
 const EXTENT: f32 = 44.;
@@ -32,7 +32,7 @@ fn ground_tri(m: &mut SurfaceMeshData, a: Vec3, b: Vec3, c: Vec3, col: [f32; 4])
     let start = m.uvs.len();
     triangle(m, a, b, c, col);
     for (uv, xyz) in m.uvs[start..].iter_mut().zip([a, b, c]) {
-        *uv = [xyz.dot(RIGHT) * 0.23, xyz.dot(BACK) * 0.23];
+        *uv = [xyz.dot(RIGHT) * 0.18, xyz.dot(BACK) * 0.18];
     }
 }
 fn shore(x: f32) -> f32 {
@@ -69,21 +69,20 @@ fn shelf(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
             let dd = -EXTENT + (shore(x) + EXTENT) * q;
             let e = -EXTENT + (shore(xx) + EXTENT) * t;
             let ee = -EXTENT + (shore(xx) + EXTENT) * q;
-            let wet = (t - 0.88).max(0.) * 2.2;
-            let moss =
-                ((x * 0.53 + d * 0.42).sin() * 0.5 + (x * 0.23 - d * 0.81).cos() * 0.5 + 0.26)
-                    .clamp(0., 1.)
-                    * (0.22 + 0.78 * ((d - 0.4) / 3.3).clamp(0., 1.));
-            let mineral = 0.05 * (x * 0.37 - d * 0.61).sin();
-            let color = tint(
-                [
-                    0.66 - wet * 0.18 - moss * 0.28 + mineral,
-                    0.61 - wet * 0.08 - moss * 0.02,
-                    0.53 - wet * 0.10 - moss * 0.20,
-                    1.,
-                ],
-                0.96 + 0.06 * hash(i * 29 + j),
-            );
+            // Distinct charcoal bedrock slabs and fine shingle are carried
+            // by the new shelf material. Keep broad vertex tint restrained
+            // and let the actual shore darken, not the entire combat floor.
+            let wet = ((d - shore(x) + 1.7) / 1.7).clamp(0., 1.);
+            let moss = ((x * 0.53 + d * 0.42).sin() * 0.5
+                + (x * 0.23 - d * 0.81).cos() * 0.5 + 0.18)
+                .clamp(0., 1.) * wet;
+            let mineral = 0.021 * (x * 0.37 - d * 0.61).sin();
+            let color = tint([
+                0.64 - wet * 0.10 - moss * 0.055 + mineral,
+                0.65 - wet * 0.075 + moss * 0.035,
+                0.62 - wet * 0.07 - moss * 0.045,
+                1.,
+            ],0.98 + 0.035 * hash(i * 29 + j));
             ground_tri(
                 ground,
                 p(x, d, 0.07),
@@ -122,30 +121,43 @@ fn basin(m: &mut SurfaceMeshData) {
             let zz = shore(x) + (28. - shore(x)) * b;
             let w = shore(xx) + (28. - shore(xx)) * a;
             let ww = shore(xx) + (28. - shore(xx)) * b;
-            let shade = 0.84 + 0.13 * hash(i * 31 + j) + 0.16 * (a * 9.).sin();
-            quad(
-                m,
-                p(x, z, -0.10),
-                p(xx, w, -0.10),
-                p(xx, ww, -0.10),
-                p(x, zz, -0.10),
-                tint(WATER, shade),
-            );
+            // Shared vertex color follows the real shallow-to-deep current.
+            // No random opaque triangular turquoise plates on the water.
+            let at = |x: f32, d: f32, t: f32| {
+                let depth = ((d - shore(x)) / 7.).clamp(0., 1.);
+                let wave = 0.11 * (x * 1.3 - d * 0.92).sin()
+                    + 0.07 * (x * 0.35 + d * 1.6).cos();
+                let a = tint(WATER, 1.14 - 0.28 * depth + wave * (1. - t * 0.5));
+                (p(x,d,-0.10),Vec3::Y,a)
+            };
+            let (a,b,c,d)=(at(x,z,a),at(xx,w,a),at(xx,ww,b),at(x,zz,b));
+            flowing_triangle(m,[a,b,c]);
+            flowing_triangle(m,[a,c,d]);
         }
     }
-    for i in 0..260 {
+    for i in 0..440 {
+        // Curved current filaments, narrow and tapered, with restrained
+        // reflection shades; unlike the old straight stippled dots.
         let x = (hash(i * 9 + 3) - 0.5) * 58.;
-        let d = shore(x) + 0.2 + hash(i * 7 + 7) * 5.2;
-        let l = 0.18 + hash(i * 13 + 19) * 1.05;
-        let bend = 0.05 * (i as f32 * 0.9).sin();
-        quad(
-            m,
-            p(x, d, -0.082),
-            p(x + l, d + bend, -0.082),
-            p(x + l, d + bend + 0.036, -0.082),
-            p(x, d + 0.022, -0.082),
-            tint([0.27, 0.53, 0.54, 1.], 0.76 + hash(i + 379) * 0.26),
-        );
+        let d = shore(x) + 0.25 + hash(i * 7 + 7) * 7.0;
+        let l = 0.22 + hash(i * 13 + 19) * 1.52;
+        let bend = 0.09 * (i as f32 * 0.9).sin();
+        let width = 0.015 + hash(i * 17 + 81) * 0.045;
+        let shade = 0.73 + hash(i + 379) * 0.35;
+        let edge = tint(WATER,1.0);
+        let glint = tint([0.17,0.42,0.445,1.],shade);
+        let at = |t: f32, side: f32| {
+            let sweep = t*(0.20 + 0.21 * (x * 0.3).sin()) + bend*(t*std::f32::consts::PI).sin();
+            let ww = width * (t*std::f32::consts::PI).sin();
+            (p(x+l*t,d+sweep+side*ww,-0.082),Vec3::Y,if side==0. {glint}else{edge})
+        };
+        for k in 0..3 {
+            let a=k as f32/3.;let b=(k+1) as f32/3.;
+            flowing_triangle(m,[at(a,0.),at(a,-1.),at(b,0.)]);
+            flowing_triangle(m,[at(a,-1.),at(b,-1.),at(b,0.)]);
+            flowing_triangle(m,[at(a,0.),at(b,0.),at(a,1.)]);
+            flowing_triangle(m,[at(a,1.),at(b,0.),at(b,1.)]);
+        }
     }
 }
 fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
@@ -289,50 +301,47 @@ fn flowing_triangle(m: &mut SurfaceMeshData, points: [(Vec3, Vec3, [f32; 4]); 3]
     }
     m.indices.extend([first, first + 1, first + 2]);
 }
-fn waterfall(m: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
-    // Separate actual sheets skirt the irregular cliff. The larger east
-    // plunge and narrow kettle fall are distinct volumes, not a flat icon.
+fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
+    // Convex wet water volumes, with fine vertical jets instead of broad
+    // undulating fabric folds. Native collision, distinct source lips and
+    // all existing stage/camera dimensions remain exactly where they were.
     let at = |u: f32, t: f32| {
-        let spread = 1. + 0.30 * (1. - t).powi(3);
-        let wave = 0.04 * (u * 25. + t * 13.).sin()
-            + 0.06 * (u * 12. - t * 9.).cos()
-            + 0.08 * (u * 43. + t * 25.).sin() * (1. - t).powi(2);
-        p(
-            x + (u - 0.5) * w * spread,
+        let spread = 1. + 0.23 * (1. - t).powi(3);
+        let wave = 0.011 * (u * 98. + t * 10.).sin()
+            + 0.019 * (u * 49. - t * 8.).cos()
+            + 0.018 * (u * 137. + t * 19.).sin() * (1. - t).powi(2);
+        p(x + (u - 0.5) * w * spread,
             fall_depth(x) + 0.15 * t - 0.85 * (1. - t).powi(3) + wave,
-            -0.06 + h * t,
-        )
+            -0.06 + h * t)
     };
     let vertex = |u: f32, t: f32| {
-        let du = at(u + 0.003, t) - at(u - 0.003, t);
-        let dt = at(u, t + 0.003) - at(u, t - 0.003);
-        // Air entrainment grows as the fall accelerates and crashes into
-        // the pool. Twisting low-frequency streaks remain continuous;
-        // no cell-by-cell color or high-frequency flat triangle noise.
-        let turb = (u * 17.0 + 2.4 * (t * 7.0 + u * 5.0).sin() + t * 4.).sin() * 0.5 + 0.5;
-        let shear = (u * 31.1 - t * 12.3 + 2.0 * (u * 10.0 + t * 9.).sin()).sin() * 0.5 + 0.5;
-        let aeration =
-            (0.57 + 0.19 * turb + 0.15 * shear + 0.22 * (1. - t).powi(2)).clamp(0.45, 1.);
-        let col = [
-            0.29 + aeration * 0.59,
-            0.53 + aeration * 0.42,
-            0.58 + aeration * 0.42,
-            1.,
-        ];
-        (at(u, t), du.cross(dt).normalize_or_zero(), col)
+        let du = at(u + 0.0008, t) - at(u - 0.0008, t);
+        let dt = at(u, t + 0.0008) - at(u, t - 0.0008);
+        let surface = du.cross(dt).normalize_or_zero();
+        // Water shading stays longitudinal, with only small roughness in
+        // its actual surface normal. A separate anisotropic flow material
+        // provides fine streaming striae instead of smooth cloth highlights.
+        let normal = (-BACK * 0.79 + surface * 0.21).normalize_or_zero();
+        let stream = (u * 114. + 0.65*(t*7.+u*4.).sin()).sin()*0.5+0.5;
+        let shear = (u * 53. - t * 7.3).sin()*0.5+0.5;
+        let foam = (0.43 + 0.20*stream + 0.17*shear + 0.31*(1.-t).powi(2)).clamp(0.35,1.);
+        let color = [0.24+foam*0.70,0.50+foam*0.48,0.56+foam*0.43,1.];
+        (at(u,t),normal,color,[u*(w/2.6), (1.-t)*(h/4.1)])
     };
-    for i in 0..44 {
-        let u = i as f32 / 44.;
-        let v = (i + 1) as f32 / 44.;
-        for j in 0..44 {
-            let t = j as f32 / 44.;
-            let q = (j + 1) as f32 / 44.;
-            let a = vertex(u, t);
-            let b = vertex(v, t);
-            let c = vertex(v, q);
-            let d = vertex(u, q);
-            flowing_triangle(m, [a, b, c]);
-            flowing_triangle(m, [a, c, d]);
+    let mut face=|points:[(Vec3,Vec3,[f32;4],[f32;2]);3]| {
+        let first=falls.positions.len() as u32;
+        for (p,n,c,uv) in points {
+            falls.positions.push(p.to_array());falls.normals.push(n.to_array());
+            falls.colors.push(c);falls.uvs.push(uv);
+        }
+        falls.indices.extend([first,first+1,first+2]);
+    };
+    for i in 0..60 {
+        let u=i as f32/60.;let v=(i+1) as f32/60.;
+        for j in 0..38 {
+            let t=j as f32/38.;let q=(j+1) as f32/38.;
+            let (a,b,c,d)=(vertex(u,t),vertex(v,t),vertex(v,q),vertex(u,q));
+            face([a,b,c]);face([a,c,d]);
         }
     }
     // Three crescent-shaped whitewater bars at each specific plunge foot.
@@ -356,18 +365,20 @@ fn waterfall(m: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
             [0.77, 0.94, 0.94, 1.],
         );
     }
-    // Foaming plunge pool: broad overlapping irregular lobes, with
-    // softened bright centers and irregular darker rims. Small streams
-    // continue downstream; these are actual curved surfaces not rectangles.
-    for i in 0..99 {
-        let xx = x + (hash(i * 73 + 201) - 0.5) * w * 1.65;
-        let d = fall_depth(x) - 0.6 - hash(i * 71 + 83) * 2.5;
-        let rx = 0.15 + hash(i * 31 + 12) * 0.58;
-        let rz = 0.09 + hash(i * 23 + 19) * 0.24;
-        let height = 0.025 + hash(i * 63 + 33) * 0.08;
+    // Whitewater is a clustered lacy plume. Small irregular aerated
+    // crests are separated by the real teal water between them, varying
+    // from pale turquoise at the rim to bright white at the plunge.
+    for i in 0..92 {
+        let reach=hash(i * 71 + 83).powi(2);
+        let xx = x + (hash(i * 73 + 201) - 0.5) * w * (1.14 + 0.45*reach);
+        let d = fall_depth(x) - 0.55 - reach * 2.5;
+        let rx = 0.08 + hash(i * 31 + 12) * (0.42 + 0.25*reach);
+        let rz = 0.04 + hash(i * 23 + 19) * 0.16;
+        let height = 0.018 + hash(i * 63 + 33) * 0.048;
         let center = p(xx, d, -0.075 + height);
-        let inner = [0.87, 0.96, 0.95, 1.];
-        let edge = [0.35, 0.63, 0.63, 1.];
+        let strength=0.58 + 0.39*hash(i*151+207)*(1.-reach*0.52);
+        let inner = [strength*0.92, strength+0.08, strength+0.09,1.];
+        let edge = [0.085+0.12*strength,0.32+0.16*strength,0.35+0.15*strength,1.];
         for k in 0..13 {
             let at = |k: u32| {
                 let a = k as f32 * std::f32::consts::TAU / 13.;
@@ -387,12 +398,13 @@ pub(super) fn append(
     ground: &mut SurfaceMeshData,
     m: &mut SurfaceMeshData,
     stone: &mut SurfaceMeshData,
+    falls: &mut SurfaceMeshData,
 ) {
     shelf(ground, m);
     basin(m);
     wall(m, stone);
     for &(x, w, h) in &FALLS {
-        waterfall(m, x, w, h);
+        waterfall(m, falls, x, w, h);
         // Physical upstream tongue joins the crest to the eroded bedrock.
         // Both waterfalls have a separate source, not ribbons stuck to stone.
         quad(
@@ -549,7 +561,8 @@ mod tests {
         let mut g = SurfaceMeshData::default();
         let mut m = SurfaceMeshData::default();
         let mut stone = SurfaceMeshData::default();
-        append(&mut g, &mut m, &mut stone);
+        let mut falls = SurfaceMeshData::default();
+        append(&mut g, &mut m, &mut stone, &mut falls);
         assert!(g.positions.len() > 4000 && m.positions.len() > 6000);
         assert!(g.positions.iter().all(|p| (p[1] - 0.07).abs() < 1e-6));
         assert!(g.positions.iter().all(|p| p.iter().all(|v| v.is_finite())));
@@ -583,10 +596,22 @@ mod tests {
         assert!(!stone.positions.is_empty() && stone.uvs.iter().any(|p| p[0] != 0.));
         for &(x, w, h) in &FALLS {
             let mut drop = SurfaceMeshData::default();
-            waterfall(&mut drop, x, w, h);
+            let mut pool = SurfaceMeshData::default();
+            waterfall(&mut pool, &mut drop, x, w, h);
             assert!(drop.positions.iter().any(|v| v[1] > h - 0.1));
             assert!(drop.positions.iter().any(|v| v[1] < 0.));
             assert!(drop.normals.iter().all(|n| n.iter().all(|v| v.is_finite())));
+            // Streaming sheets are not billowing cloth. The textured UVs flow
+            // continuously from the source lip to the pool, facing camera.
+            assert_eq!(drop.positions.len(), drop.uvs.len());
+            assert_eq!(drop.positions.len(), 60 * 38 * 6);
+            assert!(drop.normals.iter().all(|n| Vec3::from_array(*n).dot(-BACK) > 0.85));
+            assert!(drop.uvs.iter().any(|uv| uv[0] > w / 2.6 - 0.001));
+            assert!(drop.uvs.iter().any(|uv| uv[1] > h / 4.1 - 0.001));
+            for (vertex, uv) in drop.positions.iter().zip(&drop.uvs) {
+                let height_fraction = (vertex[1] + 0.06) / h;
+                assert!((uv[1] - (1. - height_fraction) * h / 4.1).abs() < 0.001);
+            }
             assert!(drop.colors.iter().any(|c| c[0] > 0.80 && c[1] > 0.90));
             assert!(
                 drop.positions
