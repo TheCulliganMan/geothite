@@ -177,6 +177,12 @@ impl<'a> Streets<'a> {
                 },
             );
         }
+        if self.snow && !doorstep && [slabs as fn(i32,i32)->u8,brick,crosswalk]
+            .into_iter().any(|lane|std::ptr::fn_addr_eq(draw,lane))
+        {
+            use super::winter_streets::{plow_edges,plowed_pavement};
+            plowed_pavement(tile,self.light,[u,v],plow_edges(&self.field,x,y),false);
+        }
         true
     }
 }

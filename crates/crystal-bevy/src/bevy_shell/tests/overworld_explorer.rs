@@ -2088,3 +2088,49 @@ fn native_round_boundary_posts_keep_wood_and_use_real_snow_backing() -> Result<(
     ensure!(roles.contains("WALL") && roles.contains("BRIDGE_EW_RAIL"),"real role contrast");
     Ok(())
 }
+
+/// Genuine city floor cells accumulate powder near real blocked curbs only.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn twin_cities_native_plowed_streets_accumulate_snow_only_near_real_curbs() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for (name,bank,powder) in [("MnMinneapolis","mn_minneapolis_city",[236_u8,247,252]),
+        ("MnStPaul","kanto_glacier_rail",[226_u8,237,243])] {
+        let map=&runtime.data().maps[name];assert_eq!(map.attributes.tileset_name,bank);
+        let original=map.blocks.clone();let (w,h)=(i16::try_from(map.attributes.width*2)?,i16::try_from(map.attributes.height*2)?);
+        let mut edges=Vec::new();let mut doors=Vec::new();
+        for y in 0..h {for x in 0..w {
+            if interior_life::collision(&runtime,map,(x,y))!=Some("FLOOR") {continue;}
+            let roles=[(x-1,y),(x+1,y),(x,y-1),(x,y+1)].map(|p|interior_life::collision(&runtime,map,p));
+            if roles.contains(&Some("DOOR")){doors.push((x,y));continue;}
+            let sides=roles.map(|r|matches!(r,Some("WALL"|"UP_WALL"|"DOWN_WALL")));
+            if sides.iter().any(|&on|on) {edges.push((x,y,sides));}
+        }}
+        ensure!(edges.len()>100 && !doors.is_empty(),"actual curb and door geometry");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(w),height:i32::from(h)};
+        for (phase,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let [r,g,b]=powder.map(u16::from);let ink=if hour==12 {powder}else{[(r*9/20+6) as u8,(g*9/20+10) as u8,((b*12+r*3)/20+29) as u8]};
+            let mut snow_edge=0usize;let mut snow_core=0usize;let mut exposed_core=0usize;
+            for &(x,y,sides) in &edges {for v in 0_u32..16 {for u in 0_u32..16 {
+                let nearest=[u,15-u,v,15-v].into_iter().zip(sides).filter_map(|(d,on)|on.then_some(d)).min().unwrap();
+                let pixel=pixels.get_pixel(x as u32*16+u,y as u32*16+v).0;
+                if nearest<=5 && pixel[..3]==ink {snow_edge+=1;}
+                if nearest>=6 {if pixel[..3]==ink {snow_core+=1;}else{exposed_core+=1;}}
+            }}}
+            let door_snow=doors.iter().map(|&(x,y)| (0..16).map(|v|(0..16).filter(|&u|
+                pixels.get_pixel(x as u32*16+u,y as u32*16+v).0[..3]==ink).count()).sum::<usize>()).sum::<usize>();
+            eprintln!("{name} {phase}: curb powder={snow_edge}, core highlights={snow_core}, clear core={exposed_core}, door powder={door_snow}");
+            if frozen {
+                ensure!(snow_edge>1500 && exposed_core>10000,"real urban edge snow and traveled core missing");
+                ensure!(snow_edge>snow_core*2,"powder covered existing plowed street cores");
+                ensure!(door_snow<200,"snow repaint crossed real door landings");
+            } else {ensure!(snow_edge<100,"clear weather received new curb snow");}
+            if let Some(path)=env::var_os("NORTHSTAR_CITY_PLOW_PROOF_DIR") {
+                let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;
+            }
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"city art changed terrain blocks");
+    }
+    Ok(())
+}
