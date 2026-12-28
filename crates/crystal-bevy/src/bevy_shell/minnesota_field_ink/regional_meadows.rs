@@ -147,7 +147,7 @@ fn authored_meadow(t: &BattleTransitionTile) -> bool {
     }
     t.priority_from_row.is_none() && matches!(counts, [37, 24, 3, 0] | [30, 30, 4, 0])
 }
-fn generic_palette(p: Palette, light: Light) -> Option<[u8; 4]> {
+pub(super) fn generic_palette(p: Palette, light: Light) -> Option<[u8; 4]> {
     if [
         DAY,
         NIGHT,
@@ -166,7 +166,7 @@ fn generic_palette(p: Palette, light: Light) -> Option<[u8; 4]> {
         None
     }
 }
-fn salt(map: &str) -> i32 {
+pub(super) fn salt(map: &str) -> i32 {
     let suffix = map.get(map.len().saturating_sub(6)..).unwrap_or("");
     let family = if suffix.len() == 6
         && suffix.as_bytes()[0] == b'C'

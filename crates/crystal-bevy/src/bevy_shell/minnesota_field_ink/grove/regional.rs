@@ -1,0 +1,379 @@
+//! Original whole native-scale tree art for additional regional stands.
+//! Each silhouette has its own crown, branch/trunk proportion and ink rhythm.
+use super::super::{Palette, northern_floor::hash};
+use super::{BIRCH, FIR, MAPLE, OAK, SPRUCE, Tree, WHITE_PINE, stamp};
+use crate::bevy_shell::BattleTransitionTile;
+
+// Tamarack: sparse fine ascending branch sprays and a long narrow trunk.
+const TAMARACK: Tree = [
+    b".......33.......",
+    b"......3113......",
+    b"......3123......",
+    b"....3311133.....",
+    b".....332233.....",
+    b"......3133......",
+    b"...33311123.....",
+    b"....31222233....",
+    b".....331233.....",
+    b"..33311112233...",
+    b"...3112222233...",
+    b"....33322333....",
+    b".......323......",
+    b".......323......",
+    b".......323......",
+    b"......33333.....",
+];
+// Jack pine: bent, wind-carved asymmetric crown with exposed crooked stem.
+const JACK_PINE: Tree = [
+    b".........33.....",
+    b"......3331133...",
+    b".....311111223..",
+    b"....3111212223..",
+    b".....333223333..",
+    b"....33112333....",
+    b"...3111122233...",
+    b"..31112212223...",
+    b"...333222333....",
+    b".....331233.....",
+    b"......3323......",
+    b".......323......",
+    b".......323......",
+    b"......323.......",
+    b"......323.......",
+    b".....33333......",
+];
+// Cedar: soft broad overlapping sprays, heavy lower skirt, tiny visible stem.
+const CEDAR: Tree = [
+    b"......333.......",
+    b".....31133......",
+    b"....3111123.....",
+    b"...311112233....",
+    b"..31112212233...",
+    b"...3222112233...",
+    b"..31112211223...",
+    b".3111122222233..",
+    b".31211212212233.",
+    b"3111211222222233",
+    b"3122222112122223",
+    b".33322222222333.",
+    b"..33333322333...",
+    b"......3223......",
+    b"......3223......",
+    b".....333333.....",
+];
+// Aspen: broad airy rounded leaves above a pale, slender trunk.
+const ASPEN: Tree = [
+    b"......333.......",
+    b"....3311133.....",
+    b"...311011113....",
+    b"..31111111223...",
+    b".310111212223...",
+    b".3111122112233..",
+    b"..311221212233..",
+    b"..332222222333..",
+    b"....33313333....",
+    b".....333033.....",
+    b".......303......",
+    b".......303......",
+    b".......313......",
+    b".......303......",
+    b".......303......",
+    b"......33333.....",
+];
+// Willow: softer laterally spreading crown, hanging leaf fingers and fork.
+const WILLOW: Tree = [
+    b".....333333.....",
+    b"...3311111333...",
+    b"..311111112223..",
+    b".31112111122223.",
+    b"3111112121222223",
+    b"3112111222221223",
+    b"3122212221222223",
+    b"3122222112222223",
+    b".32222221222223.",
+    b".32223222232223.",
+    b"..323333233323..",
+    b".....323333.....",
+    b"......3233......",
+    b"......323.......",
+    b"......323.......",
+    b".....33333......",
+];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::bevy_shell::minnesota_field_ink) enum Stand {
+    Shore,
+    Boreal,
+    River,
+    Prairie,
+    Civic,
+}
+impl Stand {
+    pub(in crate::bevy_shell::minnesota_field_ink) fn for_map(map: &str, env: &str) -> Self {
+        if matches!(map, "MnDuluth" | "MnGrandMarais" | "MnDevilsKettle")
+            || map.starts_with("MnMarais")
+            || map.starts_with("MnR11")
+            || map.starts_with("MnR13")
+        {
+            return Self::Shore;
+        }
+        if map.starts_with("MnMississippi") || map.starts_with("MnR03") || map.starts_with("MnR05")
+        {
+            return Self::River;
+        }
+        if map.starts_with("MnR16")
+            || map.starts_with("MnR19")
+            || matches!(
+                map,
+                "MnMoorhead"
+                    | "MnDetroitLakes"
+                    | "MnDetroitLakesApproach"
+                    | "MnFieldMargin"
+                    | "MnFormerShores"
+            )
+        {
+            return Self::Prairie;
+        }
+        if env == "TOWN"
+            && !matches!(
+                map,
+                "MnBoundaryWaters" | "MnLeechLake" | "MnMilleLacs" | "MnLakeItasca"
+            )
+        {
+            return Self::Civic;
+        }
+        Self::Boreal
+    }
+    pub(in crate::bevy_shell::minnesota_field_ink) fn inks(self) -> Palette {
+        let back = super::SOUTH_FOREST_GROUND;
+        match self {
+            Self::Shore => [back, [148, 207, 110], [52, 142, 92], [24, 78, 64]],
+            Self::Boreal => [back, [141, 208, 105], [54, 141, 88], [24, 80, 63]],
+            Self::River => [back, [159, 211, 109], [66, 150, 88], [29, 82, 63]],
+            Self::Prairie => [back, [158, 211, 100], [65, 148, 83], [30, 82, 60]],
+            Self::Civic => [back, [154, 214, 107], [62, 151, 88], [26, 82, 63]],
+        }
+    }
+}
+fn species(stand: Stand, local: u32, cluster: u32) -> (&'static Tree, [u8; 4]) {
+    let broad = cluster % 7;
+    let pick = (local % 9) as usize;
+    let (tree, mut inks) = match stand {
+        Stand::Shore => {
+            if broad == 0 && pick < 4 {
+                (&ASPEN, [1, 1, 2, 3])
+            } else {
+                (
+                    [
+                        &JACK_PINE,
+                        &CEDAR,
+                        &JACK_PINE,
+                        &WHITE_PINE,
+                        &CEDAR,
+                        &FIR,
+                        &SPRUCE,
+                        &JACK_PINE,
+                        &TAMARACK,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            }
+        }
+        Stand::Boreal => {
+            if broad < 2 && pick < 5 {
+                (
+                    [&TAMARACK, &ASPEN, &BIRCH, &TAMARACK, &CEDAR][pick],
+                    [1, 1, 2, 3],
+                )
+            } else {
+                (
+                    [
+                        &SPRUCE,
+                        &WHITE_PINE,
+                        &TAMARACK,
+                        &FIR,
+                        &CEDAR,
+                        &JACK_PINE,
+                        &SPRUCE,
+                        &WHITE_PINE,
+                        &CEDAR,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            }
+        }
+        Stand::River => {
+            if broad < 4 {
+                (
+                    [
+                        &WILLOW, &ASPEN, &BIRCH, &WILLOW, &MAPLE, &OAK, &ASPEN, &MAPLE, &WILLOW,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            } else {
+                (
+                    [
+                        &WHITE_PINE,
+                        &CEDAR,
+                        &ASPEN,
+                        &BIRCH,
+                        &JACK_PINE,
+                        &CEDAR,
+                        &MAPLE,
+                        &SPRUCE,
+                        &WILLOW,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            }
+        }
+        Stand::Prairie => {
+            if broad < 4 {
+                (
+                    [
+                        &OAK, &ASPEN, &MAPLE, &OAK, &ASPEN, &BIRCH, &OAK, &WILLOW, &MAPLE,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            } else {
+                (
+                    [
+                        &JACK_PINE,
+                        &CEDAR,
+                        &WHITE_PINE,
+                        &OAK,
+                        &ASPEN,
+                        &JACK_PINE,
+                        &BIRCH,
+                        &MAPLE,
+                        &WHITE_PINE,
+                    ][pick],
+                    [1, 1, 2, 3],
+                )
+            }
+        }
+        Stand::Civic => (
+            [
+                &OAK,
+                &ASPEN,
+                &MAPLE,
+                &WHITE_PINE,
+                &CEDAR,
+                &BIRCH,
+                &MAPLE,
+                &OAK,
+                &ASPEN,
+            ][pick],
+            [1, 1, 2, 3],
+        ),
+    };
+    // Pale aspen/birch trunks and slightly darker conifer pockets add
+    // variation inside each cohesive local palette, not random recolours.
+    if std::ptr::eq(tree, &ASPEN) || std::ptr::eq(tree, &BIRCH) {
+        inks[0] = 0;
+    }
+    if cluster % 2 == 0
+        && (std::ptr::eq(tree, &SPRUCE)
+            || std::ptr::eq(tree, &FIR)
+            || std::ptr::eq(tree, &JACK_PINE)
+            || std::ptr::eq(tree, &CEDAR))
+    {
+        inks[1] = 2;
+    }
+    (tree, inks)
+}
+/// Whole movement-square tree anchors. Crowns only overlap existing adjacent
+/// forest. Species cluster and stagger under a stable map-family seed.
+pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
+    tile: &mut BattleTransitionTile,
+    x: i32,
+    y: i32,
+    stand: Stand,
+    salt: i32,
+    tree_at: impl Fn(i32, i32) -> bool,
+) {
+    let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
+    let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
+    let (cx, cy) = (gx + x.rem_euclid(2), gy + y.rem_euclid(2));
+    let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
+        .into_iter()
+        .all(|(a, b)| tree_at(cx + a, cy + b));
+    tile.palette = stand.inks();
+    tile.indices.fill(if interior { 2 } else { 0 });
+    if !interior && !tree_at(gx, gy + 1) {
+        for (i, p) in tile.indices.iter_mut().enumerate() {
+            let a = u + (i % 8) as i32;
+            let b = v + (i / 8) as i32;
+            if b >= 13 && (2 * a - 15).abs() <= 11 - (b - 14).abs() * 2 {
+                *p = 2;
+            }
+        }
+    }
+    let j = hash(cx + salt, cy - salt);
+    if interior && j % 4 == 0 {
+        let (tree, inks) = species(
+            stand,
+            j,
+            hash(cx.div_euclid(5) + salt, cy.div_euclid(5) - salt),
+        );
+        stamp(
+            tile,
+            [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
+            tree,
+            12 + (j % 4) as i32,
+            j as usize,
+            inks,
+        );
+    }
+    for row in gy..=gy + 1 {
+        for col in gx..=gx + 1 {
+            if !tree_at(col, row) {
+                continue;
+            }
+            let local = hash(col + salt, row - salt);
+            let group = hash(col.div_euclid(5) + salt, row.div_euclid(6) - salt);
+            let (north, west, east, south, corner) = (
+                tree_at(col, row - 1),
+                tree_at(col - 1, row),
+                tree_at(col + 1, row),
+                tree_at(col, row + 1),
+                tree_at(col - 1, row - 1),
+            );
+            let shift = if west && (!north || corner) {
+                (local % 7) as i32 + if row % 2 != 0 && east { 3 } else { 0 }
+            } else {
+                0
+            };
+            let rise = if north { ((local >> 5) % 8) as i32 } else { 0 };
+            let size = 16 + shift.min(rise).min(5);
+            let dx = if east { shift } else { size - 16 };
+            let dy = if south { rise } else { size - 16 };
+            let (tree, inks) = species(stand, local, group);
+            stamp(
+                tile,
+                [(col - gx) * 16 - u - dx, (row - gy) * 16 - v - dy],
+                tree,
+                size,
+                local as usize,
+                inks,
+            );
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn signature_tree_drawings_are_distinct_and_full_height() {
+        let forms = [&TAMARACK, &JACK_PINE, &CEDAR, &ASPEN, &WILLOW];
+        let mut set = std::collections::BTreeSet::new();
+        for t in forms {
+            assert!(
+                t.iter()
+                    .all(|r| r.iter().all(|b| matches!(b, b'.' | b'0'..=b'3')))
+            );
+            assert!(t[0].contains(&b'3') && t[15].contains(&b'3'));
+            set.insert(t.iter().flat_map(|r| r.iter()).copied().collect::<Vec<_>>());
+        }
+        assert_eq!(set.len(), 5);
+    }
+}
