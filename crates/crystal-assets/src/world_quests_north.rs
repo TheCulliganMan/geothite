@@ -818,7 +818,7 @@ fn light_keeper(room: &mut MapModule) -> Result<()> {
         LIGHT,
         &[
             "Go upstairs to the lantern gallery. Face the telescope and press A. Then go down to the ground floor and read the FOG SIGNAL exhibit. Test its horn!",
-            "At GRAND MARAIS, climb the harbor beacon and use its telescope. Bring the three findings to SIV in the ARTIST HOUSE. Come back here if you need a reminder.",
+            "At GRAND MARAIS, climb the harbor beacon and use its telescope. Bring all three findings to SIV's ARTIST HOUSE, southwest of the POKEMON CENTER. Come back here if you need a reminder.",
         ],
         vec![],
     );
@@ -836,8 +836,8 @@ fn light_keeper(room: &mut MapModule) -> Result<()> {
         ("MnWqnKeeperCliff", &["LEIF: Go upstairs to the lantern gallery. Face the telescope and press A. We still need the cliff light."][..]),
         ("MnWqnKeeperHorn", &["LEIF: Take the stairs down to the ground floor. Read the FOG SIGNAL exhibit and say YES to test its horn."][..]),
         ("MnWqnKeeperHarbor", &["LEIF: You've checked this tower! Head north to GRAND MARAIS. Climb the harbor beacon and use its telescope."][..]),
-        ("MnWqnKeeperArtist", &["LEIF: All three findings are ready. Talk to SIV in the ARTIST HOUSE at GRAND MARAIS for your postcard."][..]),
-        ("MnWqnKeeperReward", &["LEIF: SIV still has your gift at the GRAND MARAIS ARTIST HOUSE. Leave room in your PACK and go see her."][..]),
+        ("MnWqnKeeperArtist", &["LEIF: All three findings are ready. Talk to SIV in the ARTIST HOUSE southwest of the GRAND MARAIS POKEMON CENTER."][..]),
+        ("MnWqnKeeperReward", &["LEIF: SIV still has your gift at the GRAND MARAIS ARTIST HOUSE southwest of the POKEMON CENTER. Leave room in your PACK."][..]),
     ] {
         revisit(room, label, lines, "MnWqnLightKeeperOld");
     }
@@ -1247,7 +1247,7 @@ impl GameDataSet {
                 LIGHT_MARAIS,
                 &[
                     "Through the glass, the low light marks the harbor mouth. A canoe turns in between the breakwaters.",
-                    "You note the harbor light. Give both lighthouse sketches to SIV at the GRAND MARAIS ARTIST HOUSE.",
+                    "You note the harbor light. Bring the lighthouse and horn findings to SIV at the ARTIST HOUSE southwest of the POKEMON CENTER.",
                 ],
             )
         })?;

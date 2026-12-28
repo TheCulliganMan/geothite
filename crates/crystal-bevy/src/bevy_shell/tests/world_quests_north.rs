@@ -508,6 +508,9 @@ fn north_quest_two_lights_visible_reminders_follow_actual_missing_receipt() -> R
         }
         let visible=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(visible.contains(expected),"{label}: {visible}");
+        if matches!(label,"MnWqnKeeperArtistText" | "MnWqnKeeperRewardText") {
+            assert!(visible.contains("southwest of the") && visible.contains("POKEMON CENTER"),"{label}: {visible}");
+        }
         finish(&mut c);
         assert_eq!(before,quantity(&c,"WATER_STONE"));
         for flag in FLAGS { assert_eq!(has(&c,flag),seeded.contains(flag)); }
@@ -569,8 +572,19 @@ fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {
     )?;
     page(&mut c, "MnWqnMaraisScopeText");
     c = art(c, "north-quest-10-harbor-telescope")?;
-    finish(&mut c);
+    // The Artist House is not a named outdoor Guide landmark. Authenticate
+    // the actual doorway southwest of the clinic, then cold-read the clue.
+    let town=&r.data().maps["MnGrandMarais"];
+    assert!(town.events.warps.iter().any(|w|(w.x,w.y)==(9,15)
+        && w.target_map_constant=="MN_GRAND_MARAIS_ARTIST_HOUSE"));
+    assert!(town.events.warps.iter().any(|w|(w.x,w.y)==(15,9)
+        && w.target_map_constant=="MN_GRAND_MARAIS_POKECENTER"));
+    let before=quantity(&c,"WATER_STONE");
+    super::winona::cinematic_read(&mut c,"MnWqnMaraisScopeText",
+        &["harbor light","horn findings","ARTIST HOUSE southwest of the POKEMON CENTER"]);
     assert!(has(&c, "LIGHT_MARAIS"));
+    assert!(!has(&c,"LIGHT_DONE") && !has(&c,"LIGHT_PRIZE"));
+    assert_eq!(quantity(&c,"WATER_STONE"),before);
     let (mut c, face) = open(
         &root,
         &r,
