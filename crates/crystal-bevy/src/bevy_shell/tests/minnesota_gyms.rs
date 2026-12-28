@@ -4623,7 +4623,7 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
     const TM:&str="EVENT_MN_GYM_7_TM_RECEIVED";
     let (root,r)=super::winona::load();
     let map=&r.data().maps[GYM];
-    assert!(map.scripts.contains_key("MnN2NorthOrlisMineAct"));
+    assert!(map.scripts.contains_key("MnN2NorthMnBemidjiGymOrlisMineAct"));
     assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(ORLIS)&&(o.x,o.y)==(12,3)));
     let mut c=super::interior_life::fixture(&root,&r,GYM,(12,4));
     let state=c.shell.shell.session_mut().state_mut();
@@ -4641,7 +4641,7 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
     assert!(state.bag.add_item(item,99).expect("saturated exact TM stack"));
     state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
     press(&mut c,GameButton::Up);press(&mut c,GameButton::A);battle(&mut c,false);
-    super::northstar_ice_lair::page(&mut c,"MnN2NorthOrlisMinePermitText");
+    super::northstar_ice_lair::page(&mut c,"MnN2NorthMnBemidjiGymOrlisMinePermitText");
     assert!(event(&c,WON));assert!(event(&c,"EVENT_MN_HEADWATERS_REPORT"));
     assert!(c.shell.shell.session().state().badges.johto[6]);assert!(!event(&c,TM));
     assert_eq!(c.snapshot().expect("local Orlis pose").visible_object_runtime_tiles[ORLIS],crystal_core::world::map::TilePosition::new(13,4));
@@ -4650,7 +4650,7 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
         c.save(dir.join("25-orlis-permit.crystalsave")).expect("actual local mine permission checkpoint");
         c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","25-orlis-permit").expect("native 2D frame");
     }
-    super::winona::cinematic_read(&mut c,"MnN2NorthOrlisMinePermitText",&["PINE BADGE","signed report","EAST","BEMIDJI","ROUTE 9","railway keeper","Nell"]);
+    super::winona::cinematic_read(&mut c,"MnN2NorthMnBemidjiGymOrlisMinePermitText",&["PINE BADGE","signed report","EAST","BEMIDJI","ROUTE 9","railway keeper","Nell"]);
     assert!(!event(&c,"EVENT_MN_N2_RAIL_WARNING"));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
     assert!(!event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
     assert_eq!(c.snapshot().expect("Orlis source restored").visible_object_runtime_tiles[ORLIS],crystal_core::world::map::TilePosition::new(12,3));
@@ -4668,7 +4668,7 @@ fn cinematic_reed_first_mine_defeat_really_yields_and_points_around_motor_bank()
     const WON:&str="EVENT_MN_REED_MINE_DEFEATED";
     let (root,r)=super::winona::load();
     let map=&r.data().maps[MAP];
-    assert!(map.scripts.contains_key("MnN2NorthReedYield"));
+    assert!(map.scripts.contains_key("MnN2NorthMnIronDrillCoreReedYield"));
     assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(REED)&&(o.x,o.y)==(10,10)));
     let mut c=super::interior_life::fixture(&root,&r,MAP,(10,11));
     let state=c.shell.shell.session_mut().state_mut();
