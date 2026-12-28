@@ -95,8 +95,25 @@ fn bemidji_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> boo
         _ => true,
     }
 }
+const ELY_RECIPE: [u8; 16] = [
+    0x60, 0x61, 0x60, 0x61, 0x64, 0x65, 0x64, 0x65, 0x64, 0x65, 0x64, 0x65, 0x62, 0x63, 0x62, 0x63,
+];
+fn ely_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
+    if bank != "mn_ely_snow" {
+        return true;
+    }
+    name == "MnEly"
+        && [0x60, 0x61, 0x64, 0x65, 0x62, 0x63]
+            .into_iter()
+            .zip(BEMIDJI_SOURCE)
+            .all(|(g, s)| {
+                tiles
+                    .get(g)
+                    .is_some_and(|t| t.indices.iter().zip(s.iter()).all(|(&a, &b)| a == b - b'0'))
+            })
+}
 fn stand_for(name: &str, env: &str) -> Stand {
-    if matches!(name, "MnBemidji" | "MnBemidjiNorthwoods") {
+    if matches!(name, "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly") {
         Stand::Boreal
     } else {
         Stand::for_map(name, env)
@@ -129,6 +146,7 @@ fn supported(bank: &str) -> bool {
             | "mn_river_park"
             | "mn_winter_bemidji_northwoods"
             | "mn_winter_bemidji"
+            | "mn_ely_snow"
             | "mn_winter_iron_range"
             | "mn_winter_gunflint"
             | "mn_outdoor_winter_stairs"
@@ -193,6 +211,7 @@ fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
     }
     (bank == "mn_mothlight_exterior" && g == CEDAR_RECIPE)
         || (bank == "mn_winter_bemidji" && g == BEMIDJI_RECIPE)
+        || (bank == "mn_ely_snow" && g == ELY_RECIPE)
         || (bank == "mn_winter_bemidji_northwoods" && g.iter().all(|&v| bemidji_tree(bank, v)))
         || g == LEGACY
         || g == MODERN
@@ -276,6 +295,7 @@ impl<'a> Art<'a> {
             || !matches!(env, "TOWN" | "ROUTE" | "FOREST")
             || !supported(bank)
             || !bemidji_native(name, bank, native)
+            || !ely_native(name, bank, native)
             || (bank == "mn_mothlight_exterior"
                 && (name != "MnMaraisCedarApproach" || !cedar_native(native)))
         {
@@ -328,7 +348,7 @@ impl<'a> Art<'a> {
         // On an unusual sheet without that source, the regular forest ground ink is
         // safer than borrowing an unrelated foreground's palette index.
         let ground = colored
-            .get(5)
+            .get(if bank == "mn_ely_snow" { 0x2c } else { 5 })
             .filter(|t| {
                 t.indices.iter().filter(|&&i| i == 0).count() >= 30
                     && super::regional_meadows::generic_palette(t.palette, light).is_some()
@@ -440,6 +460,8 @@ mod tests {
         let wall = vec!["WALL".to_owned(); 4];
         assert!(recipe("mn_mothlight_exterior", &wall, &CEDAR_RECIPE));
         assert!(recipe("mn_winter_bemidji", &wall, &BEMIDJI_RECIPE));
+        assert!(recipe("mn_ely_snow", &wall, &ELY_RECIPE));
+        assert!(!recipe("johto", &wall, &ELY_RECIPE));
         assert!(crown_quadrant(
             "mn_winter_bemidji_northwoods",
             "WALL",
