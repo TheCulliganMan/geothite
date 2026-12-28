@@ -3,6 +3,8 @@
 use super::*;
 use bevy::prelude::{IVec2, Vec2};
 
+mod stcloud_river_support;
+
 // Standing water uses one complete-body datum, never a varying land contour.
 // Authored waterfalls/upper pools own their existing geometry separately.
 fn level_water(source: &VisualTileSource) -> bool {
@@ -519,6 +521,7 @@ pub(super) fn finish_with_source_regions(
             &field,
             &water_continuation,
             Some(&recessed_rocks),
+            mesh.snow_ground,
         );
     }
 }
@@ -556,6 +559,7 @@ pub(super) fn close_flat_rock_contacts(
         &field,
         &[],
         Some(&recessed_rocks),
+        mesh.snow_ground,
     );
 }
 
@@ -578,7 +582,7 @@ pub(super) fn close_cave_water_banks(
         return;
     }
     let field = Field::with_source(edges, g, origin, cells).with_datum(datum);
-    append_low_water_shore_with_continuation(&mut mesh.solid, map, cells, &field, &[], None);
+    append_low_water_shore_with_continuation(&mut mesh.solid, map, cells, &field, &[], None, mesh.snow_ground);
 }
 
 fn cave_wet_underlay(cells: &[&VisualTile], i: usize, map: &str) -> bool {
@@ -596,7 +600,7 @@ fn append_low_water_shore(
     cells: &[&VisualTile],
     field: &Field<'_>,
 ) {
-    append_low_water_shore_with_continuation(out, map, cells, field, &[], None);
+    append_low_water_shore_with_continuation(out, map, cells, field, &[], None, None);
 }
 fn append_low_water_shore_with_continuation(
     out: &mut SurfaceMeshData,
@@ -605,6 +609,7 @@ fn append_low_water_shore_with_continuation(
     field: &Field<'_>,
     water_continuation: &[bool],
     recessed_rocks: Option<&[bool]>,
+    snow_ground: Option<bool>,
 ) {
     let g = field.g;
     for (i, tile) in cells.iter().enumerate() {
@@ -730,6 +735,21 @@ fn append_low_water_shore_with_continuation(
                     )
                 });
                 append_quad_colors(out, p, normal.to_array(), uvs, colors);
+                continue;
+            }
+            // Only the complete native north reed contact in St Cloud has
+            // this authored riverbank face; neighboring bridges, cliff
+            // blocks, and open channels retain the original support mesh.
+            let absolute = IVec2::from_array(field.origin) + IVec2::new(x as i32,z as i32);
+            let stcloud = field.source_regions.iter().take(1).chain(field.source_regions.iter().skip(1).rev()).find(|r| {
+                let q=absolute-r.origin;
+                q.cmpge(IVec2::ZERO).all() && q.cmplt(r.size.as_ivec2()).all()
+            }).filter(|r|r.map_id.as_ref()=="MnStCloud").map(|r|absolute-r.origin)
+                .or_else(||(field.source_regions.is_empty()&&map=="MnStCloud").then_some(absolute));
+            if dx==0 && dz == -1 && let Some(local)=stcloud
+                && stcloud_river_support::source(local.to_array(),&tile.source,source) {
+                let snowy=crate::minnesota::snow_at(snow_ground,"MnStCloud",local.as_vec2().to_array())>=0.5;
+                stcloud_river_support::append(out,p,normal.to_array(),local.x,g.tile_width.min(g.tile_height),snowy);
                 continue;
             }
             let keep_existing_finish = source.tileset_id.as_ref() == "forest"
@@ -2681,6 +2701,7 @@ mod tests {
             &cells,
             &field,
             &mask,
+            None,
             None,
         );
         assert!(
