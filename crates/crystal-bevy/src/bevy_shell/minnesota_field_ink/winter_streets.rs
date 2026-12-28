@@ -361,6 +361,25 @@ impl<'a> Native<'a> {
         })
     }
 
+    pub(super) fn draw_meadow(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        use super::snow_meadow;
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if glyph!=5 || self.field.cell(x,y)!=Some("FLOOR") || self.field.reserved(x,y)
+            || self.field.block(x,y)!=Some(block)
+            || self.layout.get(32..48)!=Some(&[5;16])
+            || self.layout.get(usize::from(block)*16+(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize)!=Some(&glyph)
+            || !self.field.tileset.palette_map.get(5).is_some_and(|p|p&7==2)
+            || !snow_meadow::accepts(tile,self.light)
+        {return false;}
+        let Some(chart)=snow_meadow::chart(&self.field.map.map_name,self.field.map.attributes.width,self.field.map.attributes.height) else{return false;};
+        let positions=[(x-1,y),(x+1,y),(x,y-1),(x,y+1)];
+        let grass=positions.map(|(x,y)|self.field.cell(x,y)==Some("TALL_GRASS"));
+        let tree=positions.map(|(x,y)|self.field.cell(x,y)==Some("WALL") && self.field.block(x,y)==Some(5)
+            && self.layout.get(80..96).is_some_and(|g|g.starts_with(&[0x1e,0x1f,0x1e,0x1f]) && g.ends_with(&[0x3e,0x3f])));
+        snow_meadow::paint(tile,self.light,chart,[u,v],tree,grass);
+        true
+    }
+
     pub(super) fn draw(
         &self,
         [u, v]: [i32; 2],
