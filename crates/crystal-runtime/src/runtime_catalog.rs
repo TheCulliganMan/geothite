@@ -252,6 +252,7 @@ impl CrystalRuntime {
             data.materialize_world_quests_north(&mut trainer_portraits)?;
             data.materialize_champion_field_expedition(&mut trainer_portraits)?;
             data.materialize_route19_forest_study(&mut trainer_portraits)?;
+            data.materialize_route13_boulder_walk()?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
