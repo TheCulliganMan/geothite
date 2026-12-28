@@ -405,10 +405,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "GO LIVE",
             [
-                "BELL LOST. THE KEEPER",
-                "IS STILL ON THE LINE.",
-                "USE THE MICROPHONE AT",
-                "THE TRANSMITTER.",
+                "BELL LOST. KEEPER WAITS.",
+                "B8 MIC NORTH OF BELL.",
+                "FACE IT FROM BELOW, A.",
+                "ANSWER YES TO GO LIVE.",
             ],
         );
     }

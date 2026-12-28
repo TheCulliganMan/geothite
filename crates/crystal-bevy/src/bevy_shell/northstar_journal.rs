@@ -2453,6 +2453,11 @@ mod tests {
         assert_eq!(page.heading, "ACROSS THE TRACKS");
         assert!(page.body.join(" ").contains("NORTH PLATFORM EAST TO NE B7"));
         assert!(page.body.join(" ").contains("B8 STAIR IS NORTH-CENTER."));
+        flags.insert("EVENT_MN_RADIO_ICE_BELL".into());
+        let page = field_notes(&flags, &badges, &pack);
+        native(&page);
+        assert_eq!(page.heading, "GO LIVE");
+        assert!(page.body.join(" ").contains("B8 MIC NORTH OF BELL. FACE IT FROM BELOW, A. ANSWER YES TO GO LIVE."));
         flags.insert("EVENT_MN_RADIO_ICE_CLEAR".into());
         let page = field_notes(&flags, &badges, &pack);
         native(&page);
