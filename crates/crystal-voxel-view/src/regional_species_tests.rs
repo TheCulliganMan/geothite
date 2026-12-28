@@ -2541,3 +2541,22 @@ fn evolved_ice_fence_quadrupeds_keep_all_four_native_feet_and_open_rail_attachme
         }
     }
 }
+
+#[test]
+fn sludgeski_single_horn_and_two_native_ski_feet_keep_slide_motion() {
+    let rig=fixture("sludgeski");
+    check_skin(&rig);
+    assert!(super::gait("sludgeski")==Some(super::Gait::Slide));
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("/elongated articulated upturned ice ski-")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("/single swept jagged dark slush horn-")).count(),1);
+    let horn=rig.anatomy.iter().find(|p|p.name.contains("/single swept jagged dark slush horn-")).unwrap();
+    let pivot=rig.joints[CREST].bind.translation;
+    assert!(horn.vertices.clone().any(|v|Vec3::from_array(rig.neutral.positions[v]).distance(pivot)<0.04));
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}

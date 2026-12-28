@@ -1057,6 +1057,29 @@ mod tests {
         }
     }
     #[test]
+    fn sludgeski_single_dirty_snowbank_mantle_one_jagged_horn_and_two_skis() {
+        let p=SLUDGESKI.parts.iter().filter(|p|p.species=="sludgeski").collect::<Vec<_>>();
+        assert_eq!(p.len(),24);
+        assert_eq!(p.iter().map(|p|p.positions.len()).sum::<usize>(),10_574);
+        assert_eq!(p.iter().filter(|p|p.name=="single draped scalloped road-salt snow mantle").count(),1);
+        assert_eq!(p.iter().filter(|p|p.name=="single swept jagged dark slush horn").count(),1);
+        let horn=p.iter().find(|p|p.name=="single swept jagged dark slush horn").unwrap();
+        assert_eq!(horn.joint,"crest");
+        assert_eq!(horn.positions[0],[-4.0,77.0,-3.0]);
+        assert!(horn.positions.iter().any(|v|v[1]>=108.0));
+        assert!(horn.pigments.iter().filter(|w|w[2]>0.6).count()>450);
+        let mantle=p.iter().find(|p|p.name=="single draped scalloped road-salt snow mantle").unwrap();
+        assert_eq!(mantle.joint,"body");
+        assert_eq!(mantle.positions.len(),2011);
+        assert!(mantle.pigments.iter().filter(|w|w[0]>0.65).count()>1000);
+        assert!(mantle.pigments.iter().filter(|w|w[2]>0.6).count()>600);
+        assert!(p.iter().all(|p|!p.name.contains("piled shoulder snow") && !p.name.contains("rear sculpted slush gait leg")));
+        assert_eq!(p.iter().filter(|p|p.name=="elongated articulated upturned ice ski").count(),2);
+        assert_eq!(p.iter().filter(|p|p.name=="front slush leg on ski foot").count(),2);
+        assert_eq!(p.iter().filter(|p|p.name.contains("crystal tooth")).count(),3);
+        assert!(p.iter().all(|p|!p.joint.starts_with("hind_")));
+    }
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1821,7 +1844,7 @@ mod tests {
             ("doughlin", 39),
             ("crumcone", 42),
             ("pailbaron", 72),
-            ("sludgeski", 56),
+            ("sludgeski", 24),
             ("totlit", 27),
             ("casserogre", 45),
             ("bitterry", 58),

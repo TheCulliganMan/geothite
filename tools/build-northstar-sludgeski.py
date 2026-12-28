@@ -105,6 +105,27 @@ def core(t,a):
  vein=clamp(.34+.27*math.cos(8*a+7*t)+.17*math.sin(13*a-4*t))
  return (x,y,z),pigment(.015,.05+.59*vein,.93-.60*vein)
 part(s,'hunched packed slush core','body',32,34,core)
+def mantle(t,a):
+ R=math.sin(PI*t)**.47;u,v=math.cos(a),math.sin(a)
+ # Continuous irregular draped mantle: sloping crest and jagged
+ # serrated lower fringe of exposed violet road slush.
+ lobe=1+.075*math.cos(5*a+2*t)+.045*math.sin(11*a-4*t)
+ boundary=.65+.065*math.cos(6*a+.6)+.04*math.sin(11*a-2*t)
+ ragged=clamp((t-.42)*3)*clamp((.84-t)*5)
+ x=43*R*u*lobe
+ tooth=max(0,1-abs((a/(2*PI)*9+.21)%1-.48)/.28)
+ y=78-54*t+ragged*(4.8*math.cos(6*a)+2.3*math.sin(11*a)-6.5*tooth)
+ z=-11+39*R*v*lobe
+ dirty=clamp((t-boundary)*15);iceband=clamp((t-(boundary-.15))*10)
+ stain=clamp((.40+.55*math.sin(8*a+11*t))*ragged)*iceband
+ streak=clamp((.16-abs(math.sin(3*a+1.4*t)))*9)*clamp((t-.4)*6)*clamp((.9-t)*6)
+ stain=max(stain,.72*streak)
+ white=.94*(1-iceband)*(1-dirty)*(1-.82*stain)
+ cyan=.92*max(iceband,.55*stain)*(1-dirty)*(1-.72*stain)
+ purple=.95*max(dirty,stain*.82)
+ return(x,y,z),pigment(white,cyan,purple)
+part(s,'single draped scalloped road-salt snow mantle','body',54,64,mantle)
+
 def head(t,a):
  R=math.sin(PI*t)**.52;u=math.cos(a);v=math.sin(a);h=math.cos(PI*t)
  x=30*R*u;y=56+19*h;z=13+26*R*v
@@ -115,11 +136,14 @@ part(s,'cold chiseled snow creature face','head',30,32,head)
 # no repeated spheres. Separate irregular upper mantle and crystal tips.
 def cap(t,a):
  R=math.sin(PI*t)**.48;u=math.cos(a);v=math.sin(a)
- lump=1+.11*math.cos(5*a+2*t)+.06*math.sin(11*a-6*t)
- y=69+17*math.cos(PI*t);x=32*R*u*lump;z=13+30*R*v*lump
- frost=clamp((t-.43)*3)*clamp((.51+.43*math.sin(6*a+4*t)))
- return (x,y,z),pigment(.86-.68*frost,.12+.60*frost,.02+.13*frost)
-part(s,'rough compacted snow hood','head',31,34,cap)
+ lobe=1+.07*math.cos(5*a+2*t)+.045*math.sin(11*a-6*t)
+ lower=clamp((t-.45)*3)*clamp((.9-t)*7)
+ y=86-32*t+lower*(3.8*math.cos(7*a)+2.1*math.sin(11*a))
+ x=32*R*u*lobe;z=13+31*R*v*lobe
+ border=.59+.09*math.sin(7*a)+.035*math.cos(11*a)
+ frost=clamp((t-border)*8)
+ return (x,y,z),pigment(.95*(1-frost),.92*frost*(1-.25*lower),.08*frost*lower)
+part(s,'rough compacted snow hood','head',44,48,cap)
 # Original jagged ice crystal on temple with white fractured ridge and
 # dark slush beneath. Closed crystal surfaces taper to points.
 def shard(name,joint,p0,p1,width,depth,paint,rows=20,sides=12):
@@ -133,25 +157,45 @@ def shard(name,joint,p0,p1,width,depth,paint,rows=20,sides=12):
   P=p0+(p1-p0)*t+R*facet*(width*u*A+depth*v*B)
   return P,paint(t,a)
  part(s,name,joint,rows,sides,sample)
-for i in (-2,-1,0,1,2):
- shard('forehead crystalline snow rime','head',(i*9,78,21),(i*14,68-3*i*i,45-2*i*i),9,8,lambda t,a:pigment(.93-.24*clamp(-math.cos(a)),.06+.23*clamp(-math.cos(a)),.012),rows=19,sides=12)
+# Exactly one jagged dark swept horn from the original packed front
+# AND rear. A tall asymmetrical frozen-pollution blade with icy edges,
+# not two short white horn balls or a multiplied wool crown.
+def single_horn(t,a):
+ R=math.sin(PI*t)**.53;u,v=math.cos(a),math.sin(a)
+ # Deliberately uneven taper of the one source horn.
+ serr=max(0,1-abs((t*4.5+.12)%1-.57)/.26)
+ width=(10.6-6.8*t)*(1+.26*serr)
+ x=-4-10*t+3*math.sin(PI*t)+R*width*u
+ y=77+31*t+R*2.3*serr*max(0,u)
+ z=-3-14*t+R*(5.7-3.5*t)*v
+ edge=clamp((abs(u)-.83)*5.5)
+ frost=clamp((.14-abs(u+.53+.18*math.sin(11*t)))*9)
+ return(x,y,z),pigment(.76*frost,.79*max(edge,frost)*(1-.76*frost),.70*(1-max(edge,frost)))
+part(s,'single swept jagged dark slush horn','crest',44,28,single_horn)
 for sign,arm,foot,hind,crest in [(-1,'left','foot_left','hind_left','crest'),(1,'right','foot_right','hind_right','crest_right')]:
- shard('dark temple ice spike','head',(sign*9,71,11),(sign*24,100,-9),9,8,slush,rows=24,sides=15)
- shard('pointed white crystal crest','head',(sign*18,89,-2),(sign*15,105,-5),6,4.2,ice,rows=19,sides=12)
  # Long muscular forearm packed in ice, dark slush cuffs and actual
  # crystal claws. Stable tube sweep keeps curved limb surfaces.
- tube(s,'slush-root upper arm',arm,[(sign*23,59,1),(sign*31,48,10),(sign*43,35,23),(sign*50,27,30)],[13,15,12,9],lambda t,a:pigment(.03,.59+.20*clamp(math.sin(a)),.36-.18*clamp(math.sin(a))),rows=26,sides=24)
+ def arm_slush(t,a):
+  stain=clamp((.23-abs(math.sin(4*a+7*t)))*5)*clamp((t-.26)*3.8)
+  dark=max(stain,.75*clamp((t-.75)*4))
+  return pigment(.035,.82*(1-dark),.94*dark+.13*(1-dark))
+ tube(s,'slush-root upper arm',arm,[(sign*23,59,1),(sign*31,48,10),(sign*43,35,23),(sign*50,27,30)],[13,15,12,9],arm_slush,rows=26,sides=24)
  def plate(t,a,sign=sign):
-  R=math.sin(PI*t)**.55;u=math.cos(a);v=math.sin(a)
-  x=sign*(24+28*t)+11*R*u;y=73-39*t+13*R*v;z=-3+30*t+9*R*u
-  cusp=clamp((.33-abs(u))*3)
-  return (x,y,z),pigment(.57+.28*cusp,.32-.25*cusp,.06)
+  R=math.sin(PI*t)**.52;u=math.cos(a);v=math.sin(a)
+  lobe=1+.10*math.cos(5*a+2*t)
+  x=sign*(24+28*t)+12*R*u*lobe
+  y=74-41*t+13*R*v*lobe+3*R*math.sin(6*a+4*t)
+  z=-3+30*t+10*R*u
+  border=.64+.12*math.cos(5*a)+.05*math.sin(9*a)
+  slush=clamp((t-border)*12)
+  icing=clamp((t-(border-.23))*6)
+  return(x,y,z),pigment(.94*(1-icing),.91*icing*(1-slush),.95*slush)
  part(s,'sculpted white shoulder ice slab',arm,30,24,plate)
  ell(s,'dirty slush wrist cuff',arm,(sign*50,27,23),(11,9,12),slush)
  for k in (-1,0,1):
   shard('sharp curved icicle claw',arm,(sign*50+k*6,29,30),(sign*50+k*7,15,43-k*k*4),4.2,3.7,ice,rows=18,sides=12)
  # Native slush tooth fangs beside visor, exact source pair and pointed.
- shard('salt-white crystal tooth','head',(sign*10,49,37),(sign*13,26,43),7,5, snow,rows=22,sides=14)
+ shard('salt-white crystal tooth','head',(sign*10,49,37),(sign*12,32,43),6.0,4.2,lambda t,a:pigment(.92-.23*clamp(-math.cos(a)),.06+.20*clamp(-math.cos(a)),.02),rows=22,sides=14)
  # Distinct sculpted ski feet on actual native foot rig: elongated
  # shallow runner, upturned prow and pale edges. True closed shape.
  def ski(t,a,sign=sign):
@@ -164,30 +208,10 @@ for sign,arm,foot,hind,crest in [(-1,'left','foot_left','hind_left','crest'),(1,
  # Dark slush legs contact native feet, with rear joint separate
  # walking/gait ownership as in original branch.
  tube(s,'front slush leg on ski foot',foot,[(sign*20,40,10),(sign*28,25,15),(sign*34,11,19)],[12,10,9],slush,rows=22,sides=18)
- def heel(t,a,sign=sign):
-  R=math.sin(PI*t)**.48;u=math.cos(a);v=math.sin(a)
-  return (sign*27+13*R*u,28*t,-29+16*R*v),slush(t,a)
- part(s,'rear dark packed slush foot mass',hind,22,23,heel)
- tube(s,'rear sculpted slush gait leg',hind,[(sign*20,41,-19),(sign*25,26,-25),(sign*27,14,-29)],[10,11,9],slush,rows=21,sides=17)
- # Raised small original opaque gray-blue slush lamp root sockets retain
- # the native crest joints, dark spikes themselves stay on head.
- ell(s,'dark ice shoulder crystal socket',crest,(sign*18,64,11),(5,6,5),ice)
- # White slush banks drape down body and across rump, main source
- # back sprite distinctly jagged. Use real layered curved blades of
- # snow with dark teal/purple seams, not a cube/vehicle.
- for i in (0,1,2):
-  shard('layered dark ice shoulder shale','body',(sign*24,61,-6-10*i),(sign*(43-i*2),28+3*i,-23-12*i),10,8,lambda t,a:pigment(.035,.77,.19),rows=24,sides=16)
-  shard('overlapping white snowback crust','body',(sign*(8+9*i),68,-20),(sign*(15+9*i),37-5*i,-51),11,9,lambda t,a:pigment(.85,.14,.005),rows=25,sides=17)
- for i in (-1,0,1):
-  def bank(t,a,i=i,sign=sign):
-   R=math.sin(PI*t)**.49;u=math.cos(a);v=math.sin(a)
-   nugget=1+.10*math.cos(5*a+i*2)+.08*math.sin(7*a-5*t)
-   x=sign*24+16*R*u*nugget;y=63+(17-5*i*i)*math.cos(PI*t);z=-15+19*i+16*R*v*nugget
-   stain=clamp((t-.35)*2.3)*clamp(.50+.5*math.cos(7*a+4*t))
-   return (x,y,z),pigment(.83-.73*stain,.15+.43*stain,.015+.28*stain)
-  part(s,'salt-streaked piled shoulder snow','body',24,25,bank)
- # Source rear markers embedded in slush (not wheels/truck).
- ell(s,'buried rear ice crystal marker','body',(sign*23,45,-41),(5,5,3),snow)
+ # No additional rear feet: source depicts exactly two grown ski
+ # runners and two supporting legs, with dark slush below its mantle.
+# Third short central crystal tooth in the original frontal row.
+shard('central short salt crystal tooth','head',(0,47,39),(0,33,46),5.2,3.7,snow,rows=21,sides=14)
 # Live visor/brows retained in integration. Studio only approximate
 # dark inset with exact white almond eyelids and small actual pupils.
 ell(s,'preview native dark inset face visor','head',(0,63,39),(20,8.5,4.5),ink,0,False)
@@ -198,7 +222,7 @@ for sign in (-1,1):
  tube(s,'preview white slush brow','head',[(sign*3,67,42),(sign*12,70,40),(sign*22,71,38)],[2.4,3,2],snow,rows=15,sides=12,export=False)
 (out/'sludgeski.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'sludgeski.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=640;scene.render.resolution_y=640;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.08,.10,.13,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 scene.view_settings.view_transform='Standard';scene.view_settings.look='None';scene.view_settings.exposure=-.5

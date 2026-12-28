@@ -24,7 +24,7 @@ fn authored_sludgeski(m: &mut Model) {
     visor(m, 63, 39, 12);
     for (s, arm, _, _, _) in SIDES {
         let lamp = if s < 0 { CREST } else { RIGHT_CREST };
-        m.hinge(lamp, [s * 18, 64, 11]);
+        m.hinge(lamp, if s<0 {[-4,77,-3]} else {[18,64,11]});
         m.hinge(arm, [s * 23, 59, 1]);
         m.brow([s * 12, 70, 40], WHITE, [12, 3, 5], s * 12);
     }
