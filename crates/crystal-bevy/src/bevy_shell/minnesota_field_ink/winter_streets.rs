@@ -74,6 +74,55 @@ fn route3_bank_palette(glyph:u8,u:i32,v:i32)->Palette {
     }
 }
 
+// Native round boundary post, shared by the exact Kanto pair 0e/55
+// (and the authored headwaters aliases 20/30). Index zero is its open
+// background AND the small bevel on top; leaving it amber in snow gives
+// every post a yellow rectangle. Preserve all actual wood and outline ink.
+const POST_TOP: [u8; 64] = post_indices([
+    "00000000","00000000","00033000","00300300","03000030","03300330","03133230","03112230",
+]);
+const POST_BOTTOM: [u8; 64] = post_indices([
+    "03112230","03112230","03112230","03112230","03112230","02312320","00233200","00022000",
+]);
+const fn post_indices(rows: [&str; 8]) -> [u8;64] {
+    let mut pixels=[0;64];let mut y=0;
+    while y<8 {let bytes=rows[y].as_bytes();let mut x=0;
+        while x<8 {pixels[y*8+x]=bytes[x]-b'0';x+=1;} y+=1;
+    }
+    pixels
+}
+fn post_pair(bank:&str)->Option<[u8;2]> {
+    Some(match bank {
+        "mn_prairie_kanto"|"kanto_glacier_rail"=>[0x0e,0x55],
+        "mn_headwaters"|"mn_outdoor_headwaters_stairs"|"mn_itasca_thaw"|"mn_winter_tamarack"
+        |"mn_tamarack_thaw"|"mn_winter_iron_range"|"mn_prairie_headwaters"=>[0x20,0x30],
+        _=>return None,
+    })
+}
+fn post_backing(bank:&str,glyph:u8,art:&[u8],column:usize,row:usize,role:Option<&str>,
+    indices:&[u8;64],palette:Palette,light:Light)->Option<[u8;3]> {
+    let [top,bottom]=post_pair(bank)?;
+    // An actual wooden WALL post is a top/bottom pair in the same walk
+    // cell. Do not tint old bridge rail aliases or custom northern art.
+    if role!=Some("WALL") || column>=4 || row>=4 || art.len()!=16 {return None;}
+    let upper=row/2*2*4+column;
+    if (art[upper],art[upper+4])!=(top,bottom) || art[row*4+column]!=glyph {return None;}
+    let expected=if row%2==0 {&POST_TOP}else{&POST_BOTTOM};
+    if indices!=expected {return None;}
+    let day: Palette=[[255,222,148],[222,165,82],[173,107,66],[82,57,57]];
+    let night=[[123,115,198],[99,74,123],[66,33,41],[0,0,0]];
+    let morning=day.map(|[r,g,b]| [(r>>3).saturating_add(1).min(31),(g>>3)-1,(b>>3)-1]
+        .map(|v|(v<<3)|(v>>2)));
+    if palette!=day && palette!=night && palette!=morning {return None;}
+    // Existing native day/night winter ground pigments, not a white halo.
+    // Prairie and the lower Mississippi valley use packed meadow snow;
+    // the northern native winter meadow uses the lighter powder ramp.
+    let snow=if matches!(bank,"mn_prairie_kanto"|"mn_headwaters"|"mn_outdoor_headwaters_stairs") {
+        [221,235,245]
+    } else {[236,247,254]};
+    Some(light.illuminate([snow;4])[0])
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -180,6 +229,20 @@ impl<'a> Native<'a> {
                     && recipe[(v.rem_euclid(4)*4+u.rem_euclid(4)) as usize]==glyph)
         {
             tile.palette=self.light.illuminate(route3_bank_palette(glyph,u,v));
+            return true;
+        }
+        // The round stock boundary fence crosses multiple outdoor banks.
+        // Authenticate both original glyphs, role and 2bpp shape before
+        // replacing only its two inherited amber background/cap inks.
+        let bank=self.field.tileset.tileset_id.as_str();
+        if let Some(pair)=post_pair(bank)
+            && pair.iter().all(|g|self.field.tileset.palette_map.get(usize::from(*g)).is_some_and(|p|p&7==5))
+            && let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)
+            && self.field.block(x,y)==Some(block)
+            && let Some(backing)=post_backing(bank,glyph,art,u.rem_euclid(4) as usize,v.rem_euclid(4) as usize,
+                self.field.cell(x,y),&tile.indices,tile.palette,self.light)
+        {
+            tile.palette[0]=backing;
             return true;
         }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
@@ -293,5 +356,33 @@ impl<'a> Native<'a> {
             },
         );
         true
+    }
+}
+
+#[cfg(test)]
+mod wood_posts_tests {
+    use super::*;
+    #[test]
+    fn native_wood_post_pair_owns_only_the_legacy_wall_backing() {
+        let day: Palette=[[255,222,148],[222,165,82],[173,107,66],[82,57,57]];
+        let banks=["mn_prairie_kanto","kanto_glacier_rail","mn_headwaters","mn_outdoor_headwaters_stairs",
+            "mn_itasca_thaw","mn_winter_tamarack","mn_tamarack_thaw","mn_winter_iron_range","mn_prairie_headwaters"];
+        for bank in banks {
+            let [a,b]=post_pair(bank).unwrap();
+            let art=[a,a,5,5,b,b,5,5,a,a,5,5,b,b,5,5];
+            for (glyph,row,indices) in [(a,0,&POST_TOP),(b,1,&POST_BOTTOM),(a,2,&POST_TOP),(b,3,&POST_BOTTOM)] {
+                let updated=post_backing(bank,glyph,&art,0,row,Some("WALL"),indices,day,Light::Day).unwrap();
+                assert!(updated[2]>updated[0]);
+                for other in ["BRIDGE_EW_RAIL","FLOOR","WATER","UP_WALL"] {
+                    assert!(post_backing(bank,glyph,&art,0,row,Some(other),indices,day,Light::Day).is_none());
+                }
+                assert!(post_backing(bank,glyph,&art,0,row,Some("WALL"),&[0;64],day,Light::Day).is_none());
+                let mut altered=art;altered[row*4]=5;
+                assert!(post_backing(bank,glyph,&altered,0,row,Some("WALL"),indices,day,Light::Day).is_none());
+                let mut native=day;native[0]=updated;
+                assert!(post_backing(bank,glyph,&art,0,row,Some("WALL"),indices,native,Light::Day).is_none());
+            }
+        }
+        assert!(post_pair("unrelated").is_none());
     }
 }
