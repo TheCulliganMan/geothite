@@ -129,7 +129,8 @@ fn team_ice_uniforms_keep_eyes_rank_and_complete_contact_frames() {
             assert!(pixels[15*16..].iter().any(|p| p[3] != 0));
             assert!(unique.insert(*frame), "{role} reused a pose");
         }
-        // Each eye is a dark pupil next to white, separated by actual skin.
+        // Keep the two single-pixel dark pupils separated by skin. The surrounding
+        // face is flesh and natural shade, not two oversized white goggles.
         let front=sheet[0].as_chunks::<4>().0;
         let left=if role=="mn_portrait_ice_operative" {7} else {6};
         let outline=[0x20,0x1c,0x24,255];
@@ -137,8 +138,12 @@ fn team_ice_uniforms_keep_eyes_rank_and_complete_contact_frames() {
         assert_eq!(front[6*16+left],outline);
         assert_eq!(front[6*16+left+1],skin);
         assert_eq!(front[6*16+left+2],outline);
-        assert_eq!(front[6*16+left-1],[255,250,250,255]);
-        assert_eq!(front[6*16+left+3],[255,250,250,255]);
+        for at in [left-1,left+3] {
+            let color=front[6*16+at];
+            assert_eq!(color[3],255);
+            assert!(color[0]>color[1]&&color[1]>color[2]);
+            assert_ne!(color,[255,250,250,255]);
+        }
         assert!(sheet[1].as_chunks::<4>().0.iter().any(|&p|p==[0xd4,0xb8,0x79,255]));
         for facing in 0..3 {
             assert_eq!(&sheet[facing][..10*16*4], &sheet[facing+3][..10*16*4]);
