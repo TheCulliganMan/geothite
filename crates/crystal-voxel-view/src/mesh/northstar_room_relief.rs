@@ -19,6 +19,8 @@ mod boundary_plant;
 mod medical_rooms;
 #[path = "northstar_room_relief/city_fixtures.rs"]
 mod city_fixtures;
+#[path = "northstar_room_relief/granite_works.rs"]
+mod granite_works;
 #[path = "northstar_room_relief/gate_exhibits.rs"]
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -517,7 +519,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if granite_works::fixture(self,plan) || fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -876,6 +878,7 @@ pub(super) fn append(
     north_bell::append(mesh, grid, plots);
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
+    granite_works::append(mesh,grid,plots);
     gate_exhibits::append(mesh,grid,plots);
     boundary_plant::append(mesh, grid, plots);
     lighthouse::append(mesh,grid,plots);
