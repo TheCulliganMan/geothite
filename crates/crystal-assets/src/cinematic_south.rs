@@ -1392,6 +1392,57 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     let i = cue.len() - 1;
     cue.splice(i..i, [c("disappear", &[GUIDE]), c("disappear", &[ELLIS])]);
+    // On the real west-bank Dispatch exit Jo runs the last step to Ellis,
+    // instead of the two actors silently appearing in adjacent squares.
+    // The source lane is certified; a legacy/noncanonical arrival retains
+    // the original reunion and its same receipt, never requires a detour.
+    let reunion_lane = [(23,37),(23,36),(24,35),(24,36)]
+        .into_iter().all(|(x,y)| staging_floor(data,room,x,y,&[GUIDE,ELLIS]));
+    if reunion_lane {
+        let old = rows(room,"MnN2SouthReunite")?.clone();
+        put(room,"MnN2SouthReuniteFallback",old);
+        put(room,"MnN2SouthReunite",vec![
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["25","MnN2SouthReuniteY"]),
+            c("sjump", &["MnN2SouthReuniteFallback"]),
+        ]);
+        put(room,"MnN2SouthReuniteY",vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &["34","MnN2SouthReuniteActed"]),
+            c("sjump", &["MnN2SouthReuniteFallback"]),
+        ]);
+        movement(room,"MnN2SouthJoReunionRun",&["UP"]);
+        text(room,"MnN2SouthReunionThanksText",&[
+            "JO: We didn't even know you. You came when I asked for help, and brought him home.",
+            "Thank you. Don't be a stranger. We'll have the kettle on.",
+        ]);
+        let mut acted=vec![
+            c("appear", &[ELLIS]),
+            c("moveobject", &[GUIDE,"23","37"]),
+            c("appear", &[GUIDE]),
+            c("applymovement", &[ELLIS,"MnN2SouthEllisWalk"]),
+            c("applymovement", &[GUIDE,"MnN2SouthJoReunionRun"]),
+            c("faceobject", &[ELLIS,GUIDE]),
+            c("faceobject", &[GUIDE,ELLIS]),
+            c("showemote", &["EMOTE_HAPPY",GUIDE,"12"]),
+        ];
+        // Main reunion's existing emotional and next-city text is unchanged.
+        acted.extend(page("MnN2SouthReuniteText"));
+        acted.extend([
+            c("faceobject", &[GUIDE,"PLAYER"]),
+            c("faceobject", &[ELLIS,"PLAYER"]),
+            c("setlasttalked", &[GUIDE]),
+        ]);
+        acted.extend(page("MnN2SouthReunionThanksText"));
+        acted.extend([
+            c("setlasttalked", &["-1"]),
+            c("setevent", &[REUNION]),
+            c("disappear", &[GUIDE]),
+            c("disappear", &[ELLIS]),
+            end(),
+        ]);
+        put(room,"MnN2SouthReuniteActed",acted);
+    }
     put(
         room,
         "MnN2SouthJoCheckHouse",

@@ -1141,3 +1141,37 @@ fn overhaul_league_road_matches_both_border_lanes_and_requires_shutdown() {
         }
     }
 }
+
+#[test]
+#[ignore = "targeted native Ellis return through actual Dispatch door"]
+fn cinematic_ellis_reunion_jo_thanks_player_after_real_rescue() -> anyhow::Result<()> {
+    use super::northstar_ice_lair::{event,page};
+    const JO: &str = "MnN2SouthJoStreet";
+    const ELLIS: &str = "MnN2SouthEllisStreet";
+    const REUNION: &str = "EVENT_MN_N2_ELLIS_REUNION";
+    let (root,r,mut c)=fixture("MnMinneapolisDispatchOffice", (10,14), &[
+        "EVENT_MN_ICE_CAPTIVE_RESCUED","EVENT_MN_N2_JO_MET",
+        "EVENT_MN_N2_JO_SEARCH_STARTED","EVENT_MN_REED_JOINED_ICE",
+        "EVENT_MN_DISPATCH_NOTE",
+    ]);
+    super::winona::travel(&mut c,GameButton::Down,"MnMinneapolis",(25,34));
+    page(&mut c,"MnN2SouthReuniteText");
+    let snap=c.snapshot()?;
+    let jo=snap.visible_object_runtime_tiles[JO];let ellis=snap.visible_object_runtime_tiles[ELLIS];
+    assert_eq!((jo.x,jo.y),(23,36));assert_eq!((ellis.x,ellis.y),(24,36));
+    assert!(!event(&c,REUNION));
+    c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","minneapolis-ellis-jo-reunion")?;
+    page(&mut c,"MnN2SouthReunionThanksText");
+    assert!(!event(&c,REUNION));
+    c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","minneapolis-jo-thanks-trainer")?;
+    finish(&mut c);
+    assert!(event(&c,REUNION));
+    let s=c.snapshot()?;
+    assert!(!s.visible_object_runtime_tiles.contains_key(JO));
+    assert!(!s.visible_object_runtime_tiles.contains_key(ELLIS));
+    continue_in_place(&mut c,&root,&r,"minneapolis-ellis-reunion");
+    finish(&mut c);
+    assert!(event(&c,REUNION));
+    assert!(!c.snapshot()?.ui.text_window_open);
+    Ok(())
+}
