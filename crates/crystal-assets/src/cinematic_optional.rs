@@ -1013,6 +1013,50 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     )
 }
 
+// The four reviewed pages are intentionally available in runtime-only builds.
+// The parity test below checks them against the authoring story source; do not
+// embed the entire authoring story in desktop or WASM release binaries.
+const DETROIT_OBSERVATION_CUES: &[(&str, &[&[&str]])] = &[
+    (
+        "MnDetroitNotesMissingText",
+        &[
+            &["RANGER: The wind", "fooled my map!"],
+            &["Which way does", "the spring flow?"],
+            &["Take the north", "gate to ROUTE 19."],
+            &["Read three signs", "or ask the two"],
+            &["walkers there."],
+            &["Return here with", "all three findings"],
+            &["for a MAX REPEL."],
+            &["You still need:"],
+        ],
+    ),
+    (
+        "MnDetroitPineNoteText",
+        &[
+            &["PINES: Read the", "sign on the east"],
+            &["road to ITASCA."],
+            &["Or ask the walker", "north of flowers."],
+        ],
+    ),
+    (
+        "MnDetroitWetlandNoteText",
+        &[
+            &["POND: Read the", "sign northeast of"],
+            &["the flower bend."],
+            &["Or ask the walker", "north of flowers."],
+            &["Which way do the", "pond grasses bend?"],
+        ],
+    ),
+    (
+        "MnDetroitPrairieNoteText",
+        &[
+            &["FLOWERS: Read the", "sign at the south"],
+            &["flower bend."],
+            &["Or ask the elder", "near that bend."],
+        ],
+    ),
+];
+
 // The hosted pack can already contain the observation-loop manifest and
 // older dialogue payloads. Refresh the canonical reviewed directions at actual
 // runtime materialization, not only when rebuilding that old manifest from raw.
@@ -1027,14 +1071,18 @@ fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
     {
         return Ok(());
     }
-    for label in [
-        "MnDetroitNotesMissingText",
-        "MnDetroitPineNoteText",
-        "MnDetroitWetlandNoteText",
-        "MnDetroitPrairieNoteText",
-    ] {
-        ensure!(room.scripts.contains_key(label), "missing installed Detroit clue {label}");
-        crate::authored_dialogue::install_canonical(&mut room, label)?;
+    for &(label, lines) in DETROIT_OBSERVATION_CUES {
+        ensure!(
+            room.scripts.contains_key(label),
+            "missing installed Detroit clue {label}"
+        );
+        let pages = lines
+            .iter()
+            .map(|page| AuthoredDialoguePage {
+                lines: page.iter().map(|line| (*line).to_owned()).collect(),
+            })
+            .collect::<Vec<_>>();
+        room.scripts.insert(label.into(), compile(&pages)?);
     }
     publish(data, room)
 }
@@ -1113,5 +1161,26 @@ impl GameDataSet {
             publish(self, room)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runtime_detroit_observation_cues_match_canonical_story() {
+        let story: Value = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/story.json"
+        ))
+        .expect("canonical Minnesota story");
+        for &(label, lines) in DETROIT_OBSERVATION_CUES {
+            let canonical = &story["dialogue_overhaul"]["texts"]
+                ["MnDetroitLakesRangerCabin"][label];
+            assert_eq!(&serde_json::to_value(lines).unwrap(), canonical, "{label}");
+            let pages: Vec<AuthoredDialoguePage> =
+                serde_json::from_value(canonical.clone()).expect("reviewed native pages");
+            compile(&pages).expect("valid native pages");
+        }
     }
 }
