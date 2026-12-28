@@ -871,3 +871,6 @@ mod route13_boulder_walk;
 
 #[path = "tests/route6_pool_lure.rs"]
 mod route6_pool_lure;
+
+#[path = "tests/mille_seam.rs"]
+mod mille_seam;
