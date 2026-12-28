@@ -347,7 +347,38 @@ fn city_wall(p: &mut Plan<'_>) {
     row(p, 6, 0, &["cityView2x0A", "cityView2x0B"]);
 }
 
-fn records(p: &mut Plan<'_>, stacks: &[(usize, usize)], lending: bool) {
+fn archive_case(
+    p: &mut Plan<'_>,
+    x: usize,
+    y: usize,
+    stock: &[&str; 2],
+    base: &[&str; 2],
+    role: usize,
+    phase: usize,
+) {
+    let Some(palette) = p.art.palettes.get("capitalOak") else {
+        p.missing = Some("capitalOak");
+        return;
+    };
+    // Both halves of both existing native rows must be present. Partial
+    // or differently furnished cases keep their previous authentic art.
+    for q in 0..4 {
+        let old = p.cells[(y + q / 2) * p.width + x + q % 2].map(|c| c.classic());
+        let expected = if q / 2 == 0 { stock[q % 2] } else { base[q % 2] };
+        if !old.is_some_and(|c| c.name == expected && std::ptr::eq(c.palette, palette)) {
+            return;
+        }
+    }
+    for q in 0..4 {
+        let name = format!("capitol_archive_{role}_{phase}_{q}");
+        let cell = p.cells[(y + q / 2) * p.width + x + q % 2].as_mut().unwrap();
+        if cell.set_finish(p.art, &name, palette).is_none() {
+            p.missing = Some("capitol archive cabinet drawing");
+        }
+    }
+}
+
+fn records(p: &mut Plan<'_>, stacks: &[(usize, usize)], lending: bool, archive: Option<usize>) {
     fixture(p, 0, 1, MANUSCRIPTS);
     fixture(p, 8, 0, PANELS);
     fixture(p, 8, 1, TITLES);
@@ -355,7 +386,7 @@ fn records(p: &mut Plan<'_>, stacks: &[(usize, usize)], lending: bool) {
     fixture(p, 12, 0, PANELS);
     row(p, 14, 0, &["cityView2x1A", "cityView2x1B"]);
     fixture(p, 12, 1, if lending { TITLES } else { FILES });
-    for &(x, y) in stacks {
+    for (i, &(x, y)) in stacks.iter().enumerate() {
         let stock = if lending {
             TITLES
         } else if y == 4 || x == 14 {
@@ -363,8 +394,12 @@ fn records(p: &mut Plan<'_>, stacks: &[(usize, usize)], lending: bool) {
         } else {
             BOXES
         };
+        let base = if y == 4 { MANUSCRIPTS } else { DRAWERS };
         fixture(p, x, y, stock);
-        fixture(p, x, y + 1, if y == 4 { MANUSCRIPTS } else { DRAWERS });
+        fixture(p, x, y + 1, base);
+        if let Some(role) = archive {
+            archive_case(p, x, y, stock, base, role, (i + role) % 4);
+        }
     }
 }
 
@@ -399,6 +434,7 @@ fn hall(place: &str, p: &mut Plan<'_>) {
                     (14, 8),
                 ],
                 false,
+                Some(0),
             );
         }
         "EastWorkshop" => {
@@ -441,6 +477,7 @@ fn hall(place: &str, p: &mut Plan<'_>) {
                     (14, 10),
                 ],
                 false,
+                Some(1),
             );
             row(p, 1, 0, &CAPITOL);
             p.classic(0, 0, "displayclock");
@@ -573,6 +610,7 @@ fn hall(place: &str, p: &mut Plan<'_>) {
                 p,
                 &[(8, 4), (8, 6), (12, 4), (14, 4), (12, 6), (14, 6), (14, 8)],
                 true,
+                None,
             );
             worktable(p, 5, 9, &["capitalFolioL", "capitalFolioR"]);
             row(p, 5, 1, &["oakShade", "oakShadeJoin"]);
@@ -604,5 +642,41 @@ fn hall(place: &str, p: &mut Plan<'_>) {
             row(p, 8, 6, &["capitalRing10", "capitalRing11"]);
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod archive_art_tests {
+    use super::*;
+    use anyhow::Result;
+    #[test]
+    fn capitol_archives_replace_only_complete_original_case_pairs() -> Result<()> {
+        let art = super::super::super::drawings()?;
+        for role in 0..2 {
+            for phase in 0..4 {
+                let original = art.cell("cardFile", 0x1a, "hallPrint").unwrap();
+                let mut cells = vec![Some(original); 4];
+                let mut p = Plan { width: 2, height: 2, cells: &mut cells, art, openings: vec![0], missing: None, changed: false };
+                fixture(&mut p, 0, 0, FILES);
+                fixture(&mut p, 0, 1, DRAWERS);
+                archive_case(&mut p, 0, 0, FILES, DRAWERS, role, phase);
+                assert!(p.missing.is_none());
+                for q in 0..4 {
+                    let cell = p.cells[q].unwrap();
+                    assert_eq!(cell.name, original.name);
+                    assert_eq!(cell.block, original.block);
+                    assert!(cell.glyphs() == original.glyphs());
+                    assert_eq!(cell.classic().name, format!("capitol_archive_{role}_{phase}_{q}"));
+                }
+                assert_eq!(p.openings, [0]);
+                // One different source owner stops the entire drawing pair.
+                fixture(&mut p, 0, 0, FILES);
+                fixture(&mut p, 0, 1, BOXES);
+                archive_case(&mut p, 0, 0, FILES, DRAWERS, role, phase);
+                assert_eq!(p.cells[0].unwrap().classic().name, FILES[0]);
+                assert_eq!(p.cells[2].unwrap().classic().name, BOXES[0]);
+            }
+        }
+        Ok(())
     }
 }
