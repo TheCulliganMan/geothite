@@ -477,9 +477,9 @@ fn vault_handle(k:&mut Kit<'_>,a:f32) {
     // Solid steel-brass handle spokes extending from the circular hub to
     // the real outer brass wheel. The original wheel is not a flat decal.
     let c=VAULT_BRASS;let s=VAULT_HONEY;
-    k.face([p(0.66,-0.19,14.95),p(2.3,-0.19,14.95),p(2.3,0.19,14.95),p(0.66,0.19,14.95)],s);
+    k.face([p(0.66,-0.19,14.95),p(2.65,-0.19,14.95),p(2.65,0.19,14.95),p(0.66,0.19,14.95)],s);
     for j in [-0.19,0.19] {
-        k.face([p(0.66,j,14.56),p(2.3,j,14.56),p(2.3,j,14.95),p(0.66,j,14.95)],c);
+        k.face([p(0.66,j,14.56),p(2.65,j,14.56),p(2.65,j,14.95),p(0.66,j,14.95)],c);
     }
 }
 fn vault_source(p:&Plan)->bool {
@@ -490,8 +490,39 @@ fn vault_source(p:&Plan)->bool {
         }))
 }
 fn strongroom_door(k:&mut Kit<'_>) {
-    k.block([0.35,15.65,2.1,25.1,0.45,12.8],VAULT_NAVY);
-    k.block([0.15,15.85,25.1,26.2,0.15,13.45],VAULT_STEEL);
+    // The source shows a massive riveted strongroom with a circular
+    // dark steel door, not a pale rectangular machine slab. The shell
+    // remains inside the same four authenticated Z16 blocks.
+    k.block([0.35,15.65,2.1,23.8,0.45,12.8],VAULT_DARK);
+    k.block([0.35,15.65,23.8,24.5,0.45,12.8],VAULT_NAVY);
+    let slope=|k:&mut Kit<'_>,x:f32,y:f32,z:f32,a:f32,b:f32,c:f32| {
+        k.face([[x,y,z],[a,b,z],[a,b,c],[x,y,c]],VAULT_STEEL)
+    };
+    slope(k,0.35,24.5,0.45,1.35,26.4,12.8);
+    slope(k,14.65,26.4,0.45,15.65,24.5,12.8);
+    k.block([1.35,14.65,24.5,26.4,0.45,12.8],VAULT_NAVY);
+    k.block([1.56,14.44,26.4,26.58,0.72,12.55],VAULT_DARK);
+    // Distinct inset armor courses on the upper shell, each protected by a
+    // narrow seam and a visible silver fastener; never a blank tan top.
+    for x in [1.94,5.14,8.34,11.54]{
+        k.block([x,x+2.52,26.58,26.78,1.1,12.12],VAULT_NAVY);
+        k.block([x+0.16,x+2.36,26.78,26.86,1.32,1.48],VAULT_STEEL);
+        k.block([x+0.16,x+2.36,26.78,26.86,11.66,11.82],VAULT_STEEL);
+        for z in [1.8,5.9,11.1]{
+            k.block([x+0.19,x+0.30,26.78,26.96,z,z+0.19],VAULT_SILVER);
+            k.block([x+2.22,x+2.33,26.78,26.96,z,z+0.19],VAULT_SILVER);
+        }
+    }
+    // Chamfered front header, silver corners and body side reinforcements.
+    k.block([0.45,15.55,24.65,25.08,12.8,13.24],VAULT_STEEL);
+    k.block([1.15,14.85,25.08,25.40,12.7,13.0],VAULT_DARK);
+    for x in [0.45,15.15]{
+        for z in [1.9,5.1,8.3,11.5]{
+            k.block([x,x+0.40,2.4,23.9,z,z+0.20],VAULT_STEEL);
+            k.block([x,x+0.40,3.0,3.4,z+0.20,z+0.35],VAULT_SILVER);
+        }
+    }
+
     k.block([0.52,15.48,2.35,24.85,12.8,13.20],VAULT_DARK);
     // Original gray square plate and four actual corner fasteners.
     k.block([0.85,15.15,2.85,24.35,13.2,13.40],VAULT_STEEL);
@@ -513,9 +544,17 @@ fn strongroom_door(k:&mut Kit<'_>) {
         k.block([13.35,14.4,y+0.35,y+2.45,14.33,14.62],VAULT_STEEL);
         k.block([13.7,14.09,y-0.12,y+2.92,14.62,14.79],VAULT_SILVER);
     }
-    // Four spokes, round center and a separate raised handle rim.
-    vault_ring(k,8.,14.,&[(2.69,14.39,VAULT_DARK),(2.69,14.77,VAULT_BRASS),(2.58,14.97,VAULT_HONEY),(2.28,14.97,VAULT_BRASS),(2.16,14.79,VAULT_DARK),(2.16,14.42,VAULT_DARK)]);
-    for i in 0..4 {vault_handle(k,i as f32*std::f32::consts::FRAC_PI_2);}
+    // Six visible radial dogs on the original steel ring, spaced away
+    // from the existing hinges and brass wheel.
+    for i in 0..6{
+        let a=(i as f32+0.5)*std::f32::consts::TAU/6.;
+        let p=|r:f32,t:f32,z:f32|[8.+r*a.cos()-t*a.sin(),14.+2.*(r*a.sin()+t*a.cos()),z];
+        k.face([p(4.42,-0.16,14.08),p(4.87,-0.16,14.08),p(4.87,0.16,14.08),p(4.42,0.16,14.08)],VAULT_DARK);
+        k.face([p(4.47,-0.12,14.11),p(4.84,-0.12,14.11),p(4.84,0.12,14.11),p(4.47,0.12,14.11)],VAULT_STEEL);
+    }
+    // The source gold handwheel has six spokes, a raised grip and hub.
+    vault_ring(k,8.,14.,&[(2.98,14.39,VAULT_DARK),(2.98,14.77,VAULT_BRASS),(2.86,14.97,VAULT_HONEY),(2.57,14.97,VAULT_BRASS),(2.44,14.79,VAULT_DARK),(2.44,14.42,VAULT_DARK)]);
+    for i in 0..6 {vault_handle(k,i as f32*std::f32::consts::TAU/6.);}
     vault_ring(k,8.,14.,&[(0.74,14.28,VAULT_DARK),(0.74,14.86,VAULT_BRASS),(0.58,15.06,VAULT_HONEY),(0.44,15.13,VAULT_BRASS),(0.,15.13,VAULT_HONEY)]);
 }
 const TRANSFORMER_DARK:Paint=[0.07,0.16,0.20];
