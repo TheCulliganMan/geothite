@@ -125,13 +125,25 @@ def battle():
  begin('northstar_battle_score_gallery')
  cube('Arena console weighted base',(0,0,.105),(3.90,.88,.21),'shadow',.055,3)
  for x in [-1.55,1.55]:cube('Media rail supporting leg',(x,.12,.66),(.23,.58,1.15),'clinic_blue',.045)
- cube('Unified scoreboard armored frame',(0,.13,1.24),(3.85,.68,1.15),'clinic_teal',.15,5)
- for x,col in [(-.95,'score_blue'),(.95,'clinic_red')]:
-  cube('Recessed separate match display',(x,-.255,1.26),(1.58,.16,.79),'shadow',.09,4)
-  cube('Face panel tinted scoreboard',(x,-.354,1.26),(1.41,.034,.59),'glass_blue',.055)
-  for j in range(3):disc('Empty battle slot indicator',x-.43+j*.43,-.387,1.36,.10,.038,col,22)
-  cube('Live score strip backlight',(x,-.393,1.06),(1.15,.018,.055),'screen_glow',.009)
- star(0,-.370,1.29,.115,'porcelain')
+ cube('Unified scoreboard armored frame',(0,.13,1.24),(3.85,.68,1.15),'clinic_blue',.15,5)
+ # Actual native BATTLE GALLERY has three different instruments: left
+ # pulse/wave screen, blue match scoreboard, right paired pale analog dials.
+ # No invented participant/score, and no reused medical or trade art.
+ meter(-1.29,-.255,1.25,1.08,.78,'cyan_line')
+ cube('Central neutral scoreboard bezel',(0,-.255,1.25),(1.37,.16,.83),'shadow',.065,4)
+ cube('Central blue scoreboard display',(0,-.354,1.25),(1.23,.034,.69),'score_blue',.025,3)
+ for z in [1.10,1.24,1.47]:cube('Empty illuminated scoreboard rail',(0,-.381,z),(1.07,.012,.022),'white_steel',.003,2)
+ star(0,-.393,1.34,.087,'porcelain')
+ for x in [-.36,.36]:cube('Neutral status panel',(x,-.391,1.05),(.25,.012,.064),'screen_glow',.006)
+ cube('Analog timer pale face',(1.35,-.255,1.25),(1.08,.16,.79),'porcelain',.055,4)
+ for x in [1.12,1.58]:
+  disc('Recessed timer dial frame',x,-.351,1.34,.183,.030,'clinic_blue',32)
+  disc('Ivory timer dial',x,-.375,1.34,.152,.022,'clinic_white',32)
+  for i in range(8):
+   ang=i*math.tau/8;cube('Timer index',(x+.121*math.cos(ang),-.390,1.34+.121*math.sin(ang)),(.017,.012,.017),'clinic_blue',.002,2)
+  cube('Timer pointer',(x,-.407,1.39),(.023,.012,.103),'clinic_blue',.003,2)
+  cube('Timer hour pointer',(x+.036,-.407,1.34),(.072,.012,.020),'clinic_blue',.003,2)
+ for x in [1.12,1.58]:cube('Analog timer label',(x,-.354,1.02),(.26,.012,.041),'steel',.004,2)
  cube('Staff operation narrow ledge',(0,-.32,.58),(3.65,.40,.17),'clinic_white',.075,4)
  for x in [-1.3,-.87,.87,1.3]:cube('Score controller key',(x,-.37,.692),(.25,.22,.04),'clinic_blue',.028)
 
@@ -158,13 +170,15 @@ def time_archive():
 
 if '--only-trade' in args:
  trade();bpy.context.view_layer.update()
+elif '--only-battle' in args:
+ battle();bpy.context.view_layer.update()
 else:
  heal();service();trade();battle();time_archive();bpy.context.view_layer.update()
 # Share the checked static mesh exporter with the signature furniture library.
 export_source=src.split('# Existing repository static furniture mesh encoding, split by true material.')[1].split('stats={name:export(name,col)')[0]
 exec(compile(export_source,'static_furniture_export','exec'))
 stats={name:export(name,col) for name,col in assets.items()};print('CLINIC_SUITE',json.dumps(stats),flush=True)
-if '--only-trade' in args:sys.exit(0)
+if '--only-trade' in args or '--only-battle' in args:sys.exit(0)
 for name,col in assets.items():
  bpy.ops.object.select_all(action='DESELECT')
  for obj in col.objects:obj.select_set(True)

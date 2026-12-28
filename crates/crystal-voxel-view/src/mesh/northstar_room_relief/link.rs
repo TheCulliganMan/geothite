@@ -134,7 +134,7 @@ fn glyph(c: u8) -> [u8; 5] {
     }
 }
 fn raised_label(k: &mut Kit<'_>, text: &str) {
-    let raised_exchange = matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade");
+    let raised_exchange = matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade"|"link-battle");
     let height = if raised_exchange { 1.18 } else { 0.78 };
     let slots = (text.len() * 4 - 1) as f32;
     let pitch = (height * k.scale[1] / k.scale[0]).min(13.9 / slots);
@@ -178,10 +178,10 @@ fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
     let label = match plans()[k.plot.plan].style.as_str() {
         "link-trade" => "TRADE EXCHANGE",
         "link-time" => "TIME ARCHIVE",
-        "link-battle" => "BATTLE ARENA",
+        "link-battle" => "BATTLE GALLERY",
         _ => "NETWORK DESK",
     };
-    if matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade") {
+    if matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade"|"link-battle") {
         // Actual source exchange/archive plaque above the machine, enlarged
         // on the exact blocked rear group, never a floating overlay.
         k.block([4.05,11.95,22.05,28.7,13.,15.60],DARK);
@@ -342,6 +342,29 @@ fn trade_records(k: &mut Kit<'_>) {
         k.block([x+0.65,x+1.77,10.83,10.91,8.3,10.7],DARK);
     }
 }
+// Six native teal spectator chairs on the court's existing south row.
+// Their solid feet and short backs never occupy the adjacent passable cell.
+fn battle_seats(k: &mut Kit<'_>) {
+    let p=&plans()[k.plot.plan];
+    debug_assert_eq!(p.map,"Colosseum");
+    debug_assert!((12..18).all(|x|p.cell(x,10)==Some((0x10,b'j'))&&p.cell(x,11)==Some((0x10,b'.'))));
+    let teal=[0.14,0.53,0.48];let aqua=[0.33,0.75,0.66];
+    for i in 0..6 {
+        let x=0.31+i as f32*2.57;
+        for z in [2.2,11.9] {
+            k.block([x+0.19,x+0.51,0.1,3.2,z,z+0.5],DARK);
+            k.block([x+1.86,x+2.18,0.1,3.2,z,z+0.5],DARK);
+        }
+        k.block([x+0.10,x+2.28,3.05,3.45,1.2,13.4],STEEL);
+        k.block([x+0.02,x+2.36,3.45,4.6,1.0,13.6],teal);
+        k.block([x+0.22,x+2.16,4.6,4.79,1.4,12.8],aqua);
+        // Spectators face the court to the north; backrest is on the south.
+        k.block([x+0.10,x+2.28,4.1,8.7,11.5,13.65],teal);
+        k.block([x+0.22,x+2.16,8.7,9.02,11.65,13.48],aqua);
+        k.block([x+0.30,x+2.08,4.9,8.2,13.66,13.78],CASE);
+        k.block([x+0.46,x+1.92,7.5,8.05,13.79,13.91],aqua);
+    }
+}
 fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
     if mode=="link-time" && time_archive::source(&plans()[k.plot.plan],k.plot.x,k.plot.z) {
         floor_material::furnishing_base(k,8,4);
@@ -400,6 +423,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'i' => console(&mut k, &pp, &p.style),
             b'j' if p.style == "link-time" => time_archive::records(&mut k),
             b'j' if p.style == "link-trade" => trade_records(&mut k),
+            b'j' if p.style == "link-battle" => battle_seats(&mut k),
             b'j' => cabinet(&mut k, &pp, 8.8),
             _ => {}
         }
@@ -423,6 +447,16 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn battle_spectator_chairs_remain_on_exact_native_south_row() {
+        let plan=plans().iter().position(|p|p.map=="Colosseum").unwrap();
+        let p=&plans()[plan];assert!((12..18).all(|x|p.cell(x,10)==Some((0x10,b'j'))&&p.cell(x,11)==Some((0x10,b'.'))));
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};let mut mesh=TerrainMeshData::default();
+        let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:12,z:10,role:b'j',plan},p:finish("link-battle"),origin:[0.,0.],scale:[1.,1.,1.]};battle_seats(&mut k);
+        assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())&&(0.0..=16.).contains(&p[0])&&(0.0..=16.).contains(&p[2])&&(0.0..=9.1).contains(&p[1])));
+        for i in 0..6 {let x=0.31+i as f32*2.57;assert!(mesh.solid.positions.iter().any(|p|p[0]>x&&p[0]<x+2.36&&p[1]>8.9));}
+        assert!(mesh.authored_cells.is_empty()&&mesh.footing_heights.is_empty());
+    }
     #[test]
     fn trade_record_drawers_are_six_distinct_exact_source_cases() {
         let plan=plans().iter().position(|p|p.map=="TradeCenter").unwrap();
