@@ -171,10 +171,18 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Bluffs,
                 "BACK TO THE RIVER",
                 [
-                    "TAMARACK IS WAITING.",
-                    "GO BACK TO WINONA.",
-                    "MEET HER AT THE FIELD",
-                    "STATION OR RIVERBANK.",
+                    "RETURN TO WINONA.",
+                    "TAMARACK MEETS ON ENTRY.",
+                    if has("EVENT_MN_MASTER_BALL_RECEIVED") {
+                        "SEE MOM DOWNSTAIRS IN"
+                    } else {
+                        "OPTIONAL: FIELD STATION"
+                    },
+                    if has("EVENT_MN_MASTER_BALL_RECEIVED") {
+                        "THE NORTHWEST HOUSE."
+                    } else {
+                        "HAS YOUR MASTER BALL."
+                    },
                 ],
             ));
         }
@@ -684,6 +692,29 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn home_finale_note_names_real_arrival_and_only_pending_restoration_reward() {
+        let mut state = flags(&[
+            "LEAGUE_CHAMPION", "SURVEY_RESTORED", "WATCH_BRIEF", "WATCH_FISH",
+            "WATCH_BIRD", "WATCH_RESCUED", "WATCH_DONE", "WATCH_GIFT",
+        ]);
+        let pending = lead(&state, &badges(8)).expect("home finale");
+        assert_eq!(pending.heading, "BACK TO THE RIVER");
+        assert!(pending.body.join(" ").contains("TAMARACK MEETS ON ENTRY."));
+        assert!(pending.body.join(" ").contains("OPTIONAL: FIELD STATION HAS YOUR MASTER BALL."));
+        state.insert("EVENT_MN_MASTER_BALL_RECEIVED".into());
+        let claimed = lead(&state, &badges(8)).expect("home still pending");
+        assert_eq!(claimed.heading, "BACK TO THE RIVER");
+        assert!(claimed.body.join(" ").contains("SEE MOM DOWNSTAIRS IN THE NORTHWEST HOUSE."));
+        assert!(!claimed.body.join(" ").contains("MASTER BALL"));
+        state.insert("EVENT_MN_N2_HOME_FINALE_SEEN".into());
+        assert!(lead(&state, &badges(8)).is_none());
+        for page in [pending, claimed] {
+            assert!(page.body.iter().all(|line| line.len() <= 25));
+            assert_eq!(page.render().len(), 160 * 144 * 4);
+        }
+    }
+
     #[test]
     fn field_expedition_notes_follow_actual_clue_reports_and_both_prizes() {
         let mut state = flags(&[
