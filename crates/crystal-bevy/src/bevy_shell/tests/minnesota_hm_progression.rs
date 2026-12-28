@@ -146,6 +146,27 @@ fn current_rochester_flash_award_points_to_the_west_hollow_guide() {
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with staged Minnesota HMs"]
 fn minnesota_hm_progression_controller_all_seven_badge_denials_gifts_repeats_and_continue() {
     let (root, runtime, _) = load();
+    // The current Prairie award points to the actual far-field tool shed,
+    // not the tempting barn on the nearer side of Route 2.
+    let data = runtime.data();
+    let gym = &data.maps["MnMankatoGym"];
+    if data.maps["MnBrainerd"].scripts.contains_key("MnN2NorthMnBrainerdCrisisBody") {
+        let shed = &data.maps["MnR02ToolShed"];
+        let constant = shed.attributes.map_constant.as_deref().expect("tool shed map");
+        let doors = data.maps["MnR02C00R00"].events.warps.iter()
+            .filter(|w| w.target_map_constant == constant)
+            .map(|w| (w.x, w.y)).collect::<Vec<_>>();
+        assert_eq!(doors, [(52, 33), (52, 34)]);
+        assert!(shed.objects.iter().any(|o| o.script == "MN_R02_TOOL_KEEPERFieldHM"));
+        let words = gym.script_text_bodies["MnMankatoGymLeaderGiftText"].commands.iter()
+            .filter(|op| ["text", "line", "para"].contains(&op.command.as_str()))
+            .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
+            .collect::<Vec<_>>().join(" ");
+        for phrase in ["PRAIRIE BADGE", "HM CUT", "ROUTE 2", "river bridge",
+            "far southeast end", "not the barn before the bridge", "ROUTE 3 north"] {
+            assert!(words.contains(phrase), "missing {phrase}: {words}");
+        }
+    }
     let teacher = fly_teacher(&runtime);
     for (map, at, target, item, badge, badge_name) in [
         ("MnR01Cave1F", (5, 6), (5, 5), "HM_FLASH", 0, "CARE"),

@@ -259,6 +259,17 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         )],
     ),
     (
+        "MnMankatoGym",
+        &[(
+            "MnMankatoGymLeaderGiftText",
+            &[
+                "TORVEN: I polished the grass on your PRAIRIE BADGE till it shone. Take my MUD-SLAP TM too.",
+                "For HM CUT, go east on ROUTE 2 and cross the broad river bridge. Stay on the east side of the river and follow the field paths southeast. The TOOL SHED is at the far southeast end, not the barn before the bridge. Show your badge to the tool keeper.",
+                "Then come back to MANKATO and take ROUTE 3 north to MINNEAPOLIS for your next GYM.",
+            ],
+        )],
+    ),
+    (
         "MnMinneapolisGym",
         &[
             (
