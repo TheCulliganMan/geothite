@@ -18,6 +18,7 @@ const UV_STRIDE: f32 = 1024.;
 
 fn medical_kind(name:&str)->Option<u8> { match name { "MnMinneapolisPulseLab"|"MnRochesterMobilityLab"=>Some(24), "MnMinneapolisDeviceWorks"=>Some(25), _=>None } }
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
+    if matches!(name,"TradeCenter"|"TimeCapsule") && plans().iter().find(|p|p.map==name).is_some_and(|p|super::link::cable_surface(p,x,z)){return Some(5);}
     if let Some(kind)=medical_kind(name) { return plans().iter().find(|p|p.map==name)?.cell(x,z).filter(|&(b,r)| b==0 && r==b'.').map(|_|kind); }
     if name=="MnIceCargoBasement" {
         // Plain steel deck from the exact underground $48 source.
@@ -147,6 +148,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         };
         let source = &tile.source;
+        let cable=super::link::cable_surface(p,x,z);
+        if cable && source.tile_index!=1 {continue;}
         if p.map=="MnIceCargoBasement" {
             const GLYPHS:[u16;16]=[246,245,246,245,244,243,244,243,246,245,246,245,244,243,244,243];
             if source.subtile_row>=4 || source.subtile_column>=4
@@ -202,6 +205,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             ],
             [1.; 4],
         );
+        if cable {super::link::cable_floor(mesh,g,col,row,sx as usize,sz as usize,&p.map);}
         if p.map=="MnIceCargoBasement" {
             super::marked_decks::cargo(mesh,g,col,row,sx as usize,sz as usize);
         }
