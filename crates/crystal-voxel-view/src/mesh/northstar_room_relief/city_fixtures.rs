@@ -6,6 +6,8 @@ use super::*;
 mod weather_station;
 #[path="warming_house.rs"]
 mod warming_house;
+#[path="tackle_shop.rs"]
+mod tackle_shop;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -33,6 +35,12 @@ pub(super) enum Kind {
     WarmingStove,
     WarmingScarfTable,
     WarmingSupply,
+    TackleTank,
+    TackleRodRack,
+    TackleNets,
+    TackleOars,
+    TackleLures,
+    TackleCounter,
 }
 
 #[derive(Clone, Copy)]
@@ -100,6 +108,14 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(WarmingScarfTable,[2,6,2,2],b'D',[4,5]),
         f(WarmingSupply,[6,4,2,2],b'S',[4,5]),
     ];
+    const TACKLE:&[Fixture]=&[
+        f(TackleTank,[2,2,2,2],b'D',[5,5]),
+        f(TackleRodRack,[4,2,2,2],b'D',[5,5]),
+        f(TackleNets,[6,2,2,2],b'D',[5,5]),
+        f(TackleOars,[8,2,2,2],b'D',[5,5]),
+        f(TackleLures,[2,6,2,2],b'D',[5,5]),
+        f(TackleCounter,[8,6,2,2],b'B',[5,5]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -108,12 +124,17 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnGrandRapidsRiverLibrary" => LIBRARY,
         "MnInternationalFallsWeatherStation" => WEATHER,
         "MnInternationalFallsWarmingHouse" => WARMING,
+        "MnInternationalFallsTackleShop" => TACKLE,
         _ => &[],
     }
 }
 fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
     let [l,t,w,h]=f.rect;
-    let expected=if matches!(f.kind,Kind::WarmingSupply) && (x,z)==(7,4) {b'D'} else {f.role};
+    let expected=match f.kind {
+        Kind::WarmingSupply if (x,z)==(7,4)=>b'D',
+        Kind::TackleNets if z==3=>b'S',
+        _=>f.role,
+    };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
 }
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
@@ -124,6 +145,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             weather_station::floor(k);
         } else if plans()[k.plot.plan].map=="MnInternationalFallsWarmingHouse" {
             warming_house::floor(k);
+        } else if plans()[k.plot.plan].map=="MnInternationalFallsTackleShop" {
+            tackle_shop::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -135,9 +158,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     };
     for f in fixtures(&p.map) {
-        let members=if matches!(f.kind,Kind::WarmingSupply) {
-            // The authentic supply cabinet includes three bookshelf and
-            // one display quarter; require the entire mixed native lot.
+        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets) {
+            // Supply cupboard and net shelf use mixed display/bookshelf
+            // quarters; require their entire authentic native lot.
             let pp:Vec<_>=plots.iter().filter(|p|owns(f,p.x,p.z,p.role)
                 && p.indices(g.width).iter().all(|&i|mesh.authored_cells[i]==Some("northstar/room-relief"))).collect();
             (pp.len()==f.rect[2]*f.rect[3]).then_some(pp)
@@ -146,7 +169,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -179,7 +202,7 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 236);
+        assert_eq!(count, 260);
         let weather=plans().iter().find(|p|p.map=="MnInternationalFallsWeatherStation").unwrap();
         assert_eq!((weather.width,weather.height),(12,10));
         let own=fixtures(&weather.map);
@@ -207,6 +230,20 @@ mod tests {
         assert_eq!(warm.role(7,4),b'D');
         assert_eq!(warm.role(6,4),b'S');
         assert_eq!(warm.role(4,4),b'.');
+        let tackle=plans().iter().find(|p|p.map=="MnInternationalFallsTackleShop").unwrap();
+        assert_eq!((tackle.width,tackle.height),(12,10));
+        let group=fixtures(&tackle.map);
+        assert_eq!(group.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),24);
+        for z in 2..8 {for x in 2..10 {
+            let own=group.iter().filter(|f|owns(f,x,z,tackle.role(x,z))).count();
+            let intended=((2..=3).contains(&z)&&(2..=9).contains(&x)) ||
+                ((6..=7).contains(&z)&&((2..=3).contains(&x)||(8..=9).contains(&x)));
+            assert_eq!(own,usize::from(intended));
+            if intended {assert_eq!(tackle.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(tackle.role(6,2),b'D');
+        assert_eq!(tackle.role(6,3),b'S');
+        assert_eq!(tackle.role(6,4),b'.');
         for name in ["MnMinneapolisPulseLab","MnMinneapolisDeviceWorks","MnRochesterMobilityLab"] {
             let p=plans().iter().find(|p|p.map==name).unwrap();
             for z in 2..p.height-2 {for x in 2..p.width-2 {

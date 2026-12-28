@@ -249,6 +249,30 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // Six local tackle displays occupy their exact original
+                // solid source cells. The two old identical racks become
+                // distinct rod and lure displays, never global tile swaps.
+                if self.name=="MnInternationalFallsTackleShop"
+                    && self.palette=="northTackle" && block==0x0a
+                {
+                    let fixture=match (x,y) {
+                        (2..=3,2..=3)=>Some(("TackleTank",2,2,["lakeTankA","lakeTankB","lakeTankC","lakeTankD"])),
+                        (4..=5,2..=3)=>Some(("TackleRodRack",4,2,["districtTackleRackA","districtTackleRackB","districtTackleRackC","districtTackleRackD"])),
+                        (6..=7,2..=3)=>Some(("TackleNets",6,2,["nets","displaybait","lakeShelfB","lakeShelfB"])),
+                        (8..=9,2..=3)=>Some(("TackleOars",8,2,["lakeOarsA","lakeOarsB","lakeOarsC","lakeOarsD"])),
+                        (2..=3,6..=7)=>Some(("TackleLures",2,6,["districtTackleRackA","districtTackleRackB","districtTackleRackC","districtTackleRackD"])),
+                        (8..=9,6..=7)=>Some(("TackleCounter",8,6,["leftBenchtrout","rightBenchreel","leftApronjar","rightApronbait"])),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy,expected))=fixture {
+                        let i=(y-oy)*2+x-ox;
+                        if name==expected[i] {
+                            let suffix=char::from(b'A'+i as u8);
+                            cell.set_classic(art,&format!("craft_{prefix}{suffix}"),&self.palette)
+                                .context("Falls tackle source-specific fixture finish")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -377,6 +401,43 @@ mod warming_house_art_tests {
         assert_eq!(changed,16);
         let mut wrong=blocks.clone();wrong[0]^=1;
         assert!(room.project(art,"house",5,&wrong)?.is_none());
+        Ok(())
+    }
+}
+#[cfg(test)]
+mod tackle_shop_art_tests {
+    use super::*;
+    #[test]
+    fn falls_tackle_shop_distinct_displays_keep_native_sign_and_five_stock_items() -> Result<()> {
+        let art=super::super::drawings()?;
+        let room=plan("MnInternationalFallsTackleShop").expect("tackle shop");
+        let blocks=room.blocks()?;
+        assert_eq!((room.width(),room.height()),(6,5));
+        assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[2,3]]);
+        assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[6,4]]);
+        let shop=room.shop.as_ref().unwrap();
+        assert_eq!(shop.id,"MART_MN_FALLS_TACKLE");
+        assert_eq!(shop.stock,["GREAT_BALL","LURE_BALL","SUPER_REPEL","ESCAPE_ROPE","ICE_HEAL"]);
+        let projection=room.project(art,"house",6,&blocks)?.unwrap();
+        let mut changed=0;
+        for (i,cell) in projection.cells.iter().enumerate() {
+            let cell=cell.unwrap();
+            if cell.classic().name.starts_with("craft_Tackle") {
+                let (x,y)=(i%12,i/12);
+                assert!(((2..=3).contains(&y)&&(2..=9).contains(&x))||
+                    ((6..=7).contains(&y)&&((2..=3).contains(&x)||(8..=9).contains(&x))));
+                assert_eq!(cell.block,0x0a);
+                assert_ne!(cell.classic().glyphs(),cell.glyphs());
+                changed+=1;
+            }
+        }
+        assert_eq!(changed,24);
+        let rod=projection.cells[2*12+4].unwrap();
+        let lure=projection.cells[6*12+2].unwrap();
+        assert_eq!(rod.name,lure.name);
+        assert_ne!(rod.classic().glyphs(),lure.classic().glyphs());
+        let mut wrong=blocks.clone();wrong[0]^=1;
+        assert!(room.project(art,"house",6,&wrong)?.is_none());
         Ok(())
     }
 }
