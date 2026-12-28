@@ -300,9 +300,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 "THE TWO TIMES",
                 [
                     "ROUTE 10 TO DULUTH.",
-                    "MEET THE HARBOR ENGINEER.",
-                    "THE NORTH BELL IS AT",
-                    "THE ORE DOCK.",
+                    "VISIT HARBOR WORKSHOP",
+                    "SOUTH OF THE CLINIC.",
+                    "MEET THE ENGINEER FIRST.",
                 ],
             ));
         }
@@ -312,9 +312,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Harbor,
                 "THE NORTH BELL",
                 [
+                    "SOUTHWEST DOCKS: SHIP.",
                     "BOARD THE NORTH BELL.",
-                    "FIND THE MIDDECK LADDER.",
-                    "TO THE ORE HOLD BELOW.",
+                    "MIDDECK LADDER TO HOLD.",
                     "STOP THE ICE SHIPMENT.",
                 ],
             ));
@@ -324,10 +324,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Harbor,
             "SIGNAL THE SHORE",
             [
-                "THE CAPTAIN KNOWS.",
-                "RETURN TO THE HARBOR",
-                "WORKSHOP. THE ENGINEER",
-                "CAN SIGNAL GALE.",
+                "EXIT VIA SW GANGWAY.",
+                "DOCK WEST TO SHORE.",
+                "ROAD N THEN E: WORKSHOP.",
+                "ENGINEER CAN SIGNAL GALE.",
             ],
         ));
     }
@@ -778,12 +778,12 @@ mod tests {
             "FIELD OFFICER",
         );
         check(&["HEADWATERS_REPORT"], 6, "THE SIGNED REPORT", "PINE BADGE");
-        check(&["DEPOT_CLEARED"], 7, "THE TWO TIMES", "ENGINEER");
+        check(&["DEPOT_CLEARED"], 7, "THE TWO TIMES", "HARBOR WORKSHOP SOUTH OF THE CLINIC");
         check(
             &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED"],
             7,
             "THE NORTH BELL",
-            "MIDDECK LADDER",
+            "SOUTHWEST DOCKS: SHIP. BOARD THE NORTH BELL. MIDDECK LADDER TO HOLD.",
         );
         check(
             &[
@@ -793,7 +793,7 @@ mod tests {
             ],
             7,
             "SIGNAL THE SHORE",
-            "GALE",
+            "EXIT VIA SW GANGWAY. DOCK WEST TO SHORE. ROAD N THEN E: WORKSHOP.",
         );
         assert!(lead(&flags(&["LIGHTHOUSE_SIGNAL"]), &badges(7)).is_none());
         assert!(lead(&flags(&["SURVEY_RESTORED"]), &badges(7)).is_none());
