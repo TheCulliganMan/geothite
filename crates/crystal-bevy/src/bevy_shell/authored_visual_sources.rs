@@ -220,6 +220,11 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
+        // Whole native southern limestone terraces include the old excluded
+        // cap phases, but no unrelated cliff, shoreline, or tree drawing.
+        if crystal_core::northstar::winona_retaining_sites::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if map=="MnWinona" && tileset=="johto_glacier_rail" && crystal_core::northstar::winter_scenery::winona_retaining(block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }

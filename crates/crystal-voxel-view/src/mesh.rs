@@ -71,6 +71,7 @@ mod prairie_timber;
 mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
+mod winona_retaining;
 mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;
