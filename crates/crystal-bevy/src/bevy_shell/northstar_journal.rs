@@ -1825,6 +1825,7 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &s
 
 #[cfg(test)]
 mod tests {
+    use super::Trip;
     use super::{
         Entry, FAIR_STOPS, Section, TRIPS, course_hint, current, detours, field_notes, gyms, mail,
         passport, trail,
