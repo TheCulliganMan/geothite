@@ -142,10 +142,14 @@ pub(super) fn append(
     };
     let (_, east, _, south) = grid.bounds(index % grid.width + offset, index / grid.width + offset);
     let first = mesh.solid.positions.len();
+    let owner=frame.source_map_at(tile.column,tile.row);
+    let local=frame.source_grid_origin_at(tile.column,tile.row)+IVec2::new(tile.column as i32,tile.row as i32);
+    let snow=crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
     let mut model = Model {
         mesh: &mut mesh.solid,
         origin: Vec3::new(east, mesh.footing_heights[footing], south),
         scale: Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height),
+        snow,
     };
     match site {
         Landmark::Bench => model.bench(),
@@ -208,6 +212,7 @@ pub(super) fn hearth(
         mesh: &mut mesh.solid,
         origin: Vec3::new(east, mesh.footing_heights[index], south),
         scale: Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height),
+        snow:false, // the active fire scar has no snow on burning coals
     };
     let ash = [0.043, 0.023, 0.018];
     model.mass(
@@ -265,10 +270,12 @@ struct Model<'a> {
     mesh: &'a mut SurfaceMeshData,
     origin: Vec3,
     scale: Vec3,
+    snow: bool,
 }
 
 impl Model<'_> {
     fn bench(&mut self) {
+        let snow=self.snow;
         let mut timber = |center: [f32; 3], size: [f32; 3], color: Paint| {
             let p = self.origin + Vec3::from_array(center) * self.scale;
             let half = Vec3::from_array(size) * self.scale * 0.5;
@@ -290,9 +297,11 @@ impl Model<'_> {
         }
         for (z, light) in [(-0.15, 1.31), (0.12, 1.1), (0.39, 1.49)] {
             timber([0., 0.58, z], [1.94, 0.12, 0.23], shade(CEDAR, light));
+            if snow {timber([0.,0.655,z],[1.89,0.03,0.20],[0.91,0.96,0.99]);}
         }
         timber([0., 0.95, -0.25], [1.86, 0.2, 0.11], CEDAR);
         timber([0., 1.22, -0.25], [1.94, 0.24, 0.11], shade(CEDAR, 1.45));
+        if snow {timber([0.,1.355,-0.25],[1.89,0.03,0.089],[0.91,0.96,0.99]);}
     }
 
     fn face(&mut self, corners: [Vec3; 4], [r, g, b]: Paint) {
@@ -367,6 +376,12 @@ impl Model<'_> {
     }
 
     fn flowers(&mut self, x: f32, z: f32, tone: Paint) {
+        if self.snow {
+            for (dx,dz,h) in [(-0.11,-0.08,0.25),(0.03,0.06,0.36),(0.12,-0.019,0.21)] {
+                self.stave([x+dx,0.,z+dz],[x+dx+0.025,h,z+dz],[0.025,0.012],[0.46,0.33,0.17]);
+            }
+            return;
+        }
         let [r, g, b] = tone;
         minnesota_gardens::perennial(
             self.mesh,
@@ -487,6 +502,15 @@ impl Model<'_> {
             ],
             NEEDLES,
         );
+        if self.snow {
+            // Same Jack Pine branch tier, original needles still visible
+            // below the gentle snow saddle. Cap is inside its exact crown.
+            self.mass(&[
+                [x+radius*0.15,y+h*0.57,z,radius*0.70,radius*0.57],
+                [x+radius*0.2,y+h*0.73,z,radius*0.59,radius*0.53],
+                [x+radius*0.35,y+h+0.025,z,0.047,0.043],
+            ],[0.81,0.90,0.96]);
+        }
     }
 
     fn pine(&mut self) {
@@ -560,7 +584,7 @@ impl Model<'_> {
 
     // Sweep the gunwales upward at the stems. The open hull has a pale
     // interior, two seats and a raised birch rim on both sides.
-    fn canoe(&mut self, y: f32, paint: Paint) {
+    fn canoe(&mut self, y: f32, paint: Paint,exposed:bool) {
         for side in [-1., 1.] {
             let rib = |i: i32| {
                 let t = i as f32 / 5.;
@@ -588,6 +612,11 @@ impl Model<'_> {
                         panel.reverse();
                     }
                     self.face(panel, color);
+                    if self.snow&&exposed&&j==3 {
+                        // Existing gunwale upper face, limited to the dry
+                        // stored outer canoe. No thickness added inside hull.
+                        self.face(panel.map(|p|p+Vec3::Y*0.023),[0.90,0.95,0.98]);
+                    }
                 }
             }
         }
@@ -612,9 +641,9 @@ impl Model<'_> {
             }
         }
         if stacked {
-            self.canoe(1.47, LAKE);
+            self.canoe(1.47, LAKE,false);
         }
-        self.canoe(height + 0.12, OXIDE);
+        self.canoe(height + 0.12, OXIDE,true);
         for s in [-1., 1.] {
             let h = if stacked { 2.32 } else { 3.15 };
             let z = 1.12 + s * 0.15;
@@ -766,6 +795,21 @@ mod tests {
         assert!(scene(&view).textured.positions.is_empty());
     }
 
+    #[test]
+    fn native_boundary_jack_pine_and_stored_canoe_preserve_exact_plots_when_snowing(){
+        for (map,x,y) in [("MnBoundarySafariC00R00",34,26),("MnBoundarySafariC01R01",40,44),("MnBoundaryWaters",26,8)] {
+            let mut view=plot(map,x,y);view.snow_ground=Some(false);let clear=scene(&view);
+            view.snow_ground=Some(true);let snow=scene(&view);
+            assert_eq!(clear.authored_cells,snow.authored_cells);
+            assert_eq!(clear.footing_heights,snow.footing_heights);
+            assert_eq!(clear.textured,snow.textured);
+            assert_ne!(clear.solid,snow.solid,"{map} must have a genuine seasonal form");
+            assert!(snow.solid.colors.iter().any(|c|c[0]>=0.8&&c[1]>=0.9&&c[2]>=0.95));
+            assert!(snow.solid.positions.iter().all(|p|(0.0..32.).contains(&p[0])&&(0.0..32.).contains(&p[2])));
+            assert_eq!(snow.solid.cutaway_ranges,[0..snow.solid.positions.len()]);
+            assert_eq!(snow.depth_coverage_solid_ranges,snow.solid.cutaway_ranges);
+        }
+    }
     #[test]
     fn boundary_landmarks_stay_on_their_plot_and_fade_together() {
         for (map, x, y) in [
