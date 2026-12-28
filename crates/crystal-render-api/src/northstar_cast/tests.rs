@@ -208,6 +208,25 @@ fn team_ice_uniforms_keep_eyes_rank_and_complete_contact_frames() {
 }
 
 #[test]
+fn ranger_duty_looks_keep_full_native_heads_and_six_distinct_walks() {
+    let mut frames=HashSet::new();
+    let mut count=0;
+    for d in super::EXTENDED_CAST_GROUPS.iter().flat_map(|g|g.iter())
+            .filter(|d|d.source.starts_with("mn_duty_ranger_")) {
+        count+=1;
+        let sheet=d.walking_sheet(None);
+        for (pose,frame) in sheet.iter().enumerate() {
+            let pixels=frame.as_chunks::<4>().0;
+            assert_connected(pixels,d.source,pose);
+            assert!(frames.insert(*frame), "{} repeated pose",d.source);
+            assert!(pixels[15*16..].iter().any(|p|p[3]!=0));
+        }
+        assert!(sheet[0].as_chunks::<4>().0[5*16..6*16].iter().filter(|p|p[3]!=0).count()>=10);
+    }
+    assert_eq!(count,6);
+}
+
+#[test]
 fn major_leaders_retain_distinct_faces_and_clothing_in_each_stride() {
     for (id, x, y, expected) in [
         ("mn_elite_flint", 4, 10, [255, 250, 250, 255]),

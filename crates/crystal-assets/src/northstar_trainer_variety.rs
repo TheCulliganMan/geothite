@@ -645,6 +645,40 @@ mod tests {
     }
 
     #[test]
+    fn ranger_field_banks_have_full_animated_chibi_faces_and_matching_native_fallbacks() -> Result<()> {
+        let mut art:Vec<Wardrobe>=serde_json::from_str(WARDROBES)?;
+        art.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
+        let ids=["mn_var_field_ranger","mn_var_field_ranger_wardrobe_beck","mn_var_wildlife_ranger",
+            "mn_var_park_ranger","mn_var_backcountry_guide","mn_var_river_warden"];
+        let mut seen=BTreeSet::new();
+        for id in ids {
+            let w=art.iter().find(|w|w.id==id).unwrap();
+            let field=cast_pixels::field(id,&serde_json::to_vec(&w.field)?)?;
+            let native=minnesota_native_npc::compile_with_alpha(&serde_json::to_string(&w.native)?)?;
+            assert!(native.contains_key(&format!("gfx/sprites/{id}.color.png")));
+            for (pose,tile) in field.as_chunks::<256>().0.iter().enumerate() {
+                assert!(seen.insert(*tile),"{id} reused field pose");
+                assert!(tile[240..].iter().any(|p|p[3]!=0),"{id} floating");
+                // Actual authored opaque masks are identical in 15-ink field
+                // and native four-ink fallback. Neither miniature replaces
+                // the rich 56px portrait.
+                let fallback=w.native["overworld_frames"][pose]["rows"].as_array().unwrap()
+                    .iter().flat_map(|r|r.as_str().unwrap().bytes()).map(|c|c!=b'.').collect::<Vec<_>>();
+                assert_eq!(tile.iter().map(|p|p[3]!=0).collect::<Vec<_>>(),fallback);
+            }
+            let head=&field[7*16..8*16];
+            assert_eq!(head[5],[255,250,250,255]);
+            assert_eq!(head[10],[255,250,250,255]);
+            assert_eq!(head[6],[19,14,43,255]);
+            assert_eq!(head[9],[19,14,43,255]);
+            let forehead=&field[5*16..6*16];
+            assert!(forehead.iter().filter(|p|p[3]!=0).count()>=10);
+        }
+        assert_eq!(seen.len(),36);
+        Ok(())
+    }
+
+    #[test]
     fn researcher_variants_keep_their_canonical_class_and_distinct_pixel_ownership() -> Result<()> {
         let variants: Vec<Wardrobe> = serde_json::from_str(RESEARCHER_WARDROBES)?;
         let base: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;

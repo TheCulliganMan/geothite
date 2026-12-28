@@ -158,6 +158,7 @@ impl Design {
             route_looks::draw(&mut canvas, self, facing, stride);
             resident_looks::draw(&mut canvas, self, facing, stride);
             civilian_looks::draw(&mut canvas, self, facing);
+            super::ranger_looks::draw(&mut canvas, self, facing);
             if self.small_frame() {
                 // Let the chin cover the collar. Keep the same shoe line and
                 // the full width of hats and pigtails.
