@@ -641,3 +641,63 @@ fn split_rock_optical_panel_keeps_local_identity_after_harbor_repair() -> Result
     }
     Ok(())
 }
+
+
+/// A single authentic local Moorhead quest lineage (no campaign/seeded quest receipts).
+#[test]
+#[ignore = "requires integrated external Minnesota pack; localized native interaction and battle"]
+fn moorhead_grain_lot_actual_dock_sorter_choice_and_consensual_native_battle() -> Result<()> {
+    use crystal_assets::moorhead_grain_adventure::{START,DOCK,SORTER,SAFE,WON,PRIZE};
+    const TOWN:&str="MnMoorhead";
+    const ROOM:&str="MnWcnMoorheadGrainExchange";
+    const CLERK:&str="MnWcnMoorheadScaleClerk";
+    const WORKER:&str="MnWcnMoorheadDockWorker";
+    const SCIENTIST:&str="MnWcnMoorheadGrainExchangeTalk1";
+    const EXHIBIT:&str="MnWcnMoorheadGrainExchangeRead0";
+    let (root,r)=load();
+    assert_eq!(point(&r,TOWN,CLERK)?,(29,33));
+    assert_eq!(point(&r,TOWN,WORKER)?,(12,29));
+    assert_eq!(point(&r,ROOM,EXHIBIT)?,(5,3));
+    assert_eq!(point(&r,ROOM,SCIENTIST)?,(8,9));
+    let trainer=r.data().trainers.get("MN_GRAIN_LOT_NELL").context("native local scientist")?;
+    assert_eq!(trainer.trainer_class,"SCIENTIST");
+    assert_eq!(trainer.party.iter().map(|p|(p.species.as_str(),p.level)).collect::<Vec<_>>(),[("RICELING",32),("CROWSCARE",31)]);
+    let (start,face)=candidates(&r,TOWN,CLERK)?[0];
+    let mut c=fixture(&root,&r,TOWN,start);
+    let move_to=|c:&mut VisibleShellController,map:&str,script:&str|->Result<GameButton>{
+        let (at,dir)=candidates(&r,map,script)?[0];walk(c,&r,at); Ok(dir)
+    };
+    talk(&mut c,face);page(&mut c,"MnGrainOfferText");choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,START));
+    talk(&mut c,face);choice(&mut c,true);page(&mut c,"MnGrainAcceptText");finish(&mut c);
+    assert!(event(&c,START)&&!event(&c,DOCK)&&!event(&c,SORTER));
+    // A premature return gives an explicit direction, not the decision.
+    talk(&mut c,face);page(&mut c,"MnGrainNeedDockText");finish(&mut c);
+    let dir=move_to(&mut c,TOWN,WORKER)?;talk(&mut c,dir);page(&mut c,"MnGrainDockWitnessText");finish(&mut c);
+    assert!(event(&c,DOCK)&&!event(&c,SORTER));
+    walk(&mut c,&r,(19,32));super::winona::enter_room(&mut c,Up,ROOM);
+    let dir=move_to(&mut c,ROOM,SCIENTIST)?;talk(&mut c,dir);page(&mut c,"MnWcnMoorheadGrainExchangeTalk1Text");finish(&mut c);
+    assert!(!event(&c,SAFE)&&!event(&c,WON));
+    let dir=move_to(&mut c,ROOM,EXHIBIT)?;talk(&mut c,dir);page(&mut c,"MnWcnMoorheadGrainExchangeRead0Text");page(&mut c,"MnGrainSampleText");finish(&mut c);
+    assert!(event(&c,SORTER)&&!event(&c,SAFE));
+    walk(&mut c,&r,(8,12));travel(&mut c,Down,TOWN,(19,32));
+    let dir=move_to(&mut c,TOWN,CLERK)?;talk(&mut c,dir);select_menu(&mut c,None)?;finish(&mut c);assert!(!event(&c,SAFE));
+    talk(&mut c,dir);select_menu(&mut c,Some(0))?;page(&mut c,"MnGrainWrongText");finish(&mut c);assert!(!event(&c,SAFE));
+    talk(&mut c,dir);select_menu(&mut c,Some(1))?;page(&mut c,"MnGrainCorrectText");finish(&mut c);assert!(event(&c,SAFE));
+    walk(&mut c,&r,(19,32));super::winona::enter_room(&mut c,Up,ROOM);
+    let dir=move_to(&mut c,ROOM,SCIENTIST)?;talk(&mut c,dir);page(&mut c,"MnGrainChallengeText");choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,WON)&&c.snapshot()?.battle.is_none());
+    for s in ["CONTRAKETT","VOYAGEAR","VERNACAPE","MUSKETUNGE","OBELURK"] {
+        c.shell.shell.add_party_pokemon(s,85,None,None,"CHRIS",1,Dv::from_non_hp(13,13,13,13))?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let before=quantity(&c,"TM_SUNNY_DAY");
+    talk(&mut c,dir);choice(&mut c,true);
+    assert!(super::rochester_earned::try_battle(&mut c,&r,"MN_GRAIN_LOT_NELL",WON));
+    finish(&mut c);assert!(event(&c,WON)&&event(&c,PRIZE));assert_eq!(quantity(&c,"TM_SUNNY_DAY"),before+1);
+    c=continued(c,&root,&r,"moorhead-grain-actual-win");
+    for flag in [START,DOCK,SORTER,SAFE,WON,PRIZE]{assert!(event(&c,flag),"persist {flag}")}
+    let dir=move_to(&mut c,ROOM,SCIENTIST)?;talk(&mut c,dir);page(&mut c,"MnGrainAfterText");finish(&mut c);
+    assert_eq!(quantity(&c,"TM_SUNNY_DAY"),before+1);assert!(c.snapshot()?.battle.is_none());
+    Ok(())
+}
