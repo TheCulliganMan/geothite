@@ -42,7 +42,63 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
 /// The authored Blender generator writes collapsed end caps and equal
 /// cross-section rings. Keep t continuous along that *actual* current,
 /// not world-space projection (which would crawl across articulated skin).
+pub(crate) fn loft_ring_t(vertex: usize, n: usize, sides: usize) -> f32 {
+    assert!(n > 2 && (n - 2) % sides == 0);
+    if vertex == 0 {
+        0.
+    } else if vertex == n - 1 {
+        1.
+    } else {
+        (1 + (vertex - 1) / sides) as f32 / (1 + (n - 2) / sides) as f32
+    }
+}
+
+/// Register a branch at the actual nearest point of its bearing water loft,
+/// rather than guessing from the old wrist hinge. The same source ring drives
+/// material advection and skin ownership in the live model.
+pub(crate) fn nearest_loft_ring(parent: &[[f32; 3]], sides: usize, root: [f32; 3]) -> (usize, f32) {
+    let root = Vec3::from_array(root);
+    let nearest = parent.iter().enumerate().min_by(|(_, a), (_, b)| {
+        Vec3::from_array(**a).distance_squared(root)
+            .total_cmp(&Vec3::from_array(**b).distance_squared(root))
+    }).expect("bearing water loft").0;
+    (nearest, loft_ring_t(nearest, parent.len(), sides))
+}
+
+fn loft_length(points: &[[f32; 3]], sides: usize) -> f32 {
+    let rows = 1 + (points.len() - 2) / sides;
+    let mut previous = Vec3::from_array(points[0]);
+    let mut length = 0.;
+    for row in 1..rows {
+        let start = 1 + (row - 1) * sides;
+        let center = points[start..start + sides].iter()
+            .map(|p| Vec3::from_array(*p))
+            .sum::<Vec3>() / sides as f32;
+        length += previous.distance(center);
+        previous = center;
+    }
+    length + previous.distance(Vec3::from_array(points[points.len() - 1]))
+}
+
+/// The six hooked fingers continue the advancing curtain instead of flashing
+/// on independent arbitrary phases. Arc length determines each ribbon's
+/// wavelength, so the wave crosses the palm and carries into its fingers.
+pub(crate) fn finger_uv(
+    parent: &[[f32; 3]], parent_part: usize,
+    finger: &[[f32; 3]], pigments: &[[f32; 3]],
+) -> Vec<[f32; 2]> {
+    let (_, root) = nearest_loft_ring(parent, 20, finger[0]);
+    let end = root + loft_length(finger, 16) / loft_length(parent, 20);
+    loft_uv_with_span("curved web finger", parent_part, pigments, Some((root, end)))
+}
+
 pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f32; 2]> {
+    loft_uv_with_span(label, part, pigments, None)
+}
+
+fn loft_uv_with_span(
+    label: &str, part: usize, pigments: &[[f32; 3]], branch_span: Option<(f32, f32)>,
+) -> Vec<[f32; 2]> {
     let n = pigments.len();
     let sides = match label {
         "surface foam eddy ribbon" => 10,
@@ -77,7 +133,6 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
         n > 2 && (n - 2) % sides == 0,
         "Kettlurk loft topology {label}"
     );
-    let rows = 1 + (n - 2) / sides;
     // Each current and its two actual raised eddy seams share phase and
     // longitudinal span. The other lobes are independently articulated
     // streams, staggered so the entire monster does not flash in unison.
@@ -92,6 +147,7 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
         ("arm whitewater seam", 31 | 32) => (0.09, 0.96, (30_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
     };
+    let (lo, hi) = branch_span.unwrap_or((lo, hi));
     pigments
         .iter()
         .enumerate()
@@ -102,7 +158,7 @@ pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f
                 (1., 0.)
             } else {
                 (
-                    (1 + (i - 1) / sides) as f32 / rows as f32,
+                    loft_ring_t(i, n, sides),
                     ((i - 1) % sides) as f32 / sides as f32 * TAU,
                 )
             };
