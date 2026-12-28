@@ -69,6 +69,7 @@ mod visitor_center;
 mod fair_grandstand;
 mod warehouse;
 mod winona_clinic;
+mod winona_homes;
 use self::elevation::Elevation;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -536,6 +537,9 @@ fn locate(
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
     }
+    if let Some(site) = winona_homes::locate(cells, grid, tile, owner) {
+        return Some(site);
+    }
     if let Some(site) = fair_grandstand::locate(cells, grid, tile, owner) {
         return Some(site);
     }
@@ -719,6 +723,7 @@ impl Facade {
                 door == [27, 17] && self.width == 24 && self.height == 16 && self.double
             }
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
+            ("MnWinona", Timber) => winona_homes::applies(owner,door,self),
             ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9])
                 || rochester_neighborhood_address(door),
             ("MnDetroitLakes", Timber) => matches!(door, [25, 3] | [33, 27] | [41, 27]),
@@ -1346,6 +1351,10 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if winona_homes::applies(owner,door,site) {
+        winona_homes::append(mesh,grid,site,paintings,door,local_snow);
+        return;
+    }
     if rochester_patient::applies(owner, door, site) {
         rochester_patient::append(mesh, grid, site, paintings, local_snow);
         return;
@@ -1771,7 +1780,7 @@ pub(super) fn append_facades(
             claimed[i]
                 || reserved[i]
                 || mesh.authored_cells.get(i).is_some_and(Option::is_some)
-                || (south_districts::recognized(site)
+                || ((south_districts::recognized(site) || owner == "MnWinona" && site.style == Timber)
                     && frame.scenery_map_at(cells[i].column, cells[i].row) != owner)
         }) {
             continue;
@@ -1800,7 +1809,7 @@ pub(super) fn append_facades(
             ) && frame.scenery_map_at(tile.column, tile.row) == door_owner
                 && matches!(
                     (tile.source.tileset_id.as_ref(), tile.source.metatile_id),
-                    ("johto" | "johto_modern", 1 | 2)
+                    ("johto" | "johto_modern" | "johto_glacier_rail", 1 | 2)
                         | ("kanto", 1 | 0x31 | 0x55)
                         | ("mn_mothlight_exterior", 0xa8)
                 )
