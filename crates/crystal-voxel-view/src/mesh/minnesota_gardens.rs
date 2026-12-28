@@ -10,6 +10,7 @@ use crate::kanto_cliff;
 use crate::minnesota;
 
 mod mankato_flowers;
+mod route19_flowers;
 mod planting;
 mod verges;
 mod winona_flowers;
@@ -93,16 +94,17 @@ pub(super) fn animated_flower(
     let map=frame.scenery_map_at(tile.column,tile.row);
     let pos=frame.scenery_grid_origin_at(tile.column,tile.row)+IVec2::new(tile.column as i32,tile.row as i32);
     let mankato_bed = mankato_flowers::native_bed(map, source.tileset_id.as_ref(), source.metatile_id, source.tile_index, pos.to_array(), [source.subtile_column, source.subtile_row]);
+    let route19_bed=route19_flowers::bed(map,source.tileset_id.as_ref(),source.metatile_id,source.tile_index,pos.to_array(),[source.subtile_column,source.subtile_row]);
     let prairie=matches!(source.tileset_id.as_ref(),"mn_prairie_headwaters"|"mn_prairie_kanto");
-    let winter = (regional || minnesota::outdoors(map) && !minnesota::route(map))
-        && minnesota::frame_snow_cover(frame,map,if regional || mankato_bed {[pos.x as f32,pos.y as f32]}else{[0.,0.]})>=0.5;
+    let winter = (regional || route19_bed.is_some() || minnesota::outdoors(map) && !minnesota::route(map))
+        && minnesota::frame_snow_cover(frame,map,if regional || mankato_bed || route19_bed.is_some() {[pos.x as f32,pos.y as f32]}else{[0.,0.]})>=0.5;
     let regional_palette=match source.tileset_id.as_ref() {
         "mn_north_shore"|"mn_duluth_expanded"|"mn_marais_shore"|"mn_shiner_narrows"=>[[0.54,0.16,0.70,1.],[0.95,0.78,0.30,1.]],
         "mn_boundary_safari"|"mn_headwaters"|"mn_outdoor_headwaters_stairs"|"mn_itasca_thaw"|"mn_headwaters_thaw"|"mn_ely_snow"|"mn_tamarack_thaw"=>[[0.69,0.24,0.56,1.],[0.90,0.83,0.58,1.]],
         "mn_prairie_headwaters"|"mn_prairie_kanto"=>[[0.76,0.10,0.24,1.],[0.92,0.63,0.12,1.]],
         _=>[ROSE,CREAM],
     };
-    let palette=if winter {None} else if regional {Some(colors(map).unwrap_or(regional_palette))}
+    let palette=if winter {None} else if let Some(inks)=route19_bed {Some(inks.map(|rgb|{let [r,g,b]=rgb.map(|c|(f32::from(c)/255.).powf(2.2));[r,g,b,1.]}))} else if regional {Some(colors(map).unwrap_or(regional_palette))}
         else {colors(map).or_else(|| (frame.snow_ground.is_some() && minnesota::outdoors(map) && !minnesota::route(map)).then_some(match map {"MnEly"|"MnInternationalFalls"=>[VIOLET,CREAM],"MnBemidji"|"MnGrandRapids"=>[GOLD,ROSE],_=>[CREAM,GOLD]}))};
     if !winter && palette.is_none() {
         return false;
@@ -111,17 +113,17 @@ pub(super) fn animated_flower(
     let unit = grid.tile_width.min(grid.tile_height);
     let angle = pos.x as f32 * 1.137 + pos.y as f32 * 2.41;
     let root = Vec3::new((w + e) * 0.5, base, (n + s) * 0.5);
-    let scale = if prairie || regional && minnesota::route(map) { Vec3::new(unit*0.78,grid.tile_height*0.42,unit*0.78) } else { Vec3::new(unit, grid.tile_height * 0.65, unit) };
+    let scale = if route19_bed.is_some(){Vec3::new(unit*0.72,grid.tile_height*0.32,unit*0.72)}else if prairie || regional && minnesota::route(map) { Vec3::new(unit*0.78,grid.tile_height*0.42,unit*0.78) } else { Vec3::new(unit, grid.tile_height * 0.65, unit) };
     let first = mesh.positions.len();
     if let Some([main, accent]) = palette {
-        let swatch = match (pos.x + pos.y * 3).rem_euclid(5) {
+        let swatch = if route19_bed.is_some(){[main,main,accent]}else{match (pos.x + pos.y * 3).rem_euclid(5) {
             0 => [main, accent, accent],
             1 => [accent, GOLD, main],
             _ => [main, main, accent],
-        };
+        }};
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed || winona_flowers::dormant(map,pos,source) {
+        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed || winona_flowers::dormant(map,pos,source) || route19_bed.is_some() {
             planting::dormant_prairie(mesh, root, scale, angle);
         } else {
             planting::winterberry(mesh, root, scale, angle);
@@ -667,6 +669,22 @@ mod tests {
         assert!(!animated_flower(&mut SurfaceMeshData::default(),&view,&view.tiles[0],&GRID,0.));
     }
 
+    #[test]
+    fn route19_native_bed_keeps_source_species_and_rests_in_winter_even_on_johto_alias() {
+        for (map,bank,p) in [("MnR19C00R00","johto",[65,53]),("MnR19C00R00","mn_outdoor_johto_stairs",[65,53]),("MnR19C00R01","johto",[89,5])] {
+            let mut source=source_with_tile(4,1,1,3);source.tileset_id=bank.into();
+            let mut view=frame(1,1,vec![source]);view.map_id=map.into();view.grid_origin=IVec2::new(p[0],p[1]);
+            let build=|view:&VisualWorldFrame|{let mut mesh=SurfaceMeshData::default();assert!(animated_flower(&mut mesh,view,&view.tiles[0],&GRID,0.));mesh};
+            view.snow_ground=Some(false);let clear=build(&view);
+            view.snow_ground=Some(true);let winter=build(&view);
+            assert!(clear.positions.len()>winter.positions.len());
+            let peak=|m:&SurfaceMeshData|m.positions.iter().map(|p|p[1]).fold(0.,f32::max);
+            assert!(peak(&winter)<peak(&clear)*0.5);
+            assert!(winter.colors.iter().all(|c|c[0]<=0.71&&c[0]>=c[1]&&c[1]>=c[2]));
+            assert!(winter.positions.iter().zip(&winter.uvs).all(|(p,uv)|p[0]>0.&&p[0]<8.&&p[2]>0.&&p[2]<8.&&p[1]>=0.&&*uv==[86000.,p[1]]));
+            view.snow_ground=Some(false);assert_eq!(build(&view),clear);
+        }
+    }
     #[test]
     fn mankato_native_civic_plant_follows_snow_without_becoming_berries() {
         // Actual $04 bed at map blocks (14,12), four glyph03 roots.
