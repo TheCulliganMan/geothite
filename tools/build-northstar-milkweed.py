@@ -83,28 +83,54 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
   # leaf props. The high tapered tip follows the approved native front/back.
   def pod(t,a):
    u,f=math.cos(a),math.sin(a);r=wave(t)**(.56+.28*t)
-   tilt=8*t*t-3*(1-t);x=tilt+u*r*(27-5*t)
-   seam=math.exp(-((u-.18+.25*t)/.13)**2)*smoothstep((f+.4)*2)
-   vein=math.exp(-((u-.18+.25*t)/.13)**2)*smoothstep((f+.1)*3)
-   rear_rib=math.exp(-((u+.12-.18*t)/.19)**2)*smoothstep((-f-.08)*3)
+   # The actual Northstar pod bends into a swept leaf tip, not an upright
+   # seed-shaped balloon. Only upper course changes: the face, collar,
+   # lower width and all root/ground extents retain the original rig.
+   taper=smoothstep((t-.61)/.39)
+   tilt=8*t*t-3*(1-t)+9.0*taper*taper
+   x=tilt+u*r*(27-5*t)*(1-.17*taper)
+   slit=.18-.25*t+.12*taper
+   fold=smoothstep((t-.52)*5)*smoothstep((.99-t)*20)
+   seam=math.exp(-((u-slit)/(.13-.025*fold))**2)*smoothstep((f+.4)*2)
+   vein=math.exp(-((u-slit+.105)/.11)**2)*smoothstep((f+.1)*3)
+   rear_center=u+.12-.18*t
+   rear_rib=smoothstep((.18-abs(rear_center))*12)*smoothstep((-f-.08)*3)
+   rear_band=smoothstep((.54-abs(rear_center))*14)*smoothstep((-f-.08)*3)
+   # Sharpen the real front fold and back longitudinal rib above the
+   # seated face. The dark slit is actually recessed in the pod skin.
    z=f*r*(19-2*t)*(1-.15*seam)-2.5*seam
+   z-=3.2*seam*fold
+   z+=2.0*fold*vein
+   z-=1.1*fold*rear_rib
    y=8+68*t
-   green=max(smoothstep((f+.3)*2.5)*smoothstep((.9-t)*3),.89*rear_rib)
-   glint=vein*(.78+.13*math.sin(PI*t))+.28*rear_rib
-   dark=max(seam*.64,1-green)
-   return (x,y,z),pigment(.88*glint,.94*green*(1-seam)*(1-glint),.92*dark*(1-glint))
+   # Asymmetric pale convex half, ink-dark split, dark other half and
+   # longitudinal bright back vein follow the original two ink planes.
+   facing=smoothstep((f+.25)*2.5)
+   pale_side=smoothstep((slit+.48-u)*3.6)
+   light=max(facing*pale_side,.95*rear_band)
+   ink=seam*smoothstep((t-.36)*5)*.90
+   white=clamp((.88*vein+.91*rear_rib)*smoothstep((t-.18)*6)*(1-.50*ink))
+   dark=clamp(.94*(1-light)+.83*ink)
+   return (x,y,z),pigment(.93*white,.95*light*(1-ink)*(1-white),.96*dark*(1-white))
   mesh_part(species,'whole curved milkweed pod and split dorsal rib','head',44,42,pod,0)
-  # Two long native leaf valves follow the pod seams. Both remain inside
-  # the main teardrop contour, each flexes on its own original crest joint.
+  # Actual animated leaf valves follow the pod's outer face, edged with
+  # dark green and tucked at the original base hinges. Their blades sit
+  # above the skin instead of vanishing inside the smooth seed.
   for side in (-1,1):
    def valve(t,a):
     u,f=math.cos(a),math.sin(a);r=wave(t)**.67
-    xx=8*t*t+side*(7+10*wave(t)*(1-.4*t))*(1-t**4)+r*6*u
-    yy=16+58*t
-    zz=-2+3*math.sin(PI*t)+r*(5-2*t)*f
-    pale=smoothstep((f+.18)*3)
-    rim=smoothstep((.24-abs(u))*5)*pale
-    return (xx,yy,zz),pigment(.30*rim,.91*pale*(1-rim*.45),.94*(1-pale))
+    yy=16+58*t;tt=(yy-8)/68
+    q=side*(.82+.04*math.sin(PI*t))
+    angle=math.atan2(math.sqrt(1-q*q),q)
+    surface,_=pod(tt,angle)
+    attach=smoothstep(t*5)
+    xx=(side*7*(1-attach)+surface[0]*attach)+r*(2.6-.6*t)*u
+    # Upper blade remains a continuous tapered fold following the leaf
+    # edge; compressed tips and dark sidewalls prevent detached ribbons.
+    zz=(-2*(1-attach)+surface[2]*attach)+r*(1.8+1.2*f)
+    pale=smoothstep((f+.03)*3)
+    rim=smoothstep((.38-abs(u))*5)*pale
+    return (xx,yy,zz),pigment(.30*rim,.96*pale*(1-rim*.45),.98*(1-pale))
    mesh_part(species,'curved articulated pod valve','crest' if side<0 else 'crest_right',30,26,valve,0)
   # The seedling collar and two pointed leaf feet support the pod in the
   # original ground gait. Both feet keep their established moving owner.

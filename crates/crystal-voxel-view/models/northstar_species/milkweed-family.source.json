@@ -4,11 +4,11 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "milkweed-family.blend",
-    "sha256": "ff6d8b50446778b02b0065050b8be9f79e0af6f06e8ab42bcb650efa7ec77991"
+    "sha256": "663a020fb3edfeca8b3ba0b6e0fea1dc9758c79e4930663e3be3fbee281f0191"
   },
   "evaluated_native_mesh": {
     "filename": "milkweed-family.json",
-    "sha256": "ac7ef94335e70e5f8d3fa8dab49fd943287026330109d4cc252b8f221a51b1fe"
+    "sha256": "3896be60ac38282c91ec4a8ee7f19af374a409cfd4c45404b387efc32da5b4d3"
   },
   "builder": "tools/build-northstar-milkweed.py",
   "cpu_preview": "tools/render-northstar-milkweed.py",
@@ -107,5 +107,6 @@
       ]
     }
   ],
-  "adult_revision": "Parafloss: mature dark radial silk fan, raised continuous ribs, scalloped crown, curved cheek and pendant tips; dynamic native eyes shifted to fit. Other stages unchanged."
+  "adult_revision": "Parafloss: mature dark radial silk fan, raised continuous ribs, scalloped crown, curved cheek and pendant tips; dynamic native eyes shifted to fit. Other stages unchanged.",
+  "juvenile_revision": "Podlet: swept tapered tip, actual recessed asymmetric front split, paired exposed articulated valve folds with exact original root positions; pale back rib and dark rear ink planes. Other stages unchanged."
 }

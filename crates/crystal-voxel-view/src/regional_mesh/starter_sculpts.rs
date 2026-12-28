@@ -1422,6 +1422,29 @@ mod tests {
     }
 
     #[test]
+    fn podlet_has_a_swept_split_pod_and_real_crest_valves_on_the_surface() {
+        let parts = MILKWEED.parts.iter().filter(|p| p.species == "podlet").collect::<Vec<_>>();
+        assert_eq!(parts.len(), 8);
+        let pod = parts.iter().find(|p| p.name == "whole curved milkweed pod and split dorsal rib").unwrap();
+        let tip = pod.positions.iter().max_by(|a,b| a[1].total_cmp(&b[1])).unwrap();
+        assert_eq!(*tip, [17.,76.,0.], "asymmetric pointed milkweed tip");
+        let rear = pod.positions.iter().zip(&pod.pigments).filter(|(v,_)| v[2] < -4.);
+        assert!(rear.clone().filter(|(_,w)| w[0] > 0.65).count() > 50);
+        assert!(rear.filter(|(_,w)| w[2] > 0.8).count() > 350);
+        for (name, side) in [("crest",-1.),("crest_right",1.)] {
+            let valve = parts.iter().find(|p| p.joint == name).unwrap();
+            assert_eq!(valve.name, "curved articulated pod valve");
+            assert_eq!(valve.positions[0], [side*7.,16.,-2.], "exact original animated base hinge");
+            assert!(valve.positions.iter().filter(|p| p[2] > 8. && (25. ..65.).contains(&p[1])).count() > 450,
+                "the real split leaf blade must be on the visible surface, not embedded in the pod");
+        }
+        let (low, high) = crate::species_rig::point_bounds(parts.iter()
+            .flat_map(|p| p.positions.iter().copied()).map(Vec3::from_array));
+        assert!(low.abs_diff_eq(Vec3::new(-24.702,1.24,-17.96318),0.00001));
+        assert!(high.abs_diff_eq(Vec3::new(25.11291,76.,17.5173),0.00001));
+    }
+
+    #[test]
     fn parafloss_has_three_elevated_broad_inked_silk_lobes_not_a_propeller() {
         let parts:Vec<_>=MILKWEED.parts.iter().filter(|p|p.species=="parafloss").collect();
         let fans:Vec<_>=parts.iter().filter(|p|p.name=="rounded silk bloom side fan").collect();
