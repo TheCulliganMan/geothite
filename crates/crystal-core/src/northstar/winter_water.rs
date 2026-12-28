@@ -9,7 +9,7 @@ use super::weather::{Region, Sky};
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
-        | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
+        | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
         | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
@@ -57,6 +57,9 @@ pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
         // Exact closed ponds from native 3db3b059 geometry, WATER cells
         // of the early creek routes. Route 6 has an additional real lake,
         // Needle Lake, crossing the native seam north of its separate outlet.
+        // A single closed native 280-WATER mill basin; no edge or
+        // waterfall connection exists in the authored district map.
+        "MnGrandRapids" => (6..=41).contains(&tile.x) && (34..=43).contains(&tile.y),
         "MnR01C00R00" => (4..=7).contains(&tile.x) && (4..=7).contains(&tile.y),
         "MnR05C00R00" => (6..=13).contains(&tile.x) && (6..=11).contains(&tile.y),
         "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
@@ -101,7 +104,7 @@ pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
 /// into the shelves so walking is a short-step maze, not another flat lake.
 /// Adjacent source chunks use the same chart coordinates.
 pub fn river_ice_map(map: &str) -> bool {
-    matches!(map, "MnR16C00R00" | "MnR16C01R00" | "MnGrandRapids"
+    matches!(map, "MnR16C00R00" | "MnR16C01R00"
         | "MnMoorhead" | "MnStCloud" | "MnWinona" | "MnStPaul"
         | "MnR01C00R00"
         | "MnR06C00R01" | "MnR09C00R00" | "MnR09C00R01"
@@ -130,8 +133,6 @@ pub fn river_ice_at(map: &str, tile: TilePosition) -> bool {
         "MnR16C00R00" if x < 40 => shelf(y,x, if y < 18 {18} else {19},1),
         "MnR16C00R00" => x <= 61 && shelf(y,x,63,1),
         "MnR16C01R00" => x >= 2 && shelf(y,x+64,63,1),
-        // Rapids' contained riverfront, a horizontal backwater under a pier.
-        "MnGrandRapids" => shelf(x,y,39,1),
         // The Red River through Moorhead, and Winona's narrow river edge.
         "MnMoorhead" => shelf(y,x,5,1),
         "MnWinona" => shelf(y,x,28,1),
@@ -182,6 +183,7 @@ pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
         "MnBoundarySafariC01R02" => &[(25,6),(14,5),(50,4)],
         "MnBoundaryWaters" => &[(8,12),(12,8)],
         "MnBrainerd" => &[(52,10),(55,14)],
+        "MnGrandRapids" => &[(14,39),(36,39)],
         "MnDetroitLakes" => &[(4,31)],
         "MnEly" => &[(7,12)],
         "MnLakeItasca" => &[(37,14),(26,40)],
@@ -238,6 +240,7 @@ pub fn ice_shack_origins(map:&str)->&'static [(i16,i16)] {
         "MnBoundarySafariC01R02" => &[(24,8)],
         "MnBoundaryWaters" => &[(10,12)],
         "MnBrainerd" => &[(54,10)],
+        "MnGrandRapids" => &[(16,40)],
         "MnDetroitLakes" => &[(4,28)],
         "MnLakeItasca" => &[(38,10)],
         "MnLeechLake" => &[(46,18)],
@@ -286,6 +289,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         // Each mouth has verified raw WATER, a dry FLOOR neighbour and no
         // event/actor/warp overlap in the current installed map.
         "MnBrainerd" => &[(40,15),(56,21)],
+        "MnGrandRapids" => &[(19,36),(28,36)], // dry bank (19,35), dock (27,36)
         "MnBemidji" => &[(32,28),(30,42)],
         "MnMankato" => &[(36,8),(39,29)],
         "MnRochester" => &[(32,24)],
