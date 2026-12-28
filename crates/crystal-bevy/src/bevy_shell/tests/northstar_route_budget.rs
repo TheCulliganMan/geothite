@@ -868,3 +868,44 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
     }
     Ok(())
 }
+
+
+#[test]
+fn mille_lacs_frozen_shore_night_habitat_preserves_green_leeches_and_native_odds() -> Result<()> {
+    use crystal_core::{systems::time::GameDate, world::encounters::{EncounterSurface, TimeOfDay}};
+    let (_,runtime)=winona::load();
+    let data=runtime.data();
+    for (map,index,level,before,after,exact,levels) in [
+        ("MnMilleLacs",5,34,"LEECHURGE","SKATUFF",
+         ["SKIMNYMPH","OWLETCH","HISSIP","SQUALLFIN","RIMEFOIL","SKATUFF","DRIFTPEG"],
+         [25,30,31,32,33,34,35]),
+        ("MnR18C00R00",2,31,"LEECHIMP","PUCKLET",
+         ["SNOWPIP","CROOKIT","PUCKLET","THAWBONNET","HOLLOWL","SQUALLFIN","FENCICLE"],
+         [29,30,31,32,33,34,35]),
+    ] {
+        ensure!(crystal_core::northstar::winter_water::seasonal_water_map(map), "only real winter lake habitat");
+        let source=data.wild_encounters.get(map).context("local native lake grass")?;
+        let raw=source.grass.as_ref().context("lake native grass")?.slots(TimeOfDay::Night);
+        ensure!(raw[index].species==before&&raw[index].level==level,"authenticated green source slot");
+        for (date,winter) in [(GameDate::new(2026,1,3),true),(GameDate::new(2026,7,1),false)] {
+            let mut state=GameState::reset_wram_for_new_game();
+            state.time.update_server_datetime(date,22,0,0);
+            ensure!(crystal_core::northstar::winter_water::snow_cover(&state.time)==winter, "native season");
+            let projected=data.guide_encounter_snapshot(&state,source,EncounterSurface::Grass,true)
+                .context("real local native/Guide habitat")?;
+            ensure!(projected.grass_rates==source.grass_rates && projected.water==source.water && projected.water_rate==source.water_rate,
+                "native rates and water unchanged");
+            let entries=projected.grass.as_ref().context("local projected grass")?.slots(TimeOfDay::Night);
+            if winter {
+                ensure!(entries.iter().map(|e|e.level).eq(levels)&&entries.iter().map(|e|e.species.as_str()).eq(exact),
+                    "exact seven winter slot identities/levels including all untouched residents");
+                ensure!(entries[index].species==after&&entries[index].level==level,"local ice specialist at original probability");
+            } else {
+                ensure!(entries.iter().any(|e|e.species==before&&e.level==level),"green leech catch remains at original level");
+                ensure!(!entries.iter().any(|e|e.species==after),"winter specialist does not leak into green grass");
+            }
+            ensure!(!entries.iter().any(|e|e.species=="TESSLARV"),"do not reintroduce ubiquitous larvae");
+        }
+    }
+    Ok(())
+}
