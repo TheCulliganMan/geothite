@@ -2854,7 +2854,7 @@ fn build_terrain_mesh_internal_with_background(
         mine_fixtures::append(&mut mesh, frame, &original_cells, &geometry);
     }
     if authored_enabled && northstar_cave {
-        cave_landmarks::finish(&mut mesh, frame, &geometry);
+        cave_landmarks::finish(&mut mesh, frame, &original_cells, &geometry);
         glacier::finish(&mut mesh, frame, &original_cells, &geometry);
         basin_fixtures::append(&mut mesh, frame, &original_cells, &geometry);
         cave_relics::append(&mut mesh, frame, &original_cells, &geometry);

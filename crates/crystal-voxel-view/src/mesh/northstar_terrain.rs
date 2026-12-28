@@ -43,6 +43,13 @@ pub(super) fn ceiling(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
     if !crate::minnesota::cave(map) {
         return None;
     }
+    // Raw R10 inlays retain the exact same enclosed bedrock footprint as
+    // their previous cave $50 donor; do not turn them into floor or props.
+    if map == crystal_core::northstar::ore_cave_source::ROOM && s.tileset_id.as_ref()=="cave" {
+        if let Some(signature)=crystal_core::northstar::ore_cave_source::signature(s.metatile_id) {
+            return Some(signature);
+        }
+    }
     let ice = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
     let (base, inset) = match (s.tileset_id.as_ref(), s.metatile_id) {
         ("cave", 0x50) => return Some([0x16; 16]),

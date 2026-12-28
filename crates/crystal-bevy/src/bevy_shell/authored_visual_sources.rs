@@ -187,6 +187,9 @@ impl<'a> Projection<'a> {
     /// identical forest elsewhere must continue to project as trees.
     pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
         block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        if crystal_core::northstar::ore_cave_source::matches(map,tileset,x,y,block,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winter_scenery::metro_roof_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }

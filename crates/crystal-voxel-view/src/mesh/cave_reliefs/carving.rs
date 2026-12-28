@@ -22,7 +22,7 @@ impl Carving<'_> {
             Relief::Shell => self.ammonite(),
             Relief::Organ => self.flowstone(),
             Relief::Seep | Relief::Cedar => self.roots(matches!(relief, Relief::Seep)),
-            Relief::Flint | Relief::Granite | Relief::Fault | Relief::Copper => {
+            Relief::Flint | Relief::Granite | Relief::Fault => {
                 self.columns(relief)
             }
             Relief::Geode => self.geode(),
@@ -101,7 +101,7 @@ impl Carving<'_> {
 
     fn columns(&mut self, relief: Relief) {
         let cool = matches!(relief, Relief::Flint);
-        let iron = matches!(relief, Relief::Copper | Relief::Fault);
+        let iron = matches!(relief, Relief::Fault);
         let pitch: f32 = if iron {
             0.66
         } else if cool {
@@ -124,7 +124,6 @@ impl Carving<'_> {
             let radius = width * 0.566;
             let line = a.lerp(b, 0.50 + x * 0.11 + 0.035 * phase.cos());
             let band = match relief {
-                Relief::Copper => Vec3::new(0.18, 0.65, 0.52),
                 Relief::Fault => Vec3::new(0.87, 0.32, 0.12),
                 Relief::Flint => Vec3::new(0.28, 0.69, 0.94),
                 _ => self.dust * 0.58,
