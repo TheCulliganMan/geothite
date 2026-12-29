@@ -127,6 +127,16 @@ for stage,s in enumerate(specs):
    rim=clamp((.125-abs(t-.50))*25)
    seam=clamp((.21-abs(t-.50))*18)*(1-rim)
    return P,pigment(.012+.13*seam,.97*(1-rim),.98*rim)
+  if stage==2:
+   # Original final aurora has a broad luminous compass face framed
+   # by violet rays and real rear prism spokes. Keep all four cardinal
+   # maxima distinct, sharpen the actual native bands on both faces.
+   front=clamp((t-.50)*3.1)
+   inner=clamp(1-abs(x)*1.05)*clamp((R-.13)*2.5)
+   spoke=clamp((.40-abs(math.sin(2*a)))*5)*R
+   violet=max(violet,.88*clamp((R-.60)*3.3)*(1-spoke))
+   white=max(.96*front*inner,.80*spoke*front,.68*spoke*rear)*(1-violet)
+   return P,pigment(white,.97*(1-violet)*(1-white),.96*violet*(1-white))
   return P,pigment(.035+.84*pale,.92-.79*pale-.85*violet,.015+.92*violet)
  part(s,'continuous four-point north-star living lens','head',36,100,star)
  # Sharply pointed crest spark on native CREST. Juvenile shorter and
@@ -168,6 +178,10 @@ for stage,s in enumerate(specs):
    u,v=u*math.cos(theta)+v*math.sin(theta),v*math.cos(theta)-u*math.sin(theta)
    p=math.cos(a);q=math.sin(a)
    R=math.sin(PI*t)**(.37 if curtain else .55)*(1-.17*clamp((t-.72)*4))
+   if curtain and name=='layered magnetic aurora curtain':
+    # A mature aurora ends in sharp trailing streamers rather than
+    # round hanging bean shapes; protect width maxima above t=.70.
+    R*=1-.56*clamp((t-.70)/.30)**1.4
    wav=.80+.20*math.sin(PI*t)
    r1=R*width*wav
    ripple=math.sin((5.3 if curtain else 8)*p+6*t+phase)
@@ -177,9 +191,22 @@ for stage,s in enumerate(specs):
     # lip makes the attached panels read as one moving curtain in oblique
     # views without turning them into heavy opaque blocks.
     r1*=1+.08*math.sin(8*t+phase)*abs(p)
+    if name=='layered magnetic aurora curtain' and width>=14:
+     # Jagged transverse pleats, restrained in the upper arch.
+     # Three lateral drapes form angular descending folds, not tubes.
+     flank=clamp((t-.25)*2.0)*clamp((.93-t)*5)
+     ripple+=.38*flank*math.sin(9*p+3*t+phase)
+     r1*=1-.13*flank*(.5+.5*math.sin(7*t+phase))
+     r1*=1+.16*flank*(max(0,math.sin(13*t+phase))-.35)*abs(p)**2
     P=center+r1*p*u+R*(depth*q+2.65*ripple)*v+tangent*(2.25*R*math.sin(4*p+7*t+phase))
    else:
     P=center+r1*p*u+R*(depth*q+.55*ripple)*v
+   if stage==2 and name in ('layered magnetic aurora curtain','folded inner pale current hem') and abs(pts[0].x)>40:
+    # Outer mature curtain formerly touched only 3/5 shoulder
+    # vertices. Seat its first curved rings into the articulated
+    # shoulder at the actual junction, leaving all outer tip extrema.
+    root=clamp((.29-t)/.29)**2
+    P+=Vector((-math.copysign(5.8,pts[0].x)*root,-3.6*root,1.7*root))
    # Dark curtain outside; saturated cyan/blue-green vertical light
    # channel with white reflected streaks within. Native palette only.
    stripe=clamp((.38-abs(p-.08*math.sin(6*t+phase)))*3.3)
@@ -201,10 +228,10 @@ for stage,s in enumerate(specs):
    if curtain:
     # Strong broad pale blue channels with violet folded troughs, matching
     # both F013 frontal and rear illustration. Do not paint hard ice slabs.
-    broad=clamp((.54-abs(p-.13*math.sin(5*t+phase)))*2.9)
+    broad=clamp((.54-abs(p-.13*math.sin(5*t+phase)))*3.5)
     rim=clamp((abs(p)-.77)*5)
     flared=.24*clamp((t-.47)*2.7)*(.5+.5*math.sin(8*p+phase))
-    pale=clamp(.12*broad+.08*rim)
+    pale=clamp(.47*broad+.24*rim)
     blue=clamp(.11+.78*broad+.10*rim+flared)
     return P,pigment(pale,.94*blue*(1-pale),.97*(1-blue)*(1-pale))
    return P,pigment(.75*white,.93*green-.66*white,.92-.90*green)
@@ -225,10 +252,10 @@ for stage,s in enumerate(specs):
     w=10
    else:
     if i==0:
-     ctrl=[(sign*30,60,-9),(sign*45,51,-8 if stage==1 else -10),(sign*33,34,0 if stage==1 else -8),(sign*(33 if stage==1 else 29),21 if stage==1 else 10,1 if stage==1 else -7)]
+     ctrl=[(sign*30,60,-9),(sign*45,51,-8),(sign*33,34,0),(sign*33,21,1)] if stage==1 else [(sign*30,60,-9),(sign*39,50,-8),(sign*38,28,0),(sign*41,10,6)]
      w=15.1 if stage==2 else 10.3
     elif i==1:
-     ctrl=[(sign*37,62,-12),(sign*55,52 if stage==1 else 48,-12),(sign*59,32 if stage==1 else 37,-6 if stage==1 else -10),(sign*47,16 if stage==1 else 6,-3 if stage==1 else -8)]
+     ctrl=[(sign*37,62,-12),(sign*55,52,-12),(sign*59,32,-6),(sign*47,16,-3)] if stage==1 else [(sign*37,62,-12),(sign*52,48,-12),(sign*54,28,-9),(sign*58,6,-7)]
      w=14.3 if stage==2 else 11
     else:
      ctrl=[(sign*43,65,-13),(sign*57,72,-12),(sign*68,37,-12),(sign*63,9,-10)]

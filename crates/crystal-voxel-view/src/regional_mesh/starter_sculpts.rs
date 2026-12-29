@@ -1405,6 +1405,44 @@ mod tests {
     }
 
     #[test]
+    fn polarisma_mature_tapered_streamers_have_seated_roots_and_own_light_hem() {
+        let p:Vec<_>=AURORAS.parts.iter().filter(|p|p.species=="polarisma").collect();
+        let lens=p.iter().find(|p|p.name=="continuous four-point north-star living lens").unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        for (side,tip) in [("left","tip_left"),("right","tip_right")] {
+            let shoulder=p.iter().find(|p|p.name=="arched upper aurora shoulder sweep"&&p.joint==side).unwrap();
+            let panels:Vec<_>=p.iter().filter(|p|p.name=="layered magnetic aurora curtain"&&p.joint==tip).collect();
+            let hems:Vec<_>=p.iter().filter(|p|p.name=="folded inner pale current hem"&&p.joint==tip).collect();
+            assert_eq!(panels.len(),3);assert_eq!(hems.len(),3);
+            let width=|part:&Part,ring:usize|(0..13).map(|i|{
+                let n=1+26*ring+i;
+                Vec3::from_array(part.positions[n]).distance(Vec3::from_array(part.positions[n+13]))
+            }).fold(0.,f32::max);
+            for (panel,hem) in panels.iter().zip(hems) {
+                assert!(width(panel,27)<0.58*width(panel,17));
+                assert!(panel.positions.iter().filter(|&&v|inside(shoulder,v)||inside(lens,v)).count()>30);
+                assert!(hem.positions.iter().filter(|&&v|inside(panel,v)).count()>300);
+            }
+            assert!((panels[0].positions.last().unwrap()[0].abs()-41.).abs()<0.01);
+            assert!((panels[1].positions.last().unwrap()[0].abs()-58.).abs()<0.01);
+        }
+        let points=p.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-78.55556,0.,-21.29702),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(79.79437,117.99999,22.),0.0001));
+    }
+
+    #[test]
     fn north_star_aurora_family_keeps_four_cardinal_rays_and_real_adult_curtains() {
         for (species, expected) in [("sparkveil", 7), ("aurorill", 13), ("polarisma", 17)] {
             let parts = AURORAS.parts.iter().filter(|p| p.species == species).collect::<Vec<_>>();
