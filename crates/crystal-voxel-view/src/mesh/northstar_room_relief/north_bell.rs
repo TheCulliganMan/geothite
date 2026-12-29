@@ -595,6 +595,59 @@ fn wheelhouse_glass(k: &mut Kit<'_>, portholes: bool) {
     }
     k.block([0., 16., lo - 0.4, lo + 0.35, 0.3, 3.5], BRASS);
 }
+// Native chart: blue Superior shoreline, dark dotted northeast bearing,
+// small cross bearings and ruled legend. Model only this paper face within
+// the exact chart-table rectangle; no invented signage or raised floor.
+fn bridge_chart(k:&mut Kit<'_>, h:f32) {
+    let y=h+0.79;
+    let deep=[0.095,0.28,0.49];
+    let shoal=[0.24,0.54,0.65];
+    let ink=[0.105,0.115,0.105];
+    let marks=[(2.6,8.5),(3.8,6.3),(4.6,7.1),(5.25,5.6),
+        (6.6,7.7),(7.1,5.0),(8.5,4.3),(8.9,2.1)];
+    // Connected, nonoverlapping quads avoid a concave fan and retain the
+    // same recognizable jagged original coastline at camera distance.
+    for pair in marks.windows(2) {
+        let [(z0,x0),(z1,x1)]=[pair[0],pair[1]];
+        let corner=if x1<=2.1 {[x0,y,z0]}else{[x1,y,z1]};
+        k.face([[2.1,y,z0],[2.1,y,z1],corner,[x0,y,z0]],deep);
+        let p0=x0+0.20;let p1=x1+0.20;
+        k.face([[x0,y,z0],[x1,y,z1],[p1,y,z1],[p0,y,z0]],shoal);
+    }
+    // Sounding stripes across the water and the source paper frame.
+    for i in 0..4 {
+        let z=3.25+i as f32*1.12;
+        k.block([2.35,3.75,y,y+0.025,z,z+0.12],[0.51,0.76,0.80]);
+    }
+    let line_y=y+0.018;
+    for (a,b,z) in [(1.55,14.45,2.24),(1.55,14.45,12.24)] {
+        k.block([a,b,line_y,line_y+0.018,z,z+0.09],BRASS);
+    }
+    for x in [1.55,14.36] {
+        k.block([x,x+0.09,line_y,line_y+0.018,2.24,12.33],BRASS);
+    }
+    // Eight separate dark charted bearing dots. Their diagonal path and
+    // terminal arrow remain readable, rather than a single pale scratch.
+    for i in 0..8 {
+        let x=5.9+i as f32*0.74;
+        let z=9.6-i as f32*0.66;
+        k.block([x-0.19,x+0.19,y,y+0.05,z-0.19,z+0.19],ink);
+    }
+    let tip=[11.95,y+0.035,4.12];
+    let left=[10.84,y+0.035,4.43];
+    let heel=[11.30,y+0.035,4.76];
+    let right=[11.64,y+0.035,5.17];
+    k.face([tip,left,heel,tip],ink);
+    k.face([tip,heel,right,tip],ink);
+    for (x,z) in [(11.6,3.40),(12.80,3.40)] {
+        k.block([x-0.48,x+0.48,y,y+0.035,z-0.10,z+0.10],ink);
+        k.block([x-0.10,x+0.10,y,y+0.035,z-0.48,z+0.48],ink);
+    }
+    for i in 0..3 {
+        let z=10.25+i as f32*0.36;
+        k.block([5.8,12.8-i as f32*0.75,y,y+0.035,z,z+0.14],BRASS);
+    }
+}
 fn desk(k: &mut Kit<'_>, kind: u8) {
     let h = if kind == 8 { 11.5 } else { 9. };
     k.block([0.5, 15.5, 0., 1.0, 0.6, 15.4], DARK);
@@ -721,29 +774,7 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
         k.block([1.2, 14.8, h + 0.55, h + 0.75, 2., 12.5], CREAM);
         // An original, fine physical chart preserves the native blue
         // coastline and dotted navigation route without magnifying pixels.
-        let y=h+0.79;
-        let lake=[[2.1,2.6],[8.5,2.6],[6.3,3.8],[7.1,4.6],[5.6,5.25],
-            [7.7,6.6],[5.0,7.1],[4.3,8.5],[2.1,8.9]];
-        for i in 1..lake.len()-1 {
-            let p=|v:[f32;2]|[v[0],y,v[1]];
-            k.face([p(lake[0]),p(lake[i+1]),p(lake[i]),p(lake[0])],GLASS);
-        }
-        for i in 0..4{
-            let z=3.2+i as f32*1.6;
-            k.block([2.35,3.9,y,y+0.035,z,z+0.12],[0.55,0.76,0.78]);
-        }
-        for i in 0..8{
-            let x=5.9+i as f32*0.74;
-            let z=9.6-i as f32*0.66;
-            k.block([x,x+0.21,y,y+0.035,z,z+0.24],DARK);
-        }
-        for (x,z) in [(11.6,3.75),(12.8,3.75)]{
-            k.block([x-0.43,x+0.43,y,y+0.04,z-0.09,z+0.09],DARK);
-            k.block([x-0.09,x+0.09,y,y+0.04,z-0.44,z+0.44],DARK);
-        }
-        for i in 0..3 {let z=10.25+i as f32*0.36;
-            k.block([5.8,12.8,y,y+0.035,z,z+0.10],BRASS);
-        }
+        bridge_chart(k,h);
         k.ring(
             [13., 13.7],
             &[
@@ -1526,6 +1557,13 @@ fn native_north_bell_bridge_wheel_and_chart_have_physical_depth(){
     desk(&mut kit(&mut chart,&g,&chart_refs),9);
     assert!(chart.textured.positions.is_empty(),"physical fine chart rather than enlarged atlas pixels");
     assert!(chart.solid.positions.iter().any(|p|p[1]>9.5));
+    for color in [[0.095,0.28,0.49,1.],[0.24,0.54,0.65,1.],[0.105,0.115,0.105,1.]] {
+        let points=chart.solid.positions.iter().zip(&chart.solid.colors)
+            .filter(|(_,c)| **c==color).map(|(p,_)|p).collect::<Vec<_>>();
+        assert!(points.len()>=24,"native blue shore/detail and chart bearings");
+        assert!(points.iter().all(|p|p[0]>=2.4 && p[0]<=29.8 && p[1]>=9.76 && p[1]<=9.90
+            && p[2]>=4. && p[2]<=25.));
+    }
 }
 #[cfg(test)]
 #[test]

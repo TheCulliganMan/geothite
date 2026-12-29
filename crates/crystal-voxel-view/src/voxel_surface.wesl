@@ -1161,16 +1161,44 @@ fn ns_north_bell_bridge(p:vec2<f32>,aa:f32)->vec3<f32> {
     let q=p-vec2<f32>(144.,120.);
     let compass=ns_ellipse(q,vec2<f32>(27.,20.5));
     let a=max(0.008,aa/20.5);
+    // The original native medallion is a sharp eight-point navigation
+    // rose, with longer cardinal needles and distinct shaded facets.
+    // Its radius/center and flat floor ownership remain unchanged.
     var disk=teak;
-    disk=mix(disk,navy,ns_mask(compass,1.0,a));
-    disk=mix(disk,brass,ns_mask(compass,0.97,a));
-    disk=mix(disk,vec3<f32>(0.42,0.30,0.14),ns_mask(compass,0.91,a));
-    disk=mix(disk,bone,ns_band(compass,0.82,0.018,a));
-    let scaled=abs(q)/vec2<f32>(19.,14.);
-    let star=ns_mask(scaled.x+scaled.y,1.,a)*ns_mask(min(scaled.x,scaled.y),0.12,a);
-    let diagonal=ns_mask(abs(scaled.x-scaled.y),0.045,a)*ns_mask(scaled.x+scaled.y,0.85,a);
-    disk=mix(disk,vec3<f32>(0.26,0.12,0.045),max(star,diagonal));
-    disk=mix(disk,brass,ns_mask(length(q),2.5,aa));
+    let walnut=vec3<f32>(0.16,0.085,0.043);
+    let gold=vec3<f32>(0.67,0.48,0.22);
+    let parchment=vec3<f32>(0.77,0.61,0.38);
+    disk=mix(disk,walnut,ns_mask(compass,1.0,a));
+    disk=mix(disk,gold,ns_mask(compass,0.965,a));
+    disk=mix(disk,walnut,ns_mask(compass,0.918,a));
+    disk=mix(disk,bone,ns_band(compass,0.892,0.014,a));
+    disk=mix(disk,parchment,ns_mask(compass,0.866,a));
+    disk=mix(disk,walnut,ns_band(compass,0.79,0.012,a)*0.72);
+    let unit=q/vec2<f32>(27.,20.5);
+    let pi=3.14159265;
+    let angle=atan2(unit.y,select(unit.x,1.0,length(unit)<0.00001));
+    let sector=floor(angle/(pi/4.0)+0.5);
+    let heading=sector*pi/4.0;
+    let axis=vec2<f32>(cos(heading),sin(heading));
+    let along=dot(unit,axis);
+    let across=dot(unit,vec2<f32>(-axis.y,axis.x));
+    let cardinal=abs(sector-2.0*round(sector/2.0))<0.1;
+    let length_tip=select(0.61,0.74,cardinal);
+    let width=select(0.115,0.185,cardinal);
+    // Each faceted triangular needle converges to a true sharp point.
+    let taper=abs(across)-width*(1.0-along/length_tip);
+    let star=ns_mask(taper,0.0,a)*ns_mask(-along,0.0,a)
+        *ns_mask(along,length_tip,a);
+    let facet=mix(vec3<f32>(0.29,0.125,0.045),vec3<f32>(0.69,0.39,0.105),
+        smoothstep(-a,a,across));
+    disk=mix(disk,facet,star);
+    let tick_phase=abs(sin(angle*8.0));
+    let ticks=ns_mask(tick_phase,0.115,a*6.0)*ns_band(compass,0.822,0.019,a);
+    disk=mix(disk,walnut,ticks);
+    let hub=abs(unit.x)+abs(unit.y);
+    disk=mix(disk,walnut,ns_mask(hub,0.13,a));
+    disk=mix(disk,gold,ns_mask(hub,0.092,a));
+    disk=mix(disk,walnut,ns_mask(length(unit),0.031,a));
     var rug=mix(vec3<f32>(0.055,0.28,0.37),navy,ns_mask(edge,1.0,aa));
     rug=mix(rug,bone,ns_band(edge,2.15,0.32,aa)*0.92);
     let repeat=abs(fract(local/8.+vec2<f32>(0.5))-vec2<f32>(0.5))*8.;
