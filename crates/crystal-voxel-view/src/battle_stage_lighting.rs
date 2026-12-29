@@ -1,7 +1,8 @@
-//! Isolated physically coherent stage lighting for native freestanding
-//! Northstar combat. The shared source-row key and retained map lighting
-//! are deliberately unchanged. No effects, animation, combat or HUD data.
+//! Native Northstar lighting for both retained locations and standalone
+//! arenas. Keep the separate light used for source-row capture intact.
 use super::*;
+use crate::day_cycle::DayCycle;
+use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock};
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Component)]
 pub(super) enum StageLight { Key, Fill, Rim }
@@ -69,19 +70,105 @@ fn profile(environment:VisualBattleEnvironment)->Rig {
         },
     }
 }
+/// One field sample for both the lamps and the atmosphere. Enclosed and
+/// fixed-palette locations keep their environment-specific light.
+#[derive(Clone, Copy)]
+pub(super) struct Outdoor {
+    cycle: DayCycle,
+    pub(super) second: u32,
+    cover: f32,
+}
+
+impl Outdoor {
+    pub(super) fn sample(
+        frame: &VisualBattleFrame,
+        clock: Option<&VisualWorldClock>,
+        weather: Option<&VisualOutdoorWeather>,
+    ) -> Option<Self> {
+        if !crate::minnesota::outdoors(&frame.map_id) || matches!(
+            frame.environment, VisualBattleEnvironment::Interior | VisualBattleEnvironment::Cave
+        ) {
+            return None;
+        }
+        let seconds = clock?.seconds_of_day()?;
+        let mut cycle = DayCycle::northstar_at_seconds(seconds);
+        cycle.direction = crate::north_light::direction(seconds);
+        // The host already resolves weather-changing moves against the
+        // regional precipitation. Do not infer rain from a snowy arena.
+        let cover = crate::sky::forecast_cover(weather);
+        Some(Self {
+            cycle,
+            second: seconds,
+            cover,
+        })
+    }
+
+    pub(super) fn horizon(self, base: Color) -> Color {
+        let horizon = self.cycle.horizon;
+        // Preserve local lake and canopy hues at noon. At night their bright
+        // daytime clear color would leave a line behind the dark ridges.
+        let daylight = ((self.cycle.direct_gain - 0.45) / 0.55).clamp(0., 1.);
+        let sky = horizon.mix(&base, daylight * daylight);
+        crate::sky::storm_color(sky, self.cover)
+    }
+
+    fn illuminate(self, mut rig: Rig) -> Rig {
+        let tint = |base: [f32; 3], light: Color, fraction: f32| {
+            let base = color(base).to_linear();
+            let light = light.to_linear();
+            let channel = |value: f32, gain: f32| value * (1. + (gain - 1.) * fraction);
+            let paint = Color::linear_rgb(
+                channel(base.red, light.red),
+                channel(base.green, light.green),
+                channel(base.blue, light.blue),
+            ).to_srgba();
+            [paint.red, paint.green, paint.blue]
+        };
+        let cycle = self.cycle;
+        let cloud = self.cover;
+        rig.ambient = tint(rig.ambient, cycle.ambient, 0.68);
+        rig.cd_m2 *= (0.25 + 0.75 * cycle.ambient_gain) * (1. + 0.14 * cloud);
+        rig.key.color = tint(rig.key.color, cycle.direct, 0.78 - 0.34 * cloud);
+        rig.key.lux *= cycle.direct_gain * (1. - 0.46 * cloud);
+        // Keep the sun on the field's arc with enough elevation to clear
+        // the surrounding trees even in the low morning and evening light.
+        rig.key.from = cycle.direction.normalize().lerp(rig.key.from.normalize(), 0.26);
+        rig.fill.color = tint(rig.fill.color, cycle.ambient, 0.49);
+        rig.fill.lux *= 0.48 + 0.52 * cycle.ambient_gain + 0.12 * cloud;
+        rig.rim.color = tint(rig.rim.color, cycle.direct, 0.58);
+        rig.rim.lux *= (0.4 + 0.6 * cycle.direct_gain) * (1. - 0.24 * cloud);
+        rig
+    }
+}
+
 fn color(c:[f32;3])->Color {Color::srgb(c[0],c[1],c[2])}
+
+fn venue_profile(frame: &VisualBattleFrame) -> Rig {
+    if frame.environment == VisualBattleEnvironment::Ice
+        && let Some(ice) = crate::mesh::glacier::chamber(&frame.map_id)
+    {
+        // Keep the same underground exposure as the neighboring gallery.
+        // Only the reflected rim takes on the color of this chamber's ice.
+        let mut rig = profile(VisualBattleEnvironment::Cave);
+        let hue = ice.vein / ice.vein.max_element().max(0.01);
+        rig.key.color = [0.97, 0.97, 1.0];
+        rig.rim.color = Vec3::ONE.lerp(hue, 0.48).to_array();
+        return rig;
+    }
+    profile(frame.environment)
+}
+
 fn legacy_layers()->RenderLayers {
     RenderLayers::from_layers(&[BATTLE_LAYER,BATTLE_ROW_LAYERS[0],BATTLE_ROW_LAYERS[1]])
 }
 fn row_layers()->RenderLayers {
     RenderLayers::from_layers(&BATTLE_ROW_LAYERS)
 }
-fn native_free_stage(frame:&VisualBattleFrame,status:&BattleViewStatus,
-    scene:&BattleScene,terrain:&EncounterTerrain)->bool {
+pub(super) fn native_scene(frame: &VisualBattleFrame, status: &BattleViewStatus,
+    scene: &BattleScene) -> bool {
     !cfg!(target_arch="wasm32")
         && status.prepared && frame.active && !frame.use_source_scene
         && frame.map_id.starts_with("Mn")
-        && (frame.doubles.is_some() || !terrain.accepted())
         && scene.quality == BattleRenderQuality::Native
         && !scene.vertex_lighting && !scene.software_renderer
 }
@@ -122,17 +209,17 @@ pub(super) fn sync(
     frame:Res<VisualBattleFrame>,
     status:Res<BattleViewStatus>,
     scene:Res<BattleScene>,
-    terrain:Res<EncounterTerrain>,
     layout:Res<BattleSceneLayout>,
     mut key_layers:Query<&mut RenderLayers,(With<BattleLight>,Without<StageLight>)>,
     mut camera:Query<&mut AmbientLight,With<BattleCamera>>,
     mut lights:Query<(&StageLight,&mut DirectionalLight,&mut Transform,&mut Visibility,
         &mut bevy::light::CascadeShadowConfig),Without<BattleLight>>,
 ) {
-    let active=native_free_stage(&frame,&status,&scene,&terrain);
-    let profile=profile(frame.environment);
+    let active = native_scene(&frame, &status, &scene);
+    let base = venue_profile(&frame);
+    let profile = scene.outdoor.map_or(base, |outdoor| outdoor.illuminate(base));
     // Keep the shared, unmodified legacy key visible to actor-row capture.
-    // It lights the main camera again immediately on a retained-map battle.
+    // It lights the main camera again immediately on the legacy render path.
     let layers=if active {row_layers()}else{legacy_layers()};
     for mut key in &mut key_layers {
         key.set_if_neq(layers.clone());

@@ -9,15 +9,19 @@ use bevy::{
 use crystal_render_api::VisualBattleEnvironment as Env;
 
 pub(super) const COUNT: usize = 7;
+const WOODLAND: usize = 0;
+const BEACH: usize = 1;
+const ICE: usize = 2;
+const SLATE: usize = 3;
 pub(super) const BRULE_BASALT: usize = 4;
 pub(super) const BRULE_SHELF: usize = 5;
 pub(super) const BRULE_FALLS: usize = 6;
 pub(super) fn slot(env: Env) -> Option<usize> {
     Some(match env {
-        Env::Meadow | Env::Forest => 0,
-        Env::Water => 1,
-        Env::Ice => 2,
-        Env::Cave => 3,
+        Env::Meadow | Env::Forest => WOODLAND,
+        Env::Water => BEACH,
+        Env::Ice => ICE,
+        Env::Cave => SLATE,
         Env::Interior => return None,
     })
 }
@@ -47,10 +51,10 @@ macro_rules! maps {
 }
 fn encoded(slot: usize) -> [&'static [u8]; 3] {
     match slot {
-        0 => maps!("woodland"),
-        1 => maps!("shore"),
-        2 => maps!("ice"),
-        3 => maps!("slate"),
+        WOODLAND => maps!("woodland"),
+        BEACH => maps!("shore"),
+        ICE => maps!("ice"),
+        SLATE => maps!("slate"),
         BRULE_BASALT => maps!("brule-basalt"),
         BRULE_SHELF => maps!("brule-shelf"),
         BRULE_FALLS => maps!("brule-falls"),
@@ -131,6 +135,49 @@ fn linear_mipmap(image: &mut Image, normal_map: bool) {
         image.texture_descriptor.mip_level_count += 1;
     }
 }
+/// Porous ground darkens first. A thin reflective film appears only as
+/// rainfall builds. Keep the authored variation in the roughness texture.
+pub(super) struct Finish {
+    albedo: f32,
+    pub(super) roughness: f32,
+    pub(super) reflectance: f32,
+}
+
+impl Finish {
+    pub(super) fn new(slot: usize, powder: bool, rain: f32) -> Self {
+        if powder {
+            return Self { albedo: 1., roughness: 0.91, reflectance: 0.15 };
+        }
+        let (absorption, sheen) = match slot {
+            WOODLAND => (0.20, 0.16),
+            BEACH => (0.24, 0.22),
+            BRULE_SHELF => (0.28, 0.29),
+            _ => (0., 0.),
+        };
+        let t = ((rain - 0.02) / 0.88).clamp(0., 1.);
+        let soaked = t * t * (3. - 2. * t);
+        let film = sheen * soaked * soaked;
+        let dry = if matches!(slot, ICE | BRULE_FALLS) { 0.34 } else { 0.15 };
+        Self {
+            albedo: 1. - absorption * soaked,
+            roughness: 1. - film,
+            reflectance: dry + 0.86 * film,
+        }
+    }
+
+    pub(super) fn tint(&self, base: Color) -> Color {
+        if self.albedo == 1. {
+            return base;
+        }
+        let color = base.to_linear();
+        Color::linear_rgb(
+            color.red * self.albedo,
+            color.green * self.albedo,
+            color.blue * self.albedo,
+        )
+    }
+}
+
 pub(super) fn material(
     i: usize,
     images: &mut Assets<Image>,
@@ -149,16 +196,41 @@ pub(super) fn material(
             Some(images.add(image(roughness, false, false))),
         )
     };
+    let dry = Finish::new(i, false, 0.);
     StandardMaterial {
         base_color_texture: Some(base),
         normal_map_texture: norm,
         metallic_roughness_texture: rough,
-        perceptual_roughness: 1.,
-        reflectance: if i == 2 || i == BRULE_FALLS { 0.34 } else { 0.15 },
+        perceptual_roughness: dry.roughness,
+        reflectance: dry.reflectance,
         metallic: 0.,
         unlit: vertex_lighting,
         ..default()
     }
+}
+
+/// Reuse the woodland normal field under a layer of powder. Extract only
+/// the fine value variation from the retained, mipmapped albedo so buried
+/// leaf colors do not turn the snow pink or green. The ice map has cracks
+/// and is reserved for genuinely frozen ground.
+pub(super) fn snow(woodland: &StandardMaterial, images: &mut Assets<Image>) -> StandardMaterial {
+    let mut material = woodland.clone();
+    material.perceptual_roughness = Finish::new(WOODLAND, true, 0.).roughness;
+    material.metallic_roughness_texture = None;
+    material.base_color_texture = woodland.base_color_texture.as_ref().and_then(|handle| {
+        let mut image = images.get(handle)?.clone();
+        let bytes = image.data.as_mut()?;
+        // Rgba8UnormSrgb, including the full chain of filtered levels.
+        for pixel in bytes.chunks_exact_mut(4) {
+            let value = (54 * u16::from(pixel[0])
+                + 183 * u16::from(pixel[1])
+                + 19 * u16::from(pixel[2]))
+                >> 8;
+            pixel[..3].fill(((value + 236) / 2) as u8);
+        }
+        Some(images.add(image))
+    });
+    material
 }
 
 #[cfg(test)]

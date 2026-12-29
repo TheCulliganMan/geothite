@@ -1559,7 +1559,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         spoon_finish=round(in.uv.x-86610.0);
     }
     let fair_ride = in.uv.x >= 86499.5 && in.uv.x < 86503.5;
-    atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || fair_ride;
+    atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || fair_ride || (in.uv.x >= 86699.5 && in.uv.x < 86702.5);
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
         && in.uv.y>=-5000.0 && in.uv.y< -2000.0;
     source_paving=(in.uv.x>=82500.0 && in.uv.x<84000.0
@@ -3153,6 +3153,28 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 @if(VERTEX_UVS_A) {
     if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 28.0 {
         shaded += surface.material.base_color.rgb * 0.50;
+    }
+    if abs(in.uv.x - 86700.0) < 0.5 && terrain.cave_reveal.y < 0.5 {
+        var glow = min(abs(in.uv.y), 2.0);
+        shaded += surface.material.base_color.rgb * glow;
+    }
+    if terrain.cave_reveal.y < 0.5 {
+        let facet = abs(in.uv.x - 86702.0) < 0.5;
+        let floor_ice = in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 8.0
+            && terrain.cave_reveal.z < -0.5;
+        if facet || floor_ice {
+            let normal = surface.world_normal;
+            let grazing = 1.0 - clamp(abs(dot(normal, surface.V)), 0.0, 1.0);
+            let bounce = reflect(-surface.V, normal);
+            let facing_ice = max(dot(bounce, normalize(vec3<f32>(-0.36, 0.72, -0.57))), 0.0);
+            let soft = pow(facing_ice, 12.0);
+            let glint = pow(facing_ice, 91.0);
+            let rim = pow(grazing, 3.0);
+            let tint = mix(vec3<f32>(0.23, 0.68, 0.94), vec3<f32>(0.80, 0.96, 1.0), soft);
+            let throughput = select(0.38, 1.0, facet);
+            shaded += (tint * (rim * 0.21 + glint * 0.24 + soft * 0.08)
+                + surface.material.base_color.rgb * 0.21) * throughput;
+        }
     }
 }
     if terrain.city_night.z > 0.5 {

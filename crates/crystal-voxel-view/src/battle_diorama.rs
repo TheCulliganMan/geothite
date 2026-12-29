@@ -1,4 +1,4 @@
-use super::{ArenaPalette, SurfaceMeshData, append_transformed, triangle};
+use super::{ArenaPalette, GroundCover, SurfaceMeshData, append_transformed, triangle};
 use crate::foliage::{GroveFamily, Tree};
 use bevy::prelude::{Quat, Vec3};
 use crystal_render_api::VisualBattleEnvironment as Env;
@@ -49,8 +49,23 @@ fn height(x: f32, d: f32, env: Env) -> f32 {
     };
     0.07 + away * (wave(x, d) * 0.36 + drifts)
 }
-fn color(x: f32, d: f32, env: Env, palette: &ArenaPalette) -> [f32; 4] {
+fn color(x: f32, d: f32, env: Env, palette: &ArenaPalette, cover: GroundCover) -> [f32; 4] {
     let grain = wave(x * 1.58, d * 1.58) * 0.11 + wave(x * 0.28, d * 0.28) * 0.075;
+    if let GroundCover::Glacier(ice) = cover {
+        let seam = wave(x * 0.64 + d * 0.45, d * 1.77);
+        let fill = ice.deep.lerp(ice.frost, 0.42 - 0.22 * blend(x, d));
+        return tint(fill.lerp(ice.vein, 0.13 * smooth(seam)), 1. + grain);
+    }
+    if cover == GroundCover::Snow {
+        // Compressed snow in the clearing, wind-packed drifts towards the
+        // treeline. Preserve the rough ground normal and every foot height.
+        let exposure = blend(x, d);
+        let needles = if env == Env::Forest { 0.22 } else { 0.09 };
+        let bank = Vec3::new(0.89, 0.96, 1.) * (1. - needles * smooth((d - 5.) / 5.));
+        let track = Vec3::new(0.57, 0.71, 0.83);
+        let drift = wave(x * 0.74 + d * 0.5, d * 1.78) * 0.23;
+        return tint(track.lerp(bank, smooth(exposure + drift)), 1. + grain * 0.62);
+    }
     let stage = Vec3::from_slice(&palette.stage[..3]);
     let (center, field) = match env {
         Env::Meadow => (Vec3::new(0.47, 0.40, 0.23), Vec3::new(0.17, 0.33, 0.10)),
@@ -62,14 +77,24 @@ fn color(x: f32, d: f32, env: Env, palette: &ArenaPalette) -> [f32; 4] {
     let t = blend(x, d);
     tint(center.lerp(field, t * t * (3. - 2. * t)), 1. + grain)
 }
+// Low-frequency domain warping breaks the regular lattice of repeating
+// stone joints, blades and snow crust. The gradients stay small and smooth
+// so tangent-space details remain legible and the actor datum never moves.
+fn ground_uv(point: Vec3) -> [f32; 2] {
+    let x = point.dot(RIGHT);
+    let d = point.dot(BACK);
+    let u = x + 0.71 * (0.18 * x + 0.21 * d).sin() + 0.24 * (0.45 * d - 0.27 * x).cos();
+    let v = d + 0.64 * (0.26 * x - 0.15 * d).cos() + 0.27 * (0.39 * d + 0.31 * x).sin();
+    [u / 4.8, v / 4.8]
+}
+
 fn mesh_vertex(mesh: &mut SurfaceMeshData, point: Vec3, n: Vec3, c: [f32; 4]) {
     mesh.positions.push(point.to_array());
     mesh.normals.push(n.to_array());
-    mesh.uvs
-        .push([point.dot(RIGHT) / 4.8, point.dot(BACK) / 4.8]);
+    mesh.uvs.push(ground_uv(point));
     mesh.colors.push(c);
 }
-fn terrain(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
+fn terrain(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette, cover: GroundCover) {
     // Uniform indexed lattice, smooth normals and continuous weathered color
     // prevent the old concentric hard arena disk and flat background seam.
     const N: usize = 61;
@@ -82,7 +107,7 @@ fn terrain(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
             let dx = height(x + 0.08, d, env) - height(x - 0.08, d, env);
             let dz = height(x, d + 0.08, env) - height(x, d - 0.08, env);
             let norm = (Vec3::Y - RIGHT * dx / 0.16 - BACK * dz / 0.16).normalize();
-            mesh_vertex(mesh, p(x, d, h), norm, color(x, d, env, palette));
+            mesh_vertex(mesh, p(x, d, h), norm, color(x, d, env, palette, cover));
             if row > 0 && col > 0 {
                 let i = start + (row * N + col) as u32;
                 let a = i - N as u32 - 1;
@@ -376,7 +401,7 @@ fn canopy_tuft(
         mesh.indices.extend([b, a, tip]);
     }
 }
-fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
+fn ridges(mesh: &mut SurfaceMeshData, env: Env, cover: GroundCover) {
     if env == Env::Cave {
         return;
     }
@@ -384,6 +409,7 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
     // 12,240 triangles, below the prior 16,024 individual-prop approach.
     const COLS: usize = 171;
     const ROWS: usize = 19;
+    let paint = if cover == GroundCover::Snow { Env::Ice } else { env };
     for layer in 0..2 {
         let first = mesh.positions.len() as u32;
         for row in 0..ROWS {
@@ -396,7 +422,7 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
                 let tz =
                     wooded_point(layer, x, t + 0.006, env) - wooded_point(layer, x, t - 0.006, env);
                 let norm = tx.cross(tz).normalize_or_zero();
-                mesh_vertex(mesh, point, norm, tint(wooded_paint(layer, x, t, env), 1.));
+                mesh_vertex(mesh, point, norm, tint(wooded_paint(layer, x, t, paint), 1.));
                 if row > 0 && col > 0 {
                     let i = first + (row * COLS + col) as u32;
                     let a = i - COLS as u32 - 1;
@@ -417,10 +443,10 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
                 continue;
             }
             let root = wooded_point(layer, x, t, env) - Vec3::Y * 0.13;
-            let pine = (!seasonal_bank && env == Env::Ice) || seed(id + 61) > 0.60;
+            let pine = (cover == GroundCover::Normal && env == Env::Ice) || seed(id + 61) > 0.60;
             let r = 0.17 + 0.13 * seed(id + 74);
             let h = 0.31 + 0.15 * seed(id + 96);
-            if seasonal_bank && env == Env::Ice && !pine {
+            if paint == Env::Ice && !pine {
                 // These are the same tiny distant hardwood anchors as the
                 // thawed bank. Preserve their rounded/forked silhouette as
                 // bare twigs instead of inventing a new pine skyline.
@@ -437,20 +463,23 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env, seasonal_bank: bool) {
                 }
             } else {
                 canopy_tuft(mesh,root,r,h,seed(id+53)*6.28,
-                    wooded_paint(layer,x,t,env),pine);
+                    wooded_paint(layer,x,t,paint),pine);
             }
         }
     }
 }
 
-fn blades(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32) {
+fn blades(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32, snow: bool) {
     let root = p(x, d, height(x, d, env) + 0.006);
-    let leaf = Vec3::new(0.25, 0.43, 0.13);
+    let leaf = if snow { Vec3::new(0.52, 0.39, 0.21) } else { Vec3::new(0.25, 0.43, 0.13) };
     let wild = seed(id + 220);
+    if snow && wild < 0.75 {
+        return;
+    }
     for k in 0..5 {
         let angle = seed(id * 7 + k) * std::f32::consts::TAU;
         let stem = Vec3::new(angle.cos(), 0., angle.sin());
-        let h = 0.11 + seed(id + k + 77) * 0.22;
+        let h = (0.11 + seed(id + k + 77) * 0.22) * if snow { 0.62 } else { 1. };
         let b = root + stem * (k as f32 * 0.017);
         let v = (Vec3::Y.cross(stem)) * 0.028;
         triangle(
@@ -469,7 +498,7 @@ fn blades(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32) {
         );
     }
     // A few native-style buttercup blooms, clustered only at clearing edge.
-    if wild > 0.85 {
+    if !snow && wild > 0.85 {
         let b = root + Vec3::Y * 0.19;
         let petal = [0.92, 0.71, 0.23, 1.];
         for q in 0..5 {
@@ -532,19 +561,28 @@ pub(super) fn landscape(
     mesh: &mut SurfaceMeshData,
     env: Env,
     palette: &ArenaPalette,
-    seasonal_bank: bool,
+    cover: GroundCover,
 ) {
-    terrain(ground, env, palette);
-    ridges(mesh,env,seasonal_bank);
+    if let GroundCover::Glacier(ice) = cover {
+        // The cave shell sits on its own sloping scree. Follow that profile
+        // with the ice surface and its faults, without a second outdoor bank.
+        terrain(ground, Env::Cave, palette, cover);
+        cracks(mesh, Env::Cave);
+        super::venues::ice::append(mesh, ice);
+        return;
+    }
+    let snow = cover == GroundCover::Snow;
+    terrain(ground, env, palette, cover);
+    ridges(mesh, env, cover);
     if matches!(env, Env::Meadow | Env::Forest) {
-        for (id,x,d,kind,size) in meadow_trees(env==Env::Forest,false) {
+        for (id,x,d,kind,size) in meadow_trees(env == Env::Forest, snow) {
             tree(mesh,x,d,env,id,kind,size);
         }
         for i in 0..420 {
             let x = (seed(i * 9 + 11) - 0.5) * 28.;
             let d = seed(i * 9 + 15) * 16. - 5.8;
             if x.hypot(d) > 6.05 && x.hypot(d) < 16. && wave(x, d) > -0.30 {
-                blades(mesh, x, d, env, i);
+                blades(mesh, x, d, env, i, snow);
             }
         }
         for i in 0..18 {
@@ -556,12 +594,12 @@ pub(super) fn landscape(
                 0.15 + seed(i + 500) * 0.29,
                 0.14 + seed(i + 800) * 0.20,
                 i,
-                false,
+                snow,
             );
         }
     } else if env == Env::Ice {
         cracks(mesh, env);
-        if seasonal_bank {
+        if cover == GroundCover::RiverBank {
             for (id,x,d,kind,size) in meadow_trees(false,true) {
                 tree(mesh,x,d,env,id,kind,size);
             }
@@ -619,18 +657,7 @@ pub(super) fn landscape(
             );
         }
     } else if env == Env::Cave {
-        for i in 0..40 {
-            let x = (i as f32 / 39. - 0.5) * 34.;
-            let d = 9.3 + seed(i + 70) * 4.;
-            rock(
-                mesh,
-                p(x, d, height(x, d, env)),
-                0.82 + seed(i + 63) * 1.3,
-                1.05 + seed(i + 76) * 2.4,
-                i,
-                false,
-            );
-        }
+        super::venues::append(mesh, env);
     }
 }
 
@@ -702,7 +729,7 @@ mod tests {
     fn distant_bluffs_form_smooth_volumetric_woodland_without_stage_geometry() {
         for env in [Env::Meadow, Env::Forest, Env::Ice] {
             let mut m = SurfaceMeshData::default();
-            ridges(&mut m, env,false);
+            ridges(&mut m, env, GroundCover::Normal);
             assert!(m.positions.len() > 2 * 171 * 19 && m.positions.len() < 7800);
             assert!(m.indices.len() / 3 > 12240 && m.indices.len() / 3 < 13500);
             assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
@@ -733,7 +760,7 @@ mod tests {
             }
         }
         let mut m = SurfaceMeshData::default();
-        ridges(&mut m, Env::Cave,false);
+        ridges(&mut m, Env::Cave, GroundCover::Normal);
         assert!(m.positions.is_empty());
     }
 

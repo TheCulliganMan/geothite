@@ -6,6 +6,7 @@ use crystal_render_api::timber::{self, Detail, Fixture};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::Room;
+use crate::city_lights::Emitter;
 use crate::interior_models::ModelKind;
 use crate::mesh::modeled_interiors::Placement;
 use crate::mesh::{GridGeometry, TerrainMeshData};
@@ -14,6 +15,8 @@ const HONEY: Vec3 = Vec3::new(0.93, 0.47, 0.11);
 const GLASS: Vec3 = Vec3::new(0.09, 0.28, 0.41);
 
 fn pool(room: &mut Room, center: Vec2, height: f32, radius: f32, tint: Vec3) {
+    let position = room.fixture_center(center, height);
+    room.fixtures.push(Emitter::lamp(position, radius / room.scale.y, tint));
     room.illuminate(center, radius, |p| {
         let d = p - Vec3::Y * height;
         let falloff = (1. - d.length_squared() / (radius * radius)).max(0.);
@@ -23,6 +26,10 @@ fn pool(room: &mut Room, center: Vec2, height: f32, radius: f32, tint: Vec3) {
 
 fn window(room: &mut Room, center: Vec2, width: f32, drift: f32) {
     room.windows = true;
+    let position = room.fixture_center(center, 2.625);
+    let half_width = width * 0.5 / room.scale.x;
+    let half_height = 0.9375 / room.scale.y;
+    room.fixtures.push(Emitter::pane(position, Vec3::Z, half_width, half_height));
     room.illuminate(center, 11., |p| {
         // Trace back to the plane of the window. Its opening is 13.5–28.5px
         // above the floor. Feather both the frame and the center sash.

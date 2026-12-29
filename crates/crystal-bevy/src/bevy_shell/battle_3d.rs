@@ -873,7 +873,7 @@ fn immersive_battle_environment_at(
 
 fn immersive_battle_environment(map: &str, environment: &str) -> VisualBattleEnvironment {
     if let Some(region) = map.strip_prefix("Mn") {
-        return if region.starts_with("VoyageursIce") || region == "StillrootGrove"
+        return if crystal_voxel_view::minnesota_ice_cave(map) || region == "StillrootGrove"
             || (region.contains("Icefields") && region != "RainyRiverIcefields") {
             VisualBattleEnvironment::Ice
         } else if environment.eq_ignore_ascii_case("CAVE") || region.contains("Tunnel") {
@@ -882,7 +882,12 @@ fn immersive_battle_environment(map: &str, environment: &str) -> VisualBattleEnv
             || region.ends_with("Gym")
         {
             VisualBattleEnvironment::Interior
-        } else if region.contains("Woods") || region.contains("Forest") || region.starts_with("PreservePine") {
+        } else if environment.eq_ignore_ascii_case("FOREST")
+            || region.ends_with("Northwoods")
+            || region.contains("Woods")
+            || region.contains("Forest")
+            || region.starts_with("PreservePine")
+        {
             VisualBattleEnvironment::Forest
         } else if environment.eq_ignore_ascii_case("WATER")
             || matches!(region, "BoundaryWaters" | "ElyShorePass" | "DevilsKettle")
@@ -1159,6 +1164,10 @@ mod immersive_battle_bridge_tests {
     fn arena_selection_is_presentation_only() {
         for (map, environment, expected) in [
             ("MnVoyageursIceB1F", "CAVE", VisualBattleEnvironment::Ice),
+            ("MnSuperiorIceCave1F", "CAVE", VisualBattleEnvironment::Ice),
+            ("MnR17CaveB2F", "CAVE", VisualBattleEnvironment::Ice),
+            ("MnBemidjiNorthwoods", "ROUTE", VisualBattleEnvironment::Forest),
+            ("MnMaraisCedarApproach", "FOREST", VisualBattleEnvironment::Forest),
             ("MnMississippiLowerWoods", "ROUTE", VisualBattleEnvironment::Forest),
             ("MnBoundaryWaters", "ROUTE", VisualBattleEnvironment::Water),
             ("MnWinonaHome2F", "INDOOR", VisualBattleEnvironment::Interior),

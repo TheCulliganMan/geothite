@@ -1,5 +1,9 @@
 //! Camera-centered procedural sky. No textures, lights, or gameplay state.
+mod battle;
 mod northstar;
+
+pub(super) use battle::BattleSky;
+pub(super) use northstar::weather as landscape;
 
 use crate::{VOXEL_RENDER_LAYER, VoxelViewSettings, VoxelWorldCamera, day_cycle::DayCycle};
 use bevy::{
@@ -192,16 +196,31 @@ pub(super) fn front(frame:&VisualWorldFrame, weather:Option<&VisualOutdoorWeathe
 }
 pub(super) fn cloud_cover(frame: &VisualWorldFrame, weather: Option<&VisualOutdoorWeather>) -> f32 {
     if crate::minnesota::outdoors(&frame.map_id) {
-        let rain=weather.and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0., 1.));
-        rain.max(if front(frame,weather)==Some(VisualSkyFront::Mist) {0.18}else{0.})
-    } else {0.}
+        forecast_cover(weather)
+    } else {
+        0.
+    }
+}
+
+pub(super) fn forecast_cover(weather: Option<&VisualOutdoorWeather>) -> f32 {
+    let precipitation = weather
+        .and_then(|w| w.intensity)
+        .map_or(0., |v| v.max_element().clamp(0., 1.));
+    if weather.and_then(|w| w.front) == Some(VisualSkyFront::Mist) {
+        precipitation.max(0.18)
+    } else {
+        precipitation
+    }
 }
 /// Preserve the six-vector sky uniform layout. Mode marker is one, with a
 /// fractional precipitation value and two non-overlapping actual-front bits.
-fn sky_marker(frame:&VisualWorldFrame, weather:Option<&VisualOutdoorWeather>)->f32 {
-    1. + cloud_cover(frame,weather) + match front(frame,weather) {
-        Some(VisualSkyFront::Aurora)=>2.,Some(VisualSkyFront::Mist)=>4.,_=>0.,
-    }
+fn sky_marker(weather: Option<&VisualOutdoorWeather>) -> f32 {
+    let flags = match weather.and_then(|w| w.front) {
+        Some(VisualSkyFront::Aurora) => 2.,
+        Some(VisualSkyFront::Mist) => 4.,
+        _ => 0.,
+    };
+    1. + forecast_cover(weather) + flags
 }
 /// Preserve the old +/- reduced-motion convention on actual water faces.
 /// Only the rare native aurora forecast enables its reflected light.
@@ -250,24 +269,38 @@ pub(super) fn register(app: &mut App) {
         .add_systems(
             Update,
             sync.after(crate::sync_voxel_view)
-                .after(crate::sync_voxel_atmosphere),
+                .after(crate::sync_voxel_atmosphere)
+                .run_if(crate::can_refresh_field),
         );
+    if !cfg!(target_arch = "wasm32") {
+        app.add_systems(
+            Update,
+            battle::sync.after(crystal_render_api::WorldRenderSet::RenderSync),
+        );
+    }
 }
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkyMaterial>>,
 ) {
-    commands.spawn((
-        SkyDome,
-        Mesh3d(meshes.add(Sphere::new(3000.0).mesh().uv(64, 32))),
-        MeshMaterial3d(materials.add(material(12 * 3600, false))),
-        Transform::default(),
-        Visibility::Hidden,
-        bevy::camera::visibility::RenderLayers::layer(VOXEL_RENDER_LAYER),
-        NotShadowCaster,
-        NotShadowReceiver,
-    ));
+    let mesh = meshes.add(Sphere::new(3000.0).mesh().uv(64, 32));
+    let mut dome = |layer| {
+        (
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(materials.add(material(12 * 3600, false))),
+            Transform::default(),
+            Visibility::Hidden,
+            bevy::camera::visibility::RenderLayers::layer(layer),
+            NotShadowCaster,
+            NotShadowReceiver,
+        )
+    };
+    commands.spawn((SkyDome, dome(VOXEL_RENDER_LAYER)));
+    if !cfg!(target_arch = "wasm32") {
+        // The field can still be visible while the first battle shot warms.
+        commands.spawn((battle::BattleDome, dome(crate::battle_view::BATTLE_LAYER)));
+    }
 }
 pub(super) fn outdoors(frame: &VisualWorldFrame) -> bool {
     // Minnesota's gym and laboratory sheets can mix outdoor and indoor
@@ -346,7 +379,7 @@ fn sync(
             sky.sun = crate::north_light::direction(second).normalize().extend(0.);
             northstar::apply(&mut sky, &frame, second);
             let cover = cloud_cover(&frame, weather.as_deref());
-            sky.sun.w = sky_marker(&frame, weather.as_deref());
+            sky.sun.w = sky_marker(weather.as_deref());
             let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
             sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
             let amount = 0.92 + 0.08 * sky.cloud.w;
@@ -354,11 +387,19 @@ fn sync(
         } else if crate::summit_vista::enabled(&frame) {
             sky.parameters.w = 1.0;
         }
-        if materials.get(&handle.0).is_some_and(|current| current != &sky) {
-            if let Some(mut current) = materials.get_mut(&handle.0) {
-                *current = sky;
-            }
-        }
+        update_material(&mut materials, handle, sky);
+    }
+}
+
+fn update_material(
+    materials: &mut Assets<SkyMaterial>,
+    handle: &MeshMaterial3d<SkyMaterial>,
+    sky: SkyMaterial,
+) {
+    if materials.get(&handle.0).is_some_and(|current| current != &sky)
+        && let Some(mut current) = materials.get_mut(&handle.0)
+    {
+        *current = sky;
     }
 }
 
@@ -368,7 +409,10 @@ mod tests {
     #[test]
     fn storm_extinction_is_live_outdoor_only_and_preserves_night_energy() {
         let mut frame = VisualWorldFrame { map_id: "MnDuluth".into(), ..Default::default() };
-        let weather = VisualOutdoorWeather { intensity: Some(Vec2::new(0.2, 0.8)), front:None };
+        let weather = VisualOutdoorWeather {
+            intensity: Some(Vec2::new(0.2, 0.8)),
+            ..Default::default()
+        };
         assert_eq!(cloud_cover(&frame, Some(&weather)), 0.8);
         assert_eq!(cloud_cover(&frame, None), 0.);
         frame.map_id = "MnGrandRapidsLoggingMuseum".into();
@@ -382,14 +426,18 @@ mod tests {
     #[test]
     fn sky_and_water_emit_aurora_only_for_the_real_local_front() {
         let frame=VisualWorldFrame {map_id:"MnRainyRiverIcefields".into(),..Default::default()};
-        let mut weather=VisualOutdoorWeather { intensity:Some(Vec2::ZERO), front:Some(VisualSkyFront::Clear)};
-        assert_eq!(sky_marker(&frame,Some(&weather)),1.);
+        let mut weather = VisualOutdoorWeather {
+            intensity: Some(Vec2::ZERO),
+            front: Some(VisualSkyFront::Clear),
+            ..Default::default()
+        };
+        assert_eq!(sky_marker(Some(&weather)),1.);
         assert_eq!(water_marker(&frame,Some(&weather),false),1.);
         weather.front=Some(VisualSkyFront::Aurora);
-        assert_eq!(sky_marker(&frame,Some(&weather)),3.);
+        assert_eq!(sky_marker(Some(&weather)),3.);
         assert_eq!(water_marker(&frame,Some(&weather),true),-3.);
         weather.front=Some(VisualSkyFront::Mist);
-        assert!((sky_marker(&frame,Some(&weather))-5.18).abs()<0.001);
+        assert!((sky_marker(Some(&weather))-5.18).abs()<0.001);
         assert!((water_marker(&frame,Some(&weather),false)-1.18).abs()<0.001);
     }
     fn grove_frame() -> VisualWorldFrame {
@@ -569,13 +617,21 @@ mod tests {
             let mut app=App::new();
             app.insert_resource(frame)
                 .insert_resource(VoxelViewSettings{enabled:true,..Default::default()})
-                .insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)})
+                .insert_resource(VisualOutdoorWeather {
+                    intensity: Some(Vec2::ZERO),
+                    front: Some(VisualSkyFront::Clear),
+                    ..Default::default()
+                })
                 .init_resource::<crate::live_profiles::LiveProfiles>()
                 .add_systems(Update,crate::sync_voxel_atmosphere);
             let camera=app.world_mut().spawn((Camera::default(),Fxaa::default(),VoxelWorldCamera)).id();
             for (rain,snow,front) in [(0.,0.,VisualSkyFront::Clear),(0.,1.,VisualSkyFront::Clear),
                 (1.,0.,VisualSkyFront::Clear),(0.,0.,VisualSkyFront::Mist)] {
-                app.world_mut().insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::new(rain,snow)),front:Some(front)});
+                app.world_mut().insert_resource(VisualOutdoorWeather {
+                    intensity: Some(Vec2::new(rain, snow)),
+                    front: Some(front),
+                    ..Default::default()
+                });
                 app.update();
                 assert!(app.world().get::<DistanceFog>(camera).is_none(),"{map} haze");
                 assert!(matches!(app.world().get::<Camera>(camera).unwrap().clear_color,

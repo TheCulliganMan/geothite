@@ -9,23 +9,73 @@ use bevy::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     },
 };
-use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
+use crystal_render_api::{
+    VisualOutdoorWeather, VisualWorldClock, VisualWorldFrame, VisualWorldLighting, WorldRenderSet,
+};
+
+use crate::sky::{self, BattleSky};
 
 // The procedural pixels describe normalized sky colors. StandardMaterial
 // consumes environment radiance in cd/m² before camera exposure; intensity 1
 // leaves its unlit sides almost black beside the 3000-lux world sun.
 const SKY_RADIANCE_CD_M2: f32 = 600.0;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct EnvironmentKey {
+    interval: u32,
+    overcast: u8,
+    /// Quantized coverage of snow and open lake along connected shorelines.
+    ground: Option<[u8; 2]>,
+}
+
+impl EnvironmentKey {
+    fn new(second: u32, cover: f32, landscape: Option<Vec3>) -> Self {
+        let level = |v: f32| (v.clamp(0., 1.) * 4.).round() as u8;
+        Self {
+            interval: second / 300,
+            overcast: level(cover),
+            ground: landscape.map(|area| [level(area.x), level(area.y)]),
+        }
+    }
+
+    fn colors(self) -> [Vec3; 3] {
+        let mut colors = sky::environment_colors(self.interval * 300);
+        let storm = f32::from(self.overcast) / 4.;
+        if storm > 0. {
+            for color in &mut colors[..2] {
+                let neutral = sky::storm_color(Color::linear_rgb(color.x, color.y, color.z), storm);
+                *color = neutral.to_linear().to_vec4().truncate();
+            }
+            colors[0] = colors[0].lerp(colors[1], 0.40 * storm);
+        }
+        if let Some([snow, shore]) = self.ground {
+            // A downward reflection sees the ground illuminated by the sky.
+            // Keep sunset warmth and avoid a white underlight at midnight.
+            let incident = colors[1].lerp(colors[0], 0.4);
+            let lake = incident * Vec3::new(0.095, 0.19, 0.27);
+            let ice = incident * Vec3::new(0.48, 0.54, 0.61);
+            colors[2] = colors[2]
+                .lerp(lake, f32::from(shore) * 0.18)
+                .lerp(ice, f32::from(snow) * 0.25);
+        }
+        colors
+    }
+}
+
 #[derive(Resource, Default)]
 struct EnvironmentCache {
-    key: Option<(u32, u8, bool)>,
+    key: Option<EnvironmentKey>,
     diffuse: Handle<Image>,
     specular: Handle<Image>,
 }
 
 pub(super) fn register(app: &mut App) {
-    app.init_resource::<EnvironmentCache>()
-        .add_systems(Update, sync.after(crate::sync_voxel_atmosphere));
+    app.init_resource::<EnvironmentCache>().add_systems(
+        Update,
+        sync.after(crate::sync_voxel_atmosphere)
+            .after(WorldRenderSet::RenderSync)
+            .run_if(crate::can_refresh_field),
+    );
 }
 
 fn sync(
@@ -36,14 +86,21 @@ fn sync(
     weather: Option<Res<VisualOutdoorWeather>>,
     mut images: ResMut<Assets<Image>>,
     mut cache: ResMut<EnvironmentCache>,
-    mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), With<crate::VoxelWorldCamera>>,
+    mut cameras: Query<
+        (Entity, Option<&mut EnvironmentMapLight>, Option<&BattleSky>),
+        Or<(With<crate::VoxelWorldCamera>, With<BattleSky>)>,
+    >,
 ) {
     if !crate::render_quality::requested().materials() {
         return;
     }
-    let second = clock
-        .as_ref()
-        .and_then(|c| c.seconds_of_day())
+    let battle = cameras.iter().find_map(|(_, _, view)| {
+        let view = view?;
+        Some((view.second?, view.landscape))
+    });
+    let second = battle
+        .map(|(second, _)| second)
+        .or_else(|| clock.as_deref().and_then(|clock| clock.seconds_of_day()))
         .unwrap_or_else(|| match lighting.as_deref() {
             Some(VisualWorldLighting::Morning) => 7 * 3600,
             Some(VisualWorldLighting::Night | VisualWorldLighting::Dark) => 22 * 3600,
@@ -51,29 +108,30 @@ fn sync(
         });
     // Quantize live precipitation into four change thresholds instead of
     // regenerating all cube faces on every controller intensity change.
-    let cover = crate::sky::cloud_cover(&frame, weather.as_deref());
-    let northstar = crate::minnesota::outdoors(&frame.map_id);
-    let key = (second / 300, (cover * 4.).round() as u8, northstar);
+    let landscape = if frame.active && crate::minnesota::outdoors(&frame.map_id) {
+        // A warming arena can coexist with a visible field. Keep the field's
+        // exact connected-map blend until ownership of the image changes.
+        Some(sky::landscape(&frame))
+    } else {
+        battle.map(|(_, area)| area)
+    };
+    let cover = if landscape.is_some() {
+        sky::forecast_cover(weather.as_deref())
+    } else {
+        0.
+    };
+    let key = EnvironmentKey::new(second, cover, landscape);
     if cache.key != Some(key) {
-        let mut colors = crate::sky::environment_colors(key.0 * 300);
-        let storm = f32::from(key.1) / 4.;
-        if storm > 0. {
-            for color in &mut colors[..2] {
-                let neutral = crate::sky::storm_color(
-                    Color::linear_rgb(color.x, color.y, color.z), storm
-                );
-                *color = neutral.to_linear().to_vec4().truncate();
-            }
-            colors[0] = colors[0].lerp(colors[1], 0.40 * storm);
-        }
+        let colors = key.colors();
+        let storm = f32::from(key.overcast) / 4.;
         let diffuse = cubemap(colors, 8, 1, true);
         // Reflection directions use the exact same traveling Minnesota
         // key as the actual sun and visible sky. Diffuse irradiance retains
         // its established broad normalization; sharp directional detail is
         // restricted to glossy roughness mips and modeled exterior surfaces.
-        let specular = if key.2 {
+        let specular = if key.ground.is_some() {
             cubemap_directional(colors, 64, 7, false,
-                Some(ReflectionSky::at(key.0 * 300, storm)))
+                Some(ReflectionSky::at(key.interval * 300, storm)))
         } else {
             cubemap(colors, 32, 6, false)
         };
@@ -90,17 +148,32 @@ fn sync(
         }
         cache.key = Some(key);
     }
-    let interior = crate::interior_cutaway::is_cave(&frame)
-        || frame.tiles.first().is_some_and(|t| {
+    let interior = if frame.map_id.starts_with("Mn") {
+        !crate::minnesota::outdoors(&frame.map_id)
+    } else {
+        crate::interior_cutaway::is_cave(&frame) || frame.tiles.first().is_some_and(|t| {
             crate::interior::has_back_wall(&t.source.tileset_id)
                 && !crate::interior::open_air_roof(&frame.map_id, &t.source.tileset_id)
-        });
-    let intensity = if interior || matches!(lighting.as_deref(), Some(VisualWorldLighting::Dark)) {
+        })
+    };
+    let field_light = if interior || matches!(lighting.as_deref(), Some(VisualWorldLighting::Dark)) {
         0.0
     } else {
         SKY_RADIANCE_CD_M2
     };
-    for (entity, light) in &mut cameras {
+    for (entity, light, arena) in &mut cameras {
+        // Only the main outdoor arena shares the probe. The isolated actor
+        // captures and mask cameras have no BattleSky component.
+        let intensity = match arena {
+            Some(view) if view.second.is_some() => SKY_RADIANCE_CD_M2,
+            Some(_) => {
+                if light.is_some() {
+                    commands.entity(entity).remove::<EnvironmentMapLight>();
+                }
+                continue;
+            }
+            None => field_light,
+        };
         if let Some(mut light) = light {
             if light.intensity != intensity {
                 light.intensity = intensity;

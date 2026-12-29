@@ -36,7 +36,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-const BATTLE_LAYER: usize = 29;
+pub(super) const BATTLE_LAYER: usize = 29;
 const BATTLE_GRASS_MASK_LAYER: usize = 26;
 
 /// Current actor-only pixels, sharing the real posed entities and camera.
@@ -210,6 +210,8 @@ impl Plugin for BattleViewPlugin {
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct BattleViewStatus {
     pub active: bool,
+    /// The arena is drawing precipitation in 3D, behind the battle HUD.
+    pub spatial_weather: bool,
     /// Offscreen scene ready for rendering, independently of field ownership.
     pub prepared: bool,
     /// A witnessed encounter is still preparing its scenery or camera.
@@ -448,8 +450,67 @@ fn resolve_battle_profile(
 
 #[derive(Component)]
 struct BattleLight;
-#[derive(Component)]
-struct BattleArena(VisualBattleEnvironment, bool, bool, bool);
+#[derive(Clone, Copy, PartialEq)]
+enum GroundCover {
+    Normal,
+    Snow,
+    RiverBank,
+    Glacier(crate::mesh::glacier::Glacier),
+}
+
+#[derive(Component, Clone, Copy, PartialEq)]
+struct BattleArena {
+    environment: VisualBattleEnvironment,
+    doubles: bool,
+    kettle: bool,
+    cover: GroundCover,
+}
+
+impl BattleArena {
+    fn for_frame(frame: &VisualBattleFrame, snow_ground: Option<bool>) -> Self {
+        let cover = if frame.environment == VisualBattleEnvironment::Ice
+            && let Some(chamber) = crate::mesh::glacier::chamber(&frame.map_id)
+        {
+            GroundCover::Glacier(chamber)
+        } else if rainy_river_seasonal_bank(frame) {
+            GroundCover::RiverBank
+        } else if snow_ground == Some(true)
+            && crate::minnesota::outdoors(&frame.map_id)
+            && matches!(frame.environment, VisualBattleEnvironment::Meadow | VisualBattleEnvironment::Forest)
+        {
+            GroundCover::Snow
+        } else {
+            GroundCover::Normal
+        };
+        Self {
+            environment: frame.environment,
+            doubles: frame.doubles.is_some(),
+            kettle: kettle_arena(frame),
+            cover,
+        }
+    }
+
+    fn venue(&self) -> VisualBattleEnvironment {
+        if matches!(self.cover, GroundCover::Glacier(_)) {
+            VisualBattleEnvironment::Cave
+        } else {
+            self.environment
+        }
+    }
+
+    fn ground_material<'a>(
+        &self,
+        scene: &'a BattleScene,
+        slot: usize,
+    ) -> &'a Handle<StandardMaterial> {
+        if self.cover == GroundCover::Snow
+            && let Some(handle) = &scene.snow_material
+        {
+            return handle;
+        }
+        &scene.ground_materials[slot]
+    }
+}
 #[derive(Component)]
 struct BattleGround;
 #[derive(Component)]
@@ -705,6 +766,7 @@ struct BattleScene {
     #[cfg(test)]
     layout_fits: u64,
     surface_white_strength: Option<f32>,
+    outdoor: Option<stage_lighting::Outdoor>,
     actors: [Option<ActorInstance>; 2],
     partners: [Option<ActorInstance>; 2],
     formation: Option<double_arena::Formation>,
@@ -714,7 +776,9 @@ struct BattleScene {
     native_idle_bounds: HashMap<Arc<str>, ((Vec3, Vec3),Vec<(Vec3,Vec3)>)>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
+    venue_material: Handle<StandardMaterial>,
     ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
+    snow_material: Option<Handle<StandardMaterial>>,
     kettlurk_surface: Option<crate::kettlurk_flow::Surface>,
     fallback_mesh: Handle<Mesh>,
     particle_mesh: Handle<Mesh>,
@@ -1622,6 +1686,7 @@ fn setup_battle_scene(
         ),
         RenderLayers::layer(BATTLE_LAYER),
         BattleCamera,
+        crate::sky::BattleSky::default(),
         Fxaa {
             enabled: true,
             ..default()
@@ -1654,6 +1719,7 @@ fn setup_battle_scene(
         RenderLayers::from_layers(&[BATTLE_LAYER, BATTLE_ROW_LAYERS[0], BATTLE_ROW_LAYERS[1]]),
         BattleLight,
     ));
+    scene.venue_material = materials.add(venues::material(&mut images, scene.vertex_lighting));
     scene.surface_material = materials.add(StandardMaterial {
         perceptual_roughness: 0.96,
         reflectance: 0.1,
@@ -2103,6 +2169,10 @@ fn sync_battle_scene(
         Res<EncounterTerrain>,
         Res<trainers::BattleTrainers>,
         Option<Res<crate::ReducedMotion>>,
+        Option<Res<crystal_render_api::VisualWorldClock>>,
+        Option<Res<crystal_render_api::VisualOutdoorWeather>>,
+        Option<Res<crystal_render_api::BattleLocationFrame>>,
+        ResMut<Assets<Image>>,
     ),
     flash_mode: Res<BattleFlashMode>,
     time: Res<Time>,
@@ -2115,6 +2185,7 @@ fn sync_battle_scene(
             &mut Camera,
             &mut Transform,
             &mut Projection,
+            &mut crate::sky::BattleSky,
         ),
         (
             With<BattleCamera>,
@@ -2193,8 +2264,8 @@ fn sync_battle_scene(
         ),
     >,
 ) {
-    let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers, reduced) =
-        presentation;
+    let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers,
+        reduced, clock, weather, location, mut images) = presentation;
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_render_sync").entered();
     let valid = frame.validate();
@@ -2257,11 +2328,20 @@ fn sync_battle_scene(
     status.last_error = valid.err().map(str::to_owned);
     status.player_on_right =
         active && (layout.origins[0] - layout.origins[1]).dot(*layout.camera.right()) > 0.0;
+    scene.outdoor = if stage_lighting::native_scene(&frame, &status, &scene) {
+        stage_lighting::Outdoor::sample(&frame, clock.as_deref(), weather.as_deref())
+    } else {
+        None
+    };
+    status.spatial_weather = status.active && scene.outdoor.is_some();
     status.map_scenery_id = (active && scenery.accepted()).then(|| frame.map_id.to_string());
     status.map_scenery_fallback_reason = (settings.enabled && frame.active
         && frame.doubles.is_none() && !scenery.accepted())
         .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
-    for (mut camera, mut transform, mut projection) in &mut cameras {
+    let snow_ground = weather.as_deref().and_then(|w| w.snow_ground);
+    let desired = BattleArena::for_frame(&frame, snow_ground);
+    let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
+    for (mut camera, mut transform, mut projection, mut dome) in &mut cameras {
         if camera.is_active != active {
             camera.is_active = active;
         }
@@ -2273,14 +2353,30 @@ fn sync_battle_scene(
                 }
             }
             let kettle_gorge = regional_stage && kettle_arena(&frame);
-            let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
-            let sky = (if kettle_gorge { Color::srgb(0.40, 0.51, 0.55) } else { rgb(palette(frame.environment).sky) })
+            let base = if kettle_gorge {
+                Color::srgb(0.40, 0.51, 0.55)
+            } else {
+                rgb(palette(desired.venue()).sky)
+            };
+            let horizon = scene.outdoor.map_or(base, |outdoor| outdoor.horizon(base));
+            dome.set_if_neq(scene.outdoor.map_or_else(crate::sky::BattleSky::default, |outdoor| {
+                crate::sky::BattleSky::outdoor(
+                    &frame,
+                    location.as_deref(),
+                    snow_ground,
+                    outdoor.second,
+                    horizon,
+                    Vec2::new(dark, light),
+                )
+            }));
+            let sky = horizon
                 .mix(&Color::BLACK, dark)
                 .mix(&Color::WHITE, light);
             if !matches!(camera.clear_color, ClearColorConfig::Custom(color) if color == sky) {
                 camera.clear_color = ClearColorConfig::Custom(sky);
             }
-
+        } else {
+            dome.set_if_neq(crate::sky::BattleSky::default());
         }
     }
     for mut visibility in &mut lights {
@@ -2293,13 +2389,12 @@ fn sync_battle_scene(
     // Keep one stage and its moving parts. Camera changes and party swaps
     // can adjust the spacing without rebuilding scenery.
     let mut create_stage = active && regional_stage;
-    let kettle_stage = kettle_arena(&frame);
-    let seasonal_bank=rainy_river_seasonal_bank(&frame);
+    let kettle_stage = desired.kettle;
     let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
         if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
-        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() && stage.2 == kettle_stage && stage.3 == seasonal_bank {
+        } else if *stage == desired {
             visibility.set_if_neq(Visibility::Visible);
             transform.set_if_neq(stage_pose);
             create_stage = false;
@@ -2313,7 +2408,9 @@ fn sync_battle_scene(
         let (mut geometry, mut ground) = if kettle_stage {
             let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
             kettle::append(&mut g,&mut m,&mut gorge_stone,&mut gorge_falls);(m,g)
-        } else {arena_parts_for_bank(frame.environment, frame.doubles.is_some(),seasonal_bank)};
+        } else {
+            arena_parts_with_cover(frame.environment, desired.doubles, desired.cover)
+        };
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
             ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
@@ -2322,24 +2419,38 @@ fn sync_battle_scene(
         }
         let stage = commands
             .spawn((
-                BattleArena(frame.environment, frame.doubles.is_some(), kettle_stage,seasonal_bank),
+                desired,
                 Mesh3d(meshes.add(geometry.into_mesh())),
-                MeshMaterial3d(scene.surface_material.clone()),
+                MeshMaterial3d(if venues::modeled(desired.venue()) {
+                    scene.venue_material.clone()
+                } else {
+                    scene.surface_material.clone()
+                }),
                 stage_pose,
                 Visibility::Visible,
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
-        if let Some(slot) = (if kettle_stage {Some(ground_material::BRULE_SHELF)} else {ground_material::slot(frame.environment)})
-            && !ground.indices.is_empty()
-        {
+        let floor = if kettle_stage {
+            Some(ground_material::BRULE_SHELF)
+        } else {
+            ground_material::slot(frame.environment)
+        };
+        if let Some(slot) = floor.filter(|_| !ground.indices.is_empty()) {
+            if desired.cover == GroundCover::Snow
+                && scene.snow_material.is_none()
+                && let Some(woodland) = materials.get(&scene.ground_materials[slot])
+            {
+                let snow = ground_material::snow(woodland, &mut images);
+                scene.snow_material = Some(materials.add(snow));
+            }
             let mut ground_mesh = ground.into_mesh();
             if !scene.vertex_lighting {
                 let _ = ground_mesh.generate_tangents();
             }
             commands.spawn((
                 Mesh3d(meshes.add(ground_mesh)),
-                MeshMaterial3d(scene.ground_materials[slot].clone()),
+                MeshMaterial3d(desired.ground_material(&scene, slot).clone()),
                 Transform::IDENTITY,
                 Visibility::Inherited,
                 RenderLayers::layer(BATTLE_LAYER),
@@ -2394,7 +2505,6 @@ fn sync_battle_scene(
     }
     scene.was_active = true;
     scene.elapsed += time.delta_secs().clamp(0.0, 0.1);
-    let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
     let base_color = Color::srgb(1.0 - dark, 1.0 - dark, 1.0 - dark);
     let emissive = LinearRgba::new(light, light, light, 1.0);
     // Assets::get_mut emits Modified even if the value does not change. Avoid
@@ -2407,17 +2517,46 @@ fn sync_battle_scene(
         material.base_color = base_color;
         material.emissive = emissive;
     }
-    let stage_slots = if kettle_stage {
-        [Some(ground_material::BRULE_BASALT),Some(ground_material::BRULE_SHELF),Some(ground_material::BRULE_FALLS)]
-    } else { [ground_material::slot(frame.environment),None,None] };
+    if venues::modeled(desired.venue())
+        && materials.get(&scene.venue_material).is_some_and(|m| {
+            m.base_color != base_color || m.emissive != emissive
+        })
+        && let Some(mut material) = materials.get_mut(&scene.venue_material)
+    {
+        material.base_color = base_color;
+        material.emissive = emissive;
+    }
+    let stage_slots = if !regional_stage {
+        // The witnessed field already shades its own wet surfaces.
+        [None; 3]
+    } else if kettle_stage {
+        [
+            Some(ground_material::BRULE_BASALT),
+            Some(ground_material::BRULE_SHELF),
+            Some(ground_material::BRULE_FALLS),
+        ]
+    } else {
+        [ground_material::slot(frame.environment), None, None]
+    };
+    let rain = scene
+        .outdoor
+        .and_then(|_| weather.as_deref()?.intensity)
+        .map_or(0., |intensity| intensity.x);
     for slot in stage_slots.into_iter().flatten() {
-        let handle = &scene.ground_materials[slot];
+        let handle = desired.ground_material(&scene, slot);
+        let finish = ground_material::Finish::new(slot, desired.cover == GroundCover::Snow, rain);
+        let tint = finish.tint(base_color);
         if materials.get(handle).is_some_and(|material| {
-            material.base_color != base_color || material.emissive != emissive
-        }) {
-            let mut material = materials.get_mut(handle).unwrap();
-            material.base_color = base_color;
+            material.base_color != tint
+                || material.emissive != emissive
+                || material.perceptual_roughness != finish.roughness
+                || material.reflectance != finish.reflectance
+        }) && let Some(mut material) = materials.get_mut(handle)
+        {
+            material.base_color = tint;
             material.emissive = emissive;
+            material.perceptual_roughness = finish.roughness;
+            material.reflectance = finish.reflectance;
         }
     }
     if scene.vertex_lighting && scene.surface_white_strength != Some(light) {
@@ -3595,6 +3734,8 @@ fn rainy_river_seasonal_bank(frame:&VisualBattleFrame)->bool {
 }
 #[path = "battle_diorama.rs"]
 mod diorama;
+#[path = "battle_venues.rs"]
+mod venues;
 #[path = "battle_ground_material.rs"]
 mod ground_material;
 
@@ -3610,9 +3751,13 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
 
 #[cfg(test)]
 fn arena_parts(environment: VisualBattleEnvironment, doubles: bool) -> (SurfaceMeshData, SurfaceMeshData) {
-    arena_parts_for_bank(environment,doubles,false)
+    arena_parts_with_cover(environment, doubles, GroundCover::Normal)
 }
-fn arena_parts_for_bank(environment: VisualBattleEnvironment, doubles: bool, seasonal_bank: bool) -> (SurfaceMeshData, SurfaceMeshData) {
+fn arena_parts_with_cover(
+    environment: VisualBattleEnvironment,
+    doubles: bool,
+    cover: GroundCover,
+) -> (SurfaceMeshData, SurfaceMeshData) {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
     let mut ground = SurfaceMeshData::default();
@@ -3622,33 +3767,13 @@ fn arena_parts_for_bank(environment: VisualBattleEnvironment, doubles: bool, sea
         return (mesh, ground);
     }
     if environment != VisualBattleEnvironment::Interior {
-        diorama::landscape(&mut ground, &mut mesh, environment, p,seasonal_bank);
+        diorama::landscape(&mut ground, &mut mesh, environment, p, cover);
         return (mesh, ground);
     }
-    append_cylinder(
-        &mut mesh,
-        Vec3::new(0.0, -0.18, 0.0),
-        24.0,
-        0.16,
-        96,
-        p.ground,
-    );
-    append_cylinder(
-        &mut mesh,
-        Vec3::new(0.0, -0.02, 0.0),
-        5.4,
-        0.082,
-        64,
-        p.edge,
-    );
-    append_cylinder(
-        &mut mesh,
-        Vec3::new(0.0, 0.035, 0.0),
-        5.2,
-        0.035,
-        64,
-        p.stage,
-    );
+    if !venues::append(&mut mesh, environment) {
+        // Keep a playable datum if the embedded studio asset is unavailable.
+        append_cylinder(&mut mesh, Vec3::new(0., -0.02, 0.), 24., 0.09, 96, p.stage);
+    }
     for slot in 0..if doubles { 4 } else { 2 } {
         let center = if doubles {
             double_arena::STATIONS[slot]
@@ -3659,30 +3784,6 @@ fn arena_parts_for_bank(environment: VisualBattleEnvironment, doubles: bool, sea
         append_ring(&mut mesh, center, 1.56, 1.59, p.edge);
     }
     shore::inlay(&mut mesh, p);
-    for i in (0..28).step_by(2) {
-        let angle = i as f32 / 28.0 * TAU;
-        let radius = 9.5 + (i % 3) as f32 * 1.9;
-        let center = Vec3::new(angle.cos() * radius, 0., angle.sin() * radius);
-        append_cylinder(&mut mesh, center, 0.40, 3.5, 8, p.edge);
-        append_cylinder(&mut mesh, center + Vec3::Y * 3.5, 0.58, 0.20, 8, p.accent);
-    }
-    {
-        for i in -9..10 {
-            for j in -9..10 {
-                let center = Vec3::new(i as f32 * 1.4, 0.001, j as f32 * 1.4);
-                if center.length() > 6.0 {
-                    append_cylinder(
-                        &mut mesh,
-                        center,
-                        0.52,
-                        0.014,
-                        4,
-                        if (i + j) % 2 == 0 { p.stage } else { p.ground },
-                    );
-                }
-            }
-        }
-    }
     (mesh, ground)
 }
 fn append_transformed(
@@ -4997,8 +5098,8 @@ pub(super) mod tests {
             frame.map_id=map.into();frame.environment=Ice;
             assert!(!rainy_river_seasonal_bank(&frame));
         }
-        let (bank,ground)=arena_parts_for_bank(Ice,false,true);
-        let (other,other_ground)=arena_parts_for_bank(Ice,false,false);
+        let (bank, ground) = arena_parts_with_cover(Ice, false, GroundCover::RiverBank);
+        let (other, other_ground) = arena_parts_with_cover(Ice, false, GroundCover::Normal);
         assert_eq!(ground,other_ground,"seasonal tree continuity may not alter the frozen floor");
         assert_ne!(bank.positions,other.positions,"permanent ice scenery remains distinct");
         assert!(bank.positions.iter().all(|v|Vec3::from_array(*v).is_finite()));
@@ -6228,7 +6329,7 @@ pub(super) mod tests {
         let mut query = world.query::<(Entity, &BattleArena, &Mesh3d, &Visibility)>();
         let (first, arena, mesh, visible) = query.single(world).expect("single regional stage");
         let mesh = mesh.0.id();
-        assert_eq!(arena.0, VisualBattleEnvironment::Ice);
+        assert_eq!(arena.environment, VisualBattleEnvironment::Ice);
         assert_eq!(*visible, Visibility::Visible);
         let ground = {
             let mut children=world.query_filtered::<(Entity,&ChildOf,&MeshMaterial3d<StandardMaterial>),With<BattleGround>>();

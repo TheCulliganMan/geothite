@@ -188,13 +188,17 @@ fn publish_visual_world_frame(
         }
     }
     let (phases, clock, weather, mut last_animation, mut spare_actors) = timing;
+    let snow_ground = rendered.map_name.as_deref()
+        .filter(|map| map.starts_with("Mn"))
+        .map(|_| outdoor_weather_policy::snow_cover(&runtime_shell.shell.session().state().time));
     if let Some(mut weather) = weather {
         let next = runtime_shell.cached_snapshot.as_ref().filter(|(_, snapshot)| {
             rendered.map_name.as_deref() == Some(snapshot.overworld.map_name.as_str())
         }).map(|(_, snapshot)| {
             let state = runtime_shell.shell.session().state();
             let live = outdoor_precipitation::scene_weather(snapshot, state);
-            let front = if snapshot.overworld.map_name.starts_with("Mn") && snapshot.battle.is_none()
+            let front = if snapshot.overworld.map_name.starts_with("Mn")
+                && outdoor_precipitation::battle_weather(snapshot, state).is_none()
                 && snapshot.maps.iter().find(|m|m.map_name==snapshot.overworld.map_name)
                     .is_some_and(|m|matches!(m.attributes.environment.as_deref()
                         .or_else(||m.metadata.as_ref().map(|v|v.environment.as_str())),
@@ -208,7 +212,11 @@ fn publish_visual_world_frame(
                     Front::Wind => VisualSkyFront::Wind, Front::Flurries => VisualSkyFront::Flurries,
                 })
             } else {None};
-            crystal_render_api::VisualOutdoorWeather {intensity:Some(Vec2::new(live.rain,live.snow)),front}
+            crystal_render_api::VisualOutdoorWeather {
+                intensity: Some(Vec2::new(live.rain, live.snow)),
+                front,
+                snow_ground,
+            }
         });
         if let Some(next) = next {
             if *weather != next { *weather = next; }
@@ -677,7 +685,6 @@ fn publish_visual_world_frame(
         }
     }
 
-    let snow_ground = map_id.starts_with("Mn").then(|| outdoor_weather_policy::snow_cover(&runtime_shell.shell.session().state().time));
     let terrain_unchanged = published.active
         && published.snow_ground == snow_ground
         && published.source_regions == rendered.visual_source_regions

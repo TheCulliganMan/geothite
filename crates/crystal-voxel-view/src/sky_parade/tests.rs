@@ -83,7 +83,11 @@ fn leisure_flights_follow_live_season_and_precipitation_without_resetting_summer
     for flight in FLIGHTS {
         let mut frame=plaza(flight);
         frame.snow_ground=Some(false);
-        let clear=VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)};
+        let clear = VisualOutdoorWeather {
+            intensity: Some(Vec2::ZERO),
+            front: Some(VisualSkyFront::Clear),
+            ..Default::default()
+        };
         assert!(flight.weather_open(&frame,Some(&clear)));
         let original=flight.at(&frame,&[],3.).unwrap().craft;
         for front in [VisualSkyFront::Snow,VisualSkyFront::Flurries,VisualSkyFront::Rain,
@@ -198,13 +202,21 @@ fn held_frames_freeze_the_flight_and_reduced_motion_hides_it() {
     assert_ne!(visible(&app), Some(initial));
     let before_weather=visible(&app).unwrap();
     use crystal_render_api::{VisualOutdoorWeather,VisualSkyFront};
-    app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::new(0.,0.8)),front:Some(VisualSkyFront::Snow)});
+    app.insert_resource(VisualOutdoorWeather {
+        intensity: Some(Vec2::new(0., 0.8)),
+        front: Some(VisualSkyFront::Snow),
+        snow_ground: Some(true),
+    });
     for _ in 0..30 {app.update();}
     assert!(visible(&app).is_none());
     let mut all_parts = app.world_mut().query::<(&Part, &Visibility)>();
     assert_eq!(all_parts.iter(app.world()).count(), 2);
     assert!(all_parts.iter(app.world()).all(|(_, v)| *v == Visibility::Hidden));
-    app.insert_resource(VisualOutdoorWeather{intensity:Some(Vec2::ZERO),front:Some(VisualSkyFront::Clear)});
+    app.insert_resource(VisualOutdoorWeather {
+        intensity: Some(Vec2::ZERO),
+        front: Some(VisualSkyFront::Clear),
+        ..Default::default()
+    });
     app.update();
     let resumed=visible(&app).expect("the same leisure flight resumes");
     assert!(resumed.translation.distance(before_weather.translation)<8.0);

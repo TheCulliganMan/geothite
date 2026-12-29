@@ -131,9 +131,7 @@ pub(crate) fn shore(map: &str) -> bool {
 
 /// Runtime-ground authority; old standalone geometry fixtures retain legacy authored climate.
 pub(crate) fn snow_at(ground: Option<bool>, map: &str, point: [f32; 2]) -> f32 {
-    if map == "MnStillrootGrove" { return 1.; }
-    if let Some(snow) = ground { return if outdoors(map) && snow { 1. } else { 0. }; }
-    snow_cover(map, point)
+    SnowLine::for_ground(ground, map).cover(point)
 }
 
 pub(crate) fn frame_snow_cover(frame: &crystal_render_api::VisualWorldFrame, map: &str, point: [f32; 2]) -> f32 {
@@ -171,6 +169,16 @@ pub(crate) enum SnowLine {
 }
 
 impl SnowLine {
+    /// Share live snow cover across the route floor, rocks and tree line.
+    pub(crate) fn for_ground(ground: Option<bool>, map: &str) -> Self {
+        match ground {
+            _ if map == "MnStillrootGrove" => Self::Winter,
+            Some(true) if outdoors(map) => Self::Winter,
+            Some(_) => Self::Clear,
+            None => Self::for_map(map),
+        }
+    }
+
     pub(crate) fn for_map(map: &str) -> Self {
         match map {
             "MnElyShorePass" => Self::Eastward(16., 8.),
@@ -216,17 +224,20 @@ pub(crate) fn mine(map: &str) -> bool {
     )
 }
 
+/// Frozen chambers share the same cutaway, sliding surface and low stops.
+/// Whether the local 3D renderer has an authored glacial chamber for this map.
+pub fn ice_cave(map: &str) -> bool {
+    crate::mesh::glacier::chamber(map).is_some()
+}
+
 pub(crate) fn cave(map: &str) -> bool {
     mine(map)
+        || ice_cave(map)
         || matches!(
             map,
             "MnDriftlessLampGallery"
                 | "MnInnerBasin"
                 | "MnIronDrillApproach"
-                | "MnSuperiorIceCave1F"
-                | "MnSuperiorIceCaveB1F"
-                | "MnVoyageursIce1F"
-                | "MnVoyageursIceB1F"
         )
         || (map.starts_with("MnR") && map.ends_with("Cave1F"))
 }

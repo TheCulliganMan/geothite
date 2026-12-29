@@ -6,6 +6,43 @@ clay, mortar, timber, glass, stone, ice and water. The surface shader adds
 bounded specular highlights and samples Bevy's environment lighting without
 applying another full diffuse sun response over painted face shading.
 
+### Minnesota field lighting
+
+On native Balanced and High, moving models pick up light from the same
+windows, lamps and luminous cave walls that light the scenery. The renderer
+keeps up to eight nearby lights active. A window emits across its opening,
+while a lamp casts light in all directions. The outer lights fade as the
+trainer moves. These lights have no shadow maps and stay on the field layer.
+
+### Minnesota skies, weather and battles
+
+Native outdoor battles with a live clock use the field's time of day,
+weather and local horizon.
+The ridge line stays level as the battle camera tilts. Along the shore,
+low sunlight and the northern lights reflect in distant water. The main
+battle camera owns the sky, leaving the individual model captures clear.
+Interiors and stages with fixed palettes keep their own backgrounds. While
+a replacement map loads, the visible field keeps its sky, exposure, focus
+and weather until the new terrain and camera are ready together.
+
+Rain and snow share 157 reusable particles. Scenery can hide falling drops
+and flakes, and particles shrink close to the camera. Rain kicks up a small
+spray on flat ground. Water keeps its own ripples. Reduced motion turns off
+the particles while retaining the ground cover and lighting.
+
+Battles on the actual field retain its surface materials. In separate
+battle clearings, light rain darkens woodland soil, beach sand and the
+Brule River shelf. Heavier rain brings out the strongest reflection on the
+rock. The surface textures stay in place as the weather changes.
+
+Settled snow follows the field's seasonal cover independently of a passing
+shower or a weather move. Snowy clearings retain their paths, trees and
+rocks. Rainy River uses the current river phase. The six glacial cave maps
+use their field ice formations and mineral colors around the battle clearing,
+with the central passage left open.
+
+### Regional lighting and water
+
 The authored red Gyarados at Lake of Rage uses the pack's forced-shiny palette
 with the existing shared species model. Both its dedicated sprite and the
 pack's `icon_gyarados` fallback retain that appearance. The object identifier,
@@ -14,11 +51,14 @@ Gyarados and replacement sprites keep their own appearance. No second model or
 species-palette catalog is introduced. Review Lake of Rage `(20, 27)`, orbit
 `1`, zoom `0`, with `DU` at noon and 22:00 against matching native 2D.
 
-Two small procedural cubemaps follow the visible sky's day/night palette.
-The specular map has six roughness levels. Their asset handles remain stable;
-the renderer refreshes their pixels at five-minute clock boundaries. Fixed
-interiors and dark maps do not receive outdoor environment light. These are
-sky reflections, not reflections of nearby buildings or actors.
+Two procedural cubemaps follow the visible sky. Minnesota outdoor scenes
+and their battles use 64-pixel specular faces with seven roughness levels
+and a highlight aligned with the sun. Other outdoor scenes use 32-pixel
+faces with six levels. The renderer keeps the image handles and refreshes
+their pixels at five-minute clock boundaries or when cloud, snow or lake
+coverage crosses a quarter-step. The maps approximate sky and ground light.
+They omit nearby buildings and actors. Fixed interiors and dark maps do
+not receive outdoor environment light.
 
 The outdoor sky supplies 600 cd/m² scaled by those sky colors so lit Pokémon
 retain readable back surfaces beside the direct sun. The painted-surface
@@ -149,6 +189,11 @@ strength only at the edge, preserving detail near the center and avoiding a
 uniformly blurred outer strip. Raised roofs and ground at the same screen
 height receive the same softness, avoiding the uneven focus of the earlier
 physical lens effect.
+
+In Minnesota the sharp band follows the modeled trainer's height and
+widens to include a visible speaker during dialogue, even while a page
+waits for input. This applies in buildings, forests and caves as well as
+towns and routes. The camera stays in place.
 
 Native Johto, Modern and Kanto town/route views widen that sharp band to at
 least 40% and use 55% of the standard edge blur. This keeps nearby roofs,

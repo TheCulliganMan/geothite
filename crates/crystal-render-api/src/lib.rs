@@ -109,6 +109,9 @@ pub struct VisualOutdoorWeather {
     /// Actual local forecast, independent of transient ninety-second showers.
     /// Legacy and interior publishers may omit it.
     pub front: Option<VisualSkyFront>,
+    /// Settled cover survives a dry spell or a battle move that changes the
+    /// weather. It stays available when the field mesh is no longer published.
+    pub snow_ground: Option<bool>,
 }
 
 /// Controller-authored battle-entry effects applied to the selected 3D field.

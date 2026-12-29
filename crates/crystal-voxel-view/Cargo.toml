@@ -40,6 +40,10 @@ image = { workspace = true, features = ["jpeg"] }
 ciborium = { workspace = true, optional = true }
 bytemuck = { version = "1", features = ["extern_crate_alloc"], optional = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Let moving PBR meshes receive the same finite panes as the terrain shader.
+bevy = { workspace = true, features = ["area_light_luts"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }

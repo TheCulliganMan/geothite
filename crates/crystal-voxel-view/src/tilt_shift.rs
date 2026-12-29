@@ -80,13 +80,42 @@ impl TiltShift {
         self
     }
 
-    /// Premium landscape models have authored bevels, windows and foliage
-    /// right up to the edge. Keep almost the entire street in focus, with
-    /// only a slight optical falloff: not a toy-sized tilt-shift photograph.
-    pub fn native_landscape(mut self) -> Self {
+    /// Keep the authored detail of a room, mine or street legible out to
+    /// the edges, including small fixtures against the far wall.
+    pub fn native_scene(mut self) -> Self {
         self.band.y = self.band.y.max(0.27);
         self.band.w *= 0.25;
         self
+    }
+
+    /// Widen the sharp band without shifting its center off the player.
+    pub fn include_speaker(
+        &mut self,
+        projection: &Projection,
+        camera: &Transform,
+        torso: Vec3,
+        half_height: f32,
+    ) {
+        let clip_from_world = projection.get_clip_from_view() * camera.to_matrix().inverse();
+        let center = clip_from_world * torso.extend(1.);
+        if !center.is_finite() || center.w <= 0. || center.x.abs() > center.w {
+            return;
+        }
+        let mut bounds = Vec2::new(f32::INFINITY, f32::NEG_INFINITY);
+        for y in [-half_height, half_height] {
+            let clip = clip_from_world * (torso + Vec3::Y * y).extend(1.);
+            if !clip.is_finite() || clip.w <= 0. {
+                return;
+            }
+            let screen = 0.5 - 0.5 * clip.y / clip.w;
+            bounds.x = bounds.x.min(screen);
+            bounds.y = bounds.y.max(screen);
+        }
+        if bounds.y >= 0. && bounds.x <= 1. {
+            let visible = bounds.clamp(Vec2::ZERO, Vec2::ONE);
+            let reach = (visible - Vec2::splat(self.band.x)).abs().max_element();
+            self.band.y = self.band.y.max(reach + 0.025);
+        }
     }
 
     pub fn for_trainer(

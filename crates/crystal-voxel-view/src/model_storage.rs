@@ -5,6 +5,9 @@ use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::{borrow::Cow, io::Read};
 
+pub(crate) mod geometry;
+pub(crate) mod pieces;
+
 const FORMAT: &str = "geothite-model-gzip-file-v1";
 const MAX_MODEL_BYTES: usize = 16 * 1024 * 1024;
 

@@ -1,9 +1,10 @@
 //! Ore Gallery's real native inlays. Unlike the generic cave decorations,
 //! no geometry is invented on an unmarked 2D source wall.
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 use crystal_core::northstar::ore_cave_source::{self as source, Face, Kind};
-use crate::mesh::{GridGeometry, TerrainMeshData, SurfaceMeshData, cave_formations::face};
+use crate::mesh::cave_formations::{Kit, Mount, face};
+use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 
 fn exact(frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,site:&source::Site)
     ->Option<(usize,usize)> {
@@ -55,32 +56,6 @@ fn seam(out:&mut SurfaceMeshData, span:f32, phase:f32) {
     }
 }
 
-fn lantern(out:&mut SurfaceMeshData) {
-    // Actual small turquoise lamp in the 2D source, suspended against its
-    // rock face. Iron bezel and glass panes, no bright amber fantasy crystal.
-    let metal=Vec3::new(0.08,0.14,0.16);
-    let glass=Vec3::new(0.12,0.78,0.55);
-    let box_part=|out:&mut SurfaceMeshData, x:[f32;2],y:[f32;2],z:[f32;2],c:Vec3| {
-        let [a,b]=x;let [l,h]=y;let [n,s]=z;
-        let f=|i:u8|Vec3::new(if i&1==0{a}else{b},if i&2==0{l}else{h},if i&4==0{n}else{s});
-        for q in [[4,5,7,6],[1,0,2,3],[0,4,6,2],[5,1,3,7],[2,6,7,3],[0,1,5,4]] {
-            face(out,[f(q[0]),f(q[1]),f(q[2])],c);
-            face(out,[f(q[0]),f(q[2]),f(q[3])],c);
-        }
-    };
-    box_part(out,[-0.08,0.08],[2.10,3.05],[-0.035,0.12],metal);
-    box_part(out,[-0.30,0.30],[1.5,2.12],[-0.08,0.21],metal);
-    box_part(out,[-0.23,0.23],[1.60,2.03],[0.21,0.32],glass);
-    for x in [-0.25,0.25] {
-        box_part(out,[x-0.025,x+0.025],[1.55,2.06],[0.22,0.36],metal);
-    }
-    for y in [1.53,2.07] {
-        box_part(out,[-0.34,0.34],[y-0.035,y+0.035],[0.18,0.36],metal);
-    }
-    face(out,[Vec3::new(-0.34,2.12,0.34),Vec3::new(0.34,2.12,0.34),
-        Vec3::new(0.,2.34,0.21)],metal);
-}
-
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry)->Vec<Vec3> {
     let mut lights=Vec::new();
     if mesh.authored_cells.len()!=g.width*g.height {return lights;}
@@ -111,8 +86,21 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         match site.kind {
             Kind::Ore => seam(out,if site.id==0x63 {1.40}else{2.62},site.block[0] as f32*0.73),
             Kind::Lantern => {
-                lantern(out);
-                lights.push((anchor+Vec3::Y*1.8*unit+forward*0.32*unit)/unit);
+                let bracket = Mount {
+                    root: anchor,
+                    scale: Vec3::new(0.82, 0.709, 0.76) * unit,
+                    turn: Quat::from_rotation_y(forward.x.atan2(forward.z)),
+                    light: Vec3::new(0.20, 1., 0.60),
+                };
+                if bracket.place(out, Kit::Ironworks, "PumpLight") {
+                    let light = anchor / unit + Vec3::Y * 1.83 + forward * 0.4;
+                    lights.push(light);
+                    mesh.room_lights.push(super::model_light(
+                        light, forward, super::Feature::Lantern, unit,
+                    ));
+                }
+                // The entire bracket already has one wall-space cutaway.
+                continue;
             }
         }
         for p in &mut out.positions[start..] {

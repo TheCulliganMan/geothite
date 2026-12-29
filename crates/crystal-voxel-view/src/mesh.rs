@@ -128,7 +128,7 @@ mod facility_radio;
 mod facility_tables;
 #[path = "mesh/gate_counters.rs"]
 mod gate_counters;
-mod glacier;
+pub(super) mod glacier;
 mod ground_samples;
 mod mine_fixtures;
 #[path = "mesh/modeled_dungeons.rs"]
@@ -615,6 +615,9 @@ impl SurfaceMeshData {
 pub struct TerrainMeshData {
     // Build-local climate, never uploaded or used for footing.
     snow_ground: Option<bool>,
+    /// The small fixture list survives the bake so moving models can receive
+    /// the light. The room's illumination grid and blockers stay build-local.
+    pub(crate) room_lights: Vec<crate::city_lights::Emitter>,
     /// Interior perimeter sections disappear when viewed from outside their
     /// inward-facing plane. The plane is (normal X, normal Z, signed offset).
     pub(crate) camera_wall_solid_ranges: Vec<(std::ops::Range<usize>, [f32; 3])>,

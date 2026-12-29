@@ -23,6 +23,11 @@ fn twilight(second: u32) -> f32 {
 
 // Relief is a continuous channel across connections, like cloud and snow.
 fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec3 {
+    let snow = minnesota::frame_snow_cover(frame, map, point.to_array());
+    landscape(map, point, snow)
+}
+
+pub(super) fn landscape(map: &str, point: Vec2, snow: f32) -> Vec3 {
     use minnesota::habitat::Habitat;
     let relief = match Habitat::at(map, point.to_array()) {
         Habitat::Prairie => 0.12,
@@ -34,16 +39,12 @@ fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec3 {
         Habitat::Granite | Habitat::Iron | Habitat::Bluffs => 1.08,
         Habitat::Superior => 0.83,
     };
-    Vec3::new(
-        minnesota::frame_snow_cover(frame, map, point.to_array()),
-        if minnesota::shore(map) { 1. } else { 0. },
-        relief,
-    )
+    Vec3::new(snow, if minnesota::shore(map) { 1. } else { 0. }, relief)
 }
 
 // Use the player's world foot rather than the camera. Looking across a lake
 // must not change the weather. Source rectangles are expressed in atlas cells.
-fn weather(frame: &VisualWorldFrame) -> Vec3 {
+pub(crate) fn weather(frame: &VisualWorldFrame) -> Vec3 {
     let midpoint = frame.grid_origin.as_vec2() + frame.grid_size.as_vec2() * 0.5;
     let foot = frame
         .actors
@@ -84,9 +85,12 @@ pub(super) fn shore_dip(down: f32, shore: f32) -> f32 {
 }
 
 pub(super) fn apply(sky: &mut SkyMaterial, frame: &VisualWorldFrame, second: u32) {
+    apply_landscape(sky, weather(frame), second);
+}
+
+pub(super) fn apply_landscape(sky: &mut SkyMaterial, weather: Vec3, second: u32) {
     // These channels are spare on the opaque dome. Keep the six vec4 layout
     // used by both native and browser clients.
-    let weather = weather(frame);
     sky.sun.w = 1.;
     sky.zenith.w = twilight(second);
     sky.horizon.w = weather.x;

@@ -1,7 +1,6 @@
-//! Source-authenticated room lamps are published into the existing retained
-//! terrain light transport. No separate render pass, light entities, shadow
-//! maps or gameplay ownership. Per-fragment incidence/distance gives actual
-//! lamp pools on the detailed timber, panelling and ceramic floor.
+//! The terrain shader uses the positions and dimensions of the room's
+//! authored fixtures to light timber, panelling and ceramic floors. Native
+//! model lights share the same fixtures for moving characters.
 use super::*;
 use crate::city_lights::Emitter;
 use bevy::prelude::Vec4;
@@ -141,8 +140,8 @@ pub(crate) fn collect(mesh: &TerrainMeshData, frame: &VisualWorldFrame) -> Vec<E
         };
         if owned(mesh, frame, [x, 0, w, 2]) {
             // Segmented illuminated screen strips, aligned to the actual
-            // modeled service wall. Soft white/cyan task lighting washes the
-            // surrounding floor; it does not paint the actor or console HUD.
+            // modeled service wall. The floor and nearby models receive
+            // soft white/cyan task lighting. The console HUD stays separate.
             for i in 0..4 {
                 out.push(emitter(
                     frame,

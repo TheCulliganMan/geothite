@@ -1,7 +1,5 @@
 //! Retained, presentation-only 3D weather. Source tiles locate emitters; no
 //! collision, scripts, terrain textures or gameplay state are modified.
-#[path = "environment_fx/meadow.rs"]
-mod meadow;
 
 use super::*;
 use bevy::image::ImageSampler;
@@ -9,16 +7,15 @@ use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_render_api::snowfall;
 
+mod precipitation;
+
 // Restrict the production emitters to Minnesota. Generic source emitter
 // fixtures exercise other regions without enabling their weather in game.
 #[derive(Resource)]
 struct MinnesotaWeather;
 
 pub(super) fn register_minnesota_weather(app: &mut App) {
-    app.insert_resource(MinnesotaWeather)
-        .add_plugins(EnvironmentFxPlugin)
-        .add_systems(Startup, meadow::setup)
-        .add_systems(Update, meadow::animate.after(animate));
+    app.insert_resource(MinnesotaWeather).add_plugins(EnvironmentFxPlugin);
 }
 
 pub(super) struct EnvironmentFxPlugin;
@@ -26,24 +23,31 @@ impl Plugin for EnvironmentFxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Emitters>()
             .add_systems(Startup, setup)
-            .add_systems(Update, animate.after(sync_voxel_view));
+            .add_systems(
+                Update,
+                animate
+                    .after(sync_voxel_view)
+                    .after(crystal_render_api::WorldRenderSet::RenderSync),
+            );
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Leaf,
-    Snow,
+    Precipitation,
     Mist,
     Frost,
+    Glow,
 }
 impl Kind {
     fn count(self) -> usize {
         match self {
             Self::Leaf => 40,
-            Self::Snow => 157,
+            Self::Precipitation => 157,
             Self::Mist => 16,
             Self::Frost => 20,
+            Self::Glow => 18,
         }
     }
 }
@@ -54,13 +58,13 @@ struct Particle {
 }
 #[derive(Resource, Default)]
 struct Emitters {
-    patches: meadow::Patches,
     key: Option<TerrainCacheKey>,
     leaves: Vec<Vec3>,
     water: Vec<Vec3>,
-    ice: Vec<Vec3>,
+    precipitation: Vec<Vec3>,
     frost: Vec<Vec3>,
-    visible: [Vec<Vec3>; 4],
+    meadows: Vec<Vec3>,
+    visible: [Vec<Vec3>; 5],
     candidates: Vec<Vec3>,
     view_offset: Option<Vec3>,
 }
@@ -69,7 +73,7 @@ pub(super) fn frozen(frame: &VisualWorldFrame) -> bool {
     interior_cutaway::is_cave(frame)
         && (frame.map_id.starts_with("IcePath")
             || frame.map_id.starts_with("SeafoamIslands")
-            || frame.map_id.starts_with("MnVoyageursIce"))
+            || crate::minnesota::ice_cave(&frame.map_id))
 }
 pub(super) fn coastal(frame: &VisualWorldFrame) -> bool {
     coastal_map(&frame.map_id)
@@ -98,11 +102,11 @@ pub(crate) fn coastal_map(map: &str) -> bool {
 }
 
 fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
-    emitters.patches.clear();
     emitters.leaves.clear();
     emitters.water.clear();
-    emitters.ice.clear();
+    emitters.precipitation.clear();
     emitters.frost.clear();
+    emitters.meadows.clear();
     let size = frame.grid_size.as_vec2() * frame.tile_size;
     let bounds = authentic_mesh_bounds(frame);
     let cave = interior_cutaway::is_cave(frame);
@@ -125,30 +129,18 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
         let snow = if outside {
             let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
             let point = [origin.x + tile.column as i32, origin.y + tile.row as i32];
-            let snow = crate::minnesota::frame_snow_cover(frame, source_map, point.map(|c| c as f32)) >= 0.5;
-            if !snow && !cave {
-                let site = match shape {
-                    CellShape::Cutout {
-                        solid: SolidKind::Flower,
-                        ..
-                    } => Some(meadow::Site::Bloom),
-                    CellShape::Cutout {
-                        solid: SolidKind::Grass,
-                        ..
-                    } => Some(meadow::Site::Meadow),
-                    CellShape::ShoreBand => Some(meadow::Site::Bank),
-                    _ => None,
-                };
-                if let Some(site) = site {
-                    emitters.patches.plant(p, point[0], point[1], site);
-                }
-            }
-            snow
+            crate::minnesota::frame_snow_cover(frame, source_map, point.map(|c| c as f32)) >= 0.5
         } else {
             false
         };
         if snow || (outside && frame.snow_ground.is_some()) {
-            emitters.ice.push(p);
+            emitters.precipitation.push(p);
+        }
+        if outside && !snow && !cave && matches!(shape,
+            CellShape::Cutout { solid: SolidKind::Flower | SolidKind::Grass, .. }
+                | CellShape::ShoreBand)
+        {
+            emitters.meadows.push(p);
         }
         if !snow
             && !cave
@@ -183,7 +175,7 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
                     && tile.source.tileset_id.as_ref() == "cave"
                     && tile.source.tile_index == 0x16
             {
-                emitters.ice.push(p);
+                emitters.precipitation.push(p);
             }
             if ice_path::edge_rock_local(&tile.source).is_some_and(|(_, x, y)| x == 0 && y == 0) {
                 emitters.frost.push(p + Vec3::Y * 8.0);
@@ -228,9 +220,10 @@ fn update_visible(emitters: &mut Emitters, relative_offset: Vec3) {
     let candidates = &mut emitters.candidates;
     for (visible, (kind, anchors)) in emitters.visible.iter_mut().zip([
         (Kind::Leaf, &emitters.leaves),
-        (Kind::Snow, &emitters.ice),
+        (Kind::Precipitation, &emitters.precipitation),
         (Kind::Mist, &emitters.water),
         (Kind::Frost, &emitters.frost),
+        (Kind::Glow, &emitters.meadows),
     ]) {
         // Keep each particle attached to its source while the camera pans.
         // Resorting all slots when one distant tree exits makes snow jump.
@@ -254,14 +247,19 @@ fn update_visible(emitters: &mut Emitters, relative_offset: Vec3) {
             continue;
         }
         let initial = visible.is_empty();
-        visible.resize(kind.count(), Vec3::ZERO);
+        let count = if kind == Kind::Glow {
+            kind.count().min(candidates.len().div_ceil(3))
+        } else {
+            kind.count()
+        };
+        let retained = visible.len();
+        visible.resize(count, Vec3::ZERO);
         for (slot, anchor) in visible.iter_mut().enumerate() {
-            if initial || distance_squared(*anchor) > 220.0 * 220.0 {
-                *anchor = candidates[slot * candidates.len() / kind.count()];
+            if initial || slot >= retained || distance_squared(*anchor) > 220.0 * 220.0 {
+                *anchor = candidates[slot * candidates.len() / count];
             }
         }
     }
-    emitters.patches.refresh(relative_offset);
     emitters.view_offset = Some(relative_offset);
 }
 
@@ -330,6 +328,33 @@ fn leaf_pixels() -> Vec<u8> {
     }
     pixels
 }
+// Only a soft glint. The field's inhabitants come from the local encounter table.
+fn glow_pixels() -> Vec<u8> {
+    let mut pixels = Vec::with_capacity(32 * 32 * 4);
+    for z in 0..32 {
+        for x in 0..32 {
+            let p = Vec2::new(x as f32 - 15.5, z as f32 - 15.5) / 15.5;
+            let r = p.length();
+            let core = (1. - r * 6.8).max(0.);
+            let haze = (1. - r).max(0.).powi(4);
+            let alpha = (core * 1.97 + haze * 0.34).min(1.);
+            pixels.extend_from_slice(&[
+                255,
+                (200. + 55. * haze) as u8,
+                (61. + 171. * core) as u8,
+                (255. * alpha).round() as u8,
+            ]);
+        }
+    }
+    pixels
+}
+
+fn dusk(second: u32) -> f32 {
+    let hour = (second % 86400) as f32 / 3600.;
+    let t = ((hour - 12.).abs() - 5.16).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -371,11 +396,17 @@ fn setup(
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     ));
-    for kind in [Kind::Leaf, Kind::Snow, Kind::Mist, Kind::Frost] {
+    let glow = images.add(Image::new(
+        Extent3d { width: 32, height: 32, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        glow_pixels(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    ));
+    for kind in [Kind::Leaf, Kind::Precipitation, Kind::Mist, Kind::Frost, Kind::Glow] {
         let mesh = meshes.add(match kind {
             Kind::Leaf => leaf_mesh(),
-            Kind::Snow => Mesh::from(Rectangle::new(1.0, 1.0)),
-            Kind::Mist => Mesh::from(Rectangle::new(1.0, 1.0)),
+            Kind::Precipitation | Kind::Mist | Kind::Glow => Mesh::from(Rectangle::new(1.0, 1.0)),
             Kind::Frost => Mesh::from(
                 Cone {
                     radius: 0.6,
@@ -387,29 +418,37 @@ fn setup(
         });
         let material = materials.add(StandardMaterial {
             base_color: match kind {
-                Kind::Leaf => Color::WHITE,
-                Kind::Snow => Color::WHITE,
-                Kind::Mist => Color::WHITE,
                 Kind::Frost => Color::srgb(0.48, 0.79, 0.92),
+                _ => Color::WHITE,
             },
             base_color_texture: match kind {
-                Kind::Snow => Some(snow.clone()),
+                Kind::Precipitation => Some(snow.clone()),
                 Kind::Mist => Some(mist.clone()),
+                Kind::Glow => Some(glow.clone()),
                 Kind::Leaf => Some(leaf.clone()),
                 _ => None,
             },
-            alpha_mode: if matches!(kind, Kind::Mist | Kind::Snow) {
+            alpha_mode: if kind == Kind::Glow {
+                AlphaMode::Add
+            } else if matches!(kind, Kind::Mist | Kind::Precipitation) {
                 AlphaMode::Blend
             } else {
                 AlphaMode::Opaque
             },
             perceptual_roughness: if kind == Kind::Frost { 0.18 } else { 0.85 },
             metallic: if kind == Kind::Frost { 0.25 } else { 0.0 },
-            unlit: matches!(kind, Kind::Mist | Kind::Snow),
+            unlit: matches!(kind, Kind::Mist | Kind::Precipitation | Kind::Glow),
             double_sided: true,
             cull_mode: None,
             ..default()
         });
+        if kind == Kind::Precipitation {
+            commands.insert_resource(precipitation::Paint::new(
+                material.clone(),
+                &mut images,
+                &mut materials,
+            ));
+        }
         for slot in 0..kind.count() {
             commands.spawn((
                 Particle { kind, slot },
@@ -435,7 +474,7 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
     let seed = slot as f32 * 2.399963;
     let phase = (t * match kind {
         Kind::Leaf => 0.13,
-        Kind::Snow => 0.085 + 0.032 * seed.cos(),
+        Kind::Precipitation => 0.085 + 0.032 * seed.cos(),
         _ => 0.07,
     } + seed.fract())
     .fract();
@@ -451,7 +490,7 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
             transform.rotation = Quat::from_euler(EulerRot::XYZ, t * 2.0 + seed, seed + t, t * 1.4);
             transform.scale = Vec3::new(1.4, 0.8, 0.9) * envelope;
         }
-        Kind::Snow => {
+        Kind::Precipitation => {
             let flake = snowfall::flake(slot, t);
             // Keep the entire fall in world space so roofs and trees occlude it.
             let height = 52.0 + 18.0 * flake.size;
@@ -475,8 +514,29 @@ fn pose(kind: Kind, slot: usize, anchor: Vec3, t: f32, camera: Quat) -> Transfor
             transform.rotation = Quat::from_rotation_z(0.3 * seed.sin());
             transform.scale = Vec3::splat(0.8 + seed.sin().abs() * 0.7);
         }
+        Kind::Glow => {
+            let drift = t * (0.78 + 0.17 * seed.sin()) + seed;
+            let pulse = (0.5 + 0.5 * (drift * 2.65 + seed * 1.23).cos()).powi(3);
+            transform.translation += Vec3::new(
+                5.2 * drift.cos(),
+                5.1 + 1.65 * (drift * 1.46).sin(),
+                4.3 * (drift * 1.15).sin(),
+            );
+            transform.rotation = camera;
+            transform.scale = Vec3::splat(1.2 + 8.7 * pulse);
+        }
     }
     transform
+}
+
+#[derive(bevy::ecs::system::SystemParam)]
+struct WeatherView<'w, 's> {
+    paint: Res<'w, precipitation::Paint>,
+    materials: ResMut<'w, Assets<StandardMaterial>>,
+    battle: Option<Res<'w, BattleViewStatus>>,
+    layout: Option<Res<'w, BattleSceneLayout>>,
+    sky: Query<'w, 's, &'static crate::sky::BattleSky>,
+    cameras: Query<'w, 's, &'static Transform, (With<VoxelWorldCamera>, Without<Particle>)>,
 }
 
 fn animate(
@@ -487,73 +547,169 @@ fn animate(
     mut emitters: ResMut<Emitters>,
     scope: Option<Res<MinnesotaWeather>>,
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
+    clock: Option<Res<crystal_render_api::VisualWorldClock>>,
+    lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
+    cache: Option<Res<TerrainRevisionCache>>,
     reduced: Option<Res<crate::ReducedMotion>>,
     overview: Option<Res<crate::GuideOverviewCapture>>,
     mut was_active: Local<bool>,
-    mut particles: Query<(&Particle, &mut Transform, &mut Visibility)>,
+    mut view: WeatherView,
+    mut particles: Query<(
+        &Particle,
+        &mut Transform,
+        &mut Visibility,
+        &mut MeshMaterial3d<StandardMaterial>,
+        &mut RenderLayers,
+    )>,
 ) {
-    let active = overview.is_none() && frame.active
-        && settings.enabled
+    let arena = view
+        .battle
+        .as_deref()
+        .filter(|battle| battle.spatial_weather)
+        .and(view.layout.as_deref());
+    let field = !view.battle.as_deref().is_some_and(|battle| battle.active)
+        && frame.active
         && status.active
-        && !reduced.as_deref().is_some_and(|r| r.0)
         && (scope.is_none()
             || crate::minnesota::outdoors(&frame.map_id)
-            || frame.map_id.starts_with("MnVoyageursIce"));
-    if !active && !*was_active {
+            || crate::minnesota::ice_cave(&frame.map_id));
+    let effects_enabled = overview.is_none()
+        && settings.enabled
+        && !reduced.as_deref().is_some_and(|r| r.0);
+    if effects_enabled && status.scene_held && arena.is_none() {
+        // The camera still sees the last good terrain, including its weather.
         return;
     }
-    *was_active = active;
-    if active && emitters.key.as_ref() != Some(&TerrainCacheKey::from_frame(&frame)) {
-        rebuild(&frame, &mut emitters);
+    if !effects_enabled || (!field && arena.is_none()) {
+        if *was_active {
+            for (_, _, mut visibility, _, _) in &mut particles {
+                visibility.set_if_neq(Visibility::Hidden);
+            }
+        }
+        *was_active = false;
+        return;
     }
-    let camera = settings
-        .camera
-        .pose(frame.viewport_size)
-        .transform()
-        .rotation;
+    *was_active = true;
+    let lens = arena
+        .map(|layout| &layout.camera)
+        .or_else(|| view.cameras.single().ok());
+    let camera = lens
+        .map(|camera| camera.rotation)
+        .unwrap_or_else(|| settings.camera.pose(frame.viewport_size).transform().rotation);
     let offset = terrain_transform(&frame).translation;
     let camera_ground = weather_camera_ground(&frame);
-    if active {
+    if arena.is_none() {
+        if emitters.key.as_ref() != Some(&TerrainCacheKey::from_frame(&frame)) {
+            rebuild(&frame, &mut emitters);
+        }
         // Terrain and particles live in absolute, retained map space. The
         // candidate cache and distance fade are relative to the actual camera
         // ground pivot, not map origin (often thousands of pixels away).
         update_visible(&mut emitters, offset - camera_ground);
     }
-    for (particle, mut transform, mut visibility) in &mut particles {
+    let night = clock.and_then(|value| value.seconds_of_day()).map(dusk).unwrap_or_else(|| {
+        if lighting.as_deref() == Some(&crystal_render_api::VisualWorldLighting::Night) {
+            1.
+        } else {
+            0.
+        }
+    });
+    let storm = weather.as_deref().and_then(|w| w.intensity);
+    let cover = storm.unwrap_or_default();
+    let glow = night * (1. - cover.x * 2.2 - cover.y * 5.).clamp(0., 1.);
+    // Untimed source scenes can still have their authored ice particles.
+    let intensity = storm.unwrap_or_else(|| {
+        if arena.is_none() && frame.snow_ground.is_none() {
+            Vec2::Y
+        } else {
+            Vec2::ZERO
+        }
+    });
+    if intensity.max_element() > 0. {
+        let opacity = arena
+            .and_then(|_| view.sky.single().ok())
+            .map_or(1., crate::sky::BattleSky::weather_opacity);
+        view.paint.illuminate(&mut view.materials, night, opacity);
+    }
+    let ground = cache
+        .as_deref()
+        .filter(|_| arena.is_none() && intensity.max_element() > 0.)
+        .and_then(|cache| precipitation::Ground::new(&frame, cache));
+    let layer = RenderLayers::layer(if arena.is_some() {
+        crate::battle_view::BATTLE_LAYER
+    } else {
+        VOXEL_RENDER_LAYER
+    });
+    let seconds = time.elapsed_secs();
+    for (particle, mut transform, mut visibility, mut material, mut layers) in &mut particles {
         let anchors = match particle.kind {
             Kind::Leaf => &emitters.visible[0],
-            Kind::Snow => &emitters.visible[1],
+            Kind::Precipitation => &emitters.visible[1],
             Kind::Mist => &emitters.visible[2],
             Kind::Frost => &emitters.visible[3],
+            Kind::Glow => &emitters.visible[4],
         };
-        let snow_hidden = particle.kind == Kind::Snow
-            && weather.as_ref().and_then(|w| w.intensity).is_some_and(|v|
-                particle.slot as f32 >= v.y.clamp(0., 1.) * Kind::Snow.count() as f32);
-        if !active || anchors.is_empty() || snow_hidden {
+        if (arena.is_none() && particle.slot >= anchors.len())
+            || (arena.is_some() && particle.kind != Kind::Precipitation)
+            || (particle.kind == Kind::Glow && glow < 0.01)
+        {
             if *visibility != Visibility::Hidden {
                 *visibility = Visibility::Hidden;
             }
             continue;
         }
-        // A stride coprime to the snow pool spreads partial fronts across
-        // the row-ordered terrain without reshuffling as intensity changes.
-        let slot = if particle.kind == Kind::Snow {
-            particle.slot * 97 % anchors.len()
+        let slot = particle.slot;
+        let anchor = if particle.kind == Kind::Precipitation {
+            if slot as f32 >= intensity.max_element() * Kind::Precipitation.count() as f32 {
+                visibility.set_if_neq(Visibility::Hidden);
+                continue;
+            }
+            let site = if let Some(layout) = arena {
+                precipitation::Site::arena(layout, slot)
+            } else {
+                // Spread a light shower across the same stable set of source cells.
+                let point = anchors[slot * 97 % anchors.len()] + offset;
+                precipitation::Site::field(point, frame.tile_size.y / 8., ground.as_ref())
+            };
+            let Some((mut next, paint)) = site.pose(&view.paint, slot, seconds, camera, intensity)
+            else {
+                visibility.set_if_neq(Visibility::Hidden);
+                continue;
+            };
+            if let Some(lens) = lens {
+                let fade = site.lens_gain(next.translation, lens, arena.map(|layout| layout.distance));
+                if fade <= 0. {
+                    visibility.set_if_neq(Visibility::Hidden);
+                    continue;
+                }
+                next.scale *= fade;
+            }
+            layers.set_if_neq(layer.clone());
+            if material.0 != *paint {
+                material.0 = paint.clone();
+            }
+            *transform = next;
+            visibility.set_if_neq(Visibility::Visible);
+            if arena.is_some() {
+                continue;
+            }
+            site.point
         } else {
-            particle.slot
+            let point = anchors[slot] + offset;
+            visibility.set_if_neq(Visibility::Visible);
+            *transform = pose(particle.kind, slot, point, seconds, camera);
+            point
         };
-        let anchor = anchors[slot] + offset;
-        if *visibility != Visibility::Visible {
-            *visibility = Visibility::Visible;
-        }
-        *transform = pose(
-            particle.kind,
-            particle.slot,
-            anchor,
-            time.elapsed_secs(),
-            camera,
-        );
         let distance = (anchor - camera_ground).xz().length_squared();
+        if particle.kind == Kind::Glow {
+            let point = anchor.xz() * Vec2::new(1., -1.);
+            if let Some(height) = cache.as_ref().and_then(|terrain| {
+                crate::footing::resolved_footing_height(&frame, point, &terrain.footing_heights)
+            }) {
+                transform.translation.y += height;
+            }
+            transform.scale *= glow;
+        }
         transform.scale *=
             ((212.0 * 212.0 - distance) / (212.0 * 212.0 - 168.0 * 168.0)).clamp(0.0, 1.0);
     }
@@ -604,14 +760,14 @@ mod tests {
     fn ely_snowfall_covers_the_cleared_outdoor_streets_and_stops_inside() {
         let mut emitters = Emitters::default();
         rebuild(&fixture("MnEly", "kanto", 0), &mut emitters);
-        assert_eq!(emitters.ice.len(), 4);
+        assert_eq!(emitters.precipitation.len(), 4);
         rebuild(
             &fixture("MnElyPokecenter1F", "pokecenter", 0),
             &mut emitters,
         );
-        assert!(emitters.ice.is_empty());
+        assert!(emitters.precipitation.is_empty());
         rebuild(&fixture("MnR11C00R02", "mn_north_shore", 0), &mut emitters);
-        assert!(emitters.ice.is_empty());
+        assert!(emitters.precipitation.is_empty());
     }
 
     #[test]
@@ -621,7 +777,7 @@ mod tests {
         assert_eq!(emitters.leaves.len(), 4);
         rebuild(&fixture("MnR12C00R00", "johto", 0x26), &mut emitters);
         assert!(emitters.leaves.is_empty());
-        assert_eq!(emitters.ice.len(), 4);
+        assert_eq!(emitters.precipitation.len(), 4);
         rebuild(&fixture("MnGrandMarais", "johto", 0x14), &mut emitters);
         assert_eq!(emitters.water.len(), 4);
         emitters
@@ -672,6 +828,7 @@ mod tests {
             .insert_resource(VisualOutdoorWeather {
                 intensity: Some(Vec2::new(0.0, 1.0)),
                 front: Some(VisualSkyFront::Snow),
+                snow_ground: Some(true),
             })
             .init_resource::<Time>()
             .init_resource::<Emitters>()
@@ -682,15 +839,15 @@ mod tests {
             .add_systems(Update, animate);
         app.update();
         let before = app.world().resource::<Emitters>().visible[1].clone();
-        assert_eq!(before.len(), Kind::Snow.count());
+        assert_eq!(before.len(), Kind::Precipitation.count());
         let mut query = app.world_mut().query::<(&Particle, &Transform, &Visibility)>();
         let visible_near = query.iter(app.world()).filter(|(p, t, v)| {
-            p.kind == Kind::Snow
+            p.kind == Kind::Precipitation
                 && **v == Visibility::Visible
                 && t.scale.x > 0.01
                 && (t.translation - native_pivot).xz().length() < 40.0
         }).count();
-        assert!(visible_near > Kind::Snow.count() / 2);
+        assert!(visible_near > Kind::Precipitation.count() / 2);
         // A small player substep cannot reshuffle retained anchor ownership.
         app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].center.x += 4.0;
         app.update();
@@ -698,7 +855,7 @@ mod tests {
         // A genuine distant camera leaves this small source terrain behind.
         app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].center.x += 300.0;
         app.update();
-        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Snow)
+        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Precipitation)
             .all(|(_, _, v)| *v == Visibility::Hidden));
         // No-player retained cameras use their explicit camera origin.
         {
@@ -715,7 +872,7 @@ mod tests {
             weather.front = Some(VisualSkyFront::Clear);
         }
         app.update();
-        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Snow)
+        assert!(query.iter(app.world()).filter(|(p, _, _)| p.kind == Kind::Precipitation)
             .all(|(_, _, v)| *v == Visibility::Hidden));
     }
 
@@ -750,21 +907,21 @@ mod tests {
             .query::<(&Particle, &Transform, &Visibility, &RenderLayers)>();
         let before: Vec<_> = query
             .iter(app.world())
-            .filter(|(p, _, _, _)| p.kind == Kind::Snow)
+            .filter(|(p, _, _, _)| p.kind == Kind::Precipitation)
             .map(|(_, t, v, layers)| {
                 assert_eq!(layers, &RenderLayers::layer(VOXEL_RENDER_LAYER));
                 assert_eq!(*v, Visibility::Visible);
                 t.translation
             })
             .collect();
-        assert_eq!(before.len(), Kind::Snow.count());
+        assert_eq!(before.len(), Kind::Precipitation.count());
         app.world_mut()
             .resource_mut::<Time>()
             .advance_by(std::time::Duration::from_secs(1));
         app.update();
         let after: Vec<_> = query
             .iter(app.world())
-            .filter(|(p, _, _, _)| p.kind == Kind::Snow)
+            .filter(|(p, _, _, _)| p.kind == Kind::Precipitation)
             .map(|(_, t, _, _)| t.translation)
             .collect();
         assert_ne!(before, after);
@@ -783,7 +940,7 @@ mod tests {
                 .iter(app.world())
                 .filter(|(_, _, v, _)| **v == Visibility::Visible)
                 .count(),
-            Kind::Snow.count()
+            Kind::Precipitation.count()
         );
         assert_eq!(
             assets,
@@ -836,7 +993,7 @@ mod tests {
         assert_eq!(emitters.water.len(), 1, "padding cannot emit ocean spray");
         frame = fixture("HallOfFame", "ice_path", ice_path::SMOOTH_ICE_TILE);
         rebuild(&frame, &mut emitters);
-        assert!(emitters.ice.is_empty());
+        assert!(emitters.precipitation.is_empty());
         for map in ["NewBarkTown", "Route29"] {
             frame = fixture(map, "johto", 0x26);
             rebuild(&frame, &mut emitters);
@@ -844,7 +1001,7 @@ mod tests {
                 !emitters.leaves.is_empty(),
                 "reference map must emit leaves: {map}"
             );
-            assert!(emitters.ice.is_empty() && emitters.water.is_empty());
+            assert!(emitters.precipitation.is_empty() && emitters.water.is_empty());
         }
     }
     #[test]

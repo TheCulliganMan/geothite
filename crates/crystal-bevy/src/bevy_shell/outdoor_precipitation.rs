@@ -80,7 +80,20 @@ pub(super) struct WeatherView<'w, 's> {
     #[cfg(feature = "voxel-view")]
     settings: Option<Res<'w, crystal_voxel_view::VoxelViewSettings>>,
     #[cfg(feature = "voxel-view")]
+    world_view: Option<Res<'w, crystal_voxel_view::VoxelViewStatus>>,
+    #[cfg(feature = "voxel-view")]
     battle_view: Option<Res<'w, crystal_voxel_view::BattleViewStatus>>,
+}
+
+/// A move replaces both the local precipitation and its visible sky front.
+pub(super) fn battle_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) -> Option<Weather> {
+    snapshot.battle.as_ref()?;
+    let combat = state.script_runtime.active_battle_combat.as_ref()?;
+    match combat.weather {
+        BattleWeather::Rain => Some(Weather { rain: 1.0, snow: 0.0 }),
+        BattleWeather::Sun | BattleWeather::Sandstorm => Some(Weather::default()),
+        BattleWeather::None => None,
+    }
 }
 
 pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) -> Weather {
@@ -88,20 +101,8 @@ pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) 
     if !world.map_name.starts_with("Mn") {
         return Weather::default();
     }
-    // A move can replace the ambience even without the competitive HUD.
-    if snapshot.battle.is_some()
-        && let Some(combat) = &state.script_runtime.active_battle_combat
-    {
-        match combat.weather {
-            BattleWeather::Rain => {
-                return Weather {
-                    rain: 1.0,
-                    snow: 0.0,
-                };
-            }
-            BattleWeather::Sun | BattleWeather::Sandstorm => return Weather::default(),
-            BattleWeather::None => {}
-        }
+    if let Some(weather) = battle_weather(snapshot, state) {
+        return weather;
     }
     let Some(map) = snapshot.maps.iter().find(|m| m.map_name == world.map_name) else {
         return Weather::default();
@@ -204,7 +205,8 @@ pub(super) fn animate(
             .unwrap_or_default()
     });
     #[cfg(feature = "voxel-view")]
-    let native = view.settings.is_none_or(|s| !s.enabled);
+    let native = view.settings.as_deref().is_none_or(|s| !s.enabled)
+        || !view.world_view.as_deref().is_some_and(|s| s.active);
     #[cfg(not(feature = "voxel-view"))]
     let native = true;
     #[cfg(feature = "fullscreen-scaling")]
@@ -238,9 +240,13 @@ pub(super) fn animate(
                 &shell.shell.session().state().time,
             ));
         }
-        if !native && !battle {
-            // The modeled field already has world-space snow emitters.
-            weather.snow = 0.0;
+        #[cfg(feature = "voxel-view")]
+        if (!battle && !native)
+            || (battle && view.battle_view.as_deref().is_some_and(|s| s.spatial_weather))
+        {
+            // A requested view may still be warming its target. Hand off
+            // only once the corresponding 3D camera owns this presentation.
+            weather = Weather::default();
         }
     }
     let extent = view

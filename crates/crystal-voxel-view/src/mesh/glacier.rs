@@ -1,42 +1,76 @@
-//! The two Voyageurs chambers expose different depths of one ice sheet.
+//! Each exposed ice sheet has a distinct depth, grain and line of crests.
 //! Follow the existing mineral coordinates so pressure bands meet across
 //! the outer enclosure, the scored pillars and the cutaway walls.
-use bevy::math::{IVec2, Vec3};
+use bevy::math::{IVec2, Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::{
-    GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors, cave_cliff, new_bark,
-};
+use super::cave_formations::{Kit, Mount};
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, new_bark};
 
-struct Glacier {
-    deep: Vec3,
-    vein: Vec3,
-    frost: Vec3,
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Glacier {
+    pub(crate) ridge: &'static str,
+    pub(crate) deep: Vec3,
+    pub(crate) vein: Vec3,
+    pub(crate) frost: Vec3,
     // Roof blocks immediately behind the bends and landings, in metatiles.
     crests: &'static [(i32, i32)],
 }
 
-fn chamber(map: &str) -> Option<Glacier> {
+impl Glacier {
+    /// The hanging and upright formations use the same mineral as the crest.
+    pub(crate) fn formations(&self) -> (&'static str, &'static str) {
+        match self.ridge {
+            "JadeRift" => ("GreenFall", "SpringFan"),
+            "VioletBow" => ("RainyVeil", "MoonFan"),
+            _ => ("IcicleFalls", "RimeFan"),
+        }
+    }
+}
+
+pub(crate) fn piece(name: &str) -> Option<&'static crate::model_storage::pieces::Piece> {
+    Kit::Glacier.piece(name)
+}
+
+pub(crate) fn chamber(map: &str) -> Option<Glacier> {
     match map {
+        "MnR17CaveB2F" => Some(Glacier {
+            ridge: "JadeRift",
+            deep: Vec3::new(0.045, 0.130, 0.234),
+            vein: Vec3::new(0.27, 1.01, 0.94),
+            frost: Vec3::new(0.78, 1.04, 1.14),
+            crests: &[(13, 0), (11, 1), (3, 4), (6, 4), (9, 4), (10, 4)],
+        }),
+        "MnR20CaveB1F" => Some(Glacier {
+            ridge: "VioletBow",
+            deep: Vec3::new(0.082, 0.063, 0.243),
+            vein: Vec3::new(0.53, 0.49, 1.34),
+            frost: Vec3::new(0.86, 0.92, 1.38),
+            crests: &[(5, 0), (9, 0), (2, 1), (16, 1), (4, 3), (9, 3), (13, 3)],
+        }),
         "MnSuperiorIceCave1F" => Some(Glacier {
+            ridge: "Serac",
             deep: Vec3::new(0.060, 0.19, 0.25),
             vein: Vec3::new(0.26, 1.10, 1.32),
             frost: Vec3::new(0.80, 1.00, 1.20),
             crests: &[(3, 0), (5, 0), (9, 0), (11, 0), (7, 2), (2, 5), (10, 5)],
         }),
         "MnSuperiorIceCaveB1F" => Some(Glacier {
+            ridge: "Serac",
             deep: Vec3::new(0.035, 0.090, 0.30),
             vein: Vec3::new(0.12, 0.88, 1.38),
             frost: Vec3::new(0.62, 0.96, 1.36),
             crests: &[(2, 0), (4, 0), (7, 0), (11, 1), (6, 4), (9, 5), (11, 6)],
         }),
         "MnVoyageursIce1F" => Some(Glacier {
+            ridge: "VioletBow",
             deep: Vec3::new(0.078, 0.093, 0.37),
             vein: Vec3::new(0.27, 0.92, 1.32),
             frost: Vec3::new(0.88, 0.76, 1.36),
             crests: &[(3, 0), (5, 2), (7, 5), (9, 6), (13, 5), (15, 2), (18, 1)],
         }),
         "MnVoyageursIceB1F" => Some(Glacier {
+            ridge: "JadeRift",
             deep: Vec3::new(0.024, 0.052, 0.23),
             vein: Vec3::new(0.12, 1.32, 0.83),
             frost: Vec3::new(0.56, 0.84, 1.34),
@@ -67,78 +101,29 @@ fn pressure_bands(out: &mut SurfaceMeshData, ice: &Glacier, g: &GridGeometry) {
             let channel = (x * 0.56 + z * 0.35 + fold * 1.2).sin();
             let rim = (1. - (channel - 0.26).abs() * 3.4).max(0.);
             let shade = (0.14 - channel * 0.23).max(0.);
-            base.lerp(ice.deep, shade) + ice.vein * (0.18 * rim * rim)
+            let clear = ((base.z - base.x - 0.19) * 4.).clamp(0., 1.);
+            base.lerp(ice.deep, shade * clear) + ice.vein * (0.18 * rim * rim * clear)
         } else {
             // Compressed layers fold up the face and flatten into the cap.
             // Both edges of a dark bed have a different thickness and hue.
-            let wave = (x * 0.32 + z * 0.23).sin() * 0.53 + (x * 0.64 - z * 0.48).sin() * 0.21;
-            let h = y - wave;
+            let fold = new_bark::meadow_noise(x * 0.23, z * 0.23);
+            let wave = (x * 0.32 + z * 0.23 + fold).sin() * 0.53
+                + (x * 0.64 - z * 0.48).sin() * 0.21;
+            let h = y * (1. + fold * 0.16) - wave;
             let band = |center: f32, width: f32| (1. - (h - center).abs() / width).max(0.);
             let blue = band(1.33, 0.98) + band(3.03, 0.69) + band(4.74, 0.75);
             let aurora = band(2.08, 0.38) + band(3.83, 0.71) * 0.46;
             let seam = band(2.58, 0.22) + band(4.32, 0.29) + band(5.34, 0.34);
             let cap = (y - 4.8).clamp(0., 1.);
-            let light = 0.72 + 0.28 * (x * 0.48 - z * 0.31).sin();
+            let light = (0.62 + 0.21 * (x * 0.48 - z * 0.31).sin() + 0.67 * fold).max(0.12);
             base.lerp(ice.deep, blue * 0.47)
-                + ice.vein * (0.50 * aurora * light)
+                + ice.vein * (0.38 * aurora * light)
                 + ice.frost * (0.19 * seam + 0.12 * cap * light)
         };
         color[..3].copy_from_slice(&tint.to_array());
     }
 }
 
-// A tilted slab fractured into two bevels. Its lower ring is buried inside
-// the solid cap. Carry the enclosing wall's UV and reveal policy to the tip.
-fn slab(
-    out: &mut SurfaceMeshData,
-    ice: &Glacier,
-    g: &GridGeometry,
-    origin: IVec2,
-    foot: Vec3,
-    extent: Vec3,
-    lean: f32,
-) {
-    let ring = [
-        (1., 0.),
-        (0.42, -1.),
-        (-0.74, -0.72),
-        (-1., 0.),
-        (-0.44, 0.95),
-        (0.68, 0.76),
-    ];
-    let scale = Vec3::new(g.tile_width, g.tile_height, g.tile_height);
-    let lower = ring.map(|(x, z)| foot + scale * extent * Vec3::new(x, 0., z));
-    let upper = ring.map(|(x, z)| {
-        foot + scale
-            * Vec3::new(
-                x * extent.x * 0.73 + lean,
-                extent.y + 0.43 * x - 0.32 * z,
-                z * extent.z * 0.67 - 0.21,
-            )
-    });
-    let mut quad = |points: [Vec3; 4], colors: [Vec3; 4]| {
-        let [a, b, c, _] = points;
-        append_quad_colors(
-            out,
-            points.map(|p| p.to_array()),
-            (b - a).cross(c - a).normalize().to_array(),
-            points.map(|p| cave_cliff::rock_uv(p, g, origin.to_array(), true)),
-            colors.map(|c| c.extend(1.).to_array()),
-        );
-    };
-    for (i, shade) in [0.72, 0.43, 0.85, 1.06, 0.67, 0.38].into_iter().enumerate() {
-        let j = (i + 1) % 6;
-        let base = ice.deep * shade;
-        let edge = ice.vein.lerp(ice.frost, 0.43) * shade;
-        quad(
-            [lower[i], lower[j], upper[j], upper[i]],
-            [base, base, edge, edge * 0.83],
-        );
-    }
-    for indices in [[0, 1, 2, 3], [3, 4, 5, 0]] {
-        quad(indices.map(|i| upper[i]), [ice.frost * 1.16; 4]);
-    }
-}
 
 fn crests(mesh: &mut TerrainMeshData, ice: &Glacier, origin: IVec2, g: &GridGeometry) {
     for &(x, z) in ice.crests {
@@ -156,30 +141,19 @@ fn crests(mesh: &mut TerrainMeshData, ice: &Glacier, origin: IVec2, g: &GridGeom
         }
         let (west, _, north, _) = g.bounds(local.x as usize, local.y as usize);
         let seed = (x * 7 + z * 3).rem_euclid(11) as f32 / 11.;
-        let start = mesh.solid.positions.len();
-        for (dx, dz, width, height, lean) in [
-            (1.03, 2.28, 0.77, 3.03 + seed, -0.37),
-            (2.23, 1.59, 1.08, 4.42 - seed, 0.48),
-            (2.84, 2.67, 0.59, 2.93, 0.62),
-        ] {
-            let foot = Vec3::new(
-                west + dx * g.tile_width,
-                4.1 * g.tile_height,
-                north + dz * g.tile_height,
-            );
-            slab(
-                &mut mesh.solid,
-                ice,
-                g,
-                origin,
-                foot,
-                Vec3::new(width, height, 0.86),
-                lean,
-            );
-        }
-        mesh.solid
-            .cutaway_ranges
-            .push(start..mesh.solid.positions.len());
+        let root = Vec3::new(west + 2. * g.tile_width, 4.12 * g.tile_height,
+            north + 2. * g.tile_height);
+        let turn = if (x + z) % 2 == 0 { 0. } else { std::f32::consts::PI };
+        Mount {
+            root,
+            scale: Vec3::new(
+                g.tile_width * 0.947,
+                g.tile_height * (0.834 + seed * 0.192),
+                g.tile_height * 0.938,
+            ),
+            turn: Quat::from_rotation_y(turn),
+            light: ice.vein,
+        }.place(&mut mesh.solid, Kit::Glacier, ice.ridge);
     }
 }
 

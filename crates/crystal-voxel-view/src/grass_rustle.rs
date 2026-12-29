@@ -205,6 +205,7 @@ mod tests {
         let storm = crystal_render_api::VisualOutdoorWeather {
             front: Some(crystal_render_api::VisualSkyFront::Storm),
             intensity: Some(Vec2::X),
+            ..Default::default()
         };
         let calm = outdoor_wind(plane, None, false);
         let gust = outdoor_wind(plane, Some(&storm), false);

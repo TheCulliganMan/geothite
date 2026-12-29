@@ -8,6 +8,13 @@ use bevy::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
 mod material_sync;
+#[cfg(not(target_arch = "wasm32"))]
+mod model_lights;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn register_model_lights(app: &mut App) {
+    app.add_systems(Startup, model_lights::setup);
+}
 
 pub(crate) const MAX_LIGHTS: usize = 32;
 pub(crate) const UV_BASE: f32 = 1248.;
@@ -112,10 +119,29 @@ pub(crate) fn source_window_tag(uv: [f32; 2]) -> bool {
     (SOURCE_UV_BASE..=SOURCE_UV_BASE + 0.25).contains(&uv[1])
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Emitter {
     pub position: Vec4,
     pub direction: Vec4,
+}
+
+impl Emitter {
+    /// A luminous rectangle with half-extents in world units.
+    pub(crate) fn pane(center: Vec3, normal: Vec3, half_width: f32, half_height: f32) -> Self {
+        Self {
+            position: center.extend(half_width),
+            direction: normal.extend(half_height),
+        }
+    }
+
+    /// A small room fixture has a reach and linear RGB instead of a plane.
+    /// Its zero half-height distinguishes it from a window in the same room.
+    pub(crate) fn lamp(center: Vec3, reach: f32, tint: Vec3) -> Self {
+        Self {
+            position: center.extend(reach),
+            direction: tint.extend(0.),
+        }
+    }
 }
 
 /// Recover each separate, outward-facing pane from its authored triangles.
@@ -203,10 +229,12 @@ pub(crate) fn collect(mesh: &SurfaceMeshData) -> Vec<Emitter> {
             if width < 1. || height < 2. {
                 return None;
             }
-            Some(Emitter {
-                position: ((low + high) * 0.5 + normal * 0.5).extend(width * 0.5),
-                direction: normal.extend(height * 0.5),
-            })
+            Some(Emitter::pane(
+                (low + high) * 0.5 + normal * 0.5,
+                normal,
+                width * 0.5,
+                height * 0.5,
+            ))
         })
         .collect()
 }
@@ -244,10 +272,12 @@ fn emitter_span(positions: &[Vec4; MAX_LIGHTS]) -> usize {
 pub(crate) fn sync(
     frame: Res<crystal_render_api::VisualWorldFrame>,
     clock: Option<Res<crystal_render_api::VisualWorldClock>>,
+    period: Option<Res<crystal_render_api::VisualWorldLighting>>,
     status: Res<crate::VoxelViewStatus>,
     cache: Res<crate::TerrainRevisionCache>,
     mut materials: ResMut<Assets<crate::VoxelMaterial>>,
     mut previous: Local<Option<material_sync::Lighting>>,
+    #[cfg(not(target_arch = "wasm32"))] mut model_lights: model_lights::Lights,
 ) {
     if status.scene_held {
         return;
@@ -256,24 +286,25 @@ pub(crate) fn sync(
         && !cache.is_changed()
         && !status.is_changed()
         && !materials.is_changed()
+        && !period.as_ref().is_some_and(|period| period.is_changed())
         && !clock.as_ref().is_some_and(|clock| clock.is_changed())
     {
         return;
     }
-    let active = status.active
+    let current = status.active
+        && cache
+            .built_frame
+            .as_ref()
+            .is_some_and(|built| built.map_id == frame.map_id);
+    let active = current
         && enabled(&frame.map_id)
         && !crate::interior_cutaway::is_cave(&frame)
         && !frame
             .tiles
             .first()
-            .is_some_and(|tile| crate::interior::has_back_wall(&tile.source.tileset_id))
-        && cache
-            .built_frame
-            .as_ref()
-            .is_some_and(|built| built.map_id == frame.map_id);
+            .is_some_and(|tile| crate::interior::has_back_wall(&tile.source.tileset_id));
     let seconds = clock.as_ref().and_then(|v| v.seconds_of_day());
-    let room_mode = if status.active && !cache.city_emitters.is_empty()
-        && cache.built_frame.as_ref().is_some_and(|built| built.map_id == frame.map_id) {
+    let room_mode = if current && !cache.city_emitters.is_empty() {
         crate::mesh::northstar_room_relief::luminaires::mode(&frame).unwrap_or(0.)
     } else { 0. };
     let strength = if room_mode > 0. { 1. } else if active { seconds.map_or(0., gain) } else { 0. };
@@ -286,7 +317,7 @@ pub(crate) fn sync(
         .actors
         .iter()
         .find(|a| a.id == crystal_render_api::VisualActorId::Player)
-        .map_or(Vec3::ZERO, |a| {
+        .map_or_else(|| crate::visual_point_to_voxel(frame.view_center, 0.), |a| {
             crate::visual_point_to_voxel(crate::footing::actor_ground_point(&frame, a), 0.)
         });
     let (positions, directions) = if strength > 0. {
@@ -315,16 +346,28 @@ pub(crate) fn sync(
         0.,
         0.,
     );
-    material_sync::sync(
-        &mut materials,
-        &mut previous,
-        material_sync::Lighting {
-            night,
-            panorama_night,
-            positions,
-            directions,
-        },
-    );
+    let lighting = material_sync::Lighting {
+        night,
+        panorama_night,
+        positions,
+        directions,
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let dark = period.as_deref() == Some(&crystal_render_api::VisualWorldLighting::Dark);
+        let sources = if !current || dark || !frame.map_id.starts_with("Mn") {
+            model_lights::Sources::Off
+        } else if room_mode > 0. || enabled(&frame.map_id) {
+            model_lights::Sources::Shared(&lighting)
+        } else if let Some(tint) = crate::mesh::cave_landmarks::reflected_light(&frame.map_id) {
+            model_lights::Sources::Cave(&cache.city_emitters, offset, tint)
+        } else {
+            // Static surfaces have already received these fixtures at bake time.
+            model_lights::Sources::Baked(&cache.city_emitters, offset)
+        };
+        model_lights.update(frame.tile_size.y, player, sources);
+    }
+    material_sync::sync(&mut materials, &mut previous, lighting);
 }
 
 #[cfg(test)]

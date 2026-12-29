@@ -160,8 +160,16 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     var color = mix(horizon, blue, gradient);
     // A rose belt opposite the light, a warm low bow facing it. Cold routes
     // soften the contrast and lake vapor lifts only the first few degrees.
+    let rose = mix(vec3<f32>(0.132, 0.036, 0.155), vec3<f32>(0.38, 0.128, 0.032), to_light);
     color += direct * haze * ((1.0 - twilight) * day * vec3<f32>(-0.054, 0.026, 0.071)
-        + twilight * mix(vec3<f32>(0.096, 0.022, 0.112), vec3<f32>(0.32, 0.112, 0.025), to_light));
+        + twilight * rose);
+    // Keep a cooler upper sky above the low sun. The belt of warm light
+    // narrows as the sun drops and is extinguished under a storm deck.
+    let belt = direct * twilight * (1.0 - night);
+    let shade = mix(vec3<f32>(0.21,0.19,0.39), blue, 0.42);
+    color = mix(color, shade, belt * smoothstep(0.075, 0.55, h) * 0.78);
+    color += vec3<f32>(0.32, 0.125, 0.014) * belt * pow(to_light, 5.0)
+        * (1.0 - smoothstep(0.015, 0.13, h));
     color = mix(color, sky.cloud.rgb, (0.14 + 0.36 * gradient) * snow * smoothstep(0.0, 0.25, h));
     color += mix(vec3<f32>(0.018, 0.049, 0.117), vec3<f32>(0.46, 0.28, 0.103), day)
         * direct * pow(light, 18.0) * smoothstep(0.0, 0.19, h);
@@ -221,69 +229,128 @@ fn ridge_field(q:vec2<f32>)->f32 {
     let fine=sheet_noise(q*8.4+vec2<f32>(-21.4,11.2));
     return land*0.64+folds*0.27+fine*0.09;
 }
-fn treeline(dir:vec2<f32>,density:f32)->f32 {
-    let turn=fract(atan2(dir.y,dir.x)/6.283185307+1.0);
-    let lane=turn*270.0;
-    let cell=floor(lane);
-    let seed=hash(vec3<f32>(cell,17.0,9.0));
-    let offset=0.29+hash(vec3<f32>(cell,8.1,12.4))*0.42;
-    let crown=pow(max(0.0,1.0-abs(fract(lane)-offset)*2.24),1.65);
-    let taper=smoothstep(0.14,0.8,seed);
-    return crown*taper*(0.003+0.006*density);
+// Whole revolutions have an integral number of trees. The crowded, shorter
+// row fills the gaps between the crowns on the forward ridge.
+fn treeline(lane: f32, seed: f32, forest: f32) -> f32 {
+    let cell = floor(lane);
+    let size = hash(vec3<f32>(cell, seed, 9.0));
+    let offset = 0.37 + hash(vec3<f32>(cell, 8.1, seed)) * 0.26;
+    let flank = abs(fract(lane) - offset) / (0.20 + 0.16 * size);
+    let pine = max(0.0, 1.0 - flank);
+    let crown = mix(max(0.0, 1.0 - flank * flank), pine * pine, forest);
+    return crown * (0.21 + 0.79 * size) * mix(0.006, 0.018, forest);
 }
+
+// Project the bottom of the dome onto a distant plain. Using only the
+// azimuth here would stretch every dot at the skyline all the way down.
+fn lowland(ray: vec3<f32>, depth: f32, forest: f32, snow: f32,
+    ground: vec3<f32>, day: f32) -> vec3<f32> {
+    let p = ray.xz * (2.1 / (0.24 + depth));
+    let fold = sheet_noise(p + vec2<f32>(4.1, -2.3));
+    let q = p * 1.86 + vec2<f32>(fold * 0.61, fold * 0.09);
+    let grove = sheet_noise(q);
+    let leaves = sheet_noise(q * 6.3);
+    let edges = smoothstep(0.53, 0.78, grove + (leaves - 0.5) * 0.21);
+    let shade = mix(edges, 0.56 * grove + 0.44 * edges, forest);
+    let light = mix(vec3<f32>(1.37, 1.16, 0.89), vec3<f32>(1.11, 1.18, 1.09), forest);
+    let timber = mix(vec3<f32>(0.61, 0.77, 0.65), vec3<f32>(0.45, 0.62, 0.74), snow);
+    let meadow = mix(light, vec3<f32>(1.15, 1.17, 1.21), snow);
+    let paint = mix(meadow, timber, shade * mix(0.64, 0.86, forest));
+    let modulation = paint * (0.81 + 0.28 * fold + 0.06 * leaves);
+    return ground * mix(vec3<f32>(1.0), modulation, smoothstep(0.0, 0.24, depth) * (0.43 + 0.57 * day));
+}
+
+fn lake_horizon(dir: vec2<f32>, depth: f32, facing: f32, ridges: vec3<f32>,
+    near_land: vec3<f32>, far_land: vec3<f32>, day: f32, pixel: f32) -> vec3<f32> {
+    // Cross the ripples along the horizon, with less contrast at a distance.
+    // Two offsets trace a closed loop through the wrapped renderer clock.
+    let phase = sky_elapsed() * 23.2710567;
+    let drift = vec2<f32>(sin(phase), cos(phase));
+    let bank = noise(vec3<f32>(dir * 17.3 + drift * 0.38, depth * 83.0 + drift.y * 0.51));
+    let lines = noise(vec3<f32>(dir * 52.0 + drift * 0.85, depth * 231.0 - drift.x * 0.65));
+    let fine = 1.0 - smoothstep(0.002, 0.006, pixel);
+    let wave = (bank - 0.5) * 0.83 + (lines - 0.5) * fine;
+    let sample_height = depth + wave * (0.009 + depth * 0.24);
+    let spread = 0.002 + 1.5 * pixel + 0.17 * depth;
+    let land = mix(near_land, far_land, smoothstep(ridges.x - spread, ridges.y + spread, sample_height));
+    let sky_weight = smoothstep(ridges.z - spread, ridges.z + spread, sample_height);
+    let reflected = mix(land, sky.horizon.rgb, sky_weight);
+    let water = mix(vec3<f32>(0.003, 0.008, 0.022), vec3<f32>(0.070, 0.195, 0.295), day);
+    let fresnel = 0.72 - 0.47 * smoothstep(0.0, 0.32, depth);
+    var result = mix(water, reflected, fresnel) * (1.0 + 0.16 * wave);
+    let bits = u32(floor(max(0.0, sky.sun.w - 1.0) / 2.0));
+    let clear = 1.0 - 0.94 * clamp(sky.sun.w - 1.0 - f32(bits) * 2.0, 0.0, 1.0);
+    let glint = smoothstep(0.055, 0.61, wave) * smoothstep(0.0, 0.038, depth);
+    let path = pow(max(0.0, facing), 36.0) * clear * (0.18 + 0.82 * sky.zenith.w);
+    let glint_color = mix(vec3<f32>(0.035,0.067,0.13),vec3<f32>(0.93,0.56,0.20),day);
+    result += glint_color * path * (glint * 0.73 + 0.075) * sky_weight;
+    if (bits & 1u) != 0u && sky.parameters.y > 0.0 && depth < 0.6 {
+        let reflected_ray = normalize(vec3<f32>(dir.x, sample_height + wave * 0.026, dir.y));
+        result += northern_lights(reflected_ray) * sky.parameters.y * clear * clear
+            * (0.18 + 0.18 * glint) * sky_weight * (1.0 - smoothstep(0.28, 0.6, depth));
+    }
+    return result;
+}
+
 fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
-    let shore=sky.cloud.w;
-    let relief=sky.center.w;
-    let height=ray.y+sky.parameters.w;
-    let edge=clamp(fwidth(height)*0.85,0.0008,0.004);
-    if height>0.19{return sky_color;}
-    let day=sky.parameters.z*(1.0-0.73*sky.zenith.w);
-    let night=sky.parameters.y;
-    let dir=ray.xz/max(length(ray.xz),0.001);
-    let q=vec2<f32>(dot(dir,vec2<f32>(3.1,7.7)),dot(dir,vec2<f32>(-7.8,3.5)));
-    let r0=ridge_field(q*0.69+vec2<f32>(19.3,9.2));
-    let r1=ridge_field(q*1.12+vec2<f32>(5.2,-14.9));
-    let r2=ridge_field(q*1.45+vec2<f32>(-8.4,7.7));
-    let texture=sheet_noise(q*17.3);
-    let forest=smoothstep(0.12,0.62,relief);
-    let farline=0.008+relief*(0.011+0.032*r0);
-    let midline=0.004+relief*(0.008+0.022*r1);
-    let nearline=0.002+relief*(0.005+0.014*r2)+treeline(dir,forest);
-    // The distant silhouette has its own mineral/foliage pigment, with
-    // modest relief shading rather than a veil of sky-colored fog.
-    let air=sky.horizon.rgb;
-    let sun=0.52+0.48*dot(dir,sky.sun.xz/max(length(sky.sun.xz),0.001));
-    let illumination=0.76+0.23*sun;
-    let cold=sky.horizon.w*day;
-    let field=mix(vec3<f32>(0.115,0.165,0.070),vec3<f32>(0.064,0.133,0.112),forest);
-    let hills=mix(field,vec3<f32>(0.29,0.39,0.44),cold*0.58);
-    let daylight=mix(vec3<f32>(0.21,0.27,0.30),hills,day);
-    let pigment=daylight*illumination*(0.81+0.24*texture);
-    let night_dark=vec3<f32>(0.28,0.36,0.49);
-    let ground=mix(pigment,air*night_dark,night*0.95);
-    let distant=ground*0.73;
-    let middle=ground*0.87;
-    let close=ground;
-    // Analytic edge antialiasing keeps fine crowns in place during a walking
-    // camera orbit rather than making the horizon crawl.
-    var hills_color=mix(distant,sky_color,smoothstep(farline-edge,farline+edge,height));
-    hills_color=mix(middle,hills_color,smoothstep(midline-edge,midline+edge,height));
-    hills_color=mix(close,hills_color,smoothstep(nearline-edge,nearline+edge,height));
-    // The lake reflects its distant shore but not the fictitious land under
-    // the camera. Low, broken horizontal wave bands at the water horizon.
-    let sheen=sheet_noise(dir*17.4+vec2<f32>(height*121.0,3.7));
-    let water=mix(air*0.40,vec3<f32>(0.105,0.28,0.43),day);
-    let reflected=mix(water,distant,0.36*smoothstep(-0.12,0.0,height))
-        +vec3<f32>((sheen-0.5)*0.028*day);
-    let lower=mix(close,reflected,shore);
-    return mix(lower,hills_color,smoothstep(-0.008-edge,-0.003+edge,height));
+    let shore = sky.cloud.w;
+    let relief = sky.center.w;
+    let height = ray.y + sky.parameters.w;
+    let pixel = max(fwidth(height), 0.0001);
+    let edge = clamp(pixel * 0.77, 0.00055, 0.006);
+    if height > 0.14 { return sky_color; }
+    let day = sky.parameters.z;
+    let dir = ray.xz / max(length(ray.xz), 0.001);
+    let q = vec2<f32>(dot(dir,vec2<f32>(3.1,7.7)),dot(dir,vec2<f32>(-7.8,3.5)));
+    let r0 = ridge_field(q * 0.69 + vec2<f32>(19.3,9.2));
+    let r1 = ridge_field(q * 1.12 + vec2<f32>(5.2,-14.9));
+    let r2 = ridge_field(q * 1.45 + vec2<f32>(-8.4,7.7));
+    let forest = smoothstep(0.12, 0.62, relief);
+    let turn = fract(atan2(dir.y, dir.x) / 6.283185307 + 1.0);
+    let filter_width = 1.0 - smoothstep(0.003, 0.011, pixel);
+    let pines = max(treeline(turn * 460.0, 17.0, forest),
+        0.68 * treeline(turn * 705.0, 21.4, forest)) * filter_width;
+    let stand = smoothstep(0.22, 0.71, r2);
+    let nearline = 0.001 + (0.004 + 0.023 * relief) * r2 + pines * (0.33 + 0.67 * stand);
+    let midline = max(nearline + 0.001, 0.005 + relief * (0.004 + 0.048 * r1) + pines * 0.27);
+    let farline = max(midline + 0.001, 0.009 + relief * (0.009 + 0.081 * r0));
+
+    let facing = dot(dir, sky.sun.xz / max(length(sky.sun.xz), 0.001));
+    let snow = sky.horizon.w;
+    let field = mix(vec3<f32>(0.15,0.202,0.075), vec3<f32>(0.043,0.114,0.094), forest);
+    let hills = mix(field, vec3<f32>(0.28,0.39,0.50), snow * (0.92 - 0.34 * forest));
+    let blue_hour = mix(vec3<f32>(0.004,0.009,0.019), vec3<f32>(0.032,0.044,0.095), sky.zenith.w);
+    let light = day * (1.0 - 0.53 * sky.zenith.w);
+    let ground = mix(blue_hour, hills, light) * (0.94 - 0.13 * facing);
+    let air = sky.horizon.rgb;
+    let warmth = max(facing, 0.0) * sky.zenith.w * day;
+    let distant = mix(ground, air, 0.39 + 0.21 * warmth);
+    let middle = mix(ground, air, 0.17 + 0.12 * warmth);
+    let close = ground * (0.87 + 0.13 * r2);
+    var hills_color = mix(distant, sky_color, smoothstep(farline - edge, farline + edge, height));
+    hills_color = mix(middle, hills_color, smoothstep(midline - edge, midline + edge, height));
+    hills_color = mix(close, hills_color, smoothstep(nearline - edge, nearline + edge, height));
+    if height >= edge { return hills_color; }
+    let depth = max(-height, 0.0);
+    var lower = close;
+    if shore < 1.0 { lower = lowland(ray, depth, forest, snow, ground, day); }
+    if shore > 0.0 {
+        let lake = lake_horizon(dir, depth, facing, vec3<f32>(nearline, midline, farline),
+            close, distant, day, pixel);
+        lower = mix(lower, lake, shore);
+    }
+    return mix(lower, hills_color, smoothstep(-edge, edge, height));
 }
 
 @fragment
 fn fragment(in: SkyVertexOutput) -> @location(0) vec4<f32> {
     let ray = normalize(in.world_position.xyz - mesh_view_bindings::view.world_position.xyz);
     if sky.sun.w > 0.5 {
-        return vec4<f32>(distant_shore(ray, northstar(ray)), 1.0);
+        let landscape = distant_shore(ray, northstar(ray));
+        // Only the arena supplies palette fades. Apply them after all sky
+        // light, including the moon and stars, at the source flash strength.
+        let darkened = landscape * (1.0 - sky.center.x);
+        return vec4<f32>(mix(darkened, vec3<f32>(1.0), sky.center.y), 1.0);
     }
     let summit = sky.parameters.w;
     // At the summit the camera looks down into the lower atmosphere. Continue

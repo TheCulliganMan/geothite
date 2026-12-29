@@ -9342,8 +9342,12 @@ fn render_playfield(
     rendered.visual_lighting = crystal_render_api::VisualWorldLighting::from_source_palette(effective_time_of_day);
     // Rooftops keep native fixed-palette pixels but expose the RTC to the 3D sky.
     rendered.visual_clock_enabled = (map.attributes.time_of_day.is_none()
-        && map.attributes.environment.as_deref().is_some_and(|environment|
-            environment.eq_ignore_ascii_case("town") || environment.eq_ignore_ascii_case("route")))
+        && map.attributes.environment.as_deref().is_some_and(|environment| {
+            environment.eq_ignore_ascii_case("town")
+                || environment.eq_ignore_ascii_case("route")
+                || (snapshot.overworld.map_name.starts_with("Mn")
+                    && environment.eq_ignore_ascii_case("forest"))
+        }))
         || crystal_render_api::is_open_air_rooftop(&snapshot.overworld.map_name,&map.attributes.tileset_name);
     rendered.tile = Some(snapshot.overworld.tile);
     // A battle may have started directly from a save with no staged map.

@@ -9,6 +9,22 @@ pub(crate) const SOURCE_PAINT_UV: [f32; 2] = [85000., 0.];
 // Northstar studio models have fixed linear pigments. Apply the scene's
 // actual sky and sun to these and their fittings, including at night.
 pub(crate) const ATLAS_PAINT_UV: [f32; 2] = [86_400., 0.];
+
+/// Both material factors stay constant on a glTF primitive. Keep them in
+/// negative V, with six bits each, so ordinary atlas paint still batches
+/// with enamel, glazed ceramics and hardware.
+pub(crate) fn material_uv(roughness: f32, metallic: f32) -> [f32; 2] {
+    let quantize = |v: f32| (v.clamp(0., 1.) * 63.).round();
+    let packed = quantize(roughness) * 64. + quantize(metallic);
+    [ATLAS_PAINT_UV[0], -1. - packed]
+}
+
+// The rough mineral surface, in a fixed studio pigment.
+pub(crate) const ATLAS_STONE_UV: [f32; 2] = [86_701., 85_000.];
+// Emissive glass. Only the wick and its enclosure carry this material.
+pub(crate) const ATLAS_LIGHT_UV: [f32; 2] = [86_700., 1.];
+/// Hand-colored clear ice. Preserve the facets and add a view-dependent rim.
+pub(crate) const ATLAS_FROST_UV: [f32; 2] = [86_702., 0.];
 // Native dry-stone pigment with the same world-anchored mineral detail as sea stones.
 pub(crate) const SOURCE_STONE_UV: [f32; 2] = [85000., 85000.];
 // Raised brick geometry has already been fitted to its pier's source-corner
@@ -99,6 +115,13 @@ pub(crate) const TOWN_SLATE_BASE: f32 = 1328.;
 // whether their drawing is an authored lamp. Two disjoint bands keep dark
 // glass out of the nighttime emitter list.
 pub(crate) const SOURCE_GLASS_BASE: f32 = 1216.;
+
+/// Encode a point on a closed pane. Dark glazing reflects without emitting.
+pub(crate) fn source_glass_uv([u, v]: [f32; 2], lit: bool) -> [f32; 2] {
+    let base = SOURCE_GLASS_BASE + if lit { 2. } else { 0. };
+    [u.clamp(0., 1.), base + v.clamp(0., 1.)]
+}
+
 /// Tag the closed pane's local XY extent independently of its native lamp
 /// identity. Both compact office bays and continuous museum bands share it.
 pub(crate) fn mark_source_glass(
@@ -110,12 +133,10 @@ pub(crate) fn mark_source_glass(
     let [left, right, bottom, top] = bounds;
     for i in vertices {
         let p = mesh.positions[i];
-        mesh.uvs[i] = [
-            ((p[0] - left) / (right - left)).clamp(0., 1.),
-            SOURCE_GLASS_BASE
-                + if lit { 2. } else { 0. }
-                + ((p[1] - bottom) / (top - bottom)).clamp(0., 1.),
-        ];
+        mesh.uvs[i] = source_glass_uv(
+            [(p[0] - left) / (right - left), (p[1] - bottom) / (top - bottom)],
+            lit,
+        );
     }
 }
 pub(crate) fn source_glass_coordinates(uv: [f32; 2]) -> Option<([f32; 2], bool)> {

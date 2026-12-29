@@ -23,21 +23,21 @@ pub(super) fn register(app: &mut App) {
     tilt_shift::register(app);
     app.add_systems(
         Update,
-        sync_route_shadow_filter.after(crate::sync_voxel_view),
-    );
-    app.add_systems(
-        Update,
-        sync_cave_palette_tonemapping.after(crate::sync_voxel_view),
-    );
-    app.add_systems(
-        Update,
-        sync_exterior_grade.after(crate::sync_voxel_atmosphere),
+        (
+            sync_route_shadow_filter,
+            sync_cave_palette_tonemapping,
+            sync_exterior_grade.after(crate::sync_voxel_atmosphere),
+        )
+            .after(crate::sync_voxel_view)
+            .run_if(crate::can_refresh_field),
     );
     app.add_systems(
         PostUpdate,
         (
             sync_overlay_format,
-            sync_tilt_shift.after(bevy::camera::CameraUpdateSystems),
+            sync_tilt_shift
+                .after(bevy::camera::CameraUpdateSystems)
+                .run_if(crate::can_refresh_field),
         ),
     );
 }
@@ -180,12 +180,37 @@ fn exploration_focus(frame: &crystal_render_api::VisualWorldFrame) -> bool {
         })
 }
 
+/// Project the visible body from its actual support, including a lifted
+/// traversal pose. The classic sprite remains the fallback for unmodeled art.
+fn subject(
+    frame: &crystal_render_api::VisualWorldFrame,
+    id: crystal_render_api::VisualActorId,
+    heights: &[f32],
+    traversal: Option<&crystal_render_api::VisualPlayerTraversal>,
+) -> Option<(Vec3, f32)> {
+    let actor = frame.actors.iter().find(|actor| actor.id == id)?;
+    let foot = crate::footing::actor_ground_point(frame, actor);
+    let ground = crate::footing::traversal_height(frame, actor, heights, traversal)
+        .map(|(height, _)| height)
+        .or_else(|| crate::footing::footing_height(frame, foot))
+        .unwrap_or(0.);
+    let half_height = if frame.map_id.starts_with("Mn") {
+        crate::new_bark_actors::modeled_character_height(frame, actor)
+            .unwrap_or(actor.size.y.max(frame.tile_size.y * 2.)) * 0.5
+    } else {
+        frame.tile_size.y
+    };
+    let torso = crate::footing::visual_point_to_voxel(foot, ground + half_height);
+    Some((torso, half_height))
+}
+
 fn sync_tilt_shift(
     mut commands: Commands,
     settings: Option<Res<crate::VoxelViewSettings>>,
     frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
     terrain: Option<Res<crate::TerrainRevisionCache>>,
     traversal: Option<Res<crystal_render_api::VisualPlayerTraversal>>,
+    speech: Option<Res<crystal_render_api::VisualFieldSpeech>>,
     entry: Option<Res<crystal_render_api::VisualWorldEntryEffect>>,
     adapter: Option<Res<RenderAdapterInfo>>,
     mut cameras: Query<
@@ -208,21 +233,15 @@ fn sync_tilt_shift(
     let heights = terrain
         .as_ref()
         .map_or(&[][..], |t| t.footing_heights.as_slice());
-    let focus = frame
-        .actors
-        .iter()
-        .find(|actor| actor.id == crystal_render_api::VisualActorId::Player)
-        .map(|actor| {
-            let foot = crate::footing::actor_ground_point(&frame, actor);
-            let ground =
-                crate::footing::traversal_height(&frame, actor, heights, traversal.as_deref())
-                    .map(|(height, _)| height)
-                    .or_else(|| crate::footing::footing_height(&frame, foot))
-                    .unwrap_or(0.0);
-            // Focus on the body, between the feet and head, rather than the
-            // ground or the camera rig's scenery-height composition target.
-            crate::footing::visual_point_to_voxel(foot, ground + frame.tile_size.y)
-        });
+    let focus = (enabled && frame.active && settings.enabled).then(|| {
+        subject(&frame, crystal_render_api::VisualActorId::Player, heights, traversal.as_deref())
+    }).flatten();
+    // Speaker identity stays valid while the page waits for input. The
+    // printer's per-character changes must never pump the focus band.
+    let speaker = speech.as_deref()
+        .filter(|s| focus.is_some() && frame.map_id.starts_with("Mn") && s.map_id == frame.map_id)
+        .and_then(|s| s.speaker)
+        .and_then(|id| subject(&frame, id, heights, None));
     for (entity, camera, projection, transform, current) in &mut cameras {
         let active = enabled
             && camera.is_active
@@ -235,18 +254,17 @@ fn sync_tilt_shift(
         let entry = entry
             .as_deref()
             .filter(|e| e.active && camera.is_active && frame.active && settings.enabled);
-        let band = focus.filter(|_| active).and_then(|focus| {
-            TiltShift::for_trainer(projection, transform, focus, frame.tile_size.y, height).map(
-                |band| {
-                    if quality == Quality::High && crate::minnesota::outdoors(&frame.map_id) {
-                        band.native_landscape()
-                    } else if exploration_focus(&frame) {
-                        band.readable_exterior()
-                    } else {
-                        band
-                    }
-                },
-            )
+        let band = focus.filter(|_| active).and_then(|(torso, half)| {
+            let mut band = TiltShift::for_trainer(projection, transform, torso, half, height)?;
+            if quality == Quality::High && frame.map_id.starts_with("Mn") {
+                band = band.native_scene();
+            } else if frame.map_id.starts_with("Mn") || exploration_focus(&frame) {
+                band = band.readable_exterior();
+            }
+            if let Some((torso, half)) = speaker {
+                band.include_speaker(projection, transform, torso, half);
+            }
+            Some(band)
         });
         let band = match (band, entry) {
             (Some(band), Some(entry)) => Some(band.with_entry(entry)),
@@ -644,7 +662,7 @@ mod tests {
             readable.band.w > 6. && readable.band.w < 8.,
             "gentle edge softness remains"
         );
-        let landscape = original.native_landscape();
+        let landscape = original.native_scene();
         assert_eq!(landscape.band.x, original.band.x);
         assert!(landscape.band.y >= 0.27);
         assert!(landscape.band.w > 3.0 && landscape.band.w < 3.5);

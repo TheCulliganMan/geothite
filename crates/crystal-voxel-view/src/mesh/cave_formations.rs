@@ -1,11 +1,12 @@
 //! Solid wall details. Units are eight-pixel source cells, before the
 //! active view's scale. The back of each fitting intersects the wall.
-use std::f32::consts::TAU;
+use bevy::math::{Quat, Vec3};
 
-use bevy::math::Vec3;
+mod mount;
+pub(super) use mount::{Kit, Mount};
 
 use super::cave_landmarks::Feature;
-use super::{SurfaceMeshData, modeled_interiors};
+use super::SurfaceMeshData;
 
 pub(super) fn face(out: &mut SurfaceMeshData, points: [Vec3; 3], color: Vec3) {
     let [a, b, c] = points;
@@ -20,155 +21,86 @@ pub(super) fn face(out: &mut SurfaceMeshData, points: [Vec3; 3], color: Vec3) {
     out.indices.extend([first, first + 1, first + 2]);
 }
 
-// Faceted crystal with an oblique point. The cold formations hang downward
-// with the wider, cloudy end embedded in the glacier.
-fn crystal(out: &mut SurfaceMeshData, base: Vec3, axis: Vec3, radius: f32, tint: Vec3) {
-    let side = axis.normalize().cross(Vec3::Z).normalize();
-    let across = axis.normalize().cross(side);
-    let ring = |i: usize| {
-        let (s, c) = (TAU * i as f32 / 6.).sin_cos();
-        (side * c + across * s) * radius
-    };
-    for (i, strength) in [0.55, 0.83, 1.1, 0.70, 0.57, 0.97].into_iter().enumerate() {
-        let a = ring(i);
-        let b = ring(i + 1);
-        let lower = base + a;
-        let right = base + b;
-        let shoulder = base + axis * 0.69;
-        let upper = shoulder + a * 0.74;
-        let next = shoulder + b * 0.74;
-        let tone = tint * strength;
-        face(out, [lower, right, next], tone * 0.82);
-        face(out, [lower, next, upper], tone);
-        face(
-            out,
-            [upper, next, base + axis],
-            tone * 1.4 + Vec3::splat(0.42),
-        );
-        face(out, [right, lower, base], tint * 0.4);
-    }
-}
-
-// A bracket fungus grows in overlapping fans. The pale growing edge and
-// radial gills are visible from different elevations of the orbit camera.
-fn bracket(out: &mut SurfaceMeshData, root: Vec3, size: f32, tint: Vec3) {
-    let rim = |i: usize| {
-        let (s, c) = (TAU * i as f32 / 20.).sin_cos();
-        Vec3::new(
-            c,
-            s * 0.12 + if i.is_multiple_of(2) { 0.03 } else { 0. },
-            s * 0.84,
-        ) * size
-    };
-    for i in 0..10 {
-        let a = root + rim(i);
-        let b = root + rim(i + 1);
-        let down = Vec3::Y * (0.09 * size);
-        let vein = if i.is_multiple_of(2) { 0.55 } else { 0.68 };
-        face(out, [root + down * 3., b, a], tint * vein);
-        face(out, [a, b, b - down], tint * 1.7 + Vec3::splat(0.35));
-        face(out, [a, b - down, a - down], tint * 1.7 + Vec3::splat(0.35));
-        face(
-            out,
-            [root - down * 1.8, a - down, b - down],
-            tint * (1.7 - vein),
-        );
-    }
-}
-
-fn lantern(out: &mut SurfaceMeshData, center: Vec3, tint: Vec3) {
-    let mut part = |offset: Vec3, extent: Vec3, color: Vec3| {
-        let low = center + offset - extent;
-        let high = center + offset + extent;
-        modeled_interiors::architecture_box(
-            out,
-            [low.x, high.x, low.y, high.y, low.z, high.z],
-            color.to_array(),
-        );
-    };
-    let iron = Vec3::new(0.07, 0.09, 0.145);
-    let brass = Vec3::new(0.62, 0.29, 0.07);
-    part(-Vec3::Z * 0.65, Vec3::new(0.34, 0.63, 0.51), iron);
-    part(
-        Vec3::ZERO,
-        Vec3::new(0.25, 0.38, 0.22),
-        tint * 2.6 + Vec3::splat(0.42),
-    );
-    for sign in [-1., 1.] {
-        part(Vec3::Y * sign * 0.43, Vec3::new(0.36, 0.075, 0.31), brass);
-        part(
-            Vec3::new(sign * 0.23, 0., 0.22),
-            Vec3::new(0.032, 0.39, 0.035),
-            iron,
-        );
-    }
-    part(Vec3::Y * 0.58, Vec3::new(0.46, 0.09, 0.41), iron);
-    part(Vec3::Z * 0.23, Vec3::new(0.26, 0.03, 0.03), iron);
-}
-
 pub(super) fn append(
     out: &mut SurfaceMeshData,
     anchor: Vec3,
     unit: f32,
+    map: &str,
     feature: Feature,
     light: Vec3,
     seed: f32,
-) -> Vec3 {
-    let start = out.positions.len();
-    let center = match feature {
+) -> Option<Vec3> {
+    match feature {
         Feature::Calcite => {
-            let base = anchor + Vec3::new(0., 0.14, 0.13);
-            for (x, lean, height, radius) in [
-                (-0.64, -0.56, 1.9, 0.28),
-                (0.62, 0.55, 2.45, 0.32),
-                (-0.18, seed - 0.56, 3.0 + seed, 0.46),
-                (0.3, 0.25, 1.6, 0.24),
-            ] {
-                crystal(
-                    out,
-                    base + Vec3::X * x,
-                    Vec3::new(lean, height, 0.44),
-                    radius,
-                    light,
-                );
-            }
-            base + Vec3::new(0., 1.85, 0.55)
+            let name = match map {
+                "MnR12Cave1F" => "ColdSpar",
+                "MnInnerBasin" if seed < 0.65 => "Rimstone",
+                "MnInnerBasin" => "ColdSpar",
+                "MnR17CaveB1F" | "MnR20Cave1F" => "VioletSpar",
+                "MnR05RockCut" if seed < 0.65 => "SatinSpar",
+                _ if seed < 0.26 => "SatinSpar",
+                _ => "Dogtooth",
+            };
+            let height = 0.79 + seed * 0.32;
+            let wall = Mount {
+                root: (anchor + Vec3::Y * 0.052) * unit,
+                scale: Vec3::new(0.77 + 0.18 * seed, height, 0.89) * unit,
+                turn: Quat::IDENTITY,
+                light,
+            };
+            wall.place(out, Kit::Karst, name)
+                .then_some(anchor + Vec3::new(0., 1.79 * height, 0.55))
         }
         Feature::Ice => {
-            for i in 0..7 {
-                let phase = (seed + i as f32 * 0.41).fract();
-                let root = anchor + Vec3::new(i as f32 * 0.53 - 1.59, 4.29, 0.);
-                crystal(
-                    out,
-                    root,
-                    Vec3::new(0.14 - phase * 0.3, -1.5 - phase * 2., 0.55),
-                    0.24 + phase * 0.18,
-                    light.lerp(Vec3::new(0.26, 0.52, 1.), phase),
-                );
-            }
-            anchor + Vec3::new(0., 2.65, 0.34)
+            let (curtain, growth) = super::glacier::chamber(map)?.formations();
+            let cluster = seed < 0.45;
+            let wall = Mount {
+                root: anchor * unit,
+                scale: Vec3::new(0.87 + 0.061 * seed, 0.987, 0.88) * unit,
+                turn: Quat::IDENTITY,
+                light,
+            };
+            let name = if cluster { growth } else { curtain };
+            let center = if cluster {
+                Vec3::new(0., 1.64, 0.57)
+            } else {
+                Vec3::new(0., 3.26, 0.69)
+            };
+            wall.place(out, Kit::Glacier, name).then_some(anchor + center)
         }
         Feature::Fungus => {
-            for (x, h, r) in [
-                (-0.91, 1.45, 0.71),
-                (0.85, 1.9, 0.82),
-                (-0.21, 2.44, 1.05),
-                (0.58, 3.06, 0.54),
-                (-0.62, 3.5, 0.42),
-            ] {
-                bracket(out, anchor + Vec3::new(x, h + seed * 0.42, 0.06), r, light);
-            }
-            anchor + Vec3::new(0., 2.25, 0.62)
+            let name = match map {
+                "MnR03Cave1F" if seed < 0.20 => "RustClump",
+                "MnR13Cave1F" => "Chartreuse",
+                "MnR17Cave1F" => "GhostGills",
+                _ => "Kingdom",
+            };
+            let height = 0.86 + seed * 0.18;
+            let wall = Mount {
+                root: anchor * unit,
+                scale: Vec3::new(0.87 + seed * 0.105, height, 0.92) * unit,
+                turn: Quat::IDENTITY,
+                light,
+            };
+            wall.place(out, Kit::Seeps, name)
+                .then_some(anchor + Vec3::new(0., 2.28 * height, 0.59))
         }
         Feature::Lantern => {
-            let bulb = anchor + Vec3::new(0., 2.67, 0.49);
-            lantern(out, bulb, light);
-            bulb
+            let name = match map {
+                "MnDriftlessLampGallery" => "OilLight",
+                "MnIronSump" => "PumpLight",
+                "MnIronVentilation" => "ArcLight",
+                "MnIronDrillCore" => "Alarm",
+                _ => "Carbide",
+            };
+            let wall = Mount {
+                root: anchor * unit,
+                scale: Vec3::splat(unit),
+                turn: Quat::IDENTITY,
+                light,
+            };
+            wall.place(out, Kit::Ironworks, name)
+                .then_some(anchor + Vec3::new(0., 2.54, 0.56))
         }
-    };
-    for p in &mut out.positions[start..] {
-        *p = p.map(|v| v * unit);
     }
-    out.cutaway_ranges.push(start..out.positions.len());
-    center
 }

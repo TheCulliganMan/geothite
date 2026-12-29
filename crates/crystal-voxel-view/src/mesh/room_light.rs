@@ -1,11 +1,12 @@
 //! Static interior light in source-cell space. A room gets one temporary
 //! lattice, shared by the painted floor, its inlays and the solid joinery.
-//! Only RGB survives in the existing terrain buffers.
+//! Only RGB goes into the terrain buffers. Moving models use the sources.
 
 use bevy::prelude::{Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::Placement;
+use crate::city_lights::Emitter;
 use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 
 #[path = "minnesota_interiors.rs"]
@@ -28,6 +29,7 @@ struct Room {
     scale: Vec3,
     light: Vec<Column>,
     windows: bool,
+    fixtures: Vec<Emitter>,
 }
 
 impl Room {
@@ -53,11 +55,16 @@ impl Room {
             scale: Vec3::new(g.tile_width, g.tile_height, g.tile_height).recip(),
             light: vec![[Vec3::ZERO; 3]; (width + 1) * (height + 1)],
             windows: false,
+            fixtures: Vec::new(),
         })
     }
 
     fn local(&self, point: [f32; 3]) -> Vec3 {
         (Vec3::from_array(point) - self.origin) * self.scale
+    }
+
+    fn fixture_center(&self, center: Vec2, height: f32) -> Vec3 {
+        self.origin + Vec3::new(center.x, height, center.y) / self.scale
     }
 
     // Project the upper faces of actual furniture and the bottoms of wall
@@ -197,4 +204,5 @@ pub(in crate::mesh) fn bake(
     room.finish();
     room.paint(&mut mesh.solid);
     room.paint(&mut mesh.textured);
+    mesh.room_lights.extend(room.fixtures);
 }

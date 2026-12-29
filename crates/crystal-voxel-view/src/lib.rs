@@ -11,6 +11,7 @@ mod day_cycle;
 #[cfg(test)]
 mod material_borrow_tests;
 mod minnesota;
+pub use minnesota::ice_cave as minnesota_ice_cave;
 mod north_light;
 mod regional_atmosphere;
 mod sidewalk_art;
@@ -420,6 +421,8 @@ impl Plugin for VoxelViewPlugin {
         sky::register(app);
         summit_vista::register(app);
         environment_lighting::register(app);
+        #[cfg(not(target_arch = "wasm32"))]
+        city_lights::register_model_lights(app);
         environment_fx::register_minnesota_weather(app);
         render_quality::register(app);
         app.init_resource::<new_bark_actors::ModeledActors>()
@@ -674,6 +677,12 @@ pub struct VoxelViewStatus {
     pub inactive_reason: Option<String>,
 }
 
+// Run after sync_voxel_view. A pending replacement may already have a new
+// map ID and climate while the camera still shows the previous scene.
+fn can_refresh_field(status: Option<Res<VoxelViewStatus>>) -> bool {
+    !status.is_some_and(|view| view.scene_held)
+}
+
 impl Default for VoxelViewSettings {
     fn default() -> Self {
         Self {
@@ -894,7 +903,7 @@ fn prepare_runtime_terrain(
     } else if city_lights::enabled(&build_frame.map_id) {
         city_lights::collect(&terrain.solid)
     } else {
-        Vec::new()
+        std::mem::take(&mut terrain.room_lights)
     };
     if minnesota::outdoors(&build_frame.map_id) {
         mesh::atlas_art::strip_padding(&mut terrain.solid);

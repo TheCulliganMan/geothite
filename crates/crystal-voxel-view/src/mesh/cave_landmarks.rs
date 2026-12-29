@@ -17,6 +17,19 @@ pub(super) enum Feature {
     Fungus,
 }
 
+pub(crate) const LIGHT_REACH_SQUARED: f32 = 56.;
+
+// Keep the model light on the open side of the exact wall mount. Larger
+// mineral curtains and fungi wrap a wider band of the walking surface.
+fn model_light(center: Vec3, normal: Vec3, feature: Feature, unit: f32) -> crate::city_lights::Emitter {
+    let (width, height) = match feature {
+        Feature::Lantern => (0.92, 1.15),
+        Feature::Calcite | Feature::Ice => (1.61, 1.96),
+        Feature::Fungus => (1.62, 0.94),
+    };
+    crate::city_lights::Emitter::pane(center * unit, normal, width * unit * 0.5, height * unit * 0.5)
+}
+
 struct Chamber {
     bedrock: Vec3,
     dust: Vec3,
@@ -175,6 +188,20 @@ fn chamber(map: &str) -> Option<Chamber> {
             Fungus,
             &[(5, 24), (7, 20), (11, 8), (17, 6), (31, 8)],
         ),
+        "MnR17CaveB2F" => (
+            0x385780,
+            0x9fbfdf,
+            0x75e9e2,
+            Ice,
+            &[(25, 2), (29, 2), (23, 4), (5, 10), (13, 10), (19, 10), (9, 12)],
+        ),
+        "MnR20CaveB1F" => (
+            0x454780,
+            0xa2a8e3,
+            0xb1a6ff,
+            Ice,
+            &[(9, 2), (17, 2), (21, 2), (5, 4), (31, 4), (9, 8), (17, 8), (25, 8)],
+        ),
         "MnR20Cave1F" => (
             0x3f3864,
             0x988dbe,
@@ -206,6 +233,20 @@ fn chamber(map: &str) -> Option<Chamber> {
                 (19, 2),
                 (25, 2),
             ],
+        ),
+        "MnSuperiorIceCave1F" => (
+            0x34616e,
+            0x9cc2d0,
+            0x81eff2,
+            Ice,
+            &[(5, 2), (11, 2), (17, 2), (23, 2), (13, 6), (5, 12), (21, 12), (7, 16)],
+        ),
+        "MnSuperiorIceCaveB1F" => (
+            0x224a72,
+            0x75a9ca,
+            0x81e6ff,
+            Ice,
+            &[(7, 2), (15, 2), (21, 2), (23, 4), (9, 10), (15, 12), (21, 12), (17, 16)],
         ),
         "MnVoyageursIce1F" => (
             0x497cba,
@@ -389,8 +430,8 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
         }
         for &light in lights {
             let d = (light - p).length_squared();
-            if d < 56. {
-                let falloff = (1. - d / 56.).powi(2) / (1. + 0.24 * d);
+            if d < LIGHT_REACH_SQUARED {
+                let falloff = (1. - d / LIGHT_REACH_SQUARED).powi(2) / (1. + 0.24 * d);
                 pigment += (room.light * 0.39 + base * room.light * 0.72) * falloff;
             }
         }
@@ -463,11 +504,15 @@ pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame,
             &mut mesh.solid,
             attachment,
             unit,
+            &frame.map_id,
             room.feature,
             room.light,
             seed,
         );
-        lights.push(light);
+        if let Some(light) = light {
+            lights.push(light);
+            mesh.room_lights.push(model_light(light, Vec3::Z, room.feature, unit));
+        }
     }
     let shade = WallShade::new(g, &mesh.authored_cells);
     for surface in [
