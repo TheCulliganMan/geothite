@@ -542,6 +542,22 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             && range.contains(&vertex) {
             let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
             ([LEFT,RIGHT,0,0],[1.-right,right,0.,0.])
+        } else if name == "pasquib" && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
+            // The authored bud has short curled stem feet, with their
+            // inner caps buried at y=22 in a 109-unit stem/crown model.
+            // The generic long-leg hip blend leaves those caps mostly on
+            // the swinging foot, even though they are inside the living
+            // stem. Use the exact stem's ground/body field at the root,
+            // smoothly joining the original walking-foot field below it.
+            let attached = smooth((p.y - 0.06) / 0.10);
+            let free = smooth(p.y / 0.22);
+            let hip = smooth((p.y - 0.12) / 0.32);
+            ([owner, BODY, 0, 0], [
+                (1. - attached) * (1. - hip),
+                (1. - attached) * hip + attached * free,
+                attached * (1. - free),
+                0.,
+            ])
         } else if owner >= JOINTS {
             ([owner, 0, 0, 0], [1., 0., 0., 0.])
         } else {
