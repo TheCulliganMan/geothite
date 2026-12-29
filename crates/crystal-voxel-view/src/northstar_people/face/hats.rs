@@ -18,6 +18,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
     let ease = if accent.is_some() { 0.046 } else { 0. };
     let c = accent.unwrap_or(match d.hat {
         Hat::Bucket | Hat::Straw if d.source.starts_with("mn_var_") => d.trim,
+        Hat::Hardhat if d.source == "mn_var_smelter" => d.trim,
         Hat::Hardhat if d.source.starts_with("mn_var_") => {
             if d.source == "mn_var_ore_surveyor" {
                 0xfff0cf
@@ -76,7 +77,8 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                             Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
                         )
                     {
-                        brim(m, d, c, wrap, ease);
+                        let brim_ink = if d.source == "mn_var_smelter" { 0x6b2e28 } else { c };
+                        brim(m, d, brim_ink, wrap, ease);
                     }
                     if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
                         helmet(m, d, c, ease);

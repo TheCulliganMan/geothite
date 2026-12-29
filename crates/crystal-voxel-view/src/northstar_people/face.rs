@@ -331,7 +331,18 @@ pub(super) fn fit_head_equipment(m: &mut Figure, d: &Design, first: usize) {
     }
 }
 
+// Exact route-variety smelter field body wears a protective orange shell, not
+// an uncovered scalp with blue lenses. Only its 3D head changes; the packed
+// 16x16 sprite and its wardrobe/body definition stay authoritative.
+fn source_head_design(d: &Design) -> Design {
+    Design {
+        hat: if d.source == "mn_var_smelter" { Hat::Hardhat } else { d.hat },
+        ..*d
+    }
+}
 pub(super) fn build(m: &mut Figure, d: &Design) {
+    let fitted = source_head_design(d);
+    let d = &fitted;
     let first = m.positions.len();
     let locks = face(m, d, None);
     // Fit the entire portrait together exactly once, including hats, hair
@@ -419,6 +430,33 @@ mod tests {
     use super::super::designs::CAST;
     use super::*;
 
+    #[test]
+    fn native_smelter_head_uses_its_orange_protective_shell_not_blue_lenses() {
+        use crate::northstar_people::Model;
+        let original = Model::find("mn_var_smelter").unwrap().design();
+        assert!(original.hat == Hat::Goggles);
+        assert_eq!(original.trim, 0xf9915b);
+        let fitted = source_head_design(original);
+        assert!(fitted.hat == Hat::Hardhat);
+        assert_eq!(fitted.skin, original.skin);
+        assert_eq!(fitted.hair_color, original.hair_color);
+        assert_eq!(fitted.top, original.top);
+        assert_eq!(fitted.bottom, original.bottom);
+        assert_eq!(fitted.boots, original.boots);
+        let mut mesh = Figure::default();
+        hats::draw(&mut mesh, &fitted, None);
+        let color = super::super::surface::pigment;
+        assert!(mesh.colors.contains(&color(0xf9915b)), "source orange shell");
+        assert!(!mesh.colors.contains(&color(0x1a9fc0)) && !mesh.colors.contains(&color(0x377da1)));
+        assert!(mesh.joints.iter().all(|j| j[0] == H));
+        assert!(mesh.positions.iter().any(|p| p[1] > 3.78));
+        for source in ["mn_var_harbor_mechanic", "mn_var_miner", "mn_var_quarry_worker"] {
+            let other = Model::find(source).unwrap().design();
+            let unchanged = source_head_design(other);
+            assert!(unchanged.hat == other.hat);
+            assert_eq!(unchanged.hair_color, other.hair_color);
+        }
+    }
     #[test]
     fn fitted_heads_keep_age_proportions_and_reach_the_neck() {
         use super::super::{Model, surface::SHOULDERS};
