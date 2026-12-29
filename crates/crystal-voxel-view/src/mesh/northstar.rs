@@ -318,7 +318,8 @@ pub(super) fn append_landmark(
         RISE,
     );
     let (x, _, z, _) = g.bounds(p.column + door, p.row + p.height - 1);
-    super::minnesota_skyline::append(&mut mesh.solid, owner, threshold, ridge, g.tile_height);
+    let skyline_snow=crate::minnesota::snow_at(mesh.snow_ground,owner,threshold.map(|v|v as f32*2.+1.))>=0.5;
+    super::minnesota_skyline::append_weathered(&mut mesh.solid, owner, threshold, ridge, g.tile_height,skyline_snow);
     paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
     if label == "northstar/glacier-station" {
         super::atlas_houses::plinth(mesh, g, rect, false);

@@ -382,6 +382,46 @@ mod tests {
     use super::{Kind, Plot, draw};
 
     #[test]
+    fn named_observatory_domes_collect_powder_without_burying_the_optics() {
+        use super::{Sprite, Fixtures, facade_seed, CLEAR, SLATE, STONE, SNOW, ICE, LIT};
+        for (target,w,h,door) in [
+            ("MN_DULUTH_X_WEATHERSTUDY_1F",96,96,40),
+            ("MN_SPX_SOUTH_LANDING_SURVEY",128,96,40),
+        ] {
+            for night in [false,true] {
+                let eave=30;
+                let draw=|snow|{
+                    let mut spr=Sprite {depth:0,w,h,door,kind:Kind::Hall,double:false,
+                        seed:facade_seed(target),night,snow,roof:SLATE,wall:STONE,
+                        pixels:vec![CLEAR;(w*h) as usize],fixtures:Fixtures::default()};
+                    assert!(spr.downtown(eave));
+                    spr.pixels
+                };
+                let a=draw(false);let b=draw(true);
+                let c=if target.starts_with("MN_DULUTH"){w/2}else{w-36};
+                let mut cap=0;
+                for dx in -23i32..=23 {
+                    let top=eave-2-(26*26-dx*dx).isqrt()*9/10;
+                    for y in top+1..eave-3 {
+                        let i=(y*w+c+dx)as usize;
+                        if a[i]!=b[i] && matches!(b[i]&0xffffff,SNOW|ICE){cap+=1;}
+                    }
+                }
+                assert!(cap>55,"{target} only {cap} exposed dome cap pixels");
+                let y=eave-10;
+                let slit=(y*w+c+1)as usize;
+                assert_eq!(a[slit],b[slit],"optical slit changed");
+                // The objective and illuminated glazing remain exactly coloured.
+                for i in 0..a.len() {
+                    if a[i]&LIT!=0 { assert_eq!(a[i],b[i],"{target} light changed"); }
+                }
+                let bottom=(eave+5)*w;
+                assert_eq!(&a[bottom as usize..],&b[bottom as usize..]);
+            }
+        }
+    }
+
+    #[test]
     fn st_paul_authentic_curved_roofs_and_stepped_coping_hold_snow() {
         use super::{Sprite, Fixtures, facade_seed, CLEAR, SLATE, STONE, SNOW, ICE};
         for (target, w, h, door, kind) in [

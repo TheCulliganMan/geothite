@@ -73,9 +73,46 @@ pub(super) fn append(
     }
 }
 
+/// Retain the existing skyline and settle powder only on the exact
+/// Weather Study's exposed radial metal turntable. The optical barrel,
+/// aperture, moving cradle and original clear geometry remain untouched.
+pub(super) fn append_weathered(
+    mesh:&mut SurfaceMeshData, owner:&str, door:[i32;2], ridge:[f32;3], unit:f32, snow:bool,
+) {
+    append(mesh,owner,door,ridge,unit);
+    if snow && (owner,door)==("MnDuluth",[100,9]) {
+        let mut roof=Roof{mesh,ridge:Vec3::from_array(ridge),unit};
+        // Physical ring above the existing y=.88 top plate. The aperture
+        // and telescope's own central hardware remain clear.
+        roof.course(0.,[0.88,0.962],[0.93,0.962],[0.69,0.82,0.89]);
+        roof.course(0.,[0.93,0.962],[0.93,0.57],SNOW);
+        roof.course(0.,[0.93,0.57],[0.88,0.57],[0.69,0.82,0.89]);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{SurfaceMeshData, append};
+    use super::{SurfaceMeshData, append, append_weathered};
+
+    #[test]
+    fn weather_study_snow_is_an_annular_upper_plate_not_the_optics() {
+        let mut clear=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
+        let ridge=[20.,40.,-30.];let unit=8.;
+        append_weathered(&mut clear,"MnDuluth",[100,9],ridge,unit,false);
+        append_weathered(&mut snow,"MnDuluth",[100,9],ridge,unit,true);
+        let n=clear.positions.len();assert!(n>0);
+        assert_eq!(&snow.positions[..n],clear.positions.as_slice());
+        assert_eq!(&snow.colors[..n],clear.colors.as_slice());
+        assert_eq!(snow.positions.len()-n,12*3*4);
+        assert!(snow.positions[n..].iter().all(|p|{
+            let r=((p[0]-ridge[0]).powi(2)+(p[2]-ridge[2]).powi(2)).sqrt()/unit;
+            (0.56..0.97).contains(&r) && p[1]>=ridge[1]+0.87*unit && p[1]<=ridge[1]+0.94*unit
+        }));
+        assert_eq!(snow.normals[n..].iter().filter(|n|n[1]>0.99).count(),48);
+        let mut unrelated=SurfaceMeshData::default();
+        append_weathered(&mut unrelated,"MnDuluth",[100,10],ridge,unit,true);
+        assert!(unrelated.positions.is_empty());
+    }
 
     #[test]
     fn landmarks_belong_to_specific_doorways_and_keep_valid_faces() {

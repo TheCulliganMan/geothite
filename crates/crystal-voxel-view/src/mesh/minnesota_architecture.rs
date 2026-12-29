@@ -1564,7 +1564,7 @@ fn build(
     let (x, z) = if site.style == Warehouse {
         (center, south - unit)
     } else {
-        minnesota_skyline::append(&mut mesh.solid, owner, door, [center, peak, ridge], unit);
+        minnesota_skyline::append_weathered(&mut mesh.solid, owner, door, [center, peak, ridge], unit,local_snow);
         let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
         (x, z)
     };

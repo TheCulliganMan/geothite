@@ -1,8 +1,11 @@
 //! Skyline landmarks for the streets between the civic buildings.
 use super::{
     BEAM, BERRY, BRASS, BRICK, COPPER, EAVE, GOLD, ICE, IVORY, Kind, LAKE, LIGHT, LINE, LIT, PINE,
-    PLUM, PORCH, SLATE, STONE, Sprite, TRIM,
+    PLUM, PORCH, SLATE, SNOW, STONE, Sprite, TRIM,
 };
+
+#[path = "observatory_snow.rs"]
+mod observatory_snow;
 
 impl Sprite {
     pub(super) fn downtown(&mut self, eave: i32) -> bool {
@@ -308,6 +311,16 @@ impl Sprite {
                 self.rect(x, top + 1, 1, y - top - 1, p[1]);
             }
             self.dot(x, top + 1, if dx < 0 { ICE } else { p[3] });
+            // This metal dome is laid over the previously snowy rear slope.
+            // Catch powder on its actual upper curves, leaving the lower
+            // copper/slate panels and the optical mechanism unchanged.
+            if self.snow {
+                let cap = observatory_snow::depth(dx, dome, y - top - 1);
+                for row in 0..cap {
+                    let ink = if row == cap-1 || (dx > 0 && dx % 9 == 0) { ICE } else { SNOW };
+                    self.dot(x, top+1+row, ink);
+                }
+            }
         }
         // Open observation slit, with the objective projecting towards the sky.
         self.rect(c - 3, y - 25, 10, 24, LINE);
