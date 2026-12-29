@@ -153,6 +153,21 @@ try {
     || document.querySelector('#startup-error').open, null, { timeout: 180000 });
   assert.equal(await page.locator('#startup-error').evaluate(e => e.open ? e.textContent : null), null);
   report.startupReadyMs = Date.now() - navigationStartedAt;
+  // The release loader verifies the engine and pack against these hashes
+  // before entering the game. Check the selected module as well as the pins
+  // so a stale player document cannot pass a rollout probe.
+  report.playerAssets = await page.evaluate(() => {
+    const tags = document.querySelector('meta[name="northstar-assets"]')?.dataset;
+    const bundle = window.__crystalRendererBundle;
+    return { module: bundle?.module, binary: bundle?.binary, engine: tags?.engine, pack: tags?.pack };
+  });
+  const { EXPECTED_RENDERER_SHA256: renderer, EXPECTED_ENGINE_SHA256: engine,
+    EXPECTED_HOSTED_SHA256: pack } = process.env;
+  if (renderer || engine || pack) {
+    for (const hash of [renderer, engine, pack]) assert.match(hash, /^[a-f0-9]{64}$/);
+    assert.deepEqual(report.playerAssets, { module: './crystal-bevy-' + renderer + '.js',
+      binary: './crystal-bevy-' + renderer + '.wasm', engine, pack }, 'unexpected public player assets');
+  }
   await page.evaluate(async synchronousAudio => {
     const scripts = [...document.scripts].map(script => script.textContent).join('\n');
     const bundle = window.__crystalRendererBundle?.module ?? scripts.match(/import\('(\.\/crystal-bevy(?:-[a-f0-9]{64})?\.js)'\)/)?.[1];
@@ -361,7 +376,7 @@ try {
     await fs.writeFile(report.cpuProfile, JSON.stringify(profile));
     await profiler.detach();
   }
-  report.inputTimingMeaning = 'DOM key timestamp, dispatch and first subsequent WebGL draw or WebGPU canvas acquisition. Does not establish which pixels changed or when they reached the display.';
+  report.inputTimingMeaning = 'DOM key timestamp, dispatch and first subsequent WebGL draw or WebGPU canvas acquisition. Pixel changes and presentation time are unknown.';
   const after = await observe();
   const counterElapsedSeconds = (Date.now() - counterStartedAt) / 1000;
   report.webgpuCanvasThroughput = metrics.webgpuCanvasFrames > 0
@@ -546,6 +561,15 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.ok(times.length > 0, 'no animation frame intervals were captured');
+  if (scenario === 'walking' && mode === '2d') {
+    assert.deepEqual(metrics.inputTiming.map(event => event.key), walkingKeys, 'missing physical walking inputs');
+    assert.ok(metrics.inputTiming.every(event => Number.isFinite(event.drawMs)),
+      'each walking input must be followed by a draw');
+    if (process.env.MAX_WALK_UPLOAD_BYTES) {
+      assert.ok(report.uploadBytes > 0 && report.uploadBytes <= Number(process.env.MAX_WALK_UPLOAD_BYTES),
+        'walking uploads missing or over budget');
+    }
+  }
   assert.deepEqual(metrics.contextLosses, [], 'walking must not lose a WebGL context');
   assert.deepEqual(metrics.deviceLosses, [], 'walking must not lose a WebGPU device');
   assert.deepEqual(metrics.gpuErrors, [], 'walking must not cause GPU validation errors');
