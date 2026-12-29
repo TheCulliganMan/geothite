@@ -393,6 +393,14 @@ fn needs_field_warmup(
     capture_images && !on_move && !on_capture && (explicit_field || world_walk)
 }
 
+fn needs_modeled_battle_warmup(
+    capture_images: bool, on_move: bool, on_capture: bool,
+    explicit_field: bool, world_walk: bool, explicit_move_study: bool,
+) -> bool {
+    capture_images && !on_capture && !explicit_field && !world_walk
+        && (!on_move || explicit_move_study)
+}
+
 pub(super) fn install(
     app: &mut App,
     directory: &Path,
@@ -401,6 +409,7 @@ pub(super) fn install(
     on_move: bool,
     on_capture: bool,
     explicit_field: bool,
+    explicit_move_study: bool,
 ) -> Result<()> {
     anyhow::ensure!(
         (1..=300).contains(&seconds),
@@ -442,6 +451,10 @@ pub(super) fn install(
         super::render_capture::install_recording_target(
             app, directory.join("target-only.png"), field_warmup,
         )?;
+        if needs_modeled_battle_warmup(capture_images, on_move, on_capture,
+            explicit_field, world_walk, explicit_move_study) {
+            super::render_capture::enable_recording_battle_warmup(app);
+        }
     }
     std::fs::create_dir_all(directory)?;
     anyhow::ensure!(
@@ -655,17 +668,21 @@ fn record(
         // the entire introduction and smoke before recording could begin.
         let native_field_ready = status.active && status.active_frames >= 30 && !status.profiles_pending;
         let classic_walk_ready = !settings.enabled && walk.as_ref().is_some_and(|walk| walk.started());
+        let requires_battle_readback = settings.enabled
+            && super::render_capture::recording_battle_warmup_enabled(capture_target.as_deref());
+        let battle_readback_ready = !requires_battle_readback
+            || super::render_capture::recording_battle_readback_ready(capture_target.as_deref());
         let world_ready = recording_world_start_ready(
             native_field_ready,
             classic_walk_ready,
             super::render_capture::recording_world_ready(capture_target.as_deref()),
-        );
+        ) && (!battle_frame.active || battle_readback_ready);
         let battle_ready = recording_battle_ready(
             battle_presented,
             recording.presented_battle_frames,
             battle_status.active,
             battle_status.active_frames,
-        );
+        ) && battle_readback_ready;
         if !recording_start_ready(
             recording.on_move,
             recording.on_capture,
@@ -1291,6 +1308,19 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_stationary_modeled_battle_and_explicit_move_study_request_arena_warmup() {
+        assert!(needs_modeled_battle_warmup(true, false, false, false, false, false));
+        assert!(needs_modeled_battle_warmup(true, true, false, false, false, true));
+        // Ordinary real move capture, fishing/field and capture-ball cues
+        // keep their existing timing, as does no-readback measurement.
+        assert!(!needs_modeled_battle_warmup(true, true, false, false, false, false));
+        assert!(!needs_modeled_battle_warmup(true, false, true, false, false, true));
+        assert!(!needs_modeled_battle_warmup(true, false, false, true, false, false));
+        assert!(!needs_modeled_battle_warmup(true, false, false, false, true, false));
+        assert!(!needs_modeled_battle_warmup(false, false, false, false, false, true));
     }
 
     #[test]

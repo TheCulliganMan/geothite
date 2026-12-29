@@ -404,6 +404,30 @@ fn world_coverage(image: &image::RgbImage) -> Result<f32, String> {
     Ok(whole.coarse)
 }
 
+// Unlike field coverage, modeled battle HUD occupies both top and bottom.
+// Sample only two combatant-side arena regions and the near ground below
+// them, never the bright UI, waterfall alone, or a floating shadow/effect.
+// Actual Kettlurk readbacks with absent terrain: lower .000-.056/.000-.054;
+// complete same-camera readbacks: lower .53-.54/.79-.81.
+fn battle_arena_coverage(image: &image::RgbImage) -> Result<f32, String> {
+    let (w, h) = image.dimensions();
+    if w < 640 || h < 576 {
+        return Err(format!("battle target too small: {w}x{h}"));
+    }
+    let left = world_region_coverage(image, [w / 4, h * 30 / 100, w / 2, h * 58 / 100]);
+    let right = world_region_coverage(image, [w / 2, h * 30 / 100, 3 * w / 4, h * 58 / 100]);
+    let floor = world_region_coverage(image, [w / 4, h * 58 / 100, 3 * w / 4, h * 70 / 100]);
+    let ready = |region: WorldRegionCoverage| region.coarse >= 0.12 || region.detail >= 0.14;
+    if !ready(left) || !ready(right) || !ready(floor) {
+        return Err(format!(
+            "incomplete battle GPU arena: left {:.1}%/{:.1}%, right {:.1}%/{:.1}%, near ground {:.1}%/{:.1}% (coarse/detail)",
+            left.coarse * 100., left.detail * 100., right.coarse * 100., right.detail * 100.,
+            floor.coarse * 100., floor.detail * 100.,
+        ));
+    }
+    Ok(floor.coarse)
+}
+
 const RECORDING_READY_READBACKS: u8 = 3;
 
 #[derive(Default)]
@@ -426,13 +450,17 @@ impl RecordingWorldWarmup {
     }
 
     fn observe_readback(&mut self, result: Result<f32, String>) {
+        self.observe_readback_for(result, "world");
+    }
+
+    fn observe_readback_for(&mut self, result: Result<f32, String>, surface: &str) {
         self.requested = false;
         match result {
             Ok(coverage) => {
                 self.ready_readbacks = (self.ready_readbacks + 1).min(RECORDING_READY_READBACKS);
                 self.accepted = self.ready_readbacks == RECORDING_READY_READBACKS;
                 println!(
-                    "recording warmup verified actual world GPU image {}/{} ({:.1}% non-dominant color coverage)",
+                    "recording warmup verified actual {surface} GPU image {}/{} ({:.1}% non-dominant color coverage)",
                     self.ready_readbacks, RECORDING_READY_READBACKS, coverage * 100.
                 );
             }
@@ -466,6 +494,7 @@ pub(super) struct Capture {
     image_target_mode: bool,
     recording_target_only: bool,
     recording_world_warmup: Option<RecordingWorldWarmup>,
+    recording_battle_warmup: Option<RecordingWorldWarmup>,
     preserve_alpha: bool,
     image_target: Option<bevy::camera::ImageRenderTarget>,
     image_size: UVec2,
@@ -609,6 +638,7 @@ pub(super) fn install(
             image_target_mode,
             recording_target_only: false,
             recording_world_warmup: None,
+            recording_battle_warmup: None,
             preserve_alpha,
             image_target: None,
             image_size: UVec2::ZERO,
@@ -658,6 +688,61 @@ pub(super) fn install_recording_target(app: &mut App, path: PathBuf, field_warmu
     capture.recording_target_only = true;
     capture.recording_world_warmup = field_warmup.then(RecordingWorldWarmup::default);
     Ok(())
+}
+
+// Only the disposable recorder opts this in. Ordinary live battle input,
+// real encounter/capture cues, and classic play do not acquire a readback.
+pub(super) fn enable_recording_battle_warmup(app: &mut App) {
+    app.world_mut().resource_mut::<Capture>().recording_battle_warmup =
+        Some(RecordingWorldWarmup::default());
+}
+
+pub(super) fn recording_battle_warmup_enabled(capture: Option<&Capture>) -> bool {
+    capture.is_some_and(|c| c.recording_battle_warmup.is_some())
+}
+
+pub(super) fn recording_battle_readback_ready(capture: Option<&Capture>) -> bool {
+    capture.and_then(|c| c.recording_battle_warmup.as_ref()).is_none_or(|w| w.accepted)
+}
+
+fn validate_recording_battle(
+    capture: &mut Capture,
+    status: &crystal_voxel_view::BattleViewStatus,
+    frame: &crystal_render_api::VisualBattleFrame,
+    window: Option<Entity>,
+    commands: &mut Commands,
+    exit: &mut MessageWriter<AppExit>,
+) {
+    let Some(warmup) = capture.recording_battle_warmup.as_mut() else { return; };
+    if warmup.accepted { return; }
+    let started = *warmup.started.get_or_insert_with(Instant::now);
+    if started.elapsed().as_secs() > capture.timeout_seconds {
+        eprintln!("recording rejected: no complete battle GPU arena before recording");
+        exit.write(AppExit::error());
+        return;
+    }
+    if !status.active || status.active_frames < 30 || frame.preparing || !frame.cues.is_empty() {
+        if warmup.requested || warmup.ready_readbacks != 0 { warmup.invalidate(); }
+        return;
+    }
+    let completed = warmup.completion.lock().unwrap().take();
+    if let Some(result) = completed {
+        warmup.observe_readback_for(result, "battle arena");
+        if warmup.accepted { return; }
+    }
+    if warmup.requested { return; }
+    let Some(screenshot) = window.and_then(|window| moving_screenshot(Some(capture), window)) else { return; };
+    let warmup = capture.recording_battle_warmup.as_mut().unwrap();
+    let completion = warmup.completion.clone();
+    // Same selected GPU target as the recorded frames, no PNG encode and
+    // no readback after three consecutive complete arena admissions.
+    commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
+        let result = event.image.clone().try_into_dynamic()
+            .map_err(|e| format!("decode battle recording warmup: {e}"))
+            .and_then(|image| battle_arena_coverage(&image.to_rgb8()));
+        *completion.lock().unwrap() = Some(result);
+    });
+    warmup.requested = true;
 }
 
 pub(super) fn recording_world_ready(capture: Option<&Capture>) -> bool {
@@ -768,6 +853,9 @@ fn prepare_image_target(
         // A callback submitted to an old resized image cannot validate the
         // new target. Once input is admitted the normal recorder owns it.
         if let Some(warmup) = capture.recording_world_warmup.as_mut().filter(|w| !w.accepted) {
+            warmup.invalidate();
+        }
+        if let Some(warmup) = capture.recording_battle_warmup.as_mut().filter(|w| !w.accepted) {
             warmup.invalidate();
         }
     }
@@ -948,6 +1036,9 @@ fn capture(
         if settings.enabled && frame.active && !battle_frame.active
             && walk.as_ref().is_none_or(|walk| !walk.started()) {
             validate_recording_world(&mut capture, &status, primary_window.single().ok(), &mut commands, &mut exit);
+        } else if battle_frame.active && settings.enabled {
+            validate_recording_battle(&mut capture, &battle_status, &battle_frame,
+                primary_window.single().ok(), &mut commands, &mut exit);
         }
         return;
     }
@@ -1409,6 +1500,45 @@ fn live_comparison(capture: &mut Capture) -> Result<()> {
 mod image_target_tests {
     use super::*;
     #[test]
+    fn recording_battle_arena_requires_complete_near_ground_and_three_real_readbacks() {
+        use image::{Rgb, RgbImage};
+        let mut im = RgbImage::from_pixel(1024, 576, Rgb([101, 129, 144]));
+        // UI alone must not make an incomplete battle scene ready.
+        for y in (0..150).chain(415..576) {
+            for x in 0..1024 {
+                im.put_pixel(x, y, Rgb([((x*3)%255) as u8, ((y*5)%255) as u8, 50]));
+            }
+        }
+        assert!(battle_arena_coverage(&im).is_err());
+        // Visible water/spray in both combatant-side regions still does not
+        // constitute complete ground. This was the actual idle/action bug.
+        for y in 173..333 {
+            for x in 256..768 {
+                let color = if (x/8+y/8)%2==0 {[20,110,141]} else {[210,238,244]};
+                im.put_pixel(x,y,Rgb(color));
+            }
+        }
+        assert!(battle_arena_coverage(&im).is_err());
+        for y in 333..403 {
+            for x in 256..768 {
+                let color = if (x/8+y/8)%2==0 {[67,75,70]} else {[135,130,112]};
+                im.put_pixel(x,y,Rgb(color));
+            }
+        }
+        let valid = battle_arena_coverage(&im).expect("actual arena style coverage");
+        let mut ready = RecordingWorldWarmup::default();
+        ready.observe_readback_for(Ok(valid), "battle arena");
+        ready.observe_readback_for(Ok(valid), "battle arena");
+        assert!(!ready.accepted);
+        ready.observe_readback_for(Err("lost lower arena".into()), "battle arena");
+        assert!(!ready.accepted);
+        for _ in 0..2 { ready.observe_readback_for(Ok(valid), "battle arena"); }
+        assert!(!ready.accepted);
+        ready.observe_readback_for(Ok(valid), "battle arena");
+        assert!(ready.accepted);
+    }
+
+    #[test]
     fn recording_world_coverage_rejects_actor_only_frames_but_accepts_terrain() {
         let mut im = image::RgbImage::from_pixel(960,864,image::Rgb([4,17,35]));
         for y in 400..510 { for x in 463..503 { im.put_pixel(x,y,image::Rgb([235,170,105])); } }
@@ -1659,6 +1789,7 @@ mod image_target_tests {
                 image_target_mode: enabled,
                 recording_target_only: false,
             recording_world_warmup: None,
+            recording_battle_warmup: None,
                 preserve_alpha: false,
                 image_target: None,
                 image_size: UVec2::ZERO,

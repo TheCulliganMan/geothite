@@ -1674,6 +1674,21 @@ fn prepare_immersive_battle_preview(
 /// Start a single visual program after the renderer has warmed. The normal
 /// animation system presents every cue. No menu input, damage or turn is issued.
 #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+fn move_study_start_ready(active_frames: u32, modeled_requested: bool, ready_readback: bool) -> bool {
+    active_frames >= 66 && (!modeled_requested || ready_readback)
+}
+
+#[cfg(all(test, feature = "location-tester", not(target_arch = "wasm32")))]
+#[test]
+fn native_move_study_waits_for_complete_gpu_arena_before_first_cue() {
+    assert!(!move_study_start_ready(65, true, true));
+    assert!(!move_study_start_ready(66, true, false));
+    assert!(!move_study_start_ready(500, true, false));
+    assert!(move_study_start_ready(66, true, true));
+    assert!(move_study_start_ready(66, false, false));
+}
+
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
 fn install_move_study(app: &mut App, move_id: String) -> Result<()> {
     let shell = app.world().resource::<BevyRuntimeShell>();
     let snapshot = shell.shell.snapshot()?;
@@ -1710,10 +1725,13 @@ fn install_move_study(app: &mut App, move_id: String) -> Result<()> {
     app.add_systems(
         bevy::prelude::PreUpdate,
         move |status: Res<crystal_voxel_view::BattleViewStatus>,
+              capture: Option<Res<render_capture::Capture>>,
+              settings: Res<crystal_voxel_view::VoxelViewSettings>,
               mut runtime: ResMut<BevyRuntimeShell>| {
             // Recording warms for 30 frames. Leave another 36 frames for
             // a short establishing shot before the first move cue.
-            if status.active_frames >= 66
+            if move_study_start_ready(status.active_frames, settings.enabled,
+                render_capture::recording_battle_readback_ready(capture.as_deref()))
                 && let Some(animation) = program.take()
             {
                 // No turn ran to replace the opening send-out caption.
