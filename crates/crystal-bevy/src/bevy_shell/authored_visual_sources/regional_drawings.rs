@@ -77,7 +77,7 @@ impl<'a> Drawing<'a> {
             && shiner_bridge::water_row(self.block,row){
             return ("johto",0x35,0x14);
         }
-        if self.tileset == "johto_glacier_rail" && self.block == 0xc0 && self.glyphs == WINONA_VERGE_SIGN {
+        if matches!((self.tileset, self.block), ("johto_glacier_rail", 0xc0) | ("mn_detroit_lakes_glacier_rail", 0xa4)) && self.glyphs == WINONA_VERGE_SIGN {
             // Native sign mesh for only the four actual sign glyphs; every
             // other subtile belongs to the surrounding lawn.
             return ("johto", if column < 2 && row < 2 { 0x45 } else { 2 }, glyph);
@@ -726,6 +726,22 @@ pub(super) fn resolve<'a>(
         // path coverage now that the exact native drawing is grass-backed.
         result[0xc0] = Some(Drawing { tileset: name, block: 0xc0, glyphs: WINONA_VERGE_SIGN });
     }
+    if name == "mn_detroit_lakes_glacier_rail"
+        && source.layout.get(0xa4) == Some(&WINONA_VERGE_SIGN)
+        && runtime.data().maps.get("MnDetroitLakes").is_some_and(|map| {
+            map.attributes.tileset_name == name && (map.attributes.width, map.attributes.height) == (24, 18)
+                && [(18u16, 20u16, 22u16, 20u16, "MN_DETROIT_BEACH_SIGN"), (26, 4, 28, 4, "MN_DETROIT_NORTH_SIGN")]
+                    .into_iter().all(|(ox, oy, x, y, label)| {
+                        map.blocks.get(usize::from(oy / 2) * 24 + usize::from(ox / 2)) == Some(&1)
+                            && map.blocks.get(usize::from(y / 2) * 24 + usize::from(x / 2)) == Some(&0xa4)
+                            && map.events.bg_events.iter().any(|e| (e.x, e.y) == (x, y) && e.event_type == "BGEVENT_READ" && e.script == label)
+                    })
+        })
+        && runtime.data().tilesets.get(name).and_then(|bank| bank.collision.get("a4"))
+            .is_some_and(|roles| roles == &["WALL", "FLOOR", "FLOOR", "FLOOR"])
+    {
+        result[0xa4] = Some(Drawing { tileset: name, block: 0xa4, glyphs: WINONA_VERGE_SIGN });
+    }
     // The seven mixed compact Iron Descent conifer/path recipes were
     // redrawn in private glyphs; their physical owner is not a flat card.
     if name=="mn_iron_descent_thaw" {
@@ -1147,5 +1163,15 @@ mod winona_roadside_tests {
         let mut other = drawing;
         other.glyphs[15] = 6;
         assert_ne!(other.cell(3, 3), ("johto", 2, 6));
+    }
+    #[test]
+    fn detroit_two_verge_boards_keep_native_sign_and_lawn_phases() {
+        let drawing = Drawing { tileset: "mn_detroit_lakes_glacier_rail", block: 0xa4, glyphs: WINONA_VERGE_SIGN };
+        for y in 0..4 {for x in 0..4 {
+            let expected = if x < 2 && y < 2 { 0x45 } else { 2 };
+            assert_eq!(drawing.cell(x,y), ("johto", expected, WINONA_VERGE_SIGN[y*4+x]));
+        }}
+        let mut unrelated=drawing; unrelated.glyphs[15]=6;
+        assert_ne!(unrelated.cell(3,3), ("johto",2,6));
     }
 }
