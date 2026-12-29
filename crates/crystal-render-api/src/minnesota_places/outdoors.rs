@@ -1995,6 +1995,16 @@ mod tests {
     }
 }
 
+pub(super) fn winona_service_seal(p: &super::Print) -> Option<super::MankatoPrint> {
+    use super::MankatoPrint::{Care, Shop};
+    let (kind, motif) = match (p.x, p.y) {
+        (17, 9) => (Care, CARE),
+        (7, 25) => (Shop, SHOP),
+        _ => return None,
+    };
+    (p.art == motif.art && p.inks == motif.inks).then_some(kind)
+}
+
 pub(super) fn winona_forecourt_slabs(p:&super::Print)->bool {
     (p.x,p.y)==(15,12) && p.art==SLABS.art && p.inks==SLABS.inks
 }

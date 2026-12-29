@@ -463,12 +463,19 @@ pub(super) fn append(
 ) -> bool {
     let owner = region.map_or(surface.frame.map_id.as_ref(), |r| r.map_id.as_ref());
     let winona = owner == "MnWinona" && minnesota_places::winona_forecourt_slabs(&print);
+    let winona_service = if owner == "MnWinona" {
+        minnesota_places::winona_service_seal(&print)
+    } else {
+        None
+    };
     let rochester = owner == "MnRochester" && minnesota_places::rochester_stone_seams(&print);
-    if owner != "MnMankato" && !winona && !rochester {
+    if owner != "MnMankato" && !winona && !rochester && winona_service.is_none() {
         return false;
     }
     let kind = if winona || rochester {
         None
+    } else if winona_service.is_some() {
+        winona_service
     } else {
         minnesota_places::mankato_print(&print)
     };
@@ -524,6 +531,10 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if winona_service.is_some() {
+                        matches!(s.tileset_id.as_ref(), "johto_glacier_rail" | "johto")
+                            && s.metatile_id == 1
+                            && s.tile_index == 6
                     } else if rochester {
                         matches!(s.tileset_id.as_ref(), "johto" | "johto_modern")
                             && s.metatile_id == 1
@@ -821,6 +832,82 @@ mod tests {
             assert!(run(&f).positions.is_empty());
         }
     }
+    #[test]
+    fn winona_exact_clinic_and_market_seals_are_flush_and_preserve_snow_pigment() {
+        let mut prints = Vec::new();
+        minnesota_places::draw("MnWinona", &mut |p| {
+            if minnesota_places::winona_service_seal(&p).is_some() {
+                prints.push(p);
+            }
+        });
+        assert_eq!(prints.len(), 2);
+        for p in prints {
+            let x = p.x * 2;
+            let y = p.y * 2;
+            let mut f = frame(
+                2,
+                2,
+                (0..4)
+                    .map(|i| {
+                        let mut s = source_with_tile(
+                            1,
+                            ((x + i % 2) % 4) as u8,
+                            ((y + i / 2) % 4) as u8,
+                            6,
+                        );
+                        s.tileset_id = "johto_glacier_rail".into();
+                        s
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnWinona".into();
+            f.grid_origin = IVec2::new(x, y);
+            let grid = GridGeometry {
+                width: 2,
+                height: 2,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let render = |f: &VisualWorldFrame| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &[CellShape::Flat; 4],
+                    heights: &[0.; 4],
+                };
+                let mut out = SurfaceMeshData::default();
+                assert!(append(&view, &mut out, &cells, None, p));
+                out
+            };
+            f.snow_ground = Some(false);
+            let clear = render(&f);
+            f.snow_ground = Some(true);
+            let snow = render(&f);
+            assert!(clear.indices.len() > 200);
+            assert_eq!(clear.positions, snow.positions);
+            assert_ne!(clear.colors, snow.colors);
+            assert!(clear.positions.iter().all(|p| p[0] > 0.
+                && p[0] < 16.
+                && p[2] > 0.
+                && p[2] < 16.
+                && p[1] >= 0.
+                && p[1] < 0.1));
+            for t in &mut f.tiles {
+                t.source.tileset_id = "johto".into();
+            }
+            assert_eq!(snow.positions, render(&f).positions);
+            f.tiles[0].source.tile_index = 5;
+            assert!(render(&f).positions.is_empty());
+            let mut moved = p;
+            moved.x += 1;
+            assert!(minnesota_places::winona_service_seal(&moved).is_none());
+        }
+    }
+
     #[test]
     fn actual_winona_clinic_slabs_preserve_seven_low_stones_and_dont_replace_wharf_print() {
         let mut prints = Vec::new();
