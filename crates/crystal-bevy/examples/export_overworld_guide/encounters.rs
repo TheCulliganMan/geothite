@@ -576,6 +576,77 @@ fn mansion_clickable_ghost_habitats() -> Result<()> {
 #[cfg(test)]
 mod winter_basin_guide_tests {
     use super::*;
+    /// Same installed map, rod group, clock and 256 slots as the field cast.
+    /// Superior has a single open-water layer; inland snow only exposes holes.
+    #[test]
+    #[ignore = "requires MN_BADGE_TRAILS_PACK"]
+    fn superior_and_inland_rod_guide_use_exact_weather_tiles_and_tables() -> Result<()> {
+        use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+        use crystal_runtime::CrystalRuntime;
+        let path=std::path::PathBuf::from(std::env::var("MN_BADGE_TRAILS_PACK")?);
+        let root=AssetRoot::new(path.parent().context("pack dir")?);
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(&path)?)?;
+        let data=runtime.data();
+        let dates=[("green".to_owned(),GameDate::new(2026,7,1)),("snow".to_owned(),GameDate::new(2026,1,3))];
+        let names=BTreeMap::new();
+        let group_at=|v:&Value,layer:&str,(x,y):(usize,usize)| -> Result<Value> {
+            let row=v[layer][y].as_str().context("native encoded habitat row")?;
+            let i=usize::from_str_radix(&row[x*2..x*2+2],16)?;
+            Ok(v["groups"][i].clone())
+        };
+        let assert_rods=|g:&Value, fish_group:&str| -> Result<()> {
+            let table=&data.fishing.groups[fish_group];
+            let methods=g["methods"].as_array().context("native methods")?;
+            let ordinary=methods.iter().filter(|m|m["condition"]=="Ordinary fishing").collect::<Vec<_>>();
+            ensure!(ordinary.len()==9,"{fish_group}: 3 rods x 3 clocks");
+            for rod in FISHING_RODS {
+                let label=match *rod {"OLD_ROD"=>"Old Rod","GOOD_ROD"=>"Good Rod",_=>"Super Rod"};
+                for (clock,_) in TIMES {
+                    let method=ordinary.iter().find(|m|m["method"]==label&&m["time"]==clock.as_key()).context("exact clock/rod")?;
+                    assert_eq!(method["chance"],table.bite_threshold);
+                    assert_eq!(method["chanceOutOf"],256);
+                    assert_eq!(method["weightOutOf"],256);
+                    let mut entries=Entries::new();
+                    for roll in 0..=255 {
+                        let slot=resolve_fishing_slot(&data.fishing,fish_group,rod,clock,roll)?;
+                        count(&mut entries,&slot.species,slot.level,slot.level);
+                    }
+                    assert_eq!(method["entries"],json!(entries_json(entries,&names)),"{fish_group}: exact native slot weights and levels {label} {}",clock.as_key());
+                }
+            }
+            Ok(())
+        };
+        for (map,fish_group,shore,water,deep) in [
+            ("MnR10C00R00","FISHGROUP_MN_ECO_MNR10C00R00",(42,33),(42,34),(52,38)),
+            ("MnR10C01R00","FISHGROUP_MN_ECO_MNR10C01R00",(9,29),(9,30),(30,38)),
+        ] {
+            assert_eq!(data.map_fishing_group(map)?,Some(fish_group));
+            let v=room(data,map,&dates,&names)?;
+            assert!(v["snowRows"].is_null(),"open Superior must use the same rows in both climates");
+            for tile in [water,deep] {
+                let group=group_at(&v,"rows",tile)?;
+                assert_eq!(group["label"],"Water");
+                assert_rods(&group,fish_group)?;
+            }
+            let dry=group_at(&v,"rows",shore)?;
+            assert!(!dry["methods"].as_array().unwrap().iter().any(|m|m["condition"]=="Ordinary fishing"));
+        }
+        let map="MnLeechLake"; let fish_group="FISHGROUP_MN_SHORE";
+        assert_eq!(data.map_fishing_group(map)?,Some(fish_group));
+        let v=room(data,map,&dates,&names)?;
+        let hole=(35,23);let solid=(35,24);
+        for tile in [hole,solid] {
+            let group=group_at(&v,"rows",tile)?;
+            assert_eq!(group["label"],"Water");assert_rods(&group,fish_group)?;
+        }
+        let frozen_hole=group_at(&v,"snowRows",hole)?;
+        assert_eq!(frozen_hole["label"],"Ice fishing hole");assert_rods(&frozen_hole,fish_group)?;
+        let frozen_solid=group_at(&v,"snowRows",solid)?;
+        assert_eq!(frozen_solid["label"],"No wild encounter at this tile");
+        assert!(frozen_solid["methods"].as_array().unwrap().is_empty());
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires MN_BADGE_TRAILS_PACK"]
     fn town_and_mixed_basin_habitats_match_native_water() -> Result<()> {

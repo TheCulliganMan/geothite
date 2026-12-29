@@ -1556,15 +1556,17 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
 fn iron_descent_native_superior_stays_open_and_fay_moves_inland() -> anyhow::Result<()> {
     use crystal_core::northstar::winter_water::{self,Phase};
     use crystal_core::state::OverworldMemory;
+    use crystal_core::random::ReplayDivider;
+    use crystal_core::world::fishing::{FISHING_RODS,resolve_fishing_slot};
     use crystal_core::systems::time::{GameDate,TimeState};
     use crystal_core::world::{collision::{permissions,sample_raw_collision,sample_collision},map::{OverworldMapData,TilePosition},movement::MovementMode};
     let (root,runtime)=super::super::badge_trails::load();let data=runtime.data();
     let mut time=TimeState::default();let warm=GameDate::new(2026,7,1);
     let cold=(1..=28).find_map(|day|{let date=GameDate::new(2026,1,day);time.update_server_datetime(date,12,0,0);winter_water::snow_cover(&time).then_some(date)}).expect("actual snowfall");
     let fay="MN_ICE_FISHER_R10C01R00_FAY";
-    for (name,bank_pos,water_pos,deep,expected) in [
-        ("MnR10C00R00",(42,33),(42,34),(52,38),189),
-        ("MnR10C01R00",(9,29),(9,30),(30,38),320),
+    for (name,fish_group,bank_pos,water_pos,deep,expected) in [
+        ("MnR10C00R00","FISHGROUP_MN_ECO_MNR10C00R00",(42,33),(42,34),(52,38),189),
+        ("MnR10C01R00","FISHGROUP_MN_ECO_MNR10C01R00",(9,29),(9,30),(30,38),320),
     ] {
         let m=&data.maps[name];let model=OverworldMapData::from_attributes(name,&m.attributes,m.blocks.clone());
         let tiles=data.tileset_collision(&m.attributes.tileset_name)?;let(w,h)=(model.width*2,model.height*2);
@@ -1573,7 +1575,7 @@ fn iron_descent_native_superior_stays_open_and_fay_moves_inland() -> anyhow::Res
         assert!(!winter_water::seasonal_water_map(name));assert!(winter_water::superior_descent(name));
         assert!(winter_water::interior_ice_holes(name).is_empty()&&winter_water::ice_shack_origins(name).is_empty());
         assert!(!m.objects.iter().any(|o|o.script==fay));assert_eq!(raw(land),permissions::FLOOR);assert_eq!(raw(water),permissions::WATER);assert_eq!(raw(deep),permissions::WATER);
-        assert!(m.attributes.fishing_group.is_some());
+        assert_eq!(data.map_fishing_group(name)?,Some(fish_group));
         let mut count=0;
         for y in 0..h as i16 {for x in 0..w as i16 {
             let p=pos((x,y));let role=raw(p);
@@ -1582,7 +1584,7 @@ fn iron_descent_native_superior_stays_open_and_fay_moves_inland() -> anyhow::Res
             for phase in [Phase::Native,Phase::Open,Phase::Frozen,Phase::FrozenLocked] {assert_eq!(winter_water::effective_permission(name,phase,p,w,h,role),role);}
         }}
         assert_eq!(count,expected);
-        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,bank_pos,false,false,false,&[]);
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,bank_pos,false,false,false,&[("OLD_ROD",1),("GOOD_ROD",1),("SUPER_ROD",1)]);
         let mut state=controller.shell.shell.session().state().clone();
         for date in [warm,cold] {
             state.time.update_server_datetime(date,12,0,0);
@@ -1590,6 +1592,23 @@ fn iron_descent_native_superior_stays_open_and_fay_moves_inland() -> anyhow::Res
             let mut world=data.overworld_session_for_traversal_with_state(name,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
             assert_eq!(world.map.seasonal_water,Phase::Native);world.player.facing=Direction::Down;
             assert_eq!(data.checked_fishing_water_target(&state,&world)?,water);
+            // The native same-position cast must actually bite and choose the
+            // same regional group/clock/rod slot the Guide advertises.
+            for hour in [7,12,22] { for &rod in FISHING_RODS {
+                let mut fishing=state.clone();
+                fishing.time.update_server_datetime(date,hour,0,0);
+                fishing.random_state=Default::default();
+                let roll=200u8;
+                let expected=resolve_fishing_slot(&data.fishing,fish_group,rod,fishing.time.time_of_day,roll)?;
+                assert_eq!(data.field_fishing_rod(&fishing,rod)?,rod);
+                let mut samples=[19;512];samples[..4].copy_from_slice(&[0,0,0,roll.wrapping_neg()]);
+                let cast=data.cast_fishing_rod_in_session_with_divider(&mut fishing,&world,rod,&mut ReplayDivider::new(samples))?;
+                assert_eq!(cast.checked_water_target,water);
+                assert_eq!(cast.bite,Some(true));
+                assert_eq!(cast.session.outcome.group.as_deref(),Some(fish_group));
+                assert_eq!(cast.session.outcome.encounter.as_ref().map(|m|m.species.as_str()),Some(expected.species.as_str()));
+                assert_eq!(cast.wild_battle.as_ref().map(|b|b.enemy_pokemon.species.id.as_str()),Some(expected.species.as_str()));
+            }}
             assert_eq!(sample_collision(&world.map,&world.tileset,water).unwrap().permission,permissions::WATER);
             // Native surfing remains legal, even in settled snow.
             data.overworld_session_for_traversal_with_state(name,water,state.frame_counter,MovementMode::Surf.traversal_state(),Some(&state))?;
