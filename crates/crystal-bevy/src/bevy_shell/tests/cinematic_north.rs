@@ -411,6 +411,13 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     mark_runtime_snapshot_dirty(&mut c.shell);
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnR09Cave1FArrivalText");
+    assert!(!event(&c,"EVENT_MN_N2_NELL_WARNING"));
+    let warning = r.data().maps["MnR09Cave1F"].script_text_bodies["MnN2NorthMnR09Cave1FArrivalText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["crew is trapped below", "drill gauge spiked", "foreman won't stop the tests", "Beat the foreman",
+        "stairs to the drill", "before another test", "bring Finn back alive"] {
+        assert!(warning.contains(phrase), "actual Nell urgency at mine entry: {warning}");
+    }
     capture(&mut c, "nell-warning");
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_NELL_WARNING"));

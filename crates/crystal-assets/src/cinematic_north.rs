@@ -1006,8 +1006,8 @@ impl GameDataSet {
                             (DEPOT, false),
                         ],
                         &[
-                            "NELL: My crew is trapped below! The foreman won't help.",
-                            "Beat the foreman. Take the stairs to the drill.",
+                            "NELL: My crew is trapped below! The drill gauge spiked, but the foreman won't stop the tests.",
+                            "Beat the foreman and take the stairs to the drill. We have to shut it down before another test.",
                             "Please bring Finn back alive!",
                         ],
                         &[NELL],
