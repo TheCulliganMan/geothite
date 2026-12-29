@@ -185,6 +185,28 @@ pub(in crate::mesh) fn mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSour
         && blocked_wall(s)
 }
 
+// The mine's private mixed mineral/grass drawings have no complete stock
+// donor. Their blocked wall phases bear the same indexed stone ink as the
+// authenticated ledges above. The grass and stair/floor quadrants are not
+// wall owners, and no part joins the physical plateau registry.
+pub(in crate::mesh) fn mixed_mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
+    if map != "MnR10C00R00" || s.tileset_id.as_ref() != "mn_iron_descent_thaw" {
+        return false;
+    }
+    let (bx, bz) = (p[0].div_euclid(4), p[1].div_euclid(4));
+    let c = p[0].rem_euclid(4) as u8;
+    let r = p[1].rem_euclid(4) as u8;
+    let (b, g) = match (bx, bz) {
+        (20, 4 | 5) if c >= 2 => (0xa5, 242), // encounter grass left, wall right
+        (11, 4 | 5) if c < 2 => (0xa7, 240), // wall left, encounter grass right
+        (12..=15, 6) if r >= 2 => (0xa8, 244), // upper grass, lower wall
+        (16, 6) if r >= 2 && c < 2 => (0xa6, 244), // lower-left wall, lower-right stair
+        (9, 7) if r < 2 && c >= 2 => (0xa9, 242), // upper-right wall, other floor
+        _ => return false,
+    };
+    s.metatile_id == b && s.tile_index == g && s.subtile_column == c && s.subtile_row == r
+}
+
 /// Authenticate a shared exposed blocked wall column, not a cap, cave or
 /// unrelated donor. All incident real surface cells must be present in the
 /// window; a cropped grid margin is not an exposed wall.
