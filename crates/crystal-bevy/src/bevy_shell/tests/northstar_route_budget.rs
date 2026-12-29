@@ -973,6 +973,127 @@ fn mille_lacs_frozen_shore_night_habitat_preserves_green_leeches_and_native_odds
 }
 
 
+/// Native standing-water banks towards Leech Lake and Headwaters: snow
+/// changes these five terrestrial slots, never the aquatic rod/Surf sources.
+#[test]
+fn leech_headwaters_frozen_banks_keep_native_odds_and_aquatic_catches() -> Result<()> {
+    use crystal_core::{
+        northstar::winter_water::{seasonal_water_map, river_ice_map, snow_cover},
+        systems::time::GameDate,
+        world::{encounters::{EncounterSurface, TimeOfDay, select_wild_encounter}, fishing::resolve_fishing_slot},
+    };
+    let (_,runtime)=winona::load();
+    let data=runtime.data();
+    type Slot = (usize,&'static str,u8,&'static str,usize);
+    let cases: [(&str,TimeOfDay,u8,&[Slot],[&str;7],[u8;7]);4] = [
+        ("MnR07C00R01",TimeOfDay::Night,22,&[(2,"LEECHIMP",31,"FENCICLE",20)],
+         ["FLURRIT","HOLLOWL","FENCICLE","SNOWPIP","OWLETCH","HARESKIFT","LOOBIT"],
+         [29,30,31,32,33,33,34]),
+        ("MnR08C00R00",TimeOfDay::Night,22,&[(0,"LEECHURGE",31,"HOLLOWL",30)],
+         ["HOLLOWL","HISSIP","RIMEFOIL","SMOULDEN","POTHOLLOW","HARESKIFT","THAWBONNET"],
+         [31,32,33,34,35,35,36]),
+        ("MnR08C01R01",TimeOfDay::Morning,7,&[(5,"LEECHIMP",35,"DRIFTPEG",4)],
+         ["HARESKIFT","THAWBONNET","PASQUIB","SQUALLFIN","HISSIP","DRIFTPEG","SKIMNYMPH"],
+         [31,32,33,34,35,35,36]),
+        ("MnR08C01R01",TimeOfDay::Night,22,&[(0,"LEECHIMP",31,"HARESKIFT",30),(4,"LEECHURGE",35,"RIMEFOIL",5)],
+         ["HARESKIFT","HOLLOWL","THAWBONNET","SKIMNYMPH","RIMEFOIL","POTHOLLOW","TACTUNNEL"],
+         [31,32,33,34,35,35,36]),
+    ];
+    for (map,period,hour,changes,exact,levels) in cases {
+        ensure!(seasonal_water_map(map)&&!river_ice_map(map),"only standing native lake basins");
+        let source=&data.wild_encounters[map];
+        let raw=source.grass.as_ref().context("native base grass")?.slots(period);
+        ensure!(source.grass_rates.as_ref().and_then(|r|r.get(period.as_key()))==Some(&10),"original grass rate");
+        for &(index,before,level,after,_) in changes {
+            ensure!(raw[index].species==before&&raw[index].level==level,"exact source preimage {map}");
+            ensure!(data.pokemon.contains_key(after),"real native regional species");
+            ensure!(data.seasonal_wild_encounter_origins(map).contains(&(after.into(),level)),"new seasonal save origin");
+            ensure!(data.saved_wild_encounter_exists(map,before,level)&&data.saved_wild_encounter_exists(map,after,level),
+                "historical green and winter captures remain legal through thaw/Continue");
+        }
+        for (date,winter) in [(GameDate::new(2026,1,3),true),(GameDate::new(2026,7,1),false)] {
+            let mut state=GameState::reset_wram_for_new_game();
+            state.time.update_server_datetime(date,hour,0,0);
+            ensure!(snow_cover(&state.time)==winter&&state.time.time_of_day==period,"native season/period");
+            let projected=data.guide_encounter_snapshot(&state,source,EncounterSurface::Grass,true)
+                .context("same weather projection used by native steps and Guide")?;
+            ensure!(projected.grass_rates==source.grass_rates&&projected.water==source.water&&projected.water_rate==source.water_rate
+                &&projected.zones==source.zones,"unchanged rates, water and local zones");
+            let entries=projected.grass.as_ref().context("effective grass")?.slots(period);
+            if winter {
+                ensure!(entries.iter().map(|e|e.level).eq(levels)&&entries.iter().map(|e|e.species.as_str()).eq(exact),
+                    "exact seven winter slot identities/levels at {map} {period:?}");
+                let mut counts=std::collections::BTreeMap::new();
+                // The actual native weighted selector must resolve each of
+                // the 100 percent rolls, not just find a species name.
+                for roll in 1..=100 {
+                    let before=select_wild_encounter(source,&data.encounter_slot_tables,EncounterSurface::Grass,period,roll,0)?
+                        .context("original native weighted encounter")?;
+                    let actual=select_wild_encounter(&projected,&data.encounter_slot_tables,EncounterSurface::Grass,period,roll,0)?
+                        .context("winter native weighted encounter")?;
+                    ensure!((actual.slot,actual.level)==(before.slot,before.level),"same roll/index/level");
+                    ensure!(actual.encounter.species==exact[actual.slot],"actual native identity, no hidden substitution");
+                    *counts.entry(actual.slot).or_insert(0usize)+=1;
+                }
+                for &(index,before,level,_,count) in changes {
+                    ensure!(counts[&index]==count,"exact affected conditional probability");
+                    // A future edited native slot with the wrong level is
+                    // not authority to insert a winter resident here.
+                    let mut altered=source.clone();
+                    let changed=match period {
+                        TimeOfDay::Morning=>&mut altered.grass.as_mut().unwrap().morning,
+                        TimeOfDay::Day=>&mut altered.grass.as_mut().unwrap().day,
+                        TimeOfDay::Night=>&mut altered.grass.as_mut().unwrap().night,
+                    };
+                    changed[index].level=level+1;
+                    let guard=data.guide_encounter_snapshot(&state,&altered,EncounterSurface::Grass,true)
+                        .context("nonmatching native slot")?;
+                    let check=&guard.grass.as_ref().unwrap().slots(period)[index];
+                    ensure!(check.species==before&&check.level==level+1,"wrong preimage is not a new encounter authority");
+                }
+            } else {
+                for &(_,before,level,after,_) in changes {
+                    ensure!(entries.iter().any(|e|e.species==before&&e.level==level),"green leech remains catchable on the same bank");
+                    ensure!(!entries.iter().any(|e|e.species==after),"winter resident not forced into green grass");
+                }
+            }
+        }
+        // Ordinary, positive Old Rod on each actual lake retains the whole
+        // Leechimp interval, without depending on a fishing swarm. Lv10
+        // grows into Leechurge at24; green Lv31--35 still available above.
+        let group=data.maps[map].attributes.fishing_group.as_deref().context("native lake rod header")?;
+        ensure!(group==format!("FISHGROUP_MN_ECO_{}",map.to_ascii_uppercase())&&data.fishing.groups[group].bite_threshold==128,
+            "ordinary private lake rod group");
+        let catches=(0..=u8::MAX).map(|roll|resolve_fishing_slot(&data.fishing,group,"OLD_ROD",period,roll))
+            .collect::<std::result::Result<Vec<_>,_>>()?;
+        ensure!(catches[..218].iter().all(|e|e.species=="SCUTLET"&&e.level==10)
+            &&catches[218..].iter().all(|e|e.species=="LEECHIMP"&&e.level==10),"all actual ordinary rod rolls unchanged");
+    }
+    ensure!(data.evolutions.0["LEECHIMP"].iter().any(|e|e.species=="LEECHURGE"&&e.level==Some(24)),"actual unobstructed evolution");
+    for (ancestor,descendant,level) in [("DRIFTPEG","FENCICLE",24),("OWLETCH","HOLLOWL",18),
+        ("FLURRIT","HARESKIFT",28),("SKIMNYMPH","RIMEFOIL",28)] {
+        ensure!(data.evolutions.0[ancestor].iter().any(|e|e.species==descendant&&e.level==Some(level)),
+            "winter partner natural evolution before the new 31--35 catches");
+    }
+    // The rare winter specialist is drawn from existing nearby winter
+    // habitat, rather than a globally arbitrary Ice species.
+    for (map,period,hour,id,level) in [
+        ("MnR08C00R01",TimeOfDay::Day,12,"FENCICLE",31),
+        ("MnR07C00R01",TimeOfDay::Night,22,"HOLLOWL",30),
+        ("MnR08C00R00",TimeOfDay::Morning,7,"DRIFTPEG",31),
+        ("MnR08C01R01",TimeOfDay::Morning,7,"HARESKIFT",31),
+        ("MnR08C00R01",TimeOfDay::Night,22,"RIMEFOIL",35),
+    ] {
+        let mut state=GameState::reset_wram_for_new_game();state.time.update_server_datetime(GameDate::new(2026,1,3),hour,0,0);
+        let habitat=data.guide_encounter_snapshot(&state,&data.wild_encounters[map],EncounterSurface::Grass,true)
+            .context("prior neighboring cold habitat")?;
+        ensure!(habitat.grass.as_ref().context("winter grass")?.slots(period).iter().any(|e|e.species==id&&e.level==level),
+            "existing neighboring winter resident {id}");
+    }
+    Ok(())
+}
+
+
 /// Actual native prepared ordinary battles, not a campaign playthrough.
 #[test]
 fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_parties() -> Result<()> {

@@ -144,19 +144,33 @@ pub(super) fn curate(slots:&mut[WildEncounter],map:&str,region:Region,time:TimeO
     // Mille Lacs and its Route 18 approach are a standing-water winter
     // basin, not an open creek. The lake leeches cannot feed on exposed
     // frozen ground; leave their green-season and fish/water origins alone.
-    // Give these two exact native night slots to ice-territory residents
+    // Give these exact native shore slots to ice-territory residents
     // instead of repeating the common northern snow birds and hares.
-    let frozen_shore = match (snow, time, map) {
-        (true, TimeOfDay::Night, "MnMilleLacs") => Some((5, "LEECHURGE", 34, "SKATUFF")),
-        (true, TimeOfDay::Night, "MnR18C00R00") => Some((2, "LEECHIMP", 31, "PUCKLET")),
-        _ => None,
+    let frozen_shore: &[(usize,&str,u8,&str)] = match (snow, time, map) {
+        (true, TimeOfDay::Night, "MnMilleLacs") => &[(5, "LEECHURGE", 34, "SKATUFF")],
+        (true, TimeOfDay::Night, "MnR18C00R00") => &[(2, "LEECHIMP", 31, "PUCKLET")],
+        // The Route 7 lake approach and Route 8 Headwaters standing basins
+        // likewise freeze, unlike the flowing Mississippi. Every replacement
+        // is already a winter resident in these connected route sections:
+        // Fencicle (R7 day / R8 day), Hollowl (R7/R8 night), Driftpeg (R8
+        // morning), Hareskift (same R8 east morning) and Rimefoil (R8 night).
+        // Only these original leech-bearing ground slots are changed, never
+        // the local peat-pump zone, green tables, actual water or rod catches.
+        (true, TimeOfDay::Night, "MnR07C00R01") => &[(2, "LEECHIMP", 31, "FENCICLE")],
+        (true, TimeOfDay::Night, "MnR08C00R00") => &[(0, "LEECHURGE", 31, "HOLLOWL")],
+        (true, TimeOfDay::Morning, "MnR08C01R01") => &[(5, "LEECHIMP", 35, "DRIFTPEG")],
+        (true, TimeOfDay::Night, "MnR08C01R01") => &[
+            (0, "LEECHIMP", 31, "HARESKIFT"), (4, "LEECHURGE", 35, "RIMEFOIL"),
+        ],
+        _ => &[],
     };
-    if let Some((index, before, level, after)) = frozen_shore
-        && slots[index].species == before && slots[index].level == level
-        && species.contains_key(after) && !slots.iter().any(|slot|slot.species == after)
-    {
-        slots[index].species = after.to_owned();
-        changed = true;
+    for &(index, before, level, after) in frozen_shore {
+        if slots[index].species == before && slots[index].level == level
+            && species.contains_key(after) && !slots.iter().any(|slot|slot.species == after)
+        {
+            slots[index].species = after.to_owned();
+            changed = true;
+        }
     }
     changed
 }
