@@ -114,7 +114,7 @@ fn ink(tile: u16, p: usize) -> usize {
     };
     usize::from(rows[p / 8].as_bytes()[p % 8] - b'0')
 }
-fn palette(
+pub(super) fn palette(
     cells: &[&VisualTile],
     banks: &[usize],
     images: &TerrainImageSamples,

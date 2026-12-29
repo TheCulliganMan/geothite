@@ -281,6 +281,10 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
     }
     if crate::mesh::headwaters_crossings::water_source(source) { return CellShape::Water; }
     if crate::mesh::shiner_water_wildlife::source(source) { return CellShape::Water; }
+    if source.tileset_id.as_ref()==crystal_render_api::shiner_shore::BANK
+        && crystal_render_api::shiner_shore::bank_phase(source.metatile_id,source.subtile_column,source.subtile_row,source.tile_index) {
+        return CellShape::ShoreBand;
+    }
     if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return CellShape::Water;
     }

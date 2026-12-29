@@ -31,16 +31,26 @@ const LAKE: &[(u16,[u8;16])] = &[
     (0xc8,[0x90,0x91,0x90,0x92,0x90,0xc2,0xc1,0x90,0x92,0xc0,0xbf,0x91,0x90,0x93,0x90,0x90]),
 ];
 pub(super) fn drawing(block:u16)->Option<[u8;16]> {
-    LAKE.iter().find(|(id,_)|*id==block).map(|(_,art)|*art)
+    crystal_render_api::shiner_shore::generated_recipe(block).or_else(||LAKE.iter().find(|(id,_)|*id==block).map(|(_,art)|*art))
 }
 pub(super) fn native_roles(block:u16, roles:&[String])->bool {
     drawing(block).is_some() && roles.len()==4 && roles.iter().all(|role|role=="WATER")
+}
+// Original source rock pigments and water phases must match the Kanto
+// donor bytes, not just a colliding block number. Wildlife remains its own
+// private art and is never acquired by this geometry mapping.
+pub(super) fn native_ink(art:&[u8;16],palettes:&[u8],same_glyph:impl Fn(u8)->bool)->bool {
+    art.iter().all(|&g| match g {
+        0x33|0x54=>palettes.get(g as usize)==Some(&5)&&same_glyph(g),
+        0x14|0x90..=0x9f=>palettes.get(g as usize)==Some(&3)&&same_glyph(g),
+        _=>true,
+    })
 }
 pub(super) fn cell(block:u16, art:&[u8;16], col:usize,row:usize)->Option<(&'static str,u16,u8)> {
     if drawing(block).as_ref()!=Some(art) {return None;}
     match art[row*4+col] {
         0x14|0x90..=0x9f=>Some(("johto",0x35,0x14)),
-        glyph @ (0x33|0x54)=>Some(("johto",0x58,glyph)),
+        glyph @ (0x33|0x54) if crystal_render_api::shiner_shore::bank_phase(block,col as u8,row as u8,glyph.into()) => Some((crystal_render_api::shiner_shore::BANK,block,glyph)),
         _=>None,
     }
 }
@@ -50,16 +60,22 @@ mod tests {
     use super::*;
     #[test]
     fn native_water_signatures_leave_wildlife_untouched_and_fail_closed() {
-        for (id, art) in LAKE {
-            assert!(native_roles(*id,&["WATER".into(),"WATER".into(),"WATER".into(),"WATER".into()]));
-            assert!(!native_roles(*id,&["WATER".into(),"WATER".into(),"WATER".into(),"FLOOR".into()]));
-            let mut changed=*art;changed[0]^=1;
-            assert!(cell(*id,&changed,0,0).is_none());
+        for (id, art) in LAKE.iter().copied().chain((0xeb..=0xf5).filter_map(|id|crystal_render_api::shiner_shore::generated_recipe(id).map(|art|(id,art)))) {
+            assert!(native_roles(id,&["WATER".into(),"WATER".into(),"WATER".into(),"WATER".into()]));
+            assert!(!native_roles(id,&["WATER".into(),"WATER".into(),"WATER".into(),"FLOOR".into()]));
+            let mut changed=art;changed[0]^=1;
+            assert!(cell(id,&changed,0,0).is_none());
             for (i,glyph) in art.iter().enumerate() {
-                let c=cell(*id,art,i%4,i/4);
-                assert_eq!(c,match glyph {0x14|0x90..=0x9f=>Some(("johto",0x35,0x14)),0x33|0x54=>Some(("johto",0x58,*glyph)),_=>None});
+                let c=cell(id,&art,i%4,i/4);
+                assert_eq!(c,match glyph {0x14|0x90..=0x9f=>Some(("johto",0x35,0x14)),0x33|0x54=>Some((crystal_render_api::shiner_shore::BANK,id,*glyph)),_=>None});
             }
         }
         assert!(cell(0,&[0x9f;16],0,0).is_none());
+        let art=drawing(0xf1).unwrap();
+        let mut pal=vec![3;256];pal[0x33]=5;pal[0x54]=5;
+        assert!(native_ink(&art,&pal,|_|true));
+        assert!(!native_ink(&art,&pal,|g|g!=0x33));
+        pal[0x33]=3;assert!(!native_ink(&art,&pal,|_|true));
+        pal[0x33]=5;pal[0x90]=5;assert!(!native_ink(&art,&pal,|_|true));
     }
 }

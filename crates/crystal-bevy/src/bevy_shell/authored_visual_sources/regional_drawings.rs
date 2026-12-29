@@ -782,11 +782,14 @@ pub(super) fn resolve<'a>(
     // Preserve raw source identities on every true deck and rail phase so
     // the dedicated mesh can authenticate their entire footprint.
     if name=="mn_shiner_narrows" && let Some(sheet)=runtime.data().tilesets.get(name){
+        let donor=Sheet::from_runtime(runtime,"kanto");
         for (i,drawing) in result.iter_mut().enumerate(){
             let Some(art)=source.layout.get(i) else{continue;};
             if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|
                 (shiner_bridge::drawing(i as u16)==Some(*art) && shiner_bridge::native_roles(i as u16,roles))
-                || (shiner_lake::drawing(i as u16)==Some(*art) && shiner_lake::native_roles(i as u16,roles))){
+                || (shiner_lake::drawing(i as u16)==Some(*art) && shiner_lake::native_roles(i as u16,roles)
+                    && donor.as_ref().is_some_and(|donor|shiner_lake::native_ink(art,source.palettes,|g|
+                        source.glyph(g).zip(donor.glyph(g)).is_some_and(|(a,b)|a==b))))){
                 *drawing=Some(Drawing{tileset:name,block:i as u16,glyphs:*art});
             }
         }

@@ -2756,6 +2756,7 @@ fn build_terrain_mesh_internal_with_background(
             frame.grid_origin.to_array(), images);
         johto_shore::finish(&mut mesh, &frame.map_id, &original_cells, &source_shapes,
             &geometry, frame.grid_origin.to_array(), images);
+        shiner_shore::finish(&mut mesh,frame,&original_cells,&source_shapes,&geometry,images);
     }
 
     if dragons_den::finish(&mut mesh, &frame.map_id, &original_cells, &geometry,
