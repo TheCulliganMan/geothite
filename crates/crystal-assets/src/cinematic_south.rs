@@ -434,7 +434,7 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthIvyReportText",
         &[
-            "A fisherman just brought in a GILLPUP. Its pool dried up while it slept. I can't leave the ward.",
+            "A fisherman just brought in this LOOBIT. Its pool dried up while it slept. It had no water left to dive into. I can't leave the ward.",
             "Take these readings back to TAMARACK now! Follow Route 1 east to WINONA. I'll tell VAREL to wait.",
         ],
     );
