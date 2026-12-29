@@ -2606,6 +2606,31 @@ mod tests {
         let trunk = selected.iter().find(|p| p.name == "continuous sloping bison shoulder and low rump").unwrap();
         let cloak = selected.iter().find(|p| p.name == "continuous layered shaggy high bison mane").unwrap();
         assert!(minimum(trunk)>18. && minimum(cloak)>17., "actual belly and cloak clear the floor");
+        // Exact native side/back view hid the original gold cheek and
+        // showed uniform blunt horns. Keep a real broad cheek plane and
+        // crisp ivory tips on both seated, physical horn roots.
+        let skull=selected.iter().find(|p|p.name=="heavy tapering muzzle and horn-bearing skull").unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        for side in [-1.,1.] {
+            assert!(skull.positions.iter().zip(&skull.pigments).filter(|(v,w)|v[0]*side>10.&&v[1]>45.&&w[1]>0.8).count()>100);
+            let horn=selected.iter().find(|p|p.name=="upturned solid keratin bison horn"&&p.positions[0][0]*side>0.).unwrap();
+            assert!(horn.positions.iter().zip(&horn.pigments).filter(|(v,w)|v[1]>84.&&w[0]>0.65).count()>100);
+            assert!(horn.positions.iter().filter(|&&v|inside(skull,v)).count()>30);
+        }
+        for toe in selected.iter().filter(|p|p.name=="individual cloven bison hoof digit") {
+            assert!(toe.positions.iter().zip(&toe.pigments).filter(|(v,w)|v[1]<6.&&w[0]>0.65).count()>10);
+        }
+
         let supports: Vec<_> = selected.iter().filter(|p| minimum(p)<1.).collect();
         assert_eq!(supports.len(),8);
         assert!(supports.iter().all(|p| p.name == "individual cloven bison hoof digit"

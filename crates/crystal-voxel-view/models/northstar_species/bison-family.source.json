@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "bison-family.blend",
-    "sha256": "7c125a36fa97c7d7b62795b7c0913a8dff8ccb23b36514b5793357046196312d"
+    "sha256": "912581fa70dd714b619b34573b1a528fb6ecc444fb73afcf55d57c95246db63d"
   },
   "evaluated_native_mesh": {
     "filename": "bison-family.json",
-    "sha256": "ea79c5e6b72c2d1a6a6d1bad6bab084b64d725723fc04d65f32d42b581ea437c"
+    "sha256": "cb98025a5963c6c597e9fb1e1a5396f9415b9c7fb8735a2f640c18d937257c77"
   },
   "builder": "tools/build-northstar-bison.py",
   "cpu_preview": "tools/render-northstar-bison.py",
-  "source_scope": "Actual approved original native front, back and pigment banks. Rumblehide raised ventral barrel and cloak, distinct natural warm mane planes, seated flexed rear hocks and exact original cloven toe supports. Thundraze previous corrected floor support, belly clearance and three thunder planes retained verbatim. Sodcalf unchanged; runtime dynamic face not included in studio preview; exact native extents unchanged.",
+  "source_scope": "Actual approved original native front, back and pigment banks. Exact0787 native adult Thundraze rear-side model inspection (controlled model fixture, not arena acceptance) drove a broader gold cheek, sharply tapered two-tone ivory-tipped horn blades, gold leg planes and cloven toe highlights, and cleaner connected three thunder chevrons while retaining actual physical relief. Exact full/head/eye bounds, all owner/hinge locations, hoof support points, real horn-root contact and native eye rays unchanged. Sodcalf and Rumblehide byte-identical. CPU source-only comparison; native visible motion still required.",
   "species": [
     {
       "name": "sodcalf",
