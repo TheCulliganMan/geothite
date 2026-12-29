@@ -163,12 +163,20 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     finish(&mut c);
     travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 11));
     page(&mut c, "MnN2LateCedarRevealText");
+    let shelter = &r.data().maps["MnBoundaryWatersSurveyShelter"];
+    let spoken = |label: &str| shelter.script_text_bodies[label].commands.iter()
+        .filter_map(|row| row.args.first())
+        .map(|line| line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    let reveal = spoken("MnN2LateCedarRevealText");
+    assert!(reveal.contains("too shallow for the rescue boat"));
+    assert!(reveal.contains("paddle rack in the southeast hides the stairs"));
     assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
     let closed = c.shell.shell.session().overworld().map.metatile_at(6, 4);
     assert_ne!(closed, Some(10));
     assert!(!event(&c, "EVENT_MN_ARC_LINK_SENT"));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-reveals-rack")?;
     page(&mut c, "MnCedarOpenedText");
+    assert!(spoken("MnCedarOpenedText").contains("southeast stairs down to B1 FREIGHT LANDING"));
     assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
     assert_eq!(c.shell.shell.session().overworld().map.metatile_at(6, 4), Some(10));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-open-rack")?;

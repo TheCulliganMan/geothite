@@ -1660,7 +1660,8 @@ impl GameDataSet {
                 room,
                 "MnN2LateCedarRevealText",
                 &[
-                    "ASSISTANT: HALE is out of the way. That paddle rack hides the stairs. I'll pull it aside.",
+                    "ASSISTANT: HALE is out of the way. The lake's too shallow for the rescue boat.",
+                    "That paddle rack in the southeast hides the stairs. I'll pull it aside. We can reach IVY and the crew from below!",
                 ],
             );
             text(
@@ -1674,7 +1675,7 @@ impl GameDataSet {
                 room,
                 "MnCedarOpenedText",
                 &[
-                    "The assistant pulls the paddle rack aside. Stairs descend into B1 FREIGHT LANDING. Hurry!",
+                    "The assistant pulls the paddle rack aside. Take the southeast stairs down to B1 FREIGHT LANDING. Hurry before the intake runs dry!",
                 ],
             );
             text(room,"MnArcLinkAfterText",&[
