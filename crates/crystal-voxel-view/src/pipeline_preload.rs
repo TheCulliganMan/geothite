@@ -1,6 +1,6 @@
-//! Specialize hidden destination materials against the live view before entry.
+//! Specialize staged destination and actual resident terrain materials against the live view.
 //! Uses Bevy's ordinary caches; no proxy draw, extra camera, or geometry upload.
-use crate::{VoxelMaterial, occluder_fade};
+use crate::{VoxelMaterial, VoxelTerrain, occluder_fade};
 use bevy::{
     asset::AssetId,
     material::{
@@ -36,7 +36,12 @@ pub(super) struct WarmupView;
 #[derive(Component)]
 pub(super) struct HiddenDestination;
 
-type Pair = (AssetId<Mesh>, AssetId<VoxelMaterial>, Option<(bool, bool)>);
+type Pair = (
+    AssetId<Mesh>,
+    AssetId<VoxelMaterial>,
+    Option<(bool, bool)>,
+    bool,
+);
 struct FadeVariant {
     alpha: AlphaMode,
     key: ErasedMaterialKey,
@@ -96,6 +101,7 @@ fn extract(
     materials: Extract<Res<Assets<VoxelMaterial>>>,
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
     roots: Extract<Query<(), With<HiddenDestination>>>,
+    terrain_roots: Extract<Query<(), With<VoxelTerrain>>>,
     parents: Extract<Query<&ChildOf>>,
     meshes: Extract<
         Query<
@@ -117,28 +123,40 @@ fn extract(
     queue.frame += 1;
     let expires = queue.frame + 600;
     for (entity, mesh, material, visibility, parent) in &meshes {
-        if visibility.get() || queue.pending.len() >= MAX_PENDING {
+        if queue.pending.len() >= MAX_PENDING {
             continue;
         }
         let mut cursor = entity;
         let mut staged = false;
+        let mut resident = false;
         for _ in 0..32 {
             if roots.contains(cursor) {
                 staged = true;
                 break;
+            }
+            if terrain_roots.contains(cursor) {
+                resident = true;
             }
             let Ok(parent) = parents.get(cursor) else {
                 break;
             };
             cursor = parent.parent();
         }
-        if !staged {
+        // Resident terrain leaves can be outside the current frustum even
+        // while their inherited visibility is true. Only their actual current
+        // material/layout is warmed; no hypothetical resident permutations.
+        let resident = resident && !staged;
+        if !(staged && !visibility.get() || resident) {
             continue;
         }
-        let recipe = parent
-            .and_then(|parent| groups.get(parent.parent()).ok())
-            .map(occluder_fade::OccluderGroup::fade_recipe);
-        let pair = (mesh.0.id(), material.0.id(), recipe);
+        let recipe = if staged {
+            parent
+                .and_then(|parent| groups.get(parent.parent()).ok())
+                .map(occluder_fade::OccluderGroup::fade_recipe)
+        } else {
+            None
+        };
+        let pair = (mesh.0.id(), material.0.id(), recipe, resident);
         if queue.pairs.insert(pair) {
             let fade = recipe
                 .and_then(|(coverage, depth)| {
@@ -156,7 +174,11 @@ fn extract(
                         key: ErasedMaterialKey::new(material.bind_group_data()),
                     }
                 });
-            queue.pending.push_back((pair, expires, fade));
+            if resident {
+                queue.pending.push_front((pair, expires, fade));
+            } else {
+                queue.pending.push_back((pair, expires, fade));
+            }
         }
     }
 }
@@ -273,9 +295,13 @@ fn prepare(world: &mut World) {
             .map(|view| view.retained_view_entity)
             .collect();
         let cache = world.resource::<ViewKeyCache>();
-        let views: HashSet<_> = view_entities
+        let current_views: HashSet<_> = view_entities
             .iter()
             .filter_map(|view| cache.get(view).copied())
+            .collect();
+        let views: HashSet<_> = current_views
+            .iter()
+            .copied()
             .flat_map(|view| {
                 // A hidden outdoor destination is prepared while the live
                 // camera is still indoors (and the reverse on entry). Warm
@@ -294,11 +320,12 @@ fn prepare(world: &mut World) {
             .filter_map(|view| prepass_cache.get(view).copied())
             .collect();
         // Directional shadow programs have no camera-position specialization.
-        let mut lights: HashSet<_> = world
+        let current_lights: HashSet<_> = world
             .resource::<LightKeyCache>()
             .values()
             .copied()
             .collect();
+        let mut lights = current_lights.clone();
         // The world's directional light can disable its shadow views indoors.
         // Keep its exact Bevy key even when only local shadow lights are active.
         lights.insert(
@@ -339,6 +366,11 @@ fn prepare(world: &mut World) {
                 continue;
             };
             queue.pairs.remove(&pair);
+            let (views, lights) = if pair.3 {
+                (&current_views, &current_lights)
+            } else {
+                (&views, &lights)
+            };
             let variants = std::iter::once(properties.clone())
                 .chain(fade.map(|fade| fade_properties(&properties, fade)));
             for properties in variants {
@@ -365,10 +397,15 @@ fn prepare(world: &mut World) {
                         },
                     };
                     if queue.signatures.insert(signature.clone()) {
-                        queue.work.push_back(Work {
+                        let work = Work {
                             signature,
                             properties: properties.clone(),
-                        });
+                        };
+                        if pair.3 {
+                            queue.work.push_front(work);
+                        } else {
+                            queue.work.push_back(work);
+                        }
                     }
                 }
             }
@@ -670,6 +707,101 @@ mod tests {
                 .get_render_pipeline(id)
                 .is_some()
         );
+
+        // A resident leaf outside the camera frustum must compile its real
+        // layout/material before the camera first sees it. It uses only the
+        // current hardware-filter view, not the destination's alternate.
+        let mut resident_source = Mesh::from(Cuboid::default());
+        resident_source.insert_attribute(
+            Mesh::ATTRIBUTE_COLOR,
+            vec![[0.2, 0.5, 0.3, 1.]; resident_source.count_vertices()],
+        );
+        let resident_mesh = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .add(resident_source);
+        let mut resident_material = crate::solid_terrain_material();
+        resident_material.extension.smooth_depth_fade = true;
+        let resident_material = app
+            .world_mut()
+            .resource_mut::<Assets<VoxelMaterial>>()
+            .add(resident_material);
+        let resident_root = app
+            .world_mut()
+            .spawn((
+                VoxelTerrain,
+                Visibility::Visible,
+                Transform::from_xyz(5000.0, 0.0, 0.0),
+            ))
+            .id();
+        let resident = app
+            .world_mut()
+            .spawn((
+                Mesh3d(resident_mesh),
+                MeshMaterial3d(resident_material),
+                Visibility::Inherited,
+                Transform::default(),
+                ChildOf(resident_root),
+            ))
+            .id();
+        let resident_main: bevy::render::sync_world::MainEntity = resident.into();
+        let resident_pipeline = loop {
+            app.update();
+            let render = app.sub_app(RenderApp).world();
+            let warm = render.resource::<Queue>();
+            let warmed = warm
+                .signatures
+                .iter()
+                .filter(|s| s.pass == Pass::Color && s.key.material_key == decoy_key)
+                .find_map(|s| {
+                    let id = render
+                        .resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
+                        .get_pipeline(&s.key, &s.layout)?;
+                    render.resource::<PipelineCache>().get_render_pipeline(id)?;
+                    Some(id)
+                });
+            if let Some(id) = warmed {
+                break id;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "offscreen resident variant did not compile"
+            );
+            std::thread::yield_now();
+        };
+        assert!(
+            app.world()
+                .get::<InheritedVisibility>(resident)
+                .unwrap()
+                .get()
+        );
+        assert!(
+            !app.sub_app(RenderApp)
+                .world()
+                .resource::<SpecializedMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.contains_key(&resident_main))
+        );
+        app.world_mut()
+            .get_mut::<Transform>(resident_root)
+            .unwrap()
+            .translation = Vec3::ZERO;
+        loop {
+            app.update();
+            let render = app.sub_app(RenderApp).world();
+            if render
+                .resource::<SpecializedMaterialPipelineCache>()
+                .values()
+                .any(|cache| cache.get(&resident_main) == Some(&resident_pipeline))
+            {
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "newly visible resident failed to reuse pipeline"
+            );
+            std::thread::yield_now();
+        }
 
         // A hidden authored group also warms the exact future player-reveal
         // material without registering a speculative material or drawing it.
