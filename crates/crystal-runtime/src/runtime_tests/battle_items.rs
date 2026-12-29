@@ -2669,6 +2669,90 @@ fn runtime_save_rejects_wild_battle_missing_from_compiled_encounters() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// Real Shiner Narrows winter encounter seen in the native walking review.
+/// Save validation must retain the actual curated source through a thaw,
+/// not arbitrarily accept other candidate species, levels or maps.
+#[test]
+#[ignore="requires exact Northstar pack in CRYSTAL_CINEMATIC_STORY_PACK"]
+fn native_shiner_seasonal_wild_encounter_roundtrips_saved_active_battle()->anyhow::Result<()>{
+    use crystal_core::{northstar::winter_water,random::{CrystalRandom,ReplayDivider},
+        systems::time::{GameDate,TimeState},world::encounters::EncounterSurface};
+    let pack=PathBuf::from(std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").expect("actual pack"));
+    let root=AssetRoot::new(pack.parent().unwrap());
+    let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,crystal_assets::read_loaded_verified_compiled_game_pack(&pack)?)?;
+    let data=runtime.data();let map="MnR15C00R00";
+    let source=&data.wild_encounters[map];
+    assert!(source.grass.as_ref().unwrap().day.iter().any(|slot|slot.species=="SILKSOD"&&slot.level==33));
+    assert!(!source.grass.as_ref().unwrap().morning.iter().chain(&source.grass.as_ref().unwrap().day)
+        .chain(&source.grass.as_ref().unwrap().night).any(|slot|slot.species=="FLURRIT"));
+    assert!(data.seasonal_wild_encounter_origins(map).contains(&("FLURRIT".into(),33)));
+    let key=RuntimeWildEncounterOriginKey{map_name:map.into(),species:"FLURRIT".into(),level:33};
+    assert!(runtime.has_wild_encounter_origin(&key));
+    assert!(runtime.wild_encounter_origin_keys().contains(&key));
+    let mut clock=TimeState::default();
+    let snow=(1..=28).map(|d|GameDate::new(2026,1,d)).find(|date|{
+        clock.update_server_datetime(*date,12,0,0);winter_water::snow_cover(&clock)
+    }).expect("winter front");
+    let at=crystal_core::world::map::TilePosition::new(12,4);
+    let mut shell=RuntimeGameShell::new_game_at_runtime_tile(root.clone(),runtime.clone(),
+        runtime.title_new_game_spawn_identifier()?,map,at.x,at.y)?;
+    shell.update_clock_from_datetime(snow,12,0,0)?;
+    {
+        let(state,world)=shell.session_mut().state_and_overworld_mut();
+        assert_eq!(world.player.tile,at);
+        assert_eq!(world.current_encounter_surface_checked_with_land_encounters(false)?,Some(EncounterSurface::Grass));
+        assert!(winter_water::snow_cover(&state.time));
+        assert!(state.storage.party.add_pokemon(data.create_pokemon("POUCHID",5,Dv::default())?));
+        state.sync_party_from_storage();
+        state.flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",false)?;
+        // Ordinary native RNG and selection, with a disposable deterministic
+        // divider stream. Do not manufacture a FLURRIT battle receipt.
+        let mut n=0x2ef7_1365u32;
+        let mut divider=ReplayDivider::new((0..400_000).map(move |_| {
+            n^=n<<13;n^=n>>17;n^=n<<5;n as u8
+        }));
+        let mut rng=CrystalRandom::new(state.random_state,&mut divider);
+        let mut found=false;
+        for _ in 0..32_768{
+            let roll=data.check_wild_encounter_after_step(state,world,&mut rng)?;
+            if roll.as_ref().and_then(|r|r.resolved.as_ref()).is_some_and(|r|r.encounter.species=="FLURRIT"&&r.level==33){
+                let battle=data.start_resolved_wild_encounter_after_step(state,world,&roll,&mut rng)?.expect("real resolved battle");
+                assert_eq!((battle.enemy_pokemon.species.id.as_str(),battle.enemy_pokemon.level),("FLURRIT",33));
+                found=true;break;
+            }
+        }
+        assert!(found,"native winter Shiner walking encounter must reach FLURRIT:33");
+    }
+    let encountered=shell.snapshot()?;
+    assert!(encountered.battle.is_some(),"native runtime snapshot must validate the curated battle");
+    let state=shell.session().state().clone();
+    let expected=match &state.battle{
+        BattleMemory::Wild{map_name,enemy_pokemon,..}=>{
+            assert_eq!(map_name,map);
+            assert_eq!((enemy_pokemon.species.id.as_str(),enemy_pokemon.level),("FLURRIT",33));
+            enemy_pokemon.clone()
+        },
+        _=>panic!("actual active wild battle"),
+    };
+    let unique=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos();
+    let scratch=std::env::temp_dir().join(format!("northstar-shiner-winter-origin-{}-{unique}.crystalsave",std::process::id()));
+    runtime.save_game(&scratch,state)?;
+    let mut resumed=RuntimeGameShell::resume_from_save(root,runtime.clone(),&scratch)?;
+    std::fs::remove_file(&scratch)?;
+    // A valid active fight may survive a different clock and climate.
+    resumed.update_clock_from_datetime(GameDate::new(2026,7,1),12,0,0)?;
+    assert!(!winter_water::snow_cover(&resumed.session().state().time));
+    assert!(resumed.snapshot()?.battle.is_some());
+    assert!(matches!(&resumed.session().state().battle,
+        BattleMemory::Wild{enemy_pokemon,map_name,..} if enemy_pokemon==&expected&&map_name==map));
+    let bad_level=data.create_pokemon("FLURRIT",28,Dv::default())?;
+    assert!(data.validate_saved_wild_battle_origin_references("BATTLETYPE_NORMAL",map,&bad_level).is_err());
+    let bad_species=data.create_pokemon("KETTLURK",33,Dv::default())?;
+    assert!(data.validate_saved_wild_battle_origin_references("BATTLETYPE_NORMAL",map,&bad_species).is_err());
+    assert!(data.validate_saved_wild_battle_origin_references("BATTLETYPE_NORMAL","MnBrainerdGym",&expected).is_err());
+    Ok(())
+}
+
 #[test]
 fn runtime_save_rejects_active_battle_script_and_text_missing_from_compiled_pack() {
     let root = temp_repository_root("save-battle-script-pack-references");

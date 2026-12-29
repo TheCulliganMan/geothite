@@ -1060,6 +1060,8 @@ impl CrystalRuntime {
         let mut keys = BTreeSet::new();
         for (map_name, encounters) in &self.data.wild_encounters {
             collect_wild_encounter_keys(map_name, encounters, &mut keys);
+            keys.extend(self.data.seasonal_wild_encounter_origins(map_name).into_iter()
+                .map(|(species,level)|RuntimeWildEncounterOriginKey{map_name:map_name.clone(),species,level}));
         }
         for (map_name, encounters) in &self.data.field_encounters {
             collect_field_encounter_keys(map_name, encounters, &mut keys);

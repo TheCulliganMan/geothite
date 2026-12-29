@@ -91,18 +91,72 @@ pub(crate) fn seasonal(
     // Apply after the existing active-type forecast swap: preserve the
     // original weighted slot even on dates whose weather moved Pitchwick
     // out of its usual 30% position. Green day is the only affected phase.
-    if !snow && map==ROUTE17_TRAIL && time.time_of_day==TimeOfDay::Day
-        && species.contains_key("PATHFANG") && route17_day_preimage(table)
-    {
-        if let Some(slot)=table.iter_mut().find(|slot|slot.species=="PITCHWICK" && slot.level==35) {
-            slot.species="PATHFANG".into();
-            changed=true;
-        }
-    }
+    changed |= green_day_pathfang(table,map,time.time_of_day,snow,species);
     changed.then_some(adjusted)
 }
 
+fn green_day_pathfang(
+    table:&mut[crystal_core::world::encounters::WildEncounter],
+    map:&str,time:crystal_core::world::encounters::TimeOfDay,snow:bool,
+    species:&std::collections::BTreeMap<String,crystal_core::models::pokemon::PokemonSpecies>,
+)->bool {
+    if !snow && map==ROUTE17_TRAIL && time==crystal_core::world::encounters::TimeOfDay::Day
+        && species.contains_key("PATHFANG") && route17_day_preimage(table)
+        && let Some(slot)=table.iter_mut().find(|slot|slot.species=="PITCHWICK" && slot.level==35)
+    {
+        slot.species="PATHFANG".into();
+        true
+    } else {false}
+}
+
+/// List the exact extra species/level origins that the native weather
+/// resolver can introduce, not every member of its regional candidate pool.
+/// An active wild battle can outlive the forecast that started it; saved
+/// battle memory does not retain the original historical clock or weather.
+/// Base and local-zone tables are therefore validated against all three
+/// native times and both snow states of that same authored habitat.
+fn projected_origins(
+    data:&WildEncounterData,map:&str,
+    species:&std::collections::BTreeMap<String,crystal_core::models::pokemon::PokemonSpecies>,
+)->std::collections::BTreeSet<(String,u8)> {
+    use crystal_core::{northstar::weather::Region,world::encounters::TimeOfDay};
+    let mut result=std::collections::BTreeSet::new();
+    if !map.starts_with("Mn")||data.map_name!=map{return result;}
+    let tables=data.grass.as_ref().zip(data.grass_rates.as_ref()).into_iter()
+        .chain(data.zones.iter().map(|z|(&z.grass,&z.grass_rates)));
+    let region=Region::of(map);
+    for(table,rates)in tables {
+        for time in [TimeOfDay::Morning,TimeOfDay::Day,TimeOfDay::Night] {
+            if !rates.get(time.as_key()).is_some_and(|&rate|rate>0){continue;}
+            let original=table.slots(time);
+            for snow in [false,true] {
+                let mut slots=original.to_vec();
+                northstar_seasonal_ecology::curate(&mut slots,map,region,time,snow,species);
+                // Clear forecast active-type preferences swap whole slots,
+                // preserving the exact species+level set. This special
+                // identity replacement is order-independent by preimage.
+                green_day_pathfang(&mut slots,map,time,snow,species);
+                result.extend(slots.into_iter().filter(|slot|!original.contains(slot))
+                    .map(|slot|(slot.species,slot.level)));
+            }
+        }
+    }
+    // Swarm tables intentionally bypass the weather curator at runtime.
+    // Water and rod tables already use their native independent origins.
+    result
+}
+
 impl crate::GameDataSet {
+    /// Exact additional ordinary wild origins possible from installed
+    /// outdoor weather projection, including local zones. Historical
+    /// seasonal variants remain legal when an active fight survives a thaw.
+    pub fn seasonal_wild_encounter_origins(&self,map:&str)->std::collections::BTreeSet<(String,u8)> {
+        if !map.starts_with("Mn")||!self.maps.contains_key(map)
+            ||!self.runtime_map_metadata_for_name(map).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN"))
+        {return Default::default();}
+        self.wild_encounters.get(map).map(|source|projected_origins(source,map,&self.pokemon)).unwrap_or_default()
+    }
+
     /// Resolve a read-only habitat preview through the same weather and starter
     /// policies used by an ordinary step encounter. The supplied source can be
     /// a map table, its local zone, or an explicitly selected swarm; the caller
@@ -198,6 +252,38 @@ mod regional_ecology_pack_tests {
     use crystal_core::{state::GameState,systems::time::GameDate,world::encounters::TimeOfDay};
 
     #[test]
+    fn shiner_projection_origins_require_actual_rate_table_zone_species_and_level(){
+        use crystal_core::{models::{BaseStats,pokemon::PokemonSpecies},world::encounters::{WildEncounter,WildEncounterTable,WildEncounterZone}};
+        use std::collections::BTreeMap;
+        let map="MnR15C00R00";
+        let table=|ids:&[&str]|ids.iter().enumerate().map(|(i,id)|WildEncounter{species:(*id).into(),level:29+i as u8}).collect();
+        // Exact shipped Shiner seven-slot source, not the regional pool.
+        let grass=WildEncounterTable{
+            morning:table(&["CHORIP","FLOSSAIL","TUSSNIP","TAPDUCK","RONDIVE","POTHOLLOW","LOOBIT"]),
+            day:table(&["FLOSSAIL","CACHEEK","TAPDUCK","RONDIVE","SILKSOD","POTHOLLOW","LOOBIT"]),
+            night:table(&["CHORIP","CROOKIT","HISSIP","LEECHIMP","CACHEEK","POTHOLLOW","CROOKVEIL"]),
+        };
+        let rates=BTreeMap::from([("morning".into(),10),("day".into(),10),("night".into(),10)]);
+        let species=["SNOWPIP","FLURRIT","SKIMNYMPH","PASQUIB","DRIFTPEG","SQUALLFIN","HARESKIFT",
+            "RIMEFOIL","FENCICLE","THAWBONNET","OWLETCH","CROOKIT","HOLLOWL","GLOAMOWL"]
+            .into_iter().map(|id|(id.into(),PokemonSpecies::new_for_tests(id,BaseStats::new(30,30,30,30,30,30)))).collect();
+        let mut source=WildEncounterData{map_name:map.into(),grass:Some(grass.clone()),grass_rates:Some(rates.clone()),..Default::default()};
+        let actual=projected_origins(&source,map,&species);
+        let expected=[("FENCICLE",32),("FENCICLE",33),("FLURRIT",33),("HARESKIFT",29),("PASQUIB",29),
+            ("SKIMNYMPH",31),("THAWBONNET",29),("THAWBONNET",30)].into_iter()
+            .map(|(id,level)|(id.into(),level)).collect();
+        assert_eq!(actual,expected);
+        assert!(projected_origins(&source,"MnR15C00R01",&species).is_empty());
+        source.grass_rates.as_mut().unwrap().insert("day".into(),0);
+        assert!(!projected_origins(&source,map,&species).contains(&("FLURRIT".into(),33)));
+        // The runtime does project genuine positive-rate local grass zones,
+        // even when their parent base surface is closed for the period.
+        source.zones.push(WildEncounterZone{id:"shiner-test-zone".into(),min_x:12,min_y:4,max_x:15,max_y:7,
+            grass_rates:rates,grass});
+        assert_eq!(projected_origins(&source,map,&species),actual);
+    }
+
+    #[test]
     #[ignore = "requires the exact external Northstar candidate pack"]
     fn weather_projects_all_outdoor_tables_without_changing_native_rates() -> anyhow::Result<()> {
         let path=std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").expect("native pack path");
@@ -237,6 +323,14 @@ mod regional_ecology_pack_tests {
                         };
                         assert_eq!(levels(next),levels(slots));
                         assert!(next.iter().all(|s|members.contains_key(&s.species)),"unlisted encounter {map}");
+                        if habitat.grass_rates.as_ref().and_then(|rates|rates.get(time.as_key())).is_some_and(|&rate|rate>0){
+                            let origins=data.seasonal_wild_encounter_origins(map);
+                            for slot in next.iter().filter(|slot|!slots.contains(slot)){
+                                assert!(origins.contains(&(slot.species.clone(),slot.level)),
+                                    "exact seasonal source must survive save across a changed forecast: {map} {time:?} {winter}: {}:{}",slot.species,slot.level);
+                                assert!(data.saved_wild_encounter_exists(map,&slot.species,slot.level));
+                            }
+                        }
                         if winter {
                             assert!(!next.iter().any(|s|s.species=="TESSLARV"),"caddis on snowy ground {map}");
                             winter_replaced+=slots.iter().zip(next).filter(|(a,b)|a.species!=b.species).count();
