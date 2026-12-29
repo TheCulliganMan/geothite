@@ -1524,6 +1524,45 @@ impl GroveRecipe {
     }
 }
 
+// The seven native mixed compact conifer/path plots beside the Iron
+// Descent mine are projected to the existing small-tree drawing. Require
+// the original exact map-local anchors as well as the complete phase pair.
+fn iron_mine_verge_crown(map:&str,p:[i32;2],s:&VisualTileSource,snow:bool)->Option<(crate::foliage::GroveFamily,f32)> {
+    use crate::foliage::{GroveFamily,Tree};
+    if map!="MnR10C00R00" || s.tileset_id.as_ref()!="johto" || s.tile_index!=0x1e
+        || s.subtile_column!=p[0].rem_euclid(4) as u8 || s.subtile_row!=p[1].rem_euclid(4) as u8 {return None;}
+    let expected=match p {
+        [88|90,16]|[92|94,16]=>0x5d,
+        [90,20|22|28|30]=>0x62,
+        [90,24]=>0x3d,
+        [92,20|22]=>0x60,
+        [92,24]=>0x3c,
+        _=>return None,
+    };
+    if s.metatile_id!=expected{return None;}
+    let clear=Tree::ScreenSpruce;
+    Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},0.62))
+}
+
+#[cfg(test)]
+#[test]
+fn iron_mixed_mine_conifers_keep_exact_anchor_and_evergreen_identity() {
+    use crate::foliage::{GroveFamily,Tree};
+    let mut count=0;
+    for y in 16..32 {for x in 88..96 {
+        for b in [0x5d,0x62,0x3d,0x60,0x3c] {
+            let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:b,subtile_column:(x%4) as u8,subtile_row:(y%4) as u8,tile_index:0x1e};
+            if let Some(v)=iron_mine_verge_crown("MnR10C00R00",[x,y],&s,false) {
+                assert_eq!(v,(GroveFamily::Minnesota{tree:Tree::ScreenSpruce,kanto:false},0.62));
+                assert_eq!(iron_mine_verge_crown("MnR10C00R00",[x,y],&s,true),Some((GroveFamily::Minnesota{tree:Tree::ScreenSpruce.winter_form(),kanto:false},0.62)));
+                s.tile_index=0x3e;
+                assert!(iron_mine_verge_crown("MnR10C00R00",[x,y],&s,false).is_none());
+                count+=1;
+            }
+        }
+    }}
+    assert_eq!(count,12);
+}
 fn shiner_native_crown(map:&str,coordinates:[i32;2],source:&crystal_render_api::VisualTileSource,height:usize,snow:bool)
     ->Option<(crate::foliage::GroveFamily,f32)> {
     use crate::foliage::{GroveFamily,Tree};
@@ -1643,6 +1682,7 @@ pub(super) fn claim_grove(
     let snowy=crate::minnesota::snow_at(mesh.snow_ground,map,coordinates.map(|v|v as f32+1.))>=0.5;
     let screening = super::lake_native_canopies::screen(map,coordinates,source,placement.width,placement.height,snowy)
         .or_else(||device_works_pine_screen(map, coordinates, source, placement.height,snowy))
+        .or_else(||complete_mixed_tree(cells,geometry,placement).then(||iron_mine_verge_crown(map,coordinates,source,snowy)).flatten())
         .or_else(||super::route19_native_headbutt::tall(map,coordinates,source,placement.width,placement.height,snowy))
         .or_else(||complete_mixed_tree(cells,geometry,placement).then(||super::route19_native_headbutt::screen(map,coordinates,source,placement.width,placement.height,snowy)).flatten())
         .or_else(||super::mankato_native_canopies::screen(map,coordinates,source,placement.height,snowy))
