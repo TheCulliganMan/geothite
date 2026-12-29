@@ -58,7 +58,7 @@ impl Kit<'_>{
         let body=match style{0=>[0.48,0.13,0.095],1=>[0.15,0.31,0.22],_=>[0.62,0.38,0.14]};
         let warm=[0.91,0.65,0.29];let dark=[0.065,0.095,0.116];let trim=[0.63,0.72,0.72];let snow=[0.82,0.91,0.94];let roof=[0.26,0.36,0.43];
         // Real skids, insulated siding, corner trim and fixed window sash.
-        for x in [0.55,3.17] {self.bx([x,x+0.23,0.04,0.17,0.25,3.83],dark);}
+        for x in [0.55,3.17] {self.bx([x,x+0.23,0.,0.17,0.25,3.83],dark);}
         self.bx([0.36,3.64,0.16,0.34,0.38,3.62],dark);
         self.bx([0.43,3.57,0.34,2.13,0.47,3.55],body);
         for x in [0.45,3.47] { self.bx([x,x+0.1,0.30,2.15,0.45,3.57],trim); }
@@ -103,7 +103,15 @@ pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,props:&[Shack],cl
         }
         let (w,_,n,_)=g.bounds(p.x,p.z);let first=mesh.solid.positions.len();
         Kit{out:&mut mesh.solid,base:[w,n],unit:[g.tile_width,g.tile_height,g.tile_height]}.model(p.style);
-        mesh.solid.cutaway_ranges.push(first..mesh.solid.positions.len());
+        let vertices=first..mesh.solid.positions.len();
+        // The original WATER component has one calibrated terrace datum.
+        // Anchor the complete rigid kit inside its own frozen footprint;
+        // ordinary per-vertex land fitting must never bend roof or walls.
+        mesh.rigid_buildings.push(super::rigid_buildings::Building {
+            vertices:vertices.clone(),
+            doorway:bevy::prelude::Vec2::new(w+2.*g.tile_width,n+2.*g.tile_height),
+        });
+        mesh.solid.cutaway_ranges.push(vertices);
     }
 }
 
@@ -124,5 +132,42 @@ mod tests{
             assert!(m.positions.len()>100 && m.positions.iter().any(|p|p[1]>3.));
             assert!(m.positions.iter().all(|[x,y,z]| x.is_finite()&&y.is_finite()&&z.is_finite()&&(0.0..=4.0).contains(x)&&(0.0..=4.0).contains(z)));
         }
+    }
+    #[test]
+    fn shiner_winter_shack_skids_touch_the_original_level_ice_and_kit_stays_rigid() {
+        use bevy::prelude::{IVec2,UVec2};
+        use crystal_render_api::VisualTerraceDatum;
+        // Real Shiner ice-house parcel: movement (32,10), visual (64,20),
+        // original $97 all-WATER block at metatile (16,5).
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let origin=[64,20];
+        let tiles=(0..16).map(|i|VisualTile{column:(i%4) as u32,row:(i/4) as u32,source:VisualTileSource{tileset_id:BANK.into(),metatile_id:0,subtile_column:(i%4) as u8,subtile_row:(i/4) as u8,tile_index:i as u16},texture:Default::default(),animation_frames:None,priority:false}).collect::<Vec<_>>();
+        let refs=tiles.iter().collect::<Vec<_>>();
+        assert!(authentic(&refs,&g,0,0,0));
+        let mut mesh=TerrainMeshData{authored_cells:vec![None;16],footing_heights:vec![0.;16],..Default::default()};
+        let mut claimed=vec![false;16];
+        append(&mut mesh,&g,&[Shack{x:0,z:0,style:0,origin}],&mut claimed);
+        assert!(claimed.iter().all(|c|*c));
+        assert!(mesh.authored_cells.iter().all(|o|*o==Some("winter/ice-fishing-shack")));
+        let kit=mesh.rigid_buildings[0].clone();
+        assert_eq!(kit.vertices,mesh.solid.cutaway_ranges[0]);
+        assert_eq!(kit.vertices.start,16*4);
+        assert_eq!(kit.doorway,bevy::prelude::Vec2::new(16.,16.));
+        assert!(mesh.solid.positions[kit.vertices.clone()].iter().all(|p|p[1]>=0.));
+        assert!(mesh.solid.positions[kit.vertices.clone()].iter().any(|p|p[1]==0.));
+        let before=mesh.solid.clone();
+        let datum=VisualTerraceDatum{origin:IVec2::new(origin[0],origin[1]),size:UVec2::new(4,4),levels:vec![[1.;4];16].into(),walkable_mineral:Default::default(),water_barriers:Default::default(),open_water:None};
+        super::super::terraces::finish_with_datum(&mut mesh,"MnR15C00R00",&refs,&g,origin,&[],Some(&datum));
+        let height=crate::profile::JUMP_LEDGE_HEIGHT*g.tile_height/crate::profile::SOURCE_TILE_HEIGHT;
+        assert!(mesh.footing_heights.iter().all(|v|(*v-height).abs()<0.001));
+        for (a,b) in before.positions[kit.vertices.clone()].iter().zip(&mesh.solid.positions[kit.vertices.clone()]) {
+            assert!((a[1]+height-b[1]).abs()<0.001);
+            assert_eq!([a[0],a[2]],[b[0],b[2]]);
+        }
+        assert_eq!(&before.normals[kit.vertices.clone()],&mesh.solid.normals[kit.vertices.clone()]);
+        assert_eq!(&before.colors[kit.vertices.clone()],&mesh.solid.colors[kit.vertices.clone()]);
+        assert!(mesh.solid.positions[..kit.vertices.start].iter().all(|p|(p[1]-height).abs()<0.001));
+        assert!(mesh.solid.positions[kit.vertices.clone()].iter().any(|p|(p[1]-height).abs()<0.001));
+        assert_eq!(mesh.solid.cutaway_ranges[0],kit.vertices);
     }
 }
