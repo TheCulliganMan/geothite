@@ -77,6 +77,58 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i
         if old[i]==1 && (if edge {drift>154&&dust<210}else{drift>119||drift>84&&dust<112})&&dust>6 {tile.indices[i]=0;}
     }true
 }
+/// The exposed five Detroit deck courses have the same continuous drift
+/// field, but the bankward end fell below a thin snowfall on every plank.
+/// Keep the shared stroke and only supplement its uncoated original face
+/// pixels, with coherent global grain rather than rectangular white covers.
+pub(super) fn paint_detroit(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i32;2])->bool {
+    if !(9..=13).contains(&u.div_euclid(4))||v.div_euclid(4)!=14{return false;}
+    let Some(old)=original(glyph)else{return false;};
+    if !paint(tile,glyph,light,[u,v]){return false;}
+    let face=old.iter().filter(|&&i|i==1).count();
+    let covered=old.iter().zip(tile.indices.iter()).filter(|&(&old,&new)|old==1&&new==0).count();
+    let minimum=(face*2).div_ceil(5);
+    if covered<minimum {
+        let mut available=(0..64).filter(|&i|old[i]==1&&tile.indices[i]==1).collect::<Vec<_>>();
+        available.sort_by_key(|&i|{
+            let x=u*8+i as i32%8;let y=v*8+i as i32/8;
+            let drift=super::snow_meadow::field(x,y,27,17,0x9156ca7e);
+            let grain=super::snow_meadow::hash(x,y,0xa159c873);
+            std::cmp::Reverse((drift*3+grain,i))
+        });
+        for i in available.into_iter().take(minimum-covered){tile.indices[i]=0;}
+    }
+    true
+}
+
+#[cfg(test)]
+#[test]
+fn every_native_detroit_pier_plank_has_thin_powder_and_original_dark_joins(){
+    let deck=[212,212,212,212,208,209,210,211,216,217,216,217,210,211,208,209];
+    let mut total=0;
+    for bx in 9..=13 {
+        let mut powder=0;let mut exposed=0;
+        for i in 0..16 {
+            let Some(g)=detroit_alias("MnDetroitLakes","mn_detroit_lakes_glacier_rail",0x8b,&deck,deck[i],i%4,i/4,Some("FLOOR"),13)else{continue;};
+            let old=original(g).unwrap();let u=bx*4+i as i32%4;let v=56+i as i32/4;
+            for(light,palette)in[(Light::Day,[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]),(Light::Night,[[0;3],[99,74,123],[66,33,41],[0,0,0]])] {
+                let mut previous=BattleTransitionTile{indices:old,palette,priority_from_row:None};
+                assert!(paint(&mut previous,g,light,[u,v]));
+                let mut tile=BattleTransitionTile{indices:old,palette,priority_from_row:None};
+                assert!(paint_detroit(&mut tile,g,light,[u,v]));
+                let face=old.iter().filter(|&&x|x==1).count();
+                let old_caps=old.iter().zip(previous.indices.iter()).filter(|&(&old,&new)|old==1&&new==0).count();
+                let caps=old.iter().zip(tile.indices.iter()).filter(|&(&old,&new)|old==1&&new==0).count();
+                assert_eq!(caps,old_caps.max((face*2).div_ceil(5)),"native Detroit deck {bx},{i}");
+                for k in 0..64{if old[k]>=2{assert_eq!(tile.indices[k],old[k]);}if previous.indices[k]==0{assert_eq!(tile.indices[k],0);}}
+                if matches!(light,Light::Day){powder+=caps;exposed+=face-caps;}
+            }total+=1;
+        }
+        assert!(powder>=150&&exposed>0,"{bx}: {powder} coated and {exposed} exposed face pixels");
+        eprintln!("Detroit source deck {bx}: {powder} coated, {exposed} exposed face pixels");
+    }assert_eq!(total,60);
+}
+
 #[cfg(test)]mod tests{use super::*;#[test]fn winter_dock_retains_every_original_dark_join_and_rejects_other_roles(){
     let mut variants=std::collections::BTreeSet::new();let mut powder=0;let mut exposed=0;
     for b in [0x85,0x86,0xc8,0xc9,0xcc,0xce,0xcf,0xea] {let a=recipe(b).unwrap();for i in 0..16 {let g=a[i];let Some(indices)=original(g)else{continue;};assert!(authentic("MnBoundaryWaters","mn_boundary_safari",b,&a,g,i%4,i/4,Some("FLOOR"),13));assert!(!authentic("MnBoundaryWaters","mn_boundary_safari",b,&a,g,i%4,i/4,Some("BRIDGE_NS_DECK"),13));assert!(!authentic("MnBoundarySafariC00R00","mn_boundary_safari",b,&a,g,i%4,i/4,Some("FLOOR"),13));let mut t=BattleTransitionTile{indices,palette:[[255,222,148],[222,165,82],[173,107,66],[82,57,57]],priority_from_row:None};assert!(paint(&mut t,g,Light::Day,[i as i32+24,b as i32%17+32]));for k in 0..64{if indices[k]>=2{assert_eq!(t.indices[k],indices[k]);}else if t.indices[k]==0{powder+=1;}else{exposed+=1;}}variants.insert(t.indices);assert!(!paint(&mut t,g,Light::Day,[0,0]));}}assert!(powder>500&&exposed>500&&variants.len()>30,"powder={powder}, exposed={exposed}, motifs={}",variants.len());

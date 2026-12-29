@@ -4059,6 +4059,7 @@ fn detroit_lakes_native_pier_middle_matches_snowy_tip_without_water_changes() ->
     let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
     let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
     let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Detroit pier")?;
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{}.2bpp",map.attributes.tileset_name)).context("native Detroit pier plank glyph")?;
     let recipe=[212,212,212,212,208,209,210,211,216,217,216,217,210,211,208,209];
     ensure!(map.attributes.tileset_name=="mn_detroit_lakes_glacier_rail"&&layout[0x8b*16..0x8c*16]==recipe&&ts.collision["8b"]==["FLOOR";4],"authentic Detroit exposed timber");
     let mut sites=Vec::new();
@@ -4075,16 +4076,26 @@ fn detroit_lakes_native_pier_middle_matches_snowy_tip_without_water_changes() ->
         let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
         let warm=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
         let winter=if hour==12{[[224,238,246],[211,198,172],[164,148,140],[88,89,103]]}else{[[106,117,210],[98,95,168],[73,67,117],[29,36,75]]};
-        let mut clear_count=0;let mut winter_count=0;let mut powder=0;
+        let mut clear_count=0;let mut winter_count=0;let mut powder=0;let mut local=[0;5];
         for &(x,y) in &sites{
-            let mut c=0;let mut s=0;
+            assert_eq!(y/32,14);assert!((9..=13).contains(&(x/32)));
+            let glyph=usize::from(recipe[((y%32)/8*4+(x%32)/8)as usize]);
+            let bits=&gfx[glyph*16..glyph*16+16];
+            let mut c=0;let mut s=0;let mut face=0usize;let mut caps=0usize;
             for n in 0..64 {let p=clear.get_pixel(x+n%8,y+n/8).0;let f=frozen.get_pixel(x+n%8,y+n/8).0;
                 c+=usize::from(warm.iter().any(|ink|p[..3]==*ink));
                 s+=usize::from(winter.iter().any(|ink|f[..3]==*ink));
+                let row=(n/8*2)as usize;let shift=7-n%8;
+                let ink=((bits[row]>>shift)&1)|(((bits[row+1]>>shift)&1)<<1);
+                if ink==1{face+=1;if f[..3]==winter[0]{caps+=1;}}
+                if ink>=2{assert_eq!(f[..3],winter[ink as usize],"native dark joins {x},{y},{n}");}
                 powder+=usize::from(f[..3]==winter[0]);
             }
+            assert!(caps>=(face*2).div_ceil(5),"Detroit actual local plank powder {x},{y}: {caps}/{face}");
+            local[(x/32-9)as usize]+=caps;
             clear_count+=usize::from(c==64);winter_count+=usize::from(s==64);
         }
+        assert!(local.iter().all(|&n|n>=150),"each authentic Detroit deck block is snowy: {local:?}");
         ensure!(clear_count>=32&&winter_count>=56&&powder>1000,"Detroit real pier phase hour={hour}: {clear_count}, {winter_count}, {powder}");
         if let Some(dir)=env::var_os("NORTHSTAR_DETROIT_PIER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
     }

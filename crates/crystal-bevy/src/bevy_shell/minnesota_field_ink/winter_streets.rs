@@ -775,6 +775,9 @@ impl<'a> Native<'a> {
                 if !roles.iter().map(String::as_str).eq(["FLOOR";4]){return None;}
                 super::boundary_pier::southern_alias(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],self.field.cell(x,y),palette)
             })else{return false;};
+        if self.field.map.map_name=="MnDetroitLakes" {
+            return super::boundary_pier::paint_detroit(tile,alias,self.light,[u,v]);
+        }
         super::boundary_pier::paint(tile,alias,self.light,[u,v])
     }
     pub(super) fn draw_shiner_winter(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
