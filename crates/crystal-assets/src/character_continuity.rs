@@ -386,7 +386,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2LateDepotText",
                 &[
                     "MINA: It's my voice on that fake warning! My father heard it and ran for the bus.",
-                    "ICE uses the studio below this depot. The WEST mail stairs are open now.",
+                    "REED opened the WEST mail stairs. ICE took the studio below this depot. Put the real warning on air so the rangers can go back.",
                     "Find the sorting clerk downstairs. I'll keep these passengers safe.",
                 ],
             ),
