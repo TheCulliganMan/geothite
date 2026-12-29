@@ -570,16 +570,6 @@ mod tests {
     }
 
     #[test]
-    fn ordinary_trainers_leave_the_location_animation_uninterrupted() {
-        for (trainer, map) in [
-            ("MN_R01_T02", "MnR01C00R00"),
-            ("MN_SPX_TRAINER_7", "MnStPaulWestsideArena"),
-        ] {
-            assert_eq!(Card::for_battle(trainer, map), None);
-        }
-    }
-
-    #[test]
     fn team_ice_opens_with_the_relay_and_shows_the_agents_name() {
         for id in [
             "MN_ICE_HQ_OPERATIONS_GUARD",

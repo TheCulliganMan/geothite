@@ -38,22 +38,53 @@ pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {
             .is_some_and(|origin| origin.source.map_name.starts_with("Mn"))
 }
 
-/// Cache portrait art once per battle through the 3D preparation hold.
+/// Keep the selected VS scene and portrait art through resizes and 3D preparation.
 #[derive(Default)]
 pub(super) struct TrainerIntros {
+    last: Option<(u64, Intro)>,
+    remaining: Vec<Intro>,
     loobit: Option<image::RgbaImage>,
     matchup: Option<(u64, Option<gym_vs::Matchup>)>,
+}
+
+impl TrainerIntros {
+    fn choose(&mut self, origin: &BattlePresentationOrigin) -> Intro {
+        if let Some((generation, intro)) = self.last
+            && generation == origin.generation
+        {
+            return intro;
+        }
+        if self.remaining.is_empty() {
+            self.remaining.extend(Intro::ROTATION);
+        }
+        // Use the frozen encounter frame, never gameplay randomness or render time.
+        let mut index = (origin.source.frame % self.remaining.len() as u64) as usize;
+        if self
+            .last
+            .is_some_and(|(_, last)| last == self.remaining[index])
+        {
+            // The last scene is available again only at the start of a new rotation.
+            index = (index + 1) % self.remaining.len();
+        }
+        let intro = self.remaining.swap_remove(index);
+        self.last = Some((origin.generation, intro));
+        intro
+    }
 }
 
 fn style(
     origin: &BattlePresentationOrigin,
     transition: VisibleBattleTransition,
     entry: Option<gym_vs::Card>,
+    intros: &mut TrainerIntros,
 ) -> Style {
     if transition.trainer_battle {
+        // Signature cards only use this fallback if their portraits are missing.
+        // They never consume an ordinary trainer's turn in the rotation.
         let theme = match entry {
             Some(gym_vs::Card::Relay(_)) => Intro::TeamIce,
-            _ => Intro::location(&origin.source.map_name, transition.cave_environment),
+            Some(_) => Intro::Compass,
+            None => intros.choose(origin),
         };
         Style::Duel(theme)
     } else if origin.kind == BattleOriginKind::StaticWild {
@@ -133,7 +164,7 @@ fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
     if !origin.source.map_name.starts_with("Mn") {
         return None;
     }
-    // Ordinary trainers use the full location wipe and introduce themselves
+    // Ordinary trainers use the full animated VS scene and introduce themselves
     // on the battlefield. Only signature encounters have a separate VS card.
     gym_vs::Card::for_battle(trainer_id, &origin.source.map_name)
 }
@@ -145,7 +176,7 @@ pub(super) fn gym_cut_requested(
     confirm: bool,
     cel: Option<&Cel>,
 ) -> bool {
-    // A location wipe always runs to completion, including when portrait
+    // A VS animation always runs to completion, including when portrait
     // art is missing. Only a settled signature card can be dismissed.
     let Some(cel) = cel.filter(|c| c.card.is_some()) else {
         return false;
@@ -331,7 +362,7 @@ fn next_cel(
         });
         return Some(Cel {
             generation: origin.generation,
-            style: style(origin, transition, entry),
+            style: style(origin, transition, entry, intros),
             card,
             size,
             frame: if card.is_some() {
@@ -455,9 +486,10 @@ mod tests {
     use crystal_core::world::session::OverworldSnapshot;
 
     use super::super::BattleOriginVisualStep;
+    use super::gym_vs::Card;
     use super::{
         BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode,
-        Style, VisibleBattleTransition, style,
+        Style, TrainerIntros, VisibleBattleTransition, style,
     };
 
     #[test]
@@ -497,33 +529,46 @@ mod tests {
     }
 
     #[test]
-    fn trainer_openers_are_local_and_team_ice_never_uses_the_bridge() {
+    fn ordinary_trainers_show_all_four_vs_scenes_even_on_one_route() {
+        let mut intros = TrainerIntros::default();
         let mut origin = encounter();
+        origin.kind = BattleOriginKind::Trainer;
+        origin.source.map_name = "MnR01C00R00".into();
+        let entry = Card::for_battle("MN_R01_T02", &origin.source.map_name);
+        assert_eq!(entry, None);
         let transition = VisibleBattleTransition {
             frame: 0,
             stronger_enemy: false,
             cave_environment: false,
             trainer_battle: true,
         };
-        origin.kind = BattleOriginKind::Trainer;
-        for (map, intro) in [
-            ("MnR16C00R00", Intro::Prairie),
-            ("MnR01C00R00", Intro::Woodland),
-            ("MnStPaulWestsideArena", Intro::Faceoff),
-            ("MnLeechLake", Intro::Moonrise),
-            ("MnDuluth", Intro::LiftBridge),
-            ("MnR03Cave1F", Intro::Cave),
-            ("MnMinneapolis", Intro::City),
-        ] {
-            origin.source.map_name = map.into();
-            for frame in 0..12 {
-                origin.source.frame = frame;
-                assert_eq!(style(&origin, transition, None), Style::Duel(intro));
+        let mut last = None;
+        for frame in 0..4 {
+            origin.source.frame = frame;
+            let mut expected = vec![
+                Intro::Moonrise,
+                Intro::Faceoff,
+                Intro::LiftBridge,
+                Intro::Compass,
+            ];
+            for _ in 0..4 {
+                let scene = style(&origin, transition, entry, &mut intros);
+                assert_ne!(Some(scene), last, "repeat across rotations");
                 assert_eq!(
-                    style(&origin, transition, Some(super::gym_vs::Card::Relay(0))),
+                    style(&origin, transition, entry, &mut intros),
+                    scene,
+                    "the same battle must keep its scene"
+                );
+                last = Some(scene);
+                expected.retain(|&intro| Style::Duel(intro) != scene);
+                origin.generation += 1;
+                assert_eq!(
+                    style(&origin, transition, Some(Card::Relay(0)), &mut intros),
                     Style::Duel(Intro::TeamIce)
                 );
+                origin.generation += 1;
             }
+            assert!(expected.is_empty(), "missing VS scenes: {expected:?}");
         }
     }
 
@@ -555,30 +600,29 @@ mod tests {
     #[test]
     fn encounter_context_selects_the_illustration() {
         let mut origin = encounter();
+        let mut intros = TrainerIntros::default();
         let mut transition = VisibleBattleTransition {
             frame: 0,
             stronger_enemy: false,
             cave_environment: false,
             trainer_battle: false,
         };
-        assert_eq!(style(&origin, transition, None), Style::Aurora);
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Aurora);
         transition.stronger_enemy = true;
-        assert_eq!(style(&origin, transition, None), Style::Eclipse);
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Eclipse);
         transition.cave_environment = true;
-        assert_eq!(style(&origin, transition, None), Style::Geode);
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Geode);
         origin.source.mode = MovementMode::Surf;
-        assert_eq!(style(&origin, transition, None), Style::Beacon);
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Beacon);
         origin.source.mode = MovementMode::Normal;
         origin.contact = Some(BattleOriginContact::FishingWaterTarget {
             map_id: origin.source.map_name.clone(),
             tile: origin.source.tile.moved(origin.source.facing),
         });
-        assert_eq!(style(&origin, transition, None), Style::Beacon);
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Beacon);
         origin.contact = None;
         origin.kind = BattleOriginKind::StaticWild;
-        assert_eq!(style(&origin, transition, None), Style::Eclipse);
-        origin.kind = BattleOriginKind::Trainer;
-        transition.trainer_battle = true;
-        assert!(matches!(style(&origin, transition, None), Style::Duel(_)));
+        assert_eq!(style(&origin, transition, None, &mut intros), Style::Eclipse);
+        assert!(intros.last.is_none());
     }
 }
