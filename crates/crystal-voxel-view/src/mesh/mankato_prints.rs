@@ -2,7 +2,7 @@
 //! The original indexed art/ink identity is shared with the LCD renderer;
 //! no generic floor stamp is reinterpreted and no gameplay object moves.
 use super::*;
-use crystal_render_api::minnesota_places::MankatoPrint;
+use crystal_render_api::{VisualTileSource, minnesota_places::MankatoPrint};
 use std::f32::consts::{PI, TAU};
 
 type Ink = [f32; 4];
