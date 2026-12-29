@@ -683,8 +683,29 @@ mod tests {
             assert!(append_fitted(Asset::Bungalow,&mut snow,&grid,0.,0.,8,8,3,true,variant));
             assert_eq!(clear.positions,snow.positions);assert_eq!(clear.indices,snow.indices);assert_eq!(clear.normals,snow.normals);
             let changed=(0..clear.uvs.len()).filter(|&i|clear.uvs[i]!=snow.uvs[i]).collect::<Vec<_>>();
-            if matches!(variant,3|4){assert!(changed.len()>2000);assert!(changed.iter().all(|&i|snow.uvs[i]==scenery_finish::ATLAS_PAINT_UV&&snow.colors[i][0]>=0.81&&snow.colors[i][2]>=0.94));}
-            else{assert!(changed.is_empty());}
+            // The ordinary winter hardware rule intentionally swaps packed
+            // PBR metal factors to matte paint on whole elevated pieces, on
+            // every variant. The Mankato-specific extra coat concerns only
+            // actual clay/roof kind 2. Do not ignore any other UV changes.
+            let mut roof = Vec::new();
+            let mut hardware = 0;
+            for i in changed {
+                let uv = clear.uvs[i];
+                assert_eq!(snow.uvs[i], scenery_finish::ATLAS_PAINT_UV, "variant {variant}, vertex {i}");
+                if scenery_finish::town_paint_kind(uv) == Some(2) {
+                    roof.push(i);
+                } else {
+                    assert!(uv[0] == scenery_finish::ATLAS_PAINT_UV[0] && (-4096. ..=-1.).contains(&uv[1]), "unrelated UV change in variant {variant}, vertex {i}: {uv:?}");
+                    hardware += 1;
+                }
+            }
+            assert!(hardware > 0, "variant {variant}: generic high hardware winter coat vanished");
+            if matches!(variant,3|4) {
+                assert!(roof.len()>2000);
+                assert!(roof.iter().all(|&i|snow.colors[i][0]>=0.81&&snow.colors[i][2]>=0.94));
+            } else {
+                assert!(roof.is_empty(), "variant {variant}: extra bluff coat leaked");
+            }
         }
     }
 

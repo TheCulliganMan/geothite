@@ -62,7 +62,10 @@ const SITES: &[Site] = &[
             body: "ToolShed",
             summer: Some("Planters"),
             snow: "ToolShedSnow",
-            offset: [0.; 3],
+            // Authenticated GLB depth is -30.472..+33.261 on a 64px
+            // plot. Recenter all three parts 1.5px north together;
+            // preserve the doorway x, shape, native lot and warp.
+            offset: [0., 0., -1.5],
         }],
     },
     Site {
@@ -276,7 +279,9 @@ mod tests {
             assert_eq!(snow.positions.len(), snow.normals.len());
             assert_eq!(snow.colors.len(), snow.positions.len());
             let half = site.size.as_vec2() * 4.;
-            assert!(snow.positions.iter().all(|[x, _, z]| x.abs() <= half.x && z.abs() <= half.y));
+            for (season, mesh) in [("clear", &clear), ("snow", &snow)] {
+                assert!(mesh.positions.iter().all(|[x, _, z]| x.abs() <= half.x && z.abs() <= half.y), "{} {season}: escaped source plot", site.map);
+            }
             assert!(snow.positions.iter().any(|p| p[1] > 43.));
         }
     }
