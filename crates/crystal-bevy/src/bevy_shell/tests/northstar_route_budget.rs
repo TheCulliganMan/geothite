@@ -1014,23 +1014,81 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
     ensure!(mara_group=="FISHGROUP_MN_ECO_MNR08C01R00"&&data.fishing.groups[mara_group].bite_threshold==128,
         "Mara's exact ordinary native rod group and bite rate");
     // The ordinary table, not the daily fishing swarm, proves a reliable
-    // local Hissip origin. Native inclusive rolls give 179 Leechimp and 77
-    // Hissip; the 141 Hissip rows in the Guide belong to swarm 1 only.
-    let ordinary=(0..=u8::MAX).map(|roll|resolve_fishing_slot(&data.fishing,mara_group,"GOOD_ROD",TimeOfDay::Day,roll))
-        .collect::<std::result::Result<Vec<_>,_>>()?;
-    ensure!(ordinary[..179].iter().all(|e|e.species=="LEECHIMP"&&e.level==20)
-        &&ordinary[179..].iter().all(|e|e.species=="HISSIP"&&e.level==20),
-        "exact 179/77 ordinary day rod rolls, all level20");
+    // local Hissip origin. The public Guide sorts *aggregated* weights (not
+    // raw slot precedence). Check ordered native rolls separately from the
+    // exact displayed counts, and cover the actual daily flag and clocks.
+    use crystal_core::world::fishing::{resolve_group_token,roll_fishing_encounter};
     let swarm=data.fishing.swarm_rules.values().find(|r|r.base_group==mara_group&&r.swarm==1)
         .context("Mara's separate native swarm rule")?;
-    ensure!(swarm.swarm_group=="FISHGROUP_MN_ECO_MNR08C01R00_SWARM"
-        &&data.fishing.groups[&swarm.swarm_group].bite_threshold==128,"exact distinct swarm group and bite rate");
-    let swarmed=(0..=u8::MAX).map(|roll|resolve_fishing_slot(&data.fishing,&swarm.swarm_group,"GOOD_ROD",TimeOfDay::Day,roll))
-        .collect::<std::result::Result<Vec<_>,_>>()?;
-    ensure!(swarmed[..141].iter().all(|e|e.species=="HISSIP"&&e.level==20)
-        &&swarmed[141..231].iter().all(|e|e.species=="LEECHIMP"&&e.level==20)
-        &&swarmed[231..].iter().all(|e|e.species=="PIKELING"&&e.level==20),
-        "exact distinct 141/90/25 swarm day rod rolls, all level20");
+    ensure!(swarm.swarm_group=="FISHGROUP_MN_ECO_MNR08C01R00_SWARM"&&swarm.daily_flag_bit==2
+        &&data.fishing.groups[&swarm.swarm_group].bite_threshold==128,"exact distinct swarm group, daily bit and bite rate");
+    for (native_group,active,first_three,timed_day,timed_night) in [
+        (mara_group,false,["LEECHIMP","LEECHIMP","HISSIP"],"HISSIP","PIKELING"),
+        (swarm.swarm_group.as_str(),true,["LEECHIMP","HISSIP","HISSIP"],"PIKELING","RONDIVE"),
+    ] {
+        let table=&data.fishing.groups[native_group].rod_tables["GOOD_ROD"].slots;
+        ensure!(table.iter().map(|s|s.threshold).eq([89,178,230,255]),"exact raw {native_group} slot threshold order: {table:?}");
+        for (slot,id) in table[..3].iter().zip(first_three) {
+            ensure!(slot.species.as_deref()==Some(id)&&slot.level==20&&slot.time_group.is_none(),
+                "exact raw {native_group} direct slot {slot:?}, wanted {id}");
+        }
+        let clock=table[3].time_group.as_deref().context("native Good Rod clock slot")?;
+        ensure!(table[3].species.is_none()&&table[3].level==0&&clock==format!("MN_REGION_{native_group}_GOOD_ROD_3"),
+            "exact native final timed slot for {native_group}");
+        let entry=&data.fishing.time_groups[clock];
+        ensure!(entry.day_species==timed_day&&entry.day_level==20&&entry.night_species==timed_night&&entry.night_level==20,
+            "exact distinct timed alternatives {native_group}: {entry:?}");
+        for time in [TimeOfDay::Morning,TimeOfDay::Day,TimeOfDay::Night] {
+            let mut state=GameState::reset_wram_for_new_game();
+            // Swarm number alone is not enough: the daily flag must also
+            // be set. Both conditions are selected by the real group resolver.
+            state.fishing.swarm_flag=swarm.swarm;
+            state.fishing.daily_flags1=if active {1<<swarm.daily_flag_bit}else{0};
+            ensure!(resolve_group_token(Some(mara_group),Some(&state),Some(&data.fishing)).as_deref()==Some(native_group),
+                "native daily swarm routing {active} {time:?}");
+            let mut runs:Vec<(u8,u8,String,u8)>=Vec::new();
+            let mut entries=std::collections::BTreeMap::<String,(u16,u8,u8)>::new();
+            for roll in 0..=u8::MAX {
+                let mon=resolve_fishing_slot(&data.fishing,native_group,"GOOD_ROD",time,roll)?;
+                let caught=roll_fishing_encounter(&state,&data.fishing,Some(mara_group),"GOOD_ROD",time,127,roll)?;
+                ensure!(caught.bite&&caught.group.as_deref()==Some(native_group)&&caught.encounter.as_ref()==Some(&mon),
+                    "actual ordinary/swarm fishing roll {active} {time:?} {roll} did not match native slot: {caught:?}");
+                let missed=roll_fishing_encounter(&state,&data.fishing,Some(mara_group),"GOOD_ROD",time,128,roll)?;
+                ensure!(!missed.bite&&missed.encounter.is_none()&&missed.group.as_deref()==Some(native_group),
+                    "exact 128/256 bite threshold {native_group}");
+                if let Some(last)=runs.last_mut() && last.2==mon.species&&last.3==mon.level {
+                    last.1=roll;
+                } else {runs.push((roll,roll,mon.species.clone(),mon.level));}
+                // Same per-species roll counting and ordering as
+                // export_overworld_guide::encounters::fishing_methods/entries_json.
+                let aggregate=entries.entry(mon.species).or_insert((0,mon.level,mon.level));
+                aggregate.0+=1;
+                aggregate.1=aggregate.1.min(mon.level);
+                aggregate.2=aggregate.2.max(mon.level);
+            }
+            let expected_runs:&[(u8,u8,&str,u8)]=match (active,time) {
+                (false,TimeOfDay::Night)=>&[(0,178,"LEECHIMP",20),(179,230,"HISSIP",20),(231,255,"PIKELING",20)],
+                (false,_)=>&[(0,178,"LEECHIMP",20),(179,255,"HISSIP",20)],
+                (true,TimeOfDay::Night)=>&[(0,89,"LEECHIMP",20),(90,230,"HISSIP",20),(231,255,"RONDIVE",20)],
+                (true,_)=>&[(0,89,"LEECHIMP",20),(90,230,"HISSIP",20),(231,255,"PIKELING",20)],
+            };
+            ensure!(runs.iter().map(|(a,b,s,l)|(*a,*b,s.as_str(),*l)).eq(expected_runs.iter().copied()),
+                "exact ordered {native_group} {time:?} rolls: expected {expected_runs:?}, actual {runs:?}");
+            let mut guide_entries=entries.into_iter().collect::<Vec<_>>();
+            guide_entries.sort_by(|a,b|b.1.0.cmp(&a.1.0).then_with(||a.0.cmp(&b.0)));
+            // The same-pack published Guide's Water and Ice fishing hole
+            // groups both have these sorted weights, all Level 20.
+            let expected_guide:&[(&str,(u16,u8,u8))]=match (active,time) {
+                (false,TimeOfDay::Night)=>&[("LEECHIMP",(179,20,20)),("HISSIP",(52,20,20)),("PIKELING",(25,20,20))],
+                (false,_)=>&[("LEECHIMP",(179,20,20)),("HISSIP",(77,20,20))],
+                (true,TimeOfDay::Night)=>&[("HISSIP",(141,20,20)),("LEECHIMP",(90,20,20)),("RONDIVE",(25,20,20))],
+                (true,_)=>&[("HISSIP",(141,20,20)),("LEECHIMP",(90,20,20)),("PIKELING",(25,20,20))],
+            };
+            ensure!(guide_entries.iter().map(|(id,weight)|(id.as_str(),*weight)).eq(expected_guide.iter().copied()),
+                "exact Guide aggregate {native_group} {time:?}: expected {expected_guide:?}, actual {guide_entries:?}");
+            eprintln!("Mara {native_group} {time:?}: native ordered runs {runs:?}; Guide weights {guide_entries:?}");
+        }
+    }
     ensure!(data.evolutions.0["HISSIP"].iter().any(|e|e.species=="CROSSPOUT"&&e.level==Some(22)),"local Hissip naturally evolves before level31");
     let mut previous=data.clone();
     previous.wild_encounters.get_mut("MnR07C00R00").context("Sal native field")?.grass_rates.as_mut().context("Sal walking rate")?.insert("day".into(),0);
