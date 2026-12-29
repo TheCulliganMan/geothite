@@ -946,17 +946,36 @@ fn record(
         });
     // Screenshot callbacks already run on Bevy's async compute pool. Allow a
     // bounded pipeline rather than waiting 2–3 render frames after each one.
-    let Some(screenshot) =
-        super::render_capture::moving_screenshot(capture_target.as_deref(), window)
-    else {
-        return;
-    };
-    commands
-        .spawn(screenshot)
-        .observe(move |event: On<ScreenshotCaptured>| {
+    let target = capture_target.as_deref();
+    if super::render_capture::persistent_mirror_readback_enabled(target) {
+        let Some(handle) = super::render_capture::persistent_mirror_target(target) else { return; };
+        let frame_ticket = format!("frame={index} seconds={elapsed:.6}");
+        super::render_capture::queue_persistent_mirror_readback(
+            &mut commands, handle, frame_ticket, move |image| {
+                let completion = match image {
+                    Ok(image) => save_capture(image, path, ticket),
+                    Err(error) => CaptureCompletion { result: Err(error), timing: None },
+                };
+                completions.lock().unwrap().push(completion);
+            });
+    } else {
+        let Some(screenshot) = super::render_capture::moving_screenshot(target, window) else {
+            return;
+        };
+        let mirror = super::render_capture::kettlurk_mirror_diagnostic_enabled(target);
+        let frame_ticket = mirror.then(|| format!("frame={index} seconds={elapsed:.6}"));
+        let completed_ticket = frame_ticket.clone();
+        let entity = commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
+            if let Some(completed_ticket) = completed_ticket.as_ref() {
+                println!("transient mirror readback complete {completed_ticket} entity={:?}", event.entity);
+            }
             let completion = save_capture(event.image.clone(), path.clone(), ticket);
             completions.lock().unwrap().push(completion);
-        });
+        }).id();
+        if let Some(frame_ticket) = frame_ticket.as_ref() {
+            println!("transient mirror readback request {frame_ticket} entity={entity:?}");
+        }
+    }
     recording.frames.push(elapsed);
     recording.trace.push_str(&row(
         index,
