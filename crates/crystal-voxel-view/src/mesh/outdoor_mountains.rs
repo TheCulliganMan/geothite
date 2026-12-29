@@ -1364,6 +1364,29 @@ pub(super) fn finish_with_source_regions(
                             );
                             position[0] += chip.x * g.tile_width;
                             position[2] += chip.y * g.tile_height;
+                        } else if iron_wall
+                            && !cap_vertices[i]
+                            && datum.is_some_and(|d| !d.walkable_mineral.is_empty())
+                            && constraint < 1.
+                            && let Some(chart) =
+                                super::mountain_flanks::iron_shelves::mine_wall_chart(
+                                    column.source,
+                                    g,
+                                    origin,
+                                    regions,
+                                    &|j| (&cells[j].source, shapes[j]),
+                                )
+                        {
+                            // Independent visual-only mine walls: let the existing
+                            // support field fade any recess near a walkable cap,
+                            // doorway or stair. Original heights and cap/toe stay put.
+                            let chip = super::mountain_flanks::iron_shelves::wall_cleavage(
+                                chart,
+                                flanks.inset(column.source, g),
+                                fraction,
+                            ) * (1. - constraint);
+                            position[0] += chip.x * g.tile_width;
+                            position[2] += chip.y * g.tile_height;
                         }
                     }
                 }
