@@ -68,15 +68,34 @@ impl SunPlane {
 
 pub(super) const MAX_CONTACTS: usize = 8;
 
+// Move pressure toward the ball of the foot on push-off and back to the
+// heel on landing. A negative radius tells ground_occlusion to use the
+// shoe profile. Keep the lift in world Y so an airborne foot loses contact.
+fn shoe_contact([heel, toe]: [Vec3; 2], support: f32, unit: f32) -> Vec4 {
+    let length = heel.distance(toe).clamp(unit * 0.23, unit * 0.65);
+    let roll = ((heel.y - toe.y) / length * 1.65).clamp(-1., 1.);
+    let mut center = heel.lerp(toe, 0.5 + roll * 0.39);
+    center.y = support.max(heel.y.min(toe.y) + 0.12 * (heel.y - toe.y).abs());
+    // Subpixel ankle settling needn't re-upload the terrain material.
+    let grid = 128. / unit;
+    let radius = (length * 0.61 * (1. - 0.15 * roll.abs())).max(unit * 0.17);
+    (center.extend(-radius) * grid).round() / grid
+}
+
 /// A small, height-limited umbra at the actual feet keeps actors grounded
 /// where the light is too soft for a directional shadow. Select the closest
 /// actors without sorting or rebuilding the world mesh.
-pub(super) fn contacts(frame: &VisualWorldFrame, heights: &[f32]) -> [Vec4; MAX_CONTACTS] {
+pub(super) fn contacts(
+    frame: &VisualWorldFrame,
+    heights: &[f32],
+    shoes: impl Fn(VisualActorId) -> Option<[[Vec3; 2]; 2]>,
+) -> [Vec4; MAX_CONTACTS] {
     let mut result = [Vec4::ZERO; MAX_CONTACTS];
     if !frame.active || !frame.map_id.starts_with("Mn") || frame.tile_size.x <= 0. {
         return result;
     }
     let mut distances = [f32::INFINITY; MAX_CONTACTS];
+    let mut actors = [None; MAX_CONTACTS];
     for actor in &frame.actors {
         if matches!(
             actor.id,
@@ -94,6 +113,8 @@ pub(super) fn contacts(frame: &VisualWorldFrame, heights: &[f32]) -> [Vec4; MAX_
         };
         distances[slot..].rotate_right(1);
         result[slot..].rotate_right(1);
+        actors[slot..].rotate_right(1);
+        actors[slot] = Some(actor.id);
         distances[slot] = distance;
         let radius = actor
             .size
@@ -101,6 +122,20 @@ pub(super) fn contacts(frame: &VisualWorldFrame, heights: &[f32]) -> [Vec4; MAX_
             .clamp(frame.tile_size.x, 2.4 * frame.tile_size.x)
             * 0.39;
         result[slot] = footing::visual_point_to_voxel(foot, height).extend(radius);
+    }
+    // Spend spare slots on the closest pairs. In a crowd reserve one for
+    // the lead figure's second shoe, keeping distant contacts inexpensive.
+    let mut next = actors.iter().take_while(|id| id.is_some()).count().min(MAX_CONTACTS - 1);
+    for (index, id) in actors.into_iter().flatten().enumerate() {
+        if next == MAX_CONTACTS || index >= next {
+            break;
+        }
+        let Some(pair) = shoes(id) else { continue };
+        let support = result[index].y;
+        let [left, right] = pair.map(|sole| shoe_contact(sole, support, frame.tile_size.x));
+        result[index] = left;
+        result[next] = right;
+        next += 1;
     }
     result
 }

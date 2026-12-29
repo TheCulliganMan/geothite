@@ -534,6 +534,7 @@ impl Plugin for VoxelViewPlugin {
                 Update,
                 sync_interior_cutaway
                     .after(sync_voxel_view)
+                    .after(new_bark_actors::sync)
                     .in_set(WorldRenderSet::RenderSync),
             )
             .add_systems(
@@ -3888,6 +3889,8 @@ fn configure_tree_depth_prepass_pipeline(
 /// It uses the current propagated camera and cached authored triangles.
 fn sync_interior_cutaway(
     frame: Res<VisualWorldFrame>,
+    actors: Option<Res<new_bark_actors::ModeledActors>>,
+    roots: Query<&Transform, With<new_bark_actors::ModeledActor>>,
     instruments: Option<Res<crystal_render_api::timber::RoomInstruments>>,
     reduced: Option<Res<ReducedMotion>>,
     mut sun_plane: Local<north_light::SunPlane>,
@@ -4035,7 +4038,9 @@ fn sync_interior_cutaway(
     // Only the floor needs foot positions. Updating actor and foliage assets
     // with every step would force those materials back through GPU preparation.
     let contacts = if status.active && !dark {
-        north_light::contacts(&frame, &cache.footing_heights)
+        north_light::contacts(&frame, &cache.footing_heights, |id| {
+            actors.as_deref()?.shoes(id, &roots)
+        })
     } else {
         [Vec4::ZERO; north_light::MAX_CONTACTS]
     };

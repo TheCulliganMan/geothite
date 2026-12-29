@@ -43,7 +43,21 @@ const CHART: [(Layer, u8, u8); 10] = [
 
 impl Layer {
     fn uv(self) -> [f32; 2] {
-        [(self as usize as f32 + 0.5) / CHART.len() as f32, 0.5]
+        // The chart is one texel high. Its spare axis carries the light
+        // response for field_figure without another texture or skin stream.
+        // Keep each primitive wholly inside one band, including at the lips.
+        let response = match self {
+            Cloth => 0,
+            Skin | Lip => 1,
+            Hair => 2,
+            Lash | Brow => 3,
+            Frames | Eye | Iris => 4,
+            Leather => 5,
+        };
+        [
+            (self as usize as f32 + 0.5) / CHART.len() as f32,
+            (response as f32 + 0.5) / 8.0,
+        ]
     }
 
     pub(crate) fn at(uv: [f32; 2]) -> Option<Self> {

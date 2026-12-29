@@ -28,7 +28,10 @@ import bevy_pbr::light_probe::environment_map::compute_radiances;
 @if(VOXEL_MATERIAL_LIGHTING)
 import bevy_pbr::render::{pbr_lighting::LayerLightingInput, clustered_forward::ClusterableObjectIndexRanges};
 @if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
-import bevy_pbr::render::{pbr_functions::apply_pbr_lighting, pbr_types::PbrInput};
+import bevy_pbr::render::{
+    pbr_functions::apply_pbr_lighting,
+    pbr_types::{PbrInput, STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT},
+};
 
 // Masks stay at exact LOD zero. Painted 3D detail uses gradients computed
 // before any material branch/discard, keeping WGSL derivatives well-defined.
@@ -304,8 +307,18 @@ fn ground_occlusion(world: vec3<f32>) -> f32 {
     var shade = 0.0;
     for (var i = 0u; i < 8u; i += 1u) {
         let foot = terrain.ground_contacts[i];
-        if foot.w <= 0.0 { break; }
-        let d = (world - foot.xyz) / foot.w;
+        if foot.w == 0.0 { break; }
+        let d = (world - foot.xyz) / abs(foot.w);
+        if foot.w < 0.0 {
+            // The wider, soft lobe follows a raised sole for a moment
+            // after the tight contact under the heel has disappeared.
+            let radius2 = dot(d.xz, d.xz);
+            let lift2 = d.y * d.y;
+            let sole = max(1.0 - radius2 - 2.8 * lift2, 0.0);
+            let soft = max(1.0 - 0.35 * radius2 - 0.68 * lift2, 0.0);
+            shade = max(shade, 0.46 * sole * sole + 0.24 * soft * soft);
+            continue;
+        }
         let r = dot(d, d * vec3<f32>(0.86, 7.5, 1.38));
         let umbra = max(1.0 - r, 0.0);
         let edge = max(1.0 - r * 0.38, 0.0);
@@ -1865,12 +1878,19 @@ fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     return ns_compass(local,vec2<f32>(64.,31.),vec2<f32>(14.,10.),aa,mosaic);
 }
 
-// A field figure has real skin weights and a painted finish chart. Keep
-// Bevy's reflections, local lights, and the moon's color. In
-// daylight the matte areas share the scenery's light bands and cloud cover.
+// The spare coordinate of the one-row Northstar finish chart identifies
+// surfaces whose light response can't be inferred from roughness alone.
+// Reserve the unmarked case for figures with ordinary texture coordinates.
 @if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
-fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32) -> vec3<f32> {
+fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: i32) -> vec3<f32> {
     if terrain.cave_reveal.y > 0.5 || terrain.guide_survey.x > 0.5 { return physical; }
+    let cloth = finish == 0;
+    let skin = finish == 1;
+    let hair = finish == 2;
+    // Ink and polished glass need the actual darks and catchlights at any
+    // viewing distance. Pigment scatter here would wash out tiny pupils.
+    if finish == 3 || finish == 4 { return physical; }
+    let leather = finish == 5;
     let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
     var energy = 0.0;
     var index = 0u;
@@ -1896,7 +1916,11 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32) -> vec3<
     let occlusion = mix(vec3<f32>(1.0), surface.diffuse_occlusion, 0.56);
     // A small sky return keeps the darker cloth folds and faces readable
     // beside lit windows. Without ambient light there is no extra fill.
-    let night = sky * occlusion * (0.14 * paint + vec3<f32>(0.008, 0.011, 0.018));
+    let up = smoothstep(-0.58, 0.70, surface.N.y);
+    let grazing = 1.0 - clamp(abs(dot(surface.N, surface.V)), 0.0, 1.0);
+    let edge = grazing * grazing * (0.24 + 0.76 * up);
+    let night = sky * occlusion * (0.14 * paint
+        + vec3<f32>(0.008, 0.011, 0.018) * (0.64 + 1.60 * edge));
     let lit = physical + night * matte * (1.0 - day);
     if day <= 0.0 { return lit; }
     var exposure = 1.0;
@@ -1908,18 +1932,38 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32) -> vec3<
             surface.world_normal, view.z, surface.frag_coord.xy);
         exposure = mix(0.62, 1.0, shadow);
     }
-    // Softer transitions for satin finishes, including the face and hair.
-    // Eye glints and glasses keep their own physical specular highlight.
     let wrap = 1.0 - smoothstep(0.62, 0.90, rough);
+    let width = footprint + 0.050 * wrap + select(0.0, 0.082, skin);
     var figure = clay_diffuse(paint, surface.N, surface.V, direction, sky, key,
-        occlusion, exposure, footprint + 0.050 * wrap);
+        occlusion, exposure, width);
     let bounce = 0.5 - 0.5 * surface.N.y;
     figure += paint * sky * vec3<f32>(0.20, 0.14, 0.10) * (0.38 + wrap) * bounce;
+    let facing = dot(surface.N, direction);
+    if skin {
+        // A narrow warm return on the shadow side of the cheek and ears.
+        // Scale with the authored complexion, including the lip color.
+        let through = 1.0 - smoothstep(0.0, 0.63, abs(facing + 0.08));
+        figure += paint * key * occlusion * vec3<f32>(0.21, 0.089, 0.044)
+            * through * exposure;
+    } else if cloth || hair || leather {
+        // The soft nap of a coat catches the sky at glancing angles. Hair
+        // and tanned hide have a more directional, broad satin reflection.
+        let fiber = select(0.40, 1.0, cloth);
+        let nap = edge * fiber * (0.69 + 0.31 * smoothstep(-0.5, 0.5, facing));
+        figure += sky * occlusion * vec3<f32>(0.070, 0.085, 0.101) * nap;
+        if hair || leather {
+            let reflection = dot(reflect(-direction, surface.N), surface.V);
+            let roll = smoothstep(select(0.72, 0.45, hair), 1.0, reflection);
+            let sheen = roll * smoothstep(-0.10, 0.28, facing);
+            figure += key * occlusion * vec3<f32>(0.069, 0.052, 0.039) * sheen * exposure;
+        }
+    }
     if terrain.sun_plane.z > 0.0 {
         let gap = sun_breaks(surface.world_position.xyz, direction);
         figure *= mix(vec3<f32>(1.0), cloud_light(gap), exposure);
     }
-    let amount = day * (0.10 + 0.75 * matte) * (1.0 - 0.22 * water_cloud_cover());
+    let weight = max(0.10 + 0.75 * matte, select(0.0, 0.63, hair || leather));
+    let amount = day * weight * (1.0 - 0.22 * water_cloud_cover());
     return mix(lit, figure, amount);
 }
 
@@ -1931,7 +1975,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     surface.material.base_color = alpha_discard(surface.material.flags,
         surface.material.alpha_cutoff, surface.material.base_color);
     let physical = apply_pbr_lighting(surface);
-    let color = field_figure(surface, physical.rgb, footprint);
+    var finish = -1;
+@if(VERTEX_UVS_A) {
+    if (surface.material.flags & STANDARD_MATERIAL_FLAGS_METALLIC_ROUGHNESS_TEXTURE_BIT) != 0u {
+        finish = i32(floor(raw.uv.y * 8.0));
+    }
+}
+    let color = field_figure(surface, physical.rgb, footprint, finish);
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(surface, vec4<f32>(color, physical.a));
     return out;
@@ -3917,7 +3967,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     }
     shaded *= mix(corner.w, 1.0, 0.67 * clay);
-    if terrain.ground_contacts[0].w > 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
+    if terrain.ground_contacts[0].w != 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
         shaded *= 1.0 - ground_occlusion(surface.world_position.xyz);
     }
     // Outdoor mouths admit soft sky light along the approach. Descending

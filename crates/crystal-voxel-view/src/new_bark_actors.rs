@@ -1634,6 +1634,26 @@ impl ModeledActors {
         self.instances.get(&id)?.person.wrists()
     }
 
+    /// Project the rendered shoes, including the current turn and stride.
+    /// Riders keep the broad contact under their mount or seat.
+    pub(super) fn shoes(
+        &self,
+        id: VisualActorId,
+        roots: &Query<&Transform, With<ModeledActor>>,
+    ) -> Option<[[Vec3; 2]; 2]> {
+        let actor = self.instances.get(&id)?;
+        let person = &actor.person;
+        if !actor.field_paint || person.bicycle || person.surfing || person.canoe.is_some()
+            || person.sitting.weight > 0.
+        {
+            return None;
+        }
+        let root = roots.get(actor.entity).ok()?;
+        Some(std::array::from_fn(|side| {
+            person.shoe(side).map(|point| root.transform_point(point))
+        }))
+    }
+
     /// The root transform already includes the model's authored stature and
     /// terrain height. Project the crown in the rig's original units.
     pub(super) fn emote_anchor(&self, id: VisualActorId) -> Option<(Entity, Vec3)> {

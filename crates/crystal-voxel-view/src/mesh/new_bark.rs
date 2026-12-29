@@ -3273,15 +3273,21 @@ impl GroundShadow {
         let cx = (w + e) * 0.5;
         let cz = (n + s) * 0.5;
         if self.tree {
-            let x = (p[0] - cx) / ((e - w) * 0.49);
-            let z = (p[2] - cz) / ((s - n) * 0.49);
-            let r2 = x * x + z * z;
-            let canopy = (1.0 - r2).max(0.0).powi(2) * 0.30;
             let [tx, tz] = self.trunk_center.unwrap_or([cx, cz]);
-            let trunk_x = (p[0] - tx) / ((e - w) * 0.49);
-            let trunk_z = (p[2] - tz) / ((s - n) * 0.49);
-            let trunk = (1.0 - (trunk_x * trunk_x + trunk_z * trunk_z) * 18.0).max(0.0) * 0.22;
-            canopy + trunk
+            // The crown spreads across the plot while the root flare can be
+            // well off center. Its outermost tips reach 0.174 plot widths.
+            // Carry the low, soft contact beyond those tips, then feather
+            // both lobes to zero before the neighboring material begins.
+            let x = (p[0] - cx) / (e - w);
+            let z = (p[2] - cz) / (s - n);
+            let root_x = (p[0] - tx) / (e - w);
+            let root_z = (p[2] - tz) / (s - n);
+            let canopy_x = 0.62 * x + 0.38 * root_x;
+            let canopy_z = 0.62 * z + 0.38 * root_z;
+            let canopy = (1. - (canopy_x * canopy_x + canopy_z * canopy_z) * 3.6).max(0.);
+            let trunk = (1. - (root_x * root_x + root_z * root_z) * 9.5).max(0.);
+            let edge = ((0.5 - x.abs().max(z.abs())) / 0.11).clamp(0., 1.);
+            (0.23 * canopy * canopy + 0.36 * trunk * trunk) * edge * edge * (3. - 2. * edge)
         } else {
             // Soft AO around the foundation, feathered to zero at the source
             // plot edge. The house's original plot is the hard outer bound.
@@ -3456,17 +3462,13 @@ impl<'a> GroundFinish<'a> {
             let width = placement.width as f32 * geometry.tile_width;
             let south = north + placement.height as f32 * geometry.tile_height;
             let depth = width.min(placement.height as f32 * geometry.tile_height);
+            let source = &cells[placement.row * geometry.width + placement.column].source;
+            let displaced = matches!(source.tileset_id.as_ref(), "johto" | "johto_modern")
+                || crate::minnesota::outdoors(map);
             shadows.push(GroundShadow {
                 bounds: [west, west + width, south - depth, south],
                 tree: true,
-                trunk_center: matches!(
-                    cells[placement.row * geometry.width + placement.column]
-                        .source
-                        .tileset_id
-                        .as_ref(),
-                    "johto" | "johto_modern"
-                )
-                .then(|| {
+                trunk_center: displaced.then(|| {
                     let offset = crate::foliage::grove_trunk_offset(
                         [
                             map_origin[0] + placement.column as i32,
@@ -4059,8 +4061,9 @@ impl<'a> GroundFinish<'a> {
             self.tag_floor(mesh, first_floor, material);
             return;
         }
-        // Two subdivisions capture a soft contact shadow around a trunk
-        // without decals, alpha blending, lifted floors or driver shadows.
+        // Spend the extra ground samples only where a root flare can land
+        // between the corners of the coarse lattice.
+        let center = [(w + e) * 0.5, positions[0][1], (n + s) * 0.5];
         let subdivisions = if self.forest
             || (self.sunlit_grove
                 && self
@@ -4071,15 +4074,14 @@ impl<'a> GroundFinish<'a> {
                             .and_then(|i| cells.get(i))
                     })
                     .is_some_and(|shadows| !shadows.is_empty()))
-            || self.shore.near(
-                [(w + e) * 0.5, positions[0][1], (n + s) * 0.5],
-                self.geometry,
-            )
-            || self.blend.near(
-                [(w + e) * 0.5, positions[0][1], (n + s) * 0.5],
-                self.geometry,
-            ) {
+            || self.shore.near(center, self.geometry)
+            || self.blend.near(center, self.geometry)
+        {
             6
+        } else if self.path_palette.is_some_and(|p| p.regional)
+            && self.tree_darkness(center) > 0.055
+        {
+            4
         } else {
             2
         };

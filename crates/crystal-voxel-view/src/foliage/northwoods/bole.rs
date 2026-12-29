@@ -33,25 +33,32 @@ impl Canopy {
         } else {
             Vec3::new(0.061, 0.048, 0.021)
         };
+        // The visible root flare scales with trunk girth. Scaling it only
+        // with tree height made a narrow spruce stand on a tall pedestal.
+        let collar = (spacing * 0.155).min(self.height * 0.092);
         for row in 0..3 {
             let start = mesh.positions.len() as u32;
             for i in 0..SIDES {
                 let angle = self.phase + TAU * i as f32 / SIDES as f32;
-                let axis = super::radial(angle + row as f32 * 0.105);
-                let ridge = [1., 0.26, 0., 0.39][i as usize % 4];
-                let patch = (angle * 2.).sin() * 0.34 + 0.51;
+                let axis = super::radial(angle + row as f32 * 0.063);
+                let flank = [0., 1., 0., -1.][i as usize % 4];
+                let age = 0.5 + 0.5 * (angle * 3. + self.phase).cos();
+                let ridge = [1., 0.23, 0., 0.38][i as usize % 4] * (0.72 + 0.28 * age);
+                let patch = (angle * 2.).sin() * 0.29 + 0.46;
                 let (reach, rise, color) = match row {
-                    0 => (0.139 + ridge * 0.035, 0., soil),
+                    0 => (0.102 + ridge * 0.072, 0., soil.lerp(moss, patch * 0.34)),
                     1 => (
-                        0.109 + ridge * 0.041,
-                        0.023 + ridge * 0.018,
-                        bark.lerp(moss, if winter { 1. } else { patch }),
+                        0.082 + ridge * 0.043,
+                        0.14 + ridge * 0.23,
+                        bark.lerp(moss, if winter { 0.95 } else { patch * (1. - ridge * 0.66) }),
                     ),
-                    _ => (0.05, 0.086 + patch * 0.029, bark),
+                    _ => (0.054 + ridge * 0.017, 0.80 + patch * 0.32, bark),
                 };
-                let p = self.root + axis * (spacing * reach) + Vec3::Y * (self.height * rise);
-                let n = (axis + Vec3::Y * (0.39 + ridge * 0.46)).normalize();
-                super::vertex(mesh, p, n, color * (0.75 + ridge * 0.37));
+                let p = self.root + axis * (spacing * reach) + Vec3::Y * (collar * rise);
+                let slope = [1.38, 0.72, 0.14][row];
+                let turn = Vec3::Y.cross(axis) * flank * [0.12, 0.48, 0.13][row];
+                let n = (axis + turn + Vec3::Y * slope).normalize();
+                super::vertex(mesh, p, n, color * (0.71 + ridge * 0.25 + 0.08 * age));
             }
             if row > 0 {
                 super::join(mesh, start - SIDES, SIDES);

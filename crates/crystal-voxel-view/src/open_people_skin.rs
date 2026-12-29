@@ -1156,7 +1156,9 @@ impl Person {
 
     /// The heel and toe of the articulated shoe in actor-local coordinates.
     pub(crate) fn shoe(&self, side: usize) -> [Vec3; 2] {
-        self.locomotion.sole_contacts(&self.rig, &self.posed, side)
+        self.locomotion
+            .sole_contacts(&self.rig, &self.posed, side)
+            .map(|point| point - Vec3::Y * self.rig.floor)
     }
 
     pub(crate) fn wrists(&self) -> Option<[Entity; 2]> {
