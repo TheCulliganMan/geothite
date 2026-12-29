@@ -233,6 +233,11 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             assert_witness(&c, "MNGRANDMARAIS_NPC3", (13, 11))?;
             assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
             page(&mut c, "MnN2LateMaraisAlarmText");
+            let warning = r.data().maps["MnGrandMarais"].script_text_bodies["MnN2LateMaraisAlarmText"]
+                .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+            let looped = "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind! ...Choo!";
+            assert_eq!(warning.matches(looped).count(),2,"the actual alarm must repeat the same audible clue: {warning}");
+            assert!(warning.contains("Same sneeze twice"),"Gale recognizes the actual recording rather than unexplained evidence");
             c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-grand-marais-gale-alarm")?;
         }
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));

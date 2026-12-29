@@ -1154,8 +1154,9 @@ impl GameDataSet {
                 "MnN2LateMaraisAlarmText",
                 &[
                     "GALE: Stop! That emergency announcement is coming from UNION DEPOT!",
-                    "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind!",
-                    "GALE: That was the spring DRILL announcement! I was there. They cut out the part saying it's a practice! MINA is at UNION DEPOT. Her line went dead.",
+                    "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind! ...Choo!",
+                    "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind! ...Choo!",
+                    "GALE: Same sneeze twice! That was the spring DRILL announcement. I was there. They cut out the part saying it's a practice! MINA is at UNION DEPOT. Her line went dead.",
                     "JOSIE is beside the Pokemon Center. She can fly you to SAINT PAUL.",
                     "Go now! If every ranger leaves their station, ICE can take the whole lake without a witness. Find MINA at UNION DEPOT!",
                 ],
