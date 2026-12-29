@@ -1044,7 +1044,8 @@ mod tests {
                     for k in 0..3 { assert!((src[k]-dst[k]).abs()<1e-5,"protected authored eye/horn ink"); }
                 }
             }
-            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if part.name=="tiny pointed spectral gaze" { assert!(uv.iter().all(|t|*t==[0.,crate::kettlurk_flow::GAZE_V])); }
+            if matches!(part.name.as_str(),"narrow angular spectral eye socket"|"swept horn"|"forked crown crest"|"sharp angled brow blade") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
             if part.name=="angular water mask" {
                 for (i,coordinate) in uv.iter().enumerate() {
                     let t=crate::kettlurk_flow::loft_ring_t(i,n,20);
@@ -1060,7 +1061,7 @@ mod tests {
                 let live=&m.mesh.colors[first..first+n];
                 let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
                 let dark=live.iter().filter(|w|w[2]>w[0].max(w[1])).count()*100/n;
-                if i==6 {assert!((49..=53).contains(&white),"localized actual crest lip stays pale foam");}
+                if i==6 {assert!((63..=69).contains(&white),"the plunging whitecap retains a clear cyan underside, separate from the dark swept horns");}
                 if i==7 {
                     let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
                     assert!(cyan>=97 && white<=2 && dark<=2,"the lower sheet cannot paint a false dark ring");
@@ -1183,6 +1184,63 @@ mod tests {
     }
 
     #[test]
+    fn kettlurk_foam_and_spectral_gaze_survive_opposed_source_occlusion() {
+        // A genuine source-geometry occlusion check, not a render claim.
+        // The 286b native capture had an almost invisible drooping gaze,
+        // even though the slots existed. Trace the exact authored triangles
+        // from six opposed/oblique directions and count only frontmost
+        // gaze/foam triangles. Do not count hidden geometry or a painted iris.
+        const S: usize = 192;
+        let mut total_eye = 0;
+        let mut total_foam = 0;
+        for angle in [-1.57_f32, -1., -0.54, 0.57, 1.14, 2.14] {
+            let (sn, cs) = angle.sin_cos();
+            let mut depth = vec![f32::NEG_INFINITY; S*S];
+            let mut owner = vec![usize::MAX; S*S];
+            for (part, p) in KETTLURK.parts.iter().enumerate() {
+                let points = p.positions.iter().map(|v| {
+                    let [x,y,z] = *v;
+                    let u = cs*x + sn*z;
+                    let d = cs*z - sn*x;
+                    [96.+u*0.82,169.-y+d*0.12,d+y*0.18]
+                }).collect::<Vec<_>>();
+                for tri in p.indices.chunks_exact(3) {
+                    let [a,b,c] = [tri[0],tri[1],tri[2]].map(|i|points[i as usize]);
+                    let den = (b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+                    if den.abs()<1e-8 { continue; }
+                    let bounds = |k:usize| {
+                        let lo = a[k].min(b[k]).min(c[k]).ceil() as i32;
+                        let hi = a[k].max(b[k]).max(c[k]).floor() as i32;
+                        lo.max(0)..=hi.min((S-1) as i32)
+                    };
+                    for x in bounds(0) {
+                        for y in bounds(1) {
+                            let x0=x as f32-c[0];let y0=y as f32-c[1];
+                            let l=((b[1]-c[1])*x0+(c[0]-b[0])*y0)/den;
+                            let m=((c[1]-a[1])*x0+(a[0]-c[0])*y0)/den;
+                            let h=1.-l-m;
+                            if l.min(m).min(h)<0. { continue; }
+                            let z=l*a[2]+m*b[2]+h*c[2];
+                            let i=y as usize*S+x as usize;
+                            if z>depth[i] { depth[i]=z; owner[i]=part; }
+                        }
+                    }
+                }
+            }
+            let count = |part|owner.iter().filter(|&&v|v==part).count();
+            let eyes=count(11)+count(14);
+            let foam=count(1)+count(2)+count(4)+count(5);
+            assert!(eyes>=10, "the spectral slits are occluded at {angle}: {eyes} pixels");
+            assert!(foam>=70, "the aerated currents disappeared at {angle}: {foam} pixels");
+            assert!(count(6)>=180, "the high breaking lip is occluded at {angle}");
+            assert!(count(16)>100 && count(28)>200, "both of the actual swept horns remain readable at {angle}");
+            total_eye+=eyes;total_foam+=foam;
+        }
+        assert!(total_eye>=185 && total_foam>=800,
+            "the visible actual gaze and foam area must improve over the obscured 286b geometry");
+    }
+
+    #[test]
     fn kettlurk_breaker_descends_into_base_and_has_readable_spectral_gaze() {
         let streams=KETTLURK.parts.iter().filter(|p|p.name=="interwoven current").collect::<Vec<_>>();
         assert_eq!(streams.len(),2);
@@ -1278,7 +1336,7 @@ mod tests {
         let crest_top=crest.positions.iter().map(|p|p[1]).fold(0.,f32::max);
         // The broad native breaker sits below TWO separate visible horns
         // and their forks, rather than swallowing the flat crown.
-        assert!((111. .. 113.).contains(&crest_top));
+        assert!((114.5 .. 116.).contains(&crest_top));
         let inside=|part:&Part,v:[f32;3]|{
             let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
             for t in part.indices.chunks_exact(3) {
@@ -1367,7 +1425,7 @@ mod tests {
             let a=1+20*ring+j;
             Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
         }).sum::<f32>()/10.;
-        assert!(diameter(17)>55. && diameter(29)>0.85*diameter(17));
+        assert!(diameter(17)>55. && diameter(29)>1.15*diameter(17),"the outgoing wash flares wider than the middle wave, not a swollen body");
         assert!(diameter(35)<0.55*diameter(17),"broad low sheet tapers into the grounded wash");
         // Real source ring centers descend monotonically. Its high
         // wave lip leans forward by at least 40 units relative to the
@@ -1416,14 +1474,15 @@ mod tests {
         }
 
         let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
-        // The c57 native crown was swallowed by its swollen mask.
-        // Keep the mask above surf, but reserve taller actual horn clearance.
-        assert!((111. ..113.).contains(&mask_top) && (mask_top-crest_top).abs()<1.);
+        // A higher plunging foam lip overhangs the original mask rather than
+        // reading as a separate animal muzzle. The original two swept
+        // horns and both forks still rise beyond this raised sheet.
+        assert!((111. ..113.).contains(&mask_top) && (3. ..4.5).contains(&(crest_top-mask_top)));
         // The actual whitecap plunges in front of the spectral face rather
         // than the former animal-head-and-shoulders silhouette.
         let forward=|p:&Part|p.positions.iter().filter(|v|v[1]>93.)
             .map(|v|-0.852*v[0]+0.524*v[2]).fold(f32::NEG_INFINITY,f32::max);
-        assert!(forward(crest)>forward(mask)+14.);
+        assert!(forward(crest)>forward(mask)+17.);
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
@@ -3875,5 +3934,3 @@ mod tests {
         }
     }
 }
-
-

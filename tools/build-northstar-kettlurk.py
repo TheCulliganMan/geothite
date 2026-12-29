@@ -565,6 +565,8 @@ scene['native_rebuild']='tools/build-northstar-kettlurk.py'
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from kettlurk_breaker import apply_kettlurk_breaker
 apply_kettlurk_breaker(parts)
+from kettlurk_crest_whitewater import enrich_kettlurk
+enrich_kettlurk(parts)
 # Exact source mesh and the editable preview use the same real
 # continuous sloping breaker surfaces and protected horned gaze.
 for i,(ob,p) in enumerate(zip(objects[name].objects,parts)):
