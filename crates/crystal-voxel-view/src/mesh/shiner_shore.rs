@@ -21,6 +21,23 @@ fn owned(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
         && p.y.rem_euclid(4) == i32::from(s.subtile_row)
         && source::site(s.metatile_id, p.x, p.y)
 }
+// The remaining black/gold line is the dry WALL edge of a genuine ledge
+// beside the already modeled water band. Preserve its original flat support.
+fn dry_rim(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+    let s = &t.source;
+    if t.priority
+        || s.tileset_id.as_ref() != source::DRY_RIM
+        || frame.source_map_at(t.column, t.row) != MAP
+        || !source::dry_rim_phase(s.metatile_id, s.subtile_column, s.subtile_row, s.tile_index)
+    {
+        return false;
+    }
+    let p = frame.source_grid_origin_at(t.column, t.row)
+        + bevy::prelude::IVec2::new(t.column as i32, t.row as i32);
+    source::dry_rim_site(p.x, p.y)
+        && p.x.rem_euclid(4) == i32::from(s.subtile_column)
+        && p.y.rem_euclid(4) == i32::from(s.subtile_row)
+}
 fn stone(
     out: &mut SurfaceMeshData,
     p: [[f32; 3]; 4],
@@ -78,9 +95,9 @@ pub(super) fn finish(
     // those retain the live ice projection. Reject every unrelated map.
     let accepted = (0..cells.len())
         .map(|i| {
-            shapes[i] == CellShape::ShoreBand
-                && mesh.authored_cells[i].is_none()
-                && owned(frame, cells[i])
+            mesh.authored_cells[i].is_none()
+                && ((shapes[i] == CellShape::ShoreBand && owned(frame, cells[i]))
+                    || (shapes[i] == CellShape::Flat && dry_rim(frame, cells[i])))
         })
         .collect::<Vec<_>>();
     if !accepted.iter().any(|v| *v) {
@@ -106,7 +123,8 @@ pub(super) fn finish(
         }
         let p = &old.positions[q * 4..q * 4 + 4];
         let n = old.normals[q * 4];
-        if kanto_shore::native_face(p, n, uv, i, shapes, g)
+        if (!dry_rim(frame, cells[i]) || n == [0., 1., 0.])
+            && kanto_shore::native_face(p, n, uv, i, shapes, g)
             && old.normals[q * 4..q * 4 + 4].iter().all(|v| *v == n)
         {
             faces[i].push(q);
@@ -140,6 +158,7 @@ pub(super) fn finish(
         let t = cells[i];
         let origin = frame.source_grid_origin_at(t.column, t.row).to_array();
         for &q in &faces[i] {
+            let first = mesh.solid.positions.len();
             stone(
                 &mut mesh.solid,
                 old.positions[q * 4..q * 4 + 4].try_into().unwrap(),
@@ -148,6 +167,24 @@ pub(super) fn finish(
                 origin,
                 palette,
             );
+            if dry_rim(frame, t)
+                && crate::minnesota::snow_at(
+                    frame.snow_ground,
+                    MAP,
+                    [
+                        (origin[0] + t.column as i32) as f32,
+                        (origin[1] + t.row as i32) as f32,
+                    ],
+                ) >= 0.5
+            {
+                // Keep the material's subdued seams and a light winter cap,
+                // while the adjacent open/frozen lake remains independently owned.
+                for ink in &mut mesh.solid.colors[first..] {
+                    for (v, snow) in ink[..3].iter_mut().zip([0.52, 0.61, 0.69]) {
+                        *v = *v * 0.36 + snow * 0.64;
+                    }
+                }
+            }
             removed.insert(q);
         }
         mesh.authored_cells[i] = Some(LABEL);
@@ -178,6 +215,89 @@ pub(super) fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn actual_shiner_dry_ledge_caps_only_flat_original_wall_strip() {
+        use bevy::prelude::IVec2;
+        let mut raw = vec![super::super::tests::source_with_tile(0x35, 0, 0, 0x14); 9];
+        let mut bank = super::super::tests::source_with_tile(0x47, 3, 0, 0x24);
+        bank.tileset_id = source::DRY_RIM.into();
+        raw[4] = bank;
+        let mut frame = super::super::tests::frame(3, 3, raw);
+        frame.map_id = MAP.into();
+        frame.grid_origin = IVec2::new(50, 19);
+        let g = GridGeometry {
+            width: 3,
+            height: 3,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut handles = bevy::prelude::Assets::<bevy::prelude::Image>::default();
+        let texture = handles.add(bevy::prelude::Image::default());
+        frame.tiles[4].texture = texture.clone();
+        let pat = [
+            "30313233", "23032333", "23313331", "23331313", "22313131", "23231323", "23313133",
+            "33131323",
+        ];
+        let pal = [
+            [245, 232, 206, 255],
+            [224, 181, 99, 255],
+            [182, 118, 40, 255],
+            [57, 41, 24, 255],
+        ];
+        let mut samples = TerrainImageSamples::default();
+        samples.pixels.insert(
+            texture.id(),
+            TileImageSample::Rgba(
+                pat.iter()
+                    .flat_map(|s| s.bytes())
+                    .flat_map(|b| pal[usize::from(b - b'0')])
+                    .collect(),
+            ),
+        );
+        let run = |frame: &VisualWorldFrame| {
+            let cells = frame.tiles.iter().collect::<Vec<_>>();
+            let shapes = cells
+                .iter()
+                .map(|t| shape_for_source(&t.source))
+                .collect::<Vec<_>>();
+            assert_eq!(shapes[4], CellShape::Flat);
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 9],
+                footing_heights: shapes.iter().map(|s| s.surface_height(8.)).collect(),
+                ..Default::default()
+            };
+            for (i, s) in shapes.iter().enumerate() {
+                append_top(
+                    &mut mesh.textured,
+                    g.bounds(i % 3, i / 3).into(),
+                    s.surface_height(8.),
+                    g.uv(i % 3, i / 3),
+                );
+            }
+            let before = mesh.footing_heights.clone();
+            finish(&mut mesh, frame, &cells, &shapes, &g, &samples);
+            assert_eq!(mesh.footing_heights, before);
+            assert_eq!(mesh.footing_heights[4], 0.);
+            mesh
+        };
+        frame.snow_ground = Some(false);
+        let clear = run(&frame);
+        assert_eq!(clear.authored_cells[4], Some(LABEL));
+        assert_eq!(clear.textured.quad_count(), 8);
+        frame.snow_ground = Some(true);
+        let winter = run(&frame);
+        assert_eq!(winter.authored_cells[4], Some(LABEL));
+        assert_eq!(winter.solid.positions, clear.solid.positions);
+        assert_ne!(winter.solid.colors, clear.solid.colors);
+        frame.grid_origin = IVec2::new(50, 15);
+        assert!(run(&frame).solid.positions.is_empty());
+        frame.grid_origin = IVec2::new(50, 19);
+        frame.map_id = "MnBrainerd".into();
+        assert!(run(&frame).solid.positions.is_empty());
+    }
+
     #[test]
     fn generated_shiner_south_bank_keeps_real_water_and_footing() {
         use bevy::prelude::IVec2;
