@@ -2,6 +2,8 @@
 //! then reunite at the attic boat. The old quest receipts remain canonical.
 use std::collections::BTreeMap;
 
+use crate::runtime_script_authoring::text;
+
 use super::{Context, GameDataSet, Result, Value, c, edit, ensure, floor, put, say, scene_text};
 
 const GLOVE: &str = "EVENT_MN_DULUTH_NELL_MITTEN";
