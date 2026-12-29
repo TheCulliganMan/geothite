@@ -57,7 +57,7 @@ mod kettlurk_shape_tests {
     use crate::regional_mesh::Gaze;
 
     #[test]
-    fn kettlurk_has_two_swept_horns_webbed_hands_and_a_real_torso_opening() {
+    fn kettlurk_has_two_swept_horns_spreading_water_and_no_torso_ring() {
         let mut m = Model::new(
             [[255; 3], [98, 205, 238], [57, 57, 164], [0; 3]],
             Gaze::for_species("kettlurk"),
@@ -120,14 +120,13 @@ mod kettlurk_shape_tests {
                 for &hit in &occupied[first..=last] {
                     if hit {run=0;} else {run+=1;gap=gap.max(run);}
                 }
-                // The real fefd battle still displayed the old large ring. The
-                // lower/middle apron must now truly close in all views; only
-                // an upper diagonal notch may remain in the exposed side.
-                let max_gap=if y==41. {2} else if y==51. {if degrees.abs()==90. {8} else {5}} else if degrees==0. || degrees==30. || degrees==45. {3}
-                    else if degrees.abs()==90. {11} else {17};
-                assert!(last-first>=20 && gap<=max_gap, "continuous plunging curtain at {degrees} y{y}: {gap}");
-                if matches!(degrees,-30. | -45.) && y==70. { assert!((9..=17).contains(&gap),"small upper curl opening survives on the exposed side"); }
-                if y==76. { assert!(gap<=2,"crest remains physically joined"); }
+                // The actual e68 renderer read as a donut. Both the
+                // directly opposed and oblique source views must be a
+                // continuous wide descending wave without a large
+                // enclosed central opening. A little irregular free
+                // surface gap is fine, not a round hole.
+                assert!(last-first>=44 && gap<=4,
+                    "continuous plunging breaker at {degrees} y{y}: width {}, gap {gap}",last-first);
             }
         }
         let arc_depths=m.parts.iter().filter(|p|p.name.contains("/interwoven current-")).map(|p| {
@@ -135,7 +134,7 @@ mod kettlurk_shape_tests {
             assert!(!sample.is_empty());
             sample.iter().map(|v|v[2]).sum::<f32>()/sample.len() as f32
         }).collect::<Vec<_>>();
-        assert!((arc_depths[0]-arc_depths[1]).abs()>22.,"spatially deep return wall and main breaking curtain");
+        assert!((arc_depths[0]-arc_depths[1]).abs()>22.,"two overlapping spatially distinct water sheets");
         let neck=m.parts.iter().find(|p|p.name.contains("/slanted neck and shoulder surge-")).unwrap();
         let mask=m.parts.iter().find(|p|p.name.contains("/angular water mask-")).unwrap();
         assert!(m.mesh.positions[neck.vertices.clone()].iter().any(|a|m.mesh.positions[mask.vertices.clone()].iter().any(|b|

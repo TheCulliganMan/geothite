@@ -113,7 +113,8 @@ fn loft_uv_with_span(
         "narrow angular spectral eye socket"
         | "tiny pointed spectral gaze"
         | "sharp angled brow blade"
-        | "swept horn" | "forked crown crest" | "angular water mask" => return vec![[0., 0.015]; n],
+        | "swept horn" | "forked crown crest" => return vec![[0., 0.015]; n],
+        "angular water mask" => 20,
         "curved web finger"
         | "foaming foot spur"
         | "dark angular inner current cut"
@@ -170,6 +171,12 @@ fn loft_uv_with_span(
                     ((i - 1) % sides) as f32 / sides as f32 * TAU,
                 )
             };
+            // The rear fold of the horned face is the actual living
+            // crest. Its true optic-bearing rings begin past t=.53,
+            // so keep the entire front half on the flat protected row.
+            if label == "angular water mask" && t >= 0.50 {
+                return [0., 0.015];
+            }
             // V is the actual transverse loft coordinate, NOT a pigment
             // classification that jumps from ring to ring. This gives
             // uninterrupted downstream threads along the real sheet.

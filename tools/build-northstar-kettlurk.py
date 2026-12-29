@@ -560,8 +560,20 @@ def dark_channel(label,parent,lo,hi,azimuth):
  part(name,label,'body',20,16,section_at)
 dark_channel('dark angular inner current cut',1,.19,.78,1.0)
 dark_channel('dark angular upper current cut',0,.10,.44,-1.0)
-scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; broad rooted hollow breaking wave, distinct swept crown and original spectral-eye and curtain rig.'
+scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; rooted asymmetric descending breaker, distinct swept crown and original spectral-eye and curtain rig.'
 scene['native_rebuild']='tools/build-northstar-kettlurk.py'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from kettlurk_breaker import apply_kettlurk_breaker
+apply_kettlurk_breaker(parts)
+# Exact source mesh and the editable preview use the same real
+# continuous sloping breaker surfaces and protected horned gaze.
+for i,(ob,p) in enumerate(zip(objects[name].objects,parts)):
+ assert ob['native_part']==p['name'] and ob['native_joint']==p['joint']
+ for j,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[j].co=xyz(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[j].color=(*w,1)
+  ob.data.color_attributes['PreviewPigmentWeights'].data[j].color=live_mix(p['name'],(*w,1))
+ ob.data.update()
 (out/'kettlurk-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'kettlurk-guardian.blend'),compress=True)
 print('vertices',sum(len(p['positions'])for p in parts),'parts',len(parts),flush=True)

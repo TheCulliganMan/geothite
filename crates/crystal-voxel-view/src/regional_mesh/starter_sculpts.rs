@@ -1027,10 +1027,13 @@ mod tests {
                 let live=&m.mesh.colors[first..first+n];
                 let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
                 let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
-                assert!((19..=23).contains(&white),"surface retains whitewater but not white marble");
-                assert!((63..=67).contains(&cyan),"cyan carries the wave surface");
+                // The new true descending sheet has clear cyan volume,
+                // not the old pair of contrasting dark perimeter
+                // stripes. Whitewater belongs to the actual foam seams.
+                assert!(white<=3,"body does not turn opaque white");
+                assert!((91..=100).contains(&cyan),"cyan carries the continuous wave surface");
                 let indigo=live.iter().filter(|w|w[2]>w[0].max(w[1])).count()*100/n;
-                assert!((12..=16).contains(&indigo),"the transparent-looking wave retains its actual deep cyan/indigo core");
+                assert!((1..=6).contains(&indigo),"only the high crest pocket retains dense indigo");
                 assert!(part.pigments.iter().any(|p|p[2]>0.8),"deep native trough pigment remains even as flow UV no longer follows color");
             }
             if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
@@ -1041,8 +1044,13 @@ mod tests {
                     for k in 0..3 { assert!((src[k]-dst[k]).abs()<1e-5,"protected authored eye/horn ink"); }
                 }
             }
-            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest"|"angular water mask") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
             if part.name=="angular water mask" {
+                for (i,coordinate) in uv.iter().enumerate() {
+                    let t=crate::kettlurk_flow::loft_ring_t(i,n,20);
+                    if t>=0.50 {assert_eq!(*coordinate,[0.,0.015]);}
+                    else {assert!((0.14..=0.58).contains(&coordinate[1]));}
+                }
                 for (src,dst) in part.pigments.iter().zip(&m.mesh.colors[first..first+n]) {
                     let expected=[src[0]*0.90,src[1]+src[0]*0.10+src[2]*0.30,src[2]*0.70];
                     for k in 0..3 {assert!((expected[k]-dst[k]).abs()<1e-5,"original protected horned face pigment unchanged");}
@@ -1053,7 +1061,12 @@ mod tests {
                 let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
                 let dark=live.iter().filter(|w|w[2]>w[0].max(w[1])).count()*100/n;
                 if i==6 {assert!((49..=53).contains(&white),"localized actual crest lip stays pale foam");}
-                if i==7 {assert!((3..=7).contains(&white)&&(34..=38).contains(&dark),"lower fold no longer looks like an opaque white curtain");}
+                if i==7 {
+                    let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
+                    assert!(cyan>=97 && white<=2 && dark<=2,"the lower sheet cannot paint a false dark ring");
+                    assert!(part.pigments[0][0]>0.65 && part.pigments[n-1][0]<0.15,
+                        "white aeration is localized at the actual grounded wash");
+                }
             }
             if part.name=="raised blade of spiral foam" && i==7 {
                 assert!(uv[0][0]-uv[n-1][0]>1.7);
@@ -1079,6 +1092,16 @@ mod tests {
             let dominant=|j:usize|p.pigments.iter().filter(|w|w[j]>(0..3).filter(|&k|k!=j).map(|k|w[k]).fold(ink(w),f32::max)).count()*100/total;
             // Source has bright interrupted crests, deeper troughs and a true
             // black edge; the articulated distal water blades carry greater white coverage.
+            if p.name=="interwoven current" {
+                assert!((2..=10).contains(&dominant(0)),"localized pale surface glints");
+                assert!(dominant(1)>=79,"the broad falling sheets are clear cyan");
+                assert!((4..=14).contains(&dominant(2)),"the high trough retains depth");
+                assert!(p.pigments.iter().any(|w|w[2]>0.8),"deep crest pocket");
+                // A thick dark perimeter read as a closed ring even
+                // where actual geometry had no opening.
+                assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total<=3);
+                continue;
+            }
             let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>23..=28,"interwoven current"=>38..=42,_=>32..=37};
             assert!(white_range.contains(&dominant(0)),"{} white crest coverage",p.name);
             let cyan_range=if p.name=="webbed palm" {8..=15} else if p.name=="swept horn" {30..=35} else {23..=34};
@@ -1097,7 +1120,7 @@ mod tests {
                 .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
         let span=|p:&Part, axis:usize|p.positions.iter().map(|p|p[axis]).fold(f32::NEG_INFINITY,f32::max)
             -p.positions.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
-        assert!(span(upper,0)>60. && span(upper,1)>37.);
+        assert!(span(upper,0)>82. && (30. ..35.).contains(&span(upper,1)),"high broken lip, not a descending outer ring");
         assert!(upper.positions.iter().any(|p|p[1]>102.));
         assert!(upper.pigments.iter().filter(|p|p[0]>0.8).count()*100/upper.pigments.len()>=27);
         for name in ["jagged base spray blade 3","jagged base spray blade 4"] {
@@ -1182,7 +1205,7 @@ mod tests {
     }
 
     #[test]
-    fn kettlurk_has_deep_rooted_breaker_and_thin_articulated_curtains() {
+    fn kettlurk_has_rooted_breaker_sheets_and_thin_articulated_curtains() {
         // The previous narrow-sheet ratio passed source tests but actual
         // native 2fc battle rendered a lanky humanoid. The main breaker
         // must now be a deep, grounded curling volume; only the arm
@@ -1198,18 +1221,16 @@ mod tests {
         };
         let span=|p:&Part,axis:usize|p.positions.iter().map(|v|v[axis]).fold(f32::NEG_INFINITY,f32::max)
             -p.positions.iter().map(|v|v[axis]).fold(f32::INFINITY,f32::min);
-        assert!(span(streams[0],0)>90. && span(streams[0],1)>105. && span(streams[0],2)>70.);
-        assert!(span(streams[0],2)>2.5*span(streams[1],2), "one dominant breaker, not two equal narrow tubes");
+        assert!(span(streams[0],0)>90. && span(streams[0],1)>105. && span(streams[0],2)>65.);
+        assert!(span(streams[0],2)>1.5*span(streams[1],2), "one dominant breaker and a thinner overlapping front sheet");
         assert!(streams.iter().all(|p|p.positions.iter().any(|v|v[1]<1.)));
         for r in [11,17,23,29] {
-            // Actual ec3 native displayed a round loop: retain the deep
-            // primary crest but require a distinctly flattened lower
-            // diagonal return sheet; do not flatten the upper crest.
+            // A continuous broad primary face and a thinner inner
+            // falling sheet, rather than equal depth cylindrical rims.
             let primary=ratio(streams[0],r);
-            if r==29 { assert!((0.66..0.76).contains(&primary)); }
-            else { assert!((0.65..0.96).contains(&primary)); }
+            assert!((0.38..0.49).contains(&primary),"broad shallow falling breaker, not a physical tube");
             let inner=ratio(streams[1],r);
-            let expected=match r {11=>0.23..0.29,17=>0.16..0.21,23=>0.12..0.16,29=>0.15..0.19,_=>unreachable!()};
+            let expected=match r {11=>0.35..0.42,17=>0.25..0.30,23=>0.22..0.26,29=>0.20..0.25,_=>unreachable!()};
             assert!(expected.contains(&inner));
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
@@ -1278,15 +1299,19 @@ mod tests {
             .min_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
                 .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
         let inner=parts.iter().filter(|p|p.name=="interwoven current").nth(1).unwrap();
-        // The taller thin falling sheet is continuously seated in the primary
-        // breaker at each of its 29 physical cross sections, rather than
-        // relying on a thick low blob to accumulate intersection vertices.
-        for ring in apron.positions[1..apron.positions.len()-1].chunks_exact(18) {
+        // The lowest spreading wash now extends beyond the primary
+        // sheet, as a continuous rooted splash. Both actual basal caps
+        // meet within one source unit. Every higher ring intersects
+        // the main sheet; substantial contact with the inner sheet
+        // precludes an independent falling tube.
+        assert!(Vec3::from_array(apron.positions[0]).distance(
+            Vec3::from_array(*primary.positions.last().unwrap()))<1.);
+        for ring in apron.positions[1..apron.positions.len()-1].chunks_exact(18).skip(5) {
             assert!(ring.iter().filter(|&&v|inside(primary,v)).count()>=2,
-                "each physical sheet section must meet the primary current");
+                "every upper falling-water section meets the primary current");
         }
-        assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>=98);
-        assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>=10);
+        assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>=200);
+        assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>=60);
         // The narrower real sheet (not a plug filling the old ring)
         // preserves lateral coverage with less than half-width depth at
         // five distinct descending cross sections.
@@ -1342,7 +1367,19 @@ mod tests {
             let a=1+20*ring+j;
             Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
         }).sum::<f32>()/10.;
-        assert!((28. ..31.).contains(&diameter(17)) && (15. ..17.).contains(&diameter(29)) && (14. ..16.).contains(&diameter(32)));
+        assert!(diameter(17)>55. && diameter(29)>0.85*diameter(17));
+        assert!(diameter(35)<0.55*diameter(17),"broad low sheet tapers into the grounded wash");
+        // Real source ring centers descend monotonically. Its high
+        // wave lip leans forward by at least 40 units relative to the
+        // middle body; the inner sheet itself has no returning loop.
+        let center=|p:&Part,r:usize|p.positions[1+20*r..1+20*(r+1)].iter()
+            .map(|&v|Vec3::from_array(v)).sum::<Vec3>()/20.;
+        for stream in [primary,inner] {
+            for r in 0..36 {assert!(center(stream,r).y>center(stream,r+1).y);}
+        }
+        let faceward=|v:Vec3|-0.852*v.x+0.524*v.z;
+        assert!(faceward(center(primary,2))-faceward(center(primary,17))>40.);
+        assert!(faceward(center(inner,2))-faceward(center(inner,34))>20.);
         let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
         let (lo,hi)=crate::species_rig::point_bounds(points);
         // Exact344 native showed a tiny crown swallowed by an almost
