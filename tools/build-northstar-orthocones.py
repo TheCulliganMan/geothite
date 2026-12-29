@@ -179,6 +179,18 @@ for species,adult in [('siphlet',False),('obelurk',True)]:
               return(cx+r*5.7*u,cy-5.8+3*p+r*.7*v,cz+r*5.6*v),pigment(.31*clamp(1-2*abs(p-.37)),.94*clamp(1-5*abs(p-.4)),.96*clamp(1-4*abs(p-.83)))
             mesh_part(species,'small shaped suction pad on forward tendril',joint,14,20,suction,0)
 scene['source']='Original Minnesota Siphlet and Obelurk straight fossil orthocone with connected organic mantle, separate broad grasping fins, animated four tendrils and native face.'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from obelurk_graspers import apply_obelurk_graspers
+apply_obelurk_graspers(parts)
+# Only the two revised fin surfaces in exact editable-source geometry.
+fins={p['joint']:p for p in parts if p['species']=='obelurk' and p['name']=='broad grasping cephalopod fin'}
+for ob in coll.objects:
+ if ob['native_species']=='obelurk' and ob['native_part']=='broad grasping cephalopod fin':
+  p=fins[ob['native_joint']]
+  for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+   ob.data.vertices[i].co=xyz(v)
+   ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+  ob.data.update()
 (out/'orthocone-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'orthocone-family.blend').resolve()),compress=True)
 print('ORTHOCONE_PARTS',len(parts),'vertices',sum(len(p['positions'])for p in parts))
