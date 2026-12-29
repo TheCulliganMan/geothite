@@ -6446,8 +6446,11 @@ pub fn run_bevy_shell(
         matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. })
             && config.quick_save_path.is_none() && config.multiplayer.is_none()
             && render_test_walk.as_deref().is_some_and(|route| !route.is_empty() && route.chars().all(|c| matches!(c, 'R' | 'D' | 'L' | 'U')))
-            && (render_test_screenshot.is_some() || render_test_record.is_some())
-            && render_test_measure.is_none() && !render_test_live
+            && render_pipeline_diagnostic::disposable_walk_output(
+                render_test_screenshot.is_some(), render_test_record.is_some(), render_test_measure.is_some(),
+                std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT").as_deref() == Ok("synthetic"),
+            )
+            && !render_test_live
             && !(render_test_battle || render_test_route36_encounter || render_test_fishing_encounter
                 || render_test_surf_encounter || render_test_walking_encounter || render_test_cave_encounter
                 || render_test_ice_encounter || render_test_gym_encounter || render_test_falkner_encounter
