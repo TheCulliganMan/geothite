@@ -6697,9 +6697,14 @@ fn render_playfield(
             .iter()
             .filter_map(|source| {
                 let art = tileset_art.cache.get(&source.art_key)?;
-                let classic = minnesota_field_ink::sheet(
-                    source, &art.transition_tiles, &art.metatile_layout, ground,
-                );
+                // The border resolver can select a neighboring map even
+                // outside its bounds. Let the first actual sample prepare
+                // that map's scenery, keeping the resolver authoritative.
+                let classic = LazyCell::new(move || {
+                    minnesota_field_ink::sheet(
+                        source, &art.transition_tiles, &art.metatile_layout, ground,
+                    )
+                });
                 Some((source.map.map_name.as_str(), (art, classic)))
             })
             .collect();
@@ -6707,17 +6712,17 @@ fn render_playfield(
         let mut field_priority = Vec::new();
         let mut banks = Vec::new();
 
-        // Keep the map layer as one retained sprite instead of 360 independent
-        // Bevy entities.  The old per-tile entity churn was the dominant cost on
-        // every camera step and was the reason the shell could fall to one FPS.
-        // Objects, player, dialog, and battle overlays remain separate layers.
-        rendered.bridge_scene = match bridge_source_overlay::scene_has_bridge(&render_sources) {
-            Ok(enabled) => enabled,
-            Err(error) => {
-                record_visible_render_error(&mut commands, &mut runtime_shell, error);
-                return;
-            }
-        };
+        // The visual key includes each source's installed blocks and
+        // tileset. A camera step alone cannot change bridge membership.
+        if rendered.map_visual_key != Some(map_visual_key) {
+            rendered.bridge_scene = match bridge_source_overlay::scene_has_bridge(&render_sources) {
+                Ok(enabled) => enabled,
+                Err(error) => {
+                    record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                    return;
+                }
+            };
+        }
         let mut bridge_viewport_tiles = Vec::new();
         let mut prairie_board_tiles = Vec::new();
         let mut transition_tiles = Vec::new();
@@ -6726,7 +6731,7 @@ fn render_playfield(
         );
         let carrier_water = rendered.building_pixels.carrier_water(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
-            source_art_by_map.get("MnDuluth").map(|(_, classic)| classic),
+            || source_art_by_map.get("MnDuluth").map(|(_, classic)| classic.tiles.as_ref()),
         );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
         if map.map_name == "MnStPaul"

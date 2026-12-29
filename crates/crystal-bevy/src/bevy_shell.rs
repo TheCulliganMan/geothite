@@ -113,6 +113,7 @@ mod render_walk;
     not(target_arch = "wasm32")
 ))]
 mod visibility_census;
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Display;
 use std::hash::{Hash, Hasher};

@@ -15,13 +15,13 @@ pub(in super::super) struct WaterFrame {
 }
 
 impl Cache {
-    pub(in super::super) fn carrier_water(
+    pub(in super::super) fn carrier_water<'a>(
         &self,
         sources: &[ResolvedRenderSource<'_>],
         tilesets: &RenderedTilesetArt,
         images: &Assets<Image>,
         frame: u64,
-        duluth: Option<&minnesota_field_ink::Sheet<'_>>,
+        duluth_tiles: impl FnOnce() -> Option<&'a [BattleTransitionTile]>,
     ) -> Option<WaterFrame> {
         let (id, building) = self.buildings.iter().enumerate().find(|(id, building)| {
             matches!(
@@ -51,7 +51,7 @@ impl Cache {
                     *ink = index as u8;
                 }
             }
-            tile.palette = duluth?.tiles.get(0x14)?.palette;
+            tile.palette = duluth_tiles()?.get(0x14)?.palette;
             tile
         };
         Some(WaterFrame {
