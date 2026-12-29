@@ -307,24 +307,69 @@ fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (4, 18));
     travel(c, Right, LANDING, (71, 4));
     walk(c, r, (43, 68));
+    let hm = &r.data().items["HM_FLY"];
+    let before = c.shell.shell.session().state().bag.quantity(hm);
+    let room = &r.data().maps[SHELTER];
+    let prefix = format!("MnQFly{SHELTER}Entry");
+    let fly_labels = room.map_script_section_commands.iter()
+        .filter(|row| row.command == "scene_script")
+        .filter_map(|row| row.args.first())
+        .filter(|label| label.starts_with(&prefix))
+        .map(|label| {
+            let rows = room.scripts[label].as_array().expect("native arrival recovery");
+            assert!(rows.iter().any(|op| op["command"]=="checkflag" && op["args"]==serde_json::json!(["ENGINE_STORMBADGE"])));
+            assert!(rows.iter().any(|op| op["command"]=="checkitem" && op["args"]==serde_json::json!(["HM_FLY"])));
+            assert!(rows.iter().any(|op| op["command"]=="verbosegiveitem" && op["args"]==serde_json::json!(["HM_FLY","1"])));
+            format!("{label}Text")
+        }).collect::<Vec<_>>();
+    let expects_fly = before == 0 && !fly_labels.is_empty();
+    if expects_fly {
+        assert!(c.shell.shell.session().state().badges.johto[4], "the retreat fixture has already earned the Wind Badge");
+    }
     travel(c, Down, SHELTER, (12, 7));
-    // travel stops on the first frame showing the destination tile; a
-    // native warp fade or conditional arrival can still own input here.
-    // A retreat must settle naturally, with no button press or new story
-    // receipt. Do not save a live script cursor or dismiss a real scene.
+    // The first frame on the landing tile can still be owned by the native
+    // warp or arrival program. These isolated seven-badge fixtures never
+    // visited Saven, so the authentic legacy FLY recovery can grant HM02.
+    // Acknowledge only its real item notice and its authenticated dialogue;
+    // never dismiss a choice, trainer battle or unrelated story scene.
+    let mut notice = false;
+    let mut pages = Vec::new();
     for _ in 0..128 {
         if !c.has_pending_script_work() {
             break;
         }
         let s = c.snapshot().expect("Cedar return");
-        assert!(s.ui.text.is_none() && s.ui.pending_yes_no.is_none() && s.battle.is_none(),
-            "unexpected scene during earned Cedar retreat: {:?}", s.ui.text);
-        c.wait_frames(1).expect("settle actual Cedar arrival");
+        assert!(s.ui.pending_yes_no.is_none() && s.battle.is_none(), "unexpected choice or battle during Cedar retreat");
+        if let Some(text) = s.ui.text {
+            let words = text.asm_text.as_deref().unwrap_or_default();
+            if text.label == "visible-shell:field-notice" && expects_fly {
+                assert_eq!(words.split_whitespace().collect::<Vec<_>>().join(" "), "CHRIS received HM02.");
+                assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
+                notice = true;
+                press(c, A);
+            } else if expects_fly && notice && fly_labels.contains(&text.label) {
+                if pages.last().is_none_or(|old| old != words) {pages.push(words.to_owned());}
+                press(c, A);
+            } else {
+                panic!("unexpected scene during earned Cedar retreat: {text:?}");
+            }
+        } else {
+            c.wait_frames(1).expect("settle actual Cedar arrival");
+        }
     }
     assert!(!c.has_pending_script_work(),
         "Cedar retreat failed to settle: native={:?}, warp={:?}, scene={:?}",
         c.shell.shell.pending_script_work_reason(), c.shell.visible_walk_warp_phase,
         c.shell.pending_scene_script);
+    if expects_fly {
+        assert!(notice, "the real HM02 grant must be visible");
+        let heard=pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+        for phrase in ["SAVEN left a spare HM FLY", "WIND BADGE allows FLY", "TM/HM", "town you have visited"] {
+            assert!(heard.contains(phrase), "missing recovery dialogue {phrase}: {heard}");
+        }
+    }
+    assert_eq!(c.shell.shell.session().state().bag.quantity(hm), if expects_fly {1} else {before},
+        "the legitimate reusable machine is granted exactly once");
     at(c, SHELTER, (12, 7));
 }
 
