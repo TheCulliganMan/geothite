@@ -457,8 +457,23 @@ mod tests {
                 for i in 0..a.len() {
                     if a[i]&LIT!=0 { assert_eq!(a[i],b[i],"{target} light changed"); }
                 }
-                let bottom=(eave+5)*w;
-                assert_eq!(&a[bottom as usize..],&b[bottom as usize..]);
+                // The existing five windows each have an exposed eleven-pixel
+                // sill. Their winter ICE ink (not dome powder) is intentional.
+                // All the remaining lower facade, including glass, stays exact.
+                let mut sills = 0;
+                for y in eave+5..h {
+                    for x in 0..w {
+                        let i = (y*w+x) as usize;
+                        if y == eave+5+19 && (c-27..=c+27).contains(&x) {
+                            assert_eq!(a[i], super::TRIM|super::LIGHT, "{target} clear sill {x},{y}");
+                            assert_eq!(b[i], super::TRIM|ICE, "{target} snowy sill {x},{y}");
+                            sills += 1;
+                        } else {
+                            assert_eq!(a[i], b[i], "{target} lower facade {x},{y}");
+                        }
+                    }
+                }
+                assert_eq!(sills, 55);
             }
         }
     }
