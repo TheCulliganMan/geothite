@@ -19,6 +19,8 @@ mod wave_water;
 mod shiner_bridge;
 #[path="shiner_lake.rs"]
 mod shiner_lake;
+#[path="iron_mine_verge.rs"]
+mod iron_mine_verge;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -43,6 +45,10 @@ impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
         if let Some(source)=private_shore_cell(self.tileset,self.block,&self.glyphs,column,row) {return source;}
+        if self.tileset==iron_mine_verge::MARKER {
+            return iron_mine_verge::cell(self.block,&self.glyphs,column,row)
+                .unwrap_or((iron_mine_verge::BANK,self.block,glyph));
+        }
         if self.tileset=="mn_shiner_narrows"
             && let Some(cell)=shiner_lake::cell(self.block,&self.glyphs,column,row){return cell;}
         if self.tileset=="mn_shiner_narrows" && shiner_bridge::drawing(self.block)==Some(self.glyphs)
@@ -675,6 +681,15 @@ pub(super) fn resolve<'a>(
         mothlight::project(runtime, name, source.layout, &mut result, &donor, blocks);
     } else if let Some((first, parents)) = repaint {
         mothlight::restore(runtime, name, source.layout, &mut result, first, parents);
+    }
+    // The seven mixed compact Iron Descent conifer/path recipes were
+    // redrawn in private glyphs; their physical owner is not a flat card.
+    if name=="mn_iron_descent_thaw" {
+        for (i,draw) in result.iter_mut().enumerate() {
+            if let Some(exact)=iron_mine_verge::drawing(runtime,name,&source,i as u16,&source.layout[i]) {
+                *draw=Some(exact);
+            }
+        }
     }
     // Keep newly drawn full crowns volumetric. Do this after Mothlight's
     // existing archive restoration, which covers only the old donor blocks.
