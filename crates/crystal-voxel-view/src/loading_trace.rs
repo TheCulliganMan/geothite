@@ -327,7 +327,7 @@ fn inventory_after(inventory: Res<PipelineInventory>, cache: Res<bevy::render::r
 #[derive(Resource, Default)]
 struct PipelineActorOwners {
     cards: std::collections::HashMap<bevy::render::sync_world::MainEntity, (String, String)>,
-    quad: Option<AssetId<Mesh>>,
+    quad: Option<bevy::asset::AssetId<Mesh>>,
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn extract_pipeline_actor_owners(
