@@ -1,6 +1,6 @@
-//! Specialize staged destination and actual resident terrain materials against the live view.
+//! Specialize hidden destination materials against the live view before entry.
 //! Uses Bevy's ordinary caches; no proxy draw, extra camera, or geometry upload.
-use crate::{VoxelMaterial, VoxelTerrain, occluder_fade};
+use crate::{VoxelMaterial, occluder_fade};
 use bevy::{
     asset::AssetId,
     material::{
@@ -9,9 +9,8 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{
-        LightKeyCache, MaterialPipelineSpecializer, MeshPipelineKey, PreparedMaterial,
-        PrepassFragmentShader, PrepassPipelineSpecializer, PrepassVertexShader, ViewKeyCache,
-        ViewKeyPrepassCache, alpha_mode_pipeline_key,
+        LightKeyCache, MeshPipelineKey, PreparedMaterial, PrepassFragmentShader,
+        PrepassVertexShader, ViewKeyCache, ViewKeyPrepassCache, alpha_mode_pipeline_key,
     },
     prelude::*,
     render::{
@@ -20,7 +19,7 @@ use bevy::{
         extract_component::{ExtractComponent, ExtractComponentPlugin},
         mesh::RenderMesh,
         render_asset::RenderAssets,
-        render_resource::{AsBindGroup, SpecializedMeshPipelines},
+        render_resource::AsBindGroup,
         view::ExtractedView,
     },
 };
@@ -37,19 +36,12 @@ pub(super) struct WarmupView;
 #[derive(Component)]
 pub(super) struct HiddenDestination;
 
-type Pair = (
-    AssetId<Mesh>,
-    AssetId<VoxelMaterial>,
-    Option<(bool, bool)>,
-    bool,
-);
+type Pair = (AssetId<Mesh>, AssetId<VoxelMaterial>, Option<(bool, bool)>);
 struct FadeVariant {
     alpha: AlphaMode,
     key: ErasedMaterialKey,
 }
 const MAX_PENDING: usize = 4096;
-const MAX_RESIDENT_PENDING: usize = 32768;
-const RESIDENT_PAIRS_PER_FRAME: usize = 512;
 const MAX_SIGNATURES: usize = 1024;
 const PAIRS_PER_FRAME: usize = 64;
 const PIPELINES_PER_FRAME: usize = 2;
@@ -75,26 +67,9 @@ struct Work {
 struct Queue {
     frame: u64,
     pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
-    resident_pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
     pairs: HashSet<Pair>,
     signatures: HashSet<Signature>,
     work: VecDeque<Work>,
-    resident_work: VecDeque<Work>,
-}
-
-fn pending_has_room(resident: bool, len: usize) -> bool {
-    len < if resident {
-        MAX_RESIDENT_PENDING
-    } else {
-        MAX_PENDING
-    }
-}
-fn fair_pop<T>(resident: &mut VecDeque<T>, staged: &mut VecDeque<T>, slot: usize) -> Option<T> {
-    if slot % 2 == 0 {
-        resident.pop_front().or_else(|| staged.pop_front())
-    } else {
-        staged.pop_front().or_else(|| resident.pop_front())
-    }
 }
 
 pub(super) fn register(app: &mut App) {
@@ -121,7 +96,6 @@ fn extract(
     materials: Extract<Res<Assets<VoxelMaterial>>>,
     groups: Extract<Query<&occluder_fade::OccluderGroup>>,
     roots: Extract<Query<(), With<HiddenDestination>>>,
-    terrain_roots: Extract<Query<(), With<VoxelTerrain>>>,
     parents: Extract<Query<&ChildOf>>,
     meshes: Extract<
         Query<
@@ -142,46 +116,29 @@ fn extract(
 ) {
     queue.frame += 1;
     let expires = queue.frame + 600;
-    let mut resident_overflow = 0;
     for (entity, mesh, material, visibility, parent) in &meshes {
+        if visibility.get() || queue.pending.len() >= MAX_PENDING {
+            continue;
+        }
         let mut cursor = entity;
         let mut staged = false;
-        let mut resident = false;
         for _ in 0..32 {
             if roots.contains(cursor) {
                 staged = true;
                 break;
-            }
-            if terrain_roots.contains(cursor) {
-                resident = true;
             }
             let Ok(parent) = parents.get(cursor) else {
                 break;
             };
             cursor = parent.parent();
         }
-        // Resident terrain leaves can be outside the current frustum even
-        // while their inherited visibility is true. Only their actual current
-        // material/layout is warmed; no hypothetical resident permutations.
-        let resident = resident && !staged;
-        if !(staged && !visibility.get() || resident) {
+        if !staged {
             continue;
         }
-        if resident && !pending_has_room(true, queue.resident_pending.len()) {
-            resident_overflow += 1;
-            continue;
-        }
-        if staged && !pending_has_room(false, queue.pending.len()) {
-            continue;
-        }
-        let recipe = if staged {
-            parent
-                .and_then(|parent| groups.get(parent.parent()).ok())
-                .map(occluder_fade::OccluderGroup::fade_recipe)
-        } else {
-            None
-        };
-        let pair = (mesh.0.id(), material.0.id(), recipe, resident);
+        let recipe = parent
+            .and_then(|parent| groups.get(parent.parent()).ok())
+            .map(occluder_fade::OccluderGroup::fade_recipe);
+        let pair = (mesh.0.id(), material.0.id(), recipe);
         if queue.pairs.insert(pair) {
             let fade = recipe
                 .and_then(|(coverage, depth)| {
@@ -199,18 +156,8 @@ fn extract(
                         key: ErasedMaterialKey::new(material.bind_group_data()),
                     }
                 });
-            if resident {
-                queue.resident_pending.push_back((pair, expires, fade));
-            } else {
-                queue.pending.push_back((pair, expires, fade));
-            }
+            queue.pending.push_back((pair, expires, fade));
         }
-    }
-    if resident_overflow > 0 {
-        drop(crate::loading_trace::span(
-            "render.resident_preload_overflow",
-            || serde_json::json!({"frame":queue.frame,"skipped_pairs":resident_overflow,"capacity":MAX_RESIDENT_PENDING}),
-        ));
     }
 }
 
@@ -317,11 +264,7 @@ fn fade_properties(source: &MaterialProperties, fade: FadeVariant) -> Arc<Materi
 
 fn prepare(world: &mut World) {
     world.resource_scope(|world, mut queue: Mut<Queue>| {
-        if queue.pending.is_empty()
-            && queue.work.is_empty()
-            && queue.resident_pending.is_empty()
-            && queue.resident_work.is_empty()
-        {
+        if queue.pending.is_empty() && queue.work.is_empty() {
             return;
         }
         let view_entities: Vec<_> = world
@@ -330,13 +273,9 @@ fn prepare(world: &mut World) {
             .map(|view| view.retained_view_entity)
             .collect();
         let cache = world.resource::<ViewKeyCache>();
-        let current_views: HashSet<_> = view_entities
+        let views: HashSet<_> = view_entities
             .iter()
             .filter_map(|view| cache.get(view).copied())
-            .collect();
-        let views: HashSet<_> = current_views
-            .iter()
-            .copied()
             .flat_map(|view| {
                 // A hidden outdoor destination is prepared while the live
                 // camera is still indoors (and the reverse on entry). Warm
@@ -355,12 +294,11 @@ fn prepare(world: &mut World) {
             .filter_map(|view| prepass_cache.get(view).copied())
             .collect();
         // Directional shadow programs have no camera-position specialization.
-        let current_lights: HashSet<_> = world
+        let mut lights: HashSet<_> = world
             .resource::<LightKeyCache>()
             .values()
             .copied()
             .collect();
-        let mut lights = current_lights.clone();
         // The world's directional light can disable its shadow views indoors.
         // Keep its exact Bevy key even when only local shadow lights are active.
         lights.insert(
@@ -371,124 +309,72 @@ fn prepare(world: &mut World) {
         if views.is_empty() {
             return;
         }
-        // Separate FIFO budgets: a large resident terrain cannot drop or
-        // starve a staged destination, and a staged route cannot prevent
-        // actual visible-view programs from warming. Dedup remains on Bevy's
-        // exact prepared layout/material/mesh/pass signature, never a guessed
-        // main-world attribute or material handle equivalence.
-        for resident in [true, false] {
-            let attempts = if resident {
-                queue.resident_pending.len().min(RESIDENT_PAIRS_PER_FRAME)
-            } else {
-                queue.pending.len().min(PAIRS_PER_FRAME)
-            };
-            for _ in 0..attempts {
-                if (if resident {
-                    queue.resident_work.len()
-                } else {
-                    queue.work.len()
-                }) >= MAX_SIGNATURES
-                {
-                    break;
-                }
-                let (pair, expires, fade) = if resident {
-                    queue.resident_pending.pop_front()
-                } else {
-                    queue.pending.pop_front()
-                }
-                .unwrap();
-                if expires < queue.frame {
-                    queue.pairs.remove(&pair);
-                    continue;
-                }
-                let prepared = world
-                    .resource::<RenderAssets<RenderMesh>>()
-                    .get(pair.0)
-                    .zip(
-                        world
-                            .resource::<ErasedRenderAssets<PreparedMaterial>>()
-                            .get(pair.1),
-                    )
-                    .map(|(mesh, material)| {
-                        (
-                            mesh.layout.clone(),
-                            MeshPipelineKey::from_bits_retain(mesh.key_bits.bits()),
-                            material.properties.clone(),
-                        )
-                    });
-                let Some((layout, mesh, properties)) = prepared else {
-                    if resident {
-                        queue.resident_pending.push_back((pair, expires, fade));
-                    } else {
-                        queue.pending.push_back((pair, expires, fade));
-                    }
-                    continue;
-                };
+        let attempts = queue.pending.len().min(PAIRS_PER_FRAME);
+        for _ in 0..attempts {
+            if queue.work.len() >= MAX_SIGNATURES {
+                break;
+            }
+            let (pair, expires, fade) = queue.pending.pop_front().unwrap();
+            if expires < queue.frame {
                 queue.pairs.remove(&pair);
-                let (views, lights) = if pair.3 {
-                    (&current_views, &current_lights)
-                } else {
-                    (&views, &lights)
-                };
-                let variants = std::iter::once(properties.clone())
-                    .chain(fade.map(|fade| fade_properties(&properties, fade)));
-                for properties in variants {
-                    let keys = views
-                        .iter()
-                        .map(|&view| (Pass::Color, main_key(view, mesh, &properties)))
-                        .chain(
-                            lights
-                                .iter()
-                                .filter(|_| properties.shadows_enabled)
-                                .map(|&light| (Pass::Shadow, shadow_key(light, mesh, &properties))),
-                        )
-                        .chain(prepasses.iter().filter_map(|&view| {
-                            prepass_key(view, mesh, &properties)
-                                .map(|key| (Pass::CameraPrepass, key))
-                        }));
-                    for (pass, mesh_key) in keys {
-                        let signature = Signature {
-                            layout: layout.clone(),
-                            pass,
-                            key: ErasedMaterialPipelineKey {
-                                type_id: std::any::TypeId::of::<VoxelMaterial>(),
-                                mesh_key: ErasedMeshPipelineKey::new(mesh_key),
-                                material_key: properties.material_key.clone(),
-                            },
-                        };
-                        // A visible draw or an earlier resident generation can
-                        // already own this exact cache entry. Do not requeue it
-                        // on material/visibility churn, even if our bounded
-                        // signature memory was reset. Bevy owns readiness.
-                        if resident {
-                            let known = if pass == Pass::Color {
-                                world.resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
-                                    .get_pipeline(&signature.key, &signature.layout).is_some()
-                            } else {
-                                world.resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>()
-                                    .get_pipeline(&signature.key, &signature.layout).is_some()
-                            };
-                            if known { continue; }
-                        }
-                        if queue.signatures.insert(signature.clone()) {
-                            let work = Work {
-                                signature,
-                                properties: properties.clone(),
-                            };
-                            if pair.3 {
-                                queue.resident_work.push_back(work);
-                            } else {
-                                queue.work.push_back(work);
-                            }
-                        }
+                continue;
+            }
+            let prepared = world
+                .resource::<RenderAssets<RenderMesh>>()
+                .get(pair.0)
+                .zip(
+                    world
+                        .resource::<ErasedRenderAssets<PreparedMaterial>>()
+                        .get(pair.1),
+                )
+                .map(|(mesh, material)| {
+                    (
+                        mesh.layout.clone(),
+                        MeshPipelineKey::from_bits_retain(mesh.key_bits.bits()),
+                        material.properties.clone(),
+                    )
+                });
+            let Some((layout, mesh, properties)) = prepared else {
+                queue.pending.push_back((pair, expires, fade));
+                continue;
+            };
+            queue.pairs.remove(&pair);
+            let variants = std::iter::once(properties.clone())
+                .chain(fade.map(|fade| fade_properties(&properties, fade)));
+            for properties in variants {
+                let keys = views
+                    .iter()
+                    .map(|&view| (Pass::Color, main_key(view, mesh, &properties)))
+                    .chain(
+                        lights
+                            .iter()
+                            .filter(|_| properties.shadows_enabled)
+                            .map(|&light| (Pass::Shadow, shadow_key(light, mesh, &properties))),
+                    )
+                    .chain(prepasses.iter().filter_map(|&view| {
+                        prepass_key(view, mesh, &properties).map(|key| (Pass::CameraPrepass, key))
+                    }));
+                for (pass, mesh_key) in keys {
+                    let signature = Signature {
+                        layout: layout.clone(),
+                        pass,
+                        key: ErasedMaterialPipelineKey {
+                            type_id: std::any::TypeId::of::<VoxelMaterial>(),
+                            mesh_key: ErasedMeshPipelineKey::new(mesh_key),
+                            material_key: properties.material_key.clone(),
+                        },
+                    };
+                    if queue.signatures.insert(signature.clone()) {
+                        queue.work.push_back(Work {
+                            signature,
+                            properties: properties.clone(),
+                        });
                     }
                 }
             }
         }
-        for slot in 0..PIPELINES_PER_FRAME {
-            let queue = &mut *queue;
-            let work = fair_pop(&mut queue.resident_work, &mut queue.work, slot);
-            let Some(work) = work else {
+        for _ in 0..PIPELINES_PER_FRAME {
+            let Some(work) = queue.work.pop_front() else {
                 break;
             };
             let Signature { key, layout, pass } = &work.signature;
@@ -517,7 +403,6 @@ fn prepare(world: &mut World) {
             queue.signatures = queue
                 .work
                 .iter()
-                .chain(queue.resident_work.iter())
                 .map(|work| work.signature.clone())
                 .collect();
         }
@@ -541,23 +426,6 @@ mod tests {
     };
 
     #[test]
-    fn resident_and_destination_budgets_are_fair_and_separately_bounded() {
-        assert!(pending_has_room(true, 13_954));
-        assert!(pending_has_room(true, MAX_RESIDENT_PENDING - 1));
-        assert!(!pending_has_room(true, MAX_RESIDENT_PENDING));
-        assert!(pending_has_room(false, MAX_PENDING - 1));
-        assert!(!pending_has_room(false, MAX_PENDING));
-        let mut resident = VecDeque::from([1, 2, 3]);
-        let mut staged = VecDeque::from([10, 11]);
-        assert_eq!(fair_pop(&mut resident, &mut staged, 0), Some(1));
-        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(10));
-        assert_eq!(fair_pop(&mut resident, &mut staged, 0), Some(2));
-        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(11));
-        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(3));
-        assert_eq!(fair_pop(&mut resident, &mut staged, 0), None);
-    }
-
-    #[test]
     #[ignore = "requires a native GPU; compiles production hidden material and verifies visible cache reuse"]
     fn hidden_material_compiles_before_visibility_and_visible_draw_reuses_its_pipeline() {
         let mut app = App::new();
@@ -568,8 +436,7 @@ mod tests {
                     exit_condition: ExitCondition::DontExit,
                     ..default()
                 })
-                // This test creates a real image render target, not a window.
-                // Rust's test worker cannot own Windows' main-thread Winit event loop.
+                // A real image render target needs no Windows event loop on a Rust test worker.
                 .disable::<bevy::winit::WinitPlugin>()
                 .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>(),
         );
@@ -805,110 +672,6 @@ mod tests {
                 .get_render_pipeline(id)
                 .is_some()
         );
-
-        // A resident leaf outside the camera frustum must compile its real
-        // layout/material before the camera first sees it. It uses only the
-        // current hardware-filter view, not the destination's alternate.
-        assert!(
-            app.sub_app(RenderApp)
-                .world()
-                .resource::<Queue>()
-                .signatures
-                .iter()
-                .all(|s| s.key.material_key != decoy_key),
-            "resident variant must be unique before creation"
-        );
-        let mut resident_source = Mesh::from(Cuboid::default());
-        resident_source.insert_attribute(
-            Mesh::ATTRIBUTE_COLOR,
-            vec![[0.2, 0.5, 0.3, 1.]; resident_source.count_vertices()],
-        );
-        let resident_mesh = app
-            .world_mut()
-            .resource_mut::<Assets<Mesh>>()
-            .add(resident_source);
-        let mut resident_material = crate::solid_terrain_material();
-        resident_material.extension.smooth_depth_fade = true;
-        let resident_material = app
-            .world_mut()
-            .resource_mut::<Assets<VoxelMaterial>>()
-            .add(resident_material);
-        let resident_root = app
-            .world_mut()
-            .spawn((
-                VoxelTerrain,
-                Visibility::Visible,
-                Transform::from_xyz(5000.0, 0.0, 0.0),
-            ))
-            .id();
-        let resident = app
-            .world_mut()
-            .spawn((
-                Mesh3d(resident_mesh),
-                MeshMaterial3d(resident_material),
-                Visibility::Inherited,
-                Transform::default(),
-                ChildOf(resident_root),
-            ))
-            .id();
-        let resident_main: bevy::render::sync_world::MainEntity = resident.into();
-        let resident_pipeline = loop {
-            app.update();
-            let render = app.sub_app(RenderApp).world();
-            let warm = render.resource::<Queue>();
-            let warmed = warm
-                .signatures
-                .iter()
-                .filter(|s| s.pass == Pass::Color && s.key.material_key == decoy_key)
-                .find_map(|s| {
-                    let id = render
-                        .resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
-                        .get_pipeline(&s.key, &s.layout)?;
-                    render.resource::<PipelineCache>().get_render_pipeline(id)?;
-                    Some(id)
-                });
-            if let Some(id) = warmed {
-                break id;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "offscreen resident variant did not compile"
-            );
-            std::thread::yield_now();
-        };
-        assert!(
-            app.world()
-                .get::<InheritedVisibility>(resident)
-                .unwrap()
-                .get()
-        );
-        assert!(
-            !app.sub_app(RenderApp)
-                .world()
-                .resource::<SpecializedMaterialPipelineCache>()
-                .values()
-                .any(|cache| cache.contains_key(&resident_main))
-        );
-        app.world_mut()
-            .get_mut::<Transform>(resident_root)
-            .unwrap()
-            .translation = Vec3::ZERO;
-        loop {
-            app.update();
-            let render = app.sub_app(RenderApp).world();
-            if render
-                .resource::<SpecializedMaterialPipelineCache>()
-                .values()
-                .any(|cache| cache.get(&resident_main) == Some(&resident_pipeline))
-            {
-                break;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "newly visible resident failed to reuse pipeline"
-            );
-            std::thread::yield_now();
-        }
 
         // A hidden authored group also warms the exact future player-reveal
         // material without registering a speculative material or drawing it.
