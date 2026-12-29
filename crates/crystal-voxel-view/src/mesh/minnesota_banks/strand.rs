@@ -329,114 +329,91 @@ fn leech_rod_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: b
 // not a wall of orange iron-ore cubes. A continuous irregular apron
 // preserves the original crest; wet toe intersects liquid only at its
 // existing contact. Adjacent cells sample shared endpoint coordinates.
+// Native triplanar shoreline stone; normal scene lighting remains active.
+fn iron_shore_uv(x: f32, z: f32) -> [f32; 2] {
+    [88000. + x, -20000. - z]
+}
 fn iron_shore_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: bool) {
-    let first = mesh.positions.len();
     let crest = (edge.lip + edge.rise * 0.5).max(0.01);
+    let along = bevy::prelude::Vec2::new(edge.along.x, edge.along.z).normalize_or_zero();
+    let out = bevy::prelude::Vec2::new(edge.out.x, edge.out.z).normalize_or_zero();
+    // One angular apron instead of small stones over a smooth wall. The
+    // crest joins the existing land and only the wet side receives relief.
     let point = |t: f32, course: usize| {
-        let p = cell.as_vec2()
-            + bevy::prelude::Vec2::new(edge.along.x, edge.along.z).normalize_or_zero() * t;
-        let grain = meadow_noise(p.x * 1.7 + 43., p.y * 1.3 - 19.);
-        let width = 0.20 + grain * 0.12;
+        let p = cell.as_vec2() + along * t;
+        let broad = meadow_noise(p.x * 0.72 + 43., p.y * 0.66 - 19.);
+        let detail = meadow_noise(p.x * 2.1 + 8., p.y * 1.8 + 31.);
+        let width = 0.29 + broad * 0.15 + detail * 0.06;
         let (depth, height) = match course {
-            0 => (-0.018, crest * 0.98),
-            1 => (width * 0.32, crest * (0.65 + grain * 0.21)),
-            2 => (width * 0.70, crest * (0.28 + grain * 0.16)),
-            _ => (width + 0.03, 0.004),
+            0 => (-0.012, crest * 0.995),
+            1 => (
+                width * (0.35 + detail * 0.15),
+                crest * (0.70 + broad * 0.23),
+            ),
+            2 => (
+                width * (0.80 + broad * 0.12),
+                crest * (0.30 + detail * 0.24),
+            ),
+            _ => (width + 0.02, -0.01),
         };
-        edge.point(t, depth, height)
+        let chart =
+            cell.as_vec2() + bevy::prelude::Vec2::splat(0.5) + along * t + out * (0.5 + depth);
+        let rgb = iron_shore_pigment(height / crest, broad + detail * 0.3, snow);
+        (
+            edge.point(t, depth, height),
+            iron_shore_uv(chart.x, chart.y),
+            rgb,
+        )
     };
-    let inks = if snow {
-        [
-            [0.64, 0.72, 0.78],
-            [0.32, 0.39, 0.42],
-            [0.13, 0.18, 0.20],
-            [0.065, 0.103, 0.13],
-        ]
-    } else {
-        [
-            [0.27, 0.26, 0.245],
-            [0.19, 0.20, 0.19],
-            [0.115, 0.145, 0.15],
-            [0.061, 0.10, 0.126],
-        ]
-    };
-    for segment in 0..4 {
-        let left = -0.5 + segment as f32 * 0.25;
-        let right = left + 0.25;
+    // Half-cell wide fracture tongues; shared end positions and pigments.
+    for segment in 0..2 {
+        let left = -0.5 + segment as f32 * 0.5;
+        let right = left + 0.5;
         for course in 0..3 {
-            let mut quad = [
+            let mut q = [
                 point(left, course),
                 point(right, course),
                 point(right, course + 1),
                 point(left, course + 1),
             ];
-            let mut colors = [
-                inks[course],
-                inks[course],
-                inks[course + 1],
-                inks[course + 1],
-            ]
-            .map(|c| [c[0], c[1], c[2], 1.]);
-            let mut normal = (quad[1] - quad[0])
-                .cross(quad[2] - quad[0])
-                .normalize_or_zero();
+            let mut normal = (q[1].0 - q[0].0).cross(q[2].0 - q[0].0).normalize_or_zero();
             if normal.y < 0. {
-                quad.reverse();
-                colors.reverse();
+                q.reverse();
                 normal = -normal;
             }
             super::super::append_quad_colors(
                 mesh,
-                quad.map(|v| v.to_array()),
+                q.map(|v| v.0.to_array()),
                 normal.to_array(),
-                [[0.; 2]; 4],
-                colors,
+                q.map(|v| v.1),
+                q.map(|v| v.2),
             );
         }
     }
-    // Broad, irregular wave-cut ledges partially overlap the apron.
-    // Low shelves rather than isolated orange beads or tall riprap.
-    let seed = meadow_noise(cell.x as f32 * 3.1 + 19., cell.y as f32 * 2.6 - 9.) + 0.5;
-    if seed > 0.14 {
-        let mineral = Vec3::new(0.13 + seed * 0.09, 0.17 + seed * 0.08, 0.19 + seed * 0.06);
-        let cap = if snow {
-            mineral.lerp(Vec3::new(0.68, 0.76, 0.81), 0.50 + seed * 0.20)
-        } else {
-            mineral * 1.25
-        };
-        edge.stone(
-            mesh,
-            [(seed - 0.5) * 0.28, 0.085 + seed * 0.065],
-            [0.30 + seed * 0.15, 0.14 + seed * 0.025],
-            (crest * (0.52 + seed * 0.24)).min(0.29),
-            seed,
-            [mineral, cap],
-        );
-    }
-    if seed < 0.58 {
-        let stone = Vec3::new(0.13, 0.16, 0.19);
-        let cap = if snow {
-            Vec3::new(0.49, 0.57, 0.61)
-        } else {
-            stone * 1.22
-        };
-        edge.stone(
-            mesh,
-            [(0.5 - seed) * 0.4, 0.17],
-            [0.12 + seed * 0.06, 0.09],
-            (crest * 0.21).min(0.085),
-            1. - seed,
-            [stone, cap],
-        );
-    }
-    mesh.uvs[first..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+}
+
+// Warm iron-bearing crest, dark wet toe, limited exposed frost.
+fn iron_shore_pigment(h: f32, grain: f32, snow: bool) -> Paint {
+    let level = h.clamp(0., 1.);
+    let wet = Vec3::new(0.080, 0.105, 0.112);
+    let stone =
+        Vec3::new(0.32, 0.23, 0.16).lerp(Vec3::new(0.45, 0.31, 0.21), (grain + 0.5).clamp(0., 1.));
+    let mineral = wet.lerp(stone, level.powf(0.65));
+    let cap = if snow {
+        ((level - 0.70) / 0.30).clamp(0., 1.) * (0.62 + grain * 0.25)
+    } else {
+        0.
+    };
+    mineral
+        .lerp(Vec3::new(0.72, 0.80, 0.84), cap)
+        .extend(1.)
+        .to_array()
 }
 // Weather the actual already-built retaining side at the Iron Descent
-// liquid contact. No new wall is placed. Retire the flat faced triangles
-// of the existing native support only where both real shore and water
-// phases are proven. Reuse their perimeter and add a shallow centre
-// cleavage, carrying dark wet-stone pigment instead of poured-concrete
-// grey. This happens before the separate decorative strand is emitted.
+// liquid contact. No new wall is placed. Retag the original native
+// support only where both real shore and water phases are proven,
+// preserving its perimeter and all original normals. This happens before
+// the separate wet-side apron is emitted.
 fn iron_contact(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
@@ -515,53 +492,11 @@ fn iron_contact(
     ))
 }
 
-fn iron_wall_triangle(
-    p: [Vec3; 3],
-    n: Vec3,
-    unit: f32,
-    cell: IVec2,
-    snow: bool,
-    water: f32,
-    crest: f32,
-) -> Vec<([Vec3; 3], [[f32; 4]; 3])> {
-    let center = (p[0] + p[1] + p[2]) / 3.;
-    let along = Vec3::new(-n.z, 0., n.x).normalize_or_zero();
-    let horizontal = Vec3::new(n.x, 0., n.z).normalize_or_zero();
-    let edge = (p[0] - p[1])
-        .length()
-        .min((p[1] - p[2]).length())
-        .min((p[2] - p[0]).length());
-    let chart = |v: Vec3| {
-        let f = (v - center).dot(along) / unit;
-        let h = (v.y - water) / (crest - water).max(0.01);
-        let salt = cell.x as f32 * 0.71 + cell.y as f32 * 0.62;
-        let grain = meadow_noise(salt + f * 5.3, h * 7.1);
-        let joint = (h * 12.3 + salt + f * 2.5 + grain * 1.8).sin().abs();
-        let layer = ((joint - 0.05) / 0.35).clamp(0., 1.);
-        let wet = Vec3::new(0.060, 0.098, 0.12);
-        let shale = Vec3::new(0.26, 0.24, 0.215)
-            .lerp(Vec3::new(0.19, 0.25, 0.28), (grain + 0.5).clamp(0., 1.));
-        let color = wet.lerp(shale, h.clamp(0., 1.) * (0.43 + layer * 0.57));
-        let frost = if snow {
-            (h - 0.78).clamp(0., 0.22) * (0.65 + grain * 0.25)
-        } else {
-            0.
-        };
-        color
-            .lerp(Vec3::new(0.66, 0.75, 0.80), frost)
-            .extend(1.)
-            .to_array()
-    };
-    let amount = (unit
-        * (0.035 + 0.06 * (meadow_noise(cell.x as f32 * 2.4, cell.y as f32 * 2.1) + 0.5)))
-        .min(edge * 0.20);
-    let mid = center + horizontal * amount;
-    (0..3)
-        .map(|i| {
-            let q = [p[i], p[(i + 1) % 3], mid];
-            (q, q.map(chart))
-        })
-        .collect()
+// Existing vertical support, never a second fanized wall.
+fn iron_wall_paint(p: Vec3, cell: IVec2, snow: bool, water: f32, crest: f32) -> Paint {
+    let h = (p.y - water) / (crest - water).max(0.01);
+    let grain = meadow_noise(cell.x as f32 * 0.72 + 43., cell.y as f32 * 0.66 - 19.);
+    iron_shore_pigment(h, grain, snow)
 }
 fn finish_iron_existing_walls(
     mesh: &mut TerrainMeshData,
@@ -601,21 +536,24 @@ fn finish_iron_existing_walls(
             indices.extend_from_slice(tri);
             continue;
         };
-        let unit = g.tile_width.min(g.tile_height);
-        for (q, paint) in iron_wall_triangle(p, n, unit, cell, snow, water, crest) {
-            let normal = (q[1] - q[0])
-                .cross(q[2] - q[0])
-                .normalize_or_zero()
-                .to_array();
-            let start = mesh.solid.positions.len() as u32;
-            mesh.solid.positions.extend(q.map(|v| v.to_array()));
-            mesh.solid.normals.extend([normal; 3]);
-            mesh.solid.colors.extend(paint);
+        // Exact dry-cell coordinates. Keep the original winding, perimeter,
+        // normals and triangle count, using the same stone as the apron.
+        let side = Vec3::new(n.x, 0., n.z).normalize_or_zero();
+        let dry = center - side * g.tile_width.min(g.tile_height) * 0.30;
+        let bx = ((dry.x - g.origin_x) / g.tile_width).floor();
+        let bz = ((dry.z - g.origin_z) / g.tile_height).floor();
+        let start = mesh.solid.positions.len() as u32;
+        for (i, v) in ids.into_iter().zip(p) {
+            let chart_x = cell.x as f32 + (v.x - g.origin_x) / g.tile_width - bx;
+            let chart_z = cell.y as f32 + (v.z - g.origin_z) / g.tile_height - bz;
+            mesh.solid.positions.push(v.to_array());
+            mesh.solid.normals.push(mesh.solid.normals[i]);
             mesh.solid
-                .uvs
-                .extend([crate::scenery_finish::ATLAS_PAINT_UV; 3]);
-            indices.extend([start, start + 1, start + 2]);
+                .colors
+                .push(iron_wall_paint(v, cell, snow, water, crest));
+            mesh.solid.uvs.push(iron_shore_uv(chart_x, chart_z));
         }
+        indices.extend([start, start + 1, start + 2]);
     }
     mesh.solid.indices = indices;
 }
@@ -1041,9 +979,22 @@ mod mankato_pond_tests {
         assert_eq!(clear.solid.indices, snow.solid.indices);
         assert_ne!(clear.solid.colors, snow.solid.colors);
         assert_eq!(clear.solid.positions[..4], initial.solid.positions);
-        assert_eq!(clear.solid.indices.len(), 18);
-        assert!(clear.solid.positions[4..].iter().all(|p| p[0] >= 8.
-            && p[0] <= 8.8
+        assert_eq!(clear.solid.indices.len(), initial.solid.indices.len());
+        for (old, new) in initial.solid.indices.iter().zip(&clear.solid.indices) {
+            assert_eq!(
+                initial.solid.positions[*old as usize],
+                clear.solid.positions[*new as usize]
+            );
+            assert_eq!(
+                initial.solid.normals[*old as usize],
+                clear.solid.normals[*new as usize]
+            );
+            assert!(
+                clear.solid.uvs[*new as usize][0] > 88000.
+                    && clear.solid.uvs[*new as usize][1] < -20000.
+            );
+        }
+        assert!(clear.solid.positions[4..].iter().all(|p| p[0] == 8.
             && p[1] >= -2.
             && p[1] <= 0.
             && p[2] >= 0.
@@ -1054,30 +1005,17 @@ mod mankato_pond_tests {
     }
 
     #[test]
-    fn iron_existing_bank_triangle_keeps_edges_dark_wet_and_seasonal_geometry_fixed() {
-        let p = [
-            Vec3::new(0., -2., 0.),
-            Vec3::new(0., 0., 0.),
-            Vec3::new(0., 0., 8.),
-        ];
-        let n = Vec3::X;
-        let clear = iron_wall_triangle(p, n, 8., IVec2::new(160, 57), false, -2., 0.);
-        let snow = iron_wall_triangle(p, n, 8., IVec2::new(160, 57), true, -2., 0.);
-        assert_eq!(clear.len(), 3);
-        for i in 0..3 {
-            assert_eq!(clear[i].0, snow[i].0);
-            assert_eq!(clear[i].0[0], p[i]);
-            assert_eq!(clear[i].0[1], p[(i + 1) % 3]);
-            assert!(clear[i].0[2].x > 0. && clear[i].0[2].x <= 0.8);
-            assert!(
-                snow[i]
-                    .1
-                    .iter()
-                    .all(|c| c[0] < 0.4 && c[1] < 0.4 && c[2] < 0.4)
-            );
-        }
-        assert_eq!(clear[0].1[0], snow[0].1[0]);
-        assert_ne!(clear[0].1[1], snow[0].1[1]);
+    fn iron_existing_bank_pigment_is_wet_below_and_frosted_only_at_the_crest() {
+        let cell = IVec2::new(160, 57);
+        let toe = Vec3::new(0., -2., 0.);
+        let crown = Vec3::new(0., 0., 0.);
+        let a = iron_wall_paint(toe, cell, false, -2., 0.);
+        let b = iron_wall_paint(crown, cell, false, -2., 0.);
+        assert_eq!(a, iron_wall_paint(toe, cell, true, -2., 0.));
+        let winter = iron_wall_paint(crown, cell, true, -2., 0.);
+        assert!(b[0] > b[1] && b[1] > b[2] && b[0] > a[0]);
+        assert!(winter[2] > b[2] + 0.20);
+        assert_eq!(iron_shore_uv(160., 57.), [88160., -20057.]);
     }
 
     #[test]
@@ -1106,12 +1044,14 @@ mod mankato_pond_tests {
                 clear.positions.iter().all(|p| p[0].abs() <= 0.501
                     && p[1] <= 0.341
                     && p[2] >= -0.080
-                    && p[2] <= 0.32)
+                    && p[2] <= 0.44)
             );
-            // The first 48 vertices are the continuous apron, before
-            // the sparse pebble. Matching edges seal adjacent tiles.
-            for p in clear.positions[..48].iter().filter(|p| p[0] == 0.5) {
-                assert!(next.positions[..48].iter().any(|q| q[0] == -0.5
+            // Six quads make the entire continuous apron; there is no
+            // separate pebble or overdraw. Matching edges seal adjacent tiles.
+            assert_eq!(clear.positions.len(), 24);
+            assert!(clear.uvs.iter().all(|p| p[0] > 88000. && p[1] < -20000.));
+            for p in clear.positions.iter().filter(|p| p[0] == 0.5) {
+                assert!(next.positions.iter().any(|q| q[0] == -0.5
                     && (p[1] - q[1]).abs() < 1e-6
                     && (p[2] - q[2]).abs() < 1e-6));
             }
