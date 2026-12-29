@@ -41,9 +41,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2SouthIvyReportText",
                 &[
-                    "IVY: This LOOBIT was calling from dry mud. Its nest is empty.",
-                    "Two rivers fell at dawn. I need TAMARACK to see this herself!",
-                    "Take my report east on ROUTE 1 to WINONA. I'll ask VAREL to wait.",
+                    "IVY: A fisherman brought in this LOOBIT. Its pool dried up while it slept. It had no water left to dive into.",
+                    "Two rivers fell at dawn. I can't leave the ward.",
+                    "Take these readings back to TAMARACK now! Follow Route 1 east to WINONA. I'll ask VAREL to wait.",
                 ],
             ),
             (
