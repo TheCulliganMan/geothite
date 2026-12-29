@@ -120,6 +120,39 @@ mod tests {
         assert!(span(tail, 1) > 39. && span(tail, 2) > 38.);
     }
     #[test]
+    fn pelletank_middle_stage_has_three_seamed_ore_plates_and_four_faceted_limb_blocks() {
+        let ps: Vec<_> = ART.parts.iter().filter(|p|p.species=="pelletank").collect();
+        let body=ps.iter().find(|p|p.name=="continuous long ore dragon ribcage").unwrap();
+        let inside=|p:&Part,point:[f32;3]| {
+            let o=Vec3::from_array(point);let d=Vec3::new(0.214,0.955,0.24).normalize();
+            p.indices.chunks_exact(3).filter(|tri|{
+                let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|Vec3::from_array(p.positions[i as usize]));
+                let e=b-a;let f=c-a;let q=d.cross(f);let det=e.dot(q);
+                if det.abs()<1.0e-7{return false;}
+                let r=o-a;let u=r.dot(q)/det;let v=d.dot(r.cross(e))/det;
+                u>=0. && v>=0. && u+v<=1. && f.dot(r.cross(e))/det>1.0e-5
+            }).count()%2==1
+        };
+        let plates:Vec<_>=ps.iter().filter(|p|p.name=="overlapping wrapped taconite dorsal armor scute").collect();
+        assert_eq!(plates.len(),3);
+        for p in plates {
+            assert!(p.positions.iter().filter(|&&v|inside(body,v)).count()>=100);
+            assert!(p.pigments.iter().filter(|w|w[2]>0.7).count()>230);
+            assert!(p.pigments.iter().filter(|w|w[1]>0.7).count()>65);
+        }
+        let limbs:Vec<_>=ps.iter().filter(|p|p.name=="moving armored shoulder mineral plate"||p.name=="rear ore haunch facet").collect();
+        assert_eq!(limbs.len(),4);
+        for p in limbs {
+            assert!(p.positions.iter().filter(|&&v|inside(body,v)).count()>80);
+            assert!(p.pigments.iter().filter(|w|w[2]>0.7).count()>200);
+            assert!(p.pigments.iter().filter(|w|w[1]>0.7).count()>45);
+        }
+        let points=ps.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-43.,0.,-103.),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(43.,88.,74.8323),0.0001));
+    }
+    #[test]
     fn original_taconite_dragons_progressive_armor_horns_and_native_claws() {
         for (i, species) in ["taconib", "pelletank", "taconarch"]
             .into_iter()
