@@ -6792,10 +6792,23 @@ fn render_playfield(
         #[cfg(not(feature = "voxel-view"))]
         let retain_visual_world = false;
         #[cfg(feature = "voxel-view")]
-        let art_generations: Option<Vec<_>> = render_sources.iter().map(|source| {
-            source_art_by_map.get(source.map.map_name.as_str())
-                .and_then(|(art, _)| art.tile_handles.first()).map(|handle| handle.id())
-        }).collect();
+        let overlap_identity = (!retain_visual_world && visual_world_enabled).then(|| {
+            let contributors: Option<Vec<_>> = render_sources.iter().map(|source| {
+                // Runtime map snapshots are shared across movement. Preserve the
+                // exact owner, including dimensions, environmental metadata,
+                // events and overrides, not only its hashed block layout.
+                let map = snapshot.maps.iter().find(|map| std::ptr::eq(map.as_ref(), source.map))?.clone();
+                let art = source_art_by_map.get(source.map.map_name.as_str())
+                    .and_then(|(art, _)| art.tile_handles.first())?.id();
+                Some(source_window::ContributorIdentity {
+                    map, origin: IVec2::new(source.origin_x, source.origin_y),
+                    size: UVec2::new(source.width as u32, source.height as u32), art,
+                })
+            }).collect();
+            contributors.map(|contributors| source_window::RebaseIdentity {
+                contributors, tilesets: Arc::clone(&snapshot.tilesets),
+            })
+        }).flatten();
         // A spatial rebase may reuse immutable overlapping cells only when
         // the same source semantic key, source generation, and valid grid
         // would have allowed complete retention before the guard-band shift.
@@ -6807,8 +6820,8 @@ fn render_playfield(
             && rendered.map_name.as_deref() == Some(map.map_name.as_str())
             && rendered.visual_tiles_revision.is_some()
             && rendered.visual_world_texture.is_some()
-            && art_generations.is_some()
-            && rendered.visual_overlap_art_generations == art_generations;
+            && overlap_identity.is_some()
+            && rendered.visual_overlap_identity == overlap_identity;
         #[cfg(feature = "voxel-view")]
         let overlap_prepare_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_overlap_prepare", || serde_json::json!({
             "map": map.map_name.as_str(), "eligible": overlap_eligible,
@@ -7626,8 +7639,8 @@ fn render_playfield(
             }
             #[cfg(feature = "voxel-view")]
             if !retain_visual_world {
-                rendered.visual_overlap_art_generations = rendered.visual_tiles_revision
-                    .and_then(|_| art_generations);
+                rendered.visual_overlap_identity = rendered.visual_tiles_revision
+                    .and_then(|_| overlap_identity);
             }
             rendered.visual_tiles = visual_tiles;
             // Capture the verified bounds of the map used for THIS terrain build.
