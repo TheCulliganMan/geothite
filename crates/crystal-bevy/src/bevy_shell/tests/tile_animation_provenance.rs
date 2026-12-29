@@ -443,7 +443,14 @@ fn native_wide_overlap_matches_full_authored_visual_and_classic_rebuild() {
     use crystal_core::northstar::winter_water::Phase;
     use crystal_core::world::map::TilePosition;
     let (root, runtime) = winona::load();
-    let fixture = interior_life::fixture(&root, &runtime, "MnR15C00R00", (40, 28));
+    assert_eq!(
+        interior_life::collision(&runtime, &runtime.data().maps["MnR15C00R00"], (40, 28)),
+        Some("BRIDGE_NS_DECK"), "same authenticated native Shiner walking checkpoint",
+    );
+    // This is a stationary presentation fixture on the real native bridge,
+    // not an interior FLOOR-only gameplay traversal. Preserve its authored
+    // collision and all later snapshot/rebase/full-render comparisons.
+    let fixture = interior_life::fixture_at_tile(&root, &runtime, "MnR15C00R00", (40, 28));
     let mut app = tile_animation_app(fixture.shell);
     tile_animation_render_phase(&mut app, 0);
     let original = app.world().resource::<RenderedViewport>().visual_world_grid_origin;
