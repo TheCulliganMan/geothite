@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let input = PathBuf::from(args.next().context(
-        "usage: revise_northstar_story PACK STORY_JSON OUTPUT [--installed-text|--campaign-polish]",
+        "usage: revise_northstar_story PACK STORY_JSON OUTPUT [--installed-text|--installed-preserve-badges|--campaign-polish]",
     )?)
     .canonicalize()?;
     let source = PathBuf::from(args.next().context("canonical story JSON")?);
@@ -33,6 +33,13 @@ fn main() -> Result<()> {
         ),
         Some("--installed-text") => {
             crystal_assets::refresh_installed_northstar_story(&base, &source)?
+        }
+        Some("--installed-preserve-badges") => {
+            let (pack, absent) = crystal_assets::refresh_installed_northstar_story_preserve_badges(&base, &source)?;
+            for label in absent {
+                eprintln!("Reviewed absent dialogue: {label}");
+            }
+            (pack, Vec::new())
         }
         Some("--campaign-polish") => crystal_assets::polish_northstar_campaign(&base, &source)?,
         _ => anyhow::bail!("unexpected option {mode:?}"),

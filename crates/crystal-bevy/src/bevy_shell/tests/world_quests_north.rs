@@ -666,6 +666,11 @@ fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {
 #[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
 fn split_rock_optical_panel_keeps_local_identity_after_harbor_repair() -> Result<()> {
     let (root, r) = load();
+    let split = "MnR11SplitRockLighthouseLantern";
+    let alias = r.data().script_text_body_for_map(split, "MnR11SplitRockLighthouseSignalPanelAfterText")?;
+    let alias_words = alias.commands.iter().flat_map(|c| c.args.iter()).cloned().collect::<Vec<_>>().join(" ");
+    assert!(alias_words.contains("FRESNEL LENS") && alias_words.contains("cliff beacon"));
+    assert!(!alias_words.contains("HARBOR SIGNAL"));
     const FLAG: &str = "EVENT_MN_GRAND_MARAIS_SIGNAL";
     for repaired in [false, true] {
         for (map, script, label, expected) in [

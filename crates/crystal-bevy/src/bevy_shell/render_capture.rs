@@ -428,6 +428,52 @@ fn battle_arena_coverage(image: &image::RgbImage) -> Result<f32, String> {
     Ok(floor.coarse)
 }
 
+// Opt-in, exact 1024x576 MnDevilsKettle Kettlurk mirror recording fixture.
+// These are the independently checked actual native body regions, not a
+// general color/visibility heuristic for other models or ordinary gameplay.
+fn kettlurk_mirror_body_coverage(image: &image::RgbImage) -> Result<(), String> {
+    let (w, h) = image.dimensions();
+    if (w, h) != (1024, 576) {
+        return Err(format!("Kettlurk mirror GPU fixture target must be 1024x576, got {w}x{h}"));
+    }
+    let fraction = |[x0, y0, x1, y1]: [u32; 4]| {
+        let mut count = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let [r, g, b] = image.get_pixel(x, y).0.map(u16::from);
+                if b >= g + 10 && b >= r + 30 && g >= r + 12 && b >= 70 {
+                    count += 1;
+                }
+            }
+        }
+        count as f32 / ((x1 - x0) * (y1 - y0)) as f32
+    };
+    let left = fraction([335, 267, 490, 345]);
+    let right = fraction([540, 250, 700, 320]);
+    if left < 0.12 || right < 0.12 {
+        return Err(format!(
+            "incomplete Kettlurk mirror body GPU target: left {:.1}%, right {:.1}% (each must be >=12%)",
+            left * 100., right * 100.,
+        ));
+    }
+    Ok(())
+}
+
+fn recording_battle_gpu_coverage(image: &image::RgbImage, kettlurk_mirror: bool) -> Result<f32, String> {
+    let arena = battle_arena_coverage(image)?;
+    if kettlurk_mirror {
+        kettlurk_mirror_body_coverage(image)?;
+    }
+    Ok(arena)
+}
+
+fn kettlurk_mirror_source_ready(frame: &crystal_render_api::VisualBattleFrame) -> bool {
+    frame.active && !frame.use_source_scene && frame.map_id.as_ref() == "MnDevilsKettle"
+        && frame.doubles.is_none()
+        && frame.battlers.iter().all(|b| b.as_ref().is_some_and(|b|
+            b.visible && b.species_id.as_ref() == "KETTLURK"))
+}
+
 const RECORDING_READY_READBACKS: u8 = 3;
 
 #[derive(Default)]
@@ -495,6 +541,7 @@ pub(super) struct Capture {
     recording_target_only: bool,
     recording_world_warmup: Option<RecordingWorldWarmup>,
     recording_battle_warmup: Option<RecordingWorldWarmup>,
+    recording_kettlurk_mirror: bool,
     preserve_alpha: bool,
     image_target: Option<bevy::camera::ImageRenderTarget>,
     image_size: UVec2,
@@ -639,6 +686,7 @@ pub(super) fn install(
             recording_target_only: false,
             recording_world_warmup: None,
             recording_battle_warmup: None,
+            recording_kettlurk_mirror: false,
             preserve_alpha,
             image_target: None,
             image_size: UVec2::ZERO,
@@ -692,9 +740,16 @@ pub(super) fn install_recording_target(app: &mut App, path: PathBuf, field_warmu
 
 // Only the disposable recorder opts this in. Ordinary live battle input,
 // real encounter/capture cues, and classic play do not acquire a readback.
-pub(super) fn enable_recording_battle_warmup(app: &mut App) {
-    app.world_mut().resource_mut::<Capture>().recording_battle_warmup =
-        Some(RecordingWorldWarmup::default());
+pub(super) fn enable_recording_battle_warmup(app: &mut App) -> Result<()> {
+    let mirror = match std::env::var("CRYSTAL_CAPTURE_KETTLURK_MIRROR") {
+        Ok(value) if value == "1" => true,
+        Err(std::env::VarError::NotPresent) => false,
+        _ => anyhow::bail!("CRYSTAL_CAPTURE_KETTLURK_MIRROR must be 1 or absent"),
+    };
+    let mut capture = app.world_mut().resource_mut::<Capture>();
+    capture.recording_battle_warmup = Some(RecordingWorldWarmup::default());
+    capture.recording_kettlurk_mirror = mirror;
+    Ok(())
 }
 
 pub(super) fn recording_battle_warmup_enabled(capture: Option<&Capture>) -> bool {
@@ -709,25 +764,29 @@ fn validate_recording_battle(
     capture: &mut Capture,
     status: &crystal_voxel_view::BattleViewStatus,
     frame: &crystal_render_api::VisualBattleFrame,
+    modeled_enabled: bool,
     window: Option<Entity>,
     commands: &mut Commands,
     exit: &mut MessageWriter<AppExit>,
 ) {
+    let kettlurk_mirror = capture.recording_kettlurk_mirror;
+    let surface = if kettlurk_mirror { "battle arena + Kettlurk mirror bodies" } else { "battle arena" };
     let Some(warmup) = capture.recording_battle_warmup.as_mut() else { return; };
     if warmup.accepted { return; }
     let started = *warmup.started.get_or_insert_with(Instant::now);
     if started.elapsed().as_secs() > capture.timeout_seconds {
-        eprintln!("recording rejected: no complete battle GPU arena before recording");
+        eprintln!("recording rejected: no complete {surface} GPU target before recording");
         exit.write(AppExit::error());
         return;
     }
-    if !status.active || status.active_frames < 30 || frame.preparing || !frame.cues.is_empty() {
+    if !modeled_enabled || !status.active || status.active_frames < 30 || frame.preparing || !frame.cues.is_empty()
+        || (kettlurk_mirror && !kettlurk_mirror_source_ready(frame)) {
         if warmup.requested || warmup.ready_readbacks != 0 { warmup.invalidate(); }
         return;
     }
     let completed = warmup.completion.lock().unwrap().take();
     if let Some(result) = completed {
-        warmup.observe_readback_for(result, "battle arena");
+        warmup.observe_readback_for(result, surface);
         if warmup.accepted { return; }
     }
     if warmup.requested { return; }
@@ -739,7 +798,7 @@ fn validate_recording_battle(
     commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
         let result = event.image.clone().try_into_dynamic()
             .map_err(|e| format!("decode battle recording warmup: {e}"))
-            .and_then(|image| battle_arena_coverage(&image.to_rgb8()));
+            .and_then(|image| recording_battle_gpu_coverage(&image.to_rgb8(), kettlurk_mirror));
         *completion.lock().unwrap() = Some(result);
     });
     warmup.requested = true;
@@ -1033,11 +1092,17 @@ fn capture(
         }
     }
     if capture.recording_target_only {
-        if settings.enabled && frame.active && !battle_frame.active
+        // The explicit mirror fixture must time out even if the entire
+        // modeled battle view disappears before admission. Once admitted,
+        // normal recording and strict every-frame review own the clip.
+        if capture.recording_kettlurk_mirror {
+            validate_recording_battle(&mut capture, &battle_status, &battle_frame, settings.enabled,
+                primary_window.single().ok(), &mut commands, &mut exit);
+        } else if settings.enabled && frame.active && !battle_frame.active
             && walk.as_ref().is_none_or(|walk| !walk.started()) {
             validate_recording_world(&mut capture, &status, primary_window.single().ok(), &mut commands, &mut exit);
         } else if battle_frame.active && settings.enabled {
-            validate_recording_battle(&mut capture, &battle_status, &battle_frame,
+            validate_recording_battle(&mut capture, &battle_status, &battle_frame, settings.enabled,
                 primary_window.single().ok(), &mut commands, &mut exit);
         }
         return;
@@ -1539,6 +1604,43 @@ mod image_target_tests {
     }
 
     #[test]
+    fn recording_kettlurk_mirror_requires_both_real_body_regions_and_consecutive_arena_reads() {
+        use image::{Rgb, RgbImage};
+        let mut im = RgbImage::from_pixel(1024, 576, Rgb([101, 129, 144]));
+        // Real terrain-like coverage; deliberately NO blue body coverage.
+        for y in 173..403 {
+            for x in 256..768 {
+                let c = if (x/8+y/8)%2==0 { [67,75,70] } else { [135,130,112] };
+                im.put_pixel(x, y, Rgb(c));
+            }
+        }
+        assert!(recording_battle_gpu_coverage(&im, false).is_ok(),
+            "ordinary arena recording is unchanged");
+        assert!(recording_battle_gpu_coverage(&im, true).is_err(),
+            "complete terrain/shadows without either body is not readiness");
+        let blue = Rgb([25, 86, 135]);
+        for y in 267..345 { for x in 335..490 { im.put_pixel(x, y, blue); }}
+        assert!(recording_battle_gpu_coverage(&im, true).is_err(), "one body is insufficient");
+        for y in 250..320 { for x in 540..700 { im.put_pixel(x, y, blue); }}
+        let valid = recording_battle_gpu_coverage(&im, true).expect("both bodies and arena");
+        assert!(kettlurk_mirror_body_coverage(&RgbImage::new(1025, 576)).is_err());
+        let mut warmup = RecordingWorldWarmup::default();
+        warmup.observe_readback_for(Ok(valid), "mirror");
+        warmup.observe_readback_for(Ok(valid), "mirror");
+        assert!(!warmup.accepted);
+        // A disappeared body or stale target resets the consecutive count.
+        warmup.observe_readback_for(Err("body disappeared".into()), "mirror");
+        let stale = warmup.completion.clone();
+        warmup.invalidate();
+        *stale.lock().unwrap() = Some(Ok(valid));
+        assert!(warmup.completion.lock().unwrap().is_none());
+        for _ in 0..2 { warmup.observe_readback_for(Ok(valid), "mirror"); }
+        assert!(!warmup.accepted);
+        warmup.observe_readback_for(Ok(valid), "mirror");
+        assert!(warmup.accepted);
+    }
+
+    #[test]
     fn recording_world_coverage_rejects_actor_only_frames_but_accepts_terrain() {
         let mut im = image::RgbImage::from_pixel(960,864,image::Rgb([4,17,35]));
         for y in 400..510 { for x in 463..503 { im.put_pixel(x,y,image::Rgb([235,170,105])); } }
@@ -1790,6 +1892,7 @@ mod image_target_tests {
                 recording_target_only: false,
             recording_world_warmup: None,
             recording_battle_warmup: None,
+            recording_kettlurk_mirror: false,
                 preserve_alpha: false,
                 image_target: None,
                 image_size: UVec2::ZERO,

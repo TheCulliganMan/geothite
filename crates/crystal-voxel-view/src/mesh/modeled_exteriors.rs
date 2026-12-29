@@ -60,6 +60,8 @@ pub(super) mod park_gate;
 pub(super) mod park_hoop_fence;
 #[path = "structure_extensions.rs"]
 mod structure_extensions;
+#[path = "route19_rails.rs"]
+mod route19_rails;
 #[path = "winter_tree_ground.rs"]
 mod winter_tree_ground;
 use crate::exterior_models::{Kind, model, variant_model};
@@ -2296,6 +2298,9 @@ pub(super) fn append_props_with_frame(
         if !clear(claimed, g, p.rect) {
             continue;
         }
+        let native_route19 = (p.kind == Kind::TimberFence)
+            .then(|| frame.and_then(|f| route19_rails::site(f,cells,g,p.rect)))
+            .flatten();
         let palette = if p.kind == Kind::TimberFence {
             images.and_then(|images| {
                 fence_palette(
@@ -2316,6 +2321,7 @@ pub(super) fn append_props_with_frame(
         if matches!(p.kind, Kind::TimberFence | Kind::RouteSign)
             && images.is_some()
             && palette.is_none()
+            && native_route19.is_none()
         {
             continue; // Keep source drawing when live color coverage is unavailable.
         }
@@ -2339,6 +2345,12 @@ pub(super) fn append_props_with_frame(
             let center = (b[0] + b[1]) * 0.5;
             b[0] = center - g.tile_width * 0.825;
             b[1] = center + g.tile_width * 0.825;
+        }
+        if let (Some(at), Some(frame)) = (native_route19, frame) {
+            let snow = crate::minnesota::frame_snow_cover(frame,"MnR19C00R00",at.map(|v|v as f32)) >= 0.5;
+            route19_rails::draw(&mut mesh.solid,b,g.tile_height,snow);
+            mark_authored_rect(mesh,g,p.rect,p.kind.label());
+            continue;
         }
         let m = variant_model(
             p.kind,

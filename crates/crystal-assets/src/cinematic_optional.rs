@@ -1007,6 +1007,47 @@ mod tests {
     }
 
     #[test]
+    fn optional_scene_catalog_covers_every_expanded_native_body() -> Result<()> {
+        // Actual fresh authoring calls terminal/offer_at with script IDs and
+        // appends Text, whereas the weather offer has a literal body name.
+        // Check all concrete labels, including dynamic Stillroot observations
+        // and the existing night-prize and Detroit dialogue refreshed at boot.
+        let direct = [
+            "MnN2OptionalFairOfferText", "MnN2OptionalFairRunText",
+            "MnN2OptionalFairReturnText", "MnN2OptionalMilleMeetText",
+            "MnLakeNightText", "MnN2OptionalDetroitText", "MnN2OptionalMoorText",
+            "MnN2OptionalFallsText", "MnN2OptionalWeatherOffer",
+            "MnN2OptionalStillrootWardenText", "MnN2OptionalStillText",
+            "MnN2OptionalKettleText", "MnN2KettleRangerReturnText",
+            "MnN2OptionalKettleWakeText",
+        ];
+        let generated = [
+            "MnN2OptionalFairDecline", "MnN2OptionalFairAfter",
+            "MnN2OptionalMilleKid", "MnN2OptionalMillePier",
+            "MnN2OptionalDetroitRanger", "MnN2OptionalDetroitPatrol",
+            "MnN2OptionalDetroitDock", "MnN2OptionalMoorWorker",
+            "MnN2OptionalMoorPress", "MnN2OptionalFallsRanger",
+            "MnN2OptionalFallsWeather", "MnN2OptionalWeatherRegistered",
+            "MnN2OptionalWeatherBadge", "MnN2OptionalStillClue0",
+            "MnN2OptionalStillClue1", "MnN2OptionalStillClue2",
+            "MnN2KettleRangerWaiting", "MnN2KettleRangerQuiet",
+        ].map(|label| format!("{label}Text"));
+        let mut labels = direct.iter().copied()
+            .chain(generated.iter().map(String::as_str))
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(labels.len(), 32);
+        labels.extend(DETROIT_OBSERVATION_CUES.iter().copied());
+        for label in labels {
+            assert!(!scene_words(label)?.is_empty(), "{label}");
+        }
+        assert!(scene_words("MnN2OptionalWeatherRegisteredText")?.contains("eight badges"));
+        assert!(scene_words("MnN2OptionalWeatherBadgeText")?.contains("Seven badges"));
+        assert!(!scene_dialogue().contains_key("MnN2OptionalWeatherRegistered"));
+        assert!(!scene_dialogue().contains_key("MnN2OptionalWeatherBadge"));
+        Ok(())
+    }
+
+    #[test]
     fn falls_optional_circuit_dialogue_has_distinct_registration_and_crossing_requirements() -> Result<()> {
         for label in [
             "MnN2OptionalFallsRangerText",

@@ -1627,8 +1627,11 @@ fn boundary_crossing_mandatory_cue_names_west_reeds_before_east_lake() -> Result
     assert!(after.contains("REEDS gate on the west bank first") && after.contains("east walkway to LAKE"));
     let mut c = checkpoint(&root, &r, LANDING, (43,4), &flags)?;
     travel(&mut c, Up, CROSSING, (49,76));
+    // Only the two floats may be operated in either order. VALE requires
+    // both floats; the west reeds raise the east path BEFORE the lake gate.
     super::winona::cinematic_read(&mut c,"MnN2LateCrossingText",&[
-        "VALE", "middle bridge", "west REED BED first", "reeds catch the mud", "lift the east walkway", "LAKE gate on the east bank", "Send clear water home"]);
+        "Both have to rise. WEST brass wheel. EAST fish ladder. Either one first.",
+        "Beat VALE on the middle bridge. Then clear the west REED BED. The reeds catch the mud and lift the east walkway. Open the LAKE gate on that side. Let's send clean water home."]);
     assert!(event(&c,"EVENT_MN_N2_CROSSING_SEEN"));
     for flag in [WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, RESTORED] { assert!(!event(&c,flag)); }
     assert!(path(&mut c,&r,(49,41)).is_none());
@@ -1691,9 +1694,20 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
     page(&mut c, "MnBasinLakeDoneText");
     let objective = r.data().maps[CROSSING].script_text_bodies["MnBasinLakeDoneText"]
         .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
-    for phrase in ["lake from both creeks", "main intake below is still drawing water", "service lift",
-        "LAKE panel again", "east motor hall", "INTAKE stairs north of the motor", "lead down to REED"] {
-        assert!(objective.contains(phrase), "actual post-LAKE next rescue objective: {objective}");
+    let ordered = [
+        "Both creeks rush into the lake!",
+        "But the main INTAKE below is still drawing water.",
+        "The service lift hums again.",
+        "Read the LAKE panel to ride back up to B1.",
+        "Beat RUSK at the east motor hall.",
+        "North of the motor the INTAKE stairs lead down to REED.",
+    ];
+    let mut remainder = objective.as_str();
+    for instruction in ordered {
+        remainder = remainder
+            .split_once(instruction)
+            .unwrap_or_else(|| panic!("missing or out-of-order post-LAKE instruction {instruction}: {objective}"))
+            .1;
     }
     finish(&mut c);
     assert!(event(&c, LAKE) && !event(&c, FOREMAN));

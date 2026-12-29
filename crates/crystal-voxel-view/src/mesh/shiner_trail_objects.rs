@@ -187,38 +187,46 @@ fn basket(m: &mut Model<'_>, snow: bool) {
             );
         }
     }
-    // Fine woven lid, radial texture within the round rim, not a flat sprite.
-    for i in 0..24 {
-        let top = if snow && i % 4 == 0 {
-            FROST
-        } else if i % 2 == 0 {
-            GOLD
-        } else {
-            WICKER
-        };
-        m.face(
-            [
-                Vec3::new(8., 4.38, 8.),
-                ring(i + 1, 4.26, 4.27),
-                ring(i, 4.26, 4.27),
-                Vec3::new(8., 4.38, 8.),
-            ],
-            top,
-        );
+    // Concentric woven courses, not alternating radial spokes: the
+    // native lid is a quiet oval under a separate upright carry handle.
+    let radii = [0., 1.20, 2.38, 3.45, 4.27];
+    let lid_y = |r: f32| 4.38 - r * 0.12 / 4.27;
+    for course in 0..4 {
+        let a = radii[course];
+        let b = radii[course + 1];
+        for i in 0..24 {
+            let top = if snow && course == 3 && (i >= 20 || i <= 3) {
+                FROST
+            } else if (i + course * 2) % 5 == 0 {
+                [0.55, 0.31, 0.105, 1.]
+            } else if (i + course) % 4 == 0 {
+                [0.43, 0.23, 0.078, 1.]
+            } else {
+                WICKER
+            };
+            let inner = ring(i, lid_y(a), a);
+            let outer = ring(i, lid_y(b), b);
+            let next = ring(i + 1, lid_y(b), b);
+            if course == 0 {
+                m.face([inner, next, outer, inner], top);
+            } else {
+                m.face([inner, ring(i + 1, lid_y(a), a), next, outer], top);
+            }
+        }
     }
     let handle = |i: usize| {
         let t = i as f32 * std::f32::consts::PI / 12.;
-        Vec3::new(8. + 3.35 * t.cos(), 4.18 + 3.10 * t.sin(), 8.)
+        Vec3::new(8. + 3.35 * t.cos(), 4.18 + 3.35 * t.sin(), 8.)
     };
     for i in 0..12 {
         let c = if snow && matches!(i, 5 | 6) {
-            FROST
-        } else if i % 2 == 0 {
-            GOLD
+            [0.62, 0.65, 0.62, 1.]
+        } else if i % 3 == 0 {
+            [0.39, 0.19, 0.065, 1.]
         } else {
-            WICKER
+            [0.27, 0.13, 0.045, 1.]
         };
-        m.branch(handle(i), handle(i + 1), 0.30, 0.30, c);
+        m.branch(handle(i), handle(i + 1), 0.42, 0.42, c);
     }
 }
 pub(super) fn append(
@@ -357,6 +365,18 @@ mod tests {
                 && p[1] <= 10.));
             assert!(a.positions.iter().any(|p| p[1] > 7.));
             if kind == Object::Basket {
+                assert!(
+                    a.positions
+                        .iter()
+                        .zip(&a.colors)
+                        .any(|(p, c)| p[1] > 9.3 && c[0] < 0.4)
+                );
+                assert!(
+                    b.positions
+                        .iter()
+                        .zip(&b.colors)
+                        .any(|(p, c)| p[1] > 9.3 && c[0] > 0.6)
+                );
                 for (p, n) in a.positions[..24 * 7 * 4].iter().zip(&a.normals) {
                     assert!((p[0] - 8.) * n[0] + (p[2] - 8.) * n[2] > 0.);
                 }

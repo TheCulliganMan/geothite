@@ -170,10 +170,18 @@ mod tests {
             let mut facade = SurfaceMeshData::default();
             housewares::place(&mut facade, base, Vec3::ZERO, Vec3::ONE, Quat::IDENTITY, false);
             assert!(!facade.positions.is_empty());
+            let mut cap = SurfaceMeshData::default();
+            housewares::place(&mut cap, &main["ClinicSnow"], Vec3::ZERO, Vec3::ONE, Quat::IDENTITY, false);
+            assert!(!cap.positions.is_empty(), "{} missing authored seasonal snow layer", site.town);
             for snow in [false, true] {
                 let mut mesh = SurfaceMeshData::default();
                 assert!(install(&mut mesh, main, Vec3::ZERO, Vec3::ONE, snow));
                 assert!(mesh.positions.starts_with(&facade.positions));
+                // The previous per-clinic shell checked snow iff requested.
+                // The new actual GLB parts have an independent seasonal mesh:
+                // verify this exact cap, not the occurrence of a white color.
+                assert_eq!(mesh.positions[facade.positions.len()..].starts_with(&cap.positions),
+                    snow, "{} actual snow cap selection", site.town);
                 assert!(mesh.normals.iter().flatten().all(|v| v.is_finite()));
                 if site.town == "MnMankato" {
                     assert!(mesh.positions.iter().all(|p| (0.0..51.2).contains(&p[1])));

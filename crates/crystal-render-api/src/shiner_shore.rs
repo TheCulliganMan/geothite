@@ -2,6 +2,20 @@
 //! authenticates the complete native drawing and all-WATER roles before
 //! emitting this identifier; geometry keeps the old bank datum.
 pub const BANK: &str = "mn_shiner_shore_bank";
+/// The dry Kanto jump-ledge edge on the west side of Shiner. This is not
+/// the adjacent generated WATER rim, and must never freeze or add footing.
+pub const DRY_RIM: &str = "mn_shiner_dry_rim";
+pub const DRY_RECIPE: [u8; 16] = [
+    0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24,
+];
+pub fn dry_rim_phase(block: u16, col: u8, row: u8, glyph: u16) -> bool {
+    block == 0x47 && col == 3 && row < 4 && glyph == 0x24
+}
+/// Exactly four original ledge plots, with a distinct WATER block to their east.
+pub fn dry_rim_site(x: i32, y: i32) -> bool {
+    x == 51 && (20..36).contains(&y)
+}
+
 // Mask per genuine $33 and $54 rock glyph; no 90..9f ripple, decorative
 // animal, timber or bridge course is part of this rim.
 const ROCK: &[(u16, u16, u16)] = &[
@@ -16,6 +30,15 @@ const ROCK: &[(u16, u16, u16)] = &[
     (0x9c, 0x0001, 0),
     (0x9e, 0x0008, 0),
     (0xa0, 0, 0x8888),
+    // Complete original Shiner WATER draw recipes A2/A3/A5–A8 added
+    // by the incoming foliage/art wave. Exact Kanto rock bytes/palette
+    // and all four WATER roles are checked by the presentation host.
+    (0xa2, 0, 0x8888),
+    (0xa3, 0x0008, 0),
+    (0xa5, 0, 0x8888),
+    (0xa6, 0x000f, 0),
+    (0xa7, 0x0008, 0),
+    (0xa8, 0x0008, 0),
     (0xa9, 0x1111, 0),
     (0xb2, 0x000f, 0x8880),
     (0xb3, 0x0008, 0),
@@ -142,6 +165,26 @@ mod tests {
     use super::*;
     #[test]
     fn only_original_rock_phases() {
+        assert_eq!(DRY_RECIPE.iter().filter(|&&g| g == 0x24).count(), 4);
+        for y in 0..4 {
+            for x in 0..4 {
+                assert_eq!(
+                    dry_rim_phase(0x47, x, y, DRY_RECIPE[y as usize * 4 + x as usize].into()),
+                    x == 3
+                );
+            }
+        }
+        assert!(!dry_rim_phase(0x46, 3, 0, 0x24));
+        assert!(!dry_rim_phase(0x47, 3, 4, 0x24));
+        assert!(!dry_rim_phase(0x47, 3, 0, 0x33));
+        assert_eq!(
+            (0..72)
+                .flat_map(|y| (0..128).map(move |x| (x, y)))
+                .filter(|&(x, y)| dry_rim_site(x, y))
+                .count(),
+            16
+        );
+
         assert!(bank_phase(0x99, 0, 0, 0x33));
         assert!(bank_phase(0x99, 3, 3, 0x54));
         assert!(!bank_phase(0x99, 3, 0, 0x54));
@@ -152,8 +195,25 @@ mod tests {
             ROCK.iter()
                 .map(|r| r.1.count_ones() + r.2.count_ones())
                 .sum::<u32>(),
-            53
+            68
         );
+        // All six original source recipes newly recognized by the host,
+        // including every unrelated phase rejected in both rock channels.
+        for (id, rock33, rock54) in [
+            (0xa2, 0u16, 0x8888u16),
+            (0xa3, 0x0008, 0),
+            (0xa5, 0, 0x8888),
+            (0xa6, 0x000f, 0),
+            (0xa7, 0x0008, 0),
+            (0xa8, 0x0008, 0),
+        ] {
+            for i in 0..16 {
+                let (x, y) = ((i % 4) as u8, (i / 4) as u8);
+                assert_eq!(bank_phase(id, x, y, 0x33), rock33 & (1 << i) != 0);
+                assert_eq!(bank_phase(id, x, y, 0x54), rock54 & (1 << i) != 0);
+                assert!(!bank_phase(id, x, y, 0x90));
+            }
+        }
         let mut total = 0;
         for &(id, _, sites) in GENERATED {
             let art = generated_recipe(id).unwrap();

@@ -24,6 +24,10 @@ pub(crate) use motion::{look_into_turn, swim, travel, turn_head};
 #[path = "regional_species_tests.rs"]
 pub(crate) mod tests;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "regional_runtime_selection_tests.rs"]
+mod runtime_selection_tests;
+
 include!(concat!(env!("OUT_DIR"), "/regional_species.rs"));
 
 struct CachedSkin {
@@ -129,12 +133,17 @@ pub fn prepare_regional_species(species: &str, read: impl FnMut(&str) -> Option<
 
 fn prepare_skin(index: usize, name: &'static str, art: &RegionalSpeciesArt) -> Option<CachedSkin> {
     #[cfg(not(target_arch = "wasm32"))]
-    match species_rig::studio::figure(name, FIGURES[index]) {
-        Ok(rig) => return Some(CachedSkin { rig, paint: Paint::Studio(art.palette) }),
-        Err(error) => bevy::log::warn!("Could not open {name} studio figure: {error}"),
+    if name != "kettlurk" {
+        match species_rig::studio::figure(name, FIGURES[index]) {
+            Ok(rig) => return Some(CachedSkin { rig, paint: Paint::Studio(art.palette) }),
+            Err(error) => bevy::log::warn!("Could not open {name} studio figure: {error}"),
+        }
     }
-    // Portable builds use the compact sculpt. It also keeps an actor visible
-    // if the embedded studio asset cannot be decoded on a native client.
+    // Kettlurk's independently authored flowing breaker has the verified
+    // native water-loft UVs, crest and weighted spray roots. Keep that live
+    // model, not the studio's earlier muscular closed-ring interpretation.
+    // The editable studio asset remains included; other species still take
+    // the studio path. Portable builds and decode failures use compact art.
     #[cfg(target_arch = "wasm32")]
     let _ = index;
     let mut model = regional_mesh::build(name, art)?;
@@ -384,6 +393,23 @@ fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
     lo + (hi - lo) * crate::kettlurk_flow::loft_ring_t(vertex, n, sides)
 }
 
+// Pitchwick and Pyropine have short branching living roots. Both the main
+// root and its external secondary toe share this spatial deformation field;
+// the buried cap sees the precise low heartwood support, the tips keep the
+// original swinging-foot field. Use the measured finished root cap height
+// rather than a generic tall-leg hip (which is above their entire root).
+fn pine_root_bearing(foot: usize, y: f32, root_y: f32) -> ([usize;4],[f32;4]) {
+    let attached = smooth((y / root_y - 0.28) / 0.57);
+    let free = smooth(y / 0.22);
+    let hip = smooth((y - 0.12) / 0.32);
+    ([foot, BODY, 0, 0], [
+        (1. - attached) * (1. - hip),
+        (1. - attached) * hip + attached * free,
+        attached * (1. - free),
+        0.,
+    ])
+}
+
 // The real bat shoulder begins at the thorax and the long raised ridge
 // terminates at the thumb. A common span field keeps the thin membrane,
 // bony leading arm, and wrist thumb together through the native wingbeat.
@@ -549,6 +575,11 @@ fn skin(name: &'static str, mut model: regional_mesh::Model) -> SpeciesRig {
         model.parts.iter().filter(|p| p.name.contains("/attached tail feather streamer-"))
             .map(|p| p.vertices.clone()).collect::<Vec<_>>()
     } else { Vec::new() };
+    let pine_root_y = if matches!(name, "pitchwick" | "pyropine") {
+        let root = model.parts.iter().find(|p| p.name.contains("/grounded living root-") &&
+            p.name.starts_with(&format!("{LEFT_FOOT}/"))).expect("authored living root cap");
+        Some(neutral.positions[root.vertices.start][1])
+    } else { None };
     // Whitetail sculpt separates throat/scruff from the torso for native
     // pigment authoring. Blend its actual longitudinal loft into the head,
     // rather than rotating a rigid head over a frozen cylindrical neck.
@@ -562,6 +593,9 @@ fn skin(name: &'static str, mut model: regional_mesh::Model) -> SpeciesRig {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
         } else if rolling_crest_parts.iter().any(|r|r.contains(&vertex)) {
             kettlurk_crest_bearing(p.y)
+        } else if let Some(root_y) = pine_root_y
+            && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
+            pine_root_bearing(owner, p.y, root_y)
         } else if deer_neck.as_ref().is_some_and(|r|r.contains(&vertex)) {
             let head=smooth((p.y-0.48)/0.23);
             ([BODY,HEAD,0,0],[1.-head,head,0.,0.])
@@ -579,6 +613,22 @@ fn skin(name: &'static str, mut model: regional_mesh::Model) -> SpeciesRig {
             && range.contains(&vertex) {
             let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
             ([LEFT,RIGHT,0,0],[1.-right,right,0.,0.])
+        } else if matches!(name, "pasquib" | "thawbonnet") && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
+            // Both authored stages have identical short curled stem feet, with their
+            // inner caps buried at y=22 in a 109-unit stem/crown model.
+            // The generic long-leg hip blend leaves those caps mostly on
+            // the swinging foot, even though they are inside the living
+            // stem. Use the exact stem's ground/body field at the root,
+            // smoothly joining the original walking-foot field below it.
+            let attached = smooth((p.y - 0.06) / 0.10);
+            let free = smooth(p.y / 0.22);
+            let hip = smooth((p.y - 0.12) / 0.32);
+            ([owner, BODY, 0, 0], [
+                (1. - attached) * (1. - hip),
+                (1. - attached) * hip + attached * free,
+                attached * (1. - free),
+                0.,
+            ])
         } else if owner >= JOINTS {
             ([owner, 0, 0, 0], [1., 0., 0., 0.])
         } else {

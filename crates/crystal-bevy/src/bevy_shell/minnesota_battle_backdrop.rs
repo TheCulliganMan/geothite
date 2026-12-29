@@ -233,7 +233,7 @@ fn rainy_river_actual_clock_battle_ground_matches_thaw_and_winter() {
 /// Respect the retained, collision-authoritative basin phase, including a
 /// locked lake. A rod cast in an adjacent flowing channel is not ice fishing
 /// just because the same map also contains one frozen pond.
-fn outdoor_water_scene(
+pub(super) fn outdoor_water_scene(
     name: &str,
     phase: Phase,
     snowy: bool,

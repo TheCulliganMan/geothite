@@ -53,11 +53,8 @@ fn capture_presented_battle(
     // Trainer portraits remain controller-timed overlays over the retained
     // encounter, including result narration. Ending the Pokémon's turn does
     // not authorize a switch of the entire scene to the classic LCD.
-    let environment = snapshot
-        .maps
-        .iter()
-        .find(|map| map.map_name == snapshot.overworld.map_name)
-        .and_then(|map| {
+    let map = snapshot.maps.iter().find(|map| map.map_name == snapshot.overworld.map_name);
+    let environment = map.and_then(|map| {
             map.attributes.environment.as_deref().or_else(|| {
                 map.metadata
                     .as_ref()
@@ -75,6 +72,8 @@ fn capture_presented_battle(
             &snapshot.progression.time,
             matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika),
             battle.battle_type == "BATTLETYPE_FISH",
+            map.map(|m| ((m.attributes.width * 2, m.attributes.height * 2),
+                snapshot.overworld.tile, snapshot.overworld.facing)),
         ),
         ..Default::default()
     };
@@ -850,17 +849,31 @@ fn immersive_battle_environment_at(
     phase: crystal_core::northstar::winter_water::Phase,
     time: &crystal_core::systems::time::TimeState,
     surfing: bool, fishing: bool,
+    cast_site: Option<((u16, u16), crystal_core::world::map::TilePosition, crystal_core::world::map::Direction)>,
 ) -> VisualBattleEnvironment {
     use crystal_core::northstar::winter_water::Phase;
     if map.starts_with("Mn") && surfing {
         return VisualBattleEnvironment::Water;
+    }
+    // The classic scene already distinguishes an authenticated fishing hole
+    // from a flowing channel on the same mixed watershed. Consume exactly
+    // that predicate at this presentation boundary, using the actual legal
+    // fishing battle, local tile, facing, original map bounds and retained
+    // water phase. A snowy map alone does not authorize an ice arena.
+    if fishing && cast_site.is_some_and(|(bounds, tile, facing)| {
+        minnesota_battle_backdrop::outdoor_water_scene(
+            map, phase, outdoor_weather_policy::snow_cover(time),
+            environment.eq_ignore_ascii_case("WATER"), true, Some(bounds), tile, facing,
+        ).1
+    }) {
+        return VisualBattleEnvironment::Ice;
     }
     if map == "MnRainyRiverIcefields" {
         let frozen = match phase {
             Phase::Native => outdoor_weather_policy::snow_cover(time),
             phase => phase.frozen(),
         };
-        return if frozen {
+        return if frozen && !fishing {
             VisualBattleEnvironment::Ice
         } else if fishing || environment.eq_ignore_ascii_case("WATER") {
             VisualBattleEnvironment::Water
@@ -1215,20 +1228,93 @@ mod immersive_battle_bridge_tests {
                 for badge in [false,true] {
                     let phase=winter_water::phase_for(map,snow,badge,false,PlayerTraversalState::Walk,Phase::Native);
                     for phase in [phase,Phase::Native] {
-                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,false),if snow {Ice}else{Meadow});
-                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,true),if snow {Ice}else{Water});
-                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,true,false),Water);
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,false,None),if snow {Ice}else{Meadow});
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,true,Some(((64,48),crystal_core::world::map::TilePosition::new(13,8),crystal_core::world::map::Direction::Right))),if snow {Ice}else{Water});
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,true,false,None),Water);
                     }
                 }
                 // The two authoritative exceptions retain their own frost.
                 for (map,env) in [("MnStillrootGrove","FOREST"),("MnVoyageursIceB1F","CAVE")] {
-                    assert_eq!(immersive_battle_environment_at(map,env,Phase::Native,&time,false,false),Ice);
+                    assert_eq!(immersive_battle_environment_at(map,env,Phase::Native,&time,false,false,None),Ice);
                 }
                 // A deferred live phase beats a conflicting clock sample.
                 let deferred=if snow {Phase::Open}else{Phase::Frozen};
-                assert_eq!(immersive_battle_environment_at(map,"ROUTE",deferred,&time,false,false),if snow {Meadow}else{Ice});
+                assert_eq!(immersive_battle_environment_at(map,"ROUTE",deferred,&time,false,false,None),if snow {Meadow}else{Ice});
             }
         }
+    }
+
+    #[test]
+    fn exact_fishing_holes_choose_ice_without_freezing_dry_or_superior_battles() {
+        use crystal_core::northstar::winter_water::{self, Phase};
+        use crystal_core::systems::time::{GameDate, TimeState};
+        use crystal_core::world::map::{Direction, TilePosition};
+        use VisualBattleEnvironment::{Ice, Water};
+        let mut time = TimeState::default();
+        // Authenticated installed pack bank/tile receipt: Leech (31,22 FLOOR)->(32,22 WATER);
+        // the Grand Rapids mill (19,35 FLOOR)->(19,36 WATER). Both targets
+        // are authentic hole masks, not a name- or weather-based guess.
+        time.update_server_datetime(GameDate::new(2026,7,1),12,0,0);
+        assert!(!winter_water::snow_cover(&time));
+        for (map, bounds, bank, hole, facing, wrong) in [
+            ("MnLeechLake", (64,48), (31,22), (32,22), Direction::Right, Direction::Left),
+            ("MnGrandRapids", (48,48), (19,35), (19,36), Direction::Down, Direction::Up),
+        ] {
+            let (w,h)=bounds;
+            let bank=TilePosition::new(bank.0,bank.1);
+            let hole=TilePosition::new(hole.0,hole.1);
+            assert!(winter_water::ice_hole(map,hole,w,h));
+            assert!(winter_water::standing_basin(map,hole));
+            let site=Some((bounds,bank,facing));
+            let wrong_site=Some((bounds,bank,wrong));
+            let ordinary=immersive_battle_environment(map,"TOWN");
+            assert_ne!(ordinary,Ice);
+            for phase in [Phase::Frozen,Phase::FrozenLocked] {
+                assert_eq!(immersive_battle_environment_at(map,"TOWN",phase,&time,false,true,site),Ice,
+                    "retained frozen phase overrides a newer thawing clock");
+                assert_eq!(immersive_battle_environment_at(map,"TOWN",phase,&time,false,false,site),ordinary);
+                assert_eq!(immersive_battle_environment_at(map,"TOWN",phase,&time,false,true,wrong_site),ordinary);
+                assert_eq!(immersive_battle_environment_at(map,"TOWN",phase,&time,false,true,None),ordinary);
+                assert_eq!(immersive_battle_environment_at(map,"TOWN",phase,&time,true,true,site),Water);
+            }
+            assert_eq!(immersive_battle_environment_at(map,"TOWN",Phase::Open,&time,false,true,site),ordinary);
+            assert_eq!(immersive_battle_environment_at(map,"TOWN",Phase::Native,&time,false,true,site),ordinary);
+        }
+        let cold=(1..=28).find_map(|d| {
+            let date=GameDate::new(2026,1,d);
+            time.update_server_datetime(date,12,0,0);
+            winter_water::snow_cover(&time).then_some(date)
+        }).expect("actual winter day");
+        time.update_server_datetime(cold,12,0,0);
+        // Source-proved Superior south shore: (43,32 FLOOR)->(44,32 WATER).
+        // A snowy clock, actual fishing direction, and even an erroneous
+        // frozen phase cannot create an inland ice hole on Superior.
+        let coast="MnR10C00R00";
+        assert!(winter_water::superior_descent(coast));
+        assert!(!winter_water::ice_hole(coast,TilePosition::new(44,32),64,40));
+        let site=Some(((64,40),TilePosition::new(43,32),Direction::Right));
+        for phase in [Phase::Native,Phase::Frozen,Phase::Open] {
+            assert_eq!(immersive_battle_environment_at(coast,"ROUTE",phase,&time,false,true,site),
+                immersive_battle_environment(coast,"ROUTE"));
+        }
+        // Same map as seasonally frozen inland kettle ponds, but this
+        // native shore (51,4 FLOOR)->(52,4 WATER) is outside those ponds.
+        // A successful coastal cast still selects the ordinary scene.
+        let mixed="MnR11C00R01";
+        let open_water=TilePosition::new(52,4);
+        assert!(winter_water::seasonal_water_map(mixed));
+        assert!(!winter_water::seasonal_basin(mixed,open_water));
+        assert!(!winter_water::ice_hole(mixed,open_water,64,48));
+        let open_site=Some(((64,48),TilePosition::new(51,4),Direction::Right));
+        assert_eq!(immersive_battle_environment_at(mixed,"ROUTE",Phase::Frozen,&time,false,true,open_site),
+            immersive_battle_environment(mixed,"ROUTE"));
+        let lake="MnLeechLake";
+        let site=Some(((64,48),TilePosition::new(31,22),Direction::Right));
+        assert_eq!(immersive_battle_environment_at(lake,"TOWN",Phase::Native,&time,false,true,site),Ice);
+        assert_ne!(immersive_battle_environment_at(lake,"TOWN",Phase::Open,&time,false,true,site),Ice);
+        // Rainy's old frozen-by-map fishing branch must no longer produce
+        // ice without an exact native cast; retain ordinary open water.
+        assert_eq!(immersive_battle_environment_at("MnRainyRiverIcefields","ROUTE",Phase::Frozen,&time,false,true,None),Water);
     }
 
     #[test]
@@ -1826,6 +1912,48 @@ fn prepare_route36_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     Ok(shell)
 }
 
+// Diagnostic fixture only: never broaden ordinary gameplay fishing rules.
+#[cfg(feature = "location-tester")]
+fn native_regional_fishing_preview_target(
+    map: &str,
+    phase: crystal_core::northstar::winter_water::Phase,
+    bounds: (u16, u16),
+    water: TilePosition,
+    original_water: bool,
+) -> bool {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    winter_water::seasonal_water_map(map)
+        && (phase == Phase::Open
+            || (phase.frozen() && original_water
+                && winter_water::seasonal_basin(map, water)
+                && winter_water::ice_hole(map, water, bounds.0, bounds.1)))
+}
+
+#[cfg(all(test, feature = "location-tester"))]
+#[test]
+fn native_regional_fishing_preview_accepts_only_actual_frozen_holes() {
+    use crystal_core::northstar::winter_water::Phase;
+    let lake = "MnLeechLake";
+    let bounds = (64, 48);
+    let hole = TilePosition::new(32, 22);
+    let ordinary = TilePosition::new(35, 24);
+    for phase in [Phase::Frozen, Phase::FrozenLocked] {
+        assert!(native_regional_fishing_preview_target(lake, phase, bounds, hole, true));
+        assert!(!native_regional_fishing_preview_target(lake, phase, bounds, ordinary, true));
+        assert!(!native_regional_fishing_preview_target(lake, phase, bounds, hole, false));
+        assert!(!native_regional_fishing_preview_target(lake, phase, (33, 24), hole, true));
+        assert!(native_regional_fishing_preview_target("MnGrandRapids", phase,
+            (48, 48), TilePosition::new(19,36), true));
+        assert!(!native_regional_fishing_preview_target("MnR11C00R01", phase,
+            (64, 48), TilePosition::new(52,4), true));
+        assert!(!native_regional_fishing_preview_target("MnR10C00R00", phase,
+            (64, 40), TilePosition::new(44,32), true));
+    }
+    assert!(native_regional_fishing_preview_target(lake, Phase::Open, bounds, hole, true));
+    assert!(native_regional_fishing_preview_target(lake, Phase::Open, bounds, ordinary, true));
+    assert!(!native_regional_fishing_preview_target(lake, Phase::Native, bounds, hole, true));
+}
+
 /// Disposable shoreline setup using the compiled map's actual collision. The
 /// player casts with ordinary inputs; bite, species and combat remain untouched.
 #[cfg(feature = "location-tester")]
@@ -1848,8 +1976,9 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     use crystal_core::northstar::winter_water::{self,Phase};
     if regional {
         anyhow::ensure!(review_map.as_deref().is_none_or(|m| m == map_name)
-            && winter_water::seasonal_water_map(map_name) && initial.seasonal_water == Phase::Open,
-            "native regional fishing requires the actual selected thawed lake and fixed clock");
+            && winter_water::seasonal_water_map(map_name)
+            && (initial.seasonal_water == Phase::Open || initial.seasonal_water.frozen()),
+            "native regional fishing requires a selected seasonal lake phase and fixed clock");
         anyhow::ensure!(data.map_fishing_group(map_name)?.is_some(),"native lake has no authored rod encounter group");
     }
     let map = data.overworld_map(map_name).context("compiled fishing map")?;
@@ -1882,6 +2011,26 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
                     shore, facing, crate::core::world::movement::StepOptions::default().stride_tiles,
                 ) else { continue; };
                 if effective_permission(water).is_some_and(|permission| describe_collision(permission).terrain == Terrain::Water) {
+                    if regional {
+                        let original_water = sample_raw_collision(&map, &tileset, water)
+                            .is_some_and(|sample| describe_collision(sample.permission).terrain == Terrain::Water);
+                        if !native_regional_fishing_preview_target(map_name, initial.seasonal_water,
+                            (width, height), water, original_water) {
+                            continue;
+                        }
+                        // A frozen diagnostic must use the exact clear authored
+                        // hole target, not another water edge or an occupied event.
+                        if initial.seasonal_water.frozen() {
+                            let target = (water.x, water.y);
+                            let module = &data.maps[map_name];
+                            if module.objects.iter().any(|o| object_tile_position_checked(o) == Some(water))
+                                || module.events.warps.iter().any(|w| (w.x as i16,w.y as i16) == target)
+                                || module.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16) == target)
+                                || module.events.bg_events.iter().any(|e| (e.x as i16,e.y as i16) == target) {
+                                continue;
+                            }
+                        }
+                    }
                     shoreline = Some((shore, facing, water));
                     break 'tiles;
                 }
@@ -1915,9 +2064,13 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
         // Check the actual runtime fishing command's own target resolver,
         // not merely the map's raw terrain. The controller will cast there.
         let session = shell.shell.session();
+        anyhow::ensure!(ready.seasonal_water == initial.seasonal_water,
+            "native regional diagnostic water phase changed before actual rod input");
         anyhow::ensure!(data.checked_fishing_water_target(session.state(), session.overworld())? == water,
             "native regional shoreline does not match the actual fishing command target");
         println!("native regional rod contact: {map_name} ({},{}) facing {facing:?} -> ({},{})",shore.x,shore.y,water.x,water.y);
+        println!("native regional rod phase: {:?}; frozen-hole={}", ready.seasonal_water,
+            ready.seasonal_water.frozen());
     }
     mark_runtime_snapshot_dirty(&mut shell);
     Ok(shell)

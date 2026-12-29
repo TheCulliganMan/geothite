@@ -62,6 +62,11 @@ impl<'a> Drawing<'a> {
             return iron_mine_verge::cell(self.block,&self.glyphs,column,row)
                 .unwrap_or((iron_mine_verge::BANK,self.block,glyph));
         }
+        if self.tileset == crystal_render_api::shiner_shore::DRY_RIM
+            && let Some(cell) = shiner_lake::dry_rim_cell(self.block, &self.glyphs, column, row)
+        {
+            return cell;
+        }
         if self.tileset=="mn_shiner_narrows"
             && let Some(cell)=shiner_lake::cell(self.block,&self.glyphs,column,row){return cell;}
         if self.tileset=="mn_shiner_narrows" && shiner_bridge::drawing(self.block)==Some(self.glyphs)
@@ -815,6 +820,14 @@ pub(super) fn resolve<'a>(
         let donor=Sheet::from_runtime(runtime,"kanto");
         for (i,drawing) in result.iter_mut().enumerate(){
             let Some(art)=source.layout.get(i) else{continue;};
+            if let Some(exact) = donor.as_ref().and_then(|donor| {
+                sheet.collision.get(&format!("{i:02x}")).and_then(|roles| {
+                    shiner_lake::dry_rim(runtime, name, &source, donor, i as u16, art, roles)
+                })
+            }) {
+                *drawing = Some(exact);
+                continue;
+            }
             if sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|
                 (shiner_bridge::drawing(i as u16)==Some(*art) && shiner_bridge::native_roles(i as u16,roles))
                 || (shiner_lake::drawing(i as u16)==Some(*art) && shiner_lake::native_roles(i as u16,roles)

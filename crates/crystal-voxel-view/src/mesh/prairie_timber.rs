@@ -7,10 +7,15 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 /// that spans the source-map seam. Exclude the animated water half.
 fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     let (bx, bz) = (p.x.div_euclid(4), p.y.div_euclid(4));
-    if map == "MnR15C00R00" && bz == 7 && (68..79).contains(&p.x) {
+    if map == "MnR15C00R00" && bz == 7 && (68..82).contains(&p.x) {
+        // The native pier has two repeated middle planking blocks, then
+        // two floor timber columns on the third drawing. Never consume
+        // the original x82 sill or x83 approach. The prior linear block
+        // arithmetic dropped the second $8c and the $8d plank end.
+        let expected = match bx { 17 => 0x8b, 18 | 19 => 0x8c, 20 => 0x8d, _ => return None };
         let board = crystal_core::northstar::shiner::dock(block)?;
         let i = p.y.rem_euclid(4) * 4 + p.x.rem_euclid(4);
-        return (block == 0x8b + (bx - 17) as u16 && glyph == u16::from(board[i as usize]))
+        return (block == expected && glyph == u16::from(board[i as usize]))
             .then_some(p - IVec2::new(68, 28));
     }
     let (first, row, ox, oz, carry) = match map {
@@ -114,6 +119,11 @@ pub(super) fn append(
     }
     let map = frame.scenery_map_at(t.column, t.row);
     let shiner = map == "MnR15C00R00";
+    if shiner && (t.priority || t.animation_frames.is_some()
+        || frame.source_map_at(t.column,t.row)!=map
+        || frame.source_grid_origin_at(t.column,t.row)!=frame.scenery_grid_origin_at(t.column,t.row)) {
+        return false;
+    }
     let bank = if shiner { "mn_shiner_narrows" } else { "mn_prairie_headwaters" };
     if t.source.tileset_id.as_ref() != bank {
         return false;
@@ -147,6 +157,54 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn original_shiner_pier_repeated_middle_and_land_end_exclude_sill_and_approach() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let map = "MnR15C00R00";
+        let g=GridGeometry {width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut totals=[0usize;4];
+        for x in 68..84 { for z in 28..32 {
+            let slot=(x/4-17) as usize;
+            let block=[0x8b,0x8c,0x8c,0x8d][slot];
+            let c=(x%4) as u8; let r=(z%4) as u8;
+            let glyph=u16::from(crystal_core::northstar::shiner::dock(block).unwrap()[usize::from(r)*4+usize::from(c)]);
+            let p=IVec2::new(x,z);
+            let expected=x<82;
+            assert_eq!(deck_position(map,p,block,glyph),expected.then_some(p-IVec2::new(68,28)));
+            assert_eq!(deck_position(map,p,block,glyph^1),None);
+            assert_eq!(deck_position("MnR16C00R00",p,block,glyph),None);
+            let mut src=source_with_tile(block,c,r,glyph);
+            src.tileset_id="mn_shiner_narrows".into();
+            let mut f=frame(1,1,vec![src]); f.map_id=map.into(); f.grid_origin=p; f.snow_ground=Some(false);
+            let build=|f:&VisualWorldFrame, shape:CellShape| {
+                let mut m=TerrainMeshData {authored_cells:vec![None],footing_heights:vec![0.],..Default::default()};
+                let result=append(&mut m,f,&f.tiles[0],&g,0,shape);
+                assert_eq!(m.footing_heights,vec![0.]);
+                (result,m)
+            };
+            let (replaced,clear)=build(&f,CellShape::Flat);
+            assert_eq!(replaced,expected);
+            if expected {
+                totals[slot]+=1;
+                assert_eq!(clear.authored_cells,vec![Some("northstar/shiner-fishing-pier")]);
+                assert!(clear.solid.positions.iter().all(|p| p[1]==0.));
+                f.snow_ground=Some(true);
+                let (yes,snow)=build(&f,CellShape::Flat);
+                assert!(yes); assert_eq!(snow.solid.positions,clear.solid.positions);
+                assert_ne!(snow.solid.colors,clear.solid.colors);
+                f.tiles[0].priority=true;
+                assert!(!build(&f,CellShape::Flat).0);
+                f.tiles[0].priority=false;
+                assert!(!build(&f,CellShape::ShoreBand).0);
+            } else {
+                assert!(clear.solid.positions.is_empty());
+                assert_eq!(glyph,if x==82 {109} else if z==30 {57} else {35});
+            }
+        }}
+        assert_eq!(totals,[16,16,16,8]);
+        assert_eq!(deck_position(map,IVec2::new(76,28),0x8d,100),None);
+        assert_eq!(deck_position(map,IVec2::new(80,28),0x8c,100),None);
+    }
     #[test]
     fn prairie_native_blooms_have_exact_floor_phases_and_volume() {
         use crate::mesh::tests::{frame, source_with_tile};

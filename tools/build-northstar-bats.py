@@ -219,6 +219,20 @@ for s,stage in [('hushbat',1),('deepulse',2),('noctector',3)]:
     return(x,y,z),mix(0,.50+.40*max(0,f),.50-.4*max(0,f))
    surface(s,'leading shoulder wrist '+str(side),arm,24,24,ridge,0)
 scene['source']='Original Hushbat folded sleeping wrap, Deepulse cave wings, Noctector tall ruff and wide scalloped flight wings';scene['native_rebuild']='tools/build-northstar-bats.py'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from deepulse_shape import apply_deepulse_shape
+apply_deepulse_shape(parts)
+# Exact exported juvenile bat anatomy in the editable Blender preview.
+deepulse_parts={p['name']:p for p in parts if p['species']=='deepulse'}
+for ob in groups['deepulse'].objects:
+ p=deepulse_parts[ob['native_part']]
+ assert len(ob.data.vertices)==len(p['positions'])
+ for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[i].co=xyz(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+  rgb=pigment('deepulse',w)
+  ob.data.color_attributes['ApprovedPalette'].data[i].color=tuple(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in rgb)+(1,)
+ ob.data.update()
 (out/'bat-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8');bpy.ops.wm.save_as_mainfile(filepath=str((out/'bat-family.blend').resolve()),compress=True)
 print('Authored geometry parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
 if len(args)>1:

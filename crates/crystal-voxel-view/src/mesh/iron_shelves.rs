@@ -46,6 +46,36 @@ const WEST: &[(i32, i32, u16)] = &[
     (21, 15, 0x6c),
     (22, 15, 0x6d),
 ];
+// Original mine approach, certified against the same private bank as WEST.
+// Raw $96..$a0 lend Johto $68..$72 after their entire indexed drawings match.
+// The 23 plots below contain WALL quadrants, unlike the walking cap $71
+// and upper walkable edge $70. Portal $73, stairs, cut/hop, plants and
+// water remain outside this independent surface-only registry.
+const MINE_WALLS: &[(i32, i32, u16)] = &[
+    (11, 3, 0x6a),
+    (20, 3, 0x6b),
+    (9, 4, 0x6b),
+    (9, 6, 0x69),
+    (11, 6, 0x6c),
+    (17, 6, 0x6e),
+    (20, 6, 0x69),
+    (14, 7, 0x6f),
+    (15, 7, 0x72),
+    (16, 7, 0x72),
+    (17, 7, 0x68),
+    (20, 7, 0x69),
+    (9, 8, 0x72),
+    (10, 8, 0x72),
+    (11, 8, 0x6e),
+    (14, 8, 0x69),
+    (17, 8, 0x6c),
+    (19, 8, 0x72),
+    (20, 8, 0x6d),
+    (11, 9, 0x68),
+    (14, 9, 0x69),
+    (11, 10, 0x6c),
+    (14, 10, 0x6d),
+];
 const EAST: &[(i32, i32, u16)] = &[
     (0, 7, 0x70),
     (1, 7, 0x70),
@@ -134,6 +164,59 @@ fn blocked_wall(source: &VisualTileSource) -> bool {
     mask & (1 << bit) != 0
 }
 
+/// Only the original mine's authenticated blocked WALL subtiles receive
+/// sediment and shallow inward cleavage. Never use this registry for a
+/// plateau corner or walking support (the old shelf registry stays exact).
+pub(in crate::mesh) fn mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
+    if map != "MnR10C00R00"
+        || s.tileset_id.as_ref() != "johto"
+        || !(0x68..=0x72).contains(&s.metatile_id)
+        || !(36..84).contains(&p[0])
+        || !(12..44).contains(&p[1])
+    {
+        return false;
+    }
+    let c = p[0].rem_euclid(4) as u8;
+    let r = p[1].rem_euclid(4) as u8;
+    MINE_WALLS.contains(&(p[0].div_euclid(4), p[1].div_euclid(4), s.metatile_id))
+        && s.subtile_column == c
+        && s.subtile_row == r
+        && s.tile_index == ART[(s.metatile_id - 0x68) as usize][r as usize * 4 + c as usize]
+        && blocked_wall(s)
+}
+
+// The mine's private mixed mineral/grass drawings have no complete stock
+// donor. Their blocked wall phases bear the same indexed stone ink as the
+// authenticated ledges above. The grass and stair/floor quadrants are not
+// wall owners, and no part joins the physical plateau registry.
+pub(in crate::mesh) fn mixed_mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
+    if map != "MnR10C00R00" {
+        return false;
+    }
+    let (bx, bz) = (p[0].div_euclid(4), p[1].div_euclid(4));
+    let c = p[0].rem_euclid(4) as u8;
+    let r = p[1].rem_euclid(4) as u8;
+    let (b, g) = match (bx, bz) {
+        (20, 4 | 5) if c >= 2 => (0xa5, 242), // encounter grass left, wall right
+        (11, 4 | 5) if c < 2 => (0xa7, 240), // wall left, encounter grass right
+        (12..=15, 6) if r >= 2 => (0xa8, 244), // upper grass, lower wall
+        (16, 6) if r >= 2 && c < 2 => (0xa6, 244), // lower-left wall, lower-right stair
+        (9, 7) if r < 2 && c >= 2 => (0xa9, 242), // upper-right wall, other floor
+        _ => return false,
+    };
+    // Incoming ridge_steps authenticates the complete $a6 source drawing
+    // (top FLOOR/FLOOR, lower WALL/FLOOR) before its four lower-left
+    // phases project to Johto $72/$4c. Preserve that exact mine material
+    // after projection, while upper caps and the right-hand tread stay
+    // entirely under the new stair treatment. The other $a6 at (5,10)
+    // is not part of this mine finish, nor is any D7/HOP_DOWN block.
+    let exact = s.tileset_id.as_ref() == "mn_iron_descent_thaw"
+        && s.metatile_id == b && s.tile_index == g;
+    let projected_stair_wall = b == 0xa6 && s.tileset_id.as_ref() == "johto"
+        && s.metatile_id == 0x72 && s.tile_index == 0x4c;
+    (exact || projected_stair_wall) && s.subtile_column == c && s.subtile_row == r
+}
+
 /// Authenticate a shared exposed blocked wall column, not a cap, cave or
 /// unrelated donor. All incident real surface cells must be present in the
 /// window; a cropped grid margin is not an exposed wall.
@@ -143,6 +226,38 @@ pub(in crate::mesh) fn wall_chart<'a>(
     origin: [i32; 2],
     regions: &[VisualSourceRegion],
     source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
+) -> Option<Vec2> {
+    wall_chart_for(point, g, origin, regions, source, site)
+}
+/// The mine-specific face registry intentionally does not change the old
+/// plateau chart. Only the existing exposed mid-wall rings may recess.
+pub(in crate::mesh) fn mine_wall_chart<'a>(
+    point: Vec2,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
+) -> Option<Vec2> {
+    // The extra matcher is irrelevant to the other cliffs of Iron Descent.
+    // Reject those columns before visiting the four neighbouring source cells.
+    let absolute = point + Vec2::new(origin[0] as f32, origin[1] as f32);
+    if !regions.iter().any(|region| {
+        let local = absolute - region.origin.as_vec2();
+        region.map_id.as_ref() == "MnR10C00R00"
+            && (36.0..=84.0).contains(&local.x)
+            && (12.0..=44.0).contains(&local.y)
+    }) {
+        return None;
+    }
+    wall_chart_for(point, g, origin, regions, source, mine_wall_site)
+}
+fn wall_chart_for<'a>(
+    point: Vec2,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
+    exact_site: impl Fn(&str, [i32; 2], &VisualTileSource) -> bool,
 ) -> Option<Vec2> {
     let mut chart = None;
     let mut exterior = false;
@@ -169,7 +284,7 @@ pub(in crate::mesh) fn wall_chart<'a>(
                 && world[0] < r.origin.x + r.size.x as i32
                 && world[1] < r.origin.y + r.size.y as i32
         })?;
-        if !site(
+        if !exact_site(
             &owner.map_id,
             [world[0] - owner.origin.x, world[1] - owner.origin.y],
             s,
@@ -276,6 +391,86 @@ pub(in crate::mesh) fn corner<'a>(
 mod tests {
     use super::*;
     use crate::mesh::tests::source_with_tile;
+    #[test]
+    fn native_mine_wall_phases_only_and_no_new_plateau_owner() {
+        use bevy::prelude::{IVec2, UVec2};
+        let mut count = 0;
+        for &(bx, by, b) in MINE_WALLS {
+            for row in 0..4 {
+                for col in 0..4 {
+                    let p = [bx * 4 + col, by * 4 + row];
+                    let s = source_with_tile(
+                        b,
+                        col as u8,
+                        row as u8,
+                        ART[(b - 0x68) as usize][(row * 4 + col) as usize],
+                    );
+                    assert_eq!(mine_wall_site("MnR10C00R00", p, &s), blocked_wall(&s));
+                    assert!(
+                        !site("MnR10C00R00", p, &s),
+                        "never add mine support corners"
+                    );
+                    assert!(!mine_wall_site("MnR10C01R00", p, &s));
+                    let mut wrong = s.clone();
+                    wrong.tile_index = 0xff;
+                    assert!(!mine_wall_site("MnR10C00R00", p, &wrong));
+                    count += usize::from(mine_wall_site("MnR10C00R00", p, &s));
+                }
+            }
+        }
+        assert_eq!(count, 192);
+        assert!(!mine_wall_site(
+            "MnR10C00R00",
+            [72, 34],
+            &source_with_tile(0x73, 0, 2, 0x46)
+        ));
+        assert!(!mine_wall_site(
+            "MnR10C00R00",
+            [72, 24],
+            &source_with_tile(0x71, 0, 0, 60)
+        ));
+        assert!(!mine_wall_site(
+            "MnR10C00R00",
+            [48, 17],
+            &source_with_tile(0x71, 0, 1, 60)
+        ));
+        let wall = [
+            source_with_tile(0x72, 0, 3, 76),
+            source_with_tile(0x72, 1, 3, 76),
+            source_with_tile(0x01, 0, 0, 6),
+            source_with_tile(0x01, 1, 0, 6),
+        ];
+        let get = |i: usize| (&wall[i], crate::profile::shape_for_source(&wall[i]));
+        let g = GridGeometry {
+            width: 2,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let r = [VisualSourceRegion {
+            map_id: "MnR10C00R00".into(),
+            origin: IVec2::ZERO,
+            size: UVec2::new(128, 80),
+        }];
+        let edge = Vec2::new(0.5, 1.);
+        let chart =
+            mine_wall_chart(edge, &g, [76, 35], &r, &get).expect("actual source front wall");
+        assert_eq!(chart, Vec2::new(76.5, 36.));
+        assert!(wall_chart(edge, &g, [76, 35], &r, &get).is_none());
+        assert!(
+            mine_wall_chart(Vec2::new(0., 1.), &g, [76, 35], &r, &get).is_none(),
+            "clipped edge"
+        );
+        assert!(corner(Vec2::new(1., 1.), &g, [76, 35], &r, &get).is_none());
+        let into = Vec2::NEG_Y;
+        assert_eq!(wall_cleavage(chart, into, 0.), Vec2::ZERO);
+        assert_eq!(wall_cleavage(chart, into, 1.), Vec2::ZERO);
+        let recess = wall_cleavage(chart, into, 0.5);
+        assert!(recess.y < 0. && recess.length() <= 0.176);
+    }
+
     #[test]
     fn native_blocked_wall_cleavage_preserves_cap_toe_and_connected_owner() {
         use bevy::prelude::{IVec2, UVec2};
