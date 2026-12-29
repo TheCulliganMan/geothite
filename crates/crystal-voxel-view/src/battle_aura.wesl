@@ -41,16 +41,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let y=1.0-uv.y;
         let t=time*0.95;
         let x=(uv.x-0.5)*2.0;
-        let drift=0.13*sin(y*5.7+seed)+0.08*sin(y*14.0-t*2.0);
+        let drift=0.11*sin(y*5.7+seed)+0.035*sin(y*9.0-t*2.0);
         let taper=0.26+0.60*sin(3.14159265*clamp(y,0.0,1.0))*0.88;
         let edge=1.0-smoothstep(taper*0.67,taper,abs(x-drift));
-        let stream=0.5+0.5*sin((x-drift)*39.0+y*1.8+sin(y*8.0-t*4.0+seed)*0.7);
-        let thread=pow(stream,3.2);
-        let rolling=0.5+0.5*sin(y*10.0-t*5.0+seed);
+        // Three readable broad liquid strands at battle scale,
+        // not a high-frequency striped/checkerboard shimmering fringe.
+        let stream=0.5+0.5*sin((x-drift)*13.8+y*0.8+sin(y*6.0-t*3.0+seed)*0.35);
+        let thread=pow(stream,2.0);
+        let rolling=0.5+0.5*sin(y*9.0-t*5.0+seed);
         let ends=smoothstep(0.02,0.13,y)*(1.0-smoothstep(0.73,1.0,y));
-        let alpha=edge*ends*(0.09+0.36*thread+0.10*rolling);
+        let alpha=edge*ends*(0.13+0.33*thread+0.06*rolling);
         if alpha<0.012 {discard;}
-        return vec4<f32>(mix(aura.cool.rgb,aura.hot.rgb,thread*0.83+rolling*0.12),alpha);
+        return vec4<f32>(mix(aura.cool.rgb,aura.hot.rgb,thread*0.78+rolling*0.10),alpha);
     }
     if aura.parameters.y > 3.5 {
         // Tiny transparent water droplets, not fuzzy fog or flame:

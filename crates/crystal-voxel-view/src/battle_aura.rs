@@ -287,8 +287,16 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
             .max_by(|&a,&b|rig.neutral.positions[a][0].abs().total_cmp(&rig.neutral.positions[b][0].abs()))
             .expect("real side-current shoulder wash");
         out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]), joints:rig.joint_indices[i],
-            weights:rig.joint_weights[i],height:0.36,width:0.18,kind:Kind::WaterSheet});
+            weights:rig.joint_weights[i],height:0.36,width:0.22,kind:Kind::WaterSheet});
     }
+    // A third translucent ribbon originates at the actual forward crest
+    // lip BELOW the protected eye line. It pours toward the lower pool,
+    // with no broad overlay or transparent body sorting.
+    let forward=|i:usize| {let p=rig.neutral.positions[i];-0.852*p[0]+0.524*p[2]};
+    let i=crest.vertices.clone().filter(|&i|(0.63..0.69).contains(&rig.neutral.positions[i][1]))
+        .max_by(|&a,&b|forward(a).total_cmp(&forward(b))).expect("actual crest-front falling edge");
+    out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]),joints:rig.joint_indices[i],
+        weights:rig.joint_weights[i],height:0.37,width:0.20,kind:Kind::WaterSheet});
     out
 }
 
@@ -652,7 +660,7 @@ pub(super) fn sync(
         // within the existing native side-current silhouette and height.
         let outward=Vec3::new(emitter.root.x,0.,emitter.root.z).normalize_or_zero();
         transform.set_if_neq(Transform {
-            translation: if sheet {bearing-up*emitter.height*0.43+outward*0.035} else {bearing+up*emitter.height*0.5},
+            translation: if sheet {bearing-up*emitter.height*0.51+outward*0.028} else {bearing+up*emitter.height*0.5},
             rotation: root.rotation.inverse() * layout.camera.rotation,
             scale: Vec3::new(emitter.width * if sheet {1.} else {1.3}, emitter.height * if sheet {1.} else {1.1}, 1.),
         });
@@ -805,9 +813,18 @@ mod tests {
         let rig=crate::regional_species::tests::fixture("kettlurk");
         assert!(rig.anatomy.iter().all(|p|role(rig.species.name(),&p.name).is_none()));
         let emitters=emitters(&rig);
-        assert_eq!(emitters.len(),5);
+        assert_eq!(emitters.len(),6);
         assert_eq!(emitters.iter().filter(|e|e.kind==Kind::WaterSpray).count()*WATER_SLOTS,12);
-        assert_eq!(emitters.iter().filter(|e|e.kind==Kind::WaterSheet).count(),2);
+        assert_eq!(emitters.iter().filter(|e|e.kind==Kind::WaterSheet).count(),3);
+        // The third, forward crest sheet starts below and outside the
+        // actual optical feature; no full-body transparent surface is
+        // allowed to replace or mask the authored eyes.
+        let front=emitters.last().unwrap();
+        let forward=|v:Vec3|-0.852*v.x+0.524*v.z;
+        let optics=rig.anatomy.iter().filter(|p|p.name.contains("/tiny pointed spectral gaze-"))
+            .flat_map(|p|p.vertices.clone()).map(|i|forward(Vec3::from_array(rig.neutral.positions[i])))
+            .fold(f32::NEG_INFINITY,f32::max);
+        assert!(front.kind==Kind::WaterSheet && front.root.y<0.69 && forward(front.root)>optics+0.11);
         let mut mesh=rig.neutral.clone().into_mesh();
         let before:Vec<_>=mesh.indices().unwrap().iter().collect();
         remove_solid_effects(&mut mesh,&rig);
@@ -826,7 +843,7 @@ mod tests {
             rig.skin_matrices_into(&pose,&mut matrices).unwrap();
             let actual=emitter.posed_root(&matrices);
             assert!(actual.is_finite());
-            if emitter.kind==Kind::WaterSheet {assert!((0.44..0.63).contains(&emitter.root.y));continue;}
+            if emitter.kind==Kind::WaterSheet {assert!((0.44..0.69).contains(&emitter.root.y));assert!(emitter.height<=0.37 && emitter.width<=0.22);continue;}
             for slot in 0..WATER_SLOTS {
                 let a=particle_pose(emitter,slot,21.0/30.,Vec3::Y);
                 let b=particle_pose(emitter,slot,42.0/60.,Vec3::Y);
