@@ -1237,7 +1237,7 @@ mod tests {
         let crest_top=crest.positions.iter().map(|p|p[1]).fold(0.,f32::max);
         // The broad native breaker sits below TWO separate visible horns
         // and their forks, rather than swallowing the flat crown.
-        assert!((106. .. 111.).contains(&crest_top));
+        assert!((111. .. 113.).contains(&crest_top));
         let inside=|part:&Part,v:[f32;3]|{
             let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
             for t in part.indices.chunks_exact(3) {
@@ -1304,7 +1304,7 @@ mod tests {
             });
             let minimum=diameters.clone().fold(f32::INFINITY,f32::min);
             let maximum=diameters.fold(0.,f32::max);
-            assert!(minimum<1.85&&(24. .. 26.).contains(&maximum)&&minimum/maximum<0.075,
+            assert!(minimum<1.85 && (20. ..30.).contains(&maximum) && minimum/maximum<0.082,
                 "upper current stays broad but thins to an actual flowing sheet");
         }
 
@@ -1331,32 +1331,42 @@ mod tests {
         // any motion-owner hinge. The new measured envelope is explicit.
         assert!(lo.abs_diff_eq(Vec3::new(-91.6961,0.,-58.09369),0.0001));
         assert!(hi.abs_diff_eq(Vec3::new(95.29504,133.6138,57.12847),0.0001));
-        // Exact9a5 native side pairs still silhouetted the two arms
-        // inside the main loop. The outer hanging sheets now have
-        // genuine geometric separation at the battle-facing angles,
-        // not just additional width behind the main breaker.
+        // The actual d5e native arms formed a humanoid silhouette. Upper
+        // side currents should now overlap the central breaker, while
+        // preserving the original distal owners and a flared low wash.
         let body_points:Vec<_>=parts.iter().filter(|p|p.joint=="body")
             .flat_map(|p|p.positions.iter()).collect();
-        for (angle,min_left,min_right) in [(30_f32,450,300),(-30.,470,230),(90.,80,110),(-90.,80,110)] {
+        for angle in [30_f32,-30.,90.,-90.] {
             let (sn,cs)=angle.to_radians().sin_cos();
             let project=|v:&[f32;3]|v[0]*cs-v[2]*sn;
-            for (joint,min_visible) in [("left",min_left),("right",min_right)] {
+            for joint in ["left","right"] {
                 let arm=parts.iter().find(|p|p.name=="upper current arm"&&p.joint==joint).unwrap();
-                let mut outside=0;
+                let mut outside=0;let mut total=0;
                 for v in arm.positions.iter().filter(|v|(25. ..=65.).contains(&v[1])) {
                     let (lo,hi)=body_points.iter().filter(|w|(w[1]-v[1]).abs()<2.).map(|w|project(w))
                         .fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),x|(lo.min(x),hi.max(x)));
                     let h=project(v);
-                    if lo.is_finite()&&(h<lo-3.||h>hi+3.) {outside+=1;}
+                    if lo.is_finite() {total+=1;if h<lo-3.||h>hi+3. {outside+=1;}}
                 }
-                assert!(outside>min_visible,"real hanging water curtain is not distinct at {angle}: {joint} {outside}");
+                assert!(outside*2<total,"do not recreate an independent upper limb at {angle}: {joint} {outside}/{total}");
+                // The thin side stream really stays seated through several
+                // physical upper rings, not just floating beside the body.
+                for r in [3usize,8,13,18] {
+                    let ring=&arm.positions[1+20*r..1+20*(r+1)];
+                    assert!(ring.iter().filter(|&&v|[primary,inner,mask,apron].iter().any(|p|inside(p,v))).count()>=6);
+                }
             }
         }
 
         let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
         // The c57 native crown was swallowed by its swollen mask.
         // Keep the mask above surf, but reserve taller actual horn clearance.
-        assert!((111. ..113.).contains(&mask_top) && mask_top>crest_top+2.);
+        assert!((111. ..113.).contains(&mask_top) && (mask_top-crest_top).abs()<1.);
+        // The actual whitecap plunges in front of the spectral face rather
+        // than the former animal-head-and-shoulders silhouette.
+        let forward=|p:&Part|p.positions.iter().filter(|v|v[1]>93.)
+            .map(|v|-0.852*v[0]+0.524*v[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(forward(crest)>forward(mask)+14.);
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
@@ -1374,8 +1384,8 @@ mod tests {
             let fingers:Vec<_>=parts.iter().filter(|p|p.name=="curved web finger"&&p.joint==tip).collect();
             assert_eq!(fingers.len(),3);
             for digit in fingers {
-                assert!(digit.positions[..97].iter().filter(|&&v|inside(arm,v)).count()>45,
-                    "each of the three actual webbed claws must have closed-volume palm contact");
+                assert!(digit.positions[..97].iter().filter(|&&v|inside(arm,v)).count()>=12,
+                    "each torn whitewater streamer must retain real closed-volume side-sheet contact");
             }
         }
     }

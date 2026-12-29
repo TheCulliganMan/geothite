@@ -149,8 +149,8 @@ fn loft_uv_with_span(
         // This replacement loft is authored bottom-to-top. Flow from the
         // upper point down through its triangular crashing wash instead.
         ("raised blade of spiral foam", 7) => (1., 0., 0.14),
-        ("arm whitewater seam", 19 | 20) => (0.09, 0.96, (18_f32 * 0.173).fract()),
-        ("arm whitewater seam", 31 | 32) => (0.09, 0.96, (30_f32 * 0.173).fract()),
+        ("arm whitewater seam", 19 | 20) => (0.12, 0.92, (18_f32 * 0.173).fract()),
+        ("arm whitewater seam", 31 | 32) => (0.12, 0.92, (30_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
     };
     let (lo, hi) = branch_span.unwrap_or((lo, hi));
@@ -228,10 +228,10 @@ fn sample(u: f32, v: f32) -> WaveSample {
         albedo: 1. - surface * ((1. - foam) * (0.34 - 0.32 * caustic)
             + foam * (0.19 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.54 + 0.15 * (1. - caustic)) + foam * 0.85),
+            + surface * ((1. - foam) * (0.71 + 0.09 * (1. - caustic)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
-        glint: surface * (1. - foam) * (0.13 + 0.72 * glint + 0.10 * capillary + 0.05 * streaming),
+        glint: surface * (1. - foam) * (0.37 + 0.42 * glint + 0.15 * capillary + 0.06 * streaming),
     }
 }
 fn byte(v: f32) -> u8 {
@@ -339,9 +339,9 @@ impl Surface {
                 .map_or([98, 205, 238], |p| p.appearance[1])
                 .map(crate::pokemon_appearance::linear);
             LinearRgba::new(
-                0.035 + 0.30 * ink[0],
-                0.035 + 0.47 * ink[1],
-                0.035 + 0.47 * ink[2],
+                0.075 + 0.50 * ink[0],
+                0.075 + 0.73 * ink[1],
+                0.075 + 0.73 * ink[2],
                 1.,
             )
         } else {
@@ -360,8 +360,8 @@ impl Surface {
             || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
-            || m.reflectance != if wet { 0.12 } else { 0.15 }
-            || m.diffuse_transmission != if wet { 0.45 } else { 0. }
+            || m.reflectance != if wet { 0.06 } else { 0.15 }
+            || m.diffuse_transmission != if wet { 0.63 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
     }
@@ -371,11 +371,11 @@ impl Surface {
         m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
-        m.reflectance = if wet { 0.12 } else { 0.15 };
+        m.reflectance = if wet { 0.06 } else { 0.15 };
         // A stronger internally scattered cyan water lobe. Closed lofts
         // retain depth writes and opaque eyes/contour; independent spray
         // supplies true translucent edges rather than unsafe self-sorting.
-        m.diffuse_transmission = if wet { 0.45 } else { 0. };
+        m.diffuse_transmission = if wet { 0.63 } else { 0. };
         m.ior = if wet { 1.333 } else { 1.5 };
         m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
     }
@@ -398,7 +398,7 @@ mod tests {
             let foam = sample(t, 0.88);
             let eye = sample(t, 0.015);
             assert!(water.roughness < foam.roughness);
-            assert!(water.roughness >= 0.54, "broad moving water must not read as glossy ribbon");
+            assert!(water.roughness >= 0.71, "broad moving water must not read as glossy ribbon");
             assert!(foam.glint < 0.005);
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
@@ -412,8 +412,8 @@ mod tests {
             crest_hi = f32::max(crest_hi, foam.albedo);
         }
         assert!(
-            hi - lo > 0.5,
-            "water surface must actually advect visible glints"
+            hi - lo > 0.33 && lo > 0.36,
+            "water carries a luminous baseline and actual moving bright current"
         );
         assert!(crest_hi - crest_lo > 0.04);
         assert!(water_hi-water_lo>0.22,"native-scale broad advancing water caustic must not be a static marbled statue");
@@ -441,9 +441,9 @@ mod tests {
             material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
         );
         assert!(!surface.needs_update(&material, true, true, uv));
-        assert_eq!(material.diffuse_transmission, 0.45);
+        assert_eq!(material.diffuse_transmission, 0.63);
         assert_eq!(material.alpha_mode, AlphaMode::Opaque);
-        assert_eq!(material.reflectance, 0.12);
+        assert_eq!(material.reflectance, 0.06);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);
         surface.apply(&mut material, false, true, uv);

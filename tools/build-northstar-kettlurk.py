@@ -115,13 +115,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   return result
  frames=make_frames(curve)
  if label=='upper current arm':
-  # Preserve the exact bearing frames at the real shoulder anchor and
-  # palm/finger roots. Between them only, the hanging sheet follows a
-  # new genuinely descending crest-to-wash path.
+  # Keep the actual original shoulder-root frame; all later rings now
+  # feed a contiguous descending whitewater side surge, rather than
+  # preserving the rejected articulated elbow/palm outline.
   baseline=[(-15,80,0),(-31,79,2),(-54,74,4),(-68,65,8),(-75,53,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)] if phase<0 else [(15,80,-8),(30,79,-4),(54,74,-8),(68,65,-12),(75,54,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
   original_frames=make_frames(lambda t:flowing_curve(baseline,t))
   for j,(P,U,V)in enumerate(frames):
-   t=j/rows;gate=clamp((t-.05)/.17)*clamp((.72-t)/.15);gate=gate*gate*(3-2*gate)
+   t=j/rows;gate=clamp((t-.025)/.17);gate=gate*gate*(3-2*gate)
    OP,OU,OV=original_frames[j];frames[j]=(OP.lerp(P,gate),OU.lerp(U,gate).normalized(),OV.lerp(V,gate).normalized())
  def sample(t,a):
   # The local frame follows the swept volume rather than snapping
@@ -160,14 +160,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label in ('upper current arm','webbed palm'):
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
   if label=='upper current arm':
-   # Let the physically attached flowing sheet thin beyond the crest
-   # and ripple at the free edge, without changing the real shoulder
-   # attachment, palm/finger roots or grounded support. No muscular
-   # bicep silhouette; broad webbed distal wash remains.
-   gate=clamp((t-.065)/.22)*clamp((.73-t)/.20)
-   gate=gate*gate*(3-2*gate)
-   W*=1-.52*gate*(.80+.20*math.cos(10*t+phase))+.08*gate*max(0,u)**3*max(0,math.cos(17*t+phase))
-   D*=1-.44*gate
+   # As the surge falls, the thin sheet broadens beside the main breaker;
+   # no broad muscular shoulder, isolated palm or wrist. The taper at
+   # the distal wash forms irregular free edges of one contiguous flow.
+   gate=clamp((t-.09)/.20)*clamp((.94-t)/.12);gate=gate*gate*(3-2*gate)
+   W*=1-.18*gate+.10*gate*max(0,u)**3*max(0,math.cos(17*t+phase))
+   if phase<0: W*=1-.27*math.exp(-((t-.40)/.18)**2)
+   D*=1-.48*gate
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
    roll=.32 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
@@ -293,17 +292,8 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    ink=.74*clamp((-paint_u-.82)*6.0)
    col=pigment(white*(1-ink),.99*(1-white)*(1-dark)*(1-ink),.98*(1-white)*dark*(1-ink))
   if label=='upper current arm':
-   # A smooth bijective world-x/z shear, not a per-ring fold:
-   # a steeper waterfall shoulder without altering the distal
-   # x/z silhouette or actual finger-bearing cross-section.
-   sx=abs(pos.x);sz=abs(pos.z)
-   drop=clamp((sx-18.)/23.)*clamp((70.-sx)/23.)*clamp((24.-sz)/18.)
-   drop=drop*drop*(3.-2.*drop)
-   pos.y-=2.5*drop
-   # The pre-existing neutral model centering depends on the total
-   # authored x envelope; keep its exact extreme on the outer distal
-   # left water edge rather than recentering the motion rig.
-   if phase<0:pos.x-=.213715*clamp((-pos.x-86.)/5.48238)
+   # Broad trailing whitewater side sheet, no additional shoulder
+   # displacement/sag and no artificially widened distal palm.
    edge=clamp((abs(paint_u)-.86)*7.0)
    vein=clamp((.16-abs(math.sin(4.6*paint_u+.65*math.sin(t*5+phase))))*5.0)
    white=max(col[0]*.80,.70*vein,.78*edge)
@@ -327,6 +317,14 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    halo=clamp((paint_u+.35)*2.9)*clamp((.73-abs(paint_u))*4.2)
    ink=.82*clamp((-paint_u-.63)*4.7)*clamp((.86-t)*4.0)
    col=pigment(white*(1-ink),.97*(1-white)*halo*(1-ink),.99*(1-white)*(1-halo)*(1-ink))
+  # The old raw envelope is the native rig's normalization basis.
+  # Tiny trailing spray extensions, not larger torso/shoulders, retain
+  # its exact lateral and depth limits at the low ends of these currents.
+  if label=='upper current arm' and phase>0:
+   pos.x+=4.16137*clamp((pos.x-80.)/11.13367)
+  if label=='curved web finger':
+   pos.x-=2.29610*clamp((-pos.x-80.)/9.4)
+   pos.z+=6.13752*clamp((pos.z-45.)/5.99096)-6.11163*clamp((-pos.z-45.)/6.98206)
   return tuple(pos),col
  part(name,label,joint,rows,sides,sample)
  def surface_normal(t,a):
@@ -337,7 +335,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   dt=Vector(sample(min(1,t+.001),a)[0])-Vector(sample(max(0,t-.001),a)[0])
   da=Vector(sample(t,a+.008)[0])-Vector(sample(t,a-.008)[0])
   n=dt.cross(da).normalized()
-  if label=='interwoven current' or (label=='upper current arm' and .10<t<.67):
+  if label in ('interwoven current','upper current arm'):
    # The actual vertical sheeting/sheer displacement changes the centre
    # of the cross-section. Use its physical opposite point, not the
    # old rounded spline axis, to keep the thin extruded foam wound out.
@@ -370,12 +368,12 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
  if label in ('upper current arm','webbed palm'):
   for azimuth in (-1.36,1.43):
    def arm_foam(t,a):
-    lo,hi=(.09,.96) if label=='upper current arm' else (.08,.91)
+    lo,hi=(.12,.92) if label=='upper current arm' else (.08,.91)
     v=lo+(hi-lo)*t;theta=azimuth+.12*math.sin(4*t+phase)+.035*math.sin(9*t+phase)
     taper=stip(t)**.60
-    angle=theta+(.55 if label=='upper current arm' else .24)*taper*math.cos(a)
+    angle=theta+(.37 if label=='upper current arm' else .24)*taper*math.cos(a)
     P,normal=surface_normal(v,angle)
-    pos=P+normal*(.45+.13*taper*math.sin(a))
+    pos=P+normal*(.20+.32*taper*math.sin(a))
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'arm whitewater seam' if label=='upper current arm' else 'palm whitewater seam',joint,22,8,arm_foam)
@@ -388,7 +386,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 # shoulder and lower apron; never two independent horizontal ribbon loops.
 blade('interwoven current','body',[(-25,80,12),(-13,87,1),(6,93,-15),(30,90,-25),(46,78,-25),(47,59,-16),(39,38,2),(28,19,15),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
 blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-26,54,22),(-20,39,24),(-14,28,22),(-10,20,19),(-6,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-32,83,12),(-23,89,8),(-10,95,0),(7,98,-15),(28,95,-25),(46,84,-25),(51,68,-17),(51,57,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
+blade('raised blade of spiral foam','body',[(-42,93,20),(-34,101,15),(-20,105,7),(-2,104,-7),(24,98,-23),(46,84,-25),(51,68,-17),(51,57,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
 # The source is a crashing, triangular fan of white water below the
 # crest rather than two equal tubes surrounding an empty circle.
 # Replace the old low foam ribbon with one closed sloping broad sheet,
@@ -490,30 +488,29 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  fork=[headturn((x*(1+.32*clamp((y-96)/14)),y+12.2*clamp((y-96)/18),z-4*clamp((y-96)/14))) for x,y,z in fork]
  blade('swept horn',crest,horn,lambda t:11.6-3.6*t+11.0*wave(t),lambda t:5.1-1.5*t+3.2*wave(t),24,18,s*.5,False,True,True)
  blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t+7.8*wave(t),lambda t:3.1+2.4*wave(t),20,16,s*.7,False,True,True)
- # Super lanky separated, angular arm sheets, no joint-ball shoulders.
+ # Two asymmetrical trailing side streams fuse to the main breaker
+ # through their full upper course. Only low foaming tails fan outward;
+ # the former arm/wrist/talon owning joints remain for native motion.
  if s<0:
-  upper=[(-15,80,0),(-31,75,2),(-51,63,4),(-64,53,8),(-72,46,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)]
+  upper=[(-15,80,0),(-26,72,11),(-25,58,20),(-23,43,22),(-29,29,25),(-43,20,29),(-62,14,36),(-79,11,42),(-87,9,44)]
  else:
-  upper=[(15,80,-8),(30,75,-4),(51,65,-8),(64,55,-12),(72,47,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
- # Shoulder to palm is the SAME folded moving water sheet. Width
- # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
- # Runtime three-joint skin follows the longitudinal source rings.
- palmflare=lambda t:math.exp(-((t-.82)/.22)**2)
- arm_sample,arm_normal=blade('upper current arm',arm,upper,lambda t:8.4+4.3*wave(t)+9.2*palmflare(t)+4.8*math.exp(-((t-.34)/.22)**2),lambda t:2.15+1.1*palmflare(t)+4.0*math.exp(-((t-.82)/.16)**2),54,20,s*.9,False,True)
- # Three long separated thin hooked talons, with differing lengths and
- # sharply faceted edge radii. Their base overlaps the narrow palm.
+  upper=[(15,80,-8),(27,75,-10),(41,65,-15),(49,49,-18),(51,33,-20),(56,22,-27),(67,14,-34),(83,11,-40),(90,9,-43)]
+ arm_sample,arm_normal=blade('upper current arm',arm,upper,lambda t:7.5+7.8*wave(t)+3.4*math.exp(-((t-.56)/.26)**2),lambda t:1.7+0.65*wave(t),54,20,s*.9,False,True)
+ # Three real torn whitewater streamers continue from each side of the
+ # surging sheet. Their original distal motion owner remains, but these
+ # are progressively tapering spray tails, not hooked fingers or claws.
  for i in (-1,0,1):
-  X=s*(75+6.4*i);outer=s*(4+3*i);Y=24+1.5*abs(i)
-  Z=38 if s<0 else -39;d=-s;offset=14*i;points=[(s*(75+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,19,Z+d*2+offset*.70),(X+outer*.72,12+2*abs(i),Z+d*3+offset),(X+outer*.86,5+3*abs(i),Z+d*4+offset),(X+outer*.22,8+2*abs(i),Z+d*2+offset*1.10)]
+  X=s*(75+5.8*i);Z=39 if s<0 else -40;d=-s;offset=9*i
+  points=[(s*60,14,Z+offset*.17),(s*68,12,Z+offset*.42),(s*75,11,Z+offset*.70),(s*(81+3*i),7+abs(i),Z+d*1.2+offset),(s*(86+2*i),4+abs(i),Z+d*2.3+offset),(s*(88+1.4*i),2.8+abs(i),Z+d*2+offset*1.10)]
   # Seat each actual digit inside the folded moving palm. Its root
   # follows the parent surface frame, not an unrelated world axis.
   def rooted_digit(t):
    P,N=arm_normal(t,PI/2+i*.67*s)
-   return tuple(P-N*1.15)
+   return tuple(P-N*.55)
   delay=.018 if i!=0 else 0.
   points[0]=rooted_digit(.74+delay);points[1]=rooted_digit(.82+delay)
   points[2]=tuple(Vector(points[1]).lerp(Vector(points[2]),.70))
-  blade('curved web finger',tip,points,lambda t:7.0*(1-.72*t),lambda t:2.35-.95*t,24,16,s*.9+i*.6,True,True,True)
+  blade('curved web finger',tip,points,lambda t:3.0*(1-.70*t),lambda t:1.0-.40*t,24,16,s*.9+i*.6,True,True,True)
  # Real sloping spindrift returns rapidly to a nearly flat wash.
  # Retain the original two foot hinge/support owners and both endpoints
  # but eliminate shins that read as planted physical animal legs.
