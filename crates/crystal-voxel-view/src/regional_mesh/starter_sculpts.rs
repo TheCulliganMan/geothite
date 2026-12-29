@@ -3289,6 +3289,43 @@ mod tests {
     }
 
     #[test]
+    fn casserogre_broad_jagged_mouth_and_cooked_crust_arms() {
+        let parts:Vec<_>=HOTDISH.parts.iter().filter(|p|p.species=="casserogre").collect();
+        assert_eq!(parts.len(),45);
+        let get=|name:&str|*parts.iter().find(|p|p.name==name).unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let head=get("molten casserole ogre head");
+        let mouth=get("moving dark casserole ogre mouth");
+        let body=get("coarse irregular baked potato crust body");
+        assert!(mouth.positions.iter().map(|v|v[0]).fold(0.,f32::max)>19.9);
+        assert!(mouth.positions.iter().filter(|&&v|inside(head,v)).count()>40);
+        assert!(body.pigments.iter().filter(|w|w[2]>0.8).count()>100);
+        for tooth in parts.iter().filter(|p|p.name.starts_with("pointed pale ogre tooth")) {
+            assert!(tooth.positions.iter().filter(|&&v|inside(head,v)||inside(mouth,v)).count()>50);
+        }
+        for side in ["left","right"] {
+            let arm=get(&format!("broad baked casserole arm {side}"));
+            let fist=get(&format!("toasted articulated ogre knuckle {side}"));
+            assert!(fist.positions.iter().filter(|&&v|inside(arm,v)).count()>120);
+            assert!(arm.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min)<17.);
+        }
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-55.888492,0.,-39.428511),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(56.190771,94.,44.921863),0.0001));
+    }
+
+    #[test]
     fn hissip_has_upturned_wide_spout_and_rooted_webbed_feet() {
         let selected:Vec<_>=SOFTSHELLS.parts.iter().filter(|p|p.species=="hissip").collect();
         assert_eq!(selected.len(),13);

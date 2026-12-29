@@ -51,3 +51,15 @@ normalized native pigments, source vertex cap ≤16,500. Four actual
 Studio views. Native game executable not run on cloud; desktop focused
 normal/shiny, blink/jaw/brow/tip, baked crown motion and walking. No
 full campaign.
+
+## Casserogre source identity refinement
+
+The original packed adult shows heavily burnt angular crust clusters,
+bright cream highlights, large mouth and broad hanging limbs. The prior
+neutral evaluated source was largely golden and round. Revised sculpt
+carries jagged toasted surface patches, rough relief on six crown tots
+and arms, widened jaw with longer seated teeth, extended lower forelimb.
+All 45 adult parts retain original joint owners, actual native whole,
+head/eye and floor bounds, 14,080 vertices and 27,980 triangles. Totlit
+decoded source exact unchanged. Direct root and bounds guard checks
+actual mesh intersection. Source CPU comparison is not native gameplay.

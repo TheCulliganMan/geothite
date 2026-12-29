@@ -1,8 +1,8 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-hotdish-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -68,6 +68,9 @@ def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
   gain=1+ridge*cos(t*pi*8);rx=max(.001,rx)*gain;ry=max(.001,ry)*gain
   if t in (0,1):q=p
   else:q=p+U*(rx*cos(a))+W*(ry*sin(a))
+  if s=='casserogre' and name.startswith('pointed pale ogre tooth'):
+   q.z-=4*max(0,1-t/.36)**2
+   q.y-=1.3*max(0,(t-.65)/.35)**2
   w=color
   if color==VIOLET:w=mix(VIOLET,INK,.32*max(0,-sin(a))+.18*max(0,cos(t*pi*8))**7)
   elif color==AMBER:w=mix(AMBER,VIOLET,.22*max(0,-sin(a)))
@@ -88,6 +91,13 @@ def hotdish(s,large):
   p=(q*x,8+66*t,q*f)
   c=mix(VIOLET,AMBER,max(0,min(1,t+.21*seam+.55*fleck)))
   c=mix(c,VIOLET,.40*max(0,-grit)**4)
+  if large:
+   # Golden casserole crust with coarse irregular connected burnt
+   # patches around the baked shell, not a smooth monochrome boulder.
+   tile=cos(5*a+7*t)*sin(6*a-11*t)+.24*sin(19*a+8*t)
+   toast=max(0,min(1,(tile-.14)*5.5))
+   c=mix(AMBER,VIOLET,.97*toast)
+   c=mix(c,WHITE,.28*max(0,min(1,(fleck-.22)*3))*(1-toast))
   return p,c
  loft(s,'coarse irregular baked potato crust body','body',crust,44,48)
  # Integrated head shape: crisp rind and softened golden molten
@@ -101,6 +111,15 @@ def hotdish(s,large):
   angle=math.radians(0 if large else 14);px=xx*cos(angle)-yy*sin(angle);py=54+xx*sin(angle)+yy*cos(angle)
   toast=max(0,min(1,(cos(4*a+7*t)*sin(6*a-9*t)-.08)*1.75));c=mix(AMBER,VIOLET,.30*max(0,-seam)**3+.17*max(0,grit)**4);c=mix(c,VIOLET,(.82 if large else .55)*toast)
   c=mix(c,WHITE,.24*fleck*max(0,f))
+  if large:
+   # Jagged toasted ridges along broad square cheek surfaces; face
+   # itself remains clear of noisy eye and jaw sockets.
+   side=max(0,min(1,(abs(x)-.40)*2.6))
+   px*=1+.06*side*seam
+   zz+=2.0*side*max(0,seam)*q
+   patch=max(0,min(1,(cos(5*a+11*t)*sin(7*a-10*t)-.14)*4))
+   c=mix(AMBER,VIOLET,.91*patch*max(.35,side))
+   c=mix(c,WHITE,.44*max(0,min(1,(fleck-.17)*4))*(1-patch))
   return (px,py,zz),c
  loft(s,'sculpted crisp tot face' if not large else 'molten casserole ogre head','head',head,42,44)
  # Distinct age expression and original dynamic eye/jaw tracks.
@@ -131,8 +150,16 @@ def hotdish(s,large):
     c=(sign*(w+9),30,11) if hand else (sign*w,43,0)
     turn=math.radians(-23*sign if hand else 31*sign)
     dx=rx*q*x*(1+.035*seam+.035*grit);dy=-ry*cos(pi*t);dz=rz*q*f*(1+.03*grit)
+    # Actual broken potato facets on the motion-owned arm skin,
+    # widen relief locally without modifying the outer extent or pivot.
+    zz=dz
+    dz+=q*(1.4*seam+.8*grit)*(1-abs(f))
     px=dx*cos(turn)-dy*sin(turn);py=dx*sin(turn)+dy*cos(turn)
+    py-=4.5*max(0,1-2*t)**2
     shade=mix(VIOLET,AMBER,.26+.35*t+.28*max(0,seam)+.12*fleck if hand else .65+.23*max(0,seam));toast=max(0,min(1,(cos(5*a+8*t)*sin(5*a-13*t)-.12)*2));shade=mix(shade,VIOLET,.76*toast)
+    patch=max(0,min(1,(cos(5*a+9*t)*sin(6*a-13*t)-.12)*4.8))
+    shade=mix(AMBER,VIOLET,.93*patch)
+    shade=mix(shade,WHITE,.32*max(0,min(1,(fleck-.15)*5))*(1-patch))
     return (c[0]+px,c[1]+py,c[2]+dz),shade
    loft(s,'broad baked casserole arm '+lr,arm,lambda t,a:armshape(t,a),32,34)
    loft(s,'toasted articulated ogre knuckle '+lr,tip,lambda t,a:armshape(t,a,True),30,32)
@@ -146,6 +173,12 @@ def hotdish(s,large):
     f=sin(a);u=cos(a);cut=cos(6*a+3*t+i);r=sqrt(max(0,1-(2*t-1)**4))*(9+1.6*cut+.65*cos(15*a+18*t))
     p=(sign*(w-6*t-3)+r*u,34+12*i+21*t,-12+r*f+3*sign*i)
     c=mix(AMBER,VIOLET,.23*(1-cut));c=mix(c,WHITE,.13*max(0,cut)**4)
+    if large:
+     # Rind is not round smooth nuggets: distinct flattened facets
+     # along each chunky edge, same original support and top limits.
+     p=(p[0],p[1],p[2])
+     c=mix(AMBER,VIOLET,.96*max(0,min(1,(-cut-.06)*2.6)))
+     c=mix(c,WHITE,.40*max(0,cut)**5)
     return p,c
    loft(s,'irregular intact crisp potato ridge '+lr+str(i),'head',crisp,26,28)
    if large:
@@ -153,7 +186,12 @@ def hotdish(s,large):
      f=sin(a);x=cos(a);ridge=sin(6*a+13*t+i);crumb=cos(13*a+17*t)*cos(19*t-3*a)
      q=max(0,1-(2*t-1)**6)**.42*(10.8+1.1*ridge+.48*crumb)
      p=(sign*(12+i*5)+3*sign*t+x*q,67-6*i+27*t,1-13*i+q*f)
-     c=mix(AMBER,VIOLET,.11*(1+ridge)+.43*t**4+.12*max(0,-crumb)**3);c=mix(c,VIOLET,.62*max(0,min(1,(cos(4*a+7*t)*sin(5*a-6*t)-.12)*2)))
+     # Chunky squared baked tots with deep crumbling baked splits,
+     # actual relief on crest rather than toy spheres.
+     p=(p[0],p[1],p[2]+q*.12*f*max(0,ridge)*sin(pi*t))
+     patch=max(0,min(1,(cos(4*a+7*t)*sin(5*a-6*t)-.10)*4.1))
+     c=mix(AMBER,VIOLET,.95*patch)
+     c=mix(c,WHITE,.37*max(0,crumb)**3*(1-patch))
      return p,c
     loft(s,'baked tater tot crown/back ridge '+lr+str(i),'crest',tot,26,28)
     ell(s,'golden crunchy knuckle segment '+lr+str(i),tip,(sign*(w+2+6*i),26,24),(5,9,5),AMBER,shade=False,n=12,m=18)
@@ -162,7 +200,7 @@ def hotdish(s,large):
   # exposed sharp white teeth, same original head owner and jaw pivot.
   def opening(t,a):
    q=sin(pi*t)**.28;u=cos(a);v=sin(a)
-   return (16*q*math.copysign(abs(u)**.48,u),44-7*cos(pi*t),37+4*q*math.copysign(abs(v)**.5,v)),INK
+   return (20*q*math.copysign(abs(u)**.44,u),43-8*cos(pi*t)+2.5*q*abs(u),36.7+4.3*q*math.copysign(abs(v)**.5,v)),INK
   loft(s,'moving dark casserole ogre mouth','jaw',opening,20,24)
   for xx in (-12,-4,4,12):
    tube(s,'pointed pale ogre tooth '+str(xx),'head',[(xx,51,41,0,0),(xx,49,41,4,3),(xx,44,41,0,0)],WHITE,n=14,m=14)
@@ -203,6 +241,7 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'hotdish-family.blend'))
+if '--mesh-only' in sys.argv:raise SystemExit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
