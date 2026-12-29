@@ -711,12 +711,15 @@ impl<'a> Native<'a> {
             &&super::marais_rocks::paint(tile,glyph,self.light)
     }
     pub(super) fn draw_native_mushroom(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if !matches!(glyph,0xf7|0xc5){return false;}
+        if !matches!(glyph,0xf7|0xc5|0xeb){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
         let Some(roles)=self.field.tileset.collision.get(&format!("{block:02x}"))else{return false;};
         if self.field.block(x,y)!=Some(block){return false;}
+        if super::native_mushroom::shiner_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {
+            return super::native_mushroom::paint_shiner(tile,self.light);
+        }
         if let Some(wall)=super::native_mushroom::gunflint_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {
             return super::native_mushroom::paint_gunflint(tile,self.light,wall);
         }

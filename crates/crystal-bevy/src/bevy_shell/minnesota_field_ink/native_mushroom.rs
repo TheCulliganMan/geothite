@@ -85,9 +85,49 @@ pub(super) fn paint_gunflint(tile:&mut BattleTransitionTile,light:Light,wall:boo
     true
 }
 
+// Three exact Shiner Narrows mixed pine plots contain the same original
+// mushroom cap as the Johto f7 donor, at its private native eb address.
+pub(super) fn shiner_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],palette:u8,roles:&[String])->bool {
+    if name!="MnR15C00R00"||bank!="mn_shiner_narrows"||glyph!=0xeb||palette!=8
+        ||!roles.iter().map(String::as_str).eq(["WALL";4]){return false;}
+    let (expected,recipe)=match (u.div_euclid(4),v.div_euclid(4)) {
+        (8,4)=>(0xc5,[252,251,252,240,248,247,248,247,235,234,248,247,233,232,242,241]),
+        (2,10)=>(0xcd,[254,253,252,251,250,249,248,247,235,234,248,247,233,232,242,241]),
+        (14,12)=>(0xd1,[252,240,252,251,248,247,248,247,235,234,248,247,233,232,242,241]),
+        _=>return false,
+    };
+    block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+}
+pub(super) fn paint_shiner(tile:&mut BattleTransitionTile,light:Light)->bool {
+    let expected=match light{
+        Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
+        Light::Morning=>[[231,255,132],[255,199,133],[205,76,71],[112,43,60]],
+        Light::Night=>[[123,115,198],[173,140,160],[125,78,109],[24,41,82]],
+    };
+    tile.palette==expected&&paint(tile,light)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn three_shiner_caps_preserve_native_source(){
+        let cases=[(8,4,0xc5,[252,251,252,240,248,247,248,247,235,234,248,247,233,232,242,241]),
+        (2,10,0xcd,[254,253,252,251,250,249,248,247,235,234,248,247,233,232,242,241]),
+        (14,12,0xd1,[252,240,252,251,248,247,248,247,235,234,248,247,233,232,242,241])];
+        let roles=vec!["WALL".to_owned();4];
+        for (x,y,b,recipe) in cases {
+            let p=[x*4,y*4+2];
+            assert!(shiner_source("MnR15C00R00","mn_shiner_narrows",b,&recipe,0xeb,p,8,&roles));
+            assert!(!shiner_source("MnR15C00R00","mn_shiner_narrows",b,&recipe,0xeb,[p[0]+1,p[1]],8,&roles));
+            assert!(!shiner_source("MnR15C00R00","mn_shiner_narrows",b,&recipe,0xeb,p,8,&vec!["FLOOR".to_owned();4]));
+            for (light,palette) in [(Light::Day,[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]),(Light::Night,[[123,115,198],[173,140,160],[125,78,109],[24,41,82]])] {
+                let indices=SOURCE.map(|q|q-b'0');let mut tile=BattleTransitionTile{indices,palette,priority_from_row:None};
+                assert!(paint_shiner(&mut tile,light));assert_eq!(tile.palette[1..3],palette[1..3]);
+                for i in 0..64{if indices[i]>=2{assert_eq!(tile.indices[i],indices[i]);}}
+                assert!(tile.indices.iter().filter(|&&i|i==0).count()>=8);
+            }
+        }
+    }
     #[test]fn six_gunflint_mushrooms_keep_source_roles_and_snow_only_top_highlights(){
         let cases=[
             (15,7,0x5e,[217,216,217,216,213,212,213,212,197,196,209,208,195,194,205,204],"WALL",true,8),
