@@ -1082,3 +1082,88 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
     ensure!(checked==10,"all five exact native endpoint receipts");
     Ok(())
 }
+
+/// Six-badge Route 8 checkpoint: ordinary field input opens Mara's real
+/// trainer battle. Compare engine damage of the two complete prepared teams,
+/// not simulated campaign wins or a species-only replacement.
+#[test]
+fn route8_mara_actual_contact_and_six_badge_starter_pressure() -> Result<()> {
+    use crystal_core::state::BattleMemory;
+    const MAP: &str = "MnR08C01R00";
+    const ID: &str = "MN_R08_T06";
+    let (root, runtime) = winona::load();
+    let data = runtime.data();
+    let req = data.maps[MAP].trainer_scripts.values().find(|r|r.trainer_id==ID)
+        .context("Mara's real route trainer request")?.clone();
+    let authored = data.trainers.get(ID).context("Mara's authored team")?;
+    ensure!(req.source_script==ID && req.event_flag=="EVENT_MN_R08_TRAINER_06", "original interaction and receipt");
+    let group = data.maps[MAP].attributes.fishing_group.as_deref().context("Mara's fishing group")?;
+    // Disable only the positive origin guard in a separate in-memory catalog
+    // to obtain precisely the preceding prepared team, not an invented foe.
+    let mut prior = data.clone();
+    prior.fishing.groups.get_mut(group).context("old origin guard")?.bite_threshold=0;
+    let mut controller = interior_life::fixture_at_tile(&root,&runtime,MAP,(2,11));
+    {
+        let state=controller.shell.shell.session_mut().state_mut();
+        ensure!(state.storage.party.filled_slots()==0,"fresh checkpoint party");
+        for (species,level) in [("SLIPPERINA",33),("SCUTLET",30),("LATCHQUILL",32)] {
+            ensure!(state.storage.party.add_pokemon(data.create_pokemon(species,level,Dv::default())?),"checkpoint party");
+        }
+        state.badges.johto=[true,true,true,true,true,true,false,false];
+        state.sync_party_from_storage();
+    }
+    let checkpoint=controller.shell.shell.session().state().clone();
+    mark_runtime_snapshot_dirty(&mut controller.shell);
+    let old=match prior.trainer_battle_start(&checkpoint,req.clone())? {
+        TrainerBattleStartStatus::Started(b)=>b,
+        _=>anyhow::bail!("actual preceding Mara team unavailable"),
+    };
+    // Authenticated Guide sight ray ends at (2,11), directly west of Mara.
+    // Either the sight trigger or ordinary A contact may start this event.
+    winona::press(&mut controller,GameButton::Right);
+    let native_contact=controller.shell.shell.current_overworld_interaction_checked()?;
+    if controller.shell.pending_trainer_sight.as_ref().is_none_or(|s|s.interaction.script!=ID)
+        && controller.shell.pending_trainer_intro.as_ref().is_none_or(|s|s.source_script!=ID)
+        && controller.snapshot()?.battle.is_none() {
+        ensure!(native_contact.is_some_and(|event|event.script==ID),"actual Mara contact, not another actor");
+        winona::press(&mut controller,GameButton::A);
+    }
+    for _ in 0..48 {
+        if held_picnic::at_battle_menu(&controller) {break;}
+        winona::press(&mut controller,GameButton::A);
+    }
+    ensure!(held_picnic::at_battle_menu(&controller),"actual native battle menu from field input");
+    let state=controller.shell.shell.session().state();
+    let BattleMemory::Trainer {trainer_id,event_flag,source_script,enemy_party,..}=&state.battle else {
+        anyhow::bail!("no actual trainer battle");
+    };
+    ensure!(trainer_id==ID && source_script==ID && event_flag==&req.event_flag,"native original trainer and battle receipt");
+    ensure!(enemy_party.iter().map(|p|(p.species.id.as_str(),p.level)).eq([("SCUTLET",30),("CROSSPOUT",31)]),"exact current two partners");
+    ensure!(old.enemy_party.iter().map(|p|(p.species.id.as_str(),p.level)).eq([("SCUTLET",30),("TROLLURE",31)]),"exact preceding two partners");
+    ensure!(enemy_party[0]==old.enemy_party[0],"identical preceding first partner");
+    ensure!(enemy_party[1].moves.iter().all(|m|data.learnsets["CROSSPOUT"].iter().any(|entry|entry.0<=31&&entry.1==m.name)),"legal native level-31 moves");
+    for name in ["WAKE_SPLIT","FLAME_WHEEL","WATER_PULSE","SCARY_FACE"] {
+        ensure!(enemy_party[1].moves.iter().any(|m|m.name==name),"expected natural selected move {name}");
+    }
+    ensure!(authored.trainer_class=="FISHER","unchanged fisherman class");
+    // Three ordinary starter branches at a representative pre-Pine level.
+    // Same level, DVs, and native neutral weather/236 damage roll on both
+    // sides; these are matchup receipts, not a promise of actual fight wins.
+    let mut no_relief=0;
+    for starter in ["SLIPPERINA","RIMEPELT","PORTABEAU"] {
+        let lead=data.create_pokemon(starter,33,Dv::default())?;
+        let old_team=pressure(data,&lead,&old.enemy_party);
+        let new_team=pressure(data,&lead,enemy_party);
+        let old_second=pressure(data,&lead,&old.enemy_party[1..]);
+        let new_second=pressure(data,&lead,&enemy_party[1..]);
+        let old_reply=pressure(data,&old.enemy_party[1],std::slice::from_ref(&lead));
+        let new_reply=pressure(data,&enemy_party[1],std::slice::from_ref(&lead));
+        println!("Mara {starter}: max whole-team damage {old_team}% -> {new_team}%; second {old_second}% -> {new_second}%; player's best reply into second {old_reply}% -> {new_reply}%");
+        if new_team>=old_team {no_relief+=1;}
+        // Deliberately fail a severe loss of whole-encounter offensive
+        // pressure in any branch. This is a review threshold, not parity.
+        ensure!(new_team*100>=old_team*75,"Mara {starter} severe whole-team pressure drop: {old_team}% -> {new_team}%");
+    }
+    ensure!(no_relief>=2,"candidate weakens most starter matchups");
+    Ok(())
+}
