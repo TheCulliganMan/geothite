@@ -1736,7 +1736,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthJoPromise",
         SEARCH,
         &[
-            "JO: Here, his shift paper. ELLIS wrote the same car numbers twice. Someone changed the shipping orders after he signed them.",
+            "JO: Here, his shift papers. Both show the same car number and ELLIS's signature, but different destinations. Someone changed the shipping orders after he signed them.",
             "A neighbor saw Team ICE seal the freight hall. ELLIS never came out. He'll know which car took the pumps!",
             "Go straight north to RAIL DISPATCH. It's west of the GYM. Please bring ELLIS back safely!",
         ],
@@ -1812,7 +1812,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthJoFetchText",
         &[
             "JO: I kept his copies of the shipping orders right here.",
-            "Look at this. Two slips, the same car number!",
+            "Look at this. Two slips, the same car number and ELLIS's signature. But the destination is different on each!",
         ],
     );
     let mut acted = vec![

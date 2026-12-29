@@ -1049,7 +1049,7 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         c,
         "MnN2SouthJoFetchText",
         "04-minneapolis-papers",
-        &["shipping orders", "same car number"],
+        &["shipping orders", "same car number", "ELLIS's signature", "destination is different on each"],
         &["MN_MP_DISPATCHER_PARTNER"],
         false,
     )?;
@@ -1057,7 +1057,7 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         c,
         "MnN2SouthJoPromiseText",
         "05-minneapolis-ellis",
-        &["car numbers", "RAIL DISPATCH", "ELLIS", "GYM"],
+        &["same car number", "different destinations", "RAIL DISPATCH", "ELLIS", "GYM"],
         &["MN_MP_DISPATCHER_PARTNER"],
         true,
     )?;
