@@ -145,7 +145,7 @@ try {
     window.walkingBridge = createGameBridge(wasm, { timeoutMs: 120000 });
     if (synchronousAudio) {
       // Experimental control only: execute the SAME synthesizer on the UI thread.
-      const workerPath = scripts.match(/new URL\('(\.\/audio-worker(?:-[a-f0-9]{64})?\.js)'/)?.[1];
+      const workerPath = scripts.match(/new URL\('(\.\/audio-worker(?:-[a-f0-9]{64})?\.js(?:\?csp=20261229-v2)?)'/)?.[1];
       if (!workerPath) throw new Error('Missing audio worker');
       const workerSource = await (await fetch(workerPath)).text();
       const audioPath = workerSource.match(/from '(\.\/crystal-audio(?:-[a-f0-9]{64})?\.js)'/)?.[1];

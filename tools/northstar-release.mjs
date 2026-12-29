@@ -234,8 +234,8 @@ export async function checkSite(root, record) {
   const selectorSource = await read(selector[1]);
   assert.equal(sha(selectorSource), selector[2]);
   assert.ok(selectorSource.includes(module) && selectorSource.includes(binary));
-  const worker = player.match(/\.\/audio-worker-([a-f0-9]{64})\.js/);
-  assert.ok(worker, 'Missing versioned audio worker');
+  const worker = player.match(/\.\/audio-worker-([a-f0-9]{64})\.js(?=\?csp=20261229-v2')/);
+  assert.ok(worker, 'Missing versioned audio worker CSP revision');
   const audio = './crystal-audio-' + worker[1];
   assert.ok(player.includes('data-pack="' + release.hosted + '"'), 'Wrong player pack digest');
   const source = await read(worker[0]);

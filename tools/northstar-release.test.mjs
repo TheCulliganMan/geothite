@@ -13,6 +13,7 @@ import { installers, readUpdate, release, validateRelease } from './northstar-re
 import { stageClient } from './stage-northstar-client.mjs';
 import { refreshDexShell } from './refresh-northstar-dex-shell.mjs';
 import { writeGuideFixture } from './agent-guide-fixture.mjs';
+import { documentPolicy } from './northstar-policy.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const root = join(import.meta.dirname, '..');
@@ -183,6 +184,18 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   }
   const check = () => verifier.checkSite(site);
   const result = await check();
+  const currentPlayer = await readFile(join(site, 'player.html'), 'utf8');
+  const worker = currentPlayer.match(/\.\/audio-worker-[a-f0-9]{64}\.js\?csp=20261229-v2/);
+  assert.ok(worker, 'Explicit worker CSP cache revision is required');
+  const oldPlayer = currentPlayer.replace('?csp=20261229-v2', '');
+  const revisedPolicy = documentPolicy(currentPlayer, '/player.html');
+  const oldPolicy = documentPolicy(oldPlayer, '/player.html');
+  assert.equal(revisedPolicy.scripts.length, oldPolicy.scripts.length);
+  assert.equal(revisedPolicy.scripts.filter(hash => !oldPolicy.scripts.includes(hash)).length, 1);
+  assert.deepEqual(revisedPolicy.styles, oldPolicy.styles);
+  await writeFile(join(site, 'player.html'), oldPlayer);
+  await assert.rejects(check(), /Missing versioned audio worker CSP revision/);
+  await writeFile(join(site, 'player.html'), currentPlayer);
   const speciesPage=join(site,'pokedex/species/fixture.html');
   const currentSpecies=await readFile(speciesPage,'utf8');
   await writeFile(speciesPage,currentSpecies.replace('href="/#maps"','href="#maps"'));
