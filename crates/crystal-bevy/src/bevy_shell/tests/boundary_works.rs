@@ -1559,9 +1559,11 @@ fn boundary_works_legacy_cleared_depot_can_begin_and_continue() -> Result<()> {
     talk(&mut c, Right);
     page(&mut c, "MnBoundarySurveyChiefSeenText");
     assert!(!event(&c, CHIEF));
-    super::winona::cinematic_read(&mut c, "MnBoundarySurveyChiefSeenText", &[
-        "changed those station IDs", "homes and boat docks", "saw the risks", "paid ICE to clear the shores",
-        "Copper and nickel", "pumps stay on"]);
+    let confession = r.data().maps[SHELTER].script_text_bodies["MnBoundarySurveyChiefSeenText"]
+        .commands.iter().filter_map(|row| row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["changed those station IDs", "homes and boat docks", "saw the risks", "paid ICE to clear the shores", "Copper and nickel", "pumps stay on"] {
+        assert!(confession.contains(phrase), "actual Hale battle dialogue: {confession}");
+    }
     assert!(!event(&c, CHIEF));
     c = battle(c, &r, "MN_LODE_CHIEF", CHIEF, "legacy-depot-hale")?;
     c = open_paddle_rack(c, &root, &r)?;

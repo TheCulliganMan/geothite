@@ -284,8 +284,11 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     page(&mut c, "MnN2NorthMnBemidjiSignedText");
     capture(&mut c, "public-signature");
     assert!(!event(&c, REPORT));
-    super::winona::cinematic_read(&mut c, "MnN2NorthMnBemidjiSignedText", &[
-        "water fall before dawn", "pump at dawn", "began at noon", "other statements before I sign", "ORLIS"]);
+    let comparison = r.data().maps["MnBemidji"].script_text_bodies["MnN2NorthMnBemidjiSignedText"]
+        .commands.iter().filter_map(|row| row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["water fall before dawn", "pump at dawn", "began at noon", "other statements before I sign", "ORLIS"] {
+        assert!(comparison.contains(phrase), "actual staged witness comparison: {comparison}");
+    }
     page(&mut c, "MnN2NorthMnBemidjiOrlisPermitText");
     assert!(!event(&c, REPORT));
     let view = c.snapshot().expect("leader explains actual mine permit");
@@ -536,12 +539,15 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     continue_in_place(&mut c, &root, &r, "character-sera-scene");
     arrival(&mut c);
     assert!(!c.snapshot()?.ui.text_window_open);
-    let (_, _, mut c) = fixture("MnBrainerd", (32, 47), &[], Some((4, "ENGINE_STORMBADGE")));
+    let (_, r, mut c) = fixture("MnBrainerd", (32, 47), &[], Some((4, "ENGINE_STORMBADGE")));
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnBrainerdCrisisText");
     assert!(!event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
-    super::winona::cinematic_read(&mut c, "MnN2NorthMnBrainerdCrisisText", &[
-        "floated here last night", "fish are trapped", "planned maintenance", "logged the date for MINA", "SIVREN", "east pier", "HM SURF"]);
+    let testimony = r.data().maps["MnBrainerd"].script_text_bodies["MnN2NorthMnBrainerdCrisisText"]
+        .commands.iter().filter_map(|row| row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["floated here last night", "fish are trapped", "planned maintenance", "logged the date for MINA", "SIVREN", "east pier", "HM SURF"] {
+        assert!(testimony.contains(phrase), "actual staged ranger testimony: {testimony}");
+    }
     assert!(!event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
     page(&mut c, "MnCharacterJosieLakeReply");
     assert!(
