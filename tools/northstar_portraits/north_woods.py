@@ -25,11 +25,11 @@ def carve(m):
     name = m.name
     if name == "Musketunge":
         cover = "Gill gasket|Pressure chamber|Operculum|Inner coil|Intake|Tide line"
-        m.pair(cover, (1.12, 1.11, 1.15))
+        m.pair(cover, (1.03, 1.04, 1.08))
         m.shape("Muskie bar", (1.18, 1.24, 1.1))
         m.shape("Pectoral", (1.12, 1.26, 1.10), "top")
         m.sweep("*", 2, -.07, -.65, (0., -.052, .066))
-        m.tint("*", "373ab9", .78, "493da7")
+        m.tint(cover, "b3c4cb", .15, "a4bdcd")
     elif name == "Tugget":
         m.pair("Pad|Toe", (.86, 1.04, .96), "floor")
         m.pair("Mitten|Knuckle", (.98, 1.10, 1.17))
