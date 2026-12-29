@@ -537,6 +537,52 @@ fn route18_native_diagonal_shore_masks_freeze_without_changing_floor() -> Result
     Ok(())
 }
 
+/// The actual 0f native Route2 Guide exposed fourteen unfrosted fieldstone
+/// crowns; bridge-pier copies are excluded from this native art regression.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route2_native_fieldstone_crowns_collect_powder_and_preserve_clear() -> Result<()> {
+    let(root,runtime)=badge_trails::load();
+    let(green,snow)=preview_dates()?;
+    let name="MnR02C00R00";let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(30,22));
+    let blocks=map.blocks.clone();
+    let section=Section{map:name.into(),x:0,y:0,width:60,height:44};
+    let stone_sites=[(4,6,0x40),(7,6,0x41),(23,6,0x13),(23,9,0x13),(11,19,0x13)];
+    let mask=[
+        b"0000033300033111003110000310000003100000030110000300011103100000",
+        b"3300000011330000001130000000130000001300001103001100030000001300",
+        b"0321100003222111032222110322221102322211002332110002233300000222",
+        b"0011230011222300122223001222230012223200123320003322000022000000",
+    ];
+    for (date,hour,frost) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)]{
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let original=if hour==12{[[255,247,206],[214,189,148],[148,123,107],[74,57,66]]}
+            else{[[165,156,214],[123,115,173],[82,74,132],[33,33,66]]};
+        let snowy=if hour==12{[[213,228,239],[236,247,254]]}else{[[101,112,204],[112,121,216]]};
+        let mut crowns=0;
+        for (bx,by,block) in stone_sites {
+            ensure!(blocks[by*30+bx]==block);
+            let anchors:&[(usize,usize)]=match block {0x40=>&[(0,0)],0x41=>&[(0,16)],0x13=>&[(0,0),(16,0),(0,16),(16,16)],_=>unreachable!()};
+            for &(dx,dy)in anchors{
+                let mut cap_pixels=0;
+                for y in 0..16 {for x in 0..16{
+                    let ink=(mask[y/8*2+x/8][y%8*8+x%8]-b'0')as usize;
+                    let c=pixels.get_pixel((bx*32+dx+x)as u32,(by*32+dy+y)as u32).0;
+                    if !frost||ink==3||ink==2 {ensure!(c[..3]==original[ink],"stone ink changed outside original crown");}
+                    if frost&&c[..3]==snowy[1]{cap_pixels+=1;}
+                }}
+                if frost{ensure!(cap_pixels>24,"native stone crown still bare");}
+                crowns+=1;
+            }
+        }
+        ensure!(crowns==14);
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks);
+    Ok(())
+}
+
 /// Route 3's southern ornamental water garden is fenced, isolated from
 /// the actual northern river, and must visually freeze without rod access.
 #[test]
