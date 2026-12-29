@@ -5544,6 +5544,83 @@ mod northstar_pack_boot_smoke {
 
     #[test]
     #[ignore = "requires an explicitly selected verified Northstar pack"]
+    fn actual_brook_trainer_identities_keep_their_distinct_native_field_banks() -> Result<()> {
+        // Load through the production constructor, including late route
+        // materialization, trainer wardrobes, and approach-trainer overlays.
+        // The raw pack alone has stale Route 1 coordinates/class sprite.
+        let path = std::path::PathBuf::from(std::env::var_os("CRYSTAL_WINONA_TEST_PACK")
+            .context("explicit Northstar hosted pack")?).canonicalize()?;
+        let root = AssetRoot::new(path.parent().context("pack parent")?);
+        let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(&path)?;
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+        let data = runtime.data();
+        let expected = [
+            ("MnR01C00R00", "MN_R01_T01", (40, 25), "YOUNGSTER",
+                "SPRITE_MN_VAR_YOUNGSTER_CEDAR", "mn_var_youngster_cedar",
+                "SPRITEMOVEDATA_STANDING_UP", 5),
+            ("MnMississippiLowerWoodsC00R02", "MN_RIVER_FUN_LOWER_BROOK", (33, 23),
+                "COOLTRAINERF", "SPRITE_COOLTRAINER_F", "mn_portrait_cooltrainer_f",
+                "SPRITEMOVEDATA_STANDING_LEFT", 2),
+        ];
+        for (map, id, xy, class, sprite, portrait, movement, radius) in expected {
+            let trainer = data.trainers.get(id).with_context(|| format!("trainer {id}"))?;
+            assert_eq!(trainer.name, "BROOK", "{id}");
+            assert_eq!(trainer.trainer_class, class, "{id}");
+            assert_eq!(runtime.trainer_portrait(id, class), portrait, "{id}");
+            let room = data.maps.get(map).with_context(|| format!("map {map}"))?;
+            let matching = room.objects.iter().filter(|object| object.script == id).collect::<Vec<_>>();
+            assert_eq!(matching.len(), 1, "{map}: duplicate or missing {id}");
+            let actor = matching[0];
+            assert_eq!(actor.object_identifier.as_deref(), Some(id));
+            assert_eq!((actor.x, actor.y), xy, "{id} moved away from final post");
+            assert_eq!(actor.sprite, sprite, "{id} wrong native art bank");
+            assert_eq!(actor.spritemovedata, movement);
+            assert_eq!(actor.radius, radius);
+            assert!(actor.sprite_has_facings, "{id} missing directional frames");
+            assert_ne!(actor.sprite, "SPRITE_MN_VAR_COOLTRAINER_F_LAKE", "not the same Brook");
+        }
+
+        // The precise active runtime assets, not just the roster strings.
+        let cedar = runtime.runtime_file("gfx/sprites/mn_var_youngster_cedar.color.png")
+            .context("active Route 1 Brook colour sprite bank")?;
+        let cedar = image::load_from_memory(cedar)?.to_rgba8();
+        assert_eq!(cedar.dimensions(), (16, 96));
+        assert_eq!(runtime.runtime_file("gfx/sprites/mn_var_youngster_cedar.2bpp")
+            .context("cedar native fallback")?.len(), 384);
+        let idle = image::imageops::crop_imm(&cedar, 0, 2 * 16, 16, 16).to_image();
+        let step = image::imageops::crop_imm(&cedar, 0, 5 * 16, 16, 16).to_image();
+        for y in 0..11 {
+            for x in 0..16 { assert_eq!(idle.get_pixel(x, y), step.get_pixel(x, y + 1)); }
+        }
+        for x in 0..16 { assert_eq!(step.get_pixel(x, 0)[3], 0); }
+        let planted = (0..16).filter(|&x| idle.get_pixel(x, 15)[3] != 0).collect::<Vec<_>>();
+        let walking = (0..16).filter(|&x| step.get_pixel(x, 15)[3] != 0).collect::<Vec<_>>();
+        assert_eq!(planted, vec![5, 6, 7, 8, 9]);
+        assert_eq!(walking, vec![4, 5, 6, 7, 11, 12, 13]);
+        let lower = runtime.runtime_file("gfx/sprites/cooltrainer_f.png")
+            .context("Lower Woods Brook unchanged Crystal bank")?;
+        assert_eq!(image::load_from_memory(lower)?.to_rgba8().dimensions(), (16, 96));
+        use sha2::{Digest, Sha256};
+        // Exact original bank observed in the verified dd083 deployed pack.
+        assert_eq!(format!("{:x}", Sha256::digest(lower)),
+            "7b537b4dbc3a3555df0ab78bb2ae8ea2a3085874dbebc15752542e9f2f802764");
+        assert_ne!(runtime.runtime_file("gfx/sprites/mn_var_cooltrainer_f_lake.color.png")
+            .context("separate blue-shade Cooltrainer bank")?, lower);
+
+        // A real already-horizontal trainer for the next visual receipt;
+        // do not turn either stationary Brook into a scripted substitute.
+        let eli = data.maps["MnR06C00R00"].objects.iter()
+            .find(|actor| actor.script == "MN_R06_T05")
+            .context("native Route 6 horizontal Forager")?;
+        assert_eq!(eli.object_identifier.as_deref(), Some("MN_R06_T05"));
+        assert_eq!((eli.x, eli.y), (27, 23));
+        assert_eq!(eli.sprite, "SPRITE_MN_VAR_FORAGER");
+        assert_eq!(eli.spritemovedata, "SPRITEMOVEDATA_WALK_LEFT_RIGHT");
+        assert!(eli.move_range_x > 0 && eli.sprite_has_facings);
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requires an explicitly selected verified Northstar pack"]
     fn actual_northstar_pack_boot_materializes_optional_weather_registration() -> Result<()> {
         // This is the production runtime constructor, not a Bevy window or
         // a mock scene table. Run once per selected old/current hosted pack
