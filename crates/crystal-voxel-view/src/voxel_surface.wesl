@@ -2056,6 +2056,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var source_road = false;
     var source_fabric = false;
     var ns_floor_kind = -1.0;
+    // UV-less meshes must retain neutral material roles.
+    var training_floor = false;
+    var lower_geo = false;
     var town_source_paint = false;
     var town_ceramic = false;
     var town_glass = false;
@@ -2499,7 +2502,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     // Native indoor drill courts. Separate positive UV range; existing
     // shoreline coordinates occupy this x range only at negative y.
-    let training_floor=in.uv.x>=88100.0 && in.uv.x<88400.0 && in.uv.y>=51000.0 && in.uv.y<53048.0;
+    training_floor=in.uv.x>=88100.0 && in.uv.x<88400.0 && in.uv.y>=51000.0 && in.uv.y<53048.0;
     if training_floor {
         let k=floor((in.uv.y-51000.0)/512.0);
         let p=vec2<f32>(in.uv.x-88100.0,in.uv.y-51000.0-k*512.0);
@@ -2509,7 +2512,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     // Exact lower-cave source film: positive UVs separate from live
     // shoreline / training courts and every ordinary atlas coordinate.
-    let lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<61144.0;
+    lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<61144.0;
     if lower_geo {
         let k=floor((in.uv.y-55000.0)/2048.0);
         let loc=in.uv.y-55000.0-k*2048.0;
