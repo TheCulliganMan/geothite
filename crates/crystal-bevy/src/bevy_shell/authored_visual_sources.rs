@@ -1042,14 +1042,14 @@ mod farm_plot_projection_tests {
     fn grand_marais_cobble_source_is_preserved_without_grass_or_timber_donors() {
         use crystal_core::northstar::marais_boardwalk as shore;
         let mut hits=0;
-        for y in 0..76 {for x in 0..80 {for b in [0x8a,0x8b,0x8c,0x8d,0xb3] {for glyph in [6,216,217,218,219] {
+        for y in 0..76 {for x in 0..80 {for b in [0x8a,0x8b,0x8c,0x8d,0xb3,0xb7,0xad] {for glyph in [6,216,217,218,219] {
             let(c,r)=((x%4)as usize,(y%4)as usize);
             if !shore::cobble("MnGrandMarais",shore::BANK,x,y,b,c,r,glyph){continue;}
             let before=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:1,subtile_row:r as u8,subtile_column:c as u8,tile_index:6};
             let mut after=before.clone();Projection::farm_plot_source("MnGrandMarais",shore::BANK,x,y,b,c,r,glyph as u8,&mut after);
             assert_eq!(after.tileset_id.as_ref(),shore::BANK);assert_eq!((after.metatile_id,after.tile_index),(b,glyph));hits+=1;
         }}}}
-        assert_eq!(hits,200);
+        assert_eq!(hits,232);
     }
 
     #[test]

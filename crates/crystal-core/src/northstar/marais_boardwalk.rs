@@ -82,6 +82,11 @@ pub fn cobble(
         (10, 7) | (10, 12) | (11, 13) | (16, 15) => 0x8b,
         (15, 15) => 0x8d,
         (12, 12) if col < 2 => 0xb3,
+        // The same pale sand continues down the mixed boardwalk edge.
+        // These exact 32 native FLOOR phases contain no pebbles, paving
+        // joints, timber or vegetation. Do not leave a false concrete rim.
+        (12, 13) if col < 2 => 0xb7,
+        (13, 10..=12) if col >= 2 => 0xad,
         _ => return false,
     };
     if b != block {
@@ -93,6 +98,8 @@ pub fn cobble(
         0x8c => [6, 6, 6, 6, 6, 6, 6, 6, 6, 219, 6, 6, 6, 6, 216, 217],
         0x8d => [6, 6, 6, 6, 6, 6, 6, 218, 6, 6, 6, 6, 219, 6, 6, 6],
         0xb3 => [6, 6, 67, 67, 6, 6, 67, 67, 6, 219, 67, 67, 6, 6, 67, 67],
+        0xb7 => [6, 6, 67, 67, 6, 6, 67, 67, 6, 6, 67, 67, 6, 6, 67, 67],
+        0xad => [67, 67, 6, 6, 67, 67, 6, 6, 67, 67, 6, 6, 67, 67, 6, 6],
         _ => return false,
     };
     art[row * 4 + col] == glyph
@@ -105,7 +112,7 @@ fn exact_sand_cobble_and_harbor_timber_are_disjoint() {
     let mut stones = 0;
     for y in 0..76 {
         for x in 0..80 {
-            for b in [0x8a, 0x8b, 0x8c, 0x8d, 0xb3] {
+            for b in [0x8a, 0x8b, 0x8c, 0x8d, 0xb3, 0xb7, 0xad] {
                 for glyph in [6, 67, 216, 217, 218, 219] {
                     let (c, r) = ((x % 4) as usize, (y % 4) as usize);
                     if cobble("MnGrandMarais", BANK, x, y, b, c, r, glyph) {
@@ -129,5 +136,5 @@ fn exact_sand_cobble_and_harbor_timber_are_disjoint() {
             }
         }
     }
-    assert_eq!((sand, stones), (200, 32));
+    assert_eq!((sand, stones), (232, 32));
 }

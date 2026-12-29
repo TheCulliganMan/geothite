@@ -250,7 +250,10 @@ fn sand_cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, glyph:
                 out,
                 corners.map(|q| point(q[0], q[1])),
                 [0., 1., 0.],
-                [crate::scenery_finish::ATLAS_PAINT_UV; 4],
+                // Native dusty terrain role 6, not untextured studio
+                // pigment. Sand grains follow the fixed map coordinates
+                // and carry no city-brick joints, even across cells.
+                corners.map(|q| [66000. + p.x as f32 + q[0], -60000. + p.y as f32 + q[1]]),
                 corners.map(|q| ink(q[0], q[1])),
             );
         }
@@ -333,6 +336,11 @@ fn native_marais_sand_and_cobbles_are_low_continuous_and_weathered() {
         );
         assert_eq!(clear.positions, snow.positions);
         assert_eq!(clear.indices, snow.indices);
+        assert_eq!(clear.uvs, snow.uvs);
+        for (p, uv) in clear.positions[..64].iter().zip(&clear.uvs[..64]) {
+            assert!((uv[0] - (66013. + p[0] / 8.)).abs() < 0.008);
+            assert!((uv[1] - (-59975. + p[2] / 8.)).abs() < 0.008);
+        }
         assert_ne!(clear.colors, snow.colors);
         assert!(clear.positions.iter().all(|p| p[0] >= 0.
             && p[0] <= 8.
