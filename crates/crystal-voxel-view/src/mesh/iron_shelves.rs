@@ -190,7 +190,7 @@ pub(in crate::mesh) fn mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSour
 // authenticated ledges above. The grass and stair/floor quadrants are not
 // wall owners, and no part joins the physical plateau registry.
 pub(in crate::mesh) fn mixed_mine_wall_site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
-    if map != "MnR10C00R00" || s.tileset_id.as_ref() != "mn_iron_descent_thaw" {
+    if map != "MnR10C00R00" {
         return false;
     }
     let (bx, bz) = (p[0].div_euclid(4), p[1].div_euclid(4));
@@ -204,7 +204,17 @@ pub(in crate::mesh) fn mixed_mine_wall_site(map: &str, p: [i32; 2], s: &VisualTi
         (9, 7) if r < 2 && c >= 2 => (0xa9, 242), // upper-right wall, other floor
         _ => return false,
     };
-    s.metatile_id == b && s.tile_index == g && s.subtile_column == c && s.subtile_row == r
+    // Incoming ridge_steps authenticates the complete $a6 source drawing
+    // (top FLOOR/FLOOR, lower WALL/FLOOR) before its four lower-left
+    // phases project to Johto $72/$4c. Preserve that exact mine material
+    // after projection, while upper caps and the right-hand tread stay
+    // entirely under the new stair treatment. The other $a6 at (5,10)
+    // is not part of this mine finish, nor is any D7/HOP_DOWN block.
+    let exact = s.tileset_id.as_ref() == "mn_iron_descent_thaw"
+        && s.metatile_id == b && s.tile_index == g;
+    let projected_stair_wall = b == 0xa6 && s.tileset_id.as_ref() == "johto"
+        && s.metatile_id == 0x72 && s.tile_index == 0x4c;
+    (exact || projected_stair_wall) && s.subtile_column == c && s.subtile_row == r
 }
 
 /// Authenticate a shared exposed blocked wall column, not a cap, cave or

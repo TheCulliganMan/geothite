@@ -173,6 +173,29 @@ fn native_mixed_mine_wall_material_keeps_grass_stair_floor_and_hop_phases() {
         }
     }
     assert_eq!((wall_count, other_count),(72,104));
+    // The authenticated new ridge_steps A6 projection owns the same four
+    // lower-left wall phases, without adding physical relief ownership.
+    let mut projected_count=0;
+    for r in 0..4u8 { for c in 0..4u8 {
+        let p=[64+i32::from(c),24+i32::from(r)];
+        let src=source_with_tile(0x72,c,r,0x4c);
+        let wall = r>=2 && c<2;
+        assert_eq!(iron_shelves::mixed_mine_wall_site(WEST,p,&src),wall);
+        assert!(!iron_shelves::mine_wall_site(WEST,p,&src));
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,[20+i32::from(c),40+i32::from(r)],&src));
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,[48+i32::from(c),40+i32::from(r)],&src));
+        let cap=source_with_tile(0x71,c,r,0x3c);
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,p,&cap));
+        let mut tread=source_with_tile(0xa6,c,r,97);
+        tread.tileset_id="mn_ridge_tread".into();
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,p,&tread));
+        let mut wrong=src.clone();wrong.tile_index=0x3c;
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,p,&wrong));
+        wrong=src.clone();wrong.subtile_column^=1;
+        assert!(!iron_shelves::mixed_mine_wall_site(WEST,p,&wrong));
+        projected_count+=usize::from(iron_shelves::mixed_mine_wall_site(WEST,p,&src));
+    }}
+    assert_eq!(projected_count,4);
     let mut f=frame(4,4,(0..16).map(|i| {
         let mut s=source_with_tile(0xa8,(i%4)as u8,(i/4)as u8,if i<8{227}else{244});
         s.tileset_id="mn_iron_descent_thaw".into();s
