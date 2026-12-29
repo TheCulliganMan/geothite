@@ -97,6 +97,11 @@ for stage,species in enumerate(('taconib','pelletank','taconarch'),1):
   y=57-(12 if stage==1 else 8 if stage==2 else 7)*t+r*(20-10*t)*math.copysign(abs(v)**(.76 if stage<3 else .49),v)
   z=19+54*t
   ridge=clamp((.15-abs(abs(u)-.48))*10)*clamp(v+.65)
+  if stage==2:
+   # Slate armored muzzle keeps narrow dark nasal rim and cheek facets.
+   muzzle=clamp((t-.63)*4.0)*clamp((.26-v)*3.5)
+   side=clamp((abs(u)-.72)*4)*clamp((.52-v)*2.4)
+   ridge=max(ridge,muzzle*.94,side*.80)
   return(x,y,z),pigment(.035,.96*(1-ridge),.95*ridge)
  mesh_part(species,'angular long reptile skull and integrated snout','head',30,30,skull,0)
  oval(species,'moving broad armored reptile lower jaw','jaw',(0,36,52),(17,8,23),lambda t,u,v:pigment(.05,.2*clamp(v),.95),18,26)
@@ -133,6 +138,19 @@ for stage,species in enumerate(('taconib','pelletank','taconarch'),1):
     lip=clamp((-f-.64)*5)*clamp(v+.95)
     pigment_light=clamp((v+.42)*2)*(.96-.66*lip)
     return(x,py,pz),pigment(.025,pigment_light,.97*(1-pigment_light))
+   if stage==2:
+    # Mid-stage original has jagged angular pellet boulders with dark
+    # separated slabs, rather than peaked dragon fins like its baby.
+    x=u*32.4
+    f=math.copysign(abs(f)**.28,f);v=math.copysign(abs(v)**.34,v)
+    shoulders=.55+.45*clamp(1-abs(u)*1.8)
+    py=y-15*u*u+r*(13+6*shoulders)*v
+    pz=z-8*u*u+r*14.8*f-4*r*v
+    lip=clamp((abs(f)-.83)*8)*clamp(v+.92)
+    crease=clamp((.15-abs(abs(u)-.47))*8)*clamp(v+.85)
+    side=clamp((v+.62)*2.4)
+    shade=max(lip*.90,crease*.62,1-side)
+    return(x,py,pz),pigment(.03,.96*(1-shade),.98*shade)
    crest=math.exp(-(u/.27)**2)
    x=u*(27+2.7*stage)
    py=y-15*u*u+r*(12+stage*2+7*crest-2.3*math.exp(-((abs(u)-.33)/.11)**2))*v
@@ -156,9 +174,27 @@ for stage,species in enumerate(('taconib','pelletank','taconarch'),1):
   arm='left' if s<0 else 'right'
   if stage==3:
    oval(species,'moving armored shoulder mineral plate',arm,(s*24,38,16),(17+stage,17,17),lambda t,u,v,s=s:pigment(.025,.96*clamp((s*u-.1)*4),.97*clamp((.52-s*u)*4)),16,18)
+  elif stage==2:
+   def shoulder(t,a):
+    r=wave(t);u=math.cos(a);v=math.sin(a)
+    x=s*24+r*19*math.copysign(abs(u)**.40,u)
+    y=38-17*math.cos(PI*t)
+    z=16+r*17*math.copysign(abs(v)**.37,v)
+    facet=clamp((s*u-.12)*4)*clamp((.82-abs(math.cos(PI*t)))*5)
+    return(x,y,z),pigment(.03,.96*facet,.98*(1-facet))
+   mesh_part(species,'moving armored shoulder mineral plate',arm,16,18,shoulder,0)
   else:
    oval(species,'moving armored shoulder mineral plate',arm,(s*24,38,16),(17+stage,17,17),lambda t,u,v:pigment(.035,.85*clamp(v+.3),.97*clamp(.63-v)),16,18)
-  if stage>1:
+  if stage==2:
+   def haunch(t,a):
+    r=wave(t);u=math.cos(a);v=math.sin(a)
+    x=s*25+r*15*math.copysign(abs(u)**.40,u)
+    y=43-15*math.cos(PI*t)
+    z=-28+r*15*math.copysign(abs(v)**.38,v)
+    p=clamp((s*u-.03)*4)*clamp((.86-abs(math.cos(PI*t)))*5)
+    return(x,y,z),pigment(.03,.97*p,.98*(1-p))
+   mesh_part(species,'rear ore haunch facet','body',16,20,haunch,0)
+  elif stage>1:
    oval(species,'rear ore haunch facet','body',(s*25,43,-28),(15,15,15),lambda t,u,v,s=s:pigment(.025,.96*clamp((s*u-.1)*4),.97*clamp((.52-s*u)*4)) if stage==3 else pigment(.04,.91*clamp(v+.55),.94*clamp(-v+.29)),16,20)
   for joint,z in [('foot_'+('left' if s<0 else 'right'),24),('hind_'+('left' if s<0 else 'right'),-34)]:
    curve(species,'weight-bearing muscular ore dragon leg',joint,16,18,lambda t,s=s,z=z:(s*(23+5*t),40-32*t,z+4*t),lambda t:12+stage*(1-.27*t),lambda t:12*(1-.24*t),lambda t,u,v:pigment(.04,.91*clamp(v+.45),.96*clamp(.7-v)))
