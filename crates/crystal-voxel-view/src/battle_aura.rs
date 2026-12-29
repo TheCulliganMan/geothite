@@ -1,4 +1,5 @@
-//! Retained, render-only body fire and vapor. These are anatomy, not move cues.
+//! Retained, render-only body fire, vapor and Kettlurk wave spray.
+//! These are anatomy, not move cues.
 //! Shared shader/quad assets and a fixed pool per emitter bound CPU/GPU cost.
 use super::*;
 use crate::species_rig::SpeciesRig;
@@ -15,6 +16,7 @@ const SHADER: Handle<Shader> = Handle::Uuid(
 );
 const SLOTS: usize = 8;
 const MAX_EMITTERS: usize = 24;
+const WATER_SLOTS: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -22,6 +24,7 @@ enum Kind {
     Ember,
     Vapor,
     FireVolume,
+    WaterSpray,
 }
 impl Kind {
     fn index(self) -> usize {
@@ -99,7 +102,7 @@ struct Instance {
 pub(super) struct Auras {
     instances: [Option<Instance>; 4],
     quads: [Handle<Mesh>; SLOTS],
-    materials: [[Handle<AuraMaterial>; 4]; 4],
+    materials: [[Handle<AuraMaterial>; 5]; 4],
 }
 
 pub(super) fn register(app: &mut App) {
@@ -130,7 +133,7 @@ fn setup(
     });
     auras.materials = std::array::from_fn(|_| {
         std::array::from_fn(|index| {
-            let kind = [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume][index];
+            let kind = [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume, Kind::WaterSpray][index];
             let (cool, hot) = colors(kind);
             materials.add(AuraMaterial {
                 parameters: Vec4::new(0.0, index as f32, 0.0, 0.0),
@@ -219,7 +222,43 @@ fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
     Some((Kind::Fire, outer))
 }
 
+// Separate non-removing live droplets. Every emitter starts from a
+// real vertex of an actual crest or grounded splash, using its exact
+// skin weights. The 3x4 small billboards add no new collision, geometry
+// bounds, shadow caster, move cue, or particle simulation state.
+fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
+    if rig.species.name() != "kettlurk" {
+        return Vec::new();
+    }
+    let highest = |part: &crate::species_rig::Anatomy| {
+        part.vertices.clone().max_by(|&a,&b|
+            rig.neutral.positions[a][1].total_cmp(&rig.neutral.positions[b][1])).unwrap()
+    };
+    let crest=rig.anatomy.iter()
+        .filter(|p|p.name.contains("/raised blade of spiral foam-"))
+        .max_by(|a,b|rig.neutral.positions[highest(a)][1]
+            .total_cmp(&rig.neutral.positions[highest(b)][1])).expect("authored upper crest");
+    let spray_left=rig.anatomy.iter().find(|p|p.name.contains("/jagged base spray blade 3-"))
+        .expect("authored left foot wash");
+    let spray_right=rig.anatomy.iter().find(|p|p.name.contains("/jagged base spray blade 4-"))
+        .expect("authored right foot wash");
+    [crest,spray_left,spray_right].into_iter().map(|part|{
+        let i=highest(part);
+        Emitter {
+            root:Vec3::from_array(rig.neutral.positions[i]),
+            joints:rig.joint_indices[i],
+            weights:rig.joint_weights[i],
+            height:0.105,
+            width:0.085,
+            kind:Kind::WaterSpray,
+        }
+    }).collect()
+}
+
 fn emitters(rig: &SpeciesRig) -> Vec<Emitter> {
+    if rig.species.name()=="kettlurk" {
+        return water_emitters(rig);
+    }
     let parts: Vec<_> = rig
         .anatomy
         .iter()
@@ -344,6 +383,12 @@ fn colors(kind: Kind) -> (Vec4, Vec4) {
             Vec4::new(0.15, 0.025, 0.28, 1.0),
             Vec4::new(0.54, 0.16, 0.78, 1.0),
         ),
+        // Original normal four-ink cyan and pale foam in linear space,
+        // then mapped by the creature's own alternate palette below.
+        Kind::WaterSpray => (
+            Vec4::new(0.122,0.61,0.85,1.),
+            Vec4::new(0.96,0.99,1.,1.),
+        ),
     }
 }
 fn timing(slot: usize) -> (f32, f32) {
@@ -357,6 +402,17 @@ fn particle_pose(emitter: &Emitter, slot: usize, elapsed: f32, up: Vec3) -> (Vec
     let (phase, rate) = timing(slot);
     let age = (elapsed * rate + phase).fract();
     let angle = phase * TAU + elapsed * 1.7;
+    if emitter.kind == Kind::WaterSpray {
+        // Short, separate falling droplets: capillary spray follows the
+        // bearer then sweeps outward under gravity, not a vapor cloud.
+        let outward=Vec3::new(emitter.root.x,0.,emitter.root.z).normalize_or_zero();
+        let tangent=Vec3::new(outward.z,0.,-outward.x);
+        let drift=outward * emitter.width * age * (0.7+0.35*phase)
+            + tangent * (0.28 * emitter.width * age * (2.*phase-1.));
+        let lift=emitter.height * (2.6*age*(1.-age)-0.24*age);
+        let size=0.019+0.013*(1.-age)+0.004*phase;
+        return (drift+up*lift,Vec2::new(size*0.62,size*1.6));
+    }
     if emitter.kind == Kind::Vapor {
         let drift =
             Vec3::new(angle.cos(), (angle * 0.7).sin() * 0.65, angle.sin()) * emitter.width * 0.17;
@@ -400,6 +456,7 @@ pub(super) fn sync(
     layout: Res<BattleSceneLayout>,
     time: Res<Time>,
     flash: Res<BattleFlashMode>,
+    reduced: Option<Res<crate::ReducedMotion>>,
     mut auras: ResMut<Auras>,
     mut materials: ResMut<Assets<AuraMaterial>>,
     actors: Query<(&Transform, &RenderLayers), (With<BattleActor>, Without<AuraParticle>)>,
@@ -453,8 +510,11 @@ pub(super) fn sync(
                                 commands.entity(actor.entity).add_child(entity);
                             }
 
-                            for slot in 0..SLOTS {
-                                let kind = if emitter.kind == Kind::Vapor {
+                            let slots=if emitter.kind==Kind::WaterSpray { WATER_SLOTS } else { SLOTS };
+                            for slot in 0..slots {
+                                let kind = if emitter.kind==Kind::WaterSpray {
+                                    Kind::WaterSpray
+                                } else if emitter.kind == Kind::Vapor {
                                     Kind::Vapor
                                 } else if slot >= 3 {
                                     Kind::Ember
@@ -506,7 +566,7 @@ pub(super) fn sync(
             }
         }
         let elapsed = instance.elapsed;
-        for kind in [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume] {
+        for kind in [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume,Kind::WaterSpray] {
             let (cool, hot) = colors(kind);
             let map = |value: Vec4| {
                 let mut color = value.to_array();
@@ -572,6 +632,13 @@ pub(super) fn sync(
         let Ok((root, actor_layers)) = actors.get(instance.owner) else {
             continue;
         };
+        let emitter = &instance.emitters[particle.emitter];
+        // Source native palette flashes and reduced motion own the
+        // presentation: hide detached droplets temporarily, not the skin.
+        let shown=shown && (emitter.kind!=Kind::WaterSpray
+            || (!reduced.as_deref().is_some_and(|v|v.0)
+                && frame.source.as_ref().is_none_or(|s|s.battler_bgps[side%2]==0xe4)
+                && frame.doubles.as_ref().is_none_or(|d|d.poses[side].flash*flash.palette_strength()==0.)));
         visibility.set_if_neq(if shown {
             Visibility::Inherited
         } else {
@@ -580,7 +647,6 @@ pub(super) fn sync(
         if !shown {
             continue;
         }
-        let emitter = &instance.emitters[particle.emitter];
         let up = root.rotation.inverse() * Vec3::Y;
         let (offset, size) = particle_pose(emitter, particle.slot, instance.elapsed, up);
         let rotation = root.rotation.inverse() * layout.camera.rotation;
@@ -650,6 +716,46 @@ mod tests {
             remove_solid_effects(&mut mesh, rig);
             assert_eq!(mesh.indices().unwrap().len(), rig.neutral.indices.len());
         }
+    }
+
+    #[test]
+    fn kettlurk_spray_is_three_actual_weighted_roots_without_removing_any_water() {
+        let rig=crate::regional_species::tests::fixture("kettlurk");
+        assert!(rig.anatomy.iter().all(|p|role(rig.species.name(),&p.name).is_none()));
+        let emitters=emitters(&rig);
+        assert_eq!(emitters.len(),3);
+        assert_eq!(emitters.len()*WATER_SLOTS,12);
+        let mut mesh=rig.neutral.clone().into_mesh();
+        let before:Vec<_>=mesh.indices().unwrap().iter().collect();
+        remove_solid_effects(&mut mesh,&rig);
+        assert_eq!(mesh.indices().unwrap().iter().collect::<Vec<_>>(),before);
+        let mut pose:Vec<_>=rig.joints.iter().map(|j|j.bind).collect();
+        let mut matrices=vec![Mat4::IDENTITY;pose.len()];
+        let mut moving=false;
+        for emitter in &emitters {
+            assert_eq!(emitter.kind,Kind::WaterSpray);
+            assert!(rig.neutral.positions.iter().enumerate().any(|(i,p)|
+                Vec3::from_array(*p)==emitter.root && rig.joint_indices[i]==emitter.joints
+                    && rig.joint_weights[i]==emitter.weights));
+            rig.sample_into(crate::species_rig::Clip::Attack,
+                rig.clip(crate::species_rig::Clip::Attack).duration*0.47,
+                crate::species_rig::Playback::Clamp,&mut pose).unwrap();
+            rig.skin_matrices_into(&pose,&mut matrices).unwrap();
+            let actual=emitter.posed_root(&matrices);
+            assert!(actual.is_finite());
+            for slot in 0..WATER_SLOTS {
+                let a=particle_pose(emitter,slot,21.0/30.,Vec3::Y);
+                let b=particle_pose(emitter,slot,42.0/60.,Vec3::Y);
+                assert_eq!(a,b);
+                for frame in 0..120 {
+                    let (offset,size)=particle_pose(emitter,slot,frame as f32/60.,Vec3::Y);
+                    assert!(size.is_finite()&&size.min_element()>0.&&size.max_element()<0.065);
+                    assert!(offset.is_finite()&&offset.length()<0.15);
+                    moving|=offset.length()>0.03;
+                }
+            }
+        }
+        assert!(moving);
     }
 
     #[test]
