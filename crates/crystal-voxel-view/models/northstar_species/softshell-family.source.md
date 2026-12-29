@@ -11,3 +11,23 @@ Copy models into crates/crystal-voxel-view/models/northstar_species/, scripts in
 
 Rebuild: blender -b --threads 3 --python tools/build-northstar-softshell.py -- target/softshell-family
 Validate: python tools/validate-softshell-family.py target/softshell-family/softshell-family.json
+
+## Contrakett original softshell adult refinement
+
+The packed adult front/back art has a broad orange carapace, angular
+violet rear flanks, flattened extended pressure snout and four broad
+webbed paddles. Actual CPU evaluated source comparison exposed the
+former almost entirely purple shell, rounded muzzle and detached
+limb paddles. The revised adult uses orange and violet native pigment
+planes on its genuine irregular leathery surface, a flattened
+snorkel retaining the original closed inward throat, smaller seated
+nostrils and angular facial skin. Four actual webs are seated into
+the proximal limbs (previous left two had zero closed-volume
+intersection); existing sole points and shape owner ordering remain
+exact. Dynamic eye geometry and head envelope remain unchanged,
+with greater actual oblique eye visibility. Hissip and Crosspout
+are byte-identical. Native source 30 closed parts, 14,566 authored
+vertices and 29,012 authored triangles, exact full model bounds.
+The exact source tests cover actual shell coverage, pressure
+snout ratio, vent/skull/root contact and floor. CPU neutral paired
+source art is not native gameplay verification.
