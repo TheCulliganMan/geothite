@@ -41,10 +41,26 @@ class CindoreSlagFigure(unittest.TestCase):
         def width(a,b):
             xs = [x for x,y,z in unit if a<=y<=b]
             return max(xs)-min(xs)
-        # The former flat, round upper band measured .787 standing units.
-        # The new summit is narrow but the original braced stance remains.
-        self.assertLess(width(.75,.88),.67)
-        self.assertTrue(1.25<width(.35,.55)<1.45)
+        # Original packed sprite: compact braced base, rapidly converging
+        # angular slag stack. The first sculpt retained a wide middle band
+        # of 1.344 and .594 at the upper band; the second correction must
+        # improve both while protecting the true low foot-bearing stance.
+        self.assertLess(width(.75,.88),.45)
+        self.assertTrue(1.03<width(.35,.55)<1.18)
+        self.assertTrue(.75<width(0.,.05)<.81)
+        self.assertTrue(.77<width(.05,.15)<.83)
+        self.assertGreater(width(.35,.55),width(.55,.70))
+        self.assertGreater(width(.55,.70),width(.75,.88))
+        parts=[];off=0
+        for part in skin['extras']['parts']:
+            n=part['vertices'];parts.append(unit[off:off+n]);off+=n
+        def part_width(i):
+            v=parts[i];return max(p[0] for p in v)-min(p[0] for p in v)
+        # Real original black-glass and two white-hot lenses, not camera
+        # zoom or painted eye masks. Source face keeps the same controls.
+        self.assertLess(part_width(1),.42)
+        self.assertTrue(.10<part_width(2)<.14)
+        self.assertTrue(.10<part_width(5)<.14)
         # Broad charcoal/gray cleavage facets must not regress to the old
         # uniform dark blob. Measure cool rock pigment, not the orange flare.
         grey = sorted(sum(c[:3])/3 for c in color if max(c[:3])-min(c[:3])<.08 and .01<max(c[:3])<.4)
