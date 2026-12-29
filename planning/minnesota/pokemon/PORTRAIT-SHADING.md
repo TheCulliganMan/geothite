@@ -1,8 +1,9 @@
 # Minnesota battle portrait shading and framing
 
 The visual review covered the normal front and back portraits of all 225
-active species in Lake Country v02. The numbers below follow the
-[regional order](pokedex-order.json) after [curation](roster-curation.json).
+active species in Lake Country v02. Numbers in the table refer to that
+edition. Zizalith is now [regional number 100](pokedex-order.json)
+and retains the same source ID, MN_015.
 Of 450 views, 42 fronts and 74 backs received ink or framing changes.
 The remaining 334 keep their original rendering.
 
@@ -28,7 +29,8 @@ The remaining 334 keep their original rendering.
 | Back | 075 Pothollow, 080 Stackajack | Lower curve of the basin and the next layer of the stack |
 | Both | 088 Crumcone, 089 Pailbaron | Paper fold and shadow under the pail rim |
 | Back | 091 Pufflare, 092 Popummel | Pale creases between kernels |
-| Both | 106 Reedraft, 107 Zizalith | Grain clusters above crossing leaves |
+| Both | 106 Reedraft | Grain clusters above crossing leaves |
+| Both | 107 Zizalith | [Solid amber breast, continuous teal back and four folded leaves](../../../art/minnesota-studio/Zizalith.png) |
 | Front | 108 Loobit | Lower arc of the breast |
 | Back | 111 Leechimp, 112 Leechurge | Next body segment and the stripe around the shoulder |
 | Back | 116 Trapnack, 117 Jiglet, 118 Trollure | Overlapping shell plates, fins and the turn of the tail |
@@ -81,5 +83,11 @@ drawing, including an updated source selected for the web Pokédex, skips the
 layer if its pixels differ. Sparse edits keep the source transparency.
 When an outline moves, a dash marks clear space and digits mark opaque ink,
 including white eyes and glints. The game applies normal or shiny colors
-afterwards. The external pack, original source sheets, palettes, walking
-sprites and save identity stay unchanged.
+afterwards. The external pack, original source sheets, palettes and save
+identity stay unchanged.
+
+Zizalith also has a [16 × 16 walking cycle](../../../art/minnesota-studio/Zizalith-steps.png).
+The [native poses](../../../crates/crystal-assets/src/minnesota_mini_art.rs)
+match the registered overworld bank. Its front, back and side views have
+a solid rice hull in both palettes, with a rest and two alternating steps.
+The party icon uses the same artwork. Custom banks keep their own pixels.

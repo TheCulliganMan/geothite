@@ -3,6 +3,9 @@
 *.png binary
 *.glb binary
 
+# Keep the studio films and individual animation loops in Git LFS.
+/art/minnesota-studio/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+
 # Shared optional runtime artwork. Content packs and build output remain ignored.
 /assets/open-models/**/*.glb filter=lfs diff=lfs merge=lfs -text
 /assets/open-models/**/*.png filter=lfs diff=lfs merge=lfs -text

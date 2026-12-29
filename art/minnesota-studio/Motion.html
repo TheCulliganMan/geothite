@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minnesota · Motion</title>
+<style>
+* { box-sizing:border-box }
+:root {
+  --navy:#122640; --muted:#526479; --oil:#106d68; --rule:#d2dfe3;
+  --paper:#f2f6f9; --glow:#ffd177; --pad:clamp(16px,4.3vw,78px);
+  --narrow:"Consolas","SFMono-Regular",monospace;
+  font-family:"Segoe UI",system-ui,sans-serif; color:var(--navy);
+  font-size:16px; line-height:1.5; background:white; scroll-padding-top:85px
+}
+body,h1,h2,p,ul { margin:0 }
+a { color:var(--oil); text-decoration:none; text-underline-offset:4px }
+a:hover { text-decoration:underline }
+a:focus-visible,summary:focus-visible { outline:3px solid #d98222; outline-offset:3px }
+
+button,select,input { font:inherit; color:inherit; accent-color:var(--oil) }
+button,select { cursor:pointer; border:0; background:none; padding:0 }
+button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #d98222; outline-offset:3px }
+nav,main { max-width:1480px; margin:auto; padding-inline:var(--pad) }
+nav,.brand,.topline,.sequence,.exports,.scrub,.mode { display:flex; align-items:center }
+nav { padding-block:17px; gap:28px; border-bottom:1px solid var(--rule); font-size:.95rem; font-weight:600 }
+.brand { gap:12px; color:inherit; margin-right:auto }
+.brand svg { width:35px; height:35px }
+.meta,output,.mode small,.speed { font:600 .81rem/1.35 var(--narrow); color:var(--oil); letter-spacing:.065em; text-transform:uppercase }
+main { display:grid; grid-template-columns:minmax(0,1fr) minmax(310px,.61fr); gap:clamp(32px,5vw,86px); padding-block:clamp(22px,4vh,56px) }
+.screen { min-width:0 }
+.stage { width:100%; aspect-ratio:1; display:grid; grid-template-rows:minmax(0,1fr); grid-template-columns:minmax(0,1fr); background:var(--paper); position:relative; overflow:hidden }
+video { width:100%; height:100%; display:block; object-fit:contain; cursor:pointer }
+.slate { position:absolute; inset:14px 17px auto; display:flex; justify-content:space-between; gap:12px; pointer-events:none; font-size:.74rem; color:var(--muted) }
+#absent { position:absolute; inset:39% 15% auto; text-align:center; background:var(--paper); padding:22px }
+.scrub { background:var(--navy); padding:10px 15px; gap:13px; color:white }
+.scrub button { color:inherit; width:40px; min-height:40px; padding-inline:3px; display:grid; place-items:center; flex:none }
+.scrub button:hover { color:var(--glow) }
+.scrub svg { width:19px; height:19px; fill:currentColor }
+.scrub input { accent-color:#a5e0d4; flex:1; min-width:30px; margin:0; height:30px; cursor:pointer }
+.scrub output { color:white; white-space:nowrap }
+.scrub .speed { background:transparent; color:white; accent-color:white; font-size:.92rem; text-transform:none; padding:4px }
+.speed option { color:var(--navy) }
+.speed:hover { color:var(--glow) }
+.sidebar { align-self:center; min-width:0 }
+.sequence { gap:8px; border-bottom:1px solid var(--rule); padding-bottom:14px }
+.sequence select { flex:1; min-width:0; max-width:100%; font-size:1.02rem; font-weight:600; color:var(--oil); padding:10px 4px }
+.sequence button { font-size:1.48rem; flex:none; width:40px; height:40px; color:var(--oil) }
+.sequence button:hover,.mode:hover { background:var(--paper) }
+.topline { padding-block:26px 15px; justify-content:space-between; gap:8px }
+h1 { font-size:clamp(1.9rem,3.8vw,3.34rem); letter-spacing:-.055em; line-height:1.15; margin-block:6px }
+.native-art { display:grid; gap:4px; justify-items:center; flex:none }
+.sprite { display:block; width:clamp(82px,8.6vw,120px); aspect-ratio:1; overflow:hidden; position:relative }
+.facing { color:var(--muted); display:flex; gap:10px; font-size:.84rem; font-weight:620 }
+.facing button { padding-block:4px; border-bottom:2px solid transparent }
+.facing button[aria-pressed="true"] { color:var(--oil); border-bottom-color:var(--oil) }
+.facing button:hover { color:var(--navy) }
+.sprite img { image-rendering:pixelated; width:571.4285714%; position:absolute; left:0; height:auto; max-width:none }
+.mode { width:100%; gap:14px; border-top:1px solid var(--rule); padding:14px 11px; text-align:left; font-weight:640; line-height:1.3 }
+.mode small { margin-left:auto; color:var(--muted); text-transform:none; white-space:nowrap; letter-spacing:.02em }
+.mode::before { content:""; width:9px; height:9px; border:1.5px solid var(--oil); border-radius:50%; flex:none }
+.mode[aria-pressed="true"] { color:#fff; background:var(--oil); border-color:var(--oil) }
+.mode[aria-pressed="true"]::before { background:#ffcf72; border-color:#ffcf72 }
+.mode[aria-pressed="true"] small { color:#fff }
+.settings { color:var(--muted); display:flex; gap:8px 16px; justify-content:space-between; align-items:center; flex-wrap:wrap; padding-block:17px; font-size:.93rem }
+.settings label { display:flex; gap:8px; cursor:pointer; align-items:center }
+.settings input { width:16px; height:16px; margin:0 }
+.exports { flex-wrap:wrap; gap:11px 25px; color:var(--oil); border-top:1px solid var(--rule); padding-top:21px; font-weight:620; font-size:.95rem }
+.family { display:flex; gap:10px 15px; flex-wrap:wrap; margin:0 0 25px; font-size:.96rem }
+.family a { color:var(--muted) }
+.family a[aria-current] { font-weight:650; color:var(--navy) }
+@media(min-width:1001px) {
+  main { grid-template-columns:minmax(0, min(76vh,800px)) minmax(365px,.69fr); justify-content:center }
+}
+@media(max-width:1000px) {
+  main { grid-template-columns:minmax(0,1.24fr) minmax(305px,1fr); gap:30px }
+  .scrub { gap:6px; padding:8px }
+  .scrub output { font-size:.75rem }
+  .scrub button { width:33px }
+  .mode { padding-block:12px }
+}
+@media(max-width:775px) {
+  nav { gap:18px; padding-block:11px; font-size:.86rem }
+  .brand svg { width:29px; height:29px }
+  nav .optional { display:none }
+  main { display:flex; flex-direction:column; gap:0; padding-block:15px 30px }
+  .sidebar { display:contents }
+  .sequence { order:-3; padding-bottom:8px }
+  .topline { order:-2; padding-block:9px }
+  .family { margin-block:15px; font-size:.91rem }
+  .sprite { width:72px }
+  .facing { font-size:.78rem; gap:8px }
+  .native-art { gap:0 }
+  .scrub { gap:4px }
+  .stage { max-width:62vh; margin:auto }
+  video { min-height:0 }
+  .mode { min-height:47px }
+  .scrub input { width:48px }
+}
+@media(max-width:420px) {
+  .slate { font-size:.64rem; inset:8px 10px auto }
+  .scrub button { width:30px }
+  .scrub .speed { font-size:.8rem; padding-inline:0 }
+  .scrub output { font-size:.69rem; letter-spacing:0 }
+  .mode { padding-inline:8px; gap:9px }
+}
+</style>
+</head>
+<body>
+<nav><a class="brand" href="Gallery.html"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<path fill="#14304b" d="M32 0 37 21 49 15 43 27 64 32 43 37 49 49 37 43 32 64 27 43 15 49 21 37 0 32 21 27 15 15 27 21Z"/>
+<path fill="#126f6b" d="M27 21 32 32 21 27 15 15ZM32 32 43 27 49 15 37 21ZM32 32 43 37 49 49 37 43ZM32 32 21 37 15 49 27 43ZM32 32 43 27 64 32ZM32 32 37 43 32 64ZM32 32 21 37 0 32Z"/>
+<path fill="#ffc056" d="M32 0 37 21 32 32Z"/>
+<path fill="#89cabe" d="M64 32 43 37 32 32ZM32 64 27 43 32 32ZM0 32 21 27 32 32Z"/></svg><span class="meta">Minnesota &nbsp;/&nbsp; Motion</span></a>
+  <a class="optional" href="All225.mp4">All 225 ▶</a><a class="optional" href="Scenes.mp4">Scenes</a><a class="optional" href="Roster.png">Poster</a><a id="back" href="Gallery.html">Gallery ↗</a>
+</nav>
+<main>
+  <div class="screen">
+    <div class="stage">
+      <video id="movie" muted playsinline preload="metadata" aria-label="Blender render"></video>
+      <div class="slate meta" aria-hidden="true"><span id="shot"></span><span>24 fps</span></div>
+      <p id="absent" hidden>Open the MP4 below to play this clip in a video player.</p>
+    </div>
+    <div class="scrub">
+      <button id="play" aria-label="Play" title="Play or pause (space)"><svg viewBox="0 0 24 24"><path id="symbol" d="M5 2v20l16-10z"/></svg></button>
+      <button id="rewind" title="Previous frame" aria-label="Previous frame"><svg viewBox="0 0 24 24"><path d="M5 4h2v16H5zm14 1v14L9 12z"/></svg></button>
+      <input id="slider" type="range" min="1" max="144" value="1" aria-label="Frame">
+      <button id="advance" title="Next frame" aria-label="Next frame"><svg viewBox="0 0 24 24"><path d="M17 4h2v16h-2zM5 5v14l10-7z"/></svg></button>
+      <output id="number" for="slider">001 / 144</output>
+      <select id="speed" class="speed" aria-label="Playback speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option><option value="2">2×</option></select>
+    </div>
+  </div>
+  <section class="sidebar" aria-label="Clip controls">
+    <div class="sequence">
+      <select id="roster" aria-label="Choose a Pokémon">
+        <option value="Pouchid" data-dex="001" data-blend="Pouchid.blend" data-family="001" data-pair="2-ladys-slipper.png" data-views="001-Pouchid-views.png" data-travel="Hop" data-action="Dewdrop Skip" data-row="0">001   Pouchid</option>
+        <option value="Slipperina" data-dex="002" data-blend="Slipperina.blend" data-family="001" data-pair="2-ladys-slipper.png" data-views="001-Pouchid-views.png" data-travel="Dance" data-action="Orchid Pirouette" data-row="1">002   Slipperina</option>
+        <option value="Cyprielle" data-dex="003" data-blend="Cyprielle.blend" data-family="001" data-pair="2-ladys-slipper.png" data-views="001-Pouchid-views.png" data-travel="Dance" data-action="Slipper Waltz" data-row="2">003   Cyprielle</option>
+        <option value="Kindlit" data-dex="004" data-blend="Kindlit.blend" data-family="004" data-pair="4-lynx.png" data-views="004-Kindlit-views.png" data-travel="Bound" data-action="Match Pounce" data-row="0">004   Kindlit</option>
+        <option value="Rimepelt" data-dex="005" data-blend="Rimepelt.blend" data-family="004" data-pair="4-lynx.png" data-views="004-Kindlit-views.png" data-travel="Run" data-action="Torch Charge" data-row="1">005   Rimepelt</option>
+        <option value="Borealynx" data-dex="006" data-blend="Borealynx.blend" data-family="004" data-pair="4-lynx.png" data-views="004-Kindlit-views.png" data-travel="Prowl" data-action="Rimebrand" data-row="2">006   Borealynx</option>
+        <option value="Birchit" data-dex="007" data-blend="Birchit.blend" data-family="007" data-pair="3-voyageurs.png" data-views="007-Birchit-views.png" data-travel="Hop" data-action="Birch Float" data-row="0">007   Birchit</option>
+        <option value="Portabeau" data-dex="008" data-blend="Portabeau.blend" data-family="007" data-pair="3-voyageurs.png" data-views="007-Birchit-views.png" data-travel="Walk" data-action="Portage Rush" data-row="1">008   Portabeau</option>
+        <option value="Voyagear" data-dex="009" data-blend="Voyagear.blend" data-family="007" data-pair="3-voyageurs.png" data-views="007-Birchit-views.png" data-travel="Walk" data-action="Paddle Sweep" data-row="2">009   Voyagear</option>
+        <option value="Nibbin" data-dex="010" data-blend="first-routes/Nibbin.blend" data-family="010" data-pair="first-routes/010-Nibbin-comparison.png" data-views="first-routes/010-Nibbin-views.png" data-travel="Walk" data-action="Acorn Tuck" data-row="0">010   Nibbin</option>
+        <option value="Cacheek" data-dex="011" data-blend="first-routes/Cacheek.blend" data-family="010" data-pair="first-routes/010-Nibbin-comparison.png" data-views="first-routes/010-Nibbin-views.png" data-travel="Run" data-action="Spade Swipe" data-row="1">011   Cacheek</option>
+        <option value="Furrowbank" data-dex="012" data-blend="first-routes/Furrowbank.blend" data-family="010" data-pair="first-routes/010-Nibbin-comparison.png" data-views="first-routes/010-Nibbin-views.png" data-travel="Stomp" data-action="Furrow Break" data-row="2">012   Furrowbank</option>
+        <option value="Podlet" data-dex="013" data-blend="first-routes/Podlet.blend" data-family="013" data-pair="first-routes/013-Podlet-comparison.png" data-views="first-routes/013-Podlet-views.png" data-travel="Hop" data-action="Silk Sprout" data-row="0">013   Podlet</option>
+        <option value="Flossail" data-dex="014" data-blend="first-routes/Flossail.blend" data-family="013" data-pair="first-routes/013-Podlet-comparison.png" data-views="first-routes/013-Podlet-views.png" data-travel="Drift" data-action="Floss Drift" data-row="1">014   Flossail</option>
+        <option value="Parafloss" data-dex="015" data-blend="first-routes/Parafloss.blend" data-family="013" data-pair="first-routes/013-Podlet-comparison.png" data-views="first-routes/013-Podlet-views.png" data-travel="Fly" data-action="Parasol Turn" data-row="2">015   Parafloss</option>
+        <option value="Pinit" data-dex="016" data-blend="first-routes/Pinit.blend" data-family="016" data-pair="first-routes/016-Pinit-comparison.png" data-views="first-routes/016-Pinit-views.png" data-travel="Hop" data-action="Pitch Pop" data-row="0">016   Pinit</option>
+        <option value="Pitchwick" data-dex="017" data-blend="first-routes/Pitchwick.blend" data-family="016" data-pair="first-routes/016-Pinit-comparison.png" data-views="first-routes/016-Pinit-views.png" data-travel="Walk" data-action="Lantern Bough" data-row="1">017   Pitchwick</option>
+        <option value="Pyropine" data-dex="018" data-blend="first-routes/Pyropine.blend" data-family="016" data-pair="first-routes/016-Pinit-comparison.png" data-views="first-routes/016-Pinit-views.png" data-travel="Stomp" data-action="Crown Fire" data-row="2">018   Pyropine</option>
+        <option value="Tesslarv" data-dex="019" data-blend="first-routes/Tesslarv.blend" data-family="019" data-pair="first-routes/019-Tesslarv-comparison.png" data-views="first-routes/019-Tesslarv-views.png" data-travel="Scuttle" data-action="River Rattle" data-row="0">019   Tesslarv</option>
+        <option value="Mothosaic" data-dex="020" data-blend="first-routes/Mothosaic.blend" data-family="019" data-pair="first-routes/019-Tesslarv-comparison.png" data-views="first-routes/019-Tesslarv-views.png" data-travel="Hover" data-action="Windowlight" data-row="1">020   Mothosaic</option>
+        <option value="Rustlebee" data-dex="021" data-blend="first-routes/Rustlebee.blend" data-family="021" data-pair="first-routes/021-Rustlebee-comparison.png" data-views="first-routes/021-Rustlebee-views.png" data-travel="Fly" data-action="Nectar Dash" data-row="0">021   Rustlebee</option>
+        <option value="Patchebee" data-dex="022" data-blend="first-routes/Patchebee.blend" data-family="021" data-pair="first-routes/021-Rustlebee-comparison.png" data-views="first-routes/021-Rustlebee-views.png" data-travel="Fly" data-action="Wax Snip" data-row="1">022   Patchebee</option>
+        <option value="Rivetqueen" data-dex="023" data-blend="first-routes/Rivetqueen.blend" data-family="021" data-pair="first-routes/021-Rustlebee-comparison.png" data-views="first-routes/021-Rustlebee-views.png" data-travel="Hover" data-action="Rivet Driver" data-row="2">023   Rivetqueen</option>
+        <option value="Dewdant" data-dex="024" data-blend="first-routes/Dewdant.blend" data-family="024" data-pair="first-routes/024-Dewdant-comparison.png" data-views="first-routes/024-Dewdant-views.png" data-travel="Scuttle" data-action="Dew Shower" data-row="0">024   Dewdant</option>
+        <option value="Barricant" data-dex="025" data-blend="first-routes/Barricant.blend" data-family="024" data-pair="first-routes/024-Dewdant-comparison.png" data-views="first-routes/024-Dewdant-views.png" data-travel="Scuttle" data-action="Amber Barricade" data-row="1">025   Barricant</option>
+        <option value="Midgebit" data-dex="026" data-blend="first-routes/Midgebit.blend" data-family="026" data-pair="first-routes/026-Midgebit-comparison.png" data-views="first-routes/026-Midgebit-views.png" data-travel="Fly" data-action="Pin Prick" data-row="0">026   Midgebit</option>
+        <option value="Skeeterex" data-dex="027" data-blend="first-routes/Skeeterex.blend" data-family="026" data-pair="first-routes/026-Midgebit-comparison.png" data-views="first-routes/026-Midgebit-views.png" data-travel="Glide" data-action="Midnight Veil" data-row="1">027   Skeeterex</option>
+        <option value="Driptip" data-dex="028" data-blend="first-routes/Driptip.blend" data-family="028" data-pair="first-routes/028-Driptip-comparison.png" data-views="first-routes/028-Driptip-views.png" data-travel="Hop" data-action="Limestone Skip" data-row="0">028   Driptip</option>
+        <option value="Sinknook" data-dex="029" data-blend="first-routes/Sinknook.blend" data-family="028" data-pair="first-routes/028-Driptip-comparison.png" data-views="first-routes/028-Driptip-views.png" data-travel="Prowl" data-action="Shelf Snap" data-row="1">029   Sinknook</option>
+        <option value="Karstalker" data-dex="030" data-blend="first-routes/Karstalker.blend" data-family="028" data-pair="first-routes/028-Driptip-comparison.png" data-views="first-routes/028-Driptip-views.png" data-travel="Stomp" data-action="Cavern Crunch" data-row="2">030   Karstalker</option>
+        <option value="Hushiss" data-dex="031" data-blend="first-routes/Hushiss.blend" data-family="031" data-pair="first-routes/031-Hushiss-comparison.png" data-views="first-routes/031-Hushiss-views.png" data-travel="Slither" data-action="Hush Coil" data-row="0">031   Hushiss</option>
+        <option value="Castanake" data-dex="032" data-blend="first-routes/Castanake.blend" data-family="031" data-pair="first-routes/031-Hushiss-comparison.png" data-views="first-routes/031-Hushiss-views.png" data-travel="Slither" data-action="Castanet Bite" data-row="1">032   Castanake</option>
+        <option value="Hushbat" data-dex="033" data-blend="first-routes/Hushbat.blend" data-family="033" data-pair="first-routes/033-Hushbat-comparison.png" data-views="first-routes/033-Hushbat-views.png" data-travel="Hop" data-action="Shawl Tuck" data-row="0">033   Hushbat</option>
+        <option value="Deepulse" data-dex="034" data-blend="first-routes/Deepulse.blend" data-family="033" data-pair="first-routes/033-Hushbat-comparison.png" data-views="first-routes/033-Hushbat-views.png" data-travel="Glide" data-action="Dusk Pulse" data-row="1">034   Deepulse</option>
+        <option value="Noctector" data-dex="035" data-blend="first-routes/Noctector.blend" data-family="033" data-pair="first-routes/033-Hushbat-comparison.png" data-views="first-routes/033-Hushbat-views.png" data-travel="Soar" data-action="Stillwing Dive" data-row="2">035   Noctector</option>
+        <option value="Tactunnel" data-dex="036" data-blend="first-routes/Tactunnel.blend" data-family="036" data-pair="first-routes/036-Tactunnel-comparison.png" data-views="first-routes/036-Tactunnel-views.png" data-travel="Scuttle" data-action="Twin Shaft" data-row="0">036   Tactunnel</option>
+        <option value="Clinklaw" data-dex="037" data-blend="first-routes/Clinklaw.blend" data-family="037" data-pair="first-routes/037-Clinklaw-comparison.png" data-views="first-routes/037-Clinklaw-views.png" data-travel="Scuttle" data-action="Pincer Clap" data-row="0">037   Clinklaw</option>
+        <option value="Trapnack" data-dex="038" data-blend="first-routes/Trapnack.blend" data-family="037" data-pair="first-routes/037-Clinklaw-comparison.png" data-views="first-routes/037-Clinklaw-views.png" data-travel="Scuttle" data-action="Trap Spring" data-row="1">038   Trapnack</option>
+        <option value="Chorip" data-dex="039" data-blend="first-routes/Chorip.blend" data-family="039" data-pair="first-routes/039-Chorip-comparison.png" data-views="first-routes/039-Chorip-views.png" data-travel="Hop" data-action="Marsh Call" data-row="0">039   Chorip</option>
+        <option value="Choirbog" data-dex="040" data-blend="first-routes/Choirbog.blend" data-family="039" data-pair="first-routes/039-Chorip-comparison.png" data-views="first-routes/039-Chorip-views.png" data-travel="Hop" data-action="Three Part Chorus" data-row="1">040   Choirbog</option>
+        <option value="Snugslug" data-dex="041" data-blend="first-routes/Snugslug.blend" data-family="041" data-pair="first-routes/041-Snugslug-comparison.png" data-views="first-routes/041-Snugslug-views.png" data-travel="Crawl" data-action="Whorl Hop" data-row="0">041   Snugslug</option>
+        <option value="Mantlsnail" data-dex="042" data-blend="first-routes/Mantlsnail.blend" data-family="041" data-pair="first-routes/041-Snugslug-comparison.png" data-views="first-routes/041-Snugslug-views.png" data-travel="Crawl" data-action="Mantle Hide" data-row="1">042   Mantlsnail</option>
+        <option value="Cloisterra" data-dex="043" data-blend="first-routes/Cloisterra.blend" data-family="041" data-pair="first-routes/041-Snugslug-comparison.png" data-views="first-routes/041-Snugslug-views.png" data-travel="Crawl" data-action="Sanctuary Fold" data-row="2">043   Cloisterra</option>
+        <option value="Trilume" data-dex="044" data-blend="fossils/Trilume.blend" data-family="044" data-pair="fossils/044-Trilume-comparison.png" data-views="fossils/044-Trilume-views.png" data-travel="Scuttle" data-action="Lens Ram" data-row="0">044   Trilume</option>
+        <option value="Panoplite" data-dex="045" data-blend="fossils/Panoplite.blend" data-family="044" data-pair="fossils/044-Trilume-comparison.png" data-views="fossils/044-Trilume-views.png" data-travel="Stomp" data-action="Bastion Lock" data-row="1">045   Panoplite</option>
+        <option value="Siphlet" data-dex="046" data-blend="fossils/Siphlet.blend" data-family="046" data-pair="fossils/046-Siphlet-comparison.png" data-views="fossils/046-Siphlet-views.png" data-travel="Swim" data-action="Chamber Pump" data-row="0">046   Siphlet</option>
+        <option value="Obelurk" data-dex="047" data-blend="fossils/Obelurk.blend" data-family="046" data-pair="fossils/046-Siphlet-comparison.png" data-views="fossils/046-Siphlet-views.png" data-travel="Swim" data-action="Jet Ambush" data-row="1">047   Obelurk</option>
+        <option value="Tussnip" data-dex="048" data-blend="prairie/Tussnip.blend" data-family="048" data-pair="prairie/048-Tussnip-comparison.png" data-views="prairie/048-Tussnip-views.png" data-travel="Scuttle" data-action="Grass Shears" data-row="0">048   Tussnip</option>
+        <option value="Silksod" data-dex="049" data-blend="prairie/Silksod.blend" data-family="048" data-pair="prairie/048-Tussnip-comparison.png" data-views="prairie/048-Tussnip-views.png" data-travel="Hop" data-action="Sod Roll" data-row="1">049   Silksod</option>
+        <option value="Dakotaskip" data-dex="050" data-blend="prairie/Dakotaskip.blend" data-family="048" data-pair="prairie/048-Tussnip-comparison.png" data-views="prairie/048-Tussnip-views.png" data-travel="Fly" data-action="Prairie Express" data-row="2">050   Dakotaskip</option>
+        <option value="Crispip" data-dex="051" data-blend="prairie/Crispip.blend" data-family="051" data-pair="prairie/051-Crispip-comparison.png" data-views="prairie/051-Crispip-views.png" data-travel="Hop" data-action="First Drop" data-row="0">051   Crispip</option>
+        <option value="Cidermaw" data-dex="052" data-blend="prairie/Cidermaw.blend" data-family="051" data-pair="prairie/051-Crispip-comparison.png" data-views="prairie/051-Crispip-views.png" data-travel="Stomp" data-action="Cider Crunch" data-row="1">052   Cidermaw</option>
+        <option value="Pipboom" data-dex="053" data-blend="prairie/Pipboom.blend" data-family="053" data-pair="prairie/053-Pipboom-comparison.png" data-views="prairie/053-Pipboom-views.png" data-travel="Hop" data-action="Pip Beat" data-row="0">053   Pipboom</option>
+        <option value="Boomruff" data-dex="054" data-blend="prairie/Boomruff.blend" data-family="053" data-pair="prairie/053-Pipboom-comparison.png" data-views="prairie/053-Pipboom-views.png" data-travel="Dance" data-action="Double Drum" data-row="1">054   Boomruff</option>
+        <option value="Prairondo" data-dex="055" data-blend="prairie/Prairondo.blend" data-family="053" data-pair="prairie/053-Pipboom-comparison.png" data-views="prairie/053-Pipboom-views.png" data-travel="Stomp" data-action="Prairie Tattoo" data-row="2">055   Prairondo</option>
+        <option value="Bluestip" data-dex="056" data-blend="prairie/Bluestip.blend" data-family="056" data-pair="prairie/056-Bluestip-comparison.png" data-views="prairie/056-Bluestip-views.png" data-travel="Dance" data-action="Sprout Feint" data-row="0">056   Bluestip</option>
+        <option value="Stembolt" data-dex="057" data-blend="prairie/Stembolt.blend" data-family="056" data-pair="prairie/056-Bluestip-comparison.png" data-views="prairie/056-Bluestip-views.png" data-travel="Walk" data-action="Crosscut" data-row="1">057   Stembolt</option>
+        <option value="Prairion" data-dex="058" data-blend="prairie/Prairion.blend" data-family="056" data-pair="prairie/056-Bluestip-comparison.png" data-views="prairie/056-Bluestip-views.png" data-travel="Walk" data-action="Bluestem Duel" data-row="2">058   Prairion</option>
+        <option value="Clickit" data-dex="059" data-blend="prairie/Clickit.blend" data-family="059" data-pair="prairie/059-Clickit-comparison.png" data-views="prairie/059-Clickit-views.png" data-travel="Hop" data-action="Spring Kick" data-row="0">059   Clickit</option>
+        <option value="Windhopper" data-dex="060" data-blend="prairie/Windhopper.blend" data-family="059" data-pair="prairie/059-Clickit-comparison.png" data-views="prairie/059-Clickit-views.png" data-travel="Fly" data-action="Windmill Drive" data-row="1">060   Windhopper</option>
+        <option value="Vanechick" data-dex="061" data-blend="prairie/Vanechick.blend" data-family="061" data-pair="prairie/061-Vanechick-comparison.png" data-views="prairie/061-Vanechick-views.png" data-travel="Hop" data-action="Weather Turn" data-row="0">061   Vanechick</option>
+        <option value="Silohawk" data-dex="062" data-blend="prairie/Silohawk.blend" data-family="061" data-pair="prairie/061-Vanechick-comparison.png" data-views="prairie/061-Vanechick-views.png" data-travel="Walk" data-action="Granary Guard" data-row="1">062   Silohawk</option>
+        <option value="Sodcalf" data-dex="063" data-blend="prairie/Sodcalf.blend" data-family="063" data-pair="prairie/063-Sodcalf-comparison.png" data-views="prairie/063-Sodcalf-views.png" data-travel="Run" data-action="Sod Pounce" data-row="0">063   Sodcalf</option>
+        <option value="Rumblehide" data-dex="064" data-blend="prairie/Rumblehide.blend" data-family="063" data-pair="prairie/063-Sodcalf-comparison.png" data-views="prairie/063-Sodcalf-views.png" data-travel="Run" data-action="Ground Roll" data-row="1">064   Rumblehide</option>
+        <option value="Thundraze" data-dex="065" data-blend="prairie/Thundraze.blend" data-family="063" data-pair="prairie/063-Sodcalf-comparison.png" data-views="prairie/063-Sodcalf-views.png" data-travel="Stomp" data-action="Thunder Drive" data-row="2">065   Thundraze</option>
+        <option value="Zapsap" data-dex="066" data-blend="prairie/Zapsap.blend" data-family="066" data-pair="prairie/066-Zapsap-comparison.png" data-views="prairie/066-Zapsap-views.png" data-travel="Hop" data-action="Taproot Spring" data-row="0">066   Zapsap</option>
+        <option value="Tapacitor" data-dex="067" data-blend="prairie/Tapacitor.blend" data-family="066" data-pair="prairie/066-Zapsap-comparison.png" data-views="prairie/066-Zapsap-views.png" data-travel="Walk" data-action="Leaf Battery" data-row="1">067   Tapacitor</option>
+        <option value="Beetynamo" data-dex="068" data-blend="prairie/Beetynamo.blend" data-family="066" data-pair="prairie/066-Zapsap-comparison.png" data-views="prairie/066-Zapsap-views.png" data-travel="Prowl" data-action="Terminal Crush" data-row="2">068   Beetynamo</option>
+        <option value="Oatlet" data-dex="069" data-blend="prairie/Oatlet.blend" data-family="069" data-pair="prairie/069-Oatlet-comparison.png" data-views="prairie/069-Oatlet-views.png" data-travel="Walk" data-action="Grain Kick" data-row="0">069   Oatlet</option>
+        <option value="Millimp" data-dex="070" data-blend="prairie/Millimp.blend" data-family="069" data-pair="prairie/069-Oatlet-comparison.png" data-views="prairie/069-Oatlet-views.png" data-travel="Stomp" data-action="Millstone Jab" data-row="1">070   Millimp</option>
+        <option value="Flourgeist" data-dex="071" data-blend="prairie/Flourgeist.blend" data-family="069" data-pair="prairie/069-Oatlet-comparison.png" data-views="prairie/069-Oatlet-views.png" data-travel="Hover" data-action="Flour Spiral" data-row="2">071   Flourgeist</option>
+        <option value="Knotlet" data-dex="072" data-blend="prairie/Knotlet.blend" data-family="072" data-pair="prairie/072-Knotlet-comparison.png" data-views="prairie/072-Knotlet-views.png" data-travel="Walk" data-action="Knot Bite" data-row="0">072   Knotlet</option>
+        <option value="Lasserp" data-dex="073" data-blend="prairie/Lasserp.blend" data-family="072" data-pair="prairie/072-Knotlet-comparison.png" data-views="prairie/072-Knotlet-views.png" data-travel="Slither" data-action="Prairie Lasso" data-row="1">073   Lasserp</option>
+        <option value="Knotitan" data-dex="074" data-blend="prairie/Knotitan.blend" data-family="072" data-pair="prairie/072-Knotlet-comparison.png" data-views="prairie/072-Knotlet-views.png" data-travel="Stomp" data-action="Double Hitch" data-row="2">074   Knotitan</option>
+        <option value="Pendulop" data-dex="075" data-blend="prairie/Pendulop.blend" data-family="075" data-pair="prairie/075-Pendulop-comparison.png" data-views="prairie/075-Pendulop-views.png" data-travel="Bound" data-action="Pendulum Vault" data-row="0">075   Pendulop</option>
+        <option value="Settkit" data-dex="076" data-blend="prairie/Settkit.blend" data-family="076" data-pair="prairie/076-Settkit-comparison.png" data-views="prairie/076-Settkit-views.png" data-travel="Prowl" data-action="First Furrow" data-row="0">076   Settkit</option>
+        <option value="Braclaw" data-dex="077" data-blend="prairie/Braclaw.blend" data-family="076" data-pair="prairie/076-Settkit-comparison.png" data-views="prairie/076-Settkit-views.png" data-travel="Run" data-action="Shear Claw" data-row="1">077   Braclaw</option>
+        <option value="Riftmaul" data-dex="078" data-blend="prairie/Riftmaul.blend" data-family="076" data-pair="prairie/076-Settkit-comparison.png" data-views="prairie/076-Settkit-views.png" data-travel="Stomp" data-action="Fault Break" data-row="2">078   Riftmaul</option>
+        <option value="Tapduck" data-dex="079" data-blend="southern-rivers/Tapduck.blend" data-family="079" data-pair="southern-rivers/079-Tapduck-comparison.png" data-views="southern-rivers/079-Tapduck-views.png" data-travel="Dance" data-action="Tiptoe Tap" data-row="0">079   Tapduck</option>
+        <option value="Dartduck" data-dex="080" data-blend="southern-rivers/Dartduck.blend" data-family="079" data-pair="southern-rivers/079-Tapduck-comparison.png" data-views="southern-rivers/079-Tapduck-views.png" data-travel="Dance" data-action="Tag Turn" data-row="1">080   Dartduck</option>
+        <option value="Greytag" data-dex="081" data-blend="southern-rivers/Greytag.blend" data-family="079" data-pair="southern-rivers/079-Tapduck-comparison.png" data-views="southern-rivers/079-Tapduck-views.png" data-travel="Walk" data-action="Gray Duck Dash" data-row="2">081   Greytag</option>
+        <option value="Mayquip" data-dex="082" data-blend="southern-rivers/Mayquip.blend" data-family="082" data-pair="southern-rivers/082-Mayquip-comparison.png" data-views="southern-rivers/082-Mayquip-views.png" data-travel="Scuttle" data-action="Bank Skip" data-row="0">082   Mayquip</option>
+        <option value="Hatchrush" data-dex="083" data-blend="southern-rivers/Hatchrush.blend" data-family="082" data-pair="southern-rivers/082-Mayquip-comparison.png" data-views="southern-rivers/082-Mayquip-views.png" data-travel="Fly" data-action="Hatch Rush" data-row="1">083   Hatchrush</option>
+        <option value="Mudnip" data-dex="084" data-blend="southern-rivers/Mudnip.blend" data-family="084" data-pair="southern-rivers/084-Mudnip-comparison.png" data-views="southern-rivers/084-Mudnip-views.png" data-travel="Prowl" data-action="Mud Snap" data-row="0">084   Mudnip</option>
+        <option value="Bankmaw" data-dex="085" data-blend="southern-rivers/Bankmaw.blend" data-family="084" data-pair="southern-rivers/084-Mudnip-comparison.png" data-views="southern-rivers/084-Mudnip-views.png" data-travel="Stomp" data-action="Bank Ambush" data-row="1">085   Bankmaw</option>
+        <option value="Hissip" data-dex="086" data-blend="southern-rivers/Hissip.blend" data-family="086" data-pair="southern-rivers/086-Hissip-comparison.png" data-views="southern-rivers/086-Hissip-views.png" data-travel="Hop" data-action="Reed Whistle" data-row="0">086   Hissip</option>
+        <option value="Crosspout" data-dex="087" data-blend="southern-rivers/Crosspout.blend" data-family="086" data-pair="southern-rivers/086-Hissip-comparison.png" data-views="southern-rivers/086-Hissip-views.png" data-travel="Skate" data-action="Cross Paddle" data-row="1">087   Crosspout</option>
+        <option value="Contrakett" data-dex="088" data-blend="southern-rivers/Contrakett.blend" data-family="086" data-pair="southern-rivers/086-Hissip-comparison.png" data-views="southern-rivers/086-Hissip-views.png" data-travel="Swim" data-action="River Bellows" data-row="2">088   Contrakett</option>
+        <option value="Velvawn" data-dex="089" data-blend="southern-rivers/Velvawn.blend" data-family="089" data-pair="southern-rivers/089-Velvawn-comparison.png" data-views="southern-rivers/089-Velvawn-views.png" data-travel="Bound" data-action="Meadow Prance" data-row="0">089   Velvawn</option>
+        <option value="Shedstag" data-dex="090" data-blend="southern-rivers/Shedstag.blend" data-family="089" data-pair="southern-rivers/089-Velvawn-comparison.png" data-views="southern-rivers/089-Velvawn-views.png" data-travel="Run" data-action="Shed Guard" data-row="1">090   Shedstag</option>
+        <option value="Burrbud" data-dex="091" data-blend="southern-rivers/Burrbud.blend" data-family="091" data-pair="southern-rivers/091-Burrbud-comparison.png" data-views="southern-rivers/091-Burrbud-views.png" data-travel="Hop" data-action="Acorn Hop" data-row="0">091   Burrbud</option>
+        <option value="Burroot" data-dex="092" data-blend="southern-rivers/Burroot.blend" data-family="091" data-pair="southern-rivers/091-Burrbud-comparison.png" data-views="southern-rivers/091-Burrbud-views.png" data-travel="Prowl" data-action="Taproot Brace" data-row="1">092   Burroot</option>
+        <option value="Burrowbill" data-dex="093" data-blend="southern-rivers/Burrowbill.blend" data-family="093" data-pair="southern-rivers/093-Burrowbill-comparison.png" data-views="southern-rivers/093-Burrowbill-views.png" data-travel="Hop" data-action="Sand Peck" data-row="0">093   Burrowbill</option>
+        <option value="Bankwing" data-dex="094" data-blend="southern-rivers/Bankwing.blend" data-family="093" data-pair="southern-rivers/093-Burrowbill-comparison.png" data-views="southern-rivers/093-Burrowbill-views.png" data-travel="Soar" data-action="Tunnel Dive" data-row="1">094   Bankwing</option>
+        <option value="Bristub" data-dex="095" data-blend="southern-rivers/Bristub.blend" data-family="095" data-pair="southern-rivers/095-Bristub-comparison.png" data-views="southern-rivers/095-Bristub-views.png" data-travel="Run" data-action="Quill Ruffle" data-row="0">095   Bristub</option>
+        <option value="Latchquill" data-dex="096" data-blend="southern-rivers/Latchquill.blend" data-family="095" data-pair="southern-rivers/095-Bristub-comparison.png" data-views="southern-rivers/095-Bristub-views.png" data-travel="Prowl" data-action="Locking Brace" data-row="1">096   Latchquill</option>
+        <option value="Pothollow" data-dex="097" data-blend="southern-rivers/Pothollow.blend" data-family="097" data-pair="southern-rivers/097-Pothollow-comparison.png" data-views="southern-rivers/097-Pothollow-views.png" data-travel="Stomp" data-action="Basin Roll" data-row="0">097   Pothollow</option>
+        <option value="Riceling" data-dex="098" data-blend="southern-rivers/Riceling.blend" data-family="098" data-pair="southern-rivers/098-Riceling-comparison.png" data-views="southern-rivers/098-Riceling-views.png" data-travel="Walk" data-action="Seed Skip" data-row="0">098   Riceling</option>
+        <option value="Reedraft" data-dex="099" data-blend="southern-rivers/Reedraft.blend" data-family="098" data-pair="southern-rivers/098-Riceling-comparison.png" data-views="southern-rivers/098-Riceling-views.png" data-travel="Prowl" data-action="Raft Turn" data-row="1">099   Reedraft</option>
+        <option value="Zizalith" data-native="southern-rivers/Zizalith" data-dex="100" data-blend="southern-rivers/Zizalith.blend" data-family="098" data-pair="southern-rivers/098-Riceling-comparison.png" data-views="southern-rivers/098-Riceling-views.png" data-travel="Stomp" data-action="Wild Rice Salute" data-row="2">100   Zizalith</option>
+        <option value="Rillbow" data-dex="101" data-blend="southern-rivers/Rillbow.blend" data-family="101" data-pair="southern-rivers/101-Rillbow-comparison.png" data-views="southern-rivers/101-Rillbow-views.png" data-travel="Swim" data-action="Spring Arc" data-row="0">101   Rillbow</option>
+        <option value="Torrout" data-dex="102" data-blend="southern-rivers/Torrout.blend" data-family="101" data-pair="southern-rivers/101-Rillbow-comparison.png" data-views="southern-rivers/101-Rillbow-views.png" data-travel="Swim" data-action="Upstream Release" data-row="1">102   Torrout</option>
+        <option value="Pinglet" data-dex="103" data-blend="southern-rivers/Pinglet.blend" data-family="103" data-pair="southern-rivers/103-Pinglet-comparison.png" data-views="southern-rivers/103-Pinglet-views.png" data-travel="Swim" data-action="Pulse Search" data-row="0">103   Pinglet</option>
+        <option value="Paddarray" data-dex="104" data-blend="southern-rivers/Paddarray.blend" data-family="103" data-pair="southern-rivers/103-Pinglet-comparison.png" data-views="southern-rivers/103-Pinglet-views.png" data-travel="Swim" data-action="Three Point Sweep" data-row="1">104   Paddarray</option>
+        <option value="Scutlet" data-dex="105" data-blend="Scutlet.blend" data-family="105" data-pair="6-lake-sturgeon.png" data-views="southern-rivers/105-Scutlet-views.png" data-travel="Swim" data-action="Gravel Sweep" data-row="0">105   Scutlet</option>
+        <option value="Barbelisk" data-dex="106" data-blend="Barbelisk.blend" data-family="105" data-pair="6-lake-sturgeon.png" data-views="southern-rivers/105-Scutlet-views.png" data-travel="Swim" data-action="Sounding Dive" data-row="1">106   Barbelisk</option>
+        <option value="Rondive" data-dex="107" data-blend="southern-rivers/Rondive.blend" data-family="107" data-pair="southern-rivers/107-Rondive-comparison.png" data-views="southern-rivers/107-Rondive-views.png" data-travel="Skate" data-action="Countercurrent" data-row="0">107   Rondive</option>
+        <option value="Castorock" data-dex="108" data-blend="southern-rivers/Castorock.blend" data-family="108" data-pair="southern-rivers/108-Castorock-comparison.png" data-views="southern-rivers/108-Castorock-views.png" data-travel="Prowl" data-action="Chisel Drop" data-row="0">108   Castorock</option>
+        <option value="Castoroar" data-dex="109" data-blend="southern-rivers/Castoroar.blend" data-family="108" data-pair="southern-rivers/108-Castorock-comparison.png" data-views="southern-rivers/108-Castorock-views.png" data-travel="Stomp" data-action="Stone Weir" data-row="1">109   Castoroar</option>
+        <option value="Jotlet" data-dex="110" data-blend="towns/Jotlet.blend" data-family="110" data-pair="towns/110-Jotlet-comparison.png" data-views="towns/110-Jotlet-views.png" data-travel="Hop" data-action="Page Turn" data-row="0">110   Jotlet</option>
+        <option value="Memofold" data-dex="111" data-blend="towns/Memofold.blend" data-family="110" data-pair="towns/110-Jotlet-comparison.png" data-views="towns/110-Jotlet-views.png" data-travel="Walk" data-action="Double Crease" data-row="1">111   Memofold</option>
+        <option value="Recallisk" data-dex="112" data-blend="towns/Recallisk.blend" data-family="110" data-pair="towns/110-Jotlet-comparison.png" data-views="towns/110-Jotlet-views.png" data-travel="Stomp" data-action="Sevenfold Guard" data-row="2">112   Recallisk</option>
+        <option value="Riffbit" data-dex="113" data-blend="towns/Riffbit.blend" data-family="113" data-pair="towns/113-Riffbit-comparison.png" data-views="towns/113-Riffbit-views.png" data-travel="Bound" data-action="Riffle Dash" data-row="0">113   Riffbit</option>
+        <option value="Dynarill" data-dex="114" data-blend="towns/Dynarill.blend" data-family="113" data-pair="towns/113-Riffbit-comparison.png" data-views="towns/113-Riffbit-views.png" data-travel="Run" data-action="Runner Turn" data-row="1">114   Dynarill</option>
+        <option value="Cascavolt" data-dex="115" data-blend="towns/Cascavolt.blend" data-family="113" data-pair="towns/113-Riffbit-comparison.png" data-views="towns/113-Riffbit-views.png" data-travel="Prowl" data-action="Spillway Crash" data-row="2">115   Cascavolt</option>
+        <option value="Pipulse" data-dex="116" data-blend="towns/Pipulse.blend" data-family="116" data-pair="towns/116-Pipulse-comparison.png" data-views="towns/116-Pipulse-views.png" data-travel="Hop" data-action="Heartbeat Hop" data-row="0">116   Pipulse</option>
+        <option value="Cadenset" data-dex="117" data-blend="towns/Cadenset.blend" data-family="116" data-pair="towns/116-Pipulse-comparison.png" data-views="towns/116-Pipulse-views.png" data-travel="Dance" data-action="Double Time" data-row="1">117   Cadenset</option>
+        <option value="Valorythm" data-dex="118" data-blend="towns/Valorythm.blend" data-family="116" data-pair="towns/116-Pipulse-comparison.png" data-views="towns/116-Pipulse-views.png" data-travel="Run" data-action="Four Beat Cadence" data-row="2">118   Valorythm</option>
+        <option value="Flapip" data-dex="119" data-blend="towns/Flapip.blend" data-family="119" data-pair="towns/119-Flapip-comparison.png" data-views="towns/119-Flapip-views.png" data-travel="Bound" data-action="Griddle Flip" data-row="0">119   Flapip</option>
+        <option value="Stackajack" data-dex="120" data-blend="towns/Stackajack.blend" data-family="119" data-pair="towns/119-Flapip-comparison.png" data-views="towns/119-Flapip-views.png" data-travel="Stomp" data-action="Short Stack Slam" data-row="1">120   Stackajack</option>
+        <option value="Berryboo" data-dex="121" data-blend="towns/Berryboo.blend" data-family="121" data-pair="towns/121-Berryboo-comparison.png" data-views="towns/121-Berryboo-views.png" data-travel="Bound" data-action="Blueberry Twist" data-row="0">121   Berryboo</option>
+        <option value="Muffiend" data-dex="122" data-blend="towns/Muffiend.blend" data-family="121" data-pair="towns/121-Berryboo-comparison.png" data-views="towns/121-Berryboo-views.png" data-travel="Prowl" data-action="Crust Breaker" data-row="1">122   Muffiend</option>
+        <option value="Totlit" data-dex="123" data-blend="towns/Totlit.blend" data-family="123" data-pair="towns/123-Totlit-comparison.png" data-views="towns/123-Totlit-views.png" data-travel="Hop" data-action="Crisp Pop" data-row="0">123   Totlit</option>
+        <option value="Casserogre" data-dex="124" data-blend="towns/Casserogre.blend" data-family="123" data-pair="towns/123-Totlit-comparison.png" data-views="towns/123-Totlit-views.png" data-travel="Stomp" data-action="Hotdish Heave" data-row="1">124   Casserogre</option>
+        <option value="Curdlet" data-dex="125" data-blend="towns/Curdlet.blend" data-family="125" data-pair="towns/125-Curdlet-comparison.png" data-views="towns/125-Curdlet-views.png" data-travel="Bound" data-action="Curd Hop" data-row="0">125   Curdlet</option>
+        <option value="Squeakurd" data-dex="126" data-blend="towns/Squeakurd.blend" data-family="125" data-pair="towns/125-Curdlet-comparison.png" data-views="towns/125-Curdlet-views.png" data-travel="Dance" data-action="Counterpunch" data-row="1">126   Squeakurd</option>
+        <option value="Doughlin" data-dex="127" data-blend="towns/Doughlin.blend" data-family="127" data-pair="towns/127-Doughlin-comparison.png" data-views="towns/127-Doughlin-views.png" data-travel="Hop" data-action="Sugar Roll" data-row="0">127   Doughlin</option>
+        <option value="Crumcone" data-dex="128" data-blend="towns/Crumcone.blend" data-family="127" data-pair="towns/127-Doughlin-comparison.png" data-views="towns/127-Doughlin-views.png" data-travel="Walk" data-action="Cone Vault" data-row="1">128   Crumcone</option>
+        <option value="Pailbaron" data-dex="129" data-blend="towns/Pailbaron.blend" data-family="127" data-pair="towns/127-Doughlin-comparison.png" data-views="towns/127-Doughlin-views.png" data-travel="Stomp" data-action="Pail Guard" data-row="2">129   Pailbaron</option>
+        <option value="Pipcorn" data-dex="130" data-blend="towns/Pipcorn.blend" data-family="130" data-pair="towns/130-Pipcorn-comparison.png" data-views="towns/130-Pipcorn-views.png" data-travel="Hop" data-action="First Pop" data-row="0">130   Pipcorn</option>
+        <option value="Pufflare" data-dex="131" data-blend="towns/Pufflare.blend" data-family="130" data-pair="towns/130-Pipcorn-comparison.png" data-views="towns/130-Pipcorn-views.png" data-travel="Dance" data-action="Southpaw Spring" data-row="1">131   Pufflare</option>
+        <option value="Popummel" data-dex="132" data-blend="towns/Popummel.blend" data-family="130" data-pair="towns/130-Pipcorn-comparison.png" data-views="towns/130-Pipcorn-views.png" data-travel="Bound" data-action="Hull Combination" data-row="2">132   Popummel</option>
+        <option value="Chislet" data-dex="133" data-blend="towns/Chislet.blend" data-family="133" data-pair="towns/133-Chislet-comparison.png" data-views="towns/133-Chislet-views.png" data-travel="Hop" data-action="Shaving Stroke" data-row="0">133   Chislet</option>
+        <option value="Buttermuse" data-dex="134" data-blend="towns/Buttermuse.blend" data-family="133" data-pair="towns/133-Chislet-comparison.png" data-views="towns/133-Chislet-views.png" data-travel="Dance" data-action="Crown Waltz" data-row="1">134   Buttermuse</option>
+        <option value="Cinderfin" data-dex="135" data-blend="towns/Cinderfin.blend" data-family="135" data-pair="towns/135-Cinderfin-comparison.png" data-views="towns/135-Cinderfin-views.png" data-travel="Swim" data-action="Kiln Dart" data-row="0">135   Cinderfin</option>
+        <option value="Brinebraze" data-dex="136" data-blend="towns/Brinebraze.blend" data-family="135" data-pair="towns/135-Cinderfin-comparison.png" data-views="towns/135-Cinderfin-views.png" data-travel="Swim" data-action="Smoketail Fan" data-row="1">136   Brinebraze</option>
+        <option value="Pucklet" data-dex="137" data-blend="towns/Pucklet.blend" data-family="137" data-pair="towns/137-Pucklet-comparison.png" data-views="towns/137-Pucklet-views.png" data-travel="Skate" data-action="Spin Pass" data-row="0">137   Pucklet</option>
+        <option value="Skatuff" data-dex="138" data-blend="towns/Skatuff.blend" data-family="137" data-pair="towns/137-Pucklet-comparison.png" data-views="towns/137-Pucklet-views.png" data-travel="Skate" data-action="Cross Check" data-row="1">138   Skatuff</option>
+        <option value="Goalossus" data-dex="139" data-blend="towns/Goalossus.blend" data-family="137" data-pair="towns/137-Pucklet-comparison.png" data-views="towns/137-Pucklet-views.png" data-travel="Skate" data-action="Glove Save" data-row="2">139   Goalossus</option>
+        <option value="Lutebrisk" data-dex="140" data-blend="towns/Lutebrisk.blend" data-family="140" data-pair="towns/140-Lutebrisk-comparison.png" data-views="towns/140-Lutebrisk-views.png" data-travel="Swim" data-action="Ribbon Wake" data-row="0">140   Lutebrisk</option>
+        <option value="Agatot" data-dex="141" data-blend="lakes/Agatot.blend" data-family="141" data-pair="lakes/141-Agatot-comparison.png" data-views="lakes/141-Agatot-views.png" data-travel="Hop" data-action="Pebble Roll" data-row="0">141   Agatot</option>
+        <option value="Bandrake" data-dex="142" data-blend="lakes/Bandrake.blend" data-family="141" data-pair="lakes/141-Agatot-comparison.png" data-views="lakes/141-Agatot-views.png" data-travel="Run" data-action="Banded Bash" data-row="1">142   Bandrake</option>
+        <option value="Fortigard" data-dex="143" data-blend="lakes/Fortigard.blend" data-family="141" data-pair="lakes/141-Agatot-comparison.png" data-views="lakes/141-Agatot-views.png" data-travel="Stomp" data-action="Fortress Lock" data-row="2">143   Fortigard</option>
+        <option value="Mitwist" data-dex="144" data-blend="lakes/Mitwist.blend" data-family="144" data-pair="lakes/144-Mitwist-comparison.png" data-views="lakes/144-Mitwist-views.png" data-travel="Drift" data-action="Thumb Twirl" data-row="0">144   Mitwist</option>
+        <option value="Mispair" data-dex="145" data-blend="lakes/Mispair.blend" data-family="144" data-pair="lakes/144-Mitwist-comparison.png" data-views="lakes/144-Mitwist-views.png" data-travel="Drift" data-action="Perfect Pair" data-row="1">145   Mispair</option>
+        <option value="Shawlter" data-dex="146" data-blend="lakes/Shawlter.blend" data-family="144" data-pair="lakes/144-Mitwist-comparison.png" data-views="lakes/144-Mitwist-views.png" data-travel="Drift" data-action="Shawl Sweep" data-row="2">146   Shawlter</option>
+        <option value="Crookit" data-dex="147" data-blend="lakes/Crookit.blend" data-family="147" data-pair="lakes/147-Crookit-comparison.png" data-views="lakes/147-Crookit-views.png" data-travel="Bound" data-action="Switchback Pounce" data-row="0">147   Crookit</option>
+        <option value="Crookveil" data-dex="148" data-blend="lakes/Crookveil.blend" data-family="147" data-pair="lakes/147-Crookit-comparison.png" data-views="lakes/147-Crookit-views.png" data-travel="Prowl" data-action="Veiled Feint" data-row="1">148   Crookveil</option>
+        <option value="Owletch" data-dex="149" data-blend="lakes/Owletch.blend" data-family="149" data-pair="lakes/149-Owletch-comparison.png" data-views="lakes/149-Owletch-views.png" data-travel="Hop" data-action="Startled Hoot" data-row="0">149   Owletch</option>
+        <option value="Hollowl" data-dex="150" data-blend="lakes/Hollowl.blend" data-family="149" data-pair="lakes/149-Owletch-comparison.png" data-views="lakes/149-Owletch-views.png" data-travel="Walk" data-action="Moonrise" data-row="1">150   Hollowl</option>
+        <option value="Gloamowl" data-dex="151" data-blend="lakes/Gloamowl.blend" data-family="149" data-pair="lakes/149-Owletch-comparison.png" data-views="lakes/149-Owletch-views.png" data-travel="Soar" data-action="Canopy Snatch" data-row="2">151   Gloamowl</option>
+        <option value="Leechimp" data-dex="152" data-blend="lakes/Leechimp.blend" data-family="152" data-pair="lakes/152-Leechimp-comparison.png" data-views="lakes/152-Leechimp-views.png" data-travel="Walk" data-action="Suction Slap" data-row="0">152   Leechimp</option>
+        <option value="Leechurge" data-dex="153" data-blend="lakes/Leechurge.blend" data-family="152" data-pair="lakes/152-Leechimp-comparison.png" data-views="lakes/152-Leechimp-views.png" data-travel="Stomp" data-action="Bellows Draw" data-row="1">153   Leechurge</option>
+        <option value="Jiglet" data-dex="154" data-blend="lakes/Jiglet.blend" data-family="154" data-pair="lakes/154-Jiglet-comparison.png" data-views="lakes/154-Jiglet-views.png" data-travel="Swim" data-action="Jig Hop" data-row="0">154   Jiglet</option>
+        <option value="Trollure" data-dex="155" data-blend="lakes/Trollure.blend" data-family="154" data-pair="lakes/154-Jiglet-comparison.png" data-views="lakes/154-Jiglet-views.png" data-travel="Swim" data-action="Treble Turn" data-row="1">155   Trollure</option>
+        <option value="Crappeller" data-dex="156" data-blend="lakes/Crappeller.blend" data-family="154" data-pair="lakes/154-Jiglet-comparison.png" data-views="lakes/154-Jiglet-views.png" data-travel="Swim" data-action="Propeller Rush" data-row="2">156   Crappeller</option>
+        <option value="Pikeling" data-dex="157" data-blend="Pikeling.blend" data-family="157" data-pair="5-northern-pike.png" data-views="lakes/157-Pikeling-views.png" data-travel="Swim" data-action="Shallows Skip" data-row="0">157   Pikeling</option>
+        <option value="Pikeman" data-dex="158" data-blend="Pikeman.blend" data-family="157" data-pair="5-northern-pike.png" data-views="lakes/157-Pikeling-views.png" data-travel="Swim" data-action="Lance Rush" data-row="1">158   Pikeman</option>
+        <option value="Musketunge" data-dex="159" data-blend="Musketunge.blend" data-family="157" data-pair="5-northern-pike.png" data-views="lakes/157-Pikeling-views.png" data-travel="Swim" data-action="Pressure Release" data-row="2">159   Musketunge</option>
+        <option value="Tugget" data-dex="160" data-blend="lakes/Tugget.blend" data-family="160" data-pair="lakes/160-Tugget-comparison.png" data-views="lakes/160-Tugget-views.png" data-travel="Walk" data-action="Piston Jabs" data-row="0">160   Tugget</option>
+        <option value="Lakernaut" data-dex="161" data-blend="lakes/Lakernaut.blend" data-family="160" data-pair="lakes/160-Tugget-comparison.png" data-views="lakes/160-Tugget-views.png" data-travel="Stomp" data-action="Ore Hoist" data-row="1">161   Lakernaut</option>
+        <option value="Keypout" data-dex="162" data-blend="lakes/Keypout.blend" data-family="162" data-pair="lakes/162-Keypout-comparison.png" data-views="lakes/162-Keypout-views.png" data-travel="Swim" data-action="Key Flick" data-row="0">162   Keypout</option>
+        <option value="Latchusk" data-dex="163" data-blend="lakes/Latchusk.blend" data-family="162" data-pair="lakes/162-Keypout-comparison.png" data-views="lakes/162-Keypout-views.png" data-travel="Swim" data-action="Shutter Flash" data-row="1">163   Latchusk</option>
+        <option value="Loobit" data-dex="164" data-blend="lakes/Loobit.blend" data-family="164" data-pair="lakes/164-Loobit-comparison.png" data-views="lakes/164-Loobit-views.png" data-travel="Walk" data-action="First Peep" data-row="0">164   Loobit</option>
+        <option value="Yodeloon" data-dex="165" data-blend="lakes/Yodeloon.blend" data-family="164" data-pair="lakes/164-Loobit-comparison.png" data-views="lakes/164-Loobit-views.png" data-travel="Stomp" data-action="Lake Yodel" data-row="1">165   Yodeloon</option>
+        <option value="Reverloon" data-dex="166" data-blend="lakes/Reverloon.blend" data-family="164" data-pair="lakes/164-Loobit-comparison.png" data-views="lakes/164-Loobit-views.png" data-travel="Dance" data-action="Resonant Chorus" data-row="2">166   Reverloon</option>
+        <option value="Hatchit" data-dex="167" data-blend="lakes/Hatchit.blend" data-family="167" data-pair="lakes/167-Hatchit-comparison.png" data-views="lakes/167-Hatchit-views.png" data-travel="Stomp" data-action="Timber Chop" data-row="0">167   Hatchit</option>
+        <option value="Doublehex" data-dex="168" data-blend="lakes/Doublehex.blend" data-family="167" data-pair="lakes/167-Hatchit-comparison.png" data-views="lakes/167-Hatchit-views.png" data-travel="Walk" data-action="Hex Whirl" data-row="1">168   Doublehex</option>
+        <option value="Pasquib" data-dex="169" data-blend="lakes/Pasquib.blend" data-family="169" data-pair="lakes/169-Pasquib-comparison.png" data-views="lakes/169-Pasquib-views.png" data-travel="Drift" data-action="Snowbud" data-row="0">169   Pasquib</option>
+        <option value="Thawbonnet" data-dex="170" data-blend="lakes/Thawbonnet.blend" data-family="169" data-pair="lakes/169-Pasquib-comparison.png" data-views="lakes/169-Pasquib-views.png" data-travel="Drift" data-action="Bonnet Waltz" data-row="1">170   Thawbonnet</option>
+        <option value="Vernacape" data-dex="171" data-blend="lakes/Vernacape.blend" data-family="169" data-pair="lakes/169-Pasquib-comparison.png" data-views="lakes/169-Pasquib-views.png" data-travel="Drift" data-action="Vernal Unfurl" data-row="2">171   Vernacape</option>
+        <option value="Bitterry" data-dex="172" data-blend="lakes/Bitterry.blend" data-family="172" data-pair="lakes/172-Bitterry-comparison.png" data-views="lakes/172-Bitterry-views.png" data-travel="Scuttle" data-action="Bramble Bluff" data-row="0">172   Bitterry</option>
+        <option value="Trailpup" data-dex="173" data-blend="lakes/Trailpup.blend" data-family="173" data-pair="lakes/173-Trailpup-comparison.png" data-views="lakes/173-Trailpup-views.png" data-travel="Bound" data-action="Powder Pounce" data-row="0">173   Trailpup</option>
+        <option value="Pathfang" data-dex="174" data-blend="lakes/Pathfang.blend" data-family="173" data-pair="lakes/173-Trailpup-comparison.png" data-views="lakes/173-Trailpup-views.png" data-travel="Run" data-action="Pathfinder" data-row="1">174   Pathfang</option>
+        <option value="Waywolf" data-dex="175" data-blend="lakes/Waywolf.blend" data-family="173" data-pair="lakes/173-Trailpup-comparison.png" data-views="lakes/173-Trailpup-views.png" data-travel="Prowl" data-action="Rallying Howl" data-row="2">175   Waywolf</option>
+        <option value="Rekink" data-dex="176" data-blend="western-loops/Rekink.blend" data-family="176" data-pair="western-loops/176-Rekink-comparison.png" data-views="western-loops/176-Rekink-views.png" data-travel="Scuttle" data-action="Skink Switch" data-row="0">176   Rekink</option>
+        <option value="Revertail" data-dex="177" data-blend="western-loops/Revertail.blend" data-family="176" data-pair="western-loops/176-Rekink-comparison.png" data-views="western-loops/176-Rekink-views.png" data-travel="Scuttle" data-action="False Strike" data-row="1">177   Revertail</option>
+        <option value="Kensigard" data-dex="178" data-blend="western-loops/Kensigard.blend" data-family="178" data-pair="western-loops/178-Kensigard-comparison.png" data-views="western-loops/178-Kensigard-views.png" data-travel="Stomp" data-action="Keystone Stamp" data-row="0">178   Kensigard</option>
+        <option value="Emberm" data-dex="179" data-blend="northwoods/Emberm.blend" data-family="179" data-pair="northwoods/179-Emberm-comparison.png" data-views="northwoods/179-Emberm-views.png" data-travel="Hop" data-action="Warm Up" data-row="0">179   Emberm</option>
+        <option value="Smoulden" data-dex="180" data-blend="northwoods/Smoulden.blend" data-family="179" data-pair="northwoods/179-Emberm-comparison.png" data-views="northwoods/179-Emberm-views.png" data-travel="Prowl" data-action="Peat Heave" data-row="1">180   Smoulden</option>
+        <option value="Cinderfen" data-dex="181" data-blend="northwoods/Cinderfen.blend" data-family="179" data-pair="northwoods/179-Emberm-comparison.png" data-views="northwoods/179-Emberm-views.png" data-travel="Hover" data-action="Crust Break" data-row="2">181   Cinderfen</option>
+        <option value="Wadebud" data-dex="182" data-blend="northwoods/Wadebud.blend" data-family="182" data-pair="northwoods/182-Wadebud-comparison.png" data-views="northwoods/182-Wadebud-views.png" data-travel="Bound" data-action="Reed Hop" data-row="0">182   Wadebud</option>
+        <option value="Rakehorn" data-dex="183" data-blend="northwoods/Rakehorn.blend" data-family="182" data-pair="northwoods/182-Wadebud-comparison.png" data-views="northwoods/182-Wadebud-views.png" data-travel="Prowl" data-action="Rake and Turn" data-row="1">183   Rakehorn</option>
+        <option value="Marshrack" data-dex="184" data-blend="northwoods/Marshrack.blend" data-family="182" data-pair="northwoods/182-Wadebud-comparison.png" data-views="northwoods/182-Wadebud-views.png" data-travel="Stomp" data-action="Fen Charge" data-row="2">184   Marshrack</option>
+        <option value="Cindore" data-dex="185" data-blend="iron-range/Cindore.blend" data-family="185" data-pair="iron-range/185-Cindore-comparison.png" data-views="iron-range/185-Cindore-views.png" data-travel="Hop" data-action="Coal Drop" data-row="0">185   Cindore</option>
+        <option value="Pelletor" data-dex="186" data-blend="iron-range/Pelletor.blend" data-family="185" data-pair="iron-range/185-Cindore-comparison.png" data-views="iron-range/185-Cindore-views.png" data-travel="Walk" data-action="Stoke" data-row="1">186   Pelletor</option>
+        <option value="Mesablast" data-dex="187" data-blend="iron-range/Mesablast.blend" data-family="185" data-pair="iron-range/185-Cindore-comparison.png" data-views="iron-range/185-Cindore-views.png" data-travel="Stomp" data-action="Hammer Press" data-row="2">187   Mesablast</option>
+        <option value="Cartick" data-dex="188" data-blend="iron-range/Cartick.blend" data-family="188" data-pair="iron-range/188-Cartick-comparison.png" data-views="iron-range/188-Cartick-views.png" data-travel="Roll" data-action="Ore Run" data-row="0">188   Cartick</option>
+        <option value="Haulgeist" data-dex="189" data-blend="iron-range/Haulgeist.blend" data-family="188" data-pair="iron-range/188-Cartick-comparison.png" data-views="iron-range/188-Cartick-views.png" data-travel="Hover" data-action="Haul Away" data-row="1">189   Haulgeist</option>
+        <option value="Canalarm" data-dex="190" data-blend="iron-range/Canalarm.blend" data-family="190" data-pair="iron-range/190-Canalarm-comparison.png" data-views="iron-range/190-Canalarm-views.png" data-travel="Hop" data-action="Redline Call" data-row="0">190   Canalarm</option>
+        <option value="Taconib" data-dex="191" data-blend="iron-range/Taconib.blend" data-family="191" data-pair="iron-range/191-Taconib-comparison.png" data-views="iron-range/191-Taconib-views.png" data-travel="Run" data-action="Tail Rattle" data-row="0">191   Taconib</option>
+        <option value="Pelletank" data-dex="192" data-blend="iron-range/Pelletank.blend" data-family="191" data-pair="iron-range/191-Taconib-comparison.png" data-views="iron-range/191-Taconib-views.png" data-travel="Stomp" data-action="Pellet Rush" data-row="1">192   Pelletank</option>
+        <option value="Taconarch" data-dex="193" data-blend="iron-range/Taconarch.blend" data-family="191" data-pair="iron-range/191-Taconib-comparison.png" data-views="iron-range/191-Taconib-views.png" data-travel="Prowl" data-action="Iron Lock" data-row="2">193   Taconarch</option>
+        <option value="Cubluff" data-dex="194" data-blend="iron-range/Cubluff.blend" data-family="194" data-pair="iron-range/194-Cubluff-comparison.png" data-views="iron-range/194-Cubluff-views.png" data-travel="Bound" data-action="Cub Swipe" data-row="0">194   Cubluff</option>
+        <option value="Talursa" data-dex="195" data-blend="iron-range/Talursa.blend" data-family="194" data-pair="iron-range/194-Cubluff-comparison.png" data-views="iron-range/194-Cubluff-views.png" data-travel="Stomp" data-action="Basalt Drop" data-row="1">195   Talursa</option>
+        <option value="Loomlet" data-dex="196" data-blend="north-shore/Loomlet.blend" data-family="196" data-pair="north-shore/196-Loomlet-comparison.png" data-views="north-shore/196-Loomlet-views.png" data-travel="Drift" data-action="Feint Above" data-row="0">196   Loomlet</option>
+        <option value="Inverveil" data-dex="197" data-blend="north-shore/Inverveil.blend" data-family="196" data-pair="north-shore/196-Loomlet-comparison.png" data-views="north-shore/196-Loomlet-views.png" data-travel="Glide" data-action="Inverted Horizon" data-row="1">197   Inverveil</option>
+        <option value="Snowpip" data-dex="198" data-blend="north-shore/Snowpip.blend" data-family="198" data-pair="north-shore/198-Snowpip-comparison.png" data-views="north-shore/198-Snowpip-views.png" data-travel="Hop" data-action="Skitter Skip" data-row="0">198   Snowpip</option>
+        <option value="Squallfin" data-dex="199" data-blend="north-shore/Squallfin.blend" data-family="198" data-pair="north-shore/198-Snowpip-comparison.png" data-views="north-shore/198-Snowpip-views.png" data-travel="Fly" data-action="Sleet Dive" data-row="1">199   Squallfin</option>
+        <option value="Whitewhirl" data-dex="200" data-blend="north-shore/Whitewhirl.blend" data-family="198" data-pair="north-shore/198-Snowpip-comparison.png" data-views="north-shore/198-Snowpip-views.png" data-travel="Soar" data-action="Vane Cyclone" data-row="2">200   Whitewhirl</option>
+        <option value="Wickit" data-dex="201" data-blend="north-shore/Wickit.blend" data-family="201" data-pair="north-shore/201-Wickit-comparison.png" data-views="north-shore/201-Wickit-views.png" data-travel="Crawl" data-action="Candle Bow" data-row="0">201   Wickit</option>
+        <option value="Splitbeam" data-dex="202" data-blend="north-shore/Splitbeam.blend" data-family="201" data-pair="north-shore/201-Wickit-comparison.png" data-views="north-shore/201-Wickit-views.png" data-travel="Stomp" data-action="Twin Bearings" data-row="1">202   Splitbeam</option>
+        <option value="Wreckquiem" data-dex="203" data-blend="north-shore/Wreckquiem.blend" data-family="203" data-pair="north-shore/203-Wreckquiem-comparison.png" data-views="north-shore/203-Wreckquiem-views.png" data-travel="Drift" data-action="Sound the Bell" data-row="0">203   Wreckquiem</option>
+        <option value="Crowscare" data-dex="204" data-blend="north-shore/Crowscare.blend" data-family="204" data-pair="north-shore/204-Crowscare-comparison.png" data-views="north-shore/204-Crowscare-views.png" data-travel="Dance" data-action="Rook Reversal" data-row="0">204   Crowscare</option>
+        <option value="Driftpeg" data-dex="205" data-blend="winter/Driftpeg.blend" data-family="205" data-pair="winter/205-Driftpeg-comparison.png" data-views="winter/205-Driftpeg-views.png" data-travel="Bound" data-action="Frost Pop" data-row="0">205   Driftpeg</option>
+        <option value="Fencicle" data-dex="206" data-blend="winter/Fencicle.blend" data-family="205" data-pair="winter/205-Driftpeg-comparison.png" data-views="winter/205-Driftpeg-views.png" data-travel="Prowl" data-action="Rail Rush" data-row="1">206   Fencicle</option>
+        <option value="Rimeguard" data-dex="207" data-blend="winter/Rimeguard.blend" data-family="205" data-pair="winter/205-Driftpeg-comparison.png" data-views="winter/205-Driftpeg-views.png" data-travel="Stomp" data-action="Sheltering Arch" data-row="2">207   Rimeguard</option>
+        <option value="Sparkveil" data-dex="208" data-blend="winter/Sparkveil.blend" data-family="208" data-pair="winter/208-Sparkveil-comparison.png" data-views="winter/208-Sparkveil-views.png" data-travel="Hover" data-action="Little Dip" data-row="0">208   Sparkveil</option>
+        <option value="Aurorill" data-dex="209" data-blend="winter/Aurorill.blend" data-family="208" data-pair="winter/208-Sparkveil-comparison.png" data-views="winter/208-Sparkveil-views.png" data-travel="Glide" data-action="Ribbon Current" data-row="1">209   Aurorill</option>
+        <option value="Polarisma" data-dex="210" data-blend="winter/Polarisma.blend" data-family="208" data-pair="winter/208-Sparkveil-comparison.png" data-views="winter/208-Sparkveil-views.png" data-travel="Soar" data-action="True North" data-row="2">210   Polarisma</option>
+        <option value="Flurrit" data-dex="211" data-blend="winter/Flurrit.blend" data-family="211" data-pair="winter/211-Flurrit-comparison.png" data-views="winter/211-Flurrit-views.png" data-travel="Hop" data-action="Cotton Spring" data-row="0">211   Flurrit</option>
+        <option value="Hareskift" data-dex="212" data-blend="winter/Hareskift.blend" data-family="211" data-pair="winter/211-Flurrit-comparison.png" data-views="winter/211-Flurrit-views.png" data-travel="Hop" data-action="Snowshoe Sweep" data-row="1">212   Hareskift</option>
+        <option value="Skimnymph" data-dex="213" data-blend="winter/Skimnymph.blend" data-family="213" data-pair="winter/213-Skimnymph-comparison.png" data-views="winter/213-Skimnymph-views.png" data-travel="Skate" data-action="Glass Runner" data-row="0">213   Skimnymph</option>
+        <option value="Rimefoil" data-dex="214" data-blend="winter/Rimefoil.blend" data-family="213" data-pair="winter/213-Skimnymph-comparison.png" data-views="winter/213-Skimnymph-views.png" data-travel="Skate" data-action="Keel Turn" data-row="1">214   Rimefoil</option>
+        <option value="Scraplow" data-dex="215" data-blend="winter/Scraplow.blend" data-family="215" data-pair="winter/215-Scraplow-comparison.png" data-views="winter/215-Scraplow-views.png" data-travel="Prowl" data-action="Switchpoint" data-row="0">215   Scraplow</option>
+        <option value="Plowzer" data-dex="216" data-blend="winter/Plowzer.blend" data-family="215" data-pair="winter/215-Scraplow-comparison.png" data-views="winter/215-Scraplow-views.png" data-travel="Stomp" data-action="Whiteout Charge" data-row="1">216   Plowzer</option>
+        <option value="Sludgeski" data-dex="217" data-blend="winter/Sludgeski.blend" data-family="217" data-pair="winter/217-Sludgeski-comparison.png" data-views="winter/217-Sludgeski-views.png" data-travel="Skate" data-action="Salt Carve" data-row="0">217   Sludgeski</option>
+        <option value="Wrigglet" data-dex="218" data-blend="pseudo/Wrigglet.blend" data-family="218" data-pair="pseudo/218-Wrigglet-comparison.png" data-views="pseudo/218-Wrigglet-views.png" data-travel="Swim" data-action="Siphon Spring" data-row="0">218   Wrigglet</option>
+        <option value="Pupump" data-dex="219" data-blend="pseudo/Pupump.blend" data-family="218" data-pair="pseudo/218-Wrigglet-comparison.png" data-views="pseudo/218-Wrigglet-views.png" data-travel="Hover" data-action="Pressure Valve" data-row="1">219   Pupump</option>
+        <option value="Mosquitan" data-dex="220" data-blend="pseudo/Mosquitan.blend" data-family="218" data-pair="pseudo/218-Wrigglet-comparison.png" data-views="pseudo/218-Wrigglet-views.png" data-travel="Scuttle" data-action="Bellows Lance" data-row="2">220   Mosquitan</option>
+        <option value="Babehemoth" data-dex="221" data-blend="legendary/Babehemoth.blend" data-family="221" data-pair="legendary/221-Babehemoth-comparison.png" data-views="legendary/221-Babehemoth-views.png" data-travel="Stomp" data-action="Northwoods Drive" data-row="0">221   Babehemoth</option>
+        <option value="Kettlurk" data-dex="222" data-blend="Kettlurk.blend" data-family="222" data-pair="7-the-guardians.png" data-views="legendary/222-Kettlurk-views.png" data-travel="Walk" data-action="Crosscurrent" data-row="1">222   Kettlurk</option>
+        <option value="Verdigrim" data-dex="223" data-blend="Verdigrim.blend" data-family="223" data-pair="7-the-guardians.png" data-views="legendary/223-Verdigrim-views.png" data-travel="Prowl" data-action="Copperfall" data-row="0">223   Verdigrim</option>
+        <option value="Bunjant" data-dex="224" data-blend="legendary/Bunjant.blend" data-family="224" data-pair="legendary/224-Bunjant-comparison.png" data-views="legendary/224-Bunjant-views.png" data-travel="Stomp" data-action="Timber Drop" data-row="0">224   Bunjant</option>
+        <option value="Vergloom" data-dex="225" data-blend="legendary/Vergloom.blend" data-family="225" data-pair="legendary/225-Vergloom-comparison.png" data-views="legendary/225-Vergloom-views.png" data-travel="Prowl" data-action="Bog Reach" data-row="0">225   Vergloom</option>
+      </select>
+      <button id="prev" title="Previous Pokémon" aria-label="Previous Pokémon">←</button>
+      <button id="next" title="Next Pokémon" aria-label="Next Pokémon">→</button>
+    </div>
+    <div class="topline">
+      <div><div class="meta" id="dex"></div><h1 id="title"></h1></div>
+      <div class="native-art">
+        <a class="sprite" id="compare" title="See both sprites and Blender poses"><img id="native" alt=""></a>
+        <div class="facing" role="group" aria-label="Battle sprite">
+          <button id="frontSprite" aria-pressed="true">Front</button>
+          <button id="backSprite" aria-pressed="false">Back</button>
+        </div>
+      </div>
+    </div>
+    <div class="family" id="family"></div>
+    <div id="takes" role="group" aria-label="Choose a sequence">
+      <button class="mode" data-frames="1 144" aria-pressed="true">Full performance <small>001 – 144</small></button>
+      <button class="mode" data-frames="1 48" aria-pressed="false">Idle <small>001 – 048</small></button>
+      <button class="mode" data-frames="49 80" aria-pressed="false"><span id="travel">Travel</span><small>049 – 080</small></button>
+      <button class="mode" data-frames="81 124" aria-pressed="false"><span id="action">Signature move</span><small>081 – 124</small></button>
+      <button class="mode" data-frames="125 144" aria-pressed="false">Hit and recover <small>125 – 144</small></button>
+    </div>
+    <div class="settings">
+      <label><input id="loop" type="checkbox" checked>Repeat selection</label>
+      <label><input id="auto" type="checkbox">Next Pokémon</label>
+    </div>
+    <div class="exports"><a id="blend">Blender ↗</a><a id="film">MP4 ↗</a><a id="pair">2D vs 3D</a><a id="angles">Four views</a><a id="reel">Find in the reel ↗</a>
+      <a hidden id="stepStudy" href="Zizalith-walk.mp4">16 × 16 walk ▶</a>
+      <a hidden id="miniArt" href="Zizalith-steps.png">Walking sprites</a>
+      <a hidden id="sceneLink"></a>
+      <a hidden id="orbitLink"></a></div>
+  </section>
+</main>
+<noscript>Open the <a href="motion/">motion folder</a> to play individual videos.</noscript>
+<script>
+const locations = [
+ [
+  "Headwaters",
+  "Head of the falls",
+  "Borealynx",
+  "Cyprielle",
+  "Voyagear"
+ ],
+ [
+  "Stillwater",
+  "Marsh at sunrise",
+  "Wrigglet",
+  "Pupump",
+  "Mosquitan"
+ ],
+ [
+  "WildRice",
+  "Wild rice at sunset",
+  "Zizalith"
+ ],
+ [
+  "Cavern",
+  "Below the limestone",
+  "Driptip",
+  "Sinknook",
+  "Karstalker"
+ ],
+ [
+  "Snowbreak",
+  "Breaking trail",
+  "Scraplow",
+  "Plowzer"
+ ],
+ [
+  "Faceoff",
+  "Faceoff on the lake",
+  "Pucklet",
+  "Skatuff",
+  "Goalossus"
+ ],
+ [
+  "Nocturne",
+  "Midnight over the rooftops",
+  "Midgebit",
+  "Skeeterex"
+ ]
+]
+const spins = ["Zizalith","Voyagear","Scraplow","Plowzer","Driptip","Sinknook","Karstalker","Mosquitan","Skeeterex"]
+const element = id => document.getElementById(id)
+const movie = element("movie")
+const roster = element("roster")
+const slider = element("slider")
+const loop = element("loop")
+const auto = element("auto")
+const speed = element("speed")
+const takes = Array.from(document.querySelectorAll("#takes button"))
+const pad = n => String(n).padStart(3,"0")
+const cap = (n,lo,hi) => Math.min(hi,Math.max(lo,n))
+const playing = () => !movie.paused && !movie.ended
+let first = 1, last = 144, frame = 1, updating = false
+
+let selected = takes[0], wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches
+function show(n) {
+  frame = cap(n,first,last)
+  slider.value = frame
+  element("number").textContent = pad(frame)+" / "+pad(last)
+  element("shot").textContent = (frame<49 ? "Idle" : frame<81 ? element("travel").textContent : frame<125 ? element("action").textContent : "Recovery")
+}
+function seek(n) {
+  show(n)
+  movie.currentTime = (frame-1+.08)/24
+}
+function icon() {
+  element("play").setAttribute("aria-label",playing() ? "Pause" : "Play")
+  element("symbol").setAttribute("d",playing() ? "M5 3h5v18H5zm9 0h5v18h-5z" : "M5 2v20l16-10z")
+}
+function play() {
+  if (movie.ended || frame>=last) seek(first)
+  movie.playbackRate = Number(speed.value)
+  movie.play().catch(icon)
+}
+function toggle() {
+  if (playing()) movie.pause()
+  else play()
+}
+function choose(button,go=true) {
+  selected = button
+  const bounds = button.dataset.frames.split(" ").map(Number)
+  first = bounds[0]
+  last = bounds[1]
+  slider.min = first
+  slider.max = last
+  for (const take of takes) take.setAttribute("aria-pressed",take===button)
+  seek(first)
+  if (go) play()
+}
+function change(step) {
+  wanted = playing() || movie.ended
+  const n = (roster.selectedIndex+step+roster.length)%roster.length
+  location.hash = roster.options[n].value
+}
+function finish() {
+  if (loop.checked) {
+    seek(first)
+    if (movie.paused) play()
+  } else if (auto.checked) {
+    change(1)
+    wanted = true
+  } else {
+    movie.pause()
+    seek(last)
+  }
+}
+function update() {
+  if (!playing()) { updating = false; return }
+  if (!movie.seeking) {
+    const n = 1+Math.floor(movie.currentTime*24+.001)
+    if (n>last) finish()
+    else if (n!==frame) show(n)
+  }
+
+  requestAnimationFrame(update)
+}
+let rear = false
+function showSprite(back) {
+  rear=back
+  const sprite = element("native")
+  const entry = roster.selectedOptions[0]
+  const {row,pair} = entry.dataset
+  const direct = entry.dataset.native
+  sprite.alt = entry.value+(back ? " back sprite" : " front sprite")
+  if (direct) {
+    sprite.style.cssText = "inset:0;width:100%;height:100%"
+    sprite.src = direct+(back ? "-back.png" : "-front.png")
+  } else {
+    sprite.style.cssText = "left:"+(-100*(back ? 981 : 47)/336)+"%;top:"+(-100*(243+537*Number(row))/336)+"%"
+    sprite.src = pair
+  }
+  element("frontSprite").setAttribute("aria-pressed",!back)
+  element("backSprite").setAttribute("aria-pressed",back)
+}
+element("frontSprite").onclick = () => showSprite(false)
+element("backSprite").onclick = () => showSprite(true)
+function loadModel() {
+  const next = Array.from(roster.options).find(o=>o.value===location.hash.slice(1)) || roster.options[0]
+  if (!next) return
+  const data=next.dataset, name=next.value
+  roster.value = name
+  element("absent").hidden = true
+  element("title").textContent = name
+  document.title = name+" · Minnesota in motion"
+  element("dex").textContent = "Minnesota   /   Nº "+data.dex
+  element("travel").textContent = data.travel
+  element("action").textContent = data.action
+  showSprite(rear)
+  element("blend").href = data.blend
+  element("pair").href = element("compare").href = data.pair
+  element("back").href = "Gallery.html#no"+data.family
+  element("angles").href = data.views
+  element("film").href = "motion/"+name+".mp4"
+  element("stepStudy").hidden = element("miniArt").hidden = name!=="Zizalith"
+  const at = 6*Math.floor((Number(data.dex)-1)/9)
+  const reel=element("reel")
+  reel.href="All225.mp4#t="+at
+  reel.textContent="In the reel · "+Math.floor(at/60)+":"+String(at%60).padStart(2,"0")+" ↗"
+  const turn = spins.indexOf(name)
+  const orbitLink = element("orbitLink")
+  orbitLink.hidden = turn < 0
+  if (turn >= 0) {
+    orbitLink.href = "Turntable.mp4#t="+(turn*6)+","+(turn*6+6)
+    orbitLink.textContent = "360° view ↗"
+  }
+  const film=locations.find(s=>s.slice(2).includes(name))
+  element("sceneLink").hidden = !film
+  if (film) {
+    element("sceneLink").href = film[0]+".mp4"
+    element("sceneLink").textContent = film[1]+" ▶"
+  }
+  const relatives = Array.from(roster.options).filter(o=>o.dataset.family===data.family)
+  element("family").replaceChildren(...relatives.map(o=>{
+    const a=document.createElement("a")
+    a.href = "#"+o.value
+    a.textContent = o.value
+    if (o===next) a.setAttribute("aria-current","true")
+    a.onclick=()=>{ wanted=playing() }
+    return a
+  }))
+  if (relatives.length===1) element("family").replaceChildren()
+  movie.pause()
+  movie.setAttribute("aria-label",name+" animated Blender render")
+  movie.src = element("film").getAttribute("href")
+  movie.onloadedmetadata = () => choose(selected,wanted)
+  movie.load()
+  movie.playbackRate = Number(speed.value)
+}
+movie.onplaying = () => {
+  icon()
+  if (!updating) {
+    updating=true
+    requestAnimationFrame(update)
+  }
+}
+movie.onpause = icon
+movie.onended = finish
+movie.onerror = () => { element("absent").hidden=false }
+movie.onclick = element("play").onclick = toggle
+for (const button of takes) button.onclick=()=>choose(button)
+speed.onchange = () => { movie.playbackRate=Number(speed.value) }
+loop.onchange = () => { if (loop.checked) auto.checked=false }
+auto.onchange = () => { if (auto.checked) loop.checked=false }
+slider.oninput = () => { movie.pause(); seek(Number(slider.value)) }
+element("rewind").onclick = () => { movie.pause(); seek(frame-1) }
+element("advance").onclick = () => { movie.pause(); seek(frame+1) }
+element("prev").onclick = () => change(-1)
+element("next").onclick = () => change(1)
+roster.onchange = () => { wanted=playing(); location.hash=roster.value }
+document.addEventListener("keydown",e=>{
+  if (e.altKey || e.ctrlKey || e.metaKey || !["BODY","VIDEO"].includes(e.target.tagName)) return
+  if (e.code==="Space") { e.preventDefault(); toggle() }
+  if (e.code==="ArrowLeft" || e.code==="ArrowRight") {
+    e.preventDefault()
+    const step=e.code==="ArrowLeft"?-1:1
+    if (e.shiftKey) change(step)
+    else { movie.pause(); seek(frame+step) }
+  }
+})
+window.addEventListener("hashchange",loadModel)
+loadModel()
+</script>
+</body>
+</html>
+
+
+
+
+

@@ -1,0 +1,1917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minnesota Pokémon · Blender collection</title>
+<style>
+* { box-sizing:border-box }
+:root {
+  --navy:#122640; --muted:#526479; --oil:#106d68; --rule:#d2dfe3;
+  --paper:#f2f6f9; --glow:#ffd177; --pad:clamp(16px,4.3vw,78px);
+  --narrow:"Consolas","SFMono-Regular",monospace;
+  font-family:"Segoe UI",system-ui,sans-serif; color:var(--navy);
+  font-size:16px; line-height:1.5; background:white; scroll-padding-top:85px
+}
+body,h1,h2,p,ul { margin:0 }
+a { color:var(--oil); text-decoration:none; text-underline-offset:4px }
+a:hover { text-decoration:underline }
+a:focus-visible,summary:focus-visible { outline:3px solid #d98222; outline-offset:3px }
+img { display:block; width:100%; height:auto }
+.wrap { width:100%; max-width:1700px; margin:auto; padding-inline:var(--pad) }
+.meta,.serial,.range { font:600 .81rem/1.35 var(--narrow); color:var(--oil); letter-spacing:.07em; text-transform:uppercase }
+.folio { display:flex; align-items:center; gap:23px; padding-block:17px; font-weight:600; font-size:.91rem }
+.brand { display:flex; align-items:center; gap:12px; margin-right:auto; font-weight:700; color:var(--navy) }
+.brand svg { width:38px; height:38px; flex-shrink:0 }
+.brand .meta { color:inherit }
+header { background:var(--paper); border-block:1px solid var(--rule) }
+.cover { display:grid; grid-template-columns: .83fr 1.67fr; align-items:center; gap:1.8vw; padding-block:clamp(16px,2vw,35px) }
+h1 { font-size:clamp(3rem,5vw,5.5rem); font-weight:750; line-height:1; letter-spacing:-.05em; margin:.2em 0 .33em }
+h1 span { color:var(--oil); display:block }
+.intro { max-width:37ch; color:#42556b; font-size:clamp(1rem,1.1vw,1.21rem) }
+.choices { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; margin-top:1.5em; font-weight:620; font-size:.92rem }
+.primary { display:inline-flex; align-items:center; gap:17px; text-decoration:none; font-size:1rem; font-weight:650; color:white; padding:.65em 1.13em; background:var(--navy); border-radius:5px }
+.primary:hover { background:var(--oil); text-decoration:none }
+.hero { mix-blend-mode:multiply; display:block }
+.scenes { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(14px,2vw,32px); margin-block:24px 4px }
+.scenes figure { min-width:0; margin:0; grid-column:span 2 }
+@media(min-width:751px) and (max-width:1210px) { .scenes figure { grid-column:span 3 } }
+.scenes figure.lead { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1.95fr) minmax(250px,1fr); gap:clamp(22px,3vw,54px); align-items:center }
+.lead p { margin-top:14px; color:var(--muted); max-width:40ch }
+.lead .choices { margin-top:20px }
+.scenes .lead figcaption { display:block; padding-right:15px }
+.scenes .lead figcaption a { display:inline-flex; color:var(--oil); font-size:.96rem; font-weight:630 }
+.scenes .lead figcaption .primary { color:white }
+.lead video { display:block; aspect-ratio:16/9; width:100%; background:var(--paper) }
+.lead video:focus-visible { outline:3px solid #d98222; outline-offset:4px }
+.lead .standalone { border-top:1px solid var(--rule); margin-top:26px; padding-top:20px }
+.standalone a { margin:3px 14px 9px 0 }
+.standalone strong { display:block; margin-bottom:6px }
+.scenes figure:not(.lead) figcaption a:first-child { flex:1 1 auto }
+@media(max-width:750px) {
+  .scenes figure.lead { display:block }
+  .scenes .lead figcaption { margin-block:16px 27px }
+  .lead p { font-size:.94rem }
+}
+.scenes img { aspect-ratio:16/9; background:var(--paper); object-fit:cover }
+.scenes figure > a { display:block }
+.scenes figure > a:hover { outline:2px solid var(--oil); outline-offset:2px }
+.scenes figcaption { display:flex; justify-content:space-between; align-items:baseline; gap:6px 16px; flex-wrap:wrap; margin-block:10px 12px }
+.scenes figcaption a { color:var(--navy); font-weight:680; font-size:1.05rem }
+.scenes figcaption a + a { color:var(--oil); font-size:.86rem; font-weight:620 }
+.studies { border-top:1px solid var(--rule); display:flex; align-items:center; column-gap:clamp(17px,2.1vw,34px); row-gap:9px; flex-wrap:wrap; padding-block:20px; font-size:.96rem; font-weight:600 }
+.studies a { color:var(--navy) }
+.study-label { margin-right:2px }
+.dock { position:sticky; top:0; z-index:4; background:var(--navy); color:white }
+.controls,.modes { display:flex; align-items:center; gap:4px }
+.controls { justify-content:space-between; min-height:59px }
+.controls .meta { color:#a1dbd6 }
+label { padding:9px 17px; cursor:pointer; font-weight:600; border-radius:4px; font-size:.95rem }
+label:hover { background:#294661 }
+.radio { width:1px; height:1px; clip-path:inset(50%); position:fixed; inset:0 auto auto 0; overflow:hidden }
+#families:checked ~ .dock [for=families],#compare:checked ~ .dock [for=compare],#views:checked ~ .dock [for=views] { color:var(--navy); background:white }
+#families:focus-visible ~ .dock [for=families],#compare:focus-visible ~ .dock [for=compare],#views:focus-visible ~ .dock [for=views] { outline:3px solid var(--glow) }
+.controls a { color:white; padding:10px 0 10px 10px; font-size:.91rem }
+.atlas { display:grid; grid-template-columns:202px minmax(0,1fr); column-gap:clamp(20px,3vw,48px); align-items:start; margin-top:36px }
+aside { position:sticky; top:89px; overflow:auto; max-height:calc(100vh - 108px); padding:3px }
+aside a,.jump a { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; font-size:.93rem; font-weight:600; color:var(--navy); border-bottom:1px solid var(--rule) }
+aside .meta { display:block; margin-bottom:10px }
+aside .range { font-weight:500; font-size:.76rem; letter-spacing:0; white-space:nowrap }
+aside a:hover,.jump a:hover { color:var(--oil) }
+aside p { font-size:.86rem; color:var(--muted); margin-top:23px; max-width:22ch }
+.jump { margin:18px 0 0; display:none }
+.jump summary { cursor:pointer; color:var(--oil); font-weight:650; padding:10px 0 }
+.chapter { margin-bottom:57px }
+.heading { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; column-gap:20px; row-gap:12px; padding-bottom:14px; margin-bottom:22px; border-bottom:2px solid var(--navy) }
+h2 { font-size:clamp(1.625rem,2.3vw,2.1rem); line-height:1.18; letter-spacing:-.026em; margin-top:4px }
+.volume { font-size:.9rem; font-weight:650; padding:6px 0 }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:36px 22px }
+article { min-width:0; border-bottom:1px solid var(--rule); padding-bottom:14px }
+article:target { outline:2px solid var(--oil); outline-offset:7px }
+.preview { display:none; background:var(--paper); overflow:hidden }
+.preview img { aspect-ratio:1.78; object-fit:contain }
+.preview:hover { outline:2px solid var(--oil); outline-offset:2px }
+#families:checked ~ main .family,#compare:checked ~ main .pair,#views:checked ~ main .angles { display:block }
+#compare:checked ~ main .grid,#views:checked ~ main .grid { grid-template-columns: 1fr; margin-inline:auto; max-width:1190px }
+#compare:checked ~ main .preview img,#views:checked ~ main .preview img { aspect-ratio:auto }
+#compare:checked ~ main .info,#views:checked ~ main .info { display:flex; gap:22px; flex-wrap:wrap; justify-content:space-between; align-items:center }
+#compare:checked ~ main .links,#views:checked ~ main .links { margin-top:0 }
+#compare:checked ~ main .names a,#views:checked ~ main .names a { font-size:1.13rem }
+.info { margin-top:14px }
+.names,.links { display:flex; gap:.28em .85em; flex-wrap:wrap; align-items:center; line-height:1.4 }
+.names a { display:inline-block; font-size:1.01rem; font-weight:680; color:var(--navy); letter-spacing:-.014em }
+.links { margin-top:10px; font-size:.846rem; gap:6px 13px; font-weight:600 }
+.serial { letter-spacing:0; font-weight:500; font-size:.75rem; margin-right:auto }
+#families:checked ~ main .ln-f,#compare:checked ~ main .ln-p,#views:checked ~ main .ln-a { display:none }
+.section-foot { margin-bottom:26px; padding:18px 0; font-size:.95rem; display:flex; flex-wrap:wrap; gap:12px 20px }
+.how { background:var(--paper); padding-block:48px }
+.how .wrap { display:grid; grid-template-columns: .78fr 1fr 1fr; gap:35px }
+.how p { color:#415468; margin-top:12px }
+.how strong { color:var(--navy) }
+.how a { font-weight:600 }
+footer { background:var(--navy); color:white }
+footer a { color:white }
+footer .wrap { display:flex; justify-content:space-between; gap:30px; padding-block:22px }
+@media(max-width:1400px) {
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .atlas { grid-template-columns:186px minmax(0,1fr) }
+}
+@media(max-width:1030px) {
+  .atlas { display:block; margin-top:20px }
+  aside { display:none }
+  .jump { display:block }
+  .jump nav { display:grid; grid-template-columns:1fr 1fr; column-gap:26px }
+  .cover { grid-template-columns:1fr 1.55fr }
+  .how .wrap { grid-template-columns:1fr 1fr }
+  .how .wrap > div:first-child { grid-column:1 / -1 }
+}
+@media(max-width:750px) {
+  .folio { font-size:.82rem; gap:13px; padding-block:10px }
+  .brand { gap:7px }
+  .brand .meta { font-size:.7rem }
+  .brand svg { width:30px; height:30px }
+  .folio .optional,.controls .meta { display:none }
+  .cover { display:flex; flex-direction:column; align-items:stretch; padding-top:27px }
+  h1 { font-size:clamp(2.2rem,7.6vw,3.2rem); margin-bottom:.28em }
+  h1 span { display:inline }
+  .intro { max-width:46ch }
+  .choices { margin-top:18px; font-size:.88rem }
+  .primary {  padding:.54em .96em; font-size:.9rem }
+  .hero { margin-block:7px }
+  .scenes { grid-template-columns:1fr; row-gap:6px }
+  .scenes figure { grid-column:auto }
+  .scenes figcaption { margin:6px 0 11px }
+  .studies { font-size:.9rem; gap:9px 18px; padding-block:16px }
+  .grid { grid-template-columns:1fr; row-gap:30px }
+  .how .wrap { grid-template-columns:1fr; gap:24px }
+  .how { padding-block:28px }
+  .heading { align-items:start; row-gap:5px; margin-bottom:14px; padding-bottom:10px }
+  .volume { padding:0 }
+  label { font-size:clamp(.76rem,3.1vw,.94rem); padding:9px 10px; white-space:nowrap }
+  .controls a { font-size:.82rem; padding-left:3px }
+  .controls { min-height:56px }
+  .chapter { margin-bottom:45px }
+  #compare:checked ~ main .info,#views:checked ~ main .info { display:block }
+  #compare:checked ~ main .links,#views:checked ~ main .links { margin-top:8px }
+  .names a { font-size:1.05rem }
+  .links { font-size:.91rem }
+}
+@media(max-width:490px){
+  .jump nav { grid-template-columns:1fr }
+  .controls .word { display:none }
+  .controls a { padding-inline:8px; font-size:1.15rem }
+  .links { font-size:.83rem }
+  label { padding:10px 8px }
+  .folio .poster { display:none }
+  .choices { gap:10px 14px }
+}
+@media print {
+  aside, .dock, .scenes, .jump, header, .folio, .studies, .how, .volume, footer, .links { display:none }
+  .atlas { display:block }
+  .wrap { padding:0 }
+  article { break-inside:avoid }
+  .heading { break-after:avoid }
+  .chapter { break-before:page }
+  .chapter:first-child { break-before:auto }
+}
+</style>
+</head>
+<body id="top">
+<nav class="wrap folio" aria-label="Collection">
+  <a class="brand" href="#top"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+<path fill="#14304b" d="M32 0 37 21 49 15 43 27 64 32 43 37 49 49 37 43 32 64 27 43 15 49 21 37 0 32 21 27 15 15 27 21Z"/>
+<path fill="#126f6b" d="M27 21 32 32 21 27 15 15ZM32 32 43 27 49 15 37 21ZM32 32 43 37 49 49 37 43ZM32 32 21 37 15 49 27 43ZM32 32 43 27 64 32ZM32 32 37 43 32 64ZM32 32 21 37 0 32Z"/>
+<path fill="#ffc056" d="M32 0 37 21 32 32Z"/>
+<path fill="#89cabe" d="M64 32 43 37 32 32ZM32 64 27 43 32 32ZM0 32 21 27 32 32Z"/></svg> <span class="meta">Minnesota &nbsp; / &nbsp; Pokédex</span></a>
+  <a href="Motion.html">Motion</a><a class="optional" href="#studies">Studies</a><a class="poster" href="#index">Index</a><a href="#using">Using Blender</a>
+</nav>
+<header>
+  <div class="wrap cover">
+    <div>
+      <div class="meta">225 Pokémon &nbsp; / &nbsp; 99 families</div>
+      <h1>Minnesota <span>in Blender</span></h1>
+      <p class="intro">Compare the cel-shaded models with their battle sprites. Watch a move frame by frame, open a full-size portrait or select a species name for its Blender file.</p>
+      <div class="choices"><a href="Motion.html" class="primary">Watch in motion <span aria-hidden="true">▶</span></a><a href="All225.mp4">All 225 in 2½ minutes ▶</a><a href="#index">Browse families ↓</a><a href="Roster.png">All 225 on one poster ↗</a></div>
+    </div>
+    <a class="hero" href="Featured.png"><img src="Featured.png" alt="Minnesota’s nine first partners with the pike and sturgeon families, Kettlurk and Verdigrim"></a>
+  </div>
+</header>
+<div class="wrap scenes" id="studies" role="region" aria-label="Seven scenes in Minnesota">
+  <figure class="lead">
+    <video controls muted playsinline preload="none" poster="Headwaters.png" src="Scenes.mp4" aria-label="Seven animated Minnesota scenes, opening with the three starters at the falls">Watch <a href="Scenes.mp4">the seven scenes</a>.</video>
+    <figcaption>
+      <span class="meta">Location reel &nbsp; / &nbsp; 42 seconds</span>
+      <h2>Seven scenes in Minnesota</h2>
+      <p>Borealynx, Cyprielle and Voyagear open at the falls. Follow the river to the marsh, then head underground and out onto the ice. Skeeterex closes above the rooftops.</p>
+      <div class="choices"><a class="primary" href="Scenes.mp4">Open the film ▶</a><a href="Turntable.mp4">Nine models in 360° ↗</a></div>
+      <div class="standalone">
+        <strong>Head of the falls</strong>
+        <a href="Headwaters.mp4">Play ▶</a><a href="Headwaters.png">Full image ↗</a><a href="Headwaters.blend">Blender ↗</a>
+      </div>
+    </figcaption>
+  </figure>
+  <figure>
+    <a href="WildRice.png"><img loading="lazy" src="WildRice.png" alt="Zizalith standing in a wild rice bed at sunset with the amber breast framed by four leaves"></a>
+    <figcaption><a href="WildRice.png">Wild rice at sunset</a><a href="WildRice.mp4" aria-label="Play WildRice">Play ▶</a><a href="WildRice.blend" aria-label="Open WildRice in Blender">Blender ↗</a></figcaption>
+  </figure>
+  <figure>
+    <a href="Nocturne.png"><img loading="lazy" src="Nocturne.png" alt="Midgebit and Skeeterex silhouetted against the full moon above a clock tower"></a>
+    <figcaption><a href="Nocturne.png">Midnight over the rooftops</a><a href="Nocturne.mp4" aria-label="Play Nocturne">Play ▶</a><a href="Nocturne.blend" aria-label="Open Nocturne in Blender">Blender ↗</a></figcaption>
+  </figure>
+  <figure>
+    <a href="Snowbreak.png"><img loading="lazy" src="Snowbreak.png" alt="Scraplow and Plowzer cutting through snow"></a>
+    <figcaption><a href="Snowbreak.png">Breaking trail</a><a href="Snowbreak.mp4" aria-label="Play Snowbreak">Play ▶</a><a href="Snowbreak.blend" aria-label="Open Snowbreak in Blender">Blender ↗</a></figcaption>
+  </figure>
+  <figure>
+    <a href="Faceoff.png"><img loading="lazy" src="Faceoff.png" alt="Pucklet, Skatuff and Goalossus on the ice at dusk"></a>
+    <figcaption><a href="Faceoff.png">Faceoff on the lake</a><a href="Faceoff.mp4" aria-label="Play Faceoff">Play ▶</a><a href="Faceoff.blend" aria-label="Open Faceoff in Blender">Blender ↗</a></figcaption>
+  </figure>
+  <figure>
+    <a href="Stillwater.png"><img loading="lazy" src="Stillwater.png" alt="Wrigglet, Pupump and Mosquitan among the cattails in morning light"></a>
+    <figcaption><a href="Stillwater.png">Marsh at sunrise</a><a href="Stillwater.mp4" aria-label="Play Stillwater">Play ▶</a><a href="Stillwater.blend" aria-label="Open Stillwater in Blender">Blender ↗</a></figcaption>
+  </figure>
+  <figure>
+    <a href="Cavern.png"><img loading="lazy" src="Cavern.png" alt="Driptip, Sinknook and Karstalker in a limestone cavern"></a>
+    <figcaption><a href="Cavern.png">Below the limestone</a><a href="Cavern.mp4" aria-label="Play Cavern">Play ▶</a><a href="Cavern.blend" aria-label="Open Cavern in Blender">Blender ↗</a></figcaption>
+  </figure>
+</div>
+<div class="wrap studies">
+  <span class="meta study-label">Studies</span>
+  <a href="Turntable.png">Turntable index</a><a href="Turntable.mp4">Turntable ▶</a>
+  <a href="Zizalith.png">Zizalith portraits</a>
+  <a href="Zizalith-steps.png">Walking sprites</a>
+  <a href="Zizalith-walk.mp4">Walk cycle ▶</a>
+  <a href="Voyagear.png">Paddle grip and teeth</a>
+  <a href="Cavern-eyes.png">Cave eyes</a>
+  <a href="Scraplow.png">Scraplow’s point</a>
+  <a href="Plows.png">Snowplow sprites</a>
+  <a href="Skeeterex.png">Vampire cape</a>
+  <a href="Hockey-eyes.png">Hockey eyes</a>
+  <a href="Expressions.png">Expressions</a>
+  <a href="Comparison.png">Earlier battle models</a>
+  <a href="Second-pass.png">Two passes</a>
+  <a href="Cel-shading.png">Cel shading</a>
+  <a href="Angles.png">Camera angles</a>
+</div>
+<input class="radio" type="radio" name="gallery" id="families" checked>
+<input class="radio" type="radio" name="gallery" id="compare">
+<input class="radio" type="radio" name="gallery" id="views">
+<div class="dock">
+  <div class="wrap controls">
+    <span class="meta">Regional order</span>
+    <div class="modes" role="group" aria-label="View options">
+      <label for="families">Families</label>
+      <label for="compare">2D vs 3D</label>
+      <label for="views">Four views</label>
+    </div>
+    <a href="#index" aria-label="Jump to index"><span class="word">Index </span>↑</a>
+  </div>
+</div>
+<main class="wrap" id="index">
+  <details class="jump">
+    <summary>Jump to a volume or family</summary>
+    <nav aria-label="Volume shortcuts"><a href="#Minnesota">Partners <span class="range">001–009</span></a>
+<a href="#Driftless">First routes <span class="range">010–043</span></a>
+<a href="#Prairie">Prairie <span class="range">044–078</span></a>
+<a href="#Rivers">Rivers <span class="range">079–109</span></a>
+<a href="#Towns">Towns <span class="range">110–140</span></a>
+<a href="#Lakes">Lakes <span class="range">141–175</span></a>
+<a href="#North">North <span class="range">176–204</span></a>
+<a href="#Winter">Winter <span class="range">205–225</span></a>
+    <a href="#no028">Driptip <span class="range">028</span></a>
+    <a href="#no137">Hockey <span class="range">137–139</span></a>
+    <a href="#no218">Mosquitan <span class="range">218–220</span></a></nav>
+  </details>
+  <div class="atlas">
+    <aside>
+      <nav aria-label="Volumes">
+        <span class="meta">Volumes</span>
+        <a href="#Minnesota">Partners <span class="range">001–009</span></a>
+<a href="#Driftless">First routes <span class="range">010–043</span></a>
+<a href="#Prairie">Prairie <span class="range">044–078</span></a>
+<a href="#Rivers">Rivers <span class="range">079–109</span></a>
+<a href="#Towns">Towns <span class="range">110–140</span></a>
+<a href="#Lakes">Lakes <span class="range">141–175</span></a>
+<a href="#North">North <span class="range">176–204</span></a>
+<a href="#Winter">Winter <span class="range">205–225</span></a>
+      </nav>
+      <nav aria-label="Selected families" style="margin-top:29px">
+        <span class="meta">Close up</span>
+        <a href="#no028">Driptip<span class="range">028</span></a>
+        <a href="#no044">Trilume<span class="range">044–045</span></a>
+        <a href="#no137">Hockey<span class="range">137–139</span></a>
+        <a href="#no173">Waywolf<span class="range">173–175</span></a>
+        <a href="#no218">Mosquitan<span class="range">218–220</span></a>
+      </nav>
+      <p>Find any species with Ctrl + F or ⌘ + F. Keep the volume files in this folder so Blender can locate the models.</p>
+    </aside>
+    <div>
+<section id="Minnesota" class="chapter" aria-labelledby="title-Minnesota">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 01 &nbsp; / &nbsp; 001–009</span>
+      <h2 id="title-Minnesota">First partners</h2>
+    </div>
+    <a class="volume" href="Minnesota.blend">Minnesota.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no001" aria-label="Pouchid, Slipperina, Cyprielle">
+      <a class="preview family" href="Orchids.png"><img src="Orchids.png" loading="lazy" decoding="async" alt="Blender portrait of Pouchid, Slipperina, Cyprielle"></a>
+      <a class="preview pair" href="2-ladys-slipper.png"><img src="2-ladys-slipper.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pouchid, Slipperina, Cyprielle"></a>
+      <a class="preview angles" href="001-Pouchid-views.png"><img src="001-Pouchid-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pouchid, Slipperina, Cyprielle"></a>
+      <div class="info">
+        <div class="names"><a href="Pouchid.blend" title="Pouchid.blend">Pouchid</a> <a href="Slipperina.blend" title="Slipperina.blend">Slipperina</a> <a href="Cyprielle.blend" title="Cyprielle.blend">Cyprielle</a></div>
+        <div class="links">
+          <span class="serial">001–003</span>
+          <a class="ln-m" href="Motion.html#Pouchid">Motion ▶</a>
+          <a class="ln-f" href="Orchids.png">Portrait</a>
+          <a class="ln-p" href="2-ladys-slipper.png">2D vs 3D</a>
+          <a class="ln-a" href="001-Pouchid-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no004" aria-label="Kindlit, Rimepelt, Borealynx">
+      <a class="preview family" href="Lynx.png"><img src="Lynx.png" loading="lazy" decoding="async" alt="Blender portrait of Kindlit, Rimepelt, Borealynx"></a>
+      <a class="preview pair" href="4-lynx.png"><img src="4-lynx.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Kindlit, Rimepelt, Borealynx"></a>
+      <a class="preview angles" href="004-Kindlit-views.png"><img src="004-Kindlit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Kindlit, Rimepelt, Borealynx"></a>
+      <div class="info">
+        <div class="names"><a href="Kindlit.blend" title="Kindlit.blend">Kindlit</a> <a href="Rimepelt.blend" title="Rimepelt.blend">Rimepelt</a> <a href="Borealynx.blend" title="Borealynx.blend">Borealynx</a></div>
+        <div class="links">
+          <span class="serial">004–006</span>
+          <a class="ln-m" href="Motion.html#Kindlit">Motion ▶</a>
+          <a class="ln-f" href="Lynx.png">Portrait</a>
+          <a class="ln-p" href="4-lynx.png">2D vs 3D</a>
+          <a class="ln-a" href="004-Kindlit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no007" aria-label="Birchit, Portabeau, Voyagear">
+      <a class="preview family" href="Voyageurs.png"><img src="Voyageurs.png" loading="lazy" decoding="async" alt="Blender portrait of Birchit, Portabeau, Voyagear"></a>
+      <a class="preview pair" href="3-voyageurs.png"><img src="3-voyageurs.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Birchit, Portabeau, Voyagear"></a>
+      <a class="preview angles" href="007-Birchit-views.png"><img src="007-Birchit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Birchit, Portabeau, Voyagear"></a>
+      <div class="info">
+        <div class="names"><a href="Birchit.blend" title="Birchit.blend">Birchit</a> <a href="Portabeau.blend" title="Portabeau.blend">Portabeau</a> <a href="Voyagear.blend" title="Voyagear.blend">Voyagear</a></div>
+        <div class="links">
+          <span class="serial">007–009</span>
+          <a class="ln-m" href="Motion.html#Birchit">Motion ▶</a>
+          <a class="ln-f" href="Voyageurs.png">Portrait</a>
+          <a class="ln-p" href="3-voyageurs.png">2D vs 3D</a>
+          <a class="ln-a" href="007-Birchit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Starters.png">Starter trio</a><a href="1-first-partners.png">First partner sprites</a><a href="Borealynx.png">Borealynx close-up</a></div>
+</section>
+<section id="Driftless" class="chapter" aria-labelledby="title-Driftless">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 02 &nbsp; / &nbsp; 010–043</span>
+      <h2 id="title-Driftless">First routes</h2>
+    </div>
+    <a class="volume" href="Driftless.blend">Driftless.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no010" aria-label="Nibbin, Cacheek, Furrowbank">
+      <a class="preview family" href="first-routes/010-Nibbin-family.png"><img src="first-routes/010-Nibbin-family.png" loading="lazy" decoding="async" alt="Blender portrait of Nibbin, Cacheek, Furrowbank"></a>
+      <a class="preview pair" href="first-routes/010-Nibbin-comparison.png"><img src="first-routes/010-Nibbin-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Nibbin, Cacheek, Furrowbank"></a>
+      <a class="preview angles" href="first-routes/010-Nibbin-views.png"><img src="first-routes/010-Nibbin-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Nibbin, Cacheek, Furrowbank"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Nibbin.blend" title="Nibbin.blend">Nibbin</a> <a href="first-routes/Cacheek.blend" title="Cacheek.blend">Cacheek</a> <a href="first-routes/Furrowbank.blend" title="Furrowbank.blend">Furrowbank</a></div>
+        <div class="links">
+          <span class="serial">010–012</span>
+          <a class="ln-m" href="Motion.html#Nibbin">Motion ▶</a>
+          <a class="ln-f" href="first-routes/010-Nibbin-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/010-Nibbin-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/010-Nibbin-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no013" aria-label="Podlet, Flossail, Parafloss">
+      <a class="preview family" href="first-routes/013-Podlet-family.png"><img src="first-routes/013-Podlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Podlet, Flossail, Parafloss"></a>
+      <a class="preview pair" href="first-routes/013-Podlet-comparison.png"><img src="first-routes/013-Podlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Podlet, Flossail, Parafloss"></a>
+      <a class="preview angles" href="first-routes/013-Podlet-views.png"><img src="first-routes/013-Podlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Podlet, Flossail, Parafloss"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Podlet.blend" title="Podlet.blend">Podlet</a> <a href="first-routes/Flossail.blend" title="Flossail.blend">Flossail</a> <a href="first-routes/Parafloss.blend" title="Parafloss.blend">Parafloss</a></div>
+        <div class="links">
+          <span class="serial">013–015</span>
+          <a class="ln-m" href="Motion.html#Podlet">Motion ▶</a>
+          <a class="ln-f" href="first-routes/013-Podlet-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/013-Podlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/013-Podlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no016" aria-label="Pinit, Pitchwick, Pyropine">
+      <a class="preview family" href="first-routes/016-Pinit-family.png"><img src="first-routes/016-Pinit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pinit, Pitchwick, Pyropine"></a>
+      <a class="preview pair" href="first-routes/016-Pinit-comparison.png"><img src="first-routes/016-Pinit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pinit, Pitchwick, Pyropine"></a>
+      <a class="preview angles" href="first-routes/016-Pinit-views.png"><img src="first-routes/016-Pinit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pinit, Pitchwick, Pyropine"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Pinit.blend" title="Pinit.blend">Pinit</a> <a href="first-routes/Pitchwick.blend" title="Pitchwick.blend">Pitchwick</a> <a href="first-routes/Pyropine.blend" title="Pyropine.blend">Pyropine</a></div>
+        <div class="links">
+          <span class="serial">016–018</span>
+          <a class="ln-m" href="Motion.html#Pinit">Motion ▶</a>
+          <a class="ln-f" href="first-routes/016-Pinit-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/016-Pinit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/016-Pinit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no019" aria-label="Tesslarv, Mothosaic">
+      <a class="preview family" href="first-routes/019-Tesslarv-family.png"><img src="first-routes/019-Tesslarv-family.png" loading="lazy" decoding="async" alt="Blender portrait of Tesslarv, Mothosaic"></a>
+      <a class="preview pair" href="first-routes/019-Tesslarv-comparison.png"><img src="first-routes/019-Tesslarv-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Tesslarv, Mothosaic"></a>
+      <a class="preview angles" href="first-routes/019-Tesslarv-views.png"><img src="first-routes/019-Tesslarv-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Tesslarv, Mothosaic"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Tesslarv.blend" title="Tesslarv.blend">Tesslarv</a> <a href="first-routes/Mothosaic.blend" title="Mothosaic.blend">Mothosaic</a></div>
+        <div class="links">
+          <span class="serial">019–020</span>
+          <a class="ln-m" href="Motion.html#Tesslarv">Motion ▶</a>
+          <a class="ln-f" href="first-routes/019-Tesslarv-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/019-Tesslarv-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/019-Tesslarv-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no021" aria-label="Rustlebee, Patchebee, Rivetqueen">
+      <a class="preview family" href="first-routes/021-Rustlebee-family.png"><img src="first-routes/021-Rustlebee-family.png" loading="lazy" decoding="async" alt="Blender portrait of Rustlebee, Patchebee, Rivetqueen"></a>
+      <a class="preview pair" href="first-routes/021-Rustlebee-comparison.png"><img src="first-routes/021-Rustlebee-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Rustlebee, Patchebee, Rivetqueen"></a>
+      <a class="preview angles" href="first-routes/021-Rustlebee-views.png"><img src="first-routes/021-Rustlebee-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Rustlebee, Patchebee, Rivetqueen"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Rustlebee.blend" title="Rustlebee.blend">Rustlebee</a> <a href="first-routes/Patchebee.blend" title="Patchebee.blend">Patchebee</a> <a href="first-routes/Rivetqueen.blend" title="Rivetqueen.blend">Rivetqueen</a></div>
+        <div class="links">
+          <span class="serial">021–023</span>
+          <a class="ln-m" href="Motion.html#Rustlebee">Motion ▶</a>
+          <a class="ln-f" href="first-routes/021-Rustlebee-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/021-Rustlebee-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/021-Rustlebee-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no024" aria-label="Dewdant, Barricant">
+      <a class="preview family" href="first-routes/024-Dewdant-family.png"><img src="first-routes/024-Dewdant-family.png" loading="lazy" decoding="async" alt="Blender portrait of Dewdant, Barricant"></a>
+      <a class="preview pair" href="first-routes/024-Dewdant-comparison.png"><img src="first-routes/024-Dewdant-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Dewdant, Barricant"></a>
+      <a class="preview angles" href="first-routes/024-Dewdant-views.png"><img src="first-routes/024-Dewdant-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Dewdant, Barricant"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Dewdant.blend" title="Dewdant.blend">Dewdant</a> <a href="first-routes/Barricant.blend" title="Barricant.blend">Barricant</a></div>
+        <div class="links">
+          <span class="serial">024–025</span>
+          <a class="ln-m" href="Motion.html#Dewdant">Motion ▶</a>
+          <a class="ln-f" href="first-routes/024-Dewdant-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/024-Dewdant-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/024-Dewdant-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no026" aria-label="Midgebit, Skeeterex">
+      <a class="preview family" href="first-routes/026-Midgebit-family.png"><img src="first-routes/026-Midgebit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Midgebit, Skeeterex"></a>
+      <a class="preview pair" href="first-routes/026-Midgebit-comparison.png"><img src="first-routes/026-Midgebit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Midgebit, Skeeterex"></a>
+      <a class="preview angles" href="first-routes/026-Midgebit-views.png"><img src="first-routes/026-Midgebit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Midgebit, Skeeterex"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Midgebit.blend" title="Midgebit.blend">Midgebit</a> <a href="first-routes/Skeeterex.blend" title="Skeeterex.blend">Skeeterex</a></div>
+        <div class="links">
+          <span class="serial">026–027</span>
+          <a class="ln-m" href="Motion.html#Midgebit">Motion ▶</a>
+          <a class="ln-f" href="first-routes/026-Midgebit-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/026-Midgebit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/026-Midgebit-views.png">Four views</a>
+          <a href="Skeeterex.png">Cape study</a>
+        </div>
+      </div>
+    </article>
+    <article id="no028" aria-label="Driptip, Sinknook, Karstalker">
+      <a class="preview family" href="first-routes/028-Driptip-family.png"><img src="first-routes/028-Driptip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Driptip, Sinknook, Karstalker"></a>
+      <a class="preview pair" href="first-routes/028-Driptip-comparison.png"><img src="first-routes/028-Driptip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Driptip, Sinknook, Karstalker"></a>
+      <a class="preview angles" href="first-routes/028-Driptip-views.png"><img src="first-routes/028-Driptip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Driptip, Sinknook, Karstalker"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Driptip.blend" title="Driptip.blend">Driptip</a> <a href="first-routes/Sinknook.blend" title="Sinknook.blend">Sinknook</a> <a href="first-routes/Karstalker.blend" title="Karstalker.blend">Karstalker</a></div>
+        <div class="links">
+          <span class="serial">028–030</span>
+          <a class="ln-m" href="Motion.html#Driptip">Motion ▶</a>
+          <a class="ln-f" href="first-routes/028-Driptip-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/028-Driptip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/028-Driptip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no031" aria-label="Hushiss, Castanake">
+      <a class="preview family" href="first-routes/031-Hushiss-family.png"><img src="first-routes/031-Hushiss-family.png" loading="lazy" decoding="async" alt="Blender portrait of Hushiss, Castanake"></a>
+      <a class="preview pair" href="first-routes/031-Hushiss-comparison.png"><img src="first-routes/031-Hushiss-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Hushiss, Castanake"></a>
+      <a class="preview angles" href="first-routes/031-Hushiss-views.png"><img src="first-routes/031-Hushiss-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Hushiss, Castanake"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Hushiss.blend" title="Hushiss.blend">Hushiss</a> <a href="first-routes/Castanake.blend" title="Castanake.blend">Castanake</a></div>
+        <div class="links">
+          <span class="serial">031–032</span>
+          <a class="ln-m" href="Motion.html#Hushiss">Motion ▶</a>
+          <a class="ln-f" href="first-routes/031-Hushiss-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/031-Hushiss-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/031-Hushiss-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no033" aria-label="Hushbat, Deepulse, Noctector">
+      <a class="preview family" href="first-routes/033-Hushbat-family.png"><img src="first-routes/033-Hushbat-family.png" loading="lazy" decoding="async" alt="Blender portrait of Hushbat, Deepulse, Noctector"></a>
+      <a class="preview pair" href="first-routes/033-Hushbat-comparison.png"><img src="first-routes/033-Hushbat-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Hushbat, Deepulse, Noctector"></a>
+      <a class="preview angles" href="first-routes/033-Hushbat-views.png"><img src="first-routes/033-Hushbat-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Hushbat, Deepulse, Noctector"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Hushbat.blend" title="Hushbat.blend">Hushbat</a> <a href="first-routes/Deepulse.blend" title="Deepulse.blend">Deepulse</a> <a href="first-routes/Noctector.blend" title="Noctector.blend">Noctector</a></div>
+        <div class="links">
+          <span class="serial">033–035</span>
+          <a class="ln-m" href="Motion.html#Hushbat">Motion ▶</a>
+          <a class="ln-f" href="first-routes/033-Hushbat-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/033-Hushbat-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/033-Hushbat-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no036" aria-label="Tactunnel">
+      <a class="preview family" href="first-routes/036-Tactunnel-family.png"><img src="first-routes/036-Tactunnel-family.png" loading="lazy" decoding="async" alt="Blender portrait of Tactunnel"></a>
+      <a class="preview pair" href="first-routes/036-Tactunnel-comparison.png"><img src="first-routes/036-Tactunnel-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Tactunnel"></a>
+      <a class="preview angles" href="first-routes/036-Tactunnel-views.png"><img src="first-routes/036-Tactunnel-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Tactunnel"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Tactunnel.blend" title="Tactunnel.blend">Tactunnel</a></div>
+        <div class="links">
+          <span class="serial">036</span>
+          <a class="ln-m" href="Motion.html#Tactunnel">Motion ▶</a>
+          <a class="ln-f" href="first-routes/036-Tactunnel-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/036-Tactunnel-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/036-Tactunnel-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no037" aria-label="Clinklaw, Trapnack">
+      <a class="preview family" href="first-routes/037-Clinklaw-family.png"><img src="first-routes/037-Clinklaw-family.png" loading="lazy" decoding="async" alt="Blender portrait of Clinklaw, Trapnack"></a>
+      <a class="preview pair" href="first-routes/037-Clinklaw-comparison.png"><img src="first-routes/037-Clinklaw-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Clinklaw, Trapnack"></a>
+      <a class="preview angles" href="first-routes/037-Clinklaw-views.png"><img src="first-routes/037-Clinklaw-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Clinklaw, Trapnack"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Clinklaw.blend" title="Clinklaw.blend">Clinklaw</a> <a href="first-routes/Trapnack.blend" title="Trapnack.blend">Trapnack</a></div>
+        <div class="links">
+          <span class="serial">037–038</span>
+          <a class="ln-m" href="Motion.html#Clinklaw">Motion ▶</a>
+          <a class="ln-f" href="first-routes/037-Clinklaw-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/037-Clinklaw-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/037-Clinklaw-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no039" aria-label="Chorip, Choirbog">
+      <a class="preview family" href="first-routes/039-Chorip-family.png"><img src="first-routes/039-Chorip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Chorip, Choirbog"></a>
+      <a class="preview pair" href="first-routes/039-Chorip-comparison.png"><img src="first-routes/039-Chorip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Chorip, Choirbog"></a>
+      <a class="preview angles" href="first-routes/039-Chorip-views.png"><img src="first-routes/039-Chorip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Chorip, Choirbog"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Chorip.blend" title="Chorip.blend">Chorip</a> <a href="first-routes/Choirbog.blend" title="Choirbog.blend">Choirbog</a></div>
+        <div class="links">
+          <span class="serial">039–040</span>
+          <a class="ln-m" href="Motion.html#Chorip">Motion ▶</a>
+          <a class="ln-f" href="first-routes/039-Chorip-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/039-Chorip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/039-Chorip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no041" aria-label="Snugslug, Mantlsnail, Cloisterra">
+      <a class="preview family" href="first-routes/041-Snugslug-family.png"><img src="first-routes/041-Snugslug-family.png" loading="lazy" decoding="async" alt="Blender portrait of Snugslug, Mantlsnail, Cloisterra"></a>
+      <a class="preview pair" href="first-routes/041-Snugslug-comparison.png"><img src="first-routes/041-Snugslug-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Snugslug, Mantlsnail, Cloisterra"></a>
+      <a class="preview angles" href="first-routes/041-Snugslug-views.png"><img src="first-routes/041-Snugslug-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Snugslug, Mantlsnail, Cloisterra"></a>
+      <div class="info">
+        <div class="names"><a href="first-routes/Snugslug.blend" title="Snugslug.blend">Snugslug</a> <a href="first-routes/Mantlsnail.blend" title="Mantlsnail.blend">Mantlsnail</a> <a href="first-routes/Cloisterra.blend" title="Cloisterra.blend">Cloisterra</a></div>
+        <div class="links">
+          <span class="serial">041–043</span>
+          <a class="ln-m" href="Motion.html#Snugslug">Motion ▶</a>
+          <a class="ln-f" href="first-routes/041-Snugslug-family.png">Portrait</a>
+          <a class="ln-p" href="first-routes/041-Snugslug-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="first-routes/041-Snugslug-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Cavern.png">Cavern scene</a><a href="first-routes/028-Driptip-comparison.png">Driptip’s side eye</a><a href="first-routes/026-Midgebit-comparison.png">Midgebit and Skeeterex</a></div>
+</section>
+<section id="Prairie" class="chapter" aria-labelledby="title-Prairie">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 03 &nbsp; / &nbsp; 044–078</span>
+      <h2 id="title-Prairie">Fossils and prairie</h2>
+    </div>
+    <a class="volume" href="Prairie.blend">Prairie.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no044" aria-label="Trilume, Panoplite">
+      <a class="preview family" href="fossils/044-Trilume-family.png"><img src="fossils/044-Trilume-family.png" loading="lazy" decoding="async" alt="Blender portrait of Trilume, Panoplite"></a>
+      <a class="preview pair" href="fossils/044-Trilume-comparison.png"><img src="fossils/044-Trilume-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Trilume, Panoplite"></a>
+      <a class="preview angles" href="fossils/044-Trilume-views.png"><img src="fossils/044-Trilume-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Trilume, Panoplite"></a>
+      <div class="info">
+        <div class="names"><a href="fossils/Trilume.blend" title="Trilume.blend">Trilume</a> <a href="fossils/Panoplite.blend" title="Panoplite.blend">Panoplite</a></div>
+        <div class="links">
+          <span class="serial">044–045</span>
+          <a class="ln-m" href="Motion.html#Trilume">Motion ▶</a>
+          <a class="ln-f" href="fossils/044-Trilume-family.png">Portrait</a>
+          <a class="ln-p" href="fossils/044-Trilume-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="fossils/044-Trilume-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no046" aria-label="Siphlet, Obelurk">
+      <a class="preview family" href="fossils/046-Siphlet-family.png"><img src="fossils/046-Siphlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Siphlet, Obelurk"></a>
+      <a class="preview pair" href="fossils/046-Siphlet-comparison.png"><img src="fossils/046-Siphlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Siphlet, Obelurk"></a>
+      <a class="preview angles" href="fossils/046-Siphlet-views.png"><img src="fossils/046-Siphlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Siphlet, Obelurk"></a>
+      <div class="info">
+        <div class="names"><a href="fossils/Siphlet.blend" title="Siphlet.blend">Siphlet</a> <a href="fossils/Obelurk.blend" title="Obelurk.blend">Obelurk</a></div>
+        <div class="links">
+          <span class="serial">046–047</span>
+          <a class="ln-m" href="Motion.html#Siphlet">Motion ▶</a>
+          <a class="ln-f" href="fossils/046-Siphlet-family.png">Portrait</a>
+          <a class="ln-p" href="fossils/046-Siphlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="fossils/046-Siphlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no048" aria-label="Tussnip, Silksod, Dakotaskip">
+      <a class="preview family" href="prairie/048-Tussnip-family.png"><img src="prairie/048-Tussnip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Tussnip, Silksod, Dakotaskip"></a>
+      <a class="preview pair" href="prairie/048-Tussnip-comparison.png"><img src="prairie/048-Tussnip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Tussnip, Silksod, Dakotaskip"></a>
+      <a class="preview angles" href="prairie/048-Tussnip-views.png"><img src="prairie/048-Tussnip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Tussnip, Silksod, Dakotaskip"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Tussnip.blend" title="Tussnip.blend">Tussnip</a> <a href="prairie/Silksod.blend" title="Silksod.blend">Silksod</a> <a href="prairie/Dakotaskip.blend" title="Dakotaskip.blend">Dakotaskip</a></div>
+        <div class="links">
+          <span class="serial">048–050</span>
+          <a class="ln-m" href="Motion.html#Tussnip">Motion ▶</a>
+          <a class="ln-f" href="prairie/048-Tussnip-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/048-Tussnip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/048-Tussnip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no051" aria-label="Crispip, Cidermaw">
+      <a class="preview family" href="prairie/051-Crispip-family.png"><img src="prairie/051-Crispip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Crispip, Cidermaw"></a>
+      <a class="preview pair" href="prairie/051-Crispip-comparison.png"><img src="prairie/051-Crispip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Crispip, Cidermaw"></a>
+      <a class="preview angles" href="prairie/051-Crispip-views.png"><img src="prairie/051-Crispip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Crispip, Cidermaw"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Crispip.blend" title="Crispip.blend">Crispip</a> <a href="prairie/Cidermaw.blend" title="Cidermaw.blend">Cidermaw</a></div>
+        <div class="links">
+          <span class="serial">051–052</span>
+          <a class="ln-m" href="Motion.html#Crispip">Motion ▶</a>
+          <a class="ln-f" href="prairie/051-Crispip-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/051-Crispip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/051-Crispip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no053" aria-label="Pipboom, Boomruff, Prairondo">
+      <a class="preview family" href="prairie/053-Pipboom-family.png"><img src="prairie/053-Pipboom-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pipboom, Boomruff, Prairondo"></a>
+      <a class="preview pair" href="prairie/053-Pipboom-comparison.png"><img src="prairie/053-Pipboom-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pipboom, Boomruff, Prairondo"></a>
+      <a class="preview angles" href="prairie/053-Pipboom-views.png"><img src="prairie/053-Pipboom-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pipboom, Boomruff, Prairondo"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Pipboom.blend" title="Pipboom.blend">Pipboom</a> <a href="prairie/Boomruff.blend" title="Boomruff.blend">Boomruff</a> <a href="prairie/Prairondo.blend" title="Prairondo.blend">Prairondo</a></div>
+        <div class="links">
+          <span class="serial">053–055</span>
+          <a class="ln-m" href="Motion.html#Pipboom">Motion ▶</a>
+          <a class="ln-f" href="prairie/053-Pipboom-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/053-Pipboom-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/053-Pipboom-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no056" aria-label="Bluestip, Stembolt, Prairion">
+      <a class="preview family" href="prairie/056-Bluestip-family.png"><img src="prairie/056-Bluestip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Bluestip, Stembolt, Prairion"></a>
+      <a class="preview pair" href="prairie/056-Bluestip-comparison.png"><img src="prairie/056-Bluestip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Bluestip, Stembolt, Prairion"></a>
+      <a class="preview angles" href="prairie/056-Bluestip-views.png"><img src="prairie/056-Bluestip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Bluestip, Stembolt, Prairion"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Bluestip.blend" title="Bluestip.blend">Bluestip</a> <a href="prairie/Stembolt.blend" title="Stembolt.blend">Stembolt</a> <a href="prairie/Prairion.blend" title="Prairion.blend">Prairion</a></div>
+        <div class="links">
+          <span class="serial">056–058</span>
+          <a class="ln-m" href="Motion.html#Bluestip">Motion ▶</a>
+          <a class="ln-f" href="prairie/056-Bluestip-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/056-Bluestip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/056-Bluestip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no059" aria-label="Clickit, Windhopper">
+      <a class="preview family" href="prairie/059-Clickit-family.png"><img src="prairie/059-Clickit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Clickit, Windhopper"></a>
+      <a class="preview pair" href="prairie/059-Clickit-comparison.png"><img src="prairie/059-Clickit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Clickit, Windhopper"></a>
+      <a class="preview angles" href="prairie/059-Clickit-views.png"><img src="prairie/059-Clickit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Clickit, Windhopper"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Clickit.blend" title="Clickit.blend">Clickit</a> <a href="prairie/Windhopper.blend" title="Windhopper.blend">Windhopper</a></div>
+        <div class="links">
+          <span class="serial">059–060</span>
+          <a class="ln-m" href="Motion.html#Clickit">Motion ▶</a>
+          <a class="ln-f" href="prairie/059-Clickit-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/059-Clickit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/059-Clickit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no061" aria-label="Vanechick, Silohawk">
+      <a class="preview family" href="prairie/061-Vanechick-family.png"><img src="prairie/061-Vanechick-family.png" loading="lazy" decoding="async" alt="Blender portrait of Vanechick, Silohawk"></a>
+      <a class="preview pair" href="prairie/061-Vanechick-comparison.png"><img src="prairie/061-Vanechick-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Vanechick, Silohawk"></a>
+      <a class="preview angles" href="prairie/061-Vanechick-views.png"><img src="prairie/061-Vanechick-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Vanechick, Silohawk"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Vanechick.blend" title="Vanechick.blend">Vanechick</a> <a href="prairie/Silohawk.blend" title="Silohawk.blend">Silohawk</a></div>
+        <div class="links">
+          <span class="serial">061–062</span>
+          <a class="ln-m" href="Motion.html#Vanechick">Motion ▶</a>
+          <a class="ln-f" href="prairie/061-Vanechick-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/061-Vanechick-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/061-Vanechick-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no063" aria-label="Sodcalf, Rumblehide, Thundraze">
+      <a class="preview family" href="prairie/063-Sodcalf-family.png"><img src="prairie/063-Sodcalf-family.png" loading="lazy" decoding="async" alt="Blender portrait of Sodcalf, Rumblehide, Thundraze"></a>
+      <a class="preview pair" href="prairie/063-Sodcalf-comparison.png"><img src="prairie/063-Sodcalf-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Sodcalf, Rumblehide, Thundraze"></a>
+      <a class="preview angles" href="prairie/063-Sodcalf-views.png"><img src="prairie/063-Sodcalf-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Sodcalf, Rumblehide, Thundraze"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Sodcalf.blend" title="Sodcalf.blend">Sodcalf</a> <a href="prairie/Rumblehide.blend" title="Rumblehide.blend">Rumblehide</a> <a href="prairie/Thundraze.blend" title="Thundraze.blend">Thundraze</a></div>
+        <div class="links">
+          <span class="serial">063–065</span>
+          <a class="ln-m" href="Motion.html#Sodcalf">Motion ▶</a>
+          <a class="ln-f" href="prairie/063-Sodcalf-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/063-Sodcalf-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/063-Sodcalf-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no066" aria-label="Zapsap, Tapacitor, Beetynamo">
+      <a class="preview family" href="prairie/066-Zapsap-family.png"><img src="prairie/066-Zapsap-family.png" loading="lazy" decoding="async" alt="Blender portrait of Zapsap, Tapacitor, Beetynamo"></a>
+      <a class="preview pair" href="prairie/066-Zapsap-comparison.png"><img src="prairie/066-Zapsap-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Zapsap, Tapacitor, Beetynamo"></a>
+      <a class="preview angles" href="prairie/066-Zapsap-views.png"><img src="prairie/066-Zapsap-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Zapsap, Tapacitor, Beetynamo"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Zapsap.blend" title="Zapsap.blend">Zapsap</a> <a href="prairie/Tapacitor.blend" title="Tapacitor.blend">Tapacitor</a> <a href="prairie/Beetynamo.blend" title="Beetynamo.blend">Beetynamo</a></div>
+        <div class="links">
+          <span class="serial">066–068</span>
+          <a class="ln-m" href="Motion.html#Zapsap">Motion ▶</a>
+          <a class="ln-f" href="prairie/066-Zapsap-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/066-Zapsap-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/066-Zapsap-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no069" aria-label="Oatlet, Millimp, Flourgeist">
+      <a class="preview family" href="prairie/069-Oatlet-family.png"><img src="prairie/069-Oatlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Oatlet, Millimp, Flourgeist"></a>
+      <a class="preview pair" href="prairie/069-Oatlet-comparison.png"><img src="prairie/069-Oatlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Oatlet, Millimp, Flourgeist"></a>
+      <a class="preview angles" href="prairie/069-Oatlet-views.png"><img src="prairie/069-Oatlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Oatlet, Millimp, Flourgeist"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Oatlet.blend" title="Oatlet.blend">Oatlet</a> <a href="prairie/Millimp.blend" title="Millimp.blend">Millimp</a> <a href="prairie/Flourgeist.blend" title="Flourgeist.blend">Flourgeist</a></div>
+        <div class="links">
+          <span class="serial">069–071</span>
+          <a class="ln-m" href="Motion.html#Oatlet">Motion ▶</a>
+          <a class="ln-f" href="prairie/069-Oatlet-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/069-Oatlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/069-Oatlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no072" aria-label="Knotlet, Lasserp, Knotitan">
+      <a class="preview family" href="prairie/072-Knotlet-family.png"><img src="prairie/072-Knotlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Knotlet, Lasserp, Knotitan"></a>
+      <a class="preview pair" href="prairie/072-Knotlet-comparison.png"><img src="prairie/072-Knotlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Knotlet, Lasserp, Knotitan"></a>
+      <a class="preview angles" href="prairie/072-Knotlet-views.png"><img src="prairie/072-Knotlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Knotlet, Lasserp, Knotitan"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Knotlet.blend" title="Knotlet.blend">Knotlet</a> <a href="prairie/Lasserp.blend" title="Lasserp.blend">Lasserp</a> <a href="prairie/Knotitan.blend" title="Knotitan.blend">Knotitan</a></div>
+        <div class="links">
+          <span class="serial">072–074</span>
+          <a class="ln-m" href="Motion.html#Knotlet">Motion ▶</a>
+          <a class="ln-f" href="prairie/072-Knotlet-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/072-Knotlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/072-Knotlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no075" aria-label="Pendulop">
+      <a class="preview family" href="prairie/075-Pendulop-family.png"><img src="prairie/075-Pendulop-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pendulop"></a>
+      <a class="preview pair" href="prairie/075-Pendulop-comparison.png"><img src="prairie/075-Pendulop-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pendulop"></a>
+      <a class="preview angles" href="prairie/075-Pendulop-views.png"><img src="prairie/075-Pendulop-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pendulop"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Pendulop.blend" title="Pendulop.blend">Pendulop</a></div>
+        <div class="links">
+          <span class="serial">075</span>
+          <a class="ln-m" href="Motion.html#Pendulop">Motion ▶</a>
+          <a class="ln-f" href="prairie/075-Pendulop-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/075-Pendulop-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/075-Pendulop-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no076" aria-label="Settkit, Braclaw, Riftmaul">
+      <a class="preview family" href="prairie/076-Settkit-family.png"><img src="prairie/076-Settkit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Settkit, Braclaw, Riftmaul"></a>
+      <a class="preview pair" href="prairie/076-Settkit-comparison.png"><img src="prairie/076-Settkit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Settkit, Braclaw, Riftmaul"></a>
+      <a class="preview angles" href="prairie/076-Settkit-views.png"><img src="prairie/076-Settkit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Settkit, Braclaw, Riftmaul"></a>
+      <div class="info">
+        <div class="names"><a href="prairie/Settkit.blend" title="Settkit.blend">Settkit</a> <a href="prairie/Braclaw.blend" title="Braclaw.blend">Braclaw</a> <a href="prairie/Riftmaul.blend" title="Riftmaul.blend">Riftmaul</a></div>
+        <div class="links">
+          <span class="serial">076–078</span>
+          <a class="ln-m" href="Motion.html#Settkit">Motion ▶</a>
+          <a class="ln-f" href="prairie/076-Settkit-family.png">Portrait</a>
+          <a class="ln-p" href="prairie/076-Settkit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="prairie/076-Settkit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+<section id="Rivers" class="chapter" aria-labelledby="title-Rivers">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 04 &nbsp; / &nbsp; 079–109</span>
+      <h2 id="title-Rivers">River valley</h2>
+    </div>
+    <a class="volume" href="Rivers.blend">Rivers.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no079" aria-label="Tapduck, Dartduck, Greytag">
+      <a class="preview family" href="southern-rivers/079-Tapduck-family.png"><img src="southern-rivers/079-Tapduck-family.png" loading="lazy" decoding="async" alt="Blender portrait of Tapduck, Dartduck, Greytag"></a>
+      <a class="preview pair" href="southern-rivers/079-Tapduck-comparison.png"><img src="southern-rivers/079-Tapduck-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Tapduck, Dartduck, Greytag"></a>
+      <a class="preview angles" href="southern-rivers/079-Tapduck-views.png"><img src="southern-rivers/079-Tapduck-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Tapduck, Dartduck, Greytag"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Tapduck.blend" title="Tapduck.blend">Tapduck</a> <a href="southern-rivers/Dartduck.blend" title="Dartduck.blend">Dartduck</a> <a href="southern-rivers/Greytag.blend" title="Greytag.blend">Greytag</a></div>
+        <div class="links">
+          <span class="serial">079–081</span>
+          <a class="ln-m" href="Motion.html#Tapduck">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/079-Tapduck-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/079-Tapduck-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/079-Tapduck-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no082" aria-label="Mayquip, Hatchrush">
+      <a class="preview family" href="southern-rivers/082-Mayquip-family.png"><img src="southern-rivers/082-Mayquip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Mayquip, Hatchrush"></a>
+      <a class="preview pair" href="southern-rivers/082-Mayquip-comparison.png"><img src="southern-rivers/082-Mayquip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Mayquip, Hatchrush"></a>
+      <a class="preview angles" href="southern-rivers/082-Mayquip-views.png"><img src="southern-rivers/082-Mayquip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Mayquip, Hatchrush"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Mayquip.blend" title="Mayquip.blend">Mayquip</a> <a href="southern-rivers/Hatchrush.blend" title="Hatchrush.blend">Hatchrush</a></div>
+        <div class="links">
+          <span class="serial">082–083</span>
+          <a class="ln-m" href="Motion.html#Mayquip">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/082-Mayquip-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/082-Mayquip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/082-Mayquip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no084" aria-label="Mudnip, Bankmaw">
+      <a class="preview family" href="southern-rivers/084-Mudnip-family.png"><img src="southern-rivers/084-Mudnip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Mudnip, Bankmaw"></a>
+      <a class="preview pair" href="southern-rivers/084-Mudnip-comparison.png"><img src="southern-rivers/084-Mudnip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Mudnip, Bankmaw"></a>
+      <a class="preview angles" href="southern-rivers/084-Mudnip-views.png"><img src="southern-rivers/084-Mudnip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Mudnip, Bankmaw"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Mudnip.blend" title="Mudnip.blend">Mudnip</a> <a href="southern-rivers/Bankmaw.blend" title="Bankmaw.blend">Bankmaw</a></div>
+        <div class="links">
+          <span class="serial">084–085</span>
+          <a class="ln-m" href="Motion.html#Mudnip">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/084-Mudnip-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/084-Mudnip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/084-Mudnip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no086" aria-label="Hissip, Crosspout, Contrakett">
+      <a class="preview family" href="southern-rivers/086-Hissip-family.png"><img src="southern-rivers/086-Hissip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Hissip, Crosspout, Contrakett"></a>
+      <a class="preview pair" href="southern-rivers/086-Hissip-comparison.png"><img src="southern-rivers/086-Hissip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Hissip, Crosspout, Contrakett"></a>
+      <a class="preview angles" href="southern-rivers/086-Hissip-views.png"><img src="southern-rivers/086-Hissip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Hissip, Crosspout, Contrakett"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Hissip.blend" title="Hissip.blend">Hissip</a> <a href="southern-rivers/Crosspout.blend" title="Crosspout.blend">Crosspout</a> <a href="southern-rivers/Contrakett.blend" title="Contrakett.blend">Contrakett</a></div>
+        <div class="links">
+          <span class="serial">086–088</span>
+          <a class="ln-m" href="Motion.html#Hissip">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/086-Hissip-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/086-Hissip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/086-Hissip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no089" aria-label="Velvawn, Shedstag">
+      <a class="preview family" href="southern-rivers/089-Velvawn-family.png"><img src="southern-rivers/089-Velvawn-family.png" loading="lazy" decoding="async" alt="Blender portrait of Velvawn, Shedstag"></a>
+      <a class="preview pair" href="southern-rivers/089-Velvawn-comparison.png"><img src="southern-rivers/089-Velvawn-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Velvawn, Shedstag"></a>
+      <a class="preview angles" href="southern-rivers/089-Velvawn-views.png"><img src="southern-rivers/089-Velvawn-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Velvawn, Shedstag"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Velvawn.blend" title="Velvawn.blend">Velvawn</a> <a href="southern-rivers/Shedstag.blend" title="Shedstag.blend">Shedstag</a></div>
+        <div class="links">
+          <span class="serial">089–090</span>
+          <a class="ln-m" href="Motion.html#Velvawn">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/089-Velvawn-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/089-Velvawn-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/089-Velvawn-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no091" aria-label="Burrbud, Burroot">
+      <a class="preview family" href="southern-rivers/091-Burrbud-family.png"><img src="southern-rivers/091-Burrbud-family.png" loading="lazy" decoding="async" alt="Blender portrait of Burrbud, Burroot"></a>
+      <a class="preview pair" href="southern-rivers/091-Burrbud-comparison.png"><img src="southern-rivers/091-Burrbud-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Burrbud, Burroot"></a>
+      <a class="preview angles" href="southern-rivers/091-Burrbud-views.png"><img src="southern-rivers/091-Burrbud-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Burrbud, Burroot"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Burrbud.blend" title="Burrbud.blend">Burrbud</a> <a href="southern-rivers/Burroot.blend" title="Burroot.blend">Burroot</a></div>
+        <div class="links">
+          <span class="serial">091–092</span>
+          <a class="ln-m" href="Motion.html#Burrbud">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/091-Burrbud-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/091-Burrbud-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/091-Burrbud-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no093" aria-label="Burrowbill, Bankwing">
+      <a class="preview family" href="southern-rivers/093-Burrowbill-family.png"><img src="southern-rivers/093-Burrowbill-family.png" loading="lazy" decoding="async" alt="Blender portrait of Burrowbill, Bankwing"></a>
+      <a class="preview pair" href="southern-rivers/093-Burrowbill-comparison.png"><img src="southern-rivers/093-Burrowbill-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Burrowbill, Bankwing"></a>
+      <a class="preview angles" href="southern-rivers/093-Burrowbill-views.png"><img src="southern-rivers/093-Burrowbill-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Burrowbill, Bankwing"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Burrowbill.blend" title="Burrowbill.blend">Burrowbill</a> <a href="southern-rivers/Bankwing.blend" title="Bankwing.blend">Bankwing</a></div>
+        <div class="links">
+          <span class="serial">093–094</span>
+          <a class="ln-m" href="Motion.html#Burrowbill">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/093-Burrowbill-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/093-Burrowbill-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/093-Burrowbill-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no095" aria-label="Bristub, Latchquill">
+      <a class="preview family" href="southern-rivers/095-Bristub-family.png"><img src="southern-rivers/095-Bristub-family.png" loading="lazy" decoding="async" alt="Blender portrait of Bristub, Latchquill"></a>
+      <a class="preview pair" href="southern-rivers/095-Bristub-comparison.png"><img src="southern-rivers/095-Bristub-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Bristub, Latchquill"></a>
+      <a class="preview angles" href="southern-rivers/095-Bristub-views.png"><img src="southern-rivers/095-Bristub-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Bristub, Latchquill"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Bristub.blend" title="Bristub.blend">Bristub</a> <a href="southern-rivers/Latchquill.blend" title="Latchquill.blend">Latchquill</a></div>
+        <div class="links">
+          <span class="serial">095–096</span>
+          <a class="ln-m" href="Motion.html#Bristub">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/095-Bristub-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/095-Bristub-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/095-Bristub-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no097" aria-label="Pothollow">
+      <a class="preview family" href="southern-rivers/097-Pothollow-family.png"><img src="southern-rivers/097-Pothollow-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pothollow"></a>
+      <a class="preview pair" href="southern-rivers/097-Pothollow-comparison.png"><img src="southern-rivers/097-Pothollow-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pothollow"></a>
+      <a class="preview angles" href="southern-rivers/097-Pothollow-views.png"><img src="southern-rivers/097-Pothollow-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pothollow"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Pothollow.blend" title="Pothollow.blend">Pothollow</a></div>
+        <div class="links">
+          <span class="serial">097</span>
+          <a class="ln-m" href="Motion.html#Pothollow">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/097-Pothollow-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/097-Pothollow-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/097-Pothollow-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no098" aria-label="Riceling, Reedraft, Zizalith">
+      <a class="preview family" href="southern-rivers/098-Riceling-family.png"><img src="southern-rivers/098-Riceling-family.png" loading="lazy" decoding="async" alt="Blender portrait of Riceling, Reedraft, Zizalith"></a>
+      <a class="preview pair" href="southern-rivers/098-Riceling-comparison.png"><img src="southern-rivers/098-Riceling-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Riceling, Reedraft, Zizalith"></a>
+      <a class="preview angles" href="southern-rivers/098-Riceling-views.png"><img src="southern-rivers/098-Riceling-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Riceling, Reedraft, Zizalith"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Riceling.blend" title="Riceling.blend">Riceling</a> <a href="southern-rivers/Reedraft.blend" title="Reedraft.blend">Reedraft</a> <a href="southern-rivers/Zizalith.blend" title="Zizalith.blend">Zizalith</a></div>
+        <div class="links">
+          <span class="serial">098–100</span>
+          <a class="ln-m" href="Motion.html#Riceling">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/098-Riceling-family.png">Portrait</a>
+          <a href="Zizalith.png">Zizalith study</a>
+          <a href="southern-rivers/Zizalith-front.png">56 × 56 front</a>
+          <a href="southern-rivers/Zizalith-back.png">48 × 48 back</a>
+          <a class="ln-p" href="southern-rivers/098-Riceling-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/098-Riceling-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no101" aria-label="Rillbow, Torrout">
+      <a class="preview family" href="southern-rivers/101-Rillbow-family.png"><img src="southern-rivers/101-Rillbow-family.png" loading="lazy" decoding="async" alt="Blender portrait of Rillbow, Torrout"></a>
+      <a class="preview pair" href="southern-rivers/101-Rillbow-comparison.png"><img src="southern-rivers/101-Rillbow-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Rillbow, Torrout"></a>
+      <a class="preview angles" href="southern-rivers/101-Rillbow-views.png"><img src="southern-rivers/101-Rillbow-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Rillbow, Torrout"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Rillbow.blend" title="Rillbow.blend">Rillbow</a> <a href="southern-rivers/Torrout.blend" title="Torrout.blend">Torrout</a></div>
+        <div class="links">
+          <span class="serial">101–102</span>
+          <a class="ln-m" href="Motion.html#Rillbow">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/101-Rillbow-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/101-Rillbow-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/101-Rillbow-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no103" aria-label="Pinglet, Paddarray">
+      <a class="preview family" href="southern-rivers/103-Pinglet-family.png"><img src="southern-rivers/103-Pinglet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pinglet, Paddarray"></a>
+      <a class="preview pair" href="southern-rivers/103-Pinglet-comparison.png"><img src="southern-rivers/103-Pinglet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pinglet, Paddarray"></a>
+      <a class="preview angles" href="southern-rivers/103-Pinglet-views.png"><img src="southern-rivers/103-Pinglet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pinglet, Paddarray"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Pinglet.blend" title="Pinglet.blend">Pinglet</a> <a href="southern-rivers/Paddarray.blend" title="Paddarray.blend">Paddarray</a></div>
+        <div class="links">
+          <span class="serial">103–104</span>
+          <a class="ln-m" href="Motion.html#Pinglet">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/103-Pinglet-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/103-Pinglet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/103-Pinglet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no105" aria-label="Scutlet, Barbelisk">
+      <a class="preview family" href="southern-rivers/105-Scutlet-family.png"><img src="southern-rivers/105-Scutlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Scutlet, Barbelisk"></a>
+      <a class="preview pair" href="6-lake-sturgeon.png"><img src="6-lake-sturgeon.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Scutlet, Barbelisk"></a>
+      <a class="preview angles" href="southern-rivers/105-Scutlet-views.png"><img src="southern-rivers/105-Scutlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Scutlet, Barbelisk"></a>
+      <div class="info">
+        <div class="names"><a href="Scutlet.blend" title="Scutlet.blend">Scutlet</a> <a href="Barbelisk.blend" title="Barbelisk.blend">Barbelisk</a></div>
+        <div class="links">
+          <span class="serial">105–106</span>
+          <a class="ln-m" href="Motion.html#Scutlet">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/105-Scutlet-family.png">Portrait</a>
+          <a class="ln-p" href="6-lake-sturgeon.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/105-Scutlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no107" aria-label="Rondive">
+      <a class="preview family" href="southern-rivers/107-Rondive-family.png"><img src="southern-rivers/107-Rondive-family.png" loading="lazy" decoding="async" alt="Blender portrait of Rondive"></a>
+      <a class="preview pair" href="southern-rivers/107-Rondive-comparison.png"><img src="southern-rivers/107-Rondive-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Rondive"></a>
+      <a class="preview angles" href="southern-rivers/107-Rondive-views.png"><img src="southern-rivers/107-Rondive-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Rondive"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Rondive.blend" title="Rondive.blend">Rondive</a></div>
+        <div class="links">
+          <span class="serial">107</span>
+          <a class="ln-m" href="Motion.html#Rondive">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/107-Rondive-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/107-Rondive-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/107-Rondive-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no108" aria-label="Castorock, Castoroar">
+      <a class="preview family" href="southern-rivers/108-Castorock-family.png"><img src="southern-rivers/108-Castorock-family.png" loading="lazy" decoding="async" alt="Blender portrait of Castorock, Castoroar"></a>
+      <a class="preview pair" href="southern-rivers/108-Castorock-comparison.png"><img src="southern-rivers/108-Castorock-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Castorock, Castoroar"></a>
+      <a class="preview angles" href="southern-rivers/108-Castorock-views.png"><img src="southern-rivers/108-Castorock-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Castorock, Castoroar"></a>
+      <div class="info">
+        <div class="names"><a href="southern-rivers/Castorock.blend" title="Castorock.blend">Castorock</a> <a href="southern-rivers/Castoroar.blend" title="Castoroar.blend">Castoroar</a></div>
+        <div class="links">
+          <span class="serial">108–109</span>
+          <a class="ln-m" href="Motion.html#Castorock">Motion ▶</a>
+          <a class="ln-f" href="southern-rivers/108-Castorock-family.png">Portrait</a>
+          <a class="ln-p" href="southern-rivers/108-Castorock-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="southern-rivers/108-Castorock-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Sturgeon.png">Lake sturgeon portrait</a></div>
+</section>
+<section id="Towns" class="chapter" aria-labelledby="title-Towns">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 05 &nbsp; / &nbsp; 110–140</span>
+      <h2 id="title-Towns">Towns</h2>
+    </div>
+    <a class="volume" href="Towns.blend">Towns.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no110" aria-label="Jotlet, Memofold, Recallisk">
+      <a class="preview family" href="towns/110-Jotlet-family.png"><img src="towns/110-Jotlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Jotlet, Memofold, Recallisk"></a>
+      <a class="preview pair" href="towns/110-Jotlet-comparison.png"><img src="towns/110-Jotlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Jotlet, Memofold, Recallisk"></a>
+      <a class="preview angles" href="towns/110-Jotlet-views.png"><img src="towns/110-Jotlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Jotlet, Memofold, Recallisk"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Jotlet.blend" title="Jotlet.blend">Jotlet</a> <a href="towns/Memofold.blend" title="Memofold.blend">Memofold</a> <a href="towns/Recallisk.blend" title="Recallisk.blend">Recallisk</a></div>
+        <div class="links">
+          <span class="serial">110–112</span>
+          <a class="ln-m" href="Motion.html#Jotlet">Motion ▶</a>
+          <a class="ln-f" href="towns/110-Jotlet-family.png">Portrait</a>
+          <a class="ln-p" href="towns/110-Jotlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/110-Jotlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no113" aria-label="Riffbit, Dynarill, Cascavolt">
+      <a class="preview family" href="towns/113-Riffbit-family.png"><img src="towns/113-Riffbit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Riffbit, Dynarill, Cascavolt"></a>
+      <a class="preview pair" href="towns/113-Riffbit-comparison.png"><img src="towns/113-Riffbit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Riffbit, Dynarill, Cascavolt"></a>
+      <a class="preview angles" href="towns/113-Riffbit-views.png"><img src="towns/113-Riffbit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Riffbit, Dynarill, Cascavolt"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Riffbit.blend" title="Riffbit.blend">Riffbit</a> <a href="towns/Dynarill.blend" title="Dynarill.blend">Dynarill</a> <a href="towns/Cascavolt.blend" title="Cascavolt.blend">Cascavolt</a></div>
+        <div class="links">
+          <span class="serial">113–115</span>
+          <a class="ln-m" href="Motion.html#Riffbit">Motion ▶</a>
+          <a class="ln-f" href="towns/113-Riffbit-family.png">Portrait</a>
+          <a class="ln-p" href="towns/113-Riffbit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/113-Riffbit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no116" aria-label="Pipulse, Cadenset, Valorythm">
+      <a class="preview family" href="towns/116-Pipulse-family.png"><img src="towns/116-Pipulse-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pipulse, Cadenset, Valorythm"></a>
+      <a class="preview pair" href="towns/116-Pipulse-comparison.png"><img src="towns/116-Pipulse-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pipulse, Cadenset, Valorythm"></a>
+      <a class="preview angles" href="towns/116-Pipulse-views.png"><img src="towns/116-Pipulse-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pipulse, Cadenset, Valorythm"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Pipulse.blend" title="Pipulse.blend">Pipulse</a> <a href="towns/Cadenset.blend" title="Cadenset.blend">Cadenset</a> <a href="towns/Valorythm.blend" title="Valorythm.blend">Valorythm</a></div>
+        <div class="links">
+          <span class="serial">116–118</span>
+          <a class="ln-m" href="Motion.html#Pipulse">Motion ▶</a>
+          <a class="ln-f" href="towns/116-Pipulse-family.png">Portrait</a>
+          <a class="ln-p" href="towns/116-Pipulse-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/116-Pipulse-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no119" aria-label="Flapip, Stackajack">
+      <a class="preview family" href="towns/119-Flapip-family.png"><img src="towns/119-Flapip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Flapip, Stackajack"></a>
+      <a class="preview pair" href="towns/119-Flapip-comparison.png"><img src="towns/119-Flapip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Flapip, Stackajack"></a>
+      <a class="preview angles" href="towns/119-Flapip-views.png"><img src="towns/119-Flapip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Flapip, Stackajack"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Flapip.blend" title="Flapip.blend">Flapip</a> <a href="towns/Stackajack.blend" title="Stackajack.blend">Stackajack</a></div>
+        <div class="links">
+          <span class="serial">119–120</span>
+          <a class="ln-m" href="Motion.html#Flapip">Motion ▶</a>
+          <a class="ln-f" href="towns/119-Flapip-family.png">Portrait</a>
+          <a class="ln-p" href="towns/119-Flapip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/119-Flapip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no121" aria-label="Berryboo, Muffiend">
+      <a class="preview family" href="towns/121-Berryboo-family.png"><img src="towns/121-Berryboo-family.png" loading="lazy" decoding="async" alt="Blender portrait of Berryboo, Muffiend"></a>
+      <a class="preview pair" href="towns/121-Berryboo-comparison.png"><img src="towns/121-Berryboo-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Berryboo, Muffiend"></a>
+      <a class="preview angles" href="towns/121-Berryboo-views.png"><img src="towns/121-Berryboo-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Berryboo, Muffiend"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Berryboo.blend" title="Berryboo.blend">Berryboo</a> <a href="towns/Muffiend.blend" title="Muffiend.blend">Muffiend</a></div>
+        <div class="links">
+          <span class="serial">121–122</span>
+          <a class="ln-m" href="Motion.html#Berryboo">Motion ▶</a>
+          <a class="ln-f" href="towns/121-Berryboo-family.png">Portrait</a>
+          <a class="ln-p" href="towns/121-Berryboo-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/121-Berryboo-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no123" aria-label="Totlit, Casserogre">
+      <a class="preview family" href="towns/123-Totlit-family.png"><img src="towns/123-Totlit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Totlit, Casserogre"></a>
+      <a class="preview pair" href="towns/123-Totlit-comparison.png"><img src="towns/123-Totlit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Totlit, Casserogre"></a>
+      <a class="preview angles" href="towns/123-Totlit-views.png"><img src="towns/123-Totlit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Totlit, Casserogre"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Totlit.blend" title="Totlit.blend">Totlit</a> <a href="towns/Casserogre.blend" title="Casserogre.blend">Casserogre</a></div>
+        <div class="links">
+          <span class="serial">123–124</span>
+          <a class="ln-m" href="Motion.html#Totlit">Motion ▶</a>
+          <a class="ln-f" href="towns/123-Totlit-family.png">Portrait</a>
+          <a class="ln-p" href="towns/123-Totlit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/123-Totlit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no125" aria-label="Curdlet, Squeakurd">
+      <a class="preview family" href="towns/125-Curdlet-family.png"><img src="towns/125-Curdlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Curdlet, Squeakurd"></a>
+      <a class="preview pair" href="towns/125-Curdlet-comparison.png"><img src="towns/125-Curdlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Curdlet, Squeakurd"></a>
+      <a class="preview angles" href="towns/125-Curdlet-views.png"><img src="towns/125-Curdlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Curdlet, Squeakurd"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Curdlet.blend" title="Curdlet.blend">Curdlet</a> <a href="towns/Squeakurd.blend" title="Squeakurd.blend">Squeakurd</a></div>
+        <div class="links">
+          <span class="serial">125–126</span>
+          <a class="ln-m" href="Motion.html#Curdlet">Motion ▶</a>
+          <a class="ln-f" href="towns/125-Curdlet-family.png">Portrait</a>
+          <a class="ln-p" href="towns/125-Curdlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/125-Curdlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no127" aria-label="Doughlin, Crumcone, Pailbaron">
+      <a class="preview family" href="towns/127-Doughlin-family.png"><img src="towns/127-Doughlin-family.png" loading="lazy" decoding="async" alt="Blender portrait of Doughlin, Crumcone, Pailbaron"></a>
+      <a class="preview pair" href="towns/127-Doughlin-comparison.png"><img src="towns/127-Doughlin-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Doughlin, Crumcone, Pailbaron"></a>
+      <a class="preview angles" href="towns/127-Doughlin-views.png"><img src="towns/127-Doughlin-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Doughlin, Crumcone, Pailbaron"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Doughlin.blend" title="Doughlin.blend">Doughlin</a> <a href="towns/Crumcone.blend" title="Crumcone.blend">Crumcone</a> <a href="towns/Pailbaron.blend" title="Pailbaron.blend">Pailbaron</a></div>
+        <div class="links">
+          <span class="serial">127–129</span>
+          <a class="ln-m" href="Motion.html#Doughlin">Motion ▶</a>
+          <a class="ln-f" href="towns/127-Doughlin-family.png">Portrait</a>
+          <a class="ln-p" href="towns/127-Doughlin-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/127-Doughlin-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no130" aria-label="Pipcorn, Pufflare, Popummel">
+      <a class="preview family" href="towns/130-Pipcorn-family.png"><img src="towns/130-Pipcorn-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pipcorn, Pufflare, Popummel"></a>
+      <a class="preview pair" href="towns/130-Pipcorn-comparison.png"><img src="towns/130-Pipcorn-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pipcorn, Pufflare, Popummel"></a>
+      <a class="preview angles" href="towns/130-Pipcorn-views.png"><img src="towns/130-Pipcorn-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pipcorn, Pufflare, Popummel"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Pipcorn.blend" title="Pipcorn.blend">Pipcorn</a> <a href="towns/Pufflare.blend" title="Pufflare.blend">Pufflare</a> <a href="towns/Popummel.blend" title="Popummel.blend">Popummel</a></div>
+        <div class="links">
+          <span class="serial">130–132</span>
+          <a class="ln-m" href="Motion.html#Pipcorn">Motion ▶</a>
+          <a class="ln-f" href="towns/130-Pipcorn-family.png">Portrait</a>
+          <a class="ln-p" href="towns/130-Pipcorn-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/130-Pipcorn-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no133" aria-label="Chislet, Buttermuse">
+      <a class="preview family" href="towns/133-Chislet-family.png"><img src="towns/133-Chislet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Chislet, Buttermuse"></a>
+      <a class="preview pair" href="towns/133-Chislet-comparison.png"><img src="towns/133-Chislet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Chislet, Buttermuse"></a>
+      <a class="preview angles" href="towns/133-Chislet-views.png"><img src="towns/133-Chislet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Chislet, Buttermuse"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Chislet.blend" title="Chislet.blend">Chislet</a> <a href="towns/Buttermuse.blend" title="Buttermuse.blend">Buttermuse</a></div>
+        <div class="links">
+          <span class="serial">133–134</span>
+          <a class="ln-m" href="Motion.html#Chislet">Motion ▶</a>
+          <a class="ln-f" href="towns/133-Chislet-family.png">Portrait</a>
+          <a class="ln-p" href="towns/133-Chislet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/133-Chislet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no135" aria-label="Cinderfin, Brinebraze">
+      <a class="preview family" href="towns/135-Cinderfin-family.png"><img src="towns/135-Cinderfin-family.png" loading="lazy" decoding="async" alt="Blender portrait of Cinderfin, Brinebraze"></a>
+      <a class="preview pair" href="towns/135-Cinderfin-comparison.png"><img src="towns/135-Cinderfin-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Cinderfin, Brinebraze"></a>
+      <a class="preview angles" href="towns/135-Cinderfin-views.png"><img src="towns/135-Cinderfin-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Cinderfin, Brinebraze"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Cinderfin.blend" title="Cinderfin.blend">Cinderfin</a> <a href="towns/Brinebraze.blend" title="Brinebraze.blend">Brinebraze</a></div>
+        <div class="links">
+          <span class="serial">135–136</span>
+          <a class="ln-m" href="Motion.html#Cinderfin">Motion ▶</a>
+          <a class="ln-f" href="towns/135-Cinderfin-family.png">Portrait</a>
+          <a class="ln-p" href="towns/135-Cinderfin-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/135-Cinderfin-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no137" aria-label="Pucklet, Skatuff, Goalossus">
+      <a class="preview family" href="towns/137-Pucklet-family.png"><img src="towns/137-Pucklet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pucklet, Skatuff, Goalossus"></a>
+      <a class="preview pair" href="towns/137-Pucklet-comparison.png"><img src="towns/137-Pucklet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pucklet, Skatuff, Goalossus"></a>
+      <a class="preview angles" href="towns/137-Pucklet-views.png"><img src="towns/137-Pucklet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pucklet, Skatuff, Goalossus"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Pucklet.blend" title="Pucklet.blend">Pucklet</a> <a href="towns/Skatuff.blend" title="Skatuff.blend">Skatuff</a> <a href="towns/Goalossus.blend" title="Goalossus.blend">Goalossus</a></div>
+        <div class="links">
+          <span class="serial">137–139</span>
+          <a class="ln-m" href="Motion.html#Pucklet">Motion ▶</a>
+          <a class="ln-f" href="towns/137-Pucklet-family.png">Portrait</a>
+          <a class="ln-p" href="towns/137-Pucklet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/137-Pucklet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no140" aria-label="Lutebrisk">
+      <a class="preview family" href="towns/140-Lutebrisk-family.png"><img src="towns/140-Lutebrisk-family.png" loading="lazy" decoding="async" alt="Blender portrait of Lutebrisk"></a>
+      <a class="preview pair" href="towns/140-Lutebrisk-comparison.png"><img src="towns/140-Lutebrisk-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Lutebrisk"></a>
+      <a class="preview angles" href="towns/140-Lutebrisk-views.png"><img src="towns/140-Lutebrisk-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Lutebrisk"></a>
+      <div class="info">
+        <div class="names"><a href="towns/Lutebrisk.blend" title="Lutebrisk.blend">Lutebrisk</a></div>
+        <div class="links">
+          <span class="serial">140</span>
+          <a class="ln-m" href="Motion.html#Lutebrisk">Motion ▶</a>
+          <a class="ln-f" href="towns/140-Lutebrisk-family.png">Portrait</a>
+          <a class="ln-p" href="towns/140-Lutebrisk-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="towns/140-Lutebrisk-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Faceoff.png">Faceoff scene</a><a href="Hockey-eyes.png">Hockey mask study</a></div>
+</section>
+<section id="Lakes" class="chapter" aria-labelledby="title-Lakes">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 06 &nbsp; / &nbsp; 141–175</span>
+      <h2 id="title-Lakes">Lakes and pine country</h2>
+    </div>
+    <a class="volume" href="Lakes.blend">Lakes.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no141" aria-label="Agatot, Bandrake, Fortigard">
+      <a class="preview family" href="lakes/141-Agatot-family.png"><img src="lakes/141-Agatot-family.png" loading="lazy" decoding="async" alt="Blender portrait of Agatot, Bandrake, Fortigard"></a>
+      <a class="preview pair" href="lakes/141-Agatot-comparison.png"><img src="lakes/141-Agatot-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Agatot, Bandrake, Fortigard"></a>
+      <a class="preview angles" href="lakes/141-Agatot-views.png"><img src="lakes/141-Agatot-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Agatot, Bandrake, Fortigard"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Agatot.blend" title="Agatot.blend">Agatot</a> <a href="lakes/Bandrake.blend" title="Bandrake.blend">Bandrake</a> <a href="lakes/Fortigard.blend" title="Fortigard.blend">Fortigard</a></div>
+        <div class="links">
+          <span class="serial">141–143</span>
+          <a class="ln-m" href="Motion.html#Agatot">Motion ▶</a>
+          <a class="ln-f" href="lakes/141-Agatot-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/141-Agatot-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/141-Agatot-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no144" aria-label="Mitwist, Mispair, Shawlter">
+      <a class="preview family" href="lakes/144-Mitwist-family.png"><img src="lakes/144-Mitwist-family.png" loading="lazy" decoding="async" alt="Blender portrait of Mitwist, Mispair, Shawlter"></a>
+      <a class="preview pair" href="lakes/144-Mitwist-comparison.png"><img src="lakes/144-Mitwist-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Mitwist, Mispair, Shawlter"></a>
+      <a class="preview angles" href="lakes/144-Mitwist-views.png"><img src="lakes/144-Mitwist-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Mitwist, Mispair, Shawlter"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Mitwist.blend" title="Mitwist.blend">Mitwist</a> <a href="lakes/Mispair.blend" title="Mispair.blend">Mispair</a> <a href="lakes/Shawlter.blend" title="Shawlter.blend">Shawlter</a></div>
+        <div class="links">
+          <span class="serial">144–146</span>
+          <a class="ln-m" href="Motion.html#Mitwist">Motion ▶</a>
+          <a class="ln-f" href="lakes/144-Mitwist-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/144-Mitwist-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/144-Mitwist-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no147" aria-label="Crookit, Crookveil">
+      <a class="preview family" href="lakes/147-Crookit-family.png"><img src="lakes/147-Crookit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Crookit, Crookveil"></a>
+      <a class="preview pair" href="lakes/147-Crookit-comparison.png"><img src="lakes/147-Crookit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Crookit, Crookveil"></a>
+      <a class="preview angles" href="lakes/147-Crookit-views.png"><img src="lakes/147-Crookit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Crookit, Crookveil"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Crookit.blend" title="Crookit.blend">Crookit</a> <a href="lakes/Crookveil.blend" title="Crookveil.blend">Crookveil</a></div>
+        <div class="links">
+          <span class="serial">147–148</span>
+          <a class="ln-m" href="Motion.html#Crookit">Motion ▶</a>
+          <a class="ln-f" href="lakes/147-Crookit-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/147-Crookit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/147-Crookit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no149" aria-label="Owletch, Hollowl, Gloamowl">
+      <a class="preview family" href="lakes/149-Owletch-family.png"><img src="lakes/149-Owletch-family.png" loading="lazy" decoding="async" alt="Blender portrait of Owletch, Hollowl, Gloamowl"></a>
+      <a class="preview pair" href="lakes/149-Owletch-comparison.png"><img src="lakes/149-Owletch-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Owletch, Hollowl, Gloamowl"></a>
+      <a class="preview angles" href="lakes/149-Owletch-views.png"><img src="lakes/149-Owletch-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Owletch, Hollowl, Gloamowl"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Owletch.blend" title="Owletch.blend">Owletch</a> <a href="lakes/Hollowl.blend" title="Hollowl.blend">Hollowl</a> <a href="lakes/Gloamowl.blend" title="Gloamowl.blend">Gloamowl</a></div>
+        <div class="links">
+          <span class="serial">149–151</span>
+          <a class="ln-m" href="Motion.html#Owletch">Motion ▶</a>
+          <a class="ln-f" href="lakes/149-Owletch-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/149-Owletch-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/149-Owletch-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no152" aria-label="Leechimp, Leechurge">
+      <a class="preview family" href="lakes/152-Leechimp-family.png"><img src="lakes/152-Leechimp-family.png" loading="lazy" decoding="async" alt="Blender portrait of Leechimp, Leechurge"></a>
+      <a class="preview pair" href="lakes/152-Leechimp-comparison.png"><img src="lakes/152-Leechimp-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Leechimp, Leechurge"></a>
+      <a class="preview angles" href="lakes/152-Leechimp-views.png"><img src="lakes/152-Leechimp-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Leechimp, Leechurge"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Leechimp.blend" title="Leechimp.blend">Leechimp</a> <a href="lakes/Leechurge.blend" title="Leechurge.blend">Leechurge</a></div>
+        <div class="links">
+          <span class="serial">152–153</span>
+          <a class="ln-m" href="Motion.html#Leechimp">Motion ▶</a>
+          <a class="ln-f" href="lakes/152-Leechimp-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/152-Leechimp-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/152-Leechimp-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no154" aria-label="Jiglet, Trollure, Crappeller">
+      <a class="preview family" href="lakes/154-Jiglet-family.png"><img src="lakes/154-Jiglet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Jiglet, Trollure, Crappeller"></a>
+      <a class="preview pair" href="lakes/154-Jiglet-comparison.png"><img src="lakes/154-Jiglet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Jiglet, Trollure, Crappeller"></a>
+      <a class="preview angles" href="lakes/154-Jiglet-views.png"><img src="lakes/154-Jiglet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Jiglet, Trollure, Crappeller"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Jiglet.blend" title="Jiglet.blend">Jiglet</a> <a href="lakes/Trollure.blend" title="Trollure.blend">Trollure</a> <a href="lakes/Crappeller.blend" title="Crappeller.blend">Crappeller</a></div>
+        <div class="links">
+          <span class="serial">154–156</span>
+          <a class="ln-m" href="Motion.html#Jiglet">Motion ▶</a>
+          <a class="ln-f" href="lakes/154-Jiglet-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/154-Jiglet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/154-Jiglet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no157" aria-label="Pikeling, Pikeman, Musketunge">
+      <a class="preview family" href="lakes/157-Pikeling-family.png"><img src="lakes/157-Pikeling-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pikeling, Pikeman, Musketunge"></a>
+      <a class="preview pair" href="5-northern-pike.png"><img src="5-northern-pike.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pikeling, Pikeman, Musketunge"></a>
+      <a class="preview angles" href="lakes/157-Pikeling-views.png"><img src="lakes/157-Pikeling-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pikeling, Pikeman, Musketunge"></a>
+      <div class="info">
+        <div class="names"><a href="Pikeling.blend" title="Pikeling.blend">Pikeling</a> <a href="Pikeman.blend" title="Pikeman.blend">Pikeman</a> <a href="Musketunge.blend" title="Musketunge.blend">Musketunge</a></div>
+        <div class="links">
+          <span class="serial">157–159</span>
+          <a class="ln-m" href="Motion.html#Pikeling">Motion ▶</a>
+          <a class="ln-f" href="lakes/157-Pikeling-family.png">Portrait</a>
+          <a class="ln-p" href="5-northern-pike.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/157-Pikeling-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no160" aria-label="Tugget, Lakernaut">
+      <a class="preview family" href="lakes/160-Tugget-family.png"><img src="lakes/160-Tugget-family.png" loading="lazy" decoding="async" alt="Blender portrait of Tugget, Lakernaut"></a>
+      <a class="preview pair" href="lakes/160-Tugget-comparison.png"><img src="lakes/160-Tugget-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Tugget, Lakernaut"></a>
+      <a class="preview angles" href="lakes/160-Tugget-views.png"><img src="lakes/160-Tugget-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Tugget, Lakernaut"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Tugget.blend" title="Tugget.blend">Tugget</a> <a href="lakes/Lakernaut.blend" title="Lakernaut.blend">Lakernaut</a></div>
+        <div class="links">
+          <span class="serial">160–161</span>
+          <a class="ln-m" href="Motion.html#Tugget">Motion ▶</a>
+          <a class="ln-f" href="lakes/160-Tugget-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/160-Tugget-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/160-Tugget-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no162" aria-label="Keypout, Latchusk">
+      <a class="preview family" href="lakes/162-Keypout-family.png"><img src="lakes/162-Keypout-family.png" loading="lazy" decoding="async" alt="Blender portrait of Keypout, Latchusk"></a>
+      <a class="preview pair" href="lakes/162-Keypout-comparison.png"><img src="lakes/162-Keypout-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Keypout, Latchusk"></a>
+      <a class="preview angles" href="lakes/162-Keypout-views.png"><img src="lakes/162-Keypout-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Keypout, Latchusk"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Keypout.blend" title="Keypout.blend">Keypout</a> <a href="lakes/Latchusk.blend" title="Latchusk.blend">Latchusk</a></div>
+        <div class="links">
+          <span class="serial">162–163</span>
+          <a class="ln-m" href="Motion.html#Keypout">Motion ▶</a>
+          <a class="ln-f" href="lakes/162-Keypout-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/162-Keypout-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/162-Keypout-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no164" aria-label="Loobit, Yodeloon, Reverloon">
+      <a class="preview family" href="lakes/164-Loobit-family.png"><img src="lakes/164-Loobit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Loobit, Yodeloon, Reverloon"></a>
+      <a class="preview pair" href="lakes/164-Loobit-comparison.png"><img src="lakes/164-Loobit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Loobit, Yodeloon, Reverloon"></a>
+      <a class="preview angles" href="lakes/164-Loobit-views.png"><img src="lakes/164-Loobit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Loobit, Yodeloon, Reverloon"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Loobit.blend" title="Loobit.blend">Loobit</a> <a href="lakes/Yodeloon.blend" title="Yodeloon.blend">Yodeloon</a> <a href="lakes/Reverloon.blend" title="Reverloon.blend">Reverloon</a></div>
+        <div class="links">
+          <span class="serial">164–166</span>
+          <a class="ln-m" href="Motion.html#Loobit">Motion ▶</a>
+          <a class="ln-f" href="lakes/164-Loobit-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/164-Loobit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/164-Loobit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no167" aria-label="Hatchit, Doublehex">
+      <a class="preview family" href="lakes/167-Hatchit-family.png"><img src="lakes/167-Hatchit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Hatchit, Doublehex"></a>
+      <a class="preview pair" href="lakes/167-Hatchit-comparison.png"><img src="lakes/167-Hatchit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Hatchit, Doublehex"></a>
+      <a class="preview angles" href="lakes/167-Hatchit-views.png"><img src="lakes/167-Hatchit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Hatchit, Doublehex"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Hatchit.blend" title="Hatchit.blend">Hatchit</a> <a href="lakes/Doublehex.blend" title="Doublehex.blend">Doublehex</a></div>
+        <div class="links">
+          <span class="serial">167–168</span>
+          <a class="ln-m" href="Motion.html#Hatchit">Motion ▶</a>
+          <a class="ln-f" href="lakes/167-Hatchit-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/167-Hatchit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/167-Hatchit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no169" aria-label="Pasquib, Thawbonnet, Vernacape">
+      <a class="preview family" href="lakes/169-Pasquib-family.png"><img src="lakes/169-Pasquib-family.png" loading="lazy" decoding="async" alt="Blender portrait of Pasquib, Thawbonnet, Vernacape"></a>
+      <a class="preview pair" href="lakes/169-Pasquib-comparison.png"><img src="lakes/169-Pasquib-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Pasquib, Thawbonnet, Vernacape"></a>
+      <a class="preview angles" href="lakes/169-Pasquib-views.png"><img src="lakes/169-Pasquib-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Pasquib, Thawbonnet, Vernacape"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Pasquib.blend" title="Pasquib.blend">Pasquib</a> <a href="lakes/Thawbonnet.blend" title="Thawbonnet.blend">Thawbonnet</a> <a href="lakes/Vernacape.blend" title="Vernacape.blend">Vernacape</a></div>
+        <div class="links">
+          <span class="serial">169–171</span>
+          <a class="ln-m" href="Motion.html#Pasquib">Motion ▶</a>
+          <a class="ln-f" href="lakes/169-Pasquib-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/169-Pasquib-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/169-Pasquib-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no172" aria-label="Bitterry">
+      <a class="preview family" href="lakes/172-Bitterry-family.png"><img src="lakes/172-Bitterry-family.png" loading="lazy" decoding="async" alt="Blender portrait of Bitterry"></a>
+      <a class="preview pair" href="lakes/172-Bitterry-comparison.png"><img src="lakes/172-Bitterry-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Bitterry"></a>
+      <a class="preview angles" href="lakes/172-Bitterry-views.png"><img src="lakes/172-Bitterry-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Bitterry"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Bitterry.blend" title="Bitterry.blend">Bitterry</a></div>
+        <div class="links">
+          <span class="serial">172</span>
+          <a class="ln-m" href="Motion.html#Bitterry">Motion ▶</a>
+          <a class="ln-f" href="lakes/172-Bitterry-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/172-Bitterry-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/172-Bitterry-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no173" aria-label="Trailpup, Pathfang, Waywolf">
+      <a class="preview family" href="lakes/173-Trailpup-family.png"><img src="lakes/173-Trailpup-family.png" loading="lazy" decoding="async" alt="Blender portrait of Trailpup, Pathfang, Waywolf"></a>
+      <a class="preview pair" href="lakes/173-Trailpup-comparison.png"><img src="lakes/173-Trailpup-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Trailpup, Pathfang, Waywolf"></a>
+      <a class="preview angles" href="lakes/173-Trailpup-views.png"><img src="lakes/173-Trailpup-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Trailpup, Pathfang, Waywolf"></a>
+      <div class="info">
+        <div class="names"><a href="lakes/Trailpup.blend" title="Trailpup.blend">Trailpup</a> <a href="lakes/Pathfang.blend" title="Pathfang.blend">Pathfang</a> <a href="lakes/Waywolf.blend" title="Waywolf.blend">Waywolf</a></div>
+        <div class="links">
+          <span class="serial">173–175</span>
+          <a class="ln-m" href="Motion.html#Trailpup">Motion ▶</a>
+          <a class="ln-f" href="lakes/173-Trailpup-family.png">Portrait</a>
+          <a class="ln-p" href="lakes/173-Trailpup-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="lakes/173-Trailpup-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Pike.png">Northern pike portrait</a></div>
+</section>
+<section id="North" class="chapter" aria-labelledby="title-North">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 07 &nbsp; / &nbsp; 176–204</span>
+      <h2 id="title-North">Northwoods, Iron Range and North Shore</h2>
+    </div>
+    <a class="volume" href="North.blend">North.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no176" aria-label="Rekink, Revertail">
+      <a class="preview family" href="western-loops/176-Rekink-family.png"><img src="western-loops/176-Rekink-family.png" loading="lazy" decoding="async" alt="Blender portrait of Rekink, Revertail"></a>
+      <a class="preview pair" href="western-loops/176-Rekink-comparison.png"><img src="western-loops/176-Rekink-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Rekink, Revertail"></a>
+      <a class="preview angles" href="western-loops/176-Rekink-views.png"><img src="western-loops/176-Rekink-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Rekink, Revertail"></a>
+      <div class="info">
+        <div class="names"><a href="western-loops/Rekink.blend" title="Rekink.blend">Rekink</a> <a href="western-loops/Revertail.blend" title="Revertail.blend">Revertail</a></div>
+        <div class="links">
+          <span class="serial">176–177</span>
+          <a class="ln-m" href="Motion.html#Rekink">Motion ▶</a>
+          <a class="ln-f" href="western-loops/176-Rekink-family.png">Portrait</a>
+          <a class="ln-p" href="western-loops/176-Rekink-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="western-loops/176-Rekink-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no178" aria-label="Kensigard">
+      <a class="preview family" href="western-loops/178-Kensigard-family.png"><img src="western-loops/178-Kensigard-family.png" loading="lazy" decoding="async" alt="Blender portrait of Kensigard"></a>
+      <a class="preview pair" href="western-loops/178-Kensigard-comparison.png"><img src="western-loops/178-Kensigard-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Kensigard"></a>
+      <a class="preview angles" href="western-loops/178-Kensigard-views.png"><img src="western-loops/178-Kensigard-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Kensigard"></a>
+      <div class="info">
+        <div class="names"><a href="western-loops/Kensigard.blend" title="Kensigard.blend">Kensigard</a></div>
+        <div class="links">
+          <span class="serial">178</span>
+          <a class="ln-m" href="Motion.html#Kensigard">Motion ▶</a>
+          <a class="ln-f" href="western-loops/178-Kensigard-family.png">Portrait</a>
+          <a class="ln-p" href="western-loops/178-Kensigard-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="western-loops/178-Kensigard-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no179" aria-label="Emberm, Smoulden, Cinderfen">
+      <a class="preview family" href="northwoods/179-Emberm-family.png"><img src="northwoods/179-Emberm-family.png" loading="lazy" decoding="async" alt="Blender portrait of Emberm, Smoulden, Cinderfen"></a>
+      <a class="preview pair" href="northwoods/179-Emberm-comparison.png"><img src="northwoods/179-Emberm-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Emberm, Smoulden, Cinderfen"></a>
+      <a class="preview angles" href="northwoods/179-Emberm-views.png"><img src="northwoods/179-Emberm-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Emberm, Smoulden, Cinderfen"></a>
+      <div class="info">
+        <div class="names"><a href="northwoods/Emberm.blend" title="Emberm.blend">Emberm</a> <a href="northwoods/Smoulden.blend" title="Smoulden.blend">Smoulden</a> <a href="northwoods/Cinderfen.blend" title="Cinderfen.blend">Cinderfen</a></div>
+        <div class="links">
+          <span class="serial">179–181</span>
+          <a class="ln-m" href="Motion.html#Emberm">Motion ▶</a>
+          <a class="ln-f" href="northwoods/179-Emberm-family.png">Portrait</a>
+          <a class="ln-p" href="northwoods/179-Emberm-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="northwoods/179-Emberm-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no182" aria-label="Wadebud, Rakehorn, Marshrack">
+      <a class="preview family" href="northwoods/182-Wadebud-family.png"><img src="northwoods/182-Wadebud-family.png" loading="lazy" decoding="async" alt="Blender portrait of Wadebud, Rakehorn, Marshrack"></a>
+      <a class="preview pair" href="northwoods/182-Wadebud-comparison.png"><img src="northwoods/182-Wadebud-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Wadebud, Rakehorn, Marshrack"></a>
+      <a class="preview angles" href="northwoods/182-Wadebud-views.png"><img src="northwoods/182-Wadebud-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Wadebud, Rakehorn, Marshrack"></a>
+      <div class="info">
+        <div class="names"><a href="northwoods/Wadebud.blend" title="Wadebud.blend">Wadebud</a> <a href="northwoods/Rakehorn.blend" title="Rakehorn.blend">Rakehorn</a> <a href="northwoods/Marshrack.blend" title="Marshrack.blend">Marshrack</a></div>
+        <div class="links">
+          <span class="serial">182–184</span>
+          <a class="ln-m" href="Motion.html#Wadebud">Motion ▶</a>
+          <a class="ln-f" href="northwoods/182-Wadebud-family.png">Portrait</a>
+          <a class="ln-p" href="northwoods/182-Wadebud-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="northwoods/182-Wadebud-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no185" aria-label="Cindore, Pelletor, Mesablast">
+      <a class="preview family" href="iron-range/185-Cindore-family.png"><img src="iron-range/185-Cindore-family.png" loading="lazy" decoding="async" alt="Blender portrait of Cindore, Pelletor, Mesablast"></a>
+      <a class="preview pair" href="iron-range/185-Cindore-comparison.png"><img src="iron-range/185-Cindore-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Cindore, Pelletor, Mesablast"></a>
+      <a class="preview angles" href="iron-range/185-Cindore-views.png"><img src="iron-range/185-Cindore-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Cindore, Pelletor, Mesablast"></a>
+      <div class="info">
+        <div class="names"><a href="iron-range/Cindore.blend" title="Cindore.blend">Cindore</a> <a href="iron-range/Pelletor.blend" title="Pelletor.blend">Pelletor</a> <a href="iron-range/Mesablast.blend" title="Mesablast.blend">Mesablast</a></div>
+        <div class="links">
+          <span class="serial">185–187</span>
+          <a class="ln-m" href="Motion.html#Cindore">Motion ▶</a>
+          <a class="ln-f" href="iron-range/185-Cindore-family.png">Portrait</a>
+          <a class="ln-p" href="iron-range/185-Cindore-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="iron-range/185-Cindore-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no188" aria-label="Cartick, Haulgeist">
+      <a class="preview family" href="iron-range/188-Cartick-family.png"><img src="iron-range/188-Cartick-family.png" loading="lazy" decoding="async" alt="Blender portrait of Cartick, Haulgeist"></a>
+      <a class="preview pair" href="iron-range/188-Cartick-comparison.png"><img src="iron-range/188-Cartick-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Cartick, Haulgeist"></a>
+      <a class="preview angles" href="iron-range/188-Cartick-views.png"><img src="iron-range/188-Cartick-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Cartick, Haulgeist"></a>
+      <div class="info">
+        <div class="names"><a href="iron-range/Cartick.blend" title="Cartick.blend">Cartick</a> <a href="iron-range/Haulgeist.blend" title="Haulgeist.blend">Haulgeist</a></div>
+        <div class="links">
+          <span class="serial">188–189</span>
+          <a class="ln-m" href="Motion.html#Cartick">Motion ▶</a>
+          <a class="ln-f" href="iron-range/188-Cartick-family.png">Portrait</a>
+          <a class="ln-p" href="iron-range/188-Cartick-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="iron-range/188-Cartick-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no190" aria-label="Canalarm">
+      <a class="preview family" href="iron-range/190-Canalarm-family.png"><img src="iron-range/190-Canalarm-family.png" loading="lazy" decoding="async" alt="Blender portrait of Canalarm"></a>
+      <a class="preview pair" href="iron-range/190-Canalarm-comparison.png"><img src="iron-range/190-Canalarm-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Canalarm"></a>
+      <a class="preview angles" href="iron-range/190-Canalarm-views.png"><img src="iron-range/190-Canalarm-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Canalarm"></a>
+      <div class="info">
+        <div class="names"><a href="iron-range/Canalarm.blend" title="Canalarm.blend">Canalarm</a></div>
+        <div class="links">
+          <span class="serial">190</span>
+          <a class="ln-m" href="Motion.html#Canalarm">Motion ▶</a>
+          <a class="ln-f" href="iron-range/190-Canalarm-family.png">Portrait</a>
+          <a class="ln-p" href="iron-range/190-Canalarm-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="iron-range/190-Canalarm-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no191" aria-label="Taconib, Pelletank, Taconarch">
+      <a class="preview family" href="iron-range/191-Taconib-family.png"><img src="iron-range/191-Taconib-family.png" loading="lazy" decoding="async" alt="Blender portrait of Taconib, Pelletank, Taconarch"></a>
+      <a class="preview pair" href="iron-range/191-Taconib-comparison.png"><img src="iron-range/191-Taconib-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Taconib, Pelletank, Taconarch"></a>
+      <a class="preview angles" href="iron-range/191-Taconib-views.png"><img src="iron-range/191-Taconib-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Taconib, Pelletank, Taconarch"></a>
+      <div class="info">
+        <div class="names"><a href="iron-range/Taconib.blend" title="Taconib.blend">Taconib</a> <a href="iron-range/Pelletank.blend" title="Pelletank.blend">Pelletank</a> <a href="iron-range/Taconarch.blend" title="Taconarch.blend">Taconarch</a></div>
+        <div class="links">
+          <span class="serial">191–193</span>
+          <a class="ln-m" href="Motion.html#Taconib">Motion ▶</a>
+          <a class="ln-f" href="iron-range/191-Taconib-family.png">Portrait</a>
+          <a class="ln-p" href="iron-range/191-Taconib-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="iron-range/191-Taconib-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no194" aria-label="Cubluff, Talursa">
+      <a class="preview family" href="iron-range/194-Cubluff-family.png"><img src="iron-range/194-Cubluff-family.png" loading="lazy" decoding="async" alt="Blender portrait of Cubluff, Talursa"></a>
+      <a class="preview pair" href="iron-range/194-Cubluff-comparison.png"><img src="iron-range/194-Cubluff-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Cubluff, Talursa"></a>
+      <a class="preview angles" href="iron-range/194-Cubluff-views.png"><img src="iron-range/194-Cubluff-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Cubluff, Talursa"></a>
+      <div class="info">
+        <div class="names"><a href="iron-range/Cubluff.blend" title="Cubluff.blend">Cubluff</a> <a href="iron-range/Talursa.blend" title="Talursa.blend">Talursa</a></div>
+        <div class="links">
+          <span class="serial">194–195</span>
+          <a class="ln-m" href="Motion.html#Cubluff">Motion ▶</a>
+          <a class="ln-f" href="iron-range/194-Cubluff-family.png">Portrait</a>
+          <a class="ln-p" href="iron-range/194-Cubluff-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="iron-range/194-Cubluff-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no196" aria-label="Loomlet, Inverveil">
+      <a class="preview family" href="north-shore/196-Loomlet-family.png"><img src="north-shore/196-Loomlet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Loomlet, Inverveil"></a>
+      <a class="preview pair" href="north-shore/196-Loomlet-comparison.png"><img src="north-shore/196-Loomlet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Loomlet, Inverveil"></a>
+      <a class="preview angles" href="north-shore/196-Loomlet-views.png"><img src="north-shore/196-Loomlet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Loomlet, Inverveil"></a>
+      <div class="info">
+        <div class="names"><a href="north-shore/Loomlet.blend" title="Loomlet.blend">Loomlet</a> <a href="north-shore/Inverveil.blend" title="Inverveil.blend">Inverveil</a></div>
+        <div class="links">
+          <span class="serial">196–197</span>
+          <a class="ln-m" href="Motion.html#Loomlet">Motion ▶</a>
+          <a class="ln-f" href="north-shore/196-Loomlet-family.png">Portrait</a>
+          <a class="ln-p" href="north-shore/196-Loomlet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="north-shore/196-Loomlet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no198" aria-label="Snowpip, Squallfin, Whitewhirl">
+      <a class="preview family" href="north-shore/198-Snowpip-family.png"><img src="north-shore/198-Snowpip-family.png" loading="lazy" decoding="async" alt="Blender portrait of Snowpip, Squallfin, Whitewhirl"></a>
+      <a class="preview pair" href="north-shore/198-Snowpip-comparison.png"><img src="north-shore/198-Snowpip-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Snowpip, Squallfin, Whitewhirl"></a>
+      <a class="preview angles" href="north-shore/198-Snowpip-views.png"><img src="north-shore/198-Snowpip-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Snowpip, Squallfin, Whitewhirl"></a>
+      <div class="info">
+        <div class="names"><a href="north-shore/Snowpip.blend" title="Snowpip.blend">Snowpip</a> <a href="north-shore/Squallfin.blend" title="Squallfin.blend">Squallfin</a> <a href="north-shore/Whitewhirl.blend" title="Whitewhirl.blend">Whitewhirl</a></div>
+        <div class="links">
+          <span class="serial">198–200</span>
+          <a class="ln-m" href="Motion.html#Snowpip">Motion ▶</a>
+          <a class="ln-f" href="north-shore/198-Snowpip-family.png">Portrait</a>
+          <a class="ln-p" href="north-shore/198-Snowpip-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="north-shore/198-Snowpip-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no201" aria-label="Wickit, Splitbeam">
+      <a class="preview family" href="north-shore/201-Wickit-family.png"><img src="north-shore/201-Wickit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Wickit, Splitbeam"></a>
+      <a class="preview pair" href="north-shore/201-Wickit-comparison.png"><img src="north-shore/201-Wickit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Wickit, Splitbeam"></a>
+      <a class="preview angles" href="north-shore/201-Wickit-views.png"><img src="north-shore/201-Wickit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Wickit, Splitbeam"></a>
+      <div class="info">
+        <div class="names"><a href="north-shore/Wickit.blend" title="Wickit.blend">Wickit</a> <a href="north-shore/Splitbeam.blend" title="Splitbeam.blend">Splitbeam</a></div>
+        <div class="links">
+          <span class="serial">201–202</span>
+          <a class="ln-m" href="Motion.html#Wickit">Motion ▶</a>
+          <a class="ln-f" href="north-shore/201-Wickit-family.png">Portrait</a>
+          <a class="ln-p" href="north-shore/201-Wickit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="north-shore/201-Wickit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no203" aria-label="Wreckquiem">
+      <a class="preview family" href="north-shore/203-Wreckquiem-family.png"><img src="north-shore/203-Wreckquiem-family.png" loading="lazy" decoding="async" alt="Blender portrait of Wreckquiem"></a>
+      <a class="preview pair" href="north-shore/203-Wreckquiem-comparison.png"><img src="north-shore/203-Wreckquiem-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Wreckquiem"></a>
+      <a class="preview angles" href="north-shore/203-Wreckquiem-views.png"><img src="north-shore/203-Wreckquiem-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Wreckquiem"></a>
+      <div class="info">
+        <div class="names"><a href="north-shore/Wreckquiem.blend" title="Wreckquiem.blend">Wreckquiem</a></div>
+        <div class="links">
+          <span class="serial">203</span>
+          <a class="ln-m" href="Motion.html#Wreckquiem">Motion ▶</a>
+          <a class="ln-f" href="north-shore/203-Wreckquiem-family.png">Portrait</a>
+          <a class="ln-p" href="north-shore/203-Wreckquiem-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="north-shore/203-Wreckquiem-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no204" aria-label="Crowscare">
+      <a class="preview family" href="north-shore/204-Crowscare-family.png"><img src="north-shore/204-Crowscare-family.png" loading="lazy" decoding="async" alt="Blender portrait of Crowscare"></a>
+      <a class="preview pair" href="north-shore/204-Crowscare-comparison.png"><img src="north-shore/204-Crowscare-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Crowscare"></a>
+      <a class="preview angles" href="north-shore/204-Crowscare-views.png"><img src="north-shore/204-Crowscare-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Crowscare"></a>
+      <div class="info">
+        <div class="names"><a href="north-shore/Crowscare.blend" title="Crowscare.blend">Crowscare</a></div>
+        <div class="links">
+          <span class="serial">204</span>
+          <a class="ln-m" href="Motion.html#Crowscare">Motion ▶</a>
+          <a class="ln-f" href="north-shore/204-Crowscare-family.png">Portrait</a>
+          <a class="ln-p" href="north-shore/204-Crowscare-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="north-shore/204-Crowscare-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><span>Splitbeam uses the stepped Fresnel lens from its updated design. The battle sprite shows the earlier star.</span></div>
+</section>
+<section id="Winter" class="chapter" aria-labelledby="title-Winter">
+  <div class="heading">
+    <div>
+      <span class="meta">Vol. 08 &nbsp; / &nbsp; 205–225</span>
+      <h2 id="title-Winter">Winter and legends</h2>
+    </div>
+    <a class="volume" href="Winter.blend">Winter.blend ↗</a>
+  </div>
+  <div class="grid">
+    <article id="no205" aria-label="Driftpeg, Fencicle, Rimeguard">
+      <a class="preview family" href="winter/205-Driftpeg-family.png"><img src="winter/205-Driftpeg-family.png" loading="lazy" decoding="async" alt="Blender portrait of Driftpeg, Fencicle, Rimeguard"></a>
+      <a class="preview pair" href="winter/205-Driftpeg-comparison.png"><img src="winter/205-Driftpeg-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Driftpeg, Fencicle, Rimeguard"></a>
+      <a class="preview angles" href="winter/205-Driftpeg-views.png"><img src="winter/205-Driftpeg-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Driftpeg, Fencicle, Rimeguard"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Driftpeg.blend" title="Driftpeg.blend">Driftpeg</a> <a href="winter/Fencicle.blend" title="Fencicle.blend">Fencicle</a> <a href="winter/Rimeguard.blend" title="Rimeguard.blend">Rimeguard</a></div>
+        <div class="links">
+          <span class="serial">205–207</span>
+          <a class="ln-m" href="Motion.html#Driftpeg">Motion ▶</a>
+          <a class="ln-f" href="winter/205-Driftpeg-family.png">Portrait</a>
+          <a class="ln-p" href="winter/205-Driftpeg-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/205-Driftpeg-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no208" aria-label="Sparkveil, Aurorill, Polarisma">
+      <a class="preview family" href="winter/208-Sparkveil-family.png"><img src="winter/208-Sparkveil-family.png" loading="lazy" decoding="async" alt="Blender portrait of Sparkveil, Aurorill, Polarisma"></a>
+      <a class="preview pair" href="winter/208-Sparkveil-comparison.png"><img src="winter/208-Sparkveil-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Sparkveil, Aurorill, Polarisma"></a>
+      <a class="preview angles" href="winter/208-Sparkveil-views.png"><img src="winter/208-Sparkveil-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Sparkveil, Aurorill, Polarisma"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Sparkveil.blend" title="Sparkveil.blend">Sparkveil</a> <a href="winter/Aurorill.blend" title="Aurorill.blend">Aurorill</a> <a href="winter/Polarisma.blend" title="Polarisma.blend">Polarisma</a></div>
+        <div class="links">
+          <span class="serial">208–210</span>
+          <a class="ln-m" href="Motion.html#Sparkveil">Motion ▶</a>
+          <a class="ln-f" href="winter/208-Sparkveil-family.png">Portrait</a>
+          <a class="ln-p" href="winter/208-Sparkveil-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/208-Sparkveil-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no211" aria-label="Flurrit, Hareskift">
+      <a class="preview family" href="winter/211-Flurrit-family.png"><img src="winter/211-Flurrit-family.png" loading="lazy" decoding="async" alt="Blender portrait of Flurrit, Hareskift"></a>
+      <a class="preview pair" href="winter/211-Flurrit-comparison.png"><img src="winter/211-Flurrit-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Flurrit, Hareskift"></a>
+      <a class="preview angles" href="winter/211-Flurrit-views.png"><img src="winter/211-Flurrit-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Flurrit, Hareskift"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Flurrit.blend" title="Flurrit.blend">Flurrit</a> <a href="winter/Hareskift.blend" title="Hareskift.blend">Hareskift</a></div>
+        <div class="links">
+          <span class="serial">211–212</span>
+          <a class="ln-m" href="Motion.html#Flurrit">Motion ▶</a>
+          <a class="ln-f" href="winter/211-Flurrit-family.png">Portrait</a>
+          <a class="ln-p" href="winter/211-Flurrit-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/211-Flurrit-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no213" aria-label="Skimnymph, Rimefoil">
+      <a class="preview family" href="winter/213-Skimnymph-family.png"><img src="winter/213-Skimnymph-family.png" loading="lazy" decoding="async" alt="Blender portrait of Skimnymph, Rimefoil"></a>
+      <a class="preview pair" href="winter/213-Skimnymph-comparison.png"><img src="winter/213-Skimnymph-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Skimnymph, Rimefoil"></a>
+      <a class="preview angles" href="winter/213-Skimnymph-views.png"><img src="winter/213-Skimnymph-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Skimnymph, Rimefoil"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Skimnymph.blend" title="Skimnymph.blend">Skimnymph</a> <a href="winter/Rimefoil.blend" title="Rimefoil.blend">Rimefoil</a></div>
+        <div class="links">
+          <span class="serial">213–214</span>
+          <a class="ln-m" href="Motion.html#Skimnymph">Motion ▶</a>
+          <a class="ln-f" href="winter/213-Skimnymph-family.png">Portrait</a>
+          <a class="ln-p" href="winter/213-Skimnymph-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/213-Skimnymph-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no215" aria-label="Scraplow, Plowzer">
+      <a class="preview family" href="winter/215-Scraplow-family.png"><img src="winter/215-Scraplow-family.png" loading="lazy" decoding="async" alt="Blender portrait of Scraplow, Plowzer"></a>
+      <a class="preview pair" href="winter/215-Scraplow-comparison.png"><img src="winter/215-Scraplow-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Scraplow, Plowzer"></a>
+      <a class="preview angles" href="winter/215-Scraplow-views.png"><img src="winter/215-Scraplow-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Scraplow, Plowzer"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Scraplow.blend" title="Scraplow.blend">Scraplow</a> <a href="winter/Plowzer.blend" title="Plowzer.blend">Plowzer</a></div>
+        <div class="links">
+          <span class="serial">215–216</span>
+          <a class="ln-m" href="Motion.html#Scraplow">Motion ▶</a>
+          <a class="ln-f" href="winter/215-Scraplow-family.png">Portrait</a>
+          <a class="ln-p" href="winter/215-Scraplow-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/215-Scraplow-views.png">Four views</a>
+          <a href="Scraplow.png">Cowcatcher</a>
+          <a href="Plows.png">Battle angles</a>
+        </div>
+      </div>
+    </article>
+    <article id="no217" aria-label="Sludgeski">
+      <a class="preview family" href="winter/217-Sludgeski-family.png"><img src="winter/217-Sludgeski-family.png" loading="lazy" decoding="async" alt="Blender portrait of Sludgeski"></a>
+      <a class="preview pair" href="winter/217-Sludgeski-comparison.png"><img src="winter/217-Sludgeski-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Sludgeski"></a>
+      <a class="preview angles" href="winter/217-Sludgeski-views.png"><img src="winter/217-Sludgeski-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Sludgeski"></a>
+      <div class="info">
+        <div class="names"><a href="winter/Sludgeski.blend" title="Sludgeski.blend">Sludgeski</a></div>
+        <div class="links">
+          <span class="serial">217</span>
+          <a class="ln-m" href="Motion.html#Sludgeski">Motion ▶</a>
+          <a class="ln-f" href="winter/217-Sludgeski-family.png">Portrait</a>
+          <a class="ln-p" href="winter/217-Sludgeski-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="winter/217-Sludgeski-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no218" aria-label="Wrigglet, Pupump, Mosquitan">
+      <a class="preview family" href="pseudo/218-Wrigglet-family.png"><img src="pseudo/218-Wrigglet-family.png" loading="lazy" decoding="async" alt="Blender portrait of Wrigglet, Pupump, Mosquitan"></a>
+      <a class="preview pair" href="pseudo/218-Wrigglet-comparison.png"><img src="pseudo/218-Wrigglet-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Wrigglet, Pupump, Mosquitan"></a>
+      <a class="preview angles" href="pseudo/218-Wrigglet-views.png"><img src="pseudo/218-Wrigglet-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Wrigglet, Pupump, Mosquitan"></a>
+      <div class="info">
+        <div class="names"><a href="pseudo/Wrigglet.blend" title="Wrigglet.blend">Wrigglet</a> <a href="pseudo/Pupump.blend" title="Pupump.blend">Pupump</a> <a href="pseudo/Mosquitan.blend" title="Mosquitan.blend">Mosquitan</a></div>
+        <div class="links">
+          <span class="serial">218–220</span>
+          <a class="ln-m" href="Motion.html#Wrigglet">Motion ▶</a>
+          <a class="ln-f" href="pseudo/218-Wrigglet-family.png">Portrait</a>
+          <a class="ln-p" href="pseudo/218-Wrigglet-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="pseudo/218-Wrigglet-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no221" aria-label="Babehemoth">
+      <a class="preview family" href="legendary/221-Babehemoth-family.png"><img src="legendary/221-Babehemoth-family.png" loading="lazy" decoding="async" alt="Blender portrait of Babehemoth"></a>
+      <a class="preview pair" href="legendary/221-Babehemoth-comparison.png"><img src="legendary/221-Babehemoth-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Babehemoth"></a>
+      <a class="preview angles" href="legendary/221-Babehemoth-views.png"><img src="legendary/221-Babehemoth-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Babehemoth"></a>
+      <div class="info">
+        <div class="names"><a href="legendary/Babehemoth.blend" title="Babehemoth.blend">Babehemoth</a></div>
+        <div class="links">
+          <span class="serial">221</span>
+          <a class="ln-m" href="Motion.html#Babehemoth">Motion ▶</a>
+          <a class="ln-f" href="legendary/221-Babehemoth-family.png">Portrait</a>
+          <a class="ln-p" href="legendary/221-Babehemoth-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="legendary/221-Babehemoth-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no222" aria-label="Kettlurk">
+      <a class="preview family" href="legendary/222-Kettlurk-family.png"><img src="legendary/222-Kettlurk-family.png" loading="lazy" decoding="async" alt="Blender portrait of Kettlurk"></a>
+      <a class="preview pair" href="7-the-guardians.png"><img src="7-the-guardians.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Kettlurk and Verdigrim"></a>
+      <a class="preview angles" href="legendary/222-Kettlurk-views.png"><img src="legendary/222-Kettlurk-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Kettlurk"></a>
+      <div class="info">
+        <div class="names"><a href="Kettlurk.blend" title="Kettlurk.blend">Kettlurk</a></div>
+        <div class="links">
+          <span class="serial">222</span>
+          <a class="ln-m" href="Motion.html#Kettlurk">Motion ▶</a>
+          <a class="ln-f" href="legendary/222-Kettlurk-family.png">Portrait</a>
+          <a class="ln-p" href="7-the-guardians.png">2D vs 3D</a>
+          <a class="ln-a" href="legendary/222-Kettlurk-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no223" aria-label="Verdigrim">
+      <a class="preview family" href="legendary/223-Verdigrim-family.png"><img src="legendary/223-Verdigrim-family.png" loading="lazy" decoding="async" alt="Blender portrait of Verdigrim"></a>
+      <a class="preview pair" href="7-the-guardians.png"><img src="7-the-guardians.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Kettlurk and Verdigrim"></a>
+      <a class="preview angles" href="legendary/223-Verdigrim-views.png"><img src="legendary/223-Verdigrim-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Verdigrim"></a>
+      <div class="info">
+        <div class="names"><a href="Verdigrim.blend" title="Verdigrim.blend">Verdigrim</a></div>
+        <div class="links">
+          <span class="serial">223</span>
+          <a class="ln-m" href="Motion.html#Verdigrim">Motion ▶</a>
+          <a class="ln-f" href="legendary/223-Verdigrim-family.png">Portrait</a>
+          <a class="ln-p" href="7-the-guardians.png">2D vs 3D</a>
+          <a class="ln-a" href="legendary/223-Verdigrim-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no224" aria-label="Bunjant">
+      <a class="preview family" href="legendary/224-Bunjant-family.png"><img src="legendary/224-Bunjant-family.png" loading="lazy" decoding="async" alt="Blender portrait of Bunjant"></a>
+      <a class="preview pair" href="legendary/224-Bunjant-comparison.png"><img src="legendary/224-Bunjant-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Bunjant"></a>
+      <a class="preview angles" href="legendary/224-Bunjant-views.png"><img src="legendary/224-Bunjant-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Bunjant"></a>
+      <div class="info">
+        <div class="names"><a href="legendary/Bunjant.blend" title="Bunjant.blend">Bunjant</a></div>
+        <div class="links">
+          <span class="serial">224</span>
+          <a class="ln-m" href="Motion.html#Bunjant">Motion ▶</a>
+          <a class="ln-f" href="legendary/224-Bunjant-family.png">Portrait</a>
+          <a class="ln-p" href="legendary/224-Bunjant-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="legendary/224-Bunjant-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+    <article id="no225" aria-label="Vergloom">
+      <a class="preview family" href="legendary/225-Vergloom-family.png"><img src="legendary/225-Vergloom-family.png" loading="lazy" decoding="async" alt="Blender portrait of Vergloom"></a>
+      <a class="preview pair" href="legendary/225-Vergloom-comparison.png"><img src="legendary/225-Vergloom-comparison.png" loading="lazy" decoding="async" alt="Front and back sprites beside the models of Vergloom"></a>
+      <a class="preview angles" href="legendary/225-Vergloom-views.png"><img src="legendary/225-Vergloom-views.png" loading="lazy" decoding="async" alt="Face, portrait, profile and reverse renders of Vergloom"></a>
+      <div class="info">
+        <div class="names"><a href="legendary/Vergloom.blend" title="Vergloom.blend">Vergloom</a></div>
+        <div class="links">
+          <span class="serial">225</span>
+          <a class="ln-m" href="Motion.html#Vergloom">Motion ▶</a>
+          <a class="ln-f" href="legendary/225-Vergloom-family.png">Portrait</a>
+          <a class="ln-p" href="legendary/225-Vergloom-comparison.png">2D vs 3D</a>
+          <a class="ln-a" href="legendary/225-Vergloom-views.png">Four views</a>
+        </div>
+      </div>
+    </article>
+  </div>
+<div class="section-foot"><a href="Guardians.png">Kettlurk and Verdigrim</a><a href="pseudo/218-Wrigglet-comparison.png">The mosquito family</a><a href="Stillwater.png">Marsh scene</a></div>
+</section>
+    </div>
+  </div>
+</main>
+<section class="how" id="using">
+  <div class="wrap">
+    <div><span class="meta">Blender 4.5 LTS</span><h2>Inside the files</h2>
+      <p>Open <a href="Minnesota.blend">Minnesota.blend</a> for the featured group. Each of the eight volumes has a scene selector for the families inside.</p>
+      <p>The seven location scenes use the same models as the portraits. Some performances use the Nonlinear Animation editor to stagger the action.</p>
+    </div>
+    <div><strong>Explore a model</strong>
+      <p>Press <strong>Space</strong> to play an animation. Timeline markers separate the idle pose, travel, signature move and recovery. Return to frame 1 for the portrait.</p>
+      <p>Select a camera in the Outliner, hover over the 3D Viewport and press <strong>Ctrl + Numpad 0</strong>. Press <strong>F12</strong> for the cel shading and outlines.</p>
+      <p>Keep the volumes and group scenes beside their model folders. If the browser downloads a copy, open the original file from this directory.</p>
+    </div>
+    <div><strong>Read the comparisons</strong>
+      <p>The 56 × 56 front and 48 × 48 back sprites use the normal battle palette. Family sheets show full models. The <a href="Plows.png">snowplow study</a> uses close rear portraits. In Plowzer’s file, switch to the <strong>Battle back</strong> scene for the raised head.</p>
+      <p><a href="README.md">Art notes and model index ↗</a></p>
+    </div>
+  </div>
+</section>
+<footer><div class="wrap"><span>Minnesota &nbsp; / &nbsp; 001–225</span><a href="#top">Back to top ↑</a></div></footer>
+</body>
+</html>

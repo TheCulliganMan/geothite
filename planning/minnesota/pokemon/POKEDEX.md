@@ -222,7 +222,7 @@ Catch rate 45; base EXP 210; GROWTH_MEDIUM_SLOW; egg groups EGG_GROUND/EGG_WATER
 
 ## MN_F005: Riceling → Reedraft → Zizalith
 
-Wild rice and floating wetlands: a walking seed develops a root raft, then a hollow reed body sheltering smaller creatures.
+A walking wild rice seed grows a raft of roots. Its final form has a solid amber breast and broad teal leaves that shelter smaller creatures.
 
 Habitat: central lakes.
 
