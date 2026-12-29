@@ -45,6 +45,144 @@ pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
     k.block([0., 16., 0., 0.08, 0., 16.], OAK);
     true
 }
+const SILL: Paint = [0.49, 0.46, 0.35];
+const PALE: Paint = [0.83, 0.77, 0.60];
+const PANEL: Paint = [0.64, 0.61, 0.48];
+fn shell_coord(x: usize, z: usize) -> bool {
+    (z == 1 && (1..25).contains(&x))
+        || ((x == 1 || x == 24) && (2..10).contains(&z))
+        || (z == 10 && ((1..8).contains(&x) || (10..25).contains(&x)))
+        || (z == 2 && [2, 3, 4, 6, 7, 8, 9, 10, 11].contains(&x))
+}
+fn wall_id(x: usize, z: usize) -> u16 {
+    if z == 2 {
+        match x {
+            2 | 3 => 5,
+            4 => 0x1e,
+            6 | 7 => 0x41,
+            8 | 9 => 4,
+            10 | 11 => 0x42,
+            _ => 0x0a,
+        }
+    } else {
+        0x0a
+    }
+}
+fn shell_source(p: &Plan) -> bool {
+    p.map == "MnDuluthUnionHall1F"
+        && p.bank == "mn_home_house_duluthunionhall1f"
+        && (p.width, p.height) == (26, 12)
+        && !groups(p).is_empty()
+        && (0..p.height).all(|z| {
+            (0..p.width).all(|x| !shell_coord(x, z) || p.cell(x, z) == Some((wall_id(x, z), b'W')))
+        })
+}
+fn bulkhead(k: &mut Kit<'_>) {
+    // The original union hall uses the patterned limestone-and-cream frame,
+    // not a screen-sized external backdrop. Rear wall follows row one.
+    k.block([0., 16., 0., 2.0, 4.5, 15.9], SILL);
+    k.block([0., 16., 2.0, 19.35, 4.5, 15.2], PANEL);
+    k.block([0., 16., 19.35, 20.9, 4.0, 15.8], SILL);
+    k.block([0., 16., 20.9, 21.3, 4.0, 15.85], PALE);
+    for y in [2.0, 6.15] {
+        k.block([0., 16., y, y + 0.5, 15.2, 15.8], PALE);
+    }
+    for x in [1.0, 8.0, 15.0] {
+        k.block([x - 0.24, x + 0.24, 2.5, 6.15, 15.25, 15.62], SILL);
+    }
+}
+fn side_return(k: &mut Kit<'_>, west: bool) {
+    let (a, b) = if west { (11.3, 16.) } else { (0., 4.7) };
+    k.block([a, b, 0., 0.9, 0., 16.], SILL);
+    k.block([a, b, 0.9, 4.2, 0., 16.], PANEL);
+    k.block([a, b, 4.2, 4.78, 0., 16.], PALE);
+    let (i, j) = if west { (15.45, 16.) } else { (0., 0.55) };
+    for z in [1.5, 7.75, 14.0] {
+        k.block([i, j, 1.1, 4.2, z, z + 0.38], SILL);
+    }
+}
+fn front_return(k: &mut Kit<'_>) {
+    k.block([0., 16., 0., 0.85, 0., 4.9], SILL);
+    k.block([0., 16., 0.85, 2.75, 0., 4.9], PANEL);
+    k.block([0., 16., 2.75, 3.25, 0., 5.3], PALE);
+    for x in [1.4, 7.8, 14.2] {
+        k.block([x, x + 0.4, 0.85, 2.75, 4.9, 5.2], SILL);
+        k.block([x + 0.85, x + 1.15, 1.9, 2.15, 4.9, 5.12], PALE);
+    }
+}
+fn archive_glazing(k: &mut Kit<'_>) {
+    // The original union hall carries lavender skyline panes between
+    // meeting-room notices. No generic marine scene or invented sign.
+    k.block([0., 16., 0., 18.4, 0.1, 2.2], PANEL);
+    k.block([0.65, 15.35, 9.3, 17.6, 2.2, 2.85], OAK);
+    k.block([1.15, 14.85, 9.8, 17.15, 2.85, 3.03], BLUE);
+    for (a, h) in [(2.0, 2.0), (4.6, 3.6), (8.1, 2.6), (11.05, 4.3)] {
+        k.block([a, a + 1.9, 10.2, 10.2 + h, 3.03, 3.13], [0.34, 0.30, 0.44]);
+        for y in [10.8, 11.6] {
+            k.block([a + 0.58, a + 0.91, y, y + 0.28, 3.13, 3.18], PAPER);
+        }
+    }
+    for a in [1.35, 7.75, 14.15] {
+        k.block([a, a + 0.48, 9.8, 17.15, 3.18, 3.48], PALE);
+    }
+    k.block([0.5, 15.5, 9.0, 9.5, 2.2, 3.7], SILL);
+    k.block([0.65, 15.35, 17.15, 17.65, 2.2, 3.5], PALE);
+}
+
+fn union_notice(k: &mut Kit<'_>, x: usize) {
+    // Actual clock at x2, golden lamp ornament on the bookshelf
+    // upper faces, and paper announcement at x11. Underlying shelf
+    // interactions and the adjacent town map and TV remain original.
+    k.block([0., 16., 0., 18.4, 0.1, 2.2], PANEL);
+    k.block([2.1, 13.9, 9.75, 17.6, 2.2, 2.9], OAK);
+    k.block([2.5, 13.5, 10.15, 17.2, 2.9, 3.05], GOLD);
+    if x == 2 {
+        let center = [8.0, 13.7];
+        for i in 0..16 {
+            let a = std::f32::consts::TAU * i as f32 / 16.;
+            let b = std::f32::consts::TAU * (i + 1) as f32 / 16.;
+            let q = |angle: f32, r: f32| {
+                [
+                    center[0] + angle.cos() * r,
+                    center[1] + angle.sin() * r,
+                    3.24,
+                ]
+            };
+            let c = [center[0], center[1], 3.25];
+            k.face([c, q(a, 3.1), q(b, 3.1), q(b, 3.1)], PAPER);
+            k.face([q(a, 3.1), q(a, 3.4), q(b, 3.4), q(b, 3.1)], DARK);
+        }
+        k.block([7.87, 8.13, 13.7, 15.75, 3.25, 3.37], DARK);
+        k.block([8.0, 9.37, 13.55, 13.85, 3.25, 3.37], DARK);
+    } else if x == 11 {
+        k.block([3.1, 12.9, 10.7, 16.65, 3.05, 3.18], PAPER);
+        for y in [11.65, 12.85, 14.05, 15.25] {
+            k.block([4.0, 12.0, y, y + 0.2, 3.18, 3.23], OAK);
+        }
+    } else {
+        k.block([7.75, 8.25, 11.1, 16.1, 3.0, 3.24], GOLD);
+        k.block([4.05, 11.95, 12.35, 12.9, 3.0, 3.30], GOLD);
+        for a in [4.05, 7.75, 11.45] {
+            k.block([a, a + 0.48, 12.9, 14.8, 3.0, 3.28], GOLD);
+            k.block([a - 0.42, a + 0.9, 14.8, 15.6, 3.0, 3.3], PAPER);
+        }
+    }
+}
+pub(super) fn shell(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if !shell_source(p) || !shell_coord(k.plot.x, k.plot.z) {
+        return false;
+    }
+    let start = k.mesh.solid.positions.len();
+    match (k.plot.x, k.plot.z) {
+        (x, 2) if [2, 8, 9, 11].contains(&x) => union_notice(k, x),
+        (x, 2) if [3, 4, 6, 7, 10].contains(&x) => archive_glazing(k),
+        (_, 1) => bulkhead(k),
+        (_, 10) => front_return(k),
+        (x, _) => side_return(k, x == 1),
+    }
+    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    true
+}
 fn desk(k: &mut Kit<'_>) {
     for x in [0.85, 13.75] {
         for z in [1.2, 13.2] {
@@ -227,6 +365,39 @@ mod tests {
                 assert!(owns(p, 2, 13));
                 assert!(!owns(p, 8, 13));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod shell_tests {
+    use super::*;
+    #[test]
+    fn union_first_floor_shell_keeps_stairs_and_reads() {
+        let p = plans()
+            .iter()
+            .find(|p| p.map == "MnDuluthUnionHall1F")
+            .unwrap();
+        assert!(shell_source(p));
+        assert_eq!(
+            (0..p.height)
+                .flat_map(|z| (0..p.width).map(move |x| (x, z)))
+                .filter(|&(x, z)| shell_coord(x, z))
+                .count(),
+            71
+        );
+        for (x, z) in [
+            (8, 10),
+            (9, 10),
+            (8, 11),
+            (9, 11),
+            (5, 2),
+            (4, 3),
+            (12, 2),
+            (8, 3),
+            (9, 3),
+        ] {
+            assert!(!shell_coord(x, z));
         }
     }
 }
