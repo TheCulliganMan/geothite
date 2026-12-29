@@ -3690,7 +3690,10 @@ fn brainerd_native_nine_visible_mushrooms_keep_summer_and_winter_caps() -> Resul
     let mask=[0xff,0xff,0xff,0xff,0xff,0xe7,0xeb,0xc7,0xd3,0xef,0xef,0xfc,0xfd,0xb8,0xba,0xfd];
     assert_eq!(&gfx[0x7f*16..0x80*16],&mask);
     let sites=[(18,3,0xaa,8),(14,15,0xaa,8),(20,21,0xaa,8),(6,4,0xab,8),(2,6,0xa9,8),(2,6,0xa9,10),(18,22,0xa9,8),(18,22,0xa9,10),(8,8,0xa8,10)];
-    let hidden=[(9,5,0xa9,8),(9,5,0xa9,10),(19,16,0xae,8),(19,16,0xae,10)];
+    // The hosted preimage contains four cap donor glyphs, but the
+    // materialized streets intentionally pave row5/x6..15 and install
+    // the Quilt House at [18..=19,16]. Preserve their visible real art.
+    let hidden=[(9,5,0x01,0xa9,8),(9,5,0x01,0xa9,10),(19,16,0x98,0xae,8),(19,16,0x98,0xae,10)];
     let section=Section{map:name.into(),x:0,y:0,width:64,height:48};
     for(date,hour,frozen)in[(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)]{
         let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
@@ -3712,8 +3715,11 @@ fn brainerd_native_nine_visible_mushrooms_keep_summer_and_winter_caps() -> Resul
             }}
         }
         assert!(exact>=if !frozen&&hour==22{573}else{576});
-        for(bx,by,b,j)in hidden {
-            assert_eq!(m.blocks[by*32+bx],b);assert_eq!(layout[usize::from(b)*16+j],0x7f);
+        for(bx,by,installed,donor,j)in hidden {
+            assert_eq!(m.blocks[by*32+bx],installed);
+            assert_eq!(layout[usize::from(donor)*16+j],0x7f);
+            assert!(runtime.data().tilesets[bank].collision[&format!("{installed:02x}")].iter()
+                .all(|r|r==if installed==0x01{"FLOOR"}else{"WALL"}));
             let mut exact=0;
             for y in 0..8{for x in 0..8{
                 let mut i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
