@@ -3394,26 +3394,30 @@ fn regional_stair_landings_native_geology_in_four_climates() -> Result<()> {
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn route8_native_snow_night_flowers_are_dormant() -> Result<()> {
     let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
-    let name="MnR08C00R01";let m=&runtime.data().maps[name];
-    assert_eq!(m.attributes.tileset_name,"mn_headwaters_thaw");
-    assert_eq!((m.attributes.width,m.attributes.height),(32,24));
-    let sites=[(5,18),(9,18),(11,18),(1,19),(2,19),(9,19),(10,19),(11,19)];
-    let actual: Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|(b==4).then_some((i%32,i/32))).collect();
+    for (name,bank,w,h,sites,min_hits,min_exact,min_one) in [
+        ("MnR08C00R01","mn_headwaters_thaw",32,24,&[(5,18),(9,18),(11,18),(1,19),(2,19),(9,19),(10,19),(11,19)][..],2000,31,25),
+        ("MnR10C01R00","mn_iron_descent_thaw",16,20,&[(1,1),(12,1),(1,5),(4,5),(12,5)][..],1192,18,15),
+    ] {
+    let m=&runtime.data().maps[name];
+    assert_eq!(m.attributes.tileset_name,bank);
+    assert_eq!((m.attributes.width,m.attributes.height),(w,h));
+    let width=usize::from(w);
+    let actual: Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|(b==4).then_some((i%width,i/width))).collect();
     assert_eq!(actual,sites);
-    let layout=runtime.runtime_file("data/tilesets/mn_headwaters_thaw_metatiles.bin").context("Route8 flower recipe")?;
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Route8 flower recipe")?;
     assert_eq!(&layout[64..80],&[5,5,5,5,5,3,5,3,3,5,3,5,5,5,5,5]);
     assert!(runtime.data().tilesets[&m.attributes.tileset_name].collision["04"].iter().all(|v|v=="FLOOR"));
-    let source=runtime.runtime_file("gfx/tilesets/mn_headwaters_thaw.2bpp").context("Route8 flower mask")?;
+    let source=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("Route8 flower mask")?;
     let mask=[0xa2,0x0c,0x4d,0x12,0x92,0x2d,0x12,0x6d,0x4c,0xb2,0x41,0xbc,0xb2,0x48,0x45,0x30];
     assert_eq!(&source[48..64],&mask);
     let dormant=[[236u8,247,254],[220,230,227],[161,150,126],[91,115,126]];
     let night=dormant.map(|[r,g,b]|{let(r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]});
     let clear_night=[[123,115,198],[115,57,140],[107,0,66],[0,0,0]];
-    let section=Section{map:name.into(),x:0,y:0,width:64,height:48};
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(w)*2,height:i32::from(h)*2};
     for (date,hour,expected) in [(green,22,clear_night),(snow,22,night)] {
-        let mut actors=actors::Layer::new(64,48);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
         let mut total=0;let mut exact=0;
-        for (bx,by) in sites {for j in [5,7,8,10] {
+        for &(bx,by) in sites {for j in [5,7,8,10] {
             let mut hits=0;
             for y in 0..8 {for x in 0..8 {
                 let i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
@@ -3421,12 +3425,13 @@ fn route8_native_snow_night_flowers_are_dormant() -> Result<()> {
                 if actual==expected[i as usize] { hits+=1; }
                 if expected==night { ensure!(actual[0]<=actual[2],"summer-red ink at {bx},{by} glyph {j}"); }
             }}
-            ensure!(hits>=25,"native flower source changed at {bx},{by} glyph {j}: {hits}");
+            ensure!(hits>=min_one,"native flower source changed at {bx},{by} glyph {j}: {hits}");
             total+=hits;exact+=usize::from(hits==64);
         }}
-        // The original adjacent canopy casts a shadow on one glyph. All
-        // other 31 were exact full native masks in the verified 0f capture.
-        ensure!(total>=2000&&exact>=31,"Route8 native flower coverage {total}/2048, {exact}/32 complete");
+        // Existing adjacent canopies shadow one Route8 and two Route10
+        // glyphs. Every other native mask was complete in the verified capture.
+        ensure!(total>=min_hits&&exact>=min_exact,"{name} native flower coverage {total}, {exact} complete");
+    }
     }
     Ok(())
 }

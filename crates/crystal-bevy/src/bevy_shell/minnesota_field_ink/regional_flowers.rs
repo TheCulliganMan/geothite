@@ -15,25 +15,33 @@ const SOURCE: [u8; 64] = [
     1, 0, 1, 0, 2, 2, 1, 0, 0, 1, 0, 2, 1, 1, 2, 1, 1, 0, 2, 1, 2, 2, 1, 2, 0, 2, 2, 1, 2, 2, 1, 2,
     2, 1, 2, 2, 1, 1, 2, 0, 2, 1, 2, 2, 2, 2, 0, 1, 1, 2, 1, 1, 2, 0, 1, 0, 0, 1, 2, 2, 0, 1, 0, 1,
 ];
-// Eight authentic Route8 beds retain the raw night petal palette because the
+// Eight Route8 and five Route10 beds retain the raw night petal palette because the
 // thaw bank does not mark a night meadow. Day already uses dormant pigments.
 // Authenticate the complete atlas recipe and the source placement, rather
 // than classifying arbitrary bright pixels as flowers.
 const R8_BEDS: [(usize,usize);8] = [(5,18),(9,18),(11,18),(1,19),(2,19),(9,19),(10,19),(11,19)];
+const R10_BEDS: [(usize,usize);5] = [(1,1),(12,1),(1,5),(4,5),(12,5)];
 const R8_NIGHT: super::Palette = [[123,115,198],[115,57,140],[107,0,66],[0,0,0]];
 const DORMANT: super::Palette = [[236,247,254],[220,230,227],[161,150,126],[91,115,126]];
 
-pub(super) fn route8_dormant_night(source: &ResolvedRenderSource<'_>, layout: &[u8],
+pub(super) fn thaw_beds_dormant_night(source: &ResolvedRenderSource<'_>, layout: &[u8],
     tiles: &[BattleTransitionTile], ground: Ground) -> Option<super::Palette> {
-    if source.map.map_name != "MnR08C00R01" || source.tileset.tileset_id != "mn_headwaters_thaw"
+    let (bank,w,h,sites) = match source.map.map_name.as_str() {
+        "MnR08C00R01" => ("mn_headwaters_thaw",32,24,R8_BEDS.as_slice()),
+        // route_training::iron_descent::PINES moves the original (4,4)
+        // bed to (12,5), matching the current actual native map.
+        "MnR10C01R00" => ("mn_iron_descent_thaw",16,20,R10_BEDS.as_slice()),
+        _ => return None,
+    };
+    if source.tileset.tileset_id != bank
         || !matches!(ground, Ground::Snow) || !matches!(Light::for_time(&source.art_key.time_of_day)?, Light::Night)
-        || source.map.attributes.width != 32 || source.map.attributes.height != 24
+        || source.map.attributes.width != w || source.map.attributes.height != h
         || layout.get(64..80)? != BED || !tileset_collision_tokens(source.tileset,4)
             .is_some_and(|r|r.len()==4 && r.iter().all(|v|v=="FLOOR"))
     { return None; }
     let actual: Vec<_> = source.map.blocks.iter().enumerate().filter_map(|(i,&b)|
-        (b==4).then_some((i%32,i/32))).collect();
-    if actual != R8_BEDS { return None; }
+        (b==4).then_some((i%usize::from(w),i/usize::from(w)))).collect();
+    if actual != sites { return None; }
     let tile = tiles.get(3)?;
     if tile.indices != SOURCE || tile.palette != R8_NIGHT || tile.priority_from_row.is_some() { return None; }
     Some(Light::Night.illuminate(DORMANT))
