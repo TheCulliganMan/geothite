@@ -523,14 +523,48 @@ fn sign_clearance_preserves_roots_coverage_models_and_unowned_or_forest_grass() 
 fn exact_early_town_wooden_boards_preserve_native_lettering_and_season_shape() {
     let b=BINDINGS.iter().find(|b|b.tileset=="johto"&&b.block==0x45&&b.origin==[0,0]).unwrap();
     let mut count=0;
-    for map in ["MnWinona","MnMankato"] {for z in 0..72 {for x in 0..96 {
+    for map in ["MnWinona","MnMankato","MnStCloud","MnMoorhead"] {for z in 0..72 {for x in 0..96 {
         if early_wood_site(map,[x,z],b){count+=1;assert!(!early_wood_site(map,[x+1,z],b));assert!(!early_wood_site("MnRochester",[x,z],b));}
     }}}
-    assert_eq!(count,10);
+    assert_eq!(count,19);
     let (cells,g)=fixture(b);let refs=cells.iter().collect::<Vec<_>>();
     let mut f=scene("MnMankato");f.grid_origin=bevy::prelude::IVec2::new(75,39);f.snow_ground=Some(false);
     let build=|f:&VisualWorldFrame|{let p=resolve(f,&refs,&g,None,&[false;16]);assert_eq!(p.len(),1);assert!(p[0].early_wood);let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};let mut claims=[false;16];assert!(append(&mut m,&refs,&g,&p[0],&mut claims));m};
     let a=build(&f);f.snow_ground=Some(true);let winter=build(&f);
     assert_eq!(a.solid.positions,winter.solid.positions);assert_ne!(a.solid.colors,winter.solid.colors);
     assert_eq!(a.textured.positions,winter.textured.positions);assert_eq!(a.textured.uvs,winter.textured.uvs);
+}
+
+#[test]
+fn native_stcloud_and_moorhead_notices_keep_exact_ink_and_snow_shape() {
+    let b=&MODERN_NOTICE;
+    for (name,sites) in [
+        ("MnStCloud",&[(13,3),(21,3),(2,5),(13,11),(14,12),(2,14)][..]),
+        ("MnMoorhead",&[(6,2),(14,5),(6,7)][..]),
+    ] {
+        for &(x,z) in sites {
+            let (cells,g)=fixture(b);
+            let refs=cells.iter().collect::<Vec<_>>();
+            let mut f=scene(name);
+            f.grid_origin=bevy::prelude::IVec2::new(x*4-1,z*4-1);
+            f.snow_ground=Some(false);
+            let build=|f:&VisualWorldFrame|{
+                let p=resolve(f,&refs,&g,None,&[false;16]);
+                assert_eq!(p.len(),1);
+                assert!(p[0].early_wood);
+                let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};
+                let mut claims=[false;16];
+                assert!(append(&mut m,&refs,&g,&p[0],&mut claims));
+                assert_eq!(claims.iter().filter(|&&q|q).count(),4);
+                m
+            };
+            let a=build(&f);
+            f.snow_ground=Some(true);
+            let b=build(&f);
+            assert_eq!(a.solid.positions,b.solid.positions);
+            assert_ne!(a.solid.colors,b.solid.colors);
+            assert_eq!(a.textured.positions,b.textured.positions);
+            assert_eq!(a.textured.uvs,b.textured.uvs);
+        }
+    }
 }

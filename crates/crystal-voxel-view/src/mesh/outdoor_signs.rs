@@ -108,6 +108,9 @@ fn early_wood_site(map:&str,p:[i32;2],b:&Binding)->bool {
     b.block==0x45 && b.kind==Kind::Modern && b.origin==[0,0] && matches!(b.tileset,"johto"|"johto_modern") && p[0]%4==0 && p[1]%4==0 && match map {
         "MnWinona"=>matches!((p[0]/4,p[1]/4),(7,3)|(10,4)|(6,5)|(12,10)),
         "MnMankato"=>matches!((p[0]/4,p[1]/4),(8,5)|(13,5)|(19,10)|(9,13)|(12,14)|(9,15)),
+        // Native plain oak notice art, not a civic roof or iron landmark.
+        "MnStCloud"=>matches!((p[0]/4,p[1]/4),(13,3)|(21,3)|(2,5)|(13,11)|(14,12)|(2,14)),
+        "MnMoorhead"=>matches!((p[0]/4,p[1]/4),(6,2)|(14,5)|(6,7)),
         _=>false,
     }
 }
