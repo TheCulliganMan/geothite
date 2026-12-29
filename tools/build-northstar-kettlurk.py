@@ -141,10 +141,18 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    W*=taper;D*=taper
   if label in ('upper current arm','webbed palm'):
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
+  if label=='upper current arm':
+   # Let the physically attached flowing sheet thin beyond the crest
+   # and ripple at the free edge, without changing the real shoulder
+   # attachment, palm/finger roots or grounded support. No muscular
+   # bicep silhouette; broad webbed distal wash remains.
+   gate=math.sin(PI*clamp((t-.16)/.34))**2
+   W*=1-.32*gate*(.80+.20*math.cos(10*t+phase))+.12*gate*max(0,u)**3*max(0,math.cos(17*t+phase))
+   D*=1-.38*gate
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
    roll=.32 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
-   if label=='lower current leg':roll=.57
+   if label=='lower current leg':roll=.44
    if label in ('upper current arm','webbed palm'):roll=.34
    # Offset across the sheet so the outer edges bend along the flow,
    # and the open centre is a different plane than the upper curl.
@@ -446,16 +454,25 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
   points[0]=rooted_digit(.74+delay);points[1]=rooted_digit(.82+delay)
   points[2]=tuple(Vector(points[1]).lerp(Vector(points[2]),.70))
   blade('curved web finger',tip,points,lambda t:7.0*(1-.72*t),lambda t:2.35-.95*t,24,16,s*.9+i*.6,True,True,True)
- # Slim irregular shins with a shadow on the long midsection.
- depth=1 if s<0 else -1;leg=[(s*5,24,2),(s*9,20,depth*4),(s*16,14,depth*8),(s*23,9,depth*15),(s*31,4,depth*22),(s*38,2,depth*29)]
- blade('lower current leg',foot,leg,lambda t:12.5+15.0*t+2.0*wave(t),lambda t:2.8+2.2*wave(t),24,20,s*.6,False,True)
+ # Real sloping spindrift returns rapidly to a nearly flat wash.
+ # Retain the original two foot hinge/support owners and both endpoints
+ # but eliminate shins that read as planted physical animal legs.
+ depth=1 if s<0 else -1;leg=[(s*5,24,2),(s*9,14,depth*5+(4 if s>0 else 0)),(s*16,6,depth*10+(4 if s>0 else 0)),(s*23,3.9,depth*16),(s*31,2.8,depth*22),(s*38,2,depth*29)]
+ blade('lower current leg',foot,leg,lambda t:5.8+23.0*t+1.8*wave(t),lambda t:1.85+1.40*wave(t),24,20,s*.6,False,True)
  # Thin wedge feet: source's sharp triangular feet, not bulbous boots.
  def floorheight(t,a):
   u,f=section(a);r=stip(t)**.34;raw=1.7+.7*math.sin(t*7)+(2.6+1.1*math.sin(t*8))*r*f;return .5*(raw+math.sqrt(raw*raw+.09))
  floor0=min(floorheight(j/20,2*PI*i/20) for j in range(21) for i in range(1 if j in (0,20) else 20))
  def footmesh(t,a):
   u,f=section(a);r=stip(t)**.34;X=s*(12+20*t)+r*(16+15*t)*u*(1+.23*math.sin(t*16)*u);Y=floorheight(t,a)-floor0;Z=depth*7+depth*31*t+5.8*r*math.sin(t*11)
-  return(X,Y,Z),colors(t,u,f,s*.6,True)
+  # Ground contact geometry retains its precise original flat footprint.
+  # Colour is a bright frothy eddy rim around a cyan pool, not shoes.
+  rim=clamp((abs(u)-.30)*2.8)
+  broken=.68+.32*math.sin(5*PI*t+s*.7)**2
+  eddy=clamp((.18-abs(f-.35*math.sin(5*t+s*.6)))*6)
+  white=max(.88*rim*broken,.76*eddy)*clamp((f+.5)*1.6)
+  dark=.44*clamp((-f-.20)*2.6)
+  return(X,Y,Z),pigment(white,.96*(1-white)*(1-dark),.97*(1-white)*dark)
  part(name,'braced water foot',foot,20,20,footmesh)
  for i in (-1,1):
   # Jagged little secondary wave breakers at both ankles.
