@@ -6,6 +6,8 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::margins;
+#[path = "iron_shore_source.rs"]
+mod iron_shore_source;
 #[path = "leech_rod_source.rs"]
 mod leech_rod_source;
 #[path = "mankato_pond_source.rs"]
@@ -323,6 +325,93 @@ fn leech_rod_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: b
         );
     }
 }
+// The actual Superior littoral strip is small dark eroded shore stone,
+// not a wall of orange iron-ore cubes. A continuous irregular apron
+// preserves the original crest; wet toe intersects liquid only at its
+// existing contact. Adjacent cells sample shared endpoint coordinates.
+fn iron_shore_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: bool) {
+    let crest = (edge.lip + edge.rise * 0.5).max(0.01);
+    let point = |t: f32, course: usize| {
+        let p = cell.as_vec2()
+            + bevy::prelude::Vec2::new(edge.along.x, edge.along.z).normalize_or_zero() * t;
+        let grain = meadow_noise(p.x * 1.7 + 43., p.y * 1.3 - 19.);
+        let width = 0.20 + grain * 0.12;
+        let (depth, height) = match course {
+            0 => (-0.018, crest * 0.98),
+            1 => (width * 0.32, crest * (0.65 + grain * 0.21)),
+            2 => (width * 0.70, crest * (0.28 + grain * 0.16)),
+            _ => (width + 0.03, 0.004),
+        };
+        edge.point(t, depth, height)
+    };
+    let inks = if snow {
+        [
+            [0.64, 0.72, 0.78],
+            [0.32, 0.39, 0.42],
+            [0.13, 0.18, 0.20],
+            [0.065, 0.103, 0.13],
+        ]
+    } else {
+        [
+            [0.27, 0.26, 0.245],
+            [0.19, 0.20, 0.19],
+            [0.115, 0.145, 0.15],
+            [0.061, 0.10, 0.126],
+        ]
+    };
+    for segment in 0..4 {
+        let left = -0.5 + segment as f32 * 0.25;
+        let right = left + 0.25;
+        for course in 0..3 {
+            let mut quad = [
+                point(left, course),
+                point(right, course),
+                point(right, course + 1),
+                point(left, course + 1),
+            ];
+            let mut colors = [
+                inks[course],
+                inks[course],
+                inks[course + 1],
+                inks[course + 1],
+            ]
+            .map(|c| [c[0], c[1], c[2], 1.]);
+            let mut normal = (quad[1] - quad[0])
+                .cross(quad[2] - quad[0])
+                .normalize_or_zero();
+            if normal.y < 0. {
+                quad.reverse();
+                colors.reverse();
+                normal = -normal;
+            }
+            super::super::append_quad_colors(
+                mesh,
+                quad.map(|v| v.to_array()),
+                normal.to_array(),
+                [[0.; 2]; 4],
+                colors,
+            );
+        }
+    }
+    // Flat wave-rounded chips vary in spacing, not one boulder per tile.
+    let seed = meadow_noise(cell.x as f32 * 3.1 + 19., cell.y as f32 * 2.6 - 9.) + 0.5;
+    if seed > 0.35 {
+        let gray = Vec3::new(0.16 + seed * 0.11, 0.19 + seed * 0.09, 0.20 + seed * 0.07);
+        let cap = if snow {
+            Vec3::new(0.57, 0.65, 0.69)
+        } else {
+            gray * 1.22
+        };
+        edge.stone(
+            mesh,
+            [(seed - 0.5) * 0.48, 0.13],
+            [0.12 + seed * 0.06, 0.095],
+            (crest * 0.30).min(0.12),
+            seed,
+            [gray, cap],
+        );
+    }
+}
 // The pier panels may borrow dry ground drawings. Test the owning source
 // coordinates so cropped chunks on both sides of a map seam agree.
 fn deck(map: &str, cell: IVec2) -> bool {
@@ -570,6 +659,39 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
+            if matches!(map, "MnR10C00R00" | "MnR10C01R00")
+                && frame.scenery_map_at(cells[i].column, cells[i].row) == map
+                && shapes[j] == CellShape::ShoreBand
+            {
+                let wet = cells[i];
+                let wp = frame.scenery_grid_origin_at(wet.column, wet.row)
+                    + IVec2::new(wet.column as i32, wet.row as i32);
+                let a = &wet.source;
+                let b = &dry.source;
+                if [a.subtile_column, a.subtile_row] == wp.to_array().map(|v| v.rem_euclid(4) as u8)
+                    && [b.subtile_column, b.subtile_row]
+                        == cell.to_array().map(|v| v.rem_euclid(4) as u8)
+                    && iron_shore_source::edge(
+                        map,
+                        wp.to_array(),
+                        &a.tileset_id,
+                        [a.metatile_id, a.tile_index],
+                        cell.to_array(),
+                        &b.tileset_id,
+                        [b.metatile_id, b.tile_index],
+                    )
+                {
+                    let winter =
+                        minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
+                    let shore_cell = if map == "MnR10C01R00" {
+                        cell + IVec2::new(128, 0)
+                    } else {
+                        cell
+                    };
+                    iron_shore_dress(&mut mesh.solid, &edge, shore_cell, winter);
+                    continue;
+                }
+            }
             if map == "MnMankato" && frame.scenery_map_at(cells[i].column, cells[i].row) == map {
                 let wet = cells[i];
                 let wp = frame.scenery_grid_origin_at(wet.column, wet.row)
@@ -656,6 +778,43 @@ mod mankato_pond_tests {
                     && p[1] < 0.32
                     && p[2] >= -0.017
                     && p[2] <= 0.30));
+            }
+        }
+    }
+    #[test]
+    fn iron_descent_shore_retains_low_shared_crest_and_liquid_toe() {
+        let edge = Edge {
+            origin: Vec3::ZERO,
+            along: Vec3::X,
+            out: Vec3::Z,
+            up: Vec3::Y,
+            lip: 0.13,
+            rise: 0.42,
+            span: [-0.495, 0.495],
+        };
+        let render = |x, snow| {
+            let mut mesh = SurfaceMeshData::default();
+            iron_shore_dress(&mut mesh, &edge, IVec2::new(x, 56), snow);
+            mesh
+        };
+        for x in 84..160 {
+            let clear = render(x, false);
+            let snow = render(x, true);
+            let next = render(x + 1, false);
+            assert_eq!(clear.positions, snow.positions);
+            assert_ne!(clear.colors, snow.colors);
+            assert!(
+                clear.positions.iter().all(|p| p[0].abs() <= 0.501
+                    && p[1] <= 0.341
+                    && p[2] >= -0.019
+                    && p[2] <= 0.30)
+            );
+            // The first 48 vertices are the continuous apron, before
+            // the sparse pebble. Matching edges seal adjacent tiles.
+            for p in clear.positions[..48].iter().filter(|p| p[0] == 0.5) {
+                assert!(next.positions[..48].iter().any(|q| q[0] == -0.5
+                    && (p[1] - q[1]).abs() < 1e-6
+                    && (p[2] - q[2]).abs() < 1e-6));
             }
         }
     }
