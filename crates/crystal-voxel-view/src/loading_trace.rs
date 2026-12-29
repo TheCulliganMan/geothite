@@ -240,6 +240,78 @@ fn flush_background() {
         }
     }
 }
+// Explicit local diagnostic only. Capture IDs from the cache's public
+// indexed iterator before RenderSystems::Render and after the graph. Queues
+// not yet processed are internal to Bevy; newly published indices are detected
+// in the post-render delta instead of claiming the earlier list is complete.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Resource, Default)]
+struct PipelineInventory {
+    states: Vec<&'static str>,
+    sequence: u64,
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn pipeline_state(state: &bevy::render::render_resource::CachedPipelineState) -> &'static str {
+    use bevy::render::render_resource::CachedPipelineState::*;
+    match state { Queued => "queued", Creating(_) => "creating", Ok(_) => "ready", Err(_) => "error" }
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn pipeline_label(pipeline: &bevy::render::render_resource::CachedPipeline) -> ( &'static str, Option<&str>) {
+    use bevy::material::descriptor::PipelineDescriptor::*;
+    match &pipeline.descriptor {
+        RenderPipelineDescriptor(p) => ("render", p.label.as_deref()),
+        ComputePipelineDescriptor(p) => ("compute", p.label.as_deref()),
+        MeshPipelineDescriptor(p) => ("mesh", p.label.as_deref()),
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn inventory_before(mut inventory: ResMut<PipelineInventory>, cache: Res<bevy::render::render_resource::PipelineCache>) {
+    inventory.sequence += 1;
+    inventory.states.clear();
+    inventory.states.extend(cache.pipelines().map(|p| pipeline_state(&p.state)));
+    drop(span("render.pipeline_inventory_before", || {
+        let mut waiting = cache.waiting_pipelines().collect::<Vec<_>>();
+        waiting.sort_unstable();
+        json!({"frame":inventory.sequence,"published_count":inventory.states.len(),"waiting_count":waiting.len(),
+            "waiting_ids":waiting.iter().take(128).collect::<Vec<_>>(),"waiting_truncated":waiting.len().saturating_sub(128),
+            "existing_unready":inventory.states.iter().filter(|s|**s!="ready").count()})
+    }));
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn inventory_after(inventory: Res<PipelineInventory>, cache: Res<bevy::render::render_resource::PipelineCache>) {
+    drop(span("render.pipeline_inventory_after", || {
+        let mut changes = Vec::new();
+        let mut count: usize = 0;
+        let mut errors = 0;
+        let mut unready = 0;
+        for (id, pipeline) in cache.pipelines().enumerate() {
+            let state = pipeline_state(&pipeline.state);
+            if state == "error" { errors += 1; }
+            if state != "ready" { unready += 1; }
+            let before = inventory.states.get(id).copied();
+            if before != Some(state) {
+                count += 1;
+                if changes.len() < 128 {
+                    let (kind,label) = pipeline_label(pipeline);
+                    changes.push(json!({"id":id,"kind":kind,"label":label,"before":before,"after":state}));
+                }
+            }
+        }
+        let mut waiting = cache.waiting_pipelines().collect::<Vec<_>>();
+        waiting.sort_unstable();
+        json!({"frame":inventory.sequence,"published_count":cache.pipelines().count(),"changed_count":count,
+            "changed":changes,"changes_truncated":count.saturating_sub(128),"waiting_count":waiting.len(),
+            "waiting_ids":waiting.iter().take(128).collect::<Vec<_>>(),"waiting_truncated":waiting.len().saturating_sub(128),
+            "unready_count":unready,"error_count":errors})
+    }));
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn register_pipeline_inventory(render: &mut bevy::app::SubApp) {
+    render.init_resource::<PipelineInventory>().add_systems(Render, (
+        inventory_before.after(RenderSystems::Prepare).before(RenderSystems::Render),
+        inventory_after.after(RenderSystems::Render).before(RenderSystems::Cleanup),
+    ).run_if(trace_enabled));
+}
 #[derive(Resource, Default)]
 struct RenderCapture {
     frame: Option<Span>,
@@ -429,6 +501,10 @@ pub(crate) fn register(app: &mut App) {
         // these finer graph boundaries.
         if trace_enabled() && filter::full_graph() {
             register_graph_boundaries(render);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if trace_enabled() && std::env::var("CRYSTAL_TRACE_PIPELINE_INVENTORY").as_deref() == Ok("1") {
+            register_pipeline_inventory(render);
         }
         render.init_resource::<RenderCapture>();
         render.add_systems(
