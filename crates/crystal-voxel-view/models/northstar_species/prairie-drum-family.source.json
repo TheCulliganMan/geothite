@@ -4,11 +4,11 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "prairie-drum-family.blend",
-    "sha256": "f88f8932520b8cb177f26bca65e47dc6272be857b7662785ee7a7ac56ef84531"
+    "sha256": "eeebd85d7407a2e0b32dc4e76972dc117f5bc8860af9b8d8a99db98ba7357c5d"
   },
   "evaluated_native_mesh": {
     "filename": "prairie-drum-family.json",
-    "sha256": "b8fe2fbbfe8fd23e7df857bdf1e3f61c470491c36879a1404149c1d860aea438"
+    "sha256": "aaff88e471c04fe0670aa848b35801ce9cd91bbb81acc316106101ed677c58be"
   },
   "builder": "tools/build-northstar-prairie-drums.py",
   "cpu_preview": "tools/render-northstar-prairie-drums.py",

@@ -2162,6 +2162,19 @@ mod tests {
         }
     }
     #[test]
+    fn pipboom_has_dark_flattened_display_crests_and_chestnut_flanks() {
+        let selected = PRAIRIE_DRUMS.parts.iter().filter(|p| p.species == "pipboom").collect::<Vec<_>>();
+        let crest = selected.iter().filter(|p| p.name == "swept prairie display ear feather").collect::<Vec<_>>();
+        assert_eq!(crest.len(), 2);
+        for p in crest {
+            assert!(p.pigments.iter().filter(|w| w[2] > 0.8).count() > 100);
+            assert!(p.positions.iter().filter(|v| v[1] > 78. && v[1] < 86.).count() > 100);
+        }
+        let torso = selected.iter().find(|p| p.name == "barred rounded prairie chicken torso").unwrap();
+        assert!(torso.positions.iter().zip(&torso.pigments).filter(|(v,w)| v[0].abs() > 15. && v[2] < 3. && w[2] > 0.7).count() > 50);
+        assert_eq!(selected.iter().filter(|p| p.name == "individual stamping prairie toe").count(), 6);
+    }
+    #[test]
     fn prairie_drums_preserve_growing_barred_fans_and_booming_resonators() {
         for (name, count, verts, tail) in [("pipboom", 34, 13072, 5), ("boomruff", 36, 13916, 7), ("prairondo", 40, 15604, 11)] {
             let selected = PRAIRIE_DRUMS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();

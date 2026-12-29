@@ -72,7 +72,16 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='pipboom' and name=='swept prairie display ear feather':
+   # The source chick has broad, flattened dark corn-husk crests,
+   # not two pale tubular hair strands. Expand the middle blade but
+   # retain its terminal height, planted root, and owner.
+   flare=smoothstep((t-.20)*5)*smoothstep((.91-t)*5)
+   old_y=q.y
+   q=p+r*(width(t)*u*lateral*(1+.68*flare)+depth(t)*f*normal*(1-.42*flare))
+   q.y=old_y
+  return tuple(q),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -91,6 +100,12 @@ for stage,species in enumerate(('pipboom','boomruff','prairondo')):
         front=smoothstep((t-.35)*3)*smoothstep((.36-f)*3)
         bars=(.5+.5*math.cos(8*PI*t+4*u))**8
         dark=clamp(.36*(1-front)+.24*bars+.2*plumage)
+        if chick:
+            # Broad chestnut back/underside blocks match the packed art;
+            # keep the sunny breast instead of spraying mud everywhere.
+            flank=smoothstep((abs(u)-.52)*4)
+            rear=smoothstep((.61-t)*5)
+            dark=max(dark,.91*max(flank*rear,.92*smoothstep((-f-.23)*3)))
         return (x,yy,z),pigment(.22*front*(1-dark),.94*(1-dark),.93*dark)
     mesh_part(species,'barred rounded prairie chicken torso','body',36,38,torso,0)
     def neck(t,a):
@@ -111,6 +126,11 @@ for stage,species in enumerate(('pipboom','boomruff','prairondo')):
         stripe=smoothstep((t-.58)*4)*(1-smoothstep((f+.2)*3))
         felt=(.5+.5*math.cos(8*a+21*t))**7
         dark=clamp((.12 if chick else .60)*(1-cheek)+.28*stripe+.10*felt)
+        if chick:
+            # White-gold cheek with a bold rusty rear crown and angular
+            # brow-feather boundary like the original 2D profile.
+            dark=max(dark,.93*smoothstep((.30-f)*4)*smoothstep((t-.39)*5))
+            cheek=max(cheek,.86*smoothstep((f-.38)*4)*smoothstep((.73-t)*7))
         return (x,yy,z),pigment(.12*cheek,.95*(1-dark),.93*dark)
     mesh_part(species,'expressive prairie chicken skull and cheek','head',32,34,skull,0)
     # Actual substantial rectrices. Tail is a genuine overlapping fan with
@@ -135,7 +155,10 @@ for stage,species in enumerate(('pipboom','boomruff','prairondo')):
             p=mid+across*(u*width)+normal*(f*depth+1.4*r*u*u)
             shade=max(bar1,bar2,.89*edge_ink,.15*barb)
             white=.25*shaft*(1-shade*.9)+.04*smoothstep((t-.76)*5)
-            return tuple(p),pigment(white,.96*(1-shade)*(1-white),(.74 if chick else .53)*shade)
+            if chick:
+                shade=max(shade,.98*smoothstep((abs(u)-.48)*4),.89*bar1,.72*bar2)
+                white*=.5
+            return tuple(p),pigment(white,.96*(1-shade)*(1-white),(.97 if chick else .53)*shade)
         mesh_part(species,'broad barred resonating tail rectrix','body',22,20,feather,0)
     for side in (-1,1):
         # Living pair of throat resonators from tiny chick pouches to
@@ -149,11 +172,14 @@ for stage,species in enumerate(('pipboom','boomruff','prairondo')):
             bands=(.5+.5*math.cos(8*a+2*t))**7
             ring=smoothstep((abs(t-.5)-.30)*8)*.71
             shade=max(shade,ring,.13*bands)
-            white=.54*math.exp(-((t-.69)/.17)**2-((a-.62)/.35)**2)
+            if chick: shade=max(shade,.91*smoothstep((f+.38)*3))
+            white=(.12 if chick else .54)*math.exp(-((t-.69)/.17)**2-((a-.62)/.35)**2)
             return (x,yy,z),pigment(white,.91*(1-shade)*(1-white),.96*shade)
         mesh_part(species,'inflated living booming throat resonator','body',30,30,sac,0)
         owner='crest' if side<0 else 'crest_right'
         color=lambda t,u,f:pigment(.09*smoothstep(f),.92*smoothstep((.30-abs(u))*5),.95*(1-smoothstep((.30-abs(u))*5)))
+        if chick:
+            color=lambda t,u,f:pigment(.025,.86*smoothstep((.22-abs(u))*5)*(1-smoothstep((t-.59)*5)),.95*(1-smoothstep((.22-abs(u))*5)*(1-smoothstep((t-.59)*5))))
         curve(species,'swept prairie display ear feather',owner,24,20,[(side*8,69,7),(side*13,80,1),(side*20,88 if chick else 94,-8),(side*27,87 if chick else 99,-15)],lambda t:5.7-1.4*t,lambda t:2.8-1.1*t,color)
         arm='left' if side<0 else 'right'
         def wing(t,a):
@@ -163,12 +189,15 @@ for stage,species in enumerate(('pipboom','boomruff','prairondo')):
             z=-16+r*18*f
             bands=(.5+.5*math.cos((t+.10*u)*30))**7
             shade=clamp(.3+.55*bands)
+            if chick: shade=max(shade,.9*smoothstep((.38-f)*4))
             return (x,yy,z),pigment(.12*smoothstep((f-.4)*3),.86*(1-shade),.95*shade)
         mesh_part(species,'barred wing shoulder and coverts','left' if side<0 else 'right',24,24,wing,0)
         for j in range(3):
             def vane(t,u,f):
                 stripe=(.5+.5*math.cos(12*t+2*u))**8
                 shaft=smoothstep((.18-abs(u))*5)
+                if chick:
+                    stripe=max(stripe,.94*smoothstep((abs(u)-.49)*4))
                 return pigment(.38*shaft,.92*(1-stripe)*(1-shaft*.5),.92*stripe)
             curve(species,'overlapping barred wing feather',arm,20,16,[(side*20,49,6),(side*(23+j*3),37,-7),(side*(26+6*j),23-j*4,-16)],lambda t:7-2.6*t,lambda t:2.9-1.2*t,vane)
         foot='foot_left' if side<0 else 'foot_right'
