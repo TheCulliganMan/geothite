@@ -2140,6 +2140,72 @@ fn borealynx_frost_and_ember_capes_keep_native_skin_and_planted_poses() {
 }
 
 #[test]
+fn pitchwick_and_pyropine_branching_roots_keep_the_stem_and_distal_toes_attached() {
+    for (name, raw_height) in [("pitchwick",96.0), ("pyropine",135.0)] {
+        let rig=fixture(name);
+        check_skin(&rig);
+        let stem=rig.anatomy.iter().find(|p|p.name.contains("/heartwood body-")).expect("actual trunk");
+        let bounds=species_rig::point_bounds(stem.vertices.clone().map(|i|Vec3::from_array(rig.neutral.positions[i])));
+        let mut roots=Vec::new();
+        for foot in [LEFT_FOOT,RIGHT_FOOT] {
+            let find=|label:&str|rig.anatomy.iter().find(|p|p.name.starts_with(&format!("{foot}/"))&&p.name.contains(label)).unwrap();
+            let root=find("/grounded living root-");
+            let toe=find("/secondary root toe-");
+            let cap=root.vertices.start;
+            let buried=Vec3::from_array(rig.neutral.positions[cap]);
+            assert!(buried.cmpgt(bounds.0).all() && buried.cmplt(bounds.1).all());
+            let y=(19.-1.04068)/(raw_height-1.04068);
+            assert!((buried.y-y).abs()<0.0001);
+            let free=super::smooth(buried.y/0.22);
+            assert_eq!(rig.joint_indices[cap],[foot as u16,BODY as u16,0,0]);
+            assert_eq!(rig.joint_weights[cap][0],0.);
+            assert!((rig.joint_weights[cap][1]-free).abs()<0.0001);
+            assert!((rig.joint_weights[cap][2]-(1.-free)).abs()<0.0001);
+            let branch=toe.vertices.start;
+            let branch_point=Vec3::from_array(rig.neutral.positions[branch]);
+            let root_box=species_rig::point_bounds(root.vertices.clone().map(|i|Vec3::from_array(rig.neutral.positions[i])));
+            assert!(branch_point.cmpgt(root_box.0).all() && branch_point.cmplt(root_box.1).all());
+            // Same normalized spatial field for both intersecting lofts;
+            // branch still receives its independent walking foot motion.
+            for i in root.vertices.clone().chain(toe.vertices.clone()) {
+                let (ids,weights)=super::pine_root_bearing(foot,rig.neutral.positions[i][1],buried.y);
+                assert_eq!(rig.joint_indices[i],ids.map(|id|id as u16));
+                assert!(rig.joint_weights[i].into_iter().zip(weights).all(|(a,b)|(a-b).abs()<0.0001));
+            }
+            assert!((0.66..0.69).contains(&rig.joint_weights[branch][0]));
+            let tips=[root.vertices.end-1,toe.vertices.end-1];
+            for i in tips { assert_eq!(rig.joint_weights[i],[1.,0.,0.,0.]); }
+            roots.push((cap,buried,free,foot,tips));
+        }
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        let mut matrices=vec![Mat4::IDENTITY;rig.joints.len()];
+        let verify=|pose:&[Transform],frame:usize,matrices:&mut[Mat4]| {
+            check_attachments(&rig,pose,frame);
+            rig.skin_matrices_into(pose,matrices).expect("living rooted pine");
+            for &(cap,buried,free,foot,tips) in &roots {
+                let anchor=matrices[BODY].transform_point3(buried)*free+matrices[0].transform_point3(buried)*(1.-free);
+                assert!(rig.skin_point(cap,matrices).distance(anchor)<0.0001);
+                for i in tips {
+                    let original=Vec3::from_array(rig.neutral.positions[i]);
+                    assert!(rig.skin_point(i,matrices).distance(matrices[foot].transform_point3(original))<0.0001);
+                }
+            }
+        };
+        for frame in 0..32 {
+            let t=frame as f32/32.;
+            rig.sample_locomotion(t*rig.clip(Clip::Idle).duration,TAU*(t+0.22),1.,&mut pose);
+            verify(&pose,frame,&mut matrices);
+        }
+        for clip in Clip::ALL {
+            for frame in 0..=12 {
+                rig.sample_into(clip,rig.clip(clip).duration*frame as f32/12.,Playback::Clamp,&mut pose).expect("original pine motion");
+                verify(&pose,frame,&mut matrices);
+            }
+        }
+    }
+}
+
+#[test]
 fn pyropine_three_lanterns_and_rear_scales_keep_native_rig_attachment() {
     let rig = fixture("pyropine");
     check_skin(&rig);

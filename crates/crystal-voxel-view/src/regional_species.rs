@@ -348,6 +348,23 @@ fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
     lo + (hi - lo) * crate::kettlurk_flow::loft_ring_t(vertex, n, sides)
 }
 
+// Pitchwick and Pyropine have short branching living roots. Both the main
+// root and its external secondary toe share this spatial deformation field;
+// the buried cap sees the precise low heartwood support, the tips keep the
+// original swinging-foot field. Use the measured finished root cap height
+// rather than a generic tall-leg hip (which is above their entire root).
+fn pine_root_bearing(foot: usize, y: f32, root_y: f32) -> ([usize;4],[f32;4]) {
+    let attached = smooth((y / root_y - 0.28) / 0.57);
+    let free = smooth(y / 0.22);
+    let hip = smooth((y - 0.12) / 0.32);
+    ([foot, BODY, 0, 0], [
+        (1. - attached) * (1. - hip),
+        (1. - attached) * hip + attached * free,
+        attached * (1. - free),
+        0.,
+    ])
+}
+
 // The real bat shoulder begins at the thorax and the long raised ridge
 // terminates at the thumb. A common span field keeps the thin membrane,
 // bony leading arm, and wrist thumb together through the native wingbeat.
@@ -512,6 +529,11 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         model.parts.iter().filter(|p| p.name.contains("/attached tail feather streamer-"))
             .map(|p| p.vertices.clone()).collect::<Vec<_>>()
     } else { Vec::new() };
+    let pine_root_y = if matches!(name, "pitchwick" | "pyropine") {
+        let root = model.parts.iter().find(|p| p.name.contains("/grounded living root-") &&
+            p.name.starts_with(&format!("{LEFT_FOOT}/"))).expect("authored living root cap");
+        Some(neutral.positions[root.vertices.start][1])
+    } else { None };
     // Whitetail sculpt separates throat/scruff from the torso for native
     // pigment authoring. Blend its actual longitudinal loft into the head,
     // rather than rotating a rigid head over a frozen cylindrical neck.
@@ -525,6 +547,9 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
         } else if rolling_crest_parts.iter().any(|r|r.contains(&vertex)) {
             kettlurk_crest_bearing(p.y)
+        } else if let Some(root_y) = pine_root_y
+            && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
+            pine_root_bearing(owner, p.y, root_y)
         } else if deer_neck.as_ref().is_some_and(|r|r.contains(&vertex)) {
             let head=smooth((p.y-0.48)/0.23);
             ([BODY,HEAD,0,0],[1.-head,head,0.,0.])
