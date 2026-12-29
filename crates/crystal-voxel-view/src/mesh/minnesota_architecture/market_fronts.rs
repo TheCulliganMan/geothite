@@ -112,11 +112,13 @@ pub(super) fn install_at(
     let (Some(parts), Some(display)) = (site.model.parts(), site.display()) else {
         return false;
     };
+    let first=out.positions.len();
     if !display.iter().all(Prop::ready)
         || !street_model::shell(out, parts, anchor, unit, snow, ["Merchant", "MerchantSnow"])
     {
         return false;
     }
+    if let Some(fit)=street_model::LotReliefFit::merchant(town,door,snow) { fit.apply(out,first,anchor,unit); }
     for goods in display {
         goods.install(out, anchor, unit);
     }
@@ -165,6 +167,32 @@ pub(super) fn paint_gate(
 mod tests {
     use super::*;
 
+    #[test]
+    fn exact_merchant_foundation_and_snow_edges_fit_without_moving_street_stock() {
+        for (town,door,snow,part,outside) in [
+            ("MnMankato",[33,21],false,"Merchant",36),
+            ("MnMoorhead",[25,11],true,"MerchantSnow",68),
+        ] {
+            let site=MARKETS.iter().find(|s|s.town==town&&s.door==door).unwrap();
+            let parts=site.model.parts().expect("native merchant lot");
+            let mut mesh=SurfaceMeshData::default();
+            housewares::place(&mut mesh,&parts[part],Vec3::ZERO,Vec3::ONE,Quat::IDENTITY,false);
+            let original=mesh.clone();
+            let invalid=|p:&[f32;3]| p[0]<0. || p[0]>64. || p[2]< -64. || p[2]>0. || (town=="MnMankato"&&p[1]<0.);
+            assert_eq!(original.positions.iter().filter(|p|invalid(p)).count(),outside);
+            let fit=street_model::LotReliefFit::merchant(town,door,snow).unwrap();
+            fit.apply(&mut mesh,0,Vec3::ZERO,Vec3::ONE);
+            assert!(mesh.positions.iter().all(|p|!invalid(p)));
+            assert_eq!(mesh.indices,original.indices);assert_eq!(mesh.colors,original.colors);assert_eq!(mesh.uvs,original.uvs);
+            for (p,q) in original.positions.iter().zip(&mesh.positions) {
+                assert_eq!(p[2],q[2]);assert!((q[0]-p[0]).abs()<0.281 && (q[1]-p[1]).abs()<0.0205);
+                if town=="MnMoorhead" {assert_eq!(p[1],q[1]);}
+                if town=="MnMankato" {assert_eq!(p[0],q[0]); if p[1]>=0.{assert_eq!(p,q);} }
+            }
+            assert!(street_model::LotReliefFit::merchant(town,[door[0]+2,door[1]],snow).is_none());
+        }
+        assert!(street_model::LotReliefFit::merchant("MnMoorhead",[25,11],false).is_none());
+    }
     #[test]
     fn merchants_keep_both_seasons_on_the_matched_lot() {
         for market in &MARKETS {
