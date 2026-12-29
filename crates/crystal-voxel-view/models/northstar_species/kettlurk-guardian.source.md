@@ -130,3 +130,20 @@ cyan and pale edges, and lower mask top leave both horns visibly separate.
 All outer hanging hands, fingers, planted foot surfaces and authored
 raw hinges are unchanged. Overall raw envelope remains within 0.00001.
 Actual source CPU render is not a native acceptance receipt.
+
+## Spectral living-water presentation
+
+The skinned body remains depth-writing: AlphaMode::Blend on a single mesh
+of overlapping authored closed lofts would self-sort and cover the eyes.
+Only Kettlurk receives the stronger native 128x64 periodic albedo, roughness,
+and emitted caustic texture (eight mip levels). The real water albedo row
+moves over a much broader tonal range, the crest stays pale, the authored
+eye and horn rows are protected, and the upward-authored crash apron UV
+runs downward into the pool. Real diffuse transmission is 0.39 without
+screen-space refraction. Three separate skin-weighted render-only spray
+emitters originate on the actual upper crest and two lower wash vertices.
+Four short clear cyan/white droplets per emitter are depth tested with
+no depth writes or new solid geometry, collision, shadow, move clip, or
+contact bounds. The native source palette flash and reduced-motion setting
+hide these droplets; other species' existing fire and vapor paths remain
+unchanged. Actual native battle motion is still the artistic acceptance gate.

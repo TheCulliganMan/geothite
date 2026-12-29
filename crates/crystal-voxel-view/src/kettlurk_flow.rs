@@ -1,7 +1,9 @@
 //! Kettlurk's living waterfall surface. Real source loft rings carry the
 //! longitudinal advection coordinate; white native pigment controls foam
 //! coverage. Only the Kettlurk battle instance opts into these textures.
-//! No geometry, skin, shared shader, combat state, or source effect changes.
+//! Kettlurk alone receives an advected broad caustic/whitewater texture.
+//! Opaque depth protects layered closed lofts; the living spectral spray
+//! uses separate tiny translucent rig-rooted particles.
 use bevy::{
     asset::RenderAssetUsages,
     image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
@@ -108,9 +110,8 @@ fn loft_uv_with_span(
         "narrow angular spectral eye socket"
         | "tiny pointed spectral gaze"
         | "sharp angled brow blade"
-        | "swept horn" => return vec![[0., 0.015]; n],
-        "forked crown crest"
-        | "curved web finger"
+        | "swept horn" | "forked crown crest" => return vec![[0., 0.015]; n],
+        "curved web finger"
         | "foaming foot spur"
         | "dark angular inner current cut"
         | "dark angular upper current cut" => 16,
@@ -145,6 +146,9 @@ fn loft_uv_with_span(
         ("surface foam eddy ribbon", 2) => (0.25, 0.82, 0.14),
         ("surface foam eddy ribbon", 4) => (0.17, 0.88, 0.53),
         ("surface foam eddy ribbon", 5) => (0.25, 0.82, 0.53),
+        // This replacement loft is authored bottom-to-top. Flow from the
+        // upper point down through its triangular crashing wash instead.
+        ("raised blade of spiral foam", 7) => (1., 0., 0.14),
         ("arm whitewater seam", 19 | 20) => (0.09, 0.96, (18_f32 * 0.173).fract()),
         ("arm whitewater seam", 31 | 32) => (0.09, 0.96, (30_f32 * 0.173).fract()),
         _ => (0., 1., (part as f32 * 0.173).fract()),
@@ -210,19 +214,24 @@ fn sample(u: f32, v: f32) -> WaveSample {
     // U follows the sculpted physical loft even as the rig articulates.
     let along = TAU * (u * 2. + v * 0.68 + 0.035 * (TAU * v * 2.).sin());
     let fine = TAU * (u * 5. + v * 1.4 + 0.028 * (TAU * v).sin());
-    let glint = (0.5 + 0.5 * along.cos()).powf(6.);
-    let capillary = (0.5 + 0.5 * fine.sin()).powf(9.);
+    // Real broad advancing caustic fronts and thin parallel veins.
+    // The old 1.5-5% diffuse modulation read as solid resin in native
+    // battles. A larger *moving* tonal interval is needed at battle size.
+    let glint = (0.5 + 0.5 * along.cos()).powf(2.4);
+    let capillary = (0.5 + 0.5 * fine.sin()).powf(7.);
+    let streaming = (0.5 + 0.5 * (TAU * (u * 3. + v * 0.48)).sin()).powf(2.);
+    let caustic = (0.74*glint+0.16*capillary+0.10*streaming).clamp(0.,1.);
     // The white lip forms a continuously connected frothy band; its fine
     // stirring modulates the edge, not the entire cyan body.
-    let foam_ripple = 0.60 + 0.40 * (0.5 + 0.5 * fine.cos());
+    let foam_ripple = 0.56 + 0.44 * (0.5 + 0.5 * fine.cos());
     WaveSample {
-        albedo: 1. - surface * ((1. - foam) * (0.05 - 0.035 * glint)
-            + foam * (0.12 * (1. - foam_ripple))),
+        albedo: 1. - surface * ((1. - foam) * (0.34 - 0.32 * caustic)
+            + foam * (0.19 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.43 + 0.13 * (1. - glint)) + foam * 0.85),
+            + surface * ((1. - foam) * (0.43 + 0.15 * (1. - caustic)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
-        glint: surface * (1. - foam) * (0.16 + 0.72 * glint + 0.12 * capillary),
+        glint: surface * (1. - foam) * (0.13 + 0.72 * glint + 0.10 * capillary + 0.05 * streaming),
     }
 }
 fn byte(v: f32) -> u8 {
@@ -330,9 +339,9 @@ impl Surface {
                 .map_or([98, 205, 238], |p| p.appearance[1])
                 .map(crate::pokemon_appearance::linear);
             LinearRgba::new(
-                0.025 + 0.18 * ink[0],
-                0.025 + 0.24 * ink[1],
-                0.025 + 0.24 * ink[2],
+                0.035 + 0.30 * ink[0],
+                0.035 + 0.47 * ink[1],
+                0.035 + 0.47 * ink[2],
                 1.,
             )
         } else {
@@ -352,7 +361,7 @@ impl Surface {
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
             || m.reflectance != if wet { 0.21 } else { 0.15 }
-            || m.diffuse_transmission != if wet { 0.27 } else { 0. }
+            || m.diffuse_transmission != if wet { 0.39 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
     }
@@ -363,10 +372,10 @@ impl Surface {
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
         m.reflectance = if wet { 0.21 } else { 0.15 };
-        // Opaque depth and contact stay native. The inexpensive flipped
-        // diffuse lobe suggests internally scattered water light without
-        // a screen-space transmission pass or transparent sorting.
-        m.diffuse_transmission = if wet { 0.27 } else { 0. };
+        // A stronger internally scattered cyan water lobe. Closed lofts
+        // retain depth writes and opaque eyes/contour; independent spray
+        // supplies true translucent edges rather than unsafe self-sorting.
+        m.diffuse_transmission = if wet { 0.39 } else { 0. };
         m.ior = if wet { 1.333 } else { 1.5 };
         m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
     }
@@ -381,6 +390,8 @@ mod tests {
         let mut hi = 0.;
         let mut crest_lo = 1.;
         let mut crest_hi = 0.;
+        let mut water_lo=1.;
+        let mut water_hi=0.;
         for i in 0..128 {
             let t = i as f32 / 128.;
             let water = sample(t, 0.25);
@@ -391,6 +402,9 @@ mod tests {
             assert!(foam.glint < 0.005);
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
+            assert_eq!(eye.roughness,0.94);
+            water_lo=f32::min(water_lo,water.albedo);
+            water_hi=f32::max(water_hi,water.albedo);
             assert!((sample(t + 1., 0.25).glint - water.glint).abs() < 0.0001);
             lo = f32::min(lo, water.glint);
             hi = f32::max(hi, water.glint);
@@ -402,6 +416,7 @@ mod tests {
             "water surface must actually advect visible glints"
         );
         assert!(crest_hi - crest_lo > 0.04);
+        assert!(water_hi-water_lo>0.22,"native-scale broad advancing water caustic must not be a static marbled statue");
         assert!(crest_lo > 0.90, "continuous pale surf cannot break into dark patches");
         assert_ne!(phase(0., false), phase(0.5, false));
         assert_eq!(phase(1., true), phase(0., true));
@@ -426,7 +441,8 @@ mod tests {
             material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
         );
         assert!(!surface.needs_update(&material, true, true, uv));
-        assert_eq!(material.diffuse_transmission, 0.27);
+        assert_eq!(material.diffuse_transmission, 0.39);
+        assert_eq!(material.alpha_mode, AlphaMode::Opaque);
         assert_eq!(material.reflectance, 0.21);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);

@@ -35,6 +35,21 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let phase = in.color.r;
     let uv = vec2<f32>(in.uv.x, 1.0 - in.uv.y);
     let seed = phase * 29.0;
+    if aura.parameters.y > 3.5 {
+        // Tiny transparent water droplets, not fuzzy fog or flame:
+        // a crisp elongated teardrop with one bright pale refracting edge
+        // and cyan interior. Each billboard follows a real crest vertex.
+        let age=fract(time*in.color.g+phase);
+        let life=smoothstep(0.0,0.11,age)*(1.0-smoothstep(0.66,1.0,age));
+        let p=(uv-vec2<f32>(0.5))*2.0;
+        let taper=0.72+0.28*clamp((1.0-p.y)*0.5,0.0,1.0);
+        let radial=length(vec2<f32>(p.x/taper,p.y*0.88));
+        let opacity=life*(1.0-smoothstep(0.70,0.96,radial)) *0.82;
+        if opacity<0.01 {discard;}
+        let highlight=1.0-smoothstep(0.08,0.32,length(p-vec2<f32>(-0.24,0.18)));
+        let rim=smoothstep(0.45,0.90,radial)*0.75;
+        return vec4<f32>(mix(aura.cool.rgb,aura.hot.rgb,max(highlight,rim)),opacity);
+    }
     if aura.parameters.y > 2.5 {
         // A finite bank of curling flame tongues, eroded by advected 3D noise.
         // Integrating dense tongues (rather than a Gaussian glow) keeps the

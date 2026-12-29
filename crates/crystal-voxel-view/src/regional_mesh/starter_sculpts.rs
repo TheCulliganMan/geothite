@@ -1034,7 +1034,11 @@ mod tests {
                     for k in 0..3 { assert!((src[k]-dst[k]).abs()<1e-5,"protected authored eye/horn ink"); }
                 }
             }
-            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if part.name=="raised blade of spiral foam" && i==7 {
+                assert!(uv[0][0]-uv[n-1][0]>1.7);
+                assert!(uv.windows(2).all(|p|p[0][0]>=p[1][0]),"new upward-authored apron must flow downhill");
+            }
             first+=n;
         }
         assert_eq!(first,m.mesh.positions.len());
