@@ -22,7 +22,7 @@ fn exact_sites(room: &MapModule) -> bool {
         || (room.attributes.width, room.attributes.height) != (24, 18)
         || room.blocks.len() != 24 * 18
         || room.blocks.contains(&NEW_BLOCK)
-        || room.attributes.border_block == NEW_BLOCK
+        || u16::from(room.attributes.border_block) == NEW_BLOCK
     {
         return false;
     }
@@ -223,7 +223,7 @@ mod tests {
             .extend(VERGE_ART);
         expected_files.insert(
             format!("data/tilesets/{BANK}.json"),
-            serde_json::to_vec(&bank.collision).unwrap(),
+            serde_json::to_vec(&tilesets[BANK].collision).unwrap(),
         );
         assert_eq!(files, expected_files);
         let label = expected.attributes.blocks_label.as_ref().unwrap();
