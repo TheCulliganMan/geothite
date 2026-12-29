@@ -3,6 +3,7 @@ type Color = [f32; 4];
 pub(super) enum Material {
     Limestone,
     Brick,
+    Gravel,
 }
 include!("mankato_civic_recipe.rs");
 const FLOWERS: [u16; 16] = [5, 5, 5, 5, 5, 3, 5, 3, 3, 5, 3, 5, 5, 5, 5, 5];
@@ -24,8 +25,10 @@ pub(super) fn receipt(
     let find = |list: &[(i32, i32, u16)]| list.iter().find(|p| (p.0, p.1) == xy).map(|p| p.2);
     let (expected, mat) = if let Some(b) = find(LIMESTONE) {
         (b, Material::Limestone)
+    } else if let Some(b) = find(BRICK) {
+        (b, Material::Brick)
     } else {
-        (find(BRICK)?, Material::Brick)
+        (find(GRAVEL)?, Material::Gravel)
     };
     let expected_glyph = match expected {
         1 => 6,
@@ -37,7 +40,7 @@ pub(super) fn receipt(
 }
 fn surface(x: i32, y: i32) -> bool {
     let q = (x.div_euclid(2), y.div_euclid(2));
-    LIMESTONE.iter().chain(BRICK).any(|&p|(p.0,p.1)==q)
+    LIMESTONE.iter().chain(BRICK).chain(GRAVEL).any(|&p|(p.0,p.1)==q)
     // Other real paved surfaces adjoining these courses must not create
     // false curbs across the campus, gravel or lower timber walk.
     || matches!((x,y), (30..=35,12..=15)|(28..=31,32..=33)|(30..=31,24..=31)
@@ -111,6 +114,62 @@ fn winter_pigment(base: [f32; 3], u: f32, v: f32, edge: f32, seam: bool, snow: f
     let coat = (if seam { 0.85 } else { 0.88 }) + accumulation * 0.065 + broad * 0.045;
     lerp(base, winter, snow.clamp(0., 1.) * coat.min(0.98))
 }
+/// The native compacted pale buff gravel is neither brick nor orange bare
+/// soil. Continuous source-pixel grain is shared across every cell edge.
+fn gravel_color(u: f32, v: f32, edge: f32, snow: f32) -> Color {
+    let broad = sample_field(u / 8.3, v / 7.7, |a, b| {
+        (variation(a + 73, b - 19) % 29) as f32 / 28.
+    });
+    let fine = sample_field(u / 1.45, v / 1.8, |a, b| {
+        (variation(a - 5, b + 17) % 21) as f32 / 20.
+    });
+    let stones = sample_field(u / 2.7, v / 2.5, |a, b| {
+        (variation(a + 11, b + 71) % 19) as f32 / 18.
+    });
+    let grain = (broad - 0.5) * 0.055 + (fine - 0.5) * 0.068 + (stones - 0.5) * 0.032;
+    let margin = (1. - edge / 2.6).clamp(0., 1.);
+    let d = margin * margin * 0.034 * (0.55 + 0.45 * broad);
+    let base = [
+        0.77 + grain - d,
+        0.66 + grain - d * 0.88,
+        0.49 + grain * 0.82 - d * 0.66,
+    ];
+    winter_pigment(base, u, v, edge, false, snow)
+}
+fn gravel_patches([x, z]: [i32; 2], snow: f32, put: &mut impl FnMut([f32; 4], [Color; 4])) {
+    let mx = x.div_euclid(2);
+    let mz = z.div_euclid(2);
+    let border = [
+        !surface(mx - 1, mz),
+        !surface(mx + 1, mz),
+        !surface(mx, mz - 1),
+        !surface(mx, mz + 1),
+    ];
+    let point = |a: f32, b: f32| {
+        let u = x as f32 * 8. + a * 8.;
+        let v = z as f32 * 8. + b * 8.;
+        let ux = u - mx as f32 * 16.;
+        let vz = v - mz as f32 * 16.;
+        let edge = [ux, 16. - ux, vz, 16. - vz]
+            .into_iter()
+            .zip(border)
+            .filter_map(|(d, on)| on.then_some(d))
+            .fold(16., f32::min);
+        gravel_color(u, v, edge, snow)
+    };
+    for j in 0..4 {
+        for i in 0..4 {
+            let a = i as f32 / 4.;
+            let b = (i + 1) as f32 / 4.;
+            let c = j as f32 / 4.;
+            let d = (j + 1) as f32 / 4.;
+            put(
+                [a, b, c, d],
+                [point(a, c), point(a, d), point(b, d), point(b, c)],
+            );
+        }
+    }
+}
 /// Nonoverlapping source-planar courses with continuous world-pixel joints.
 /// Bevel shading is surface material relief, never a new obstacle or datum.
 pub(super) fn patches(
@@ -133,6 +192,10 @@ pub(super) fn patches(
     let (pw, ph, mortar, bevel, stone, joint) = match mat {
         Material::Limestone => (24., 12., 0.55, 0.44, [0.73, 0.66, 0.51], [0.46, 0.42, 0.33]),
         Material::Brick => (12., 6., 0.44, 0.32, [0.65, 0.39, 0.28], [0.34, 0.29, 0.25]),
+        Material::Gravel => {
+            gravel_patches(p, snow, &mut put);
+            return;
+        }
     };
     let edge_pixels = |u: f32, v: f32| {
         let a = u - mx as f32 * 16.;
@@ -245,7 +308,12 @@ mod tests {
     fn exact_native_plot_receipts_and_continuous_level_partition() {
         assert_eq!(LIMESTONE.len(), 43);
         assert_eq!(BRICK.len(), 23);
-        for (list, mat) in [(LIMESTONE, Material::Limestone), (BRICK, Material::Brick)] {
+        assert_eq!(GRAVEL.len(), 17);
+        for (list, mat) in [
+            (LIMESTONE, Material::Limestone),
+            (BRICK, Material::Brick),
+            (GRAVEL, Material::Gravel),
+        ] {
             for &(x, y, b) in list {
                 for r in 0..4 {
                     for c in 0..4 {
@@ -275,6 +343,56 @@ mod tests {
         }
         assert!(receipt([70, 52], 1, 6, [2, 0]).is_none(), "unrelated pond");
     }
+    #[test]
+    fn native_gravel_is_pale_continuous_and_has_no_masonry_grid() {
+        let mut warm = Vec::new();
+        let mut cold = Vec::new();
+        gravel_patches([52, 52], 0., &mut |q, c| warm.push((q, c)));
+        gravel_patches([52, 52], 1., &mut |q, c| cold.push((q, c)));
+        assert_eq!(warm.len(), 16);
+        assert_eq!(
+            warm.iter().map(|p| p.0).collect::<Vec<_>>(),
+            cold.iter().map(|p| p.0).collect::<Vec<_>>()
+        );
+        assert!(
+            warm.iter()
+                .flat_map(|p| p.1)
+                .all(|c| c[0] > 0.69 && c[1] > 0.58 && c[2] > 0.42)
+        );
+        assert!(
+            cold.iter()
+                .flat_map(|p| p.1)
+                .all(|c| c[2] > c[1] && c[1] > c[0])
+        );
+        let render = |p, snow| {
+            let mut v = Vec::new();
+            gravel_patches(p, snow, &mut |q, c| v.push((q, c)));
+            v
+        };
+        // Both halves of the real lower lane (source blocks 6..11,14).
+        for snow in [0., 1.] {
+            let a = render([26, 57], snow);
+            let b = render([27, 57], snow);
+            let edge = |v: &Vec<([f32; 4], [Color; 4])>, east| {
+                let mut q = Vec::new();
+                for (r, c) in v {
+                    if east && r[1] == 1. {
+                        q.push(c[3]);
+                        q.push(c[2]);
+                    }
+                    if !east && r[0] == 0. {
+                        q.push(c[0]);
+                        q.push(c[1]);
+                    }
+                }
+                q
+            };
+            assert_eq!(edge(&a, true), edge(&b, false));
+        }
+        assert!(receipt([24, 48], 5, 30, [0, 0]).is_none(), "actual wall");
+        assert!(receipt([48, 56], 0x45, 78, [0, 0]).is_none(), "actual sign");
+    }
+
     #[test]
     fn native_powder_lip_is_irregular_and_cold_not_a_crisp_white_curb() {
         let base = [0.73, 0.66, 0.51];

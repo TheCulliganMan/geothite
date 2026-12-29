@@ -69,3 +69,24 @@ const BRICK: &[(i32, i32, u16)] = &[
     (19, 11, 1),
     (20, 11, 1),
 ];
+// Exact 17 complete FLOOR blocks beneath the original LCD gravel corridors.
+// The tree block (6,12) and mixed sign (12,14) are intentionally not paint.
+const GRAVEL: &[(i32, i32, u16)] = &[
+    (6, 11, 1),
+    (7, 11, 2),
+    (8, 11, 2),
+    (9, 11, 2),
+    (12, 12, 1),
+    (6, 13, 4),
+    (12, 13, 1),
+    (13, 13, 4),
+    (14, 13, 4),
+    (4, 14, 1),
+    (5, 14, 1),
+    (6, 14, 1),
+    (7, 14, 1),
+    (8, 14, 1),
+    (9, 14, 1),
+    (10, 14, 1),
+    (11, 14, 1),
+];

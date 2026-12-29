@@ -70,3 +70,70 @@ pub(super) fn append(
     mesh.authored_cells[index] = Some("northstar/mankato-civic-courses");
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests::{frame, source_with_tile};
+
+    #[test]
+    fn actual_mankato_gravel_owners_keep_floor_and_existing_flower_cutout() {
+        for (p, block, glyph) in [([24, 44], 1, 6), ([28, 44], 2, 5), ([53, 53], 4, 3)] {
+            let mut f = frame(
+                1,
+                1,
+                vec![source_with_tile(
+                    block,
+                    (p[0] % 4) as u8,
+                    (p[1] % 4) as u8,
+                    glyph,
+                )],
+            );
+            f.map_id = "MnMankato".into();
+            f.grid_origin = bevy::prelude::IVec2::from_array(p);
+            f.source_map_size_core_tiles = Some(bevy::prelude::UVec2::new(48, 36));
+            let g = GridGeometry {
+                width: 1,
+                height: 1,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let shape = if glyph == 3 {
+                CellShape::Cutout {
+                    solid: SolidKind::Flower,
+                    ground_tile_index: 5,
+                }
+            } else {
+                CellShape::Flat
+            };
+            let render = |f: &VisualWorldFrame| {
+                let mut m = TerrainMeshData {
+                    authored_cells: vec![None],
+                    footing_heights: vec![0.],
+                    ..Default::default()
+                };
+                let ok = append(&mut m, f, &f.tiles[0], &g, 0, shape);
+                (ok, m)
+            };
+            f.snow_ground = Some(false);
+            let (ok, clear) = render(&f);
+            assert!(ok);
+            assert_eq!(
+                clear.authored_cells,
+                vec![Some("northstar/mankato-civic-courses")]
+            );
+            assert_eq!(clear.footing_heights, vec![0.]);
+            assert_eq!(clear.solid.positions.len(), 64);
+            assert!(clear.solid.positions.iter().all(|p| p[1] == 0.));
+            f.snow_ground = Some(true);
+            let (ok, winter) = render(&f);
+            assert!(ok);
+            assert_eq!(clear.solid.positions, winter.solid.positions);
+            assert_ne!(clear.solid.colors, winter.solid.colors);
+            f.tiles[0].source.tile_index ^= 1;
+            assert!(!render(&f).0);
+        }
+    }
+}
