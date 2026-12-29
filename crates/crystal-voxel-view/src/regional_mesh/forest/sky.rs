@@ -99,7 +99,7 @@ mod kettlurk_shape_tests {
             let body_tris=m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/")))
                 .flat_map(|p|m.mesh.indices[p.indices.clone()].chunks_exact(3))
                 .map(|tri|[project(m.mesh.positions[tri[0] as usize]),project(m.mesh.positions[tri[1] as usize]),project(m.mesh.positions[tri[2] as usize])]).collect::<Vec<_>>();
-            for y in [51.,55.,59.,63.,67.] {
+            for y in [41.,51.,55.,59.,63.,67.] {
                 let occupied=(-48..=48).map(|x|body_tris.iter().any(|[a,b,c]| {
                     let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
                     if den.abs()<1e-8 {return false;}
@@ -113,7 +113,14 @@ mod kettlurk_shape_tests {
                 for &hit in &occupied[first..=last] {
                     if hit {run=0;} else {run+=1;gap=gap.max(run);}
                 }
-                if min_gap == 0 {
+                if y==41. {
+                    // Actual ec3 native had an enormous near-circular
+                    // torso hole. The lower return now crashes into
+                    // the sheet: much narrower low aperture in every
+                    // view, while all five high apertures below stay.
+                    let max_low=if degrees.abs()==90. {7} else {24};
+                    assert!(gap<=max_low,"lower breaker remains a circular hole at {degrees}: {gap}");
+                } else if min_gap == 0 {
                     assert!(gap<=2 && last-first>=20, "oblique view must reveal one continuous wave curtain");
                 } else {
                     assert!(gap>=min_gap,"no visible interior opening at {degrees}° y{y}: {gap}");
