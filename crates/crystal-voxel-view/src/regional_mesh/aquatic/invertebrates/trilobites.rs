@@ -1,4 +1,4 @@
-use crate::regional_mesh::{LIGHT, Model, WHITE};
+use crate::regional_mesh::{DARK, LIGHT, Model, WHITE};
 use crate::regional_species::{
     BODY, HEAD, JAW, LEFT, LEFT_FOOT, LEFT_HIND, RIGHT, RIGHT_FOOT, RIGHT_HIND,
 };
@@ -90,18 +90,67 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
     for s in [-1, 1] {
         let slant = if adult { 24 } else { 9 };
         m.brow([s * 17, 53, 56], LIGHT, [17, 5, 6], s * slant);
+        let start=m.mesh.positions.len();
         m.tilt(
             gaze,
-            WHITE,
+            if adult { DARK } else { WHITE },
             [s * 18, 44, 59],
             [12, if adult { 5 } else { 7 }, 3],
             [0, 0, s * slant],
         );
+        if adult {
+            // Original adult's mature dark visor carries a narrow
+            // white eye slit instead of a juvenile wide white orb.
+            // Same actual gaze geometry and blink/joint anchor.
+            let white=m.pigment(WHITE).extend(1.).to_array();
+            let dark=m.pigment(DARK);
+            let ink=(dark*0.24).extend(1.).to_array();
+            let slope=(s as f32)*0.445;
+            for (v,c) in m.mesh.positions[start..].iter().zip(&mut m.mesh.colors[start..]) {
+                let dx=v[0]-s as f32*18.;
+                let local_y=v[1]-44.-slope*dx;
+                *c=if dx.abs()<8.6 && local_y.abs()<1.7 && v[2]>59.2 {white} else {ink};
+            }
+        }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adult_panoplite_has_bronze_segmented_armor_and_dark_mature_visor() {
+        let p:Vec<_>=ART.parts.iter().filter(|p|p.species=="panoplite").collect();
+        let body=p.iter().find(|p|p.name=="living arthropod body below fused shell").unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let plates:Vec<_>=p.iter().filter(|p|p.name=="overlapping three-lobed fossil shell pleuron").collect();
+        assert_eq!(plates.len(),5);
+        for (plate,min_contact) in plates.into_iter().zip([165,200,200,190,80]) {
+            assert!(plate.positions.iter().filter(|&&v|inside(body,v)).count()>min_contact);
+            assert!(plate.pigments.iter().filter(|w|w[1]>0.8).count()>80);
+        }
+        for (name,mature) in [("trilume",false),("panoplite",true)] {
+            let mut m=Model::new([[255;3],[173,144,82],[49,82,123],[0;3]],crate::regional_mesh::Gaze::for_species(name));
+            sculpt(&mut m,name);
+            let focus=m.mesh.colors.iter().zip(&m.owners).filter(|(_,owner)|**owner==crate::regional_species::EYES+1).map(|(c,_)|c);
+            let white=focus.clone().filter(|c|c[0]>0.8).count();
+            let dark=focus.clone().filter(|c|c[0]+c[1]+c[2]<0.3).count();
+            let total=focus.count();
+            assert!(white>0 && total>0);
+            if mature {assert!(white*2<total && dark*2>total);}
+            else {assert_eq!(white,total);}
+        }
+    }
+
     #[test]
     fn trilobite_original_five_pleura_and_native_advanced_claws() {
         for (i, species) in ["trilume", "panoplite"].into_iter().enumerate() {
