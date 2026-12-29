@@ -1144,3 +1144,57 @@ fn shared_link_rooms_keep_northstar_default_and_custom_2d_player_art() {
         check(&mut app,custom);
     }
 }
+/// Native diagnostic for the c57 Kitchen residual raster furniture.
+/// Enumerate actual visible source cells and final mesh ownership without
+/// moving the player or drawing over the live state. The real offset
+/// capture uses (10,9); the second offset exposes the dining wing.
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn duluth_kitchen_native_fixture_owner_and_shell_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root,runtime) = winona::load();
+    let name="MnDuluthCommunityKitchen";
+    let p:serde_json::Value=serde_json::from_str(include_str!(
+       "../../../../crystal-voxel-view/src/mesh/northstar_room_relief/duluth_kitchen.json"
+    )).unwrap();
+    let rows=p["rows"].as_array().unwrap();
+    let map=&runtime.data().maps[name];
+    assert_eq!((map.attributes.width,map.attributes.height),(13,6));
+    for at in [(10,9),(14,8)] {
+        let controller=fixture(&root,&runtime,name,at);
+        let mut app=super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>().add_systems(Update,publish_visual_world_frame.after(render_playfield));
+        app.update();app.update();
+        let f=app.world().resource::<VisualWorldFrame>();
+        let before=app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum;
+        let mesh=crystal_voxel_view::audit_terrain_mesh_with_images(f,app.world().resource::<Assets<Image>>()).unwrap();
+        let mut unexpected=0;
+        let mut matched=0;
+        for z in 0..12i32 {
+            for x in 0..26i32 {
+                let col=x*2-f.grid_origin.x;let row=z*2-f.grid_origin.y;
+                if col<0||row<0||col+1>=f.grid_size.x as i32||row+1>=f.grid_size.y as i32 {continue;}
+                let i=row as usize*f.grid_size.x as usize+col as usize;
+                let ii=[i,i+1,i+f.grid_size.x as usize,i+f.grid_size.x as usize+1];
+                let raw=map.blocks[(z as usize/2)*13+x as usize/2];
+                let cell=&rows[z as usize].as_str().unwrap()[x as usize*3..x as usize*3+3];
+                let role=cell.as_bytes()[2];
+                let owners=ii.map(|j|mesh.authored_cells[j]);
+                let ids=ii.map(|j|f.tiles[j].source.metatile_id);
+                let phases=ii.map(|j|(f.tiles[j].source.subtile_column,f.tiles[j].source.subtile_row));
+                let src=f.tiles[i].source.tileset_id.as_ref();
+                if role!=b'.' && owners.iter().all(|o|*o==Some("northstar/room-relief")) {matched+=1;}
+                else if role!=b'.'||owners.iter().any(|o|*o==Some("northstar/mothlight")) {unexpected+=1;}
+                if role!=b'.'||owners.iter().any(|o|o.is_some()) {
+                  println!("KITCHEN {at:?} {x},{z} planned={cell} raw={raw:02x} owner={owners:?} ids={ids:?} phases={phases:?} bank={src}");
+                }
+            }
+        }
+        println!("KITCHEN {at:?} exact={matched} unexpected={unexpected}, grid_origin={:?}, grid_size={:?}",f.grid_origin,f.grid_size);
+        assert!(matched>20,"actual layout did not emit enough source owners");
+        assert_eq!(before,app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum);
+    }
+}
