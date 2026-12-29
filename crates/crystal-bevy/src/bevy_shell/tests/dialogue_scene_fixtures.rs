@@ -1184,9 +1184,10 @@ fn cinematic_ellis_reunion_jo_thanks_player_after_real_rescue() -> anyhow::Resul
         super::winona::press(&mut c,GameButton::A);
     }
     let words=pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
-    for clue in ["TOOL WORKSHOP north of RAIL DISPATCH", "west bank", "CARE BADGE", "free BICYCLE"] {
+    for clue in ["split ring is our proof", "MINA can compare it", "ROUTE 4", "UNION DEPOT", "TOOL WORKSHOP north of RAIL DISPATCH", "west bank", "CARE BADGE", "free BICYCLE"] {
         assert!(words.contains(clue),"missing {clue}: {words}");
     }
+    assert!(words.find("split ring is our proof").unwrap() < words.find("free BICYCLE").unwrap(), "urgent evidence comes before the optional bicycle");
     assert_eq!(c.shell.shell.session().state().bag.quantity(bike),before);
     page(&mut c,"MnN2SouthReunionThanksText");
     assert!(!event(&c,REUNION));
