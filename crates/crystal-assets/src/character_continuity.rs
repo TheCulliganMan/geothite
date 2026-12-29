@@ -847,6 +847,7 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnRefineReedAfterText",
                 &[
                     "REED: Clerk says the report is with MINA. I wrote my real name, not worker twelve.",
+                    "I told her I cut the stop bell cord while FINN was below. That was my doing, not just HALE's orders.",
                     "We're loading the ordinary train tonight. CROOKVEIL gets the bench till then.",
                 ],
             ),

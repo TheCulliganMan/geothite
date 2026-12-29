@@ -592,7 +592,8 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     talk(&mut old, Up);
     page(&mut old, "MnRefineReedAfterText");
     old = super::minneapolis::capture(old, "NORTHSTAR_CHARACTER_ART", "character-04-reed-after")?;
-    finish(&mut old);
+    super::winona::cinematic_read(&mut old, "MnRefineReedAfterText", &[
+        "report is with MINA", "my real name", "cut the stop bell cord", "FINN was below", "my doing", "ordinary train tonight"]);
     assert!(old.snapshot()?.battle.is_none());
     Ok(())
 }
