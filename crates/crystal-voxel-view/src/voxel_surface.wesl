@@ -2182,7 +2182,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let tag = select(select(select(20000.0, 40000.0, canyon), 60000.0, volcanic), 80000.0, winter);
         // Exact Iron Descent shelf: original coordinates and aperture.
         let iron_shelf = in.uv.x < -200000.0 && canyon && !volcanic;
-        let mineral_u = in.uv.x + select(0.0, 200000.0, iron_shelf);
+        let mine_face = in.uv.x < -400000.0 && iron_shelf;
+        let mineral_u = in.uv.x + select(0.0, select(200000.0, 400000.0, mine_face), iron_shelf);
         let rock = select(vec3<f32>(-mineral_u - 10000.0, surface.world_position.y, -in.uv.y - tag),
             vec3<f32>((in.uv.x - 88000.0) * 8.0, surface.world_position.y, (-in.uv.y - select(20000.0, 70000.0, source_shoreline)) * 8.0), shoreline);
         let rock_dx = select(vec3<f32>(-uv_dx.x, world_dx.y, -uv_dx.y), vec3<f32>(uv_dx.x * 8.0, world_dx.y, -uv_dx.y * 8.0), shoreline);
@@ -2283,7 +2284,23 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let snow = smoothstep(0.54, 0.97, surface.world_normal.y + pocket);
                 let exposed = vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48)*iron_bed;
                 let ice = mix(vec3<f32>(0.57, 0.73, 0.84), vec3<f32>(0.90, 0.96, 1.0), growth);
-                styled = mix(styled, mix(exposed, ice, snow) * detail, cover);
+                var winter_stone = mix(exposed, ice, snow) * detail;
+                if mine_face {
+                    // Only authenticated north mine walls use this finish.
+                    // Replace the rapidly changing pocket noise on steep
+                    // strata with broad, soft frost accumulation. Retain
+                    // continuous mineral seams; let the original snow cap
+                    // win entirely as its real upward normal takes over.
+                    let wall_mix = 1.0 - smoothstep(0.28, 0.77, surface.world_normal.y);
+                    let drift = mineral_field(rock * vec3<f32>(0.016,0.025,0.016));
+                    let frost = smoothstep(0.29, 0.97, surface.world_normal.y + drift*0.14);
+                    let stone = mix(vec3<f32>(0.21,0.25,0.28), vec3<f32>(0.30,0.345,0.39), drift)
+                        * (0.90 + 0.19*bed) * iron_bed;
+                    let dust = mix(vec3<f32>(0.69,0.78,0.84),vec3<f32>(0.85,0.91,0.96),drift);
+                    let fine = mix(1.0, detail, 0.18);
+                    winter_stone = mix(winter_stone, mix(stone,dust,frost)*fine, wall_mix);
+                }
+                styled = mix(styled, winter_stone, cover);
             }
             let shade = min(1.0, value * 1.65);
             finished_rock = styled * shade;

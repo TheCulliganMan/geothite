@@ -17,7 +17,7 @@ fn owner(
     g: &GridGeometry,
     p: Vec3,
     wall_like: bool,
-) -> Option<(usize, IVec2, bool)> {
+ ) -> Option<bool> {
     let x = ((p.x - g.origin_x) / g.tile_width).floor() as i32;
     let z = ((p.z - g.origin_z) / g.tile_height).floor() as i32;
     if x < 0 || z < 0 || x >= g.width as i32 || z >= g.height as i32 {
@@ -27,36 +27,39 @@ fn owner(
     let t = cells[i];
     let map = frame.scenery_map_at(t.column, t.row);
     let local = frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(x, z);
-    (region(map)
-        && !t.priority
-        && super::outdoor_mountains::permanent(&t.source, shapes[i])
-        && (iron_shelves::site(map, local.to_array(), &t.source)
-            || (wall_like
-                && frame
-                    .terrace_datum
-                    .as_ref()
-                    .is_some_and(|d| !d.walkable_mineral.is_empty())
-                && iron_shelves::mine_wall_site(map, local.to_array(), &t.source)
-                && !super::outdoor_mountains::walking_surface(
-                    frame,
-                    bevy::prelude::UVec2::new(x as u32, z as u32),
-                ))))
-    .then_some((i, local, map == EAST))
+    if !region(map) || t.priority { return None; }
+    let permanent = super::outdoor_mountains::permanent(&t.source, shapes[i]);
+    if permanent && iron_shelves::site(map, local.to_array(), &t.source) {
+        return Some(false);
+    }
+    // Mixed atlas blocks have no standalone mountain archetype, but their
+    // already-rendered canyon facet can carry the same real rock finish.
+    // Retain exact native identity, blocked quadrant and live support; no
+    // new geometry owner, cap or walk datum is created here.
+    let mixed = frame.source_map_at(t.column,t.row) == map
+        && frame.source_grid_origin_at(t.column,t.row) == frame.scenery_grid_origin_at(t.column,t.row)
+        && iron_shelves::mixed_mine_wall_site(map,local.to_array(),&t.source);
+    (wall_like
+        && frame.terrace_datum.as_ref().is_some_and(|d| !d.walkable_mineral.is_empty())
+        && ((permanent && iron_shelves::mine_wall_site(map,local.to_array(),&t.source)) || mixed)
+        && !super::outdoor_mountains::walking_surface(frame,bevy::prelude::UVec2::new(x as u32,z as u32)))
+    .then_some(true)
 }
 
 // Preserve original canyon coordinates and seasonal payload. A disjoint
 // negative tag retains mineral projection and the gameplay body aperture.
 const IRON_SEDIMENT_OFFSET: f32 = 200_000.;
-fn mark_sediment(uv: [f32; 2]) -> [f32; 2] {
-    [uv[0] - IRON_SEDIMENT_OFFSET, uv[1]]
+const MINE_FACE_OFFSET: f32 = 400_000.;
+fn mark_sediment(uv: [f32; 2], mine: bool) -> [f32; 2] {
+    [uv[0] - if mine { MINE_FACE_OFFSET } else { IRON_SEDIMENT_OFFSET }, uv[1]]
 }
-fn append_triangle(surface: &mut SurfaceMeshData, ids: [usize; 3], indices: &mut Vec<u32>) {
+fn append_triangle(surface: &mut SurfaceMeshData, ids: [usize; 3], indices: &mut Vec<u32>, mine: bool) {
     let start = surface.positions.len() as u32;
     for i in ids {
         surface.positions.push(surface.positions[i]);
         surface.normals.push(surface.normals[i]);
         surface.colors.push(surface.colors[i]);
-        surface.uvs.push(mark_sediment(surface.uvs[i]));
+        surface.uvs.push(mark_sediment(surface.uvs[i], mine));
     }
     indices.extend([start, start + 1, start + 2]);
 }
@@ -99,13 +102,12 @@ pub(super) fn finish(
             center
         };
         let wall_like = n.y.abs() < 0.8;
-        if owner(frame, cells, shapes, g, inside, wall_like)
+        let Some(mine) = owner(frame, cells, shapes, g, inside, wall_like)
             .or_else(|| owner(frame, cells, shapes, g, center, wall_like))
-            .is_none()
-        {
+        else {
             indices.extend_from_slice(tri);
             continue;
-        }
+        };
         // Ordinary canyon or its registered winter counterpart only.
         if ids.iter().any(|&i| {
             let v = surface.uvs[i][1];
@@ -114,7 +116,7 @@ pub(super) fn finish(
             indices.extend_from_slice(tri);
             continue;
         }
-        append_triangle(surface, ids, &mut indices);
+        append_triangle(surface, ids, &mut indices, mine);
     }
     surface.indices = indices;
 }
@@ -123,10 +125,95 @@ pub(super) fn finish(
 #[test]
 fn mineral_tag_retains_exact_source_phase() {
     for uv in [[-10500., -40000.], [-10500., -80000.]] {
-        let tag = mark_sediment(uv);
+        let tag = mark_sediment(uv, false);
         assert_eq!(tag, [uv[0] - 200_000., uv[1]]);
         assert_eq!(tag[0] + 200_000., uv[0]);
         assert!(tag[0] < -200_000.);
+        let mine = mark_sediment(uv, true);
+        assert_eq!(mine, [uv[0] - 400_000., uv[1]]);
+        assert!(mine[0] < -400_000.);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn native_mixed_mine_wall_material_keeps_grass_stair_floor_and_hop_phases() {
+    use crate::mesh::tests::{frame, source_with_tile};
+    use bevy::prelude::{IVec2, UVec2};
+    // Native private drawings, verified with all four original collision roles.
+    // Only the blocked WALL quadrant has the rock finish; the authentic
+    // grass, walking floor, staircase and every D7 hop remain untouched.
+    let mut wall_count=0;
+    let mut other_count=0;
+    for (bx,bz,b,art,mask) in [
+        (20,4,0xa5,[227,227,242,242,227,227,242,242,227,227,242,242,227,227,242,242],0b1010),
+        (20,5,0xa5,[227,227,242,242,227,227,242,242,227,227,242,242,227,227,242,242],0b1010),
+        (11,4,0xa7,[240,240,227,227,240,240,227,227,240,240,227,227,240,240,227,227],0b0101),
+        (11,5,0xa7,[240,240,227,227,240,240,227,227,240,240,227,227,240,240,227,227],0b0101),
+        (12,6,0xa8,[227,227,227,227,227,227,227,227,244,244,244,244,244,244,244,244],0b1100),
+        (13,6,0xa8,[227,227,227,227,227,227,227,227,244,244,244,244,244,244,244,244],0b1100),
+        (14,6,0xa8,[227,227,227,227,227,227,227,227,244,244,244,244,244,244,244,244],0b1100),
+        (15,6,0xa8,[227,227,227,227,227,227,227,227,244,244,244,244,244,244,244,244],0b1100),
+        (16,6,0xa6,[241,241,241,241,241,241,241,241,244,244,97,98,244,244,97,98],0b0100),
+        (9,7,0xa9,[241,241,242,242,241,241,242,242,241,241,241,241,241,241,241,241],0b0010),
+        (12,10,0xd7,[241,241,241,241,241,241,241,241,241,241,241,241,76,76,76,76],0),
+    ] {
+        for (phase,glyph) in art.into_iter().enumerate() {
+            let c=(phase%4) as u8;let r=(phase/4) as u8;
+            let pos=[bx*4+c as i32,bz*4+r as i32];
+            let mut src=source_with_tile(b,c,r,glyph);src.tileset_id="mn_iron_descent_thaw".into();
+            let wall=mask & (1 << (2*(r/2)+c/2)) != 0;
+            assert_eq!(iron_shelves::mixed_mine_wall_site(WEST,pos,&src),wall,"{b:x} {phase}");
+            if wall {wall_count+=1;} else {other_count+=1;}
+            let mut wrong=src.clone();wrong.tile_index^=1;
+            assert!(!iron_shelves::mixed_mine_wall_site(WEST,pos,&wrong));
+            assert!(!iron_shelves::mixed_mine_wall_site(EAST,pos,&src));
+            assert!(!iron_shelves::mixed_mine_wall_site(WEST,[pos[0]+48,pos[1]],&src));
+            assert!(!iron_shelves::mine_wall_site(WEST,pos,&src),"no new physical relief owner");
+        }
+    }
+    assert_eq!((wall_count, other_count),(72,104));
+    let mut f=frame(4,4,(0..16).map(|i| {
+        let mut s=source_with_tile(0xa8,(i%4)as u8,(i/4)as u8,if i<8{227}else{244});
+        s.tileset_id="mn_iron_descent_thaw".into();s
+    }).collect());
+    f.map_id=WEST.into();f.grid_origin=IVec2::new(48,24);
+    f.terrace_datum=Some(std::sync::Arc::new(crystal_render_api::VisualTerraceDatum {
+        origin:f.grid_origin,size:UVec2::splat(4),levels:vec![[0.;4];16].into(),
+        water_barriers:Default::default(),walkable_mineral:(0..8).map(|i|f.grid_origin+IVec2::new(i%4,i/4)).collect::<Vec<_>>().into(),open_water:None,
+    }));
+    let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let draw=|f:&VisualWorldFrame,original:&TerrainMeshData| {
+        let cells=f.tiles.iter().collect::<Vec<_>>();
+        let shapes=cells.iter().map(|t|crate::profile::shape_for_source(&t.source)).collect::<Vec<_>>();
+        let mut m=original.clone();finish(&mut m,f,&cells,&shapes,&g);m
+    };
+    for (snow,phase) in [(false,-40_000.),(true,-80_000.)] {
+        f.snow_ground=Some(snow);
+        let mut original=TerrainMeshData{footing_heights:vec![12.;16],authored_cells:vec![None;16],..Default::default()};
+        for (p,n) in [
+            ([[0.,0.,16.],[0.,0.,24.],[0.,16.,24.],[0.,16.,16.]],[-1.,0.,0.]),
+            ([[0.,0.,0.],[0.,0.,8.],[0.,16.,8.],[0.,16.,0.]],[-1.,0.,0.]),
+            ([[0.,16.,16.],[0.,16.,24.],[8.,16.,24.],[8.,16.,16.]],[0.,1.,0.]),
+        ] {
+            super::append_quad_colors(&mut original.solid,p,n,[[-10_500.,phase];4],[[0.35,0.245,0.12,1.];4]);
+        }
+        let after=draw(&f,&original);
+        assert_eq!(after.footing_heights,original.footing_heights);
+        assert_eq!(after.authored_cells,original.authored_cells);
+        assert_eq!(after.solid.indices.len(),original.solid.indices.len());
+        for (j,(&a,&b)) in original.solid.indices.iter().zip(&after.solid.indices).enumerate() {
+            let (a,b)=(a as usize,b as usize);
+            assert_eq!(after.solid.positions[b],original.solid.positions[a]);
+            assert_eq!(after.solid.normals[b],original.solid.normals[a]);
+            assert_eq!(after.solid.colors[b],original.solid.colors[a]);
+            assert_eq!(after.solid.uvs[b],if j<6{mark_sediment(original.solid.uvs[a],true)}else{original.solid.uvs[a]});
+        }
+        let mut no_datum=f.clone();no_datum.terrace_datum=None;
+        assert_eq!(draw(&no_datum,&original).solid,original.solid);
+        let mut walk=f.clone();let origin=walk.grid_origin;
+        std::sync::Arc::make_mut(walk.terrace_datum.as_mut().unwrap()).walkable_mineral=(0..16).map(|i|origin+IVec2::new(i%4,i/4)).collect::<Vec<_>>().into();
+        assert_eq!(draw(&walk,&original).solid,original.solid);
     }
 }
 
@@ -242,7 +329,7 @@ fn mine_wall_strata_tags_only_original_blocked_faces_in_both_seasons() {
             assert_eq!(
                 finished.solid.uvs[after],
                 if count < 6 {
-                    mark_sediment(original.solid.uvs[before])
+                    mark_sediment(original.solid.uvs[before], true)
                 } else {
                     original.solid.uvs[before]
                 }
@@ -355,7 +442,7 @@ fn exact_native_shelf_finish_preserves_source_ownership_and_actor_feet() {
         );
         assert_eq!(
             clear.solid.uvs[*new as usize],
-            mark_sediment(original.solid.uvs[*old as usize])
+            mark_sediment(original.solid.uvs[*old as usize], false)
         );
     }
     assert!(clear.solid.positions.iter().all(|p| p[0] >= 0.
