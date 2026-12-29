@@ -117,9 +117,17 @@ mod kettlurk_shape_tests {
                     // Actual ec3 native had an enormous near-circular
                     // torso hole. The lower return now crashes into
                     // the sheet: much narrower low aperture in every
-                    // view, while all five high apertures below stay.
-                    let max_low=if degrees.abs()==90. {7} else {24};
+                    // view, while the characteristic upper aperture stays.
+                    let max_low=2;
                     assert!(gap<=max_low,"lower breaker remains a circular hole at {degrees}: {gap}");
+                } else if degrees==0. && y<=63. {
+                    // Actual c57 showed a huge circular hole. Require a
+                    // triangular rising aperture above a contiguous splash,
+                    // not a large constant-radius loop. The high y67 opening
+                    // and all other view checks below stay in effect.
+                    let expected=if y==51. {2..=6} else if y==55. {8..=14}
+                        else if y==59. {15..=22} else {20..=31};
+                    assert!(expected.contains(&gap),"diagonal wave aperture at y{y}: {gap}");
                 } else if min_gap == 0 {
                     assert!(gap<=2 && last-first>=20, "oblique view must reveal one continuous wave curtain");
                 } else {

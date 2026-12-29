@@ -1055,12 +1055,13 @@ mod tests {
             let dominant=|j:usize|p.pigments.iter().filter(|w|w[j]>(0..3).filter(|&k|k!=j).map(|k|w[k]).fold(ink(w),f32::max)).count()*100/total;
             // Source has bright interrupted crests, deeper troughs and a true
             // black edge; the articulated distal water blades carry greater white coverage.
-            let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>31..=37,_=>24..=31};
+            let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>23..=28,_=>24..=31};
             assert!(white_range.contains(&dominant(0)),"{} white crest coverage",p.name);
-            let cyan_range=if p.name=="webbed palm" {8..=15} else {23..=34};
+            let cyan_range=if p.name=="webbed palm" {8..=15} else if p.name=="swept horn" {30..=35} else {23..=34};
             assert!(cyan_range.contains(&dominant(1)),"{} cyan coverage",p.name);
-            assert!((28..=45).contains(&dominant(2)),"{} indigo trough coverage",p.name);
-            assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=8,"{} ink edge coverage",p.name);
+            let dark_range=if p.name=="swept horn" {20..=25} else {28..=45};
+            assert!(dark_range.contains(&dominant(2)),"{} indigo trough coverage",p.name);
+            assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=if p.name=="swept horn" {18} else {8},"{} ink edge coverage",p.name);
         }
         assert_eq!(parts.iter().filter(|p|p.name=="raised blade of spiral foam").count(),2);
         // The guardian is a living breaker, not a helmet and armored
@@ -1081,7 +1082,7 @@ mod tests {
             assert!(sheet.positions.iter().any(|p|p[1]<2.5));
         }
         let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
-        assert!(span(mask,0)>47. && span(mask,2)>38.,"the horned wave lip continues directly into the breaker");
+        assert!(span(mask,0)>62. && span(mask,2)>70.,"the horned wave lip continues directly into the breaker");
         let crest_contact=upper.positions.iter().flat_map(|a|mask.positions.iter()
             .map(move |b|Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))))
             .fold(f32::INFINITY,f32::min);
@@ -1244,6 +1245,17 @@ mod tests {
             }
             hits%2==1
         };
+        let apron=parts.iter().filter(|p|p.name=="raised blade of spiral foam")
+            .min_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
+                .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
+        let inner=parts.iter().filter(|p|p.name=="interwoven current").nth(1).unwrap();
+        assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>140);
+        assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>13);
+        let width=|ring:usize|(0..9).map(|i|{
+            let j=1+18*ring+i;
+            Vec3::from_array(apron.positions[j]).distance(Vec3::from_array(apron.positions[j+9]))
+        }).fold(0.,f32::max);
+        assert!(width(26)<0.70*width(5)&&width(27)<0.65*width(5),"the lower wave must flare into a continuous broad triangular splash");
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
@@ -1290,11 +1302,13 @@ mod tests {
         }
 
         let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
-        assert!(mask_top>crest_top+10.);
+        // The c57 native crown was swallowed by its swollen mask.
+        // Keep the mask above surf, but reserve taller actual horn clearance.
+        assert!(mask_top>crest_top+7.);
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
-            assert!(horn.positions.iter().map(|v|v[1]).fold(0.,f32::max)>mask_top+9.);
+            assert!(horn.positions.iter().map(|v|v[1]).fold(0.,f32::max)>mask_top+13.);
             assert!(fork.positions.iter().map(|v|v[1]).fold(0.,f32::max)>mask_top);
         }
         // Both first three articulated arm rings still sit on the
