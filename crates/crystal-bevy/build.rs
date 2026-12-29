@@ -47,6 +47,16 @@ fn main() -> anyhow::Result<()> {
         // snapshot and script calls on the complete regional game. Reserve a
         // bounded 16 MiB before the heap so those calls cannot overwrite it.
         println!("cargo:rustc-link-arg-bin=crystal-bevy=-zstack-size=16777216");
+        if std::env::var_os("CARGO_FEATURE_VOXEL_VIEW").is_none()
+            && std::env::var_os("CARGO_FEATURE_FULLSCREEN_SCALING").is_some()
+        {
+            // The hosted pack and decoded catalogs grow the 2D player past
+            // 500 MiB on startup. Give dlmalloc its first 384 MiB together
+            // to avoid thousands of synchronous 64 KiB memory.grow calls.
+            // The heap can still grow normally for larger scenes.
+            let heap_bytes = 384 * 1024 * 1024;
+            println!("cargo:rustc-link-arg-bin=crystal-bevy=--initial-heap={heap_bytes}");
+        }
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var_os("CARGO_FEATURE_DESKTOP_APP").is_some()

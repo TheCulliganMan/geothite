@@ -6279,7 +6279,7 @@ fn render_playfield(
     // The opaque battle LCD owns the whole viewport. Keep any existing field
     // surfaces for the handoff, but don't load or animate a hidden map. Leave
     // transitions, field signs and the voxel camera on the full staging path.
-    let field_hidden = cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))
+    let field_hidden = RETAINED_2D_SURFACES
         && battle_canvas_active
         && desired_sign.is_none()
         && !runtime_debug_overlays_enabled();
@@ -6785,10 +6785,9 @@ fn render_playfield(
         // Static, isolated interiors have no independent frame inputs. The
         // visual key covers map identity, block writes, palette and pickups.
         // Include the source asset generation in case a pack was reloaded.
-        let room_key = if cfg!(all(
-            feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"),
-            not(test)
-        )) && map.map_name.starts_with("Mn")
+        let room_key = if RETAINED_2D_SURFACES
+            && !cfg!(test)
+            && map.map_name.starts_with("Mn")
             && map.attributes.environment.as_deref() == Some("INDOOR")
             && render_sources.len() == 1
             && !rendered.bridge_scene

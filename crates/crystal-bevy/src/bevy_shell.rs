@@ -259,15 +259,21 @@ struct ExpandedField(bool);
 
 const VIEWPORT_TILES_X: i16 = 20;
 const VIEWPORT_TILES_Y: i16 = 18;
-// A normal collision step spans two 8x8 render tiles. Camera interpolation
-// can therefore expose almost that much source art beyond any LCD edge. Keep
-// one complete runtime-tile halo attached to the moving destination surface.
-#[cfg(not(feature = "fullscreen-scaling"))]
-const CLASSIC_SCROLL_HALO_TILES: i16 = METATILE_WIDTH;
-// Presentation-only terrain margin: the camera fits inside this surface with
-// one full metatile left over for scroll interpolation at every display size.
-#[cfg(feature = "fullscreen-scaling")]
-const CLASSIC_SCROLL_HALO_TILES: i16 = 48;
+// The browser scales one LCD to its canvas at every device pixel ratio.
+// A ledge jump scrolls up to 32 source pixels. Keep another 32 for artwork
+// and sprites whose origin is outside the moving screen. Expanded native
+// cameras still need terrain across the full display.
+const CLASSIC_SCROLL_HALO_TILES: i16 = if !cfg!(feature = "fullscreen-scaling") {
+    RENDER_TILES_PER_RUNTIME_TILE
+} else if cfg!(all(target_arch = "wasm32", not(feature = "voxel-view"))) {
+    2 * RENDER_METATILE_WIDTH
+} else {
+    48
+};
+const RETAINED_2D_SURFACES: bool = cfg!(all(
+    not(feature = "voxel-view"),
+    any(target_arch = "wasm32", feature = "standalone")
+));
 const CLASSIC_SCROLL_TILES_X: i16 = VIEWPORT_TILES_X + CLASSIC_SCROLL_HALO_TILES * 2;
 const CLASSIC_SCROLL_TILES_Y: i16 = VIEWPORT_TILES_Y + CLASSIC_SCROLL_HALO_TILES * 2;
 #[cfg(feature = "voxel-view")]
@@ -5753,10 +5759,10 @@ enum PresentedFullscreenFrameSource {
 
 const PRESENTED_FULLSCREEN_BASE_Z: f32 = 0.9;
 
-/// Reuse the render world's texture and upload only changed pixels on native
-/// 2D. The CPU surface stays readable for transitions and sprite composition.
+/// Reuse the render world's texture and upload only changed pixels in 2D.
+/// The CPU surface stays readable for transitions and sprite composition.
 fn prepare_lcd_texture(image: &mut Image) {
-    if cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))) {
+    if RETAINED_2D_SURFACES {
         crystal_render_api::stream_composed_image(image);
     } else {
         image.sampler = ImageSampler::nearest();
