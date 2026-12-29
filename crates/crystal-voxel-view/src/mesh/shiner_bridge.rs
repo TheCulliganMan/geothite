@@ -194,6 +194,47 @@ fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     }
 }
 
+const SILL: &str = "northstar/shiner-exposed-sill";
+
+// The original Shiner plan authored these as all-FLOOR threshold blocks,
+// not BRIDGE_NS_DECK. The two source glyphs are mirrored 2px-wide bands
+// with 6px of dry approach. Only their actual map-local phase is this sill.
+fn sill_source(p: IVec2) -> Option<(u16, u16, bool)> {
+    match (p.x, p.y) {
+        (75, 52..=59) => Some((0x88, 108, true)),
+        (92, 52..=59) => Some((0x89, 109, false)),
+        (82, 28..=31) => Some((0x8d, 109, false)),
+        _ => None,
+    }
+}
+
+fn sill_floor(out: &mut SurfaceMeshData, g: &GridGeometry, b: [f32; 4], p: IVec2, east: bool, snow: bool) {
+    let [w, e, n, s] = b;
+    let u = e - w;
+    let x = p.x as f32;
+    let z = p.y as f32;
+    let plane = |a: f32, d: f32| {
+        [[w + a*u, 0., n], [w + a*u, 0., s], [w + d*u, 0., s], [w + d*u, 0., n]]
+    };
+    // Reconnect the plain six-pixel backing to the identical regional
+    // path palette and world-anchored grain as the adjacent approach.
+    let (a, d) = if east { (0., 0.75) } else { (0.25, 1.) };
+    let phases = [[x+a,z], [x+a,z+1.], [x+d,z+1.], [x+d,z]];
+    super::append_quad_colors(out, plane(a,d), [0.,1.,0.],
+        phases.map(|[x,z]| [66000. + x, -60000. + z]),
+        phases.map(|q| super::new_bark::regional_path_vertex("MnR15C00R00", Some(snow), q, g)));
+    // The two-pixel timber strip runs along the true deck edge. Keep a
+    // shallow, continuous bevel in pigment only; no step, checkerboard,
+    // lip that can trap a player, or alternate bridge collision surface.
+    let wood = if snow { [0.68,0.76,0.79,1.] } else { [0.47,0.32,0.18,1.] };
+    for (lo, hi, shade) in [(0.,0.12,0.88),(0.12,0.88,1.),(0.88,1.,0.76)] {
+        let (a,d) = if east { (0.75+0.25*lo,0.75+0.25*hi) } else { (0.25*(1.-hi),0.25*(1.-lo)) };
+        let uv = [[a,0.],[a,1.],[d,1.],[d,0.]].map(|[u,v]| [u, crate::scenery_finish::TOWN_TIMBER_BASE + (z+v)*2.1]);
+        let [r,g,b,_] = wood;
+        super::append_quad_colors(out,plane(a,d),[0.,1.,0.],uv,[[r*shade,g*shade,b*shade,1.];4]);
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -211,6 +252,21 @@ pub(super) fn append(
     }
     let p =
         frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32);
+    if let Some((block, glyph, east)) = sill_source(p) {
+        let src = &t.source;
+        let source_p = frame.source_grid_origin_at(t.column, t.row)
+            + IVec2::new(t.column as i32, t.row as i32);
+        if t.priority || t.animation_frames.is_some()
+            || frame.source_map_at(t.column, t.row) != "MnR15C00R00" || source_p != p
+            || src.metatile_id != block || src.tile_index != glyph
+            || src.subtile_column != p.x.rem_euclid(4) as u8
+            || src.subtile_row != p.y.rem_euclid(4) as u8
+        { return false; }
+        let winter = crate::minnesota::frame_snow_cover(frame, "MnR15C00R00", [p.x as f32 + 0.5,p.y as f32 + 0.5]) >= 0.5;
+        sill_floor(&mut mesh.solid, g, g.bounds(index % g.width,index / g.width).into(), p, east, winter);
+        mesh.authored_cells[index] = Some(SILL);
+        return true;
+    }
     let Some((block, glyph, role)) = native(p) else {
         return false;
     };
@@ -422,6 +478,69 @@ mod tests {
                 assert_ne!(&clear.colors[36..],&snow.colors[36..]);
             } else {assert_eq!(clear.colors,snow.colors);}
         }}
+    }
+
+    #[test]
+    fn original_shiner_sills_own_only_twenty_flat_threshold_phases() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let mut count = [0; 3];
+        for y in 0..72 { for x in 0..128 {
+            let p = IVec2::new(x, y);
+            let Some((block, glyph, east)) = sill_source(p) else { continue; };
+            assert!(native(p).is_none(), "sill is not a roof, deck or rail");
+            let i = if block == 0x88 { 0 } else if block == 0x89 { 1 } else { 2 };
+            count[i] += 1;
+            assert_eq!((glyph, east), if i == 0 {(108,true)} else {(109,false)});
+            let mut src = source_with_tile(block, x.rem_euclid(4) as u8, y.rem_euclid(4) as u8, glyph);
+            src.tileset_id = "mn_shiner_narrows".into();
+            let mut f = frame(1,1,vec![src]);
+            f.map_id = "MnR15C00R00".into();
+            f.grid_origin = p;
+            let g = GridGeometry {width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+            let empty = || TerrainMeshData {authored_cells:vec![None],footing_heights:vec![0.],..Default::default()};
+            let build = |snow| {
+                let mut fw = f.clone(); fw.snow_ground = Some(snow);
+                let mut m = empty();
+                let shape = crate::profile::shape_for_source_on_map("MnR15C00R00", &fw.tiles[0].source);
+                assert!(matches!(shape, CellShape::Flat | CellShape::PlaneAt {height:0.}));
+                assert!(append(&mut m,&fw,&fw.tiles[0],&g,0,shape));
+                assert_eq!(m.authored_cells, vec![Some(SILL)]);
+                assert_eq!(m.footing_heights, vec![0.]);
+                let before = m.solid.positions.len();
+                append_cover_cell(&mut m,&fw,&fw.tiles[0],&g,0);
+                assert_eq!(m.solid.positions.len(),before,"dry sill cannot acquire a roof");
+                m.solid
+            };
+            let clear = build(false);
+            let snow = build(true);
+            assert_eq!(clear.positions, snow.positions);
+            assert_eq!(clear.indices, snow.indices);
+            assert_ne!(clear.colors,snow.colors);
+            assert!(clear.positions.iter().all(|p| p[1]==0. && (0. ..=8.).contains(&p[0]) && (0. ..=8.).contains(&p[2])));
+            assert_eq!(clear.positions.len(),16);
+            let area = |range: std::ops::Range<usize>| clear.indices[range].chunks_exact(3).map(|t| {
+                let [a,b,c] = [t[0],t[1],t[2]].map(|j| bevy::prelude::Vec3::from_array(clear.positions[j as usize]));
+                ((b-a).cross(c-a)).length()*0.5
+            }).sum::<f32>();
+            assert!((area(0..6)-48.).abs()<0.001,"native six-pixel path");
+            assert!((area(6..24)-16.).abs()<0.001,"native two-pixel band");
+            let edge = &clear.positions[4..];
+            assert!(edge.iter().all(|p| if east {p[0]>=6.} else {p[0]<=2.}));
+            for bad in 0..6 {
+                let mut alt = f.clone();
+                match bad {0=>alt.tiles[0].priority=true,1=>alt.tiles[0].source.tile_index^=1,
+                    2=>alt.tiles[0].source.metatile_id^=1,3=>alt.tiles[0].source.subtile_column^=1,
+                    4=>alt.tiles[0].source.tileset_id="foreign".into(),5=>alt.map_id="MnR16C00R00".into(),_=>unreachable!()}
+                let mut m=empty();
+                assert!(!append(&mut m,&alt,&alt.tiles[0],&g,0,CellShape::Flat));
+                assert!(m.solid.positions.is_empty());
+            }
+            assert!(!append(&mut empty(),&f,&f.tiles[0],&g,0,CellShape::ShoreBand));
+        }}
+        assert_eq!(count,[8,8,4]);
+        assert!(sill_source(IVec2::new(81,29)).is_none(),"dock timber untouched");
+        assert!(sill_source(IVec2::new(83,29)).is_none(),"east path untouched");
+        assert!(sill_source(IVec2::new(75,51)).is_none(),"rail/water untouched");
     }
 
     #[test]
