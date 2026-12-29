@@ -96,6 +96,16 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        // Itasca's sole authenticated Crossing owns raw WATER on the two
+        // exposed end quarters and BRIDGE_NS_DECK in the middle. In snow,
+        // those 16 native water glyphs must retain the actual seasonal
+        // renderer instead of being replaced by the old turquoise summer
+        // stepping-stone backdrop. The separate bridge layer stays intact.
+        if self.kind == Kind::Crossing && self.snow
+            && (self.x,self.y,self.width,self.height,self.full_height,self.crop)==(44,48,4,8,64,0)
+        {
+            return (self.x..self.x+4).contains(&x)&&(self.y+2..self.y+6).contains(&y);
+        }
         // The open cedar porch projects over the two side carpets only.
         if self.kind == Kind::ShoreGate && y < self.y + 4 {
             return (4..12).contains(&(x - self.x));
@@ -851,6 +861,20 @@ mod tests {
                 assert!(changed>300,"{target} {light} authentic visible roof change {changed}");
             }
         }assert_eq!(owned,128);Ok(())
+    }
+
+    #[test]
+    fn itasca_crossing_snow_mask_keeps_only_the_native_deck_quarters(){
+        let p=super::Plot{x:44,y:48,width:4,height:8,full_height:64,crop:0,rear_inset:0,door:-1,double:false,seed:0,snow:false,kind:Kind::Crossing};
+        let mut warm=0;let mut winter=0;
+        for y in 48..56{for x in 44..48{
+            assert!(p.covers(x,y));warm+=1;
+            let wanted=(50..54).contains(&y);
+            assert_eq!(super::Plot{snow:true,..p}.covers(x,y),wanted);
+            if wanted{winter+=1;}
+            // A different source plot must never be mistaken for this crossing.
+            assert!(super::Plot{x:40,snow:true,..p}.covers(x-4,y));
+        }}assert_eq!((warm,winter),(32,16));
     }
 
     #[test]

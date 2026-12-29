@@ -3566,6 +3566,54 @@ fn route18_native_frozen_west_buoy_chain_preserves_ring_masks() -> Result<()> {
     Ok(())
 }
 
+/// Itasca's authored bridge is dry deck in the middle, with four real
+/// surrounding WATER squares (16 glyphs) in the frozen basin. The old
+/// summer stepping-stone decoration must not hide their native ice phase.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn itasca_native_crossing_exposed_water_uses_live_ice_without_changing_deck() -> Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{OverworldMapData,TilePosition}};
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnLakeItasca";let m=&runtime.data().maps[name];let bank="mn_headwaters";
+    assert_eq!((m.attributes.width,m.attributes.height),(24,24));assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("native Itasca bridge")?;
+    for (y,b,recipe) in [(12,0x91,[61,20,20,59,61,20,20,59,159,159,159,159,157,158,157,158]),(13,0x92,[195,195,195,195,159,159,159,159,61,20,20,59,61,20,20,59])] {
+        assert_eq!(m.blocks[y*24+11],b);assert_eq!(&layout[usize::from(b)*16..usize::from(b)*16+16],&recipe);
+    }
+    let raw=OverworldMapData::from_attributes(name,&m.attributes,m.blocks.clone());let collision=runtime.data().tileset_collision(bank)?;
+    for y in 24..28{for x in 22..24 {
+        let q=TilePosition::new(x,y);let role=sample_raw_collision(&raw,&collision,q).unwrap().permission;
+        if y==24||y==27{
+            assert_eq!(role,permissions::WATER);assert!(winter_water::seasonal_raw_at(name,q,role));assert!(!winter_water::ice_hole(name,q,48,48));
+            assert_eq!(winter_water::effective_permission(name,Phase::Open,q,48,48,role),permissions::WATER);
+            assert_eq!(winter_water::effective_permission(name,Phase::Frozen,q,48,48,role),permissions::FLOOR);
+            assert_eq!(winter_water::effective_permission(name,Phase::FrozenLocked,q,48,48,role),permissions::WALL);
+        }else{
+            assert_eq!(role,crystal_core::world::bridge::NORTH_SOUTH_DECK);
+            for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked]{assert_eq!(winter_water::effective_permission(name,phase,q,48,48,role),role);}
+        }
+    }}
+    let section=Section{map:name.into(),x:0,y:0,width:48,height:48};
+    for(date,hour,frozen)in[(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)]{
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;assert_eq!(pixels.dimensions(),(768,768));
+        let ice=if hour==22{[[91,119,163],[118,145,185],[61,91,137],[42,70,114]]}else{[[187,222,237],[218,241,248],[131,179,207],[73,133,172]]};
+        let shallows=if hour==22{[[19,69,128],[28,82,141],[39,95,145],[57,106,151]]}else{[[49,145,172],[73,173,192],[101,201,199],[146,223,207]]};
+        for y in [384,432] {
+            let mut iced=0;let mut warm=0;
+            for dy in 0..16{for x in 352..384 {
+                let rgb=&pixels.get_pixel(x,y+dy).0[..3];iced+=usize::from(ice.iter().any(|p|rgb==p));warm+=usize::from(shallows.iter().any(|p|rgb==p));
+            }}
+            if frozen{assert_eq!(iced,512,"true native pressure ice on strip {y}, hour={hour}");assert_eq!(warm,0);}
+            else{assert!(warm>=300,"original clear stepping-stone paint on strip {y}, hour={hour}: {warm}");}
+        }
+        // Existing bridge deck remains dimensional timber (snow on planks),
+        // not repainted with the seasonal pressure ice field from its ends.
+        let deck=(400..432).flat_map(|y|(352..384).map(move|x|(x,y))).filter(|&(x,y)|ice.iter().any(|v|pixels.get_pixel(x,y).0[..3]==*v)).count();
+        assert!(deck<50,"native bridge must preserve timber deck independently");
+    }Ok(())
+}
+
 /// The actual northern Route19 clear forest has nine original red 7f caps.
 /// Unlike the southern transformed grove, these visible source shapes remain
 /// in both climates and should gather powder only on their upper surfaces.
