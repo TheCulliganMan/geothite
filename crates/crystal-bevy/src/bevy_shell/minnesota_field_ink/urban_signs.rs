@@ -401,4 +401,34 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn winona_relocated_board_keeps_seasonal_ink_only_on_verge_quadrant() {
+        let layout = [0x4e,0x4f,5,5,0x5e,0x5f,5,5,5,5,5,5,5,5,5,5];
+        let mut tiles = vec![raw(&RAW_JOHTO, 0); 256];
+        for (i, &glyph) in JOHTO_GLYPHS.iter().enumerate() {
+            tiles[glyph as usize] = raw(&RAW_JOHTO, i);
+        }
+        let roles = std::array::from_fn(|q| authentic(&layout, &tiles, q));
+        assert_eq!(roles, [Some(Style::Timber), None, None, None]);
+        for snow in [false, true] {
+            let mut blocks = vec![[None; 4]; 0xc1];
+            blocks[0xc0] = roles;
+            let signs = Signs { blocks, light: Light::Day, snow };
+            for y in 0..4 {
+                for x in 0..4 {
+                    let inside = x < 2 && y < 2;
+                    let mut tile = raw(&RAW_JOHTO, y % 2 * 2 + x % 2);
+                    tile.palette[0] = [222,255,222];
+                    let old = tile.clone();
+                    assert_eq!(signs.draw([x as i32, y as i32], 0xc0, layout[y * 4 + x], &mut tile), inside);
+                    if inside {
+                        assert_eq!(tile.palette[0], if snow { [213,228,239] } else { old.palette[0] });
+                    } else {
+                        assert_eq!(tile.indices, old.indices);
+                        assert_eq!(tile.palette, old.palette);
+                    }
+                }
+            }
+        }
+    }
 }

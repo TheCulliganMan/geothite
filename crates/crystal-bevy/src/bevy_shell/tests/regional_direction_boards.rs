@@ -621,3 +621,34 @@ fn arcade_marquee_reads_on_both_sides_and_leads_into_the_game_room() {
         travel(&mut c, Down, board.map, (56, 52));
     }
 }
+
+#[test]
+#[ignore = "requires an authenticated Winona edition via MN_BADGE_TRAILS_PACK"]
+fn winona_roadside_board_native_both_lanes_and_adjacent_read() {
+    let (root, runtime) = load();
+    let map = "MnWinona";
+    let room = &runtime.data().maps[map];
+    assert_eq!(room.blocks[8 * 16 + 7], 0xb1);
+    assert_eq!(room.blocks[8 * 16 + 6], 0xc0);
+    assert_eq!(collision(&runtime, room, (12, 16)), Some("WALL"));
+    for x in [14, 15] {
+        let mut c = fixture(&root, &runtime, map, (x, 15));
+        for y in [16, 17] {
+            assert_eq!(collision(&runtime, room, (x, y)), Some("FLOOR"));
+            travel(&mut c, Down, map, (x, y));
+        }
+    }
+    let mut c = fixture(&root, &runtime, map, (13, 16));
+    press(&mut c, Left);
+    at(&mut c, map, (13, 16));
+    let read = c.shell.shell.current_overworld_interaction_checked().expect("Winona board interaction").expect("sign is readable from verge");
+    assert_eq!(read.target_tile, TilePosition::new(12, 16));
+    assert_eq!(read.target, OverworldInteractionTarget::Background { event_type: "BGEVENT_READ".into() });
+    assert_eq!(read.script, "MnWTownSign");
+    press(&mut c, A);
+    let raw = c.shell.shell.presentation_snapshot().expect("Winona board dialogue");
+    let pages = visible_field_dialog_pages(&raw, &c.shell).expect("original board dialogue");
+    assert!(!pages.is_empty());
+    settle(&mut c, "Winona board must release walking");
+    travel(&mut c, Right, map, (14, 16));
+}
