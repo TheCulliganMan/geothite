@@ -788,7 +788,16 @@ fn narrow_appendages_bend_at_their_roots() {
 
 #[test]
 fn pasquib_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
-    let rig = fixture("pasquib");
+    check_curled_crocus_stem_caps("pasquib", 43.);
+}
+
+#[test]
+fn thawbonnet_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
+    check_curled_crocus_stem_caps("thawbonnet", 55.);
+}
+
+fn check_curled_crocus_stem_caps(name: &'static str, stem_top: f32) {
+    let rig = fixture(name);
     check_skin(&rig);
     let stem = rig
         .anatomy
@@ -798,6 +807,8 @@ fn pasquib_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
     let bounds = species_rig::point_bounds(
         stem.vertices.clone().map(|i| Vec3::from_array(rig.neutral.positions[i])),
     );
+    assert!((bounds.0.y - 2. / 109.).abs() < 0.0001);
+    assert!((bounds.1.y - stem_top / 109.).abs() < 0.0001);
     let mut rooted = Vec::new();
     for foot in [LEFT_FOOT, RIGHT_FOOT] {
         let part = rig.anatomy.iter().find(|p| {
@@ -817,6 +828,11 @@ fn pasquib_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
         assert!((rig.joint_weights[root][2] - (1. - body)).abs() < 0.0001);
         assert!(rig.neutral.positions[toe][1].abs() < 0.0001);
         assert_eq!(rig.joint_weights[toe], [1., 0., 0., 0.]);
+        // All ground-contact stem vertices keep their original full foot
+        // bearing. Only the inner root and its transition change.
+        for i in part.vertices.clone().filter(|&i| rig.neutral.positions[i][1] <= 0.06) {
+            assert_eq!(rig.joint_weights[i], [1., 0., 0., 0.]);
+        }
         rooted.push((root, p, body, toe, foot));
     }
     let mut pose = vec![Transform::IDENTITY; rig.joints.len()];

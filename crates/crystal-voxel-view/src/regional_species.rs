@@ -542,8 +542,8 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             && range.contains(&vertex) {
             let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
             ([LEFT,RIGHT,0,0],[1.-right,right,0.,0.])
-        } else if name == "pasquib" && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
-            // The authored bud has short curled stem feet, with their
+        } else if matches!(name, "pasquib" | "thawbonnet") && matches!(owner, LEFT_FOOT | RIGHT_FOOT) {
+            // Both authored stages have identical short curled stem feet, with their
             // inner caps buried at y=22 in a 109-unit stem/crown model.
             // The generic long-leg hip blend leaves those caps mostly on
             // the swinging foot, even though they are inside the living
