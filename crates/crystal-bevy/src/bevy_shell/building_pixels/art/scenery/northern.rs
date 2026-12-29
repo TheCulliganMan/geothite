@@ -23,6 +23,14 @@ fn cedar_moss_inks(snow:bool)->[u32;3] {
     if snow {[PINE[0],SNOW,ICE]}else{[PINE[1],PINE[3],PINE[2]]}
 }
 
+/// Powder on the crown of the real inverted canoe. Near the compressed
+/// tips, the exposed upper face narrows instead of covering the gunwale.
+fn portage_crown_powder(i:i32,r:i32,span:i32,row:i32,snow:bool)->Option<u32>{
+    let thickness=if i.abs()*3<r*2 {3+(i.rem_euclid(19)<12) as i32}else{2};
+    if !snow || row<1 || row>thickness || row>=span-3 {return None;}
+    Some(match row {1=>SNOW,2=>0xdbeef1,3=>ICE,_=>0xa2c5d1})
+}
+
 impl Sprite {
     fn shelf(&mut self, x: i32, y: i32, r: i32, rise: i32, seed: i32) {
         let granite = [0x28364a, 0x495c6c, 0x7c8291, 0xacaca8, 0xe3dac0];
@@ -167,10 +175,15 @@ impl Sprite {
             self.rect(i + w / 2, top, 1, bottom - top + 1, LINE);
             self.rect(i + w / 2, top + 1, 1, bottom - top - 1, paint[2]);
             self.courses(i + w / 2, top + 1, 1, &[paint[4], paint[3]]);
+            for row in 1..=4 {
+                if let Some(ink)=portage_crown_powder(i,r,bottom-top,row,self.snow){
+                    self.dot(i+w/2,top+row,ink);
+                }
+            }
             self.courses(i + w / 2, bottom - 3, 1, &[IVORY[4], paint[1], BEAM]);
             if (i.abs() - w / 4).abs() <= 1 {
                 self.rect(i + w / 2, top, 1, bottom - top, STONE[1]);
-                self.dot(i + w / 2, top + 1, STONE[4]);
+                self.dot(i + w / 2, top + 1, if self.snow { SNOW } else { STONE[4] });
             }
         }
         self.courses(8, y + 7, w - 20, &[LINE, GOLD, LINE]);
@@ -245,4 +258,61 @@ fn fallen_cedar_powder_keeps_its_original_bark_endgrain_and_moss_silhouette() {
     }
     assert_eq!(cedar_moss_inks(false),[PINE[1],PINE[3],PINE[2]]);
     assert_eq!(cedar_moss_inks(true),[PINE[0],SNOW,ICE]);
+}
+
+#[cfg(test)]
+#[test]
+fn inverted_portage_hull_powder_tapers_before_the_original_gunwale(){
+    // Whole-source rack sizes: Boundary Waters and two Preserve racks 64x64,
+    // the remaining two Preserve racks 96x32 and 96x64.
+    for w in [64i32,96] {
+        let r=w/2-3;let mut powder=0;let mut bare_tips=0;
+        for i in -r..=r {
+            let lift=i*i*7/(r*r);let span=13-lift-lift/2;
+            for row in 0..=span {
+                assert_eq!(portage_crown_powder(i,r,span,row,false),None);
+                let cap=portage_crown_powder(i,r,span,row,true);
+                if cap.is_some(){assert!(row>0&&row<span-3);powder+=1;}
+                if row>=span-3{assert_eq!(cap,None);}
+            }
+            if portage_crown_powder(i,r,span,1,true).is_none(){bare_tips+=1;}
+        }
+        assert!(powder>100&&bare_tips>=2);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn native_portage_rack_art_retains_gunwale_straps_and_hull_in_both_clocks(){
+    use super::super::{CLEAR,Fixtures,Kind};
+    for (w,h,blue) in [(64,64,false),(96,32,false),(64,64,true),(64,64,true),(96,64,true)] {
+        for night in [false,true] {
+            let paint=if blue{COPPER}else{BERRY};
+            let draw=|snow|{
+                let mut a=Sprite{depth:EAVE,w,h,door:-1,kind:Kind::Portage,double:false,seed:0,snow,night,roof:PINE,wall:CEDAR,pixels:vec![CLEAR;(w*h)as usize],fixtures:Fixtures::default()};
+                a.portage(blue);a.pixels
+            };
+            let a=draw(false);let b=draw(true);let r=w/2-3;let y=h-18;let mut powder=0;
+            for i in -r..=r {
+                let lift=i*i*7/(r*r);let top=y-9+lift/2;let bottom=y+4-lift;
+                let x=i+w/2;
+                let ink=|p:&Vec<u32>,row:i32|p[(row*w+x)as usize]&0xffffff;
+                if (i.abs()-w/4).abs()<=1{
+                    assert_eq!(ink(&a,top+1),STONE[4]);assert_eq!(ink(&b,top+1),SNOW);
+                    for row in top+2..bottom {assert_eq!(ink(&a,row),STONE[1]);assert_eq!(ink(&b,row),STONE[1]);}
+                    continue;
+                }
+                if bottom-top>6 {
+                    assert_eq!(ink(&a,top),LINE);assert_eq!(ink(&b,top),LINE);
+                    assert_eq!(ink(&a,bottom-3),IVORY[4]);assert_eq!(ink(&b,bottom-3),IVORY[4]);
+                    assert_eq!(ink(&a,bottom-2),paint[1]);assert_eq!(ink(&b,bottom-2),paint[1]);
+                    assert_eq!(ink(&a,bottom-1),BEAM);assert_eq!(ink(&b,bottom-1),BEAM);
+                    for row in 1..=4 {
+                        if let Some(cap)=portage_crown_powder(i,r,bottom-top,row,true){assert_eq!(ink(&b,top+row),cap);assert_ne!(ink(&a,top+row),cap);powder+=1;}
+                    }
+                }
+            }
+            assert!(powder>80);
+        }
+    }
 }

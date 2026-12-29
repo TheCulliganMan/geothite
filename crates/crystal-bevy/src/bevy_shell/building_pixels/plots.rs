@@ -734,6 +734,49 @@ mod tests {
     };
 
     #[test]
+    #[ignore = "set CRYSTAL_INTERIOR_PACK to a locally installed Minnesota pack"]
+    fn all_five_native_portage_racks_have_exact_blocked_art_owners() -> anyhow::Result<()> {
+        use crystal_assets::AssetRoot;
+        use crystal_runtime::CrystalRuntime;
+        use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{OverworldMapData,TilePosition}};
+        let path=std::path::PathBuf::from(std::env::var("CRYSTAL_INTERIOR_PACK")?);
+        let root=AssetRoot::new(path.parent().expect("pack directory"));
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,crystal_assets::read_loaded_verified_compiled_game_pack(&path)?)?;
+        let mut count=0;
+        for (name,x,y,w,h,recipe) in [
+            ("MnBoundaryWaters",20,20,4,4,&[0xc7,0xd4,0xd6,0x90][..]),
+            ("MnBoundarySafariC00R00",38,44,6,2,&[0xa8,0xa9,0xd8][..]),
+            ("MnBoundarySafariC00R02",34,4,4,4,&[0xb4,0x91,0x91,0x90][..]),
+            ("MnBoundarySafariC01R00",12,28,4,4,&[0xd5,0xa1,0x91,0xa8][..]),
+            ("MnBoundarySafariC01R01",34,18,6,4,&[0xd9,0xd9,0x90,0xd5,0x90,0x0a][..]),
+        ] {
+            let source=&runtime.data().maps[name];assert_eq!(source.attributes.tileset_name,"mn_boundary_safari");
+            let raw=OverworldMapData::from_attributes(name,&source.attributes,source.blocks.clone());
+            let collision=runtime.data().tileset_collision(&source.attributes.tileset_name)?;
+            let mut n=0;
+            for row in y/2..(y+h)/2 { for col in x/2..(x+w)/2 {
+                assert_eq!(source.blocks[(row*i32::from(source.attributes.width)+col)as usize],recipe[n]);n+=1;
+            }}
+            assert_eq!(n,recipe.len());
+            for row in y..y+h {for col in x..x+w {
+                assert_eq!(sample_raw_collision(&raw,&collision,TilePosition::new(col as i16,row as i16)).unwrap().permission,permissions::WALL);count+=1;
+            }}
+            let sheet=&runtime.data().tilesets[&source.attributes.tileset_name];
+            let tileset=RuntimeTilesetCatalogSnapshot{tileset_id:source.attributes.tileset_name.clone(),collision:sheet.collision.clone(),palette_map:sheet.palette_map.clone()};
+            let map=RuntimeMapCatalogSnapshot{map_name:name.into(),id:name.into(),attributes:source.attributes.clone(),metadata:None,scenes:Default::default(),events:source.events.clone(),objects:Vec::new(),blocks:source.blocks.clone()};
+            let plot=build(&map,&tileset).into_iter().find(|p|p.kind==Kind::Portage&&p.x==x*2&&p.y==y*2).expect("authentic inverted portage art");
+            assert_eq!((plot.width,plot.height,plot.full_height),(w*2,h*2,h*16));
+            for light in ["day","nite"] {
+                let clear=super::super::art::draw(super::Plot{snow:false,..plot},light);
+                let snow=super::super::art::draw(super::Plot{snow:true,..plot},light);
+                assert_eq!(clear.len(),(w*h*256)as usize);assert_eq!(clear.len(),snow.len());
+                assert_ne!(clear,snow);
+            }
+        }
+        assert_eq!(count,84);Ok(())
+    }
+
+    #[test]
     fn duluth_manor_winter_has_real_slate_drift_and_keeps_glowing_quatrefoil() {
         // The effective native Duluth source address is (83,29) and the
         // original $05 blocked 14x8-movement footprint owns this painter.
