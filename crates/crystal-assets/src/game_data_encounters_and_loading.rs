@@ -1774,17 +1774,27 @@ impl GameDataSet {
         // The zero-badge Minnesota opening can lower an ordinary encounter
         // whose authored level is at most ten. Validate its original habitat
         // without admitting unrelated species or higher-level origins.
-        if map_name.starts_with("Mn")
-            && (2..=10).contains(&level)
-            && (level..=10)
-                .any(|authored| self.authored_wild_encounter_exists(map_name, species, authored))
+        let opening = map_name.starts_with("Mn") && (2..=10).contains(&level);
+        if opening && (level..=10)
+            .any(|authored| self.authored_wild_encounter_exists(map_name, species, authored))
         {
             return true;
         }
-        if self.wild_challenge.is_some() && (1..=100).contains(&level) {
-            return (1..=level).any(|authored| self.authored_wild_encounter_exists(map_name, species, authored));
+        let scaled = self.wild_challenge.is_some() && (1..=100).contains(&level);
+        if (scaled && (1..=level)
+            .any(|authored| self.authored_wild_encounter_exists(map_name, species, authored)))
+            || (!scaled && self.authored_wild_encounter_exists(map_name, species, level))
+        {
+            return true;
         }
-        self.authored_wild_encounter_exists(map_name, species, level)
+        // Compute the exact weather-source union once, and only when raw
+        // land/water/rod/field provenance could not validate the encounter.
+        // Apply the same existing opening/challenge level policy, without
+        // repeatedly materializing seasonal tables for each possible level.
+        self.pokemon.contains_key(species) &&
+            self.seasonal_wild_encounter_origins(map_name).iter().any(|(id,authored)|
+                id==species && (*authored==level || (opening&&(level..=10).contains(authored))
+                    ||(scaled&&(1..=level).contains(authored))))
     }
 
     fn authored_wild_encounter_exists(&self, map_name: &str, species: &str, level: u8) -> bool {
