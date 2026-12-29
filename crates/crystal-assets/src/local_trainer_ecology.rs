@@ -411,7 +411,7 @@ pub(crate) fn prepare(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
     prepare_rows(data, team, swaps(), false,false)
 }
 
-/// Apply only the eight reviewed new slots to the existing prepared party.
+/// Apply only the nine reviewed new slots to the existing prepared party.
 /// Keeping this separate permits exact previous ecology teams to resume.
 pub(crate) fn refine(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
     prepare_rows(data, team, refinements(), true,false)

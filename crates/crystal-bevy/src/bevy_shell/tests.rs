@@ -489,6 +489,9 @@ mod held_picnic;
 mod interior_layouts;
 #[path = "tests/interior_life.rs"]
 mod interior_life;
+#[cfg(feature = "voxel-view")]
+#[path = "tests/park_effective_native.rs"]
+mod park_effective_native;
 #[path = "tests/world_city_south.rs"]
 mod world_city_south;
 #[path = "tests/northstar_fly_handoff.rs"]

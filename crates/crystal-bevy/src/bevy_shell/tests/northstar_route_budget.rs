@@ -586,7 +586,7 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
 fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     let (_, runtime) = winona::load();
     let data = runtime.data();
-    // Read the earlier complete 204+8 receipt stage separately. Only the
+    // Read the earlier complete 204+9 receipt stage separately. Only the
     // exact newly reviewed Willow winter habitat is disabled; her previous
     // two local substitutions were bound to different source maps.
     let mut receipt_stage=data.clone();
@@ -614,7 +614,7 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     let refinements: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/refinement-teams.json"
     ))?;
-    ensure!(rows.len() == 204 && refinements.len() == 8, "reviewed receipt scope");
+    ensure!(rows.len() == 204 && refinements.len() == 9, "reviewed receipt scope");
     let refinement_slots: std::collections::BTreeSet<_> = refinements.iter()
         .map(|r| (r["trainer"].as_str().unwrap().to_owned(), r["slot"].as_u64().unwrap()))
         .collect();
@@ -784,6 +784,90 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     );
     Ok(())
 }
+/// Exact same native encounter and pressure as the Guide's upstream Fisher.
+#[test]
+fn upstream_stone_uses_local_riceling_evolution_without_weaker_grass_pressure() -> Result<()> {
+    use crystal_core::{systems::time::GameDate, world::encounters::{
+        EncounterSurface, TimeOfDay, encounter_threshold, select_wild_encounter,
+    }};
+    let (_,runtime)=winona::load();
+    let data=runtime.data();
+    let map="MnMississippiUpstreamWoodsC01R01";
+    let id="MN_RIVER_FUN_UPSTREAM_STONE";
+    let mut state=GameState::reset_wram_for_new_game();
+    state.time.update_server_datetime(GameDate::new(2026,7,1),7,0,0);
+    let wild=&data.wild_encounters[map];
+    let snapshot=data.guide_encounter_snapshot(&state,wild,EncounterSurface::Water,false)
+        .context("actual upstream Surf source")?;
+    let rate=encounter_threshold(&snapshot,EncounterSurface::Water,TimeOfDay::Morning,
+        None,&data.encounter_music_modifiers,false)?;
+    ensure!(rate==10,"exact positive native upstream threshold {rate}/256");
+    let mut matches=0;
+    for roll in 1..=100 {
+        let low=select_wild_encounter(&snapshot,&data.encounter_slot_tables,
+            EncounterSurface::Water,TimeOfDay::Morning,roll,0)?.context("native low roll")?;
+        let high=select_wild_encounter(&snapshot,&data.encounter_slot_tables,
+            EncounterSurface::Water,TimeOfDay::Morning,roll,255)?.context("native high roll")?;
+        if low.encounter.species=="RICELING" {
+            ensure!(low.slot==2&&low.level==29&&high.level==33&&high.encounter==low.encounter,
+                "exact local morning Riceling slot {roll}");
+            matches+=1;
+        }
+    }
+    ensure!(matches==10,"native positive 10/100 local Riceling catch");
+    ensure!(data.evolutions.0["RICELING"].iter().any(|e|e.species=="REEDRAFT"&&e.level==Some(20)),
+        "ordinary evolution before Stone's level 33");
+    let owner=&data.maps[map];
+    let request=owner.trainer_scripts.values().find(|r|r.trainer_id==id)
+        .context("actual upstream Fisher battle request")?.clone();
+    ensure!(request.event_flag=="EVENT_MN_RIVER_FUN_UPSTREAM_STONE"
+        && owner.objects.iter().any(|o|o.object_identifier.as_deref()==Some(id)),
+        "retain the actual local fight and actor");
+    let authored=data.trainers.get(id).context("authored Fisher")?;
+    ensure!(authored.trainer_class=="FISHER"&&authored.party.len()==2,
+        "retain class and two-member team");
+    let mut previous=data.clone();
+    previous.wild_encounters.get_mut(map).context("native upstream table")?.water_rate=Some(0);
+    ensure!(!previous.local_trainer_ecology_replacement(id,1,"RAKEHORN","REEDRAFT"),
+        "inactive water must not qualify as a local origin");
+    for level in [1,100] {
+        let mut state=GameState::reset_wram_for_new_game();
+        assert!(state.storage.party.add_pokemon(data.create_pokemon("KINDLIT",level,Dv::default())?));
+        state.sync_party_from_storage();
+        let TrainerBattleStartStatus::Started(current)=data.trainer_battle_start(&state,request.clone())?
+            else{anyhow::bail!("missing current Stone battle")};
+        let TrainerBattleStartStatus::Started(old)=previous.trainer_battle_start(&state,request.clone())?
+            else{anyhow::bail!("missing preceding Stone battle")};
+        ensure!(current.enemy_party.len()==2&&old.enemy_party.len()==2
+            &&current.enemy_party[0]==old.enemy_party[0]
+            &&current.enemy_party[0].species.id=="KEYPOUT",
+            "same two-partner identity, first partner and moves unchanged");
+        let a=&current.enemy_party[1];let b=&old.enemy_party[1];
+        ensure!(a.species.id=="REEDRAFT"&&b.species.id=="RAKEHORN"
+            &&a.level==33&&a.level==b.level&&a.item==b.item&&a.dvs==b.dvs,
+            "only the reviewed second partner changes");
+        let bst=|p:&Pokemon|{let b=&p.species.base_stats;b.hp+b.attack+b.defense+b.speed+b.special_attack+b.special_defense};
+        ensure!(bst(a)==bst(b)&&bst(a)==380&&a.species.type1.as_str()=="GRASS",
+            "equal base-stat budget and retained Grass pressure");
+        ensure!(a.moves.iter().all(|m|data.learnsets[&a.species.id].iter().any(|l|l.0<=a.level&&l.1==m.name))
+            &&a.moves.iter().any(|m|data.moves[&m.name].power>1&&data.moves[&m.name].move_type.as_str()=="GRASS"),
+            "the replacement uses real learned Grass attacks");
+        let neutral=data.create_pokemon("BRISTUB",33,Dv::default())?;
+        let fish=data.create_pokemon("KEYPOUT",33,Dv::default())?;
+        let before=pressure(data,&neutral,std::slice::from_ref(b));
+        let after=pressure(data,&neutral,std::slice::from_ref(a));
+        ensure!(after*100>=before*80,"neutral average-roll pressure {before}% -> {after}%");
+        let before_water=pressure(data,&fish,std::slice::from_ref(b));
+        let after_water=pressure(data,&fish,std::slice::from_ref(a));
+        ensure!(after_water>=before_water,"local water average-roll pressure {before_water}% -> {after_water}%");
+        for battle in [&current,&old] {
+            data.validate_saved_trainer_enemy_party_for_player(authored,&battle.enemy_party,&battle.enemy_pokemon,
+                &request.source_script,&state.storage.party)?;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_parties() -> Result<()> {
     let (_, runtime)=winona::load();
