@@ -24,6 +24,27 @@ pub(super) fn select(
     }
 }
 
+/// Exact contributors are retained as shared snapshots, not another hash.
+/// The existing map key handles phase/flags and connection order; this
+/// additionally authenticates source dimensions, environments, all metadata,
+/// native collision catalog, and texture-cache generation. Normal movement
+/// shares the same Arc values, avoiding deep copies or another full scan.
+#[cfg(feature = "voxel-view")]
+#[derive(PartialEq, Eq)]
+pub(super) struct RebaseIdentity {
+    pub(super) contributors: Vec<ContributorIdentity>,
+    pub(super) tilesets: std::sync::Arc<Vec<crate::RuntimeTilesetCatalogSnapshot>>,
+}
+
+#[cfg(feature = "voxel-view")]
+#[derive(PartialEq, Eq)]
+pub(super) struct ContributorIdentity {
+    pub(super) map: std::sync::Arc<crate::RuntimeMapCatalogSnapshot>,
+    pub(super) origin: bevy::prelude::IVec2,
+    pub(super) size: bevy::prelude::UVec2,
+    pub(super) art: bevy::asset::AssetId<bevy::prelude::Image>,
+}
+
 /// Prior fully validated static visual cells, in the replacement atlas's
 /// coordinates. The caller supplies the exact existing semantic-map identity
 /// and source-art generation equality. The LCD is always scanned independently.
