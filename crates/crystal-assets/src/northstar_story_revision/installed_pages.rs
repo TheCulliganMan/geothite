@@ -443,6 +443,58 @@ mod tests {
         Ok(())
     }
 
+    /// A runtime/data-only source successor may reuse the exact previous
+    /// verified bytes only if the real page author and all hosted overlays
+    /// independently reproduce the same complete decoded artifacts.
+    #[test]
+    #[ignore = "requires three explicitly selected verified raw2801/authored/hosted artifacts"]
+    fn installed_author_and_hosted_overlays_reproduce_verified_084829_pack() -> Result<()> {
+        use sha2::{Digest, Sha256};
+        use std::{fs::File, io::Read, path::PathBuf};
+        let verified = |var: &str, expected: &str| -> Result<CompiledGamePack> {
+            let path = PathBuf::from(std::env::var_os(var).with_context(|| format!("explicit {var}"))?);
+            let mut file = File::open(&path)?;
+            let mut hash = Sha256::new();
+            let mut buf = [0u8; 65536];
+            loop {
+                let n = file.read(&mut buf)?;
+                if n == 0 { break; }
+                hash.update(&buf[..n]);
+            }
+            let actual = format!("{:x}", hash.finalize());
+            assert_eq!(actual, expected, "{var}: exact prior artifact bytes");
+            eprintln!("verified {var} SHA256 {actual}");
+            crate::read_verified_compiled_game_pack(path)
+        };
+        let source = include_str!("../../../../planning/minnesota/story.json");
+        assert_eq!(format!("{:x}", Sha256::digest(source.replace("\r\n", "\n").as_bytes())),
+            "11e371d87035bf118132e9fccfe631bc07f2dbee80ea2438d9bf1b2c9b6e9d49",
+            "only this unchanged story author may reuse the verified output");
+        let parent = verified("CRYSTAL_INSTALLED_STORY_RAW_PARENT",
+            "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5")?;
+        let expected_raw = verified("CRYSTAL_REUSE_AUTHORED_RAW",
+            "a468d92dc1e94c8f202f068b9b8d4340c4dc510307489ab92c548bb298234ce2")?;
+        let expected_hosted = verified("CRYSTAL_REUSE_AUTHORED_HOSTED",
+            "a9685fe3794d917f3b258bfd9f159ebb2449d45878b6628eb39e2b26884fe9dd")?;
+        let (raw, accepted) = refresh_installed_northstar_story_preserve_badges(&parent, source)?;
+        assert_eq!(accepted.len(), 89);
+        verify_badges(&raw)?;
+        ensure!(raw == expected_raw,
+            "in-memory installed-page author output diverged: fresh {} prior {}; rebuild/review required",
+            raw.identity()?.content_hash, expected_raw.identity()?.content_hash);
+        let all = crate::build_all_pokemon_modpack(&raw)?;
+        let battles = crate::build_default_battle_modpack(&all)?;
+        let clock = crate::build_realtime_clock_modpack(&battles)?;
+        let hosted = crate::build_player_customization_modpack(&clock)?;
+        ensure!(hosted == expected_hosted,
+            "in-memory hosted four-overlay output diverged: fresh {} prior {}; rebuild/review required",
+            hosted.identity()?.content_hash, expected_hosted.identity()?.content_hash);
+        assert_eq!(hosted.identity()?.content_hash,
+            "557626e5494dc3df5628cf2e044205772da230406d2ef8698caf3766e090cdf8");
+        eprintln!("ALL COMPLETE DECODED RAW/HOSTED DATA, IDENTITY, MANIFESTS AND FILES MATCH PREVIOUS VERIFIED ARTIFACTS; no writes");
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires reviewed raw2801 pack in CRYSTAL_INSTALLED_STORY_RAW_PARENT"]
     fn installed_prose_preserves_every_badge_control_and_native_catalog() -> Result<()> {
