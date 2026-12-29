@@ -9,8 +9,9 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{
-        LightKeyCache, MeshPipelineKey, PreparedMaterial, PrepassFragmentShader,
-        PrepassVertexShader, ViewKeyCache, ViewKeyPrepassCache, alpha_mode_pipeline_key,
+        LightKeyCache, MaterialPipelineSpecializer, MeshPipelineKey, PreparedMaterial,
+        PrepassFragmentShader, PrepassPipelineSpecializer, PrepassVertexShader, ViewKeyCache,
+        ViewKeyPrepassCache, alpha_mode_pipeline_key,
     },
     prelude::*,
     render::{
@@ -19,7 +20,7 @@ use bevy::{
         extract_component::{ExtractComponent, ExtractComponentPlugin},
         mesh::RenderMesh,
         render_asset::RenderAssets,
-        render_resource::AsBindGroup,
+        render_resource::{AsBindGroup, SpecializedMeshPipelines},
         view::ExtractedView,
     },
 };
@@ -79,6 +80,21 @@ struct Queue {
     signatures: HashSet<Signature>,
     work: VecDeque<Work>,
     resident_work: VecDeque<Work>,
+}
+
+fn pending_has_room(resident: bool, len: usize) -> bool {
+    len < if resident {
+        MAX_RESIDENT_PENDING
+    } else {
+        MAX_PENDING
+    }
+}
+fn fair_pop<T>(resident: &mut VecDeque<T>, staged: &mut VecDeque<T>, slot: usize) -> Option<T> {
+    if slot % 2 == 0 {
+        resident.pop_front().or_else(|| staged.pop_front())
+    } else {
+        staged.pop_front().or_else(|| resident.pop_front())
+    }
 }
 
 pub(super) fn register(app: &mut App) {
@@ -151,11 +167,11 @@ fn extract(
         if !(staged && !visibility.get() || resident) {
             continue;
         }
-        if resident && queue.resident_pending.len() >= MAX_RESIDENT_PENDING {
+        if resident && !pending_has_room(true, queue.resident_pending.len()) {
             resident_overflow += 1;
             continue;
         }
-        if staged && queue.pending.len() >= MAX_PENDING {
+        if staged && !pending_has_room(false, queue.pending.len()) {
             continue;
         }
         let recipe = if staged {
@@ -440,6 +456,20 @@ fn prepare(world: &mut World) {
                                 material_key: properties.material_key.clone(),
                             },
                         };
+                        // A visible draw or an earlier resident generation can
+                        // already own this exact cache entry. Do not requeue it
+                        // on material/visibility churn, even if our bounded
+                        // signature memory was reset. Bevy owns readiness.
+                        if resident {
+                            let known = if pass == Pass::Color {
+                                world.resource::<SpecializedMeshPipelines<MaterialPipelineSpecializer>>()
+                                    .get_pipeline(&signature.key, &signature.layout).is_some()
+                            } else {
+                                world.resource::<SpecializedMeshPipelines<PrepassPipelineSpecializer>>()
+                                    .get_pipeline(&signature.key, &signature.layout).is_some()
+                            };
+                            if known { continue; }
+                        }
                         if queue.signatures.insert(signature.clone()) {
                             let work = Work {
                                 signature,
@@ -456,18 +486,8 @@ fn prepare(world: &mut World) {
             }
         }
         for slot in 0..PIPELINES_PER_FRAME {
-            let resident = slot % 2 == 0;
-            let work = if resident {
-                queue
-                    .resident_work
-                    .pop_front()
-                    .or_else(|| queue.work.pop_front())
-            } else {
-                queue
-                    .work
-                    .pop_front()
-                    .or_else(|| queue.resident_work.pop_front())
-            };
+            let queue = &mut *queue;
+            let work = fair_pop(&mut queue.resident_work, &mut queue.work, slot);
             let Some(work) = work else {
                 break;
             };
@@ -519,6 +539,23 @@ mod tests {
         render::render_resource::{PipelineCache, SpecializedMeshPipelines, TextureFormat},
         window::{ExitCondition, WindowPlugin},
     };
+
+    #[test]
+    fn resident_and_destination_budgets_are_fair_and_separately_bounded() {
+        assert!(pending_has_room(true, 13_954));
+        assert!(pending_has_room(true, MAX_RESIDENT_PENDING - 1));
+        assert!(!pending_has_room(true, MAX_RESIDENT_PENDING));
+        assert!(pending_has_room(false, MAX_PENDING - 1));
+        assert!(!pending_has_room(false, MAX_PENDING));
+        let mut resident = VecDeque::from([1, 2, 3]);
+        let mut staged = VecDeque::from([10, 11]);
+        assert_eq!(fair_pop(&mut resident, &mut staged, 0), Some(1));
+        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(10));
+        assert_eq!(fair_pop(&mut resident, &mut staged, 0), Some(2));
+        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(11));
+        assert_eq!(fair_pop(&mut resident, &mut staged, 1), Some(3));
+        assert_eq!(fair_pop(&mut resident, &mut staged, 0), None);
+    }
 
     #[test]
     #[ignore = "requires a native GPU; compiles production hidden material and verifies visible cache reuse"]
@@ -769,6 +806,15 @@ mod tests {
         // A resident leaf outside the camera frustum must compile its real
         // layout/material before the camera first sees it. It uses only the
         // current hardware-filter view, not the destination's alternate.
+        assert!(
+            app.sub_app(RenderApp)
+                .world()
+                .resource::<Queue>()
+                .signatures
+                .iter()
+                .all(|s| s.key.material_key != decoy_key),
+            "resident variant must be unique before creation"
+        );
         let mut resident_source = Mesh::from(Cuboid::default());
         resident_source.insert_attribute(
             Mesh::ATTRIBUTE_COLOR,
