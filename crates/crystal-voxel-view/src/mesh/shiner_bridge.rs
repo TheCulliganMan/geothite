@@ -227,7 +227,12 @@ pub(super) fn append(
     let b = g.bounds(index % g.width, index / g.width).into();
     // Same physical timber courses, grain and y=0 contact as the native
     // western prairie crossings; never adjust player or trainer footing.
-    prairie_timber::cell(&mut mesh.solid, b, IVec2::new(p.x - 76, p.y - 50), snow);
+    // This exact native gallery has a roof over every timber board.
+    // The visible camera-side cutaway is not an opening in the real
+    // roof. Original snow art keeps these 192 board cells warm; actual
+    // outside thresholds and exposed piers continue their own weather.
+    // Keep outer rail/endpost snow and the separate pitched roof snow.
+    prairie_timber::cell(&mut mesh.solid, b, IVec2::new(p.x - 76, p.y - 50), false);
     if role == Role::OuterRail {
         rail(&mut mesh.solid, b, p, snow);
     }
@@ -387,6 +392,36 @@ mod tests {
         }
         assert_eq!(summer.positions,winter.positions);
         assert!(winter.colors.iter().zip(&summer.colors).any(|(w,s)|w[0]>s[0]+0.45));
+    }
+
+    #[test]
+    fn actual_shiner_gallery_floor_stays_dry_but_exposed_rail_seasons() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        for y in 50..62 { for x in 76..92 {
+            let p=IVec2::new(x,y);
+            let (block,glyph,role)=native(p).unwrap();
+            let mut source=source_with_tile(block,x.rem_euclid(4) as u8,y.rem_euclid(4) as u8,glyph);
+            source.tileset_id="mn_shiner_narrows".into();
+            let mut f=frame(1,1,vec![source]);
+            f.map_id="MnR15C00R00".into(); f.grid_origin=p;
+            let g=GridGeometry {width:1,height:1,tile_width:8.,tile_height:8.,
+                origin_x:0.,origin_z:0.};
+            let render=|winter| {
+                let mut m=TerrainMeshData {authored_cells:vec![None],footing_heights:vec![0.31],
+                    ..Default::default()};
+                let mut fw=f.clone(); fw.snow_ground=Some(winter);
+                assert!(append(&mut m,&fw,&fw.tiles[0],&g,0,CellShape::Flat));
+                assert_eq!(m.footing_heights,vec![0.31]);
+                m.solid
+            };
+            let clear=render(false); let snow=render(true);
+            assert_eq!(clear.positions,snow.positions);
+            assert_eq!(clear.colors[..36],snow.colors[..36]);
+            assert!(clear.colors[..36].iter().any(|c|c[0]>c[2]*1.5));
+            if role==Role::OuterRail {
+                assert_ne!(&clear.colors[36..],&snow.colors[36..]);
+            } else {assert_eq!(clear.colors,snow.colors);}
+        }}
     }
 
     #[test]
