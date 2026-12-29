@@ -54,6 +54,106 @@ pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
     k.block([0., 16., 0., 0.08, 0., 16.], [0.70, 0.43, 0.25]);
     true
 }
+const DADO: Paint = [0.50, 0.31, 0.21];
+const PLASTER: Paint = [0.74, 0.55, 0.37];
+const TRIM: Paint = [0.86, 0.69, 0.46];
+const WINDOW: Paint = [0.42, 0.36, 0.53];
+fn shell_coord(x: usize, z: usize) -> bool {
+    (z == 1 && (1..23).contains(&x))
+        || ((x == 1 || x == 22) && (2..10).contains(&z))
+        || (z == 10 && (x == 1 || (4..23).contains(&x)))
+        || (z == 2 && [4, 5, 6, 7, 8, 9, 12, 13].contains(&x))
+}
+fn wall_id(x: usize, z: usize) -> u16 {
+    if z == 2 {
+        match x {
+            4 | 5 => 1,
+            6 | 7 => 5,
+            8 | 9 => 0x40,
+            12 | 13 => 0x42,
+            _ => 0,
+        }
+    } else {
+        0
+    }
+}
+fn shell_source(p: &Plan) -> bool {
+    source(p)
+        && (0..p.height).all(|z| {
+            (0..p.width).all(|x| !shell_coord(x, z) || p.cell(x, z) == Some((wall_id(x, z), b'W')))
+        })
+}
+fn rear_shell(k: &mut Kit<'_>) {
+    // Genuine warm timber and plaster room edge behind the original
+    // community displays, not an external screen-sized backdrop.
+    k.block([0., 16., 0., 2.1, 4.5, 15.8], DADO);
+    k.block([0., 16., 2.1, 8.2, 4.5, 15.1], WOOD);
+    k.block([0., 16., 8.2, 20.75, 4.5, 15.2], PLASTER);
+    k.block([0., 16., 20.75, 21.2, 4.0, 15.8], TRIM);
+    k.block([0., 16., 7.75, 8.55, 15.1, 15.65], TRIM);
+    for x in [1.0, 8.0, 15.0] {
+        k.block([x - 0.24, x + 0.24, 2.1, 7.75, 15.1, 15.5], GOLD);
+    }
+}
+fn end_wall(k: &mut Kit<'_>, west: bool) {
+    let (a, b) = if west { (11.3, 16.) } else { (0., 4.7) };
+    k.block([a, b, 0., 0.9, 0., 16.], DADO);
+    k.block([a, b, 0.9, 4.4, 0., 16.], WOOD);
+    k.block([a, b, 4.4, 5.0, 0., 16.], TRIM);
+    let (i, j) = if west { (15.45, 16.) } else { (0., 0.55) };
+    for z in [1.5, 7.75, 14.0] {
+        k.block([i, j, 1.1, 4.4, z, z + 0.38], GOLD);
+    }
+}
+fn front_panels(k: &mut Kit<'_>) {
+    // The actual walnut paneled south boundary is a low cutaway.
+    k.block([0., 16., 0., 0.8, 0., 4.8], DADO);
+    k.block([0., 16., 0.8, 3.0, 0., 4.8], WOOD);
+    k.block([0., 16., 3.0, 3.38, 0., 5.25], TRIM);
+    k.block([1.6, 14.4, 1.0, 2.7, 4.8, 5.0], GOLD);
+    k.block([2.0, 14.0, 1.27, 2.45, 5.0, 5.1], PLASTER);
+    for x in [0.6, 15.0] {
+        k.block([x, x + 0.4, 0.8, 3.0, 4.8, 5.13], DADO);
+    }
+}
+fn hall_motif(k: &mut Kit<'_>, x: usize) {
+    // Native lavender skyline windows and the plain central wood panel.
+    // Leave the exact bookshelf pair and notice tables as original owners.
+    k.block([0., 16., 0., 18.5, 0.1, 2.2], PLASTER);
+    k.block([0.65, 15.35, 10.2, 17.65, 2.2, 2.85], DADO);
+    if x == 9 {
+        k.block([1.15, 14.85, 10.7, 17.15, 2.85, 3.05], TRIM);
+        k.block([1.65, 14.35, 11.2, 16.65, 3.05, 3.15], PLASTER);
+    } else {
+        k.block([1.15, 14.85, 10.7, 17.15, 2.85, 3.05], WINDOW);
+        for (a, h) in [(2.1, 2.4), (4.75, 4.2), (8., 3.1), (10.65, 4.8)] {
+            k.block(
+                [a, a + 2.1, 11.05, 11.05 + h, 3.05, 3.15],
+                [0.29, 0.27, 0.38],
+            );
+            k.block([a + 0.5, a + 0.88, 11.7, 12.0, 3.15, 3.19], TRIM);
+        }
+        for a in [1.35, 7.75, 14.15] {
+            k.block([a, a + 0.48, 10.7, 17.15, 3.15, 3.5], TRIM);
+        }
+        k.block([0.5, 15.5, 10.0, 10.6, 2.2, 3.7], GOLD);
+        k.block([0.65, 15.35, 17.1, 17.7, 2.2, 3.7], TRIM);
+    }
+}
+pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if !shell_source(p) || !shell_coord(k.plot.x, k.plot.z) {
+        return false;
+    }
+    let start = k.mesh.solid.positions.len();
+    match (k.plot.x, k.plot.z) {
+        (x, 2) if [4, 5, 6, 7, 8, 9, 12, 13].contains(&x) => hall_motif(k, x),
+        (_, 1) => rear_shell(k),
+        (_, 10) => front_panels(k),
+        (x, _) => end_wall(k, x == 1),
+    }
+    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    true
+}
 fn cabinet(k: &mut Kit<'_>) {
     k.block([0.65, 15.35, 0., 0.6, 0.7, 15.3], DARK);
     k.block([0.85, 15.15, 0.6, 5.8, 0.95, 15.05], WOOD);
@@ -288,6 +388,22 @@ mod tests {
             .find(|p| p.map == "MnStPaulCommunityHall")
             .unwrap();
         assert!(source(p));
+        assert!(shell_source(p));
+        assert_eq!(
+            (0..p.height)
+                .flat_map(|z| (0..p.width).map(move |x| (x, z)))
+                .filter(|&(x, z)| shell_coord(x, z))
+                .count(),
+            66
+        );
+        assert!(
+            !shell_coord(2, 10)
+                && !shell_coord(3, 10)
+                && !shell_coord(2, 11)
+                && !shell_coord(3, 11)
+                && !shell_coord(14, 2)
+                && !shell_coord(15, 2)
+        );
         assert_eq!(
             (0..p.height)
                 .flat_map(|z| (0..p.width).map(move |x| (x, z)))
