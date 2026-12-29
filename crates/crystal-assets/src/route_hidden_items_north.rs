@@ -1,7 +1,7 @@
 //! Readable northern-route caches at existing mushrooms, rocks, logs and flowers.
 //! Native hidden-item events are optional, visible to Itemfinder and preserve all
 //! authored geometry, trainers, story gates, collision and warp records.
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{append_scene, command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
@@ -274,15 +274,7 @@ impl GameDataSet {
         );
         if !room.scripts[DAM_SIGN].as_array().context("native dam sign")?.iter().any(|r| r["args"][0] == MARKER) {
             crate::world_quests_north::edit(self, DAM_MAP, |room| {
-                let rows = room.scripts.get_mut(DAM_SIGN).context("actual Route 15 sign")?.as_array_mut().context("native sign rows")?;
-                let done = rows.pop().context("empty dam sign")?;
-                ensure!(done["command"] == "done", "dam sign terminator");
-                rows.extend([
-                    c("para", &[MARKER]), c("line", &["\"left by the crew.\""]),
-                    c("para", &["\"West bank: check\""]), c("line", &["\"east end of ledge.\""]),
-                ]);
-                rows.push(done);
-                Ok(())
+                append_scene(room, DAM_SIGN, "MnWestDamStoneText")
             })?;
         }
         Ok(())

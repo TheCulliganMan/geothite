@@ -7,6 +7,8 @@ use crystal_assets::northstar_friend::{MANIFEST, PRACTICE, STOPS, VOUCHER, curre
 use super::Landscape::{Bluffs, Farm, Harbor, Pines, Stars};
 use super::{Entry, Road, Section, Town, note, note_at};
 
+const PRINTS: [[&str; 4]; 6] = include!(concat!(env!("OUT_DIR"), "/field_album.rs"));
+
 pub(super) fn enabled(pack: &str) -> bool {
     pack.split('+').any(|part| part == MANIFEST)
 }
@@ -168,7 +170,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
 }
 
 pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry {
-    // The boot print opens at the farmhouse. Each win up to Ely adds one.
+    // The shell photo opens at the farmhouse. Each win up to Ely adds one.
     let marks: Vec<_> = STOPS[1..7].iter().map(|s| flags.contains(s.done)).collect();
     let stamped = marks[1] && pack.split('+').any(|part| part == VOUCHER);
     let mut entry = match index {
@@ -194,26 +196,8 @@ pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry 
                 "UP OR DOWN FOR PHOTOS.",
             ],
         ),
-        1 => note(
-            Farm,
-            "01 / RIVER SHELLS",
-            [
-                "WHAT WE THOUGHT WAS DIRT",
-                "TURNED OUT TO BE SHELLS.",
-                "I USED TO SWIM HERE.",
-                "- JOSIE",
-            ],
-        ),
-        2 if stamped => note(
-            Bluffs,
-            "02 / GYM VOUCHER",
-            [
-                "ROCHESTER / TEST PASSED",
-                "TAPDUCK'S BEAK FILLED",
-                "THE FRONT. I STAMPED THE",
-                "BACK. - JOSIE",
-            ],
-        ),
+        1 => note(Farm, "01 / RIVER SHELLS", PRINTS[0]),
+        2 if stamped => note(Bluffs, "02 / GYM VOUCHER", PRINTS[1]),
         2 => note(
             Bluffs,
             "02 / THE OLD FORT",
@@ -224,46 +208,10 @@ pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry 
                 "- JOSIE",
             ],
         ),
-        3 => note(
-            Farm,
-            "03 / UNDER THE BRIDGE",
-            [
-                "THE KIDS SAY THE CREEK",
-                "USED TO REACH THE TOP",
-                "STRIPE. I BELIEVE THEM.",
-                "- JOSIE",
-            ],
-        ),
-        4 => note(
-            Pines,
-            "04 / TWO BLURS",
-            [
-                "THAT BROWN STREAK IS",
-                "MY GOOD JACKET. THE",
-                "NEST MADE IT INTACT.",
-                "- JOSIE",
-            ],
-        ),
-        5 => note(
-            Harbor,
-            "05 / ROOM FOR ONE",
-            [
-                "GREYTAG HAS THREE",
-                "BASKETS TO HIMSELF.",
-                "HE STILL WANTS MINE.",
-                "- JOSIE",
-            ],
-        ),
-        _ => note(
-            Stars,
-            "06 / BOTH OF US",
-            [
-                "IF YOU LOOK UNDER THE",
-                "STRAP YOU CAN SEE WE'RE",
-                "BOTH LAUGHING.",
-                "- JOSIE",
-            ],
-        ),
+        3 => note(Farm, "03 / UNDER THE BRIDGE", PRINTS[2]),
+        4 => note(Pines, "04 / TWO BLURS", PRINTS[3]),
+        5 => note(Harbor, "05 / ROOM FOR ONE", PRINTS[4]),
+        _ => note(Stars, "06 / BOTH OF US", PRINTS[5]),
     };
     entry.section = Section::Photos(index);
     entry.marks = marks;

@@ -1,7 +1,7 @@
 //! Main-journey cinematics. These flags record heard dialogue separately
 //! from existing battle, item and quest outcomes.
 use crate::minnesota_talk::street_homes::resident;
-use crate::runtime_script_authoring::{command as c, text};
+use crate::runtime_script_authoring::{command as c, scene_text};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::{CoordEvent, MapEventSectionCommand, MapScene, MapScriptSectionCommand};
@@ -47,12 +47,13 @@ fn page(label: &str) -> Vec<Value> {
         c("closetext", &[]),
     ]
 }
-fn seen(room: &mut MapModule, label: &str, flag: &str, lines: &[&str]) {
+fn seen(room: &mut MapModule, label: &str, flag: &str) -> Result<()> {
     let txt = format!("{label}Text");
-    text(room, &txt, lines);
+    scene_text(room, &txt)?;
     let mut s = page(&txt);
     s.extend([c("setevent", &[flag]), end()]);
     put(room, label, s);
+    Ok(())
 }
 fn speaker(room: &mut MapModule, script: &str, actor: &str) -> Result<()> {
     let s = rows(room, script)?;
@@ -405,39 +406,19 @@ impl GameDataSet {
     }
 }
 fn home(_: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    text(
-        room,
-        "MnWHomeIntroText",
-        &[
-            "MOM: Tamarack needs help at the river! Go to her FIELD STATION. She says water POKEMON are stranded.",
-        ],
-    );
+    scene_text(room, "MnWHomeIntroText")?;
     // Keep original opening movement and healing. Edit its actual text body.
     Ok(())
 }
 fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    text(
-        room,
-        "MnRCDeliveryText",
-        &[
-            "IVY: You came from Winona? Let me see Tamarack's chart.",
-            "Wait. The same hour! Two rivers fell at dawn. That isn't possible this far apart.",
-        ],
-    );
+    scene_text(room, "MnRCDeliveryText")?;
     let program = rows(room, "MN_ROCHESTER_RECIPIENT")?;
     let cut = program
         .iter()
         .position(|r| r == &c("sjump", &["MnLifePhone"]))
         .context("Ivy interactive call")?;
     program[cut] = c("sjump", &["MnN2SouthIvyReport"]);
-    text(
-        room,
-        "MnN2SouthIvyReportText",
-        &[
-            "A fisherman just brought in this LOOBIT. Its pool dried up while it slept. It had no water left to dive into. I can't leave the ward.",
-            "Take these readings back to TAMARACK now! Follow Route 1 east to WINONA. I'll tell VAREL to wait.",
-        ],
-    );
+    scene_text(room, "MnN2SouthIvyReportText")?;
     put(
         room,
         "MnN2SouthIvyReport",
@@ -473,18 +454,8 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthIvyReport"]),
         ],
     );
-    text(
-        room,
-        "MnRCDeliveryAfterText",
-        &[
-            "Take my report to TAMARACK in WINONA if you haven't done so. VAREL will wait for her reply.",
-        ],
-    );
-    text(
-        room,
-        "MnN2SouthIvyAfterDebriefText",
-        &["Tamarack has our report. VAREL is waiting. Both readings match. Please be careful!"],
-    );
+    scene_text(room, "MnRCDeliveryAfterText")?;
+    scene_text(room, "MnN2SouthIvyAfterDebriefText")?;
     put(
         room,
         "MnRCDeliveryAfter",
@@ -572,22 +543,8 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    text(
-        room,
-        "MnNSETamarackQuestText",
-        &["Take this chart to IVY at ROCHESTER's POKEMON CENTER. Tell her our river fell at dawn."],
-    );
-    seen(
-        room,
-        "MnN2SouthDebrief",
-        DEBRIEF,
-        &[
-            "TAMARACK: The water fell in both towns at the same hour. Rain can't explain that. Someone is moving it!",
-            "TORVEN in MANKATO maintains the prairie pumps. I'll call him. Take ROUTE 1 west back to ROCHESTER.",
-            "If you still need a GYM VOUCHER, visit JOSIE inside NELSON FARM, north of the road. For that voucher, beat any two ROUTE 1 trainers, then battle JOSIE at the bluff west of the farm.",
-            "Show VAREL this report at ROCHESTER GYM. Earn her badge, then leave ROCHESTER west on ROUTE 2 to TORVEN at MANKATO GYM.",
-        ],
-    );
+    scene_text(room, "MnNSETamarackQuestText")?;
+    seen(room, "MnN2SouthDebrief", DEBRIEF)?;
     put(
         room,
         "MnN2SouthStationEntry",
@@ -668,14 +625,7 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     movement(room, "MnN2SouthAideBringChart", &["RIGHT"]);
     movement(room, "MnN2SouthAideDesk", &["LEFT"]);
-    text(
-        room,
-        "MnN2SouthAideReadingText",
-        &[
-            "AIDE: Professor! The river gauge fell again while you were waiting. Here is the new reading.",
-            "Ivy's chart has exactly the same drop!",
-        ],
-    );
+    scene_text(room, "MnN2SouthAideReadingText")?;
     let mut acted = vec![
         c("applymovement", &["MN_W_AIDE", "MnN2SouthAideBringChart"]),
         // The professor starts beyond the native loaded-object viewport of
@@ -734,27 +684,13 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthVarelAllows",
         vec![c("setval", &["1"]), end()],
     );
-    text(
-        room,
-        "MnN2SouthVarelWaitText",
-        &[
-            "VAREL: Ivy sent for Tamarack. Follow ROUTE 1 east to WINONA. Take the report to the FIELD STATION, then return to this GYM in ROCHESTER. I'll wait.",
-        ],
-    );
+    scene_text(room, "MnN2SouthVarelWaitText")?;
     put(
         room,
         "MnN2SouthVarelWait",
         vec![c("jumptext", &["MnN2SouthVarelWaitText"])],
     );
-    seen(
-        room,
-        "MnN2SouthVarelCue",
-        B1,
-        &[
-            "VAREL: That badge means you've learned to protect your team. Tamarack called. Torven's irrigation channels are failing now, too.",
-            "Take Route 2 west to MANKATO. Find TORVEN at his GYM. Tell him Tamarack sent you.",
-        ],
-    );
+    seen(room, "MnN2SouthVarelCue", B1)?;
     put(
         room,
         "MnN2SouthVarelEntry",
@@ -810,10 +746,7 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         put(room,"MnN2SouthVarelArrival",arrival);
         movement(room,"MnN2SouthVarelGuideIn",&["LEFT","LEFT"]);
         movement(room,"MnN2SouthVarelGuideOut",&["RIGHT","RIGHT"]);
-        seen(room,"MnN2SouthVarelGuideCue",B1,&[
-            "GUIDE: Varel asked me to pass on Tamarack's message. Torven's irrigation channels are failing, too.",
-            "Take Route 2 west to MANKATO. Find TORVEN at his GYM. Tell him Tamarack sent you.",
-        ]);
+        seen(room, "MnN2SouthVarelGuideCue", B1)?;
         speaker(room,"MnN2SouthVarelGuideCue",GUIDE)?;
         put(room,"MnN2SouthVarelGuideAct",vec![
             c("appear", &[GUIDE]),c("applymovement", &[GUIDE,"MnN2SouthVarelGuideIn"]),
@@ -857,22 +790,10 @@ fn avrin_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         let mut body=page(label);body.push(end());put(room,local,body);
     }
     put(room,"MnN2SouthAvrinDirections",directions);
-    text(room,"MnBadgeAvrinDispatchText",&[
-        "AVRIN: ICE took ELLIS. He calls me when the lights go out. Today it was VOSS who answered.",
-        "Find ELLIS at RAIL DISPATCH on the west bank of MINNEAPOLIS. Go there before you leave town.",
-    ]);
-    text(room,"MnSurveyAvrinSketchText",&[
-        "AVRIN: ELLIS rang! First time he's called me with the lights on.",
-        "He's home with JO. Inspect his desk inside RAIL DISPATCH on the west bank, just left of the entrance aisle. Sketch the broken ring before leaving town.",
-    ]);
-    text(room,"MnBadgeAvrinMinaText",&[
-        "AVRIN: That broken ring on Ellis's sketch marks a pump at UNION DEPOT.",
-        "Take the road EAST to ST PAUL. Find the courier at UNION DEPOT. Show him the sketch, then speak to MINA beside him.",
-    ]);
-    text(room,"MnN2SouthAvrinCurrentText",&[
-        "AVRIN: Listen. Our feeders are on, but that other hum hasn't stopped. The strange load is on the railway supply.",
-        "ELLIS was following the freight orders. We have to find out what ICE is powering.",
-    ]);
+    scene_text(room, "MnBadgeAvrinDispatchText")?;
+    scene_text(room, "MnSurveyAvrinSketchText")?;
+    scene_text(room, "MnBadgeAvrinMinaText")?;
+    scene_text(room, "MnN2SouthAvrinCurrentText")?;
     let mut mission=vec![c("setlasttalked", &[AVRIN])];mission.extend(page("MnN2SouthAvrinCurrentText"));
     mission.extend([c("scall", &["MnN2SouthAvrinDirections"]),c("setlasttalked", &["-1"]),end()]);
     put(room,"MnN2SouthAvrinMission",mission);
@@ -904,10 +825,7 @@ fn avrin_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     ensure!(leader[..at].contains(&c("setevent", &["EVENT_MN_GYM_3_DEFEATED"]))
         && leader[..at].contains(&c("setflag", &["ENGINE_PLAINBADGE"])));
     leader[at]=c("sjump", &[FIRST]);
-    text(room,"MnMinneapolisGymLeaderGiftText",&[
-        "AVRIN: The CURRENT BADGE is yours! Take my TM for THUNDERPUNCH, too.",
-        "For HM STRENGTH, show the badge at the mill foreman's house south of us.",
-    ]);
+    scene_text(room, "MnMinneapolisGymLeaderGiftText")?;
     Ok(())
 }
 fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
@@ -923,15 +841,15 @@ fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     // No fresh flag: this follows either real court variant's shared victory
     // exactly once. An old full-TM reward may still offer the original retry.
     let mut grant=original[..=close].to_vec();grant.push(end());put(room,"MnN2SouthBrannicGrant",grant);
-    for (label,lines) in [
-        ("MnN2SouthBrannicWitnessText",&["BRANNIC: The CAPITOL BADGE is yours. A stamped order isn't proof that the water was moved lawfully. We need a witness."][..]),
-        ("MnN2SouthBrannicRescueText",&["BRANNIC: ELLIS saw those orders. Find him at RAIL DISPATCH on MINNEAPOLIS' west bank. Get him safely out first."][..]),
-        ("MnN2SouthBrannicSketchText",&["BRANNIC: ELLIS is safe. Return to RAIL DISPATCH on the west bank of MINNEAPOLIS. Inspect his desk just left of the entrance aisle and sketch the broken ring."][..]),
-        ("MnN2SouthBrannicDepotText",&["BRANNIC: Show Ellis's sketch to the courier at UNION DEPOT, northwest of here. Then see MINA and hear her request.","REED has been seen at the Depot, too. Settle this here before heading north."][..]),
-        ("MnN2SouthBrannicReedText",&["BRANNIC: Find REED at UNION DEPOT. Talk to MINA about the northbound investigation before you leave town."][..]),
-        ("MnN2SouthBrannicNorthText",&["BRANNIC: MINA needs SERA's account. Look for her west of the station in ST CLOUD.","Take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north. SAVEN's WIND BADGE will let you fly back here."][..]),
+    for label in [
+        "MnN2SouthBrannicWitnessText",
+        "MnN2SouthBrannicRescueText",
+        "MnN2SouthBrannicSketchText",
+        "MnN2SouthBrannicDepotText",
+        "MnN2SouthBrannicReedText",
+        "MnN2SouthBrannicNorthText",
     ] {
-        text(room,label,lines);
+        scene_text(room, label)?;
         if label!="MnN2SouthBrannicWitnessText" {
             let script=label.trim_end_matches("Text");let mut body=page(label);body.push(end());put(room,script,body);
         }
@@ -967,7 +885,7 @@ fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         && won.last()==Some(&c("sjump", &[REWARD])));
     *won.last_mut().context("Brannic victory award")?=c("sjump", &[FIRST]);
     // The ring remains physical evidence on the Dispatch desk, not a home gift.
-    text(room,"MnSurveyBrannicLostText",&["BRANNIC: MINA needs Ellis's broken-ring sketch. If ICE still has him, look at RAIL DISPATCH, west-bank MINNEAPOLIS.","If he's safe, inspect his desk inside RAIL DISPATCH, just left of the entrance aisle."]);
+    scene_text(room, "MnSurveyBrannicLostText")?;
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
@@ -980,16 +898,7 @@ fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     movement(room, "MnN2SouthWorkerApproach", &["RIGHT", "RIGHT"]);
     movement(room, "MnN2SouthWorkerLeave", &["LEFT", "LEFT", "LEFT"]);
-    seen(
-        room,
-        "MnN2SouthWitness",
-        WITNESS,
-        &[
-            "WORKER: Our pumps are gone! They had an ICE emblem and a work order. I thought the men were fixing them!",
-            "The fields are drying out. ICE blocked the north road. TORVEN sent me to warn trainers.",
-            "Follow ROUTE 2 west to MANKATO. TORVEN will meet you at the approach. Please help him stop the next shipment!",
-        ],
-    );
+    seen(room, "MnN2SouthWitness", WITNESS)?;
     put(
         room,
         "MnN2SouthWitnessEntry",
@@ -1058,14 +967,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
 
     actor(room, CAP, "SPRITE_MN_ICE_OPERATIVE", (24, 0), "DOWN", None);
     actor(room, CREW, "SPRITE_MN_ICE_AGENT", (25, 0), "DOWN", None);
-    text(
-        room,
-        "MnN2SouthRoadBlockText",
-        &[
-            "ICE: The north road to MINNEAPOLIS is closed. VOSS wants these pumps on the freight train before dark!",
-            "ICE: TORVEN keeps asking for a permit. Go complain at his GYM. We're not moving these barriers until the trucks leave.",
-        ],
-    );
+    scene_text(room, "MnN2SouthRoadBlockText")?;
     put(
         room,
         CAP,
@@ -1076,16 +978,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         CREW,
         vec![c("jumptextfaceplayer", &["MnN2SouthRoadBlockText"])],
     );
-    seen(
-        room,
-        "MnN2SouthMankatoWarning",
-        ACTIVE,
-        &[
-            "TORVEN: TAMARACK asked me to check the fields. Team ICE showed me a repair permit.",
-            "But they are hauling our pumps away! Our fields will dry up. They blocked the north road.",
-            "Meet me at my GYM on the west side. I'll ask for a copy of that permit. If it's false, we'll stop the convoy.",
-        ],
-    );
+    seen(room, "MnN2SouthMankatoWarning", ACTIVE)?;
     put(
         room,
         "MnN2SouthMankatoEntry",
@@ -1112,14 +1005,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     // The original gym return square (10,12) is on the main plaza.
     // Show departing grunts in the player's viewport before clearing the road.
-    text(
-        room,
-        "MnN2SouthConvoyDepartureText",
-        &[
-            "ICE CAPTAIN: Move out! MINNEAPOLIS, before dark! VOSS says the freight clerk mustn't make that call!",
-            "TORVEN: They ran when I asked for the permit! A freight clerk? Follow Route 3 north to MINNEAPOLIS. Find Rail Dispatch!",
-        ],
-    );
+    scene_text(room, "MnN2SouthConvoyDepartureText")?;
     movement(room, "MnN2SouthRush", &["RIGHT", "RIGHT", "RIGHT"]);
     // Genuine native LCD review showed the old positions y13 hidden by the
     // dialogue box and x15 clipped. The real gym facade occupies y11 and
@@ -1329,30 +1215,10 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "tail trainer occupied"
     );
     actor(room, FIELD, "SPRITE_MN_ICE_AGENT", (18, 12), "DOWN", None);
-    text(
-        room,
-        "MnN2SouthTailChallengeText",
-        &[
-            "ICE GRUNT: You again? The pumps are at RAIL DISPATCH by now. VOSS told me to keep witnesses off this road!",
-        ],
-    );
-    text(
-        room,
-        "MnN2SouthTailLossText",
-        &["ICE GRUNT: You cannot catch up now!"],
-    );
-    text(
-        room,
-        "MnN2SouthTailWinText",
-        &["Blast! I'll miss the convoy!"],
-    );
-    text(
-        room,
-        "MnN2SouthTailAfterText",
-        &[
-            "Fine! The clerk saw our false orders. He tried to call the police. VOSS took him into Rail Dispatch in MINNEAPOLIS!",
-        ],
-    );
+    scene_text(room, "MnN2SouthTailChallengeText")?;
+    scene_text(room, "MnN2SouthTailLossText")?;
+    scene_text(room, "MnN2SouthTailWinText")?;
+    scene_text(room, "MnN2SouthTailAfterText")?;
     let mut fight = page("MnN2SouthTailChallengeText");
     fight.insert(0, c("appear", &[FIELD]));
     fight.extend([
@@ -1455,19 +1321,8 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     movement(room, "MnN2SouthEllisWalk", &["DOWN"]);
 
     actor(room, GUIDE, "SPRITE_TEACHER", (22, 42), "RIGHT", None);
-    text(
-        room,
-        "MnN2SouthJoStreetText",
-        &[
-            "JO: Please! ELLIS never came home from his freight shift. Are you the trainer asking about the missing pumps? He phoned to say the shipping orders were false. Then the line went dead!",
-            "He never misses supper. Please help me find him! His shift papers are at home. Meet me at my house south of Rail Dispatch, on the west bank.",
-        ],
-    );
-    text(
-        room,
-        "MnN2SouthJoReminderText",
-        &["This is my house. Come inside! ELLIS left his shift papers here. I'll show you where he works."],
-    );
+    scene_text(room, "MnN2SouthJoStreetText")?;
+    scene_text(room, "MnN2SouthJoReminderText")?;
     movement(room, "MnN2SouthJoApproach", &["UP"]);
     let mut met = vec![
         c("moveobject", &[GUIDE, "41", "62"]),
@@ -1585,17 +1440,7 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("jumptextfaceplayer", &["MnN2SouthJoReminderText"]),
         ],
     );
-    seen(
-        room,
-        "MnN2SouthReunite",
-        REUNION,
-        &[
-            "JO: ELLIS! You're safe!",
-            "ELLIS: JO! I'm all right. This trainer freed me. I have the real car numbers. Mina at Union Depot in ST. PAUL can trace them.",
-            "JO: I thought I'd never hear your voice again. Thank you, trainer.",
-            "ELLIS: I'll bring the papers to AVRIN. Go to his GYM, then take the east road to ST. PAUL. MINA will be waiting.",
-        ],
-    );
+    seen(room, "MnN2SouthReunite", REUNION)?;
     put(
         room,
         "MnN2SouthMetroEntry",
@@ -1674,10 +1519,7 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthReuniteFallback"]),
         ]);
         movement(room,"MnN2SouthJoReunionRun",&["UP"]);
-        text(room,"MnN2SouthReunionThanksText",&[
-            "JO: We didn't even know you. You came when I asked for help, and brought him home.",
-            "Thank you. Don't be a stranger. We'll have the kettle on.",
-        ]);
+        scene_text(room, "MnN2SouthReunionThanksText")?;
         let mut acted=vec![
             c("appear", &[ELLIS]),
             c("moveobject", &[GUIDE,"23","37"]),
@@ -1731,16 +1573,7 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    seen(
-        room,
-        "MnN2SouthJoPromise",
-        SEARCH,
-        &[
-            "JO: Here, his shift papers. Both show the same car number and ELLIS's signature, but different destinations. Someone changed the shipping orders after he signed them.",
-            "A neighbor saw Team ICE seal the freight hall. ELLIS never came out. He'll know which car took the pumps!",
-            "Go straight north to RAIL DISPATCH. It's west of the GYM. Please bring ELLIS back safely!",
-        ],
-    );
+    seen(room, "MnN2SouthJoPromise", SEARCH)?;
     put(
         room,
         "MnN2SouthJoHouseEntry",
@@ -1761,11 +1594,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("setlasttalked", &["MN_MP_DISPATCHER_PARTNER"]),
         ],
     );
-    text(
-        room,
-        "MN_MP_DISPATCHER_PARTNERText",
-        &["Rail Dispatch is straight north of this house. Please find Ellis!"],
-    );
+    scene_text(room, "MN_MP_DISPATCHER_PARTNERText")?;
     speaker(room, "MnN2SouthJoPromise", "MN_MP_DISPATCHER_PARTNER")?;
     const JO_HOME: &str = "MN_MP_DISPATCHER_PARTNER";
     if !room.objects.iter().any(|actor| {
@@ -1807,14 +1636,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     movement(room, "MnN2SouthJoBookshelf", &["RIGHT"]);
     movement(room, "MnN2SouthJoPapers", &["DOWN", "LEFT", "DOWN"]);
     movement(room, "MnN2SouthJoPutPapersBack", &["UP", "UP"]);
-    text(
-        room,
-        "MnN2SouthJoFetchText",
-        &[
-            "JO: I kept his copies of the shipping orders right here.",
-            "Look at this. Two slips, the same car number and ELLIS's signature. But the destination is different on each!",
-        ],
-    );
+    scene_text(room, "MnN2SouthJoFetchText")?;
     let mut acted = vec![
         c("applymovement", &[JO_HOME, "MnN2SouthJoBookshelf"]),
         c("turnobject", &[JO_HOME, "RIGHT"]),
@@ -1857,27 +1679,14 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             ],
         );
     }
-    text(
-        room,
-        "MnN2SouthDispatchDeniedText",
-        &[
-            "GUARD: Staff only! ELLIS? I don't know him. Ask for the clerk's shift papers at his house just south of here. JO lives there.",
-        ],
-    );
+    scene_text(room, "MnN2SouthDispatchDeniedText")?;
     let mut redirect = page("MnN2SouthDispatchDeniedText");
     redirect.extend([
         c("warpfacing", &["MN_MINNEAPOLIS", "25", "34", "DOWN"]),
         end(),
     ]);
     put(room, "MnN2SouthDispatchDenied", redirect);
-    text(
-        room,
-        "MnFlowEllisAtDeskText",
-        &[
-            "ELLIS: That split-ring stamp! They stamped my real forms with it. I copied the car numbers. The pumps went to ST. PAUL. MINA at UNION DEPOT needs to see this!",
-            "Come with me. Jo must be worried sick!",
-        ],
-    );
+    scene_text(room, "MnFlowEllisAtDeskText")?;
     // On either ordinary entry, new players can't bypass the mandatory Jo
     // conversation by slipping past the original recruitment trigger.
     put(
@@ -1895,13 +1704,7 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthDispatchDenied"]),
         ],
     );
-    text(
-        room,
-        "MnN2SouthTailMissText",
-        &[
-            "The freight guard is waiting on ROUTE 3 just north of MANKATO. Stop him before entering Dispatch!",
-        ],
-    );
+    scene_text(room, "MnN2SouthTailMissText")?;
     let mut tail_denied = page("MnN2SouthTailMissText");
     tail_denied.extend([
         c("warpfacing", &["MN_MINNEAPOLIS", "25", "34", "DOWN"]),
@@ -1924,22 +1727,8 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    text(
-        room,
-        "MnIceHQCardOfferText",
-        &[
-            "ADA: Ellis tried to call for help. They locked him up, then seized our keys. I hid mine. Take this CARD KEY before they come back!",
-        ],
-    );
-    text(
-        room,
-        "MnIceHQCardGivenText",
-        &[
-            "Take PAD H, southeast of my desk, to OPERATIONS. Use the CARD KEY at the RETURN shutter to get back to its main hall.",
-            "Open the OPERATIONS shutter next. If the CARGO feed is already off, head straight to the southeast RELAY stairs. Otherwise shut off the cargo feed first.",
-            "Cut the holding power. ELLIS is locked upstairs in RAIL DISPATCH!",
-        ],
-    );
+    scene_text(room, "MnIceHQCardOfferText")?;
+    scene_text(room, "MnIceHQCardGivenText")?;
     // Key acquisition and inventory success remain actual actions.
     let key_offer = rows(room, "MN_ICE_HQ_ADA")?.clone();
     let index = key_offer
@@ -2028,10 +1817,7 @@ fn mina_board(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["16",DONE]),
         c("sjump", &["MnN2SouthMinaBoardAct"]),
     ]);
-    text(room,"MnN2SouthMinaBoardText",&[
-        "MINA: The northbound train calls at ST CLOUD. That's where REED said he'd go.",
-        "FINN was on the lift when it jammed. SERA saw it. We have to hear her before ICE hushes her too!",
-    ]);
+    scene_text(room, "MnN2SouthMinaBoardText")?;
     movement(room,"MnN2SouthMinaBoardWalk",&["UP","RIGHT"]);
     movement(room,"MnN2SouthMinaBoardReturn",&["LEFT","DOWN"]);
     let mut acted=vec![c("closetext", &[]),c("applymovement", &[MINA,"MnN2SouthMinaBoardWalk"]),
@@ -2053,15 +1839,7 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     movement(room, "MnN2SouthRunnerApproach", &["LEFT", "LEFT"]);
     movement(room, "MnN2SouthRunnerLeave", &["RIGHT", "RIGHT", "RIGHT"]);
-    seen(
-        room,
-        "MnN2SouthMinaTip",
-        MINA,
-        &[
-            "RUNNER: MINA sent me! ICE has another pump at UNION DEPOT. She says one like it flooded her crew.",
-            "Bring Ellis's sketch. Find MINA in northwest ST. PAUL. She won't let that pump leave!",
-        ],
-    );
+    seen(room, "MnN2SouthMinaTip", MINA)?;
     put(
         room,
         "MnN2SouthStPaulEntry",
@@ -2166,13 +1944,7 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
 fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     const AIDE: &str = "MnN2SouthWinonaAide";
     actor(room, AIDE, "SPRITE_TEACHER", (4, 18), "LEFT", None);
-    text(
-        room,
-        "MnN2SouthWinonaAideText",
-        &[
-            "You brought Ivy's report? Hurry! The river dropped again. TAMARACK is waiting in the FIELD STATION, east of the MART on the south street.",
-        ],
-    );
+    scene_text(room, "MnN2SouthWinonaAideText")?;
     put(
         room,
         AIDE,
@@ -2269,28 +2041,9 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
-    text(
-        room,
-        "MnJosieTrailHelloText",
-        &[
-            "JOSIE: Hey! Look at this nest. The water's too low. Nelson's helping move it to the farm.",
-        ],
-    );
-    text(
-        room,
-        "MnJosieTrailPlanText",
-        &[
-            "You're taking a chart to IVY? She's at the ROCHESTER POKEMON CENTER.",
-            "Meet me inside NELSON FARM, north of the road! Beat any two ROUTE 1 trainers. Then battle me on the bluff west of the farm for your GYM VOUCHER.",
-        ],
-    );
-    text(
-        room,
-        "MnJosieFarmAfterText",
-        &[
-            "You did it! That's your gym voucher. VAREL is in the ROCHESTER GYM. If IVY has a field report for you, take care of it first.",
-        ],
-    );
+    scene_text(room, "MnJosieTrailHelloText")?;
+    scene_text(room, "MnJosieTrailPlanText")?;
+    scene_text(room, "MnJosieFarmAfterText")?;
     put(
         room,
         "MnN2SouthJosieEntry",

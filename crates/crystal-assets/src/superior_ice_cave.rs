@@ -3,7 +3,7 @@
 use crate::minnesota_talk::street_homes::{resident, warp};
 use crate::{
     GameDataSet, MapModule,
-    runtime_script_authoring::{command as c, refresh_event_section},
+    runtime_script_authoring::{command as c, refresh_event_section, scene_line, scene_pages},
 };
 use anyhow::{Context, Result, ensure};
 use crystal_core::{
@@ -92,30 +92,6 @@ const FLOOR2: [&str; 10] = [
     "##%####%###%%#", // twin frost drips mark the optional hidden cache
 ];
 
-const TRAIL_MARK_PAGES: &[&[&str]] = &[
-    &["SUPERIOR ICE CAVE", "Trail marker"],
-    &["East ladder goes", "to the lower cave."],
-    &["Southwest ladder", "returns to shore."],
-    &["Below, find twin", "frost drips on the"],
-    &["southeast wall.", "Look behind them."],
-];
-const NOTICE_PAGES: &[&[&str]] = &[
-    &["See that cliff?", "Snowfall opens it."],
-    &["Falling snow only.", "Not old snowpack."],
-    &["Even if it thaws,", "you can climb out."],
-    &["Read the blue", "trail sign inside."],
-];
-
-fn text(pages: &[&[&str]]) -> Result<Value> {
-    crate::authored_dialogue::compile(
-        &pages
-            .iter()
-            .map(|p| crate::authored_dialogue::AuthoredDialoguePage {
-                lines: p.iter().map(|l| l.to_string()).collect(),
-            })
-            .collect::<Vec<_>>(),
-    )
-}
 fn install_room(
     data: &mut GameDataSet,
     exterior: &MapModule,
@@ -281,7 +257,7 @@ impl GameDataSet {
         ];
         self.map_scripts.insert(
             "MnSuperiorCaveTrailMarkText".into(),
-            text(TRAIL_MARK_PAGES).context("Superior cave trail mark text")?,
+            scene_pages("MnSuperiorCaveTrailMarkText")?,
         );
         self.map_scripts.insert(
             "MnSuperiorCaveTrailMark".into(),
@@ -307,14 +283,7 @@ impl GameDataSet {
         let label = "MnSuperiorIceCaveNotice";
         let (actor, _) = resident(label, "SPRITE_POKEFAN_M", (28, 23), "DOWN");
         room.objects.push(actor);
-        room.scripts.insert(
-            format!("{label}Text"),
-            text(NOTICE_PAGES).context("Superior cave notice text")?,
-        );
-        room.scripts.insert(
-            label.into(),
-            json!([c("jumptext", &[&format!("{label}Text")])]),
-        );
+        scene_line(&mut room, label)?;
         // Runtime overlays have already restored Split Rock's upper-story
         // ground and trainer posts on the live map. The old split block
         // payload is not authoritative at this stage (tower restoration
@@ -438,8 +407,8 @@ mod tests {
 
     #[test]
     fn superior_cave_native_notice_and_trail_mark_compile() -> Result<()> {
-        text(TRAIL_MARK_PAGES).context("Superior cave trail mark text")?;
-        text(NOTICE_PAGES).context("Superior cave notice text")?;
+        scene_pages("MnSuperiorCaveTrailMarkText")?;
+        scene_pages("MnSuperiorIceCaveNoticeText")?;
         assert_eq!(FLOOR1[7].as_bytes()[0], b'M');
         assert_eq!(FLOOR1[7].as_bytes()[1], b'.');
         assert_eq!(&FLOOR2[9].as_bytes()[11..13], b"%%");

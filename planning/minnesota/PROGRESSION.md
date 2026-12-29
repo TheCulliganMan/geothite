@@ -15,8 +15,9 @@ Existing adoptions count, and bringing a full party leaves the offer open.
 
 ## Main journey
 
-The main journey starts in Winona, follows eight gyms to Duluth, stops Lode's
-operation in Boundary Waters and ends at the Ely League. This profile describes
+The main journey starts in Winona, crosses the state for seven badges,
+and follows Lode's pumps to the Boundary Waters. After the rescue, return
+to Duluth for the eighth badge, then head to Ely for the League. This profile describes
 the authored journey. [STORY.md](STORY.md) identifies the current narrative
 sources and writing conventions; [GYMS.md](GYMS.md) describes the room courses.
 Use [world.json](world.json) and the Rust route builders for actual connections.
@@ -54,16 +55,21 @@ The guide in Bemidji Gym has a spare HM if you missed the Route 2 tool shed.
 
 At the cell latch, check both conditions before lifting it. Defeat Voss
 and cut power to CELL LOCK on the relay floor. The breaker in Cargo opens
-only the stairs. Partner help is optional at the latch, on the Itasca bank,
-at the mine ladder and on the intake steps. In the mine, answer two knocks
-or ask a partner to locate Finn. B calls to him directly. Accept his meter
-to continue the investigation. With two or more eligible helpers, choose
+only the stairs. Partner help is optional at the latch, on the Itasca bank
+and on the intake steps. With two or more eligible helpers, choose
 NEXT PARTNER to cycle through party slots, then SEND. GO ALONE and B take
 the solo route. A single eligible helper can step in immediately. Eggs and
 fainted Pokémon are skipped. The party keeps its battle order.
-The crew remembers each helper by name. A symbol above the helper shows
-which action it used. At the intake, watch the two lengths of rope as Ivy
-and Finn bring Iver up one step at a time. The crew lets go on the landing.
+
+In the current Basin story, stop the drill motor to hear Finn's two
+knocks. He climbs out and hands over his meter. Older saves can still
+carry a partner's name from the earlier ladder rescue. The Hall of Fame
+remembers the helpers by the names they had at the time.
+
+At the intake, freeing the rope from the rail lets you reach the person
+below. The coat can still be caught under the step. Listen for two
+whistles before pulling or help Ivy lift the step. The reply depends on
+how you reached Iver earlier. The crew lets go on the landing.
 
 For a Pokémon you've already seen, open AREA in the Pokédex. If it has
 wild sites, cycle through them to find a place to look. If it only appears
@@ -158,27 +164,32 @@ sunshine for Tapacitor's SolarBeam. Signe can use Rain Dance to strengthen
 Surf and help Paddarray land Thunder. The optional trainer scaling mod can
 change these teams' evolutions and moves.
 
-## Main journey
+## Basin chapter order
 
 ```mermaid
 flowchart TD
- W[Winona: partner and originals] -->|R01| R[Rochester: Ivy and Care]
- R -->|R02| M[Mankato: Prairie]
- M -->|R03| MP[Minneapolis: Ellis and Current]
- MP -->|R04| SP[St. Paul: Mina and Capitol]
- SP -->|Return on R04| MP
- MP -->|R05| SC[St. Cloud: Sera and Wind]
- SC -->|R06| B[Brainerd: Lake and ranger]
- B -->|R07| LL[Leech Lake]
- LL -->|R08| BE[Bemidji: Pine]
- BE -->|R14| I[Itasca: independent log]
- I -->|Return on R14| BR[Bemidji: completed comparison]
- BR -->|R09| GR[Mine rescue and Grand Rapids handover]
- GR -->|R10| D[Duluth: Harbor and harbor crew]
- D -->|R11| GM[Grand Marais]
- GM -->|R12| BW[Boundary: Hale and shelter crew]
- BW --> IN[Intake: Reed, drive shutdown and release]
- IN -->|R13| E[Ely League]
+ W[Winona field station] -->|Route 1| R[Rochester clinic]
+ R -->|Report to Tamarack| W
+ W -->|Reply and stamped photo| C[Rochester Gym]
+ C -->|Route 2| M[Mankato]
+ M -->|Route 3| MP[Minneapolis and Rail Dispatch]
+ MP -->|Route 4| SP[St. Paul and Union Depot]
+ SP -->|Route 4 west| MP
+ MP -->|Route 5| SC[St. Cloud]
+ SC -->|Route 6| B[Brainerd and the pier]
+ B -->|Route 7| LL[Leech Lake]
+ LL -->|Route 8| BE[Bemidji]
+ BE -->|Route 14| I[Itasca reference]
+ I -->|Route 14 east| BR[Bemidji comparison and Pine Badge]
+ BR -->|Route 9| GR[Mine rescue and Grand Rapids]
+ GR -->|Route 10| D[Duluth harbor crew]
+ D -->|Route 11| GM[Grand Marais]
+ GM -->|False alarm| SP2[St. Paul broadcast]
+ SP2 -->|All-clear| GM2[Grand Marais shore gate]
+ GM2 -->|Route 12| BW[Boundary shelter and radio]
+ BW --> IN[Intake and clean bypass]
+ IN -->|Cedar Tackle| H[Duluth Harbor Badge]
+ H -->|Split Rock and Ely Shore Pass| E[Ely League]
 ```
 
 From St. Paul, the road back through Minneapolis leads north. Returning from
@@ -190,11 +201,11 @@ the two sheets Hale submitted.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | Winona | Visit Mom, choose Pouchid, Kindlit or Birchit at level 5, and take Ivy's envelope and five Poké Balls from Tamarack before Reed's challenge. | The starter opens Route 1. The aide still holds the Poké Balls if your Pack was full. The Loobit egg is optional. |
-| Driftless Trail | Rest at Nelson Farm or practice with the road trainers and the stronger wild partners at the foot of the bluff. | Outside the practice patch, walking encounters stay at levels 2–4. The road bypass reaches Rochester without entering the practice grass. |
-| Rochester | Deliver the readings to Ivy, learn Ellis is missing, meet Reed again and defeat Varel | Every choice helps Iver. Pressing B lets Ivy take over. Josie stamps photo 02 after the bluff win. That voucher opens the Gym. Beat Tavel and Elvik before Varel. Route 2 leads to Mankato. |
+| Driftless Trail | Meet Josie on Route 1 and inside Nelson Farm. Beat any two of Brook, Lena and Pat, then challenge Josie on the bluff. | Old wins count. Josie stamps the back of photo 02 in the Journal. The voucher and Ivy's delivery can be handled on the same journey. |
+| Rochester | Meet Ivy and Loobit in the Center. Take Ivy's report east to Tamarack in Winona. Bring the reply west to Varel. | Return to the Gym with the stamped photo. Beat Tavel and Elvik before Varel. Route 2 leads west to Mankato. |
 | Mankato | Defeat Torven and check the optional notebook | Visit the Prairie Lab garden and help Casey time Greytag on the hill before the fourth badge. |
-| Minneapolis | Ask Jo about Ellis, witness Reed's recruitment, cut power to the cell, free Ellis and defeat Avrin | Ellis stops at the desk on his way out and gives you the sketch. Show it to the courier by Mina at Union Depot in St. Paul. |
-| St. Paul | Confront the shipment operation and Reed; acknowledge Mina's request; defeat Brannic; return to Minneapolis | The courier responds to the ring evidence. After Reed steps aside Mina immediately offers the date. A declined offer can be accepted later |
+| Minneapolis | Ask Jo about Ellis, witness Reed's recruitment and free Ellis. Beat Avrin for the Current Badge. | Defeat Voss, switch off the holding relay and open the cell. Inspect Ellis's desk just left of the Rail Dispatch entrance aisle to sketch the broken pump ring. Show the courier at Union Depot. |
+| St. Paul | Stop the shipment and defeat Reed. Hear Mina's request and earn the Capitol Badge. | Mina can offer the date again. Keep her roll call separate from the choice about airing the recording. Head back through Minneapolis to Route 5 or use the Fair's east gate. |
 
 Mina's acknowledged request carries the next lead in the current character
 revision. The depot timetable is distinct from the date Mina gives you.
@@ -207,7 +218,7 @@ an event's historical name.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | St. Cloud | Help Sera west of the station and defeat Saven | Sera walks to the window, sends her statement and warns Nell about the jammed lift. You both hear Nell answer on the speaker. If an older save stopped midway, speak to Sera or the clerk. |
-| Brainerd | Beat both shore trainers, defeat Sivren, hear the ranger's conflicting report and collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
+| Brainerd | Win on one bank, then win on the other or return the float. Defeat Sivren. | Show the Lake Badge to the ranger by the fishing pier. Ask when the boat ran aground. The ranger offers Surf. The north shore trail is walkable. |
 | Leech Lake | Meet Elle at the landing and take the optional canoe trip | Listen at the northern inlet and the island, then return to Elle. You can walk north to Bemidji. |
 | Bemidji | Use Cut to complete Orlis's course and ask the officer for the independent reference | The officer can compare a reading brought from Itasca |
 | Lake Itasca | Copy the independent field readings | At the timber footbridge, read the bank gauge or the notice on its west side. Both record the same date. After meeting the Brainerd ranger, the player recognizes her date |
@@ -223,10 +234,11 @@ supply for every northern story site.
 | --- | --- | --- |
 | Iron Range | Defeat the foreman, navigate haulage, sump and ventilation, then isolate the feed. Defeat Reed, stop the drive and accept Finn's offer. | The shutdown brings Finn to the east aisle, where he offers the meter. Decline and he will wait there. The empty case cannot award Finn's quest |
 | Grand Rapids | Offer the recovered meter to the technician and read the two dials or ask for help | The depot keeps the meter; the player takes a log copy. The technician recovers the two pump times for Duluth |
-| Duluth | Bring the depot times to the engineer and hear Ivy on the radio | The harbor signal follows the evidence. The player can respond immediately and earn Harbor separately |
-| Grand Marais | Rest, resupply and follow Gunflint | Gale at the field station has the spare part for the lighthouse keeper. The repair and Ryan's Baptism River cabin are optional. |
-| Boundary Waters shelter | Battle Hale after meeting the Duluth engineer | The assistant calls the boat crew and opens the hatch in the lower right. On an older save after the battle, speak to the assistant, Hale or the radio to finish this step. |
-| Boundary intake | Defeat Reed; stop the drive, close the sump and open the clean bypass; watch Kettlurk reach water and the crew move clear | Restoration follows the final acknowledged crew sequence. Declining the battle or control leaves it available |
+| Duluth | Bring the depot times to the harbor crew. Follow the matching pump numbers to the North Bell. | The signal brings news from the shore. Norek and the crews remain on rescue duty until the intake is safe. |
+| Grand Marais | Investigate the false evacuation warning. Follow the lead back to Union Depot in St. Paul. | Restore the dam keeper's voice and get the all-clear on the air. Take the west shore gate to Route 12. The lighthouse repair and Ryan's cabin are optional. |
+| Boundary Waters shelter | Confront Hale and use the radio to reach Ivy. | Take the southeast stairs at Cedar Tackle. Work through the freight landing, reservoir and crossing to reach the intake. |
+| Boundary intake | Defeat Reed, stop the drive, close the sump and open the clean bypass. | Stay until Ivy finishes the count. Read the clean bypass again to take the lift to Cedar Tackle. Ask the clerk for a ride to Duluth. |
+| Duluth, return | Beat Norek for the Harbor Badge. | Route 11 north leads to Split Rock. Take Ely Shore Pass west by the clinic. |
 | Ely | Heal, stock up and register; defeat Fern, Flint, Veil, Halden and Casey; record the party in the Hall of Fame | Registration requires all eight badges and restoration. With eight badges the registrar can identify the outstanding survey handoff. A blackout resets the run and preserves prior titles. Returning Champions can decline Casey’s rematch, prepare in the chamber and ask again with the same four wins. |
 
 The free Boundary basecamp, shelter and main trail junctions remain available
@@ -269,8 +281,9 @@ In Duluth, the Ore Warehouse tally keeper and the Union Hall host can be visited
 | --- | --- |
 | Take the readings from the Itasca marker | Reach the marker |
 | Hear Ivy's call in Duluth | Grand Rapids technician has recovered the meter times |
-| Confront Hale at the shelter | Duluth has connected Ivy and the harbor crew |
-| Enter the intake | Hale defeated and the shelter crew has opened the hatch |
+| Confront Hale at the shelter | Follow the harbor investigation and resolve the evacuation warning |
+| Enter the intake | Defeat Hale, reach Ivy and clear the waterworks |
+| Face Norek | Finish the rescue and return to Duluth |
 | Register for the Ely League | All eight badges and completed rescue |
 
 Cancellation, a full bag, a loss or an unfinished conversation must not strand

@@ -286,7 +286,14 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     assert!(!event(&c, REPORT));
     let comparison = r.data().maps["MnBemidji"].script_text_bodies["MnN2NorthMnBemidjiSignedText"]
         .commands.iter().filter_map(|row| row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
-    for phrase in ["water fall before dawn", "pump at dawn", "began at noon", "other statements before I sign", "ORLIS"] {
+    for phrase in [
+        "water fall before dawn",
+        "pump at dawn",
+        "began at noon",
+        "same ink blot",
+        "other statements before I sign",
+        "ORLIS",
+    ] {
         assert!(comparison.contains(phrase), "actual staged witness comparison: {comparison}");
     }
     page(&mut c, "MnN2NorthMnBemidjiOrlisPermitText");
@@ -415,7 +422,7 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     let warning = r.data().maps["MnR09Cave1F"].script_text_bodies["MnN2NorthMnR09Cave1FArrivalText"]
         .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
     for phrase in ["crew is trapped below", "drill gauge spiked", "foreman won't stop the tests", "Beat the foreman",
-        "stairs to the drill", "before another test", "bring Finn back alive"] {
+        "stairs to the drill", "before another test", "bring FINN back alive"] {
         assert!(warning.contains(phrase), "actual Nell urgency at mine entry: {warning}");
     }
     capture(&mut c, "nell-warning");
@@ -583,7 +590,7 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     );
     talk(&mut c, Up);
     page(&mut c, "MnRefineReedOfferText");
-    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "character-03-reed-no-orders")?;
+    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "character-03-reed-crew-bid")?;
     choice(&mut c, false);
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_REED_CHAMPION_DEFEATED"));
@@ -611,7 +618,8 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     page(&mut old, "MnRefineReedAfterText");
     old = super::minneapolis::capture(old, "NORTHSTAR_CHARACTER_ART", "character-04-reed-after")?;
     super::winona::cinematic_read(&mut old, "MnRefineReedAfterText", &[
-        "report is with MINA", "my real name", "cut the stop bell cord", "FINN was below", "my doing", "ordinary train tonight"]);
+        "cut the stop bell cord", "FINN was below", "HALE knows it", "still hires me",
+        "You cost me the chief's pay", "I'll take the night shift"]);
     assert!(old.snapshot()?.battle.is_none());
     Ok(())
 }
@@ -688,7 +696,7 @@ fn cinematic_st_paul_runner_visible_at_actual_road_and_return_ports() -> anyhow:
         // Read the actual unavoidable story text from each arrival, not a
         // static dialogue catalogue or an inferred quest flag.
         super::winona::cinematic_read(&mut c, "MnN2SouthMinaTipText", &[
-            "another pump at UNION DEPOT", "flooded her crew", "Bring Ellis's sketch",
+            "another pump at UNION DEPOT", "flooded her crew", "Bring your sketch of the split O",
             "northwest ST. PAUL", "won't let that pump leave",
         ]);
         assert!(event(&c,TIP));

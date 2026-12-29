@@ -1,7 +1,6 @@
 //! Optional field discoveries: physically readable lookout boards, a dry return trail,
 //! and rare-local habitats. No story gate, trainer, existing pickup or warp is moved.
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{append_scene, command as c, refresh_event_section, scene_pages};
 use crate::{GameDataSet, MapModule, TilesetDefinition};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
@@ -101,19 +100,9 @@ fn clear_wall_block(room: &MapModule, tiles: &TilesetDefinition, at: Point) -> R
     }
     Ok(())
 }
-fn pages(lines: &[&[&str]]) -> Result<Value> {
-    compile(
-        &lines
-            .iter()
-            .map(|p| AuthoredDialoguePage {
-                lines: p.iter().map(|s| s.to_string()).collect(),
-            })
-            .collect::<Vec<_>>(),
-    )
-}
-fn text(room: &mut MapModule, label: &str, lines: &[&[&str]]) -> Result<()> {
+fn text(room: &mut MapModule, label: &str) -> Result<()> {
     ensure!(
-        room.scripts.insert(label.into(), pages(lines)?).is_none(),
+        room.scripts.insert(label.into(), scene_pages(label)?).is_none(),
         "occupied discovery text {}:{label}",
         room.id
     );
@@ -127,27 +116,6 @@ fn rows(room: &mut MapModule, label: &str, program: Vec<Value>) -> Result<()> {
         "occupied discovery script {}:{label}",
         room.id
     );
-    Ok(())
-}
-fn append(room: &mut MapModule, label: &str, extra: &[&[&str]]) -> Result<()> {
-    let body = room
-        .scripts
-        .get_mut(label)
-        .and_then(Value::as_array_mut)
-        .with_context(|| format!("{}:{label} clue", room.id))?;
-    ensure!(
-        body.last().is_some_and(|x| x["command"] == "done"),
-        "discovery clue must have native terminator"
-    );
-    let end = body.pop().context("dialogue done")?;
-    let mut add = pages(extra)?
-        .as_array()
-        .context("new discovery pages")?
-        .clone();
-    add[0]["command"] = "para".into();
-    add.pop();
-    body.extend(add);
-    body.push(end);
     Ok(())
 }
 fn marker(
@@ -344,53 +312,15 @@ fn detroit(data: &mut GameDataSet) -> Result<()> {
                 .all(|p| neighbours(p).any(|n| after.contains(&n))),
         "optional Detroit path has no return"
     );
-    append(
-        &mut room,
-        "MN_COHESION_DETROIT_SIGNText",
-        &[
-            &["WILDLIFE TRAIL"],
-            &["Two lookout posts;", "check them both."],
-            &["One in the far", "southwest grove."],
-            &["The other by the", "northeast pines."],
-            &["Bring both marks", "back to this sign."],
-        ],
-    )?;
-    text(
-        &mut room,
+    append_scene(&mut room, "MN_COHESION_DETROIT_SIGNText", "MnExplDetroitTrailText")?;
+    for label in [
         "MnExplDetroitSouthText",
-        &[
-            &["SOUTH LOOKOUT"],
-            &["Fresh tracks in", "the tall grass."],
-            &["Mark recorded."],
-        ],
-    )?;
-    text(
-        &mut room,
         "MnExplDetroitNorthText",
-        &[
-            &["NORTH LOOKOUT"],
-            &["SHEDSTAG and", "HATCHRUSH roam"],
-            &["this quiet meadow."],
-            &["The narrow trail", "west is a return."],
-        ],
-    )?;
-    text(
-        &mut room,
         "MnExplDetroitReturn",
-        &[
-            &["Both marks saved!"],
-            &["A trail volunteer", "left SILVERPOWDER."],
-            &["It boosts Bug-type", "moves when held."],
-        ],
-    )?;
-    text(
-        &mut room,
         "MnExplDetroitDoneText",
-        &[
-            &["Both marks saved."],
-            &["The quiet meadow", "is always here."],
-        ],
-    )?;
+    ] {
+        text(&mut room, label)?;
+    }
     rows(
         &mut room,
         "MnExplDetroitSouthLookout",
@@ -462,30 +392,9 @@ fn preserve(data: &mut GameDataSet) -> Result<()> {
     let mut room = data.maps[PRESERVE].clone();
     let tiles = &data.tilesets[&room.attributes.tileset_name];
     marker(&mut room, tiles, (12, 10), (36, 6), "MnExplPineBlind")?;
-    append(
-        &mut room,
-        "MN_COHESION_PRESERVE_NOTICEText",
-        &[
-            &["For REVERLOON,", "take the east loop"],
-            &["to the pine blind", "at the north end."],
-        ],
-    )?;
-    text(
-        &mut room,
-        "MnExplPineBlindText",
-        &[
-            &["PINE BLIND"],
-            &["Listen for loon", "calls in the tall"],
-            &["grass north of", "this board."],
-            &["A shed BANDRAKE", "fang lies beneath"],
-            &["the lookout board."],
-        ],
-    )?;
-    text(
-        &mut room,
-        "MnExplPineBlindAgainText",
-        &[&["PINE BLIND"], &["REVERLOON favors", "the north grass."]],
-    )?;
+    append_scene(&mut room, "MN_COHESION_PRESERVE_NOTICEText", "MnExplPineLoopText")?;
+    text(&mut room, "MnExplPineBlindText")?;
+    text(&mut room, "MnExplPineBlindAgainText")?;
     rows(
         &mut room,
         "MnExplPineBlindAgain",
@@ -529,14 +438,7 @@ fn preserve(data: &mut GameDataSet) -> Result<()> {
 }
 fn rainy(data: &mut GameDataSet) -> Result<()> {
     let mut room = data.maps[RAINY].clone();
-    append(
-        &mut room,
-        "MnFallswarden_linesText",
-        &[
-            &["Watch VERNACAPE", "in the deep grass"],
-            &["on the east bank,", "above the inlet."],
-        ],
-    )?;
+    append_scene(&mut room, "MnFallswarden_linesText", "MnExplRainyBankText")?;
     publish(data, room)?;
     local_habitat(
         data,
@@ -549,14 +451,7 @@ fn rainy(data: &mut GameDataSet) -> Result<()> {
 }
 fn former(data: &mut GameDataSet) -> Result<()> {
     let mut room = data.maps[SHORES].clone();
-    append(
-        &mut room,
-        "MnBasinText_surveyor_compare",
-        &[
-            &["SILOHAWK nests in", "the grass between"],
-            &["the middle and", "lower terraces."],
-        ],
-    )?;
+    append_scene(&mut room, "MnBasinText_surveyor_compare", "MnExplFormerNestText")?;
     publish(data, room)?;
     local_habitat(
         data,

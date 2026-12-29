@@ -1,7 +1,7 @@
 //! The existing physical directories in the mail works name the actual lift
 //! plates. Their advice follows earned door/breaker receipts rather than
 //! sending a player with the pass back through the completed annex.
-use super::{c, put, text};
+use super::{c, put, scene_text};
 use crate::MapModule;
 use anyhow::{Result, ensure};
 
@@ -75,47 +75,9 @@ pub(super) fn sorting(room: &mut MapModule) -> Result<()> {
         "MnQualityMailRook",
         "MnQualityMailPower",
     );
-    text(
-        room,
-        "MnRadioDirectoryText",
-        &[
-            "B1 SORTING: CREW PASS NEEDED.",
-            "Northwest stair marked B2 leads to Exchange.",
-            "Take its far north LIFT A to reach the upper sorting annex. LIFT B at the east wall enters the vault office.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityMailPassText",
-        &[
-            "B1 SORTING: PASS ACCEPTED.",
-            "The red shutter is open. Take southeast LIFT C to the east Exchange bay. Find ROOK at the breaker.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityMailRookText",
-        &[
-            "B1 SORTING: BREAKER OFF.",
-            "LIFT C leads to the east Exchange bay. Use the breaker beside ROOK to power the studio.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityMailPowerText",
-        &[
-            "B1 SORTING: STUDIO POWER ON.",
-            "Use southwest LIFT D to the vault. Take the north B4 stair to the radio line room.",
-        ],
-    );
-    text(
-        room,
-        "MnRadioSorterText",
-        &[
-            "Take the northwest stair marked B2. From Exchange, take the far northwest LIFT A.",
-            "That leads to the upper sorting annex. LIFT B at its east wall takes you to PAX and the crew pass.",
-        ],
-    );
+    scene_text(room, "MnQualityMailPassText")?;
+    scene_text(room, "MnQualityMailRookText")?;
+    scene_text(room, "MnQualityMailPowerText")?;
     // The clerk is already in B1 Sorting, not in the vault. His retry
     // dialogue must describe the player's next step from this exact room.
     // The physical directory already handles the same three earned receipts.
@@ -132,19 +94,7 @@ pub(super) fn sorting(room: &mut MapModule) -> Result<()> {
         c("jumptextfaceplayer",&["MnRadioSorterText"]),
     ]);
     put(room,"MnRadioSorterRook",vec![c("jumptextfaceplayer",&["MnRadioSorterRookText"])]);
-    text(room,"MnRadioSorterPassText",&[
-        "You've got the pass! The southeast red shutter is open. Take LIFT C to the east Exchange bay. Battle ROOK beside the breaker.",
-    ]);
-    text(room,"MnRadioSorterRookText",&[
-        "ROOK's gone, but the studio is still dark. Take southeast LIFT C. Stand where ROOK stood and face north to switch on the breaker.",
-    ]);
-    text(
-        room,
-        "MnRadioSorterReadyText",
-        &[
-            "The studio has power. Southwest LIFT D leads back to the vault. Take its north B4 stair.",
-        ],
-    );
+    scene_text(room, "MnRadioSorterRookText")?;
     Ok(())
 }
 pub(super) fn exchange(room: &mut MapModule) -> Result<()> {
@@ -161,45 +111,8 @@ pub(super) fn exchange(room: &mut MapModule) -> Result<()> {
         "MnQualityTubeRook",
         "MnQualityTubePower",
     );
-    text(
-        room,
-        "MnRadioTubeText",
-        &[
-            "B2 EXCHANGE: CREW PASS NEEDED.",
-            "Follow this west bank of sorting tubes to LIFT A in the northwest. It reaches the upper sorting annex on B1.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityTubePassText",
-        &[
-            "B2 EXCHANGE: PASS ACCEPTED.",
-            "If the east bay is still cut off, take the south stair back to B1. The southeast LIFT C reaches ROOK and the breaker.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityTubeRookText",
-        &[
-            "B2 EXCHANGE: BREAKER OFF.",
-            "The east bay breaker must be on. Use LIFT C from B1 if the dividing gate is shut.",
-        ],
-    );
-    text(
-        room,
-        "MnQualityTubePowerText",
-        &[
-            "B2 EXCHANGE: STUDIO POWER ON.",
-            "The dividing gate is open. Take the north-center stair marked B3. Follow B4 to the broadcast line room.",
-        ],
-    );
-    text(
-        room,
-        "MnRadioPoweredText",
-        &[
-            "The gate slides up. The green B4 lamp comes on!",
-            "Follow the open corridor to the north-center stair marked B3. Inside the vault, take the stair marked B4.",
-        ],
-    );
+    scene_text(room, "MnQualityTubePassText")?;
+    scene_text(room, "MnQualityTubeRookText")?;
+    scene_text(room, "MnQualityTubePowerText")?;
     Ok(())
 }

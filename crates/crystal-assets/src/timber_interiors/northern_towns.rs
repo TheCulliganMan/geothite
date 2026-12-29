@@ -30,13 +30,11 @@ pub(crate) struct Resident {
     pub sprite: String,
     pub at: [u16; 2],
     pub facing: String,
-    pub pages: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct Sign {
     pub at: [u16; 2],
-    pub pages: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -45,8 +43,6 @@ pub(crate) struct Quest {
     pub claimed: String,
     pub item: String,
     pub count: u16,
-    pub complete: Vec<Vec<String>>,
-    pub again: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]

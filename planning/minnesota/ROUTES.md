@@ -28,8 +28,12 @@ includes two discoveries on the new walks.
 The client installs the [new teams and dialogue](story.json) from
 `route_recruits` after the fixed approaches and Rose Walk, before the phone
 collects rematches. A template supplies class, sprite, battle music and AI.
-Each recruit has its own party, victory flag and four conversations. Keep
-the event order of returning trainers intact when adding someone.
+Each recruit has its own party, victory flag and four conversations. Write
+the challenge in `seen`, the trainer's concession in `won`, the trainer's
+victory in `lost` and the return visit in `after`. The build folds these
+lines into the same set of native pages as the anglers, miners and rangers.
+Edit those three groups directly in `scene_dialogue`. Keep the event order
+of returning trainers intact when adding someone.
 
 [Movement](routes/trainer-movement.json) uses local walking tiles. A line
 begins at its west or north endpoint. Clockwise loops start at the upper
@@ -91,8 +95,10 @@ Use the [paired pack recipe](../../docs/game-content.md#minnesota-trails)
 to include the matching event and save changes.
 
 The 22 former checkpoints now have off-road day and night shifts. Each
-worker has a separate interaction script and a `trail_shifts` entry in
-[story.json](story.json) keyed by the original object ID. Give each worker
+worker has a separate interaction script. In [story.json](story.json),
+`trail_shifts` stores the post and facing by original object ID. The pages
+for both new and existing packs live under the map and `MnShift` text
+label in `character_dialogue`. Give each worker
 a clear floor tile and an open approach in the direction they face. The
 map chooses a shift on entry. Neither worker controls passage.
 
@@ -149,9 +155,13 @@ Inside the clearing, the route's rarest grass slot trades places with the
 10% slot at each time of day. Levels and the frequency of encounters stay
 the same. The rest of the route keeps its original table.
 
-One resident per route adds a [rumor](story.json) to their ordinary
-conversation until the player collects the path item. Keep observation
-flags on both branches of these conversations. The Trails section after
+Each gated path names a local `speaker`. In [the story](story.json),
+`character_dialogue` holds two conversations for that speaker. Use
+`MnR04TrailRumorText` for the gardener's clue and `MN_R04_GARDENERText`
+for the new row of roses after the bottle is found. Either can be the
+player's first conversation. The item receipt chooses between them.
+Keep observation flags on both branches, especially the meadow report
+on Route 18 and the prairie report on Route 19. The Trails section after
 Field Notes reads the same item receipts for its 20 stamps. Its seven
 bonus caches and 12 regional goals use their own existing flags.
 

@@ -3,8 +3,9 @@ use crystal_core::map::{CoordEvent, ObjectEvent};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, put, refresh_event_section};
+use crate::runtime_script_authoring::{
+    command as c, put, refresh_event_section, scene_dialogue, scene_text,
+};
 use crate::{GameDataSet, MapModule};
 
 const FAIR: &str = "EVENT_MN_N2_FAIR_WELCOME";
@@ -24,19 +25,12 @@ const KETTLE: &str = "EVENT_MN_N2_KETTLE_WELCOME";
 const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
 const END: &str = "MnN2OptionalEnd";
 
-fn text(room: &mut MapModule, name: &str, lines: &[&str]) -> Result<()> {
-    let pages = lines
-        .chunks(2)
-        .map(|line| AuthoredDialoguePage {
-            lines: line.iter().map(|s| (*s).to_owned()).collect(),
-        })
-        .collect::<Vec<_>>();
+fn text(room: &mut MapModule, name: &str) -> Result<()> {
     ensure!(
         !room.scripts.contains_key(name),
         "duplicate optional text {name}"
     );
-    room.scripts.insert(name.into(), compile(&pages)?);
-    Ok(())
+    scene_text(room, name)
 }
 
 fn speech(name: &str) -> Vec<Value> {
@@ -48,9 +42,9 @@ fn speech(name: &str) -> Vec<Value> {
     ]
 }
 
-fn terminal(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
+fn terminal(room: &mut MapModule, label: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(room, &body, lines)?;
+    text(room, &body)?;
     put(room, label, vec![c("jumptext", &[&body])])
 }
 
@@ -135,12 +129,11 @@ fn offer_at(
     seen: &str,
     host: &str,
     tiles: &[(u16, u16)],
-    lines: &[&str],
 ) -> Result<()> {
     let prompt = format!("{label}Text");
     let yes = format!("{label}Accept");
     let no = format!("{label}Decline");
-    text(room, &prompt, lines)?;
+    text(room, &prompt)?;
     ensure!(
         room.scripts.contains_key(host),
         "missing local activity {host}"
@@ -230,52 +223,11 @@ fn fair(room: &mut MapModule) -> Result<()> {
     ensure!((oat.x, oat.y) == (27, 48), "show-ring OATLET has moved");
     oat.object_identifier = Some(animal.into());
     let offers = "MnN2OptionalFairOffer";
-    text(
-        room,
-        "MnN2OptionalFairOfferText",
-        &[
-            "CHILD: OATLET!",
-            "Come back!",
-            "STEWARD: It got",
-            "out of the ring.",
-            "Could you help us",
-            "guide it home?",
-        ],
-    )?;
-    text(
-        room,
-        "MnN2OptionalFairRunText",
-        &[
-            "There it goes!",
-            "Across the aisle!",
-            "Follow us west!",
-            "To the show ring.",
-        ],
-    )?;
-    text(
-        room,
-        "MnN2OptionalFairReturnText",
-        &[
-            "Safe at last!",
-            "Thanks, trainer.",
-            "Here is the ring.",
-            "Visit the judge.",
-            "Barn, dairy and",
-            "midway give stamps",
-            "Come back for the",
-            "BLUE RIBBON!",
-        ],
-    )?;
-    terminal(
-        room,
-        "MnN2OptionalFairDecline",
-        &["No worries. Meet", "me here if ready."],
-    )?;
-    terminal(
-        room,
-        "MnN2OptionalFairAfter",
-        &["OATLET is safe.", "Try the fair games"],
-    )?;
+    text(room, "MnN2OptionalFairOfferText")?;
+    text(room, "MnN2OptionalFairRunText")?;
+    text(room, "MnN2OptionalFairReturnText")?;
+    terminal(room, "MnN2OptionalFairDecline")?;
+    terminal(room, "MnN2OptionalFairAfter")?;
     put(
         room,
         "MnN2OptionalFairNo",
@@ -426,54 +378,17 @@ fn repair_baked_fair_cast(data: &mut GameDataSet) -> Result<()> {
     if changed {publish(data,room)?;}
     Ok(())
 }
-const MILLE_KID_LINES: &[&str] = &[
-    "My first derby!", "Fish from the pier",
-    "or marked holes", "when ice forms.",
-    "DOT counts bites,", "not just catches.",
-];
-const MILLE_ENTRY_LINES: &[&str] = &[
-    "ANGLER: See the", "lake over there?",
-    "Fish jump in open", "water or wait down",
-    "under ice. See?", "The local derby:",
-    "Try a ROD off the", "pier or marked",
-    "ice fishing hole.", "DOT is southeast",
-    "by the long dock.", "DOT counts bites.",
-    "Enter only if you", "want to fish.",
-];
-const MILLE_PIER_LINES: &[&str] = &[
-    "DOT: Here we are!", "Fish from the pier",
-    "or a marked hole.", "No catch needed.",
-    "Want to try our", "local derby?",
-];
-const MILLE_NIGHT_LINES: &[&str] = &[
-    "DOT: The intake", "crew is safe!",
-    "Hook LATCHUSK at", "night here with",
-    "a SUPER ROD.", "Use open water or",
-    "marked ice holes.", "No catch needed.",
-    "Need a rod? The", "ROUTE 6 house by",
-    "the east-bank pier", "has a SUPER ROD.",
-    "I'll give you my", "KING'S ROCK!",
-];
-
 fn mille(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let kid = "MnN2OptionalMilleKid";
     actor(room, kid, "SPRITE_YOUNGSTER", (5, 11))?;
-    terminal(
-        room,
-        kid,
-        MILLE_KID_LINES,
-    )?;
-    text(
-        room,
-        "MnN2OptionalMilleMeetText",
-        MILLE_ENTRY_LINES,
-    )?;
+    terminal(room, kid)?;
+    text(room, "MnN2OptionalMilleMeetText")?;
     // This is an existing shore judge text, not a new optional-scene ID.
     // Keep the duplicate guard for every genuinely new optional-script label.
     ensure!(room.scripts.remove("MnLakeNightText").is_some(),
         "actual derby night prize cue");
-    text(room, "MnLakeNightText", MILLE_NIGHT_LINES)?;
+    text(room, "MnLakeNightText")?;
     movement(room, "MnN2OptionalMilleWalk", &["RIGHT", "RIGHT"])?;
     let mut body = vec![c("turnobject", &[kid, "DOWN"])];
     body.extend(speech("MnN2OptionalMilleMeetText"));
@@ -491,7 +406,6 @@ fn mille(room: &mut MapModule) -> Result<()> {
         MILLE_PIER,
         "MnLakeJudge",
         &[(21, 23), (20, 22), (22, 22)],
-        MILLE_PIER_LINES,
     )
 }
 
@@ -499,38 +413,8 @@ fn detroit(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let guide = "MnN2OptionalDetroitRanger";
     actor(room, guide, "SPRITE_POKEFAN_M", (13, 21))?;
-    terminal(
-        room,
-        guide,
-        &[
-            "Landing washed out",
-            "in the last storm.",
-            "The beach warden",
-            "is west of me.",
-            "Get a lake card",
-            "at the STATION.",
-            "The dock angler",
-            "knows ICE BEAM.",
-        ],
-    )?;
-    text(
-        room,
-        "MnN2OptionalDetroitText",
-        &[
-            "RANGER: Hold up!",
-            "The landing washed",
-            "out in a storm.",
-            "We need volunteers",
-            "for our patrol.",
-            "Get a card at the",
-            "STATION northwest.",
-            "Then report to the",
-            "beach warden.",
-            "Want ICE BEAM?",
-            "Ask the dock host",
-            "at the south shore",
-        ],
-    )?;
+    terminal(room, guide)?;
+    text(room, "MnN2OptionalDetroitText")?;
     // A safe local actor approaches each arrival, then returns to the beach road.
     for (suffix, tiles, stage_pos, dirs) in [
         (
@@ -577,13 +461,6 @@ fn detroit(room: &mut MapModule) -> Result<()> {
         DETROIT_PATROL,
         "MN_DETROIT_BEACH_WARDEN",
         &[(9, 21), (8, 20)],
-        &[
-            "WARDEN: This is",
-            "our damaged shore.",
-            "We record a catch",
-            "on our lake patrol",
-            "Hear the details?",
-        ],
     )?;
     offer_at(
         room,
@@ -592,13 +469,6 @@ fn detroit(room: &mut MapModule) -> Result<()> {
         DETROIT_DOCK,
         "MN_DETROIT_DOCK_ANGLER",
         &[(22, 29), (21, 28)],
-        &[
-            "ANGLER: See that",
-            "landing? My line's",
-            "out by the shore.",
-            "Want to learn",
-            "about ICE BEAM?",
-        ],
     )
 }
 
@@ -606,39 +476,8 @@ fn moor(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let worker = "MnN2OptionalMoorWorker";
     actor(room, worker, "SPRITE_POKEFAN_M", (28, 13))?;
-    terminal(
-        room,
-        worker,
-        &[
-            "Our berry press",
-            "is south of MART.",
-            "Try a special BALL",
-            "Prairie runners:",
-            "LYLE, JUNE, FINCH.",
-            "Report to the man",
-            "between the shops.",
-        ],
-    )?;
-    text(
-        room,
-        "MnN2OptionalMoorText",
-        &[
-            "WORKER: The cart!",
-            "A crate broke.",
-            "Berry shells went",
-            "all over the road.",
-            "Our local co-op",
-            "has a berry press.",
-            "It makes special",
-            "BALLS from shells.",
-            "South of the MART.",
-            "We need runners:",
-            "LYLE, JUNE, FINCH.",
-            "Beat all three.",
-            "The levee helper",
-            "has your prize.",
-        ],
-    )?;
+    terminal(room, worker)?;
+    text(room, "MnN2OptionalMoorText")?;
     movement(room, "MnN2OptionalMoorWalk", &["LEFT", "LEFT", "LEFT"])?;
     let mut rows = speech("MnN2OptionalMoorText");
     rows.extend([c("applymovement", &[worker, "MnN2OptionalMoorWalk"])]);
@@ -651,87 +490,18 @@ fn moor(room: &mut MapModule) -> Result<()> {
         MOOR_PRESS,
         "MN_MOORHEAD_COMMUNITY_STARTS",
         &[(22, 15), (21, 16)],
-        &[
-            "WORKER: The press!",
-            "Berry shells in,",
-            "special BALLS out.",
-            "Try it yourself?",
-        ],
     )
 }
 
-const FALLS_CIRCUIT_REGISTERED: &[&str] = &[
-    "You are signed up!",
-    "Finish your badges",
-    "and get the DULUTH",
-    "harbor signal.",
-    "Then cross RAINY",
-    "RIVER for the trip",
-];
-const FALLS_CIRCUIT_OFFER: &[&str] = &[
-    "Register for an",
-    "optional circuit?",
-    "Once you have all",
-    "eight badges and",
-    "the harbor signal,",
-    "cross RAINY RIVER",
-    "to BOUNDARY WATERS",
-    "Then return to our",
-    "ranger at CENTER.",
-];
-const FALLS_CIRCUIT_WELCOME: &[&str] = &[
-    "RANGER: A squall",
-    "is coming!",
-    "Don't cross the",
-    "river on thin ice.",
-    "WORKER: We have",
-    "marked ice holes",
-    "and a safe path.",
-    "Visit the weather",
-    "station northeast.",
-    "We register an",
-    "optional circuit.",
-    "Entry: 7 badges.",
-    "Cross: 8 badges",
-    "and harbor signal",
-];
-const FALLS_CIRCUIT_RANGER: &[&str] = &[
-    "Our ranger circuit",
-    "is optional.",
-    "Seven badges to",
-    "register at the",
-    "northeast lab.",
-    "Cross with eight",
-    "and the lighthouse",
-    "signal at DULUTH.",
-];
 fn falls(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let ranger = "MnN2OptionalFallsRanger";
     let worker = "MnN2OptionalFallsWeather";
     actor(room, ranger, "SPRITE_POKEFAN_M", (19, 23))?;
     actor(room, worker, "SPRITE_SCIENTIST", (21, 23))?;
-    terminal(
-        room,
-        ranger,
-        FALLS_CIRCUIT_RANGER,
-    )?;
-    terminal(
-        room,
-        worker,
-        &[
-            "Storm readings",
-            "are at the county",
-            "weather station.",
-            "Follow the road",
-            "northeast to it.",
-        ],
-    )?;
-    text(
-        room,
-        "MnN2OptionalFallsText",
-        FALLS_CIRCUIT_WELCOME,
-    )?;
+    terminal(room, ranger)?;
+    terminal(room, worker)?;
+    text(room, "MnN2OptionalFallsText")?;
     movement(room, "MnN2OptionalFallsWalk", &["UP", "UP", "UP"])?;
     let mut rows = speech("MnN2OptionalFallsText");
     rows.extend([c("applymovement", &[worker, "MnN2OptionalFallsWalk"])]);
@@ -747,25 +517,9 @@ fn weather(room: &mut MapModule) -> Result<()> {
         .context("existing weather station worker")?
         .clone();
     room.scripts.insert("MnN2OptionalWeatherOld".into(), old);
-    text(
-        room,
-        "MnN2OptionalWeatherOffer",
-        FALLS_CIRCUIT_OFFER,
-    )?;
-    terminal(
-        room,
-        "MnN2OptionalWeatherRegistered",
-        FALLS_CIRCUIT_REGISTERED,
-    )?;
-    terminal(
-        room,
-        "MnN2OptionalWeatherBadge",
-        &[
-            "Seven badges are",
-            "needed for entry.",
-            "Ask me again then.",
-        ],
-    )?;
+    text(room, "MnN2OptionalWeatherOffer")?;
+    terminal(room, "MnN2OptionalWeatherRegistered")?;
+    terminal(room, "MnN2OptionalWeatherBadge")?;
     put(
         room,
         "MnN2OptionalWeatherAccept",
@@ -794,21 +548,6 @@ fn weather(room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 
-const STILLROOT_WARDEN_LINES: &[&str] = &[
-    "Champion! See the", "frost tracks here?",
-    "The grove is open.", "Read the old log,",
-    "print and moss.", "Then decide what",
-    "moved in the snow.",
-];
-const STILLROOT_ENTRY_LINES: &[&str] = &[
-    "Frosted footprints", "cross the path.",
-    "A worn log lies", "west of the pond.",
-    "A footprint is", "in the clearing.",
-    "Moss hangs east.", "Examine all three.",
-    "Then decide what", "moved in the snow.",
-    "If you are wrong,", "read a clue again.",
-];
-
 fn still_road(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let warden = "MnN2OptionalStillrootWarden";
@@ -823,11 +562,7 @@ fn still_road(room: &mut MapModule) -> Result<()> {
             c("jumptext", &["MnN2OptionalStillrootWardenText"]),
         ],
     )?;
-    text(
-        room,
-        "MnN2OptionalStillrootWardenText",
-        STILLROOT_WARDEN_LINES,
-    )?;
+    text(room, "MnN2OptionalStillrootWardenText")?;
     put(
         room,
         "MnN2OptionalStillrootObjects",
@@ -853,11 +588,7 @@ fn still_road(room: &mut MapModule) -> Result<()> {
 
 fn still_grove(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
-    text(
-        room,
-        "MnN2OptionalStillText",
-        STILLROOT_ENTRY_LINES,
-    )?;
+    text(room, "MnN2OptionalStillText")?;
     let mut rows = vec![c("checkevent", &[TITLE]), c("iffalse", &[END])];
     rows.extend(speech("MnN2OptionalStillText"));
     scene(room, "MnN2OptionalStillEntry", STILL, rows)?;
@@ -868,30 +599,15 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
         vec![c("closetext", &[]), c("end", &[])],
     )?;
     // Never grant observations on mere arrival. Each prompt is freely declined.
-    for (idx, flag, point, lines) in [
-        (
-            0,
-            "EVENT_MN_ANCIENT_MIRE_TIMBER",
-            (12, 17),
-            vec!["A worn timber.", "Examine the log?"],
-        ),
-        (
-            1,
-            "EVENT_MN_ANCIENT_MIRE_FOOTPRINT",
-            (15, 22),
-            vec!["A frost print.", "Examine it?"],
-        ),
-        (
-            2,
-            "EVENT_MN_ANCIENT_MIRE_MOSS",
-            (19, 15),
-            vec!["Something glows.", "Look at the moss?"],
-        ),
+    for (idx, flag, point) in [
+        (0, "EVENT_MN_ANCIENT_MIRE_TIMBER", (12, 17)),
+        (1, "EVENT_MN_ANCIENT_MIRE_FOOTPRINT", (15, 22)),
+        (2, "EVENT_MN_ANCIENT_MIRE_MOSS", (19, 15)),
     ] {
         let label = format!("MnN2OptionalStillClue{idx}");
         let prompt = format!("{label}Text");
         let clue = format!("MnAncientClue{idx}");
-        text(room, &prompt, &lines)?;
+        text(room, &prompt)?;
         put(
             room,
             &label,
@@ -912,53 +628,6 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
     }
     Ok(())
 }
-
-const KETTLE_ENTRY_LINES: &[&str] = &[
-    "RANGER: A wake!",
-    "The water is back.",
-    "KETTLURK came up",
-    "by the twin falls.",
-    "Take the left cut",
-    "between the rocks.",
-    "Follow it north.",
-    "Round the boulder.",
-    "At the upper pool",
-    "take the east lip.",
-    "Stand by its horns",
-    "and face west.",
-    "Press A to meet.",
-    "No WATERFALL is",
-    "needed to meet it.",
-    "You can leave it",
-    "in peace, too.",
-];
-
-const KETTLE_RETURN_LINES: &[&str] = &[
-    "RANGER: See that",
-    "leaf with a hole?",
-    "It came back from",
-    "the twin falls!",
-    "Walk left into the",
-    "rock cut. Go north",
-    "Round the boulder.",
-    "Find the pool.",
-    "From its east lip,",
-    "face west. Press A",
-    "If KETTLURK dives,",
-    "go back to CEDAR",
-    "APPROACH, then",
-    "climb here again.",
-    "You don't have to",
-    "battle it at all.",
-];
-
-const KETTLE_WAKE_LINES: &[&str] = &[
-    "A ripple spreads.",
-    "KETTLURK was here.",
-    "On the pool's east",
-    "edge, face west.",
-    "Press A to meet.",
-];
 
 const KETTLE_ENTRY_SCRIPT: &str = "MnN2OptionalKettleEntry";
 
@@ -1002,11 +671,7 @@ fn repair_baked_kettle_lane(data: &mut GameDataSet) -> Result<()> {
 
 fn kettle(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
-    text(
-        room,
-        "MnN2OptionalKettleText",
-        KETTLE_ENTRY_LINES,
-    )?;
+    text(room, "MnN2OptionalKettleText")?;
     let keeper_script = "MnDevilsKettleRanger";
     let actor = room
         .objects
@@ -1041,17 +706,9 @@ fn kettle(room: &mut MapModule) -> Result<()> {
             c("iftrue", &["MnN2KettleRangerQuiet"]),
             c("jumptext", &["MnN2KettleRangerReturnText"]),
         ];
-        terminal(room,"MnN2KettleRangerWaiting", &[
-            "RANGER: The stream", "is flowing again.",
-            "But that hollow", "wake hasn't come.",
-            "Finish the rescue", "at the waterworks.",
-        ])?;
-        terminal(room,"MnN2KettleRangerQuiet", &[
-            "RANGER: The leaf", "came back ashore.",
-            "KETTLURK left the", "pool with you.",
-            "There's no need", "to search here.",
-        ])?;
-        text(room,"MnN2KettleRangerReturnText", KETTLE_RETURN_LINES)?;
+        terminal(room, "MnN2KettleRangerWaiting")?;
+        terminal(room, "MnN2KettleRangerQuiet")?;
+        text(room, "MnN2KettleRangerReturnText")?;
     }
     movement(room, "MnN2OptionalKettleMeet", &["DOWN", "DOWN", "DOWN"])?;
     let mut rows = vec![
@@ -1071,11 +728,7 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     complete_kettle_entry_lane(room)?;
     let animal = "MN_DEVILS_KETTLURK";
     movement(room, "MnN2OptionalKettleRipple", &["LEFT", "RIGHT"])?;
-    text(
-        room,
-        "MnN2OptionalKettleWakeText",
-        KETTLE_WAKE_LINES,
-    )?;
+    text(room, "MnN2OptionalKettleWakeText")?;
     let mut reveal = vec![
         c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
         c("iffalse", &[END]),
@@ -1094,48 +747,11 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     )
 }
 
-// The four reviewed pages are intentionally available in runtime-only builds.
-// The parity test below checks them against the authoring story source; do not
-// embed the entire authoring story in desktop or WASM release binaries.
-const DETROIT_OBSERVATION_CUES: &[(&str, &[&[&str]])] = &[
-    (
-        "MnDetroitNotesMissingText",
-        &[
-            &["RANGER: The wind", "fooled my map!"],
-            &["Which way does", "the spring flow?"],
-            &["Take the north", "gate to ROUTE 19."],
-            &["Read three signs", "or ask the two"],
-            &["walkers there."],
-            &["Return here with", "all three findings"],
-            &["for a MAX REPEL."],
-            &["You still need:"],
-        ],
-    ),
-    (
-        "MnDetroitPineNoteText",
-        &[
-            &["PINES: Read the", "sign on the east"],
-            &["road to ITASCA."],
-            &["Or ask the walker", "north of flowers."],
-        ],
-    ),
-    (
-        "MnDetroitWetlandNoteText",
-        &[
-            &["POND: Read the", "sign northeast of"],
-            &["the flower bend."],
-            &["Or ask the walker", "north of flowers."],
-            &["Which way do the", "pond grasses bend?"],
-        ],
-    ),
-    (
-        "MnDetroitPrairieNoteText",
-        &[
-            &["FLOWERS: Read the", "sign at the south"],
-            &["flower bend."],
-            &["Or ask the elder", "near that bend."],
-        ],
-    ),
+const DETROIT_OBSERVATION_CUES: &[&str] = &[
+    "MnDetroitNotesMissingText",
+    "MnDetroitPineNoteText",
+    "MnDetroitWetlandNoteText",
+    "MnDetroitPrairieNoteText",
 ];
 
 // The hosted pack can already contain the observation-loop manifest and
@@ -1152,18 +768,12 @@ fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
     {
         return Ok(());
     }
-    for &(label, lines) in DETROIT_OBSERVATION_CUES {
+    for &label in DETROIT_OBSERVATION_CUES {
         ensure!(
             room.scripts.contains_key(label),
             "missing installed Detroit clue {label}"
         );
-        let pages = lines
-            .iter()
-            .map(|page| AuthoredDialoguePage {
-                lines: page.iter().map(|line| (*line).to_owned()).collect(),
-            })
-            .collect::<Vec<_>>();
-        room.scripts.insert(label.into(), compile(&pages)?);
+        scene_text(&mut room, label)?;
     }
     publish(data, room)
 }
@@ -1172,27 +782,28 @@ fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
 // and their cached parsed mirrors; none of the entry flags or interactions
 // are changed. This is the same source that the fresh authoring path uses.
 fn refresh_optional_travel_cues(data: &mut GameDataSet) -> Result<()> {
-    for (map, updates) in [
-        ("MnMilleLacs", &[("MnN2OptionalMilleKidText", MILLE_KID_LINES),
-            ("MnN2OptionalMilleMeetText", MILLE_ENTRY_LINES),
-            ("MnN2OptionalMillePierText", MILLE_PIER_LINES),
-            ("MnLakeNightText", MILLE_NIGHT_LINES)][..]),
-        ("MnInternationalFalls", &[("MnN2OptionalFallsText", FALLS_CIRCUIT_WELCOME),
-            ("MnN2OptionalFallsRangerText", FALLS_CIRCUIT_RANGER)][..]),
-        ("MnInternationalFallsWeatherStation", &[("MnN2OptionalWeatherOffer", FALLS_CIRCUIT_OFFER),
-            ("MnN2OptionalWeatherRegisteredText", FALLS_CIRCUIT_REGISTERED)][..]),
-        ("MnR08C00R00", &[("MnN2OptionalStillrootWardenText", STILLROOT_WARDEN_LINES)][..]),
-        ("MnStillrootGrove", &[("MnN2OptionalStillText", STILLROOT_ENTRY_LINES)][..]),
-        ("MnDevilsKettle", &[("MnN2OptionalKettleText", KETTLE_ENTRY_LINES),
-            ("MnN2KettleRangerReturnText", KETTLE_RETURN_LINES),
-            ("MnN2OptionalKettleWakeText", KETTLE_WAKE_LINES)][..]),
+    for map in [
+        "MnStateFairgrounds",
+        "MnMilleLacs",
+        "MnDetroitLakes",
+        "MnMoorhead",
+        "MnInternationalFalls",
+        "MnInternationalFallsWeatherStation",
+        "MnR08C00R00",
+        "MnStillrootGrove",
+        "MnDevilsKettle",
     ] {
         let Some(mut room) = data.maps.get(map).cloned() else { continue };
         let mut changed = false;
-        for (label, lines) in updates {
-            if let Some(previous) = room.scripts.remove(*label) {
-                text(&mut room, label, lines)?;
-                changed |= room.scripts.get(*label) != Some(&previous);
+        for (label, old) in &mut room.scripts {
+            if (label.starts_with("MnN2Optional")
+                || label.starts_with("MnN2KettleRanger")
+                || label == "MnLakeNightText")
+                && let Some(pages) = scene_dialogue().get(label)
+                && old != pages
+            {
+                old.clone_from(pages);
+                changed = true;
             }
         }
         if changed {
@@ -1284,6 +895,8 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+    use crate::runtime_script_authoring::{scene_pages, scene_words};
 
     #[test]
     fn fresh_mille_optional_authoring_replaces_the_native_night_text_once() -> Result<()> {
@@ -1380,9 +993,8 @@ mod tests {
         ];
         put(&mut room, "MnLakeJudge", judge.clone())?;
         mille(&mut room)?;
-        let expected = MILLE_NIGHT_LINES.chunks(2).map(|pair| AuthoredDialoguePage {
-            lines: pair.iter().map(|v| (*v).to_owned()).collect(),
-        }).collect::<Vec<_>>();
+        let expected: Vec<AuthoredDialoguePage> =
+            serde_json::from_value(canonical["scene_dialogue"]["MnLakeNightText"].clone())?;
         assert_eq!(room.scripts["MnLakeNightText"], compile(&expected)?);
         assert_eq!(room.scripts["MnLakeFinal"], Value::Array(original));
         assert_eq!(room.scripts["MnLakeJudge"], Value::Array(judge));
@@ -1390,38 +1002,36 @@ mod tests {
             Value::Array(vec![c("closetext", &[]), c("sjump", &["MnLakeJudge"])]));
         assert_eq!(room.objects.iter().filter(|a| a.script == "MnN2OptionalMilleKid").count(), 1);
         assert_eq!(room.events.coord_events.iter().filter(|e| e.script_name == "MnN2OptionalMilleEntry").count(), 4);
-        assert!(text(&mut room, "MnN2OptionalMilleMeetText", MILLE_ENTRY_LINES).is_err());
+        assert!(text(&mut room, "MnN2OptionalMilleMeetText").is_err());
         Ok(())
     }
 
     #[test]
     fn falls_optional_circuit_dialogue_has_distinct_registration_and_crossing_requirements() -> Result<()> {
-        for lines in [FALLS_CIRCUIT_RANGER, FALLS_CIRCUIT_WELCOME, FALLS_CIRCUIT_OFFER, FALLS_CIRCUIT_REGISTERED] {
-            let pages = lines.chunks(2).map(|pair| AuthoredDialoguePage {
-                lines: pair.iter().map(|v| (*v).to_owned()).collect()
-            }).collect::<Vec<_>>();
-            compile(&pages)?;
+        for label in [
+            "MnN2OptionalFallsRangerText",
+            "MnN2OptionalFallsText",
+            "MnN2OptionalWeatherOffer",
+            "MnN2OptionalWeatherRegisteredText",
+        ] {
+            assert!(!scene_words(label)?.is_empty());
         }
-        let welcome = FALLS_CIRCUIT_WELCOME.join(" ");
+        let welcome = scene_words("MnN2OptionalFallsText")?;
         assert!(welcome.contains("optional circuit."));
         assert!(welcome.contains("Entry: 7 badges."));
         assert!(welcome.contains("Cross: 8 badges and harbor signal"));
-        assert!(FALLS_CIRCUIT_OFFER.join(" ").contains("eight badges and the harbor signal"));
+        assert!(scene_words("MnN2OptionalWeatherOffer")?.contains("eight badges and the harbor signal"));
         Ok(())
     }
 
     #[test]
     fn kettle_clues_explain_actual_east_bank_interaction_and_retry() -> Result<()> {
-        for lines in [KETTLE_ENTRY_LINES, KETTLE_RETURN_LINES, KETTLE_WAKE_LINES] {
-            let pages = lines.chunks(2).map(|pair| AuthoredDialoguePage {
-                lines: pair.iter().map(|v| (*v).to_owned()).collect()
-            }).collect::<Vec<_>>();
-            compile(&pages)?;
-            let words = lines.join(" ");
+        for label in ["MnN2OptionalKettleText", "MnN2KettleRangerReturnText", "MnN2OptionalKettleWakeText"] {
+            let words = scene_words(label)?;
             assert!(words.contains("east") && words.contains("face west") && words.contains("Press A"));
         }
-        let entry = KETTLE_ENTRY_LINES.join(" ");
-        let repeat = KETTLE_RETURN_LINES.join(" ");
+        let entry = scene_words("MnN2OptionalKettleText")?;
+        let repeat = scene_words("MnN2KettleRangerReturnText")?;
         assert!(entry.contains("Take the left cut between the rocks.") && entry.contains("Follow it north.") && entry.contains("Round the boulder.") && entry.contains("No WATERFALL is needed"));
         assert!(repeat.contains("Walk left into the rock cut. Go north") && repeat.contains("Round the boulder.") && repeat.contains("go back to CEDAR APPROACH"));
         Ok(())
@@ -1433,13 +1043,16 @@ mod tests {
             "../../../planning/minnesota/story.json"
         ))
         .expect("canonical Minnesota story");
-        for &(label, lines) in DETROIT_OBSERVATION_CUES {
+        for &label in DETROIT_OBSERVATION_CUES {
             let canonical = &story["dialogue_overhaul"]["texts"]
                 ["MnDetroitLakesRangerCabin"][label];
-            assert_eq!(&serde_json::to_value(lines).unwrap(), canonical, "{label}");
             let pages: Vec<AuthoredDialoguePage> =
                 serde_json::from_value(canonical.clone()).expect("reviewed native pages");
-            compile(&pages).expect("valid native pages");
+            assert_eq!(
+                scene_pages(label).expect("runtime directions"),
+                compile(&pages).expect("valid native pages"),
+                "{label}"
+            );
         }
     }
 }

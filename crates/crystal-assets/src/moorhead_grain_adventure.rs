@@ -1,7 +1,7 @@
 //! A local, optional grain-quality investigation at Moorhead's existing
 //! south exchange. The clue is the physical sorter, not a hidden code note.
 //! No geometry, services, existing actors or route/league receipts change.
-use crate::runtime_script_authoring::{choice, command as c, put, text};
+use crate::runtime_script_authoring::{choice, command as c, put, scene_line, scene_text};
 use crate::world_quests_north::edit;
 use crate::{GameDataSet, MapModule, TrainerPortraitOverrides};
 use anyhow::{Context, Result, ensure};
@@ -41,11 +41,6 @@ fn end() -> Value {
 fn close() -> Vec<Value> {
     vec![c("closetext", &[]), end()]
 }
-fn line(room: &mut MapModule, label: &str, words: &[&str]) -> Result<()> {
-    let body = format!("{label}Text");
-    text(room, &body, words);
-    put(room, label, vec![c("jumptext", &[&body])])
-}
 fn wrap(room: &mut MapModule, label: &str, old: &str, rows: Vec<Value>) -> Result<()> {
     let body = room
         .scripts
@@ -60,9 +55,9 @@ fn wrap(room: &mut MapModule, label: &str, old: &str, rows: Vec<Value>) -> Resul
     room.scripts.insert(label.into(), Value::Array(rows));
     Ok(())
 }
-fn say(room: &mut MapModule, label: &str, words: &[&str], flag: Option<&str>) -> Result<()> {
+fn say(room: &mut MapModule, label: &str, flag: Option<&str>) -> Result<()> {
     let body = format!("{label}Text");
-    text(room, &body, words);
+    scene_text(room, &body)?;
     let mut rows = vec![
         c("opentext", &[]),
         c("writetext", &[&body]),
@@ -74,9 +69,9 @@ fn say(room: &mut MapModule, label: &str, words: &[&str], flag: Option<&str>) ->
     rows.extend(close());
     put(room, label, rows)
 }
-fn ask(room: &mut MapModule, label: &str, words: &[&str], yes: &str, no: &str) -> Result<()> {
+fn ask(room: &mut MapModule, label: &str, yes: &str, no: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(room, &body, words);
+    scene_text(room, &body)?;
     put(
         room,
         label,
@@ -111,44 +106,16 @@ fn town(room: &mut MapModule) -> Result<()> {
     clerk.extend(check(SORTER, false, "MnGrainNeedSorter"));
     clerk.push(jump("MnGrainDecision"));
     wrap(room, CLERK, "MnGrainClerkOrdinary", clerk)?;
-    ask(
-        room,
-        "MnGrainOffer",
-        &[
-            "CLERK: Two seed lots came off the grain cart. One got wet. If we store it with the dry lot, both could spoil.",
-            "Will you help us find which lot to dry?",
-        ],
-        "MnGrainAccept",
-        "MnGrainDecline",
-    )?;
+    ask(room, "MnGrainOffer", "MnGrainAccept", "MnGrainDecline")?;
     put(
         room,
         "MnGrainDecline",
         vec![c("closetext", &[]), jump("MnGrainClerkOrdinary")],
     )?;
-    say(
-        room,
-        "MnGrainAccept",
-        &[
-            "Ask the dock worker west of this exchange. Then go inside and check the GRAIN SORTER on the north side.",
-        ],
-        Some(START),
-    )?;
-    line(
-        room,
-        "MnGrainNeedDock",
-        &["First ask the dock worker west of the exchange. He unloaded both lots."],
-    )?;
-    line(
-        room,
-        "MnGrainNeedSorter",
-        &["Now read the GRAIN SORTER inside the exchange. It shows how the two samples flow."],
-    )?;
-    text(
-        room,
-        "MnGrainDecisionText",
-        &["The dock tally matches the sorter. Which lot should we hold back for drying?"],
-    );
+    say(room, "MnGrainAccept", Some(START))?;
+    scene_line(room, "MnGrainNeedDock")?;
+    scene_line(room, "MnGrainNeedSorter")?;
+    scene_text(room, "MnGrainDecisionText")?;
     choice(
         room,
         "MnGrainPick",
@@ -162,14 +129,7 @@ fn town(room: &mut MapModule) -> Result<()> {
         vec![c("opentext", &[]), jump("MnGrainPick")],
     )?;
     put(room, "MnGrainCancel", close())?;
-    text(
-        room,
-        "MnGrainWrongText",
-        &[
-            "The west lot ran clean. Holding it would delay the farmers. Wet seeds stick to the sorter.",
-            "Try again when you're ready.",
-        ],
-    );
+    scene_text(room, "MnGrainWrongText")?;
     put(
         room,
         "MnGrainWrong",
@@ -180,14 +140,7 @@ fn town(room: &mut MapModule) -> Result<()> {
             end(),
         ],
     )?;
-    text(
-        room,
-        "MnGrainCorrectText",
-        &[
-            "CLERK: East lot goes to the drying shed. West seed can go to the farms. You saved both loads!",
-            "Tell NELL, the scientist inside the exchange. She wants to show you how we train crop partners.",
-        ],
-    );
+    scene_text(room, "MnGrainCorrectText")?;
     put(
         room,
         "MnGrainCorrect",
@@ -202,34 +155,14 @@ fn town(room: &mut MapModule) -> Result<()> {
             end(),
         ],
     )?;
-    line(
-        room,
-        "MnGrainSafeAgain",
-        &[
-            "The east lot is drying. The west lot is going to the farms. NELL is still inside the exchange if you want a field test.",
-        ],
-    )?;
+    scene_line(room, "MnGrainSafeAgain")?;
     let mut worker = vec![c("faceplayer", &[])];
     worker.extend(check(START, false, "MnGrainDockOrdinary"));
     worker.extend(check(SAFE, true, "MnGrainDockClear"));
     worker.push(jump("MnGrainDockWitness"));
     wrap(room, WORKER, "MnGrainDockOrdinary", worker)?;
-    say(
-        room,
-        "MnGrainDockWitness",
-        &[
-            "I unloaded two lots. The tarpaulin over the east cart tore in the rain. Both lots weighed the same.",
-            "The sorter can tell if the seed is really damp.",
-        ],
-        Some(DOCK),
-    )?;
-    line(
-        room,
-        "MnGrainDockClear",
-        &[
-            "West seed loaded! The east sacks go under the shed roof. Thanks for spotting that mix-up.",
-        ],
-    )?;
+    say(room, "MnGrainDockWitness", Some(DOCK))?;
+    scene_line(room, "MnGrainDockClear")?;
     Ok(())
 }
 fn exchange(room: &mut MapModule, class: &str) -> Result<()> {
@@ -252,14 +185,7 @@ fn exchange(room: &mut MapModule, class: &str) -> Result<()> {
     read.push(jump("MnGrainSample"));
     wrap(room, EXHIBIT, "MnGrainSorterOrdinary", read)?;
     // Keep the ordinary readable exhibit, then inspect the two sample lots.
-    text(
-        room,
-        "MnGrainSampleText",
-        &[
-            "The west sample runs freely through the sorter. The east sample clumps and sticks. Damp seed will spoil in storage.",
-            "Return to the scale clerk outside, east of the exchange.",
-        ],
-    );
+    scene_text(room, "MnGrainSampleText")?;
     put(
         room,
         "MnGrainSample",
@@ -280,27 +206,10 @@ fn exchange(room: &mut MapModule, class: &str) -> Result<()> {
     scientist.extend(check(WON, true, "MnGrainReward"));
     scientist.push(jump("MnGrainChallenge"));
     wrap(room, SCIENTIST, "MnGrainScientistOrdinary", scientist)?;
-    ask(
-        room,
-        "MnGrainChallenge",
-        &[
-            "NELL: Safe seed means food for the farms. Our RICELING helps grow it. CROWSCARE guards it from pests.",
-            "My team trains in the sun. Want a friendly field battle?",
-        ],
-        "MnGrainBattle",
-        "MnGrainBattleNo",
-    )?;
+    ask(room, "MnGrainChallenge", "MnGrainBattle", "MnGrainBattleNo")?;
     put(room, "MnGrainBattleNo", close())?;
-    text(
-        room,
-        "MnGrainWonText",
-        &["NELL: Good work! Even CROWSCARE needs a rest."],
-    );
-    text(
-        room,
-        "MnGrainLostText",
-        &["NELL: Rest your team. I'll be here when you're ready."],
-    );
+    scene_text(room, "MnGrainWonText")?;
+    scene_text(room, "MnGrainLostText")?;
     put(
         room,
         "MnGrainBattle",
@@ -313,13 +222,7 @@ fn exchange(room: &mut MapModule, class: &str) -> Result<()> {
             jump("MnGrainReward"),
         ],
     )?;
-    text(
-        room,
-        "MnGrainRewardText",
-        &[
-            "NELL: Try this TM. SUNNY DAY strengthens Fire moves and supports some crop partners. Put our lesson to use on the road!",
-        ],
-    );
+    scene_text(room, "MnGrainRewardText")?;
     put(
         room,
         "MnGrainReward",
@@ -334,18 +237,8 @@ fn exchange(room: &mut MapModule, class: &str) -> Result<()> {
             end(),
         ],
     )?;
-    line(
-        room,
-        "MnGrainBagFull",
-        &["Your PACK is full. The field test is on record. I'll keep the TM until you come back."],
-    )?;
-    line(
-        room,
-        "MnGrainAfter",
-        &[
-            "NELL: The dry seed reached the farms. CROWSCARE watches the yard again. Thanks for looking after our crops!",
-        ],
-    )?;
+    scene_line(room, "MnGrainBagFull")?;
+    scene_line(room, "MnGrainAfter")?;
     Ok(())
 }
 fn register(data: &mut GameDataSet, portraits: &mut TrainerPortraitOverrides) -> Result<String> {

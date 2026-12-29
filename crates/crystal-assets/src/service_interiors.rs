@@ -7,11 +7,8 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::runtime_script_authoring::command;
-use crate::{
-    GameDataSet,
-    authored_dialogue::{AuthoredDialoguePage, compile},
-};
+use crate::GameDataSet;
+use crate::runtime_script_authoring::{command, scene_line};
 
 #[derive(Deserialize)]
 pub(crate) struct Plan {
@@ -28,7 +25,6 @@ pub(crate) struct Plan {
 #[derive(Deserialize)]
 pub(crate) struct Note {
     pub(crate) at: [u16; 2],
-    pub(crate) lines: Vec<Vec<String>>,
 }
 
 pub(crate) static PLANS: LazyLock<Vec<Plan>> = LazyLock::new(|| {
@@ -127,19 +123,7 @@ impl GameDataSet {
                     !room.scripts.contains_key(&label) && !room.scripts.contains_key(&text),
                     "interior display script exists"
                 );
-                room.scripts
-                    .insert(label.clone(), json!([command("jumptext", &[&text])]));
-                room.scripts.insert(
-                    text,
-                    compile(
-                        &note
-                            .lines
-                            .iter()
-                            .cloned()
-                            .map(|lines| AuthoredDialoguePage { lines })
-                            .collect::<Vec<_>>(),
-                    )?,
-                );
+                scene_line(&mut room, &label)?;
                 notes.push(command(
                     "bg_event",
                     &[&x.to_string(), &y.to_string(), "BGEVENT_READ", &label],
@@ -212,16 +196,9 @@ mod tests {
                     palette
                 );
             }
-            for note in &p.notes {
-                compile(
-                    &note
-                        .lines
-                        .iter()
-                        .cloned()
-                        .map(|lines| AuthoredDialoguePage { lines })
-                        .collect::<Vec<_>>(),
-                )
-                .expect("service display fits native dialogue");
+            for n in 0..p.notes.len() {
+                crate::runtime_script_authoring::scene_pages(&format!("{}ServiceDisplay{n}Text", p.id))
+                    .expect("service display has native dialogue");
             }
         }
         assert_eq!(ids.len(), 51);

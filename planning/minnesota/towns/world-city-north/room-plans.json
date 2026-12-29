@@ -38,17 +38,7 @@
           8,
           6
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Welcome to the",
-            "grain exchange!"
-          ],
-          [
-            "We stock stones",
-            "for crop POKEMON."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_SCIENTIST",
@@ -56,16 +46,7 @@
           8,
           9
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "A CROWSCARE keeps",
-            "the seed yard"
-          ],
-          [
-            "clear of pests."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -73,35 +54,12 @@
         "at": [
           5,
           3
-        ],
-        "pages": [
-          [
-            "GRAIN SORTER",
-            "Grain is sorted."
-          ],
-          [
-            "The light seeds",
-            "move to the top."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "RED RIVER SOIL",
-            "Dark river soil"
-          ],
-          [
-            "feeds the roots.",
-            "The crop grows"
-          ],
-          [
-            "on the prairie."
-          ]
         ]
       }
     ],
@@ -153,17 +111,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "We fix signal",
-            "lamps and locks."
-          ],
-          [
-            "A healthy crew",
-            "is a safe crew."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_SUPER_NERD",
@@ -171,16 +119,7 @@
           11,
           8
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "The same relay",
-            "can switch a gate"
-          ],
-          [
-            "or a track."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -188,35 +127,12 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "RAIL SIGNALS",
-            "Green means the"
-          ],
-          [
-            "next block is",
-            "clear. Red means"
-          ],
-          [
-            "the track is held."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "LOCK MODEL",
-            "The gate closes."
-          ],
-          [
-            "Water rises to",
-            "the next level."
-          ]
         ]
       }
     ],
@@ -268,16 +184,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Harbor co-op!",
-            "The crews share"
-          ],
-          [
-            "gear and supplies."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_MN_VAR_ICE_ANGLER_F",
@@ -285,17 +192,7 @@
           11,
           8
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "A lake gale can",
-            "rise in minutes."
-          ],
-          [
-            "Pack before you",
-            "leave the shore."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -303,38 +200,12 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "CATCH TABLE",
-            "Cold trays keep"
-          ],
-          [
-            "the catch fresh.",
-            "The small ones"
-          ],
-          [
-            "go back alive."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "HARBOR BUOYS",
-            "Red markers warn"
-          ],
-          [
-            "boats away from",
-            "rocks. Fog makes"
-          ],
-          [
-            "them hard to see."
-          ]
         ]
       }
     ],
@@ -388,17 +259,7 @@
           8,
           6
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The hatchery",
-            "cares for young"
-          ],
-          [
-            "fish POKEMON.",
-            "Need field gear?"
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_MN_VAR_WILDLIFE_RANGER",
@@ -406,17 +267,7 @@
           8,
           9
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "We release the",
-            "young in reeds,"
-          ],
-          [
-            "away from large",
-            "predators."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -424,35 +275,12 @@
         "at": [
           7,
           5
-        ],
-        "pages": [
-          [
-            "BROOD TANK",
-            "Fish POKEMON can"
-          ],
-          [
-            "lay eggs here.",
-            "Clear, cool water"
-          ],
-          [
-            "helps them thrive."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "INCUBATOR",
-            "The trays let"
-          ],
-          [
-            "water circulate",
-            "around each egg."
-          ]
         ]
       }
     ],
@@ -503,17 +331,7 @@
           8,
           7
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The observatory",
-            "maps deep water."
-          ],
-          [
-            "We sell gear for",
-            "safe field work."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_MN_VAR_PARK_RANGER",
@@ -521,17 +339,7 @@
           11,
           8
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "Look for fishing",
-            "holes in winter."
-          ],
-          [
-            "The birds visit",
-            "the island too."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -539,38 +347,12 @@
         "at": [
           6,
           5
-        ],
-        "pages": [
-          [
-            "LAKE MODEL",
-            "This shallow bay"
-          ],
-          [
-            "freezes first.",
-            "The deeper middle"
-          ],
-          [
-            "stays warm longer."
-          ]
         ]
       },
       {
         "at": [
           12,
           3
-        ],
-        "pages": [
-          [
-            "SONAR",
-            "A pulse returns"
-          ],
-          [
-            "from the lake bed.",
-            "The delay reveals"
-          ],
-          [
-            "the water depth."
-          ]
         ]
       }
     ],
@@ -622,17 +404,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Shorecraft!",
-            "We repair canoes"
-          ],
-          [
-            "and carry field",
-            "supplies."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_FISHER",
@@ -640,16 +412,7 @@
           11,
           8
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "A dry line and",
-            "good knot keep"
-          ],
-          [
-            "your gear safe."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -657,38 +420,12 @@
         "at": [
           7,
           5
-        ],
-        "pages": [
-          [
-            "CANOE RIBS",
-            "Curved ribs hold"
-          ],
-          [
-            "the hull in shape.",
-            "Wet wood bends"
-          ],
-          [
-            "without cracking."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "PADDLE RACK",
-            "A broad blade"
-          ],
-          [
-            "moves more water.",
-            "A narrow blade"
-          ],
-          [
-            "is easier to use."
-          ]
         ]
       }
     ],
@@ -740,17 +477,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The portage shop",
-            "packs for long"
-          ],
-          [
-            "northwood trips.",
-            "Stock up here."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_MN_VAR_FIELD_RANGER",
@@ -758,17 +485,7 @@
           11,
           8
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "Winter ice can",
-            "hide the shore."
-          ],
-          [
-            "Never run onto",
-            "a fishing hole."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -776,38 +493,12 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "PORTAGE MAPS",
-            "Carry paths join"
-          ],
-          [
-            "the small lakes.",
-            "Follow the marked"
-          ],
-          [
-            "trails between."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "PACK HARNESS",
-            "Keep heavy gear"
-          ],
-          [
-            "close to the back.",
-            "Tie loose straps"
-          ],
-          [
-            "before you walk."
-          ]
         ]
       }
     ],

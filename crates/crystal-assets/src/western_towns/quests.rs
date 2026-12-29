@@ -83,9 +83,9 @@ impl GameDataSet {
     }
 }
 
-fn close(s: &mut Scripts, label: &str, lines: &[&str]) -> Result<()> {
+fn close(s: &mut Scripts, label: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(s, &body, lines)?;
+    text(s, &body)?;
     s.insert(
         label.into(),
         json!([
@@ -112,9 +112,9 @@ fn preserve(data: &GameDataSet, map: &str, s: &mut Scripts, label: &str, old: &s
     );
     Ok(())
 }
-fn talking(s: &mut Scripts, label: &str, lines: &[&str], flag: &str) -> Result<()> {
+fn talking(s: &mut Scripts, label: &str, flag: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(s, &body, lines)?;
+    text(s, &body)?;
     s.insert(
         label.into(),
         json!([
@@ -132,160 +132,19 @@ fn talking(s: &mut Scripts, label: &str, lines: &[&str], flag: &str) -> Result<(
 fn river(data: &mut GameDataSet) -> Result<()> {
     let mut s = Scripts::new();
     preserve(data, MOOR, &mut s, RIVER_HOST, "MnRiverWatchOld")?;
-    text(
-        &mut s,
-        "MnRiverWatchOfferText",
-        &[
-            "The RED RIVER",
-            "has a long memory.",
-            "After the big",
-            "flood, we watch",
-            "the north gauge",
-            "and south drain.",
-            "Could you take",
-            "a reading at each?",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnRiverWatchAskText",
-        &[
-            "The north mark",
-            "is below the bank.",
-            "The south drain",
-            "still backs up.",
-            "Which gate should",
-            "we open first?",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverWatchStart",
-        &[
-            "First, read the",
-            "old flood mark.",
-            "Then north staff,",
-            "south drain.",
-            "Meet me here",
-            "when you're done.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverNeedGauge",
-        &[
-            "Read the old",
-            "flood mark first.",
-            "It's by the river",
-            "at the north end.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverNeedNorth",
-        &[
-            "Find the NORTH",
-            "gauge by the walk.",
-            "Check its mark",
-            "before the drain.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverNeedSouth",
-        &[
-            "Read the SOUTH",
-            "drain marker.",
-            "It's at the end",
-            "of the levee walk.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverWrong",
-        &[
-            "The north bank",
-            "is already clear.",
-            "Read the south",
-            "marker again.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnRiverFull",
-        &["Your bag is full.", "Gift held for you."],
-    )?;
-    close(
-        &mut s,
-        "MnRiverDone",
-        &[
-            "The south outlet",
-            "is open again!",
-            "Bankmaw dug the",
-            "silt away for us.",
-            "SOFT SAND for",
-            "your ground team.",
-            "The supply cart",
-            "is open to you.",
-        ],
-    )?;
-    close(&mut s, "MnRiverDecline", &["Come back anytime."])?;
-    text(
-        &mut s,
-        "MnRiverSupplyText",
-        &[
-            "The levee team",
-            "stocks field kits.",
-            "Take what you need",
-            "for the road.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnRiverNorthText",
-        &[
-            "NORTH STAFF",
-            "Current: low.",
-            "Bank is clear.",
-            "Gate stays shut.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnRiverSouthText",
-        &[
-            "SOUTH DRAIN",
-            "Silt backs up",
-            "the catch basin.",
-            "River is low.",
-            "Open south gate",
-            "to clear the silt.",
-        ],
-    )?;
-    talking(
-        &mut s,
-        "MnRiverNorth",
-        &[
-            "NORTH STAFF",
-            "Current: low.",
-            "Bank is clear.",
-            "Gate stays shut.",
-        ],
-        NORTH,
-    )?;
-    talking(
-        &mut s,
-        "MnRiverSouth",
-        &[
-            "SOUTH DRAIN",
-            "Silt backs up",
-            "the catch basin.",
-            "River is low.",
-            "Open south gate",
-            "to clear the silt.",
-        ],
-        SOUTH,
-    )?;
+    text(&mut s, "MnRiverWatchOfferText")?;
+    text(&mut s, "MnRiverWatchAskText")?;
+    close(&mut s, "MnRiverWatchStart")?;
+    close(&mut s, "MnRiverNeedGauge")?;
+    close(&mut s, "MnRiverNeedNorth")?;
+    close(&mut s, "MnRiverNeedSouth")?;
+    close(&mut s, "MnRiverWrong")?;
+    close(&mut s, "MnRiverFull")?;
+    close(&mut s, "MnRiverDone")?;
+    close(&mut s, "MnRiverDecline")?;
+    text(&mut s, "MnRiverSupplyText")?;
+    talking(&mut s, "MnRiverNorth", NORTH)?;
+    talking(&mut s, "MnRiverSouth", SOUTH)?;
     s.insert(
         RIVER_HOST.into(),
         json!([
@@ -473,89 +332,14 @@ fn add_reading(
 fn lake(data: &mut GameDataSet) -> Result<()> {
     let mut s = Scripts::new();
     preserve(data, STATION, &mut s, PORTER, "MnCircuitPorterOld")?;
-    text(
-        &mut s,
-        "MnCircuitOfferText",
-        &[
-            "You're at the",
-            "LAKE CIRCUIT desk.",
-            "This is the hub",
-            "for local trips.",
-            "Visit the beach",
-            "warden for a brief",
-            "Land a local fish,",
-            "then return here.",
-            "Enter the circuit?",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnCircuitAgainText",
-        &[
-            "Back for a trip?",
-            "Same lake circuit.",
-            "Two LURE BALLS",
-            "per new catch.",
-            "Register again?",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitStart",
-        &[
-            "You're on the list",
-            "Go to CITY BEACH.",
-            "Talk to the warden",
-            "before casting.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitBriefNeed",
-        &[
-            "Get the briefing",
-            "at CITY BEACH.",
-            "Then land a fish",
-            "in DETROIT LAKES.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitCatchNeed",
-        &[
-            "Still no catch?",
-            "Try OLD ROD first.",
-            "JIGLET takes a",
-            "small lure here.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitFull",
-        &["Your bag is full.", "Prize held."],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitPrizeTextFirst",
-        &[
-            "First lake circuit",
-            "MYSTIC WATER!",
-            "It helps your",
-            "water-type moves.",
-            "Come back for",
-            "a new lake trip.",
-        ],
-    )?;
-    close(
-        &mut s,
-        "MnCircuitPrizeTextRepeat",
-        &[
-            "Welcome back!",
-            "Two LURE BALLS",
-            "for your next",
-            "trip to the lake.",
-        ],
-    )?;
+    text(&mut s, "MnCircuitOfferText")?;
+    text(&mut s, "MnCircuitAgainText")?;
+    close(&mut s, "MnCircuitStart")?;
+    close(&mut s, "MnCircuitBriefNeed")?;
+    close(&mut s, "MnCircuitCatchNeed")?;
+    close(&mut s, "MnCircuitFull")?;
+    close(&mut s, "MnCircuitPrizeTextFirst")?;
+    close(&mut s, "MnCircuitPrizeTextRepeat")?;
     s.insert(
         PORTER.into(),
         json!([
@@ -623,30 +407,8 @@ fn lake(data: &mut GameDataSet) -> Result<()> {
     data.install_town_scripts(STATION, s)?;
     let mut s = Scripts::new();
     preserve(data, DETROIT, &mut s, BEACH, "MnCircuitBeachOld")?;
-    text(
-        &mut s,
-        "MnCircuitBeachText",
-        &[
-            "LAKE CIRCUIT?",
-            "Use the low beach.",
-            "When the lake",
-            "freezes, use the",
-            "ice fishing holes.",
-            "Land any fish.",
-            "Release or battle,",
-            "both count.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnCircuitBeachRepeatText",
-        &[
-            "You are briefed.",
-            "Good luck fishing!",
-            "Report back to",
-            "the station porter",
-        ],
-    )?;
+    text(&mut s, "MnCircuitBeachText")?;
+    text(&mut s, "MnCircuitBeachRepeatText")?;
     s.insert(
         BEACH.into(),
         json!([
@@ -666,15 +428,6 @@ fn lake(data: &mut GameDataSet) -> Result<()> {
         "MnCircuitBeachRepeat".into(),
         json!([c("jumptextfaceplayer", &["MnCircuitBeachRepeatText"])]),
     );
-    text(
-        &mut s,
-        "MN_DETROIT_STATION_SIGNText",
-        &[
-            "GLACIER STATION",
-            "LAKE CIRCUIT",
-            "Register with",
-            "station porter.",
-        ],
-    )?;
+    text(&mut s, "MN_DETROIT_STATION_SIGNText")?;
     data.install_town_scripts(DETROIT, s)
 }

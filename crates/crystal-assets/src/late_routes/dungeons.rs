@@ -6,7 +6,7 @@ mod plans;
 use crate::minnesota_talk::street_homes::warp;
 use crate::{
     GameDataSet,
-    runtime_script_authoring::{command as op, refresh_event_section},
+    runtime_script_authoring::{command as op, refresh_event_section, scene_pages},
 };
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::WarpEvent;
@@ -21,10 +21,6 @@ struct Level {
     rows: &'static [&'static str],
     reward: &'static str,
     label: &'static str,
-    clue: &'static [&'static str],
-    first: &'static [&'static str],
-    switch: &'static [&'static str],
-    opened: &'static [&'static str],
 }
 
 const LEVELS: &[Level] = &[
@@ -37,21 +33,6 @@ const LEVELS: &[Level] = &[
         rows: plans::CEDAR_AQUIFER,
         reward: "MAX_ELIXER",
         label: "CedarAquifer",
-        clue: &[
-            "CEDAR AQUIFER",
-            "The spillway is",
-            "shut. Walk round",
-            "the western pool.",
-            "Pull iron ring.",
-        ],
-        first: &[],
-        switch: &["Old sluice ring.", "Release the water?"],
-        opened: &[
-            "You hear the rush.",
-            "Spillway drops.",
-            "The east cache",
-            "is now reachable.",
-        ],
     },
     Level {
         name: "MnR10CaveB1F",
@@ -62,22 +43,6 @@ const LEVELS: &[Level] = &[
         rows: plans::TACONITE_SIGNALS,
         reward: "PP_UP",
         label: "TaconiteSignals",
-        clue: &[
-            "TACONITE SIGNAL",
-            "Follow the west",
-            "survey marks to",
-            "the brass token.",
-            "Then turn the",
-            "south signal.",
-        ],
-        first: &["BRASS TOKEN", "The signal number", "is etched on it."],
-        switch: &["The signal wheel.", "Set the token?"],
-        opened: &[
-            "The hoist clanks.",
-            "Two passages open.",
-            "Use the lower",
-            "return shortcut.",
-        ],
     },
     Level {
         name: "MnR17CaveB1F",
@@ -88,17 +53,6 @@ const LEVELS: &[Level] = &[
         rows: plans::GRANITE_SURVEY,
         reward: "HARD_STONE",
         label: "GraniteSurvey",
-        clue: &[
-            "GRANITE SURVEY",
-            "Two old markers:",
-            "northwest number,",
-            "southeast latch.",
-            "The latch opens",
-            "the frost stairs.",
-        ],
-        first: &["SURVEY NUMBER 6", "Remember this", "before the latch."],
-        switch: &["An old latch.", "Set marker SIX?"],
-        opened: &["The stone shifts.", "The northeast", "stairs are clear."],
     },
     Level {
         name: "MnR17CaveB2F",
@@ -109,17 +63,6 @@ const LEVELS: &[Level] = &[
         rows: plans::GRANITE_FROST,
         reward: "NEVERMELTICE",
         label: "GraniteFrost",
-        clue: &[
-            "GRANITE FROST",
-            "Slide along ice.",
-            "Use rock pillars",
-            "to turn. Cache",
-            "is northeast.",
-            "Ladder is south.",
-        ],
-        first: &[],
-        switch: &[],
-        opened: &[],
     },
     Level {
         name: "MnR20CaveB1F",
@@ -130,17 +73,6 @@ const LEVELS: &[Level] = &[
         rows: plans::RAINY_ICE_LENS,
         reward: "MAX_REVIVE",
         label: "RainyIceLens",
-        clue: &[
-            "RAINY ICE LENS",
-            "Use rock stops",
-            "to turn on ice.",
-            "The old pack lies",
-            "on the east shelf.",
-            "Return south.",
-        ],
-        first: &[],
-        switch: &[],
-        opened: &[],
     },
 ];
 
@@ -164,40 +96,22 @@ fn flag(level: &Level, suffix: &str) -> String {
 fn label(level: &Level, suffix: &str) -> String {
     format!("Mn{}{}", level.label, suffix)
 }
-fn text(data: &mut GameDataSet, label: &str, lines: &[&str]) -> Result<()> {
-    ensure!(
-        lines.iter().all(|s| s.chars().count() <= 18),
-        "deep cave text too long {label}"
-    );
-    let mut body = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        body.push(op(
-            if i == 0 {
-                "text"
-            } else if i % 2 == 1 {
-                "line"
-            } else {
-                "para"
-            },
-            &[&format!("\"{line}\"")],
-        ));
-    }
-    body.push(op("done", &[]));
-    put(data, label, body)
+fn text(data: &mut GameDataSet, label: &str) -> Result<()> {
+    put(data, label, scene_pages(label)?)
 }
-fn put(data: &mut GameDataSet, label: &str, body: Vec<Value>) -> Result<()> {
+fn put(data: &mut GameDataSet, label: &str, body: impl Into<Value>) -> Result<()> {
     ensure!(
         data.map_scripts
-            .insert(label.to_owned(), Value::Array(body))
+            .insert(label.to_owned(), body.into())
             .is_none(),
         "occupied deep cave script {label}"
     );
     Ok(())
 }
-fn jump(data: &mut GameDataSet, level: &Level, suffix: &str, lines: &[&str]) -> Result<()> {
+fn jump(data: &mut GameDataSet, level: &Level, suffix: &str) -> Result<()> {
     let id = label(level, suffix);
     let msg = format!("{id}Text");
-    text(data, &msg, lines)?;
+    text(data, &msg)?;
     put(data, &id, vec![op("jumptext", &[&msg])])
 }
 fn changes(level: &Level) -> Vec<Value> {
@@ -506,28 +420,18 @@ impl GameDataSet {
         }
         self.map_scripts
             .insert(format!("{}_MapScripts", level.name), Value::Array(init));
-        jump(self, level, "Scout", level.clue)?;
+        jump(self, level, "Scout")?;
         if has_first {
-            jump(self, level, "Wait", &["Find the first", "survey marker."])?;
+            jump(self, level, "Wait")?;
         }
-        jump(self, level, "Empty", &["Empty cache."])?;
-        jump(
-            self,
-            level,
-            "Full",
-            &["Your pack is full.", "Come back later."],
-        )?;
+        jump(self, level, "Empty")?;
+        jump(self, level, "Full")?;
         if has_switch {
-            jump(
-                self,
-                level,
-                "Sealed",
-                &["Still sealed.", "Try the mechanism."],
-            )?;
-            jump(self, level, "Done", &["Latch is open."])?;
+            jump(self, level, "Sealed")?;
+            jump(self, level, "Done")?;
         }
         if has_first {
-            text(self, &label(level, "FirstText"), level.first)?;
+            text(self, &label(level, "FirstText"))?;
             put(
                 self,
                 &label(level, "First"),
@@ -538,8 +442,8 @@ impl GameDataSet {
             )?;
         }
         if has_switch {
-            text(self, &label(level, "SwitchText"), level.switch)?;
-            text(self, &label(level, "OpenedText"), level.opened)?;
+            text(self, &label(level, "SwitchText"))?;
+            text(self, &label(level, "OpenedText"))?;
             let mut trigger = vec![
                 op("checkevent", &[&flag(level, "OPEN")]),
                 op("iftrue", &[&label(level, "Done")]),
@@ -598,12 +502,7 @@ impl GameDataSet {
             op("setevent", &[&flag(level, "LOOT")]),
             op("jumptext", &[&label(level, "FoundText")]),
         ]);
-        let item = level.reward.replace('_', " ");
-        text(
-            self,
-            &label(level, "FoundText"),
-            &["Inside the cache:", &item, "You take it."],
-        )?;
+        text(self, &label(level, "FoundText"))?;
         put(self, &label(level, "Reward"), reward)?;
         Ok(())
     }

@@ -38,17 +38,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "We test how well",
-            "a partner walks."
-          ],
-          [
-            "No rushing here.",
-            "Rest when needed."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_SCIENTIST",
@@ -56,17 +46,7 @@
           11,
           9
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The mat measures",
-            "each little step."
-          ],
-          [
-            "Center nurses use",
-            "the walking chart."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -74,54 +54,24 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "LOW EXAM TABLE.",
-            "For small"
-          ],
-          [
-            "partners."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "HEART TEST.",
-            "Watch the"
-          ],
-          [
-            "waveform."
-          ]
         ]
       },
       {
         "at": [
           3,
           7
-        ],
-        "pages": [
-          [
-            "GAIT TRAINER.",
-            "Practice a stride."
-          ]
         ]
       },
       {
         "at": [
           13,
           7
-        ],
-        "pages": [
-          [
-            "THERAPY WEIGHTS.",
-            "Start with one."
-          ]
         ]
       }
     ],
@@ -165,17 +115,7 @@
           7,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Each seed gets a",
-            "small clay pot."
-          ],
-          [
-            "We hand the best",
-            "plants to growers."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_SCIENTIST",
@@ -183,17 +123,7 @@
           9,
           8
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Wet soil can still",
-            "starve a seed."
-          ],
-          [
-            "The trays compare",
-            "how roots breathe."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -201,54 +131,24 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "GERMINATION TRAYS.",
-            "Dry, damp and wet."
-          ]
         ]
       },
       {
         "at": [
           9,
           3
-        ],
-        "pages": [
-          [
-            "SOIL SAMPLES.",
-            "Sand, silt, loam."
-          ]
         ]
       },
       {
         "at": [
           3,
           7
-        ],
-        "pages": [
-          [
-            "DRIP TEST BENCH.",
-            "Slowly saves"
-          ],
-          [
-            "water."
-          ]
         ]
       },
       {
         "at": [
           11,
           7
-        ],
-        "pages": [
-          [
-            "SEED LIBRARY.",
-            "Each tray is"
-          ],
-          [
-            "dated."
-          ]
         ]
       }
     ],
@@ -292,17 +192,7 @@
           9,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The gray granite",
-            "is hard to split."
-          ],
-          [
-            "We mark the grain",
-            "before any cut."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_MN_VAR_MINER",
@@ -310,17 +200,7 @@
           9,
           8
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The pink slab has",
-            "bits of feldspar."
-          ],
-          [
-            "I polish it for",
-            "the river walks."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -328,54 +208,24 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "ROUGH GRANITE.",
-            "Rose, gray, black."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "WATER-COOLED SAW.",
-            "Keeps the dust"
-          ],
-          [
-            "low."
-          ]
         ]
       },
       {
         "at": [
           4,
           7
-        ],
-        "pages": [
-          [
-            "HAND VISE.",
-            "Holds a cut"
-          ],
-          [
-            "sample."
-          ]
         ]
       },
       {
         "at": [
           13,
           7
-        ],
-        "pages": [
-          [
-            "POLISHED STONE.",
-            "Feel the surface."
-          ]
         ]
       }
     ],
@@ -421,20 +271,7 @@
           9,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "We test the flow",
-            "in model tubing."
-          ],
-          [
-            "Pulse Lab checks",
-            "rhythm; we do"
-          ],
-          [
-            "flow."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_LASS",
@@ -442,20 +279,7 @@
           10,
           9
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Device Works makes",
-            "the cases for us."
-          ],
-          [
-            "I inspect each",
-            "seal"
-          ],
-          [
-            "before it ships."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -463,57 +287,24 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "TRANSPARENT LOOP.",
-            "Track a test"
-          ],
-          [
-            "pulse."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "CALIBRATION BENCH.",
-            "A known test load."
-          ]
         ]
       },
       {
         "at": [
           3,
           7
-        ],
-        "pages": [
-          [
-            "PRESSURE MANIFOLD.",
-            "Never skip the"
-          ],
-          [
-            "test."
-          ]
         ]
       },
       {
         "at": [
           13,
           7
-        ],
-        "pages": [
-          [
-            "FLOW COMPARISON.",
-            "The two lines"
-          ],
-          [
-            "match."
-          ]
         ]
       }
     ],
@@ -559,20 +350,7 @@
           8,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Each high-water",
-            "line has a date."
-          ],
-          [
-            "The river redraws",
-            "the city in"
-          ],
-          [
-            "spring."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_TEACHER",
@@ -580,17 +358,7 @@
           11,
           8
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The bridge model",
-            "shows the spans."
-          ],
-          [
-            "Look for the old",
-            "stone pier below."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -598,75 +366,30 @@
         "at": [
           3,
           3
-        ],
-        "pages": [
-          [
-            "FLOOD RECORDS.",
-            "Spring, year by"
-          ],
-          [
-            "year."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "BRIDGE DRAWINGS.",
-            "A century of"
-          ],
-          [
-            "plans."
-          ]
         ]
       },
       {
         "at": [
           5,
           7
-        ],
-        "pages": [
-          [
-            "RIVER MAP TABLE.",
-            "Two banks, one"
-          ],
-          [
-            "river."
-          ]
         ]
       },
       {
         "at": [
           3,
           10
-        ],
-        "pages": [
-          [
-            "SCALE BRIDGE.",
-            "A truss bears a"
-          ],
-          [
-            "load."
-          ]
         ]
       },
       {
         "at": [
           11,
           10
-        ],
-        "pages": [
-          [
-            "PORT LEDGERS.",
-            "Boats once"
-          ],
-          [
-            "unloaded."
-          ]
         ]
       }
     ],

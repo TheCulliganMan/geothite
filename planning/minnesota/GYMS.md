@@ -23,7 +23,7 @@ Read the Sun, Moon and Star on each gym wall. The first two light up for the two
 
 ## Rochester
 
-Varel wants teams to learn to pace themselves before the two heats and the final. Meet Josie at Nelson Farm on Route 1. Beat any two of Brook, Lena and Pat, then beat Josie on the bluff west of the farm. She stamps the back of photo 02 in **Journal → Josie**. The Gym accepts this voucher automatically. The guide can explain the stamp. Your Journal keeps track of where you agreed to meet.
+Varel wants teams to learn to pace themselves before the two heats and the final. Meet Josie at Nelson Farm on Route 1. Beat any two of Brook, Lena and Pat, then beat Josie on the bluff west of the farm. She stamps the back of photo 02 in **Journal → Josie**. Bring Ivy’s report back to Tamarack in Winona before the Gym battle. Varel recognizes the stamp automatically. The guide can explain the stamp. Your Journal keeps track of where you agreed to meet.
 
 Cross the red lane in front of Tavel. Beat him to open the gate. Follow the heartbeat stripe to the east stairs for Elvik. Varel waits on the raised green track. After the badge, walk down the middle where Varel lowers the rail.
 
@@ -73,7 +73,7 @@ When Zizalith brings out the sun, your Fire moves get stronger too. Watch out fo
 
 ## Duluth
 
-Take the west ice course to Livra. Her defeat opens the east launch. Aim for the rough patch at the top of the east course to reach Tordel. Beat Anver at the west end of the upper rink. The last win raises a new amber stop. To reach Norek from Tordel’s course, touch the east wall, slide south to rough ice, turn west, then go north. After winning the Harbor Badge, use the newly opened west return to skate back to the city doors. The harbor crew’s signal is a separate story step.
+Take the west ice course to Livra. Her defeat opens the east launch. Aim for the rough patch at the top of the east course to reach Tordel. Beat Anver at the west end of the upper rink. The last win raises a new amber stop. To reach Norek from Tordel’s course, touch the east wall, slide south to rough ice, turn west, then go north. After winning the Harbor Badge, use the newly opened west return to skate back to the city doors. The harbor crew sends its signal earlier in the investigation. Norek returns to the Gym after the rescue.
 
 Tordel’s Buttermuse can trap you with Encore before Fencicle sets up Barrier. Norek’s Lutebrisk can slow your team with Icy Wind. Vernacape raises its Special Defense with Amnesia, so bring a physical attack.
 

@@ -1,6 +1,8 @@
 //! A real second-act field campaign. All new event IDs are allocated after the
 //! shipped trainer receipts; existing hunts and Cup remain independently open.
-use crate::runtime_script_authoring::{callback, command as c, refresh_event_section, text};
+use crate::runtime_script_authoring::{
+    append_scene, callback, command as c, refresh_event_section, say, scene_text,
+};
 use crate::{GameDataSet, MapModule, TrainerPortraitOverrides};
 use anyhow::{Context, Result, ensure};
 use crystal_core::{
@@ -46,18 +48,11 @@ const TRAINER: &str = "MN_WATCH_SOREN";
 fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) {
     room.scripts.insert(label.to_owned(), Value::Array(rows));
 }
-fn talk(room: &mut MapModule, label: &str, lines: &[&str]) {
+fn talk(room: &mut MapModule, label: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(room, &body, lines);
+    scene_text(room, &body)?;
     put(room, label, vec![c("jumptext", &[&body])]);
-}
-fn say(label: &str) -> Vec<Value> {
-    vec![
-        c("opentext", &[]),
-        c("writetext", &[label]),
-        c("waitbutton", &[]),
-        c("closetext", &[]),
-    ]
+    Ok(())
 }
 fn guarded(flag: &str, yes: bool, other: &str) -> Vec<Value> {
     vec![
@@ -212,10 +207,10 @@ fn release_anim(
         ],
     );
 }
-fn offer(room: &mut MapModule, label: &str, lines: &[&str], constant: &str, x: u16, y: u16) {
+fn offer(room: &mut MapModule, label: &str, constant: &str, x: u16, y: u16) -> Result<()> {
     let t = format!("{label}Text");
     let no = format!("{label}No");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     put(
         room,
         label,
@@ -230,6 +225,7 @@ fn offer(room: &mut MapModule, label: &str, lines: &[&str], constant: &str, x: u
         ],
     );
     put(room, &no, close());
+    Ok(())
 }
 fn edit(
     data: &mut GameDataSet,
@@ -267,15 +263,7 @@ fn edit(
 fn clinic(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
     actor(data, room, GUIDE, "SPRITE_SCIENTIST", 5, 4, &[])?;
     put(room, "MnWatchEnd", vec![c("end", &[])]);
-    text(
-        room,
-        "MnWatchBriefText",
-        &[
-            "ANJA: Champion! The lakes are full again, but our surveys found some Pokemon still caught in abandoned gear.",
-            "You brought the water back. Help us bring its wildlife home. We're starting at the Boundary Waters west dock.",
-            "I have a field crew ready to leave. Talk to me for a ride or come by the shore yourself.",
-        ],
-    );
+    scene_text(room, "MnWatchBriefText")?;
     let mut auto = guarded(CHAMP, true, "MnWatchEnd");
     auto.extend(guarded(BRIEF, false, "MnWatchEnd"));
     auto.extend([
@@ -305,30 +293,9 @@ fn clinic(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnWatchRideDock"]),
         ],
     );
-    offer(
-        room,
-        "MnWatchRideDock",
-        &["First stop: west dock. Ride with our survey crew?"],
-        "MN_BOUNDARY_WATERS",
-        17,
-        17,
-    );
-    offer(
-        room,
-        "MnWatchRideFen",
-        &["The crew has a car for Bemidji's Layered Fen. Head there now?"],
-        "MN_LAYERED_FEN",
-        38,
-        16,
-    );
-    offer(
-        room,
-        "MnWatchRideGrove",
-        &["The forest crew is heading to Stillroot Grove. Need a lift?"],
-        "MN_STILLROOT_GROVE",
-        16,
-        28,
-    );
+    offer(room, "MnWatchRideDock", "MN_BOUNDARY_WATERS", 17, 17)?;
+    offer(room, "MnWatchRideFen", "MN_LAYERED_FEN", 38, 16)?;
+    offer(room, "MnWatchRideGrove", "MN_STILLROOT_GROVE", 16, 28)?;
     Ok(())
 }
 fn dock(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
@@ -351,14 +318,7 @@ fn dock(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         16,
         &[(DOCK, true), (FISH, false)],
     )?;
-    text(
-        room,
-        "MnWatchDockText",
-        &[
-            "ANJA: Look! BARBELISK is pinned against the shore by an old survey net.",
-            "The line is tied to the orange anchor just west of me. Untie that first, then go to BARBELISK by the water. No battle needed.",
-        ],
-    );
+    scene_text(room, "MnWatchDockText")?;
     put(
         room,
         DOCK_ANJA,
@@ -399,16 +359,8 @@ fn dock(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
             c("jumptext", &["MnWatchNetDoneText"]),
         ],
     );
-    text(
-        room,
-        "MnWatchNetPrompt",
-        &["The rope is tight. Open the knot?"],
-    );
-    talk(
-        room,
-        "MnWatchNetDone",
-        &["The anchor slips free. Now the trapped fish can move!"],
-    );
+    scene_text(room, "MnWatchNetPrompt")?;
+    talk(room, "MnWatchNetDone")?;
     put(room, "MnWatchDockNo", close());
     put(
         room,
@@ -430,27 +382,9 @@ fn dock(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         "DOWN",
         "MnWatchFishFreeText",
     );
-    talk(
-        room,
-        "MnWatchFishWait",
-        &["The fish struggles. Its net is still tied. The anchor is just east of here."],
-    );
-    talk(
-        room,
-        "MnWatchFishFree",
-        &[
-            "BARBELISK twists free and splashes into the lake!",
-            "ANJA: Well done! Meet me at the dock. Our next station is the Layered Fen near BEMIDJI.",
-        ],
-    );
-    offer(
-        room,
-        "MnWatchDockTrip",
-        &["One rescue done. Our Bemidji field crew is ready. Ride to the Layered Fen?"],
-        "MN_LAYERED_FEN",
-        38,
-        16,
-    );
+    talk(room, "MnWatchFishWait")?;
+    talk(room, "MnWatchFishFree")?;
+    offer(room, "MnWatchDockTrip", "MN_LAYERED_FEN", 38, 16)?;
     Ok(())
 }
 fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
@@ -490,14 +424,7 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         15,
         &[(NORTH, true), (EAST, true), (BIRD, false)],
     )?;
-    text(
-        room,
-        "MnWatchFenText",
-        &[
-            "ANJA: Two marker cords cut across the nesting lane. One is just west of me by the east pool. The other is farther northwest on the north rib.",
-            "Follow the dry paths. Face each marker and press A. Say YES to remove its cord. Then a LOOBIT can return to the clearing between them.",
-        ],
-    );
+    scene_text(room, "MnWatchFenText")?;
     put(
         room,
         FEN_ANJA,
@@ -523,17 +450,13 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnWatchFenHint",
         vec![c("jumptext", &["MnWatchFenText"])],
     );
-    for (label, flag, other, place) in [
-        (NORTH_ACTOR, NORTH, EAST, "NORTH RIB"),
-        (EAST_ACTOR, EAST, NORTH, "EAST POOL"),
+    for (label, flag, other) in [
+        (NORTH_ACTOR, NORTH, EAST),
+        (EAST_ACTOR, EAST, NORTH),
     ] {
         let t = format!("{label}Text");
         let ready = format!("{label}Ready");
-        text(
-            room,
-            &t,
-            &[&format!("{place}: Remove this old marker cord?")],
-        );
+        scene_text(room, &t)?;
         put(
             room,
             label,
@@ -561,16 +484,8 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         );
     }
     put(room, "MnWatchFenNo", close());
-    talk(
-        room,
-        "MnWatchFenOne",
-        &["The cord is gone. One marker remains."],
-    );
-    talk(
-        room,
-        "MnWatchFenBoth",
-        &["Both cords are gone! A LOOBIT lands between the two marker sites. Approach it from the east and press A."],
-    );
+    talk(room, "MnWatchFenOne")?;
+    talk(room, "MnWatchFenBoth")?;
     put(
         room,
         FEN_BIRD,
@@ -586,22 +501,8 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         "RIGHT",
         "MnWatchFenFreeText",
     );
-    talk(
-        room,
-        "MnWatchFenFree",
-        &[
-            "LOOBIT chirps and flies over the restored lane. Its nest is safe!",
-            "ANJA: Two sites are clear. A collector set more nets at Stillroot Grove. Come back to me at the east entrance; the crew can take us there.",
-        ],
-    );
-    offer(
-        room,
-        "MnWatchFenTrip",
-        &["Our trail crew can take us to the mouth of Stillroot Grove. Ready to leave?"],
-        "MN_STILLROOT_GROVE",
-        16,
-        28,
-    );
+    talk(room, "MnWatchFenFree")?;
+    offer(room, "MnWatchFenTrip", "MN_STILLROOT_GROVE", 16, 28)?;
     Ok(())
 }
 fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
@@ -632,23 +533,8 @@ fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
         20,
         &[(BIRD, true), (RESCUED, false)],
     )?;
-    text(
-        room,
-        "MnWatchGroveText",
-        &[
-            "ANJA: Stay on the trail. Soren set a snare near the pool. That little LOOBIT is caught.",
-            "He wouldn't take the ranger's word. Maybe he'll listen to a champion. Find SOREN to the north.",
-        ],
-    );
-    text(
-        room,
-        "MnWatchGroveEndText",
-        &[
-            "ANJA: Every nest and channel we cleared will be watched by the local teams.",
-            "Your League record shows your strength. Our new Watershed Watch records what you did with it. Thank you, STEWARD!",
-            "You can visit any of our old stations whenever you like. Take this gift for training new partners.",
-        ],
-    );
+    scene_text(room, "MnWatchGroveText")?;
+    scene_text(room, "MnWatchGroveEndText")?;
     put(
         room,
         GROVE_ANJA,
@@ -671,27 +557,9 @@ fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
         "MnWatchGroveHint",
         vec![c("jumptext", &["MnWatchGroveText"])],
     );
-    text(
-        room,
-        "MnWatchSorenOffer",
-        &[
-            "SOREN: I was trying to find a rare partner. If I leave this bird, what was all that travel for?",
-            "You're the champion? Show me what a good team looks like. If you win, the net comes down. Ready?",
-        ],
-    );
-    text(
-        room,
-        "MnWatchSorenVictor",
-        &[
-            "SOREN: I see now. Your partners chose to fight alongside you. I won't keep a wild Pokemon tied up.",
-            "The snare is open. Please let LOOBIT out, and tell Anja I'm taking my gear off these trails.",
-        ],
-    );
-    text(
-        room,
-        "MnWatchSorenLoss",
-        &["SOREN: Rest up. The bird will be safe until you return."],
-    );
+    scene_text(room, "MnWatchSorenOffer")?;
+    scene_text(room, "MnWatchSorenVictor")?;
+    scene_text(room, "MnWatchSorenLoss")?;
     put(
         room,
         COLLECTOR,
@@ -739,19 +607,8 @@ fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
         "RIGHT",
         "MnWatchGroveBirdFreeText",
     );
-    talk(
-        room,
-        "MnWatchGroveBirdWait",
-        &["The snare is shut. SOREN is just north of the bird."],
-    );
-    talk(
-        room,
-        "MnWatchGroveBirdFree",
-        &[
-            "LOOBIT is free! Its call echoes through the old grove. You hear an answering call in the woods.",
-            "Return to ANJA to finish the Watch.",
-        ],
-    );
+    talk(room, "MnWatchGroveBirdWait")?;
+    talk(room, "MnWatchGroveBirdFree")?;
     let mut finish = say("MnWatchGroveEndText");
     finish.extend([c("setevent", &[DONE]), c("sjump", &["MnWatchPrize"])]);
     put(room, "MnWatchGroveEnd", finish);
@@ -769,23 +626,12 @@ fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
             c("sjump", &["MnWatchPrizeGiven"]),
         ],
     );
-    text(room, "MnWatchPrizeGivenText", &["You received a LUCKY EGG!"]);
+    scene_text(room, "MnWatchPrizeGivenText")?;
     let mut given = say("MnWatchPrizeGivenText");
     given.push(c("sjump", &["MnWatchReturnEly"]));
     put(room, "MnWatchPrizeGiven", given);
-    talk(
-        room,
-        "MnWatchFull",
-        &["Your bag is full. Your Steward record is safe. Come back for your gift anytime."],
-    );
-    offer(
-        room,
-        "MnWatchReturnEly",
-        &["The Watershed Watch is complete! Need a ride back to ELY CENTER?"],
-        "MN_ELY_POKECENTER_1F",
-        3,
-        5,
-    );
+    talk(room, "MnWatchFull")?;
+    offer(room, "MnWatchReturnEly", "MN_ELY_POKECENTER_1F", 3, 5)?;
     Ok(())
 }
 fn register(data: &mut GameDataSet, portraits: &mut TrainerPortraitOverrides) -> Result<String> {
@@ -866,34 +712,8 @@ impl GameDataSet {
             );
         }
         let class = register(self, portraits)?;
-        edit(self, "MnLeagueHallOfFame", |_, r| {
-            // Keep every existing Hall-of-Fame line. Add an actual final page
-            // to the original recorder text rather than supplanting the honor.
-            let mut previous = r
-                .scripts
-                .remove("MnElyRecordText")
-                .and_then(|v| v.as_array().cloned())
-                .context("Hall recorder text")?;
-            ensure!(
-                previous.pop() == Some(c("done", &[])),
-                "Hall text terminator"
-            );
-            text(
-                r,
-                "MnWatchHallLead",
-                &[
-                    "After the ceremony, surveyor ANJA is waiting at ELY CENTER. She has a new challenge for our champion.",
-                ],
-            );
-            let mut lead = r
-                .scripts
-                .remove("MnWatchHallLead")
-                .and_then(|v| v.as_array().cloned())
-                .context("Watch Hall lead")?;
-            lead[0]["command"] = Value::String("para".into());
-            previous.extend(lead);
-            put(r, "MnElyRecordText", previous);
-            Ok(())
+        edit(self, "MnLeagueHallOfFame", |_, room| {
+            append_scene(room, "MnElyRecordText", "MnWatchHallLead")
         })?;
         edit(self, CLINIC, clinic)?;
         edit(self, DOCK_MAP, dock)?;

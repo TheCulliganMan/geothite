@@ -57,17 +57,23 @@ logical routes. Counts in early blockouts are not a current pack inventory.
 
 ## Story conventions
 
-Follow [STORY.md's source and writing conventions](STORY.md#sources-and-writing-conventions).
+Start with [the current scenes and their callers](STORY.md#reading-the-current-source)
+and the [writing conventions](STORY.md#sources-and-writing-conventions).
 Use supplied names, plain speech and concrete requests. Do not invent a
 biography, regional custom or completed test result to fill out a profile.
 Minnesota appearances use only the active roster after curation; base import
 species and historical test parties are not current regional teams.
 
-`story.json` provides the base contracts, while its `dialogue_overhaul` owns
-revised text labels after chapter overlays. `story-events-v2.json` and
-`story-arc-v3.json` supply acted scenes; `story-pokemon.json` supplies regional
-binding. Preserve that composition order. Historical chapter records are
-supporting evidence for their own versions, not alternative current profiles.
+[story.json](story.json) holds the story and current dialogue. For an
+existing Basin pack, follow the map and script to the pages in
+`regional_talk`, `scene_dialogue`, `ice_broadcast` or `character_dialogue`.
+Phone, album and radio text also comes from this file. See
+[STORY.md](STORY.md#reading-the-current-source) for the individual sections.
+
+The earlier pack composer installs acted scenes from `story-events-v2.json`
+and `story-arc-v3.json`, binds the regional cast with `story-pokemon.json`
+and applies the `dialogue_overhaul` section. Keep this order when working
+with those parents. Their publication records describe their own versions.
 
 ## Source priority
 

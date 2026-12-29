@@ -1,6 +1,6 @@
 //! St Paul pirate broadcast: the headset is a true diagnostic monitor.
 //! Existing deck flags and physical indicators remain the source of truth.
-use super::{Context, GameDataSet, MapModule, Result, Value, c, ensure, floor, put, text};
+use super::{Context, GameDataSet, MapModule, Result, Value, c, ensure, floor, put, scene_text};
 use crystal_core::map::BackgroundEvent;
 
 const GUARD: &str = "EVENT_MN_RADIO_ICE_GUARD";
@@ -39,101 +39,14 @@ pub(super) fn install(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         }
     }
     ensure!(faces == 2, "both reachable studio headset faces required");
-    for (name, lines) in [
-        (
-            "MnRadioOrderText",
-            &[
-                "The recorder's patch diagram reads: 2 STOP TAPE. 3 LAKE LINE. 1 PREVIEW.",
-                "The decks are numbered from the left. Use MIDDLE, RIGHT, LEFT. Then record.",
-            ][..],
-        ),
-        (
-            "MnRadioMiddleText",
-            &[
-                "The tape winds to a stop. A voice breaks off: 'This is a DRILL-'",
-                "TOVA cut that word out. The warning was only a rehearsal.",
-                "Deck 2 is lit. Patch the RIGHT deck, number 3.",
-            ][..],
-        ),
-        (
-            "MnRadioRightText",
-            &[
-                "The lake line crackles. KEEPER: The dam is safe! We have been trying to get through to the patrol.",
-                "Deck 3 is lit. Now use the LEFT deck, number 1, to check the live feed.",
-            ][..],
-        ),
-        (
-            "MnRadioLeftText",
-            &[
-                "JOSIE: I hear the keeper clearly! Keep the line open.",
-                "All three decks are lit. Use the REC button on the MASTER recorder in the northeast.",
-            ][..],
-        ),
-        (
-            "MnRadioResetText",
-            &[
-                "The relay buzzes. Wrong input. All three lamps go out.",
-                "Start again at MIDDLE 2, then RIGHT 3, then LEFT 1.",
-            ][..],
-        ),
-        (
-            "MnRadioMasterText",
-            &[
-                "JOSIE: The keeper is on the live line. The original drill tape is ready.",
-                "Patch the recording and keeper's voice to B8?",
-            ][..],
-        ),
-        (
-            "MnRadioPatchText",
-            &[
-                "The master light turns green. The two shutters in the line room rise.",
-                "JOSIE: Bell is still on air. Take the studio stair at the southwest corner back to the line room, B4. Find the northeast MAIL YARD stair through the open shutters.",
-            ][..],
-        ),
-        (
-            "MnRadioRecordedText",
-            &[
-                "The lake line is patched through.",
-                "Take the southwest studio stair back to B4. Find the northeast MAIL YARD stair through the open shutters.",
-            ][..],
-        ),
-        (
-            "MnRadioHeadsetAfterText",
-            &[
-                "HEADSET: The keeper is waiting on the patched line. The green REC light means it is saved.",
-                "Take the southwest studio stair back to B4. Find the northeast MAIL YARD stair through the open shutters.",
-            ][..],
-        ),
-        (
-            "MnRadioHeadsetReadyText",
-            &[
-                "HEADSET: JOSIE: Both recordings are clear. All three deck lamps are lit.",
-                "Press REC on the northeast master recorder.",
-            ][..],
-        ),
-        (
-            "MnRadioHeadsetTwoText",
-            &[
-                "HEADSET: The real lake keeper is connected. Decks 2 and 3 are lit.",
-                "Preview the live signal on LEFT deck 1.",
-            ][..],
-        ),
-        (
-            "MnRadioHeadsetOneText",
-            &[
-                "HEADSET: The clipped drill tape has stopped. Only deck 2 is lit.",
-                "Connect the keeper on RIGHT deck 3.",
-            ][..],
-        ),
-        (
-            "MnRadioHeadsetLockedText",
-            &[
-                "HEADSET: A guard has locked the signal controls.",
-                "Challenge TOVA before tuning the desks.",
-            ][..],
-        ),
+    for name in [
+        "MnRadioHeadsetAfterText",
+        "MnRadioHeadsetReadyText",
+        "MnRadioHeadsetTwoText",
+        "MnRadioHeadsetOneText",
+        "MnRadioHeadsetLockedText",
     ] {
-        text(room, name, lines);
+        scene_text(room, name)?;
     }
     // Inspect the monitor as often as necessary, including after Continue.
     // No hidden receipt, item, or mandatory fourth switch.

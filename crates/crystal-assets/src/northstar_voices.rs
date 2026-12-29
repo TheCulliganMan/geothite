@@ -23,11 +23,6 @@ mod paths;
 mod shore;
 
 #[derive(Deserialize)]
-struct Story {
-    voices: Voices,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Voices {
     dialogue: Value,
@@ -37,9 +32,10 @@ struct Voices {
 }
 
 fn source() -> Result<Voices> {
-    let story: Story =
-        serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))?;
-    Ok(story.voices)
+    Ok(serde_json::from_slice(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/voices.json"
+    )))?)
 }
 
 /// Builds the Voices pair with the same parties, story progress and station access.

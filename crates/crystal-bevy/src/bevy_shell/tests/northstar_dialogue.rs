@@ -41,51 +41,6 @@ pub(super) const RESCUE_RADIO_EXCHANGE: &[&str] = &[
 ];
 
 pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -> Vec<String> {
-    if runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|part| part == "northstar-mille-lacs-basin-v1")
-    {
-        let reviewed: Value = serde_json::from_str(include_str!(
-            "../../../../../planning/minnesota/revisions/opening-quality/dialogue.json"
-        ))
-        .expect("reviewed first-hour pages");
-        if let Some(pages) = reviewed
-            .as_object()
-            .and_then(|rooms| rooms.values().find_map(|texts| texts.get(label)))
-            .and_then(Value::as_array)
-        {
-            return pages
-                .iter()
-                .map(|page| {
-                    page.as_array()
-                        .expect("reviewed lines")
-                        .iter()
-                        .map(|line| line.as_str().expect("reviewed text"))
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                })
-                .collect();
-        }
-    }
-    if label == "MnWHomeIntroText"
-        && runtime
-            .data()
-            .story_event_script_constants
-            .global
-            .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
-    {
-        return [
-            "MOM: Tamarack\nneeds help at the",
-            "river! Go to her\nFIELD STATION. She",
-            "says water POKEMON\nare stranded.",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
-    }
-
     let path = std::env::var_os("CRYSTAL_NORTHSTAR_CANONICAL_STORY_SOURCE")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
@@ -149,6 +104,14 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
     // Match the installed revision before looking up earlier lines that
     // reuse the same native text labels.
     let installed = |id: &str| runtime.modpack().id().split('+').any(|part| part == id);
+    let characters = installed("northstar-mille-lacs-basin-v1")
+        .then(|| {
+            story["character_dialogue"][id].get(label).and_then(Value::as_array)
+                .or_else(|| pages_in(&story["character_dialogue"], label))
+                .or_else(|| story["scene_dialogue"].get(label)?.as_array())
+                .or_else(|| story["ice_broadcast"].get(label)?.as_array())
+        })
+        .flatten();
     let starters = installed(crystal_assets::northstar_friend::HEADWATERS)
         .then(|| pages_in(&story["postgame_starter_dialogue"], label))
         .flatten();
@@ -166,19 +129,30 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         .flatten();
     // The external archive still carries the earlier scripts. Match the
     // reviewed runtime revision before falling back to pack authoring data.
-    let edits: Value = if installed("northstar-echoes-v1") {
-        serde_json::from_str(include_str!("../../../../../planning/minnesota/talk.json"))
-            .expect("Minnesota dialogue edits")
-    } else {
-        Value::Null
-    };
-    let revised = edits.as_object().and_then(|rooms| {
-        rooms
-            .values()
-            .chain(story["regional_talk"].as_object()?.values())
-            .find_map(|room| room.get(label)?.get(1)?.as_array())
-    });
-    let reviewed = revised
+    let revised = installed("northstar-echoes-v1")
+        .then(|| {
+            let regional = &story["regional_talk"];
+            regional[id].get(label).and_then(|entry| entry.get(1)?.as_array())
+                .or_else(|| {
+                    regional.as_object()?.values()
+                        .find_map(|room| room.get(label)?.get(1)?.as_array())
+                })
+        })
+        .flatten();
+    let inherited = installed("northstar-echoes-v1")
+        .then(|| {
+            let paths = story["inherited_talk"][id].get(label)?.get(1)?.as_array()?;
+            let mut pages = Vec::new();
+            for path in paths {
+                let source = story.pointer(path.as_str()?).expect("inherited dialogue source");
+                pages.extend_from_slice(source.as_array().expect("inherited native pages"));
+            }
+            Some(pages)
+        })
+        .flatten();
+    let reviewed = characters
+        .or(inherited.as_ref())
+        .or(revised)
         .or(starters)
         .or(polish)
         .or(beacon)

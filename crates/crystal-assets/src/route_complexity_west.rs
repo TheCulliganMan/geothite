@@ -1,4 +1,4 @@
-use crate::runtime_script_authoring::command as c;
+use crate::runtime_script_authoring::append_scene;
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::{GameState, OverworldMemory};
@@ -13,7 +13,7 @@ struct Route {
     woods: &'static [Pt],
     donors: [Pt; 2],
     opening: Option<(Pt, Pt)>,
-    signs: &'static [(&'static str, &'static str, &'static str)],
+    signs: &'static [(&'static str, &'static str)],
 }
 // Native 2x2 movement blocks. R15 follows opposing pine spurs around the
 // lakeside dam; R16 follows alternating windbreaks between cultivated fields.
@@ -49,18 +49,10 @@ const ROUTES: &[Route] = &[
         donors: [(0, 30), (2, 30)],
         opening: Some(((60, 18), (60, 20))),
         signs: &[
-            (
-                "MN_R15_SIGN_01Text",
-                "Follow the wooded",
-                "bends to the dam.",
-            ),
-            ("MN_R15_SIGN_01Text", "LAKE CIRCUIT at", "DETROIT station."),
-            (
-                "MN_R15_SIGN_02Text",
-                "East path bends",
-                "past a pine stand.",
-            ),
-            ("MN_R15_SIGN_03Text", "Brainerd via the", "north woodland."),
+            ("MN_R15_SIGN_01Text", "MnWestDamDirectionText"),
+            ("MN_R15_SIGN_01Text", "MnWestCircuitText"),
+            ("MN_R15_SIGN_02Text", "MnWestShinerText"),
+            ("MN_R15_SIGN_03Text", "MnWestBrainerdText"),
         ],
     },
     Route {
@@ -98,17 +90,9 @@ const ROUTES: &[Route] = &[
         donors: [(4, 0), (6, 0)],
         opening: None,
         signs: &[
-            (
-                "MN_R16_SIGN_MOORHEADText",
-                "Follow the lanes",
-                "around windbreaks.",
-            ),
-            ("MN_R16_SIGN_MOORHEADText", "RED RIVER WATCH", "Ask river neighbor"),
-            (
-                "MN_R16_SIGN_LOW_BANKText",
-                "Long route east",
-                "through the fields.",
-            ),
+            ("MN_R16_SIGN_MOORHEADText", "MnWestLanesText"),
+            ("MN_R16_SIGN_MOORHEADText", "MnWestRiverWatchText"),
+            ("MN_R16_SIGN_LOW_BANKText", "MnWestEastFieldsText"),
         ],
     },
     Route {
@@ -132,12 +116,8 @@ const ROUTES: &[Route] = &[
         donors: [(2, 0), (4, 0)],
         opening: None,
         signs: &[
-            ("MN_R16_SIGN_SEEDText", "Follow the winding", "farm lanes."),
-            (
-                "MN_R16_SIGN_GRASSText",
-                "East trail bends",
-                "north round trees.",
-            ),
+            ("MN_R16_SIGN_SEEDText", "MnWestFarmText"),
+            ("MN_R16_SIGN_GRASSText", "MnWestGrassTurnText"),
         ],
     },
 ];
@@ -208,28 +188,6 @@ fn edit(d: &GameDataSet, m: &mut MapModule, at: Pt, donor: u16, close: bool) -> 
     m.blocks[i] = donor;
     Ok(())
 }
-fn append_sign(m: &mut MapModule, label: &str, first: &str, second: &str) -> Result<()> {
-    let body = m
-        .scripts
-        .get_mut(label)
-        .with_context(|| format!("{} missing sign {label}", m.id))?
-        .as_array_mut()
-        .context("sign script array")?;
-    if body.iter().any(|v| {
-        v["args"].as_array().is_some_and(|a| {
-            a.iter()
-                .any(|s| s.as_str() == Some(&format!("\"{first}\"")))
-        })
-    }) {
-        return Ok(());
-    }
-    let done = body.pop().context("empty sign")?;
-    ensure!(done["command"] == "done", "{label} text lacks done");
-    body.push(c("para", &[&format!("\"{first}\"")]));
-    body.push(c("line", &[&format!("\"{second}\"")]));
-    body.push(done);
-    Ok(())
-}
 impl GameDataSet {
     pub fn materialize_route_complexity_west(&mut self) -> Result<()> {
         for route in ROUTES {
@@ -251,8 +209,8 @@ impl GameDataSet {
                 let donor = m.blocks[index(&m, src)?];
                 edit(self, &mut m, at, donor, false)?;
             }
-            for &(label, first, second) in route.signs {
-                append_sign(&mut m, label, first, second)?;
+            for &(label, clue) in route.signs {
+                append_scene(&mut m, label, clue)?;
             }
             let bytes = m
                 .blocks
@@ -357,19 +315,20 @@ mod quest_sign_tests {
     use super::*;
 
     #[test]
-    fn western_quest_signs_keep_original_direction_and_native_line_width() {
+    fn western_quest_signs_keep_original_direction_before_quest_cue() -> Result<()> {
+        use crate::runtime_script_authoring::scene_words;
         for (map, label, direction, clue) in [
             ("MnR15C00R00", "MN_R15_SIGN_01Text", "Follow the wooded", "LAKE CIRCUIT at"),
             ("MnR16C00R00", "MN_R16_SIGN_MOORHEADText", "Follow the lanes", "RED RIVER WATCH"),
         ] {
-            let route = ROUTES.iter().find(|route| route.id == map).unwrap();
-            let rows: Vec<_> = route.signs.iter().filter(|(key, ..)| *key == label).collect();
-            assert_eq!(rows.len(), 2, "{map}: retain route direction and quest cue");
-            assert_eq!(rows[0].1, direction);
-            assert_eq!(rows[1].1, clue);
-            for (_, first, second) in rows {
-                assert!(first.chars().count() <= 18 && second.chars().count() <= 18);
-            }
+            let route = ROUTES.iter().find(|route| route.id == map).context("western sign map")?;
+            let mut parts = route.signs.iter().filter(|(key, _)| *key == label);
+            let (_, way) = parts.next().context("route direction")?;
+            let (_, quest) = parts.next().context("quest cue")?;
+            assert!(scene_words(way)?.starts_with(direction));
+            assert!(scene_words(quest)?.starts_with(clue));
+            assert!(parts.next().is_none());
         }
+        Ok(())
     }
 }

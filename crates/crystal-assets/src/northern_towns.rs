@@ -6,7 +6,7 @@ use crystal_core::world::map::RuntimeMapMetadata;
 use serde_json::{Value, json};
 
 use super::street_homes::{blocks, resident, warp};
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::{scene_pages, scene_text};
 use crate::timber_interiors::northern_towns::{DistrictRoom, MED_ROOMS, ROOMS};
 use crate::trainer_rematches::command as op;
 use crate::{GameDataSet, MapModule};
@@ -16,16 +16,6 @@ mod world_city_south;
 
 const RAPIDS: &str = "MnGrandRapids";
 const FALLS: &str = "MnInternationalFalls";
-
-fn text(pages: &[Vec<String>]) -> Result<Value> {
-    compile(
-        &pages
-            .iter()
-            .cloned()
-            .map(|lines| AuthoredDialoguePage { lines })
-            .collect::<Vec<_>>(),
-    )
-}
 
 fn cell(city: &mut MapModule, x: u16, y: u16, id: u16) {
     city.blocks[usize::from(y) * usize::from(city.attributes.width) + usize::from(x)] = id;
@@ -214,9 +204,8 @@ fn building(city: &mut MapModule, room: &DistrictRoom) -> Result<()> {
 }
 
 fn room_dialogue(data: &mut GameDataSet, plan: &DistrictRoom, i: usize, label: &str) -> Result<()> {
-    let person = &plan.residents[i];
     let words = format!("{label}Text");
-    data.map_scripts.insert(words.clone(), text(&person.pages)?);
+    data.map_scripts.insert(words.clone(), scene_pages(&words)?);
     let code = if i == 0 {
         if let Some(shop) = &plan.shop {
             vec![
@@ -238,12 +227,10 @@ fn room_dialogue(data: &mut GameDataSet, plan: &DistrictRoom, i: usize, label: &
                 .insert(hint.clone(), json!([op("jumptext", &[&words])]));
             data.map_scripts
                 .insert(again.clone(), json!([op("jumptext", &[&again_text])]));
-            data.map_scripts.insert(again_text, text(&quest.again)?);
-            let mut opening = quest.complete.clone();
-            if quest.flags.is_empty() {
-                opening.splice(0..0, person.pages.iter().cloned());
-            }
-            data.map_scripts.insert(reward.clone(), text(&opening)?);
+            data.map_scripts
+                .insert(again_text.clone(), scene_pages(&again_text)?);
+            data.map_scripts
+                .insert(reward.clone(), scene_pages(&reward)?);
             data.map_scripts
                 .insert(close.clone(), json!([op("closetext", &[]), op("end", &[])]));
             let mut steps = vec![
@@ -362,7 +349,7 @@ pub(crate) fn install_room(
         let label = format!("{name}Read{i}");
         let words = format!("{label}Text");
         let [x, y] = sign.at;
-        data.map_scripts.insert(words.clone(), text(&sign.pages)?);
+        data.map_scripts.insert(words.clone(), scene_pages(&words)?);
         let code = if let Some(flag) = plan.quest.as_ref().and_then(|q| q.flags.get(i)) {
             vec![
                 op("opentext", &[]),
@@ -520,35 +507,19 @@ impl GameDataSet {
                 install_room(self, &city, plan, sidewalk)?;
             }
             rows.splice(index..index, doors);
-            let (id, sprite, at, pages) = if town == RAPIDS {
-                (
-                    "MN_NEIGHBOR_NORTH_RAPIDS_GUIDE",
-                    "SPRITE_TEACHER",
-                    (12, 13),
-                    vec![
-                        vec!["Visit our museum".into(), "and mill workshop.".into()],
-                        vec!["The river walk is".into(), "south of the Mart.".into()],
-                    ],
-                )
-            } else {
-                (
-                    "MN_NEIGHBOR_NORTH_FALLS_GUIDE",
-                    "SPRITE_POKEFAN_M",
-                    (33, 13),
-                    vec![
-                        vec!["Weather station".into(), "is up this road.".into()],
-                        vec!["Tackle and a warm".into(), "cafe are east.".into()],
-                    ],
-                )
-            };
-            ensure!(!occupied(&city, at.0, at.1), "occupied district guide");
+            let (id, sprite, at) = if town == RAPIDS {
+            ("MN_NEIGHBOR_NORTH_RAPIDS_GUIDE", "SPRITE_TEACHER", (12, 13))
+        } else {
+            ("MN_NEIGHBOR_NORTH_FALLS_GUIDE", "SPRITE_POKEFAN_M", (33, 13))
+        };
+        ensure!(!occupied(&city, at.0, at.1), "occupied district guide");
             let (actor, row) = resident(id, sprite, at, "DOWN");
             city.objects.push(actor);
             rows.push(row);
             let label = format!("{id}Text");
             city.scripts
                 .insert(id.into(), json!([op("jumptextfaceplayer", &[&label])]));
-            city.scripts.insert(label, text(&pages)?);
+            scene_text(&mut city, &label)?;
             let meta = self
                 .runtime_map_metadata
                 .get_mut(&constant)

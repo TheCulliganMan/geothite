@@ -2,7 +2,9 @@
 //! real places/objects to investigate, stateful directions, a satisfying
 //! return, and a once-only reward. Original resident/field/battle scripts are
 //! retained as fallbacks. No route terrain, main-story gate or old flag moves.
-use crate::runtime_script_authoring::{choice, command as c, put, refresh_event_section, text};
+use crate::runtime_script_authoring::{
+    choice, command as c, put, refresh_event_section, scene_line, scene_text,
+};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -31,17 +33,12 @@ const BUNDLE: &str = "MnSouthKiteBundle";
 const BUNDLE_ROOM: &str = "MnR01C00R00";
 const BUNDLE_TILE: (u16, u16) = (17, 35);
 
-fn say(m: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
-    let body = format!("{label}Text");
-    text(m, &body, lines);
-    put(m, label, vec![c("jumptext", &[&body])])
-}
 fn close() -> Vec<Value> {
     vec![c("closetext", &[]), c("end", &[])]
 }
-fn opened(m: &mut MapModule, label: &str, lines: &[&str], flag: Option<&str>) -> Result<()> {
+fn opened(m: &mut MapModule, label: &str, flag: Option<&str>) -> Result<()> {
     let body = format!("{label}Text");
-    text(m, &body, lines);
+    scene_text(m, &body)?;
     let mut rows = vec![c("writetext", &[&body]), c("waitbutton", &[])];
     if let Some(f) = flag {
         rows.push(c("setevent", &[f]));
@@ -80,23 +77,20 @@ fn host(
     active: &str,
     done: &str,
     current: &str,
-    offer: &[&str],
-    start: &[&str],
-    after: &[&str],
 ) -> Result<()> {
     let old = format!("{prefix}Old");
     fallback(m, label, &old)?;
     let end = format!("{prefix}After");
-    say(m, &end, after)?;
+    scene_line(m, &end)?;
     let accept = format!("{prefix}Start");
-    opened(m, &accept, start, Some(active))?;
+    opened(m, &accept, Some(active))?;
     let no = format!("{prefix}No");
     let mut cancel = close();
     cancel.pop();
     cancel.push(c("sjump", &[&old]));
     put(m, &no, cancel)?;
     let msg = format!("{prefix}Offer");
-    text(m, &msg, offer);
+    scene_text(m, &msg)?;
     let mut rows = vec![
         c("faceplayer", &[]),
         c("checkevent", &[done]),
@@ -125,12 +119,11 @@ fn clue(
     done: &str,
     flag: &str,
     human: bool,
-    lines: &[&str],
 ) -> Result<()> {
     let old = format!("{prefix}Old");
     fallback(m, label, &old)?;
     let body = format!("{prefix}Text");
-    text(m, &body, lines);
+    scene_text(m, &body)?;
     let mut rows = Vec::new();
     if human {
         rows.push(c("faceplayer", &[]));
@@ -154,20 +147,13 @@ fn reward(
     label: &str,
     item: &str,
     flag: &str,
-    lines: &[&str],
-    gift: &[&str],
 ) -> Result<()> {
     let intro = format!("{label}Text");
-    text(m, &intro, lines);
+    scene_text(m, &intro)?;
     let got = format!("{label}GotText");
-    text(m, &got, gift);
+    scene_text(m, &got)?;
     let full = format!("{label}Full");
-    opened(
-        m,
-        &full,
-        &["Your pack is full. I'll keep this safely until you have room."],
-        None,
-    )?;
+    opened(m, &full, None)?;
     put(
         m,
         label,
@@ -236,31 +222,9 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
             .context("lost kite host")?;
         quest_host.hram_x = -1;
         quest_host.hram_y = -1;
-        say(
-            m,
-            "MnSouthKiteNeedNet",
-            &["The NET HOUSE is southeast of the POKEMON CENTER, on the river street. Ask the net mender about the broken cord."],
-        )?;
-        say(
-            m,
-            "MnSouthKiteNeedDock",
-            &[
-                "My blue kite blew west onto ROUTE 1. Take the trail south below the bluff. The fishing dock is just west of the creek kid and fishing house.",
-            ],
-        )?;
-        reward(
-            m,
-            "MnSouthKitePrize",
-            "QUICK_CLAW",
-            KITE_DONE,
-            &[
-                "My kite! The tail is all wet. I thought I'd lost it for good.",
-                "The net mender says this time we should use a good knot.",
-            ],
-            &[
-                "Take my lucky QUICK CLAW. It helps a Pokemon act first sometimes. I'll fly the kite with both hands now!",
-            ],
-        )?;
+        scene_line(m, "MnSouthKiteNeedNet")?;
+        scene_line(m, "MnSouthKiteNeedDock")?;
+        reward(m, "MnSouthKitePrize", "QUICK_CLAW", KITE_DONE)?;
         put(
             m,
             "MnSouthKiteCurrent",
@@ -280,30 +244,10 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
             KITE,
             KITE_DONE,
             "MnSouthKiteCurrent",
-            &[
-                "Oh no! My blue kite snapped off its string in the river wind. It flew out of town.",
-                "Mum won't let me go alone. Could you help find it?",
-            ],
-            &["Ask the net mender at the NET HOUSE southeast of the POKEMON CENTER, on the river street. He saw which way the wind took it."],
-            &[
-                "Look! Two loops just like he showed me. My kite stays up now, even when the wind gusts.",
-            ],
         )
     })?;
     edit(data, "MnWinonaNetHouse", |m| {
-        clue(
-            m,
-            "MN_W_NET_MENDER",
-            "MnSouthKiteMender",
-            KITE,
-            KITE_DONE,
-            KITE_CLUE,
-            true,
-            &[
-                "I saw something blue catch on a dock post out on ROUTE 1. The broken cord was trailing behind.",
-                "Take ROUTE 1 west, then the trail south below the bluff. The fishing dock is west of the creek kid and fishing house. Tell our kite flyer I'll mend the cord.",
-            ],
-        )
+        clue(m, "MN_W_NET_MENDER", "MnSouthKiteMender", KITE, KITE_DONE, KITE_CLUE, true)
     })?;
     // A real, visible pickup at the unused middle of a two-wide dock. No new
     // inventory burden or obstruction on the required route.
@@ -347,23 +291,9 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
     actor.hram_x = -1;
     actor.hram_y = -1;
     m.objects.push(actor);
-    say(
-        &mut m,
-        "MnSouthKiteUnclaimed",
-        &["A blue kite is folded around the dock railing. Someone in WINONA must have lost it."],
-    )?;
-    say(
-        &mut m,
-        "MnSouthKiteNoClue",
-        &["A blue kite is snagged here. Check with the net mender before carrying it away."],
-    )?;
-    text(
-        &mut m,
-        "MnSouthKiteFoundText",
-        &[
-            "You untangle the blue kite from the post. The frame is whole! Roll it around the broken cord. Return east to WINONA. The kite kid is just southwest of the FIELD STATION.",
-        ],
-    );
+    scene_line(&mut m, "MnSouthKiteUnclaimed")?;
+    scene_line(&mut m, "MnSouthKiteNoClue")?;
+    scene_text(&mut m, "MnSouthKiteFoundText")?;
     put(
         &mut m,
         BUNDLE,
@@ -383,13 +313,7 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
     )?;
     let child = "MN_R01_CREEK_CHILD";
     fallback(&mut m, child, "MnSouthKiteCreekOld")?;
-    say(
-        &mut m,
-        "MnSouthKiteCreekHint",
-        &[
-            "See the blue bundle on the fishing dock just west of me? It came floating along the creek. Follow the planks and press A at the bundle.",
-        ],
-    )?;
+    scene_line(&mut m, "MnSouthKiteCreekHint")?;
     replace(
         &mut m,
         child,
@@ -407,24 +331,8 @@ fn kite(data: &mut GameDataSet) -> Result<()> {
 
 fn seed(data: &mut GameDataSet) -> Result<()> {
     edit(data, "MnMankatoSeedHouse", |m| {
-        say(
-            m,
-            "MnSouthSeedNeedRead",
-            &[
-                "Go east to ROUTE 2. Read the LIND FARM board southeast of the farmhouse on the west bank. Cross the bridge, then go northeast to the NURSERY BANK board north of the tool shed. Meet the drain keeper at the east end of the bridge.",
-            ],
-        )?;
-        reward(
-            m,
-            "MnSouthSeedPrize",
-            "SOFT_SAND",
-            SEED_DONE,
-            &[
-                "The drain keeper sent word! The new seedlings can breathe again.",
-                "You listened to the fields instead of pulling up every plant.",
-            ],
-            &["Take this SOFT SAND from the garden bench. It strengthens Ground-type moves."],
-        )?;
+        scene_line(m, "MnSouthSeedNeedRead")?;
+        reward(m, "MnSouthSeedPrize", "SOFT_SAND", SEED_DONE)?;
         put(
             m,
             "MnSouthSeedCurrent",
@@ -442,67 +350,16 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
             SEED,
             SEED_DONE,
             "MnSouthSeedCurrent",
-            &[
-                "Our prairie seedlings are drooping. The farm on ROUTE 2 says it needs more water, but the lower beds look soaked.",
-                "You've traveled those fields. Would you find out what is wrong?",
-            ],
-            &[
-                "On ROUTE 2, read the LIND FARM board southeast of the farmhouse. Cross the bridge and head northeast to the NURSERY BANK board north of the tool shed. Take what you learn to the drain keeper at the east end of the bridge.",
-                "Don't wade into the drain; he'll handle the equipment.",
-            ],
-            &[
-                "The new seedlings are standing straight. We left the wild grasses along the ditch, too. They hold the bank in place.",
-            ],
         )
     })?;
     edit(data, "MnR02C00R00", |m| {
-        clue(
-            m,
-            "MN_R02_FARM_BOARD",
-            "MnSouthSeedFarmNote",
-            SEED,
-            SEED_DONE,
-            SEED_LOW,
-            false,
-            &[
-                "LIND FARM. Please keep the walking gap clear.",
-                "FIELD NOTE: The low bed is flooded. Water stands between the wilted stems. Its drain stopped flowing yesterday.",
-            ],
-        )?;
-        clue(
-            m,
-            "MN_R02_BANK_BOARD",
-            "MnSouthSeedBankNote",
-            SEED,
-            SEED_DONE,
-            SEED_HIGH,
-            false,
-            &[
-                "NURSERY BANK. Hop west. East: take the windbreak lane past the shed.",
-                "FIELD NOTE: The raised bed has crumbly soil and healthy leaves. Its water supply is normal.",
-            ],
-        )?;
+        clue(m, "MN_R02_FARM_BOARD", "MnSouthSeedFarmNote", SEED, SEED_DONE, SEED_LOW, false)?;
+        clue(m, "MN_R02_BANK_BOARD", "MnSouthSeedBankNote", SEED, SEED_DONE, SEED_HIGH, false)?;
         let label = "MN_R02_DRAIN_KEEPER";
         fallback(m, label, "MnSouthDrainOld")?;
-        say(
-            m,
-            "MnSouthDrainNeed",
-            &[
-                "Read the LIND FARM board southeast of the west-bank farmhouse, and the NURSERY BANK board northeast of this bridge. We need both field notes before changing the water.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthDrainAfter",
-            &[
-                "The low field drains freely now. Head west to MANKATO. Tell the seed keeper in the house just east of the prairie greenhouse.",
-            ],
-        )?;
-        text(
-            m,
-            "MnSouthDrainQuestion",
-            &["Which change should I make to help the wilted low bed?"],
-        );
+        scene_line(m, "MnSouthDrainNeed")?;
+        scene_line(m, "MnSouthDrainAfter")?;
+        scene_text(m, "MnSouthDrainQuestion")?;
         choice(
             m,
             "MnSouthDrainMenu",
@@ -514,23 +371,8 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
             ],
             "MnSouthDrainCancel",
         )?;
-        opened(
-            m,
-            "MnSouthDrainWrong",
-            &[
-                "Check the two notes again. The high bed is healthy. The low bed already has standing water. We don't need to change every field.",
-            ],
-            None,
-        )?;
-        opened(
-            m,
-            "MnSouthDrainRight",
-            &[
-                "Right. I'll clear the blocked drain from the service bank. You stay on the bridge.",
-                "There! Water flows out of the low field again. Return west to MANKATO. Tell the seed keeper in the house just east of the prairie greenhouse.",
-            ],
-            Some(SEED_FIXED),
-        )?;
+        opened(m, "MnSouthDrainWrong", None)?;
+        opened(m, "MnSouthDrainRight", Some(SEED_FIXED))?;
         put(m, "MnSouthDrainCancel", close())?;
         replace(
             m,
@@ -557,27 +399,9 @@ fn seed(data: &mut GameDataSet) -> Result<()> {
 
 fn pulse(data: &mut GameDataSet) -> Result<()> {
     edit(data, "MnMinneapolisPulseLab", |m| {
-        say(
-            m,
-            "MnSouthPulseNeedKitchen",
-            &[
-                "Cross the south bridge to the far southeast of town. Find the COMMUNITY KITCHEN south of the GYM. Ask the diner about our demo monitor. No real patient was connected.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthPulseNeedTrace",
-            &[
-                "DEVICE WORKS is west of this lab, on the same bank. Read the trace label station and speak to the parts inspector. Bring their check back here.",
-            ],
-        )?;
-        text(
-            m,
-            "MnSouthPulseQuestion",
-            &[
-                "We have a working practice alarm but a sample that won't match the factory record. What should we fix before it leaves the lab?",
-            ],
-        );
+        scene_line(m, "MnSouthPulseNeedKitchen")?;
+        scene_line(m, "MnSouthPulseNeedTrace")?;
+        scene_text(m, "MnSouthPulseQuestion")?;
         choice(
             m,
             "MnSouthPulseMenu",
@@ -589,14 +413,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             ],
             "MnSouthPulseCancel",
         )?;
-        opened(
-            m,
-            "MnSouthPulseWrong",
-            &[
-                "Look again at the witness's note and the lot number. A working alarm and intact case don't tell us where a sample came from.",
-            ],
-            None,
-        )?;
+        opened(m, "MnSouthPulseWrong", None)?;
         put(m, "MnSouthPulseCancel", close())?;
         // Keep the successful QA decision and gift in the same native script;
         // bag full leaves the quest ready to retry without redoing the visits.
@@ -605,19 +422,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             "MnSouthPulseRight",
             vec![c("closetext", &[]), c("sjump", &["MnSouthPulsePrize"])],
         )?;
-        reward(
-            m,
-            "MnSouthPulsePrize",
-            "MAGNET",
-            PULSE_DONE,
-            &[
-                "Exactly! An incorrect trace label means we cannot identify the sample. We can relabel it after checking the record.",
-                "PIPULSE ran the practice test while VALORYTHM held the fixture. They helped us find the mix-up.",
-            ],
-            &[
-                "Please take a MAGNET. It's a spare training accessory for Electric-type partners. The demo is safe to exhibit now.",
-            ],
-        )?;
+        reward(m, "MnSouthPulsePrize", "MAGNET", PULSE_DONE)?;
         put(
             m,
             "MnSouthPulseCurrent",
@@ -638,16 +443,6 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             PULSE,
             PULSE_DONE,
             "MnSouthPulseCurrent",
-            &[
-                "I'm the case designer. We donated a demo pulse monitor to the COMMUNITY KITCHEN, but its sample label doesn't match our ledger.",
-                "It isn't being used for treatment. Could you help trace the mix-up before tomorrow's exhibit?",
-            ],
-            &[
-                "Cross the south bridge. The COMMUNITY KITCHEN is at the far southeast of town, south of the GYM. Then return to this bank and check the trace station and parts inspector at DEVICE WORKS, west of this lab.",
-            ],
-            &[
-                "Our demo has a verified lot number. PIPULSE and VALORYTHM are on the poster now, too!",
-            ],
         )
     })?;
     edit(data, "MnMinneapolisCommunityKitchen", |m| {
@@ -659,10 +454,6 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
             PULSE_DONE,
             PULSE_NOTE,
             true,
-            &[
-                "I helped set up the monitor's training display. The practice alarm sounded as expected, and the case was still sealed.",
-                "But the handwritten SAMPLE tag said L7. The shipping sleeve said L2. Cross the south bridge to the west bank. DEVICE WORKS is far west of PULSE LAB. Read its trace station, then ask the inspector.",
-            ],
         )
     })?;
     edit(data, "MnMinneapolisDeviceWorks", |m| {
@@ -670,13 +461,7 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
         // original script still executes after this new quest observation.
         let trace = "MnMinneapolisDeviceWorksRead1";
         fallback(m, trace, "MnSouthPulseTraceOld")?;
-        text(
-            m,
-            "MnSouthPulseTraceText",
-            &[
-                "SAMPLE TRACE: Factory ledger L2. The demo shipping record matches L2. The handwritten L7 tag does not belong to this record.",
-            ],
-        );
+        scene_text(m, "MnSouthPulseTraceText")?;
         put(
             m,
             "MnSouthPulseTraceRead",
@@ -704,28 +489,9 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
         );
         let inspector = "MnMinneapolisDeviceWorksTalk2";
         fallback(m, inspector, "MnSouthPulseInspectorOld")?;
-        say(
-            m,
-            "MnSouthPulseInspectorNeed",
-            &[
-                "Read the trace label sample station first. We'll compare its lot number to the kitchen witness's account.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthPulseInspectorKitchen",
-            &[
-                "First ask the Community Kitchen diner who set up the demo. We can't guess from a label alone.",
-            ],
-        )?;
-        text(
-            m,
-            "MnSouthPulseInspectorText",
-            &[
-                "The factory record confirms L2. VALORYTHM checked the case and fixture; it is intact.",
-                "A loose handwritten tag must be quarantined. PULSE LAB is east along this same bank. Tell its case designer what you found.",
-            ],
-        );
+        scene_line(m, "MnSouthPulseInspectorNeed")?;
+        scene_line(m, "MnSouthPulseInspectorKitchen")?;
+        scene_text(m, "MnSouthPulseInspectorText")?;
         put(
             m,
             "MnSouthPulseInspectorCheck",
@@ -760,42 +526,11 @@ fn pulse(data: &mut GameDataSet) -> Result<()> {
 
 fn show(data: &mut GameDataSet) -> Result<()> {
     edit(data, "MnStPaulFairBreederBarn", |m| {
-        say(
-            m,
-            "MnSouthShowNeedCraft",
-            &[
-                "Stay in ST PAUL. The FAIR CRAFT HOUSE is northeast of this barn, before GATE 5. Ask the learner for a soft neck ribbon. TOTLIT won't tolerate a stiff one.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthShowNeedTip",
-            &[
-                "The FAIR AGRICULTURE HALL is north of this barn, on the avenue east of UNION DEPOT. Ask the crop grower how they introduce nervous partners to the judges.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthShowNeedBattle",
-            &[
-                "JUNE is beside the rail here. Ask her for a friendly practice match. Let her Pokemon choose to battle.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthShowAfterReady",
-            &[
-                "JUNE and TOTLIT are ready! The FAIR EXHIBITION HALL is west of this barn, in ST PAUL. Visit the first exhibitor to hear how it went.",
-            ],
-        )?;
-        text(
-            m,
-            "MnSouthShowReadyText",
-            &[
-                "You brought the ribbon, asked how to welcome a nervous partner, and practiced with JUNE. She's smiling now.",
-                "I'll walk them west to the FAIR EXHIBITION HALL here in ST PAUL. Ask the first exhibitor for the result.",
-            ],
-        );
+        scene_line(m, "MnSouthShowNeedCraft")?;
+        scene_line(m, "MnSouthShowNeedTip")?;
+        scene_line(m, "MnSouthShowNeedBattle")?;
+        scene_line(m, "MnSouthShowAfterReady")?;
+        scene_text(m, "MnSouthShowReadyText")?;
         put(
             m,
             "MnSouthShowReadySet",
@@ -831,17 +566,6 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             SHOW,
             SHOW_DONE,
             "MnSouthShowCurrent",
-            &[
-                "JUNE wants to enter TOTLIT in its first fair exhibition. The poor thing trembles whenever the gate opens.",
-                "We won't make it show if it wants out. Could you help them prepare?",
-            ],
-            &[
-                "All three halls are here in ST PAUL. You needn't enter GATE 5. First visit the FAIR CRAFT HOUSE northeast of this barn, then the FAIR AGRICULTURE HALL east of UNION DEPOT.",
-                "Then ask JUNE for her usual friendly match here, and report back.",
-            ],
-            &[
-                "The crowd cheered softly so TOTLIT wouldn't be startled. JUNE said that was better than any prize.",
-            ],
         )
     })?;
     edit(data, "MnStPaulFairCraftHouse", |m| {
@@ -853,9 +577,6 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             SHOW_DONE,
             SHOW_RIBBON,
             true,
-            &[
-                "This soft cotton ribbon was made for the fair. I'll wrap one for JUNE. Don't tie it tight; let TOTLIT sniff it first.",
-            ],
         )
     })?;
     edit(data, "MnStPaulFairAgricultureHall", |m| {
@@ -867,40 +588,14 @@ fn show(data: &mut GameDataSet) -> Result<()> {
             SHOW_DONE,
             SHOW_TIP,
             true,
-            &[
-                "Let a shy partner watch the ring from the gate before entering. If it steps away, let it rest.",
-                "A friendly match can build confidence. Tell JUNE there is no rush; the judges will wait.",
-            ],
         )
     })?;
     edit(data, "MnStPaulFairExhibitionHall", |m| {
         let label = "MN_SP_INTERIOR_FIRST_EXHIBITOR";
         fallback(m, label, "MnSouthShowExhibitOld")?;
-        say(
-            m,
-            "MnSouthShowExhibitWait",
-            &[
-                "JUNE hasn't arrived yet. Go east through ST PAUL to the FAIR BREEDER BARN. Her keeper will help TOTLIT when it is ready.",
-            ],
-        )?;
-        say(
-            m,
-            "MnSouthShowExhibitAfter",
-            &[
-                "JUNE and TOTLIT took their first ribbon home. Everyone remembered how patiently they waited by the gate.",
-            ],
-        )?;
-        reward(
-            m,
-            "MnSouthShowPrize",
-            "PINK_BOW",
-            SHOW_DONE,
-            &[
-                "Look! JUNE and TOTLIT earned a ribbon for their gentle introduction. TOTLIT walked through the gate all by itself!",
-                "JUNE asked us to give you this extra ribbon. You've been a good friend to them both.",
-            ],
-            &["You received a PINK BOW. It strengthens Normal-type moves. A fair keepsake!"],
-        )?;
+        scene_line(m, "MnSouthShowExhibitWait")?;
+        scene_line(m, "MnSouthShowExhibitAfter")?;
+        reward(m, "MnSouthShowPrize", "PINK_BOW", SHOW_DONE)?;
         replace(
             m,
             label,

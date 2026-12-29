@@ -55,8 +55,11 @@ fn revised_talk_in_current_pack() {
     let (root, r, _) = load();
     let dir = std::env::var_os("TALK_DIR").map(PathBuf::from);
     type Dialogue = BTreeMap<String, BTreeMap<String, (String, Vec<Vec<String>>)>>;
+    let mut story: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../planning/minnesota/story.json"))
+            .expect("Northstar story");
     let changes: Dialogue =
-        serde_json::from_str(include_str!("../../../../../planning/minnesota/talk.json")).unwrap();
+        serde_json::from_value(story["regional_talk"].take()).expect("regional dialogue");
     let (approach, toward) = trainer_post(&r, "MN_R02_T03");
     let defeated = &r.data().maps["MnR02C00R00"].trainer_scripts["MN_R02_T03"].event_flag;
     for (at, facing, flag, label, name) in [
@@ -142,14 +145,21 @@ fn revised_talk_in_current_pack() {
             break;
         }
     }
-    let mut story: serde_json::Value =
-        serde_json::from_str(include_str!("../../../../../planning/minnesota/story.json"))
-            .expect("Northstar story");
-    let regional: Dialogue =
-        serde_json::from_value(story["regional_talk"].take()).expect("regional dialogue");
+    let basin = r.modpack().id().split('+').any(|id| id == "northstar-mille-lacs-basin-v1");
     let mut checked = 0;
-    for (map, entries) in changes.into_iter().chain(regional) {
+    for (map, entries) in changes {
         for (label, (_, pages)) in entries {
+            // On the Basin release several native conversations continue
+            // in staged scenes that use the same labels as the earlier pack.
+            let pages = if basin {
+                story["character_dialogue"][&map].get(&label)
+                    .or_else(|| story["scene_dialogue"].get(&label))
+                    .or_else(|| story["ice_broadcast"].get(&label))
+                    .map(|source| serde_json::from_value(source.clone()).expect("Basin pages"))
+                    .unwrap_or(pages)
+            } else {
+                pages
+            };
             let body = &r.data().maps[&map].script_text_bodies[&label];
             let mut actual = Vec::<String>::new();
             for command in &body.commands {

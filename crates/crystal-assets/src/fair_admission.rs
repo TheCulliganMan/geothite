@@ -7,8 +7,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 use crate::GameDataSet;
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::command as c;
+use crate::runtime_script_authoring::{command as c, scene_pages};
 
 const CITY: &str = "MnStPaul";
 const FAIR: &str = "MN_STATE_FAIRGROUNDS";
@@ -16,20 +15,16 @@ pub(crate) const PAID: &str = "EVENT_MN_FAIR_ADMISSION_PAID";
 const EAST: &str = "MnFairAdmissionEast";
 const WEST: &str = "MnFairAdmissionWest";
 
-fn text(lines: &[&str]) -> Result<Value> {
-    compile(&lines.chunks(2).map(|p| AuthoredDialoguePage {
-        lines: p.iter().map(|v| (*v).to_string()).collect(),
-    }).collect::<Vec<_>>())
-}
-
 fn programs() -> Result<BTreeMap<String, Value>> {
     let mut scripts = BTreeMap::new();
-    for (label, lines) in [
-        ("MnFairAdmissionOfferText", &["STATE FAIR GATE 5", "Admission: 100", "POKEDOLLARS.", "Reusable ticket.", "Buy a ticket?"][..]),
-        ("MnFairAdmissionPaidText", &["Ticket purchased!", "100 POKEDOLLARS", "received. Keep it", "for future visits."][..]),
-        ("MnFairAdmissionPoorText", &["You need 100", "POKEDOLLARS.", "Return when you", "have enough."][..]),
-        ("MnFairAdmissionNoText", &["No problem.", "See you another", "time!"][..]),
-    ] { scripts.insert(label.into(), text(lines).with_context(|| format!("Fair admission text {label}"))?); }
+    for label in [
+        "MnFairAdmissionOfferText",
+        "MnFairAdmissionPaidText",
+        "MnFairAdmissionPoorText",
+        "MnFairAdmissionNoText",
+    ] {
+        scripts.insert(label.into(), scene_pages(label)?);
+    }
     for (label, x) in [(WEST, "92"), (EAST, "93")] {
         let pass = format!("{label}Pass");
         scripts.insert(label.into(), Value::Array(vec![

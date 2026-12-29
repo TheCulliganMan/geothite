@@ -4,9 +4,8 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::map::{MapScene, MapScriptSectionCommand};
 use serde_json::Value;
 
-use crate::runtime_script_authoring::{command as c, text};
 use crate::minnesota_talk::street_homes::resident;
-use crate::runtime_script_authoring::refresh_event_section;
+use crate::runtime_script_authoring::{command as c, refresh_event_section, scene_pages, scene_text};
 use crate::{GameDataSet, MapModule};
 
 const CRISIS: &str = "EVENT_MN_N2_BRAINERD_CRISIS";
@@ -46,14 +45,14 @@ fn guard(flag: &str, yes: bool, target: &str) -> [Value; 2] {
         c(if yes { "iftrue" } else { "iffalse" }, &[target]),
     ]
 }
-fn say(m: &mut MapModule, label: &str, lines: &[&str]) -> Vec<Value> {
-    text(m, label, lines);
-    vec![
+fn say(m: &mut MapModule, label: &str, source: &str) -> Result<Vec<Value>> {
+    m.scripts.insert(label.to_owned(), scene_pages(source)?);
+    Ok(vec![
         c("opentext", &[]),
         c("writetext", &[label]),
         c("waitbutton", &[]),
         c("closetext", &[]),
-    ]
+    ])
 }
 fn legacy(m: &mut MapModule, label: &str, replacement: Vec<Value>) -> Result<()> {
     let original = m
@@ -394,7 +393,7 @@ fn beat(
     name: &str,
     actor: &str,
     guards: &[(&str, bool)],
-    lines: &[&str],
+    source: &str,
     set: &[&str],
     next: Option<&str>,
 ) -> Result<()> {
@@ -416,7 +415,7 @@ fn beat(
         _ => None,
     };
     stage(m, free, &stage_id, actor, &body, support)?;
-    let mut rows = say(m, &format!("{name}Text"), lines);
+    let mut rows = say(m, &format!("{name}Text"), source)?;
     if let Some(other) = support {
         rows.push(c("disappear", &[other]));
     }
@@ -482,10 +481,7 @@ fn beat(
                 c("faceobject", &[orlis, actor]),
                 c("setlasttalked", &[orlis]),
             ];
-            reply.extend(say(m, "MnN2NorthOrlisPermitText", &[
-                "ORLIS: The foreman won't let a trainer into the ROUTE 9 mine without my PINE BADGE.",
-                "Get MINA's report signed. I'll meet you at my GYM. Then we'll have proof AND a way in!",
-            ]));
+            reply.extend(say(m, "MnN2NorthOrlisPermitText", "MnN2NorthMnBemidjiOrlisPermitText")?);
             reply.push(c("turnobject", &[orlis, "UP"]));
             reply.push(c("setlasttalked", &[actor]));
             acted.splice(4..4, reply);
@@ -518,10 +514,7 @@ fn beat(
             c("faceobject", &[sivren, "PLAYER"]),
             c("setlasttalked", &[sivren]),
         ];
-        reply.extend(say(m, "MnN2NorthSivrenShoreText", &[
-            "SIVREN: I'll check the northern landing. Meet our ranger at the east pier, just north of the OUTFITTER. He has HM SURF for you.",
-            "Then follow ROUTE 7 north to LEECH LAKE. I'll warn ELLE to meet you on the shore as you enter.",
-        ]));
+        reply.extend(say(m, "MnN2NorthSivrenShoreText", "MnN2NorthMnBrainerdSivrenShoreText")?);
         reply.push(c("setlasttalked", &[actor]));
         acted.splice(at..at, reply);
         put(m, &format!("{body}Sivren"), acted);
@@ -609,13 +602,7 @@ impl GameDataSet {
                             (STOPPED, false),
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
-                        &[
-                            "SERA: Reed, stop! You saw what happened at the relay.",
-                            "I heard ICE on the station radio. They're sending a drill north, along the rail line. They aren't repairing those pumps.",
-                            "I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
-                            "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
-                            "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
-                        ],
+                        "MnN2NorthMnStCloudArrivalText",
                         &[RELEASED, "EVENT_MN_SERA_RADIO_SENT"],
                         Some("MnN2NorthCloudRestore"),
                     )?;
@@ -645,13 +632,7 @@ impl GameDataSet {
                 }
                 "MnBrainerd" => {
                     let a = "MnN2NorthRanger";
-                    text(
-                        &mut m,
-                        "MnBrainerdRangerBeforeText",
-                        &[
-                            "RANGER: I logged the lake drop. Beat Sivren first, then come back to me for SURF.",
-                        ],
-                    );
+                    scene_text(&mut m, "MnBrainerdRangerBeforeText")?;
                     cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
                     cast(
                         &mut m,
@@ -678,11 +659,7 @@ impl GameDataSet {
                             (LAKE, false),
                             (REPORT, false),
                         ],
-                        &[
-                            "RANGER: Help! Last night our boat floated here. This morning the dock is above its mast!",
-                            "Fish are trapped in the shallows. The pump crew told us this was planned maintenance. They left no warning.",
-                            "I've logged the date. Beat Sivren, then find me at the east pier, just north of the OUTFITTER.",
-                        ],
+                        "MnN2NorthMnBrainerdCrisisText",
                         &[CRISIS, "EVENT_MN_BRAINERD_REPORT"],
                         None,
                     )?;
@@ -697,11 +674,7 @@ impl GameDataSet {
                             (PINE, false),
                             (REPORT, false),
                         ],
-                        &[
-                            "RANGER: You beat Sivren! The same thing happened at Leech Lake.",
-                            "Sivren is heading north. ELLE will meet you at the shore as you enter LEECH LAKE. She saw the survey boat.",
-                            "Find me at the east pier, just north of the OUTFITTER, for HM SURF. Then take ROUTE 7 north to LEECH LAKE.",
-                        ],
+                        "MnN2NorthMnBrainerdExpeditionText",
                         &[EXPEDITION, "EVENT_MN_BRAINERD_REPORT"],
                         None,
                     )?;
@@ -731,11 +704,7 @@ impl GameDataSet {
                         arrival,
                         a,
                         &[(LAKE, true), (LEECH, false), (REPORT, false), (PINE, false)],
-                        &[
-                            "ELLE: That LOOBIT used to nest beside the water. It hurt its wing trying to reach a shrinking pool!",
-                            "I saw an ICE truck pass at dawn, then heard a pump start. I wrote down the time for Mina.",
-                            "Josie went after it. Take the road out of the north end of LEECH LAKE to ROUTE 8. Officer MINA will meet you as you enter BEMIDJI. Tell her I heard the pump at dawn!",
-                        ],
+                        "MnN2NorthMnLeechLakeArrivalText",
                         &[LEECH],
                         None,
                     )?;
@@ -764,12 +733,7 @@ impl GameDataSet {
                             (DEPOT, false),
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
-                        &[
-                            "MINA: Brainerd's lake reading and Elle's pump report don't match ICE's timeline.",
-                            "One witness could settle it. The keeper at ITASCA logs the river at dawn.",
-                            "Take the WEST road out of BEMIDJI. Follow ROUTE 14 west to the ITASCA GATEHOUSE. I'll send word to the keeper.",
-                            "Go through the gatehouse. She'll meet you at the park gate. Bring her river log back to me.",
-                        ],
+                        "MnN2NorthMnBemidjiRequestText",
                         &[REQUEST],
                         None,
                     )?;
@@ -786,10 +750,7 @@ impl GameDataSet {
                             (DEPOT, false),
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
-                        &[
-                            "MINA: The keeper saw the water fall at dawn. ICE claims its survey began at noon. Elle heard a pump at dawn too. ICE hid the real start time!",
-                            "Once the witnesses agree, I can sign. Then see ORLIS at BEMIDJI GYM for a permit to enter the mine.",
-                        ],
+                        "MnN2NorthMnBemidjiSignedText",
                         &[PROOF],
                         Some("MnSurveyWitnesses"),
                     )?;
@@ -812,14 +773,7 @@ impl GameDataSet {
                     officer.push(c("setevent", &[REQUEST]));
                     officer.push(c("jumptext", &["MnN2NorthRequestText"]));
                     legacy(&mut m, "MN_BEMIDJI_OFFICER", officer)?;
-                    let mut proof = say(
-                        &mut m,
-                        "MnN2NorthOfficerProofText",
-                        &[
-                            "The keeper confirms it. ICE lied about the dates!",
-                            "I'll check the other witnesses and sign the report.",
-                        ],
-                    );
+                    let mut proof = say(&mut m, "MnN2NorthOfficerProofText", "MnN2NorthMnBemidjiOfficerProofText")?;
                     proof.extend([c("setevent", &[PROOF]), c("sjump", &["MnSurveyWitnesses"])]);
                     put(&mut m, "MnN2NorthOfficerProof", proof);
                 }
@@ -848,11 +802,7 @@ impl GameDataSet {
                             (DEPOT, false),
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
-                        &[
-                            "KEEPER: MINA sent you? I've brought my river log to the gate.",
-                            "Here, I marked both times. The river fell before dawn. ICE's survey began at noon!",
-                            "Take this dated reading back through this gate to MINA in BEMIDJI on ROUTE 14. She must sign it!",
-                        ],
+                        "MnN2NorthMnLakeItascaArrivalText",
                         &[READING, WITNESS],
                         None,
                     )?;
@@ -860,14 +810,7 @@ impl GameDataSet {
                     rows.extend(guard(REQUEST, false, "MnN2NorthOldMN_ITASCA_OBSERVER"));
                     rows.extend(guard(REPORT, true, "MnN2NorthOldMN_ITASCA_OBSERVER"));
                     rows.extend(guard(WITNESS, true, "MnN2NorthOldMN_ITASCA_OBSERVER"));
-                    rows.extend(say(
-                        &mut m,
-                        "MnN2NorthKeeperDirect",
-                        &[
-                            "I watched the river fall before dawn. ICE's survey began at noon.",
-                            "Bring my reading back to Mina in Bemidji.",
-                        ],
-                    ));
+                    rows.extend(say(&mut m, "MnN2NorthKeeperDirect", "MnN2NorthMnLakeItascaKeeperDirect")?);
                     rows.extend([c("setevent", &[READING]), c("setevent", &[WITNESS]), end()]);
                     legacy(&mut m, "MN_ITASCA_OBSERVER", rows)?;
                 }
@@ -908,12 +851,7 @@ impl GameDataSet {
                     put(&mut m, "MnBemidjiGymLeader", rows);
                     const ORLIS:&str="MnBemidjiGymLeader";
                     let mut cue=vec![c("setlasttalked", &[ORLIS])];
-                    cue.extend(say(&mut m,"MnN2NorthOrlisMinePermitText",&[
-                        "ORLIS: You earned the PINE BADGE! Mina's signed report gives you the proof. Now you have permission to enter the mine.",
-                        "Sera needs us to find Finn. Take the EAST exit out of BEMIDJI onto ROUTE 9.",
-                        "Cross the TIMBER CREEK bridge. The SURVEY MINE sign marks the cliff just beyond it.",
-                        "Listen to the railway keeper on the road. Find Nell inside the mine!",
-                    ]));
+                    cue.extend(say(&mut m, "MnN2NorthOrlisMinePermitText", "MnN2NorthMnBemidjiGymOrlisMinePermitText")?);
                     cue.extend([c("setlasttalked", &["-1"]),end()]);
                     put(&mut m,"MnN2NorthOrlisMineCue",cue);
                     let mut handoff=vec![c("checkevent", &[STOPPED]),c("iftrue", &[DONE]),
@@ -936,10 +874,7 @@ impl GameDataSet {
                             c("ifnotequal", &["4","MnN2NorthOrlisMineCue"]),c("sjump", &["MnN2NorthOrlisMineAct"])]);
                     }
                     put(&mut m,"MnN2NorthOrlisMineMission",handoff);
-                    text(&mut m,"MnBemidjiGymLeaderGiftText",&[
-                        "ORLIS: Take this TM for GIGA DRAIN, too. It will help a partner keep going in the mine.",
-                        "Show your PINE BADGE to the pier fisher for HM WHIRLPOOL.",
-                    ]);
+                    scene_text(&mut m, "MnBemidjiGymLeaderGiftText")?;
                     put(
                         &mut m,
                         "MnN2NorthLeaderProof",
@@ -955,14 +890,7 @@ impl GameDataSet {
                         "MnN2NorthNeedSignatureNotice",
                         vec![c("jumptext", &["MnN2NorthNeedSignature"])],
                     );
-                    text(
-                        &mut m,
-                        "MnN2NorthNeedSignature",
-                        &[
-                            "ORLIS: Mina needs the keeper's statement first.",
-                            "Take ROUTE 14 west through the ITASCA GATEHOUSE. The keeper will meet you at the park gate. Bring her log back to Mina.",
-                        ],
-                    );
+                    m.scripts.insert("MnN2NorthNeedSignature".into(), scene_pages("MnN2NorthMnBemidjiGymNeedSignature")?);
                 }
                 "MnR09C00R01" | "MnR09C00R00" | "MnR09C01R00" => {
                     let a = "MnN2NorthRailKeeper";
@@ -980,11 +908,7 @@ impl GameDataSet {
                             (METER, false),
                             (DEPOT, false),
                         ],
-                        &[
-                            "KEEPER: ICE's drill is shaking our tracks. No trains can pass!",
-                            "The mine is west of the tracks, just east of the TIMBER CREEK bridge.",
-                            "Look for SURVEY MINE at the north cliff by the trail. Nell is inside!",
-                        ],
+                        "MnN2NorthRailWarningText",
                         &[RAIL],
                         None,
                     )?;
@@ -1005,11 +929,7 @@ impl GameDataSet {
                             (METER, false),
                             (DEPOT, false),
                         ],
-                        &[
-                            "NELL: My crew is trapped below! The drill gauge spiked, but the foreman won't stop the tests.",
-                            "Beat the foreman and take the stairs to the drill. We have to shut it down before another test.",
-                            "Please bring Finn back alive!",
-                        ],
+                        "MnN2NorthMnR09Cave1FArrivalText",
                         &[NELL],
                         None,
                     )?;
@@ -1027,12 +947,7 @@ impl GameDataSet {
                             (CREW, false),
                             (STOPPED, false),
                         ],
-                        &[
-                            "WORKER: Stop the feed before touching the motor.",
-                            "Close the haulage and ventilation valves. Either order.",
-                            "Then open the sump gate and isolate the feed at the pump gallery.",
-                            "Reed is at the core. Finn is trapped behind him!",
-                        ],
+                        "MnN2NorthMnIronDrillApproachArrivalText",
                         &[CREW],
                         None,
                     )?;
@@ -1076,29 +991,9 @@ impl GameDataSet {
                         }
                         put(&mut m, label, rows);
                     }
-                    text(
-                        &mut m,
-                        "MnNDrillCrewReadyText",
-                        &[
-                            "FINN: This meter logged both pump starts. I kept it dry.",
-                            "I need both hands to help my crew. Here, take it.",
-                        ],
-                    );
-                    text(
-                        &mut m,
-                        "MnNDrillMeterQuestText",
-                        &[
-                            "FINN: Thanks! Take my meter. It logged both pump starts. HALE sent Reed after it.",
-                            "Get it to the depot before ICE can bury the proof.",
-                            "Back on ROUTE 9, take the trail EAST past the RECLAIMED QUARRY. Cross the railway and follow the trail to the east exit for GRAND RAPIDS.",
-                            "Look for the clock-front SURVEY DEPOT on its main street. They can read my meter!",
-                        ],
-                    );
-                    text(
-                        &mut m,
-                        "MnNDrillPowerText",
-                        &["The feed is isolated. Shut down the drill!"],
-                    );
+                    scene_text(&mut m, "MnNDrillCrewReadyText")?;
+                    scene_text(&mut m, "MnNDrillMeterQuestText")?;
+                    scene_text(&mut m, "MnNDrillPowerText")?;
                 }
                 "MnGrandRapids" => {
                     let a = "MnN2NorthTech";
@@ -1111,10 +1006,7 @@ impl GameDataSet {
                         arrival,
                         a,
                         &[(METER, true), (RAPIDS, false), (DEPOT, false)],
-                        &[
-                            "TECH: Nell told me you rescued Finn! Is that his meter? We can read it at the SURVEY DEPOT.",
-                            "The depot is the clock-front building on the NORTH side of the main street, EAST of the Pokemon Center. I'll meet you inside!",
-                        ],
+                        "MnN2NorthMnGrandRapidsArrivalText",
                         &[RAPIDS],
                         None,
                     )?;
@@ -1142,21 +1034,8 @@ impl GameDataSet {
                 }
                 "MnGrandRapidsSurveyDepot" => {
                     let a = "MnN2NorthReader";
-                    text(
-                        &mut m,
-                        "MnGrandRapidsDepotDoneText",
-                        &[
-                            "TECH: The meter confirms the drill pulses. I kept it safe.",
-                            "Take ROUTE 10 east to DULUTH. Follow the main street east, north of the harbor canal. The HARBOR WORKSHOP is just south of the main POKEMON CENTER.",
-                        ],
-                    );
+                    scene_text(&mut m, "MnGrandRapidsDepotDoneText")?;
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
-                    let lines = [
-                        "TECH: Two pump starts. The first came before ICE's survey began!",
-                        "Look at the chart. The WINONA and ROCHESTER gauges fell at the very minute that first pump started. This was no dry spell.",
-                        "These pump serials match a freight invoice. The NORTH BELL in DULUTH has the original manifest.",
-                        "Take ROUTE 10 east to DULUTH. Follow the main street east below the GYM hill. Stay north of the harbor canal. The HARBOR WORKSHOP is just south of the main POKEMON CENTER. Tell the engineer these pump numbers!",
-                    ];
                     beat(
                         &mut m,
                         &free,
@@ -1167,7 +1046,7 @@ impl GameDataSet {
                             (METER, true),
                             (DEPOT, false),
                         ],
-                        &lines,
+                        "MnN2NorthMnGrandRapidsSurveyDepotArrivalText",
                         &[DEPOT, CALL],
                         None,
                     )?;
@@ -1180,7 +1059,7 @@ impl GameDataSet {
                         "MnGrandRapidsDepotMissing",
                     ));
                     rows.extend(guard(METER, false, "MnGrandRapidsDepotMissing"));
-                    rows.extend(say(&mut m, "MnN2NorthMeterRead", &lines));
+                    rows.extend(say(&mut m, "MnN2NorthMeterRead", "MnN2NorthMnGrandRapidsSurveyDepotArrivalText")?);
                     rows.extend([c("setevent", &[DEPOT]), c("setevent", &[CALL]), end()]);
                     legacy(&mut m, "MN_DEPOT_RECIPIENT", rows)?;
                 }
@@ -1300,10 +1179,7 @@ fn meter_reading(m: &mut MapModule, free: &[(u16, u16)], arrival: &str) -> Resul
         c("faceobject", &[TECH, "PLAYER"]),
         c("setlasttalked", &[TECH]),
     ];
-    rows.extend(say(m, "MnN2NorthMeterEscortText", &[
-        "TECH: Nell sent word. You have Finn's meter! Thank goodness.",
-        "Come up to the chart. Let's compare his readings with the river dates.",
-    ]));
+    rows.extend(say(m, "MnN2NorthMeterEscortText", "MnN2NorthMnGrandRapidsSurveyDepotMeterEscortText")?);
     rows.extend([
         c("applymovement", &[TECH, "MnN2NorthMeterLead"]),
         c("applymovement", &["PLAYER", "MnN2NorthMeterWalkA"]),
@@ -1403,14 +1279,7 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
         gate.extend(guard(flag, true, DONE));
     }
     gate.extend(guard("ENGINE_RISINGBADGE", true, DONE));
-    gate.extend(say(
-        m,
-        "MnGrandRapidsEastCheckEvidenceText",
-        &[
-            "OFFICER: Wait! The depot must read Finn's meter before you go east to Duluth.",
-            "Go WEST along this main street. The SURVEY DEPOT is the clock-front building on the NORTH side, east of the Pokemon Center.",
-        ],
-    ));
+    gate.extend(say(m, "MnGrandRapidsEastCheckEvidenceText", "MnGrandRapidsEastCheckEvidenceText")?);
     gate.extend([
         c("applymovement", &["PLAYER", "MnN2NorthEastRetreat"]),
         end(),
@@ -1459,10 +1328,6 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
         "MnN2NorthEastClear",
         vec![c("jumptext", &["MnN2NorthEastClearText"])],
     );
-    text(
-        m,
-        "MnN2NorthEastClearText",
-        &["The meter is read. Route 10 is clear. Safe travels!"],
-    );
+    m.scripts.insert("MnN2NorthEastClearText".into(), scene_pages("MnN2NorthMnGrandRapidsEastClearText")?);
     Ok(())
 }

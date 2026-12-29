@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, ensure};
 use serde_json::json;
 
-use super::{Scripts, text};
+use super::{Scripts, recipe_text, text};
 use crate::GameDataSet;
 use crate::trainer_rematches::command as c;
 
@@ -32,68 +32,15 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
     }
 
     let mut s = Scripts::new();
-    text(
-        &mut s,
-        "MN_MOORHEAD_WELCOMEText",
-        &[
-            "MOORHEAD",
-            "RED RIVER WALK",
-            "APRICORN PRESS",
-            "South of the MART",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_MOORHEAD_GARDENERText",
-        &[
-            "I tried a tomato",
-            "in the press.",
-            "We had soup!",
-            "Try an APRICORN.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_MOORHEAD_GARDENERVisit0Text",
-        &[
-            "That BLUE one's",
-            "for a LURE BALL.",
-            "My sister takes",
-            "hers to the pier",
-            "at DETROIT LAKES.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_MOORHEAD_COMMUNITY_STARTSText",
-        &["RED RIVER CO-OP", "APRICORN PRESS"],
-    )?;
-    text(
-        &mut s,
-        "MnPressSampleText",
-        &["First one's free!", "Pick a color."],
-    )?;
-    text(
-        &mut s,
-        "MnPressTradeText",
-        &["One APRICORN", "for one BALL."],
-    )?;
-    text(&mut s, "MnPressMoreText", &["More colors", "B to quit."])?;
-    text(
-        &mut s,
-        "MnPressMissingText",
-        &[
-            "No APRICORN of",
-            "that color.",
-            "The gardener here",
-            "sells all seven!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPressFullText",
-        &["No room for that", "BALL in your PACK!"],
-    )?;
+    text(&mut s, "MN_MOORHEAD_WELCOMEText")?;
+    text(&mut s, "MN_MOORHEAD_GARDENERText")?;
+    text(&mut s, "MN_MOORHEAD_GARDENERVisit0Text")?;
+    text(&mut s, "MN_MOORHEAD_COMMUNITY_STARTSText")?;
+    text(&mut s, "MnPressSampleText")?;
+    text(&mut s, "MnPressTradeText")?;
+    text(&mut s, "MnPressMoreText")?;
+    text(&mut s, "MnPressMissingText")?;
+    text(&mut s, "MnPressFullText")?;
 
     s.insert(
         TABLE.into(),
@@ -217,12 +164,12 @@ fn recipe(s: &mut Scripts, label: &str, color: &str, fruit: &str, ball: &str) ->
     let free = format!("{label}Free");
     let cost = format!("{label}Cost");
     let done = format!("{label}Done");
-    text(
+    recipe_text(
         s,
         &format!("{free}Text"),
         &["Use our crop for", &format!("a {name}?")],
     )?;
-    text(
+    recipe_text(
         s,
         &format!("{cost}Text"),
         &[
@@ -230,7 +177,7 @@ fn recipe(s: &mut Scripts, label: &str, color: &str, fruit: &str, ball: &str) ->
             &format!("for a {name}?"),
         ],
     )?;
-    text(
+    recipe_text(
         s,
         &format!("{done}Text"),
         &["Ka-chunk!", &format!("Got a {name}!")],

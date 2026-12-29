@@ -1,10 +1,9 @@
 //! New public northern city addresses, not reused residential shells.
 //! Existing walkable cells, trainers, Fly points and historic map IDs stay
 //! in place. The Moorhead district adds land south of its unused boundary.
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
 use crate::minnesota_talk::northern_towns::install_room;
 use crate::minnesota_talk::street_homes::{resident, warp};
-use crate::runtime_script_authoring::command as c;
+use crate::runtime_script_authoring::{command as c, scene_text};
 use crate::timber_interiors::northern_towns::{CITY_NORTH_ROOMS, DistrictRoom};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
@@ -310,31 +309,14 @@ fn add_moorhead_yard(
     city: &mut MapModule,
     event_rows: &mut Vec<Value>,
 ) -> Result<()> {
-    for (id, sprite, (x, y), facing, lines) in [
+    for (id, sprite, (x, y), facing) in [
         (
             "MnWcnMoorheadDockWorker",
             "SPRITE_MN_VAR_RIVER_WARDEN",
             (12, 29),
             "RIGHT",
-            [
-                "Grain barges used",
-                "to load here.",
-                "The yard is open",
-                "to visitors.",
-            ],
         ),
-        (
-            "MnWcnMoorheadScaleClerk",
-            "SPRITE_CLERK",
-            (29, 33),
-            "LEFT",
-            [
-                "The exchange",
-                "weighs each sack.",
-                "A fair measure",
-                "helps every farm.",
-            ],
-        ),
+        ("MnWcnMoorheadScaleClerk", "SPRITE_CLERK", (29, 33), "LEFT"),
     ] {
         ensure!(
             exact(data, city, block(city, x / 2, y / 2), ["FLOOR"; 4]) && !occupied(city, x, y),
@@ -344,17 +326,7 @@ fn add_moorhead_yard(
         let label = format!("{id}Text");
         city.scripts
             .insert(id.into(), json!([c("jumptextfaceplayer", &[&label])]));
-        city.scripts.insert(
-            label,
-            compile(
-                &lines
-                    .chunks(2)
-                    .map(|l| AuthoredDialoguePage {
-                        lines: l.iter().map(|s| s.to_string()).collect(),
-                    })
-                    .collect::<Vec<_>>(),
-            )?,
-        );
+        scene_text(city, &label)?;
         city.objects.push(actor);
         event_rows.push(row);
     }

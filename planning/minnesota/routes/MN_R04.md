@@ -28,6 +28,9 @@ terraces and picnic nook. The hidden item at (47,30) stays on its bench.
 Coordinates are 16-pixel walking squares from the northwest corner.
 Cole and Mica retain their original teams, positions and battle flags.
 The new visitors use reserved trainer numbers 03–06 and two-square sight.
+Their four responses live in [story.json](../story.json) under
+`scene_dialogue`, from `MN_R04_T03Seen` through `MN_R04_T06ReturnText`.
+Keep their parties and placement in the garden plan.
 
 | Trainer | Position | Facing | Party |
 | --- | --- | --- | --- |

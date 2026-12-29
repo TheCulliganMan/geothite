@@ -1,5 +1,5 @@
-//! Optional directions from route residents. Their normal conversation and
-//! any observation receipts remain intact whether or not the cache is found.
+//! Route residents give a clue before a discovery and have their own follow-up
+//! afterward. Keep both branches on the original observation program.
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -8,12 +8,15 @@ use crate::MapModule;
 use crate::authored_dialogue::{self, AuthoredDialoguePage};
 use crate::grand_marais_modpack::authoring::command;
 
-pub(super) fn add(map: &mut MapModule, route: &str, source: &Value) -> Result<()> {
-    let speakers = source.as_object().context("route rumor")?;
-    ensure!(speakers.len() == 1, "one local storyteller per route");
-    let (actor, pages) = speakers.iter().next().context("route storyteller")?;
+fn conversation(source: &Value, label: &str) -> Result<Value> {
+    let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(source[label].clone())
+        .with_context(|| format!("trail conversation {label}"))?;
+    authored_dialogue::compile(&pages)
+}
+
+pub(super) fn add(map: &mut MapModule, route: &str, actor: &str, source: &Value) -> Result<()> {
     ensure!(
-        map.objects.iter().filter(|o| o.script == *actor).count() == 1,
+        map.objects.iter().filter(|o| o.script == actor).count() == 1,
         "missing speaker {actor}"
     );
     let mut original = map.scripts.get(actor).context("speaker script")?.clone();
@@ -33,15 +36,14 @@ pub(super) fn add(map: &mut MapModule, route: &str, source: &Value) -> Result<()
         _ => anyhow::bail!("unexpected route resident program {actor}"),
     };
     let label = write["args"][0].as_str().context("speaker text")?;
-    let mut dialogue = map.scripts.get(label).context("local conversation")?.clone();
-    let body = dialogue.as_array_mut().context("local text")?;
-    ensure!(body.pop() == Some(command("done", &[])), "unexpected text ending");
-    let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(pages.clone())?;
-    let mut hint = authored_dialogue::compile(&pages)?;
-    hint[0]["command"] = "para".into();
-    body.append(hint.as_array_mut().context("rumor pages")?);
-
+    let found = map.scripts.get_mut(label).context("local conversation")?;
+    ensure!(
+        found.as_array().and_then(|body| body.last()) == Some(&command("done", &[])),
+        "unexpected text ending"
+    );
+    *found = conversation(source, label)?;
     let text = format!("Mn{route}TrailRumorText");
+    let dialogue = conversation(source, &text)?;
     let after = format!("Mn{route}TrailFound");
     write["args"][0] = text.clone().into();
     let mut before = vec![
@@ -49,7 +51,7 @@ pub(super) fn add(map: &mut MapModule, route: &str, source: &Value) -> Result<()
         command("iftrue", &[&after]),
     ];
     before.append(script);
-    let normal = map.scripts.insert(actor.clone(), Value::Array(before)).context("speaker")?;
+    let normal = map.scripts.insert(actor.to_owned(), Value::Array(before)).context("speaker")?;
     ensure!(
         map.scripts.insert(after, normal).is_none() && map.scripts.insert(text, dialogue).is_none(),
         "duplicate trail rumor"

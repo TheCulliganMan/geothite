@@ -3,6 +3,9 @@
 
 #[path = "northstar_journal_art.rs"]
 mod art;
+mod cards {
+    include!(concat!(env!("OUT_DIR"), "/field_journal.rs"));
+}
 #[path = "northstar_journal_current.rs"]
 mod current;
 #[path = "northstar_journal_friend.rs"]
@@ -1508,12 +1511,7 @@ const TRIPS: &[Trip] = &[
         view: Rail,
         title: "THE ICY STEP",
         flag: Some("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN"),
-        clues: [
-            "AT WINONA STATION, ASK",
-            "THE PORTER NORTHWEST OF",
-            "THE DOOR FOR AN ICE HEAL.",
-            "MASON'S STORY IS EXTRA.",
-        ],
+        clues: cards::ICY_STEP,
     },
     Trip {
         destination: Town("ROCHESTER"),
@@ -1616,12 +1614,7 @@ const TRIPS: &[Trip] = &[
         view: Harbor,
         title: "THE NIGHT SHIFT",
         flag: Some("EVENT_MN_INTERIOR_UNION_REWARD"),
-        clues: [
-            "DULUTH ORE WAREHOUSE:",
-            "ASK TALLY KEEPER ON 2F.",
-            "TAKE THE NIGHT CREW LIST",
-            "TO UNION HALL RECORDER.",
-        ],
+        clues: cards::SHIFT_LIST,
     },
     Trip {
         destination: Town("GRAND MARAIS"),
@@ -1662,40 +1655,20 @@ impl Trip {
                 trip.clues = legends::falls(flags);
             }
             Some("EVENT_MN_INTERIOR_UNION_REWARD") if trip.completed(flags, pack) => {
-                trip.clues = [
-                    "THE CREW NAMES ARE IN",
-                    "THE UNION HALL BOOK.",
-                    "CHECK THE BOOK ON 2F.",
-                    "YOU RECEIVED AN ETHER.",
-                ];
+                trip.clues = cards::SHIFT_RECORDED;
             }
             Some("EVENT_MN_INTERIOR_UNION_REWARD")
                 if flags.contains("EVENT_MN_INTERIOR_UNION_NAMES_ENTERED") =>
             {
-                trip.clues = [
-                    "THE CREW BOOK IS FILLED.",
-                    "FREE AN ITEM SLOT FOR",
-                    "AN ETHER. SEE RECORDER",
-                    "IN UNION HALL ON 2F.",
-                ];
+                trip.clues = cards::SHIFT_PENDING;
             }
             Some("EVENT_MN_INTERIOR_UNION_REWARD")
                 if flags.contains("EVENT_MN_INTERIOR_SHIFT_NAMES") =>
             {
-                trip.clues = [
-                    "YOU HAVE THE CREW LIST.",
-                    "VISIT UNION HALL.",
-                    "GO UPSTAIRS AND TALK",
-                    "TO THE RECORDER ON 2F.",
-                ];
+                trip.clues = cards::SHIFT_DELIVERY;
             }
             Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED") if trip.completed(flags, pack) => {
-                trip.clues = [
-                    "THE PRINT ORDER REACHED",
-                    "THE PRINT SHOP.",
-                    "THE PRESS IS READY.",
-                    "YOU GOT 3 SUPER POTIONS.",
-                ];
+                trip.clues = cards::DOOR_CORRECTED;
             }
             Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED")
                 if flags.contains("EVENT_MN_MP_PRINT_MAIL_GIVEN") =>
@@ -1708,12 +1681,7 @@ impl Trip {
                 ];
             }
             Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED") if trip.completed(flags, pack) => {
-                trip.clues = [
-                    "PIPULSE JOINED YOUR TEAM",
-                    "AT THE RESTING HOUSE.",
-                    "THE FRIEND WILL STILL",
-                    "WELCOME YOU FOR A VISIT.",
-                ];
+                trip.clues = cards::FIRST_STEPS;
             }
             Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED")
                 if flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") =>
@@ -1726,12 +1694,7 @@ impl Trip {
                 ];
             }
             Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED") if trip.completed(flags, pack) => {
-                trip.clues = [
-                    "THE RANGER CHECKED YOUR",
-                    "THREE FINDINGS AT DAWN.",
-                    "THE ARROW IS CORRECTED.",
-                    "YOU RECEIVED MAX REPEL.",
-                ];
+                trip.clues = cards::ARROW_CORRECTED;
             }
             Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED")
                 if [
@@ -1772,38 +1735,18 @@ impl Trip {
             }
             Some("EVENT_MN_PRAIRIE_NOTEBOOK") if trip.completed(flags, pack) => {
                 trip.clues = if flags.contains("EVENT_MN_HEADWATERS_REPORT") {
-                    [
-                        "YOU READ THE MANKATO",
-                        "COPY IN THE GARDEN.",
-                        "YOUR SURVEY REPORT HAS",
-                        "NOW BEEN FILED.",
-                    ]
+                    cards::GARDEN_FILED
                 } else {
-                    [
-                        "YOU READ BOTH PAGES.",
-                        "KEEP THIS MANKATO COPY",
-                        "IN MIND WHEN COMPARING",
-                        "EVIDENCE WITH OFFICER.",
-                    ]
+                    cards::GARDEN_TRACING
                 };
             }
             Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD") if trip.completed(flags, pack) => {
-                trip.clues = [
-                    "MARNIE HAS HER CAKE.",
-                    "THE COOK AT MOTHLIGHT",
-                    "LODGE HAD HIDDEN IT",
-                    "HIMSELF!",
-                ];
+                trip.clues = cards::CAKE_RETURNED;
             }
             Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD")
                 if flags.contains("EVENT_MN_MOTHLIGHT_CAKE_FOUND") =>
             {
-                trip.clues = [
-                    "YOU FOUND THE CAKE!",
-                    "KEEP AN ITEM SLOT FREE.",
-                    "RETURN TO MARNIE IN THE",
-                    "MAIN HALL, NOT UPSTAIRS.",
-                ];
+                trip.clues = cards::CAKE_FOUND;
             }
             Some(legends::KETTLE) if trip.completed(flags, pack) => {
                 trip.clues = [
@@ -2299,7 +2242,7 @@ mod tests {
         flags.insert("EVENT_MN_PRAIRIE_NOTEBOOK".to_owned());
         let read: super::Trip = super::Trip::at(index, &flags, CURRENT);
         assert!(read.completed(&flags, CURRENT));
-        assert!(read.clues.join(" ").contains("COMPARING EVIDENCE WITH OFFICER."));
+        assert!(read.clues.join(" ").contains("SHOW THE FIELD OFFICER THE CURL IN THE INK."));
         flags.insert("EVENT_MN_HEADWATERS_REPORT".to_owned());
         let filed: super::Trip = super::Trip::at(index, &flags, CURRENT);
         assert!(filed.clues.join(" ").contains("NOW BEEN FILED."));

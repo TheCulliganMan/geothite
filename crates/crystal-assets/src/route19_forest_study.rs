@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::models::TrainerPartyPokemon;
 use serde_json::json;
 use crate::{GameDataSet, TrainerPortraitOverrides};
-use crate::runtime_script_authoring::{command as c, refresh_event_section, text};
+use crate::runtime_script_authoring::{command as c, refresh_event_section, scene_text};
 
 const MAP: &str = "MnR19C00R01";
 const BASE: &str = "MN_R17_T04";
@@ -113,12 +113,7 @@ impl GameDataSet {
         );
         room.objects.push(scout);
         room.scripts.insert(SCOUT.into(), json!([c("jumptextfaceplayer", &["MnR19ScoutText"])]));
-        text(&mut room, "MnR19ScoutText", &[
-            "This is the east", "forest study walk.",
-            "Keep east to", "RANGER TOVA. She",
-            "knows the grove", "and its red caps.",
-            "The gate south", "is the way to town.",
-        ]);
+        scene_text(&mut room, "MnR19ScoutText")?;
         room.scripts.insert(RANGER.into(), json!([c("trainer", &[
             &class, RANGER, WON, "MnR19TovaSeen", "MnR19TovaWon",
             "MnR19TovaLost", "MnR19TovaAfter",
@@ -127,24 +122,10 @@ impl GameDataSet {
             c("endifjustbattled", &[]),
             c("jumptextfaceplayer", &["MnR19TovaTrailText"]),
         ]));
-        text(&mut room, "MnR19TovaSeen", &[
-            "TOVA: Field work", "is wet and muddy.",
-            "CROWSCARE lives", "here after dark.",
-            "Let's see what", "you've learned!",
-        ]);
-        text(&mut room, "MnR19TovaWon", &[
-            "Good field work!", "Walk west to the",
-            "red mushrooms at", "the glade's edge.",
-            "Face them from", "the path east.",
-        ]);
-        text(&mut room, "MnR19TovaLost", &[
-            "Come back when", "you're ready.",
-        ]);
-        text(&mut room, "MnR19TovaTrailText", &[
-            "Just west of this", "meadow, red caps",
-            "grow beside the", "woods. Check them",
-            "from their east.", "There's a TM.",
-        ]);
+        scene_text(&mut room, "MnR19TovaSeen")?;
+        scene_text(&mut room, "MnR19TovaWon")?;
+        scene_text(&mut room, "MnR19TovaLost")?;
+        scene_text(&mut room, "MnR19TovaTrailText")?;
 
         // The existing main-path south sign is a physical, already navigable
         // cue. Append page(s) to its original text instead of replacing the

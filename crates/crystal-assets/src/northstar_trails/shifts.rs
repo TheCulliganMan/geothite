@@ -17,11 +17,10 @@ use crate::{CompiledGamePack, MapModule, northstar_story_revision};
 struct Shift {
     at: Point,
     face: String,
-    pages: Vec<AuthoredDialoguePage>,
 }
 
-pub(super) fn install(pack: &mut CompiledGamePack, source: &Value) -> Result<()> {
-    let mut shifts: BTreeMap<String, Shift> = serde_json::from_value(source.clone())?;
+pub(super) fn install(pack: &mut CompiledGamePack, story: &Value) -> Result<()> {
+    let mut shifts: BTreeMap<String, Shift> = serde_json::from_value(story["trail_shifts"].clone())?;
     for posts in GATES.chunk_by(|a, b| a.map == b.map) {
         let name = posts[0].map;
         let mut map = pack.data.maps.get(name).context(name)?.clone();
@@ -38,7 +37,7 @@ pub(super) fn install(pack: &mut CompiledGamePack, source: &Value) -> Result<()>
                 let shift = shifts.remove(id).with_context(|| format!("missing shift for {id}"))?;
                 let station = post.root.trim_start_matches("Mn").trim_end_matches("Check");
                 let script = format!("MnShift{station}{period}Talk");
-                place(pack, &mut map, id, shift, script, mask)?;
+                place(pack, &mut map, id, shift, script, mask, &story["character_dialogue"][name])?;
             }
         }
         northstar_story_revision::publish(pack, map)?;
@@ -71,6 +70,7 @@ fn place(
     shift: Shift,
     script: String,
     mask: i16,
+    dialogue: &Value,
 ) -> Result<()> {
     let [x, y] = shift.at;
     ensure!(kind(pack, map, shift.at)? == "FLOOR", "invalid post for {id}");
@@ -102,11 +102,13 @@ fn place(
     actor.hram_x = -1;
     actor.hram_y = mask;
     let text = format!("{script}Text");
+    let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(dialogue[&text].clone())
+        .with_context(|| format!("road crew dialogue {id}/{text}"))?;
     actor.script = script.clone();
     let talk = json!([command("jumptextfaceplayer", &[&text])]);
     ensure!(
         map.scripts.insert(script, talk).is_none()
-            && map.scripts.insert(text, authored_dialogue::compile(&shift.pages)?).is_none(),
+            && map.scripts.insert(text, authored_dialogue::compile(&pages)?).is_none(),
         "duplicate conversation for {id}"
     );
     Ok(())

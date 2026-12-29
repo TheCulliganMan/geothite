@@ -161,14 +161,16 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let memory = memories.get(i).context("unlocked album entry")?;
             lcd.photo(memory.scene, 0, 96);
             lcd.rect(0, 96, 160, 12, LAKE);
-            lcd.text(6, 98, memory.title, GOLD)?;
+            let [title, top, bottom] = memory.caption();
+            lcd.text(6, 98, title, GOLD)?;
             lcd.text(
                 124,
                 98,
                 &format!("{:02}/{:02}", i + 1, memories.len()),
                 MINT,
             )?;
-            lcd.prose(110, 2, &memory.caption.to_ascii_uppercase())?;
+            lcd.text(7, 110, top, NIGHT)?;
+            lcd.text(7, 120, bottom, NIGHT)?;
             lcd.footer("<> PHOTOS", "B BACK")?;
         }
         View::Offline => {

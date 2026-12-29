@@ -3,9 +3,8 @@
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::command as c;
-use crate::runtime_script_authoring::{choice, put};
+use crate::character_continuity::refresh_existing_scenes;
+use crate::runtime_script_authoring::{choice, command as c, put, scene_text};
 use crate::{GameDataSet, MapModule};
 
 mod crowd;
@@ -45,7 +44,11 @@ impl GameDataSet {
             return Ok(());
         };
         if before.scripts.contains_key("MnFestivalCropA") {
-            return Ok(());
+            return refresh_existing_scenes(self, FAIR, |label| {
+                label.starts_with("MnFestival")
+                    || label.starts_with("MnFair")
+                    || label.starts_with("MnGlow")
+            });
         }
         let mut room = before.clone();
         for speaker in [
@@ -106,22 +109,8 @@ impl GameDataSet {
     }
 }
 
-fn text(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
-    let pages = lines
-        .chunks(2)
-        .map(|pair| AuthoredDialoguePage {
-            lines: pair.iter().map(|line| (*line).to_string()).collect(),
-        })
-        .collect::<Vec<_>>();
-    room.scripts.insert(
-        label.into(),
-        compile(&pages).with_context(|| label.to_owned())?,
-    );
-    Ok(())
-}
-
-fn say(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
-    text(room, &format!("{label}Text"), lines)?;
+fn say(room: &mut MapModule, label: &str) -> Result<()> {
+    scene_text(room, &format!("{label}Text"))?;
     put(
         room,
         label,
@@ -129,8 +118,8 @@ fn say(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
     )
 }
 
-fn finish(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
-    text(room, &format!("{label}Text"), lines)?;
+fn finish(room: &mut MapModule, label: &str) -> Result<()> {
+    scene_text(room, &format!("{label}Text"))?;
     put(
         room,
         label,
@@ -157,147 +146,25 @@ fn preserve(room: &mut MapModule, speaker: &str, fallback: &str) -> Result<()> {
 }
 
 fn information(room: &mut MapModule) -> Result<()> {
-    // The entrance, posted directory and attraction staff tell the same story.
-    // Current 2307 comes from St. Paul Gate 5, not the retired Route 5 crossing.
-    text(
-        room,
+    for label in [
         "MnFairWelcomeText",
-        &[
-            "STATE FAIR!",
-            "Get your JOURNAL.",
-            "UP for our map.",
-            "DOWN for games.",
-            "CORN ROAST: NE",
-            "HAY SLIDE: SW",
-            "GIANT WHEEL: NW",
-            "CROP ART: north",
-            "Three old stamps",
-            "earn a RARE CANDY.",
-            "Try the show ring",
-            "and all the games",
-            "for a BLUE RIBBON.",
-            "Prize desk: SW.",
-        ],
-    )?;
-    text(
-        room,
         "MnFairWelcomeVisit0Text",
-        &[
-            "Back again? Try",
-            "the BLUE RIBBON!",
-            "JOURNAL: UP map,",
-            "DOWN for games.",
-            "All three games",
-            "and the big show",
-            "make a fair photo.",
-            "Visit the girl",
-            "with a red balloon",
-            "on the west lawn.",
-        ],
-    )?;
-    text(
-        room,
         "MnFairGroundsMapText",
-        &[
-            "STATE FAIR",
-            "Grandstand NW",
-            "Food row NE",
-            "Crop art north",
-            "Barn SW  Dairy SE",
-            "Gate 5 to ST.PAUL",
-            "JOURNAL: passport",
-            "UP map, DOWN games",
-        ],
-    )?;
-    text(
-        room,
         "MnFairMidwaySignText",
-        &[
-            "MIGHTY MIDWAY",
-            "Wheel path north.",
-            "Open your JOURNAL.",
-            "DOWN for the ride!",
-            "West booth: quiz.",
-            "East: ring toss.",
-            "The prize clerk",
-            "is in the SW.",
-        ],
-    )?;
-    text(
-        room,
         "MnFairBarnSignText",
-        &[
-            "LIVESTOCK BARN",
-            "Entrance west.",
-            "Meet the handler",
-            "inside for stamp.",
-            "HAY SLIDE game:",
-            "JOURNAL, DOWN.",
-            "Show ring east.",
-            "Meet ELI & JAMIE.",
-        ],
-    )?;
-    text(
-        room,
         "MnFairPavilionSignText",
-        &[
-            "FOOD PAVILION",
-            "Fresh sweet corn!",
-            "Roast nine ears.",
-            "JOURNAL, DOWN.",
-            "Held snacks work",
-            "below half HP.",
-            "Milk and lemonade:",
-            "use from PACK.",
-        ],
-    )?;
-    // Named locals and an always-present sign announce each activity. Keep
-    // their shop scripts and unrelated visit/defeat replies in place.
-    for (label, lines) in [
-        (
-            "MnFairMazeGuest052Text",
-            &[
-                "Nine ears to roast",
-                "at the corn stand.",
-                "One handle turns",
-                "its neighbors too.",
-                "JOURNAL, DOWN.",
-                "Give it a try!",
-            ][..],
-        ),
-        (
-            "MnFairBarnExplorerText",
-            &[
-                "OATLET slides to",
-                "her hay bales.",
-                "Try HAY SLIDE in",
-                "your JOURNAL here.",
-            ][..],
-        ),
-        (
-            "MnFairMazeGuest070Text",
-            &[
-                "The wheel is up",
-                "the little lane.",
-                "Open JOURNAL there",
-                "to take pictures.",
-            ][..],
-        ),
-        (
-            "MnFairMazeGuest147Text",
-            &[
-                "Got a passport?",
-                "JOURNAL, DOWN.",
-                "Win the games and",
-                "lead the big show.",
-                "Then find the girl",
-                "with a red balloon",
-                "on the west lawn.",
-            ][..],
-        ),
+    ] {
+        scene_text(room, label)?;
+    }
+    // Older fairs may not have all four visitors.
+    for label in [
+        "MnFairMazeGuest052Text",
+        "MnFairBarnExplorerText",
+        "MnFairMazeGuest070Text",
+        "MnFairMazeGuest147Text",
     ] {
         if room.scripts.contains_key(label) {
-            text(room, label, lines)?;
+            scene_text(room, label)?;
         }
     }
     Ok(())
@@ -331,85 +198,26 @@ fn photos(room: &mut MapModule) -> Result<()> {
         c("end", &[]),
     ]);
     room.scripts.insert(girl.into(), rows.into());
-    text(
-        room,
-        "MnFestivalFamilyAskText",
-        &[
-            "Three ribbons AND",
-            "the last note!",
-            "Dad has the timer.",
-            "Get in our photo?",
-        ],
-    )?;
-    // The existing photo album uses this stable dialogue label for the reveal.
-    text(
-        room,
-        "MnGlowPhotoText",
-        &[
-            "Ten seconds!",
-            "Nine... OATLET!",
-            "Come back here!",
-            "CLICK!",
-            "Nobody was ready.",
-            "Everybody smiled.",
-        ],
-    )?;
-    text(
-        room,
-        "MnFestivalFamilyDoneText",
-        &[
-            "One for our fridge",
-            "and one for you.",
-            "It's in your",
-            "PHOTO ALBUM.",
-            "See you next year!",
-        ],
-    )?;
-    finish(
-        room,
-        "MnFestivalFamilyLater",
-        &["I'll keep the red", "balloon up."],
-    )?;
-    say(
-        room,
-        "MnFestivalFamilyAgain",
-        &["At school I showed", "them our picture."],
-    )?;
+    scene_text(room, "MnFestivalFamilyAskText")?;
+    scene_text(room, "MnGlowPhotoText")?;
+    scene_text(room, "MnFestivalFamilyDoneText")?;
+    finish(room, "MnFestivalFamilyLater")?;
+    say(room, "MnFestivalFamilyAgain")?;
 
     // Visitors respond to the specific event they actually watched. Preserve
     // every original conversation as the before-state instead of hiding it.
-    for (who, flag, after, lines) in [
-        (
-            "MnFairMazeGuest052",
-            ROAST,
-            "MnGlowRoast",
-            &["Nine golden ears!", "The butter is out."][..],
-        ),
-        (
-            "MnFairBarnExplorer",
-            HERD,
-            "MnGlowHerd",
-            &["OATLET got every", "bale. Nice work!"][..],
-        ),
-        (
-            "MnFairMazeGuest070",
-            SKY,
-            "MnGlowSky",
-            &["You got our photo!", "I'm waving below."][..],
-        ),
-        (
-            "MnFairMazeGuest147",
-            FAMILY,
-            "MnFestivalGateCheer",
-            &["What a fair!", "Keep that photo."][..],
-        ),
+    for (who, flag, after) in [
+        ("MnFairMazeGuest052", ROAST, "MnGlowRoast"),
+        ("MnFairBarnExplorer", HERD, "MnGlowHerd"),
+        ("MnFairMazeGuest070", SKY, "MnGlowSky"),
+        ("MnFairMazeGuest147", FAMILY, "MnFestivalGateCheer"),
     ] {
         if !room.scripts.contains_key(who) {
             continue;
         }
         let fallback = format!("{after}Old");
         preserve(room, who, &fallback)?;
-        say(room, after, lines)?;
+        say(room, after)?;
         room.scripts.insert(
             who.into(),
             Value::Array(vec![
@@ -438,30 +246,9 @@ fn crop_art(room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnFestivalCropA"]),
         ]),
     );
-    text(
-        room,
-        "MnFestivalCropInviteText",
-        &[
-            "CROP ART judging!",
-            "See the seed mats",
-            "north of my stall.",
-            "One's made from",
-            "yellow corn, the",
-            "other blue flax.",
-            "Name the pictures",
-            "from west to east?",
-        ],
-    )?;
-    text(
-        room,
-        "MnFestivalCropAText",
-        &["WEST panel:", "What grows tall?"],
-    )?;
-    text(
-        room,
-        "MnFestivalCropBText",
-        &["EAST panel:", "What's swimming?"],
-    )?;
+    scene_text(room, "MnFestivalCropInviteText")?;
+    scene_text(room, "MnFestivalCropAText")?;
+    scene_text(room, "MnFestivalCropBText")?;
     choice(
         room,
         "MnFestivalCropA",
@@ -484,19 +271,11 @@ fn crop_art(room: &mut MapModule) -> Result<()> {
         ],
         "MnFestivalCropEnd",
     )?;
-    for (label, question, hint) in [
-        (
-            "MnFestivalCropAHint",
-            "MnFestivalCropA",
-            &["Look for the long", "ear and its husk."][..],
-        ),
-        (
-            "MnFestivalCropBHint",
-            "MnFestivalCropB",
-            &["Look for the fins", "and a tail."][..],
-        ),
+    for (label, question) in [
+        ("MnFestivalCropAHint", "MnFestivalCropA"),
+        ("MnFestivalCropBHint", "MnFestivalCropB"),
     ] {
-        text(room, &format!("{label}Text"), hint)?;
+        scene_text(room, &format!("{label}Text"))?;
         put(
             room,
             label,
@@ -507,22 +286,7 @@ fn crop_art(room: &mut MapModule) -> Result<()> {
             ],
         )?;
     }
-    text(
-        room,
-        "MnFestivalCropDoneText",
-        &[
-            "Two good grades!",
-            "We used seed art",
-            "to honor our farms",
-            "and ten thousand",
-            "lakes. PIPCORN",
-            "loves the corn!",
-            "CINDERFIN loves",
-            "the lake picture.",
-            "Show the prize",
-            "clerk in the SW.",
-        ],
-    )?;
+    scene_text(room, "MnFestivalCropDoneText")?;
     put(
         room,
         "MnFestivalCropDone",
@@ -534,16 +298,8 @@ fn crop_art(room: &mut MapModule) -> Result<()> {
             c("end", &[]),
         ],
     )?;
-    finish(
-        room,
-        "MnFestivalCropEnd",
-        &["See both mats,", "then come back."],
-    )?;
-    say(
-        room,
-        "MnFestivalCropRepeat",
-        &["CROP ART: two", "excellent grades!"],
-    )?;
+    finish(room, "MnFestivalCropEnd")?;
+    say(room, "MnFestivalCropRepeat")?;
     Ok(())
 }
 
@@ -583,72 +339,19 @@ fn blue_ribbon(room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnFestivalBlueAward"]),
         ]),
     );
-    for (label, lines) in [
-        (
-            "MnFestivalNeedCrop",
-            &[
-                "BLUE RIBBON tour!",
-                "First, crop art.",
-                "Find the judge at",
-                "the north booths.",
-            ][..],
-        ),
-        (
-            "MnFestivalNeedToss",
-            &["Next: ring toss", "at the midway NW.", "Win the corn!"][..],
-        ),
-        (
-            "MnFestivalNeedRoast",
-            &["Try the corn roast", "in food row NE.", "JOURNAL: DOWN."][..],
-        ),
-        (
-            "MnFestivalNeedHay",
-            &["Try the hay slide", "by the barn SW.", "JOURNAL: DOWN."][..],
-        ),
-        (
-            "MnFestivalNeedWheel",
-            &["Take three photos", "on the wheel NW.", "JOURNAL: DOWN."][..],
-        ),
-        (
-            "MnFestivalNeedRing",
-            &[
-                "Visit the SW show",
-                "ring. Beat both",
-                "ELI and JAMIE in",
-                "trainer battles.",
-            ][..],
-        ),
-        (
-            "MnFestivalNeedShow",
-            &[
-                "One last stop:",
-                "the GRANDSTAND.",
-                "Lead THE LAST NOTE",
-                "for the audience.",
-            ][..],
-        ),
-        (
-            "MnFestivalBlueFull",
-            &["You earned it!", "Make room for a", "PP UP and return."][..],
-        ),
-        (
-            "MnFestivalBlueAward",
-            &[
-                "A BLUE RIBBON!",
-                "What a full day!",
-                "Here's a PP UP.",
-                "A move you love",
-                "can go a little",
-                "farther now.",
-            ][..],
-        ),
+    for label in [
+        "MnFestivalNeedCrop",
+        "MnFestivalNeedToss",
+        "MnFestivalNeedRoast",
+        "MnFestivalNeedHay",
+        "MnFestivalNeedWheel",
+        "MnFestivalNeedRing",
+        "MnFestivalNeedShow",
+        "MnFestivalBlueFull",
+        "MnFestivalBlueAward",
     ] {
-        finish(room, label, lines)?;
+        finish(room, label)?;
     }
-    say(
-        room,
-        "MnFestivalBlueRepeat",
-        &["Blue ribbon champ!", "Come back anytime!"],
-    )?;
+    say(room, "MnFestivalBlueRepeat")?;
     Ok(())
 }

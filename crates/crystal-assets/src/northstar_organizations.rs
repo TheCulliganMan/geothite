@@ -2,9 +2,9 @@
 //! or save identifiers. The current external pack keeps its original identity.
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::{preserve_prompt, scene_pages};
 use crate::GameDataSet;
 
 /// A public room caption for a regional organization, independent of its
@@ -45,126 +45,17 @@ pub fn organization_actor_name(map: &str, script: &str) -> Option<&'static str> 
 
 /// These are text bodies in the verified Basin edition, not replacement
 /// programs: preserve everything from reward scripts to return visits.
-const TEXT: &[(&str, &str, &[&str])] = &[
-    (
-        "MnStateFairgrounds",
-        "MnFairCareQuestionText",
-        &[
-            "A BERRY for a",
-            "good answer on",
-            "our Sprout Guild",
-            "care quiz!",
-            "The judge calls",
-            "your number.",
-            "Your partner sits",
-            "down in the ring.",
-            "Do you stop to",
-            "check on them?",
-        ],
-    ),
-    (
-        "MnStateFairgrounds",
-        "MnFairFourHGuideText",
-        &[
-            "Our Sprout Guild",
-            "judge saw us on",
-            "that bench. I said",
-            "we were resting",
-            "our partners. She",
-            "said it counted.",
-        ],
-    ),
-    (
-        "MnStateFairgrounds",
-        "MnFairFourHGuideVisit0Text",
-        &[
-            "We saved a spot",
-            "for our judge",
-            "on the bench. She",
-            "let us take turns",
-            "asking how SHE was",
-            "doing.",
-        ],
-    ),
-    (
-        "MnStateFairgrounds",
-        "MnFairBerryProjectWelcomeText",
-        &["I grew these for", "my Sprout Guild", "garden project!"],
-    ),
-    (
-        "MnStateFairgrounds",
-        "MnFairMazeGuest033Text",
-        &[
-            "The Sprout Guild",
-            "kids worked hard.",
-            "Watch how they",
-            "lead an OATLET.",
-        ],
-    ),
-    (
-        "MnMinneapolis",
-        "MN_MP_GRAINEXCHANGE_SIGNText",
-        &["MILLSTONE EXCHANGE"],
-    ),
-    (
-        "MnMinneapolis",
-        "MN_MP_NORTH_LOOP_VENDORText",
-        &[
-            "The co-op west of",
-            "here gave us the",
-            "paper. The PRINT",
-            "SHOP did the rest.",
-            "ICE OUT!",
-            "Need a street map?",
-            "MILLSTONE EXCHANGE",
-            "is east of here.",
-        ],
-    ),
-    (
-        "MnMinneapolisPrintShop",
-        "MnMPExpansionPrintTakeMissingText",
-        &[
-            "The mill door on",
-            "our map is a wall!",
-            "Ask at MILLSTONE",
-            "EXCHANGE which",
-            "door to mark. Take",
-            "the upper bridge",
-            "west. Bring FLOWER",
-            "MAIL in your PACK",
-            "for a test print.",
-            "Lost your sheet?",
-            "ST PAUL's FAIR",
-            "ANNEX sells more.",
-        ],
-    ),
-    (
-        "MnDuluthBoatClub1F",
-        "MN_DULUTH_X_BOATCLUB_F1_HOSTText",
-        &[
-            "Welcome to the",
-            "KEELWING CLUB!",
-            "Ask SULO for a",
-            "practice bout.",
-            "One more cast,",
-            "he says.",
-            "JOTLET's keeping",
-            "count. Thirty!",
-        ],
-    ),
-    (
-        "MnDuluthBoatClub2F",
-        "MN_DULUTH_X_BOATCLUB_F2_HOSTText",
-        &[
-            "Our Keelwing crew",
-            "keeps lucky oars.",
-            "Tap the barometer.",
-            "LOOBIT dives.",
-            "Skipper calls it",
-            "luck.",
-            "Then he taps it.",
-        ],
-    ),
+const TEXT: &[(&str, &str)] = &[
+    ("MnStateFairgrounds", "MnFairCareQuestionText"),
+    ("MnStateFairgrounds", "MnFairFourHGuideText"),
+    ("MnStateFairgrounds", "MnFairFourHGuideVisit0Text"),
+    ("MnStateFairgrounds", "MnFairBerryProjectWelcomeText"),
+    ("MnStateFairgrounds", "MnFairMazeGuest033Text"),
+    ("MnMinneapolis", "MN_MP_GRAINEXCHANGE_SIGNText"),
+    ("MnMinneapolis", "MN_MP_NORTH_LOOP_VENDORText"),
+    ("MnMinneapolisPrintShop", "MnMPExpansionPrintTakeMissingText"),
+    ("MnDuluthBoatClub1F", "MN_DULUTH_X_BOATCLUB_F1_HOSTText"),
+    ("MnDuluthBoatClub2F", "MN_DULUTH_X_BOATCLUB_F2_HOSTText"),
 ];
 
 impl GameDataSet {
@@ -176,28 +67,15 @@ impl GameDataSet {
     /// Returns an error if a revised native text body does not fit the printer
     /// or the compiled text index cannot be refreshed.
     pub fn materialize_fictional_organizations(&mut self) -> Result<()> {
-        for &(map, label, lines) in TEXT {
+        for &(map, label) in TEXT {
             let Some(room) = self.maps.get_mut(map) else {
                 continue;
             };
             let Some(original) = room.scripts.get(label) else {
                 continue;
             };
-            let pages = lines
-                .chunks(2)
-                .map(|pair| AuthoredDialoguePage {
-                    lines: pair.iter().map(|line| (*line).to_owned()).collect(),
-                })
-                .collect::<Vec<_>>();
-            let mut revised = compile(&pages).with_context(|| format!("{map}/{label}"))?;
-            // Preserve original prompt ownership where a page is followed by
-            // a native menu or a further script-controlled text operation.
-            if let Some(last) = original.as_array().and_then(|ops| ops.last())
-                && last["command"] == "prompt"
-            {
-                *revised.as_array_mut().and_then(|ops| ops.last_mut())
-                    .context("text terminator")? = last.clone();
-            }
+            let mut revised = scene_pages(label)?;
+            preserve_prompt(original, &mut revised)?;
             if self.map_scripts.get(label) == Some(original) {
                 self.map_scripts.insert(label.to_owned(), revised.clone());
             }

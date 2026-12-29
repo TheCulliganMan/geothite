@@ -2,7 +2,7 @@
 //! native offshoot landmark, 19–30 walking steps from the principal road.
 //! The hidden rewards use the real Itemfinder and pickup command; visible
 //! balls are append-only actors placed on non-articulation floor squares.
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{append_scene, command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
@@ -19,7 +19,7 @@ struct Cache {
     approaches: [Point; 2],
     item: &'static str,
     visible: bool,
-    clue: Option<(&'static str, &'static str, &'static str)>,
+    clue: Option<(&'static str, &'static str)>,
 }
 // Reviewed actual d8df318e map renders and directed native movement graph:
 // no chosen square intersects a trainer ray, native trigger, warp or actor;
@@ -41,11 +41,7 @@ const SOUTH: &[Cache] = &[
         approaches: [(3, 38), (2, 39)],
         item: "TM_ROAR",
         visible: false,
-        clue: Some((
-            "MN_R02_WEST_BOARDText",
-            "Look by the blooms",
-            "at the west fence.",
-        )),
+        clue: Some(("MN_R02_WEST_BOARDText", "MnSpurBloomText")),
     },
     Cache {
         id: "R03_BLUFF_BOULDER",
@@ -63,11 +59,7 @@ const SOUTH: &[Cache] = &[
         approaches: [(42, 8), (43, 9)],
         item: "TM_SWEET_SCENT",
         visible: false,
-        clue: Some((
-            "MN_R04_BRIDGE_SIGNText",
-            "Check the rose bed",
-            "north of here.",
-        )),
+        clue: Some(("MN_R04_BRIDGE_SIGNText", "MnSpurRoseText")),
     },
     Cache {
         id: "R05_CLIFF_FLOWERS",
@@ -85,11 +77,7 @@ const SOUTH: &[Cache] = &[
         approaches: [(59, 38), (58, 39)],
         item: "SHARP_BEAK",
         visible: false,
-        clue: Some((
-            "MN_R06_PIER_SIGNText",
-            "Bird box eastward.",
-            "Watch for feathers.",
-        )),
+        clue: Some(("MN_R06_PIER_SIGNText", "MnSpurFeatherText")),
     },
     Cache {
         id: "R07_LAKESIDE_PETALS",
@@ -116,11 +104,7 @@ const SOUTH: &[Cache] = &[
         approaches: [(42, 31), (42, 33)],
         item: "TM_DIG",
         visible: false,
-        clue: Some((
-            "MN_R09_SIGN_03Text",
-            "A miner left gear",
-            "by a ridge boulder.",
-        )),
+        clue: Some(("MN_R09_SIGN_03Text", "MnSpurBoulderText")),
     },
     Cache {
         id: "R10_FIR_SPUR",
@@ -186,20 +170,6 @@ fn flag(data: &mut GameDataSet, name: &str) -> Result<()> {
         .context("pickup event overflow")?;
     u16::try_from(next)?;
     global.insert(name.into(), next);
-    Ok(())
-}
-fn clue(m: &mut MapModule, label: &str, first: &str, second: &str) -> Result<()> {
-    let rows = m
-        .scripts
-        .get_mut(label)
-        .with_context(|| format!("{} missing offshoot clue {label}", m.id))?
-        .as_array_mut()
-        .context("native clue rows")?;
-    let done = rows.pop().context("empty sign text")?;
-    ensure!(done["command"] == "done", "{label} missing done");
-    rows.push(c("para", &[&format!("\"{first}\"")]));
-    rows.push(c("line", &[&format!("\"{second}\"")]));
-    rows.push(done);
     Ok(())
 }
 fn publish(data: &mut GameDataSet, mut m: MapModule) -> Result<()> {
@@ -326,8 +296,8 @@ impl GameDataSet {
                     json!([c("hiddenitem", &[cache.item, &receipt])]),
                 );
             }
-            if let Some((label, first, second)) = cache.clue {
-                clue(&mut m, label, first, second)?
+            if let Some((label, clue)) = cache.clue {
+                append_scene(&mut m, label, clue)?;
             }
             publish(self, m)?;
             let map = &self.maps[cache.map];

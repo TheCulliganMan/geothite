@@ -31,15 +31,15 @@ pub(super) fn rating<'a>(
     }
     let (message, fanfare) = match total - caught {
         0 => (
-            "TAMARACK: Every\nlast one!\n\nI still have your\nfirst field notes.",
+            include_str!(concat!(env!("OUT_DIR"), "/hall-complete.txt")),
             "SFX_DEX_FANFARE_230_PLUS",
         ),
         1 => (
-            "TAMARACK: Just one\nleft to catch!\n\nBring that one by\nthe field station.",
+            include_str!(concat!(env!("OUT_DIR"), "/hall-one-left.txt")),
             "SFX_DEX_FANFARE_200_229",
         ),
         _ => (
-            "TAMARACK: Which\none surprised you?\n\nBring your notes\nby the station.",
+            include_str!(concat!(env!("OUT_DIR"), "/hall-in-progress.txt")),
             "SFX_DEX_FANFARE_80_109",
         ),
     };

@@ -69,7 +69,7 @@ fn install(pack: &mut CompiledGamePack, story: &Value) -> Result<()> {
     }
     mazes::install(pack)?;
     gates::install(pack, story)?;
-    shifts::install(pack, &story["trail_shifts"])
+    shifts::install(pack, story)
 }
 
 // The two arms already join at the Fishing Guru's pier, across the north

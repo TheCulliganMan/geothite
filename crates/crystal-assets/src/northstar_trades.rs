@@ -2,12 +2,12 @@
 //! and saved completed_trades entry. Place only after indoor map overlays.
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Result, ensure};
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::scene_pages;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule, NpcTradeRule, TilesetDefinition};
 
@@ -23,7 +23,6 @@ struct Offer {
     wants: String,
     offers: String,
     nickname: String,
-    greeting: Vec<AuthoredDialoguePage>,
 }
 
 fn available(room: &MapModule, tiles: &TilesetDefinition, (x, y): (u16, u16)) -> bool {
@@ -130,6 +129,7 @@ impl GameDataSet {
 
             // The greeting also works on a return visit. The native trade
             // command chooses the offer or the completed conversation.
+            let greeting = scene_pages(&text)?;
             let programs = BTreeMap::from([
                 (
                     script.clone(),
@@ -143,10 +143,7 @@ impl GameDataSet {
                         command("end", &[]),
                     ]),
                 ),
-                (
-                    text,
-                    compile(&offer.greeting).with_context(|| format!("trade greeting {name}"))?,
-                ),
+                (text, greeting),
             ]);
             room.script_object_commands
                 .extend(crate::parse_script_object_commands(name, &programs)?);

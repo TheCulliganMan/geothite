@@ -5,6 +5,21 @@ use super::super::mark_runtime_snapshot_dirty;
 use super::interior_life::{collision, fixture};
 use super::winona::{load, press};
 
+// The original coherence pack predates the live conversations. On Basin
+// check each native page against the same revision as the loaded map.
+fn conversation_pages(
+    runtime: &crystal_runtime::CrystalRuntime,
+    map: &str,
+    label: &str,
+    original: &[&str],
+) -> Vec<String> {
+    if runtime.modpack().id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+        super::northstar_dialogue::canonical_pages(runtime, map, label)
+    } else {
+        original.iter().map(|page| (*page).to_owned()).collect()
+    }
+}
+
 #[test]
 #[ignore = "requires the repaired external pack via CRYSTAL_WINONA_TEST_PACK"]
 fn reed_approaches_on_the_native_center_exit_after_an_earned_delivery() {
@@ -126,13 +141,14 @@ fn coherence_ambient_conversations_show_reviewed_pages_and_release_input() {
         let mut controller = fixture(&root, &runtime, map_name, at);
         press(&mut controller, facing);
         press(&mut controller, GameButton::A);
+        let expected_pages = conversation_pages(&runtime, map_name, label, expected_pages);
         for (index, expected) in expected_pages.iter().enumerate() {
             let snapshot = controller.snapshot().expect("visible page");
             let text = snapshot.ui.text.expect("visible dialogue");
             assert_eq!(&text.label, label, "{map_name} page {index}");
             assert_eq!(
                 text.asm_text.as_deref(),
-                Some(*expected),
+                Some(expected.as_str()),
                 "{map_name} page {index}"
             );
             press(&mut controller, GameButton::A);
@@ -192,7 +208,7 @@ fn cousin_replies_do_not_assume_private_progress() {
         mark_runtime_snapshot_dirty(&mut controller.shell);
         press(&mut controller, GameButton::Left);
         press(&mut controller, GameButton::A);
-        for expected in pages {
+        for expected in conversation_pages(&runtime, "MnWinonaHome2F", label, &pages) {
             let text = controller
                 .snapshot()
                 .expect("cousin page")
@@ -200,7 +216,7 @@ fn cousin_replies_do_not_assume_private_progress() {
                 .text
                 .expect("cousin text");
             assert_eq!(text.label, label);
-            assert_eq!(text.asm_text.as_deref(), Some(expected));
+            assert_eq!(text.asm_text.as_deref(), Some(expected.as_str()));
             press(&mut controller, GameButton::A);
         }
         assert!(

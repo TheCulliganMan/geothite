@@ -1,7 +1,7 @@
 //! An opt-in dry-rescue carry lesson along the four actual, visible cross
 //! marks on Detroit Shorecraft Exchange's floor. No lake/rail/quest gate or
 //! trader is changed. Every control step has a player-visible landmark.
-use crate::runtime_script_authoring::{command as c, put, refresh_event_section, text};
+use crate::runtime_script_authoring::{command as c, put, refresh_event_section, scene_line, scene_text};
 use crate::world_quests_north::edit;
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
@@ -21,39 +21,11 @@ const HOST: &str = "MnWcnDetroitShorecraftExchangeTalk1";
 const RIBS: &str = "MnWcnDetroitShorecraftExchangeRead0";
 const RACK: &str = "MnWcnDetroitShorecraftExchangeRead1";
 const REWARD: &str = "TM_PROTECT";
-const CROSS: [(u16, u16, &str, &str, &str, &str); 4] = [
-    (
-        6,
-        8,
-        "MnShorecraftSW",
-        PADDLE,
-        SW,
-        "Line paid out. Walk up the left side to the upper-left cross.",
-    ),
-    (
-        6,
-        6,
-        "MnShorecraftNW",
-        SW,
-        NW,
-        "Bow clear. Walk right along the top to the upper-right cross.",
-    ),
-    (
-        9,
-        6,
-        "MnShorecraftNE",
-        NW,
-        NE,
-        "Paddle clear. Walk down to the lower-right cross.",
-    ),
-    (
-        9,
-        8,
-        "MnShorecraftSE",
-        NE,
-        SE,
-        "Line secured! The carry is done. Return to the fitter on the right.",
-    ),
+const CROSS: [(u16, u16, &str, &str, &str); 4] = [
+    (6, 8, "MnShorecraftSW", PADDLE, SW),
+    (6, 6, "MnShorecraftNW", SW, NW),
+    (9, 6, "MnShorecraftNE", NW, NE),
+    (9, 8, "MnShorecraftSE", NE, SE),
 ];
 fn flag(name: &str, on: bool, target: &str) -> [Value; 2] {
     [
@@ -70,11 +42,6 @@ fn set(name: &str) -> Value {
 fn close() -> Vec<Value> {
     vec![c("closetext", &[]), c("end", &[])]
 }
-fn line(room: &mut MapModule, label: &str, words: &[&str]) -> Result<()> {
-    let body = format!("{label}Text");
-    text(room, &body, words);
-    put(room, label, vec![c("jumptext", &[&body])])
-}
 fn wrap(room: &mut MapModule, label: &str, old: &str, rows: Vec<Value>) -> Result<()> {
     let original = room
         .scripts
@@ -89,9 +56,9 @@ fn wrap(room: &mut MapModule, label: &str, old: &str, rows: Vec<Value>) -> Resul
     room.scripts.insert(label.into(), Value::Array(rows));
     Ok(())
 }
-fn instruction(room: &mut MapModule, label: &str, words: &[&str], receipt: &str) -> Result<()> {
+fn instruction(room: &mut MapModule, label: &str, receipt: &str) -> Result<()> {
     let body = format!("{label}Text");
-    text(room, &body, words);
+    scene_text(room, &body)?;
     let mut rows = vec![
         c("opentext", &[]),
         c("writetext", &[&body]),
@@ -108,7 +75,6 @@ fn exhibit(
     new: &str,
     before: Option<&str>,
     receipt: &str,
-    words: &[&str],
 ) -> Result<()> {
     let mut check = flag(START, false, old).to_vec();
     if let Some(previous) = before {
@@ -119,7 +85,7 @@ fn exhibit(
     wrap(room, label, old, check)?;
     let body = format!("{new}Text");
     let original = format!("{label}Text");
-    text(room, &body, words);
+    scene_text(room, &body)?;
     let mut rows = vec![
         c("opentext", &[]),
         c("writetext", &[&original]),
@@ -148,14 +114,7 @@ fn room_script(room: &mut MapModule) -> Result<()> {
     }
     host.push(go("MnShorecraftReward"));
     wrap(room, HOST, "MnShorecraftOrdinary", host)?;
-    text(
-        room,
-        "MnShorecraftOfferText",
-        &[
-            "FITTER: A gust pushed a canoe onto the dock. A spare line kept it from drifting away.",
-            "Before the next trip, we teach a dry rescue carry. Want to try it on our marked floor?",
-        ],
-    );
+    scene_text(room, "MnShorecraftOfferText")?;
     put(
         room,
         "MnShorecraftOffer",
@@ -173,70 +132,17 @@ fn room_script(room: &mut MapModule) -> Result<()> {
         "MnShorecraftDecline",
         vec![c("closetext", &[]), go("MnShorecraftOrdinary")],
     )?;
-    instruction(
-        room,
-        "MnShorecraftAccept",
-        &[
-            "First go to the big canoe on the left. Read CANOE RIBS. Then read the PADDLE RACK on the upper right.",
-        ],
-        START,
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedRib",
-        &["Read CANOE RIBS at the end of the long canoe, on the left."],
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedPaddle",
-        &["Now read the PADDLE RACK on the upper right."],
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedSW",
-        &["Start at the lower-left cross mark on the four marked floor squares."],
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedNW",
-        &["Next, the upper-left cross. Walk along the left side."],
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedNE",
-        &["Cross the top to the upper-right mark."],
-    )?;
-    line(
-        room,
-        "MnShorecraftNeedSE",
-        &["Finish at the lower-right cross mark, then talk to me."],
-    )?;
-    exhibit(
-        room,
-        RIBS,
-        "MnShorecraftRibOld",
-        "MnShorecraftRib",
-        None,
-        RIB,
-        &[
-            "Lift at the ribs near the ends. Keep the long hull level so it cannot catch a rock.",
-            "Walk over to the paddle rack on the upper right.",
-        ],
-    )?;
-    exhibit(
-        room,
-        RACK,
-        "MnShorecraftRackOld",
-        "MnShorecraftRack",
-        Some(RIB),
-        PADDLE,
-        &[
-            "A narrow blade helps a tired paddler. Secure the spare paddle before carrying a canoe.",
-            "There are four dark cross marks on the floor. Start at the lower-left cross, go up, right, then down to the lower-right cross.",
-        ],
-    )?;
+    instruction(room, "MnShorecraftAccept", START)?;
+    scene_line(room, "MnShorecraftNeedRib")?;
+    scene_line(room, "MnShorecraftNeedPaddle")?;
+    scene_line(room, "MnShorecraftNeedSW")?;
+    scene_line(room, "MnShorecraftNeedNW")?;
+    scene_line(room, "MnShorecraftNeedNE")?;
+    scene_line(room, "MnShorecraftNeedSE")?;
+    exhibit(room, RIBS, "MnShorecraftRibOld", "MnShorecraftRib", None, RIB)?;
+    exhibit(room, RACK, "MnShorecraftRackOld", "MnShorecraftRack", Some(RIB), PADDLE)?;
     put(room, "MnShorecraftSilent", vec![c("end", &[])])?;
-    for (x, y, label, previous, receipt, words) in CROSS {
+    for (x, y, label, previous, receipt) in CROSS {
         // Wrong order and inactive lessons are silent. No actor battle ray,
         // forced movement or new obstacle is introduced.
         let silence = "MnShorecraftSilent";
@@ -248,7 +154,7 @@ fn room_script(room: &mut MapModule) -> Result<()> {
         rows.extend(flag(receipt, true, silence));
         rows.push(go(&body));
         put(room, label, rows)?;
-        instruction(room, &body, &[words], receipt)?;
+        instruction(room, &body, receipt)?;
         room.events.coord_events.push(CoordEvent {
             x,
             y,
@@ -257,14 +163,7 @@ fn room_script(room: &mut MapModule) -> Result<()> {
         });
     }
     refresh_event_section(room);
-    text(
-        room,
-        "MnShorecraftRewardText",
-        &[
-            "FITTER: You kept the hull level and the line clear. A little care protects the whole crew.",
-            "This TM teaches PROTECT. Use it to guard a partner during battle, just as we guard our crew on the water.",
-        ],
-    );
+    scene_text(room, "MnShorecraftRewardText")?;
     put(
         room,
         "MnShorecraftReward",
@@ -280,18 +179,8 @@ fn room_script(room: &mut MapModule) -> Result<()> {
             c("end", &[]),
         ],
     )?;
-    line(
-        room,
-        "MnShorecraftFull",
-        &["Your PACK is full. The carry is done. I'll keep this TM for you."],
-    )?;
-    line(
-        room,
-        "MnShorecraftAfter",
-        &[
-            "FITTER: The crew is ready for the lake. Always keep a spare line handy. Thanks for helping us practice!",
-        ],
-    )?;
+    scene_line(room, "MnShorecraftFull")?;
+    scene_line(room, "MnShorecraftAfter")?;
     Ok(())
 }
 impl GameDataSet {
@@ -334,7 +223,7 @@ impl GameDataSet {
                 "real physical shorecraft exhibit {script}"
             )
         }
-        for (x, y, _, _, _, _) in CROSS {
+        for (x, y, _, _, _) in CROSS {
             let b = room.blocks
                 [usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2)];
             ensure!(

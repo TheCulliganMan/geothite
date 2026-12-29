@@ -1,7 +1,7 @@
 //! A quiet east-side pond already exists on Pine Country Road. Give its
 //! wildflower-and-pine bank one fitting discovery without altering the
 //! native path, grass habitat, bridges, Cut vista, ledges or trainers.
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{append_scene, command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
@@ -47,30 +47,6 @@ fn clear(room: &MapModule, (x, y): (u16, u16)) -> bool {
             .iter()
             .any(|e| (e.x / 2, e.y / 2) == (x / 2, y / 2))
 }
-fn append(room: &mut MapModule, label: &str, pages: &[(&str, &str)]) -> Result<()> {
-    let body = room
-        .scripts
-        .get_mut(label)
-        .and_then(|v| v.as_array_mut())
-        .context("existing Pine Country native text")?;
-    let done = body.pop().context("empty Pine Country text")?;
-    ensure!(
-        done["command"] == "done",
-        "Pine Country native text terminal {label}"
-    );
-    for &(first, second) in pages {
-        for (name, line) in [("para", first), ("line", second)] {
-            ensure!(
-                line.is_ascii() && line.len() <= 18,
-                "Pine Country native text width"
-            );
-            body.push(c(name, &[&format!("\"{line}\"")]));
-        }
-    }
-    body.push(done);
-    Ok(())
-}
-
 impl GameDataSet {
     /// Appends exactly one native Itemfinder/hiddenitem receipt after older
     /// regional discoveries and sidequests. No prior flag numbers change.
@@ -155,20 +131,8 @@ impl GameDataSet {
             event_type: "BGEVENT_ITEM".into(),
             script: CACHE.into(),
         });
-        append(
-            &mut room,
-            "MN_R06_CAMP_WARDENText",
-            &[
-                ("A fisher lost a", "LURE BALL by the"),
-                ("little pool east", "of the bridge."),
-                ("Check the blooms", "by the pines."),
-            ],
-        )?;
-        append(
-            &mut room,
-            "MN_R06_BRIDGE_SIGNText",
-            &[("PINE POOL", "Southeast trail.")],
-        )?;
+        append_scene(&mut room, "MN_R06_CAMP_WARDENText", "MnPinePoolWardenText")?;
+        append_scene(&mut room, "MN_R06_BRIDGE_SIGNText", "MnPinePoolSignText")?;
         refresh_event_section(&mut room);
         self.map_scripts.extend(room.scripts.clone());
         crate::insert_compiled_map_split_payloads(

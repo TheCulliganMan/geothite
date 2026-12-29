@@ -1,8 +1,10 @@
 //! Shared map script and event-wire constructors, available to runtime
 //! regional overlays and the offline authoring pipeline alike.
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use crystal_core::map::{MapEventSectionCommand, MapScriptSectionCommand};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use crate::MapModule;
 
@@ -10,6 +12,149 @@ use self::command as c;
 
 pub(crate) fn command(name: &str, args: &[&str]) -> Value {
     json!({"command":name,"args":args})
+}
+
+/// Compiled story lines keyed by their authored scene labels.
+pub(crate) fn scene_dialogue() -> &'static BTreeMap<String, Value> {
+    static PAGES: LazyLock<BTreeMap<String, Value>> = LazyLock::new(|| {
+        serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/scene_dialogue.json")))
+            .expect("build script emits compiled Northstar scene dialogue")
+    });
+    &PAGES
+}
+
+/// Return the native pages for a scene, including scenes with local script labels.
+pub(crate) fn scene_pages(label: &str) -> Result<Value> {
+    scene_dialogue().get(label).cloned().with_context(|| format!("missing scene text {label}"))
+}
+
+/// Add a local clue after the original sign or conversation, in the same window.
+pub(crate) fn append_scene(room: &mut MapModule, label: &str, clue: &str) -> Result<()> {
+    let body = room.scripts.get_mut(label).with_context(|| format!("missing dialogue for {label}"))?;
+    append_pages(body, clue)
+}
+
+/// Add a clue to native text before building the local map script table.
+pub(crate) fn append_pages(original: &mut Value, clue: &str) -> Result<()> {
+    let mut pages = scene_pages(clue)?;
+    let extra = pages.as_array_mut().context("compiled clue pages")?;
+    extra.first_mut().context("empty clue")?["command"] = "para".into();
+    let body = original.as_array_mut().context("native dialogue commands")?;
+    ensure!(
+        body.last().is_some_and(|op| op["command"] == "done"),
+        "expected native dialogue terminator before {clue}"
+    );
+    // An installed sign may already include this clue before later pages.
+    let clue_rows = &extra[..extra.len() - 1];
+    if !clue_rows.is_empty() && body.windows(clue_rows.len()).any(|rows| rows == clue_rows) {
+        return Ok(());
+    }
+    body.pop();
+    body.append(extra);
+    Ok(())
+}
+
+/// Keep a native menu or the next speaker in charge of closing the window.
+pub(crate) fn preserve_prompt(original: &Value, revised: &mut Value) -> Result<()> {
+    if let Some(last) = original.as_array().and_then(|ops| ops.last())
+        && last["command"] == "prompt"
+    {
+        let terminator = revised
+            .as_array_mut()
+            .and_then(|ops| ops.last_mut())
+            .context("compiled dialogue terminator")?;
+        *terminator = last.clone();
+    }
+    Ok(())
+}
+
+/// Update dialogue without changing the selected partner or the window owner.
+pub(crate) fn preserve_dialogue_commands(original: &Value, revised: &mut Value) -> Result<()> {
+    preserve_prompt(original, revised)?;
+    // Partner scenes begin with a speaker prefix (or the printer's empty
+    // sentinel) and a native nickname. Keep the variable selected by the
+    // original event, including the preview while choosing a helper.
+    if let Some(name) = original.get(1).filter(|op| op["command"] == "text_ram") {
+        let lines = revised.as_array_mut().context("compiled partner dialogue")?;
+        ensure!(
+            lines.first().and_then(|op| op["args"][0].as_str())
+                .is_some_and(|line| line.ends_with("{name}\"")),
+            "missing partner name on first line"
+        );
+        lines[0] = original[0].clone();
+        lines.insert(1, name.clone());
+    }
+    Ok(())
+}
+
+/// Install authored pages at the point where the scene creates its speaker.
+pub(crate) fn scene_text(room: &mut MapModule, label: &str) -> Result<()> {
+    let mut pages = scene_pages(label)?;
+    if let Some(original) = room.scripts.get(label) {
+        preserve_prompt(original, &mut pages)?;
+    }
+    room.scripts.insert(label.to_owned(), pages);
+    Ok(())
+}
+
+/// Install an independent conversation that ends after its last page.
+pub(crate) fn scene_line(room: &mut MapModule, label: &str) -> Result<()> {
+    let body = format!("{label}Text");
+    scene_text(room, &body)?;
+    put(room, label, vec![c("jumptext", &[&body])])
+}
+
+/// Display a line in its own window, then continue the caller's script.
+pub(crate) fn say(label: &str) -> Vec<Value> {
+    vec![
+        c("opentext", &[]),
+        c("writetext", &[label]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+    ]
+}
+
+/// Use the same native challenge, outcomes and return visit for field trainers.
+pub(crate) fn field_trainer_scripts(
+    class: &str,
+    id: &str,
+    flag: &str,
+) -> Result<BTreeMap<String, Value>> {
+    let seen = format!("{id}Seen");
+    let won = format!("{id}Won");
+    let lost = format!("{id}Lost");
+    let after = format!("{id}After");
+    let revisit = format!("{id}ReturnText");
+    let mut scripts = BTreeMap::from([
+        (
+            id.to_owned(),
+            json!([c("trainer", &[class, id, flag, &seen, &won, &lost, &after])]),
+        ),
+        (
+            after,
+            json!([
+                c("endifjustbattled", &[]),
+                c("jumptextfaceplayer", &[&revisit])
+            ]),
+        ),
+    ]);
+    for label in [seen, won, lost, revisit] {
+        let pages = scene_pages(&label)?;
+        scripts.insert(label, pages);
+    }
+    Ok(scripts)
+}
+
+#[cfg(test)]
+pub(crate) fn scene_words(label: &str) -> Result<String> {
+    let pages = scene_pages(label)?;
+    let commands = pages.as_array().context("compiled scene dialogue")?;
+    Ok(commands
+        .iter()
+        .filter_map(|op| op["args"][0].as_str())
+        .map(|line| line.trim_matches('"'))
+        .collect::<Vec<_>>()
+        .join(" "))
 }
 
 /// Refreshes only event wire rows, preserving all compiled story programs.

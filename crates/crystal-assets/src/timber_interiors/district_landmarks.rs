@@ -21,7 +21,6 @@ pub(crate) struct LandmarkPlan {
 #[derive(Deserialize)]
 pub(crate) struct Sign {
     pub at: [u16; 2],
-    pub pages: Vec<Vec<String>>,
 }
 pub(crate) static PLANS: LazyLock<Vec<LandmarkPlan>> = LazyLock::new(|| {
     serde_json::from_str(include_str!(

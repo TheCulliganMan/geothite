@@ -4,12 +4,10 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use crystal_core::models::TrainerPartyPokemon;
 use serde::Deserialize;
-use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::GameDataSet;
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::trainer_rematches::command;
+use crate::runtime_script_authoring::field_trainer_scripts;
 
 const PARK: &str = "MnR04C00R00";
 const ORIGINAL: &str = "67c7ff21a8b7bc0a802a1686347bcdf042ce34e08ce67413ca9799fb0195255d";
@@ -29,10 +27,6 @@ struct Visitor {
     tile: [u16; 2],
     facing: String,
     party: Vec<(String, u8)>,
-    seen: Vec<AuthoredDialoguePage>,
-    won: Vec<AuthoredDialoguePage>,
-    lost: Vec<AuthoredDialoguePage>,
-    after: Vec<AuthoredDialoguePage>,
 }
 
 impl GameDataSet {
@@ -122,35 +116,9 @@ impl GameDataSet {
                     })
                 })
                 .collect::<Result<_>>()?;
-            let seen = format!("{id}Seen");
-            let won = format!("{id}Won");
-            let lost = format!("{id}Lost");
-            let after = format!("{id}After");
-            let revisit = format!("{id}ReturnText");
             team.win_quote.clear();
             team.lose_quote.clear();
-            scripts.insert(
-                id.clone(),
-                json!([command(
-                    "trainer",
-                    &[&team.trainer_class, &id, &flag, &seen, &won, &lost, &after]
-                )]),
-            );
-            scripts.insert(
-                after,
-                json!([
-                    command("endifjustbattled", &[]),
-                    command("jumptextfaceplayer", &[&revisit])
-                ]),
-            );
-            for (label, pages) in [
-                (seen, v.seen),
-                (won, v.won),
-                (lost, v.lost),
-                (revisit, v.after),
-            ] {
-                scripts.insert(label, compile(&pages)?);
-            }
+            scripts.extend(field_trainer_scripts(&team.trainer_class, &id, &flag)?);
             let mut actor = model.clone();
             actor.x = v.tile[0];
             actor.y = v.tile[1];

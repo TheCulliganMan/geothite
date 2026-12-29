@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::runtime_script_authoring::{command as c, text};
+use crate::runtime_script_authoring::{command as c, scene_pages, scene_text};
 use crate::{GameDataSet, MapModule};
 
 const WIND: &str = "ENGINE_STORMBADGE";
@@ -35,28 +35,12 @@ fn put(m: &mut MapModule, name: &str, rows: Vec<Value>) -> Result<()> {
 // Existing label bodies stay intact. A branch into a new terminal program
 // grants (or retries) the machine and transfers straight into its old target,
 // even if that target ends rather than returns. No stale stack frame.
-fn gift(m: &mut MapModule, entry: &str, next: &str, speaker: &str, local_hint: &str) -> Result<()> {
+fn gift(m: &mut MapModule, entry: &str, next: &str, lesson: &str) -> Result<()> {
     let full = format!("{entry}Full");
     let message = format!("{entry}Text");
     let full_text = format!("{entry}FullText");
-    text(
-        m,
-        &message,
-        &[
-            speaker,
-            "Your WIND BADGE allows FLY outside battle!",
-            "Open PACK, then TM/HM. Teach FLY to a partner.",
-            "Outside, choose FLY from that Pokemon's party actions. Pick a town you have visited.",
-            local_hint,
-        ],
-    );
-    text(
-        m,
-        &full_text,
-        &[
-            "The machine could not be delivered. Ask the ST. CLOUD depot guide, or visit another northern town to try again.",
-        ],
-    );
+    m.scripts.insert(message.clone(), scene_pages(lesson)?);
+    m.scripts.insert(full_text.clone(), scene_pages("MnQFlyFullText")?);
     put(
         m,
         entry,
@@ -111,29 +95,9 @@ fn gym(m: &mut MapModule) -> Result<()> {
         n == 2,
         "Wind Gym leader reward preimage: expected two transfers, found {n}"
     );
-    gift(
-        m,
-        entry,
-        old,
-        "SAVEN: Hold on! Take HM FLY.",
-        "No flying partner? Fish for LOOBIT on ROUTE 6 with a GOOD ROD. You can also find OWLETCH in grass or by HEADBUTT there.",
-    )?;
-    text(
-        m,
-        "MnStCloudGymLeaderGiftText",
-        &[
-            "SAVEN: The tiny vane on your WIND BADGE really turns! Take my SWIFT TM too.",
-            "I flew home after my first badge. Mom couldn't believe it! SERA warned BRAINERD. Take the north road, ROUTE 6, and find the ranger at the east pier.",
-        ],
-    );
-    text(
-        m,
-        "MnStCloudGymLeaderAfterText",
-        &[
-            "SAVEN: Did I say I flew home? I landed on our porch and knocked. I wanted Mom to see.",
-            "The FLY machine can be used again. If you missed yours, the depot guide can help.",
-        ],
-    );
+    gift(m, entry, old, "MnQFlySavenGiftText")?;
+    scene_text(m, "MnStCloudGymLeaderGiftText")?;
+    scene_text(m, "MnStCloudGymLeaderAfterText")?;
     Ok(())
 }
 
@@ -173,24 +137,10 @@ fn recover(m: &mut MapModule) -> Result<()> {
     for (name, next) in original {
         // This only runs for an existing Wind Badge owner missing the machine
         // (old save, or interrupted post-victory dialogue); no repeat text.
-        gift(
-            m,
-            &name,
-            &next,
-            "TRAVEL MAIL: SAVEN left a spare HM FLY for you.",
-            "No flying partner? At ROUTE 6, fish for LOOBIT with a GOOD ROD.",
-        )?;
+        gift(m, &name, &next, "MnQFlyMailText")?;
     }
     if id == "MnStCloud" {
-        text(
-            m,
-            "MN_ST_CLOUD_DEPOT_GUIDEFieldHMGivenText",
-            &[
-                "Here's FLY! Open PACK, then TM/HM to teach a partner.",
-                "Outside, pick FLY from its party actions. Your WIND BADGE lets you fly to towns you've visited.",
-                "Fish for LOOBIT on ROUTE 6 with a GOOD ROD. Or look for OWLETCH by using HEADBUTT.",
-            ],
-        );
+        scene_text(m, "MN_ST_CLOUD_DEPOT_GUIDEFieldHMGivenText")?;
     }
     Ok(())
 }
@@ -232,7 +182,6 @@ fn shuttle(
     visit: &str,
     proof: &str,
     target: (String, String, String),
-    offer: &str,
 ) -> Result<()> {
     let prompt = format!("{prefix}Text");
     let stay = format!("{prefix}Stay");
@@ -255,7 +204,7 @@ fn shuttle(
         c("sjump", &[&travel]),
     ]);
     put(m, prefix, rows)?;
-    text(m, &prompt, &[offer]);
+    scene_text(m, &prompt)?;
     put(
         m,
         &travel,
@@ -311,7 +260,6 @@ fn cedar_transport(m: &mut MapModule, target: (String, String, String)) -> Resul
         "ENGINE_FLYPOINT_MN_DULUTH",
         "EVENT_MN_LIGHTHOUSE_SIGNAL",
         target,
-        "CLERK: Our crew is heading to DULUTH now that the water is clean. Need a free ride to the harbor?",
     )
 }
 
@@ -343,7 +291,6 @@ fn ely_transport(m: &mut MapModule, target: (String, String, String)) -> Result<
         "ENGINE_FLYPOINT_MN_WINONA",
         "EVENT_MN_STARTER_RECEIVED",
         target,
-        "RANGER: Congratulations, CHAMPION! The League is sending a car down to WINONA. Want a free ride home?",
     )
 }
 

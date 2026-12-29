@@ -2,10 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 #[path = "src/authored_dialogue/pages.rs"]
@@ -52,6 +53,65 @@ impl Portrait {
     }
 }
 
+// A player can open the first letter or receive Mom's reply at any station.
+// Give the pack builder and existing Basin packs the same pages for each box.
+fn prepare_postcards(story: &Value, characters: &mut Value, out: &Path) -> Result<()> {
+    let post = &story["last_post"];
+    let shared = post["shared"].as_object().context("Last Post letters")?;
+    let cards = post["cards"].as_object().context("Last Post stations")?;
+    let mut voices = story["voices"].clone();
+    for (id, card) in cards {
+        let map = card["map"].as_str().context("Last Post station map")?;
+        let prefix = format!("MnLastPost{id}");
+        let mut lines = shared.clone();
+        for key in ["Question", "Hint", "Card"] {
+            lines.insert(key.to_owned(), card[key].clone());
+        }
+        for (next, other) in cards {
+            if next != id {
+                lines.insert(format!("Missing{next}"), other["Missing"].clone());
+            }
+        }
+        for (suffix, pages) in lines {
+            let label = format!("{prefix}{suffix}Text");
+            voices["dialogue"][map][&label] = pages.clone();
+            characters[map][label] = pages;
+        }
+        // Voices adds this extra page before the native menu. Its script
+        // already exists in Basin, where only the text needs replacing.
+        voices["cards"][map] = card["AskStory"].clone();
+        characters[map][format!("{prefix}AskStoryText")] = card["AskStory"].clone();
+    }
+    fs::write(out.join("voices.json"), serde_json::to_vec(&voices)?)?;
+    Ok(())
+}
+
+// Keep the helper's name in the old pack's own text_ram instruction.
+// Basin skips the mine's partner menu, but a returning trainer can still
+// have a ladder rescue on their save. Rope thank-yous use regional_talk.
+fn prepare_partners(story: &Value, characters: &mut Value) -> Result<()> {
+    for map in [
+        "MnMinneapolisDispatchOffice",
+        "MnLakeItasca",
+        "MnBoundaryIntake",
+        "MnLeagueHallOfFame",
+    ] {
+        let entries = story["beacon_dialogue"][map].as_object().context("partner dialogue")?;
+        for (label, pages) in entries {
+            if label.starts_with("MnAssist")
+                || matches!(
+                    label.as_str(),
+                    "MnCrewLadderText" | "MnHonorCellText" | "MnHonorBankText" | "MnHonorLadderText"
+                )
+            {
+                ensure!(characters[map].get(label).is_none(), "duplicate helper {label}");
+                characters[map][label] = pages.clone();
+            }
+        }
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build/cast_sources.rs");
@@ -62,6 +122,32 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed={}", story_path.display());
     println!("cargo:rerun-if-changed=src/authored_dialogue/pages.rs");
     let story: serde_json::Value = serde_json::from_slice(&fs::read(story_path)?)?;
+    // The Basin scenes and the opening share native page boundaries. Keep
+    // the rest of the story source out of the runtime dialogue table.
+    let mut characters = story["character_dialogue"].clone();
+    prepare_postcards(&story, &mut characters, &out)?;
+    prepare_partners(&story, &mut characters)?;
+    let returns = story["postgame_starter_dialogue"]
+        .as_object()
+        .context("return visits to the field stations")?;
+    for (map, labels) in returns {
+        for (label, pages) in labels.as_object().context("research offers")? {
+            ensure!(characters[map].get(label).is_none(), "duplicate offer {label}");
+            characters[map][label] = pages.clone();
+        }
+    }
+    let characters: BTreeMap<String, BTreeMap<String, Vec<pages::AuthoredDialoguePage>>> =
+        serde_json::from_value(characters)?;
+    let mut dialogue = BTreeMap::new();
+    for (map, entries) in characters {
+        let mut room = BTreeMap::new();
+        for (label, lines) in entries {
+            let text = pages::compile(&lines).with_context(|| format!("{map}/{label}"))?;
+            room.insert(label, text);
+        }
+        dialogue.insert(map, room);
+    }
+    fs::write(out.join("character_dialogue.json"), serde_json::to_vec(&dialogue)?)?;
     let mut cabin = story["cabin_challenge"]["MnRyansHouse"].clone();
     cabin["MN_RYANText"] =
         story["dialogue_overhaul"]["texts"]["MnRyansHouse"]["MN_RYANText"].clone();
@@ -78,6 +164,39 @@ fn main() -> Result<()> {
     let mut league = story["league_lobby_dialogue"]["MnLeagueLobby"].clone();
     league["MnElyPrepareOutsideText"] =
         story["voices"]["dialogue"]["MnLeagueLobby"]["MnElyPrepareOutsideText"].clone();
+    // The three-stop Detroit survey reuses its pack-authoring pages on
+    // existing maps. Only the four directions are refreshed at runtime.
+    let mut scenes = story["scene_dialogue"].clone();
+    // Keep each road recruit's lines beside its team. Pairs of lines are
+    // explicit pages, just as in the angler, ranger and miner encounters.
+    let mut recruits = story["route_recruits"].clone();
+    for row in recruits.as_array_mut().context("road recruits")? {
+        let row = row.as_object_mut().context("road recruit")?;
+        for (field, suffix) in [
+            ("seen", "Seen"),
+            ("won", "Won"),
+            ("lost", "Lost"),
+            ("after", "ReturnText"),
+        ] {
+            let id = row["id"].as_str().context("road trainer id")?;
+            let label = format!("{id}{suffix}");
+            ensure!(scenes.get(&label).is_none(), "duplicate trainer text {label}");
+            let lines: Vec<String> = serde_json::from_value(
+                row.remove(field).with_context(|| format!("missing {label}"))?,
+            )?;
+            scenes[label] = serde_json::to_value(lines.chunks(2).collect::<Vec<_>>())?;
+        }
+    }
+    for label in [
+        "MnDetroitNotesMissingText",
+        "MnDetroitPineNoteText",
+        "MnDetroitWetlandNoteText",
+        "MnDetroitPrairieNoteText",
+    ] {
+        ensure!(scenes.get(label).is_none(), "duplicate Detroit cue {label}");
+        scenes[label] =
+            story["dialogue_overhaul"]["texts"]["MnDetroitLakesRangerCabin"][label].clone();
+    }
     for (file, room) in [
         ("ryan.json", cabin),
         ("adena_text.json", adena),
@@ -93,6 +212,7 @@ fn main() -> Result<()> {
         ("town_neighbors.json", story["town_neighbors"].clone()),
         ("rescue_dialogue.json", story["rescue_dialogue"].clone()),
         ("ice_broadcast.json", story["ice_broadcast"].clone()),
+        ("scene_dialogue.json", scenes),
         ("brainerd.json", story["brainerd_neighborhood"].clone()),
     ] {
         let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
@@ -116,18 +236,29 @@ fn main() -> Result<()> {
     ];
     fs::write(out.join("clinic.json"), serde_json::to_vec(&rescue)?)?;
     // Lines are authored as native pages. Validate them at build time.
-    let talk = root.join("planning/minnesota/talk.json");
-    println!("cargo:rerun-if-changed={}", talk.display());
     type Edits = BTreeMap<String, (String, Vec<pages::AuthoredDialoguePage>)>;
-    let mut rooms: BTreeMap<String, Edits> = serde_json::from_slice(&fs::read(talk)?)?;
-    let regional: BTreeMap<String, Edits> =
+    let mut rooms: BTreeMap<String, Edits> =
         serde_json::from_value(story["regional_talk"].clone())?;
-    for (map, edits) in regional {
+    // Existing packs contain flattened scripts. Retain their exact source
+    // fingerprints, but compile the replacement from the current authoring
+    // pages on every change. A rumor can append a clue to a shared greeting.
+    type Inherited = BTreeMap<String, (String, Vec<String>)>;
+    let inherited: BTreeMap<String, Inherited> =
+        serde_json::from_value(story["inherited_talk"].clone())?;
+    for (map, labels) in inherited {
         let room = rooms.entry(map.clone()).or_default();
-        for (label, edit) in edits {
+        for (label, (original, paths)) in labels {
+            let mut lines = Vec::new();
+            for path in paths {
+                let source = story.pointer(&path)
+                    .with_context(|| format!("missing dialogue for {map}/{label} at {path}"))?;
+                let pages: Vec<pages::AuthoredDialoguePage> =
+                    serde_json::from_value(source.clone())?;
+                lines.extend(pages);
+            }
             ensure!(
-                room.insert(label, edit).is_none(),
-                "duplicate regional dialogue in {map}"
+                room.insert(label.clone(), (original, lines)).is_none(),
+                "duplicate inherited dialogue in {map}/{label}"
             );
         }
     }
@@ -150,7 +281,7 @@ fn main() -> Result<()> {
         }
         questions.insert(map, room);
     }
-    fs::write(out.join("route_recruits.json"), serde_json::to_vec(&story["route_recruits"])?)?;
+    fs::write(out.join("route_recruits.json"), serde_json::to_vec(&recruits)?)?;
     fs::write(out.join("city_invitations.json"), serde_json::to_vec(&questions)?)?;
     let compile_talk = |name: &str, rooms: BTreeMap<String, Edits>| -> Result<()> {
         let mut compiled = BTreeMap::new();

@@ -48,6 +48,7 @@ mod tests {
                 .expect("lighthouse request");
         compile(&request).expect("native lighthouse request");
         for dialogue in [
+            &source["character_dialogue"],
             &source["dialogue_overhaul"]["texts"],
             &source["trail_discovery_dialogue"],
             &source["trail_ice_dialogue"],
@@ -90,12 +91,12 @@ mod tests {
                 }
             }
         }
-        for (label, raw_pages) in source["duluth_landmarks"]
-            .as_object().expect("canonical Duluth landmarks")
-        {
-            let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw_pages.clone())
-                .unwrap_or_else(|e| panic!("{label}: {e}"));
-            compile(&pages).unwrap_or_else(|e| panic!("{label}: {e}"));
+        for section in ["duluth_landmarks", "scene_dialogue", "ice_broadcast"] {
+            for (label, raw_pages) in source[section].as_object().expect("authored dialogue") {
+                let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw_pages.clone())
+                    .unwrap_or_else(|e| panic!("{label}: {e}"));
+                compile(&pages).unwrap_or_else(|e| panic!("{label}: {e}"));
+            }
         }
         for (label, raw_pages) in source["fieldwork_farm_dialogue"]
             .as_object()
@@ -135,16 +136,70 @@ mod tests {
             "MnJosieGymBluffText",
             "MnJosieGymPassedText",
         ] {
-            let text = speech("MnRochesterGym", label);
-            assert!(text.contains("GYM VOUCHER"), "{label}");
-            assert!(!text.contains("JOSIE"), "{label}");
+            for source in ["voucher_dialogue", "character_dialogue"] {
+                let pages: Vec<Vec<String>> = serde_json::from_value(
+                    story[source]["MnRochesterGym"][label].clone(),
+                )
+                .expect("Rochester voucher pages");
+                let text = pages.concat().join(" ").to_ascii_uppercase();
+                assert!(text.contains("GYM VOUCHER"), "{source}/{label}");
+                assert!(!text.contains("JOSIE"), "{source}/{label}");
+                if source == "character_dialogue" {
+                    assert!(!text.contains("NELSON") && !text.contains("BLUFF"), "{label}");
+                }
+            }
         }
         for label in ["MnJosieSignText", "MnWayCareCourtText"] {
             assert!(!speech("MnRochester", label).contains("JOSIE"), "{label}");
         }
-        let book = speech("MnWinonaHome2F", "MnWinonaCousinStPaulVisit1Text");
-        assert!(book.contains("12A") && book.contains("12B"));
-        assert!(!book.contains("IVER") && !book.contains("REED"));
+        let label = "MnWinonaCousinStPaulVisit1Text";
+        let pages: Vec<Vec<String>> =
+            serde_json::from_value(story["regional_talk"]["MnWinonaHome2F"][label][1].clone())
+                .expect("the cousin's second page");
+        for book in [speech("MnWinonaHome2F", label), pages.concat().join(" ")] {
+            assert!(book.contains("12A") && book.contains("12B"));
+            assert!(!book.contains("IVER") && !book.contains("REED"));
+        }
+    }
+
+    #[test]
+    fn roll_call_names_follow_the_players_choice_through_playback() {
+        let story: serde_json::Value =
+            serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))
+                .expect("canonical Minnesota story");
+        let words = |map: &str, label: &str| {
+            let pages = story["character_dialogue"][map]
+                .get(label)
+                .unwrap_or_else(|| &story["regional_talk"][map][label][1]);
+            let lines: Vec<Vec<String>> = serde_json::from_value(pages.clone())
+                .unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
+            lines.concat().join(" ").to_ascii_uppercase()
+        };
+        for (map, prefix) in [
+            ("MnStPaulUnionDepot", "MnBlue"),
+            ("MnBoundaryIntake", "MnBlueStairs"),
+            ("MnMinneapolisDispatcherHouse", "MnBlueTape"),
+        ] {
+            let names = words(map, &format!("{prefix}NamesText"));
+            assert!(names.contains("REED") && names.contains("IVER"), "{map}");
+            let numbers = words(map, &format!("{prefix}NumbersText"));
+            assert!(numbers.contains("12A") || numbers.contains("TWELVE A"), "{map}");
+            assert!(numbers.contains("12B") || numbers.contains("TWELVE B"), "{map}");
+            assert!(!numbers.contains("REED") && !numbers.contains("IVER"), "{map}");
+        }
+        for (map, label) in [
+            ("MnIronDrillCore", "MnBlueFinnNumbersText"),
+            ("MnStCloud", "MnBlueSeraNumbersText"),
+            ("MnStCloud", "MnBlueSeraNumbersVisit0Text"),
+            ("MnStCloud", "MnBlueSeraNumbersVisit0YesText"),
+            ("MnStCloud", "MnBlueSeraNumbersVisit0NoText"),
+            ("MnMinneapolisDispatcherHouse", "MnBlueTapeReedText"),
+            ("MnWinonaHome1F", "MnBlueMomVisit0Text"),
+            ("MnLeagueHallOfFame", "MnBlueHallVisit1Text"),
+        ] {
+            let reply = words(map, label);
+            assert!(!reply.contains("REED") && !reply.contains("IVER"), "{label}");
+        }
     }
 
     #[test]

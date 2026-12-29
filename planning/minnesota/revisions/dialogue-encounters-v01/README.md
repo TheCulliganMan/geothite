@@ -20,7 +20,7 @@ precedence. Keep these together with their `return_conversations` branch.
 For example, the clinic decision determines whether Crookit offers a paw at
 the relay. At the station, Crookveil remembers the same hand.
 
-The graphical client's [call book](../keepsakes-v01/calls.json) is compiled into
+The graphical client's [call book](../../story.json) under `field_calls` is compiled into
 the client. Rebuild the client for the phone changes. Its greeting has four
 rows, each reply has five and the two prompts each occupy one row.
 

@@ -7,10 +7,10 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::{BackgroundEvent, ObjectEvent, WarpEvent};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::character_continuity::refresh_existing_scenes;
+use crate::runtime_script_authoring::{command as c, refresh_event_section, scene_pages};
 use crate::{GameDataSet, MapModule};
 
 #[derive(Deserialize)]
@@ -39,20 +39,10 @@ pub(crate) fn plan(map: &str) -> Option<&'static Plan> {
     PLANS.iter().find(|p| p.id == map)
 }
 
-fn body(lines: &[&str]) -> Result<Value> {
-    compile(
-        &lines
-            .chunks(2)
-            .map(|pair| AuthoredDialoguePage {
-                lines: pair.iter().map(|line| (*line).into()).collect(),
-            })
-            .collect::<Vec<_>>(),
-    )
-}
-fn conversation(room: &mut MapModule, label: &str, lines: &[&str], face: bool) -> Result<()> {
+fn conversation(room: &mut MapModule, label: &str, face: bool) -> Result<()> {
     let text = format!("{label}Text");
     ensure!(
-        room.scripts.insert(text.clone(), body(lines)?).is_none()
+        room.scripts.insert(text.clone(), scene_pages(&text)?).is_none()
             && room
                 .scripts
                 .insert(
@@ -71,12 +61,12 @@ fn conversation(room: &mut MapModule, label: &str, lines: &[&str], face: bool) -
     );
     Ok(())
 }
-fn sign(room: &mut MapModule, at: [u16; 2], label: &str, lines: &[&str]) -> Result<()> {
+fn sign(room: &mut MapModule, at: [u16; 2], label: &str) -> Result<()> {
     ensure!(
         !room.events.bg_events.iter().any(|e| [e.x, e.y] == at),
         "overlap landmark sign"
     );
-    conversation(room, label, lines, false)?;
+    conversation(room, label, false)?;
     room.events.bg_events.push(BackgroundEvent {
         x: at[0],
         y: at[1],
@@ -335,84 +325,6 @@ fn publish(data: &mut GameDataSet, mut room: MapModule) -> Result<()> {
     Ok(())
 }
 
-const STORE: &[(&[&str], &[&str], &[&str])] = &[
-    (
-        &["1F BALLS & REPELS", "Great Balls and", "Repel for travel."],
-        &[
-            "ESCAPE ROPE takes",
-            "you back outside",
-            "a cave. Keep one",
-            "on long trips.",
-        ],
-        &[
-            "Buy your supplies",
-            "before leaving.",
-            "The lift reaches",
-            "all five floors.",
-        ],
-    ),
-    (
-        &["2F MEDICINE", "Potions and cures.", "Choose by ailment."],
-        &[
-            "PARLYZ HEAL ends",
-            "paralysis. It",
-            "doesn't heal HP.",
-            "Use a POTION next.",
-        ],
-        &[
-            "A SUPER POTION",
-            "heals more HP.",
-            "Don't waste one",
-            "after a small hit.",
-        ],
-    ),
-    (
-        &["3F BATTLE GEAR", "Held items on", "the east display."],
-        &[
-            "MYSTIC WATER",
-            "boosts WATER moves",
-            "SOFT SAND boosts",
-            "ground moves.",
-        ],
-        &[
-            "X items last for",
-            "one battle only.",
-            "Held gear works",
-            "again and again.",
-        ],
-    ),
-    (
-        &["4F VITAMINS", "Protein and Iron", "on these shelves."],
-        &[
-            "CARBOS helps",
-            "train SPEED.",
-            "CALCIUM improves",
-            "SPECIAL ATTACK.",
-        ],
-        &[
-            "Vitamins train",
-            "your partner.",
-            "They aren't",
-            "medicine for HP.",
-        ],
-    ),
-    (
-        &["5F MOVE MACHINES", "TMs by move type."],
-        &[
-            "RAIN DANCE and",
-            "SUNNY DAY change",
-            "weather in battle.",
-            "Try PROTECT too.",
-        ],
-        &[
-            "Our punch TMs",
-            "cover three types.",
-            "Check your party",
-            "before buying one.",
-        ],
-    ),
-];
-
 fn store(data: &mut GameDataSet, p: &Plan) -> Result<()> {
     let mut room = data.maps.get(&p.id).context("department floor")?.clone();
     install_geometry(data, &mut room, p)?;
@@ -424,16 +336,10 @@ fn store(data: &mut GameDataSet, p: &Plan) -> Result<()> {
             .context("floor")?
             .to_digit(10)
             .context("floor")? as usize;
-    let (intro, info, specialist) = STORE[n - 1];
-    sign(
-        &mut room,
-        [19, 1],
-        &format!("MnWestDept{n}Directory"),
-        intro,
-    )?;
-    sign(&mut room, [23, 1], &format!("MnWestDept{n}Display"), info)?;
+    sign(&mut room, [19, 1], &format!("MnWestDept{n}Directory"))?;
+    sign(&mut room, [23, 1], &format!("MnWestDept{n}Display"))?;
     let label = format!("MnWestDept{n}Specialist");
-    conversation(&mut room, &label, specialist, true)?;
+    conversation(&mut room, &label, true)?;
     room.objects.push(resident(
         &label,
         [
@@ -449,192 +355,32 @@ fn store(data: &mut GameDataSet, p: &Plan) -> Result<()> {
     // standing in the east-side showcase. Conversations explain why the
     // department matters in play; no additional city population churn.
     let shopper = format!("MnWestDept{n}Shopper");
-    let (at, sprite, lines): ([u16; 2], &str, &[&str]) = [
-        (
-            [11, 6],
-            "SPRITE_POKEFAN_M",
-            &["Long hike today.", "I'll bring some", "GREAT BALLS."][..],
-        ),
-        (
-            [7, 7],
-            "SPRITE_LASS",
-            &["My partner got", "poisoned! I need", "an ANTIDOTE."][..],
-        ),
-        (
-            [9, 5],
-            "SPRITE_SUPER_NERD",
-            &["I'm comparing held", "items. A MAGNET", "helps my ZAPSAP."][..],
-        ),
-        (
-            [3, 8],
-            "SPRITE_POKEFAN_F",
-            &["I'll train SPEED", "with a CARBOS.", "It won't heal HP."][..],
-        ),
-        (
-            [10, 7],
-            "SPRITE_GENTLEMAN",
-            &[
-                "PROTECT buys time",
-                "in a tough battle.",
-                "I'll look for it.",
-            ][..],
-        ),
+    let (at, sprite, display) = [
+        ([11, 6], "SPRITE_POKEFAN_M", [12, 8]),
+        ([7, 7], "SPRITE_LASS", [2, 8]),
+        ([9, 5], "SPRITE_SUPER_NERD", [6, 8]),
+        ([3, 8], "SPRITE_POKEFAN_F", [8, 8]),
+        ([10, 7], "SPRITE_GENTLEMAN", [2, 8]),
     ][n - 1];
-    conversation(&mut room, &shopper, lines, true)?;
+    conversation(&mut room, &shopper, true)?;
     room.objects.push(resident(&shopper, sprite, at));
-    // Real read points on the new dimensional merchandise runs.
-    // Each plaque describes the actual floor's existing stock.
-    let (display, explanation): ([u16; 2], &[&str]) = [
-        (
-            [12, 8],
-            &[
-                "TRAIL KIT",
-                "REPEL works on",
-                "weaker POKEMON.",
-                "ESCAPE ROPE leaves",
-                "a cave at once.",
-            ][..],
-        ),
-        (
-            [2, 8],
-            &[
-                "FIRST AID",
-                "ANTIDOTE cures",
-                "poison. AWAKENING",
-                "wakes a sleeping",
-                "POKEMON.",
-            ][..],
-        ),
-        (
-            [6, 8],
-            &[
-                "HELD GEAR",
-                "MAGNET powers",
-                "electric moves.",
-                "MIRACLE SEED helps",
-                "grass moves.",
-            ][..],
-        ),
-        (
-            [8, 8],
-            &[
-                "NUTRITION",
-                "PROTEIN raises",
-                "ATTACK training.",
-                "IRON helps train",
-                "DEFENSE.",
-            ][..],
-        ),
-        (
-            [2, 8],
-            &[
-                "TM LISTENING BAY",
-                "THUNDERPUNCH hits",
-                "with electricity.",
-                "ICE PUNCH is good",
-                "against flyers.",
-            ][..],
-        ),
-    ][n - 1];
-    sign(
-        &mut room,
-        display,
-        &format!("MnWestDept{n}StockPlaque"),
-        explanation,
-    )?;
+    sign(&mut room, display, &format!("MnWestDept{n}StockPlaque"))?;
     publish(data, room)
 }
+
 fn gate(data: &mut GameDataSet, p: &Plan) -> Result<()> {
     let mut room = data.maps.get(&p.id).context("checkpoint room")?.clone();
     install_geometry(data, &mut room, p)?;
-    let (a, b) = match p.id.as_str() {
-        "MnItascaGatehouse" => (
-            &[
-                "HEADWATERS CHECK",
-                "West: Lake Itasca.",
-                "East: Route 14.",
-                "Read the gauge at",
-                "the river source.",
-            ][..],
-            &[
-                "The bridge spans",
-                "the Mississippi's",
-                "first little run.",
-                "Keep the trail",
-                "clear for walkers.",
-            ][..],
-        ),
-        "MnGrandMaraisShoreGate" => (
-            &[
-                "CEDAR CHECKPOINT",
-                "East: Cedar trail.",
-                "West: Grand Marais",
-                "Check the lodge",
-                "for local news.",
-            ][..],
-            &[
-                "Before a portage,",
-                "pack water and",
-                "a spare potion.",
-                "Visit Cedar Tackle",
-                "for lake news.",
-            ][..],
-        ),
-        _ => (
-            &[
-                "TALL TALE GATE",
-                "West: Bemidji",
-                "Northwoods.",
-                "East: Tall Tale",
-                "Trail.",
-            ][..],
-            &[
-                "The old tale says",
-                "a giant left",
-                "footprints here.",
-                "Watch the trail",
-                "for local POKEMON.",
-            ][..],
-        ),
-    };
     let tag = p.id.trim_start_matches("Mn");
-    sign(&mut room, [3, 10], &format!("MnWest{tag}TrailBoard"), a)?;
-    sign(&mut room, [6, 10], &format!("MnWest{tag}FieldBoard"), b)?;
-    // Interpretation belongs beside the actual local exhibit, not a
-    // generic extra quest or a second gate on the required crossing.
-    let (display, exhibit): ([u16; 2], &[&str]) = match p.id.as_str() {
-        "MnItascaGatehouse" => (
-            [4, 14],
-            &[
-                "HEADWATERS MAP",
-                "The narrow stream",
-                "at Lake Itasca",
-                "becomes the great",
-                "MISSISSIPPI!",
-            ],
-        ),
-        "MnGrandMaraisShoreGate" => (
-            [0, 8],
-            &[
-                "PORTAGE RACK",
-                "A canoe goes on",
-                "your shoulders.",
-                "Paddles and packs",
-                "go on the trail.",
-            ],
-        ),
-        _ => (
-            [6, 14],
-            &[
-                "TALL TALE DISPLAY",
-                "An enormous axe!",
-                "The story says",
-                "a giant logger",
-                "cleared the woods.",
-            ],
-        ),
+    sign(&mut room, [3, 10], &format!("MnWest{tag}TrailBoard"))?;
+    sign(&mut room, [6, 10], &format!("MnWest{tag}FieldBoard"))?;
+    let display = match p.id.as_str() {
+        "MnItascaGatehouse" => [4, 14],
+        "MnGrandMaraisShoreGate" => [0, 8],
+        "MnTallTaleForestGate" => [6, 14],
+        _ => anyhow::bail!("unknown landmark gate {tag}"),
     };
-    sign(&mut room, display, &format!("MnWest{tag}Exhibit"), exhibit)?;
+    sign(&mut room, display, &format!("MnWest{tag}Exhibit"))?;
     publish(data, room)
 }
 
@@ -746,41 +492,9 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         &tower_constant(base, "Quarters"),
         1,
     )?;
-    sign(
-        &mut room,
-        [stair, 4],
-        &format!("{base}Drive"),
-        if split {
-            &[
-                "The old gear train",
-                "turns the lens.",
-                "Duluth relays the",
-                "harbor signal.",
-            ][..]
-        } else {
-            &[
-                "The harbor beacon",
-                "runs on the lake",
-                "station's signal.",
-                "Check the feed on",
-                "the climb deck.",
-            ][..]
-        },
-    )?;
+    sign(&mut room, [stair, 4], &format!("{base}Drive"))?;
     if split {
-        sign(
-            &mut room,
-            [12, 6],
-            "MnR11SplitRockFogExhibit",
-            &[
-                "FOG SIGNAL",
-                "The old station",
-                "had a fog building",
-                "to guide ships",
-                "when clouds hid",
-                "the lighthouse.",
-            ],
-        )?;
+        sign(&mut room, [12, 6], "MnR11SplitRockFogExhibit")?;
     }
     publish(data, room)?;
     let mut room = data.assemble_map_module_from_compiled_payloads(&quarters_id)?;
@@ -792,56 +506,10 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         &tower_constant(base, "Lantern"),
         1,
     )?;
-    let name = format!("{base}KeeperLog");
-    sign(
-        &mut room,
-        if split { [4, 8] } else { [10, 8] },
-        &name,
-        if split {
-            &[
-                "SPLIT ROCK LOG",
-                "Supplies once came",
-                "up the cliff by",
-                "a little tram.",
-                "Fog signals kept",
-                "boats off rocks.",
-            ][..]
-        } else {
-            &[
-                "CLIMB DECK",
-                "The white steel",
-                "frame keeps the",
-                "light above spray.",
-                "Check the harbor",
-                "feed on the panel.",
-            ][..]
-        },
-    )?;
+    let log = if split { [4, 8] } else { [10, 8] };
+    sign(&mut room, log, &format!("{base}KeeperLog"))?;
     let label = format!("{base}Caretaker");
-    conversation(
-        &mut room,
-        &label,
-        if split {
-            &[
-                "The stone tower",
-                "has spiral stairs.",
-                "Keepers lived in",
-                "the station homes.",
-                "The gallery above",
-                "sees the big lake.",
-            ][..]
-        } else {
-            &[
-                "Watch your step",
-                "on the steel deck.",
-                "It is an open",
-                "harbor beacon.",
-                "Climb to see the",
-                "protected harbor!",
-            ][..]
-        },
-        true,
-    )?;
+    conversation(&mut room, &label, true)?;
     room.objects.push(resident(
         &label,
         if split {
@@ -861,88 +529,29 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         2,
     )?;
     let telescope = [(l.width - 2) * 2, 8];
-    sign(
-        &mut room,
-        telescope,
-        &format!("{base}Telescope"),
-        if split {
-            &[
-                "The cliffs run",
-                "along the shore.",
-                "A YODELOON rises",
-                "from the water.",
-                "Far out, the sky",
-                "meets the lake.",
-            ][..]
-        } else {
-            &[
-                "Look west! The",
-                "harbor and town.",
-                "PIKELING splashes",
-                "by the breakwater.",
-                "Beyond the trees",
-                "lies Cedar Trail.",
-            ][..]
-        },
-    )?;
+    sign(&mut room, telescope, &format!("{base}Telescope"))?;
     if split {
-        // The Fresnel assembly occupies its original 4x4 solid footprint.
-        // Read its own operating plate from the existing south walkway,
-        // independently of the story signal panel or stairs.
-        sign(&mut room, [7, 7], "MnR11SplitRockFresnelExhibit", &[
-            "FRESNEL OPTIC",
-            "The glass rings",
-            "gather lamp light",
-            "into a thin beam.",
-            "A brass clockwork",
-            "drive turns it.",
-            "Ships see flashes",
-            "and avoid rocks.",
-        ])?;
+        sign(&mut room, [7, 7], "MnR11SplitRockFresnelExhibit")?;
     }
     let signal = format!("{base}SignalPanel");
     let signal_text = format!("{signal}Text");
     let after = format!("{signal}After");
     let after_text = format!("{after}Text");
-    room.scripts.insert(
-        signal_text.clone(),
-        body(if split {
-            &[
-                "CLOCKWORK DRIVE",
-                "The keeper winds",
-                "the drive weight.",
-                "Gears slowly turn",
-                "the glass optic.",
-            ][..]
-        } else {
-            &[
-                "Modern beacon:",
-                "Await harbor feed.",
-                "Inspect the harbor",
-                "workshop if the",
-                "signal is missing.",
-            ][..]
-        })?,
-    );
-    room.scripts.insert(
-        after_text.clone(),
-        body(&[
-            "Beacon status:",
-            "HARBOR SIGNAL OK.",
-            "The route north",
-            "has its beacon.",
-        ])?,
-    );
+    room.scripts.insert(signal_text.clone(), scene_pages(&signal_text)?);
+    let done = if split { &signal_text } else { &after_text };
+    room.scripts.insert(after_text.clone(), scene_pages(done)?);
     room.scripts
         .insert(after.clone(), json!([c("jumptext", &[&after_text])]));
-    room.scripts.insert(
-        signal.clone(),
+    let panel = if split {
+        json!([c("jumptext", &[&signal_text])])
+    } else {
         json!([
             c("checkevent", &["EVENT_MN_GRAND_MARAIS_SIGNAL"]),
             c("iftrue", &[&after]),
             c("jumptext", &[&signal_text])
-        ]),
-    );
+        ])
+    };
+    room.scripts.insert(signal.clone(), panel);
     room.events.bg_events.push(BackgroundEvent {
         x: l.width * 2 - 5,
         y: 1,
@@ -969,13 +578,7 @@ fn separate_split_rock_optics(data: &mut GameDataSet) -> Result<()> {
     ]);
     let local = json!([c("jumptext", &[TEXT])]);
     ensure!(room.scripts.get(PANEL).is_some_and(|v| v == &old || v == &local), "changed Split Rock optical panel");
-    let optics = body(&[
-        "FRESNEL LENS",
-        "The cliff beacon",
-        "sweeps open water.",
-        "A fog horn guides",
-        "ships below it.",
-    ])?;
+    let optics = scene_pages(TEXT)?;
     ensure!(room.scripts.contains_key(TEXT) && room.scripts.contains_key(AFTER_TEXT), "missing historic Split Rock optical text");
     if room.scripts.get(PANEL) == Some(&local)
         && room.scripts.get(TEXT) == Some(&optics)
@@ -994,6 +597,13 @@ impl GameDataSet {
     /// progression flag or story gate is imposed by visiting these rooms.
     pub fn materialize_landmark_rooms(&mut self) -> Result<()> {
         if self.maps.contains_key("MnGrandMaraisLighthouseQuarters") {
+            for p in PLANS.iter() {
+                refresh_existing_scenes(self, &p.id, |label| {
+                    label.starts_with("MnWest")
+                        || label.starts_with("MnR11SplitRock")
+                        || label.starts_with("MnGrandMaraisLighthouse")
+                })?;
+            }
             return separate_split_rock_optics(self);
         }
         for p in PLANS.iter().filter(|p| !p.new) {
@@ -1029,10 +639,11 @@ mod tests {
                 );
             }
         }
-        for (intro, info, specialist) in STORE {
-            body(intro).unwrap();
-            body(info).unwrap();
-            body(specialist).unwrap();
+        for floor in 1..=5 {
+            for role in ["Directory", "Display", "Specialist", "Shopper", "StockPlaque"] {
+                let label = format!("MnWestDept{floor}{role}Text");
+                scene_pages(&label).expect("each floor has its own staff and display text");
+            }
         }
     }
 }

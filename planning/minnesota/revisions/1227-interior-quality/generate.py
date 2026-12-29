@@ -236,63 +236,63 @@ PROGRAM={'art':'GALLERY','goods':'SUPPLIES','gear':'GEAR','records':'ARCHIVE','m
 # Coordinates of fixtures are authored in new wing metatile units; shelves run
 # along its north, reading aisles are longitudinal, teaching/assembly transverse.
 SPECS={
-'MnMinneapolisPatternStudio':('qiTheater','parquet','art','draft','cubby','Pattern library','Weavers keep the','patterns for each','season here.'),
-'MnMinneapolisBookbinder':('qiStudy','plank','books_long','work','records','Bindery','The paper presses','join the pages','before stitching.'),
-'MnMinneapolisGardenShop':('qiSchool','checker','goods','draft','cubby','Seed library','Samples are kept','dry until planting','time.'),
-'MnMinneapolisCourierDesk':('qiWorks','stone','chart','draft','locker','Delivery desk','Couriers mark their','next stops here.','Check the route.'),
-'MnMinneapolisSouthMarket':('qiKitchen','checker','goods','cafeteria','checkout','Market counter','Vendors bring food','from neighborhoods','across the city.'),
-'MnMinneapolisSupplyCoop':('qiWorks','rubber','goods','work','locker','Supply wing','Trainers can buy','or exchange gear','for their trip.'),
-'MnMinneapolisRiverNaturalist':('qiStudy','stone','map','micro','book','Sample room','River specimens','show how the water','changes.'),
-'MnStPaulEastWorkshop':('qiWorks','rubber','gear','work','locker','Work benches','Tools are repaired','and shared in the','neighborhood.'),
-'MnStPaulWestSeventhBooks':('qiStudy','parquet','books_long','book','desk','Reading nook','Browse old books','and trade local','field notes.'),
-'MnStPaulWestSeventhBakery':('qiKitchen','checker','kitchen','cafeteria','pantry','Bakery kitchen','Bakers prepare the','next batch in the','early morning.'),
-'MnStPaulLowertownCafe':('qiKitchen','checker','kitchen','cafeteria','pantry','Cafe seating','Patrons stop here','on the way to the','riverfront.'),
-'MnStCloudRiverCafe':('qiKitchen','checker','kitchen','cafeteria','pantry','River cafe','The river view','makes a fine place','to eat.'),
-'MnStCloudStoneworks':('qiWorks','rubber','engine','work','gear','Stone workshop','Blocks of granite','are cut and tested','at this bench.'),
-'MnMankatoPrairieLab':('qiSchool','stone','chart','micro','book','Prairie specimens','Here the students','compare prairie','plants and seeds.'),
-'MnMankatoPress':('qiWorks','rubber','records','work','desk','Printing press','Proofs are printed','before the next','edition goes out.'),
-'MnMankatoBakery':('qiKitchen','checker','kitchen','cafeteria','pantry','Bread station','The bakers rise','before the sun to','make fresh bread.'),
-'MnBrainerdTrailCafe':('qiKitchen','checker','kitchen','cafeteria','pantry','Trail cafe','Early campers can','stop here before','the long trail.'),
-'MnBrainerdOutfitter':('qiHarbor','stone','goods','gear','checkout','Outfitting gear','Spare paddles and','camp equipment','wait for hikers.'),
-'MnGrandRapidsMillwrightHall':('qiWorks','rubber','engine','work','locker','Millwright bench','The mill workers','learn to repair','the old machinery.'),
-'MnGrandRapidsRiverLibrary':('qiStudy','parquet','books_long','book','desk','River reading','These journals','record changing','river levels.'),
-'MnInternationalFallsBorderCafe':('qiKitchen','checker','kitchen','cafeteria','pantry','Border cafe','Travelers warm up','here before they','head for the falls'),
-'MnInternationalFallsWeatherStation':('qiSchool','stone','chart','micro','desk','Weather station','The gauges record','winds, snow and','river conditions.'),
-'MnRochesterFossilLab':('qiSchool','stone','chart','micro','desk','Fossil sorting','Fossil pieces are','cleaned carefully','before cataloging.'),
-'MnDuluthHarborWorkshop':('qiWorks','rubber','engine','work','locker','Repair bench','Bollards and tools','take a beating','out on the docks.'),
-'MnDuluthBoatBuilder':('qiWorks','plank','boat','work','gear','Hull workshop','The boat builder','checks every joint','for leaks.'),
-'MnDuluthOreWarehouse2F':('qiWorks','rubber','gear','work','locker','Ore shipment','The next load is','measured here','before departure.'),
-'MnDuluthBoatClub1F':('qiHarbor','stone','boat','gear','chart','Slip launches','Club members keep','paddles and charts','on these racks.'),
-'MnDuluthBoatClub2F':('qiHarbor','plank','trophy','draft','model','Club regatta','These model boats','show winning hull','designs.'),
-'MnDuluthSailorClub1F':('qiHarbor','parquet','bar','cafeteria','couch','Mess table','Port sailors share','their stories','over a hot meal.'),
-'MnDuluthSailorClub2F':('qiHarbor','stone','map','draft','trophy','Signal charts','Flags and lights','guide boats into','the harbor.'),
-'MnDuluthUnionHall1F':('qiCivic','stone','desk','bench','records','Meeting desk','Members meet here','to settle the next','harbor shift.'),
-'MnDuluthUnionHall2F':('qiStudy','parquet','records','meeting','book','Work records','Old logbooks keep','the names of every','dock crew.'),
-'MnDuluthReadingHall1F':('qiStudy','parquet','books_long','book','desk','Lending shelves','Lake charts and','field guides may','be read here.'),
-'MnDuluthReadingHall2F':('qiStudy','plank','records','meeting','book','Study room','The club studies','rare field records','upstairs.'),
-'MnDuluthHillsideHostel1F':('qiLodge','plank','checkout','couch','desk','Front desk','Travelers check in','before taking the','upper bunks.'),
-'MnDuluthHillsideHostel2F':('qiLodge','plank','locker','bunk','bunk','Rest wing','Fresh bedding and','lockers wait for','tired travelers.'),
-'MnDuluthLookoutLodge2F':('qiLodge','parquet','map','couch','desk','Lookout lounge','Watch the ships','from here when','the fog lifts.'),
-'MnDuluthCommunityKitchen':('qiKitchen','checker','kitchen','cafeteria','pantry','Shared kitchen','Volunteers prepare','meals for the','harbor workers.'),
-'MnDuluthHistoryHouse':('qiCivic','stone','boat','trophy','model','Harbor history','The oldest ships','worked through','the winter storms.'),
-'MnDuluthMaritimeCoop1F':('qiHarbor','stone','goods','gear','checkout','Gear counter','Members exchange','spare tackle and','boat equipment.'),
-'MnDuluthMaritimeCoop2F':('qiWorks','rubber','locker','work','gear','Repair supplies','Pack crates here','for the morning','freight boats.'),
-'MnDuluthWeatherStudy1F':('qiSchool','stone','chart','micro','desk','Weather records','The weather crew','compares readings','from lake buoys.'),
-'MnDuluthWeatherStudy2F':('qiWorks','rubber','engine','draft','locker','Instrument bench','Technicians check','the wind gauges','before deployment.'),
-'MnMinneapolisCommunityKitchen':('qiKitchen','checker','kitchen','cafeteria','pantry','Community meals','This kitchen makes','food for the whole','neighborhood.'),
-'MnMinneapolisArtsStudio':('qiTheater','parquet','art','draft','cubby','Open studio','Artists set out','their new works','for the weekend.'),
-'MnMinneapolisMusicRoom':('qiTheater','plank','piano','bench','records','Practice room','Players rehearse','for the lakeside','concerts.'),
-'MnMinneapolisFieldClub':('qiStudy','stone','map','class','gear','Field school','Members plan hikes','and compare notes','on wild Pokemon.'),
-'MnMinneapolisToolWorkshop':('qiWorks','rubber','gear','work','locker','Repair workshop','Borrow a bench','and repair your','trail gear.'),
-'MnMinneapolisRiverInn':('qiLodge','parquet','checkout','couch','desk','Guest lounge','Travelers can sit','down and wait for','a room upstairs.'),
-'MnMinneapolisPrintShop':('qiWorks','rubber','records','work','desk','Print workshop','Proof sheets dry','before they are','bound and cut.'),
-'MnMankatoCampusHall':('qiSchool','stone','chart','class','book','Geology classroom','Students compare','river deposits','in the field.'),
-'MnStCloudCampusLibrary':('qiStudy','parquet','books_long','book','desk','Reading annex','The study wing','keeps its own','regional archive.'),
-'MnStPaulCommunityHall':('qiCivic','stone','desk','bench','records','Public meeting','Neighbors meet','to plan seasonal','celebrations.'),
-'MnStPaulWestsideCommunity':('qiCivic','parquet','trophy','meeting','book','Activity hall','The neighborhood','hosts classes and','clubs here.'),
-'MnStPaulSummitExhibitionClub':('qiTheater','stone','art','trophy','model','Exhibition wing','The club displays','local artists and','model builders.'),
-'MnStPaulLowertownCrafts':('qiTheater','plank','art','work','cubby','Craft workshop','Visitors learn to','make useful things','by hand.'),
-'MnStPaulSouthLandingInn':('qiLodge','parquet','checkout','couch','desk','Inn lounge','Guests rest here','before the next','river crossing.'),
+'MnMinneapolisPatternStudio':('qiTheater','parquet'),
+'MnMinneapolisBookbinder':('qiStudy','plank'),
+'MnMinneapolisGardenShop':('qiSchool','checker'),
+'MnMinneapolisCourierDesk':('qiWorks','stone'),
+'MnMinneapolisSouthMarket':('qiKitchen','checker'),
+'MnMinneapolisSupplyCoop':('qiWorks','rubber'),
+'MnMinneapolisRiverNaturalist':('qiStudy','stone'),
+'MnStPaulEastWorkshop':('qiWorks','rubber'),
+'MnStPaulWestSeventhBooks':('qiStudy','parquet'),
+'MnStPaulWestSeventhBakery':('qiKitchen','checker'),
+'MnStPaulLowertownCafe':('qiKitchen','checker'),
+'MnStCloudRiverCafe':('qiKitchen','checker'),
+'MnStCloudStoneworks':('qiWorks','rubber'),
+'MnMankatoPrairieLab':('qiSchool','stone'),
+'MnMankatoPress':('qiWorks','rubber'),
+'MnMankatoBakery':('qiKitchen','checker'),
+'MnBrainerdTrailCafe':('qiKitchen','checker'),
+'MnBrainerdOutfitter':('qiHarbor','stone'),
+'MnGrandRapidsMillwrightHall':('qiWorks','rubber'),
+'MnGrandRapidsRiverLibrary':('qiStudy','parquet'),
+'MnInternationalFallsBorderCafe':('qiKitchen','checker'),
+'MnInternationalFallsWeatherStation':('qiSchool','stone'),
+'MnRochesterFossilLab':('qiSchool','stone'),
+'MnDuluthHarborWorkshop':('qiWorks','rubber'),
+'MnDuluthBoatBuilder':('qiWorks','plank'),
+'MnDuluthOreWarehouse2F':('qiWorks','rubber'),
+'MnDuluthBoatClub1F':('qiHarbor','stone'),
+'MnDuluthBoatClub2F':('qiHarbor','plank'),
+'MnDuluthSailorClub1F':('qiHarbor','parquet'),
+'MnDuluthSailorClub2F':('qiHarbor','stone'),
+'MnDuluthUnionHall1F':('qiCivic','stone'),
+'MnDuluthUnionHall2F':('qiStudy','parquet'),
+'MnDuluthReadingHall1F':('qiStudy','parquet'),
+'MnDuluthReadingHall2F':('qiStudy','plank'),
+'MnDuluthHillsideHostel1F':('qiLodge','plank'),
+'MnDuluthHillsideHostel2F':('qiLodge','plank'),
+'MnDuluthLookoutLodge2F':('qiLodge','parquet'),
+'MnDuluthCommunityKitchen':('qiKitchen','checker'),
+'MnDuluthHistoryHouse':('qiCivic','stone'),
+'MnDuluthMaritimeCoop1F':('qiHarbor','stone'),
+'MnDuluthMaritimeCoop2F':('qiWorks','rubber'),
+'MnDuluthWeatherStudy1F':('qiSchool','stone'),
+'MnDuluthWeatherStudy2F':('qiWorks','rubber'),
+'MnMinneapolisCommunityKitchen':('qiKitchen','checker'),
+'MnMinneapolisArtsStudio':('qiTheater','parquet'),
+'MnMinneapolisMusicRoom':('qiTheater','plank'),
+'MnMinneapolisFieldClub':('qiStudy','stone'),
+'MnMinneapolisToolWorkshop':('qiWorks','rubber'),
+'MnMinneapolisRiverInn':('qiLodge','parquet'),
+'MnMinneapolisPrintShop':('qiWorks','rubber'),
+'MnMankatoCampusHall':('qiSchool','stone'),
+'MnStCloudCampusLibrary':('qiStudy','parquet'),
+'MnStPaulCommunityHall':('qiCivic','stone'),
+'MnStPaulWestsideCommunity':('qiCivic','parquet'),
+'MnStPaulSummitExhibitionClub':('qiTheater','stone'),
+'MnStPaulLowertownCrafts':('qiTheater','plank'),
+'MnStPaulSouthLandingInn':('qiLodge','parquet'),
 }
 # Native project-authored furniture is reused where it supplies more readable
 # detail than a new pixel drawing. The large new centerpiece art remains
@@ -307,28 +307,28 @@ NATIVE={
   'micro':('medPulse',[['medTesterA','medTesterB','medTesterC','medTesterD'],['medTesterE','medTesterF','medTesterG','medTesterH']]),
 }
 VISITORS={
-'MnDuluthBoatClub1F':('SPRITE_SAILOR',['I keep the gear','dry between trips.']),
-'MnDuluthBoatClub2F':('SPRITE_LASS',['I make tiny boats.','They really float!']),
-'MnDuluthSailorClub1F':('SPRITE_POKEFAN_M',['The stew is hot.','Come sit with us.']),
-'MnDuluthUnionHall1F':('SPRITE_GENTLEMAN',['My crew is meeting','after work today.']),
-'MnDuluthReadingHall1F':('SPRITE_LASS',['Those lake guides' ,'are my favorites.']),
-'MnDuluthReadingHall2F':('SPRITE_SUPER_NERD',['I found a very old','route notebook.']),
-'MnDuluthHillsideHostel1F':('SPRITE_CLERK',['We save the quiet','rooms for hikers.']),
-'MnDuluthHillsideHostel2F':('SPRITE_YOUNGSTER',['I got a top bunk!','What a view!']),
-'MnDuluthCommunityKitchen':('SPRITE_POKEFAN_F',['I bring soup here','on cold days.']),
-'MnDuluthMaritimeCoop1F':('SPRITE_FISHER',['I traded my old','rod for a paddle.']),
-'MnDuluthMaritimeCoop2F':('SPRITE_SUPER_NERD',['This gear needs','a new spare bolt.']),
-'MnDuluthWeatherStudy1F':('SPRITE_SCIENTIST',['Our lake monitor','needs new cells.']),
-'MnDuluthWeatherStudy2F':('SPRITE_SAILOR',['That wind gauge','reads a gale.']),
-'MnDuluthBoatBuilder':('SPRITE_GENTLEMAN',['A strong hull is','worth its weight.']),
-'MnMinneapolisMusicRoom':('SPRITE_BEAUTY',['Our next concert','is by the river.']),
-'MnMinneapolisFieldClub':('SPRITE_YOUNGSTER',['I marked the path','I want to hike.']),
-'MnMankatoPrairieLab':('SPRITE_SCIENTIST',['These seeds grow','well in dry soil.']),
-'MnMankatoCampusHall':('SPRITE_TEACHER',['Class will visit','the river soon.']),
-'MnStCloudCampusLibrary':('SPRITE_LASS',['The quiet corner','has nice light.']),
-'MnStPaulCommunityHall':('SPRITE_POKEFAN_F',['We leave space for','everyone to join.']),
-'MnStPaulSummitExhibitionClub':('SPRITE_BEAUTY',['That painting is','a river at sunset.']),
-'MnStPaulSouthLandingInn':('SPRITE_GENTLEMAN',['My boat leaves','in the morning.']),
+'MnDuluthBoatClub1F':'SPRITE_SAILOR',
+'MnDuluthBoatClub2F':'SPRITE_LASS',
+'MnDuluthSailorClub1F':'SPRITE_POKEFAN_M',
+'MnDuluthUnionHall1F':'SPRITE_GENTLEMAN',
+'MnDuluthReadingHall1F':'SPRITE_LASS',
+'MnDuluthReadingHall2F':'SPRITE_SUPER_NERD',
+'MnDuluthHillsideHostel1F':'SPRITE_CLERK',
+'MnDuluthHillsideHostel2F':'SPRITE_YOUNGSTER',
+'MnDuluthCommunityKitchen':'SPRITE_POKEFAN_F',
+'MnDuluthMaritimeCoop1F':'SPRITE_FISHER',
+'MnDuluthMaritimeCoop2F':'SPRITE_SUPER_NERD',
+'MnDuluthWeatherStudy1F':'SPRITE_SCIENTIST',
+'MnDuluthWeatherStudy2F':'SPRITE_SAILOR',
+'MnDuluthBoatBuilder':'SPRITE_GENTLEMAN',
+'MnMinneapolisMusicRoom':'SPRITE_BEAUTY',
+'MnMinneapolisFieldClub':'SPRITE_YOUNGSTER',
+'MnMankatoPrairieLab':'SPRITE_SCIENTIST',
+'MnMankatoCampusHall':'SPRITE_TEACHER',
+'MnStCloudCampusLibrary':'SPRITE_LASS',
+'MnStPaulCommunityHall':'SPRITE_POKEFAN_F',
+'MnStPaulSummitExhibitionClub':'SPRITE_BEAUTY',
+'MnStPaulSouthLandingInn':'SPRITE_GENTLEMAN',
 }
 WIDE={'books_long','goods','records','pantry','meeting','cafeteria','draft','class','micro','work','kitchen','bar','boat','map','trophy','art','piano','engine','bench'}
 # Preserve good recent interiors rather than padding room count. The direction
@@ -389,7 +389,7 @@ NATIVE['fossil']=('shoreSlate',[['workFossilA','workFossilB'],['workFossilC','wo
 def build(geometry, old_world=None):
  plans=[]
  for mid,(axis,extra,fixtures) in LAYOUT.items():
-  p=geometry[mid];ow,oh=p['width'],p['height'];old=p['blocks'];bank=p['bank'];pal,kind,_,_,_,title,*words=SPECS[mid]
+  p=geometry[mid];ow,oh=p['width'],p['height'];old=p['blocks'];bank=p['bank'];pal,kind=SPECS[mid]
   assert not p['scriptBlocks'] and not p['connections'],mid
   coll=p['collision'];wall=next(int(k,16) for k,v in coll.items() if v==['WALL']*4);floor=next(int(k,16) for k,v in coll.items() if v==['FLOOR']*4)
   def oldc(x,y):return coll[f'{old[y//2*ow+x//2]:02x}'][y%2*2+x%2]
@@ -606,13 +606,13 @@ def build(geometry, old_world=None):
   first=placed[0];fx,fy=first[0]*2,first[1]*2+1
   # Select a front cell with an unobstructed tile south of it.
   fx=next(x for x in range(fx,fx+first[3]*2) if native_collision(x,fy+1)=='FLOOR')
-  note=dict(at=[fx,fy],lines=[[title],words[:2],words[2:]])
+  note=dict(at=[fx,fy])
   visitor=None
   if mid in VISITORS:
-   sprite,lines=VISITORS[mid];anchor=placed[1];ax,ay=anchor[0]*2,anchor[1]*2+2
+   sprite=VISITORS[mid];anchor=placed[1];ax,ay=anchor[0]*2,anchor[1]*2+2
    options=[(x,y) for y in range(2,rows-1) for x in range(1,cols-1) if extension(x,y) and native_collision(x,y)=='FLOOR' and (x,y)!=(fx,fy+1) and sum(0<=a<cols and 0<=b<rows and native_collision(a,b)=='FLOOR' for a,b in neighbor((x,y)))>=2]
    for at in sorted(options,key=lambda t:(abs(t[0]-ax)+abs(t[1]-ay),t[0],t[1])):
-    if connected([at]):visitor=dict(at=at,sprite=sprite,lines=[lines]);break
+    if connected([at]):visitor=dict(at=at,sprite=sprite);break
    assert visitor,(mid,'visitor has no safe spot')
   plans.append(dict(id=mid,bank=bank,old_width=ow,old_height=oh,width=nw,height=nh,old=old,blocks=blocks,draw=draw,notes=[note],visitor=visitor))
   print(mid,axis,(ow,oh),'->',(nw,nh),'seam blocks',len(opens),'physical furniture',placed)
@@ -632,7 +632,6 @@ if __name__=='__main__':
      assert a==b or (a=='WALL' and b=='FLOOR' and (x//2==ow-1 or y//2==oh-1))
   for note in p['notes']:
    x,y=note['at'];assert coll(x,y,p['blocks'],nw)=='WALL' and coll(x,y+1,p['blocks'],nw)=='FLOOR'
-   assert all(0<len(a)<=18 for lines in note['lines'] for a in lines),(p['id'],note)
  (ROOT/'plans.json').write_text('[\n'+',\n'.join(json.dumps(p,separators=(',',':')) for p in plans)+'\n]\n')
  (ROOT/'art.json').write_text(json.dumps(dict(palettes=PALETTES,tiles=TILES,rooms={}),indent=1)+'\n')
  print('Authored plans:',len(plans),'original art cells:',len(TILES))

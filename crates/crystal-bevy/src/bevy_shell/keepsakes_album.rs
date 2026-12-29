@@ -13,115 +13,91 @@ use crystal_runtime::RuntimeShellSnapshot;
 pub(super) struct Memory {
     pub scene: usize,
     pub label: &'static str,
-    pub title: &'static str,
-    pub caption: &'static str,
     flag: &'static str,
+}
+
+impl Memory {
+    pub(super) fn caption(&self) -> [&'static str; 3] {
+        // Illustration IDs stay fixed even when the unlock order changes.
+        const CAPTIONS: [[&str; 3]; 22] = include!(concat!(env!("OUT_DIR"), "/field_memories.rs"));
+        CAPTIONS[self.scene]
+    }
 }
 
 pub(super) const MEMORIES: &[Memory] = &[
     Memory {
         scene: 0,
         label: "MnWHomeIntroText",
-        title: "BEFORE I LEFT",
-        caption: "Mom called me down with news from the river.",
         flag: "EVENT_MN_HOME_INTRO",
     },
     Memory {
         scene: 13,
         label: "MnWHomeGearReceivedText",
-        title: "THE LONG CORD",
-        caption: "Long enough to reach the stove. Just.",
         flag: "EVENT_MN_HOME_INTRO",
     },
     Memory {
         scene: 1,
         label: "MnOverhaulTamarackIntroText",
-        title: "FIRST IMPRESSIONS",
-        caption: "Three sets of eyes. I held my breath.",
         flag: "EVENT_MN_STARTER_RECEIVED",
     },
     Memory {
         scene: 3,
         label: "MnNSEReedCaseText",
-        title: "FRAGILE",
-        caption: "He carried it all that way without a crack.",
         flag: "EVENT_MN_REED_FIRST_MET",
     },
     Memory {
         scene: 2,
         label: "MnWReadingsText",
-        title: "HIGH AND DRY",
-        caption: "A walk to a nest that used to take a boat.",
         flag: "EVENT_MN_R01_PARCEL_RECEIVED",
     },
     Memory {
         scene: 4,
         label: "MnMPDispatchReadText",
-        title: "CARBON COPY",
-        caption: "I traced the broken ring until the paper tore.",
         flag: "EVENT_MN_DISPATCH_NOTE",
     },
     Memory {
         scene: 5,
         label: "MnSPCourierSeenText",
-        title: "LAST FREIGHT",
-        caption: "The train was ready. The pump stayed put.",
         flag: "EVENT_MN_COURIER_DEFEATED",
     },
     Memory {
         scene: 6,
         label: "MnArcSCStandText",
-        title: "ONE LIGHT",
-        caption: "On the platform I could pick out her lamp.",
         flag: "EVENT_MN_REED_WORKER_RELEASED",
     },
     Memory {
         scene: 7,
         label: "MN_BRAINERD_RANGERText",
-        title: "LOW TIDE",
-        caption: "A good boat. We could use a little more lake.",
         flag: "EVENT_MN_BRAINERD_REPORT",
     },
     Memory {
         scene: 8,
         label: "MnNDrillPowerDoneText",
-        title: "AFTER THE NOISE",
-        caption: "First I heard the water. Then I heard Finn.",
         flag: "EVENT_MN_DRILL_STOPPED",
     },
     Memory {
         scene: 14,
         label: "MnArcHarborIntakeText",
-        title: "THE HARBOR LIGHT",
-        caption: "We could see the beam through our wet sleeves.",
         flag: "EVENT_MN_LIGHTHOUSE_SIGNAL",
     },
     Memory {
         scene: 9,
         label: "MnArcIntakeSeenText",
-        title: "UNDER THE GRATE",
-        caption: "In the dark, two knocks rang up the ladder.",
         flag: "EVENT_MN_SURVEY_RESTORED",
     },
     Memory {
         scene: 10,
         label: "MnArcIntakeEscapeText",
-        title: "OPEN WATER",
-        caption: "For once we let the meter run out of paper.",
         flag: "EVENT_MN_SURVEY_RESTORED",
     },
     Memory {
         scene: 12,
         label: "MnElyRecordText",
-        title: "IN THE BOOK",
-        caption: "I went back to look. All our names are there.",
         flag: "EVENT_MN_LEAGUE_CHAMPION",
     },
     Memory {
         scene: 11,
         label: "MnWinonaChampionSupperText",
-        title: "ROOM FOR ONE MORE",
-        caption: "The good bowls. Even for the one under the table.",
         flag: "EVENT_MN_WINONA_CHAMPION_SUPPER",
     },
 ];
@@ -130,22 +106,16 @@ const FAIR_PHOTOS: &[Memory] = &[
     Memory {
         scene: 15,
         label: "MnFairPrizeGotText",
-        title: "THE MIDWAY",
-        caption: "Three stamps and a thumb full of ink.",
         flag: "EVENT_MN_FAIR_PRIZE_CLAIMED",
     },
     Memory {
         scene: 16,
         label: "MnFairFolkPerformerText",
-        title: "TWO TAPS",
-        caption: "She counted us in with two taps of her bow.",
         flag: "EVENT_MN_FAIR_FIDDLE",
     },
     Memory {
         scene: 17,
         label: "MnGrandSkyText",
-        title: "THE LAST NOTE",
-        caption: "We sang it all the way to Gate 5.",
         flag: "EVENT_MN_FAIR_ENCORE",
     },
 ];
@@ -154,29 +124,21 @@ const AFTERGLOW: &[Memory] = &[
     Memory {
         scene: 18,
         label: "MnGlowRoastText",
-        title: "BUTTER THIEF",
-        caption: "The paw prints ran all the way to the benches.",
         flag: "EVENT_MN_FAIR_ROAST",
     },
     Memory {
         scene: 19,
         label: "MnGlowHerdText",
-        title: "TIED FOR FIRST",
-        caption: "Two winners. One very wet knot.",
         flag: "EVENT_MN_FAIR_HERD",
     },
     Memory {
         scene: 20,
         label: "MnGlowSkyText",
-        title: "ABOVE THE FAIR",
-        caption: "The whole city fit in the curve of the wheel.",
         flag: "EVENT_MN_FAIR_SKY",
     },
     Memory {
         scene: 21,
         label: "MnGlowPhotoText",
-        title: "TEN SECONDS",
-        caption: "The only picture with all of us in it.",
         flag: "EVENT_MN_FAIR_FAMILY",
     },
 ];
@@ -218,7 +180,7 @@ pub(super) fn visible_scene(
     let label = snapshot.ui.text.as_ref()?.label.as_str();
     // Kettlurk ends its swim on the right, behind the keepsake panel on
     // wide screens. Give the live exit and Ivy's encouragement the first
-    // three pages. Cut to the lake illustration on the wide turn.
+    // three pages. Cut to the lake when the current catches Kettlurk.
     if label == "MnArcIntakeEscapeText"
         && shell
             .field_text_reveal

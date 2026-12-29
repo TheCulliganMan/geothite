@@ -163,7 +163,8 @@ fn minnesota_hm_progression_controller_all_seven_badge_denials_gifts_repeats_and
             .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
             .collect::<Vec<_>>().join(" ");
         for phrase in ["PRAIRIE BADGE", "HM CUT", "ROUTE 2", "river bridge",
-            "far southeast end", "not the barn before the bridge", "ROUTE 3 north"] {
+            "far southeast end", "barn before the bridge", "Keep going", "badge at the shed",
+            "ROUTE 3 north"] {
             assert!(words.contains(phrase), "missing {phrase}: {words}");
         }
     }

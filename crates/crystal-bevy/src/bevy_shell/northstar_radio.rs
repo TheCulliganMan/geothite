@@ -5,7 +5,8 @@ mod sightings;
 pub(super) use sightings::local_road;
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
 use crystal_core::world::encounters::TimeOfDay;
 
@@ -14,6 +15,23 @@ use super::RuntimeShellSnapshot;
 pub(super) const PAGES: usize = 3;
 const LAKE_REPORT: usize = 1;
 type Program = [&'static str; PAGES];
+
+#[derive(serde::Deserialize)]
+struct FieldRadio<'a> {
+    #[serde(borrow)]
+    headlines: Vec<(&'a str, &'a str)>,
+    #[serde(borrow)]
+    copy: BTreeMap<&'a str, &'a str>,
+    #[serde(borrow)]
+    courts: [[&'a str; PAGES]; 8],
+    #[serde(borrow)]
+    riddles: [[&'a str; PAGES]; 7],
+}
+
+static RADIO: LazyLock<FieldRadio<'static>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/field_radio.json")))
+        .expect("built-in Northstar broadcasts")
+});
 
 #[derive(Clone, Copy)]
 pub(super) struct Station {
@@ -58,7 +76,7 @@ pub(super) const STATIONS: [Station; 5] = [
         frequency: "106.9",
         music: "MUSIC_MN_ARTIST_POINT",
         fallback_music: "MUSIC_POKEMON_LULLABY",
-        program: |r| RIDDLES[usize::from(r.weekday) % RIDDLES.len()],
+        program: |r| RADIO.riddles[usize::from(r.weekday) % RADIO.riddles.len()],
     },
 ];
 
@@ -101,211 +119,96 @@ pub(super) fn bulletin(
 // never appear on the air, even once the player has won the League.
 fn river_wire(r: &Report<'_>) -> Program {
     let has = |flag: &str| r.events.contains(flag);
-    let lead = if has("EVENT_MN_LEAGUE_CHAMPION") {
-        "ELY HAS A NEW CHAMPION! WINONA, THAT'S YOUR KID. TURN THE RADIO UP!"
-    } else if has("EVENT_MN_SURVEY_RESTORED") {
-        "THE SHELTER REPORTS THE LAST CREW IS SAFE. KEEP THE LANDING CLEAR."
-    } else if has("EVENT_MN_LIGHTHOUSE_SIGNAL") {
-        "DULUTH HARBOR REPORTS A CALL FOR A RESCUE BOAT AT THE BOUNDARY WATERS."
-    } else if has("EVENT_MN_DRILL_STOPPED") {
-        "ON THE RANGE, THE DRILL IS QUIET. A CALLER SAYS HER WINDOWS FINALLY STOPPED RATTLING."
-    } else if has("EVENT_MN_BRAINERD_REPORT") {
-        "BRAINERD LAKE PATROL REPORTS LOW WATER. WATCH FOR ROCKS OFF THE PIER."
-    } else if has("EVENT_MN_ICE_CAPTIVE_RESCUED") {
-        "A REQUEST FROM MINNEAPOLIS. ELLIS IS HOME! JO WANTS THIS SONG PLAYED TWICE."
-    } else if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
-        "IVY AT ROCHESTER CLINIC ASKS RIVER TOWNS TO CHECK FOR NESTS LEFT ON DRY LAND."
-    } else if has("EVENT_MN_R01_PARCEL_RECEIVED") {
-        "WINONA FIELD STATION REPORTS A SHARP DROP IN THE RIVER. WATCH YOUR STEP ON THE BANK."
-    } else {
-        "WINONA CALLING. TAMARACK IS DOWN BY THE RIVER AT THE FIELD STATION."
-    };
+    let pages = &RADIO.copy;
+    let lead = RADIO.headlines.iter()
+        .find_map(|&(flag, line)| has(flag).then_some(line))
+        .unwrap_or(pages["start"]);
     let voices = if has("EVENT_MN_TAPE_AIRED") {
-        "ON THE RESCUE TAPE ELLIS SHARED, A CHAIR CREAKS. THEN SOMEONE WHISTLES."
+        if has("EVENT_MN_ROLL_NAMES") {
+            pages["tape_names"]
+        } else if has("EVENT_MN_ROLL_DECIDED") {
+            pages["tape_numbers"]
+        } else {
+            // Earlier saves can have a public recording without a roll-call choice.
+            pages["tape"]
+        }
     } else if has("EVENT_MN_FAIR_ENCORE") {
-        "THE FIDDLER HAS A REQUEST FOR THE GRANDSTAND CROWD. TWO TAPS OF THE BOW. NOD ON TWO!"
+        pages["fair"]
     } else if r.echoes {
-        "LOST YOUR WAY? OPEN JOURNAL FROM START. FIELD NOTES KEEP YOUR LATEST LEAD."
+        pages["journal"]
     } else {
-        "THE TWIN CITIES SHARE A ROAD. ROUTE 4 RUNS BETWEEN MINNEAPOLIS AND ST. PAUL."
+        pages["cities"]
     };
     let signoff = match r.time {
-        TimeOfDay::Morning => {
-            "MORNING CREW HERE. IF YOU LEFT A MITTEN ON THE TRAIN, WE'VE GOT THE LEFT ONE."
-        }
-        TimeOfDay::Day => {
-            "LUNCH REQUEST FROM WINONA. PLAY SOMETHING LONG ENOUGH TO FINISH THE DISHES."
-        }
-        TimeOfDay::Night => {
-            "TO THE LAST LIGHT IN THE WINDOW ACROSS THE RIVER, WE'RE STILL HERE TOO."
-        }
+        TimeOfDay::Morning => pages["morning"],
+        TimeOfDay::Day => pages["day"],
+        TimeOfDay::Night => pages["night"],
     };
     [lead, voices, signoff]
 }
 
 fn lake_report(r: &Report<'_>) -> Program {
+    let pages = &RADIO.copy;
     let casting = if !r.echoes {
-        "FROM THE BANK, FACE THE WATER. PICK A ROD FROM KEY ITEMS AND CAST."
+        pages["cast"]
     } else if r.badges[1] {
-        "BETWEEN THE RIVER VALLEY BRIDGES ON ROUTE 3, A FISHER HAS A GOOD ROD."
+        pages["good_rod"]
     } else {
-        "ASK THE FISHER ON ROUTE 1 FOR AN OLD ROD. FACE WATER AND USE IT FROM KEY ITEMS."
+        pages["old_rod"]
     };
     let watch = match r.time {
-        TimeOfDay::Morning => {
-            "MORNING WATCH ENDS AT 10. TRY THE SAME PATCH OF GRASS AGAIN IN DAYLIGHT."
-        }
-        TimeOfDay::Day => {
-            "NIGHT WATCH STARTS AT 6 PM. MARK A GRASS PATCH AND COME BACK TO COMPARE."
-        }
-        TimeOfDay::Night => {
-            "FIRST LIGHT AT 4 AM. THE MORNING CREW TAKES OVER WHILE THE DOCKS ARE QUIET."
-        }
+        TimeOfDay::Morning => pages["morning_watch"],
+        TimeOfDay::Day => pages["day_watch"],
+        TimeOfDay::Night => pages["night_watch"],
     };
-    [
-        "WALK THE SAME GRASS AGAIN AFTER DARK. THE NIGHT SHIFT HAS ITS OWN TRACKS.",
-        casting,
-        watch,
-    ]
+    [pages["tracks"], casting, watch]
 }
-
-// In badge order, matching planning/minnesota/GYMS.md.
-const COURTS: [Program; 8] = [
-    [
-        "ROCHESTER GYM BULLETIN. THE CARE BADGE FIELD TEST STARTS ON ROUTE 1 NEAR WINONA.",
-        "BEAT TAVEL BY THE GATE AND ELVIK ON THE EAST STAIRS TO FACE VAREL.",
-        "VAREL CAN LAND QUICK ATTACK BEFORE YOU MOVE. WATCH YOUR HP IN A CLOSE FINISH.",
-    ],
-    [
-        "MANKATO. TORVEN'S GROUND TEAM CAN THROW OFF YOUR AIM WITH MUD-SLAP.",
-        "BEAT CALDREN AND CLIMB WEST. DROP INTO THE QUARRY TO REACH JOREL.",
-        "DID YOUR OPPONENT DIG? SWITCH TO A FLYING TYPE BEFORE IT COMES BACK UP.",
-    ],
-    [
-        "MINNEAPOLIS. AVRIN'S ELECTRIC TEAM CAN PARALYZE YOU. PACK A CURE.",
-        "WEST FEEDER FIRST. CROSS TO JOSSA, THEN TURN ON THE EAST ONE. LEAVE BOTH ON.",
-        "LIGHT SCREEN UP? USE A PHYSICAL MOVE TO GET AROUND IT.",
-    ],
-    [
-        "ST. PAUL. BRANNIC'S STEEL TEAM HAS A TRICK UP ITS SLEEVE. WATCH THE RAIN.",
-        "LEFT LIFT TO BELVA, RIGHT TO ORVEN. BOTH VOTES OPEN THE MIDDLE HALL.",
-        "TROLLURE USES RAIN DANCE. ITS WATER PULSE HITS HARDER IN THE RAIN.",
-    ],
-    [
-        "ST. CLOUD. SAVEN SPECIALIZES IN FLYING TYPES. SWIFT CAN HIT A SLIPPERY TARGET.",
-        "BEAT WYREL. RIDE THE LOW LANE EAST. BEAT HALLEN TO OPEN THE CATWALK.",
-        "BANKWING CAN DIG. GIVE YOUR FLYING PARTNER A TURN IN THE AIR.",
-    ],
-    [
-        "BRAINERD. SIVREN'S WATER TEAM LOVES RAIN. IT MAKES WATER ATTACKS STRONGER.",
-        "WIN ON BOTH BANKS. TWO LIT BUOYS SHOW THE WAY TO THE SANDBAR.",
-        "LIGHT BOTH BUOYS BEFORE YOU BEAT SIVREN. THE GUIDE CAN THEN HEAL YOUR TEAM.",
-    ],
-    [
-        "BEMIDJI. ORLIS TRAINS GRASS TYPES. THE ENTRANCE GUIDE CAN HELP YOU GET CUT.",
-        "YOU NEED THREE WINS. FIND MOSLEN AND BRINDEL WEST, THEN ELVREN UP NORTH.",
-        "ZIZALITH CAN BRING OUT THE SUN. YOUR FIRE MOVES GET A BOOST TOO.",
-    ],
-    [
-        "DULUTH. NOREK'S ICE TEAM CAN CUT YOUR SPEED WITH ICY WIND. MIND THE NEXT HIT.",
-        "BEAT LIVRA ON THE WEST ICE. FIND TORDEL AND ANVER ON THE UPPER RINK.",
-        "UP TOP, TOUCH THE EAST WALL. SLIDE SOUTH TO ROUGH ICE, THEN WEST AND NORTH.",
-    ],
-];
 
 fn gym_desk(r: &Report<'_>) -> Program {
     if r.gyms
         && let Some(next) = r.badges.iter().position(|won| !won)
     {
-        return COURTS[next];
+        return RADIO.courts[next];
     }
+    let pages = &RADIO.copy;
     let lead = if r.gyms && r.events.contains("EVENT_MN_LEAGUE_CHAMPION") {
-        "CHAMPION REMATCHES ARE OPEN! ALL EIGHT LEADERS HAVE FIVE PARTNERS EACH."
+        pages["rematches"]
     } else if r.badges.iter().all(|won| *won) {
-        "LEAGUE TIP. BEFORE YOUR NEXT CHALLENGE CHECK YOUR TEAM'S HP AND PP."
+        pages["league"]
     } else {
-        "A TIP FROM THE BENCH. CHECK MOVE TYPES AND PP BEFORE CHALLENGING A LEADER."
+        pages["bench"]
     };
-    [
-        lead,
-        "A FASTER OPPONENT CAN STILL LOSE THE FIRST MOVE. TRY QUICK ATTACK.",
-        "IF THE OTHER SIDE USES LIGHT SCREEN, TRY A PHYSICAL ATTACK.",
-    ]
+    [lead, pages["quick"], pages["screen"]]
 }
 
 fn glacier(r: &Report<'_>) -> Program {
+    let pages = &RADIO.copy;
     if !r.echoes {
-        return [
-            "THIS IS GLACIER FM. A SONG FOR THE LONG WALK FROM WINONA TO ROCHESTER.",
-            "ROUTE 2 CARRIES ON FROM ROCHESTER TO MANKATO ACROSS THE PRAIRIE.",
-            "HEADING FOR THE CITIES? ROUTE 3 LINKS MANKATO AND MINNEAPOLIS.",
-        ];
+        return [pages["walk"], pages["prairie"], pages["road"]];
     }
     let has = |flag: &str| r.events.contains(flag);
-    let service =
-        "FREE RIDE HOME TO WINONA FROM ST. PAUL! FOR OTHER STOPS, VISIT THE STATION FIRST.";
     let post = if has("EVENT_MN_LAST_POST_DELIVERED") {
-        "A LETTER FOR OUR LISTENERS. MA GOT ALL FIVE CARDS. THANK YOU FOR THE MILES. ELSIE."
+        pages["ma"]
     } else if !has("EVENT_MN_LAST_POST_WINONA") {
-        "AT WINONA STATION, ELSIE LEFT A CARD BY THE MAIL LOG. LOOK FOR THE RED BOX."
+        pages["mail_winona"]
     } else if !has("EVENT_MN_LAST_POST_ST_PAUL") {
-        "MAIL CALL AT ST. PAUL UNION DEPOT. THE RED BOX HOLDS A CARD FOR ELSIE'S MOM."
+        pages["mail_capitol"]
     } else if !has("EVENT_MN_LAST_POST_ST_CLOUD") {
-        "THERE'S A STAMP WAITING IN ST. CLOUD. LOOK AROUND THE STATION HALL FOR A CLUE."
+        pages["mail_cloud"]
     } else if !has("EVENT_MN_LAST_POST_STAPLES") {
-        "MAIL CALL AT STAPLES. LOOK FOR THE RED BOX IN THE STATION."
+        pages["mail_staples"]
     } else if !has("EVENT_MN_LAST_POST_DETROIT_LAKES") {
-        "THE DETROIT LAKES STAMP HAS A PADDLE ON IT. TRY THE RED BOX IN THE STATION."
+        pages["mail_detroit"]
     } else {
-        "FIVE STAMPS? CHECK ANY RED BOX FOR A REPLY. LEAVE ROOM IN YOUR PACK."
+        pages["reply"]
     };
     let porter = if has("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN") {
-        "THE WINONA PORTER KEEPS A BLANKET BY THE DOOR NOW. NEXT WET CARRIER GETS IT."
+        pages["blanket"]
     } else {
-        "ICE ON THE STEPS AT WINONA. THE PORTER HAS SPARE ICE HEALS BY THE DOOR."
+        pages["porter"]
     };
-    [service, post, porter]
+    [pages["rider"], post, porter]
 }
-
-// One place riddle per weekday. The second page gives a clue and the third
-// reveals the answer, so a listener can guess without racing a timer.
-const RIDDLES: [Program; 7] = [
-    [
-        "I LINK WINONA AND ROCHESTER. WHICH ROAD AM I?",
-        "MY ENDS ARE WINONA AND ROCHESTER.",
-        "ROUTE 1! WAVE TO THE FOLKS AT NELSON FARM!",
-    ],
-    [
-        "I'M TWO CITIES TIED TOGETHER WITH ONE SHORT ROAD. NAME THE ROAD.",
-        "MINNEAPOLIS AT ONE END. ST. PAUL AT THE OTHER.",
-        "ROUTE 4! ONE HAT BLEW OFF IN MINNEAPOLIS AND TURNED UP IN ST. PAUL.",
-    ],
-    [
-        "I WEAR A NAME YOU MIGHT PICK UP WHILE WADING. WHICH LAKE AM I?",
-        "TAKE ROUTE 7 FROM BRAINERD. ROUTE 8 CARRIES ON TO BEMIDJI.",
-        "LEECH LAKE! LISTEN FOR LOOBIT OUT ON THE WATER.",
-    ],
-    [
-        "A GREAT RIVER LEAVES MY DOOR SMALL ENOUGH TO STEP ACROSS. NAME MY LAKE.",
-        "FOLLOW ROUTE 14 FROM BEMIDJI TO THE HEADWATERS.",
-        "LAKE ITASCA. THAT LITTLE STREAM BECOMES THE MISSISSIPPI.",
-    ],
-    [
-        "PART OF MY NAME FLOATS OVER YOUR HEAD ON A RAINY DAY. WHICH TOWN AM I?",
-        "I SIT BETWEEN ROUTES 5 AND 6.",
-        "ST. CLOUD! IF YOU GUESSED FROM THE NAME, WE'LL STILL COUNT IT.",
-    ],
-    [
-        "I'M A HARBOR WHERE THE ROAD TURNS UP THE NORTH SHORE. WHERE AM I?",
-        "ROUTE 10 COMES IN FROM GRAND RAPIDS. ROUTE 11 LEAVES FOR GRAND MARAIS.",
-        "DULUTH! GIVE THE NEXT BOAT A WAVE FROM THE HILL.",
-    ],
-    [
-        "I HAVE THREE LETTERS AND A LONG LINE OF CHALLENGERS. WHICH TOWN AM I?",
-        "I'M AT THE END OF ROUTE 13 BEYOND THE BOUNDARY WATERS.",
-        "ELY! THREE LITTLE LETTERS AND EIGHT BADGES TO SHOW AT THE DOOR.",
-    ],
-];
 
 #[cfg(test)]
 mod tests {
@@ -339,6 +242,16 @@ mod tests {
         }
         events.insert("EVENT_MN_TAPE_AIRED".to_owned());
         assert!(river_wire(&report(&events))[1].contains("A CHAIR CREAKS"));
+        events.insert("EVENT_MN_ROLL_DECIDED".to_owned());
+        let numbered = river_wire(&report(&events))[1];
+        assert!(numbered.contains("TWELVE A") && numbered.contains("TWELVE B"));
+        assert!(!numbered.contains("REED") && !numbered.contains("IVER"));
+        events.insert("EVENT_MN_ROLL_NAMES".to_owned());
+        let named = river_wire(&report(&events))[1];
+        assert!(named.contains("REED") && named.contains("IVER"));
+        events.remove("EVENT_MN_TAPE_AIRED");
+        let private = river_wire(&report(&events))[1];
+        assert!(!private.contains("REED") && !private.contains("IVER"));
     }
 
     #[test]
@@ -391,6 +304,12 @@ mod tests {
 
     #[test]
     fn broadcasts_fit_the_radio_window() {
+        for &(_, line) in &RADIO.headlines {
+            check([line; PAGES]);
+        }
+        for &line in RADIO.copy.values() {
+            check([line; PAGES]);
+        }
         let mut events = BTreeSet::new();
         for station in STATIONS {
             assert!(station.name.len() <= 16);
@@ -407,7 +326,7 @@ mod tests {
             check((STATIONS[4].program)(&r));
         }
         let mut badges = [false; 8];
-        for (index, program) in COURTS.iter().enumerate() {
+        for (index, program) in RADIO.courts.iter().enumerate() {
             let r = Report {
                 badges: &badges,
                 ..report(&events)

@@ -102,98 +102,14 @@ impl GameDataSet {
 
 fn pier(data: &mut GameDataSet) -> Result<()> {
     let mut s = Scripts::new();
-    text(
-        &mut s,
-        "MN_DETROIT_TOWN_SIGNText",
-        &[
-            "DETROIT LAKES",
-            "CITY BEACH SOUTH",
-            "First bite wins!",
-            "Ask on the pier.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_DETROIT_BEACH_SIGNText",
-        &[
-            "CITY BEACH",
-            "CANOE at low bank.",
-            "Hook one here.",
-            "See the angler",
-            "on the pier for",
-            "3 LURE BALLS!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_DETROIT_DOCK_ANGLERText",
-        &[
-            "See that rock?",
-            "I fish ON it now.",
-            "Last spring I had",
-            "to cast OVER it!",
-            "One bite earns",
-            "3 LURE BALLS!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_DETROIT_DOCK_ANGLERVisit0Text",
-        &[
-            "See that leaf",
-            "swim upwind?",
-            "That's the spring!",
-            "Cast right here.",
-            "One bite earns",
-            "3 LURE BALLS!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnDetroitSpringText",
-        &[
-            "My old seat's",
-            "underwater again!",
-            "A JIGLET has the",
-            "rock to itself.",
-            "One bite earns",
-            "3 LURE BALLS!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierPrizeText",
-        &[
-            "I felt that bite",
-            "through my boots!",
-            "Here you go!",
-            "3 LURE BALLS!",
-            "Try ICE BEAM at",
-            "the CANOE CABIN!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierFullText",
-        &[
-            "I'll hold your",
-            "3 LURE BALLS.",
-            "Make room in the",
-            "BALL pocket.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierReturnText",
-        &[
-            "An OLD ROD gets",
-            "a JIGLET.",
-            "A GOOD ROD gets",
-            "its big brother!",
-            "A SUPER ROD?",
-            "Hold on tight!",
-        ],
-    )?;
+    text(&mut s, "MN_DETROIT_TOWN_SIGNText")?;
+    text(&mut s, "MN_DETROIT_BEACH_SIGNText")?;
+    text(&mut s, "MN_DETROIT_DOCK_ANGLERText")?;
+    text(&mut s, "MN_DETROIT_DOCK_ANGLERVisit0Text")?;
+    text(&mut s, "MnDetroitSpringText")?;
+    text(&mut s, "MnPierPrizeText")?;
+    text(&mut s, "MnPierFullText")?;
+    text(&mut s, "MnPierReturnText")?;
     s.insert(
         ANGLER.into(),
         json!([
@@ -231,60 +147,11 @@ fn pier(data: &mut GameDataSet) -> Result<()> {
 
 fn lessons(data: &mut GameDataSet) -> Result<()> {
     let mut s = Scripts::new();
-    text(
-        &mut s,
-        "MN_DETROIT_CANOE_HOSTText",
-        &[
-            "Put in at the",
-            "low beach.",
-            "Hook a fish here",
-            "or help the ranger",
-            "map the spring.",
-            "I'll teach your",
-            "POKEMON ICE BEAM!",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierIceAskText",
-        &[
-            "In winter I fish",
-            "through the ice.",
-            "My partner seals",
-            "the hole for me!",
-            "Teach ICE BEAM",
-            "for free?",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MN_DETROIT_CANOE_HOSTVisit0Text",
-        &[
-            "The ranger turned",
-            "that arrow around!",
-            "So YOU found",
-            "the spring!",
-            "Teach ICE BEAM",
-            "for free?",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierBloomText",
-        &[
-            "SOL named a",
-            "THAWBONNET BLOOM.",
-            "It's a natural",
-            "for ICE BEAM!",
-            "Ask at MOORHEAD",
-            "POKEMON CENTER.",
-        ],
-    )?;
-    text(
-        &mut s,
-        "MnPierIceDoneText",
-        &["Nice shot!", "Next time, let me", "reel in first!"],
-    )?;
+    text(&mut s, "MN_DETROIT_CANOE_HOSTText")?;
+    text(&mut s, "MnPierIceAskText")?;
+    text(&mut s, "MN_DETROIT_CANOE_HOSTVisit0Text")?;
+    text(&mut s, "MnPierBloomText")?;
+    text(&mut s, "MnPierIceDoneText")?;
     s.insert(
         HOST.into(),
         json!([

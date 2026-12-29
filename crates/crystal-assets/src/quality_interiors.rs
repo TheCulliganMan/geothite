@@ -8,11 +8,8 @@ use crystal_core::map::ObjectEvent;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::runtime_script_authoring::command;
-use crate::{
-    GameDataSet,
-    authored_dialogue::{AuthoredDialoguePage, compile},
-};
+use crate::GameDataSet;
+use crate::runtime_script_authoring::{command, scene_line, scene_text};
 
 #[derive(Deserialize)]
 pub(crate) struct Plan {
@@ -31,14 +28,12 @@ pub(crate) struct Plan {
 #[derive(Deserialize)]
 pub(crate) struct Note {
     pub(crate) at: [u16; 2],
-    pub(crate) lines: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]
 struct Visitor {
     at: [u16; 2],
     sprite: String,
-    lines: Vec<Vec<String>>,
 }
 
 pub(crate) static PLANS: LazyLock<Vec<Plan>> = LazyLock::new(|| {
@@ -142,19 +137,7 @@ impl GameDataSet {
                     !room.scripts.contains_key(&label) && !room.scripts.contains_key(&text),
                     "interior display script exists"
                 );
-                room.scripts
-                    .insert(label.clone(), json!([command("jumptext", &[&text])]));
-                room.scripts.insert(
-                    text,
-                    compile(
-                        &note
-                            .lines
-                            .iter()
-                            .cloned()
-                            .map(|lines| AuthoredDialoguePage { lines })
-                            .collect::<Vec<_>>(),
-                    ).with_context(|| format!("native interior {}/display{n}", p.id))?,
-                );
+                scene_line(&mut room, &label)?;
                 notes.push(command(
                     "bg_event",
                     &[&x.to_string(), &y.to_string(), "BGEVENT_READ", &label],
@@ -187,16 +170,7 @@ impl GameDataSet {
                     label.clone(),
                     json!([command("jumptextfaceplayer", &[&text])]),
                 );
-                room.scripts.insert(
-                    text,
-                    compile(
-                        &v.lines
-                            .iter()
-                            .cloned()
-                            .map(|lines| AuthoredDialoguePage { lines })
-                            .collect::<Vec<_>>(),
-                    ).with_context(|| format!("native interior {}/visitor", p.id))?,
-                );
+                scene_text(&mut room, &text)?;
                 let standing = "SPRITEMOVEDATA_STANDING_DOWN";
                 room.objects.push(ObjectEvent {
                     sprite: v.sprite.clone(),
@@ -272,15 +246,14 @@ impl GameDataSet {
 mod tests {
     use super::*;
     #[test]
-    fn all_quality_interior_signs_and_visitors_compile_native_pages() -> Result<()> {
+    fn all_quality_interior_signs_and_visitors_have_native_pages() -> Result<()> {
+        let pages = crate::runtime_script_authoring::scene_pages;
         for p in PLANS.iter() {
-            for (n, note) in p.notes.iter().enumerate() {
-                compile(&note.lines.iter().cloned().map(|lines| AuthoredDialoguePage { lines }).collect::<Vec<_>>())
-                    .with_context(|| format!("native interior {}/display{n}", p.id))?;
+            for n in 0..p.notes.len() {
+                pages(&format!("{}InteriorDisplay{n}Text", p.id))?;
             }
-            if let Some(visitor) = &p.visitor {
-                compile(&visitor.lines.iter().cloned().map(|lines| AuthoredDialoguePage { lines }).collect::<Vec<_>>())
-                    .with_context(|| format!("native interior {}/visitor", p.id))?;
+            if p.visitor.is_some() {
+                pages(&format!("{}InteriorVisitorText", p.id))?;
             }
         }
         Ok(())

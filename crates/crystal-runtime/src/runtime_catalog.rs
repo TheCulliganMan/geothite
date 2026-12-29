@@ -244,7 +244,6 @@ impl CrystalRuntime {
             data.materialize_regional_dex_order()?;
             crystal_assets::northstar_pike_palette::apply(&mut runtime_files)?;
             data.materialize_character_continuity()?;
-            data.materialize_northstar_opening_quality()?;
             data.materialize_exploration_quality(&mut runtime_files)?;
             data.materialize_route_hidden_items_south()?;
             data.materialize_route_hidden_items_north()?;

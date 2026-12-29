@@ -1,45 +1,260 @@
 # The Northstar Survey
 
-Yesterday Dr Tamarack had to paddle out to a nest on the river. Today she can
-walk to it. She gives a new trainer in Winona a sealed reading and a question
-for Ivy in Rochester. What time did her river drop?
+Yesterday Dr Tamarack paddled to a nest. Today she walks. In Winona, Mom
+ties a double knot in a bootlace and sends a new trainer down to the river.
+Tamarack gives them a chart to carry to Ivy and one question. What time did
+the water fall?
 
-In [Roll Call](revisions/roll-call-v01/README.md), the answer is dawn. Ivy
-heard a man on the mine phone say “Count us again” before the line went dead.
-By the time the trainer reaches St. Paul, two men have the same number on the
-rescue list. When one of them answers, who will know the other is missing?
+Out on Route 1, Josie uses the first of six photos on a shell beside that
+boot. The two friends used to swim over it.
 
-The search for the missing dispatcher leads to Team ICE and to Team Lode's
-plan to drain the Boundary Waters for copper and nickel. Lode has trapped
-Kettlurk to power the pumps. The trainer helps the crews stop the operation
-while earning eight badges on the journey to the Ely League.
+In Rochester a Loobit keeps diving off Ivy's wrist. She has to catch it in a
+basin. The two river charts line up at dawn. As Tamarack puts it, a dry
+spell can't tell time.
 
-This is the story profile. [Progression](PROGRESSION.md) describes the route and
-quest gates; [gym profiles](GYMS.md) describe the eight courses. Build commands,
-pack identities and recorded checks belong in the
-[current story composition record](revisions/current-story-v01/README.md).
-That record covers a particular publication. It does not certify later source
-edits or an uninterrupted, ordinary-party campaign.
+The pumps belong to Director Hale's DEEP BORE operation. A forged rail order
+leads to the people trying to stop him. At Union Depot, two workers have the
+same number. When one answers the radio, who will listen for the other?
 
-## Who knows what
+## What the player can learn
 
-The [Voucher edition](../../docs/game-content.md#rochester-gym-voucher)
-applies `voucher_dialogue` in [story.json](story.json) to the Trails maps.
-The Gym sign, guide and radio know the public Route 1 test. Josie knows
-the meeting places. When the player turns up early, the Journal supplies
-the next stop. Varel recognizes the paw on the back of the second print
-because she made the stamp from Crookit's first muddy footprint.
+[Story and dialogue](story.json) supplies the current pages. See the
+[chapter sequence](#chapter-sequence) for the journey, [Progression](PROGRESSION.md)
+for the gates and [Gym profiles](GYMS.md) for the courses. Earlier editions
+below describe how the external parents were built. Their publication
+records apply to those releases only.
 
-At Rail Dispatch, Reed reads Jo's name on the form. At Union Depot, the
-courier can compare the sketch with the pump. Mina has the date of the
-flood. The ranger in Brainerd has the date the lake fell. The player brings
-those accounts together.
+- Josie shows the player where to meet. The Journal remembers. The Rochester
+  Gym knows the Route 1 field test and the paw on the back of photo 02.
+  Varel made that stamp from Crookit's muddy footprint.
+- Voss takes Ellis's valid permit. Reed sees the lock go on and asks what
+  guards earn. Winning the relay fight, cutting power and opening the door
+  are distinct acts. Ellis can go home to Jo before the player goes back to
+  his desk. The player must see the split ring there to make the sketch.
+- Mina can put a date to the flood. A ranger can date a stranded boat. The
+  keeper at Itasca supplies an independent observation. The same ink blot
+  under two station numbers gives the forgery away in Bemidji.
+- Mina can call Reed and Iver by name or give them separate numbers, 12A
+  and 12B. Finn calls twice before Reed answers. Sera can hear the pause
+  on the recording. The decision to broadcast the tape is independent.
+  Keep numbers on the numbers branch and let the evening program play
+  if the tape stays private. The evacuation hoax and the all-clear are public news.
+- Two taps come from the cold egg in Tamarack's hands, from Finn underground
+  and from a fin against the bars. At the last one the player can answer or
+  listen. Kettlurk gets to decide when to swim through the open gate.
 
-The choice of names or numbers for the roll call and the decision to air
-the rescue tape are separate. The cousin draws the version the player
-describes. On the numbers path the book says 12A and 12B. On the private
-tape path Hale hears the regular evening broadcast. When the tape airs,
-Finn calls Reed and Ivy calls Iver.
+## Reading the current source
+
+The [runtime catalog](../../crates/crystal-runtime/src/runtime_catalog.rs)
+applies the regional conversations and then the Basin scenes. For an
+existing pack, `regional_talk` checks the original map, label and text
+fingerprint. `inherited_talk` points to existing story pages. The acted
+sequences use `scene_dialogue`, the broadcast uses `ice_broadcast`, and
+`character_dialogue` supplies the other live character revisions. Use
+`field_calls` and `field_radio` for calls and radio. Josie's six prints are
+in `field_album`. The player's album uses `field_memories`, indexed by
+illustration ID, with a title and two lines per photo. At the Ely induction
+Tamarack's three `hall_rating` responses depend on the regional Dex.
+
+Journal entries that follow these scenes live in `field_journal`. The
+client still selects the entry from the player's progress. Each card has
+four rows. Allow 24 characters per row for side trips and 25 for the main
+trail. For a puzzle, give the destination and the person to speak to.
+Leave the answer at the scene. Once the player has earned a gift, say who
+holds it until there is room in the Pack.
+
+The five station cards in `last_post` share one reply. Keep each
+clue in the hall where the player can use it, even when that station is
+the first one they visit. The field aides' later offers are in
+`postgame_starter_dialogue`.
+
+The first words of a trade also play after the exchange. Keep each
+`MN_TRADE_*Text` greeting in `scene_dialogue` true for both visits. The
+native offer still reads the partners, nickname and owner from
+[the trade list](towns/trades.json). Indoor plans place exhibits and
+visitors. Their lines live in `scene_dialogue` under the room's script
+labels. Read the sign and the visitor together. At the Duluth Boat Club
+the regatta winner fits in a teacup, and the builder remembers waiting
+for Dad to finish his tea before the launch.
+
+The following are static script references from the
+[public guide](https://geothite.ryanculligan.com/guide/v1/index.json),
+`minnesota-mille-lacs-basin-v01` version `2026122801`, source
+`3e84e4b15608e720420aec7a1177a1fee4c26222`. Step numbers refer to that
+release. The revised wording lives in this checkout. These references
+establish where a line is called. They make no claim about walking a route
+or observing a controller session.
+
+| Map | Actor or trigger | Script and steps | Story beat |
+| --- | --- | --- | --- |
+| MnWinonaHome1F | MN_W_GUARDIAN, object 1 | MnWGrantPokegear 1, 8 | Mom gets the player out the door |
+| MnWinona | Trail guide, object 2 | MN_W_TRAIL_GUIDE 6 | The usual morning paddle is off |
+| MnWinonaHome1F | Mom, object 1 | MnWinonaReturnForSupper 0–3 | Family supper changes with the tape decision |
+| MnWinonaHome2F | Cousin, object 1 | MnWinonaCousinStPaulVisit1 0 | Two pages for two numbers |
+| MnR01C00R00 | Josie, object 9 | MnN2SouthJosieEntry 7, 9 | First print and invitation |
+| MnMinneapolisDispatchOffice | Reed and Voss, triggers 0 and 1 | MnN2SouthJoinLeft and MnN2SouthJoinRight 10, 18, 22, 26 | Reed's choice |
+| MnMinneapolisDispatchOffice | Desk, trigger 3 | MnMPDispatchCopy 9 | Sketch of the split seal |
+| MnMinneapolisDispatcherHouse | Jo, object 1 | MnSurveyJoSketch 0 | Ellis is home. His stamp is still at work. |
+| MnWinonaFieldStation | Tamarack, object 1 | MnWTamarackGuideDispatch 1 | The desk left of the entrance aisle |
+| MnStPaulUnionDepot | Mina, objects 6 and 7 | MnBlueRollAsk 0–3 | Names or numbers |
+| MnStCloud | Sera, object 9 and triggers 0 and 1 | MnArcSCScene 9, 13, 18, 23, then MnSeraAtWindow 3 and MnSeraAtWindowReply 1 | Sera gets to the mic and tells Nell how Finn knocks |
+| MnStCloud | Sera, object 9 | MnBlueSeraNumbersVisit0 0, 1, 4 | Finn's lamp after a numbers-only call |
+| MnLakeItasca | Walker, object 2 and gauge, triggers 0 and 4 | MN_ITASCA_TRAIL_WALKER 6, MnSurveyGauge 0 and MnSurveyLog 0 | The step was exposed by dawn. The water fell again by noon. |
+| MnR09Cave1F | Foreman, object 2 | MnIronRangeForemanBadgeDenied 0 | The foreman demands the Pine Badge |
+| MnIronDrillApproach | Cart guard, object 1 | MN_LODE_ARC_ACCESS 0 | Hale expects a cart every six minutes |
+| MnIronSump | Drain guard, object 2 | MN_LODE_ARC_DRAIN 0 | A parent thinks Hale has sent someone else to open the drain |
+| MnIronPumpGallery | Pump operator, object 1 | MN_LODE_ARC_PUMP 0 | The needle was already in the red |
+| MnIronDrillCore | East guard, object 5 | MN_LODE_ARC_CORE_EAST 0 and MN_LODE_ARC_CORE_EASTAfter 3 | Finn asked for the only light the guard had |
+| MnMinneapolisDispatcherHouse | Interview, object 2 | MnBlueInterview 0–7 | Separate decision about the tape |
+| MnDuluthHarborWorkshop | Receiver, object 1 | MnN2LateReceiverAccept 6, 8 | Ivy calls from the intake steps. The engineer sends for Gale. |
+| MnGrandRapidsSurveyDepot | Technician, object 1 | MnOverhaulDepotNorth 0 | The technician passes on Ivy's request for a boat |
+| MnBoundaryWatersSurveyShelter | Hale, object 1 | MN_SURVEY_CHIEFOnAir 6, 11 | Cost of the pumps |
+| MnBoundaryIntake | Reed, object 1 | MN_ARC_INTAKE_REED 6 | Guarding the drive |
+| MnBoundaryIntake | Clean bypass, trigger 20 | MnVerdigrimBypass 38, 43, 60, 61, 63, 68, 75 | Gate, escape, rope and crew count |
+| MnEly | Josie, object 6 | MnJosieLeagueReady 3 and MnJosieLeagueVictory 3 | Last frame |
+| MnEly | Crew, object 11 | MnElyCrewLapReplay 0 | A cheer everybody can answer on either roll call |
+| MnLeagueRoom2 | Flint, object 1 | MnLeagueRoom2AfterVisit1 0, 3 | Return conversation independent of the broadcast |
+| MnLeagueChampion | Casey, object 1 | MnLeagueChampionChallenge 18 and MnLeagueChampionBattleStart 2 | The partner's cue |
+| MnLeagueHallOfFame | Family, object 2 | MnBlueHall 0–4 and MnBlueHallVisit0 or MnBlueHallVisit1 1–4 | The family hears the chosen call |
+
+### Stories off the main route
+
+At the fair, June raises both hands for quiet. When Totlit crosses the
+gate, the whole audience waves. In Brainerd a new patrol recruit practices
+a wave in the mirror. Come by at night and a boat has sent word back.
+
+The recovery takes longer than the climb to the League. Finn comes home
+smelling different. Oatlet needs a moment to recognize him. Anja can
+measure the rising lake on her boots. The water has lifted old nets within
+reach, and she needs help getting the catch out.
+
+The partner responses come from `beacon_dialogue` and `regional_talk`.
+Keep the first line ending in `{name}` on a named response. The printer
+uses that spot for the selected partner's nickname. The mine scene now
+goes directly from the stopped drill to Finn climbing out. His note for
+a partner who helped at the ladder can still appear on an older save.
+
+| Map | Actor or trigger | Script and steps | Story beat |
+| --- | --- | --- | --- |
+| MnR01Cave1F | Hollow guide, object 1 | MN_R01_HOLLOW_GUIDEFieldHM 8 | Light for the shell bed |
+| MnR01Cave1F | Rookie, object 3 | MN_CAVE_DRIFTLESS_ROOKIE 0 | The echo gets the last word, win or lose |
+| MnR02ToolShed | Tool keeper, object 1 | MN_R02_TOOL_KEEPERFieldHM 8 | Cut leaves four move slots free |
+| MnMinneapolisDispatchOffice | Latch, trigger 2 | MnAssistCellGrass 0 | A root in the lock |
+| MnStCloudGym | Saven, object 4 | MnQFlySavenGift 7 | First flight lesson |
+| MnLakeItasca | Bank, triggers 0 and 4 | MnAssistBankBug 0 and MnSurveyBank 1 | A line of ants between two waterlines |
+| MnIronDrillCore | Motor, trigger 18 | MnNDrillStop 17, 25 | Finn climbs out and listens for the others |
+| MnBoundaryIntake | Intake, triggers 0–17 | MnArcIntakeWitness 5, 8 or MnEchoesListen 0 | Tap twice or listen |
+| MnBoundaryIntake | Bypass, trigger 20 | MnEchoesReturn 3 and MnAssistRopeWater 0 | A reply out on the lake, then bubbles under the rail |
+| MnLeagueHallOfFame | Recorder, object 1 | MnPartnerHonorsMnHonorCellText 0 | Ellis writes to the partner who got him home |
+| MnStateFairgrounds | Sprout Guild guide, object 50 | MnFairFourHGuide 2 | The judge notices a trainer letting a tired partner rest |
+| MnStPaulFairExhibitionHall | Ribbon desk, object 2 | MnSouthShowPrize 1 | June's quiet crowd |
+| MnBrainerd | Lake patrol, objects 7 and 8 | MnShiftBrainerdLakeDayTalk 0 and MnShiftBrainerdLakeNightTalk 0 | Six people wave back |
+| MnMoorhead | River neighbor, object 5 | MN_MOORHEAD_RIVER_NEIGHBOR 6 | A flood remembered from Dad's shoulders |
+| MnDetroitLakesStation | Porter, object 3 | MN_DETROIT_STATION_PORTER 6 | Sign up and see the warden before fishing |
+| MnGrandRapids | Finn, object 9 | MnWqnMillReunion 10 | The mill bell rings twice |
+| MnGrandMaraisArtistHouse | Siv, object 1 | MnWqnArtistHarbor 2 | A familiar boat in a postcard for Leif |
+| MnWinonaStation | Stamp, triggers 1 and 2 | MnLastPostWINONAStamp 14 | A letter for Elsie if this is the fifth stop |
+| MnWinonaFieldStation | Aide, object 2 | MnResearchChoiceAfterPouchid, MnResearchChoiceAfterKindlit or MnResearchChoiceAfterBirchit 5 | The two partners left at the station have grown up too |
+| MnElyPokecenter1F | Anja, object 4 and triggers 0 and 1 | MnWatchClinicArrival 8 | The first rescue after the title |
+| MnLeagueHallOfFame | Recorder, object 1 and trigger 0 | MnElyRecordVictory 7 | Every team member gets a line, even those who sat out the final |
+| MnBrainerdGym | Guide, object 1 | MnBrainerdShoreStart 0, MnBrainerdShoreWestWon 2 and MnBrainerdGymCircuitBeforeChampion 8 | Two ways past the docks and advice on fighting in the rain |
+| MnBemidjiGym | Guide, object 1 | MnBemidjiGymGuide 9, MnBemidjiGymCircuitBeforeChampion 6 and MnGardenSawMoslen 2 | The hedge, the gardeners and the sun bed |
+| MnStateFairgrounds | Fairgoer, object 84 | MnFairMazeGuest001 2 and MnFairMazeGuest001Visit0 0 | A child gets a spot at the rail and draws the last turn in the dust |
+| MnStateFairgrounds | Clerk, object 23 | MnFestivalNeedToss 0 | Where to win the sweet corn for the Blue Ribbon |
+| MnR06C00R01 | Warden, object 3 | MN_R06_CAMP_WARDEN 0 | A Lure Ball lost in the flowers |
+| MnR13C00R01 | Bird watcher, object 5 | MN_R13_BIRD_WATCHER 0 | A photo catches someone hiding a TM |
+| MnWinonaPokecenter1F | Fay, object 3 | MN_TRADE_WINONA 2 | A row of seeds turns up on Route 1 |
+| MnMilleLacs | Zed, object 8 | MN_TRADE_MILLE 2 | The biggest dent in the bait tin |
+| MnDuluthBoatClub2F | Exhibit, trigger 1 and builder, object 3 | MnDuluthBoatClub2FInteriorDisplay0 0 and MnDuluthBoatClub2FInteriorVisitor 0 | Launching a tiny red boat |
+| MnDuluthUnionHall1F | Shift book, trigger 1 and worker, object 3 | MnDuluthUnionHall1FInteriorDisplay0 0 and MnDuluthUnionHall1FInteriorVisitor 0 | The first signature on the job is still upstairs |
+| MnMinneapolisGrainExchange | Buyer, object 3 | MN_MP_GRAIN_EXCHANGE_BUYER 0 | SODCALF signals when to bid |
+| MnStPaulCapitolHall | Visitors, objects 3 and 7 | MN_SP_CAPITOL_VISITOR 0 and MN_SP_CAPITOL_PUBLIC_GALLERY 0 | A parent questions the badge. Another speaker gets three minutes to describe a lake. |
+| MnStPaulCivicMuseum | Exhibits, triggers 0 and 1 | MnStPaulCivicMuseumLandmarkRead0 0 and MnStPaulCivicMuseumLandmarkRead1 0 | Flood levels recorded on a wagon wheel |
+| MnR02C00R00 | West board, trigger 4 | MN_R02_WEST_BOARD 0 | A roar from the flowers |
+| MnR06C00R00 | Pier sign, trigger 0 | MN_R06_PIER_SIGN 0 | Loose feathers at the bird box |
+| MnR15C00R00 | Dam sign, trigger 0 | MN_R15_SIGN_01 0 | A turn in the woods, the Lake Circuit and a lesson on the west bank |
+| MnR16C00R00 | Moorhead sign, trigger 0 | MN_R16_SIGN_MOORHEAD 0 | Where to ask about Red River Watch |
+| MnR10CaveB1F | Token, triggers 0–3 and wheel, triggers 4–7 | MnTaconiteSignalsWait 0, MnTaconiteSignalsFirst 1 and MnTaconiteSignalsSwitch 5, 13 | A brass stain shows what fits in the wheel. Two clanks signal two open paths. |
+| MnR10Cave1F | Nora, object 5 | MN_EXTRA_R10_SPRING 0 and MN_EXTRA_R10_SPRINGAfter 3 | A cold spring, a stuck lid and a missing spoon |
+| MnR13CaveB1F | Sluice, triggers 0–3 | MnCedarAquiferSwitch 3, 12 | A wet iron ring and the rush of water |
+| MnR17CaveB1F | Marker, triggers 0–3 and latch, triggers 4–7 | MnGraniteSurveyFirst 1 and MnGraniteSurveySwitch 5, 12 | Trace a six under the frost to open the stairs |
+| MnR17CaveB2F | Cache, triggers 0–3 | MnGraniteFrostReward 5 | The same curve in a piece of ice |
+| MnR20CaveB1F | Pack, triggers 0–3 | MnRainyIceLensReward 5 and MnRainyIceLensEmpty 0 | A note under the flap stays behind |
+| MnR04C00R00 | Gardener, object 3 | MN_R04_GARDENER 2 and MnR04TrailFound 0 | A jogger returns with a trowel |
+| MnR13C00R01 | Geologist, object 3 | MN_R13_GEOLOGIST 2 and MnR13TrailFound 0 | A student traces the curve of the rock to take home to her father |
+| MnR17C00R00 | Pine watcher, object 4 | MN_R17_OLD_PINES_WATCHER 2 and MnR17TrailFound 0 | A saucepan for a hat |
+| MnR18C00R00 | Meadow watcher, object 8 | MN_R18_WATCH_MEADOW 4 and MnR18TrailFound 2 | The dock ranger needs to hear where LOOBIT nest |
+| MnR19C00R00 | Prairie walker, object 8 | MN_R19_PRAIRIE_WALKER 4 and MnR19TrailFound 2 | The first flowers open on the sunny side |
+| MnMankato | Casey, object 6 | MN_CASEY_HILL 4, MnCaseyFinish 0, then MnCaseyTime 0 or MnCaseyBack 0 | Greytag has been training the Champion |
+| MnBrainerd | Casey, object 14 | MnCaseyPierStart 0, MnCaseyLine 0, then MnCaseyTaut 0 or MnCaseySlack 0 | How much rope to leave for a falling lake |
+| MnGrandMarais | Casey, object 12 and child, object 6 | MN_CASEY_HARBOR 6, 21 and MnCaseyChild 0 | Dad hears the signal all the way out in the fog |
+| MnEly | Tamarack, object 10 | MN_ELY_TAMARACK 3 and MnElyTamarackAfter 0 | A window seat on the last bus home |
+| MnWinonaHome2F | Cousin, object 1 | MnEchoesLast 2, MnEchoesLastVisit0 0, 3 and MnEchoesLastVisit0No 0 | The child at the window gets a place at the table |
+| MnMankatoPrairieLab | Trays and press, triggers 0, 2 and 4 | MnPrairieSand 1, MnPrairieMud 1 and MnPrairiePress 0 | Kit's first pressed flowers |
+| MnBrainerdOutfitter | Helper, object 2 | MN_BRAINERD_CAMP_HELPER 2 and MN_BRAINERD_CAMP_HELPERVisit0 0 | The launch sign moves as the lake rises |
+| MnNorthShorePieShop | Baker, object 1 and table, triggers 0–3 | MN_SHORE_BAKER 2, 10 and MnShorePieTable 0 | Who cracked the good pies |
+
+### Visiting the same people again
+
+These conversations use the existing story flags. A player can meet a
+resident for the first time on the last visit. Each line has to make sense
+on its own. A few of the connections span several buildings.
+
+| Map | Actor or trigger | Script and steps | What changes |
+| --- | --- | --- | --- |
+| MnMankatoPokecenter1F | Patient, object 2 | MN_MK_PATIENTVisit1 0 | A little hand fits inside Dad's outline on the card |
+| MnMinneapolisCedarHome | Parent and neighbor, objects 1 and 2 | MN_MP_CEDARHOME_HOSTVisit0 0 and MN_MP_INTERIOR_CEDAR_NEIGHBORVisit0 0 | One child walks ten steps ahead. Another gets seventeen adults to line up. |
+| MnMinneapolisCommunityKitchen | Child, object 2 | MN_MP_KITCHEN_DINERVisit0 0 | The cook holds the pepper mill up to the phone |
+| MnMinneapolisGrainExchange and MnMinneapolisPrintShop | Millstone clerk and printer, both object 1 | MN_MP_GRAINEXCHANGE_HOST 8 and MN_MP_PRINTSHOP_HOST 11 | The new map sends drivers to Door Two |
+| MnMinneapolisArtsStudio and MnMinneapolisMusicRoom | Artist and pianist, both object 1 | MnPoster 0, MnPosterSun 3 or MnPosterRiver 2, then MnSunEcho 0 or MnRiverEcho 0 | The colors on the poster cue the pianist's last three notes |
+| MnMinneapolisDepartmentStore1F, 4F and 5F | Shoppers, object 2 on each floor | MN_MP_INTERIOR_DEPT_1_CUSTOMERVisit0 0, MN_MP_INTERIOR_DEPT_4_CUSTOMERVisit0 0 and MN_MP_INTERIOR_DEPT_5_CUSTOMERVisit0 0 | A red shopping list blows upstairs |
+| MnMinneapolisMusicRoom | Listeners, objects 2 and 3 | MN_MP_MUSIC_AUDIENCE_1Visit1 0 and MN_MP_MUSIC_AUDIENCE_2Visit1 0, then their Visit0 branches at 0 | A knock from downstairs turns into a part in the band |
+| MnStPaulCommunityHall | Host, object 1 | MN_SPX_COMMUNITYHALL_HOSTVisit0 0 | Jo can finally call off the search |
+| MnStPaulCapitolArchive, MnStPaulCivicMuseum and MnStPaulArchiveAnnex | Archivist, object 1 and witnesses, object 2 in each building | MN_SPX_ARCHIVENeed 0, MN_SPX_ARCHIVE_RECORD_1, _2 and _3 at 2, then MN_SPX_ARCHIVE_HOST 13 | Two maps and a photograph show an old walk to school |
+| MnStPaulCivicMuseum | Chart keeper, object 1 | MnFloodToday 1, MnFloodOld 1 and MnFloodPath 1 | A girl plots a dry route to her aunt's house |
+| MnStPaulBoatCoop and MnStPaulCapitolLibrary | Tool, trigger 0 and hosts, object 1 | MnStPaulBoatCoopDisplay 0, MnCoopTrace 2, MnBook 0 and MnBookWin 2 | Three worn grips, a rubbing and three names in the racing book |
+| MnStaplesStation | Keeper, object 2 | MN_STAPLES_SIGNAL_KEEPERVisit0 2, 5 and MN_STAPLES_SIGNAL_KEEPERVisit0No 0 | The third lamp at the crossing |
+| MnWinonaStation | Mason, object 2 and mail book, trigger 0 | MN_WINONA_STATION_MASON 2 and MN_WINONA_STATION_ICE_LOG 1 | A boot catches in the grooves cut after the fall |
+| MnStCloudStation | Passenger, object 3 | MN_ST_CLOUD_STATION_PASSENGER 2 | Elsie draws the missed bridge on a ticket |
+| MnBemidjiShelfHouse | Resident, object 1 | MN_BEMIDJI_SHELF_RESIDENTVisit0 0 | This time the faster sibling sees the flowers |
+| MnGrandRapidsSurveyDepot | Repairer, object 2 | MN_GR_REPAIRERVisit1 0 | The seed that jammed a meter sprouts |
+| MnIronHaulage | Weigher, object 2 | MN_LODE_ARC_WEIGHAfterVisit0 0 | The last cage had room for two |
+| MnDuluthOreWarehouse2F | Apprentice, object 2 | MN_DL_INTERIOR_TALLY_APPRENTICEVisit0 0 | Alma taught the new worker how to tally |
+| MnDuluthUnionHall1F, MnDuluthOreWarehouse2F and MnDuluthUnionHall2F | Workers, object 1 in each room and open book, trigger 0 | MnUnionFirstVisit 6, MN_DULUTH_X_OREWAREHOUSE_F2_HOST 4, MnUnionWriteNames 2 and MnUnionReadNames 0 | A boy learns where to find his mother's name |
+| MnDuluthReadingHall2F, MnDuluthLookoutLodge2F and MnDuluthWeatherStudy2F | Observers and forecaster, each object 1 | MN_DULUTH_X_READINGHALL_F2_HOST 4, MN_DULUTH_X_LOOKOUTLODGE_F2_HOST 4 and MN_DULUTH_X_WEATHERSTUDY_F2_HOST 8 | Two horns at the pier and six chimneys in clear view on the ridge |
+| MnDuluthBoatBuilder and MnDuluthHarborHouse | Apprentice, object 2 and host, object 1 | MnCedar 0, MnCedarBend 2, MnLaunch 0 and MnLaunchWin 2 | A strip of cedar bends into a new canoe rib |
+| MnDuluthHarborWorkshop | Log, trigger 1 | MnBlueLogAirVisit0 0 or MnBlueLogPrivateVisit0 0 | Callers fill the margins, or the new recording is the crowd at Ely |
+| MnWinonaStation | Porter, object 3 | MnWinonaDepotRepeatVisit0 0 | After her last mail run, Elsie's mom still stands at each stop |
+
+### Five optional discoveries
+
+The puzzles have their own outcomes. The road worker learns who kept
+the house dry. The seed grower agrees to move a row. The surveyor has a
+question mark where a fourth waterline should be. The player can leave
+the creature alone after learning what happened.
+
+| Map | Actor or trigger | Script and steps | Story beat |
+| --- | --- | --- | --- |
+| MnMothlightLodge | Marnie, object 1 and cookbook, trigger 1 | MnMothlightHost 5, MnMothlightBook 1, MnMothlightFindCake 1 and MnMothlightAfter 0 | Six missing layers and a promise of corner pieces on a round cake |
+| MnMothlightLodge | Cook, object 4 | MnMothlightCook 6, 12 and MnCafePrize 3 | A daily battle and juice on ice if the pack was full |
+| MnTallTaleTrail | Road worker, object 1 and log pile, trigger 2 | MnTaleIntroduction 1, MnTaleStack 1, MnTaleComparisonTextPage 1 and MnTaleAfter 1 | A dry nest saves the dam. Two slices go missing from Dad's pie. |
+| MnLayeredFen | Observer, object 1 and MITWIST, object 2 | MnFenHintRoot 0, MnFenRecognizeLayers 7 and MN_FEN_FLARKINDLE 5 | A thumb among the needles waves back |
+| MnR16C01R00 | Caretaker, object 8 | MnKensigardCaretakerWaiting 3, MnKensigardCaretaker 12 and MnKensigardReport 1 | The plow crossed the old field line |
+| MnFieldMargin | Grooves, trigger 6 and boundary, trigger 7 | MnKensigardGroovesFirst 1, MnKensigardGroovesChanged 1 and MnKensigardBoundary 1 | Leave the field and return to see the soil part around the sprout. Speak to the caretaker before reading the boundary. |
+| MnFormerShores | Surveyor, object 1 and shell rows, triggers 0–2 | MnBasinSurveyorWaiting 3, MnBasinHighShore 1, MnBasinMiddleShore 1, MnBasinLowShore 1 and MnBasinSurveyor 10 | Each shell row stays level where the rock dips |
+| MnInnerBasin | Lever, trigger 3 and KENSIGARD, object 1 | MnBasinWrong 0, MnBasinLever 23, 27 and MN_BASIN_STRANDRAK 5, 12 | The fourth row blinks |
+
+The field and basin use independent encounters. The old script names
+remain in the pack. Follow the current species and the local controls.
+The upper dial is northwest, the center dial east and the lower dial
+southwest. Set them to HIGH, MIDDLE and LOW. Turn each at least once.
+The lever is southeast of the lower dial.
+
+## Earlier editions
+
+The following edition notes describe the parent releases. In the Basin
+opening Ivy gives the player her report directly. Taking it back to
+Tamarack in Winona replaces the earlier clinic phone sequence.
 
 ## Beacon
 
@@ -220,7 +435,7 @@ It applies the [Encounters conversations](revisions/dialogue-encounters-v01/dial
 then `return_scenes` and `return_conversations` in [story.json](story.json).
 The lighthouse request precedes the item receipt. The last layer,
 `field_notes_dialogue`, supplies the revised handoffs and reminders. The
-[phone conversations](revisions/keepsakes-v01/calls.json), journal and
+[phone conversations](story.json), journal and
 Tamarack's portrait ship with the client. Rebuild it alongside the packs.
 
 ```sh
@@ -257,7 +472,7 @@ copying the open assignment.
 
 ## Sources and writing conventions
 
-Read the sources in the order used by the Rust composition:
+These are the underlying sources for the earlier pack composition.
 
 - [story.json](story.json) supplies the base quest and badge contracts. Its
   `dialogue_overhaul.texts` section holds the earlier dialogue. The story-flow
@@ -298,9 +513,11 @@ The dialogue edition uses the two existing Keepsakes archives. The
 applies later versions of a conversation in order, including the
 [Echoes scenes](revisions/echoes-v01/story.json) and
 [Keepsakes choices](revisions/keepsakes-v01/story.json). When changing a
-station conversation, keep the answer to its [Last Post card](revisions/echoes-v01/last-post.json)
-readable in the hall. The graphical client compiles the [phone calls](revisions/keepsakes-v01/calls.json)
-separately, so rebuild the client to pick up phone edits.
+station conversation, keep the answer to its card readable in the hall.
+The [original Last Post revision](revisions/echoes-v01/last-post.json)
+defines the stamp events. The current card text lives in `last_post` in
+[story.json](story.json). The graphical client compiles the phone calls
+from `field_calls` separately, so rebuild the client to pick up phone edits.
 
 From the repository root, use fresh ignored output names. The builder checks
 both parents, compares the hosted result with an independent application of
@@ -345,16 +562,21 @@ Use the same builder with fresh output paths.
 
 | Character | What the source establishes | Role in the journey |
 | --- | --- | --- |
-| Mom | Packs lunch, asks to meet the new partner and welcomes the player home | Gives departure and return a personal reason; home offers rest |
-| Dr Tamarack | Studies river Pokémon, works with Ivy and tends the egg Reed brings in | Entrusts the original readings to the player; offers the optional Loobit egg |
-| Ivy | Keeps the original readings safe and looks for the missing crew | Sends the player to Jo, later joins the intake crew and helps confirm their safety |
-| Ellis | Survey dispatcher whose equipment was diverted; imprisoned after asking questions | Needs a physical rescue, returns home and directs the player toward Mina |
-| Jo | Ellis's partner in Minneapolis | Explains where Ellis was taken and responds to his return |
-| Mina | Handles Union Depot records and stops the next Lode shipment | Challenges the intimidation and asks the player to follow the equipment north |
-| Nell | Waits above the mine while Finn is still below | Asks the player to stop the test; reacts when Finn gets out |
-| Finn | Works with the endangered crew and recovers Ellis's meter | Leaves after shutdown, then offers the meter for repair and log recovery |
-| Sera | Refuses a forced transfer at St. Cloud | The player can intervene and see her leave custody |
+| Mom | Knows how to tie a knot that will last the trip. Birchit has other ideas. | Gives the player a way to call home and sets a place for the whole team |
+| Dr Tamarack | Studies river Pokémon and warms the cold egg Reed brings in | Sends the first chart to Ivy and offers the optional Loobit egg |
+| Ivy | Catches a diving Loobit in a basin and compares the river charts | Calls for help from the intake and starts the count over when Iver asks |
+| Ellis | Rail dispatcher detained while his permit is still valid | Pushes from inside the cell. His desk holds the split ring. |
+| Jo | Ellis's partner in Minneapolis | Traces the transfers and helps families find one another |
+| Mina | Knows when the mine flooded and recognizes the replacement pump | Separates the two workers on the roll and compares the station readings in Bemidji |
+| Nell | Waits above the mine while Finn is still below | Acts on Sera's warning and sends the player to stop the test |
+| Finn | Sera's brother, trapped below the drill with a meter that caught both pump starts | Climbs out at shutdown and gives the player the meter. Back home he rings the mill bell. |
+| Sera | Saw the lift jam | Gets past Reed to warn Nell and teaches the crew the knock Finn uses at home |
+| Iver | Shares a work number with Reed | Asks to be counted again and wants to know whether the player made it out |
+| Josie | Shares a roll of film from the old fort | Connects six photos to the people who can help and saves the last frame for the two friends |
+| Casey | Trains with Greytag and meets the player away from the League | Notices how the player and their partner talk to each other without words |
 | Reed | Wants a strong team, paid work and authority over other people | Repeatedly chooses ICE and Lode despite seeing whom they harm |
+| Captain Voss | Leads the ICE operation at Rail Dispatch | Takes Ellis's permit and recruits Reed to defend the lock |
+| Director Hale | Runs Team Lode's DEEP BORE project | Signs off on the damage and keeps drilling for copper and nickel |
 
 These are fictional game characters. Do not add a hometown, family connection,
 occupation or personal history merely to fill out a profile. Keep art direction
@@ -363,29 +585,27 @@ story role.
 
 ## Reed's choices
 
-Reed's six battles occur in Winona, Rochester, the ICE relay, St. Paul, the mine
-and the Boundary intake. His appearances between battles explain his movement
-through the region:
+Reed wants paid work, a better team and the authority to put other people
+on the wrong side of a locked door. His six battles trace the jobs he takes.
 
-1. In Winona he dismisses the delivery errand and asks whether the egg he found
-   could be sold. Tamarack takes care of it.
-2. In Rochester he names the ICE job in Minneapolis. He wants the recognition
-   and backing he thinks the player received too easily.
-3. At the Minneapolis interview he sees Ellis imprisoned, hears why and accepts
-   the job anyway. In the relay he guards the holding controls.
-4. After losing, he takes Lode's shipment work in St. Paul. At St. Cloud he uses
-   the counterfeit badge to threaten Sera until the player intervenes.
-5. At the mine he hears Finn's warning and still protects the running drill,
-   hoping for promotion.
-6. At the intake he admits to giving the all-clear while Finn was still on the ladder. He defends the order and guards the local drive.
-   Losing the battle removes his obstruction; it does not stop the machine.
+1. In Winona he wants a price for a cold egg. Tamarack warms it.
+2. In Rochester he has heard what Team ICE pays in Minneapolis.
+3. At Rail Dispatch he sees Voss pocket a valid permit. He asks for the
+   guard rate, accepts the badge and defends the holding relay.
+4. In St. Paul he takes Team Lode's freight money. He still has the badge
+   when he threatens Sera in St. Cloud.
+5. At the mine he cuts the stop bell with Finn below. Hale knows and gives
+   him the intake shift.
+6. At the Boundary intake he defends the drive. Beating him gets the
+   player to the controls. Stopping the machine is still the player's job.
 
-Reed remains resentful after the operation fails. His optional station return
-is an aftermath scene, not a redemption or a League appointment.
+Afterward Reed wants the next paid shift. Even when Hale cheats him, he
+blames the player. His station encounters and rematches carry that choice
+forward.
 
 ### Reed dialogue edition
 
-The [Reed script](revisions/reed-v01/dialogue.json) applies to the two Gyms
+For the earlier edition, the [Reed script](revisions/reed-v01/dialogue.json) applies to the two Gyms
 archives. It follows Crookit from the clinic bench to the platform in St. Cloud.
 Reed gives his partner the minute he denies Finn. The roll call, the recording
 and the station visits keep their existing choice flags. Reed still guards
@@ -427,47 +647,45 @@ out. Finn directs the player to stop the drill drive, shut the sump outlet
 and open the clean bypass. The [encounter](pokemon/verdigrim-story.json) is
 optional. The crew can get out without the player catching Verdigrim.
 
-Lode's leaders want the ore beneath the lakes. They divert survey equipment,
-falsify readings, continue dangerous tests and pay ICE to keep people away.
-The courier demands the original records and their copies. The foreman sees
-the meter spike and orders the next test. The chief admits ordering the false
-surveys and paying ICE. Their decisions establish responsibility without a
-comic villain speech or an invented excuse.
+Hale wants the copper and nickel beneath the lakes. He pays ICE to clear
+the shore. The courier gets paid when the train rolls, so he wants the
+player to take the blame for the delay. The foreman sees the meter spike
+and orders another test. When the pipe tears, his first concern is getting
+Hale's drill back intact.
 
-Team ICE uses counterfeit police authority to seize equipment, imprison people
-and force transfers. Reed sees this before joining. The teams' wrongdoing is
-specific to these fictional organizations; ordinary workers and Minnesota towns
-are not collectively responsible. The people who help expose Lode include the
-workers whose safety it disregards.
+Voss uses a counterfeit badge to claim immigration authority, take permits
+and force transfers. Reed sees him do it before he takes the job. The
+workers who expose the operation are the people it puts in danger.
 
 ## Chapter sequence
 
-| Chapter | What changes | Player action that matters |
+| Chapter | What changes | What the player does |
 | --- | --- | --- |
-| Winona and Rochester | A first delivery becomes concern for a missing person | Choose Pouchid, Kindlit or Birchit; deliver the sealed originals to Ivy; meet Reed |
-| Minneapolis | Jo's missing partner is found in ICE custody | Navigate the headquarters, win the guarded battles, disable holding power and separately open Ellis's cell |
-| St. Paul and St. Cloud | Diverted equipment and forced transfers connect ICE to Lode | Confront the shipment guards, acknowledge Mina's request and intervene for Sera |
-| Brainerd, Itasca and Bemidji | Independent records expose copied surveys | Obtain the reference and complete the officer's comparison; the Mankato notebook is supporting evidence |
-| Iron Range and Grand Rapids | The supposed surveys are pump tests conducted over the crew's objections | Work the mine controls, defeat the guards, stop the drive, speak to Finn and hand the recovered meter to the depot technician |
-| Duluth and the North Shore | The pump design reveals Kettlurk's intended use and the threat to the lakes | Earn Harbor, show the depot log to the harbor crew and follow their directions through Grand Marais |
-| Boundary Waters | A warning becomes a coordinated rescue | Defeat Hale, follow the assistant's directions through the hatch, defeat Reed, stop the drive and watch Kettlurk and the crew move clear |
-| Ely and return visits | The crews can assess the damage; the gym journey ends in the League | Complete the League and Hall of Fame; revisit allies who react to the outcome |
+| Winona and Rochester | Ivy's Loobit needs water and two charts show the same drop at dawn | Choose Pouchid, Kindlit or Birchit. Meet Josie, finish the Route 1 test, take Ivy's report home and show Varel the stamped print. |
+| Mankato and Minneapolis | Farm pumps disappear. Jo's partner Ellis is in ICE custody. | Reach Rail Dispatch, cut holding power, open the cell and sketch the pump seal at the desk. |
+| St. Paul and St. Cloud | Mina recognizes the replacement pump. Reed threatens Sera with a counterfeit badge. | Stop the shipment, hear Mina out and intervene for Sera. The roll call and interview have separate choices. |
+| Brainerd, Leech Lake, Bemidji and Itasca | A dock hangs over mud. A bird has to drag itself to water. | Bring the river book back from Itasca. Compare the stations and obtain the signature. The Mankato notebook is optional. |
+| Iron Range and Grand Rapids | The meter jumps while Finn is still below. The foreman orders another test. | Isolate the feed, get past Reed and stop the motor. Take Finn's meter to the depot technician. |
+| Duluth and the North Shore | The North Bell invoice matches the pumps. A spliced evacuation drill empties the shore. | Follow the harbor crew's lead. Get the dam keeper's voice back on the air. One station stays silent. |
+| Boundary Waters | Hale knows what the red marks mean. Kettlurk's effort to bring the water back feeds the pumps. | Defeat Hale, reach Ivy by radio and open the route to the intake. Beat Reed, stop the drill, close the dirty outlet and open the clean bypass. Stay for the count. |
+| Duluth, Ely and Winona | Water lifts boats against the pier. The last Gym opens. | Earn the eighth badge from Norek. Face Fern, Flint, Veil, Halden and Casey. Record the team in the Hall of Fame and go home. |
 
-The optional egg, Mankato notebook, Fair, fishing, cabin visits and
-Safari expedition provide reasons to explore. They cannot replace required
-rescues or make paid admission a condition of finishing the story.
+The egg, the later photos, the Fair, fishing, cabins and Safari expedition
+are optional. None substitutes for a rescue or requires a paid detour to
+complete the story.
 
 ## Ending and persistence
 
-The chief battle and radio link grant access to the intake. They do not restore
-the survey. The intake has its own Reed battle and drive control. Kettlurk
-enters the water, Ivy and Finn move clear, and the final acknowledged crew
-sequence completes restoration. A catch, Pokédex entry or Safari permit is
-never required. The optional Devil's Kettle encounter remains a separate branch.
+Iver asks Ivy to count again. She takes his hand and starts at one. At the
+harbor, the first sound of recovery is a hull knocking against the pier.
+Other places still need people to carry nests, mend equipment and watch
+the shore. Kettlurk leaves freely. No main-story battle, catch or Pokédex
+entry is required. The Devil's Kettle encounter is a separate invitation.
 
-Stopping the pumps prevents the planned drainage. It does not instantly repair
-every habitat or erase the harm. The return dialogue lets the crews assess the
-damage and the player go home.
+Casey wants to know how a partner knows when to move. One look answers
+the question. The recorder takes every name. Back in Winona, Tamarack
+has wet socks and Josie wants to stand at the bend in the river. The
+shell in the first print is underwater. For once the camera stays down.
 
 Use persisted `EVENT_MN_*` events and production battle results. Refusal, a
 loss, a full party or a full bag must leave the relevant action retryable.
@@ -482,7 +700,8 @@ of real Devil's Kettle hydrology or attribute its crimes to a real company.
 
 ## Evidence and remaining work
 
-The native 2D browser story is [published on Geothite](https://geothite.ryanculligan.com/?view=2d).
+The [public 2D player](https://geothite.ryanculligan.com/#play) runs a
+published release. The revised scenes above are source changes.
 The [2026-10-29 release record](../../docs/deployment.md#northstar-native-2d-story-release-2026-10-29)
 identifies the v05 pack, final server image, public online opening checks and
 remaining validation. This publication preserves the regional world selector;
@@ -493,7 +712,7 @@ an earned New Game opening, local rival and grunt cases, rescue and release
 checks, stdio replays and audio preservation for its named pack. The
 [interior composition](interior-life/current-story-v01/README.md) records a
 separate child and its own checks. These records retain their stated fixtures,
-identities and limits; this prose cleanup does not rerun or extend them.
+identities and limits; the current text changes have no new playthrough results.
 
 A full uninterrupted Winona-to-Hall-of-Fame run with an ordinary party and
 complete difficulty acceptance remain unclaimed. Changed dialogue also needs

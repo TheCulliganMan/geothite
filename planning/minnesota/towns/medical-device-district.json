@@ -38,21 +38,7 @@
           8,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "I am an engineer.",
-            "We design pulse"
-          ],
-          [
-            "monitors for",
-            "Pokemon Centers."
-          ],
-          [
-            "Read both test",
-            "stations, please."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_PIPULSE",
@@ -60,17 +46,7 @@
           3,
           5
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "PIPULSE: Pip!",
-            "It holds up its"
-          ],
-          [
-            "palms. A steady",
-            "pulse flickers."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_LASS",
@@ -78,17 +54,7 @@
           14,
           10
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "I draw the cases.",
-            "No rough edges!"
-          ],
-          [
-            "PIPULSE keeps our",
-            "test cycles even."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -96,40 +62,12 @@
         "at": [
           4,
           3
-        ],
-        "pages": [
-          [
-            "PULSE MONITOR",
-            "Training display."
-          ],
-          [
-            "The test trace",
-            "repeats evenly."
-          ],
-          [
-            "PIPULSE helps us",
-            "check that trace."
-          ]
         ]
       },
       {
         "at": [
           11,
           3
-        ],
-        "pages": [
-          [
-            "BENCH TEST",
-            "Not for patients."
-          ],
-          [
-            "A simulated beat",
-            "goes in. We check"
-          ],
-          [
-            "the alarm when",
-            "the signal stops."
-          ]
         ]
       }
     ],
@@ -140,23 +78,7 @@
       ],
       "claimed": "EVENT_MN_MED_PULSE_REWARD",
       "item": "SCOPE_LENS",
-      "count": 1,
-      "complete": [
-        [
-          "Both checks pass!",
-          "Thanks for helping"
-        ],
-        [
-          "A SCOPE LENS for",
-          "your road bag."
-        ]
-      ],
-      "again": [
-        [
-          "The new monitors",
-          "ship next week."
-        ]
-      ]
+      "count": 1
     },
     "shop": null
   },
@@ -199,21 +121,7 @@
           9,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "I am the quality",
-            "lead. We assemble"
-          ],
-          [
-            "sealed cases for",
-            "pulse monitors."
-          ],
-          [
-            "Check the two",
-            "sample stations."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_VALORYTHM",
@@ -221,17 +129,7 @@
           7,
           6
         ],
-        "facing": "RIGHT",
-        "pages": [
-          [
-            "VALORYTHM!",
-            "Its arms move in"
-          ],
-          [
-            "time with a",
-            "soft ticking beat."
-          ]
-        ]
+        "facing": "RIGHT"
       },
       {
         "sprite": "SPRITE_SUPER_NERD",
@@ -239,21 +137,7 @@
           15,
           6
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "I inspect parts",
-            "before packing."
-          ],
-          [
-            "VALORYTHM braces",
-            "the test fixture"
-          ],
-          [
-            "while I check",
-            "the timing."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -261,36 +145,12 @@
         "at": [
           4,
           3
-        ],
-        "pages": [
-          [
-            "ENCLOSURE CHECK",
-            "Sample unit."
-          ],
-          [
-            "The case is shut.",
-            "No loose parts."
-          ]
         ]
       },
       {
         "at": [
           10,
           7
-        ],
-        "pages": [
-          [
-            "TRACE LABELS",
-            "Sample packs."
-          ],
-          [
-            "Every test unit",
-            "has a lot number."
-          ],
-          [
-            "A scanner matches",
-            "it to the record."
-          ]
         ]
       }
     ],
@@ -301,23 +161,7 @@
       ],
       "claimed": "EVENT_MN_MED_FAB_REWARD",
       "item": "METAL_COAT",
-      "count": 1,
-      "complete": [
-        [
-          "Both samples",
-          "are accounted for"
-        ],
-        [
-          "Here! A spare",
-          "METAL COAT."
-        ]
-      ],
-      "again": [
-        [
-          "Thanks again.",
-          "Keep it shiny."
-        ]
-      ]
+      "count": 1
     },
     "shop": null
   }

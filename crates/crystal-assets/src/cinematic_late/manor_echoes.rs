@@ -1,30 +1,42 @@
 //! Aldercrest's two apparitions physically accompany each recovered clue,
 //! then reunite at the attic boat. The old quest receipts remain canonical.
-use super::{Context, GameDataSet, Result, Value, c, edit, ensure, floor, put, say, text};
+use std::collections::BTreeMap;
+
+use super::{Context, GameDataSet, Result, Value, c, edit, ensure, floor, put, say, scene_text};
 
 const GLOVE: &str = "EVENT_MN_DULUTH_NELL_MITTEN";
 const KEY: &str = "EVENT_MN_DULUTH_NELL_KEY";
 
-// The hosted parent can already contain the manor. Refresh only the reviewed
-// existing text labels even on that parent; the native fixture/scene scripts,
-// flags, ghost encounters and stairs remain authoritative.
-fn refresh_motive(room: &mut crate::MapModule, labels: &[&str]) -> Result<()> {
-    use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-    let story: Value =
-        serde_json::from_str(include_str!("../../../../planning/minnesota/story.json"))?;
-    for label in labels {
-        ensure!(
-            room.scripts.contains_key(*label),
-            "missing manor motive {label}"
-        );
-        let pages: Vec<AuthoredDialoguePage> =
-            serde_json::from_value(story["duluth_landmarks"][*label].clone())?;
-        room.scripts.insert((*label).into(), compile(&pages)?);
+// The hosted parent can already contain the ship and manor. Refresh their
+// existing lines without reinstalling fixtures, encounters or prize scripts.
+fn refresh_dialogue(
+    room: &mut crate::MapModule,
+    pages: &BTreeMap<String, Value>,
+    required: &[&str],
+) -> Result<()> {
+    for &label in required {
+        ensure!(room.scripts.contains_key(label) && pages.contains_key(label),
+            "missing manor text {label}");
+    }
+    for (label, text) in &mut room.scripts {
+        if let Some(page) = pages.get(label) {
+            text.clone_from(page);
+        }
     }
     Ok(())
 }
 
 pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
+    let pages: BTreeMap<String, Value> = serde_json::from_slice(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/duluth_visits.json"
+    )))?;
+    for map in ["MnDuluthOreDeck", "MnDuluthOreHold", "MnDuluthOreBridge", "MnDuluthOreMess"] {
+        let Some(room) = data.maps.get(map) else { continue };
+        if room.scripts.iter().any(|(key, old)| pages.get(key).is_some_and(|new| new != old)) {
+            edit(data, map, |_, room| refresh_dialogue(room, &pages, &[]))?;
+        }
+    }
     for (
         map,
         fixture,
@@ -39,7 +51,6 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
         end_face,
         movement,
         voice,
-        lines,
     ) in [
         (
             "MnDuluthManorHall",
@@ -55,11 +66,6 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
             "RIGHT",
             "MnManorIonaGlide",
             "MnManorIonaEchoText",
-            &[
-                "IONA: You found the lining. I stitched those words there when they searched our rooms.",
-                "IONA's red mitten shivers. IONA: Find MAREN in the east gallery. She kept the brass key.",
-                "The spirit looks toward the EAST stair.",
-            ][..],
         ),
         (
             "MnDuluthManorGallery",
@@ -75,11 +81,6 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
             "LEFT",
             "MnManorMarenGlide",
             "MnManorMarenEchoText",
-            &[
-                "MAREN: That key fits the toy boat IONA hid from my heirs.",
-                "They told the town I had sold the house. I never signed a sale.",
-                "She drifts WEST toward the attic stair.",
-            ][..],
         ),
     ] {
         edit(data, map, |data, room| {
@@ -114,15 +115,16 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
                 original.iter().any(|v| v == &c("setevent", &[receipt])),
                 "old keepsake receipt absent"
             );
-            refresh_motive(
+            refresh_dialogue(
                 room,
+                &pages,
                 if map == "MnDuluthManorHall" {
                     &["MnManorArrivalText"]
                 } else {
                     &["MnManorGalleryArrivalText"]
                 },
             )?;
-            text(room, voice, lines);
+            scene_text(room, voice)?;
             let mut scene = vec![
                 c("checkevent", &[receipt]),
                 c("iftrue", &[repeat]),
@@ -226,10 +228,12 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
         Ok(())
     })?;
     edit(data, "MnDuluthManorAttic", |_, room| {
-        refresh_motive(
+        refresh_dialogue(
             room,
+            &pages,
             &[
                 "MnManorAtticArrivalText",
+                "MnManorBoatSpiritText",
                 "MnManorColdText",
                 "MnManorWindText",
                 "MnManorFinaleText",
@@ -293,10 +297,6 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
             c("checkevent", &[GLOVE]), c("iffalse", &["MnManorCold"]),
             c("checkevent", &[KEY]), c("iffalse", &["MnManorWind"]),
             c("jumptextfaceplayer", &["MnManorBoatSpiritText"]),
-        ]);
-        text(room, "MnManorBoatSpiritText", &[
-            "IONA: You brought both keepsakes! The key opens the box hidden in this toy boat.",
-            "Face the boat's lock and press A. MAREN is waiting.",
         ]);
         let rows = room
             .scripts

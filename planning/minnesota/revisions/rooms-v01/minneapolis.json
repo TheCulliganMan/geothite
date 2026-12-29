@@ -564,13 +564,7 @@
           7
         ],
         "sprite": "SPRITE_LASS",
-        "script": "MN_MP_LIBRARY_READER2",
-        "lines": [
-          "I like books about",
-          "BUG-type POKEMON.",
-          "They do so much",
-          "with so little!"
-        ]
+        "script": "MN_MP_LIBRARY_READER2"
       },
       {
         "tile": [
@@ -578,13 +572,7 @@
           12
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_MP_LIBRARY_ARCHIVIST",
-        "lines": [
-          "Maps and journals",
-          "are free to read.",
-          "My favorite? The",
-          "NORTH SHORE atlas."
-        ]
+        "script": "MN_MP_LIBRARY_ARCHIVIST"
       },
       {
         "tile": [
@@ -592,13 +580,7 @@
           5
         ],
         "sprite": "SPRITE_LASS",
-        "script": "MN_MP_LIBRARY_ROUTE_READER",
-        "lines": [
-          "Our route atlases",
-          "change by season.",
-          "Look for the",
-          "winter fish holes!"
-        ]
+        "script": "MN_MP_LIBRARY_ROUTE_READER"
       },
       {
         "tile": [
@@ -606,13 +588,7 @@
           19
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_MP_LIBRARY_STACKS",
-        "lines": [
-          "These are field",
-          "journals from all",
-          "eight GYM towns.",
-          "Read local tips."
-        ]
+        "script": "MN_MP_LIBRARY_STACKS"
       },
       {
         "tile": [
@@ -620,13 +596,7 @@
           12
         ],
         "sprite": "SPRITE_LASS",
-        "script": "MN_MP_LIBRARY_LOCAL_READER",
-        "lines": [
-          "I read about",
-          "water POKEMON.",
-          "They change homes",
-          "with the season!"
-        ]
+        "script": "MN_MP_LIBRARY_LOCAL_READER"
       },
       {
         "tile": [
@@ -634,13 +604,7 @@
           22
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_LIBRARY_ATLAS_EDITOR",
-        "lines": [
-          "The old maps show",
-          "portage trails.",
-          "Make sure your",
-          "team can SURF."
-        ]
+        "script": "MN_MP_LIBRARY_ATLAS_EDITOR"
       }
     ]
   },
@@ -1073,12 +1037,7 @@
           5
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_FOUNDRY_VISITOR",
-        "lines": [
-          "STEEL types love",
-          "the old mills.",
-          "Look at that gear!"
-        ]
+        "script": "MN_MP_FOUNDRY_VISITOR"
       },
       {
         "tile": [
@@ -1086,13 +1045,7 @@
           9
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_MP_FOUNDRY_CURATOR",
-        "lines": [
-          "Our river wheel",
-          "turned with the",
-          "current. A WATER",
-          "type could help!"
-        ]
+        "script": "MN_MP_FOUNDRY_CURATOR"
       },
       {
         "tile": [
@@ -1100,13 +1053,7 @@
           5
         ],
         "sprite": "SPRITE_MN_VAR_TUNNEL_ENGINEER",
-        "script": "MN_MP_FOUNDRY_GENERATOR",
-        "lines": [
-          "The water wheel",
-          "turns a generator.",
-          "Then VALORYTHM",
-          "checks the load."
-        ]
+        "script": "MN_MP_FOUNDRY_GENERATOR"
       },
       {
         "tile": [
@@ -1114,13 +1061,7 @@
           17
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_FOUNDRY_SHIFT_DOC",
-        "lines": [
-          "That runner spins",
-          "under river water.",
-          "See how the blades",
-          "guide the flow?"
-        ]
+        "script": "MN_MP_FOUNDRY_SHIFT_DOC"
       },
       {
         "tile": [
@@ -1128,13 +1069,7 @@
           11
         ],
         "sprite": "SPRITE_MN_VAR_QUARRY_WORKER",
-        "script": "MN_MP_FOUNDRY_TOOL_GUIDE",
-        "lines": [
-          "The Lathe shapes",
-          "iron for turbines.",
-          "TACONIB likes",
-          "the metal chips."
-        ]
+        "script": "MN_MP_FOUNDRY_TOOL_GUIDE"
       },
       {
         "tile": [
@@ -1142,13 +1077,7 @@
           20
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_MP_FOUNDRY_RIVER_GUIDE",
-        "lines": [
-          "The river turns",
-          "the mill wheel.",
-          "VALORYTHM checks",
-          "the generator."
-        ]
+        "script": "MN_MP_FOUNDRY_RIVER_GUIDE"
       }
     ]
   },
@@ -1539,12 +1468,7 @@
           5
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_GRAIN_EXCHANGE_BUYER",
-        "lines": [
-          "SODCALF can tell",
-          "grain by scent.",
-          "I wish I could!"
-        ]
+        "script": "MN_MP_GRAIN_EXCHANGE_BUYER"
       },
       {
         "tile": [
@@ -1552,13 +1476,7 @@
           9
         ],
         "sprite": "SPRITE_FISHER",
-        "script": "MN_MP_GRAIN_EXCHANGE_SAMPLER",
-        "lines": [
-          "We weigh each bag",
-          "before bids start.",
-          "A clean scale is",
-          "worth a POTION."
-        ]
+        "script": "MN_MP_GRAIN_EXCHANGE_SAMPLER"
       },
       {
         "tile": [
@@ -1566,13 +1484,7 @@
           5
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_GRAIN_AUCTION_CLERK",
-        "lines": [
-          "The board tracks",
-          "today's grain bid.",
-          "SODCALF can smell",
-          "a spoiled sack!"
-        ]
+        "script": "MN_MP_GRAIN_AUCTION_CLERK"
       },
       {
         "tile": [
@@ -1580,13 +1492,7 @@
           17
         ],
         "sprite": "SPRITE_FISHER",
-        "script": "MN_MP_GRAIN_QUANTITY_TECH",
-        "lines": [
-          "We sample grain",
-          "next to the scale.",
-          "PIPULSE helps",
-          "check the sensors."
-        ]
+        "script": "MN_MP_GRAIN_QUANTITY_TECH"
       },
       {
         "tile": [
@@ -1594,13 +1500,7 @@
           12
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_MP_GRAIN_MARKET_BROKER",
-        "lines": [
-          "My SODCALF pulls",
-          "grain to market.",
-          "We'll bid when",
-          "the scale is set."
-        ]
+        "script": "MN_MP_GRAIN_MARKET_BROKER"
       },
       {
         "tile": [
@@ -1608,13 +1508,7 @@
           20
         ],
         "sprite": "SPRITE_LASS",
-        "script": "MN_MP_GRAIN_TRAINER_VISITOR",
-        "lines": [
-          "I count the bags.",
-          "TAPACITOR helps",
-          "with the heavy",
-          "weighing jobs."
-        ]
+        "script": "MN_MP_GRAIN_TRAINER_VISITOR"
       }
     ]
   },
@@ -2397,13 +2291,7 @@
           5
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_SP_CAPITOL_VISITOR",
-        "lines": [
-          "I came to ask",
-          "about the river.",
-          "TEAM ICE has no",
-          "right to it!"
-        ]
+        "script": "MN_SP_CAPITOL_VISITOR"
       },
       {
         "tile": [
@@ -2411,13 +2299,7 @@
           12
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_SP_CAPITOL_RECORDS2",
-        "lines": [
-          "We keep public",
-          "records here.",
-          "The trainers at",
-          "the FAIR are good!"
-        ]
+        "script": "MN_SP_CAPITOL_RECORDS2"
       },
       {
         "tile": [
@@ -2425,13 +2307,7 @@
           5
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_SP_CAPITOL_COUNCIL_CLERK",
-        "lines": [
-          "The council hears",
-          "lake reports here.",
-          "Public records are",
-          "in the archive."
-        ]
+        "script": "MN_SP_CAPITOL_COUNCIL_CLERK"
       },
       {
         "tile": [
@@ -2439,13 +2315,7 @@
           19
         ],
         "sprite": "SPRITE_TEACHER",
-        "script": "MN_SP_CAPITOL_RIVER_GUIDE",
-        "lines": [
-          "The seal honors",
-          "the river towns.",
-          "We track water",
-          "from lake to city."
-        ]
+        "script": "MN_SP_CAPITOL_RIVER_GUIDE"
       },
       {
         "tile": [
@@ -2453,13 +2323,7 @@
           19
         ],
         "sprite": "SPRITE_GENTLEMAN",
-        "script": "MN_SP_CAPITOL_PUBLIC_GALLERY",
-        "lines": [
-          "Our town has",
-          "a lake too.",
-          "I came to share",
-          "a water report."
-        ]
+        "script": "MN_SP_CAPITOL_PUBLIC_GALLERY"
       },
       {
         "tile": [
@@ -2467,13 +2331,7 @@
           17
         ],
         "sprite": "SPRITE_LASS",
-        "script": "MN_SP_CAPITOL_PAGE",
-        "lines": [
-          "The council meets",
-          "here each week.",
-          "Our archive has",
-          "all city reports."
-        ]
+        "script": "MN_SP_CAPITOL_PAGE"
       }
     ]
   }

@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::GameDataSet;
 use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::scene_pages;
 
 const BITE: &str = "EVENT_MN_DETROIT_BITE";
 const PIER: &str = "FISHGROUP_MN_DETROIT_PIER";
@@ -41,40 +42,10 @@ impl GameDataSet {
     }
 
     fn western_signs(&mut self) -> Result<()> {
-        for (map, label, lines) in [
-            (
-                "MnR15C00R00",
-                "MN_R15_SIGN_01Text",
-                &[
-                    "DETROIT LAKES west",
-                    "BRAINERD east",
-                    "ICE BEAM lessons",
-                    "at the lake!",
-                ][..],
-            ),
-            (
-                "MnR16C00R00",
-                "MN_R16_SIGN_MOORHEADText",
-                &[
-                    "West to MOORHEAD",
-                    "APRICORN PRESS",
-                    "East to the pier",
-                    "in DETROIT LAKES.",
-                ][..],
-            ),
-            (
-                "MnR16C01R00",
-                "MN_R16_SIGN_SEEDText",
-                &[
-                    "PRAIRIE RUN",
-                    "Beat LYLE, JUNE",
-                    "and FINCH. Claim",
-                    "a NUGGET by the",
-                    "MOORHEAD MART.",
-                    "APRICORN PRESS",
-                    "south of the MART.",
-                ][..],
-            ),
+        for (map, label) in [
+            ("MnR15C00R00", "MN_R15_SIGN_01Text"),
+            ("MnR16C00R00", "MN_R16_SIGN_MOORHEADText"),
+            ("MnR16C01R00", "MN_R16_SIGN_SEEDText"),
         ] {
             let Some(room) = self.maps.get_mut(map) else {
                 continue;
@@ -83,7 +54,7 @@ impl GameDataSet {
                 continue;
             }
             let mut edits = Scripts::new();
-            text(&mut edits, label, lines)?;
+            text(&mut edits, label)?;
             room.script_text_bodies
                 .extend(crate::parse_script_text_bodies(map, &edits)?);
             self.map_scripts.extend(edits.clone());
@@ -132,7 +103,13 @@ impl GameDataSet {
     }
 }
 
-fn text(scripts: &mut Scripts, label: &str, lines: &[&str]) -> Result<()> {
+fn text(scripts: &mut Scripts, label: &str) -> Result<()> {
+    scripts.insert(label.into(), scene_pages(label)?);
+    Ok(())
+}
+
+// The price, fruit and resulting ball come from the active recipe.
+fn recipe_text(scripts: &mut Scripts, label: &str, lines: &[&str]) -> Result<()> {
     let pages = lines
         .chunks(2)
         .map(|pair| AuthoredDialoguePage {

@@ -7,11 +7,10 @@ use crystal_core::map::{MapEventSectionCommand, ObjectEvent};
 use crystal_core::models::{PARTY_SIZE, Trainer, TrainerPartyPokemon};
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
 use crate::northstar_regional_roster::RegionalRoster;
-use crate::trainer_rematches::command;
+use crate::runtime_script_authoring::field_trainer_scripts;
 use crate::{GameDataSet, MapModule};
 
 #[derive(Deserialize)]
@@ -25,10 +24,6 @@ pub(super) struct Recruit {
     pub(super) facing: String,
     pub(super) range: u16,
     pub(super) party: Vec<(String, u8)>,
-    pub(super) seen: Vec<String>,
-    pub(super) won: Vec<String>,
-    pub(super) lost: Vec<String>,
-    pub(super) after: Vec<String>,
 }
 
 #[derive(Default)]
@@ -230,45 +225,6 @@ fn event(actor: &ObjectEvent, command_index: usize) -> MapEventSectionCommand {
     }
 }
 
-fn scripts(row: &Recruit, class: &str, flag: &str) -> Result<BTreeMap<String, Value>> {
-    let id = &row.id;
-    let seen = format!("{id}Seen");
-    let won = format!("{id}Won");
-    let lost = format!("{id}Lost");
-    let after = format!("{id}After");
-    let revisit = format!("{id}ReturnText");
-    let mut scripts = BTreeMap::new();
-    scripts.insert(
-        id.clone(),
-        json!([command(
-            "trainer",
-            &[class, id, flag, &seen, &won, &lost, &after]
-        )]),
-    );
-    scripts.insert(
-        after,
-        json!([
-            command("endifjustbattled", &[]),
-            command("jumptextfaceplayer", &[&revisit])
-        ]),
-    );
-    for (label, lines) in [
-        (seen, &row.seen),
-        (won, &row.won),
-        (lost, &row.lost),
-        (revisit, &row.after),
-    ] {
-        let pages: Vec<_> = lines
-            .chunks(2)
-            .map(|page| AuthoredDialoguePage {
-                lines: page.to_vec(),
-            })
-            .collect();
-        scripts.insert(label, compile(&pages)?);
-    }
-    Ok(scripts)
-}
-
 /// Register each victory in the same namespace as the pack's authored trainers.
 /// Prepare all recruits against the original data before extending any map.
 pub(super) fn install(data: &mut GameDataSet, recruits: &[Recruit]) -> Result<()> {
@@ -317,7 +273,8 @@ pub(super) fn install(data: &mut GameDataSet, recruits: &[Recruit]) -> Result<()
         let trainer = team(data, row, &active).with_context(|| format!("team for {id}"))?;
         let class = &trainer.trainer_class;
         let actor = actor(data, row, class)?;
-        let scripts = scripts(row, class, &flag).with_context(|| format!("scripts for {id}"))?;
+        let scripts = field_trainer_scripts(class, id, &flag)
+            .with_context(|| format!("scripts for {id}"))?;
         for label in scripts.keys() {
             ensure!(
                 !room.scripts.contains_key(label)

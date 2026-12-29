@@ -4,8 +4,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, put};
+use crate::runtime_script_authoring::{command as c, put, scene_line};
 use crate::{GameDataSet, MapModule};
 
 const LAYOUT: &str =
@@ -149,34 +148,9 @@ impl GameDataSet {
                         files.extend(art);
                         self.sprite_palette_defaults.insert(sprite, 0);
                     }
-                    sign(
-                        &mut room,
-                        20,
-                        2,
-                        "MnLinkDirections",
-                        &[
-                            "LINK CLUB",
-                            "Red desk: trade.",
-                            "Blue desk: battle.",
-                            "Gold: Time Capsule",
-                            "PC to your right.",
-                        ],
-                    )?;
+                    sign(&mut room, 20, 2, "MnLinkDirections")?;
                 }
-                "TradeCenter" => sign(
-                    &mut room,
-                    18,
-                    5,
-                    "MnLinkExchangeInfo",
-                    &[
-                        "TRADE EXCHANGE",
-                        "Meet at the red",
-                        "link console.",
-                        "Choose a partner.",
-                        "Both must agree",
-                        "to the exchange.",
-                    ],
-                )?,
+                "TradeCenter" => sign(&mut room, 18, 5, "MnLinkExchangeInfo")?,
                 "Colosseum" => {
                     put(
                         &mut room,
@@ -190,20 +164,7 @@ impl GameDataSet {
                     )?;
                     background(&mut room, 15, 3, "MnLinkBattleRecord")?;
                 }
-                "TimeCapsule" => sign(
-                    &mut room,
-                    18,
-                    5,
-                    "MnLinkArchiveInfo",
-                    &[
-                        "TIME ARCHIVE",
-                        "The gold console",
-                        "links compatible",
-                        "older games.",
-                        "Check with staff",
-                        "before connecting.",
-                    ],
-                )?,
+                "TimeCapsule" => sign(&mut room, 18, 5, "MnLinkArchiveInfo")?,
                 _ => unreachable!(),
             }
             rooms.push(room);
@@ -309,16 +270,8 @@ fn background(room: &mut MapModule, x: u16, y: u16, script: &str) -> Result<()> 
     }
     Ok(())
 }
-fn sign(room: &mut MapModule, x: u16, y: u16, script: &str, lines: &[&str]) -> Result<()> {
-    let label = format!("{script}Text");
-    let pages = lines
-        .chunks(2)
-        .map(|pair| AuthoredDialoguePage {
-            lines: pair.iter().map(|s| s.to_string()).collect(),
-        })
-        .collect::<Vec<_>>();
-    room.scripts.insert(label.clone(), compile(&pages)?);
-    put(room, script, vec![c("jumptext", &[&label])])?;
+fn sign(room: &mut MapModule, x: u16, y: u16, script: &str) -> Result<()> {
+    scene_line(room, script)?;
     background(room, x, y, script)
 }
 

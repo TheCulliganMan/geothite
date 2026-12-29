@@ -36,21 +36,7 @@
           6,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "This is the old",
-            "logging museum."
-          ],
-          [
-            "Read both model",
-            "labels up north."
-          ],
-          [
-            "Then tell me what",
-            "you learned."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_GRAMPS",
@@ -58,13 +44,7 @@
           9,
           7
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "My OATLET rings",
-            "the mill bell."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -72,30 +52,12 @@
         "at": [
           2,
           3
-        ],
-        "pages": [
-          [
-            "CROSSCUT SAW"
-          ],
-          [
-            "Teams moved timber",
-            "by river, not ice."
-          ]
         ]
       },
       {
         "at": [
           10,
           3
-        ],
-        "pages": [
-          [
-            "WORKING MILL"
-          ],
-          [
-            "Water turns the",
-            "wheel. No pumping."
-          ]
         ]
       }
     ],
@@ -106,23 +68,7 @@
       ],
       "claimed": "EVENT_MN_NORTH_MUSEUM_REWARD",
       "item": "HARD_STONE",
-      "count": 1,
-      "complete": [
-        [
-          "Both labels! The",
-          "river powered us."
-        ],
-        [
-          "Here, a stone from",
-          "the old mill site."
-        ]
-      ],
-      "again": [
-        [
-          "Rock-types love",
-          "that HARD STONE."
-        ]
-      ]
+      "count": 1
     },
     "shop": null
   },
@@ -161,21 +107,7 @@
           5,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "OATLET carries",
-            "small wood scraps."
-          ],
-          [
-            "My best tool is",
-            "a solid MAGNET."
-          ],
-          [
-            "Miri by the depot",
-            "knows the bell."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -183,57 +115,18 @@
         "at": [
           2,
           3
-        ],
-        "pages": [
-          [
-            "WATERWHEEL MODEL"
-          ],
-          [
-            "The axle is dry.",
-            "Grease it first."
-          ],
-          [
-            "Then open the",
-            "sluice downstream."
-          ]
         ]
       },
       {
         "at": [
           4,
           3
-        ],
-        "pages": [
-          [
-            "SLUICE MODEL"
-          ],
-          [
-            "Raise the gate.",
-            "Let water flow."
-          ],
-          [
-            "Blocking the",
-            "outlet is wrong."
-          ]
         ]
       },
       {
         "at": [
           2,
           6
-        ],
-        "pages": [
-          [
-            "SERVICE BENCH"
-          ],
-          [
-            "When the wheel",
-            "turns, we can tune"
-          ],
-          [
-            "a lost move for",
-            "500. Ask inside."
-          ]
         ]
       }
     ],
@@ -275,21 +168,7 @@
           5,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "LOOBIT comes out",
-            "on quiet mornings."
-          ],
-          [
-            "Hear YODELOON at",
-            "the river by day."
-          ],
-          [
-            "Try the museum",
-            "just north of us."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -297,15 +176,6 @@
         "at": [
           6,
           3
-        ],
-        "pages": [
-          [
-            "RIVER NOTEBOOK"
-          ],
-          [
-            "PIKEMAN likes",
-            "clear river water."
-          ]
         ]
       }
     ],
@@ -347,17 +217,7 @@
           4,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "I fish PIKELING",
-            "south of town."
-          ],
-          [
-            "Try a LURE BALL",
-            "for your catch."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -365,15 +225,6 @@
         "at": [
           2,
           3
-        ],
-        "pages": [
-          [
-            "A clean tank."
-          ],
-          [
-            "The river Pokemon",
-            "were returned."
-          ]
         ]
       }
     ],
@@ -381,19 +232,7 @@
       "flags": [],
       "claimed": "EVENT_MN_NORTH_RIVER_LURE",
       "item": "LURE_BALL",
-      "count": 1,
-      "complete": [
-        [
-          "Here, take one.",
-          "Happy fishing!"
-        ]
-      ],
-      "again": [
-        [
-          "I like fishing",
-          "near the pier."
-        ]
-      ]
+      "count": 1
     },
     "shop": null
   },
@@ -432,21 +271,7 @@
           5,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Falls has a cold",
-            "weather station."
-          ],
-          [
-            "Read both boards",
-            "at the north wall."
-          ],
-          [
-            "Come back when",
-            "you get the idea."
-          ]
-        ]
+        "facing": "DOWN"
       },
       {
         "sprite": "SPRITE_POKEFAN_F",
@@ -454,13 +279,7 @@
           7,
           5
         ],
-        "facing": "LEFT",
-        "pages": [
-          [
-            "MITWIST likes the",
-            "icy river banks."
-          ]
-        ]
+        "facing": "LEFT"
       }
     ],
     "signs": [
@@ -468,30 +287,12 @@
         "at": [
           2,
           3
-        ],
-        "pages": [
-          [
-            "THERMOMETER"
-          ],
-          [
-            "Check wind chill",
-            "before the trail."
-          ]
         ]
       },
       {
         "at": [
           8,
           3
-        ],
-        "pages": [
-          [
-            "ICE CHART"
-          ],
-          [
-            "Blue ice can hide",
-            "moving water."
-          ]
         ]
       }
     ],
@@ -502,23 +303,7 @@
       ],
       "claimed": "EVENT_MN_NORTH_FALLS_REWARD",
       "item": "MAX_ELIXER",
-      "count": 1,
-      "complete": [
-        [
-          "Good! Dress warm",
-          "and stay alert."
-        ],
-        [
-          "Take an ELIXER.",
-          "Restores all PP."
-        ]
-      ],
-      "again": [
-        [
-          "Check in with the",
-          "ranger at the PC."
-        ]
-      ]
+      "count": 1
     },
     "shop": null
   },
@@ -557,17 +342,7 @@
           6,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "DRIFTPEG lives",
-            "on the snow trail."
-          ],
-          [
-            "Fresh tackle and",
-            "travel kits here."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -575,15 +350,6 @@
         "at": [
           2,
           3
-        ],
-        "pages": [
-          [
-            "Fishing gear."
-          ],
-          [
-            "Try a better rod",
-            "in deeper water."
-          ]
         ]
       }
     ],
@@ -634,21 +400,7 @@
           4,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "The fire is for",
-            "cold travelers."
-          ],
-          [
-            "My RIMEPELT helps",
-            "warm the house."
-          ],
-          [
-            "Team Ice freezes",
-            "what we love."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -656,15 +408,6 @@
         "at": [
           2,
           7
-        ],
-        "pages": [
-          [
-            "Handmade scarves."
-          ],
-          [
-            "Warmth for the",
-            "whole family."
-          ]
         ]
       }
     ],
@@ -706,17 +449,7 @@
           6,
           4
         ],
-        "facing": "DOWN",
-        "pages": [
-          [
-            "Come for a drink.",
-            "Warm your team up."
-          ],
-          [
-            "The ranger desk",
-            "is by the clinic."
-          ]
-        ]
+        "facing": "DOWN"
       }
     ],
     "signs": [
@@ -724,15 +457,6 @@
         "at": [
           8,
           3
-        ],
-        "pages": [
-          [
-            "Hot rolls today."
-          ],
-          [
-            "The cafe smells",
-            "like fresh bread."
-          ]
         ]
       }
     ],

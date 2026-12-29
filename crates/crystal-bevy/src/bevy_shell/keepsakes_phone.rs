@@ -26,9 +26,7 @@ mod call_book;
 use call_book::{Contact, Exchange};
 
 static BOOK: LazyLock<Vec<Contact<'static>>> = LazyLock::new(|| {
-    call_book::parse(include_str!(
-        "../../../../planning/minnesota/revisions/keepsakes-v01/calls.json"
-    ))
+    call_book::parse(include_str!(concat!(env!("OUT_DIR"), "/field_calls.json")))
     .unwrap_or_else(|error| {
         // The pause screen must remain usable even without an incoming call indicator.
         bevy::log::error!("Could not read the Keepsakes call book: {error}");

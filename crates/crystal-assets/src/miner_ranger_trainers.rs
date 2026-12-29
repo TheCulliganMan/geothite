@@ -1,16 +1,15 @@
 //! Optional miners on the Iron Range and battle-ready rangers on wooded roads.
 //! These six authored opponents use fresh victory flags and append object slots;
 //! they do not turn any resident/story gatekeeper into a battle.
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::ObjectEvent;
 use crystal_core::models::{Trainer, TrainerPartyPokemon};
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{field_trainer_scripts, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 
 const ASSIGNMENTS: &str =
@@ -25,10 +24,6 @@ struct Challenge {
     tile: [u16; 2],
     facing: &'static str,
     team: &'static [(&'static str, u8)],
-    seen: &'static [&'static str],
-    won: &'static [&'static str],
-    lost: &'static [&'static str],
-    after: &'static [&'static str],
 }
 
 const CHALLENGES: &[Challenge] = &[
@@ -41,15 +36,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [12, 8],
         facing: "RIGHT",
         team: &[("AGATOT", 30), ("TACONIB", 32)],
-        seen: &[
-            "I've sifted ore",
-            "all morning.",
-            "Care for a battle",
-            "with my TACONIB?",
-        ],
-        won: &["A fine match!", "You found gold."],
-        lost: &["Keep digging.", "You'll get there."],
-        after: &["AGATOT hides in", "the rocky ground."],
     },
     Challenge {
         map: "MnR09C01R00",
@@ -60,15 +46,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [44, 36],
         facing: "DOWN",
         team: &[("MILLIMP", 32), ("RUMBLEHIDE", 33)],
-        seen: &[
-            "It's my break!",
-            "Let's battle!",
-            "RUMBLEHIDE moves",
-            "the heaviest rock.",
-        ],
-        won: &["Strong work!", "Back to the rocks."],
-        lost: &["That was a tough", "match anyway."],
-        after: &["The old quarry", "has many fossils."],
     },
     Challenge {
         map: "MnR10Cave1F",
@@ -79,15 +56,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [17, 20],
         facing: "LEFT",
         team: &[("CARTICK", 39), ("CANALARM", 40)],
-        seen: &[
-            "My crew checked",
-            "the tunnel walls.",
-            "Let's try a battle",
-            "in this open spot.",
-        ],
-        won: &["A solid team.", "Nice work!"],
-        lost: &["CANALARM keeps", "me on my toes."],
-        after: &["Mind the ledges", "on the way back."],
     },
     Challenge {
         map: "MnR12C00R01",
@@ -98,15 +66,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [10, 8],
         facing: "UP",
         team: &[("BURROOT", 38), ("SHEDSTAG", 39)],
-        seen: &[
-            "This old trail",
-            "is my patrol.",
-            "Would you like",
-            "a practice match?",
-        ],
-        won: &["You're prepared", "for the woods."],
-        lost: &["Keep your team", "ready for trails."],
-        after: &["Give SHEDSTAG", "plenty of space."],
     },
     Challenge {
         map: "MnR17C00R00",
@@ -117,15 +76,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [8, 16],
         facing: "RIGHT",
         team: &[("GREYTAG", 35), ("HARESKIFT", 36)],
-        seen: &[
-            "I've tracked a",
-            "HARESKIFT all day.",
-            "Let's see how its",
-            "speed holds up.",
-        ],
-        won: &["Fast thinking!", "Good match."],
-        lost: &["A fine effort.", "Try another trail."],
-        after: &["Watch the tracks.", "Don't chase them."],
     },
     Challenge {
         map: "MnR20C00R00",
@@ -136,15 +86,6 @@ const CHALLENGES: &[Challenge] = &[
         tile: [27, 42],
         facing: "UP",
         team: &[("RONDIVE", 41), ("BANKMAW", 42)],
-        seen: &[
-            "I watch this bank",
-            "and count RONDIVE.",
-            "Care for a match",
-            "on dry ground?",
-        ],
-        won: &["You know water", "partners well!"],
-        lost: &["The currents are", "full of surprises."],
-        after: &["Keep the rivers", "free of litter."],
     },
 ];
 
@@ -297,44 +238,6 @@ fn placement(data: &GameDataSet, room: &MapModule, row: &Challenge) -> Result<()
     Ok(())
 }
 
-fn text(lines: &[&str]) -> Result<Value> {
-    let pages: Vec<_> = lines
-        .chunks(2)
-        .map(|lines| AuthoredDialoguePage {
-            lines: lines.iter().map(|line| (*line).into()).collect(),
-        })
-        .collect();
-    compile(&pages)
-}
-
-fn scripts(row: &Challenge, flag: &str) -> Result<BTreeMap<String, Value>> {
-    let seen = format!("{}Seen", row.id);
-    let won = format!("{}Won", row.id);
-    let lost = format!("{}Lost", row.id);
-    let after = format!("{}After", row.id);
-    let revisit = format!("{}ReturnText", row.id);
-    Ok(BTreeMap::from([
-        (
-            row.id.into(),
-            json!([c(
-                "trainer",
-                &[row.class, row.id, flag, &seen, &won, &lost, &after]
-            )]),
-        ),
-        (
-            after,
-            json!([
-                c("endifjustbattled", &[]),
-                c("jumptextfaceplayer", &[&revisit])
-            ]),
-        ),
-        (seen, text(row.seen)?),
-        (won, text(row.won)?),
-        (lost, text(row.lost)?),
-        (revisit, text(row.after)?),
-    ]))
-}
-
 fn trainer(data: &GameDataSet, row: &Challenge) -> Result<Trainer> {
     let mut t = data
         .trainers
@@ -374,7 +277,7 @@ fn publish(
     flag: &str,
 ) -> Result<()> {
     placement(data, room, row)?;
-    let rows = scripts(row, flag)?;
+    let rows = field_trainer_scripts(row.class, row.id, flag)?;
     ensure!(
         rows.keys()
             .all(|k| !room.scripts.contains_key(k) && !data.map_scripts.contains_key(k)),
@@ -513,7 +416,8 @@ mod tests {
             assert!(ids.insert(row.id) && tiles.insert((row.map, row.tile)));
             assert!(row.id.starts_with("MN_") && row.class.starts_with("MN_VAR_"));
             assert_eq!(row.team.len(), 2);
-            let authored = scripts(row, &format!("EVENT_{}_DEFEATED", row.id))?;
+            let flag = format!("EVENT_{}_DEFEATED", row.id);
+            let authored = field_trainer_scripts(row.class, row.id, &flag)?;
             let typed = crate::parse_trainer_scripts(row.map, &authored)?;
             assert_eq!(typed[row.id].trainer_id, row.id);
             assert_eq!(typed[row.id].trainer_class, row.class);

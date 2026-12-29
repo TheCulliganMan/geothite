@@ -1,7 +1,7 @@
 //! Crystal-inspired path rhythm while preserving existing encounter placement:
 //! a northward ridge bend (R1), farm windbreak loop (R2), and planted river
 //! promenade (R4). The exact original encounter rays stay untouched.
-use crate::runtime_script_authoring::text;
+use crate::runtime_script_authoring::scene_text;
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeSet;
@@ -66,43 +66,11 @@ const PATCHES: &[Patch] = &[
     Patch("MnR04C00R00", (24, 8), (23, 9), "FFFF", "FFFF"),
     Patch("MnR04C00R00", (25, 8), (23, 9), "FFFF", "FFFF"),
 ];
-const SIGNS: &[(&str, &str, &[&str])] = &[
-    (
-        "MnR01C00R00",
-        "MN_R01_SIGN_04Text",
-        &[
-            "ROCHESTER: WEST",
-            "CLINIC IN TOWN",
-            "East trail bends north around the bluff.",
-        ],
-    ),
-    (
-        "MnR02C00R00",
-        "MN_R02_BANK_BOARDText",
-        &[
-            "NURSERY BANK",
-            "Jump west only.",
-            "East: take the windbreak lane past the shed.",
-        ],
-    ),
-    (
-        "MnR04C00R00",
-        "MN_R04_WEST_SIGNText",
-        &[
-            "MINNEAPOLIS WEST",
-            "ST PAUL: EAST",
-            "Follow the garden walk to the bridge.",
-        ],
-    ),
-    (
-        "MnR04C00R00",
-        "MN_R04_EAST_SIGNText",
-        &[
-            "ST PAUL EAST",
-            "MINNEAPOLIS: WEST",
-            "Follow the garden walk to the bridge.",
-        ],
-    ),
+const SIGNS: &[(&str, &str)] = &[
+    ("MnR01C00R00", "MN_R01_SIGN_04Text"),
+    ("MnR02C00R00", "MN_R02_BANK_BOARDText"),
+    ("MnR04C00R00", "MN_R04_WEST_SIGNText"),
+    ("MnR04C00R00", "MN_R04_EAST_SIGNText"),
 ];
 fn index(m: &MapModule, (x, y): (u16, u16)) -> Result<usize> {
     ensure!(
@@ -163,12 +131,12 @@ impl GameDataSet {
                 }
                 m.blocks[i] = src;
             }
-            for &(_, label, lines) in SIGNS.iter().filter(|s| s.0 == id) {
+            for &(_, label) in SIGNS.iter().filter(|s| s.0 == id) {
                 ensure!(
                     m.scripts.contains_key(label),
                     "missing route guidance {label}"
                 );
-                text(&mut m, label, lines);
+                scene_text(&mut m, label)?;
             }
             // Actors, warps, callbacks and event indices remain byte-for-byte
             // identical to their native original; only the reviewed blocks and

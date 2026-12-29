@@ -34,13 +34,9 @@ fn main() -> anyhow::Result<()> {
         println!("cargo:rerun-if-changed=build/trainer_portraits.rs");
         let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
         let out = PathBuf::from(std::env::var("OUT_DIR")?);
-        let calls = root.join("planning/minnesota/revisions/keepsakes-v01/calls.json");
-        println!("cargo:rerun-if-changed={}", calls.display());
-        keepsakes_call_book::parse(&std::fs::read_to_string(&calls)?)
-            .map_err(|error| anyhow::anyhow!("{}: {error}", calls.display()))?;
         trainer_portraits::compile(&root, &out)?;
         party_walkers::compile(&root, &out)?;
-        compile_creator_welcome(&root, &out)?;
+        compile_story_text(&root, &out)?;
     }
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
         // The default 1 MiB WebAssembly stack is smaller than nested startup,
@@ -77,22 +73,79 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-// Existing packs still ask for a name between the last two portraits. Ship
-// only the revised greeting and send-off with the editor, keeping the pack's
-// own middle scenes, including the cry and its acknowledgement boundary.
-fn compile_creator_welcome(root: &std::path::Path, out: &std::path::Path) -> anyhow::Result<()> {
+// The journal chooses a card from live flags. Its four rows also have to
+// work in constant trip definitions, before a save or pack has been loaded.
+fn compile_journal(story: &serde_json::Value, out: &std::path::Path) -> anyhow::Result<()> {
+    use std::fmt::Write;
+
+    let mut source = String::new();
+    for (section, width) in [("trips", 24), ("trail", 25)] {
+        let cards = story["field_journal"][section]
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("missing journal section {section}"))?;
+        for (name, rows) in cards {
+            anyhow::ensure!(
+                name.starts_with(|c: char| c.is_ascii_uppercase())
+                    && name.bytes().all(|b| b.is_ascii_uppercase() || b == b'_'),
+                "invalid journal card name {name}"
+            );
+            let lines: [String; 4] = serde_json::from_value(rows.clone())?;
+            for line in &lines {
+                anyhow::ensure!(
+                    (1..=width).contains(&line.len()) && line.bytes().all(|b| matches!(b, b' '..=b'~')),
+                    "invalid journal line on {name}: {line}"
+                );
+            }
+            writeln!(source, "pub(super) const {name}: [&str; 4] = {lines:?};")?;
+        }
+    }
+    std::fs::write(out.join("field_journal.rs"), source)?;
+    Ok(())
+}
+
+fn compile_story_text(root: &std::path::Path, out: &std::path::Path) -> anyhow::Result<()> {
     let path = root.join("planning/minnesota/story.json");
     println!("cargo:rerun-if-changed={}", path.display());
     let story: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    compile_journal(&story, out)?;
+    let calls = serde_json::to_string(&story["field_calls"])?;
+    keepsakes_call_book::parse(&calls)
+        .map_err(|error| anyhow::anyhow!("Northstar field calls: {error}"))?;
+    std::fs::write(out.join("field_calls.json"), calls)?;
+    std::fs::write(
+        out.join("field_radio.json"),
+        serde_json::to_vec(&story["field_radio"])?,
+    )?;
+    let album: [[String; 4]; 6] = serde_json::from_value(story["field_album"].clone())?;
+    let memories: [[String; 3]; 22] = serde_json::from_value(story["field_memories"].clone())?;
+    let prints = album.iter().flatten().map(|line| (line, 25));
+    let captions = memories
+        .iter()
+        .flat_map(|[title, top, bottom]| [(title, 19), (top, 24), (bottom, 24)]);
+    for (line, width) in prints.chain(captions) {
+        anyhow::ensure!(
+            (1..=width).contains(&line.len()) && line.bytes().all(|b| matches!(b, b' '..=b'~')),
+            "invalid photo caption: {line}"
+        );
+    }
+    std::fs::write(out.join("field_album.rs"), format!("{album:?}"))?;
+    std::fs::write(out.join("field_memories.rs"), format!("{memories:?}"))?;
+
+    // Existing packs still ask for a name between the last two portraits.
+    // Keep their middle scenes, including the cry and its acknowledgement.
     let welcome = &story["intro_revision"]["welcome"];
-    for (file, labels) in [
-        ("greeting.txt", &["OakText1"][..]),
-        ("departure.txt", &["OakText6", "OakText7"][..]),
+    let hall = &story["hall_rating"];
+    for (file, source, labels) in [
+        ("greeting.txt", welcome, &["OakText1"][..]),
+        ("departure.txt", welcome, &["OakText6", "OakText7"][..]),
+        ("hall-complete.txt", hall, &["complete"][..]),
+        ("hall-one-left.txt", hall, &["one_left"][..]),
+        ("hall-in-progress.txt", hall, &["in_progress"][..]),
     ] {
         let mut pages = Vec::new();
         for &label in labels {
-            let entries: Vec<Vec<String>> = serde_json::from_value(welcome[label].clone())?;
-            anyhow::ensure!(!entries.is_empty(), "empty welcome text {label}");
+            let entries: Vec<Vec<String>> = serde_json::from_value(source[label].clone())?;
+            anyhow::ensure!(!entries.is_empty(), "empty story text {label}");
             for lines in entries {
                 anyhow::ensure!((1..=2).contains(&lines.len()), "invalid page in {label}");
                 for line in &lines {
@@ -105,7 +158,7 @@ fn compile_creator_welcome(root: &std::path::Path, out: &std::path::Path) -> any
                             && !expanded
                                 .chars()
                                 .any(|c| c.is_control() || matches!(c, '"' | '<' | '>')),
-                        "invalid welcome line in {label}: {line}"
+                        "invalid story line in {label}: {line}"
                     );
                 }
                 pages.push(lines.join("\n"));

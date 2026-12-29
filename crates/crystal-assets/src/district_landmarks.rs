@@ -1,6 +1,6 @@
 //! Expand existing landmarks without moving any old event or walkable tile.
 use crate::GameDataSet;
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::scene_line;
 use crate::timber_interiors::district_landmarks::PLANS;
 use crate::trainer_rematches::command as op;
 use anyhow::{Context, Result, ensure};
@@ -72,19 +72,7 @@ impl GameDataSet {
                     !room.scripts.contains_key(&label) && !room.scripts.contains_key(&text_label),
                     "landmark script collision"
                 );
-                room.scripts
-                    .insert(label.clone(), json!([op("jumptext", &[&text_label])]));
-                room.scripts.insert(
-                    text_label,
-                    compile(
-                        &sign
-                            .pages
-                            .iter()
-                            .cloned()
-                            .map(|lines| AuthoredDialoguePage { lines })
-                            .collect::<Vec<_>>(),
-                    )?,
-                );
+                scene_line(&mut room, &label)?;
                 signs.push(op(
                     "bg_event",
                     &[&x.to_string(), &y.to_string(), "BGEVENT_READ", &label],

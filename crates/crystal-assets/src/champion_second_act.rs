@@ -1,5 +1,7 @@
 use crate::authored_dialogue::{self, AuthoredDialoguePage};
-use crate::runtime_script_authoring::{choice, command as c, refresh_event_section};
+use crate::runtime_script_authoring::{
+    choice, command as c, refresh_event_section, scene_dialogue, scene_pages, scene_text,
+};
 use crate::{GameDataSet, MapModule, TilesetDefinition, TrainerPortraitOverrides};
 use anyhow::{Context, Result, ensure};
 use crystal_core::{
@@ -29,23 +31,13 @@ const REPORT: &str = "EVENT_MN_SURVEY_PRIZE";
 const CAUGHT: &str = "EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT";
 const BABE: &str = "EVENT_MN_TALL_TALE_BABEHEMOTH_CAUGHT";
 const BUN: &str = "EVENT_MN_TALL_TALE_BUNJANT_CAUGHT";
-fn say(r: &mut MapModule, l: &str, p: &[&[&str]]) -> Result<()> {
-    let p: Vec<_> = p
-        .iter()
-        .map(|v| AuthoredDialoguePage {
-            lines: v.iter().map(|s| (*s).into()).collect(),
-        })
-        .collect();
-    r.scripts.insert(l.into(), authored_dialogue::compile(&p)?);
-    Ok(())
-}
 fn body(r: &mut MapModule, l: &str, v: Vec<Value>) {
     r.scripts.insert(l.into(), Value::Array(v));
 }
-fn talk(r: &mut MapModule, l: &str, p: &[&[&str]]) -> Result<()> {
-    let t = format!("{l}Text");
-    say(r, &t, p)?;
-    body(r, l, vec![c("jumptext", &[&t])]);
+fn scene_talk(room: &mut MapModule, label: &str) -> Result<()> {
+    let text = format!("{label}Text");
+    scene_text(room, &text)?;
+    body(room, label, vec![c("jumptext", &[&text])]);
     Ok(())
 }
 fn close() -> Vec<Value> {
@@ -458,8 +450,6 @@ fn fight(
     tid: &str,
     flag: &str,
     previous: Option<&str>,
-    intro: &[&[&str]],
-    after: &[&[&str]],
 ) -> Result<()> {
     let (offer, no, won, again, ready, locked, loss) = (
         format!("{l}Offer"),
@@ -470,18 +460,9 @@ fn fight(
         format!("{l}Locked"),
         format!("{l}Loss"),
     );
-    say(r, &offer, intro)?;
-    say(r, &won, after)?;
-    say(r, &loss, &[&["Good match!"]])?;
-    say(r, &again, &[&["I want another", "round. Ready?"]])?;
-    say(
-        r,
-        &locked,
-        &[
-            &["Win the earlier", "round first."],
-            &["Ask the attendant", "if you're lost."],
-        ],
-    )?;
+    for label in [&offer, &won, &loss, &again, &locked] {
+        scene_text(r, label)?;
+    }
     let mut initial = vec![c("faceplayer", &[])];
     if let Some(p) = previous {
         initial.extend([c("checkevent", &[p]), c("iffalse", &[&format!("{l}Block")])]);
@@ -559,10 +540,15 @@ fn prize(
         ("LEFTOVERS", "1") => "LEFTOVERS!",
         _ => anyhow::bail!("unknown Champion prize {item} x{qty}"),
     };
-    talk(r, &given, &[&["You received", receipt]])?;
-    talk(r, &done, &[&["Well earned!", "Enjoy your prize."]])?;
-    talk(r, &full, &[&["Your BAG is full.", "Come back anytime."]])?;
-    talk(r, &wait, &[&["Finish the trial", "to claim this."]])?;
+    // The receipt follows the actual item and count. The clerk's other
+    // responses depend on which prize the player has come to collect.
+    let receipt_label = format!("{given}Text");
+    let page = AuthoredDialoguePage { lines: vec!["You received".into(), receipt.into()] };
+    r.scripts.insert(receipt_label.clone(), authored_dialogue::compile(&[page])?);
+    body(r, &given, vec![c("jumptext", &[&receipt_label])]);
+    for label in [&done, &full, &wait] {
+        scene_talk(r, label)?;
+    }
     body(
         r,
         label,
@@ -588,67 +574,39 @@ fn prize(
     );
     Ok(())
 }
+fn catch_survey_label(label: &str) -> &str {
+    match label {
+        "MnCupSurveyIntro" => "MnCupCatchSurveyIntro",
+        "MnCupSurveyTaleIntro" => "MnCupCatchSurveyTaleIntro",
+        "MnCupSurveyDone" => "MnCupCatchSurveyDone",
+        "MnCupSurveyBoardText" => "MnCupCatchSurveyBoardText",
+        "MnCupFieldOffer" => "MnCupCatchFieldOffer",
+        "MnCupLobbyOffer" => "MnCupCatchLobbyOffer",
+        _ => label,
+    }
+}
+
+fn catch_survey_text(room: &mut MapModule, label: &str) -> Result<()> {
+    room.scripts.insert(label.into(), scene_pages(catch_survey_label(label))?);
+    Ok(())
+}
+
 fn survey(r: &mut MapModule) -> Result<()> {
     actor(r, "MnCupSurveyCurator", "SPRITE_FISHER", 14, 6);
     actor(r, "MnCupSurveyPrize", "SPRITE_CLERK", 22, 6);
-    say(
-        r,
-        "MnCupSurveyIntro",
-        &[
-            &["The old trail", "records disagree."],
-            &["Find VERGLOOM at", "Stillroot Grove."],
-            &["Take Route 8.", "Read all 3 clues."],
-            &["Then come back", "with your notes."],
-        ],
-    )?;
-    say(
-        r,
+    // Earlier regional packs use the catch-based survey. The Basin
+    // expedition replaces its prompts along with the sighting predicates.
+    for label in ["MnCupSurveyIntro", "MnCupSurveyTaleIntro", "MnCupSurveyDone"] {
+        catch_survey_text(r, label)?;
+    }
+    for label in [
         "MnCupSurveyQuiz",
-        &[&["In the grove,", "what left the"], &["five-toed tracks?"]],
-    )?;
-    say(
-        r,
         "MnCupSurveyWrong",
-        &[
-            &["Read the prints.", "Also the birch"],
-            &["and the moving", "moss by the pool."],
-        ],
-    )?;
-    say(
-        r,
-        "MnCupSurveyTaleIntro",
-        &[
-            &["Next: BEMIDJI.", "Tall Tale Trail."],
-            &["Follow the dry", "culvert upstream."],
-            &["Help the worker", "and meet both"],
-            &["old guardians.", "Bring your notes."],
-        ],
-    )?;
-    say(
-        r,
         "MnCupSurveyTaleQuiz",
-        &[
-            &["The log has three", "cuts and a curve."],
-            &["Who fits the cuts?"],
-        ],
-    )?;
-    say(
-        r,
         "MnCupSurveyTaleWrong",
-        &[
-            &["Check the camp", "record again."],
-            &["The blue clay", "from the hoof is"],
-            &["not the same clue", "as three fingers."],
-        ],
-    )?;
-    say(
-        r,
-        "MnCupSurveyDone",
-        &[
-            &["Now both trails", "can be mapped."],
-            &["No more rumors!", "See our clerk."],
-        ],
-    )?;
+    ] {
+        scene_text(r, label)?;
+    }
     body(
         r,
         "MnCupSurveyCurator",
@@ -739,41 +697,18 @@ fn survey(r: &mut MapModule) -> Result<()> {
         vec![c("jumptext", &["MnCupSurveyDone"])],
     );
     prize(r, "MnCupSurveyPrize", TALE, REPORT, "PP_UP", "3")?;
-    talk(
-        r,
-        "MnCupSurveyBoard",
-        &[
-            &["FIELD NOTES", "1. STILLROOT"],
-            &["2. TALL TALE", "Read every clue."],
-        ],
-    )?;
+    catch_survey_text(r, "MnCupSurveyBoardText")?;
+    body(r, "MnCupSurveyBoard", vec![c("jumptext", &["MnCupSurveyBoardText"])]);
     sign(r, "MnCupSurveyBoard", 6, 4);
     Ok(())
 }
-const GROVE_CLUES: &[(&str, &[&[&str]])] = &[
-    ("MnAncientMossText", &[
-        &["A long braid of", "moss hangs loose."],
-        &["The birches sway", "away from the"],
-        &["pool, but the moss", "draws toward it."],
-        &["It pulls back as", "you reach for it."],
-    ]),
-    ("MnAncientRevealedText", &[
-        &["Crunch. A birch", "steps out by the"],
-        &["pool. VERGLOOM", "shakes off snow."],
-        &["Follow the raised", "middle trail north"],
-        &["and approach it", "from the south."],
-    ]),
-    ("MnCupGrovePrompt", &[
-        &["The prints lead", "to the pool."],
-        &["What moved against", "the wind?"],
-    ]),
-];
+const GROVE_CLUES: &[&str] = &["MnAncientMossText", "MnAncientRevealedText", "MnCupGrovePrompt"];
 
 /// A baked Cup already owns all three labels. Check every original before
 /// replacing only dialogue, never create a missing cue or change a receipt.
 fn refresh_baked_grove_clues(scripts: &mut crate::MapScripts) -> Result<bool> {
-    for (label, _) in GROVE_CLUES {
-        let old = scripts.get(*label).with_context(|| format!("missing baked grove clue {label}"))?;
+    for &label in GROVE_CLUES {
+        let old = scripts.get(label).with_context(|| format!("missing baked grove clue {label}"))?;
         ensure!(old.as_array().is_some_and(|rows| {
             !rows.is_empty() && rows.iter().all(|row| {
                 matches!(row.get("command").and_then(Value::as_str),
@@ -782,11 +717,8 @@ fn refresh_baked_grove_clues(scripts: &mut crate::MapScripts) -> Result<bool> {
         }), "baked grove clue is not dialogue {label}");
     }
     let mut replacements = Vec::new();
-    for &(label, pages) in GROVE_CLUES {
-        let native = pages.iter().map(|lines| AuthoredDialoguePage {
-            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
-        }).collect::<Vec<_>>();
-        let revised = authored_dialogue::compile(&native)?;
+    for &label in GROVE_CLUES {
+        let revised = scene_pages(label)?;
         if scripts.get(label) != Some(&revised) {
             replacements.push((label, revised));
         }
@@ -813,6 +745,42 @@ fn refresh_baked_stillroot(data: &mut GameDataSet) -> Result<()> {
     Ok(())
 }
 
+// A preinstalled Cup may predate the optional sighting-based expedition.
+// Its earlier survey still asks for catches until that branch is installed.
+fn refresh_baked_cup(data: &mut GameDataSet) -> Result<()> {
+    refresh_baked_stillroot(data)?;
+    let expedition = data.saved_story_event_constant_declares_flag(SURVEY_WON);
+    for map in [
+        LOBBY,
+        "MnChampionAnnex",
+        "MnChampionTrials",
+        "MnChampionFinal",
+        "MnChampionSurvey",
+        "MnStillrootGrove",
+    ] {
+        let Some(room) = data.maps.get(map) else { continue };
+        let mut updates = BTreeMap::new();
+        for label in room.script_text_bodies.keys() {
+            if !label.starts_with("MnCup") && !label.starts_with("MnField") {
+                continue;
+            }
+            let source = if expedition { label.as_str() } else { catch_survey_label(label) };
+            if let Some(pages) = scene_dialogue().get(source)
+                && room.scripts.get(label).is_some_and(|old| old != pages)
+            {
+                updates.insert(label.clone(), pages.clone());
+            }
+        }
+        if !updates.is_empty() {
+            crate::world_quests_north::edit(data, map, |room| {
+                room.scripts.extend(updates);
+                Ok(())
+            })?;
+        }
+    }
+    Ok(())
+}
+
 fn stillroot(data: &mut GameDataSet) -> Result<()> {
     let mut r = data.maps["MnStillrootGrove"].clone();
     let ready = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
@@ -833,32 +801,17 @@ fn stillroot(data: &mut GameDataSet) -> Result<()> {
     }
     code.extend([c("opentext", &[]), c("sjump", &["MnCupGroveGuess"])]);
     body(&mut r, "MnAncientCheckTracks", code);
-    talk(
-        &mut r,
-        "MnCupGroveTimber",
-        &[&["Look for a fallen", "birch near the"], &["west path."]],
-    )?;
-    talk(
-        &mut r,
-        "MnCupGrovePrint",
-        &[&["Check the snow", "at the center"], &["of the grove."]],
-    )?;
-    talk(
-        &mut r,
-        "MnCupGroveMoss",
-        &[
-            &["Look for hanging", "moss on the east"],
-            &["bank of the pool."],
-        ],
-    )?;
+    for label in ["MnCupGroveTimber", "MnCupGrovePrint", "MnCupGroveMoss"] {
+        scene_talk(&mut r, label)?;
+    }
     // The three native clue receipts and existing deduction are unchanged.
     // Give the natural trace that makes the correct answer inferable even
     // without knowing the old script or selecting every menu item.
     for label in ["MnAncientMossText","MnAncientRevealedText"] {
         ensure!(r.scripts.contains_key(label),"missing original grove clue {label}");
     }
-    for &(label, pages) in GROVE_CLUES {
-        say(&mut r, label, pages)?;
+    for &label in GROVE_CLUES {
+        scene_text(&mut r, label)?;
     }
     choice(
         &mut r,
@@ -871,14 +824,7 @@ fn stillroot(data: &mut GameDataSet) -> Result<()> {
         ],
         "MnCupGroveCancel",
     )?;
-    say(
-        &mut r,
-        "MnCupGroveTry",
-        &[
-            &["Something moved", "against the wind."],
-            &["Inspect any clue", "to try again."],
-        ],
-    )?;
+    scene_text(&mut r, "MnCupGroveTry")?;
     body(&mut r, "MnCupGroveWrong", read_close("MnCupGroveTry"));
     body(&mut r, "MnCupGroveCancel", close());
     body(
@@ -906,7 +852,7 @@ impl GameDataSet {
             return Ok(());
         }
         if self.maps.contains_key("MnChampionAnnex") {
-            return refresh_baked_stillroot(self);
+            return refresh_baked_cup(self);
         }
         flags(self)?;
         let mut art = Art::new(0)?;
@@ -989,25 +935,8 @@ impl GameDataSet {
         actor(&mut a, "MnCupAttendant", "SPRITE_RECEPTIONIST", 5, 6);
         actor(&mut a, "MnCupFieldDesk", "SPRITE_FISHER", 22, 6);
         actor(&mut a, "MnCupPrize", "SPRITE_CLERK", 20, 12);
-        talk(
-            &mut a,
-            "MnCupAttendant",
-            &[
-                &["CHAMPION CUP", "Four rounds."],
-                &["VAREL, BRANNIC,", "then NOREK."],
-                &["Then REED waits.", "Heal between them."],
-                &["Each win stays."],
-                &["North door:", "the trial hall."],
-            ],
-        )?;
-        say(
-            &mut a,
-            "MnCupFieldOffer",
-            &[
-                &["The trail survey", "needs a veteran."],
-                &["Visit our field", "station?"],
-            ],
-        )?;
+        scene_talk(&mut a, "MnCupAttendant")?;
+        catch_survey_text(&mut a, "MnCupFieldOffer")?;
         body(
             &mut a,
             "MnCupFieldDesk",
@@ -1039,11 +968,6 @@ impl GameDataSet {
             ids[0],
             WINS[0],
             None,
-            &[
-                &["Back for more?", "Six partners."],
-                &["LV 63-66.", "Let's go!"],
-            ],
-            &[&["That's one round.", "BRANNIC is next."]],
         )?;
         fight(
             &mut t,
@@ -1052,11 +976,6 @@ impl GameDataSet {
             ids[1],
             WINS[1],
             Some(WINS[0]),
-            &[
-                &["I heard you won.", "Six partners."],
-                &["LV 66-69.", "Ready?"],
-            ],
-            &[&["Great work.", "NOREK is next."]],
         )?;
         fight(
             &mut t,
@@ -1065,20 +984,11 @@ impl GameDataSet {
             ids[2],
             WINS[2],
             Some(WINS[1]),
-            &[
-                &["Ice is nothing", "without balance."],
-                &["Six partners.", "LV 69-72."],
-            ],
-            &[&["The final awaits", "through the door."]],
         )?;
         door(&mut t, "MnCupBackAnnex", 13, 19);
         body(&mut t, "MnCupBackAnnex", warp_to(ANNEX, 13, 2));
         door(&mut t, "MnCupEnterFinal", 13, 0);
-        say(
-            &mut t,
-            "MnCupFinalBlocked",
-            &[&["Win all 3 rounds", "to open the final."]],
-        )?;
+        scene_text(&mut t, "MnCupFinalBlocked")?;
         guard_door(
             &mut t,
             "MnCupEnterFinal",
@@ -1090,14 +1000,7 @@ impl GameDataSet {
         )?;
         actor(&mut f, "MnCupReed", "SPRITE_MN_RIVAL_REED", 14, 6);
         actor(&mut f, "MnCupFinalReferee", "SPRITE_GYM_GUIDE", 22, 8);
-        talk(
-            &mut f,
-            "MnCupFinalReferee",
-            &[
-                &["REED won his side", "of the bracket."],
-                &["Both of you", "earned this."],
-            ],
-        )?;
+        scene_talk(&mut f, "MnCupFinalReferee")?;
         fight(
             &mut f,
             "MnCupReed",
@@ -1105,15 +1008,6 @@ impl GameDataSet {
             ids[3],
             WINS[3],
             Some(WINS[2]),
-            &[
-                &["You again!", "I trained hard."],
-                &["Six partners.", "LV 72-76."],
-                &["No excuses.", "Let's finish it."],
-            ],
-            &[
-                &["You got me!", "Next time, though."],
-                &["Your Cup prize", "is at the annex."],
-            ],
         )?;
         door(&mut f, "MnCupFinalBack", 13, 19);
         body(&mut f, "MnCupFinalBack", warp_to(TRIALS, 13, 2));
@@ -1130,15 +1024,7 @@ impl GameDataSet {
             .context("Lobby challenger")?
             .clone();
         lobby.scripts.insert("MnCupLobbyOriginal".into(), old);
-        say(
-            &mut lobby,
-            "MnCupLobbyOffer",
-            &[
-                &["CHAMPION!", "The Cup is open."],
-                &["Four strong foes", "and a field survey"],
-                &["Go to the annex?"],
-            ],
-        )?;
+        catch_survey_text(&mut lobby, "MnCupLobbyOffer")?;
         body(
             &mut lobby,
             "MnLeagueChallenger",
@@ -1172,77 +1058,6 @@ const BIRCH_SEEN: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
 const OX_SEEN: &str = "EVENT_MN_TALL_TALE_OX_REVEALED";
 const KEEPER_SEEN: &str = "EVENT_MN_TALL_TALE_CAMP_KEEPER_REVEALED";
 
-const FIELD_GROVE: &[&[&str]] = &[
-    &["ROWE: The water", "is back. So are"],
-    &["the old stories.", "People want proof."],
-    &["Help mark safe", "paths to keep"],
-    &["visitors away", "from the nests."],
-    &["Take Route 8 to", "STILLROOT GROVE."],
-    &["Read the birch on", "the west path,"],
-    &["prints in snow,", "moss by east pool."],
-    &["Reveal VERGLOOM.", "No catch needed."],
-    &["Return via ELY's", "LEAGUE lobby."],
-    &["Ask the southeast", "challenger for"],
-    &["the ANNEX. Ask", "the east desk for"],
-    &["the FIELD STATION.", "I'll be there."],
-];
-
-const FIELD_TALE: &[&[&str]] = &[
-    &["ROWE: You found", "the birch spirit!"],
-    &["Now for BEMIDJI.", "TALL TALE TRAIL."],
-    &["Read the culvert,", "the tracks and"],
-    &["the timber stack.", "Help the worker."],
-    &["Find the blue ox", "and camp keeper."],
-    &["No catch needed.", "Return via ELY's"],
-    &["LEAGUE lobby. Ask", "the challenger"],
-    &["for the ANNEX.", "Ask its east desk"],
-    &["for the FIELD", "STATION. See you!"],
-];
-
-const FIELD_RECONCILED: &[&[&str]] = &[
-    &["ROWE: Three rare", "POKEMON are seen"],
-    &["on two trails.", "Good evidence!"],
-    &["Now I can mark", "the paths away"],
-    &["from their homes.", "Thanks, CHAMPION."],
-    &["Ask the clerk", "for your PP UP."],
-    &["If you want one", "more challenge,"],
-    &["talk to me again."],
-];
-
-const FIELD_TRIAL_OFFER: &[&[&str]] = &[
-    &["ROWE: Keepers", "guard these paths."],
-    &["My four partners", "patrol the lakes"],
-    &["and the woods.", "Their LV is 58-61."],
-    &["A keeper's match?", "It's your choice."],
-];
-
-const FIELD_TRIAL_WIN: &[&[&str]] = &[
-    &["ROWE: Well done.", "I'd trust your"],
-    &["team on my trail.", "Take a field prize"],
-    &["from me whenever", "you're ready."],
-];
-
-const FIELD_RESTORED: &[&[&str]] = &[
-    &["ROWE: The safe", "paths are marked."],
-    &["Kids can explore", "without chasing"],
-    &["rare POKEMON.", "Let them roam."],
-    &["Thank you for", "knowing their ways"],
-];
-
-const FIELD_DESK_OFFER: &[&[&str]] = &[
-    &["ROWE is planning", "safe trails."],
-    &["Find 3 legends.", "Sightings count."],
-    &["No catch needed.", "Then, if you want,"],
-    &["battle ROWE at", "the station."],
-    &["Visit our station?"],
-];
-
-const FIELD_LOBBY_OFFER: &[&[&str]] = &[
-    &["CHAMPION!", "The Cup is open."],
-    &["Four strong foes", "or help ROWE map"],
-    &["the restored land.", "Your choice."],
-    &["Go to the annex?"],
-];
 
 impl GameDataSet {
     /// Extend the existing optional Champion field survey with a genuine
@@ -1276,14 +1091,10 @@ impl GameDataSet {
         let mut r = self.maps["MnChampionSurvey"].clone();
         // Every prior text label and menu destination remains present, even
         // on an existing save with either completed report or caught rare.
-        say(&mut r, "MnCupSurveyIntro", FIELD_GROVE)?;
-        say(&mut r, "MnCupSurveyTaleIntro", FIELD_TALE)?;
-        say(&mut r, "MnCupSurveyDone", FIELD_RECONCILED)?;
-        talk(&mut r, "MnCupSurveyBoard", &[
-            &["FIELD EXPEDITION", "1. STILLROOT"],
-            &["2. TALL TALE", "Just observe."],
-            &["3. ROWE's trial", "LV 58-61."],
-        ])?;
+        scene_text(&mut r, "MnCupSurveyIntro")?;
+        scene_text(&mut r, "MnCupSurveyTaleIntro")?;
+        scene_text(&mut r, "MnCupSurveyDone")?;
+        scene_talk(&mut r, "MnCupSurveyBoard")?;
         body(&mut r, "MnCupSurveyCurator", vec![
             c("faceplayer", &[]), c("checkevent", &[CHAMP]),
             c("iffalse", &["MnFieldBeforeTitle"]),
@@ -1305,25 +1116,23 @@ impl GameDataSet {
             c("sjump", &["MnFieldTaleReport"]),
         ]);
         body(&mut r, "MnFieldTaleReport", vec![c("opentext", &[]), c("sjump", &["MnCupSurveyTaleMenu"])]);
-        talk(&mut r, "MnFieldBeforeTitle", &[&["Field expedition", "for CHAMPIONS."]])?;
+        scene_talk(&mut r, "MnFieldBeforeTitle")?;
         body(&mut r, "MnCupSurveyComplete", vec![
             c("checkevent", &[SURVEY_WON]), c("iftrue", &["MnFieldRowePrize"]),
             c("sjump", &["MnFieldRowe"]),
         ]);
-        fight(&mut r, "MnFieldRowe", &class, SURVEY_TRAINER, SURVEY_WON, Some(TALE),
-            FIELD_TRIAL_OFFER,
-            FIELD_TRIAL_WIN,
-        )?;
+        fight(&mut r, "MnFieldRowe", &class, SURVEY_TRAINER, SURVEY_WON, Some(TALE))?;
         // The existing clerk PP UP prize remains unchanged. The new reward
         // has its own saved claim with the standard full-Bag retry.
         prize(&mut r, "MnFieldRowePrize", SURVEY_WON, SURVEY_GIFT, "LEFTOVERS", "1")?;
-        talk(&mut r, "MnFieldRowePrizeDone", FIELD_RESTORED)?;
         crate::world_quests_north::edit(self, "MnChampionSurvey", |room| {
             room.scripts = r.scripts;
             Ok(())
         })?;
-        crate::world_quests_north::edit(self, "MnChampionAnnex", |a| say(a, "MnCupFieldOffer", FIELD_DESK_OFFER))?;
-        crate::world_quests_north::edit(self, LOBBY, |lobby| say(lobby, "MnCupLobbyOffer", FIELD_LOBBY_OFFER))?;
+        crate::world_quests_north::edit(self, "MnChampionAnnex", |a| {
+            scene_text(a, "MnCupFieldOffer")
+        })?;
+        crate::world_quests_north::edit(self, LOBBY, |lobby| scene_text(lobby, "MnCupLobbyOffer"))?;
         Ok(())
     }
 }
@@ -1334,7 +1143,7 @@ mod field_story_tests {
     #[test]
     fn baked_grove_refresh_preserves_actions_and_is_idempotent() -> Result<()> {
         let mut scripts = crate::MapScripts::default();
-        for &(label, _) in GROVE_CLUES {
+        for &label in GROVE_CLUES {
             scripts.insert(label.into(), Value::Array(vec![c("text", &["\"Old clue.\""]), c("done", &[])]));
         }
         scripts.insert("MnCupGroveRight".into(), Value::Array(vec![
@@ -1346,7 +1155,7 @@ mod field_story_tests {
         assert!(refresh_baked_grove_clues(&mut scripts)?);
         assert_eq!(scripts.len(), old.len());
         assert_eq!(scripts["MnCupGroveRight"], old["MnCupGroveRight"]);
-        for &(label, _) in GROVE_CLUES {
+        for &label in GROVE_CLUES {
             assert_ne!(scripts[label], old[label]);
         }
         let once = scripts.clone();
@@ -1365,30 +1174,23 @@ mod field_story_tests {
 
     #[test]
     fn post_title_field_story_compiles_exact_pages_and_names_optional_landmarks() -> Result<()> {
-        for pages in [
-            FIELD_GROVE, FIELD_TALE, FIELD_RECONCILED, FIELD_TRIAL_OFFER,
-            FIELD_TRIAL_WIN, FIELD_RESTORED, FIELD_DESK_OFFER, FIELD_LOBBY_OFFER,
-        ] {
-            let native = pages.iter().map(|p| AuthoredDialoguePage {
-                lines: p.iter().map(|l| (*l).to_owned()).collect()
-            }).collect::<Vec<_>>();
-            authored_dialogue::compile(&native)?;
+        use crate::runtime_script_authoring::scene_words as words;
+        for label in ["MnFieldRoweWin", "MnFieldRowePrizeDoneText", "MnCupFieldOffer"] {
+            assert!(!words(label)?.is_empty());
         }
-        let words = |pages: &[&[&str]]| pages.iter()
-            .flat_map(|p| p.iter().copied()).collect::<Vec<_>>().join(" ");
-        let grove = words(FIELD_GROVE);
+        let grove = words("MnCupSurveyIntro")?;
         for cue in ["Route 8", "STILLROOT GROVE", "west path", "prints in snow",
             "moss by east pool", "VERGLOOM", "No catch needed", "LEAGUE lobby", "southeast challenger", "ANNEX", "east desk", "FIELD STATION"] {
             assert!(grove.contains(cue), "missing first field cue {cue}");
         }
-        let tale = words(FIELD_TALE);
+        let tale = words("MnCupSurveyTaleIntro")?;
         for cue in ["BEMIDJI", "TALL TALE TRAIL", "culvert", "tracks", "timber stack",
             "worker", "blue ox", "camp keeper", "No catch needed", "ELY", "LEAGUE lobby", "ANNEX", "east desk", "FIELD STATION"] {
             assert!(tale.contains(cue), "missing second field cue {cue}");
         }
-        assert!(words(FIELD_RECONCILED).contains("Three rare POKEMON are seen on two trails"));
-        assert!(words(FIELD_TRIAL_OFFER).contains("It's your choice."));
-        assert!(words(FIELD_LOBBY_OFFER).contains("Your choice."));
+        assert!(words("MnCupSurveyDone")?.contains("Three rare POKEMON are seen on two trails"));
+        assert!(words("MnFieldRoweOffer")?.contains("It's your choice."));
+        assert!(words("MnCupLobbyOffer")?.contains("Your choice."));
         Ok(())
     }
 }

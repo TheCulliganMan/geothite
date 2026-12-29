@@ -69,17 +69,6 @@ impl GameDataSet {
             None,
             &["LASSERP", "CROWSCARE"],
             "MIRACLE_SEED",
-            &[
-                "We're restoring",
-                "the native prairie.",
-                "Find LASSERP by",
-                "day or CROWSCARE",
-                "after dark in the",
-                "north garden.",
-                "Bring one here",
-                "in your party.",
-            ],
-            &["That's a native", "prairie partner!", "Take this seed."],
             "MART_MN_QT_PRAIRIE",
             &["HEAL_POWDER", "REVIVAL_HERB", "MAX_REPEL"],
         )?;
@@ -91,20 +80,6 @@ impl GameDataSet {
             Some("EVENT_MN_EXTRA_FALLS_SKIER"),
             &["MITWIST", "MISPAIR"],
             "NEVERMELTICE",
-            &[
-                "Field survey!",
-                "The west meadow",
-                "shelters MITWIST",
-                "by day and",
-                "MISPAIR at night.",
-                "Bring either one",
-                "here in your party.",
-                "First, show MARIT",
-                "your battle skills.",
-                "She trains by the",
-                "center of town.",
-            ],
-            &["A fine specimen!", "Take my cold gear."],
             "MART_MN_QT_COLD_GEAR",
             &["ICE_HEAL", "FULL_HEAL", "MAX_REPEL"],
         )?;
@@ -116,16 +91,6 @@ impl GameDataSet {
             None,
             &["HATCHRUSH"],
             "QUICK_CLAW",
-            &[
-                "The beach sandbar",
-                "has quick hatchling",
-                "POKEMON. Look in",
-                "the southeast dune",
-                "grass for HATCHRUSH.",
-                "Show me one and",
-                "I'll share my kit.",
-            ],
-            &["Quick on its feet!", "This suits it."],
             "MART_MN_QT_CANOE",
             &["FAST_BALL", "LURE_BALL", "MAX_REPEL"],
         )?;
@@ -146,19 +111,6 @@ impl GameDataSet {
             Some(ROOST),
             &["DARTDUCK", "MOTHOSAIC"],
             "SHARP_BEAK",
-            &[
-                "Look out at the",
-                "small eastern isle.",
-                "DARTDUCK visits",
-                "during the day.",
-                "MOTHOSAIC flies",
-                "there at night.",
-                "Land on that isle",
-                "and walk its grass.",
-                "Then bring either",
-                "bird or moth here.",
-            ],
-            &["A lovely sight!", "Take this field kit."],
             "MART_MN_QT_BIRDER",
             &["GREAT_BALL", "ULTRA_BALL", "MAX_REPEL"],
         )?;
@@ -170,23 +122,6 @@ impl GameDataSet {
             Some("EVENT_MN_EXTRA_LEECH_ISLAND_NATURALIST"),
             &["LOOBIT", "YODELOON"],
             "SCOPE_LENS",
-            &[
-                "I keep a record",
-                "of the lake birds.",
-                "Bring LOOBIT or",
-                "YODELOON here,",
-                "in your party.",
-                "YODELOON nests in",
-                "pine island grass.",
-                "Reach the island",
-                "from its west gap.",
-                "KNOX is east of",
-                "the rocky ledge.",
-                "Win his battle.",
-                "Bring either bird",
-                "here afterward.",
-            ],
-            &["Good to see a", "lake bird up close!"],
             "MART_MN_QT_LEECH",
             &["LURE_BALL", "FAST_BALL", "FULL_HEAL"],
         )?;
@@ -194,14 +129,13 @@ impl GameDataSet {
     }
 }
 
-fn words(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
+fn words(room: &mut MapModule, label: &str) -> Result<()> {
     ensure!(!room.scripts.contains_key(label), "duplicate {label}");
-    crate::runtime_script_authoring::text(room, label, lines);
-    Ok(())
+    crate::runtime_script_authoring::scene_text(room, label)
 }
-fn end_text(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
+fn end_text(room: &mut MapModule, label: &str) -> Result<()> {
     let t = format!("{label}Text");
-    words(room, &t, lines)?;
+    words(room, &t)?;
     put(
         room,
         label,
@@ -270,8 +204,6 @@ fn field(
     prerequisite: Option<&str>,
     species: &[&str],
     item: &str,
-    offer: &[&str],
-    thanks: &[&str],
     mart: &str,
     stock: &[&str],
 ) -> Result<()> {
@@ -299,18 +231,10 @@ fn field(
     let full = name("Full");
     let prize = name("Prize");
     let story = name("Story");
-    words(
-        &mut room,
-        &prompt,
-        &["Field supplies", "are ready.", "Need anything?"],
-    )?;
-    end_text(&mut room, &info, offer)?;
-    end_text(
-        &mut room,
-        &full,
-        &["Your bag is full.", "I'll hold the gift."],
-    )?;
-    words(&mut room, &prize, thanks)?;
+    words(&mut room, &prompt)?;
+    end_text(&mut room, &info)?;
+    end_text(&mut room, &full)?;
+    words(&mut room, &prize)?;
     put(&mut room, &close, vec![c("closetext", &[]), c("end", &[])])?;
     put(
         &mut room,
@@ -382,47 +306,14 @@ fn mill(data: &mut GameDataSet) -> Result<()> {
         "MnGrandRapidsMillwrightHallTalk0",
         "MnQtMillHost",
     )?;
-    words(
-        &mut room,
-        "MnQtMillStart",
-        &[
-            "Our working model",
-            "has seized. Read",
-            "the wheel plate",
-            "and sluice plate.",
-            "What comes first?",
-        ],
-    )?;
-    words(
-        &mut room,
-        "MnQtMillSecond",
-        &["The axle is free.", "Now where should", "the water go?"],
-    )?;
-    end_text(
-        &mut room,
-        "MnQtMillWrong",
-        &[
-            "That won't work.",
-            "Read the model.",
-            "Keep the water",
-            "moving downstream.",
-        ],
-    )?;
-    end_text(&mut room, "MnQtMillCancel", &["Come back anytime."])?;
-    words(
-        &mut room,
-        "MnQtMillFixed",
-        &[
-            "The model turns!",
-            "Water runs freely.",
-            "We tune your",
-            "partner's moves",
-            "here for 500.",
-        ],
-    )?;
-    words(&mut room, "MnQtMillFee", &["Relearn a move", "for 500?"])?;
-    end_text(&mut room, "MnQtMillPoor", &["You need 500."])?;
-    end_text(&mut room, "MnQtMillDone", &["A fine tune-up!"])?;
+    words(&mut room, "MnQtMillStart")?;
+    words(&mut room, "MnQtMillSecond")?;
+    end_text(&mut room, "MnQtMillWrong")?;
+    end_text(&mut room, "MnQtMillCancel")?;
+    words(&mut room, "MnQtMillFixed")?;
+    words(&mut room, "MnQtMillFee")?;
+    end_text(&mut room, "MnQtMillPoor")?;
+    end_text(&mut room, "MnQtMillDone")?;
     put(
         &mut room,
         "MnQtMillHost",
@@ -617,18 +508,7 @@ fn roost(data: &mut GameDataSet) -> Result<()> {
                 });
         }
     }
-    words(
-        &mut room,
-        "MnQtRoostText",
-        &[
-            "Wings rustle in",
-            "the island grass.",
-            "You record the",
-            "roost's location.",
-            "Show the birder",
-            "a local partner!",
-        ],
-    )?;
+    words(&mut room, "MnQtRoostText")?;
     put(&mut room, "MnQtRoostEnd", vec![c("end", &[])])?;
     put(
         &mut room,

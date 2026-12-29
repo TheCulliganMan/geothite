@@ -3,6 +3,7 @@
 mod dungeons;
 mod trails;
 
+use crate::runtime_script_authoring::{append_pages, scene_pages};
 use crate::{GameDataSet, native_tile_png};
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
@@ -186,61 +187,22 @@ impl GameDataSet {
         }
         // Direction signs point at the actual dry route instead of telling a
         // player to find a path that was never drawn.
-        for (label, pages) in [
-            (
-                "MN_R17_SIGN_01Text",
-                &["BORDER PINES", "North to the FALLS", "Follow gravel."][..],
-            ),
-            (
-                "MN_R17_SIGN_02Text",
-                &["SEDGE TRAIL", "North: ranger hut", "West: berry bank"],
-            ),
-            (
-                "MN_R17_SIGN_03Text",
-                &["MARSH CROSSING", "Stay on dry banks.", "Ice may thaw."],
-            ),
-            (
-                "MN_R17_SIGN_06Text",
-                &["OLD PINES ROOST", "North: old pines", "East: dry ridge"],
-            ),
-            (
-                "MN_R17_FOREST_JUNCTIONText",
-                &["GRANITE DEN: WEST", "RANGER HUT: EAST", "North via ridge."],
-            ),
-            (
-                "MN_R13_SIGN_04Text",
-                &["CEDAR SHELTER", "Heal with HARPER.", "Explore below."],
-            ),
+        for label in [
+            "MN_R17_SIGN_01Text",
+            "MN_R17_SIGN_02Text",
+            "MN_R17_SIGN_03Text",
+            "MN_R17_SIGN_06Text",
+            "MN_R17_FOREST_JUNCTIONText",
+            "MN_R13_SIGN_04Text",
         ] {
-            let mut body = Vec::new();
-            for (i, line) in pages.iter().enumerate() {
-                body.push(crate::runtime_script_authoring::command(
-                    if i == 0 {
-                        "text"
-                    } else if i % 2 == 1 {
-                        "line"
-                    } else {
-                        "para"
-                    },
-                    &[&format!("\"{line}\"")],
-                ));
-            }
-            body.push(crate::runtime_script_authoring::command("done", &[]));
-            if self.map_scripts.contains_key(label) {
-                self.map_scripts
-                    .insert(label.to_owned(), serde_json::Value::Array(body));
+            if let Some(body) = self.map_scripts.get_mut(label) {
+                *body = scene_pages(label)?;
             }
         }
-        if let Some(serde_json::Value::Array(body)) = self.map_scripts.get_mut("MN_R17_SIGN_05Text")
+        if let Some(body) = self.map_scripts.get_mut("MN_R17_SIGN_05Text")
+            && body.as_array().and_then(|rows| rows.last()).is_some_and(|op| op["command"] == "done")
         {
-            if body.last().is_some_and(|c| c["command"] == "done") {
-                let end = body.pop().expect("sign terminator");
-                body.extend([
-                    crate::runtime_script_authoring::command("para", &["\"New ladder to\""]),
-                    crate::runtime_script_authoring::command("line", &["\"the deep survey.\""]),
-                    end,
-                ]);
-            }
+            append_pages(body, "MnGraniteLadderText")?;
         }
         // Reassemble changed dialogues in the installed map closures.
         for &(name, _) in trails::TRAILS {

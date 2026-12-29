@@ -947,8 +947,9 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         c,
         "MnN2SouthDebriefText",
         "02-winona-debrief",
-        &["same hour", "dry spell wouldn't drain two rivers", "Could something be drawing off the water", "TORVEN in MANKATO to check the fields", "ROUTE 1 west back to ROCHESTER", "If you still need a GYM VOUCHER", "NELSON FARM",
-            "two ROUTE 1 trainers", "bluff west of the farm", "VAREL", "ROCHESTER GYM", "ROUTE 2", "MANKATO"],
+        &["Two rivers. Both dropped at dawn", "dry spell", "TORVEN in MANKATO",
+            "farm pumps", "west on ROUTE 1", "Need a voucher?", "JOURNAL", "VAREL",
+            "ROCHESTER GYM", "ROUTE 2 west", "MANKATO GYM"],
         &["MN_W_AIDE", "MN_W_TAMARACK"],
         true,
     )?;

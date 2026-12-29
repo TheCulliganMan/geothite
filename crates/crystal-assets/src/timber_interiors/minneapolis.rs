@@ -10,6 +10,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 use super::{Collection, Interior, PublicRoom};
+use crate::runtime_script_authoring::scene_pages;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule};
 use serde_json::{Value, json};
@@ -49,7 +50,6 @@ struct Visitor {
     tile: [u16; 2],
     sprite: String,
     script: String,
-    lines: Vec<String>,
 }
 
 fn visitors(map: &mut MapModule, plans: &[Visitor]) -> Result<BTreeMap<String, Value>> {
@@ -79,23 +79,8 @@ fn visitors(map: &mut MapModule, plans: &[Visitor]) -> Result<BTreeMap<String, V
             plan.script.clone(),
             json!([command("jumptextfaceplayer", &[&label])]),
         );
-        let mut words = Vec::new();
-        for (i, line) in plan.lines.iter().enumerate() {
-            ensure!(
-                !line.is_empty() && line.chars().count() <= 18 && !line.contains('"'),
-                "landmark text width"
-            );
-            let code = if i == 0 {
-                "text"
-            } else if i % 2 == 0 {
-                "para"
-            } else {
-                "line"
-            };
-            words.push(command(code, &[&format!("\"{line}\"")]));
-        }
-        words.push(command("done", &[]));
-        scripts.insert(label, Value::Array(words));
+        let words = scene_pages(&label)?;
+        scripts.insert(label, words);
         let mut npc = actor.clone();
         npc.x = x;
         npc.y = y;
@@ -382,7 +367,7 @@ mod landmark_tests {
             assert_eq!(plan.blocks[0].len(), w);
             assert_eq!(plan.visitors.len(), 6);
             for visitor in &plan.visitors {
-                assert!(visitor.lines.iter().all(|line| line.chars().count() <= 18));
+                scene_pages(&format!("{}Text", visitor.script))?;
                 let [x, y] = visitor.tile.map(usize::from);
                 assert!(x / 2 >= plan.installed[0].len() || y / 2 >= plan.installed.len());
             }

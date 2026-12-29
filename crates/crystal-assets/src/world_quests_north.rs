@@ -2,7 +2,7 @@
 //! services, the Tall Tale legendary and the Champion's Watershed Watch.
 //! Every receipt is append-only; no actor slots, map geometry or warps move.
 use crate::runtime_script_authoring::{
-    callback, choice as menu_choice, command as c, refresh_event_section, text,
+    callback, choice as menu_choice, command as c, refresh_event_section, say, scene_text,
 };
 use crate::{GameDataSet, MapModule, TrainerPortraitOverrides};
 use anyhow::{Context, Result, ensure};
@@ -66,18 +66,11 @@ const TRAVELER_SPRITE: &str = "SPRITE_MN_VAR_BACKCOUNTRY_GUIDE";
 fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) {
     room.scripts.insert(label.into(), Value::Array(rows));
 }
-fn line(room: &mut MapModule, label: &str, lines: &[&str]) {
+fn line(room: &mut MapModule, label: &str) -> Result<()> {
     let t = format!("{label}Text");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     put(room, label, vec![c("jumptext", &[&t])]);
-}
-fn say(label: &str) -> Vec<Value> {
-    vec![
-        c("opentext", &[]),
-        c("writetext", &[label]),
-        c("waitbutton", &[]),
-        c("closetext", &[]),
-    ]
+    Ok(())
 }
 fn on(flag: &str, target: &str) -> [Value; 2] {
     [c("checkevent", &[flag]), c("iftrue", &[target])]
@@ -111,9 +104,9 @@ fn wrap(room: &mut MapModule, label: &str, old: &str, rows: Vec<Value>) -> Resul
     put(room, label, rows);
     Ok(())
 }
-fn ask(room: &mut MapModule, label: &str, lines: &[&str], yes: &str, no: &str) {
+fn ask(room: &mut MapModule, label: &str, yes: &str, no: &str) -> Result<()> {
     let t = format!("{label}Text");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     put(
         room,
         label,
@@ -126,40 +119,34 @@ fn ask(room: &mut MapModule, label: &str, lines: &[&str], yes: &str, no: &str) {
             go(yes),
         ],
     );
+    Ok(())
 }
-fn menu(room: &mut MapModule, label: &str, lines: &[&str], opts: &[(&str, &str)]) -> Result<()> {
+fn menu(room: &mut MapModule, label: &str, opts: &[(&str, &str)]) -> Result<()> {
     let t = format!("{label}Text");
     let picker = format!("{label}Pick");
     let cancel = format!("{label}Cancel");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     menu_choice(room, &picker, &t, opts, &cancel)?;
     put(room, &cancel, close());
     put(room, label, vec![c("opentext", &[]), go(&picker)]);
     Ok(())
 }
-fn success(room: &mut MapModule, label: &str, flag: &str, lines: &[&str], extras: Vec<Value>) {
+fn success(room: &mut MapModule, label: &str, flag: &str, extras: Vec<Value>) -> Result<()> {
     let t = format!("{label}Text");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     let mut rows = say(&t);
     rows.extend(extras);
     rows.extend([set(flag), end()]);
     put(room, label, rows);
+    Ok(())
 }
-fn prize(room: &mut MapModule, label: &str, flag: &str, item: &str, lines: &[&str]) {
+fn prize(room: &mut MapModule, label: &str, flag: &str, item: &str) -> Result<()> {
     let t = format!("{label}Text");
     let full = format!("{label}Full");
     let again = format!("{label}Again");
-    text(room, &t, lines);
-    line(
-        room,
-        &full,
-        &["Your PACK is full. The result is on record. I will hold your reward here."],
-    );
-    line(
-        room,
-        &again,
-        &["Our work here is done. Thanks for keeping the North in good hands!"],
-    );
+    scene_text(room, &t)?;
+    line(room, &full)?;
+    line(room, &again)?;
     let mut rows = on(flag, &again).to_vec();
     rows.extend(say(&t));
     rows.extend([
@@ -169,13 +156,15 @@ fn prize(room: &mut MapModule, label: &str, flag: &str, item: &str, lines: &[&st
         end(),
     ]);
     put(room, label, rows);
+    Ok(())
 }
-fn revisit(room: &mut MapModule, label: &str, lines: &[&str], old: &str) {
+fn revisit(room: &mut MapModule, label: &str, old: &str) -> Result<()> {
     let t = format!("{label}Text");
-    text(room, &t, lines);
+    scene_text(room, &t)?;
     let mut rows = say(&t);
     rows.push(go(old));
     put(room, label, rows);
+    Ok(())
 }
 fn refusal(room: &mut MapModule, label: &str, next: &str) {
     put(room, label, vec![c("closetext", &[]), go(next)]);
@@ -238,12 +227,7 @@ fn mill_reunion(room: &mut MapModule) -> Result<()> {
         rows.push(c("step_end", &[]));
         put(room, label, rows);
     }
-    text(room, "MnWqnMillReunionText", &[
-        "FINN: Two rings. That's everyone accounted for!",
-        "OATLET! You kept the bell going while we were gone.",
-        "No one has to wait by the river for us now. I'll tell the crew at the depot we're home.",
-        "Thank you for coming back to GRAND RAPIDS. I'll remember those two rings.",
-    ]);
+    scene_text(room, "MnWqnMillReunionText")?;
     let mut rows = vec![
         c("disappear", &[OATLET]),
         c("moveobject", &[OATLET, "9", "10"]),
@@ -284,61 +268,15 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
         "MnWqnMillOrdinary",
         start,
     )?;
-    ask(
-        room,
-        "MnWqnMillOffer",
-        &[
-            "ARLO: My old wheel still turns. My apprentices used to learn on it before battling.",
-            "The river LIBRARY has our notebook. Want to try the old wheelwright's test?",
-        ],
-        "MnWqnMillAccept",
-        "MnWqnMillDecline",
-    );
+    ask(room, "MnWqnMillOffer", "MnWqnMillAccept", "MnWqnMillDecline")?;
     refusal(room, "MnWqnMillDecline", "MnWqnMillOrdinary");
-    success(
-        room,
-        "MnWqnMillAccept",
-        MILL,
-        &[
-            "The RIVER LIBRARY is southeast of this museum, just north of the DEPOT. Read the RIVER NOTEBOOK on its north shelf. Then try my working mill model on this museum's north wall.",
-        ],
-        vec![],
-    );
-    line(
-        room,
-        "MnWqnMillNeedNote",
-        &[
-            "The RIVER LIBRARY is just north of the DEPOT. Stand below the north shelf and press A to read its RIVER NOTEBOOK. You don't need to borrow it.",
-        ],
-    );
-    line(
-        room,
-        "MnWqnMillNeedWheel",
-        &[
-            "Now work the mill model to the right of the crosscut saw. Leave room for the river to flow.",
-        ],
-    );
-    ask(
-        room,
-        "MnWqnMillChallenge",
-        &[
-            "ARLO: Your wheel turns! OATLET likes to carry the timber. My other two partners keep the mill running.",
-            "Ready for the apprentice battle?",
-        ],
-        "MnWqnMillBattle",
-        "MnWqnMillBattleNo",
-    );
+    success(room, "MnWqnMillAccept", MILL, vec![])?;
+    line(room, "MnWqnMillNeedNote")?;
+    line(room, "MnWqnMillNeedWheel")?;
+    ask(room, "MnWqnMillChallenge", "MnWqnMillBattle", "MnWqnMillBattleNo")?;
     put(room, "MnWqnMillBattleNo", close());
-    text(
-        room,
-        "MnWqnMillBattleWonText",
-        &["ARLO: Even the old wheel can't keep up with your team! Well done."],
-    );
-    text(
-        room,
-        "MnWqnMillBattleLostText",
-        &["ARLO: Rest up. The wheel is not going anywhere."],
-    );
+    scene_text(room, "MnWqnMillBattleWonText")?;
+    scene_text(room, "MnWqnMillBattleLostText")?;
     put(
         room,
         "MnWqnMillBattle",
@@ -354,24 +292,8 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
             go("MnWqnMillPrize"),
         ],
     );
-    prize(
-        room,
-        "MnWqnMillPrize",
-        MILL_PRIZE,
-        "METAL_COAT",
-        &[
-            "ARLO: Look at the old gear. My father used this METAL COAT to teach steelwork. Keep it for your partners.",
-            "Your name goes in the apprentice book. You'll always be welcome at this wheel.",
-        ],
-    );
-    revisit(
-        room,
-        "MnWqnMillReturn",
-        &[
-            "ARLO: Your name is in our apprentice book. OATLET still runs to the wheel when you visit!",
-        ],
-        "MnWqnMillOrdinary",
-    );
+    prize(room, "MnWqnMillPrize", MILL_PRIZE, "METAL_COAT")?;
+    revisit(room, "MnWqnMillReturn", "MnWqnMillOrdinary")?;
     let mut wheel = off(MILL, "MnWqnWheelOrdinary").to_vec();
     wheel.extend(on(MILL_WHEEL, "MnWqnWheelOrdinary"));
     wheel.extend(off(MILL_NOTE, "MnWqnMillNeedNote"));
@@ -382,27 +304,14 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
         "MnWqnWheelOrdinary",
         wheel,
     )?;
-    ask(
-        room,
-        "MnWqnWheelChoice",
-        &[
-            "WORKING MILL: The wooden sluice opens into a side channel. The main river flows past.",
-            "Lift the side gate to turn the wheel?",
-        ],
-        "MnWqnWheelTurn",
-        "MnWqnWheelNo",
-    );
+    ask(room, "MnWqnWheelChoice", "MnWqnWheelTurn", "MnWqnWheelNo")?;
     put(room, "MnWqnWheelNo", close());
     success(
         room,
         "MnWqnWheelTurn",
         MILL_WHEEL,
-        &[
-            "You lift the model's gate. The little wheel turns! Water runs past the main channel undisturbed.",
-            "OATLET gives a happy call. Tell ARLO near the bench on the right side of this museum.",
-        ],
         vec![set("EVENT_MN_NORTH_MUSEUM_MILL"), c("cry", &["OATLET"])],
-    );
+    )?;
     Ok(())
 }
 fn mill_library(room: &mut MapModule) -> Result<()> {
@@ -415,17 +324,7 @@ fn mill_library(room: &mut MapModule) -> Result<()> {
         "MnWqnLibraryOrdinary",
         rows,
     )?;
-    success(
-        room,
-        "MnWqnLibraryRead",
-        MILL_NOTE,
-        &[
-            "RIVER NOTEBOOK: Arlo's father drew the mill with two channels.",
-            "Water flows down the MAIN channel. A side gate feeds the wheel. A dam across the main river would trap the fish.",
-            "You sketch the side gate. The LOGGING MUSEUM is northwest of this library. Read the working mill to the right of the crosscut saw.",
-        ],
-        vec![],
-    );
+    success(room, "MnWqnLibraryRead", MILL_NOTE, vec![])?;
     Ok(())
 }
 fn tale_house(room: &mut MapModule) -> Result<()> {
@@ -437,45 +336,14 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
     rows.extend(off(TALE_GATE, "MnWqnTaleAskGate"));
     rows.push(go("MnWqnTaleChoice"));
     wrap(room, "MN_BEMIDJI_ARCHIVIST", "MnWqnTaleOrdinary", rows)?;
-    ask(
-        room,
-        "MnWqnTaleOffer",
-        &[
-            "ARCHIVIST: Grandpa's tale says BABE hauled a whole bunkhouse. His drawing also shows three cuts on a pine.",
-            "I want to label the drawing honestly. Will you find what the mark means?",
-        ],
-        "MnWqnTaleAccept",
-        "MnWqnTaleDecline",
-    );
+    ask(room, "MnWqnTaleOffer", "MnWqnTaleAccept", "MnWqnTaleDecline")?;
     refusal(room, "MnWqnTaleDecline", "MnWqnTaleOrdinary");
-    success(
-        room,
-        "MnWqnTaleAccept",
-        TALE,
-        &[
-            "Talk to the old LOGGER here first. Leave BEMIDJI by its north trail into NORTHWOODS. Ask the attendant in the TALL TALE FOREST GATE on the east side.",
-        ],
-        vec![],
-    );
-    line(
-        room,
-        "MnWqnTaleAskLogger",
-        &["The old logger is across this room. Ask about those three cuts."],
-    );
-    line(
-        room,
-        "MnWqnTaleAskGate",
-        &[
-            "Head north out of BEMIDJI into NORTHWOODS. The TALL TALE FOREST GATE is on the east side. Ask its attendant; you need not enter the trail.",
-        ],
-    );
+    success(room, "MnWqnTaleAccept", TALE, vec![])?;
+    line(room, "MnWqnTaleAskLogger")?;
+    line(room, "MnWqnTaleAskGate")?;
     menu(
         room,
         "MnWqnTaleChoice",
-        &[
-            "ARCHIVIST: A mark to spare the tree, not Grandpa's signature! We have two witnesses.",
-            "How shall we label the display?",
-        ],
         &[
             ("TWO PAGES", "MnWqnTaleBoth"),
             ("FACT ONLY", "MnWqnTaleFact"),
@@ -484,49 +352,19 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
     let mut both = vec![c("closetext", &[]), set(TALE_CHOICE)];
     both.extend(say("MnWqnTaleBothText"));
     both.extend([set(TALE_DONE), go("MnWqnTalePrize")]);
-    text(
-        room,
-        "MnWqnTaleBothText",
-        &[
-            "ARCHIVIST: Two labels. GRANDPA'S TALE and THE LIVING TREE. Now children can enjoy both without mixing them up.",
-        ],
-    );
+    scene_text(room, "MnWqnTaleBothText")?;
     put(room, "MnWqnTaleBoth", both);
     let mut fact = vec![c("closetext", &[])];
     fact.extend(say("MnWqnTaleFactText"));
     fact.extend([set(TALE_DONE), go("MnWqnTalePrize")]);
-    text(
-        room,
-        "MnWqnTaleFactText",
-        &[
-            "ARCHIVIST: The main display tells the real story. I'll tuck Grandpa's tall tale safely in the family album.",
-        ],
-    );
+    scene_text(room, "MnWqnTaleFactText")?;
     put(room, "MnWqnTaleFact", fact);
-    prize(
-        room,
-        "MnWqnTalePrize",
-        TALE_PRIZE,
-        "LEAF_STONE",
-        &[
-            "ARCHIVIST: The logger gave me this LEAF STONE from the old pine trail. Your care for the story deserves it.",
-        ],
-    );
+    prize(room, "MnWqnTalePrize", TALE_PRIZE, "LEAF_STONE")?;
     let mut revisit_branch = on(TALE_CHOICE, "MnWqnTaleReturnBoth").to_vec();
     revisit_branch.push(go("MnWqnTaleReturnFact"));
     put(room, "MnWqnTaleReturn", revisit_branch);
-    revisit(
-        room,
-        "MnWqnTaleReturnBoth",
-        &["ARCHIVIST: Two pages now, the tale and the true mark. Grandpa would have loved it."],
-        "MnWqnTaleOrdinary",
-    );
-    revisit(
-        room,
-        "MnWqnTaleReturnFact",
-        &["ARCHIVIST: I put the true mark on display. Grandpa's sketch is safe in our album."],
-        "MnWqnTaleOrdinary",
-    );
+    revisit(room, "MnWqnTaleReturnBoth", "MnWqnTaleOrdinary")?;
+    revisit(room, "MnWqnTaleReturnFact", "MnWqnTaleOrdinary")?;
     let mut logger = off(TALE, "MnWqnLoggerOld").to_vec();
     logger.extend(on(TALE_MARK, "MnWqnLoggerOld"));
     logger.push(go("MnWqnLoggerTestimony"));
@@ -535,12 +373,8 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
         room,
         "MnWqnLoggerTestimony",
         TALE_MARK,
-        &[
-            "LOGGER: Three cuts mean leave this tree standing. Dad taught me that. A whole crew knew the mark.",
-            "The gate attendant uses it on living pines. Go north out of town into NORTHWOODS to the east-side TALL TALE FOREST GATE. Ask before you label Grandpa's drawing.",
-        ],
         vec![c("showemote", &["EMOTE_HAPPY", "MN_BEMIDJI_LOGGER", "12"])],
-    );
+    )?;
     Ok(())
 }
 fn tale_gate(room: &mut MapModule) -> Result<()> {
@@ -548,32 +382,12 @@ fn tale_gate(room: &mut MapModule) -> Result<()> {
     rows.extend(on(TALE_GATE, "MnWqnGateOrdinary"));
     rows.push(go("MnWqnGateQuestion"));
     wrap(room, "MnTaleGateAttendant", "MnWqnGateOrdinary", rows)?;
-    ask(
-        room,
-        "MnWqnGateQuestion",
-        &[
-            "ATTENDANT: See this pine carving? Three cuts. A sapling grew where the old bunkhouse stood.",
-            "Should a logger LEAVE a tree with those three marks standing?",
-        ],
-        "MnWqnGateRight",
-        "MnWqnGateWrong",
-    );
-    line(
-        room,
-        "MnWqnGateWrong",
-        &["ATTENDANT: No. It's the mark for a tree we LEAVE standing. Try again; there's no rush."],
-    );
+    ask(room, "MnWqnGateQuestion", "MnWqnGateRight", "MnWqnGateWrong")?;
+    line(room, "MnWqnGateWrong")?;
     let mut answer = Vec::new();
     answer.extend(say("MnWqnGateRightText"));
     answer.extend([set(TALE_GATE), end()]);
-    text(
-        room,
-        "MnWqnGateRightText",
-        &[
-            "ATTENDANT: Exactly. The crew leaves those trees for the next generation.",
-            "Take the west door back to NORTHWOODS, then south to BEMIDJI. Tell the archivist in the southwest HERITAGE HOUSE. My father's name is in her ledger, too.",
-        ],
-    );
+    scene_text(room, "MnWqnGateRightText")?;
     put(room, "MnWqnGateRight", answer);
     Ok(())
 }
@@ -590,76 +404,26 @@ fn snow_house(room: &mut MapModule) -> Result<()> {
         "MnWqnSnowOld",
         rows,
     )?;
-    ask(
-        room,
-        "MnWqnSnowOffer",
-        &[
-            "MARTA: My sister runs the mitten bench at the RAINY RIVER warming hut. She won't leave while anyone is out.",
-            "Help us check the route and bring her a safe weather report?",
-        ],
-        "MnWqnSnowAccept",
-        "MnWqnSnowDecline",
-    );
+    ask(room, "MnWqnSnowOffer", "MnWqnSnowAccept", "MnWqnSnowDecline")?;
     refusal(room, "MnWqnSnowDecline", "MnWqnSnowOld");
-    success(
-        room,
-        "MnWqnSnowAccept",
-        SNOW,
-        &[
-            "Read both boards at the WEATHER STATION northeast of town. Then talk to the mitten mender in the Rainy River warming hut.",
-            "The ski guide southeast of the MART can take you to RAINY RIVER. Say YES, then follow the bank east to the hut. Don't cut across thin ice.",
-        ],
-        vec![],
-    );
-    line(
-        room,
-        "MnWqnSnowHint",
-        &[
-            "Read both WEATHER STATION boards northeast of town. Ask the ski guide southeast of the MART to take you to RAINY RIVER. The warming hut is east of the guide there.",
-        ],
-    );
+    success(room, "MnWqnSnowAccept", SNOW, vec![])?;
+    line(room, "MnWqnSnowHint")?;
     let mut done = say("MnWqnSnowFinishText");
     done.extend([set(SNOW_DONE), go("MnWqnSnowPrize")]);
-    text(
-        room,
-        "MnWqnSnowFinishText",
-        &[
-            "MARTA: She can keep the fire going and send people down the safe trail instead! That is the news I wanted.",
-            "I'll mend the spare gloves while she watches the next group.",
-        ],
-    );
+    scene_text(room, "MnWqnSnowFinishText")?;
     put(room, "MnWqnSnowFinish", done);
-    prize(
-        room,
-        "MnWqnSnowPrize",
-        SNOW_PRIZE,
-        "FOCUS_BAND",
-        &[
-            "MARTA: Take this FOCUS BAND. A traveler gave it to us after a bad fall. It might help your partner stand when it matters.",
-        ],
-    );
-    revisit(
-        room,
-        "MnWqnSnowReturn",
-        &[
-            "MARTA: Ina sent the repaired gloves home. The traveler took the marked shore trail and made it safely.",
-        ],
-        "MnWqnSnowOld",
-    );
+    prize(room, "MnWqnSnowPrize", SNOW_PRIZE, "FOCUS_BAND")?;
+    revisit(room, "MnWqnSnowReturn", "MnWqnSnowOld")?;
     Ok(())
 }
 fn snow_weather(room: &mut MapModule) -> Result<()> {
-    for (original, old, act, flag, legacy, lines) in [
+    for (original, old, act, flag, legacy) in [
         (
             "MnInternationalFallsWeatherStationRead0",
             "MnWqnGaugeOld",
             "MnWqnGaugeRead",
             SNOW_GAUGE,
             "EVENT_MN_NORTH_FALLS_GAUGE",
-            &[
-                "THERMOMETER: Falling pressure and a rising wind mean the air can turn quickly.",
-                "Do not trust a calm minute. Mark the hut as the place to wait.",
-            ] as &[&str],
         ),
         (
             "MnInternationalFallsWeatherStationRead1",
@@ -667,17 +431,13 @@ fn snow_weather(room: &mut MapModule) -> Result<()> {
             "MnWqnChartRead",
             SNOW_CHART,
             "EVENT_MN_NORTH_FALLS_CHART",
-            &[
-                "ICE CHART: Blue ice can hide moving water. The marked shore trail stays on firm ground.",
-                "Note: use the marked land trail instead of cutting across the river.",
-            ] as &[&str],
         ),
     ] {
         let mut rows = off(SNOW, old).to_vec();
         rows.extend(on(flag, old));
         rows.push(go(act));
         wrap(room, original, old, rows)?;
-        success(room, act, flag, lines, vec![set(legacy)]);
+        success(room, act, flag, vec![set(legacy)])?;
     }
     Ok(())
 }
@@ -720,13 +480,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
     );
     callback(room, "MAPCALLBACK_OBJECTS", "MnWqnTravelerVisibility");
     refresh_event_section(room);
-    line(
-        room,
-        TRAVELER,
-        &[
-            "TRAVELER: I thought the river was a shortcut. I nearly slipped in. INA said stay by the stove until we know which way is safe.",
-        ],
-    );
+    line(room, TRAVELER)?;
     put(
         room,
         "MnWqnTravelerExit",
@@ -743,30 +497,9 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         "MnWqnMenderOld",
         rows,
     )?;
-    line(
-        room,
-        "MnWqnMenderMissing",
-        &[
-            "INA: Is that Marta's weather report? The ski guide west of this hut can take you back. Read both boards in the FALLS WEATHER STATION northeast of town.",
-        ],
-    );
-    ask(
-        room,
-        "MnWqnMenderAsk",
-        &[
-            "INA: My sister sent you? The route by the river is getting dark. A traveler is warming up here.",
-            "Should I keep the stove lit and use the marked shore trail?",
-        ],
-        "MnWqnMenderSafe",
-        "MnWqnMenderWrong",
-    );
-    line(
-        room,
-        "MnWqnMenderWrong",
-        &[
-            "INA: The chart warns that blue ice hides moving water. I can't risk that. Read it again and tell me what we should do.",
-        ],
-    );
+    line(room, "MnWqnMenderMissing")?;
+    ask(room, "MnWqnMenderAsk", "MnWqnMenderSafe", "MnWqnMenderWrong")?;
+    line(room, "MnWqnMenderWrong")?;
     let mut rows = say("MnWqnMenderSafeText");
     rows.extend([
         c(
@@ -779,14 +512,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         set(SNOW_HUT),
         end(),
     ]);
-    text(
-        room,
-        "MnWqnMenderSafeText",
-        &[
-            "INA: Right. I'll keep the stove lit until they can take the marked LAND TRAIL with the guide.",
-            "PATCHEBEE, mend those mittens! Ask the ski guide west of this hut to take you back. Tell MARTA at the FALLS WARMING HOUSE just south of the weather station.",
-        ],
-    );
+    scene_text(room, "MnWqnMenderSafeText")?;
     put(room, "MnWqnMenderSafe", rows);
     Ok(())
 }
@@ -801,27 +527,9 @@ fn light_keeper(room: &mut MapModule) -> Result<()> {
         "MnWqnLightKeeperOld",
         rows,
     )?;
-    ask(
-        room,
-        "MnWqnLightOffer",
-        &[
-            "LEIF: My niece is painting the two beacons. She thinks every lighthouse looks alike.",
-            "Will you help her see what makes them different?",
-        ],
-        "MnWqnLightAccept",
-        "MnWqnLightDecline",
-    );
+    ask(room, "MnWqnLightOffer", "MnWqnLightAccept", "MnWqnLightDecline")?;
     refusal(room, "MnWqnLightDecline", "MnWqnLightKeeperOld");
-    success(
-        room,
-        "MnWqnLightAccept",
-        LIGHT,
-        &[
-            "Go upstairs to the lantern gallery. Face the telescope and press A. Then go down to the ground floor and read the FOG SIGNAL exhibit. Test its horn!",
-            "At GRAND MARAIS, climb the harbor beacon and use its telescope. Bring all three findings to SIV's ARTIST HOUSE, southwest of the POKEMON CENTER. Come back here if you need a reminder.",
-        ],
-        vec![],
-    );
+    success(room, "MnWqnLightAccept", LIGHT, vec![])?;
     // The invitation persists, but the original keeper used to give only
     // static tower lore on every return, even when the player forgot which
     // exhibit to use. Point to the next real missing interaction, then keep
@@ -832,14 +540,14 @@ fn light_keeper(room: &mut MapModule) -> Result<()> {
     progress.extend(off(LIGHT_MARAIS, "MnWqnKeeperHarbor"));
     progress.push(go("MnWqnKeeperArtist"));
     put(room, "MnWqnLightKeeperProgress", progress);
-    for (label, lines) in [
-        ("MnWqnKeeperCliff", &["LEIF: Go upstairs to the lantern gallery. Face the telescope and press A. We still need the cliff light."][..]),
-        ("MnWqnKeeperHorn", &["LEIF: Take the stairs down to the ground floor. Read the FOG SIGNAL exhibit and say YES to test its horn."][..]),
-        ("MnWqnKeeperHarbor", &["LEIF: You've checked this tower! Head north to GRAND MARAIS. Climb the harbor beacon and use its telescope."][..]),
-        ("MnWqnKeeperArtist", &["LEIF: All three findings are ready. Talk to SIV in the ARTIST HOUSE southwest of the GRAND MARAIS POKEMON CENTER."][..]),
-        ("MnWqnKeeperReward", &["LEIF: SIV still has your gift at the GRAND MARAIS ARTIST HOUSE southwest of the POKEMON CENTER. Leave room in your PACK."][..]),
+    for label in [
+        "MnWqnKeeperCliff",
+        "MnWqnKeeperHorn",
+        "MnWqnKeeperHarbor",
+        "MnWqnKeeperArtist",
+        "MnWqnKeeperReward",
     ] {
-        revisit(room, label, lines, "MnWqnLightKeeperOld");
+        revisit(room, label, "MnWqnLightKeeperOld")?;
     }
     Ok(())
 }
@@ -849,13 +557,12 @@ fn light_telescope(
     old: &str,
     act: &str,
     flag: &str,
-    lines: &[&str],
 ) -> Result<()> {
     let mut rows = off(LIGHT, old).to_vec();
     rows.extend(on(flag, old));
     rows.push(go(act));
     wrap(room, original, old, rows)?;
-    success(room, act, flag, lines, vec![]);
+    success(room, act, flag, vec![])?;
     Ok(())
 }
 fn light_fog(room: &mut MapModule) -> Result<()> {
@@ -863,34 +570,14 @@ fn light_fog(room: &mut MapModule) -> Result<()> {
     rows.extend(on(LIGHT_HORN, "MnWqnFogOld"));
     rows.push(go("MnWqnFogQuestion"));
     wrap(room, "MnR11SplitRockFogExhibit", "MnWqnFogOld", rows)?;
-    ask(
-        room,
-        "MnWqnFogQuestion",
-        &[
-            "FOG SIGNAL: The cliff station used a separate horn when fog hid the lens.",
-            "The vessel can't see the light. Test the horn signal instead?",
-        ],
-        "MnWqnFogHorn",
-        "MnWqnFogNo",
-    );
-    text(
-        room,
-        "MnWqnFogNoText",
-        &["The lens may be invisible in fog. Read the horn exhibit and try again."],
-    );
+    ask(room, "MnWqnFogQuestion", "MnWqnFogHorn", "MnWqnFogNo")?;
+    scene_text(room, "MnWqnFogNoText")?;
     put(
         room,
         "MnWqnFogNo",
         vec![c("closetext", &[]), c("jumptext", &["MnWqnFogNoText"])],
     );
-    text(
-        room,
-        "MnWqnFogHornText",
-        &[
-            "Two short blasts echo from the model! The ship's card turns toward the shore.",
-            "Remember the difference between a light and a sound signal.",
-        ],
-    );
+    scene_text(room, "MnWqnFogHornText")?;
     let mut horn = vec![
         c("playsound", &["SFX_BOAT"]),
         c("waitsfx", &[]),
@@ -917,34 +604,12 @@ fn light_artist(room: &mut MapModule) -> Result<()> {
         "MnWqnArtistOld",
         rows,
     )?;
-    line(
-        room,
-        "MnWqnArtistSplit",
-        &[
-            "SIV: I'm missing the cliff light. Go to SPLIT ROCK lighthouse. Climb to the lantern gallery and press A at the telescope.",
-        ],
-    );
-    line(
-        room,
-        "MnWqnArtistHorn",
-        &[
-            "SIV: I've got the cliff light! Go back to SPLIT ROCK. Read the ground floor FOG SIGNAL exhibit and say YES to test its horn.",
-        ],
-    );
-    line(
-        room,
-        "MnWqnArtistMarais",
-        &[
-            "SIV: Only our harbor light is missing! Climb the GRAND MARAIS lighthouse and press A at the upstairs telescope. Then come back here.",
-        ],
-    );
+    line(room, "MnWqnArtistSplit")?;
+    line(room, "MnWqnArtistHorn")?;
+    line(room, "MnWqnArtistMarais")?;
     menu(
         room,
         "MnWqnArtistChoice",
-        &[
-            "SIV: One beam from a high cliff, one low above the harbor. Two jobs! I'll paint both.",
-            "Which belongs in the postcard's foreground?",
-        ],
         &[
             ("CLIFF LIGHT", "MnWqnArtistCliff"),
             ("HARBOR LIGHT", "MnWqnArtistHarbor"),
@@ -953,51 +618,19 @@ fn light_artist(room: &mut MapModule) -> Result<()> {
     let mut cliff = vec![c("closetext", &[]), set(LIGHT_CHOICE)];
     cliff.extend(say("MnWqnArtistCliffText"));
     cliff.extend([set(LIGHT_DONE), go("MnWqnLightPrize")]);
-    text(
-        room,
-        "MnWqnArtistCliffText",
-        &[
-            "SIV: A gold beam high on the dark cliff. The little harbor light shines across the corner. I'll send this one to Uncle Leif!",
-        ],
-    );
+    scene_text(room, "MnWqnArtistCliffText")?;
     put(room, "MnWqnArtistCliff", cliff);
     let mut harbor = vec![c("closetext", &[])];
     harbor.extend(say("MnWqnArtistHarborText"));
     harbor.extend([set(LIGHT_DONE), go("MnWqnLightPrize")]);
-    text(
-        room,
-        "MnWqnArtistHarborText",
-        &[
-            "SIV: A bright harbor light and a boat home. The cliff station is far away on the horizon. I'll send this one to Uncle Leif!",
-        ],
-    );
+    scene_text(room, "MnWqnArtistHarborText")?;
     put(room, "MnWqnArtistHarbor", harbor);
-    prize(
-        room,
-        "MnWqnLightPrize",
-        LIGHT_PRIZE,
-        "WATER_STONE",
-        &[
-            "SIV: I found this WATER STONE among the beach agates I was painting. You helped me see the lake properly. Take it along.",
-        ],
-    );
+    prize(room, "MnWqnLightPrize", LIGHT_PRIZE, "WATER_STONE")?;
     let mut artist_return = on(LIGHT_CHOICE, "MnWqnArtistReturnCliff").to_vec();
     artist_return.push(go("MnWqnArtistReturnHarbor"));
     put(room, "MnWqnArtistReturn", artist_return);
-    revisit(
-        room,
-        "MnWqnArtistReturnCliff",
-        &["SIV: Uncle Leif loved the cliff postcard. I painted another one to hang here."],
-        "MnWqnArtistOld",
-    );
-    revisit(
-        room,
-        "MnWqnArtistReturnHarbor",
-        &[
-            "SIV: Uncle Leif recognized the low harbor light! His postcard is on the keeper's shelf now.",
-        ],
-        "MnWqnArtistOld",
-    );
+    revisit(room, "MnWqnArtistReturnCliff", "MnWqnArtistOld")?;
+    revisit(room, "MnWqnArtistReturnHarbor", "MnWqnArtistOld")?;
     Ok(())
 }
 
@@ -1232,10 +865,6 @@ impl GameDataSet {
                 "MnWqnSplitScopeOld",
                 "MnWqnSplitScope",
                 LIGHT_SPLIT,
-                &[
-                    "A wide sweep over the cliff. The beam reaches well out into the open lake. A ship turns away from the rocks.",
-                    "You note the cliff beam for LEIF's niece.",
-                ],
             )
         })?;
         edit(self, "MnGrandMaraisLighthouseLantern", |m| {
@@ -1245,10 +874,6 @@ impl GameDataSet {
                 "MnWqnMaraisScopeOld",
                 "MnWqnMaraisScope",
                 LIGHT_MARAIS,
-                &[
-                    "Through the glass, the low light marks the harbor mouth. A canoe turns in between the breakwaters.",
-                    "You note the harbor light. Bring the lighthouse and horn findings to SIV at the ARTIST HOUSE southwest of the POKEMON CENTER.",
-                ],
             )
         })?;
         edit(self, "MnGrandMaraisArtistHouse", light_artist)?;

@@ -8,8 +8,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::refresh_event_section;
+use crate::runtime_script_authoring::{refresh_event_section, scene_text};
 use crate::{GameDataSet, MapModule};
 
 mod entry_challenge;
@@ -186,147 +185,27 @@ fn validate(data: &GameDataSet, before: &MapModule, room: &MapModule, plan: &Pla
 }
 
 fn dialogue(room: &mut MapModule) -> Result<()> {
-    let edits: &[(&str, &[&str])] = match room.id.as_str() {
+    let labels: &[&str] = match room.id.as_str() {
         "MnBrainerdGym" => &[
-            (
-                "MnBrainerdGymGuideText",
-                &[
-                    "Welcome to the",
-                    "LAKE SCHOOL!",
-                    "LORLA trains west.",
-                    "BRAVEL trains EAST",
-                    "Beat either one.",
-                    "Then win both OR",
-                    "check the red",
-                    "buoy stations.",
-                    "SIVREN is past",
-                    "the north dock.",
-                ],
-            ),
-            (
-                "MnBrainerdShoreEastText",
-                &[
-                    "GUIDE: Go east",
-                    "for BRAVEL, or",
-                    "read the EAST buoy",
-                    "beside the pool.",
-                    "Then try WEST.",
-                    "GRASS hits BANKMAW",
-                ],
-            ),
-            (
-                "MnBrainerdShoreWestText",
-                &[
-                    "GUIDE: LORLA is",
-                    "on the west dock.",
-                    "Beat her, or take",
-                    "EAST buoy notes",
-                    "to the WEST buoy.",
-                    "Watch for rain!",
-                ],
-            ),
-            (
-                "MnFloatFoundText",
-                &[
-                    "DING! TAP! TAP!",
-                    "YODELOON pushes",
-                    "the float onto",
-                    "the dock.",
-                    "BRAVEL: My float!",
-                    "Keep the ring!",
-                    "The north dock is",
-                    "open to SIVREN.",
-                ],
-            ),
+            "MnBrainerdGymGuideText",
+            "MnBrainerdShoreEastText",
+            "MnBrainerdShoreWestText",
+            "MnFloatFoundText",
         ],
         "MnBemidjiGym" => &[
-            (
-                "MnGardenCutText",
-                &[
-                    "GUIDE: HM CUT!",
-                    "Keep it in PACK.",
-                    "No need to teach",
-                    "the move. Face a",
-                    "hedge and press A.",
-                    "The first hedge is",
-                    "just north-west.",
-                    "Start there.",
-                ],
-            ),
-            (
-                "MnGardenForkText",
-                &[
-                    "GUIDE: Welcome to",
-                    "PINE HOUSE!",
-                    "Cut the south",
-                    "hedge. Beat MOSLEN",
-                    "and ELVREN.",
-                    "Then read SUN",
-                    "near the entrance",
-                    "or beat BRINDEL.",
-                    "Try FLYING moves",
-                    "on GRASS types.",
-                ],
-            ),
-            (
-                "MnGardenWestText",
-                &[
-                    "GUIDE: BRINDEL is",
-                    "in the west bed.",
-                    "SUN is next to",
-                    "the entrance.",
-                    "BURROOT dislikes",
-                    "ICE moves!",
-                ],
-            ),
-            (
-                "MnGardenNorthText",
-                &[
-                    "GUIDE: Cut the",
-                    "north hedge next.",
-                    "ORLIS trains in",
-                    "the upper garden.",
-                    "SHEDSTAG is GHOST.",
-                    "Try FIRE!",
-                ],
-            ),
+            "MnGardenCutText",
+            "MnGardenForkText",
+            "MnGardenWestText",
+            "MnGardenNorthText",
         ],
-        "MnLeagueHallOfFame" => &[(
-            "MnElyRecordText",
-            &[
-                "RECORDER: Bring",
-                "every partner.",
-                "Even those who",
-                "sat out the final",
-                "match helped you",
-                "reach this hall.",
-                "Now your names",
-                "join our records.",
-                "CASEY went outside",
-                "to meet the crowd.",
-                "CHAMPION, welcome",
-                "to the HALL OF",
-                "FAME!",
-            ],
-        )],
-        _ => &[],
+        "MnLeagueHallOfFame" => &["MnElyRecordText"],
+        _ => return Ok(()),
     };
-    for (label, lines) in edits {
-        ensure!(
-            room.scripts.contains_key(*label),
-            "missing arena text {label}"
-        );
-        let pages = lines
-            .chunks(2)
-            .map(|pair| AuthoredDialoguePage {
-                lines: pair.iter().map(|line| (*line).to_owned()).collect(),
-            })
-            .collect::<Vec<_>>();
-        room.scripts.insert((*label).into(), compile(&pages)?);
+    for &label in labels {
+        ensure!(room.scripts.contains_key(label), "missing arena text {label}");
+        scene_text(room, label)?;
     }
-    if !edits.is_empty() {
-        room.script_text_bodies = crate::parse_script_text_bodies(&room.id, &room.scripts)?;
-    }
+    room.script_text_bodies = crate::parse_script_text_bodies(&room.id, &room.scripts)?;
     Ok(())
 }
 

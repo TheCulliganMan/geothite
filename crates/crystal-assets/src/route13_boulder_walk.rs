@@ -2,7 +2,7 @@
 //! old clear meadow gives no physical direction or player-readable clue.
 //! Give it an identifiable bluff-foot trail and signs, without changing
 //! any collision, trainer ray, native reward, story gate or actor placement.
-use crate::runtime_script_authoring::command as c;
+use crate::runtime_script_authoring::append_scene;
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 
@@ -24,30 +24,6 @@ const TRAIL: &[(u16, u16)] = &[
     (19, 4),
     (20, 4),
 ];
-
-fn append(room: &mut MapModule, label: &str, pages: &[(&str, &str)]) -> Result<()> {
-    let body = room
-        .scripts
-        .get_mut(label)
-        .and_then(|v| v.as_array_mut())
-        .context("existing native lookout text")?;
-    let done = body.pop().context("empty lookout text")?;
-    ensure!(
-        done["command"] == "done",
-        "native lookout text terminal {label}"
-    );
-    for &(first, second) in pages {
-        for (name, line) in [("para", first), ("line", second)] {
-            ensure!(
-                line.is_ascii() && line.len() <= 18,
-                "native lookout line width"
-            );
-            body.push(c(name, &[&format!("\"{line}\"")]));
-        }
-    }
-    body.push(done);
-    Ok(())
-}
 
 impl GameDataSet {
     pub fn materialize_route13_boulder_walk(&mut self) -> Result<()> {
@@ -121,23 +97,9 @@ impl GameDataSet {
                     .is_some_and(|a| a.iter().any(|v| v.as_str() == Some("\"BOULDER WALK\"")))
             })
         {
-            append(&mut room, shelter, &[("BOULDER WALK", "East below bluff.")])?;
-            append(
-                &mut room,
-                shore,
-                &[
-                    ("LONE BOULDER", "North along shore."),
-                    ("Search its south", "face."),
-                ],
-            )?;
-            append(
-                &mut room,
-                watcher,
-                &[
-                    ("A student hid a", "TM by that rock."),
-                    ("Search its south", "face."),
-                ],
-            )?;
+            append_scene(&mut room, shelter, "MnWalkShelterText")?;
+            append_scene(&mut room, shore, "MnWalkShoreText")?;
+            append_scene(&mut room, watcher, "MnWalkWatcherText")?;
         }
         let label = room
             .attributes

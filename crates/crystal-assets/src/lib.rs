@@ -668,7 +668,6 @@ mod operations_guard;
 mod journey_teams;
 mod journey_lessons;
 mod opening_battles;
-mod northstar_opening_quality;
 pub use opening_battles::OpeningLevels;
 mod trainer_rematches;
 mod gear_rematches;

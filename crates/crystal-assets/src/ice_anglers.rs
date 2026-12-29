@@ -9,10 +9,8 @@ use crystal_core::models::{Trainer, TrainerPartyPokemon};
 use crystal_core::northstar::winter_water as winter;
 use crystal_core::world::map::TilePosition;
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
-use serde_json::{Value, json};
 
-use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{field_trainer_scripts, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 
 struct Angler {
@@ -22,10 +20,6 @@ struct Angler {
     tile: [u16; 2],
     woman: bool,
     team: &'static [(&'static str, u8)],
-    seen: &'static [&'static str],
-    won: &'static [&'static str],
-    lost: &'static [&'static str],
-    after: &'static [&'static str],
 }
 
 const ANGLERS: &[Angler] = &[
@@ -36,15 +30,6 @@ const ANGLERS: &[Angler] = &[
         tile: [29, 15],
         woman: false,
         team: &[("PIKEMAN", 33), ("KEYPOUT", 32)],
-        seen: &[
-            "No bites yet.",
-            "Care for a match?",
-            "A PIKEMAN took",
-            "my lure yesterday.",
-        ],
-        won: &["Ha! You landed", "that one!"],
-        lost: &["Never give up.", "Try another lure."],
-        after: &["Try this hole.", "Use your ROD."],
     },
     Angler {
         map: "MnMilleLacs",
@@ -53,15 +38,6 @@ const ANGLERS: &[Angler] = &[
         tile: [35, 23],
         woman: true,
         team: &[("CRAPPELLER", 34), ("RIMEFOIL", 36), ("TROLLURE", 35)],
-        seen: &[
-            "RIMEFOIL prefers",
-            "these cold waters.",
-            "Let's battle while",
-            "the fish wait.",
-        ],
-        won: &["My line's quiet.", "What a loud match!"],
-        lost: &["Good team!", "Keep it warm."],
-        after: &["Want a RIMEFOIL?", "Try a SUPER ROD."],
     },
     Angler {
         map: "MnLeechLake",
@@ -70,15 +46,6 @@ const ANGLERS: &[Angler] = &[
         tile: [34, 23],
         woman: false,
         team: &[("PIKELING", 33), ("JIGLET", 35), ("SCUTLET", 34)],
-        seen: &[
-            "JIGLET likes",
-            "my bright lure.",
-            "Want to see how",
-            "it battles?",
-        ],
-        won: &["Good catch!", "You're tough!"],
-        lost: &["That's one for me.", "Try again anytime."],
-        after: &["I let the small", "ones swim free."],
     },
     Angler {
         map: "MnLeechLake",
@@ -87,15 +54,6 @@ const ANGLERS: &[Angler] = &[
         tile: [50, 40],
         woman: true,
         team: &[("REEDRAFT", 35), ("CLINKLAW", 36), ("MUDNIP", 37)],
-        seen: &[
-            "I came from the",
-            "island shelter.",
-            "My team enjoys",
-            "a winter outing.",
-        ],
-        won: &["You reeled me in!", "Nice match."],
-        lost: &["Careful! My", "CLINKLAW grips!"],
-        after: &["In spring I fish", "from the island."],
     },
     Angler {
         map: "MnLakeItasca",
@@ -104,15 +62,6 @@ const ANGLERS: &[Angler] = &[
         tile: [25, 16],
         woman: true,
         team: &[("TAPDUCK", 33), ("LEECHIMP", 34), ("REEDRAFT", 35)],
-        seen: &[
-            "These are the",
-            "headwaters!",
-            "TAPDUCK loves",
-            "the shallows.",
-        ],
-        won: &["The best catch", "was a good match!"],
-        lost: &["That's the spirit.", "Keep practicing."],
-        after: &["I release fish", "at the headwaters."],
     },
     Angler {
         map: "MnBoundaryWaters",
@@ -121,15 +70,6 @@ const ANGLERS: &[Angler] = &[
         tile: [13, 18],
         woman: false,
         team: &[("PIKEMAN", 46), ("YODELOON", 45)],
-        seen: &[
-            "Hear that loon?",
-            "YODELOON's awake.",
-            "A match will make",
-            "some noise too.",
-        ],
-        won: &["That echo carried", "across the lake."],
-        lost: &["You're close!", "Train a bit more."],
-        after: &["I keep the shore", "quiet after dark."],
     },
     Angler {
         map: "MnBoundaryWaters",
@@ -138,15 +78,6 @@ const ANGLERS: &[Angler] = &[
         tile: [17, 10],
         woman: true,
         team: &[("CLINKLAW", 45), ("RICELING", 46), ("MUDNIP", 47)],
-        seen: &[
-            "MUDNIP stays by",
-            "my fishing hole.",
-            "Fancy a match",
-            "before we go?",
-        ],
-        won: &["Fine winter", "training, that!"],
-        lost: &["Don't get down.", "Another day, then."],
-        after: &["Pack up your gear", "when you leave."],
     },
     Angler {
         map: "MnDetroitLakes",
@@ -155,15 +86,6 @@ const ANGLERS: &[Angler] = &[
         tile: [11, 26],
         woman: false,
         team: &[("JIGLET", 33), ("TROLLURE", 35), ("CRAPPELLER", 36)],
-        seen: &[
-            "My favorite is",
-            "a big CRAPPELLER.",
-            "We battle to keep",
-            "our hands warm.",
-        ],
-        won: &["What a catch!", "You beat me."],
-        lost: &["My lucky jig", "worked again."],
-        after: &["There's good bait", "near the dock."],
     },
     Angler {
         map: "MnBemidji",
@@ -172,15 +94,6 @@ const ANGLERS: &[Angler] = &[
         tile: [40, 40],
         woman: true,
         team: &[("PIKELING", 32), ("JIGLET", 34), ("SCUTLET", 36)],
-        seen: &[
-            "The ice is thick.",
-            "Watch the holes.",
-            "A match will",
-            "warm us up.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The middle holes", "are worth a try."],
     },
     Angler {
         map: "MnBoundaryWaters",
@@ -189,15 +102,6 @@ const ANGLERS: &[Angler] = &[
         tile: [7, 12],
         woman: false,
         team: &[("YODELOON", 43), ("PIKELING", 45)],
-        seen: &[
-            "I hauled my shack",
-            "out at sunrise.",
-            "Want a battle",
-            "while we wait?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Use a ROD at the", "blue opening."],
     },
     Angler {
         map: "MnBrainerd",
@@ -206,15 +110,6 @@ const ANGLERS: &[Angler] = &[
         tile: [51, 10],
         woman: true,
         team: &[("PIKELING", 28), ("JIGLET", 30)],
-        seen: &[
-            "A quiet bite!",
-            "Not a bad lake.",
-            "Let's see your",
-            "trail partner.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The shack keeps", "my gear dry."],
     },
     Angler {
         map: "MnDetroitLakes",
@@ -223,15 +118,6 @@ const ANGLERS: &[Angler] = &[
         tile: [3, 31],
         woman: false,
         team: &[("JIGLET", 32), ("SCUTLET", 34), ("TROLLURE", 36)],
-        seen: &[
-            "The fish are slow",
-            "under this ice.",
-            "Fancy a match",
-            "to pass the time?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Don't block the", "open fishing hole."],
     },
     Angler {
         map: "MnLakeItasca",
@@ -240,15 +126,6 @@ const ANGLERS: &[Angler] = &[
         tile: [36, 14],
         woman: true,
         team: &[("REEDRAFT", 32), ("LEECHIMP", 34)],
-        seen: &[
-            "I drill a small",
-            "hole, not a road.",
-            "Battle me before",
-            "the line tugs!",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Cold water holds", "some fine catches."],
     },
     Angler {
         map: "MnLeechLake",
@@ -257,15 +134,6 @@ const ANGLERS: &[Angler] = &[
         tile: [46, 16],
         woman: false,
         team: &[("PIKELING", 32), ("JIGLET", 34)],
-        seen: &[
-            "The ice is thick.",
-            "Watch the holes.",
-            "A match will",
-            "warm us up.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The middle holes", "are worth a try."],
     },
     Angler {
         map: "MnMilleLacs",
@@ -274,15 +142,6 @@ const ANGLERS: &[Angler] = &[
         tile: [27, 31],
         woman: true,
         team: &[("PIKEMAN", 31), ("TROLLURE", 33), ("BARBELISK", 36)],
-        seen: &[
-            "I hauled my shack",
-            "out at sunrise.",
-            "Want a battle",
-            "while we wait?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Use a ROD at the", "blue opening."],
     },
     Angler {
         map: "MnR06C00R00",
@@ -291,15 +150,6 @@ const ANGLERS: &[Angler] = &[
         tile: [8, 37],
         woman: false,
         team: &[("PIKELING", 27), ("JIGLET", 29)],
-        seen: &[
-            "A quiet bite!",
-            "Not a bad lake.",
-            "Let's see your",
-            "trail partner.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The shack keeps", "my gear dry."],
     },
     Angler {
         map: "MnR06C00R01",
@@ -308,15 +158,6 @@ const ANGLERS: &[Angler] = &[
         tile: [32, 4],
         woman: true,
         team: &[("JIGLET", 27), ("SCUTLET", 29)],
-        seen: &[
-            "The fish are slow",
-            "under this ice.",
-            "Fancy a match",
-            "to pass the time?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Don't block the", "open fishing hole."],
     },
     Angler {
         map: "MnR07C00R00",
@@ -325,15 +166,6 @@ const ANGLERS: &[Angler] = &[
         tile: [35, 26],
         woman: false,
         team: &[("LOOBIT", 31), ("PIKELING", 33), ("RAKEHORN", 36)],
-        seen: &[
-            "I drill a small",
-            "hole, not a road.",
-            "Battle me before",
-            "the line tugs!",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Cold water holds", "some fine catches."],
     },
     Angler {
         map: "MnR07C00R01",
@@ -342,15 +174,6 @@ const ANGLERS: &[Angler] = &[
         tile: [39, 31],
         woman: true,
         team: &[("PIKELING", 31), ("HATCHRUSH", 33)],
-        seen: &[
-            "The ice is thick.",
-            "Watch the holes.",
-            "A match will",
-            "warm us up.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The middle holes", "are worth a try."],
     },
     Angler {
         map: "MnR08C00R00",
@@ -359,15 +182,6 @@ const ANGLERS: &[Angler] = &[
         tile: [19, 22],
         woman: false,
         team: &[("LEECHURGE", 33), ("HISSIP", 35)],
-        seen: &[
-            "I hauled my shack",
-            "out at sunrise.",
-            "Want a battle",
-            "while we wait?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Use a ROD at the", "blue opening."],
     },
     Angler {
         map: "MnR08C00R01",
@@ -376,15 +190,6 @@ const ANGLERS: &[Angler] = &[
         tile: [44, 20],
         woman: true,
         team: &[("HISSIP", 33), ("CROSSPOUT", 35), ("BANKMAW", 37)],
-        seen: &[
-            "A quiet bite!",
-            "Not a bad lake.",
-            "Let's see your",
-            "trail partner.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The shack keeps", "my gear dry."],
     },
     Angler {
         map: "MnR09C00R00",
@@ -393,15 +198,6 @@ const ANGLERS: &[Angler] = &[
         tile: [56, 31],
         woman: false,
         team: &[("YODELOON", 36), ("PIKELING", 38)],
-        seen: &[
-            "The fish are slow",
-            "under this ice.",
-            "Fancy a match",
-            "to pass the time?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Don't block the", "open fishing hole."],
     },
     Angler {
         // Relocate the same seasonal trainer to the first inland kettle
@@ -413,15 +209,6 @@ const ANGLERS: &[Angler] = &[
         tile: [7, 18],
         woman: true,
         team: &[("SCUTLET", 38), ("BARBELISK", 40)],
-        seen: &[
-            "I drill a small",
-            "hole, not a road.",
-            "Battle me before",
-            "the line tugs!",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Cold water holds", "some fine catches."],
     },
     Angler {
         map: "MnR12C00R00",
@@ -430,15 +217,6 @@ const ANGLERS: &[Angler] = &[
         tile: [30, 26],
         woman: false,
         team: &[("YODELOON", 43), ("PIKELING", 45), ("PIKEMAN", 47)],
-        seen: &[
-            "The ice is thick.",
-            "Watch the holes.",
-            "A match will",
-            "warm us up.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The middle holes", "are worth a try."],
     },
     Angler {
         map: "MnR13C00R00",
@@ -447,15 +225,6 @@ const ANGLERS: &[Angler] = &[
         tile: [10, 15],
         woman: true,
         team: &[("YODELOON", 45), ("PIKELING", 47)],
-        seen: &[
-            "I hauled my shack",
-            "out at sunrise.",
-            "Want a battle",
-            "while we wait?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Use a ROD at the", "blue opening."],
     },
     Angler {
         map: "MnR13C00R01",
@@ -464,15 +233,6 @@ const ANGLERS: &[Angler] = &[
         tile: [51, 16],
         woman: false,
         team: &[("PIKELING", 45), ("PIKEMAN", 47)],
-        seen: &[
-            "A quiet bite!",
-            "Not a bad lake.",
-            "Let's see your",
-            "trail partner.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The shack keeps", "my gear dry."],
     },
     Angler {
         map: "MnR15C00R00",
@@ -481,15 +241,6 @@ const ANGLERS: &[Angler] = &[
         tile: [32, 8],
         woman: true,
         team: &[("MUDNIP", 31), ("RONDIVE", 33), ("POTHOLLOW", 36)],
-        seen: &[
-            "The fish are slow",
-            "under this ice.",
-            "Fancy a match",
-            "to pass the time?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Don't block the", "open fishing hole."],
     },
     Angler {
         map: "MnR18C00R00",
@@ -498,15 +249,6 @@ const ANGLERS: &[Angler] = &[
         tile: [37, 39],
         woman: false,
         team: &[("PIKELING", 31), ("SCUTLET", 33)],
-        seen: &[
-            "I drill a small",
-            "hole, not a road.",
-            "Battle me before",
-            "the line tugs!",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Cold water holds", "some fine catches."],
     },
     Angler {
         map: "MnR18C00R00",
@@ -515,15 +257,6 @@ const ANGLERS: &[Angler] = &[
         tile: [44, 47],
         woman: true,
         team: &[("PIKELING", 31), ("SCUTLET", 33)],
-        seen: &[
-            "The ice is thick.",
-            "Watch the holes.",
-            "A match will",
-            "warm us up.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The middle holes", "are worth a try."],
     },
     Angler {
         map: "MnR18C00R00",
@@ -532,15 +265,6 @@ const ANGLERS: &[Angler] = &[
         tile: [18, 51],
         woman: false,
         team: &[("PIKELING", 31), ("SCUTLET", 33), ("PIKEMAN", 36)],
-        seen: &[
-            "I hauled my shack",
-            "out at sunrise.",
-            "Want a battle",
-            "while we wait?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Use a ROD at the", "blue opening."],
     },
     Angler {
         map: "MnR18C01R00",
@@ -549,15 +273,6 @@ const ANGLERS: &[Angler] = &[
         tile: [6, 47],
         woman: true,
         team: &[("TROLLURE", 31), ("JIGLET", 33)],
-        seen: &[
-            "A quiet bite!",
-            "Not a bad lake.",
-            "Let's see your",
-            "trail partner.",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["The shack keeps", "my gear dry."],
     },
     Angler {
         map: "MnR20C00R00",
@@ -566,15 +281,6 @@ const ANGLERS: &[Angler] = &[
         tile: [9, 17],
         woman: false,
         team: &[("YODELOON", 44), ("PIKELING", 46)],
-        seen: &[
-            "The fish are slow",
-            "under this ice.",
-            "Fancy a match",
-            "to pass the time?",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Don't block the", "open fishing hole."],
     },
     Angler {
         map: "MnR20C01R00",
@@ -583,15 +289,6 @@ const ANGLERS: &[Angler] = &[
         tile: [42, 12],
         woman: true,
         team: &[("PIKEMAN", 44), ("KEYPOUT", 46), ("SCUTLET", 49)],
-        seen: &[
-            "I drill a small",
-            "hole, not a road.",
-            "Battle me before",
-            "the line tugs!",
-        ],
-        won: &["That was warm!", "Great match."],
-        lost: &["Keep trying.", "The lake can wait."],
-        after: &["Cold water holds", "some fine catches."],
     },
     Angler {
         map: "MnGrandRapids",
@@ -600,10 +297,6 @@ const ANGLERS: &[Angler] = &[
         tile: [35,39],
         woman: true,
         team: &[("YODELOON",36),("PIKEMAN",38)],
-        seen: &["The old mill pond", "has frozen solid.", "PIKEMAN came up", "through this hole!"],
-        won: &["What a catch!", "The ice is quiet."],
-        lost: &["There's time for", "another cast."],
-        after: &["The west shack is", "good for shelter.", "Fish a center hole", "with your ROD."],
     },
     Angler {
         map: "MnR11C00R01",
@@ -612,10 +305,6 @@ const ANGLERS: &[Angler] = &[
         tile: [10,36],
         woman: false,
         team: &[("TORROUT",39),("BARBELISK",43)],
-        seen: &["Up above the lake,", "this pond freezes.", "TORROUT still bite", "under the ice!"],
-        won: &["A lively catch!", "Well played."],
-        lost: &["Keep your gloves", "on in this cold!"],
-        after: &["Fish this pond.", "Superior is open."],
     },
     Angler {
         map: "MnR11C00R02",
@@ -624,10 +313,6 @@ const ANGLERS: &[Angler] = &[
         tile: [10,12],
         woman: true,
         team: &[("RILLBOW",39),("SCUTLET",41)],
-        seen: &["The woods shelter", "this little pond.", "I brought SCUTLET", "for a snow battle."],
-        won: &["That warmed me up!"],
-        lost: &["The fish can wait.", "Try again."],
-        after: &["Use your ROD in", "the little hole."],
     },
 ];
 
@@ -777,49 +462,10 @@ fn build_trainer(data: &GameDataSet, template: &Trainer, row: &Angler) -> Result
     Ok(trainer)
 }
 
-fn text(lines: &[&str]) -> Result<Value> {
-    let pages: Vec<_> = lines
-        .chunks(2)
-        .map(|lines| AuthoredDialoguePage {
-            lines: lines.iter().map(|line| (*line).into()).collect(),
-        })
-        .collect();
-    compile(&pages)
-}
-
-fn scripts(row: &Angler, flag: &str) -> Result<BTreeMap<String, Value>> {
-    let id = identity(row);
-    let seen = format!("{id}Seen");
-    let won = format!("{id}Won");
-    let lost = format!("{id}Lost");
-    let after = format!("{id}After");
-    let revisit = format!("{id}ReturnText");
-    Ok(BTreeMap::from([
-        (
-            id.clone(),
-            json!([c(
-                "trainer",
-                &[class(row), &id, flag, &seen, &won, &lost, &after]
-            )]),
-        ),
-        (
-            after,
-            json!([
-                c("endifjustbattled", &[]),
-                c("jumptextfaceplayer", &[&revisit])
-            ]),
-        ),
-        (seen, text(row.seen)?),
-        (won, text(row.won)?),
-        (lost, text(row.lost)?),
-        (revisit, text(row.after)?),
-    ]))
-}
-
 fn publish(data: &mut GameDataSet, room: &mut MapModule, row: &Angler, flag: &str) -> Result<()> {
     placement(data, room, row)?;
     let id = identity(row);
-    let rows = scripts(row, flag)?;
+    let rows = field_trainer_scripts(class(row), &id, flag)?;
     ensure!(
         rows.keys()
             .all(|k| !room.scripts.contains_key(k) && !data.map_scripts.contains_key(k)),
@@ -939,18 +585,14 @@ mod tests {
     #[test]
     fn all_winter_angler_dialogue_compiles_native_pages() -> Result<()> {
         for row in ANGLERS {
-            for (kind, lines) in [
-                ("seen", row.seen), ("won", row.won),
-                ("lost", row.lost), ("return", row.after),
-            ] {
-                text(lines).with_context(|| format!("winter angler {}/{kind}", row.suffix))?;
-            }
-            // Exercise the same complete script assembly used by runtime
-            // materialization, including the actual revisit text label.
-            let rows = scripts(row, &format!("EVENT_{}_WON", identity(row)))
+            let id = identity(row);
+            let rows = field_trainer_scripts(class(row), &id, &format!("EVENT_{id}_WON"))
                 .with_context(|| format!("winter angler script {}", row.suffix))?;
+            for suffix in ["Seen", "Won", "Lost", "ReturnText"] {
+                let label = format!("{id}{suffix}");
+                assert!(rows[&label].as_array().is_some_and(|pages| !pages.is_empty()));
+            }
             assert_eq!(rows.len(), 6, "{} script set", row.suffix);
-            assert!(rows.contains_key(&format!("{}ReturnText", identity(row))));
         }
         Ok(())
     }

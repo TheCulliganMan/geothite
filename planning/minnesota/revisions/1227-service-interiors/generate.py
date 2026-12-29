@@ -601,11 +601,7 @@ def build(geo):
     if nw>ow:
         for x in range(cols,W-2):
             if blocks[x//2]==wall and blocks[nw+x//2]==fl:
-                msgs=(
-                    {'urban':('Pulse monitoring','Watch the rhythm.'),'north':('Warming station','For chilly paws.'),'harbor':('Field care kits','For shore trips.'),'prairie':('First aid supplies','Keep them dry.'),'river':('Medical supplies','For long trips.')}[region] if isclinic else
-                    {'urban':('Item counter','Ask at the till.'),'north':('Trail supplies','Pack for cold.'),'harbor':('Tackle and kits','For lake trips.'),'prairie':('Farm supplies','Fresh local stock.'),'river':('River supplies','Pack before hikes.')}[region] if ismart else
-                    {'MnMinneapolisBookbinder':('Binding tools','For old books.'),'MnMinneapolisPrintShop':('The printing press','Ink dries here.'),'MnStCloudStoneWorks':('Granite samples','Gray and rose.'),'MnMinneapolisCouriersDesk':('Parcel sorting','Check each label.')} .get(id,('Field equipment','Keep it ready.')))
-                notes=[{'at':[x,1],'lines':[[*msgs]]}];break
+                notes=[{'at':[x,1]}];break
     out.append(dict(id=id,bank=g['bank'],old_width=ow,width=nw,height=h,old=old,blocks=blocks,draw=draw,notes=notes))
  return out
 if __name__=='__main__':

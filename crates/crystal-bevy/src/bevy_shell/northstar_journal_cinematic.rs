@@ -1,7 +1,7 @@
 //! Direct, state-derived handoffs for the cinematic Minnesota journey.
 //! A missed cutscene never grants an earned quest result. A later legacy
 //! milestone is sufficient to avoid sending older saves back to the opening.
-use super::super::Landscape::Bluffs;
+use super::super::{Landscape::Bluffs, cards};
 use super::{City, Entry, Farm, Harbor, Pines, Rail, Road, Town, note_at};
 use std::collections::BTreeSet;
 
@@ -30,12 +30,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("ELY"),
                 Pines,
                 "WATERSHED WATCH",
-                [
-                    "SURVEYOR ANJA WAITS",
-                    "INSIDE ELY CENTER.",
-                    "HELP THE WILDLIFE",
-                    "RETURN TO ITS HOME.",
-                ],
+                cards::WATCH_BEGIN,
             ))
         } else if !has("EVENT_MN_WATCH_FISH") {
             Some(note_at(
@@ -140,24 +135,14 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Road(8),
                 Pines,
                 "WATERSHED STEWARD",
-                [
-                    "RETURN TO ANJA AT",
-                    "THE GROVE ENTRANCE.",
-                    "REGISTER YOUR RESCUES",
-                    "AND CLAIM YOUR GIFT.",
-                ],
+                cards::WATCH_REPORT,
             ))
         } else if !has("EVENT_MN_WATCH_GIFT") {
             Some(note_at(
                 Road(8),
                 Pines,
                 "WATERSHED STEWARD",
-                [
-                    "THE WATCH IS COMPLETE.",
-                    "ANJA STILL HAS YOUR",
-                    "LUCKY EGG. RETURN",
-                    "WHEN YOU HAVE SPACE.",
-                ],
+                cards::WATCH_REWARD,
             ))
         } else {
             None
@@ -283,12 +268,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("ELY"),
                 Pines,
                 "WATERSHED STEWARD",
-                [
-                    "THREE WILDLIFE RESCUES.",
-                    "THE FIELD WATCH IS",
-                    "COMPLETE. VISIT THE",
-                    "CHAMPION CUP IN ELY.",
-                ],
+                cards::WATCH_DONE,
             ));
         }
         return None;
@@ -307,12 +287,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("DULUTH"),
                 Harbor,
                 "THE TWO TIMES",
-                [
-                    "ROUTE 10 TO DULUTH.",
-                    "VISIT HARBOR WORKSHOP",
-                    "SOUTH OF THE CLINIC.",
-                    "MEET THE ENGINEER FIRST.",
-                ],
+                cards::HARBOR_NUMBERS,
             ));
         }
         if !has("EVENT_MN_N2_NORTH_BELL_CLEARED") {
@@ -321,12 +296,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Harbor,
                 "THE NORTH BELL",
                 if has("EVENT_MN_N2_NORTH_BELL_GUARD_WON") {
-                    [
-                        "VOSS LOST. GET MANIFEST.",
-                        "THE HOLD SCENE CONTINUES.",
-                        "IF NEEDED, TALK TO THE",
-                        "LOADER OR CADET IN HOLD.",
-                    ]
+                    cards::BELL_MANIFEST
                 } else {
                     [
                         "SOUTHWEST DOCKS: SHIP.",
@@ -358,12 +328,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("BEMIDJI"),
                 Pines,
                 "THE SIGNED REPORT",
-                [
-                    "THE REPORT IS SIGNED.",
-                    "ORLIS IS AT THE GYM.",
-                    "WIN THE PINE BADGE.",
-                    "THEN GO TO THE MINE.",
-                ],
+                cards::MINE_REPORT,
             ));
         }
         return None;
@@ -376,12 +341,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Town("ST PAUL"),
             City,
             "THE CAPITOL BADGE",
-            [
-                "MINA HAS THE DATE.",
-                "CHALLENGE BRANNIC AT",
-                "THE ST. PAUL GYM.",
-                "THEN GO TO ST. CLOUD.",
-            ],
+            cards::MINA_DATE,
         ));
     }
     if sera && !badges[4] && badges[3] {
@@ -389,12 +349,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Town("ST CLOUD"),
             Rail,
             "THE WIND BADGE",
-            [
-                "SERA WARNED NELL.",
-                "CHALLENGE SAVEN AT",
-                "THE ST. CLOUD GYM.",
-                "SAVEN GIVES HM FLY.",
-            ],
+            cards::WIND_BADGE,
         ));
     }
     if badges[5] && (sera || badges[4]) {
@@ -404,12 +359,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Pines,
                 "THE LAST SIGNATURE",
                 if has("EVENT_MN_N2_ITASCA_WITNESSED") {
-                    [
-                        "RETURN EAST ON ROUTE 14.",
-                        "MINA MEETS YOU ON ENTRY.",
-                        "GIVE HER THE RIVER LOG.",
-                        "THEN SHE CAN SIGN IT.",
-                    ]
+                    cards::ITASCA_RETURN
                 } else {
                     [
                         "RETURN TO BEMIDJI.",
@@ -438,12 +388,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("BEMIDJI"),
                 Pines,
                 "MEET THE KEEPERS",
-                [
-                    "ROUTE 8 NORTH TO BEMIDJI.",
-                    "MINA MEETS YOU ON ENTRY.",
-                    "GIVE ELLE'S DAWN TIME.",
-                    "SHE NEEDS THE ITASCA LOG.",
-                ],
+                cards::LEECH_WITNESS,
             ));
         }
         // A pre-cinematic save may already have copied an independent reading.
@@ -479,12 +424,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Pines,
                 "THE SHORE WITNESS",
                 if has("EVENT_MN_SURF_GIFT_RECEIVED") {
-                    [
-                        "ROUTE 7 TO LEECH LAKE.",
-                        "ELLE MEETS YOU ON ENTRY.",
-                        "SHE SAW WHAT HAPPENED.",
-                        "FOLLOW HER LEAD NORTH.",
-                    ]
+                    cards::FIND_ELLE
                 } else {
                     [
                         "EAST PIER N OF OUTFITTER.",
@@ -520,12 +460,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("MANKATO"),
                 Farm,
                 "THE ICE CONVOY",
-                [
-                    "LEAVE TORVEN'S GYM.",
-                    "WATCH THE ICE CONVOY.",
-                    "FOLLOW THE SQUAD NORTH",
-                    "ON ROUTE 3.",
-                ],
+                cards::CONVOY,
             ));
         }
         if !has("EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
@@ -585,12 +520,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("WINONA"),
                 Bluffs,
                 "REPORT TO TAMARACK",
-                [
-                    "IVY'S REPORT IS URGENT.",
-                    "TAKE ROUTE 1 EAST.",
-                    "TAMARACK IS WAITING AT",
-                    "THE WINONA FIELD STATION.",
-                ],
+                cards::IVY_REPORT,
             ));
         }
         // A previously delivered legacy parcel cannot retrigger Ivy's report.
@@ -602,12 +532,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Town("MANKATO"),
             Farm,
             "ACROSS THE PRAIRIE",
-            [
-                "TAKE ROUTE 2 WEST.",
-                "TORVEN IS IN MANKATO.",
-                "ICE BLOCKED THE NORTH",
-                "ROAD. TALK TO TORVEN.",
-            ],
+            cards::TORVEN,
         ));
     }
     None
@@ -846,7 +771,7 @@ mod tests {
             &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED", "N2_NORTH_BELL_GUARD_WON"],
             7,
             "THE NORTH BELL",
-            "VOSS LOST. GET MANIFEST. THE HOLD SCENE CONTINUES. IF NEEDED, TALK TO THE LOADER OR CADET IN HOLD.",
+            "VOSS LOST. THE MANIFEST IS STILL IN THE HOLD. IF NEEDED, ASK THE LOADER OR CADET FOR THE ORDER.",
         );
         check(
             &[

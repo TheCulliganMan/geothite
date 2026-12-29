@@ -2,7 +2,7 @@
 //! All original trainer posts, range, facing, movement, native terrain and
 //! progression gates are retained. Only off-road care actors are appended.
 use crate::minnesota_talk::street_homes::resident;
-use crate::runtime_script_authoring::{command as c, refresh_event_section, text};
+use crate::runtime_script_authoring::{command as c, refresh_event_section, scene_text};
 use crate::{GameDataSet, MapModule, encode_base64_bytes};
 use anyhow::{Context, Result, ensure};
 use serde_json::json;
@@ -14,7 +14,6 @@ struct Care(
     (u16, u16),
     &'static str,
     &'static str,
-    &'static str,
 );
 const CARE: &[Care] = &[
     Care(
@@ -23,7 +22,6 @@ const CARE: &[Care] = &[
         (27, 30),
         "SPRITE_MN_VAR_RIVER_WARDEN",
         "RIGHT",
-        "River rest stop. The cave is worth a look.",
     ),
     Care(
         "MnR05C00R01",
@@ -31,7 +29,6 @@ const CARE: &[Care] = &[
         (26, 8),
         "SPRITE_NURSE",
         "RIGHT",
-        "Need a break before the climb?",
     ),
     Care(
         "MnR07C00R00",
@@ -39,7 +36,6 @@ const CARE: &[Care] = &[
         (49, 40),
         "SPRITE_MN_VAR_RIVER_WARDEN",
         "LEFT",
-        "The two bridges are a long walk. Sit a spell.",
     ),
     Care(
         "MnR07C00R01",
@@ -47,7 +43,6 @@ const CARE: &[Care] = &[
         (14, 30),
         "SPRITE_NURSE",
         "RIGHT",
-        "Welcome to the outlet rest stop!",
     ),
     Care(
         "MnR09C01R00",
@@ -55,7 +50,6 @@ const CARE: &[Care] = &[
         (7, 47),
         "SPRITE_NURSE",
         "UP",
-        "A long way from town, isn't it?",
     ),
     Care(
         "MnR10C00R00",
@@ -63,7 +57,6 @@ const CARE: &[Care] = &[
         (43, 23),
         "SPRITE_NURSE",
         "UP",
-        "Welcome to our mine first-aid post.",
     ),
     Care(
         "MnR11C00R01",
@@ -71,7 +64,6 @@ const CARE: &[Care] = &[
         (37, 12),
         "SPRITE_MN_VAR_RIVER_WARDEN",
         "RIGHT",
-        "Rest here by the overlook. Split Rock Center is to the south.",
     ),
 ];
 
@@ -145,9 +137,12 @@ impl GameDataSet {
                 .get(id)
                 .with_context(|| format!("pacing map {id}"))?
                 .clone();
-            for &Care(_, script, (x, y), sprite, facing, greeting) in
-                CARE.iter().filter(|c| c.0 == id)
+            for &Care(_, script, (x, y), sprite, facing) in CARE.iter().filter(|c| c.0 == id)
             {
+                let offer = format!("{script}Text");
+                let healed = format!("{script}Healed");
+                scene_text(&mut m, &offer)?;
+                scene_text(&mut m, &healed)?;
                 if m.objects.iter().any(|a| a.script == script) {
                     continue;
                 }
@@ -162,15 +157,7 @@ impl GameDataSet {
                 let (mut a, _) = resident(script, sprite, (x, y), facing);
                 a.hram_y = -1;
                 m.objects.push(a);
-                let offer = format!("{script}Text");
-                let healed = format!("{script}Healed");
                 let no = format!("{script}Decline");
-                text(&mut m, &offer, &[greeting, "Shall I heal your team?"]);
-                text(
-                    &mut m,
-                    &healed,
-                    &["Your team is rested. Take care out there!"],
-                );
                 m.scripts.insert(
                     script.into(),
                     json!([
@@ -206,7 +193,7 @@ impl GameDataSet {
         let Some(room) = self.maps.get(name) else {
             return;
         };
-        for &Care(_, id, (x, y), _, _, _) in CARE.iter().filter(|c| c.0 == name) {
+        for &Care(_, id, (x, y), _, _) in CARE.iter().filter(|c| c.0 == name) {
             let Some(anchor) = raw_event_tile_to_runtime_tile_checked(x, y) else {
                 continue;
             };

@@ -38,7 +38,7 @@ pub(super) fn ellis_home(
         super::super::winona::cinematic_read(
             &mut c,
             "MnN2SouthReuniteText",
-            &["ST. PAUL", "Mina", "Union Depot"],
+            &["ST. PAUL", "MINA", "UNION DEPOT"],
         );
         assert!(event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
     }

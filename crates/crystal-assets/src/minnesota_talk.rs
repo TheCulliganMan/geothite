@@ -2,10 +2,11 @@
 //! script unless its map, label and original native text all match.
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+use crate::runtime_script_authoring::preserve_dialogue_commands;
 use crate::{GameDataSet, MapModule};
 
 #[path = "boundary_landing.rs"]
@@ -146,17 +147,8 @@ impl GameDataSet {
                 if format!("{:x}", hash.finalize()) != expected {
                     continue;
                 }
-                // Partner scenes start with a speaker prefix and a native nickname.
-                // Keep the verified pack's variable and its empty-prefix sentinel.
-                if let Some(name) = original.get(1).filter(|op| op["command"] == "text_ram") {
-                    let lines = revised.as_array_mut().context("compiled dialogue")?;
-                    ensure!(
-                        lines[0]["args"][0].as_str().is_some_and(|s| s.ends_with("{name}\"")),
-                        "missing partner name in {map}/{label}"
-                    );
-                    lines[0] = original[0].clone();
-                    lines.insert(1, name.clone());
-                }
+                preserve_dialogue_commands(original, &mut revised)
+                    .with_context(|| format!("dialogue in {map}/{label}"))?;
                 if self.map_scripts.get(&label) == Some(original) {
                     self.map_scripts.insert(label.clone(), revised.clone());
                 }

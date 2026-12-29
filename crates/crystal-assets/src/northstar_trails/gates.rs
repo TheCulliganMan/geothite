@@ -20,6 +20,7 @@ const PATHS: &str = include_str!("../../../../planning/minnesota/routes/gated-pa
 #[serde(deny_unknown_fields)]
 struct Path {
     name: String,
+    speaker: String,
     entry: Point,
     steps: String,
     fork: usize,
@@ -296,7 +297,7 @@ pub(super) fn install(pack: &mut CompiledGamePack, story: &serde_json::Value) ->
         ensure!(id.starts_with(&format!("Mn{route}C")), "missing {route} trail");
         let mut map = pack.data.maps.get(&id).with_context(|| id.clone())?.clone();
         path.apply(pack, &mut map, &route, &roster).with_context(|| path.name)?;
-        super::rumors::add(&mut map, &route, &story["trail_rumors"][&id])?;
+        super::rumors::add(&mut map, &route, &path.speaker, &story["character_dialogue"][&id])?;
         crate::northstar_story_revision::publish(pack, map)?;
     }
     Ok(())

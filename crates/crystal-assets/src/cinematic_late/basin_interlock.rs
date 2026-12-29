@@ -1,6 +1,6 @@
 //! B3's paired hydraulic interlock is readable from its actual gauges and
 //! bank notices. Both tributaries still have to be restored independently.
-use super::{c, put, text};
+use super::{c, put, scene_text};
 use crate::MapModule;
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -15,9 +15,9 @@ pub(super) fn install(room: &mut MapModule) -> Result<()> {
             && room.attributes.height == 40,
         "paired hydraulic interlock belongs to the actual B3 crossing"
     );
-    for (side, opposite, own, other, x) in [
-        ("West", "East", WEST, EAST, 24),
-        ("East", "West", EAST, WEST, 72),
+    for (side, own, other, x) in [
+        ("West", WEST, EAST, 24),
+        ("East", EAST, WEST, 72),
     ] {
         let control = format!("MnBasin{side}");
         let done = format!("{control}DoneText");
@@ -55,14 +55,6 @@ pub(super) fn install(room: &mut MapModule) -> Result<()> {
                 c("jumptext", &[&done]),
             ],
         );
-        let own_upper = side.to_uppercase();
-        let other_upper = opposite.to_uppercase();
-        let first = format!("{own_upper} span raised.");
-        let next = format!("{other_upper} float is LOW.");
-        let direction =
-            format!("Take the new path south to the fork. Follow the {other_upper} bank.");
-        text(room, &done, &[&first, &next, &direction]);
-
         // Actual individual gauges and repeat operation of a completed
         // control agree on the interlock status. No new flag or third lever.
         let high = format!("{control}High");
@@ -76,7 +68,6 @@ pub(super) fn install(room: &mut MapModule) -> Result<()> {
                 c("jumptext", &[&high_text]),
             ],
         );
-        text(room, &high_text, &[&first, &next, &direction]);
         // The physical bank notices are also useful after that branch is
         // completed, rather than directing the player around it repeatedly.
         let notice = format!("{control}Notice");
@@ -104,22 +95,6 @@ pub(super) fn install(room: &mut MapModule) -> Result<()> {
             c("jumptext", &["MnQualityBasinPairEngagedText"]),
         ],
     );
-    text(
-        room,
-        "MnQualityBasinPairEngagedText",
-        &[
-            "A bell rings across the fork!",
-            "Both pressure gauges are HIGH. The middle span is complete.",
-            "Take the new path south to the fork. Cross the middle bridge NORTH to the lock keeper.",
-        ],
-    );
-    text(
-        room,
-        "MnBasinBothFloatsText",
-        &[
-            "WEST: HIGH  EAST: HIGH",
-            "Both spans are complete. Cross the middle bridge NORTH to the lock keeper.",
-        ],
-    );
+    scene_text(room, "MnQualityBasinPairEngagedText")?;
     Ok(())
 }

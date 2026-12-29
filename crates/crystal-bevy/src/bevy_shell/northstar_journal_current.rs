@@ -17,7 +17,7 @@ use crystal_assets::northstar_friend::{
 };
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
-use super::{Entry, Road, TRIPS, Town, Trip, dispatch, first_steps, legends, note_at, trail};
+use super::{Entry, Road, TRIPS, Town, Trip, cards, dispatch, first_steps, legends, note_at, trail};
 
 const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
 const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
@@ -859,40 +859,15 @@ pub(super) fn radio_closed(flags: &BTreeSet<String>) -> bool {
 
 pub(super) fn radio(flags: &BTreeSet<String>) -> (&'static str, [&'static str; 4]) {
     let clues = if flags.contains("EVENT_MN_SERA_RADIO_REPORTED") {
-        [
-            "THE CLERK WARNED NELL.",
-            "SERA HEARD HER REPLY.",
-            "THE CREW WILL TAKE THE",
-            "LADDER PAST THE LIFT.",
-        ]
+        cards::SERA_REPORTED
     } else if radio_closed(flags) {
-        [
-            "THE DRILL HAS STOPPED.",
-            "FINN IS SAFE. SERA IS",
-            "OUTSIDE THE STATION",
-            "IN ST. CLOUD.",
-        ]
+        cards::SERA_SAFE
     } else if flags.contains("EVENT_MN_SERA_RADIO_SENT") {
-        [
-            "NELL ANSWERED. VISIT",
-            "ST. CLOUD STATION. TALK",
-            "TO SERA OUTSIDE OR THE",
-            "CLERK INSIDE.",
-        ]
+        cards::SERA_SENT
     } else if flags.contains("EVENT_MN_REED_WORKER_RELEASED") {
-        [
-            "AT ST. CLOUD STATION,",
-            "TALK TO SERA OUTSIDE OR",
-            "THE CLERK INSIDE. THEY",
-            "WILL WARN NELL.",
-        ]
+        cards::SERA_WARNING
     } else if flags.contains("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
-        [
-            "SERA MEETS YOU ON ENTRY",
-            "TO ST. CLOUD. IF ALREADY",
-            "HERE, FIND HER ON ROAD",
-            "WEST OF THE STATION.",
-        ]
+        cards::SERA_MEETING
     } else {
         return (
             "STATION RADIO",
@@ -1022,19 +997,9 @@ pub(super) fn nearby_trip(pack: &str, map: &str, flags: &BTreeSet<String>) -> Op
 fn poster(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let gift = "EVENT_MN_ENCORE_GIFT";
     let clues = if flags.contains(gift) {
-        [
-            "THE WHOLE BAND STOOD UP",
-            "FOR YOUR ENCORE IN",
-            "MINNEAPOLIS. EVEN THE",
-            "CEILING KEPT THE BEAT.",
-        ]
+        cards::ENCORE_FINISH
     } else if flags.contains("EVENT_MN_ENCORE_PLAYED") {
-        [
-            "MAKE ROOM IN ITEMS.",
-            "THE PIANIST HAS YOUR",
-            "MYSTERYBERRY IN THE",
-            "MINNEAPOLIS MUSIC ROOM.",
-        ]
+        cards::ENCORE_PRIZE
     } else if flags.contains("EVENT_MN_ENCORE_POSTER") {
         [
             if flags.contains("EVENT_MN_ENCORE_SUN") {
@@ -1066,19 +1031,9 @@ fn poster(flags: &BTreeSet<String>, _pack: &str) -> Trip {
 fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let gift = "EVENT_MN_COOP_GIFT";
     let clues = if flags.contains(gift) {
-        [
-            "YOUR RUBBING MATCHED",
-            "THREE SETS OF INITIALS",
-            "TO ONE RACING CREW IN",
-            "THE ST. PAUL RECORDS.",
-        ]
+        cards::BOAT_FINISH
     } else if flags.contains("EVENT_MN_COOP_BOOK") {
-        [
-            "YOU FOUND THE BOAT!",
-            "FREE AN ITEM SLOT FOR",
-            "YOUR ETHER. RETURN TO",
-            "ST PAUL CAPITOL LIBRARY.",
-        ]
+        cards::BOAT_PRIZE
     } else if flags.contains("EVENT_MN_COOP_RUBBING") {
         [
             "CAPITOL LIBRARY EAST OF",
@@ -1106,19 +1061,9 @@ fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
 fn canoe(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let gift = "EVENT_MN_CEDAR_GIFT";
     let clues = if flags.contains(gift) {
-        [
-            "THE NEW RIB HELD!",
-            "A BOAT IN DULUTH HARBOR",
-            "ANSWERED THE FIRST NOTE",
-            "OF THE LAUNCH.",
-        ]
+        cards::CANOE_FINISH
     } else if flags.contains("EVENT_MN_CEDAR_LAUNCH") {
-        [
-            "THE CANOE IS AFLOAT.",
-            "FREE AN ITEM SLOT FOR",
-            "YOUR MAX REPEL AT HARBOR",
-            "HOUSE IN DULUTH.",
-        ]
+        cards::CANOE_PRIZE
     } else if flags.contains("EVENT_MN_CEDAR_RIB") {
         [
             "DULUTH HARBOR HOUSE:",
