@@ -2954,7 +2954,7 @@
     "MnCupSurveyTaleIntro": [["ROWE: One birch", "that can walk."], ["I'll give it", "a wide berth."], ["Now try BEMIDJI."], ["TALL TALE TRAIL."], ["Check the culvert,", "the tracks"], ["and the timber", "stack."], ["Help the worker."], ["Find BABEHEMOTH", "and BUNJANT."], ["No catch needed."], ["Back to ELY's", "LEAGUE lobby."], ["Ask the challenger", "for the ANNEX."], ["At the east desk,", "say FIELD STATION."]],
     "MnCupSurveyDone": [["ROWE: Three rare", "POKEMON are seen"], ["on two trails."], ["Now I know where", "to put the signs."], ["The kids can watch", "from the bend."], ["The nests get", "some peace."], ["Ask the clerk", "for your PP UP."], ["If you want one", "more challenge,"], ["talk to me again."]],
     "MnCupSurveyBoardText": [["FIELD", "EXPEDITION 1."], ["STILLROOT 2."], ["TALL TALE", "Sightings count."], ["3. ROWE's", "trial Optional."], ["LV 58-61."]],
-    "MnFieldBeforeTitle": [["The field crew", "needs a CHAMPION."], ["Come back", "with the title."]],
+    "MnFieldBeforeTitleText": [["The field crew", "needs a CHAMPION."], ["Come back", "with the title."]],
     "MnFieldRoweOffer": [["ROWE: Four", "partners walk"], ["these trails", "with me."], ["LV 58-61."], ["It's your choice."], ["Up for a keeper's", "match?"]],
     "MnFieldRoweWin": [["ROWE: You kept", "one eye"], ["on the path", "behind us."], ["I'd take you on my", "rounds any day."], ["Talk to me for", "your field prize."]],
     "MnFieldRoweLoss": [["ROWE: That's", "our round."], ["Your work", "on the trails"], ["still stands."], ["Try me again."]],

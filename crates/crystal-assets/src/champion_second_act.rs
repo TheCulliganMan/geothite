@@ -1173,6 +1173,45 @@ mod field_story_tests {
     }
 
     #[test]
+    fn champion_catalog_covers_all_expanded_native_talk_fight_prize_and_survey_bodies() -> Result<()> {
+        use crate::runtime_script_authoring::scene_words as words;
+        let mut labels = std::collections::BTreeSet::new();
+        for prefix in ["MnCupVarel", "MnCupBrannic", "MnCupNorek", "MnCupReed", "MnFieldRowe"] {
+            for suffix in ["Offer", "Win", "Loss", "Again", "Locked"] {
+                labels.insert(format!("{prefix}{suffix}"));
+            }
+        }
+        // prize() generates three canonical terminal bodies; the successful
+        // item receipt is correctly compiled from the actual item and count.
+        for prefix in ["MnCupPrize", "MnCupSurveyPrize", "MnFieldRowePrize"] {
+            for suffix in ["Done", "Full", "Wait"] {
+                labels.insert(format!("{prefix}{suffix}Text"));
+            }
+        }
+        for label in ["MnCupGroveTimber", "MnCupGrovePrint", "MnCupGroveMoss",
+            "MnCupAttendant", "MnCupFinalReferee", "MnCupSurveyBoard", "MnFieldBeforeTitle"] {
+            labels.insert(format!("{label}Text"));
+        }
+        for label in ["MnCupSurveyQuiz", "MnCupSurveyWrong", "MnCupSurveyTaleQuiz",
+            "MnCupSurveyTaleWrong", "MnCupFinalBlocked", "MnCupGroveTry"] {
+            labels.insert(label.into());
+        }
+        labels.extend(GROVE_CLUES.iter().map(|label| (*label).to_owned()));
+        for label in ["MnCupSurveyIntro", "MnCupSurveyTaleIntro", "MnCupSurveyDone",
+            "MnCupSurveyBoardText", "MnCupFieldOffer", "MnCupLobbyOffer"] {
+            labels.insert(label.into());
+            labels.insert(catch_survey_label(label).into());
+        }
+        assert_eq!(labels.len(), 61);
+        for label in labels {
+            assert!(!words(&label)?.is_empty(), "{label}");
+        }
+        assert!(words("MnFieldBeforeTitleText")?.contains("needs a CHAMPION"));
+        assert!(!scene_dialogue().contains_key("MnFieldBeforeTitle"));
+        Ok(())
+    }
+
+    #[test]
     fn post_title_field_story_compiles_exact_pages_and_names_optional_landmarks() -> Result<()> {
         use crate::runtime_script_authoring::scene_words as words;
         for label in ["MnFieldRoweWin", "MnFieldRowePrizeDoneText", "MnCupFieldOffer"] {
