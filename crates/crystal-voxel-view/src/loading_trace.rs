@@ -319,12 +319,83 @@ fn inventory_after(inventory: Res<PipelineInventory>, cache: Res<bevy::render::r
             "unready_count":unready,"error_count":errors})
     }));
 }
+// An explicit second diagnostic: capture only freshly published real cached
+// pipeline IDs, and identify which main-world entities the specialized color,
+// camera-prepass and shadow caches actually associate with them. No guessed
+// material ownership from generic PBR labels or vertex formats.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Resource, Default)]
+struct PipelineActorOwners {
+    cards: std::collections::HashMap<bevy::render::sync_world::MainEntity, (String, String)>,
+    quad: Option<AssetId<Mesh>>,
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn extract_pipeline_actor_owners(
+    mut owners: ResMut<PipelineActorOwners>,
+    frame: bevy::render::Extract<Option<Res<crystal_render_api::VisualWorldFrame>>>,
+    cache: bevy::render::Extract<Option<Res<crate::ActorIdCache>>>,
+    scene: bevy::render::Extract<Option<Res<crate::VoxelScene>>>,
+) {
+    owners.cards.clear();
+    owners.quad = scene.as_ref().and_then(|scene| scene.actor_quad.as_ref().map(|mesh| mesh.id()));
+    if let (Some(frame), Some(cache)) = (frame.as_ref(), cache.as_ref()) {
+        for actor in &frame.actors {
+            if let Some(entity) = cache.entities.get(&actor.id) {
+                owners.cards.insert((*entity).into(), (format!("{:?}", actor.id), actor.source_id.to_string()));
+            }
+        }
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
+fn inventory_new_owners(
+    inventory: Res<PipelineInventory>,
+    cache: Res<bevy::render::render_resource::PipelineCache>,
+    colors: Res<bevy::pbr::SpecializedMaterialPipelineCache>,
+    prepasses: Res<bevy::pbr::SpecializedPrepassMaterialPipelineCache>,
+    shadows: Res<bevy::pbr::SpecializedShadowMaterialPipelineCache>,
+    meshes: Res<bevy::pbr::RenderMeshInstances>,
+    materials: Res<bevy::pbr::RenderMaterialInstances>,
+    actors: Res<PipelineActorOwners>,
+) {
+    let first = inventory.states.len();
+    let count = cache.pipelines().count().saturating_sub(first);
+    if count == 0 { return; }
+    const MAX_IDS: usize = 128;
+    const MAX_ROWS: usize = 24;
+    let mut entries: Vec<(usize, Vec<Value>)> = (0..count.min(MAX_IDS)).map(|_|(0,Vec::new())).collect();
+    let mut record = |pass: &'static str, id: usize, entity: bevy::render::sync_world::MainEntity| {
+        let Some(entry) = id.checked_sub(first).and_then(|index| entries.get_mut(index)) else { return; };
+        entry.0 += 1;
+        if entry.1.len() >= MAX_ROWS { return; }
+        let mesh = meshes.mesh_asset_id(entity);
+        let actor = actors.cards.get(&entity);
+        entry.1.push(json!({"pass":pass,"main_entity":format!("{entity:?}"),
+            "mesh":mesh.map(|id|format!("{id:?}")),"material":materials.instances.get(&entity).map(|m|format!("{:?}",m.asset_id)),
+            "actual_actor_card":actor.map(|(id,source)|json!({"id":id,"source":source})),
+            "uses_scene_actor_quad":mesh.is_some() && mesh==actors.quad}));
+    };
+    for view in colors.values() { for (entity, id) in view.iter() { record("color",id.id(),*entity); } }
+    for view in prepasses.values() { for (entity, (_, id, _)) in view.iter() { record("camera_prepass",id.id(),*entity); } }
+    for view in shadows.values() { for (entity, (id, _, _)) in view.iter() { record("shadow",id.id(),*entity); } }
+    drop(record);
+    drop(span("render.pipeline_new_owners", || json!({"frame":inventory.sequence,"first_id":first,
+        "new_count":count,"ids_truncated":count.saturating_sub(MAX_IDS),"owner_rows_are_cache_entries":true,
+        "pipelines":entries.into_iter().enumerate().map(|(offset,(count,rows))|json!({
+            "id":first+offset,"owner_entries":count,"owners_truncated":count.saturating_sub(MAX_ROWS),"owners":rows
+        })).collect::<Vec<_>>() })));
+}
 #[cfg(not(target_arch = "wasm32"))]
 fn register_pipeline_inventory(render: &mut bevy::app::SubApp) {
     render.init_resource::<PipelineInventory>().add_systems(Render, (
         inventory_before.after(RenderSystems::Prepare).before(RenderSystems::Render),
         inventory_after.after(RenderSystems::Render).before(RenderSystems::Cleanup),
     ).run_if(trace_enabled));
+    if std::env::var("CRYSTAL_TRACE_PIPELINE_OWNERS").as_deref() == Ok("1") {
+        render.init_resource::<PipelineActorOwners>()
+            .add_systems(bevy::render::ExtractSchedule, extract_pipeline_actor_owners)
+            .add_systems(Render, inventory_new_owners.after(RenderSystems::Render)
+                .before(RenderSystems::Cleanup).run_if(trace_enabled));
+    }
 }
 #[derive(Resource, Default)]
 struct RenderCapture {
