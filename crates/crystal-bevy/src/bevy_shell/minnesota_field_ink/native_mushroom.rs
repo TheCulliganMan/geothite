@@ -114,6 +114,21 @@ pub(super) fn r19_north_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,
     };
     block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
 }
+// Seven real Brainerd woodland cells carry nine visible caps in the
+// installed native scene. Two other raw donor plots are obscured by authored
+// building elevations and must never be repainted as foreground mushrooms.
+pub(super) fn brainerd_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],palette:u8,roles:&[String])->bool {
+    if name!="MnBrainerd"||bank!="mn_outdoor_johto_stairs"||glyph!=0x7f||palette!=0
+        ||!roles.iter().map(String::as_str).eq(["WALL";4]){return false;}
+    let(expected,recipe)=match(u.div_euclid(4),v.div_euclid(4)){
+        (18,3)|(14,15)|(20,21)=>(0xaa,[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (6,4)=>(0xab,[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (2,6)|(18,22)=>(0xa9,[203,202,203,201,200,159,200,159,127,126,127,126,125,124,125,124]),
+        (8,8)=>(0xa8,[203,201,203,202,200,159,200,159,200,159,127,126,158,157,125,124]),
+        _=>return false,
+    };
+    block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+}
 pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->bool {
     let expected=match light{
         Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
@@ -126,6 +141,22 @@ pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->b
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn nine_brainerd_caps_leave_four_hidden_building_donors_untouched(){
+        let aa=[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157];
+        let ab=[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157];
+        let a9=[203,202,203,201,200,159,200,159,127,126,127,126,125,124,125,124];
+        let ae=[203,201,203,202,200,159,200,159,127,126,127,126,125,124,125,124];
+        let a8=[203,201,203,202,200,159,200,159,200,159,127,126,158,157,125,124];
+        let roles=vec!["WALL".to_owned();4];let mut count=0;let mut excluded=0;
+        for(x,y,b,recipe,visible)in[(18,3,0xaa,aa,true),(14,15,0xaa,aa,true),(20,21,0xaa,aa,true),(6,4,0xab,ab,true),
+            (2,6,0xa9,a9,true),(18,22,0xa9,a9,true),(8,8,0xa8,a8,true),(9,5,0xa9,a9,false),(19,16,0xae,ae,false)] {
+            for(i,&g)in recipe.iter().enumerate(){let p=[x*4+i as i32%4,y*4+i as i32/4];
+                assert_eq!(brainerd_source("MnBrainerd","mn_outdoor_johto_stairs",b,&recipe,g,p,0,&roles),visible&&g==0x7f);
+                assert!(!brainerd_source("MnBrainerd","johto",b,&recipe,g,p,0,&roles));
+                if g==0x7f {if visible{count+=1;}else{excluded+=1;}}
+            }
+        }assert_eq!((count,excluded),(9,4));
+    }
     #[test]fn nine_route19_northern_caps_only_retain_real_visible_source(){
         let cases=[(24,4,0xab,[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157]),
         (25,4,0xa9,[203,202,203,201,200,159,200,159,127,126,127,126,125,124,125,124]),

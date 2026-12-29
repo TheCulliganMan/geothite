@@ -752,7 +752,8 @@ impl<'a> Native<'a> {
         let Some(roles)=self.field.tileset.collision.get(&format!("{block:02x}"))else{return false;};
         if self.field.block(x,y)!=Some(block){return false;}
         if super::native_mushroom::shiner_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles)
-            || super::native_mushroom::r19_north_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {
+            || super::native_mushroom::r19_north_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles)
+            || super::native_mushroom::brainerd_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {
             return super::native_mushroom::paint_private_stock(tile,self.light);
         }
         if let Some(wall)=super::native_mushroom::gunflint_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {

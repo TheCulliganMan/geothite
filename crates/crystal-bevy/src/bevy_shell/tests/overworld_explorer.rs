@@ -3598,6 +3598,55 @@ fn route19_native_northern_nine_mushrooms_collect_powder() -> Result<()> {
     Ok(())
 }
 
+/// The native Brainerd forest exposes nine caps; four raw donor glyphs
+/// are hidden behind authored buildings and must stay their real roofs.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn brainerd_native_nine_visible_mushrooms_keep_summer_and_winter_caps() -> Result<()> {
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnBrainerd";let bank="mn_outdoor_johto_stairs";let m=&runtime.data().maps[name];
+    assert_eq!((m.attributes.width,m.attributes.height),(32,24));assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Brainerd native cap recipe")?;
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("Brainerd native cap mask")?;
+    let mask=[0xff,0xff,0xff,0xff,0xff,0xe7,0xeb,0xc7,0xd3,0xef,0xef,0xfc,0xfd,0xb8,0xba,0xfd];
+    assert_eq!(&gfx[0x7f*16..0x80*16],&mask);
+    let sites=[(18,3,0xaa,8),(14,15,0xaa,8),(20,21,0xaa,8),(6,4,0xab,8),(2,6,0xa9,8),(2,6,0xa9,10),(18,22,0xa9,8),(18,22,0xa9,10),(8,8,0xa8,10)];
+    let hidden=[(9,5,0xa9,8),(9,5,0xa9,10),(19,16,0xae,8),(19,16,0xae,10)];
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:48};
+    for(date,hour,frozen)in[(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)]{
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        assert_eq!(pixels.dimensions(),(1024,768));
+        let mut p=if hour==22{[[123,115,198],[173,140,160],[125,78,109],[24,41,82]]}else{[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]};
+        if frozen{(p[0],p[3])=if hour==22{([150,177,212],[21,42,90])}else{([236,247,254],[35,72,94])};}
+        let mut exact=0;
+        for(bx,by,b,j)in sites {
+            assert_eq!(m.blocks[by*32+bx],b);assert_eq!(layout[usize::from(b)*16+j],0x7f);
+            assert!(runtime.data().tilesets[bank].collision[&format!("{b:02x}")].iter().all(|r|r=="WALL"));
+            for y in 0..8{for x in 0..8 {
+                let mut i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
+                if frozen&&i==1&&[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)].contains(&(x,y)){i=0;}
+                let actual=&pixels.get_pixel((bx*32+j%4*8+x)as u32,(by*32+j/4*8+y)as u32).0[..3];
+                if actual==p[i as usize]{exact+=1;}else{
+                    // Exact existing clear-night decor overlap in the SW corner.
+                    assert!(!frozen&&hour==22&&(bx,by,j)==(18,22,8)&&[(0,6),(0,7),(1,7)].contains(&(x,y)),"Brainerd cap {bx},{by},{j} {x},{y} snow={frozen} hour={hour}");
+                }
+            }}
+        }
+        assert!(exact>=if !frozen&&hour==22{573}else{576});
+        for(bx,by,b,j)in hidden {
+            assert_eq!(m.blocks[by*32+bx],b);assert_eq!(layout[usize::from(b)*16+j],0x7f);
+            let mut exact=0;
+            for y in 0..8{for x in 0..8{
+                let mut i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
+                if frozen&&i==1&&[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)].contains(&(x,y)){i=0;}
+                let actual=&pixels.get_pixel((bx*32+j%4*8+x)as u32,(by*32+j/4*8+y)as u32).0[..3];
+                if actual==p[i as usize]{exact+=1;}
+            }}assert!(exact<8,"original building donor became a visible mushroom");
+        }
+    }
+    Ok(())
+}
+
 /// A single source stone foreground glyph of the upper Fen pond shares
 /// its movement square with a HEADBUTT_TREE. Frost its real visible stone
 /// without modifying any native tree role or the visible green season.
