@@ -5552,3 +5552,51 @@ fn collect_fishing_encounter_keys(
     }
 }
 
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod northstar_pack_boot_smoke {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires an explicitly selected verified Northstar pack"]
+    fn actual_northstar_pack_boot_materializes_optional_weather_registration() -> Result<()> {
+        // This is the production runtime constructor, not a Bevy window or
+        // a mock scene table. Run once per selected old/current hosted pack
+        // before compiling large renderers or beginning the targeted suite.
+        let path = std::path::PathBuf::from(std::env::var_os("CRYSTAL_WINONA_TEST_PACK")
+            .context("explicit Northstar hosted pack")?).canonicalize()?;
+        let root = AssetRoot::new(path.parent().context("pack parent")?);
+        let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(&path)?;
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+        let room = runtime.data().maps.get("MnInternationalFallsWeatherStation")
+            .context("materialized weather station")?;
+        let scripts = &room.scripts;
+        let host = scripts.get("MnInternationalFallsWeatherStationTalk0")
+            .context("materialized registration host")?;
+        let accept = scripts.get("MnN2OptionalWeatherAccept")
+            .context("materialized registration accept")?;
+        let has = |program: &serde_json::Value, command: &str, argument: &str| {
+            program.as_array().is_some_and(|rows| rows.iter().any(|row| {
+                row["command"] == command && row["args"][0] == argument
+            }))
+        };
+        assert!(has(host, "checkevent", "EVENT_MN_BORDER_REPORT"));
+        assert!(has(host, "iftrue", "MnN2OptionalWeatherOld"));
+        assert!(has(host, "checkflag", "ENGINE_GLACIERBADGE"));
+        assert!(has(host, "iffalse", "MnN2OptionalWeatherBadge"));
+        assert!(has(host, "writetext", "MnN2OptionalWeatherOffer"));
+        assert!(has(host, "iftrue", "MnN2OptionalWeatherAccept"));
+        assert!(has(accept, "setevent", "EVENT_MN_BORDER_REPORT"));
+        assert!(has(accept, "jumptext", "MnN2OptionalWeatherRegisteredText"));
+        for (script, body) in [
+            ("MnN2OptionalWeatherRegistered", "MnN2OptionalWeatherRegisteredText"),
+            ("MnN2OptionalWeatherBadge", "MnN2OptionalWeatherBadgeText"),
+        ] {
+            assert!(has(scripts.get(script).context("terminal script")?, "jumptext", body));
+            let pages = scripts.get(body).context("terminal dialogue body")?;
+            assert!(pages.as_array().is_some_and(|rows| rows.len() > 1));
+        }
+        assert!(scripts.contains_key("MnN2OptionalWeatherOld"));
+        Ok(())
+    }
+}
