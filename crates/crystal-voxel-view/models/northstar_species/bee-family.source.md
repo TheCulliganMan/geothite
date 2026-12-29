@@ -52,3 +52,15 @@ triangles, positive volume, normalized pigment weights. Actual front/rear
 studio views of exact exported model. Native executable not run on cloud;
 desktop focused actual normal/shiny, wings flight, face/brow, jaw/antenna
 and gait. No full playthrough.
+
+
+## Rivetqueen plate refinement
+
+The queen-only finishing step in `tools/rivetqueen_plates.py` is applied
+to the original evaluated mesh and the editable Blender preview. Broader
+faceted steel cheek, side and forelimb plates with red inset chamfers,
+silver crown/visor, dark club antennae and cool white wings match the
+packed original front and back. No parts are added or removed; eye,
+jaw, wing-tip, all six leg positions and species bounds stay exact.
+Rustlebee and Patchebee records are unmodified. Source projection is
+not a substitute for final native battle acceptance.
