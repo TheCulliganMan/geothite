@@ -1824,8 +1824,8 @@ impl GameDataSet {
                 "Intake",
                 B4,
                 vec![
-                    "IVY: That GILLPUP in Rochester's ward was our first warning. Now look at KETTLURK! The drill is pulling water through its cage.",
-                    "Stop REED. Shut down the drill, close the dirty outlet and then open the clean bypass. Don't leave until the water returns.",
+                    "IVY: Remember the LOOBIT we sheltered in Rochester's ward? We thought the river had just dropped. Now look at KETTLURK! The drill is pulling water through its cage.",
+                    "I won't leave it in there. Stop REED. Shut down the drill, close the dirty outlet and then open the clean bypass. Don't leave until the water returns.",
                 ],
             ),
         ] {

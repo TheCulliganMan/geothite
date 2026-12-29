@@ -1350,6 +1350,12 @@ fn finish_earned_intake(
         // last page is acknowledged. Only then walk into the separate
         // original Kettlurk intake coordinate trigger.
         page(&mut c, "MnN2LateIntakeText");
+        let speech = r.data().maps[INTAKE].script_text_bodies["MnN2LateIntakeText"]
+            .commands.iter().filter_map(|row| row.args.first())
+            .map(|line| line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+        assert!(speech.contains("LOOBIT we sheltered in Rochester's ward"));
+        assert!(!speech.contains("GILLPUP"), "current roster and ward actor are LOOBIT");
+        assert!(speech.contains("Stop REED. Shut down the drill, close the dirty outlet and then open the clean bypass."));
         finish(&mut c);
         assert!(event(&c, "EVENT_MN_N2_INTAKE_SEEN"));
         assert!(!event(&c, SEEN));
