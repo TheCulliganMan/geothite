@@ -1339,6 +1339,15 @@ pub(super) fn drive(
         key,
     );
     walk.trace.push_str(&line);
+    // Optional trace marker matches the ordinary movement CSV frame directly.
+    // It permits alignment of main/render spans with the exact controller step
+    // instead of guessing from repeated held positions near a grid rebase.
+    drop(crystal_voxel_view::loading_trace::span("movement.sample", || serde_json::json!({
+        "walk_frame": walk.tick, "map": frame.map_id.as_ref(),
+        "grid_origin": frame.grid_origin.to_array(), "core_tile": [tile.x, tile.y],
+        "frame_ms": dt, "terrain_pending": status.terrain_pending,
+        "terrain_active": status.active, "terrain_builds": status.terrain_builds,
+    })));
     if runtime.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::FadeOut) {
         walk.arrival_reveal_captured = false;
     }
