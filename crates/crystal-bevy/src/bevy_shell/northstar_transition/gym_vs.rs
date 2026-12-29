@@ -9,7 +9,6 @@ mod veil;
 mod vignette;
 
 use super::art::Canvas;
-use super::duel::Intro;
 use super::landscape;
 use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 
@@ -17,7 +16,6 @@ use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 pub(super) enum Card {
     Gym(u8),
     Relay(usize),
-    Local(Intro),
     Josie,
     Fern,
     Flint,
@@ -172,15 +170,6 @@ impl Card {
                 0x28536c,
                 0x9ce7ed,
             ),
-            Self::Local(theme) => match theme {
-                Intro::Cave => ("TRAINER", "CAVERN", 0x302245, 0x63478c, 0xe8bfff),
-                Intro::Prairie => ("TRAINER", "PRAIRIE", 0x463b29, 0x897441, 0xf5de92),
-                Intro::Moonrise => ("TRAINER", "LAKELAND", 0x24384b, 0x386c87, 0xace8ef),
-                Intro::LiftBridge => ("TRAINER", "DULUTH", 0x253b55, 0x537c93, 0xffc58e),
-                Intro::Faceoff => ("TRAINER", "ARENA", 0x253b55, 0x456b99, 0xd1f1ff),
-                Intro::City => ("TRAINER", "CITY", 0x27344a, 0x566789, 0xffc58e),
-                _ => ("TRAINER", "NORTHSTAR", 0x243e3d, 0x456d57, 0xbce5a1),
-            },
             Self::Josie => ("JOSIE", "TRAIL FRIEND", 0x432744, 0xaa4257, 0xffcd78),
             Self::Fern => ("FERN", "ELITE FOUR", 0x143c3b, 0x278365, 0xc1fa73),
             Self::Flint => ("FLINT", "ELITE FOUR", 0x462239, 0xb45436, 0xffc364),
@@ -202,9 +191,6 @@ impl Card {
         match self {
             Self::Gym(slot) => vignette::draw(canvas, slot, frame),
             Self::Relay(_) => relay::draw(canvas, frame),
-            Self::Local(intro) => {
-                intro.draw(canvas, f32::from(frame) / f32::from(PRELUDE - 1), None)
-            }
             Self::Josie => josie::draw(canvas, frame, partner),
             Self::Fern => fern::draw(canvas, frame, partner),
             Self::Flint => flint::draw(canvas, frame),
@@ -349,8 +335,6 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
                 relay::meter(canvas, x, top + 14, 4);
             } else if card == Card::Josie {
                 josie::camera(canvas, x, top + 10);
-            } else if matches!(card, Card::Local(_)) {
-                canvas.glint(x, top + 10, 2, d.light);
             } else {
                 let rank = match card {
                     Card::Fern => 1,
@@ -391,12 +375,11 @@ pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, s
     canvas.span(center - half, bottom - 18, 2 * half, d.light);
     canvas.span(center - half, bottom, 2 * half, d.light);
     label(canvas, center - offset, bottom - 12, &art.name, 1, CREAM);
-    let challenger =
-        if matches!(card, Card::Local(_) | Card::Relay(0)) && !art.challenger.is_empty() {
-            art.challenger.as_str()
-        } else {
-            d.name
-        };
+    let challenger = if card == Card::Relay(0) && !art.challenger.is_empty() {
+        art.challenger.as_str()
+    } else {
+        d.name
+    };
     let scale = if challenger.len() as i32 * 12 <= half - 4 {
         2
     } else {
@@ -587,7 +570,17 @@ mod tests {
     }
 
     #[test]
-    fn team_ice_receives_its_own_opening_and_local_trainer_cards_show_actual_labels() {
+    fn ordinary_trainers_leave_the_location_animation_uninterrupted() {
+        for (trainer, map) in [
+            ("MN_R01_T02", "MnR01C00R00"),
+            ("MN_SPX_TRAINER_7", "MnStPaulWestsideArena"),
+        ] {
+            assert_eq!(Card::for_battle(trainer, map), None);
+        }
+    }
+
+    #[test]
+    fn team_ice_opens_with_the_relay_and_shows_the_agents_name() {
         for id in [
             "MN_ICE_HQ_OPERATIONS_GUARD",
             "MN_RADIO_DAX",
@@ -624,14 +617,10 @@ mod tests {
             leader: portrait(),
             partner: None,
         };
-        let card = Card::Local(super::Intro::Prairie);
+        let card = Card::Relay(0);
         let opening = art::paint_card(160, 144, card, &matchup, 18, false);
         let settled = art::paint_card(160, 144, card, &matchup, super::PRELUDE + SETTLED, false);
         assert_ne!(opening, settled);
-        assert_ne!(
-            opening,
-            art::paint_card(160, 144, Card::Relay(0), &matchup, 18, false)
-        );
         assert_eq!(settled, art::paint_card(160, 144, card, &matchup, 0, true));
         matchup.challenger = "NORA".into();
         assert_ne!(

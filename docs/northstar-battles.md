@@ -35,22 +35,21 @@ way to a short pixel-art scene. The scene follows the encounter in this order.
 | Veil | Gloamowl follows a hummed tune over snowy tracks. |
 | Halden | A canoe races a thunderstorm across the lake. |
 | Gym challenge or Team Ice assignment | The location or relay opens onto a portrait card. |
-| Other trainers | Four VS scenes rotate throughout the session. |
+| Other trainers | The full local animation opens directly onto the battlefield. |
 | Static wild | A solar eclipse forms over the pines. |
 | Fishing or surfing | A lighthouse beam sweeps across the lake. |
 | Cave or dungeon | Amethyst and quartz grow in from the ceiling and floor. |
 | Other wild opponent at least four levels above your lead | The eclipse returns. |
 | Other wild encounters | A comet crosses the northern lights. |
 
-Josie and the Elite Four keep their own scenes on rematches. Their VS cards
-show both trainers before cutting directly to the battle. These matches,
-gym challenges, Team Ice assignments and wild encounters leave the regular
-rotation alone.
+Ordinary trainers introduce themselves once, on the battlefield. The puck
+skids to center ice at the Westside Arena, northern lights move over the
+woods, and the lift bridge rises in Duluth. Each scene finishes before the
+trainers slide in with their names and party counts.
 
-In ordinary trainer battles the VS letters bounce onto a moonlit lake, skid across
-center ice on a hockey puck, rise with the Duluth lift bridge, or meet over
-the original gold compass and racing stripes. Each set of four trainer
-battles shows all four scenes, with no back-to-back repeats.
+Gym leaders, Team Ice, Josie and the Elite Four have separate VS cards
+that appear after their signature animations. Josie and the Elite Four
+keep their scenes on rematches.
 
 Set `GEOTHITE_REDUCED_MOTION=1` on desktop or enable reduced motion in
 the browser for a still illustration or the settled VS card. These

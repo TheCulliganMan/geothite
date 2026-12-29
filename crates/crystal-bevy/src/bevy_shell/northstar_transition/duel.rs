@@ -101,8 +101,7 @@ impl Intro {
     }
 }
 
-/// Layered southern crop rows or a city skyline. The establishing image
-/// contains no VS lettering: that belongs to the later portrait card.
+/// Layered southern crop rows or a city skyline before the battlefield opens.
 fn local_horizon(c: &mut Canvas, t: f32, city: bool) {
     let (w, h) = (c.width, c.height);
     let horizon = h * 3 / 5;

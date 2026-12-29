@@ -53,7 +53,6 @@ fn style(
     if transition.trainer_battle {
         let theme = match entry {
             Some(gym_vs::Card::Relay(_)) => Intro::TeamIce,
-            Some(gym_vs::Card::Local(intro)) => intro,
             _ => Intro::location(&origin.source.map_name, transition.cave_environment),
         };
         Style::Duel(theme)
@@ -134,14 +133,9 @@ fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
     if !origin.source.map_name.starts_with("Mn") {
         return None;
     }
-    gym_vs::Card::for_battle(trainer_id, &origin.source.map_name).or_else(|| {
-        Some(gym_vs::Card::Local(Intro::location(
-            &origin.source.map_name,
-            shell
-                .visible_battle_transition
-                .is_some_and(|t| t.cave_environment),
-        )))
-    })
+    // Ordinary trainers use the full location wipe and introduce themselves
+    // on the battlefield. Only signature encounters have a separate VS card.
+    gym_vs::Card::for_battle(trainer_id, &origin.source.map_name)
 }
 
 /// End the short matchup at its authored beat, or early on a fresh A/B
@@ -151,8 +145,8 @@ pub(super) fn gym_cut_requested(
     confirm: bool,
     cel: Option<&Cel>,
 ) -> bool {
-    // A missing portrait retains the existing fallback wipe and duration.
-    // Confirmation may skip the settled portrait, never its establishing shot.
+    // A location wipe always runs to completion, including when portrait
+    // art is missing. Only a settled signature card can be dismissed.
     let Some(cel) = cel.filter(|c| c.card.is_some()) else {
         return false;
     };
@@ -515,6 +509,7 @@ mod tests {
         for (map, intro) in [
             ("MnR16C00R00", Intro::Prairie),
             ("MnR01C00R00", Intro::Woodland),
+            ("MnStPaulWestsideArena", Intro::Faceoff),
             ("MnLeechLake", Intro::Moonrise),
             ("MnDuluth", Intro::LiftBridge),
             ("MnR03Cave1F", Intro::Cave),
