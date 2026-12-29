@@ -107,6 +107,8 @@ mod render_measure_validation;
 mod render_record;
 #[cfg(feature = "location-tester")]
 mod render_walk;
+#[cfg(all(feature = "location-tester", target_os = "windows", not(target_arch = "wasm32")))]
+mod render_pipeline_diagnostic;
 #[cfg(all(
     feature = "location-tester",
     feature = "voxel-view",
@@ -6431,6 +6433,28 @@ pub fn run_bevy_shell(
     let render_test_record_on_capture = config.render_test_record_on_capture;
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let render_test_measure = config.render_test_measure.clone();
+    #[cfg(all(feature = "location-tester", target_os = "windows", not(target_arch = "wasm32")))]
+    let async_walk_pipelines = render_pipeline_diagnostic::async_walk_policy(
+        std::env::var("CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES").ok().as_deref(),
+        matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. })
+            && config.quick_save_path.is_none() && config.multiplayer.is_none()
+            && render_test_walk.as_deref().is_some_and(|route| !route.is_empty() && route.chars().all(|c| matches!(c, 'R' | 'D' | 'L' | 'U')))
+            && (render_test_screenshot.is_some() || render_test_record.is_some())
+            && render_test_measure.is_none() && !render_test_live
+            && !(render_test_battle || render_test_route36_encounter || render_test_fishing_encounter
+                || render_test_surf_encounter || render_test_walking_encounter || render_test_cave_encounter
+                || render_test_ice_encounter || render_test_gym_encounter || render_test_falkner_encounter
+                || render_test_rival_encounter),
+        std::env::var_os("CRYSTAL_LOADING_TRACE").is_some(),
+        std::env::var("CRYSTAL_TRACE_PIPELINE_INVENTORY").as_deref() == Ok("1")
+            && render_pipeline_diagnostic::inventory_trace_selected(std::env::var("CRYSTAL_LOADING_TRACE_PREFIX").ok().as_deref()),
+    ).map_err(anyhow::Error::msg)?;
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32"), not(target_os = "windows")))]
+    let async_walk_pipelines = {
+        anyhow::ensure!(std::env::var("CRYSTAL_RENDER_TEST_ASYNC_WALK_PIPELINES").as_deref() != Ok("1"),
+            "asynchronous walking pipeline diagnostic only supports native Windows");
+        false
+    };
     #[cfg(any(test, feature = "location-tester"))]
     let native_rtc_source = config
         .render_test_hour
@@ -6737,7 +6761,14 @@ pub fn run_bevy_shell(
         plugins
     };
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
-    let plugins = if render_test_screenshot.is_some() || render_test_measure.is_some() {
+    let plugins = if async_walk_pipelines {
+        // Diagnostic-only: use the already selected native Windows RenderPlugin
+        // policy, retaining its normal asynchronous compilation. The independent
+        // trace inventory reports cold shaders; this is NOT a strict screenshot
+        // or native visual acceptance mode. No save/config changes.
+        eprintln!("native walking diagnostic: shipping Windows async pipeline policy; local inventory required");
+        plugins
+    } else if render_test_screenshot.is_some() || render_test_measure.is_some() {
         // Screenshots and timing warmups must include fully compiled pipelines.
         // Otherwise a fast warmup can accept terrain while character bodies are
         // still compiling, measuring an incomplete scene.
