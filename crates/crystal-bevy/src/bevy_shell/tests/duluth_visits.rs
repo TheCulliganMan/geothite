@@ -317,8 +317,10 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert_eq!(at(&mut c), (2, 3));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     let ready = read(&mut c, &r, (11, 8), "MnManorBoatSpiritText");
-    assert!(ready.contains("both keepsakes") && ready.contains("box hidden")
-        && ready.contains("press A"), "the actual companion confirms both present: {ready}");
+    assert!(ready.contains("My mitten!") && ready.contains("And the key!")
+        && ready.contains("There's a box in") && ready.contains("that little boat.")
+        && ready.contains("Face its lock") && ready.contains("press A."),
+        "the actual companion confirms both keepsakes and how to use the boat: {ready}");
     assert!(!event(&c,"EVENT_MN_DULUTH_NELL_REUNITED") && !event(&c,"EVENT_MN_DULUTH_NELL_TAG"));
     // Deliberately fill the Pack: the spirits depart exactly once, while
     // the Spell Tag can remain at the boat for a later visit.
