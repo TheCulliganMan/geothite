@@ -788,6 +788,46 @@ fn northern_brainerd_expedition_and_elle_actual_seam_lanes() -> anyhow::Result<(
 }
 
 #[test]
+#[ignore = "isolated Route10 arrival after actual prior depot receipt, not a campaign"]
+fn cinematic_duluth_cargo_arrival_explains_why_the_manifest_matters() -> anyhow::Result<()> {
+    const CITY:&str = "MnDuluth";
+    const ROAD:&str = "MnR10C01R00";
+    const BRIEF:&str = "EVENT_MN_N2_NORTH_BELL_BRIEFED";
+    const SIGNAL:&str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
+    let (_,r) = load();
+    let road=&r.data().maps[ROAD];
+    let edge=road.attributes.connections.iter().find(|e|e.direction=="east" && e.target_map==CITY)
+        .expect("real Route10 Duluth seam");
+    let x=i16::try_from(road.attributes.width * 2)? - 1;
+    let y=24-i16::try_from(edge.offset * 2)?;
+    let (_,r,mut c)=fixture(ROAD,(x,24),&["EVENT_MN_DEPOT_CLEARED"],Some((6,"ENGINE_GLACIERBADGE")));
+    travel(&mut c,Right,CITY,(0,y));
+    page(&mut c,"MnN2LateDuluthCargoText");
+    assert!(!event(&c,BRIEF) && !event(&c,SIGNAL));
+    let first=c.snapshot()?;
+    assert!(first.visible_object_runtime_tiles.contains_key("MN_N2_LATE_DULUTHCARGO"));
+    let clue=r.data().maps[CITY].script_text_bodies["MnN2LateDuluthCargoText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["pump serials match", "cargo list", "find the destination", "where ICE is draining water next",
+        "NORTH BELL", "original manifest", "southwest docks", "gangway", "HARBOR WORKSHOP"] {
+        assert!(clue.contains(phrase), "actual unavoidable Duluth handoff: {clue}");
+    }
+    page(&mut c,"MnN2LateDockCaptainText");
+    assert!(!event(&c,BRIEF) && !event(&c,SIGNAL));
+    let second=c.snapshot()?;
+    assert!(second.visible_object_runtime_tiles.contains_key("MN_N2_LATE_DOCKCAPTAIN"));
+    let captain=r.data().maps[CITY].script_text_bodies["MnN2LateDockCaptainText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(captain.contains("never signed it") && captain.contains("refuses an inspection") && captain.contains("show you to the cargo"));
+    finish(&mut c);
+    assert!(event(&c,BRIEF));
+    for flag in [SIGNAL,"EVENT_MN_N2_NORTH_BELL_CLEARED","EVENT_MN_N2_NORTH_BELL_GUARD_WON",
+        "EVENT_MN_SURVEY_RESTORED","EVENT_MN_GYM_8_DEFEATED"] { assert!(!event(&c,flag)); }
+    assert!(!c.shell.shell.session().state().badges.johto[7]);
+    Ok(())
+}
+
+#[test]
 #[ignore = "targeted restored harbor payoff before badge eight"]
 fn cinematic_restored_harbor_engineer_harbor_badge_then_ely() -> anyhow::Result<()> {
     const HARBOR: &str = "EVENT_MN_N2_HARBOR_RESTORED_SEEN";

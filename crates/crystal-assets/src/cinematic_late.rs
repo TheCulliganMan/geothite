@@ -781,8 +781,8 @@ impl GameDataSet {
                 ],
                 BRIEF,
                 &[
-                    "ENGINEER: Wait! Those pump serials match the ore cargo that came in last night.",
-                    "The captain has a manifest showing where it was ordered. Her ship is the NORTH BELL.",
+                    "ENGINEER: Wait! Those pump serials match last night's cargo list.",
+                    "If we find the destination, we can find where ICE is draining water next. The NORTH BELL captain has the original manifest.",
                     "Go to the southwest docks. Board the ship by the gangway. I'll wait in the HARBOR WORKSHOP.",
                 ],
             );
