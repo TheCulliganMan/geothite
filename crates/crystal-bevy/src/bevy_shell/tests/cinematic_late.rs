@@ -235,9 +235,19 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             page(&mut c, "MnN2LateMaraisAlarmText");
             let warning = r.data().maps["MnGrandMarais"].script_text_bodies["MnN2LateMaraisAlarmText"]
                 .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
-            let looped = "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind! ...Choo!";
+            // The rewritten warning is shorter, but its two complete identical
+            // repetitions are still the evidence that Gale recognizes. Keep
+            // the exact native word order and count, not a generic sneeze test.
+            let looped = "RADIO: Dam break! All shore stations evacuate at once! ...Achoo!";
             assert_eq!(warning.matches(looped).count(),2,"the actual alarm must repeat the same audible clue: {warning}");
-            assert!(warning.contains("Same sneeze twice"),"Gale recognizes the actual recording rather than unexplained evidence");
+            assert_eq!(warning.matches("RADIO:").count(),2,"no extra or different radio warning: {warning}");
+            let clue = warning.rsplit_once(looped).expect("second exact alarm").1;
+            assert!(clue.contains("GALE: Same sneeze twice. That's MINA in the spring DRILL."),
+                "Gale recognizes the repeated recording: {clue}");
+            assert!(clue.contains("They cut the word 'practice'!"),
+                "the warning is an edited drill, not unexplained evidence: {clue}");
+            assert!(clue.contains("It's coming from UNION DEPOT. Get to MINA in SAINT PAUL."),
+                "the mandatory clue tells the player exactly where to go: {clue}");
             c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-grand-marais-gale-alarm")?;
         }
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
@@ -247,7 +257,7 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             super::winona::cinematic_read(
                 &mut c,
                 "MnN2LateMaraisAlarmText",
-                &["spring DRILL", "practice", "UNION DEPOT", "MINA", "ranger"],
+                &["spring DRILL", "practice", "UNION DEPOT", "MINA", "ranger", "Get to MINA", "SAINT PAUL"],
             );
         }
         assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
