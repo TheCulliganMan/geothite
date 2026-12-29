@@ -180,3 +180,173 @@ mod tests {
         }
     }
 }
+
+pub(super) fn reserve_cobbles(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    reserved: &mut [bool],
+) -> Vec<(usize, IVec2, u16)> {
+    cells
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| {
+            let a = &t.source;
+            let p = frame.scenery_grid_origin_at(t.column, t.row)
+                + IVec2::new(t.column as i32, t.row as i32);
+            if t.priority
+                || reserved[i]
+                || !crystal_core::northstar::marais_boardwalk::cobble(
+                    frame.scenery_map_at(t.column, t.row),
+                    &a.tileset_id,
+                    p.x,
+                    p.y,
+                    a.metatile_id,
+                    a.subtile_column as usize,
+                    a.subtile_row as usize,
+                    a.tile_index,
+                )
+            {
+                return None;
+            }
+            reserved[i] = true;
+            Some((i, p, a.tile_index))
+        })
+        .collect()
+}
+
+fn sand_ink(x: f32, y: f32, snow: bool) -> [f32; 4] {
+    let fine = (x * 14.7 + y * 9.1).sin() * (x * 7.3 - y * 13.2).cos();
+    let broad = (x * 1.3 + y * 2.1).sin() * (x * 1.9 - y * 0.9).cos();
+    let t = broad * 0.024 + fine * 0.013;
+    if snow {
+        [0.79 + t, 0.865 + t, 0.91 + t, 1.]
+    } else {
+        [0.70 + t, 0.615 + t, 0.47 + t, 1.]
+    }
+}
+// Primitive positions in the original tiny glyphs. Both halves of the
+// horizontal paired stone have small independent rounded cobbles, and the
+// single larger/smaller ink recipes preserve distinct size and silhouette.
+fn stone_layout(glyph: u16) -> &'static [[f32; 5]] {
+    match glyph {
+        216 => &[[0.72, 0.53, 0.27, 0.17, 0.095]],
+        217 => &[[0.25, 0.48, 0.24, 0.18, 0.105]],
+        218 => &[[0.52, 0.51, 0.29, 0.23, 0.13]],
+        219 => &[[0.51, 0.52, 0.16, 0.12, 0.065]],
+        _ => &[],
+    }
+}
+fn sand_cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, glyph: u16, snow: bool) {
+    let [w, e, n, s] = b;
+    let u = e - w;
+    let v = s - n;
+    let point = |x: f32, y: f32| [w + u * x, base, n + v * y];
+    let ink = |x: f32, y: f32| sand_ink(p.x as f32 + x, p.y as f32 + y, snow);
+    for y in 0..4 {
+        for x in 0..4 {
+            let [x, y] = [x as f32 * 0.25, y as f32 * 0.25];
+            let corners = [[x, y], [x, y + 0.25], [x + 0.25, y + 0.25], [x + 0.25, y]];
+            append_quad_colors(
+                out,
+                corners.map(|q| point(q[0], q[1])),
+                [0., 1., 0.],
+                [crate::scenery_finish::ATLAS_PAINT_UV; 4],
+                corners.map(|q| ink(q[0], q[1])),
+            );
+        }
+    }
+    for &[cx, cy, rx, ry, h] in stone_layout(glyph) {
+        let seed = ((p.x * 17 + p.y * 13).rem_euclid(31) as f32) / 31.;
+        let top = base + h * v * 0.24;
+        let first = out.positions.len();
+        pebbles::append(out, seed, [[0.42, 0.38, 0.31], [0.19, 0.18, 0.17]], |q| {
+            Vec3::new(
+                w + (cx + rx * q.x) * u,
+                top + q.y * h * v,
+                n + (cy + ry * q.z) * v,
+            )
+        });
+        if snow {
+            for i in first..out.positions.len() {
+                let up = out.normals[i][1];
+                let y = out.positions[i][1];
+                if up > 0.26 && y > top {
+                    let t = 0.75 + up * 0.2;
+                    let c = &mut out.colors[i];
+                    for (j, k) in [0.82, 0.88, 0.93].into_iter().enumerate() {
+                        c[j] = c[j] * (1. - t) + k * t;
+                    }
+                }
+            }
+        }
+    }
+}
+pub(super) fn append_cobbles(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    g: &GridGeometry,
+    sites: &[(usize, IVec2, u16)],
+    claimed: &mut [bool],
+) {
+    for &(i, p, glyph) in sites {
+        if claimed[i] || mesh.authored_cells[i].is_some() {
+            continue;
+        }
+        let snow = crate::minnesota::frame_snow_cover(
+            frame,
+            "MnGrandMarais",
+            [p.x as f32 + 0.5, p.y as f32 + 0.5],
+        ) >= 0.5;
+        sand_cell(
+            &mut mesh.solid,
+            g.bounds(i % g.width, i / g.width).into(),
+            mesh.footing_heights[i],
+            p,
+            glyph,
+            snow,
+        );
+        mesh.authored_cells[i] = Some("northstar/marais-native-sand-cobble");
+        claimed[i] = true;
+    }
+}
+#[cfg(test)]
+#[test]
+fn native_marais_sand_and_cobbles_are_low_continuous_and_weathered() {
+    for glyph in [6, 216, 217, 218, 219] {
+        let mut clear = SurfaceMeshData::default();
+        let mut snow = SurfaceMeshData::default();
+        sand_cell(
+            &mut clear,
+            [0., 8., 0., 8.],
+            0.,
+            IVec2::new(13, 25),
+            glyph,
+            false,
+        );
+        sand_cell(
+            &mut snow,
+            [0., 8., 0., 8.],
+            0.,
+            IVec2::new(13, 25),
+            glyph,
+            true,
+        );
+        assert_eq!(clear.positions, snow.positions);
+        assert_eq!(clear.indices, snow.indices);
+        assert_ne!(clear.colors, snow.colors);
+        assert!(clear.positions.iter().all(|p| p[0] >= 0.
+            && p[0] <= 8.
+            && p[2] >= 0.
+            && p[2] <= 8.
+            && p[1] < 1.5));
+        assert_eq!(clear.positions.iter().any(|p| p[1] > 0.), glyph != 6);
+        assert_eq!(clear.indices.len() / 3, if glyph == 6 { 32 } else { 74 });
+    }
+    for q in 0..=4 {
+        let z = q as f32 * 0.25;
+        assert_eq!(
+            sand_ink(13. + 1., 25. + z, false),
+            sand_ink(14., 25. + z, false)
+        );
+    }
+}
