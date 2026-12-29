@@ -117,3 +117,16 @@ including the new projected lower aperture. CPU source preview shows
 a more asymmetric lower wash but the upper aperture remains a
 stylized hollow curl, as in the original sprite. Native idle/action/
 return and fit must be reviewed before visual acceptance.
+
+## Native c57 structural wave revision
+
+Actual c57 native oblique battle still showed a circular loop and tiny
+crown. Replace the lower foam ribbon with a continuous triangular deep
+crashing apron physically penetrating both the main and inner current.
+At source y41 the front opening closes and the other front oblique
+openings narrow sharply; the characteristic higher opening remains.
+Larger angular profile and spectral eye slit, dark crown bevel with
+cyan and pale edges, and lower mask top leave both horns visibly separate.
+All outer hanging hands, fingers, planted foot surfaces and authored
+raw hinges are unchanged. Overall raw envelope remains within 0.00001.
+Actual source CPU render is not a native acceptance receipt.

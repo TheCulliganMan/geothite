@@ -260,6 +260,17 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    rim=clamp((abs(paint_u)-.70)*4.4)*clamp((.92-t)*4)
    hornfoam=clamp((t-.78)*3.7)*clamp((paint_u+.30)*1.9)
    col=pigment(.87*max(rim,hornfoam),.65*rim+.18*hornfoam,.97*(1-max(rim,hornfoam)))
+  if label=='swept horn':
+   # Preserve the physical original crown/floor frame after the deliberate
+   # profile widening. The local upper horn feather has a shorter tip.
+   pos.y-=0.0329412*max(0,pos.y-125.)
+   # Dark angular crown spike with distinct cyan inner bevel and narrow
+   # irregular white edge; actual dark ink underside preserves profile.
+   edge=clamp((abs(paint_u)-.57)*3.4)*clamp((.93-t)*5.0)
+   white=.88*edge
+   halo=clamp((paint_u+.35)*2.9)*clamp((.73-abs(paint_u))*4.2)
+   ink=.82*clamp((-paint_u-.63)*4.7)*clamp((.86-t)*4.0)
+   col=pigment(white*(1-ink),.97*(1-white)*halo*(1-ink),.99*(1-white)*(1-halo)*(1-ink))
   return tuple(pos),col
  part(name,label,joint,rows,sides,sample)
  def surface_normal(t,a):
@@ -316,7 +327,29 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 blade('interwoven current','body',[(-25,80,12),(-13,87,1),(6,93,-15),(30,90,-25),(46,78,-25),(47,59,-16),(39,38,2),(28,19,15),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
 blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-26,54,22),(-20,39,24),(-14,28,22),(-10,20,19),(-6,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
 blade('raised blade of spiral foam','body',[(-32,83,12),(-23,89,8),(-10,95,0),(7,98,-15),(28,95,-25),(46,84,-25),(51,68,-17),(51,57,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
-blade('raised blade of spiral foam','body',[(-31,19,20),(-15,12,25),(0,7,28),(17,8,24),(33,11,15)],lambda t:7.8+5.3*wave(t)+2.4*math.sin(5*PI*t)**2,lambda t:2.3+1.6*wave(t),30,18,1.9,True,True,True)
+# The source is a crashing, triangular fan of white water below the
+# crest rather than two equal tubes surrounding an empty circle.
+# Replace the old low foam ribbon with one closed sloping broad sheet,
+# seated through the existing body return and both original foot roots.
+def crash_apron(t,a):
+ u,v=section(a)
+ r=stip(t)**.42
+ # Large spreading low splash, sloping narrow crest. All source root
+ # and physical extent anchors remain the original primary/feet.
+ y=1.2+71.0*t
+ x=-8+48*t + r*(36.5-15*t)*math.copysign(abs(u)**.82,u)
+ z=18-39*t + r*(20.5-9*t)*math.copysign(abs(v)**.68,v)
+ # Angled plunging wash: the rising edge is visibly triangular; the
+ # rounded bottom lip is gone. Broken water runs down the same sheet.
+ y+=r*(5.2*max(0,u)-3.4*max(0,-u))*wave(t)
+ z+=r*(2.4*math.sin(PI*t+u*2.6)+2.0*u*u)
+ finger=clamp((.28-abs(u-.32*math.sin(4*t)))*5.5)
+ foam=clamp((.55-t)*2.2)*(.60+.40*max(0,v))
+ crestfoam=clamp((.22-abs(t-.42-.19*u))*7)*clamp(v+.6)
+ white=max(.72*foam,.86*crestfoam,.82*finger*clamp((.78-t)*2.5))*clamp((.82-t)*2.4)
+ dark=clamp((t-.18)*2.7)*clamp((.78-v)*1.9)
+ return(x,y,z),pigment(white,.96*(1-white)*(1-dark),.98*(1-white)*dark)
+part(name,'raised blade of spiral foam','body',30,18,crash_apron)
 # Short water face support buried within the crest instead of a visible neck.
 blade('slanted neck and shoulder surge','body',[(-32,74,7),(-28,81,9),(-21,88,10),(-14,93,8),(-13,94,8)],lambda t:9.1+5.5*wave(t),lambda t:3.7+2.6*wave(t),24,20,-.7,True,False,True)
 # Thin angular profile mask angled toward the same leftward profile as
@@ -325,7 +358,7 @@ blade('slanted neck and shoulder surge','body',[(-32,74,7),(-28,81,9),(-21,88,10
 # Strong leftward profile, dark folded cheek and tapered hooked snout.
 yaw=-1.02;cy=math.cos(yaw);sy=math.sin(yaw)
 def headturn(p):
- x,y,z=p;zz=(z-9)*1.10;x*=1.15;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
+ x,y,z=p;zz=(z-9)*1.40;x*=1.33;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
 def mask(t,a):
  vals=[(-28,0,81,0,0),(-21,-1,88,12.5,5.8),(-13,-1,95,17,6.2),(-4,0,98,17.3,6.1),(3,0,97,14.1,5.3),(8,0,95,12.7,5.4),(14,0,91,10.4,4.7),(20,0,90,9.1,3.4),(22,0,91,6.1,2.3),(23,0,92,0,0)]
  q=t*(len(vals)-1);i=min(len(vals)-2,int(q));f=q-i;z,x,y,w,h=[a+(b-a)*f for a,b in zip(vals[i],vals[i+1])]
@@ -343,8 +376,8 @@ def mask(t,a):
  # Broad swept head crest rises ABOVE the shoulder wave. Its root
  # and actual lateral eyes retain the original physical attachment.
  crown=clamp((.73-t)/.29)*clamp((t-.06)/.17)*clamp((v+.16)*1.8)
- y+=14.2*crown
- w*=1+.68*clamp((.64-t)/.33)*clamp((t-.06)/.17)
+ y+=9.0*crown
+ w*=1+.75*clamp((.64-t)/.33)*clamp((t-.06)/.17)
  z-=3.5*crown
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
@@ -353,6 +386,8 @@ def mask(t,a):
  foam_finger=rear*clamp((v+.18)*2.0)*(.75+.25*math.sin(7*PI*t+3*u))
  white=max(white,.94*foam_finger,.58*clamp((.37-t)/.25)*clamp((abs(u)-.35)*2.7))
  white*=1-.86*crown*clamp((abs(u)-.25)*1.8)
+ side_ink=clamp((abs(u)-.34)*2.8)*clamp((.55-v)*2.1)
+ white*=1-.85*side_ink;dark=max(dark,.95*side_ink)
  eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
  return pos,pigment(white,.96*(1-white)*(1-dark),.96*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
@@ -361,12 +396,12 @@ part(name,'angular water mask','head',26,20,mask)
 # very shallow angular dark rim move with native blink/focus.
 for side in (-1,1):
  def slit(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(12.45-2.5*t);y=92.6-1.9*t;z=8.8+10.8*t
-  return headturn((x+.30*r*f,y+2.45*r*u,z)),pigment(0,0,.28)
+  r=stip(t)**.48;u,f=section(a);x=side*(12.45-2.5*t);y=92.3-1.8*t;z=8.8+10.8*t
+  return headturn((x+.30*r*f,y+2.65*r*u,z)),pigment(0,0,.28)
  part(name,'narrow angular spectral eye socket','lid_0',12,14,slit)
  def focus(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(12.4-2.1*t)+side*.53;y=93.0-1.50*t;z=9.9+8.1*t
-  return headturn((x+.25*r*f,y+1.70*r*u,z)),pigment(.96,.04,0)
+  r=stip(t)**.48;u,f=section(a);x=side*(12.4-2.1*t)+side*.53;y=92.6-1.45*t;z=9.9+8.1*t
+  return headturn((x+.25*r*f,y+2.20*r*u,z)),pigment(.96,.04,0)
  part(name,'tiny pointed spectral gaze','focus_0',12,14,focus)
  def ridge(t,a):
   r=stip(t)**.53;u,f=section(a);x=side*(12.55-2.6*t);y=94.05-1.8*t;z=7.8+11.3*t
