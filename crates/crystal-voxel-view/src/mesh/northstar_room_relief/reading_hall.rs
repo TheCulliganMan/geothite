@@ -73,6 +73,97 @@ pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
     k.block([0., 16., 0., 0.08, 0., 16.], [0.63, 0.40, 0.24]);
     true
 }
+const SILL: Paint = [0.49, 0.46, 0.35];
+const PALE: Paint = [0.83, 0.77, 0.60];
+const PANEL: Paint = [0.64, 0.61, 0.48];
+fn shell_coord(x: usize, z: usize) -> bool {
+    (z == 1 && (1..25).contains(&x))
+        || ((x == 1 || x == 24) && (2..10).contains(&z))
+        || (z == 10 && ((1..8).contains(&x) || (10..25).contains(&x)))
+        || (z == 2 && [6, 10, 11].contains(&x))
+}
+fn wall_id(x: usize, z: usize) -> u16 {
+    if z == 2 {
+        match x {
+            10 | 11 => 5,
+            6 => 0x0e,
+            _ => 0x0a,
+        }
+    } else {
+        0x0a
+    }
+}
+fn shell_source(p: &Plan) -> bool {
+    source(p)
+        && (0..p.height).all(|z| {
+            (0..p.width).all(|x| !shell_coord(x, z) || p.cell(x, z) == Some((wall_id(x, z), b'W')))
+        })
+}
+fn bulkhead(k: &mut Kit<'_>) {
+    // The original library uses the patterned limestone-and-cream frame,
+    // not a screen-sized external backdrop. Rear wall follows row one.
+    k.block([0., 16., 0., 2.0, 4.5, 15.9], SILL);
+    k.block([0., 16., 2.0, 19.35, 4.5, 15.2], PANEL);
+    k.block([0., 16., 19.35, 20.9, 4.0, 15.8], SILL);
+    k.block([0., 16., 20.9, 21.3, 4.0, 15.85], PALE);
+    for y in [2.0, 6.15] {
+        k.block([0., 16., y, y + 0.5, 15.2, 15.8], PALE);
+    }
+    for x in [1.0, 8.0, 15.0] {
+        k.block([x - 0.24, x + 0.24, 2.5, 6.15, 15.25, 15.62], SILL);
+    }
+}
+fn side_return(k: &mut Kit<'_>, west: bool) {
+    let (a, b) = if west { (11.3, 16.) } else { (0., 4.7) };
+    k.block([a, b, 0., 0.9, 0., 16.], SILL);
+    k.block([a, b, 0.9, 4.2, 0., 16.], PANEL);
+    k.block([a, b, 4.2, 4.78, 0., 16.], PALE);
+    let (i, j) = if west { (15.45, 16.) } else { (0., 0.55) };
+    for z in [1.5, 7.75, 14.0] {
+        k.block([i, j, 1.1, 4.2, z, z + 0.38], SILL);
+    }
+}
+fn front_return(k: &mut Kit<'_>) {
+    k.block([0., 16., 0., 0.85, 0., 4.9], SILL);
+    k.block([0., 16., 0.85, 2.75, 0., 4.9], PANEL);
+    k.block([0., 16., 2.75, 3.25, 0., 5.3], PALE);
+    for x in [1.4, 7.8, 14.2] {
+        k.block([x, x + 0.4, 0.85, 2.75, 4.9, 5.2], SILL);
+        k.block([x + 0.85, x + 1.15, 1.9, 2.15, 4.9, 5.12], PALE);
+    }
+}
+fn archive_glazing(k: &mut Kit<'_>) {
+    // The original reading hall carries lavender skyline panes between
+    // tall record shelves. No generic marine scene; no extra sign.
+    k.block([0., 16., 0., 18.4, 0.1, 2.2], PANEL);
+    k.block([0.65, 15.35, 9.3, 17.6, 2.2, 2.85], WOOD);
+    k.block([1.15, 14.85, 9.8, 17.15, 2.85, 3.03], INDIGO);
+    for (a, h) in [(2.0, 2.0), (4.6, 3.6), (8.1, 2.6), (11.05, 4.3)] {
+        k.block([a, a + 1.9, 10.2, 10.2 + h, 3.03, 3.13], [0.34, 0.30, 0.44]);
+        for y in [10.8, 11.6] {
+            k.block([a + 0.58, a + 0.91, y, y + 0.28, 3.13, 3.18], PAPER);
+        }
+    }
+    for a in [1.35, 7.75, 14.15] {
+        k.block([a, a + 0.48, 9.8, 17.15, 3.18, 3.48], PALE);
+    }
+    k.block([0.5, 15.5, 9.0, 9.5, 2.2, 3.7], SILL);
+    k.block([0.65, 15.35, 17.15, 17.65, 2.2, 3.5], PALE);
+}
+pub(super) fn shell(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if !shell_source(p) || !shell_coord(k.plot.x, k.plot.z) {
+        return false;
+    }
+    let start = k.mesh.solid.positions.len();
+    match (k.plot.x, k.plot.z) {
+        (x, 2) if [6, 10, 11].contains(&x) => archive_glazing(k),
+        (_, 1) => bulkhead(k),
+        (_, 10) => front_return(k),
+        (x, _) => side_return(k, x == 1),
+    }
+    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    true
+}
 fn books(k: &mut Kit<'_>, x0: f32, x1: f32, y: f32, z: f32, count: usize) {
     let w = (x1 - x0) / count as f32;
     for i in 0..count {
@@ -266,6 +357,22 @@ mod tests {
             .find(|p| p.map == "MnDuluthReadingHall1F")
             .unwrap();
         assert!(source(p));
+        assert!(shell_source(p));
+        assert_eq!(
+            (0..p.height)
+                .flat_map(|z| (0..p.width).map(move |x| (x, z)))
+                .filter(|&(x, z)| shell_coord(x, z))
+                .count(),
+            65
+        );
+        assert!(
+            !shell_coord(8, 10)
+                && !shell_coord(9, 10)
+                && !shell_coord(8, 11)
+                && !shell_coord(9, 11)
+                && !shell_coord(7, 2)
+                && !shell_coord(12, 2)
+        );
         assert_eq!(
             (0..p.height)
                 .flat_map(|z| (0..p.width).map(move |x| (x, z)))
