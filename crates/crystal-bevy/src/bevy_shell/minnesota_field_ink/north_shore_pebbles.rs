@@ -28,9 +28,17 @@ pub(super) fn authentic(map:&str,bank:&str,[u,v]:[i32;2],block:u16,art:&[u8],gly
         (27,7)=>0x8d,
         _=>return false,
     };
-    map=="MnR13C00R02" && bank=="mn_winter_north_shore" && block==expected
+    let i=(v.rem_euclid(4)*4+u.rem_euclid(4))as usize;
+    // The current late-route trail materializer overlays only the two upper
+    // quadrants at (24,10)/(25,10) with native path glyph06. Its new metatile
+    // number is dynamically allocated; authenticate the complete generated
+    // recipe rather than guessing the old 8c ID or changing any path ink.
+    const TRAIL_SCALED:[u8;16]=[6,6,6,6,6,6,6,6,224,225,225,225,226,225,225,223];
+    let installed=block==expected && recipe(block).is_some_and(|r|r==art&&r[i]==glyph)
+        || matches!((u.div_euclid(4),v.div_euclid(4)),(24|25,10))
+            && art==TRAIL_SCALED && TRAIL_SCALED[i]==glyph;
+    map=="MnR13C00R02" && bank=="mn_winter_north_shore" && installed
         && roles.iter().map(String::as_str).eq(["FLOOR";4]) && palette==8 && original(glyph).is_some()
-        && recipe(block).is_some_and(|r|r==art && r[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph)
 }
 pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light)->bool {
     let Some(indices)=original(glyph)else{return false;};
@@ -66,5 +74,13 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light)->bool {
             }
         }
         assert_eq!(accepted,12);
+        let trail=[6,6,6,6,6,6,6,6,224,225,225,225,226,225,225,223];
+        for bx in [24,25] {
+            let p=[bx*4+3,10*4+3];
+            assert!(authentic("MnR13C00R02","mn_winter_north_shore",p,0xef,&trail,0xdf,&roles,8));
+            assert!(!authentic("MnR13C00R02","mn_winter_north_shore",[p[0],p[1]-3],0xef,&trail,6,&roles,8));
+            let mut bad=trail;bad[0]=7;
+            assert!(!authentic("MnR13C00R02","mn_winter_north_shore",p,0xef,&bad,0xdf,&roles,8));
+        }
     }
 }

@@ -3473,6 +3473,35 @@ fn gunflint_native_six_mushrooms_keep_red_undersides_beneath_snow() -> Result<()
     Ok(())
 }
 
+/// The two lower scree glyphs of the dynamically generated Route13 upper
+/// path recipe must gather powder too, while the native path is untouched.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn route13_native_generated_trail_retains_snowy_scree_lower_glyphs() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnR13C00R02";let bank="mn_winter_north_shore";let m=&runtime.data().maps[name];assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("generated scree trail recipe")?;
+    let roles=&runtime.data().tilesets[bank].collision;
+    for x in [24,25] {let b=m.blocks[10*32+x];let off=usize::from(b)*16;
+        assert_eq!(&layout[off..off+16],&[6,6,6,6,6,6,6,6,224,225,225,225,226,225,225,223]);
+        assert!(roles[&format!("{b:02x}")].iter().all(|v|v=="FLOOR"));
+    }
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:32};
+    let mask=*b"0000000000000000001200000212000000220010000002200000000000000000";
+    let day=[[222,255,222],[173,173,173],[107,107,107],[57,57,57]];
+    let night=[[123,115,198],[90,90,156],[57,57,99],[0,0,0]];
+    let frost=[[236u8,247,254],[222,238,245],[129,148,162],[57,73,91]];
+    let frost_night=frost.map(|[r,g,b]|{let(r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]});
+    for (date,hour,palette) in [(green,12,day),(green,22,night),(snow,12,frost),(snow,22,frost_night)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        for x in [24,25]{for i in 0..64{
+            let actual=&pixels.get_pixel((x*32+24+i%8)as u32,(10*32+24+i/8)as u32).0[..3];
+            assert_eq!(actual,palette[usize::from(mask[i]-b'0')],"native lower scree {x} at {hour} pixel {i}");
+        }}
+    }
+    Ok(())
+}
+
 /// Native animated flower beds remain FLOOR with their original composited
 /// transparent backing, but actual route regions no longer all grow red roses.
 #[test]
