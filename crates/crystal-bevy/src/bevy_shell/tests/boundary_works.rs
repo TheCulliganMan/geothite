@@ -1149,7 +1149,7 @@ fn rescue(
         press(&mut c,A);
     }
     let actual=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
-    for clue in ["DEVIL'S KETTLE","north road out of GRAND MARAIS","stone steps","CEDAR APPROACH","ranger by the falls"] {
+    for clue in ["wave crest sags","clean current","Both horns rise","KETTLURK is free","DEVIL'S KETTLE","north road out of GRAND MARAIS","stone steps","CEDAR APPROACH","ranger by the falls"] {
         assert!(actual.contains(clue),"actual mandatory escape did not say {clue}: {actual}");
     }
     page(&mut c, "MnAssistRopeAskText");

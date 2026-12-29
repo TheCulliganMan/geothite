@@ -769,8 +769,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnArcIntakeEscapeText",
                 &[
-                    "KETTLURK swims out of the cage. One fin hangs limp.",
-                    "IVY: Come on. You can do it! One wide turn. Both fins beat the water. KETTLURK is free!",
+                    "KETTLURK slips out of the cage. Its wave crest sags.",
+                    "IVY: Come on. Find the clean current! Its crest swells. Both horns rise. KETTLURK is free!",
                     "IVY: Dad saw a wave with horns at DEVIL'S KETTLE. I wonder if this one is going home.",
                     "If you want to check later, take the north road out of GRAND MARAIS. Climb the stone steps on the CEDAR APPROACH. Ask the ranger by the falls.",
                 ],
