@@ -1081,7 +1081,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthMankatoWarning",
         ACTIVE,
         &[
-            "TORVEN: Team ICE showed me a repair permit. Now their trucks are hauling our pumps away. Our fields will dry up! They blocked the north road.",
+            "TORVEN: TAMARACK asked me to check the fields. Team ICE showed me a repair permit.",
+            "But they are hauling our pumps away! Our fields will dry up. They blocked the north road.",
             "Meet me at my GYM on the west side. I'll ask for a copy of that permit. If it's false, we'll stop the convoy.",
         ],
     );

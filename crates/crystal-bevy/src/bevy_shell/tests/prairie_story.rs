@@ -386,7 +386,8 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
     road(&mut c, &r, (0, 30));
     travel(&mut c, GameButton::Left, "MnMankato", (47, 18));
     if cinematic {
-        super::winona::cinematic_read(&mut c, "MnN2SouthMankatoWarningText", &["ICE", "GYM"]);
+        super::winona::cinematic_read(&mut c, "MnN2SouthMankatoWarningText", &[
+            "TAMARACK asked me to check the fields", "ICE", "repair permit", "hauling our pumps away", "blocked the north road", "GYM"]);
         assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
         assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
         indoor_walk(&mut c, &r, (24, 2));
