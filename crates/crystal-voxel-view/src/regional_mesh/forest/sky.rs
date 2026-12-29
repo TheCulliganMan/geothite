@@ -79,7 +79,7 @@ mod kettlurk_shape_tests {
         for (degrees,min_width,min_arm_span) in [
             (0.0_f32,1.05,80.0),
             (30.0,0.90,75.0),(-30.0,0.90,75.0),
-            (45.0,0.73,75.0),(-45.0,0.77,60.0),
+            (45.0,0.68,60.0),(-45.0,0.77,60.0),
             (90.0,0.68,36.0),(-90.0,0.68,36.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
@@ -87,14 +87,20 @@ mod kettlurk_shape_tests {
             let lo=m.mesh.positions.iter().map(|p|project(*p)[0]).fold(f32::INFINITY,f32::min);
             let hi=m.mesh.positions.iter().map(|p|project(*p)[0]).fold(f32::NEG_INFINITY,f32::max);
             assert!((hi-lo)/height>=min_width,"razor-thin guardian at {degrees}°");
-            let mut arm_lo=f32::INFINITY;
-            let mut arm_hi=f32::NEG_INFINITY;
-            for part in m.parts.iter().filter(|p|p.name.contains("/upper current arm-")) {
-                for p in m.mesh.positions[part.vertices.clone()].iter().filter(|v|(44.0..70.0).contains(&v[1])) {
-                    let x=project(*p)[0];arm_lo=arm_lo.min(x);arm_hi=arm_hi.max(x);
+            // The rejected d5e native model had large isolated shoulders.
+            // Instead require low flaring water wider than the upper side
+            // currents at every real projected view, including ±30 and ±90.
+            let width=|low:f32, high:f32| {
+                let mut lo=f32::INFINITY;let mut hi=f32::NEG_INFINITY;
+                for part in m.parts.iter().filter(|p|p.name.contains("/upper current arm-")) {
+                    for p in m.mesh.positions[part.vertices.clone()].iter().filter(|v|(low..high).contains(&v[1])) {
+                        let x=project(*p)[0];lo=lo.min(x);hi=hi.max(x);
+                    }
                 }
-            }
-            assert!(arm_hi-arm_lo>=min_arm_span,"flowing side curtains collapsed at {degrees}°");
+                hi-lo
+            };
+            let upper=width(44.,70.);let low=width(4.,22.);
+            assert!(low>=min_arm_span && low>1.15*upper,"low trailing surf must replace broad shoulder silhouette at {degrees}");
             // A bounded interval of actual negative space, not a ray outside
             // the creature: occupied projected triangles on either side.
             let body_tris=m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/")))

@@ -25,6 +25,7 @@ enum Kind {
     Vapor,
     FireVolume,
     WaterSpray,
+    WaterSheet,
 }
 impl Kind {
     fn index(self) -> usize {
@@ -102,7 +103,7 @@ struct Instance {
 pub(super) struct Auras {
     instances: [Option<Instance>; 4],
     quads: [Handle<Mesh>; SLOTS],
-    materials: [[Handle<AuraMaterial>; 5]; 4],
+    materials: [[Handle<AuraMaterial>; 6]; 4],
 }
 
 pub(super) fn register(app: &mut App) {
@@ -133,7 +134,7 @@ fn setup(
     });
     auras.materials = std::array::from_fn(|_| {
         std::array::from_fn(|index| {
-            let kind = [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume, Kind::WaterSpray][index];
+            let kind = [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume, Kind::WaterSpray, Kind::WaterSheet][index];
             let (cool, hot) = colors(kind);
             materials.add(AuraMaterial {
                 parameters: Vec4::new(0.0, index as f32, 0.0, 0.0),
@@ -267,17 +268,28 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
         .expect("authored left foot wash");
     let spray_right=rig.anatomy.iter().find(|p|p.name.contains("/jagged base spray blade 4-"))
         .expect("authored right foot wash");
-    [crest,spray_left,spray_right].into_iter().map(|part|{
+    let mut out:Vec<_>=[crest,spray_left,spray_right].into_iter().map(|part|{
         let i=highest(part);
         Emitter {
             root:Vec3::from_array(rig.neutral.positions[i]),
             joints:rig.joint_indices[i],
             weights:rig.joint_weights[i],
-            height:0.105,
-            width:0.085,
+            height:0.14,
+            width:0.13,
             kind:Kind::WaterSpray,
         }
-    }).collect()
+    }).collect();
+    // Two short translucent, downward flowing ribbons on real side-current
+    // surface vertices. The opaque closed core is retained for depth and
+    // the original optical rig; only these feathered edges blend.
+    for part in rig.anatomy.iter().filter(|p|p.name.contains("/upper current arm-")) {
+        let i=part.vertices.clone().filter(|&i|(0.44..0.63).contains(&rig.neutral.positions[i][1]))
+            .max_by(|&a,&b|rig.neutral.positions[a][0].abs().total_cmp(&rig.neutral.positions[b][0].abs()))
+            .expect("real side-current shoulder wash");
+        out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]), joints:rig.joint_indices[i],
+            weights:rig.joint_weights[i],height:0.36,width:0.18,kind:Kind::WaterSheet});
+    }
+    out
 }
 
 fn emitters(rig: &SpeciesRig) -> Vec<Emitter> {
@@ -410,7 +422,7 @@ fn colors(kind: Kind) -> (Vec4, Vec4) {
         ),
         // Original normal four-ink cyan and pale foam in linear space,
         // then mapped by the creature's own alternate palette below.
-        Kind::WaterSpray => (
+        Kind::WaterSpray | Kind::WaterSheet => (
             Vec4::new(0.122,0.61,0.85,1.),
             Vec4::new(0.96,0.99,1.,1.),
         ),
@@ -435,7 +447,7 @@ fn particle_pose(emitter: &Emitter, slot: usize, elapsed: f32, up: Vec3) -> (Vec
         let drift=outward * emitter.width * age * (0.7+0.35*phase)
             + tangent * (0.28 * emitter.width * age * (2.*phase-1.));
         let lift=emitter.height * (2.6*age*(1.-age)-0.24*age);
-        let size=0.019+0.013*(1.-age)+0.004*phase;
+        let size=0.027+0.016*(1.-age)+0.004*phase;
         return (drift+up*lift,Vec2::new(size*0.62,size*1.6));
     }
     if emitter.kind == Kind::Vapor {
@@ -514,12 +526,13 @@ pub(super) fn sync(
                     let emitters = emitters(skin.rig);
                     {
                         for (index, emitter) in emitters.iter().enumerate() {
-                            if emitter.kind == Kind::Fire {
+                            if matches!(emitter.kind,Kind::Fire|Kind::WaterSheet) {
+                                let volume_kind=if emitter.kind==Kind::WaterSheet {Kind::WaterSheet} else {Kind::FireVolume};
                                 let entity = commands
                                     .spawn((
                                         Mesh3d(auras.quads[index % SLOTS].clone()),
                                         MeshMaterial3d(
-                                            auras.materials[side][Kind::FireVolume.index()].clone(),
+                                            auras.materials[side][volume_kind.index()].clone(),
                                         ),
                                         Transform::default(),
                                         Visibility::Hidden,
@@ -535,7 +548,7 @@ pub(super) fn sync(
                                 commands.entity(actor.entity).add_child(entity);
                             }
 
-                            let slots=if emitter.kind==Kind::WaterSpray { WATER_SLOTS } else { SLOTS };
+                            let slots=if emitter.kind==Kind::WaterSheet {0} else if emitter.kind==Kind::WaterSpray { WATER_SLOTS } else { SLOTS };
                             for slot in 0..slots {
                                 let kind = if emitter.kind==Kind::WaterSpray {
                                     Kind::WaterSpray
@@ -591,7 +604,7 @@ pub(super) fn sync(
             }
         }
         let elapsed = instance.elapsed;
-        for kind in [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume,Kind::WaterSpray] {
+        for kind in [Kind::Fire, Kind::Ember, Kind::Vapor, Kind::FireVolume,Kind::WaterSpray,Kind::WaterSheet] {
             let (cool, hot) = colors(kind);
             let map = |value: Vec4| {
                 let mut color = value.to_array();
@@ -620,28 +633,28 @@ pub(super) fn sync(
     for (volume, mut transform, mut visibility, mut layers) in &mut surfaces {
         let side = volume.side;
         let shown = (status.active || status.prepared)
-            && frame.actor(side)
-                .is_some_and(|b| b.visible && b.allow_species_model);
-        visibility.set_if_neq(if shown {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        });
-        if !shown {
-            continue;
-        }
+            && frame.actor(side).is_some_and(|b| b.visible && b.allow_species_model);
         let Some(instance) = &auras.instances[side] else {
-            continue;
+            visibility.set_if_neq(Visibility::Hidden); continue;
         };
-        let Ok((root, actor_layers)) = actors.get(instance.owner) else {
-            continue;
-        };
+        let Ok((root, actor_layers)) = actors.get(instance.owner) else { continue; };
         let emitter = &instance.emitters[volume.emitter];
+        let sheet=emitter.kind==Kind::WaterSheet;
+        let shown=shown && (!sheet || (!reduced.as_deref().is_some_and(|v|v.0)
+            && frame.source.as_ref().is_none_or(|s|s.battler_bgps[side%2]==0xe4)
+            && frame.doubles.as_ref().is_none_or(|d|d.poses[side].flash*flash.palette_strength()==0.)));
+        visibility.set_if_neq(if shown { Visibility::Inherited } else { Visibility::Hidden });
+        if !shown {continue;}
         let up = root.rotation.inverse() * Vec3::Y;
+        let bearing=emitter.posed_root(&instance.matrices);
+        // The upper edge touches the actual posed water vertex. Downward
+        // water does not rise like a flame; its translucent fringe stays
+        // within the existing native side-current silhouette and height.
+        let outward=Vec3::new(emitter.root.x,0.,emitter.root.z).normalize_or_zero();
         transform.set_if_neq(Transform {
-            translation: emitter.posed_root(&instance.matrices) + up * emitter.height * 0.5,
+            translation: if sheet {bearing-up*emitter.height*0.43+outward*0.035} else {bearing+up*emitter.height*0.5},
             rotation: root.rotation.inverse() * layout.camera.rotation,
-            scale: Vec3::new(emitter.width * 1.3, emitter.height * 1.1, 1.),
+            scale: Vec3::new(emitter.width * if sheet {1.} else {1.3}, emitter.height * if sheet {1.} else {1.1}, 1.),
         });
         layers.set_if_neq(actor_layers.clone().without(BATTLE_GRASS_MASK_LAYER));
     }
@@ -792,8 +805,9 @@ mod tests {
         let rig=crate::regional_species::tests::fixture("kettlurk");
         assert!(rig.anatomy.iter().all(|p|role(rig.species.name(),&p.name).is_none()));
         let emitters=emitters(&rig);
-        assert_eq!(emitters.len(),3);
-        assert_eq!(emitters.len()*WATER_SLOTS,12);
+        assert_eq!(emitters.len(),5);
+        assert_eq!(emitters.iter().filter(|e|e.kind==Kind::WaterSpray).count()*WATER_SLOTS,12);
+        assert_eq!(emitters.iter().filter(|e|e.kind==Kind::WaterSheet).count(),2);
         let mut mesh=rig.neutral.clone().into_mesh();
         let before:Vec<_>=mesh.indices().unwrap().iter().collect();
         remove_solid_effects(&mut mesh,&rig);
@@ -802,7 +816,7 @@ mod tests {
         let mut matrices=vec![Mat4::IDENTITY;pose.len()];
         let mut moving=false;
         for emitter in &emitters {
-            assert_eq!(emitter.kind,Kind::WaterSpray);
+            assert!(matches!(emitter.kind,Kind::WaterSpray|Kind::WaterSheet));
             assert!(rig.neutral.positions.iter().enumerate().any(|(i,p)|
                 Vec3::from_array(*p)==emitter.root && rig.joint_indices[i]==emitter.joints
                     && rig.joint_weights[i]==emitter.weights));
@@ -812,14 +826,15 @@ mod tests {
             rig.skin_matrices_into(&pose,&mut matrices).unwrap();
             let actual=emitter.posed_root(&matrices);
             assert!(actual.is_finite());
+            if emitter.kind==Kind::WaterSheet {assert!((0.44..0.63).contains(&emitter.root.y));continue;}
             for slot in 0..WATER_SLOTS {
                 let a=particle_pose(emitter,slot,21.0/30.,Vec3::Y);
                 let b=particle_pose(emitter,slot,42.0/60.,Vec3::Y);
                 assert_eq!(a,b);
                 for frame in 0..120 {
                     let (offset,size)=particle_pose(emitter,slot,frame as f32/60.,Vec3::Y);
-                    assert!(size.is_finite()&&size.min_element()>0.&&size.max_element()<0.065);
-                    assert!(offset.is_finite()&&offset.length()<0.15);
+                    assert!(size.is_finite()&&size.min_element()>0.&&size.max_element()<0.08);
+                    assert!(offset.is_finite()&&offset.length()<0.18);
                     moving|=offset.length()>0.03;
                 }
             }
