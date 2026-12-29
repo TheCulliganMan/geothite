@@ -758,6 +758,59 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn crystal_side_stride_uses_overlapped_stance_bob_and_two_grounded_feet() -> Result<()> {
+        let mut art: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        art.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
+        let ids = [
+            "mn_var_youngster_cedar", "mn_var_cooltrainer_f_lake", "mn_var_forager",
+            "mn_var_botanist", "mn_var_weather_watcher", "mn_var_camp_cook",
+            "mn_var_fossil_researcher_silver", "mn_var_fossil_researcher_copper",
+            "mn_var_beekeeper", "mn_var_photographer", "mn_var_canoe_guide",
+            "mn_var_fossil_researcher", "mn_var_night_naturalist",
+            "mn_var_orchard_keeper", "mn_var_rice_harvester",
+        ];
+        let sole_runs = |row: &[[u8; 4]]| -> Vec<(usize, usize)> {
+            let mut runs = Vec::new();
+            let mut start = None;
+            for x in 0..=row.len() {
+                if x < row.len() && row[x][3] != 0 {
+                    if start.is_none() { start = Some(x); }
+                } else if let Some(begin) = start.take() {
+                    runs.push((begin, x - 1));
+                }
+            }
+            runs
+        };
+        for id in ids {
+            let w = art.iter().find(|w| w.id == id).unwrap();
+            let field = cast_pixels::field(id, &serde_json::to_vec(&w.field)?)?;
+            let frames = field.as_chunks::<256>().0;
+            let (idle, stride) = (&frames[2], &frames[5]);
+            // OG side walking lowers the face/torso one pixel without
+            // changing the hat or character's directional identity. The
+            // overlapping idle sole becomes two separate grounded feet.
+            assert!(stride[..16].iter().all(|px| px[3] == 0), "{id} absent bob");
+            assert_eq!(&stride[16..12*16], &idle[..11*16], "{id} distorted head/body");
+            let planted = sole_runs(&idle[240..]);
+            let walking = sole_runs(&stride[240..]);
+            assert_eq!(planted.len(), 1, "{id} split idle legs");
+            assert!((4..=7).contains(&(planted[0].1 - planted[0].0 + 1)));
+            assert_eq!(walking.len(), 2, "{id} missing leading or trailing sole");
+            assert!(walking.iter().all(|&(a,b)| (3..=5).contains(&(b-a+1))));
+            assert!(walking[1].0 > walking[0].1 + 1 && walking[1].1 - walking[0].0 < 11);
+            for (pose, tile) in [(2, idle), (5, stride)] {
+                let fallback = w.native["overworld_frames"][pose]["rows"].as_array().unwrap()
+                    .iter().flat_map(|r| r.as_str().unwrap().bytes()).map(|c| c != b'.').collect::<Vec<_>>();
+                assert_eq!(tile.iter().map(|p| p[3] != 0).collect::<Vec<_>>(), fallback);
+                // At least one pixel of every sole touches the knee row.
+                for (a,b) in sole_runs(&tile[240..]) {
+                    assert!(tile[224+a..=224+b].iter().any(|p| p[3] != 0), "{id} detached sole");
+                }
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn researcher_variants_keep_their_canonical_class_and_distinct_pixel_ownership() -> Result<()> {
         let variants: Vec<Wardrobe> = serde_json::from_str(RESEARCHER_WARDROBES)?;
         let base: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
