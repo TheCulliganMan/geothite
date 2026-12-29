@@ -55,6 +55,8 @@ mod detroit_roadside_signs;
 mod winona_roadside_sign;
 #[path = "rose_walk.rs"]
 mod rose_walk;
+#[path = "route4_roadside_signs.rs"]
+mod route4_roadside_signs;
 #[path = "stillroot_grove.rs"]
 mod stillroot_grove;
 #[path = "northern_towns.rs"]

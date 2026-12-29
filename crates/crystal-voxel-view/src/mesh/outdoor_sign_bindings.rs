@@ -92,6 +92,15 @@ const BINDINGS: &[Binding] = &[
         lettering: [1, 4, 14, 7],
     },
     Binding {
+        tileset: "mn_river_park",
+        block: 0x73,
+        origin: [2, 0],
+        art: [0x45, 0x46, 0x55, 0x56],
+        backing: [0x02; 4],
+        kind: Kind::Park,
+        lettering: [3, 5, 10, 3],
+    },
+    Binding {
         tileset: "park",
         block: 0x15,
         origin: [0, 0],

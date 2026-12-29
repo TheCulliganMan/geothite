@@ -804,6 +804,18 @@ pub(super) fn resolve<'a>(
             }
         }
     }
+    // The two relocated Rose Walk boards share one exact NE sign graft.
+    // Preserve the live verge address for the complete sign and its own
+    // native grass backing, rather than borrowing the old sandy park block.
+    if name == "mn_river_park"
+        && let Some(art) = source.layout.get(0x73)
+        && *art == [2, 2, 0x45, 0x46, 2, 2, 0x55, 0x56, 2, 2, 2, 2, 2, 2, 2, 2]
+        && runtime.data().tilesets.get(name).and_then(|s| s.collision.get("73"))
+            .is_some_and(|r| r.iter().map(String::as_str).eq(["FLOOR", "WALL", "FLOOR", "FLOOR"]))
+        && let Some(slot) = result.get_mut(0x73)
+    {
+        *slot = Some(Drawing { tileset: name, block: 0x73, glyphs: *art });
+    }
     // Do not broaden the general donor list to Kanto: unrelated terrain
     // would acquire the wrong geometry. These exact complete post signatures
     // alone borrow the existing capped-post model and per-tile backing.
