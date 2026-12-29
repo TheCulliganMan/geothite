@@ -49,6 +49,8 @@ mod st_cloud_neighborhoods;
 mod st_paul_fair_gate;
 #[path = "st_paul_streets.rs"]
 mod st_paul_streets;
+#[path = "detroit_roadside_signs.rs"]
+mod detroit_roadside_signs;
 #[path = "winona_roadside_sign.rs"]
 mod winona_roadside_sign;
 #[path = "rose_walk.rs"]

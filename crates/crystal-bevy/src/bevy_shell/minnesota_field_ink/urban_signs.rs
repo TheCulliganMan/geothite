@@ -413,6 +413,7 @@ mod tests {
         for snow in [false, true] {
             let mut blocks = vec![[None; 4]; 0xc1];
             blocks[0xc0] = roles;
+            blocks[0xa4] = roles;
             let signs = Signs { blocks, light: Light::Day, snow };
             for y in 0..4 {
                 for x in 0..4 {
@@ -421,6 +422,10 @@ mod tests {
                     tile.palette[0] = [222,255,222];
                     let old = tile.clone();
                     assert_eq!(signs.draw([x as i32, y as i32], 0xc0, layout[y * 4 + x], &mut tile), inside);
+                    let mut detroit = old.clone();
+                    assert_eq!(signs.draw([x as i32, y as i32], 0xa4, layout[y * 4 + x], &mut detroit), inside);
+                    assert_eq!(detroit.indices, tile.indices);
+                    assert_eq!(detroit.palette, tile.palette);
                     if inside {
                         assert_eq!(tile.palette[0], if snow { [213,228,239] } else { old.palette[0] });
                     } else {
