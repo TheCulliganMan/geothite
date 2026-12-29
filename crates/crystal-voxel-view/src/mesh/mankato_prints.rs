@@ -492,6 +492,28 @@ fn winona_slab_cell(s: &crystal_render_api::VisualTileSource, x: i32, y: i32) ->
     }
 }
 
+// Original private-floor signatures; complete native recipes have verified
+// Johto/modern indexed-art and collision aliases. No arbitrary lawn stamp.
+fn boundary_braid_cell(s: &VisualTileSource, x: i32, y: i32) -> bool {
+    let (raw, johto, modern, recipe) = match (x, y) {
+        (48..=51, 34) => (0xe5, Some(0xfd), 0xa3, [6, 6, 6, 6]),
+        (52..=55, 34) => (0xe3, None, 0xad, [5, 6, 6, 5]),
+        (64..=67, 20) => (0xe6, Some(0xff), 0xac, [6, 6, 5, 5]),
+        _ => return false,
+    };
+    let b = s.metatile_id;
+    let c = x.rem_euclid(4) as u8;
+    let r = y.rem_euclid(4) as u8;
+    (match s.tileset_id.as_ref() {
+        "mn_boundary_safari" => b == raw,
+        "johto" => Some(b) == johto,
+        "johto_modern" => b == modern,
+        _ => false,
+    }) && s.subtile_column == c
+        && s.subtile_row == r
+        && s.tile_index == recipe[c as usize]
+}
+
 pub(super) fn append(
     surface: &Surface<'_>,
     out: &mut SurfaceMeshData,
@@ -512,6 +534,7 @@ pub(super) fn append(
         None
     };
     let route19 = minnesota_places::route19_native_herb(owner, &print);
+    let boundary = minnesota_places::boundary_braid(owner, &print);
     let rochester = owner == "MnRochester" && minnesota_places::rochester_stone_seams(&print);
     if owner != "MnMankato"
         && !winona
@@ -519,11 +542,14 @@ pub(super) fn append(
         && winona_service.is_none()
         && moorhead.is_none()
         && route19.is_none()
+        && !boundary
     {
         return false;
     }
     let kind = if winona || rochester {
         None
+    } else if boundary {
+        Some(MankatoPrint::Braid)
     } else if route19.is_some() {
         route19
     } else if moorhead.is_some() {
@@ -585,6 +611,8 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if boundary {
+                        boundary_braid_cell(s, local.x + x, local.y + y)
                     } else if route19.is_some() {
                         matches!(s.tileset_id.as_ref(), "mn_outdoor_johto_stairs" | "johto")
                             && s.metatile_id == 2
@@ -695,6 +723,16 @@ pub(super) fn append(
                 *v = *v * 0.48 + l * 0.52;
             }
         }
+    }
+    if boundary {
+        // The native bronze trail paint has weathered into muted cedar-sand.
+        // Keep the ivory over/under weave readable without a neon bitmap.
+        colors = [
+            [0.52, 0.41, 0.26, 1.],
+            [0.66, 0.57, 0.40, 1.],
+            [0.39, 0.30, 0.19, 1.],
+            [0.24, 0.19, 0.14, 1.],
+        ];
     }
     let mut scale = scale;
     // The authentic frost print remains visible as low dormant foliage.
@@ -987,6 +1025,89 @@ mod tests {
             assert!(minnesota_places::route19_native_herb("MnR19C00R01", &p).is_none());
         }
     }
+    #[test]
+    fn boundary_three_native_braids_preserve_source_alias_and_flush_season_geometry() {
+        let mut plots = Vec::new();
+        minnesota_places::draw("MnBoundaryWaters", &mut |p| {
+            if minnesota_places::boundary_braid("MnBoundaryWaters", &p) {
+                plots.push(p);
+            }
+        });
+        assert_eq!(plots.len(), 3);
+        for p in plots {
+            let x = p.x * 2;
+            let y = p.y * 2;
+            let (raw, johto, modern, recipe) = match (p.x, p.y) {
+                (24, 17) => (0xe5, Some(0xfd), 0xa3, [6, 6, 6, 6]),
+                (26, 17) => (0xe3, None, 0xad, [5, 6, 6, 5]),
+                (32, 10) => (0xe6, Some(0xff), 0xac, [6, 6, 5, 5]),
+                _ => unreachable!(),
+            };
+            let mut f = frame(
+                4,
+                1,
+                (0..4)
+                    .map(|i| {
+                        let mut s = source_with_tile(raw, i as u8, (y % 4) as u8, recipe[i]);
+                        s.tileset_id = "mn_boundary_safari".into();
+                        s
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnBoundaryWaters".into();
+            f.grid_origin = IVec2::new(x, y);
+            let grid = GridGeometry {
+                width: 4,
+                height: 1,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let run = |f: &VisualWorldFrame| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &[CellShape::Flat; 4],
+                    heights: &[0.; 4],
+                };
+                let mut out = SurfaceMeshData::default();
+                assert!(append(&view, &mut out, &cells, None, p));
+                out
+            };
+            f.snow_ground = Some(false);
+            let clear = run(&f);
+            assert!(!clear.indices.is_empty());
+            f.snow_ground = Some(true);
+            let snow = run(&f);
+            assert_eq!(clear.positions, snow.positions);
+            assert_eq!(clear.indices, snow.indices);
+            assert_ne!(clear.colors, snow.colors);
+            assert!(
+                clear
+                    .positions
+                    .iter()
+                    .all(|q| (0.0..=32.).contains(&q[0]) && q[2] > 0. && q[2] < 8. && q[1] < 0.1)
+            );
+            for t in &mut f.tiles {
+                t.source.tileset_id = "johto_modern".into();
+                t.source.metatile_id = modern;
+            }
+            assert_eq!(snow.positions, run(&f).positions);
+            if let Some(b) = johto {
+                for t in &mut f.tiles {
+                    t.source.tileset_id = "johto".into();
+                    t.source.metatile_id = b;
+                }
+                assert_eq!(snow.positions, run(&f).positions);
+            }
+            f.tiles[0].source.tile_index = 7;
+            assert!(run(&f).positions.is_empty());
+        }
+    }
+
     #[test]
     fn moorhead_original_round_mill_and_service_seals_use_exact_floor_recipe() {
         let mut prints = Vec::new();

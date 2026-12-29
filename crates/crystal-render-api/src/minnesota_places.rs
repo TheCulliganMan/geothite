@@ -79,6 +79,9 @@ pub fn route19_native_herb(map: &str, print: &Print) -> Option<MankatoPrint> {
     outdoors::route19_native_herb(map, print)
 }
 
+/// Original Boundary Waters two joined trail braids and one short entry mark.
+pub fn boundary_braid(map: &str, print: &Print) -> bool { outdoors::boundary_braid(map, print) }
+
 /// Exact original Moorhead clinic, market and millwheel paving seals.
 pub fn moorhead_paving_seal(print: &Print) -> Option<MankatoPrint> {
     outdoors::moorhead_paving_seal(print)

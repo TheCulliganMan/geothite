@@ -2007,6 +2007,11 @@ pub(super) fn route19_native_herb(map: &str, p: &super::Print) -> Option<super::
     (p.art == motif.art && p.inks == motif.inks).then_some(kind)
 }
 
+pub(super) fn boundary_braid(map: &str, p: &super::Print) -> bool {
+    map == "MnBoundaryWaters" && matches!((p.x,p.y),(24,17)|(26,17)|(32,10))
+        && p.art == BRAID.art && p.inks == BRAID.inks
+}
+
 pub(super) fn moorhead_paving_seal(p: &super::Print) -> Option<super::MankatoPrint> {
     use super::MankatoPrint::{Care, Millwheel, Shop};
     let (kind, motif) = match (p.x, p.y) {
