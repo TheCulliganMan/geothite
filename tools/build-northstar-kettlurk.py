@@ -124,7 +124,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label=='interwoven current':
    f=math.copysign(abs(f)**.74,f);u=math.copysign(abs(u)**.86,u)
   turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0)
-  if label=="upper current arm":turn+=(.85*clamp((.80-t)/.28) if phase<0 else -.80)*wave(t)
+  if label=="upper current arm":turn+=(-.45 if phase<0 else -.55)*wave(t)
   oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
   # Sparse asymmetric ripples make broken water edges rather than inflated
   # cylinders. On serrated crests and fingers, individual teeth are geometry.
@@ -369,28 +369,28 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t,lambda t:3.1,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,80,0),(-27,76,-4),(-38,67,-11),(-47,57,-10),(-54,46,-2),(-58,38,8),(-61,31,18),(-62,26,25),(-63,22,29)]
+  upper=[(-15,80,0),(-31,79,2),(-54,74,4),(-68,65,8),(-75,53,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)]
  else:
-  upper=[(15,80,-8),(28,76,4),(40,67,20),(48,58,28),(55,48,20),(59,41,12),(61,34,5),(62,27,0),(63,21,-4)]
+  upper=[(15,80,-8),(30,79,-4),(54,74,-8),(68,65,-12),(75,54,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
  # Shoulder to palm is the SAME folded moving water sheet. Width
  # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
  # Runtime three-joint skin follows the longitudinal source rings.
  palmflare=lambda t:math.exp(-((t-.82)/.22)**2)
- arm_sample,arm_normal=blade('upper current arm',arm,upper,lambda t:8.1+3.6*wave(t)+9.5*palmflare(t)+4.0*math.exp(-((t-.28)/.23)**2),lambda t:2.15+1.1*palmflare(t),54,20,s*.9,False,True)
+ arm_sample,arm_normal=blade('upper current arm',arm,upper,lambda t:8.4+4.3*wave(t)+9.2*palmflare(t)+4.8*math.exp(-((t-.34)/.22)**2),lambda t:2.15+1.1*palmflare(t)+4.0*math.exp(-((t-.82)/.16)**2),54,20,s*.9,False,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
-  X=s*(61+6.9*i);outer=s*(5+5*i);Y=28+1.5*abs(i)
-  Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=(25 if s>0 else 18)*i;points=[(s*(61+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
+  X=s*(75+6.4*i);outer=s*(4+3*i);Y=24+1.5*abs(i)
+  Z=38 if s<0 else -39;d=-s;offset=14*i;points=[(s*(75+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,19,Z+d*2+offset*.70),(X+outer*.72,12+2*abs(i),Z+d*3+offset),(X+outer*.86,5+3*abs(i),Z+d*4+offset),(X+outer*.22,8+2*abs(i),Z+d*2+offset*1.10)]
   # Seat each actual digit inside the folded moving palm. Its root
   # follows the parent surface frame, not an unrelated world axis.
   def rooted_digit(t):
    P,N=arm_normal(t,PI/2+i*.67*s)
    return tuple(P-N*1.15)
-  delay=.055 if s<0 and i>0 else 0.
-  points[0]=rooted_digit(.77+delay);points[1]=rooted_digit(.85+delay)
+  delay=.018 if i!=0 else 0.
+  points[0]=rooted_digit(.74+delay);points[1]=rooted_digit(.82+delay)
   points[2]=tuple(Vector(points[1]).lerp(Vector(points[2]),.70))
-  blade('curved web finger',tip,points,lambda t:5.7*(1-.72*t),lambda t:1.75-.70*t,24,16,s*.9+i*.6,True,True,True)
+  blade('curved web finger',tip,points,lambda t:7.0*(1-.72*t),lambda t:2.35-.95*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
  depth=1 if s<0 else -1;leg=[(s*5,24,2),(s*9,20,depth*4),(s*16,14,depth*8),(s*23,9,depth*15),(s*31,4,depth*22),(s*38,2,depth*29)]
  blade('lower current leg',foot,leg,lambda t:12.5+15.0*t+2.0*wave(t),lambda t:2.8+2.2*wave(t),24,20,s*.6,False,True)

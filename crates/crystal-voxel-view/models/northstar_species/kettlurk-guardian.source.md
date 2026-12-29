@@ -55,3 +55,28 @@ The exact current 47 closed parts / 16,484 vertices / 32,780 triangles
 remain. CPU paired neutral five-angle comparison is not gameplay
 acceptance: the body remains a stylized hollow breaker and native
 idle/action/return review is required.
+
+### Exact9a5 native silhouette feedback: outer hanging waterfall arms
+
+The exact9a5 mirrored native proof showed the improved horned face,
+but the two arms still wrapped inward over the dark body aperture.
+The revised source takes each shoulder first out laterally, then down
+and away from the torso in a long continuous hanging cascade. The real
+water-web palm is wider and carries three distinct broadened droplets;
+each digit root remains inside its own animated palm. From both true
+side projections, actual arm source vertices outside the body slice at
+y25..65 increase from 0/8 to 99/129. At 30 degrees the separation
+increases from 400/110 to 493/349; opposite 30 remains 514/256.
+Original raw shoulder and finger owner hinges, crown, body aperture,
+and exact floor/feet are unchanged. The genuinely broader outside arms
+change the overall fitting envelope, with new raw bounds explicitly
+guarded instead of bypassing the original silhouette tests.
+
+All 47 parts and 16,484 vertices remain, 12 modified manifold records
+and 35 entirely unchanged. All original projection/opening, crest
+shape, water UV and loft normal continuity assertions pass. Each of
+the six physical digit roots has 51..65 actual closed-volume palm
+hits in its first 97 vertices; the source guard requires more than 45.
+This is a CPU source geometry comparison, not native gameplay or
+motion approval. Native opposing-camera idle, action, return and
+rig-motion budget must be repeated.
