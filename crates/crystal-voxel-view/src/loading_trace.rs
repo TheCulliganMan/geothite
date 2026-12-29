@@ -399,6 +399,10 @@ pub(crate) fn register(app: &mut App) {
         entry: Option<Res<crystal_render_api::VisualWorldEntryEffect>>| {
         drop(span("presentation.frame", || json!({
             "map": world.as_ref().map(|f| f.map_id.as_ref()),
+            "grid_origin": world.as_ref().map(|f| f.grid_origin.to_array()),
+            "world_center": world.as_ref().map(|f| f.center.to_array()),
+            "terrain_revision": world.as_ref().map(|f| f.terrain_revision),
+            "scene_held": voxel.as_ref().is_some_and(|s| s.scene_held),
             "world_frame_active": world.as_ref().is_some_and(|f| f.active),
             "world_3d_active": voxel.as_ref().is_some_and(|s| s.active),
             "terrain_pending": voxel.as_ref().is_some_and(|s| s.terrain_pending),

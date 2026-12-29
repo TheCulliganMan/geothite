@@ -6345,6 +6345,12 @@ fn render_playfield(
         // guide atlas may be smaller than the classic padded LCD on any side.
         let classic_scan=classic_scan_window(IVec2::new(i32::from(start_x),i32::from(start_y)));
         let source_scan=union_scan_windows(visual_window,classic_scan);
+        #[cfg(feature = "voxel-view")]
+        let source_window_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_window", || serde_json::json!({
+            "map": map.map_name.as_str(), "desired_origin": desired_visual_window.origin.to_array(),
+            "origin": visual_window.origin.to_array(), "size": visual_window.size.to_array(),
+            "basis_retained": source_basis_retained,
+        }));
         // Resolve every region inside the preload area, even when several small
         // intervening maps put it beyond the regular connection neighborhood.
         let connected_maps = match if cfg!(feature = "voxel-view") && visual_world_enabled {
@@ -6405,6 +6411,8 @@ fn render_playfield(
                 }
                 hasher.finish()
             };
+        #[cfg(feature = "voxel-view")]
+        drop(source_window_trace);
         // A normal walking step changes the player/NPC transforms and can shift
         // the camera by a tile.  Retain the already-created LCD sprite in both
         // cases: despawning it before a replacement GPU texture is available
@@ -6799,12 +6807,19 @@ fn render_playfield(
             visual_world_enabled,
             retain_visual_world,
         );
+        #[cfg(feature = "voxel-view")]
+        let source_projection_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_projection", || serde_json::json!({
+            "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
+            "retained": retain_visual_world,
+        }));
         #[cfg(any(test, feature = "voxel-view"))]
         let mut visual_sources = if visual_world_enabled && !retain_visual_world {
             authored_visual_sources::Projection::prepare(runtime_shell.shell.runtime(), &render_sources)
         } else {
             authored_visual_sources::Projection::default()
         };
+        #[cfg(feature = "voxel-view")]
+        drop(source_projection_trace);
         #[cfg(test)]
         {
             rendered.terrain_scan_count = rendered.terrain_scan_count.saturating_add(1);
@@ -6848,6 +6863,12 @@ fn render_playfield(
             let min=scan.origin-visual_window.origin;
             (min,min+scan.size.as_ivec2())
         };
+        #[cfg(feature = "voxel-view")]
+        let source_scan_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_scan", || serde_json::json!({
+            "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
+            "scan_min": scan_min.to_array(), "scan_max": scan_max.to_array(),
+            "retained": retain_visual_world,
+        }));
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
                 let x = visual_x - visual_padding_x as i16;
@@ -7167,6 +7188,8 @@ fn render_playfield(
                 }
             }
         }
+        #[cfg(feature = "voxel-view")]
+        drop(source_scan_trace);
         #[cfg(feature = "voxel-view")]
         if retain_visual_world {
             // Establish shared source families only when a window is reused.
