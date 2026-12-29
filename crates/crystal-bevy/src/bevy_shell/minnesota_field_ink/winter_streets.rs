@@ -629,6 +629,11 @@ impl<'a> Native<'a> {
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
+        if self.field.map.map_name=="MnR18C00R00" {
+            let Some(roles)=self.field.tileset.collision.get(&format!("{block:02x}"))else{return false;};
+            return self.field.block(x,y)==Some(block)&&super::r20_buoy::r18_west_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],roles,palette)
+                && super::r20_buoy::paint(tile,self.light,true);
+        }
         self.field.block(x,y)==Some(block)&&super::r20_buoy::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             && super::r20_buoy::paint(tile,self.light,stock)
     }

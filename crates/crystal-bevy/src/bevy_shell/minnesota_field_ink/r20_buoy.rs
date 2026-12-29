@@ -33,6 +33,19 @@ pub(super) fn authentic(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,x:usize
         && (glyph==0x58&&palette==3||glyph==0xed&&palette==11&&bank=="mn_tamarack_thaw")
         && recipe(bank,block).is_some_and(|r|r==art&&r[y*4+x]==glyph)
 }
+// The four authentic Mille Lacs western shore plots use the stock ring
+// glyph, not traversable water. Frost the full original 36 glyphs only.
+pub(super) fn r18_west_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],roles:&[String],palette:u8)->bool {
+    if name!="MnR18C00R00"||bank!="mn_r18_shore"||glyph!=0x58||palette!=3{return false;}
+    let (expected,recipe,collision)=match (u.div_euclid(4),v.div_euclid(4)){
+        (0,20)=>(0x30,[88,88,88,88,88,88,88,88,88,88,20,20,88,88,20,20],["BUOY","BUOY","BUOY","WATER"]),
+        (0,21..=23)=>(0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20],["BUOY","WATER","BUOY","WATER"]),
+        _=>return false,
+    };
+    let i=(v.rem_euclid(4)*4+u.rem_euclid(4))as usize;
+    block==expected&&art==recipe&&recipe[i]==glyph&&roles.iter().map(String::as_str).eq(collision)
+}
+
 // Some authentic town sheets carry the standard native water palette,
 // not the regional winter artist's blue ramp. Guard both original
 // clock variants exactly, and only on the specifically matched town banks.
@@ -68,6 +81,26 @@ fn paint_frozen_ring(tile:&mut BattleTransitionTile,light:Light)->bool {
     };
     true
 }
+#[cfg(test)]
+#[test]
+fn exact_mille_lacs_west_buoy_chain_frosts_only_original_ring_masks(){
+    let mut count=0;
+    for (y,b,recipe,collision) in [(20,0x30,[88,88,88,88,88,88,88,88,88,88,20,20,88,88,20,20],["BUOY","BUOY","BUOY","WATER"]),(21,0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20],["BUOY","WATER","BUOY","WATER"]),(22,0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20],["BUOY","WATER","BUOY","WATER"]),(23,0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20],["BUOY","WATER","BUOY","WATER"])] {
+        let roles=collision.map(str::to_owned);
+        for(i,&glyph)in recipe.iter().enumerate(){
+            let p=[i as i32%4,y*4+i as i32/4];
+            assert_eq!(r18_west_source("MnR18C00R00","mn_r18_shore",b,&recipe,glyph,p,&roles,3),glyph==0x58);
+            assert!(!r18_west_source("MnR18C00R01","mn_r18_shore",b,&recipe,glyph,p,&roles,3));
+            assert!(!r18_west_source("MnR18C00R00","mn_r18_shore",b,&recipe,glyph,[p[0]+4,p[1]],&roles,3));
+            if glyph==0x58 {count+=1;for (light,palette) in [(Light::Day,STOCK_DAY),(Light::Night,STOCK_NIGHT)] {
+                let indices=SHAPE.map(|q|q-b'0');let mut tile=BattleTransitionTile{indices,palette,priority_from_row:None};
+                assert!(paint(&mut tile,light,true));assert_eq!(tile.indices,indices);assert_ne!(tile.palette,palette);
+            }}
+        }
+    }
+    assert_eq!(count,36);
+}
+
 #[cfg(test)]mod tests{use super::*;
     #[test]fn rainy_buoy_snow_owns_exact_ring_aliases_not_water(){
         let mut count=0;

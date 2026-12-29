@@ -3539,6 +3539,32 @@ fn shiner_native_three_mushrooms_gain_powder_and_keep_red_undersides() -> Result
     Ok(())
 }
 
+/// The frozen Mille Lacs west edge retains its exact navigation float chain,
+/// not a glaring liquid-blue stripe inside the seasonal pressure ice.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn route18_native_frozen_west_buoy_chain_preserves_ring_masks() -> Result<()> {
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnR18C00R00";let bank="mn_r18_shore";let m=&runtime.data().maps[name];assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Mille Lacs buoy recipes")?;
+    let roles=&runtime.data().tilesets[bank].collision;
+    let mut sites=Vec::new();for y in 20..24 {let b=m.blocks[y*32];let off=usize::from(b)*16;
+        let (expected,recipe,collision)=if y==20{(0x30,[88,88,88,88,88,88,88,88,88,88,20,20,88,88,20,20],["BUOY","BUOY","BUOY","WATER"])}else{(0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20],["BUOY","WATER","BUOY","WATER"])};
+        assert_eq!(b,expected);assert_eq!(&layout[off..off+16],&recipe);assert!(roles[&format!("{b:02x}")].iter().map(String::as_str).eq(collision));
+        for(i,&g)in recipe.iter().enumerate(){if g==88{sites.push((i%4*8,y*32+i/4*8));}}
+    }
+    assert_eq!(sites.len(),36);
+    let mask=*b"0022222220023322222300322230013222301003220311032220333022220020";
+    let day=[[115,198,247],[90,189,239],[49,148,222],[41,66,132]];let night=[[123,115,198],[41,41,140],[24,24,82],[0,0,0]];
+    let frost=[[187,222,237],[177,207,224],[140,178,201],[77,119,155]];let frost_night=[[91,119,163],[82,112,155],[66,95,136],[42,70,114]];
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:88};
+    for(date,hour,palette)in[(green,12,day),(green,22,night),(snow,12,frost),(snow,22,frost_night)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        for &(x,y) in &sites {for i in 0..64{assert_eq!(&pixels.get_pixel((x+i%8)as u32,(y+i/8)as u32).0[..3],&palette[usize::from(mask[i]-b'0')],"native west float {x},{y}, hour={hour}, pixel={i}");}}
+    }
+    Ok(())
+}
+
 /// Native animated flower beds remain FLOOR with their original composited
 /// transparent backing, but actual route regions no longer all grow red roses.
 #[test]
