@@ -161,14 +161,17 @@ mod overlap_tests {
             let point = window.origin + IVec2::new(column as i32, row as i32);
             let id = (point.x * 31 + point.y * 17).rem_euclid(1000) as u16;
             let animated = id % 11 == 0;
+            let handle = |phase: u16| Handle::<bevy::prelude::Image>::Uuid(
+                bevy::asset::uuid::Uuid::from_u128(u128::from(id) * 256 + u128::from(phase) + 1),
+                std::marker::PhantomData);
             VisualTile {
                 column, row,
                 source: VisualTileSource { tileset_id: "native_fixture".into(),
                     metatile_id: id, subtile_column: point.x.rem_euclid(4) as u8,
                     subtile_row: point.y.rem_euclid(4) as u8,
                     tile_index: id + if animated { phase } else { 0 } },
-                texture: Handle::default(),
-                animation_frames: animated.then(|| vec![Handle::default(), Handle::default()].into()),
+                texture: handle(if animated { phase } else { 0 }),
+                animation_frames: animated.then(|| vec![handle(0), handle(77)].into()),
                 priority: id % 3 == 0,
             }
         })).collect()
@@ -208,7 +211,7 @@ mod overlap_tests {
         copy.contributors[0].map = Arc::new((*base.contributors[0].map).clone());
         copy.tilesets = Arc::new((*base.tilesets).clone());
         assert!(base == copy);
-        for change in 0..9 {
+        for change in 0..10 {
             let mut changed = base.clone();
             match change {
                 0 => Arc::make_mut(&mut changed.contributors[0].map).attributes.width = 4,
@@ -220,6 +223,7 @@ mod overlap_tests {
                 6 => changed.contributors[0].art = art(2),
                 7 => Arc::make_mut(&mut changed.tilesets)[0].collision.get_mut("01").unwrap()[0] = "WATER".into(),
                 8 => Arc::make_mut(&mut changed.tilesets)[0].palette_map[0] = 6,
+                9 => changed.contributors.push(base.contributors[0].clone()),
                 _ => unreachable!(),
             }
             assert!(base != changed, "reuse admitted altered contributor/catalog case {change}");
