@@ -1573,7 +1573,7 @@ impl GameDataSet {
                 ]);
                 text(room,"MnN2LateRadioTechClearText",&[
                     "TECH: The lamp changed! MINA is answering us.",
-                    "Every shore can hear the truth. BELL can't use our radio again.",
+                    "BELL's false warning is off the air. MINA can tell the passengers to wait. The shore crews can go back.",
                 ]);
                 let mut acted = vec![
                     c("moveobject", &[TECH,"5","6"]),

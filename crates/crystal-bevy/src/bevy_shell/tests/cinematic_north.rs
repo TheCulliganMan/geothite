@@ -843,6 +843,11 @@ fn cinematic_transmitter_real_tech_watches_lamp_before_clear() -> anyhow::Result
     page(&mut c,"MnRadioLiveText");
     assert!(!event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
     page(&mut c,"MnN2LateRadioTechClearText");
+    let report = r.data().maps[TOWER].script_text_bodies["MnN2LateRadioTechClearText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["MINA is answering us", "false warning is off the air", "passengers to wait", "shore crews can go back"] {
+        assert!(report.contains(phrase), "actual relay clearance: {report}");
+    }
     let clear = c.snapshot()?;
     let pos=clear.visible_object_runtime_tiles.get(TECH).expect("technician sees the changed relay");
     assert_eq!((pos.x,pos.y),(7,6));
