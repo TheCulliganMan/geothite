@@ -74,6 +74,7 @@ mod rochester_patient;
 mod mankato_vault_snow_art;
 mod mankato_gym;
 mod mankato_clinic;
+mod moorhead_clinic;
 mod leech_care;
 mod mankato_mart;
 mod city_greenhouse;
@@ -806,7 +807,8 @@ pub(super) fn audit(
             ((site.left + site.door) / 2) as i32,
             ((bottom - 1) / 2) as i32,
         ];
-        if site.at_address(owner, door) && rochester_neighborhood_preimage(owner,door,site,cells,grid) {
+        if site.at_address(owner, door) && rochester_neighborhood_preimage(owner,door,site,cells,grid)
+            && moorhead_clinic::preimage(owner,door,site,cells,grid) {
             for row in site.top..bottom {
                 let first = row * grid.width + site.left;
                 coverage[first..first + site.width].fill(CellCoverageKind::Building);
@@ -1411,6 +1413,10 @@ fn build(
         mankato_mart::append(mesh,grid,site,paintings,local_snow);
         return;
     }
+    if moorhead_clinic::applies(owner,door,site) {
+        moorhead_clinic::append(mesh,grid,site,paintings,local_snow);
+        return;
+    }
     if mankato_clinic::applies(owner,door,site) {
         mankato_clinic::append(mesh,grid,site,paintings,local_snow);
         return;
@@ -1828,7 +1834,8 @@ pub(super) fn append_facades(
         if door_owner != owner && !(owner == "MnR11C00R01" && door_owner == "MnR11C00R02") {
             continue;
         }
-        if !site.at_address(owner, door) || !rochester_neighborhood_preimage(owner,door,site,cells,grid) {
+        if !site.at_address(owner, door) || !rochester_neighborhood_preimage(owner,door,site,cells,grid)
+            || !moorhead_clinic::preimage(owner,door,site,cells,grid) {
             continue;
         }
         // A small foundation remains under the cutaway. Sample a proven
