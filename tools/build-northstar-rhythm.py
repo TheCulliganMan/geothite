@@ -76,6 +76,13 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
   r=wave(t)**.42
   q=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='pipulse' and name=='sweeping rhythm crest':
+   # Long asymmetric ivory/gold ear is a leaf-like conductor, not
+   # a round white thumb. Thin its side plane and sweep the tip;
+   # exact original crown height stays on the authored source.
+   taper=smooth(.45,.93,t)
+   q.x=p.x+(q.x-p.x)*(1-.43*taper)-1.8*(1-smooth(.0,.24,t))+4.2*smooth(.30,.90,t)
+   q.z=p.z+(q.z-p.z)*(1-(.38-.16*wave(t))*smooth(.18,.48,t))*(1-.16*taper)
   if species=='valorythm' and name=='sweeping rhythm crest':
    # The adult's conductor is a broad curved golden blade, not
    # swollen rubber. Thin its actual depth, keeping the tallest
@@ -118,6 +125,13 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
    mark2=1-smooth(.035,.09,abs(t-(.77+.10*abs(u))))
   mark=max(mark1,mark2)*front
   flank=clamp(1-10*abs(t-.30-.06*math.cos(a)))*clamp((-f+.35)*2)
+  if n==1:
+   # Native Pipulse carries a broad golden pulse sweep wrapping the
+   # blue back and front gold sash, not a hairline dark seam.
+   arc=1-smooth(.08,.155,abs(t-(.48+.13*u+.04*f)))
+   rear=smooth(-.02,.58,-f)
+   flank=max(flank*.5,arc*rear)
+   mark=(1-smooth(.055,.125,abs(t-(.48+.15*abs(u)))))*front
   return(x,yy,zz),pigment(.97*front*(1-mark),.94*max(mark,flank),.96*(1-max(front,flank)))
  mesh_part(species,'elastic two-lobe torso' if n>1 else 'rounded pulse torso','body',30,32,body,0)
  # A white expressive mask is integrated into the true rounded skull.
@@ -127,6 +141,16 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
   yy=y-21+42*t;zz=2+21*r*f-7*t**3
   mask=clamp((f-.04)*3)*clamp((.77-t)*5)
   edge=clamp(1-8*abs(f-.18))*clamp((.83-t)*4)
+  if n==1:
+   # White projected muzzle and large single-side pale face, with
+   # the original gold eyebrow/temple boundary on the dark blue head.
+   # The actual native animated eyes retain their original anchors.
+   mask=smooth(.18,.59,f)*smooth(.0,.15,.81-t)
+   border=(1-smooth(.10,.24,abs(f-.35)))*smooth(.10,.30,t)*smooth(.0,.13,.86-t)
+   brow=(1-smooth(.055,.125,abs(t-(.57+.07*abs(u)))))*smooth(.34,.64,f)
+   edge=max(border,brow)
+   mask*=1-.87*edge
+   x*=1-.12*smooth(.57,.93,t)
   if n==3:
    # Original adult has a sharply bounded pale face and gold
    # forehead slash around the brow. Avoid infant white globes.
@@ -146,6 +170,14 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
  def crest_colour(t,u,f):
   white=clamp((f-.14)*2.6)*clamp((.97-t)*6)
   gold=clamp((f+.55)*2.0)
+  if n==1:
+   # Cream leading face, warm broad outside margin, blue rooted
+   # base. Both exposed sides match the asymmetrical packed crest.
+   base=smooth(.02,.28,t)
+   rim=max(smooth(.54,.91,abs(u)),smooth(.78,.97,t)*.83)
+   white=base*(1-rim)*(.82+.18*abs(f))
+   gold=base*max(rim,.12)*(1-white)
+   return pigment(.97*white,.98*gold,.96*(1-max(white,gold)))
   if n==3:
    # Native Valorythm: broad gold blade, narrow ivory leading edge and
    # dark navy underside. Keep the exact existing crown geometry and rig.
@@ -156,7 +188,17 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
  # Short counter-ear differs from crest; two only. It attaches to HEAD.
  def ear(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.64
-  return(-14-9*t+r*8*u,y+9+(18 if n==1 else 14)*t+r*5*u,1-7*t+r*7*f),pigment(.15*clamp(f),.94*clamp((f+.25)*2.6),.94*clamp((-f+.1)*2.3))
+  x=-14-9*t+r*8*u;yy=y+9+(18 if n==1 else 14)*t+r*5*u;zz=1-7*t+r*7*f
+  if n==1:
+   # Short opposite ear is blue with a golden edge in the original,
+   # not a second solid yellow antenna. Thin the back-facing shape.
+   zz=1-7*t+r*(7-1.5*smooth(.20,.52,t))*f
+   x+=1.5*(1-smooth(.0,.28,t))
+   edge=smooth(.45,.90,abs(u))*smooth(.15,.62,t)
+   cap=smooth(.70,.95,t)*smooth(-.4,.6,f)
+   gold=max(edge,cap)
+   return(x,yy,zz),pigment(.13*cap,.98*gold,.96*(1-gold))
+  return(x,yy,zz),pigment(.15*clamp(f),.94*clamp((f+.25)*2.6),.94*clamp((-f+.1)*2.3))
  mesh_part(species,'short opposite counter-ear','head',22,24,ear,0)
  for side,arm,tip,foot in [(-1,'left','tip_left','foot_left'),(1,'right','tip_right','foot_right')]:
   # Native lower limb and broad rooted foot. Digits are sculpted grooves
@@ -226,11 +268,21 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
  weights=[(20,42,-32)] if n==1 else [(29,32,-41),(-19,20,-40)]
  for x,h,z in weights:
   def tail(t):
-   return(x*t+3*wave(t),29+(h-29)*t-9*wave(t),-10+(z+10)*t)
+   seat=5.2*smooth(.35,.95,t) if n==1 else 0.
+   return(x*t+3*wave(t),29+(h-29)*t-9*wave(t),-10+(z+10)*t-seat)
   curve(species,'curved beat-tail stem','body',24,22,tail,lambda t:5-1.6*t,lambda t:4.5-1.4*t,lambda t,u,f:pigment(0,.06,.97))
   def weight(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.64
    patch=clamp((t-.28)*3.2)*clamp((u*(1 if x>0 else -1)+.22)*2.4)
+   if n==1:
+    # Rounded paddle-like counterweight with a dark-blue center and
+    # asymmetric golden crescent, not a yellow ball. Flatten the
+    # exposed face while keeping its real deepest tail extent.
+    xx=x+r*10*math.copysign(abs(u)**.77,u)
+    zz=z+r*(4.64*f-3.36)
+    rim=max(smooth(.66,.94,abs(u)),smooth(.58,.96,abs(2*t-1)))
+    patch=clamp(rim*(.88+.12*clamp(u))+.14*smooth(.0,.35,.34-t))
+    return(xx,h+26*(t-.5),zz),pigment(.12*patch,.98*patch,.96*(1-patch))
    return(x+r*10*u,h+26*(t-.5),z+r*8*f),pigment(.13*patch,.96*patch,.96*(1-patch))
   mesh_part(species,'beat counterweight','body',26,28,weight,0)
 scene['source']='Original Minnesota MN_F091 Pipulse, Cadenset and Valorythm, approved native colors and anatomy'
