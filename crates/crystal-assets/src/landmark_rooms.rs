@@ -560,38 +560,77 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
     });
     publish(data, room)
 }
-// Split Rock's independent cliff lighthouse cannot change its optics display
+// Split Rock's independent cliff lighthouse cannot change its optical display
 // merely because the player repaired Grand Marais's modern harbor beacon.
-// Repair already-materialized hosted/native packs as well as fresh towers;
-// retain both historical text labels for a saved dialog already in progress.
-fn separate_split_rock_optics(data: &mut GameDataSet) -> Result<()> {
-    const MAP: &str = "MnR11SplitRockLighthouseLantern";
-    const PANEL: &str = "MnR11SplitRockLighthouseSignalPanel";
-    const TEXT: &str = "MnR11SplitRockLighthouseSignalPanelText";
-    const AFTER: &str = "MnR11SplitRockLighthouseSignalPanelAfter";
-    const AFTER_TEXT: &str = "MnR11SplitRockLighthouseSignalPanelAfterText";
-    let mut room = data.maps.get(MAP).context("native Split Rock lantern")?.clone();
-    let old = json!([
-        c("checkevent", &["EVENT_MN_GRAND_MARAIS_SIGNAL"]),
-        c("iftrue", &[AFTER]),
-        c("jumptext", &[TEXT]),
-    ]);
-    let local = json!([c("jumptext", &[TEXT])]);
-    ensure!(room.scripts.get(PANEL).is_some_and(|v| v == &old || v == &local), "changed Split Rock optical panel");
-    let optics = scene_pages(TEXT)?;
-    ensure!(room.scripts.contains_key(TEXT) && room.scripts.contains_key(AFTER_TEXT), "missing historic Split Rock optical text");
-    if room.scripts.get(PANEL) == Some(&local)
-        && room.scripts.get(TEXT) == Some(&optics)
-        && room.scripts.get(AFTER_TEXT) == Some(&optics)
-    {
-        return Ok(());
-    }
-    room.scripts.insert(PANEL.into(), local);
-    room.scripts.insert(TEXT.into(), optics.clone());
-    room.scripts.insert(AFTER_TEXT.into(), optics);
-    publish(data, room)
+const SPLIT_MAP: &str = "MnR11SplitRockLighthouseLantern";
+const SPLIT_PANEL: &str = "MnR11SplitRockLighthouseSignalPanel";
+const SPLIT_TEXT: &str = "MnR11SplitRockLighthouseSignalPanelText";
+const SPLIT_AFTER: &str = "MnR11SplitRockLighthouseSignalPanelAfter";
+const SPLIT_AFTER_TEXT: &str = "MnR11SplitRockLighthouseSignalPanelAfterText";
+
+fn historic_split_pages() -> Result<serde_json::Value> {
+    // Exact independent-optic pages from the prior landmark source. Present
+    // saved-dialogue aliases carrying these pages need not be rewritten.
+    use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+    compile(&[
+        AuthoredDialoguePage { lines: vec!["FRESNEL LENS".into(), "The cliff beacon".into()] },
+        AuthoredDialoguePage { lines: vec!["sweeps open water.".into(), "A fog horn guides".into()] },
+        AuthoredDialoguePage { lines: vec!["ships below it.".into()] },
+    ])
 }
 
+fn split_optic_alias(
+    panel: Option<&serde_json::Value>,
+    text: Option<&serde_json::Value>,
+    after: [Option<&serde_json::Value>; 2],
+    aliases: [Option<&serde_json::Value>; 2],
+) -> Result<(serde_json::Value, serde_json::Value)> {
+    let old = json!([
+        c("checkevent", &["EVENT_MN_GRAND_MARAIS_SIGNAL"]),
+        c("iftrue", &[SPLIT_AFTER]),
+        c("jumptext", &[SPLIT_TEXT]),
+    ]);
+    let local = json!([c("jumptext", &[SPLIT_TEXT])]);
+    let return_alias = json!([c("jumptext", &[SPLIT_AFTER_TEXT])]);
+    ensure!(panel == Some(&old) || panel == Some(&local), "changed Split Rock optical panel");
+    ensure!(after.iter().flatten().all(|v| *v == &return_alias), "changed historic Split Rock optical alias");
+    let optics = scene_pages(SPLIT_TEXT)?;
+    let historic = historic_split_pages()?;
+    ensure!(text.is_some_and(|v| v == &optics || v == &historic), "changed Split Rock optical text");
+    ensure!(aliases.iter().flatten().all(|v| *v == &optics || *v == &historic), "changed historic Split Rock optical text");
+    // Fresh landmark assembly intentionally drops unreachable labels once its
+    // public panel is local-only. A missing alias is therefore not a missing
+    // optical exhibit. Preserve the exact historical page if already present.
+    let alias = aliases.into_iter().flatten().next().cloned().unwrap_or_else(|| optics.clone());
+    Ok((optics, alias))
+}
+
+fn separate_split_rock_optics(data: &mut GameDataSet) -> Result<()> {
+    let mut room = data.maps.get(SPLIT_MAP).context("native Split Rock lantern")?.clone();
+    let local = json!([c("jumptext", &[SPLIT_TEXT])]);
+    let return_alias = json!([c("jumptext", &[SPLIT_AFTER_TEXT])]);
+    let (optics, alias) = split_optic_alias(
+        room.scripts.get(SPLIT_PANEL),
+        room.scripts.get(SPLIT_TEXT),
+        [room.scripts.get(SPLIT_AFTER), data.map_scripts.get(SPLIT_AFTER)],
+        [room.scripts.get(SPLIT_AFTER_TEXT), data.map_scripts.get(SPLIT_AFTER_TEXT)],
+    )?;
+    if room.scripts.get(SPLIT_PANEL) != Some(&local) || room.scripts.get(SPLIT_TEXT) != Some(&optics) {
+        room.scripts.insert(SPLIT_PANEL.into(), local);
+        room.scripts.insert(SPLIT_TEXT.into(), optics);
+        publish(data, room)?;
+    }
+    // Historical saved text lookup still works, without putting the old
+    // harbor-controlled branch back in the reachable script program.
+    let room = data.maps.get_mut(SPLIT_MAP).context("native Split Rock lantern")?;
+    let alias_text = std::collections::BTreeMap::from([(SPLIT_AFTER_TEXT.into(), alias.clone())]);
+    room.script_text_bodies.extend(crate::parse_script_text_bodies(SPLIT_MAP, &alias_text)?);
+    room.scripts.insert(SPLIT_AFTER_TEXT.into(), alias.clone());
+    room.scripts.insert(SPLIT_AFTER.into(), return_alias.clone());
+    data.map_scripts.insert(SPLIT_AFTER_TEXT.into(), alias);
+    data.map_scripts.insert(SPLIT_AFTER.into(), return_alias);
+    Ok(())
+}
 impl GameDataSet {
     /// Public checkpoint, store and lighthouse modernization. No new
     /// progression flag or story gate is imposed by visiting these rooms.
@@ -622,6 +661,24 @@ impl GameDataSet {
 mod tests {
     use super::*;
 
+    #[test]
+    fn split_rock_local_optics_accepts_pruned_historic_alias_and_rejects_foreign_programs() -> Result<()> {
+        let local = json!([c("jumptext", &[SPLIT_TEXT])]);
+        let return_alias = json!([c("jumptext", &[SPLIT_AFTER_TEXT])]);
+        let optics = scene_pages(SPLIT_TEXT)?;
+        let historic = historic_split_pages()?;
+        let harbor = scene_pages("MnGrandMaraisLighthouseSignalPanelAfterText")?;
+        let foreign = json!([c("setevent", &["EVENT_MN_GRAND_MARAIS_SIGNAL"])]);
+        assert_eq!(split_optic_alias(Some(&local), Some(&optics), [None, None], [None, None])?, (optics.clone(), optics.clone()));
+        assert_eq!(split_optic_alias(Some(&local), Some(&optics), [None, Some(&return_alias)], [None, Some(&historic)])?, (optics.clone(), historic.clone()));
+        assert_eq!(split_optic_alias(Some(&local), Some(&historic), [Some(&return_alias), None], [Some(&historic), None])?, (optics.clone(), historic));
+        assert!(split_optic_alias(Some(&local), None, [None, None], [None, None]).is_err());
+        assert!(split_optic_alias(Some(&local), Some(&harbor), [None, None], [None, None]).is_err());
+        assert!(split_optic_alias(Some(&local), Some(&optics), [None, None], [None, Some(&harbor)]).is_err());
+        assert!(split_optic_alias(Some(&local), Some(&optics), [Some(&return_alias), Some(&foreign)], [None, None]).is_err());
+        assert!(split_optic_alias(Some(&foreign), Some(&optics), [None, None], [None, None]).is_err());
+        Ok(())
+    }
     #[test]
     fn reviewed_plans_have_unique_maps_and_native_block_geometry() {
         let mut ids = BTreeSet::new();
