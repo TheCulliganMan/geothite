@@ -98,7 +98,23 @@ pub(super) fn shiner_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,
     };
     block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
 }
-pub(super) fn paint_shiner(tile:&mut BattleTransitionTile,light:Light)->bool {
+// Northern Route19's original private forest palette carries the same cap
+// at 7f. The southern Johto grove now owns a different visible native crown
+// composition; never restore raw mushrooms where the clear render has none.
+pub(super) fn r19_north_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],palette:u8,roles:&[String])->bool {
+    if name!="MnR19C00R00"||bank!="mn_outdoor_johto_stairs"||glyph!=0x7f||palette!=0
+        ||!roles.iter().map(String::as_str).eq(["WALL";4]){return false;}
+    let(expected,recipe)=match (u.div_euclid(4),v.div_euclid(4)){
+        (24,4)=>(0xab,[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (25,4)=>(0xa9,[203,202,203,201,200,159,200,159,127,126,127,126,125,124,125,124]),
+        (29,5)|(26,8)|(22,9)=>(0xaa,[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (22,7)=>(0xae,[203,201,203,202,200,159,200,159,127,126,127,126,125,124,125,124]),
+        (7,17)=>(0xa8,[203,201,203,202,200,159,200,159,200,159,127,126,158,157,125,124]),
+        _=>return false,
+    };
+    block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+}
+pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->bool {
     let expected=match light{
         Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
         Light::Morning=>[[231,255,132],[255,199,133],[205,76,71],[112,43,60]],
@@ -110,6 +126,21 @@ pub(super) fn paint_shiner(tile:&mut BattleTransitionTile,light:Light)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn nine_route19_northern_caps_only_retain_real_visible_source(){
+        let cases=[(24,4,0xab,[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (25,4,0xa9,[203,202,203,201,200,159,200,159,127,126,127,126,125,124,125,124]),
+        (29,5,0xaa,[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (26,8,0xaa,[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (22,9,0xaa,[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157]),
+        (22,7,0xae,[203,201,203,202,200,159,200,159,127,126,127,126,125,124,125,124]),
+        (7,17,0xa8,[203,201,203,202,200,159,200,159,200,159,127,126,158,157,125,124])];
+        let roles=vec!["WALL".to_owned();4];let mut count=0;
+        for(x,y,b,recipe)in cases{for(i,&g)in recipe.iter().enumerate(){let p=[x*4+i as i32%4,y*4+i as i32/4];
+            assert_eq!(r19_north_source("MnR19C00R00","mn_outdoor_johto_stairs",b,&recipe,g,p,0,&roles),g==0x7f);
+            assert!(!r19_north_source("MnR19C00R01","johto",b,&recipe,g,p,0,&roles));
+            if g==0x7f{count+=1;}
+        }}assert_eq!(count,9);
+    }
     #[test]fn three_shiner_caps_preserve_native_source(){
         let cases=[(8,4,0xc5,[252,251,252,240,248,247,248,247,235,234,248,247,233,232,242,241]),
         (2,10,0xcd,[254,253,252,251,250,249,248,247,235,234,248,247,233,232,242,241]),
@@ -122,7 +153,7 @@ mod tests {
             assert!(!shiner_source("MnR15C00R00","mn_shiner_narrows",b,&recipe,0xeb,p,8,&vec!["FLOOR".to_owned();4]));
             for (light,palette) in [(Light::Day,[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]),(Light::Night,[[123,115,198],[173,140,160],[125,78,109],[24,41,82]])] {
                 let indices=SOURCE.map(|q|q-b'0');let mut tile=BattleTransitionTile{indices,palette,priority_from_row:None};
-                assert!(paint_shiner(&mut tile,light));assert_eq!(tile.palette[1..3],palette[1..3]);
+                assert!(paint_private_stock(&mut tile,light));assert_eq!(tile.palette[1..3],palette[1..3]);
                 for i in 0..64{if indices[i]>=2{assert_eq!(tile.indices[i],indices[i]);}}
                 assert!(tile.indices.iter().filter(|&&i|i==0).count()>=8);
             }
