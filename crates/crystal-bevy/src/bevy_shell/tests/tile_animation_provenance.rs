@@ -435,3 +435,83 @@ fn visual_tile_animation_palette_time_and_cache_entries_have_distinct_families()
     assert!(!Arc::ptr_eq(&original, &reloaded));
     assert!(original.iter().all(|handle| !reloaded.contains(handle)));
 }
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires actual Northstar CRYSTAL_WINONA_TEST_PACK"]
+fn native_wide_overlap_matches_full_authored_visual_and_classic_rebuild() {
+    use crystal_core::northstar::winter_water::Phase;
+    use crystal_core::world::map::TilePosition;
+    let (root, runtime) = winona::load();
+    let fixture = interior_life::fixture(&root, &runtime, "MnR15C00R00", (40, 28));
+    let mut app = tile_animation_app(fixture.shell);
+    tile_animation_render_phase(&mut app, 0);
+    let original = app.world().resource::<RenderedViewport>().visual_world_grid_origin;
+    assert!(app.world().resource::<RenderedViewport>().visual_world_grid_size.min_element() >= 192);
+
+    let mut reused_total = 0;
+    // The real Shiner crossing goes from core40 to47, then returns:
+    // exact authored maps, source assets, actor roster and presented camera
+    // positions; only the disposable presentation snapshot is arranged.
+    for (x, phase, water, restless) in [
+        (49, 22, Phase::Open, false),
+        (35, 44, Phase::Open, false),
+        (49, 66, Phase::Open, false),
+        (35, 88, Phase::Frozen, false),
+        (49, 110, Phase::Frozen, false),
+        (35, 132, Phase::Frozen, true),
+        (49, 154, Phase::Frozen, true),
+    ] {
+        tile_animation_edit_presented_snapshot(&mut app, |snap| {
+            snap.overworld.tile = TilePosition::new(x, 28);
+            snap.seasonal_water = water;
+            if restless { snap.progression.active_engine_flags.insert("ENGINE_FOREST_IS_RESTLESS".into()); }
+            else { snap.progression.active_engine_flags.remove("ENGINE_FOREST_IS_RESTLESS"); }
+        });
+        tile_animation_render_phase(&mut app, phase);
+        // Compare image contents, not freshly allocated seasonal handles:
+        // the cache may legally evict an identical palette swatch.
+        let capture = |app: &App| {
+            let view = app.world().resource::<RenderedViewport>();
+            let images = app.world().resource::<Assets<Image>>();
+            let pixels = |h: &Handle<Image>| images.get(h).expect("actual art").data.clone().expect("CPU art bytes");
+            let terrain = view.visual_tiles.iter().map(|tile| (
+                tile.column, tile.row, tile.source.clone(), tile.priority,
+                pixels(&tile.texture),
+                tile.animation_frames.as_ref().map(|frames| frames.iter().map(&pixels).collect::<Vec<_>>()),
+            )).collect::<Vec<_>>();
+            let lcd = view.transition_tiles.iter().map(|t|(t.indices,t.palette,t.priority_from_row)).collect::<Vec<_>>();
+            (view.visual_world_grid_origin, view.visual_world_grid_size, view.visual_tiles_revision,
+                terrain, lcd, pixels(view.map_texture.as_ref().expect("classic map")),
+                pixels(view.map_priority_texture.as_ref().expect("classic priority")),
+                pixels(view.visual_world_texture.as_ref().expect("wide atlas")))
+        };
+        let optimized = capture(&app);
+        let reused = app.world().resource::<RenderedViewport>().visual_overlap_reused;
+        reused_total += reused;
+        if x == 49 && phase == 22 { assert_ne!(optimized.0, original, "actual guard-band rebase"); }
+        if phase == 88 || phase == 132 { assert_eq!(reused, 0, "weather/flag changed invalidation"); }
+        println!("actual Shiner x={x} phase={phase} reused_static={reused}");
+        {
+            let mut view = app.world_mut().resource_mut::<RenderedViewport>();
+            // Deliberately invalidate the old semantic key, not art/clock:
+            // the normal production full resolver must compose this exact
+            // same complete atlas and independent LCD again.
+            view.map_visual_key = None;
+            view.world_key = None;
+        }
+        tile_animation_render_phase(&mut app, phase);
+        assert_eq!(app.world().resource::<RenderedViewport>().visual_overlap_reused, 0);
+        let full = capture(&app);
+        assert_eq!((optimized.0, optimized.1, optimized.2), (full.0, full.1, full.2));
+        assert_eq!(optimized.3.len(), full.3.len());
+        for (actual, reference) in optimized.3.iter().zip(&full.3) {
+            assert!(actual == reference, "native source/texture/priority/animation parity at x={x} phase={phase} visual ({},{})", actual.0, actual.1);
+        }
+        assert!(optimized.4 == full.4, "classic transition tiles changed");
+        assert!(optimized.5 == full.5, "classic LCD changed");
+        assert!(optimized.6 == full.6, "classic priority changed");
+        assert!(optimized.7 == full.7, "wide atlas pixels changed");
+    }
+    assert!(reused_total > 0, "none of the genuine same-source rebases were reusable");
+}
