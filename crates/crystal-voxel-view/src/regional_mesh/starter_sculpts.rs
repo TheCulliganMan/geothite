@@ -3139,6 +3139,52 @@ mod tests {
 
 
 
+
+    #[test]
+    fn dewdant_original_gold_drop_articulated_six_legs_and_antennae() {
+        let parts:Vec<_>=ANTS.parts.iter().filter(|p|p.species=="dewdant").collect();
+        assert_eq!(parts.len(),36);
+        let get=|name:&str|*parts.iter().find(|p|p.name==name).unwrap();
+        let body=get("tapered thoracic shell");let head=get("faceted rounded cranium");
+        let waist=get("waist petiole");let abdomen=get("continuous glossy honey reservoir");
+        let jaw=get("lower lip chitin");
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        assert!(abdomen.positions.iter().map(|v|v[0]).fold(0.,f32::max)>23.);
+        assert!(abdomen.pigments.iter().filter(|w|w[1]>0.65).count()>500);
+        assert!(abdomen.pigments.iter().filter(|w|w[2]>0.65).count()>450);
+        assert!(abdomen.positions.iter().filter(|&&v|inside(waist,v)||inside(body,v)).count()>115);
+        for side in ["left","right"] {
+            let feeler=get(&format!("bent sensory feeler {side}"));
+            let club=get(&format!("amber antenna sensory club {side}"));
+            let mandible=get(&format!("curved honey scoop mandible {side}"));
+            assert!(feeler.positions.iter().filter(|&&v|inside(head,v)).count()>90);
+            assert!(feeler.positions.iter().filter(|&&v|inside(club,v)).count()>100);
+            assert!(mandible.positions.iter().filter(|&&v|inside(head,v)||inside(jaw,v)).count()>105);
+            for role in ["hind","middle","fore"] {
+                let leg=get(&format!("{role} jointed chitin leg {side}"));
+                let toe=get(&format!("{role} gripping tarsus {side}"));
+                assert!(leg.positions.iter().filter(|&&v|inside(body,v)).count()>55);
+                assert!(leg.positions.iter().filter(|&&v|inside(toe,v)).count()>65);
+                assert!(toe.pigments.iter().filter(|w|w[1]>0.65).count()>45);
+                assert_eq!(toe.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min),0.);
+            }
+        }
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let(lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-34.999999,0.,-63.999999),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(34.999999,75.999999,60.724968),0.00001));
+    }
+
     #[test]
     fn pipulse_asymmetric_ivory_crest_and_real_blue_gold_counterweight() {
         let parts:Vec<_>=RHYTHM.parts.iter().filter(|p|p.species=="pipulse").collect();
