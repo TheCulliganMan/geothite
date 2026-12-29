@@ -201,6 +201,143 @@ fn northstar_native_2d_3d_actor_identity_and_state_parity() {
 
 #[test]
 #[ignore = "current Northstar external pack via MN_BADGE_TRAILS_PACK"]
+fn moorhead_nursery_and_gauge_keeper_keep_distinct_native_appearances() {
+    use crate::bevy_shell::{
+        NativeRtcSource, northstar_field, northstar_models, resolve_visible_object_sprite_asset_id,
+    };
+    use crystal_core::systems::time::GameDate;
+    use crystal_render_api::northstar_cast::{Cut, Design, Hat, Mark};
+    use crystal_runtime::RuntimeRtcSample;
+    const MAP: &str = "MnMoorhead";
+    let (root, runtime) = badge_trails::load();
+    let room = &runtime.data().maps[MAP];
+    let expected = [
+        (
+            "MN_MOORHEAD_GAUGE_KEEPER",
+            (13, 8),
+            "SPRITE_FISHER",
+            "mn_local_riverwatch_wardrobe_deep",
+        ),
+        (
+            "MnQtMOOR_PRAIRIEHost",
+            (21, 10),
+            "SPRITE_GRANNY",
+            "mn_resident_granny_wardrobe_gray",
+        ),
+    ];
+    let mut classic =
+        parity_app(interior_life::fixture_at_tile(&root, &runtime, MAP, (17, 10)).shell);
+    let mut switched =
+        parity_app(interior_life::fixture_at_tile(&root, &runtime, MAP, (17, 10)).shell);
+    for app in [&mut classic, &mut switched] {
+        app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+            date: GameDate::new(2026, 7, 1),
+            hour: 12,
+            minute: 0,
+            second: 0,
+        }));
+    }
+    update_pair(&mut classic, &mut switched, false, "Moorhead noon 2D");
+    update_pair(&mut classic, &mut switched, true, "Moorhead same noon 3D");
+    let snapshot = classic
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .shell
+        .presentation_snapshot()
+        .unwrap();
+    let mut designs: Vec<&Design> = Vec::new();
+    for (script, at, sprite, source) in expected {
+        let object = room
+            .objects
+            .iter()
+            .find(|a| a.script == script)
+            .expect("authored Moorhead source actor");
+        assert_eq!((object.x, object.y), at);
+        assert_eq!(object.sprite, sprite);
+        assert_eq!(object.object_type, "OBJECTTYPE_SCRIPT");
+        assert!(!room.trainer_scripts.contains_key(script));
+        let identifier = object
+            .object_identifier
+            .as_deref()
+            .expect("stable actor identifier");
+        // This is precisely the Guide's independent source selection path.
+        // No portrait or trainer is substituted for an ordinary quest resident.
+        let variables = &snapshot.script_events.variable_sprites;
+        let icons = &snapshot.presentation.menu_icons;
+        let bitmap =
+            resolve_visible_object_sprite_asset_id(&root, &object.sprite, variables, icons);
+        let field = northstar_models::field(
+            &runtime,
+            MAP,
+            object,
+            &object.sprite,
+            &bitmap,
+            variables,
+            icons,
+        );
+        let look = northstar_field::Look::for_actor(field.design, object, MAP, &snapshot.trainer)
+            .expect("Guide field appearance");
+        assert_eq!(look.model_source(), Some(source));
+        let (index, design) = {
+            let world = classic.world_mut();
+            let mut q = world.query::<(&VisibleObjectSprite, &Visibility)>();
+            let (actor, _) = q
+                .iter(world)
+                .find(|(actor, v)| {
+                    **v != Visibility::Hidden
+                        && actor.object_identifier.as_deref() == Some(identifier)
+                })
+                .expect("native visible resident");
+            assert_eq!(actor.source_id.as_ref(), source);
+            (
+                actor.object_index,
+                actor.field_design.expect("native six-frame field design"),
+            )
+        };
+        assert_eq!(design.source, source);
+        let published = switched
+            .world()
+            .resource::<VisualWorldFrame>()
+            .actors
+            .iter()
+            .find(|a| a.id == VisualActorId::Object(index as u32))
+            .expect("native published 3D resident");
+        assert_eq!(published.source_id.as_ref(), design.source);
+        assert_eq!(
+            crystal_voxel_view::authored_actor_source(source),
+            Some(source)
+        );
+        let frames = design.walking_sheet(None);
+        assert_eq!(
+            frames
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            6
+        );
+        for frame in frames {
+            let pixels = frame.as_chunks::<4>().0;
+            assert_eq!(pixels.len(), 16 * 16);
+            assert!(pixels.iter().all(|p| p[3] == 0 || p[3] == 255));
+            assert!(pixels[15 * 16..].iter().any(|p| p[3] != 0));
+        }
+        designs.push(design);
+    }
+    let [gauge, elder] = designs.as_slice() else {
+        panic!("two native Moorhead residents")
+    };
+    assert_eq!(gauge.semantic_source(), "mn_local_riverwatch");
+    assert_eq!(elder.semantic_source(), "mn_resident_granny");
+    assert!(!gauge.female && elder.female);
+    assert!(gauge.hat == Hat::Knit && elder.hat == Hat::None);
+    assert!(gauge.cut == Cut::Jacket && elder.cut == Cut::Coat && elder.mark == Mark::Spectacles);
+    assert_ne!(gauge.top, elder.top);
+    assert_ne!(gauge.walking_sheet(None)[2], elder.walking_sheet(None)[2]);
+    update_pair(&mut classic, &mut switched, false, "Moorhead return to 2D");
+}
+
+#[test]
+#[ignore = "current Northstar external pack via MN_BADGE_TRAILS_PACK"]
 fn northstar_open_quest_dialogue_survives_2d_3d_switch() {
     let (root, runtime) = badge_trails::load();
     // Arlo's real wheelwright invitation through the graphical input owner.
