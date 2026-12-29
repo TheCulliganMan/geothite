@@ -398,6 +398,7 @@ mod outdoor_entry_mat;
 mod outdoor_stairs;
 #[path = "mesh/outdoor_stone.rs"]
 mod outdoor_stone;
+mod iron_face_finish;
 #[path = "mesh/players_house.rs"]
 mod players_house;
 #[path = "mesh/rock_bases.rs"]

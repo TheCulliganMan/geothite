@@ -99,7 +99,7 @@ const ART: [[u16; 16]; 11] = [
         60, 60, 60, 60, 60, 60, 60, 60, 76, 76, 76, 76, 76, 76, 76, 76,
     ],
 ];
-fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
+pub(in crate::mesh) fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
     let list = match map {
         "MnR10C00R00" => WEST,
         "MnR10C01R00" => EAST,
