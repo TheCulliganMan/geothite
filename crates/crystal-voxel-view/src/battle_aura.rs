@@ -151,7 +151,9 @@ fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
         "gastly" => {
             return name
                 .starts_with("Vapor cloud lobe")
-                .then_some((Kind::Vapor, true));
+                .then_some((Kind::Vapor, true))
+                .or_else(|| (name=="Gas halo / continuous irregular scalloped purple vapor")
+                    .then_some((Kind::Vapor,true)));
         }
         "ponyta" | "rapidash" => {
             if name.starts_with("Flame glow / ") {
@@ -169,10 +171,26 @@ fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
             name.ends_with(" / ember silhouette")
         }
         "quilava" | "typhlosion" => {
-            if !(name.starts_with("Neck eruption ") || name.starts_with("Rump eruption ")) {
-                return None;
+            if let Some(packed) = name.strip_prefix("Fire / complete Fire ") {
+                // fire_badger_glb::pack_parts packs each actual named
+                // fire joint's three colored closed layers separately.
+                // The exact current canonical bank starts at group 7:
+                // red outer silhouette, orange fold, gold core. Never
+                // treat generic body material/color or other joints as fire.
+                let mut fields=packed.split_whitespace();
+                let joint=fields.next()?.parse::<usize>().ok()?;
+                let ordinal=fields.next()?.parse::<usize>().ok()?;
+                let (first,last)=if species=="quilava" {(7,12)} else {(10,16)};
+                if fields.next().is_some()||!(first..=last).contains(&joint) {return None;}
+                let outer=7+3*(joint-first);
+                if !(outer..=outer+2).contains(&ordinal) {return None;}
+                ordinal==outer
+            } else {
+                if !(name.starts_with("Neck eruption ") || name.starts_with("Rump eruption ")) {
+                    return None;
+                }
+                name.contains(" eruption outer")
             }
-            name.contains(" eruption outer")
         }
         "charmander" => {
             if !name.starts_with("Flame / ") {
@@ -181,10 +199,17 @@ fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
             name.ends_with(" / ember silhouette")
         }
         "charmeleon" | "charizard" => {
-            if !name.starts_with("Tail flame ") {
-                return None;
+            match name {
+                "Flame / coherent ember silhouette" => true,
+                "Flame / coherent front orange fold" | "Flame / coherent front golden heart"
+                | "Flame / coherent back orange fold" | "Flame / coherent back golden heart" => false,
+                _ => {
+                    if !name.starts_with("Tail flame ") {
+                        return None;
+                    }
+                    name.starts_with("Tail flame outer")
+                }
             }
-            name.starts_with("Tail flame outer")
         }
         "magmar" => {
             if name.starts_with("Crown glow / ") || name.starts_with("Tail glow / ") {
@@ -716,6 +741,50 @@ mod tests {
             remove_solid_effects(&mut mesh, rig);
             assert_eq!(mesh.indices().unwrap().len(), rig.neutral.indices.len());
         }
+    }
+
+    #[test]
+    fn packed_canonical_fire_layers_follow_the_actual_glb_joint_and_material_stack() {
+        for (species,first,last) in [("QUILAVA",7usize,12usize),("TYPHLOSION",10,16)] {
+            let rig=crate::species_rig::for_species(species).unwrap();
+            let name=rig.species.name();
+            let packed:Vec<_>=rig.anatomy.iter().filter(|p|p.name.starts_with("Fire / complete Fire ")).collect();
+            assert_eq!(packed.len(),3*(last-first+1));
+            assert_eq!(emitters(rig).len(),last-first+1);
+            for joint in first..=last {
+                for layer in 0..3 {
+                    let expected=format!("Fire / complete Fire {joint} {}",7+3*(joint-first)+layer);
+                    let part=packed.iter().find(|p|p.name==expected).unwrap();
+                    assert!(part.vertices.clone().all(|i|rig.joint_indices[i][0] as usize==joint
+                        && rig.joint_weights[i][0]==1.));
+                    let color=rig.materials[part.material].color;
+                    // Verify actual source material, not just numerical label.
+                    assert!(match layer {0=>color[0]<0.8&&color[1]<0.05,
+                        1=>color[0]>0.95&&(0.15..0.25).contains(&color[1]),
+                        _=>color[0]>0.95&&color[1]>0.6});
+                    assert_eq!(role(name,&part.name),Some((Kind::Fire,layer==0)));
+                }
+            }
+            assert!(rig.anatomy.iter().filter(|p|!p.name.starts_with("Fire / complete Fire "))
+                .all(|p|role(name,&p.name).is_none()));
+            assert!(role(name,"Fire / complete Fire 1 7").is_none());
+            assert!(role(name,"Fire / complete Fire 7 99").is_none());
+            assert!(role("kettlurk","Fire / complete Fire 7 7").is_none());
+        }
+        for species in ["CHARMELEON","CHARIZARD"] {
+            let rig=crate::species_rig::for_species(species).unwrap();
+            let parts:Vec<_>=rig.anatomy.iter().filter(|p|role(rig.species.name(),&p.name).is_some()).collect();
+            assert_eq!(parts.len(),5);
+            assert_eq!(emitters(rig).len(),1);
+            assert_eq!(parts.iter().filter(|p|role(rig.species.name(),&p.name)==Some((Kind::Fire,true))).count(),1);
+        }
+        let rig=crate::species_rig::for_species("GASTLY").unwrap();
+        let e=emitters(rig);
+        assert_eq!(e.len(),1);
+        assert_eq!(e[0].kind,Kind::Vapor);
+        assert_eq!(rig.anatomy.iter().filter(|p|role(rig.species.name(),&p.name).is_some()).count(),1);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.starts_with("Gas curl /")
+            &&role(rig.species.name(),&p.name).is_none()).count(),9);
     }
 
     #[test]
