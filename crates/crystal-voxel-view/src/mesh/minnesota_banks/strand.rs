@@ -330,6 +330,7 @@ fn leech_rod_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: b
 // preserves the original crest; wet toe intersects liquid only at its
 // existing contact. Adjacent cells sample shared endpoint coordinates.
 fn iron_shore_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: bool) {
+    let first = mesh.positions.len();
     let crest = (edge.lip + edge.rise * 0.5).max(0.01);
     let point = |t: f32, course: usize| {
         let p = cell.as_vec2()
@@ -393,24 +394,230 @@ fn iron_shore_dress(mesh: &mut SurfaceMeshData, edge: &Edge, cell: IVec2, snow: 
             );
         }
     }
-    // Flat wave-rounded chips vary in spacing, not one boulder per tile.
+    // Broad, irregular wave-cut ledges partially overlap the apron.
+    // Low shelves rather than isolated orange beads or tall riprap.
     let seed = meadow_noise(cell.x as f32 * 3.1 + 19., cell.y as f32 * 2.6 - 9.) + 0.5;
-    if seed > 0.35 {
-        let gray = Vec3::new(0.16 + seed * 0.11, 0.19 + seed * 0.09, 0.20 + seed * 0.07);
+    if seed > 0.14 {
+        let mineral = Vec3::new(0.13 + seed * 0.09, 0.17 + seed * 0.08, 0.19 + seed * 0.06);
         let cap = if snow {
-            Vec3::new(0.57, 0.65, 0.69)
+            mineral.lerp(Vec3::new(0.68, 0.76, 0.81), 0.50 + seed * 0.20)
         } else {
-            gray * 1.22
+            mineral * 1.25
         };
         edge.stone(
             mesh,
-            [(seed - 0.5) * 0.48, 0.13],
-            [0.12 + seed * 0.06, 0.095],
-            (crest * 0.30).min(0.12),
+            [(seed - 0.5) * 0.28, 0.085 + seed * 0.065],
+            [0.30 + seed * 0.15, 0.14 + seed * 0.025],
+            (crest * (0.52 + seed * 0.24)).min(0.29),
             seed,
-            [gray, cap],
+            [mineral, cap],
         );
     }
+    if seed < 0.58 {
+        let stone = Vec3::new(0.13, 0.16, 0.19);
+        let cap = if snow {
+            Vec3::new(0.49, 0.57, 0.61)
+        } else {
+            stone * 1.22
+        };
+        edge.stone(
+            mesh,
+            [(0.5 - seed) * 0.4, 0.17],
+            [0.12 + seed * 0.06, 0.09],
+            (crest * 0.21).min(0.085),
+            1. - seed,
+            [stone, cap],
+        );
+    }
+    mesh.uvs[first..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+}
+// Weather the actual already-built retaining side at the Iron Descent
+// liquid contact. No new wall is placed. Retire the flat faced triangles
+// of the existing native support only where both real shore and water
+// phases are proven. Reuse their perimeter and add a shallow centre
+// cleavage, carrying dark wet-stone pigment instead of poured-concrete
+// grey. This happens before the separate decorative strand is emitted.
+fn iron_contact(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    mesh: &TerrainMeshData,
+    g: &GridGeometry,
+    center: Vec3,
+    n: Vec3,
+) -> Option<(IVec2, bool, f32, f32)> {
+    if n.y.abs() > 0.50 {
+        return None;
+    }
+    let unit = g.tile_width.min(g.tile_height);
+    let horizontal = Vec3::new(n.x, 0., n.z).normalize_or_zero();
+    if horizontal.x.abs().max(horizontal.z.abs()) < 0.86 {
+        return None;
+    }
+    let index = |p: Vec3| {
+        let x = ((p.x - g.origin_x) / g.tile_width).floor() as i32;
+        let z = ((p.z - g.origin_z) / g.tile_height).floor() as i32;
+        (x >= 0 && z >= 0 && x < g.width as i32 && z < g.height as i32)
+            .then(|| z as usize * g.width + x as usize)
+    };
+    let j = index(center - horizontal * unit * 0.30)?;
+    let i = index(center + horizontal * unit * 0.30)?;
+    if i == j || shapes[i] != CellShape::Water || shapes[j] != CellShape::ShoreBand {
+        return None;
+    }
+    let wet = cells[i];
+    let dry = cells[j];
+    if wet.priority || dry.priority {
+        return None;
+    }
+    let map = frame.scenery_map_at(dry.column, dry.row);
+    if !matches!(map, "MnR10C00R00" | "MnR10C01R00")
+        || frame.scenery_map_at(wet.column, wet.row) != map
+    {
+        return None;
+    }
+    let local = |t: &VisualTile| {
+        frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32)
+    };
+    let d = local(dry);
+    let w = local(wet);
+    let a = &wet.source;
+    let b = &dry.source;
+    if [a.subtile_column, a.subtile_row] != w.to_array().map(|v| v.rem_euclid(4) as u8)
+        || [b.subtile_column, b.subtile_row] != d.to_array().map(|v| v.rem_euclid(4) as u8)
+        || !iron_shore_source::edge(
+            map,
+            w.to_array(),
+            &a.tileset_id,
+            [a.metatile_id, a.tile_index],
+            d.to_array(),
+            &b.tileset_id,
+            [b.metatile_id, b.tile_index],
+        )
+    {
+        return None;
+    }
+    let water = mesh.footing_heights[i] + CellShape::Water.surface_height(g.tile_height);
+    let crest = mesh.footing_heights[j];
+    if center.y < water - unit * 0.12 || center.y > crest + unit * 0.12 {
+        return None;
+    }
+    let snow = crate::minnesota::frame_snow_cover(frame, map, d.as_vec2().to_array()) > 0.45;
+    Some((
+        d + if map == "MnR10C01R00" {
+            IVec2::new(128, 0)
+        } else {
+            IVec2::ZERO
+        },
+        snow,
+        water,
+        crest,
+    ))
+}
+
+fn iron_wall_triangle(
+    p: [Vec3; 3],
+    n: Vec3,
+    unit: f32,
+    cell: IVec2,
+    snow: bool,
+    water: f32,
+    crest: f32,
+) -> Vec<([Vec3; 3], [[f32; 4]; 3])> {
+    let center = (p[0] + p[1] + p[2]) / 3.;
+    let along = Vec3::new(-n.z, 0., n.x).normalize_or_zero();
+    let horizontal = Vec3::new(n.x, 0., n.z).normalize_or_zero();
+    let edge = (p[0] - p[1])
+        .length()
+        .min((p[1] - p[2]).length())
+        .min((p[2] - p[0]).length());
+    let chart = |v: Vec3| {
+        let f = (v - center).dot(along) / unit;
+        let h = (v.y - water) / (crest - water).max(0.01);
+        let salt = cell.x as f32 * 0.71 + cell.y as f32 * 0.62;
+        let grain = meadow_noise(salt + f * 5.3, h * 7.1);
+        let joint = (h * 12.3 + salt + f * 2.5 + grain * 1.8).sin().abs();
+        let layer = ((joint - 0.05) / 0.35).clamp(0., 1.);
+        let wet = Vec3::new(0.060, 0.098, 0.12);
+        let shale = Vec3::new(0.26, 0.24, 0.215)
+            .lerp(Vec3::new(0.19, 0.25, 0.28), (grain + 0.5).clamp(0., 1.));
+        let color = wet.lerp(shale, h.clamp(0., 1.) * (0.43 + layer * 0.57));
+        let frost = if snow {
+            (h - 0.78).clamp(0., 0.22) * (0.65 + grain * 0.25)
+        } else {
+            0.
+        };
+        color
+            .lerp(Vec3::new(0.66, 0.75, 0.80), frost)
+            .extend(1.)
+            .to_array()
+    };
+    let amount = (unit
+        * (0.035 + 0.06 * (meadow_noise(cell.x as f32 * 2.4, cell.y as f32 * 2.1) + 0.5)))
+        .min(edge * 0.20);
+    let mid = center + horizontal * amount;
+    (0..3)
+        .map(|i| {
+            let q = [p[i], p[(i + 1) % 3], mid];
+            (q, q.map(chart))
+        })
+        .collect()
+}
+fn finish_iron_existing_walls(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+) {
+    if !matches!(frame.map_id.as_ref(), "MnR10C00R00" | "MnR10C01R00")
+        && !frame
+            .source_regions
+            .iter()
+            .any(|r| matches!(r.map_id.as_ref(), "MnR10C00R00" | "MnR10C01R00"))
+    {
+        return;
+    }
+    if cells.len() != shapes.len() || cells.len() != mesh.footing_heights.len() {
+        return;
+    }
+    let old = std::mem::take(&mut mesh.solid.indices);
+    let mut indices = Vec::with_capacity(old.len());
+    for tri in old.chunks_exact(3) {
+        let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        if ids
+            .iter()
+            .any(|i| mesh.solid.cutaway_ranges.iter().any(|r| r.contains(i)))
+        {
+            indices.extend_from_slice(tri);
+            continue;
+        }
+        let p = ids.map(|i| Vec3::from_array(mesh.solid.positions[i]));
+        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+        let center = (p[0] + p[1] + p[2]) / 3.;
+        let Some((cell, snow, water, crest)) =
+            iron_contact(frame, cells, shapes, mesh, g, center, n)
+        else {
+            indices.extend_from_slice(tri);
+            continue;
+        };
+        let unit = g.tile_width.min(g.tile_height);
+        for (q, paint) in iron_wall_triangle(p, n, unit, cell, snow, water, crest) {
+            let normal = (q[1] - q[0])
+                .cross(q[2] - q[0])
+                .normalize_or_zero()
+                .to_array();
+            let start = mesh.solid.positions.len() as u32;
+            mesh.solid.positions.extend(q.map(|v| v.to_array()));
+            mesh.solid.normals.extend([normal; 3]);
+            mesh.solid.colors.extend(paint);
+            mesh.solid
+                .uvs
+                .extend([crate::scenery_finish::ATLAS_PAINT_UV; 3]);
+            indices.extend([start, start + 1, start + 2]);
+        }
+    }
+    mesh.solid.indices = indices;
 }
 // The pier panels may borrow dry ground drawings. Test the owning source
 // coordinates so cropped chunks on both sides of a map seam agree.
@@ -576,6 +783,7 @@ pub(in crate::mesh) fn finish(
     grid: &GridGeometry,
 ) {
     route13_spring_rim(mesh, frame, cells, shapes, grid);
+    finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
     let open = |i: usize| {
         shapes[i] == CellShape::Water
             && !cells[i].priority
@@ -782,6 +990,97 @@ mod mankato_pond_tests {
         }
     }
     #[test]
+    fn iron_descent_existing_wall_face_weather_is_bound_to_real_native_water() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let mut f = frame(
+            2,
+            1,
+            vec![
+                source_with_tile(0x54, 0, 1, 61),
+                source_with_tile(0x54, 1, 1, 20),
+            ],
+        );
+        f.map_id = "MnR10C01R00".into();
+        f.grid_origin = IVec2::new(32, 57);
+        let g = GridGeometry {
+            width: 2,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut initial = TerrainMeshData {
+            footing_heights: vec![0., -1.5],
+            authored_cells: vec![None; 2],
+            ..Default::default()
+        };
+        super::super::super::append_solid_quad(
+            &mut initial.solid,
+            [[8., -2., 0.], [8., 0., 0.], [8., 0., 8.], [8., -2., 8.]],
+            [1., 0., 0.],
+            [0.7, 0.7, 0.7, 1.],
+        );
+        let draw = |view: &VisualWorldFrame| {
+            let cells = view.tiles.iter().collect::<Vec<_>>();
+            let shapes = cells
+                .iter()
+                .map(|t| crate::profile::shape_for_source(&t.source))
+                .collect::<Vec<_>>();
+            let mut m = initial.clone();
+            finish_iron_existing_walls(&mut m, view, &cells, &shapes, &g);
+            m
+        };
+        f.snow_ground = Some(false);
+        let clear = draw(&f);
+        f.snow_ground = Some(true);
+        let snow = draw(&f);
+        assert_eq!(clear.footing_heights, initial.footing_heights);
+        assert_eq!(clear.authored_cells, initial.authored_cells);
+        assert_eq!(clear.solid.positions, snow.solid.positions);
+        assert_eq!(clear.solid.indices, snow.solid.indices);
+        assert_ne!(clear.solid.colors, snow.solid.colors);
+        assert_eq!(clear.solid.positions[..4], initial.solid.positions);
+        assert_eq!(clear.solid.indices.len(), 18);
+        assert!(clear.solid.positions[4..].iter().all(|p| p[0] >= 8.
+            && p[0] <= 8.8
+            && p[1] >= -2.
+            && p[1] <= 0.
+            && p[2] >= 0.
+            && p[2] <= 8.));
+        f.tiles[1].source.tileset_id = "mn_live_ice".into();
+        let ice = draw(&f);
+        assert_eq!(ice.solid, initial.solid);
+    }
+
+    #[test]
+    fn iron_existing_bank_triangle_keeps_edges_dark_wet_and_seasonal_geometry_fixed() {
+        let p = [
+            Vec3::new(0., -2., 0.),
+            Vec3::new(0., 0., 0.),
+            Vec3::new(0., 0., 8.),
+        ];
+        let n = Vec3::X;
+        let clear = iron_wall_triangle(p, n, 8., IVec2::new(160, 57), false, -2., 0.);
+        let snow = iron_wall_triangle(p, n, 8., IVec2::new(160, 57), true, -2., 0.);
+        assert_eq!(clear.len(), 3);
+        for i in 0..3 {
+            assert_eq!(clear[i].0, snow[i].0);
+            assert_eq!(clear[i].0[0], p[i]);
+            assert_eq!(clear[i].0[1], p[(i + 1) % 3]);
+            assert!(clear[i].0[2].x > 0. && clear[i].0[2].x <= 0.8);
+            assert!(
+                snow[i]
+                    .1
+                    .iter()
+                    .all(|c| c[0] < 0.4 && c[1] < 0.4 && c[2] < 0.4)
+            );
+        }
+        assert_eq!(clear[0].1[0], snow[0].1[0]);
+        assert_ne!(clear[0].1[1], snow[0].1[1]);
+    }
+
+    #[test]
     fn iron_descent_shore_retains_low_shared_crest_and_liquid_toe() {
         let edge = Edge {
             origin: Vec3::ZERO,
@@ -806,8 +1105,8 @@ mod mankato_pond_tests {
             assert!(
                 clear.positions.iter().all(|p| p[0].abs() <= 0.501
                     && p[1] <= 0.341
-                    && p[2] >= -0.019
-                    && p[2] <= 0.30)
+                    && p[2] >= -0.080
+                    && p[2] <= 0.32)
             );
             // The first 48 vertices are the continuous apron, before
             // the sparse pebble. Matching edges seal adjacent tiles.
