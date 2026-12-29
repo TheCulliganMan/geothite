@@ -1,0 +1,276 @@
+//! Actual Iron Range Descent ledge parcels, not generic mountains. The
+//! source's 16px authored plateau has a real walkable top and a steep wall;
+//! the blanket distance-to-edge field had collapsed its rim into a low toe
+//! and inflated the interior into tall triangular slabs. Match only three
+//! installed ledge groups visible in the paired native R10 proof. The
+//! private painted bank aliases below were checked against all indexed art
+//! and four collision roles; portals, river/Superior and loose rocks excluded.
+use super::super::{GridGeometry, outdoor_mountains};
+use crate::profile::{CellShape, MOUNTAIN_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
+use bevy::prelude::Vec2;
+use crystal_render_api::{VisualSourceRegion, VisualTileSource};
+
+const WEST: &[(i32, i32, u16)] = &[
+    (11, 12, 0x6a),
+    (12, 12, 0x70),
+    (13, 12, 0x70),
+    (14, 12, 0x6b),
+    (21, 12, 0x6a),
+    (22, 12, 0x70),
+    (23, 12, 0x6b),
+    (11, 13, 0x68),
+    (12, 13, 0x71),
+    (15, 13, 0x70),
+    (16, 13, 0x70),
+    (17, 13, 0x6b),
+    (21, 13, 0x68),
+    (22, 13, 0x71),
+    (23, 13, 0x69),
+    (11, 14, 0x68),
+    (12, 14, 0x71),
+    (13, 14, 0x71),
+    (14, 14, 0x71),
+    (15, 14, 0x71),
+    (16, 14, 0x71),
+    (17, 14, 0x69),
+    (21, 14, 0x68),
+    (22, 14, 0x6f),
+    (23, 14, 0x6d),
+    (11, 15, 0x6c),
+    (12, 15, 0x72),
+    (13, 15, 0x72),
+    (14, 15, 0x72),
+    (15, 15, 0x72),
+    (16, 15, 0x72),
+    (17, 15, 0x6d),
+    (21, 15, 0x6c),
+    (22, 15, 0x6d),
+];
+const EAST: &[(i32, i32, u16)] = &[
+    (0, 7, 0x70),
+    (1, 7, 0x70),
+    (2, 7, 0x6b),
+    (0, 8, 0x71),
+    (1, 8, 0x71),
+    (2, 8, 0x69),
+    (0, 9, 0x71),
+    (1, 9, 0x71),
+    (2, 9, 0x71),
+    (3, 9, 0x6b),
+    (0, 10, 0x71),
+    (1, 10, 0x71),
+    (2, 10, 0x71),
+    (3, 10, 0x69),
+    (0, 11, 0x72),
+    (1, 11, 0x72),
+    (2, 11, 0x72),
+    (3, 11, 0x6d),
+];
+const ART: [[u16; 16]; 11] = [
+    [
+        59, 59, 60, 60, 59, 59, 60, 60, 59, 59, 60, 60, 59, 59, 60, 60,
+    ],
+    [
+        60, 60, 61, 61, 60, 60, 61, 61, 60, 60, 61, 61, 60, 60, 61, 61,
+    ],
+    [
+        60, 43, 44, 44, 43, 59, 60, 60, 59, 59, 60, 60, 59, 59, 60, 60,
+    ],
+    [
+        44, 44, 45, 60, 60, 60, 61, 45, 60, 60, 61, 61, 60, 60, 61, 61,
+    ],
+    [
+        59, 59, 60, 60, 59, 59, 60, 60, 59, 75, 76, 76, 75, 76, 76, 76,
+    ],
+    [
+        60, 60, 61, 61, 60, 60, 61, 61, 76, 76, 77, 61, 76, 76, 76, 77,
+    ],
+    [
+        60, 60, 60, 60, 60, 60, 60, 60, 76, 76, 60, 60, 76, 59, 60, 60,
+    ],
+    [
+        60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 76, 76, 60, 60, 61, 76,
+    ],
+    [
+        44, 44, 44, 44, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60,
+    ],
+    [60; 16],
+    [
+        60, 60, 60, 60, 60, 60, 60, 60, 76, 76, 76, 76, 76, 76, 76, 76,
+    ],
+];
+fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> bool {
+    let list = match map {
+        "MnR10C00R00" => WEST,
+        "MnR10C01R00" => EAST,
+        _ => return false,
+    };
+    let c = p[0].rem_euclid(4) as u8;
+    let r = p[1].rem_euclid(4) as u8;
+    let b = s.metatile_id;
+    (s.tileset_id.as_ref() == "johto"
+        || (s.tileset_id.as_ref() == "johto_modern" && !matches!(b, 0x6a | 0x6b)))
+        && (0x68..=0x72).contains(&b)
+        && list.contains(&(p[0].div_euclid(4), p[1].div_euclid(4), b))
+        && s.subtile_column == c
+        && s.subtile_row == r
+        && s.tile_index == ART[(b - 0x68) as usize][r as usize * 4 + c as usize]
+}
+fn rise(world: Vec2, tile: f32) -> f32 {
+    // Subtle unequal bed weathering on the native high shelf. Adjacent
+    // samples differ only a small fraction of a tile and never form a hill.
+    let erode = 0.027
+        + 0.020 * (world.x * 0.29 + world.y * 0.17).sin() * (world.y * 0.24 - world.x * 0.12).cos();
+    (MOUNTAIN_LEDGE_HEIGHT / SOURCE_TILE_HEIGHT - erode) * tile
+}
+/// A single shared integer corner feeds both the visible mineral mesh and
+/// within-cell walking support. Check all source-side incident cells, so
+/// adjacent courses use the same real corner even at a connected boundary.
+pub(in crate::mesh) fn corner<'a>(
+    point: Vec2,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
+) -> Option<f32> {
+    if point.x.fract() != 0. || point.y.fract() != 0. {
+        return None;
+    }
+    let world = point + Vec2::new(origin[0] as f32, origin[1] as f32);
+    for [dx, dz] in [[-1, -1], [0, -1], [-1, 0], [0, 0]] {
+        let x = point.x as i32 + dx;
+        let z = point.y as i32 + dz;
+        if x < 0 || z < 0 || x >= g.width as i32 || z >= g.height as i32 {
+            continue;
+        }
+        let (s, shape) = source(z as usize * g.width + x as usize);
+        if !outdoor_mountains::permanent(s, shape) {
+            continue;
+        }
+        let [wx, wz] = [x + origin[0], z + origin[1]];
+        let owner = regions.iter().find(|r| {
+            wx >= r.origin.x
+                && wz >= r.origin.y
+                && wx < r.origin.x + r.size.x as i32
+                && wz < r.origin.y + r.size.y as i32
+        });
+        let Some(owner) = owner else {
+            continue;
+        };
+        if site(
+            owner.map_id.as_ref(),
+            [wx - owner.origin.x, wz - owner.origin.y],
+            s,
+        ) {
+            // Both connected map roots sample one stable chart.
+            let chart = world - owner.origin.as_vec2()
+                + Vec2::new(
+                    if owner.map_id.as_ref() == "MnR10C01R00" {
+                        128.
+                    } else {
+                        0.
+                    },
+                    0.,
+                );
+            return Some(rise(chart, g.tile_height));
+        }
+    }
+    None
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests::source_with_tile;
+    #[test]
+    fn exact_fifty_two_native_ledge_parcels_and_no_foreign_roles() {
+        let mut count = 0;
+        for (map, list) in [("MnR10C00R00", WEST), ("MnR10C01R00", EAST)] {
+            for &(x, y, b) in list {
+                for r in 0..4 {
+                    for c in 0..4 {
+                        let mut s = source_with_tile(
+                            b,
+                            c,
+                            r,
+                            ART[(b - 0x68) as usize][r as usize * 4 + c as usize],
+                        );
+                        let p = [x * 4 + c as i32, y * 4 + r as i32];
+                        assert!(site(map, p, &s));
+                        count += 1;
+                        assert!(!site("MnR11C00R00", p, &s));
+                        s.tile_index = 0;
+                        assert!(!site(map, p, &s));
+                    }
+                }
+            }
+        }
+        assert_eq!(count, 52 * 16);
+        for z in 0..80 {
+            for x in 0..128 {
+                let p = Vec2::new(x as f32, z as f32);
+                let h = rise(p, 8.);
+                assert!(h > 15.5 && h < 16.);
+                assert!((h - rise(p + Vec2::X, 8.)).abs() < 0.05);
+            }
+        }
+    }
+    #[test]
+    fn exact_east_shelf_corner_stays_attached_across_connected_origin() {
+        use bevy::prelude::{IVec2, UVec2};
+        let s = source_with_tile(0x71, 0, 0, 60);
+        let shape = crate::profile::shape_for_source(&s);
+        let g = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let source = |_| (&s, shape);
+        let mut region = VisualSourceRegion {
+            map_id: "MnR10C01R00".into(),
+            origin: IVec2::ZERO,
+            size: UVec2::new(64, 80),
+        };
+        let a = corner(
+            Vec2::ZERO,
+            &g,
+            [4, 36],
+            std::slice::from_ref(&region),
+            &source,
+        )
+        .unwrap();
+        region.origin = IVec2::new(128, 0);
+        let b = corner(
+            Vec2::ZERO,
+            &g,
+            [132, 36],
+            std::slice::from_ref(&region),
+            &source,
+        )
+        .unwrap();
+        assert_eq!(a, b);
+        assert!(
+            corner(
+                Vec2::ZERO,
+                &g,
+                [132, 36],
+                std::slice::from_ref(&region),
+                &|_| (&s, CellShape::Water)
+            )
+            .is_none()
+        );
+        region.map_id = "MnR11C00R00".into();
+        assert!(
+            corner(
+                Vec2::ZERO,
+                &g,
+                [132, 36],
+                std::slice::from_ref(&region),
+                &source
+            )
+            .is_none()
+        );
+    }
+}

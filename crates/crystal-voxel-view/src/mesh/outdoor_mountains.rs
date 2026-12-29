@@ -284,10 +284,13 @@ fn geometry_corner<'a>(
     } else {
         None
     };
-    let rise = outcrop.map_or_else(
-        || super::mountain_flanks::height(point, origin, regions, distance, g.tile_height),
-        |height| height * g.tile_height,
-    );
+    let shelf=super::mountain_flanks::iron_shelves::corner(point,g,origin,regions,source);
+    let rise = shelf.unwrap_or_else(|| {
+        outcrop.map_or_else(
+            || super::mountain_flanks::height(point, origin, regions, distance, g.tile_height),
+            |height| height * g.tile_height,
+        )
+    });
     rise + corner_floor(point, g, source, &ground) + structural
 }
 
@@ -3126,6 +3129,33 @@ mod tests {
                 origin_z: 0.,
             },
         )
+    }
+
+    #[test]
+    fn iron_descent_native_plateau_surface_matches_actor_support_and_crop() {
+        use bevy::prelude::{IVec2,UVec2};
+        use crate::mesh::tests::{frame,source_with_tile};
+        let mut f=frame(4,4,(0..16).map(|i|source_with_tile(0x71,(i%4)as u8,(i/4)as u8,60)).collect());
+        f.map_id="MnR10C01R00".into();f.grid_origin=IVec2::new(4,36);f.tile_size=Vec2::splat(8.);
+        f.source_regions=vec![crystal_render_api::VisualSourceRegion{map_id:f.map_id.clone(),origin:IVec2::ZERO,size:UVec2::new(64,80)}].into();
+        f.terrace_datum=Some(std::sync::Arc::new(crystal_render_api::VisualTerraceDatum{
+            origin:f.grid_origin,size:UVec2::new(4,4),levels:vec![[0.;4];16].into(),water_barriers:Vec::new().into(),
+            walkable_mineral:(0..16).map(|i|f.grid_origin+IVec2::new(i%4,i/4)).collect::<Vec<_>>().into(),open_water:None,
+        }));
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let refs=f.tiles.iter().collect::<Vec<_>>();let shapes=refs.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
+        let h=vec![16.;16];let relief=Relief::with_ground(&refs,&shapes,&g,f.grid_origin.to_array(),f.terrace_datum.as_deref(),&f.source_regions,Some(&h));
+        for z in 0..=4 {for x in 0..=4 {let y=relief.geometry_height(x as f32,z as f32);assert!(y>15.5&&y<16.,"native horizontal shelf {x},{z}: {y}");}}
+        let cell=UVec2::new(1,1);let extent=f.grid_size.as_vec2()*f.tile_size;
+        for (u,v) in [(0.,0.),(0.25,0.75),(0.5,0.5),(1.,1.)] {
+            let foot=Vec2::new(f.center.x-extent.x*0.5+(1.+u)*8.,f.center.y+extent.y*0.5-(1.+v)*8.);
+            let expected=relief.geometry_height(1.+u,1.+v)-relief.geometry_height(1.5,1.5);
+            assert!((support_correction(&f,cell,foot,&h)-expected).abs()<1e-4);
+        }
+        // Same exact east source parcel in a west-root connected scene.
+        let shifted=[132,36];let mut regions=f.source_regions.to_vec();regions[0].origin=IVec2::new(128,0);
+        let moved=Relief::with_ground(&refs,&shapes,&g,shifted,None,&regions,Some(&h));
+        assert_eq!(relief.geometry_peaks,moved.geometry_peaks);
     }
 
     #[test]

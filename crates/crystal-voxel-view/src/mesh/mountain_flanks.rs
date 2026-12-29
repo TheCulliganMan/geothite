@@ -6,6 +6,9 @@ use super::GridGeometry;
 use super::{cave_cliff, outdoor_mountains};
 use crate::profile::{CellShape, MOUNTAIN_CLIFF_HEIGHT, SOURCE_TILE_HEIGHT};
 
+#[path="iron_shelves.rs"]
+pub(in crate::mesh) mod iron_shelves;
+
 pub(super) struct Field {
     corners: Vec<Vec2>,
 }
