@@ -131,6 +131,104 @@ fn disconnected(bounds: &[(Vec3, Vec3)]) -> Vec<usize> {
         .collect()
 }
 
+// Mispair is explicitly two separately complete floating mittens: the
+// authored source prompt requires a transparent gap, with no joined torso.
+// Neutral membership is fixed for the whole audit, never rediscovered per
+// frame (which could conceal a broken cuff, thumb, or ornament).
+fn mispair_islands(bounds: &[(Vec3, Vec3)]) -> Option<[Vec<usize>; 2]> {
+    let other = disconnected(bounds);
+    let first: Vec<_> = (0..bounds.len()).filter(|i| !other.contains(i)).collect();
+    let counts = [first.len(), other.len()];
+    if counts != [47, 56] && counts != [56, 47] {
+        return None;
+    }
+    let second_bounds: Vec<_> = other.iter().map(|&i| bounds[i]).collect();
+    if !disconnected(&second_bounds).is_empty() {
+        return None;
+    }
+    Some([first, other])
+}
+
+fn mispair_frame(
+    bounds: &[(Vec3, Vec3)],
+    parts: &[Vec<usize>],
+    islands: &[Vec<usize>; 2],
+    point: impl Fn(usize) -> Vec3,
+    standing_height: f32,
+) -> Result<(), String> {
+    let mut extents = Vec::new();
+    let mut members = Vec::new();
+    for island in islands {
+        let local: Vec<_> = island.iter().map(|&i| bounds[i]).collect();
+        let detached = disconnected(&local);
+        if !detached.is_empty() {
+            return Err(format!("mitten detached indexed components {:?}", detached.iter().map(|&i| island[i]).collect::<Vec<_>>()));
+        }
+        extents.push(species_rig::point_bounds(local.iter().flat_map(|&(lo, hi)| [lo, hi])));
+        members.push(island.iter().flat_map(|&i| parts[i].iter().copied()).collect::<Vec<_>>());
+    }
+    // Real source motion has separately floating mittens, with their centers
+    // crossing during attack. Keep both complete and within the authored
+    // travel/cue envelope without falsely forbidding crossed projection.
+    let center = |(lo, hi): (Vec3, Vec3)| (lo + hi) * 0.5;
+    let span = (center(extents[0]) - center(extents[1])).length() / standing_height;
+    let gap = (extents[0].0 - extents[1].1)
+        .max(extents[1].0 - extents[0].1)
+        .max_element() / standing_height;
+    if !(0.55..=1.05).contains(&span) || gap > 0.18 {
+        return Err(format!("mitten pair left authored spacing: center {span}, projected gap {gap}"));
+    }
+    // AABB overlap is not physical contact in a crossing pose. Check the
+    // actual selected indexed vertices using spatial buckets, not the AABB
+    // alone. The two mittens must retain real visible air between their
+    // surfaces; no hidden connection or touching-vertex shortcut.
+    let seam = standing_height / 128.;
+    let cell = |p: Vec3| (p / seam).floor().as_ivec3();
+    let mut buckets = HashMap::<_, Vec<Vec3>>::new();
+    for &v in &members[1] {
+        let p = point(v);
+        buckets.entry(cell(p)).or_default().push(p);
+    }
+    for &v in &members[0] {
+        let p = point(v);
+        for x in -1..=1 {
+            for y in -1..=1 {
+                for z in -1..=1 {
+                    let near = cell(p) + bevy::prelude::IVec3::new(x, y, z);
+                    if buckets.get(&near).is_some_and(|points| points.iter().any(|q| q.distance_squared(p) < seam * seam)) {
+                        return Err("mitten surfaces lost their authored transparent gap".into());
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+#[test]
+fn two_mitten_rule_keeps_each_authored_island_strict_and_disallows_extra_detachment() {
+    let points: Vec<_> = (0..103)
+        .map(|i| if i < 47 {
+            Vec3::new(-0.72 + 0.67 * i as f32 / 46., 0.5, 0.)
+        } else {
+            Vec3::new(0.035 + 0.685 * (i - 47) as f32 / 55., 0.5, 0.)
+        }).collect();
+    let bounds: Vec<_> = points.iter().map(|&p| (p - Vec3::splat(0.01), p + Vec3::splat(0.01))).collect();
+    let parts: Vec<_> = (0..103).map(|i| vec![i]).collect();
+    let islands = mispair_islands(&bounds).expect("two explicitly separate intact mittens");
+    assert_eq!(islands.each_ref().map(Vec::len), [47, 56]);
+    assert!(mispair_frame(&bounds, &parts, &islands, |i| points[i], 1.).is_ok());
+    let mut broken = bounds.clone();
+    broken[2] = (Vec3::splat(1.8), Vec3::splat(1.9));
+    assert!(mispair_frame(&broken, &parts, &islands, |i| points[i], 1.).is_err());
+    assert!(mispair_islands(&broken).is_none());
+    let mut too_far = bounds.clone();
+    for i in 47..103 {
+        too_far[i].0.x += 0.30;
+        too_far[i].1.x += 0.30;
+    }
+    assert!(mispair_frame(&too_far, &parts, &islands, |i| points[i], 1.).is_err());
+    assert!(mispair_frame(&bounds, &parts, &islands, |i| if i == 47 { points[46] } else { points[i] }, 1.).is_err());
+}
 #[test]
 fn selected_studio_attachment_scan_preserves_component_boundaries() {
     let parts = components(6, &[0, 1, 2, 3, 4, 5]);
@@ -232,6 +330,15 @@ fn all_225_selected_runtime_models_pass_real_index_component_motion_audit() {
                 })
                 .collect::<Vec<_>>();
             let neutral_detached = disconnected(&neutral_bounds);
+            let standing_height = rig.neutral_bounds.1.y - rig.neutral_bounds.0.y;
+            let mitten_islands = if token == "mispair" {
+                let islands = mispair_islands(&neutral_bounds).expect("exactly the original two complete mitten islands (47 and 56 components)");
+                mispair_frame(&neutral_bounds, &parts, &islands, |i| Vec3::from_array(mesh.positions[i]), standing_height)
+                    .expect("authored neutral mitten spacing and individual attachment");
+                Some(islands)
+            } else {
+                None
+            };
             let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
             let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
             let mut failed_frames = 0;
@@ -252,11 +359,15 @@ fn all_225_selected_runtime_models_pass_real_index_component_motion_audit() {
                     .iter()
                     .all(|(lo, hi)| lo.is_finite() && hi.is_finite());
                 let detached = disconnected(&bounds);
-                if !finite || !detached.is_empty() {
+                let mitten_failure = mitten_islands.as_ref().and_then(|islands| {
+                    mispair_frame(&bounds, &parts, islands, |i| rig.skin_point(i, &matrices), standing_height).err()
+                });
+                let bad_attachment = if mitten_islands.is_some() { mitten_failure.is_some() } else { !detached.is_empty() };
+                if !finite || bad_attachment {
                     failed_frames += 1;
                     if details.len() < 8 {
                         details.push(format!(
-                            "{label} {frame}: finite {finite}, detached indexed components {:?}",
+                            "{label} {frame}: finite {finite}, detached indexed components {:?}; individual mitten failure {mitten_failure:?}",
                             &detached[..detached.len().min(8)]
                         ));
                     }
@@ -287,7 +398,7 @@ fn all_225_selected_runtime_models_pass_real_index_component_motion_audit() {
                     .expect("selected native cue");
                 observe(&pose, "battle", i);
             }
-            if !neutral_detached.is_empty() || failed_frames > 0 {
+            if (mitten_islands.is_none() && !neutral_detached.is_empty()) || failed_frames > 0 {
                 failures.push(format!("{id}: {} indexed components, {} neutral disjoint components, {failed_frames} failed motion frames; {}",parts.len(),neutral_detached.len(),details.join("; ")));
             }
         }));
