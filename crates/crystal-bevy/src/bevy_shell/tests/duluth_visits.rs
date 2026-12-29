@@ -326,7 +326,8 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
         "MnManor",
         "MnManorQuietText",
     );
-    assert!(finale.contains("signed") && finale.contains("will.") && finale.contains("ALDERCREST") && finale.contains("heirs.") && finale.contains("never sold"));
+    assert!(finale.contains("signed") && finale.contains("will.") && finale.contains("ALDERCREST") && finale.contains("heirs.") && finale.contains("never sold")
+        && finale.contains("sale form") && finale.contains("unsigned") && finale.contains("both papers"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED") && event(&c, "EVENT_MN_DULUTH_NELL_TAG"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorGallery", (2, 3));
     settle(&mut c, None);
