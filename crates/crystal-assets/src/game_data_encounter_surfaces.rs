@@ -147,6 +147,26 @@ fn projected_origins(
 }
 
 impl crate::GameDataSet {
+    /// Rainy River's thawed water and marked ice holes use the existing
+    /// Route 20 watershed, in both the native runtime and location export.
+    pub fn materialize_rainy_river_ecology(&mut self) {
+        if !self.maps.contains_key("MnRainyRiverIcefields") { return; }
+        let group = self.maps.get("MnR20C00R00").and_then(|map| map.attributes.fishing_group.clone());
+        if let Some(map) = self.maps.get_mut("MnRainyRiverIcefields") {
+            map.attributes.fishing_group = group.clone();
+        }
+        if let Some(attributes) = self.map_attributes.get_mut("MnRainyRiverIcefields") {
+            attributes.fishing_group = group;
+        }
+        let water = self.wild_encounters.get("MnR20C00R00").map(|row| (row.water_rate,row.water.clone()));
+        if let Some((rate,table)) = water {
+            if let Some(row) = self.wild_encounters.get_mut("MnRainyRiverIcefields") {
+                row.water_rate = rate;
+                row.water = table;
+            }
+        }
+    }
+
     /// Exact additional ordinary wild origins possible from installed
     /// outdoor weather projection, including local zones. Historical
     /// seasonal variants remain legal when an active fight survives a thaw.

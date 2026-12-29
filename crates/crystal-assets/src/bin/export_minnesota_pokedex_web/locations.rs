@@ -8,6 +8,8 @@ use crystal_assets::northstar_friend::HEADWATERS;
 use crystal_assets::superior_ice_cave as superior;
 use crystal_assets::{CompiledGamePack, GameDataSet, StarterHabitats};
 use crystal_core::systems::gift_pokemon::GiftPokemonScript;
+use crystal_core::northstar::winter_water::{self,Phase};
+use crystal_core::world::fishing::{FishingCatalog,FISHGROUP_NONE};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -316,6 +318,91 @@ fn seasonal_location_slots(
     }
     scenarios
 }
+/// Same native movement/collision projection used by World Guide. A frozen
+/// hole is fishable WATER, never a Surf surface; mixed rivers can still have
+/// real open channels while their standing basins freeze.
+#[derive(Clone, Copy, Default)]
+struct WaterSites {
+    surf: bool,
+    open_rod: bool,
+    ice_rod: bool,
+}
+
+fn water_sites(world: &GameDataSet, name: &str) -> Result<Vec<(Phase, WaterSites)>> {
+    use crystal_core::world::{bridge, collision::{Terrain, describe_collision, sample_collision, sample_raw_collision}, map::TilePosition, movement::MovementMode, session::OverworldSession, encounters::EncounterSurface};
+    let module = &world.maps[name];
+    let map = world.overworld_map(name)?;
+    let tileset = world.tileset_collision(&module.attributes.tileset_name)?;
+    let width = i16::try_from(module.attributes.width * 2)?;
+    let height = i16::try_from(module.attributes.height * 2)?;
+    let mut session = OverworldSession::with_events_and_objects(map, module.events.clone(), module.objects.clone(), tileset, TilePosition::new(0, 0));
+    let phases = if winter_water::seasonal_water_map(name) { vec![Phase::Open, Phase::Frozen] } else { vec![Phase::Native] };
+    let mut sites = Vec::new();
+    for phase in phases {
+        let mut site = WaterSites::default();
+        session.map.seasonal_water = phase;
+        for y in 0..height { for x in 0..width {
+            let tile = TilePosition::new(x,y);
+            session.player.tile = tile;
+            let sample = sample_collision(&session.map,&session.tileset,tile).context("Dex water collision")?;
+            let raw = sample_raw_collision(&session.map,&session.tileset,tile).context("Dex raw water collision")?.permission;
+            let kind = describe_collision(sample.permission).terrain;
+            let frozen_surface = phase == Phase::Frozen && winter_water::seasonal_raw_at(name,tile,raw);
+            let hole = frozen_surface && sample.permission == crystal_core::world::collision::permissions::WATER && winter_water::ice_hole(name,tile,width as u16,height as u16);
+            session.player.mode = MovementMode::Surf;
+            site.surf |= !frozen_surface && session.current_encounter_surface_checked_with_land_encounters(false)? == Some(EncounterSurface::Water)
+                && (kind == Terrain::Water || bridge::is_bridge(sample.permission));
+            site.open_rod |= kind == Terrain::Water && !frozen_surface;
+            site.ice_rod |= kind == Terrain::Water && hole;
+        }}
+        sites.push((phase,site));
+    }
+    Ok(sites)
+}
+
+fn water_note(phase: Phase, ice_hole: bool) -> &'static str {
+    if ice_hole { return "Snow cover: use a marked ice fishing hole. Some center holes require the Surf badge to reach."; }
+    match phase {
+        Phase::Open => "Open-water conditions, before freezing.",
+        Phase::Frozen | Phase::FrozenLocked => "Snow cover: only the unfrozen water.",
+        Phase::Native => "Open water; not seasonally frozen.",
+    }
+}
+fn join_notes(parts: &[&str]) -> String {
+    parts.iter().copied().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+fn rod_locations(rows: &mut BTreeMap<String,Vec<Location>>, base: &Location, catalog: &FishingCatalog, group: &str, sites: &[(Phase, WaterSites)]) -> Result<()> {
+    use crystal_core::world::{encounters::TimeOfDay, fishing::{FISHING_RODS,resolve_fishing_slot}};
+    let mut groups=vec![(group,"Ordinary fishing.".to_owned())];
+    groups.extend(catalog.swarm_rules.values().filter(|rule|rule.base_group==group)
+        .map(|rule|(rule.swarm_group.as_str(),format!("Fishing swarm {} active.",rule.swarm))));
+    for (group,condition) in groups {
+        let table=catalog.groups.get(group).context("native Dex fishing group")?;
+        if table.bite_threshold==0 {continue;}
+        for &rod in FISHING_RODS {
+            if !table.rod_tables.contains_key(rod) {continue;}
+            for time in [TimeOfDay::Morning,TimeOfDay::Day,TimeOfDay::Night] {
+                // Exact inclusive resolver, including timed final slots and
+                // threshold-zero rolls. Same source as Guide fishing_methods.
+                let mut found=BTreeSet::new();
+                for roll in 0..=u8::MAX {
+                    let mon=resolve_fishing_slot(catalog,group,rod,time,roll)?;
+                    found.insert((mon.species,mon.level));
+                }
+                for &(phase,site) in sites {
+                    for (active,area,hole) in [(site.open_rod,"Open water",false),(site.ice_rod,"Ice fishing hole",true)] {
+                        if !active {continue;}
+                        let location=Location{method:words(rod),area:area.into(),note:join_notes(&[wild_note(&base.map,words(rod).as_str()),water_note(phase,hole),&condition]),..base.clone()};
+                        for (species,level) in &found {add(rows,species,location.clone(),*level,time.as_key());}
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String, Vec<Location>>> {
     let mut rows = BTreeMap::new();
     let pier = manifests
@@ -323,6 +410,9 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
         .any(|id| id == crystal_assets::northstar_friend::SHORES)
         .then(|| world.detroit_lakes_fishing())
         .transpose()?;
+    let mut fishing=world.fishing.clone();
+    const DETROIT_PIER:&str="FISHGROUP_MN_DETROIT_PIER";
+    if let Some(pier)=pier { fishing.groups.insert(DETROIT_PIER.into(),pier); }
     for (map, room) in &world.maps {
         if !map.starts_with("Mn") {
             continue;
@@ -332,6 +422,10 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
             place: place(world, map),
             ..Default::default()
         };
+        let group = if map=="MnDetroitLakes" && fishing.groups.contains_key(DETROIT_PIER) { Some(DETROIT_PIER) }
+            else { world.map_fishing_group(map)?.filter(|id| !id.is_empty() && *id!=FISHGROUP_NONE) };
+        let has_surf = world.wild_encounters.get(map).is_some_and(|d|d.water.is_some() && d.water_rate.unwrap_or(0)>0);
+        let sites=if group.is_some()||has_surf {water_sites(world,map)?} else {Vec::new()};
         if let Some(data) = world.wild_encounters.get(map) {
             let cave = room.attributes.environment.as_deref() == Some("CAVE");
             let outdoor = world.runtime_map_metadata_for_name(map).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN"));
@@ -346,7 +440,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                     (0..usize::from(room.attributes.width) * 2).any(|x| {
                         let kind = terrain(world, map, x, y).unwrap_or("");
                         if method == "Surf" {
-                            kind == "WATER" || kind.starts_with("WATER_")
+                            sites.iter().any(|(_, site)|site.surf)
                         } else {
                             (kind == "TALL_GRASS" || cave && kind == "FLOOR")
                                 && data.zone_at(x as i16, y as i16).is_none()
@@ -373,14 +467,17 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                     if active == 0 {
                         continue;
                     }
-                    for (weather,projected) in seasonal_location_slots(world,data,time,outdoor&&method!="Surf",slots) {
+                    let projected=if method=="Surf" {sites.iter().filter(|(_,site)|site.surf)
+                        .map(|(phase,_)|(water_note(*phase,false).to_owned(),slots.to_vec())).collect()}
+                        else {seasonal_location_slots(world,data,time,outdoor,slots)};
+                    for (weather,projected) in projected {
                         for slot in &projected {
                             add(
                                 &mut rows,
                                 &slot.species,
                                 Location {
                                     method: method.into(),
-                                    note: [wild_note(map,method),weather.as_str()].into_iter().filter(|s|!s.is_empty()).collect::<Vec<_>>().join(". "),
+                                    note: if method == "Surf" { join_notes(&[wild_note(map,method),weather.as_str()]) } else { [wild_note(map,method),weather.as_str()].into_iter().filter(|s|!s.is_empty()).collect::<Vec<_>>().join(". ") },
                                     area: if method == "Surf" {
                                         "Open water"
                                     } else if cave {
@@ -444,62 +541,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                 }
             }
         }
-        let has_water = (0..usize::from(room.attributes.height) * 2).any(|y| {
-            (0..usize::from(room.attributes.width) * 2).any(|x| {
-                terrain(world, map, x, y).is_some_and(|k| k == "WATER" || k.starts_with("WATER_"))
-            })
-        });
-        let group = if map == "MnDetroitLakes" && pier.is_some() {
-            pier.as_ref()
-        } else {
-            room.attributes
-                .fishing_group
-                .as_ref()
-                .and_then(|g| world.fishing.groups.get(g))
-        };
-        if has_water && let Some(group) = group {
-            for (rod, table) in &group.rod_tables {
-                let mut previous = 0;
-                for slot in &table.slots {
-                    let enabled = slot.threshold > previous && group.bite_threshold > 0;
-                    previous = slot.threshold;
-                    if !enabled {
-                        continue;
-                    }
-                    let row = Location {
-                        method: words(rod),
-                        note: if map == "MnElyShorePass" {
-                            "Fish the shore pools; in snow, fish the marked ice holes.".into()
-                        } else {
-                            String::new()
-                        },
-                        ..base.clone()
-                    };
-                    if let Some(species) = &slot.species {
-                        add(&mut rows, species, row, slot.level, "all day");
-                    } else if let Some(entry) = slot
-                        .time_group
-                        .as_ref()
-                        .and_then(|g| world.fishing.time_groups.get(g))
-                    {
-                        add(
-                            &mut rows,
-                            &entry.day_species,
-                            row.clone(),
-                            entry.day_level,
-                            "morning / day",
-                        );
-                        add(
-                            &mut rows,
-                            &entry.night_species,
-                            row,
-                            entry.night_level,
-                            "night",
-                        );
-                    }
-                }
-            }
-        }
+        if let Some(group)=group {rod_locations(&mut rows,&base,&fishing,group,&sites)?;}
         if let Some(field) = world.field_encounters.get(map) {
             let has_tree = (0..usize::from(room.attributes.height) * 2).any(|y| {
                 (0..usize::from(room.attributes.width) * 2).any(|x| {
@@ -817,6 +859,7 @@ fn materialize_location_world(
     }
     if runtime_modpack_id.split('+').any(|id| id == "northstar-mille-lacs-basin-v1") {
         world.materialize_late_routes(runtime_files)?;
+        world.materialize_rainy_river_ecology();
         world.materialize_ely_long_shore()?;
         world.materialize_ely_clinic_verge()?;
         world.materialize_quality_creature_progression()?;
@@ -1224,6 +1267,65 @@ mod tests {
                 && r.minimum_badges == Some(8) && r.note.contains("thawed shore pools")
                 && r.levels.contains(&slot.level) && r.times.contains("day")));
         }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires exact external hosted Northstar pack in CRYSTAL_CINEMATIC_STORY_PACK"]
+    fn dex_native_rod_swarm_and_frozen_water_sites_match_guide_conditions() -> anyhow::Result<()> {
+        use super::{collect, materialize_location_world, water_sites, Phase};
+        let path = std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK")
+            .expect("exact hosted candidate");
+        let pack = crystal_assets::read_verified_compiled_game_pack(path)?;
+        let (_, mut world, _, _, _, mut files, report, identity) = pack.into_parts();
+        materialize_location_world(&mut world, &mut files, &identity.runtime_modpack_id)?;
+        let rows = collect(&world, &report.manifests)?;
+        // Route 8 Mara's local native water: a small standing pool, never
+        // Surf in winter, but with authored holes and real timed swarm fish.
+        let map = "MnR08C01R00";
+        let sites = water_sites(&world, map)?;
+        let open = sites.iter().find(|(p,_)| *p == Phase::Open).unwrap().1;
+        let frozen = sites.iter().find(|(p,_)| *p == Phase::Frozen).unwrap().1;
+        assert!(open.open_rod && !open.ice_rod);
+        assert!(frozen.ice_rod && !frozen.open_rod && !frozen.surf);
+        let rondive = rows["RONDIVE"].iter().filter(|r| r.map == map && r.method == "Good Rod").collect::<Vec<_>>();
+        assert_eq!(rondive.len(), 2, "night-only timed swarm in two actual habitats");
+        for row in rondive {
+            assert!(row.note.contains("Fishing swarm 1 active"), "{:?}", row.note);
+            assert_eq!(row.times, std::collections::BTreeSet::from(["night".into()]));
+            assert_eq!(row.levels, std::collections::BTreeSet::from([20]));
+            if row.area == "Ice fishing hole" {
+                assert!(row.note.contains("Snow cover"));
+            } else {
+                assert_eq!(row.area, "Open water");
+                assert!(row.note.contains("before freezing"));
+            }
+        }
+        assert!(rows["HISSIP"].iter().any(|r| r.map == map && r.method == "Good Rod"
+            && r.note.contains("Ordinary fishing") && r.area == "Open water"
+            && r.times == std::collections::BTreeSet::from(["morning".into(),"day".into(),"night".into()])
+            && r.levels == std::collections::BTreeSet::from([20])));
+        // Superior descent never acquires a frozen site; native terrain decides
+        // its true open-water habitats even when other maps are snow covered.
+        for map in ["MnR10C00R00","MnR10C01R00"] {
+            let sites = water_sites(&world,map)?;
+            assert_eq!(sites.len(), 1);
+            assert_eq!(sites[0].0, Phase::Native);
+            assert!(sites[0].1.open_rod);
+            assert!(!sites[0].1.ice_rod);
+        }
+        // Rainy River's pre-existing runtime donor must be visible in the Dex.
+        let rainy = "MnRainyRiverIcefields";
+        assert_eq!(world.map_fishing_group(rainy)?, world.map_fishing_group("MnR20C00R00")?);
+        let donor = &world.wild_encounters["MnR20C00R00"];
+        let now = &world.wild_encounters[rainy];
+        assert_eq!(now.water_rate, donor.water_rate);
+        assert_eq!(now.water, donor.water);
+        let sites = water_sites(&world,rainy)?;
+        assert!(sites.iter().any(|(p,s)| *p == Phase::Open && s.open_rod));
+        assert!(sites.iter().any(|(p,s)| *p == Phase::Frozen && s.ice_rod && !s.surf));
+        assert!(rows.values().flatten().any(|r| r.map == rainy && r.area == "Ice fishing hole" && r.method.ends_with("Rod")));
+        assert!(!rows.values().flatten().any(|r| r.map == rainy && r.method == "Surf" && r.note.contains("Snow cover")));
         Ok(())
     }
 
