@@ -21,6 +21,8 @@ mod shiner_bridge;
 mod shiner_lake;
 #[path="iron_mine_verge.rs"]
 mod iron_mine_verge;
+#[path="iron_mine_left_verge.rs"]
+mod iron_mine_left_verge;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -45,6 +47,10 @@ impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
         if let Some(source)=private_shore_cell(self.tileset,self.block,&self.glyphs,column,row) {return source;}
+        if self.tileset==iron_mine_left_verge::MARKER {
+            return iron_mine_left_verge::cell(self.block,&self.glyphs,column,row)
+                .unwrap_or((iron_mine_left_verge::BANK,self.block,glyph));
+        }
         if self.tileset==iron_mine_verge::MARKER {
             return iron_mine_verge::cell(self.block,&self.glyphs,column,row)
                 .unwrap_or((iron_mine_verge::BANK,self.block,glyph));
@@ -687,6 +693,8 @@ pub(super) fn resolve<'a>(
     if name=="mn_iron_descent_thaw" {
         for (i,draw) in result.iter_mut().enumerate() {
             if let Some(exact)=iron_mine_verge::drawing(runtime,name,&source,i as u16,&source.layout[i]) {
+                *draw=Some(exact);
+            } else if let Some(exact)=iron_mine_left_verge::drawing(runtime,name,&source,i as u16,&source.layout[i]) {
                 *draw=Some(exact);
             }
         }
