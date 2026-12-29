@@ -889,7 +889,8 @@ impl GameDataSet {
                 room,
                 "MnN2LateCaptainText",
                 &[
-                    "CAPTAIN: Heavy pumps. Destination: NORTH SHORE. The order lists each pump serial.",
+                    "CAPTAIN: This order has my forged signature. Heavy pumps. Destination: NORTH SHORE. It lists each pump serial.",
+                    "Keep the copy. My crew won't carry another crate for ICE.",
                     "The engineer can compare the order with FINN's meter. Exit the HOLD by the south ladder. On deck, head west to the gangway at the southwest end.",
                     "Follow the dock west to shore, then the road north and east. The HARBOR WORKSHOP is just south of DULUTH's main Pokemon Center. Give the engineer this manifest.",
                 ],
