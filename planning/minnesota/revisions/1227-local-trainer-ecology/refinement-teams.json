@@ -170,5 +170,27 @@
     ],
     "bstDelta": 40,
     "reason": "Greta is not an exact duplicate of nearby ROCK HOUND. Actual local nocturnal owl, same level."
+  },
+  {
+    "trainer": "MN_RIVER_FUN_UPSTREAM_STONE",
+    "map": "MnMississippiUpstreamWoodsC01R01",
+    "slot": 1,
+    "old": "RAKEHORN",
+    "new": "REEDRAFT",
+    "level": 33,
+    "high": 33,
+    "source": "MnMississippiUpstreamWoodsC01R01",
+    "caught": "RICELING",
+    "access": "water",
+    "class": "FISHER",
+    "originLevels": [
+      29
+    ],
+    "phases": [
+      "morning"
+    ],
+    "weather": "green",
+    "bstDelta": 0,
+    "reason": "Native upstream morning Surf slot (10/100, encounter threshold 10/256, level 29\u201333) catches Riceling, which evolves at level 20. Reedraft retains Grass pressure at the same BST and fits the mud-and-fishing dialogue. Preserve Keypout, exact level, DVs, rewards, and encounter flag."
   }
 ]
