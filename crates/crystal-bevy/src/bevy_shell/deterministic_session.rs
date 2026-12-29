@@ -397,6 +397,7 @@ fn apply_keyboard_input(
             || clock.registers.seconds != rtc_sample.second
             || clock.start_time != ClockTime::default()
         {
+            let old_water = runtime_shell.shell.session().overworld().map.seasonal_water;
             if let Err(error) = runtime_shell.shell.update_clock_from_datetime(
                 rtc_sample.date, rtc_sample.hour, rtc_sample.minute, rtc_sample.second,
             ) {
@@ -404,7 +405,14 @@ fn apply_keyboard_input(
                 runtime_shell.last_error = Some(error.to_string());
                 return;
             }
-            mark_runtime_presentation_dirty(&mut runtime_shell);
+            // A phase transition is semantic, not an ordinary ticking
+            // display clock. Retaining its old snapshot leaves liquid meshes
+            // and old collision-dependent actors under freshly snowy ground.
+            if runtime_shell.shell.session().overworld().map.seasonal_water != old_water {
+                mark_runtime_snapshot_dirty(&mut runtime_shell);
+            } else {
+                mark_runtime_presentation_dirty(&mut runtime_shell);
+            }
         }
         rtc_changed = false;
     }

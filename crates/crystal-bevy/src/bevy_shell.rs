@@ -767,12 +767,19 @@ fn sync_visible_controller_host_clock(shell: &mut BevyRuntimeShell) -> Result<()
             || clock.registers.seconds != sample.second
             || clock.start_time != ClockTime::default()
         {
+            let old_water = shell.shell.session().overworld().map.seasonal_water;
             shell.shell.update_clock_from_datetime(
                 sample.date,
                 sample.hour,
                 sample.minute,
                 sample.second,
             )?;
+            // The renderer and controller share cached semantic source
+            // snapshots. A real freeze/thaw changes traversal and visible
+            // fisherman/swimmer eligibility, even while the player stands.
+            if shell.shell.session().overworld().map.seasonal_water != old_water {
+                mark_runtime_snapshot_dirty(shell);
+            }
         }
     }
     Ok(())

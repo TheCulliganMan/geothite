@@ -889,14 +889,21 @@ mod tests {
         },BevyShellConfig{render_test_hour:Some(12),smoke_player_name:Some("FROST".into()),..default()}).unwrap();
         let mut time=TimeState::default();
         let mut first=None;
-        for desired in [false,true] {
+        for desired in [false,true,false] {
             let chosen=(1..=12).flat_map(|month|(1..=27).map(move|day|(month,day))).find_map(|(month,day)|{
                 let date=GameDate::new(2026,month,day);time.update_server_datetime(date,12,0,0);
                 (outdoor_weather_policy::snow_cover(&time)==desired).then_some(date)
             }).expect("real native calendar");
             shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date:chosen,hour:12,minute:0,second:0});
+            let old_phase=shell.shell.session().overworld().map.seasonal_water;
+            let old_revision=shell.snapshot_revision;
+            let had_cache=shell.cached_snapshot.is_some();
             let mut controller=VisibleShellController{shell};let snapshot=controller.snapshot().unwrap();
             assert_eq!(snapshot.overworld.tile,TilePosition::new(21,25));assert_eq!(snapshot.seasonal_water.frozen(),desired);
+            if had_cache&&old_phase!=snapshot.seasonal_water{
+                assert_ne!(controller.shell.snapshot_revision,old_revision);
+                assert!(controller.shell.cached_snapshot.is_none(),"semantic RTC transition invalidates cached source");
+            }
             // Explicit bridge surfaces intentionally reject speculative
             // source_frame; exercise the actual live three-layer renderer.
             let mut app=App::new();
@@ -911,6 +918,12 @@ mod tests {
                 .add_systems(Update,(render_playfield,sync_visible_player_sprite,publish_visual_world_frame).chain());
             for _ in 0..3{app.update();}
             assert!(app.world().resource::<RenderedViewport>().bridge_scene);
+            // The real renderer consumes the refreshed semantic phase, not
+            // only the live snow-ground clock or a fresh controller read.
+            let rendered_shell=app.world().resource::<BevyRuntimeShell>();
+            let (revision,rendered_snapshot)=rendered_shell.cached_snapshot.as_ref().expect("live source snapshot");
+            assert_eq!(*revision,rendered_shell.snapshot_revision);
+            assert_eq!(rendered_snapshot.seasonal_water,snapshot.seasonal_water);
             let frame=app.world().resource::<crystal_render_api::VisualWorldFrame>();
             assert!(frame.active&&frame.validate().is_ok(),"live bridge world frame");
             assert_eq!(frame.snow_ground,Some(desired));let mut deck=Vec::new();let mut water=0;
@@ -919,7 +932,7 @@ mod tests {
                 assert_eq!(frame.source_map_at(tile.column,tile.row),name);
                 if y<50||y>=54 {
                     let p=TilePosition::new((x/2)as i16,(y/2)as i16);assert!(!winter::ice_hole(name,p,48,48));
-                    assert_eq!(tile.source.tileset_id.as_ref()=="mn_live_ice",desired,"exact exposed bridge end {x},{y}");
+                    assert_eq!(tile.source.tileset_id.as_ref()=="mn_live_ice",desired,"exact exposed bridge end {x},{y}: {:?}",tile.source);
                     assert_ne!(tile.source.tileset_id.as_ref(),"mn_live_ice_hole");water+=1;
                 } else {
                     assert_ne!(tile.source.tileset_id.as_ref(),"mn_live_ice");
@@ -932,6 +945,15 @@ mod tests {
             let after=shell.shell.snapshot().unwrap();
             assert_eq!(after.overworld.tile,snapshot.overworld.tile);
             assert_eq!(after.seasonal_water,snapshot.seasonal_water);
+            // A second-only clock tick in the same actual phase must not
+            // rebuild semantic snapshots or their source atlas needlessly.
+            let (revision,cached)=shell.cached_snapshot.as_ref().unwrap();
+            let revision=*revision;let cached=Arc::clone(cached);
+            shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date:chosen,hour:12,minute:0,second:1});
+            sync_visible_controller_host_clock(&mut shell).unwrap();
+            assert_eq!(shell.snapshot_revision,revision);
+            assert!(Arc::ptr_eq(&cached,&shell.cached_snapshot.as_ref().unwrap().1));
+            assert_eq!(shell.shell.session().overworld().map.seasonal_water,after.seasonal_water);
         }
     }
     #[test]

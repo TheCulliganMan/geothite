@@ -32,6 +32,42 @@ const ROUTE: &str = "MnR13C00R00";
 const PRESERVE: &str = "MnBoundaryWaters";
 const DESCENT: &str = "MnR10C00R00";
 
+/// The actual window input schedule, even with no pressed key, must
+/// invalidate the semantic source cache when the civil clock freezes or
+/// thaws a standing lake. Ordinary presentation ticks keep the optimization.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn native_idle_keyboard_rtc_refreshes_lake_phase_without_movement()->Result<()>{
+    use crystal_core::world::map::TilePosition;
+    let(root,runtime)=badge_trails::load();
+    let name="MnLakeItasca";let at=TilePosition::new(21,25);
+    let c=interior_life::fixture(&root,&runtime,name,(at.x,at.y));
+    let mut app=menu_render_test_app(c.shell);
+    let mut time=TimeState::default();
+    for frozen in [false,true,false]{
+        let date=(1..=12).flat_map(|month|(1..=27).map(move|day|(month,day))).find_map(|(month,day)|{
+            let date=GameDate::new(2026,month,day);
+            time.update_server_datetime(date,12,0,0);
+            (outdoor_weather_policy::snow_cover(&time)==frozen).then_some(date)
+        }).context("actual native season")?;
+        app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample{date,hour:12,minute:0,second:0}));
+        for _ in 0..3{app.update();}
+        let shell=app.world().resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(),"{:?}",shell.last_error);
+        let live=shell.shell.session().overworld();
+        assert_eq!(live.map.name,name);
+        assert_eq!(live.player.tile,at);
+        assert_eq!(live.map.seasonal_water.frozen(),frozen);
+        assert_eq!(shell.shell.session().state().time.current_date,date);
+        let(revision,cached)=shell.cached_snapshot.as_ref().context("live keyboard source cache")?;
+        assert_eq!(*revision,shell.snapshot_revision);
+        assert_eq!(cached.overworld.tile,at);
+        assert_eq!(cached.seasonal_water,live.map.seasonal_water,
+            "idle host clock must refresh actual semantic phase for collision, local actors and both renderers");
+    }
+    Ok(())
+}
+
 // Frame both sides of the old x=64 snowline in one retained scroll texture.
 fn descent(app: &App, dir: &Path, period: &str) -> Result<()> {
     let world = app.world();
