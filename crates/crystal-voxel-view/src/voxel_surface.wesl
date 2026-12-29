@@ -2152,7 +2152,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let winter = in.uv.y < -70000.0 && !shoreline;
         let volcanic = in.uv.y < -50000.0 && !shoreline && !winter;
         let tag = select(select(select(20000.0, 40000.0, canyon), 60000.0, volcanic), 80000.0, winter);
-        let rock = select(vec3<f32>(-in.uv.x - 10000.0, surface.world_position.y, -in.uv.y - tag),
+        // Exact Iron Descent shelf: original coordinates and aperture.
+        let iron_shelf = in.uv.x < -200000.0 && canyon && !volcanic;
+        let mineral_u = in.uv.x + select(0.0, 200000.0, iron_shelf);
+        let rock = select(vec3<f32>(-mineral_u - 10000.0, surface.world_position.y, -in.uv.y - tag),
             vec3<f32>((in.uv.x - 88000.0) * 8.0, surface.world_position.y, (-in.uv.y - select(20000.0, 70000.0, source_shoreline)) * 8.0), shoreline);
         let rock_dx = select(vec3<f32>(-uv_dx.x, world_dx.y, -uv_dx.y), vec3<f32>(uv_dx.x * 8.0, world_dx.y, -uv_dx.y * 8.0), shoreline);
         let rock_dy = select(vec3<f32>(-uv_dy.x, world_dy.y, -uv_dy.y), vec3<f32>(uv_dy.x * 8.0, world_dy.y, -uv_dy.y * 8.0), shoreline);
@@ -2220,6 +2223,25 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let lichen = mix(vec3<f32>(0.21, 0.285, 0.105),
                 vec3<f32>(0.34, 0.365, 0.18), geology);
             styled = mix(styled, lichen, moss);
+            var iron_bed = 1.0;
+            if iron_shelf {
+                // Continuous shallow-dipping mineral beds. Resolve seams
+                // before fine detail aliases at ordinary camera distance.
+                let grain = mineral_field(rock * vec3<f32>(0.085, 0.06, 0.085));
+                let strata = rock.y * 0.19 + rock.x * 0.026 - rock.z * 0.019
+                    + (grain-0.5)*0.82;
+                let joint = sin(strata);
+                let phase_dir = vec3<f32>(0.026,0.19,-0.019);
+                let seam_width = max((abs(dot(rock_dx,phase_dir))+abs(dot(rock_dy,phase_dir)))*1.2,0.055);
+                let bedding = smoothstep(0.10,0.10+seam_width,abs(joint));
+                let continuity = 1.0 - smoothstep(0.36,1.1,seam_width);
+                let exposed = (1.0-rise)*continuity;
+                let ochre = mix(vec3<f32>(0.32,0.19,0.10),vec3<f32>(0.53,0.32,0.20),
+                    smoothstep(0.20,0.80,grain));
+                let sediment = mix(styled,ochre,0.38);
+                iron_bed = mix(1.0,mix(0.62,1.12,bedding),exposed);
+                styled = mix(styled,sediment,exposed)*iron_bed;
+            }
             // Keep the recessed tunnel's authored darkness and the broad
             // sculpt's value shading beneath the warm mineral pigment.
             var value = dot(surface.material.base_color.rgb / reference,
@@ -2231,7 +2253,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let cover = surface.material.base_color.g;
                 let pocket = growth * 0.22 + weather * 0.15;
                 let snow = smoothstep(0.54, 0.97, surface.world_normal.y + pocket);
-                let exposed = vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48);
+                let exposed = vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48)*iron_bed;
                 let ice = mix(vec3<f32>(0.57, 0.73, 0.84), vec3<f32>(0.90, 0.96, 1.0), growth);
                 styled = mix(styled, mix(exposed, ice, snow) * detail, cover);
             }
