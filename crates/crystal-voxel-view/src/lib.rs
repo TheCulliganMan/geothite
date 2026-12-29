@@ -1587,6 +1587,18 @@ fn sync_voxel_view(
             return;
         }
     };
+    // Record the actual publication decision independently of grove residency.
+    // Disabled or unselected tracing evaluates none of these arguments.
+    drop(loading_trace::span("region.terrain_admission", || serde_json::json!({
+        "map": frame.map_id.as_ref(), "origin": frame.grid_origin.to_array(),
+        "resident_origin": terrain_cache.built_frame.as_ref().map(|old| old.grid_origin.to_array()),
+        "resident_map": terrain_cache.built_frame.as_ref().map(|old| old.map_id.as_ref()),
+        "terrain_revision": frame.terrain_revision,
+        "terrain_sync_pending": matches!(terrain_state, TerrainSyncState::Pending),
+        "terrain_builds": terrain_builds.started, "build_queued": terrain_builds.key.is_some(),
+        "publication_queued": terrain_builds.publication.is_some(),
+        "deferred_to_preload": terrain_builds.defer_to_world_preload,
+    })));
     // A ready publication already proved its terrain key. Only a pending
     // replacement can require holding the old camera and actor transforms.
     if matches!(terrain_state, TerrainSyncState::Pending)
@@ -1666,7 +1678,7 @@ fn sync_voxel_view(
             });
         if let Some(projection) = projection {
             let view_projection = projection * Mat4::look_at_rh(pose.eye, pose.target, pose.up);
-            status.terrain_pending |= grove_stream::sync(
+            let grove_pending = grove_stream::sync(
                 &frame,
                 view_projection,
                 grove_sun,
@@ -1675,6 +1687,11 @@ fn sync_voxel_view(
                 &mut meshes,
                 &mut materials,
             );
+            status.terrain_pending |= grove_pending;
+            drop(loading_trace::span("region.grove_admission", || serde_json::json!({
+                "map": frame.map_id.as_ref(), "origin": frame.grid_origin.to_array(),
+                "grove_pending": grove_pending, "terrain_pending": status.terrain_pending,
+            })));
         }
     }
     if status.terrain_pending {
