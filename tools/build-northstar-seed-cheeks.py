@@ -224,6 +224,17 @@ for stage,species in enumerate(('nibbin','cacheek','furrowbank')):
    mesh_part(species,'broad curved overlapping armor band','body',28,32,armor,0)
 
 scene['source']='Original Minnesota seed-cheek family. Runtime bank pigment weights, separate animated native eyes/nostrils/whiskers; no copied commercial sprite or geometry.'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from furrowbank_armor import apply_furrowbank_armor
+apply_furrowbank_armor(parts)
+# Keep actual exported adult shell and editable Blender preview identical.
+for ob,p in zip((o for o in coll.objects if o['native_species']=='furrowbank'),
+                (p for p in parts if p['species']=='furrowbank')):
+ assert ob['native_part']==p['name'] and ob['native_joint']==p['joint']
+ for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[i].co=xyz(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+ ob.data.update()
 (out/'seed-cheek-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'seed-cheek-family.blend').resolve()),compress=True)
 print('parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
