@@ -402,6 +402,33 @@ fn wingbeat(style: Gesture, t: f32, pose: &mut Pose) {
 
 // Secondary gestures use the same key times as the base motion. No
 // additional timers, controller updates or per-frame species lookup.
+// Continuous Kettlurk crest: the real authored face points diagonally
+// (-X,+Z), not the generic +Z. The headward water bends with its horns
+// and gaze; the lower volume and the two side currents settle behind it.
+// This is an idle-only additive wave, not a changed attack cue or gait.
+fn kettlurk_roll(t: f32, pose: &mut Pose) {
+    let forward = Vec3::new(-0.852, 0., 0.524).normalize();
+    let axis = Vec3::Y.cross(forward).normalize();
+    // Three unequal plunging cycles over the existing Swirl duration.
+    // Ease the additive motion to zero at the existing loop seam.
+    let fade = (PI * t).sin().powi(2);
+    let a = TAU * 3. * t + 0.22 * (TAU * t).sin();
+    let crest = fade * a.sin();
+    let follow = fade * (a - 0.70).sin();
+    let fall = fade * (a - 1.28).sin();
+    pose[HEAD].translation += forward * (0.082 * crest)
+        + Vec3::Y * (0.038 * crest);
+    pose[HEAD].rotation *= Quat::from_axis_angle(axis, 0.18 * crest);
+    pose[BODY].translation += forward * (0.026 * follow);
+    pose[BODY].rotation *= Quat::from_axis_angle(axis, 0.055 * follow);
+    // Keep the existing opposed-arm Swirl depth spread. Add only the
+    // lagging pitch of thin water curtains, not humanoid wrist gestures.
+    for (arm, tip, side) in [(LEFT, LEFT_TIP, -1.), (RIGHT, RIGHT_TIP, 1.)] {
+        pose[arm].rotation *= Quat::from_axis_angle(axis, 0.05 * (follow + side * fall));
+        pose[tip].rotation *= Quat::from_axis_angle(axis, 0.082 * fall);
+    }
+}
+
 fn details(name: &str, t: f32, pose: &mut Pose) {
     match name {
         "bunjant" => {
@@ -669,6 +696,7 @@ pub(super) fn animation(
                         "pouchid" => pouchid_peek(t, &mut pose),
                         "slipperina" => slipperina_step(t, &mut pose),
                         "cyprielle" => cyprielle_sweep(t, &mut pose),
+                        "kettlurk" => kettlurk_roll(t, &mut pose),
                         _ => details(name, t, &mut pose),
                     }
                     attention(gaze, mode, t, &mut pose);

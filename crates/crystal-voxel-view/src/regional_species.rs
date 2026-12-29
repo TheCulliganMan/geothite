@@ -334,6 +334,16 @@ fn kettlurk_arm_bearing(t: f32, arm: usize) -> ([usize;4], [f32;4]) {
     let distal=smooth((t-0.43)/0.38);
     ([BODY,arm,tip,0],[1.0-entered,entered*(1.0-distal),entered*distal,0.0])
 }
+// A crashing wave is not a rigid torso beneath a separately swinging
+// helmet. All intersecting crest, curtain and foam surfaces share the
+// same vertical deformation field; the lower wash remains planted.
+// Start the headward transition just above the actual side-current
+// roots, so their independent BODY/ARM/TIP bearing remains exact.
+fn kettlurk_crest_bearing(y: f32) -> ([usize;4], [f32;4]) {
+    let body_free = smooth(y / 0.22);
+    let head = smooth((y - 0.57) / 0.15);
+    ([BODY,HEAD,0,0], [body_free * (1. - head), body_free * head, 1. - body_free, 0.])
+}
 fn kettlurk_arm_ring_t(vertex:usize,n:usize,sides:usize,lo:f32,hi:f32)->f32 {
     lo + (hi - lo) * crate::kettlurk_flow::loft_ring_t(vertex, n, sides)
 }
@@ -485,6 +495,16 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             Some((p.vertices.clone(),arm,sides,lo,hi))
         }).collect::<Vec<_>>()
     } else {Vec::new()};
+    // The continuous body, crest, neck and foam ribbons must deform as
+    // the SAME water surface, not merely the same named anatomy owner.
+    let rolling_crest_parts = if name == "kettlurk" {
+        model.parts.iter().filter(|p| [
+            "/interwoven current-", "/surface foam eddy ribbon-",
+            "/raised blade of spiral foam-", "/slanted neck and shoulder surge-",
+            "/dark angular inner current cut-", "/dark angular upper current cut-",
+        ].iter().any(|label|p.name.contains(label)))
+        .map(|p|p.vertices.clone()).collect::<Vec<_>>()
+    } else { Vec::new() };
     // Whitewhirl's three long curved streamers are genuine tail feathers,
     // not frozen spikes on its torso. Retain the exact source loft and pin
     // the first rings to BODY; only the distal fan follows the local hinge.
@@ -503,6 +523,8 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         let p = Vec3::from_array(point);
         let (bearing, blend) = if let Some((range,arm,sides,lo,hi))=cascade_arm_parts.iter().find(|(r,_,_,_,_)|r.contains(&vertex)) {
             kettlurk_arm_bearing(kettlurk_arm_ring_t(vertex-range.start,range.len(),*sides,*lo,*hi),*arm)
+        } else if rolling_crest_parts.iter().any(|r|r.contains(&vertex)) {
+            kettlurk_crest_bearing(p.y)
         } else if deer_neck.as_ref().is_some_and(|r|r.contains(&vertex)) {
             let head=smooth((p.y-0.48)/0.23);
             ([BODY,HEAD,0,0],[1.-head,head,0.,0.])
