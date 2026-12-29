@@ -17,6 +17,15 @@ const SLOOP: &[&str] = &[
     " +++   +++++    ++++  ",
 ];
 
+// The Duluth boatbuilder's real curved upper keel roof is outdoors, not
+// one of its portholes or wall panels. Snow settles on the topmost courses
+// and narrows with the curved end, leaving the original cedar lip below.
+fn boatbuilder_keel_powder(x:i32,top:i32,eave:i32,row:i32,snow:bool)->Option<u32>{
+    if !snow||row<=top||row>=eave-4{return None;}
+    let drift=5+(x.rem_euclid(19)<12)as i32;
+    match row-top {1=>Some(SNOW),2=>Some(0xdbeef1),3=>Some(ICE),4..=6 if row-top<=drift=>Some(0xb9d2dd),_=>None}
+}
+
 impl Sprite {
     pub(super) fn pier_flag(&mut self, x: i32, y: i32) {
         let dir = if x < self.w / 2 { 1 } else { -1 };
@@ -75,6 +84,9 @@ impl Sprite {
                     if x % 9 < 2 { CEDAR[1] } else { CEDAR[2] },
                 );
                 self.courses(x, top, 1, &[LINE, IVORY[4], CEDAR[3], CEDAR[1], LINE]);
+                for row in top+1..(top+7).min(y-4) {
+                    if let Some(ink)=boatbuilder_keel_powder(x,top,y,row,self.snow){self.dot(x,row,ink);}
+                }
             }
             for x in (22..self.w - 10).step_by(18) {
                 self.porthole(x, y - 10);
@@ -199,5 +211,30 @@ impl Sprite {
             );
         }
         self.depth = EAVE;
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn native_duluth_boatbuilder_keel_crown_preserves_every_porthole_and_lower_lip(){
+    use super::{CLEAR,Fixtures,Kind,facade_seed};
+    let(w,h,y)=(128,64,30);
+    for night in [false,true] {
+        let draw=|snow|{
+            let mut s=Sprite{depth:EAVE,w,h,door:40,kind:Kind::Harbor,double:false,seed:facade_seed("MN_DULUTH_X_BOATBUILDER"),snow,night,roof:SLATE,wall:CEDAR,pixels:vec![CLEAR;(w*h)as usize],fixtures:Fixtures::default()};
+            s.harbor_roof(40,w-14,y);s.pixels
+        };
+        let clear=draw(false);let snow=draw(true);let mut powder=0;
+        for x in 1..w-1 {
+            let edge=x.min(w-1-x);let top=3+(21-edge).max(0).pow(2)/18;
+            for row in top+1..(top+7).min(y-4) {
+                assert_eq!(boatbuilder_keel_powder(x,top,y,row,false),None);
+                if let Some(cap)=boatbuilder_keel_powder(x,top,y,row,true){let i=(row*w+x)as usize;if snow[i]&0xffffff==cap&&clear[i]!=snow[i]{powder+=1;}}
+            }
+        }assert!(powder>400,"actual inverted boatbuilder roof powder: {powder}");
+        for x in (22..w-10).step_by(18){for a in -7i32..=7{for b in -7i32..=7{
+            if a*a+b*b<=52 {let i=((y-10+b)*w+x+a)as usize;assert_eq!(clear[i],snow[i],"original porthole {x} {a},{b}");}
+        }}}
+        assert_eq!(&clear[((y-4)*w)as usize..],&snow[((y-4)*w)as usize..]);
     }
 }

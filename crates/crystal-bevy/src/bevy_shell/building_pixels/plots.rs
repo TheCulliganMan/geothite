@@ -777,6 +777,44 @@ mod tests {
     }
 
     #[test]
+    #[ignore="set CRYSTAL_INTERIOR_PACK to the exact native Minnesota pack"]
+    fn duluth_three_working_roofs_match_native_addresses_recipes_and_four_climates() -> anyhow::Result<()> {
+        use crystal_assets::AssetRoot;
+        use crystal_runtime::CrystalRuntime;
+        use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{OverworldMapData,TilePosition}};
+        let path=std::path::PathBuf::from(std::env::var("CRYSTAL_INTERIOR_PACK")?);
+        let root=AssetRoot::new(path.parent().expect("pack directory"));
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,crystal_assets::read_loaded_verified_compiled_game_pack(&path)?)?;
+        let source=&runtime.data().maps["MnDuluth"];assert_eq!((source.attributes.width,source.attributes.height),(64,46));assert_eq!(source.attributes.tileset_name,"mn_duluth_expanded");
+        let sheet=&runtime.data().tilesets["mn_duluth_expanded"];
+        let tileset=RuntimeTilesetCatalogSnapshot{tileset_id:source.attributes.tileset_name.clone(),collision:sheet.collision.clone(),palette_map:sheet.palette_map.clone()};
+        let map=RuntimeMapCatalogSnapshot{map_name:source.id.clone(),id:source.id.clone(),attributes:source.attributes.clone(),metadata:None,scenes:Default::default(),events:source.events.clone(),objects:Vec::new(),blocks:source.blocks.clone()};
+        let raw=OverworldMapData::from_attributes("MnDuluth",&source.attributes,source.blocks.clone());
+        let collision=runtime.data().tileset_collision("mn_duluth_expanded")?;
+        let plots=build(&map,&tileset);let mut owned=0;
+        for (target,x,y,w,h,kind,recipe) in [
+            ("MN_DULUTH_X_OREWAREHOUSE_1F",16,32,12,6,Kind::Hall,&[0xc7,0xc8,0xc8,0xc8,0xc8,0xc9,0xcd,0xce,0xce,0xce,0xce,0xcf,0xd0,0xd1,0xd2,0xd2,0xd2,0xd3][..]),
+            ("MN_DULUTH_X_CARGOOFFICE",6,62,6,4,Kind::Hall,&[0xc7,0xf7,0xc9,0xf8,0xf9,0xfa][..]),
+            ("MN_DULUTH_X_BOATBUILDER",100,34,8,4,Kind::Harbor,&[0xc7,0xc8,0xc8,0xc9,0xd0,0xe0,0xd2,0xd3][..]),
+        ] {
+            let mut i=0;
+            for by in y/2..(y+h)/2{for bx in x/2..(x+w)/2{assert_eq!(source.blocks[(by*64+bx)as usize],recipe[i]);i+=1;}}
+            assert_eq!(i,recipe.len());let door=(x+2,y+h-1);
+            assert!(source.events.warps.iter().any(|e|(i32::from(e.x),i32::from(e.y))==door&&e.target_map==target));
+            for ty in y..y+h{for tx in x..x+w{assert_eq!(sample_raw_collision(&raw,&collision,TilePosition::new(tx as i16,ty as i16)).unwrap().permission,if (tx,ty)==door{permissions::DOOR}else{permissions::WALL});owned+=1;}}
+            let p=plots.iter().find(|p|p.seed==super::facade_seed(target)).expect("actual named working facade");
+            assert_eq!((p.x,p.y,p.width,p.height,p.full_height,p.door,p.kind),(x*2,y*2,w*2,h*2,h*16,40,kind));
+            for light in ["day","nite"] {
+                let clear=super::super::art::draw(super::Plot{snow:false,..*p},light);
+                let winter=super::super::art::draw(super::Plot{snow:true,..*p},light);
+                assert_eq!(clear.len(),(w*h*256)as usize);assert_eq!(clear.len(),winter.len());
+                let changed=clear[..(w*16*25)as usize].iter().zip(winter.iter()).filter(|(a,b)|a!=b).count();
+                assert!(changed>300,"{target} {light} authentic visible roof change {changed}");
+            }
+        }assert_eq!(owned,128);Ok(())
+    }
+
+    #[test]
     fn duluth_manor_winter_has_real_slate_drift_and_keeps_glowing_quatrefoil() {
         // The effective native Duluth source address is (83,29) and the
         // original $05 blocked 14x8-movement footprint owns this painter.

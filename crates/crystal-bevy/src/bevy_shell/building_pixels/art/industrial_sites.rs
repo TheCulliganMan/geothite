@@ -30,6 +30,18 @@ impl IndustrialSite {
         })
     }
 }
+// Only the two actual uncovered Duluth metal sheds. The snow follows each
+// stepped upper roof face, preserves the dark structural seam and stops
+// short of the lower eave and vertical wall. Other named industries retain
+// their existing art.
+fn duluth_metal_powder(site:IndustrialSite,x:i32,row:i32,top:i32,eave:i32,seam:i32,snow:bool)->Option<u32>{
+    if !snow||!matches!(site,IndustrialSite::OreWarehouse|IndustrialSite::CargoOffice)||seam==0||row<=top+1{return None;}
+    let depth=(eave-top-5)*2/3+(x.rem_euclid(17)<9)as i32;
+    let r=row-top;
+    if r>depth||row>=eave-5{return None;}
+    Some(if seam==1||r==depth{ICE}else if r<depth-2{SNOW}else{0xdbeef1})
+}
+
 impl Sprite {
     pub(super) fn industrial_elevation(&mut self, eave: i32) -> bool {
         let Some(site) = IndustrialSite::from_sprite(self) else {
@@ -85,7 +97,7 @@ impl Sprite {
                 } else {
                     metal[2]
                 };
-                self.dot(x, row, color);
+                self.dot(x, row, duluth_metal_powder(site,x,row,top,y,seam,self.snow).unwrap_or(color));
             }
         }
         // Each real trade has a different built service on the roof.
@@ -126,6 +138,9 @@ impl Sprite {
                 let span = w / 2;
                 self.rect(x, 3, span, 9, LINE);
                 self.rect(x + 1, 4, span - 2, 7, COPPER[2]);
+                if self.snow {
+                    self.courses(x+1,4,span-2,&[SNOW,ICE]);
+                }
                 for i in (x + 3..x + span - 3).step_by(8) {
                     self.rect(i, 6, 5, 4, if self.night { GOLD | LIT } else { COPPER[0] });
                     self.dot(i, 6, ICE);
@@ -232,6 +247,32 @@ impl Sprite {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn two_duluth_industrial_faces_hold_powder_without_losing_metal_seams_or_monitor_glass(){
+        use super::super::{CLEAR,Kind,facade_seed};
+        for (name,w,h,site) in [("MN_DULUTH_X_OREWAREHOUSE_1F",192,96,IndustrialSite::OreWarehouse),("MN_DULUTH_X_CARGOOFFICE",96,64,IndustrialSite::CargoOffice)] {
+            for night in [false,true] {
+                let draw=|snow|{
+                    let mut s=Sprite{depth:EAVE,w,h,door:40,kind:Kind::Hall,double:false,seed:facade_seed(name),snow,night,roof:SLATE,wall:BRICK,pixels:vec![CLEAR;(w*h)as usize],fixtures:super::super::Fixtures::default()};
+                    assert!(s.industrial_elevation(30));s.pixels
+                };
+                let clear=draw(false);let snow=draw(true);let mut powder=0;
+                for x in 1..w-1 {
+                    let top=match site{IndustrialSite::OreWarehouse=>4+(x-w/2).abs()*10/(w/2),_=>9+if x<9||x>=w-9{3}else{0}};
+                    let seam=x.rem_euclid(if site==IndustrialSite::OreWarehouse{11}else{9});
+                    for row in top+2..26 {
+                        let i=(row*w+x)as usize;
+                        if let Some(cap)=duluth_metal_powder(site,x,row,top,30,seam,true){if snow[i]&0xffffff==cap && clear[i]!=snow[i]{powder+=1;}}
+                        assert_eq!(duluth_metal_powder(site,x,row,top,30,seam,false),None);
+                    }
+                }
+                assert!(powder>if w==192{900}else{500},"{name} visible powder={powder}");
+                let (x,span,first)=if w==192{(w/5,w*3/5,5)}else{(w/4,w/2,6)};
+                for row in first..first+4 {for col in x+3..x+span-3 {let i=(row*w+col)as usize;assert_eq!(clear[i],snow[i],"monitor {name} {col},{row}");}}
+                assert_eq!(&clear[(28*w)as usize..],&snow[(28*w)as usize..],"unchanged lower roof/eave/facade");
+            }
+        }
+    }
     #[test]
     fn six_exact_industrial_sites_have_distinct_winter_and_summer_roofs() {
         use super::super::{CLEAR, Kind, facade_seed};
