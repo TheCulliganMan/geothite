@@ -217,6 +217,9 @@ impl<'a> Projection<'a> {
         }
         // The Winona timber promenade has its own exact source chart; do not
         // turn its native floor glyphs into horizontal borrowed stone paving.
+        if crystal_core::northstar::marais_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winona_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::winona_plaza::site(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -1010,6 +1013,24 @@ mod farm_plot_projection_tests {
                 let mut outside=prior.clone();Projection::farm_plot_source("MnWinona",lots::BANK,px+128,py,block,x%4,y%4,glyph as u8,&mut outside);assert_eq!(outside,prior);
             }}
         }
+    }
+
+    #[test]
+    fn grand_marais_preserves_only_56_native_horizontal_timber_phases() {
+        use crystal_core::northstar::marais_boardwalk as wharf;
+        let mut hits=0;
+        for y in 0..76 { for x in 0..80 { for b in [0xad,0xb3,0xb7,0xb8] {
+            let (c,r)=((x%4) as usize,(y%4) as usize);
+            if !wharf::site("MnGrandMarais",wharf::BANK,x,y,b,c,r,67) {continue;}
+            let donor=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:1,
+                subtile_row:r as u8,subtile_column:c as u8,tile_index:6};
+            let mut native=donor.clone();
+            Projection::farm_plot_source("MnGrandMarais",wharf::BANK,x,y,b,c,r,67,&mut native);
+            assert_eq!(native.tileset_id.as_ref(),wharf::BANK);
+            assert_eq!((native.metatile_id,native.tile_index),(b,67));
+            hits+=1;
+        }}}
+        assert_eq!(hits,56);
     }
 
     #[test]

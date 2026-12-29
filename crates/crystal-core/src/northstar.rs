@@ -13,6 +13,7 @@ pub mod tall_tale_rock;
 pub mod ore_cave_source;
 pub mod winona_lots;
 pub mod winona_boardwalk;
+pub mod marais_boardwalk;
 pub mod winona_plaza;
 pub mod mankato_boardwalk;
 pub mod winona_retaining_sites;

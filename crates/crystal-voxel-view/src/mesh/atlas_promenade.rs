@@ -37,7 +37,8 @@ pub(super) fn append(
         [18, 24],
         [20, 24],
         [22, 24],
-        [24, 24],
+        // The native B3 mixed sand/timber parcel at (24,24) is now owned
+        // by the exact cedar approach. No full lawn overlay across its boards.
         [20, 26],
         [22, 26],
         [26, 30],
