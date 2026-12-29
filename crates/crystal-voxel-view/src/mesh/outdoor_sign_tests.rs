@@ -568,3 +568,38 @@ fn native_stcloud_and_moorhead_notices_keep_exact_ink_and_snow_shape() {
         }
     }
 }
+
+#[test]
+fn route19_north_native_notices_are_small_wood_not_civic_billboards() {
+    let sites=[(27,7),(18,10),(20,17),(7,18),(11,22)];
+    let binding=BINDINGS.iter().find(|b| b.tileset=="johto"&&b.block==0x45).unwrap();
+    for b in [binding,&MODERN_NOTICE] {
+        for y in 0..24 {for x in 0..32 {
+            assert_eq!(early_wood_site("MnR19C00R00",[x*4,y*4],b),sites.contains(&(x,y)));
+            assert!(!early_wood_site("MnR19C00R01",[x*4,y*4],b));
+            assert!(!early_wood_site("MnR19C00R00",[x*4+1,y*4],b));
+        }}
+        for (x,y) in sites {
+            let (cells,g)=fixture(b);
+            let refs=cells.iter().collect::<Vec<_>>();
+            let mut f=scene("MnR19C00R00");
+            f.grid_origin=bevy::prelude::IVec2::new(x*4-1,y*4-1);
+            f.snow_ground=Some(false);
+            let build=|f:&VisualWorldFrame| {
+                let p=resolve(f,&refs,&g,None,&[false;16]);
+                assert_eq!(p.len(),1);
+                assert!(p[0].early_wood);
+                let mut m=TerrainMeshData { authored_cells:vec![None;16], ..Default::default() };
+                let mut claims=[false;16];
+                assert!(append(&mut m,&refs,&g,&p[0],&mut claims));
+                assert_eq!(claims.iter().filter(|&&c|c).count(),4);
+                m
+            };
+            let clear=build(&f);f.snow_ground=Some(true);let snow=build(&f);
+            assert_eq!(clear.solid.positions,snow.solid.positions);
+            assert_ne!(clear.solid.colors,snow.solid.colors);
+            assert_eq!(clear.textured.positions,snow.textured.positions);
+            assert_eq!(clear.textured.uvs,snow.textured.uvs);
+        }
+    }
+}

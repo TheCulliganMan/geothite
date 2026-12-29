@@ -111,6 +111,8 @@ fn early_wood_site(map:&str,p:[i32;2],b:&Binding)->bool {
         // Native plain oak notice art, not a civic roof or iron landmark.
         "MnStCloud"=>matches!((p[0]/4,p[1]/4),(13,3)|(21,3)|(2,5)|(13,11)|(14,12)|(2,14)),
         "MnMoorhead"=>matches!((p[0]/4,p[1]/4),(6,2)|(14,5)|(6,7)),
+        // The five Route 19 north notices have the same original oak art.
+        "MnR19C00R00"=>matches!((p[0]/4,p[1]/4),(27,7)|(18,10)|(20,17)|(7,18)|(11,22)),
         _=>false,
     }
 }
