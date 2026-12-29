@@ -4270,8 +4270,21 @@ fn leech_lake_native_fishing_pier_and_hatchery_boardwalk_share_winter_material()
             if (0..64).all(|n|winter.iter().any(|ink|frozen.get_pixel(x+n%8,y+n/8).0[..3]==*ink)){boards+=1;}
             powder+=(0..64).filter(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==winter[0]).count();
         }
-        let hatchery_readable=hatchery.iter().filter(|&&(x,y)|(0..64).any(|n|winter.iter().any(|ink|frozen.get_pixel(x+n%8,y+n/8).0[..3]==*ink))).count();
-        ensure!(dry>=15&&boards==16&&powder>=400&&hatchery_readable>=4,"native Leech winter receipt {dry},{boards},{powder},{hatchery_readable}, hour={hour}");
+        let mut hatchery_readable=0;let mut local=[0;3];
+        for &(x,y) in &hatchery {
+            // The exact three public FLOOR blocks are the north-city materializer's
+            // 0x88 forecourt. The other waterfront pier is not part of this mask.
+            assert_eq!(y,232);assert!((288..384).contains(&x));
+            let caps=(0..64).filter(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==winter[0]).count();
+            let grain=(0..64).filter(|n|winter[2..].iter().any(|ink|frozen.get_pixel(x+n%8,y+n/8).0[..3]==*ink)).count();
+            // The hatchery's existing cast shadow covers some source face
+            // pixels. Even those actual foreground glyphs retain a visible
+            // thin snow deposit and the original darker timber structure.
+            ensure!(caps>=10&&grain>=12,"Leech hatchery board {x},{y}: {caps} visible powder and {grain} wood grain, hour={hour}");
+            local[(x/32-9)as usize]+=caps;hatchery_readable+=1;
+        }
+        ensure!(local.iter().all(|&n|n>=50),"each authentic public hatchery deck panel must show snow: {local:?}");
+        ensure!(dry>=15&&boards==16&&powder>=400&&hatchery_readable==12,"native Leech winter receipt {dry},{boards},{powder},{hatchery_readable}, hour={hour}");
         if let Some(dir)=env::var_os("NORTHSTAR_LEECH_PIER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
     }
     ensure!(runtime.data().maps[name].blocks==original,"winter dock changed native traversal");

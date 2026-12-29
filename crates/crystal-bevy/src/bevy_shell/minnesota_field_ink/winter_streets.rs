@@ -413,6 +413,28 @@ fn r18_board_snow(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i32
     true
 }
 
+// The runtime north-city district installs these three exact 0x88 open
+// FLOOR panels immediately south of Leech's hatchery. The old shared drift
+// leaves all four boards on the eastern panel bare. Supplement only the
+// original timber face after successful native painting, preserving every
+// dark join, existing snow pixel and the independent lakeside fishing pier.
+fn leech_hatchery_powder(tile:&mut BattleTransitionTile,glyph:u8,[u,v]:[i32;2]) {
+    if !(36..48).contains(&u)||v!=29{return;}
+    let old=match glyph{0x9d=>R18_BOARD_A,0x9e=>R18_BOARD_B,_=>return};
+    let face=old.iter().filter(|&&i|i==1).count();
+    let caps=old.iter().zip(tile.indices.iter()).filter(|&(&old,&new)|old==1&&new==0).count();
+    let minimum=(face*2).div_ceil(5);
+    if caps>=minimum{return;}
+    let mut available=(0..64).filter(|&i|old[i]==1&&tile.indices[i]==1).collect::<Vec<_>>();
+    available.sort_by_key(|&i|{
+        let x=u*8+i as i32%8;let y=v*8+i as i32/8;
+        let drift=super::snow_meadow::field(x,y,27,17,0x9156ca7e);
+        let grain=super::snow_meadow::hash(x,y,0xa159c873);
+        std::cmp::Reverse((drift*3+grain,i))
+    });
+    for i in available.into_iter().take(minimum-caps){tile.indices[i]=0;}
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -885,7 +907,11 @@ impl<'a> Native<'a> {
         if self.layout.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(recipe.as_slice())
             || recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph {return false;}
         let [ox,oy]=super::world_art_south::chart_origin(&self.field.map.map_name);
-        r18_board_snow(tile,glyph,self.light,[u+ox,v+oy])
+        if !r18_board_snow(tile,glyph,self.light,[u+ox,v+oy]){return false;}
+        if leech && self.field.tileset.collision.get(&format!("{block:02x}")).is_some_and(|roles|roles.iter().map(String::as_str).eq(["FLOOR";4])) {
+            leech_hatchery_powder(tile,glyph,[u,v]);
+        }
+        true
     }
 
     pub(super) fn draw_tall_tale_rock(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
@@ -1448,4 +1474,26 @@ mod r18_pier_tests {
         }
         assert!(powder>350 && timber>50 && variants.len()>16,"powder={powder} timber={timber} motifs={}",variants.len());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn leech_hatchery_every_exposed_board_has_local_powder_without_changing_pier_or_grain(){
+    let mut total=0;
+    for u in 36..48 {
+        let (glyph,old)=if u%2==0{(0x9d,R18_BOARD_A)}else{(0x9e,R18_BOARD_B)};
+        for(light,palette)in[(Light::Day,[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]),(Light::Night,[[123,115,198],[99,74,123],[66,33,41],[0,0,0]])] {
+            let mut tile=BattleTransitionTile{indices:old,palette,priority_from_row:None};
+            assert!(r18_board_snow(&mut tile,glyph,light,[u,29]));let previous=tile.indices;let colors=tile.palette;
+            let face=old.iter().filter(|&&x|x==1).count();let before=old.iter().zip(previous.iter()).filter(|&(&a,&b)|a==1&&b==0).count();
+            leech_hatchery_powder(&mut tile,glyph,[u,29]);
+            let actual=old.iter().zip(tile.indices.iter()).filter(|&(&a,&b)|a==1&&b==0).count();
+            assert_eq!(actual,before.max((face*2).div_ceil(5)));assert_eq!(tile.palette,colors);
+            for i in 0..64{if old[i]>=2||previous[i]==0{assert_eq!(tile.indices[i],previous[i]);}}
+            if matches!(light,Light::Day){total+=actual;eprintln!("native Leech hatchery glyph {u}: {before} -> {actual}");}
+            let after=tile.indices;leech_hatchery_powder(&mut tile,glyph,[u+32,41]);assert_eq!(tile.indices,after);
+            let mut pier=BattleTransitionTile{indices:old,palette,priority_from_row:None};assert!(r18_board_snow(&mut pier,glyph,light,[u+32,41]));let original=pier.indices;
+            leech_hatchery_powder(&mut pier,glyph,[u+32,41]);assert_eq!(pier.indices,original);
+        }
+    }assert!(total>300);
 }
