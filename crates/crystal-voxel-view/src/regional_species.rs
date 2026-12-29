@@ -24,6 +24,10 @@ pub(crate) use motion::{look_into_turn, swim, travel, turn_head};
 #[path = "regional_species_tests.rs"]
 pub(crate) mod tests;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "regional_runtime_selection_tests.rs"]
+mod runtime_selection_tests;
+
 include!(concat!(env!("OUT_DIR"), "/regional_species.rs"));
 
 struct CachedSkin {
@@ -129,12 +133,17 @@ pub fn prepare_regional_species(species: &str, read: impl FnMut(&str) -> Option<
 
 fn prepare_skin(index: usize, name: &'static str, art: &RegionalSpeciesArt) -> Option<CachedSkin> {
     #[cfg(not(target_arch = "wasm32"))]
-    match species_rig::studio::figure(name, FIGURES[index]) {
-        Ok(rig) => return Some(CachedSkin { rig, paint: Paint::Studio(art.palette) }),
-        Err(error) => bevy::log::warn!("Could not open {name} studio figure: {error}"),
+    if name != "kettlurk" {
+        match species_rig::studio::figure(name, FIGURES[index]) {
+            Ok(rig) => return Some(CachedSkin { rig, paint: Paint::Studio(art.palette) }),
+            Err(error) => bevy::log::warn!("Could not open {name} studio figure: {error}"),
+        }
     }
-    // Portable builds use the compact sculpt. It also keeps an actor visible
-    // if the embedded studio asset cannot be decoded on a native client.
+    // Kettlurk's independently authored flowing breaker has the verified
+    // native water-loft UVs, crest and weighted spray roots. Keep that live
+    // model, not the studio's earlier muscular closed-ring interpretation.
+    // The editable studio asset remains included; other species still take
+    // the studio path. Portable builds and decode failures use compact art.
     #[cfg(target_arch = "wasm32")]
     let _ = index;
     let mut model = regional_mesh::build(name, art)?;
