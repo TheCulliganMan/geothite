@@ -312,6 +312,7 @@ fn build_terrain_mesh_internal_with_background(
     let winona_wharf=if authored_enabled {winona_boardwalk::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winona_plaza=if authored_enabled {winona_plaza::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winona_terraces=if authored_enabled {winona_retaining::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
+    let riverbank_firs=if authored_enabled && images.is_some() {winona_riverbank_firs::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
     let metro_roofs=if authored_enabled {metro_closed_roofs::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winter_shacks = if authored_enabled {
         ice_shacks::reserve(frame,&original_cells,&geometry,&mut authored_reserved)
@@ -882,6 +883,7 @@ fn build_terrain_mesh_internal_with_background(
         winona_boardwalk::append(&mut mesh,frame,&geometry,&winona_wharf,&mut claimed_by_tree);
         winona_plaza::append(&mut mesh,frame,&geometry,&winona_plaza,&mut claimed_by_tree);
         winona_retaining::append(&mut mesh,frame,&geometry,&winona_terraces,&mut claimed_by_tree);
+        winona_riverbank_firs::append(&mut mesh,frame,&geometry,&riverbank_firs,&mut claimed_by_tree);
         north_exposed_piers::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         tall_tale_rock::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         stcloud_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);

@@ -78,6 +78,7 @@ mod winona_boardwalk;
 mod marais_boardwalk;
 mod winona_plaza;
 mod winona_retaining;
+mod winona_riverbank_firs;
 mod leech_erratic;
 mod fallen_cedar;
 mod mill_waterfront;
