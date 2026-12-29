@@ -4,6 +4,8 @@
 mod service_interiors_qa;
 #[path = "native_tile_inventory.rs"]
 mod native_tile_inventory;
+#[path = "route4_roadside_signs.rs"]
+mod route4_roadside_signs;
 #[path = "guide_actors.rs"]
 mod actors;
 #[path = "guide_cast.rs"]
@@ -1103,6 +1105,7 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
 /// Augment authored outdoor composites with every runtime-linked room. The
 /// generated entries are rebuilt from scratch rather than manually curated.
 fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
+    route4_roadside_signs::project_guide_signs(manifest, runtime)?;
     let data = runtime.data();
     let entries = manifest["maps"].as_array_mut().context("maps")?;
     entries.retain(|m| m["generatedRoom"] != true);

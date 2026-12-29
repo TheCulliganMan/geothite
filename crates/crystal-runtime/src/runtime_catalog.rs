@@ -145,6 +145,7 @@ impl CrystalRuntime {
             data.materialize_cinematic_south(&mut runtime_files)?;
             data.materialize_cinematic_north(&mut runtime_files)?;
             data.materialize_cinematic_late(&mut runtime_files)?;
+            data.materialize_route4_roadside_signs(&mut runtime_files)?;
             data.materialize_cinematic_optional(&mut runtime_files)?;
         }
         let audio_manifest = if audio_compression.is_none()

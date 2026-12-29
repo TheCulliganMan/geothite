@@ -51,6 +51,8 @@ mod st_paul_fair_gate;
 mod st_paul_streets;
 #[path = "rose_walk.rs"]
 mod rose_walk;
+#[path = "route4_roadside_signs.rs"]
+mod route4_roadside_signs;
 #[path = "stillroot_grove.rs"]
 mod stillroot_grove;
 #[path = "northern_towns.rs"]
