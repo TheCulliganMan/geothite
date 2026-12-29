@@ -1260,6 +1260,29 @@ mod tests {
             Vec3::from_array(apron.positions[j]).distance(Vec3::from_array(apron.positions[j+9]))
         }).fold(0.,f32::max);
         assert!(width(26)<0.70*width(5)&&width(27)<0.65*width(5),"the lower wave must flare into a continuous broad triangular splash");
+        // The lower return is now a shallow spindrift ribbon: fewer
+        // high shin-like vertices, more of its actual sheet in the pool,
+        // and real contact in both the living apron and original foot.
+        for joint in ["foot_left","foot_right"] {
+            let leg=parts.iter().find(|p|p.name=="lower current leg"&&p.joint==joint).unwrap();
+            let foot=parts.iter().find(|p|p.name=="braced water foot"&&p.joint==joint).unwrap();
+            assert!(leg.positions.iter().filter(|&&v|inside(apron,v)).count()>90);
+            assert!(leg.positions.iter().filter(|&&v|inside(foot,v)).count()>115);
+            assert!(leg.positions.iter().filter(|v|v[1]>14.).count()<200);
+            assert!(leg.positions.iter().filter(|v|v[1]<8.).count()>180);
+        }
+        for joint in ["left","right"] {
+            let arm=parts.iter().find(|p|p.name=="upper current arm"&&p.joint==joint).unwrap();
+            let diameters=(0..10).map(|i|{
+                let j=1+20*17+i;
+                Vec3::from_array(arm.positions[j]).distance(Vec3::from_array(arm.positions[j+10]))
+            });
+            let minimum=diameters.clone().fold(f32::INFINITY,f32::min);
+            let maximum=diameters.fold(0.,f32::max);
+            assert!(minimum<2.0&&(26. .. 31.).contains(&maximum)&&minimum/maximum<0.075,
+                "upper current stays broad but thins to an actual flowing sheet");
+        }
+
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();

@@ -147,3 +147,14 @@ no depth writes or new solid geometry, collision, shadow, move clip, or
 contact bounds. The native source palette flash and reduced-motion setting
 hide these droplets; other species' existing fire and vapor paths remain
 unchanged. Actual native battle motion is still the artistic acceptance gate.
+
+## Separate fluid support silhouette
+
+Keep the exact planted support vertices and bone anchors, but lower the
+already existing foot-owned current shapes into shallower sloping wash.
+Actual foot/return sheet overlap increases, upper shin-like geometry
+shrinks, and the two flat pools gain a broken pale froth edge and darker
+moving interior. Mid shoulder water sheet physically thins instead of
+reading as an opaque bicep; the contact root and broad distal palm/finger
+geometry remain exact. All crown, body, hands, and source 2D remain
+unchanged; native whole/body/eye/floor extents and rig anchors unchanged.
