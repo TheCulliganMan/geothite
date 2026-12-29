@@ -110,7 +110,7 @@ fn loft_uv_with_span(
         "narrow angular spectral eye socket"
         | "tiny pointed spectral gaze"
         | "sharp angled brow blade"
-        | "swept horn" | "forked crown crest" => return vec![[0., 0.015]; n],
+        | "swept horn" | "forked crown crest" | "angular water mask" => return vec![[0., 0.015]; n],
         "curved web finger"
         | "foaming foot spur"
         | "dark angular inner current cut"
@@ -125,7 +125,6 @@ fn loft_uv_with_span(
         _ if label.starts_with("jagged base spray blade") => 16,
         "interwoven current"
         | "slanted neck and shoulder surge"
-        | "angular water mask"
         | "upper current arm"
         | "webbed palm"
         | "lower current leg"
@@ -157,7 +156,7 @@ fn loft_uv_with_span(
     pigments
         .iter()
         .enumerate()
-        .map(|(i, w)| {
+        .map(|(i, _)| {
             let (t, angle) = if i == 0 {
                 (0., 0.)
             } else if i == n - 1 {
@@ -168,17 +167,16 @@ fn loft_uv_with_span(
                     ((i - 1) % sides) as f32 / sides as f32 * TAU,
                 )
             };
-            // White foam stays matte. Indigo and cyan are deep water; the
-            // cross-section angle breaks the advancing ripple into curls.
-            let white = liquid_pigment(label, *w)[0].clamp(0., 1.);
-            let foam = if matches!(label, "surface foam eddy ribbon" | "arm whitewater seam" | "palm whitewater seam") {
-                // A true raised continuous ribbon should never be
-                // classified as trough just because its rim is cyan.
-                0.92 + 0.08 * white
-            } else {
-                white.powf(1.2)
-            };
-            let y = (0.18 + 0.68 * foam + 0.048 * angle.cos()).clamp(0.09, 0.94);
+            // V is the actual transverse loft coordinate, NOT a pigment
+            // classification that jumps from ring to ring. This gives
+            // uninterrupted downstream threads along the real sheet.
+            // The folded cosine has no wrap seam at collapsed ring ends.
+            let across=(0.5+0.5*angle.cos()).clamp(0.,1.);
+            let foam=matches!(label,"surface foam eddy ribbon"|"arm whitewater seam"
+                |"palm whitewater seam"|"foaming foot spur")
+                || (label=="raised blade of spiral foam" && part!=7)
+                || label.starts_with("jagged base spray blade");
+            let y=if foam {0.76+0.16*across} else {0.14+0.44*across};
             [(lo + (hi - lo) * t) * 1.75 + phase, y]
         })
         .collect()
@@ -207,31 +205,28 @@ struct WaveSample {
     glint: f32,
 }
 fn sample(u: f32, v: f32) -> WaveSample {
-    // A flat protected row is used for the spectral eye and brow meshes.
-    let surface = smooth(0.045, 0.09, v);
-    let foam = smooth(0.47, 0.80, v);
-    // Long waterfall threads follow U (the actual moving longitudinal loft).
-    // Slow unequal pulses run along them; this is downstream current and
-    // fine pale capillaries, not transverse metallic marbling.
-    let along = TAU * (u * 2. + v * 0.68 + 0.035 * (TAU * v * 2.).sin());
-    let fine = TAU * (u * 5. + v * 1.4 + 0.028 * (TAU * v).sin());
-    let pulse = (0.5 + 0.5 * along.cos()).powf(1.8);
-    let threads = (0.5 + 0.5 * (TAU * (v * 13. + 0.18*(TAU*u*2.).sin())).cos()).powf(3.);
-    let glint = pulse;
-    let capillary = threads * (0.4+0.6*(0.5+0.5*fine.sin()).powf(2.));
-    let streaming = (0.5 + 0.5 * (TAU * (v*7. + 0.09*(TAU*u*3.).sin())).sin()).powf(2.);
-    let caustic = (0.74*glint+0.16*capillary+0.10*streaming).clamp(0.,1.);
-    // The white lip forms a continuously connected frothy band; its fine
-    // stirring modulates the edge, not the entire cyan body.
-    let foam_ripple = 0.56 + 0.44 * (0.5 + 0.5 * fine.cos());
+    // The protected spectral optic row remains flat. Actual whitewater
+    // uses a distinct band; the liquid body has coherent longitudinal
+    // striae instead of dark horizontal bands like folded metal.
+    let surface=smooth(0.045,0.09,v);
+    let foam=smooth(0.66,0.74,v);
+    // The two transverse frequencies make broad, uneven parallel threads.
+    // Their centers meander a little as current advances along the actual
+    // loft; weak downstream knots, never a body-wide pulse, vary in time.
+    let bend=0.045*(TAU*u*2.).sin()+0.018*(TAU*u*5.).sin();
+    let thread=(0.5+0.5*(TAU*(v*8.0+bend)).cos()).powf(2.1);
+    let fine=(0.5+0.5*(TAU*(v*13.0-bend*0.8)).sin()).powf(3.0);
+    let knot=0.5+0.5*(TAU*(u*3.0+v*1.7)).sin();
+    let stream=(0.73*thread+0.27*fine)*(0.84+0.16*knot);
+    let whitewater=(0.5+0.5*(TAU*(v*17.+bend*1.6)).cos()).powf(2.0);
+    let froth=whitewater*(0.82+0.18*(0.5+0.5*(TAU*(u*4.+v)).cos()));
     WaveSample {
-        albedo: 1. - surface * ((1. - foam) * (0.34 - 0.32 * caustic)
-            + foam * (0.19 * (1. - foam_ripple))),
-        roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.71 + 0.09 * (1. - caustic)) + foam * 0.85),
-        // Soft cyan scattered light through the body, with narrow
-        // advancing highlights instead of hard black/glossy contrast.
-        glint: surface * (1. - foam) * (0.37 + 0.42 * glint + 0.15 * capillary + 0.06 * streaming),
+        albedo:(1.-surface)+surface*((1.-foam)*(0.86+0.12*stream)+foam*(0.94+0.06*froth)),
+        roughness:(1.-surface)*0.94+surface*((1.-foam)*0.87+foam*0.96),
+        // Broad, stable internally scattered cyan plus narrow liquid veins.
+        // Native colors still modulate the opaque base; the outer water
+        // layer's light is non-specular so it does not read as metal.
+        glint:surface*((1.-foam)*(0.62+0.33*stream)+foam*(0.31+0.28*froth)),
     }
 }
 fn byte(v: f32) -> u8 {
@@ -339,9 +334,9 @@ impl Surface {
                 .map_or([98, 205, 238], |p| p.appearance[1])
                 .map(crate::pokemon_appearance::linear);
             LinearRgba::new(
-                0.075 + 0.50 * ink[0],
-                0.075 + 0.73 * ink[1],
-                0.075 + 0.73 * ink[2],
+                0.24 + 0.45 * ink[0],
+                0.24 + 0.69 * ink[1],
+                0.24 + 0.69 * ink[2],
                 1.,
             )
         } else {
@@ -360,8 +355,8 @@ impl Surface {
             || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
-            || m.reflectance != if wet { 0.06 } else { 0.15 }
-            || m.diffuse_transmission != if wet { 0.63 } else { 0. }
+            || m.reflectance != if wet { 0.0 } else { 0.15 }
+            || m.diffuse_transmission != if wet { 0.76 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
     }
@@ -371,11 +366,11 @@ impl Surface {
         m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
-        m.reflectance = if wet { 0.06 } else { 0.15 };
+        m.reflectance = if wet { 0.0 } else { 0.15 };
         // A stronger internally scattered cyan water lobe. Closed lofts
         // retain depth writes and opaque eyes/contour; independent spray
         // supplies true translucent edges rather than unsafe self-sorting.
-        m.diffuse_transmission = if wet { 0.63 } else { 0. };
+        m.diffuse_transmission = if wet { 0.76 } else { 0. };
         m.ior = if wet { 1.333 } else { 1.5 };
         m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
     }
@@ -394,30 +389,35 @@ mod tests {
         let mut water_hi=0.;
         for i in 0..128 {
             let t = i as f32 / 128.;
-            let water = sample(t, 0.25);
+            let water = sample(t, 0.35);
             let foam = sample(t, 0.88);
             let eye = sample(t, 0.015);
             assert!(water.roughness < foam.roughness);
-            assert!(water.roughness >= 0.71, "broad moving water must not read as glossy ribbon");
-            assert!(foam.glint < 0.005);
+            assert!(water.roughness >= 0.87, "broad moving water must not read as glossy ribbon");
+            assert!((0.31..=0.60).contains(&foam.glint));
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
             assert_eq!(eye.roughness,0.94);
             water_lo=f32::min(water_lo,water.albedo);
             water_hi=f32::max(water_hi,water.albedo);
-            assert!((sample(t + 1., 0.25).glint - water.glint).abs() < 0.0001);
+            assert!((sample(t + 1., 0.35).glint - water.glint).abs() < 0.0001);
             lo = f32::min(lo, water.glint);
             hi = f32::max(hi, water.glint);
             crest_lo = f32::min(crest_lo, foam.albedo);
             crest_hi = f32::max(crest_hi, foam.albedo);
         }
-        assert!(
-            hi - lo > 0.33 && lo > 0.36,
-            "water carries a luminous baseline and actual moving bright current"
-        );
-        assert!(crest_hi - crest_lo > 0.04);
-        assert!(water_hi-water_lo>0.22,"native-scale broad advancing water caustic must not be a static marbled statue");
-        assert!(crest_lo > 0.90, "continuous pale surf cannot break into dark patches");
+        assert!(hi-lo>0.09 && hi-lo<0.15 && lo>0.61,
+            "moving liquid threads retain a bright baseline without whole-surface flash");
+        assert!(crest_hi-crest_lo>0.02 && crest_lo>0.94);
+        assert!(water_hi-water_lo>0.03 && water_hi-water_lo<0.06 && water_lo>0.86,
+            "no broad dark horizontal bands remain on the body");
+        // At a single phase strong variation runs *across* the water
+        // sheet, while each individual thread advances gently along U.
+        // This is the key anti-metal/fabric regression protection.
+        for phase in [0.,0.25,0.5] {
+            let values=(0..128).map(|i|sample(phase,0.14+0.44*i as f32/127.).glint);
+            assert!(values.clone().fold(0.,f32::max)-values.fold(1.,f32::min)>0.28);
+        }
         assert_ne!(phase(0., false), phase(0.5, false));
         assert_eq!(phase(1., true), phase(0., true));
         assert_eq!(phase(0.001, false), phase(0.02, false));
@@ -441,9 +441,9 @@ mod tests {
             material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
         );
         assert!(!surface.needs_update(&material, true, true, uv));
-        assert_eq!(material.diffuse_transmission, 0.63);
+        assert_eq!(material.diffuse_transmission, 0.76);
         assert_eq!(material.alpha_mode, AlphaMode::Opaque);
-        assert_eq!(material.reflectance, 0.06);
+        assert_eq!(material.reflectance, 0.0);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);
         surface.apply(&mut material, false, true, uv);
