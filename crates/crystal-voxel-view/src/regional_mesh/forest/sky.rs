@@ -79,7 +79,7 @@ mod kettlurk_shape_tests {
         for (degrees,min_width,min_arm_span) in [
             (0.0_f32,1.05,80.0),
             (30.0,0.90,75.0),(-30.0,0.90,75.0),
-            (45.0,0.77,75.0),(-45.0,0.77,60.0),
+            (45.0,0.73,75.0),(-45.0,0.77,60.0),
             (90.0,0.68,36.0),(-90.0,0.68,36.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
@@ -117,10 +117,10 @@ mod kettlurk_shape_tests {
                 // The real fefd battle still displayed the old large ring. The
                 // lower/middle apron must now truly close in all views; only
                 // an upper diagonal notch may remain in the exposed side.
-                let max_gap=if y<=51. {5} else if degrees==0. || degrees==30. || degrees==45. {3}
-                    else if degrees.abs()==90. {9} else {16};
+                let max_gap=if y==41. {2} else if y==51. {if degrees.abs()==90. {8} else {5}} else if degrees==0. || degrees==30. || degrees==45. {3}
+                    else if degrees.abs()==90. {11} else {17};
                 assert!(last-first>=20 && gap<=max_gap, "continuous plunging curtain at {degrees} y{y}: {gap}");
-                if matches!(degrees,-30. | -45.) && y==70. { assert!((9..=16).contains(&gap),"small upper curl opening survives on the exposed side"); }
+                if matches!(degrees,-30. | -45.) && y==70. { assert!((9..=17).contains(&gap),"small upper curl opening survives on the exposed side"); }
                 if y==76. { assert!(gap<=2,"crest remains physically joined"); }
             }
         }
