@@ -90,6 +90,18 @@ for adult,species in enumerate(('trilume','panoplite')):
    pz=z-16*side*side+r*(10+2*keel)*u+4*r*v
    seam=clamp(((-u-.57)*3.1))*clamp((v+.45)*2)
    furrow=clamp((.15-abs(abs(side)-.30))*11)*clamp((v+.1)*3)
+   if adult:
+    # Adult original wears distinct layered bronze plates with a
+    # recessed axial seam and dark edges, not a smooth juvenile dome.
+    rim=clamp((abs(u)-.73)*5.2)*clamp((v+.27)*3)
+    channels=clamp((.12-abs(abs(side)-.34))*18)*clamp((v+.2)*4)
+    swept=clamp((abs(side)-.30)*1.9)*clamp((v+.12)*2.3)
+    # Taller crisp plate steps terminate into existing shell; no
+    # overall extent change, and each of the five has own dark seam.
+    pz-=2.2*r*clamp(v)*swept
+    py-=2.4*r*channels+1.5*r*rim
+    dark=max(.78*seam,.87*furrow,.98*rim,.96*channels,.40*swept*clamp(-u+.12))
+    return(x,py,pz),pigment(.055*clamp(v)*(1-dark),.97*(1-dark),.96*dark)
    return(x,py,pz),pigment(.055*clamp(v),.96*(1-max(seam,furrow)),.96*max(seam,furrow))
   mesh_part(species,'overlapping three-lobed fossil shell pleuron','body',24,26,pleuron,0)
  # Head has a single dome with angular brow and real recessed mask.
@@ -103,6 +115,15 @@ for adult,species in enumerate(('trilume','panoplite')):
   z=2+61*t
   seam=clamp((.16-abs(abs(u)-.49))*10)*clamp((v+.25)*2)
   lip=clamp((t-.78)*3)*clamp(-v+.35)
+  if adult:
+   # Angular stepped lateral helmet planes and deep recessed dark
+   # front brow, same high central keel and exact face envelope.
+   bevel=clamp((.48-abs(abs(u)-.52))*2.7)*clamp(v)*wave(t)*clamp((abs(u)-.20)*5)
+   y-=2.1*bevel
+   ridge=clamp((.12-abs(abs(u)-.50))*16)*clamp((v+.15)*4)
+   front=clamp((t-.62)*3.8)*clamp((-v+.20)*3)
+   dark=max(seam,lip,.94*ridge,.96*front)
+   return(x,y,z),pigment(.08*clamp(v)*(1-dark),.97*(1-dark),.96*dark)
   return(x,y,z),pigment(.08*clamp(v),.97*(1-max(seam,lip)),.95*max(seam,lip))
  mesh_part(species,'single broad arched cephalon helmet with axial keel','head',32,38,helmet,0)
  for s in (-1,1):
