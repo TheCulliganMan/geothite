@@ -103,7 +103,17 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
    cuff=math.exp(-((t-.84)/.095)**2)
    w*=.80+.22*upper+.14*cuff*tuft
    d*=.88+.13*upper+.10*cuff*tuft
-  return tuple(p+r*(w*u*lateral+d*f*normal)),colour(t,u,f)
+  original_horn_y=None
+  if species=='thundraze' and name=='upturned solid keratin bison horn':
+   # Preserve the exact native wide lateral horn root and maximal
+   # width ring. Sharpen the rising distal keratin blades instead
+   # of ending in rounded cylindrical fingers.
+   original_horn_y=(p+r*(w*u*lateral+d*f*normal)).y
+   taper=smoothstep((t-.55)/.38)
+   w*=1-.36*taper;d*=1-.44*taper
+  pos=p+r*(w*u*lateral+d*f*normal)
+  if original_horn_y is not None:pos.y=original_horn_y
+  return tuple(pos),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -128,6 +138,14 @@ def thunder_planes(t,a):
         gold=max(gold,stripe);relief=max(relief,edge)
     return gold,relief
 
+def thunder_coat(t,a):
+    # The packed adult's back has three broad connected lightning
+    # chevrons, not narrow serrations lost in rear-facing native light.
+    # Keep the existing physical sculpt relief independently intact.
+    around=(a%math.tau)/math.pi
+    flank=smoothstep((math.sin(a)+.36)*3.6)
+    return max(smoothstep((.063-abs(t-base-.075*zig(2*around+.12*i)-.012*zig(4*around+.22*i)))/.013)*flank for i,base in enumerate((.23,.46,.69)))
+
 for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
     calf=stage==0;storm=stage==2;fore=26+stage*3;back=-22-stage*5
     # Bison family has a high shoulder hump, sloping dorsal spine and
@@ -151,7 +169,7 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             # weight-bearing animal shape, retaining the existing high
             # shoulder, rear taper and leg root attachment.
             if yy<26: yy=26-(26-yy)*.28
-            gold,_=thunder_planes((z+24)/82,a)
+            gold=thunder_coat((z+24)/82,a)
             # The underlying pelt retains the same broad lightning
             # paths when a small sliver is visible between mane locks.
             return (x,yy,z),pigment(.012*lock,.985*gold+.045*(1-gold),.94*(1-gold))
@@ -176,7 +194,8 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         yy=51+3*t+r*f*(23+hump*.72)+r*(2.2*droop+.7*fine)*max(0,f)-r*4.5*droop*max(0,-f)
         z=back+8+(fore-back+18)*t
         if storm:
-            gold,edge=thunder_planes(t,a)
+            _,edge=thunder_planes(t,a)
+            gold=thunder_coat(t,a)
             x+=u*r*.85*edge
             yy+=r*f*1.4*edge
             # Preserve the original exact mature physical height.
@@ -259,7 +278,19 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         if storm:
             stroke=smoothstep((.21-abs(f-(.55-.3*abs(u))))*7)*smoothstep((t-.18)*4)*smoothstep((.90-t)*4)
             flash=smoothstep((.20-abs(u-.27*math.sin(10*PI*t)))*9)*smoothstep((f-.38)*4)*smoothstep((t-.15)*5)*smoothstep((.86-t)*5)
-            stroke=max(stroke,flash)
+            # Broad luminous cheek plane under the eyes and forward
+            # of the heavy dark shoulder, as on the original back sprite.
+            temple=smoothstep((abs(u)-.48)/.20)*smoothstep((t-.28)/.15)*smoothstep((.92-t)/.12)
+            temple*=smoothstep((f+.63)/.26)
+            forehead=smoothstep((f-.14+.10*zig(2.5*t))/.16)*smoothstep((t-.14)/.14)*smoothstep((.90-t)/.12)
+            cheek=temple*(.92+.08*tuft)
+            # The actual lateral cheek swells just below the retained
+            # dynamic eye line, creating a distinct golden facial plane.
+            spread=3.1*temple*smoothstep((.20-f)/.55)
+            x+=math.copysign(spread,u)
+            yy-=2.1*temple*(1-smoothstep((f+.22)/.60))
+            light=.045+.95*max(cheek,forehead,stroke,flash)
+            return (x,yy,z),pigment(.012*tuft,.99*light,.97*(1-light))
         light=max(light,stroke)
         return (x,yy,z),pigment(.04*tuft,.96*light,.92*(1-light))
     mesh_part(species,'heavy tapering muzzle and horn-bearing skull','head',32,32,skull,0)
@@ -272,6 +303,10 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             yy=61-3*t+r*5*f
             z=fore+15-6*t+3*r*f
             rim=smoothstep((abs(u)-.4)*3)
+            if storm:
+                cap=smoothstep((t-.14)/.18)*smoothstep((f+.26)/.42)
+                gold=max(rim*.82,cap*.96)
+                return (x,yy,z),pigment(.04*cap,.98*gold,.96*(1-gold))
             return (x,yy,z),pigment(.02,.79*rim,.9*(1-rim))
         mesh_part(species,'low padded rounded bison ear','head',23,22,ear,0)
         horn=(20,37,47)[stage]
@@ -281,7 +316,12 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         def horncol(t,u,f):
             rib=(.5+.5*math.cos(6*PI*u))**9
             bright=smoothstep((t-.07)*2.8)*(1-.17*rib)
-            return pigment(bright*(.15 if storm else .96),bright*(.88 if storm else .12),.95*(1-bright)+.15*rib)
+            if storm:
+                # Dark base, saturated yellow keratin blade and the
+                # strong ivory tip from the packed original silhouette.
+                ivory=smoothstep((t-.56)/.31)*(.85+.15*max(0,f))
+                return pigment(.96*ivory,.99*bright*(1-ivory),.96*(1-bright)*(1-ivory))
+            return pigment(bright*.96,bright*.12,.95*(1-bright)+.15*rib)
         curve(species,'upturned solid keratin bison horn','head',31,24,ctrl,lambda t:(7 if calf else 9)-5.6*t,lambda t:(6.5 if calf else 8)-4.7*t,horncol)
         # Four cloven hooves and articulated muscular legs, with shoulders
         # front legs stocky and back legs narrower and bent.
@@ -305,7 +345,10 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                     # Original adult has small actual golden cuff
                     # accents on its black weight-bearing limbs.
                     cuff=smoothstep((.10-abs(t-.84))/.05)*(.55+.45*hair)
-                    light=.07+.15*hair*smoothstep((.5-t)*3)+.80*cuff
+                    # Distinct foreleg thunder tongues and bright
+                    # angled ankle cuff, grounded toe split unchanged.
+                    flank=smoothstep((abs(u)-.37)/.36)*smoothstep((.72-t)/.20)*smoothstep((t-.16)/.18)
+                    light=.045+.94*max(cuff,flank*(.86+.14*hair))
                 return pigment(.02,.94*light,.95*(1-light)+.03*hair)
             curve(species,'weight bearing bison leg',owner,24,20,ctrl,lambda t:(13 if front else 11)-5*t,lambda t:10-3.5*t,legcol)
             # Each hoof has two physically separate rounded cloven digits
@@ -326,6 +369,9 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                         # two actual dark split hoof owners remain.
                         ivory=.82*smoothstep((.32-t)/.18)*smoothstep((f-.26)/.49)
                         return(x,yy,zz),pigment(ivory,.025*(1-ivory),.96*(1-ivory))
+                    if storm:
+                        ivory=.90*smoothstep((.31-t)/.17)*smoothstep((f-.19)/.45)
+                        return (x,yy,zz),pigment(ivory,.025*(1-ivory),.96*(1-ivory))
                     return (x,yy,zz),pigment(.025*smoothstep(f),.06*(1-shade),.94*shade)
                 mesh_part(species,'individual cloven bison hoof digit',owner,16,16,hoof,0)
     # Continuous native brush-owned low bison tail and layered fork tip.
