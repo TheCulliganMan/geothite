@@ -234,6 +234,22 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
                 c("iffalse", &["MnManorWind"]),
             ],
         );
+        // The companion at the toy boat is also a real interactable ghost.
+        // Its old static request for IONA's mitten is misleading after the
+        // player found it. Reuse the existing missing-keepsake branches,
+        // including their exact stair directions, for either attic spirit.
+        ensure!(room.scripts.get("MnManorBoatSpirit").and_then(Value::as_array).map(Vec::as_slice)
+            == Some([c("jumptextfaceplayer", &["MnManorBoatSpiritText"])].as_slice()),
+            "actual attic companion dialogue changed");
+        put(room, "MnManorBoatSpirit", vec![
+            c("checkevent", &[GLOVE]), c("iffalse", &["MnManorCold"]),
+            c("checkevent", &[KEY]), c("iffalse", &["MnManorWind"]),
+            c("jumptextfaceplayer", &["MnManorBoatSpiritText"]),
+        ]);
+        text(room, "MnManorBoatSpiritText", &[
+            "IONA: You brought both keepsakes! The key opens the box hidden in this toy boat.",
+            "Face the boat's lock and press A. MAREN is waiting.",
+        ]);
         let rows = room
             .scripts
             .get_mut("MnManorToy")

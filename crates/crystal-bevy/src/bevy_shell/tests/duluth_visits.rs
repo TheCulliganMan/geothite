@@ -316,6 +316,10 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-attic");
     assert_eq!(at(&mut c), (2, 3));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
+    let ready = read(&mut c, &r, (11, 8), "MnManorBoatSpiritText");
+    assert!(ready.contains("both keepsakes") && ready.contains("box hidden")
+        && ready.contains("press A"), "the actual companion confirms both present: {ready}");
+    assert!(!event(&c,"EVENT_MN_DULUTH_NELL_REUNITED") && !event(&c,"EVENT_MN_DULUTH_NELL_TAG"));
     // Deliberately fill the Pack: the spirits depart exactly once, while
     // the Spell Tag can remain at the boat for a later visit.
     let finale = prize(
@@ -498,10 +502,13 @@ fn duluth_manor_missing_keepsakes_give_correct_stair_directions() {
         assert!(!arrival.contains(if has_mitten { "MnManorColdText" } else { "MnManorWindText" }));
         assert_eq!(at(&mut c), (2, 3), "directions arrive beside the actual return stair");
         assert!(event(&c, "EVENT_MN_DULUTH_NELL_ATTIC"));
+        assert!(c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorBoatSpirit"));
+        let spirit = read(&mut c, &r, (11, 8), label);
         let retry = read(&mut c, &r, (12, 9), label);
         for word in directions {
             assert!(arrival.contains(word), "missing arrival return clue {word}: {arrival}");
             assert!(retry.contains(word), "missing boat return clue {word}: {retry}");
+            assert!(spirit.contains(word), "missing companion spirit return clue {word}: {spirit}");
         }
         assert_eq!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"), has_mitten);
         for flag in ["EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
