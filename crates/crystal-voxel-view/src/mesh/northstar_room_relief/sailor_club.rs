@@ -68,6 +68,130 @@ pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
     k.block([0., 16., 0., 0.08, 0., 16.], [0.70, 0.43, 0.25]);
     true
 }
+const SILL: Paint = [0.32, 0.46, 0.47];
+const PALE: Paint = [0.69, 0.77, 0.69];
+const PANEL: Paint = [0.48, 0.61, 0.58];
+const LAKE: Paint = [0.30, 0.55, 0.70];
+fn shell_coord(x: usize, z: usize) -> bool {
+    (z == 1 && (1..25).contains(&x))
+        || ((x == 1 || x == 24) && (2..10).contains(&z))
+        || (z == 10 && ((1..8).contains(&x) || (10..25).contains(&x)))
+        || (z == 2 && [4, 5, 6, 8, 9].contains(&x))
+}
+fn wall_id(x: usize, z: usize) -> u16 {
+    if z == 2 {
+        match x {
+            4 | 5 => 5,
+            6 => 0x0e,
+            8 | 9 => 0x41,
+            _ => 0x0a,
+        }
+    } else {
+        0x0a
+    }
+}
+fn shell_source(p: &Plan) -> bool {
+    source(p)
+        && (0..p.height).all(|z| {
+            (0..p.width).all(|x| !shell_coord(x, z) || p.cell(x, z) == Some((wall_id(x, z), b'W')))
+        })
+}
+fn bulkhead(k: &mut Kit<'_>) {
+    // The original harbor club uses the painted green lodge frame,
+    // not a screen-sized external backdrop. Rear wall follows row one.
+    k.block([0., 16., 0., 2.0, 4.5, 15.9], SILL);
+    k.block([0., 16., 2.0, 19.35, 4.5, 15.2], PANEL);
+    k.block([0., 16., 19.35, 20.9, 4.0, 15.8], SILL);
+    k.block([0., 16., 20.9, 21.3, 4.0, 15.85], PALE);
+    for y in [2.0, 6.15] {
+        k.block([0., 16., y, y + 0.5, 15.2, 15.8], PALE);
+    }
+    for x in [1.0, 8.0, 15.0] {
+        k.block([x - 0.24, x + 0.24, 2.5, 6.15, 15.25, 15.62], SILL);
+    }
+}
+fn side_return(k: &mut Kit<'_>, west: bool) {
+    let (a, b) = if west { (11.3, 16.) } else { (0., 4.7) };
+    k.block([a, b, 0., 0.9, 0., 16.], SILL);
+    k.block([a, b, 0.9, 4.2, 0., 16.], PANEL);
+    k.block([a, b, 4.2, 4.78, 0., 16.], PALE);
+    let (i, j) = if west { (15.45, 16.) } else { (0., 0.55) };
+    for z in [1.5, 7.75, 14.0] {
+        k.block([i, j, 1.1, 4.2, z, z + 0.38], SILL);
+    }
+}
+fn front_return(k: &mut Kit<'_>) {
+    k.block([0., 16., 0., 0.85, 0., 4.9], SILL);
+    k.block([0., 16., 0.85, 2.75, 0., 4.9], PANEL);
+    k.block([0., 16., 2.75, 3.25, 0., 5.3], PALE);
+    for x in [1.4, 7.8, 14.2] {
+        k.block([x, x + 0.4, 0.85, 2.75, 4.9, 5.2], SILL);
+    }
+}
+fn marine_motif(k: &mut Kit<'_>, x: usize) {
+    k.block([0., 16., 0., 18.4, 0.1, 2.2], PANEL);
+    if x == 4 {
+        // Ornate golden light fixture, physically small rather than a flat banner.
+        k.block([2.25, 13.75, 9.85, 17.65, 2.2, 2.9], OAK);
+        k.block([2.7, 13.3, 10.3, 17.2, 2.9, 3.0], RED);
+        k.block([7.75, 8.25, 11.1, 16.1, 3.0, 3.24], GOLD);
+        k.block([4.05, 11.95, 12.35, 12.9, 3.0, 3.30], GOLD);
+        for a in [4.05, 7.75, 11.45] {
+            k.block([a, a + 0.48, 12.9, 14.8, 3.0, 3.28], GOLD);
+            k.block([a - 0.42, a + 0.9, 14.8, 15.6, 3.0, 3.3], CREAM);
+        }
+    } else {
+        // Native blue lake-view glazing; small sail silhouette only at the
+        // original nautical scenes. Never replace source TOWN_MAP x7.
+        k.block([0.65, 15.35, 9.3, 17.6, 2.2, 2.85], OAK);
+        k.block([1.15, 14.85, 9.8, 17.15, 2.85, 3.03], LAKE);
+        k.block([1.35, 14.65, 12.1, 12.25, 3.03, 3.14], PALE);
+        for a in [1.35, 7.75, 14.15] {
+            k.block([a, a + 0.48, 9.8, 17.15, 3.14, 3.48], PALE);
+        }
+        k.block([0.5, 15.5, 9.0, 9.5, 2.2, 3.7], SILL);
+        if [6, 8].contains(&x) {
+            k.block([6.05, 6.25, 10.75, 15.15, 3.08, 3.2], OAK);
+            k.face(
+                [
+                    [6.3, 11.8, 3.21],
+                    [9.9, 11.8, 3.21],
+                    [6.3, 14.9, 3.21],
+                    [6.3, 14.9, 3.21],
+                ],
+                CREAM,
+            );
+            k.face(
+                [
+                    [4.5, 11.55, 3.21],
+                    [10.45, 11.55, 3.21],
+                    [9.8, 10.75, 3.21],
+                    [5.2, 10.75, 3.21],
+                ],
+                OAK,
+            );
+        } else {
+            for (a, y) in [(2.1, 11.0), (8.4, 11.45), (4.2, 13.15)] {
+                k.block([a, a + 3.45, y, y + 0.16, 3.03, 3.11], PALE);
+            }
+        }
+        k.block([0.65, 15.35, 17.15, 17.65, 2.2, 3.5], PALE);
+    }
+}
+pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if !shell_source(p) || !shell_coord(k.plot.x, k.plot.z) {
+        return false;
+    }
+    let start = k.mesh.solid.positions.len();
+    match (k.plot.x, k.plot.z) {
+        (x, 2) if [4, 5, 6, 8, 9].contains(&x) => marine_motif(k, x),
+        (_, 1) => bulkhead(k),
+        (_, 10) => front_return(k),
+        (x, _) => side_return(k, x == 1),
+    }
+    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    true
+}
 fn cabinet(k: &mut Kit<'_>) {
     k.block([0.65, 15.35, 0., 0.6, 0.75, 15.25], DARK);
     k.block([0.85, 15.15, 0.6, 5.8, 0.95, 15.05], OAK);
@@ -318,6 +442,22 @@ mod tests {
             .find(|p| p.map == "MnDuluthSailorClub1F")
             .unwrap();
         assert!(source(p));
+        assert!(shell_source(p));
+        assert_eq!(
+            (0..p.height)
+                .flat_map(|z| (0..p.width).map(move |x| (x, z)))
+                .filter(|&(x, z)| shell_coord(x, z))
+                .count(),
+            67
+        );
+        assert!(
+            !shell_coord(8, 10)
+                && !shell_coord(9, 10)
+                && !shell_coord(8, 11)
+                && !shell_coord(9, 11)
+                && !shell_coord(7, 2)
+                && !shell_coord(12, 2)
+        );
         assert_eq!(
             (0..p.height)
                 .flat_map(|z| (0..p.width).map(move |x| (x, z)))
