@@ -6118,6 +6118,7 @@ fn load_visible_runtime_save(
 }
 
 fn reset_visible_navigation_state(runtime_shell: &mut BevyRuntimeShell) {
+    runtime_shell.pending_overworld_a_press = false;
     runtime_shell.battle_origin.scripted_trainer_candidate = None;
     runtime_shell.battle_origin.static_candidate = None;
     runtime_shell.battle_origin.trainer_candidate = None;
@@ -6199,6 +6200,7 @@ fn reset_visible_navigation_state_preserving_held_directions(runtime_shell: &mut
 }
 
 fn reset_visible_map_reload_after_battle(runtime_shell: &mut BevyRuntimeShell, reason: &str) {
+    runtime_shell.pending_overworld_a_press = false;
     reset_visible_script_navigation_state(runtime_shell);
     reset_visible_selection_cursors(runtime_shell);
     runtime_shell.last_overworld_input = None;

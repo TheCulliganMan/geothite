@@ -2725,6 +2725,7 @@ fn poll_multiplayer(
         // Drop edges queued before focus changed as well as currently held keys.
         // The current authored step still finishes through the production clock.
         runtime_shell.pending_ui_button_presses.clear();
+        runtime_shell.pending_overworld_a_press = false;
         runtime_shell.pending_overworld_direction_press = None;
     }
     if let Err(error) = multiplayer.poll(&mut runtime_shell, &mut keys) {

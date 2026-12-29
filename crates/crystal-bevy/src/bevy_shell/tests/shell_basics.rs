@@ -2627,3 +2627,106 @@ fn passive_paired_capture_holds_authoritative_clock_and_input_then_resumes() {
     assert_ne!(app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum,
         before.state_checksum, "ordinary authoritative time must resume outside the paired hold");
 }
+
+#[test]
+fn latched_field_a_restores_a_held_edge_once_without_fabricating_release() {
+    let mut physical = ButtonInput::<KeyCode>::default();
+    physical.press(KeyCode::KeyZ);
+    // Host input processing clears the edge before the source tick, but the
+    // actual physical key is still held.
+    physical.clear();
+    let mut sampled = physical.clone();
+    restore_latched_field_a_edge(&mut sampled, true);
+    assert!(sampled.pressed(KeyCode::KeyZ) && sampled.just_pressed(KeyCode::KeyZ));
+    assert!(!sampled.just_released(KeyCode::KeyZ));
+    assert!(!physical.just_pressed(KeyCode::KeyZ));
+    let mut next = physical.clone();
+    restore_latched_field_a_edge(&mut next, false);
+    assert!(next.pressed(KeyCode::KeyZ) && !next.just_pressed(KeyCode::KeyZ));
+    // A fresh real edge needs no reconstruction. A physically released tap
+    // continues through the existing pending-UI queue, not this held guard.
+    physical.release(KeyCode::KeyZ);
+    physical.press(KeyCode::KeyZ);
+    let mut fresh = physical.clone();
+    restore_latched_field_a_edge(&mut fresh, true);
+    assert!(fresh.just_pressed(KeyCode::KeyZ) && fresh.just_released(KeyCode::KeyZ));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK; isolated native Cargo Guard contact"]
+fn classic_cargo_guard_accepts_held_a_edge_between_source_ticks() -> anyhow::Result<()> {
+    let (root, r) = winona::load();
+    let original = initialize_bevy_runtime_shell(
+        root, r.clone(),
+        BevyShellStart::NewGameAtRuntimeTile {
+            spawn_identifier: r.title_new_game_spawn_identifier()?,
+            map_name: "MnIceCargoBasement".into(), tile_x: 11, tile_y: 12,
+        }, BevyShellConfig { smoke_player_name: Some("CHRIS".into()), ..Default::default() },
+    )?;
+    let shell = prepare_map_trainer_encounter_preview_for_object(
+        original, "MnIceCargoBasement", Some("MN_ICE_CARGO_GUARD"),
+    )?;
+    let contact = shell.shell.current_overworld_interaction_checked()?.expect("actual Cargo Guard");
+    assert_eq!(contact.script, "MN_ICE_CARGO_GUARD");
+    assert_eq!(contact.player_tile, TilePosition::new(11, 12));
+    assert_eq!(contact.target_tile, TilePosition::new(12, 12));
+    assert_eq!(contact.facing, Direction::Right);
+    let mut app = integrated_shell_test_app(shell);
+    app.update();
+    app.insert_resource(RuntimeTickTimer::new(1.0 / 60.0));
+    app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+        std::time::Duration::from_millis(4),
+    ));
+    let before = app.world().resource::<BevyRuntimeShell>().shell.session().snapshot().frame;
+    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::KeyZ);
+    app.update();
+    {
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.shell.session().snapshot().frame, before, "no source tick on first fast host frame");
+        assert!(shell.pending_overworld_a_press, "real field A edge was latched");
+    }
+    app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
+    let mut seen = false;
+    for _ in 0..160 {
+        app.update();
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        let snapshot = shell.shell.snapshot()?;
+        assert!(snapshot.battle.is_none(), "one held A cannot confirm multiple source prompts");
+        if snapshot.ui.text.as_ref().is_some_and(|text| text.label == "MN_ICE_CARGO_GUARDSeenText") {
+            seen = true;
+            assert!(!shell.pending_overworld_a_press);
+            break;
+        }
+    }
+    assert!(seen, "the latched held A must actually open the original trainer's dialogue");
+    for _ in 0..24 { app.update(); }
+    {
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert!(!shell.pending_overworld_a_press);
+        assert!(shell.shell.snapshot()?.battle.is_none());
+        assert!(shell.shell.snapshot()?.ui.text.as_ref().is_some_and(|text| text.label == "MN_ICE_CARGO_GUARDSeenText"));
+    }
+    // Follow the ordinary dialogue with real source button-up time between
+    // fresh A presses, not an injected battle or result receipt.
+    let mut entered = false;
+    for _ in 0..64 {
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().release(KeyCode::KeyZ);
+        for _ in 0..8 { app.update(); }
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::KeyZ);
+        app.update();
+        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().clear();
+        for _ in 0..24 { app.update(); }
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        if let Some(battle) = shell.shell.snapshot()?.battle {
+            assert!(matches!(battle.kind, crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == "MN_ICE_CARGO_GUARD"));
+            assert!(!shell.shell.session().state().flags.is_event_flag_set("EVENT_MN_ICE_CARGO_GUARD_DEFEATED").expect("trainer receipt"));
+            entered = true;
+            break;
+        }
+    }
+    assert!(entered, "native Cargo Guard battle must start through ordinary A inputs");
+    Ok(())
+}

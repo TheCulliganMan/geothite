@@ -6004,6 +6004,7 @@ fn advance_visible_map_radio_delay(runtime_shell: &mut BevyRuntimeShell, ticks: 
     if consumed != 0 {
         // DelayFrames does not queue released button edges for its loop.
         runtime_shell.pending_ui_button_presses.clear();
+        runtime_shell.pending_overworld_a_press = false;
     }
     ticks - consumed
 }
