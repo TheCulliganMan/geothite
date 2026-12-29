@@ -3156,6 +3156,37 @@ mod tests {
     }
 
     #[test]
+    fn kindlit_rear_saddle_and_rooted_broad_ember_ears() {
+        let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="kindlit").collect();
+        let body=parts.iter().find(|p|p.name=="sculpted lynx pelt").unwrap();
+        let skull=parts.iter().find(|p|p.name=="continuous masked lynx skull").unwrap();
+        // Central rear/dorsal area previously had zero solid ash
+        // vertices. The original packed back shows a connected saddle.
+        assert!(body.positions.iter().zip(&body.pigments).filter(|(v,w)|
+            w[2]>0.9 && v[1]>46. && v[2]> -29. && v[2]< -8. && v[0].abs()<14.).count()>150);
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        for owner in ["crest","crest_right"] {
+            let ear=parts.iter().find(|p|p.name=="sculpted dark ear"&&p.joint==owner).unwrap();
+            let tuft=parts.iter().find(|p|p.name=="swept ember tuft"&&p.joint==owner).unwrap();
+            let depth=tuft.positions.iter().map(|v|v[2]).fold(f32::NEG_INFINITY,f32::max)
+                -tuft.positions.iter().map(|v|v[2]).fold(f32::INFINITY,f32::min);
+            assert!(depth>23.);
+            assert!(ear.positions.iter().filter(|&&v|inside(skull,v)).count()>90);
+            assert!(tuft.positions.iter().filter(|&&v|inside(ear,v)).count()>12);
+        }
+    }
+
+    #[test]
     fn kindlit_authored_pelt_mask_and_snowshoe_parts_are_not_detached_spot_primitives() {
         let parts: Vec<_> = ART.parts.iter().filter(|p| p.species == "kindlit").collect();
         let pelt = parts.iter().find(|p| p.name == "sculpted lynx pelt").unwrap();

@@ -146,7 +146,13 @@ def pelt(t,a):
  # Pale flecks concentrated between shoulder blades, not a uniformly
  # overlit yellow blob. White belongs to the lower chest and dorsal ruff.
  fleck=.15*soft((f-.46)*4)*math.exp(-((t-.60)/.18)**2)*(0.38+.62*math.cos(24*t+16*u)**4)
- ash=max(.995*stripe,.58*soft((-f-.22)*6.5))
+ # The packed rear sprite carries a contiguous charcoal saddle from
+ # the rump to the shoulder, with a gold nape preserved. Join the
+ # existing flank bars across the dorsal arc, not disconnected bands.
+ saddle_edge=.46+.065*abs(u)+.045*math.sin(4*u)
+ saddle=soft((saddle_edge-t)*32)*soft((t-.12)*34)*soft((f-.24)*9)
+ ash=max(.995*stripe,.995*saddle,.58*soft((-f-.22)*6.5))
+ fleck*=1-saddle
  return(x,y,z),pigment(ruff+fleck,(1-ruff-fleck)*(1-ash)*.96,(1-ruff-fleck)*ash)
 mesh_part('kindlit','sculpted lynx pelt','body',68,56,pelt,0)
 
@@ -179,7 +185,10 @@ for side in [-1,1]:
    # Dark boot edge sits under the gold thigh and connects to the flank
    # markings, with tapered black ash along the outer calf.
    slash=soft((side*ux-.17)*13.5)*soft((8.6-abs(y-(32 if rear else 22)-6*f))*1.1)
-   ash=max(sock,.995*slash);white=.67*soft((-side*ux-.22)*3)*soft((y-25)/10) if not rear else 0.
+   # Rear outer thigh continues the saddle's broader diagonal root.
+   # The front leg is unchanged; keep warm gold at its shoulder.
+   flank=soft((side*ux-.08)*7)*soft((y-23)/3)*soft((45-y)/4) if rear else 0.
+   ash=max(sock,.995*slash,.94*flank);white=.67*soft((-side*ux-.22)*3)*soft((y-25)/10) if not rear else 0.
    dark=(1-white)*ash
    return (x,y,z),pigment(white,(1-white-dark)*.98,dark*(1-.63*notch))
   mesh_part('kindlit','continuous snowshoe '+key,key,40,36,limb,0)
@@ -219,16 +228,25 @@ mesh_part('kindlit','short lynx bobtail','brush',18,24,bobtail,0)
 for side,joint in [(-1,'crest'),(1,'crest_right')]:
  def ear(t,a):
   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.55*(1-.60*t)
-  x=side*(15+9*t)+14*r*u
-  y=65+27*t;z=27-7*t+7*r*f
+  # Broad dark triangular ear base in the original side/rear profile.
+  # Middle blade flares toward the interior, preserving the original
+  # outer extreme and height. Native owner and hinge are untouched.
+  flare=soft((t-.13)*5)*soft((.93-t)*6)
+  x=side*(15+9*t)+14*r*u-side*2.4*flare*(1-.5*side*u)
+  y=65+27*t;z=27-7*t+7*r*f*(1+.31*flare)
   # Native triangular dark socket with pale inner ear facing front.
   white=max(0,min(1,(f-.25)*1.7))*max(0,1-abs(u)*1.5)*.82
   return (x,y,z),pigment(white,.02,.45*(1-white))
  mesh_part('kindlit','sculpted dark ear',joint,18,24,ear,0)
  def flame(t,a):
   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.55*(1-.20*t)
-  x=side*(24+8*t+4*math.sin(PI*t))+7*r*u
-  y=88+21*t+3*r;z=20-15*t+5*math.sin(PI*t)+7*r*f
+  # Ember tuft is a genuine broad flattened flame lock, not a wire.
+  # Keep the actual outer silhouette and tip; expand inward and
+  # thicken the swept rear/front profile of the middle lock.
+  flare=soft((t-.07)*5)*soft((.77-t)*5)
+  x=side*(24+8*t+4*math.sin(PI*t))+7*r*u-side*2.8*flare*(1-side*u)
+  root=soft((.32-t)*4)
+  y=88+21*t+3*r-4.5*root;z=20-15*t+5*math.sin(PI*t)+7*r*f*(1+.5*flare)+2.4*root
   core=max(0,1-4.5*abs(u-.15))*.48
   return(x,y,z),pigment(core,.96-core,0)
  mesh_part('kindlit','swept ember tuft',joint,18,24,flame,0)

@@ -66,3 +66,15 @@ unit normals, finite points, bounded palette coverage and native joint names.
 Game frame/evolution data, learned moves, attacks, shiny palette, species
 size and animation timing are untouched. All animations remain in native
 skin. In-engine model proof is the actual battle fixture.
+
+## Kindlit native rear-angle follow-up
+
+Actual 9a5b1a5f native opposed battle exposed its thin ember tips and
+fragmented rear coat. The packed back sprite carries a dark continuous
+rear ash saddle, broad striped thigh transition and tall swept ember
+ears. Revised real pelt has 165 solid ash vertices in the central dorsal
+saddle (previously zero); four ear/tuft parts now have broader profile
+and actual seated tuft roots (18 intersecting vertices each rather than
+5). Native full, face/eye and floor bounds and hinge/owner ordering
+remain exact. All other starters and 2D are untouched. Exact CPU source
+comparison is not a new native gameplay capture.
