@@ -1689,6 +1689,12 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
     talk(&mut c, Up);
     choice(&mut c, true);
     page(&mut c, "MnBasinLakeDoneText");
+    let objective = r.data().maps[CROSSING].script_text_bodies["MnBasinLakeDoneText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["lake from both creeks", "main intake below is still drawing water", "service lift",
+        "LAKE panel again", "east motor hall", "INTAKE stairs north of the motor", "lead down to REED"] {
+        assert!(objective.contains(phrase), "actual post-LAKE next rescue objective: {objective}");
+    }
     finish(&mut c);
     assert!(event(&c, LAKE) && !event(&c, FOREMAN));
     talk(&mut c, Up);

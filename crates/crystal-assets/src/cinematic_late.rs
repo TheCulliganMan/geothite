@@ -2484,10 +2484,10 @@ impl GameDataSet {
                 room,
                 "MnBasinLakeDoneText",
                 &[
-                    "Water rushes back to the lake!",
-                    "The service lift has power again.",
+                    "Water rushes back to the lake from both creeks!",
+                    "But the main intake below is still drawing water. The service lift has power again.",
                     "Read the LAKE panel again to ride up to B1.",
-                    "RUSK is at the motor hall there. Stop him and find the Intake.",
+                    "Beat RUSK at the east motor hall. The INTAKE stairs north of the motor lead down to REED.",
                 ],
             );
             text(
