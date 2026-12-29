@@ -34,7 +34,7 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
         "angular water mask" => (0.10, 0.30),
-        "interwoven current" => (0.24, 0.38),
+        "interwoven current" => (0.10, 0.50),
         "slanted neck and shoulder surge" => (0.12, 0.36),
         _ => (0.38, 0.38),
     };
@@ -210,16 +210,16 @@ fn sample(u: f32, v: f32) -> WaveSample {
     // A flat protected row is used for the spectral eye and brow meshes.
     let surface = smooth(0.045, 0.09, v);
     let foam = smooth(0.47, 0.80, v);
-    // Long unequal advancing ripples, not intersecting marble patches.
-    // U follows the sculpted physical loft even as the rig articulates.
+    // Long waterfall threads follow U (the actual moving longitudinal loft).
+    // Slow unequal pulses run along them; this is downstream current and
+    // fine pale capillaries, not transverse metallic marbling.
     let along = TAU * (u * 2. + v * 0.68 + 0.035 * (TAU * v * 2.).sin());
     let fine = TAU * (u * 5. + v * 1.4 + 0.028 * (TAU * v).sin());
-    // Real broad advancing caustic fronts and thin parallel veins.
-    // The old 1.5-5% diffuse modulation read as solid resin in native
-    // battles. A larger *moving* tonal interval is needed at battle size.
-    let glint = (0.5 + 0.5 * along.cos()).powf(2.4);
-    let capillary = (0.5 + 0.5 * fine.sin()).powf(7.);
-    let streaming = (0.5 + 0.5 * (TAU * (u * 3. + v * 0.48)).sin()).powf(2.);
+    let pulse = (0.5 + 0.5 * along.cos()).powf(1.8);
+    let threads = (0.5 + 0.5 * (TAU * (v * 13. + 0.18*(TAU*u*2.).sin())).cos()).powf(3.);
+    let glint = pulse;
+    let capillary = threads * (0.4+0.6*(0.5+0.5*fine.sin()).powf(2.));
+    let streaming = (0.5 + 0.5 * (TAU * (v*7. + 0.09*(TAU*u*3.).sin())).sin()).powf(2.);
     let caustic = (0.74*glint+0.16*capillary+0.10*streaming).clamp(0.,1.);
     // The white lip forms a continuously connected frothy band; its fine
     // stirring modulates the edge, not the entire cyan body.
@@ -228,7 +228,7 @@ fn sample(u: f32, v: f32) -> WaveSample {
         albedo: 1. - surface * ((1. - foam) * (0.34 - 0.32 * caustic)
             + foam * (0.19 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.43 + 0.15 * (1. - caustic)) + foam * 0.85),
+            + surface * ((1. - foam) * (0.54 + 0.15 * (1. - caustic)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
         glint: surface * (1. - foam) * (0.13 + 0.72 * glint + 0.10 * capillary + 0.05 * streaming),
@@ -360,8 +360,8 @@ impl Surface {
             || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
-            || m.reflectance != if wet { 0.21 } else { 0.15 }
-            || m.diffuse_transmission != if wet { 0.39 } else { 0. }
+            || m.reflectance != if wet { 0.12 } else { 0.15 }
+            || m.diffuse_transmission != if wet { 0.45 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
     }
@@ -371,11 +371,11 @@ impl Surface {
         m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
-        m.reflectance = if wet { 0.21 } else { 0.15 };
+        m.reflectance = if wet { 0.12 } else { 0.15 };
         // A stronger internally scattered cyan water lobe. Closed lofts
         // retain depth writes and opaque eyes/contour; independent spray
         // supplies true translucent edges rather than unsafe self-sorting.
-        m.diffuse_transmission = if wet { 0.39 } else { 0. };
+        m.diffuse_transmission = if wet { 0.45 } else { 0. };
         m.ior = if wet { 1.333 } else { 1.5 };
         m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
     }
@@ -398,7 +398,7 @@ mod tests {
             let foam = sample(t, 0.88);
             let eye = sample(t, 0.015);
             assert!(water.roughness < foam.roughness);
-            assert!(water.roughness >= 0.43, "broad moving water must not read as glossy ribbon");
+            assert!(water.roughness >= 0.54, "broad moving water must not read as glossy ribbon");
             assert!(foam.glint < 0.005);
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
@@ -441,9 +441,9 @@ mod tests {
             material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
         );
         assert!(!surface.needs_update(&material, true, true, uv));
-        assert_eq!(material.diffuse_transmission, 0.39);
+        assert_eq!(material.diffuse_transmission, 0.45);
         assert_eq!(material.alpha_mode, AlphaMode::Opaque);
-        assert_eq!(material.reflectance, 0.21);
+        assert_eq!(material.reflectance, 0.12);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);
         surface.apply(&mut material, false, true, uv);
