@@ -985,6 +985,8 @@ pub(super) fn append(
                 // Source-authenticated clinical/cleanroom wall courses.
             } else if capitol_hall::wall(&mut k,p) {
                 // Source-authenticated Capitol Hall rear architecture.
+            } else if community_hall::wall(&mut k,p) {
+                // Warm authentic community hall paneled room shell.
             } else if duluth_kitchen::wall(&mut k,p) {
                 // Original kitchen framed rear plaster, glazing and cutaway side walls.
             } else if campus_library::wall(&mut k,p) {
