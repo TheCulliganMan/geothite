@@ -406,7 +406,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2NorthMnStCloudArrivalText",
                 &[
                     "SERA: REED! You saw what happened at the relay. FINN could be next.",
-                    "Give me the radio. ICE is taking a drill north. I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
+                    "Give me the radio. I don't know which shaft FINN is in. ICE is taking a drill north. Follow the missing water.",
+                    "I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
                     "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
                     "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
                 ],
@@ -1022,7 +1023,8 @@ fn add_reply(
         let solo = "MnCharacterSeraNarrowWarning";
         text(room, solo, &[
             "SERA: I heard FINN's voice on the relay. I got the radio from REED.",
-            "ICE is taking a drill north. I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
+            "I don't know which shaft FINN is in. ICE is taking a drill north. Follow the missing water.",
+            "I warned BRAINERD. The ranger needs someone with the WIND BADGE.",
             "If you haven't got it, visit SAVEN at the southwest ST CLOUD GYM. He gives HM FLY to his winners. We may need you to fly back fast.",
             "Then take ROUTE 6 north to BRAINERD. Find the ranger at the lake!",
         ]);

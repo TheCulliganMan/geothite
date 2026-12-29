@@ -455,7 +455,7 @@ fn northern_sera_points_to_wind_badge_before_brainerd_expedition() -> anyhow::Re
     assert!(maps["MnStCloud"].events.warps.iter().any(|w|(w.x,w.y)==(37,5)
         && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnStCloudStation")));
     assert!(connects("MnStCloud","south","MnR05C00R00"));
-    let words=["needs someone with the WIND BADGE","If you haven't got it","SAVEN","southwest ST CLOUD GYM","HM FLY","ROUTE 6 north to BRAINERD"];
+    let words=["which shaft FINN is in","ICE is taking a drill north","Follow the missing water","needs someone with the WIND BADGE","If you haven't got it","SAVEN","southwest ST CLOUD GYM","HM FLY","ROUTE 6 north to BRAINERD"];
     let solo=source_text("MnStCloud","MnCharacterSeraNarrowWarning");
     for word in words {assert!(solo.contains(word),"narrow route lost required cue: {word}");}
     // The mandatory real arrival speaks before either receipt and supplies
