@@ -568,6 +568,9 @@ mod tests {
                     exit_condition: ExitCondition::DontExit,
                     ..default()
                 })
+                // This test creates a real image render target, not a window.
+                // Rust's test worker cannot own Windows' main-thread Winit event loop.
+                .disable::<bevy::winit::WinitPlugin>()
                 .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>(),
         );
         load_internal_asset!(
