@@ -3369,6 +3369,40 @@ mod tests {
     }
 
     #[test]
+    fn casserogre_crown_and_side_crust_form_connected_broad_masses() {
+        let p:Vec<_>=HOTDISH.parts.iter().filter(|p|p.species=="casserogre").collect();
+        let get=|name:&str|*p.iter().find(|p|p.name==name).unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let body=get("coarse irregular baked potato crust body");
+        let head=get("molten casserole ogre head");
+        for i in 0..3 {
+            let l=get(&format!("baked tater tot crown/back ridge left{i}"));
+            let r=get(&format!("baked tater tot crown/back ridge right{i}"));
+            for part in [l,r] {
+                assert!(part.positions.iter().filter(|&&v|inside(head,v)||inside(body,v)).count()>145);
+            }
+            if i<2 {
+                assert!(l.positions.iter().filter(|&&v|inside(r,v)).count()>60);
+                assert!(r.positions.iter().filter(|&&v|inside(l,v)).count()>60);
+            }
+            for side in ["left","right"] {
+                let root=get(&format!("irregular intact crisp potato ridge {side}{i}"));
+                assert!(root.positions.iter().filter(|&&v|inside(head,v)||inside(body,v)).count()>155);
+            }
+        }
+    }
+
+    #[test]
     fn casserogre_broad_jagged_mouth_and_cooked_crust_arms() {
         let parts:Vec<_>=HOTDISH.parts.iter().filter(|p|p.species=="casserogre").collect();
         assert_eq!(parts.len(),45);
