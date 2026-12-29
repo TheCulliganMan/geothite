@@ -97,7 +97,15 @@ fn rear_wall(k:&mut Kit<'_>,x:usize){
         let pillar=matches!(x,0|4|8|9|12|13|17|21);
         if pillar {
             k.block([1.2,14.8,3.5,32.5,4.5,5.2],WALNUT);
-            for xx in [3.,7.,11.] {k.block([xx,xx+1.35,5.0,31.8,5.2,5.65],GOLD);}
+            k.block([0.85,15.15,3.35,4.55,4.65,6.25],EDGE);
+            k.block([0.85,15.15,30.65,32.5,4.65,6.25],EDGE);
+            k.block([1.3,14.7,4.55,5.0,5.0,5.9],GOLD);
+            k.block([1.3,14.7,30.2,30.65,5.0,5.9],GOLD);
+            for xx in [3.,7.,11.] {
+                k.block([xx-0.32,xx+1.65,5.0,30.2,5.2,5.52],DARK);
+                k.block([xx,xx+1.35,5.3,29.9,5.52,5.94],GOLD);
+                k.block([xx+0.24,xx+0.44,6.0,29.2,5.94,6.05],CREAM);
+            }
             return;
         }
         k.block([1.4,14.6,9.2,25.4,4.5,5.0],DARK);
@@ -106,6 +114,15 @@ fn rear_wall(k:&mut Kit<'_>,x:usize){
         k.block([4.15,11.85,12.1,22.5,5.6,5.75],NAVY);
         k.block([5.15,10.85,13.1,21.5,5.75,5.88],CREAM);
         k.block([5.8,10.2,13.9,20.8,5.88,5.99],GLASS);
+        // Inset gilt mount and little raised portrait silhouette,
+        // matching the original framed memorial rather than glass tiles.
+        k.block([1.8,14.2,9.35,9.9,5.02,5.86],GOLD);
+        k.block([2.2,13.8,24.15,24.72,5.40,5.92],GOLD);
+        k.block([2.75,3.0,10.45,23.95,5.43,5.82],GOLD);
+        k.block([13.0,13.25,10.45,23.95,5.43,5.82],GOLD);
+        k.block([7.08,8.92,17.25,19.6,5.99,6.10],CREAM);
+        k.block([6.35,9.65,14.75,17.25,5.99,6.08],NAVY);
+        k.block([7.1,8.9,14.35,15.35,6.08,6.14],GOLD);
     }
 }
 fn emblem(k:&mut Kit<'_>){
@@ -129,11 +146,11 @@ fn emblem(k:&mut Kit<'_>){
 fn archive(k:&mut Kit<'_>,x:usize,z:usize){
     let frontness=(z-4) as f32/6.;
     let inward=matches!(x,5|16);
-    let base_h=10.8-frontness*2.45;
-    let shelf_h=base_h+if inward {12.0-frontness*2.0}else{16.0-frontness*3.0};
+    let base_h=12.8-frontness*2.45;
+    let shelf_h=base_h+if inward {9.6-frontness*1.1}else{12.8-frontness*1.8};
     let books=[
-        [0.08,0.21,0.30],[0.13,0.32,0.43],[0.24,0.43,0.48],
-        [0.13,0.21,0.32],[0.29,0.20,0.13],[0.18,0.31,0.37],
+        [0.045,0.105,0.17],[0.08,0.19,0.29],[0.13,0.29,0.38],
+        [0.075,0.14,0.23],[0.21,0.13,0.09],[0.12,0.23,0.29],
     ];
 
     // Separate raised base and substantial drawer carcass. A small setback around every
@@ -207,21 +224,25 @@ fn archive(k:&mut Kit<'_>,x:usize,z:usize){
             k.block([a,b,y,y+0.14,29.40,29.45],EDGE);
         }
     }
-    for j in 0..5 {
-        let left=1.65+j as f32*2.56;
-        let width=2.00+((x+z+j)%3) as f32*0.14;
+    // Many slender archival volumes, just as the restored source's long
+    // indigo rows. The deep dark gap behind each binding and the raised
+    // gold label are actual shelf geometry, not another broad blue slab.
+    // Reduce saturated exposed front covers and let walnut dominate.
+    for j in 0..10 {
+        let left=1.52+j as f32*1.28;
+        let width=0.95+((x+z+j)%3) as f32*0.09;
         let bottom=base_h+0.53;
-        let height=(shelf_h-bottom-0.64)*(0.76+((x*3+z+j)%4) as f32*0.055);
-        let depth=lip-0.64-((x+j)%2) as f32*0.37;
+        let height=(shelf_h-bottom-0.64)*(0.70+((x*3+z+j)%4) as f32*0.055);
+        let depth=lip-1.05-((x+j)%3) as f32*0.22;
         let c=books[(x+z+j)%books.len()];
-        k.block([left,left+width,bottom,bottom+height,back+0.56,depth],c);
-        k.block([left+0.10,left+width-0.10,bottom+0.52,bottom+0.78,depth,depth+0.13],CREAM);
-        k.block([left+0.10,left+width-0.10,bottom+height-0.48,bottom+height-0.24,depth,depth+0.13],EDGE);
-        if (x+j)%3==1 {
-            k.block([left+0.32,left+width-0.22,bottom+height,bottom+height+0.10,back+1.15,depth-0.38],CREAM);
+        k.block([left,left+width,bottom,bottom+height,back+1.45,depth],c);
+        k.block([left+0.08,left+width-0.09,bottom+0.55,bottom+0.72,depth,depth+0.09],GOLD);
+        k.block([left+0.10,left+width-0.10,bottom+height-1.28,bottom+height-0.70,depth,depth+0.09],CREAM);
+        k.block([left+0.12,left+width-0.12,bottom+height-0.47,bottom+height-0.29,depth,depth+0.09],GOLD);
+        if j%3==0 {
+            k.block([left+0.18,left+width-0.13,bottom+height,bottom+height+0.09,back+1.72,depth-0.27],CREAM);
         }
     }
-
     // Archive catalogues on the actual drawer top. A few plaques and open
     // ledgers, not identical blocks on every cabinet. Their recessed placement
     // leaves the burgundy court visible in front of both archive banks.
@@ -280,11 +301,12 @@ fn archive(k:&mut Kit<'_>,x:usize,z:usize){
         side(k,0.16,0.70,base_h+0.35,shelf_h-0.55,2.2,14.0,DARK);
         side(k,0.08,0.44,base_h+0.16,base_h+0.52,1.85,14.4,GOLD);
         side(k,0.10,0.42,shelf_h-0.72,shelf_h-0.42,1.9,14.4,EDGE);
-        for j in 0..5 {
-            let a=2.40+j as f32*2.22;
-            let bh=(shelf_h-base_h-1.15)*(0.78+((x+z+j)%3) as f32*0.075);
-            side(k,0.05,0.36,base_h+0.56,base_h+0.56+bh,a,a+1.86,books[(z+j+1)%books.len()]);
-            side(k,0.02,0.05,base_h+1.08,base_h+1.32,a+0.15,a+1.72,CREAM);
+        for j in 0..9 {
+            let a=2.40+j as f32*1.24;
+            let bh=(shelf_h-base_h-1.15)*(0.70+((x+z+j)%3) as f32*0.075);
+            side(k,0.08,0.35,base_h+0.56,base_h+0.56+bh,a,a+0.96,books[(z+j+1)%books.len()]);
+            side(k,0.04,0.08,base_h+1.08,base_h+1.26,a+0.10,a+0.88,GOLD);
+            side(k,0.025,0.04,base_h+bh-0.78,base_h+bh-0.24,a+0.10,a+0.88,CREAM);
         }
     }
 }
@@ -413,6 +435,24 @@ mod tests {
         assert_eq!(side_books(&outer,true),0,"only the authentic inward faces need these extra volumes");
     }
 
+    #[test]
+    fn ceremonial_runner_overlap_keeps_the_full_gold_border_clear_at_the_throat() {
+        // The GPU chart uses this precise kind-22 signed-edge recipe.
+        // Preserve the source rectangle and the entry extent, while
+        // keeping the full 6.4-unit gold braid away from its center.
+        let shader=include_str!("../voxel_surface.wesl");
+        assert_eq!(shader.matches("min(runner.y+18.,64.-runner.y)").count(),1);
+        let edge=|x:f32,y:f32,overlap:f32| {
+            let main=(x-112.).min(240.-x).min((y-64.).min(160.-y));
+            let runner=(x-160.).min(192.-x).min((y-160.+overlap).min(224.-y));
+            main.max(runner)
+        };
+        assert_eq!(edge(176.,160.,0.),0.);
+        assert_eq!(edge(176.,160.,18.),16.);
+        for z in 150..168 {assert!(edge(176.,z as f32,18.)>6.4);}
+        assert_eq!(edge(176.,224.,18.),0.);
+        assert!(edge(159.,180.,18.)<0.);
+    }
     #[test]
     fn restored_native_hall_room_owns_every_exact_square_and_keeps_warp_level(){
         let g=GridGeometry{width:44,height:28,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
