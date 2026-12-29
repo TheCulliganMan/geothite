@@ -563,6 +563,9 @@ pub(super) fn sheet<'a>(
     if let Some(light) = landscape::Light::for_time(&source.art_key.time_of_day) {
         seasons::apply(&mut classic, tiles, &source.tileset.tileset_id, ground, light);
     }
+    if let Some(colors) = regional_flowers::route8_dormant_night(source, layout, tiles, ground) {
+        classic.tiles.to_mut()[3].palette = colors;
+    }
     if let Some(landscape) = &classic.landscape {
         landscape.cabin_ground(&mut classic.tiles);
     }
