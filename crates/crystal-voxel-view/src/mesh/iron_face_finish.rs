@@ -16,6 +16,7 @@ fn owner(
     shapes: &[CellShape],
     g: &GridGeometry,
     p: Vec3,
+    wall_like: bool,
 ) -> Option<(usize, IVec2, bool)> {
     let x = ((p.x - g.origin_x) / g.tile_width).floor() as i32;
     let z = ((p.z - g.origin_z) / g.tile_height).floor() as i32;
@@ -29,7 +30,17 @@ fn owner(
     (region(map)
         && !t.priority
         && super::outdoor_mountains::permanent(&t.source, shapes[i])
-        && iron_shelves::site(map, local.to_array(), &t.source))
+        && (iron_shelves::site(map, local.to_array(), &t.source)
+            || (wall_like
+                && frame
+                    .terrace_datum
+                    .as_ref()
+                    .is_some_and(|d| !d.walkable_mineral.is_empty())
+                && iron_shelves::mine_wall_site(map, local.to_array(), &t.source)
+                && !super::outdoor_mountains::walking_surface(
+                    frame,
+                    bevy::prelude::UVec2::new(x as u32, z as u32),
+                ))))
     .then_some((i, local, map == EAST))
 }
 
@@ -87,8 +98,9 @@ pub(super) fn finish(
         } else {
             center
         };
-        if owner(frame, cells, shapes, g, inside)
-            .or_else(|| owner(frame, cells, shapes, g, center))
+        let wall_like = n.y.abs() < 0.8;
+        if owner(frame, cells, shapes, g, inside, wall_like)
+            .or_else(|| owner(frame, cells, shapes, g, center, wall_like))
             .is_none()
         {
             indices.extend_from_slice(tri);
@@ -115,6 +127,145 @@ fn mineral_tag_retains_exact_source_phase() {
         assert_eq!(tag, [uv[0] - 200_000., uv[1]]);
         assert_eq!(tag[0] + 200_000., uv[0]);
         assert!(tag[0] < -200_000.);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn mine_wall_strata_tags_only_original_blocked_faces_in_both_seasons() {
+    use crate::mesh::tests::{frame, source_with_tile};
+    use bevy::prelude::{IVec2, UVec2};
+    let mut f = frame(
+        4,
+        4,
+        (0..16)
+            .map(|i| {
+                source_with_tile(
+                    0x72,
+                    (i % 4) as u8,
+                    (i / 4) as u8,
+                    if i / 4 < 2 { 60 } else { 76 },
+                )
+            })
+            .collect(),
+    );
+    f.map_id = WEST.into();
+    f.grid_origin = IVec2::new(76, 32);
+    // Native $a0 donor $72 at block (19,8), original upper two rows
+    // FLOOR and lower two WALL. No new cap or actor height is admitted.
+    f.terrace_datum = Some(std::sync::Arc::new(
+        crystal_render_api::VisualTerraceDatum {
+            origin: f.grid_origin,
+            size: UVec2::new(4, 4),
+            levels: vec![[0.; 4]; 16].into(),
+            water_barriers: Default::default(),
+            walkable_mineral: (0..8)
+                .map(|i| f.grid_origin + IVec2::new(i % 4, i / 4))
+                .collect::<Vec<_>>()
+                .into(),
+            open_water: None,
+        },
+    ));
+    let g = GridGeometry {
+        width: 4,
+        height: 4,
+        tile_width: 8.,
+        tile_height: 8.,
+        origin_x: 0.,
+        origin_z: 0.,
+    };
+    let draw = |frame: &VisualWorldFrame, original: &TerrainMeshData| {
+        let cells = frame.tiles.iter().collect::<Vec<_>>();
+        let shapes = cells
+            .iter()
+            .map(|t| crate::profile::shape_for_source(&t.source))
+            .collect::<Vec<_>>();
+        let mut m = original.clone();
+        finish(&mut m, frame, &cells, &shapes, &g);
+        m
+    };
+    for (snow, phase) in [(false, -40_000.), (true, -80_000.)] {
+        f.snow_ground = Some(snow);
+        let mut original = TerrainMeshData {
+            footing_heights: vec![16.; 16],
+            authored_cells: vec![None; 16],
+            ..Default::default()
+        };
+        for (p, n) in [
+            (
+                [[0., 0., 16.], [0., 0., 24.], [0., 16., 24.], [0., 16., 16.]],
+                [-1., 0., 0.],
+            ),
+            (
+                [[0., 16., 0.], [0., 16., 8.], [8., 16., 8.], [8., 16., 0.]],
+                [0., 1., 0.],
+            ),
+            (
+                [
+                    [0., 16., 16.],
+                    [0., 16., 24.],
+                    [8., 16., 24.],
+                    [8., 16., 16.],
+                ],
+                [0., 1., 0.],
+            ),
+        ] {
+            super::append_quad_colors(
+                &mut original.solid,
+                p,
+                n,
+                [[-10_500., phase]; 4],
+                [[0.35, 0.245, 0.12, 1.]; 4],
+            );
+        }
+        let finished = draw(&f, &original);
+        assert_eq!(finished.footing_heights, original.footing_heights);
+        assert_eq!(finished.authored_cells, original.authored_cells);
+        assert_eq!(finished.solid.indices.len(), original.solid.indices.len());
+        for (count, (&before, &after)) in original
+            .solid
+            .indices
+            .iter()
+            .zip(&finished.solid.indices)
+            .enumerate()
+        {
+            let (before, after) = (before as usize, after as usize);
+            assert_eq!(
+                original.solid.positions[before],
+                finished.solid.positions[after]
+            );
+            assert_eq!(
+                original.solid.normals[before],
+                finished.solid.normals[after]
+            );
+            assert_eq!(original.solid.colors[before], finished.solid.colors[after]);
+            assert_eq!(
+                finished.solid.uvs[after],
+                if count < 6 {
+                    mark_sediment(original.solid.uvs[before])
+                } else {
+                    original.solid.uvs[before]
+                }
+            );
+        }
+        let mut no_datum = f.clone();
+        no_datum.terrace_datum = None;
+        assert_eq!(draw(&no_datum, &original).solid, original.solid);
+        let mut wrong = f.clone();
+        wrong.tiles[8..12]
+            .iter_mut()
+            .for_each(|t| t.source.tile_index = 0xff);
+        assert_eq!(draw(&wrong, &original).solid, original.solid);
+        // A repacked map may retain the old pixels but grant new walking
+        // permission. The authenticated live support list takes precedence.
+        let mut walk = f.clone();
+        let origin = walk.grid_origin;
+        let datum = std::sync::Arc::make_mut(walk.terrace_datum.as_mut().unwrap());
+        datum.walkable_mineral = (0..16)
+            .map(|i| origin + IVec2::new(i % 4, i / 4))
+            .collect::<Vec<_>>()
+            .into();
+        assert_eq!(draw(&walk, &original).solid, original.solid);
     }
 }
 
