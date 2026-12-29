@@ -104,6 +104,15 @@ def profile_lathe(species,n,j,points,rows=32,sides=32):
   p=points[i];q=points[i+1]
   c=[p[k]*(1-f)+q[k]*f for k in range(7)]
   x,y,z,r,w,l,d=c
+  if species=='hissip':
+   # Original first stage has a broad upturned flattened spout with
+   # a faceted lip and real recessed throat, not a low round button.
+   u,v=math.cos(a),math.sin(a)
+   power=lambda q,e:math.copysign(abs(q)**e,q)
+   rise=clamp((z-32)/26)
+   y+=10.0*rise*rise
+   w*=.6
+   return (x+r*(1+.48*rise)*power(u,.65),y+r*(.72+.11*rise)*power(v,.69),z),pigment(w,l*(1-.80*clamp((-v-.28)*2.7)),max(d,.84*clamp((-v-.28)*2.7)))
   if species=='contrakett':
    # The adult original has an elongated flattened pressure snout,
    # not a rounded dog muzzle. Taper the lateral planes into the
@@ -135,6 +144,16 @@ def flat_shell(s,center,radii,adult):
   margin=clamp(1-abs(t-.53)*13)
   patch=clamp((math.cos(nx*29+nz*15)*math.cos(nz*26-nx*12)-.25)*1.2)*dorsal
   light=clamp((.80 if adult else .68)*pattern*dorsal+.57*margin+.12*patch)
+  if s=='hissip':
+   # Warm angular crown of chestnut shell, crisp golden edge in the
+   # packed rear sprite, not a homogeneous rounded dark oval.
+   margin=clamp(1-abs(t-.56-.025*math.cos(5*a))*12)
+   crest=clamp(1-abs(abs(nx)-.35)*8)*dorsal
+   y+=1.3*crest
+   cut=.47+.08*math.cos(2*a+.6)+.055*math.sin(3*a)
+   warm=clamp((cut-t)*16)
+   light=clamp(.92*warm+.34*margin+.25*crest)
+   return (x,y+2*dorsal*pattern,z),pigment(.06*light,.97*light,.95*(1-light))
   if s=='contrakett':
    # Real warm leather carapace with the original orange dorsal shield,
    # asymmetric violet flank patches and irregular growth boundary,
@@ -157,6 +176,19 @@ def flipper(s,n,j,root,end,w,h,scar=False):
   z=root[2]+(end[2]-root[2])*t+R*w*.32*u
   fingers=clamp(1-abs(math.cos(PI*u*2))*6)*clamp((t-.52)*7)
   light=clamp(.9-.54*fingers-.30*clamp(-v))
+  if s=='hissip':
+   # A planted broad webbed pad with three blunt raised toe lobes.
+   # The proximal root seats against the actual leg; the distal
+   # margin spreads fore-aft, with the original lowest skin kept.
+   seat=clamp((.35-t)/.35);seat=seat*seat*(3-2*seat)
+   x-=math.copysign(3.8*seat,root[0]);y+=3.0*seat;z-=1.8*seat
+   distal=clamp((t-.38)*3)
+   lobe=(.5+.5*math.cos(3*PI*u))**2
+   z+=R*distal*(4.7+2.9*lobe)
+   if v>0:y-=R*h*v*.35*distal
+   shade=clamp(1-abs(math.sin(2.5*PI*u))*6)*distal
+   light=.95*(1-.67*shade)*(1-.22*clamp(-v))
+   return (x,y,z),pigment(.035*clamp(v)*light,light,.89*(1-light))
   if s=='contrakett':
    # Broad actual flattened web. Distal edge carries three rounded
    # toe lobes, not a detached spherical mitt; original sole stays.
@@ -176,6 +208,18 @@ def flipper(s,n,j,root,end,w,h,scar=False):
   return (x,y,z),pigment(.06*clamp(v)*light,light,.88*(1-light))
  part(s,n,j,24,28,sample,0)
 def cheek(s,center,radii,front=True):
+ if s=='hissip':
+  def cheek_plane(t,a):
+   r=math.sin(PI*t);u=math.cos(a);v=math.sin(a)
+   # The wide frontal cheek rounds into squared lateral planes;
+   # keep actual max width and head crown at the original hinges.
+   x=center[0]+radii[0]*r*math.copysign(abs(u)**.76,u)
+   y=center[1]+radii[1]*math.cos(PI*t)
+   z=center[2]+radii[2]*r*math.copysign(abs(v)**.79,v)
+   rim=clamp((abs(u)-.42)*3)*clamp((t-.50)*3)
+   cheek=clamp((v-.05)*3)*clamp((.76-t)*5)
+   return (x,y,z),pigment(.16*cheek,.96*(1-.60*rim),.92*rim)
+  return part(s,'flexible facial skin','head',18,24,cheek_plane,0)
  if s=='contrakett':
   def angular_cheek(t,a):
    r=math.sin(PI*t);u=math.cos(a);v=math.sin(a)
@@ -224,7 +268,10 @@ for s,adult in [('hissip',False),('crosspout',True)]:
  profile_lathe(s,'living hollow snorkel snout','head',prof,42,36)
  # Existing arm and leg owners retained, with actual webbed rounded toes.
  for sign,arm,foot in [(-1,'left','foot_left'),(1,'right','foot_right')]:
-  tube(s,'rounded forelimb',arm,[(sign*20,45,11),(sign*28,35,15),(sign*32,27,17),(sign*33,22,18)],[8,10,8,4],lambda t,a:pigment(.04,.8,.14),rows=28,sides=20)
+  if not adult:
+   tube(s,'rounded forelimb',arm,[(sign*17,45,11),(sign*29,35,18),(sign*32,27,24),(sign*30,22,28)],[8,10,8,4],lambda t,a:pigment(.03,.94-.45*clamp((t-.54)*3),.72*clamp((t-.54)*3)),rows=28,sides=20)
+  else:
+   tube(s,'rounded forelimb',arm,[(sign*20,45,11),(sign*28,35,15),(sign*32,27,17),(sign*33,22,18)],[8,10,8,4],lambda t,a:pigment(.04,.8,.14),rows=28,sides=20)
   ell(s,'leg root',foot,(sign*21,16,2),(11,16,13),lambda t,a:pigment(.01,.29,.68),0)
   size=27 if adult else 18
   flipper(s,'opposed broad webbed foot',foot,(sign*20,12,-1),(sign*(29+size*.62),6,28),13,7)

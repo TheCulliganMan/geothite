@@ -31,3 +31,17 @@ vertices and 29,012 authored triangles, exact full model bounds.
 The exact source tests cover actual shell coverage, pressure
 snout ratio, vent/skull/root contact and floor. CPU neutral paired
 source art is not native gameplay verification.
+
+## Hissip hatchling native encounter follow-up
+
+Actual Leech Lake fishing native capture (778df) exposed a generic round
+face with low tiny spout and indistinct feet. The original packed art has
+a wide rising flattened spout, orange upper shell with dark rear underside,
+angular cheek and distinct opposed front/back limb shapes. These are now
+actual authored skin, closed recessed spout and webbed pads. Original
+Hissip floor, full/head/eye bounds and all joint anchors remain exact;
+Crosspout and Contrakett decoded assets remain byte-identical. Seven
+changed closed parts, 9,378 authored vertices and 18,704 triangles, 11,056
+evaluated runtime vertices. Direct exact source guard covers spout lip,
+actual closed root contact and foot silhouette. Source CPU comparison is
+not evidence of new native gameplay; recapture the true rod encounter.
