@@ -1015,13 +1015,11 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         }
     }
     // The main lake now freezes across both native Needle Lake sections,
-    // independently of the southern flowing outlet. Iron Descent has one
-    // enclosed two-section lake and native rod access on both banks.
+    // independently of the southern flowing outlet. The neighboring
+    // Iron Descent shoreline is open Superior, tested separately below.
     for (map, hole, land, expected, expected_flow) in [
         ("MnR06C00R00", (29,43), (30,43), 549, 0),
         ("MnR06C00R01", (28,12), (27,12), 356, 172),
-        ("MnR10C00R00", (42,34), (42,33), 189, 0),
-        ("MnR10C01R00", (9,30), (9,29), 320, 0),
     ] {
         let module = &data.maps[map];
         let model = crystal_core::world::map::OverworldMapData::from_attributes(
@@ -1501,8 +1499,8 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
             total_houses+=1;
         }
     }
-    assert_eq!(total_holes,139);
-    assert_eq!(total_houses,34);
+    assert_eq!(total_holes,136); // three former Superior holes removed
+    assert_eq!(total_houses,33); // former Superior shack removed
     let mut time=TimeState::default();
     let cold=(1..=28).find_map(|day|{
         let date=GameDate::new(2026,1,day);
@@ -1546,6 +1544,89 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
         assert!(winter_water::ice_shack_origin(name,safe).is_none());
         data.overworld_session_for_traversal_with_state(name,safe,state.frame_counter,mode.traversal_state(),Some(&state))?;
         assert!(module.attributes.fishing_group.is_some());
+    }
+    Ok(())
+}
+
+/// Route10's one open south-edge component is the actual Superior shore,
+/// not a landlocked lake. All 509 native water cells stay open, old erroneous
+/// walking saves recover to native banks, and FAY remains an inland angler.
+#[test]
+#[ignore="requires exact Northstar winter-region controller pack"]
+fn iron_descent_native_superior_stays_open_and_fay_moves_inland() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::state::OverworldMemory;
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{collision::{permissions,sample_raw_collision,sample_collision},map::{OverworldMapData,TilePosition},movement::MovementMode};
+    let (root,runtime)=super::super::badge_trails::load();let data=runtime.data();
+    let mut time=TimeState::default();let warm=GameDate::new(2026,7,1);
+    let cold=(1..=28).find_map(|day|{let date=GameDate::new(2026,1,day);time.update_server_datetime(date,12,0,0);winter_water::snow_cover(&time).then_some(date)}).expect("actual snowfall");
+    let fay="MN_ICE_FISHER_R10C01R00_FAY";
+    for (name,bank_pos,water_pos,deep,expected) in [
+        ("MnR10C00R00",(42,33),(42,34),(52,38),189),
+        ("MnR10C01R00",(9,29),(9,30),(30,38),320),
+    ] {
+        let m=&data.maps[name];let model=OverworldMapData::from_attributes(name,&m.attributes,m.blocks.clone());
+        let tiles=data.tileset_collision(&m.attributes.tileset_name)?;let(w,h)=(model.width*2,model.height*2);
+        let raw=|p|sample_raw_collision(&model,&tiles,p).expect("native Superior cell").permission;
+        let pos=|(x,y)|TilePosition::new(x,y);let land=pos(bank_pos);let water=pos(water_pos);let deep=pos(deep);
+        assert!(!winter_water::seasonal_water_map(name));assert!(winter_water::superior_descent(name));
+        assert!(winter_water::interior_ice_holes(name).is_empty()&&winter_water::ice_shack_origins(name).is_empty());
+        assert!(!m.objects.iter().any(|o|o.script==fay));assert_eq!(raw(land),permissions::FLOOR);assert_eq!(raw(water),permissions::WATER);assert_eq!(raw(deep),permissions::WATER);
+        assert!(m.attributes.fishing_group.is_some());
+        let mut count=0;
+        for y in 0..h as i16 {for x in 0..w as i16 {
+            let p=pos((x,y));let role=raw(p);
+            if role==permissions::WATER{count+=1;}
+            assert!(!winter_water::seasonal_raw_at(name,p,role));assert!(!winter_water::ice_hole(name,p,w,h));
+            for phase in [Phase::Native,Phase::Open,Phase::Frozen,Phase::FrozenLocked] {assert_eq!(winter_water::effective_permission(name,phase,p,w,h,role),role);}
+        }}
+        assert_eq!(count,expected);
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,bank_pos,false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        for date in [warm,cold] {
+            state.time.update_server_datetime(date,12,0,0);
+            state.badges.johto[data.field_moves.surf.badge.index]=true;
+            let mut world=data.overworld_session_for_traversal_with_state(name,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+            assert_eq!(world.map.seasonal_water,Phase::Native);world.player.facing=Direction::Down;
+            assert_eq!(data.checked_fishing_water_target(&state,&world)?,water);
+            assert_eq!(sample_collision(&world.map,&world.tileset,water).unwrap().permission,permissions::WATER);
+            // Native surfing remains legal, even in settled snow.
+            data.overworld_session_for_traversal_with_state(name,water,state.frame_counter,MovementMode::Surf.traversal_state(),Some(&state))?;
+            state.overworld=OverworldMemory::Active{map_name:name.into(),tile:deep,facing:Direction::Down,mode:MovementMode::Normal};
+            data.restore_seasonal_ice_landing(&mut state)?;
+            let (_,shore,_,mode)=state.overworld.snapshot_identity().expect("saved Superior shore");
+            assert_ne!(shore,deep);assert_eq!(mode,MovementMode::Normal);
+            assert!(matches!(raw(shore),permissions::FLOOR|permissions::TALL_GRASS));
+            assert!(shore.x.abs_diff(deep.x)+shore.y.abs_diff(deep.y)<=13);
+            data.overworld_session_for_traversal_with_state(name,shore,state.frame_counter,mode.traversal_state(),Some(&state))?;
+            state.overworld=OverworldMemory::Active{map_name:name.into(),tile:deep,facing:Direction::Down,mode:MovementMode::Surf};
+            data.restore_seasonal_ice_landing(&mut state)?;
+            assert_eq!(state.overworld.snapshot_identity().unwrap().1,deep);
+            state.overworld=OverworldMemory::Active{map_name:name.into(),tile:land,facing:Direction::Down,mode:MovementMode::Normal};
+            data.restore_seasonal_ice_landing(&mut state)?;
+            assert_eq!(state.overworld.snapshot_identity().unwrap().1,land);
+        }
+    }
+    let name="MnR11C00R01";let m=&data.maps[name];let model=OverworldMapData::from_attributes(name,&m.attributes,m.blocks.clone());let tiles=data.tileset_collision(&m.attributes.tileset_name)?;
+    let actor=TilePosition::new(7,18);let hole=TilePosition::new(8,18);let fishing=TilePosition::new(9,18);
+    assert!(m.objects.iter().any(|o|o.script==fay&&(o.x,o.y)==(7,18)));
+    assert_eq!(data.maps.values().flat_map(|m|m.objects.iter()).filter(|o|o.script==fay).count(),1);
+    assert!(m.objects.iter().any(|o|o.script=="MN_ICE_FISHER_R11_BASALT_IVAR"&&(o.x,o.y)==(10,36)));
+    assert_eq!(data.trainers.get(fay).expect("stable Fay trainer").party.iter().map(|p|(p.species.as_str(),p.level)).collect::<Vec<_>>(),vec![("SCUTLET",38),("BARBELISK",40)]);
+    for p in [actor,hole,fishing] {assert_eq!(sample_raw_collision(&model,&tiles,p).unwrap().permission,permissions::WATER);}
+    assert!(winter_water::ice_hole(name,hole,model.width*2,model.height*2));
+    let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),name,(5,17),false,false,false,&[]);let mut state=controller.shell.shell.session().state().clone();
+    state.badges.johto[data.field_moves.surf.badge.index]=true;
+    for (date,phase) in [(warm,Phase::Open),(cold,Phase::Frozen)] {
+        state.time.update_server_datetime(date,12,0,0);
+        let world=data.overworld_session_for_traversal_with_state(name,TilePosition::new(5,17),state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+        assert_eq!(world.map.seasonal_water,phase);let event=world.objects.iter().find(|o|o.script==fay).expect("Fay actual native object");
+        assert_eq!(world.is_object_visible(event),phase==Phase::Frozen);
+        if phase==Phase::Frozen {
+            let mut on_ice=data.overworld_session_for_traversal_with_state(name,fishing,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;on_ice.player.facing=Direction::Left;
+            assert_eq!(data.checked_fishing_water_target(&state,&on_ice)?,hole);
+        }
     }
     Ok(())
 }

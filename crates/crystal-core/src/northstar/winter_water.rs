@@ -3,6 +3,14 @@ use crate::world::collision::{PlayerTraversalState, permissions};
 use crate::world::map::TilePosition;
 use super::weather::{Region, Sky};
 
+/// Both Iron Descent chunks contain the same open Superior shoreline.
+/// The source labels this one connected south-edge component "Superior
+/// glimpse below the road". No inland standing water exists on these maps.
+/// Kept explicit for restoring old saves from the formerly frozen shore.
+pub fn superior_descent(map: &str) -> bool {
+    matches!(map, "MnR10C00R00" | "MnR10C01R00")
+}
+
 /// Natural outdoor ice may cause one extra step. Authored indoor puzzles keep native sliding.
 /// Standing lakes freeze, including inland waters on routes near Superior.
 /// Waterfalls, open Superior and permanent magical ice keep authored collision.
@@ -15,7 +23,6 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnR01C00R00" | "MnR03C00R01" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
         | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
-        | "MnR10C00R00" | "MnR10C01R00"
         | "MnR14C00R00" | "MnR14C01R00" | "MnR14C01R01")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
@@ -223,8 +230,6 @@ pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
         "MnR09C00R00" => &[(57,31),(13,7)],
         "MnR09C01R00" => &[(3,31),(56,4),(55,32)],
         "MnR09C01R01" => &[(13,15)],
-        "MnR10C00R00" => &[(59,32)],
-        "MnR10C01R00" => &[(17,33),(3,35)],
         "MnR11C00R01" => &[(8,18),(11,36)],
         "MnR11C00R02" => &[(11,12)],
         "MnR12C00R00" => &[(31,26),(50,15),(26,10)],
@@ -273,7 +278,6 @@ pub fn ice_shack_origins(map:&str)->&'static [(i16,i16)] {
         "MnR08C00R00" => &[(20,18)],
         "MnR08C00R01" => &[(44,22)],
         "MnR09C00R00" => &[(56,28)],
-        "MnR10C01R00" => &[(18,30)],
         "MnR12C00R00" => &[(30,28)],
         "MnR13C00R00" => &[(10,12)],
         "MnR13C00R01" => &[(54,16)],
@@ -355,10 +359,6 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR09C00R00" => &[(54,24),(55,39),(15,11)],
         "MnR09C01R00" => &[(7,32),(54,7),(59,31)],
         "MnR09C01R01" => &[(15,19)],
-        // Iron Range Descent has one connected lake, not an active river.
-        // Upper east-bank landing is an authored native fishing site.
-        "MnR10C00R00" => &[(42,34)],
-        "MnR10C01R00" => &[(9,30),(27,33)],
         "MnR14C00R00" => &[(17,12),(14,21),(32,5)],
         "MnR14C01R00" => &[(24,21)],
         "MnR14C01R01" => &[(18,5),(22,3)],
@@ -418,6 +418,35 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn iron_descent_superior_never_changes_raw_water_or_creates_ice_props() {
+        for (map,w,h) in [("MnR10C00R00",64,40),("MnR10C01R00",32,40)] {
+            assert!(superior_descent(map));assert!(!seasonal_water_map(map));
+            assert!(interior_ice_holes(map).is_empty()&&ice_shack_origins(map).is_empty());
+            for snow in [false,true] { for badge in [false,true] { for surface in [false,true] {
+                for traversal in [PlayerTraversalState::Walk,PlayerTraversalState::Surf] {
+                    assert_eq!(phase_for(map,snow,badge,surface,traversal,Phase::Frozen),Phase::Native);
+                }
+            }}}
+            for y in 0..h as i16 { for x in 0..w as i16 {
+                let p=TilePosition::new(x,y);
+                assert!(!seasonal_basin(map,p));assert!(!ice_hole(map,p,w,h));
+                assert!(ice_shack_origin(map,p).is_none());
+                for raw in [permissions::WATER,permissions::WALL,permissions::FLOOR,permissions::WATERFALL] {
+                    assert_eq!(effective_permission(map,Phase::Frozen,p,w,h,raw),raw);
+                    assert_eq!(effective_permission(map,Phase::FrozenLocked,p,w,h,raw),raw);
+                    assert_eq!(effective_permission(map,Phase::Open,p,w,h,raw),raw);
+                }
+            }}
+        }
+        // FAY's inland pond is a separate frozen basin, with an existing hole.
+        let name="MnR11C00R01";let pos=TilePosition::new(7,18);let hole=TilePosition::new(8,18);
+        assert!(!superior_descent(name));assert!(standing_basin(name,pos));
+        assert_eq!(effective_permission(name,Phase::Frozen,pos,64,48,permissions::WATER),permissions::FLOOR);
+        assert!(ice_hole(name,hole,64,48));
+        assert_eq!(effective_permission(name,Phase::Frozen,hole,64,48,permissions::WATER),permissions::WATER);
+    }
 
     #[test]
     fn earlier_closed_ponds_freeze_without_opening_a_pre_surf_shortcut() {
@@ -495,7 +524,7 @@ mod tests {
         assert_eq!(phase_for(map,false,true,true,PlayerTraversalState::Walk,Phase::Frozen),Phase::Frozen);
         assert_eq!(phase_for(map,true,true,true,PlayerTraversalState::Surf,Phase::Open),Phase::Open);
         assert_eq!(effective_permission(map,Phase::Frozen,ice,64,48,permissions::WATERFALL),permissions::WATERFALL);
-        for map in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
+        for map in ["MnR10C00R00","MnR10C01R00","MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
             assert!(!seasonal_water_map(map));
             assert_eq!(effective_permission(map,Phase::Frozen,p(24,24),64,48,permissions::WATER),permissions::WATER);
         }
@@ -522,7 +551,7 @@ mod tests {
             }}
             assert_eq!(effective_permission(map,Phase::Frozen,hole,128,128,permissions::WATER),permissions::WATER);
         }
-        for map in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
+        for map in ["MnR10C00R00","MnR10C01R00","MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
             assert!(ice_shack_origins(map).is_empty());
             assert!(interior_ice_holes(map).is_empty());
         }

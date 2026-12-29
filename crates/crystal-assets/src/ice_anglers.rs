@@ -404,10 +404,13 @@ const ANGLERS: &[Angler] = &[
         after: &["Don't block the", "open fishing hole."],
     },
     Angler {
-        map: "MnR10C01R00",
+        // Relocate the same seasonal trainer to the first inland kettle
+        // pond above Superior. Keep the original ID, flag and list position
+        // so previously saved victory/rematch identity is not reallocated.
+        map: "MnR11C00R01",
         suffix: "R10C01R00_FAY",
         name: "FAY",
-        tile: [16, 33],
+        tile: [7, 18],
         woman: true,
         team: &[("SCUTLET", 38), ("BARBELISK", 40)],
         seen: &[

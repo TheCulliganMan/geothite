@@ -622,11 +622,38 @@ impl GameDataSet {
         use crystal_core::northstar::winter_water as winter;
         use crystal_core::state::OverworldMemory;
         let Some((name,tile,_,mode))=state.overworld.snapshot_identity() else{return Ok(())};
-        if mode.traversal_state()!=PlayerTraversalState::Walk || !winter::seasonal_water_map(name){return Ok(())}
+        let retired_superior=winter::superior_descent(name);
+        if mode.traversal_state()!=PlayerTraversalState::Walk || !(winter::seasonal_water_map(name)||retired_superior){return Ok(())}
         let name=name.to_owned();
         let module=self.map_module(&name)?;
         let mut map=OverworldMapData::from_attributes(&name,&module.attributes,module.blocks.clone());
         let tileset=self.tileset_collision(&module.attributes.tileset_name)?;
+        if retired_superior {
+            // Earlier builds incorrectly froze this exact coast. An old
+            // walking save on original WATER cannot stand on the restored
+            // lake. Rescue only that invalid position; Surf and dry land
+            // were filtered above, never change flags, party or traversal.
+            use crystal_core::world::collision::{permissions,sample_raw_collision};
+            let raw=|p|sample_raw_collision(&map,&tileset,p).map(|s|s.permission);
+            if raw(tile)!=Some(permissions::WATER){return Ok(())}
+            let mut candidates=Vec::new();
+            for y in 0..(map.height*2)as i16 {for x in 0..(map.width*2)as i16 {
+                let p=TilePosition::new(x,y);
+                if !matches!(raw(p),Some(permissions::FLOOR|permissions::TALL_GRASS))
+                    || module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                    || module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                    || module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(x,y))
+                    || module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(x,y)) {continue}
+                if Self::can_occupy_runtime_tile(&map,&tileset,p,PlayerTraversalState::Walk) {
+                    candidates.push((x.abs_diff(tile.x)+y.abs_diff(tile.y),y,x));
+                }
+            }}
+            let Some((_,y,x))=candidates.into_iter().min() else {
+                anyhow::bail!("Superior compatibility: no free native bank at {name} ({},{})",tile.x,tile.y)
+            };
+            if let OverworldMemory::Active{tile,..}=&mut state.overworld{*tile=TilePosition::new(x,y);}
+            return Ok(())
+        }
         let added_hole=winter::interior_ice_holes(&name).contains(&(tile.x,tile.y));
         let added_shack=winter::ice_shack_origin(&name,tile).is_some();
         let added_angler=module.objects.iter().any(|o|winter::ice_fisher(&o.script)
