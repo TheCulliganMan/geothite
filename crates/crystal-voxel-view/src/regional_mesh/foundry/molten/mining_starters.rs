@@ -186,6 +186,29 @@ mod tests {
         }
     }
     #[test]
+    fn mesablast_adult_window_is_rectangular_and_visible_over_lower_steel_ribs() {
+        let p: Vec<_>=ART.parts.iter().filter(|p|p.species=="mesablast").collect();
+        let core=p.iter().find(|p|p.name=="recessed glowing hearth core").unwrap();
+        let ribs:Vec<_>=p.iter().filter(|p|p.name=="inset heat resistant hearth grille").collect();
+        assert_eq!(ribs.len(),3);
+        // Across the full central window, the glowing geometric panel is
+        // in front of every opaque armor and the cooling ribs below it.
+        for y in 27..41 {
+            for x in -10..=10 {
+                let inset=p.iter().find(|p|p.name=="red furnace hearth door inset").unwrap();
+                let h=depth(core,x as f32,y as f32,1.).max(depth(inset,x as f32,y as f32,1.));
+                assert!(h.is_finite());
+                assert!(p.iter().filter(|q|q.name!=core.name
+                    && q.name!="red furnace hearth door inset")
+                    .all(|q|depth(q,x as f32,y as f32,1.) < h));
+            }
+        }
+        let points=p.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-65.32127,-1.06493,-38.),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(63.01533,98.,36.44252),0.0001));
+    }
+    #[test]
     fn cindore_molten_grin_is_attached_and_rear_vein_continues_through_actual_ore() {
         let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="cindore").collect();
         let mouth=parts.iter().find(|p|p.name=="glowing Cindore lower mouth seam" && p.joint=="head").unwrap();

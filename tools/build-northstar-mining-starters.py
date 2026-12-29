@@ -34,7 +34,7 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
  # planar normal field on the closed indexed skin. Snap the true local
  # surface gradient toward the nearest stone-plane orientation, with a
  # smaller continuous component at the crease. No vertex or joint changes.
- faceted=species=='cindore' and name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets','heavy articulated ore shoulder','faceted articulated ore fist')
+ faceted=(species=='mesablast' and name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','faceted articulated ore fist','armored rear firebox corner buttress','armored furnace door surround','heavy articulated ore shoulder')) or species=='cindore' and name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets','heavy articulated ore shoulder','faceted articulated ore fist')
  def native_normal(v):
   n=Vector((v.normal.x,v.normal.z,-v.normal.y))
   if faceted:
@@ -44,7 +44,7 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
      az=k*PI/4
      candidates.append(Vector((math.cos(elev)*math.cos(az),math.sin(elev),math.cos(elev)*math.sin(az))))
    plane=max(candidates,key=n.dot)
-   n=(.30*n+.70*plane).normalized()
+   n=((.45*n+.55*plane) if species=="mesablast" else (.30*n+.70*plane)).normalized()
   return [round(q,6)for q in n]
  parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],
    normals=[native_normal(v)for v in m.vertices],
@@ -193,7 +193,7 @@ def shoulder_firebox(species,side,arm):
  def box(t,a):
   q=t*(len(profile)-1);i=min(len(profile)-2,int(q));f=q-i
   r,z=[profile[i][k]*(1-f)+profile[i+1][k]*f for k in (0,1)]
-  u,v=math.cos(a),math.sin(a);x=21*r*math.copysign(abs(u)**.65,u);y=23*r*math.copysign(abs(v)**.68,v)
+  u,v=math.cos(a),math.sin(a);x=21*r*math.copysign(abs(u)**(.40+.25*clamp((.9-r)*5)),u);y=23*r*math.copysign(abs(v)**(.40+.28*clamp((.9-r)*5)),v)
   x+=side*(2.2*r*v+6.4*clamp((abs(z)-12)*.17)*(1-r*r));y+=3.8*clamp((abs(z)-12)*.17)*(1-r*r);z+=2.1*r*v
   inside=clamp((.64-r)*9)*clamp((abs(z)-11)*.5)
   rim=clamp((r-.58)*4)*clamp((.98-r)*8)*clamp((v+.5)*1.65)
@@ -319,15 +319,31 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
    r=profile[k][0]*(1-u)+profile[k+1][0]*u;y=profile[k][1]*(1-u)+profile[k+1][1]*u
    heat=clamp((.84-t)*12)*clamp((t-.69)*16)
    band=clamp((.55+.45*math.cos((y-77)*PI*.42))*.6)
-   return(r*math.cos(a),y,r*math.sin(a)),pigment(.03*band,.88*heat,.96*(1-heat))
+   # Cut an octagonal stack: still the same physically hollow flue,
+   # preserving the radius at the cardinal faces and soot bore.
+   sector=(a+PI/8)%(PI/4)-PI/8
+   R=r*math.cos(PI/8)/math.cos(sector)
+   return(R*math.cos(a),y,R*math.sin(a)),pigment(.13*band,.88*heat,.96*(1-heat))
   mesh_part(species,'hollow flared iron furnace chimney and recessed bore','crest',65,30,flue,0)
   # True dimensioned raised hearth surround and inset material core.
-  rock(species,'armored furnace door surround','body',(0,33,23),(21,21,6),.5,.05,20,24,.27)
-  rock(species,'red furnace hearth door inset','body',(0,33,29),(12,15,4),.8,.96,18,22,.32)
+  rock(species,'armored furnace door surround','body',(0,33,23),(21,21,6),.5,.05,20,24,.19)
+  def door(t,a):
+   u,v=math.cos(a),math.sin(a);r=wave(t)**.32
+   x=13*r*math.copysign(abs(u)**.36,u)
+   y=33-15*math.copysign(abs(math.cos(PI*t))**.46,math.cos(PI*t))
+   z=29+4*r*math.copysign(abs(v)**.46,v)
+   edge=clamp((.72-abs(u))*6)*clamp((v+.1)*4)
+   return(x,y,z),pigment(.025*edge,.96*edge,.98*(1-edge))
+  mesh_part(species,'red furnace hearth door inset','body',18,22,door,0)
   # Hot inset hearth and steel grille strips remain integrated.
-  oval(species,'recessed glowing hearth core','body',(0,33,32),(10,12,3),lambda t,u,v:pigment(.09,.99,.0),18,22)
+  def hearth(t,a):
+   u,v=math.cos(a),math.sin(a);r=wave(t)**.31
+   return(10*r*math.copysign(abs(u)**.45,u),33-12*math.copysign(abs(math.cos(PI*t))**.48,math.cos(PI*t)),32+3*r*math.copysign(abs(v)**.50,v)),pigment(.07,.98,0)
+  mesh_part(species,'recessed glowing hearth core','body',18,22,hearth,0)
   for x in (-7,0,7):
-   rock(species,'inset heat resistant hearth grille','body',(x,28,35),(1.2,8,1.4),.2,0,8,10,.4)
+   # Three intact steel cooling ribs below the actual uninterrupted
+   # orange firebox window, no flame emblem silhouette.
+   rock(species,'inset heat resistant hearth grille','body',(x,23,35),(2.6,2.3,1.4),.2,0,8,10,.4)
   for s in (-1,1):
    rock(species,'armored rear firebox corner buttress','body',(s*23,46,-20),(9,21,10),s,.12,18,20,.4)
   rear_firebox(species)
