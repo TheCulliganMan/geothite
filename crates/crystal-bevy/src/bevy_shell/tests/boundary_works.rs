@@ -1558,6 +1558,11 @@ fn boundary_works_legacy_cleared_depot_can_begin_and_continue() -> Result<()> {
     walk(&mut c, &r, (8, 5));
     talk(&mut c, Right);
     page(&mut c, "MnBoundarySurveyChiefSeenText");
+    assert!(!event(&c, CHIEF));
+    super::winona::cinematic_read(&mut c, "MnBoundarySurveyChiefSeenText", &[
+        "changed those station IDs", "homes and boat docks", "saw the risks", "paid ICE to clear the shores",
+        "Copper and nickel", "pumps stay on"]);
+    assert!(!event(&c, CHIEF));
     c = battle(c, &r, "MN_LODE_CHIEF", CHIEF, "legacy-depot-hale")?;
     c = open_paddle_rack(c, &root, &r)?;
     enter(&mut c, &r);

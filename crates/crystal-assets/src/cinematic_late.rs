@@ -1637,6 +1637,12 @@ impl GameDataSet {
             })?;
         }
         edit(self, "MnBoundaryWatersSurveyShelter", |data, room| {
+            // The actual chief's battle speech is the payoff to the forged
+            // station identities, abandoned shores and the North Bell manifest.
+            text(room, "MnBoundarySurveyChiefSeenText", &[
+                "HALE: I changed those station IDs. Those red marks are homes and boat docks. I saw the risks and signed anyway.",
+                "I paid ICE to clear the shores. Copper and nickel lie beneath the lake. The pumps stay on!",
+            ]);
             intro(
                 data,
                 room,
