@@ -5588,13 +5588,27 @@ mod northstar_pack_boot_smoke {
         assert!(has(host, "iftrue", "MnN2OptionalWeatherAccept"));
         assert!(has(accept, "setevent", "EVENT_MN_BORDER_REPORT"));
         assert!(has(accept, "jumptext", "MnN2OptionalWeatherRegisteredText"));
-        for (script, body) in [
-            ("MnN2OptionalWeatherRegistered", "MnN2OptionalWeatherRegisteredText"),
-            ("MnN2OptionalWeatherBadge", "MnN2OptionalWeatherBadgeText"),
+        // The accept path jumps directly to RegisteredText, not the
+        // generated Registered wrapper. Split-payload assembly retains only
+        // scripts reachable from the map/event roots; the unused wrapper is
+        // still authored in the global script definitions, not local scripts.
+        assert!(!scripts.contains_key("MnN2OptionalWeatherRegistered"));
+        let unused = runtime.data().map_scripts.get("MnN2OptionalWeatherRegistered")
+            .context("authored but unreachable registration wrapper")?;
+        assert!(has(unused, "jumptext", "MnN2OptionalWeatherRegisteredText"));
+        let badge = scripts.get("MnN2OptionalWeatherBadge")
+            .context("reachable badge terminal")?;
+        assert!(has(badge, "jumptext", "MnN2OptionalWeatherBadgeText"));
+        for (body, phrases) in [
+            ("MnN2OptionalWeatherRegisteredText", ["Get eight badges", "harbor signal."]),
+            ("MnN2OptionalWeatherBadgeText", ["Seven badges", "to register."]),
         ] {
-            assert!(has(scripts.get(script).context("terminal script")?, "jumptext", body));
-            let pages = scripts.get(body).context("terminal dialogue body")?;
+            let pages = scripts.get(body).with_context(|| format!("reachable dialogue body {body}"))?;
             assert!(pages.as_array().is_some_and(|rows| rows.len() > 1));
+            let compiled = pages.to_string();
+            for phrase in phrases {
+                assert!(compiled.contains(phrase), "{body} missing {phrase}");
+            }
         }
         assert!(scripts.contains_key("MnN2OptionalWeatherOld"));
         Ok(())
