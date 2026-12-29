@@ -531,7 +531,7 @@ mod tests {
             (
                 "MnLakeItasca",
                 "MN_ITASCA_WEST_CLOSEDText",
-                "4fd2508d91b3e50195ecb125fca890f0b2e524ada1e60ddc5c95734d19b2de",
+                "4fd2508d91b3e50195ecb125fca890f0b2e524ada1e60ddc5d5c95734d19b2de",
                 "West on ROUTE 19.",
             ),
         ] {
