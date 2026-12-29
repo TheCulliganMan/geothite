@@ -234,6 +234,7 @@ fn finn_climbs_from_the_ladder() -> Result<()> {
         assert!(maps["MnGrandRapids"].events.warps.iter().any(|w|
             (w.x,w.y)==(21,23) && w.target_map_constant=="MN_GRAND_RAPIDS_SURVEY_DEPOT"));
         super::winona::cinematic_read(&mut c,"MnNDrillMeterQuestText",&[
+            "both pump starts", "HALE sent Reed", "bury the proof",
             "ROUTE 9", "trail EAST", "RECLAIMED QUARRY", "Cross the railway",
             "east exit", "GRAND RAPIDS", "clock-front SURVEY DEPOT"]);
         assert!(event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));

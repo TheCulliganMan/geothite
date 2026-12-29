@@ -1088,7 +1088,8 @@ impl GameDataSet {
                         &mut m,
                         "MnNDrillMeterQuestText",
                         &[
-                            "FINN: Thanks! Take my meter. It recorded the drill's first pulse.",
+                            "FINN: Thanks! Take my meter. It logged both pump starts. HALE sent Reed after it.",
+                            "Get it to the depot before ICE can bury the proof.",
                             "Back on ROUTE 9, take the trail EAST past the RECLAIMED QUARRY. Cross the railway and follow the trail to the east exit for GRAND RAPIDS.",
                             "Look for the clock-front SURVEY DEPOT on its main street. They can read my meter!",
                         ],
