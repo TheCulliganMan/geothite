@@ -139,6 +139,142 @@ fn verify_badges(pack: &CompiledGamePack) -> Result<()> {
     Ok(())
 }
 
+// A baked change must not disable a newer prose overlay merely because the
+// original text fingerprint no longer matches. Use the same ordered authored
+// inputs and exact source hash as the three installed Minnesota talk passes.
+// These are page-only overlaps; labels outside the baked revision retain their
+// existing raw program and the runtime applies its usual gates unchanged.
+fn fingerprint(map: &str, label: &str, body: &Value) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let isolated = BTreeMap::from([(label.to_owned(), body.clone())]);
+    let parsed = crate::parse_script_text_bodies(map, &isolated)?;
+    let text = parsed.get(label).context("plain page fingerprint")?;
+    let mut hash = Sha256::new();
+    for command in &text.commands {
+        hash.update(&command.command);
+        for arg in &command.args {
+            hash.update(arg);
+        }
+        hash.update([0]);
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+fn page_body(pages: &Value, terminal: &Value) -> Result<Value> {
+    let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(pages.clone())?;
+    let mut body = authored_dialogue::compile(&pages)?;
+    *body
+        .as_array_mut()
+        .and_then(|r| r.last_mut())
+        .context("authored page terminator")? = terminal.clone();
+    Ok(body)
+}
+
+type Talk = BTreeMap<String, BTreeMap<String, (String, Value)>>;
+
+fn runtime_talk_layers(root: &Value) -> Result<[Talk; 3]> {
+    let mut roads: Talk = serde_json::from_value(root["regional_talk"].clone())?;
+    let inherited: BTreeMap<String, BTreeMap<String, (String, Vec<String>)>> =
+        serde_json::from_value(root["inherited_talk"].clone())?;
+    for (map, labels) in inherited {
+        let room = roads.entry(map.clone()).or_default();
+        for (label, (hash, paths)) in labels {
+            let mut pages = Vec::new();
+            for path in paths {
+                let rows = root
+                    .pointer(&path)
+                    .and_then(Value::as_array)
+                    .with_context(|| {
+                        format!("missing inherited dialogue {map}/{label} at {path}")
+                    })?;
+                pages.extend(rows.iter().cloned());
+            }
+            ensure!(
+                room.insert(label.clone(), (hash, Value::Array(pages)))
+                    .is_none(),
+                "duplicate inherited dialogue {map}/{label}"
+            );
+        }
+    }
+    // Runtime catalog invokes the regional talk pass, then fair gate, then
+    // boundary landing. Later character/scene overlays do not fingerprint
+    // these plain text preimages and are not duplicated in the baked pack.
+    Ok([
+        roads,
+        serde_json::from_value(root["fair_gate_dialogue"].clone())?,
+        serde_json::from_value(root["boundary_directions"].clone())?,
+    ])
+}
+
+fn apply_talk_to_body(
+    layers: &[Talk; 3],
+    map: &str,
+    label: &str,
+    original: &Value,
+) -> Result<(Value, Option<Value>)> {
+    let mut body = original.clone();
+    let mut chosen = None;
+    for layer in layers {
+        let Some((expected, pages)) = layer.get(map).and_then(|room| room.get(label)) else {
+            continue;
+        };
+        if fingerprint(map, label, &body)? == *expected {
+            let terminal = body
+                .as_array()
+                .and_then(|rows| rows.last())
+                .context("plain text terminator")?;
+            body = page_body(pages, terminal)?;
+            chosen = Some(pages.clone());
+        }
+    }
+    Ok((body, chosen))
+}
+
+fn effective_revision(base: &CompiledGamePack, root: &Value) -> Result<(Value, usize)> {
+    let layers = runtime_talk_layers(root)?;
+    let mut revision = root["dialogue_overhaul"].clone();
+    let mut matched = 0;
+    for (map, rows) in revision["texts"]
+        .as_object_mut()
+        .context("installed dialogue maps")?
+    {
+        let Some(room) = base.data.maps.get(map) else {
+            continue;
+        };
+        for (label, pages) in rows.as_object_mut().context("installed dialogue rows")? {
+            if !layers
+                .iter()
+                .any(|layer| layer.get(map).is_some_and(|room| room.contains_key(label)))
+            {
+                continue;
+            }
+            let Some(raw) = room.scripts.get(label) else {
+                continue;
+            };
+            let terminal = raw
+                .as_array()
+                .and_then(|rows| rows.last())
+                .context("native dialogue terminator")?;
+            let (runtime, chosen) = apply_talk_to_body(&layers, map, label, raw)?;
+            let effective = if let Some(new_pages) = chosen {
+                matched += 1;
+                *pages = new_pages;
+                runtime
+            } else {
+                page_body(pages, terminal)?
+            };
+            // Reapplying the runtime's real fingerprint overlays to the
+            // already baked body must not create a different conversation.
+            let (again, _) = apply_talk_to_body(&layers, map, label, &effective)?;
+            ensure!(
+                again == effective,
+                "non-idempotent runtime dialogue precedence {map}/{label}"
+            );
+        }
+    }
+    Ok((revision, matched))
+}
+
 fn verify_only_pages(
     base: &CompiledGamePack,
     pack: &CompiledGamePack,
@@ -234,8 +370,9 @@ pub fn refresh_installed_northstar_story_preserve_badges(
     crate::verify_northstar_publication_geometry(base)?;
     crate::validate_compact_superior_geography(base)?;
     let root: Value = serde_json::from_str(source)?;
-    let texts = &root["dialogue_overhaul"]["texts"];
-    let revision: Revision = serde_json::from_value(root["dialogue_overhaul"].clone())?;
+    let (effective, matched) = effective_revision(base, &root)?;
+    let texts = &effective["texts"];
+    let revision: Revision = serde_json::from_value(effective.clone())?;
     ensure!(
         revision.schema_version == 1 && revision.id == MANIFEST,
         "unsupported installed dialogue revision"
@@ -261,6 +398,7 @@ pub fn refresh_installed_northstar_story_preserve_badges(
         &references(&pack, &wanted)?,
     )?;
     verify_only_pages(base, &pack, texts)?;
+    eprintln!("Installed dialogue preserves {matched} matching native runtime talk fingerprints");
     pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
         pack.format_version,
         &pack.data,
@@ -361,7 +499,106 @@ mod tests {
         let (after, accepted) = refresh_installed_northstar_story_preserve_badges(&before, source)?;
         assert_eq!(accepted.len(), 89);
         assert_ne!(before.identity()?, after.identity()?);
-        verify_only_pages(&before, &after, &root["dialogue_overhaul"]["texts"])?;
+        let (effective, matched) = effective_revision(&before, &root)?;
+        assert_eq!(matched, 891);
+        verify_only_pages(&before, &after, &effective["texts"])?;
+        // Independent raw CBOR fingerprints of actual player-facing overlaps.
+        for (map, label, expected, words) in [
+            (
+                "MnMinneapolisDispatcherHouse",
+                "MN_MP_RESCUED_DISPATCHERText",
+                "cf6fbe4477f2e97e5a62d1dd5bb2c8e6a6a14e697decd379ffa0eb4b6735aede",
+                "Show the courier first.",
+            ),
+            (
+                "MnStPaulUnionDepot",
+                "MnNSTPMinaQuestText",
+                "0a409ed5277241f44d89e3c1f9110541d1d2a28d81ec322cd3231f4188ca858a",
+                "ROUTE 5 runs north",
+            ),
+            (
+                "MnStPaulUnionDepot",
+                "MnCentralMinaCompareGivenText",
+                "a59c1d66276151d9bb40713b325b006b50a1b00b6410eb44847f8d566a67c728",
+                "there are two of us.",
+            ),
+            (
+                "MnBrainerd",
+                "MN_BRAINERD_GYM_SIGNText",
+                "cc479170fa348c08c1007efe465e3edf0bb81143157d7fb6c67cd916734a2db0",
+                "Then win again or bring the red float in.",
+            ),
+            (
+                "MnLakeItasca",
+                "MN_ITASCA_WEST_CLOSEDText",
+                "4fd2508d91b3e50195ecb125fca890f0b2e524ada1e60ddc5c95734d19b2de",
+                "West on ROUTE 19.",
+            ),
+        ] {
+            assert_eq!(
+                fingerprint(map, label, &before.data.maps[map].scripts[label])?,
+                expected
+            );
+            let rows: Vec<Vec<String>> =
+                serde_json::from_value(effective["texts"][map][label].clone())?;
+            assert!(
+                rows.concat().join(" ").contains(words),
+                "effective {map}/{label}"
+            );
+        }
+        // Exercise the actual runtime entry points on isolated copies, not
+        // just the fingerprint model. The fair/boundary passes have geometry
+        // predicates and may supersede a page only on the real current world.
+        let layers = runtime_talk_layers(&root)?;
+        let mut matched_keys = Vec::new();
+        for (map, labels) in effective["texts"].as_object().context("effective maps")? {
+            for label in labels.as_object().context("effective labels")?.keys() {
+                let Some(body) = before.data.maps[map].scripts.get(label) else {
+                    continue;
+                };
+                if layers
+                    .iter()
+                    .any(|layer| layer.get(map).is_some_and(|r| r.contains_key(label)))
+                    && apply_talk_to_body(&layers, map, label, body)?.1.is_some()
+                {
+                    matched_keys.push((map.clone(), label.clone()));
+                }
+            }
+        }
+        assert_eq!(matched_keys.len(), 891);
+        let materialized = |pack: &CompiledGamePack| -> Result<Vec<Option<Value>>> {
+            let mut data = pack.data.clone();
+            data.materialize_minnesota_talk()?;
+            data.materialize_st_paul_fair_gate()?;
+            data.materialize_boundary_landing()?;
+            assert!(
+                data.maps.contains_key("MnBoundaryVisitorCenter"),
+                "actual boundary overlay ran"
+            );
+            assert!(
+                !data.maps["MnStateFairgrounds"]
+                    .attributes
+                    .connections
+                    .iter()
+                    .any(|edge| edge.target_map == "MnR05C00R02"),
+                "actual Fair Gate 5 overlay ran"
+            );
+            Ok(matched_keys
+                .iter()
+                .map(|(map, label)| data.maps[map].scripts.get(label).cloned())
+                .collect())
+        };
+        let previous_runtime = materialized(&before)?;
+        let authored_runtime = materialized(&after)?;
+        for ((map, label), (expected, actual)) in matched_keys
+            .iter()
+            .zip(previous_runtime.iter().zip(&authored_runtime))
+        {
+            assert_eq!(
+                expected, actual,
+                "effective runtime prose changed {map}/{label}"
+            );
+        }
         verify_badges(&after)?;
         assert_eq!(before.data.trainers, after.data.trainers);
         assert_eq!(before.data.fishing, after.data.fishing);
