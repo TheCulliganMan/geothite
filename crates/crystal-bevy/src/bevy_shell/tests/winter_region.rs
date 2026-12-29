@@ -1548,6 +1548,120 @@ fn middle_lake_ice_houses_and_rod_openings_use_authored_collision_and_safe_conti
     Ok(())
 }
 
+/// The new middle Leech Lake hole must be reachable from real land around
+/// the shack, and an actual saved walker can retreat even if the lake thaws.
+#[test]
+#[ignore = "requires exact Northstar winter-region controller pack"]
+fn middle_leech_shack_cast_native_walk_continue_and_thaw_retreat() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::random::ReplayDivider;
+    use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
+    use crystal_core::world::{
+        collision::{permissions, sample_collision, sample_raw_collision},
+        fishing::{resolve_fishing_slot, resolve_group_token},
+        map::{OverworldMapData, TilePosition},
+        movement::{MovementMode, StepOptions, StepOutcome},
+    };
+    const MAP: &str = "MnLeechLake";
+    const ROD: &str = "GOOD_ROD";
+    // Exact raw hosted geometry: eleven walking steps from the nearest dry
+    // west bank at (41,20), along the north face of the new shack at (46,18).
+    let route = [(41,20),(41,19),(41,18),(41,17),(42,17),(43,17),
+        (44,17),(45,17),(46,17),(47,17),(48,17),(48,16)].map(|(x,y)|TilePosition::new(x,y));
+    let (land, cast_at, hole, shack) = (route[0], route[11], TilePosition::new(47,16), TilePosition::new(46,18));
+    let path = PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack")).canonicalize()?;
+    let root = AssetRoot::new(path.parent().expect("pack parent"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, read_loaded_verified_compiled_game_pack(path)?)?;
+    let data = runtime.data();
+    let module = &data.maps[MAP];
+    let model = OverworldMapData::from_attributes(MAP,&module.attributes,module.blocks.clone());
+    let tileset = data.tileset_collision(&module.attributes.tileset_name)?;
+    let raw = |p| sample_raw_collision(&model,&tileset,p).expect("real lake tile").permission;
+    assert_eq!(raw(land), permissions::FLOOR);
+    assert!(winter_water::interior_ice_holes(MAP).contains(&(hole.x,hole.y)));
+    assert!(winter_water::ice_shack_origins(MAP).contains(&(shack.x,shack.y)));
+    for &tile in &route[1..] {
+        assert_eq!(raw(tile),permissions::WATER);
+        assert!(!winter_water::ice_hole(MAP,tile,model.width*2,model.height*2));
+        assert!(winter_water::ice_shack_origin(MAP,tile).is_none());
+        assert!(!module.events.warps.iter().any(|e|(e.x as i16,e.y as i16)==(tile.x,tile.y)));
+        assert!(!module.events.coord_events.iter().any(|e|(e.x as i16,e.y as i16)==(tile.x,tile.y)));
+    }
+    let mut time = TimeState::default();
+    let cold = (1..=28).find_map(|day| {
+        let date = GameDate::new(2026,1,day);
+        time.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&time).then_some(date)
+    }).expect("actual cold RTC");
+    let warm = GameDate::new(2026,7,1);
+    time.update_server_datetime(warm,12,0,0);
+    assert!(!winter_water::snow_cover(&time));
+    let (_,_,controller) = fixture_with_items_on_runtime((root.clone(),runtime.clone()),MAP,(land.x,land.y),false,false,false,&[(ROD,1)]);
+    let mut state = controller.shell.shell.session().state().clone();
+    state.time.update_server_datetime(cold,12,0,0);
+    state.badges.johto[data.field_moves.surf.badge.index] = true;
+    let mut world = data.overworld_session_for_traversal_with_state(MAP,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+    let direction = |from:TilePosition,to:TilePosition| [Direction::Up,Direction::Down,Direction::Left,Direction::Right]
+        .into_iter().find(|&d|from.moved(d)==to).expect("native adjacent route");
+    for pair in route.windows(2) {
+        let step = world.step_and_check_warp_checked(direction(pair[0],pair[1]),StepOptions {force_step_after_turn:true,..Default::default()})?;
+        assert!(matches!(step.outcome, StepOutcome::Moved{from,to,..} if from==pair[0]&&to==pair[1]));
+        assert!(step.warp.is_none());
+        data.sync_seasonal_water(&state,&mut world)?;
+        assert_eq!(world.player.mode,MovementMode::Normal);
+        assert_eq!(world.map.seasonal_water,Phase::Frozen);
+    }
+    world.player.facing=Direction::Left;
+    assert_eq!(world.player.tile,cast_at);
+    assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+    assert_eq!(sample_collision(&world.map,&world.tileset,shack).unwrap().permission,permissions::WALL);
+    data.commit_overworld_snapshot(&mut state,&world,SpawnMemoryUpdate::Preserve);
+    let nonce=SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let save=crate::bevy_shell::tests::authored_route_fixture::reached_save_path(&format!("middle-leech-shack-{nonce}.crystalsave"));
+    runtime.save_game(&save,state)?;
+    let bytes=std::fs::read(&save)?;
+    for date in [cold,warm] {
+        let mut saved=runtime.load_save(&save)?;
+        saved.time.update_server_datetime(date,12,0,0);
+        let mut continued=runtime.resume_overworld_session(&root,saved)?;
+        let (state,world)=continued.state_and_overworld_mut();
+        assert_eq!(world.player.tile,cast_at,"no compatibility teleport from a valid cast tile");
+        assert_eq!(world.player.mode,MovementMode::Normal);
+        assert_eq!(world.map.seasonal_water,Phase::Frozen,"defer thaw beneath the walker");
+        assert_eq!(sample_collision(&world.map,&world.tileset,shack).unwrap().permission,permissions::WALL);
+        assert_eq!(data.checked_fishing_water_target(state,world)?,hole);
+        // Real native Good Rod bite using the selected runtime group. Use a
+        // disposable clone so the native battle does not replace the escape test.
+        let mut fishing=state.clone();
+        fishing.random_state=Default::default();
+        let group=resolve_group_token(data.map_fishing_group(MAP)?,Some(&fishing),Some(&data.fishing)).expect("native Leech group");
+        let roll=200u8;
+        let expected=resolve_fishing_slot(&data.fishing,&group,ROD,fishing.time.time_of_day,roll)?;
+        let mut samples=[19;512];samples[..4].copy_from_slice(&[0,0,0,roll.wrapping_neg()]);
+        let bite=data.cast_fishing_rod_in_session_with_divider(&mut fishing,world,ROD,&mut ReplayDivider::new(samples))?;
+        assert_eq!(bite.checked_water_target,hole);
+        assert_eq!(bite.bite,Some(true));
+        assert_eq!(bite.session.outcome.group.as_deref(),Some(group.as_str()));
+        assert_eq!(bite.wild_battle.as_ref().map(|b|b.enemy_pokemon.species.id.as_str()),Some(expected.species.as_str()));
+        // Walk out via the same actual route, never entering the hole or shack.
+        for pair in route.windows(2).rev() {
+            let step=world.step_and_check_warp_checked(direction(pair[1],pair[0]),StepOptions {force_step_after_turn:true,..Default::default()})?;
+            assert!(matches!(step.outcome,StepOutcome::Moved{from,to,..} if from==pair[1]&&to==pair[0]));
+            assert!(step.warp.is_none());
+            data.sync_seasonal_water(state,world)?;
+            assert_eq!(world.player.mode,MovementMode::Normal);
+            let phase=if pair[0]==land && date==warm {Phase::Open}else{Phase::Frozen};
+            assert_eq!(world.map.seasonal_water,phase,"phase switches only on the dry bank");
+        }
+        assert_eq!(world.player.tile,land);
+        assert_eq!(sample_collision(&world.map,&world.tileset,shack).unwrap().permission,
+            if date==warm {permissions::WATER}else{permissions::WALL});
+        assert_eq!(std::fs::read(&save)?,bytes,"disposable original save is immutable");
+    }
+    crate::bevy_shell::tests::authored_route_fixture::cleanup_reached_save(&save);
+    Ok(())
+}
+
 /// Route10's one open south-edge component is the actual Superior shore,
 /// not a landlocked lake. All 509 native water cells stay open, old erroneous
 /// walking saves recover to native banks, and FAY remains an inland angler.
