@@ -1628,7 +1628,7 @@ fn boundary_crossing_mandatory_cue_names_west_reeds_before_east_lake() -> Result
     let mut c = checkpoint(&root, &r, LANDING, (43,4), &flags)?;
     travel(&mut c, Up, CROSSING, (49,76));
     super::winona::cinematic_read(&mut c,"MnN2LateCrossingText",&[
-        "VALE", "middle bridge", "west REED BED first", "LAKE gate on the east bank"]);
+        "VALE", "middle bridge", "west REED BED first", "reeds catch the mud", "lift the east walkway", "LAKE gate on the east bank", "Send clear water home"]);
     assert!(event(&c,"EVENT_MN_N2_CROSSING_SEEN"));
     for flag in [WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, RESTORED] { assert!(!event(&c,flag)); }
     assert!(path(&mut c,&r,(49,41)).is_none());

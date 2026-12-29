@@ -1824,7 +1824,8 @@ impl GameDataSet {
                 vec![
                     "WORKER: B3 TWIN CREEKS. Both floats must rise to open the middle bridge.",
                     "Turn the brass wheel on the WEST bank and operate the fish ladder on the EAST bank, either order.",
-                    "Challenge VALE on the middle bridge. Beyond him, restore the west REED BED first. Then use the LAKE gate on the east bank.",
+                    "Challenge VALE on the middle bridge. Beyond him, restore the west REED BED first. The reeds catch the mud and lift the east walkway.",
+                    "Only then use the LAKE gate on the east bank. Send clear water home, not mud.",
                 ],
             ),
             (
