@@ -47,6 +47,8 @@ struct FadeVariant {
     key: ErasedMaterialKey,
 }
 const MAX_PENDING: usize = 4096;
+const MAX_RESIDENT_PENDING: usize = 32768;
+const RESIDENT_PAIRS_PER_FRAME: usize = 512;
 const MAX_SIGNATURES: usize = 1024;
 const PAIRS_PER_FRAME: usize = 64;
 const PIPELINES_PER_FRAME: usize = 2;
@@ -72,9 +74,11 @@ struct Work {
 struct Queue {
     frame: u64,
     pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
+    resident_pending: VecDeque<(Pair, u64, Option<FadeVariant>)>,
     pairs: HashSet<Pair>,
     signatures: HashSet<Signature>,
     work: VecDeque<Work>,
+    resident_work: VecDeque<Work>,
 }
 
 pub(super) fn register(app: &mut App) {
@@ -122,10 +126,8 @@ fn extract(
 ) {
     queue.frame += 1;
     let expires = queue.frame + 600;
+    let mut resident_overflow = 0;
     for (entity, mesh, material, visibility, parent) in &meshes {
-        if queue.pending.len() >= MAX_PENDING {
-            continue;
-        }
         let mut cursor = entity;
         let mut staged = false;
         let mut resident = false;
@@ -147,6 +149,13 @@ fn extract(
         // material/layout is warmed; no hypothetical resident permutations.
         let resident = resident && !staged;
         if !(staged && !visibility.get() || resident) {
+            continue;
+        }
+        if resident && queue.resident_pending.len() >= MAX_RESIDENT_PENDING {
+            resident_overflow += 1;
+            continue;
+        }
+        if staged && queue.pending.len() >= MAX_PENDING {
             continue;
         }
         let recipe = if staged {
@@ -175,11 +184,17 @@ fn extract(
                     }
                 });
             if resident {
-                queue.pending.push_front((pair, expires, fade));
+                queue.resident_pending.push_back((pair, expires, fade));
             } else {
                 queue.pending.push_back((pair, expires, fade));
             }
         }
+    }
+    if resident_overflow > 0 {
+        drop(crate::loading_trace::span(
+            "render.resident_preload_overflow",
+            || serde_json::json!({"frame":queue.frame,"skipped_pairs":resident_overflow,"capacity":MAX_RESIDENT_PENDING}),
+        ));
     }
 }
 
@@ -286,7 +301,11 @@ fn fade_properties(source: &MaterialProperties, fade: FadeVariant) -> Arc<Materi
 
 fn prepare(world: &mut World) {
     world.resource_scope(|world, mut queue: Mut<Queue>| {
-        if queue.pending.is_empty() && queue.work.is_empty() {
+        if queue.pending.is_empty()
+            && queue.work.is_empty()
+            && queue.resident_pending.is_empty()
+            && queue.resident_work.is_empty()
+        {
             return;
         }
         let view_entities: Vec<_> = world
@@ -336,82 +355,120 @@ fn prepare(world: &mut World) {
         if views.is_empty() {
             return;
         }
-        let attempts = queue.pending.len().min(PAIRS_PER_FRAME);
-        for _ in 0..attempts {
-            if queue.work.len() >= MAX_SIGNATURES {
-                break;
-            }
-            let (pair, expires, fade) = queue.pending.pop_front().unwrap();
-            if expires < queue.frame {
-                queue.pairs.remove(&pair);
-                continue;
-            }
-            let prepared = world
-                .resource::<RenderAssets<RenderMesh>>()
-                .get(pair.0)
-                .zip(
-                    world
-                        .resource::<ErasedRenderAssets<PreparedMaterial>>()
-                        .get(pair.1),
-                )
-                .map(|(mesh, material)| {
-                    (
-                        mesh.layout.clone(),
-                        MeshPipelineKey::from_bits_retain(mesh.key_bits.bits()),
-                        material.properties.clone(),
-                    )
-                });
-            let Some((layout, mesh, properties)) = prepared else {
-                queue.pending.push_back((pair, expires, fade));
-                continue;
-            };
-            queue.pairs.remove(&pair);
-            let (views, lights) = if pair.3 {
-                (&current_views, &current_lights)
+        // Separate FIFO budgets: a large resident terrain cannot drop or
+        // starve a staged destination, and a staged route cannot prevent
+        // actual visible-view programs from warming. Dedup remains on Bevy's
+        // exact prepared layout/material/mesh/pass signature, never a guessed
+        // main-world attribute or material handle equivalence.
+        for resident in [true, false] {
+            let attempts = if resident {
+                queue.resident_pending.len().min(RESIDENT_PAIRS_PER_FRAME)
             } else {
-                (&views, &lights)
+                queue.pending.len().min(PAIRS_PER_FRAME)
             };
-            let variants = std::iter::once(properties.clone())
-                .chain(fade.map(|fade| fade_properties(&properties, fade)));
-            for properties in variants {
-                let keys = views
-                    .iter()
-                    .map(|&view| (Pass::Color, main_key(view, mesh, &properties)))
-                    .chain(
-                        lights
-                            .iter()
-                            .filter(|_| properties.shadows_enabled)
-                            .map(|&light| (Pass::Shadow, shadow_key(light, mesh, &properties))),
+            for _ in 0..attempts {
+                if (if resident {
+                    queue.resident_work.len()
+                } else {
+                    queue.work.len()
+                }) >= MAX_SIGNATURES
+                {
+                    break;
+                }
+                let (pair, expires, fade) = if resident {
+                    queue.resident_pending.pop_front()
+                } else {
+                    queue.pending.pop_front()
+                }
+                .unwrap();
+                if expires < queue.frame {
+                    queue.pairs.remove(&pair);
+                    continue;
+                }
+                let prepared = world
+                    .resource::<RenderAssets<RenderMesh>>()
+                    .get(pair.0)
+                    .zip(
+                        world
+                            .resource::<ErasedRenderAssets<PreparedMaterial>>()
+                            .get(pair.1),
                     )
-                    .chain(prepasses.iter().filter_map(|&view| {
-                        prepass_key(view, mesh, &properties).map(|key| (Pass::CameraPrepass, key))
-                    }));
-                for (pass, mesh_key) in keys {
-                    let signature = Signature {
-                        layout: layout.clone(),
-                        pass,
-                        key: ErasedMaterialPipelineKey {
-                            type_id: std::any::TypeId::of::<VoxelMaterial>(),
-                            mesh_key: ErasedMeshPipelineKey::new(mesh_key),
-                            material_key: properties.material_key.clone(),
-                        },
-                    };
-                    if queue.signatures.insert(signature.clone()) {
-                        let work = Work {
-                            signature,
-                            properties: properties.clone(),
+                    .map(|(mesh, material)| {
+                        (
+                            mesh.layout.clone(),
+                            MeshPipelineKey::from_bits_retain(mesh.key_bits.bits()),
+                            material.properties.clone(),
+                        )
+                    });
+                let Some((layout, mesh, properties)) = prepared else {
+                    if resident {
+                        queue.resident_pending.push_back((pair, expires, fade));
+                    } else {
+                        queue.pending.push_back((pair, expires, fade));
+                    }
+                    continue;
+                };
+                queue.pairs.remove(&pair);
+                let (views, lights) = if pair.3 {
+                    (&current_views, &current_lights)
+                } else {
+                    (&views, &lights)
+                };
+                let variants = std::iter::once(properties.clone())
+                    .chain(fade.map(|fade| fade_properties(&properties, fade)));
+                for properties in variants {
+                    let keys = views
+                        .iter()
+                        .map(|&view| (Pass::Color, main_key(view, mesh, &properties)))
+                        .chain(
+                            lights
+                                .iter()
+                                .filter(|_| properties.shadows_enabled)
+                                .map(|&light| (Pass::Shadow, shadow_key(light, mesh, &properties))),
+                        )
+                        .chain(prepasses.iter().filter_map(|&view| {
+                            prepass_key(view, mesh, &properties)
+                                .map(|key| (Pass::CameraPrepass, key))
+                        }));
+                    for (pass, mesh_key) in keys {
+                        let signature = Signature {
+                            layout: layout.clone(),
+                            pass,
+                            key: ErasedMaterialPipelineKey {
+                                type_id: std::any::TypeId::of::<VoxelMaterial>(),
+                                mesh_key: ErasedMeshPipelineKey::new(mesh_key),
+                                material_key: properties.material_key.clone(),
+                            },
                         };
-                        if pair.3 {
-                            queue.work.push_front(work);
-                        } else {
-                            queue.work.push_back(work);
+                        if queue.signatures.insert(signature.clone()) {
+                            let work = Work {
+                                signature,
+                                properties: properties.clone(),
+                            };
+                            if pair.3 {
+                                queue.resident_work.push_back(work);
+                            } else {
+                                queue.work.push_back(work);
+                            }
                         }
                     }
                 }
             }
         }
-        for _ in 0..PIPELINES_PER_FRAME {
-            let Some(work) = queue.work.pop_front() else {
+        for slot in 0..PIPELINES_PER_FRAME {
+            let resident = slot % 2 == 0;
+            let work = if resident {
+                queue
+                    .resident_work
+                    .pop_front()
+                    .or_else(|| queue.work.pop_front())
+            } else {
+                queue
+                    .work
+                    .pop_front()
+                    .or_else(|| queue.resident_work.pop_front())
+            };
+            let Some(work) = work else {
                 break;
             };
             let Signature { key, layout, pass } = &work.signature;
@@ -440,6 +497,7 @@ fn prepare(world: &mut World) {
             queue.signatures = queue
                 .work
                 .iter()
+                .chain(queue.resident_work.iter())
                 .map(|work| work.signature.clone())
                 .collect();
         }
