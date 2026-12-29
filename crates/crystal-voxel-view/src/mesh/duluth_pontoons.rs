@@ -36,6 +36,17 @@ impl Deck {
         std::iter::once(name).chain(self.winter.then_some(cap))
     }
 
+    fn scale(&self, unit: Vec3) -> Vec3 {
+        // The actual Pier GLB extends to +96.159 along its 192-pixel
+        // boarding lot. Fit the complete base and snow cap together;
+        // do not spill a railing into the adjacent surf source.
+        if self.landing == Landing::Boarding {
+            unit * Vec3::new(0.9975, 1., 1.)
+        } else {
+            unit
+        }
+    }
+
     fn indices(&self, stride: usize) -> impl Iterator<Item = usize> {
         let [_, _, w, d] = self.landing.plot();
         let first = self.first;
@@ -134,7 +145,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, decks: &[D
         );
         let first = mesh.solid.positions.len();
         for name in deck.parts() {
-            deck.kit().attach(&mut mesh.solid, name, center, unit, Quat::IDENTITY);
+            deck.kit().attach(&mut mesh.solid, name, center, deck.scale(unit), Quat::IDENTITY);
         }
         // Sample both center lanes for each crossbeam. The open-water
         // boundary has a separate terrace field and must never pull down
@@ -182,15 +193,31 @@ mod tests {
             let deck = Deck { first: 0, landing, winter: true };
             let [_, _, w, d] = landing.plot();
             assert_eq!(deck.indices(256).count(), (w * d) as usize);
+            // Confirm complete authenticated base+cap counts, not just a
+            // nonempty substitute. Clear and snow share the exact fit.
+            let expected = match landing {
+                Landing::Launch => [51_984, 9_684],
+                Landing::Sounding => [66_204, 15_672],
+                Landing::Rescue => [66_144, 15_396],
+                Landing::Boarding => [57_876, 23_736],
+            };
             let mut mesh = SurfaceMeshData::default();
-            for name in deck.parts() {
+            let mut base = SurfaceMeshData::default();
+            let name = deck.parts().next().unwrap();
+            assert!(deck.kit().attach(&mut base, name, Vec3::ZERO, deck.scale(Vec3::ONE), Quat::IDENTITY));
+            assert_eq!(base.indices.len(), expected[0]);
+            for (part, name) in deck.parts().enumerate() {
+                let first = mesh.indices.len();
                 assert!(deck.kit().attach(
-                    &mut mesh, name, Vec3::ZERO, Vec3::ONE, Quat::IDENTITY,
-                ));
+                    &mut mesh, name, Vec3::ZERO, deck.scale(Vec3::ONE), Quat::IDENTITY,
+                ), "missing {landing:?} {name}");
+                assert_eq!(mesh.indices.len() - first, expected[part]);
             }
+            assert!(mesh.positions.starts_with(&base.positions));
+            assert_eq!(mesh.indices.len(), expected.iter().sum::<usize>());
             assert!(mesh.positions.iter().all(|[x, y, z]| {
                 x.abs() <= w as f32 * 4. && z.abs() <= d as f32 * 4. && *y <= if landing == Landing::Boarding { 6. } else { 1. }
-            }));
+            }), "out-of-lot {landing:?}");
         }
     }
 }

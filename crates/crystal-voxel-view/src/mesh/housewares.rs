@@ -445,7 +445,9 @@ impl Suite {
                 pieces::read(include_model!("models/northstar_furnishings/boatworks.glb"), 161_000)
             }).as_ref(),
             Self::Pontoon => PONTOON.get_or_init(|| {
-                pieces::read(include_model!("models/northstar_furnishings/pontoon.glb"), 185_000)
+                // The six current authenticated deck nodes total 225,084
+                // triangle indices; retain a tight kit-local import bound.
+                pieces::read(include_model!("models/northstar_furnishings/pontoon.glb"), 230_000)
             }).as_ref(),
             Self::Toolhouse => TOOLHOUSE.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/toolhouse.glb"), 319_000)
