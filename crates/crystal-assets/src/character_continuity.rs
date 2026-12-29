@@ -75,8 +75,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2SouthDebriefText",
                 &[
-                    "TAMARACK: Two readings, same hour. Look at our old chart. Lakes don't fall like that.",
-                    "I was wrong to call it a dry spell. I'll tell TORVEN in MANKATO.",
+                    "TAMARACK: Two readings, same hour. Look at our old chart. A dry spell wouldn't drain two rivers all at once.",
+                    "I was wrong. Could something be drawing off the water? I'll ask TORVEN in MANKATO to check the fields.",
                     "Take ROUTE 1 west back to ROCHESTER. If you still need a GYM VOUCHER, visit JOSIE inside NELSON FARM, north of the road.",
                     "For that voucher, beat any two ROUTE 1 trainers, then battle JOSIE at the bluff west of the farm. Show VAREL this report at ROCHESTER GYM.",
                     "Earn her badge, then leave ROCHESTER west on ROUTE 2. Meet TORVEN at MANKATO GYM.",
