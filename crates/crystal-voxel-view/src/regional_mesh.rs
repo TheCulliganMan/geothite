@@ -44,6 +44,13 @@ pub(crate) fn build(name: &str, art: &RegionalSpeciesArt) -> Option<Model> {
     ] {
         if sculpt(&mut model, name) {
             model.finish();
+            if name == "kettlurk" {
+                // Preserve the actual former crest-bearing neck anchor when
+                // its surrounding mask is thinned. The original center is
+                // seated in the unchanged primary breaker; deriving it anew from
+                // the smaller head would shift all head/brow poses.
+                model.neck = bevy::prelude::Vec3::new(-0.0013319924, 0.70840603, -0.0798022);
+            }
             return Some(model);
         }
     }

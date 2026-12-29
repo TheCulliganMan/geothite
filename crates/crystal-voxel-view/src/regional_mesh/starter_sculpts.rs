@@ -1086,7 +1086,7 @@ mod tests {
             assert!(sheet.positions.iter().any(|p|p[1]<2.5));
         }
         let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
-        assert!(span(mask,0)>62. && span(mask,2)>70.,"the horned wave lip continues directly into the breaker");
+        assert!((64. ..66.).contains(&span(mask,0)) && (59. ..62.).contains(&span(mask,2)),"the horned wave lip continues directly into the breaker");
         let crest_contact=upper.positions.iter().flat_map(|a|mask.positions.iter()
             .map(move |b|Vec3::from_array(*a).distance_squared(Vec3::from_array(*b))))
             .fold(f32::INFINITY,f32::min);
@@ -1214,7 +1214,7 @@ mod tests {
                         assert!(d > 0.75, "primary wave cannot fold through a nearly reversed surface normal");
                     }
                     if p.name=="upper current arm" {
-                        assert!(d>0.88,"complete single curtain must bend smoothly through former wrist seam");
+                        assert!(d>0.92,"complete single curtain must bend smoothly through former wrist seam");
                     }
                 }
             }
@@ -1249,6 +1249,11 @@ mod tests {
             }
             hits%2==1
         };
+        // The former auto-derived actual neck pivot is now an explicit
+        // Kettlurk-specific animation anchor. It stays seated within the
+        // real body breaker and thinner head mask, not in empty space.
+        let pivot=[1.6215024,94.65283,-11.145286];
+        assert!(inside(primary,pivot) && inside(mask,pivot));
         let apron=parts.iter().filter(|p|p.name=="raised blade of spiral foam")
             .min_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
                 .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
@@ -1262,6 +1267,19 @@ mod tests {
         }
         assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>=98);
         assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>=10);
+        // The narrower real sheet (not a plug filling the old ring)
+        // preserves lateral coverage with less than half-width depth at
+        // five distinct descending cross sections.
+        for ring in [5usize,10,15,20,25] {
+            let points=&apron.positions[1+18*ring..1+18*(ring+1)];
+            let span=|axis:usize| points.iter().map(|v|v[axis]).fold(f32::NEG_INFINITY,f32::max)
+                -points.iter().map(|v|v[axis]).fold(f32::INFINITY,f32::min);
+            assert!((0.45..0.50).contains(&(span(2)/span(0))));
+        }
+        for part in parts.iter().filter(|p|p.name=="tiny pointed spectral gaze" || p.name=="narrow angular spectral eye socket") {
+            let contact=part.positions.iter().filter(|&&v|inside(mask,v)).count();
+            assert!(contact>=if part.name=="tiny pointed spectral gaze" {10} else {25},"actual eye remains seated in flattened crest, not floating");
+        }
         let width=|ring:usize|(0..9).map(|i|{
             let j=1+18*ring+i;
             Vec3::from_array(apron.positions[j]).distance(Vec3::from_array(apron.positions[j+9]))
@@ -1286,7 +1304,7 @@ mod tests {
             });
             let minimum=diameters.clone().fold(f32::INFINITY,f32::min);
             let maximum=diameters.fold(0.,f32::max);
-            assert!(minimum<2.1&&(31. .. 35.).contains(&maximum)&&minimum/maximum<0.075,
+            assert!(minimum<1.85&&(24. .. 26.).contains(&maximum)&&minimum/maximum<0.075,
                 "upper current stays broad but thins to an actual flowing sheet");
         }
 
@@ -1338,7 +1356,7 @@ mod tests {
         let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
         // The c57 native crown was swallowed by its swollen mask.
         // Keep the mask above surf, but reserve taller actual horn clearance.
-        assert!(mask_top>crest_top+7.);
+        assert!((111. ..113.).contains(&mask_top) && mask_top>crest_top+2.);
         for joint in ["crest","crest_right"] {
             let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
             let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();

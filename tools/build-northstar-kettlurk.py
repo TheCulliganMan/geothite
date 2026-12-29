@@ -114,6 +114,15 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    v=u.cross(axis).normalized();result.append((p,u,v))
   return result
  frames=make_frames(curve)
+ if label=='upper current arm':
+  # Preserve the exact bearing frames at the real shoulder anchor and
+  # palm/finger roots. Between them only, the hanging sheet follows a
+  # new genuinely descending crest-to-wash path.
+  baseline=[(-15,80,0),(-31,79,2),(-54,74,4),(-68,65,8),(-75,53,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)] if phase<0 else [(15,80,-8),(30,79,-4),(54,74,-8),(68,65,-12),(75,54,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
+  original_frames=make_frames(lambda t:flowing_curve(baseline,t))
+  for j,(P,U,V)in enumerate(frames):
+   t=j/rows;gate=clamp((t-.05)/.17)*clamp((.72-t)/.15);gate=gate*gate*(3-2*gate)
+   OP,OU,OV=original_frames[j];frames[j]=(OP.lerp(P,gate),OU.lerp(U,gate).normalized(),OV.lerp(V,gate).normalized())
  def sample(t,a):
   # The local frame follows the swept volume rather than snapping
   # surface strips to the nearest loft ring. Continuous interpolation
@@ -155,9 +164,10 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    # and ripple at the free edge, without changing the real shoulder
    # attachment, palm/finger roots or grounded support. No muscular
    # bicep silhouette; broad webbed distal wash remains.
-   gate=math.sin(PI*clamp((t-.16)/.34))**2
-   W*=1-.32*gate*(.80+.20*math.cos(10*t+phase))+.12*gate*max(0,u)**3*max(0,math.cos(17*t+phase))
-   D*=1-.38*gate
+   gate=clamp((t-.065)/.22)*clamp((.73-t)/.20)
+   gate=gate*gate*(3-2*gate)
+   W*=1-.52*gate*(.80+.20*math.cos(10*t+phase))+.08*gate*max(0,u)**3*max(0,math.cos(17*t+phase))
+   D*=1-.44*gate
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
    roll=.32 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
@@ -289,7 +299,11 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    sx=abs(pos.x);sz=abs(pos.z)
    drop=clamp((sx-18.)/23.)*clamp((70.-sx)/23.)*clamp((24.-sz)/18.)
    drop=drop*drop*(3.-2.*drop)
-   pos.y-=(7.5 if phase<0 else 7.8)*drop
+   pos.y-=2.5*drop
+   # The pre-existing neutral model centering depends on the total
+   # authored x envelope; keep its exact extreme on the outer distal
+   # left water edge rather than recentering the motion rig.
+   if phase<0:pos.x-=.213715*clamp((-pos.x-86.)/5.48238)
    edge=clamp((abs(paint_u)-.86)*7.0)
    vein=clamp((.16-abs(math.sin(4.6*paint_u+.65*math.sin(t*5+phase))))*5.0)
    white=max(col[0]*.80,.70*vein,.78*edge)
@@ -386,7 +400,7 @@ def crash_apron(t,a):
  # and physical extent anchors remain the original primary/feet.
  y=1.2+81.0*t
  x=-10+26*t+4.0*wave(t) + r*(38.0-10*t)*math.copysign(abs(u)**.82,u)
- z=18-39*t + r*(23.0-8*t)*math.copysign(abs(v)**.68,v)
+ z=18-39*t + r*(18.5-5*t)*math.copysign(abs(v)**.68,v)
  # Angled plunging wash: the rising edge is visibly triangular; the
  # rounded bottom lip is gone. Broken water runs down the same sheet.
  y+=r*(5.2*max(0,u)-3.4*max(0,-u))*wave(t)
@@ -424,9 +438,15 @@ def mask(t,a):
  # Broad swept head crest rises ABOVE the shoulder wave. Its root
  # and actual lateral eyes retain the original physical attachment.
  crown=clamp((.73-t)/.29)*clamp((t-.06)/.17)*clamp((v+.16)*1.8)
- y+=9.0*crown
- w*=1+.75*clamp((.64-t)/.33)*clamp((t-.06)/.17)
+ y+=(9.0-4.0*clamp((.48-t)/.19))*crown
+ w*=1+(.75-.43*clamp((.48-t)/.19))*clamp((.64-t)/.33)*clamp((t-.06)/.17)
  z-=3.5*crown
+ # Crest and the two dark eye channels survive, but the low forward
+ # snout is a folded thin sheet, not a distinct animal chin.
+ muzzle=clamp((t-.92)/.08); low=clamp((-v+.08)*1.8)
+ h*=1-.42*muzzle*low
+ z-=2.7*muzzle*muzzle
+ y+=3.1*muzzle*low
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
  dark=max(clamp((-.07-v)*2.7),.85*crown*clamp((abs(u)-.15)*1.6))
@@ -472,9 +492,9 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t+7.8*wave(t),lambda t:3.1+2.4*wave(t),20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,80,0),(-31,79,2),(-54,74,4),(-68,65,8),(-75,53,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)]
+  upper=[(-15,80,0),(-31,75,2),(-51,63,4),(-64,53,8),(-72,46,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)]
  else:
-  upper=[(15,80,-8),(30,79,-4),(54,74,-8),(68,65,-12),(75,54,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
+  upper=[(15,80,-8),(30,75,-4),(51,65,-8),(64,55,-12),(72,47,-18),(73,43,-25),(75,32,-34),(75,22,-39),(76,16,-41)]
  # Shoulder to palm is the SAME folded moving water sheet. Width
  # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
  # Runtime three-joint skin follows the longitudinal source rings.
