@@ -129,6 +129,16 @@ pub(super) fn brainerd_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[
     };
     block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
 }
+// Former Shores uses this exact cap at ee in two visible native
+// woodland blocks. The adjacent db recipe's 9d/7f plant is a different
+// original species/mask and must stay untouched.
+pub(super) fn former_shores_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],palette:u8,roles:&[String])->bool {
+    let recipe=[254,253,254,253,250,249,250,249,238,237,246,245,236,235,242,241];
+    name=="MnFormerShores"&&bank=="mn_prairie_headwaters"&&block==0xd6&&glyph==0xee&&palette==8
+        &&matches!((u.div_euclid(4),v.div_euclid(4)),(6,0)|(3,9))
+        &&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+        &&roles.iter().map(String::as_str).eq(["WALL";4])
+}
 pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->bool {
     let expected=match light{
         Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
@@ -141,6 +151,22 @@ pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->b
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn former_shores_two_visible_caps_exclude_different_native_plants(){
+        let recipe=[254,253,254,253,250,249,250,249,238,237,246,245,236,235,242,241];
+        let other=[254,253,254,253,250,249,250,249,246,245,157,127,242,241,126,125];
+        let roles=vec!["WALL".to_owned();4];let mut count=0;
+        for (bx,by,b,recipe) in [(6,0,0xd6,recipe),(3,9,0xd6,recipe),(2,3,0xdb,other)] {
+            for(i,&g)in recipe.iter().enumerate(){
+                let p=[bx*4+i as i32%4,by*4+i as i32/4];
+                let found=former_shores_source("MnFormerShores","mn_prairie_headwaters",b,&recipe,g,p,8,&roles);
+                assert_eq!(found,b==0xd6&&g==0xee);
+                assert!(!former_shores_source("MnFormerShores","johto",b,&recipe,g,p,8,&roles));
+                assert!(!former_shores_source("MnFormerShores","mn_prairie_headwaters",b,&recipe,g,p,8,&vec!["FLOOR".to_owned();4]));
+                if found{count+=1;}
+            }
+        }
+        assert_eq!(count,2);
+    }
     #[test]fn nine_brainerd_caps_leave_four_hidden_building_donors_untouched(){
         let aa=[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157];
         let ab=[203,201,203,202,200,159,200,159,127,126,200,159,125,124,158,157];

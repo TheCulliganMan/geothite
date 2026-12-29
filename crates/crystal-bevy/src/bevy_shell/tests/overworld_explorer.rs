@@ -3646,6 +3646,37 @@ fn route19_native_northern_nine_mushrooms_collect_powder() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn former_shores_native_two_mushrooms_keep_clear_and_collect_powder() -> Result<()> {
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnFormerShores";let bank="mn_prairie_headwaters";let m=&runtime.data().maps[name];assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Former Shores native cap recipe")?;
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("Former Shores native cap mask")?;
+    let mask=[0xff,0xff,0xff,0xff,0xff,0xe7,0xeb,0xc7,0xd3,0xef,0xef,0xfc,0xfd,0xb8,0xba,0xfd];
+    assert_eq!(&gfx[0xee*16..0xef*16],&mask);
+    let sites=[(6,0,0xd6,8),(3,9,0xd6,8)];
+    assert_eq!(&layout[0xd6*16..0xd7*16],&[254,253,254,253,250,249,250,249,238,237,246,245,236,235,242,241]);
+    assert_eq!(runtime.data().tilesets[bank].palette_map[0xee],8);
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+    for (date,hour,frozen) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let mut p=if hour==22{[[123,115,198],[173,140,160],[125,78,109],[24,41,82]]}else{[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]};
+        if frozen{(p[0],p[3])=if hour==22{([150,177,212],[21,42,90])}else{([236,247,254],[35,72,94])};}
+        for (bx,by,b,j) in sites {
+            assert_eq!(m.blocks[by*usize::from(m.attributes.width)+bx],b);assert_eq!(layout[usize::from(b)*16+j],0xee);
+            assert!(runtime.data().tilesets[bank].collision[&format!("{b:02x}")].iter().all(|r|r=="WALL"));
+            for y in 0..8 {for x in 0..8 {
+                let mut i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
+                if frozen&&i==1&&[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)].contains(&(x,y)){i=0;}
+                let actual=&pixels.get_pixel((bx*32+j%4*8+x)as u32,(by*32+j/4*8+y)as u32).0[..3];
+                assert_eq!(actual,p[i as usize],"Former Shores cap ({bx},{by}) snow={frozen} hour={hour} glyph ({x},{y})");
+            }}
+        }
+    }
+    Ok(())
+}
+
 /// The native Brainerd forest exposes nine caps; four raw donor glyphs
 /// are hidden behind authored buildings and must stay their real roofs.
 #[test]
