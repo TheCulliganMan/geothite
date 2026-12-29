@@ -683,7 +683,7 @@ impl<'a> Native<'a> {
             && super::ely_entrance_snow::paint(tile,glyph,self.light)
     }
     pub(super) fn draw_itasca_marker(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if self.field.map.map_name!="MnLakeItasca" || block!=0xa0 {return false;}
+        if !matches!((self.field.map.map_name.as_str(),block),("MnLakeItasca",0xa0)|("MnMilleLacs",0xab)) {return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
