@@ -3103,6 +3103,56 @@ mod tests {
     }
 
     #[test]
+    fn stackajack_three_layers_have_joined_maple_streams_and_golden_mitts() {
+        let parts:Vec<_>=GRIDDLE_CAKES.parts.iter().filter(|p|p.species=="stackajack").collect();
+        let layers:Vec<_>=parts.iter().filter(|p|p.name=="fluffy horizontal griddle cake layer").collect();
+        assert_eq!(layers.len(),3);
+        for (index,layer) in layers.iter().enumerate() {
+            let limits=[(36..=43,39..=47),(51..=59,75..=83),(53..=61,38..=46)];
+            let (rear,front)=limits[index].clone();
+            for (side,range) in [(-1.,rear),(1.,front)] {
+                let sample:Vec<_>=layer.positions.iter().zip(&layer.pigments).filter(|(p,_)|side*p[2]>20. && p[0].abs()<30.).collect();
+                let dark=sample.iter().filter(|(_,w)|w[2]>w[1]&&w[2]>0.60).count()*100/sample.len();
+                assert!(range.contains(&dark),"actual native maple concentration follows layer and face");
+            }
+        }
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let beard=parts.iter().find(|p|p.name=="flowing maple syrup beard").unwrap();
+        let cap=parts.iter().find(|p|p.name=="flowing scalloped maple syrup crown cap").unwrap();
+        assert_eq!(beard.joint,"head");
+        for (layer,min_contact) in layers.iter().zip([25,45,70]) {
+            assert!(beard.positions.iter().filter(|&&p|inside(layer,p)).count()>=min_contact,
+                "actual front syrup sheet flows across each native griddle layer");
+        }
+        assert!(beard.positions.iter().filter(|&&p|inside(cap,p)).count()>=20,"no detached syrup beard: the actual crown owns its source");
+        for joint in ["left","right"] {
+            let arm=parts.iter().find(|p|p.joint==joint).unwrap();
+            let tip=format!("tip_{joint}");let mitt=parts.iter().find(|p|p.joint==tip).unwrap();
+            let gold=mitt.pigments.iter().filter(|w|w[1]>w[2]).count()*100/mitt.pigments.len();
+            assert!((55..=62).contains(&gold));
+            assert!(mitt.positions.iter().filter(|&&p|inside(arm,p)).count()>=100,"golden pancake mitt remains actually seated on the carried native wrist");
+        }
+        let (lo,hi)=crate::species_rig::point_bounds(parts.iter().flat_map(|p|p.positions.iter().copied()).map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-62.7039,1.,-40.88219),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(62.7039,85.9999,43.86992),0.00001));
+        let mut m=Model::new([[255;3],[255,158,66],[140,82,41],[0;3]],Gaze::for_species("stackajack"));
+        assert!(super::super::festival::sculpt(&mut m,"stackajack"));
+        assert_eq!(m.mesh.positions.len(),14462);
+        assert_eq!(m.eyes.len(),1);assert_eq!(m.eyes[0].height,69.);assert_eq!(m.eyes[0].radius,6.);
+        m.finish();assert!(m.neck.abs_diff_eq(Vec3::new(0.00026470423,0.5452781,-0.09970847),0.000001));
+    }
+
+    #[test]
     fn rimepelt_ember_tufts_attach_to_ears_and_the_ruff_wraps_the_real_pelt() {
         let parts = EVOLUTIONS.parts.iter().filter(|p| p.species == "rimepelt").collect::<Vec<_>>();
         assert_eq!(parts.len(),8);

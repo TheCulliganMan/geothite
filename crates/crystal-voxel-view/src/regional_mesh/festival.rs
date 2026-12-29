@@ -93,7 +93,7 @@ fn griddle(m: &mut Model, name: &str) {
     let z = if tall { 37 } else { 17 };
     if tall {
         for s in [-1, 1] {
-            m.brow([s * 12, 76 + s, 34], WHITE, [10, 4, 6], s * 20 - 6);
+            m.brow([s * 12, 76 + s, 34], LIGHT, [10, 3, 6], s * 20 - 6);
         }
     }
     if tall {

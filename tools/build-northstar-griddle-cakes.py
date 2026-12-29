@@ -112,6 +112,25 @@ for tall,species in enumerate(('flapip','stackajack')):
                 veil=smoothstep((t-.58)*5)*(1-t)*rim
                 z+=3.4*veil*syrup*(.72+.28*math.cos(x*.17)**2)
                 shade=max(shade,.995*syrup)
+            if tall:
+                # Actual stacked griddle rings retain toasted golden crumb,
+                # interrupted by narrow visibly flowing native maple drips.
+                # The source front has real dark streaks, not a uniform
+                # frosted cylinder: leave the face/cream rims unoccluded.
+                front=smoothstep((z-8)*.065)
+                drip_a=smoothstep((7.0-abs(x+16+3*math.sin(yy*.12)))*.32)
+                drip_b=smoothstep((5.5-abs(x-25+2*math.sin(yy*.10)))*.42)
+                run=front*max(drip_a*0.94,drip_b*0.80)*smoothstep((yy-(28 if layer==0 else 39))*0.16)
+                rear=smoothstep((-z-8)*.065)
+                rear_a=smoothstep((9.5-abs(x+20+3*math.sin(yy*.14)))*.30)
+                rear_b=smoothstep((7.5-abs(x-16+2*math.cos(yy*.14)))*.34)
+                backrun=rear*max(.97*rear_a,.89*rear_b)*smoothstep((yy-(24 if layer==0 else 32))*.17)
+                # The front syrup drape is seated over a broader native wet
+                # maple area, eliminating the visually separate chocolate
+                # disc/tongue against an otherwise pale stack.
+                center=front*smoothstep((21-abs(x+4+2*math.sin(yy*.15)))*.26)
+                center*=smoothstep((yy-27)*.18)*smoothstep((62-yy)*.22)
+                shade=max(shade,run,backrun,.96*center)
             pale=.12*(1-shade)*smoothstep((t-.22)*8)
             return (x,yy,z),pigment(pale,.95*(1-shade)*(1-pale),.94*shade)
         mesh_part(species,'fluffy horizontal griddle cake layer' if tall else 'vertical toasted griddle cake disc',owner,32,48,cake,0)
@@ -148,7 +167,15 @@ for tall,species in enumerate(('flapip','stackajack')):
                 toast=smoothstep((abs(f)-.20)*3)*(1-rim)
                 shine=.08*rim*max(0,f)
                 return (x,yy,z),pigment(shine,.95*(1-toast)*(1-shine),.96*toast)
-            return (x,yy,z),pigment(.08*glint,.82*glint,.95*(1-glint))
+            # The adult carries two actual golden folded pancake mitts,
+            # each with toasted edges and a dark thin syrup crease rather
+            # than smooth chocolate-bean blobs. Preserve wrist envelope.
+            yy=21+29*t+2.1*r*u*math.sin(PI*t)
+            z=10+r*(7.0*f+1.2*math.cos(6*u))
+            rim=smoothstep((abs(u)-.52)*4.5)
+            vein=smoothstep((.20-abs(u+.22*math.sin(8*t)))*5)*smoothstep((f-.05)*2.5)
+            toast=max(.75*(1-rim)*smoothstep((abs(f)-.36)*2.5),.92*vein)
+            return (x,yy,z),pigment(.04*rim,.95*(1-toast),.96*toast)
         mesh_part(species,'rounded hanging maple syrup wrist curl',tip,28,24,syrupcurl,0)
         foot='foot_left' if side<0 else 'foot_right'
         col=lambda t,u,f:pigment(.03,.59*smoothstep(f),.95*smoothstep((-f+.32)*3))
@@ -176,13 +203,26 @@ for tall,species in enumerate(('flapip','stackajack')):
             return (rad*u+1.2,yy,rad*f),pigment(.09*shine,.78*shine,.95*(1-shine))
         mesh_part(species,'flowing scalloped maple syrup crown cap','head',38,48,cover,0)
         def beard(t,a):
-            u,f=math.cos(a),math.sin(a);r=wave(t)**.48
-            lobes=(.5+.5*math.cos(4*PI*u+2*t))**6
-            x=23*r*u
-            yy=26+34*t-7*r*lobes*smoothstep((.54-t)*4)
-            z=39.8+r*(3.6*f+1.0*math.cos(10*u)-1.1*u*u)
-            shine=.13*smoothstep((f-.23)*3)*(1-abs(u))
-            return (x,yy,z),pigment(.08*shine,.70*shine,.96*(1-shine))
+            u,f=math.cos(a),math.sin(a);r=wave(t)**.32
+            # Broad lower amber rivulets merge into a narrow upper drip
+            # running physically from the crown. This is a thin drape on
+            # the actual curved front, not a detached brown oval plate.
+            w=23*r*(1-.82*smoothstep((t-.53)*3.5))
+            center=-4.3*smoothstep((t-.42)*3.5)
+            x=center+w*u
+            lobes=(.5+.5*math.cos(3*PI*u+2*t))**4
+            yy=24.78135+52*t+9.8*r*lobes*smoothstep((.46-t)*4)+2.6*smoothstep((t-.80)*5)
+            z=math.sqrt(max(0.,39.2**2-x*x))+.45+r*(2.25*f+.7*math.cos(9*u))
+            # Keep the exact former native depth normalization through
+            # a narrow syrup ridge, not an inflated chest-wide oval.
+            z-=4.2*smoothstep((t-.80)*5)
+            z+=1.59368*math.exp(-((x-.90404)/2.0)**2-((yy-52.51468)/3.0)**2)*max(0.,f)
+            # The fluid edge flattens into the actual crumb; narrow
+            # translucent-looking gold glints trace irregular syrup veins.
+            vein=smoothstep((.20-abs(math.sin(8*u+3*t)))*5)*smoothstep((f+.1)*2)
+            rim=smoothstep((abs(u)-.70)*4)
+            shine=.40*max(vein,.42*rim)*r
+            return (x,yy,z),pigment(.04*shine,.88*shine,.96*(1-shine))
         mesh_part(species,'flowing maple syrup beard','head',30,30,beard,0)
         # Two small running streams drape over the outer cake layers,
         # joining the crown rather than floating as detached decorations.
