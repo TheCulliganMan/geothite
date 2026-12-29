@@ -74,7 +74,8 @@ def carve(m):
         else:
             m.shape("Coffer", (1.08, 1.06, 1.02), "floor")
             m.shape("Hooked tail", (1.21, .96, 1.08), "floor")
-            m.tint("Coffer|Hooked tail", "513023", .50, "67422c")
+            m.tint("Coffer", "513023", .12, "67422c")
+            m.tint("Hooked tail", "513023", .50, "67422c")
 
 
 def lynx(m):
