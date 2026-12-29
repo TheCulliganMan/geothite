@@ -123,7 +123,9 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   u,f=(math.cos(a),math.sin(a)) if fluid else section(a);
   if label=='interwoven current':
    f=math.copysign(abs(f)**.74,f);u=math.copysign(abs(u)**.86,u)
-  turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0);oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
+  turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0)
+  if label=="upper current arm":turn+=(.85*clamp((.80-t)/.28) if phase<0 else -.80)*wave(t)
+  oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
   # Sparse asymmetric ripples make broken water edges rather than inflated
   # cylinders. On serrated crests and fingers, individual teeth are geometry.
   teeth=max(0,1-abs((t*(6 if serrated else 3)+phase*.16)%1-.57)/.22) if serrated else (.5+.5*math.sin(t*PI*5+phase))**4
@@ -232,8 +234,12 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    # continuous upper wave rather than a nearly exposed root.
    root=math.exp(-((pos.x-15)/11)**2-((pos.y-81)/9)**2-((pos.z+8)/10)**2)*clamp((pos.z+30)/8)
    pos.y-=4.2*root;pos.z+=1.4*root
-  if label=='swept horn' and phase>0 and pos.y>100:
-   pos.y=100+(pos.y-100)*.9487539
+  if label=='forked crown crest':
+   # Indigo wedge with a narrow bright wave edge, both sides of the
+   # actual two-pronged crown retain dark silhouette from native views.
+   rim=clamp((abs(paint_u)-.70)*4.4)*clamp((.92-t)*4)
+   hornfoam=clamp((t-.78)*3.7)*clamp((paint_u+.30)*1.9)
+   col=pigment(.87*max(rim,hornfoam),.65*rim+.18*hornfoam,.97*(1-max(rim,hornfoam)))
   return tuple(pos),col
  part(name,label,joint,rows,sides,sample)
  def surface_normal(t,a):
@@ -280,15 +286,16 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'arm whitewater seam' if label=='upper current arm' else 'palm whitewater seam',joint,22,8,arm_foam)
+ return sample,surface_normal
 
 
 
 # One high breaking wave with a continuous descending curtain to the
 # shallow base. The second loft is its inner return wall, joining the
 # shoulder and lower apron; never two independent horizontal ribbon loops.
-blade('interwoven current','body',[(-25,80,12),(-13,91,1),(6,98,-15),(28,94,-26),(43,79,-24),(49,59,-16),(46,39,-2),(35,20,14),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
-blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-29,57,22),(-28,44,24),(-24,31,22),(-17,21,19),(-8,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-32,83,12),(-23,91,8),(-10,99,0),(7,103,-15),(27,99,-25),(44,87,-25),(52,71,-17),(54,60,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
+blade('interwoven current','body',[(-25,80,12),(-13,87,1),(6,93,-15),(30,90,-25),(46,78,-25),(47,59,-16),(39,38,2),(28,19,15),(20,9,24),(0,7,19)],lambda t:12.0+4.9*wave(t)-4.0*t,lambda t:13.0+3.8*wave(t)+1.8*t,38,20,.7,False,True)
+blade('interwoven current','body',[(-25,78,8),(-27,69,17),(-26,54,22),(-20,39,24),(-14,28,22),(-10,20,19),(-6,13,16),(3,8,14),(20,7,12)],lambda t:7.4+3.1*wave(t)+3.0*t,lambda t:5.1+2.0*wave(t),38,20,-1.6,False,True)
+blade('raised blade of spiral foam','body',[(-32,83,12),(-23,89,8),(-10,95,0),(7,98,-15),(28,95,-25),(46,84,-25),(51,68,-17),(51,57,-6)],lambda t:11.5+4.8*wave(t)+4.0*math.sin(4*PI*t)**2,lambda t:3.3+2.1*wave(t),32,20,.1,True,True,True)
 blade('raised blade of spiral foam','body',[(-31,19,20),(-15,12,25),(0,7,28),(17,8,24),(33,11,15)],lambda t:7.8+5.3*wave(t)+2.4*math.sin(5*PI*t)**2,lambda t:2.3+1.6*wave(t),30,18,1.9,True,True,True)
 # Short water face support buried within the crest instead of a visible neck.
 blade('slanted neck and shoulder surge','body',[(-32,74,7),(-28,81,9),(-21,88,10),(-14,93,8),(-13,94,8)],lambda t:9.1+5.5*wave(t),lambda t:3.7+2.6*wave(t),24,20,-.7,True,False,True)
@@ -313,12 +320,19 @@ def mask(t,a):
  y+=3.6*ridge
  z-=1.8*ridge*max(0,v)
  curl=max(0,1-abs((t*4.5+.15)%1-.61)/.23);w*=1+.08*curl*max(0,-u)
+ # Broad swept head crest rises ABOVE the shoulder wave. Its root
+ # and actual lateral eyes retain the original physical attachment.
+ crown=clamp((.73-t)/.29)*clamp((t-.06)/.17)*clamp((v+.16)*1.8)
+ y+=13.2*crown
+ w*=1+.20*clamp((.64-t)/.33)*clamp((t-.06)/.17)
+ z-=3.5*crown
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
- dark=clamp((-.07-v)*2.7)
+ dark=max(clamp((-.07-v)*2.7),.85*crown*clamp((abs(u)-.15)*1.6))
  white=max(.87*foam,.32*clamp((t-.79)*4.3))
  foam_finger=rear*clamp((v+.18)*2.0)*(.75+.25*math.sin(7*PI*t+3*u))
  white=max(white,.94*foam_finger,.58*clamp((.37-t)/.25)*clamp((abs(u)-.35)*2.7))
+ white*=1-.86*crown*clamp((abs(u)-.25)*1.8)
  eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
  return pos,pigment(white,.96*(1-white)*(1-dark),.96*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
@@ -332,7 +346,7 @@ for side in (-1,1):
  part(name,'narrow angular spectral eye socket','lid_0',12,14,slit)
  def focus(t,a):
   r=stip(t)**.48;u,f=section(a);x=side*(12.4-2.1*t)+side*.53;y=93.0-1.50*t;z=9.9+8.1*t
-  return headturn((x+.25*r*f,y+1.43*r*u,z)),pigment(.96,.04,0)
+  return headturn((x+.25*r*f,y+1.70*r*u,z)),pigment(.96,.04,0)
  part(name,'tiny pointed spectral gaze','focus_0',12,14,focus)
  def ridge(t,a):
   r=stip(t)**.53;u,f=section(a);x=side*(12.55-2.6*t);y=94.05-1.8*t;z=7.8+11.3*t
@@ -347,25 +361,36 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  else:
   horn=[(7,94,-3),(10,102,-4),(13,108,-6),(15,113,-9),(18,116,-13)]
   fork=[(8,96,-3),(14,103,-2),(20,107,2),(27,110,6)]
- horn=[headturn((x,y+2.8*max(0,(y-96)/20),z)) for x,y,z in horn];fork=[headturn((x,y+2.5*max(0,(y-96)/18),z)) for x,y,z in fork]
- blade('swept horn',crest,horn,lambda t:9.4-3.15*t+2.7*wave(t),lambda t:4.0-1.0*t,24,18,s*.5,False,True,True)
- blade('forked crown crest',crest,fork,lambda t:7.1-2.4*t,lambda t:2.45,20,16,s*.7,False,True,True)
+ # Wider high dark crown blades, not two tiny upright needles.
+ # Growth starts after each real authored crest hinge/root.
+ horn=[headturn((x*(1+.37*clamp((y-96)/18)),y+15.2*clamp((y-96)/20),z-8*clamp((y-96)/18))) for x,y,z in horn]
+ fork=[headturn((x*(1+.32*clamp((y-96)/14)),y+12.2*clamp((y-96)/18),z-4*clamp((y-96)/14))) for x,y,z in fork]
+ blade('swept horn',crest,horn,lambda t:11.6-3.6*t+4.0*wave(t),lambda t:5.1-1.5*t,24,18,s*.5,False,True,True)
+ blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t,lambda t:3.1,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,80,0),(-27,76,-2),(-37,67,-8),(-43,57,-9),(-47,46,-4),(-50,38,4),(-52,31,14),(-54,26,23),(-54,22,29)]
+  upper=[(-15,80,0),(-27,76,-4),(-38,67,-11),(-47,57,-10),(-54,46,-2),(-58,38,8),(-61,31,18),(-62,26,25),(-63,22,29)]
  else:
-  upper=[(15,80,-8),(28,76,3),(39,67,14),(47,58,23.2),(49,48,17),(51,41,11),(53,34,5),(54,27,0),(55,21,-4)]
+  upper=[(15,80,-8),(28,76,4),(40,67,20),(48,58,28),(55,48,20),(59,41,12),(61,34,5),(62,27,0),(63,21,-4)]
  # Shoulder to palm is the SAME folded moving water sheet. Width
  # grows at the distal webbed fingers, not rounded shoulder/elbow balls.
  # Runtime three-joint skin follows the longitudinal source rings.
  palmflare=lambda t:math.exp(-((t-.82)/.22)**2)
- blade('upper current arm',arm,upper,lambda t:7.2+2.0*wave(t)+8.2*palmflare(t)+3.6*math.exp(-((t-.20)/.21)**2),lambda t:2.05+1.0*palmflare(t),54,20,s*.9,False,True)
+ arm_sample,arm_normal=blade('upper current arm',arm,upper,lambda t:8.1+3.6*wave(t)+9.5*palmflare(t)+4.0*math.exp(-((t-.28)/.23)**2),lambda t:2.15+1.1*palmflare(t),54,20,s*.9,False,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
-  X=s*(53+6.9*i);outer=s*(5+5*i);Y=28+1.5*abs(i)
-  Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=13*i;points=[(s*(53+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
-  blade('curved web finger',tip,points,lambda t:4.2*(1-.72*t),lambda t:1.4-.60*t,24,16,s*.9+i*.6,True,True,True)
+  X=s*(61+6.9*i);outer=s*(5+5*i);Y=28+1.5*abs(i)
+  Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=(25 if s>0 else 18)*i;points=[(s*(61+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
+  # Seat each actual digit inside the folded moving palm. Its root
+  # follows the parent surface frame, not an unrelated world axis.
+  def rooted_digit(t):
+   P,N=arm_normal(t,PI/2+i*.67*s)
+   return tuple(P-N*1.15)
+  delay=.055 if s<0 and i>0 else 0.
+  points[0]=rooted_digit(.77+delay);points[1]=rooted_digit(.85+delay)
+  points[2]=tuple(Vector(points[1]).lerp(Vector(points[2]),.70))
+  blade('curved web finger',tip,points,lambda t:5.7*(1-.72*t),lambda t:1.75-.70*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
  depth=1 if s<0 else -1;leg=[(s*5,24,2),(s*9,20,depth*4),(s*16,14,depth*8),(s*23,9,depth*15),(s*31,4,depth*22),(s*38,2,depth*29)]
  blade('lower current leg',foot,leg,lambda t:12.5+15.0*t+2.0*wave(t),lambda t:2.8+2.2*wave(t),24,20,s*.6,False,True)

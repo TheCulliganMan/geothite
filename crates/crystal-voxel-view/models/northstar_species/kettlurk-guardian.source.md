@@ -29,3 +29,29 @@ Replaced the uniform crest ribbon with a thicker, irregular whitewater crest con
 Actual native 0787 controlled Beetynamo pairing (fixture encounter, not a natural encounter or validated arena) exposed a smooth coiled ring and nearly hidden swept horn silhouette. The new sculpt drops the upper foam shelf from 115.52 to 108.90 units and widens/raises both pronged crowns above it, with actual mask-root intersections. Each primary horn has 194/212 vertices above the top foam shelf versus 50/100; both forks now show 118/91 vertices above it instead of zero. The asymmetric main slope carries continuous longitudinal grooves, bends away from the return current, then physically thins into the existing water apron: its mean cross-section diameter at ring 29 is 18.77 rather than 29.40. Individual whitewater teeth retain the actual foam/face and primary-current contacts. The previously failing preimage last-half height guard (71.67 vs required <70) now passes by lowering the real descending current. No guard was relaxed.
 
 All 47 part/owner identities, 16,484 vertices and 32,780 triangles remain; 13 modified manifold parts, 34 entirely unchanged including all face/gaze, arm/finger, leg and foot records. The full physical envelope matches within 0.00002 authored units, and native normalization shifts anchors by less than 0.0000001. All previous silhouette/opening, UV/whitewater, smooth-ring, crest, gaze and support source tests pass, with new true closed-root intersection, crown exposure and lower diameter guards. CPU neutral source comparator only: the upper wave remains a stylized hollow curve by design, with stronger asymmetry and a thinner wash; native opposing-camera idle/action/return must be captured before claiming visual acceptance.
+
+### Exact344 native mirrored battle critique follow-up
+
+The exact344 mirrored idle/action/return showed the crown small and the
+sweeping sides compressed against a circular opening. The new source
+raises the actual mask crest to 119.33 above the 107.38 shoulder foam,
+with two swept horns at 129.55/133.01 and both broader divergent forks
+above the mask. Shaped shoulder trajectories and opposite transport
+twists expose wider articulated water curtains rather than an edge-on
+sheet. A diagonal inner return current breaks the regular circular
+aperture without closing the existing visible opening. Each of the
+six actual webbed digits is now rooted using the deployed parent
+surface normal; the previously disconnected right outer finger
+has genuine closed-volume overlap. All six retain exact native
+parent-phase UV and arc-length continuity. The original raw foot
+geometry, rig hinge locations / identities, and owner order are intact;
+the intentional larger crown/arm envelope changes native normalization.
+No generic camera, scale, material or other species change.
+
+All seven direct exact source guards pass, including original five
+view silhouette and aperture thresholds, real loft normal continuity,
+water UV motion, four-ink coverage and exact local floor supports.
+The exact current 47 closed parts / 16,484 vertices / 32,780 triangles
+remain. CPU paired neutral five-angle comparison is not gameplay
+acceptance: the body remains a stylized hollow breaker and native
+idle/action/return review is required.

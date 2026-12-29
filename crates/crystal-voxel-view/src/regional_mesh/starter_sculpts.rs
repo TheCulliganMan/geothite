@@ -1254,8 +1254,20 @@ mod tests {
         assert!(diameter(17)>31.&&diameter(29)<20.&&diameter(32)<21.);
         let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
         let (lo,hi)=crate::species_rig::point_bounds(points);
-        assert!(lo.abs_diff_eq(Vec3::new(-69.54203,0.,-41.17683),0.0001));
-        assert!(hi.abs_diff_eq(Vec3::new(69.66117,119.497,42.65161),0.0001));
+        // Exact344 native showed a tiny crown swallowed by an almost
+        // circular torso. Intentional silhouette rebuild increases total
+        // height and real shoulder depth, but never moves the raw feet or
+        // any motion-owner hinge. The new measured envelope is explicit.
+        assert!(lo.abs_diff_eq(Vec3::new(-77.90347,0.,-42.72099),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(78.40369,133.01256,47.94593),0.0001));
+        let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
+        assert!(mask_top>crest_top+10.);
+        for joint in ["crest","crest_right"] {
+            let horn=parts.iter().find(|p|p.name=="swept horn"&&p.joint==joint).unwrap();
+            let fork=parts.iter().find(|p|p.name=="forked crown crest"&&p.joint==joint).unwrap();
+            assert!(horn.positions.iter().map(|v|v[1]).fold(0.,f32::max)>mask_top+9.);
+            assert!(fork.positions.iter().map(|v|v[1]).fold(0.,f32::max)>mask_top);
+        }
         // Both first three articulated arm rings still sit on the
         // actual bearing water/mask, not a floating visual pivot.
         let inner=parts.iter().filter(|p|p.name=="interwoven current").nth(1).unwrap();
@@ -1263,6 +1275,13 @@ mod tests {
             let arm=parts.iter().find(|p|p.name=="upper current arm"&&p.joint==joint).unwrap();
             let contact=arm.positions[1..61].iter().filter(|&&v|[primary,inner,mask].iter().any(|p|inside(p,v))).count();
             assert!(contact>=min_contact);
+            let tip=format!("tip_{joint}");
+            let fingers:Vec<_>=parts.iter().filter(|p|p.name=="curved web finger"&&p.joint==tip).collect();
+            assert_eq!(fingers.len(),3);
+            for digit in fingers {
+                assert!(digit.positions[..97].iter().filter(|&&v|inside(arm,v)).count()>=22,
+                    "each of the three actual webbed claws must have closed-volume palm contact");
+            }
         }
     }
     #[test]
