@@ -1126,7 +1126,10 @@ fn ns_hall_of_fame_floor(p:vec2<f32>,aa:f32)->vec3<f32> {
     let main=p-vec2<f32>(112.,64.);
     let medge=min(min(main.x,128.-main.x),min(main.y,96.-main.y));
     let runner=p-vec2<f32>(160.,160.);
-    let redge=min(min(runner.x,32.-runner.x),min(runner.y,64.-runner.y));
+    // The carpet is one physical textile, with the axial runner
+    // overlapping the broad court through its border width. The old
+    // union of two touching SDFs gave edge=0 across the entire throat.
+    let redge=min(min(runner.x,32.-runner.x),min(runner.y+18.,64.-runner.y));
     let edge=max(medge,redge);
     let wine=vec3<f32>(0.27,0.052,0.082);
     let gold=vec3<f32>(0.70,0.54,0.28);
