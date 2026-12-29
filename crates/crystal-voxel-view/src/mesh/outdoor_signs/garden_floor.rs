@@ -2,7 +2,7 @@
 //! a disconnected rectangle of brickwork. Only its complete native block
 //! authorizes this change; the neighboring limestone path stays unchanged.
 use super::*;
-use crate::mesh::new_bark::{GroundMaterial, minnesota_landscape};
+use crate::mesh::new_bark::regional_lawn_vertex;
 
 pub(super) fn complete(
     cells: &[&VisualTile],
@@ -53,8 +53,6 @@ pub(super) fn cell(out: &mut SurfaceMeshData, b: [f32; 4], col: usize, row: usiz
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
-    let palette =
-        minnesota_landscape::Palette::for_ground("MnWinona", Some(snow)).expect("Winona ground");
     let ink = |x: f32, z: f32| {
         let x = x + col as f32;
         let z = z + row as f32;
@@ -62,7 +60,7 @@ pub(super) fn cell(out: &mut SurfaceMeshData, b: [f32; 4], col: usize, row: usiz
             x,
             z,
             snow,
-            palette.pigment(GroundMaterial::Lawn, [24. + x, 20. + z], 0.),
+            { let [r,g,b,_] = regional_lawn_vertex("MnWinona", Some(snow), [24. + x, 20. + z]); [r,g,b] },
         )
     };
     for row in 0..4 {
