@@ -879,8 +879,15 @@ fn cinematic_harbor_manifest_engineer_tunes_real_console_before_signal() -> anyh
     super::authored_route_fixture::indoor_walk(&mut c,&r,(10,5));
     super::northstar_ice_lair::talk(&mut c,Right);
     page(&mut c,"MnN2LateReceiverManifestText");
+    let manifest = r.data().maps[ROOM].script_text_bodies["MnN2LateReceiverManifestText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(manifest.contains("pump numbers match") && manifest.contains("shore towns may be in danger")
+        && manifest.contains("tune the rescue frequency"), "actual engineer's causal warning: {manifest}");
     assert!(!event(&c,SIGNAL));
     page(&mut c,"MnN2LateReceiverSignalText");
+    let signal = r.data().maps[ROOM].script_text_bodies["MnN2LateReceiverSignalText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(signal.contains("north shore station is calling for help"), "actual emergency at receiver: {signal}");
     let tile=c.snapshot()?.visible_object_runtime_tiles[ENGINEER];
     assert_eq!((tile.x,tile.y),(12,5),"engineer really steps to the console");
     assert!(!event(&c,SIGNAL));

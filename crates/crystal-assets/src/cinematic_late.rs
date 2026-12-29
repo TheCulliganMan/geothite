@@ -1034,10 +1034,10 @@ impl GameDataSet {
                 put(room,"MnN2LateReceiverMoveIn",vec![c("step", &["RIGHT"]),c("step_end", &[])]);
                 put(room,"MnN2LateReceiverMoveOut",vec![c("step", &["LEFT"]),c("step_end", &[])]);
                 text(room,"MnN2LateReceiverManifestText",&[
-                    "ENGINEER: Keep that manifest open. I'll check the receiver for whoever is waiting on these crates.",
+                    "ENGINEER: Keep that manifest open. If the pump numbers match, more shore towns may be in danger. I'll tune the rescue frequency.",
                 ]);
                 text(room,"MnN2LateReceiverSignalText",&[
-                    "ENGINEER: There! A north shore station is calling.",
+                    "ENGINEER: There! A north shore station is calling for help. Listen!",
                 ]);
                 let mut acted = say("MnN2LateReceiverManifestText");
                 acted.extend([
