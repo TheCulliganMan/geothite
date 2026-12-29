@@ -3598,6 +3598,30 @@ fn route19_native_northern_nine_mushrooms_collect_powder() -> Result<()> {
     Ok(())
 }
 
+/// A single source stone foreground glyph of the upper Fen pond shares
+/// its movement square with a HEADBUTT_TREE. Frost its real visible stone
+/// without modifying any native tree role or the visible green season.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn fen_native_headbutt_bank_stone_gathers_snow_without_role_change() -> Result<()> {
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;let name="MnLayeredFen";let m=&runtime.data().maps[name];
+    assert_eq!((m.attributes.width,m.attributes.height),(20,13));assert_eq!(m.attributes.tileset_name,"johto");
+    assert_eq!(m.blocks[6*20+6],0xc2);
+    let layout=runtime.runtime_file("data/tilesets/johto_metatiles.bin").context("Fen native tree bank")?;
+    assert_eq!(&layout[0xc2*16..0xc3*16],&[117,224,30,31,5,226,62,63,30,31,30,31,62,63,62,63]);
+    assert!(runtime.data().tilesets["johto"].collision["c2"].iter().all(|r|r=="HEADBUTT_TREE"));
+    let mask=*b"3101122330000033130003332133323212232331013233200133321033321000";
+    let day=[[255,222,148],[222,165,82],[173,107,66],[82,57,57]];let night=[[123,115,198],[99,74,123],[66,33,41],[0,0,0]];
+    let frost=[[232u8,246,252],[194,204,210],[120,140,158],[64,83,109]];
+    let frost_night=frost.map(|[r,g,b]|{let(r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]});
+    let section=Section{map:name.into(),x:0,y:0,width:40,height:26};
+    for(date,hour,palette)in[(green,12,day),(green,22,night),(snow,12,frost),(snow,22,frost_night)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;assert_eq!(pixels.dimensions(),(640,416));
+        for i in 0..64{assert_eq!(&pixels.get_pixel(192+i as u32%8,192+i as u32/8).0[..3],&palette[usize::from(mask[i]-b'0')],"native Fen stone pixel {i} hour={hour}");}
+    }
+    Ok(())
+}
+
 /// Native animated flower beds remain FLOOR with their original composited
 /// transparent backing, but actual route regions no longer all grow red roses.
 #[test]

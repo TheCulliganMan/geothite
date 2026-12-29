@@ -44,6 +44,35 @@ fn fen_shore_glyph(x: i32, y: i32) -> Option<u8> {
     })
 }
 
+// In the actual Fen's upper pond, the remaining corner rock is part of
+// an authored Headbutt tree metatile. Its visible 8px mineral contour is
+// independent of the tree's native collision. Keep every other tree pixel.
+const FEN_TREE_BANK_RECIPE:[u8;16]=[117,224,30,31,5,226,62,63,30,31,30,31,62,63,62,63];
+const FEN_TREE_BANK_MASK:[u8;64]=*b"3101122330000033130003332133323212232331013233200133321033321000";
+fn fen_headbutt_bank([u,v]:[i32;2],block:u16,glyph:u8,recipe:&[u8],roles:&[String],palette:u8,tile:&BattleTransitionTile,light:Light)->bool {
+    const DAY:Palette=[[255,222,148],[222,165,82],[173,107,66],[82,57,57]];
+    const NIGHT:Palette=[[123,115,198],[99,74,123],[66,33,41],[0,0,0]];
+    let morning=DAY.map(|[r,g,b]|[(r>>3).saturating_add(1).min(31),(g>>3).saturating_sub(1),(b>>3).saturating_sub(1)].map(|v|(v<<3)|(v>>2)));
+    let expected=match light{Light::Day=>DAY,Light::Morning=>morning,Light::Night=>NIGHT};
+    [u,v]==[24,24]&&block==0xc2&&glyph==0x75&&recipe==FEN_TREE_BANK_RECIPE&&palette==5
+        &&roles.iter().map(String::as_str).eq(["HEADBUTT_TREE";4])&&tile.priority_from_row.is_none()
+        &&tile.indices==FEN_TREE_BANK_MASK.map(|v|v-b'0')&&tile.palette==expected
+}
+
+#[cfg(test)]
+#[test]
+fn fen_original_headbutt_foreground_bank_is_one_exact_stone_glyph() {
+    let roles=["HEADBUTT_TREE";4].map(str::to_owned);let indices=FEN_TREE_BANK_MASK.map(|v|v-b'0');
+    for (light,palette) in [(Light::Day,[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]),(Light::Night,[[123,115,198],[99,74,123],[66,33,41],[0,0,0]])] {
+        let tile=BattleTransitionTile{indices,palette,priority_from_row:None};
+        assert!(fen_headbutt_bank([24,24],0xc2,0x75,&FEN_TREE_BANK_RECIPE,&roles,5,&tile,light));
+        assert!(!fen_headbutt_bank([25,24],0xc2,0x75,&FEN_TREE_BANK_RECIPE,&roles,5,&tile,light));
+        assert!(!fen_headbutt_bank([24,24],0xc2,0x75,&FEN_TREE_BANK_RECIPE,&["WATER";4].map(str::to_owned),5,&tile,light));
+        let mut recipe=FEN_TREE_BANK_RECIPE;recipe[1]=5;
+        assert!(!fen_headbutt_bank([24,24],0xc2,0x75,&recipe,&roles,5,&tile,light));
+    }
+}
+
 // Seven mixed 2603 valley shore recipes. BUOY marks a solid bank in
 // this exact route, not an ice field or navigation marker. Glyph 0x14
 // remains the original animated river surface even inside these blocks.
@@ -919,10 +948,12 @@ impl<'a> Native<'a> {
                 .layout
                 .get(usize::from(block) * 16 + (v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize)
                 == Some(&glyph)
-            && matches!(
-                self.field.cell(x, y),
-                Some("WALL" | "UP_WALL" | "FLOOR" | "TALL_GRASS" | "LEDGE_HOP_DOWN")
-            )
+            && (matches!(self.field.cell(x, y), Some("WALL" | "UP_WALL" | "FLOOR" | "TALL_GRASS" | "LEDGE_HOP_DOWN"))
+                || self.field.cell(x,y)==Some("HEADBUTT_TREE")
+                    && self.layout.get(usize::from(block)*16..usize::from(block)*16+16).is_some_and(|recipe|
+                        self.field.tileset.collision.get(&format!("{block:02x}")).is_some_and(|roles|
+                            self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|&palette|
+                                fen_headbutt_bank([u,v],block,glyph,recipe,roles,palette,tile,self.light)))))
         {
             // Palette only: original 2bpp contour, ice-hole eligibility,
             // Surf/Waterfall and all collision/encounters are unchanged.
