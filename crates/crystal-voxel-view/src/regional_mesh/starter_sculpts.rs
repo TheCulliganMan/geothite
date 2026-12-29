@@ -1005,7 +1005,21 @@ mod tests {
                 let arm_uv = crate::kettlurk_flow::loft_uv(&arm.name, arm_index, &arm.pigments);
                 assert_eq!(uv[0][0], arm_uv[near][0], "finger starts at bearing current phase");
                 let span = uv[n - 1][0] - uv[0][0];
-                assert!((0.32..0.82).contains(&span), "branch current spans its real arc length: {span}");
+                // The wave now bends into a much longer actual side current.
+                // Compare the longitudinal UV span to the original finger
+                // arc length relative to the new parent, not the obsolete
+                // shortcut's pre-bend interval.
+                let length=|points:&[[f32;3]],sides:usize| {
+                    let mut centers=vec![Vec3::from_array(points[0])];
+                    for ring in points[1..points.len()-1].chunks_exact(sides) {
+                        centers.push(ring.iter().map(|&v|Vec3::from_array(v)).sum::<Vec3>()/sides as f32);
+                    }
+                    centers.push(Vec3::from_array(points[points.len()-1]));
+                    centers.windows(2).map(|p|p[0].distance(p[1])).sum::<f32>()
+                };
+                let expected=1.75*length(&part.positions,16)/length(&arm.positions,20);
+                assert!((span-expected).abs()<0.0001 && (0.29..0.55).contains(&span),
+                    "branch current spans its actual curved bearing arc: {span}, expected {expected}");
                 assert!(uv.windows(2).all(|p| p[1][0] >= p[0][0]));
             } else {
                 assert_eq!(uv,crate::kettlurk_flow::loft_uv(&part.name,i,&part.pigments).as_slice());
@@ -1231,13 +1245,35 @@ mod tests {
             let eyes=count(11)+count(14);
             let foam=count(1)+count(2)+count(4)+count(5);
             assert!(eyes>=10, "the spectral slits are occluded at {angle}: {eyes} pixels");
-            assert!(foam>=70, "the aerated currents disappeared at {angle}: {foam} pixels");
+            assert!(foam>=95, "the broad aerated currents disappeared at {angle}: {foam} pixels");
             assert!(count(6)>=180, "the high breaking lip is occluded at {angle}");
             assert!(count(16)>100 && count(28)>200, "both of the actual swept horns remain readable at {angle}");
             total_eye+=eyes;total_foam+=foam;
         }
-        assert!(total_eye>=185 && total_foam>=800,
+        assert!(total_eye>=185 && total_foam>=1200,
             "the visible actual gaze and foam area must improve over the obscured 286b geometry");
+    }
+
+    #[test]
+    fn kettlurk_horizontal_trough_recedes_below_the_horned_crest() {
+        // Compare the real core profiles along the native gaze/travel axis.
+        // The inflated 009795 body extended ~42 units forward at mid-height,
+        // reading like a solid abdominal sack. A real crescent wave has a
+        // recessed centre and a broad outgoing forward wash below it.
+        let profile=|lo:f32,hi:f32| {
+            KETTLURK.parts.iter().enumerate().filter(|(i,_)|matches!(*i,0|3|7))
+                .flat_map(|(_,p)|p.positions.iter())
+                .filter(|v|(lo..=hi).contains(&v[1]))
+                .map(|v|-0.852*v[0]+0.524*v[2])
+                .fold((f32::INFINITY,f32::NEG_INFINITY),|(l,h),v|(l.min(v),h.max(v)))
+        };
+        let (rear,middle)=profile(38.,52.);
+        let (_,wash)=profile(3.,12.);
+        let (_,crown)=profile(84.,95.);
+        assert!(rear < -60. && middle < 15.,"a long actual trailing trough, not a closed oval abdomen");
+        assert!(wash-middle>30. && crown-middle>18.,"the creature's upper and lower water overhang the open front");
+        // Shared rig axes, untouched near-ground envelope and actual
+        // source horn/optic joins are covered by the other strict tests.
     }
 
     #[test]
@@ -1288,8 +1324,17 @@ mod tests {
             let primary=ratio(streams[0],r);
             assert!((0.38..0.49).contains(&primary),"broad shallow falling breaker, not a physical tube");
             let inner=ratio(streams[1],r);
-            let expected=match r {11=>0.35..0.42,17=>0.25..0.30,23=>0.22..0.26,29=>0.20..0.25,_=>unreachable!()};
+            // The inner current is compressed along the actual travel axis.
+            // Ratio increases in the narrowed leading sections, so measure
+            // their actual absolute minor diameters as well as their shape.
+            let expected=match r {11=>0.49..0.54,17=>0.33..0.38,23=>0.20..0.24,29=>0.20..0.25,_=>unreachable!()};
             assert!(expected.contains(&inner));
+            let thickness=|p:&Part|(0..10).map(|j| {
+                let i=1+20*r+j;
+                Vec3::from_array(p.positions[i]).distance(Vec3::from_array(p.positions[i+10]))
+            }).fold(f32::INFINITY,f32::min);
+            assert!(thickness(streams[1])<26. && thickness(streams[1])<0.85*thickness(streams[0]),
+                "the narrower forward current is substantially thinner than the main sheet");
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
             }
@@ -1370,14 +1415,21 @@ mod tests {
         }
         assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>=200);
         assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>=60);
-        // The narrower real sheet (not a plug filling the old ring)
-        // preserves lateral coverage with less than half-width depth at
-        // five distinct descending cross sections.
+        // The apron banks along the actual travel direction. A world x/z
+        // bounding-box ratio would incorrectly count a rotated, thinner
+        // cross-section as a thicker plug. Measure opposing points on the
+        // actual authored rings instead; middle sections are thinner than
+        // the existing broad foot-level wash.
         for ring in [5usize,10,15,20,25] {
-            let points=&apron.positions[1+18*ring..1+18*(ring+1)];
-            let span=|axis:usize| points.iter().map(|v|v[axis]).fold(f32::NEG_INFINITY,f32::max)
-                -points.iter().map(|v|v[axis]).fold(f32::INFINITY,f32::min);
-            assert!((0.45..0.50).contains(&(span(2)/span(0))));
+            let diameters=(0..9).map(|j| {
+                let i=1+18*ring+j;
+                Vec3::from_array(apron.positions[i]).distance(Vec3::from_array(apron.positions[i+9]))
+            });
+            let minor=diameters.clone().fold(f32::INFINITY,f32::min);
+            let major=diameters.fold(0.,f32::max);
+            let expected=match ring {5=>0.47..0.50,10=>0.43..0.48,15=>0.47..0.52,20=>0.55..0.60,25=>0.47..0.51,_=>unreachable!()};
+            assert!(expected.contains(&(minor/major)) && minor<36.,"the flared wash stays a thin cross-section");
+            if matches!(ring,15|20) {assert!(minor<27.,"actual trough midsheet is not a solid abdomen");}
         }
         for part in parts.iter().filter(|p|p.name=="tiny pointed spectral gaze" || p.name=="narrow angular spectral eye socket") {
             let contact=part.positions.iter().filter(|&&v|inside(mask,v)).count();
@@ -1425,8 +1477,10 @@ mod tests {
             let a=1+20*ring+j;
             Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
         }).sum::<f32>()/10.;
-        assert!(diameter(17)>55. && diameter(29)>1.15*diameter(17),"the outgoing wash flares wider than the middle wave, not a swollen body");
-        assert!(diameter(35)<0.55*diameter(17),"broad low sheet tapers into the grounded wash");
+        assert!((44. ..50.).contains(&diameter(17)) && diameter(29)>1.4*diameter(17),
+            "an open travelling trough narrows markedly above its flared wash, not a swollen body");
+        assert!(diameter(35)<29. && diameter(35)<0.63*diameter(17),
+            "the original low sheet tapers to the same grounded wash envelope");
         // Real source ring centers descend monotonically. Its high
         // wave lip leans forward by at least 40 units relative to the
         // middle body; the inner sheet itself has no returning loop.
