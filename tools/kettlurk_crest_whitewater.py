@@ -3,7 +3,9 @@ from kettlurk_breaker import cubic,clamp,taper,unit,cross,dot,soft,body,replace,
 
 # A single overhanging, aerated forward crest, with a narrow high crown
 # behind the break. The original feet/neck/arm roots remain exact.
-LIP=[(-42,93,20),(-39,100,21),(-31,107.2,17),(-20,109.1,10),(-5,106.4,1),(10,100,-8),(27,92.5,-16),(43,82,-18)]
+# The spilling tip actually reaches below the spectral eye band. The native
+# translucent fringe samples a real forward vertex there, not the rear shelf.
+LIP=[(-42,89.5,20),(-39,100,21),(-31,107.2,17),(-20,109.1,10),(-5,106.4,1),(10,100,-8),(27,92.5,-16),(43,82,-18)]
 
 def plunging_crest(t,a):
     c=cubic(LIP,t);r=taper(t);u,f=cos(a),sin(a)
