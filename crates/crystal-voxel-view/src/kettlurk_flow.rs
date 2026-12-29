@@ -21,21 +21,24 @@ const HEIGHT: usize = 64;
 // white aeration. Broad broken navy/white areas had read as solid marbled
 // stone rather than one translucent-looking mass of water in native QA.
 // Do not lighten the separate eyes, orbital contours or horns.
-pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
+pub(crate) fn liquid_pigment(label: &str, part: usize, weights: [f32; 3]) -> [f32; 3] {
     let [white, cyan, indigo] = weights;
     let (white_transfer, indigo_transfer) = match label {
         "narrow angular spectral eye socket" | "tiny pointed spectral gaze"
         | "sharp angled brow blade" | "swept horn" | "forked crown crest" => return weights,
+        // Localized white lip, but the broad lower crashing apron is clear
+        // blue water rather than a continuous pale sheet.
+        "raised blade of spiral foam" if part == 7 => (0.38, 0.28),
         "surface foam eddy ribbon" | "raised blade of spiral foam" | "foaming foot spur"
         | "arm whitewater seam" | "palm whitewater seam" => (0.015, 0.30),
-        "upper current arm" => (0.43, 0.36),
+        "upper current arm" => (0.35, 0.25),
         "webbed palm" => (0.75, 0.60),
-        "curved web finger" => (0.23, 0.50),
+        "curved web finger" => (0.30, 0.32),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
         "angular water mask" => (0.10, 0.30),
-        "interwoven current" => (0.10, 0.50),
-        "slanted neck and shoulder surge" => (0.12, 0.36),
+        "interwoven current" => (0.32, 0.25),
+        "slanted neck and shoulder surge" => (0.28, 0.25),
         _ => (0.38, 0.38),
     };
     let w = white * white_transfer;
@@ -210,23 +213,25 @@ fn sample(u: f32, v: f32) -> WaveSample {
     // striae instead of dark horizontal bands like folded metal.
     let surface=smooth(0.045,0.09,v);
     let foam=smooth(0.66,0.74,v);
-    // The two transverse frequencies make broad, uneven parallel threads.
-    // Their centers meander a little as current advances along the actual
-    // loft; weak downstream knots, never a body-wide pulse, vary in time.
-    let bend=0.045*(TAU*u*2.).sin()+0.018*(TAU*u*5.).sin();
-    let thread=(0.5+0.5*(TAU*(v*8.0+bend)).cos()).powf(2.1);
-    let fine=(0.5+0.5*(TAU*(v*13.0-bend*0.8)).sin()).powf(3.0);
-    let knot=0.5+0.5*(TAU*(u*3.0+v*1.7)).sin();
-    let stream=(0.73*thread+0.27*fine)*(0.84+0.16*knot);
-    let whitewater=(0.5+0.5*(TAU*(v*17.+bend*1.6)).cos()).powf(2.0);
-    let froth=whitewater*(0.82+0.18*(0.5+0.5*(TAU*(u*4.+v)).cos()));
+    // Real waterfall threads are discontinuous capillary streams. They
+    // advance along U, break into knots, disappear and re-form, rather than
+    // a curtain of constant white stripes. The bands below are not a
+    // uniform broad pulse across the core: V offsets each broken stream.
+    let bend=0.043*(TAU*u*2.).sin()+0.020*(TAU*u*5.).sin();
+    let thread=(0.5+0.5*(TAU*(v*8.0+bend)).cos()).powf(4.0);
+    let fine=(0.5+0.5*(TAU*(v*13.0-bend*0.8)).sin()).powf(5.0);
+    let knot=smooth(0.22,0.76,0.5+0.5*(TAU*(u*4.0+v*2.7+0.13*(TAU*v*7.0).sin())).sin());
+    let split=smooth(0.28,0.80,0.5+0.5*(TAU*(u*7.0-v*3.4)).cos());
+    let stream=0.73*thread*(0.20+0.80*knot)+0.27*fine*split;
+    let broken_foam=(0.5+0.5*(TAU*(v*17.+bend*1.6)).cos()).powf(3.0);
+    let froth=broken_foam*(0.38+0.62*smooth(0.18,0.8,0.5+0.5*(TAU*(u*5.+v*2.)).cos()));
     WaveSample {
-        albedo:(1.-surface)+surface*((1.-foam)*(0.86+0.12*stream)+foam*(0.94+0.06*froth)),
+        albedo:(1.-surface)+surface*((1.-foam)*(0.91+0.08*stream)+foam*(0.95+0.05*froth)),
         roughness:(1.-surface)*0.94+surface*((1.-foam)*0.87+foam*0.96),
-        // Broad, stable internally scattered cyan plus narrow liquid veins.
-        // Native colors still modulate the opaque base; the outer water
-        // layer's light is non-specular so it does not read as metal.
-        glint:surface*((1.-foam)*(0.62+0.33*stream)+foam*(0.31+0.28*froth)),
+        // The core retains real cyan depth and darker indigenous troughs.
+        // Only discontinuous narrow refracted glints are strongly lit;
+        // the background body never becomes a pale luminous curtain.
+        glint:surface*((1.-foam)*(0.32+0.50*stream)+foam*(0.08+0.32*froth)),
     }
 }
 fn byte(v: f32) -> u8 {
@@ -334,9 +339,9 @@ impl Surface {
                 .map_or([98, 205, 238], |p| p.appearance[1])
                 .map(crate::pokemon_appearance::linear);
             LinearRgba::new(
-                0.24 + 0.45 * ink[0],
-                0.24 + 0.69 * ink[1],
-                0.24 + 0.69 * ink[2],
+                0.018 + 0.55 * ink[0],
+                0.018 + 0.78 * ink[1],
+                0.018 + 0.78 * ink[2],
                 1.,
             )
         } else {
@@ -394,7 +399,7 @@ mod tests {
             let eye = sample(t, 0.015);
             assert!(water.roughness < foam.roughness);
             assert!(water.roughness >= 0.87, "broad moving water must not read as glossy ribbon");
-            assert!((0.31..=0.60).contains(&foam.glint));
+            assert!((0.08..=0.401).contains(&foam.glint));
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
             assert_eq!(eye.roughness,0.94);
@@ -406,17 +411,21 @@ mod tests {
             crest_lo = f32::min(crest_lo, foam.albedo);
             crest_hi = f32::max(crest_hi, foam.albedo);
         }
-        assert!(hi-lo>0.09 && hi-lo<0.15 && lo>0.61,
-            "moving liquid threads retain a bright baseline without whole-surface flash");
-        assert!(crest_hi-crest_lo>0.02 && crest_lo>0.94);
-        assert!(water_hi-water_lo>0.03 && water_hi-water_lo<0.06 && water_lo>0.86,
+        assert!(hi-lo>0.12 && hi-lo<0.16 && (0.32..0.34).contains(&lo),
+            "localized broken thread advances over a clear deeper core, never pale opaque drapery");
+        assert!(crest_hi-crest_lo>0.03 && crest_lo>0.95);
+        assert!(water_hi-water_lo>0.02 && water_hi-water_lo<0.03 && water_lo>0.91,
             "no broad dark horizontal bands remain on the body");
         // At a single phase strong variation runs *across* the water
         // sheet, while each individual thread advances gently along U.
         // This is the key anti-metal/fabric regression protection.
         for phase in [0.,0.25,0.5] {
             let values=(0..128).map(|i|sample(phase,0.14+0.44*i as f32/127.).glint);
-            assert!(values.clone().fold(0.,f32::max)-values.fold(1.,f32::min)>0.28);
+            let contrast=values.clone().fold(0.,f32::max)-values.clone().fold(1.,f32::min);
+            let bright=values.clone().filter(|&v|v>0.55).count();
+            let core=values.sum::<f32>()/128.;
+            assert!(contrast>0.35 && bright<43 && (0.36..0.49).contains(&core),
+                "refracted whitewater threads occupy localized patches, not the whole wave");
         }
         assert_ne!(phase(0., false), phase(0.5, false));
         assert_eq!(phase(1., true), phase(0., true));

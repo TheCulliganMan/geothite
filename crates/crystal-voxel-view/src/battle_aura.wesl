@@ -44,15 +44,19 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let drift=0.11*sin(y*5.7+seed)+0.035*sin(y*9.0-t*2.0);
         let taper=0.26+0.60*sin(3.14159265*clamp(y,0.0,1.0))*0.88;
         let edge=1.0-smoothstep(taper*0.67,taper,abs(x-drift));
-        // Three readable broad liquid strands at battle scale,
-        // not a high-frequency striped/checkerboard shimmering fringe.
+        // Thin broken fluid ribbons, not a broad, uniformly translucent
+        // curtain. Several independent narrow strands tear into localized
+        // foamy streaks and fine droplets as they fall.
         let stream=0.5+0.5*sin((x-drift)*13.8+y*0.8+sin(y*6.0-t*3.0+seed)*0.35);
-        let thread=pow(stream,2.0);
-        let rolling=0.5+0.5*sin(y*9.0-t*5.0+seed);
-        let ends=smoothstep(0.02,0.13,y)*(1.0-smoothstep(0.73,1.0,y));
-        let alpha=edge*ends*(0.13+0.33*thread+0.06*rolling);
-        if alpha<0.012 {discard;}
-        return vec4<f32>(mix(aura.cool.rgb,aura.hot.rgb,thread*0.78+rolling*0.10),alpha);
+        let fragments=noise(vec2<f32>((x-drift)*7.0+seed,y*9.0-t*2.8));
+        let tear=smoothstep(0.29,0.67,fragments);
+        let thread=pow(stream,4.0)*tear;
+        let knots=smoothstep(0.60,0.82,noise(vec2<f32>((x-drift)*11.0+seed,y*14.0-t*3.1)));
+        let white_lip=knots*((1.0-smoothstep(0.09,0.32,y))+smoothstep(0.67,0.9,y)*0.57);
+        let ends=smoothstep(0.02,0.13,y)*(1.0-smoothstep(0.77,1.0,y));
+        let alpha=min(0.57,edge*ends*(0.018+0.45*thread+0.20*white_lip));
+        if alpha<0.020 {discard;}
+        return vec4<f32>(mix(aura.cool.rgb,aura.hot.rgb,clamp(thread*0.76+white_lip*0.95,0.0,1.0)),alpha);
     }
     if aura.parameters.y > 3.5 {
         // Tiny transparent water droplets, not fuzzy fog or flame:

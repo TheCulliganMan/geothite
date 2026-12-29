@@ -287,7 +287,7 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
             .max_by(|&a,&b|rig.neutral.positions[a][0].abs().total_cmp(&rig.neutral.positions[b][0].abs()))
             .expect("real side-current shoulder wash");
         out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]), joints:rig.joint_indices[i],
-            weights:rig.joint_weights[i],height:0.36,width:0.22,kind:Kind::WaterSheet});
+            weights:rig.joint_weights[i],height:0.36,width:0.16,kind:Kind::WaterSheet});
     }
     // A third translucent ribbon originates at the actual forward crest
     // lip BELOW the protected eye line. It pours toward the lower pool,
@@ -296,7 +296,7 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
     let i=crest.vertices.clone().filter(|&i|(0.63..0.69).contains(&rig.neutral.positions[i][1]))
         .max_by(|&a,&b|forward(a).total_cmp(&forward(b))).expect("actual crest-front falling edge");
     out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]),joints:rig.joint_indices[i],
-        weights:rig.joint_weights[i],height:0.37,width:0.20,kind:Kind::WaterSheet});
+        weights:rig.joint_weights[i],height:0.37,width:0.17,kind:Kind::WaterSheet});
     out
 }
 
@@ -843,7 +843,7 @@ mod tests {
             rig.skin_matrices_into(&pose,&mut matrices).unwrap();
             let actual=emitter.posed_root(&matrices);
             assert!(actual.is_finite());
-            if emitter.kind==Kind::WaterSheet {assert!((0.44..0.69).contains(&emitter.root.y));assert!(emitter.height<=0.37 && emitter.width<=0.22);continue;}
+            if emitter.kind==Kind::WaterSheet {assert!((0.44..0.69).contains(&emitter.root.y));assert!(emitter.height<=0.37 && emitter.width<=0.17);continue;}
             for slot in 0..WATER_SLOTS {
                 let a=particle_pose(emitter,slot,21.0/30.,Vec3::Y);
                 let b=particle_pose(emitter,slot,42.0/60.,Vec3::Y);
