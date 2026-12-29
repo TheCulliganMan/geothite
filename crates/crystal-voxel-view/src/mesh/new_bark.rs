@@ -2271,6 +2271,13 @@ pub(super) fn regional_lawn_vertex(map:&str, ground:Option<bool>, [x,z]:[f32;2])
     [(base[0]+variation).clamp(0.,1.),(base[1]+variation).clamp(0.,1.),(base[2]+variation).clamp(0.,1.),1.]
 }
 
+/// The verified local path beneath a dimensional source object retains
+/// the same native material palette and stable grain phase as its neighbors.
+pub(super) fn regional_path_vertex(map:&str,ground:Option<bool>,[x,z]:[f32;2],g:&GridGeometry)->[f32;4] {
+    ground_color_with_path_palette(GroundMaterial::Path,[x*g.tile_width,0.,z*g.tile_height],g,
+        Palette::for_ground(map,ground))
+}
+
 pub(super) fn sampled_cell(uvs: &[[f32; 2]], geometry: &GridGeometry) -> Option<usize> {
     let u = uvs.iter().map(|uv| uv[0]).sum::<f32>() / uvs.len() as f32;
     let v = uvs.iter().map(|uv| uv[1]).sum::<f32>() / uvs.len() as f32;

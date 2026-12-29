@@ -86,6 +86,7 @@ mod stcloud_causeway;
 mod shiner_bridge;
 mod shiner_fishing_dock;
 pub(crate) mod shiner_water_wildlife;
+mod shiner_trail_objects;
 mod mixed_forest;
 mod tall_tale_rock;
 mod minnesota_places;
