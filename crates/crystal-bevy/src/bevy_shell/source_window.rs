@@ -24,6 +24,76 @@ pub(super) fn select(
     }
 }
 
+/// Prior fully validated static visual cells, in the replacement atlas's
+/// coordinates. The caller supplies the exact existing semantic-map identity
+/// and source-art generation equality. The LCD is always scanned independently.
+#[cfg(feature = "voxel-view")]
+pub(super) struct StaticOverlap {
+    slots: Vec<Option<crystal_render_api::VisualTile>>,
+    pub(super) static_count: usize,
+    pub(super) animated_count: usize,
+    pub(super) reused: usize,
+    width: usize,
+}
+
+#[cfg(feature = "voxel-view")]
+impl StaticOverlap {
+    pub(super) fn new(
+        previous: VisualWorldWindow,
+        next: VisualWorldWindow,
+        tiles: &[crystal_render_api::VisualTile],
+        same_source: bool,
+    ) -> Option<Self> {
+        if !same_source || previous.origin == next.origin
+            || previous.size != next.size || next.size.min_element() < 192
+            || !super::visual_tile_grid_is_complete(tiles, previous.size)
+        {
+            return None;
+        }
+        let dx = i64::from(next.origin.x) - i64::from(previous.origin.x);
+        let dy = i64::from(next.origin.y) - i64::from(previous.origin.y);
+        let width = next.size.x as usize;
+        let height = next.size.y as usize;
+        if dx.abs() >= width as i64 || dy.abs() >= height as i64 {
+            return None;
+        }
+        let mut result = Self {
+            slots: vec![None; width.checked_mul(height)?],
+            static_count: 0,
+            animated_count: 0,
+            reused: 0,
+            width,
+        };
+        for row in 0..height {
+            let old_y = row as i64 + dy;
+            if !(0..height as i64).contains(&old_y) { continue; }
+            for col in 0..width {
+                let old_x = col as i64 + dx;
+                if !(0..width as i64).contains(&old_x) { continue; }
+                let old = &tiles[old_y as usize * width + old_x as usize];
+                // A new basis binds animation families afresh. Never copy an
+                // old animated phase into the new terrain atlas.
+                if old.animation_frames.is_some() {
+                    result.animated_count += 1;
+                    continue;
+                }
+                let mut tile = old.clone();
+                tile.column = col as u32;
+                tile.row = row as u32;
+                result.slots[row * width + col] = Some(tile);
+                result.static_count += 1;
+            }
+        }
+        Some(result)
+    }
+
+    pub(super) fn take(&mut self, col: u32, row: u32) -> Option<crystal_render_api::VisualTile> {
+        if col as usize >= self.width { return None; }
+        let tile = self.slots.get_mut(row as usize * self.width + col as usize)?.take()?;
+        self.reused += 1;
+        Some(tile)
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,5 +126,60 @@ mod tests {
         };
         assert_eq!(select(Some(room), room, true), (room, false));
         assert_eq!(select(None, previous, true), (previous, false));
+    }
+}
+
+#[cfg(all(test, feature = "voxel-view"))]
+mod overlap_tests {
+    use super::*;
+    use bevy::prelude::{Handle, IVec2, UVec2};
+    use crystal_render_api::{VisualTile, VisualTileSource};
+
+    fn authored(window: VisualWorldWindow, phase: u16) -> Vec<VisualTile> {
+        (0..window.size.y).flat_map(|row| (0..window.size.x).map(move |column| {
+            let point = window.origin + IVec2::new(column as i32, row as i32);
+            let id = (point.x * 31 + point.y * 17).rem_euclid(1000) as u16;
+            let animated = id % 11 == 0;
+            VisualTile {
+                column, row,
+                source: VisualTileSource { tileset_id: "native_fixture".into(),
+                    metatile_id: id, subtile_column: point.x.rem_euclid(4) as u8,
+                    subtile_row: point.y.rem_euclid(4) as u8,
+                    tile_index: id + if animated { phase } else { 0 } },
+                texture: Handle::default(),
+                animation_frames: animated.then(|| vec![Handle::default(), Handle::default()].into()),
+                priority: id % 3 == 0,
+            }
+        })).collect()
+    }
+
+    #[test]
+    fn static_overlap_matches_full_scan_for_signed_origins_and_never_reuses_animated_cells() {
+        let mut state = 18713u32;
+        for _ in 0..24 {
+            state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+            let origin = IVec2::new((state % 301) as i32 - 150, ((state >> 10) % 301) as i32 - 150);
+            let previous = VisualWorldWindow { origin, size: UVec2::splat(216) };
+            let old = authored(previous, 0);
+            let offset = IVec2::new((state % 193) as i32 - 96, ((state >> 17) % 193) as i32 - 96);
+            let next = VisualWorldWindow { origin: origin + if offset == IVec2::ZERO { IVec2::X } else { offset }, ..previous };
+            let mut overlap = StaticOverlap::new(previous, next, &old, true).unwrap();
+            let full = authored(next, 77);
+            let result: Vec<_> = full.iter().map(|tile| overlap.take(tile.column, tile.row).unwrap_or_else(||tile.clone())).collect();
+            assert_eq!(result, full);
+            let area = (216 - offset.x.abs()) * (216 - offset.y.abs());
+            if offset != IVec2::ZERO { assert_eq!(overlap.static_count + overlap.animated_count, area as usize); }
+            assert_eq!(overlap.reused, overlap.static_count);
+            assert!(overlap.animated_count > 0);
+            // Map content/flags/weather/connectors/art generation changed:
+            // absence of exact semantic equality must never retain any cell.
+            assert!(StaticOverlap::new(previous, next, &old, false).is_none());
+            assert!(StaticOverlap::new(previous, previous, &old, true).is_none());
+            assert!(StaticOverlap::new(previous, VisualWorldWindow { origin: origin + IVec2::new(216,0), ..previous }, &old, true).is_none());
+            assert!(StaticOverlap::new(previous, VisualWorldWindow { size: UVec2::splat(212), ..next }, &old, true).is_none());
+            let mut malformed = old;
+            malformed[12].column = 0;
+            assert!(StaticOverlap::new(previous, next, &malformed, true).is_none());
+        }
     }
 }
