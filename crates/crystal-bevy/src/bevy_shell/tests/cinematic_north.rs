@@ -250,6 +250,103 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     travel(&mut old, Left, "MnGrandRapids", (45, 24));
     assert!(!event(&old, "EVENT_MN_DEPOT_CLEARED"));
 }
+/// The public Route 9 approach can be explored before the mine objective.
+/// The real east road refusal must explain the missing meter (including after
+/// shutdown), not send a player who lacks it to an unusable depot desk.
+#[test]
+#[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK; local road/quest checkpoints only"]
+fn northern_rapids_east_guard_routes_missing_meter_back_to_actual_mine() {
+    const MAP:&str="MnGrandRapids";
+    const ROUTE:&str="MnR09C01R00";
+    const STOPPED:&str="EVENT_MN_DRILL_STOPPED";
+    const DEPOT:&str="EVENT_MN_DEPOT_CLEARED";
+    const OFFICER:&str="MnN2NorthMnGrandRapidsEastOfficer";
+    for stopped in [false,true] {
+        let (label,words)=if stopped {
+            ("MnGrandRapidsEastNeedFinnText",&["drill is quiet","Finn's meter is still missing",
+                "WEST road onto ROUTE 9","Cross the railway","SURVEY MINE","north cliff",
+                "TIMBER CREEK bridge","Go down to Finn","Ask him for his meter"][..])
+        } else {
+            ("MnGrandRapidsEastNeedMineText",&["We need Finn's meter","WEST road onto ROUTE 9",
+                "Cross the railway","TIMBER CREEK bridge","SURVEY MINE","north cliff",
+                "Nell is inside","Stop the drill","rescue Finn"][..])
+        };
+        for y in [24,25] {
+            let mut earned=vec![REPORT,WITNESS,REQUEST,"EVENT_MN_HEADWATERS_READING",
+                "EVENT_MN_GYM_7_DEFEATED","EVENT_MN_N2_RAIL_WARNING"];
+            if stopped {
+                earned.extend(["EVENT_MN_DEPOT_FOREMAN_DEFEATED","EVENT_MN_REED_MINE_DEFEATED",STOPPED]);
+            }
+            let (_,r,mut c)=fixture(ROUTE,(62,y),&earned,Some((6,"ENGINE_GLACIERBADGE")));
+            let state=c.shell.shell.session_mut().state_mut();
+            for (i,flag) in crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..6].iter().enumerate() {
+                state.badges.johto[i]=true;
+                state.flags.set_engine_flag(flag,true).expect("prior earned badge");
+            }
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let maps=&r.data().maps;
+            let has_connection=|map:&str,direction:&str,next:&str|maps[map].attributes.connections.iter()
+                .any(|e|e.direction==direction&&e.target_map==next);
+            assert!(has_connection(ROUTE,"east",MAP)&&has_connection(MAP,"west",ROUTE));
+            assert!(has_connection(ROUTE,"west","MnR09C00R00"),"the return road reaches the actual mine section");
+            let mine=&maps["MnR09C00R00"];
+            for (x,y) in [(40,41),(40,42)] {
+                assert!(mine.events.warps.iter().any(|w|(w.x,w.y)==(x,y)
+                    && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnR09Cave1F")));
+            }
+            assert!(mine.events.bg_events.iter().any(|e|(e.x,e.y)==(20,44)&&e.script=="MN_R09_SIGN_02"));
+            assert!(mine.events.bg_events.iter().any(|e|(e.x,e.y)==(38,42)&&e.script=="MN_R09_SIGN_03"));
+            assert!(maps[MAP].events.coord_events.iter().any(|e|(e.x,e.y)==(46,y as u16)
+                && e.script_name=="MnN2NorthMnGrandRapidsEastGate"));
+            // Prove the ordinary, no-meter Route 9 crossing into town, not
+            // a synthetic already-carried item or an injected east refusal.
+            travel(&mut c,Right,MAP,(0,y));
+            c.wait_frames(128).expect("ordinary town arrival");
+            assert!(!c.snapshot().expect("no false meter scene").ui.text_window_open);
+            assert!(!event(&c,"EVENT_MN_N2_RAPIDS_ARRIVAL")&&!event(&c,METER)&&!event(&c,DEPOT));
+            walk(&mut c,&r,(45,y));
+            let before=c.shell.shell.session().state().clone();
+            travel(&mut c,Right,MAP,(46,y));
+            super::winona::cinematic_read(&mut c,label,words);
+            super::winona::at(&mut c,MAP,(45,y));
+            let after=c.shell.shell.session().state();
+            assert_eq!(after.flags,before.flags,"refusal cannot issue quest receipts");
+            assert_eq!(after.badges,before.badges);
+            assert_eq!(after.bag,before.bag);
+            assert_eq!(event(&c,STOPPED),stopped);
+            assert!(!event(&c,METER)&&!event(&c,DEPOT));
+            if y==24 {
+                // The real off-lane officer must agree with the road and
+                // must not retreat the player on a simple conversation.
+                super::northstar_drill_lair::actual_talk(&mut c,&r,OFFICER);
+                let at=c.snapshot().expect("officer conversation").overworld.tile;
+                super::winona::cinematic_read(&mut c,label,words);
+                assert_eq!(c.snapshot().expect("no forced movement on talk").overworld.tile,at);
+            }
+            walk(&mut c,&r,(1,y));
+            travel(&mut c,Left,ROUTE,(63,y));
+            assert!(!event(&c,METER)&&!event(&c,DEPOT),"actual westward return remains open to the unfinished mine");
+        }
+    }
+    // Earlier explorers receive the actual remaining permit prerequisite,
+    // without adding a badge check or changing the existing road blockade.
+    for (badge,earned,label,words) in [
+        (None, &[][..], "MnGrandRapidsEastNeedLakeText", &["LAKE BADGE","BRAINERD","challenge SIVREN"][..]),
+        (Some((5,"ENGINE_MINERALBADGE")), &[][..], "MnGrandRapidsEastNeedWitnessText", &["BEMIDJI","MINA","ITASCA keeper's log"][..]),
+        (Some((5,"ENGINE_MINERALBADGE")), &[REPORT][..], "MnGrandRapidsEastNeedPineText", &["report is signed","PINE BADGE","BEMIDJI","Challenge ORLIS"][..]),
+    ] {
+        let (_,_,mut c)=fixture(MAP,(45,24),earned,badge);
+        arrival(&mut c);
+        let before=c.shell.shell.session().state().flags.clone();
+        travel(&mut c,Right,MAP,(46,24));
+        super::winona::cinematic_read(&mut c,label,words);
+        super::winona::at(&mut c,MAP,(45,24));
+        assert_eq!(c.shell.shell.session().state().flags,before);
+        assert_eq!(event(&c,REPORT),earned.contains(&REPORT));
+        assert!(!event(&c,METER)&&!event(&c,DEPOT));
+    }
+}
+
 #[test]
 #[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK"]
 fn northern_early_itascavisits_do_not_claim_the_keeper_testimony() {
