@@ -1012,11 +1012,15 @@ mod tests {
             if part.name=="interwoven current" {
                 assert!(uv[n-1][0]-uv[0][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[1][0]>=p[0][0]));
-                // A living breaker should retain localized white surf alongside
-                // genuinely blue water, not a fully white or cyan statue.
-                assert!(uv.iter().all(|t|t[1]<0.74));
-                assert!(uv.iter().filter(|t|t[1]>0.53).count()*100/n>=25);
-                assert!(uv.iter().filter(|t|t[1]<0.36).count()*100/n>=55);
+                // The same column of every actual ring must now keep its
+                // crosswise coordinate regardless of moving pigment. This
+                // prevents a transverse metallic band instead of streaming.
+                assert!(uv.iter().all(|t|(0.14..=0.58).contains(&t[1])));
+                let rings=&uv[1..n-1];
+                let first_ring=&rings[..20];
+                assert!(rings.chunks_exact(20).all(|r|r.iter().zip(first_ring).all(|(a,b)|a[1]==b[1])));
+                assert!(first_ring.iter().map(|v|v[1]).fold(0.,f32::max)-first_ring.iter().map(|v|v[1]).fold(1.,f32::min)>0.43);
+                assert!((first_ring[0][1]-first_ring[19][1]).abs()<0.012);
                 assert!(part.pigments.iter().zip(&m.mesh.colors[first..first+n]).all(|(src, dst)|
                     dst[1]+1e-6>=src[1] && dst[0]<=src[0]+1e-6 && dst[2]<=src[2]+1e-6));
                 let live=&m.mesh.colors[first..first+n];
@@ -1024,7 +1028,7 @@ mod tests {
                 let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
                 assert!((33..=37).contains(&white),"surface retains whitewater but not white marble");
                 assert!((62..=67).contains(&cyan),"cyan carries the wave surface");
-                assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
+                assert!(part.pigments.iter().any(|p|p[2]>0.8),"deep native trough pigment remains even as flow UV no longer follows color");
             }
             if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
                 assert!(uv.iter().all(|t|t[1]>0.65), "actual crest remains continuous white foam");
@@ -1034,7 +1038,7 @@ mod tests {
                     for k in 0..3 { assert!((src[k]-dst[k]).abs()<1e-5,"protected authored eye/horn ink"); }
                 }
             }
-            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest"|"angular water mask") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
             if part.name=="raised blade of spiral foam" && i==7 {
                 assert!(uv[0][0]-uv[n-1][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[0][0]>=p[1][0]),"new upward-authored apron must flow downhill");
