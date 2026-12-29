@@ -84,18 +84,27 @@ fn shell_source(p: &Plan) -> bool {
         })
 }
 fn rear_wall(k: &mut Kit<'_>) {
-    // Model the source's cool gray-green plaster and framed dado.
-    // This is inside the actual row-one blocked wall, not an outside
-    // screen-filling slab. Full wood floor remains unobstructed.
+    // Source row one is a blocked continuous framed rear perimeter.
+    // Raise the actual architectural wall behind (not over) the
+    // refrigerator, shelves and prep stations. Front/side cutaway
+    // heights remain independent and unchanged.
     k.block([0., 16., 0., 2.1, 4.5, 15.9], SILL);
-    k.block([0., 16., 2.1, 19.6, 4.5, 15.2], PANEL);
-    k.block([0., 16., 19.6, 21.0, 4.0, 15.8], SILL);
-    k.block([0., 16., 21.0, 21.35, 4.0, 15.85], PALE);
-    k.block([0., 16., 6.0, 6.65, 15.2, 15.75], PALE);
+    k.block([0., 16., 2.1, 8.0, 4.5, 15.2], PANEL);
+    k.block([0., 16., 8.0, 29.45, 4.5, 15.2], PANEL);
+    k.block([0., 16., 29.45, 31.2, 4.0, 15.8], SILL);
+    k.block([0., 16., 31.2, 31.7, 4.0, 15.85], PALE);
+    k.block([0., 16., 7.35, 8.0, 15.2, 15.75], PALE);
     k.block([0., 16., 2.1, 2.65, 15.2, 15.8], PALE);
     for x in [1.0, 8.0, 15.0] {
-        k.block([x - 0.26, x + 0.26, 2.65, 6.0, 15.2, 15.58], SILL);
+        k.block([x - 0.26, x + 0.26, 2.65, 7.35, 15.2, 15.58], SILL);
     }
+    // Tall framed upper panel: actual quiet pale plaster, with
+    // restrained rails and no oversized raster or added signage.
+    k.block([0.65, 15.35, 8.55, 28.95, 15.2, 15.33], SILL);
+    k.block([1.2, 14.8, 9.1, 28.4, 15.33, 15.42], PALE);
+    k.block([1.72, 14.28, 9.65, 27.85, 15.42, 15.52], PANEL);
+    // Thin crown course, continuous across all original blocks.
+    k.block([0., 16., 28.95, 29.45, 15.2, 15.75], PALE);
 }
 fn side_wall(k: &mut Kit<'_>, west: bool) {
     let (a, b) = if west { (11.3, 16.) } else { (0., 4.7) };
