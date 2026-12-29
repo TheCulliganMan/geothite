@@ -116,6 +116,101 @@ pub(in crate::mesh) fn site(map: &str, p: [i32; 2], s: &VisualTileSource) -> boo
         && s.subtile_row == r
         && s.tile_index == ART[(b - 0x68) as usize][r as usize * 4 + c as usize]
 }
+// Actual original four collision quadrants, in NW,NE,SW,SE order.
+// Only WALL participates. FLOOR and UP_WALL are expressly excluded:
+// $71 is entirely walkable and $70 is its accessible upper ledge.
+fn blocked_wall(source: &VisualTileSource) -> bool {
+    let mask = match source.metatile_id {
+        0x68 | 0x6a => 0b0101,
+        0x69 | 0x6b => 0b1010,
+        0x6c => 0b1101,
+        0x6d => 0b1110,
+        0x6e => 0b0100,
+        0x6f => 0b1000,
+        0x72 => 0b1100,
+        _ => return false,
+    };
+    let bit = 2 * (source.subtile_row / 2) + source.subtile_column / 2;
+    mask & (1 << bit) != 0
+}
+
+/// Authenticate a shared exposed blocked wall column, not a cap, cave or
+/// unrelated donor. All incident real surface cells must be present in the
+/// window; a cropped grid margin is not an exposed wall.
+pub(in crate::mesh) fn wall_chart<'a>(
+    point: Vec2,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
+) -> Option<Vec2> {
+    let mut chart = None;
+    let mut exterior = false;
+    for delta in [
+        Vec2::new(-0.001, -0.001),
+        Vec2::new(0.001, -0.001),
+        Vec2::new(-0.001, 0.001),
+        Vec2::new(0.001, 0.001),
+    ] {
+        let x = (point.x + delta.x).floor() as i32;
+        let z = (point.y + delta.y).floor() as i32;
+        if x < 0 || z < 0 || x >= g.width as i32 || z >= g.height as i32 {
+            return None;
+        }
+        let (s, shape) = source(z as usize * g.width + x as usize);
+        if !outdoor_mountains::permanent(s, shape) {
+            exterior = true;
+            continue;
+        }
+        let world = [x + origin[0], z + origin[1]];
+        let owner = regions.iter().find(|r| {
+            world[0] >= r.origin.x
+                && world[1] >= r.origin.y
+                && world[0] < r.origin.x + r.size.x as i32
+                && world[1] < r.origin.y + r.size.y as i32
+        })?;
+        if !site(
+            &owner.map_id,
+            [world[0] - owner.origin.x, world[1] - owner.origin.y],
+            s,
+        ) || !blocked_wall(s)
+        {
+            return None;
+        }
+        chart = Some(
+            point + Vec2::new(origin[0] as f32, origin[1] as f32) - owner.origin.as_vec2()
+                + Vec2::new(
+                    if owner.map_id.as_ref() == "MnR10C01R00" {
+                        128.
+                    } else {
+                        0.
+                    },
+                    0.,
+                ),
+        );
+    }
+    if !exterior {
+        return None;
+    }
+    chart
+}
+
+/// Small coherent recess of existing middle mineral rings along the same
+/// source column. Zero at both cap and toe; no outward bulge into the path.
+/// Linking by source chart instead of triangle hides no seams or vertices.
+pub(in crate::mesh) fn wall_cleavage(chart: Vec2, inward: Vec2, fraction: f32) -> Vec2 {
+    if !(0.10..0.90).contains(&fraction) {
+        return Vec2::ZERO;
+    }
+    let f = (fraction - 0.10) / 0.80;
+    let envelope = (std::f32::consts::PI * f).sin().powi(2);
+    // Broad oblique strata, not one independent dent per triangle.
+    let bed = (fraction * std::f32::consts::TAU * 1.7 + chart.x * 0.19 + chart.y * 0.13).sin();
+    let broad = (chart.x * 0.39 - chart.y * 0.31).sin();
+    let amount = (0.105 + 0.045 * bed + 0.025 * broad) * envelope;
+    inward.normalize_or_zero() * amount
+}
+
 fn rise(world: Vec2, tile: f32) -> f32 {
     // Subtle unequal bed weathering on the native high shelf. Adjacent
     // samples differ only a small fraction of a tile and never form a hill.
@@ -181,6 +276,87 @@ pub(in crate::mesh) fn corner<'a>(
 mod tests {
     use super::*;
     use crate::mesh::tests::source_with_tile;
+    #[test]
+    fn native_blocked_wall_cleavage_preserves_cap_toe_and_connected_owner() {
+        use bevy::prelude::{IVec2, UVec2};
+        let wall = source_with_tile(0x72, 0, 3, 76);
+        let floor = source_with_tile(0x71, 0, 0, 60);
+        let outside = source_with_tile(0x01, 0, 0, 6);
+        assert!(blocked_wall(&wall));
+        assert!(!blocked_wall(&floor));
+        assert!(!blocked_wall(&source_with_tile(0x70, 0, 0, 59)));
+        assert!(!blocked_wall(&source_with_tile(0x6a, 2, 0, 44)));
+        let g = GridGeometry {
+            width: 2,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut region = VisualSourceRegion {
+            map_id: "MnR10C01R00".into(),
+            origin: IVec2::ZERO,
+            size: UVec2::new(64, 80),
+        };
+        let cells = [wall.clone(), wall.clone(), outside.clone(), outside.clone()];
+        let source = |i: usize| (&cells[i], crate::profile::shape_for_source(&cells[i]));
+        let edge = Vec2::new(0.5, 1.);
+        let chart = wall_chart(edge, &g, [4, 47], std::slice::from_ref(&region), &source).unwrap();
+        assert_eq!(chart, Vec2::new(132.5, 48.));
+        region.origin = IVec2::new(128, 0);
+        assert_eq!(
+            wall_chart(edge, &g, [132, 47], std::slice::from_ref(&region), &source),
+            Some(chart)
+        );
+        assert!(
+            wall_chart(
+                Vec2::new(0., 1.),
+                &g,
+                [132, 47],
+                std::slice::from_ref(&region),
+                &source
+            )
+            .is_none()
+        );
+        let interior = Vec2::new(0.5, 0.5);
+        assert!(
+            wall_chart(
+                interior,
+                &g,
+                [132, 47],
+                std::slice::from_ref(&region),
+                &source
+            )
+            .is_none()
+        );
+        let wrong = [
+            floor.clone(),
+            wall.clone(),
+            outside.clone(),
+            outside.clone(),
+        ];
+        assert!(
+            wall_chart(edge, &g, [132, 47], std::slice::from_ref(&region), &|i| (
+                &wrong[i],
+                crate::profile::shape_for_source(&wrong[i])
+            ))
+            .is_none()
+        );
+        let inward = Vec2::new(0., -0.3);
+        for f in [0., 0.10, 0.90, 1.] {
+            assert_eq!(wall_cleavage(chart, inward, f), Vec2::ZERO);
+        }
+        for k in 0..100 {
+            let f = k as f32 / 100.;
+            let chip = wall_cleavage(chart, inward, f);
+            let adjacent = wall_cleavage(chart + Vec2::X, inward, f);
+            assert!(chip.x.abs() < 1e-6 && chip.y <= 0. && chip.length() <= 0.176);
+            assert!((chip - adjacent).length() < 0.022);
+        }
+        assert!(wall_cleavage(chart, inward, 0.5).length() > 0.03);
+    }
+
     #[test]
     fn exact_fifty_two_native_ledge_parcels_and_no_foreign_roles() {
         let mut count = 0;

@@ -1193,6 +1193,9 @@ pub(super) fn finish_with_source_regions(
         }
     }
     let flanks = super::mountain_flanks::Field::new(cells, shapes, g, origin, regions);
+    let iron_wall = regions.iter().any(|r| {
+        matches!(r.map_id.as_ref(), "MnR10C00R00" | "MnR10C01R00")
+    });
     let columns = mineral_columns(mesh, cells, shapes, g, origin, datum, regions);
     let fit_tops = face_fit_tops(mesh, cells, shapes, g, origin, regions, &columns);
     let mut cap_vertices = vec![false; mesh.solid.positions.len()];
@@ -1344,6 +1347,24 @@ pub(super) fn finish_with_source_regions(
                             * (1. - constraint);
                         position[0] += inward.x * g.tile_width;
                         position[2] += inward.y * g.tile_height;
+                        // A real blocked shelf wall may have a shallow
+                        // coherent cleavage beneath its original crest. Never
+                        // move a cap, toe, floor or any actor-support height.
+                        if iron_wall && !cap_vertices[i]
+                            && let Some(chart) = super::mountain_flanks::iron_shelves::wall_chart(
+                                column.source,
+                                g,
+                                origin,
+                                regions,
+                                &|j| (&cells[j].source, shapes[j]),
+                            )
+                        {
+                            let chip = super::mountain_flanks::iron_shelves::wall_cleavage(
+                                chart, flanks.inset(column.source, g), fraction,
+                            );
+                            position[0] += chip.x * g.tile_width;
+                            position[2] += chip.y * g.tile_height;
+                        }
                     }
                 }
             }
