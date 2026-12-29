@@ -538,6 +538,9 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnBrainerdCrisisText");
     assert!(!event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
+    super::winona::cinematic_read(&mut c, "MnN2NorthMnBrainerdCrisisText", &[
+        "floated here last night", "fish are trapped", "planned maintenance", "logged the date for MINA", "SIVREN", "east pier", "HM SURF"]);
+    assert!(!event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
     page(&mut c, "MnCharacterJosieLakeReply");
     assert!(
         c.snapshot()?

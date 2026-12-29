@@ -434,8 +434,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2NorthMnBrainerdCrisisText",
                 &[
-                    "RANGER: The survey boat is stranded. Fish are trapped in the shallows.",
-                    "I have the date. Beat SIVREN at the GYM, then find me at the east pier, just north of the OUTFITTER, for HM SURF.",
+                    "RANGER: Our survey boat floated here last night. Now fish are trapped in the shallows.",
+                    "The pump crew called it planned maintenance. Nobody warned us. I logged the date for MINA.",
+                    "Beat SIVREN at the GYM, then find me at the east pier, just north of the OUTFITTER, for HM SURF.",
                 ],
             ),
             (
