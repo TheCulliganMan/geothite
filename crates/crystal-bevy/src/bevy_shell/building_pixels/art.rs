@@ -382,6 +382,48 @@ mod tests {
     use super::{Kind, Plot, draw};
 
     #[test]
+    fn exact_theatre_coping_and_canopy_keep_vertical_keys_and_brass() {
+        use super::{Sprite, Fixtures, facade_seed, CLEAR, SLATE, STONE, SNOW, ICE, LIT};
+        for (target,door) in [
+            ("MN_MINNEAPOLIS_MUSIC_ROOM",88),
+            ("MN_SPX_SUMMIT_EXHIBITION_CLUB",40),
+        ] {
+            for night in [false,true] {
+                let (w,h)=(128,96);
+                let draw=|snow|{
+                    let mut spr=Sprite{depth:0,w,h,door,kind:Kind::Hall,double:false,
+                        seed:facade_seed(target),night,snow,roof:SLATE,wall:STONE,
+                        pixels:vec![CLEAR;(w*h) as usize],fixtures:Fixtures::default()};
+                    assert!(spr.downtown(30));
+                    spr.pixels
+                };
+                let clear=draw(false);let snow=draw(true);
+                let c=w/2;let bottom=h-30;let mut ledges=0;
+                for dx in -42i32..=42 {
+                    let top=1+(dx.abs()+4)/10*5;
+                    let i=((top+1)*w+c+dx)as usize;
+                    if clear[i]!=snow[i] && matches!(snow[i]&0xffffff,SNOW|ICE){ledges+=1;}
+                }
+                assert!(ledges>=45,"{target} only {ledges} authentic exposed coping pixels");
+                for dx in -47i32..47{
+                    let top=bottom-6+(dx.abs()-39).max(0)/2;
+                    let i=((top+1)*w+c+dx)as usize;
+                    assert_ne!(clear[i],snow[i]);
+                    assert!(matches!(snow[i]&0xffffff,SNOW|ICE));
+                    // Keys, colored vertical enamel and lamps are exactly
+                    // the same, from the panel beneath the snow through foot.
+                    for y in top+2..top+10 {
+                        let i=(y*w+c+dx)as usize;assert_eq!(clear[i],snow[i]);
+                    }
+                }
+                for i in 0..clear.len(){
+                    if clear[i]&LIT!=0{assert_eq!(clear[i],snow[i]);}
+                }
+            }
+        }
+    }
+
+    #[test]
     fn named_observatory_domes_collect_powder_without_burying_the_optics() {
         use super::{Sprite, Fixtures, facade_seed, CLEAR, SLATE, STONE, SNOW, ICE, LIT};
         for (target,w,h,door) in [

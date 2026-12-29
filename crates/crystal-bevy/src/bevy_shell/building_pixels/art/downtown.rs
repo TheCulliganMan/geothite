@@ -382,6 +382,9 @@ impl Sprite {
                     if tier % 2 == 0 { p[1] } else { p[0] },
                 );
                 self.courses(x, top + 1, 1, &[IVORY[4], GOLD, BRASS, BEAM]);
+                if self.snow {
+                    self.dot(x,top+1,if matches!((dx.abs()+4)%10,0|1|8|9){ICE}else{SNOW});
+                }
                 if (dx.abs() + 5) % 10 < 2 {
                     self.rect(x, top + 4, 1, bottom - top - 6, BRASS);
                 }
@@ -432,6 +435,11 @@ impl Sprite {
                 1,
                 &[BRASS, p[1], p[1], p[2], p[2], p[1], p[1], BRASS],
             );
+            // The piano-key or engraved face is vertical and remains legible.
+            // Only its exposed horizontal upper copper/brass ledge holds snow.
+            if self.snow {
+                self.dot(x,top+1,if (x-c).abs()>39||col%7==0{ICE}else{SNOW});
+            }
             if music {
                 self.rect(
                     x,
