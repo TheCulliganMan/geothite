@@ -308,6 +308,24 @@ fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
     travel(c, Right, LANDING, (71, 4));
     walk(c, r, (43, 68));
     travel(c, Down, SHELTER, (12, 7));
+    // travel stops on the first frame showing the destination tile; a
+    // native warp fade or conditional arrival can still own input here.
+    // A retreat must settle naturally, with no button press or new story
+    // receipt. Do not save a live script cursor or dismiss a real scene.
+    for _ in 0..128 {
+        if !c.has_pending_script_work() {
+            break;
+        }
+        let s = c.snapshot().expect("Cedar return");
+        assert!(s.ui.text.is_none() && s.ui.pending_yes_no.is_none() && s.battle.is_none(),
+            "unexpected scene during earned Cedar retreat: {:?}", s.ui.text);
+        c.wait_frames(1).expect("settle actual Cedar arrival");
+    }
+    assert!(!c.has_pending_script_work(),
+        "Cedar retreat failed to settle: native={:?}, warp={:?}, scene={:?}",
+        c.shell.shell.pending_script_work_reason(), c.shell.visible_walk_warp_phase,
+        c.shell.pending_scene_script);
+    at(c, SHELTER, (12, 7));
 }
 
 fn enter_intake(c: &mut VisibleShellController, r: &CrystalRuntime) {
