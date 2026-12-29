@@ -1152,8 +1152,8 @@ impl GameDataSet {
                     );
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     let lines = [
-                        "TECH: Two pulses. The first came before ICE's survey began!",
-                        "Look at the chart. Winona and Rochester fell at the same minute. The drill was no accident.",
+                        "TECH: Two pump starts. The first came before ICE's survey began!",
+                        "Look at the chart. The WINONA and ROCHESTER gauges fell at the very minute that first pump started. This was no dry spell.",
                         "These pump serials match a freight invoice. The NORTH BELL in DULUTH has the original manifest.",
                         "Take ROUTE 10 east to DULUTH. Follow the main street east below the GYM hill. Stay north of the harbor canal. The HARBOR WORKSHOP is just south of the main POKEMON CENTER. Tell the engineer these pump numbers!",
                     ];

@@ -215,7 +215,7 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
             && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target)));
     }
     super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsSurveyDepotArrivalText",
-        &["NORTH BELL","ROUTE 10 east to DULUTH","main street east","north of the harbor canal",
+        &["Two pump starts","before ICE's survey began","WINONA and ROCHESTER gauges fell","minute that first pump started","no dry spell","freight invoice","NORTH BELL","ROUTE 10 east to DULUTH","main street east","north of the harbor canal",
             "HARBOR WORKSHOP","south of the main POKEMON CENTER","pump numbers"]);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
     assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
