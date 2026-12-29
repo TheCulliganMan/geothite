@@ -332,7 +332,7 @@ fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
     // visited Saven, so the authentic legacy FLY recovery can grant HM02.
     // Acknowledge only its real item notice and its authenticated dialogue;
     // never dismiss a choice, trainer battle or unrelated story scene.
-    let mut notice = false;
+    let mut notice_pages = Vec::<String>::new();
     let mut pages = Vec::new();
     for _ in 0..128 {
         if !c.has_pending_script_work() {
@@ -343,11 +343,16 @@ fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
         if let Some(text) = s.ui.text {
             let words = text.asm_text.as_deref().unwrap_or_default();
             if text.label == "visible-shell:field-notice" && expects_fly {
-                assert_eq!(words.split_whitespace().collect::<Vec<_>>().join(" "), "CHRIS received HM02.");
+                let page = words.split_whitespace().collect::<Vec<_>>().join(" ");
+                let expected = ["CHRIS received HM02.", "CHRIS put the HM02 in", "HM02 in the TM POCKET."];
+                if notice_pages.last() != Some(&page) {
+                    assert_eq!(Some(page.as_str()), expected.get(notice_pages.len()).copied(), "unexpected HM02 receipt page");
+                    notice_pages.push(page);
+                }
                 assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
-                notice = true;
+
                 press(c, A);
-            } else if expects_fly && notice && fly_labels.contains(&text.label) {
+            } else if expects_fly && notice_pages.len() == 3 && fly_labels.contains(&text.label) {
                 if pages.last().is_none_or(|old| old != words) {pages.push(words.to_owned());}
                 press(c, A);
             } else {
@@ -362,7 +367,7 @@ fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
         c.shell.shell.pending_script_work_reason(), c.shell.visible_walk_warp_phase,
         c.shell.pending_scene_script);
     if expects_fly {
-        assert!(notice, "the real HM02 grant must be visible");
+        assert_eq!(notice_pages, ["CHRIS received HM02.", "CHRIS put the HM02 in", "HM02 in the TM POCKET."], "the complete real HM02 grant and pocket receipt must be visible");
         let heard=pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
         for phrase in ["SAVEN left a spare HM FLY", "WIND BADGE allows FLY", "TM/HM", "town you have visited"] {
             assert!(heard.contains(phrase), "missing recovery dialogue {phrase}: {heard}");
