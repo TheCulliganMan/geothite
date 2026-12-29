@@ -1011,10 +1011,26 @@ fn early_trainer_identity_uses_local_rod_and_glade_catches_and_keeps_full_prior_
         else {ensure!(wadebud.is_empty()&&entries.iter().any(|e|e.species=="SNOWPIP"&&e.level==17),"winter projection instead contains Snowpip, no forced warm catch");}
     }
     let mara_group=data.maps["MnR08C01R00"].attributes.fishing_group.as_deref().context("real Mara fishing group")?;
-    ensure!(data.fishing.groups[mara_group].bite_threshold>0,"Mara native bite rate");
-    let rolls=(0..=u8::MAX).filter(|roll|resolve_fishing_slot(&data.fishing,mara_group,"GOOD_ROD",TimeOfDay::Day,*roll)
-        .is_ok_and(|e|e.species=="HISSIP"&&e.level==20)).count();
-    ensure!(rolls==141,"Mara exact native Hissip day rod slot probability");
+    ensure!(mara_group=="FISHGROUP_MN_ECO_MNR08C01R00"&&data.fishing.groups[mara_group].bite_threshold==128,
+        "Mara's exact ordinary native rod group and bite rate");
+    // The ordinary table, not the daily fishing swarm, proves a reliable
+    // local Hissip origin. Native inclusive rolls give 179 Leechimp and 77
+    // Hissip; the 141 Hissip rows in the Guide belong to swarm 1 only.
+    let ordinary=(0..=u8::MAX).map(|roll|resolve_fishing_slot(&data.fishing,mara_group,"GOOD_ROD",TimeOfDay::Day,roll))
+        .collect::<std::result::Result<Vec<_>,_>>()?;
+    ensure!(ordinary[..179].iter().all(|e|e.species=="LEECHIMP"&&e.level==20)
+        &&ordinary[179..].iter().all(|e|e.species=="HISSIP"&&e.level==20),
+        "exact 179/77 ordinary day rod rolls, all level20");
+    let swarm=data.fishing.swarm_rules.values().find(|r|r.base_group==mara_group&&r.swarm==1)
+        .context("Mara's separate native swarm rule")?;
+    ensure!(swarm.swarm_group=="FISHGROUP_MN_ECO_MNR08C01R00_SWARM"
+        &&data.fishing.groups[&swarm.swarm_group].bite_threshold==128,"exact distinct swarm group and bite rate");
+    let swarmed=(0..=u8::MAX).map(|roll|resolve_fishing_slot(&data.fishing,&swarm.swarm_group,"GOOD_ROD",TimeOfDay::Day,roll))
+        .collect::<std::result::Result<Vec<_>,_>>()?;
+    ensure!(swarmed[..141].iter().all(|e|e.species=="HISSIP"&&e.level==20)
+        &&swarmed[141..231].iter().all(|e|e.species=="LEECHIMP"&&e.level==20)
+        &&swarmed[231..].iter().all(|e|e.species=="PIKELING"&&e.level==20),
+        "exact distinct 141/90/25 swarm day rod rolls, all level20");
     ensure!(data.evolutions.0["HISSIP"].iter().any(|e|e.species=="CROSSPOUT"&&e.level==Some(22)),"local Hissip naturally evolves before level31");
     let mut previous=data.clone();
     previous.wild_encounters.get_mut("MnR07C00R00").context("Sal native field")?.grass_rates.as_mut().context("Sal walking rate")?.insert("day".into(),0);
