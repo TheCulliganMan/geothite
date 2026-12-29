@@ -77,6 +77,8 @@ if test "$cpu_workers" = 1; then
 fi
 
 # The audio worker and its Rust module must also update as one versioned pair.
+# A CSP-only change does not alter these bytes: use an explicit policy URL
+# revision so an immutable pre-fix WebKit response cannot block module imports.
 audio_hash=$(cat crystal-audio.js crystal-audio_bg.wasm audio-worker.js | sha256sum | cut -d ' ' -f 1)
 audio_name="crystal-audio-$audio_hash"
 sed "s/crystal-audio_bg\.wasm/$audio_name.wasm/g" crystal-audio.js > "$audio_name.js"
@@ -84,7 +86,7 @@ mv crystal-audio_bg.wasm "$audio_name.wasm"
 gzip -n -9 -c "$audio_name.wasm" > "$audio_name.wasm.gz"
 sed "s|'./crystal-audio.js'|'./$audio_name.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" audio-worker.js > audio-worker.versioned.js
 mv audio-worker.versioned.js "audio-worker-$audio_hash.js"
-sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" "$player" > "$player.versioned"
+sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js?csp=20261229-v2'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" "$player" > "$player.versioned"
 mv "$player.versioned" "$player"
 rm -f crystal-audio.js crystal-audio_bg.wasm.gz audio-worker.js
 # Pair hashes include glue. Cache validation needs the decoded binary hashes.
