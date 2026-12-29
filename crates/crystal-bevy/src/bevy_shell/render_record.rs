@@ -453,7 +453,7 @@ pub(super) fn install(
         )?;
         if needs_modeled_battle_warmup(capture_images, on_move, on_capture,
             explicit_field, world_walk, explicit_move_study) {
-            super::render_capture::enable_recording_battle_warmup(app);
+            super::render_capture::enable_recording_battle_warmup(app)?;
         }
     }
     std::fs::create_dir_all(directory)?;
