@@ -436,9 +436,9 @@ impl Palette {
             .then(|| (matches!(self.landscape, Landscape::Town(_)), self.snow.cover(point)))
     }
 
-    pub(super) fn pigment(self, material: GroundMaterial, point: [f32; 2], broad: f32) -> Color {
-        let snow = self.snow.cover(point);
-        let point = self.coordinates(point);
+    pub(super) fn pigment(self, material: GroundMaterial, local: [f32; 2], broad: f32) -> Color {
+        let snow = self.snow.cover(local);
+        let point = self.coordinates(local);
         let habitat = self.landscape.sample(point);
         let base = match material {
             GroundMaterial::Lawn if !matches!(self.landscape, Landscape::Town(_)) => {
@@ -448,7 +448,10 @@ impl Palette {
             }
             GroundMaterial::Lawn => habitat.lawn,
             GroundMaterial::Water => habitat.water,
-            GroundMaterial::Path => self.iron_trail.map_or(habitat.path, |trail| trail.path(point)),
+            // IronTrail owns the two native local map offsets itself. Passing
+            // the connected grain point here would shift east twice and
+            // color the seam with the Duluth endpoint prematurely.
+            GroundMaterial::Path => self.iron_trail.map_or(habitat.path, |trail| trail.path(local)),
             _ => habitat.path,
         };
         if snow == 0. {
@@ -645,9 +648,10 @@ mod tests {
         let west = "MnR10C00R00";
         let east = "MnR10C01R00";
         let r09 = "MnR09C00R00";
-        // Actual hosted path art: canonical Johto 06 on FLOOR. Native
-        // private EC is an identical glyph/palette alias, projected before
-        // the material owner; ordinary grass remains a different role.
+        // Exact hosted mine approach: $01/$06 FLOOR on both native map
+        // edges, western x31 and eastern x0 at metatile rows 12 and 13.
+        // The native west/east chart is 128+64 visual cells. Ordinary
+        // grass and water must remain independent of the path override.
         let path = crate::mesh::tests::source_with_tile(0x01, 0, 0, 0x06);
         let lawn = crate::mesh::tests::source_with_tile(0x02, 0, 0, 0x05);
         assert_eq!(crate::mesh::new_bark::ground_material(&path), Some(Path));
@@ -664,14 +668,22 @@ mod tests {
                         q.pigment(Path, [0., z], broad)
                     );
                 }
+                // The new connected grain uses one absolute chart across
+                // the seam, while IronTrail's path keeps its local inputs.
+                assert_eq!(p.coordinates([128., 52.]), q.coordinates([0., 52.]));
+                let g = GridGeometry {width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+                assert_eq!(crate::mesh::new_bark::regional_path_vertex(west, Some(snow), [128.,52.], &g),
+                    crate::mesh::new_bark::regional_path_vertex(east, Some(snow), [0.,52.], &g));
                 for kind in [Lawn, Water] {
+                    let mut without = q; without.iron_trail = None;
+                    assert_eq!(q.pigment(kind,[36.,40.],broad),without.pigment(kind,[36.,40.],broad));
                     assert_eq!(
                         p.pigment(kind, [72., 40.], broad),
                         mine.pigment(kind, [72., 40.], broad)
                     );
                     assert_eq!(
                         q.pigment(kind, [36., 40.], broad),
-                        mine.pigment(kind, [36., 40.], broad)
+                        mine.pigment(kind, q.coordinates([36., 40.]), broad)
                     );
                 }
             }
