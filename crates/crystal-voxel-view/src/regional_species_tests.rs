@@ -763,6 +763,66 @@ fn narrow_appendages_bend_at_their_roots() {
 }
 
 #[test]
+fn pasquib_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
+    let rig = fixture("pasquib");
+    check_skin(&rig);
+    let stem = rig
+        .anatomy
+        .iter()
+        .find(|p| p.name.contains("/living tapered stem-"))
+        .expect("authored living stem");
+    let bounds = species_rig::point_bounds(
+        stem.vertices.clone().map(|i| Vec3::from_array(rig.neutral.positions[i])),
+    );
+    let mut rooted = Vec::new();
+    for foot in [LEFT_FOOT, RIGHT_FOOT] {
+        let part = rig.anatomy.iter().find(|p| {
+            p.name.starts_with(&format!("{foot}/")) && p.name.contains("/curled stem foot ")
+        }).expect("actual curled stem foot");
+        // First vertex is the buried longitudinal loft cap; last is the
+        // original ground-contact tip. Neither surface was re-sculpted.
+        let root = part.vertices.start;
+        let toe = part.vertices.end - 1;
+        let p = Vec3::from_array(rig.neutral.positions[root]);
+        assert!(p.cmpgt(bounds.0).all() && p.cmplt(bounds.1).all());
+        assert!((p.y - 22. / 109.).abs() < 0.0001);
+        assert_eq!(rig.joint_indices[root], [foot as u16, BODY as u16, 0, 0]);
+        assert_eq!(rig.joint_weights[root][0], 0.);
+        let body = super::smooth(p.y / 0.22);
+        assert!((rig.joint_weights[root][1] - body).abs() < 0.0001);
+        assert!((rig.joint_weights[root][2] - (1. - body)).abs() < 0.0001);
+        assert!(rig.neutral.positions[toe][1].abs() < 0.0001);
+        assert_eq!(rig.joint_weights[toe], [1., 0., 0., 0.]);
+        rooted.push((root, p, body, toe, foot));
+    }
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+    let verify = |pose: &[Transform], frame: usize, matrices: &mut [Mat4]| {
+        check_attachments(&rig, pose, frame);
+        rig.skin_matrices_into(pose, matrices).expect("rooted crocus pose");
+        for &(root, p, body, toe, foot) in &rooted {
+            let stem_p = matrices[BODY].transform_point3(p) * body + p * (1. - body);
+            assert!(rig.skin_point(root, matrices).distance(stem_p) < 0.0001);
+            let original_toe = Vec3::from_array(rig.neutral.positions[toe]);
+            assert!(rig.skin_point(toe, matrices).distance(
+                matrices[foot].transform_point3(original_toe)) < 0.0001);
+        }
+    };
+    for frame in 0..32 {
+        let t = frame as f32 / 32.;
+        rig.sample_locomotion(t * rig.clip(Clip::Idle).duration, TAU * (t + 0.22), 1., &mut pose);
+        verify(&pose, frame, &mut matrices);
+    }
+    for clip in Clip::ALL {
+        for frame in 0..=12 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 12., Playback::Clamp, &mut pose)
+                .expect("unchanged native crocus clip");
+            verify(&pose, frame, &mut matrices);
+        }
+    }
+}
+
+#[test]
 fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
     for &(_, name) in ROSTER {
         // Separate mittens and floating shed antlers are part of the designs.
