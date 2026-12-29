@@ -203,6 +203,18 @@ for stage,species in enumerate(('driptip','sinknook','karstalker')):
    if adult:
     ledge(species,'layered lateral shoulder buttress','body',(side*(width-3),36,z-4),13,19,18,phase=side*.4,rows=20,sides=28)
 scene['source']='Original Minnesota Driftless karst family: coherent pale rock ledges, true shadowed cave jaw, native articulated limestone anatomy.'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from karstalker_ledge import apply_karstalker_ledge
+apply_karstalker_ledge(parts)
+# Exported mesh and editable preview share the same exact adult sculpture.
+for ob,part in zip(coll.objects,parts):
+ assert ob['native_species']==part['species'] and ob['native_part']==part['name']
+ if part['species']=='karstalker':
+  assert len(ob.data.vertices)==len(part['positions'])
+  for i,(v,w) in enumerate(zip(part['positions'],part['pigments'])):
+   ob.data.vertices[i].co=xyz(v)
+   ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+  ob.data.update()
 (out/'karst-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'karst-family.blend').resolve()),compress=True)
 print('KARST_PARTS',len(parts),'vertices',sum(len(p['positions'])for p in parts))
