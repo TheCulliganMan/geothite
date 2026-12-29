@@ -7,6 +7,13 @@ const BLUE: Paint = [0.24, 0.47, 0.64];
 const STEEL: Paint = [0.53, 0.65, 0.66];
 const GREEN: Paint = [0.31, 0.48, 0.30];
 const RED: Paint = [0.65, 0.29, 0.23];
+const WALNUT: Paint = [0.30, 0.15, 0.09];
+const HONEY: Paint = [0.67, 0.39, 0.20];
+const OAK_TOP: Paint = [0.56, 0.32, 0.17];
+const BRASS: Paint = [0.88, 0.64, 0.28];
+const CHROME: Paint = [0.76, 0.84, 0.83];
+const STEEL_DARK: Paint = [0.31, 0.42, 0.44];
+const CERAMIC: Paint = [0.98, 0.93, 0.80];
 const RECTS: [[usize; 4]; 10] = [
     [2, 2, 2, 2],
     [4, 2, 2, 2],
@@ -181,158 +188,395 @@ pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
     true
 }
 fn cabinet(k: &mut Kit<'_>) {
-    k.block([0.65, 15.35, 0., 0.6, 0.7, 15.3], DARK);
-    k.block([0.85, 15.15, 0.6, 5.8, 0.95, 15.05], WOOD);
-    k.block([0.45, 15.55, 5.8, 6.3, 0.55, 15.45], GOLD);
-    for x in [1.2, 8.3] {
-        k.block([x, x + 6.5, 1.1, 5.25, 15.05, 15.4], GOLD);
-        k.block([x + 2., x + 4.5, 3.1, 3.45, 15.4, 15.6], DARK);
+    // Deep walnut case with actual inset drawer fronts and brass
+    // pulls, rather than the generic pale instrument cabinet.
+    for x in [1.05, 14.15] {
+        for z in [1.1, 14.15] {
+            k.block([x, x + 0.75, 0., 0.72, z, z + 0.75], WALNUT);
+        }
+    }
+    k.block([0.85, 15.15, 0.7, 5.7, 0.95, 14.9], WALNUT);
+    k.block([1.1, 14.9, 1.0, 5.45, 1.1, 14.95], WOOD);
+    k.block([0.48, 15.52, 5.7, 6.07, 0.55, 15.45], WALNUT);
+    k.block([0.66, 15.34, 6.07, 6.3, 0.72, 15.28], OAK_TOP);
+    for x in [1.22, 8.35] {
+        k.block([x, x + 6.43, 1.12, 5.25, 14.95, 15.12], DARK);
+        k.block([x + 0.21, x + 6.22, 1.33, 5.04, 15.12, 15.28], HONEY);
+        k.block([x + 0.53, x + 5.90, 1.68, 4.70, 15.28, 15.35], WOOD);
+        for a in [x + 2.05, x + 4.37] {
+            k.block([a, a + 0.32, 3.05, 3.52, 15.35, 15.58], WALNUT);
+        }
+        k.block([x + 2.08, x + 4.68, 3.14, 3.42, 15.58, 15.78], BRASS);
+        // Fine inset grain stays inside the raised drawer panel.
+        for y in [2.1, 4.18] {
+            k.block([x + 0.7, x + 5.7, y, y + 0.055, 15.35, 15.38], HONEY);
+        }
+    }
+    for z in [3.6, 7.9, 12.2] {
+        k.block([0.8, 15.2, 6.30, 6.32, z, z + 0.052], HONEY);
     }
 }
 fn cooler(k: &mut Kit<'_>) {
-    // Original tall blue-and-red refrigerator with distinct front
-    // doors and lower compressor slot; no added room equipment.
-    for (a, b, c) in [(0.8, 7.5, BLUE), (8.0, 15.2, RED)] {
+    // Blue/red enamel appliance pair from native art. Overlapping
+    // rolled corners, dark gasket, chrome handle and compressor
+    // grille read as appliance doors, not flat colored crates.
+    for (a, b, c, light) in [
+        (0.8, 7.5, [0.19, 0.40, 0.58], [0.30, 0.53, 0.68]),
+        (8.0, 15.2, [0.61, 0.20, 0.18], [0.74, 0.31, 0.23]),
+    ] {
         k.block([a, b, 0., 0.65, 0.7, 15.3], DARK);
         k.block([a + 0.15, b - 0.15, 0.65, 13.9, 0.9, 14.9], c);
-        for (y0, y1) in [(1.2, 6.4), (6.8, 13.45)] {
-            k.block([a + 0.4, b - 0.4, y0, y1, 14.9, 15.15], DARK);
-            k.block([a + 0.6, b - 0.6, y0 + 0.18, y1 - 0.18, 15.15, 15.37], c);
+        k.block([a + 0.2, b - 0.2, 13.9, 14.3, 1.04, 15.15], c);
+        k.block([a + 0.45, b - 0.45, 14.3, 14.55, 1.35, 14.8], light);
+        for (y0, y1) in [(1.75, 6.4), (6.8, 13.45)] {
+            k.block([a + 0.35, b - 0.35, y0, y1, 14.9, 15.15], DARK);
+            k.block([a + 0.57, b - 0.57, y0 + 0.19, y1 - 0.19, 15.15, 15.38], c);
             k.block(
-                [a + 0.85, a + 1.28, y0 + 1.1, y1 - 0.65, 15.37, 15.65],
-                STEEL,
+                [a + 0.72, b - 0.72, y1 - 0.50, y1 - 0.20, 15.38, 15.44],
+                light,
+            );
+            let hx = b - 1.25;
+            for y in [y0 + 1.0, y1 - 0.65] {
+                k.block(
+                    [hx - 0.25, hx + 0.25, y, y + 0.34, 15.38, 15.60],
+                    STEEL_DARK,
+                );
+            }
+            k.block(
+                [hx - 0.17, hx + 0.17, y0 + 1.04, y1 - 0.31, 15.6, 15.79],
+                CHROME,
             );
         }
-        k.block([a + 0.08, b - 0.08, 13.9, 14.3, 0.65, 15.35], STEEL);
+        k.block([a + 0.58, b - 0.58, 0.82, 1.55, 14.9, 15.18], STEEL_DARK);
+        for i in 0..5 {
+            let x = a + 0.92 + i as f32 * (b - a - 1.8) / 5.;
+            k.block([x, x + 0.48, 0.97, 1.4, 15.18, 15.24], DARK);
+        }
     }
 }
 fn rear(k: &mut Kit<'_>, pantry: bool) {
     cabinet(k);
+    // Timber upright and two real shelving rails keep the existing
+    // food/ledger display visibly vertical without raising a billboard.
+    for x in [0.8, 14.5] {
+        k.block([x, x + 0.7, 6.3, 13.8, 0.85, 9.1], WALNUT);
+    }
     k.block([0.8, 15.2, 6.3, 13.8, 0.85, 1.65], WOOD);
+    k.block([0.65, 15.35, 13.3, 13.8, 0.75, 9.15], HONEY);
     if pantry {
-        k.block([1.6, 7.0, 6.3, 12.5, 2.0, 7.2], PAPER);
-        for y in [7.3, 8.6, 9.9, 11.2] {
-            k.block([1.9, 6.7, y, y + 0.14, 7.2, 7.35], RED);
+        // Actual sheet/food list sits on a narrow shelf beside ceramic bowl.
+        k.block([1.4, 7.3, 6.31, 6.65, 2.0, 7.8], WALNUT);
+        for y in [6.65, 7.13, 7.61, 8.09] {
+            k.block([1.6, 7.1, y, y + 0.34, 2.2, 7.6], PAPER);
+            k.block([1.85, 6.85, y + 0.34, y + 0.44, 2.4, 7.4], CERAMIC);
+            k.block([1.85, 6.85, y + 0.08, y + 0.16, 7.6, 7.66], RED);
         }
         k.ring(
             [11.3, 5.2],
             &[
-                (2.0, 6.3, DARK),
-                (2.45, 6.6, GREEN),
-                (2.4, 8.5, GREEN),
-                (1.55, 9.3, GREEN),
-                (1.55, 9.7, PAPER),
-                (0., 9.7, PAPER),
+                (1.8, 6.3, DARK),
+                (2.25, 6.6, GREEN),
+                (2.6, 7.4, GREEN),
+                (2.68, 7.72, CERAMIC),
+                (2.3, 7.72, GREEN),
+                (1.8, 6.65, GREEN),
+                (0., 6.65, GREEN),
             ],
         );
     } else {
-        for i in 0..6 {
-            let x = 1.3 + i as f32 * 2.15;
-            k.block(
-                [x, x + 1.75, 7.1, 10.7 - (i % 3) as f32 * 0.28, 2.0, 5.7],
-                if i % 2 == 0 { BLUE } else { PAPER },
-            );
-            k.block([x + 0.22, x + 1.53, 7.8, 8.04, 5.7, 5.8], RED);
+        k.block([0.8, 15.2, 10.95, 11.28, 1.6, 9.2], HONEY);
+        for y in [6.3, 11.28] {
+            for i in 0..6 {
+                let x = 1.55 + i as f32 * 2.17;
+                let col = if i % 2 == 0 { BLUE } else { RED };
+                k.block(
+                    [x, x + 1.65, y, y + 1.7 - (i % 3) as f32 * 0.14, 2.0, 6.25],
+                    col,
+                );
+                k.block([x + 0.15, x + 1.50, y + 0.35, y + 0.46, 6.25, 6.36], PAPER);
+                k.block([x + 0.16, x + 1.49, y + 1.18, y + 1.29, 6.25, 6.36], BRASS);
+            }
         }
     }
 }
 fn table(k: &mut Kit<'_>) {
-    for x in [1., 15.] {
-        for z in [1., 15.] {
-            k.block([x - 0.33, x + 0.33, 0., 4.6, z - 0.33, z + 0.33], WOOD);
+    for x in [1.05, 14.95] {
+        for z in [1.2, 14.8] {
+            k.block([x - 0.38, x + 0.38, 0., 0.68, z - 0.38, z + 0.38], WALNUT);
+            k.block([x - 0.29, x + 0.29, 0.68, 4.6, z - 0.29, z + 0.29], WOOD);
+            k.block([x - 0.46, x + 0.46, 3.9, 4.6, z - 0.46, z + 0.46], HONEY);
         }
     }
-    k.block([0.45, 15.55, 4.6, 5.1, 0.45, 15.55], WOOD);
-    k.block([0.7, 15.3, 5.1, 5.5, 0.7, 15.3], GOLD);
+    for z in [1.0, 14.45] {
+        k.block([1.05, 14.95, 3.55, 4.6, z, z + 0.55], WALNUT);
+    }
+    for x in [1.0, 14.45] {
+        k.block([x, x + 0.55, 3.55, 4.6, 1.55, 14.45], WALNUT);
+    }
+    k.block([0.45, 15.55, 4.6, 5.1, 0.45, 15.55], WALNUT);
+    k.block([0.7, 15.3, 5.1, 5.5, 0.7, 15.3], OAK_TOP);
+    for z in [4.25, 7.9, 11.55] {
+        k.block([0.8, 15.2, 5.50, 5.53, z, z + 0.06], HONEY);
+    }
+    // Narrow edge trim and four recessed end-plug details.
+    k.block([0.7, 15.3, 5.15, 5.37, 15.3, 15.44], HONEY);
+    for x in [1.25, 14.75] {
+        for z in [1.1, 14.9] {
+            k.block([x - 0.15, x + 0.15, 5.50, 5.56, z - 0.15, z + 0.15], WALNUT);
+        }
+    }
+}
+// Rounded bent tube following an actual vessel handle/spout. The
+// local normal plane is perpendicular to the XY path; both sides
+// are modeled so cups read with a real negative-space handle.
+fn tube(k: &mut Kit<'_>, path: &[(f32, f32, f32, f32)], paint: Paint) {
+    for j in 0..path.len() - 1 {
+        let (a, b) = (path[j], path[j + 1]);
+        let ax = if j == 0 { a } else { path[j - 1] };
+        let bx = if j + 2 == path.len() { b } else { path[j + 2] };
+        let tangent = |v: (f32, f32, f32, f32), w: (f32, f32, f32, f32)| {
+            let dx = w.0 - v.0;
+            let dy = w.1 - v.1;
+            let len = dx.hypot(dy).max(0.0001);
+            [-dy / len, dx / len]
+        };
+        let na = tangent(ax, b);
+        let nb = tangent(a, bx);
+        let point = |p: (f32, f32, f32, f32), n: [f32; 2], a: f32| {
+            [
+                p.0 + n[0] * p.3 * a.cos(),
+                p.1 + n[1] * p.3 * a.cos(),
+                p.2 + p.3 * a.sin(),
+            ]
+        };
+        for i in 0..8 {
+            let a0 = std::f32::consts::TAU * i as f32 / 8.;
+            let a1 = std::f32::consts::TAU * (i + 1) as f32 / 8.;
+            k.face(
+                [
+                    point(a, na, a0),
+                    point(a, na, a1),
+                    point(b, nb, a1),
+                    point(b, nb, a0),
+                ],
+                paint,
+            );
+        }
+    }
+}
+fn cup(k: &mut Kit<'_>, x: f32, z: f32, y: f32) {
+    k.ring(
+        [x, z],
+        &[
+            (1.6, y, WALNUT),
+            (1.65, y + 0.12, CERAMIC),
+            (1.82, y + 0.22, CERAMIC),
+            (1.65, y + 0.30, BRASS),
+            (1.1, y + 0.30, BLUE),
+            (1.05, y + 0.48, CERAMIC),
+            (1.18, y + 1.30, CERAMIC),
+            (1.20, y + 1.51, BRASS),
+            (0.93, y + 1.51, CERAMIC),
+            (0.84, y + 1.19, DARK),
+            (0., y + 1.18, DARK),
+        ],
+    );
+    let path = [
+        (x + 1.03, y + 0.56, z, 0.17),
+        (x + 1.57, y + 0.62, z, 0.17),
+        (x + 1.78, y + 1.0, z, 0.17),
+        (x + 1.57, y + 1.37, z, 0.17),
+        (x + 1.03, y + 1.40, z, 0.17),
+    ];
+    tube(k, &path, CERAMIC);
 }
 fn tea(k: &mut Kit<'_>) {
     table(k);
+    // Native kettle with round belly, separate rolled lid and
+    // chromed spout/handle. The actual two cups share its material.
     k.ring(
-        [8., 5.7],
+        [8., 5.8],
         &[
-            (1.7, 5.5, DARK),
-            (2.6, 5.9, PAPER),
-            (2.7, 7.3, PAPER),
-            (1.7, 7.9, PAPER),
-            (0.6, 8.15, GOLD),
-            (0., 8.15, GOLD),
+            (1.75, 5.5, WALNUT),
+            (2.35, 5.8, CERAMIC),
+            (2.65, 6.42, CERAMIC),
+            (2.82, 7.4, CERAMIC),
+            (2.7, 8.45, CERAMIC),
+            (2.20, 9.08, BRASS),
+            (1.82, 9.18, CERAMIC),
+            (1.7, 9.35, CERAMIC),
+            (1.20, 9.60, CERAMIC),
+            (0.45, 9.72, BRASS),
+            (0.40, 10.03, BRASS),
+            (0., 10.10, BRASS),
         ],
     );
-    k.face(
-        [
-            [10.2, 6.4, 5.7],
-            [12.8, 7.9, 5.7],
-            [12.8, 8.2, 5.7],
-            [10.2, 7.1, 5.7],
+    tube(
+        k,
+        &[
+            (10.15, 6.65, 5.8, 0.47),
+            (11.10, 7.05, 5.8, 0.44),
+            (11.80, 7.85, 5.8, 0.34),
+            (12.60, 8.69, 5.8, 0.29),
+            (13.0, 8.88, 5.8, 0.30),
         ],
-        PAPER,
+        CERAMIC,
     );
-    for x in [3.5, 12.5] {
-        k.ring(
-            [x, 11.3],
-            &[
-                (1.8, 5.5, GOLD),
-                (1.65, 5.7, PAPER),
-                (1.15, 5.7, PAPER),
-                (1.15, 6.9, PAPER),
-                (0.8, 6.9, DARK),
-                (0., 6.67, DARK),
-            ],
-        );
-    }
+    tube(
+        k,
+        &[
+            (5.45, 6.65, 5.8, 0.28),
+            (4.20, 6.85, 5.8, 0.25),
+            (3.75, 7.83, 5.8, 0.25),
+            (4.15, 8.68, 5.8, 0.25),
+            (5.60, 8.95, 5.8, 0.28),
+        ],
+        BRASS,
+    );
+    cup(k, 3.5, 11.5, 5.5);
+    cup(k, 11.75, 11.5, 5.5);
 }
 fn bowls(k: &mut Kit<'_>) {
     cabinet(k);
-    // The two authentic gray serving vessels on top of the
-    // counter have hollow rims and physical handles.
+    // Real serving station: two distinct silver vessels with hollow
+    // sides, a visible rolled rim, contrasting dark inner basin and
+    // joined handles. This is never a legacy full-height cupboard.
     for x in [4.2, 11.7] {
         k.ring(
-            [x, 4.6],
+            [x, 5.2],
             &[
-                (1.8, 6.3, DARK),
-                (2.4, 6.65, STEEL),
-                (2.5, 8.2, STEEL),
-                (2.1, 8.2, DARK),
-                (1.8, 7.3, STEEL),
-                (0., 7.1, STEEL),
+                (1.7, 6.3, STEEL_DARK),
+                (2.15, 6.55, STEEL),
+                (2.48, 7.20, STEEL),
+                (2.40, 8.46, CHROME),
+                (2.50, 8.60, CHROME),
+                (2.12, 8.60, STEEL_DARK),
+                (2.0, 8.40, STEEL),
+                (1.68, 6.82, STEEL_DARK),
+                (0., 6.82, STEEL),
             ],
         );
         for d in [-1., 1.] {
-            let a = x + d * 2.25;
-            let b = x + d * 3.0;
-            k.block([a.min(b), a.max(b), 7.0, 7.25, 4.4, 4.8], DARK);
+            let a = x + d * 2.20;
+            let b = x + d * 3.10;
+            k.block([a.min(b), a.max(b), 7.75, 8.02, 4.65, 4.97], STEEL_DARK);
+            k.block([a.min(b), a.max(b), 7.75, 8.02, 5.42, 5.74], STEEL_DARK);
+            k.block([b - 0.13, b + 0.13, 7.75, 8.02, 4.97, 5.42], CHROME);
         }
     }
 }
 fn prep(k: &mut Kit<'_>) {
-    // Actual shared kitchen counter has sink, chopping board,
-    // twin burners and paper recipe, with an offset recessed basin.
+    // Genuine deep sink, chopping board, two-ring cooker and recipe.
+    // Under-counter cabinets remain distinct walnut panels; no bright
+    // yellow flat rectangles or additional work area.
     k.block([0.5, 15.5, 0., 0.6, 0.7, 15.3], DARK);
-    k.block([0.75, 15.25, 0.6, 5.5, 0.9, 15.1], WOOD);
-    for x in [1.0, 4.7, 8.4, 12.1] {
-        k.block([x, x + 2.95, 1.2, 4.8, 15.1, 15.4], GOLD);
-        k.block([x + 0.7, x + 2.3, 3.0, 3.28, 15.4, 15.6], DARK);
+    k.block([0.75, 15.25, 0.6, 3.55, 0.9, 15.1], WALNUT);
+    k.block([4.15, 15.25, 3.55, 5.5, 0.9, 15.1], WALNUT);
+    for x in [0.75, 3.65] {
+        k.block([x, x + 0.50, 3.55, 5.5, 0.9, 15.1], WALNUT);
     }
-    k.block([4.15, 15.5, 5.5, 5.95, 0.6, 15.4], GOLD);
-    k.block([0.5, 4.15, 5.5, 5.95, 0.6, 4.0], STEEL);
-    k.block([0.5, 4.15, 5.5, 5.95, 12.2, 15.4], STEEL);
-    k.block([0.5, 1.0, 5.5, 5.95, 4.0, 12.2], STEEL);
-    k.block([3.65, 4.15, 5.5, 5.95, 4.0, 12.2], STEEL);
-    k.block([1.0, 3.65, 5.51, 5.54, 4.0, 12.2], DARK);
-    k.block([2.1, 2.65, 5.95, 8.6, 2.4, 3.0], STEEL);
-    k.block([2.1, 2.65, 8.35, 8.65, 3.0, 5.9], STEEL);
-    k.block([4.5, 7.65, 5.95, 6.35, 1.4, 13.7], PAPER);
-    k.block([5.0, 5.35, 6.35, 6.52, 3.0, 11.3], STEEL);
-    k.block([5.0, 5.35, 6.52, 6.66, 9.8, 12.1], WOOD);
-    k.block([8.0, 11.6, 5.95, 6.25, 1.2, 14.6], DARK);
-    for z in [4.2, 10.5] {
+    for z in [0.9, 12.2] {
+        k.block(
+            [1.25, 3.65, 3.55, 5.5, z, z + if z < 2. { 3.1 } else { 2.9 }],
+            WALNUT,
+        );
+    }
+    // Deep reflective cutout and sloped stainless bowl walls.
+    k.block([1.25, 3.65, 3.56, 3.63, 4.2, 12.0], STEEL_DARK);
+    let s = |x: f32, y: f32, z: f32| [x, y, z];
+    for q in [
+        [
+            s(0.95, 5.5, 4.0),
+            s(1.25, 3.63, 4.2),
+            s(1.25, 3.63, 12.0),
+            s(0.95, 5.5, 12.2),
+        ],
+        [
+            s(3.65, 5.5, 12.2),
+            s(3.45, 3.63, 12.0),
+            s(3.45, 3.63, 4.2),
+            s(3.65, 5.5, 4.0),
+        ],
+        [
+            s(3.65, 5.5, 4.0),
+            s(3.45, 3.63, 4.2),
+            s(1.25, 3.63, 4.2),
+            s(0.95, 5.5, 4.0),
+        ],
+        [
+            s(0.95, 5.5, 12.2),
+            s(1.25, 3.63, 12.0),
+            s(3.45, 3.63, 12.0),
+            s(3.65, 5.5, 12.2),
+        ],
+    ] {
+        k.face([q[3], q[2], q[1], q[0]], STEEL);
+    }
+    for x in [0.98, 4.45, 8.18, 11.88] {
+        k.block([x, x + 3.12, 1.0, 5.22, 15.1, 15.28], WOOD);
+        k.block([x + 0.20, x + 2.92, 1.22, 5.0, 15.28, 15.42], HONEY);
+        k.block([x + 0.42, x + 2.7, 1.44, 4.78, 15.42, 15.5], WOOD);
+        k.block([x + 0.8, x + 2.31, 3.0, 3.27, 15.5, 15.73], BRASS);
+    }
+    k.block([4.15, 15.5, 5.5, 5.95, 0.6, 15.4], OAK_TOP);
+    k.block([0.5, 4.15, 5.5, 5.95, 0.6, 4.0], CHROME);
+    k.block([0.5, 4.15, 5.5, 5.95, 12.2, 15.4], CHROME);
+    k.block([0.5, 1.0, 5.5, 5.95, 4.0, 12.2], CHROME);
+    k.block([3.65, 4.15, 5.5, 5.95, 4.0, 12.2], CHROME);
+    k.ring(
+        [2.32, 8.1],
+        &[
+            (0.45, 3.63, DARK),
+            (0.49, 3.71, CHROME),
+            (0.35, 3.74, STEEL_DARK),
+            (0., 3.74, DARK),
+        ],
+    );
+    // Upright brushed faucet with rounded arch above the actual sink.
+    tube(
+        k,
+        &[
+            (2.30, 5.95, 2.5, 0.24),
+            (2.30, 7.6, 2.5, 0.24),
+            (2.75, 8.2, 2.5, 0.24),
+            (3.32, 8.2, 2.5, 0.24),
+            (3.52, 7.6, 2.5, 0.24),
+        ],
+        CHROME,
+    );
+    k.block([2.0, 2.60, 8.05, 8.37, 2.55, 5.9], CHROME);
+    k.block([1.95, 2.65, 7.68, 8.05, 5.65, 5.96], CHROME);
+    k.block([4.5, 7.65, 5.95, 6.30, 1.4, 13.7], HONEY);
+    for z in [3.25, 6.9, 10.5] {
+        k.block([4.72, 7.42, 6.30, 6.33, z, z + 0.05], OAK_TOP);
+    }
+    k.block([5.0, 5.35, 6.3, 6.52, 3.0, 10.6], CHROME);
+    k.block([4.95, 5.40, 6.52, 6.72, 9.9, 12.0], WALNUT);
+    // Two actual raised burner collars, dark concentric cook rings
+    // and visible individual knobs, all inside same native stove.
+    k.block([8.0, 11.6, 5.95, 6.24, 1.2, 14.6], STEEL_DARK);
+    for z in [4.5, 10.15] {
         k.ring(
             [9.8, z],
             &[
-                (1.35, 6.25, STEEL),
-                (1.35, 6.42, STEEL),
-                (0.97, 6.42, DARK),
-                (0., 6.42, DARK),
+                (1.45, 6.24, CHROME),
+                (1.45, 6.42, DARK),
+                (1.12, 6.43, STEEL),
+                (0.95, 6.44, DARK),
+                (0.66, 6.45, STEEL),
+                (0.48, 6.45, DARK),
+                (0., 6.45, DARK),
+            ],
+        );
+    }
+    for z in [12.15, 13.55] {
+        k.ring(
+            [10.25, z],
+            &[
+                (0.37, 6.24, DARK),
+                (0.40, 6.42, CHROME),
+                (0.36, 6.56, STEEL_DARK),
+                (0., 6.56, STEEL_DARK),
             ],
         );
     }
@@ -386,7 +630,7 @@ fn dining(k: &mut Kit<'_>) {
             [x, 4.5],
             &[
                 (1.5, 5.5, DARK),
-                (1.45, 5.68, PAPER),
+                (1.45, 5.68, CERAMIC),
                 (1.05, 5.69, GOLD),
                 (0.82, 5.56, PAPER),
                 (0., 5.56, PAPER),
