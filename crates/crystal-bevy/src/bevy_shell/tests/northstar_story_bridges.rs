@@ -122,6 +122,10 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
     assert!(r.data().maps["MnStPaulUnionDepot"].scripts.contains_key("MnN2SouthMinaBoardAct"),"native local timetable scene installed");
     {
         page(&mut c,"MnN2SouthMinaBoardText");
+        let board_text = r.data().maps["MnStPaulUnionDepot"].script_text_bodies["MnN2SouthMinaBoardText"]
+            .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+        assert!(board_text.contains("FINN was on the lift when it jammed") && board_text.contains("SERA saw it"),
+            "actual timetable stage must identify the missing worker and witness: {board_text}");
         let board=c.snapshot().expect("Mina compares real station timetable");
         assert_eq!(board.visible_object_runtime_tiles["MN_NSTP_MINA"],crystal_core::world::map::TilePosition::new(19,15));
         assert_eq!(board.visible_object_facings["MN_NSTP_MINA"],crystal_core::world::map::Direction::Right);
@@ -137,6 +141,10 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
         assert_eq!(c.snapshot().expect("Mina returned to player").visible_object_facings["MN_NSTP_MINA"],crystal_core::world::map::Direction::Right);
     }
     page(&mut c, "MnNSTPMinaQuestText");
+    let account = r.data().maps["MnStPaulUnionDepot"].script_text_bodies["MnNSTPMinaQuestText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(account.contains("SERA saw FINN's lift jam") && account.contains("I heard REED, then nothing"),
+        "actual dated account must preserve both witness and interrupted call: {account}");
     assert!(!event(&c, QUEST));
     if r.data().maps["MnStPaulUnionDepot"]
         .scripts

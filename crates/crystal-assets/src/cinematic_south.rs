@@ -2030,7 +2030,7 @@ fn mina_board(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     ]);
     text(room,"MnN2SouthMinaBoardText",&[
         "MINA: The northbound train calls at ST CLOUD. That's where REED said he'd go.",
-        "SERA was on the lift that day. We have to hear her before ICE hushes her too!",
+        "FINN was on the lift when it jammed. SERA saw it. We have to hear her before ICE hushes her too!",
     ]);
     movement(room,"MnN2SouthMinaBoardWalk",&["UP","RIGHT"]);
     movement(room,"MnN2SouthMinaBoardReturn",&["LEFT","DOWN"]);
