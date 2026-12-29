@@ -140,7 +140,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnMPICEWonText",
                 &[
                     "A whistle blows.",
-                    "VOSS: Right on time. Freight is gone. Forget what I told REED. ELLIS stays locked.",
+                    "VOSS: Right on time. Freight is gone. I told REED I'd let ELLIS out. But he saw the false orders.",
+                    "I can't let him warn the shore. ELLIS stays locked.",
                     "His cell is on the east wall. I won't open it.",
                 ],
             ),
