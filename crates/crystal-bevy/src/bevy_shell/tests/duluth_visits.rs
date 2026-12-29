@@ -522,3 +522,44 @@ fn duluth_manor_missing_keepsakes_give_correct_stair_directions() {
         assert!(!repeated.contains("MnManorAtticArrivalText") && !repeated.contains(label));
     }
 }
+
+/// A real keeper conversation on the hall floor, in each of the four
+/// independent unfinished receipt states. The clues themselves award nothing.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_manor_keeper_names_only_remaining_keepsake_or_attic_lock() {
+    let (root,r)=badge_trails::load();
+    const GLOVE:&str="EVENT_MN_DULUTH_NELL_MITTEN";
+    const KEY:&str="EVENT_MN_DULUTH_NELL_KEY";
+    const RESOLVED:&str="EVENT_MN_DULUTH_NELL_REUNITED";
+    const TAG:&str="EVENT_MN_DULUTH_NELL_TAG";
+    for (glove,key,label,clues) in [
+        (false,false,"MnManorKeeperText", &["mitten","organ","model ship","east side"][..]),
+        (true,false,"MnManorKeeperOnlyMittenText", &["found IONA's","mitten","east stairs","model ship","brass key","west stairs"][..]),
+        (false,true,"MnManorKeeperOnlyKeyText", &["have the brass","key","mitten","pipe organ","this floor","east stairs","west stairs"][..]),
+        (true,true,"MnManorKeeperReadyText", &["Both keepsakes","east stairs","gallery","west stairs","attic","toy boat's lock","press A"][..]),
+    ] {
+        let mut c=fixture_at_tile(&root,&r,"MnDuluthManorHall",(10,16));
+        settle(&mut c,None);
+        {
+            let state=c.shell.shell.session_mut().state_mut();
+            state.flags.set_event_flag(GLOVE,glove).unwrap();
+            state.flags.set_event_flag(KEY,key).unwrap();
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        let bag=c.shell.shell.session().state().bag.clone();
+        let text=talk_manor(&mut c,(9,16));
+        assert!(text.contains(label),"{glove}/{key}: {text}");
+        let words=text.replace(label," ").split_whitespace().collect::<Vec<_>>().join(" ");
+        for clue in clues { assert!(words.contains(clue),"{label}: missing {clue}: {words}"); }
+        for other in ["MnManorKeeperText","MnManorKeeperOnlyMittenText","MnManorKeeperOnlyKeyText","MnManorKeeperReadyText","MnManorAfterText"] {
+            if other!=label { assert!(!text.contains(other),"wrong keeper branch {other}: {text}"); }
+        }
+        assert_eq!(event(&c,GLOVE),glove);
+        assert_eq!(event(&c,KEY),key);
+        assert!(!event(&c,RESOLVED));
+        assert!(!event(&c,TAG));
+        assert_eq!(c.shell.shell.session().state().bag,bag);
+        assert_eq!(at(&mut c),(10,16));
+    }
+}

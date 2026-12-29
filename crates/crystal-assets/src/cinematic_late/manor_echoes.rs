@@ -177,6 +177,54 @@ pub(super) fn install(data: &mut GameDataSet) -> Result<()> {
             Ok(())
         })?;
     }
+    // The living keeper is a useful fallback when a visitor loses their way.
+    // Report the remaining action from the real keepsake receipts, not a
+    // static list of items they may already have found. The original claim
+    // and resolved branches still win before any unfinished hint.
+    edit(data, "MnDuluthManorHall", |_, room| {
+        ensure!(room.scripts.get("MnManorKeeper").and_then(Value::as_array).map(Vec::as_slice)
+            == Some([
+                c("checkevent", &["EVENT_MN_DULUTH_NELL_TAG"]),
+                c("iftrue", &["MnManorAfter"]),
+                c("checkevent", &["EVENT_MN_DULUTH_NELL_REUNITED"]),
+                c("iftrue", &["MnManorAfter"]),
+                c("jumptextfaceplayer", &["MnManorKeeperText"]),
+            ].as_slice()), "original keeper hint changed");
+        put(room, "MnManorKeeper", vec![
+            c("checkevent", &["EVENT_MN_DULUTH_NELL_TAG"]),
+            c("iftrue", &["MnManorAfter"]),
+            c("checkevent", &["EVENT_MN_DULUTH_NELL_REUNITED"]),
+            c("iftrue", &["MnManorAfter"]),
+            c("checkevent", &[GLOVE]),
+            c("iftrue", &["MnManorKeeperHasMitten"]),
+            c("checkevent", &[KEY]),
+            c("iftrue", &["MnManorKeeperOnlyKey"]),
+            c("jumptextfaceplayer", &["MnManorKeeperText"]),
+        ]);
+        put(room, "MnManorKeeperHasMitten", vec![
+            c("checkevent", &[KEY]),
+            c("iftrue", &["MnManorKeeperReady"]),
+            c("jumptextfaceplayer", &["MnManorKeeperOnlyMittenText"]),
+        ]);
+        for (script,label,lines) in [
+            ("MnManorKeeperOnlyKey", "MnManorKeeperOnlyKeyText", &[
+                "You have the brass key! Find IONA's red mitten in the northwest pipe organ on this floor.",
+                "Then go up the east stairs to the gallery, and up its west stairs to the attic.",
+            ][..]),
+            ("MnManorKeeperReady", "MnManorKeeperReadyText", &[
+                "Both keepsakes! Go up the east stairs to the gallery, then up its west stairs to the attic.",
+                "Face the toy boat's lock and press A. See what MAREN hid there!",
+            ][..]),
+        ] {
+            text(room,label,lines);
+            put(room,script,vec![c("jumptextfaceplayer", &[label])]);
+        }
+        text(room,"MnManorKeeperOnlyMittenText",&[
+            "You found IONA's mitten! Go up the east stairs to the gallery. Search the model ship at its east end for the brass key.",
+            "Then take the gallery's west stairs up to the attic.",
+        ]);
+        Ok(())
+    })?;
     edit(data, "MnDuluthManorAttic", |_, room| {
         refresh_motive(
             room,
