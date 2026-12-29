@@ -5193,6 +5193,12 @@ struct RenderedViewport {
     visual_world_grid_size: UVec2,
     #[cfg(feature = "voxel-view")]
     visual_world_grid_origin: IVec2,
+    /// Generation of every actual contributor's source art, recorded only
+    /// with a validated visual basis. A pack/cache reload forces full scan.
+    #[cfg(feature = "voxel-view")]
+    visual_overlap_art_generations: Option<Vec<AssetId<Image>>>,
+    #[cfg(all(test, feature = "voxel-view"))]
+    visual_overlap_reused: usize,
     /// Whether the retained optional-renderer data was built for an active
     /// 2.5D view. A feature-enabled binary normally runs in classic mode and
     /// must not pay to compose the 84x82 terrain source on every camera step.
