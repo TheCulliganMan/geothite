@@ -48,6 +48,34 @@ def ell(s,name,j,c,r,color=VIOLET,tilt=0,glass=False,shade=True,n=14,m=18):
   q=math.radians(tilt);x=dx*cos(q)-dy*sin(q);y=dx*sin(q)+dy*cos(q)
   w=color
   if shade and color==VIOLET:w=mix(VIOLET,INK,.44*max(0,-dy/r[1])**2);w=mix(w,AMBER,.16*max(0,dy/r[1])**3)
+  if s=='dewdant':
+   if name=='faceted rounded cranium':
+    # Real slightly squared ant chitin cheek and original gold
+    # perimeter flecks, not an unmarked purple toy head.
+    shaped=math.copysign(abs(x/r[0])**.78,x)*r[0]
+    x+=(shaped-x)*max(0,min(1,(.55-sin(a))*3))
+    rim=max(0,min(1,(abs(cos(a))-.64)*3))*max(0,min(1,(dy/r[1]+.22)*2.4))
+    fleck=max(0,1-4.0*abs(sin(3.4*a+2*pi*t)))
+    w=mix(w,AMBER,.88*rim*fleck)
+   if name=='tapered thoracic shell':
+    # Angular dorsal and lateral gold chitin seam with a narrow
+    # petiole, while the exact leg-root envelope remains.
+    band=max(0,1-5*abs(sin(2.4*pi*t+1.1*cos(a))))*max(0,min(1,(dy/r[1]+.65)*2))
+    w=mix(w,AMBER,.88*band)
+   if name.startswith('amber antenna sensory club'):
+    # Shaped dew-drop sensory cap, pale specular facet and dark
+    # attachment base on authentic golden sensing tips.
+    x*=1-.17*max(0,dy/r[1])
+    dz*=1-.15*max(0,dy/r[1])
+    white=max(0,min(1,(dy/r[1]-.24)*1.9))*max(0,min(1,(sin(a)+.25)*1.5))
+    dark=max(0,min(1,(-dy/r[1]-.55)*3))
+    w=mix(mix(AMBER,WHITE,.94*white),VIOLET,.82*dark)
+   if 'gripping tarsus' in name:
+    # Angular dark chitin pads with the original amber distal
+    # claw tips, exact old sole and maximum lateral footprint.
+    x=math.copysign(abs(x/r[0])**.64,x)*r[0]
+    cap=max(0,min(1,(sin(a)-.06)*2.5))*max(0,min(1,(dy/r[1]+.48)*2.2))
+    w=mix(w,AMBER,.98*cap)
   return (c[0]+x,c[1]+y,c[2]+dz),w
  return loft(s,name,j,f,n,m,glass)
 def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
@@ -67,6 +95,23 @@ def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
   w=color
   if color==VIOLET:w=mix(VIOLET,INK,.32*max(0,-sin(a))+.18*max(0,cos(t*pi*8))**7)
   elif color==AMBER:w=mix(AMBER,VIOLET,.22*max(0,-sin(a)))
+  if s=='dewdant':
+   if name.startswith('curved honey scoop'):
+    # Flat hooked juvenile mandibles, tapered at the distal side.
+    # Keep their exact forward profile and existing closed mouth root.
+    q.y=p.y+(q.y-p.y)*(1-.36*max(0,min(1,(t-.24)*3)))
+    edge=max(0,min(1,(abs(cos(a))-.42)*2.8))
+    w=mix(AMBER,VIOLET,.74*edge*max(0,min(1,(t-.22)*4)))
+    w=mix(w,WHITE,.27*max(0,sin(a))*max(0,1-5*abs(t-.60)))
+   if 'jointed chitin leg' in name:
+    # Real thin articulated ant tibiae: joint-width rings taper
+    # along the shaft but leave the actual rooted feet untouched.
+    gate=max(0,min(1,(t-.18)*4))*max(0,min(1,(.86-t)*5))
+    narrow=gate*(.12+.10*(.5+.5*cos(4*pi*t)))
+    q=p+(q-p)*(1-narrow)
+    gold=max(0,1-6*abs(t-.34))*max(0,cos(a))*.87
+    gold=max(gold,max(0,1-7*abs(t-.75))*max(0,cos(a))*.83)
+    w=mix(w,AMBER,gold)
   return tuple(q),w
  return loft(s,name,j,f,n,m)
 def abdomen(s,g):
@@ -84,9 +129,20 @@ def abdomen(s,g):
    # violet stripe abruptly cutting the honey reservoir into two halves.
    boundary=-.38+.16*sin(pi*t)-.07*x*x
    w=mix(VIOLET,AMBER,max(0,min(1,(t-.10)*9))*max(0,min(1,(up-boundary)*4+.5)))
+  if not g:
+   # A rounded tilted honey drop, broad gold upper coat and deep
+   # purple lower edge, as on the original little ant. Keep the
+   # exact root and rear endpoint; broaden the distal drop and
+   # lower only its centerline into a more natural abdomen.
+   rad+=3.8*math.exp(-((t-.63)/.21)**2)*sin(pi*t)
+   y-=8.4*t*t
+   boundary=-.33+.13*sin(pi*t)-.08*x*x
+   w=mix(VIOLET,AMBER,max(0,min(1,(t-.10)*10))*max(0,min(1,(up-boundary)*4+.5)))
   # controlled broad highlights as source art, not white disconnected objects
   shine=math.exp(-((t-.51)/.105)**4-((x+.41)/.22)**4)*max(0,min(1,up*4))
   reflected=math.exp(-((t-.745)/.09)**4-((x-.79)/.14)**4)*max(0,min(1,-up*4))
+  if not g:
+   shine=max(shine,math.exp(-((t-.44)/.16)**4-((x+.31)/.33)**4)*max(0,min(1,up*3)))
   w=mix(w,WHITE,.91*max(shine,reflected*.72))
   return ((rad+bulge if g else rad)*x,y+rad*up,z),w
  loft(s,'continuous glossy honey reservoir','body',f,36,32,True)
@@ -106,8 +162,14 @@ def ant(s,g):
   ell(s,'pupil catchlight '+lr,'focus_0',(side*11-1.1,44,50.1),(1.05,1.55,.8),WHITE,shade=False,n=12,m=16)
   ell(s,'upper eyelid edge '+lr,'edge_0',(side*11,47.1,47.8),(5.2,.85,1.2),INK,shade=False,n=10,m=16)
   ell(s,'upper brow '+lr,'brow_'+lr,(side*11,50,42),(10,3,5),AMBER if g else VIOLET,side*(21 if g else -6))
-  tube(s,'bent sensory feeler '+lr,crest,[(side*6,47,25,0,0),(side*7,53,25,3.4,3.2),(side*12,68,28,2.5,2.4),(side*19,71,34,2.7,2.7),(side*21,72,34,0,0)])
-  ell(s,'amber antenna sensory club '+lr,crest,(side*19,71,34),(4.7,5,4.8),AMBER,glass=True,shade=False)
+  if not g and side<0:
+   # Original juvenile's nearer antenna bends forward and down;
+   # rear one remains upright. Both retain their crest rig root.
+   tube(s,'bent sensory feeler '+lr,crest,[(side*6,47,25,0,0),(side*7,53,25,3.4,3.2),(side*12,68,29,2.5,2.4),(side*19,68,39,2.7,2.7),(side*21,66,40,0,0)])
+   ell(s,'amber antenna sensory club '+lr,crest,(side*19,68,39),(4.7,5,4.8),AMBER,glass=True,shade=False)
+  else:
+   tube(s,'bent sensory feeler '+lr,crest,[(side*6,47,25,0,0),(side*7,53,25,3.4,3.2),(side*12,68,28,2.5,2.4),(side*19,71,34,2.7,2.7),(side*21,72,34,0,0)])
+   ell(s,'amber antenna sensory club '+lr,crest,(side*19,71,34),(4.7,5,4.8),AMBER,glass=True,shade=False)
   tooth=74 if g else 58
   scoop=[(side*10,32,38,0,0),(side*12,30,40,6.5,5.5),(side*15,26,tooth-8,8,6.5),(side*11,28,tooth-3,6.5,5),(side*4,33,tooth,0,0)]
   if g:
