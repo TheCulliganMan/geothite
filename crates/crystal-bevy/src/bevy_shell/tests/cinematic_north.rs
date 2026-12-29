@@ -284,6 +284,8 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     page(&mut c, "MnN2NorthMnBemidjiSignedText");
     capture(&mut c, "public-signature");
     assert!(!event(&c, REPORT));
+    super::winona::cinematic_read(&mut c, "MnN2NorthMnBemidjiSignedText", &[
+        "water fall before dawn", "pump at dawn", "began at noon", "other statements before I sign", "ORLIS"]);
     page(&mut c, "MnN2NorthMnBemidjiOrlisPermitText");
     assert!(!event(&c, REPORT));
     let view = c.snapshot().expect("leader explains actual mine permit");

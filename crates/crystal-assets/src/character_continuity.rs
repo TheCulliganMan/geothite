@@ -462,8 +462,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2NorthMnBemidjiSignedText",
                 &[
-                    "MINA: The keeper saw the water fall at dawn. ICE claims its survey began at noon. Elle heard a pump at dawn too. ICE hid the real start time!",
-                    "Once the witnesses agree, I can sign. Then see ORLIS at BEMIDJI GYM for a permit to enter the mine.",
+                    "MINA: The keeper saw the water fall before dawn. Elle heard a pump at dawn. ICE claims its survey began at noon!",
+                    "ICE hid the real start time. Let me check the other statements before I sign. Then see ORLIS at BEMIDJI GYM for a mine permit.",
                 ],
             ),
         ],
