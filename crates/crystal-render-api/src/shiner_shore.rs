@@ -2,6 +2,20 @@
 //! authenticates the complete native drawing and all-WATER roles before
 //! emitting this identifier; geometry keeps the old bank datum.
 pub const BANK: &str = "mn_shiner_shore_bank";
+/// The dry Kanto jump-ledge edge on the west side of Shiner. This is not
+/// the adjacent generated WATER rim, and must never freeze or add footing.
+pub const DRY_RIM: &str = "mn_shiner_dry_rim";
+pub const DRY_RECIPE: [u8; 16] = [
+    0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24, 0x39, 0x39, 0x0d, 0x24,
+];
+pub fn dry_rim_phase(block: u16, col: u8, row: u8, glyph: u16) -> bool {
+    block == 0x47 && col == 3 && row < 4 && glyph == 0x24
+}
+/// Exactly four original ledge plots, with a distinct WATER block to their east.
+pub fn dry_rim_site(x: i32, y: i32) -> bool {
+    x == 51 && (20..36).contains(&y)
+}
+
 // Mask per genuine $33 and $54 rock glyph; no 90..9f ripple, decorative
 // animal, timber or bridge course is part of this rim.
 const ROCK: &[(u16, u16, u16)] = &[
@@ -142,6 +156,26 @@ mod tests {
     use super::*;
     #[test]
     fn only_original_rock_phases() {
+        assert_eq!(DRY_RECIPE.iter().filter(|&&g| g == 0x24).count(), 4);
+        for y in 0..4 {
+            for x in 0..4 {
+                assert_eq!(
+                    dry_rim_phase(0x47, x, y, DRY_RECIPE[y as usize * 4 + x as usize].into()),
+                    x == 3
+                );
+            }
+        }
+        assert!(!dry_rim_phase(0x46, 3, 0, 0x24));
+        assert!(!dry_rim_phase(0x47, 3, 4, 0x24));
+        assert!(!dry_rim_phase(0x47, 3, 0, 0x33));
+        assert_eq!(
+            (0..72)
+                .flat_map(|y| (0..128).map(move |x| (x, y)))
+                .filter(|&(x, y)| dry_rim_site(x, y))
+                .count(),
+            16
+        );
+
         assert!(bank_phase(0x99, 0, 0, 0x33));
         assert!(bank_phase(0x99, 3, 3, 0x54));
         assert!(!bank_phase(0x99, 3, 0, 0x54));
