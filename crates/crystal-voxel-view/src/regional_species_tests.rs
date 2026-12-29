@@ -871,10 +871,9 @@ fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
     let mut detached_conditions = 0;
     let mut failures = Vec::new();
     for &(_, name) in ROSTER {
-        // Separate mittens and floating shed antlers are part of the designs.
-        if matches!(name, "mispair" | "shedstag") {
-            continue;
-        }
+        // The paired mittens and hovering antlers retain their intentional
+        // silhouette gaps, but their sewn/spectral tethers are real geometry.
+        // They are no longer blanket exceptions to the strict native flood.
         checked_species += 1;
         let rig = fixture(name);
         let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
@@ -935,7 +934,7 @@ fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
             ));
         }
     }
-    assert_eq!(checked_species, ROSTER.len() - 2, "only the two original artistic exclusions");
+    assert_eq!(checked_species, ROSTER.len(), "every active species, including haunted knit and whitetail");
     eprintln!("motion attachment audit: {checked_species} species, {checked_frames} sampled frames, {} failed species, {failed_frames} failed frames, {detached_conditions} detached part/frame conditions", failures.len());
     assert!(
         failures.is_empty(),
@@ -2110,6 +2109,90 @@ fn native_mispair_both_animated_eye_edges_stay_seated_in_real_knit_sockets() {
         for phase in [0.,0.25,0.5,0.75,1.] {
             rig.sample_into(clip,rig.clip(clip).duration*phase,Playback::Clamp,&mut pose).expect("native paired mitten pose");
             check_attachments(&rig,&pose,(phase*4.)as usize);
+        }
+    }
+}
+
+#[test]
+fn mispair_distinct_mittens_keep_their_sewn_tether_in_dense_hover_and_battle() {
+    let rig = fixture("mispair");
+    check_skin(&rig);
+    let bounds = |part: &species_rig::Anatomy| {
+        species_rig::point_bounds(part.vertices.clone().map(|v| Vec3::from_array(rig.neutral.positions[v])))
+    };
+    let find = |owner: usize, label: &str| {
+        rig.anatomy.iter().find(|p| p.name.starts_with(&format!("{owner}/{label}-"))).unwrap()
+    };
+    let left = find(LEFT, "mitten");
+    let right = find(RIGHT, "mitten");
+    assert!(bounds(right).0.x - bounds(left).1.x > 0.08, "two distinct mittens, not a fused torso");
+    let cord = rig.anatomy.iter().find(|p| p.name == "1/knit tether").unwrap();
+    let overlaps = |a: &species_rig::Anatomy, b: &species_rig::Anatomy| {
+        let (lo, hi) = bounds(a);
+        let (b_lo, b_hi) = bounds(b);
+        (lo - b_hi).max(b_lo - hi).max_element() < 0.
+    };
+    for owner in [LEFT, RIGHT] {
+        assert!(overlaps(cord, find(owner, "knit cuff")), "cord must seat within both actual cuff volumes");
+    }
+    assert!(rig.anatomy.iter().filter(|p| p.name.contains("knit tether")).count() == 1);
+    assert!(cord.vertices.clone().any(|i| {
+        let weights = rig.joint_weights[i];
+        rig.joint_indices[i][0] == LEFT as u16 && rig.joint_indices[i][1] == RIGHT as u16
+            && weights[0] > 0.20 && weights[1] > 0.20
+    }), "real dual-arm skin through the middle of the cord");
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for step in 0..32 {
+        let t = step as f32 / 32.;
+        rig.sample_locomotion(t * rig.clip(Clip::Idle).duration, TAU * (t + 0.22), 1., &mut pose);
+        check_attachments(&rig, &pose, step);
+    }
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16., Playback::Clamp, &mut pose)
+                .expect("native paired mitten clip");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}
+
+#[test]
+fn shedstag_separate_spectral_antler_beams_keep_head_tethers_in_dense_gait_and_battle() {
+    let rig = fixture("shedstag");
+    check_skin(&rig);
+    let bounds = |part: &species_rig::Anatomy| {
+        species_rig::point_bounds(part.vertices.clone().map(|v| Vec3::from_array(rig.neutral.positions[v])))
+    };
+    let skull = rig.anatomy.iter().find(|p| p.name.contains("/tapered cervid face and muzzle-")).unwrap();
+    let (skull_lo, skull_hi) = bounds(skull);
+    for (owner, sign) in [(CREST, -1), (RIGHT_CREST, 1)] {
+        let beam = rig.anatomy.iter().find(|p| p.name.starts_with(&format!("{owner}/shed guardian antler main beam "))).unwrap();
+        let tether = rig.anatomy.iter().find(|p| p.name.starts_with(&format!("{HEAD}/spectral shed-antler tether {sign}-"))).unwrap();
+        let (beam_lo, beam_hi) = bounds(beam);
+        let gap = if sign < 0 { skull_lo.x - beam_hi.x } else { beam_lo.x - skull_hi.x };
+        assert!(gap > 0.06, "the floating bone branch must not become a rooted ordinary skull antler");
+        let (tether_lo, tether_hi) = bounds(tether);
+        for (lo, hi) in [(beam_lo, beam_hi), (skull_lo, skull_hi)] {
+            assert!((tether_lo - hi).max(lo - tether_hi).max_element() < 0.,
+                "source spectral tether spans its original beam and real skull, not an invented solid bridge");
+        }
+        assert!(tether.vertices.clone().all(|i| rig.joint_indices[i][0] == HEAD as u16
+            && rig.joint_weights[i][0] > 0.99));
+        assert!(beam.vertices.clone().any(|i| rig.joint_indices[i][0] == owner as u16
+            && rig.joint_weights[i][0] > 0.99));
+    }
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("/spectral shed-antler tether ")).count(), 2);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for step in 0..32 {
+        let t = step as f32 / 32.;
+        rig.sample_locomotion(t * rig.clip(Clip::Idle).duration, TAU * (t + 0.22), 1., &mut pose);
+        check_attachments(&rig, &pose, step);
+    }
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16., Playback::Clamp, &mut pose)
+                .expect("native spectral whitetail clip");
+            check_attachments(&rig, &pose, frame);
         }
     }
 }
