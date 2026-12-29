@@ -99,3 +99,46 @@ mod tests {
         assert!(!site("MnWinona", BANK, 9, 37, 0xc2, 1, 1, 41));
     }
 }
+
+/// The garden's plain oak notice occupies one original mixed WALL/FLOOR
+/// block. The 12 surrounding sand phases are not masonry pavement.
+pub fn garden_notice_floor(
+    map: &str,
+    bank: &str,
+    x: i32,
+    y: i32,
+    b: u16,
+    c: usize,
+    r: usize,
+    g: u16,
+) -> bool {
+    map == "MnWinona"
+        && bank == BANK
+        && b == 0x45
+        && (24..28).contains(&x)
+        && (20..24).contains(&y)
+        && c == (x % 4) as usize
+        && r == (y % 4) as usize
+        && (c >= 2 || r >= 2)
+        && g == 6
+}
+#[cfg(test)]
+#[test]
+fn garden_notice_has_only_twelve_original_sand_phases() {
+    let mut n = 0;
+    for y in 0..56 {
+        for x in 0..64 {
+            let c = (x % 4) as usize;
+            let r = (y % 4) as usize;
+            if garden_notice_floor("MnWinona", BANK, x, y, 0x45, c, r, 6) {
+                n += 1;
+                assert!(!site("MnWinona", BANK, x, y, 0x45, c, r, 6));
+                assert!(!garden_notice_floor("MnWinona", BANK, x, y, 0x45, c, r, 5));
+                assert!(!garden_notice_floor(
+                    "MnWinona", "johto", x, y, 0x45, c, r, 6
+                ));
+            }
+        }
+    }
+    assert_eq!(n, 12);
+}

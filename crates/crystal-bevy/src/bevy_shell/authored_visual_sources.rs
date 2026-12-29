@@ -220,6 +220,11 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::marais_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::marais_boardwalk::cobble(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
+        // Original all-floor sand around this oak board must keep the same
+        // canonical block/phase as the complete notice, not borrowed masonry.
+        if crystal_core::northstar::winona_plaza::garden_notice_floor(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from("johto"),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winona_boardwalk::site(map,tileset,x,y,block,column,row,glyph.into()) || crystal_core::northstar::winona_plaza::site(map,tileset,x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }

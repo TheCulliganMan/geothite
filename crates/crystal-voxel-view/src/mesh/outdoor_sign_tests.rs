@@ -603,3 +603,25 @@ fn route19_north_native_notices_are_small_wood_not_civic_billboards() {
         }
     }
 }
+
+#[test]
+fn authentic_winona_garden_notice_replaces_only_its_complete_floor_plot() {
+    let b=BINDINGS.iter().find(|b|b.tileset=="johto"&&b.block==0x45&&b.origin==[0,0]).unwrap();
+    let (mut cells,g)=fixture(b);
+    let glyphs=[78,79,6,6,94,95,6,6,6,6,6,6,6,6,6,6];
+    for (i,t) in cells.iter_mut().enumerate() {t.source.metatile_id=0x45;t.source.subtile_column=(i%4)as u8;t.source.subtile_row=(i/4)as u8;t.source.tile_index=glyphs[i];}
+    let mut f=scene("MnWinona");f.grid_origin=bevy::prelude::IVec2::new(24,20);f.snow_ground=Some(false);
+    let render=|f:&VisualWorldFrame,cells:&[VisualTile]| {
+        let refs=cells.iter().collect::<Vec<_>>();let p=resolve(f,&refs,&g,None,&[false;16]);assert_eq!(p.len(),1);
+        let mut m=TerrainMeshData{authored_cells:vec![None;16],footing_heights:vec![0.;16],..Default::default()};let mut claims=[false;16];
+        assert!(append(&mut m,&refs,&g,&p[0],&mut claims));
+        (m,claims)
+    };
+    let (clear,c)=render(&f,&cells);assert_eq!(c,[true;16]);
+    assert_eq!(clear.authored_cells.iter().filter(|&&x|x==Some("northstar/winona-garden-notice-sand")).count(),12);
+    f.snow_ground=Some(true);let (snow,c)=render(&f,&cells);assert_eq!(c,[true;16]);assert_eq!(clear.solid.positions,snow.solid.positions);assert_ne!(clear.solid.colors,snow.solid.colors);assert_eq!(clear.textured.uvs,snow.textured.uvs);
+    // A modified floor blocks the new complete-plot underlay but not the
+    // exact original notice body or its live lettering.
+    cells[15].source.tile_index=5;let (changed,c)=render(&f,&cells);assert_eq!(c.iter().filter(|&&q|q).count(),4);assert!(changed.authored_cells.iter().all(|&v|v!=Some("northstar/winona-garden-notice-sand")));
+    assert_eq!(snow.textured.uvs.len(),4);assert_eq!(changed.textured.uvs.len(),20);
+}

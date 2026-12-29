@@ -8,6 +8,8 @@ use crystal_render_api::VisualWorldFrame;
 
 #[path = "outdoor_signs/northstar.rs"]
 mod northstar;
+#[path = "outdoor_signs/garden_floor.rs"]
+mod garden_floor;
 
 #[derive(Clone, Copy, Debug)]
 struct Binding {
@@ -41,6 +43,7 @@ pub(super) struct Placement {
     ground: [usize; 4],
     northstar: bool,
     early_wood: bool,
+    garden_floor: bool,
     snow: bool,
 }
 impl Placement {
@@ -179,6 +182,7 @@ pub(super) fn resolve(
                     ground,
                     northstar,snow,
                     early_wood:northstar&&early_wood_site(owner,local.to_array(),b),
+                    garden_floor:northstar&&owner=="MnWinona"&&local.to_array()==[24,20]&&b.block==0x45&&b.origin==[0,0],
                 };
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
@@ -227,8 +231,10 @@ pub(super) fn append(
     } else {
         0.
     };
+    let garden=p.garden_floor&&garden_floor::complete(cells,g,p,claimed);
     for (local, index) in p.indices(g.width).enumerate() {
         let (w, e, n, s) = g.bounds(index % g.width, index / g.width);
+        if garden {garden_floor::cell(&mut mesh.solid,[w,e,n,s],local%2,local/2,p.snow);continue;}
         let sample = p.ground[local];
         append_top(
             &mut mesh.textured,
@@ -289,6 +295,7 @@ pub(super) fn append(
     for i in p.indices(g.width) {
         claimed[i] = true;
     }
+    if garden {garden_floor::append_remainder(mesh,g,p,claimed);}
     mark_authored_rect(mesh, g, [p.column, p.row, 2, 2], b.kind.label());
     true
 }
