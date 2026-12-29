@@ -50,6 +50,15 @@ def ell(s,name,j,c,r,color=VIOLET,tilt=0,glass=False,shade=True,n=14,m=18):
   q=math.radians(tilt);x=dx*cos(q)-dy*sin(q);y=dx*sin(q)+dy*cos(q)
   w=color
   if shade and color==VIOLET:w=mix(VIOLET,INK,.44*max(0,-dy/r[1])**2);w=mix(w,AMBER,.16*max(0,dy/r[1])**3)
+  if s=='beetynamo' and name=='small mature root crown face':
+   # Exact native crown is the pointed growing root, not a spherical
+   # yellow head atop the oval. Preserve its y extremes and cheek/eye
+   # support while tapering the upper growth shoulder.
+   taper=max(0,min(1,(dy/r[1]-.19)/.68))
+   x*=1-.45*taper;dz*=1-.24*taper
+   glint=max(0,1-abs((x+6)/4))*max(0,1-abs((y-8)/9))*max(0,dz/r[2])
+   groove=max(0,1-abs((x-10)/3))*max(0,-dz/r[2])*max(0,taper)
+   w=mix(AMBER,WHITE,.86*glint);w=mix(w,VIOLET,.55*groove)
   return (c[0]+x,c[1]+y,c[2]+dz),w
  return loft(s,name,j,f,n,m,glass)
 def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
@@ -135,6 +144,32 @@ def beet(s,stage):
  else:
   ell(s,'juvenile grin' if root else 'energy bulb grin','head',(0,36,26),(5,1.1 if root else 2.4,1.8),INK,shade=False)
   for sign in (-1,1):ell(s,'small reflective root cheek '+str(sign),'head',(sign*16,36,22),((2.1 if root else 4),(.85 if root else 2),(2.0 if root else 3)),AMBER if root else WHITE,shade=False)
+ # Three separately directed broad adult fronds. Each stem grows
+ # through the actual leaf center; the three surface planes fan
+ # around the head and remain visible at the native oblique camera.
+ def mature_frame(t,a,i):
+  span=sin(pi*t)**.68;u=cos(a);f=sin(a)
+  cy=64+(24-5*i)*span-(2+11*i)*t
+  cz=-7+i*7+(-5+6*i)*t
+  theta=(-.46,.74,-.58)[i]
+  width=span*(15.5+2.0*(i==1))*(1+.18*cos(6*pi*t+.77*i))
+  depth=span*(2.5+1.5*max(0,1-5*abs(u)))
+  py=cy+width*u*cos(theta)-depth*f*sin(theta)
+  pz=cz+width*u*sin(theta)+depth*f*cos(theta)+span*1.1*abs(u)**3
+  px=3+51*t
+  # True dark folded vein with angular serrated lobe edge. Height fit
+  # of the high frond preserves the exact original crown envelope.
+  return px,py,pz
+ if old:
+  crown_max=max(mature_frame(k/32,2*pi*j/26,0)[1] for k in range(33) for j in range(1 if k in (0,32) else 26))
+ def mature_position(t,a,i,sign):
+  px,py,pz=mature_frame(t,a,i)
+  if i==0:py=64+(py-64)*(101.782-64)/(crown_max-64)
+  # Keep the authored native depth and ground/rig envelope. Soft
+  # limit only foliage that would otherwise extend beyond existing root.
+  if pz < -16.:pz=-16.-.99*math.tanh((-16.-pz)/.99)
+  if pz > 24.:pz=24.+1.10*math.tanh((pz-24.)/1.10)
+  return sign*px,py,pz
  for sign in (-1,1):
   lr='left' if sign<0 else 'right';arm=lr;tip='tip_'+lr;crest='crest' if sign<0 else 'crest_right';foot='foot_'+lr
   # Thick broad taproot feet end in tapered soil-contact surfaces,
@@ -157,11 +192,13 @@ def beet(s,stage):
    # Join exact leaf underside instead of a blunt stalk protruding above the leaf.
    T=.36; sy=64+(26*T if root else 31*sin(pi*T)**.68-10*T-13*i)
    if old:
-    # Sweep the mature three-tier leaf canopy upward/backward, rather
-    # than let lower leaves blanket the genuinely open root cavity.
-    sy+=4*i*sin(pi*T)**.68+3*i*T
-    zzleaf=-7+i*9-3*i*sin(pi*T)**.68
-    tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*6,3.2,3.0),(sign*(3+51*T),sy,zzleaf,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,zzleaf,0,0)],VIOLET,n=18,m=14)
+    # Real inside leaf centers from opposite closed cross-section
+    # points, so all six folded leaves retain a live rooted stalk.
+    def center(t):
+     a=Vector(mature_position(t,0,i,sign));b=Vector(mature_position(t,pi,i,sign))
+     return tuple((a+b)*.5)
+    x,y,z=center(T);ex,ey,ez=center(T+.055)
+    tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(y-60)*.35,z*.42,3.2,3.0),(x,y,z,2.4,2.4),(ex,ey,ez,0,0)],VIOLET,n=18,m=14)
    else:
     tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*7,3.2,3.0),(sign*(3+51*T),sy,-7+i*9,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,-7+i*9,0,0)],VIOLET,n=18,m=14)
    # Original Zapsap's two large, dark, spoon-shaped leaf blades
@@ -190,8 +227,13 @@ def beet(s,stage):
      c=mix(c,INK,.24*abs(x)**5+.34*vein)
      return (px,py,pz),c
     if old:
-     py+=4*i*span+3*i*t
-     pz=-7+i*9-3*i*span+span*(3.7*f+3.1*abs(x))
+     px,py,pz=mature_position(t,a,i,sign)
+     stripe=max(0,1-7*abs(x))
+     vein=max(0,1-5*abs(sin(3.4*pi*t-2.4*abs(x))))
+     edge=max(0,(abs(x)-.72)*3.6)
+     c=mix(VIOLET,INK,.77*stripe+.56*vein*span+.26*edge)
+     c=mix(c,AMBER,.17*max(0,f)*stripe)
+     return (px,py,pz),c
     stripe=max(0,1-5*abs(x));fork=(.5+.5*cos(19*t-6*abs(x)))**5
     # subtle raised central and branching vascular ridges physically
     # carried by the leaf, not a paint decal.

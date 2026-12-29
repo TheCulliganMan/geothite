@@ -2492,6 +2492,38 @@ mod tests {
         assert_eq!(sprout.joint,"crest_right");
         assert_eq!(sprout.positions[0],[2.,78.,-1.]);
         assert_eq!(*sprout.positions.last().unwrap(),[11.,98.,-8.]);
+        // Exact0787 native side rendered the mature leaves as narrow
+        // overlapping bat wings. Six separately rooted, broad folded
+        // fronds now occupy independent depth planes; the original
+        // projection and source envelope remain unchanged.
+        let span=|p:&Part,j:usize|p.positions.iter().map(|v|v[j]).fold(f32::NEG_INFINITY,f32::max)
+            -p.positions.iter().map(|v|v[j]).fold(f32::INFINITY,f32::min);
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        for side in ["left","right"] {
+            for i in 0..3 {
+                let leaf=parts.iter().find(|p|p.name==format!("ribbed scalloped beet leaf {side}{i}")).unwrap();
+                let stalk=parts.iter().find(|p|p.name==format!("curved beet leaf stalk {side}{i}")).unwrap();
+                assert!(span(leaf,0)>50.&&span(leaf,1)>35.&&span(leaf,2)>16.);
+                assert!(stalk.positions.iter().filter(|&&v|inside(leaf,v)).count()>85);
+            }
+        }
+        let crown=parts.iter().find(|p|p.name=="small mature root crown face").unwrap();
+        assert!(sprout.positions.iter().filter(|&&v|inside(crown,v)).count()>50);
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-54.000002,0.566541,-17.024009),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(54.000002,101.782,25.14039),0.0001));
+
         // Evaluate the actual complete native mesh, not simply an
         // authored root primitive or painted circle. Rasterize the
         // orthographic projection into exactly sampled central rays.
