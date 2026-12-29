@@ -476,12 +476,12 @@ fn duluth_manor_missing_keepsakes_give_correct_stair_directions() {
         (
             false,
             "MnManorColdText",
-            &["NW organ on 1F.", "west", "stair to 2F.", "east", "stairs lead to 1F."][..],
+            &["red mitten", "Take the west", "stairs down to 2F.", "Then the east", "stairs down to 1F.", "pipe organ", "in the NW corner."][..],
         ),
         (
             true,
             "MnManorWindText",
-            &["2F model ship.", "west", "stair to 2F.", "gallery's east"][..],
+            &["keyhole", "Go down the west", "stairs to 2F.", "Find the key", "on the model ship", "at the east end", "of the gallery."][..],
         ),
     ] {
         // Independent local checkpoint, on the real gallery landing. Enter
@@ -534,7 +534,7 @@ fn duluth_manor_keeper_names_only_remaining_keepsake_or_attic_lock() {
     const RESOLVED:&str="EVENT_MN_DULUTH_NELL_REUNITED";
     const TAG:&str="EVENT_MN_DULUTH_NELL_TAG";
     for (glove,key,label,clues) in [
-        (false,false,"MnManorKeeperText", &["mitten","organ","model ship","east side"][..]),
+        (false,false,"MnManorKeeperText", &["IONA's red mitten","northwest pipe organ on 1F.","east stairs to 2F.","model ship on the east side","brass key"][..]),
         (true,false,"MnManorKeeperOnlyMittenText", &["found IONA's","mitten","east stairs","model ship","brass key","west stairs"][..]),
         (false,true,"MnManorKeeperOnlyKeyText", &["have the brass","key","mitten","pipe organ","this floor","east stairs","west stairs"][..]),
         (true,true,"MnManorKeeperReadyText", &["Both keepsakes","east stairs","gallery","west stairs","attic","toy boat's lock","press A"][..]),
