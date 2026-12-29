@@ -7396,10 +7396,71 @@ pub(super) mod tests {
     }
 }
 
-/// Opt-in native GPU diagnostics. Headless scene tests cannot establish that
-/// the real camera frustum admitted the meshes into its render view.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BattleVisibilityTraceMode {
+    Off,
+    Once,
+    CueEntry,
+}
+
+#[derive(Default)]
+struct BattleVisibilityTraceWindow {
+    baseline: bool,
+    cue_samples: u8,
+}
+
+/// Keep the old "1" idle receipt and a separately opt-in, bounded first-cue
+/// diagnostic. This observes CPU visibility only; GPU color draw must still
+/// be proved by the actual captured images, especially at cue zero.
+fn battle_visibility_trace_sample(
+    mode: BattleVisibilityTraceMode,
+    active_frames: u32,
+    has_move: bool,
+    window: &mut BattleVisibilityTraceWindow,
+) -> bool {
+    if mode == BattleVisibilityTraceMode::CueEntry && active_frames > 0 && has_move {
+        if window.cue_samples < 6 {
+            window.cue_samples += 1;
+            return true;
+        }
+        return false;
+    }
+    if mode != BattleVisibilityTraceMode::Off
+        && !window.baseline
+        && active_frames >= 60
+        && (mode == BattleVisibilityTraceMode::Once || !has_move)
+    {
+        window.baseline = true;
+        return true;
+    }
+    false
+}
+
+#[cfg(test)]
+#[test]
+fn battle_visibility_trace_keeps_idle_receipt_and_only_first_six_cue_updates() {
+    let mut window = BattleVisibilityTraceWindow::default();
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::Off, 100, true, &mut window));
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::Once, 59, false, &mut window));
+    assert!(battle_visibility_trace_sample(BattleVisibilityTraceMode::Once, 60, false, &mut window));
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::Once, 61, true, &mut window));
+    let mut window = BattleVisibilityTraceWindow::default();
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, 59, false, &mut window));
+    assert!(battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, 60, false, &mut window));
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, 66, false, &mut window));
+    for frame in 67..73 {
+        assert!(battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, frame, true, &mut window));
+    }
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, 73, true, &mut window));
+    assert!(!battle_visibility_trace_sample(BattleVisibilityTraceMode::CueEntry, 74, false, &mut window));
+}
+
+/// Opt-in native diagnostics. Headless tests and CPU admission alone cannot
+/// establish that the GPU wrote both models to the actual color target.
 fn trace_battle_visibility(
     status: Res<BattleViewStatus>,
+    frame: Res<VisualBattleFrame>,
+    materials: Res<Assets<StandardMaterial>>,
     cameras: Query<
         (
             &Camera,
@@ -7416,19 +7477,45 @@ fn trace_battle_visibility(
             &Visibility,
             &ViewVisibility,
             Option<&bevy::camera::primitives::Aabb>,
+            Has<BattleActor>,
+            Option<&RenderLayers>,
+            Option<&Mesh3d>,
+            Option<&MeshMaterial3d<StandardMaterial>>,
         ),
         Or<(With<BattleActor>, With<BattleArena>, With<BattleGround>)>,
     >,
-    mut enabled: Local<Option<bool>>,
-    mut emitted: Local<bool>,
+    mut mode: Local<Option<BattleVisibilityTraceMode>>,
+    mut window: Local<BattleVisibilityTraceWindow>,
 ) {
-    let enabled = *enabled.get_or_insert_with(|| {
-        std::env::var("CRYSTAL_BATTLE_VISIBILITY_TRACE").is_ok_and(|v| v == "1")
+    let mode = *mode.get_or_insert_with(|| {
+        match std::env::var("CRYSTAL_BATTLE_VISIBILITY_TRACE").as_deref() {
+            Ok("1") => BattleVisibilityTraceMode::Once,
+            Ok("cue0") => BattleVisibilityTraceMode::CueEntry,
+            _ => BattleVisibilityTraceMode::Off,
+        }
     });
-    if !enabled || *emitted || status.active_frames < 60 {
+    if mode == BattleVisibilityTraceMode::Off {
         return;
     }
-    *emitted = true;
+    let move_cue = frame.cues.iter().find(|cue| cue.kind == VisualBattleCueKind::Move);
+    if !battle_visibility_trace_sample(mode, status.active_frames, move_cue.is_some(), &mut window) {
+        return;
+    }
+    if mode == BattleVisibilityTraceMode::CueEntry {
+        eprintln!(
+            "battle_visibility sample active_frame={} source_frame={:?} move={:?} modeled={:?} actor_visibility={:?} source_rows={:?} source_bgps={:?} source_offsets={:?} row_ready={:?} row_pending={:?}",
+            status.active_frames,
+            frame.source.as_ref().map(|source| source.frame),
+            move_cue.map(|cue| (cue.side, cue.move_id.as_ref(), cue.progress)),
+            status.modeled_species,
+            [frame.actor(0).map(|actor| actor.visible), frame.actor(1).map(|actor| actor.visible)],
+            frame.source.as_ref().map(|source| source.battler_rows.each_ref().map(Option::is_some)),
+            frame.source.as_ref().map(|source| source.battler_bgps),
+            frame.source.as_ref().map(|source| source.battler_offsets),
+            status.row_capture_ready,
+            status.row_capture_pending,
+        );
+    }
     for (camera, transform, projection, visible) in &cameras {
         eprintln!(
             "battle_visibility camera active={} target={:?} viewport={:?} global={:?} projection={:?} meshes={:?}",
@@ -7440,11 +7527,26 @@ fn trace_battle_visibility(
             visible.get(std::any::TypeId::of::<Mesh3d>())
         );
     }
-    for (entity, transform, visibility, view, bounds) in &objects {
+    for (entity, transform, visibility, view, bounds, actor, layers, mesh, material) in &objects {
         eprintln!(
             "battle_visibility mesh {entity:?} global={transform:?} visibility={visibility:?} in_view={} bounds={bounds:?}",
             view.get()
         );
+        if mode == BattleVisibilityTraceMode::CueEntry && actor {
+            let material_props = material.and_then(|handle| materials.get(&handle.0)).map(|material| (
+                material.unlit,
+                material.alpha_mode,
+                material.base_color,
+                material.base_color_texture.as_ref().map(Handle::id),
+                material.emissive_texture.as_ref().map(Handle::id),
+                material.normal_map_texture.as_ref().map(Handle::id),
+            ));
+            eprintln!(
+                "battle_visibility actor {entity:?} layers={layers:?} mesh_id={:?} material_id={:?} material={material_props:?}",
+                mesh.map(|mesh| mesh.0.id()),
+                material.map(|material| material.0.id()),
+            );
+        }
     }
 }
 

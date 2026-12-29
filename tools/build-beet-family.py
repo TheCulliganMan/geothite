@@ -274,6 +274,18 @@ for s,obs in species_objects.items():
  allp=[p for v in rec for p in v['positions']]
  summary[s]={'parts':len(rec),'vertices':len(allp),'triangles':sum(len(p['indices'])//3 for p in rec),'bounds_min':[min(p[i] for p in allp) for i in range(3)],'bounds_max':[max(p[i] for p in allp) for i in range(3)],'joint_counts':dict(collections.Counter(p['joint'] for p in rec))}
  # Native root pads normalize from actual source bounding minimum at runtime.
+sys.path.insert(0,ROOT)
+from tapacitor_crown import apply_tapacitor_crown
+apply_tapacitor_crown(parts)
+# The actual native export and editable preview are identical.
+tapacitor_parts={p['name']:p for p in parts if p['species']=='tapacitor'}
+for ob in species_objects['tapacitor']:
+ p=tapacitor_parts[ob['part']]
+ for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[i].co=V(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+  ob.data.color_attributes['PreviewColor'].data[i].color=(*(sum(lin(palettes['tapacitor'][j][k])*w[j] for j in range(3)) for k in range(3)),1)
+ ob.data.update()
 with open(os.path.join(OUT,'beet-family.json'),'w')as f:json.dump({'schema':1,'parts':parts},f,separators=(',',':'))
 with open(os.path.join(OUT,'validation.json'),'w')as f:json.dump(summary,f,indent=2)
 # editable source, same native centerline coordinates; separately isolated collections.

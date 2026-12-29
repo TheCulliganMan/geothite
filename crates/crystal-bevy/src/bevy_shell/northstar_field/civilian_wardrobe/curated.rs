@@ -718,6 +718,7 @@ pub(super) const ASSIGNMENTS: &[(&str, &str, &str)] = &[
     ("mn_resident_granny", "MN_MP_MUSIC_AUDIENCE_2", "mn_resident_granny_wardrobe_crowd_04"),
     ("mn_resident_granny", "MN_NEIGHBOR_BRAINERD_BIRD", "mn_resident_granny_wardrobe_crowd_02"),
     ("mn_resident_granny", "MN_NEIGHBOR_BW_CAMPER", "mn_resident_granny_wardrobe_gray"),
+    ("mn_resident_granny", "MN_NEIGHBOR_MOORHEAD_NURSERY", "mn_resident_granny_wardrobe_gray"),
     ("mn_resident_granny", "MN_NEIGHBOR_ST_CLOUD_BELL", "mn_resident_granny_wardrobe_crowd_06"),
     ("mn_resident_granny", "MN_NEIGHBOR_ST_PAUL_BUTTER", "mn_resident_granny_wardrobe_crowd_04"),
     ("mn_resident_granny", "MN_NEIGHBOR_ST_PAUL_PIE", "mn_resident_granny_wardrobe_crowd_03"),
@@ -739,6 +740,8 @@ pub(super) const ASSIGNMENTS: &[(&str, &str, &str)] = &[
     ("mn_resident_granny", "MnInternationalFallsWarmingHouseTalk0", "mn_resident_granny_wardrobe_rose"),
     ("mn_resident_granny", "MnMillMiri", "mn_resident_granny_wardrobe_rose"),
     ("mn_resident_granny", "MnMothlightRest", "mn_resident_granny_wardrobe_warm"),
+    // The optional prairie task binds a new conversation, not a new person.
+    ("mn_resident_granny", "MnQtMOOR_PRAIRIEHost", "mn_resident_granny_wardrobe_gray"),
     ("mn_resident_granny", "MnTaleGateAttendant", "mn_resident_granny_wardrobe_crowd_01"),
     ("mn_resident_gym_guide", "MnBemidjiGymGuide", "mn_resident_gym_guide_wardrobe_red"),
     ("mn_resident_gym_guide", "MnBrainerdGymGuide", "mn_resident_gym_guide_wardrobe_crowd_03"),

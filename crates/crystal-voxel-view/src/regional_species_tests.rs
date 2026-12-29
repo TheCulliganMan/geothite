@@ -681,17 +681,10 @@ fn griddle_cake_native_rigs_keep_syrup_wrist_owners_and_ground_motion() {
 }
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
-fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {
-    let name = rig.species.name();
-    let mut matrices = vec![Mat4::IDENTITY; pose.len()];
-    rig.skin_matrices_into(pose, &mut matrices)
-        .expect("attachment pose");
-    let mut parts = Vec::new();
-    for part in &rig.anatomy {
-        let (lo, hi) =
-            species_rig::point_bounds(part.vertices.clone().map(|v| rig.skin_point(v, &matrices)));
-        parts.push((lo, hi, &part.name));
-    }
+// Return every part outside the same original connected component so
+// the broad roster audit can report all failures without catching panics
+// or weakening the strict per-pose predicate.
+fn disconnected_attachment_bounds<'a>(mut parts: Vec<(Vec3, Vec3, &'a str)>) -> Vec<&'a str> {
     let mut connected = vec![parts.swap_remove(0)];
     while let Some((lo, hi, _)) = connected.pop() {
         for i in (0..parts.len()).rev() {
@@ -702,9 +695,40 @@ fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {
             }
         }
     }
-    if let Some((_, _, part)) = parts.first() {
-        panic!("{name}: {part} detached at frame {frame}");
+    parts.into_iter().map(|(_, _, part)| part).collect()
+}
+
+fn detached_parts<'a>(rig: &'a SpeciesRig, pose: &[Transform]) -> Vec<&'a str> {
+    let mut matrices = vec![Mat4::IDENTITY; pose.len()];
+    rig.skin_matrices_into(pose, &mut matrices)
+        .expect("attachment pose");
+    let mut parts = Vec::new();
+    for part in &rig.anatomy {
+        let (lo, hi) =
+            species_rig::point_bounds(part.vertices.clone().map(|v| rig.skin_point(v, &matrices)));
+        parts.push((lo, hi, part.name.as_str()));
     }
+    disconnected_attachment_bounds(parts)
+}
+
+fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {
+    if let Some(part) = detached_parts(rig, pose).first() {
+        panic!("{}: {part} detached at frame {frame}", rig.species.name());
+    }
+}
+
+#[test]
+fn attachment_flood_reports_all_disconnected_parts_without_relaxing_strict_seam() {
+    let bounds = |name, x0, x1| (Vec3::new(x0, 0., 0.), Vec3::new(x1, 1., 1.), name);
+    let parts = vec![
+        bounds("root", 0., 1.),
+        bounds("subpixel seam", 1. + 1. / 256., 2.),
+        bounds("exact threshold", 2. + 1. / 128., 3.),
+        bounds("remote limb", 10., 11.),
+    ];
+    let detached: std::collections::BTreeSet<_> =
+        disconnected_attachment_bounds(parts).into_iter().collect();
+    assert_eq!(detached, ["exact threshold", "remote limb"].into_iter().collect::<std::collections::BTreeSet<_>>());
 }
 
 // Mesh bounds alone can overlap even if a thin ear or tendril has
@@ -763,23 +787,107 @@ fn narrow_appendages_bend_at_their_roots() {
 }
 
 #[test]
+fn pasquib_curled_stem_caps_follow_the_living_root_without_freezing_toes() {
+    let rig = fixture("pasquib");
+    check_skin(&rig);
+    let stem = rig
+        .anatomy
+        .iter()
+        .find(|p| p.name.contains("/living tapered stem-"))
+        .expect("authored living stem");
+    let bounds = species_rig::point_bounds(
+        stem.vertices.clone().map(|i| Vec3::from_array(rig.neutral.positions[i])),
+    );
+    let mut rooted = Vec::new();
+    for foot in [LEFT_FOOT, RIGHT_FOOT] {
+        let part = rig.anatomy.iter().find(|p| {
+            p.name.starts_with(&format!("{foot}/")) && p.name.contains("/curled stem foot ")
+        }).expect("actual curled stem foot");
+        // First vertex is the buried longitudinal loft cap; last is the
+        // original ground-contact tip. Neither surface was re-sculpted.
+        let root = part.vertices.start;
+        let toe = part.vertices.end - 1;
+        let p = Vec3::from_array(rig.neutral.positions[root]);
+        assert!(p.cmpgt(bounds.0).all() && p.cmplt(bounds.1).all());
+        assert!((p.y - 22. / 109.).abs() < 0.0001);
+        assert_eq!(rig.joint_indices[root], [foot as u16, BODY as u16, 0, 0]);
+        assert_eq!(rig.joint_weights[root][0], 0.);
+        let body = super::smooth(p.y / 0.22);
+        assert!((rig.joint_weights[root][1] - body).abs() < 0.0001);
+        assert!((rig.joint_weights[root][2] - (1. - body)).abs() < 0.0001);
+        assert!(rig.neutral.positions[toe][1].abs() < 0.0001);
+        assert_eq!(rig.joint_weights[toe], [1., 0., 0., 0.]);
+        rooted.push((root, p, body, toe, foot));
+    }
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+    let verify = |pose: &[Transform], frame: usize, matrices: &mut [Mat4]| {
+        check_attachments(&rig, pose, frame);
+        rig.skin_matrices_into(pose, matrices).expect("rooted crocus pose");
+        for &(root, p, body, toe, foot) in &rooted {
+            let stem_p = matrices[BODY].transform_point3(p) * body + p * (1. - body);
+            assert!(rig.skin_point(root, matrices).distance(stem_p) < 0.0001);
+            let original_toe = Vec3::from_array(rig.neutral.positions[toe]);
+            assert!(rig.skin_point(toe, matrices).distance(
+                matrices[foot].transform_point3(original_toe)) < 0.0001);
+        }
+    };
+    for frame in 0..32 {
+        let t = frame as f32 / 32.;
+        rig.sample_locomotion(t * rig.clip(Clip::Idle).duration, TAU * (t + 0.22), 1., &mut pose);
+        verify(&pose, frame, &mut matrices);
+    }
+    for clip in Clip::ALL {
+        for frame in 0..=12 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 12., Playback::Clamp, &mut pose)
+                .expect("unchanged native crocus clip");
+            verify(&pose, frame, &mut matrices);
+        }
+    }
+}
+
+#[test]
 fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
+    const DETAIL_LIMIT: usize = 8;
+    let mut checked_species = 0;
+    let mut checked_frames = 0;
+    let mut failed_frames = 0;
+    let mut detached_conditions = 0;
+    let mut failures = Vec::new();
     for &(_, name) in ROSTER {
         // Separate mittens and floating shed antlers are part of the designs.
         if matches!(name, "mispair" | "shedstag") {
             continue;
         }
+        checked_species += 1;
         let rig = fixture(name);
         let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut species_failed_frames = 0;
+        let mut species_detachments = 0;
+        let mut details = Vec::new();
+        let mut observe = |pose: &[Transform], label: &str, frame: usize| {
+            checked_frames += 1;
+            let detached = detached_parts(&rig, pose);
+            if detached.is_empty() {
+                return;
+            }
+            species_failed_frames += 1;
+            species_detachments += detached.len();
+            for part in detached {
+                if details.len() < DETAIL_LIMIT {
+                    details.push(format!("{label} frame {frame}: {part}"));
+                }
+            }
+        };
         for frame in 0..8 {
             let t = frame as f32 / 8.;
             let time = t * rig.clip(Clip::Idle).duration;
             let phase = TAU * (t + 0.22);
             rig.sample_locomotion(time, phase, 1., &mut pose);
-            check_attachments(&rig, &pose, frame);
+            observe(&pose, "locomotion", frame);
             if super::aquatic(name) {
                 rig.sample_swimming(time, phase, 1., &mut pose);
-                check_attachments(&rig, &pose, 8 + frame);
+                observe(&pose, "swimming", 8 + frame);
             }
         }
         for (i, (cue, t)) in [
@@ -794,9 +902,31 @@ fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
         {
             rig.sample_into(cue, t * rig.clip(cue).duration, Playback::Clamp, &mut pose)
                 .expect("battle pose");
-            check_attachments(&rig, &pose, 16 + i);
+            let label = match cue { Clip::Idle => "idle", Clip::Attack => "attack", Clip::Hit => "hit" };
+            observe(&pose, label, 16 + i);
+        }
+        if species_failed_frames > 0 {
+            failed_frames += species_failed_frames;
+            detached_conditions += species_detachments;
+            failures.push(format!(
+                "{name}: {species_failed_frames} failed sampled frames, {species_detachments} detached part/frame conditions; {}{}",
+                details.join("; "),
+                if species_detachments > details.len() {
+                    format!("; {} additional conditions omitted", species_detachments - details.len())
+                } else {
+                    String::new()
+                },
+            ));
         }
     }
+    assert_eq!(checked_species, ROSTER.len() - 2, "only the two original artistic exclusions");
+    eprintln!("motion attachment audit: {checked_species} species, {checked_frames} sampled frames, {} failed species, {failed_frames} failed frames, {detached_conditions} detached part/frame conditions", failures.len());
+    assert!(
+        failures.is_empty(),
+        "{} failed species, {failed_frames}/{checked_frames} sampled frames, {detached_conditions} disconnected part/frame conditions (first {DETAIL_LIMIT} per species):\n{}",
+        failures.len(),
+        failures.join("\n"),
+    );
 }
 
 #[test]

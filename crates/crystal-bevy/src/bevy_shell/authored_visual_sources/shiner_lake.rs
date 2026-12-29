@@ -1,5 +1,98 @@
 //! Route 15's painted inlet transitions are genuine water, not a second flat material.
 //! Exact native signatures retain decorative wildlife and require the original all-water roles.
+// Four original $47 dry ledges sit adjacent to, but never share water roles
+// with, the generated Shiner lake rim. The live indexed wall strip is $24.
+use super::{Drawing, Sheet};
+use crystal_render_api::shiner_shore as rim;
+use crystal_runtime::CrystalRuntime;
+const DRY_INK: &[(u8, u8, [u8; 16])] = &[
+    (
+        0x39,
+        0,
+        [0, 0, 65, 0, 8, 0, 0, 0, 128, 0, 1, 0, 0, 0, 64, 0],
+    ),
+    (0x0d, 0, [0, 0, 1, 0, 72, 0, 0, 0, 0, 0, 9, 0, 0, 0, 64, 0]),
+    (
+        0x24,
+        5,
+        [
+            187, 175, 87, 223, 127, 238, 127, 245, 63, 234, 93, 247, 127, 235, 253, 215,
+        ],
+    ),
+];
+fn dry_rim_signature(
+    art: &[u8; 16],
+    roles: &[String],
+    palettes: &[u8],
+    exact: impl Fn(u8, &[u8; 16]) -> bool,
+) -> bool {
+    art == &rim::DRY_RECIPE
+        && roles == ["HOP_RIGHT", "WALL", "HOP_RIGHT", "WALL"]
+        && DRY_INK
+            .iter()
+            .all(|(g, p, b)| palettes.get(*g as usize) == Some(p) && exact(*g, b))
+}
+pub(super) fn dry_rim<'a>(
+    runtime: &CrystalRuntime,
+    name: &'a str,
+    source: &Sheet<'_>,
+    donor: &Sheet<'_>,
+    block: u16,
+    art: &[u8; 16],
+    roles: &[String],
+) -> Option<Drawing<'a>> {
+    if block != 0x47
+        || name != "mn_shiner_narrows"
+        || donor.layout.get(0x47) != Some(art)
+        || !dry_rim_signature(art, roles, source.palettes, |g, b| {
+            source.glyph(g) == Some(b) && donor.glyph(g) == Some(b)
+        })
+    {
+        return None;
+    }
+    let map = runtime.data().maps.get("MnR15C00R00")?;
+    if map.attributes.tileset_name != name
+        || (map.attributes.width, map.attributes.height) != (32, 18)
+        || map.blocks.len() != 32 * 18
+        || !(5..9).all(|y| {
+            map.blocks[y * 32 + 12] == 0x47 && matches!(map.blocks[y * 32 + 13], 0x96 | 0xee)
+        })
+        || runtime.data().maps.values().any(|m| {
+            m.attributes.tileset_name == name
+                && m.blocks.iter().enumerate().any(|(i, &b)| {
+                    b == 0x47 && (m.id != map.id || i % 32 != 12 || !(5..9).contains(&(i / 32)))
+                })
+        })
+    {
+        return None;
+    }
+    Some(Drawing {
+        tileset: rim::DRY_RIM,
+        block,
+        glyphs: *art,
+    })
+}
+pub(super) fn dry_rim_cell(
+    block: u16,
+    art: &[u8; 16],
+    col: usize,
+    row: usize,
+) -> Option<(&'static str, u16, u8)> {
+    if block != 0x47 || art != &rim::DRY_RECIPE || col >= 4 || row >= 4 {
+        return None;
+    }
+    let glyph = art[row * 4 + col];
+    Some((
+        if rim::dry_rim_phase(block, col as u8, row as u8, glyph.into()) {
+            rim::DRY_RIM
+        } else {
+            "kanto"
+        },
+        block,
+        glyph,
+    ))
+}
+
 const LAKE: &[(u16,[u8;16])] = &[
     (0x93,[0x94,0x95,0x96,0x33,0x95,0x99,0x98,0x99,0x96,0x9f,0x90,0x91,0x97,0x9f,0x90,0x90]),
     (0x94,[0x94,0x95,0x96,0x33,0x98,0x99,0x98,0x99,0x92,0x90,0x90,0x91,0x90,0x93,0x90,0x90]),
@@ -58,6 +151,43 @@ pub(super) fn cell(block:u16, art:&[u8;16], col:usize,row:usize)->Option<(&'stat
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shiner_dry_ledge_keeps_all_hop_and_wall_roles() {
+        let art = rim::DRY_RECIPE;
+        let roles = [
+            "HOP_RIGHT".into(),
+            "WALL".into(),
+            "HOP_RIGHT".into(),
+            "WALL".into(),
+        ];
+        let mut pal = vec![0; 256];
+        pal[0x24] = 5;
+        assert!(dry_rim_signature(&art, &roles, &pal, |_, _| true));
+        assert!(!dry_rim_signature(&art, &roles, &pal, |g, _| g != 0x24));
+        let mut changed = art;
+        changed[0] ^= 1;
+        assert!(!dry_rim_signature(&changed, &roles, &pal, |_, _| true));
+        let mut changed_roles = roles.clone();
+        changed_roles[1] = "WATER".into();
+        assert!(!dry_rim_signature(&art, &changed_roles, &pal, |_, _| true));
+        pal[0x24] = 3;
+        assert!(!dry_rim_signature(&art, &roles, &pal, |_, _| true));
+        for row in 0..4 {
+            for col in 0..4 {
+                assert_eq!(
+                    dry_rim_cell(0x47, &art, col, row),
+                    Some((
+                        if col == 3 { rim::DRY_RIM } else { "kanto" },
+                        0x47,
+                        art[row * 4 + col]
+                    ))
+                );
+            }
+        }
+        assert!(dry_rim_cell(0x47, &changed, 3, 0).is_none());
+        assert!(dry_rim_cell(0x46, &art, 3, 0).is_none());
+    }
+
     #[test]
     fn native_water_signatures_leave_wildlife_untouched_and_fail_closed() {
         for (id, art) in LAKE.iter().copied().chain((0xeb..=0xf5).filter_map(|id|crystal_render_api::shiner_shore::generated_recipe(id).map(|art|(id,art)))) {

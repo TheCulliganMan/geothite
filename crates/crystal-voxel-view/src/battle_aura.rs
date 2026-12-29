@@ -146,7 +146,7 @@ fn setup(
 }
 
 /// Explicit anatomy labels prevent burning orange bodies, painted belly marks,
-/// tail flesh, or every Fire-type Pokémon. Inner layers are retired together.
+/// tail flesh, or every Fire-type PokÃ©mon. Inner layers are retired together.
 fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
     let outer = match species {
         "gastly" => {
@@ -248,6 +248,26 @@ fn role(species: &str, name: &str) -> Option<(Kind, bool)> {
     Some((Kind::Fire, outer))
 }
 
+// The forward wave fringe must start at a real exposed falling vertex,
+// ahead of the authored gaze, rather than arbitrarily taking whichever
+// rear crest happens to be at the same height. The high crest shape can
+// evolve without putting a translucent waterfall across the face.
+fn advancing_crest_sheet_root(rig: &SpeciesRig, crest: &crate::species_rig::Anatomy) -> Option<usize> {
+    let forward = |i: usize| {
+        let p = rig.neutral.positions[i];
+        -0.852*p[0]+0.524*p[2]
+    };
+    let optics = rig.anatomy.iter()
+        .filter(|p| p.name.contains("/tiny pointed spectral gaze-"))
+        .flat_map(|p| p.vertices.clone())
+        .map(forward)
+        .max_by(f32::total_cmp)?;
+    crest.vertices.clone()
+        .filter(|&i| (0.63..0.69).contains(&rig.neutral.positions[i][1]))
+        .filter(|&i| forward(i)>optics+0.11)
+        .max_by(|&a,&b| forward(a).total_cmp(&forward(b)))
+}
+
 // Separate non-removing live droplets. Every emitter starts from a
 // real vertex of an actual crest or grounded splash, using its exact
 // skin weights. The 3x4 small billboards add no new collision, geometry
@@ -292,11 +312,13 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
     // A third translucent ribbon originates at the actual forward crest
     // lip BELOW the protected eye line. It pours toward the lower pool,
     // with no broad overlay or transparent body sorting.
-    let forward=|i:usize| {let p=rig.neutral.positions[i];-0.852*p[0]+0.524*p[2]};
-    let i=crest.vertices.clone().filter(|&i|(0.63..0.69).contains(&rig.neutral.positions[i][1]))
-        .max_by(|&a,&b|forward(a).total_cmp(&forward(b))).expect("actual crest-front falling edge");
-    out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]),joints:rig.joint_indices[i],
-        weights:rig.joint_weights[i],height:0.37,width:0.17,kind:Kind::WaterSheet});
+    // Fail closed for an inconsistent future asset. The real Kettlurk
+    // always supplies the third weighted sheet; an invalid shape must
+    // not spray through the eyes or cause a production render panic.
+    if let Some(i)=advancing_crest_sheet_root(rig,crest) {
+        out.push(Emitter {root:Vec3::from_array(rig.neutral.positions[i]),joints:rig.joint_indices[i],
+            weights:rig.joint_weights[i],height:0.37,width:0.17,kind:Kind::WaterSheet});
+    }
     out
 }
 
@@ -806,6 +828,37 @@ mod tests {
         assert_eq!(rig.anatomy.iter().filter(|p|role(rig.species.name(),&p.name).is_some()).count(),1);
         assert_eq!(rig.anatomy.iter().filter(|p|p.name.starts_with("Gas curl /")
             &&role(rig.species.name(),&p.name).is_none()).count(),9);
+    }
+
+    #[test]
+    fn kettlurk_front_sheet_uses_real_plunging_lip_and_rejects_rear_crest() {
+        let rig=crate::regional_species::tests::fixture("kettlurk");
+        let crest=rig.anatomy.iter().filter(|p|p.name.contains("/raised blade of spiral foam-"))
+            .max_by_key(|p|p.vertices.len()).unwrap();
+        let actual=advancing_crest_sheet_root(&rig,crest).expect("real front crest below eye");
+        let all=water_emitters(&rig);
+        assert_eq!(all.len(),6);
+        let front=all.last().unwrap();
+        assert_eq!(front.kind,Kind::WaterSheet);
+        assert_eq!(front.root,Vec3::from_array(rig.neutral.positions[actual]));
+        assert_eq!(front.joints,rig.joint_indices[actual]);
+        assert_eq!(front.weights,rig.joint_weights[actual]);
+        // A later misplaced lip at the right height would previously
+        // have attached to the back of the wave, directly over the gaze.
+        // A disposable altered fixture must omit only that invalid fringe.
+        let mut invalid=rig.clone();
+        for i in crest.vertices.clone() {
+            if (0.63..0.69).contains(&invalid.neutral.positions[i][1]) {
+                invalid.neutral.positions[i][0]+=1.;
+            }
+        }
+        assert!(advancing_crest_sheet_root(&invalid,crest).is_none());
+        let invalid_emitters=water_emitters(&invalid);
+        assert_eq!(invalid_emitters.len(),5);
+        for (a,b) in all.iter().take(5).zip(invalid_emitters) {
+            assert_eq!(a.kind,b.kind);assert_eq!(a.root,b.root);
+            assert_eq!(a.joints,b.joints);assert_eq!(a.weights,b.weights);
+        }
     }
 
     #[test]

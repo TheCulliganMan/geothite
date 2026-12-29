@@ -1279,7 +1279,33 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
         gate.extend(guard(flag, true, DONE));
     }
     gate.extend(guard("ENGINE_RISINGBADGE", true, DONE));
-    gate.extend(say(m, "MnGrandRapidsEastCheckEvidenceText", "MnGrandRapidsEastCheckEvidenceText")?);
+    // Explorers may arrive from the open Route 9 road without having
+    // collected Finn's meter. Send them to their actual next objective,
+    // not to the depot desk that cannot read a missing instrument.
+    gate.push(c("scall", &["MnN2NorthEastExplain"]));
+    let mut explain = Vec::new();
+    explain.extend(guard(METER, true, "MnN2NorthEastExplainDepot"));
+    explain.extend(guard(REPORT, true, "MnN2NorthEastExplainPermit"));
+    explain.extend(guard(LAKE, false, "MnN2NorthEastExplainLake"));
+    explain.push(c("sjump", &["MnN2NorthEastExplainWitness"]));
+    put(m, "MnN2NorthEastExplain", explain);
+    let mut permit = Vec::new();
+    permit.extend(guard(PINE, false, "MnN2NorthEastExplainPine"));
+    permit.extend(guard(STOPPED, true, "MnN2NorthEastExplainFinn"));
+    permit.push(c("sjump", &["MnN2NorthEastExplainMine"]));
+    put(m, "MnN2NorthEastExplainPermit", permit);
+    for (script, label) in [
+        ("MnN2NorthEastExplainDepot", "MnGrandRapidsEastCheckEvidenceText"),
+        ("MnN2NorthEastExplainLake", "MnGrandRapidsEastNeedLakeText"),
+        ("MnN2NorthEastExplainWitness", "MnGrandRapidsEastNeedWitnessText"),
+        ("MnN2NorthEastExplainPine", "MnGrandRapidsEastNeedPineText"),
+        ("MnN2NorthEastExplainMine", "MnGrandRapidsEastNeedMineText"),
+        ("MnN2NorthEastExplainFinn", "MnGrandRapidsEastNeedFinnText"),
+    ] {
+        let mut speech = say(m, label, label)?;
+        speech.push(end());
+        put(m, script, speech);
+    }
     gate.extend([
         c("applymovement", &["PLAYER", "MnN2NorthEastRetreat"]),
         end(),
@@ -1320,8 +1346,11 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
     let (guard_actor, _) = resident("MnN2NorthEastOfficer", "SPRITE_OFFICER", (xx, yy), "DOWN");
     m.objects.push(guard_actor);
     let mut tips = vec![c("faceplayer", &[])];
-    tips.extend(guard(DEPOT, true, "MnN2NorthEastClear"));
-    tips.push(c("jumptext", &["MnGrandRapidsEastCheckEvidenceText"]));
+    for flag in [DEPOT, "EVENT_MN_LIGHTHOUSE_SIGNAL", "EVENT_MN_SURVEY_RESTORED"] {
+        tips.extend(guard(flag, true, "MnN2NorthEastClear"));
+    }
+    tips.extend(guard("ENGINE_RISINGBADGE", true, "MnN2NorthEastClear"));
+    tips.push(c("sjump", &["MnN2NorthEastExplain"]));
     put(m, "MnN2NorthEastOfficer", tips);
     put(
         m,

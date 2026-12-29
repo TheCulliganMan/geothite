@@ -220,6 +220,16 @@ for species,adult in [('castorock',False),('castoroar',True)]:
  part(species,'flattened diamond-scaled fossil paddle','brush',40,40,paddle)
 
 scene['source']='Authorized Northstar 2603 Castorock and Castoroar front/back anatomy; four-ink native pigment weights, unchanged joint anchors and animation. No new gameplay assets.'
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from castorock_fossil import apply_castorock_fossil
+apply_castorock_fossil(parts)
+# Same exact juvenile fossil surfaces in native export and editable preview.
+for ob,p in zip(objects['castorock'].objects,[p for p in parts if p['species']=='castorock']):
+ assert ob['native_part']==p['name'] and ob['native_joint']==p['joint']
+ for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[i].co=xyz(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+ ob.data.update()
 (out/'beaver-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 # Editable source keeps both distinct collections and exact local mesh
 # coordinates. Separate them for a readable studio viewport; transforms do not

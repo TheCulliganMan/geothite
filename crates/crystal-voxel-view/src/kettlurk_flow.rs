@@ -15,6 +15,9 @@ use std::f32::consts::TAU;
 
 const WIDTH: usize = 128;
 const HEIGHT: usize = 64;
+// A native texel-center row used only by the two authored spectral slits.
+// Their tiny emission stays coherent across the moving water advection.
+pub(crate) const GAZE_V: f32 = 3.5 / HEIGHT as f32;
 
 // All four indigenous inks remain unchanged. Redistribute the *mixtures*
 // only on the flowing body, with the actual authored crests controlling
@@ -110,8 +113,8 @@ fn loft_uv_with_span(
     let sides = match label {
         "surface foam eddy ribbon" => 10,
         "arm whitewater seam" | "palm whitewater seam" => 8,
+        "tiny pointed spectral gaze" => return vec![[0., GAZE_V]; n],
         "narrow angular spectral eye socket"
-        | "tiny pointed spectral gaze"
         | "sharp angled brow blade"
         | "swept horn" | "forked crown crest" => return vec![[0., 0.015]; n],
         "angular water mask" => 20,
@@ -215,6 +218,13 @@ struct WaveSample {
     glint: f32,
 }
 fn sample(u: f32, v: f32) -> WaveSample {
+    // Protected luminous slit, not the socket, brow, crest or the body.
+    // Do not animate this row: phase changes along U cannot make the eyes
+    // blink out with a water caustic. At distance the actual white ink
+    // still carries the gaze; transmission/depth are unchanged.
+    if (v - GAZE_V).abs() < 0.008 {
+        return WaveSample { albedo: 1., roughness: 0.94, glint: 0.90 };
+    }
     // The protected spectral optic row remains flat. Actual whitewater
     // uses a distinct band; the liquid body has coherent longitudinal
     // striae instead of dark horizontal bands like folded metal.
@@ -410,6 +420,12 @@ mod tests {
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
             assert_eq!(eye.roughness,0.94);
+            let gaze=sample(t, GAZE_V);
+            assert_eq!(gaze.glint,0.90);
+            assert_eq!(gaze.albedo,1.);
+            assert_eq!(gaze.roughness,0.94);
+            assert_eq!(loft_uv("tiny pointed spectral gaze",11,&[[1.,0.,0.];2]),vec![[0.,GAZE_V];2]);
+            assert_eq!(loft_uv("narrow angular spectral eye socket",10,&[[0.,0.,0.];2]),vec![[0.,0.015];2]);
             water_lo=f32::min(water_lo,water.albedo);
             water_hi=f32::max(water_hi,water.albedo);
             assert!((sample(t + 1., 0.35).glint - water.glint).abs() < 0.0001);
