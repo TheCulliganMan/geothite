@@ -620,24 +620,36 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
         // Joined helm and radar cabinet: actual wheel at x4/5 and radar x6/7.
         k.block([0.9, 7.3, 1., h - 1., 1., 8.4], OAK);
         k.block([8.0, 15.3, 1., h - 1., 1., 15.3], STEEL);
-        k.block([8.0,15.1,h+0.55,h+9.4,1.4,11.25],DARK);
-        k.block([8.4,14.7,h+0.95,h+8.95,11.25,11.49],STEEL);
+        // Sloped marine instrument case: just the authentic right half
+        // of the helm console, with a bevel facing the player and
+        // exposed panel rather than an upright anonymous blue box.
+        let panel_bottom=h+0.55;
+        let panel_top=h+11.35;
+        let panel_z=|y:f32|14.75-(y-panel_bottom)*5.6/(panel_top-panel_bottom);
+        k.block([8.0,15.1,panel_bottom,panel_top,1.4,9.15],DARK);
+        for x in [8.0,15.1] {
+            let mut side=[[x,panel_bottom,9.15],[x,panel_bottom,14.75],[x,panel_top,9.15],[x,panel_top,9.15]]; if x>8.0{side.swap(0,1);} k.face(side,STEEL);
+        }
+        let pane=|x:f32,y:f32,d:f32|[x,y,panel_z(y)+d];
+        k.face([pane(8.0,panel_bottom,0.),pane(15.1,panel_bottom,0.),pane(15.1,panel_top,0.),pane(8.0,panel_top,0.)],STEEL);
+        k.face([pane(8.22,panel_bottom+0.25,0.03),pane(14.88,panel_bottom+0.25,0.03),pane(14.88,panel_top-0.25,0.03),pane(8.22,panel_top-0.25,0.03)],DARK);
+        k.face([pane(8.35,panel_bottom+0.42,0.05),pane(14.75,panel_bottom+0.42,0.05),pane(14.75,panel_top-0.42,0.05),pane(8.35,panel_top-0.42,0.05)],STEEL);
         // True wheel with a closed circular section, cast bronze hub and
         // solid hardwood spokes/handles. Its lower rim is above the desk.
         // Width compensates the four-plot group scale to remain circular.
-        let cy=h+8.5;
-        let radius=6.4;
+        let cy=h+13.0;
+        let radius=9.6;
         // Compute dimensions separately from k so the immutable closure does
         // not borrow its mesh while the joined geometry is being appended.
         let sx=k.scale[0];let sy=k.scale[1];let sz=k.scale[2];
         let pt=|i:usize,j:usize|{
             let a=i as f32*std::f32::consts::TAU/40.;
             let b=j as f32*std::f32::consts::TAU/8.;
-            let r=radius+0.62*b.cos();
-            [4.2+r*sy/sx*a.cos(),cy+r*a.sin(),11.5+0.62*b.sin()*sy/sz]
+            let r=radius+0.82*b.cos();
+            [4.2+r*sy/sx*a.cos(),cy+r*a.sin(),12.35+0.82*b.sin()*sy/sz]
         };
-        k.block([3.65,4.75,h+0.5,cy+0.8,9.1,10.7],STEEL);
-        k.block([3.73,4.67,h+0.7,cy-0.8,10.7,11.03],OAK);
+        k.block([3.54,4.86,h+0.5,cy+1.12,9.1,11.38],STEEL);
+        k.block([3.56,4.84,h+0.7,cy-1.05,11.38,11.65],OAK);
         for i in 0..40 {
             for j in 0..8 {
                 k.face([pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1)],
@@ -646,48 +658,64 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
         }
         for i in 0..8 {
             let a=std::f32::consts::TAU*i as f32/8.;
-            let q=|r:f32|[4.2+r*sy/sx*a.cos(),cy+r*a.sin(),11.5];
-            let start=Vec3::from_array(k.point(q(1.0)));
+            let q=|r:f32|[4.2+r*sy/sx*a.cos(),cy+r*a.sin(),12.35];
+            let start=Vec3::from_array(k.point(q(1.25)));
             let end=Vec3::from_array(k.point(q(radius)));
-            super::super::modeled_dungeons::cave_hatch::beam(&mut k.mesh.solid,start,end,0.72*sy,0.7*sy,[0.49,0.25,0.087,1.]);
-            let a=Vec3::from_array(k.point(q(radius+0.25)));
-            let b=Vec3::from_array(k.point(q(radius+1.65)));
-            super::super::modeled_dungeons::cave_hatch::beam(&mut k.mesh.solid,a,b,0.83*sy,0.85*sy,[0.43,0.20,0.066,1.]);
+            super::super::modeled_dungeons::cave_hatch::beam(&mut k.mesh.solid,start,end,0.92*sy,0.9*sy,[0.49,0.25,0.087,1.]);
+            let a=Vec3::from_array(k.point(q(radius+0.35)));
+            let b=Vec3::from_array(k.point(q(radius+2.1)));
+            super::super::modeled_dungeons::cave_hatch::beam(&mut k.mesh.solid,a,b,1.03*sy,1.05*sy,[0.43,0.20,0.066,1.]);
         }
         for i in 0..24 {
             let angle=|j:usize|j as f32*std::f32::consts::TAU/24.;
-            let center=[4.2,cy,12.04];
+            let center=[4.2,cy,13.15];
             let v=|j,r,z|[4.2+r*sy/sx*angle(j).cos(),cy+r*angle(j).sin(),z];
-            k.face([v(i,1.35,11.04),v(i+1,1.35,11.04),v(i+1,1.35,12.04),v(i,1.35,12.04)],OAK);
-            k.face([center,v(i,1.35,12.04),v(i+1,1.35,12.04),center],BRASS);
+            k.face([v(i,1.75,11.65),v(i+1,1.75,11.65),v(i+1,1.75,13.15),v(i,1.75,13.15)],OAK);
+            k.face([center,v(i,1.75,13.15),v(i+1,1.75,13.15),center],BRASS);
         }
-        // A physical radar PPI ring with a bearing line and two controls.
-        let x=10.6;let y=h+5.0;
-        for i in 0..28 {
-            let angle=|j:usize|j as f32*std::f32::consts::TAU/28.;
-            let p=|r:f32,j:usize,z:f32|[x+0.99*r*angle(j).cos(),y+3.6*r*angle(j).sin(),z];
-            k.face([p(0.86,i,11.72),p(1.,i,11.72),p(1.,i+1,11.72),p(0.86,i+1,11.72)],BRASS);
-            k.face([[x,y,11.70],p(0.86,i,11.70),p(0.86,i+1,11.70),[x,y,11.70]],[0.035,0.19,0.12]);
-            k.face([p(0.43,i,11.74),p(0.47,i,11.74),p(0.47,i+1,11.74),p(0.43,i+1,11.74)],[0.2,0.55,0.3]);
+        // Larger slanted PPI and bearing grid. The display is built
+        // onto the actual housing plane, with raised gasket and bezel.
+        let x=10.45;let y=h+6.0;
+        let r=4.45;
+        for i in 0..40 {
+            let angle=|j:usize|j as f32*std::f32::consts::TAU/40.;
+            let p=|v:f32,j:usize,d:f32|pane(x+r*sy/sx*v*angle(j).cos(),y+r*v*angle(j).sin(),d);
+            k.face([p(0.88,i,0.07),p(1.04,i,0.07),p(1.04,i+1,0.07),p(0.88,i+1,0.07)],DARK);
+            k.face([p(0.85,i,0.15),p(1.,i,0.15),p(1.,i+1,0.15),p(0.85,i+1,0.15)],BRASS);
+            k.face([pane(x,y,0.12),p(0.85,i,0.12),p(0.85,i+1,0.12),pane(x,y,0.12)],[0.025,0.16,0.10]);
+            for ring in [0.30,0.57,0.77] {
+                k.face([p(ring-0.014,i,0.16),p(ring+0.014,i,0.16),p(ring+0.014,i+1,0.16),p(ring-0.014,i+1,0.16)],[0.18,0.45,0.28]);
+            }
+            if i%5==0 {
+                k.face([p(0.72,i,0.18),p(0.82,i,0.18),p(0.82,i+1,0.18),p(0.72,i+1,0.18)],STEEL);
+            }
         }
-        k.face([[x,y,11.76],[x+0.03,y-0.04,11.76],[x+0.66,y+2.15,11.76],[x+0.59,y+2.21,11.76]],[0.55,0.88,0.44]);
-        // Original ivory dial above the two physical control knobs.
-        let c=[13.65,h+6.35];
-        let dial=|i:usize,r:f32,z:f32|{
-            let a=std::f32::consts::TAU*i as f32/32.;
-            [c[0]+0.68*r*a.cos(),c[1]+2.55*r*a.sin(),z]
+        for d in [0.,std::f32::consts::FRAC_PI_2] {
+            let a=|v:f32,w:f32|pane(x+(r*v*d.cos()-w*d.sin())*sy/sx,y+r*v*d.sin()+w*d.cos(),0.19);
+            k.face([a(-0.80,-0.06),a(0.80,-0.06),a(0.80,0.06),a(-0.80,0.06)],[0.18,0.45,0.28]);
+        }
+        k.face([pane(x,y,0.19),pane(x+0.035,y-0.12,0.19),pane(x+0.80,y+2.9,0.19),pane(x+0.73,y+2.95,0.19)],[0.55,0.88,0.44]);
+        for (a,b) in [(-0.40,1.7),(0.4,-1.25),(0.63,0.85)] {
+            k.face([pane(x+a-0.035,y+b-0.10,0.2),pane(x+a+0.035,y+b-0.10,0.2),pane(x+a+0.035,y+b+0.10,0.2),pane(x+a-0.035,y+b+0.10,0.2)],[0.56,0.83,0.45]);
+        }
+        // Original ivory dial on the same right-hand slanted console.
+        let c=[13.5,h+7.6];let dial_r=2.85;
+        let dial=|i:usize,r:f32,d:f32|{
+            let a=i as f32*std::f32::consts::TAU/32.;
+            pane(c[0]+dial_r*sy/sx*r*a.cos(),c[1]+dial_r*r*a.sin(),d)
         };
         for i in 0..32{
-            k.face([dial(i,0.86,11.73),dial(i,1.,11.73),dial(i+1,1.,11.73),dial(i+1,0.86,11.73)],BRASS);
-            k.face([[c[0],c[1],11.71],dial(i,0.86,11.71),dial(i+1,0.86,11.71),[c[0],c[1],11.71]],CREAM);
-            if i%4==0{k.face([dial(i,0.65,11.75),dial(i,0.82,11.75),dial(i+1,0.82,11.75),dial(i+1,0.65,11.75)],DARK);}
+            k.face([dial(i,0.86,0.16),dial(i,1.,0.16),dial(i+1,1.,0.16),dial(i+1,0.86,0.16)],BRASS);
+            k.face([pane(c[0],c[1],0.12),dial(i,0.86,0.12),dial(i+1,0.86,0.12),pane(c[0],c[1],0.12)],CREAM);
+            if i%4==0{k.face([dial(i,0.65,0.18),dial(i,0.82,0.18),dial(i+1,0.82,0.18),dial(i+1,0.65,0.18)],DARK);}
         }
-        k.face([[c[0]-0.033,c[1],11.77],[c[0]+0.033,c[1],11.77],dial(5,0.65,11.77),dial(5,0.60,11.77)],RED);
-        for x in [13.2,14.0]{
-            k.block([x-0.19,x+0.19,h+0.5,h+1.35,12.3,13.1],STEEL);
-            k.block([x-0.28,x+0.28,h+1.35,h+1.85,12.15,13.25],BRASS);
-        }
-    } else if kind == 9 {
+        k.face([pane(c[0]-0.033,c[1],0.19),pane(c[0]+0.033,c[1],0.19),dial(5,0.65,0.19),dial(5,0.60,0.19)],RED);
+        for x in [12.8,13.9]{
+            // Raised knob bodies follow the face rather than floating.
+            let y=h+2.35;let z=panel_z(y);
+            k.block([x-0.27,x+0.27,y-0.65,y+0.65,z-0.06,z+0.32],DARK);
+            k.block([x-0.30,x+0.30,y-0.54,y+0.54,z+0.26,z+0.47],BRASS);
+        }    } else if kind == 9 {
         // Original paper chart resting on the chart table, not a full-table
         // enlarged tile; the map's texture appears only in the chart itself.
         k.block([1.2, 14.8, h + 0.55, h + 0.75, 2., 12.5], CREAM);
@@ -726,30 +754,39 @@ fn desk(k: &mut Kit<'_>, kind: u8) {
             ],
         );
     } else {
-        k.block([1.8, 14.2, h + 0.5, h + 5.2, 2., 10.1], STEEL);
-        k.block([2.2,13.8,h+0.85,h+4.85,10.1,10.31],DARK);
-        k.block([3.0,8.7,h+2.0,h+4.25,10.31,10.43],GLASS);
-        for i in 0..6 {
-            let x=3.3+i as f32*0.82;
-            k.block([x,x+0.10,h+2.25,h+3.96,10.43,10.46],CREAM);
-            k.block([x,x+0.50,h+1.2,h+1.55,10.31,10.54],STEEL);
+        // Left radio unit: low slanted communications rack, vented
+        // speaker grille and individual volume/tuning controls. A
+        // physical instrument surface replaces the flat grey box.
+        let y0=h+0.55;let y1=h+7.55;
+        let fz=|y:f32|12.9-(y-y0)*5.0/(y1-y0);
+        let face=|x:f32,y:f32,d:f32|[x,y,fz(y)+d];
+        k.block([1.8,14.2,y0,y1,2.,7.9],STEEL);
+        for x in [1.8,14.2]{
+            let mut side=[[x,y0,7.9],[x,y0,12.9],[x,y1,7.9],[x,y1,7.9]]; if x>1.8{side.swap(0,1);} k.face(side,STEEL);
         }
-        k.block([4.0,7.8,h+2.95,h+3.08,10.46,10.49],RED_TRIM);
-        for y in [h+1.55,h+2.12,h+2.69,h+3.26,h+3.83] {
-            k.block([9.5,12.95,y,y+0.13,10.31,10.46],STEEL);
+        k.face([face(1.8,y0,0.),face(14.2,y0,0.),face(14.2,y1,0.),face(1.8,y1,0.)],DARK);
+        k.face([face(2.15,y0+0.22,0.03),face(13.85,y0+0.22,0.03),face(13.85,y1-0.25,0.03),face(2.15,y1-0.25,0.03)],STEEL);
+        k.face([face(2.80,h+3.0,0.07),face(8.8,h+3.0,0.07),face(8.8,h+6.6,0.07),face(2.8,h+6.6,0.07)],DARK);
+        k.face([face(3.0,h+3.22,0.09),face(8.6,h+3.22,0.09),face(8.6,h+6.38,0.09),face(3.0,h+6.38,0.09)],GLASS);
+        for i in 0..9 {
+            let x=3.15+i as f32*0.56;
+            let y=h+3.48+(i%3) as f32*0.24;
+            k.face([face(x,y,0.11),face(x+0.13,y,0.11),face(x+0.13,h+5.75,0.11),face(x,h+5.75,0.11)],CREAM);
+            k.face([face(x,h+3.65,0.12),face(x+0.32,h+3.65,0.12),face(x+0.32,h+3.80,0.12),face(x,h+3.80,0.12)],BRASS);
         }
-
-        for x in [10., 11.8] {
-            k.ring(
-                [x, 11.],
-                &[
-                    (0., h + 0.5, DARK),
-                    (0.6, h + 0.8, LIGHT),
-                    (0.5, h + 1.1, BRASS),
-                ],
-            );
+        k.face([face(3.1,h+4.65,0.13),face(8.4,h+4.65,0.13),face(8.4,h+4.82,0.13),face(3.1,h+4.82,0.13)],RED_TRIM);
+        for i in 0..6{
+            let y=h+3.25+i as f32*0.51;
+            k.face([face(9.45,y,0.07),face(13.18,y,0.07),face(13.18,y+0.22,0.07),face(9.45,y+0.22,0.07)],DARK);
         }
-        k.block([12.6, 13.0, h + 5.2, h + 10., 3., 3.5], LIGHT);
+        for x in [4.,7.,10.5,12.4]{
+            let y=h+1.55;let z=fz(y);
+            k.block([x-0.41,x+0.41,y-0.36,y+0.39,z-0.12,z+0.26],DARK);
+            k.block([x-0.30,x+0.30,y-0.28,y+0.28,z+0.20,z+0.46],BRASS);
+            k.block([x-0.07,x+0.07,y,y+0.3,z+0.46,z+0.53],CREAM);
+        }
+        // Original short antenna on rear housing.
+        k.block([12.6,13.0,y1,y1+3.35,3.,3.5],LIGHT);
     }
 }
 fn signal(k: &mut Kit<'_>, kind: u8) {
@@ -1472,12 +1509,16 @@ fn native_north_bell_bridge_wheel_and_chart_have_physical_depth(){
     let refs=plots.iter().collect::<Vec<_>>();
     let mut helm=TerrainMeshData::default();
     desk(&mut kit(&mut helm,&g,&refs),8);
-    let wheel=helm.solid.positions.iter().filter(|p|p[0]>8.&&p[0]<26.&&p[1]>14.&&p[2]>20.).collect::<Vec<_>>();
+    let wheel=helm.solid.positions.iter().filter(|p|p[0]>3.&&p[0]<31.&&p[1]>12.&&p[2]>22.).collect::<Vec<_>>();
     assert!(wheel.len()>1000,"actual closed wheel rim and tubular spokes");
     let min=wheel.iter().map(|p|p[2]).fold(f32::INFINITY,f32::min);
     let max=wheel.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max);
     assert!(max-min>1.2,"wheel needs closed geometric depth, not flat stamp");
-    assert!(wheel.iter().any(|p|p[1]>27.0));
+    assert!(wheel.iter().any(|p|p[1]>35.0));
+    let width=wheel.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max)-wheel.iter().map(|p|p[0]).fold(f32::INFINITY,f32::min);
+    assert!(width>22.0,"source helm wheel must span most of its 32-unit half-console");
+    let radar=helm.solid.positions.iter().filter(|p|p[0]>32.&&p[0]<60.&&p[1]>13.&&p[2]>18.).collect::<Vec<_>>();
+    assert!(radar.len()>600,"sloped PPI and controls have physical surface/ring geometry");
     assert!(helm.solid.positions.iter().all(|p|p[0]>=0.&&p[0]<=64.&&p[2]>=0.&&p[2]<=32.));
     let chart_plots=(0..4).map(|i|Plot{x:8+i%2,z:4+i/2,column:(i%2)*2,row:(i/2)*2,role:b'c',plan}).collect::<Vec<_>>();
     let chart_refs=chart_plots.iter().collect::<Vec<_>>();
