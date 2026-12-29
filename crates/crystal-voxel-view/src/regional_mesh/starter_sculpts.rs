@@ -631,9 +631,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
                 .iter()
                 .map(|n| Vec3::from_array(*n).normalize_or(Vec3::Y).to_array()),
         );
+        let authored_part=m.parts.len()-part_offset;
         m.mesh.colors.extend(p.pigments.iter().map(|w| {
             let pigment = if species == "kettlurk" {
-                crate::kettlurk_flow::liquid_pigment(&p.name, *w)
+                crate::kettlurk_flow::liquid_pigment(&p.name, authored_part, *w)
             } else {
                 *w
             };
@@ -1026,8 +1027,10 @@ mod tests {
                 let live=&m.mesh.colors[first..first+n];
                 let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
                 let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
-                assert!((33..=37).contains(&white),"surface retains whitewater but not white marble");
-                assert!((62..=67).contains(&cyan),"cyan carries the wave surface");
+                assert!((19..=23).contains(&white),"surface retains whitewater but not white marble");
+                assert!((63..=67).contains(&cyan),"cyan carries the wave surface");
+                let indigo=live.iter().filter(|w|w[2]>w[0].max(w[1])).count()*100/n;
+                assert!((12..=16).contains(&indigo),"the transparent-looking wave retains its actual deep cyan/indigo core");
                 assert!(part.pigments.iter().any(|p|p[2]>0.8),"deep native trough pigment remains even as flow UV no longer follows color");
             }
             if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
@@ -1039,6 +1042,19 @@ mod tests {
                 }
             }
             if matches!(part.name.as_str(),"tiny pointed spectral gaze"|"swept horn"|"forked crown crest"|"angular water mask") { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            if part.name=="angular water mask" {
+                for (src,dst) in part.pigments.iter().zip(&m.mesh.colors[first..first+n]) {
+                    let expected=[src[0]*0.90,src[1]+src[0]*0.10+src[2]*0.30,src[2]*0.70];
+                    for k in 0..3 {assert!((expected[k]-dst[k]).abs()<1e-5,"original protected horned face pigment unchanged");}
+                }
+            }
+            if part.name=="raised blade of spiral foam" {
+                let live=&m.mesh.colors[first..first+n];
+                let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
+                let dark=live.iter().filter(|w|w[2]>w[0].max(w[1])).count()*100/n;
+                if i==6 {assert!((49..=53).contains(&white),"localized actual crest lip stays pale foam");}
+                if i==7 {assert!((3..=7).contains(&white)&&(34..=38).contains(&dark),"lower fold no longer looks like an opaque white curtain");}
+            }
             if part.name=="raised blade of spiral foam" && i==7 {
                 assert!(uv[0][0]-uv[n-1][0]>1.7);
                 assert!(uv.windows(2).all(|p|p[0][0]>=p[1][0]),"new upward-authored apron must flow downhill");
