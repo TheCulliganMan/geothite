@@ -3649,6 +3649,12 @@ impl MaterialExtension for VoxelSurface {
         layout: &MeshVertexBufferLayoutRef,
         key: bevy::pbr::MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        let _trace = crate::loading_trace::span("render.voxel_specialize", || {
+            serde_json::json!({"label":descriptor.label.as_deref(),
+                "mesh_key":format!("{:?}",key.mesh_key),
+                "surface_key":format!("{:?}",key.bind_group_data),
+                "vertex_layout":format!("{:?}",descriptor.vertex.buffers)})
+        });
         let normal_prepass = key
             .mesh_key
             .contains(bevy::pbr::MeshPipelineKey::NORMAL_PREPASS)

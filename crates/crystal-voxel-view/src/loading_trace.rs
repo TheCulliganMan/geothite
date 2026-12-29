@@ -293,7 +293,21 @@ fn inventory_after(inventory: Res<PipelineInventory>, cache: Res<bevy::render::r
                 count += 1;
                 if changes.len() < 128 {
                     let (kind,label) = pipeline_label(pipeline);
-                    changes.push(json!({"id":id,"kind":kind,"label":label,"before":before,"after":state}));
+                    // Descriptor identity is essential: the stock PBR label covers
+                    // both opaque and alpha-mask programs, among many layouts.
+                    let descriptor = match &pipeline.descriptor {
+                        bevy::material::descriptor::PipelineDescriptor::RenderPipelineDescriptor(p) => {
+                            json!({"vertex_shader":format!("{:?}",p.vertex.shader),
+                                "vertex_defs":format!("{:?}",p.vertex.shader_defs),
+                                "vertex_buffers":format!("{:?}",p.vertex.buffers),
+                                "fragment":p.fragment.as_ref().map(|f|json!({
+                                    "shader":format!("{:?}",f.shader),"defs":format!("{:?}",f.shader_defs),
+                                    "targets":format!("{:?}",f.targets)})),
+                                "depth_stencil":format!("{:?}",p.depth_stencil)})
+                        }
+                        _ => serde_json::Value::Null,
+                    };
+                    changes.push(json!({"id":id,"kind":kind,"label":label,"before":before,"after":state,"descriptor":descriptor}));
                 }
             }
         }
