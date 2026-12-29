@@ -34,6 +34,23 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
     Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},
         if raw==0x89 {0.90}else{0.85}))
 }
+
+// The single native 61 block outside the Quilt House is four compact
+// HEADBUTT_TREE evergreen crowns, not four tall deciduous city trees.
+// The caller has already checked every phase of the complete 2x2 drawing.
+pub(super) fn compact_headbutt(
+    map: &str, p: [i32;2], s: &VisualTileSource, width:usize, height:usize, snow:bool,
+) -> Option<(GroveFamily,f32)> {
+    if map != "MnWinona" || width != 2 || height != 2
+        || !matches!(p,[24|26,28|30])
+        || s.tileset_id.as_ref() != "johto" || s.metatile_id != 0x61
+        || s.tile_index != 0x1e
+        || [s.subtile_column,s.subtile_row] != p.map(|q|q.rem_euclid(4) as u8)
+    {return None;}
+    let clear=Tree::ScreenCedar;
+    Some((GroveFamily::Minnesota{tree:if snow{clear.winter_form()}else{clear},kanto:false},0.56))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

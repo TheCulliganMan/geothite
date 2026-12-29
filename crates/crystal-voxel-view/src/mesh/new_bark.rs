@@ -1652,6 +1652,7 @@ pub(super) fn claim_grove(
         .or_else(||shiner_native_crown(map,coordinates,source,placement.height,snowy))
         .or_else(||super::moorhead_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(||super::boundary_native_canopies::screen(map,coordinates,source,placement.height,snowy))
+        .or_else(||complete_mixed_tree(cells,geometry,placement).then(||super::winona_native_canopies::compact_headbutt(map,coordinates,source,placement.width,placement.height,snowy)).flatten())
         .or_else(||super::winona_native_canopies::screen(map,coordinates,source,placement.height,snowy))
         .or_else(|| {
             // The exact private 2x4 Route 2 crown has already passed the
@@ -5803,6 +5804,50 @@ mod tests {
             ));
         }
     }
+    #[test]
+    fn winona_quilt_headbutt_four_native_evergreen_crowns_are_compact_both_seasons() {
+        use crate::foliage::{GroveFamily,Tree};
+        let mut f=frame(6,4,(0..4).flat_map(|y|(0..6).map(move |x|{
+            if x<4 {
+                let tile=[[0x1e,0x1f],[0x3e,0x3f]][(y%2) as usize][(x%2) as usize];
+                source_with_tile(0x61,x,y,tile)
+            } else {
+                source_with_tile(2,x%4,y,5)
+            }
+        })).collect());
+        f.map_id="MnWinona".into();f.grid_origin=bevy::prelude::IVec2::new(24,28);
+        let g=geometry(&f);
+        let cells=f.tiles.iter().collect::<Vec<_>>();
+        let shapes=cells.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
+        let plots=tree_placements(&f.map_id,&cells,&g);
+        assert_eq!(plots.len(),4);
+        for snow in [false,true] {
+            let mut mesh=TerrainMeshData{snow_ground:Some(snow),authored_cells:vec![None;24],
+                footing_heights:vec![0.;24],..Default::default()};
+            let mut claims=[false;24];
+            let mut anchors=Vec::new();
+            for plot in &plots {
+                assert!(complete_mixed_tree(&cells,&g,*plot));
+                let recipe=claim_grove(&mut mesh,&cells,&shapes,&g,&f.map_id,*plot,
+                    &mut claims,[24,28]).expect("actual compact four-headbutt source");
+                assert_eq!(recipe.family,GroveFamily::Minnesota{
+                    tree:if snow{Tree::ScreenCedar.winter_form()}else{Tree::ScreenCedar},kanto:false});
+                assert_eq!(recipe.tile_height,g.tile_height*0.56);
+                anchors.push(recipe.coordinates);
+                recipe.append(&mut mesh);
+            }
+            anchors.sort();
+            assert_eq!(anchors,vec![[24,28],[24,30],[26,28],[26,30]]);
+            assert_eq!(claims.iter().filter(|&&p|p).count(),16);
+            assert!(mesh.footing_heights.iter().all(|&v|v==0.));
+            assert!(mesh.solid.positions.iter().all(|p|p[1]<g.tile_height*2.2));
+            assert!(mesh.solid.positions.iter().any(|p|p[1]>g.tile_height*1.4));
+        }
+        let mut changed=f.tiles.clone();changed[0].source.tile_index=5;
+        let changed=changed.iter().collect::<Vec<_>>();
+        assert_eq!(plots.iter().filter(|&&p|complete_mixed_tree(&changed,&g,p)).count(),3);
+    }
+
     #[test]
     fn route2_restored_private_crown_uses_only_local_level_kanto_lawn() {
         let mut sources=Vec::new();
