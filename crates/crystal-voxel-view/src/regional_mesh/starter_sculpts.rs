@@ -1258,8 +1258,30 @@ mod tests {
         // circular torso. Intentional silhouette rebuild increases total
         // height and real shoulder depth, but never moves the raw feet or
         // any motion-owner hinge. The new measured envelope is explicit.
-        assert!(lo.abs_diff_eq(Vec3::new(-77.90347,0.,-42.72099),0.0001));
-        assert!(hi.abs_diff_eq(Vec3::new(78.40369,133.01256,47.94593),0.0001));
+        assert!(lo.abs_diff_eq(Vec3::new(-91.6961,0.,-58.09369),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(95.29504,133.01256,57.12847),0.0001));
+        // Exact9a5 native side pairs still silhouetted the two arms
+        // inside the main loop. The outer hanging sheets now have
+        // genuine geometric separation at the battle-facing angles,
+        // not just additional width behind the main breaker.
+        let body_points:Vec<_>=parts.iter().filter(|p|p.joint=="body")
+            .flat_map(|p|p.positions.iter()).collect();
+        for (angle,min_left,min_right) in [(30_f32,450,300),(-30.,470,230),(90.,80,110),(-90.,80,110)] {
+            let (sn,cs)=angle.to_radians().sin_cos();
+            let project=|v:&[f32;3]|v[0]*cs-v[2]*sn;
+            for (joint,min_visible) in [("left",min_left),("right",min_right)] {
+                let arm=parts.iter().find(|p|p.name=="upper current arm"&&p.joint==joint).unwrap();
+                let mut outside=0;
+                for v in arm.positions.iter().filter(|v|(25. ..=65.).contains(&v[1])) {
+                    let (lo,hi)=body_points.iter().filter(|w|(w[1]-v[1]).abs()<2.).map(|w|project(w))
+                        .fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),x|(lo.min(x),hi.max(x)));
+                    let h=project(v);
+                    if lo.is_finite()&&(h<lo-3.||h>hi+3.) {outside+=1;}
+                }
+                assert!(outside>min_visible,"real hanging water curtain is not distinct at {angle}: {joint} {outside}");
+            }
+        }
+
         let mask_top=mask.positions.iter().map(|v|v[1]).fold(0.,f32::max);
         assert!(mask_top>crest_top+10.);
         for joint in ["crest","crest_right"] {
@@ -1279,7 +1301,7 @@ mod tests {
             let fingers:Vec<_>=parts.iter().filter(|p|p.name=="curved web finger"&&p.joint==tip).collect();
             assert_eq!(fingers.len(),3);
             for digit in fingers {
-                assert!(digit.positions[..97].iter().filter(|&&v|inside(arm,v)).count()>=22,
+                assert!(digit.positions[..97].iter().filter(|&&v|inside(arm,v)).count()>45,
                     "each of the three actual webbed claws must have closed-volume palm contact");
             }
         }
