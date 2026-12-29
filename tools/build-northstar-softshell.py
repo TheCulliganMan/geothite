@@ -104,6 +104,21 @@ def profile_lathe(species,n,j,points,rows=32,sides=32):
   p=points[i];q=points[i+1]
   c=[p[k]*(1-f)+q[k]*f for k in range(7)]
   x,y,z,r,w,l,d=c
+  if species=='contrakett':
+   # The adult original has an elongated flattened pressure snout,
+   # not a rounded dog muzzle. Taper the lateral planes into the
+   # actual original flared recessed nostril throat at the same z.
+   u=math.cos(a);v=math.sin(a)
+   power=lambda q,e:math.copysign(abs(q)**e,q)
+   width=r*(1.04+.10*clamp((z-76)/24))
+   depth=r*(.59+.17*clamp((z-101)/14))
+   lip=clamp((-.20-v)*3.5)
+   if z<110:
+    light=clamp(l*(1-.87*lip))
+    shade=max(d,.92*lip)
+    w*=1-lip
+    return (x+width*power(u,.69),y+depth*power(v,.72),z),pigment(w,light,shade)
+   return (x+width*power(u,.80),y+depth*v,z),pigment(w,l,d)
   return (x+r*math.cos(a),y+r*math.sin(a),z),pigment(w,l,d)
  part(species,n,j,rows,sides,sample,0)
 def flat_shell(s,center,radii,adult):
@@ -120,6 +135,18 @@ def flat_shell(s,center,radii,adult):
   margin=clamp(1-abs(t-.53)*13)
   patch=clamp((math.cos(nx*29+nz*15)*math.cos(nz*26-nx*12)-.25)*1.2)*dorsal
   light=clamp((.80 if adult else .68)*pattern*dorsal+.57*margin+.12*patch)
+  if s=='contrakett':
+   # Real warm leather carapace with the original orange dorsal shield,
+   # asymmetric violet flank patches and irregular growth boundary,
+   # rather than a dark generic turtle shell with two pasted orange bars.
+   cut=.46+.045*math.cos(3*a+.6)+.028*math.sin(5*a)
+   cut-=.17*clamp((-nz-.12)*2.8)*clamp((abs(nx)-.20)*2.0)
+   top=clamp((cut-t)*15)
+   stripe=clamp(1-abs((nx+ .16*math.sin(4*nz)))/.15)*dorsal
+   speck=clamp((math.cos(13*nx+8*nz)*math.cos(10*nz-7*nx)-.65)*3)*dorsal
+   light=clamp(.94*top+.3*stripe*(1-top)+.30*margin*(1-top))
+   y+=3.25*dorsal*pattern+1.1*speck*top
+   return (x,y,z),pigment(.34*speck*top,.99*light,.96*(1-light))
   return (x,y+2.0*dorsal*pattern,z),pigment(.035*light,light,.94*(1-light))
  part(s,'flexible leathery shell','body',36,64,sample,0)
 def flipper(s,n,j,root,end,w,h,scar=False):
@@ -130,9 +157,41 @@ def flipper(s,n,j,root,end,w,h,scar=False):
   z=root[2]+(end[2]-root[2])*t+R*w*.32*u
   fingers=clamp(1-abs(math.cos(PI*u*2))*6)*clamp((t-.52)*7)
   light=clamp(.9-.54*fingers-.30*clamp(-v))
+  if s=='contrakett':
+   # Broad actual flattened web. Distal edge carries three rounded
+   # toe lobes, not a detached spherical mitt; original sole stays.
+   # Root is seated in the genuine proximal swimming limb. The
+   # previous left paddles touched no closed limb vertices at all.
+   seating=clamp((.38-t)/.32);seating=seating*seating*(3-2*seating)
+   x-=math.copysign(7.8*seating,root[0]);y+=5.8*seating;z-=6.6*seating
+   distal=clamp((t-.55)*4.5)
+   lobe=(.5+.5*math.cos(3*PI*u))**2
+   z+=4.1*R*distal*lobe*clamp((v+.75)/.45)
+   if v>0:y-=R*h*v*.28*distal
+   dark=clamp((.48-v)*.85)*clamp((t-.06)*2.2)
+   crease=clamp(1-5*abs(math.sin(2*PI*u+.4)))*distal
+   light=.92*(1-.65*dark)*(1-.52*crease)
+   ivory=.24*clamp(v)*distal*lobe
+   return (x,y,z),pigment(ivory,.97*light,.94*(1-light))
   return (x,y,z),pigment(.06*clamp(v)*light,light,.88*(1-light))
  part(s,n,j,24,28,sample,0)
 def cheek(s,center,radii,front=True):
+ if s=='contrakett':
+  def angular_cheek(t,a):
+   r=math.sin(PI*t);u=math.cos(a);v=math.sin(a)
+   x=center[0]+radii[0]*r*math.copysign(abs(u)**.71,u)
+   y=center[1]+radii[1]*math.cos(PI*t)
+   z=center[2]+radii[2]*r*v
+   # Squared low reptilian face, subtly tapered cheek plane. Dark
+   # mouth stripe sits along the true skin, not an extruded toy brow.
+   scale=.90+.10*clamp((.65-t)*3)
+   x*=scale
+   angular=clamp(1-abs(t-.69+.05*v)*13)
+   lateral=clamp((abs(u)-.36)*2.0)*clamp((t-.36)*2.7)
+   gold=clamp(.94*(1-.84*angular)*(1-.33*lateral))
+   shine=clamp((v-.45)*2)*clamp((.41-t)*5)
+   return (x,y,z),pigment(.25*shine,.98*gold,.95*(1-gold))
+  return part(s,'flexible facial skin','head',18,24,angular_cheek,0)
  return ell(s,'flexible facial skin','head',center,radii,lambda t,a:pigment(.075*clamp(math.sin(a)),.85-.26*clamp(-math.sin(a)),.13+.20*clamp(-math.sin(a))),0)
 def preview_eye(s,y,z,spacing,size,adult):
  # preview-only stand-ins: game uses original animated eye tracks.
@@ -197,7 +256,10 @@ for sign in (-1,1):
   prof=[(41,0,0.8),(44,13,.75),(49,12,.82),(54,10,.73),(57,9,.58),(57,5,.18),(54,4,.05),(50,0,0)]
   u=t*(len(prof)-1);i=min(len(prof)-2,int(u));f=u-i
   x,r,l=[prof[i][k]*(1-f)+prof[i+1][k]*f for k in range(3)]
-  return (sign*x,47+math.cos(a)*r*.62,-9+math.sin(a)*r*2.15),pigment(.04*l,l,.88*(1-l))
+  # The orange pressure tissue blends into the carapace instead of
+  # a separate raised boiler button. The true recessed lumen remains.
+  light=.94*l
+  return (sign*x,47+math.cos(a)*r*.62,-9+math.sin(a)*r*2.15),pigment(.025*light,light,.96*(1-light))
  part(s,'recessed shell-edge living vent','body',28,36,vent,0)
  # Three natural dark pores along the folded vent; recessed visual in actual mesh.
  for zz in [-14,-5,4]:
@@ -213,12 +275,13 @@ tube(s,'mobile head neck','head',[(0,32,43),(0,34,60),(0,34,70)],[17,16,14],lamb
 cheek(s,(0,35,68),(23,16,21))
 profile_lathe(s,'long flexible snorkel','head',[(0,35,73,0,0,.86,.12),(0,36,76,11,.04,.9,.06),(0,37,88,9,.04,.89,.06),(0,39,103,6,.09,.79,.08),(0,40,112,7,.12,.8,.05),(0,40,115,5,.12,.76,.09),(0,40,115,3,.02,.09,.69),(0,40,111,2,0,.01,.08),(0,40,109,0,0,0,.02)],32,32)
 for sign in (-1,1):
- ell(s,'cheek orbital cushion','head',(sign*15,43,76),(10,7,9),lambda t,a:pigment(.02,.24,.68),0)
- ell(s,'snorkel nostril','head',(sign*3,41,115),(2,3,2),lambda t,a:pigment(0,.02,.12),0)
+ ell(s,'cheek orbital cushion','head',(sign*15,43,76),(10,6,7.4),lambda t,a:pigment(.025,.50+.38*clamp(math.sin(a)),.46-.32*clamp(math.sin(a))),0)
+ ell(s,'snorkel nostril','head',(sign*3,40.6,115),(2,1.55,2),lambda t,a:pigment(0,.02,.12),0)
 preview_eye(s,43,82,15,7,True)
 tube(s,'preview native jaw','head',[(-15,30,86),(0,28,91),(15,30,86)],[2,2,2],lambda t,a:pigment(0,.12,.82),rows=18,export=False)
 (out/'softshell-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'softshell-family.blend'))
+if '--mesh-only' in sys.argv:raise SystemExit(0)
 scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8

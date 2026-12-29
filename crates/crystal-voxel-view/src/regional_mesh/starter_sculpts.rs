@@ -3137,6 +3137,50 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn contrakett_actual_flat_snorkel_bright_carapace_and_four_rooted_webs() {
+        let selected:Vec<_>=SOFTSHELLS.parts.iter().filter(|p|p.species=="contrakett").collect();
+        assert_eq!(selected.len(),30);
+        let get=|name:&str|*selected.iter().find(|p|p.name==name).unwrap();
+        let span=|p:&Part,j:usize|p.positions.iter().map(|v|v[j]).fold(f32::NEG_INFINITY,f32::max)
+            -p.positions.iter().map(|v|v[j]).fold(f32::INFINITY,f32::min);
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let shell=get("flexible leathery shell");
+        let rim=get("flexible rolling marginal rim");
+        let skin=get("flexible facial skin");
+        let snout=get("long flexible snorkel");
+        assert!(span(snout,2)>2.5*span(snout,1));
+        assert!(snout.positions.iter().filter(|&&v|inside(skin,v)).count()>155);
+        assert!(shell.pigments.iter().filter(|w|w[1]>0.8).count()>500);
+        assert!(shell.pigments.iter().filter(|w|w[2]>0.8).count()>400);
+        for vent in selected.iter().filter(|p|p.name=="recessed shell-edge living vent") {
+            assert!(vent.positions.iter().filter(|&&v|inside(shell,v)||inside(rim,v)).count()>350);
+        }
+        for foot in ["foot_left","foot_right","hind_left","hind_right"] {
+            let paddle=selected.iter().find(|p|p.name=="broad three-web paddle"&&p.joint==foot).unwrap();
+            let leg=selected.iter().find(|p|p.name=="muscular paddling limb"&&p.joint==foot).unwrap();
+            // Previously the left two separate web pads had NO closed
+            // parent-limb contact. Require genuine articulation roots.
+            assert!(paddle.positions.iter().filter(|&&v|inside(leg,v)).count()>75);
+            assert!((paddle.positions.iter().map(|v|v[1]).fold(f32::INFINITY,f32::min)-2.57393).abs()<0.0001);
+        }
+        let points=selected.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-61.95114,2.57393,-81.),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(62.06922,63.46899,116.97119),0.0001));
+    }
+
     #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
