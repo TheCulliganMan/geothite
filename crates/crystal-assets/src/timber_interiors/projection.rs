@@ -47,6 +47,7 @@ enum Classic {
 
 /// A native 8-pixel tile with its four RGB555 colors.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(Debug))]
 pub struct Glyph {
     /// Row-major two-bit pixel indices.
     pub indices: [u8; 64],
