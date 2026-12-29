@@ -452,7 +452,7 @@ fn cinematic_gale_all_clear_reunites_real_student_before_cedar_handoff() -> Resu
         page(&mut c,"MnN2LateGaleHandoffText");
         assert_witness(&c,STUDENT,(13,11))?;
         assert!(!event(&c,HANDOFF));
-        super::winona::cinematic_read(&mut c,"MnN2LateGaleHandoffText",&["false alarm","BOUNDARY WATERS","CEDAR TACKLE","HALE","EAST","NORTH road","GRAND MARAIS",
+        super::winona::cinematic_read(&mut c,"MnN2LateGaleHandoffText",&["false alarm","rangers are returning","station hasn't answered","BOUNDARY WATERS","shores empty","intake at work","CEDAR TACKLE","HALE","EAST","NORTH road","GRAND MARAIS",
             "Go WEST through the shore gate","ROUTE 12","not up the Kettle steps","north fork by the ranger hut","CANOE LANDING sign west"]);
         assert_witness(&c,STUDENT,(12,11))?;
         assert!(event(&c,HANDOFF));assert!(!event(&c,"EVENT_MN_SURVEY_RESTORED"));

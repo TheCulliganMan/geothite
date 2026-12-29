@@ -588,8 +588,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2LateGaleHandoffText",
                 &[
-                    "GALE: Good. The false alarm's off the air. Now listen to my real one.",
-                    "One station is silent: BOUNDARY WATERS. The lake is falling. I saw pipes below CEDAR TACKLE.",
+                    "GALE: The false alarm's off the air. Our rangers are returning. But one station hasn't answered.",
+                    "BOUNDARY WATERS. The lake is falling. I saw pipes below CEDAR TACKLE.",
+                    "I think ICE wanted those shores empty so nobody would see the intake at work.",
                     "Take the NORTH road out of GRAND MARAIS. Go WEST through the shore gate to ROUTE 12, not up the Kettle steps.",
                     "Take the north fork by the ranger hut. Follow the CANOE LANDING sign west to BOUNDARY WATERS.",
                     "Find HALE in CEDAR TACKLE on the EAST side of the camp lake. I'll stay on the radio.",
