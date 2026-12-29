@@ -3765,7 +3765,7 @@ fn brainerd_native_nine_visible_mushrooms_keep_summer_and_winter_caps() -> Resul
         assert!(exact>=if !frozen&&hour==22{573}else{576});
         for(bx,by,installed,donor,j)in hidden {
             assert_eq!(m.blocks[by*32+bx],installed);
-            assert_eq!(layout[usize::from(donor)*16+j],0x7f);
+            assert_eq!(layout[(donor as usize)*16+j],0x7f);
             assert!(runtime.data().tilesets[bank].collision[&format!("{installed:02x}")].iter()
                 .all(|r|r==if installed==0x01{"FLOOR"}else{"WALL"}));
             let mut exact=0;
