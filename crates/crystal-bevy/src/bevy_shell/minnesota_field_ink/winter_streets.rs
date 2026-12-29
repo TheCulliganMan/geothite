@@ -711,12 +711,16 @@ impl<'a> Native<'a> {
             &&super::marais_rocks::paint(tile,glyph,self.light)
     }
     pub(super) fn draw_native_mushroom(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if glyph!=0xf7{return false;}
+        if !matches!(glyph,0xf7|0xc5){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
-        self.field.block(x,y)==Some(block)
-            &&self.field.tileset.collision.get(&format!("{block:02x}")).is_some_and(|r|r.iter().map(String::as_str).eq(["WALL";4]))
+        let Some(roles)=self.field.tileset.collision.get(&format!("{block:02x}"))else{return false;};
+        if self.field.block(x,y)!=Some(block){return false;}
+        if let Some(wall)=super::native_mushroom::gunflint_source(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],palette,roles) {
+            return super::native_mushroom::paint_gunflint(tile,self.light,wall);
+        }
+        roles.iter().map(String::as_str).eq(["WALL";4])
             &&super::native_mushroom::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,palette)
             &&super::native_mushroom::paint(tile,self.light)
     }

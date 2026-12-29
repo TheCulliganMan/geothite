@@ -44,9 +44,76 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,light:Light)->bool {
     }
     true
 }
+// The Gunflint alias uses this very same mushroom glyph at c5, but has
+// six exact source plots: four on an integrated wall/berry understory and
+// two exposed adjacent FLOOR/TALL_GRASS beds. Never replace those roles.
+pub(super) fn gunflint_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,pos:[i32;2],palette:u8,roles:&[String])->Option<bool>{
+    let [u,v]=pos;
+    if name!="MnR12C00R00"||bank!="mn_winter_gunflint"||glyph!=0xc5||palette!=8{return None;}
+    let (want,recipe,role,wall)=match (u.div_euclid(4),v.div_euclid(4)){
+        (15,7)=>(0x5e,[217,216,217,216,213,212,213,212,197,196,209,208,195,194,205,204],"WALL",true),
+        (4,11)|(9,13)=>(0x61,[217,216,215,214,213,212,211,210,197,196,207,206,195,194,203,202],"WALL",true),
+        (1,15)=>(0x63,[227,227,227,227,227,227,227,227,197,196,227,227,195,194,227,227],"TALL_GRASS",false),
+        (2,15)=>(0x64,[197,196,224,224,195,194,225,225,224,225,225,225,226,225,225,224],"FLOOR",false),
+        (28,19)=>(0x69,[217,216,217,216,213,212,213,212,209,208,197,196,205,204,195,194],"WALL",true),
+        _=>return None,
+    };
+    (block==want&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+        &&roles.iter().map(String::as_str).eq([role;4])).then_some(wall)
+}
+
+pub(super) fn paint_gunflint(tile:&mut BattleTransitionTile,light:Light,wall:bool)->bool{
+    if tile.indices!=SOURCE.map(|q|q-b'0')||tile.priority_from_row.is_some(){return false;}
+    let powder=[236,247,254];
+    let expected=if wall {light.illuminate([powder,[251,141,89],[179,56,64],powder])}
+        else {match light {
+            Light::Night=>[[123,115,198],[141,90,119],[114,34,63],[62,19,54]],
+            Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
+            Light::Morning=>[[231,255,132],[255,199,133],[205,76,71],[112,43,60]],
+        }};
+    if tile.palette!=expected{return false;}
+    if !wall {
+        let frost=light.illuminate([powder,[195,224,239],[78,137,145],[35,72,94]]);
+        tile.palette[0]=frost[0];tile.palette[3]=frost[3];
+    }
+    // Only the upper original highlight pixels collect powder; lower red
+    // cap ink and all darker undersides remain exact. The wall variant's
+    // original snow backing is intentionally unchanged.
+    for(x,y)in[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)]{
+        let i=y*8+x;if tile.indices[i]==1{tile.indices[i]=0;}
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn six_gunflint_mushrooms_keep_source_roles_and_snow_only_top_highlights(){
+        let cases=[
+            (15,7,0x5e,[217,216,217,216,213,212,213,212,197,196,209,208,195,194,205,204],"WALL",true,8),
+            (4,11,0x61,[217,216,215,214,213,212,211,210,197,196,207,206,195,194,203,202],"WALL",true,8),
+            (9,13,0x61,[217,216,215,214,213,212,211,210,197,196,207,206,195,194,203,202],"WALL",true,8),
+            (1,15,0x63,[227,227,227,227,227,227,227,227,197,196,227,227,195,194,227,227],"TALL_GRASS",false,8),
+            (2,15,0x64,[197,196,224,224,195,194,225,225,224,225,225,225,226,225,225,224],"FLOOR",false,0),
+            (28,19,0x69,[217,216,217,216,213,212,213,212,209,208,197,196,205,204,195,194],"WALL",true,10),
+        ];
+        for(x,y,b,recipe,role,wall,i)in cases{
+            let p=[x*4+i%4,y*4+i/4];let roles=vec![role.to_owned();4];
+            assert_eq!(gunflint_source("MnR12C00R00","mn_winter_gunflint",b,&recipe,0xc5,p,8,&roles),Some(wall));
+            assert!(gunflint_source("MnR12C00R00","mn_winter_gunflint",b,&recipe,0xc5,[p[0]+1,p[1]],8,&roles).is_none());
+            assert!(gunflint_source("MnR12C00R00","mn_winter_gunflint",b,&recipe,0xc5,p,8,&vec!["WATER".to_owned();4]).is_none());
+            for light in [Light::Day,Light::Night] {
+                let palette=if wall{light.illuminate([[236,247,254],[251,141,89],[179,56,64],[236,247,254]])}
+                    else if matches!(light,Light::Night){[[123,115,198],[141,90,119],[114,34,63],[62,19,54]]}
+                    else{[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]};
+                let old=SOURCE.map(|q|q-b'0');let mut tile=BattleTransitionTile{indices:old,palette,priority_from_row:None};
+                assert!(paint_gunflint(&mut tile,light,wall));
+                assert_eq!(tile.palette[1..3],palette[1..3]);if wall{assert_eq!(tile.palette[3],palette[3]);}
+                for i in 0..64{if old[i]>=2{assert_eq!(tile.indices[i],old[i]);}}
+                assert!(tile.indices.iter().filter(|&&n|n==0).count()>=8);
+            }
+        }
+    }
     #[test]fn red_mushroom_caps_follow_actual_native_source_and_keep_undersides(){
         for b in [0xe7,0xe9,0xea,0xec,0xef,0xf2] {
             let r=recipe(b).unwrap();

@@ -3436,6 +3436,43 @@ fn route8_native_snow_night_flowers_are_dormant() -> Result<()> {
     Ok(())
 }
 
+/// Six actual Gunflint cap glyphs: two exposed grass/floor plots, four
+/// pine understory WALL plots. Native clear inks and all source roles stay.
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn gunflint_native_six_mushrooms_keep_red_undersides_beneath_snow() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnR12C00R00";
+    let m=&runtime.data().maps[name];let bank="mn_winter_gunflint";assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Gunflint mushroom recipes")?;
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("Gunflint native mushroom cap")?;
+    let bytes=[0xff,0xff,0xff,0xff,0xff,0xe7,0xeb,0xc7,0xd3,0xef,0xef,0xfc,0xfd,0xb8,0xba,0xfd];
+    assert_eq!(&gfx[0xc5*16..0xc6*16],&bytes);
+    let sites=[(15,7,0x5e,8,"WALL",true),(4,11,0x61,8,"WALL",true),(9,13,0x61,8,"WALL",true),(1,15,0x63,8,"TALL_GRASS",false),(2,15,0x64,0,"FLOOR",false),(28,19,0x69,10,"WALL",true)];
+    let night=|p:[[u8;3];4]|p.map(|[r,g,b]|{let(r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]});
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:48};
+    for (date,hour,frozen) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        for (bx,by,b,j,role,wall) in sites {
+            assert_eq!(m.blocks[by*32+bx],b);assert_eq!(layout[b as usize*16+j],0xc5);
+            assert!(runtime.data().tilesets[bank].collision[&format!("{b:02x}")].iter().all(|v|v==role));
+            let ground=if frozen{[236,247,254]}else{[181,239,132]};
+            let mut p=if wall{let p=[ground,[251,141,89],[179,56,64],ground];if hour==22{night(p)}else{p}}
+              else if hour==22{[[123,115,198],[141,90,119],[114,34,63],[62,19,54]]}
+              else{[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]};
+            if frozen&&!wall {let q=[[236,247,254],[195,224,239],[78,137,145],[35,72,94]];let q=if hour==22{night(q)}else{q};p[0]=q[0];p[3]=q[3];}
+            let mut exact=0;
+            for y in 0..8 {for x in 0..8 {
+                let mut i=((bytes[y*2]>>(7-x))&1)|(((bytes[y*2+1]>>(7-x))&1)<<1);
+                if frozen&&i==1&&[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)].contains(&(x,y)){i=0;}
+                let actual=&pixels.get_pixel((bx*32+(j%4)*8+x)as u32,(by*32+(j/4)*8+y)as u32).0[..3];
+                if actual==p[i as usize] {exact+=1;}
+            }}
+            assert_eq!(exact,64,"Gunflint native mushroom {bx},{by} {hour} snow={frozen}");
+        }
+    }
+    Ok(())
+}
+
 /// Native animated flower beds remain FLOOR with their original composited
 /// transparent backing, but actual route regions no longer all grow red roses.
 #[test]
