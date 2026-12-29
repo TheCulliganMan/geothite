@@ -45,8 +45,9 @@ def carve(m):
             m.tint("Fin|Chamber", "c9a478", .70, "d8b994")
         else:
             m.sweep("Fin", 2, .07, .29, (0., -.057, .091))
-            m.shape("Fin", (1.19, 1.07, 1.22))
-            m.tint("Chamber|Fin|Tentacle", "d7e3ef", .77, "c2d3e8")
+            m.shape("Fin", (1.09, 1.00, 1.04))
+            m.tint("Chamber|Fin", "d7e3ef", .20, "c2d3e8")
+            m.tint("Tentacle", "d7e3ef", .50, "c2d3e8")
     elif name == "Tussnip":
         m.shape("Proleg|Heel", (1.09, 1.12, 1.06), "floor")
         m.shape("Blade", (1.08, 1.16, 1.08), "floor")
