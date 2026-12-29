@@ -66,5 +66,22 @@
     "sourceLevel": 17,
     "className": "RICE HARVESTER",
     "basis": "same-map native green day Wadebud nursery catch; keep Riceling27 and the existing Grass role"
+  },
+  {
+    "trainer": "MN_R08_T06",
+    "map": "MnR08C01R00",
+    "slot": 1,
+    "old": "TROLLURE",
+    "new": "CROSSPOUT",
+    "level": 31,
+    "high": 31,
+    "source": "MnR08C01R00",
+    "caught": "HISSIP",
+    "access": "GOOD_ROD",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 20,
+    "className": "FISHER",
+    "basis": "same-map native Hissip Good Rod day catch at level20 evolves at22; Crosspout also directly inhabits the route water; retain Scutlet30, level31 and Water STAB"
   }
 ]
