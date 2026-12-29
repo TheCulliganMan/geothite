@@ -6791,6 +6791,35 @@ fn render_playfield(
             && rendered.map_visual_key == Some(map_visual_key);
         #[cfg(not(feature = "voxel-view"))]
         let retain_visual_world = false;
+        #[cfg(feature = "voxel-view")]
+        let art_generations: Option<Vec<_>> = render_sources.iter().map(|source| {
+            source_art_by_map.get(source.map.map_name.as_str())
+                .and_then(|(art, _)| art.tile_handles.first()).map(|handle| handle.id())
+        }).collect();
+        // A spatial rebase may reuse immutable overlapping cells only when
+        // the same source semantic key, source generation, and valid grid
+        // would have allowed complete retention before the guard-band shift.
+        #[cfg(feature = "voxel-view")]
+        let overlap_key_same = rendered.map_visual_key == Some(map_visual_key);
+        #[cfg(feature = "voxel-view")]
+        let overlap_eligible = overlap_key_same && !retain_visual_world
+            && visual_world_enabled && rendered.visual_world_enabled
+            && rendered.map_name.as_deref() == Some(map.map_name.as_str())
+            && rendered.visual_tiles_revision.is_some()
+            && rendered.visual_world_texture.is_some()
+            && art_generations.is_some()
+            && rendered.visual_overlap_art_generations == art_generations;
+        #[cfg(feature = "voxel-view")]
+        let overlap_prepare_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_overlap_prepare", || serde_json::json!({
+            "map": map.map_name.as_str(), "eligible": overlap_eligible,
+        }));
+        #[cfg(feature = "voxel-view")]
+        let mut overlap = source_window::StaticOverlap::new(
+            VisualWorldWindow { origin: rendered.visual_world_grid_origin, size: rendered.visual_world_grid_size },
+            visual_window, &rendered.visual_tiles, overlap_eligible,
+        );
+        #[cfg(feature = "voxel-view")]
+        drop(overlap_prepare_trace);
         let visual_world_tiles_x = visual_window.size.x as i16;
         let visual_world_tiles_y = visual_window.size.y as i16;
         let visual_padding_x = i32::from(start_x) - visual_window.origin.x;
@@ -6868,6 +6897,9 @@ fn render_playfield(
             "map": map.map_name.as_str(), "origin": visual_window.origin.to_array(),
             "scan_min": scan_min.to_array(), "scan_max": scan_max.to_array(),
             "retained": retain_visual_world,
+            "overlap_key_same": overlap_key_same, "overlap_eligible": overlap_eligible,
+            "static_candidates": overlap.as_ref().map_or(0, |o| o.static_count),
+            "animated_overlap": overlap.as_ref().map_or(0, |o| o.animated_count),
         }));
         for visual_y in scan_min.y as i16..scan_max.y as i16 {
             for visual_x in scan_min.x as i16..scan_max.x as i16 {
@@ -6884,6 +6916,22 @@ fn render_playfield(
                     debug_assert_eq!(transition_tiles.len(),local.y as usize*classic_scan.size.x as usize+local.x as usize,
                         "classic slot must use the complete padded viewport origin");
                 }
+                // The classic surface always follows its complete original
+                // resolver, even where its tile also belongs to the reused
+                // visual atlas. Only off-LCD static visual cells skip lookup.
+                #[cfg(feature = "voxel-view")]
+                let reused_visual = if !retain_visual_world && inside_visual_surface
+                    && let Some(tile) = overlap.as_mut().and_then(|o| o.take(visual_x as u32, visual_y as u32))
+                {
+                    debug_assert_eq!(visual_tiles.len(), visual_y as usize * visual_window.size.x as usize + visual_x as usize);
+                    visual_world_tile_handles.push(tile.texture.clone());
+                    visual_tiles.push(tile);
+                    true
+                } else { false };
+                #[cfg(all(test, not(feature = "voxel-view")))]
+                let reused_visual = false;
+                #[cfg(feature = "voxel-view")]
+                if reused_visual && !inside_scroll_surface { continue; }
                 let (source, source_x, source_y) =
                     resolved_render_source_at(&render_sources, map_x, map_y);
                 let sheet = source_art_by_map.get(source.map.map_name.as_str());
@@ -7036,7 +7084,7 @@ fn render_playfield(
                     viewport_tile_handles.push(tile_handle);
                 }
                 #[cfg(any(test, feature = "voxel-view"))]
-                if !retain_visual_world && inside_visual_surface {
+                if !retain_visual_world && inside_visual_surface && !reused_visual {
                     let (visual_source,sx,sy)=if visual_world_enabled {
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
@@ -7190,6 +7238,18 @@ fn render_playfield(
         }
         #[cfg(feature = "voxel-view")]
         drop(source_scan_trace);
+        #[cfg(feature = "voxel-view")]
+        if !retain_visual_world {
+            let reused = overlap.as_ref().map_or(0, |o| o.reused);
+            let _overlap_trace = crystal_voxel_view::loading_trace::span("frame.visual_source_overlap", || serde_json::json!({
+                "map": map.map_name.as_str(), "old_origin": rendered.visual_world_grid_origin.to_array(),
+                "origin": visual_window.origin.to_array(), "key_same": overlap_key_same,
+                "eligible": overlap_eligible, "reused_static": reused,
+                "resolved_visual": visual_tiles.len().saturating_sub(reused),
+            }));
+            #[cfg(test)]
+            { rendered.visual_overlap_reused = reused; }
+        }
         #[cfg(feature = "voxel-view")]
         if retain_visual_world {
             // Establish shared source families only when a window is reused.
@@ -7563,6 +7623,11 @@ fn render_playfield(
                     visual_tile_grid_is_complete(&visual_tiles, visual_window.size).then(|| {
                         visual_terrain_revision(map_visual_key, (start_x, start_y), &visual_tiles)
                     });
+            }
+            #[cfg(feature = "voxel-view")]
+            if !retain_visual_world {
+                rendered.visual_overlap_art_generations = rendered.visual_tiles_revision
+                    .and_then(|_| art_generations);
             }
             rendered.visual_tiles = visual_tiles;
             // Capture the verified bounds of the map used for THIS terrain build.
