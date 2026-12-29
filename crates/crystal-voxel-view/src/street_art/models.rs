@@ -18,6 +18,7 @@ pub(super) enum Form {
     Kite,
     WinonaKite,
     Glider,
+    MilleLacsGlider,
     Balloon,
 }
 
@@ -28,6 +29,7 @@ pub(super) struct Design {
 }
 
 const WINONA_KITE_SCALE: f32 = 0.55;
+const MILLE_LACS_GLIDER_SCALE: f32 = 0.48;
 
 const CREAM: u32 = 0xfff3cc;
 const BRASS: u32 = 0xffb935;
@@ -38,9 +40,11 @@ impl Form {
     pub(super) fn pivot(self) -> Vec3 {
         match self {
             Self::Signals => Vec3::new(-0.78, 3.66, 0.),
-            Self::Kite | Self::WinonaKite | Self::Glider | Self::Balloon => {
-                Vec3::new(0.78, 1.76, 0.)
-            }
+            Self::Kite
+            | Self::WinonaKite
+            | Self::Glider
+            | Self::MilleLacsGlider
+            | Self::Balloon => Vec3::new(0.78, 1.76, 0.),
             _ => Vec3::new(0., 3.45, 0.49),
         }
     }
@@ -49,7 +53,11 @@ impl Form {
         let gust = (time * 1.26 + phase).sin();
         let breeze = (time * 0.71 + phase * 1.6).sin();
         match self {
-            Self::Kite | Self::WinonaKite | Self::Glider | Self::Balloon => {
+            Self::Kite
+            | Self::WinonaKite
+            | Self::Glider
+            | Self::MilleLacsGlider
+            | Self::Balloon => {
                 let lift = if matches!(self, Self::Balloon) {
                     0.07
                 } else {
@@ -130,7 +138,7 @@ impl Design {
                     lamp(center + Vec3::new(0., 0.35, 0.41), CREAM);
                 }
             }
-            Form::Glider => {
+            Form::Glider | Form::MilleLacsGlider => {
                 let center = Vec3::new(-0.36, 3.67, 0.);
                 lamp(center + Vec3::Y * 1.18, CREAM);
                 for side in [-1., 1.] {
@@ -167,7 +175,7 @@ impl Design {
                 }
             }
         }
-        self.compact_kite(m.0)
+        self.compact_notice_art(m.0)
     }
 
     pub(super) fn moving(self) -> SurfaceMeshData {
@@ -175,7 +183,7 @@ impl Design {
         let mut m = Sculpture::default();
         match self.form {
             Form::Kite | Form::WinonaKite => m.kite(a, b),
-            Form::Glider => m.glider(a, b),
+            Form::Glider | Form::MilleLacsGlider => m.glider(a, b),
             Form::Sloop => m.sloop(a, b),
             Form::Signals => m.signals(a, b),
             Form::Balloon => {
@@ -254,17 +262,23 @@ impl Design {
                 m.rod(Vec3::Z * 0.14, Vec3::Z * 0.24, 0.17, BRASS);
             }
         }
-        self.compact_kite(m.0)
+        self.compact_notice_art(m.0)
     }
     /// Winona's dense notice square places the kite immediately foreground
     /// of the player. Keep its animated tether pivot and whole kite motif,
     /// but use a compact physical model instead of the huge town spectacle.
-    /// The lights use the identical transform so none are left in the sky.
-    fn compact_kite(self, mut mesh: SurfaceMeshData) -> SurfaceMeshData {
-        if matches!(self.form, Form::WinonaKite) {
+    /// Mille Lacs has similarly modest blue lake notices. Both moving
+    /// sculptures and their lights share a compact local transform.
+    fn compact_notice_art(self, mut mesh: SurfaceMeshData) -> SurfaceMeshData {
+        let scale = match self.form {
+            Form::WinonaKite => WINONA_KITE_SCALE,
+            Form::MilleLacsGlider => MILLE_LACS_GLIDER_SCALE,
+            _ => 1.,
+        };
+        if scale != 1. {
             for p in &mut mesh.positions {
                 for v in p {
-                    *v *= WINONA_KITE_SCALE;
+                    *v *= scale;
                 }
             }
         }

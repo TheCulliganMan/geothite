@@ -6,7 +6,8 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::models::Form::{
-    Balloon, Bloom, Glider, Kite, Mill, Signals, Sloop, Snowflake, Wheel, WinonaKite,
+    Balloon, Bloom, Glider, Kite, Mill, MilleLacsGlider, Signals, Sloop, Snowflake, Wheel,
+    WinonaKite,
 };
 use super::models::{Design, Form};
 
@@ -144,7 +145,7 @@ pub(super) const EXHIBITS: &[Exhibit] = &[
     ),
     exhibit(
         "MnMilleLacs",
-        Glider,
+        MilleLacsGlider,
         [0x1670c6, 0xff9c12],
         &[[2, 10], [24, 6]],
     ),

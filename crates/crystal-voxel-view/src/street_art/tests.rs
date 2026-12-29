@@ -304,3 +304,52 @@ fn wind_respects_motion_preferences_and_the_view_toggle() {
     app.update();
     assert_eq!(visible(&app)[0], still[0]);
 }
+
+#[test]
+fn mille_lacs_compact_gliders_keep_native_board_scale_tether_and_lights() {
+    use super::models::Design;
+    let item = EXHIBITS.iter().find(|e| e.town == "MnMilleLacs").unwrap();
+    assert!(matches!(item.design.form, Form::MilleLacsGlider));
+    assert_eq!(item.boards, &[[2, 10], [24, 6]]);
+    let original = Design {
+        form: Form::Glider,
+        colors: item.design.colors,
+    };
+    let form = item.design.form;
+    for (big, small) in [
+        (original.moving(), item.design.moving()),
+        (original.lights(), item.design.lights()),
+    ] {
+        assert_eq!(big.indices, small.indices);
+        assert_eq!(big.normals, small.normals);
+        assert_eq!(big.colors, small.colors);
+        assert!(
+            big.positions
+                .iter()
+                .zip(&small.positions)
+                .all(|(&a, &b)| (Vec3::from(a) * 0.48).abs_diff_eq(Vec3::from(b), 1e-6))
+        );
+    }
+    assert_eq!(form.pivot(), original.form.pivot());
+    assert_eq!(
+        form.pedestal().positions,
+        original.form.pedestal().positions
+    );
+    for i in 0..96 {
+        let t = i as f32 * 0.25;
+        assert_eq!(form.rotation(t, 0.8), original.form.rotation(t, 0.8));
+    }
+    let peak = item
+        .design
+        .moving()
+        .positions
+        .iter()
+        .map(|p| p[1] + form.pivot().y)
+        .fold(0., f32::max);
+    assert!((3.9..4.2).contains(&peak));
+    let ely = EXHIBITS.iter().find(|e| e.town == "MnEly").unwrap();
+    assert!(matches!(ely.design.form, Form::Glider));
+    assert_eq!(ely.boards, &[[15, 21], [21, 3]]);
+    let grand = EXHIBITS.iter().find(|e| e.town == "MnGrandRapids").unwrap();
+    assert!(matches!(grand.design.form, Form::Kite));
+}
