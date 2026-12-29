@@ -1408,9 +1408,7 @@ pub(super) fn finish_with_source_regions(
             }
         };
         let roof_at = |point: Vec2| relief.geometry_height(point.x, point.y).max(portal.height);
-        let lowest_roof = portal
-            .vertices
-            .clone()
+        let lowest_roof = (portal.vertices.start..portal.stone_end)
             .map(|i| roof_at(point_at(i)))
             .fold(f32::INFINITY, f32::min);
         let opening = portal.height * 0.90;
@@ -1422,12 +1420,18 @@ pub(super) fn finish_with_source_regions(
             if p[1] <= seat {
                 continue;
             }
+            let mut sample = p;
+            // The projected timber lip follows the exact existing front
+            // wall datum, but it cannot reduce the doorway's clearance.
+            if i >= portal.stone_end {
+                sample[2] = sample[2].min(portal.front);
+            }
             let point = if mesh.solid.uvs[i][0] < -9000. {
-                source_point(p, mesh.solid.uvs[i], g, origin, regions)
+                source_point(sample, mesh.solid.uvs[i], g, origin, regions)
             } else {
                 Vec2::new(
-                    (p[0] - g.origin_x) / g.tile_width,
-                    (p[2] - g.origin_z) / g.tile_height,
+                    (sample[0] - g.origin_x) / g.tile_width,
+                    (sample[2] - g.origin_z) / g.tile_height,
                 )
             };
             let target = roof_at(point);

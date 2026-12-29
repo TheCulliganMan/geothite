@@ -7,6 +7,9 @@ use bevy::math::Vec2;
 pub(super) struct Portal {
     pub vertices: std::ops::Range<usize>,
     pub height: f32,
+    // Decorations must never influence the original mineral roof clearance.
+    pub stone_end: usize,
+    pub front: f32,
 }
 
 pub(super) struct Site {
@@ -105,6 +108,7 @@ pub(super) fn sites(cells: &[&VisualTile], shapes: &[CellShape], g: &GridGeometr
     sites
 }
 
+#[cfg(test)]
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
@@ -112,6 +116,18 @@ pub(super) fn append(
     g: &GridGeometry,
     claimed: &mut [bool],
     origin: [i32; 2],
+) {
+    append_from_frame(mesh, cells, shapes, g, claimed, origin, None);
+}
+
+pub(super) fn append_from_frame(
+    mesh: &mut TerrainMeshData,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+    origin: [i32; 2],
+    frame: Option<&VisualWorldFrame>,
 ) {
     for site in sites(cells, shapes, g) {
         let Site {
@@ -288,9 +304,16 @@ pub(super) fn append(
                 }),
             );
         }
+        let stone_end = mesh.solid.positions.len();
+        if frame.is_some_and(|f| iron_mine_source(f, cells, g, x, y)) {
+            let snow = frame.and_then(|f| f.snow_ground) == Some(true);
+            timber_mine(&mut mesh.solid, [w, e, n, south], h, t, snow);
+        }
         mesh.mountain_portals.push(Portal {
             vertices: portal_start..mesh.solid.positions.len(),
             height: h,
+            stone_end,
+            front: south,
         });
         for dy in 0..2 {
             for dx in 0..2 {
@@ -302,6 +325,99 @@ pub(super) fn append(
                 }
             }
         }
+    }
+}
+
+// Native MnR10C00R00 block (18,8), $a1, lower-left 2x2. Its
+// regional projection is the complete Johto $73 mouth, but that donor is
+// shared by other caves. The actual owner and all four local phases are
+// essential: a disconnected border or another Johto cave is not a mine.
+fn iron_mine_source(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    x: usize,
+    y: usize,
+) -> bool {
+    let art = [[0x46, 0x47], [0x56, 0x57]];
+    (0..2).all(|dy| {
+        (0..2).all(|dx| {
+            let (col, row) = ((x + dx) as u32, (y + dy) as u32);
+            let local = frame.source_grid_origin_at(col, row)
+                + bevy::prelude::IVec2::new(col as i32, row as i32);
+            let source = &cells[(y + dy) * g.width + x + dx].source;
+            frame.source_map_at(col, row) == "MnR10C00R00"
+                && local.to_array() == [72 + dx as i32, 34 + dy as i32]
+                && source.tileset_id.as_ref() == "johto"
+                && source.metatile_id == 0x73
+                && usize::from(source.subtile_column) == dx
+                && usize::from(source.subtile_row) == 2 + dy
+                && source.tile_index == art[dy][dx]
+        })
+    })
+}
+
+// Timber is laid over the existing stone shoulders and crown rather than
+// into the doorway. These faces belong to the same Portal range and follow
+// its authoritative terrain fit; the threshold and its clear standing
+// opening remain exactly the original ones.
+fn timber_mine(out: &mut SurfaceMeshData, b: [f32; 4], h: f32, t: f32, snow: bool) {
+    let [w, e, _, s] = b;
+    let side = t * 0.15;
+    let front = s + t * 0.055;
+    let back = s - t * 0.18;
+    let beam_base = h * 0.90;
+    let beam_top = h * 0.985;
+    let block = super::modeled_exteriors::portal_block;
+    // Recess the edges inside their stone shoulders to avoid coincident
+    // surfaces on the opening walls. Only the timber front lip is exposed.
+    let inset = t * 0.007;
+    for (l, r) in [(w + inset, w + side - inset), (e - side + inset, e - inset)] {
+        block(out, [l, r, 0., beam_base, back, front], [0.41, 0.22, 0.095]);
+        block(
+            out,
+            [
+                l + side * 0.20,
+                l + side * 0.29,
+                h * 0.06,
+                h * 0.86,
+                front,
+                front + t * 0.004,
+            ],
+            [0.26, 0.125, 0.045],
+        );
+    }
+    block(
+        out,
+        [w + inset, e - inset, beam_base, beam_top, back, front],
+        [0.58, 0.31, 0.125],
+    );
+    block(
+        out,
+        [
+            w + side * 0.20,
+            e - side * 0.20,
+            h * 0.935,
+            h * 0.945,
+            front,
+            front + t * 0.004,
+        ],
+        [0.36, 0.165, 0.055],
+    );
+    if snow {
+        // Only the projecting upper lintel lip is exposed to snowfall.
+        block(
+            out,
+            [
+                w + inset,
+                e - inset,
+                beam_top,
+                h * 0.998,
+                s + t * 0.003,
+                front,
+            ],
+            [0.87, 0.92, 0.95],
+        );
     }
 }
 
@@ -339,6 +455,119 @@ fn rock_block(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_iron_mine_timber_keeps_the_original_open_entrance_and_season() {
+        use bevy::prelude::{IVec2, UVec2};
+        let mut sources = vec![super::super::tests::source_with_tile(1, 0, 0, 6); 16];
+        let art = [[0x46, 0x47], [0x56, 0x57]];
+        for dy in 0..2 {
+            for dx in 0..2 {
+                let mut source = super::super::tests::source_with_tile(
+                    0x73,
+                    dx as u8,
+                    2 + dy as u8,
+                    art[dy][dx],
+                );
+                source.tileset_id = "johto".into();
+                sources[(1 + dy) * 4 + 1 + dx] = source;
+            }
+        }
+        let mut frame = super::super::tests::frame(4, 4, sources);
+        // Connected rendering: the east map camera is looking back at the
+        // real western chunk, whose entire native rectangle owns this mouth.
+        frame.map_id = "MnR10C01R00".into();
+        frame.grid_origin = IVec2::new(-57, 33);
+        frame.source_regions = vec![
+            crystal_render_api::VisualSourceRegion {
+                map_id: frame.map_id.clone(),
+                origin: IVec2::ZERO,
+                size: UVec2::new(64, 80),
+            },
+            crystal_render_api::VisualSourceRegion {
+                map_id: "MnR10C00R00".into(),
+                origin: IVec2::new(-128, 0),
+                size: UVec2::new(128, 80),
+            },
+        ]
+        .into();
+        let g = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let generate = |frame: &VisualWorldFrame, live: bool| {
+            let cells = frame.tiles.iter().collect::<Vec<_>>();
+            let shapes = cells
+                .iter()
+                .map(|c| shape_for_source(&c.source))
+                .collect::<Vec<_>>();
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 16],
+                footing_heights: vec![7.; 16],
+                ..Default::default()
+            };
+            let mut claimed = vec![false; 16];
+            append_from_frame(
+                &mut mesh,
+                &cells,
+                &shapes,
+                &g,
+                &mut claimed,
+                frame.grid_origin.to_array(),
+                live.then_some(frame),
+            );
+            (mesh, claimed)
+        };
+        frame.snow_ground = Some(false);
+        let (old, old_claimed) = generate(&frame, false);
+        let (clear, clear_claimed) = generate(&frame, true);
+        frame.snow_ground = Some(true);
+        let (snow, snow_claimed) = generate(&frame, true);
+        let start = old.solid.positions.len();
+        assert!(start > 0 && clear.solid.positions.len() > start);
+        assert_eq!(clear.solid.positions[..start], old.solid.positions);
+        assert_eq!(
+            snow.solid.positions[..clear.solid.positions.len()],
+            clear.solid.positions
+        );
+        assert_eq!(clear.mountain_portals[0].stone_end, start);
+        assert_eq!(snow.mountain_portals[0].stone_end, start);
+        assert_eq!(clear_claimed, old_claimed);
+        assert_eq!(snow_claimed, old_claimed);
+        assert_eq!(clear.footing_heights, old.footing_heights);
+        assert_eq!(snow.footing_heights, old.footing_heights);
+        let h = old.mountain_portals[0].height;
+        assert_eq!(
+            clear.mountain_portals[0].vertices.end,
+            clear.solid.positions.len()
+        );
+        assert_eq!(
+            snow.mountain_portals[0].vertices.end,
+            snow.solid.positions.len()
+        );
+        // No fixture vertex enters the standing doorway. Both jambs are
+        // seated on the same original shoulders, not the warp threshold.
+        for p in &clear.solid.positions[start..] {
+            assert!(p[0] >= 8. && p[0] <= 24. && p[1] >= 0.);
+            assert!(p[0] <= 9.2 + 0.001 || p[0] >= 22.8 - 0.001 || p[1] >= h * 0.90);
+            assert!(p[2] >= 24. - 8. * 0.18 - 0.001 && p[2] <= 24. + 8. * 0.060);
+        }
+        for p in &snow.solid.positions[clear.solid.positions.len()..] {
+            assert!(p[1] >= h * 0.985 && p[2] > 24.);
+        }
+        // Same donor art at a different map location is a generic cave.
+        frame.grid_origin.x += 1;
+        let (wrong, _) = generate(&frame, true);
+        assert_eq!(wrong.solid.positions.len(), start);
+        frame.grid_origin.x -= 1;
+        frame.tiles[10].source.tile_index ^= 1;
+        let (partial, _) = generate(&frame, true);
+        assert!(partial.solid.positions.is_empty());
+    }
 
     #[test]
     fn raised_portal_stays_closed_above_its_open_dark_mouth() {
