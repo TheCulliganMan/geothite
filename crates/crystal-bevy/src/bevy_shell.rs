@@ -7246,6 +7246,7 @@ pub fn run_bevy_shell(
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_record.as_ref() {
+        let explicit_move_study = render_test_study_move.is_some();
         if let Some(move_id) = render_test_study_move {
             anyhow::ensure!(render_test_battle, "move study requires an isolated battle");
             install_move_study(&mut app, move_id)?;
@@ -7258,11 +7259,12 @@ pub fn run_bevy_shell(
             render_test_record_on_move,
             render_test_record_on_capture,
             render_test_record_field,
+            explicit_move_study,
         )?;
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_measure.as_ref() {
-        render_record::install(&mut app, directory, *seconds, false, false, false, false)?;
+        render_record::install(&mut app, directory, *seconds, false, false, false, false, false)?;
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if headless_capture {
