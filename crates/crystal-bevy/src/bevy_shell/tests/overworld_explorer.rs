@@ -3397,6 +3397,8 @@ fn route8_native_snow_night_flowers_are_dormant() -> Result<()> {
     for (name,bank,w,h,sites,min_hits,min_exact,min_one) in [
         ("MnR08C00R01","mn_headwaters_thaw",32,24,&[(5,18),(9,18),(11,18),(1,19),(2,19),(9,19),(10,19),(11,19)][..],2000,31,25),
         ("MnR10C01R00","mn_iron_descent_thaw",16,20,&[(1,1),(12,1),(1,5),(4,5),(12,5)][..],1192,18,15),
+        ("MnR14C00R00","mn_itasca_thaw",32,24,&[(13,2),(14,2),(5,12),(6,12),(3,14),(13,20)][..],1513,19,59),
+        ("MnR14C00R01","mn_itasca_thaw",32,8,&[(12,1),(11,5),(12,5)][..],765,11,61),
     ] {
     let m=&runtime.data().maps[name];
     assert_eq!(m.attributes.tileset_name,bank);
@@ -3431,6 +3433,11 @@ fn route8_native_snow_night_flowers_are_dormant() -> Result<()> {
         // Existing adjacent canopies shadow one Route8 and two Route10
         // glyphs. Every other native mask was complete in the verified capture.
         ensure!(total>=min_hits&&exact>=min_exact,"{name} native flower coverage {total}, {exact} complete");
+        if name.starts_with("MnR14")&&expected==night {
+            // Every Itasca snow-night glyph is fully visible in the actual
+            // native scene (no canopy shadows), so verify every source pixel.
+            assert_eq!(total,sites.len()*4*64);assert_eq!(exact,sites.len()*4);
+        }
     }
     }
     Ok(())

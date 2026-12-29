@@ -15,12 +15,14 @@ const SOURCE: [u8; 64] = [
     1, 0, 1, 0, 2, 2, 1, 0, 0, 1, 0, 2, 1, 1, 2, 1, 1, 0, 2, 1, 2, 2, 1, 2, 0, 2, 2, 1, 2, 2, 1, 2,
     2, 1, 2, 2, 1, 1, 2, 0, 2, 1, 2, 2, 2, 2, 0, 1, 1, 2, 1, 1, 2, 0, 1, 0, 0, 1, 2, 2, 0, 1, 0, 1,
 ];
-// Eight Route8 and five Route10 beds retain the raw night petal palette because the
+// Eight Route8, five Route10 and nine Itasca thaw beds retain the raw night petal palette because the
 // thaw bank does not mark a night meadow. Day already uses dormant pigments.
 // Authenticate the complete atlas recipe and the source placement, rather
 // than classifying arbitrary bright pixels as flowers.
 const R8_BEDS: [(usize,usize);8] = [(5,18),(9,18),(11,18),(1,19),(2,19),(9,19),(10,19),(11,19)];
 const R10_BEDS: [(usize,usize);5] = [(1,1),(12,1),(1,5),(4,5),(12,5)];
+const R14_NORTH_BEDS: [(usize,usize);6] = [(13,2),(14,2),(5,12),(6,12),(3,14),(13,20)];
+const R14_SOUTH_BEDS: [(usize,usize);3] = [(12,1),(11,5),(12,5)];
 const R8_NIGHT: super::Palette = [[123,115,198],[115,57,140],[107,0,66],[0,0,0]];
 const DORMANT: super::Palette = [[236,247,254],[220,230,227],[161,150,126],[91,115,126]];
 
@@ -31,6 +33,8 @@ pub(super) fn thaw_beds_dormant_night(source: &ResolvedRenderSource<'_>, layout:
         // route_training::iron_descent::PINES moves the original (4,4)
         // bed to (12,5), matching the current actual native map.
         "MnR10C01R00" => ("mn_iron_descent_thaw",16,20,R10_BEDS.as_slice()),
+        "MnR14C00R00" => ("mn_itasca_thaw",32,24,R14_NORTH_BEDS.as_slice()),
+        "MnR14C00R01" => ("mn_itasca_thaw",32,8,R14_SOUTH_BEDS.as_slice()),
         _ => return None,
     };
     if source.tileset.tileset_id != bank
