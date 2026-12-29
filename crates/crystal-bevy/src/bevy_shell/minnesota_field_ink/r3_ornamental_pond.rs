@@ -46,7 +46,18 @@ pub(super) fn paint_top(tile:&mut BattleTransitionTile,light:Light)->bool{
         for (bx,b) in [(14,0x38),(15,0x39),(16,0x39),(17,0x3a)]{
             let(a,r)=lower_recipe(b).unwrap();let roles=r.map(str::to_owned);
             for i in 0..16{if a[i]!=0x58{continue;}
-                assert!(lower("MnR03C00R01","mn_headwaters",[bx*4+i as i32%4,28+i as i32/4],b,&a,0x58,&roles,3));lower_count+=1;
+                assert!(lower("MnR03C00R01","mn_headwaters",[bx*4+i as i32%4,28+i as i32/4],b,&a,0x58,&roles,3));
+                use super::super::r20_buoy::{self,NATIVE_STOCK_DAY,STOCK_NIGHT,STOCK_DAY};
+                let indices=b"0022222220023322222300322230013222301003220311032220333022220020".map(|v|v-b'0');
+                for (light,source) in [(Light::Day,NATIVE_STOCK_DAY),(Light::Morning,NATIVE_STOCK_DAY),(Light::Night,STOCK_NIGHT)]{
+                    let mut t=BattleTransitionTile{indices,palette:source,priority_from_row:None};
+                    assert!(r20_buoy::paint_original_stock(&mut t,light));
+                    assert_eq!(t.indices,indices);assert_ne!(t.palette,source);
+                    assert!(!r20_buoy::paint_original_stock(&mut t,light));
+                }
+                let mut wrong=BattleTransitionTile{indices,palette:STOCK_DAY,priority_from_row:None};
+                assert!(!r20_buoy::paint_original_stock(&mut wrong,Light::Day));
+                lower_count+=1;
             }
         }
         assert_eq!((top_count,lower_count),(16,40));

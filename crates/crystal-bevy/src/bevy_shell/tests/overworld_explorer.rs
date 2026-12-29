@@ -576,6 +576,34 @@ fn route3_south_native_ornamental_pool_freezes_but_separate_river_stays_open() -
         ensure!(count_liquid(25,1)>40,"separate northern river didn't remain liquid");
         if frost {ensure!(count_liquid(31,12)==0,"enclosed ornamental pool still visibly liquid");}
         else {ensure!(count_liquid(31,12)>40,"warm original ornamental pool changed");}
+        // All forty original ring glyphs retain the exact original mask.
+        // Verify rendered RGB across the complete masked ring, not just the
+        // frozen pond's center: old daylight was still entirely blue.
+        let expected=match (frost,hour) {
+            (true,12)=>[[187,222,237],[177,207,224],[140,178,201],[77,119,155]],
+            (true,_)=>[[91,119,163],[82,112,155],[66,95,136],[42,70,114]],
+            (false,12)=>[[115,198,247],[90,189,239],[49,148,222],[41,66,132]],
+            _=>[[123,115,198],[41,41,140],[24,24,82],[0,0,0]],
+        };
+        let mask=b"0022222220023322222300322230013222301003220311032220333022220020";
+        let mut rings=0;
+        for bx in 14usize..18 {
+            let glyphs=match blocks[7*21+bx]{
+                0x38=>[88,88,20,20,88,88,20,20,88,88,88,88,88,88,88,88],
+                0x39=>[20,20,20,20,20,20,20,20,88,88,88,88,88,88,88,88],
+                0x3a=>[20,20,88,88,20,20,88,88,88,88,88,88,88,88,88,88],
+                _=>anyhow::bail!("native ornamental ring recipe changed"),
+            };
+            for (i,&glyph) in glyphs.iter().enumerate(){if glyph!=88{continue;}
+                let x=(bx*4+i%4)*8;let y=(28+i/4)*8;
+                for (j,&ink) in mask.iter().enumerate(){
+                    ensure!(pixels.get_pixel((x+j%8)as u32,(y+j/8)as u32).0[..3]==expected[(ink-b'0')as usize],
+                        "ornamental ring pigment differs at {x},{y}, hour {hour}, frost {frost}");
+                }
+                rings+=1;
+            }
+        }
+        ensure!(rings==40,"expected all original ornamental ring glyphs");
     }
     ensure!(runtime.data().maps[name].blocks==blocks);
     Ok(())

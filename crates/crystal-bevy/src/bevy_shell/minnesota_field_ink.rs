@@ -819,7 +819,7 @@ pub(super) fn seasonal_water_paint<'a>(
             return Some(Paint{slot,fill:Fill::Tile});
         }
         if raw=="BUOY" && r3_ornamental_pond::lower(name,&source.tileset.tileset_id,position,block,art,glyph,&roles,palette)
-            && r20_buoy::paint(frame,light,true) {
+            && r20_buoy::paint_original_stock(frame,light) {
             return Some(Paint{slot,fill:Fill::Tile});
         }
     }

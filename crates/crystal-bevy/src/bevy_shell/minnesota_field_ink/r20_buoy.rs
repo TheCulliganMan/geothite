@@ -43,6 +43,22 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,light:Light,stock:bool)->bool
     let morning=STOCK_DAY.map(|[r,g,b]|[(r>>3).saturating_add(1).min(31),(g>>3).saturating_sub(1),(b>>3).saturating_sub(1)].map(|q|(q<<3)|(q>>2)));
     let source=if stock{match light{Light::Day=>STOCK_DAY,Light::Night=>STOCK_NIGHT,Light::Morning=>morning}}else{light.illuminate(winter::WATER)};
     if tile.indices!=indices||tile.priority_from_row.is_some()||tile.palette!=source{return false;}
+    paint_frozen_ring(tile,light)
+}
+
+// The pre-field native daylight water palette is white and vivid GBC
+// blue. The regular landscape painter replaces it with STOCK_DAY later.
+// Route3's ornamental rim is selected before that pass; authenticate the
+// actual loaded raw palette, not the later display pigment. Both day and
+// morning share the same original water bank. Existing post-field callers
+// continue to use paint() unchanged.
+pub(super) const NATIVE_STOCK_DAY:Palette=[[255,255,255],[66,99,255],[8,33,255],[57,57,57]];
+pub(super) fn paint_original_stock(tile:&mut BattleTransitionTile,light:Light)->bool {
+    let source=if matches!(light,Light::Night){STOCK_NIGHT}else{NATIVE_STOCK_DAY};
+    if tile.indices!=SHAPE.map(|q|q-b'0')||tile.priority_from_row.is_some()||tile.palette!=source{return false;}
+    paint_frozen_ring(tile,light)
+}
+fn paint_frozen_ring(tile:&mut BattleTransitionTile,light:Light)->bool {
     // Match the real frozen basin's blue ice backdrop (including the dark
     // RTC phase), but keep the chain visibly distinct from traversable ice.
     let day:Palette=[[187,222,237],[177,207,224],[140,178,201],[77,119,155]];
