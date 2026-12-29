@@ -339,11 +339,13 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
     let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
     let (cx, cy) = (gx + x.rem_euclid(2), gy + y.rem_euclid(2));
-    let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-        .into_iter()
-        .all(|(a, b)| tree_at(cx + a, cy + b));
+    let interior = super::junction(cx, cy, &tree_at);
     tile.palette = if snow { [[236,247,254],[181,219,234],[80,140,148],[40,78,96]] } else { stand.inks() };
-    if snow { super::bare_woodland_floor(tile,x,y,interior); } else { tile.indices.fill(if interior { 3 } else { 0 }); }
+    if snow {
+        super::bare_woodland_floor(tile, x, y, interior);
+    } else {
+        super::leafy_floor(tile, [x, y], 3, &tree_at);
+    }
     // Layered low brush always belongs to an actual blocked anchor. Mature
     // crowns stamp over it below; where their shifted branches leave a gap,
     // this original lobed shrub still reads as a physical woodland barrier.

@@ -7391,7 +7391,7 @@ fn render_playfield(
                     {
                         surface.scenery.bind(
                             map, tileset, [start_x, start_y], effective_time_of_day, snow, active_frozen,
-                            &art.metatile_layout, &art.transition_tiles, data,
+                            art, &transition_tiles, &rendered.building_pixels, data,
                         );
                     }
                     surface.scenery.landmarks.draw(&render_sources, [start_x, start_y], data, snow);

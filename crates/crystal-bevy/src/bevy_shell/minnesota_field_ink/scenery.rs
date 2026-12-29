@@ -3,7 +3,7 @@
 //! reversible compositing so each frame uncovers the exact previous ground.
 use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y,
-    place_pixels::legends, tileset_collision_tokens,
+    TilesetArt, building_pixels, place_pixels::legends, tileset_collision_tokens,
 };
 use super::landscape::{Light, variation};
 use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
@@ -104,8 +104,9 @@ impl Scenery {
         time: &str,
         snow: bool,
         frozen: bool,
-        layout: &[u8],
-        tiles: &[BattleTransitionTile],
+        atlas: &TilesetArt,
+        viewport: &[BattleTransitionTile],
+        buildings: &building_pixels::Cache,
         data: &mut [u8],
     ) {
         let window = Window::new(start, time);
@@ -121,7 +122,19 @@ impl Scenery {
         // or the end of a Pokémon's run would pop in on a camera step.
         let end_x = ((window.left + W + 32) / 16).min(i32::from(map.attributes.width) * 2 - 1);
         let end_y = ((window.top + H + 32) / 16).min(i32::from(map.attributes.height) * 2 - 1);
-        let plants = understory::Plants::new(&field, layout, tiles, snow, self.morning);
+        let plants = understory::Plants::new(
+            &field, &atlas.metatile_layout, &atlas.transition_tiles, snow, self.morning,
+        );
+        // Sample the staggered crowns already drawn in the scrolling window,
+        // including its halo. A building may have replaced a forest square.
+        let tile_at = |x: i32, y: i32| {
+            let (u, v) = (x - window.left, y - window.top);
+            if !(0..W).contains(&u) || !(0..H).contains(&v) {
+                return None;
+            }
+            let slot = (v / 8 * (W / 8) + u / 8) as usize;
+            viewport.get(slot).filter(|_| !buildings.covers(slot))
+        };
         for y in (window.top - 32).max(0) / 16..=end_y {
             for x in (window.left - 80).max(0) / 16..=end_x {
                 let Some(cell) = field.cell(x, y) else { continue };
@@ -140,7 +153,7 @@ impl Scenery {
                     self.visitors.push(home);
                 }
                 if !field.reserved(x, y)
-                    && let Some(drift) = plants.draw(&field, [x, y], cell, seed, &mut put)
+                    && let Some(drift) = plants.draw(&field, [x, y], cell, seed, tile_at, &mut put)
                 {
                     self.drifts.push(drift);
                 }

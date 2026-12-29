@@ -175,6 +175,11 @@ pub(super) struct Cache {
 }
 
 impl Cache {
+    /// Whether a building occupies this slot in the current scrolling surface.
+    pub(super) fn covers(&self, slot: usize) -> bool {
+        self.owners.get(slot).is_some_and(Option::is_some)
+    }
+
     /// Building cutouts already shade their own terrain. Test the full plot,
     /// including the ring just outside the scrolling surface used by floor light.
     pub(super) fn shades_ground(

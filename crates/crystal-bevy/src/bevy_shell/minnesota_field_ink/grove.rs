@@ -350,6 +350,53 @@ fn bare_woodland_floor(tile:&mut BattleTransitionTile,x:i32,y:i32,dense:bool) {
     }
 }
 
+fn junction(x: i32, y: i32, tree_at: &impl Fn(i32, i32) -> bool) -> bool {
+    tree_at(x, y) && tree_at(x - 1, y) && tree_at(x, y - 1) && tree_at(x - 1, y - 1)
+}
+
+// A low layer of leaves behind the trunks. The middle twelve rows and
+// columns stay solid across the four quadrants of a dense junction.
+const BRUSH: Tree = [
+    b"......22..2.....",
+    b"...2221222222...",
+    b"..221122222222..",
+    b"..2122221221222.",
+    b".22222221222232.",
+    b"212122332222232.",
+    b"2222232223232222",
+    b".222322232221222",
+    b".23222222222222.",
+    b"222212222322222.",
+    b"2322222232222222",
+    b".222223322222232",
+    b"..2223322222322.",
+    b"..222222222223..",
+    b"....322223222...",
+    b".....2223.......",
+];
+
+fn leafy_floor(
+    tile: &mut BattleTransitionTile,
+    [x, y]: [i32; 2],
+    ink: u8,
+    tree_at: &impl Fn(i32, i32) -> bool,
+) {
+    tile.indices.fill(0);
+    let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
+    // Stamp across glyph boundaries in a consistent order. The fringe
+    // stays inside the four tree squares, even beside a narrow path.
+    for cy in gy..=gy + 1 {
+        for cx in gx..=gx + 1 {
+            if junction(cx, cy, tree_at) {
+                let seed = landscape::variation(cx, cy);
+                let size = 22 + (seed % 2) as i32;
+                let origin = [cx * 16 - x * 8 - size / 2, cy * 16 - y * 8 - size / 2];
+                stamp(tile, origin, &BRUSH, size, seed, [1, ink - 1, ink, 3]);
+            }
+        }
+    }
+}
+
 // An anchor may grow up and to the left only into other tree squares.
 // This lets rows overlap while every tree on the perimeter stays whole.
 pub(super) fn draw(
@@ -375,16 +422,16 @@ pub(super) fn draw(
     // Exposed corners open directly onto snow or straw. Keep the deep
     // shade under the smaller trees that fill a four-way junction.
     let (cx, cy) = (gx + (x & 1), gy + (y & 1));
-    let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-        .iter()
-        .all(|(dx, dy)| tree_at(cx + dx, cy + dy));
+    let interior = junction(cx, cy, &tree_at);
     if farm && !snowy && !interior {
         tile.palette[0] = super::prairie::STRAW;
     }
     if snowy {
         if farm { tile.palette[1]=[195,218,229];tile.palette[2]=[99,132,142]; }
         bare_woodland_floor(tile,x,y,interior);
-    } else {tile.indices.fill(if interior { 2 } else { 0 });}
+    } else {
+        leafy_floor(tile, [x, y], 2, &tree_at);
+    }
     if snowy && !interior && !tree_at(gx, gy + 1) {
         for (i, ink) in tile.indices.iter_mut().enumerate() {
             let u = left + i as i32 % 8;
@@ -458,9 +505,7 @@ pub(super) fn southern_stand(
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
     let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
     let (cx, cy) = (gx + x.rem_euclid(2), gy + y.rem_euclid(2));
-    let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-        .into_iter()
-        .all(|(a, b)| tree_at(cx + a, cy + b));
+    let interior = junction(cx, cy, &tree_at);
     tile.palette = if snow {
         [
             [236, 247, 254],
@@ -476,7 +521,11 @@ pub(super) fn southern_stand(
             [27, 76, 62],
         ]
     };
-    if snow { bare_woodland_floor(tile,x,y,interior); } else { tile.indices.fill(if interior { 2 } else { 0 }); }
+    if snow {
+        bare_woodland_floor(tile, x, y, interior);
+    } else {
+        leafy_floor(tile, [x, y], 2, &tree_at);
+    }
     // Ground visible beneath a crown's outer edge carries a soft root shadow,
     // not a rectangular wall of its own. Interior understory stays dense.
     if !interior && !tree_at(gx, gy + 1) {

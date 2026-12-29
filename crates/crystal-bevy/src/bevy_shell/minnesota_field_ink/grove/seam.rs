@@ -124,12 +124,17 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn redraw(tile:&mut BattleTransit
     if !f(gx,gy) {return false;}
     let (u,v)=(wx.rem_euclid(2)*8,wy.rem_euclid(2)*8);
     let (cx,cy)=(gx+wx.rem_euclid(2),gy+wy.rem_euclid(2));
-    let interior=[(0,0),(-1,0),(0,-1),(-1,-1)].into_iter().all(|(a,b)|f(cx+a,cy+b));
+    let interior = super::junction(cx, cy, &f);
     let w=style_weight(wx,wy);
     let salt=regional_meadows::salt("MnRochester");
     // Ground uses the owner's old lattice at the outside of the band.
-    if snow {bare_woodland_floor(tile,x,y,interior);}
-    else {tile.indices.fill(if interior{if side==Side::Orchard{2}else{3}}else{0});}
+    if snow {
+        bare_woodland_floor(tile, x, y, interior);
+    } else {
+        let ink = if side == Side::Orchard { 2 } else { 3 };
+        super::leafy_floor(tile, [wx, wy], ink, &f);
+    }
+    let floor = tile.indices;
     if side==Side::Rochester {
         let [lx,ly]=local(side,gx,gy);
         stamp(tile,[-u,-v],regional::understory(snow),16,hash(lx+salt,ly-salt)as usize,if snow{[0,1,2,3]}else{[1,2,2,3]});
@@ -143,7 +148,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn redraw(tile:&mut BattleTransit
         for (i,ink) in tile.indices.iter_mut().enumerate(){
             let px=wx*8+(i%8)as i32;let py=wy*8+(i/8)as i32;
             let grain=landscape::variation(px.div_euclid(2),py.div_euclid(2))%19;
-            *ink=if interior{if grain<3{3}else if grain==18{1}else{2}}
+            *ink=if floor[i] != 0 {if grain<3{3}else if grain==18{1}else{2}}
                 else if v+(i/8)as i32>=13&&grain<6{2}else{0};
         }
     }

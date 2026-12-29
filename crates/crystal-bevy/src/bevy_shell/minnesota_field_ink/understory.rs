@@ -62,8 +62,14 @@ impl Plants {
         Self { trees, ground, meadow, snow, morning, flowers }
     }
 
-    pub(super) fn draw(
-        &self, field: &Field<'_>, [x, y]: Point, cell: &str, seed: usize, put: &mut Pen<'_>,
+    pub(super) fn draw<'a>(
+        &self,
+        field: &Field<'_>,
+        [x, y]: Point,
+        cell: &str,
+        seed: usize,
+        tile_at: impl Fn(i32, i32) -> Option<&'a BattleTransitionTile>,
+        put: &mut Pen<'_>,
     ) -> Option<Drift> {
         let id = field.block(x, y)? as usize;
         let on = |mask: &[bool], x, y| field.block(x, y)
@@ -74,8 +80,20 @@ impl Plants {
         let (u, v) = (x * 16, y * 16);
         let snow = self.snow;
         let mut drift = false;
+        let tree = cell == "WALL" && forest(x, y);
+        let ground = cell == "TALL_GRASS" || (cell == "FLOOR" && on(&self.ground, x, y));
+        let mut near_trees = false;
+        if tree || ground {
+            let north = forest(x, y - 1);
+            let west = forest(x - 1, y);
+            let northwest = forest(x - 1, y - 1);
+            near_trees = north || west;
+            if tree || near_trees || northwest {
+                shade([u, v], [[northwest, north], [west, tree]], self.morning, tile_at, put);
+            }
+        }
         match cell {
-            "WALL" if forest(x, y) && bank(x, y + 1) => {
+            "WALL" if tree && bank(x, y + 1) => {
                 if x % 2 == 0 && forest(x + 1, y) && !field.reserved(x + 1, y) && seed % 6 == 0 {
                     snag(u + 2, v + 15, snow, put);
                 } else if x % 2 == 0 && !snow && seed % 3 == 1 {
@@ -88,21 +106,10 @@ impl Plants {
                 cattails(u + side, v + if side == 8 { 8 } else { 13 }, seed, put);
                 drift = seed % 5 == 0;
             }
-            "FLOOR" | "TALL_GRASS" => {
+            "FLOOR" | "TALL_GRASS" if ground && !snow => {
                 let grass = cell == "TALL_GRASS";
-                if !grass && !on(&self.ground, x, y) {
-                    return None;
-                }
-                let north = forest(x, y - 1);
-                let west = forest(x - 1, y);
-                if north || west {
-                    shade([u, v], seed, north, west, self.morning, put);
-                }
-                if snow {
-                    return None;
-                }
                 if !grass && on(&self.meadow, x, y)
-                    && (seed % 13 == 1 || (west || north) && seed % 4 == 0)
+                    && (seed % 13 == 1 || near_trees && seed % 4 == 0)
                 {
                     let flower = |x, y, h, put: &mut Pen<'_>| {
                         for i in 0..h {
@@ -136,23 +143,56 @@ impl Plants {
     }
 }
 
-fn shade([x, y]: Point, seed: usize, north: bool, west: bool, morning: bool, put: &mut Pen<'_>) {
-    // The low sun casts a longer shadow, with a broken fringe and flecks
-    // of direct light between successive lobes of the canopy.
-    for v in 0..16 {
-        for u in 0..16 {
-            let fringe = |i: i32| {
-                let center = 7 + (seed % 4) as i32;
-                let delta = (i - center).abs();
-                6 + i32::from(morning) * 3 - delta * delta / 13 + (i / 2) % 2
+fn shade<'a>(
+    [x, y]: Point,
+    trees: [[bool; 2]; 2],
+    morning: bool,
+    tile_at: impl Fn(i32, i32) -> Option<&'a BattleTransitionTile>,
+    put: &mut Pen<'_>,
+) {
+    // The receiving square spans the last two rows and columns of this
+    // 3x3 glyph window. One extra glyph up-sun covers the longest cast.
+    let mut canopy = [[&[0_u8; 64]; 3]; 3];
+    let mut visible = [[false; 3]; 3];
+    for row in 0..3 {
+        for col in 0..3 {
+            let Some(tile) = tile_at(x + col as i32 * 8 - 8, y + row as i32 * 8 - 8) else {
+                continue;
             };
-            let n = if north { fringe(u - v / 4) - v } else { -1 };
-            let w = if west { fringe(v - u / 4) - u } else { -1 };
-            let d = n.max(w);
-            if d >= 0 {
-                let alpha = if d == 0 { 29 } else if variation(x + u / 2, y + v) % 13 == 0 { 17 }
-                    else { (45 + d * 5).min(90) };
-                put(x + u, y + v, 0x173552, alpha as u8);
+            if trees[usize::from(row > 0)][usize::from(col > 0)] {
+                if tile.priority_from_row.is_some() {
+                    continue;
+                }
+                canopy[row][col] = &tile.indices;
+            }
+            visible[row][col] = true;
+        }
+    }
+    let covered = |u: usize, v: usize| canopy[v / 8][u / 8][v % 8 * 8 + u % 8] != 0;
+    // Project the silhouette down and right. Blend once even where two
+    // crowns meet, including the exposed lawn between branches and roots.
+    let casts = if morning {
+        [(1, 1, 10), (3, 2, 18), (5, 3, 22), (7, 4, 16), (8, 5, 8)]
+    } else {
+        [(1, 1, 10), (2, 1, 18), (3, 2, 22), (4, 3, 16), (5, 4, 8)]
+    };
+    for v in 8..24 {
+        for u in 8..24 {
+            if !visible[v / 8][u / 8] || covered(u, v) {
+                continue;
+            }
+            let mut alpha = 0;
+            for (dx, dy, weight) in casts {
+                if covered(u - dx, v - dy) {
+                    alpha += weight;
+                }
+            }
+            if alpha != 0 {
+                let (px, py) = (x + u as i32 - 8, y + v as i32 - 8);
+                if variation(px.div_euclid(2), py) % 13 == 0 {
+                    alpha /= 2;
+                }
+                put(px, py, 0x173552, alpha);
             }
         }
     }
