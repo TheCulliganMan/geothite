@@ -36,7 +36,7 @@ fn ease(t: f32) -> f32 {
 }
 
 impl Pose {
-    pub(super) fn sample(action: CastDrawing, aboard: bool, bike: bool, still: bool) -> Self {
+    pub(in crate::new_bark_actors) fn sample(action: CastDrawing, aboard: bool, bike: bool, still: bool) -> Self {
         let stage = match (action.stage, still) {
             (Stage::Cast(_), true) => Stage::Hold { bite: false },
             (Stage::Hook(_), true) => Stage::Hold { bite: true },

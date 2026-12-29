@@ -2490,6 +2490,10 @@ pub(crate) fn sync(
         if scale <= 0.0 || !scale.is_finite() || !world_foot.is_finite() {
             continue;
         }
+        // A transient Surf mount can suppress the standalone prop before
+        // the rider's sprite source changes. Preserve that source pose.
+        let bicycle = if mounted { prop_kind(actor) } else { role.prop }
+            .is_some_and(actor_props::PropKind::is_bicycle);
         let paddling = is_canoe(actor) && !mounted;
         let riding = surf_seat.is_some() || paddling;
         let cast = if regional && actor.id == VisualActorId::Player
@@ -2543,10 +2547,6 @@ pub(crate) fn sync(
             let old = state.instances.remove(&actor.id).unwrap();
             commands.entity(old.entity).despawn();
         }
-        // A transient Surf mount can suppress the standalone prop before
-        // the rider's sprite source changes. Preserve that source pose.
-        let bicycle = if mounted { prop_kind(actor) } else { role.prop }
-            .is_some_and(actor_props::PropKind::is_bicycle);
         if !state.instances.contains_key(&actor.id) {
             let _trace = crate::loading_trace::span("human.world_placement", || {
                 let cell = crate::tile_at_visual_point(

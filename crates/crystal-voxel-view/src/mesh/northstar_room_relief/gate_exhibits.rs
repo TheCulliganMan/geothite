@@ -8,7 +8,7 @@ use crystal_render_api::timber::Pane;
 use crystal_render_api::VisualWorldFrame;
 
 use super::{GridGeometry, Kit, Plan, Plot, TerrainMeshData, installation, plans};
-use crate::mesh::housewares::{Prop, Suite};
+use crate::mesh::housewares::{self, Prop, Suite};
 use crate::mesh::mothlight::windows;
 
 #[path = "gate_exhibits/displays.rs"]

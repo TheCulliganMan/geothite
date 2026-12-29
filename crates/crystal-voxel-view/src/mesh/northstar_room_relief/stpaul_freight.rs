@@ -52,7 +52,7 @@ fn fittings(i: usize) -> Vec<Prop> {
     use Suite::{LetterSort, Library, Parcels, Pressroom, Stationery, Weighhouse};
 
     let mut fixture = vec![Prop::new(Pressroom, "PressTable", [0.; 3])];
-    let mut set = |suite, name, x, y, z| {
+    let mut set = |suite, name, x, y: f32, z| {
         fixture.push(Prop::new(suite, name, [x, 10.255 + y, z]));
     };
     match i {
