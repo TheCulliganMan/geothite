@@ -62,3 +62,20 @@ existing crest-right owner, inside the prior whole-model extent. All
 original anatomy record ordering, eyes, roots, feet and hinges retained.
 Both preceding life stages remain exact. Actual native gameplay review
 pending; source tests check real bounded projection through the opening.
+
+## Exact0787 native side-view leaf canopy revision
+
+Native controlled Beetynamo pairing (model-state evidence, not an
+approved natural encounter arena) exposed narrow, overlapping bat-like
+leaf shapes and a spherical yellow head. All six mature dark-purple
+fronds now have broad, individually directed, physically folded and
+scalloped surfaces, with real raised veins and three distinct splayed
+depth planes. Each stalk is rooted using its own leaf's actual opposed
+surface coordinates. The crown is a tapered growing root with original
+bright cheek glint; its eye mesh and root supports remain unchanged.
+Original global and head bounds and every skin owner remain exact,
+as do both earlier evolutionary stages. All six mature stalks retain
+at least 95 actual closed-volume contacts with their parent fronds.
+Existing actual oblique clear-root aperture guard and added broad leaf,
+rooted stalk and exact envelope guard pass. CPU neutral source
+comparison only; native visible pose and motion must be reviewed.
