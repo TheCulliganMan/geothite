@@ -450,10 +450,17 @@ fn kettlurk_mirror_body_coverage(image: &image::RgbImage) -> Result<(), String> 
     };
     let left = fraction([335, 267, 490, 345]);
     let right = fraction([540, 250, 700, 320]);
-    if left < 0.12 || right < 0.12 {
+    // A real failed 1024x576 native idle frame had no model color pass
+    // but a blue blanket over the arena: both old body masks were >99.9%
+    // and the unoccupied near-floor control region was 100% blue. For
+    // 255 body-visible frames from the same exact idle/action capture,
+    // this floor region was 0..0.204% blue, including action effects.
+    // Only this exact mirror diagnostic uses a conservative 10% ceiling.
+    let near_floor = fraction([256, 350, 768, 400]);
+    if left < 0.12 || right < 0.12 || near_floor > 0.10 {
         return Err(format!(
-            "incomplete Kettlurk mirror body GPU target: left {:.1}%, right {:.1}% (each must be >=12%)",
-            left * 100., right * 100.,
+            "incomplete Kettlurk mirror body GPU target: left {:.1}%, right {:.1}%, near-floor blue {:.1}% (each body >=12%, floor <=10%)",
+            left * 100., right * 100., near_floor * 100.,
         ));
     }
     Ok(())
@@ -1638,6 +1645,32 @@ mod image_target_tests {
         assert!(!warmup.accepted);
         warmup.observe_readback_for(Ok(valid), "mirror");
         assert!(warmup.accepted);
+    }
+
+    #[test]
+    fn exact_kettlurk_mirror_rejects_blue_blanket_even_when_arena_and_body_masks_pass() {
+        use image::{Rgb, RgbImage};
+        // A textured blue blanket can pass generic arena diversity and
+        // fill both model masks while neither creature is visibly present.
+        // This reproduces the failed native idle frame's control-region mask.
+        let mut im = RgbImage::new(1024, 576);
+        for y in 0..576 {
+            for x in 0..1024 {
+                let color = if (x / 8 + y / 8) % 2 == 0 {
+                    [25, 86, 135]
+                } else {
+                    [84, 153, 184]
+                };
+                im.put_pixel(x, y, Rgb(color));
+            }
+        }
+        assert!(battle_arena_coverage(&im).is_ok(),
+            "generic arena alone cannot identify the blue blanket");
+        assert!(recording_battle_gpu_coverage(&im, false).is_ok(),
+            "do not change ordinary battle readiness");
+        let rejection = recording_battle_gpu_coverage(&im, true)
+            .expect_err("same blue color outside the bodies is not valid evidence");
+        assert!(rejection.contains("near-floor blue 100.0%"), "{rejection}");
     }
 
     #[test]
