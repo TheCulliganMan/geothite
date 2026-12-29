@@ -1015,15 +1015,15 @@ mod tests {
                 // A living breaker should retain localized white surf alongside
                 // genuinely blue water, not a fully white or cyan statue.
                 assert!(uv.iter().all(|t|t[1]<0.74));
-                assert!(uv.iter().filter(|t|t[1]>0.53).count()*100/n>=12);
-                assert!(uv.iter().filter(|t|t[1]<0.36).count()*100/n>=35);
+                assert!(uv.iter().filter(|t|t[1]>0.53).count()*100/n>=25);
+                assert!(uv.iter().filter(|t|t[1]<0.36).count()*100/n>=55);
                 assert!(part.pigments.iter().zip(&m.mesh.colors[first..first+n]).all(|(src, dst)|
                     dst[1]+1e-6>=src[1] && dst[0]<=src[0]+1e-6 && dst[2]<=src[2]+1e-6));
                 let live=&m.mesh.colors[first..first+n];
                 let white=live.iter().filter(|w|w[0]>w[1].max(w[2])).count()*100/n;
                 let cyan=live.iter().filter(|w|w[1]>w[0].max(w[2])).count()*100/n;
-                assert!((20..=31).contains(&white),"surface retains whitewater but not white marble");
-                assert!((30..=43).contains(&cyan),"cyan carries the wave surface");
+                assert!((33..=37).contains(&white),"surface retains whitewater but not white marble");
+                assert!((62..=67).contains(&cyan),"cyan carries the wave surface");
                 assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
             }
             if matches!(part.name.as_str(),"surface foam eddy ribbon"|"arm whitewater seam"|"palm whitewater seam") {
@@ -1059,13 +1059,13 @@ mod tests {
             let dominant=|j:usize|p.pigments.iter().filter(|w|w[j]>(0..3).filter(|&k|k!=j).map(|k|w[k]).fold(ink(w),f32::max)).count()*100/total;
             // Source has bright interrupted crests, deeper troughs and a true
             // black edge; the articulated distal water blades carry greater white coverage.
-            let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>23..=28,_=>24..=31};
+            let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>23..=28,"interwoven current"=>38..=42,_=>32..=37};
             assert!(white_range.contains(&dominant(0)),"{} white crest coverage",p.name);
             let cyan_range=if p.name=="webbed palm" {8..=15} else if p.name=="swept horn" {30..=35} else {23..=34};
             assert!(cyan_range.contains(&dominant(1)),"{} cyan coverage",p.name);
-            let dark_range=if p.name=="swept horn" {20..=25} else {28..=45};
+            let dark_range=if p.name=="swept horn" {20..=25} else if p.name=="interwoven current" {12..=16} else {18..=22};
             assert!(dark_range.contains(&dominant(2)),"{} indigo trough coverage",p.name);
-            assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=if p.name=="swept horn" {18} else {8},"{} ink edge coverage",p.name);
+            assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=if p.name=="swept horn" {18} else {14},"{} ink edge coverage",p.name);
         }
         assert_eq!(parts.iter().filter(|p|p.name=="raised blade of spiral foam").count(),2);
         // The guardian is a living breaker, not a helmet and armored
@@ -1186,10 +1186,10 @@ mod tests {
             // primary crest but require a distinctly flattened lower
             // diagonal return sheet; do not flatten the upper crest.
             let primary=ratio(streams[0],r);
-            if r==29 { assert!((0.55..0.65).contains(&primary)); }
+            if r==29 { assert!((0.66..0.76).contains(&primary)); }
             else { assert!((0.65..0.96).contains(&primary)); }
             let inner=ratio(streams[1],r);
-            let expected=match r {11=>0.37..0.43,17=>0.29..0.34,23=>0.24..0.28,29=>0.30..0.35,_=>unreachable!()};
+            let expected=match r {11=>0.23..0.29,17=>0.16..0.21,23=>0.12..0.16,29=>0.15..0.19,_=>unreachable!()};
             assert!(expected.contains(&inner));
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
@@ -1253,13 +1253,20 @@ mod tests {
             .min_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
                 .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
         let inner=parts.iter().filter(|p|p.name=="interwoven current").nth(1).unwrap();
-        assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>140);
-        assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>13);
+        // The taller thin falling sheet is continuously seated in the primary
+        // breaker at each of its 29 physical cross sections, rather than
+        // relying on a thick low blob to accumulate intersection vertices.
+        for ring in apron.positions[1..apron.positions.len()-1].chunks_exact(18) {
+            assert!(ring.iter().filter(|&&v|inside(primary,v)).count()>=2,
+                "each physical sheet section must meet the primary current");
+        }
+        assert!(apron.positions.iter().filter(|&&v|inside(primary,v)).count()>=98);
+        assert!(apron.positions.iter().filter(|&&v|inside(inner,v)).count()>=10);
         let width=|ring:usize|(0..9).map(|i|{
             let j=1+18*ring+i;
             Vec3::from_array(apron.positions[j]).distance(Vec3::from_array(apron.positions[j+9]))
         }).fold(0.,f32::max);
-        assert!(width(26)<0.70*width(5)&&width(27)<0.65*width(5),"the lower wave must flare into a continuous broad triangular splash");
+        assert!((0.78..0.83).contains(&(width(26)/width(5))) && (0.70..0.75).contains(&(width(27)/width(5))) && (0.51..0.56).contains(&(width(28)/width(5))),"the lower wave must flare into a continuous broad triangular splash");
         // The lower return is now a shallow spindrift ribbon: fewer
         // high shin-like vertices, more of its actual sheet in the pool,
         // and real contact in both the living apron and original foot.
@@ -1279,7 +1286,7 @@ mod tests {
             });
             let minimum=diameters.clone().fold(f32::INFINITY,f32::min);
             let maximum=diameters.fold(0.,f32::max);
-            assert!(minimum<2.0&&(26. .. 31.).contains(&maximum)&&minimum/maximum<0.075,
+            assert!(minimum<2.1&&(31. .. 35.).contains(&maximum)&&minimum/maximum<0.075,
                 "upper current stays broad but thins to an actual flowing sheet");
         }
 
@@ -1297,7 +1304,7 @@ mod tests {
             let a=1+20*ring+j;
             Vec3::from_array(primary.positions[a]).distance(Vec3::from_array(primary.positions[a+10]))
         }).sum::<f32>()/10.;
-        assert!(diameter(17)>31.&&diameter(29)<20.&&diameter(32)<21.);
+        assert!((28. ..31.).contains(&diameter(17)) && (15. ..17.).contains(&diameter(29)) && (14. ..16.).contains(&diameter(32)));
         let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
         let (lo,hi)=crate::species_rig::point_bounds(points);
         // Exact344 native showed a tiny crown swallowed by an almost

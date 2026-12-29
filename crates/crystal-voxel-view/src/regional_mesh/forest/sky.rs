@@ -76,10 +76,11 @@ mod kettlurk_shape_tests {
         // degree angles as well. No reliance on camera compensation.
         let height=m.mesh.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)
             -m.mesh.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
-        for (degrees,min_width,min_gap,min_arm_span) in [
-            (0.0_f32,1.05,20,80.0),
-            (45.0,0.77,0,75.0),(-45.0,0.77,7,60.0),
-            (90.0,0.68,8,36.0),(-90.0,0.68,8,36.0),
+        for (degrees,min_width,min_arm_span) in [
+            (0.0_f32,1.05,80.0),
+            (30.0,0.90,75.0),(-30.0,0.90,75.0),
+            (45.0,0.77,75.0),(-45.0,0.77,60.0),
+            (90.0,0.68,36.0),(-90.0,0.68,36.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
             let project=|p:[f32;3]|[p[0]*cos+p[2]*sin,p[1]];
@@ -99,7 +100,7 @@ mod kettlurk_shape_tests {
             let body_tris=m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/")))
                 .flat_map(|p|m.mesh.indices[p.indices.clone()].chunks_exact(3))
                 .map(|tri|[project(m.mesh.positions[tri[0] as usize]),project(m.mesh.positions[tri[1] as usize]),project(m.mesh.positions[tri[2] as usize])]).collect::<Vec<_>>();
-            for y in [41.,51.,55.,59.,63.,67.] {
+            for y in [41.,51.,55.,59.,63.,67.,70.,73.,76.] {
                 let occupied=(-48..=48).map(|x|body_tris.iter().any(|[a,b,c]| {
                     let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
                     if den.abs()<1e-8 {return false;}
@@ -113,26 +114,14 @@ mod kettlurk_shape_tests {
                 for &hit in &occupied[first..=last] {
                     if hit {run=0;} else {run+=1;gap=gap.max(run);}
                 }
-                if y==41. {
-                    // Actual ec3 native had an enormous near-circular
-                    // torso hole. The lower return now crashes into
-                    // the sheet: much narrower low aperture in every
-                    // view, while the characteristic upper aperture stays.
-                    let max_low=2;
-                    assert!(gap<=max_low,"lower breaker remains a circular hole at {degrees}: {gap}");
-                } else if degrees==0. && y<=63. {
-                    // Actual c57 showed a huge circular hole. Require a
-                    // triangular rising aperture above a contiguous splash,
-                    // not a large constant-radius loop. The high y67 opening
-                    // and all other view checks below stay in effect.
-                    let expected=if y==51. {2..=6} else if y==55. {8..=14}
-                        else if y==59. {15..=22} else {20..=31};
-                    assert!(expected.contains(&gap),"diagonal wave aperture at y{y}: {gap}");
-                } else if min_gap == 0 {
-                    assert!(gap<=2 && last-first>=20, "oblique view must reveal one continuous wave curtain");
-                } else {
-                    assert!(gap>=min_gap,"no visible interior opening at {degrees}° y{y}: {gap}");
-                }
+                // The real fefd battle still displayed the old large ring. The
+                // lower/middle apron must now truly close in all views; only
+                // an upper diagonal notch may remain in the exposed side.
+                let max_gap=if y<=51. {5} else if degrees==0. || degrees==30. || degrees==45. {3}
+                    else if degrees.abs()==90. {9} else {16};
+                assert!(last-first>=20 && gap<=max_gap, "continuous plunging curtain at {degrees} y{y}: {gap}");
+                if matches!(degrees,-30. | -45.) && y==70. { assert!((9..=16).contains(&gap),"small upper curl opening survives on the exposed side"); }
+                if y==76. { assert!(gap<=2,"crest remains physically joined"); }
             }
         }
         let arc_depths=m.parts.iter().filter(|p|p.name.contains("/interwoven current-")).map(|p| {

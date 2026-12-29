@@ -17,7 +17,7 @@ def live_mix(label,w):
  # Studio uses the same vertex pigment binding as the native Rust view.
  # The editable native four-ink weights remain separate and unmodified.
  if label in ('narrow angular spectral eye socket','tiny pointed spectral gaze','sharp angled brow blade','swept horn','forked crown crest'):return w
- transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.43,.36),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.10,.30),'interwoven current':(.24,.38),'slanted neck and shoulder surge':(.12,.36)}
+ transfers={'surface foam eddy ribbon':(.015,.30),'raised blade of spiral foam':(.015,.30),'foaming foot spur':(.015,.30),'arm whitewater seam':(.015,.30),'palm whitewater seam':(.015,.30),'upper current arm':(.43,.36),'webbed palm':(.75,.60),'curved web finger':(.23,.50),'dark angular inner current cut':(.10,.33),'dark angular upper current cut':(.10,.33),'angular water mask':(.10,.30),'interwoven current':(.10,.50),'slanted neck and shoulder surge':(.12,.36)}
  a,b=transfers.get(label,(.15,.42) if label.startswith('jagged base spray blade') else (.38,.38))
  x,y,z,k=w
  return(x*(1-a),y+x*a+z*b,z*(1-b),k)
@@ -28,7 +28,7 @@ def material(species):
  for j,c in enumerate(((1,1,1),*PALS[species])):
   c=tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in c)
   n=nodes.new('ShaderNodeVectorMath');n.operation='SCALE';n.inputs[0].default_value=c;links.new(sep.outputs[j],n.inputs['Scale']);results.append(n.outputs['Vector'])
- a=nodes.new('ShaderNodeVectorMath');a.operation='ADD';links.new(results[0],a.inputs[0]);links.new(results[1],a.inputs[1]);b=nodes.new('ShaderNodeVectorMath');b.operation='ADD';links.new(a.outputs['Vector'],b.inputs[0]);links.new(results[2],b.inputs[1]);links.new(b.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);rough=nodes.new('ShaderNodeMath');rough.operation='MULTIPLY_ADD';links.new(sep.outputs[0],rough.inputs[0]);rough.inputs[1].default_value=.36;rough.inputs[2].default_value=.46;links.new(rough.outputs[0],nodes.get('Principled BSDF').inputs['Roughness']);nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.23;nodes.get('Principled BSDF').inputs['IOR'].default_value=1.333;return mat
+ a=nodes.new('ShaderNodeVectorMath');a.operation='ADD';links.new(results[0],a.inputs[0]);links.new(results[1],a.inputs[1]);b=nodes.new('ShaderNodeVectorMath');b.operation='ADD';links.new(a.outputs['Vector'],b.inputs[0]);links.new(results[2],b.inputs[1]);links.new(b.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);rough=nodes.new('ShaderNodeMath');rough.operation='MULTIPLY_ADD';links.new(sep.outputs[0],rough.inputs[0]);rough.inputs[1].default_value=.36;rough.inputs[2].default_value=.46;links.new(rough.outputs[0],nodes.get('Principled BSDF').inputs['Roughness']);nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.12;nodes.get('Principled BSDF').inputs['IOR'].default_value=1.333;return mat
 
 def part(species,name,joint,rows,sides,sample):
  verts=[];weights=[];faces=[]
@@ -98,20 +98,22 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
  # cross-sections. Horns, gaze and distal claws alone remain razor sharp.
  fluid=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam','slanted neck and shoulder surge') or label.startswith('jagged base spray blade')
  tension=.49 if fluid else .32
- curve=(lambda t:flowing_curve(points,t)) if fluid else (lambda t:catmull(points,t,tension))
- for j in range(rows+1):
-  t=j/rows;p=curve(t);axis=(curve(min(1,t+.003))-curve(max(0,t-.003))).normalized();u=axis.cross(Vector((0,0,1))).normalized()
-  if u.length<.6:u=axis.cross(Vector((1,0,0))).normalized()
-  if fluid and frames:
-   # Parallel transport: a fixed world-axis cross product flips when the
-   # curl/torrent runs into that axis, producing the old folded ice facets.
-   # Carry the preceding cross-section through the actual curve instead.
-   prev_u,prev_v=frames[-1][1:]
-   projected=prev_u-axis*prev_u.dot(axis)
-   if projected.length<.06:projected=prev_v-axis*prev_v.dot(axis)
-   u=projected.normalized()
-   if u.dot(prev_u)<0:u=-u
-  v=u.cross(axis).normalized();frames.append((p,u,v))
+ base_curve=(lambda t:flowing_curve(points,t)) if fluid else (lambda t:catmull(points,t,tension))
+ curve=base_curve
+ def make_frames(path):
+  result=[]
+  for j in range(rows+1):
+   t=j/rows;p=path(t);axis=(path(min(1,t+.003))-path(max(0,t-.003))).normalized();u=axis.cross(Vector((0,0,1))).normalized()
+   if u.length<.6:u=axis.cross(Vector((1,0,0))).normalized()
+   if fluid and result:
+    prev_u,prev_v=result[-1][1:]
+    projected=prev_u-axis*prev_u.dot(axis)
+    if projected.length<.06:projected=prev_v-axis*prev_v.dot(axis)
+    u=projected.normalized()
+    if u.dot(prev_u)<0:u=-u
+   v=u.cross(axis).normalized();result.append((p,u,v))
+  return result
+ frames=make_frames(curve)
  def sample(t,a):
   # The local frame follows the swept volume rather than snapping
   # surface strips to the nearest loft ring. Continuous interpolation
@@ -134,6 +136,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   skew=(.035 if fluid else .11 if serrated else .045)*math.sin(t*(7 if fluid else 13)+phase)
   W=width(t)*r*(1+skew*u+(.44 if label=='raised blade of spiral foam' else .13 if fluid else .46 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*((.96+.04*abs(f)) if fluid else (.85+.15*abs(f)));
+  if label=='interwoven current':
+   # Authored falling faces keep the transported orthonormal frame
+   # but become broad, shallow water curtains after the crest.
+   gate=clamp((t-.34)/.20)*clamp((1-t)/.13) if phase>=0 else clamp((t-.12)/.22)*clamp((1-t)/.14)
+   gate=gate*gate*(3-2*gate)
+   W*=1+(0.08 if phase>=0 else 0.14)*gate
+   D*=1-(0.28 if phase>=0 else 0.32)*gate
   if label=='interwoven current' and phase>=0:
    # A descending waterfall neck narrows into the flaring base, rather
    # than retaining the equal tube thickness of a manufactured ring.
@@ -262,6 +271,31 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     # Outer falling curtain stops curling up into the low ring.
     # Continue its physical fall outward before meeting the existing apron.
     pos.x+=10.5*math.exp(-((y-17.)/19.)**2)*(y*y/(y*y+100.))
+  if label=='interwoven current':
+   # The falling faces carry broad cyan water and long delicate
+   # pale veins, never a solid navy metallic girdle.
+   vein=clamp((.14-abs(math.sin(5.6*paint_u+.7*math.sin(5*t+phase))))*6.0)
+   rim=clamp((abs(paint_u)-.80)*5.0)
+   trough=clamp((-paint_f-.18)*2.0)
+   white=max(.55*vein,.76*rim,.64*col[0])
+   white=max(white,.62*clamp((t-.62)*2.8)*(.38+.62*rim))
+   dark=.83*trough
+   ink=.74*clamp((-paint_u-.82)*6.0)
+   col=pigment(white*(1-ink),.99*(1-white)*(1-dark)*(1-ink),.98*(1-white)*dark*(1-ink))
+  if label=='upper current arm':
+   # A smooth bijective world-x/z shear, not a per-ring fold:
+   # a steeper waterfall shoulder without altering the distal
+   # x/z silhouette or actual finger-bearing cross-section.
+   sx=abs(pos.x);sz=abs(pos.z)
+   drop=clamp((sx-18.)/23.)*clamp((70.-sx)/23.)*clamp((24.-sz)/18.)
+   drop=drop*drop*(3.-2.*drop)
+   pos.y-=(7.5 if phase<0 else 7.8)*drop
+   edge=clamp((abs(paint_u)-.86)*7.0)
+   vein=clamp((.16-abs(math.sin(4.6*paint_u+.65*math.sin(t*5+phase))))*5.0)
+   white=max(col[0]*.80,.70*vein,.78*edge)
+   dark=.78*clamp((-paint_f-.12)*2.1)
+   ink=.70*clamp((-paint_u-.82)*6.0)
+   col=pigment(white*(1-ink),.98*(1-white)*(1-dark)*(1-ink),.96*(1-white)*dark*(1-ink))
   if label=='forked crown crest':
    # Indigo wedge with a narrow bright wave edge, both sides of the
    # actual two-pronged crown retain dark silhouette from native views.
@@ -289,7 +323,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   dt=Vector(sample(min(1,t+.001),a)[0])-Vector(sample(max(0,t-.001),a)[0])
   da=Vector(sample(t,a+.008)[0])-Vector(sample(t,a-.008)[0])
   n=dt.cross(da).normalized()
-  if n.dot(p-spread(curve(t),t))<0:n=-n
+  if label=='interwoven current' or (label=='upper current arm' and .10<t<.67):
+   # The actual vertical sheeting/sheer displacement changes the centre
+   # of the cross-section. Use its physical opposite point, not the
+   # old rounded spline axis, to keep the thin extruded foam wound out.
+   radial=p-Vector(sample(t,a+PI)[0])
+  else:radial=p-spread(curve(t),t)
+  if n.dot(radial)<0:n=-n
   return p,n
  if label=='interwoven current':
   CURRENT_SAMPLES.append(surface_normal)
@@ -344,9 +384,9 @@ def crash_apron(t,a):
  r=stip(t)**.42
  # Large spreading low splash, sloping narrow crest. All source root
  # and physical extent anchors remain the original primary/feet.
- y=1.2+71.0*t
- x=-8+48*t + r*(36.5-15*t)*math.copysign(abs(u)**.82,u)
- z=18-39*t + r*(20.5-9*t)*math.copysign(abs(v)**.68,v)
+ y=1.2+81.0*t
+ x=-10+26*t+4.0*wave(t) + r*(38.0-10*t)*math.copysign(abs(u)**.82,u)
+ z=18-39*t + r*(23.0-8*t)*math.copysign(abs(v)**.68,v)
  # Angled plunging wash: the rising edge is visibly triangular; the
  # rounded bottom lip is gone. Broken water runs down the same sheet.
  y+=r*(5.2*max(0,u)-3.4*max(0,-u))*wave(t)
@@ -409,7 +449,7 @@ for side in (-1,1):
  part(name,'narrow angular spectral eye socket','lid_0',12,14,slit)
  def focus(t,a):
   r=stip(t)**.48;u,f=section(a);x=side*(12.4-2.1*t)+side*.53;y=92.6-1.45*t;z=9.9+8.1*t
-  return headturn((x+.25*r*f,y+2.20*r*u,z)),pigment(.96,.04,0)
+  return headturn((x+.40*r*f,y+2.38*r*u,z)),pigment(.96,.04,0)
  part(name,'tiny pointed spectral gaze','focus_0',12,14,focus)
  def ridge(t,a):
   r=stip(t)**.53;u,f=section(a);x=side*(12.55-2.6*t);y=94.05-1.8*t;z=7.8+11.3*t
