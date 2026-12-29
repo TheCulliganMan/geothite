@@ -1177,8 +1177,15 @@ mod tests {
         assert!(span(streams[0],2)>2.5*span(streams[1],2), "one dominant breaker, not two equal narrow tubes");
         assert!(streams.iter().all(|p|p.positions.iter().any(|v|v[1]<1.)));
         for r in [11,17,23,29] {
-            assert!((0.65..0.96).contains(&ratio(streams[0],r)));
-            assert!((0.40..0.70).contains(&ratio(streams[1],r)));
+            // Actual ec3 native displayed a round loop: retain the deep
+            // primary crest but require a distinctly flattened lower
+            // diagonal return sheet; do not flatten the upper crest.
+            let primary=ratio(streams[0],r);
+            if r==29 { assert!((0.55..0.65).contains(&primary)); }
+            else { assert!((0.65..0.96).contains(&primary)); }
+            let inner=ratio(streams[1],r);
+            let expected=match r {11=>0.37..0.43,17=>0.29..0.34,23=>0.24..0.28,29=>0.30..0.35,_=>unreachable!()};
+            assert!(expected.contains(&inner));
             for arm in KETTLURK.parts.iter().filter(|p|p.name=="upper current arm") {
                 assert!(ratio(arm,r)<0.17);
             }
@@ -1259,7 +1266,7 @@ mod tests {
         // height and real shoulder depth, but never moves the raw feet or
         // any motion-owner hinge. The new measured envelope is explicit.
         assert!(lo.abs_diff_eq(Vec3::new(-91.6961,0.,-58.09369),0.0001));
-        assert!(hi.abs_diff_eq(Vec3::new(95.29504,133.01256,57.12847),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(95.29504,133.6138,57.12847),0.0001));
         // Exact9a5 native side pairs still silhouetted the two arms
         // inside the main loop. The outer hanging sheets now have
         // genuine geometric separation at the battle-facing angles,

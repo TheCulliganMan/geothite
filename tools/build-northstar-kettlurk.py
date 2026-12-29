@@ -234,6 +234,26 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    # continuous upper wave rather than a nearly exposed root.
    root=math.exp(-((pos.x-15)/11)**2-((pos.y-81)/9)**2-((pos.z+8)/10)**2)*clamp((pos.z+30)/8)
    pos.y-=4.2*root;pos.z+=1.4*root
+  if label=='interwoven current':
+   # Continuous deforming wave surface: upper crest stays rooted, while
+   # the returning current spreads across the lower centre into a
+   # diagonal sheet, giving the upper aperture a slanted, tapering
+   # bottom instead of a mathematically round donut.
+   y=pos.y; x=pos.x
+   gate=math.exp(-((y-35.)/23.)**2)*clamp((y-2.)/9.)*clamp((83.-y)/18.)
+   if phase<0:
+    # Local horizontal shear moves the inner high face inwards and
+    # broadens its positive-facing sheet, not its side-view depth.
+    center=-24.+.55*max(0.,55.-y)
+    offset=x-center
+    pos.x+=gate*(14.5+16.5*math.tanh(offset/14.))
+    # In the side view the lower sheet also folds into the main
+    # falling water. Converge only below the genuine high aperture.
+    pos.z-=11.0*math.exp(-((y-27.)/14.)**2)*(y*y/(y*y+100.))
+   else:
+    # Outer falling curtain stops curling up into the low ring.
+    # Continue its physical fall outward before meeting the existing apron.
+    pos.x+=10.5*math.exp(-((y-17.)/19.)**2)*(y*y/(y*y+100.))
   if label=='forked crown crest':
    # Indigo wedge with a narrow bright wave edge, both sides of the
    # actual two-pronged crown retain dark silhouette from native views.
@@ -323,8 +343,8 @@ def mask(t,a):
  # Broad swept head crest rises ABOVE the shoulder wave. Its root
  # and actual lateral eyes retain the original physical attachment.
  crown=clamp((.73-t)/.29)*clamp((t-.06)/.17)*clamp((v+.16)*1.8)
- y+=13.2*crown
- w*=1+.20*clamp((.64-t)/.33)*clamp((t-.06)/.17)
+ y+=14.2*crown
+ w*=1+.68*clamp((.64-t)/.33)*clamp((t-.06)/.17)
  z-=3.5*crown
  pos=headturn((x+w*u,y+h*v,z))
  foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
@@ -365,8 +385,8 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  # Growth starts after each real authored crest hinge/root.
  horn=[headturn((x*(1+.37*clamp((y-96)/18)),y+15.2*clamp((y-96)/20),z-8*clamp((y-96)/18))) for x,y,z in horn]
  fork=[headturn((x*(1+.32*clamp((y-96)/14)),y+12.2*clamp((y-96)/18),z-4*clamp((y-96)/14))) for x,y,z in fork]
- blade('swept horn',crest,horn,lambda t:11.6-3.6*t+4.0*wave(t),lambda t:5.1-1.5*t,24,18,s*.5,False,True,True)
- blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t,lambda t:3.1,20,16,s*.7,False,True,True)
+ blade('swept horn',crest,horn,lambda t:11.6-3.6*t+11.0*wave(t),lambda t:5.1-1.5*t+3.2*wave(t),24,18,s*.5,False,True,True)
+ blade('forked crown crest',crest,fork,lambda t:9.3-2.8*t+7.8*wave(t),lambda t:3.1+2.4*wave(t),20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
   upper=[(-15,80,0),(-31,79,2),(-54,74,4),(-68,65,8),(-75,53,14),(-72,42,24),(-74,31,34),(-75,21,39),(-75,16,40)]

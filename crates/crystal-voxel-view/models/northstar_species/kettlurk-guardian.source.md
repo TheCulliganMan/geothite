@@ -80,3 +80,40 @@ hits in its first 97 vertices; the source guard requires more than 45.
 This is a CPU source geometry comparison, not native gameplay or
 motion approval. Native opposing-camera idle, action, return and
 rig-motion budget must be repeated.
+
+### Exact ec3 native review: asymmetric lower breaker and broad crown
+
+The exact ec3 outward-arm native comparison still disclosed a circular
+body around the central hole. The new continuous geometric deformation
+shears the existing inner current toward the lower centre and widens it
+into a diagonal sheet; the lower part folds back in depth toward the
+main water. The main breaker now drops through a shallow, skewed wash
+instead of curling evenly around the opening. The actual projected
+lower opening at source y=41 has narrowed from 38.0 to 20.1 front,
+40.8 to 23.4 at 30 degrees and 9.7 to 5.6 from both side views. The
+upper five height/view opening and body-width tests remain unchanged;
+the additional low-aperture guard rejects the original circular hole.
+The earlier rerouted-curve attempt was discarded because its actual
+normals folded through themselves. The adopted smooth deformation has
+only one primary ring-neighbor normal below 0.8, none below 0.75, and
+no abrupt inner ring normals. Its distinct flattened return ratios
+are now explicitly narrow-guarded at the actual four bearing rings.
+
+The larger real head crest and broadened paired swept horns/forks have
+actual closed volume contact with the original mask: horn roots
+158/143 and fork roots 126/122. Both large hanging exterior arms and
+all their raw hinge/part/foot data remain byte-identical. Their original
+oblique and side projection minimums pass, with pure side visible
+outside-body arm vertices 134 and 129. Upper foam still intersects
+the main wave at 475 vertices; all original color, UV and motion-skin
+source guards pass. New measured raw maximum y 133.6138 (previous
+133.01256), same raw x/z extents and exact raw floor. This intentional
+crown shape changes normalized bounds/anchors slightly, not global
+scaling or the camera.
+
+13 changed manifold records, 34 exactly unchanged, 47 parts and
+16,484 vertices / 32,780 triangles. Exact source guards all pass,
+including the new projected lower aperture. CPU source preview shows
+a more asymmetric lower wash but the upper aperture remains a
+stylized hollow curl, as in the original sprite. Native idle/action/
+return and fit must be reviewed before visual acceptance.
