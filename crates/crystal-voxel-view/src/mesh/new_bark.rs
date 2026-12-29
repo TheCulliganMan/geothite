@@ -3019,7 +3019,20 @@ fn surface_material(
             && (0xe6..=0xf3).contains(&cells[world].source.metatile_id)
             && sample.tileset_id.as_ref()=="kanto" && sample.tile_index==0x2c
             && material==GroundMaterial::Lawn;
-        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor && !shiner_forest_floor {
+        // The exact C7/C8 motifs are private art, but their admitted
+        // physical wavelets use the genuine neighboring Johto water
+        // sampler. The ordinary cross-bank guard left this underlay
+        // as a hard blue atlas square instead of the moving lake.
+        // Require the completed original motif claim and original
+        // center glyph; no unrelated private painting gains admission.
+        let shiner_water_bed = map == "MnR15C00R00"
+            && owner == Some("northstar/shiner-water-wildlife")
+            && super::shiner_water_wildlife::source(&cells[world].source)
+            && sample.tileset_id.as_ref() == "johto"
+            && sample.metatile_id == 0x35
+            && sample.tile_index == 0x14
+            && material == GroundMaterial::Water;
+        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor && !shiner_forest_floor && !shiner_water_bed {
             return None;
         }
         // Water beds beneath the complete harbor models were authored at
@@ -3080,6 +3093,7 @@ fn surface_material(
             && !kanto_rock_bed
             && !buoy_bed
             && !route19_rock_bed
+            && !shiner_water_bed
         {
             return None;
         }
@@ -12037,6 +12051,31 @@ mod streamed_grove_bounds_tests {
             }
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn shiner_wildlife_bed_accepts_only_complete_raw_center_and_local_water() {
+    let mut animal=super::tests::source_with_tile(0xc7,1,1,0xc6);
+    animal.tileset_id="mn_shiner_narrows".into();
+    let donor=super::tests::source_with_tile(0x35,0,0,0x14);
+    let mut view=super::tests::frame(2,1,vec![animal,donor]);
+    let g=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let y=CellShape::Water.surface_height(8.);
+    let p=[[0.,y,0.],[0.,y,8.],[8.,y,8.],[8.,y,0.]];
+    let claims=[Some("northstar/shiner-water-wildlife"),None];
+    let check=|f:&crystal_render_api::VisualWorldFrame,map:&str,owner:&[Option<&str>]|{
+        let cells=f.tiles.iter().collect::<Vec<_>>();
+        surface_material(map,&p,[0.,1.,0.],&cells[1].source,&cells,&g,owner)
+    };
+    assert_eq!(check(&view,"MnR15C00R00",&claims),Some(GroundMaterial::Water));
+    assert_eq!(check(&view,"MnR15C00R00",&[None,None]),None);
+    assert_eq!(check(&view,"MnR14C00R00",&claims),None);
+    view.tiles[0].source.tile_index=0x90;
+    assert_eq!(check(&view,"MnR15C00R00",&claims),None);
+    view.tiles[0].source.tile_index=0xc6;
+    view.tiles[1].source.metatile_id=0x58;
+    assert_eq!(check(&view,"MnR15C00R00",&claims),None);
 }
 
 #[cfg(test)]

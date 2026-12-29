@@ -354,6 +354,39 @@ mod tests {
         let clear = build(&view);
         assert_eq!(clear.textured.positions.len(), 12 * 4);
         assert!(!clear.solid.positions.is_empty());
+        // Exact runtime-shaped card replacement initially borrows a
+        // still-water corner. The completed world finish must promote
+        // all twelve cells to a genuine local animated source.
+        let a = view.tiles[1].texture.clone();
+        let b = view.tiles[2].texture.clone();
+        view.tiles[1].animation_frames = Some(vec![a, b].into());
+        let mut finished = build(&view);
+        let cells = view.tiles.iter().collect::<Vec<_>>();
+        super::super::new_bark::polish_world_surfaces_from_frame(
+            &mut finished,
+            &view,
+            &cells,
+            &g,
+            &vec![CellShape::Water; 128],
+        );
+        let (l, r, t, b) = g.uv(1, 0);
+        let expected = [[l, t], [l, b], [r, b], [r, t]];
+        assert_eq!(finished.textured.positions.len(), 48);
+        assert!(
+            finished
+                .textured
+                .uvs
+                .chunks_exact(4)
+                .all(|uv| uv == expected)
+        );
+        assert!(
+            finished
+                .authored_cells
+                .iter()
+                .filter(|c| c.is_some())
+                .count()
+                == 12
+        );
         view.snow_ground = Some(true);
         let snow = build(&view);
         assert_eq!(clear.textured.positions, snow.textured.positions);
