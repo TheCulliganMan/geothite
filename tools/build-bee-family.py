@@ -1,5 +1,5 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-bee-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
 ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
@@ -197,6 +197,18 @@ for s,obs in species_objects.items():
  allp=[p for v in rec for p in v['positions']]
  summary[s]={'parts':len(rec),'vertices':len(allp),'triangles':sum(len(p['indices'])//3 for p in rec),'bounds_min':[min(p[i] for p in allp) for i in range(3)],'bounds_max':[max(p[i] for p in allp) for i in range(3)],'joint_counts':dict(collections.Counter(p['joint'] for p in rec))}
  # Native Model::finish authoritative original ground bounds.
+sys.path.insert(0,ROOT)
+from rivetqueen_plates import apply_rivetqueen_plates
+apply_rivetqueen_plates(parts)
+# Keep the editable Blender preview exactly aligned with exported sculpt.
+queen_parts={p['name']:p for p in parts if p['species']=='rivetqueen'}
+for ob in species_objects['rivetqueen']:
+ p=queen_parts[ob['part']]
+ for i,(v,w) in enumerate(zip(p['positions'],p['pigments'])):
+  ob.data.vertices[i].co=V(v)
+  ob.data.color_attributes['NativePigmentWeights'].data[i].color=(*w,1)
+  ob.data.color_attributes['PreviewColor'].data[i].color=(*(sum(lin(palettes['rivetqueen'][j][k])*w[j] for j in range(3)) for k in range(3)),1)
+ ob.data.update()
 with open(os.path.join(OUT,'bee-family.json'),'w')as f:json.dump({'schema':1,'parts':parts},f,separators=(',',':'))
 with open(os.path.join(OUT,'validation.json'),'w')as f:json.dump(summary,f,indent=2)
 # editable source, same native centerline coordinates; separately isolated collections.
