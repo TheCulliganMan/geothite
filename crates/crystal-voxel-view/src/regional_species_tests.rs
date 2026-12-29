@@ -2602,6 +2602,71 @@ fn kettlurk_continuous_curtain_arm_skin_moves_from_body_through_arm_into_distal_
 }
 
 #[test]
+fn kettlurk_rolls_a_continuous_crest_without_sliding_the_gaze_or_wash() {
+    let rig = fixture("kettlurk");
+    let weight = |i:usize,j:usize| rig.joint_indices[i].iter().zip(rig.joint_weights[i])
+        .filter(|(owner,_)| **owner as usize==j).map(|(_,w)|w).sum::<f32>();
+    let crest = rig.anatomy.iter().filter(|p|p.name.contains("/raised blade of spiral foam-"))
+        .max_by_key(|p|p.vertices.len()).expect("upper crest");
+    let neck = rig.anatomy.iter().find(|p|p.name.contains("/slanted neck and shoulder surge-")).unwrap();
+    let apron = rig.anatomy.iter().filter(|p|p.name.contains("/raised blade of spiral foam-"))
+        .min_by_key(|p|p.vertices.len()).expect("groundward apron");
+    let mask = rig.anatomy.iter().find(|p|p.name.contains("/angular water mask-")).unwrap();
+    let higher = crest.vertices.clone().max_by(|&a,&b|rig.neutral.positions[a][1]
+        .total_cmp(&rig.neutral.positions[b][1])).unwrap();
+    let low = apron.vertices.clone().min_by(|&a,&b|rig.neutral.positions[a][1]
+        .total_cmp(&rig.neutral.positions[b][1])).unwrap();
+    assert!(weight(higher,HEAD)>0.99, "actual curl must carry the moving head");
+    assert!(weight(low,0)>0.99, "wash stays supported by the stationary root");
+    for part in [crest,neck,apron] {
+        for i in part.vertices.clone() {
+            let y = rig.neutral.positions[i][1];
+            let (joints,weights) = super::kettlurk_crest_bearing(y);
+            assert_eq!(rig.joint_indices[i],joints.map(|j|j as u16));
+            assert_eq!(rig.joint_weights[i],weights);
+        }
+    }
+    // Actual source intersections with the mask, at the crest and neck.
+    // Keep their near-neighbour vertices together in all existing clips.
+    let pair = |part:&crate::species_rig::Anatomy| {
+        part.vertices.clone().filter(|&i|rig.neutral.positions[i][1]>0.70)
+            .flat_map(|i| mask.vertices.clone().map(move |j| (i,j)))
+            .min_by(|&(i,j),&(a,b)| {
+                let distance=|u,v|Vec3::from_array(rig.neutral.positions[u])
+                    .distance_squared(Vec3::from_array(rig.neutral.positions[v]));
+                distance(i,j).total_cmp(&distance(a,b))
+            }).unwrap()
+    };
+    let pairs=[pair(crest),pair(neck)];
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    let mut matrices=vec![Mat4::IDENTITY;rig.joints.len()];
+    let point=Vec3::from_array(rig.neutral.positions[higher]);
+    let mut rolling=0.0_f32;
+    for clip in Clip::ALL {
+        for tick in 0..=32 {
+            rig.sample_into(clip,rig.clip(clip).duration*tick as f32/32.,
+                Playback::Clamp,&mut pose).unwrap();
+            rig.skin_matrices_into(&pose,&mut matrices).unwrap();
+            if tick%8==0 { check_attachments(&rig,&pose,tick); }
+            if clip==Clip::Idle {
+                let actual=rig.skin_point(higher,&matrices);
+                rolling=rolling.max(actual.distance(matrices[BODY].transform_point3(point)));
+            }
+            for (i,j) in pairs {
+                let gap=Vec3::from_array(rig.neutral.positions[i])
+                    .distance(Vec3::from_array(rig.neutral.positions[j]));
+                assert!(gap<0.01,"actual source contact");
+                assert!(rig.skin_point(i,&matrices).distance(rig.skin_point(j,&matrices))
+                    <gap+0.025,"crest or neck detached from the face at {clip:?}/{tick}");
+            }
+            let wash=rig.skin_point(low,&matrices);
+            assert!(wash.y>=-0.008,"lower wash penetrated the ground");
+        }
+    }
+    assert!(rolling>0.055,"crest merely rotates rigidly with the old body");
+}
+
+#[test]
 fn kettlurk_six_current_fingers_keep_their_bearing_ring_through_live_gestures() {
     let rig = fixture("kettlurk");
     let fingers: Vec<_> = rig.anatomy.iter()
