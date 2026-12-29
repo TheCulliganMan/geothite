@@ -1995,6 +1995,18 @@ mod tests {
     }
 }
 
+pub(super) fn route19_native_herb(map: &str, p: &super::Print) -> Option<super::MankatoPrint> {
+    use super::MankatoPrint::{Aster, Clover, Fern};
+    if map != "MnR19C00R00" { return None; }
+    let (kind, motif) = match (p.x, p.y) {
+        (36, 29) | (35, 44) => (Clover, CLOVER),
+        (26, 26) | (29, 31) => (Fern, FERN),
+        (53, 19) | (11, 46) => (Aster, ASTER),
+        _ => return None,
+    };
+    (p.art == motif.art && p.inks == motif.inks).then_some(kind)
+}
+
 pub(super) fn moorhead_paving_seal(p: &super::Print) -> Option<super::MankatoPrint> {
     use super::MankatoPrint::{Care, Millwheel, Shop};
     let (kind, motif) = match (p.x, p.y) {

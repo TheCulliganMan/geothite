@@ -14,6 +14,7 @@ struct TileArt<'a> {
     base: f32,
     colors: [Ink; 4],
     snow: bool,
+    seasoned: bool,
 }
 impl TileArt<'_> {
     fn point(&self, p: [f32; 3]) -> Vec3 {
@@ -25,7 +26,7 @@ impl TileArt<'_> {
     }
     fn tint(&self, i: usize) -> Ink {
         let c = self.colors[i];
-        if !self.snow {
+        if !self.snow || self.seasoned {
             return c;
         }
         let f = if i < 2 { 0.42 } else { 0.25 };
@@ -412,6 +413,43 @@ impl TileArt<'_> {
             }
         }
     }
+    fn route19_clover(&mut self) {
+        // Three small rosettes, each with an actual rounded three-lobed
+        // trifoliate canopy. No pixel-shaped opaque blocks.
+        for (i, (x, z)) in [(4., 4.), (11., 6.), (8., 12.)].into_iter().enumerate() {
+            for j in 0..3 {
+                let a = j as f32 * TAU / 3. + i as f32 * 0.85;
+                let d = Vec2::new(a.cos(), a.sin());
+                let t = Vec2::new(-d.y, d.x);
+                let at = |along: f32, side: f32, h: f32| {
+                    [
+                        x + d.x * along + t.x * side,
+                        h,
+                        z + d.y * along + t.y * side,
+                    ]
+                };
+                let [dark, mid, lit] = [self.tint(3), self.tint(2), self.tint(1)];
+                self.leaf(at(0., 0., 0.), at(1.09, 0., 0.48), 0.085, dark);
+                let ring = [
+                    at(0.64, 0., 0.43),
+                    at(1.06, -0.65, 0.53),
+                    at(1.65, -0.77, 0.63),
+                    at(2.16, -0.35, 0.54),
+                    at(2.20, 0., 0.49),
+                    at(2.16, 0.35, 0.54),
+                    at(1.65, 0.77, 0.63),
+                    at(1.06, 0.65, 0.53),
+                ];
+                let hub = at(1.52, 0., 0.72);
+                for k in 0..ring.len() {
+                    self.triangle(
+                        [hub, ring[k], ring[(k + 1) % ring.len()]],
+                        if k < 3 || k == 7 { lit } else { mid },
+                    );
+                }
+            }
+        }
+    }
     fn clover(&mut self) {
         for (i, (x, z)) in [(4., 4.), (11., 6.), (7., 11.)].into_iter().enumerate() {
             for j in 0..3 {
@@ -473,17 +511,21 @@ pub(super) fn append(
     } else {
         None
     };
+    let route19 = minnesota_places::route19_native_herb(owner, &print);
     let rochester = owner == "MnRochester" && minnesota_places::rochester_stone_seams(&print);
     if owner != "MnMankato"
         && !winona
         && !rochester
         && winona_service.is_none()
         && moorhead.is_none()
+        && route19.is_none()
     {
         return false;
     }
     let kind = if winona || rochester {
         None
+    } else if route19.is_some() {
+        route19
     } else if moorhead.is_some() {
         moorhead
     } else if winona_service.is_some() {
@@ -543,6 +585,10 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if route19.is_some() {
+                        matches!(s.tileset_id.as_ref(), "mn_outdoor_johto_stairs" | "johto")
+                            && s.metatile_id == 2
+                            && s.tile_index == 5
                     } else if moorhead.is_some() {
                         s.tileset_id.as_ref() == "johto_modern"
                             && s.metatile_id == 6
@@ -650,6 +696,15 @@ pub(super) fn append(
             }
         }
     }
+    let mut scale = scale;
+    // The authentic frost print remains visible as low dormant foliage.
+    // No blooming wide summer leaves or square blue bitmap in winter.
+    if route19.is_some() && snow {
+        colors = minnesota_places::seasonal_ground_inks(&print, true, false, false)
+            .expect("original native frost herb pigments")
+            .map(|[r, g, b]| Color::srgb_u8(r, g, b).to_linear().to_f32_array());
+        scale[1] *= 0.52;
+    }
     let mut art = TileArt {
         mesh: out,
         west,
@@ -658,6 +713,7 @@ pub(super) fn append(
         base: base + scale[1] * INK_LIFT,
         colors,
         snow: snow && !winona,
+        seasoned: route19.is_some() && snow,
     };
     match kind {
         Some(MankatoPrint::Cup) => art.cup(),
@@ -668,6 +724,7 @@ pub(super) fn append(
         Some(MankatoPrint::Arch) => art.bridge(),
         Some(MankatoPrint::Aster) => art.aster(),
         Some(MankatoPrint::Fern) => art.fern(),
+        Some(MankatoPrint::Clover) if route19.is_some() => art.route19_clover(),
         Some(MankatoPrint::Clover) => art.clover(),
         None if slabs => art.slabs(),
         None if rochester => art.rochester_seams(),
@@ -846,6 +903,88 @@ mod tests {
                 && p[1] < 0.1));
             f.tiles[0].source.tile_index = 5;
             assert!(run(&f).positions.is_empty());
+        }
+    }
+    #[test]
+    fn route19_exact_six_native_herbs_replace_pixel_stamps_in_both_seasons() {
+        let mut plots = Vec::new();
+        minnesota_places::draw("MnR19C00R00", &mut |p| {
+            if let Some(k) = minnesota_places::route19_native_herb("MnR19C00R00", &p) {
+                plots.push((p, k));
+            }
+        });
+        assert_eq!(plots.len(), 6);
+        for (p, k) in plots {
+            let x = p.x * 2;
+            let y = p.y * 2;
+            let mut f = frame(
+                2,
+                2,
+                (0..4)
+                    .map(|i| {
+                        let mut s = source_with_tile(
+                            2,
+                            ((x + i % 2) % 4) as u8,
+                            ((y + i / 2) % 4) as u8,
+                            5,
+                        );
+                        s.tileset_id = "mn_outdoor_johto_stairs".into();
+                        s
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnR19C00R00".into();
+            f.grid_origin = IVec2::new(x, y);
+            let grid = GridGeometry {
+                width: 2,
+                height: 2,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let run = |f: &VisualWorldFrame| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &[CellShape::Flat; 4],
+                    heights: &[0.; 4],
+                };
+                let mut out = SurfaceMeshData::default();
+                assert!(append(&view, &mut out, &cells, None, p));
+                out
+            };
+            f.snow_ground = Some(false);
+            let warm = run(&f);
+            f.snow_ground = Some(true);
+            let cold = run(&f);
+            assert!(!warm.indices.is_empty() && !cold.indices.is_empty());
+            assert_ne!(warm.colors, cold.colors);
+            assert!(cold.positions.iter().all(|v| v[1] >= 0. && v[1] < 1.2));
+            if k == MankatoPrint::Clover {
+                assert!(
+                    warm.positions
+                        .iter()
+                        .all(|v| v[0] > 0. && v[0] < 16. && v[2] > 0. && v[2] < 16.)
+                );
+                assert!(warm.positions.iter().any(|v| v[1] > 0.5));
+                assert_eq!(warm.indices, cold.indices);
+                assert!(
+                    cold.positions
+                        .iter()
+                        .zip(&warm.positions)
+                        .all(|(c, w)| c[0] == w[0] && c[2] == w[2] && c[1] <= w[1])
+                );
+            }
+            for t in &mut f.tiles {
+                t.source.tileset_id = "johto".into();
+            }
+            assert_eq!(cold.positions, run(&f).positions);
+            f.tiles[0].source.tile_index = 6;
+            assert!(run(&f).positions.is_empty());
+            assert!(minnesota_places::route19_native_herb("MnR19C00R01", &p).is_none());
         }
     }
     #[test]
