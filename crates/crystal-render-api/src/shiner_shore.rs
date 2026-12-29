@@ -30,7 +30,7 @@ const ROCK: &[(u16, u16, u16)] = &[
     (0x9c, 0x0001, 0),
     (0x9e, 0x0008, 0),
     (0xa0, 0, 0x8888),
-    // Complete original Shiner WATER draw recipes A2/A3/A5–A8 added
+    // Complete original Shiner WATER draw recipes A2/A3/A5-A8 added
     // by the incoming foliage/art wave. Exact Kanto rock bytes/palette
     // and all four WATER roles are checked by the presentation host.
     (0xa2, 0, 0x8888),
