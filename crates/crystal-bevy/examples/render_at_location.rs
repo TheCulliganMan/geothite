@@ -333,7 +333,7 @@ fn render_single_map(
             tile_y,
         }
     };
-    crystal_bevy::run_bevy_shell(
+    let render_result = crystal_bevy::run_bevy_shell(
         asset_root,
         runtime.clone(),
         start,
@@ -386,7 +386,12 @@ fn render_single_map(
             render_test_fishing_encounter: args.native_fishing,
             ..Default::default()
         },
-    )?;
+    );
+    // The periodic writer can miss the final native movement sample when
+    // the capture exits between one-second flushes. Publish once after the
+    // actual app runner returns, outside every measured frame or readback.
+    crystal_voxel_view::loading_trace::flush_native();
+    render_result?;
     if let (Some(first), Some(second)) = (first, second) {
         write_comparison(
             &first,
