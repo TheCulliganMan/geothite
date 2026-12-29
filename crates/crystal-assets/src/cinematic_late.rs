@@ -1810,8 +1810,8 @@ impl GameDataSet {
                 "Reservoir",
                 B2,
                 vec![
-                    "WORKER: B2 RESERVOIR. WICK guards the pumps. Beat him, then use the controls in order.",
-                    "CUT the EAST feed first. START the WEST pump. DRAIN the chamber. Then turn the WINCH to raise the pontoon.",
+                    "WORKER: B2 RESERVOIR. Our crew is stranded beyond the flooded crossing. WICK guards the pumps. Beat him first.",
+                    "CUT the EAST feed first or the WEST pump will overload. START the WEST pump. DRAIN the chamber. Turn the WINCH to raise the pontoon.",
                     "Find the PILOT at the northeast dock to evacuate the crew and open the shortcut.",
                 ],
             ),

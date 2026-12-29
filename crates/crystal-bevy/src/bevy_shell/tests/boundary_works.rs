@@ -857,6 +857,30 @@ fn boundary_works_signs_and_cut_checkpoint() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "isolated actual B2 entry and crew-rescue motivation"]
+fn boundary_reservoir_arrival_explains_flooded_crew_and_pump_order() -> Result<()> {
+    const INTRO: &str = "EVENT_MN_N2_RESERVOIR_SEEN";
+    let (root,r,_) = interior_life::load();
+    let mut c = checkpoint(&root,&r,LANDING,(7,4),&[CLEAR,CHIEF,LINK,GUARD,WORKER,DIVERTED,RESCUE,
+        "EVENT_MN_N2_LANDING_SEEN"])?;
+    assert!(!event(&c,INTRO) && !event(&c,WATCH) && !event(&c,EVAC));
+    travel(&mut c,Up,RESERVOIR,(7,68));
+    page(&mut c,"MnN2LateReservoirText");
+    assert!(!event(&c,INTRO));
+    assert!(c.snapshot()?.visible_object_runtime_tiles.contains_key("MN_N2_LATE_RESERVOIR"));
+    let briefing = r.data().maps[RESERVOIR].script_text_bodies["MnN2LateReservoirText"]
+        .commands.iter().filter_map(|row|row.args.first()).map(|line|line.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for phrase in ["crew is stranded", "flooded crossing", "WICK guards the pumps", "EAST feed first",
+        "WEST pump will overload", "DRAIN", "WINCH", "pontoon", "PILOT", "northeast dock"] {
+        assert!(briefing.contains(phrase), "actual B2 worker briefing: {briefing}");
+    }
+    finish(&mut c);
+    assert!(event(&c,INTRO));
+    for flag in [WATCH,ISOLATED,POWER,DRAINED,PONTOON,EVAC] {assert!(!event(&c,flag));}
+    Ok(())
+}
+
 fn reservoir(
     mut c: VisibleShellController,
     root: &AssetRoot,
