@@ -3258,6 +3258,44 @@ mod tests {
     }
 
     #[test]
+    fn hissip_has_upturned_wide_spout_and_rooted_webbed_feet() {
+        let selected:Vec<_>=SOFTSHELLS.parts.iter().filter(|p|p.species=="hissip").collect();
+        assert_eq!(selected.len(),13);
+        let get=|name:&str|*selected.iter().find(|p|p.name==name).unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let snout=get("living hollow snorkel snout");
+        let skin=get("flexible facial skin");
+        let lip:Vec<_>=snout.positions.iter().filter(|p|p[2]>55.).collect();
+        let span=|j:usize|lip.iter().map(|p|p[j]).fold(f32::NEG_INFINITY,f32::max)
+            -lip.iter().map(|p|p[j]).fold(f32::INFINITY,f32::min);
+        assert!(span(0)>1.5*span(1));
+        assert!(lip.iter().any(|p|p[1]>68.));
+        assert!(snout.positions.iter().filter(|&&v|inside(skin,v)).count()>250);
+        let shell=get("flexible leathery shell");
+        assert!(shell.pigments.iter().filter(|w| w[1]>0.8).count()>850);
+        for foot in ["foot_left","foot_right"] {
+            let pad=selected.iter().find(|p|p.name=="opposed broad webbed foot"&&p.joint==foot).unwrap();
+            let leg=selected.iter().find(|p|p.name=="leg root"&&p.joint==foot).unwrap();
+            assert!(pad.positions.iter().filter(|&&v|inside(leg,v)).count()>170);
+            assert!(pad.positions.iter().filter(|p|p[2]>25.).count()>140);
+        }
+        let points=selected.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-45.60634,0.,-48.9),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(45.60634,82.,58.),0.0001));
+    }
+
+    #[test]
     fn contrakett_actual_flat_snorkel_bright_carapace_and_four_rooted_webs() {
         let selected:Vec<_>=SOFTSHELLS.parts.iter().filter(|p|p.species=="contrakett").collect();
         assert_eq!(selected.len(),30);
