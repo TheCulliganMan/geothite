@@ -30,6 +30,53 @@ pub(super) struct Palette {
     live_snow: bool,
     regional: bool,
     south: Option<SouthStreet>,
+    iron_trail: Option<IronTrail>,
+}
+
+/// These two connected Iron Descent source chunks use wheat-colored
+/// gravel paths in the native art, unlike the previous R09 mine road.
+/// Retain the mine biome's actual lawn, water, blades and mineral work.
+#[derive(Clone, Copy)]
+enum IronTrail {
+    West,
+    East,
+}
+impl IronTrail {
+    fn for_map(map: &str) -> Option<Self> {
+        match map {
+            "MnR10C00R00" => Some(Self::West),
+            "MnR10C01R00" => Some(Self::East),
+            _ => None,
+        }
+    }
+    fn path(self, [x, _]: [f32; 2]) -> Color {
+        // Actual connected chart: 32+16 metatiles, offset 0 at internal
+        // seam, Grand Rapids to west and Duluth to east. Only the original
+        // traveled Path material changes. Fade into the neighboring path
+        // swatches at the outer joins instead of a new hard stripe.
+        let x = x + match self {
+            Self::West => 0.,
+            Self::East => 128.,
+        };
+        let smooth = |v: f32| {
+            let v = v.clamp(0., 1.);
+            v * v * (3. - 2. * v)
+        };
+        let gravel = [0.715, 0.575, 0.355];
+        if x <= 0. {
+            return [0.519, 0.339, 0.233];
+        }
+        if x >= 192. {
+            return [0.442, 0.481, 0.509];
+        }
+        if x < 12. {
+            return mix([0.519, 0.339, 0.233], gravel, smooth(x / 12.));
+        }
+        if x > 180. {
+            return mix([0.442, 0.481, 0.509], gravel, smooth((192. - x) / 12.));
+        }
+        gravel
+    }
 }
 
 /// Public courtyards match the new 2D areas and stay clipped to genuine
@@ -368,6 +415,7 @@ impl Palette {
             regional: minnesota::outdoors(map),
             snow: if map == "MnStillrootGrove" { SnowLine::Winter } else { match ground { Some(true) => SnowLine::Winter, Some(false) => SnowLine::Clear, None => SnowLine::for_map(map) } },
             south: SouthStreet::for_map(map),
+            iron_trail: IronTrail::for_map(map),
         })
     }
 
@@ -391,6 +439,7 @@ impl Palette {
             }
             GroundMaterial::Lawn => habitat.lawn,
             GroundMaterial::Water => habitat.water,
+            GroundMaterial::Path => self.iron_trail.map_or(habitat.path, |trail| trail.path(point)),
             _ => habitat.path,
         };
         if snow == 0. {
@@ -563,6 +612,61 @@ pub(in crate::mesh) fn blades_ground(mesh: &mut SurfaceMeshData, first: usize, m
 mod tests {
     use super::{GridGeometry, GroundMaterial, Palette, SouthStreet, SurfaceMeshData, PORTAGE, PRAIRIE, blades, habitat};
     use crate::grass_blades;
+
+    #[test]
+    fn native_iron_descent_path_is_pale_gravel_without_repainting_mine_or_lawn() {
+        use GroundMaterial::{Lawn, Path, Water};
+        let west = "MnR10C00R00";
+        let east = "MnR10C01R00";
+        let r09 = "MnR09C00R00";
+        // Actual hosted path art: canonical Johto 06 on FLOOR. Native
+        // private EC is an identical glyph/palette alias, projected before
+        // the material owner; ordinary grass remains a different role.
+        let path = crate::mesh::tests::source_with_tile(0x01, 0, 0, 0x06);
+        let lawn = crate::mesh::tests::source_with_tile(0x02, 0, 0, 0x05);
+        assert_eq!(crate::mesh::new_bark::ground_material(&path), Some(Path));
+        assert_eq!(crate::mesh::new_bark::ground_material(&lawn), Some(Lawn));
+        let get = |map, snow| Palette::for_ground(map, Some(snow)).unwrap();
+        for snow in [false, true] {
+            let p = get(west, snow);
+            let q = get(east, snow);
+            let mine = get(r09, snow);
+            for broad in [-0.5, 0., 0.5] {
+                for z in [0., 18., 52., 80.] {
+                    assert_eq!(
+                        p.pigment(Path, [128., z], broad),
+                        q.pigment(Path, [0., z], broad)
+                    );
+                }
+                for kind in [Lawn, Water] {
+                    assert_eq!(
+                        p.pigment(kind, [72., 40.], broad),
+                        mine.pigment(kind, [72., 40.], broad)
+                    );
+                    assert_eq!(
+                        q.pigment(kind, [36., 40.], broad),
+                        mine.pigment(kind, [36., 40.], broad)
+                    );
+                }
+            }
+        }
+        let p = get(west, false);
+        let q = get(east, false);
+        let mine = get(r09, false);
+        assert_eq!(mine.pigment(Path, [50., 40.], 0.), [0.576, 0.275, 0.151]);
+        assert_eq!(
+            p.pigment(Path, [0., 40.], 0.),
+            get("MnGrandRapids", false).pigment(Path, [0., 40.], 0.)
+        );
+        assert_eq!(
+            q.pigment(Path, [64., 40.], 0.),
+            get("MnDuluth", false).pigment(Path, [0., 40.], 0.)
+        );
+        let dry = p.pigment(Path, [50., 40.], 0.);
+        let snow = get(west, true).pigment(Path, [50., 40.], 0.);
+        assert!(dry[1] > 0.50 && dry[2] > 0.30 && dry[0] > dry[1]);
+        assert!(snow[2] > dry[2] + 0.30 && snow[1] > dry[1]);
+    }
 
     #[test]
     fn moorhead_grain_yard_distinguishes_handling_concrete_from_brick_route() {
