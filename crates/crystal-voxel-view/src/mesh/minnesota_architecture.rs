@@ -74,6 +74,7 @@ mod rochester_patient;
 mod mankato_vault_snow_art;
 mod mankato_gym;
 mod mankato_clinic;
+mod leech_care;
 mod mankato_mart;
 mod city_greenhouse;
 mod rooflines;
@@ -1890,7 +1891,11 @@ pub(super) fn append_facades(
             }
         }
         let local_snow=crate::minnesota::frame_snow_cover(frame,door_owner,[door[0] as f32*2.,door[1] as f32*2.])>=0.5;
-        build(mesh, grid, door_owner, door, site, paintings,local_snow);
+        if leech_care::applies(door_owner,door,site) && leech_care::preimage(frame,cells,grid,site) {
+            leech_care::append(mesh,grid,site,paintings,local_snow);
+        } else {
+            build(mesh, grid, door_owner, door, site, paintings,local_snow);
+        }
     }
 }
 
