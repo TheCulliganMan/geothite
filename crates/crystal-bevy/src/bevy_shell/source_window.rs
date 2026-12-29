@@ -30,14 +30,14 @@ pub(super) fn select(
 /// native collision catalog, and texture-cache generation. Normal movement
 /// shares the same Arc values, avoiding deep copies or another full scan.
 #[cfg(feature = "voxel-view")]
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct RebaseIdentity {
     pub(super) contributors: Vec<ContributorIdentity>,
     pub(super) tilesets: std::sync::Arc<Vec<crate::RuntimeTilesetCatalogSnapshot>>,
 }
 
 #[cfg(feature = "voxel-view")]
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct ContributorIdentity {
     pub(super) map: std::sync::Arc<crate::RuntimeMapCatalogSnapshot>,
     pub(super) origin: bevy::prelude::IVec2,
@@ -172,6 +172,58 @@ mod overlap_tests {
                 priority: id % 3 == 0,
             }
         })).collect()
+    }
+
+    #[test]
+    fn rebase_identity_requires_exact_owner_catalog_placement_metadata_and_source_generation() {
+        use std::sync::Arc;
+        use crystal_core::map::{MapAttributes, MapConnection, MapEvents, MapSceneTable};
+        let map = Arc::new(crate::RuntimeMapCatalogSnapshot {
+            map_name: "Region".into(), id: "Region".into(),
+            attributes: MapAttributes {
+                tileset_name: "johto".into(), border_block: 0, width: 2, height: 2,
+                connections: vec![MapConnection {
+                    direction: "east".into(), target_map: "Neighbor".into(), offset: -2,
+                }], time_of_day: Some("day".into()), phone_service: 0, phone_flag: false,
+                environment: Some("ROUTE".into()), location: None, music: None,
+                palette: None, fishing_group: None, map_constant: None,
+                map_group_constant: None, blocks_label: None, map_scripts_label: None,
+                map_events_label: None, connection_flags: None,
+            },
+            metadata: None, scenes: MapSceneTable::default(), events: MapEvents::default(),
+            objects: Vec::new(), blocks: vec![1, 2, 3, 4],
+        });
+        let art = |id| Handle::<bevy::prelude::Image>::Uuid(
+            bevy::asset::uuid::Uuid::from_u128(id), std::marker::PhantomData).id();
+        let tilesets = Arc::new(vec![crate::RuntimeTilesetCatalogSnapshot {
+            tileset_id: "johto".into(), collision: [("01".into(), vec!["FLOOR".into();4])].into(),
+            palette_map: vec![1,2,3,4],
+        }]);
+        let base = RebaseIdentity {
+            contributors: vec![ContributorIdentity { map, origin: IVec2::new(-8,-12), size: UVec2::new(8,8), art: art(1) }],
+            tilesets,
+        };
+        // Same values in distinct snapshot allocations are semantically safe.
+        let mut copy = base.clone();
+        copy.contributors[0].map = Arc::new((*base.contributors[0].map).clone());
+        copy.tilesets = Arc::new((*base.tilesets).clone());
+        assert!(base == copy);
+        for change in 0..9 {
+            let mut changed = base.clone();
+            match change {
+                0 => Arc::make_mut(&mut changed.contributors[0].map).attributes.width = 4,
+                1 => Arc::make_mut(&mut changed.contributors[0].map).attributes.environment = Some("WATER".into()),
+                2 => Arc::make_mut(&mut changed.contributors[0].map).attributes.connections[0].offset = 2,
+                3 => Arc::make_mut(&mut changed.contributors[0].map).blocks[0] = 9,
+                4 => changed.contributors[0].origin.x += 1,
+                5 => changed.contributors[0].size.y += 4,
+                6 => changed.contributors[0].art = art(2),
+                7 => Arc::make_mut(&mut changed.tilesets)[0].collision.get_mut("01").unwrap()[0] = "WATER".into(),
+                8 => Arc::make_mut(&mut changed.tilesets)[0].palette_map[0] = 6,
+                _ => unreachable!(),
+            }
+            assert!(base != changed, "reuse admitted altered contributor/catalog case {change}");
+        }
     }
 
     #[test]
