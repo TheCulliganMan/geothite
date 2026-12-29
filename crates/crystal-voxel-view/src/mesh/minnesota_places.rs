@@ -11,10 +11,14 @@ use crate::profile::{CellShape, SOURCE_TILE_HEIGHT, WATER_HEIGHT};
 
 #[path = "mankato_prints.rs"]
 mod mankato_prints;
+#[path = "landmark_inlays.rs"]
+mod landmark_inlays;
 #[path = "prairie_thistle.rs"]
 mod prairie_thistle;
 #[path="fallen_maple.rs"]
 mod fallen_maple;
+#[path = "trail_relief.rs"]
+mod trail;
 #[path = "water_lily_print.rs"]
 mod water_lily_print;
 #[path = "room_fittings.rs"]
@@ -49,14 +53,7 @@ pub(super) fn append(
         heights: &mesh.footing_heights,
     };
     if frame.source_regions.is_empty() {
-        minnesota_places::draw(&frame.map_id, &mut |print| {
-            if !mankato_prints::append(&surface, &mut mesh.solid, cells, None, print)
-                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,None,print)
-                && !fallen_maple::append(&surface,&mut mesh.solid,cells,None,print)
-                && !water_lily_print::append(&surface,&mut mesh.solid,cells,None,print) {
-                surface.paint(&mut mesh.solid, cells, None, print);
-            }
-        });
+        surface.decorate(&mut mesh.solid, cells, &mesh.authored_cells, None);
         return;
     }
     for region in frame.source_regions.iter() {
@@ -66,14 +63,7 @@ pub(super) fn append(
         {
             continue;
         }
-        minnesota_places::draw(&region.map_id, &mut |print| {
-            if !mankato_prints::append(&surface, &mut mesh.solid, cells, Some(region), print)
-                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,Some(region),print)
-                && !fallen_maple::append(&surface,&mut mesh.solid,cells,Some(region),print)
-                && !water_lily_print::append(&surface,&mut mesh.solid,cells,Some(region),print) {
-                surface.paint(&mut mesh.solid, cells, Some(region), print);
-            }
-        });
+        surface.decorate(&mut mesh.solid, cells, &mesh.authored_cells, Some(region));
     }
 }
 
@@ -86,7 +76,54 @@ struct Surface<'a> {
 }
 
 impl Surface<'_> {
+    fn decorate(
+        &self,
+        out: &mut SurfaceMeshData,
+        cells: &[&VisualTile],
+        claimed: &[Option<&str>],
+        region: Option<&VisualSourceRegion>,
+    ) {
+        let map = region.map_or(self.frame.map_id.as_ref(), |r| r.map_id.as_ref());
+        minnesota_places::draw_details(map, &mut |print, detail| {
+            let Some(detail) = detail else {
+                self.paint(out, cells, region, print);
+                return;
+            };
+            if !mankato_prints::append(self, out, cells, region, print)
+                && !prairie_thistle::append(self, out, cells, region, print)
+                && !fallen_maple::append(self, out, cells, region, print)
+                && !water_lily_print::append(self, out, cells, region, print)
+            {
+                trail::append(self, out, cells, claimed, region, print, detail);
+            }
+        });
+    }
+
+    // Both the room inlays and low relief follow the original support,
+    // including a ramp inside a globally sloped terrace.
+    fn grade(&self, i: usize, p: Vec2) -> f32 {
+        let g = self.grid;
+        let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
+        let center = Vec2::new((w + e) * 0.5, (n + s) * 0.5);
+        let ramp = match self.shapes[i] {
+            CellShape::RampNorth { north_height, south_height } => {
+                (p.y - center.y) / g.tile_height * (south_height - north_height)
+            }
+            CellShape::RampEast { west_height, east_height } => {
+                (p.x - center.x) / g.tile_width * (east_height - west_height)
+            }
+            _ => 0.,
+        };
+        // Sample just inside the owning side of a discontinuous ledge.
+        let rise = self.field.as_ref().map_or(0., |field| {
+            field.height(p.lerp(center, 0.0002)) - field.height(center)
+        });
+        self.heights[i] + g.tile_height / SOURCE_TILE_HEIGHT * ramp + rise
+    }
     fn paint(&self, out: &mut SurfaceMeshData, cells:&[&VisualTile], region: Option<&VisualSourceRegion>, print: Print) {
+        if landmark_inlays::append(self, out, cells, region, print) {
+            return;
+        }
         // Source regions are positioned in 8px cells. Runs already contain the
         // 16px anchor, so translation only depends on the owning map and crop.
         let origin = region.map_or(IVec2::ZERO, |r| r.origin);
@@ -152,7 +189,7 @@ impl Surface<'_> {
         ink: [f32; 4],
     ) {
         let g = self.grid;
-        let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
+        let (w, _, n, _) = g.bounds(i % g.width, i / g.width);
         let unit = g.tile_height / SOURCE_TILE_HEIGHT;
         let shape = self.shapes[i];
         let water = matches!(
@@ -175,29 +212,16 @@ impl Surface<'_> {
         }
         // Outdoor water fitting lowers the support and the liquid together.
         // The liquid remains half a source pixel below the actor contact.
-        let surface = self.heights[i] + if water { unit * WATER_HEIGHT } else { 0. };
-        let base = surface + unit * INK_LIFT;
-        let grade = self.field.as_ref().filter(|_| !water);
-        let center = Vec2::new((w + e) * 0.5, (n + s) * 0.5);
-        let middle = grade.map_or(0., |f| f.height(center));
         let point = |x: i32, y: i32| {
             let u = x as f32 / SOURCE_TILE_HEIGHT;
             let v = y as f32 / SOURCE_TILE_HEIGHT;
             let p = Vec2::new(w + u * g.tile_width, n + v * g.tile_height);
-            let ramp = match shape {
-                CellShape::RampNorth {
-                    north_height,
-                    south_height,
-                } => (v - 0.5) * (south_height - north_height),
-                CellShape::RampEast {
-                    west_height,
-                    east_height,
-                } => (u - 0.5) * (east_height - west_height),
-                _ => 0.,
+            let base = if water {
+                self.heights[i] + unit * WATER_HEIGHT
+            } else {
+                self.grade(i, p)
             };
-            // Sample just inside the owning side of a discontinuous ledge.
-            let rise = grade.map_or(0., |f| f.height(p.lerp(center, 0.0002)) - middle);
-            Vec3::new(p.x, base + unit * ramp + rise, p.y)
+            Vec3::new(p.x, base + unit * INK_LIFT, p.y)
         };
         let mut face = |a, b| {
             let corners = [
@@ -213,7 +237,7 @@ impl Surface<'_> {
         };
         // The terrace field interpolates on two triangles per cell, split NW
         // to SE. Isolate the crossing pixel so its own diagonal coincides.
-        if grade.is_some() && left <= row && row < right {
+        if self.field.is_some() && !water && left <= row && row < right {
             if left < row {
                 face(left, row);
             }
@@ -346,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn witnessed_route14_frost_paws_and_drifts_disappear_on_live_thaw_and_respect_joined_source() {
+    fn witnessed_route14_velvawn_tracks_and_drifts_disappear_on_live_thaw_and_respect_joined_source() {
         // Current2fc actual paired capture at MnR14C01R00 (7,46)
         // shows the three lower Route14 prints intruding into clear weather.
         let grid=GridGeometry{width:48,height:8,..GRID};
@@ -357,14 +381,20 @@ mod tests {
         view.source_map_size_core_tiles=Some(UVec2::new(32,48));
         view.grid_origin=IVec2::new(0,88);
         let mut prints=Vec::new();
-        minnesota_places::draw("MnR14C01R00",&mut|p|if p.y==45&&minnesota_places::snow_only(&p){prints.push(p)});
+        minnesota_places::draw_details("MnR14C01R00", &mut |p, kind| {
+            if p.y == 45 && minnesota_places::snow_only(&p) {
+                prints.push((p, kind.expect("snow is an outdoor mark")));
+            }
+        });
         assert_eq!(prints.len(),3);
         let render=|v:&crystal_render_api::VisualWorldFrame|{
             let heights=vec![0.;count];let shapes=vec![CellShape::Flat;count];
             let surface=Surface{frame:v,grid:&grid,field:None,shapes:&shapes,heights:&heights};
             let cells=v.tiles.iter().collect::<Vec<_>>();
             let mut out=SurfaceMeshData::default();
-            for &p in &prints {surface.paint(&mut out,&cells,v.source_regions.get(1),p);}
+            for &(p, kind) in &prints {
+                super::trail::append(&surface, &mut out, &cells, &[], v.source_regions.get(1), p, kind);
+            }
             out
         };
         view.snow_ground=Some(false);
@@ -372,7 +402,7 @@ mod tests {
         view.snow_ground=Some(true);
         let winter=render(&view);
         assert!(!winter.positions.is_empty());
-        assert!(winter.positions.iter().all(|p|p[1]==INK_LIFT));
+        assert!(winter.positions.iter().any(|p| p[1] > INK_LIFT + 0.24));
         // Same exact Route14 cells when visible through a connected region;
         // the owner's map-local climate must not be the base frame's name.
         view.map_id="MnWinona".into();

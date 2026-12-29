@@ -3838,6 +3838,8 @@ fn battle_padded_frontpic(
         handle: images.add(padded),
         size: Vec2::splat(56.0),
     };
+    #[cfg(feature = "voxel-view")]
+    art.portraits.copy_identity(&frame.handle, &padded);
     art.intro_cache.insert(key, padded.clone());
     Ok(padded)
 }
@@ -7039,23 +7041,42 @@ fn spawn_visible_fishing_animation(
         (rod, dx, dy)
     };
     commands.spawn((
-        (Sprite { image: rod.handle.clone(),
-                custom_size: Some(rod.size),
-                ..default()
-            },
-Transform::from_xyz(player_x + dx, player_y + dy, 2.8),),
+        Sprite {
+            image: rod.handle.clone(),
+            custom_size: Some(rod.size),
+            ..default()
+        },
+        Transform::from_xyz(player_x + dx, player_y + dy, 2.8),
         PlayerFacingMarker,
+        #[cfg(feature = "voxel-view")]
+        {
+            use crystal_voxel_view::shorecast::{CastDrawing, Stage};
+
+            CastDrawing {
+                water: animation.water,
+                rod: animation.rod,
+                stage: match animation.phase {
+                    VisibleFishingPhase::Cast => Stage::Cast(animation.frame),
+                    VisibleFishingPhase::Hook => Stage::Hook(animation.frame),
+                    VisibleFishingPhase::Pause => Stage::Alert,
+                    VisibleFishingPhase::AwaitText => Stage::Hold { bite: animation.bite },
+                },
+            }
+        },
     ));
     if animation.phase == VisibleFishingPhase::Pause {
         let shock = emote_frame_for_art(rendered_art, asset_root, "EMOTE_SHOCK", images)
             .context("required fishing bite emote could not be rendered")?;
         commands.spawn((
-            (Sprite { image: shock.handle,
-                    custom_size: Some(shock.size),
-                    ..default()
-                },
-Transform::from_xyz(player_x, player_y + TILE_SIZE * 1.35, 2.9),),
+            Sprite {
+                image: shock.handle,
+                custom_size: Some(shock.size),
+                ..default()
+            },
+            Transform::from_xyz(player_x, player_y + TILE_SIZE * 1.35, 2.9),
             PlayerFacingMarker,
+            #[cfg(feature = "voxel-view")]
+            crystal_voxel_view::shorecast::StrikeAlert,
         ));
     }
     Ok(())

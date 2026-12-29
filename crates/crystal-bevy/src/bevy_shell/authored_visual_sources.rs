@@ -191,10 +191,26 @@ impl<'a> Projection<'a> {
             *source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x0f,
                 subtile_column:column as u8,subtile_row:row as u8,tile_index:donor};return;
         }
-        if crystal_core::northstar::tall_tale_rock::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+        if crystal_render_api::shore_lights::Light::at(map)
+            .is_some_and(|light| light.matches(tileset, x, y, block, glyph.into()))
+            || crystal_render_api::northern_districts::native_cell(map, tileset, x, y, block, glyph.into())
+            || crystal_render_api::shore_walk::Course::at(map, tileset, x, y, block, glyph.into()).is_some()
+            || crystal_core::northstar::tall_tale_rock::capture(map,tileset,x,y,block,column,row,glyph.into())
+        {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        if crystal_core::northstar::ore_cave_source::matches(map,tileset,x,y,block,glyph.into()) {
+        // A generic mineral donor would lose the switch, plaque or closed
+        // shortcut. Keep its native pixels for full-block fitting in 3D.
+        if crystal_core::northstar::ore_cave_source::matches(map,tileset,x,y,block,glyph.into())
+            || (tileset == "cave"
+                && crystal_render_api::minnesota_places::lower_passage::mapped(map)
+                && crystal_render_api::minnesota_places::lower_passage::dust(block)
+                    .is_some_and(|drawing| drawing.get(row * 4 + column) == Some(&u16::from(glyph))))
+            || (matches!(tileset, "cave" | "ice_path")
+                && crystal_render_api::minnesota_places::survey(
+                    map, x.div_euclid(4), y.div_euclid(4), block,
+                ).is_some())
+        {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         if crystal_core::northstar::winter_scenery::metro_roof_source(map,tileset,x,y,block,glyph.into()) {
@@ -206,7 +222,8 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::winter_scenery::cedar_shore_gate_source(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        if crystal_core::northstar::winter_scenery::north_timber_source(map,tileset,x,y,block,glyph.into()).is_some() {
+        if crystal_core::northstar::winter_scenery::causeway_panel(map,tileset,x,y,block,glyph.into())
+            || crystal_core::northstar::winter_scenery::north_timber_source(map,tileset,x,y,block,glyph.into()).is_some() {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
         // The complete native Glacier homes otherwise lose the lower-left
@@ -242,18 +259,11 @@ impl<'a> Projection<'a> {
         if map=="MnWinona" && tileset=="johto_glacier_rail" && crystal_core::northstar::winter_scenery::winona_retaining(block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        // Duluth private pontoons preserve only exact dry timber subtiles;
-        // the 0x14 Surf border still uses ordinary Superior geometry.
-        if map=="MnDuluth" && tileset=="mn_duluth_expanded" && crystal_core::northstar::harbor_props::pontoon_receipt(x,y,block,column,row,glyph.into()) {
+        // Preserve only dry timber on the Duluth pontoons and ship pier.
+        // The 0x14 Surf border still uses ordinary Superior geometry.
+        if map=="MnDuluth" && tileset=="mn_duluth_expanded" && crystal_core::northstar::harbor_props::landing_glyph(x,y,block,column,row,glyph.into()) {
             *source=VisualTileSource {tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        if map != "MnR02C00R00" || tileset != "mn_prairie_kanto" { return; }
-        let expected = if (100..112).contains(&x) && (60..68).contains(&y) {
-            [0x20,0x54,0x21,0x37,0x3a,0x7e][((y-60)/4*3+(x-100)/4) as usize]
-        } else { return; };
-        if block != expected { return; }
-        *source = VisualTileSource { tileset_id: Arc::from(tileset), metatile_id: block,
-            subtile_column: column as u8, subtile_row: row as u8, tile_index: glyph.into() };
     }
 
     /// The complete original plot must still be all-WALL and own the

@@ -5514,6 +5514,10 @@ enum VisibleFishingPhase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct VisibleFishingAnimation {
+    #[cfg(feature = "voxel-view")]
+    water: IVec2,
+    #[cfg(feature = "voxel-view")]
+    rod: crystal_voxel_view::shorecast::Rod,
     phase: VisibleFishingPhase,
     frame: u8,
     facing_up: bool,
@@ -7134,6 +7138,13 @@ pub fn run_bevy_shell(
     .insert_resource(crystal_voxel_view::ReducedMotion(
         northstar_opening::prefers_reduced_motion(),
     ))
+    .add_systems(
+        Update,
+        menu_pokemon::show_model
+            .after(render_playfield)
+            .after(crystal_render_api::WorldRenderSet::RenderSync)
+            .before(menu_pokemon::animate),
+    )
     .add_systems(
         Update,
         menu_pokemon::animate
@@ -10328,6 +10339,7 @@ mod destination_preload;
 mod summit_backdrop;
 #[path = "bevy_shell/terrain_ledges.rs"]
 mod terrain_ledges;
+mod route_geology;
 /// Read-only authored ledge metadata shared by native rendering and pack
 /// verification. Collision remains authoritative in the production controller.
 pub fn authored_visual_jump_ledges(

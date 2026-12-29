@@ -32,7 +32,8 @@ pub(super) fn furnish(
             hall
         }
         ("MnStPaulUnionDepot", "train_station", 16, 192)
-            if blocks[85] == 0x40 && blocks[183..185] == [0x66, 0x66] =>
+            // Last Post replaces the envelope with St. Paul's earned stamp.
+            if matches!(blocks[85], 0x40 | 0x42) && blocks[183..185] == [0x66, 0x66] =>
         {
             depot
         }

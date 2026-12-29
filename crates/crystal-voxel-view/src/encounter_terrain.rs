@@ -1299,27 +1299,47 @@ impl EncounterTerrain {
                     ));
                     continue;
                 }
-                let neutral_extents = |candidate: &BattleSceneLayout| {
-                    bodies.into_iter().zip(candidate.body_poses).filter_map(|(body,pose)|body.zip(pose)).map(|(mut body,pose)| {
-                        body.visual_bounds=None;
-                        let mut lo=Vec2::splat(f32::INFINITY);let mut hi=Vec2::splat(f32::NEG_INFINITY);
-                        for point in body.corners(pose) {let point=candidate.project_point(point,viewport);lo=lo.min(point);hi=hi.max(point);}
-                        hi-lo
-                    }).collect::<Vec<_>>()
+                let neutral_extents = |shot: &BattleSceneLayout| {
+                    std::array::from_fn::<_, 2, _>(|slot| {
+                        let Some((mut body, pose)) = bodies[slot].zip(shot.body_poses[slot]) else {
+                            return Vec2::ZERO;
+                        };
+                        body.visual_bounds = None;
+                        let mut lo = Vec2::splat(f32::INFINITY);
+                        let mut hi = Vec2::splat(f32::NEG_INFINITY);
+                        for point in body.corners(pose) {
+                            let uv = shot.project_point(point, viewport);
+                            lo = lo.min(uv);
+                            hi = hi.max(uv);
+                        }
+                        hi - lo
+                    })
                 };
-                let visible_height=|extents:&[Vec2]|extents.iter().map(|extent|extent.y).fold(0.0_f32,f32::max);
-                let mut actor_extents=neutral_extents(&candidate);
-                if visible_height(&actor_extents)<0.15 {
-                    // Full source trainer/card envelopes can dwarf the
-                    // genuine rig (e.g. Kindlit/Leechimp on native R16).
-                    // The wide source shot above passed every original
-                    // safety proof. Keep it and independently admit a
-                    // readable full-native-motion fit at the same anchors.
-                    let Some(mut native)=candidate.retained_motion_portrait(bodies) else {continue;};
-                    let extents=neutral_extents(&native);
-                    if visible_height(&extents)<0.15 || !self.constrain_camera(&mut native,bodies,viewport) {continue;}
-                    actor_extents=extents;
-                    candidate=native;
+                let mut actor_extents = neutral_extents(&candidate);
+                let needs_fit = actor_extents.iter().all(|bounds| bounds.y < 0.15);
+                let small = actor_extents.iter().any(|bounds| bounds.max_element() < 0.22);
+                // One tall rig used to suppress the close lens for both.
+                // A nearer shot must fit full animated geometry and the
+                // authentic map at the same contacts. Keep the proven wide
+                // source view for scripted picture rows and send-outs.
+                if (needs_fit || small)
+                    && let Some(mut native) = candidate.retained_motion_portrait(bodies)
+                {
+                    let extents = neutral_extents(&native);
+                    let gain = actor_readability_score(&extents) - actor_readability_score(&actor_extents);
+                    if (needs_fit || gain >= 5.) && extents.iter().any(|bounds| bounds.y >= 0.15) {
+                        if self.constrain_camera(&mut native, bodies, viewport) {
+                            actor_extents = extents;
+                            candidate = native;
+                        } else if needs_fit || !self.constrain_camera(&mut candidate, bodies, viewport) {
+                            // A rejected closer view can change the retained
+                            // fades. Restore the source view before scoring.
+                            continue;
+                        }
+                    }
+                }
+                if actor_extents.iter().all(|bounds| bounds.y < 0.15) {
+                    continue;
                 }
                 // The previous mandatory tiny-pair fallback above is unchanged.
                 // A fishing scene can have one readable body and one very small
@@ -2851,7 +2871,10 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             .get(&leaf.material)
             .ok_or("retained terrain material is unavailable")?
             .clone();
-        if material.extension.water_enabled.x > 0.5 {
+        // Dry ground, structures and water all use the same source-cell
+        // scale for surface detail and contact shadows. Preserve the water
+        // mode while moving that grid into the smaller battle coordinate space.
+        if material.extension.water_enabled.y > 0.0 {
             let built = cache
                 .built_frame
                 .as_ref()
@@ -2883,9 +2906,13 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             _ => None,
         };
         material.extension.cutaway = default();
+        // The walking party is no longer on this floor. The encounter
+        // supplies its own contacts at the rebased battler positions.
+        material.extension.ground_contacts = default();
         // Terrain pixels include LCD display zoom; battler sculptures do not.
         // Normalize only blade height, leaving source roots, ground and scenery intact.
         material.extension.grass_rustle.contact = Vec4::ZERO;
+        material.extension.grass_rustle.wake = Vec4::ZERO;
         material.extension.grass_rustle.height_scale =
             cache.built_frame.as_ref().map_or(Vec4::ZERO, |frame| {
                 crate::grass_rustle::retained_height_scale(frame.tile_size.y)

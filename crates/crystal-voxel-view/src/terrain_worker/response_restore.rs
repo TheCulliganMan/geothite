@@ -57,6 +57,8 @@ impl Restore {
             streamed: response.streamed,
             built: BuiltTerrain {
                 hatchery_swimmers: Vec::new(),
+                flues: response.flues.into_iter()
+                    .map(|p| Vec3::from_array(p.map(f32::from_bits))).collect(),
                 city_emitters: response
                     .city_emitters
                     .into_iter()

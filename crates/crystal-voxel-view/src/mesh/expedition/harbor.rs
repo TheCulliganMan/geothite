@@ -24,7 +24,6 @@ pub(super) fn build(m: &mut Model, s: Site) {
                 wheat(m);
             }
         }
-        ("mn_echo_farm", 0x4c..=0x4f) => breakfast(m, s.id),
         ("mn_echo_harbor", 0x41..=0x43) => {
             m.wall(LAKE, IRON, GOLD);
             if s.x == 4 {
@@ -66,70 +65,6 @@ fn wheat(m: &mut Model) {
     }
 }
 
-fn breakfast(m: &mut Model, id: u16) {
-    let (leg, cloth) = if id & 1 == 0 {
-        (2.5, 12.5)
-    } else {
-        (13.5, 3.5)
-    };
-    let z = if id < 0x4e { 2.5 } else { 13.5 };
-    m.taper([leg, 0., z], 0.9, 1.25, 5., 8, WALNUT);
-    m.taper([leg, 0.55, z], 1.18, 1.18, 0.54, 8, GOLD);
-    m.block([8., 4.5, z], [16., 1.43, 1.35], WALNUT);
-    m.block([leg, 4.5, 8.], [1.35, 1.43, 16.], WALNUT);
-    m.block([8., 5.45, 8.], [16., 1.1, 16.], MAPLE);
-    // A two-colour woven runner crosses the centre seam. At the ends it
-    // wraps around the table edge and hangs between the turned legs.
-    m.block([cloth, 6.09, 8.], [7., 0.18, 16.], OXIDE);
-    let end = if id < 0x4e { 0.27 } else { 15.73 };
-    m.block([cloth, 4.5, end], [7., 3., 0.44], OXIDE);
-    for dx in [-2.56, 2.56] {
-        m.block([cloth + dx, 6.2, 8.], [0.5, 0.09, 16.], LINEN);
-        m.block([cloth + dx, 4.53, end], [0.5, 3.04, 0.53], LINEN);
-    }
-    match id {
-        0x4c | 0x4f => {
-            m.taper([8., 6.18, 8.], 4.5, 5.76, 0.85, 12, ENAMEL);
-            m.taper([8., 7.03, 8.], 5.26, 5.26, 0.15, 12, LAKE);
-            m.taper([8., 7.18, 8.], 4.87, 4.87, 0.07, 12, LINEN);
-            for i in 0..3 {
-                let y = 7.25 + i as f32 * 0.83;
-                m.taper(
-                    [8., y, 8.],
-                    3.58,
-                    3.36,
-                    0.83,
-                    10,
-                    if i == 1 { MAPLE } else { CEDAR },
-                );
-            }
-            m.block([8., 10.05, 8.], [2.74, 0.62, 2.42], GOLD);
-        }
-        0x4d => {
-            m.taper([6., 6.18, 9.], 2.62, 2.62, 4.34, 10, [0.44, 0.041, 0.111]);
-            m.taper([6., 7.37, 9.], 2.66, 2.66, 2., 10, LINEN);
-            m.taper([6., 10.52, 9.], 2.77, 2.77, 0.91, 10, OXIDE);
-            mug(m, 12., 4., LAKE);
-        }
-        _ => {
-            m.rod([5.8, 8.4, 7.5], [11.1, 8.4, 7.5], 2.4, MAPLE);
-            for x in [6.65, 8.72, 10.77] {
-                m.rod([x - 0.55, 10.49, 6.23], [x + 0.28, 10.49, 8.8], 0.34, LINEN);
-            }
-            mug(m, 3.1, 12.3, OXIDE);
-        }
-    }
-}
-
-fn mug(m: &mut Model, x: f32, z: f32, color: Paint) {
-    m.taper([x, 6., z], 1.76, 2.13, 3.4, 10, color);
-    m.taper([x, 9.4, z], 2.13, 2.13, 0.4, 10, ENAMEL);
-    m.taper([x, 9.8, z], 1.78, 1.78, 0.08, 10, WALNUT);
-    for y in [7., 8.62] {
-        m.block([x + 2.39, y, z], [1.85, 0.53, 0.66], color);
-    }
-    m.block([x + 3.21, 7.81, z], [0.61, 2.15, 0.66], color);
-}
 
 fn life_ring(m: &mut Model) {
     m.rod([8., 22., 3.1], [8., 18., 4.6], 0.35, GOLD);

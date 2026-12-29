@@ -5,9 +5,9 @@
 mod motifs;
 
 use self::motifs::{
-    ARCH, ASTER, BIRD_TRACKS, BRAID, CARE, CLOVER, CUP, DRIFT, EDDY, FERN, FOSSIL, FROST,
-    FROST_PAWS, LILY, MAPLE, MILLWHEEL, Motif, NORTH_STAR, PAWS, PENNANTS, PINE_SEAL, RED_SLAG,
-    ROSETTE, SAIL, SEAMS, SEDGE, SHALE, SHARDS, SHIMMER, SHOAL, SHOP, SLABS, SLATE, SNOW_TRACKS,
+    ARCH, ASTER, LOOBIT_TRACKS, BRAID, CARE, CLOVER, CUP, DRIFT, EDDY, FERN, SPIRE_IMPRINT, FROST,
+    VELVAWN_SNOW, LILY, MAPLE, MILLWHEEL, Motif, NORTH_STAR, VELVAWN_TRACKS, PENNANTS, PINE_SEAL, RED_SLAG,
+    ROSETTE, SAIL, SEAMS, SEDGE, SHALE, SHARDS, SHIMMER, SHOAL, SHOP, SLABS, SLATE, LOOBIT_SNOW,
     THISTLE, WAKE, WHEAT, WHITE_CAP,
 };
 use super::Print;
@@ -19,7 +19,7 @@ struct Scene {
     details: &'static [Sites],
 }
 
-pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
+pub(super) fn draw(map: &str, put: &mut impl FnMut(Print, super::OutdoorDetail)) {
     let Ok(index) = OUTDOORS.binary_search_by(|scene| scene.map.cmp(map)) else {
         return;
     };
@@ -30,7 +30,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 y,
                 art: motif.art,
                 inks: motif.inks,
-            });
+            }, motif.kind);
         }
     }
 }
@@ -74,7 +74,7 @@ pub(super) fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
 /// old source sheets deliberately carried a winter theme; the actual live
 /// ground season now determines whether these prints exist.
 pub(super) fn snow_only(print: &Print) -> bool {
-    [FROST, FROST_PAWS, DRIFT, SNOW_TRACKS]
+    [FROST, VELVAWN_SNOW, DRIFT, LOOBIT_SNOW]
         .into_iter()
         .any(|m| print.art == m.art && print.inks == m.inks)
 }
@@ -90,9 +90,9 @@ const OUTDOORS: &[Scene] = &[
             (NORTH_STAR, &[(24, 24)]),
             (SLATE, &[(16, 10), (4, 24), (43, 24), (43, 26)]),
             (FROST, &[(24, 4), (8, 28), (21, 37), (28, 40)]),
-            (FROST_PAWS, &[(27, 9), (33, 10), (11, 19), (13, 28)]),
+            (VELVAWN_SNOW, &[(27, 9), (33, 10), (11, 19), (13, 28)]),
             (DRIFT, &[(24, 15), (32, 22), (19, 28), (11, 38), (13, 39)]),
-            (SNOW_TRACKS, &[(18, 22)]),
+            (LOOBIT_SNOW, &[(18, 22)]),
             (
                 WHITE_CAP,
                 &[(42, 32), (45, 36), (37, 38), (44, 43), (46, 44)],
@@ -106,7 +106,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnBemidjiNorthwoods",
         details: &[
             (FROST, &[(11, 11)]),
-            (FROST_PAWS, &[(2, 17)]),
+            (VELVAWN_SNOW, &[(2, 17)]),
             (DRIFT, &[(8, 1)]),
             (SLATE, &[(9, 25)]),
         ],
@@ -115,9 +115,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnBoundarySafariC00R00",
         details: &[
             (SEAMS, &[(28, 20)]),
-            (PAWS, &[(36, 43)]),
+            (VELVAWN_TRACKS, &[(36, 43)]),
             (ASTER, &[(56, 25)]),
-            (BIRD_TRACKS, &[(26, 28)]),
+            (LOOBIT_TRACKS, &[(26, 28)]),
             (SEDGE, &[(30, 44)]),
             (FERN, &[(33, 25)]),
             (SHIMMER, &[(17, 18), (9, 26), (21, 45)]),
@@ -134,8 +134,8 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnBoundarySafariC00R01",
         details: &[
-            (PAWS, &[(12, 44)]),
-            (BIRD_TRACKS, &[(28, 4), (37, 4), (36, 18)]),
+            (VELVAWN_TRACKS, &[(12, 44)]),
+            (LOOBIT_TRACKS, &[(28, 4), (37, 4), (36, 18)]),
             (SEDGE, &[(46, 1), (44, 13)]),
             (FERN, &[(62, 11)]),
             (ASTER, &[(2, 45)]),
@@ -153,10 +153,10 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnBoundarySafariC00R02",
         details: &[
-            (BIRD_TRACKS, &[(14, 8), (14, 10)]),
+            (LOOBIT_TRACKS, &[(14, 8), (14, 10)]),
             (SHALE, &[(30, 5)]),
             (SEAMS, &[(37, 2)]),
-            (PAWS, &[(26, 9)]),
+            (VELVAWN_TRACKS, &[(26, 9)]),
             (SEDGE, &[(12, 2)]),
             (FERN, &[(8, 7)]),
             (ASTER, &[(24, 4)]),
@@ -173,7 +173,7 @@ const OUTDOORS: &[Scene] = &[
             (SEAMS, &[(13, 32)]),
             (FERN, &[(32, 14), (47, 34)]),
             (ASTER, &[(39, 36), (48, 41)]),
-            (BIRD_TRACKS, &[(2, 26), (19, 34)]),
+            (LOOBIT_TRACKS, &[(2, 26), (19, 34)]),
             (SEDGE, &[(26, 31)]),
             (SHOAL, &[(48, 14), (8, 17), (9, 39)]),
             (WHITE_CAP, &[(50, 15), (10, 18), (11, 40), (41, 46)]),
@@ -188,7 +188,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SEAMS, &[(20, 12)]),
             (ASTER, &[(11, 8), (36, 45)]),
-            (BIRD_TRACKS, &[(8, 11), (4, 13)]),
+            (LOOBIT_TRACKS, &[(8, 11), (4, 13)]),
             (SEDGE, &[(28, 25)]),
             (FERN, &[(43, 31)]),
             (
@@ -205,8 +205,8 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnBoundarySafariC01R02",
         details: &[
-            (PAWS, &[(30, 1)]),
-            (BIRD_TRACKS, &[(41, 2)]),
+            (VELVAWN_TRACKS, &[(30, 1)]),
+            (LOOBIT_TRACKS, &[(41, 2)]),
             (FERN, &[(34, 5)]),
             (EDDY, &[(2, 2), (22, 2)]),
             (WHITE_CAP, &[(4, 3), (15, 3), (24, 3)]),
@@ -267,7 +267,7 @@ const OUTDOORS: &[Scene] = &[
             (SLABS, &[(24, 6), (16, 22), (18, 22)]),
             (SEAMS, &[(33, 18), (35, 28)]),
             (ASTER, &[(37, 7), (42, 12)]),
-            (BIRD_TRACKS, &[(31, 4), (6, 5)]),
+            (LOOBIT_TRACKS, &[(31, 4), (6, 5)]),
             (SEDGE, &[(28, 12), (26, 23)]),
             (FERN, &[(39, 24)]),
             (WAKE, &[(21, 26), (2, 34)]),
@@ -281,7 +281,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnDetroitLakesApproach",
         details: &[
-            (PAWS, &[(9, 15), (1, 18)]),
+            (VELVAWN_TRACKS, &[(9, 15), (1, 18)]),
             (SLABS, &[(26, 21)]),
             (SEAMS, &[(43, 18)]),
             (MAPLE, &[(17, 21)]),
@@ -294,9 +294,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnDevilsKettle",
         details: &[
             (SHALE, &[(18, 8), (24, 19), (30, 27)]),
-            (FOSSIL, &[(18, 12), (25, 12)]),
+            (SPIRE_IMPRINT, &[(18, 12), (25, 12)]),
             (SEAMS, &[(19, 17), (17, 25)]),
-            (BIRD_TRACKS, &[(6, 17), (6, 19)]),
+            (LOOBIT_TRACKS, &[(6, 17), (6, 19)]),
             (FERN, &[(26, 24)]),
             (ASTER, &[(21, 14)]),
             (WAKE, &[(8, 4), (14, 4)]),
@@ -399,7 +399,7 @@ const OUTDOORS: &[Scene] = &[
             (NORTH_STAR, &[(25, 17)]),
             (PINE_SEAL, &[(13, 23)]),
             (
-                FROST_PAWS,
+                VELVAWN_SNOW,
                 &[(24, 2), (18, 10), (13, 11), (12, 15), (19, 28), (24, 28)],
             ),
             (SHIMMER, &[(8, 9)]),
@@ -407,23 +407,23 @@ const OUTDOORS: &[Scene] = &[
             (DRIFT, &[(18, 18), (27, 23), (30, 27), (27, 31)]),
             (SLATE, &[(32, 12), (32, 14), (38, 14)]),
             (FROST, &[(18, 3), (33, 5), (6, 16), (34, 24)]),
-            (SNOW_TRACKS, &[(7, 22), (11, 28), (34, 11)]),
+            (LOOBIT_SNOW, &[(7, 22), (11, 28), (34, 11)]),
         ],
     },
     Scene {
         map: "MnElyShorePass",
         details: &[
             (FROST, &[(12, 11)]),
-            (SNOW_TRACKS, &[(1, 14)]),
+            (LOOBIT_SNOW, &[(1, 14)]),
             (DRIFT, &[(5, 9)]),
-            (FROST_PAWS, &[(4, 13)]),
+            (VELVAWN_SNOW, &[(4, 13)]),
         ],
     },
     Scene {
         map: "MnFieldMargin",
         details: &[
             (WHEAT, &[(13, 2), (6, 10), (12, 25)]),
-            (BIRD_TRACKS, &[(15, 18)]),
+            (LOOBIT_TRACKS, &[(15, 18)]),
             (SEAMS, &[(12, 14)]),
             (SEDGE, &[(22, 23), (16, 30)]),
             (THISTLE, &[(8, 4), (6, 23)]),
@@ -433,7 +433,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnFormerShores",
         details: &[
-            (BIRD_TRACKS, &[(16, 10)]),
+            (LOOBIT_TRACKS, &[(16, 10)]),
             (SEAMS, &[(23, 16)]),
             (THISTLE, &[(15, 1), (26, 5), (16, 19)]),
             (SEDGE, &[(19, 5), (10, 25)]),
@@ -474,8 +474,8 @@ const OUTDOORS: &[Scene] = &[
             (DRIFT, &[(4, 12), (11, 22), (38, 24), (40, 25)]),
             (SLATE, &[(4, 24), (23, 34)]),
             (FROST, &[(5, 18), (32, 29), (31, 35)]),
-            (FROST_PAWS, &[(42, 19), (27, 24)]),
-            (SNOW_TRACKS, &[(43, 12)]),
+            (VELVAWN_SNOW, &[(42, 19), (27, 24)]),
+            (LOOBIT_SNOW, &[(43, 12)]),
             (WAKE, &[(13, 35), (7, 41)]),
             (WHITE_CAP, &[(24, 41), (34, 41), (40, 41)]),
             (SHOAL, &[(22, 40), (17, 42)]),
@@ -490,7 +490,7 @@ const OUTDOORS: &[Scene] = &[
             (NORTH_STAR, &[(13, 14)]),
             (SLATE, &[(6, 14), (26, 14)]),
             (FROST, &[(18, 20), (20, 26)]),
-            (FROST_PAWS, &[(9, 21)]),
+            (VELVAWN_SNOW, &[(9, 21)]),
             (DRIFT, &[(19, 10)]),
         ],
     },
@@ -499,8 +499,8 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHALE, &[(28, 33), (14, 35)]),
             (SEAMS, &[(46, 20), (36, 24)]),
-            (PAWS, &[(16, 20)]),
-            (BIRD_TRACKS, &[(2, 24), (36, 32), (19, 33)]),
+            (VELVAWN_TRACKS, &[(16, 20)]),
+            (LOOBIT_TRACKS, &[(2, 24), (36, 32), (19, 33)]),
             (FERN, &[(26, 20), (41, 22), (21, 23)]),
             (ASTER, &[(6, 23), (10, 26), (43, 27)]),
             (SEDGE, &[(20, 28), (28, 37)]),
@@ -515,7 +515,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnLayeredFen",
         details: &[
             (ASTER, &[(14, 12), (24, 15)]),
-            (BIRD_TRACKS, &[(36, 19)]),
+            (LOOBIT_TRACKS, &[(36, 19)]),
             (SEDGE, &[(30, 7)]),
             (FERN, &[(10, 23)]),
             (WAKE, &[(9, 2), (11, 8)]),
@@ -536,7 +536,7 @@ const OUTDOORS: &[Scene] = &[
             (SLABS, &[(32, 4), (22, 26)]),
             (SEAMS, &[(18, 14), (33, 40)]),
             (BRAID, &[(22, 33)]),
-            (BIRD_TRACKS, &[(8, 14), (48, 31)]),
+            (LOOBIT_TRACKS, &[(8, 14), (48, 31)]),
             (SEDGE, &[(12, 28)]),
             (FERN, &[(35, 18)]),
             (ASTER, &[(53, 37)]),
@@ -562,7 +562,7 @@ const OUTDOORS: &[Scene] = &[
             (SHALE, &[(28, 4), (31, 7), (7, 23)]),
             (SHARDS, &[(27, 6), (32, 5)]),
             (LILY, &[(38, 9)]),
-            (BIRD_TRACKS, &[(8, 26), (10, 28)]),
+            (LOOBIT_TRACKS, &[(8, 26), (10, 28)]),
             (SLABS, &[(24, 4), (10, 23), (37, 23)]),
             (SEAMS, &[(45, 18), (30, 32)]),
             (BRAID, &[(21, 14), (38, 17), (40, 17)]),
@@ -577,9 +577,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnMaraisCedarApproach",
         details: &[
-            (FOSSIL, &[(19, 12), (26, 17)]),
+            (SPIRE_IMPRINT, &[(19, 12), (26, 17)]),
             (SEAMS, &[(3, 14)]),
-            (BIRD_TRACKS, &[(33, 20)]),
+            (LOOBIT_TRACKS, &[(33, 20)]),
             (SHALE, &[(30, 12)]),
         ],
     },
@@ -587,8 +587,8 @@ const OUTDOORS: &[Scene] = &[
         map: "MnMilleLacs",
         details: &[
             (SEAMS, &[(24, 8), (24, 10), (13, 18)]),
-            (PAWS, &[(16, 11), (2, 12)]),
-            (BIRD_TRACKS, &[(10, 12), (8, 17), (13, 30)]),
+            (VELVAWN_TRACKS, &[(16, 11), (2, 12)]),
+            (LOOBIT_TRACKS, &[(10, 12), (8, 17), (13, 30)]),
             (SHALE, &[(40, 11)]),
             (ASTER, &[(31, 10), (4, 29)]),
             (SEDGE, &[(10, 26), (8, 30)]),
@@ -638,10 +638,10 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHALE, &[(16, 3), (18, 4)]),
             (SEAMS, &[(33, 19)]),
-            (PAWS, &[(36, 21)]),
+            (VELVAWN_TRACKS, &[(36, 21)]),
             (FERN, &[(54, 14), (26, 21)]),
             (ASTER, &[(14, 7)]),
-            (BIRD_TRACKS, &[(27, 4)]),
+            (LOOBIT_TRACKS, &[(27, 4)]),
             (SEDGE, &[(46, 15)]),
             (SHOAL, &[(10, 13), (4, 20)]),
             (WHITE_CAP, &[(6, 21)]),
@@ -655,10 +655,10 @@ const OUTDOORS: &[Scene] = &[
         map: "MnMississippiConfluenceC02R00",
         details: &[
             (SEAMS, &[(44, 7)]),
-            (PAWS, &[(18, 5)]),
+            (VELVAWN_TRACKS, &[(18, 5)]),
             (MAPLE, &[(16, 2)]),
             (ASTER, &[(38, 2), (47, 2)]),
-            (BIRD_TRACKS, &[(51, 6)]),
+            (LOOBIT_TRACKS, &[(51, 6)]),
             (SEDGE, &[(10, 5)]),
             (FERN, &[(25, 4)]),
             (LILY, &[(38, 13), (23, 15), (33, 19)]),
@@ -684,7 +684,7 @@ const OUTDOORS: &[Scene] = &[
             (SEDGE, &[(44, 32), (46, 41)]),
             (FERN, &[(32, 45)]),
             (ASTER, &[(61, 22)]),
-            (BIRD_TRACKS, &[(40, 44)]),
+            (LOOBIT_TRACKS, &[(40, 44)]),
             (SHIMMER, &[(59, 35)]),
             (LILY, &[(55, 41), (55, 46)]),
             (WAKE, &[(52, 37)]),
@@ -696,7 +696,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (FERN, &[(23, 13)]),
             (ASTER, &[(42, 3)]),
-            (BIRD_TRACKS, &[(12, 15)]),
+            (LOOBIT_TRACKS, &[(12, 15)]),
             (SEDGE, &[(30, 3)]),
             (LILY, &[(57, 1), (36, 11), (29, 15), (8, 23)]),
             (WAKE, &[(28, 9), (1, 27)]),
@@ -712,7 +712,7 @@ const OUTDOORS: &[Scene] = &[
             (SEAMS, &[(35, 18)]),
             (MAPLE, &[(35, 23)]),
             (ASTER, &[(62, 15), (39, 17)]),
-            (BIRD_TRACKS, &[(26, 23)]),
+            (LOOBIT_TRACKS, &[(26, 23)]),
             (SEDGE, &[(36, 14)]),
             (FERN, &[(31, 29)]),
             (WAKE, &[(50, 14), (45, 18)]),
@@ -726,9 +726,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnMississippiLowerWoodsC01R00",
         details: &[
-            (PAWS, &[(27, 33)]),
+            (VELVAWN_TRACKS, &[(27, 33)]),
             (MAPLE, &[(31, 35)]),
-            (BIRD_TRACKS, &[(9, 23), (20, 35)]),
+            (LOOBIT_TRACKS, &[(9, 23), (20, 35)]),
             (SEDGE, &[(1, 21), (26, 37)]),
             (FERN, &[(4, 27)]),
             (ASTER, &[(25, 41)]),
@@ -743,7 +743,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnMississippiLowerWoodsC01R01",
         details: &[
-            (BIRD_TRACKS, &[(41, 26), (27, 32)]),
+            (LOOBIT_TRACKS, &[(41, 26), (27, 32)]),
             (SHALE, &[(26, 28)]),
             (SEDGE, &[(50, 18), (14, 46)]),
             (FERN, &[(41, 35), (33, 37)]),
@@ -761,10 +761,10 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHALE, &[(10, 17)]),
             (SEAMS, &[(4, 12)]),
-            (PAWS, &[(8, 14)]),
+            (VELVAWN_TRACKS, &[(8, 14)]),
             (FERN, &[(21, 6)]),
             (ASTER, &[(12, 6)]),
-            (BIRD_TRACKS, &[(5, 16)]),
+            (LOOBIT_TRACKS, &[(5, 16)]),
             (SEDGE, &[(4, 21)]),
             (EDDY, &[(25, 5), (30, 20)]),
             (WHITE_CAP, &[(32, 21)]),
@@ -778,7 +778,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnMississippiUpstreamWoodsC00R00",
         details: &[
             (ASTER, &[(51, 41)]),
-            (BIRD_TRACKS, &[(42, 44)]),
+            (LOOBIT_TRACKS, &[(42, 44)]),
             (SEDGE, &[(47, 45)]),
             (FERN, &[(55, 41)]),
             (SHIMMER, &[(2, 42), (11, 46)]),
@@ -804,7 +804,7 @@ const OUTDOORS: &[Scene] = &[
             (SEDGE, &[(59, 18), (58, 27)]),
             (FERN, &[(37, 30), (33, 37)]),
             (ASTER, &[(17, 27)]),
-            (BIRD_TRACKS, &[(45, 33)]),
+            (LOOBIT_TRACKS, &[(45, 33)]),
             (WAKE, &[(24, 32), (3, 36)]),
             (WHITE_CAP, &[(26, 33), (5, 37), (15, 37)]),
             (SHOAL, &[(32, 28), (21, 37)]),
@@ -819,7 +819,7 @@ const OUTDOORS: &[Scene] = &[
             (SHALE, &[(10, 19)]),
             (FERN, &[(31, 45), (22, 46)]),
             (ASTER, &[(17, 19), (23, 19)]),
-            (BIRD_TRACKS, &[(2, 23)]),
+            (LOOBIT_TRACKS, &[(2, 23)]),
             (SEDGE, &[(30, 38)]),
             (SHOAL, &[(19, 28), (13, 31)]),
             (LILY, &[(25, 29), (33, 33)]),
@@ -833,7 +833,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnMississippiUpstreamWoodsC01R01",
         details: &[
             (ASTER, &[(29, 9), (48, 21)]),
-            (BIRD_TRACKS, &[(55, 17), (53, 23)]),
+            (LOOBIT_TRACKS, &[(55, 17), (53, 23)]),
             (SEDGE, &[(32, 15), (40, 37)]),
             (FERN, &[(24, 15)]),
             (LILY, &[(33, 1), (53, 41), (45, 43)]),
@@ -846,8 +846,8 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnMississippiUpstreamWoodsC01R02",
         details: &[
-            (PAWS, &[(23, 13)]),
-            (BIRD_TRACKS, &[(20, 10), (1, 23)]),
+            (VELVAWN_TRACKS, &[(23, 13)]),
+            (LOOBIT_TRACKS, &[(20, 10), (1, 23)]),
             (MAPLE, &[(23, 10)]),
             (SEDGE, &[(28, 15)]),
             (FERN, &[(23, 19)]),
@@ -863,7 +863,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnMississippiWinonaMouth",
         details: &[
-            (BIRD_TRACKS, &[(15, 2)]),
+            (LOOBIT_TRACKS, &[(15, 2)]),
             (SHALE, &[(18, 2)]),
             (SHIMMER, &[(27, 6)]),
             (LILY, &[(9, 3)]),
@@ -892,8 +892,8 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SEAMS, &[(12, 12), (19, 12)]),
             (MAPLE, &[(16, 29)]),
-            (PAWS, &[(16, 1)]),
-            (BIRD_TRACKS, &[(12, 6)]),
+            (VELVAWN_TRACKS, &[(16, 1)]),
+            (LOOBIT_TRACKS, &[(12, 6)]),
             (FERN, &[(16, 10)]),
             (CLOVER, &[(15, 14)]),
         ],
@@ -902,12 +902,12 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR01C00R00",
         details: &[
             (SEAMS, &[(1, 24)]),
-            (FOSSIL, &[(16, 18), (22, 10), (37, 15), (48, 18)]),
+            (SPIRE_IMPRINT, &[(16, 18), (22, 10), (37, 15), (48, 18)]),
             (WHEAT, &[(47, 19), (53, 19)]),
-            (BIRD_TRACKS, &[(18, 24), (20, 26), (48, 29)]),
+            (LOOBIT_TRACKS, &[(18, 24), (20, 26), (48, 29)]),
             (SHARDS, &[(29, 15), (35, 11)]),
             (SHALE, &[(26, 18), (36, 24), (46, 29)]),
-            (PAWS, &[(20, 36)]),
+            (VELVAWN_TRACKS, &[(20, 36)]),
             (THISTLE, &[(25, 25)]),
             (MAPLE, &[(9, 29)]),
             (FERN, &[(34, 35)]),
@@ -922,7 +922,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR02C00R00",
         details: &[
             (WHEAT, &[(11, 14), (13, 15), (14, 34), (23, 35)]),
-            (BIRD_TRACKS, &[(55, 14), (52, 20), (51, 24), (54, 34)]),
+            (LOOBIT_TRACKS, &[(55, 14), (52, 20), (51, 24), (54, 34)]),
             (SEAMS, &[(21, 21), (39, 24)]),
             (THISTLE, &[(5, 31), (50, 39)]),
             (SEDGE, &[(46, 33)]),
@@ -938,8 +938,8 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHALE, &[(20, 1), (40, 42)]),
             (SEAMS, &[(17, 28), (28, 28)]),
-            (PAWS, &[(12, 38)]),
-            (BIRD_TRACKS, &[(11, 14), (11, 16), (19, 16)]),
+            (VELVAWN_TRACKS, &[(12, 38)]),
+            (LOOBIT_TRACKS, &[(11, 14), (11, 16), (19, 16)]),
             (FERN, &[(22, 10), (27, 14)]),
             (ASTER, &[(13, 8), (28, 44)]),
             (SEDGE, &[(32, 33)]),
@@ -955,8 +955,8 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR03C00R01",
         details: &[
             (SEAMS, &[(25, 7)]),
-            (PAWS, &[(38, 7)]),
-            (BIRD_TRACKS, &[(19, 5), (18, 12)]),
+            (VELVAWN_TRACKS, &[(38, 7)]),
+            (LOOBIT_TRACKS, &[(19, 5), (18, 12)]),
             (SHALE, &[(12, 9)]),
             (ASTER, &[(14, 2), (36, 4)]),
             (SEDGE, &[(22, 12)]),
@@ -970,7 +970,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR04C00R00",
         details: &[
-            (PAWS, &[(2, 18), (14, 18)]),
+            (VELVAWN_TRACKS, &[(2, 18), (14, 18)]),
             (SLABS, &[(52, 18)]),
             (SEAMS, &[(21, 18)]),
             (MAPLE, &[(36, 18), (38, 19)]),
@@ -983,7 +983,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR05C00R00",
         details: &[
-            (PAWS, &[(19, 31), (19, 46)]),
+            (VELVAWN_TRACKS, &[(19, 31), (19, 46)]),
             (SEAMS, &[(25, 17), (50, 20)]),
             (MAPLE, &[(24, 4), (35, 20), (32, 31), (33, 43)]),
             (SLABS, &[(36, 30)]),
@@ -1003,7 +1003,7 @@ const OUTDOORS: &[Scene] = &[
             (SEAMS, &[(36, 33), (48, 38), (48, 40)]),
             (MAPLE, &[(28, 1), (29, 17), (41, 30), (9, 38)]),
             (SLABS, &[(12, 41), (26, 43), (28, 43)]),
-            (PAWS, &[(36, 17), (14, 18), (12, 19)]),
+            (VELVAWN_TRACKS, &[(36, 17), (14, 18), (12, 19)]),
             (FERN, &[(46, 30), (44, 38)]),
             (CLOVER, &[(21, 9), (6, 41)]),
             (THISTLE, &[(31, 12), (42, 35)]),
@@ -1019,7 +1019,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (MAPLE, &[(22, 10)]),
             (SLABS, &[(5, 8)]),
-            (PAWS, &[(14, 8)]),
+            (VELVAWN_TRACKS, &[(14, 8)]),
             (SEAMS, &[(22, 6)]),
             (CLOVER, &[(19, 9)]),
             (THISTLE, &[(25, 8)]),
@@ -1033,8 +1033,8 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR06C00R00",
         details: &[
-            (PAWS, &[(44, 6), (34, 19)]),
-            (BIRD_TRACKS, &[(35, 10), (14, 23), (38, 42), (50, 45)]),
+            (VELVAWN_TRACKS, &[(44, 6), (34, 19)]),
+            (LOOBIT_TRACKS, &[(35, 10), (14, 23), (38, 42), (50, 45)]),
             (SHALE, &[(34, 31), (52, 34)]),
             (SEAMS, &[(25, 32)]),
             (SEDGE, &[(24, 23), (50, 28)]),
@@ -1051,10 +1051,10 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR06C00R01",
         details: &[
-            (BIRD_TRACKS, &[(47, 8), (14, 18), (19, 21), (50, 21)]),
+            (LOOBIT_TRACKS, &[(47, 8), (14, 18), (19, 21), (50, 21)]),
             (SHALE, &[(40, 18), (24, 19)]),
             (SEAMS, &[(57, 12), (17, 36)]),
-            (PAWS, &[(56, 3)]),
+            (VELVAWN_TRACKS, &[(56, 3)]),
             (SEDGE, &[(40, 1), (20, 8), (8, 29)]),
             (FERN, &[(6, 8), (25, 25)]),
             (ASTER, &[(14, 11), (7, 15)]),
@@ -1071,8 +1071,8 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHALE, &[(48, 29), (51, 41)]),
             (SEAMS, &[(28, 14), (16, 15)]),
-            (PAWS, &[(16, 31), (16, 41)]),
-            (BIRD_TRACKS, &[(20, 1), (20, 3), (8, 39), (23, 42)]),
+            (VELVAWN_TRACKS, &[(16, 31), (16, 41)]),
+            (LOOBIT_TRACKS, &[(20, 1), (20, 3), (8, 39), (23, 42)]),
             (FERN, &[(10, 23), (49, 24), (44, 38)]),
             (ASTER, &[(57, 32), (51, 35)]),
             (SEDGE, &[(24, 23), (8, 32)]),
@@ -1087,9 +1087,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR07C00R01",
         details: &[
             (SEAMS, &[(10, 34), (20, 42), (20, 44)]),
-            (PAWS, &[(47, 3), (31, 21)]),
+            (VELVAWN_TRACKS, &[(47, 3), (31, 21)]),
             (
-                BIRD_TRACKS,
+                LOOBIT_TRACKS,
                 &[(55, 10), (48, 14), (19, 18), (55, 19), (16, 36)],
             ),
             (SHALE, &[(44, 20), (46, 21)]),
@@ -1117,10 +1117,10 @@ const OUTDOORS: &[Scene] = &[
             (SLATE, &[(24, 4), (57, 26), (45, 33)]),
             (FROST, &[(14, 9), (7, 18), (60, 19), (62, 25), (8, 34)]),
             (
-                FROST_PAWS,
+                VELVAWN_SNOW,
                 &[(38, 2), (22, 13), (46, 15), (8, 26), (59, 43)],
             ),
-            (SNOW_TRACKS, &[(38, 10), (60, 10), (50, 27), (53, 34)]),
+            (LOOBIT_SNOW, &[(38, 10), (60, 10), (50, 27), (53, 34)]),
             (WAKE, &[(48, 21), (20, 22)]),
             (
                 WHITE_CAP,
@@ -1136,7 +1136,7 @@ const OUTDOORS: &[Scene] = &[
             (SLABS, &[(35, 39), (37, 39), (47, 41)]),
             (SEAMS, &[(57, 40)]),
             (MAPLE, &[(19, 35)]),
-            (PAWS, &[(25, 41)]),
+            (VELVAWN_TRACKS, &[(25, 41)]),
             (ASTER, &[(30, 28), (30, 39)]),
             (FERN, &[(20, 40), (37, 43)]),
             (CLOVER, &[(28, 35), (24, 37)]),
@@ -1151,10 +1151,10 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR08C01R00",
         details: &[
             (FROST, &[(1, 11), (1, 32)]),
-            (FROST_PAWS, &[(4, 25), (1, 41)]),
+            (VELVAWN_SNOW, &[(4, 25), (1, 41)]),
             (DRIFT, &[(8, 12), (4, 30)]),
             (SLATE, &[(5, 12)]),
-            (SNOW_TRACKS, &[(3, 6)]),
+            (LOOBIT_SNOW, &[(3, 6)]),
             (WHITE_CAP, &[(1, 22)]),
         ],
     },
@@ -1162,7 +1162,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR08C01R01",
         details: &[
             (MAPLE, &[(8, 32)]),
-            (PAWS, &[(1, 39)]),
+            (VELVAWN_TRACKS, &[(1, 39)]),
             (SLABS, &[(8, 38)]),
             (CLOVER, &[(5, 35)]),
             (ASTER, &[(2, 36)]),
@@ -1178,7 +1178,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SLATE, &[(42, 42)]),
             (RED_SLAG, &[(54, 46)]),
-            (FROST_PAWS, &[(46, 30), (7, 35)]),
+            (VELVAWN_SNOW, &[(46, 30), (7, 35)]),
             (SHARDS, &[(31, 42), (20, 46)]),
             (DRIFT, &[(55, 22), (61, 40)]),
             (SHALE, &[(6, 46)]),
@@ -1194,7 +1194,7 @@ const OUTDOORS: &[Scene] = &[
             (SHARDS, &[(37, 7), (6, 15)]),
             (DRIFT, &[(11, 10), (14, 16)]),
             (SHALE, &[(20, 1), (40, 11)]),
-            (FROST_PAWS, &[(3, 2)]),
+            (VELVAWN_SNOW, &[(3, 2)]),
             (WHITE_CAP, &[(28, 2), (23, 9), (27, 14)]),
             (SHOAL, &[(23, 5), (28, 6)]),
             (EDDY, &[(31, 11)]),
@@ -1208,7 +1208,7 @@ const OUTDOORS: &[Scene] = &[
             (SHARDS, &[(45, 20), (1, 46), (10, 46)]),
             (SLATE, &[(39, 34)]),
             (DRIFT, &[(56, 24), (3, 38), (24, 38)]),
-            (FROST_PAWS, &[(34, 27), (10, 30)]),
+            (VELVAWN_SNOW, &[(34, 27), (10, 30)]),
             (SHOAL, &[(1, 28)]),
             (EDDY, &[(2, 33)]),
             (WHITE_CAP, &[(6, 31)]),
@@ -1219,7 +1219,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SHARDS, &[(25, 5), (29, 5)]),
             (SHALE, &[(28, 9)]),
-            (FROST_PAWS, &[(27, 2)]),
+            (VELVAWN_SNOW, &[(27, 2)]),
             (DRIFT, &[(24, 8)]),
         ],
     },
@@ -1229,7 +1229,7 @@ const OUTDOORS: &[Scene] = &[
             (SLATE, &[(60, 22)]),
             (RED_SLAG, &[(58, 27)]),
             (SHARDS, &[(62, 26)]),
-            (PAWS, &[(60, 16)]),
+            (VELVAWN_TRACKS, &[(60, 16)]),
             (SHALE, &[(60, 19)]),
             (SHOAL, &[(46, 33), (44, 37)]),
             (WHITE_CAP, &[(62, 33), (46, 38)]),
@@ -1245,7 +1245,7 @@ const OUTDOORS: &[Scene] = &[
             (SHALE, &[(8, 19), (20, 21), (3, 27), (16, 27)]),
             (SHARDS, &[(13, 20), (28, 21)]),
             (SLATE, &[(24, 21), (10, 28)]),
-            (PAWS, &[(24, 14)]),
+            (VELVAWN_TRACKS, &[(24, 14)]),
             (EDDY, &[(9, 36), (28, 38)]),
             (SHIMMER, &[(14, 32), (2, 38)]),
             (WAKE, &[(3, 32), (16, 38)]),
@@ -1256,9 +1256,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR11C00R00",
         details: &[
-            (FOSSIL, &[(45, 13), (34, 33)]),
+            (SPIRE_IMPRINT, &[(45, 13), (34, 33)]),
             (SEAMS, &[(61, 8), (44, 30)]),
-            (BIRD_TRACKS, &[(40, 4), (40, 6), (34, 22)]),
+            (LOOBIT_TRACKS, &[(40, 4), (40, 6), (34, 22)]),
             (SHALE, &[(38, 14), (22, 24), (35, 46)]),
             (ASTER, &[(39, 30), (49, 37)]),
             (SEDGE, &[(42, 24), (42, 35)]),
@@ -1274,9 +1274,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR11C00R01",
         details: &[
             (SEAMS, &[(41, 17), (41, 19), (47, 44)]),
-            (BIRD_TRACKS, &[(47, 6), (25, 21)]),
+            (LOOBIT_TRACKS, &[(47, 6), (25, 21)]),
             (SHALE, &[(32, 1), (42, 2), (32, 20), (56, 20)]),
-            (FOSSIL, &[(33, 36), (36, 46)]),
+            (SPIRE_IMPRINT, &[(33, 36), (36, 46)]),
             (ASTER, &[(15, 6), (24, 6), (33, 6)]),
             (SEDGE, &[(26, 1), (30, 12)]),
             (FERN, &[(43, 35), (41, 42)]),
@@ -1291,9 +1291,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR11C00R02",
         details: &[
             (CARE, &[(33, 35)]),
-            (BIRD_TRACKS, &[(51, 7), (17, 29), (26, 33)]),
+            (LOOBIT_TRACKS, &[(51, 7), (17, 29), (26, 33)]),
             (SHALE, &[(34, 21), (33, 29), (38, 29), (50, 40), (36, 46)]),
-            (FOSSIL, &[(1, 30), (3, 31), (34, 38)]),
+            (SPIRE_IMPRINT, &[(1, 30), (3, 31), (34, 38)]),
             (SEAMS, &[(40, 7), (47, 19)]),
             (SEDGE, &[(22, 6), (26, 22)]),
             (FERN, &[(31, 25), (45, 25)]),
@@ -1309,9 +1309,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR11C00R03",
         details: &[
             (SHALE, &[(24, 1), (38, 1), (40, 2), (32, 30), (60, 34)]),
-            (FOSSIL, &[(53, 11), (41, 29)]),
+            (SPIRE_IMPRINT, &[(53, 11), (41, 29)]),
             (SEAMS, &[(49, 34), (49, 36), (47, 44)]),
-            (BIRD_TRACKS, &[(34, 10), (44, 11)]),
+            (LOOBIT_TRACKS, &[(34, 10), (44, 11)]),
             (FERN, &[(31, 2), (30, 34)]),
             (ASTER, &[(29, 7), (42, 35)]),
             (SEDGE, &[(24, 10)]),
@@ -1325,7 +1325,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR11C01R00",
         details: &[
-            (FOSSIL, &[(4, 8), (6, 11)]),
+            (SPIRE_IMPRINT, &[(4, 8), (6, 11)]),
             (SEAMS, &[(1, 12)]),
             (WHITE_CAP, &[(1, 18), (3, 19), (2, 29)]),
             (SHOAL, &[(4, 45)]),
@@ -1409,7 +1409,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR11C01R03",
         details: &[
-            (FOSSIL, &[(1, 34)]),
+            (SPIRE_IMPRINT, &[(1, 34)]),
             (EDDY, &[(2, 2), (29, 35), (17, 37), (44, 46)]),
             (
                 WHITE_CAP,
@@ -1443,9 +1443,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR12C00R00",
         details: &[
-            (FROST_PAWS, &[(32, 17), (53, 21), (27, 34)]),
+            (VELVAWN_SNOW, &[(32, 17), (53, 21), (27, 34)]),
             (FROST, &[(15, 21), (1, 28), (13, 33), (15, 34)]),
-            (SNOW_TRACKS, &[(43, 19), (49, 37), (35, 44)]),
+            (LOOBIT_SNOW, &[(43, 19), (49, 37), (35, 44)]),
             (DRIFT, &[(50, 8), (23, 25), (19, 43)]),
             (SHOAL, &[(26, 29), (38, 30)]),
             (WHITE_CAP, &[(38, 24), (40, 25), (40, 31)]),
@@ -1457,9 +1457,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR12C00R01",
         details: &[
             (FROST, &[(57, 1), (47, 3), (49, 4)]),
-            (SNOW_TRACKS, &[(40, 1), (22, 9)]),
+            (LOOBIT_SNOW, &[(40, 1), (22, 9)]),
             (DRIFT, &[(61, 7)]),
-            (FROST_PAWS, &[(30, 7)]),
+            (VELVAWN_SNOW, &[(30, 7)]),
             (EDDY, &[(11, 1)]),
             (WHITE_CAP, &[(27, 1), (13, 2)]),
             (WAKE, &[(19, 2)]),
@@ -1469,9 +1469,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR13C00R00",
         details: &[
-            (SNOW_TRACKS, &[(33, 9), (33, 11), (49, 14), (21, 25)]),
+            (LOOBIT_SNOW, &[(33, 9), (33, 11), (49, 14), (21, 25)]),
             (DRIFT, &[(32, 20), (13, 25), (27, 26)]),
-            (FROST_PAWS, &[(50, 26), (20, 40)]),
+            (VELVAWN_SNOW, &[(50, 26), (20, 40)]),
             (FROST, &[(26, 12), (40, 32)]),
             (WAKE, &[(6, 10), (45, 45)]),
             (WHITE_CAP, &[(8, 11), (16, 12), (8, 20), (13, 20), (53, 42)]),
@@ -1483,9 +1483,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR13C00R01",
         details: &[
             (DRIFT, &[(33, 13), (27, 20), (33, 46)]),
-            (FROST_PAWS, &[(16, 6), (37, 6), (38, 23)]),
+            (VELVAWN_SNOW, &[(16, 6), (37, 6), (38, 23)]),
             (FROST, &[(25, 9), (47, 35), (47, 46)]),
-            (SNOW_TRACKS, &[(41, 14), (27, 28), (27, 30), (47, 40)]),
+            (LOOBIT_SNOW, &[(41, 14), (27, 28), (27, 30), (47, 40)]),
             (
                 WHITE_CAP,
                 &[
@@ -1506,9 +1506,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR13C00R02",
         details: &[
-            (FROST_PAWS, &[(21, 11), (38, 24)]),
+            (VELVAWN_SNOW, &[(21, 11), (38, 24)]),
             (FROST, &[(14, 12), (33, 27)]),
-            (SNOW_TRACKS, &[(36, 2), (29, 19)]),
+            (LOOBIT_SNOW, &[(36, 2), (29, 19)]),
             (DRIFT, &[(37, 16)]),
         ],
     },
@@ -1516,8 +1516,8 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR14C00R00",
         details: &[
             (SEAMS, &[(19, 8), (21, 17), (21, 19)]),
-            (PAWS, &[(7, 42), (20, 46)]),
-            (BIRD_TRACKS, &[(17, 17), (12, 18), (33, 20), (30, 35)]),
+            (VELVAWN_TRACKS, &[(7, 42), (20, 46)]),
+            (LOOBIT_TRACKS, &[(17, 17), (12, 18), (33, 20), (30, 35)]),
             (SHALE, &[(30, 17), (14, 31)]),
             (ASTER, &[(23, 12), (14, 44)]),
             (SEDGE, &[(26, 15)]),
@@ -1533,8 +1533,8 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR14C00R01",
         details: &[
-            (PAWS, &[(13, 9)]),
-            (BIRD_TRACKS, &[(26, 4), (31, 5)]),
+            (VELVAWN_TRACKS, &[(13, 9)]),
+            (LOOBIT_TRACKS, &[(26, 4), (31, 5)]),
             (SHALE, &[(21, 1)]),
             (SEAMS, &[(22, 8)]),
             (SEDGE, &[(10, 1)]),
@@ -1551,19 +1551,19 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (SLATE, &[(1, 26), (15, 31)]),
             (FROST, &[(4, 12), (15, 18), (4, 45)]),
-            (FROST_PAWS, &[(9, 15), (9, 45), (20, 45)]),
+            (VELVAWN_SNOW, &[(9, 15), (9, 45), (20, 45)]),
             (DRIFT, &[(14, 10), (20, 26), (29, 27), (24, 29)]),
-            (SNOW_TRACKS, &[(21, 18)]),
+            (LOOBIT_SNOW, &[(21, 18)]),
         ],
     },
     Scene {
         map: "MnR14C01R01",
         details: &[
             (FROST, &[(15, 1), (15, 7)]),
-            (FROST_PAWS, &[(22, 7), (18, 11)]),
+            (VELVAWN_SNOW, &[(22, 7), (18, 11)]),
             (DRIFT, &[(4, 1), (6, 7)]),
             (SLATE, &[(19, 6)]),
-            (SNOW_TRACKS, &[(15, 10)]),
+            (LOOBIT_SNOW, &[(15, 10)]),
             (WHITE_CAP, &[(23, 1), (18, 2)]),
         ],
     },
@@ -1571,8 +1571,8 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR15C00R00",
         details: &[
             (SEAMS, &[(23, 11), (23, 13), (20, 26)]),
-            (PAWS, &[(42, 6), (45, 19)]),
-            (BIRD_TRACKS, &[(59, 13), (49, 28)]),
+            (VELVAWN_TRACKS, &[(42, 6), (45, 19)]),
+            (LOOBIT_TRACKS, &[(59, 13), (49, 28)]),
             (SHALE, &[(56, 21), (2, 23)]),
             (SHIMMER, &[(27, 4), (36, 9), (35, 18)]),
             (EDDY, &[(33, 6), (31, 16)]),
@@ -1586,7 +1586,7 @@ const OUTDOORS: &[Scene] = &[
         details: &[
             (THISTLE, &[(11, 16), (54, 18), (59, 38), (40, 39)]),
             (WHEAT, &[(2, 19), (35, 20), (3, 29), (56, 30), (11, 43)]),
-            (BIRD_TRACKS, &[(28, 20), (44, 24)]),
+            (LOOBIT_TRACKS, &[(28, 20), (44, 24)]),
             (SEAMS, &[(51, 6), (42, 9)]),
             (CLOVER, &[(8, 22), (29, 31), (56, 45)]),
             (SEDGE, &[(10, 2), (24, 2), (10, 36)]),
@@ -1601,7 +1601,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR16C01R00",
         details: &[
             (WHEAT, &[(23, 1), (22, 18), (14, 24), (16, 25), (2, 31)]),
-            (BIRD_TRACKS, &[(29, 12), (7, 16)]),
+            (LOOBIT_TRACKS, &[(29, 12), (7, 16)]),
             (SEAMS, &[(9, 6), (16, 14)]),
             (THISTLE, &[(23, 8), (11, 13), (26, 23), (28, 24), (12, 33)]),
             (SEDGE, &[(16, 8), (22, 45)]),
@@ -1614,9 +1614,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR17C00R00",
         details: &[
-            (FROST_PAWS, &[(55, 25), (47, 29), (13, 45)]),
+            (VELVAWN_SNOW, &[(55, 25), (47, 29), (13, 45)]),
             (FROST, &[(37, 11), (16, 21), (10, 27)]),
-            (SNOW_TRACKS, &[(23, 25), (39, 29), (17, 31)]),
+            (LOOBIT_SNOW, &[(23, 25), (39, 29), (17, 31)]),
             (DRIFT, &[(36, 1), (29, 45)]),
         ],
     },
@@ -1624,9 +1624,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR17C00R01",
         details: &[
             (FROST, &[(45, 5), (37, 23), (37, 32)]),
-            (SNOW_TRACKS, &[(37, 11), (29, 13), (37, 13), (19, 23)]),
+            (LOOBIT_SNOW, &[(37, 11), (29, 13), (37, 13), (19, 23)]),
             (DRIFT, &[(26, 4), (14, 35), (27, 35)]),
-            (FROST_PAWS, &[(14, 8), (12, 9), (20, 15)]),
+            (VELVAWN_SNOW, &[(14, 8), (12, 9), (20, 15)]),
             (EDDY, &[(23, 26), (28, 26)]),
             (WHITE_CAP, &[(30, 27), (27, 30)]),
             (WAKE, &[(24, 22)]),
@@ -1639,16 +1639,16 @@ const OUTDOORS: &[Scene] = &[
             (DRIFT, &[(35, 5), (37, 6), (31, 9)]),
             (SLATE, &[(31, 4), (22, 11)]),
             (FROST, &[(33, 14)]),
-            (FROST_PAWS, &[(39, 10), (37, 11)]),
+            (VELVAWN_SNOW, &[(39, 10), (37, 11)]),
         ],
     },
     Scene {
         map: "MnR18C00R00",
         details: &[
             (SHALE, &[(4, 10), (6, 11), (10, 27)]),
-            (FOSSIL, &[(62, 11), (61, 37)]),
+            (SPIRE_IMPRINT, &[(62, 11), (61, 37)]),
             (SEAMS, &[(50, 16), (12, 18), (12, 20)]),
-            (BIRD_TRACKS, &[(32, 12), (32, 14), (11, 34)]),
+            (LOOBIT_TRACKS, &[(32, 12), (32, 14), (11, 34)]),
             (SHOAL, &[(19, 28), (27, 31), (34, 45)]),
             (
                 WHITE_CAP,
@@ -1674,9 +1674,9 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR18C01R00",
         details: &[
-            (FOSSIL, &[(8, 11), (11, 19)]),
+            (SPIRE_IMPRINT, &[(8, 11), (11, 19)]),
             (SEAMS, &[(4, 8)]),
-            (BIRD_TRACKS, &[(12, 10)]),
+            (LOOBIT_TRACKS, &[(12, 10)]),
             (SHALE, &[(1, 17), (3, 18)]),
             (WAKE, &[(7, 24), (13, 29), (4, 35)]),
             (WHITE_CAP, &[(9, 25), (2, 27), (6, 36)]),
@@ -1689,7 +1689,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR19C00R00",
         details: &[
             (MAPLE, &[(36, 22), (38, 23), (43, 37)]),
-            (PAWS, &[(46, 13), (27, 37)]),
+            (VELVAWN_TRACKS, &[(46, 13), (27, 37)]),
             (SLABS, &[(59, 13), (24, 46)]),
             (SEAMS, &[(11, 38)]),
             (FERN, &[(26, 26), (29, 31)]),
@@ -1705,7 +1705,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR19C00R01",
         details: &[
-            (PAWS, &[(24, 6)]),
+            (VELVAWN_TRACKS, &[(24, 6)]),
             (CLOVER, &[(29, 4)]),
             (ASTER, &[(23, 10)]),
             (FERN, &[(20, 4)]),
@@ -1717,11 +1717,11 @@ const OUTDOORS: &[Scene] = &[
             (SLATE, &[(8, 30), (8, 32), (1, 44)]),
             (FROST, &[(58, 36), (55, 41), (50, 43)]),
             (
-                FROST_PAWS,
+                VELVAWN_SNOW,
                 &[(36, 32), (54, 33), (19, 36), (17, 37), (12, 46)],
             ),
             (DRIFT, &[(60, 22), (26, 28), (29, 42), (31, 43)]),
-            (SNOW_TRACKS, &[(16, 30)]),
+            (LOOBIT_SNOW, &[(16, 30)]),
             (
                 WHITE_CAP,
                 &[
@@ -1746,9 +1746,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR20C00R01",
         details: &[
             (FROST, &[(2, 1), (35, 1), (37, 6)]),
-            (FROST_PAWS, &[(14, 7), (20, 11), (34, 11)]),
+            (VELVAWN_SNOW, &[(14, 7), (20, 11), (34, 11)]),
             (DRIFT, &[(19, 4), (24, 7)]),
-            (SNOW_TRACKS, &[(31, 5)]),
+            (LOOBIT_SNOW, &[(31, 5)]),
             (SHOAL, &[(47, 11)]),
             (EDDY, &[(45, 1)]),
             (WAKE, &[(43, 6)]),
@@ -1759,7 +1759,7 @@ const OUTDOORS: &[Scene] = &[
         map: "MnR20C01R00",
         details: &[
             (MAPLE, &[(52, 36), (55, 43)]),
-            (PAWS, &[(45, 27)]),
+            (VELVAWN_TRACKS, &[(45, 27)]),
             (SLABS, &[(60, 36)]),
             (SEAMS, &[(43, 36)]),
             (CLOVER, &[(58, 26), (52, 33)]),
@@ -1778,7 +1778,7 @@ const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnR20C01R01",
         details: &[
-            (PAWS, &[(58, 1)]),
+            (VELVAWN_TRACKS, &[(58, 1)]),
             (ASTER, &[(42, 1), (53, 2)]),
             (FERN, &[(52, 7)]),
             (CLOVER, &[(46, 6)]),
@@ -1792,9 +1792,9 @@ const OUTDOORS: &[Scene] = &[
         map: "MnRainyRiverIcefields",
         details: &[
             (DRIFT, &[(8, 17), (9, 30), (11, 31)]),
-            (FROST_PAWS, &[(36, 11), (57, 44)]),
+            (VELVAWN_SNOW, &[(36, 11), (57, 44)]),
             (FROST, &[(19, 11), (27, 37)]),
-            (SNOW_TRACKS, &[(47, 24), (47, 26), (55, 33)]),
+            (LOOBIT_SNOW, &[(47, 24), (47, 26), (55, 33)]),
         ],
     },
     Scene {
@@ -1803,7 +1803,7 @@ const OUTDOORS: &[Scene] = &[
             (CARE, &[(15, 9), (20, 24)]),
             (SHOP, &[(29, 11)]),
             (CUP, &[(26, 19)]),
-            (FOSSIL, &[(26, 13)]),
+            (SPIRE_IMPRINT, &[(26, 13)]),
             (ROSETTE, &[(15, 10), (28, 19), (18, 22), (22, 22)]),
             (LILY, &[(31, 25)]),
             (SHIMMER, &[(33, 26)]),
@@ -1825,7 +1825,7 @@ const OUTDOORS: &[Scene] = &[
             (ARCH, &[(10, 29)]),
             (MILLWHEEL, &[(35, 12)]),
             (BRAID, &[(7, 12), (9, 12), (42, 15), (37, 9), (14, 28)]),
-            (BIRD_TRACKS, &[(10, 32), (14, 32)]),
+            (LOOBIT_TRACKS, &[(10, 32), (14, 32)]),
             (MAPLE, &[(40, 6), (26, 25)]),
             (SLABS, &[(22, 13), (21, 29), (23, 29)]),
             (SEAMS, &[(16, 13), (37, 30)]),
@@ -1883,7 +1883,7 @@ const OUTDOORS: &[Scene] = &[
             (SLABS, &[(20, 14), (24, 14)]),
             (SEAMS, &[(10, 8)]),
             (MAPLE, &[(15, 8)]),
-            (PAWS, &[(20, 10)]),
+            (VELVAWN_TRACKS, &[(20, 10)]),
             (CLOVER, &[(9, 16), (2, 17)]),
             (ASTER, &[(11, 4), (19, 5)]),
             (FERN, &[(16, 17), (19, 17)]),
@@ -1936,8 +1936,8 @@ const OUTDOORS: &[Scene] = &[
             (MILLWHEEL, &[(18, 17)]),
             (SEAMS, &[(12, 26), (8, 34)]),
             (MAPLE, &[(12, 11), (2, 25), (31, 26), (23, 31)]),
-            (PAWS, &[(25, 20)]),
-            (BIRD_TRACKS, &[(15, 34)]),
+            (VELVAWN_TRACKS, &[(25, 20)]),
+            (LOOBIT_TRACKS, &[(15, 34)]),
             (FERN, &[(29, 4), (26, 9), (31, 14)]),
             (CLOVER, &[(20, 8), (3, 11), (32, 20)]),
             (WAKE, &[(7, 7)]),
@@ -1953,7 +1953,7 @@ const OUTDOORS: &[Scene] = &[
             (SHOP, &[(7, 25)]),
             (NORTH_STAR, &[(15, 18)]),
             (SLABS, &[(15, 12), (20, 20)]),
-            (BIRD_TRACKS, &[(7, 11), (6, 14), (5, 16)]),
+            (LOOBIT_TRACKS, &[(7, 11), (6, 14), (5, 16)]),
             (BRAID, &[(22, 9), (22, 13)]),
             (CLOVER, &[(17, 10), (10, 20)]),
             (ASTER, &[(25, 23), (17, 24)]),
@@ -1977,7 +1977,7 @@ mod tests {
         assert!(OUTDOORS.windows(2).all(|pair| pair[0].map < pair[1].map));
         for scene in OUTDOORS {
             let mut used = BTreeSet::new();
-            super::draw(scene.map, &mut |print| {
+            super::draw(scene.map, &mut |print, _| {
                 let width = print.art[0].len();
                 assert!(width > 0 && width.is_multiple_of(8));
                 assert!(print.art.len().is_multiple_of(8));
@@ -2071,7 +2071,7 @@ mod winter_lily_tests {
         let mut other_water = 0;
         for scene in OUTDOORS {
             let mut has_lily = false;
-            draw(scene.map, &mut |print| {
+            draw(scene.map, &mut |print, _| {
                 let render = |snow, ice| super::super::seasonal_ground_inks(&print, snow, ice, true);
                 if lily(&print) {
                     has_lily = true;

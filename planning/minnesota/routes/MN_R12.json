@@ -73,7 +73,7 @@
     "Route30",
     "Route42"
   ],
-  "description": "A shorter inland winter route around the Loons lake shore: a Raven Rock shelter, coherent frost basin with dry rim, two useful bog banks and the ranger hut. The Cut herb clearing is optional and actually sealed.",
+  "description": "A shorter inland winter route around the Loobit lake shore: a Raven Rock shelter, coherent frost basin with dry rim, two useful bog banks and the ranger hut. The Cut herb clearing is optional and actually sealed.",
   "main_path_metatiles": [
     [
       31,
@@ -171,7 +171,7 @@
   "main_lane_width_gameplay_tiles": 2,
   "districts": [
     {
-      "id": "LOONS_SHORES",
+      "id": "LOOBIT_SHORES",
       "purpose": "One open lake with connected opposite walking banks, useful lookout and short main trail."
     },
     {
@@ -185,7 +185,7 @@
   ],
   "loops": [
     {
-      "id": "LOONS_CIRCUIT",
+      "id": "LOOBIT_CIRCUIT",
       "purpose": "North shelter/ice visit rejoins both walking banks without an empty route-wide detour."
     },
     {
@@ -1126,7 +1126,7 @@
       ],
       "facing": "south",
       "lines": [
-        "Loons keep the",
+        "LOOBIT keep the",
         "quiet coves.",
         "Use the high bank."
       ]
@@ -1214,7 +1214,7 @@
         33
       ],
       "lines": [
-        "LOONS LAKE",
+        "LOOBIT LAKE",
         "USE THE HIGH BANK"
       ]
     },
@@ -1324,7 +1324,7 @@
       ]
     },
     {
-      "id": "LOONS_BANK",
+      "id": "LOOBIT_BANK",
       "tile": [
         50,
         28

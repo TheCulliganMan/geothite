@@ -36,12 +36,27 @@ def split(name,im,x,y,pal):
    if preview:preview.paste(converted,((x+i)*16,(y+j)*16))
 # Closed exhibit installations. Actual blocked upper and bookshelf lower
 # quadrants unchanged, making recognizably physical fossil cases.
-def drawer(name,x,y,spiral):
+def drawer(name,x,y,paired):
  im=image(32,32,1);d=ImageDraw.Draw(im)
  d.rectangle((0,0,31,31),fill=2,outline=3);d.rectangle((1,1,30,14),fill=0,outline=3)
  d.rectangle((2,2,29,13),fill=1);d.line((3,2,28,2),fill=0)
- if spiral:
-  d.ellipse((8,3,22,13),fill=2,outline=3);d.arc((10,4,20,12),0,350,fill=0,width=1);d.arc((13,5,19,10),0,320,fill=3,width=1)
+ if paired:
+  # Trilume's visor and Siphlet's stepped, tilted spire.
+  fossils=(
+   '11111111111111111111113331',
+   '11111333111111111111130031',
+   '11133000331111111113302031',
+   '11303103303111111130033311',
+   '13031333110311111300111031',
+   '33003322230331113012222131',
+   '30333333333031113033333231',
+   '33002222200331113300200331',
+   '13322333223311113233333231',
+   '11333313333111130232132303',
+   '13231131132311133133133133',
+  )
+  for v,row in enumerate(fossils):
+   for u,ink in enumerate(row):im.putpixel((3+u,3+v),int(ink))
  else:
   d.line((5,10,12,4,19,8,26,3),fill=3,width=2)
   for px,py in [(7,8),(11,5),(14,7),(18,9),(22,6)]:d.line((px,py,px+2,py+3),fill=2,width=2)
@@ -51,7 +66,7 @@ def drawer(name,x,y,spiral):
    xx=i*16;yy=19+j*6;d.rectangle((xx+2,yy,xx+14,yy+5),fill=1,outline=3);d.line((xx+5,yy+2,xx+10,yy+2),fill=0)
  d.line((0,31,31,31),fill=3)
  split(name,im,x,y,'amber')
-drawer('ammonite',0,6,True);drawer('stratified_sample',8,6,False)
+drawer('lens_and_spire',0,6,True);drawer('stratified_sample',8,6,False)
 # Authentic eastern blocked bench spans x10..15 y2..3: create a microscope
 # with sample-stage, a spectrometer and paired revival chambers, not icons.
 im=image(32,32,1);d=ImageDraw.Draw(im)

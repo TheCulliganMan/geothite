@@ -1,6 +1,7 @@
 // Hall of Fame presentation uses the existing pack artwork and source LCD
 // coordinates. The runtime sequence owns timing; this module only composes art.
 fn render_visible_hall_of_fame_member(
+    commands: Option<&mut Commands>,
     pokemon: &crate::core::models::Pokemon,
     animation_frame: u16,
     rendered_art: &mut RenderedTilesetArt,
@@ -18,8 +19,10 @@ fn render_visible_hall_of_fame_member(
     let border = crate::open_runtime_image(asset_root.runtime_assets().join("gfx/frames/1.png"))?
         .to_rgba8();
     let mut data = vec![255; 160 * 144 * 4];
-    blit_sprite_frame_image(images.get(&picture.handle).context("Hall of Fame image missing")?,
-        6 * 8, 5 * 8, 160, 144, &mut data);
+    if !rendered_art.portraits.ceremony(commands, &picture, [48, 40], (0, 0)) {
+        blit_sprite_frame_image(images.get(&picture.handle).context("Hall of Fame image missing")?,
+            6 * 8, 5 * 8, 160, 144, &mut data);
+    }
     draw_time_set_window(&border, 0, 0, 20, 5, &mut data)?;
     draw_time_set_window(&border, 0, 12, 20, 6, &mut data)?;
     let mut draw_text = |text: &str, x: usize, y: usize, pixels: &mut [u8]| -> Result<()> {
@@ -240,6 +243,7 @@ fn acknowledge_visible_hall_of_fame(shell: &mut BevyRuntimeShell) -> Result<()> 
 }
 
 fn render_visible_hall_of_fame_screen(
+    commands: Option<&mut Commands>,
     shell: &BevyRuntimeShell, ceremony: &VisibleHallOfFame,
     art: &mut RenderedTilesetArt, images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
@@ -249,7 +253,7 @@ fn render_visible_hall_of_fame_screen(
     if let Phase::PokemonAnimation { member } | Phase::PokemonHold { member } = phase {
         let mon = state.storage.party.pokemon[ceremony.team_slots[member]].as_ref()
             .context("Hall of Fame portrait member missing")?;
-        return render_visible_hall_of_fame_member(mon,
+        return render_visible_hall_of_fame_member(commands, mon,
             ceremony.animation.as_ref().map_or(0, |animation| animation.frame), art, &shell.asset_root, images);
     }
     let mut data = vec![255; 160 * 144 * 4];
@@ -264,7 +268,9 @@ fn render_visible_hall_of_fame_screen(
                 visible_pokemon_is_shiny(mon), images).context("Hall of Fame entrance art missing")?;
             let frame = art.portraits.present(frame, images);
             let frame = if back { frame } else { battle_padded_frontpic(art, images, &frame)? };
-            (Some(frame), 48, if back {48} else {40})
+            let y = if back { 48 } else { 40 };
+            let layered = art.portraits.ceremony(commands, &frame, [48, y], ceremony.sequence.scroll());
+            ((!layered).then_some(frame), 48, usize::from(y))
         }
         Phase::PlayerBack | Phase::PlayerFront | Phase::OakRating | Phase::ClosingFade => {
             let female = state.player_gender == PLAYER_GENDER_FEMALE;

@@ -257,7 +257,7 @@ impl DistrictRoom {
                         (6..=7,2..=3)=>Some(("TackleNets",6,2,["nets","displaybait","lakeShelfB","lakeShelfB"])),
                         (8..=9,2..=3)=>Some(("TackleOars",8,2,["lakeOarsA","lakeOarsB","lakeOarsC","lakeOarsD"])),
                         (2..=3,6..=7)=>Some(("TackleLures",2,6,["districtTackleRackA","districtTackleRackB","districtTackleRackC","districtTackleRackD"])),
-                        (8..=9,6..=7)=>Some(("TackleCounter",8,6,["leftBenchtrout","rightBenchreel","leftApronjar","rightApronbait"])),
+                        (8..=9,6..=7)=>Some(("TackleCounter",8,6,["leftBenchrillbow","rightBenchreel","leftApronjar","rightApronbait"])),
                         _=>None,
                     };
                     if let Some((prefix,ox,oy,expected))=fixture {

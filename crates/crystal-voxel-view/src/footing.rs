@@ -92,6 +92,9 @@ pub fn resolved_footing_height(
         .get(index)
         .copied()
         .filter(|height| height.is_finite())?;
+    if let Some(y) = crate::mesh::ridge_steps::support(frame, coordinate, foot, resolved_heights) {
+        return Some(y);
+    }
     let height = resolved
         + crate::mesh::lighthouse_stair_support(frame, coordinate, foot, resolved_heights)
             .map_or(0., |height| height - resolved)

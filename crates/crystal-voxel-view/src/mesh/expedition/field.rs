@@ -50,7 +50,7 @@ pub(super) fn build(m: &mut Model, s: Site) {
         match (station, s.x) {
             (Rochester, 0 | 1) => {
                 case(m, station);
-                ammonite(m, 8., 10.5, if s.x == 0 { 1. } else { -1. });
+                mounted_fossil(m, 8., 10.5, s.x == 0);
             }
             (Marais, 0) => {
                 case(m, station);
@@ -72,7 +72,7 @@ pub(super) fn build(m: &mut Model, s: Site) {
         (Brainerd | Boundary, 4) => sounder(m),
         (Brainerd, 5) => lantern(m),
         (Boundary, 5) | (Rochester, 9) => samples(m),
-        (Rochester, 6) => ammonite(m, 7.5, 8., 1.),
+        (Rochester, 6) => mounted_fossil(m, 7.5, 8., false),
         (Rochester, 7) => calipers(m),
         (Marais, 6 | 7) => {
             m.print([1., 1., 15., 14.], [0., 1., 16., 14.], 7.56);
@@ -240,29 +240,33 @@ fn counter(m: &mut Model, station: Station) {
 
 // A ribbed shell growing out from the central whorl. The brass stand is
 // independent of its case so the same specimen can sit on the workbench.
-fn ammonite(m: &mut Model, base: f32, z: f32, hand: f32) {
+fn mounted_fossil(m: &mut Model, base: f32, z: f32, lens: bool) {
     m.block([8., base + 0.48, z], [10., 0.96, 5.2], INK);
     for x in [5., 11.] {
         m.rod([x, base + 0.96, z], [x, base + 5., z], 0.51, BRASS);
     }
-    let coil = |i: usize| {
-        let t = i as f32 / 32.;
-        let angle = TAU * (1.8 * t + 0.10);
-        let radius = 0.51 + 4.44 * t * t;
-        [
-            8. + hand * radius * angle.cos(),
-            base + 7.15 + radius * angle.sin(),
-            z + 0.44 * (1. - t),
-        ]
-    };
-    for i in 0..32 {
-        let t = i as f32 / 32.;
-        let color = if i % 3 == 0 {
-            PAPER
-        } else {
-            [0.82, 0.42, 0.099]
-        };
-        m.rod(coil(i), coil(i + 1), 0.45 + 1.38 * t * t, color);
+    let clay = [0.69, 0.35, 0.117];
+    if lens {
+        m.taper([8., base + 3.85, z], 4.69, 5.12, 2.91, 10, INK);
+        for j in [-1., 0., 1.] {
+            let x = 8. + j * 3.47;
+            let y = base + 9.87 - j * j * 1.15;
+            m.rod([x, base + 6.6, z + 3.23], [x + 0.56, y, z], 1.65, clay);
+            m.rod([x + 0.56, y, z], [x, base + 6.3, z - 3.], 1.59, BRASS);
+        }
+        for x in [5.55, 10.45] {
+            m.rod([x, base + 5.22, z + 3.83], [x, base + 5.22, z + 4.61], 0.84, MINT);
+        }
+    } else {
+        m.taper([8., base + 3.21, z], 3.14, 2.51, 3.36, 9, SLATE);
+        m.taper([8., base + 6.13, z], 4.12, 2.57, 3.64, 10, clay);
+        m.taper([8.43, base + 9.78, z], 2.07, 1.27, 2.84, 9, BRASS);
+        m.taper([8., base + 6.09, z], 4.16, 4.05, 0.47, 10, PAPER);
+        for sign in [-1., 1.] {
+            let x = 8. + sign * 2.58;
+            m.rod([x, base + 4.5, z], [x + sign * 1.75, base + 2.23, z + 1.59], 1.13, clay);
+            m.rod([8. + sign, base + 5., z + 2.37], [8. + sign, base + 5., z + 2.89], 0.52, PAPER);
+        }
     }
 }
 

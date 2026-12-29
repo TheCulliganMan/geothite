@@ -1,7 +1,8 @@
 //! Share one personalized, articulated model between field and battle without
 //! changing the meshes or materials of other actors using the same base rig.
 
-use bevy::prelude::{Assets, Mesh, StandardMaterial};
+use bevy::mesh::skinning::SkinnedMeshInverseBindposes;
+use bevy::prelude::{Assets, Handle, Image, Mesh, StandardMaterial};
 use crystal_render_api::PlayerStyle;
 
 use super::Gpu;
@@ -39,6 +40,8 @@ pub(super) fn resolve<'a>(
     style: PlayerStyle,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    finishes: &Handle<Image>,
+    binds: &mut Assets<SkinnedMeshInverseBindposes>,
 ) -> &'a Gpu {
     if cache
         .as_ref()
@@ -47,13 +50,19 @@ pub(super) fn resolve<'a>(
         *cache = None;
     }
     let variant = cache.get_or_insert_with(|| {
-        let (mesh, bounds) = model.player_mesh(rig, style);
+        let (mut mesh, bounds) = model.player_mesh(rig, style);
         let mut gpu = base.clone();
+        gpu.expression = super::expression::Controls::bind(&mut mesh, rig);
         gpu.mesh = meshes.add(mesh);
         gpu.bounds = bounds;
         // The regional model has its own weighted hands, head and pack.
-        // Keep the same joint palette and sole contacts as the stock player.
-        gpu.binds = base.source_binds.clone();
+        // Preserve the original shoe contacts. A custom eye style can have
+        // different moving contours from the stock player.
+        gpu.binds = if let Some(controls) = gpu.expression {
+            binds.add(SkinnedMeshInverseBindposes::from(controls.palette(rig)))
+        } else {
+            base.source_binds.clone()
+        };
         gpu.arm_deformation = None;
         gpu.head = None;
         gpu.backpack = None;
@@ -63,8 +72,14 @@ pub(super) fn resolve<'a>(
                 .get(&base.material)
                 .expect("uploaded trainer material")
                 .clone();
-            material.base_color_texture = None;
+            super::apply_finishes(&mut material, finishes);
             gpu.material = materials.add(material);
+            let mut remote = materials
+                .get(&base.remote)
+                .expect("uploaded remote trainer material")
+                .clone();
+            super::apply_finishes(&mut remote, finishes);
+            gpu.remote = materials.add(remote);
         }
         Variant { kind, style, gpu }
     });

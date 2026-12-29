@@ -51,23 +51,36 @@ All meshes/materials authored locally; no downloaded geometry or textures.
   no native route, walls, warp or actor changes.
 ## Neighborhood families
 
-- Craftsman bungalow: distinct warm clapboard, real projecting dormer,
-  side sashes, roof seams and brackets; articulated front porch, steps,
-  hand-finished foliage planter and divided-light timber door.
-- Brick storefront: two-story bonded masonry, raised decorative cornice,
-  roof daylight lantern and vents, inset glass, paneled shopfront and
-  striped awning. Its actual native shop emblem is retained as a small plate.
-- Timber lodge: 3D hand-hewn log ends and chinking, deep covered porch,
-  timber beam joinery, side windows, raised stone hearth chimney and warm
-  modeled lamps, not a re-colored bungalow.
-- All three canonical 8x8 Blender models reuse linked component geometry;
-  native fitting preserves the actual existing source lot and original
-  leading door glyph pair. Affine mirroring handles opposite door bays,
-  including inverse transformed normals and reversed triangle winding.
-  Only specific existing residential, shop and cabin destinations qualify,
-  after matching their native source drawing; special gates remain untouched.
-  Canonical asset art: bungalow/store/lodge.blend and actual renderer
-  previews; regenerate with tools/build-northstar-neighborhood.py.
+The bungalow carries Winona's sun motif on a projecting gable. Courses of
+clay tile meet a glazed dormer at copper-lined valleys. A pair of flower
+boxes frames the oak door. The shop has scalloped awnings, parcel displays,
+arched fanlights, brick returns and a glazed roof lantern. The plaque above
+the door is intentionally blank here. The game adds the native emblem or
+the Mankato decoration. The lodge has staggered cedar logs, a glazed timber
+truss, a deep porch with two lanterns and a stone chimney.
+
+Each Blender model occupies eight by eight source cells. The south entrance
+is centered at X = 3. The renderer fits the model about the original pair of
+door cells and mirrors the normals and winding for opposite door bays.
+The linked components and studio lighting remain editable in the Blender
+files. The preview PNGs are Cycles renders of those files. Only the model
+collection goes into the game's GLB.
+
+From the repository root, regenerate a single building with Blender 4.5.
+Substitute `store` or `lodge` for `bungalow` in all four arguments as needed.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/build-northstar-neighborhood.py -- bungalow \
+  crates/crystal-voxel-view/models/northstar_architecture/bungalow.glb \
+  art/northstar-authored/bungalow-preview.png art/northstar-authored/bungalow.blend
+```
+
+Keep the first UV layer on materials named `timber …`. It records distance
+across and along each member in source cells before the instance rotates.
+`glass shaded` and `glass skylight…` catch reflections without lighting up
+at dusk. The field renderer reads metallic and roughness factors directly
+from the GLB hardware materials.
 
 ## Gate Five
 

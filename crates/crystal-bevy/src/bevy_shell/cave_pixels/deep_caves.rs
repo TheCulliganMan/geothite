@@ -3,6 +3,8 @@
 //! Interactions are keyed to their exact authored blocked blocks and the
 //! current gate block, so an opened shortcut never looks closed.
 use super::{Color, Site, Style, mix, seed};
+use crystal_render_api::minnesota_places::lower_passage::{self, Datum, E, N, S, W};
+use crystal_render_api::minnesota_places::{Survey, survey};
 
 const BRASS: Color = [231, 177, 91];
 const LIGHT: Color = [250, 225, 167];
@@ -20,6 +22,7 @@ pub(super) fn paint(s: Style, site: Site, rgb: &mut [Color; 64]) {
         return;
     }
     let (bx, by) = (site.x.div_euclid(4), site.y.div_euclid(4));
+    let fixture = survey(s.map, bx, by, site.block);
     let frozen = matches!(s.map, "MnR17CaveB2F" | "MnR20CaveB1F");
     for (i, c) in rgb.iter_mut().enumerate() {
         let (x, y) = (site.x * 8 + (i % 8) as i32, site.y * 8 + (i / 8) as i32);
@@ -40,7 +43,7 @@ pub(super) fn paint(s: Style, site: Site, rgb: &mut [Color; 64]) {
                 *c = pillar(s, u, v, *c);
             }
         } else {
-            let floor = matches!(site.block, 0x6f..=0x71);
+            let floor = lower_passage::dust(site.block).is_some();
             if matches!(site.block, 7 | 11) {
                 let ground = if u < 16 || v < 16 {
                     mix(s.ground, s.sun, 4)
@@ -60,45 +63,20 @@ pub(super) fn paint(s: Style, site: Site, rgb: &mut [Color; 64]) {
                 *c = match s.map {
                     "MnR10CaveB1F" => haulage(bx, by, x, y, *c),
                     "MnR13CaveB1F" => aquifer(s, bx, by, u, v, *c),
-                    _ => survey(s, bx, by, u, v, *c),
+                    _ => station_marks(s, bx, by, u, v, *c),
                 };
             }
             if site.block == 0x0f && s.map == "MnR13CaveB1F" {
                 *c = waterline(s, site, x, y, *c);
             }
         }
-        if site.block == 0x34
-            && matches!(
-                (s.map, bx, by),
-                ("MnR10CaveB1F", 10, 6)
-                    | ("MnR10CaveB1F", 13, 9)
-                    | ("MnR13CaveB1F", 11, 6)
-                    | ("MnR17CaveB1F", 11, 6)
-            )
-        {
-            *c = gate(s, u, v, *c);
-        }
-        // Use the live physical asset ID as well as the authored site. A
-        // reward remains a carved cache marker when already claimed, not an
-        // enticing but fictitious replenishing item ball.
-        if site.block == 0x60 {
-            *c = fitting(s, u, v, *c, true);
-        }
-        if site.block == 0x61 {
-            *c = fitting(s, u, v, *c, false);
-        }
-        if matches!(site.block, 0x50 | 0x48)
-            && matches!(
-                (s.map, bx, by),
-                ("MnR10CaveB1F", 16, 1)
-                    | ("MnR13CaveB1F", 15, 3)
-                    | ("MnR17CaveB1F", 16, 4)
-                    | ("MnR17CaveB2F", 14, 2)
-                    | ("MnR20CaveB1F", 17, 2)
-            )
-        {
-            *c = cache(s, u, v, *c);
-        }
+        *c = match fixture {
+            Some(Survey::Gate) => gate(s, u, v, *c),
+            Some(Survey::Signal | Survey::Sluice | Survey::Latch) => fitting(s, u, v, *c, true),
+            Some(Survey::Token | Survey::Six) => fitting(s, u, v, *c, false),
+            Some(Survey::Cache) => cache(s, u, v, *c),
+            None => *c,
+        };
     }
 }
 
@@ -129,25 +107,7 @@ fn haulage(bx: i32, by: i32, x: i32, y: i32, base: Color) -> Color {
     // a branching east gallery. The old sidings terminate in visible buffers.
     // Every rail segment follows an existing floor (the live gate becomes
     // a floor only when its switch opens); there is no rail over collision.
-    const N: u8 = 1;
-    const E: u8 = 2;
-    const S: u8 = 4;
-    const W: u8 = 8;
-    let mask = match (bx, by) {
-        (4, 1) => E,
-        (5..=7, 1) => E | W,
-        (8, 1) => S | W,
-        (8, 2..=5 | 7..=9) => N | S,
-        (8, 6) => N | E | S,
-        (8, 10) => N | W,
-        (3..=7, 10) => E | W,
-        (2, 10) => E,
-        (9..=15, 6) => E | W,
-        (16, 6) => N | W,
-        (16, 3..=5) => N | S,
-        (16, 2) => S,
-        _ => 0,
-    };
+    let mask = lower_passage::rails(bx, by);
     let (u, v) = (x.rem_euclid(32), y.rem_euclid(32));
     let track = if matches!(mask, 3 | 6 | 9 | 12) {
         let (a, b) = (
@@ -207,16 +167,12 @@ fn haulage(bx: i32, by: i32, x: i32, y: i32, base: Color) -> Color {
 fn aquifer(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Color {
     // Damp sediments on the real banks. They remain solid dry collision and
     // there are no painted fake pools on traversable land.
-    let d = if (2..=8).contains(&by) && bx == 3 {
-        31 - u
-    } else if (2..=8).contains(&by) && bx == 9 {
-        u
-    } else if by == 1 && (4..=8).contains(&bx) {
-        31 - v
-    } else if by == 8 && (4..=8).contains(&bx) {
-        v
-    } else {
-        32
+    let d = match lower_passage::bank(bx, by) {
+        E => 31 - u,
+        W => u,
+        S => 31 - v,
+        N => v,
+        _ => 32,
     };
     if d < 9 + fold(u + v, 11) / 2 {
         let h = seed(bx * 5 + u / 5, by * 5 + v / 5);
@@ -256,11 +212,12 @@ fn waterline(s: Style, site: Site, x: i32, y: i32, base: Color) -> Color {
     }
 }
 
-fn survey(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Color {
+fn station_marks(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Color {
     // Chalk survey benchmark on the broad south crossing. It is painted
     // dust, not another hidden event. The datum joins the actual route back
     // from the north number marker and toward the southeast latch.
-    if (bx, by) == (9, 10) {
+    let mark = lower_passage::datum(bx, by);
+    if mark == Some(Datum::Compass) {
         let (dx, dy) = ((u - 16).abs(), (v - 16).abs());
         let d = dx * dx + dy * dy;
         let pale = mix(base, s.sun, 17);
@@ -273,8 +230,8 @@ fn survey(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Color {
     }
     // Quiet chalk arrows lead toward the real plaques, rather than generic
     // decorative wall markers that require trial and error.
-    if matches!((bx, by), (4, 1) | (16, 12)) {
-        let y = if by == 1 { v } else { 31 - v };
+    if let Some(Datum::Arrow(edge)) = mark {
+        let y = if edge == S { v } else { 31 - v };
         let dx = (u - 16).abs();
         if dx <= 1 && (8..=20).contains(&y) || (13..=20).contains(&y) && dx == 20 - y {
             return mix(base, s.sun, 21);
@@ -282,10 +239,7 @@ fn survey(s: Style, bx: i32, by: i32, u: i32, v: i32, base: Color) -> Color {
     }
     // Small bronze survey pins and pale chalk datum ticks near the marked
     // exploration path; the directions on the carved token remain authoritative.
-    if matches!(
-        (bx, by),
-        (4, 1) | (3, 5) | (5, 8) | (8, 10) | (13, 10) | (16, 12) | (14, 2) | (14, 5)
-    ) {
+    if matches!(mark, Some(Datum::Pin | Datum::Arrow(_))) {
         if (u - 16).abs() <= 1 && (11..=20).contains(&v)
             || (v - 16).abs() <= 1 && (11..=20).contains(&u)
         {

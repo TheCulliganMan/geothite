@@ -23,6 +23,10 @@ mod shiner_lake;
 mod iron_mine_verge;
 #[path="iron_mine_left_verge.rs"]
 mod iron_mine_left_verge;
+#[path = "rock_faces.rs"]
+mod rock_faces;
+#[path = "ridge_steps.rs"]
+mod ridge_steps;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -46,6 +50,9 @@ fn marais_bank(block: u16) -> Option<u16> {
 impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
+        if let Some(plan) = ridge_steps::plan(self.tileset, self.block, &self.glyphs) {
+            return plan.cell(self.block, column, row, glyph);
+        }
         if let Some(source)=private_shore_cell(self.tileset,self.block,&self.glyphs,column,row) {return source;}
         if self.tileset==iron_mine_left_verge::MARKER {
             return iron_mine_left_verge::cell(self.block,&self.glyphs,column,row)
@@ -812,8 +819,27 @@ pub(super) fn resolve<'a>(
                 (shiner_bridge::drawing(i as u16)==Some(*art) && shiner_bridge::native_roles(i as u16,roles))
                 || (shiner_lake::drawing(i as u16)==Some(*art) && shiner_lake::native_roles(i as u16,roles)
                     && donor.as_ref().is_some_and(|donor|shiner_lake::native_ink(art,source.palettes,|g|
-                        source.glyph(g).zip(donor.glyph(g)).is_some_and(|(a,b)|a==b))))){
+                        source.glyph(g).zip(donor.glyph(g)).is_some_and(|(a,b)|a==b))))
+                || (crystal_core::northstar::shiner::dock(i as u16) == Some(*art)
+                    && roles.len() == 4 && roles.iter().all(|role| role == "FLOOR"))){
                 *drawing=Some(Drawing{tileset:name,block:i as u16,glyphs:*art});
+            }
+        }
+    }
+    if let Some((_, native)) = sheets.iter().find(|(id, _)| *id == "johto")
+        && let Some(sheet) = runtime.data().tilesets.get(name)
+    {
+        for (i, (drawing, art)) in result.iter_mut().zip(source.layout).enumerate() {
+            let target = rock_faces::surface(name, i as u16, art);
+            let steps = ridge_steps::plan(name, i as u16, art);
+            if target.is_none() && steps.is_none() {
+                continue;
+            }
+            let Some(roles) = sheet.collision.get(&format!("{i:02x}")) else { continue };
+            if let Some(geometry) = target.and_then(|target| target.drawing(roles, native)) {
+                *drawing = Some(geometry);
+            } else if steps.is_some_and(|plan| plan.allows(roles)) {
+                *drawing = Some(Drawing { tileset: name, block: i as u16, glyphs: *art });
             }
         }
     }

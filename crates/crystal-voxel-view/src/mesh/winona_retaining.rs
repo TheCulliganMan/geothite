@@ -1,10 +1,13 @@
-//! Complete source-authenticated southern terraces. No overlap with
-//! SugarLoaf, the canal's east rock, or any native adjacent conifers.
+//! Lower stone courses around Winona. The two western benches own whole
+//! metatiles. Narrower beds keep the exact edges of the original drawing.
 use super::*;
 use bevy::prelude::IVec2;
 use crystal_core::northstar::winona_retaining_sites as source;
-#[path = "winona_retaining_art.rs"]
-mod art;
+use crate::mesh::strata::winona::Bluff;
+
+mod rivercut;
+pub(super) use rivercut::append_courses;
+
 const LABEL: &str = "northstar/winona-southern-limestone";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Plot {
@@ -13,6 +16,12 @@ pub(super) struct Plot {
     h: usize,
     local: [i32; 2],
 }
+impl Plot {
+    fn bluff(self) -> Bluff {
+        if self.h == 4 { Bluff::Rim } else { Bluff::Shelf }
+    }
+}
+
 fn locate(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
@@ -53,7 +62,7 @@ fn locate(
             }
         }
     }
-    Some(Plot { l, t, h, local })
+    Some(Plot { l, t, h, local }).filter(|plot| plot.bluff().ready())
 }
 pub(super) fn reserve(
     frame: &VisualWorldFrame,
@@ -83,7 +92,8 @@ pub(super) fn append(
     plots: &[Plot],
     claimed: &mut [bool],
 ) {
-    for &Plot { l, t, h, local } in plots {
+    for &plot in plots {
+        let Plot { l, t, h, local } = plot;
         if (0..h).any(|y| {
             (0..4).any(|x| {
                 let i = (t + y) * g.width + l + x;
@@ -94,8 +104,6 @@ pub(super) fn append(
         }
         let (west, _, north, _) = g.bounds(l, t);
         let (_, east, _, south) = g.bounds(l + 3, t + h - 1);
-        let u = g.tile_width;
-        let v = g.tile_height;
         let base = mesh.footing_heights[t * g.width + l];
         let snow = crate::minnesota::frame_snow_cover(
             frame,
@@ -119,16 +127,7 @@ pub(super) fn append(
                 [0.36, 0.28, 0.18, 1.]
             },
         );
-        for (q, k) in art::walls(h as f32, snow) {
-            let p = q.map(|[x, y, z]| Vec3::new(west + x * u, base + y * v, north + z * v));
-            let [a, b, c, _] = p;
-            append_solid_quad(
-                &mut mesh.solid,
-                p.map(|v| v.to_array()),
-                (b - a).cross(c - a).normalize().to_array(),
-                [k[0], k[1], k[2], 1.],
-            );
-        }
+        plot.bluff().append(&mut mesh.solid, g, Vec3::new(west, base, south), snow);
         for y in t..t + h {
             claimed[y * g.width + l..y * g.width + l + 4].fill(true);
         }

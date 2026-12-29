@@ -41,11 +41,25 @@ fn catalog() -> &'static Catalog {
     LESSONS.get_or_init(|| serde_json::from_str(SOURCE).expect("embedded Lake Country lessons"))
 }
 
+fn signatures() -> &'static [Label] {
+    #[derive(Deserialize)]
+    struct Signatures {
+        moves: Vec<Label>,
+    }
+    static LABELS: OnceLock<Signatures> = OnceLock::new();
+    &LABELS
+        .get_or_init(|| {
+            serde_json::from_str(crate::lakelight::SOURCE).expect("embedded Lakelight lessons")
+        })
+        .moves
+}
+
 /// The web guide also displays raw move IDs from historical packs.
 pub fn display_name(id: &str) -> Option<&'static str> {
     catalog()
         .moves
         .iter()
+        .chain(signatures())
         .find(|m| m.id == id)
         .map(|m| m.display_name.as_str())
 }
@@ -66,21 +80,15 @@ pub fn lesson_at<'a>(species: &str, level: u8, id: &'a str) -> &'a str {
 /// Patch only known pack entries. Unrecognized IDs, indices and authored
 /// alternatives must not be silently overwritten.
 pub fn apply(data: &mut GameDataSet) {
+    if data.pokemon.contains_key("REVERLOON") {
+        apply_labels(data, signatures());
+    }
     if !data.pokemon.contains_key("CURDLET")
         || !data.moves.get("AGATE_PRISM").is_some_and(|m| m.source_index == 292)
     {
         return;
     }
-    for m in &catalog().moves {
-        let i = m.battle.source_index;
-        if data.moves.get(&m.id).is_some_and(|mov| mov.source_index == i)
-            && let Some(old) = data.move_names.get_mut(usize::from(i) - 1)
-            && *old != m.display_name
-            && old.to_ascii_uppercase().replace(' ', "_") == m.id
-        {
-            old.clone_from(&m.display_name);
-        }
-    }
+    apply_labels(data, &catalog().moves);
     if !data.moves.get("CURD_CRUNCH").is_some_and(|m| m.source_index == 328) {
         return;
     }
@@ -104,6 +112,19 @@ pub fn apply(data: &mut GameDataSet) {
             ) {
                 *line = "anim_sound 0, 1, SFX_METRONOME".into();
             }
+        }
+    }
+}
+
+fn apply_labels(data: &mut GameDataSet, moves: &[Label]) {
+    for m in moves {
+        let i = m.battle.source_index;
+        if data.moves.get(&m.id).is_some_and(|mov| mov.source_index == i)
+            && let Some(old) = data.move_names.get_mut(usize::from(i) - 1)
+            && *old != m.display_name
+            && old.to_ascii_uppercase().replace(' ', "_") == m.id
+        {
+            old.clone_from(&m.display_name);
         }
     }
 }

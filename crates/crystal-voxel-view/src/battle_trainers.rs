@@ -276,6 +276,7 @@ pub(super) fn sync(
                 } else {
                     instance.visible_seconds
                 };
+                instance.person.still_face = reduced;
                 instance.person.update(0., 0., seconds, &mut transforms);
                 if let (Some(p), Some(mesh), Some(material), Some(palm)) =
                     (release, release_mesh.as_ref(), release_material.as_ref(), instance.person.palm_center(1)) {
@@ -316,6 +317,7 @@ pub(super) fn sync(
                 uniform,
                 player_style,
                 super::BATTLE_LAYER,
+                Default::default(),
                 &mut commands,
                 &mut meshes,
                 &mut materials,

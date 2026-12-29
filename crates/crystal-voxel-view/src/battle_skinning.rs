@@ -3,12 +3,23 @@
 use super::*;
 use crate::species_rig::{Clip, Playback, SpeciesRig};
 use bevy::camera::primitives::Aabb;
-use bevy::render::mesh::{
-    VertexAttributeValues,
-    skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
-};
+use bevy::render::mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes};
 
 const BLEND_SECONDS: f32 = 0.10;
+
+/// Keep the studio head and its attached features together through a cue.
+fn joint_timing(rig: &SpeciesRig) -> Box<[f32]> {
+    let mut timing = vec![0.; rig.joints.len()];
+    if rig.studio.is_some() {
+        for (i, joint) in rig.joints.iter().enumerate() {
+            timing[i] = match joint.name.split('/').nth(1) {
+                Some("head" | "face" | "neck") => 0.41,
+                _ => joint.parent.map_or(0., |p| timing[p]),
+            };
+        }
+    }
+    timing.into_boxed_slice()
+}
 
 #[derive(Component)]
 pub(super) struct BattleSkinJoint;
@@ -121,6 +132,7 @@ struct BodyPose {
     current: Vec<Transform>,
     target: Vec<Transform>,
     from: Vec<Transform>,
+    timing: Box<[f32]>,
     blend_from_idle: bool,
     clip: Clip,
     attack_id: Arc<str>,
@@ -130,7 +142,7 @@ struct BodyPose {
     had_hit: bool,
     hit_progress: f32,
     blend_seconds: f32,
-    battle_active: bool,
+    idle_started: bool,
 }
 
 impl BodyPose {
@@ -140,6 +152,7 @@ impl BodyPose {
             current: bind.clone(),
             target: bind.clone(),
             from: bind,
+            timing: joint_timing(rig),
             blend_from_idle: false,
             clip: Clip::Idle,
             attack_id: Arc::from(""),
@@ -149,7 +162,7 @@ impl BodyPose {
             had_hit: false,
             hit_progress: 0.0,
             blend_seconds: BLEND_SECONDS,
-            battle_active: false,
+            idle_started: false,
         }
     }
 
@@ -173,26 +186,33 @@ impl BodyPose {
         shown: bool,
         delta: f32,
     ) {
+        let regional = crate::is_regional_species(rig.species.name());
         if !frame.active {
-            if self.battle_active {
-                self.clip = Clip::Idle;
-                self.had_hit = false;
-                self.hit_seconds = rig.clip(Clip::Hit).duration;
-                self.blend_seconds = BLEND_SECONDS;
-                self.blend_from_idle = false;
-                self.battle_active = false;
+            self.clip = Clip::Idle;
+            self.had_hit = false;
+            self.hit_seconds = rig.clip(Clip::Hit).duration;
+            self.blend_seconds = BLEND_SECONDS;
+            self.blend_from_idle = false;
+            if regional {
+                self.idle_seconds = 0.;
             }
+            self.idle_started = false;
             return;
         }
-        self.battle_active = true;
+        let had_idle = self.idle_started;
         let delta = if delta.is_finite() {
             delta.max(0.0)
         } else {
             0.0
         };
         if shown {
-            self.idle_seconds =
-                (self.idle_seconds + delta).rem_euclid(rig.clip(Clip::Idle).duration);
+            let period = rig.clip(Clip::Idle).duration;
+            if regional && !had_idle {
+                // A mirror match or two partners should not blink in unison.
+                self.idle_seconds = [0., 0.38, 0.76, 0.14][slot] * period;
+                self.idle_started = true;
+            }
+            self.idle_seconds = (self.idle_seconds + delta).rem_euclid(period);
         }
         let side = [VisualBattleSide::Player, VisualBattleSide::Enemy][slot % 2];
         let cues = frame
@@ -222,7 +242,11 @@ impl BodyPose {
         }
         let clip = if attack.is_some() {
             Clip::Attack
-        } else if impact.is_some() || self.hit_seconds < rig.clip(Clip::Hit).duration {
+        } else if self.hit_seconds < rig.clip(Clip::Hit).duration
+            || (!regional && impact.is_some())
+        {
+            // HP can keep scrolling long after the recoil ends. Resume the
+            // idle then, keeping had_hit latched until a new impact arrives.
             Clip::Hit
         } else {
             Clip::Idle
@@ -233,15 +257,14 @@ impl BodyPose {
                 && cue.move_id == self.attack_id
                 && cue.progress + 0.0001 < self.attack_progress
         });
-        if clip != self.clip || changed_attack || hit_started || rewound_attack {
-            // Keep wingbeats and breathing alive through the entrance to a
-            // regional cue. Interrupting a blend must start from the actual
-            // displayed pose, which is already a mixture of two clips.
-            self.blend_from_idle =
-                matches!(rig.species, crate::species_rig::Species::Procedural(_))
-                    && self.clip == Clip::Idle
-                    && self.blend_seconds >= BLEND_SECONDS
-                    && shown;
+        let new_hit = hit_started && (!regional || clip == Clip::Hit);
+        if clip != self.clip || changed_attack || new_hit || rewound_attack {
+            // Keep a visible idle moving through a cue entrance. An
+            // interrupted blend starts at the pose actually on screen.
+            self.blend_from_idle = regional && had_idle
+                && shown
+                && self.clip == Clip::Idle
+                && self.blend_seconds >= BLEND_SECONDS;
             self.from.copy_from_slice(&self.current);
             self.blend_seconds = if rewound_attack { BLEND_SECONDS } else { 0.0 };
             self.clip = clip;
@@ -249,7 +272,7 @@ impl BodyPose {
         let seconds = match clip {
             Clip::Idle => self.idle_seconds,
             Clip::Attack => {
-                let cue = attack.unwrap();
+                let cue = attack.expect("attack poses require a move cue");
                 if cue.move_id != self.attack_id {
                     self.attack_id = cue.move_id.clone();
                 }
@@ -282,7 +305,6 @@ impl BodyPose {
         .expect("validated finite body-pose time");
         crate::species_rig::motion::battle_float(rig, &mut self.target);
         let t = (self.blend_seconds / BLEND_SECONDS).clamp(0.0, 1.0);
-        let weight = t * t * (3.0 - 2.0 * t);
         for (index, ((pose, target), from)) in self
             .current
             .iter_mut()
@@ -293,7 +315,11 @@ impl BodyPose {
             // Blend animated offsets as well as rotations. Root clearance and
             // untargeted bind pivots stay exact through every cue transition.
             *pose = *target;
-            if weight < 1.0 {
+            if t < 1.0 {
+                // All timing offsets are below one in magnitude. The time
+                // warp stays monotone and both ends have zero blend speed.
+                let u = t + self.timing[index] * t * (1. - t);
+                let weight = u * u * (3. - 2. * u);
                 pose.rotation = from.rotation.slerp(target.rotation, weight).normalize();
                 if from.scale != target.scale {
                     pose.scale = from.scale.lerp(target.scale, weight);
@@ -309,16 +335,10 @@ impl BodyPose {
 pub(super) fn spawn(
     commands: &mut Commands,
     entity: Entity,
-    mesh: &mut Mesh,
     inverse_binds: &mut Assets<SkinnedMeshInverseBindposes>,
     cache: &mut HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     rig: &'static SpeciesRig,
 ) -> SkinnedActor {
-    mesh.insert_attribute(
-        Mesh::ATTRIBUTE_JOINT_INDEX,
-        VertexAttributeValues::Uint16x4(rig.joint_indices.clone()),
-    );
-    mesh.insert_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT, rig.joint_weights.clone());
     let bindposes = cache
         .entry(rig.species.name())
         .or_insert_with(|| {

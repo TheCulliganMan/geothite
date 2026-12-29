@@ -227,7 +227,7 @@
     },
     {
       "kind": "polygon",
-      "name": "Loons Lake walking shore, east landing and main westbound saddle",
+      "name": "Loobit Lake walking shore, east landing and main westbound saddle",
       "points": [
         [
           24,
@@ -465,7 +465,7 @@
     },
     {
       "kind": "polygon",
-      "name": "Loons open-water basin with short south arm",
+      "name": "Loobit open-water basin with short south arm",
       "points": [
         [
           12,
@@ -1684,7 +1684,7 @@
     },
     {
       "kind": "path",
-      "name": "Principal visible Loons east shore",
+      "name": "Principal visible Loobit east shore",
       "points": [
         [
           24,

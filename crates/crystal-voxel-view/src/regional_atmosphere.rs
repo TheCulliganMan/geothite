@@ -6,6 +6,8 @@ use bevy::prelude::{Color, Vec2, Vec3};
 use crystal_render_api::{VisualActorId, VisualWorldFrame};
 use palette::LightPair;
 
+mod routes;
+
 // Eight gameplay cells on either side of a connected edge. Source rectangles,
 // rather than the active map label or elapsed time, own the transition.
 const BLEND_RADIUS: f32 = 16.0;
@@ -45,7 +47,7 @@ fn for_ground(map: &str, ground: Option<bool>) -> RegionalAtmosphere {
         (0.42, 42.0, 86.0)
     } else if crate::minnesota::shore(map) {
         (0.65, 27.0, 60.0)
-    } else if map.starts_with("Route") || crate::minnesota::route(map) {
+    } else if map.starts_with("Route") {
         (0.12, 32.0, 64.0)
     } else {
         (1.0, 24.0, 56.0)
@@ -81,11 +83,10 @@ pub(super) fn sample(frame: &VisualWorldFrame) -> Option<RegionalAtmosphere> {
     if !crate::sky::outdoors(frame) || frame.map_id.as_ref() == "IlexForest" {
         return None;
     }
-    let fallback = for_ground(&frame.map_id, frame.snow_ground);
-    let Some(point) = source_point(frame) else {
-        return Some(fallback);
-    };
-    Some(sample_at(frame, point).unwrap_or(fallback))
+    let point = source_point(frame).unwrap_or(Vec2::ZERO);
+    Some(sample_at(frame, point).unwrap_or_else(|| {
+        routes::at(&frame.map_id, frame.snow_ground, point)
+    }))
 }
 
 fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere> {
@@ -106,7 +107,7 @@ fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere
         }
         let t = 1.0 - distance / BLEND_RADIUS;
         let weight = t * t * (3.0 - 2.0 * t);
-        let style = for_ground(&region.map_id, frame.snow_ground);
+        let style = routes::at(&region.map_id, frame.snow_ground, point - min);
         key += style.light.key * weight;
         fill += style.light.fill * weight;
         sun += style.sun_tint.to_linear().to_vec4().truncate() * weight;

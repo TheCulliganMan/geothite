@@ -89,57 +89,6 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn compass_rose(&mut self) {
-        // The cardinal arms sit below the rose, with its brass bezel
-        // facing the water above the boathouse door.
-        self.block([0., 0.99, 0.], [0.14, 3.06, 0.14], IRON);
-        self.block([0., 0.92, 0.], [3.94, 0.11, 0.13], IRON);
-        self.block([0., 0.92, 0.], [0.13, 0.11, 2.72], IRON);
-        for (x, z) in [(-1.94, 0.), (1.94, 0.), (0., 1.33), (0., -1.33)] {
-            self.block([x, 0.92, z], [0.22, 0.25, 0.22], BRASS);
-        }
-        self.course(0., [-0.35, 0.56], [0.55, 0.21], COPPER);
-        self.course(0., [0.54, 0.23], [0.67, 0.19], BRASS);
-        let hub = Vec3::new(0., 2.55, 0.19);
-        self.rim(hub, 1.06, 0.13, BRASS);
-        // Diamond sections make the light alternate across the eight points.
-        // Short points end in the rim. The north point has a red enamel tip.
-        for i in 0..8 {
-            let (sin, cos) = (TAU * i as f32 / 8.).sin_cos();
-            let axis = Vec3::new(sin, cos, 0.);
-            let tangent = Vec3::new(cos, -sin, 0.);
-            let (length, width, metal) = if i % 2 == 0 {
-                (1.43, 0.168, COPPER)
-            } else {
-                (1., 0.103, LAKE)
-            };
-            let section = |t: f32| {
-                let center = hub + axis * (0.24 + (length - 0.24) * t);
-                let wing = tangent * (width + (0.018 - width) * t);
-                let keel = Vec3::Z * (0.154 - t * 0.13);
-                [center - wing, center + keel, center + wing, center - keel]
-            };
-            let mut start = section(0.);
-            let cuts: &[f32] = if i == 0 { &[0.53, 1.] } else { &[1.] };
-            for &cut in cuts {
-                let end = section(cut);
-                let paint = if i == 0 && cut == 1. {
-                    VERMILION
-                } else {
-                    metal
-                };
-                for (j, tone) in [CREAM, paint, BRASS, paint].into_iter().enumerate() {
-                    let k = (j + 1) % 4;
-                    self.face([start[j], start[k], end[k], end[j]], tone);
-                }
-                start = end;
-            }
-            self.face(start, BRASS);
-        }
-        self.block(hub.to_array(), [0.54, 0.54, 0.42], BRASS);
-        self.block([0., hub.y, 0.43], [0.32, 0.32, 0.09], LAKE);
-    }
-
     pub(super) fn ice_star(&mut self) {
         let center = Vec3::new(0., 2.38, 0.);
         self.block([0., 0.02, 0.], [3.32, 0.88, 1.47], IRON);
@@ -163,18 +112,5 @@ impl Roof<'_> {
         }
         self.block(center.to_array(), [0.65, 0.65, 0.49], COPPER);
         self.block([0., 2.38, 0.27], [0.39, 0.39, 0.15], LAMP);
-    }
-
-    pub(super) fn survey_beacon(&mut self) {
-        self.tank(LAKE);
-        for (i, paint) in [(0, SNOW), (1, VERMILION)] {
-            self.course(
-                0.,
-                [1.71 + 0.21 * i as f32, 1.255],
-                [1.92 + 0.21 * i as f32, 1.255],
-                paint,
-            );
-        }
-        self.block([0., 4.08, 0.], [0.34, 0.46, 0.34], LAMP);
     }
 }

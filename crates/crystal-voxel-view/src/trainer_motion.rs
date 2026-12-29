@@ -25,6 +25,8 @@ fn ease(t: f32) -> f32 {
 pub(super) struct StridePlayback {
     remaining: f32,
     seconds: f32,
+    rate: f32,
+    landing_rate: f32,
 }
 
 impl StridePlayback {
@@ -33,6 +35,7 @@ impl StridePlayback {
             *self = Self::default();
             return motion.phase;
         }
+        let dt = dt.clamp(0., 0.25);
         if motion.phase_arc > 0. {
             // A wrap can hide a whole cycle from two normalized phases.
             // Replay only the latest bounded arc; a stalled publication
@@ -41,12 +44,34 @@ impl StridePlayback {
             // Limit how late a step can finish on a stalled host. If the
             // cadence changes, finish the outstanding arc with the new one.
             self.seconds = (previous.still_for + dt).min(0.125);
+            let mean = self.remaining / self.seconds.max(1e-6);
+            // Carry the velocity through an early publication. Bound the
+            // incoming slope so the cubic never turns back or overshoots.
+            self.rate = if self.rate > 0. {
+                self.rate.clamp(0.25 * mean, 1.75 * mean)
+            } else {
+                mean
+            };
+            self.landing_rate = mean;
         }
         if self.seconds <= dt + 1e-6 {
-            *self = Self::default();
+            // Retain velocity for contiguous steps only. A held final pose
+            // has no remaining travel to spend when motion resumes.
+            self.rate = if self.seconds > 0. { self.landing_rate } else { 0. };
+            self.remaining = 0.;
+            self.seconds = 0.;
             return motion.phase;
         }
-        self.remaining *= 1. - dt / self.seconds;
+        // Sample the remaining cubic Hermite arc and its derivative. With
+        // a steady cadence both slopes equal the mean and playback is linear.
+        let t = dt / self.seconds;
+        let u = 1. - t;
+        let mean = self.remaining / self.seconds;
+        let start = self.rate - mean;
+        let end = self.landing_rate - mean;
+        self.remaining = ((self.remaining + dt * (t * end - u * start)) * u)
+            .clamp(0., self.remaining);
+        self.rate = mean + start * u * (1. - 3. * t) + end * t * (3. * t - 2.);
         self.seconds -= dt;
         (motion.phase - self.remaining).rem_euclid(TAU)
     }
@@ -108,6 +133,7 @@ pub(super) struct TrainerMotion {
     pivot: Option<Pivot>,
     trailing_weight: f32,
     recovery: Recovery,
+    eyes: Vec2,
     attention: Vec2,
     torso_attention: Vec2,
     steps: [Vec2; 2],
@@ -121,6 +147,7 @@ pub(crate) struct TrainerPose {
     pub(crate) drive: f32,
     pub(super) town: Option<TownGesture>,
     recovery: Option<Recovery>,
+    eye_lead: f32,
     attention: Vec2,
     torso_attention: Vec2,
     steps: [Vec2; 2],
@@ -292,10 +319,14 @@ impl TrainerMotion {
         }
         self.steps = self.pivot.map_or([Vec2::ZERO; 2], |p| p.steps(motion.yaw));
         let target = attention(player, motion.yaw);
-        // The head notices a passing player first. Integrate both responses
-        // to the same sight line, so the shoulders catch up at the same pace
-        // on slow and fast displays. The second component tracks proximity.
-        for (response, rate) in [(&mut self.attention, 8.), (&mut self.torso_attention, 3.)] {
+        // The eyes acquire the visitor first. Integrate all three responses
+        // toward the same bearing so their differences return to zero once
+        // the head and shoulders have caught up.
+        for (response, rate) in [
+            (&mut self.eyes, 24.),
+            (&mut self.attention, 8.),
+            (&mut self.torso_attention, 3.),
+        ] {
             if *response != target {
                 *response = response.lerp(target, 1. - (-rate * dt).exp());
                 if response.distance_squared(target) < 1e-6 {
@@ -310,6 +341,7 @@ impl TrainerMotion {
             drive,
             town: None,
             recovery: Some(self.recovery),
+            eye_lead: (self.eyes.x - self.attention.x) * (1. - walk),
             attention: self.attention,
             torso_attention: self.torso_attention,
             steps: self.steps,
@@ -333,6 +365,38 @@ pub(crate) struct Gesture {
 }
 
 impl TrainerPose {
+    /// Fraction of the small available iris travel toward a visitor or a
+    /// new facing. The authored gaze takes over as soon as the turn settles.
+    pub(crate) fn gaze(self) -> f32 {
+        (self.eye_lead * 5. + self.lead * 1.45).clamp(-1., 1.)
+    }
+
+    /// Ease the studio rig into its speaking gesture on the same cadence as
+    /// the field actor. A page awaiting input holds eye contact at rest.
+    pub(crate) fn converse(&mut self, printing: bool, dt: f32) {
+        self.speech.advance(true, printing, dt);
+    }
+
+    /// Articulate only the identified speaker, following the existing text
+    /// printer's emphasis and its release at the end of a line. Trainer ball
+    /// releases have their own single, bounded calling gesture.
+    pub(crate) fn expression(self) -> (f32, f32) {
+        if let Some(progress) = self.throw_progress {
+            let call = ease((progress - 0.28) / 0.18) * (1. - ease((progress - 0.55) / 0.24));
+            return (call, call * 0.8);
+        }
+        let speech = self.speech;
+        if speech.focus <= 0. {
+            return (0., 0.);
+        }
+        let t = speech.elapsed;
+        let syllable = 0.5 + 0.5 * (t * 23. + (t * 7.7).sin() * 0.82).sin();
+        let phrase = 0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin();
+        let jaw = speech.emphasis * ease(syllable) * (0.44 + 0.56 * phrase);
+        let brows = speech.focus * 0.22 + speech.emphasis * phrase.powi(3) * 0.78;
+        (jaw, brows)
+    }
+
     pub(crate) fn battle(side: VisualBattleSide) -> Self {
         Self {
             battle: Some(side),
@@ -377,6 +441,15 @@ impl TrainerPose {
 
     pub(super) fn settling(self) -> bool {
         self.speech.focus > 0. || self.settling_movement()
+    }
+
+    /// How much freedom remains for an unoccupied standing pose. A held
+    /// object or a staged animation already owns the hands and gaze.
+    pub(crate) fn at_rest(self) -> f32 {
+        if self.battle.is_some() || self.town.is_some() {
+            return 0.;
+        }
+        (1. - self.speech.focus) * (1. - ease(self.recovery.map_or(0., |r| r.moving)))
     }
 
     pub(super) fn settling_movement(self) -> bool {
@@ -604,6 +677,37 @@ mod tests {
     }
 
     #[test]
+    fn changing_stride_speed_eases_without_passing_the_published_foot() {
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
+        motion.walk_weight = 1.;
+        motion.phase = TAU - 0.20;
+        let mut playback = StridePlayback::default();
+        let dt = 0.01;
+        for arc in [0.48, 0.96, 0.56] {
+            let mut previous = motion;
+            previous.still_for = 7. * dt;
+            motion.phase = (motion.phase + arc).rem_euclid(TAU);
+            motion.phase_arc = arc;
+            let mut last = previous.phase;
+            let mut total = 0.;
+            for frame in 0..8 {
+                let next = playback.sample(&previous, &motion, dt);
+                let advance = (next - last).rem_euclid(TAU);
+                total += advance;
+                assert!(advance > 0. && total <= arc + 1e-5);
+                if frame == 0 && arc == 0.96 {
+                    assert!(advance > 0.06 && advance < 0.12);
+                }
+                last = next;
+                previous = motion;
+                motion.phase_arc = 0.;
+            }
+            assert_eq!(last, motion.phase);
+            assert!((total - arc).abs() < 1e-5);
+        }
+    }
+
+    #[test]
     fn sparse_complete_cycle_retains_a_bounded_visual_arc() {
         let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
         motion.walk_weight = 1.;
@@ -808,7 +912,7 @@ mod tests {
     }
 
     #[test]
-    fn head_leads_the_shoulders_and_keeps_a_steady_gaze_across_idle_beats() {
+    fn eyes_lead_the_head_and_shoulders_then_settle_on_the_visitor() {
         let motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
         for hz in [15, 30, 60, 120] {
             for sign in [-1., 1.] {
@@ -824,16 +928,19 @@ mod tests {
                     let sample = pose.gesture(frame as f32 * dt, 5.2, 0., 0.15);
                     let yaw = sign * (sample.look + sample.shoulder);
                     if frame == hz / 5 {
+                        assert!((0.40..0.48).contains(&(sign * pose.gaze())));
                         assert!((0.35..0.37).contains(&yaw));
                         assert!(sample.shoulder.abs() < 0.07);
                         assert!((0.06..0.08).contains(&sample.nod));
                     }
                     if (3 * hz..=11 * hz).contains(&frame) {
+                        assert_eq!(pose.gaze(), 0.);
                         assert!((yaw - 0.45).abs() < 1e-5);
                         assert!((sign * sample.shoulder - 0.135).abs() < 1e-5);
                         assert!(sample.shift * sign > 0.);
                     }
                 }
+                assert_eq!(trainer.eyes, Vec2::ZERO);
                 assert_eq!(trainer.attention, Vec2::ZERO);
                 assert_eq!(trainer.torso_attention, Vec2::ZERO);
             }

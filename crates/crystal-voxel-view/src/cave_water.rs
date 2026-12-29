@@ -370,6 +370,45 @@ fn impact(falls: &[CascadeImpact], x: f32, z: f32, pool: bool) -> u8 {
     ((1. - strongest) * 255.).round() as u8
 }
 
+// Carry the authored rings onto the native pool's live aeration channel.
+// Only water pixels can receive a marking. A changed bank clips the ellipse
+// and a real cascade always wins over the weaker disturbance.
+fn mineral_springs(frame: &VisualWorldFrame, pixels: &mut [u8], width: u32, height: u32) {
+    use crystal_render_api::minnesota_places::{self, Inlay};
+
+    minnesota_places::draw(&frame.map_id, &mut |print| {
+        let rings: &[(f32, f32, f32, f32)] = match minnesota_places::inlay(&print) {
+            Some(Inlay::Ripple) => &[(8., 8., 6.6, 0.78), (8., 8., 3.2, 0.56)],
+            Some(Inlay::Wake) => &[(4.8, 4.6, 3.4, 0.78), (10.7, 9.4, 3.8, 0.68), (5., 13., 1.8, 0.52)],
+            _ => return,
+        };
+        let start = (IVec2::new(print.x, print.y) * 2 - frame.grid_origin) * 8;
+        for v in 0..16 {
+            let row = start.y + v;
+            if !(0..height as i32).contains(&row) {
+                continue;
+            }
+            for u in 0..16 {
+                let col = start.x + u;
+                if !(0..width as i32).contains(&col) {
+                    continue;
+                }
+                let i = (row as usize * width as usize + col as usize) * 4;
+                if pixels[i] != 255 || pixels[i + 1] != 0 {
+                    continue;
+                }
+                for &(x, y, radius, strength) in rings {
+                    let dx = u as f32 + 0.5 - x;
+                    let dz = (v as f32 + 0.5 - y) * 1.22;
+                    let rim = (1. - (dx.hypot(dz) - radius).abs() * 0.75).max(0.);
+                    let alpha = 255. * (1. - rim * strength);
+                    pixels[i + 3] = pixels[i + 3].min(alpha.round() as u8);
+                }
+            }
+        }
+    });
+}
+
 pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
     if !frame
         .tiles
@@ -422,6 +461,8 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
     }
     if crate::minnesota::outdoors(&frame.map_id) && falls.is_empty() {
         rapids::paint(frame, &mut pixels, width as usize);
+    } else if crate::minnesota::cave(&frame.map_id) {
+        mineral_springs(frame, &mut pixels, width, height);
     }
     let mut image = Image::new(
         Extent3d {

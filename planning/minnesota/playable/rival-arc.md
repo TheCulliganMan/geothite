@@ -1,6 +1,10 @@
 # Rival arc implementation and acceptance
 
-The [current 704-map story composition](../revisions/current-story-v01/README.md)
+For Reed's current choices and dialogue, see [the story guide](../STORY.md#reeds-choices)
+and [story.json](../story.json). At the intake he guards the drive.
+The player shuts it down. Reed stays on Hale's payroll afterward.
+
+The [704-map story composition](../revisions/current-story-v01/README.md)
 replays these authored chapters on compact geography and preserves accepted
 R05 grass, R01 limestone cave and the written League finale. Use that current
 publication instead of the historical arc-v8 below.
@@ -13,9 +17,9 @@ publication instead of the historical arc-v8 below.
 > Rebuild the story overlays on the canonical compact geography first; never
 > transplant the old outdoor modules or migrate these saves to a new identity.
 
-This revision extends the existing Minnesota campaign and both authored lairs.
-The authoritative scene dialogue and narrative contracts are in
-`planning/minnesota/story-arc-v3.json`; the physical final chamber is authored in
+That earlier revision extends the Minnesota campaign and both authored lairs.
+Its base scene contracts and original text are in
+`planning/minnesota/story-arc-v3.json`. The physical final chamber is authored in
 `planning/minnesota/lairs/rival-arc/intake.json`. Faction teams and legal moves
 remain in the single regional policy, `planning/minnesota/story-pokemon.json`.
 
@@ -48,8 +52,9 @@ are preserved. New machinery uses private native-art tileset extensions.
 The initial structural build and later native results below belong to the
 historical arc-v8 lineage. Its current compact-geography replacement has a
 separate [publication and acceptance record](../revisions/current-story-v01/README.md).
-Final dialogue labels are now revised by `story.json`'s `dialogue_overhaul` after
-the arc overlay; old page counts cannot certify those newer pages. Chapter
+The compact composition applies `story.json`'s `dialogue_overhaul` after
+the arc overlay. Later editions supply new dialogue in the
+[current source sections](../STORY.md#reading-the-current-source). Chapter
 fixtures do not establish an earned full campaign.
 
 The builder requires the unbound `northstar-iron-workings-v1` parent with native

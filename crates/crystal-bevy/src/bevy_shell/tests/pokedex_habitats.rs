@@ -91,13 +91,13 @@ fn pokedex_habitats_show_real_rod_and_tree_sites_on_the_regional_atlas() {
             "{species} can be found at {place} throughout the day"
         );
     }
-    let loon = rows("LOOBIT");
+    let loobit = rows("LOOBIT");
     assert!(
-        loon.iter()
+        loobit.iter()
             .any(|a| a.name == "PINE PORTAGE" && a.method == "SAFARI WATER")
     );
     assert!(
-        !loon
+        !loobit
             .iter()
             .any(|a| a.name == "PINE THICKET" && a.method == "SAFARI WATER"),
         "Pine Thicket has a configured water table but no water tiles"

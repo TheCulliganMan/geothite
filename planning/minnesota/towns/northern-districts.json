@@ -199,7 +199,7 @@
     "offset": 1,
     "palette": "northCabin",
     "rows": [
-      "districtCabinB displaytrout displaypaddle lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast lantern displayclock districtCabinB",
+      "districtCabinB displayrillbow displaypaddle lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast lantern displayclock districtCabinB",
       "districtCabinB districtCabinB districtCabinB lakeSill lakeSill lakeSill lakeSill districtCabinB districtCabinB districtCabinB",
       "districtCabinL . lakeTankA lakeTankB . . lakeCoverA lakeCoverB . districtCabinR",
       "districtCabinL . lakeTankC lakeTankD . . lakeCoverC lakeCoverD . districtCabinR",
@@ -324,13 +324,13 @@
     "offset": 1,
     "palette": "northTackle",
     "rows": [
-      "districtTackleB displayreel displaytrout districtTackleB districtTackleTitleA districtTackleTitleB districtTackleTitleC districtTackleB displaybait nets districtTackleB districtTackleB",
+      "districtTackleB displayreel displayrillbow districtTackleB districtTackleTitleA districtTackleTitleB districtTackleTitleC districtTackleB displaybait nets districtTackleB districtTackleB",
       "districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB",
       "districtTackleL . lakeTankA lakeTankB districtTackleRackA districtTackleRackB nets displaybait lakeOarsA lakeOarsB . districtTackleR",
       "districtTackleL . lakeTankC lakeTankD districtTackleRackC districtTackleRackD lakeShelfB lakeShelfB lakeOarsC lakeOarsD . districtTackleR",
       "districtTackleL . . . . . . . . . . districtTackleR",
       "districtTackleL . . . . . . . . . . districtTackleR",
-      "districtTackleL . districtTackleRackA districtTackleRackB . . . . leftBenchtrout rightBenchreel . districtTackleR",
+      "districtTackleL . districtTackleRackA districtTackleRackB . . . . leftBenchrillbow rightBenchreel . districtTackleR",
       "districtTackleL . districtTackleRackC districtTackleRackD . . . . leftApronjar rightApronbait . districtTackleR",
       "districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF . . districtTackleF districtTackleF districtTackleF districtTackleF",
       "districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF .lakeEntryA .lakeEntryB districtTackleF districtTackleF districtTackleF districtTackleF"

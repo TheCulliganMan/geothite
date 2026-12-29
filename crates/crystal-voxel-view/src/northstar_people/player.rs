@@ -115,6 +115,7 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
     let body = clothes::outfit(&mut m, &design, Some(style.bottoms));
     face::face(&mut m, &design, Some(style));
     outerwear(&mut m, &design, &body, style);
+    let baggage = m.positions.len();
     match style.bag {
         PlayerBag::Pack | PlayerBag::Sling => gear::build(&mut m, &design),
         PlayerBag::Pouch => {
@@ -146,6 +147,7 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
         }
         PlayerBag::None => {}
     }
+    m.finish(baggage, super::detail::Layer::Leather);
     if style.emblem != PlayerEmblem::None {
         let breast = body.front(0.164, 2.115, 0.064);
         // Stand the patch just proud of straps, with its backing anchored
@@ -158,7 +160,9 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
     }
     fit::tailor(&mut m, style);
     if style.haircut == PlayerHair::HighPony {
+        let hair = m.positions.len();
         face::high_pony(&mut m, &design);
+        m.finish(hair, super::detail::Layer::Hair);
     }
     m
 }

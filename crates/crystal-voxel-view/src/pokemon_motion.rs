@@ -574,6 +574,8 @@ pub(crate) fn from_mesh(
     });
     let mut rig = SpeciesRig {
         species: Species::Procedural(name),
+        relief: Default::default(),
+        studio: None,
         source_normals: neutral.normals.clone(),
         joint_weights: vec![[1., 0., 0., 0.]; neutral.positions.len()],
         neutral,
@@ -797,7 +799,9 @@ impl SpeciesRig {
     /// Tiny prolegs must not turn map-speed travel into a strobing 30 Hz gait.
     /// Slow travel remains distance driven; faster travel uses a readable trot.
     pub(crate) fn locomotion_phase_delta(&self, distance: f32, delta: f32) -> f32 {
-        let frequency = if regional_species::is_regional_species(self.species.name()) {
+        let frequency = if let Some(performance) = &self.studio {
+            performance.cycles_per_second()
+        } else if regional_species::is_regional_species(self.species.name()) {
             2.8
         } else {
             travel::style(self.species.name()).frequency()
@@ -816,6 +820,11 @@ impl SpeciesRig {
     ) {
         self.sample_into(Clip::Idle, seconds, Playback::Loop, pose)
             .expect("finite locomotion clock");
+        if let Some(performance) = &self.studio {
+            performance.travel(self, phase, weight, pose);
+            pose[0].translation.y += self.hover_clearance;
+            return;
+        }
         if let Some(mode) = regional_species::gait(self.species.name()) {
             regional_species::travel(mode, self.walk_cycle, phase, weight, pose);
             return;
@@ -918,6 +927,10 @@ impl SpeciesRig {
     ) {
         self.sample_into(Clip::Idle, seconds, Playback::Loop, pose)
             .expect("finite swimming clock");
+        if let Some(performance) = &self.studio {
+            performance.swim(self, seconds, phase, weight, pose);
+            return;
+        }
         if let Some(mode) = regional_species::gait(self.species.name()) {
             let breath = seconds / self.clip(Clip::Idle).duration;
             regional_species::swim(self.species.name(), mode, breath, phase, weight, pose);
@@ -941,6 +954,9 @@ impl SpeciesRig {
     /// Cached world culling bound valid for all composed locomotion poses.
     /// A joint's descendant stays inside its bind-path sphere under rotation.
     pub(crate) fn locomotion_bounds(&self) -> (Vec3, Vec3) {
+        if let Some(performance) = &self.studio {
+            return performance.moving;
+        }
         let mut radius = 0.0_f32;
         for (i, p) in self.neutral.positions.iter().enumerate() {
             for (&id, w) in self.joint_indices[i].iter().zip(self.joint_weights[i]) {

@@ -613,6 +613,11 @@ pub(in crate::mesh) fn append(
     if !crate::interior::has_room_perimeter(&frame.map_id, &source.source.tileset_id) {
         return;
     }
+    if crate::mesh::station_hall::append_returns(mesh, frame, cells, g)
+        || crate::mesh::mothlight::append_panelling(mesh, frame, cells, g)
+    {
+        return;
+    }
     // Resolve the source drawing through the same production wall builder.
     // Prefer plain panels; a glazed room can continue its window course.
     // Never repeat signs, cabinets or a whole furniture course.

@@ -18,6 +18,8 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_assets::timber_interiors::{self, Glyph, Interior};
 #[cfg(any(test, feature = "voxel-view"))]
 use crystal_render_api::VisualTileSource;
+#[cfg(any(test, feature = "voxel-view"))]
+use crystal_render_api::station_hall::depot;
 
 use super::{
     BattleTransitionTile, RenderedTilesetArt, ResolvedRenderSource, TilesetArt,
@@ -35,6 +37,10 @@ struct Room {
     drawings: Vec<Drawing>,
     #[cfg(any(test, feature = "voxel-view"))]
     sheet: Option<Arc<str>>,
+    #[cfg(any(test, feature = "voxel-view"))]
+    goods: Vec<[Option<u16>; 4]>,
+    #[cfg(any(test, feature = "voxel-view"))]
+    depot: [bool; depot::BLOCKS.len()],
 }
 
 struct Cell {
@@ -144,6 +150,137 @@ impl Drawing {
     }
 }
 
+/// Decode a shelf once in the tileset cache. The shop's own aisle and room
+/// drawings can override it below. A reused glyph alone proves nothing.
+#[cfg(any(test, feature = "voxel-view"))]
+fn service_bays(source: &ResolvedRenderSource<'_>, interior: &Interior) -> Vec<Option<u16>> {
+    let map = source.map;
+    let bank = &map.attributes.tileset_name;
+    let width = usize::from(map.attributes.width);
+    let desk = crystal_render_api::station_hall::Station::named(&map.map_name)
+        .filter(|stop| bank == "train_station" && stop.size() == [source.width, source.height])
+        .and_then(|stop| stop.call_desk());
+    let start = if bank.starts_with("mn_shop_") {
+        6
+    } else if bank.starts_with("mn_clinic_") {
+        5
+    } else if desk.is_some() {
+        0
+    } else {
+        return Vec::new();
+    };
+    if width <= start || (desk.is_none() && map.attributes.height != 4) {
+        return Vec::new();
+    }
+    let mut tags = vec![None; map.blocks.len()];
+    for (i, &block) in map.blocks.iter().enumerate() {
+        if let Some([x, y]) = desk {
+            if i != y * width + x || block != 0x0f {
+                continue;
+            }
+        } else if block != 0 || i % width < start || !matches!(i / width, 0 | 2) {
+            continue;
+        }
+        let first = i / width * width * 4 + i % width * 2;
+        let part = |offset: usize| {
+            let cell = interior.cells.get(first + offset)?.as_ref()?;
+            (cell.block == block && cell.classic_only()).then_some(cell.name)
+        };
+        let [Some(a), Some(b), Some(c), Some(d)] =
+            [0, 1, width * 2, width * 2 + 1].map(part)
+        else {
+            continue;
+        };
+        tags[i] = crystal_render_api::timber::service_bay([a, b, c, d]);
+    }
+    tags
+}
+
+#[cfg(any(test, feature = "voxel-view"))]
+fn depot_pieces(source: &ResolvedRenderSource<'_>, art: &TilesetArt) -> [bool; depot::BLOCKS.len()] {
+    if source.map.map_name != "MnStPaulUnionDepot" || source.map.attributes.tileset_name != "train_station"
+        || [source.width, source.height] != [64, 48]
+    {
+        return [false; depot::BLOCKS.len()];
+    }
+    depot::BLOCKS.map(|block| {
+        let needed = match block {
+            0x73 => ["WALL", "WALL", "LADDER", "FLOOR"],
+            0x78 => ["WALL", "WALL", "WALL", "FLOOR"],
+            0x76 | 0x77 => ["UP_WALL", "UP_WALL", "FLOOR", "FLOOR"],
+            _ => ["WALL", "WALL", "FLOOR", "FLOOR"],
+        };
+        tileset_collision_tokens(source.tileset, block)
+            .is_some_and(|roles| roles.iter().map(String::as_str).eq(needed))
+            && crystal_assets::depot_drawing(block, &art.metatile_layout, |id| {
+                Some(&art.transition_tiles.get(usize::from(id))?.indices)
+            })
+    })
+}
+
+#[cfg(any(test, feature = "voxel-view"))]
+fn shelves(source: &ResolvedRenderSource<'_>, art: &TilesetArt) -> Vec<[Option<u16>; 4]> {
+    if !source.map.attributes.tileset_name.starts_with("mn_shop_") {
+        return Vec::new();
+    }
+    art.metatile_layout.chunks_exact(16).enumerate().map(|(id, block)| {
+        let quadrants = u16::try_from(id).ok()
+            .and_then(|raw| tileset_collision_tokens(source.tileset, raw));
+        std::array::from_fn(|q| {
+            let role = quadrants?.get(q)?.as_str();
+            if !matches!(role, "MART_SHELF" | "WALL") {
+                return None;
+            }
+            let start = q / 2 * 8 + q % 2 * 2;
+            let indices = |offset: usize| {
+                let index = usize::from(block[start + offset]);
+                Some(&art.transition_tiles.get(index)?.indices)
+            };
+            let name = crystal_assets::northstar_scenery::service_drawing([
+                indices(0)?, indices(1)?, indices(4)?, indices(5)?,
+            ])?;
+            if role == "WALL" {
+                let palette = source.tileset.palette_map.get(usize::from(block[start]))? & 7;
+                crystal_render_api::timber::shop_wall(name, palette)
+            } else {
+                crystal_render_api::timber::stock(name)
+            }
+        })
+    }).collect()
+}
+
+#[cfg(any(test, feature = "voxel-view"))]
+fn shop_windows(map: &str, stride: usize, cells: &mut [Option<Cell>]) {
+    use crystal_render_api::timber::{Fixture, section, shop_window};
+
+    for row in cells.chunks_exact_mut(stride) {
+        for x in 0..row.len() {
+            let jamb = |dx: usize| {
+                let cell = row.get(x + dx)?.as_ref()?;
+                section(cell.fixture?)
+            };
+            if jamb(0) != Some((Fixture::ReadingWindow, 0, 0)) {
+                continue;
+            }
+            let width = if jamb(1) == Some((Fixture::Window, 1, 0)) {
+                2
+            } else if jamb(1) == Some((Fixture::ReadingWindow, 1, 0))
+                && jamb(2) == Some((Fixture::Window, 0, 0))
+                && jamb(3) == Some((Fixture::Window, 1, 0))
+            {
+                4
+            } else {
+                continue;
+            };
+            for (column, cell) in row[x..x + width].iter_mut().enumerate() {
+                if let Some(cell) = cell && let Some(tag) = shop_window(map, width, column) {
+                    cell.fixture = Some(tag);
+                }
+            }
+        }
+    }
+}
+
 impl Room {
     fn gym(
         source: &ResolvedRenderSource<'_>,
@@ -221,6 +358,10 @@ impl Room {
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
             sheet: None,
+            #[cfg(any(test, feature = "voxel-view"))]
+            goods: Vec::new(),
+            #[cfg(any(test, feature = "voxel-view"))]
+            depot: [false; depot::BLOCKS.len()],
         })
     }
 
@@ -256,6 +397,11 @@ impl Room {
             .iter()
             .flatten()
             .find_map(|cell| plain_plank(&cell.classic().glyphs()));
+        #[cfg(any(test, feature = "voxel-view"))]
+        let private_room = interior.sheet.as_deref().is_some_and(|sheet| sheet.starts_with("mn_home_"))
+            || source.map.attributes.tileset_name.starts_with("mn_shop_");
+        #[cfg(any(test, feature = "voxel-view"))]
+        let bays = service_bays(source, &interior);
         let cells = interior
             .cells
             .into_iter()
@@ -289,13 +435,19 @@ impl Room {
                 // Some homes expanded into their old cutaway walls. On an
                 // open square the trim belongs at the perimeter of the floor,
                 // outside the feet. Never flatten a wall, door or furnishing.
-                let border = tileset_collision_tokens(source.tileset, original)
+                let collision = tileset_collision_tokens(source.tileset, original)
                     .and_then(|tokens| tokens.get((y % 2) * 2 + x % 2))
-                    .filter(|kind| kind.as_str() == "FLOOR")
+                    .map(String::as_str);
+                let border = collision
+                    .filter(|&kind| kind == "FLOOR")
                     .and_then(|_| classic.walkable_border());
                 let (flat, edge) = draw(border.unwrap_or_else(|| classic.glyphs()), &classic_plank);
+                #[cfg(any(test, feature = "voxel-view"))]
+                let bay = bays.get(y / 2 * width + x / 2).copied().flatten();
+                #[cfg(not(any(test, feature = "voxel-view")))]
+                let bay: Option<u16> = None;
                 let base = if cell.classic_only() {
-                    modeled_native_art.then_some(flat)
+                    (modeled_native_art || bay.is_some()).then_some(flat)
                 } else if cell.has_finish() || border.is_some() || plank != classic_plank {
                     Some(draw(cell.glyphs(), &plank).0)
                 } else {
@@ -311,12 +463,26 @@ impl Room {
                     #[cfg(any(test, feature = "voxel-view"))]
                     base: cell.block,
                     #[cfg(any(test, feature = "voxel-view"))]
-                    fixture: crystal_render_api::timber::furniture(cell.name),
+                    fixture: if bay.is_some() {
+                        bay
+                    } else if private_room {
+                        crystal_render_api::timber::room_drawing(cell.name, collision)
+                    } else {
+                        crystal_render_api::timber::furniture(cell.name)
+                    },
                     #[cfg(any(test, feature = "voxel-view"))]
-                    authored_shape: !cell.classic_only(),
+                    authored_shape: !cell.classic_only() || bay.is_some(),
                 })
             })
-            .collect();
+            .collect::<Vec<_>>();
+        #[cfg(any(test, feature = "voxel-view"))]
+        let cells = {
+            let mut cells = cells;
+            if width > 0 && source.map.attributes.tileset_name.starts_with("mn_shop_") {
+                shop_windows(&source.map.map_name, width * 2, &mut cells);
+            }
+            cells
+        };
         Self {
             quarry: false,
             clinic_tray,
@@ -325,6 +491,10 @@ impl Room {
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
             sheet: interior.sheet.map(Arc::from),
+            #[cfg(any(test, feature = "voxel-view"))]
+            goods: shelves(source, art),
+            #[cfg(any(test, feature = "voxel-view"))]
+            depot: depot_pieces(source, art),
         }
     }
 }
@@ -567,7 +737,7 @@ fn restore_mn_hall_of_fame_identity(
 }
 
 #[cfg(feature = "voxel-view")]
-fn restore_winona_dry_floor_identity(
+fn restore_winona_lab_identity(
     map: &str, bank: &str, dims: (u16,u16), x: i32, y: i32,
     raw_block: u16, raw_glyph: u8, tile: &mut VisualTileSource,
 ) -> bool {
@@ -582,13 +752,9 @@ fn restore_winona_dry_floor_identity(
         subtile_row: y.rem_euclid(4) as u8,
         tile_index: raw_glyph.into(),
     };
-    // The reviewed nine-block-wide field-station addition places four
-    // blocked north cabinets and one blocked chart table on raw $00/$00.
-    // A timber donor can otherwise disguise these as unrelated furniture.
-    let annex_fixture = dims==(9,6) && raw_block==0 && raw_glyph==0 &&
-        ((20..36).contains(&x)&&(0..4).contains(&y)
-         ||(24..28).contains(&x)&&(8..12).contains(&y));
-    if !annex_fixture && !crystal_voxel_view::winona_dry_floor_source(map, &raw) { return false; }
+    if !crystal_voxel_view::winona_lab_source(map, [x as usize, y as usize], &raw) {
+        return false;
+    }
     *tile = raw;
     true
 }
@@ -654,6 +820,62 @@ impl Cache {
         raw_block: u16,
         raw_glyph: u8,
     ) {
+        if source.map.map_name == "MnStPaulUnionDepot"
+            && let Some(tag) = depot::Part::tag(raw_block, [x, y])
+            && let Some(slot) = depot::BLOCKS.iter().position(|&id| id == raw_block)
+            && let Some(Some(room)) = self.0.get(&source.map.map_name)
+            && room.depot[slot]
+        {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from("train_station"),
+                metatile_id: raw_block,
+                subtile_column: (x % 4) as u8,
+                subtile_row: (y % 4) as u8,
+                tile_index: tag,
+            };
+            return;
+        }
+        // Restore the native paintings where the shared donor would
+        // discard the canopy's supports or the station's floor finish.
+        // Furniture keeps its exact door, seat or planter classification.
+        if x >= 0 && y >= 0 && source.map.attributes.tileset_name == "train_station"
+            && let Some(stop) = crystal_render_api::station_hall::Station::named(&source.map.map_name)
+            && stop.size() == [source.width, source.height]
+            && x < source.width && y < source.height
+            && ((y < 4
+                && crystal_render_api::station_hall::rear(stop).get(x as usize / 4) == Some(&raw_block)
+                && crystal_render_api::station_hall::rear_glyph(raw_block, (x % 4) as u8, y as u8)
+                    == Some(u16::from(raw_glyph)))
+                || (raw_block >= 0x4c
+                    && crystal_render_api::station_hall::floor_allowed_at(stop, [x, y])
+                    && crystal_render_api::station_hall::floor(
+                        stop, raw_block, (x % 4) as u8, (y % 4) as u8, Some(raw_glyph.into()),
+                    ).is_some()))
+        {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from("train_station"),
+                metatile_id: raw_block,
+                subtile_column: (x % 4) as u8,
+                subtile_row: (y % 4) as u8,
+                tile_index: u16::from(raw_glyph),
+            };
+            return;
+        }
+        if let Some(farm) = crystal_render_api::timber::Farm::kitchen(&source.map.map_name) {
+            let map = &source.map.attributes;
+            if (map.width, map.height) == farm.size()
+                && farm.owns(&map.tileset_name, x, y, raw_block)
+            {
+                *tile = VisualTileSource {
+                    tileset_id: Arc::from(map.tileset_name.as_str()),
+                    metatile_id: raw_block,
+                    subtile_column: x.rem_euclid(4) as u8,
+                    subtile_row: y.rem_euclid(4) as u8,
+                    tile_index: raw_glyph.into(),
+                };
+                return;
+            }
+        }
         #[cfg(feature = "voxel-view")]
         if restore_north_bell_bridge_floor(
             &source.map.map_name,&source.map.attributes.tileset_name,
@@ -665,7 +887,7 @@ impl Cache {
             (source.map.attributes.width,source.map.attributes.height),x,y,raw_block,raw_glyph,tile
         ){return;}
         #[cfg(feature = "voxel-view")]
-        if restore_winona_dry_floor_identity(
+        if restore_winona_lab_identity(
             &source.map.map_name, &source.map.attributes.tileset_name,
             (source.map.attributes.width,source.map.attributes.height),
             x,y,raw_block,raw_glyph,tile
@@ -692,13 +914,65 @@ impl Cache {
             usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
             &source.map.blocks,x,y,tile,true
         ) {return;}
+        // A painted bookshelf may borrow an unrelated shape, even a planter.
+        // Fitted rooms address their original block and all four local phases.
+        #[cfg(feature = "voxel-view")]
+        if (tile.metatile_id != raw_block
+            || tile.tileset_id.as_ref() != source.map.attributes.tileset_name)
+            && crystal_voxel_view::native_room_fixture(
+                &source.map.map_name,
+                &source.map.attributes.tileset_name,
+                [usize::from(source.map.attributes.width), usize::from(source.map.attributes.height)],
+                [x, y],
+                raw_block,
+            )
+        {
+            *tile = VisualTileSource {
+                tileset_id: Arc::from(source.map.attributes.tileset_name.as_str()),
+                metatile_id: raw_block,
+                subtile_column: x.rem_euclid(4) as u8,
+                subtile_row: y.rem_euclid(4) as u8,
+                tile_index: u16::from(raw_glyph),
+            };
+            if !tile.tileset_id.starts_with("mn_shop_") {
+                return;
+            }
+        }
+        if tile.tileset_id.starts_with("mn_shop_")
+            && tile.tileset_id.as_ref() == source.map.attributes.tileset_name
+            && let Some(Some(room)) = self.0.get(&source.map.map_name)
+            && let Some(goods) = room.goods.get(usize::from(raw_block))
+            && let Some(item) = goods[usize::from(tile.subtile_row / 2 * 2 + tile.subtile_column / 2)]
+        {
+            tile.tile_index = item;
+        }
         if let Some((room, cell)) = self.cell(source, x, y)
             && cell.drawings.is_some()
             && cell.authored_shape
-            && let Some(sheet) = &room.sheet
         {
-            tile.tileset_id = Arc::clone(sheet);
-            tile.metatile_id = cell.base;
+            if raw_block == cell.original
+                && let Some(tag) = cell.fixture
+                && crystal_render_api::timber::bay(tag).is_some()
+            {
+                tile.tileset_id = Arc::from(source.map.attributes.tileset_name.as_str());
+                tile.metatile_id = raw_block;
+                tile.subtile_column = x.rem_euclid(4) as u8;
+                tile.subtile_row = y.rem_euclid(4) as u8;
+                tile.tile_index = tag;
+                return;
+            }
+            if let Some(sheet) = &room.sheet {
+                tile.tileset_id = Arc::clone(sheet);
+                tile.metatile_id = cell.base;
+            } else if !tile.tileset_id.starts_with("mn_shop_")
+                || tile.tileset_id.as_ref() != source.map.attributes.tileset_name
+                || raw_block != cell.original
+            {
+                // A local shop can project the stock onto the old mart's
+                // collision-equivalent shape. Check the actual block here
+                // and retain that shape for untagged parts of the shelf.
+                return;
+            }
             if let Some(fixture) = cell.fixture {
                 tile.tile_index = fixture;
             }
@@ -772,7 +1046,7 @@ mod tests {
     #[cfg(feature = "voxel-view")]
     #[test]
     fn winona_floor_repaint_donor_is_restored_before_live_and_preload_meshes() {
-        use super::restore_winona_dry_floor_identity;
+        use super::restore_winona_lab_identity;
         use crystal_render_api::VisualTileSource;
         // Exact hosted repaint binding: raw block 0x53 projects to old
         // donor 0x45. Preserve the actual blue floor glyph 214 instead.
@@ -783,33 +1057,38 @@ mod tests {
         let map="MnWinonaFieldStation";
         let bank="mn_echo_survey";
         let mut tile=donor.clone();
-        assert!(restore_winona_dry_floor_identity(map,bank,(9,6),16,16,0x53,214,&mut tile));
+        assert!(restore_winona_lab_identity(map,bank,(9,6),16,16,0x53,214,&mut tile));
         assert_eq!((tile.metatile_id,tile.tile_index),(0x53,214));
-        assert!(restore_winona_dry_floor_identity(map,bank,(9,6),20,12,1,16,&mut tile));
+        assert!(restore_winona_lab_identity(map,bank,(9,6),20,12,1,16,&mut tile));
         assert_eq!((tile.metatile_id,tile.tile_index),(1,16));
+        // Authentic instrument, window and runner drawings also survive repaint.
+        for (x,y,id,glyph) in [(12,12,0x5b,175), (8,0,0x4e,238), (16,8,0x62,105)] {
+            assert!(restore_winona_lab_identity(map,bank,(9,6),x,y,id,glyph,&mut tile));
+            assert_eq!((tile.metatile_id,tile.tile_index),(id,u16::from(glyph)));
+        }
         let restored=tile.clone();
-        // Survey bench, missing raw glyph and outside-room never authenticate.
-        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),12,12,0x5b,175,&mut tile));
-        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),16,16,0x53,213,&mut tile));
-        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),36,12,1,16,&mut tile));
-        assert!(!restore_winona_dry_floor_identity("Other",bank,(9,6),20,12,1,16,&mut tile));
+        assert!(!restore_winona_lab_identity(map,bank,(9,6),8,12,0x5b,175,&mut tile));
+        assert!(!restore_winona_lab_identity(map,bank,(9,6),12,12,0x5b,174,&mut tile));
+        assert!(!restore_winona_lab_identity(map,bank,(9,6),16,16,0x53,213,&mut tile));
+        assert!(!restore_winona_lab_identity(map,bank,(9,6),36,12,1,16,&mut tile));
+        assert!(!restore_winona_lab_identity("Other",bank,(9,6),20,12,1,16,&mut tile));
         assert_eq!(tile,restored);
     }
     #[cfg(feature="voxel-view")]
     #[test]
     fn winona_annex_fixture_raw_wall_identity_preserves_only_exact_installed_lots() {
-        use super::restore_winona_dry_floor_identity;
+        use super::restore_winona_lab_identity;
         use crystal_render_api::VisualTileSource;
         let donor=VisualTileSource{tileset_id:"house".into(),metatile_id:0x41,subtile_column:0,subtile_row:0,tile_index:16};
         for (x,y) in [(20,0),(23,3),(24,0),(28,0),(32,0),(24,8),(27,11)] {
             let mut t=donor.clone();
-            assert!(restore_winona_dry_floor_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,0,0,&mut t));
+            assert!(restore_winona_lab_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,0,0,&mut t));
             assert_eq!((t.metatile_id,t.tile_index),(0,0));
             assert_eq!((t.subtile_column,t.subtile_row),((x%4)as u8,(y%4)as u8));
         }
         for (x,y,b,g) in [(20,4,0,0),(20,20,0,0),(24,8,0,1),(24,8,2,0),(19,0,0,0)] {
             let mut t=donor.clone();
-            assert!(!restore_winona_dry_floor_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,b,g,&mut t));
+            assert!(!restore_winona_lab_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,b,g,&mut t));
             assert_eq!(t,donor);
         }
     }

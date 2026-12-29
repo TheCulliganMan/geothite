@@ -1,4 +1,4 @@
-"""Original Northstar clinical and Link Club equipment, authored in Blender.
+"""Original Northstar Link Club equipment, authored in Blender.
 
 blender -b --threads 4 --python tools/build-northstar-clinic-suite.py -- target/northstar-clinic-suite
 The editable BLEND, GLB review exports and studio contact sheet stay outside
@@ -41,26 +41,6 @@ def meter(x,y,z,w,h,mat='screen_glow'):
  curve('Diagnostic waveform',pts,.010,mat)
  for i in range(3):cube('Screen signal status',(x-w*.31+i*w*.16,y-.082,z-h*.29),(w*.115,.012,.021),mat,.004)
 
-def heal():
- begin('northstar_healing_station')
- cube('Recessed rubber toe kick',(0,0,.10),(2.82,.95,.18),'rubber',.055,3)
- cube('Curved white molded healing cabinet',(0,.04,.80),(2.95,1.04,1.43),'clinic_white',.145,5)
- cube('Crimson enamel wrap lower apron',(0,-.51,.34),(2.83,.10,.32),'clinic_red',.06,4)
- cube('Darkly recessed docking opening',(0,-.516,.91),(1.74,.12,1.00),'shadow',.13,4)
- # Six genuine empty sterile docking cups; the animation can draw its own
- # spheres above these, rather than a permanently baked-in team.
- for z in [.73,1.09]:
-  for x in [-.51,0,.51]:
-   disc('Recess cup shadow',x,-.595,z,.194,.064,'rubber',24)
-   ring('Stainless docking cup rim',x,-.644,z,.145,.031,'white_steel')
-   disc('Recessed sterile bed',x,-.620,z,.122,.024,'glass_blue',20)
-   cube('Dock status diode',(x,-.653,z-.205),(.092,.022,.025),'screen_glow',.006)
- for x in [-1.14,1.14]:
-  cube('Rounded care module upright',(x,-.512,.94),(.42,.18,.95),'clinic_teal',.075,4)
-  for j in range(4):cube('Vertical cooling vent',(x,-.618,.70+j*.13),(.24,.035,.035),'steel',.008)
- cube('Independent diagnostic head',(0,.02,1.64),(2.70,.88,.30),'porcelain',.105,4)
- meter(0,-.472,1.65,1.30,.27)
- for x in [-.96,.96]:star(x,-.477,1.65,.088,'clinic_red')
 
 def service():
  begin('northstar_care_service_counter')
@@ -173,7 +153,7 @@ if '--only-trade' in args:
 elif '--only-battle' in args:
  battle();bpy.context.view_layer.update()
 else:
- heal();service();trade();battle();time_archive();bpy.context.view_layer.update()
+ service();trade();battle();time_archive();bpy.context.view_layer.update()
 # Share the checked static mesh exporter with the signature furniture library.
 export_source=src.split('# Existing repository static furniture mesh encoding, split by true material.')[1].split('stats={name:export(name,col)')[0]
 exec(compile(export_source,'static_furniture_export','exec'))
@@ -183,7 +163,7 @@ for name,col in assets.items():
  bpy.ops.object.select_all(action='DESELECT')
  for obj in col.objects:obj.select_set(True)
  bpy.ops.export_scene.gltf(filepath=str(out/f'{name}.glb'),export_format='GLB',use_selection=True,export_apply=True)
-for name,offset in [('northstar_healing_station',(-3.1,1.7,0)),('northstar_care_service_counter',(-3.2,-.9,0)),('northstar_trade_exchange',(1.45,1.6,0)),('northstar_battle_score_gallery',(1.45,-1.05,0)),('northstar_time_archive_portal',(-.7,-3.7,0))]:
+for name,offset in [('northstar_care_service_counter',(-3.2,-.9,0)),('northstar_trade_exchange',(1.45,1.6,0)),('northstar_battle_score_gallery',(1.45,-1.05,0)),('northstar_time_archive_portal',(-.7,-3.7,0))]:
  for obj in assets[name].objects:obj.location+=Vector(offset)
 begin('Preview studio only');cube('Studio platform',(0,0,-.17),(24,24,.28),'clinic_teal',.025)
 scene=bpy.context.scene;scene.world.color=(.16,.22,.26)

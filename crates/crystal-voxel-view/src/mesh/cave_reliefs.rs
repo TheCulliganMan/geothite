@@ -1,18 +1,16 @@
 //! Wall reliefs at specific forks, springs and landings. A site spans one
 //! complete metatile of solid rock. The room chooses the motif, while the
 //! current drawing decides whether there's still a wall to mount it on.
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
 use crystal_render_api::VisualWorldFrame;
 
 use super::{GridGeometry, TerrainMeshData};
-
-mod carving;
-use carving::Carving;
+use super::cave_formations::{Kit, Mount};
 
 #[derive(Clone, Copy, Debug)]
 enum Relief {
     Organ,
-    Shell,
+    Lens,
     Seep,
     Fault,
     Flint,
@@ -25,15 +23,15 @@ enum Relief {
 // Walking coordinates at the midpoint of the south edge. Keep these away
 // from item caches, destructible walls and the live pressure mechanisms.
 fn sites(map: &str) -> &'static [(i32, i32, Relief)] {
-    use Relief::{Cedar, Fan, Fault, Flint, Geode, Granite, Organ, Seep, Shell};
+    use Relief::{Cedar, Fan, Fault, Flint, Geode, Granite, Lens, Organ, Seep};
     match map {
         "MnR01Cave1F" => &[
-            (17, 4, Organ),
-            (19, 4, Shell),
+            (17, 6, Organ),
+            (19, 6, Lens),
             (23, 6, Organ),
             (25, 20, Organ),
         ],
-        "MnDriftlessLampGallery" => &[(15, 2, Organ), (17, 2, Shell), (19, 2, Organ)],
+        "MnDriftlessLampGallery" => &[(15, 2, Organ), (17, 2, Lens), (19, 2, Organ)],
         "MnR03Cave1F" => &[
             (9, 12, Seep),
             (25, 4, Cedar),
@@ -59,6 +57,14 @@ fn sites(map: &str) -> &'static [(i32, i32, Relief)] {
             (17, 4, Cedar),
             (21, 4, Cedar),
             (23, 4, Seep),
+        ],
+        "MnR13CaveB1F" => &[
+            (9, 2, Cedar), (13, 2, Seep), (19, 2, Cedar), (25, 6, Seep),
+            (29, 6, Cedar), (9, 20, Seep),
+        ],
+        "MnR17CaveB1F" => &[
+            (11, 2, Granite), (19, 2, Granite), (27, 4, Geode),
+            (31, 4, Granite), (25, 20, Granite), (31, 20, Geode),
         ],
         "MnR17Cave1F" => &[
             (15, 6, Granite),
@@ -89,12 +95,14 @@ fn sites(map: &str) -> &'static [(i32, i32, Relief)] {
     }
 }
 
+pub(super) fn occupied(map: &str, at: (i32, i32)) -> bool {
+    sites(map).iter().any(|&(x, y, _)| (x, y) == at)
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
     g: &GridGeometry,
-    stone: Vec3,
-    dust: Vec3,
     light: Vec3,
 ) {
     for &(x, y, relief) in sites(&frame.map_id) {
@@ -115,21 +123,25 @@ pub(super) fn append(
         let (west, _, north, _) = g.bounds(col as usize, row as usize);
         let anchor = Vec3::new(west, 0., north);
         let scale = Vec3::new(g.tile_width, g.tile_height, g.tile_height);
-        let out = &mut mesh.solid;
-        let start = out.positions.len();
-        let phase = (x * 13 + y * 5).rem_euclid(23) as f32;
-        Carving {
-            out,
-            stone,
-            dust,
+        let phase = (x * 13 + y * 5).rem_euclid(23);
+        let (kit, name) = match relief {
+            Relief::Lens => (Kit::Karst, "LensCast"),
+            Relief::Geode => (Kit::Karst, "Geode"),
+            Relief::Organ if phase < 10 => (Kit::Karst, "Curtain"),
+            Relief::Organ => (Kit::Karst, "PipeOrgan"),
+            Relief::Cedar => (Kit::Seeps, "Taproots"),
+            Relief::Seep => (Kit::Seeps, "Spring"),
+            Relief::Flint => (Kit::Outcrop, "Chert"),
+            Relief::Granite => (Kit::Outcrop, "Pegmatite"),
+            Relief::Fault => (Kit::Outcrop, "OreFault"),
+            Relief::Fan => (Kit::Outcrop, "SevenRays"),
+        };
+        Mount {
+            root: anchor + Vec3::Y * (0.06 * scale.y),
+            scale: scale * Vec3::new(0.90, 0.98, 0.87),
+            turn: Quat::IDENTITY,
             light,
-            phase,
-        }
-        .draw(relief);
-        for p in &mut out.positions[start..] {
-            *p = (anchor + Vec3::from_array(*p) * scale).to_array();
-        }
-        out.cutaway_ranges.push(start..out.positions.len());
+        }.place(&mut mesh.solid, kit, name);
     }
 }
 
@@ -179,8 +191,6 @@ mod tests {
                         mesh,
                         &frame,
                         &g,
-                        Vec3::splat(0.2),
-                        Vec3::splat(0.4),
                         Vec3::ONE,
                     );
                 };

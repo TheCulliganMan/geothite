@@ -59,15 +59,15 @@ fn paint<const W: usize>(
 }
 
 // The fisher works at the west table. The net rail continues beside the
-// berth on the opposite wall, leaving the loon rug and the door clear.
+// berth on the opposite wall, leaving the Loobit rug and the door clear.
 #[rustfmt::skip]
 const NET: Drawing<12> = [
-    ["workRailLeft", "workRailRight", "nets", "lantern", "riverView4x0A", "riverView4x0B", "riverView4x0C", "riverView4x0D", "displaytrout", "oars", "displaypaddle", "timber"],
+    ["workRailLeft", "workRailRight", "nets", "lantern", "riverView4x0A", "riverView4x0B", "riverView4x0C", "riverView4x0D", "displayrillbow", "oars", "displaypaddle", "timber"],
     ["books", "ledger", "mixedBooks", "sideboard", "oakShade", "oakShadeJoin", "oakShade", "receiver", "ledger", "books", "mixedBooks", "sideboard"],
     ["oakWestShade", "oakShade", "oakShadeJoin", "oakShade", ".", ".", ".", "oakShadeJoin", "oakShade", "oakShadeJoin", "oakShade", "pillow"],
-    ["oakWest", "leftBenchtrout", "rightBenchreel", ".", ".", ".", ".", ".", ".", ".", ".", "bedSpread4"],
-    ["oakWest", "leftApronjar", "rightApronbait", ".", ".", ".", "wovenloon4A", "wovenloon4B", ".", ".", ".", "nets"],
-    ["oakWest", "oakShade", "oakShadeJoin", ".", ".", ".", "wovenloon4C", "wovenloon4D", ".", ".", ".", "displaybait"],
+    ["oakWest", "leftBenchrillbow", "rightBenchreel", ".", ".", ".", ".", ".", ".", ".", ".", "bedSpread4"],
+    ["oakWest", "leftApronjar", "rightApronbait", ".", ".", ".", "wovenloobit4A", "wovenloobit4B", ".", ".", ".", "nets"],
+    ["oakWest", "oakShade", "oakShadeJoin", ".", ".", ".", "wovenloobit4C", "wovenloobit4D", ".", ".", ".", "displaybait"],
     ["displayboots", ".", ".", ".", ".", ".", ".", ".", ".", ".", ".", "nets"],
     ["travelChest", "joistsSE", "cranberryExitL", "cranberryExitR", "joistsSW", "joistsSE", "joistsSW", "joistsSE", "joistsSW", "joistsSE", "joistsSW", "sideboard"],
 ];
@@ -88,12 +88,12 @@ const QUILT: Drawing<12> = [
 
 #[rustfmt::skip]
 const BIRD: Drawing<8> = [
-    ["lantern", "chart", "displayowl", "fieldView4x0A", "fieldView4x0B", "fieldView4x0C", "fieldView4x0D", "portrait"],
+    ["lantern", "chart", "displayowletch", "fieldView4x0A", "fieldView4x0B", "fieldView4x0C", "fieldView4x0D", "portrait"],
     ["pineShadeWest", "ashShade", "displaybook", "fieldJournals", "pineLight", "ashLight", "potiris", "potleaf"],
-    ["pillow", ".", "pineShade", "ashShade", ".", ".", "pineShade", "studySailingGull"],
+    ["pillow", ".", "pineShade", "ashShade", ".", ".", "pineShade", "studySignalFlags"],
     ["bedSpread2", ".", ".", ".", ".", ".", ".", "sideboard"],
-    ["leftBenchmap", "rightBenchglass", ".", ".", "wovenowl3A", "wovenowl3B", ".", "orchidShelf"],
-    ["leftApronquill", "rightAproncamera", ".", ".", "wovenowl3C", "wovenowl3D", ".", "walnutDrawers"],
+    ["leftBenchmap", "rightBenchglass", ".", ".", "wovenowletch3A", "wovenowletch3B", ".", "orchidShelf"],
+    ["leftApronquill", "rightAproncamera", ".", ".", "wovenowletch3C", "wovenowletch3D", ".", "walnutDrawers"],
     ["displayboots", ".", ".", ".", ".", ".", ".", "potleaf"],
     ["travelChest", "ashSouth", "spruceExitL", "spruceExitR", "pineSouth", "ashSouth", "pineSouth", "sideboard"],
 ];

@@ -5,6 +5,7 @@ mod authored_wardrobe;
 mod major_portraits;
 mod everyday_portraits;
 mod clothes;
+pub(crate) mod detail;
 mod face;
 pub(crate) mod field_ice;
 pub(crate) mod field_miner;
@@ -129,6 +130,7 @@ impl Model {
         face::build(&mut data, d);
         let first_gear = data.positions.len();
         gear::build(&mut data, d);
+        data.finish(first_gear, detail::Layer::Leather);
         face::fit_head_equipment(&mut data, d, first_gear);
         proportions::fit(&mut data, d);
         data
@@ -153,12 +155,13 @@ impl Model {
             indices,
             mut joints,
             weights,
+            finishes,
         } = figure;
         for ids in &mut joints {
             *ids = ids.map(|slot| rig.northstar_bones[slot as usize]);
         }
         let mut surface = SurfaceMeshData {
-            uvs: vec![[0., 0.]; positions.len()],
+            uvs: detail::coordinates(positions.len(), finishes),
             positions,
             normals,
             colors,

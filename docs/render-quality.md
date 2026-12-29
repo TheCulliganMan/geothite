@@ -6,7 +6,69 @@ clay, mortar, timber, glass, stone, ice and water. The surface shader adds
 bounded specular highlights and samples Bevy's environment lighting without
 applying another full diffuse sun response over painted face shading.
 
-### Minnesota field lighting
+### Outdoor cel shading
+
+Low, Balanced and High group daylight into four bands across a surface.
+The bands follow the angle of the sun. Each keeps a gentle slope, and the
+transitions widen where several normals fall within a pixel. This keeps
+painted patterns legible while rounding the light across small features.
+Cool sky fill and warm ground bounce carry color into the shadow side.
+Passing clouds soften the contrast. Glass, water and illuminated details
+keep their own finishes.
+
+Outdoor people share this lighting. The finish chart gives cloth a matte
+response and retains more of the physical reflections on hair, eyes and
+glasses. A limited amount of cast shade crosses the figure so a branch or
+hat brim still leaves the face readable. At night the existing moonlight
+provides a small additional fill. Indoor people, battle trainers, studio
+portraits and translucent visitors keep their standard materials.
+
+Rock surfaces share light across shallow seams. Terrain keeps distinct
+fracture planes, while the authored bluffs, stone entrances and shore rocks
+blend adjoining normals once on load. Separate paint, snow and plant pieces
+retain their original geometry. The mineral grain fades with distance.
+
+### Northstar buildings and woods
+
+The [neighborhood models](../art/northstar-authored/README.md#neighborhood-families)
+use local wood grain, projected glazing and separate finishes for fired clay
+and slate. The GLB loader keeps grain aligned to each member when it rotates
+or mirrors. It measures glass across the opening, including the side windows.
+At night, shaded panes and roof lights remain reflective while illuminated
+panes and porch lamps follow the existing clock.
+
+On High, the shader reads the GLB metal and roughness factors from the atlas
+paint tag. Reflected light on hardware uses the same sky maps and sun as
+the rest of the scene. During Minnesota daylight, contact shading acts
+primarily on the sky contribution. Sheltered surfaces pick up an approximate
+ground bounce and bright colors roll off together to preserve their hue.
+Water retains its separate response.
+
+High uses the existing directional shadow maps to soften a shadow as
+the gap between the caster and the receiving surface grows. A post still
+casts a tight shadow at its foot. At cascade boundaries and grazing angles
+the filter blends back to the standard shadow. When the camera also has
+depth and normal prepasses, adjoining faces share a rounded lighting normal
+at exposed corners and a narrow shadow at inside joints. Gaps between
+objects and changes of paint on a flat face do not form corners.
+
+Enclosed rooms get a broad overhead light and a warmer return under
+furniture. Caves retain their own mineral colors and local light sources.
+The original dark-map restriction still applies. Ground, walls and
+scenery share the source grid even on dry maps, so the lighting scales
+with terrain brought into a battle.
+
+The renderer estimates how much leaf area sits overhead once per authored
+tree model. Clusters of leaves turn their shading normals toward adjacent
+openings in the canopy. The near and distant meshes share that shading. Each instance
+uses the height, width and rotation derived from its original plot, with
+the root outline and crown radius limiting the fit. No tree placement,
+walking surface or collision data comes from these shading calculations.
+
+Winona's bedroom quilt follows the pillow and folds over the mattress while
+sampling the original atlas. The kitchen pot uses the same turned profile
+as the ceramic tableware. The gathered curtains and paneled walls remain
+part of the existing camera cutaways.
 
 On native Balanced and High, moving models pick up light from the same
 windows, lamps and luminous cave walls that light the scenery. The renderer
@@ -34,6 +96,14 @@ Battles on the actual field retain its surface materials. In separate
 battle clearings, light rain darkens woodland soil, beach sand and the
 Brule River shelf. Heavier rain brings out the strongest reflection on the
 rock. The surface textures stay in place as the weather changes.
+
+In native battles the lower fill light picks out side faces. Outdoors
+it moves across the stage opposite the sun as the clock advances. The
+camera can move independently. Ground textures filter the normal and
+roughness maps together. As ridges become smaller than a pixel, their
+variation broadens the reflection while close views retain the original
+map detail. Retained terrain uses the battlers' contact positions and
+leaves the field party's shadows behind.
 
 Settled snow follows the field's seasonal cover independently of a passing
 shower or a weather move. Snowy clearings retain their paths, trees and
@@ -103,9 +173,12 @@ same surface curvature, using
 [Wallace's refracted-area principle](https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c).
 Snell refraction with water IOR 1.333 adjusts the absorption path with viewing
 angle. Focused light follows direct illumination and shadows; fine disturbances
-fade at distant zoom. Basin depth remains an optical estimate and reflections
-use the existing sky/environment. Source water animation owns the simulation
-clock, including pauses. Indoor and cave water keep their existing treatment.
+fade at distant zoom. Basin depth remains an optical estimate. On High,
+with the depth and normal prepasses active, a short trace along the
+reflected view ray dims sky reflections beneath visible docks, rocks and
+banks. The trace uses the water normal and fades at the viewport edge.
+Off-screen scenery contributes no extra reflection. Source water animation
+owns the simulation clock, including pauses.
 
 Wave motion advances only with authenticated source water animation and settles
 when that animation pauses. Reflections respond to the camera, wave normal and
@@ -125,8 +198,8 @@ Source tile/sprite atlases keep their original pixels and sampling. Terrain
 detail uses explicit gradients computed before material branches or discards.
 
 Shadow coverage follows camera distance, zoom and viewport scale in stable depth
-bins, with Gaussian filtering and a smaller normal bias. Browser rendering uses
-one cascade; native low/balanced/high use one/two/three respectively. This policy
+bins, with Gaussian filtering and a smaller normal bias. Browser rendering and
+native Low use one cascade. Native Balanced and High use two. This policy
 applies across maps instead of selecting a few towns by name. Existing nighttime
 and software-renderer shadow rules still apply.
 
@@ -235,8 +308,7 @@ coverage fades and cave apertures. It writes geometry normals for unlit painted
 materials, which Bevy's standard unlit prepass intentionally omits. Shadow and
 depth-only shader selection retain their existing behavior.
 
-Modeled overworld Pokémon use the same shadow-readability policy as painted
-people. Their bodies retain PBR contour lighting and cast ground shadows, while
+Modeled overworld Pokémon retain PBR contour lighting and cast ground shadows, while
 cast-shadow reception is disabled so small Pokémon such as Totodile do not
 become silhouettes. Their canonical colors, animation and emission are unchanged.
 Elm's lab also continues its existing clinical wall panels behind the complete
@@ -913,14 +985,16 @@ when clear and fades again on return, at both noon and 22:00. With the native
 `CRYSTAL_RENDER_TEST_WALK_STEPS=1`. Inspect the moving captures and authoritative
 positions in the movement CSV; repeated blocked inputs do not verify restoration.
 
-Outdoor buildings that already own depth coverage now use smooth faint
-transparency, retaining their roofs, walls and windows without stippling the
-street. Native alpha cutouts still reject their transparent texels. Their
-feathered body aperture uses the current authoritative support capsule. Capsule
-updates continue after opacity settles, including walking and camera changes;
-coverage-only forest gates, foliage and room-wall reveal policies remain
-unchanged. This changes no mesh geometry, original paint, shadows, support
-height or collision. Review Saffron `(20, 24)`, orbit `1`, zoom `0`, at noon
+Outdoor buildings that already own depth coverage use a smooth fade when
+they block the trainer. In Minnesota the fade clears the street around the
+trainer and restores the foreground below their feet. Linked windows, walls
+and roof trim follow one curved opening as the camera orbits and zooms.
+Other outdoor buildings keep their faint silhouette. Native alpha cutouts
+still reject transparent texels. The body opening follows the support
+capsule even after opacity settles. Coverage-only forest gates, foliage and
+room walls retain their own policies. The fade preserves the original
+geometry, paint, cast shadows, support height and collision.
+Review Saffron `(20, 24)`, orbit `1`, zoom `0`, at noon
 and 22:00; the city must remain flat. Also review Goldenrod City
 at `(15, 22)`, noon and 22:00, with a short `LR` walk behind the foreground
 building. The trainer's hat, face, clothing and shoes must remain readable.

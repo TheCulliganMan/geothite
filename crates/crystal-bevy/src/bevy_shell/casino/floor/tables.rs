@@ -18,7 +18,7 @@ pub(super) fn draw(
     phase: usize,
 ) {
     let trim = if active { accent } else { BRASS };
-    match game.floor() {
+    match Floor::of(game) {
         Floor::Midway => return midway::cabinet(lcd, x, y, game, active, phase),
         Floor::Starlight => table(lcd, x, y, game, trim, FELT),
         Floor::Aurora => table(lcd, x, y, game, trim, BAIZE),

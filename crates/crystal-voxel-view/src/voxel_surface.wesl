@@ -13,10 +13,22 @@ import bevy_pbr::render::{
     shadows::fetch_directional_shadow,
     pbr_lighting::ltc_integrate_quad,
 };
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && !PREPASS_PIPELINE && !NO_ARRAY_TEXTURES_SUPPORT && !WEBGL2)
+import bevy_pbr::render::{
+    shadows::{get_cascade_index, world_to_directional_light_local},
+    shadow_sampling::sample_shadow_map_hardware,
+};
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+import bevy_pbr::{
+    prepass::utils::{prepass_depth, prepass_normal},
+    render::view_transformations::{frag_coord_to_ndc, position_ndc_to_world},
+};
 @if(VOXEL_MATERIAL_LIGHTING && ENVIRONMENT_MAP)
 import bevy_pbr::light_probe::environment_map::compute_radiances;
 @if(VOXEL_MATERIAL_LIGHTING)
 import bevy_pbr::render::{pbr_lighting::LayerLightingInput, clustered_forward::ClusterableObjectIndexRanges};
+@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
+import bevy_pbr::render::{pbr_functions::apply_pbr_lighting, pbr_types::PbrInput};
 
 // Masks stay at exact LOD zero. Painted 3D detail uses gradients computed
 // before any material branch/discard, keeping WGSL derivatives well-defined.
@@ -59,6 +71,8 @@ struct VoxelSurfaceUniform {
     sun_plane: vec4<f32>,
     guide_survey: vec4<f32>,
     ground_contacts: array<vec4<f32>, 8>,
+    clock_hands: vec4<f32>,
+    beacon: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> terrain: VoxelSurfaceUniform;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var water_mask: texture_2d<f32>;
@@ -230,6 +244,60 @@ fn sun_breaks(world: vec3<f32>, sun: vec3<f32>) -> f32 {
     return smoothstep(-0.65, 0.45, billow + drift * 0.76 + fringe * 0.32 + 0.27);
 }
 
+// Separate light into broad shapes before applying the pigment. The residual
+// continuous slope rounds a cheek or an eave inside a band. Widen transitions
+// when the normal varies rapidly over one pixel so a distant twig can't flash
+// between palette stops as the camera moves.
+fn cel_key(cosine: f32, footprint: f32) -> f32 {
+    let width = 0.034 + min(0.19, 0.56 * footprint);
+    let half_light = smoothstep(0.02 - width, 0.02 + width, cosine);
+    let lit = smoothstep(0.44 - width, 0.44 + width, cosine);
+    let top = smoothstep(0.82 - width, 0.82 + width, cosine);
+    let steps = 0.24 * half_light + 0.48 * lit + 0.28 * top;
+    return mix(steps, clamp(0.18 + cosine * 0.82, 0.0, 1.0), 0.14);
+}
+
+// Matte diffuse response shared by painted scenery and field figures.
+// Skylight is cool, upward bounce is warm, and real cast shadows still
+// interrupt the sun. Keep a little reflected color in the deepest folds.
+fn clay_diffuse(paint: vec3<f32>, normal: vec3<f32>, view: vec3<f32>,
+    sun: vec3<f32>, sky: vec3<f32>, key: vec3<f32>, occlusion: vec3<f32>,
+    exposure: f32, footprint: f32) -> vec3<f32> {
+    let up = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+    let facing = dot(normal, sun);
+    let bands = cel_key(facing, footprint);
+    let hemisphere = mix(vec3<f32>(0.35, 0.26, 0.23), vec3<f32>(0.40, 0.51, 0.68), up);
+    let return_light = hemisphere * sky * occlusion;
+    let direct = key * vec3<f32>(0.88, 0.76, 0.60) * bands * exposure;
+    let pigment = mix(paint, vec3<f32>(dot(paint, vec3<f32>(0.24, 0.66, 0.10))), 0.042);
+    let grazed = 1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0);
+    let rim = grazed * grazed * smoothstep(0.12, 0.86, up) * (0.52 + 0.48 * bands);
+    let scatter = mix(vec3<f32>(0.009, 0.014, 0.024), vec3<f32>(0.022, 0.014, 0.008), bands);
+    return pigment * (return_light + direct)
+        + sky * occlusion * (scatter + rim * vec3<f32>(0.049, 0.057, 0.069));
+}
+
+fn cloud_light(gap: f32) -> vec3<f32> {
+    return mix(vec3<f32>(0.79, 0.86, 0.99), vec3<f32>(1.06, 1.03, 0.96), gap);
+}
+
+// Painted faces already encode diffuse shading. In open daylight the
+// sun-facing part of that paint is lit by the key, even when a nearby
+// wall hides part of the sky. Charge the contact term only to the fill.
+fn painted_light(sky: vec3<f32>, exposed: vec3<f32>, visibility: f32,
+    occlusion: vec3<f32>, facing: f32, exterior_day: f32) -> vec3<f32> {
+    let shade = sky * occlusion;
+    var light = mix(shade, exposed, visibility);
+@if(VOXEL_MATERIAL_LIGHTING) {
+    light *= mix(vec3<f32>(1.0), occlusion, 0.28 * visibility);
+@if(VOXEL_HDR) {
+    let exposed_fill = mix(occlusion, vec3<f32>(1.0), 0.60 * facing);
+    light = mix(light, mix(shade, exposed * exposed_fill, visibility), exterior_day);
+}
+}
+    return light;
+}
+
 // Local occlusion stays on the supporting surface. The height gate excludes
 // tabletops, stairs on other levels and walls behind the trainer.
 fn ground_occlusion(world: vec3<f32>) -> f32 {
@@ -375,33 +443,54 @@ fn relief_uv_gradient(normal:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,
     return (r1*height_dx+r2*height_dy)/safe;
 }
 
-// The tide line, rock bands and alluvial fans stay registered to the source
-// map when the camera or the retained terrain window moves. The cap uses the
-// same folded beds as the vertical face, including its irregular crest.
+// Each layer follows the same fold through the face and crest. A wide
+// bed can split, pinch out, or meet a diagonal joint. Alpha is the fraction
+// of a damp mineral film, independent of water geometry and its animation.
 fn cave_strata(rock: vec3<f32>, normal: vec3<f32>, base: vec3<f32>,
-    floor_paint: bool, footprint: f32) -> vec3<f32> {
+    floor_paint: bool, footprint: f32) -> vec4<f32> {
     let p = rock * 0.125;
-    let fold = mineral_field(p * vec3<f32>(0.28, 0.32, 0.28));
-    let scree = mineral_field(p * vec3<f32>(1.75, 2.9, 1.75) + vec3<f32>(13.7));
-    let fine = 1.0 - smoothstep(0.48, 1.65, footprint);
+    let fold = mineral_field(p * vec3<f32>(0.19, 0.23, 0.19));
+    let scree = mineral_field(p * vec3<f32>(1.35, 1.95, 1.35) + vec3<f32>(13.7));
+    let fine = 1.0 - smoothstep(0.43, 1.54, footprint);
+    let warp = fold - 0.5;
+    let burr = (scree - 0.5) * (0.55 + 0.45 * fine);
     if floor_paint && normal.y > 0.62 {
-        let plume = smoothstep(0.34, 0.83, fold + (scree - 0.5) * 0.36);
-        let grain = mineral_field(p * vec3<f32>(4.6, 0.0, 7.1));
-        let chips = smoothstep(0.72, 0.81, grain) * plume * fine;
-        let fleck = smoothstep(0.19, 0.24, grain) - 1.0;
-        return base * (0.80 + plume * 0.27 + scree * 0.12 + fine * fleck * 0.16)
-            + (base + vec3<f32>(0.08)) * chips * 0.41;
+        // Sediment runs diagonally across the lane and splits around dry
+        // stone. The faint edge of a drying patch catches the grazing light.
+        let flow = vec2<f32>(p.x - p.z * 0.34, p.z + p.x * 0.34);
+        let wash = mineral_field(vec3<f32>(flow.x * 0.23, 4.8, flow.y * 0.86 + warp * 2.8));
+        let grit = mineral_field(vec3<f32>(flow.x * 3.64, 2.1, flow.y * 5.1));
+        let grain = (grit - 0.5) * fine;
+        let wet = wash * 0.58 + fold * 0.42 + burr * 0.14 + grain * 0.06;
+        let film = smoothstep(0.63, 0.745, wet);
+        let edge = (1.0 - smoothstep(0.006, 0.052, abs(wet - 0.646))) * fine;
+        let chips = smoothstep(0.76, 0.88, grit) * smoothstep(0.43, 0.77, scree) * fine;
+        let silt = 0.99 + warp * 0.21 + (wash - 0.5) * 0.145 + burr * 0.16 + grain * 0.162;
+        let dust = base * (silt + edge * 0.09 + chips * 0.35);
+        let damp = dust * vec3<f32>(0.68, 0.747, 0.80);
+        return vec4<f32>(mix(dust, damp, film), film);
     }
-    let height = p.y + dot(p.xz, vec2<f32>(0.105,-0.061))
-        + 1.35 * fold + 0.14 * scree;
-    let layer = fract(height * 0.94);
-    let cut = 1.0 - smoothstep(0.015, 0.115, abs(layer - 0.20));
-    let lip = 1.0 - smoothstep(0.016, 0.062, abs(layer - 0.33));
-    let contrast = (0.43 + 0.57 * fine) * (1.0 - 0.48 * abs(normal.y));
-    let strata = 0.86 + fold * 0.16 + scree * 0.18
-        + contrast * (0.23 * layer - 0.32 * cut + 0.42 * lip - 0.11);
-    let vein = smoothstep(0.47, 0.76, fold) * lip * fine;
-    return base * strata + vec3<f32>(0.101, 0.083, 0.069) * vein;
+    let cut = mineral_field(p * vec3<f32>(0.45, 0.35, 0.53) + vec3<f32>(4.2, 8.1, 0.0));
+    let height = p.y + dot(p.xz, vec2<f32>(0.145, -0.079))
+        + 1.61 * warp + 0.38 * (cut - 0.5) + 0.092 * burr;
+    let layer = fract(height * 0.428 + 0.27);
+    let bedding = min(layer, 1.0 - layer);
+    let wall = 1.0 - 0.72 * abs(normal.y);
+    let core = 1.0 - smoothstep(0.023, 0.117, bedding);
+    let lip = 1.0 - smoothstep(0.016, 0.076, abs(layer - 0.135));
+    let line = 1.0 - smoothstep(0.014, 0.067, abs(layer - 0.654 - warp * 0.5));
+    let fracture = 1.0 - smoothstep(0.007, 0.045, abs(cut + 0.039 * burr - 0.32));
+    let seam = smoothstep(0.32, 0.74, cut) * line * fine;
+    let groove = (0.23 + 0.19 * cut) * core - 0.208 * lip + 0.176 * seam;
+    let form = 1.0 + warp * 0.166 + burr * 0.191 + (cut - 0.5) * 0.147
+        - wall * (groove + fracture * 0.213 * fine);
+    let warm = vec3<f32>(1.074, 1.014, 0.943);
+    let cool = vec3<f32>(0.916, 0.971, 1.067);
+    let vein = smoothstep(0.61, 0.79, fold + burr * 0.13) * lip * fine;
+    let tint = mix(warm, cool, smoothstep(0.3, 0.7, cut));
+    let film = smoothstep(0.61, 0.86, fold - burr * 0.145) * (0.58 + 0.28 * core);
+    let rock_color = base * (form - 0.13 * film) * tint;
+    return vec4<f32>(rock_color + base * vec3<f32>(0.37, 0.32, 0.25) * vein, film);
 }
 
 struct WaterOptics {
@@ -651,6 +740,173 @@ fn water_cloud_cover() -> f32 {
 fn water_aurora_active() -> bool {return (water_weather_bits()&1u)!=0u;}
 fn water_raining() -> bool {return (water_weather_bits()&2u)!=0u;}
 
+// The directional maps use orthographic, reversed depth. Estimate the caster
+// separation on the receiver plane, so a sloping roof doesn't shadow itself
+// and the edge stays sharp where a post meets the floor. Keep Bevy's filtered
+// contact and cascade transitions wherever the wider lobe isn't resolved.
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && !PREPASS_PIPELINE && !NO_ARRAY_TEXTURES_SUPPORT && !WEBGL2)
+fn penumbra(light_id: u32, world: vec4<f32>, normal: vec3<f32>, view_z: f32,
+    contact: f32, spread: f32, cell: f32) -> f32 {
+    let light = &mesh_view_bindings::lights.directional_lights[light_id];
+    let facing = dot(normal, (*light).direction_to_light);
+    let index = get_cascade_index(light_id, view_z);
+    if facing <= 0.24 || index >= (*light).num_cascades { return contact; }
+    let cascade = &(*light).cascades[index];
+    let texel = (*cascade).texel_size;
+    let limit = min(12.0, min(0.42, 4.0 * spread) * cell / texel);
+    if limit <= 2.5 { return contact; }
+    let bias = normal * ((*light).shadow_normal_bias * texel)
+        + (*light).direction_to_light * (*light).shadow_depth_bias;
+    let local = world_to_directional_light_local(light_id, index, world + vec4<f32>(bias, 0.0));
+    let size = vec2<f32>(textureDimensions(mesh_view_bindings::directional_shadow_textures));
+    let center = local.xy * size;
+    let border = min(center, size - center);
+    let margin = min(border.x, border.y) - limit - 1.0;
+    if local.w == 0.0 || margin <= 0.0 { return contact; }
+    // Return to the stock cascade blend on both sides of every split.
+    let overlap = (*light).cascades_overlap_proportion;
+    let fade = max((*cascade).far_bound * overlap, texel);
+    var edge = smoothstep(0.0, fade, (*cascade).far_bound + view_z)
+        * smoothstep(0.0, limit, margin);
+    if index > 0u {
+        let near = (*light).cascades[index - 1u].far_bound;
+        edge *= smoothstep(0.0, max(near * overlap, texel), -view_z - near);
+    }
+
+    // Project a unit displacement along the light to convert depth differences
+    // to world units. Project the normal onto the two shadow texture axes to
+    // get the receiver's change in depth per texel, including the flipped Y.
+    let clip = (*cascade).clip_from_world;
+    let depth_scale = (clip * vec4<f32>((*light).direction_to_light, 0.0)).z;
+    let normal_uv = (clip * vec4<f32>(normal, 0.0)).xy * vec2<f32>(0.5, -0.5) * size;
+    let slope = -normal_uv * (texel * texel * depth_scale / facing);
+    let layer = i32((*light).depth_texture_base_index + index);
+    let probes = array<vec2<f32>, 5>(vec2<f32>(0.0), vec2<f32>(0.68, 0.28),
+        vec2<f32>(-0.28, 0.68), vec2<f32>(-0.68, -0.28), vec2<f32>(0.28, -0.68));
+    var total = 0.0;
+    var weight = 0.0;
+    for (var i = 0u; i < 5u; i += 1u) {
+        let pixel = floor(center + probes[i] * limit);
+        let receiver = local.z + dot(slope, pixel + 0.5 - center);
+        let blocker = textureLoad(mesh_view_bindings::directional_shadow_textures,
+            vec2<i32>(pixel), layer, 0);
+        let gap = max(blocker - receiver, 0.0) / max(depth_scale, 0.000001);
+        let radius = min(gap * spread / texel, limit);
+        let w = smoothstep(0.0, 1.0, radius);
+        total += radius * w;
+        weight += w;
+    }
+    let width = total / max(weight, 1.0);
+    if width <= 2.0 { return contact; }
+
+    // Opposite tap pairs keep the soft shadow centered. A fixed pattern in
+    // light space needs neither a frame seed nor a temporal history buffer.
+    let disk = array<vec2<f32>, 8>(
+        vec2<f32>(0.23, 0.06), vec2<f32>(-0.14, 0.34),
+        vec2<f32>(0.38, -0.30), vec2<f32>(0.35, 0.49),
+        vec2<f32>(-0.68, 0.13), vec2<f32>(0.05, -0.77),
+        vec2<f32>(0.73, 0.43), vec2<f32>(-0.63, 0.71));
+    var light_sum = 0.0;
+    for (var i = 0u; i < 8u; i += 1u) {
+        let offset = disk[i] * width;
+        let dz = dot(slope, offset);
+        light_sum += sample_shadow_map_hardware(local.xy + offset / size, local.z + dz, layer);
+        light_sum += sample_shadow_map_hardware(local.xy - offset / size, local.z - dz, layer);
+    }
+    let blend = smoothstep(2.0, 4.5, width) * smoothstep(0.24, 0.52, facing);
+    return mix(contact, light_sum * (1.0 / 16.0), 0.88 * blend * edge);
+}
+
+// Only adjacent, differently oriented faces form a corner. A distant wall
+// seen past a post, a change of paint and the clear sky contribute nothing.
+// Use the strongest pair so diagonal edges don't receive two highlights.
+// XYZ rounds the light across a convex join, W holds its edge contrast.
+// Never move the surface used for depth, reflections or shadow lookup.
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+fn corner_light(frag: vec4<f32>, world: vec3<f32>, normal: vec3<f32>,
+    pixel: f32, cell: f32, sun: vec3<f32>, direct: f32) -> vec4<f32> {
+    let resolved = 1.0 - smoothstep(0.048, 0.105, pixel / cell);
+    if resolved <= 0.0 { return vec4<f32>(normal, 1.0); }
+    let viewport = mesh_view_bindings::view.viewport;
+    let taps = array<vec2<f32>, 4>(vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0),
+        vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0));
+    var ridge = 0.0;
+    var joint = 0.0;
+    var rounding = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var i = 0u; i < 4u; i += 1u) {
+        let xy = frag.xy + taps[i];
+        if any(xy < viewport.xy) || any(xy >= viewport.xy + viewport.zw) { continue; }
+        var sample_pos = vec4<f32>(xy, 0.0, 1.0);
+        // Most taps lie on the same plane. Reject them before fetching
+        // depth and reconstructing a second world position.
+        let neighbor = prepass_normal(sample_pos, 0u);
+        let alignment = dot(normal, neighbor);
+        if alignment > 0.90 || alignment < -0.48 { continue; }
+        sample_pos.z = prepass_depth(sample_pos, 0u);
+        if sample_pos.z <= 0.0 { continue; }
+        let delta = (position_ndc_to_world(frag_coord_to_ndc(sample_pos)) - world) / pixel;
+        let span = dot(delta, delta);
+        if span > 10.0 || abs(dot(normal, delta)) < 0.035 { continue; }
+        let bend = dot(neighbor - normal, delta);
+        let proximity = (1.0 - smoothstep(2.5, 10.0, span))
+            * (1.0 - smoothstep(0.20, 0.90, alignment));
+        if bend > 0.0 {
+            let bevel = normalize(normal + neighbor);
+            let key = max(dot(bevel, sun), 0.0) * direct;
+            let sky = clamp(0.5 + 0.5 * bevel.y, 0.0, 1.0);
+            let weight = proximity * smoothstep(0.055, 0.70, bend);
+            rounding += weight * (bevel - normal);
+            total += weight;
+            ridge = max(ridge, proximity * smoothstep(0.18, 1.05, bend)
+                * (0.09 * sky + 0.22 * key));
+        } else {
+            joint = max(joint, proximity * smoothstep(0.18, 1.05, -bend));
+        }
+    }
+    let rounded = normalize(normal + rounding * (0.78 * resolved / max(total, 1.0)));
+    return vec4<f32>(rounded, 1.0 + resolved * (ridge - 0.21 * joint));
+}
+
+// The shore field knows where land meets water, but a dock or overhanging
+// bank can also hide the sky above it. Project a short cone up the reflection
+// ray into the existing depth prepass. Only nearby geometry above the sheet
+// can block it. Distant, off-screen and submerged samples retain the sky.
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
+fn reflected_cover(world: vec4<f32>, view: vec3<f32>, normal: vec3<f32>,
+    cell: f32, pixel: f32) -> f32 {
+    let resolved = 1.0 - smoothstep(0.075, 0.16, pixel / cell);
+    if resolved <= 0.0 { return 0.0; }
+    let ray = reflect(-view, normal);
+    if ray.y <= 0.0 { return 0.0; }
+    let viewport = mesh_view_bindings::view.viewport;
+    let start = mesh_view_bindings::view.clip_from_world * world;
+    let step_clip = mesh_view_bindings::view.clip_from_world * vec4<f32>(ray * cell, 0.0);
+    let steps = array<f32, 8>(0.07, 0.16, 0.30, 0.52, 0.83, 1.28, 1.94, 2.86);
+    var cover = 0.0;
+    for (var i = 0u; i < 8u; i += 1u) {
+        let clip = start + step_clip * steps[i];
+        if clip.w <= 0.0 { break; }
+        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+        let border = min(uv, 1.0 - uv) * viewport.zw;
+        if min(border.x, border.y) <= 0.0 { break; }
+        let xy = floor(viewport.xy + uv * viewport.zw) + 0.5;
+        var sample_pos = vec4<f32>(xy, 0.0, 1.0);
+        sample_pos.z = prepass_depth(sample_pos, 0u);
+        if sample_pos.z <= 0.0 { continue; }
+        let delta = (position_ndc_to_world(frag_coord_to_ndc(sample_pos)) - world.xyz) / cell;
+        let along = dot(delta, ray);
+        if delta.y <= 0.01 || along <= 0.0 { continue; }
+        let miss = length(delta - ray * along);
+        let radius = 0.07 + 0.27 * along;
+        let hit = (1.0 - smoothstep(0.22 * radius, radius, miss))
+            * smoothstep(0.01, 0.13, delta.y) * (1.0 - smoothstep(0.7, 3.3, along));
+        cover = max(cover, hit * smoothstep(0.0, 12.0, min(border.x, border.y)));
+        if cover >= 1.0 { break; }
+    }
+    return cover * resolved * smoothstep(0.0, 0.22, ray.y);
+}
+
 // Sparse expanding rain circles: one deterministic seed per world-space
 // cell, staggered phase, limited radius and pixel-footprint attenuation.
 // They affect the optical normal, not collision or the retained water plane.
@@ -884,6 +1140,13 @@ fn river_froth(map: vec2<f32>, phase: f32, pixel: f32, impact: f32) -> f32 {
 // Original Northstar interior floor pigments: use physical source pixel
 // coordinates but continuous analytic inlay and filtered grain. There is
 // no nearest-neighbor sample of the handheld floor artwork.
+fn ns_hand(p:vec2<f32>,axis:vec2<f32>,reach:f32,width:f32,aa:f32)->f32 {
+    let d=dot(p,axis);
+    let side=abs(dot(p,vec2<f32>(axis.y,-axis.x)));
+    let half_width=width*(1.0-clamp(d/reach,0.0,1.0)*0.42);
+    let edge=max(max(-2.33-d,d-reach),side-half_width);
+    return 1.0-smoothstep(-aa,aa,edge);
+}
 fn ns_mask(v:f32,edge:f32,aa:f32)->f32 {
     return 1.0-smoothstep(edge-aa,edge+aa,v);
 }
@@ -1355,7 +1618,162 @@ fn ns_cargo_steel(p:vec2<f32>,aa:f32)->vec3<f32> {
     col=mix(col,vec3<f32>(0.59,0.66,0.67),ns_band(bolt,0.76,0.12,aa)*0.57);
     return col;
 }
+// The room chart spans the full floor including the space below cabinets.
+// Work in source pixels. Grain and joints follow each individual slat.
+fn ns_residential(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind==29.0 {
+        return ns_stone(p,aa)*vec3<f32>(1.16,1.29,1.74);
+    }
+    var wood=p;
+    var width=6.4;
+    var course=floor(p.y/width);
+    var run=32.0+mineral_hash(vec3<f32>(course,5.2,1.7))*16.0;
+    var along=p.x+mineral_hash(vec3<f32>(course,3.1,5.2))*28.0;
+    var board=vec2<f32>(floor(along/run),course);
+    var side_gain=1.0;
+    if kind==28.0 {
+        // Four-to-one strips with their short ends against the adjacent
+        // long edge. The two halves of each diagonal repeat interlock.
+        width=4.25;
+        run=width*4.0;
+        let q=vec2<f32>(p.x+p.y,p.y-p.x)*0.70710678;
+        let lattice=floor(q/width);
+        let vertical=fract((lattice.x+lattice.y)/8.0)>=0.5;
+        wood=select(q,q.yx,vertical);
+        course=floor(wood.y/width);
+        along=wood.x+course*width-select(0.0,run,vertical);
+        board=vec2<f32>(floor(along/(2.0*run)),course+select(0.0,113.0,vertical));
+        side_gain=select(0.942,1.061,vertical);
+    }
+    let salt=mineral_hash(vec3<f32>(board,5.6));
+    let local=vec2<f32>(fract(along/run)*run,fract(wood.y/width)*width);
+    let ends=min(local,vec2<f32>(run,width)-local);
+    let seam=min(ends.x,ends.y);
+    let curl=mineral_field(vec3<f32>(wood*vec2<f32>(0.055,0.311),salt*9.8));
+    let knot=(local-vec2<f32>(run*(0.19+salt*0.63),width*0.55))*vec2<f32>(0.37,1.37);
+    let radius=length(knot);
+    let burl=smoothstep(0.73,0.96,salt);
+    let warp=burl*exp(-0.56*radius*radius);
+    let growth=wood.y*4.161+wood.x*0.081+2.714*curl+salt*7.31+warp*4.43;
+    let detail=1.0-smoothstep(0.19,0.78,aa);
+    let line=pow(0.5+0.5*sin(growth),4.0);
+    let grain=(0.866+salt*0.171+curl*0.121)*side_gain
+        -0.093*line*detail-warp*(0.12+0.25*detail)*ns_mask(radius,0.75,aa);
+    let bevel=ns_band(seam,0.28,0.094,aa);
+    let joint=ns_mask(seam,0.101,aa);
+    return vec3<f32>(grain*(1.0-0.37*joint)+0.058*bevel);
+}
+// The four branch halls have a 64 x 16 floor mosaic below the benches.
+// Union Depot retains its own larger source painting.
+fn ns_rail_medallion(p:vec2<f32>,stop:f32,aa:f32,stone:vec3<f32>)->vec3<f32> {
+    var center=vec2<f32>(176.0,232.0);
+    if stop==1.0 {center.y=264.0;}
+    if stop==2.0 {center.x=160.0;}
+    if stop==3.0 {center=vec2<f32>(208.0,264.0);}
+    let q=vec2<f32>(abs(p.x-center.x),p.y-center.y);
+    if q.x>32.0 || abs(q.y)>8.0 || stop==4.0 {return stone;}
+    let metal=vec3<f32>(1.34,1.12,0.74);
+    let enamel=vec3<f32>(0.126,0.247,0.287);
+    var color=stone;
+    for(var i=0;i<3;i=i+1){
+        let j=f32(i);
+        let y=q.y+3.65-3.09*j;
+        let d=max(max(8.3-q.x,q.x+1.52*y-28.7+5.91*j),abs(y)-0.83);
+        color=mix(color,enamel,ns_mask(d,0.18,aa));
+        color=mix(color,metal,ns_mask(d+0.37*y,-0.24,aa));
+    }
+    let rail=ns_band(q.x-0.65*(q.y-4.0),3.47,0.62,aa)*smoothstep(2.03,3.22,q.y)
+        *(1.0-smoothstep(6.21,7.36,q.y));
+    color=mix(color,enamel,rail);
+    let d=length(max(abs(q-vec2<f32>(0.0,-1.23))-vec2<f32>(3.621,2.864),vec2<f32>(0.0)));
+    color=mix(color,enamel,ns_mask(d,2.57,aa));
+    color=mix(color,metal,ns_mask(d,1.59,aa));
+    let glass=ns_ops_box(q,vec2<f32>(0.54,-3.04),vec2<f32>(4.669,3.481),aa);
+    color=mix(color,enamel,glass);
+    color=mix(color,enamel,ns_band(q.y,-3.47,0.39,aa)*ns_mask(q.x,5.196,aa));
+    let light=length(q-vec2<f32>(0.,2.439));
+    color=mix(color,enamel,ns_mask(light,1.846,aa));
+    return mix(color,vec3<f32>(1.773,1.643,1.194),ns_mask(light,0.898,aa));
+}
+
+fn ns_rail_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    let platform=kind<35.0;
+    let hall=kind>=35.0 && kind<40.0;
+    let stop=kind-select(select(40.0,35.0,hall),30.0,platform);
+    var q=p;
+    var slab=vec2<f32>(16.);
+    if hall && stop==0.0 {
+        slab=vec2<f32>(16.0,8.0);
+        q.x+=floor(q.y/8.0)*8.0;
+    }
+    if hall && stop==4.0 {slab=vec2<f32>(24.0);}
+    if kind>=40.0 {q=vec2<f32>(p.x+p.y,p.y-p.x);}
+    let local=abs((fract(q/slab+0.5)-0.5)*slab);
+    let joint=min(local.x,local.y);
+    let cloud=mineral_field(vec3<f32>(p*0.058,5.735));
+    let fleck=mineral_field(vec3<f32>(p*1.377,8.492));
+    let batch=mineral_field(vec3<f32>(floor(q/slab)*4.77,23.632));
+    let resolved=1.0-smoothstep(0.36,1.26,aa);
+    let grain=(cloud-0.5)*0.143+(fleck-0.5)*resolved*select(0.163,0.357,stop==1.0);
+    var stone=vec3<f32>(1.0+grain+(batch-0.5)*0.165);
+    stone*=1.0-ns_mask(joint,0.363,aa)*0.46+ns_band(joint,0.582,0.131,aa)*0.184;
+    if platform {
+        let edge=abs(p.y-104.36);
+        let pad=length(vec2<f32>((fract(p.x/3.212)-0.5)*3.212,p.y-100.923));
+        stone=mix(stone,vec3<f32>(1.438,1.127,0.584),ns_mask(edge,1.282,aa));
+        stone=mix(stone,vec3<f32>(0.577,0.472,0.363),ns_mask(pad,0.864,aa));
+        stone=mix(stone,vec3<f32>(1.562,1.277,0.669),ns_mask(pad,0.608,aa));
+        return mix(stone,vec3<f32>(1.339,1.122,0.693),ns_band(p.y,128.0,0.864,aa));
+    }
+    if hall {
+        if stop==2.0 {
+            stone=ns_wood(p.yx,0.0,aa)*vec3<f32>(3.521,6.671,13.20);
+        }
+        if stop==3.0 || stop==4.0 {
+            let diamond=ns_mask(local.x+local.y,select(1.849,2.713,stop==4.0),aa);
+            stone=mix(stone,vec3<f32>(0.188,0.361,0.428),diamond);
+            stone=mix(stone,vec3<f32>(1.514,1.229,0.646),ns_mask(local.x+local.y,1.063,aa));
+        }
+        return ns_rail_medallion(p,stop,aa,stone);
+    }
+    return stone;
+}
+
+// A full mechanical bearing scale at Split Rock, white enamel over steel
+// in Grand Marais. The native roundels share their exact axes with the lamps.
+fn ns_lantern_deck(p: vec2<f32>, modern: bool, aa: f32) -> vec3<f32> {
+    let q = p - select(vec2<f32>(128.0, 96.0), vec2<f32>(112.0, 80.0), modern);
+    let radius = select(37.0, 45.0, modern);
+    let d = length(q);
+    var pigment = vec3<f32>(0.0);
+    if modern {
+        pigment = ns_cargo_steel(p, aa) * vec3<f32>(0.69, 0.89, 0.94);
+    } else {
+        pigment = ns_wood(p, 0.0, aa) * vec3<f32>(1.16, 1.17, 1.00);
+    }
+    let trim = select(vec3<f32>(0.77, 0.49, 0.17), vec3<f32>(0.77, 0.84, 0.79), modern);
+    let dark = select(vec3<f32>(0.052, 0.107, 0.105), vec3<f32>(0.056, 0.151, 0.195), modern);
+    pigment = mix(pigment, dark, ns_band(d, radius, 3.71, aa) * 0.92);
+    pigment = mix(pigment, trim, ns_band(abs(d - radius), 3.06, 0.47, aa));
+    // Closest radial line on a 48-division scale. Minor graduations taper
+    // out at distance and cardinal points stay clear at a walking zoom.
+    let angle = atan2(q.y, q.x + 0.00001) * 7.63943727;
+    let degree = round(angle);
+    let major = abs(degree - round(degree / 6.0) * 6.0) < 0.1;
+    let width = select(0.24, 0.61, major);
+    let mark = ns_mask(abs(angle - degree) * 0.130899694 * d, width, aa)
+        * ns_band(d, radius + select(1.03, 0.0, major), select(1.11, 2.44, major), aa);
+    pigment = mix(pigment, trim, mark);
+    let rose = abs(q.x) + abs(q.y);
+    let pointer = max(rose - radius - 11.0, min(abs(q.x), abs(q.y)) * 2.16 + d - radius - 10.4);
+    let points = ns_mask(pointer, 0.0, aa) * smoothstep(radius + 3.3, radius + 4.6, d);
+    let north = select(trim, vec3<f32>(0.72, 0.115, 0.057), q.y < -radius);
+    return mix(pigment, north, points);
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind>=45.0 {return ns_lantern_deck(p,kind==45.0,aa);}
+    if kind>=30.0 {return ns_rail_floor(p,kind,aa);}
+    if kind>=27.0 {return ns_residential(p,kind,aa);}
     if kind==26.0 {return ns_cargo_steel(p,aa);}
     if kind>=24.0 {return ns_medtech_floor(p,kind,aa);}
     if kind==23.0 {return ns_north_bell_bridge(p,aa);}
@@ -1447,8 +1865,78 @@ fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     return ns_compass(local,vec2<f32>(64.,31.),vec2<f32>(14.,10.),aa,mosaic);
 }
 
+// A field figure has real skin weights and a painted finish chart. Keep
+// Bevy's reflections, local lights, and the moon's color. In
+// daylight the matte areas share the scenery's light bands and cloud cover.
+@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE)
+fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32) -> vec3<f32> {
+    if terrain.cave_reveal.y > 0.5 || terrain.guide_survey.x > 0.5 { return physical; }
+    let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
+    var energy = 0.0;
+    var index = 0u;
+    for (var i = 0u; i < mesh_view_bindings::lights.n_directional_lights; i += 1u) {
+        let strength = dot(mesh_view_bindings::lights.directional_lights[i].color.rgb, luma);
+        if strength > energy {
+            index = i;
+            energy = strength;
+        }
+    }
+    if energy <= 0.0 { return physical; }
+    let gain = clamp(energy / 3000.0, 0.0, 1.0);
+    let day = smoothstep(0.43, 0.91, gain);
+    let sun = mesh_view_bindings::lights.directional_lights[index];
+    let direction = sun.direction_to_light;
+    let ambient = mesh_view_bindings::lights.ambient_color.rgb;
+    let level = max(dot(ambient, luma), 0.0001);
+    let sky = mix(vec3<f32>(1.0), ambient / level, 0.35) * min(level / 80.0, 1.0);
+    let key = mix(vec3<f32>(1.0), sun.color.rgb / energy, 0.49) * gain;
+    let paint = surface.material.base_color.rgb;
+    let rough = surface.material.perceptual_roughness;
+    let matte = smoothstep(0.29, 0.72, rough) * (1.0 - surface.material.metallic);
+    let occlusion = mix(vec3<f32>(1.0), surface.diffuse_occlusion, 0.56);
+    // A small sky return keeps the darker cloth folds and faces readable
+    // beside lit windows. Without ambient light there is no extra fill.
+    let night = sky * occlusion * (0.14 * paint + vec3<f32>(0.008, 0.011, 0.018));
+    let lit = physical + night * matte * (1.0 - day);
+    if day <= 0.0 { return lit; }
+    var exposure = 1.0;
+    if (sun.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+        // A hat brim or passing branch should not black out an expression.
+        // The physical part retains the rig's NotShadowReceiver treatment.
+        let view = mesh_view_bindings::view.view_from_world * surface.world_position;
+        let shadow = fetch_directional_shadow(index, surface.world_position,
+            surface.world_normal, view.z, surface.frag_coord.xy);
+        exposure = mix(0.62, 1.0, shadow);
+    }
+    // Softer transitions for satin finishes, including the face and hair.
+    // Eye glints and glasses keep their own physical specular highlight.
+    let wrap = 1.0 - smoothstep(0.62, 0.90, rough);
+    var figure = clay_diffuse(paint, surface.N, surface.V, direction, sky, key,
+        occlusion, exposure, footprint + 0.050 * wrap);
+    let bounce = 0.5 - 0.5 * surface.N.y;
+    figure += paint * sky * vec3<f32>(0.20, 0.14, 0.10) * (0.38 + wrap) * bounce;
+    if terrain.sun_plane.z > 0.0 {
+        let gap = sun_breaks(surface.world_position.xyz, direction);
+        figure *= mix(vec3<f32>(1.0), cloud_light(gap), exposure);
+    }
+    let amount = day * (0.10 + 0.75 * matte) * (1.0 - 0.22 * water_cloud_cover());
+    return mix(lit, figure, amount);
+}
+
 @fragment
 fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+@if(VOXEL_FIELD_PERSON && !PREPASS_PIPELINE) {
+    var surface = pbr_input_from_standard_material(raw, is_front);
+    let footprint = length(fwidth(surface.N));
+    surface.material.base_color = alpha_discard(surface.material.flags,
+        surface.material.alpha_cutoff, surface.material.base_color);
+    let physical = apply_pbr_lighting(surface);
+    let color = field_figure(surface, physical.rgb, footprint);
+    var out: FragmentOutput;
+    out.color = main_pass_post_lighting_processing(surface, vec4<f32>(color, physical.a));
+    return out;
+}
+@else {
     var in=raw;
     var source_atlas=false;
     var source_mineral=false;
@@ -1463,6 +1951,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     // Decode before the standard atlas sample and every mask/prepass path.
     var surface = pbr_input_from_standard_material(in, is_front);
+@if(VOXEL_MATERIAL_LIGHTING && !PREPASS_PIPELINE)
+    let normal_footprint = length(fwidth(surface.world_normal));
     source_atlas=source_atlas && (surface.material.flags & STANDARD_MATERIAL_FLAGS_BASE_COLOR_TEXTURE_BIT)!=0u;
     source_buoy=source_buoy && source_atlas;
     source_mineral=source_mineral && source_atlas;
@@ -1498,6 +1988,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var water_normal = surface.world_normal;
     // Fresnel, source crest, exposed sky strength and active optical surface.
     var water_reflection = vec4<f32>(0.0);
+    var mineral_film = 0.0;
     var water_caustic = vec3<f32>(0.0);
     var wind_water = false;
     // This material role is also read by the world lighting outside the
@@ -1510,6 +2001,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var source_painted = source_atlas;
     var spoon_finish = -1.0;
     var atlas_paint = false;
+    var clock_face = false;
     var source_paving = false;
     var source_road = false;
     var source_fabric = false;
@@ -1527,6 +2019,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var source_stone_relief = false;
     var timber_relief_uv = vec2<f32>(0.0);
     var source_forest_floor = false;
+    var ground_role = 0.0;
     var woodland_floor_light = vec3<f32>(1.0);
 @if(VERTEX_UVS_A) {
     var town_kind=round((in.uv.y-1024.0)/32.0);
@@ -1559,7 +2052,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         spoon_finish=round(in.uv.x-86610.0);
     }
     let fair_ride = in.uv.x >= 86499.5 && in.uv.x < 86503.5;
-    atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || fair_ride || (in.uv.x >= 86699.5 && in.uv.x < 86702.5);
+    let machine_rotor = abs(in.uv.x - 86710.5) < 1.0;
+    clock_face = abs(in.uv.x-86800.0)<16.5 && abs(in.uv.y-85600.0)<16.5;
+    let submerged = in.uv.x >= 86711.5 && in.uv.x < 86727.0;
+    let lighthouse = abs(in.uv.x - 86732.0) < 2.5;
+    atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || abs(in.uv.x - 86702.0) < 2.5
+        || fair_ride || machine_rotor || clock_face || submerged || lighthouse
+        || (in.uv.x >= 86739.5 && in.uv.x < 86762.5);
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
         && in.uv.y>=-5000.0 && in.uv.y< -2000.0;
     source_paving=(in.uv.x>=82500.0 && in.uv.x<84000.0
@@ -1567,7 +2066,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     source_fabric = in.uv.x >= 82000.0 && in.uv.x < 82100.0
         && in.uv.y >= 3500.0 && in.uv.y < 4000.0;
     source_painted = source_painted || (abs(in.uv.x - 86100.0) < 0.5 && abs(in.uv.y - 85000.0) < 0.5) || source_fabric || source_paving || city_source_window || abs(in.uv.x - 85000.0) < 0.5 || abs(in.uv.x - 86200.0) < 0.5 || town_source_paint || town_glass || town_timber;
-    source_stone_relief=(abs(in.uv.x - 86100.0) < 0.5 || abs(in.uv.x - 85000.0) < 0.5)
+    source_stone_relief=(abs(in.uv.x - 86100.0) < 0.5 || abs(in.uv.x - 85000.0) < 0.5
+        || abs(in.uv.x - 86701.0) < 0.5)
         && abs(in.uv.y - 85000.0) < 0.5;
     if source_stone_relief {
         // Native dry stone and rooted sea stone retain their source pigment.
@@ -1768,15 +2268,34 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // Positive W retains a source alpha cutoff; negative W enables coverage
     // for solid palette needles without inventing an alpha cutout.
     var masked_cutaway = terrain.cutaway.fade.w != 0.0 && terrain.cutaway.fade.x > 0.0;
+    var group_opacity = 1.0 - terrain.cutaway.fade.x;
 @if(VOXEL_SMOOTH_DEPTH_FADE) {
     // Native alpha cutouts still reject their transparent texels above, but
     // must not turn a smooth linked caption back into whole-object stipple.
     masked_cutaway = false;
     // Authored buildings and source furniture carry their blocked body capsule.
-    // Retain the smooth ghost outside it, with the same clear aperture as
-    // the coverage path. Other layered alpha keeps a zero capsule radius.
+    // Keep the same clear aperture as the coverage path. Other layered
+    // alpha keeps a zero capsule radius.
     if terrain.cutaway.fade.x > 0.0 {
         reveal_player(surface.world_position, in.position.xy, true, 2.0, false);
+        // A full translucent roof hides the path. Open it down to just
+        // below the shoes, retaining the real roof in the foreground.
+        // Project in capsule radii so the opening follows zoom and orbit.
+        // Linked panes, trim and walls use the same curved boundary.
+        let foot = terrain.cutaway.bottom_radius;
+        if terrain.sun_plane.z > 0.0 && foot.w > 0.0 {
+            let anchor = mesh_view_bindings::view.clip_from_world * vec4<f32>(foot.xyz, 1.0);
+            let clip = mesh_view_bindings::view.clip_from_world * surface.world_position;
+            if min(anchor.w, clip.w) > 0.0 {
+                let lens = vec2<f32>(mesh_view_bindings::view.clip_from_view[0][0],
+                    mesh_view_bindings::view.clip_from_view[1][1]);
+                let offset = (anchor.xy - clip.xy * anchor.w / clip.w) / (lens * foot.w);
+                let below = offset.y + 0.78 * smoothstep(1.0, 4.0, abs(offset.x));
+                let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
+                group_opacity = 1.0 - opening * (1.0 - smoothstep(1.10, 2.55, below));
+                if group_opacity <= 0.001 { discard; }
+            }
+        }
     }
 }
 @if(VOXEL_COVERAGE_FADE) {
@@ -1849,6 +2368,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if ((in.uv.x > 65000.0 && in.uv.x < 69000.0)
         || (in.uv.x > 75000.0 && in.uv.x < 79000.0)) && in.uv.y < -55000.0 {
         let role = round(-in.uv.y / 10000.0);
+        ground_role = role;
         let map = vec2<f32>(in.uv.x - select(66000.0, 76000.0, in.uv.x > 75000.0),
             in.uv.y + role * 10000.0);
         let grain_scale = select(2.0, 6.0, role == 7.0);
@@ -1907,10 +2427,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 mineral,exposed),surface.material.base_color.a);
         }
     }
+    if clock_face && dot(terrain.clock_hands.xy,terrain.clock_hands.xy)>0.5 {
+        let q=in.uv-vec2<f32>(86800.0,85600.0);
+        let aa=clamp(max(length(uv_dx),length(uv_dy))*0.5,0.08,1.95);
+        let hour=ns_hand(q,terrain.clock_hands.xy,9.33,1.014,aa);
+        let minute=ns_hand(q,terrain.clock_hands.zw,12.38,0.734,aa);
+        let shade=mix(vec3<f32>(1.),vec3<f32>(0.019,0.068,0.097),max(hour,minute));
+        surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*shade,surface.material.base_color.a);
+    }
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<37648.0;
+        && in.uv.y>=10000.0 && in.uv.y<58128.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2192,7 +2720,15 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let layer = abs(sin(rock.y * select(1.1, 0.78, canyon) + weather * 1.2));
         let fissure = smoothstep(0.035, 0.14, layer);
         let wall = 1.0 - smoothstep(0.35, 0.8, abs(surface.world_normal.y));
-        let detail = (0.94 + mineral * 0.12) * mix(1.0, mix(0.88, 1.0, fissure), wall);
+        var relief = 1.0;
+@if(VOXEL_MATERIAL_LIGHTING) {
+        // Keep individual chips at arm's length. At field scale read the
+        // larger beds and folds instead of repeating the cracked texture.
+        let pixel = max(length(rock_dx), length(rock_dy));
+        relief = mix(0.78, 0.36, smoothstep(0.10, 0.42, pixel));
+}
+        let surface_detail = (0.94 + mineral * 0.12) * mix(1.0, mix(0.88, 1.0, fissure), wall);
+        let detail = mix(1.0, surface_detail, relief);
         // Triplanar map-space projection keeps sediment horizontal on both
         // wall directions and avoids stretched cliff caps at camera rotations.
         let weights_raw = pow(abs(surface.world_normal),
@@ -2225,7 +2761,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // the lighter top describes its shape without a painted border.
         let canyon_bed = mix(vec3<f32>(0.49, 0.37, 0.20), reference, wall);
         let broad_pigment = select(reference, canyon_bed * (0.96 + weather * 0.08), canyon);
-        let pigment = mix(broad_pigment, paint, paint_strength);
+        let pigment = mix(broad_pigment, paint, paint_strength * relief);
         var finished_rock = pigment * surface.material.base_color.rgb / reference * detail;
         if canyon && !volcanic {
             styled_outdoor_rock = true;
@@ -2242,7 +2778,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let bed = mineral_field(vec3<f32>(rock.x * 0.022,
                 rock.y * 0.07 + rock.x * 0.006, rock.z * 0.022));
             let bedding = 0.91 + smoothstep(0.20, 0.76, bed) * 0.14;
-            var styled = mix(stone, granite * vec3<f32>(1.20, 0.91, 0.60), 0.68)
+            var styled = mix(stone, granite * vec3<f32>(1.20, 0.91, 0.60), 0.68 * relief)
                 * cap_light * bedding;
             // Broken lichen and moss settle on upward-facing shelves, rather
             // than drawing a bright border along a source tile or camera cut.
@@ -2275,13 +2811,29 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             var value = dot(surface.material.base_color.rgb / reference,
                 vec3<f32>(0.2126, 0.7152, 0.0722));
             if winter {
-                // The existing local melt line governs both rock and turf.
-                // Snow gathers on upward shelves and breaks over bare faces.
+                // A route's matrix is visible in fractures and on bare
+                // shoulders. Blend between adjacent beds along the border.
                 value = surface.material.base_color.r;
                 let cover = surface.material.base_color.g;
+                let kind = surface.material.base_color.b * 4.0;
+                let seam = smoothstep(0.23, 0.73, layer * 0.59 + bed * 0.41);
+                let vein = mix(1.0, 0.79 + 0.43 * seam, 0.4 + 0.6 * relief);
+                let jasper = mix(vec3<f32>(0.143,0.113,0.128),
+                    vec3<f32>(0.52,0.19,0.089), smoothstep(0.24,0.60,bed + layer * 0.18));
+                let buff = vec3<f32>(0.555,0.391,0.227);
+                let gneiss = mix(vec3<f32>(0.19,0.215,0.255),
+                    vec3<f32>(0.455,0.335,0.296),smoothstep(0.30,0.79,geology));
+                var mineral_bed = mix(jasper, buff, smoothstep(1.0,2.0,kind));
+                mineral_bed = mix(mineral_bed, gneiss, smoothstep(2.0,3.0,kind));
+                mineral_bed = mix(mineral_bed, vec3<f32>(0.143,0.18,0.223), smoothstep(3.0,4.0,kind));
+                let mineral_grain = dot(granite,vec3<f32>(0.2126,0.7152,0.0722));
+                let chips = mix(1.0, clamp(0.68 + mineral_grain * 0.94, 0.71, 1.28), relief);
+                let regional = mineral_bed * chips * vein * cap_light;
+                styled = mix(styled, mix(regional, lichen, moss * 0.74), clamp(kind,0.0,1.0) * 0.88);
+                // Snow follows the same live snow line as the turf.
                 let pocket = growth * 0.22 + weather * 0.15;
                 let snow = smoothstep(0.54, 0.97, surface.world_normal.y + pocket);
-                let exposed = vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48)*iron_bed;
+                let exposed = mix(styled, vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48) * iron_bed, 0.43);
                 let ice = mix(vec3<f32>(0.57, 0.73, 0.84), vec3<f32>(0.90, 0.96, 1.0), growth);
                 styled = mix(styled, mix(exposed, ice, snow) * detail, cover);
             }
@@ -2340,7 +2892,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let footprint = max(length(rock_dx), length(rock_dy));
             let bed = cave_strata(rock, surface.world_normal, surface.material.base_color.rgb,
                 floor_paint, footprint);
-            surface.material.base_color = vec4<f32>(bed, surface.material.base_color.a);
+            surface.material.base_color = vec4<f32>(bed.rgb, surface.material.base_color.a);
+            mineral_film = bed.a;
         }
         if sliding_ice || lake_ice {
             // Fine fractured plates sit beneath irregular frost clouds. The
@@ -2353,6 +2906,28 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let frost = smoothstep(0.54, 0.82, cloud) * 0.24;
             var pigment = surface.material.base_color.rgb
                 * mix(1.0, clamp(plate_luma, 0.45, 1.65), 0.16);
+            if sliding_ice {
+                // Resolve the dark underside of the crack and its narrower
+                // lip in one sample. Both stay on the exact sliding plane.
+                let footprint = max(length(rock_dx.xz), length(rock_dy.xz));
+                let fold = vec2<f32>(rock.z, -rock.x) * 1.24;
+                let fault = lake_pressure_field(fold, 1.24 * footprint);
+                let cleft = fault.y * (0.24 + 0.27 * cloud);
+                let core = fault.x * (0.15 + 0.49 * cloud);
+                pigment = mix(pigment, vec3<f32>(0.028, 0.105, 0.198), cleft);
+                pigment = mix(pigment, vec3<f32>(0.60, 0.87, 0.98), core);
+                if terrain.cave_reveal.z < -0.5 {
+                    // Compressed bubbles and dragged sediment trace a
+                    // second, deeper flow underneath the scored surface.
+                    let drift = dot(rock.xz, vec2<f32>(0.50, -0.866));
+                    let lift = mineral_field(vec3<f32>(rock.xz * 0.067, 0.88));
+                    let band = sin(drift * 0.255 + cloud * 3.7 + lift);
+                    let waist = smoothstep(0.67, 0.99, band);
+                    let fleck = smoothstep(0.42, 0.84, lift);
+                    pigment *= 0.85 + 0.21 * cloud + 0.11 * band;
+                    pigment += vec3<f32>(0.09, 0.23, 0.28) * waist * fleck;
+                }
+            }
             if lake_ice {
                 let pix=max(length(rock_dx.xz),length(rock_dy.xz));
                 let fractures=lake_pressure_field(rock.xz,pix);
@@ -2590,6 +3165,14 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
 }
     let view_position = mesh_view_bindings::view.view_from_world * surface.world_position;
+    // The grid is shared by dry land and water, including scaled encounter
+    // geometry. Actor paintings, overlays and surveys keep their own lighting.
+    let cell = terrain.water_enabled.y;
+    let registered = cell > 0.0 && terrain.guide_survey.x < 0.5;
+    let scenery = registered && water_reflection.w < 0.5;
+    let outdoors = terrain.sun_plane.z > 0.0 || terrain.cave_reveal.z > 0.5
+        || terrain.water_enabled.x == 2.0;
+    let cavern = terrain.cave_reveal.x > 0.5;
     var visibility = 1.0;
     var directional_energy = 0.0;
     var sun_tint = vec3<f32>(1.0);
@@ -2624,8 +3207,16 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
 }
         if (light.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
-            visibility = min(visibility, fetch_directional_shadow(light_id,
-                surface.world_position, surface.world_normal, view_position.z, surface.frag_coord.xy));
+            var shadow = fetch_directional_shadow(light_id, surface.world_position,
+                surface.world_normal, view_position.z, surface.frag_coord.xy);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && !NO_ARRAY_TEXTURES_SUPPORT && !WEBGL2) {
+            if registered {
+                let spread = select(0.15, 0.062 + 0.055 * water_cloud_cover(), outdoors);
+                shadow = penumbra(light_id, surface.world_position, surface.world_normal,
+                    view_position.z, shadow, spread, cell);
+            }
+}
+            visibility = min(visibility, shadow);
         }
     }
     // y/z are zero for every ordinary world material. Encounter-owned clones
@@ -2645,21 +3236,51 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     let survey_day = select(0.0,smoothstep(0.60,0.95,sun_gain),
         terrain.guide_survey.x > 0.5 && terrain.sun_plane.z > 0.0);
     visibility = mix(visibility,1.0,0.27*survey_day);
+    let day = smoothstep(0.43, 0.91, sun_gain);
+    var exterior_day = 0.0;
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR)
+    exterior_day = select(0.0, day, terrain.sun_plane.z > 0.0 && water_reflection.w < 0.5);
     var indirect_occlusion = vec3<f32>(1.0);
 @if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
     // These palette-preserving materials bypass StandardMaterial's Lambert
     // response, so sample the native contact pass explicitly for sky fill.
     let ao_pixel = vec2<i32>(in.position.xy - mesh_view_bindings::view.viewport.xy);
     let contact = textureLoad(mesh_view_bindings::screen_space_ambient_occlusion_texture, ao_pixel, 0i).r;
-    // Minnesota's true outdoor models need a readable local contact
-    // term on top of their much larger terrain scale. Keep other authored
-    // interiors/caves on the old palette contract. This only attenuates
-    // indirect illumination; the directional shadow remains independent.
-    let contact_strength = select(0.45, 0.67, terrain.sun_plane.z > 0.0);
+    // Sheltered corners get much less sky than the middle of a room.
+    // This only attenuates fill, independently of direct light and emission.
+    var contact_strength = select(0.45, 0.67, terrain.sun_plane.z > 0.0);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR)
+    contact_strength = select(contact_strength, 0.67, scenery);
     indirect_occlusion = vec3<f32>(mix(1.0, clamp(contact, 0.3, 1.0), contact_strength));
 }
-    var shaded = surface.material.base_color.rgb * (indirect_occlusion * ambient_tint * (0.55 * ambient_gain)
+    var diffuse_occlusion = indirect_occlusion;
+@if(SCREEN_SPACE_AMBIENT_OCCLUSION && VOXEL_MATERIAL_LIGHTING && VOXEL_HDR) {
+    // Multiple diffuse bounces in a corner return some of the blocked fill
+    // in the material's own hue. Leave specular sky reflections occluded.
+    let pigment = clamp(surface.material.base_color.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let bounce = select(0.48 * exterior_day, select(0.48, 0.27, cavern), scenery && !outdoors);
+    diffuse_occlusion /= vec3<f32>(1.0) - (vec3<f32>(1.0) - indirect_occlusion) * pigment * bounce;
+}
+    var shaded = surface.material.base_color.rgb * (diffuse_occlusion * ambient_tint * (0.55 * ambient_gain)
         + sun_tint * (0.45 * sun_gain * visibility));
+@if(VOXEL_MATERIAL_LIGHTING) {
+    if scenery && !outdoors && !source_painted && !atlas_paint {
+        // The local window and lamp bake already lives in the pigment.
+        // Wrap the broad key around the modeled faces, with less overhead
+        // light beneath a shelf or ledge. A cutaway wall still casts a
+        // shadow, but reflected room light can reach the far side of it.
+        let up = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
+        let wrapped = clamp((dot(surface.world_normal, sun_direction) + 0.48) / 1.48, 0.0, 1.0);
+        let ceiling = mix(0.71, 1.0, up);
+        let fill = mix(vec3<f32>(1.08, 0.98, 0.89), vec3<f32>(0.96, 1.0, 1.08), up);
+        let reflected = select(fill, vec3<f32>(1.0), cavern);
+        let ambient = reflected * ambient_tint * diffuse_occlusion * (ceiling * ambient_gain);
+        let key = sun_tint * (sun_gain * visibility * (0.22 + 0.78 * wrapped));
+        let fill_fraction = select(0.69, 0.60, cavern);
+        shaded = surface.material.base_color.rgb * (ambient * fill_fraction
+            + key * (1.08 - fill_fraction));
+    }
+}
     if atlas_paint {
         // Studio pigment is fixed across the day. Separate skylight from
         // direct light so a shaded porch keeps its color under a warm sunset
@@ -2668,7 +3289,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // below already carries the clock and stays outside this treatment.
         let sky_view = clamp(0.5 + 0.5 * surface.world_normal.y, 0.0, 1.0);
         let fill = mix(vec3<f32>(1.0), ambient_tint, 0.62)
-            * (ambient_gain * mix(0.29, 0.61, sky_view)) * indirect_occlusion;
+            * (ambient_gain * mix(0.29, 0.61, sky_view)) * diffuse_occlusion;
         let shade = mix(1.0, visibility, smoothstep(0.55, 0.95, sun_gain));
         let key = mix(vec3<f32>(1.0), sun_tint, 0.72)
             * (0.57 * sun_gain * shade * sunlight_facing);
@@ -2694,10 +3315,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // direct light approaches full daytime strength.
         let shadow_contrast = smoothstep(0.55, 0.95, sun_gain);
         let sunlight_visibility = mix(1.0, visibility, shadow_contrast);
-        var daylight = mix(sky * indirect_occlusion * fill_tint * ambient_gain,
-            sun_tint * (0.96 * sun_gain * (0.72 + 0.28 * sunlight_facing)), sunlight_visibility);
-@if(VOXEL_MATERIAL_LIGHTING)
-        daylight *= mix(vec3<f32>(1.0), indirect_occlusion, 0.28 * sunlight_visibility);
+        let daylight = painted_light(sky * fill_tint * ambient_gain,
+            sun_tint * (0.96 * sun_gain * (0.72 + 0.28 * sunlight_facing)),
+            sunlight_visibility, diffuse_occlusion, sunlight_facing, exterior_day);
         // Painted geometry retains its authored pigment, while boughs, leaf
         // folds and rock courses now face the actual sun. This mild response
         // separates their volume without full PBR or another lighting pass.
@@ -2710,7 +3330,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let hemisphere = mix(vec3<f32>(0.33, 0.355, 0.36),
             vec3<f32>(0.48, 0.49, 0.45),
             clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0));
-        let sky = hemisphere * ambient_tint * ambient_gain * indirect_occlusion;
+        let sky = hemisphere * ambient_tint * ambient_gain * diffuse_occlusion;
         let direct = sun_tint * sunlight_facing * sun_gain * visibility * 0.82;
         shaded = surface.material.base_color.rgb * (sky + direct);
     }
@@ -2732,10 +3352,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // A white float needs sculpted face shading instead of a luminous
         // pale cap. Its native palette already supplies the night color.
         let buoy_facing = select(1.0, 0.45 + 0.55 * sunlight_facing, source_buoy);
-        var source_light = mix(source_sky * indirect_occlusion,
-            vec3<f32>(0.96 * town_facing * buoy_facing), source_visibility);
-@if(VOXEL_MATERIAL_LIGHTING)
-        source_light *= mix(vec3<f32>(1.0), indirect_occlusion, 0.28 * source_visibility);
+        let source_light = painted_light(source_sky, vec3<f32>(0.96 * town_facing * buoy_facing),
+            source_visibility, diffuse_occlusion, sunlight_facing, exterior_day);
         let source_hemisphere = 0.94 + 0.06 * max(surface.world_normal.y, 0.0);
         shaded = surface.material.base_color.rgb * source_light * source_hemisphere;
 @if(!VOXEL_MATERIAL_LIGHTING) {
@@ -2786,6 +3404,52 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             }
         }
     }
+    var corner = vec4<f32>(surface.world_normal, 1.0);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED) {
+    if scenery && !contact_grass && !town_glass && group_opacity >= 0.999 {
+        let pixel = max(min(length(world_dx), length(world_dy)), 0.0001);
+        corner = corner_light(in.position, surface.world_position.xyz, surface.world_normal,
+            pixel, cell, sun_direction, sun_gain * visibility);
+    }
+}
+    var clay = 0.0;
+@if(VOXEL_MATERIAL_LIGHTING) {
+    if outdoors && scenery && !town_glass && !city_source_window && !frozen_platform
+        && spoon_finish < 1.0 {
+        // Real panes, wet reflections, fires and signage retain their own
+        // finish. The live palette already carries evening and moonlight.
+        var n = corner.xyz;
+        var paint = surface.material.base_color.rgb;
+        if source_stone_relief && atlas_paint {
+            // The exposed strata already have strongly painted light and
+            // dark beds. Compress those values before adding live relief.
+            let value = dot(paint, vec3<f32>(0.24, 0.66, 0.10));
+            paint *= 0.69 + 0.31 * sqrt(0.28 / max(0.06, value));
+            paint += vec3<f32>(0.057, 0.046, 0.033) * (1.0 - smoothstep(0.03, 0.39, value));
+        }
+@if(VERTEX_UVS_A) {
+        if abs(in.uv.x - 86300.0) < 0.5 {
+            // Rooted sprays carry cantilever flex proportional to squared
+            // height. The treetop sees more sky than its sheltered skirt.
+            // Group small leaf facets into one diffuse mass per bough.
+            let leaf = crown_material_weights(paint, n).x;
+            let tip = smoothstep(0.05, 0.44, sqrt(max(in.uv.y, 0.0) / cell));
+            let lift = vec3<f32>(0.0, 0.27 + 0.37 * tip, 0.0);
+            n = normalize(n + lift * leaf);
+            let washed = mix(vec3<f32>(0.83, 0.91, 1.06), vec3<f32>(1.07, 1.02, 0.96), tip);
+            paint *= mix(vec3<f32>(1.0), washed, leaf);
+        }
+}
+        let sky = mix(vec3<f32>(1.0), ambient_tint, 0.35) * ambient_gain;
+        let key = mix(vec3<f32>(1.0), sun_tint, 0.49) * sun_gain;
+        let cover = water_cloud_cover();
+        let shadow_light = mix(visibility, smoothstep(0.08, 0.94, visibility), 0.35);
+        let color = clay_diffuse(paint, n, surface.V, sun_direction,
+            sky, key, diffuse_occlusion, shadow_light, normal_footprint);
+        clay = day * (0.80 - 0.23 * cover);
+        shaded = mix(shaded, color, clay);
+    }
+}
     shaded *= woodland_floor_light;
     // Spoonbridge's authenticated material roles survive the basin fitting
     // pass. The berry is clear-coated lacquer, not flat saturated plastic.
@@ -2814,7 +3478,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         shaded=diffuse*select(1.0,0.72,steel)+environment_light
             +sun_tint*highlight*select(select(0.16,0.48,lacquer),0.64,steel);
     }
+    var reflected_sky = 1.0;
     if water_reflection.w > 0.5 {
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED) {
+        if registered && surface.world_normal.y > 0.65 {
+            let cover = reflected_cover(surface.world_position, surface.V, water_normal,
+                cell, max(length(world_dx), length(world_dy)));
+            reflected_sky = 1.0 - 0.91 * cover;
+            // The reflected silhouette darkens the blue sheet without
+            // replacing the source shallows, wash or underwater caustics.
+            shaded *= 1.0 - cover * (0.23 + 0.36 * water_reflection.x);
+        }
+}
         // Camera-dependent sky sheen and the actual directional light reflect
         // off the level water surface. Real scene shadows still suppress direct sun;
         // the normal scene energies also dim these effects at night/in caves.
@@ -2875,11 +3550,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let night = 1.0 - smoothstep(0.40, 0.68, sun_gain);
                 let tint = mix(vec3<f32>(0.012, 0.295, 0.174), vec3<f32>(0.12, 0.04, 0.22),
                     smoothstep(0.015, 0.19, height));
-                shaded += tint * glow * night * (1.0 - cloud * 0.65) * water_reflection.z;
+                shaded += tint * glow * night * (1.0 - cloud * 0.65) * water_reflection.z * reflected_sky;
             }
         }
         let sky_weight = clamp(sky_response
-            * water_reflection.z, 0.0, 0.35);
+            * water_reflection.z, 0.0, 0.35) * reflected_sky;
         shaded = mix(shaded, sky * ambient_tint * ambient_gain, sky_weight);
         shaded = shaded + sun_tint * water_sun * sun_gain * visibility
             * select(select(0.035 + water_reflection.x * 0.16,
@@ -2890,6 +3565,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         shaded = max(shaded + water_caustic*sun_tint*sun_gain*visibility
             * max(sun_direction.y,0.0)*(1.0-water_reflection.x),vec3<f32>(0.0));
     }
+    var film = 0.0;
+    var film_normal = surface.world_normal;
 @if(VOXEL_MATERIAL_LIGHTING) {
     // Authored roles control the BRDF without recoloring source paint or
     // applying a second diffuse sun response over baked face shading.
@@ -2909,6 +3586,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if k==24.0 { response=vec3<f32>(0.48,0.035,0.60); }
         if k==25.0 { response=vec3<f32>(0.68,0.035,0.38); }
         if k==26.0 { response=vec3<f32>(0.57,0.045,0.53); }
+        if k==27.0 || k==28.0 { response=vec3<f32>(0.57,0.031,0.48); }
+        if k==29.0 { response=vec3<f32>(0.71,0.027,0.39); }
+        if k>=30.0 { response=vec3<f32>(0.64,0.032,0.48); }
+        if k>=35.0 && k<40.0 { response=vec3<f32>(0.45,0.045,0.58); }
+        if k==45.0 { response=vec3<f32>(0.55,0.048,0.55); }
     }
 
     if training_floor { response=vec3<f32>(0.69,0.035,0.40); }
@@ -2942,6 +3624,39 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         N = water_normal;
     }
 @if(VOXEL_HDR) {
+    // Ground cover is registered to the continuous regional plane, including
+    // across route joins. The fine layer vanishes before it can shimmer in
+    // the distance. Neither layer changes the walking or shadow geometry.
+    if ground_role >= 6.0 && ground_role <= 11.0 && terrain.sun_plane.z > 0.0
+        && water_reflection.w < 0.5 && surface.world_normal.y > 0.60 {
+        let site = surface.world_position.xz * terrain.sun_plane.z + terrain.sun_plane.xy;
+        let footprint = max(length(world_dx),length(world_dy)) * terrain.sun_plane.z;
+        let soil = ground_role == 6.0 || ground_role == 11.0;
+        let turf = ground_role == 7.0 || ground_role == 9.0;
+        let pitch = select(select(6.4,4.6,soil),3.7,turf);
+        let amp = select(select(0.044,0.117,soil),0.088,turf);
+        let clod = water_noise_gradient(site * pitch,67.3);
+        let coarse = relief_fade(footprint * pitch);
+        var slope = clod.yz * (amp * coarse);
+        var tone = (clod.x - 0.5) * coarse * select(0.07,0.19,soil || turf);
+        let close = relief_fade(footprint * 16.0);
+        if close > 0.0 {
+            // A second oblique grain breaks up parallel rows of packed dirt.
+            // Rotate its gradient back into world coordinates before lighting.
+            let grain_axes = mat2x2<f32>(vec2<f32>(0.8,0.6),vec2<f32>(-0.6,0.8));
+            let fine = water_noise_gradient(grain_axes * site * 16.0,18.2);
+            let chips = smoothstep(0.52,0.91,fine.x);
+            slope += (transpose(grain_axes) * fine.yz) * (amp * 0.71 * close);
+            tone += (chips - 0.24) * close * select(0.052,0.17,soil);
+        }
+        let geom = surface.world_normal;
+        let grit = bounded_bump(geom,vec3<f32>(slope.x,0.0,slope.y));
+        N = normalize(N + grit - geom);
+        let rake = max(dot(grit,sun_direction),0.0) - max(dot(geom,sun_direction),0.0);
+        shaded *= 1.0 + (tone + clamp(0.83 * rake,-0.17,0.17) * sun_gain * visibility)
+            * (1.0 - 0.64 * clay);
+        response = vec3<f32>(select(0.80,0.94,turf) + tone * 0.28,0.028,select(0.36,0.13,turf));
+    }
     // High is the only modeled-world profile that enables HDR. The
     // low/software and browser Balanced pipelines retain their original
     // material cost. Apply only authenticated hard/wood materials in a real Minnesota
@@ -3017,10 +3732,57 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Relative diffuse key change adds actual raking-light depth rather
         // than painting extra dark speckles over the existing source colors.
         let key_delta=max(dot(bumped,sun_direction),0.0)-max(dot(geom,sun_direction),0.0);
-        shaded*=1.0+clamp(key_delta*relief_weight,-0.19,0.19)*sun_gain*visibility;
+        shaded*=1.0+clamp(key_delta*relief_weight,-0.19,0.19)*sun_gain*visibility*(1.0-0.53*clay);
     }
 }
-    let metallic = clamp(surface.material.metallic, 0.0, 1.0);
+    // A film coats only surveyed horizontal ground surfaces in actual rain.
+    // At first the porous material darkens. The depressions then connect
+    // and reflect the sky before the higher dry aggregate gets covered.
+    let pavement = source_paving || source_concrete || ground_role == 8.0;
+    let porous = ground_role == 6.0 || ground_role == 7.0 || ground_role == 9.0
+        || ground_role == 10.0 || ground_role == 11.0;
+    if water_raining() && terrain.sun_plane.z > 0.0 && (pavement || porous)
+        && !frozen_platform && water_reflection.w < 0.5 && surface.world_normal.y > 0.81 {
+        let world = surface.world_position.xz * terrain.sun_plane.z + terrain.sun_plane.xy;
+        let pixel = max(length(world_dx),length(world_dy)) * terrain.sun_plane.z;
+        let saturation = smoothstep(0.02,0.90,water_cloud_cover());
+        let grade = smoothstep(0.81,0.996,surface.world_normal.y);
+        let basin = water_noise_gradient(world*0.42,49.3);
+        let fine = water_noise_gradient(world*1.8,79.6);
+        let hollows = 0.72*basin.x + 0.28*fine.x;
+        let soaked = saturation * grade * (0.86 + 0.14*hollows);
+        shaded *= mix(1.0,select(0.78,0.68,pavement),soaked);
+        if pavement || ground_role == 6.0 {
+            let aa = 0.076 + min(0.20,pixel*0.36);
+            let threshold = mix(0.90,select(0.68,0.49,pavement),saturation);
+            film = soaked * smoothstep(threshold-aa,threshold+aa,hollows);
+            let phase = mesh_view_bindings::globals.time * terrain.sun_plane.w * 7.85398163;
+            let ripple = rain_ripple(world * 1.31,phase,pixel);
+            let slope = fine.yz * 0.017 + ripple.xy * 0.18;
+            film_normal = normalize(vec3<f32>(slope.x,1.0,slope.y));
+            N = normalize(mix(N,film_normal,0.89*film));
+            let damp = mix(response.x,0.57,soaked);
+            response.x = mix(damp,0.17,film);
+            response.y = mix(response.y,0.022,film);
+            response.z = max(response.z,0.38*soaked + 0.55*film);
+            let ring = film*ripple.z*(0.014+0.056*sun_gain*visibility);
+            shaded += vec3<f32>(0.76,0.87,1.0)*ring;
+        }
+    }
+    var metallic = clamp(surface.material.metallic, 0.0, 1.0);
+@if(VOXEL_HDR && VERTEX_UVS_A) {
+    // Northstar GLB finishes use the atlas paint tag plus two 6-bit
+    // factors in negative V. Ordinary paint and animated fair pieces
+    // retain their own responses. See scenery_finish::material_uv.
+    if abs(in.uv.x - 86400.0) < 0.5 && in.uv.y < -0.5 && in.uv.y > -4096.5 {
+        let finish_code = round(-in.uv.y) - 1.0;
+        let roughness_code = floor(finish_code / 64.0);
+        metallic = (finish_code - 64.0 * roughness_code) / 63.0;
+        response = vec3<f32>(roughness_code / 63.0, 0.04, 0.68);
+        // Leave room for tinted sky and sun reflections in the painted key.
+        shaded *= 1.0 - 0.32 * metallic;
+    }
+}
     if metallic > 0.0 { response.z = max(response.z, metallic); }
     if response.z > 0.0 {
         let perceptual_roughness = clamp(response.x, 0.12, 1.0);
@@ -3054,9 +3816,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // diffuse sky fill neutral while reflections carry the actual sky hue.
         var irradiance = environment.irradiance * sky_color_scale;
         if source_painted { irradiance = vec3<f32>(dot(irradiance, vec3<f32>(0.2126,0.7152,0.0722))); }
-        shaded += surface.material.base_color.rgb * irradiance * indirect_occlusion
+        shaded += surface.material.base_color.rgb * irradiance * diffuse_occlusion
             * (1.0 - metallic) * 0.09 * response.z;
-        shaded += environment.radiance * sky_color_scale * fresnel * response.z * indirect_occlusion;
+        shaded += environment.radiance * sky_color_scale * fresnel * response.z * indirect_occlusion * reflected_sky;
 }
     }
 }
@@ -3064,11 +3826,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Let sky fill cool a cast shadow, while the low sun picks out
         // bevels and the sunward tips of foliage. Preserve source pigments
         // under the moon and leave luminous windows to the emission pass.
-        let day = smoothstep(0.43, 0.91, sun_gain);
         let gap = sun_breaks(surface.world_position.xyz, sun_direction);
         let face = smoothstep(0.0, 0.9, sunlight_facing);
         let open_sky = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
-        let fill = mix(vec3<f32>(0.62, 0.65, 0.75), vec3<f32>(0.84, 0.91, 1.08), open_sky);
+        var fill = mix(vec3<f32>(0.62, 0.65, 0.75), vec3<f32>(0.84, 0.91, 1.08), open_sky);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR) {
+        // Sheltered eaves see warm reflected ground light, while horizontal
+        // planes see cool skylight. The same projected cloud field softens
+        // this return across a whole building, including its shaded sides.
+        let ground = mix(vec3<f32>(0.65, 0.69, 0.78), vec3<f32>(0.93, 0.76, 0.57), gap);
+        let hemisphere = mix(ground, vec3<f32>(0.80, 0.92, 1.12), open_sky);
+        fill = mix(fill, hemisphere, exterior_day);
+}
         let warm_beam = mix(vec3<f32>(0.69, 0.81, 0.99), vec3<f32>(1.20, 1.09, 0.93), gap);
         let beam = mix(warm_beam,mix(vec3<f32>(0.90,0.94,1.0),vec3<f32>(1.035,1.025,1.0),gap),survey_day*0.82);
         var light = mix(fill, beam, visibility * (0.27 + 0.73 * face));
@@ -3078,11 +3847,14 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // can pick up the foliage response from its color alone.
         let rooted_crown=abs(in.uv.x-86300.0)<0.5;
         let native_blade=abs(in.uv.x-84000.0)<0.5;
-        if rooted_crown || native_blade {
+        let emergent=abs(in.uv.x-86100.0)<0.5 && in.uv.y<128.0 && abs(in.uv.y)>0.001;
+        let understory=abs(in.uv.x-86600.0)<0.5 || emergent;
+        if rooted_crown || native_blade || understory {
             let pigment=surface.material.base_color.rgb;
             let weights=crown_material_weights(pigment,surface.world_normal);
-            let leaf=select(weights.x,mix(0.30,0.88,weights.x),native_blade);
             let snow=select(weights.y,0.0,native_blade);
+            let grass_leaf=select(weights.x,mix(0.30,0.88,weights.x),native_blade);
+            let leaf=select(grass_leaf,mix(0.56,0.94,weights.x)*(1.0-snow),understory);
             let woody=clamp(1.0-leaf-snow,0.0,1.0);
             let normal=surface.world_normal;
             let ndotl=dot(normal,sun_direction);
@@ -3101,6 +3873,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let diffuse_fill=mix(leaf_fill,snow_fill,snow);
             let diffuse_beam=mix(beam,vec3<f32>(1.06,1.035,0.985),leaf*0.72+snow*0.84);
             light=mix(diffuse_fill,diffuse_beam,visibility*(0.24+0.76*key_weight));
+            // A connected patch of sky and ground reflection follows a stand
+            // through its canopy. Preserve the hue of flowers and snow.
+            let site=surface.world_position.xz*terrain.sun_plane.z+terrain.sun_plane.xy;
+            let growth=town_grain(site*vec2<f32>(0.116,0.175)+vec2<f32>(4.91,-1.74));
+            let fresh=smoothstep(0.14,0.92,growth+0.14*open_sky);
+            let washed=mix(vec3<f32>(0.76,0.95,1.22),vec3<f32>(1.08,1.02,0.91),fresh);
+            let sprig=smoothstep(0.009,0.082,pigment.g-pigment.r)
+                *smoothstep(0.012,0.075,pigment.g-pigment.b);
+            let leaf_color=mix(vec3<f32>(1.0),washed,sprig*leaf);
+            let scattering=vec3<f32>(0.004,0.012,0.023)*sprig*leaf
+                *(1.0-visibility*key_weight)*day*ambient_gain;
+            shaded=shaded*mix(vec3<f32>(1.0),leaf_color,day)+scattering;
             // Bounded single-scattering approximation on translucent
             // needle/leaf rims only. The lobe appears when the light really
             // lies behind a leaf relative to the camera, not as an emissive
@@ -3112,17 +3896,27 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             shaded+=pigment*mix(vec3<f32>(1.0),sun_tint,0.55)*transmission;
         }
 }
+        // The cel ramp already includes the diffuse sun and hemisphere.
+        // Retain moving cloud cover without multiplying the key in twice.
+        light = mix(light, mix(vec3<f32>(1.0), cloud_light(gap), visibility), clay);
         shaded *= mix(vec3<f32>(1.0), light, day);
-        // Resolve sky occlusion even on flat painted surfaces that receive
-        // direct light. Avoid applying a second directional shadow.
-        shaded *= mix(vec3<f32>(1.0), indirect_occlusion, 0.6 * day);
-        // Keep all terrain pigments at their actual lighting and contrast,
-        // including distant terrain, rather than adding a second fog layer.
+        // High daylight has already resolved sky visibility per material.
+        // Preserve the broad contact pass on the other profiles and water.
+        shaded *= mix(vec3<f32>(1.0), indirect_occlusion, 0.6 * (day - exterior_day));
         // Keep the warm key in the sunlit faces without clipping the
         // brightest autumn reds and golds to the same flat pigment.
         let excess = max(shaded - vec3<f32>(0.65), vec3<f32>(0.0));
-        shaded -= day * excess * excess / (vec3<f32>(0.42) + excess);
+        shaded -= (day - exterior_day) * excess * excess / (vec3<f32>(0.42) + excess);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR) {
+        // Roll the peak off along the original RGB ray. Compressing red
+        // first shifts a bright orange roof toward yellow as the sun moves.
+        let peak = max(shaded.r, max(shaded.g, shaded.b));
+        let shoulder = max(peak - 0.65, 0.0);
+        let reduction = shoulder * shoulder / (max(peak, 0.001) * (0.56 + shoulder));
+        shaded *= 1.0 - exterior_day * reduction;
+}
     }
+    shaded *= mix(corner.w, 1.0, 0.67 * clay);
     if terrain.ground_contacts[0].w > 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
         shaded *= 1.0 - ground_occlusion(surface.world_position.xyz);
     }
@@ -3154,11 +3948,142 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 28.0 {
         shaded += surface.material.base_color.rgb * 0.50;
     }
+    if abs(in.uv.x - 86750.0) < 0.5 {
+        let t = mesh_view_bindings::globals.time * select(0.0, 9.424777961, terrain.water_motion.w > 0.0);
+        let churn = 0.5 + 0.5 * sin(in.uv.y + t + 0.68 * cos(in.uv.y * 0.8 - t * 0.5));
+        shaded *= 0.84 + 0.21 * churn;
+        shaded += vec3<f32>(0.17, 0.27, 0.29) * smoothstep(0.74, 1.0, churn) * (0.16 + 0.84 * day);
+    }
+    if abs(in.uv.x - 86740.5) < 1.0 && terrain.cave_reveal.y < 0.5 {
+        // Map-local coordinates keep the reflected highlights stationary
+        // under a moving camera. Only crests, never the gravel, heave.
+        let t = mesh_view_bindings::globals.time * select(0.0, 1.396263402, terrain.water_motion.w > 0.0);
+        let p = (surface.world_position.xz + terrain.water_enabled.zw) / max(terrain.water_enabled.y, 0.001);
+        let crest = in.uv.x < 86740.5;
+        let glint = 0.5 + 0.5 * sin(in.uv.y - t + dot(p, vec2<f32>(2.31, 3.43))
+            + 0.54 * cos(t * 1.5 + dot(p, vec2<f32>(3.03, -2.47))));
+        let light = smoothstep(0.52, 0.99, glint) * (0.18 + 0.82 * day);
+        shaded *= select(0.76, 0.85, crest) + 0.23 * glint;
+        shaded += vec3<f32>(0.7, 0.96, 1.0) * select(0.065, 0.24, crest) * light;
+    }
+    if in.uv.x >= 86711.5 && in.uv.x < 86725.5 && terrain.cave_reveal.y < 0.5 {
+        // One moving light field falls across both Pokémon and the planted
+        // gravel. Keep color in the darks and protect the small eye glints.
+        let t = mesh_view_bindings::globals.time * select(0.0, 0.523598776, terrain.water_motion.w > 0.0);
+        let p = surface.world_position.xyz / max(terrain.water_enabled.y, 0.001);
+        let q = p.xz + p.y * vec2<f32>(0.08, -0.22);
+        let a = dot(q, vec2<f32>(3.05, 3.65)) + t;
+        let b = dot(q, vec2<f32>(-4.8, 2.73)) - t;
+        let k = dot(q, vec2<f32>(1.76, -4.3)) + 2.0 * t;
+        let focus = pow(max(0.0, 1.0 - abs(sin(a + sin(k)) + sin(b + sin(a)))), 4.0);
+        let bed = in.uv.x > 86724.5;
+        let fill = surface.material.base_color.rgb * vec3<f32>(0.23, 0.39, 0.44);
+        let facing = 0.23 + 0.77 * max(surface.world_normal.y, 0.0);
+        shaded += fill * (select(0.65, 0.35, bed) + facing * focus * select(0.66, 1.46, bed));
+    }
+    if terrain.beacon.w > 0.0 {
+        // Two opposite ports project the same direction as the rotating
+        // carriage. Use world displacements so the sweep stays on the room
+        // through a camera scroll. Let some light spill down onto the deck.
+        let angle = mesh_view_bindings::globals.time * terrain.beacon.z;
+        let axis = vec2<f32>(-sin(angle), cos(angle));
+        let q = (surface.world_position.xz - terrain.beacon.xy) / terrain.beacon.w;
+        let r = max(0.05, length(q));
+        let distance = abs(surface.world_position.y / terrain.beacon.w - 1.0);
+        let along = clamp(abs(dot(axis, q)) / r, 0.0, 1.0);
+        let shaft = smoothstep(0.86, 0.996, along) * exp(-distance * 4.5);
+        let spill = smoothstep(0.66, 1.0, along) * max(0.0, surface.world_normal.y);
+        let facing = clamp(dot(surface.world_normal.xz, -q / r), 0.0, 1.0);
+        let flux = (shaft * (0.12 + 0.56 * facing) + spill * 0.17)
+            * smoothstep(0.74, 1.65, r) * (1.0 - smoothstep(4.0, 10.0, r));
+        shaded += (surface.material.base_color.rgb + vec3<f32>(0.19)) * vec3<f32>(1.0, 0.79, 0.47) * flux;
+    } else if terrain.beacon.w < -1.0 && day < 0.94 {
+        // The two lenses graze the water and shore. Start beyond the tower
+        // and fade smoothly at the horizon. No change to the daylight atlas.
+        let q = (surface.world_position.xz - terrain.beacon.xy) / -terrain.beacon.w;
+        let r = max(0.05, length(q));
+        let angle = mesh_view_bindings::globals.time * terrain.beacon.z;
+        let alignment = abs(dot(vec2<f32>(-sin(angle), cos(angle)), q / r));
+        let fan = smoothstep(0.967, 0.999, alignment);
+        let range_fade = smoothstep(0.69, 1.88, r) * (1.0 - smoothstep(4.0, 8.0, r));
+        let facing = max(surface.world_normal.y * 0.56, dot(surface.world_normal.xz, -q / r));
+        let energy = fan * range_fade * max(0.0, facing) * (1.0 - smoothstep(0.0, 0.94, day));
+        shaded += (surface.material.base_color.rgb + vec3<f32>(0.22)) * vec3<f32>(0.71, 0.54, 0.32) * energy;
+    }
+    if abs(in.uv.x - 86731.0) < 0.5 {
+        let glint = reflect(-surface.V, surface.world_normal);
+        let pane = max(0.0, dot(glint, normalize(vec3<f32>(-0.46, 0.39, 0.82))));
+        let grazing = 1.0 - clamp(abs(dot(surface.V, surface.world_normal)), 0.0, 1.0);
+        shaded += vec3<f32>(0.53, 0.86, 0.95) * (0.78 * pow(pane, 16.0) + 0.19 * grazing * grazing);
+        if terrain.beacon.w != 0.0 {
+            shaded += surface.material.base_color.rgb * vec3<f32>(0.58, 0.46, 0.32);
+        }
+    }
+    if abs(in.uv.x - 86732.0) < 0.5 {
+        let aperture = pow(clamp(dot(surface.V, surface.world_normal), 0.0, 1.0), 5.0);
+        shaded = select(shaded * vec3<f32>(0.18, 0.33, 0.42),
+            shaded + vec3<f32>(1.0, 0.78, 0.35) * (1.27 + 1.86 * aperture), terrain.beacon.w != 0.0);
+    }
+    if abs(in.uv.x - 86734.0) < 0.5 {
+        shaded = select(vec3<f32>(0.98, 0.19, 0.027), vec3<f32>(0.17, 1.21, 0.78), terrain.beacon.w != 0.0);
+    }
+    if abs(in.uv.x - 86703.0) < 0.5 {
+        // Expose the landscape for outdoor light, independent of the
+        // shadows cast by the sash. Keep some reflected room colour.
+        let paint = surface.material.base_color.rgb;
+        let glow = clamp(in.uv.y, 0.0, 1.0);
+        let daylight = paint * (0.76 + 0.52 * glow);
+        let night = paint * vec3<f32>(0.14, 0.26, 0.46)
+            + paint * smoothstep(0.8, 1.0, glow) * 0.6;
+        shaded = mix(shaded, mix(night, daylight, day), 0.79);
+    }
+    if abs(in.uv.x - 86704.0) < 0.5 && terrain.cave_reveal.y < 0.5 {
+        var intensity = 0.77;
+        if terrain.water_motion.w > 0.0 {
+            let age = fract(mesh_view_bindings::globals.time * 0.42857143 - in.uv.y * 0.87);
+            let sweep = smoothstep(0.0, 0.035, age) * exp(-8.0 * age);
+            intensity = 0.38 + 1.34 * sweep;
+        }
+        shaded += surface.material.base_color.rgb * intensity;
+    }
+    if abs(in.uv.x - 86748.0) < 0.5 && terrain.cave_reveal.y < 0.5 {
+        shaded += surface.material.base_color.rgb * (0.28 + day * 0.43);
+    }
+    if abs(in.uv.x - 86743.0) < 0.5 && terrain.cave_reveal.y < 0.5 {
+        // A slow cascade across the empty manor's leaded glass at dusk.
+        var echo = 0.22;
+        if terrain.sun_plane.w > 0.0 {
+            let phase = mesh_view_bindings::globals.time * 0.52359878 - in.uv.y * 0.24166;
+            echo = pow(0.5 + 0.5 * cos(phase), 6.0);
+        }
+        let glow = 0.24 + (1.0 - day) * (0.34 + 0.62 * echo);
+        shaded += surface.material.base_color.rgb * glow;
+    }
     if abs(in.uv.x - 86700.0) < 0.5 && terrain.cave_reveal.y < 0.5 {
         var glow = min(abs(in.uv.y), 2.0);
+        if in.uv.y < 0.0 && terrain.water_motion.w > 0.0 {
+            // Propagate small changes upward through each open fire. Keep
+            // the clock independent of gameplay and still for reduced motion.
+            let t = mesh_view_bindings::globals.time;
+            let p = surface.world_position.xyz / max(terrain.water_enabled.y, 0.001);
+            let roll = sin(7.33038286 * t - p.y * 4.3 + p.x * 6.5 + p.z * 0.67);
+            let lift = sin(11.51917306 * t - p.y * 7.0 + p.x * 1.61 + roll);
+            glow *= 0.99 + 0.14 * roll + 0.083 * lift;
+        }
         shaded += surface.material.base_color.rgb * glow;
     }
     if terrain.cave_reveal.y < 0.5 {
+        if mineral_film > 0.0 {
+            // Borrow the light already incident on this surface. A vein
+            // behind a dark pillar cannot turn into its own light source.
+            let n = surface.world_normal;
+            let bounce = reflect(-surface.V, n);
+            let strip = max(dot(bounce, normalize(vec3<f32>(-0.26, 0.62, -0.75))), 0.0);
+            let glancing = 1.0 - clamp(abs(dot(n, surface.V)), 0.0, 1.0);
+            let lobe = 0.16 + pow(strip, 9.0) * 0.32 + pow(glancing, 3.0) * 0.43;
+            let tint = mix(shaded, vec3<f32>(dot(shaded, vec3<f32>(0.21, 0.71, 0.08))), 0.48);
+            shaded += tint * vec3<f32>(0.84, 1.03, 1.22) * mineral_film * lobe;
+        }
         let facet = abs(in.uv.x - 86702.0) < 0.5;
         let floor_ice = in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 8.0
             && terrain.cave_reveal.z < -0.5;
@@ -3216,7 +4141,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         var window_light=0.0;
         var glints = 0.0;
         let lake = terrain.sun_plane.z > 0.0 && wind_water && water_reflection.w > 0.5;
-        let reflected = reflect(-surface.V, water_normal);
+        let reflected = reflect(-surface.V, select(water_normal,film_normal,film > 0.0));
         let window_count = min(u32(terrain.city_night.y), 32u);
         for (var i=0u; i<window_count; i+=1u) {
             let window=terrain.city_windows[i];
@@ -3225,6 +4150,22 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let delta=surface.world_position.xyz-window.xyz;
             let reach=96.0+2.0*max(window.w,plane.w);
             let distance=length(delta);
+            // Project the luminous rectangle onto shallow standing water.
+            // Break the edge with the same optical normal as the sky and
+            // use ray distance to spread the reflected pane on rough asphalt.
+            if film > 0.0 && delta.y < 0.0 && distance < reach && dot(delta,plane.xyz)>0.0 {
+                let incidence = -dot(reflected,plane.xyz);
+                if incidence > 0.015 {
+                    let travel = dot(delta,plane.xyz)/incidence;
+                    let miss = delta + reflected*travel;
+                    let blur = vec2<f32>(0.13,0.29)*travel*(1.0-0.61*film);
+                    let extent = max(vec2<f32>(0.5),vec2<f32>(window.w,plane.w)+blur);
+                    let offset = vec2<f32>(length(miss.xz),miss.y)/extent;
+                    let spec = 1.0-smoothstep(0.36,2.25,dot(offset,offset));
+                    let angle = 1.0-smoothstep(0.18,0.96,surface.V.y);
+                    glints += spec*film*(0.21+0.79*angle)*(1.0-smoothstep(0.52*reach,reach,travel));
+                }
+            }
             // Reflect only real illuminated panes above this body of
             // water. Roughness spreads each reflection primarily along
             // the wave train, leaving narrow broken ribbons of light.
@@ -3275,8 +4216,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     let darkened = mix(shaded, vec3<f32>(0.0), clamp(terrain.cutaway.fade.y, 0.0, 1.0));
     let palette_color = mix(darkened, vec3<f32>(1.0), clamp(terrain.cutaway.fade.z, 0.0, 1.0));
     var out: FragmentOutput;
-    let opacity = select(surface.material.base_color.a * (1.0 - terrain.cutaway.fade.x),
-        1.0, masked_cutaway);
+    let opacity = select(surface.material.base_color.a * group_opacity, 1.0, masked_cutaway);
     out.color = vec4<f32>(palette_color, opacity);
     out.color = main_pass_post_lighting_processing(surface, out.color);
     // The classic dark map palette conceals terrain until Flash, while
@@ -3286,5 +4226,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         out.color = vec4<f32>(0.0, 0.0, 0.0, out.color.a);
     }
     return out;
+}
 }
 }

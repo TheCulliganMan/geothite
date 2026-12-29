@@ -25,6 +25,8 @@ struct GrassUniform {
     contact: vec4<f32>, // world X/Z, radius, signed spring amplitude
     height_scale: vec4<f32>,
     wind: vec4<f32>,
+    wake: vec4<f32>,
+    motion: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> grass: GrassUniform;
 
@@ -35,20 +37,150 @@ struct GrassUniform {
 fn fair_ride(uv: vec2<f32>) -> bool {
     return uv.x >= 86499.5 && uv.x < 86503.5;
 }
+fn mill_rotor(uv: vec2<f32>) -> bool {
+    return abs(uv.x - 86749.0) < 0.5 || abs(uv.x - 86756.5) < 1.0;
+}
+// The hall's gauge rests in the red sector until the keeper opens the
+// sluice. Preserve the reading with motion disabled and in depth passes.
+fn workbench_axis(uv: vec2<f32>) -> bool {
+    return (grass.motion.x > 0.5 && abs(uv.x - 86759.0) < 0.5)
+        || (abs(grass.motion.x) > 0.5 && abs(uv.x - 86762.0) < 0.5);
+}
+fn workbench_angle(uv: vec2<f32>, seconds: f32) -> f32 {
+    return select(-0.785398163 * seconds, -2.069, uv.x > 86761.5);
+}
+fn mill_angle(uv: vec2<f32>, seconds: f32) -> f32 {
+    // The co-op pinion shares the twelve-second drive below. Its twenty-
+    // tooth mate turns in the opposite direction, with no independent gust.
+    if uv.x > 86756.5 {
+        return 0.314159265 * seconds;
+    }
+    if uv.x > 86755.5 {
+        // The linen sails at Moorhead take twenty seconds per turn. Two
+        // gentle gusts pass in that time. Both terms loop on the hour.
+        return seconds * 0.314159265 + 0.147 * sin(seconds * 0.628318531);
+    }
+    // Two loaded buckets pass the Grand Rapids sluice each second.
+    return -0.523598776 * seconds;
+}
+fn mill_spray(code: f32, seconds: f32) -> vec2<f32> {
+    // All vertices in one bead occupy the same 2.25px band. Recycle at
+    // the water surface, accelerating downward past the wheel.
+    let p = axle_lever(code);
+    let band = round((13.0 - p.y) / 2.25);
+    let start = band / 14.0;
+    let t = fract(start + seconds * 1.25);
+    let x = 21.0 * (t - start) - 10.0 * (t*t - start*start);
+    let y = 31.5 * (start - t * (0.61 + 0.39*t));
+    return vec2<f32>(x, y);
+}
 fn fair_rotor(uv: vec2<f32>) -> bool {
     return uv.x >= 86499.5 && uv.x < 86501.5;
 }
-fn fair_turn(p: vec2<f32>, seconds: f32) -> vec2<f32> {
-    let a = seconds * 0.1047197551;
+fn axle_turn(p: vec2<f32>, a: f32) -> vec2<f32> {
     let c = cos(a);
     let s = sin(a);
     return vec2<f32>(c*p.x-s*p.y,s*p.x+c*p.y);
 }
-fn fair_wheel_delta(code: f32, seconds: f32) -> vec2<f32> {
+fn axle_lever(code: f32) -> vec2<f32> {
     // Integer packed 12-bit components, 1/16 native pixel precision.
     let bits = u32(code);
-    let p = vec2<f32>(f32(bits & 4095u),f32(bits >> 12u)) * 0.0625 - vec2<f32>(128.0);
-    return fair_turn(p,seconds) - p;
+    return vec2<f32>(f32(bits & 4095u),f32(bits >> 12u)) * 0.0625 - vec2<f32>(128.0);
+}
+fn axle_delta(code: f32, angle: f32) -> vec2<f32> {
+    let p = axle_lever(code);
+    return axle_turn(p,angle) - p;
+}
+
+// Pipboom keeps weighing itself. Two opposite hops per six seconds, with
+// the same take-off, contact and spring response for creature, pan and hand.
+fn exchange_scale(uv: vec2<f32>, seconds: f32) -> vec2<f32> {
+    let cycle = fract(seconds / 6.0) * 6.0;
+    let t = fract(cycle / 3.0) * 3.0;
+    let dir = select(1.0, -1.0, cycle >= 3.0);
+    let flight = clamp(t / 0.48, 0.0, 1.0);
+    let arc = 4.0 * flight * (1.0 - flight);
+    let elapsed = max(t - 0.48, 0.0);
+    let rebound = exp(-6.4 * elapsed) * sin(24.0 * elapsed);
+    let unloaded = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.42, 0.525, t));
+    let pan = 0.33 * unloaded - 0.28 * rebound;
+    if uv.x > 86745.5 {
+        return vec2<f32>(0.0, pan);
+    }
+    if uv.x > 86744.5 {
+        return axle_delta(uv.y, 1.27 * unloaded - 0.95 * rebound);
+    }
+    let p = axle_lever(uv.y);
+    let preload = smoothstep(2.72, 2.926, t) * (1.0 - smoothstep(2.926, 3.0, t));
+    let lift = (0.051 * arc - 0.11 * preload - 0.119 * rebound
+        + 0.016 * sin(t * 4.1887902)) * min(max(p.y, 0.0), 4.9);
+    let lean = dir * (0.091 * arc - 0.046 * rebound);
+    var d = axle_turn(p, lean) - p;
+    d.x += 3.1 * (1.0 + dir * (2.0 * flight - 1.0));
+    d.y += 3.78 * arc + lift + pan;
+    if uv.x > 86744.1 {
+        d.x += dir * (0.26 * arc - 0.49 * rebound) * smoothstep(6.1, 9.3, p.y);
+    }
+    return d;
+}
+
+// Native XZ drives share a vertex path in the color pass and the prepass.
+fn running_machine(uv: vec2<f32>) -> bool {
+    return (grass.motion.x > 0.5 && abs(uv.x - 86710.5) < 1.0)
+        || (grass.wind.w > 0.0 && abs(uv.x - 86747.5) < 1.0)
+        || (grass.motion.z > 0.0 && abs(uv.x - 86731.5) < 2.0);
+}
+fn drive_angle(uv: vec2<f32>, seconds: f32) -> f32 {
+    if uv.x >= 86746.5 {
+        // Thirty-second scan of the open water southeast of Mille Lacs.
+        // Dwell at each end before returning across the lake.
+        return 0.41 * (2.0 * smoothstep(-0.86, 0.86, sin(seconds * 0.20943951)) - 1.0);
+    }
+    if uv.x >= 86729.5 {
+        // Split Rock's 72-tooth ring meshes with two 12-tooth pinions.
+        return seconds * grass.motion.z * select(1.0, -6.0, uv.x > 86732.5);
+    }
+    // 15 and 40 rpm, integral revolutions at the one-hour clock wrap.
+    return seconds * select(1.570796327, -4.188790205, uv.x > 86710.5);
+}
+
+// The swimmer moves along its lane with a parent transform. Fold each fin
+// about its own socket in local space before that turn. Integral cycles per
+// hour preserve the stroke at the engine clock wrap.
+fn resident_joint(uv: vec2<f32>) -> bool {
+    return (grass.motion.y > 0.5 && uv.x >= 86712.0 && uv.x < 86724.0)
+        || (grass.wind.w > 0.0 && (abs(uv.x - 86752.0) < 0.5 || abs(uv.x - 86755.0) < 0.5));
+}
+
+fn joint_angle(uv: vec2<f32>, seconds: f32) -> f32 {
+    if uv.x > 86754.5 {
+        // Long still looks interspersed with two quick turns on the roost.
+        let t = seconds * 0.523598776;
+        let left = smoothstep(0.19, 0.35, sin(t));
+        let right = smoothstep(0.46, 0.69, -sin(t + 0.48));
+        return 0.58 * left - 0.69 * right + 0.029 * sin(4.0 * t);
+    }
+    if uv.x > 86751.5 {
+        // Two quick nods with room to watch the street between them.
+        let t = seconds * 0.785398163;
+        let first = max(0.0, cos(t - 1.0));
+        let second = max(0.0, cos(t - 1.63));
+        return 0.047 * sin(t * 3.0) + 0.159 * pow(first, 42.0) + 0.122 * pow(second, 51.0);
+    }
+    let rates = vec4<f32>(6.28318531, 8.37758041, 4.18879020, 7.85398163);
+    let beat = rates[u32(uv.x - 86712.0) % 4u] * seconds + fract(uv.x) * 16.0;
+    if uv.x < 86716.0 {
+        return 0.184 * sin(beat) + 0.027 * sin(beat * 2.0 - 0.7);
+    }
+    return select(-0.195, 0.195, uv.x >= 86720.0) * sin(beat * 0.5 + 1.1);
+}
+
+fn joint_delta(uv: vec2<f32>, angle: f32) -> vec3<f32> {
+    let bits = u32(uv.y);
+    let arm = vec2<f32>(f32(bits & 4095u), f32(bits >> 12u)) / 32.0 - vec2<f32>(64.0);
+    let d = axle_turn(arm, angle) - arm;
+    return select(vec3<f32>(d.x, 0.0, d.y), vec3<f32>(0.0, d),
+        uv.x >= 86716.0 && uv.x < 86754.5);
 }
 
 // One traveling wind field for adjacent blades, shrubs, sedges and crowns.
@@ -74,9 +206,46 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         // Rotor vertices store their own centered position. Every cabin
         // vertex instead stores the same axle displacement, so the cabins
         // remain level and their normals do not rotate with the spokes.
-        point = vec4<f32>(point.xy + fair_wheel_delta(uv.y,time-frame_delta) * world_scale,point.zw);
+        point = vec4<f32>(point.xy + axle_delta(uv.y,(time-frame_delta)*0.1047197551) * world_scale,point.zw);
     }
-    if abs(uv.x - 86400.0) < 0.5 && uv.y > 0.0 && grass.wind.w > 0.0 {
+    if running_machine(uv) {
+        let d = axle_delta(uv.y, drive_angle(uv, time-frame_delta)) * world_scale;
+        point.x += d.x;
+        point.z += d.y;
+    }
+    if workbench_axis(uv) {
+        let delta = axle_delta(uv.y, workbench_angle(uv, time - frame_delta));
+        point = vec4<f32>(point.xy + delta * (world_scale * 0.25), point.zw);
+    }
+    if abs(uv.x - 86761.0) < 0.5 && abs(grass.motion.x) > 0.5 {
+        point.y += uv.y * world_scale;
+    }
+    let fittings = u32(abs(grass.motion.w));
+    if abs(uv.x - 86760.0) < 0.5 && (fittings & 2u) != 0u {
+        // Slip the disc inside its opaque paper sleeve after collection.
+        point.z -= uv.y * world_scale;
+    }
+    if abs(uv.x - 86758.0) < 0.5 && (fittings & 1u) != 0u {
+        // The rope ends in an opaque cuff over the center of the pail.
+        // In still mode the first drop hangs from its lip.
+        let second = uv.y < 0.0;
+        var drop = select(0.94, 0.0, second);
+        if grass.motion.w > 0.5 {
+            let t = fract((time - frame_delta) * 0.25 - select(0.0, 0.198, second));
+            let fall = clamp((t - 0.115) * 8.0, 0.0, 1.0);
+            let distance = 0.936 * smoothstep(0.0, 0.115, t) + 10.962 * fall * fall;
+            drop = select(distance, 0.0, fall >= 1.0);
+        }
+        point.y -= drop * abs(uv.y) * world_scale;
+    }
+    if grass.motion.y > 0.5 && uv.x >= 86726.0 && uv.x < 86727.0 {
+        let start = fract(uv.x);
+        let age = fract(start + (time - frame_delta) * 0.333333333);
+        let drift = sin(age * 12.5663706 + start * 6.2831853);
+        point.y += (age - start) * 9.6 * (-uv.y) * world_scale;
+        point.x += drift * 0.28 * (-uv.y) * world_scale;
+    }
+    if abs(uv.x - 86400.0) < 0.5 && uv.y > 0.0 && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
         // Each mooring has one phase. Lift hull, spars and sail as one rigid
         // object, even across terrain batches. Both periods (4.5 and 3.2 s)
         // divide the clock's hour. The full heave stays inside the boot stripe.
@@ -84,6 +253,92 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         let swell = 0.036 * sin(uv.y - t * 1.3962634);
         let ripple = 0.011 * sin(2.0 * uv.y + t * 1.9634954);
         point.y += (swell + ripple) * world_scale / grass.wind.z;
+    }
+    if grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+        let pixel = world_scale / (8.0 * grass.wind.z);
+        if mill_rotor(uv) {
+            let delta = axle_delta(uv.y, mill_angle(uv, time - frame_delta));
+            point = vec4<f32>(point.xy + delta * pixel, point.zw);
+        }
+        if uv.x > 86752.5 && uv.x < 86754.5 {
+            let t = time - frame_delta;
+            let u = uv.y;
+            let breeze = pixel * grass.wind.w * (0.77 + 0.23 * sin(1.047197551 * t));
+            if uv.x < 86753.5 {
+                // Floats and knots travel together between two fixed posts.
+                let net = breeze * sin(3.141592654 * u);
+                let wave = 6.8 * u - 2.094395102 * t;
+                point.z += net * (0.32 * sin(wave) + 0.059 * cos(wave * 2.0));
+                point.y += net * 0.15 * cos(wave);
+            } else {
+                // All quilt layers share the top dowel and the same rolling hem.
+                let hem = breeze * u * u;
+                let wave = 2.617993878 * t - 3.2 * u;
+                point.z += hem * (0.47 * sin(wave) + 0.11 * sin(wave * 2.0 + 0.39));
+                point.y += hem * (0.13 - 0.13 * cos(wave * 2.0));
+            }
+        }
+        if abs(uv.x - 86751.0) < 0.5 {
+            let delta = mill_spray(uv.y, time - frame_delta);
+            point = vec4<f32>(point.xy + delta * pixel, point.zw);
+        }
+    }
+    if abs(uv.x - 86745.0) < 1.5 && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+        let pixel = world_scale / (8.0 * grass.wind.z);
+        let hop = exchange_scale(uv, time - frame_delta) * pixel;
+        point = vec4<f32>(point.xy + hop, point.zw);
+    }
+    if abs(uv.x - 86742.0) < 0.5 && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+        // The pennant shares its fly coordinate with the sewn compass.
+        // Keep the hoist pinned to the mast and delay the leeward tips.
+        let t = time - frame_delta;
+        let fly = clamp(uv.y, 0.0, 1.0);
+        let unit = world_scale / grass.wind.z;
+        let roll = fly * 7.55 - t * 4.188790205;
+        let flutter = fly * 13.77 - t * 7.853981634;
+        let wind = grass.wind.w * (0.74 + 0.26 * sin(t * 1.570796327));
+        let wave = unit * fly * wind;
+        point.z += wave * (0.157 * sin(roll) + 0.057 * sin(flutter));
+        point.y += wave * (0.081 * cos(roll) + 0.042 * sin(flutter));
+        point.x -= wave * 0.043 * cos(roll * 2.0);
+    }
+    if abs(uv.x - 86740.0) < 0.5 && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+        // Eddies shift as a whole, with a small travelling ridge. Keep the
+        // footprint inside the quarter-pixel margin measured at placement.
+        let t = time - frame_delta;
+        let u = world_scale / grass.wind.z;
+        let pulse = uv.y + t * 1.396263402;
+        point.x += u * 0.024 * sin(pulse);
+        point.z += u * 0.016 * cos(uv.y - t * 1.570796327);
+        let east = world.x * grass.wind.z + grass.wind.x;
+        point.y += u * 0.005 * sin(pulse + east * 2.3);
+    }
+    let water_plant = abs(uv.x - 86100.0) < 0.5 && uv.y < 128.0;
+    if water_plant && grass.wind.z > 0.0 && grass.wind.w > 0.0 {
+        let t = time - frame_delta;
+        let delta = world.xz - grass.wake.xy;
+        let distance = length(delta);
+        let radius = max(grass.wake.z, 0.01);
+        let contact = grass.wake.w * (1.0 - smoothstep(0.2, 2.7, distance / radius));
+        let direction = delta / max(radius * 0.44, distance);
+        if uv.y < -0.5 && uv.y >= -7.29 {
+            // A whole pad, flower and bud share phase. Let the shallow
+            // passing wake rock the near side first without submerging it.
+            let unit = world_scale / grass.wind.z;
+            let chop = sin(uv.y + t * 1.396263402);
+            let roll = sin(uv.y * 2.0 - t * 2.094395102);
+            let ring = sin(3.1 * distance / radius - t * 3.141592654);
+            let swell = (0.005 * chop + 0.002 * roll) * grass.wind.w;
+            let shift = vec2<f32>(0.006 * roll, 0.004 * chop)
+                + direction * contact * (0.011 + 0.005 * ring);
+            point.x += shift.x * unit;
+            point.z += shift.y * unit;
+            point.y += (swell + 0.008 * contact * (1.0 + ring)) * unit;
+        } else if uv.y > 0.0 {
+            let sway = native_leaf_wind(world,t) + 0.87 * contact * direction;
+            point.x += sway.x * uv.y * world_scale;
+            point.z += sway.y * uv.y * world_scale;
+        }
     }
     if (abs(uv.x - 86300.0) < 0.5 || abs(uv.x - 86600.0) < 0.5)
         && uv.y > 0.0 && grass.wind.w > 0.0 {
@@ -200,6 +455,22 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @else
     var vertex = uncompressed_vertex_no_morph;
 
+@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+    if resident_joint(vertex.uv) {
+@if(PREPASS_PIPELINE)
+        let seconds = prepass_globals.time;
+@else
+        let seconds = mesh_view_bindings::globals.time;
+        let angle = joint_angle(vertex.uv, seconds);
+        vertex.position += joint_delta(vertex.uv, angle);
+@if(VERTEX_NORMALS) {
+        let n = vertex.normal;
+        let tail = axle_turn(n.xz, angle);
+        vertex.normal = select(vec3<f32>(tail.x, n.y, tail.y),
+            vec3<f32>(n.x, axle_turn(n.yz, angle)), vertex.uv.x >= 86716.0 && vertex.uv.x < 86754.5);
+}
+    }
+}
     let mesh_world_from_local = mesh_functions::get_world_from_local(vertex_no_morph.instance_index);
 
 @if(SKINNED)
@@ -223,18 +494,29 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         vertex_no_morph.instance_index
     );
 
-@if(VERTEX_NORMALS && VERTEX_UVS_A && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
-    if fair_rotor(vertex.uv) && grass.wind.w > 0.0 {
+@if(VERTEX_NORMALS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
+    let instrument = workbench_axis(vertex.uv);
+    if instrument || ((fair_rotor(vertex.uv) || mill_rotor(vertex.uv)) && grass.wind.w > 0.0) {
 @if(PREPASS_PIPELINE)
         let ride_time = prepass_globals.time;
 @else
         let ride_time = mesh_view_bindings::globals.time;
-        out.world_normal = normalize(vec3<f32>(fair_turn(out.world_normal.xy,ride_time),out.world_normal.z));
+        let outdoor = select(ride_time * 0.1047197551, mill_angle(vertex.uv, ride_time), mill_rotor(vertex.uv));
+        let angle = select(outdoor, workbench_angle(vertex.uv, ride_time), instrument);
+        out.world_normal = normalize(vec3<f32>(axle_turn(out.world_normal.xy, angle), out.world_normal.z));
+    }
+    if running_machine(vertex.uv) {
+@if(PREPASS_PIPELINE)
+        let motor_time = prepass_globals.time;
+@else
+        let motor_time = mesh_view_bindings::globals.time;
+        let xz = axle_turn(out.world_normal.xz, drive_angle(vertex.uv, motor_time));
+        out.world_normal = normalize(vec3<f32>(xz.x, out.world_normal.y, xz.y));
     }
 }
 @if(VERTEX_POSITIONS)
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
-@if(VERTEX_POSITIONS && VERTEX_UVS_A) {
+@if(VERTEX_POSITIONS && VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
     out.world_position = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz), 0.0);
 }
 @if(VERTEX_POSITIONS)
@@ -287,11 +569,18 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     // See https://github.com/gfx-rs/naga/issues/2416
     let prev_model = mesh_functions::get_previous_world_from_local(vertex_no_morph.instance_index);
 
+    var previous_local = prev_vertex.position;
+@if(VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
+    if resident_joint(prev_vertex.uv) {
+        let old_time = prepass_globals.time - prepass_globals.delta_time;
+        previous_local += joint_delta(prev_vertex.uv, joint_angle(prev_vertex.uv, old_time));
+    }
+}
     out.previous_world_position = mesh_functions::mesh_position_local_to_world(
         prev_model,
-        vec4<f32>(prev_vertex.position, 1.0)
+        vec4<f32>(previous_local, 1.0)
     );
-@if(VERTEX_UVS_A) {
+@if(VERTEX_UVS_A && !VOXEL_FIELD_PERSON) {
     out.previous_world_position = grass_position(out.previous_world_position,
         prev_vertex.uv, length(prev_model[1].xyz), prepass_globals.delta_time);
 }

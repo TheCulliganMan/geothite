@@ -93,9 +93,12 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     let edge = mix(INK, e.iris, 0.11);
     let crease = mix(d.skin, 0x661b30, if f.mature { 0.48 } else { 0.34 });
     if !closed {
+        let eye = m.positions.len();
         f.panel(m, [WHITE, 0xe5dff0], [at(-1.), at(1.)], 0.009, |t| {
             bounds(2. * t - 1.)
         });
+        m.finish(eye, super::Layer::Eye);
+        let iris_start = m.positions.len();
         let iris = if d.source == "mn_leader_varel" {
             0.483
         } else if f.young {
@@ -174,6 +177,8 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
                 0.007,
             );
         }
+        m.finish(iris_start, super::Layer::Iris);
+        let lower_lid = m.positions.len();
         f.panel(
             m,
             [mix(d.skin, edge, 0.57), edge],
@@ -192,6 +197,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
                 [lo - width, lo + 0.41 * width]
             },
         );
+        m.finish(lower_lid, super::Layer::Eye);
         if !f.young {
             f.panel(m, [crease; 2], [at(-0.806), at(0.915)], 0.013, |t| {
                 let q = bounds(-0.806 + 1.721 * t)[1] + 0.031 + 0.008 * t;
@@ -199,6 +205,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
             });
         }
     }
+    let lashes = m.positions.len();
     let outer = if closed {
         1.055
     } else if d.female {
@@ -234,6 +241,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
                 [q - 0.011 * (1. - t), q + 0.012 * (1. - t)]
             });
         }
+    }
+    if !closed {
+        m.finish(lashes, super::Layer::Lash);
     }
     let (rise, arch, weight, peak, asymmetry) = match d.source {
         "mn_leader_torven" => (0.055, 0.052, 0.068, 0.687, 0.),
@@ -280,6 +290,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         0.
     };
     let height = y + if closed { 0.111 } else { h + 0.062 } + lift + asymmetry * s;
+    let brows = m.positions.len();
     let brow = mix(
         d.hair_color,
         INK,
@@ -308,6 +319,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
             [q - r, q + r]
         },
     );
+    m.finish(brows, super::Layer::Brow);
     if f.mature || closed && !f.young {
         let q = y - if closed { 0.023 } else { h + 0.026 };
         f.panel(m, [crease; 2], [at(0.047), at(1.023)], 0.008, |t| {

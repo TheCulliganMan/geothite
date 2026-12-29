@@ -1,4 +1,4 @@
-//! Lazy, pack-colored skins shared by battles and field actors.
+//! Lazy Minnesota skins shared by battles, portraits and field actors.
 //! The renderer has one immutable verified pack for the lifetime of its app.
 
 use std::sync::{Mutex, OnceLock};
@@ -18,7 +18,7 @@ mod motion;
 mod sweep;
 
 pub(super) use gestures::sample_gesture;
-pub(crate) use motion::{look_into_turn, swim, travel};
+pub(crate) use motion::{look_into_turn, swim, travel, turn_head};
 
 #[cfg(test)]
 #[path = "regional_species_tests.rs"]
@@ -28,8 +28,14 @@ include!(concat!(env!("OUT_DIR"), "/regional_species.rs"));
 
 struct CachedSkin {
     rig: SpeciesRig,
-    // Contributions of white and the two pigments. Ink fills the remainder.
-    paint: Vec<[u8; 3]>,
+    paint: Paint,
+}
+
+enum Paint {
+    // The studio's full palette is kept for normal appearances. Only
+    // alternate appearances need to transfer the pack's two chromatic inks.
+    Studio([[u8; 3]; 4]),
+    Compact(Vec<[u8; 3]>),
 }
 
 static RIGS: [OnceLock<CachedSkin>; ROSTER.len()] = [const { OnceLock::new() }; ROSTER.len()];
@@ -53,6 +59,13 @@ pub(crate) struct RegionalSpeciesArt {
 }
 
 impl RegionalSpeciesArt {
+    pub(crate) fn complete(&self) -> bool {
+        self.front.len() == 56 * 56 / 4
+            && self.back.len() == 48 * 48 / 4
+            && self.front.iter().any(|&v| v != 0)
+            && self.back.iter().any(|&v| v != 0)
+    }
+
     fn read(token: &str, mut read: impl FnMut(&str) -> Option<Vec<u8>>) -> Option<Self> {
         let directory = format!("gfx/pokemon/{token}");
         let bytes: [u8; 8] = read(&format!("{directory}/normal.gbcpal"))?
@@ -101,22 +114,32 @@ pub fn prepare_regional_species(species: &str, read: impl FnMut(&str) -> Option<
             "battle.species_build",
             || serde_json::json!({"species":species,"thread":std::thread::current().name()}),
         );
-        let Some(mut model) = RegionalSpeciesArt::read(name, read)
-            .as_ref()
-            .and_then(|art| regional_mesh::build(name, art))
+        let Some(art) = RegionalSpeciesArt::read(name, read).filter(RegionalSpeciesArt::complete)
         else {
             return false;
         };
-        let cached = RIGS[i].get_or_init(|| {
-            let paint = std::mem::take(&mut model.paint);
-            CachedSkin {
-                rig: skin(name, model),
-                paint,
-            }
-        });
+        let Some(figure) = prepare_skin(i, name, &art) else {
+            return false;
+        };
+        let cached = RIGS[i].get_or_init(|| figure);
         crate::battle_view::warm_species_visibility(&cached.rig);
     }
     true
+}
+
+fn prepare_skin(index: usize, name: &'static str, art: &RegionalSpeciesArt) -> Option<CachedSkin> {
+    #[cfg(not(target_arch = "wasm32"))]
+    match species_rig::studio::figure(name, FIGURES[index]) {
+        Ok(rig) => return Some(CachedSkin { rig, paint: Paint::Studio(art.palette) }),
+        Err(error) => bevy::log::warn!("Could not open {name} studio figure: {error}"),
+    }
+    // Portable builds use the compact sculpt. It also keeps an actor visible
+    // if the embedded studio asset cannot be decoded on a native client.
+    #[cfg(target_arch = "wasm32")]
+    let _ = index;
+    let mut model = regional_mesh::build(name, art)?;
+    let paint = Paint::Compact(std::mem::take(&mut model.paint));
+    Some(CachedSkin { rig: skin(name, model), paint })
 }
 
 pub(crate) fn rig(species: &str) -> Option<&'static SpeciesRig> {
@@ -136,7 +159,12 @@ pub(crate) fn apply_palette(
     if !std::ptr::eq(rig, &skin.rig) {
         return false;
     }
-    regional_mesh::apply_palette(&skin.paint, palette, colors);
+    match &skin.paint {
+        Paint::Studio(normal) => {
+            species_rig::studio::repaint(&rig.neutral.colors, *normal, palette, colors);
+        }
+        Paint::Compact(paint) => regional_mesh::apply_palette(paint, palette, colors),
+    }
     true
 }
 
@@ -161,7 +189,7 @@ fn matches_actor_art(i: usize, art: &str) -> bool {
             .is_some_and(|(name, variant)| name == token && matches!(variant, "normal" | "shiny"))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Gait {
     Step,
     Bound,
@@ -172,8 +200,16 @@ pub(crate) enum Gait {
     Slide,
 }
 
-/// Movement follows the creature's anatomy. Water typing alone would make
-/// upright beavers swim on roads and closed cocoons flap nonexistent wings.
+pub(super) fn walk_cycle(mode: Gait) -> f32 {
+    match mode {
+        Gait::Bound => 1.12,
+        Gait::Hop => 0.74,
+        _ => 0.78,
+    }
+}
+
+/// Movement follows the species' anatomy. Voyagear can walk on land
+/// and paddle in water without switching to a different character.
 pub(crate) fn gait(name: &str) -> Option<Gait> {
     let token = ROSTER[slot(name)?].1;
     Some(match token {
@@ -361,11 +397,12 @@ fn flying_bat_bearing(arm: usize, x: f32, joints: &[Joint]) -> ([usize; 4], [f32
     let flex = smooth((span - wrist_x + 0.24 * upper) / (0.74 * upper));
     ([BODY, arm, tip, 0], [1. - attached, attached * (1. - flex), attached * flex, 0.])
 }
-fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
+fn skin(name: &'static str, mut model: regional_mesh::Model) -> SpeciesRig {
+    let mode = gait(name).expect("regional rig belongs to an active species");
+    regional_mesh::finish::map(&mut model, name, mode);
     let neutral = model.mesh;
     let bounds = species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
     let half = (bounds.1.x - bounds.0.x) * 0.5;
-    let mode = gait(name).expect("regional rig belongs to an active species");
     let support_mode = battle_support_gait(name, mode);
     let [right, right_tip] = model.tail.unwrap_or([
         Vec3::new(0.39 * half, 0.52, 0.),
@@ -585,6 +622,8 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     }
     SpeciesRig {
         species: Species::Procedural(name),
+        relief: Default::default(),
+        studio: None,
         anatomy: model.parts,
         source_normals: neutral.normals.clone(),
         neutral,
@@ -599,11 +638,7 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         motion_limbs: Vec::new(),
         crawl_segments: Vec::new(),
         walk_legs: Vec::new(),
-        walk_cycle: match mode {
-            Gait::Bound => 1.12,
-            Gait::Hop => 0.74,
-            _ => 0.78,
-        },
+        walk_cycle: walk_cycle(mode),
         ground_vertices: Vec::new(),
         flop_folds: Vec::new(),
     }

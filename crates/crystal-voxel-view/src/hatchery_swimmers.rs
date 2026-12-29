@@ -1,49 +1,52 @@
-//! Decorative aquarium fish and weather/optical rotors are render-only
-//! children of the retained
-//! native terrain root. No actors, collision, encounter records, AI or
-//! per-frame mesh updates. The complete native tank course publishes them.
+//! Resident Pokémon and instrument rotors belong to the retained terrain
+//! root. They have no gameplay state, collision or encounter records.
 use crate::mesh::SurfaceMeshData;
 use bevy::prelude::*;
+use crystal_core::world::encounters::TimeOfDay;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
-    Fish,
+    Swim,
     Radar,
     WindCups,
-    Lighthouse,
+    MorningSill,
+    NightPerch,
 }
 impl Mode {
     fn code(self) -> u32 {
         match self {
-            Self::Fish => 0,
+            Self::Swim => 0,
             Self::Radar => 1,
             Self::WindCups => 2,
-            Self::Lighthouse => 3,
+            Self::MorningSill => 3,
+            Self::NightPerch => 4,
         }
     }
     fn from_code(code: u32) -> Result<Self, String> {
         match code {
-            0 => Ok(Self::Fish),
+            0 => Ok(Self::Swim),
             1 => Ok(Self::Radar),
             2 => Ok(Self::WindCups),
-            3 => Ok(Self::Lighthouse),
+            3 => Ok(Self::MorningSill),
+            4 => Ok(Self::NightPerch),
             _ => Err("unknown decorative motion profile".into()),
         }
     }
-    fn velocity(self, rate: f32, precip: f32, night: bool) -> f32 {
+    pub(super) fn daypart(self) -> Option<TimeOfDay> {
+        match self {
+            Self::MorningSill => Some(TimeOfDay::Morning),
+            Self::NightPerch => Some(TimeOfDay::Night),
+            _ => None,
+        }
+    }
+
+    fn velocity(self, rate: f32, precip: f32) -> f32 {
         match self {
             // The precipitation intensity is a presentation-only ambiance
             // cue, not a claimed weather-station wind speed measurement.
             Self::Radar => rate * (1. + 0.40 * precip),
             Self::WindCups => rate * (1. + 1.65 * precip),
-            Self::Lighthouse => {
-                if night {
-                    rate
-                } else {
-                    0.
-                }
-            }
-            Self::Fish => rate,
+            Self::Swim | Self::MorningSill | Self::NightPerch => rate,
         }
     }
 }
@@ -104,8 +107,8 @@ impl Swim {
             .all(f32::is_finite)
             || rate <= 0.
             || bob < 0.
-            || (mode == Mode::Fish && (a <= 0. || b <= 0.))
-            || (mode != Mode::Fish && (a != 0. || b != 0. || bob != 0.))
+            || (mode == Mode::Swim && (a <= 0. || b <= 0.))
+            || (mode != Mode::Swim && (a != 0. || b != 0. || bob != 0.))
         {
             return Err("invalid decorative motion profile".into());
         }
@@ -142,11 +145,25 @@ impl Swim {
         if reduced {
             return self.resting();
         }
-        if self.mode != Mode::Fish {
+        if self.mode == Mode::MorningSill {
+            // A glance toward the square and back to the glass. Keep both
+            // feet seated while the stretch rises from the toes.
+            let t = time * self.rate + self.phase;
+            let glance = (1.92 * t.sin()).tanh();
+            let lift = (t * 2. + 0.77).cos().max(0.).powi(4);
+            let mut pose = self.rotated(0.44 * glance - self.heading);
+            pose.scale.y = 1. + 0.047 * lift;
+            return pose;
+        }
+        if self.mode == Mode::NightPerch {
+            let t = time * self.rate + self.phase;
+            return self.rotated(0.102 * t.sin() - self.heading);
+        }
+        if self.mode != Mode::Swim {
             return self.rotated(time * self.rate + self.phase);
         }
         // Each bounded, continuous loop turns along its actual tangent.
-        // Small roll/bob gives swimming weight without mesh updates.
+        // Let the nose lead a gentle dive. Bank into each tight end turn.
         let t = time * self.rate + self.phase;
         let (sin, cos) = t.sin_cos();
         let tangent = Vec2::new(-self.lane[0] * sin, self.lane[1] * cos);
@@ -157,8 +174,12 @@ impl Swim {
                 self.bob * (t * 1.65).sin(),
                 self.lane[1] * sin,
             );
+        let bank = 0.051 * cos * cos + 0.021 * (t * 2.0).sin();
+        let pitch = 0.044 * (t * 1.65).cos();
         Transform::from_translation(p).with_rotation(
-            Quat::from_rotation_y(-heading) * Quat::from_rotation_x(0.075 * (t * 2.0).sin()),
+            Quat::from_rotation_y(-heading)
+                * Quat::from_rotation_z(pitch)
+                * Quat::from_rotation_x(bank),
         )
     }
 }
@@ -174,8 +195,7 @@ fn sync(
     reduced: Option<Res<crate::ReducedMotion>>,
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     clock: Option<Res<crystal_render_api::VisualWorldClock>>,
-    lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
-    mut models: Query<(&Swim, &mut Transform, &mut RotorState)>,
+    mut models: Query<(&Swim, &mut Transform, &mut RotorState, &mut Visibility)>,
 ) {
     let t = time.elapsed_secs();
     let dt = time.delta_secs().min(0.1);
@@ -189,23 +209,24 @@ fn sync(
         .as_deref()
         .and_then(|c| c.seconds_of_day())
         .map(|v| v as f32);
-    let night = lighting
-        .as_deref()
-        .map(|l| {
-            matches!(
-                l,
-                crystal_render_api::VisualWorldLighting::Night
-                    | crystal_render_api::VisualWorldLighting::Dark
-            )
-        })
-        .unwrap_or_else(|| second.is_some_and(|s| s > 19. * 3600. || s < 6. * 3600.));
-    for (motion, mut transform, mut state) in &mut models {
-        let next = if motion.mode == Mode::Fish {
+    let daypart = second.map(|s| crystal_core::systems::time::time_of_day_for_hour((s / 3600.) as u8));
+    for (motion, mut transform, mut state, mut visibility) in &mut models {
+        if let Some(period) = motion.mode.daypart() {
+            let present = daypart == Some(period);
+            let visible = if present { Visibility::Inherited } else { Visibility::Hidden };
+            if *visibility != visible {
+                *visibility = visible;
+            }
+            if !present {
+                continue;
+            }
+        }
+        let next = if matches!(motion.mode, Mode::Swim | Mode::MorningSill | Mode::NightPerch) {
             motion.pose(t, quiet)
         } else if quiet {
             motion.resting()
         } else {
-            let target = motion.mode.velocity(motion.rate, precip, night);
+            let target = motion.mode.velocity(motion.rate, precip);
             if !state.initialized {
                 // The host's actual RTC locates the initial optic/radar
                 // phase. The native frame delta keeps it fluid thereafter.
@@ -270,8 +291,8 @@ pub(crate) fn append_authored_rotor(
         support: Some(support),
     });
 }
-/// Offline static mesh consumers still see each decorative fish at its
-/// authored resting pose rather than accidentally dropping the specimen.
+/// Include the neutral pose in static exports. Local hinge coordinates
+/// cease to apply after the mesh joins the fixed world geometry.
 pub(crate) fn append_resting(target: &mut SurfaceMeshData, spec: Specimen) {
     let Specimen {
         mesh: mut source,
@@ -279,6 +300,9 @@ pub(crate) fn append_resting(target: &mut SurfaceMeshData, spec: Specimen) {
         ..
     } = spec;
     let pose = swim.resting();
+    if matches!(swim.mode, Mode::Swim | Mode::MorningSill | Mode::NightPerch) {
+        source.uvs.fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    }
     for p in &mut source.positions {
         *p = (pose.rotation * Vec3::from_array(*p) + pose.translation).to_array();
     }
@@ -300,7 +324,7 @@ mod tests {
     #[test]
     fn specimen_loop_continuous_bounded_and_reduced_motion_static() {
         let swim = Swim {
-            mode: Mode::Fish,
+            mode: Mode::Swim,
             center: [25., 12., 33.],
             heading: 0.4,
             lane: [3.2, 1.7],
@@ -325,11 +349,10 @@ mod tests {
         assert_ne!(swim.pose(0., false), swim.pose(2., false));
     }
     #[test]
-    fn rotor_profiles_follow_weather_and_night_without_moving_the_socket() {
+    fn rotor_profiles_follow_weather_without_moving_the_socket() {
         let radar = Swim::rotor([4., 9., 7.], Mode::Radar, 0.4, 0.6);
         let cups = Swim::rotor([3., 12., 6.], Mode::WindCups, 1.4, 1.1);
-        let optics = Swim::rotor([8., 18., 5.], Mode::Lighthouse, 0.44, 0.3);
-        for rotor in [radar, cups, optics] {
+        for rotor in [radar, cups] {
             assert_eq!(Swim::from_wire(rotor.wire()).unwrap(), rotor);
             assert_eq!(
                 rotor.pose(0., false).translation,
@@ -341,12 +364,10 @@ mod tests {
             );
             assert_eq!(rotor.pose(20., true), rotor.resting());
         }
-        assert!(Mode::Radar.velocity(0.4, 1., true) > Mode::Radar.velocity(0.4, 0., true));
+        assert!(Mode::Radar.velocity(0.4, 1.) > Mode::Radar.velocity(0.4, 0.));
         assert!(
-            Mode::WindCups.velocity(1.4, 1., true) > 2. * Mode::WindCups.velocity(1.4, 0., true)
+            Mode::WindCups.velocity(1.4, 1.) > 2. * Mode::WindCups.velocity(1.4, 0.)
         );
-        assert_eq!(Mode::Lighthouse.velocity(0.44, 1., false), 0.);
-        assert_eq!(Mode::Lighthouse.velocity(0.44, 0., true), 0.44);
         let mut invalid = radar.wire();
         invalid[9] = 99;
         assert!(Swim::from_wire(invalid).is_err());

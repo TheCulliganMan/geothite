@@ -8,8 +8,8 @@ use crystal_render_api::VisualTile;
 use super::{Form, Placement, Resolver, cave_hatch};
 use crate::mesh::{self, GridGeometry, SOURCE_TILE_HEIGHT, TerrainMeshData};
 
-pub(super) const STEEL: [f32; 4] = [0.21, 0.27, 0.33, 1.];
-pub(super) const YELLOW: [f32; 4] = [1., 0.53, 0.05, 1.];
+const STEEL: [f32; 4] = [0.21, 0.27, 0.33, 1.];
+const YELLOW: [f32; 4] = [1., 0.53, 0.05, 1.];
 const PLATE: [f32; 4] = [0.05, 0.08, 0.11, 1.];
 
 struct Layout {
@@ -131,7 +131,7 @@ pub(super) fn append(
             Vec3::Y.to_array(),
             PLATE,
         );
-        cave_hatch::append(terrain, grid, placement, false, false, origin);
+        cave_hatch::rails(terrain, grid, placement, false, 0.);
     }
     let out = &mut terrain.solid;
     for x in [1., 15.] {

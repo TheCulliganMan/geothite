@@ -107,9 +107,8 @@ pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind)->bool {
     k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
     true
 }
-// Exact source sequence: timber, trout plaque, paddle, west curtain,
-// pane A/B, east curtain, lantern, clock, timber. Distinct teal palette
-// reflects the fisher's house rather than the Falls wool-room palette.
+// The Rillbow crest and paddle share the upper course with the paired
+// curtains, two panes, lantern and clock.
 pub(super) fn rear_role(x:usize,z:usize)->Option<u8> {
     if x>=10 || z>=2 {return None;}
     Some(match (x,z) {(1|2,0)=>b'D',(8,0)=>b'A',_=>b'W'})
@@ -137,7 +136,7 @@ fn rear_course(k:&mut Kit<'_>,x:usize,z:usize) {
     k.block([0.,16.,27.,27.65,7.7,15.2],DARK);
     k.block([0.,16.,27.65,28.1,7.5,15.35],HONEY);
     match x {
-        1=>trout_plaque(k),
+        1=>rillbow_plaque(k),
         2=>paddle_plaque(k),
         3|6=>curtain(k,x==3),
         4|5=>window_pane(k,x==4),
@@ -152,21 +151,15 @@ fn plaque(k:&mut Kit<'_>,mat:Paint,edge:Paint) {
     for x in [1.2,14.1] {k.block([x,x+0.7,11.4,25.05,15.38,15.85],edge);}
     for y in [11.4,24.35] {k.block([1.2,14.8,y,y+0.70,15.38,15.85],edge);}
 }
-fn trout_plaque(k:&mut Kit<'_>) {
-    plaque(k,JADE,OAK);
-    // The existing displaytrout motif is a carved wall plaque, not a
-    // spawned real fish. Sculpted wood silhouette and inlaid fin/eye.
-    let z=15.55;
-    let p=[[3.8,18.8,z],[6.1,21.0,z],[9.65,20.8,z],[12.4,18.8,z],[9.65,16.9,z],[6.0,16.8,z]];
-    for i in 0..p.len() {
-        let j=(i+1)%p.len();
-        k.face([[8.,19.,z],p[j],p[i],[8.,19.,z]],PALE);
-    }
-    k.face([[4.4,18.8,z],[2.8,21.0,z],[2.8,16.6,z],[4.4,18.8,z]],HONEY);
-    k.face([[7.0,20.8,z+0.02],[8.2,22.15,z+0.02],[9.4,20.8,z+0.02],[7.,20.8,z+0.02]],HONEY);
-    k.face([[7.9,17.0,z+0.02],[9.0,15.75,z+0.02],[10.0,17.2,z+0.02],[7.9,17.0,z+0.02]],HONEY);
-    k.block([11.0,11.4,19.05,19.45,z+0.03,z+0.12],DARK);
-    k.block([6.0,9.5,18.45,18.62,z+0.03,z+0.1],OAK);
+fn rillbow_plaque(k: &mut Kit<'_>) {
+    let anchor = Vec3::from_array(k.point([8., 18.18, 15.09]));
+    crate::mesh::housewares::Suite::Plaques.attach(
+        &mut k.mesh.solid,
+        "Rillbow",
+        anchor,
+        Vec3::from_array(k.scale),
+        bevy::math::Quat::IDENTITY,
+    );
 }
 fn paddle_plaque(k:&mut Kit<'_>) {
     plaque(k,OAK,HONEY);

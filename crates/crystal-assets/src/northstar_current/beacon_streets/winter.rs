@@ -27,21 +27,21 @@ const PLANKS: Drawing = [
     b"3333333333333333",
 ];
 
-// Two tiny paw prints in a drift. The other three quarters are bare snow.
-const TRACKS: Drawing = [
+// A pair of Velvawn's split hoofprints. Leave the other quadrants bare.
+const VELVAWN: Drawing = [
     b"1111111111111111",
     b"1111111111111111",
-    b"1111111111111111",
-    b"1111111111121111",
     b"1111111111212111",
-    b"1111111111131111",
-    b"1111111111333111",
+    b"1111111111313211",
+    b"1111111112313211",
+    b"1111111111212111",
     b"1111111111111111",
     b"1111111111111111",
-    b"1111211111111111",
+    b"1111111111111111",
     b"1112121111111111",
-    b"1111311111111111",
-    b"1113331111111111",
+    b"1113132111111111",
+    b"1123132111111111",
+    b"1112121111111111",
     b"1111111111111111",
     b"1111111111111111",
     b"1111111111111111",
@@ -89,7 +89,7 @@ pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
             .get(snow_id)
             .context("snow block")?;
         if id == "MnGrandRapids" {
-            let [a, b, c, d] = quadrant(&mut sheet, TRACKS, SNOW)?;
+            let [a, b, c, d] = quadrant(&mut sheet, VELVAWN, SNOW)?;
             [snow[8], snow[9], snow[12], snow[13]] = [a, b, c, d];
         } else {
             let [a, b, c, d] = quadrant(&mut sheet, SKI_RUN, SNOW)?;

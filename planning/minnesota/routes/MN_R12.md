@@ -46,7 +46,7 @@ The old full map and saved production montage were inspected before redesign.
 Its broad empty lawns, similar lake circuits, avoidable habitat and pink masonry
 bridge did not meet the current guidance. The revised main trip uses narrow
 forest paths and a short required habitat band. West Portage has a long shaded
-shore discovery; Loons has two lake lobes separated by a pine/sedge isthmus, with
+shore discovery; Loobit has two lake lobes separated by a pine/sedge isthmus, with
 a real short-portage/long-bank choice. Stone Bog has an actual grassy land neck
 between separate pools. Raven Rock is a small shelter excursion, while the
 southern ranger trail connects a real hut, spring and Bear Hollow habitat.
@@ -112,11 +112,11 @@ Safari entry is not a prerequisite for the free story path.
 | Feature | Exact walking anchors / grass bounds | Actual source comparison |
 | --- | --- | --- |
 | Main Windthrow habitat | grass `[56,64,58,68)` | Every ordinary east↔west path crosses at least four grass steps; no free dry shoulder |
-| Loons pine isthmus | west `(82,36)`, east `(120,36)`; grass `[98,36,108,38)` | 38-step short path includes 10 grass tiles; avoiding that band takes 86 walking steps |
+| Loobit pine isthmus | west `(82,36)`, east `(120,36)`; grass `[98,36,108,38)` | 38-step short path includes 10 grass tiles; avoiding that band takes 86 walking steps |
 | Stone Bog portage | north `(32,78)`, south `(32,90)`; grass `[32,80,34,90)` | 12-step land crossing includes 10 grass tiles; clear bank alternative takes 86 steps |
 
 Main endpoint travel is 164 ordinary walking steps before and after Cut. The
-Loons water bodies are separated by actual dry forest/grass, and the bog pools
+Loobit water bodies are separated by actual dry forest/grass, and the bog pools
 are separate enclosed bodies. Surf is an intentional native option at open
 shores; the dry-path cost comparisons do not claim Surf costs. The native grass
 encounter tables/rates remain the original R12 proposal. Total reachable habitat
@@ -181,7 +181,7 @@ saddle rather than the removed masonry crossing. No healing service is claimed.
 
 The source review passes all room/event footing checks and twelve deliberately
 malformed copies: Cut walking/Surf bypasses, an accidental Cut variant, outer
-water/walking holes, paved main/Loons/bog grass, fake cave/hut doors, a diagonal
+water/walking holes, paved main/Loobit/bog grass, fake cave/hut doors, a diagonal
 closing edge and the wrong cave ladder quadrant. The old published pack is
 explicitly rejected by `--verify-published` because its metatiles differ.
 R09 and R17 source checks still pass after the shared helper-preserving changes.

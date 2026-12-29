@@ -101,8 +101,8 @@ pub(crate) const HOMES: &[Home] = &[
         drawing: [
             "lakeFabricA lakeShelfA lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast mplsShears lakePanel lakeFabricA lakeFabricA",
             "lakeFabricB lakeShelfB .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill lakeFabricB lakeFabricB",
-            ".lakeWest . .lakeRay .lakeGlint . . . . wovenloon2A wovenloon2B",
-            ".lakeWest . . . . . . . wovenloon2C wovenloon2D",
+            ".lakeWest . .lakeRay .lakeGlint . . . . wovenloobit2A wovenloobit2B",
+            ".lakeWest . . . . . . . wovenloobit2C wovenloobit2D",
             "lakeCoverA lakeCoverB . .lakeWeaveA .lakeWeaveB .lakeWeaveC lakeSewA lakeSewB . .lakeEast",
             "lakeCoverC lakeCoverD . .lakeWeaveD .lakeWeaveE .lakeWeaveF lakeSewC lakeSewD . .lakeEast",
             ".lakeWest . . . . . . lakeStool . .lakeEast",
@@ -117,7 +117,7 @@ pub(crate) const HOMES: &[Home] = &[
         read: (2, 1),
         palette: "lakeCreel",
         drawing: [
-            "lakePanel displaytrout lakePanel lakePanel lakePaneA lakePaneB lakePanel displayclock lakeShelfA lakeShelfA",
+            "lakePanel displayrillbow lakePanel lakePanel lakePaneA lakePaneB lakePanel displayclock lakeShelfA lakeShelfA",
             "nets travelChest ledger books .lakeSill .lakeSill .lakeSill .lakeSill lakeShelfB lakeShelfB",
             "lakeTankA lakeTankB . . .lakeRay .lakeGlint . . . .lakeEast",
             "lakeTankC lakeTankD . . . . . . . .lakeEast",

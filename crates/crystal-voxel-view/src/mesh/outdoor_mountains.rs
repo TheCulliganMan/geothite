@@ -1443,6 +1443,33 @@ pub(super) fn finish_with_source_regions(
                 clearance + (target - clearance) * (p[1] - opening) / (portal.height - opening)
             };
         }
+        let [x, y] = portal.grid;
+        let point = bevy::math::IVec2::new(origin[0] + x as i32, origin[1] + y as i32);
+        let (owner, local) = regions
+            .iter()
+            .find_map(|region| {
+                let local = point - region.origin;
+                (local.min_element() >= 0 && local.cmplt(region.size.as_ivec2()).all())
+                    .then_some((region.map_id.as_ref(), local))
+            })
+            .unwrap_or((map, point));
+        if crate::minnesota::route(owner) {
+            let shoulder = |col: usize| {
+                if col >= g.width {
+                    return false;
+                }
+                (y..y + 2).all(|row| {
+                    let k = row * g.width + col;
+                    let p = (row as i32 + origin[1], col as i32 + origin[0]);
+                    permanent(&cells[k].source, shapes[k])
+                        && !datum.is_some_and(|d| {
+                            d.walkable_mineral.binary_search_by_key(&p, |a| (a.y, a.x)).is_ok()
+                        })
+                })
+            };
+            let sides = [x.checked_sub(1).is_some_and(shoulder), shoulder(x + 2)];
+            super::strata::threshold(mesh, g, portal.grid, owner, local, clearance, sides);
+        }
     }
     if let Some(datum) = datum {
         for (i, height) in mesh.footing_heights.iter_mut().enumerate() {

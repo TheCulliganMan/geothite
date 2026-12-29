@@ -8,6 +8,8 @@ pub(super) mod pixels;
 mod station;
 mod transmitter;
 
+pub use station::depot_drawing;
+
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};

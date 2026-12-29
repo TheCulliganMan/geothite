@@ -82,14 +82,47 @@ fn regional_species(out: &Path) {
     }
     let (names, icons): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
     assert_eq!(curation["active_species_count"], names.len());
+    resident_palettes(out, &names);
+    let mut figures = String::new();
+    for (_, name) in &names {
+        let file = format!("models/northstar_figures/{name}.glb");
+        figures.push_str(&format!("crate::model_storage::include_model!({file:?}),\n"));
+    }
     write_changed(
         &out.join("regional_species.rs"),
         format!(
             "const ROSTER: &[(&str, &str)] = &{names:?};\n\
-             const MENU_ICONS: [&str; ROSTER.len()] = {icons:?};\n"
+             const MENU_ICONS: [&str; ROSTER.len()] = {icons:?};\n\
+             #[cfg(not(target_arch = \"wasm32\"))]\n\
+             static FIGURES: [crate::model_storage::Source<'static>; ROSTER.len()] = [\n{figures}];\n"
         )
         .as_bytes(),
     );
+}
+
+// The terrain worker receives no party or encounter artwork. Use the same
+// authored pigments that supply the normal species bank for these exhibits.
+fn resident_palettes(out: &Path, roster: &[(String, String)]) {
+    let source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../planning/minnesota/pokemon/palettes.json"
+    ))
+    .expect("Minnesota species colors");
+    let entries = source["pokemon"].as_object().expect("indexed palettes");
+    let mut pigments = String::new();
+    for name in ["Pikeling", "Jiglet", "Keypout", "Rillbow", "Pipboom", "Loobit", "Owletch"] {
+        let token = name.to_ascii_lowercase();
+        assert!(roster.iter().any(|(_, id)| id == &token), "retired {name}");
+        let entry = entries.values().find(|e| e["name"] == name)
+            .unwrap_or_else(|| panic!("missing palette for {name}"));
+        let rgb5: [[u8; 3]; 4] = serde_json::from_value(entry["gbc_rgb5"].clone())
+            .expect("four RGB5 colors");
+        let rgb = rgb5.map(|row| row.map(|v| (v << 3) | (v >> 2)));
+        pigments.push_str(&format!(
+            "pub(super) const {}: (&str, [[u8; 3]; 4]) = ({token:?}, {rgb:?});\n",
+            name.to_ascii_uppercase()
+        ));
+    }
+    write_changed(&out.join("residents.rs"), pigments.as_bytes());
 }
 
 // Retain only source signatures. The map atlas always supplies the pixels.
@@ -280,6 +313,7 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
         workspace.join("art/battles/arena-palettes.json"),
         workspace.join("planning/minnesota/pokemon/roster.json"),
         workspace.join("planning/minnesota/pokemon/roster-curation.json"),
+        workspace.join("planning/minnesota/pokemon/palettes.json"),
         workspace.join("planning/minnesota/gyms/spotlight.json"),
         workspace.join("planning/minnesota/gyms/interior-art.json"),
         workspace.join("planning/minnesota/gyms/halls.json"),
@@ -357,6 +391,10 @@ fn main() {
     let mut paths = Vec::new();
     collect(&root.join("models"), &mut paths);
     paths.sort();
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
+        let native_figures = root.join("models/northstar_figures");
+        paths.retain(|path| !path.starts_with(&native_figures));
+    }
     let mut inventory = String::from(
         "const EMBEDDED_MODELS: &[(&str, crate::model_storage::Source<'static>)] = &[\n",
     );

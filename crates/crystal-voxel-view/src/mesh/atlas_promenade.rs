@@ -19,11 +19,29 @@ pub(super) fn append(
     grid: &GridGeometry,
 ) {
     crossings::append(mesh, frame, cells, grid);
+    waterfront(mesh, frame, cells, grid, &frame.map_id, frame.grid_origin);
+    // The lantern and its landing can already be in view on the approach.
+    for region in frame.source_regions.iter() {
+        if region.map_id.as_ref() == "MnGrandMarais" && region.map_id != frame.map_id {
+            waterfront(mesh, frame, cells, grid, &region.map_id, frame.grid_origin - region.origin);
+        }
+    }
+}
+
+fn waterfront(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    map: &str,
+    origin: bevy::math::IVec2,
+) {
     // The Mothlight sheet paints the same floor as native $8a..$8d and
     // $ba..$bd. Geometry projection can replace individual glyphs with
     // donors while retaining the original texture. Address these parcels
     // on the owning map's movement grid, independent of tile family.
     const MARAIS: &[[i32; 2]] = &[
+        [14, 28],
         [16, 28],
         [18, 28],
         [20, 28],
@@ -48,16 +66,15 @@ pub(super) fn append(
     ];
     // The two Headwaters pier runs are the same ones restored by
     // northstar_leech_return. Keep the ends and the Surf edges clear.
-    let map = frame.map_id.as_ref();
     let parcels = match map {
         "MnGrandMarais" => MARAIS,
         _ => crate::water_surface::fishing_pier(map),
     };
     for (index, &[x, z]) in parcels.iter().enumerate() {
-        let Ok(col) = usize::try_from(2 * x - frame.grid_origin.x) else {
+        let Ok(col) = usize::try_from(2 * x - origin.x) else {
             continue;
         };
-        let Ok(row) = usize::try_from(2 * z - frame.grid_origin.y) else {
+        let Ok(row) = usize::try_from(2 * z - origin.y) else {
             continue;
         };
         if col + 4 > grid.width || row + 4 > grid.height {
@@ -67,7 +84,7 @@ pub(super) fn append(
         let indices = (0..16).map(|j| start + j / 4 * grid.width + j % 4);
         if !indices
             .clone()
-            .all(|i| crate::water_surface::supports_panel(frame, cells[i]))
+            .all(|i| crate::water_surface::supports_panel(frame, map, cells[i]))
         {
             continue;
         }
@@ -132,96 +149,28 @@ impl Panel {
         surface.uvs[start..].fill(ATLAS_PAINT_UV);
     }
 
-    fn deck(&self, surface: &mut SurfaceMeshData, x: i32) {
-        // Six separate cedar planks per 32 px panel. The dark beam below
-        // closes every joint so the illustrated nails never show through.
-        let beam = [0.203, 0.097, 0.052];
-        let iron = [0.15, 0.112, 0.077];
-        self.timber(surface, [0., 4., 0., 0.046, 0., 4.], beam);
-        for i in 0..6 {
-            let a = i as f32 * (4. / 6.) + 0.014;
-            let b = (i + 1) as f32 * (4. / 6.) - 0.014;
-            let tone = [1., 0.93, 1.07, 0.98, 0.86, 1.04, 0.96][(i + x as usize) % 7];
-            let tint = [0.48 * tone, 0.221 * tone, 0.098 * tone];
-            self.timber(surface, [a, b, 0.044, 0.092, 0.11, 3.89], tint);
-            for z in [0.34, 3.66] {
-                let mid = (a + b) * 0.5;
-                self.timber(
-                    surface,
-                    [mid - 0.038, mid + 0.038, 0.091, 0.102, z - 0.038, z + 0.038],
-                    iron,
-                );
-            }
-        }
-        for z in [0., 3.9] {
-            self.timber(
-                surface,
-                [0., 4., 0.044, 0.092, z, z + 0.1],
-                [0.351, 0.172, 0.093],
-            );
-        }
-    }
-
     fn boardwalk(&self, surface: &mut SurfaceMeshData, x: i32) {
-        self.deck(surface, x);
-        // Tie the rope to the lake side only. The path into town and the
-        // whole north edge remain open. Leave gaps at both landing ends.
-        if matches!(x, 18 | 20 | 22) {
-            self.quay(surface, x);
-            atlas_art::append(
-                surface,
-                "fence",
-                self.point(2., 0.074, 3.99),
-                [2. * self.u, 1.7 * self.v, 1.7 * self.v],
-                0.,
-            );
-        }
-    }
+        use bevy::math::{Quat, Vec3};
+        use super::housewares::Suite;
 
-    // Continue the deck's cedar stringers onto the sloped bank. Each
-    // fender lines up with a rope stanchion above. Its iron shoe disappears
-    // beneath the waterline, short of the first surfable square centre.
-    fn quay(&self, surface: &mut SurfaceMeshData, x: i32) {
-        let cedar = [0.26, 0.109, 0.047];
-        let iron = [0.059, 0.078, 0.092];
-        self.timber(
-            surface,
-            [0., 4., -0.49, -0.04, 3.97, 6.07],
-            [0.15, 0.17, 0.18],
-        );
-        for i in 0..2 {
-            let a = 2. * i as f32;
-            let tone = [0.97, 1.04, 0.92][(x as usize / 2 + i) % 3];
-            self.timber(
-                surface,
-                [a + 0.014, a + 1.986, -0.39, 0.018, 4.02, 6.18],
-                [0.49 * tone, 0.415 * tone, 0.336 * tone],
-            );
+        // One 32-pixel bay per dry plot. The ring is outboard of the clear
+        // walking strip. Fender lines lead to the water below the joists.
+        let unit = Vec3::new(self.u, self.v, self.v) / 8.;
+        let mut place = |name, a, d| {
+            let at = Vec3::from_array(self.point(a, 0., d));
+            Suite::Keelson.attach(surface, name, at, unit, Quat::IDENTITY);
+        };
+        place("Plank", 2., 4.);
+        if x == 14 {
+            place("Bearing", 3., 3.);
         }
-        self.timber(
-            surface,
-            [0., 4., 0.016, 0.049, 4., 6.21],
-            [0.63, 0.555, 0.425],
-        );
-        for mid in [0., 4.] {
-            if mid == 0. && x != 18 {
-                continue;
+        if matches!(x, 18 | 20 | 22) {
+            place("Crib", 2., 4.);
+            place("Pile", 0., 4.);
+            if x == 22 {
+                place("Pile", 4., 4.);
             }
-            self.timber(
-                surface,
-                [mid - 0.13, mid + 0.13, -0.48, 0.115, 6.09, 6.39],
-                cedar,
-            );
-            self.timber(
-                surface,
-                [mid - 0.15, mid + 0.15, -0.108, -0.035, 6.08, 6.41],
-                iron,
-            );
-            self.timber(
-                surface,
-                [mid - 0.14, mid + 0.14, 0.111, 0.14, 6.08, 6.4],
-                [0.54, 0.319, 0.144],
-            );
+            place(if x == 20 { "Ring" } else { "Fender" }, 2., 4.);
         }
     }
 
@@ -371,7 +320,8 @@ mod tests {
     #[test]
     fn quay_fenders_and_lamps_leave_the_boardwalk_open() {
         let mesh = render(&harbor()).solid;
-        assert!(mesh.positions.iter().any(|p| p[2] > 50. && p[1] < -2.));
+        assert!(mesh.positions.iter().any(|p| p[2] > 47. && p[1] < -2.));
+        assert!(mesh.positions.iter().all(|p| p[2] < 50. || p[1] >= 0.));
         assert!(
             crate::city_lights::collect(&mesh)
                 .iter()

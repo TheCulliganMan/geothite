@@ -18,7 +18,9 @@ enum Part {
 // on opposite halves. $80's leading $21 is the fascia of the south bank,
 // not a dry square: all four source WALK collision quadrants are WATER.
 fn raw(s: &VisualTileSource) -> Option<Part> {
-    if s.tileset_id.as_ref() != BANK || s.subtile_column >= 4 {
+    if !matches!(s.tileset_id.as_ref(), BANK | "mn_outdoor_headwaters_stairs")
+        || s.subtile_column >= 4
+    {
         return None;
     }
     match (s.metatile_id, s.subtile_row, s.tile_index) {
@@ -32,27 +34,12 @@ pub(crate) fn water_source(s: &VisualTileSource) -> bool {
     raw(s) == Some(Part::Fascia)
 }
 fn site(map: &str, p: IVec2, s: &VisualTileSource) -> Option<Part> {
-    let (left, right, north) = match map {
-        "MnR03C00R01" => (14, 18, 2),
-        "MnR06C00R01" => (13, 19, 8),
-        "MnR07C00R01" => (13, 22, 9),
-        _ => return None,
-    };
-    let x = p.x.div_euclid(4);
-    let y = p.y.div_euclid(4);
-    if !(left..right).contains(&x)
-        || s.subtile_column != p.x.rem_euclid(4) as u8
+    if s.subtile_column != p.x.rem_euclid(4) as u8
         || s.subtile_row != p.y.rem_euclid(4) as u8
+        || !crystal_render_api::winter_scenery::causeway_panel(
+            map, &s.tileset_id, p.x, p.y, s.metatile_id, s.tile_index,
+        )
     {
-        return None;
-    }
-    let block = match y - north {
-        0 => 0x82,
-        2 => 0x81,
-        3 => 0x80,
-        _ => return None,
-    };
-    if s.metatile_id != block {
         return None;
     }
     raw(s)
@@ -89,10 +76,10 @@ pub(super) fn reserve(
             frame.scenery_map_at(other.column, other.row) == map
                 && match part {
                     Part::Fascia => {
-                        other.source.tileset_id.as_ref() == BANK && other.source.tile_index == 0x14
+                        other.source.tileset_id == t.source.tileset_id && other.source.tile_index == 0x14
                     }
                     _ => {
-                        other.source.tileset_id.as_ref() == BANK && other.source.tile_index == 0x06
+                        other.source.tileset_id == t.source.tileset_id && other.source.tile_index == 0x06
                     }
                 }
         };
@@ -134,7 +121,7 @@ pub(super) fn restore_profile(placements: &[Course], shapes: &mut [CellShape]) {
     }
 }
 
-fn model(mesh: &mut SurfaceMeshData, b: [f32; 4], part: Part, snow: bool) {
+fn model(mesh: &mut SurfaceMeshData, b: [f32; 4], part: Part, snow: bool, at: IVec2) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
@@ -156,6 +143,9 @@ fn model(mesh: &mut SurfaceMeshData, b: [f32; 4], part: Part, snow: bool) {
             // the two-glyph drawing, with grain shadow and pale end grain or
             // a snow cap. All native 16px bollard squares remain WALL.
             let centers = [w + u * 0.5, n + v * 0.5];
+            let grain = super::new_bark::lattice(at.x + 27, at.y - 9);
+            let tall = at.x.rem_euclid(4) == 0;
+            let height = if tall { 1.124 } else { 0.89 + 0.127 * grain };
             let ring = |radius: f32, h: f32| {
                 let a = radius * 0.52;
                 [
@@ -168,31 +158,49 @@ fn model(mesh: &mut SurfaceMeshData, b: [f32; 4], part: Part, snow: bool) {
                     [-radius, a],
                     [-radius, -a],
                 ]
-                .map(|p| [centers[0] + u * p[0], h * u, centers[1] + v * p[1]])
+                .map(|p| [centers[0] + u * p[0], h * u * height, centers[1] + v * p[1]])
             };
             let rims = [
                 ring(0.29, 0.),
                 ring(0.29, 0.07),
                 ring(0.25, 0.11),
-                ring(0.25, 0.94),
-                ring(0.21, 1.02),
-                ring(0.19, 1.05),
+                ring(0.234, 0.66),
+                ring(0.256, 0.68),
+                ring(0.256, 0.796),
+                ring(0.232, 0.812),
+                ring(0.231, 0.934),
+                ring(0.202, 1.012),
+                ring(0.158, 1.023),
+                ring(0.126, 1.027),
+                ring(0.095, 1.030),
+                ring(0.061, 1.033),
             ];
+            let band = if tall { [0.59, 0.308, 0.081] } else { [0.083, 0.144, 0.161] };
             for (course, pair) in rims.windows(2).enumerate() {
-                let ink = if course == 0 {
-                    dark
-                } else if course >= 3 {
-                    end
-                } else {
-                    wood
+                let ink = match course {
+                    0 | 3 => dark,
+                    4 => band,
+                    5 => band.map(|c| c * 1.47),
+                    7.. if snow => end,
+                    8 | 10 => end.map(|c| c * 0.73),
+                    9.. => end,
+                    _ => wood.map(|c| c * (0.76 + grain * 0.26)),
                 };
                 for i in 0..8 {
                     let j = (i + 1) % 8;
                     let dx = pair[0][j][0] - pair[0][i][0];
                     let dz = pair[0][j][2] - pair[0][i][2];
                     let length = (dx * dx + dz * dz).sqrt();
-                    let normal = [dz / length, 0., -dx / length];
-                    let shade = 0.84 + 0.12 * normal[0] - 0.04 * normal[2];
+                    let along = bevy::math::Vec3::new(dx / length, 0., dz / length);
+                    let up = bevy::math::Vec3::from_array(pair[1][i])
+                        - bevy::math::Vec3::from_array(pair[0][i]);
+                    let normal = up.cross(along).normalize().to_array();
+                    let tone = if course == 2 && (at.x + i as i32).rem_euclid(3) == 1 {
+                        0.82
+                    } else {
+                        1.
+                    };
+                    let shade = tone * (0.84 + 0.12 * normal[0] + 0.1 * normal[1] - 0.04 * normal[2]);
                     super::append_quad(
                         mesh,
                         [pair[0][i], pair[1][i], pair[1][j], pair[0][j]],
@@ -202,7 +210,7 @@ fn model(mesh: &mut SurfaceMeshData, b: [f32; 4], part: Part, snow: bool) {
                     );
                 }
             }
-            let t = rims[5];
+            let t = rims[12];
             for corners in [[0, 7, 2, 1], [7, 6, 3, 2], [6, 5, 4, 3]] {
                 super::append_quad(
                     mesh,
@@ -257,7 +265,7 @@ pub(super) fn append(
             y,
             g.uv(p.donor % g.width, p.donor / g.width),
         );
-        model(&mut mesh.solid, b, p.part, snow);
+        model(&mut mesh.solid, b, p.part, snow, at);
         claimed[p.index] = true;
         mesh.authored_cells[p.index] = Some(OWNER);
     }
@@ -302,7 +310,7 @@ mod tests {
                             if let Some(part) = q {
                                 counts[part as usize] += 1;
                                 let mut mesh = SurfaceMeshData::default();
-                                model(&mut mesh, [0., 8., 0., 8.], part, true);
+                                model(&mut mesh, [0., 8., 0., 8.], part, true, IVec2::new(bx, by));
                                 assert!(
                                     mesh.positions.iter().all(|p| p[0] >= 0.
                                         && p[0] <= 8.

@@ -18,8 +18,7 @@ pub(crate) fn fishing_pier(map: &str) -> &'static [[i32; 2]] {
 }
 
 /// A promenade panel needs all sixteen dry cells on its owning map.
-pub(crate) fn supports_panel(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
-    let map = frame.map_id.as_ref();
+pub(crate) fn supports_panel(frame: &VisualWorldFrame, map: &str, tile: &VisualTile) -> bool {
     frame.source_map_at(tile.column, tile.row) == map
         && !crate::cave_water::live_outdoor_water(tile, map)
         && !matches!(tile.source.metatile_id, 0x35 | 0x76 | 0x79 | 0x7a)
@@ -43,7 +42,8 @@ pub(super) fn pier_depth(
             continue;
         }
         if !(0..16).all(|i| {
-            cells[(y + i / 4) * cols + x + i % 4].is_some_and(|tile| supports_panel(frame, tile))
+            cells[(y + i / 4) * cols + x + i % 4]
+                .is_some_and(|tile| supports_panel(frame, &frame.map_id, tile))
         }) {
             continue;
         }

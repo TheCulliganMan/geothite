@@ -6280,9 +6280,11 @@
       "sprite": "SPRITE_FISHER",
       "facing": "south",
       "lines": [
-        "Cast your line",
-        "past the breakers",
-        "for lake trout."
+        "Eyes on my float.",
+        "Missed a whole",
+        "freighter.",
+        "How do you miss",
+        "a whole boat?"
       ]
     },
     {

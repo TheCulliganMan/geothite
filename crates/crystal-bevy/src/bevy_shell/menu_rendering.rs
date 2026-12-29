@@ -639,7 +639,7 @@ fn load_visible_title_main_menu_frame(
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
     if let Some(opening) = &title.northstar_opening {
-        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root, images)?;
         let pixels = art.menu_pixels(opening, northstar_menu::title(runtime_shell, title)?);
         return Ok(trainer_card_sprite_frame(pixels, images));
     }
@@ -774,7 +774,7 @@ fn load_visible_continue_screen_frame(
         .as_ref()
         .and_then(|title| title.northstar_opening.as_ref())
     {
-        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root, images)?;
         let overlay = northstar_menu::resume(runtime_shell, continue_screen)?;
         let pixels = art.menu_pixels(opening, overlay);
         return Ok(trainer_card_sprite_frame(pixels, images));
@@ -897,7 +897,7 @@ fn spawn_visible_credits_screen(
 ) -> Result<()> {
     if let Some(ceremony) = credits.hall_of_fame.as_ref() {
         let frame =
-            render_visible_hall_of_fame_screen(runtime_shell, ceremony, rendered_art, images)?;
+            render_visible_hall_of_fame_screen(Some(commands), runtime_shell, ceremony, rendered_art, images)?;
         commit_presented_fullscreen_frame(
             commands,
             rendered_art,
@@ -1178,6 +1178,8 @@ fn spawn_trainer_card_screen(
         commit_presented_fullscreen_frame(
             commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient, 4.2, images,
         )?;
+        #[cfg(feature = "voxel-view")]
+        player_creator::live::trainer_card(commands, rendered_art, images, snapshot, runtime_shell);
         return Ok(());
     }
     let key = trainer_card_art_key(
@@ -1231,6 +1233,8 @@ fn spawn_trainer_card_screen(
         4.2,
         images,
     )?;
+    #[cfg(feature = "voxel-view")]
+    player_creator::live::trainer_card(commands, rendered_art, images, snapshot, runtime_shell);
     Ok(())
 }
 
@@ -2207,6 +2211,8 @@ fn spawn_visible_gender_selection_screen(
             commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient,
             PRESENTED_FULLSCREEN_BASE_Z, images,
         )?;
+        #[cfg(feature = "voxel-view")]
+        player_creator::live::new_game(commands, rendered_art, images, gender, false);
         return Ok(());
     }
     let key = GenderArtKey {
@@ -3163,14 +3169,23 @@ fn spawn_visible_oak_intro_screen(
     let mut key = oak_intro_art_key(oak_intro, trainer.player_gender);
     key.appearance = trainer.player_appearance;
     key.northstar_view = northstar_volume::View::selected(rendered_art.portraits.enabled);
+    #[cfg(feature = "voxel-view")]
+    let subject = northstar_portrait::Subject::resolve(
+        rendered_art, &runtime_shell.asset_root, oak_intro, trainer, images,
+    );
+    #[cfg(feature = "voxel-view")]
+    let layered = subject.is_some();
+    #[cfg(not(feature = "voxel-view"))]
+    let layered = false;
     let cached = rendered_art.oak_intro_cache.contains_key(&key);
     if !cached && !rendered_art.oak_intro_errors.contains_key(&key) {
-        match load_oak_intro_screen_frame(
+        match compose_oak_intro_screen(
             &runtime_shell.asset_root,
             oak_intro,
             trainer,
             rendered_art,
             images,
+            layered,
         ) {
             Ok(frame) => {
                 rendered_art.oak_intro_errors.remove(&key);
@@ -3206,6 +3221,11 @@ fn spawn_visible_oak_intro_screen(
         PRESENTED_FULLSCREEN_BASE_Z,
         images,
     )?;
+    #[cfg(feature = "voxel-view")]
+    if let Some(subject) = subject {
+        subject.spawn(commands, oak_intro);
+        return Ok(());
+    }
     // Repaint the moving subject above the cached dialogue. Animation
     // neither recompiles glyphs nor adds time to the text-page cache key.
     if cached && rendered_art.portraits.enabled
@@ -3251,12 +3271,24 @@ fn oak_intro_art_key(oak_intro: &VisibleOakIntroSequence, player_gender: u8) -> 
     }
 }
 
+#[cfg(test)]
 fn load_oak_intro_screen_frame(
     asset_root: &AssetRoot,
     oak_intro: &VisibleOakIntroSequence,
     trainer: &crate::RuntimeTrainerSnapshot,
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
+) -> Result<SpriteFrame> {
+    compose_oak_intro_screen(asset_root, oak_intro, trainer, rendered_art, images, false)
+}
+
+fn compose_oak_intro_screen(
+    asset_root: &AssetRoot,
+    oak_intro: &VisibleOakIntroSequence,
+    trainer: &crate::RuntimeTrainerSnapshot,
+    rendered_art: &mut RenderedTilesetArt,
+    images: &mut Assets<Image>,
+    layered: bool,
 ) -> Result<SpriteFrame> {
     let assets = asset_root.runtime_assets();
     let font = boot_font::BootFont::load(asset_root)?;
@@ -3265,7 +3297,9 @@ fn load_oak_intro_screen_frame(
     let height = TIME_SET_SCREEN_TILE_HEIGHT * SOURCE_TILE_SIZE;
     let mut data = vec![255_u8; width * height * 4];
 
-    if let Some(sprite_frame) =
+    if layered {
+        data.copy_from_slice(northstar_portrait::backdrop().as_raw());
+    } else if let Some(sprite_frame) =
         oak_intro_sprite_frame(rendered_art, asset_root, oak_intro, trainer, images)
     {
         let sprite_image = images
@@ -4657,6 +4691,7 @@ fn render_playfield(
             );
         if tileset_art.portraits.enabled != portraits {
             tileset_art.portraits.enabled = portraits;
+            rendered.dialog_key = None;
             tileset_art.northstar_opening_art = None;
             tileset_art.keepsakes_movie = None;
             tileset_art.northstar_portrait = None;
@@ -5624,6 +5659,7 @@ fn render_playfield(
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         entries.hash(&mut hasher);
         illustration.hash(&mut hasher);
+        tileset_art.portraits.enabled.hash(&mut hasher);
         // Shop entries describe the complete message, while its pixels
         // come from the typewriter. Do not retain the initial blank page
         // when only the revealed character count has changed.

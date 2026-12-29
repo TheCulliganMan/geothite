@@ -26,20 +26,20 @@ fn lamp(color:[f32;3],lux:f32,from:[f32;3])->Lamp {
 }
 fn profile(environment:VisualBattleEnvironment)->Rig {
     use VisualBattleEnvironment::*;
-    // A stable world-space key is the actual sun/room source. Sky bounce
-    // fills shadowed faces and a much weaker directional reflection separates
-    // the silhouette. Never attach lights to a moving attack camera.
+    // Keep fill low across the ground to pick up vertical relief and
+    // shaded faces. The higher key still defines the floor and cast shadows.
+    // Never attach lights to a moving attack camera.
     match environment {
         Meadow=>Rig {
             ambient:[0.95,0.97,1.0],cd_m2:2650.0,
             key:lamp([1.0,0.94,0.84],11500.0,[-7.,12.,8.]),
-            fill:lamp([0.88,0.94,1.0],3000.0,[10.,5.,8.]),
+            fill:lamp([0.88,0.94,1.0],3000.0,[10.,3.,8.]),
             rim:lamp([1.0,0.97,0.89],2950.0,[8.,6.,-11.]),
         },
         Forest=>Rig {
             ambient:[0.87,0.94,0.95],cd_m2:2150.0,
             key:lamp([1.0,0.91,0.78],9200.0,[-6.,14.,7.]),
-            fill:lamp([0.78,0.90,0.96],1800.0,[10.,7.,5.]),
+            fill:lamp([0.78,0.90,0.96],1800.0,[10.,4.,5.]),
             rim:lamp([0.98,1.0,0.88],2200.0,[9.,9.,-10.]),
         },
         Ice=>Rig {
@@ -47,25 +47,25 @@ fn profile(environment:VisualBattleEnvironment)->Rig {
             // Do not bleach blue/white Pok?mon into a pale flat silhouette.
             ambient:[0.87,0.94,1.0],cd_m2:2250.0,
             key:lamp([0.97,0.98,1.0],10300.0,[-9.,11.,7.]),
-            fill:lamp([0.73,0.85,1.0],2050.0,[11.,7.,5.]),
+            fill:lamp([0.73,0.85,1.0],2050.0,[11.,4.,5.]),
             rim:lamp([1.0,0.95,0.85],2350.0,[8.,7.,-11.]),
         },
         Water=>Rig {
             ambient:[0.83,0.94,1.0],cd_m2:2150.0,
             key:lamp([1.0,0.95,0.85],11100.0,[-8.,12.,7.]),
-            fill:lamp([0.70,0.87,1.0],2250.0,[10.,6.,6.]),
+            fill:lamp([0.70,0.87,1.0],2250.0,[10.,3.,6.]),
             rim:lamp([0.87,0.98,1.0],2300.0,[8.,7.,-11.]),
         },
         Cave=>Rig {
             ambient:[0.83,0.90,1.0],cd_m2:2050.0,
             key:lamp([1.0,0.89,0.75],7400.0,[-8.,10.,10.]),
-            fill:lamp([0.76,0.86,1.0],1700.0,[10.,6.,4.]),
+            fill:lamp([0.76,0.86,1.0],1700.0,[10.,3.5,4.]),
             rim:lamp([0.79,0.89,1.0],1850.0,[7.,5.,-10.]),
         },
         Interior=>Rig {
             ambient:[1.0,0.96,0.91],cd_m2:2350.0,
             key:lamp([1.0,0.92,0.80],8500.0,[-6.,14.,7.]),
-            fill:lamp([0.88,0.94,1.0],1850.0,[10.,8.,5.]),
+            fill:lamp([0.88,0.94,1.0],1850.0,[10.,4.5,5.]),
             rim:lamp([1.0,0.96,0.88],1450.0,[8.,9.,-10.]),
         },
     }
@@ -132,7 +132,20 @@ impl Outdoor {
         rig.key.lux *= cycle.direct_gain * (1. - 0.46 * cloud);
         // Keep the sun on the field's arc with enough elevation to clear
         // the surrounding trees even in the low morning and evening light.
-        rig.key.from = cycle.direction.normalize().lerp(rig.key.from.normalize(), 0.26);
+        rig.key.from = cycle
+            .direction
+            .normalize()
+            .lerp(rig.key.from.normalize(), 0.26)
+            .normalize();
+        // The eastern sun used to line up with the fill, leaving both lamps
+        // on the same cheek. Sweep the bounce across the front of the stage
+        // as the sun crosses overhead, keeping its elevation and energy.
+        let reach = rig.fill.from.x.hypot(rig.fill.from.z);
+        let lateral = (-1.8 * rig.key.from.x).clamp(-1.0, 1.0);
+        rig.fill.from.x *= lateral;
+        rig.fill.from.z = (reach * reach - rig.fill.from.x * rig.fill.from.x)
+            .max(0.0)
+            .sqrt();
         rig.fill.color = tint(rig.fill.color, cycle.ambient, 0.49);
         rig.fill.lux *= 0.48 + 0.52 * cycle.ambient_gain + 0.12 * cloud;
         rig.rim.color = tint(rig.rim.color, cycle.direct, 0.58);
@@ -270,6 +283,28 @@ mod tests {
             profile(VisualBattleEnvironment::Meadow).key.color[2]);
         assert!(profile(VisualBattleEnvironment::Water).fill.color[2]>
             profile(VisualBattleEnvironment::Water).fill.color[0]);
+    }
+
+    #[test]
+    fn sky_fill_stays_opposite_the_sun_at_a_stable_height() {
+        let frame = VisualBattleFrame {
+            map_id: Arc::from("MnR01C00R00"),
+            environment: VisualBattleEnvironment::Meadow,
+            ..default()
+        };
+        let base = profile(frame.environment);
+        for hour in [7, 12, 17] {
+            let clock = VisualWorldClock {
+                minute_of_day: Some(hour * 60),
+                second_of_minute: 0,
+            };
+            let sky = Outdoor::sample(&frame, Some(&clock), None).expect("outdoor route");
+            let rig = sky.illuminate(base);
+            assert!(rig.key.from.x * rig.fill.from.x < 0.0);
+            assert!(rig.fill.from.z > 0.0);
+            let elevation = rig.fill.from.normalize().y;
+            assert!((elevation - base.fill.from.normalize().y).abs() < 1e-5);
+        }
     }
 
     #[test]

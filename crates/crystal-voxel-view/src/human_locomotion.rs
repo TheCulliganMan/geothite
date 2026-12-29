@@ -420,6 +420,15 @@ fn step(phase: f32, run: f32) -> (f32, f32, f32) {
     }
 }
 
+/// Follow the separation of the legs. On a run both shoes can be on the
+/// return arc together. Only a small part of that shared forward motion
+/// should reach the arms, which still have to counterbalance each other.
+fn arm_swing(phase: f32, run: f32) -> Vec2 {
+    let reach = Vec2::new(step(phase, run).0, step(phase + PI, run).0) / (0.20 + 0.14 * run);
+    let common = 0.5 * (reach.x + reach.y);
+    reach - Vec2::splat(0.84 * common)
+}
+
 /// Sparse world publications can leave the skin playing a completed stride
 /// while the authoritative root has already reached its destination. Never
 /// replay an old planted shoe across that held ground. Smooth only the
@@ -667,7 +676,17 @@ impl HumanLocomotion {
             .unwrap_or(Mat4::IDENTITY);
         pose[hips].translation = parent.inverse().transform_point3(desired);
         let style = self.style;
-        let twist = 0.045 * style.twist * phase.sin();
+        // The pelvis turns toward the leading shoe. Shoulders counterturn
+        // with the arm swing, a little behind the hips. Sampling the same
+        // continuous path twice preserves the lag across a phase wrap and
+        // at every cadence without accumulating another animation clock.
+        let reach = arm_swing(phase, run);
+        let follow = arm_swing(phase - 0.38, run);
+        let split = 0.5 * (reach.x - reach.y);
+        let trailing_split = 0.5 * (follow.x - follow.y);
+        let twist = -0.044 * style.twist * split;
+        let counterturn = style.twist * (0.094 + 0.028 * run)
+            * (0.72 * split + 0.28 * trailing_split);
         let roll = (0.016 + 0.010 * run) * style.twist * phase.sin();
         rotate_world(
             rig,
@@ -683,7 +702,7 @@ impl HumanLocomotion {
             chest,
             Quat::from_euler(
                 EulerRot::YXZ,
-                -0.078 * style.twist * (phase - 0.12).sin(),
+                counterturn,
                 lean + 0.005 * (2. * phase - 0.16).sin(),
                 -roll * 1.7,
             ),
@@ -694,7 +713,7 @@ impl HumanLocomotion {
             rig.skin_nodes[rig.head_joint],
             Quat::from_euler(
                 EulerRot::YXZ,
-                -twist + 0.078 * style.twist * (phase - 0.12).sin(),
+                -twist - counterturn + 0.018 * (split - trailing_split),
                 -lean + 0.004 * (2. * phase - 0.65).sin(),
                 roll * 0.6,
             ),
@@ -708,24 +727,27 @@ impl HumanLocomotion {
             let sign = if side == 0 { 1. } else { -1. };
             let [upper, lower, wrist] = self.arms[side];
             let arm_phase = phase + side as f32 * PI;
-            // Running's short stance is asymmetric in time. A cosine swings
-            // both arms through neutral while the legs are still far apart.
-            // Oppose the actual foot trajectory so hands and legs stay in
-            // counterbalance at every walk/run blend, including toe-off.
-            let swing_span = 0.20 + 0.14 * run;
-            let swing = step(arm_phase, run).0 / swing_span;
-            let delayed = step(arm_phase - 0.35, run).0 / swing_span;
+            let swing = reach[side];
+            let delayed = follow[side];
+            // The elbow clears the hip on the backswing and the palm
+            // travels slightly inboard on the forward arc.
+            let arc = sign * (0.023 + 0.025 * run) * style.swing;
             rotate_world(
                 rig,
                 pose,
                 upper,
-                Quat::from_rotation_x(swing * (0.30 + 0.34 * run) * style.swing),
+                Quat::from_euler(
+                    EulerRot::YXZ,
+                    -arc * 0.68,
+                    swing * (0.30 + 0.34 * run) * style.swing,
+                    arc * (0.35 + 0.65 * swing),
+                ),
             );
             // The elbow folds into the forward swing and opens on return.
             // A small phase lag at the wrist carries the hand through reversal
             // instead of moving the entire arm as one rigid pendulum.
-            let fold =
-                (0.08 + 0.60 * run + (0.10 + 0.18 * run) * (0.5 - 0.5 * swing)) * style.elbow;
+            let bend = 0.5 - 0.5 * (0.60 * swing + 0.40 * delayed);
+            let fold = (0.08 + 0.60 * run + (0.10 + 0.18 * run) * bend) * style.elbow;
             // Each standing manner supplies its own elbow plane. Flex around
             // that plane's hinge, rather than turning every forearm around
             // world X: a relaxed upper-arm swivel must not become elbow twist
@@ -756,7 +778,8 @@ impl HumanLocomotion {
                 rig,
                 pose,
                 wrist,
-                Quat::from_rotation_x((0.16 + 0.10 * run) * (delayed - swing)),
+                Quat::from_rotation_x((0.16 + 0.10 * run) * (delayed - swing))
+                    * Quat::from_rotation_y(-sign * delayed * (0.036 + 0.021 * run)),
             );
             let leg = self.legs[side];
             let (target, pitch) = targets[side];
@@ -804,7 +827,6 @@ impl HumanLocomotion {
         self.fit_hips_to_feet(desired, feet.map(|(point, _)| point), 0.003 * units)
     }
 
-    #[cfg(any(test, feature = "people-review"))]
     pub(super) fn sole_contacts(
         &self,
         rig: &PersonRig,

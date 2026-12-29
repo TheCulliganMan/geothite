@@ -6438,6 +6438,7 @@ Transform::from_xyz(
                 center_y,
                 6.0,
             ),),
+        menu_pokemon::Portrait,
         FieldCommandMarker,
     ));
     let tiles = visible_egg_hatch_tiles(rendered_art, asset_root, images)?;
@@ -9880,6 +9881,8 @@ fn spawn_visible_name_entry_screen(
             commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient,
             PRESENTED_FULLSCREEN_BASE_Z, images,
         )?;
+        #[cfg(feature = "voxel-view")]
+        player_creator::live::new_game(commands, rendered_art, images, draft, true);
         return Ok(());
     }
     let northstar = startup_policy::is_minnesota(&runtime_shell.runtime);

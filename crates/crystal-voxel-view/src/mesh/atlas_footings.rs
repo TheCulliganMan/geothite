@@ -24,7 +24,25 @@ pub(super) fn append(
         "market" | "bakery" => (2.082, 1.542, 1.051),
         _ => return,
     };
-    let lawn = matches!(key, "cottage" | "boathouse");
+    contact(
+        out,
+        [x - half * sx, x + half * sx, z - rear * sz, z + front * sz],
+        [west, east, north, south],
+        [u, v],
+        matches!(key, "cottage" | "boathouse"),
+        snow,
+    );
+}
+
+/// Horizontal contact shadow and a dressed stone lip around a wall course.
+pub(super) fn contact(
+    out: &mut SurfaceMeshData,
+    [left, right, back, front]: [f32; 4],
+    [west, east, north, south]: [f32; 4],
+    [u, v]: [f32; 2],
+    lawn: bool,
+    snow: bool,
+) {
     let ground = if lawn {
         [0.239, 0.308, 0.11, 1.]
     } else {
@@ -41,10 +59,10 @@ pub(super) fn append(
     let ground = if snow { [0.78, 0.86, 0.92, 1.] } else { ground };
     let ground_shadow = if snow { [0.37, 0.48, 0.58, 1.] } else { shade };
     let ring = |pad: f32, h: f32| {
-        let a = (x - half * sx - pad * u).max(west);
-        let b = (x + half * sx + pad * u).min(east);
-        let n = (z - rear * sz - pad * v).max(north);
-        let s = (z + front * sz + pad * v).min(south);
+        let a = (left - pad * u).max(west);
+        let b = (right + pad * u).min(east);
+        let n = (back - pad * v).max(north);
+        let s = (front + pad * v).min(south);
         [[a, n], [a, s], [b, s], [b, n]].map(|[a, b]| [a, h * v, b])
     };
     let outer = ring(0.437, 0.074);

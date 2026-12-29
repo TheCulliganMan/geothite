@@ -322,7 +322,7 @@ impl Plan<'_> {
         let (stock, sign) = match name {
             "HillSupplies" => (GEAR, "storePack"),
             "DockSupplies" => (["storeFlasks", "dispensaryBlue"], "displaybottle"),
-            "LakeOutfitter" => (["displayreel", "displaybait"], "displaytrout"),
+            "LakeOutfitter" => (["displayreel", "displaybait"], "displayrillbow"),
             "PointOutfitter" => (["storeFlasks", "displaycup"], "displaybottle"),
             "ToolExchange" => (["displaymallet", "galleryplanes"], "displaygear"),
             "MaritimeCoop1F" => (CARGO, "storeChest"),

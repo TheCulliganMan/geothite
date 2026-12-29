@@ -105,6 +105,13 @@ struct Variation {
     tint: [f32; 3],
     offset: [f32; 2],
 }
+
+impl Variation {
+    fn northwoods_phase(self) -> f32 {
+        self.turn + self.height * 6.8
+    }
+}
+
 fn variation(x: i32, z: i32) -> Variation {
     let mut value = (x as u32).wrapping_mul(0x9e3779b9) ^ (z as u32).wrapping_mul(0x85ebca6b);
     value ^= value >> 16;
@@ -262,7 +269,7 @@ pub(crate) fn append_family_canopy(
     let mut detail = CrownDetail::FullOnly;
     match family {
         GroveFamily::Minnesota { tree, .. } => {
-            detail = tree.append(&mut mesh.solid, bounds, base, tile, coordinates);
+            detail = tree.append(&mut mesh.solid, bounds, base, tile, coordinates, neighbors);
         }
         GroveFamily::JohtoPine => {
             pine::append_canopy(mesh, bounds, base, tile, coordinates, neighbors)
@@ -294,7 +301,9 @@ pub(crate) fn instance_width_ratio(
     coordinates: [i32; 2],
     prototype: [i32; 2],
 ) -> f32 {
-    if family == GroveFamily::KantoDeciduous {
+    if matches!(family, GroveFamily::Minnesota { .. }) {
+        variation(coordinates[0], coordinates[1]).width / variation(prototype[0], prototype[1]).width
+    } else if family == GroveFamily::KantoDeciduous {
         deciduous::width_ratio(coordinates, prototype)
     } else if family == GroveFamily::ParkBroadleaf {
         park_tree::dimensions(1., 1., coordinates).1 / park_tree::dimensions(1., 1., prototype).1
@@ -304,12 +313,23 @@ pub(crate) fn instance_width_ratio(
 }
 
 pub(crate) fn instance_turn(family: GroveFamily, coordinates: [i32; 2]) -> f32 {
-    if family == GroveFamily::KantoDeciduous {
+    if matches!(family, GroveFamily::Minnesota { .. }) {
+        variation(coordinates[0], coordinates[1]).northwoods_phase()
+    } else if family == GroveFamily::KantoDeciduous {
         deciduous::turn(coordinates)
     } else if family == GroveFamily::ParkBroadleaf {
         -park_tree::phase(coordinates)
     } else {
         variation(coordinates[0], coordinates[1]).turn
+    }
+}
+
+pub(crate) fn placement_turn(family: GroveFamily, at: [i32; 2], neighbors: [bool; 4]) -> f32 {
+    let phase = instance_turn(family, at);
+    if matches!(family, GroveFamily::Minnesota { .. }) {
+        northwoods::leader(phase, neighbors)
+    } else {
+        phase
     }
 }
 

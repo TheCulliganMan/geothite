@@ -53,20 +53,28 @@ impl Sprite {
         ] {
             self.manor_ivy(x, y, n);
         }
-        for (x, y) in [(52, 21), (146, 12), (199, 106)] {
+        // Three cast Owletch finials. Carry the chevrons, white eye
+        // masks and forked wing tips from the MN_F148 drawing.
+        for (x, y) in [(48, 14), (138, 5), (195, 99)] {
             self.motif(
-                x,
-                y,
+                x, y,
                 &[
-                    "     ooo  ",
-                    "    o=#oo.",
-                    "   oo===o ",
-                    "  o==..o  ",
-                    " o==..o   ",
-                    "o..ooo    ",
-                    "oo o o    ",
+                    "     ooooooo     ",
+                    "   oo==...==oo   ",
+                    "  o==..===..==o  ",
+                    "  o.++=...=++.o  ",
+                    " oo++++===++++oo ",
+                    "oo+ooo+...+ooo+oo",
+                    "o=+o#o+o=o+o#o+=o",
+                    "o=o+++o.+.o+++o=o",
+                    "o.oo=o=====o=oo.o",
+                    "o=o.o==+++==o.o=o",
+                    " o o o=...=o o o ",
+                    "     oo===oo     ",
+                    "    o==ooo==o    ",
+                    "    ooo   ooo    ",
                 ],
-                [SHALE[0], SHALE[1], SHALE[2], GOLD, LIGHT],
+                [LINE, 0x382d60, 0x86649f, GOLD | LIT, 0xede1ec],
             );
         }
     }

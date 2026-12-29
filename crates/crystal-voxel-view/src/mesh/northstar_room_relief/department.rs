@@ -1,14 +1,26 @@
 //! Five floor department store: physical purpose-specific products and
 //! continuous original counter runs. Every stock case is on an exact
 //! native WALL/MART_SHELF/COUNTER footprint; no walkable prop or new stair.
-use super::*;
+use std::f32::consts::{FRAC_PI_2, PI};
+
+use bevy::math::Quat;
+
+use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, Vec3, VisualWorldFrame};
+use super::{append_quad, finish, link, plans};
+use crate::mesh::housewares::{self, Stand};
 const DARK:Paint=[0.09,0.14,0.19];
-const WOOD:Paint=[0.45,0.25,0.12];
 const BRASS:Paint=[0.75,0.50,0.18];
-const STEEL:Paint=[0.35,0.49,0.54];
 const IVORY:Paint=[0.80,0.79,0.63];
-const GLASS:Paint=[0.19,0.39,0.45];
-fn index(p:&Plan)->Option<usize>{(1..=5).find(|i|p.map==format!("MnMinneapolisDepartmentStore{i}F")).map(|i|i-1)}
+fn index(p: &Plan) -> Option<usize> {
+    match p.map.as_str() {
+        "MnMinneapolisDepartmentStore1F" => Some(0),
+        "MnMinneapolisDepartmentStore2F" => Some(1),
+        "MnMinneapolisDepartmentStore3F" => Some(2),
+        "MnMinneapolisDepartmentStore4F" => Some(3),
+        "MnMinneapolisDepartmentStore5F" => Some(4),
+        _ => None,
+    }
+}
 fn palette(i:usize)->(Paint,Paint){[([0.42,0.28,0.16],[0.27,0.48,0.55]),([0.50,0.67,0.67],[0.20,0.47,0.52]),([0.47,0.31,0.15],[0.43,0.30,0.54]),([0.38,0.48,0.27],[0.58,0.68,0.34]),([0.38,0.49,0.55],[0.12,0.36,0.52])][i]}
 pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool{
     let Some(i)=index(p) else{return false;};
@@ -63,101 +75,121 @@ fn groups(p:&Plan)->Vec<Group>{
     }}
     out
 }
-fn cabinet(k:&mut Kit<'_>,body:Paint,trim:Paint,height:f32){
-    for x in [0.6,13.9]{for z in [0.8,13.5]{k.block([x,x+1.3,0.,height-0.7,z,z+1.2],DARK);}}
-    k.block([0.65,15.35,0.8,height-0.65,0.8,15.2],body);
-    k.block([0.25,15.75,height-0.65,height,0.3,15.7],trim);
-    for x in [1.,8.2]{
-        k.block([x,x+6.6,1.1,height-1.2,15.2,15.45],DARK);
-        k.block([x+0.35,x+6.25,1.45,height-1.55,15.45,15.58],body);
-        k.block([x+2.4,x+4.2,height-2.2,height-1.9,15.58,15.73],BRASS);
+struct Department {
+    placard: &'static str,
+    samples: [&'static str; 4],
+    companion: [&'static str; 4],
+}
+
+const LEVELS: [Department; 5] = [
+    Department {
+        placard: "Level1",
+        samples: ["mplsBallPair", "storePack", "cord", "mplsMist"],
+        companion: ["storeLantern", "rolledMap", "storeFlasks", "storeChest"],
+    },
+    Department {
+        placard: "Level2",
+        samples: ["vials", "firstAid", "medicine", "storeFlasks"],
+        companion: ["mplsMist", "Vitamins", "firstAid", "storeLetters"],
+    },
+    Department {
+        placard: "Level3",
+        samples: ["magnets", "mplsCarbon", "storeChest", "toolbox"],
+        companion: ["mplsCarbon", "nest", "storePack", "storeRolls"],
+    },
+    Department {
+        placard: "Level4",
+        samples: ["Balance", "Mortar", "Vitamins", "storePreserves"],
+        companion: ["storeFlasks", "Vitamins", "storeRolls", "tins"],
+    },
+    Department {
+        placard: "Level5",
+        samples: ["discs", "mplsCases", "storeLetters", "mplsCases"],
+        companion: ["mplsCases", "discs", "discs", "storeChest"],
+    },
+];
+
+// These are addresses within the source plan. In particular the fifth-floor
+// register faces away from the open centre of the listening booth.
+fn counter(i: usize, x: usize, z: usize) -> (&'static str, f32) {
+    match (i, x, z) {
+        (0, 9, 1) | (2, 5, 1) => ("storeLedger", -FRAC_PI_2),
+        (0, 12, 1) | (2, 8, 1) => ("storeCounter", FRAC_PI_2),
+        (0, 10, 2) => ("mplsBallPair", 0.),
+        (2, 6, 2) => ("magnets", 0.),
+        (0, 11, 2) | (2, 7, 2) => ("storeRegister", 0.),
+        (0, 12, 2) | (2, 8, 2) => ("storeChime", 0.),
+        (1 | 3, 13, 4) | (4, 8, 4) => ("storeRegister", PI),
+        (1 | 3, 15, 4) | (4, 9, 4) => ("storeChime", PI),
+        (1, 14, 4) => ("firstAid", PI),
+        (3, 14, 4) => ("Mortar", PI),
+        (4, 7, 4) => ("discs", PI),
+        (_, _, 4) => ("storeEnd", PI),
+        (4, 9, 5) => ("storeCounter", FRAC_PI_2),
+        (_, _, 5) | (1, 12, 6) => ("storeCounter", -FRAC_PI_2),
+        (1, 13, 7) => ("storeFlasks", 0.),
+        (1, 14, 7) | (4, 7, 6) => ("storeWriting", 0.),
+        (1, 15, 7) | (4, 9, 6) => ("storeSprig", 0.),
+        (4, 8, 6) => ("mplsCases", 0.),
+        _ => ("storeEnd", 0.),
     }
 }
-fn product(k:&mut Kit<'_>,kind:usize,x:f32,z:f32,h:f32,which:usize){
-    match kind{
-        0=>{
-            if which%2==0{
-                // Poké Ball: real sphere with separate equatorial seam/tiny catch.
-                k.ring([x,z],&[(0.,h,DARK),(1.2,h+0.25,DARK),(1.9,h+1.0,IVORY),(2.0,h+1.7,IVORY),(2.04,h+1.83,DARK),(2.04,h+2.02,DARK),(1.93,h+2.24,[0.68,0.14,0.13]),(1.45,h+3.04,[0.70,0.19,0.13]),(0.,h+3.48,[0.80,0.26,0.18])]);
-                k.block([x-0.36,x+0.36,h+1.58,h+2.26,z+1.9,z+2.1],IVORY);
-            }else{
-                k.block([x-2.1,x+2.1,h,h+2.7,z-1.6,z+1.6],WOOD);
-                k.block([x-1.65,x+1.65,h+2.7,h+3.1,z-1.1,z+1.1],BRASS);
-                k.block([x-1.3,x+1.3,h+0.9,h+1.3,z+1.6,z+1.81],IVORY);
-            }
-        }
-        1=>{
-            // Medicine: sealed spray bottle / wrapped treatment kit.
-            if which%2==0 {
-                k.ring([x,z],&[(1.3,h,IVORY),(1.4,h+0.4,IVORY),(1.4,h+2.4,[0.23,0.63,0.63]),(0.65,h+3.0,IVORY),(0.65,h+3.6,DARK),(0.,h+3.6,DARK)]);
-                k.block([x-0.7,x+0.7,h+0.9,h+2.1,z+1.35,z+1.46],IVORY);
-            }else{
-                k.block([x-2.0,x+2.0,h,h+2.6,z-1.75,z+1.75],IVORY);
-                k.block([x-2.,x+2.,h+2.6,h+2.92,z-1.75,z+1.75],STEEL);
-                k.block([x-0.8,x+0.8,h+2.92,h+3.0,z-0.25,z+0.25],[0.64,0.17,0.17]);
-                k.block([x-0.25,x+0.25,h+2.92,h+3.0,z-0.8,z+0.8],[0.64,0.17,0.17]);
-            }
-        }
-        2=>{
-            // Held item gear: real horseshoe magnet and seed sample tray.
-            if which%2==0{
-                k.block([x-1.8,x+1.8,h,h+0.6,z-1.8,z-0.9],STEEL);
-                for xx in [x-1.5,x+0.8]{k.block([xx,xx+0.7,h,h+0.8,z-1.7,z+1.1],[0.56,0.15,0.14]);k.block([xx,xx+0.7,h,h+0.9,z+1.1,z+1.8],IVORY);}
-            }else{
-                k.block([x-2.0,x+2.0,h,h+0.65,z-1.7,z+1.7],WOOD);
-                for dx in [-1.,0.,1.]{k.ring([x+dx,z],&[(0.5,h+0.65,[0.37,0.46,0.15]),(0.57,h+1.05,[0.63,0.64,0.21]),(0.,h+1.4,[0.56,0.54,0.18])]);}
-            }
-        }
-        3=>{
-            // Distinct nutrition tubs, calibrated scales and sealed cap.
-            let c=if which%2==0{[0.42,0.63,0.32]}else{[0.63,0.51,0.22]};
-            k.ring([x,z],&[(1.45,h,IVORY),(1.6,h+0.3,IVORY),(1.6,h+2.2,c),(1.45,h+2.5,IVORY),(1.6,h+2.58,DARK),(1.6,h+2.9,DARK),(0.,h+2.95,DARK)]);
-            k.block([x-0.85,x+0.85,h+1.0,h+2.0,z+1.53,z+1.61],IVORY);
-        }
-        _=>{
-            // TM discs sit in a real reading cradle with raised display.
-            k.block([x-2.1,x+2.1,h,h+0.7,z-1.8,z+1.8],DARK);
-            k.ring([x,z],&[(1.65,h+0.7,STEEL),(1.65,h+0.94,[0.48,0.78,0.81]),(0.39,h+0.95,STEEL),(0.,h+0.95,DARK)]);
-            k.block([x-1.95,x+1.95,h+0.9,h+2.4,z-1.7,z-1.1],STEEL);
-            k.block([x-1.65,x+1.65,h+1.25,h+2.15,z-1.1,z-0.99],GLASS);
-        }
+
+fn furnishing(p: &Plan, level: usize, plot: &Plot) -> Option<(Stand, Quat)> {
+    let (x, z) = (plot.x, plot.z);
+    if plot.role == b'C' {
+        let (item, angle) = counter(level, x, z);
+        return Some((Stand::counter(item)?, Quat::from_rotation_y(angle)));
     }
+    let stock = &LEVELS[level];
+    let name = match (level, x, z) {
+        (2, 12, 6) => "mplsCarbon",
+        (2, 13, 6) => "magnets",
+        (2, 14, 6) => "storePack",
+        (2, 15, 6) => "storeRolls",
+        (3, 6 | 13, 4 | 6) => "Mortar",
+        (3, 12, 6) => "storeFlasks",
+        (3, 7 | 14, 4 | 6) => "storeRolls",
+        (3, 15, 6) => "Vitamins",
+        (_, _, 1) => stock.samples[x % 4],
+        _ if plot.role == b'S' => stock.companion[(x + z) % 4],
+        _ => stock.samples[(x + z) % 4],
+    };
+    let turn = match (level, x, z) {
+        (1, 3 | 7, 4 | 5) | (2, 5, 4..=7) => -FRAC_PI_2,
+        (1, 15, 5 | 6) => FRAC_PI_2,
+        _ => 0.,
+    };
+    let stand = Stand::stocked(&p.map, name, z == 1, z != 1 && z % 2 == 1)?;
+    Some((stand, Quat::from_rotation_y(turn)))
 }
-fn furnish(k:&mut Kit<'_>,p:&Plan,g:Group){
-    let i=index(p).unwrap();let(body,trim)=palette(i);
-    let height=if g.role==b'C'{7.1}else if g.role==b'S'{13.2}else{7.9};
-    let start=k.mesh.solid.positions.len();
-    k.block([0.,16.,0.,0.18,0.,16.],DARK);
-    cabinet(k,body,trim,height);
-    if g.role==b'C' {
-        // Actual cashier line, never inside the attendant's center of the
-        // U-shaped TM kiosk. A register appears only on a sufficiently
-        // wide native counter run, not on each endcap.
-        if g.rect[2]>=2{
-            k.block([5.,11.,height,height+2.05,3.2,10.6],DARK);
-            k.block([5.5,10.5,height+1.8,height+2.2,3.5,6.0],GLASS);
-            for x in [6.,8.,10.]{k.block([x,x+0.6,height+2.2,height+2.35,7.0,8.1],IVORY);}
+
+pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
+    let Some(p) = plots.first().map(|plot| &plans()[plot.plan]) else { return };
+    let Some(level) = index(p) else { return };
+    let floor = &LEVELS[level];
+    let unit = housewares::unit(grid);
+    for group in groups(p) {
+        let Some(parts) = link::group(mesh, grid, plots, group.role, group.rect) else { continue };
+        let [x, z, width, depth] = group.rect;
+        if group.role == b'D' && width == 2 && depth == 2 {
+            let start = mesh.solid.positions.len();
+            let k = link::model(mesh, grid, &parts, finish(&p.style));
+            let at = Vec3::from_array(k.point([8., 0.051, 8.]));
+            let samples = if (x + z) % 4 == 0 { floor.companion } else { floor.samples };
+            if Stand::island(&mut k.mesh.solid, at, unit, floor.placard, samples) {
+                k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
+                continue;
+            }
         }
-    }else{
-        let vertical=g.rect[3]>g.rect[2];
-        let points=if vertical{[(8.,3.2),(8.,8.),(8.,12.8)]}else{[(3.2,8.),(8.,8.),(12.8,8.)]};
-        for (j,(x,z)) in points.into_iter().enumerate(){product(k,i,x,z,height,j+g.rect[0]+g.rect[1]);}
-        if g.role==b'S'{
-            // Tall retail gondola shelf has a real vertical cabinet face.
-            k.block([0.7,15.3,3.0,height,0.65,1.4],trim);
-            k.block([0.8,15.2,height-4.4,height-3.8,1.4,15.0],IVORY);
+        for plot in parts {
+            let Some((stand, turn)) = furnishing(p, level, plot) else { continue };
+            let (west, _, north, _) = grid.bounds(plot.column, plot.row);
+            let at = Vec3::new(west, 0., north) + Vec3::new(8., 0.051, 8.) * unit;
+            let start = mesh.solid.positions.len();
+            stand.attach(&mut mesh.solid, at, unit, turn);
+            mesh.solid.cutaway_ranges.push(start..mesh.solid.positions.len());
         }
-    }
-    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
-}
-pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]){
-    let Some(p)=plots.first().map(|p|&plans()[p.plan]) else{return;};
-    for f in groups(p){
-        let Some(pp)=link::group(mesh,g,plots,f.role,f.rect) else{continue;};
-        let start=mesh.solid.positions.len();
-        let mut k=link::model(mesh,g,&pp,finish(&p.style));
-        furnish(&mut k,p,f);
-        k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
     }
 }
 /// Same axial wing wayfinding floor on all departments, on the actual

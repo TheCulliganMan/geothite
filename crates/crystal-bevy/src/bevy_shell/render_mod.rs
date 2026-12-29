@@ -8,6 +8,12 @@ type ConnectedActorParams<'world, 'state> = (
 
 #[cfg(feature = "voxel-view")]
 fn install_world_actor_publication(app: &mut App) {
+    app.init_resource::<crystal_voxel_view::FieldSightings>().add_systems(
+        Update,
+        minnesota_field_ink::wildlife::sightings::publish
+            .after(publish_visual_world_frame)
+            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+    );
     app.init_resource::<crystal_render_api::VisualFieldSpeech>().add_systems(
         Update,
         publish_visual_world_frame
@@ -173,6 +179,7 @@ fn publish_visual_world_frame(
     timing: (
         Option<ResMut<crystal_render_api::VisualTileAnimationFrame>>,
         Option<ResMut<crystal_render_api::VisualWorldClock>>,
+        Option<ResMut<crystal_render_api::timber::RoomInstruments>>,
         Option<ResMut<crystal_render_api::VisualOutdoorWeather>>,
         Local<Option<u64>>,
         Local<Vec<crystal_render_api::VisualActor>>,
@@ -187,10 +194,33 @@ fn publish_visual_world_frame(
             appearance.0 = style;
         }
     }
-    let (phases, clock, weather, mut last_animation, mut spare_actors) = timing;
+    let (phases, clock, instruments, weather, mut last_animation, mut spare_actors) = timing;
+    let state = runtime_shell.shell.session().state();
+    let registers = &state.time.registers;
+    let minute = u16::from(registers.hours) * 60 + u16::from(registers.minutes);
+    if let Some(mut instruments) = instruments {
+        let map = rendered.map_name.as_deref().unwrap_or_default();
+        let regional = map.starts_with("Mn");
+        let has = |flag: &str| regional && state.flags.event_flags.get(flag) == Some(&true);
+        let next = crystal_render_api::timber::RoomInstruments {
+            minute: regional.then_some(minute),
+            harbor_power: has("EVENT_MN_GRAND_MARAIS_SIGNAL"),
+            damp_rope: has("EVENT_MN_SURVEY_RESTORED") || has("EVENT_MN_LEAGUE_CHAMPION"),
+            mill_repaired: has("EVENT_MN_QT_MILL_TUNED"),
+            has_cut: regional
+                && runtime_shell
+                    .runtime
+                    .data()
+                    .item("HM_CUT")
+                    .is_ok_and(|item| state.bag.has_item(item)),
+        };
+        if *instruments != next {
+            *instruments = next;
+        }
+    }
     let snow_ground = rendered.map_name.as_deref()
         .filter(|map| map.starts_with("Mn"))
-        .map(|_| outdoor_weather_policy::snow_cover(&runtime_shell.shell.session().state().time));
+        .map(|_| outdoor_weather_policy::snow_cover(&state.time));
     if let Some(mut weather) = weather {
         let next = runtime_shell.cached_snapshot.as_ref().filter(|(_, snapshot)| {
             rendered.map_name.as_deref() == Some(snapshot.overworld.map_name.as_str())
@@ -239,11 +269,8 @@ fn publish_visual_world_frame(
                     // RTC ticks can leave the retained presentation snapshot
                     // unchanged. Read the live authoritative clock so idle
                     // lighting still progresses without a terrain rebuild.
-                    let registers = &runtime_shell.shell.session().state().time.registers;
                     crystal_render_api::VisualWorldClock {
-                        minute_of_day: Some(
-                            u16::from(registers.hours) * 60 + u16::from(registers.minutes),
-                        ),
+                        minute_of_day: Some(minute),
                         second_of_minute: registers.seconds,
                     }
                 })
@@ -284,11 +311,9 @@ fn publish_visual_world_frame(
 
     // These short effects are still authored in classic screen coordinates.
     // Keep the last complete optional-renderer frame underneath them instead
-    // of clearing it: clearing deactivates the optional world and visibly
-    // interrupts a manually selected 2.5D view for the duration of a
-    // scripted jump, fishing motion, or dust puff. Ledge traversal
-    // publishes its ground endpoints and lift separately. The screen-space effect still
-    // composites above the retained world through the normal layer-0 camera.
+    // of clearing it. Ledge traversal publishes its endpoints and lift
+    // separately. In Minnesota the posed rod and float read the cast beat
+    // from the transient sprite, with this retained field under the line.
     // Pack hides the world before USE. If fishing starts from that inactive
     // publication, there is no complete frame to retain yet. Extract the actual
     // restored field once, subject to every ordinary entity/texture/grid check

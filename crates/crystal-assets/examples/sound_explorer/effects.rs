@@ -237,11 +237,11 @@ mod tests {
     fn lakelight_credits_both_phases_by_move_name() {
         assert_eq!(
             super::display_name("SFX_MN_LOON_ECHO_CAST"),
-            "Loon Echo · Windup"
+            "Lake Echo · Windup"
         );
         assert_eq!(
             super::display_name("SFX_MN_LOON_ECHO_HIT"),
-            "Loon Echo · Impact"
+            "Lake Echo · Impact"
         );
     }
 

@@ -10,6 +10,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, f: &Face, e: &Expression) {
         eye(m, d, f, e, side);
     }
     nose(m, d, f);
+    let lips = m.positions.len();
     let lip = mix(0x642332, d.skin, 0.28);
     // A held smile. The higher corner turns gently towards the cheek.
     f.panel(m, [lip, 0x481c2a], [-0.117, 0.121], 0.011, |t| {
@@ -18,6 +19,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, f: &Face, e: &Expression) {
         let h = (1. - u.powi(4)).max(0.);
         [y - 0.008 * h, y + 0.006 * h]
     });
+    m.finish(lips, super::Layer::Lip);
     f.panel(
         m,
         [mix(d.skin, lip, 0.33), mix(d.skin, lip, 0.09)],
@@ -35,6 +37,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     // losing the authored expression tilt and making adult cast faces
     // read alike. Their curved lids now preserve the actual gaze intent.
     let sharp = e.gaze == Gaze::Sharp;
+    let white = m.positions.len();
     let y = f.eye + 0.013 + 0.003 * s;
     let lid = Lid::new(sharp, e.tilt, y, s);
     let lid = if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
@@ -48,6 +51,8 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     f.panel(m, [0xfffbeb, 0xded6e0], [x(0.), x(1.)], 0.009, |t| {
         [low(t), top(t)]
     });
+    m.finish(white, super::Layer::Eye);
+    let iris = m.positions.len();
     // The upper lid occludes the iris. Start the lower crescent above the
     // lash line, leaving a fine wedge of sclera on both sides.
     let center = lid.center;
@@ -101,6 +106,8 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         0.006,
         0.007,
     );
+    m.finish(iris, super::Layer::Iris);
+    let upper = m.positions.len();
     // A single calligraphic stroke, turning sharply at the wing.
     let outer = if sharp { 1.16 } else { 1.085 };
     f.panel(m, [0x160f24, lash], [x(-0.04), x(outer)], 0.035, |t| {
@@ -109,6 +116,8 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         let w = (0.024 * t + 0.006) * (1. - ((t - 0.79).max(0.) / 0.21).powi(2)).max(0.);
         [q - w * 0.43, q + w * 0.57]
     });
+    m.finish(upper, super::Layer::Lash);
+    let lower = m.positions.len();
     f.panel(m, [lash, lash], [x(0.82), x(1.112)], 0.031, |t| {
         let u = 0.82 + 0.292 * t;
         let q = low(u);
@@ -118,10 +127,12 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         let q = low(0.39 + 0.61 * t);
         [q - 0.008 * t, q + 0.007 * t]
     });
+    m.finish(lower, super::Layer::Eye);
     f.panel(m, [fold; 2], [x(0.057), x(0.89)], 0.009, |t| {
         let q = top(0.057 + t * 0.833) + 0.034 - 0.01 * t;
         [q, q + 0.028 * t * (1. - t)]
     });
+    let brows = m.positions.len();
     let brow = mix(INK, d.hair_color, 0.45);
     f.panel(m, [INK, brow], [x(-0.067), x(1.074)], 0.015, |t| {
         let q = y + 0.079 + lid.brow_rise * t - (0.07 + 1.2 * lid.brow_rise) * (t - 0.705).max(0.)
@@ -129,6 +140,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         let r = lid.brow_inner * (1. - t).powf(0.57) * (1.02 + 0.119 * t);
         [q - r, q + r]
     });
+    m.finish(brows, super::Layer::Brow);
 }
 
 pub(super) fn nose(m: &mut Figure, d: &Design, f: &Face) {

@@ -81,7 +81,7 @@
         "3333333333333333"
       ]
     },
-    "loon-hanging": {
+    "loobit-hanging": {
       "colors": ["BBBB","BBBB"],
       "pixels": [
         "33333333333333333333333333333333",
@@ -209,7 +209,7 @@
     "MnWinonaHome2F": {
       "source": "mn_echo_loft",
       "layers": [
-        [4, 0, "loon-hanging"],
+        [4, 0, "loobit-hanging"],
         [4, 2, "quilt-bed"],
         [4, 4, "braided-mat"],
         [8, 8, "river-study"],

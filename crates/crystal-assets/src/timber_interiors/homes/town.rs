@@ -31,11 +31,11 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
         "MnLeechLakeFisherHouse" => {
             // Family log and tackle share the desk. The records stay in the
             // bookcase across the room, clear of the fisher's approach.
-            pair(p, 1, 3, ["leftBenchtrout", "rightBenchquill"]);
+            pair(p, 1, 3, ["leftBenchrillbow", "rightBenchquill"]);
             pair(p, 1, 4, ["leftApronlog", "rightApronbait"]);
             pair(p, 8, 2, ["displayletters", "lanternShelf"]);
             pair(p, 8, 3, ["ledger", "mixedBooks"]);
-            pair(p, 0, 0, ["displayloon", "displayreel"]);
+            pair(p, 0, 0, ["displayloobit", "displayreel"]);
             lake_window(p, 2);
         }
         "MnR06NeedleCabin" => {

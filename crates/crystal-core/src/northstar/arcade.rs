@@ -1,6 +1,10 @@
 //! Persistent Minneapolis records. Active hands and unlaunched balls are transient.
 use serde::{Deserialize, Serialize};
 
+mod cabinets;
+
+pub use cabinets::{COLUMNS, Cabinet};
+
 /// The two banks share one progressive pot, one unclaimed prize balance and
 /// one weekly standings sheet. Only settled runs count towards the pin book.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]

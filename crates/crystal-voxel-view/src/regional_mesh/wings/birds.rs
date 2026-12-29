@@ -91,7 +91,7 @@ fn bill(m: &mut Model, color: usize, [y, z]: [i32; 2], [length, width, height, h
     m.pair(HEAD, INK, nares, [1, 1, 2]);
 }
 
-pub(super) fn loon(m: &mut Model, name: &str) {
+pub(super) fn loobit_family(m: &mut Model, name: &str) {
     let chick = name == "loobit";
     let y = if chick { 61 } else { 83 };
     let radius = if chick { 17 } else { 13 };

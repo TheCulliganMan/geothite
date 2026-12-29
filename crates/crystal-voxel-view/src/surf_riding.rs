@@ -244,6 +244,9 @@ impl SurfSeat {
         // Head, ears, tails and shell spikes are not seats. Joint ownership
         // also handles continuous sculptures with no separate torso primitive.
         let body_weight = |v: usize| {
+            if let Some(performance) = &rig.studio {
+                return if performance.carries(v) { 1. } else { 0. };
+            }
             // The continuous star is the body, including its articulating
             // points. Restrict by the authored body parts below, not by their
             // root-pinned distal tips or the separate jewel assembly.

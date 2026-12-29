@@ -7,6 +7,8 @@ mod mail;
 mod rail;
 mod scripts;
 
+pub use art::depot_drawing;
+
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};

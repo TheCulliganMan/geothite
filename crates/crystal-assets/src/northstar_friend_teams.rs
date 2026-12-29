@@ -20,8 +20,8 @@ pub(super) const CHOICES: [(&str, &str); 3] = [
     ("EVENT_MN_WINONA_TOTODILE", "POUCHID"),
 ];
 
-// Josie keeps every find, from the duck at the farm to the loon at the
-// League. Resolve the most advanced eligible form from the active roster.
+// Josie keeps every find from the farm through the League.
+// Resolve the most advanced eligible form from the active roster.
 const FAMILIES: [&str; 5] = ["GREYTAG", "BANKWING", "PADDARRAY", "TRAPNACK", "REVERLOON"];
 const LEVELS: [(u8, &[u8]); 6] = [
     (8, &[6]),

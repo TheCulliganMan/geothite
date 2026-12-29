@@ -1,4 +1,5 @@
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors};
+use super::new_bark::meadow_noise;
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::{collections::HashMap, f32::consts::TAU};
@@ -8,6 +9,8 @@ mod park_parterre;
 mod park_hedge_model;
 #[path = "farm_props.rs"]
 mod farm_props;
+#[path = "field_rows.rs"]
+mod field_rows;
 
 const PARK: &str = "MnR04C00R00";
 const FARM: &str = "MnR02C00R00";
@@ -326,11 +329,10 @@ fn furrow(
     let [w, e, n, s] = b;
     let unit = (e - w).min(s - n);
     let east = point.x >= 64;
-    let matter = match (snow, soil) {
-        (true, true) => [0.76, 0.835, 0.89, 1.],
-        (true, false) => [0.80, 0.865, 0.91, 1.],
-        (false, true) => [0.49, 0.345, 0.212, 1.],
-        (false, false) => [0.65, 0.52, 0.315, 1.],
+    let loam = if soil {
+        Vec3::new(0.40, 0.213, 0.091)
+    } else {
+        Vec3::new(0.565, 0.347, 0.147)
     };
     let margin = if snow {
         [0.79, 0.855, 0.90, 1.]
@@ -344,39 +346,54 @@ fn furrow(
     let vertex = |i: usize, j: usize| {
         let fx = i as f32 / nx as f32;
         let fz = j as f32 / nz as f32;
-        let x = (point.x as f32 + fx) * 8.;
-        let y = (point.y as f32 + fz) * 8.;
-        let (across, along) = if east { (x, y) } else { (y, x) };
-        // Two gentle hand-shaped rows per glyph. Slight longitudinal
-        // meander and crumbled ridges break broad uninterrupted color bars.
-        let phase = TAU * (across + 0.16 * (along * 0.31).sin()) / 4.;
-        let crest = (0.5 + 0.5 * phase.cos()).powf(2.25);
-        let grain = (x * 1.03 + y * 0.89).sin() * (x * 0.53 - y * 1.21).cos()
-            + 0.38 * (x * 1.62 - y * 0.63).sin();
-        let edge = |on: bool, v: f32| if on { (v * 3.).clamp(0., 1.) } else { 1. };
+        let x = point.x as f32 + fx;
+        let z = point.y as f32 + fz;
+        let (along, across) = if east { (z, x + 0.25) } else { (x, z) };
+        let soil_patch = meadow_noise(x * 0.63 + 19., z * 0.63 - 7.);
+        let crumb = meadow_noise(x * 3.53 - 13., z * 3.53);
+        let wave = 0.5 + 0.5 * (TAU * field_rows::phase(along, across)).cos();
+        let edge = |on: bool, v: f32| if on { (v * 1.8).clamp(0., 1.) } else { 1. };
         let taper = edge(edges[0], fz)
             .min(edge(edges[1], 1. - fx))
             .min(edge(edges[2], 1. - fz))
             .min(edge(edges[3], fx));
-        let relief = if soil {
-            (0.022 * crest * (0.86 + 0.14 * (along * 0.76).cos()) + 0.002 * (1.38 + grain)) * taper
-        } else { 0. };
-        let value = if soil { 0.98 + 0.075 * crest + 0.024 * grain }
-            else { 1. + 0.036 * grain };
-        let color = std::array::from_fn(|k| {
-            (matter[k] * taper + margin[k] * (1. - taper)) * if k==3 { 1. } else { 1. + (value - 1.)*taper }
-        });
+        // Cool moist earth collects in the troughs. Keep a ragged margin
+        // of straw and volunteer grass on the field side of the boundary.
+        let ridge = if soil { wave * (0.91 + 0.16 * crumb) } else { 0. };
+        let bank = (1. - taper) * (0.52 + 0.55 * soil_patch + 0.26 * crumb);
+        let duff = Vec3::new(0.394, 0.37, 0.098);
+        let earth = loam.lerp(duff, bank) * (0.74 + 0.32 * ridge + 0.24 * soil_patch + 0.18 * crumb);
+        let paint = if snow {
+            let drift = (0.96 - 0.13 * wave + soil_patch * 0.09).clamp(0., 1.);
+            earth.lerp(Vec3::new(0.81, 0.88, 0.93), drift)
+        } else {
+            earth
+        };
         (
-            Vec3::new(w + (e - w) * fx, base + unit * relief, n + (s - n) * fz),
-            color,
+            Vec3::new(
+                w + (e - w) * fx,
+                base + unit * 0.038 * ridge * taper,
+                n + (s - n) * fz,
+            ),
+            Vec3::from_array([margin[0], margin[1], margin[2]])
+                .lerp(paint, taper)
+                .extend(1.)
+                .to_array(),
+            [66000. + x, -60000. + z],
         )
     };
     for i in 0..nx {
         for j in 0..nz {
             let q = [vertex(i, j),vertex(i, j + 1),vertex(i + 1, j + 1),vertex(i + 1, j)];
             let p = q.map(|v| v.0);
-            let normal = (p[1] - p[0]).cross(p[3] - p[0]).normalize_or_zero();
-            append_quad_colors(mesh,p.map(|v| v.to_array()),normal.to_array(),[[0.; 2]; 4],q.map(|v| v.1));
+            let normal = (p[2] - p[0]).cross(p[3] - p[1]).normalize_or_zero();
+            append_quad_colors(
+                mesh,
+                p.map(|v| v.to_array()),
+                normal.to_array(),
+                q.map(|v| v.2),
+                q.map(|v| v.1),
+            );
         }
     }
     // Only the native CUT-straw phases get occasional tiny broken stems.
@@ -865,9 +882,6 @@ fn timber_crossing(
     }
 }
 
-pub(super) fn append_farm_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
-    farm_props::append_yards(mesh,frame,cells,g,claimed,reserved);
-}
 
 /// Append before generic trees. The original plot identities and full
 /// native footprint must still match; no inference from palette/collision.
@@ -923,15 +937,13 @@ pub(super) fn append(
                 })
         });
         let b = g.bounds(i % g.width, i / g.width);
-        furrow(
-            &mut mesh.solid,
-            [b.0, b.1, b.2, b.3],
-            p,
-            mesh.footing_heights[i],
-            snow(frame, FARM, p),
-            soil,
-            edges,
-        );
+        let bounds = [b.0, b.1, b.2, b.3];
+        let base = mesh.footing_heights[i];
+        let winter = snow(frame, FARM, p);
+        furrow(&mut mesh.solid, bounds, p, base, winter, soil, edges);
+        if soil {
+            field_rows::sow(&mut mesh.solid, bounds, p, base, winter, edges);
+        }
         claimed[i] = true;
         mesh.authored_cells[i] = Some("northstar/prairie-furrow");
     }
@@ -1345,7 +1357,12 @@ fn cap_coping(
     }
 }
 
-fn clip_course(poly: &[Vec3], project: impl Fn(Vec3) -> f32, edge: f32, above: bool) -> Vec<Vec3> {
+pub(super) fn clip_course(
+    poly: &[Vec3],
+    project: impl Fn(Vec3) -> f32,
+    edge: f32,
+    above: bool,
+) -> Vec<Vec3> {
     if poly.is_empty() {
         return Vec::new();
     }

@@ -33,12 +33,12 @@ def main():
  # Three differently shaped inhabited spaces, joined by a short bent lake trail.
  poly('South town-side trailhead and ranger forecourt',[[24,31],[28,31],[28,28],[29,28],[29,25],[28,25],[28,23],[26,23],[26,22],[23,22],[23,24],[22,24],[22,26],[24,26],[24,28]])
  path('Only actual south town approach',[[27,31],[27,27],[25,27],[25,25]])
- poly('Loons Lake walking shore, east landing and main westbound saddle',[[24,25],[26,25],[26,23],[25,23],[25,20],[26,20],[26,17],[27,17],[27,13],[26,13],[26,11],[24,11],[24,14],[22,14],[22,16],[20,16],[20,17],[16,17],[16,16],[14,16],[14,14],[11,14],[11,16],[9,16],[9,18],[12,18],[12,19],[16,19],[16,18],[20,18],[20,20],[23,20],[23,22],[24,22]])
+ poly('Loobit Lake walking shore, east landing and main westbound saddle',[[24,25],[26,25],[26,23],[25,23],[25,20],[26,20],[26,17],[27,17],[27,13],[26,13],[26,11],[24,11],[24,14],[22,14],[22,16],[20,16],[20,17],[16,17],[16,16],[14,16],[14,14],[11,14],[11,16],[9,16],[9,18],[12,18],[12,19],[16,19],[16,18],[20,18],[20,20],[23,20],[23,22],[24,22]])
  path('West Boundary Waters physical exit',[[0,14],[5,14],[5,16],[9,16],[9,17],[13,17]])
  poly('West bank and Windthrow fork',[[4,12],[6,12],[6,11],[9,11],[9,12],[11,12],[11,14],[12,14],[12,17],[10,17],[10,18],[7,18],[7,16],[4,16]])
  # The open lake is an irregular arm with opposing reachable shores, never
  # another rectangle enclosed by a one-cell forest moat.
- poly('Loons open-water basin with short south arm',[[12,11],[14,11],[14,10],[18,10],[18,11],[22,11],[22,12],[24,12],[24,14],[22,14],[22,15],[20,15],[20,16],[18,16],[18,15],[15,15],[15,16],[13,16],[13,15],[12,15]],'water')
+ poly('Loobit open-water basin with short south arm',[[12,11],[14,11],[14,10],[18,10],[18,11],[22,11],[22,12],[24,12],[24,14],[22,14],[22,15],[20,15],[20,16],[18,16],[18,15],[15,15],[15,16],[13,16],[13,15],[12,15]],'water')
  path('Actual north lake shore to shelter',[[12,10],[12,9],[15,9],[15,8],[18,8],[18,9],[21,9],[21,10],[25,10],[25,12]])
  # Cut clearing is fully ringed by forest except its native gate at14,17.
  rect('Useful Cut-sealed herb clearing',[6,5,8,8])
@@ -81,7 +81,7 @@ def main():
  rect('Porch side pine shoulder',[26,25,28,27],'forest')
  # Reapply deliberate narrow thoroughfares after landscape masses.
  path('Lake south walking bank',[[14,18],[20,18],[20,17],[22,17],[22,19],[23,19],[23,25],[24,25]])
- path('Principal visible Loons east shore',[[24,25],[23,25],[23,21],[22,21],[22,19],[24,19],[24,17],[25,17],[25,13],[25,10],[21,10],[21,9],[18,9],[18,8],[15,8],[15,9],[12,9],[12,12],[10,12],[10,14],[5,14]])
+ path('Principal visible Loobit east shore',[[24,25],[23,25],[23,21],[22,21],[22,19],[24,19],[24,17],[25,17],[25,13],[25,10],[21,10],[21,9],[18,9],[18,8],[15,8],[15,9],[12,9],[12,12],[10,12],[10,14],[5,14]])
  path('South approach bent final path',[[27,31],[27,27],[25,27],[25,25]])
  # Keep granite roof and native entrance visible beside, never under, the ice.
  layers.append(dict(kind='cliff_polygon',name='Raven shelter final native brow',points=[[16,4],[19,4],[19,3],[21,3],[21,4],[23,4],[23,6],[22,6],[22,7],[18,7],[18,6],[16,6]]))
@@ -126,10 +126,10 @@ def main():
  d['cut_gates'][0]['tile']=[14,17];d['cut_gates'][0]['approach']=[14,18]
  if 'targets' in d['cut_gates'][0]:d['cut_gates'][0]['targets']=[[14,11]]
  d['status']='DETACHED compact Gunflint whole-route revision; no native publication or controller acceptance.'
- d['description']='A shorter inland winter route around the Loons lake shore: a Raven Rock shelter, coherent frost basin with dry rim, two useful bog banks and the ranger hut. The Cut herb clearing is optional and actually sealed.'
- d['districts']=[dict(id='LOONS_SHORES',purpose='One open lake with connected opposite walking banks, useful lookout and short main trail.'),dict(id='RAVEN_FROST_BROW',purpose='Real shelter cave beside a coherent slippery basin; continuous dry rim and clear native slide stops.'),dict(id='STONE_BOG_RANGER',purpose='Dry-access sign and trainer pocket, real grass neck, hammock resource and nearby ranger room.')]
- d['loops']=[dict(id='LOONS_CIRCUIT',purpose='North shelter/ice visit rejoins both walking banks without an empty route-wide detour.'),dict(id='BOG_BANK_RETURN',purpose='Walkable southern discovery circuit; every sign/trainer has ordinary dry access.')]
- d['viewpoints']=[dict(id=name,tile=at)for name,at in [('LAKE_WEST_BANK',[23,27]),('LOONS_BANK',[50,28]),('CLEFT_APPROACH',[40,16]),('RANGER_PORCH',[49,49]),('BOG_BANK',[22,49]),('CUT_APPROACH',[14,18]),('WIDEST_MAIN_CLEARING',[32,37]),('FROST_RIM',[55,19])]]
+ d['description']='A shorter inland winter route around the Loobit lake shore: a Raven Rock shelter, coherent frost basin with dry rim, two useful bog banks and the ranger hut. The Cut herb clearing is optional and actually sealed.'
+ d['districts']=[dict(id='LOOBIT_SHORES',purpose='One open lake with connected opposite walking banks, useful lookout and short main trail.'),dict(id='RAVEN_FROST_BROW',purpose='Real shelter cave beside a coherent slippery basin; continuous dry rim and clear native slide stops.'),dict(id='STONE_BOG_RANGER',purpose='Dry-access sign and trainer pocket, real grass neck, hammock resource and nearby ranger room.')]
+ d['loops']=[dict(id='LOOBIT_CIRCUIT',purpose='North shelter/ice visit rejoins both walking banks without an empty route-wide detour.'),dict(id='BOG_BANK_RETURN',purpose='Walkable southern discovery circuit; every sign/trainer has ordinary dry access.')]
+ d['viewpoints']=[dict(id=name,tile=at)for name,at in [('LAKE_WEST_BANK',[23,27]),('LOOBIT_BANK',[50,28]),('CLEFT_APPROACH',[40,16]),('RANGER_PORCH',[49,49]),('BOG_BANK',[22,49]),('CUT_APPROACH',[14,18]),('WIDEST_MAIN_CLEARING',[32,37]),('FROST_RIM',[55,19])]]
  d['required_grass_crossings']=[dict(id='WEST_PINE_SEDGE',bounds_core=[4,28,6,30],minimum_grass_steps=2)]
  d['portages']=[dict(id='BOG_GRASS_NECK',bounds_core=[22,44,24,52],purpose='Useful shorter passage between two ponds, with a dry outer circuit and an actual shore landing.')]
  d['implementation']='Detached complete32x32 candidate; native endpoint and room pairing integration pending. Original room content, parties, flags, rewards and story identities remain unchanged.'

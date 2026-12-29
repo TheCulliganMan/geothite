@@ -4,7 +4,7 @@
 use std::f32::consts::PI;
 
 use super::{
-    COPPER, CREAM, Civic, Clinic, Facade, Fair, GOLD, Gym, Harbor, IRON, Lighthouse, Lodge, Market,
+    COPPER, CREAM, Civic, Clinic, Facade, Fair, GOLD, Gym, Harbor, IRON, Lodge, Market,
     Mill, OXIDE, Paint, SLATE, SPRUCE, STONE, Structure, Style, TIMBER, Timber, Warehouse,
 };
 use crate::city_lights;
@@ -34,7 +34,6 @@ impl Elevation {
         let snowy = crate::minnesota::snow_at(ground, town, [0.,0.]) >= 0.5;
         let upper = (site.height - site.roof_rows).saturating_sub(4) as f32;
         let wall = match site.style {
-            Lighthouse => 10.25,
             Fair => 4.55,
             Lodge => 6.4,
             Mill | Civic | Harbor | Warehouse => 4.45 + upper * 0.78,
@@ -50,7 +49,7 @@ impl Elevation {
             Harbor => 1.64,
             Civic if capitol => 1.13,
             Civic => 1.44,
-            Mill | Lighthouse | Warehouse => 0.52,
+            Mill | Warehouse => 0.52,
         };
         let setback = match site.style {
             Clinic | Market => 1.1,
@@ -81,7 +80,7 @@ impl Elevation {
             _ => [0.46, 0.83, 0.62],
         };
         let tint = match site.style {
-            Clinic | Market | Lighthouse | Lodge | Gym => [1.; 3],
+            Clinic | Market | Lodge | Gym => [1.; 3],
             _ => tint,
         };
         let wall_tint = match site.style {
@@ -108,7 +107,7 @@ impl Elevation {
         if site.style == Fair {
             house.seams(width, depth, eave, self.rise, CORAL);
         }
-        if self.snowy && matches!(site.style, Lodge | Lighthouse | Fair) {
+        if self.snowy && matches!(site.style, Lodge | Fair) {
             house.snow_shelf(width, depth, eave, self.rise, site.style);
         }
         match site.style {
@@ -571,7 +570,6 @@ mod tests {
             ("MnMinneapolis", [17, 51], Civic, 16, 12, 10),
             ("MnMinneapolis", [53, 59], Civic, 16, 12, 10),
             ("MnMinneapolis", [66, 9], Mill, 20, 16, 8),
-            ("MnMinneapolis", [54, 35], Mill, 20, 28, 8),
             ("MnDuluth", [72, 41], Harbor, 12, 8, 4),
             ("MnStateFairgrounds", [11, 17], Fair, 28, 8, 10),
             ("MnMinneapolis", [54, 51], Timber, 8, 8, 4),

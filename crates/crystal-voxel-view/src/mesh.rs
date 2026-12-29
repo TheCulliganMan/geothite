@@ -63,11 +63,15 @@ mod kanto_paving;
 mod kanto_shore;
 mod mineral_paint;
 mod minnesota_architecture;
+mod shore_lights;
+mod winter_landmarks;
+mod shore_walk;
 mod minnesota_banks;
 mod minnesota_fair;
 mod minnesota_gardens;
 mod minnesota_route_art;
 mod prairie_timber;
+mod freshwater;
 mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
@@ -79,13 +83,14 @@ mod fallen_cedar;
 mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;
+mod duluth_pontoons;
 mod valley_bridge;
 pub(crate) mod headwaters_crossings;
 mod voyageurs_causeway;
 mod stcloud_causeway;
 mod shiner_bridge;
 mod shiner_fishing_dock;
-pub(crate) mod shiner_water_wildlife;
+pub(crate) mod shiner_blooms;
 mod shiner_trail_objects;
 mod shiner_shore;
 mod mixed_forest;
@@ -110,7 +115,6 @@ mod basin_fixtures;
 #[path = "mesh/cable_club.rs"]
 mod cable_club;
 mod cave_crowns;
-#[path = "mesh/cave_enclosure.rs"]
 mod cave_enclosure;
 mod cave_formations;
 pub(super) mod cave_landmarks;
@@ -202,6 +206,7 @@ mod league_terraces;
 #[path = "mesh/ledge_approach.rs"]
 mod ledge_approach;
 mod mineral_coords;
+mod housewares;
 #[path = "mesh/modeled_exteriors.rs"]
 mod modeled_exteriors;
 #[path = "mesh/modeled_interiors.rs"]
@@ -227,6 +232,7 @@ mod boundary_native_canopies;
 mod lake_native_canopies;
 mod falls_native_canopies;
 mod winona_native_canopies;
+pub(crate) use new_bark::{TrackSurface, track_surface};
 #[path = "mesh/outdoor_mountains.rs"]
 mod outdoor_mountains;
 mod pokecom_console;
@@ -398,9 +404,11 @@ mod ordinary_house;
 mod outdoor_entry_mat;
 #[path = "mesh/outdoor_stairs.rs"]
 mod outdoor_stairs;
+pub(crate) mod ridge_steps;
 #[path = "mesh/outdoor_stone.rs"]
 mod outdoor_stone;
 mod iron_face_finish;
+mod strata;
 #[path = "mesh/players_house.rs"]
 mod players_house;
 #[path = "mesh/rock_bases.rs"]
@@ -417,7 +425,7 @@ use bevy::{
     asset::AssetId,
     asset::RenderAssetUsages,
     mesh::Indices,
-    prelude::{Assets, Handle, Image, Mesh, Vec3},
+    prelude::{Assets, Handle, Image, Mesh, Vec2, Vec3},
     render::render_resource::PrimitiveTopology,
 };
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
@@ -618,6 +626,8 @@ pub struct TerrainMeshData {
     /// The small fixture list survives the bake so moving models can receive
     /// the light. The room's illumination grid and blockers stay build-local.
     pub(crate) room_lights: Vec<crate::city_lights::Emitter>,
+    /// Stove outlets paired with the exact door support of the parent roof.
+    pub(crate) flues: Vec<(Vec3, Vec2)>,
     /// Interior perimeter sections disappear when viewed from outside their
     /// inward-facing plane. The plane is (normal X, normal Z, signed offset).
     pub(crate) camera_wall_solid_ranges: Vec<(std::ops::Range<usize>, [f32; 3])>,
@@ -763,8 +773,8 @@ impl TerrainMeshData {
         }
         append(&mut self.textured, self.animated_textured);
         append(&mut self.solid, self.animated_solid);
-        for fish in self.hatchery_swimmers {
-            crate::hatchery_swimmers::append_resting(&mut self.solid, fish);
+        for swimmer in self.hatchery_swimmers {
+            crate::hatchery_swimmers::append_resting(&mut self.solid, swimmer);
         }
         (self.textured.into_mesh(), self.solid.into_mesh())
     }
@@ -1540,6 +1550,7 @@ pub(crate) fn build_animated_scene(
     if let Some(open) = train_open {
         if !train_station_scenery::append_selected_doors(
             &mut textured,
+            &mut solid_mesh,
             frame,
             &cells,
             &geometry,

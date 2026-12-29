@@ -564,7 +564,7 @@ fn deck(map: &str, cell: IVec2) -> bool {
         let local = cell - IVec2::from_array(p) * 2;
         (0..4).contains(&local.x) && (0..4).contains(&local.y)
     }) || (map == "MnGrandMarais"
-        && (((32..52).contains(&cell.x) && (56..60).contains(&cell.y))
+        && (((28..52).contains(&cell.x) && (56..60).contains(&cell.y))
             // The quay stringers continue two cells beyond the boardwalk.
             || ((36..48).contains(&cell.x) && (60..62).contains(&cell.y))))
 }

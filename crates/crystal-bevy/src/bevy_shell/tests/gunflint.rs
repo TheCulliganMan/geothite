@@ -209,13 +209,13 @@ fn gunflint_controller_walks_six_clipped_maps_portages_and_original_rooms() {
     }
     for (at, text) in [
         ((117, 57), "June keeps"),
-        ((101, 13), "Loons"),
+        ((101, 13), "LOOBIT"),
         ((53, 39), "Windthrow"),
         ((43, 97), "A dry hammock"),
         ((109, 77), "Big tracks"),
         ((11, 39), "The long west bank"),
         ((119, 53), "GUNFLINT"),
-        ((81, 25), "LOONS"),
+        ((81, 25), "LOOBIT LAKE"),
         ((69, 25), "RAVEN"),
         ((81, 87), "RANGER"),
         ((35, 75), "STONE BOG"),

@@ -209,13 +209,13 @@ impl Roof {
 
     // The profile changes both the gable ends and the long sloping
     // surfaces. Beams follow each pitch break from front to back.
-    pub(super) fn hall(self, house: &mut Structure<'_>, butterfly: bool) {
+    pub(super) fn hall(self, house: &mut Structure<'_>, inverted: bool) {
         let w = self.width;
         let d = self.depth;
         let h = self.eave;
         let r = self.rise;
         let mid = w * 0.5;
-        let section = if butterfly {
+        let section = if inverted {
             [
                 (0., r + 1.47),
                 (0.12 * w, r + 1.25),
@@ -238,11 +238,11 @@ impl Roof {
                 (w, 0.38),
             ]
         };
-        let frame = if butterfly { COPPER } else { self.trim };
+        let frame = if inverted { COPPER } else { self.trim };
         // A folded roof sits behind the vertical stone end piers. Carry
         // its cornice into the piers, clear of the exposed lancet glass.
-        let front = if butterfly { 0.12 } else { 0. };
-        let rim = if butterfly {
+        let front = if inverted { 0.12 } else { 0. };
+        let rim = if inverted {
             STONE
         } else {
             self.metal.map(|v| v * 0.8)
@@ -343,14 +343,14 @@ impl Roof {
                 frame,
             );
         }
-        let rail = if butterfly { 0.71 } else { 0.43 };
+        let rail = if inverted { 0.71 } else { 0.43 };
         house.block(
             [w * 0.1, w * 0.9],
             [h + rail - 0.08, h + rail + 0.04],
             [front + 0.086, front + 0.36],
             frame,
         );
-        if butterfly {
+        if inverted {
             for x in [w * 0.21, w * 0.79] {
                 house.block(
                     [x - 0.09, x + 0.09],

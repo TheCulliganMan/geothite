@@ -7,6 +7,7 @@ use crystal_core::models::TrainerPartyPokemon;
 use serde_json::{Value, json};
 
 use crate::grand_marais_modpack::authoring::{self, command as c};
+use crate::runtime_script_authoring::say;
 use crate::{CompiledGamePack, MapModule};
 
 const LAB: &str = "MnWinonaFieldStation";
@@ -284,15 +285,6 @@ pub(crate) fn install(pack: &mut CompiledGamePack, source: &Value) -> Result<()>
     crate::ely_league_rooms::finish(pack, &mut clinic)?;
     crate::authored_town_publication::replace(pack, clinic)?;
     Ok(())
-}
-
-fn say(label: &str) -> Vec<Value> {
-    vec![
-        c("opentext", &[]),
-        c("writetext", &[label]),
-        c("waitbutton", &[]),
-        c("closetext", &[]),
-    ]
 }
 
 fn put(room: &mut MapModule, label: &str, body: Vec<Value>) -> Result<()> {

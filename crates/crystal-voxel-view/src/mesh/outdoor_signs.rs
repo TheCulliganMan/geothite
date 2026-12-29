@@ -36,15 +36,17 @@ const MODERN_NOTICE: Binding = Binding {
     lettering: [3, 5, 10, 3],
 };
 
+const HEADWATERS_NOTICE: Binding = Binding {
+    tileset: "mn_headwaters",
+    ..MODERN_NOTICE
+};
+
 pub(super) struct Placement {
     binding: &'static Binding,
     column: usize,
     row: usize,
     ground: [usize; 4],
-    northstar: bool,
-    early_wood: bool,
-    garden_floor: bool,
-    snow: bool,
+    northstar: Option<northstar::Board>,
 }
 impl Placement {
     pub(super) fn indices(&self, width: usize) -> impl Iterator<Item = usize> + '_ {
@@ -136,13 +138,13 @@ pub(super) fn resolve(
     let mut blocked = reserved.to_vec();
     let mut result = Vec::new();
     let map = frame.map_id.as_ref();
-    let modern = (map.starts_with("Mn")
+    let regional = map.starts_with("Mn")
         || frame
             .source_regions
             .iter()
-            .any(|r| r.map_id.starts_with("Mn")))
-    .then_some(&MODERN_NOTICE);
-    for b in BINDINGS.iter().chain(modern) {
+            .any(|r| r.map_id.starts_with("Mn"));
+    let extra = [&MODERN_NOTICE, &HEADWATERS_NOTICE];
+    for b in BINDINGS.iter().chain(extra.into_iter().filter(|_| regional)) {
         let mut ground = [0; 4];
         if !(0..4).all(|i| {
             if let Some(sample) = cells
@@ -164,25 +166,23 @@ pub(super) fn resolve(
                 }
                 let corner = cells[y * g.width + x];
                 let owner = frame.source_map_at(corner.column, corner.row);
-                let northstar = matches!(b.kind, Kind::Modern | Kind::Kanto)
-                    && crate::minnesota::outdoors(owner)
+                let northstar = (crate::minnesota::outdoors(owner)
                     && (0..4).all(|i| {
                         let tile = cells[(y + i / 2) * g.width + x + i % 2];
                         frame.source_map_at(tile.column, tile.row) == owner
-                    });
-                if b.tileset == "johto_modern" && b.block == 0x45 && !northstar {
+                    }))
+                    .then(|| northstar::Board::at(frame, corner, b));
+                if matches!(b.tileset, "johto_modern" | "mn_headwaters")
+                    && b.block == 0x45 && northstar.is_none()
+                {
                     continue;
                 }
-                let local=frame.source_grid_origin_at(corner.column,corner.row)+bevy::prelude::IVec2::new(corner.column as i32,corner.row as i32);
-                let snow=northstar&&crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
                 let p = Placement {
                     binding: b,
                     column: x,
                     row: y,
                     ground,
-                    northstar,snow,
-                    early_wood:northstar&&early_wood_site(owner,local.to_array(),b),
-                    garden_floor:northstar&&owner=="MnWinona"&&local.to_array()==[24,20]&&b.block==0x45&&b.origin==[0,0],
+                    northstar,
                 };
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
@@ -231,10 +231,15 @@ pub(super) fn append(
     } else {
         0.
     };
-    let garden=p.garden_floor&&garden_floor::complete(cells,g,p,claimed);
+    let garden = p.northstar.as_ref().is_some_and(|b| b.garden_floor)
+        && garden_floor::complete(cells, g, p, claimed);
+    let snow = p.northstar.as_ref().is_some_and(northstar::Board::has_snow);
     for (local, index) in p.indices(g.width).enumerate() {
         let (w, e, n, s) = g.bounds(index % g.width, index / g.width);
-        if garden {garden_floor::cell(&mut mesh.solid,[w,e,n,s],local%2,local/2,p.snow);continue;}
+        if garden {
+            garden_floor::cell(&mut mesh.solid, [w, e, n, s], local % 2, local / 2, snow);
+            continue;
+        }
         let sample = p.ground[local];
         append_top(
             &mut mesh.textured,
@@ -253,11 +258,10 @@ pub(super) fn append(
     ];
     let height = b.kind.height() * g.tile_height;
     let m = model(b.kind);
-    if p.early_wood {
-        northstar::append_early_wood(&mut mesh.solid,fitted,height,m.face,p.snow);
-    } else if p.northstar {
-        northstar::append(&mut mesh.solid,fitted,height,m.face,p.snow);
-    } else {
+    if p.northstar.as_ref()
+        .and_then(|board| board.append(&mut mesh.solid, fitted, height, m.face))
+        .is_none()
+    {
         m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
     }
     let [left, right, bottom, top, front] = m.face;
@@ -295,7 +299,9 @@ pub(super) fn append(
     for i in p.indices(g.width) {
         claimed[i] = true;
     }
-    if garden {garden_floor::append_remainder(mesh,g,p,claimed);}
+    if garden {
+        garden_floor::append_remainder(mesh, g, p, claimed, snow);
+    }
     mark_authored_rect(mesh, g, [p.column, p.row, 2, 2], b.kind.label());
     true
 }

@@ -84,6 +84,7 @@ pub(super) fn append_remainder(
     g: &GridGeometry,
     p: &Placement,
     claimed: &mut [bool],
+    snow: bool,
 ) {
     for row in 0..4 {
         for col in 0..4 {
@@ -96,7 +97,7 @@ pub(super) fn append_remainder(
                 g.bounds(p.column + col, p.row + row).into(),
                 col,
                 row,
-                p.snow,
+                snow,
             );
             claimed[i] = true;
             mesh.authored_cells[i] = Some("northstar/winona-garden-notice-sand");

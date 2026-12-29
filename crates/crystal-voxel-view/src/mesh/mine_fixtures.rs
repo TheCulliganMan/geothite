@@ -1,6 +1,6 @@
 //! Machinery and steelwork fitted to the live Northstar rescue sites.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
+use std::f32::consts::FRAC_PI_2;
 
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
@@ -9,6 +9,7 @@ use super::modeled_dungeons::{cave_hatch, cave_stones};
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, cave_cliff, modeled_interiors};
 use crate::profile::{self, SOURCE_TILE_HEIGHT};
 
+mod controls;
 mod dispatch;
 mod headquarters;
 mod intake;
@@ -50,111 +51,6 @@ impl Machine<'_> {
             diameter,
             [paint[0], paint[1], paint[2], 1.],
         );
-    }
-
-    fn shutter(&mut self, along_x: bool) {
-        let axis = |a, h, b| if along_x { [a, h, b] } else { [b, h, a] };
-        self.plate([0., 0.25, 0.], [32., 0.5, 32.], STEEL);
-        for side in [-14., 14.] {
-            self.plate(axis(side, 9., 0.), axis(4., 18., 15.), IRON);
-            self.plate(axis(side, 18., 0.), axis(4., 2., 16.), STEEL);
-            self.plate(axis(side, 19.5, 0.), axis(2.5, 1., 5.), RED);
-        }
-        self.plate(axis(0., 8., 0.), axis(24., 16., 6.), IRON);
-        for h in [2., 6., 10., 14.] {
-            self.plate(axis(0., h, 0.), axis(24., 3., 8.), STEEL);
-        }
-        self.plate(axis(0., 16., 0.), axis(24., 2., 10.), AMBER);
-        for x in [-9., -3., 3., 9.] {
-            self.pipe(axis(x - 2., 17., -4.), axis(x + 2., 17., 4.), 2.4, IRON);
-        }
-    }
-
-    fn valve(&mut self) {
-        self.plate([0., 4., 0.], [30., 8., 24.], IRON);
-        self.pipe([-16., 9., 0.], [16., 9., 0.], 8., COPPER);
-        for x in [-12., 12.] {
-            self.pipe([x - 1., 9., 0.], [x + 1., 9., 0.], 11., STEEL);
-        }
-        self.pipe([0., 10., 0.], [0., 18., 0.], 5., RIM);
-        let rim = |i| {
-            let (s, c) = (i as f32 * FRAC_PI_4).sin_cos();
-            [9. * s, 16., 9. * c]
-        };
-        for i in 0..8 {
-            self.pipe(rim(i), rim(i + 1), 2.6, RED);
-            if i % 2 == 0 {
-                self.pipe([0., 16., 0.], rim(i), 1.5, RED);
-            }
-        }
-    }
-
-    fn instruments(&mut self) {
-        // The two actual readings are script-owned and change independently.
-        // Show both glass bezels without painting a permanent needle position.
-        self.plate([0., 5., 0.], [30., 10., 22.], IRON);
-        for x in [-7., 7.] {
-            self.pipe([x, 9., -2.], [x, 13., 2.], 12., COPPER);
-            self.pipe([x, 12., 1.], [x, 14., 3.], 9., [0.62, 0.92, 0.9]);
-            self.plate([x, 7., 12.], [8., 2., 2.], RIM);
-        }
-    }
-
-    fn fan(&mut self) {
-        self.plate([0., 4., 0.], [30., 8., 30.], STEEL);
-        self.pipe([0., 8., 0.], [0., 10., 0.], 27., IRON);
-        for i in 0..4 {
-            let (s, c) = (i as f32 * 2. * FRAC_PI_4).sin_cos();
-            self.pipe(
-                [0., 11., 0.],
-                [9. * s + 3. * c, 12., 9. * c - 3. * s],
-                4.,
-                RIM,
-            );
-        }
-        self.pipe([0., 10., 0.], [0., 15., 0.], 7., COPPER);
-        for x in [-8., 0., 8.] {
-            self.plate([x, 16., 0.], [1., 1., 30.], IRON);
-        }
-        for z in [-14., 14.] {
-            self.plate([0., 12., z], [30., 9., 2.], STEEL);
-        }
-    }
-
-    fn console(&mut self, top: f32) {
-        for x in [-15., 15.] {
-            self.plate([x, top + 1., -8.], [2., 2., 16.], COPPER);
-        }
-        self.plate([0., top + 2., -15.], [30., 4., 2.], IRON);
-        self.plate([0., top + 4., -15.], [29., 1., 2.], RIM);
-        self.pipe([-8., top, -8.], [-8., top + 5., -5.], 2., STEEL);
-        self.pipe([-12., top + 5., -5.], [-4., top + 5., -5.], 3., RED);
-    }
-
-    fn drill(&mut self, stopped: bool) {
-        // Leave the striped edges of the raised north and south decks exposed.
-        self.plate([0., 6., 0.], [63., 12., 32.], IRON);
-        for x in [-23., 23.] {
-            self.plate([x, 14., 0.], [14., 4., 31.], STEEL);
-            for z in [-9., 9.] {
-                self.pipe([x, 16., z], [x, 29., z], 5., RIM);
-                self.pipe([x, 16., z], [x, 20., z], 7., COPPER);
-            }
-            self.plate([x, 29., 0.], [12., 4., 27.], ENAMEL);
-            self.plate(
-                [x, 31., 0.],
-                [7., 2., 4.],
-                if stopped { STEEL } else { AMBER },
-            );
-        }
-        self.plate([0., 27., 0.], [47., 4., 7.], STEEL);
-        let lift = if stopped { 3. } else { 0. };
-        self.pipe([0., 12., 0.], [0., 29., 0.], 8., RIM);
-        for h in [15., 19., 23.] {
-            self.pipe([0., h + lift, 0.], [0., h + lift + 2.5, 0.], 13., COPPER);
-        }
-        self.pipe([0., 26., 0.], [0., 31., 0.], 17., IRON);
-        self.pipe([0., 31., 0.], [0., 32., 0.], 11., COPPER);
     }
 
     fn rails(&mut self, along_x: bool, offset: f32, start: f32, end: f32) {

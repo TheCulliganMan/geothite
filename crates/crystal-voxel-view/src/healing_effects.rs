@@ -91,6 +91,9 @@ pub(super) fn transform(frame: &VisualWorldFrame, actor: &VisualActor) -> Option
     if local.x < 0. || local.x > 32. || local.y < 0. || local.y > 32. {
         return None;
     }
+    if crate::mesh::northstar_room_relief::recovery_cabinet(frame, col, row) {
+        return recovery_transform(origin, scale, actor);
+    }
     let ball = matches!(
         actor.id,
         VisualActorId::Effect(VisualEffectId::HealMachineBall(_))
@@ -121,6 +124,31 @@ pub(super) fn transform(frame: &VisualWorldFrame, actor: &VisualActor) -> Option
             1.,
         )),
     )
+}
+
+// Local coordinates of the wells and the top indicator in treatment.glb.
+// The live art supplies the number of balls, their colors and the lamp
+// sequence. Nothing in the cabinet advances the animation.
+fn recovery_transform(origin: Vec2, scale: Vec2, actor: &VisualActor) -> Option<Transform> {
+    let (x, h, depth, side) = match actor.id {
+        VisualActorId::Effect(VisualEffectId::HealMachineBall(slot @ 0..=5)) => {
+            let x = if slot % 2 == 0 { -4.041 } else { 4.041 };
+            let h = 20.808 - f32::from(slot / 2) * 6.035;
+            // The ink occupies columns 2..=7, or 0..=5 when mirrored.
+            let inset = if actor.flip_x { 0.725 } else { -0.725 };
+            (x + inset, h, 7.679, 5.8)
+        }
+        VisualActorId::Effect(VisualEffectId::HealMachineLamp(slot @ 0..=1)) => {
+            (if slot == 0 { -2. } else { 2. }, 26.804, 9.269, 6.75)
+        }
+        _ => return None,
+    };
+    let size = side * scale;
+    Some(Transform::from_xyz(
+        origin.x + (16. + x) * scale.x,
+        (0.06 + h) * scale.y - 0.5 * size.y,
+        -origin.y + (16. + depth) * scale.y,
+    ).with_scale(Vec3::new(if actor.flip_x { -size.x } else { size.x }, size.y, 1.)))
 }
 
 fn hall_transform(frame: &VisualWorldFrame, actor: &VisualActor) -> Option<Transform> {

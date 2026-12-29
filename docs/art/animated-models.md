@@ -1,5 +1,43 @@
 # Animated model assets
 
+## How the 3D renderer presents Minnesota Pokémon
+
+The native client uses the same animated mesh for each of the
+[225 Minnesota Pokémon](../../art/minnesota-studio/README.md) in the field,
+in battle and in menu portraits. The front and back sprites in the
+[studio viewer](../../art/minnesota-studio/Motion.html) guide the silhouette,
+proportions and markings. The rear view keeps the entire figure in frame,
+even when the sprite shows only the head and shoulders.
+
+The individual Blender files hold the original sculptures and the four
+animation takes. The [real-time sculpting pass](../../tools/northstar_portraits/)
+adjusts named parts of each character in the resting pose. For example,
+Voyagear's paddle widens beyond the grip, and Cindore's lava seam continues
+across the rocks on its back. The changes travel with the original joints
+and weights. The [figure exporter](../../tools/build-northstar-figures.py)
+applies these edits before measuring the outline, rider supports, spray
+positions and motion bounds. Edit the corresponding family in the sculpting
+pass to keep changes reproducible when exporting the figure again.
+
+Each part carries its own outline width and optional
+[surface material](../../tools/northstar_portraits/materials.py). Portabeau's
+fabric straps, metal buckles and glossy eyes respond differently as it turns.
+Other parts use the source gloss and the species' coat. Kettlurk keeps its
+flow and foam coordinates for the water shader.
+
+Each skin stores a separate bearing and elevation for its front and back
+portraits. The menu fits the full idle motion and the small camera turn
+once per view. This keeps the scale steady as wings spread or a head dips.
+In the field, direction follows movement. In battle, each participant
+faces its opponent.
+
+The studio films show the original 24 fps sequence. Travel uses frames
+49–80 and follows distance traveled. Attack and hit reactions follow the
+existing battle cues. Both the regular and shiny palettes use the same
+geometry and motion.
+
+## Earlier model revisions
+
 The [full Pokémon angle review](pokemon-roster-angle-review.md) records the
 earlier front, side and rear survey of 251 species and 276 variants. User
 feedback reopened its visual acceptance; the revisions below record current

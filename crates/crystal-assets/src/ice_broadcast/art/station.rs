@@ -110,6 +110,45 @@ fn hatch() -> Block {
     b
 }
 
+/// Recognize the depot's broadcast drawings even when the compiler has
+/// shared a glyph with another block. Compare the same dies used for
+/// export, including the whole clear aisle below the banner.
+pub fn depot_drawing<'a>(
+    block: u16,
+    layout: &[u8],
+    tile: impl Fn(u8) -> Option<&'a [u8; 64]>,
+) -> bool {
+    let drawing = |b: usize| layout.get(b * 16..(b + 1) * 16);
+    let Some(cells) = drawing(usize::from(block)) else { return false };
+    let Some(board) = drawing(0x5f) else { return false };
+    let Some(seat) = drawing(0x60) else { return false };
+    if board[..8] != [0x50, 0x51, 0x50, 0x51, 0x54, 0x55, 0x54, 0x55]
+        || seat[..8] != [0x40, 0x41, 0x40, 0x41, 0x42, 0x43, 0x42, 0x43]
+    {
+        return false;
+    }
+    let artwork = match block {
+        0x5f => return true,
+        0x73 | 0x78 => hatch(),
+        0x74 | 0x75 => banner(if block == 0x74 { 0 } else { 32 }),
+        0x76 | 0x77 => return cells == seat,
+        _ => return false,
+    };
+    let Some(aisle) = drawing(0x24) else { return false };
+    cells.iter().enumerate().all(|(i, &glyph)| {
+        let index = match (block, i) {
+            (0x73 | 0x78, 10 | 11 | 14 | 15) => return glyph == aisle[i],
+            (0x74 | 0x75, 8..) => return glyph == board[i],
+            (0x78, 8) => 0,
+            (0x78, 9) => 3,
+            (0x78, 12) => 4,
+            (0x78, 13) => 7,
+            _ => i,
+        };
+        tile(glyph).is_some_and(|raw| artwork.matches(index, raw))
+    })
+}
+
 fn banner(offset: usize) -> Block {
     let mut b = Block::solid(1, 3);
     b.collision = [WALL, WALL, FLOOR, FLOOR];

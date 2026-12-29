@@ -6,7 +6,7 @@ use crystal_core::state::GameState;
 pub(super) const SITES: [(&str, u32, &str); 3] = [
     ("PINE BAY", 2500, "BEMIDJI"),
     ("RED ROCK", 4200, "DULUTH"),
-    ("LOON COVE", 6500, "BRAINERD"),
+    ("LOOBIT COVE", 6500, "BRAINERD"),
 ];
 pub(super) const ROOMS: [&str; 3] = ["GREAT ROOM", "SUN LOFT", "STUDIO"];
 pub(super) const WALLS: [&str; 6] = ["CEDAR", "LAKE", "FERN", "PLUM", "IVORY", "CORAL"];

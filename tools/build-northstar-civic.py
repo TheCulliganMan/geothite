@@ -5,6 +5,7 @@ from mathutils import Vector
 
 kind,output,preview,blend=sys.argv[sys.argv.index('--')+1:]
 assert kind in ('depot','foundry','fossil')
+bpy.context.preferences.filepaths.save_version=0
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 for m in list(bpy.data.materials):bpy.data.materials.remove(m)
 scene=bpy.context.scene
@@ -300,31 +301,83 @@ def fossil():
  arch(6.08,.72,2.01,1.12,.62)
  box('Upper facade compact limestone trim',.17,7.83,.63,1.17,3.27,3.51,'limestone ivory')
  sign('FOSSIL LAB',4.0,.27,3.49,3.7,.44)
- # Excavated fossil medallion: sculptural spiralled shell relief,
- # not a giant pasted pixel emblem.
+ # The Lens and Spire choices flank the centre line over the main door.
  box('Recessed fossil medallion mount',2.06,5.94,.56,1.05,4.17,5.95,'anodized navy')
- cyl('Dressed stone fossil disc',1.30,.16,(4,.49,5.02),'sandstone',48,(math.pi/2,0,0))
- # Carefully tessellated expanding ammonite spiral with relief
- for j in range(45):
-  t0=j/45;t1=(j+1)/45
-  def pt(t):
-   theta=1.05+math.tau*1.58*t;r=.10+1.04*t*t
-   return (4+r*math.cos(theta),.30,5.02+r*math.sin(theta))
-  beam('Raised spiral fossil chambers',pt(t0),pt(t1),.041+.055*t0,'oak warm')
- for j in range(13):
-  t=.30+.68*j/12;theta=1.05+math.tau*1.58*t;r=.10+1.04*t*t
-  a=(4+r*math.cos(theta),.263,5.02+r*math.sin(theta))
-  b=(4+(r-.105)*math.cos(theta),.263,5.02+(r-.105)*math.sin(theta))
-  beam('Fine ammonite fossil chamber rib',a,b,.024,'woodcream')
+ cyl('Brass bezelled gallery disc',1.308,.16,(4,.49,5.02),'brass accent',48,(math.pi/2,0,0))
+ cyl('Marine ceramic ground',1.212,.066,(4,.385,5.02),'glass dark',48,(math.pi/2,0,0))
+ def cameo(name,points,y,metal):
+  n=len(points)
+  coords=[(4+x,t,5.02+z) for t in (y,y+.05) for x,z in points]
+  faces=[list(range(n)),list(reversed(range(n,2*n)))]
+  faces.extend((i,i+n,(i+1)%n+n,(i+1)%n) for i in range(n))
+  surface(name,coords,faces,metal)
+ cameo('Trilume visor',[(-1.08,-.16),(-.872,-.413),(-.327,-.447),(-.036,-.169),
+        (-.26,.191),(-.571,.365),(-.952,.245)],.317,'copper lighter')
+ cameo('Trilume outer lobe',[(-1.095,-.089),(-.772,-.012),(-.301,.325),(-.686,.364),
+        (-.949,.193)],.274,'sandstone')
+ cameo('Trilume ridged shell',[(-.819,-.172),(-.19,.387),(-.292,.454),(-.493,.448),
+        (-.737,.217),(-.889,-.028)],.219,'woodcream')
+ cameo('Trilume inner lobe',[(-.689,-.107),(-.143,.049),(-.059,-.025),(-.1,.197),
+        (-.196,.314),(-.416,.171)],.28,'sandstone')
+ for i in range(3):
+  beam('Trilume front plates',(3.334+i*.231,.275,4.646),(3.252+i*.237,.275,4.468),.056,'brass accent')
+ for x in (3.082,3.699):
+  beam('Trilume lens',(x,.251,4.816),(x+.053,.251,4.924),.061,'light cool')
+ cameo('Siphlet mantle',[(.112,.022),(.162,-.259),(.463,-.396),(.802,-.37),(.845,-.065),
+        (.318,.161)],.318,'glass bright')
+ cameo('Siphlet hood',[(.043,.039),(.382,.109),(.926,-.236),(.948,.117),(.696,.451),
+        (.427,.545),(.216,.296)],.274,'sandstone')
+ cameo('Siphlet upper chamber',[(.456,.563),(.725,.469),(.859,.336),(.968,.557),
+        (.881,.763),(.711,.787)],.31,'woodcream')
+ beam('Spire seam',(4.362,.222,5.217),(4.826,.222,5.043),.026,'woodcream')
+ for x in (4.256,4.507):
+  beam('Siphlet eyes',(x,.242,4.94-(x-4.263)*.493),(x,.242,4.861-(x-4.263)*.493),.044,'light cool')
+ for i in range(3):
+  x=4.311+i*.17
+  beam('Siphlet fins',(x,.239,4.74),(x-.145+i*.144,.25,4.361+i*.04),.072,'woodcream')
+ for i in range(5):
+  x=3.552+i*.224
+  beam('Collection mark',(x,.287,4.211),(x,.287,4.127),.038,'brass accent')
  # Two roof observation skylights and little copper roof edging
  box('Rear observation bay',1.16,6.84,6.16,7.52,3.97,4.24,'roof copper')
  box('Glazed geological roof monitoring skylight',1.26,6.74,6.24,7.44,4.24,4.34,'glass bright')
  for x in [2.1,3.4,4.7,6.0]:box('Skylight metallic ribs',x-.03,x+.03,6.20,7.47,4.34,4.39,'brushed stainless')
- for x in [.20,7.80]:
+ for x in [.23,7.77]:
   d=-1 if x<1 else 1
+  def side(name,a,b,y0,y1,z0,z1,material,r=.012):
+   lo,hi=sorted([x+d*a,x+d*b])
+   box(name,lo,hi,y0,y1,z0,z1,material,r)
+  side('Wraparound stone plinth',-.045,.086,1,7.6,.24,.47,'limestone shadow')
+  side('Cast brass drip lip',-.027,.092,1,7.6,.47,.517,'brass accent')
+  for j in range(9):
+   z=.63+.329*j
+   for y0,y1 in [(1.06,1.902),(3.619,4.692),(6.36,7.642)]:
+    side('Dressed quoins',-.03,.059 if j%2 else .041,y0,y1,z,z+.299,'sandstone',.009)
   for y in [2.09,4.81]:
-   box('Side framed laboratory bay',min(x,x+d*.08),max(x,x+d*.08),y,y+1.35,.94,2.81,'anodized navy')
-   box('Side laboratory window glass',min(x+d*.08,x+d*.11),max(x+d*.08,x+d*.11),y+.06,y+1.29,1.02,2.73,'glass blue')
+   side('Window reveal',-.045,.092,y-.091,y+1.441,.86,2.898,'limestone shadow')
+   side('Sash',.065,.147,y,y+1.35,.94,2.81,'anodized navy')
+   for i in range(2):
+    ye=y+.077+i*.631
+    side('Deep blue glazing',.146,.16,ye,ye+.562,1.02,2.298,'glass blue',.002)
+    side('Reflected sky',.146,.16,ye,ye+.562,2.371,2.74,'glass bright',.002)
+   side('Window stile',.15,.182,y+.635,y+.707,1,2.768,'copper lighter')
+   side('Window rail',.15,.185,y,y+1.35,2.297,2.371,'copper lighter')
+   for z in [.829,2.851]:
+    side('Cut window lintel',-.044,.202,y-.187,y+1.537,z,z+.141,'limestone ivory')
+    side('Weathering copper',.007,.216,y-.192,y+1.542,z+.126,z+.178,'roof copper')
+   for j in range(7):
+    side('Sunshade blade',.125,.196,y-.019,y+1.376,2.58+.035*j,2.603+.035*j,'brushed stainless',.004)
+  # Upper gallery glazing faces east and west, below the roof fascia.
+  for j in range(4):
+   y=1.849+j*.937
+   side('Clerestory surround',-.361,-.222,y,y+.843,4.173,5.092,'copper enamel')
+   side('Clerestory glass',-.226,-.212,y+.067,y+.776,4.24,5.025,'glass blue',.005)
+   side('Clerestory vent',-.216,-.201,y+.067,y+.776,4.843,5.025,'glass bright',.003)
+  side('Gallery sill',-.389,-.171,1.72,5.627,4.111,4.206,'sandstone')
+  for y in (1.777,6.682):
+   beam('Rain leader',(x+d*.096,y,.512),(x+d*.096,y,3.683),.061,'copper enamel')
+   for z in (.644,2.022,3.456):
+    beam('Pipe clamp',(x+d*.096,y,z),(x+d*.096,y,z+.071),.077,'brass accent')
  return W,D,H
 W,D,H={'depot':depot,'foundry':foundry,'fossil':fossil}[kind]()
 bpy.ops.object.select_all(action='DESELECT')

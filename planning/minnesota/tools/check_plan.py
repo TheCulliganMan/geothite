@@ -264,7 +264,7 @@ def check():
             assert 0<=p[0]<w and 0<=p[1]<h,(r['id'],p)
         for d in r['districts']:
             if r['id']=='MN_R12':
-                assert d['id'] in {'LOONS_SHORES','RAVEN_FROST_BROW','STONE_BOG_RANGER'} and d['purpose']
+                assert d['id'] in {'LOOBIT_SHORES','RAVEN_FROST_BROW','STONE_BOG_RANGER'} and d['purpose']
                 continue
             x0,y0,x1,y1=d['bounds_metatiles']
             assert 0<=x0<x1<=w and 0<=y0<y1<=h

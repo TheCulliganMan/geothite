@@ -3,6 +3,23 @@ use std::sync::Arc;
 use crystal_render_api::{VisualTile, VisualTileSource};
 
 use super::{GridGeometry, TerrainMeshData, append};
+use crate::scenery_finish::{ATLAS_LIGHT_UV, ATLAS_PAINT_UV, ATLAS_VIEW_UV};
+
+pub(super) fn assert_surfaces(mesh: &TerrainMeshData) {
+    for surface in [&mesh.solid, &mesh.textured] {
+        assert!(surface.positions.iter().flatten().all(|v| v.is_finite()));
+        assert!(surface.normals.iter().flatten().all(|v| v.is_finite()));
+        assert!(surface.uvs.iter().flatten().all(|v| v.is_finite()));
+    }
+    assert!(mesh.textured.uvs.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
+    assert!(mesh.solid.uvs.iter().all(|&[u, v]| {
+        [u, v] == ATLAS_PAINT_UV
+            || (u == ATLAS_LIGHT_UV[0] && v.abs() <= 1.24)
+            || (u == ATLAS_VIEW_UV[0] && (0.0..=1.0).contains(&v))
+            || ((84_050.0..85_074.0).contains(&u) && (37_648.0..40_720.0).contains(&v))
+            || ((0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v))
+    }));
+}
 
 fn build(
     map: &str,
@@ -51,6 +68,7 @@ fn build(
     append(
         &mut mesh,
         map,
+        [0, 0],
         &tiles.iter().collect::<Vec<_>>(),
         &grid,
         &mut claimed,
@@ -59,17 +77,7 @@ fn build(
     for (cell, claimed) in mesh.authored_cells.iter().zip(claimed) {
         assert_eq!(cell.is_some(), claimed);
     }
-    for surface in [&mesh.solid, &mesh.textured] {
-        assert!(surface.positions.iter().flatten().all(|v| v.is_finite()));
-        assert!(surface.normals.iter().flatten().all(|v| v.is_finite()));
-        assert!(
-            surface
-                .uvs
-                .iter()
-                .flatten()
-                .all(|v| (0.0..=1.0).contains(v))
-        );
-    }
+    assert_surfaces(&mesh);
     mesh
 }
 

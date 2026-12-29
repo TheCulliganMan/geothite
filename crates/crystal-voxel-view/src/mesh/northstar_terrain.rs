@@ -1,6 +1,7 @@
 //! In Northstar the dust above a cliff drawing is a walking lane. Only
 //! the face belongs to the wall. A whole raised block would put a walker
 //! forty pixels above the adjoining ladder or the next step.
+use crystal_render_api::minnesota_places::lower_passage;
 use crystal_render_api::{VisualTile, VisualTileSource};
 
 use super::{GridGeometry, cave_shore};
@@ -17,9 +18,16 @@ fn course(s: &VisualTileSource) -> bool {
 
 /// Private sheets leave some floor cells in the live atlas between
 /// instruments. Only finish the stone, rail beds and plain ledge faces.
-pub(super) fn mineral_surface(s: &VisualTileSource) -> bool {
+pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
     match s.tileset_id.as_ref() {
-        "cave" => course(s),
+        "cave" => {
+            course(s) || (lower_passage::mapped(map)
+                && s.subtile_column < 4
+                && s.subtile_row < 4
+                && lower_passage::dust(s.metatile_id).is_some_and(|tiles| {
+                    tiles[usize::from(4 * s.subtile_row + s.subtile_column)] == s.tile_index
+                }))
+        }
         "mn_iron_haulage_rock" | "mn_iron_sump_rock" | "mn_iron_core_rock"
             if matches!(s.metatile_id, 0x44 | 0x4c..=0x4e | 0x61)
                 && matches!(s.tile_index, 0x0c | 0x0d | 0x1c | 0x1d) =>
@@ -50,15 +58,49 @@ pub(super) fn ceiling(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
             return Some(signature);
         }
     }
-    let ice = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
+    let ice = crate::minnesota::ice_cave(map);
     let (base, inset) = match (s.tileset_id.as_ref(), s.metatile_id) {
+        // The survey floors have a full perimeter of solid cliff faces.
+        // A released gate changes the drawing in place and ceases to qualify.
+        ("cave", 0x34)
+            if matches!(map, "MnR01Cave1F" | "MnR10CaveB1F" | "MnR13CaveB1F" | "MnR17CaveB1F") =>
+        {
+            return Some([
+                0x0c, 0x0d, 0x0c, 0x0d, 0x1c, 0x1d, 0x1c, 0x1d,
+                0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26,
+            ]);
+        }
+        ("cave", 0x6e) => return Some([0xf8; 16]),
+        ("cave", 0x6b..=0x6d) => {
+            let rows = [
+                0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf9, 0xf8, 0xf7,
+                0xf8, 0xf8, 0xf8, 0xf8, 0xf6, 0xf5, 0xf4, 0xf3,
+            ];
+            let phase = 4 * usize::from(s.metatile_id - 0x6a);
+            return Some(std::array::from_fn(|i| rows[(i + phase) % 16]));
+        }
+        ("ice_path", 0x4e) if ice => return Some([0xfa; 16]),
+        ("ice_path", 0x48 | 0x4d | 0x4f | 0x50) if ice => {
+            let rows = [
+                0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf9, 0xf8, 0xf7,
+                0xfa, 0xfa, 0xfa, 0xfa, 0xfa, 0xf6, 0xf5, 0xf4,
+            ];
+            let phase = match s.metatile_id {
+                0x4d => 4,
+                0x4f => 12,
+                0x50 => 8,
+                _ => 0,
+            };
+            return Some(std::array::from_fn(|i| rows[(i + phase) % 16]));
+        }
         ("cave", 0x50) => return Some([0x16; 16]),
         ("ice_path", 0x47) if ice => {
             let mut field = [0x3c; 16];
             field[7] = 0x3d;
             return Some(field);
         }
-        ("ice_path", 0x48..=0x49) if ice => (0xfe, (s.metatile_id == 0x49).then_some(0xfa)),
+        ("ice_path", 0x49) if ice => (0xfe, Some(0xfa)),
+        ("ice_path", 0x4a) if ice => return Some(std::array::from_fn(|i| 0xef - i as u16)),
         ("cave", 0x5e) => (0xfe, None),
         ("cave", 0x5f) => {
             return Some([
@@ -82,6 +124,52 @@ pub(super) fn ceiling(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
         }
     }
     Some(field)
+}
+
+/// Native repaints and the projected donors have different glyphs. Compare
+/// whole drawings independently so a damaged hybrid cannot pass either.
+pub(super) fn native_wall(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
+    match (s.tileset_id.as_ref(), s.metatile_id) {
+        ("ice_path", 0x48) if crate::minnesota::ice_cave(map) => {
+            Some(std::array::from_fn(|i| 0xfe - (i % 2 + 2 * (i / 4 % 2)) as u16))
+        }
+        ("ice_path", 0x49) if crate::minnesota::ice_cave(map) => Some([
+            0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf3, 0xf2, 0xf7,
+            0xfa, 0xf1, 0xf0, 0xfa, 0xfa, 0xf6, 0xf5, 0xf4,
+        ]),
+        ("cave", 0x5e | 0x64 | 0x65 | 0x67) => {
+            let mut field = [
+                0xfe, 0xfd, 0xfc, 0xfb, 0xfa, 0xf9, 0xf8, 0xf7,
+                0xf8, 0xf8, 0xf8, 0xf8, 0xf6, 0xf5, 0xf4, 0xf3,
+            ];
+            let first = match s.metatile_id {
+                0x64 => 0xd1,
+                0x65 => 0xb0,
+                0x67 => 0x9c,
+                _ => return Some(field),
+            };
+            for (offset, index) in [5, 6, 9, 10].into_iter().enumerate() {
+                field[index] = first - offset as u16;
+            }
+            Some(field)
+        }
+        ("cave", 0x5f) => Some([
+            0xeb, 0xdb, 0xda, 0xe8, 0xd9, 0xd8, 0xd7, 0xd6,
+            0xd5, 0xd4, 0xd3, 0xd2, 0xdf, 0xde, 0xdd, 0xdc,
+        ]),
+        ("cave", id @ (0x60 | 0x63 | 0x68)) => crystal_core::northstar::ore_cave_source::signature(id),
+        ("cave", 0x61) => Some(std::array::from_fn(|i| 0xeb - i as u16)),
+        ("cave", 0x62) => Some([
+            0xeb, 0xc1, 0xc0, 0xbf, 0xbe, 0xbd, 0xbc, 0xbb,
+            0xba, 0xb9, 0xb8, 0xb7, 0xb6, 0xb4, 0xb3, 0xb2,
+        ]),
+        ("cave", 0x66) => Some(std::array::from_fn(|i| 0xac - i as u16)),
+        ("cave", 0x6a) => Some([
+            0xeb, 0x89, 0x88, 0xe8, 0x87, 0x86, 0x85, 0x84,
+            0x83, 0x82, 0x81, 0x80, 0xdf, 0xde, 0x7f, 0x7e,
+        ]),
+        _ => None,
+    }
 }
 
 pub(super) fn resolve(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {

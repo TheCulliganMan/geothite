@@ -13,7 +13,9 @@ pub(in crate::mesh) enum Kit {
     Karst,
     Seeps,
     Ironworks,
+    Survey,
     Glacier,
+    Outcrop,
 }
 
 impl Kit {
@@ -21,7 +23,9 @@ impl Kit {
         static KARST: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static SEEPS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static IRONWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SURVEY: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static GLACIER: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static OUTCROP: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         let group = match self {
             Self::Karst => KARST.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_geology/karst.glb"), 130_000)
@@ -32,8 +36,14 @@ impl Kit {
             Self::Ironworks => IRONWORKS.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_geology/ironworks.glb"), 260_000)
             }),
+            Self::Survey => SURVEY.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_geology/survey.glb"), 160_000)
+            }),
             Self::Glacier => GLACIER.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_geology/glaciers.glb"), 250_000)
+            }),
+            Self::Outcrop => OUTCROP.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_geology/outcrops.glb"), 170_000)
             }),
         };
         group.as_ref()?.get(name)
@@ -76,7 +86,11 @@ impl Mount {
             let bounce = tint * (Vec3::splat(0.028) + base * 0.19) * (1. - (height - 2.1).abs() * 0.28).max(0.);
             let tag = match kit {
                 Kit::Karst => ATLAS_STONE_UV,
-                Kit::Seeps | Kit::Ironworks => ATLAS_PAINT_UV,
+                Kit::Outcrop => match name {
+                    "SevenRays" | "BasinDial" | "Latched" | "Released" => ATLAS_PAINT_UV,
+                    _ => ATLAS_STONE_UV,
+                },
+                Kit::Seeps | Kit::Ironworks | Kit::Survey => ATLAS_PAINT_UV,
                 Kit::Glacier => ATLAS_FROST_UV,
             };
             (base * sky + bounce, tag)

@@ -1,11 +1,9 @@
-//! Editable Blender-authored architecture, loaded from the standards-based
-//! GLB catalog and fitted into Rochester's exact existing 12x8 source lot.
-//! Unlike the former building helper, all visible topology and corner normals
-//! are authored in the asset. No gameplay geometry is supplied by GLB.
+//! Fit the editable Northstar buildings and landmarks to their native lots.
+//! GLBs supply rendering geometry and material coordinates only.
 use super::super::fair_wheel_motion;
 use crate::mesh::{GridGeometry, SurfaceMeshData};
 use crate::{city_lights, model_storage, scenery_finish};
-use bevy::prelude::{Mat4, Vec3};
+use bevy::prelude::Vec3;
 use std::sync::OnceLock;
 #[path = "mankato_roof_snow.rs"]
 mod mankato_roof_snow;
@@ -111,6 +109,7 @@ impl Asset {
 enum Finish {
     Stone,
     Roof,
+    Timber,
     Glass,
     Light,
     Metal,
@@ -121,6 +120,8 @@ struct Piece {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     indices: Vec<u32>,
+    // Only grain and glazing need per-vertex coordinates.
+    surface_uvs: Vec<[f32; 2]>,
     pigment: [f32; 4],
     finish: Finish,
     roughness: f32,
@@ -154,6 +155,8 @@ fn gate_header(name: &str) -> bool {
 fn finish(name: &str) -> Finish {
     if name.contains("glass") {
         Finish::Glass
+    } else if name.starts_with("timber ") {
+        Finish::Timber
     } else if name.starts_with("light") {
         Finish::Light
     } else if name.contains("limestone")
@@ -176,6 +179,37 @@ fn finish(name: &str) -> Finish {
         Finish::Paint
     }
 }
+
+// Project along the width of the actual opening, including on a side wall
+// where X spans only the glass thickness. Cache in model space so a wider
+// lot or a reflected entrance cannot change the selected plane.
+fn pane_uvs(positions: &[[f32; 3]], material: &str) -> Vec<[f32; 2]> {
+    let mut low = Vec3::splat(f32::INFINITY);
+    let mut high = Vec3::splat(f32::NEG_INFINITY);
+    for &point in positions {
+        let p = Vec3::from_array(point);
+        low = low.min(p);
+        high = high.max(p);
+    }
+    let span = (high - low).max(Vec3::splat(0.0001));
+    let skylight = material.starts_with("glass skylight");
+    let lit = !skylight && material != "glass shaded";
+    positions
+        .iter()
+        .map(|&point| {
+            let p = (Vec3::from_array(point) - low) / span;
+            let coordinates = if skylight {
+                [p.x, p.z]
+            } else if span.z > span.x {
+                [p.z, p.y]
+            } else {
+                [p.x, p.y]
+            };
+            scenery_finish::source_glass_uv(coordinates, lit)
+        })
+        .collect()
+}
+
 fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static M: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static P: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
@@ -214,94 +248,45 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     cache.get_or_init(|| decode(asset)).as_ref()
 }
 fn decode(asset: Asset) -> Option<Vec<Piece>> {
-    let bytes = model_storage::decode_bytes(asset.source()).ok()?;
-    let glb = gltf::Gltf::from_slice_without_validation(&bytes).ok()?;
-    let data = glb.blob.as_deref()?;
-    let scene = glb.default_scene().or_else(|| glb.scenes().next())?;
-    fn visit_node(
-        node: gltf::Node<'_>,
-        parent: Mat4,
-        data: &[u8],
-        out: &mut Vec<Piece>,
-    ) -> Option<()> {
-        let matrix = parent * Mat4::from_cols_array_2d(&node.transform().matrix());
-        if !matrix.is_finite() || matrix.determinant().abs() < 0.00001 {
-            return None;
-        }
-        let normal_m = matrix.inverse().transpose();
-        if let Some(mesh) = node.mesh() {
-            for prim in mesh.primitives() {
-                if prim.mode() != gltf::mesh::Mode::Triangles {
-                    return None;
-                }
-                let mat = prim.material();
-                let pbr = mat.pbr_metallic_roughness();
-                let reader = prim.reader(|b| (b.index() == 0).then_some(data));
-                let positions: Vec<_> = reader
-                    .read_positions()?
-                    .map(|p| matrix.transform_point3(Vec3::from_array(p)).to_array())
-                    .collect();
-                let normals: Vec<_> = reader
-                    .read_normals()?
-                    .map(|n| {
-                        normal_m
-                            .transform_vector3(Vec3::from_array(n))
-                            .normalize_or_zero()
-                            .to_array()
-                    })
-                    .collect();
-                let mut indices: Vec<_> = reader.read_indices()?.into_u32().collect();
-                if normals.len() != positions.len()
-                    || indices.len() % 3 != 0
-                    || positions.iter().flatten().any(|p| !p.is_finite())
-                    || normals.iter().any(|&n| {
-                        !Vec3::from_array(n).is_finite()
-                            || Vec3::from_array(n).length_squared() < 0.5
-                    })
-                    || indices.iter().any(|i| *i as usize >= positions.len())
+    let out = model_storage::geometry::read(asset.source(), 240_000, |part| {
+        let material = part.material.name().unwrap_or("");
+        let pbr = part.material.pbr_metallic_roughness();
+        let finish = finish(material);
+        let surface_uvs = match finish {
+            Finish::Glass => pane_uvs(&part.positions, material),
+            Finish::Timber => {
+                let grain = part.tex_coords?;
+                if grain.len() != part.positions.len()
+                    || grain.iter().flatten().any(|v| !(0. ..16.).contains(v))
                 {
                     return None;
                 }
-                if matrix.determinant() < 0. {
-                    for tri in indices.chunks_exact_mut(3) {
-                        tri.swap(1, 2);
-                    }
-                }
-                out.push(Piece {
-                    positions,
-                    normals,
-                    indices,
-                    pigment: pbr.base_color_factor(),
-                    finish: finish(mat.name().unwrap_or("")),
-                    roughness: pbr.roughness_factor(),
-                    metallic: pbr.metallic_factor(),
-                    wheel_part: fair_wheel_motion::role(node.name().unwrap_or("")),
-                    gate_header: gate_header(node.name().unwrap_or("")),
-                    roof_part: mankato_roof_snow::role(node.name().unwrap_or("")),
-                    spoon_role: match mat.name().unwrap_or("") {
-                        "lacquer vermilion" => 1, "stem bronze" => 2,
-                        "stainless polished" | "stainless underside" => 3, _ => 0,
-                    },
-                });
+                grain.into_iter()
+                    .map(|[u, v]| [u, scenery_finish::TOWN_TIMBER_BASE + v])
+                    .collect()
             }
-        }
-        for child in node.children() {
-            visit_node(child, matrix, data, out)?;
-        }
-        Some(())
-    }
-    // Recursive node transforms are applied once at decode, preserving
-    // authored smooth normals and physically distinct material primitives.
-    fn visit(n: gltf::Node<'_>, p: Mat4, d: &[u8], o: &mut Vec<Piece>) -> Option<()> {
-        visit_node(n, p, d, o)
-    }
-    let mut out = Vec::new();
-    for n in scene.nodes() {
-        visit(n, Mat4::IDENTITY, data, &mut out)?;
-    }
-    if out.is_empty() || out.iter().map(|p| p.indices.len()).sum::<usize>() > 240_000 {
-        return None;
-    }
+            _ => Vec::new(),
+        };
+        Some(Piece {
+            positions: part.positions,
+            normals: part.normals,
+            indices: part.indices,
+            surface_uvs,
+            pigment: pbr.base_color_factor(),
+            finish,
+            roughness: pbr.roughness_factor(),
+            metallic: pbr.metallic_factor(),
+            wheel_part: fair_wheel_motion::role(part.node),
+            gate_header: gate_header(part.node),
+            roof_part: mankato_roof_snow::role(part.node),
+            spoon_role: match material {
+                "lacquer vermilion" => 1,
+                "stem bronze" => 2,
+                "stainless polished" | "stainless underside" => 3,
+                _ => 0,
+            },
+        })
+    })?;
     let depth = match asset {
         Asset::GateFive => 4.,
         Asset::Wheel => 6.,
@@ -465,12 +450,16 @@ fn append_transformed(
         if asset == Asset::GateFive && primitive.gate_header {
             header_start.get_or_insert(start);
         }
-        let mut bounds = [
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-            f32::INFINITY,
-            f32::NEG_INFINITY,
-        ];
+        // Never interpolate packed factors with a paint tag on bevels.
+        // Use one finish across the piece if it carries winter accumulation.
+        let paint = if primitive.finish == Finish::Metal
+            && !(snowy
+                && (asset == Asset::Spoon || primitive.positions.iter().any(|p| p[1] > 3.92)))
+        {
+            scenery_finish::material_uv(primitive.roughness, primitive.metallic)
+        } else {
+            scenery_finish::ATLAS_PAINT_UV
+        };
         for tri in primitive.indices.chunks_exact(3) {
             let [a, mut b, mut c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
             if scale.x < 0. {
@@ -557,12 +546,17 @@ fn append_transformed(
                     }
                 }
                 let mut uv = match primitive.finish {
+                    Finish::Glass | Finish::Timber => primitive.surface_uvs[i],
                     Finish::Stone => [
                         p.x,
                         scenery_finish::TOWN_PAINT_BASE + 32. + p.y.min(7.) * 0.27,
                     ],
+                    Finish::Roof if asset == Asset::Bungalow => [
+                        p.x,
+                        scenery_finish::TOWN_PAINT_BASE + 64. + p.y * 0.27,
+                    ],
                     Finish::Roof => [p.x, scenery_finish::TOWN_SLATE_BASE + p.y.min(7.) * 0.27],
-                    _ => scenery_finish::ATLAS_PAINT_UV,
+                    _ => paint,
                 };
                 if bluff_snow.is_some() { uv=scenery_finish::ATLAS_PAINT_UV; }
                 if asset==Asset::Spoon {
@@ -578,10 +572,6 @@ fn append_transformed(
                         },
                     );
                 }
-                bounds[0] = bounds[0].min(q.x);
-                bounds[1] = bounds[1].max(q.x);
-                bounds[2] = bounds[2].min(q.y);
-                bounds[3] = bounds[3].max(q.y);
                 target.positions.push(q.to_array());
                 target.normals.push(normal.to_array());
                 target.colors.push(color);
@@ -595,11 +585,7 @@ fn append_transformed(
         if end == start {
             continue;
         }
-        if primitive.finish == Finish::Glass {
-            bounds[1] = bounds[1].max(bounds[0] + 0.001);
-            bounds[3] = bounds[3].max(bounds[2] + 0.001);
-            scenery_finish::mark_source_glass(target, start..end, bounds, true);
-        } else if primitive.finish == Finish::Light {
+        if primitive.finish == Finish::Light {
             if asset != Asset::Wheel {
                 city_lights::mark_window(target, start..end, owner, false);
             }
@@ -681,12 +667,15 @@ mod tests {
     }
 
     #[test]
-    fn real_mankato_roof_seams_use_snow_coat_only_on_two_exact_bluff_variants() {
+    fn mankato_roof_courses_keep_snow_coat_on_the_two_bluff_variants() {
         use mankato_roof_snow::Part;
         let model=model(Asset::Bungalow).expect("actual bungalow GLB");
-        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Seam).count(),28);
-        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Ridge).count(),2);
-        assert_eq!(model.iter().filter(|p|p.finish==Finish::Roof&&p.roof_part==Part::Deck).count(),4);
+        let count = |part| model.iter()
+            .filter(|p| p.finish == Finish::Roof && p.roof_part == part)
+            .count();
+        assert!(count(Part::Course) > 6);
+        assert_eq!(count(Part::Ridge), 3);
+        assert_eq!(count(Part::Deck), 6);
         let grid=GridGeometry{width:8,height:8,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
         for variant in [2,3,4,5] {
             let mut clear=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
@@ -698,11 +687,25 @@ mod tests {
             else{assert!(changed.is_empty());}
         }
     }
+
+    #[test]
+    fn side_glass_spans_the_opening_and_skylights_stay_dark() {
+        let side = pane_uvs(&[[2., 1., -3.], [2., 1., -2.]], "glass blue");
+        assert_eq!(side[0][0], 0.);
+        assert_eq!(side[1][0], 1.);
+        let sky = pane_uvs(&[[1., 2., -3.], [2., 2., -2.]], "glass skylight");
+        assert_eq!(
+            scenery_finish::source_glass_coordinates(sky[1]),
+            Some(([1., 1.], false))
+        );
+    }
+
     #[test]
     fn actual_neighborhood_assets_fit_mirrored_and_wider_native_doors() {
         for asset in [Asset::Bungalow, Asset::Store, Asset::Lodge] {
             let parts = model(asset).expect("real Blender model");
             assert!(parts.len() > 100);
+            assert!(parts.iter().any(|p| p.finish == Finish::Timber));
             for (width, depth, door) in [(8, 8, 3), (8, 6, 5), (12, 8, 5), (16, 12, 9)] {
                 let grid = GridGeometry {
                     width,
@@ -731,6 +734,12 @@ mod tests {
                     "{asset:?}: {width} {depth} {door}"
                 );
                 assert!(green.normals.iter().flatten().all(|n| n.is_finite()));
+                assert!(green.uvs.iter().any(|&uv| {
+                    scenery_finish::town_timber_coordinates(uv).is_some()
+                }));
+                assert!(green.uvs.iter().any(|&[u, v]| {
+                    u == scenery_finish::ATLAS_PAINT_UV[0] && (-4096. ..=-1.).contains(&v)
+                }));
                 assert!(
                     green
                         .uvs

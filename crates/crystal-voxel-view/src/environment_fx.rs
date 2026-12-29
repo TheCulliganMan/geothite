@@ -14,6 +14,14 @@ mod precipitation;
 #[derive(Resource)]
 struct MinnesotaWeather;
 
+/// Shared transparent profile for warm air. A short opacity ramp lets a
+/// moving plume dissipate without editing or allocating materials per frame.
+#[derive(Resource)]
+pub(crate) struct Vapor {
+    pub(crate) plane: Handle<Mesh>,
+    pub(crate) paint: [Handle<StandardMaterial>; 10],
+}
+
 pub(super) fn register_minnesota_weather(app: &mut App) {
     app.insert_resource(MinnesotaWeather).add_plugins(EnvironmentFxPlugin);
 }
@@ -442,6 +450,18 @@ fn setup(
             cull_mode: None,
             ..default()
         });
+        if kind == Kind::Mist {
+            let paint = std::array::from_fn(|i| materials.add(StandardMaterial {
+                base_color: Color::srgba(1., 1., 1., (i + 1) as f32 * 0.1),
+                base_color_texture: Some(mist.clone()),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            }));
+            commands.insert_resource(Vapor { plane: mesh.clone(), paint });
+        }
         if kind == Kind::Precipitation {
             commands.insert_resource(precipitation::Paint::new(
                 material.clone(),

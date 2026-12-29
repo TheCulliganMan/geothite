@@ -55,10 +55,13 @@ bicycle poses retain their separate presentation paths.
 
 Walking retains the character's idle shoulder spacing. Children, older people,
 composed staff, athletes and confident trainers have different arm amplitudes,
-elbow bends, torso twist and lean. Arm swing opposes the actual foot trajectory,
-including the short running stance; changing elbow flexion and delayed wrists
-provide follow-through. Small pelvis/chest counter-roll keeps the head steady.
-The distance-driven feet and authoritative game position remain unchanged.
+elbow bends, torso twist and lean. Leg separation drives the opposing swing
+of the shoulders and pelvis. Elbows clear the hips on the backswing, and the
+wrists finish the arc after the elbows. The head counters the torso turn.
+When movement updates arrive unevenly, the renderer eases between stride
+speeds over the distance already traveled. A planted shoe still follows
+its published contact and the game owns the actor's position.
+
 The complete art pass remains open: individual head proportions, hairstyles,
 hand anatomy and garment silhouettes need further work. Skirts still
 intersect raised knees in Run. Passing
@@ -102,21 +105,26 @@ cargo run --locked -p crystal-voxel-view --features people-review \
 
 ## Relaxed human idles
 
-Standing actors use `human_idle` rather than the supplied crouched Idle clip.
+Standing actors use `human_idle`.
 Their hip-width stance preserves each ankle's anatomical depth, keeping the
 body centered over the actual soles. Level soles stay planted through breathing
-and slow
-weight shifts. Shoulders and open hands hang naturally, with restrained head
-glances. Children, family characters, staff, scholars, older characters,
+and slow weight shifts. Between field gestures, an unoccupied hand relaxes
+as the weight moves onto the opposite hip. The player's gaze lifts slightly
+under the cap. Children, family characters, staff, scholars, older characters,
 confident trainers, broad builds and composed characters have different
 timing, arm bends and weight distribution. Stable identity phases and the
 world's instance clocks keep shared rigs from moving in unison.
 
-Spawn and subsequent animation updates sample the same pose. Walk transitions
-reuse the production leg contact solver; mounted and seated poses keep their
-existing fitting paths. Idle sampling changes only skin transforms, without
-per-frame allocation or changes to gameplay position or facing. Culling bounds
-include the new poses.
+Standing people start on their individual clock and gesture, even on the
+first frame the rig is visible. A Minnesota resident's eyes lead the head
+and shoulders toward a visitor. The iris and its highlights slide along
+the curve of each eye by up to 3.5% of its width. Blinking closes over the
+iris, and reduced motion holds the authored expression.
+
+Walk transitions reuse the production leg contact solver. Mounted and
+seated poses keep their existing fitting paths. Idle sampling changes only
+skin transforms, without per-frame allocation or changes to gameplay
+position or facing. Culling bounds include the new poses.
 
 The reviewer's `--validate-idle` mode checks all 75 identities for relaxed
 silhouettes, balance over the actual heel-to-toe support, foot contact,

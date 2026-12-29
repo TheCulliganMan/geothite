@@ -38,8 +38,13 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if p.bank == "lighthouse" {
+        return lighthouse::floor(p, x, z);
+    }
     if let Some(kind)=medical_kind(&p.map) { return (matches!(role,b'D'|b'M') && x>=2 && z>=2 && x+2<p.width && z+2<p.height).then_some(kind); }
     Some(match p.map.as_str() {
+        "MnItascaGatehouse" | "MnGrandMaraisShoreGate" | "MnTallTaleForestGate" => 0,
+        "MnR19DetroitGate" => 2,
         "MnDuluthManorHall" => 0,
         "MnDuluthManorGallery" => 1,
         "MnDuluthManorAttic" => 2,
@@ -58,6 +63,7 @@ fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
         }
         "TradeCenter" | "Colosseum" | "TimeCapsule" => 5,
         "MnIceOperations" => 17,
+        "MnStCloudStoneWorks" => 5,
         "MnMinneapolisDispatcherHouse" => 18,
         "MnDuluthOreBridge" => 23,
         _ => return None,
@@ -117,11 +123,25 @@ fn reviewed_threshold(name: &str, x: usize, z: usize, block: u16, kind: u8) -> b
         | ("MnDuluthOreBridge", 4, 8, 0x0b, 23)
         | ("MnDuluthOreBridge", 4 | 5, 9, 0x0b, 23))
 }
+/// Raised platforms and occupied plots retain the material of their owner.
+pub(super) fn can_cover(mesh: &TerrainMeshData, g: &GridGeometry, i: usize) -> bool {
+    matches!(
+        mesh.authored_cells.get(i).copied().flatten(),
+        None | Some(
+            "special-room:surface-ceramic"
+                | "special-room:surface-timber"
+                | "special-room:surface-stone"
+                | "special-room:surface-live-inlay"
+        )
+    ) && !mesh.footing_heights.get(i).is_some_and(|h| h.abs() > 0.05 * g.tile_height)
+}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
     };
-    if (p.map!="MnIceCargoBasement" && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
+    if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement"
+        && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles
             .is_some_and(|s| s.x as usize == p.width && s.y as usize == p.height)
@@ -141,7 +161,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         }
         let (x, z) = (sx as usize / 2, sz as usize / 2);
-        let Some(kind) = material(&p.map, x, z) else {
+        let Some(kind) = lighthouse::floor(p, x, z).or_else(|| material(&p.map, x, z)) else {
             continue;
         };
         let Some((expected, b'.')) = p.cell(x, z) else {
@@ -171,22 +191,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         }
         let i = row * g.width + col;
-        // A model's actual raised platform, threshold, chair and other
-        // collision/footing envelope is not a floor finish. Existing flat
-        // ceramic/timber/inlay surface claims are safe to resurface.
-        if !matches!(
-            mesh.authored_cells.get(i).copied().flatten(),
-            None | Some(
-                "special-room:surface-ceramic"
-                    | "special-room:surface-timber"
-                    | "special-room:surface-stone"
-                    | "special-room:surface-live-inlay"
-            )
-        ) || mesh
-            .footing_heights
-            .get(i)
-            .is_some_and(|h| h.abs() > 0.05 * g.tile_height)
-        {
+        if !can_cover(mesh, g, i) {
             continue;
         }
         let (w, e, n, s) = g.bounds(col, row);

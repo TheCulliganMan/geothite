@@ -54,7 +54,6 @@ impl Home {
         // The paintings shared by two addresses need not share their roof
         // lines. Use the local threshold, never the viewport or mesh index.
         let (form, roof, siding, trim) = match (town, door) {
-            ("MnStPaul", [7, 59]) => (Cabin, SPRUCE, TIMBER, CREAM),
             ("MnStPaul", _) => (Bay, COPPER, OXIDE, STONE),
             ("MnMinneapolis", [17, 29] | [7, 45]) => (Boathouse, BLUE, COPPER, CREAM),
             ("MnMinneapolis", [53, 17] | [25, 55]) => (Bungalow, SPRUCE, TIMBER, CREAM),
@@ -73,9 +72,6 @@ impl Home {
             ("MnDetroitLakes", [33, 27]) => (Boathouse, BLUE, [0.61, 0.22, 0.08], STONE),
             ("MnDetroitLakes", [25, 3]) => (Bay, COPPER, [0.075, 0.32, 0.37], CREAM),
             ("MnDetroitLakes", [41, 27]) => (Cabin, OXIDE, TIMBER, STONE),
-            // The outfitter paints its bag directly above the door.
-            // Use the offset gable over the eastern bay instead.
-            ("MnBrainerd", [51, 23]) => (Bay, SLATE, TIMBER, CREAM),
             ("MnBrainerd", [23, 15]) => (Cabin, SPRUCE, [0.42, 0.19, 0.076], HONEY),
             ("MnBrainerd", _) => (Cabin, SLATE, TIMBER, CREAM),
             ("MnBemidji", [7, 15]) => (Cabin, SNOW, TIMBER, HONEY),
@@ -140,8 +136,6 @@ pub(super) fn finish(
             ("MnRochester", [23, 9])
                 | ("MnLeechLake", _)
                 | ("MnGrandMarais", [6, 7])
-                | ("MnBrainerd", [51, 23])
-                | ("MnStPaul", [7, 59])
         )
     {
         home.frontage(house);

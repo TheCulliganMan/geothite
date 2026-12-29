@@ -23,13 +23,6 @@ pub(super) fn finish(
         ([73, 53], Civic, 16, 12) => house.office(h, false),
         ([17, 51] | [53, 59], Civic, 16, 12) => house.hotel(h, door[0] == 17),
         ([66, 9], Mill, 20, 16) => house.library(h),
-        ([54, 35], Mill, 20, 28) => {
-            street.dress(house, site);
-            // The vertical corner pavilions flank the original water tank.
-            for x in [2., 18.] {
-                house.stair_tower(x, h / 6., h, 1.97, OXIDE);
-            }
-        }
         _ => return false,
     }
     true

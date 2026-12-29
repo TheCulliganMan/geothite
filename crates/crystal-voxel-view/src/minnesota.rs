@@ -238,6 +238,9 @@ pub(crate) fn cave(map: &str) -> bool {
             "MnDriftlessLampGallery"
                 | "MnInnerBasin"
                 | "MnIronDrillApproach"
+                | "MnR10CaveB1F"
+                | "MnR13CaveB1F"
+                | "MnR17CaveB1F"
         )
         || (map.starts_with("MnR") && map.ends_with("Cave1F"))
 }

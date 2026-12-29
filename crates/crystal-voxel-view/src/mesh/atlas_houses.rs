@@ -17,10 +17,8 @@ mod footings;
 mod joinery;
 #[path = "atlas_mankato.rs"]
 mod mankato;
-#[path = "atlas_winona_field.rs"]
-mod winona_field;
-#[path = "atlas_winona_home.rs"]
-mod winona_home;
+#[path = "atlas_winona.rs"]
+mod winona;
 #[path = "atlas_tulips.rs"]
 mod tulips;
 pub(super) use tulips::tree_border;
@@ -83,16 +81,11 @@ pub(super) fn append(
     rect: [usize; 4],
     entrance: usize,
 ) -> bool {
-    if label == "northstar/winona-home" && winona_home::append(mesh, grid, paintings, rect, entrance) {
-        return true;
-    }
-    if label == "northstar/field-station" && winona_field::append(mesh, grid, paintings, rect, entrance) {
-        return true;
-    }
     let model = match (label, rect[2], rect[3], entrance) {
+        ("northstar/winona-home" | "northstar/field-station", ..) => {
+            return winona::append(mesh, grid, paintings, label, rect, entrance);
+        }
         ("northstar/glacier-station", 8, 8, 3) => STATION,
-        ("northstar/winona-home" | "northstar/riverside-cottage", 8, 8, 3) => COTTAGE,
-        ("northstar/field-station", 12, 8, 5) => INN,
         _ => return false,
     };
     Lot {
@@ -126,12 +119,10 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
             ("MnMankato", [29, 21]) => Some(BAKERY),
             ("MnMankato", [41, 15] | [29, 31]) => Some(BOATHOUSE),
             ("MnStPaul", [5, 39] | [5, 11] | [11, 13]) => Some(BAKERY),
-            ("MnStPaul", [17, 13]) | ("MnBrainerd", [51, 23]) => Some(MARKET),
             ("MnDuluth", [39, 51] | [23, 81])
             | ("MnDetroitLakes", [33, 27])
             | ("MnMinneapolis", [17, 29])
-            | ("MnStPaul", [45, 61])
-            | ("MnR15C00R00", [53, 11]) => Some(BOATHOUSE),
+            | ("MnStPaul", [45, 61]) => Some(BOATHOUSE),
             // Retain the high gables of heritage houses and winter huts.
             _ if depth > 8 => None,
             _ => Some(COTTAGE),
@@ -139,17 +130,15 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
         // The shopfronts below deliberately reuse two-storey commercial
         // drawings. Do not turn every warehouse or civic hall into a shop.
         Harbor | Civic | Mill => match (town, door) {
-            ("MnR11C00R01", [31, 35]) | ("MnStPaul", [55, 39]) => Some(BAKERY),
+            ("MnStPaul", [55, 39]) => Some(BAKERY),
             ("MnStPaul", [51, 61])
             | ("MnMinneapolis", [53, 59])
             | ("MnDuluth", [8, 9] | [72, 9]) => Some(INN),
             ("MnMinneapolis", [9, 29]) => Some(BOATHOUSE),
             ("MnMinneapolis", [63, 51] | [71, 59]) | ("MnStPaul", [59, 9]) => Some(COTTAGE),
-            ("MnMinneapolis", [9, 11] | [47, 17])
-            | ("MnDuluth", [86, 9] | [116, 21] | [12, 77] | [90, 77]) => Some(MARKET),
             _ => None,
         },
-        Warehouse | Fair | Lodge | Lighthouse | Gym | Clinic => None,
+        Warehouse | Fair | Lodge | Gym | Clinic => None,
     }
 }
 
@@ -217,9 +206,7 @@ fn neighborhood_asset(town: &str, door: [i32; 2], style: Style) -> Option<Asset>
             Timber,
         )
         | ("MnDuluth", [41, 31] | [39, 7] | [111, 9] | [23, 57], Timber) => Some(Asset::Bungalow),
-        ("MnMinneapolis", [9, 11] | [47, 17], Civic | Mill | Harbor | Timber)
-        | ("MnStPaul", [5, 39] | [55, 39], Civic | Mill | Harbor | Timber)
-        | ("MnDuluth", [86, 9] | [116, 21] | [12, 77] | [90, 77], Civic | Mill | Harbor | Timber) => {
+        ("MnStPaul", [5, 39] | [55, 39], Civic | Mill | Harbor | Timber) => {
             Some(Asset::Store)
         }
         ("MnMinneapolis", [7, 45] | [63, 51], Timber)
@@ -280,10 +267,16 @@ fn finish(town: &str, [x, y]: [i32; 2]) -> Finish {
     }
 }
 
-// The GLBs store one flat linear pigment per face. Both slate and russet
-// shingles use five values. Keep their contrast and the cut faces at the
-// eaves, even when the upper faces have collected snow.
-fn finish_paint(mesh: &mut TerrainMeshData, model: House, first: usize, paint: Finish, snow: bool) {
+// Both slate and russet shingles have five painted values. Keep the order
+// of the swatches but let the curve of each course carry most of the light.
+// An unpainted address keeps the model's own russet or slate and siding.
+fn finish_paint(
+    mesh: &mut TerrainMeshData,
+    model: House,
+    first: usize,
+    paint: Option<Finish>,
+    snow: bool,
+) {
     let siding = match model.key {
         "cottage" => [0x90, 0x0d, 0x06],
         "market" => [0x2b, 0x7f, 0x6f],
@@ -299,24 +292,46 @@ fn finish_paint(mesh: &mut TerrainMeshData, model: House, first: usize, paint: F
         }
         let [r, g, b, alpha] = out.colors[i];
         let ink = [r, g, b].map(|c| (c * 255.).round() as u8);
-        let [r, g, b] = if ink == siding {
-            paint.siding
-        } else {
-            let value = match ink {
-                [4, 0x0b, 0x16] | [0x68, 0x0a, 5] => 0.68,
-                [4, 0x0f, 0x18] | [0x7f, 0x0e, 5] => 0.83,
-                [8, 0x16, 0x24] | [0x8e, 0x12, 7] => 0.98,
-                [0x0a, 0x16, 0x26] | [0xaa, 0x14, 8] => 1.12,
-                [0x0c, 0x19, 0x2e] | [0xcc, 0x20, 0x0a] => 1.29,
-                _ => continue,
-            };
-            if snow && out.normals[i][1] > 0.55 {
-                [0.737, 0.834, 0.937].map(|c| c * (0.8 + 0.2 * value))
-            } else {
-                paint.tiles.map(|c| c * value)
+        if ink == siding {
+            if let Some(Finish { siding: [r, g, b], .. }) = paint {
+                out.colors[i..i + 4].fill([r, g, b, alpha]);
             }
+            continue;
+        }
+        let value = match ink {
+            [4, 0x0b, 0x16] | [0x68, 0x0a, 5] => 0.85,
+            [4, 0x0f, 0x18] | [0x7f, 0x0e, 5] => 0.92,
+            [8, 0x16, 0x24] | [0x8e, 0x12, 7] => 0.99,
+            [0x0a, 0x16, 0x26] | [0xaa, 0x14, 8] => 1.06,
+            [0x0c, 0x19, 0x2e] | [0xcc, 0x20, 0x0a] => 1.13,
+            _ => continue,
+        };
+        let n = Vec3::from_array(out.normals[i]);
+        let [r, g, b] = if snow && n.y > 0.55 {
+            [0.737, 0.834, 0.937].map(|c| c * (0.8 + 0.2 * value))
+        } else {
+            let tiles = match paint {
+                Some(finish) => finish.tiles,
+                None if ink[0] < 0x68 => [8., 22., 36.].map(|c| c / 255.),
+                None => [142., 18., 7.].map(|c| c / 255.),
+            };
+            tiles.map(|c| c * value)
         };
         out.colors[i..i + 4].fill([r, g, b, alpha]);
+        if !snow && (0.32..0.98).contains(&n.y) {
+            // Roll the exposed lip toward the eaves. Use the authored
+            // slope so both sides of a gable respond to a moving sun.
+            let uphill = (Vec3::Y - n * n.y).normalize();
+            let heights = out.positions[i..i + 4].iter().map(|p| p[1]);
+            let low = heights.clone().fold(f32::INFINITY, f32::min);
+            let high = heights.fold(f32::NEG_INFINITY, f32::max);
+            if high > low {
+                for j in i..i + 4 {
+                    let t = (out.positions[j][1] - low) / (high - low);
+                    out.normals[j] = (n + uphill * (0.16 * t - 0.10)).normalize().to_array();
+                }
+            }
+        }
     }
 }
 
@@ -528,9 +543,7 @@ impl Lot<'_> {
         let (town, address) = street.unwrap_or(("MnWinona", [0, 0]));
         let paintwork = finish(town, address);
         let snow = crate::minnesota::snow_at(mesh.snow_ground, town, address.map(|v|v as f32*2.+1.)) >= 0.5;
-        if street.is_none() && snow && matches!(label,"northstar/glacier-station"|"northstar/winona-home"|"northstar/field-station") {
-            // These three old landmarks take the no-street atlas path, so
-            // their full roof geometry never received the city snow finish.
+        if street.is_none() && snow && label == "northstar/glacier-station" {
             // Limit snow to upward high surfaces, excluding facade, lamps,
             // glazed vertical windows, and ground/planter ornament.
             for i in start..mesh.solid.colors.len() {
@@ -543,9 +556,8 @@ impl Lot<'_> {
             }
         }
         if let Some((town, door)) = street {
-            if town != "MnWinona" || snow {
-                finish_paint(mesh, model, start, paintwork, snow);
-            }
+            let repaint = (town != "MnWinona" || snow).then_some(paintwork);
+            finish_paint(mesh, model, start, repaint, snow);
             if town == "MnMoorhead" && door == [25, 11] {
                 minnesota_skyline::append(
                     &mut mesh.solid,
@@ -579,22 +591,14 @@ impl Lot<'_> {
                 mesh.solid.uvs.swap(i + 1, other);
             }
         }
-        // Seat the native signal arms and telescope on the new roof ridge,
-        // clear of the clock tower, balcony and chimney.
-        let ridge = match label {
-            "northstar/glacier-station" => {
-                self.platform(mesh, west, south - depth as f32 * v);
-                Some(([11, 5], 3.46, -0.225))
-            }
-            "northstar/field-station" => Some(([18, 19], 3.45, -0.239)),
-            _ => None,
-        };
-        if let Some((address, y, dz)) = ridge {
+        // The station signals use the same entrance as the boarding platform.
+        if label == "northstar/glacier-station" {
+            self.platform(mesh, west, south - depth as f32 * v);
             minnesota_skyline::append(
                 &mut mesh.solid,
                 "MnWinona",
-                address,
-                [center[0], y * scale[1], center[2] + dz * scale[2]],
+                [11, 5],
+                [center[0], 3.46 * scale[1], center[2] - 0.225 * scale[2]],
                 v,
             );
         }
@@ -771,6 +775,30 @@ impl Lot<'_> {
     }
 }
 
+/// Foot the stone sill of a cabin. The shaded grass between the sill and
+/// the lot edge stays with the terrain when the camera hides the walls.
+pub(super) fn cabin_lawn(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    rect: [usize; 4],
+    snow: bool,
+) {
+    let [left, top, width, depth] = rect;
+    let (west, _, north, _) = grid.bounds(left, top);
+    let (_, east, _, south) = grid.bounds(left + width - 1, top + depth - 1);
+    let (u, v) = (grid.tile_width, grid.tile_height);
+    // Southwest source origin. Leave a full step in front of the doorway.
+    footings::contact(
+        &mut mesh.solid,
+        [west + 0.30 * u, east - 0.30 * u, north + 0.40 * v, south - 0.99 * v],
+        [west, east, north, south],
+        [u, v],
+        true,
+        snow,
+    );
+    plinth_covered(mesh, grid, rect, true, snow);
+}
+
 /// Cover the fallback source lawn even when the camera reveals a doorway.
 /// The base takes the same terrace offset as the house, but stays below the
 /// reveal group along with the surrounding street and terrain.
@@ -909,7 +937,7 @@ mod tests {
                 0.
             ));
             let original = mesh.solid.colors.clone();
-            finish_paint(&mut mesh, house, 0, paint, true);
+            finish_paint(&mut mesh, house, 0, Some(paint), true);
             let mut walls = 0;
             let mut frost = 0;
             for (i, old) in original.iter().enumerate() {
@@ -981,7 +1009,6 @@ mod tests {
                     Style::Warehouse,
                     Style::Fair,
                     Style::Lodge,
-                    Style::Lighthouse,
                 ] {
                     assert!(frontage(style, town, door, 8, 8).is_none());
                 }
@@ -1005,8 +1032,6 @@ mod tests {
         };
         for (house, label, width, depth, door) in [
             (STATION, "northstar/glacier-station", 8, 8, 3),
-            (COTTAGE, "northstar/winona-home", 8, 8, 3),
-            (INN, "northstar/field-station", 12, 8, 5),
             (BAKERY, "northstar/street-front", 8, 4, 3),
             (MARKET, "northstar/street-front", 8, 8, 3),
             (BOATHOUSE, "northstar/street-front", 8, 6, 3),

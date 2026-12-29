@@ -1,13 +1,8 @@
-use super::*;
-const DARK: Paint = [0.15, 0.15, 0.22];
-const WOOD: Paint = [0.49, 0.29, 0.17];
-const GOLD: Paint = [0.83, 0.57, 0.27];
-const PAPER: Paint = [0.95, 0.87, 0.66];
-const BLUE: Paint = [0.24, 0.40, 0.57];
-const GREEN: Paint = [0.32, 0.48, 0.32];
-const RED: Paint = [0.65, 0.28, 0.23];
-const PURPLE: Paint = [0.46, 0.31, 0.56];
-const STEEL: Paint = [0.64, 0.70, 0.73];
+//! Mill City bindery. A half-depth clamp keeps the reading aisle open.
+
+use super::{GridGeometry, Kit, Plan, Plot, TerrainMeshData, installation, plans};
+use crate::mesh::housewares::{Prop, Suite};
+
 const RECTS: [[usize; 4]; 10] = [
     [0, 0, 2, 2],
     [6, 0, 2, 2],
@@ -42,205 +37,81 @@ pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
     k.block([0., 16., 0., 0.08, 0., 16.], [0.70, 0.43, 0.26]);
     true
 }
-fn cabinet(k: &mut Kit<'_>) {
-    k.block([0.65, 15.35, 0., 0.6, 0.7, 15.3], DARK);
-    k.block([0.85, 15.15, 0.6, 5.8, 0.95, 15.05], WOOD);
-    k.block([0.45, 15.55, 5.8, 6.3, 0.55, 15.45], GOLD);
-    for x in [1.2, 8.3] {
-        k.block([x, x + 6.5, 1.1, 5.3, 15.05, 15.4], GOLD);
-        k.block([x + 0.3, x + 6.2, 1.4, 5.0, 15.4, 15.5], WOOD);
-        k.block([x + 2., x + 4.5, 3.1, 3.45, 15.5, 15.7], DARK);
-    }
-}
-fn shelves(k: &mut Kit<'_>) {
-    cabinet(k);
-    k.block([0.8, 15.2, 6.3, 14.3, 0.8, 1.6], WOOD);
-    for x in [0.75, 14.5] {
-        k.block([x, x + 0.75, 6.3, 14.3, 1.65, 13.1], WOOD);
-    }
-    for y in [10.3, 13.9] {
-        k.block([0.8, 15.2, y, y + 0.4, 1.6, 13.2], GOLD);
-    }
-    for y in [6.3, 10.7] {
-        for i in 0..7 {
-            let x = 1.75 + i as f32 * 1.83;
-            let h = 2.7 - (i % 3) as f32 * 0.18;
-            let c = [BLUE, PURPLE, RED, GREEN][i % 4];
-            k.block([x, x + 1.55, y, y + h, 1.7, 9.35], c);
-            for dy in [0.55, 1.9] {
-                k.block(
-                    [x + 0.15, x + 1.4, y + dy, y + dy + 0.15, 9.35, 9.47],
-                    PAPER,
-                );
-            }
-        }
-    }
-}
-fn tall_drawers(k: &mut Kit<'_>) {
-    cabinet(k);
-    for x in [0.9, 8.1] {
-        k.block([x, x + 6.9, 6.3, 13.8, 1.0, 14.95], WOOD);
-        for y in [6.5, 9.0, 11.5] {
-            k.block([x + 0.23, x + 6.67, y, y + 2.2, 14.95, 15.25], GOLD);
-            k.block([x + 2.05, x + 4.85, y + 0.95, y + 1.25, 15.25, 15.47], DARK);
-        }
-    }
-}
-fn table(k: &mut Kit<'_>) {
-    for x in [1., 15.] {
-        for z in [1., 15.] {
-            k.block([x - 0.35, x + 0.35, 0., 4.6, z - 0.35, z + 0.35], WOOD);
-        }
-    }
-    k.block([0.45, 15.55, 4.6, 5.1, 0.45, 15.55], WOOD);
-    k.block([0.7, 15.3, 5.1, 5.5, 0.7, 15.3], GOLD);
-}
-fn stacked(k: &mut Kit<'_>, x: f32, z: f32, y: f32) {
-    for (i, c) in [PURPLE, BLUE, RED].into_iter().enumerate() {
-        let a = y + i as f32 * 0.85;
-        k.block([x, x + 4.9, a, a + 0.82, z, z + 4.5], c);
-        k.block(
-            [x + 0.12, x + 4.78, a + 0.16, a + 0.65, z + 4.5, z + 4.58],
-            PAPER,
-        );
-    }
-}
-fn open(k: &mut Kit<'_>, x: f32, z: f32, y: f32) {
-    k.block([x, x + 5.5, y, y + 0.16, z, z + 5.8], RED);
-    for i in 0..2 {
-        let a = x + 0.13 + i as f32 * 2.65;
-        let y0 = y + 0.27 + i as f32 * 0.08;
-        let y1 = y + 0.35 - i as f32 * 0.08;
-        k.face(
-            [
-                [a, y0, z + 5.6],
-                [a + 2.55, y1, z + 5.6],
-                [a + 2.55, y1, z + 0.15],
-                [a, y0, z + 0.15],
-            ],
-            PAPER,
-        );
-        for t in [1.0, 2.15, 3.3, 4.45] {
-            let h = |f: f32| y0 + (y1 - y0) * f / 2.55 + 0.025;
-            k.face(
-                [
-                    [a + 0.35, h(0.35), z + t + 0.15],
-                    [a + 2.2, h(2.2), z + t + 0.15],
-                    [a + 2.2, h(2.2), z + t],
-                    [a + 0.35, h(0.35), z + t],
-                ],
-                WOOD,
-            );
-        }
-    }
-}
-fn spool(k: &mut Kit<'_>, x: f32, z: f32, y: f32, c: Paint) {
-    k.ring(
-        [x, z],
-        &[
-            (1.6, y, DARK),
-            (1.6, y + 0.35, GOLD),
-            (1.15, y + 0.38, c),
-            (1.15, y + 2.05, c),
-            (1.6, y + 2.08, GOLD),
-            (1.6, y + 2.42, GOLD),
-            (0., y + 2.42, DARK),
+
+fn furniture(plot: usize) -> Vec<Prop> {
+    use Suite::{Bindery, Cabinetry, Library, Pressroom, RareBooks, Sewing, Stationery};
+
+    let table = Prop::new(Pressroom, "PressTable", [0.; 3]);
+    let on_table = |suite, name, x, z| Prop::new(suite, name, [x, 10.255, z]);
+    match plot {
+        0 => vec![
+            Prop::new(Library, "books", [-8., 0., -6.]),
+            Prop::new(Cabinetry, "Hutch", [8., 0., -6.]),
+            Prop::new(Cabinetry, "walnutDrawers", [-8., 0., 7.]),
+            Prop::new(Cabinetry, "sideboard", [8., 0., 7.]),
+            Prop::new(Library, "stack", [-8., 10.024, 7.]),
+            Prop::new(Stationery, "lanternShelf", [8., 10.024, 7.]),
         ],
-    );
-}
-fn sewing(k: &mut Kit<'_>) {
-    table(k);
-    stacked(k, 1.3, 3.0, 5.5);
-    for (x, c) in [(8.0, RED), (11., GOLD), (14., PURPLE)] {
-        spool(k, x, 4.6, 5.5, c);
-    }
-    for x in [1.2, 14.8] {
-        k.block([x - 0.28, x + 0.28, 5.5, 10.5, 13.2, 13.75], WOOD);
-    }
-    k.block([0.9, 15.1, 10.1, 10.7, 13.1, 13.85], GOLD);
-    for x in [4.0, 6.7, 9.4, 12.1] {
-        k.block([x, x + 0.12, 5.9, 10.1, 13.35, 13.49], PAPER);
-    }
-}
-fn quill(k: &mut Kit<'_>, x: f32, z: f32, y: f32) {
-    k.ring(
-        [x, z],
-        &[
-            (1.2, y, DARK),
-            (1.45, y + 0.25, BLUE),
-            (1.35, y + 1.25, BLUE),
-            (0.77, y + 1.55, STEEL),
-            (0.48, y + 1.55, DARK),
-            (0., y + 1.38, DARK),
+        1 => vec![
+            Prop::new(Library, "mixedBooks", [-8., 0., -5.]),
+            Prop::new(Library, "books", [8., 0., -5.]),
+            Prop::new(Library, "LowBooks", [-8., 0., 8.]),
+            Prop::new(Library, "LowMixed", [8., 0., 8.]),
         ],
-    );
-    k.face(
-        [
-            [x - 0.23, y + 1.4, z],
-            [x + 0.05, y + 1.4, z],
-            [x + 2.6, y + 5.35, z],
-            [x + 2.4, y + 5.35, z],
+        2 => vec![
+            Prop::new(Pressroom, "PressTable", [-16., 0., 0.]),
+            Prop::new(Pressroom, "PressTable", [16., 0., 0.]),
+            on_table(Pressroom, "Archives", -16., -0.8),
+            on_table(Library, "folders", 8., -5.),
+            on_table(Library, "cardFile", 24., -5.),
+            on_table(Library, "paper", 9., 6.3),
+            on_table(Library, "stack", 24., 6.27),
         ],
-        WOOD,
-    );
-    k.face(
-        [
-            [x + 0.25, y + 2.15, z + 0.02],
-            [x + 2.56, y + 5.42, z + 0.02],
-            [x + 1.6, y + 5.15, z + 0.02],
-            [x + 0.4, y + 3.8, z + 0.02],
+        3 => vec![
+            Prop::new(RareBooks, "PastePaper", [-16., 0., -1.]),
+            Prop::new(RareBooks, "Atlas", [16., 0., -1.]),
         ],
-        PAPER,
-    );
+        4 => vec![table, on_table(Bindery, "Gilder", 0., 0.)],
+        5 => vec![
+            Prop::new(Cabinetry, "walnutDrawers", [-8., 0., 0.]),
+            Prop::new(Cabinetry, "walnutDrawers", [8., 0., 0.]),
+            Prop::new(Bindery, "Reback", [0., 10.024, 0.]),
+        ],
+        6 => vec![
+            table,
+            on_table(Library, "book", 4.8, 3.44).turned(-0.17, 1.41),
+            on_table(Stationery, "quill", -9.16, -4.7),
+            on_table(Library, "paper", 4.51, -8.12).turned(0.12, 0.81),
+        ],
+        7 => vec![
+            table,
+            on_table(Stationery, "log", -3.17, 0.92).turned(-0.09, 1.48),
+            on_table(Sewing, "thread", 10.51, -5.16),
+        ],
+        8 => vec![
+            Prop::new(Pressroom, "PressTable", [-16., 0., 0.]),
+            Prop::new(Pressroom, "PressTable", [16., 0., 0.]),
+            on_table(Library, "ledger", -20.19, 2.31).turned(-0.09, 1.41),
+            on_table(Stationery, "quill", -6.06, -5.4),
+            on_table(Bindery, "Gatherings", 16., 0.),
+        ],
+        _ => vec![
+            table,
+            on_table(Sewing, "spools", -8.28, -2.77),
+            on_table(Library, "book", 6.67, 2.01).turned(0.11, 1.29),
+        ],
+    }
 }
-fn ledger(k: &mut Kit<'_>) {
-    cabinet(k);
-    open(k, 1.7, 3.3, 6.3);
-    spool(k, 11.1, 6.4, 6.3, RED);
-}
-fn binding_tools(k: &mut Kit<'_>) {
-    table(k);
-    open(k, 1.25, 2.65, 5.5);
-    quill(k, 8.45, 5.0, 5.5);
-    stacked(k, 10.1, 9.4, 5.5);
-}
-fn small_bench(k: &mut Kit<'_>) {
-    table(k);
-    spool(k, 4.5, 6.3, 5.5, RED);
-    open(k, 8.65, 3.2, 5.5);
-}
-fn display(k: &mut Kit<'_>) {
-    cabinet(k);
-    quill(k, 3.1, 5., 6.3);
-    open(k, 9.1, 3.1, 6.3);
-}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
-    let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
-        return;
-    };
-    if !source(p) {
+    if plots.first().is_none_or(|p| !source(&plans()[p.plan])) {
         return;
     }
-    for (i, &r) in RECTS.iter().enumerate() {
-        let Some(group) = link::group(mesh, g, plots, b'D', r) else {
-            continue;
-        };
-        let mut k = link::model(mesh, g, &group, finish(&p.style));
-        let start = k.mesh.solid.positions.len();
-        match i {
-            0 | 1 | 3 => shelves(&mut k),
-            2 => tall_drawers(&mut k),
-            4 | 5 => sewing(&mut k),
-            6 => display(&mut k),
-            7 => ledger(&mut k),
-            8 => binding_tools(&mut k),
-            _ => small_bench(&mut k),
-        };
-        k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
-        let end = k.mesh.solid.positions.len();
-        k.mesh.solid.cutaway_ranges.push(start..end);
+    for (i, &rect) in RECTS.iter().enumerate() {
+        installation::place(mesh, g, plots, b'D', rect, 0.08, &furniture(i));
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

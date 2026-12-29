@@ -38,8 +38,7 @@ impl Scene {
         })
     }
 
-    pub(super) fn compose(&self, frame: u32) -> RgbaImage {
-        let ambient = frame.saturating_sub(REVEAL_FRAMES);
+    fn stage(&self, frame: u32) -> RgbaImage {
         let mut out = self.background.clone();
         if self.view == View::Modeled {
             northstar_shore::falls(&mut out, frame);
@@ -52,6 +51,20 @@ impl Scene {
         if self.view == View::Modeled {
             northstar_title_stage::spray(&mut out, frame);
         }
+        out
+    }
+
+    /// Leave the waterline and title ink in the original plane. The local
+    /// 3D client draws Kettlurk between this image and the navigation layer.
+    pub(super) fn backdrop(&self, frame: u32) -> RgbaImage {
+        let mut out = self.stage(frame);
+        self.draw_lettering(&mut out, frame, frame.saturating_sub(REVEAL_FRAMES));
+        out
+    }
+
+    pub(super) fn compose(&self, frame: u32) -> RgbaImage {
+        let ambient = frame.saturating_sub(REVEAL_FRAMES);
+        let mut out = self.stage(frame);
         if self.view == View::Modeled && frame < 64 {
             // Fade the lit model as a whole, including its newly visible sides.
             let mut layer = RgbaImage::new(WIDTH, HEIGHT);

@@ -37,11 +37,11 @@ static EVOLUTIONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
-static LOONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+static LOOBIT_FAMILY: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     let a: Asset = serde_json::from_str(include_str!(
-        "../../models/northstar_species/loon-family.json"
+        "../../models/northstar_species/loobit-family.json"
     ))
-    .expect("checked native loon family");
+    .expect("checked native Loobit family");
     assert_eq!(a.schema, 1);
     a
 });
@@ -470,7 +470,7 @@ pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
     } else if matches!(species, "loobit" | "yodeloon" | "reverloon") {
-        &*LOONS
+        &*LOOBIT_FAMILY
     } else if matches!(species, "wadebud" | "rakehorn" | "marshrack") {
         &*MOOSE
     } else if matches!(species, "cubluff" | "talursa") {
@@ -3263,7 +3263,7 @@ mod tests {
 
     #[test]
     fn reverloon_broad_transported_echo_wings_and_white_neck_keep_native_art() {
-        let parts: Vec<_> = LOONS.parts.iter().filter(|p| p.species == "reverloon").collect();
+        let parts: Vec<_> = LOOBIT_FAMILY.parts.iter().filter(|p| p.species == "reverloon").collect();
         assert_eq!(parts.len(), 18);
         assert_eq!(parts.iter().map(|p| p.positions.len()).sum::<usize>(), 14720);
         let neck = parts.iter().find(|p| p.name == "curved neck").unwrap();

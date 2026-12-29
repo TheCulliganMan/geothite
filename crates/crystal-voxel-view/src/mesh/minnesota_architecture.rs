@@ -10,9 +10,11 @@ use super::{
     CellCoverageKind, GridGeometry, SurfaceMeshData, TerrainMeshData, minnesota_skyline,
     modeled_interiors, northstar,
 };
+use super::new_bark::{GroundMaterial, minnesota_landscape::Foundation};
 use crate::city_lights;
 use crate::profile::CellShape;
 
+mod arcades;
 mod authored_civic;
 mod cedar_plaza;
 mod shore_gate;
@@ -20,6 +22,7 @@ pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
 mod detroit_gate;
 pub(super) mod depots;
+pub(super) mod dwellings;
 mod elevation;
 mod fronts;
 mod homes;
@@ -34,7 +37,9 @@ pub(super) fn reserve_landmarks(
     reserved: &mut [bool],
 ) {
     north_districts::reserve_landmarks(frame, cells, g, reserved);
+    super::winter_landmarks::reserve(frame, cells, g, reserved);
     rochester_clock::reserve(frame,cells,g,reserved);
+    super::shore_lights::reserve(frame, cells, g, reserved);
     winona_homes::reserve(frame,cells,g,reserved);
     winona_sugarloaf::reserve(frame,cells,g,reserved);
     cedar_plaza::reserve(frame, cells, g, reserved);
@@ -51,7 +56,9 @@ pub(super) fn append_landmarks(
     claimed: &mut [bool],
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
+    super::winter_landmarks::append(mesh, frame, cells, g, claimed);
     rochester_clock::append(mesh,frame,cells,g,claimed);
+    super::shore_lights::append(mesh, frame, cells, g, claimed);
     winona_homes::append_landmarks(mesh,frame,cells,g,claimed);
     winona_sugarloaf::append(mesh,frame,cells,g,claimed);
     cedar_plaza::append(mesh, frame, cells, g, claimed);
@@ -73,10 +80,10 @@ mod rochester_clerk;
 mod rochester_patient;
 mod mankato_vault_snow_art;
 mod mankato_gym;
-mod mankato_clinic;
 mod moorhead_clinic;
 mod leech_care;
-mod mankato_mart;
+mod market_fronts;
+mod street_model;
 mod city_greenhouse;
 mod rooflines;
 mod shopfronts;
@@ -84,13 +91,12 @@ pub(in crate::mesh) mod south_districts;
 mod visitor_center;
 mod fair_grandstand;
 mod warehouse;
-mod winona_clinic;
+mod clinic_fronts;
 mod winona_homes;
 mod winona_sugarloaf;
 mod winona_mart;
 mod rochester_gym;
 mod rochester_clinic;
-mod winona_clinic_roof_art;
 use self::elevation::Elevation;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -130,7 +136,6 @@ pub(super) enum Style {
     Timber,
     Fair,
     Lodge,
-    Lighthouse,
     Gym,
     Clinic,
     Market,
@@ -162,7 +167,7 @@ impl Drawing {
 // A single letter denotes the original tile family of each metatile. Kanto
 // 0x0d and Modern 0x1f are different gutters even on the same city block.
 use Block::{Johto as J, Kanto as K, Modern as M, Regional as R};
-use Style::{Civic, Clinic, Fair, Gym, Harbor, Lighthouse, Lodge, Market, Mill, Timber, Warehouse};
+use Style::{Civic, Clinic, Fair, Gym, Harbor, Lodge, Market, Mill, Timber, Warehouse};
 
 const MINNEAPOLIS: &[Drawing] = &[
     shop(Timber, &[K(0x38), K(0x39)], &[K(0x3c), K(0x3d)]),
@@ -378,8 +383,6 @@ const MODERN_GYM: Drawing = shop(
 );
 const MODERN_HOUSE: Drawing = shop(Timber, &[M(0x18), M(0x19)], &[M(0x1a), M(0x11)]);
 const TIMBER_HOUSE: Drawing = shop(Timber, &[J(0x22), J(0x23)], &[J(0x28), J(0x29)]);
-const SHORE_LIGHT: Drawing =
-    shop(Lighthouse, &[J(0x08), J(0x09)], &[J(0x1a), J(0x11)]).floors(&[J(0x13), J(0x0f)]);
 
 // These shops share the same doorway, but the register and clinic signs
 // occupy distinct end blocks. Retain the live atlas on the roof and apron
@@ -405,6 +408,13 @@ const COUNTRY_HOUSES: &[Drawing] = &[
 
 fn drawings(owner: &str) -> &'static [Drawing] {
     match owner {
+        "MnR02C00R00" => const {
+            &[shop(
+                Timber,
+                &[K(0x20), K(0x54), K(0x21)],
+                &[K(0x37), K(0x3a), K(0x7e)],
+            )]
+        },
         "MnStPaul" => ST_PAUL,
         "MnMinneapolis" => MINNEAPOLIS,
         "MnDuluth" => DULUTH,
@@ -412,13 +422,11 @@ fn drawings(owner: &str) -> &'static [Drawing] {
         "MnGrandMarais" => {
             const {
                 &[
-                    SHORE_LIGHT,
                     TIMBER_HOUSE,
                     shop(Harbor, &[J(0x18), J(0x19)], &[J(0x16), J(0x1e)]),
                 ]
             }
         }
-        "MnR11C00R01" => const { &[SHORE_LIGHT] },
         "MnStCloud" => const { &[MODERN_GYM] },
         "MnBemidji" => {
             const {
@@ -570,9 +578,6 @@ fn locate(
     if let Some(site) = south_districts::locate(cells, grid, tile, owner) {
         return Some(site);
     }
-    if let Some(site) = north_districts::locate(cells, grid, tile, owner) {
-        return Some(site);
-    }
     drawings(owner)
         .iter()
         .chain(SERVICES)
@@ -634,11 +639,6 @@ fn match_drawing(
             return None;
         }
         height = 12;
-    } else if drawing.style == Lighthouse {
-        if !row(4, &[J(0x7e), J(0x7f)]) {
-            return None;
-        }
-        height = 8;
     }
     while row(height, drawing.windows) {
         height += 4;
@@ -694,7 +694,7 @@ fn match_drawing(
     // The 38/39 cottage starts with a strip of lawn and two roof rows.
     // Its remaining four rows include an upper window over the entrance.
     let roof_rows = match drawing.style {
-        Lodge | Lighthouse => 8,
+        Lodge => 8,
         _ if height == 4 || drawing.roof[0] == K(0x38) => 2,
         _ => 4,
     };
@@ -726,9 +726,6 @@ impl Facade {
         if south_districts::recognized(self) {
             return south_districts::valid_address(owner, door, self);
         }
-        if self.roof_rows == 0 {
-            return north_districts::address(owner, door, self);
-        }
         // A single left-hand bay is a complete townhouse only at the
         // Street Garden. The lab and both houses on Rochester's western
         // street share a drawing, as do several unrelated route gates.
@@ -742,6 +739,9 @@ impl Facade {
         match (owner, self.style) {
             ("MnR13C00R02", Civic) => {
                 door == [27, 17] && self.width == 24 && self.height == 16 && self.double
+            }
+            ("MnR02C00R00", Timber) if self.width == 12 => {
+                door == [52, 33] && self.door == 4 && !self.double
             }
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
             ("MnWinona", Timber) => winona_homes::applies(owner,door,self),
@@ -798,6 +798,7 @@ pub(super) fn audit(
     if !crate::minnesota::outdoors(owner) {
         return;
     }
+    super::shore_lights::coverage(owner, cells, grid, coverage);
     for tile in cells {
         let Some(site) = locate(cells, grid, tile, owner) else {
             continue;
@@ -835,7 +836,6 @@ impl Style {
             Harbor => (SLATE, IRON, GOLD),
             Civic => ([0.64, 0.52, 0.38], SPRUCE, CREAM),
             Timber | Lodge => (TIMBER, SPRUCE, [0.68, 0.39, 0.16]),
-            Lighthouse => (CREAM, IRON, OXIDE),
             Fair => (TIMBER, OXIDE, CREAM),
             Gym => (SLATE, OXIDE, CREAM),
             Clinic => (CREAM, [0.72, 0.055, 0.047], STONE),
@@ -1160,7 +1160,7 @@ impl Structure<'_> {
                     IRON,
                 );
             }
-            Gym | Lighthouse => {
+            Gym => {
                 for x in [0.64, width - 0.64] {
                     self.block(
                         [x - 0.39, x + 0.39],
@@ -1373,6 +1373,9 @@ fn build(
     paintings: &mut northstar::Paintings,
     local_snow: bool,
 ) {
+    if street_model::append(mesh, grid, owner, door, site, paintings, local_snow) {
+        return;
+    }
     if winona_homes::applies(owner,door,site) {
         winona_homes::append(mesh,grid,site,paintings,door,local_snow);
         return;
@@ -1409,18 +1412,6 @@ fn build(
         mankato_canoe::append(mesh, grid, site, paintings, local_snow);
         return;
     }
-    if mankato_mart::applies(owner,door,site) {
-        mankato_mart::append(mesh,grid,site,paintings,local_snow);
-        return;
-    }
-    if moorhead_clinic::applies(owner,door,site) {
-        moorhead_clinic::append(mesh,grid,site,paintings,local_snow);
-        return;
-    }
-    if mankato_clinic::applies(owner,door,site) {
-        mankato_clinic::append(mesh,grid,site,paintings,local_snow);
-        return;
-    }
     if mankato_gym::applies(owner,door,site) {
         mankato_gym::append(mesh,grid,site,paintings,local_snow);
         return;
@@ -1445,18 +1436,11 @@ fn build(
         south_districts::append(mesh, grid, owner, door, site, paintings);
         return;
     }
-    if site.roof_rows == 0 && north_districts::append(mesh, grid, owner, door, site) {
-        return;
-    }
     if authored_civic::append(mesh, grid, owner, door, site) {
         return;
     }
     if site.style == Lodge && owner == "MnMaraisCedarApproach" && door == [30, 9] {
         super::mothlight::lodge_exterior::append(mesh, grid, [site.left, site.top], paintings);
-        return;
-    }
-    if owner == "MnR11C00R02" && door == [51, 3] && site.style == Lighthouse {
-        marais::split_rock(mesh, grid, site, paintings);
         return;
     }
     if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
@@ -1515,11 +1499,7 @@ fn build(
         Clinic | Market => {
             shopfronts::finish(&mut house, site, elevation, owner, door);
             shopfronts::emblem(&mut house, site, owner, &mut paintings.surface);
-            if winona_clinic::applies(owner, site) {
-                winona_clinic::sign(&mut house, elevation);
-            } else {
-                shopfronts::lettering(&mut house, site, elevation, &mut paintings.surface);
-            }
+            shopfronts::lettering(&mut house, site, elevation, &mut paintings.surface);
         }
         Timber => homes::finish(
             &mut house,
@@ -1747,7 +1727,7 @@ fn stall(
 
 /// Claim whole native buildings before the generic catalog can claim a
 /// shorter facade embedded in a wider one. Connected views keep the map
-/// identity of the actual door, including Split Rock's two-chunk tower.
+/// identity of the actual door.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_facades(
     mesh: &mut TerrainMeshData,
@@ -1831,15 +1811,15 @@ pub(super) fn append_facades(
             (origin.x + x as i32).div_euclid(2),
             (origin.y + y as i32).div_euclid(2),
         ];
-        if door_owner != owner && !(owner == "MnR11C00R01" && door_owner == "MnR11C00R02") {
+        if door_owner != owner {
             continue;
         }
         if !site.at_address(owner, door) || !rochester_neighborhood_preimage(owner,door,site,cells,grid)
             || !moorhead_clinic::preimage(owner,door,site,cells,grid) {
             continue;
         }
-        // A small foundation remains under the cutaway. Sample a proven
-        // level paving cell from the approach, never an adjacent town's art.
+        // Carry only the local approach material onto the foundation. The
+        // native tile itself may contain a crossing, a sill or a sign.
         let approach = bottom * grid.width + x as usize;
         let sample = cells.get(approach).filter(|tile| {
             matches!(
@@ -1866,36 +1846,21 @@ pub(super) fn append_facades(
                 frame.scenery_map_at(t.column,t.row)==owner
                     && super::new_bark::minneapolis_medical_street(owner,[o.x+t.column as i32,o.y+t.row as i32],t).is_some()
             });
+        let material = sample
+            .and_then(|tile| super::new_bark::ground_material(&tile.source))
+            .filter(|m| matches!(m, GroundMaterial::Path | GroundMaterial::Pavers | GroundMaterial::Lawn))
+            .unwrap_or(GroundMaterial::Path);
+        let mut foundation = Foundation::new(owner, origin.to_array(), mesh.snow_ground, material);
+        if city_foundation {
+            foundation = foundation.stone(if door == [25, 55] {
+                [0.46, 0.59, 0.60]
+            } else {
+                [0.70, 0.60, 0.46]
+            });
+        }
+        foundation.lay(mesh, grid, [left, top, site.width, site.height]);
         for i in indices {
             claimed[i] = true;
-            let bounds = grid.bounds(i % grid.width, i / grid.width);
-            if city_foundation {
-                let (w,e,n,s)=bounds;
-                let first=mesh.solid.positions.len();
-                let origin=frame.scenery_grid_origin_at(cells[i].column,cells[i].row).to_array();
-                let local=[origin[0]+cells[i].column as i32,origin[1]+cells[i].row as i32];
-                super::new_bark::city_paving::append(&mut mesh.solid,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]],grid,origin,super::new_bark::GroundMaterial::Path,0);
-                let tint=if door==[25,55] {[0.46,0.59,0.60]} else {[0.70,0.60,0.46]};
-                let frost=crate::minnesota::snow_at(mesh.snow_ground,owner,[local[0] as f32+0.5,local[1] as f32+0.5])*0.78;
-                for color in &mut mesh.solid.colors[first..] {
-                    for c in 0..3 { color[c]=(color[c]*tint[c]/[0.72,0.69,0.60][c])*(1.-frost)+[0.79,0.86,0.92][c]*frost; }
-                }
-            } else if let Some(tile) = sample {
-                super::append_top(
-                    &mut mesh.textured,
-                    bounds.into(),
-                    0.,
-                    grid.uv(tile.column as usize, tile.row as usize),
-                );
-            } else {
-                let (w, e, n, s) = bounds;
-                super::append_solid_quad(
-                    &mut mesh.solid,
-                    [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
-                    Vec3::Y.to_array(),
-                    [0.32, 0.28, 0.24, 1.],
-                );
-            }
         }
         let local_snow=crate::minnesota::frame_snow_cover(frame,door_owner,[door[0] as f32*2.,door[1] as f32*2.])>=0.5;
         if leech_care::applies(door_owner,door,site) && leech_care::preimage(frame,cells,grid,site) {
@@ -2051,8 +2016,10 @@ mod tests {
                 "missing model at {owner}"
             );
             assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 24.));
-            assert_eq!(mesh.rigid_paint[0].doorway, mesh.rigid_buildings[0].doorway);
-            assert_eq!(mesh.cutaway_links.len(), 1);
+            // These whole-lot models carry color on the solid vertices.
+            assert!(mesh.rigid_paint.is_empty(), "{owner}");
+            assert!(mesh.cutaway_links.is_empty(), "{owner}");
+            assert_eq!(mesh.solid.cutaway_ranges.len(), 1, "{owner}");
             frame.tiles[lawn * 8].source.subtile_column = 3;
             assert!(!render(&frame, &[false; 64]).1.contains(&true), "{owner}");
         }

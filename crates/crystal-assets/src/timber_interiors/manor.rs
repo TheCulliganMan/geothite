@@ -127,7 +127,7 @@ const ATTIC: Plan = Plan {
         "mhPost mhWallFoot . . dlCargoA dlCargoB . . . . . . . . . . . . . . capitalDrawersL capitalDrawersR . . mhWallFoot mhPost",
         "mhPillar mhWallPanel . . . . . . mhWallHead mhWallHead mhCandleA mhCandleB . . mhCandleA mhCandleB mhWallHead mhWallHead . . . . . . mhWallPanel mhPillar",
         "mhPost mhWallFoot . . . . . . mhWallPanel mhWallPanel mhCandleC mhCandleD . . mhCandleC mhCandleD mhWallPanel mhWallPanel . . . . . . mhWallFoot mhPost",
-        "mhPillar mhWallPanel displayloon displayboat . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . mhWeb travelChest mhWallPanel mhPillar",
+        "mhPillar mhWallPanel displayloobit displayboat . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . mhWeb travelChest mhWallPanel mhPillar",
         "mhPost mhWallFoot capitalDrawersL capitalDrawersR . . mhScuff mhDust . . . . mhScuff mhDust . . . . mhScuff mhDust . . dlCargoA dlCargoB mhWallFoot mhPost",
         "mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot",
         "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",

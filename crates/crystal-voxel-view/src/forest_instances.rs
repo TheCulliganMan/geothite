@@ -67,6 +67,7 @@ struct PrototypeGeometry {
     groups: Vec<PreparedGroup>,
     trunk_bounds: Option<(Vec3, Vec3)>,
     root_outline: Vec<Vec2>,
+    crown_radius: Option<f32>,
 }
 type Prototype = Arc<PrototypeGeometry>;
 type Cell = Arc<OnceLock<Prototype>>;
@@ -257,7 +258,27 @@ impl Library {
                     |(low,high), &p| (low.min(Vec3::from_array(p)),high.max(Vec3::from_array(p))),
                 )
             });
-            let root_outline=if matches!(family,GroveFamily::KantoDeciduous|GroveFamily::ParkBroadleaf) {root_outline(&roots)} else {Vec::new()};
+            let regional = matches!(family, GroveFamily::Minnesota { .. });
+            let root_outline = if regional
+                || matches!(family, GroveFamily::KantoDeciduous | GroveFamily::ParkBroadleaf)
+            {
+                root_outline(&roots)
+            } else {
+                Vec::new()
+            };
+            // A rotating rectangle can be much wider than the actual whorls
+            // at diagonal angles. Measure both LODs' shared vertex pool once.
+            let crown_radius = regional.then(|| {
+                let seed = seeds(family)[key.variant as usize];
+                let span = PROTOTYPE_BOUNDS[1] - PROTOTYPE_BOUNDS[0];
+                let root = foliage::grove_trunk_offset(seed, span);
+                mesh.solid
+                    .positions
+                    .iter()
+                    .map(|&[x, _, z]| Vec2::new(x, z).distance_squared(root))
+                    .fold(0.0_f32, f32::max)
+                    .sqrt()
+            });
             let distant = if family == GroveFamily::JohtoPine {
                 let mut distant = TerrainMeshData::default();
                 foliage::append_distant_pine(&mut distant, PROTOTYPE_BOUNDS, 0., PROTOTYPE_TILE,
@@ -280,7 +301,12 @@ impl Library {
                 let distant = crate::shared_groves::prepare_surface(distant);
                 crate::occluder_fade::tree_lod::link(&groups, &distant);
             }
-            Arc::new(PrototypeGeometry {groups,trunk_bounds,root_outline})
+            Arc::new(PrototypeGeometry {
+                groups,
+                trunk_bounds,
+                root_outline,
+                crown_radius,
+            })
         })
         .clone()
     }
@@ -318,7 +344,7 @@ impl Library {
             crate::understory::adaptive_plants(plot, base, coordinates)
         };
         for plant in &mut plants {
-            plant.variant=crate::understory::variant_for_family(plant.variant,family);
+            plant.variant = crate::understory::appearance(plant, family, plot, coordinates);
         }
         plants
     }
@@ -370,7 +396,7 @@ impl Library {
     ) -> Vec<PreparedGroup> {
         let key = Key::new(family, coordinates, neighbors);
         let source = self.prototype(key, family);
-        let mut groups = Self::place_canopy(key, &source, bounds, base, tile, coordinates);
+        let mut groups = Self::place_canopy(key, &source, bounds, base, tile, coordinates, neighbors);
         if let Some(ground_bounds) = ground_bounds {
             groups.extend(self.prepare_ground(ground_bounds, base, coordinates, family));
         }
@@ -448,7 +474,7 @@ impl Library {
             "tree.prepare_cached_instance",
             || serde_json::json!({"coordinates":coordinates,"variant":key.variant,"density":key.density}),
         );
-        let mut groups = Self::place_canopy(key, &source, bounds, base, tile, coordinates);
+        let mut groups = Self::place_canopy(key, &source, bounds, base, tile, coordinates, neighbors);
         for (source, plant) in ground {
             groups.extend(Self::place_ground(&source, plant));
         }
@@ -463,9 +489,10 @@ impl Library {
         base: f32,
         tile: f32,
         coordinates: [i32; 2],
+        neighbors: [bool; 4],
     ) -> Vec<PreparedGroup> {
         let family = GroveFamily::from_code(key.family).expect("validated grove family");
-        let turn = foliage::instance_turn(family, coordinates);
+        let turn = foliage::placement_turn(family, coordinates, neighbors);
         let prototype_turn = foliage::instance_turn(family, seeds(family)[key.variant as usize]);
         let vertical_ratio = foliage::instance_vertical_ratio(
             family,
@@ -514,6 +541,11 @@ impl Library {
         // never rewrite vertices, normals or indices for placement.
         if let Some((low, high)) = occluder_fade::prepared_bounds(&source.groups) {
             let margin = spacing * foliage::instance_canopy_margin(family, coordinates);
+            // Both the circle and rotated bounds enclose every bough. Use
+            // the tighter extent on each side to avoid thinning a round tree.
+            let reach = source
+                .crown_radius
+                .map_or(f32::INFINITY, |radius| radius * scale.x.max(scale.z));
             let mut fit = 1.0_f32;
             for i in 0..8 {
                 let p = rotation
@@ -528,17 +560,17 @@ impl Library {
                     (p.z, offset.y, (bounds[3] - bounds[2]) * 0.5 + margin),
                 ] {
                     let available = radius - v.signum() * offset;
-                    if v.abs() > available {
-                        fit = fit.min(available / v.abs());
+                    let extent = v.abs().min(reach);
+                    if extent > available {
+                        fit = fit.min(available / extent);
                     }
                 }
             }
             transform.scale.x *= fit;
             transform.scale.z *= fit;
         }
-        // Fit the real broadleaf root outline at arbitrary yaw. Rotating its
-        // enclosing rectangle can otherwise squeeze the entire mature crown.
-        // Existing evergreen/ancient footprints retain their four-corner fit.
+        // Fit the real root outline at arbitrary yaw. Quarter-turn families
+        // retain their four-corner fit.
         if let Some((low, high)) = source.trunk_bounds {
             let corners = std::array::from_fn::<_, 4, _>(|i| {
                 Vec2::new(

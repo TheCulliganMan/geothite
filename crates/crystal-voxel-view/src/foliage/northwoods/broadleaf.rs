@@ -14,7 +14,7 @@ impl Canopy {
     pub(super) fn broadleaf(&mut self, mesh: &mut SurfaceMeshData, tree: Tree, bark: Vec3) {
         let green = match tree {
             Tree::Oak => Vec3::new(0.26, 0.366, 0.052),
-            Tree::Birch => Vec3::new(0.27, 0.488, 0.095),
+            Tree::Birch => Vec3::new(0.235, 0.447, 0.108),
             Tree::Crabapple => Vec3::new(0.127, 0.313, 0.101),
             _ => Vec3::new(0.079, 0.365, 0.112),
         };
@@ -27,7 +27,7 @@ impl Canopy {
             // climbs a much taller, narrower leader with hints of sky.
             let (reach, lift, width, height) = match tree {
                 Tree::Oak => (0.465 * (1. - t * t * t), 0.557 + t * 0.287, 0.371, 0.154),
-                Tree::Birch => (0.303 * (1. - t * t), 0.421 + t * 0.419, 0.272, 0.179),
+                Tree::Birch => (0.303 * (1. - t * t), 0.421 + t * 0.419, 0.293, 0.163),
                 Tree::Crabapple => (0.37 * (1. - t * t), 0.481 + t * 0.345, 0.347, 0.174),
                 _ => (
                     0.409 * (1. - t * t),
@@ -83,7 +83,7 @@ impl Canopy {
                         Spray {
                             width: radius.x * (31.8 / 100.0),
                             depth: radius.y * 0.307,
-                            pigment: leaf * (1.16 + sign * 0.18),
+                            pigment: leaf * (1.045 + sign * 0.11),
                             snow: None,
                         }
                         .append(mesh, tip.lerp(center, 0.34), end);

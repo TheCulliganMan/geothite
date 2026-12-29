@@ -883,7 +883,7 @@ pub(super) fn radio(flags: &BTreeSet<String>) -> (&'static str, [&'static str; 4
 }
 
 type TripPage = fn(&BTreeSet<String>, &str) -> Trip;
-const TRIPS_CURRENT: [TripPage; 5] = [garden, loon, mill, casey, derby];
+const TRIPS_CURRENT: [TripPage; 5] = [garden, loobit, mill, casey, derby];
 const TRIPS_BEACON: [TripPage; 2] = [carvings, granite];
 const FIRST_NEIGHBORHOOD: usize = TRIPS.len() + TRIPS_CURRENT.len() + TRIPS_BEACON.len();
 const NEIGHBORHOODS: [([&str; 3], TripPage); 3] = [
@@ -1202,7 +1202,7 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     }
 }
 
-fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
+fn loobit(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_LOON_NORTH") {
         [

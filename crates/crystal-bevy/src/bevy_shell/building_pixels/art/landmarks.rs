@@ -464,7 +464,7 @@ impl Sprite {
             self.courses(c - 31, y, 63, &[BEAM, CEDAR[3], CEDAR[2]]);
         }
         self.lodge_peak(c, 9, 43);
-        // Projecting, gilded bargeboards frame the crescent and luna moth.
+        // Projecting bargeboards frame Mothosaic under the crescent.
         for side in [-1, 1] {
             for d in 6..42 {
                 let x = c + side * d;
@@ -527,31 +527,30 @@ impl Sprite {
             self.greenery(x, h - 3, 4);
             self.lantern(x, h - 29);
         }
-        self.luna_moth(c, 43);
+        self.mothosaic(c, 43);
     }
 
-    fn luna_moth(&mut self, c: i32, y: i32) {
-        // Forewings, eyespots and long crescent tails mirror at the body.
+    fn mothosaic(&mut self, c: i32, y: i32) {
+        // A stepped canopy of gilt and rose panes, seen face on.
         let wing = [
-            "               ######",
-            "            ###ggggg#",
-            "  #       ##ggg@@gg#",
-            "   #    ##gg@@@ggg#",
-            "    # ##gg@@ggggg#",
-            "     #gg@@gg###gg#",
-            "   ##gg@ggg#o@o#g#",
-            " ##gggggggg#ooo#g#",
-            "#ggggggggggg###g#",
-            " @@gggg####gggg#",
-            "  #ggg#gggg####",
-            "  #gggggoogg#",
-            "   #gg##oogg#",
-            "    ##  #ggg#",
-            "         #gg#",
-            "          #gg#",
-            "           #gg#",
-            "             #g#",
-            "               #",
+            "       ###",
+            "      #@@@#",
+            "      #@gg@#",
+            "     #@gggg@#",
+            "     #@ggggg@#",
+            "     #@gggggg@###",
+            "  @  #@g@@@@gg@oo@#",
+            "   g#@@@@oo@@@@@oo@#",
+            "####g@oo@oooo@ooooo@#",
+            "@@@#g#oo@ooooo@@oooo#",
+            "@@##@#@@@ooo@@gg@@oo#",
+            "@@#@@#ggg@@@gggggg@@#",
+            "@@##@#@@ggggg@@@ggg@#",
+            "@@@@##gg@@@@@#  @@@@#",
+            "###@#g#oo# #g#     ##",
+            "@@@# g#oo#  #g#",
+            "###  #g###  ##",
+            "     ##",
         ];
         for (row, line) in wing.iter().enumerate() {
             for (col, mark) in line.bytes().enumerate() {
@@ -567,7 +566,7 @@ impl Sprite {
                 }
             }
         }
-        self.rect(c - 1, y - 3, 3, 10, LINE);
-        self.rect(c, y - 3, 1, 8, LIGHT | LIT);
+        self.dot(c, y + 5, LINE);
+        self.dot(c, y + 6, LIGHT | LIT);
     }
 }

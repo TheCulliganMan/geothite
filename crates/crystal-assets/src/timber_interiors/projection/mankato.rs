@@ -216,9 +216,9 @@ fn fixtures(map: &str) -> &'static [Row] {
         ],
         "MnMankatoRiverHouse" => &[
             (3, 2, RIVER),
-            (7, 2, &["displayreel", "nets", "displaytrout"]),
+            (7, 2, &["displayreel", "nets", "displayrillbow"]),
             (4, 3, &["ledger", "mixedBooks"]),
-            (5, 7, &["leftBenchtrout", "rightBenchreel"]),
+            (5, 7, &["leftBenchrillbow", "rightBenchreel"]),
         ],
         "MnMankatoWeaverHouse" => &[
             (

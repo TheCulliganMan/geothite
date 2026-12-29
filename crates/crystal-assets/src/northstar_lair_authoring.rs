@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use crate::grand_marais_modpack::authoring::{self, command as c};
 use crate::{CompiledGamePack, CompiledMapExtension, MapModule, RuntimeSpawnPoint};
-pub(crate) use crate::runtime_script_authoring::callback;
+pub(crate) use crate::runtime_script_authoring::{callback, say};
 
 pub(crate) fn flag(pack: &mut CompiledGamePack, name: &str) -> Result<()> {
     let g = &mut pack.data.story_event_script_constants.global;
@@ -200,15 +200,6 @@ pub(crate) fn text(map: &mut MapModule, source: &Value, labels: &[&str]) -> Resu
         );
     }
     Ok(())
-}
-
-pub(crate) fn say(label: &str) -> Vec<Value> {
-    vec![
-        c("opentext", &[]),
-        c("writetext", &[label]),
-        c("waitbutton", &[]),
-        c("closetext", &[]),
-    ]
 }
 
 pub(crate) fn read(map: &mut MapModule, at: [u16; 2], script: &str) {

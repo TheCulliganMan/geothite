@@ -24,6 +24,7 @@ mod ponytail;
 mod sculpt;
 
 use super::designs::{Design, Hair, Hat, Mark};
+use super::detail::Layer;
 use super::surface::{Figure, HEAD as H, Ring, shade};
 use bevy::math::{Quat, Vec3, vec3 as v};
 use crystal_render_api::{PlayerHair, PlayerStyle};
@@ -372,7 +373,9 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     if let Some(style) = style {
         player::portrait(&mut f, &mut e, d, style);
     }
+    let skull = m.positions.len();
     f.draw(m, d.skin);
+    m.finish(skull, Layer::Skin);
     features::draw(m, d, &f, &e, style);
     if style.is_none() && matches!(d.source, "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_ice_dax") {
         // Curved knitted face covering, head-joint bound, below the eyes.
@@ -410,6 +413,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     if style.is_some() {
         player::fringe(m, d);
     }
+    m.finish(locks, Layer::Hair);
     hats::draw(m, d, style);
     locks
 }

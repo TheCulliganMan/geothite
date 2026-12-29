@@ -15,7 +15,7 @@ view you want to keep.
 | --- | --- | ---: | --- |
 | Pine Bay | Bemidji | 2,500 | Model canoe |
 | Red Rock | Duluth | 4,200 | Telescope |
-| Loon Cove | Brainerd | 6,500 | Radio |
+| Loobit Cove | Brainerd | 6,500 | Radio |
 
 Every deed includes a furnished great room with eight pieces. On the
 waterfront, **Select** opens the invitation keyboard, **Start** opens

@@ -3,11 +3,16 @@ use crate::profile::CellShape;
 use bevy::prelude::IVec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-/// Native Route16's two crossings and the separate western fishing pier:
-/// bank + cell + exact raw board glyph, never the animated water half.
-/// The smaller crossing spans the source-map seam.
+/// Board runs on Shiner Lake and the prairie river, including the crossing
+/// that spans the source-map seam. Exclude the animated water half.
 fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     let (bx, bz) = (p.x.div_euclid(4), p.y.div_euclid(4));
+    if map == "MnR15C00R00" && bz == 7 && (68..79).contains(&p.x) {
+        let board = crystal_core::northstar::shiner::dock(block)?;
+        let i = p.y.rem_euclid(4) * 4 + p.x.rem_euclid(4);
+        return (block == 0x8b + (bx - 17) as u16 && glyph == u16::from(board[i as usize]))
+            .then_some(p - IVec2::new(68, 28));
+    }
     let (first, row, ox, oz, carry) = match map {
         // Actual d4 native trainer Lyle stands on the optional pier, not
         // the longer crossing. C7/C8 share the board glyphs but have
@@ -104,11 +109,15 @@ pub(super) fn append(
 ) -> bool {
     if mesh.authored_cells[index].is_some()
         || !matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0. })
-        || t.source.tileset_id.as_ref() != "mn_prairie_headwaters"
     {
         return false;
     }
     let map = frame.scenery_map_at(t.column, t.row);
+    let shiner = map == "MnR15C00R00";
+    let bank = if shiner { "mn_shiner_narrows" } else { "mn_prairie_headwaters" };
+    if t.source.tileset_id.as_ref() != bank {
+        return false;
+    }
     let p =
         frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32);
     let src = &t.source;
@@ -125,7 +134,13 @@ pub(super) fn append(
         deck,
         winter,
     );
-    mesh.authored_cells[index] = Some("northstar/prairie-timber-deck");
+    mesh.authored_cells[index] = Some(if shiner {
+        "northstar/shiner-fishing-pier"
+    } else if matches!(src.metatile_id, 0xc7 | 0xc8) {
+        "northstar/prairie-fishing-pier"
+    } else {
+        "northstar/prairie-timber-deck"
+    });
     true
 }
 

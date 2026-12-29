@@ -14,6 +14,48 @@ use inlays::{
 type Inks = [[u8; 3]; 4];
 type Strip = (Art, &'static [(i32, i32)]);
 
+/// Authored floor motifs with dimensional counterparts. The motif and
+/// per-room inks travel together. A location by itself never selects art.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Inlay {
+    Trilume,
+    Twin,
+    Stripe,
+    Drain,
+    Rivet,
+    Tread,
+    Vent,
+    Spar,
+    Shale,
+    Frost,
+    Lamp,
+    Key,
+    Ripple,
+    Wake,
+}
+
+/// Identify a complete native print by its rows, including transparent gaps.
+pub fn inlay(print: &Print) -> Option<Inlay> {
+    [
+        (TRILUME, Inlay::Trilume),
+        (TWIN, Inlay::Twin),
+        (STRIPE, Inlay::Stripe),
+        (DRAIN, Inlay::Drain),
+        (RIVET, Inlay::Rivet),
+        (TREAD, Inlay::Tread),
+        (FAN, Inlay::Vent),
+        (SPAR, Inlay::Spar),
+        (SHALE, Inlay::Shale),
+        (FROST, Inlay::Frost),
+        (LAMP, Inlay::Lamp),
+        (WING, Inlay::Key),
+        (RIPPLE, Inlay::Ripple),
+        (WAKE, Inlay::Wake),
+    ]
+    .into_iter()
+    .find_map(|(art, kind)| (print.art == art).then_some(kind))
+}
+
 const BALSAM: Inks = [
     [250, 235, 158],
     [152, 189, 106],

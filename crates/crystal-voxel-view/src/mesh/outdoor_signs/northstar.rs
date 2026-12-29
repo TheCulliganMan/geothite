@@ -1,204 +1,159 @@
-//! Cedar notice boards fitted around the original, live inscription.
-//! The shallow copper roof and its drip rails stay inside the old cap.
+//! A common cedar back, regional cast metalwork and the native atlas
+//! inscription. Each plate fits the original live rectangular opening.
+use std::sync::OnceLock;
 
-use bevy::prelude::Vec3;
+use bevy::math::{IVec2, Quat, Vec3};
+use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use crate::mesh::{SurfaceMeshData, append_solid_quad, modeled_interiors};
+use crate::mesh::SurfaceMeshData;
+use crate::minnesota;
+use crate::minnesota::habitat::Habitat;
+use crate::model_storage::{include_model, pieces};
+use crate::scenery_finish::SOURCE_PAINT_UV;
 
-type Paint = [f32; 3];
-const CEDAR: Paint = [0.43, 0.141, 0.047];
-const HEARTWOOD: Paint = [0.206, 0.062, 0.023];
-const BRASS: Paint = [0.94, 0.542, 0.135];
-const IRON: Paint = [0.021, 0.061, 0.073];
-const ENAMEL: Paint = [0.014, 0.18, 0.19];
+const FIGURES: [&str; 10] = [
+    "Numeral0", "Numeral1", "Numeral2", "Numeral3", "Numeral4",
+    "Numeral5", "Numeral6", "Numeral7", "Numeral8", "Numeral9",
+];
 
-struct Board<'a> {
-    mesh: &'a mut SurfaceMeshData,
-    origin: Vec3,
-    scale: Vec3,
+pub(super) struct Board {
+    frame: &'static str,
+    relief: &'static str,
+    number: Option<[usize; 2]>,
+    snow: f32,
+    pub(super) early_wood: bool,
+    pub(super) garden_floor: bool,
 }
 
-impl Board<'_> {
-    fn point(&self, p: [f32; 3]) -> Vec3 {
-        self.origin + Vec3::from_array(p) * self.scale
-    }
-
-    fn block(&mut self, low: [f32; 3], high: [f32; 3], paint: Paint) {
-        let a = self.point(low);
-        let b = self.point(high);
-        modeled_interiors::architecture_box(self.mesh, [a.x, b.x, a.y, b.y, a.z, b.z], paint);
-    }
-
-    fn face(&mut self, points: [[f32; 3]; 4], [r, g, b]: Paint) {
-        let vertices = points.map(|p| self.point(p));
-        let [a, b0, c, _] = vertices;
-        let normal = (b0 - a).cross(c - a).normalize();
-        append_solid_quad(
-            self.mesh,
-            vertices.map(|p| p.to_array()),
-            normal.to_array(),
-            [r, g, b, 1.],
-        );
-    }
-
-    fn cap(&mut self, eave: f32, snow: bool) {
-        // Both slopes share a ridge. The brass edge wraps both gable ends.
-        self.block([0., eave - 0.024, 0.], [1., eave, 1.], BRASS);
-        for (a, b, c, d) in [(0., eave, 0.5, 1.), (0.5, 1., 1., eave)] {
-            self.face([[0., b, a], [0., d, c], [1., d, c], [1., b, a]], ENAMEL);
-        }
-        if snow {
-            // The actual copper notice roof catches a thin snow sheet.
-            // Inset from brass drips and copper ridge; preserve the original
-            // fitted plot and exact maximum height, inscription untouched.
-            let h = |z: f32| (eave + (1. - eave) * (1. - (2. * z - 1.).abs()) + 0.014).min(1.);
-            for (a, b) in [(0.035, 0.479), (0.521, 0.965)] {
-                self.face(
-                    [
-                        [0.02, h(a), a],
-                        [0.02, h(b), b],
-                        [0.98, h(b), b],
-                        [0.98, h(a), a],
-                    ],
-                    [0.90, 0.96, 0.99],
-                );
+impl Board {
+    pub(super) fn at(view: &VisualWorldFrame, tile: &VisualTile, binding: &super::Binding) -> Self {
+        let owner = view.source_map_at(tile.column, tile.row);
+        let at = view.source_grid_origin_at(tile.column, tile.row)
+            + IVec2::new(tile.column as i32, tile.row as i32);
+        let point = (at + IVec2::ONE).as_vec2().to_array();
+        let number = minnesota::chunk(owner)
+            .and_then(|map| map.strip_prefix("MnR"))
+            .and_then(|route| route.parse::<usize>().ok())
+            .filter(|id| (1..=20).contains(id))
+            .map(|id| [id / 10, id % 10]);
+        let (frame, relief) = match Habitat::at(owner, point) {
+            Habitat::Iron => ("IronFrame", "IronRelief"),
+            Habitat::Prairie => ("WheatFrame", "WheatRelief"),
+            Habitat::Lakes | Habitat::Superior | Habitat::Fen | Habitat::Bottomland => {
+                ("ShoreFrame", "ShoreRelief")
             }
+            Habitat::Town => ("TownFrame", "TownRelief"),
+            _ => ("PineFrame", "PineRelief"),
+        };
+        Self {
+            frame,
+            relief,
+            number,
+            snow: minnesota::frame_snow_cover(view, owner, point),
+            early_wood: super::early_wood_site(owner, at.to_array(), binding),
+            garden_floor: owner == "MnWinona" && at.to_array() == [24, 20]
+                && binding.block == 0x45 && binding.origin == [0, 0],
         }
-        for (x, a, b) in [(0., 1., 0.), (1., 0., 1.)] {
-            self.face(
-                [[x, eave, a], [x, 1., 0.5], [x, eave, b], [x, eave, a]],
-                IRON,
+    }
+
+    pub(super) fn append(
+        &self,
+        mesh: &mut SurfaceMeshData,
+        [west, east, north, south]: [f32; 4],
+        height: f32,
+        [left, right, bottom, top, front]: [f32; 5],
+    ) -> Option<()> {
+        static COLLECTION: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        let parts = COLLECTION
+            .get_or_init(|| {
+                pieces::read(
+                    include_model!("models/northstar_architecture/waymarkers.glb"),
+                    180_000,
+                )
+            })
+            .as_ref()?;
+        let anchor = Vec3::new((west + east) * 0.5, 0., north + (south - north) * front);
+        let scale = Vec3::new((east - west) / 1.88, height / 1.95, (south - north) / 0.57);
+        let mut place = |part: &pieces::Piece, offset: Vec3, size: Vec3| {
+            let origin = anchor + offset * scale;
+            part.append(mesh, origin, size * scale, Quat::IDENTITY, |p, n, base, _| {
+                let h = (origin.y + p.y) / height;
+                let wash = 0.62 + 0.38 * (h * 2.85).clamp(0., 1.);
+                let start = if self.early_wood { 0.932 } else { 0.872 };
+                let frost = self.snow * ((h - start) * 28.).clamp(0., 1.)
+                    * ((n.y - 0.37) * 1.73).clamp(0., 1.);
+                let color = (base * wash).lerp(Vec3::new(0.78, 0.88, 0.97), frost);
+                (color, SOURCE_PAINT_UV)
+            });
+        };
+        if self.early_wood {
+            place(parts.get("VillageOak")?, Vec3::ZERO, Vec3::ONE);
+            return Some(());
+        }
+        // Resolve every part before emitting geometry. A missing asset can
+        // fall back to its ordinary sign without leaving a partial frame.
+        let cedar = parts.get("Cedar")?;
+        let frame = parts.get(self.frame)?;
+        let relief = parts.get(self.relief)?;
+        let window = parts.get("Window")?;
+        let badge = if let Some([a, b]) = self.number {
+            (parts.get(FIGURES[a])?, Some(parts.get(FIGURES[b])?))
+        } else {
+            (parts.get("Compass")?, None)
+        };
+        place(cedar, Vec3::ZERO, Vec3::ONE);
+        place(frame, Vec3::ZERO, Vec3::ONE);
+        place(
+            window,
+            Vec3::new((left + right - 1.) * 0.94, (top + bottom) * 0.975, 0.),
+            Vec3::new((right - left) * 1.88, (top - bottom) * 1.95, 1.),
+        );
+        if bottom < 0.5 {
+            // The long inscription occupies the full panel. Split the
+            // relief into two wings, clear of the live lettering.
+            for side in [-1., 1.] {
+                place(relief, Vec3::new(side * 0.567, 0.189, 0.021), Vec3::new(0.294, 0.464, 0.475));
+            }
+        } else {
+            place(relief, Vec3::ZERO, Vec3::ONE);
+        }
+        if let Some(second) = badge.1 {
+            place(badge.0, Vec3::new(-0.108, 0.525, 0.036), Vec3::ONE);
+            place(second, Vec3::new(0.108, 0.525, 0.036), Vec3::ONE);
+        } else {
+            place(badge.0, Vec3::new(0., 0.525, 0.036), Vec3::ONE);
+        }
+        if self.has_snow() {
+            self.snow_cap(mesh, anchor, scale);
+        }
+        Some(())
+    }
+    pub(super) fn has_snow(&self) -> bool {
+        self.snow >= 0.5
+    }
+
+    fn snow_cap(&self, mesh: &mut SurfaceMeshData, anchor: Vec3, scale: Vec3) {
+        // Follow the standing seams in build-northstar-waymarkers. The
+        // two insets leave the brass ridge and the drip edges uncovered.
+        let pitch = match self.frame {
+            "PineFrame" => 0.129,
+            "WheatFrame" => 0.086,
+            "IronFrame" => 0.032,
+            "ShoreFrame" => 0.074,
+            _ => 0.064,
+        };
+        let pt = |x, z: f32, span| {
+            let rise = pitch * (1. - (z - 0.167).abs() / span);
+            anchor + scale * Vec3::new(x, 1.797 + rise, -z)
+        };
+        for (a, b, span) in [(-0.027, 0.137, 0.206), (0.191, 0.347, 0.192)] {
+            let quad = [pt(-0.906, a, span), pt(0.906, a, span),
+                        pt(0.906, b, span), pt(-0.906, b, span)];
+            let n = (quad[1] - quad[0]).cross(quad[3] - quad[0]).normalize_or_zero();
+            crate::mesh::append_quad(
+                mesh, quad.map(|v| v.to_array()), n.to_array(),
+                [SOURCE_PAINT_UV; 4], [0.78, 0.88, 0.97, 1.],
             );
         }
     }
-
-    // Pressed four-point compass with bright and shaded facets.
-    fn star(&mut self, y: f32, z: f32, radius: f32) {
-        for i in 0..4 {
-            let point = |angle: f32, r: f32| {
-                let (s, c) = angle.sin_cos();
-                [0.5 + c * r, y + s * r, z]
-            };
-            let angle = i as f32 * std::f32::consts::FRAC_PI_2;
-            let center = [0.5, y, z + 0.063];
-            let tip = point(angle, radius);
-            for (turn, paint) in [(-1., [0.69, 0.285, 0.044]), (1., [1., 0.813, 0.319])] {
-                let inner = point(angle + turn * std::f32::consts::FRAC_PI_4, radius * 0.43);
-                let (a, b) = if turn > 0. {
-                    (tip, inner)
-                } else {
-                    (inner, tip)
-                };
-                self.face([center, a, b, center], paint);
-            }
-        }
-    }
-}
-
-pub(super) fn append(
-    mesh: &mut SurfaceMeshData,
-    [west, east, north, south]: [f32; 4],
-    height: f32,
-    [left, right, bottom, top, front]: [f32; 5],
-    snow: bool,
-) {
-    let mut board = Board {
-        mesh,
-        origin: Vec3::new(west, 0., north),
-        scale: Vec3::new(east - west, height, south - north),
-    };
-    let eave = top + 0.062;
-    for x in [0.112, 0.888] {
-        board.block([x - 0.056, 0., 0.25], [x + 0.056, eave, 0.62], CEDAR);
-        board.block([x - 0.071, 0., 0.21], [x + 0.071, 0.087, 0.66], IRON);
-        board.block([x - 0.066, 0.087, 0.22], [x + 0.066, 0.111, 0.65], BRASS);
-    }
-    board.block([0.038, 0.225, 0.18], [0.962, eave - 0.024, 0.68], HEARTWOOD);
-    board.block(
-        [0.06, 0.254, 0.68],
-        [0.94, eave - 0.035, front - 0.055],
-        ENAMEL,
-    );
-    board.block(
-        [left - 0.021, bottom - 0.02, front - 0.055],
-        [right + 0.021, top + 0.019, front - 0.012],
-        BRASS,
-    );
-    board.block([0.027, 0.217, 0.15], [0.973, 0.26, front], CEDAR);
-    let y = (bottom + 0.24) * 0.5;
-    let radius = (bottom - 0.29) * 0.43;
-    for (a, b) in [(0.105, 0.46 - radius), (0.54 + radius, 0.895)] {
-        board.block(
-            [a, y - 0.012, front - 0.055],
-            [b, y + 0.012, front - 0.02],
-            BRASS,
-        );
-    }
-    board.star(y, front - 0.042, radius);
-    board.cap(eave, snow);
-}
-
-/// Authentic early-town notice: the original plain oak board, dark framing,
-/// horizontal fastening rails and weathered rectangular top. The exact live
-/// inscription aperture is supplied by the original owner, unchanged.
-pub(super) fn append_early_wood(
-    mesh: &mut SurfaceMeshData,
-    [w, e, n, s]: [f32; 4],
-    height: f32,
-    [left, right, bottom, top, front]: [f32; 5],
-    snow: bool,
-) {
-    const OAK: Paint = [0.47, 0.34, 0.18];
-    const OAK_LIGHT: Paint = [0.64, 0.50, 0.31];
-    const SHADE: Paint = [0.24, 0.15, 0.075];
-    const EDGE: Paint = [0.13, 0.10, 0.07];
-    let mut board = Board {
-        mesh,
-        origin: Vec3::new(w, 0., n),
-        scale: Vec3::new(e - w, height, s - n),
-    };
-    // Two dark, modest square legs run directly into the assembled sign,
-    // matching the narrow sides of the authentic 16px board.
-    for x in [0.12, 0.88] {
-        board.block([x - 0.052, 0., 0.25], [x + 0.052, 0.89, 0.70], SHADE);
-        board.block([x - 0.062, 0., 0.22], [x + 0.062, 0.075, 0.73], EDGE);
-    }
-    board.block([0.065, 0.19, 0.18], [0.935, 0.91, front - 0.055], OAK);
-    // Native plank courses wrap the exact live letter crop. Never draw a
-    // fabricated replacement inscription or obscure its UV rectangle.
-    board.block([0.042, 0.17, 0.16], [0.958, 0.23, front - 0.018], SHADE);
-    board.block([0.042, 0.23, 0.16], [0.958, 0.265, front - 0.01], OAK_LIGHT);
-    for (y0, y1) in [(0.265, 0.43), (0.442, bottom - 0.022), (top + 0.021, 0.89)] {
-        board.block([0.083, y0, 0.68], [0.917, y1, front - 0.023], OAK_LIGHT);
-    }
-    for side in [(0.083, left - 0.015), (right + 0.015, 0.917)] {
-        board.block(
-            [side.0, bottom - 0.022, 0.68],
-            [side.1, top + 0.021, front - 0.012],
-            OAK_LIGHT,
-        );
-    }
-    board.block(
-        [left - 0.019, bottom - 0.019, front - 0.031],
-        [right + 0.019, top + 0.019, front - 0.009],
-        SHADE,
-    );
-    for x in [0.1, 0.90] {
-        for y in [0.27, 0.83] {
-            board.block(
-                [x - 0.015, y - 0.015, front - 0.021],
-                [x + 0.015, y + 0.015, front + 0.003],
-                EDGE,
-            );
-        }
-    }
-    // Flat weather cap with a very slight exposed bevel, not a teal gable.
-    // Clear and winter have the same complete physical envelope. Only the
-    // upper sheet receives pale frost, the inscription remains unobstructed.
-    board.block([0.018, 0.89, 0.06], [0.982, 0.94, 0.92], SHADE);
-    board.block(
-        [0.035, 0.94, 0.085],
-        [0.965, 0.968, 0.895],
-        if snow { [0.89, 0.94, 0.96] } else { OAK_LIGHT },
-    );
 }

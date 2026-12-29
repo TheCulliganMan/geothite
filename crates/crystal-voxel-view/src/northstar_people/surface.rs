@@ -83,6 +83,7 @@ pub(crate) struct Figure {
     pub indices: Vec<u32>,
     pub joints: Vec<[u16; 4]>,
     pub weights: Vec<[f32; 4]>,
+    pub(super) finishes: Vec<(std::ops::Range<usize>, super::detail::Layer)>,
 }
 impl Default for Figure {
     fn default() -> Self {
@@ -96,10 +97,17 @@ impl Default for Figure {
             indices: Vec::with_capacity(POINTS * 6),
             joints: Vec::with_capacity(POINTS),
             weights: Vec::with_capacity(POINTS),
+            finishes: Vec::new(),
         }
     }
 }
 impl Figure {
+    pub(super) fn finish(&mut self, first: usize, layer: super::detail::Layer) {
+        if first < self.positions.len() {
+            self.finishes.push((first..self.positions.len(), layer));
+        }
+    }
+
     pub(super) fn loft(
         &mut self,
         color: u32,

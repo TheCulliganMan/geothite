@@ -15,6 +15,7 @@ mod authored_broadleaf;
 mod authored_conifers;
 mod bole;
 mod broadleaf;
+mod canopy_light;
 mod crowns;
 mod dense_screen;
 mod fringe;
@@ -26,6 +27,35 @@ mod winter_hardwood;
 pub(crate) use fringe::CrownDetail;
 use native_crown::NativeCrown;
 use winter::Snow;
+
+// Interpolate two independent channels of a stand through the tree plots.
+// A rotated lattice keeps bands of young trees from following map rows.
+fn stand(x: f32, z: f32) -> [f32; 2] {
+    let u = x * 0.067 - z * 0.035;
+    let v = x * 0.042 + z * 0.094;
+    let (i, j) = (u.floor() as i32, v.floor() as i32);
+    let smooth = |n: f32| n * n * (3. - 2. * n);
+    let (a, b) = (smooth(u - u.floor()), smooth(v - v.floor()));
+    let row = |z| {
+        let west = super::variation(i, z).offset;
+        let east = super::variation(i + 1, z).offset;
+        std::array::from_fn::<_, 2, _>(|k| west[k] + (east[k] - west[k]) * a)
+    };
+    let (north, south) = (row(j), row(j + 1));
+    std::array::from_fn(|k| ((north[k] + (south[k] - north[k]) * b) * 1.39).clamp(-1., 1.))
+}
+
+/// Neighbor order is west, east, north, south. With open ground on
+/// one side the leader reaches into the light, with some natural scatter.
+pub(super) fn leader(phase: f32, [w, e, n, s]: [bool; 4]) -> f32 {
+    let x = i32::from(w) - i32::from(e);
+    let z = i32::from(s) - i32::from(n);
+    if (x, z) == (0, 0) {
+        return phase;
+    }
+    let opening = (z as f32).atan2(x as f32);
+    opening + (phase - opening).sin() * 0.96
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -115,11 +145,7 @@ impl Tree {
         let point = [x as f32 + 1., z as f32 + 1.];
         let area = Habitat::at(map, point);
         let [left, top] = habitat::origin(map);
-        let stand = super::variation(
-            (x + left as i32).div_euclid(11),
-            (z + top as i32).div_euclid(9),
-        )
-        .offset[1];
+        let [_, stand] = stand(point[0] + left, point[1] + top);
         let seed = super::variation((x + left as i32) ^ 179, (z + top as i32) ^ 43).offset[0];
         let mix = stand * 0.67 + seed * 0.33;
         // Species is chosen from the clear habitat ONCE. The snow flag is
@@ -157,7 +183,7 @@ impl Tree {
         }
     }
 
-    pub(super) fn clear_form(self) -> Self {
+    pub(crate) fn clear_form(self) -> Self {
         match self {
             Self::SnowSpruce=>Self::Spruce, Self::SnowPine=>Self::WhitePine,
             Self::WinterBirch=>Self::Birch, Self::WinterOak=>Self::Oak,
@@ -197,28 +223,29 @@ impl Tree {
     pub(crate) fn is_winter(self) -> bool { self.clear_form()!=self }
 
     pub(super) fn height(self, at: [i32; 2]) -> f32 {
-        let clear=self.clear_form();
-        if clear!=self {return clear.height(at);}
-        let age = super::non_ancient_height_factor(at) - 0.5;
-        match self {
-            Self::Spruce | Self::SnowSpruce => 5.75 + 3.4 * age,
-            Self::Birch | Self::WinterBirch => 5.20 + 2.6 * age,
-            Self::WinterOak => 4.75 + 1.65 * age,
-            Self::ScreenSpruce | Self::ScreenSnowSpruce => 3.42 + 0.63 * age,
-            Self::ScreenCedar | Self::ScreenSnowCedar => 3.13 + 0.53 * age,
+        let individual = super::non_ancient_height_factor(at) - 0.5;
+        let [age, _] = stand(at[0] as f32, at[1] as f32);
+        let age = (individual * 0.91 + 0.045 + age * 0.21).clamp(0., 1.);
+        match self.clear_form() {
+            Self::Spruce => 5.75 + 3.4 * age,
+            Self::Birch => 5.20 + 2.6 * age,
+            Self::ScreenSpruce => 3.42 + 0.63 * age,
+            Self::ScreenCedar => 3.13 + 0.53 * age,
             Self::Maple => 4.55 + 2.5 * age,
             Self::Crabapple => 3.85 + 1.6 * age,
             Self::Oak => 4.20 + 1.8 * age,
-            Self::WhitePine | Self::SnowPine => 5.58 + 2.78 * age,
+            Self::WhitePine => 5.58 + 2.78 * age,
             Self::Willow => 4.31 + 1.84 * age,
             Self::Tamarack => 5.25 + 2.26 * age,
             // Keep street trees below the roof peaks and broad enough to
             // retain the silhouettes of the six Atlas models.
             Self::AtlasSpruce => 4.30 + 1.72 * age,
             Self::AtlasCedar => 4.05 + 1.83 * age,
-            Self::AtlasAspen => 4.38 + 1.54 * age,
-            Self::AtlasMaple | Self::AtlasElm | Self::AtlasOak => 3.95 + 1.38 * age,
-            _=>unreachable!("seasonal form already resolved"),
+            Self::AtlasAspen => 4.03 + 2.01 * age,
+            Self::AtlasMaple => 3.92 + 1.64 * age,
+            Self::AtlasElm => 4.06 + 1.96 * age,
+            Self::AtlasOak => 3.91 + 1.33 * age,
+            _ => unreachable!("seasonal form already resolved"),
         }
     }
 
@@ -229,6 +256,7 @@ impl Tree {
         base: f32,
         tile: f32,
         at: [i32; 2],
+        neighbors: [bool; 4],
     ) -> CrownDetail {
         let [west, east, north, south] = bounds;
         let spacing = (east - west).min(south - north);
@@ -240,6 +268,14 @@ impl Tree {
         );
         let shape = super::variation(at[0], at[1]);
         let height = tile * self.height(at);
+        let heading = leader(shape.northwoods_phase(), neighbors);
+        let reach = match self.clear_form() {
+            Self::Birch | Self::AtlasAspen | Self::Willow => 0.22,
+            Self::Spruce | Self::AtlasSpruce | Self::AtlasCedar => 0.10,
+            _ => 0.16,
+        };
+        let lean = Vec3::new(heading.cos(), 0., -heading.sin())
+            * spacing * reach * (0.82 + 0.38 * shape.offset[1]);
         // Winter paint depends on each spray's slope. Subtracting endpoints
         // in world space changes low bits of that slope when a chunk moves.
         // Finish the normals, snow and wind around the trunk before placement.
@@ -248,7 +284,7 @@ impl Tree {
             root: if winter { Vec3::ZERO } else { root },
             width: spacing * shape.width,
             height,
-            phase: shape.turn + shape.height * 6.8,
+            phase: shape.northwoods_phase(),
             detail: NativeCrown::default(),
         };
         let first = mesh.positions.len();
@@ -258,18 +294,24 @@ impl Tree {
         // leaf vertices receive the same flex, including prototype seams.
         let stiffness = match self.clear_form() {
             Self::Willow | Self::Birch => 0.047,
-            Self::ScreenSpruce | Self::ScreenCedar | Self::ScreenSnowSpruce | Self::ScreenSnowCedar => 0.026,
-            Self::SnowPine | Self::SnowSpruce | Self::WinterBirch | Self::WinterOak | Self::Oak => {
-                0.023
-            }
+            Self::ScreenSpruce | Self::ScreenCedar => 0.026,
+            Self::WhitePine | Self::Spruce | Self::Oak => 0.023,
             _ => 0.036,
         };
-        for (position, uv) in mesh.positions[first..]
+        for ((position, normal), uv) in mesh.positions[first..]
             .iter_mut()
+            .zip(&mut mesh.normals[first..])
             .zip(&mut mesh.uvs[first..])
         {
             let t = ((position[1] - trunk_base) / height.max(0.001)).clamp(0., 1.);
             *uv = [crate::north_light::CROWN_UV, height * stiffness * t * t];
+            // Bend around the real rooted bole. Transform normals with the
+            // inverse transpose of the bend, including the distant leaves.
+            let rise = ((position[1] - trunk_base) / height.max(0.001) - 0.16).max(0.);
+            let slope = lean * (2. * rise / height.max(0.001));
+            let n = Vec3::from_array(*normal);
+            *normal = (n - Vec3::Y * slope.dot(n)).normalize_or_zero().to_array();
+            *position = (Vec3::from_array(*position) + lean * rise * rise).to_array();
             if winter {
                 *position = (Vec3::from_array(*position) + root).to_array();
             }
@@ -425,8 +467,8 @@ struct Bough {
 }
 
 impl Bough {
-    // Offset three courses around a branch. The outer leaves droop
-    // between folds of new growth. Upward facets hold the snow.
+    // The shoulder rings follow a rounded volume. Keep the same three
+    // courses and poles so the distant crown uses the original vertices.
     fn append(&self, mesh: &mut SurfaceMeshData, snow: Option<Snow>) {
         const SIDES: u32 = 8;
         let first = mesh.positions.len() as u32;
@@ -434,23 +476,25 @@ impl Bough {
             mesh,
             self.center - Vec3::Y * self.radius.y,
             Vec3::NEG_Y,
-            self.pigment * 0.37,
+            self.pigment * Vec3::new(0.48, 0.53, 0.62),
         );
-        for (height, width) in [(-0.46, 0.83), (0.03, 1.), (0.62, 0.76)] {
+        for (height, width) in [(-0.64, 0.76), (0.03, 1.), (0.65, 0.76)] {
             let start = mesh.positions.len() as u32;
             for i in 0..SIDES {
                 let angle = self.phase + TAU * i as f32 / SIDES as f32 + height * 0.42;
                 let d = radial(angle);
-                let fold = (angle * 3. + self.phase + height).sin() * 0.19
-                    + (angle * 5. - height).cos() * 0.115;
-                let y = height - fold * 0.54 - self.tilt.dot(d) * width;
+                let fold = (angle * 3. + self.phase + height).sin() * 0.125
+                    + (angle * 5. - height).cos() * 0.058;
+                let y = height - fold * 0.39 - self.tilt.dot(d) * width;
                 let at = self.center + (d * width * (1. + fold) + Vec3::Y * y) * self.radius;
-                let normal = ((d * width + Vec3::Y * (height + fold) + self.tilt * height)
+                let normal = ((d * width + Vec3::Y * (height + fold * 0.32) + self.tilt * height)
                     / self.radius)
                     .normalize();
-                let light = (0.50 + height * 0.38 + d.z * 0.12 - d.x * 0.07 + fold).clamp(0., 1.);
-                let leaf = self.pigment * (0.31 + light * 0.93)
-                    + Vec3::new(0.085, 0.045, 0.) * light * light;
+                // Paint only the shelter below each tuft. The daylight
+                // shader supplies the direction and the actual sun angle.
+                let light = (0.50 + height * 0.45 + fold * 0.66).clamp(0., 1.);
+                let leaf = self.pigment * (0.51 + light * 0.62)
+                    + Vec3::new(0.042, 0.028, 0.008) * light * light;
                 let color = if let Some(snow) = snow {
                     snow.paint(leaf, normal, (height + fold).max(0.))
                 } else {
@@ -466,7 +510,7 @@ impl Bough {
         let sun = if let Some(snow) = snow {
             snow.paint(self.pigment, Vec3::Y, 1.)
         } else {
-            self.pigment * 1.25
+            self.pigment * 1.14
         };
         vertex(mesh, self.center + Vec3::Y * self.radius.y, Vec3::Y, sun);
         caps(mesh, first, top, SIDES);
@@ -713,7 +757,7 @@ mod tests {
     fn crown_flex_is_scaled_and_rooted_on_each_planted_terrace() {
         for tree in Tree::ALL {
             let mut mesh = SurfaceMeshData::default();
-            tree.append(&mut mesh, [-1., 1., -1., 1.], 7., 1., [4, 6]);
+            tree.append(&mut mesh, [-1., 1., -1., 1.], 7., 1., [4, 6], [false; 4]);
             let mut maximum = 0.0_f32;
             for (v, uv) in mesh.positions.iter().zip(&mesh.uvs) {
                 assert_eq!(uv[0], crate::north_light::CROWN_UV);
@@ -731,7 +775,7 @@ mod tests {
         for tree in Tree::ALL {
             for at in [[0, 0], [42, 16], [-6, 32]] {
                 let mut mesh = SurfaceMeshData::default();
-                tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at);
+                tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at, [false; 4]);
                 // Premium conifers retain the authored close-up needles;
                 // the existing projected-size LOD uses 2,200-2,600
                 // triangles instead of that close-up mesh at distance.
@@ -837,9 +881,9 @@ mod tests {
             for at in [[0, 0], [-27, 6], [41, 15]] {
                 let mut near = SurfaceMeshData::default();
                 let mut far = SurfaceMeshData::default();
-                tree.append(&mut near, [0., 16., 0., 16.], 0., 8., at);
+                tree.append(&mut near, [0., 16., 0., 16.], 0., 8., at, [false; 4]);
                 let delta = Vec3::new(-32., 7., 16.);
-                tree.append(&mut far, [-32., -16., 16., 32.], 7., 8., at);
+                tree.append(&mut far, [-32., -16., 16., 32.], 7., 8., at, [false; 4]);
                 assert_eq!(near.indices, far.indices);
                 assert_eq!(near.colors, far.colors);
                 if tree.is_winter() {

@@ -308,7 +308,7 @@ fn path(map: &mut MapModule, ink: u16, points: &[(usize, usize)]) {
 
 fn lake_walk(map: &mut MapModule) {
     // The short way to the survey shelter stays on the south bank. Keep
-    // Loons Lake, the northern ice, Raven Rock and the hidden trail intact.
+    // Loobit Lake, the northern ice, Raven Rock and the hidden trail intact.
     path(
         map,
         GUNFLINT_TRAIL,

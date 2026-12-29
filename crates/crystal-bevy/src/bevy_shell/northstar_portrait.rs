@@ -11,6 +11,10 @@ use image::RgbaImage;
 use super::boot_font::BootFont;
 use super::northstar_lcd::{CREAM, GOLD, MINT, NIGHT, Screen};
 use super::northstar_volume::Model;
+#[cfg(feature = "voxel-view")]
+mod subject;
+#[cfg(feature = "voxel-view")]
+pub(super) use subject::Subject;
 use super::{
     PLAYFIELD_TOP, PokemonPictureMarker, PokemonSpriteSide, RenderedTilesetArt, SOURCE_TILE_SIZE,
     TILE_SIZE, VisibleOakIntroPhase, VisibleOakIntroSequence, menu_pokemon, northstar_cast,

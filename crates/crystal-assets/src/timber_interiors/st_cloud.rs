@@ -142,7 +142,7 @@ const STUDENT_FLAT: Plan = Plan {
     palette: "timberStudio",
     floor: BOARDS,
     drawing: &[
-        "displaycanvas calendar mplsSash mplsSash cityView2x1A cityView2x1B timber lantern mplsSash mplsSash displaybook displayloon",
+        "displaycanvas calendar mplsSash mplsSash cityView2x1A cityView2x1B timber lantern mplsSash mplsSash displaybook displayloobit",
         "mixedBooks potiris screen keyboard oakShadeJoin oakShade books oakShade readingLedgerL readingLedgerR readingLamp fieldJournals",
         "pillow oakShadeJoin oakShade oakShadeJoin . . mixedBooks . oakShade oakShadeJoin oakShade pillow",
         "bedSpread7 . . . . . potleaf . . . . bedSpread2",

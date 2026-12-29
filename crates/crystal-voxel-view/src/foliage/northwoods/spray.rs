@@ -76,13 +76,13 @@ impl Spray {
         };
         let rib = base.lerp(tip, 0.44);
         let pitch = side.x * 0.21 + side.z * 0.16;
-        let shadow = self.pigment * Vec3::new(0.31, 0.43, 0.52);
+        let shadow = self.pigment * Vec3::new(0.43, 0.51, 0.61);
         let first = mesh.positions.len() as u32;
         super::vertex(mesh, rib - lift * 0.71, -up, shadow);
         for &(t, x, y) in outline {
             let p = base.lerp(tip, t) + side * (x * width) + lift * (y + pitch * x);
             let normal = (side * x + up * (0.23 + y) + axis * ((t - 0.44) * 2.)).normalize();
-            let mut color = self.pigment * (0.54 + 0.57 * t + y * 0.36);
+            let mut color = self.pigment * (0.64 + 0.42 * t + y * 0.26);
             if let Some(snow) = self.snow {
                 color = snow.paint(color, normal, (y + 0.12) * 1.25);
             }
@@ -91,7 +91,7 @@ impl Spray {
         let crest = if let Some(snow) = self.snow {
             snow.paint(self.pigment * 1.12, up, 1.)
         } else {
-            self.pigment * 1.46 + Vec3::new(0.084, 0.061, 0.01)
+            self.pigment * 1.16 + Vec3::new(0.035, 0.028, 0.009)
         };
         let last = mesh.positions.len() as u32;
         super::vertex(mesh, rib + lift, up, crest);

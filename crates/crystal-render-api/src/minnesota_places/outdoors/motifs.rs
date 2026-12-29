@@ -1,7 +1,10 @@
 //! Original 8px-grid drawings. Surface colors are mapped to local light at draw time.
 
+use super::super::OutdoorDetail;
+
 #[derive(Clone, Copy)]
 pub(super) struct Motif {
+    pub kind: OutdoorDetail,
     pub art: &'static [&'static str],
     pub inks: [[u8; 3]; 4],
 }
@@ -107,6 +110,7 @@ const SAND: [[u8; 3]; 4] = [
 // Leave the animated river visible through the gaps in the wake.
 
 pub(super) const LILY: Motif = Motif {
+    kind: OutdoorDetail::Lily,
     inks: POND,
     art: &[
         "................................",
@@ -129,6 +133,7 @@ pub(super) const LILY: Motif = Motif {
 };
 
 pub(super) const EDDY: Motif = Motif {
+    kind: OutdoorDetail::Eddy,
     inks: SURF,
     art: &[
         "................................",
@@ -151,6 +156,7 @@ pub(super) const EDDY: Motif = Motif {
 };
 
 pub(super) const WAKE: Motif = Motif {
+    kind: OutdoorDetail::Wake,
     inks: SURF,
     art: &[
         "................................",
@@ -173,6 +179,7 @@ pub(super) const WAKE: Motif = Motif {
 };
 
 pub(super) const SHIMMER: Motif = Motif {
+    kind: OutdoorDetail::Shimmer,
     inks: SURF,
     art: &[
         "................................",
@@ -195,6 +202,7 @@ pub(super) const SHIMMER: Motif = Motif {
 };
 
 pub(super) const SHOAL: Motif = Motif {
+    kind: OutdoorDetail::Shoal,
     inks: SHOAL_INK,
     art: &[
         "................................",
@@ -217,6 +225,7 @@ pub(super) const SHOAL: Motif = Motif {
 };
 
 pub(super) const WHITE_CAP: Motif = Motif {
+    kind: OutdoorDetail::WhiteCap,
     inks: SURF,
     art: &[
         "................",
@@ -233,6 +242,7 @@ pub(super) const WHITE_CAP: Motif = Motif {
 // Low vegetation and leaf litter on walkable margins.
 
 pub(super) const ASTER: Motif = Motif {
+    kind: OutdoorDetail::Aster,
     inks: BLOOM,
     art: &[
         "................",
@@ -255,6 +265,7 @@ pub(super) const ASTER: Motif = Motif {
 };
 
 pub(super) const SEDGE: Motif = Motif {
+    kind: OutdoorDetail::Sedge,
     inks: STRAW,
     art: &[
         "................................",
@@ -277,6 +288,7 @@ pub(super) const SEDGE: Motif = Motif {
 };
 
 pub(super) const FERN: Motif = Motif {
+    kind: OutdoorDetail::Fern,
     inks: LEAF,
     art: &[
         "................",
@@ -299,6 +311,7 @@ pub(super) const FERN: Motif = Motif {
 };
 
 pub(super) const CLOVER: Motif = Motif {
+    kind: OutdoorDetail::Clover,
     inks: LEAF,
     art: &[
         "................",
@@ -321,6 +334,7 @@ pub(super) const CLOVER: Motif = Motif {
 };
 
 pub(super) const MAPLE: Motif = Motif {
+    kind: OutdoorDetail::Maple,
     inks: COPPER,
     art: &[
         "...........0....",
@@ -343,6 +357,7 @@ pub(super) const MAPLE: Motif = Motif {
 };
 
 pub(super) const WHEAT: Motif = Motif {
+    kind: OutdoorDetail::Wheat,
     inks: STRAW,
     art: &[
         "................",
@@ -366,67 +381,73 @@ pub(super) const WHEAT: Motif = Motif {
 
 // Tracks on gravel and snow, plus the exposed strata along the trail.
 
-pub(super) const BIRD_TRACKS: Motif = Motif {
+// Loobit's three webbed toes form a connected fan. Alternate the left
+// and right foot instead of stamping one identical print in a column.
+pub(super) const LOOBIT_TRACKS: Motif = Motif {
+    kind: OutdoorDetail::LoobitTracks,
     inks: DUST,
     art: &[
-        ".........2......",
-        "......2..3..2...",
-        ".......2.3021...",
-        "........3330....",
-        ".........30.....",
-        ".........20.....",
-        "..........0.....",
-        "..............1.",
-        "..1.............",
-        "....2...........",
-        ".2..3..1........",
-        "..20302.........",
-        "..13330.........",
-        "....30..........",
-        "....20..........",
-        ".....0..........",
+        "...........2....",
+        "........2..32.2.",
+        "........3213232.",
+        ".........32223..",
+        ".........12321..",
+        "..........230...",
+        "...........0....",
         "................",
-        ".............1..",
-        ".........1......",
-        ".........3..2...",
-        ".......20302....",
-        "........3330....",
-        ".........30.....",
-        ".........20.....",
-        "..........0.....",
-        "..1.............",
-        "...2............",
-        "...3..2.........",
-        ".20312..........",
-        "..3330..........",
-        "...20...........",
+        "....2...........",
+        ".2.23..2........",
+        ".2323123........",
+        "..32223.........",
+        "..12321.........",
+        "...032..........",
         "....0...........",
+        "................",
+        "...........2....",
+        "........2..32.2.",
+        "........3213232.",
+        ".........32223..",
+        ".........12321..",
+        "..........230...",
+        "...........0....",
+        "................",
+        "....2...........",
+        ".2.23..2........",
+        ".2323123........",
+        "..32223.........",
+        "..12321.........",
+        "...032..........",
+        "....0...........",
+        "................",
     ],
 };
 
-pub(super) const PAWS: Motif = Motif {
+// Velvawn's two toes leave separate narrow impressions.
+pub(super) const VELVAWN_TRACKS: Motif = Motif {
+    kind: OutdoorDetail::VelvawnTracks,
     inks: DUST,
     art: &[
-        ".....................33.........",
-        ".................32..220...1....",
-        ".................220.....32.....",
-        "..............2....0.33..220....",
-        "...............0...333220.0.....",
-        "..................3222220.......",
-        "........33.........22000....1...",
-        "....33..220.........0...........",
-        "....220.....32...1..............",
-        "..2..0.333..220.................",
-        "..20..333220.0..................",
-        ".....3222220....................",
-        "......22000.....1...............",
-        ".......0........................",
-        "....1...........................",
+        "................................",
+        "......................2...2.....",
+        "......................32.23.....",
+        ".....................232.231....",
+        ".....................232.231....",
+        ".....................132.321....",
+        "......................01.01.....",
+        "................................",
+        ".....2...2......................",
+        ".....32.23......................",
+        "....132.232.....................",
+        "....132.232.....................",
+        "....123.231.....................",
+        ".....10.10......................",
+        "................................",
         "................................",
     ],
 };
 
 pub(super) const SHALE: Motif = Motif {
+    kind: OutdoorDetail::Shale,
     inks: STONE,
     art: &[
         "................................",
@@ -449,6 +470,7 @@ pub(super) const SHALE: Motif = Motif {
 };
 
 pub(super) const FROST: Motif = Motif {
+    kind: OutdoorDetail::Frost,
     inks: ICE,
     art: &[
         "................",
@@ -471,6 +493,7 @@ pub(super) const FROST: Motif = Motif {
 };
 
 pub(super) const DRIFT: Motif = Motif {
+    kind: OutdoorDetail::Drift,
     inks: ICE,
     art: &[
         "................................",
@@ -493,6 +516,7 @@ pub(super) const DRIFT: Motif = Motif {
 };
 
 pub(super) const SHARDS: Motif = Motif {
+    kind: OutdoorDetail::Shards,
     inks: ORE,
     art: &[
         "................",
@@ -514,29 +538,32 @@ pub(super) const SHARDS: Motif = Motif {
     ],
 };
 
-pub(super) const FOSSIL: Motif = Motif {
+// Straight taper and chamber marks of Siphlet's Spire fossil.
+pub(super) const SPIRE_IMPRINT: Motif = Motif {
+    kind: OutdoorDetail::SpireImprint,
     inks: DUST,
     art: &[
         "................",
-        "....222222......",
-        "...20111112.....",
-        "..2012222012....",
-        ".201221112012...",
-        ".201120012212...",
-        ".201212112212...",
-        ".201201222112...",
-        "..2012011112....",
-        "..201120222.....",
-        "...211020.......",
-        "....21120...12..",
-        ".....212........",
-        "......3.........",
+        "...........23...",
+        "..........232...",
+        "........132131..",
+        ".......1321132..",
+        "......1322121...",
+        ".....13211230...",
+        "....13212120....",
+        "...13221231.....",
+        "..132122220.....",
+        ".132211230......",
+        "..3222320.......",
+        "...2300.........",
+        "...0............",
         "................",
         "................",
     ],
 };
 
 pub(super) const THISTLE: Motif = Motif {
+    kind: OutdoorDetail::Thistle,
     inks: PRAIRIE,
     art: &[
         ".........0......",
@@ -561,6 +588,7 @@ pub(super) const THISTLE: Motif = Motif {
 // Flat paving and ceramic inlays at civic entrances.
 
 pub(super) const PINE_SEAL: Motif = Motif {
+    kind: OutdoorDetail::PineSeal,
     inks: VERDIGRIS,
     art: &[
         ".......00.......",
@@ -583,6 +611,7 @@ pub(super) const PINE_SEAL: Motif = Motif {
 };
 
 pub(super) const MILLWHEEL: Motif = Motif {
+    kind: OutdoorDetail::Millwheel,
     inks: BRONZE,
     art: &[
         ".....000000.....",
@@ -605,6 +634,7 @@ pub(super) const MILLWHEEL: Motif = Motif {
 };
 
 pub(super) const SAIL: Motif = Motif {
+    kind: OutdoorDetail::Sail,
     inks: MARINE,
     art: &[
         ".....000000.....",
@@ -627,6 +657,7 @@ pub(super) const SAIL: Motif = Motif {
 };
 
 pub(super) const NORTH_STAR: Motif = Motif {
+    kind: OutdoorDetail::NorthStar,
     inks: BRONZE,
     art: &[
         ".......00.......",
@@ -649,6 +680,7 @@ pub(super) const NORTH_STAR: Motif = Motif {
 };
 
 pub(super) const ROSETTE: Motif = Motif {
+    kind: OutdoorDetail::Rosette,
     inks: CORAL,
     art: &[
         "................",
@@ -671,6 +703,7 @@ pub(super) const ROSETTE: Motif = Motif {
 };
 
 pub(super) const ARCH: Motif = Motif {
+    kind: OutdoorDetail::Arch,
     inks: MARINE,
     art: &[
         "................................",
@@ -693,6 +726,7 @@ pub(super) const ARCH: Motif = Motif {
 };
 
 pub(super) const BRAID: Motif = Motif {
+    kind: OutdoorDetail::Braid,
     inks: BRONZE,
     art: &[
         "................................",
@@ -707,6 +741,7 @@ pub(super) const BRAID: Motif = Motif {
 };
 
 pub(super) const SLABS: Motif = Motif {
+    kind: OutdoorDetail::Slabs,
     inks: SAND,
     art: &[
         "................................",
@@ -729,6 +764,7 @@ pub(super) const SLABS: Motif = Motif {
 };
 
 pub(super) const SEAMS: Motif = Motif {
+    kind: OutdoorDetail::Seams,
     inks: SAND,
     art: &[
         "................",
@@ -767,6 +803,7 @@ pub(super) const SEAMS: Motif = Motif {
 };
 
 pub(super) const PENNANTS: Motif = Motif {
+    kind: OutdoorDetail::Pennants,
     inks: CORAL,
     art: &[
         "3333333..................3333333",
@@ -780,22 +817,26 @@ pub(super) const PENNANTS: Motif = Motif {
     ],
 };
 
-pub(super) const FROST_PAWS: Motif = Motif {
+pub(super) const VELVAWN_SNOW: Motif = Motif {
+    kind: OutdoorDetail::VelvawnSnow,
     inks: ICE,
-    art: PAWS.art,
+    art: VELVAWN_TRACKS.art,
 };
 
-pub(super) const SNOW_TRACKS: Motif = Motif {
+pub(super) const LOOBIT_SNOW: Motif = Motif {
+    kind: OutdoorDetail::LoobitSnow,
     inks: ICE,
-    art: BIRD_TRACKS.art,
+    art: LOOBIT_TRACKS.art,
 };
 
 pub(super) const SLATE: Motif = Motif {
+    kind: OutdoorDetail::Slate,
     inks: STONE,
     art: SEAMS.art,
 };
 
 pub(super) const RED_SLAG: Motif = Motif {
+    kind: OutdoorDetail::RedSlag,
     inks: ORE,
     art: &[
         "................................",
@@ -820,6 +861,7 @@ pub(super) const RED_SLAG: Motif = Motif {
 // Set flush in the paving just outside the paired door/landing squares.
 // The corners frame the symbol while leaving the paving visible through it.
 pub(super) const CARE: Motif = Motif {
+    kind: OutdoorDetail::Care,
     inks: [
         [255, 243, 216],
         [200, 135, 114],
@@ -847,6 +889,7 @@ pub(super) const CARE: Motif = Motif {
 };
 
 pub(super) const SHOP: Motif = Motif {
+    kind: OutdoorDetail::Shop,
     inks: [
         [238, 248, 208],
         [151, 188, 143],
@@ -874,6 +917,7 @@ pub(super) const SHOP: Motif = Motif {
 };
 
 pub(super) const CUP: Motif = Motif {
+    kind: OutdoorDetail::Cup,
     inks: [
         [255, 237, 162],
         [211, 168, 101],

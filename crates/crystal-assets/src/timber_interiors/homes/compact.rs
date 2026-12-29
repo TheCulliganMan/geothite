@@ -77,7 +77,7 @@ fn fishing_cabin(p: &mut Plan<'_>, name: &str) {
     p.paint(1, 0, "canoeRackRight");
     p.paint(0, 1, "sideboard");
     p.paint(1, 1, if pine { "displaymitten" } else { "displayboots" });
-    p.paint(6, 0, if river { "displayboat" } else { "displayloon" });
+    p.paint(6, 0, if river { "displayboat" } else { "displayloobit" });
     p.paint(7, 0, "lantern");
     p.paint(6, 1, if pine { "displaycamera" } else { "nets" });
     p.paint(7, 1, "travelChest");
@@ -87,7 +87,7 @@ fn fishing_cabin(p: &mut Plan<'_>, name: &str) {
         p.paint(4, 0, "riverView3x1C");
     }
     let mat = if river {
-        ["woventrout3A", "woventrout3B", "woventrout3C", "woventrout3D"]
+        ["wovenrillbow3A", "wovenrillbow3B", "wovenrillbow3C", "wovenrillbow3D"]
     } else {
         ["wovenreel2A", "wovenreel2B", "wovenreel2C", "wovenreel2D"]
     };

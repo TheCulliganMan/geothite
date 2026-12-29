@@ -39,7 +39,7 @@ fn voyageurs_surveyor_talks_on_dry_landing_owns_input_and_returns_after_continue
     settle(&mut controller, "surveyor releases input");
     controller = continue_save(root, runtime.clone(), &mut controller);
     let story = talk(&mut controller, (3, 20));
-    for local_detail in ["Voyageurs", "grandson", "dancing loon"] {
+    for local_detail in ["Voyageurs", "grandson", "dancing LOOBIT"] {
         assert!(
             story.contains(local_detail),
             "missing local detail: {story}"

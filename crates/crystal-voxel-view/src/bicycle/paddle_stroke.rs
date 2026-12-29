@@ -83,35 +83,46 @@ impl PaddleStroke {
             rig.skin_nodes[rig.head_joint],
             self.torso.inverse(),
         );
-        for (side, (target, rotation)) in self.wrists().into_iter().enumerate() {
-            let wrist = super::wrist_node(rig, side);
-            let lower = rig.parents[wrist].expect("paddler wrist requires a forearm");
-            let upper = rig.parents[lower].expect("paddler forearm requires an upper arm");
-            if side == 1 {
-                // Lead the cross-body elbow forward so it clears the chest.
-                super::rotate_world(rig, pose, upper, Quat::from_rotation_x(-1.62));
-            }
-            super::solve_limb(
-                rig,
-                pose,
-                upper,
-                lower,
-                wrist,
-                target / scale + Vec3::Y * rig.floor,
-            );
-            let current = super::joint_world(rig, pose, wrist)
-                .to_scale_rotation_translation()
-                .1;
-            super::rotate_world(rig, pose, wrist, rotation * current.inverse());
-        }
-        for &finger in &rig.finger_nodes {
-            pose[finger].rotation = rig.nodes[finger]
-                .rotation
-                .slerp(pose[finger].rotation, 0.55)
-                .normalize();
-        }
-        super::steering_arm_roll::align(rig, pose, 1.);
+        fit_grips(rig, pose, scale, self.wrists());
     }
+}
+
+/// Place both hands on a rigid prop without stretching either forearm.
+/// Targets use the same actor units as the hull, paddle and fishing rod.
+pub(crate) fn fit_grips(
+    rig: &PersonRig,
+    pose: &mut [Transform],
+    scale: Vec3,
+    contacts: [(Vec3, Quat); 2],
+) {
+    for (side, (target, rotation)) in contacts.into_iter().enumerate() {
+        let wrist = super::wrist_node(rig, side);
+        let lower = rig.parents[wrist].expect("gripping wrist requires a forearm");
+        let upper = rig.parents[lower].expect("gripping forearm requires an upper arm");
+        if side == 1 {
+            // Lead the cross-body elbow forward so it clears the chest.
+            super::rotate_world(rig, pose, upper, Quat::from_rotation_x(-1.62));
+        }
+        super::solve_limb(
+            rig,
+            pose,
+            upper,
+            lower,
+            wrist,
+            target / scale + Vec3::Y * rig.floor,
+        );
+        let current = super::joint_world(rig, pose, wrist)
+            .to_scale_rotation_translation()
+            .1;
+        super::rotate_world(rig, pose, wrist, rotation * current.inverse());
+    }
+    for &finger in &rig.finger_nodes {
+        pose[finger].rotation = rig.nodes[finger]
+            .rotation
+            .slerp(pose[finger].rotation, 0.55)
+            .normalize();
+    }
+    super::steering_arm_roll::align(rig, pose, 1.);
 }
 
 #[cfg(test)]

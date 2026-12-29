@@ -188,6 +188,7 @@ impl Batch {
 pub(super) struct Response {
     #[serde(default)]
     city_emitters: Vec<[[u32; 4]; 2]>,
+    flues: Vec<[u32; 3]>,
     pub(super) job: u64,
     streamed: Option<crate::mesh::worker_wire::StreamWire>,
     groups: crate::occluder_fade::worker_wire::GroupTable,
@@ -301,6 +302,7 @@ impl Response {
                     ))
                 })
                 .collect::<Result<_, String>>()?,
+            flues: built.flues.iter().map(|p| p.to_array().map(f32::to_bits)).collect(),
             city_emitters: built
                 .city_emitters
                 .iter()
@@ -429,6 +431,7 @@ impl Response {
                     ))
                 })
                 .collect::<Result<_, String>>()?,
+            flues: built.flues.iter().map(|p| p.to_array().map(f32::to_bits)).collect(),
             city_emitters: built
                 .city_emitters
                 .iter()
@@ -507,6 +510,7 @@ impl Response {
                     ))
                 })
                 .collect::<Result<_, String>>()?,
+            flues: self.flues.into_iter().map(|p| Vec3::from_array(p.map(f32::from_bits))).collect(),
             city_emitters: self
                 .city_emitters
                 .into_iter()

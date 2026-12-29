@@ -1,216 +1,279 @@
-//! North Shore dining groups, a sloping painted frieze and quilted cedar beds.
+//! North Shore dining groups, continuous carved panels and quilted cedar beds.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_2, PI};
 
+use bevy::math::{Quat, Vec3};
 use crystal_render_api::VisualTileSource;
+use crystal_render_api::timber::Pane;
 
-use super::{BRASS, CEDAR, CREAM, HONEY, INDIGO, Joinery, Part, TEAL, WALNUT, Wood};
+use super::{Joinery, Part, windows};
+use crate::mesh::housewares::{self, Suite};
 
-pub(super) fn hall(cell: &VisualTileSource) -> Option<Part> {
+
+fn panel(name: &'static str, yaw: f32) -> Option<Part> {
+    Suite::Eaves.has(name).then_some(Part::Hall(Feature::Panel(name, yaw)))
+}
+
+fn casement(view: &'static str, yaw: f32) -> Option<Part> {
+    let opening = windows::assemble(Pane { view, width: 2, column: 0 })?;
+    Suite::Eaves.has("Brace").then_some(Part::Hall(Feature::Window(opening, yaw)))
+}
+
+pub(super) fn hall(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
+    if matches!(cell.metatile_id, 0x40 | 0x6b) {
+        return Some(Part::Cedar);
+    }
     // The top half is the aisle to both bookcases, including the cake clue.
     if matches!(cell.metatile_id, 0x51 | 0x43) {
-        return (cell.subtile_column == 0 && cell.subtile_row == 2).then_some(Part::Shelf);
+        let recipes = cell.metatile_id == 0x51;
+        let models = if recipes { ["Recipes", "Cookbook"] } else { ["Gingham", "Sifter"] };
+        return (cell.subtile_column == 0 && cell.subtile_row == 2
+            && models.iter().all(|&m| Suite::Cookbooks.has(m))
+            && (!recipes || Suite::Library.has("stack")))
+            .then_some(Part::Shelf);
     }
     if cell.subtile_column != 0 || cell.subtile_row != 0 {
         return None;
     }
+    let turn = if x == 0 { FRAC_PI_2 } else { -FRAC_PI_2 };
     Some(match cell.metatile_id {
-        0x42 | 0x63 => Part::Dining,
-        0x46..=0x48 | 0x53..=0x57 => Part::Mural(2),
-        0x49..=0x4b | 0x58..=0x5c => Part::Mural(1),
-        0x4c..=0x4e | 0x5d..=0x61 => Part::Mural(0),
+        0x45 if z == 56 && matches!(x, 0 | 48)
+            && Suite::Eaves.has("Sill") && Suite::Eaves.has("Cap") => Part::Hall(Feature::Corner),
+        0x41 | 0x45 if z == 56 => return panel("Sill", PI),
+        0x41 | 0x45 if z == 0 => return panel("Mullion", 0.),
+        0x45 => return panel("Star", turn),
+        0x44 | 0x52 => {
+            let view = match z.div_euclid(4) {
+                4 => "isleView2x0",
+                5 => "isleView2x5",
+                7 => "isleView2x3",
+                8 => "isleView2x1",
+                10 => "isleView2x4",
+                11 => "isleView2x6",
+                _ => "isleView2x3",
+            };
+            return casement(view, turn);
+        }
+        0x50 if Suite::Eaves.has("Stair") => Part::Hall(Feature::Steps("Stair")),
+        0x4f if Suite::Marquetry.has("Exit") => Part::Hall(Feature::Rug("Exit", 0.)),
+        0x42 | 0x63 if ["Linen", "Bentwood", "Lamp", "Raspberry", "Napkins"]
+            .iter().all(|&m| Suite::Supper.has(m)) => Part::Dining,
+        0x46 if Suite::Vault.has("Vault") && Suite::Hearth.has("Coals") => Part::Hall(Feature::Vault),
+        0x53 if Suite::Marquetry.has("Gallery") && Suite::Marquetry.has("Inlay") => {
+            Part::Hall(Feature::Gallery)
+        }
+        0x62 if Suite::Marquetry.has("Runner") => Part::Hall(Feature::Rug("Runner", 0.)),
+        0x67 if Suite::Marquetry.has("Crest") => Part::Hall(Feature::Rug("Crest", 0.)),
+        id @ (0x68 | 0x69) if Suite::Marquetry.has("Border") => {
+            Part::Hall(Feature::Rug("Border", if id == 0x68 { 0. } else { PI }))
+        }
         _ => return None,
     })
 }
-pub(super) fn loft(cell: &VisualTileSource) -> Option<Part> {
+pub(super) fn loft(cell: &VisualTileSource, x: i32, z: i32) -> Option<Part> {
+    if cell.metatile_id == 0x40 {
+        return Some(Part::Cedar);
+    }
     if cell.subtile_column != 0 || cell.subtile_row != 0 {
         return None;
     }
+    let turn = if x == 0 { FRAC_PI_2 } else { -FRAC_PI_2 };
     Some(match cell.metatile_id {
-        0x43 | 0x46 | 0x48 => Part::Bed,
-        0x41 => Part::Window,
+        0x43 | 0x46 | 0x48 if Suite::LoftBeds.has("Cedar") => Part::Bed,
+        0x45 if Suite::Eaves.has("Landing") => Part::Hall(Feature::Steps("Landing")),
+        0x4b if Suite::Eaves.has("Pair") => Part::Hall(Feature::Pair),
+        0x42 | 0x4a if z == 20 => return panel("Sill", PI),
+        0x42 => return panel("Star", 0.),
+        0x4a => return panel("Mullion", if z == 0 { 0. } else { turn }),
+        0x41 if z == 4 => return casement(match x {
+            0 => "isleView2x0",
+            8 => "isleView2x1",
+            16 => "isleView2x2",
+            24 => "isleView2x3",
+            _ => "isleView2x4",
+        }, 0.),
+        0x41 => return casement(if x == 0 { "isleView2x5" } else { "isleView2x6" }, turn),
         _ => return None,
     })
 }
 
 impl Joinery<'_> {
-    fn turned(&mut self, [x, y, z]: [f32; 3], radius: f32, h: f32, paint: Wood) {
-        let point = |i: usize, b: f32| {
-            let (s, c) = (TAU * i as f32 / 24.).sin_cos();
-            [x + radius * s, y + b, z + radius * c]
-        };
-        for i in 0..24 {
-            self.face(
-                [point(i, 0.), point(i + 1, 0.), point(i + 1, h), point(i, h)],
-                paint,
-            );
-            self.face(
-                [[x, y + h, z], point(i, h), point(i + 1, h), [x, y + h, z]],
-                paint,
-            );
-        }
-    }
-
-    fn chair(&mut self, x: f32, z: f32, dx: f32, dz: f32) {
-        for a in [-0.58, 0.58] {
-            for b in [-0.56, 0.56] {
-                self.timber([x + a, 0.44, z + b], [0.14, 0.87, 0.14], CEDAR);
-            }
-            self.timber(
-                [x + dx * 0.68 + a * dz, 1.36, z + dz * 0.68 + a * dx],
-                [0.13, 1.35, 0.13],
-                HONEY,
-            );
-        }
-        self.timber([x, 0.84, z], [1.48, 0.21, 1.46], HONEY);
-        self.timber([x, 1., z], [1.27, 0.15, 1.22], INDIGO);
-        let width = 0.15 + dz.abs() * 1.27;
-        let depth = 0.15 + dx.abs() * 1.27;
-        for h in [1.52, 1.95] {
-            self.timber(
-                [x + dx * 0.68, h, z + dz * 0.68],
-                [width, 0.15, depth],
-                CEDAR,
-            );
-        }
-        self.timber(
-            [x + dx * 0.68, 1.99, z + dz * 0.68],
-            [width + 0.035, 0.07, depth + 0.035],
-            BRASS,
-        );
-    }
-
-    pub(super) fn dining(&mut self, clue: bool, flower: bool) {
+    pub(super) fn dining(&mut self, clue: bool, napkins: bool) {
         self.floor(8, 8);
-        for [x, z, dx, dz] in [
-            [3., 1., 0., -1.],
-            [7., 3., 1., 0.],
-            [5., 7., 0., 1.],
-            [1., 5., -1., 0.],
+        let at = Vec3::from_array(self.point([4., 0., 4.]));
+        let unit = housewares::unit(&self.grid);
+        let out = &mut self.mesh.solid;
+        let set = Suite::Supper;
+        let first = out.positions.len();
+        set.attach(out, "Linen", at, unit, Quat::IDENTITY);
+        let cloth = at + unit * Vec3::Y * 14.781;
+        set.attach(out, "Lamp", cloth, unit, Quat::IDENTITY);
+        if clue {
+            // The northwest plate sits on the read event at (3, 13).
+            let plate = cloth + unit * Vec3::new(-7.26, 0., -7.26);
+            set.attach(out, "Raspberry", plate, unit, Quat::IDENTITY);
+        } else if napkins {
+            set.attach(out, "Napkins", cloth, unit, Quat::IDENTITY);
+        }
+        out.cutaway_ranges.push(first..out.positions.len());
+        // Chairs occupy the four offset wall squares. Leave all corners open.
+        for (x, z, yaw) in [
+            (-8., -24., 0.),
+            (24., -8., -FRAC_PI_2),
+            (8., 24., PI),
+            (-24., 8., FRAC_PI_2),
         ] {
-            self.chair(x, z, dx, dz);
+            let start = out.positions.len();
+            let chair = at + unit * Vec3::new(x, 0., z);
+            set.attach(out, "Bentwood", chair, unit, Quat::from_rotation_y(yaw));
+            out.cutaway_ranges.push(start..out.positions.len());
         }
-        self.turned([4., 0.04, 4.], 1.32, 0.19, WALNUT);
-        self.turned([4., 0.23, 4.], 0.52, 0.99, CEDAR);
-        self.turned([4., 1.05, 4.], 1.93, 0.49, INDIGO);
-        self.turned([4., 1.54, 4.], 1.97, 0.057, HONEY);
-        self.turned([4., 1.597, 4.], 2., 0.22, [0.03, 0.095, 0.348]);
-        for i in 0..4 {
-            let (s, c) = (TAU * (i as f32 + 0.5) / 4.).sin_cos();
-            let (x, z) = (4. + 1.38 * s, 4. + 1.38 * c);
-            self.turned([x, 1.82, z], 0.426, 0.066, CREAM);
-            self.turned([x, 1.888, z], 0.305, 0.026, [0.852, 0.866, 1.]);
-            self.turned([x + 0.54 * c, 1.82, z - 0.54 * s], 0.145, 0.31, BRASS);
-            if clue && i == 2 {
-                for (a, b) in [(0., 0.1), (-0.15, 0.02), (0.11, -0.11)] {
-                    self.turned([x + a, 1.916, z + b], 0.093, 0.031, [0.92, 0.015, 0.12]);
-                }
-            }
-        }
-        self.turned([4., 1.82, 4.], 0.42, 0.17, HONEY);
-        self.turned([4., 1.99, 4.], 0.32, 0.23, CREAM);
-        if flower {
-            self.turned([4., 2.22, 4.], 0.111, 0.56, TEAL);
-            for [x, y, z] in [[3.86, 2.55, 4.], [4.14, 2.69, 4.1], [4., 2.84, 3.86]] {
-                self.turned([x, y, z], 0.156, 0.23, [0.985, 0.062, 0.094]);
-            }
+    }
+
+
+    pub(super) fn shelf(&mut self, recipes: bool) {
+        self.floor(4, 2);
+        let unit = housewares::unit(&self.grid);
+        let at = Vec3::from_array(self.point([2., 0., 1.]));
+        let out = &mut self.mesh.solid;
+        let start = out.positions.len();
+        let model = if recipes { "Recipes" } else { "Gingham" };
+        Suite::Cookbooks.attach(out, model, at, unit, Quat::IDENTITY);
+        let top = |x, z| at + unit * Vec3::new(x, 13.785, z);
+        if recipes {
+            Suite::Cookbooks.attach(
+                out, "Cookbook", top(-7.716, -0.076), unit, Quat::from_rotation_y(-0.104),
+            );
+            Suite::Library.attach(
+                out, "stack", top(7.551, -0.115), unit, Quat::from_rotation_y(0.173),
+            );
         } else {
-            self.turned([4., 2.22, 4.], 0.115, 0.36, CREAM);
-            self.turned([4., 2.58, 4.], 0.07, 0.145, [1., 0.365, 0.01]);
+            Suite::Cookbooks.attach(out, "Sifter", top(-6.089, 0.), unit, Quat::IDENTITY);
         }
-    }
-
-    pub(super) fn mural(&mut self, course: u16, block: u16) {
-        let row = f32::from(course);
-        let low = row * 2.9;
-        let high = low + 2.9;
-        let south = 4. + row * 2.85;
-        let north = south - 1.15;
-        self.panel(
-            [0., 0., 4., 4.],
-            [
-                [0., high, north],
-                [0., low, south],
-                [4., low, south],
-                [4., high, north],
-            ],
-        );
-        if course == 2 {
-            self.timber([2., high, north], [4., 0.42, 0.55], WALNUT);
-            self.timber([2., high, north + 0.3], [4., 0.09, 0.08], BRASS);
-        }
-        if matches!(block, 0x49..=0x4b) {
-            self.timber([2., low, south + 0.2], [4., 0.3, 0.72], CEDAR);
-            self.timber([2., low + 0.21, south + 0.2], [4., 0.12, 0.8], HONEY);
-        }
-        if course == 0 {
-            self.timber([2., 0.13, 4.04], [4., 0.25, 0.33], WALNUT);
-            if (0x4c..=0x4e).contains(&block) {
-                self.timber([2., 0.145, 4.28], [4., 0.29, 0.68], [0.34, 0.24, 0.205]);
-                if block != 0x4d {
-                    let x = if block == 0x4c { 0.57 } else { 3.43 };
-                    for i in 0..5 {
-                        let tint = if i % 2 == 0 {
-                            [0.43, 0.29, 0.212]
-                        } else {
-                            [0.26, 0.2, 0.151]
-                        };
-                        self.timber([x, 0.32 + i as f32 * 0.56, 3.69], [1., 0.52, 0.93], tint);
-                    }
-                } else {
-                    for i in 0..7 {
-                        let x = 0.43 + 0.52 * i as f32;
-                        self.timber([x, 0.465, 4.18], [0.46, 0.31, 0.71], WALNUT);
-                        self.timber([x, 0.465, 4.54], [0.27, 0.18, 0.04], [1., 0.165, 0.016]);
-                    }
-                }
-            }
-        }
-    }
-
-    pub(super) fn shelf(&mut self) {
-        self.timber([2., 0.91, 0.86], [4., 1.82, 1.59], WALNUT);
-        self.panel(
-            [0., 0., 4., 2.],
-            [
-                [0., 1.89, 1.66],
-                [0., 0., 1.66],
-                [4., 0., 1.66],
-                [4., 1.89, 1.66],
-            ],
-        );
-        self.timber([2., 1.92, 0.91], [4., 0.16, 1.82], HONEY);
+        out.cutaway_ranges.push(start..out.positions.len());
     }
 
     pub(super) fn bed(&mut self) {
         self.floor(4, 8);
-        self.timber([2., 1.21, 0.55], [3.74, 2.42, 0.43], CEDAR);
-        self.timber([2., 0.77, 4.], [3.78, 0.42, 7.15], WALNUT);
-        self.timber([2., 1.11, 4.], [3.44, 0.37, 6.94], CREAM);
-        self.timber([2., 1.48, 1.56], [2.65, 0.42, 1.06], [1., 0.848, 0.685]);
-        self.mat([0.23, 2.15, 3.77, 7.41], 1.338, [0.29, 2., 3.71, 6.53]);
-        for x in [0.24, 3.76] {
-            for z in [0.42, 7.53] {
-                let h = if z < 1. { 2.62 } else { 1.68 };
-                self.timber([x, h / 2., z], [0.26, h, 0.28], CEDAR);
-                self.timber([x, h, z], [0.34, 0.16, 0.36], BRASS);
-            }
-        }
-        self.timber([2., 1.11, 7.54], [3.47, 0.85, 0.25], CEDAR);
-        self.timber([2., 1.52, 7.54], [3.57, 0.117, 0.29], HONEY);
+        let at = Vec3::from_array(self.point([2., 0., 4.]));
+        let unit = housewares::unit(&self.grid);
+        let frame = &mut self.mesh.solid;
+        let start = frame.positions.len();
+        Suite::LoftBeds.attach(frame, "Cedar", at, unit, Quat::IDENTITY);
+        frame.cutaway_ranges.push(start..frame.positions.len());
+        self.quilt();
     }
 
-    pub(super) fn window(&mut self) {
-        self.timber([2., 1.97, 2.], [4., 3.94, 3.95], WALNUT);
-        self.panel(
-            [0., 0., 4., 4.],
-            [
-                [0., 4., 3.99],
-                [0., 0., 3.99],
-                [4., 0., 3.99],
-                [4., 4., 3.99],
-            ],
-        );
-        self.timber([2., 0.48, 4.1], [3.15, 0.18, 0.47], HONEY);
+    fn quilt(&mut self) {
+        // The 16 by 24 star field runs across both blocks. Map it once,
+        // gathering the outer rows into the mattress beneath the linen.
+        let seam = |i: f32, j: f32| {
+            let x = (i - 8.) / 8.;
+            let v = j / 24.;
+            let top = 13.284 + 0.817 * (1. - x * x) - 2.471 * x.powi(10) - 2.786 * v.powi(14);
+            let h = top + 0.167 * (i * 1.341 + j * 0.436).sin() + 0.15 * (j * 1.397).cos();
+            [2. + x * 13.307 / 8., h / 8., 4. + (38.186 * v - 10.565) / 8.]
+        };
+        let first = self.mesh.textured.positions.len();
+        for row in 0..24 {
+            for col in 0..16 {
+                let (i, j) = (col as f32, row as f32);
+                let (u, v) = (1. + i / 8., 3. + j / 8.);
+                self.panel(
+                    [u, v, u + 0.125, v + 0.125],
+                    [seam(i, j), seam(i, j + 1.), seam(i + 1., j + 1.), seam(i + 1., j)],
+                );
+            }
+        }
+        let sheet = &mut self.mesh.textured;
+        sheet.cutaway_ranges.push(first..sheet.positions.len());
+    }
+
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Feature {
+    Gallery,
+    Vault,
+    Rug(&'static str, f32),
+    Steps(&'static str),
+    Pair,
+    Window(windows::Opening, f32),
+    Panel(&'static str, f32),
+    Corner,
+}
+
+impl Feature {
+    pub(super) fn size(self) -> (usize, usize) {
+        match self {
+            Self::Gallery => (20, 12),
+            Self::Vault => (12, 12),
+            Self::Pair => (16, 8),
+            Self::Rug(..) | Self::Steps(_) | Self::Window(..) | Self::Panel(..) | Self::Corner => (4, 4),
+        }
+    }
+
+    pub(super) fn matches(self, first: u16, id: u16, x: usize, z: usize) -> bool {
+        // The hall panels are packed row-major, with separate runs for
+        // the central stone surround and each of the two gallery walls.
+        let (width, _) = self.size();
+        id == first + (z / 4 * (width / 4) + x / 4) as u16
+    }
+
+    pub(super) fn install(self, frame: &mut Joinery<'_>) {
+        let (w, d) = self.size();
+        let unit = housewares::unit(&frame.grid);
+        let center = Vec3::from_array(frame.point([w as f32 * 0.5, 0., d as f32 * 0.5]));
+        if matches!(self, Self::Rug(..) | Self::Pair | Self::Steps(_)) {
+            frame.floor(w, d);
+        }
+        let out = &mut frame.mesh.solid;
+        let start = out.positions.len();
+        match self {
+            Self::Rug(name, yaw) => {
+                Suite::Marquetry.attach(out, name, center, unit, Quat::from_rotation_y(yaw));
+                return;
+            }
+            Self::Pair => {
+                Suite::Eaves.attach(out, "Pair", center, unit, Quat::IDENTITY);
+                return;
+            }
+            Self::Steps(name) => {
+                // The ladder trigger is the northwest square of this block.
+                let at = center - Vec3::new(8., 0., 8.) * unit;
+                Suite::Eaves.attach(out, name, at, unit, Quat::IDENTITY);
+                return;
+            }
+            Self::Corner => {
+                let sill = center - unit * Vec3::Z * 8.;
+                let post = center - unit * Vec3::Z * 15.072;
+                Suite::Eaves.attach(out, "Sill", sill, unit, Quat::from_rotation_y(PI));
+                Suite::Eaves.attach(out, "Cap", post, unit, Quat::IDENTITY);
+            }
+            Self::Window(_, yaw) | Self::Panel(_, yaw) => {
+                let turn = Quat::from_rotation_y(yaw);
+                let at = center + turn * Vec3::Z * unit * 8.;
+                if let Self::Panel(node, _) = self {
+                    Suite::Eaves.attach(out, node, at, unit, turn);
+                } else if let Self::Window(opening, _) = self {
+                    Suite::Eaves.attach(out, "Brace", at, unit, turn);
+                    opening.place(out, at, unit, turn);
+                }
+            }
+            Self::Gallery | Self::Vault => {
+                // The visitor reads the mural from the south edge of row seven.
+                let at = center + unit * Vec3::Z * 48.;
+                if matches!(self, Self::Gallery) {
+                    for node in ["Gallery", "Inlay"] {
+                        Suite::Marquetry.attach(out, node, at, unit, Quat::IDENTITY);
+                    }
+                } else {
+                    Suite::Vault.attach(out, "Vault", at, unit, Quat::IDENTITY);
+                    let grate = at + unit * Vec3::new(0., -1.746, -16.916);
+                    Suite::Hearth.attach(out, "Coals", grate, unit * 2.191, Quat::IDENTITY);
+                }
+            }
+        }
+        out.cutaway_ranges.push(start..out.positions.len());
     }
 }

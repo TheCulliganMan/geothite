@@ -10591,7 +10591,7 @@
         ["BUNJANT's mark!", "And the crescent"],
         ["is a hoof. That's", "BABEHEMOTH!"],
         ["Those two built us", "a dam."],
-        ["Look by the pool", "for the blue ox."],
+        ["Look by the pool", "for BABEHEMOTH."],
         ["BUNJANT should be", "up at camp."]
       ],
       "MnTaleText_worker_after": [
@@ -10607,7 +10607,7 @@
         ["A JIGLET slips out", "of a hoofprint."]
       ],
       "MnTaleText_ox_ask": [
-        ["The blue ox waits", "for it to pass."],
+        ["BABEHEMOTH waits", "for it to pass."],
         ["Battle BABEHEMOTH?"]
       ],
       "MnTaleText_keeper_reveal": [
@@ -10755,7 +10755,7 @@
     },
     "MnBoundaryWaters": {
       "MN_BOUNDARY_DOCKHANDText": [
-        ["My kid heard the", "copper wolf."],
+        ["My kid heard", "VERDIGRIM."],
         ["Miners say it", "howls underground"],
         ["when you cut too", "deep."],
         ["I laughed. Then I", "put my ear to the"],
@@ -10828,10 +10828,11 @@
     },
     "MnR03C00R00": {
       "MN_R03_BIRDWATCHERText": [
-        ["The birds all rise", "at the same sound."],
+        ["Every BURROWBILL"],
+        ["lifts off", "together."],
         ["Two knocks from", "RIVER POCKET CAVE."],
         ["Folks say there's", "a mill in there."],
-        ["Funny. I never", "hear a saw."]
+        ["Ever hear a saw?"]
       ]
     },
     "MnR03Cave1F": {
@@ -11236,7 +11237,7 @@
         ["Check the trays if", "you need a hint."]
       ],
       "MnPrairieGraduationText": [
-        ["KIT: Grandpa and I", "counted bees."],
+        ["KIT: Grandpa and I", "counted RUSTLEBEE."],
         ["We got to twelve."],
         ["Then one landed on", "his nose!"]
       ]
@@ -11401,7 +11402,7 @@
         ["saying your name", "by that rock."]
       ],
       "MnLoonLaterText": [
-        ["ELLE: North bank", "for the bird."],
+        ["ELLE: North bank", "for LOOBIT."],
         ["Island rock for", "the reply."]
       ],
       "MnLoonOneText": [
@@ -12116,7 +12117,7 @@
           ["Look. Both rivers", "fell at dawn."],
           ["LOOBIT got stuck", "in a dry nest."],
           ["I'll call ELLIS at", "RAIL DISPATCH."],
-          ["His crews can look", "for other chicks."],
+          ["His crews can look", "for more LOOBIT."],
           ["ELLIS: I'll ask.", "IVY, listen!"],
           ["It's the mine."],
           ["MINER: Count us", "again! I'm still"],
@@ -22298,7 +22299,7 @@
       "MnWReadingsText": [
         ["TAMARACK: See that", "nest on the mud?"],
         ["Yesterday I had to", "paddle out to it."],
-        ["Now the chicks", "can't reach water."],
+        ["Now the LOOBIT", "can't reach water."],
         ["IVY cares for hurt", "POKEMON at the"],
         ["ROCHESTER clinic."],
         ["Did her river drop", "at dawn too?"],
@@ -22737,7 +22738,7 @@
         ["north of here in", "MINNEAPOLIS."]
       ],
       "MnMankatoGymLeaderAfterText": [
-        ["TORVEN: Hear any", "birds in the corn?"],
+        ["TORVEN: Hear any", "PIPBOOM out there?"],
         ["Been quiet since", "our ditch ran dry."],
         ["If you're going", "north, see how"],
         ["the river looks", "in MINNEAPOLIS."]
@@ -24287,7 +24288,7 @@
       ],
       "MnJosieHarborAfterText": [
         ["JOSIE: Click!"],
-        ["A whole shelf of", "baskets and a duck"],
+        ["A wall of baskets.", "One GREYTAG"],
         ["big enough to fill", "three of them."],
         ["You know what I", "miss? Taking the"],
         ["long way home for", "no reason at all."],
@@ -24302,7 +24303,7 @@
       ],
       "MnJosieLeagueSeenText": [
         ["JOSIE: One photo", "left!"],
-        ["I got a shell, a", "duck and a"],
+        ["I got a shell, a", "GREYTAG and a"],
         ["crooked bridge."],
         ["I'm just a blur in", "a jacket!"],
         ["This time I want", "us AND our teams"],
@@ -28213,7 +28214,7 @@
         "MnWTamarackGuideRestoredText": [
           ["TAMARACK: Good", "news at the nest."],
           ["The water's back!"],
-          ["I can hear the", "chicks splashing."]
+          ["I can hear the", "LOOBIT splashing."]
         ],
         "MnWTamarackGuideBoundaryText": [
           [
@@ -29956,7 +29957,7 @@
             "the boards."
           ],
           [
-            "Minnows like",
+            "JIGLET like",
             "the shade."
           ]
         ],
@@ -32925,8 +32926,8 @@
             "it as is."
           ],
           [
-            "Fish don't know I",
-            "meant it to match."
+            "JIGLET won't know",
+            "it ought to match."
           ]
         ],
         "MN_EXTRA_LEECH_ISLAND_NATURALISTReturnText": [
@@ -34876,7 +34877,7 @@
             "in my notebook."
           ],
           [
-            "Fish tally."
+            "Cast tally."
           ],
           [
             "Three today.",
@@ -36266,8 +36267,8 @@
             "counted out loud."
           ],
           [
-            "A gull yelled",
-            "back."
+            "LOOBIT called out",
+            "three!"
           ],
           [
             "Better tell",
@@ -38442,7 +38443,7 @@
         "MnWinonaCousinBrainerdText": [
           [
             "COUSIN: Did you",
-            "hear any loons?"
+            "hear a YODELOON?"
           ],
           [
             "My call sounds",
@@ -38727,8 +38728,8 @@
         ],
         "MN_R03_T02Won": [
           [
-            "The bird that cost",
-            "me the match?"
+            "That OWLETCH I",
+            "lost the match to?"
           ],
           [
             "A leaf."
@@ -38761,7 +38762,7 @@
           ],
           [
             "Try telling",
-            "that to the cows."
+            "that to SODCALF."
           ]
         ],
         "MN_R03_T03Lost": [
@@ -38859,7 +38860,7 @@
         ],
         "MN_R04_T02Seen": [
           [
-            "She hears fish",
+            "She hears JIGLET",
             "under the boards."
           ],
           [
@@ -39198,8 +39199,8 @@
             "one chapter."
           ],
           [
-            "The fish can wait",
-            "their turn."
+            "PIKELING can wait",
+            "its turn."
           ]
         ],
         "MN_R06_T04Seen": [
@@ -39549,8 +39550,8 @@
             "to the sandbank."
           ],
           [
-            "Listen for birds",
-            "in the reeds."
+            "Hear the LOOBIT",
+            "in the reeds?"
           ]
         ],
         "MN_R07_LAKE_WALKERText": [
@@ -39895,8 +39896,8 @@
       "MnR09C00R01": {
         "MN_R09_T02Seen": [
           [
-            "My brother's fish",
-            "shrinks each day."
+            "His PIKEMAN gets",
+            "shorter each day."
           ],
           [
             "My team? Come see",
@@ -40130,7 +40131,7 @@
         "MN_R10_T05Seen": [
           [
             "I hunt mushrooms.",
-            "He spots birds."
+            "He spots OWLETCH."
           ],
           [
             "What've we got?",
@@ -40144,13 +40145,13 @@
           ],
           [
             "Okay, we'll",
-            "stop for birds."
+            "stop for OWLETCH."
           ]
         ],
         "MN_R10_T05Lost": [
           [
             "Your tally, bud?",
-            "Three birds."
+            "Three OWLETCH."
           ],
           [
             "Mine?",
@@ -40441,8 +40442,8 @@
       "MnR11C00R00": {
         "MN_R11_T09Seen": [
           [
-            "Three worms.",
-            "Same fish."
+            "Three rolls.",
+            "Same PIKELING."
           ],
           [
             "I need a win",
@@ -40452,7 +40453,7 @@
         "MN_R11_T09Won": [
           [
             "That's four meals",
-            "for one fish."
+            "for one PIKELING."
           ],
           [
             "I'm counting",
@@ -40461,12 +40462,11 @@
         ],
         "MN_R11_T09Lost": [
           [
-            "This last worm's",
+            "This last roll's",
             "coming home."
           ],
           [
-            "He's had",
-            "quite a day."
+            "I'm hungry too."
           ]
         ],
         "MN_R11_T10Seen": [
@@ -40659,7 +40659,7 @@
         ],
         "MN_R12_T03Seen": [
           [
-            "I keep bees.",
+            "I keep RUSTLEBEE.",
             "I know that buzz."
           ],
           [
@@ -40669,12 +40669,15 @@
         ],
         "MN_R12_T03Won": [
           [
-            "Thought bees would",
-            "teach me patience."
+            "I hoped RUSTLEBEE",
+            "could teach me"
           ],
           [
-            "I've been waiting",
-            "three years."
+            "patience."
+          ],
+          [
+            "It's been three",
+            "years."
           ]
         ],
         "MN_R12_T03Lost": [
@@ -40871,8 +40874,8 @@
         ],
         "MN_R12_N02Text": [
           [
-            "You can hear the",
-            "loon from here."
+            "You can hear",
+            "LOOBIT from here."
           ],
           [
             "I crept right",
@@ -40914,8 +40917,7 @@
             "Most folks stick"
           ],
           [
-            "close",
-            "to the loons."
+            "close to LOOBIT."
           ]
         ]
       },
@@ -41279,7 +41281,7 @@
         "MN_R14_T06Seen": [
           [
             "I coach curling.",
-            "Swallowed a bug."
+            "Swallowed snow."
           ],
           [
             "Hand signals! Go!"
@@ -41391,7 +41393,7 @@
         ],
         "MN_R14_POND_WATCHERText": [
           [
-            "See the birds all",
+            "See the LOOBIT all",
             "packed in there?"
           ],
           [
@@ -41593,7 +41595,7 @@
         ],
         "MN_R16_T02Seen": [
           [
-            "Four birds. Or",
+            "Four PIPBOOM. Or",
             "one making laps."
           ],
           [
@@ -41741,7 +41743,7 @@
           ],
           [
             "I leave a row",
-            "for the birds."
+            "for PIPBOOM."
           ]
         ],
         "MN_R16_SIGN_MOORHEADText": [
@@ -41800,7 +41802,7 @@
         ],
         "MN_R16_T08Seen": [
           [
-            "Bees get the",
+            "RUSTLEBEE get the",
             "orchard flowers."
           ],
           [
@@ -41815,10 +41817,10 @@
           ],
           [
             "Turns out they're",
-            "the bees'"
+            "just what"
           ],
           [
-            "favorites."
+            "RUSTLEBEE like."
           ]
         ],
         "MN_R16_T08Lost": [
@@ -41827,8 +41829,8 @@
             "a few seeds."
           ],
           [
-            "Then I can watch",
-            "bees from my step."
+            "Then I'll have",
+            "RUSTLEBEE too."
           ]
         ],
         "MN_R16_T09Seen": [
@@ -41843,8 +41845,8 @@
         ],
         "MN_R16_T09Won": [
           [
-            "I'll watch",
-            "the last bird."
+            "I'll watch the",
+            "last PIPBOOM."
           ],
           [
             "I blink and it's",
@@ -42378,7 +42380,7 @@
         ],
         "MN_R18_T05Seen": [
           [
-            "That bird rings",
+            "That LOOBIT rings",
             "like a yard bell!"
           ],
           [
@@ -42421,7 +42423,7 @@
         "MN_R18_T06Lost": [
           [
             "Home we go.",
-            "Fish for supper!"
+            "Soup for supper!"
           ],
           [
             "You knew all",
@@ -42471,7 +42473,7 @@
         ],
         "MN_R18_WATCH_MEADOWText": [
           [
-            "The chicks stayed",
+            "The LOOBIT stayed",
             "by the water."
           ],
           [
@@ -42543,8 +42545,7 @@
             "Cast off the pier,"
           ],
           [
-            "clear",
-            "of the chicks."
+            "clear of LOOBIT."
           ]
         ],
         "MN_R18_WatchNeedsNewsText": [
@@ -42574,7 +42575,7 @@
         "MN_R18_WatchRewardIntroText": [
           [
             "RANGER: Those",
-            "chicks still need"
+            "LOOBIT still need"
           ],
           [
             "the grass.",
@@ -42605,7 +42606,7 @@
         ],
         "MnShoreWatchMeadowText": [
           [
-            "Chicks still",
+            "LOOBIT still",
             "in the grass?"
           ],
           [
@@ -42717,7 +42718,7 @@
         "MN_R19_T03Lost": [
           [
             "I'm waiting for",
-            "that bird to sing."
+            "PIPBOOM to sing."
           ],
           [
             "Nobody's waiting",
@@ -42726,7 +42727,7 @@
         ],
         "MN_R19_T04Seen": [
           [
-            "Frogs!",
+            "CHORIP!",
             "My truck's fine!"
           ],
           [
@@ -42744,7 +42745,7 @@
             "on the long one."
           ],
           [
-            "Give the frogs",
+            "Give the CHORIP",
             "a minute."
           ]
         ],
@@ -42791,7 +42792,7 @@
             "any yellower,"
           ],
           [
-            "the bees will",
+            "RUSTLEBEE will",
             "start to notice!"
           ]
         ],
@@ -46519,8 +46520,8 @@
             "warm for a lap."
           ],
           [
-            "Now she walks",
-            "it like a pet."
+            "Now she wears it",
+            "like a cape."
           ]
         ],
         "MnFairMazeGuest057Text": [
@@ -47340,7 +47341,7 @@
       "MnDetroitLakesApproach": {
         "MN_COHESION_DETROIT_KEEPERSeen": [
           [
-            "The birds just",
+            "OWLETCH just",
             "settled back in."
           ],
           [
@@ -47358,7 +47359,7 @@
             "the outside bend."
           ],
           [
-            "Full of birds."
+            "Full of OWLETCH."
           ]
         ],
         "MN_COHESION_DETROIT_KEEPERLost": [
@@ -47409,8 +47410,8 @@
         ],
         "MN_COHESION_DETROIT_KEEPERReturnText": [
           [
-            "Swing wide on the",
-            "bend. The birds"
+            "Swing wide. The",
+            "OWLETCH"
           ],
           [
             "stay put if you",
@@ -48661,7 +48662,7 @@
             "I think I'll spot"
           ],
           [
-            "the first bird",
+            "the first PIPBOOM",
             "in the corn."
           ],
           [
@@ -49914,7 +49915,7 @@
           ],
           [
             "Down by the pool?",
-            "Four bird calls."
+            "Four LOOBIT calls."
           ]
         ],
         "MN_MP_INTERIOR_NATURE_STUDENTInteriorText": [
@@ -50010,7 +50011,7 @@
           ],
           [
             "Then I heard",
-            "the bird."
+            "LOOBIT."
           ]
         ]
       },
@@ -50022,7 +50023,7 @@
           ],
           [
             "That window's open",
-            "for the bees."
+            "for RUSTLEBEE."
           ]
         ],
         "MN_MP_INTERIOR_GREENHOUSE_HELPERInteriorText": [
@@ -50357,10 +50358,10 @@
         ],
         "MN_MP_INTERIOR_BIRD_COUNTERInteriorText": [
           [
-            "Six birds so far."
+            "Six OWLETCH!"
           ],
           [
-            "Or one bird with a",
+            "Or one with a",
             "very busy morning."
           ]
         ]
@@ -50379,7 +50380,7 @@
         "MN_MP_INTERIOR_POND_CHILDInteriorText": [
           [
             "My sister knows",
-            "every frog by ear."
+            "CHORIP by ear."
           ],
           [
             "Me? I hear one",
@@ -52448,7 +52449,7 @@
         "MN_INTERIOR_DETAIL_CAPITOL_LENDING_SHELFText": [
           [
             "Three sketches of",
-            "the same bird."
+            "the same LOOBIT."
           ],
           [
             "Each artist gave",
@@ -52524,7 +52525,7 @@
             "look and said,"
           ],
           [
-            "Bring the dog too!"
+            "Bring TRAILPUP!"
           ]
         ],
         "MN_SPX_RIVERFullText": [
@@ -52571,7 +52572,7 @@
         ],
         "MnFloodDoneText": [
           [
-            "She drew the dog",
+            "She drew TRAILPUP",
             "on the hill path."
           ],
           [
@@ -52749,7 +52750,7 @@
           ],
           [
             "Where? In the",
-            "bird guide."
+            "field guide."
           ],
           [
             "Under eggs."
@@ -54698,7 +54699,7 @@
           ["RANGER: I turned", "the arrow around!"],
           ["The spring runs", "INTO the pond."],
           ["I checked your", "answer at dawn."],
-          ["Saw the first fish", "swim through!"]
+          ["Saw a JIGLET", "swim through!"]
         ],
         "MnDetroitNotesFullText": [
           [
@@ -55859,7 +55860,8 @@
         ],
         "MN_DL_INTERIOR_POTTER_APPRENTICEInteriorText": [
           [
-            "My loon mug leaks."
+            "My LOOBIT mug",
+            "leaks."
           ],
           [
             "Sold it as a",
@@ -56447,7 +56449,7 @@
         ],
         "MN_DL_INTERIOR_ICE_NOTEBOOKInteriorText": [
           [
-            "A gull stole my",
+            "DARTDUCK stole my",
             "lunch at ice-out."
           ],
           [
@@ -57451,8 +57453,8 @@
             "where it's warm."
           ],
           [
-            "Rent's one fish",
-            "story each visit."
+            "Rent's one tall",
+            "tale each visit."
           ]
         ]
       },
@@ -57603,7 +57605,7 @@
             "rod before I see"
           ],
           [
-            "another fish jump!"
+            "PIKELING jump!"
           ]
         ],
         "MN_DULUTH_X_T06Lost": [
@@ -58046,7 +58048,7 @@
         ],
         "MN_RIVER_FUN_LOWER_LENALost": [
           [
-            "One win, no fish."
+            "One win. No bites."
           ],
           [
             "Hard to cast",
@@ -58570,8 +58572,8 @@
         ],
         "MN_RIVER_FUN_LOWER_WADESeen": [
           [
-            "Reeling in. That",
-            "fish had all day."
+            "I'm reeling in.",
+            "JIGLET can wait."
           ],
           [
             "Your turn!"
@@ -58596,7 +58598,7 @@
             "Bait's still on."
           ],
           [
-            "That fish can wait",
+            "PIKELING can wait",
             "till I've eaten."
           ]
         ],
@@ -59513,7 +59515,7 @@
         "MN_RIVER_FUN_UPSTREAM_OTTOSeen": [
           [
             "Uncle says to hush",
-            "around fish."
+            "around JIGLET."
           ],
           [
             "Then he drops",
@@ -59530,7 +59532,7 @@
             "I'll ask if"
           ],
           [
-            "the fish heard",
+            "JIGLET heard",
             "his tackle box"
           ],
           [
@@ -59619,7 +59621,7 @@
         ],
         "MN_RIVER_FUN_UPSTREAM_OTTOReturnText": [
           [
-            "Quiet as a mouse,",
+            "Quiet as a rock,",
             "Uncle says."
           ],
           [
@@ -60662,7 +60664,7 @@
           ],
           [
             "How long have",
-            "those birds been"
+            "those PIPBOOM been"
           ],
           [
             "singing every",
@@ -61821,7 +61823,7 @@
         "MN_ML_PARK_BIRDERText": [
           [
             "See her feeding",
-            "those chicks?"
+            "those LOOBIT?"
           ],
           [
             "That bank's all",
@@ -61831,7 +61833,7 @@
         "MN_ML_PARK_BOATERText": [
           [
             "I dropped my",
-            "paddle. Every bird"
+            "paddle. All eyes"
           ],
           [
             "on the bank looked",
@@ -61873,7 +61875,7 @@
             "which end to use."
           ],
           [
-            "The chicks",
+            "The LOOBIT",
             "move around."
           ]
         ],
@@ -61906,7 +61908,7 @@
         ],
         "MnShoreWatchCastingText": [
           [
-            "Chicks hide",
+            "LOOBIT hide",
             "in the grass here."
           ],
           [
@@ -62383,7 +62385,7 @@
         "MN_SHORE_SMOKERText": [
           [
             "I taught my nephew",
-            "when smoked fish"
+            "when smoked cheese"
           ],
           [
             "is done. Now he",
@@ -63750,7 +63752,7 @@
         ],
         "MnFloodDoneText": [
           [
-            "She drew the dog",
+            "She drew TRAILPUP",
             "on the hill path."
           ],
           [
@@ -65124,7 +65126,7 @@
         "MN_GYM_6_TRAINER_2LostText": [
           [
             "BRAVEL: Back you",
-            "go, little fish."
+            "go, little one."
           ]
         ],
         "MnBrainerdGymRequirementsText": [
@@ -66721,7 +66723,7 @@
       "MnDetroitLakesApproach": {
         "MN_COHESION_DETROIT_KEEPERSeen": [
           [
-            "The birds just",
+            "OWLETCH just",
             "settled back in."
           ],
           [
@@ -66731,7 +66733,7 @@
         ],
         "MN_COHESION_DETROIT_KEEPERWon": [
           [
-            "You won. Birds",
+            "You won. OWLETCH",
             "didn't budge!"
           ]
         ],
@@ -66745,7 +66747,7 @@
             "the outside bend."
           ],
           [
-            "Full of birds."
+            "Full of OWLETCH."
           ]
         ],
         "MN_COHESION_DETROIT_WALKERSeen": [
@@ -67720,8 +67722,8 @@
             "it as is."
           ],
           [
-            "Fish don't know I",
-            "meant it to match."
+            "JIGLET won't know",
+            "it ought to match."
           ]
         ]
       },
@@ -67749,7 +67751,7 @@
             "I think I'll spot"
           ],
           [
-            "the first bird",
+            "the first PIPBOOM",
             "in the corn."
           ],
           [
@@ -68611,7 +68613,7 @@
         ],
         "MN_RIVER_FUN_LOWER_LENAWon": [
           [
-            "No fish, no win."
+            "No bites, no win."
           ],
           [
             "Here comes",
@@ -69512,7 +69514,7 @@
             "I'll ask if"
           ],
           [
-            "the fish heard",
+            "JIGLET heard",
             "his tackle box"
           ],
           [
@@ -69822,8 +69824,8 @@
         ],
         "MN_R03_T02ReturnText": [
           [
-            "The bird that cost",
-            "me the match?"
+            "That OWLETCH I",
+            "lost the match to?"
           ],
           [
             "A leaf."
@@ -69842,7 +69844,7 @@
           ],
           [
             "Try telling",
-            "that to the cows."
+            "that to SODCALF."
           ]
         ],
         "MN_R03_T04Seen": [
@@ -70109,7 +70111,7 @@
       "MnR06C00R01": {
         "MN_R06_T01Won": [
           [
-            "No fish. No win."
+            "No bites. No win."
           ],
           [
             "Beautiful morning,",
@@ -70695,7 +70697,7 @@
           ],
           [
             "Okay, we'll",
-            "stop for birds."
+            "stop for OWLETCH."
           ]
         ],
         "MN_R10_T06Won": [
@@ -70852,7 +70854,7 @@
         "MN_R11_T09ReturnText": [
           [
             "That's four meals",
-            "for one fish."
+            "for one PIKELING."
           ],
           [
             "I'm counting",
@@ -70861,12 +70863,11 @@
         ],
         "MN_R11_T09Lost": [
           [
-            "This last worm's",
+            "This last roll's",
             "coming home."
           ],
           [
-            "He's had",
-            "quite a day."
+            "I'm hungry too."
           ]
         ],
         "MN_R11_T10Won": [
@@ -71072,12 +71073,15 @@
         ],
         "MN_R12_T03ReturnText": [
           [
-            "Thought bees would",
-            "teach me patience."
+            "I hoped RUSTLEBEE",
+            "could teach me"
           ],
           [
-            "I've been waiting",
-            "three years."
+            "patience."
+          ],
+          [
+            "It's been three",
+            "years."
           ]
         ],
         "MN_R12_T03Lost": [
@@ -71739,7 +71743,7 @@
         "MN_R16_T08Won": [
           [
             "Didn't bother",
-            "the bees a bit."
+            "RUSTLEBEE a bit."
           ]
         ],
         "MN_R16_T08ReturnText": [
@@ -71749,10 +71753,10 @@
           ],
           [
             "Turns out they're",
-            "the bees'"
+            "just what"
           ],
           [
-            "favorites."
+            "RUSTLEBEE like."
           ]
         ],
         "MN_R16_T08Lost": [
@@ -71761,8 +71765,8 @@
             "a few seeds."
           ],
           [
-            "Then I can watch",
-            "bees from my step."
+            "Then I'll have",
+            "RUSTLEBEE too."
           ]
         ],
         "MN_R16_T09Won": [
@@ -71774,7 +71778,7 @@
         "MN_R16_T09ReturnText": [
           [
             "I keep watching",
-            "the lead bird."
+            "the lead PIPBOOM."
           ],
           [
             "Next flock, I'll",
@@ -72136,7 +72140,7 @@
         "MN_R19_T03Lost": [
           [
             "I'm waiting for",
-            "that bird to sing."
+            "PIPBOOM to sing."
           ],
           [
             "Nobody's waiting",
@@ -72146,7 +72150,7 @@
         "MN_R19_T04Won": [
           [
             "Whew! Even the",
-            "frogs went quiet."
+            "CHORIP went quiet."
           ]
         ],
         "MN_R19_T04ReturnText": [
@@ -72159,7 +72163,7 @@
             "on the long one."
           ],
           [
-            "Give the frogs",
+            "Give the CHORIP",
             "a minute."
           ]
         ],
@@ -79530,7 +79534,7 @@
       "MnWTamarackGuideRestoredText": [
         ["TAMARACK: Good", "news at the nest."],
         ["The water's back!"],
-        ["I can hear the", "chicks splashing."]
+        ["I can hear the", "LOOBIT splashing."]
       ]
     },
     "MnWinonaHome1F": {
@@ -79987,7 +79991,7 @@
         "MN_GYM_5_TRAINER_1AfterText": [
           [
             "A spark can slow",
-            "a bird right down."
+            "BANKWING down."
           ],
           [
             "EAST on the",
@@ -80017,7 +80021,7 @@
         "MnBrainerdGymLeaderSeenText": [
           [
             "SIVREN: Rain gets",
-            "the fish biting."
+            "PIKELING biting."
           ],
           [
             "My TORROUT",
@@ -80308,7 +80312,7 @@
           "in my notebook."
         ],
         [
-          "Fish tally."
+          "Cast tally."
         ],
         [
           "Three today.",
@@ -80742,8 +80746,8 @@
           "counted out loud."
         ],
         [
-          "A gull yelled",
-          "back."
+          "LOOBIT called out",
+          "three!"
         ],
         [
           "Better tell",
@@ -83373,7 +83377,7 @@
       "MnBrainerdGymMoonText": [
         ["Lost and found."],
         ["One oar. One net."],
-        ["Seventeen rubber", "ducks."]
+        ["Seventeen rubber", "TAPDUCK."]
       ],
       "MnBrainerdGymStarText": [
         ["A height chart on", "an old pier post."],
@@ -84127,7 +84131,7 @@
     },
     "MnDuluthPotteryHouse": {
       "MN_DL_INTERIOR_POTTER_APPRENTICEInteriorText": [
-        ["My mug has", "a loon on it."],
+        ["My mug has", "LOOBIT on it."],
         ["Water goes in,", "water comes out."],
         ["I'm selling it", "as a pencil cup."]
       ],
@@ -84342,7 +84346,7 @@
         ["One wave."]
       ],
       "MN_ML_PARK_BIRDERText": [
-        ["See her feeding", "those chicks?"],
+        ["See her feeding", "those LOOBIT?"],
         ["Every little mouth", "on that bank"],
         ["belongs to her."]
       ]
@@ -84527,7 +84531,7 @@
     "MnNorthShoreSmokehouse": {
       "MN_SHORE_SMOKERText": [
         ["I taught my nephew", "how to tell when"],
-        ["the smoked", "fish is done."],
+        ["the smoked", "cheese is done."],
         ["Now I ask and he", "says one minute."]
       ]
     },
@@ -85747,7 +85751,7 @@
           {
             "when": "EVENT_MN_DULUTH_X_TRAINER_06",
             "say": [
-              ["SULO let a fish", "jump today."],
+              ["SULO watched a", "PIKELING jump."],
               ["Never took his eye", "off his soup."]
             ]
           }
@@ -85840,7 +85844,7 @@
               ["Grandpa lets me", "tie them all now."],
               ["Lost a few teeth?"],
               ["Nope."],
-              ["We lost a fish."]
+              ["We lost PIKELING."]
             ]
           }
         ]
@@ -86382,7 +86386,7 @@
             "say": [
               ["The LODGE artist", "bought my mug"],
               ["for her pencils."],
-              ["She says the loon", "gives her ideas."]
+              ["She says LOOBIT", "gives her ideas."]
             ]
           }
         ]
@@ -86652,7 +86656,7 @@
               ["Now she calls", "from the boat."],
               ["I ask what", "she can see."],
               ["First thing", "this morning?"],
-              ["My cat, asleep", "on her coat."]
+              ["KINDLIT, asleep", "on her coat."]
             ]
           }
         ]
@@ -87965,7 +87969,7 @@
             "when": "EVENT_MN_SURVEY_RESTORED",
             "say": [
               ["TORVEN: Hear that?"],
-              ["A bird, somewhere", "out in the corn."],
+              ["PIPBOOM, somewhere", "out in the corn."],
               ["TORVEN: First one", "all week."]
             ]
           }
@@ -88028,7 +88032,7 @@
             "say": [
               ["Whole family", "came by at dawn."],
               ["Reeled in all", "my lines for them."],
-              ["Smallest chick had", "its eye on me."]
+              ["Smallest LOOBIT", "had its eye on me."]
             ]
           }
         ]
@@ -88054,7 +88058,7 @@
             "when": "EVENT_MN_SHORE_WATCH_REWARDED",
             "say": [
               ["I paddled by so", "quietly today"],
-              ["the chicks slept", "right through."],
+              ["the LOOBIT slept", "right through."],
               ["Tell me that's not", "an improvement."]
             ]
           }
@@ -89576,7 +89580,7 @@
             "when": "EVENT_MN_GYM_3_DEFEATED",
             "say": [
               ["Hear that latch?"],
-              ["Cows used", "to run for it."],
+              ["SODCALF used", "to run for it."],
               ["Now they just", "watch her."],
               ["What if today she", "figures it out?"]
             ]
@@ -89636,7 +89640,7 @@
             "say": [
               ["I whispered her", "name by the rail."],
               ["She put one ear", "back for me."],
-              ["Kept the other", "on the fish."]
+              ["Kept the other", "on JIGLET."]
             ]
           }
         ]
@@ -90189,8 +90193,8 @@
               ["Know a man whose", "pal sniffs logs"],
               ["for mushrooms?"],
               ["We sent him some."],
-              ["He sent a list of", "birds to watch"],
-              ["on the way home."]
+              ["He sent a list of", "calls to listen"],
+              ["for on the way", "home."]
             ]
           }
         ]
@@ -90829,7 +90833,7 @@
             "say": [
               ["Same white tip", "on every lap."],
               ["Count the others", "as they pass it."],
-              ["Four birds."],
+              ["Four PIPBOOM."],
               ["All slowing down", "for the fifth."]
             ]
           }
@@ -91012,7 +91016,7 @@
           {
             "when": "EVENT_MN_R17_TRAINER_01",
             "say": [
-              ["We practice with", "that bird keeper."],
+              ["We practice with", "that keeper."],
               ["His pal sat", "very still."],
               ["I sat down, too."],
               ["Signs look funny", "from down here."],
@@ -91087,7 +91091,7 @@
             "when": "EVENT_MN_R18_TRAINER_05",
             "say": [
               ["That sailor heard", "three notes."],
-              ["On three, she", "feeds the chicks."],
+              ["On three, she", "feeds the LOOBIT."],
               ["I get clear of", "the nest by two."]
             ]
           }
@@ -91171,7 +91175,7 @@
             "say": [
               ["Both ramps reach", "the meadow."],
               ["On the long ramp,", "stop by the ditch."],
-              ["Hear the frogs?"],
+              ["Hear the CHORIP?"],
               ["I took my truck to", "the shop anyway."],
               ["Mechanic did the", "sound back to me"],
               ["exactly right."]
@@ -92222,7 +92226,7 @@
             "say": [
               ["New path on that", "river chart."],
               ["By the window."],
-              ["The artist asked", "how long a dog"],
+              ["The artist asked", "how long TRAILPUP"],
               ["remembers a path."]
             ]
           }
@@ -92234,7 +92238,7 @@
           {
             "when": "EVENT_MN_FLOOD_CHART_COMPLETE",
             "say": [
-              ["Auntie calls the", "bird a hatchet."],
+              ["Auntie calls", "HATCHIT her ax."],
               ["I asked why."],
               ["She pointed", "at the wood chips."],
               ["Oh."]
@@ -92655,7 +92659,7 @@
               ["What to take", "in a flood?"],
               ["I said my ruler."],
               ["Asked a kid what", "she'd take."],
-              ["'The dog.'"]
+              ["'My TRAILPUP.'"]
             ]
           }
         ]
@@ -92668,7 +92672,7 @@
             "say": [
               ["Showed my sister", "a flood chart."],
               ["She drew in a path", "to our aunt's."],
-              ["I got to walk", "the dog up there."],
+              ["I got to walk", "TRAILPUP up there."],
               ["Twice. He knows", "the way now."]
             ]
           }
@@ -96757,7 +96761,7 @@
     },
     "MnMilleLacs": {
       "MnLakeStartText": [
-        ["DOT: I count fish", "at MILLE LACS."],
+        ["DOT: I count bites", "at MILLE LACS."],
         ["Hook two kinds for", "me and I'll give"],
         ["you MYSTIC WATER.", "Want to join in?"]
       ],
@@ -99693,8 +99697,8 @@
         ["Next GYM's north", "in MINNEAPOLIS."]
       ],
       "MnMankatoGymRematchBeforeChampionVisit0Text": [
-        ["TORVEN: A bird's", "singing in"],
-        ["the corn."],
+        ["TORVEN: A PIPBOOM!", "Hear it sing"],
+        ["out in the corn?"],
         ["First one I've", "heard since the"],
         ["ditch went dry."]
       ],
@@ -100412,7 +100416,7 @@
       ],
       "MnOverhaulTamarackIntroText": [
         ["TAMARACK: Our", "river fell today."],
-        ["I've got chicks", "to feed."],
+        ["I've got LOOBIT", "to feed."],
         ["Will you take a", "chart to IVY?"],
         ["Pick a partner", "for the trip."]
       ],
@@ -101679,19 +101683,18 @@
     },
     "MnR03C00R00": {
       "MN_R03_BIRDWATCHERText": [
-        ["Birds above the", "bridge all turn at"],
-        ["once. One flash of", "white and they're"],
-        ["gone."]
+        ["BURROWBILL turn as", "one at the bridge."],
+        ["One flash of white", "and they're gone."]
       ],
       "MN_R03_T02AfterVisit0Text": [
         ["A brown curl at", "the tip of a leaf."],
-        ["My sister says", "it's a bird."],
+        ["My sister says", "it's OWLETCH."],
         ["Hold on. It just", "fed the leaf next"],
         ["to it!"]
       ],
       "MN_R03_T03AfterVisit0Text": [
         ["POUCHID's rattling", "the gate latch."],
-        ["The cows used to", "run for it. Now"],
+        ["The SODCALF used", "to run for it. Now"],
         ["they just watch.", "What if today she"],
         ["figures it out?"]
       ],
@@ -102024,9 +102027,10 @@
     },
     "MnR12C00R00": {
       "MN_R12_N02Text": [
-        ["A loon calls from", "the bank here. I"],
-        ["crept up once. It", "was watching me."],
-        ["We both jumped!"]
+        ["I crept up on a", "LOOBIT calling"],
+        ["from the bank."],
+        ["It was", "watching me."],
+        ["We both jumped."]
       ],
       "MN_R12_N03Text": [
         ["For RAVEN ROCK,", "take the north"],
@@ -103150,7 +103154,7 @@
         ["RANGER: I turned", "the arrow around!"],
         ["The spring runs", "INTO the pond."],
         ["I checked your", "answer at dawn."],
-        ["Saw the first fish", "swim through!"]
+        ["Saw a JIGLET", "swim through!"]
       ]
     },
     "MnDriftlessFishingGuruHouse": {
@@ -103478,7 +103482,7 @@
         ["Check the trays if", "you need a hint."]
       ],
       "MnPrairieGraduationText": [
-        ["KIT: Grandpa and I", "counted bees."],
+        ["KIT: Grandpa and I", "counted RUSTLEBEE."],
         ["We got to twelve."],
         ["Then one landed on", "his nose!"]
       ]
@@ -104167,7 +104171,7 @@
       "MN_DL_INTERIOR_ICE_NOTEBOOKInteriorText": [
         ["I marked the date", "the ice broke up"],
         ["with a feather."],
-        ["That's the day a", "gull got my lunch!"]
+        ["The day DARTDUCK", "stole my lunch!"]
       ]
     },
     "MnDuluthMaritimeCoop1F": {
@@ -104239,8 +104243,8 @@
         ["I'll look it up."]
       ],
       "MN_SP_INTERIOR_LIBRARY_READERInteriorText": [
-        ["A bird hops down a", "tree headfirst."],
-        ["My aunt calls it a", "hatchet."]
+        ["HATCHIT comes down", "a tree headfirst."],
+        ["My aunt calls it", "her hatchet."]
       ]
     },
     "MnIronHaulage": {

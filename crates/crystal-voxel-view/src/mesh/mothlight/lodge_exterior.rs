@@ -1,10 +1,11 @@
 //! The Cedar Approach frontage, in glyphs from the northwest corner of the
-//! matched 32 × 16 drawing. The moth and the door have different centerlines.
+//! matched 32 × 16 drawing. The crest and the door have different centerlines.
 
-use bevy::prelude::{Vec2, Vec3};
+use bevy::prelude::{Quat, Vec2, Vec3};
 
 use super::{BRASS, CEDAR, CREAM, HONEY, Joinery, TEAL, WALNUT, Wood};
 use crate::city_lights;
+use crate::mesh::housewares::{self, Suite};
 use crate::mesh::{
     self, GridGeometry, SurfaceMeshData, TerrainMeshData, minnesota_skyline, northstar,
 };
@@ -39,6 +40,7 @@ pub(in crate::mesh) fn append(
         frame: Joinery {
             mesh,
             grid: *grid,
+            underlay: None,
             x,
             z,
         },
@@ -91,7 +93,7 @@ impl Lodge<'_> {
 
     fn walls(&mut self) {
         self.frame.timber([16., 4., 7.65], [31.2, 8., 13.2], CEDAR);
-        // Separate the entrance from the two wings. The moth stays on the
+        // Separate the entrance from the two wings. The crest stays on the
         // plane above the porch while the small door returns into its recess.
         for (left, right, top, bottom, depth) in [
             (0., 12., 6.75, 16., WALL),
@@ -293,8 +295,13 @@ impl Lodge<'_> {
             );
         }
 
-        // The raised central bay brings the moth forward. Frame its head
-        // and foot without crossing the wings or the two painted hangers.
+        // The enamel crest is centered on the raised bay, one glyph
+        // west of the actual door.
+        let emblem = Vec3::from_array(self.frame.point([16., 5.83, 15.215]));
+        Suite::Marquetry.attach(
+            &mut self.frame.mesh.solid, "Door", emblem,
+            housewares::unit(&self.frame.grid), Quat::IDENTITY,
+        );
         for x in [12.23, 19.77] {
             self.frame.timber([x, 4., 14.94], [0.48, 8., 1.36], WALNUT);
             self.frame.timber([x, 4., 15.61], [0.19, 7.92, 0.14], HONEY);
@@ -410,7 +417,7 @@ mod tests {
                 );
             }
         }
-        // Keep the whole moth on one panel, above the door.
+        // Keep the whole transom on one panel, above the door.
         assert!(mesh.textured.uvs.chunks_exact(4).any(|uv| uv
             == [
                 [15. / 40., 8.75 / 24.],

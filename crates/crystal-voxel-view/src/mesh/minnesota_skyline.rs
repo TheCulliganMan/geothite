@@ -8,7 +8,7 @@ mod shore;
 
 use bevy::prelude::Vec3;
 
-use self::roof::{BRASS, COPPER, LAKE, Roof, SNOW, VERMILION};
+use self::roof::{COPPER, LAKE, Roof, SNOW, VERMILION};
 use super::SurfaceMeshData;
 
 /// Build a ridge installation at the exact map-local threshold. The parent
@@ -34,31 +34,21 @@ pub(super) fn append(
         ("MnMinneapolis", [25, 33]) => roof.semaphore(),
         ("MnMinneapolis", [25, 55]) => roof.conservatory(),
         ("MnMinneapolis", [64, 33]) => roof.switchyard(),
-        ("MnMinneapolis", [54, 35]) => roof.tank(VERMILION),
         ("MnDuluth", [72, 41]) => roof.lift_bridge(),
         ("MnDuluth", [48, 31]) => roof.ice_star(),
         ("MnDuluth", [100, 9]) => roof.telescope(),
         ("MnDuluth", [18, 37]) => roof.ore_crane(),
         ("MnDuluth", [106, 83]) => roof.sailboat(VERMILION),
-        ("MnGrandMarais", [15, 27]) => roof.beacon(VERMILION),
-        ("MnR11C00R02", [51, 3]) => roof.beacon(BRASS),
-        ("MnRainyRiverIcefields", [9, 27])
-        | ("MnR12C00R00", [49, 45])
-        | ("MnR17C00R00", [45, 49]) => roof.hearth(),
         ("MnWinona", [11, 5]) => roof.semaphore(),
-        ("MnWinona", [18, 19]) => roof.telescope(),
         ("MnRochester", [23, 9]) => roof.fossil(),
         ("MnMankato", [10, 11]) => roof.ore_crane(),
-        ("MnMoorhead", [25, 11]) => roof.windmill(),
         ("MnStCloud", [37, 5]) => roof.winged_wheel(),
         ("MnStCloud", [8, 27]) => roof.wind_sock(),
         ("MnDetroitLakes", [11, 5]) => roof.signals(),
         ("MnStaplesRailJunction", [13, 7]) => roof.semaphore(),
         ("MnGrandRapids", [21, 23]) => roof.lookout(),
-        ("MnInternationalFalls", [23, 9]) => roof.survey_beacon(),
         ("MnBemidji", [10, 9]) => roof.winter_garden(),
         ("MnBrainerd", [12, 35]) => roof.sailboat(COPPER),
-        ("MnLeechLake", [9, 35]) => roof.compass_rose(),
         ("MnBoundaryWaters", [43, 19]) => roof.canoe(),
         ("MnMaraisCedarApproach", [30, 9]) => roof.moth_lantern(),
         ("MnEly", [25, 13]) => roof.league_cup(),
@@ -121,11 +111,9 @@ mod tests {
             ("MnStPaul", [40, 11]),
             ("MnDuluth", [72, 41]),
             ("MnMinneapolis", [22, 9]),
-            ("MnGrandMarais", [15, 27]),
             ("MnWinona", [11, 5]),
             ("MnMankato", [10, 11]),
             ("MnGrandRapids", [21, 23]),
-            ("MnRainyRiverIcefields", [9, 27]),
             ("MnStateFairgrounds", [11, 17]),
         ] {
             let first = mesh.positions.len();
@@ -150,19 +138,15 @@ mod tests {
             ("MnMinneapolis", [10, 21], 10.),
             ("MnMinneapolis", [25, 55], 8.),
             ("MnMinneapolis", [64, 33], 6.),
-            ("MnMoorhead", [25, 11], 4.),
             ("MnStCloud", [8, 27], 6.),
             ("MnStCloud", [37, 5], 4.),
             ("MnWinona", [11, 5], 4.),
-            ("MnWinona", [18, 19], 6.),
             ("MnRochester", [23, 9], 4.),
             ("MnDuluth", [48, 31], 6.),
             ("MnDuluth", [18, 37], 12.),
             ("MnGrandRapids", [21, 23], 6.),
-            ("MnInternationalFalls", [23, 9], 4.),
             ("MnDetroitLakes", [11, 5], 4.),
             ("MnBrainerd", [12, 35], 6.),
-            ("MnLeechLake", [9, 35], 4.),
             ("MnBoundaryWaters", [43, 19], 4.),
             ("MnBemidji", [10, 9], 6.),
             ("MnMaraisCedarApproach", [30, 9], 16.),

@@ -216,6 +216,7 @@ fn hearth_lights_only_a_complete_claimed_fixture() {
     mothlight::append(
         &mut mesh,
         &frame.map_id,
+        frame.grid_origin.to_array(),
         &cells,
         &grid,
         &mut vec![false; count],

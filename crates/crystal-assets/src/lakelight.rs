@@ -1,5 +1,8 @@
 //! Identities shared by the signature installer and compatible checkpoint reader.
 
+pub(crate) const SOURCE: &str =
+    include_str!("../../../planning/minnesota/pokemon/lakelight-moves.json");
+
 /// Signature move IDs in their stable presentation-table order.
 pub const LAKELIGHT_MOVES: [&str; 12] = [
     "HIVE_RIVET",

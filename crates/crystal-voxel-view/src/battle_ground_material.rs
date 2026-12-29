@@ -61,7 +61,7 @@ fn encoded(slot: usize) -> [&'static [u8]; 3] {
         _ => unreachable!(),
     }
 }
-fn image(bytes: &[u8], srgb: bool, normal: bool) -> Image {
+fn image(bytes: &[u8], srgb: bool) -> Image {
     let pixels = image::load_from_memory(bytes)
         .expect("authored battlefield terrain PNG")
         .into_rgba8();
@@ -88,52 +88,79 @@ fn image(bytes: &[u8], srgb: bool, normal: bool) -> Image {
     // Real mipmaps prevent moving alias/shimmer on the oblique battle floor.
     if srgb {
         crate::texture_filtering::mipmap(&mut out, None);
-    } else {
-        linear_mipmap(&mut out, normal);
     }
     out
 }
-// Hardware material channels are linear data, not SRGB colors. Average
-// their exact RGBA levels; normal maps additionally renormalize each vector.
-fn linear_mipmap(image: &mut Image, normal_map: bool) {
-    let (mut w, mut h) = (image.width() as usize, image.height() as usize);
-    let Some(data) = image.data.as_mut() else {
-        return;
-    };
+
+// A distant patch of rough stone can have the same average normal as a
+// mirror. Transfer the unresolved slope variation to its specular lobe
+// before normalizing the direction for the next level.
+fn relief_texel(normal: &[u8], finish: &[u8], offsets: [usize; 4]) -> ([u8; 4], [u8; 4]) {
+    let mut mean = Vec3::ZERO;
+    let mut alpha = 0_u16;
+    let mut channels = [0_u16; 4];
+    let mut width_squared = 0.0;
+    for i in offsets {
+        let rgb = Vec3::new(normal[i] as f32, normal[i + 1] as f32, normal[i + 2] as f32);
+        mean += (rgb - Vec3::splat(127.5)).normalize_or_zero();
+        alpha += u16::from(normal[i + 3]);
+        for (sum, &value) in channels.iter_mut().zip(&finish[i..i + 4]) {
+            *sum += u16::from(value);
+        }
+        // Bevy squares perceptual roughness to get the GGX width.
+        let roughness = f32::from(finish[i + 1]) / 255.0;
+        width_squared += roughness.powi(4);
+    }
+    mean *= 0.25;
+    let variance = (1.0 - mean.length_squared()).max(0.0);
+    let width = (0.25 * width_squared + 0.5 * variance).min(1.0).sqrt();
+    let mut filtered = channels.map(|sum| ((sum + 2) / 4) as u8);
+    filtered[1] = (255.0 * width.sqrt()).round() as u8;
+
+    let direction = mean.try_normalize().unwrap_or(Vec3::Z);
+    let [r, g, b] = ((direction + Vec3::ONE) * 127.5).round().to_array();
+    ([r as u8, g as u8, b as u8, ((alpha + 2) / 4) as u8], filtered)
+}
+
+// The original normal and metallic-roughness images share the same UVs
+// and texel grid. Keep both base levels byte-for-byte as authored.
+fn relief_maps(normal: &[u8], roughness: &[u8]) -> (Image, Image) {
+    let mut normals = image(normal, false);
+    let mut finish = image(roughness, false);
+    assert_eq!(
+        normals.texture_descriptor.size, finish.texture_descriptor.size,
+        "battlefield relief maps must share a texel grid"
+    );
+    let (mut w, mut h) = (normals.width() as usize, normals.height() as usize);
+    let normal_data = normals.data.as_mut().expect("decoded battlefield normals");
+    let finish_data = finish.data.as_mut().expect("decoded battlefield roughness");
+    let extra = normal_data.len() / 3;
+    normal_data.reserve_exact(extra);
+    finish_data.reserve_exact(extra);
     let mut offset = 0;
     while w > 1 || h > 1 {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let mut next = Vec::with_capacity(nw * nh * 4);
+        let next = normal_data.len();
         for y in 0..nh {
             for x in 0..nw {
-                let mut v = Vec3::ZERO;
-                let mut a = 0.;
-                for dy in 0..2 {
-                    for dx in 0..2 {
-                        let i =
-                            offset + ((2 * y + dy).min(h - 1) * w + (2 * x + dx).min(w - 1)) * 4;
-                        v += Vec3::new(data[i] as f32, data[i + 1] as f32, data[i + 2] as f32);
-                        a += data[i + 3] as f32;
-                    }
-                }
-                v /= 4.;
-                if normal_map {
-                    v = ((v / 127.5 - Vec3::ONE).normalize_or_zero() + Vec3::ONE) * 127.5;
-                }
-                next.extend([
-                    v.x.round() as u8,
-                    v.y.round() as u8,
-                    v.z.round() as u8,
-                    (a / 4.).round() as u8,
-                ]);
+                let at = |dx: usize, dy: usize| {
+                    offset + ((2 * y + dy).min(h - 1) * w + (2 * x + dx).min(w - 1)) * 4
+                };
+                let offsets = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
+                let (n, f) = relief_texel(normal_data, finish_data, offsets);
+                normal_data.extend_from_slice(&n);
+                finish_data.extend_from_slice(&f);
             }
         }
-        offset = data.len();
-        data.extend(next);
+        offset = next;
         w = nw;
         h = nh;
-        image.texture_descriptor.mip_level_count += 1;
+        normals.texture_descriptor.mip_level_count += 1;
+        finish.texture_descriptor.mip_level_count += 1;
     }
+    crate::texture_filtering::filter_mips(&mut normals);
+    crate::texture_filtering::filter_mips(&mut finish);
+    (normals, finish)
 }
 /// Porous ground darkens first. A thin reflective film appears only as
 /// rainfall builds. Keep the authored variation in the roughness texture.
@@ -184,17 +211,15 @@ pub(super) fn material(
     vertex_lighting: bool,
 ) -> StandardMaterial {
     let [albedo, normal, roughness] = encoded(i);
-    let base = images.add(image(albedo, true, false));
+    let base = images.add(image(albedo, true));
     // Software's unlit, baked lighting retains actual albedo texture detail
     // without paying for unsupported normal-map BRDF. Hardware uses all three
     // authored maps in the conventional PBR pipeline.
     let (norm, rough) = if vertex_lighting {
         (None, None)
     } else {
-        (
-            Some(images.add(image(normal, false, true))),
-            Some(images.add(image(roughness, false, false))),
-        )
+        let (normals, finish) = relief_maps(normal, roughness);
+        (Some(images.add(normals)), Some(images.add(finish)))
     };
     let dry = Finish::new(i, false, 0.);
     StandardMaterial {
@@ -258,15 +283,26 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_slopes_broaden_the_highlight_without_changing_flat_ground() {
+        let finish = [255, 84, 0, 255].repeat(4);
+        let flat = [128, 128, 255, 255].repeat(4);
+        let ridged = [204, 128, 230, 255, 51, 128, 230, 255].repeat(2);
+        let offsets = [0, 4, 8, 12];
+        let (normal, smooth) = relief_texel(&flat, &finish, offsets);
+        assert_eq!(normal, [128, 128, 255, 255]);
+        assert_eq!(smooth, [255, 84, 0, 255]);
+        let (normal, rough) = relief_texel(&ridged, &finish, offsets);
+        assert_eq!(normal, [128, 128, 255, 255]);
+        assert!(rough[1] > smooth[1]);
+        assert_eq!([rough[0], rough[2], rough[3]], [255, 0, 255]);
+    }
+
+    #[test]
     fn all_original_battle_surfaces_decode_and_keep_linear_material_channels() {
         for i in 0..COUNT {
             let [albedo, normal, rough] = encoded(i);
-            for (bytes, srgb, norm) in [
-                (albedo, true, false),
-                (normal, false, true),
-                (rough, false, false),
-            ] {
-                let image = image(bytes, srgb, norm);
+            let (normals, finish) = relief_maps(normal, rough);
+            for (image, srgb) in [(image(albedo, true), true), (normals, false), (finish, false)] {
                 assert_eq!(image.texture_descriptor.size.width, 512);
                 assert_eq!(image.texture_descriptor.size.height, 512);
                 assert!(image.texture_descriptor.mip_level_count > 1);

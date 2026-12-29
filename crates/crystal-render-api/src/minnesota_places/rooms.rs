@@ -40,7 +40,7 @@ const MOSS: Inks = [
     [113, 144, 106],
     [70, 103, 94],
 ];
-const LOON: Inks = [
+const MARITIME: Inks = [
     [246, 245, 208],
     [180, 209, 191],
     [105, 151, 161],
@@ -260,7 +260,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         ),
         "MnDuluthLakeOutfitter" => (GOLD, &[(5, 4, CHECKOUT), (9, 4, CATTAILS), (5, 8, CANOE)]),
         "MnDuluthMaritimeCoop1F" => (
-            LOON,
+            MARITIME,
             &[(5, 4, CHECKOUT), (8, 8, WINDROSE), (6, 8, DORY), (11, 8, DORY)],
         ),
         "MnDuluthMaritimeCoop2F" => (

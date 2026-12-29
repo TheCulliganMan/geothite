@@ -11,6 +11,13 @@ pub(super) struct GrassUniform {
     pub height_scale: Vec4,
     /// Shared map-space anchor, inverse tile scale and quantized local wind magnitude.
     pub wind: Vec4,
+    /// World X/Z, contact radius and presence of a player actually on water.
+    pub wake: Vec4,
+    /// X powers machinery (-1 for the repaired but stationary mill),
+    /// Y permits aquarium swimming, Z is optic speed.
+    /// W holds the damp rope and CUT receipt in bits 0 and 1.
+    /// A negative value keeps the fittings still.
+    pub motion: Vec4,
 }
 
 /// Same anchored field as the lighting plane, but the last component
@@ -137,6 +144,8 @@ impl Rustle {
         let spring = (phase * std::f32::consts::TAU).sin() * (1.0 - phase);
         GrassUniform {
             wind: Vec4::ZERO,
+            wake: Vec4::ZERO,
+            motion: Vec4::ZERO,
             height_scale: Vec4::ZERO,
             contact: if self.radius > 0.0 && phase < 1.0 {
                 Vec4::new(

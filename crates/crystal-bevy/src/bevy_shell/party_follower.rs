@@ -85,7 +85,7 @@ impl Lead {
 }
 
 #[cfg(feature = "voxel-view")]
-fn shiny_palette(shell: &BevyRuntimeShell, token: &str) -> Option<VisualPokemonModelPalette> {
+pub(super) fn shiny_palette(shell: &BevyRuntimeShell, token: &str) -> Option<VisualPokemonModelPalette> {
     use super::{PokemonSpriteSide, load_pokemon_palette};
 
     let palette = |shiny| {

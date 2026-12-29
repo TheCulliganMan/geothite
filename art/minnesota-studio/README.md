@@ -4,6 +4,11 @@
 
 All 225 active Pokémon in the [regional Pokédex](../../planning/minnesota/pokemon/pokedex-order.json) have an animated, editable model. The tables list all 99 families in regional order. Select a name to open the Blender file. The gallery lets you switch between family portraits, sprite comparisons and four camera angles.
 
+The gallery and films show the Blender originals. The native game applies
+[a final sculpting pass](../../docs/art/animated-models.md#how-the-3d-renderer-presents-minnesota-pokémon)
+to these figures and frames the two portrait views independently. The
+individual Blender files retain the original poses and animation keys.
+
 ## Watching the animation
 
 The videos use Git LFS. If your checkout contains only pointers, run `git lfs pull --include="art/minnesota-studio/**/*.mp4"` from the repository root.

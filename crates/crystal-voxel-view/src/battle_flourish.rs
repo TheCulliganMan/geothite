@@ -3,11 +3,10 @@
 //! the release at the user's hands. Only the original script can show a hit.
 use std::f32::consts::{PI, TAU};
 
-use bevy::prelude::{Mesh, Quat, Transform, Vec3};
+use bevy::prelude::{Quat, Transform, Vec3};
 use crystal_render_api::{VisualBattleCue, VisualBattleCueKind, VisualBattleFrame};
 
 use crate::battle_layout::BattleSceneLayout;
-use crate::mesh::SurfaceMeshData;
 
 #[path = "battle_formation.rs"]
 mod formation;
@@ -31,22 +30,8 @@ pub(super) fn shot(cue: &VisualBattleCue) -> (f32, f32, f32) {
     )
 }
 
-/// A pair of tapered pyramids, shared by the whole pool. The brighter ridge
-/// is ahead of center, leaving a longer, translucent tail.
-pub(super) fn crystal() -> Mesh {
-    let mut mesh = SurfaceMeshData::default();
-    let belt = [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z].map(|p| p + Vec3::Y * 0.35);
-    for (i, &a) in belt.iter().enumerate() {
-        let b = belt[(i + 1) % belt.len()];
-        let tint = if i.is_multiple_of(2) { 1. } else { 0.68 };
-        for (tip, u, v, alpha) in [(Vec3::Y, b, a, 0.94), (Vec3::NEG_Y, a, b, 0.04)] {
-            let index = mesh.colors.len();
-            super::triangle(&mut mesh, tip, u, v, [tint, tint, tint, 0.86]);
-            mesh.colors[index] = [1.4, 1.4, 1.4, alpha];
-        }
-    }
-    mesh.into_mesh()
-}
+#[path = "battle_trail_surface.rs"]
+pub(super) mod surface;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Gesture {

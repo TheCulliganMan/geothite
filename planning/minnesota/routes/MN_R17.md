@@ -35,7 +35,7 @@ below are historical handoff snapshots; current runtime limits remain explicit.
 
 This **32×56-metatile** route replaces the repeated 64×144 twelve-map reserve
 with three clipped forest maps. Its identity is a daylight woodland passage:
-closed sedge channel, protected timber crossing and birdwatch deck, two old-tree
+closed sedge channel, protected timber crossing and lookout deck, two old-tree
 roosts, a small granite den, and a real ranger rest hut. Native Ilex Forest art
 supplies its foliage and building; the composition is individually authored.
 

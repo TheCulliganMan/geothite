@@ -36,15 +36,7 @@ pub(super) fn shape(bank: &str, id: u16) -> Option<Shape> {
     // These bank-specific plateau interiors are weathered rock, not generic
     // dirt paths. Keep the granular pixels, but make them the same mineral
     // as the surrounding cliff rather than isolated orange squares.
-    if matches!(
-        (bank, id),
-        ("mn_winter_iron_range", 0xab | 0xb3 | 0xb4)
-            | ("mn_north_shore", 0xf0..=0xf2)
-            | ("mn_outdoor_winter_stairs", 0xa1 | 0xa3 | 0xa4)
-            | ("mn_winter_north_shore", 0xab | 0xac | 0xad)
-            | ("mn_outdoor_johto_stairs", 0xbd..=0xbf)
-            | ("mn_winter_tamarack", 0xb0 | 0xb1 | 0xb3)
-    ) {
+    if super::super::super::route_geology::scree(bank, id) {
         return Some(Shape::Scree);
     }
     let normal = match bank {

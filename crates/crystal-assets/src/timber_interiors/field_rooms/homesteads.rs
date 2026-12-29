@@ -41,7 +41,7 @@ pub(super) fn fits(map: &str, cols: usize, rows: usize) -> bool {
 }
 
 pub(super) fn home(map: &str, x: usize, y: usize, cols: usize, _: u16) -> Option<Finish> {
-    let trout = ["workTroutA", "workTroutB", "workTroutC", "workTroutD"];
+    let rillbow = ["workRillbowA", "workRillbowB", "workRillbowC", "workRillbowD"];
     let paint = ["workPaintA", "workPaintB", "workPaintC", "workPaintD"];
     let tile = match (map, x, y) {
         ("MnR02ToolShed", 0 | 1, 2) => return Some(("gardenTools", "capitolWalnut")),
@@ -82,8 +82,8 @@ pub(super) fn home(map: &str, x: usize, y: usize, cols: usize, _: u16) -> Option
         ("MnDetroitLakesCanoeCabin" | "MnDetroitLakesRangerCabin", 0 | 1 | 8 | 9, 1) => base(x),
         ("MnLeechLakeFisherHouse" | "MnR15LakeCabin", 1 | 2, 3 | 4) => CHART[(y - 3) * 2 + x - 1],
         ("MnGrandMaraisArtistHouse", 1 | 2, 3 | 4) => paint[(y - 3) * 2 + x - 1],
-        ("MnGrandMaraisFisherHouse", 1 | 2, 3 | 4) => trout[(y - 3) * 2 + x - 1],
-        ("MnDriftlessFishingGuruHouse", 3 | 4, 3 | 4) => trout[(y - 3) * 2 + x - 3],
+        ("MnGrandMaraisFisherHouse", 1 | 2, 3 | 4) => rillbow[(y - 3) * 2 + x - 1],
+        ("MnDriftlessFishingGuruHouse", 3 | 4, 3 | 4) => rillbow[(y - 3) * 2 + x - 3],
         ("MnDriftlessFishingGuruHouse" | "MnPineCountryFishingGuruHouse", 2..=5, 0) => LAKE[x - 2],
         ("MnRiverValleyFishingGuruHouse", 0..=3, 0) => LAKE[x],
         ("MnBrainerdOutfitter", 5 | 6, 3 | 4) => CHART[(y - 3) * 2 + x - 5],

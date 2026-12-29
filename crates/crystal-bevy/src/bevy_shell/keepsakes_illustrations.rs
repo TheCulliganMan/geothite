@@ -28,6 +28,13 @@ mod towns;
 
 pub(super) use arrival::arrival;
 
+#[cfg(feature = "voxel-view")]
+pub(super) fn kitchen() -> Vec<u8> {
+    let mut frame = Canvas(vec![0; 160 * 96 * 4]);
+    frame.counter();
+    frame.0
+}
+
 pub(super) fn mother(skin: [u32; 3]) -> Vec<u8> {
     let mut frame = Canvas(vec![0; 160 * 96 * 4]);
     frame.mother(skin);

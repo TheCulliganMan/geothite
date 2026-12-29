@@ -256,6 +256,25 @@ fn water_emitters(rig: &SpeciesRig) -> Vec<Emitter> {
     if rig.species.name() != "kettlurk" {
         return Vec::new();
     }
+    if let Some(roots) = rig.studio.as_ref().and_then(|performance| performance.spray) {
+        // The first three roots are the breaking wave and two stream
+        // spurs. Two side sheets and a shorter collar fall follow them.
+        return roots.into_iter().enumerate().map(|(slot, i)| {
+            let (kind, height, width) = match slot {
+                0..=2 => (Kind::WaterSpray, 0.118, 0.098),
+                3..=4 => (Kind::WaterSheet, 0.31, 0.103),
+                _ => (Kind::WaterSheet, 0.255, 0.132),
+            };
+            Emitter {
+                root: Vec3::from_array(rig.neutral.positions[i]),
+                joints: rig.joint_indices[i],
+                weights: rig.joint_weights[i],
+                height,
+                width,
+                kind,
+            }
+        }).collect();
+    }
     let highest = |part: &crate::species_rig::Anatomy| {
         part.vertices.clone().max_by(|&a,&b|
             rig.neutral.positions[a][1].total_cmp(&rig.neutral.positions[b][1])).unwrap()

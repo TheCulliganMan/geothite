@@ -95,23 +95,7 @@ impl GameDataSet {
                 // Land-facing faces use the native narrow shore glyphs,
                 // continuously along each land edge, rather than blue foam
                 // inside the river. Preserve full water traversal.
-                let mut draw = water;
-                for row in 0..4 {
-                    for col in 0..4 {
-                        let glyph = if (row == 0 && mask & 1 != 0) || (row == 3 && mask & 4 != 0) {
-                            Some(0x33)
-                        } else if col == 0 && mask & 8 != 0 {
-                            Some(0x33)
-                        } else if col == 3 && mask & 2 != 0 {
-                            Some(0x54)
-                        } else {
-                            None
-                        };
-                        if let Some(g) = glyph {
-                            draw[row * 4 + col] = g;
-                        }
-                    }
-                }
+                let draw = crystal_core::northstar::shiner::shore(water, mask);
                 let new = u8::try_from(235 + masks.len())?;
                 masks.insert(mask, u16::from(new));
                 art.extend(draw);

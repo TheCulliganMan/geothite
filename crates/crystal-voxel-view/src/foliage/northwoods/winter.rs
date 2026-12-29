@@ -87,7 +87,7 @@ mod tests {
             for at in [[0, 0], [42, 16], [-6, 32]] {
                 let build = |tree: Tree| {
                     let mut mesh = SurfaceMeshData::default();
-                    let detail = tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at);
+                    let detail = tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at, [false; 4]);
                     mesh.cutaway_ranges.push(0..mesh.positions.len());
                     (mesh, detail)
                 };

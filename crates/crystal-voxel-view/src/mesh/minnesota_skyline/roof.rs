@@ -157,38 +157,6 @@ impl Roof<'_> {
         self.block([0., 4.5, 0.], [0.14, 0.36, 0.14], BRASS);
     }
 
-    pub(super) fn beacon(&mut self, stripe: Paint) {
-        for (a, b, paint) in [
-            ([-1., 1.26], [1., 1.1], SNOW),
-            ([1., 1.1], [1.6, 1.05], stripe),
-            ([1.6, 1.05], [2.45, 0.98], SNOW),
-            ([2.45, 0.98], [2.69, 1.35], IRON),
-            ([2.69, 1.35], [2.84, 1.35], stripe),
-            ([2.84, 1.35], [2.86, 0.83], IRON),
-            ([2.86, 0.83], [4.12, 0.83], LAMP),
-            ([4.12, 0.83], [4.12, 1.14], IRON),
-            ([4.12, 1.14], [4.29, 1.14], IRON),
-            ([4.29, 1.14], [5.02, 0.09], stripe),
-        ] {
-            self.course(0., a, b, paint);
-        }
-        for i in 0..8 {
-            let (s, c) = (i as f32 * FRAC_PI_4).sin_cos();
-            self.block([0.82 * s, 3.5, 0.82 * c], [0.105, 1.31, 0.105], IRON);
-        }
-        // The gallery rail projects beyond the glass, with a post at each
-        // joint, so the roof lantern reads clearly against the sky.
-        for i in 0..12 {
-            let point = |j: usize, h: f32| {
-                let (s, c) = (TAU * (j % 12) as f32 / 12.).sin_cos();
-                Vec3::new(1.27 * s, h, 1.27 * c)
-            };
-            self.beam(point(i, 2.8), point(i, 3.32), 0.067, IRON);
-            self.beam(point(i, 3.31), point(i + 1, 3.31), 0.078, IRON);
-        }
-        self.block([0., 5.06, 0.], [0.2, 0.46, 0.2], BRASS);
-        self.block([0., 0.4, 1.15], [0.34, 0.52, 0.16], IRON);
-    }
 
     pub(super) fn clock(&mut self, casing: Paint, cap: Paint) {
         self.block([0., 0.68, 0.], [1.94, 2.65, 1.36], casing);
@@ -358,11 +326,5 @@ impl Roof<'_> {
             let q = Vec3::new(x + 0.637, b, 0.);
             self.beam(p, q, 0.147, COPPER);
         }
-    }
-
-    pub(super) fn hearth(&mut self) {
-        self.block([3.7, 0.48, -0.54], [0.84, 2.24, 0.87], TIMBER);
-        self.block([3.7, 1.58, -0.54], [1.06, 0.23, 1.1], SNOW);
-        self.block([3.7, 1.78, -0.54], [0.43, 0.25, 0.44], IRON);
     }
 }

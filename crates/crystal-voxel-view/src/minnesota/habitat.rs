@@ -83,6 +83,34 @@ pub(crate) fn origin(map: &str) -> [f32; 2] {
 }
 
 impl Habitat {
+    pub(crate) fn oak_openings(point: [f32; 2]) -> Self {
+        let meadow = prairie_weight(point);
+        if meadow > 0.70 {
+            Self::Prairie
+        } else if meadow > 0.23 {
+            Self::Bluffs
+        } else {
+            Self::Pine
+        }
+    }
+
+    pub(crate) fn preserve(point: [f32; 2]) -> Self {
+        let part = Preserve::at(point);
+        if part.east >= 0.5 {
+            if part.quiet >= 0.5 {
+                Self::Lakes
+            } else {
+                Self::Granite
+            }
+        } else if part.marsh >= 0.5 {
+            Self::Fen
+        } else if part.thicket >= 0.5 {
+            Self::Thicket
+        } else {
+            Self::Pine
+        }
+    }
+
     pub(crate) fn at(map: &str, [x, z]: [f32; 2]) -> Self {
         if super::prairie(map) {
             return Self::Prairie;
@@ -113,33 +141,11 @@ impl Habitat {
             | "MnBrainerd"
             | "MnDetroitLakesApproach"
             | "MnDetroitLakes" => Self::Lakes,
-            "MnR19" => {
-                let meadow = prairie_weight([x, z + origin(map)[1]]);
-                if meadow > 0.70 {
-                    Self::Prairie
-                } else if meadow > 0.23 {
-                    Self::Bluffs
-                } else {
-                    Self::Pine
-                }
-            }
+            "MnR19" => Self::oak_openings([x, z + origin(map)[1]]),
             "MnR20" | "MnRainyRiverIcefields" => Self::Tamarack,
             "MnBoundarySafari" => {
                 let [left, top] = origin(map);
-                let part = Preserve::at([x + left, z + top]);
-                if part.east >= 0.5 {
-                    if part.quiet >= 0.5 {
-                        Self::Lakes
-                    } else {
-                        Self::Granite
-                    }
-                } else if part.marsh >= 0.5 {
-                    Self::Fen
-                } else if part.thicket >= 0.5 {
-                    Self::Thicket
-                } else {
-                    Self::Pine
-                }
+                Self::preserve([x + left, z + top])
             }
             "MnWinona" | "MnRochester" | "MnMinneapolis" | "MnStPaul" | "MnStCloud"
             | "MnStateFairgrounds" => Self::Town,

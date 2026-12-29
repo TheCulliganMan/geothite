@@ -2,6 +2,33 @@
 //! two copies of the same metatile can carry completely different furniture.
 //! Identify each 16px section by its drawing rather than its collision ID.
 
+mod drawings;
+mod farm;
+mod flooring;
+mod panes;
+mod wings;
+
+pub use drawings::{Drawing, Mount, drawing, open, outside, room_drawing, shop_wall, stock};
+pub use farm::Farm;
+pub use flooring::{Binding, Finish, Flooring, binding, flooring};
+pub use panes::{Pane, pane, shop_window};
+pub use wings::{bay, service_bay};
+
+/// Live inputs to regional instruments, independent of outdoor lighting.
+#[derive(bevy::prelude::Resource, Default, Clone, Copy, PartialEq, Eq)]
+pub struct RoomInstruments {
+    /// Minutes after midnight, or absent outside the regional client.
+    pub minute: Option<u16>,
+    /// The Grand Marais harbor circuit has power. Split Rock is mechanical.
+    pub harbor_power: bool,
+    /// The Leech Lake diarist has felt moisture on the end of the rope.
+    pub damp_rope: bool,
+    /// The Grand Rapids millwright's demonstration wheel has been repaired.
+    pub mill_repaired: bool,
+    /// The player has received the keeper's CUT disc.
+    pub has_cut: bool,
+}
+
 /// Complete furnishings assembled from the timber sheet's illustrated sections.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Fixture {
@@ -17,6 +44,8 @@ pub enum Fixture {
     Chandelier,
     /// Panes above the patch of sunlight.
     Window,
+    /// Wooded view over the built-in reading seat.
+    ReadingWindow,
     /// Bench beneath the panes.
     WindowSeat,
 }
@@ -47,66 +76,42 @@ const SECTIONS: &[(&str, Fixture, usize, usize)] = &[
     ("chandelierNE", Fixture::Chandelier, 1, 0),
     ("morningLightNW", Fixture::Window, 0, 0),
     ("morningLightNE", Fixture::Window, 1, 0),
-    ("windowSeatNW", Fixture::Window, 0, 0),
-    ("windowSeatNE", Fixture::Window, 1, 0),
+    ("windowSeatNW", Fixture::ReadingWindow, 0, 0),
+    ("windowSeatNE", Fixture::ReadingWindow, 1, 0),
     ("windowSeatSW", Fixture::WindowSeat, 0, 0),
     ("windowSeatSE", Fixture::WindowSeat, 1, 0),
 ];
 
-/// A modeled accent placed on an existing piece of furniture. Each has a
-/// corresponding illustration on its own 16px quadrant.
+/// Patchwork chosen by the bedspread ink in a residential drawing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Detail {
-    /// Wall sconce.
-    Lantern,
-    /// Bookcase or stack of volumes.
-    Books,
-    /// Textile bobbins on the sewing cabinet.
-    Spools,
-    /// Two hinged pages.
-    OpenBook,
-    /// Ceramic mug.
-    Cup,
-    /// Glazed jar or bottle.
-    Jar,
-    /// Brush pot with a fan of brushes.
-    Brushes,
-    /// Desk lamp with a fabric shade.
-    Lamp,
-    /// Lidded kettle with a pouring spout.
-    Kettle,
-    /// Pillow at the head of a quilt.
-    Pillow,
-    /// Local flowers above a pot.
-    Flowers,
+pub enum Quilt {
+    /// Green log cabins.
+    Pine,
+    /// Red sawtooth star.
+    Rose,
+    /// Blue lake diamonds.
+    Lake,
+    /// Yellow half-square triangles.
+    Wheat,
+    /// Violet cross.
+    Heather,
 }
 
-const DETAILS: &[(&str, Detail)] = &[
-    ("lantern", Detail::Lantern),
-    ("books", Detail::Books),
-    ("hymnals", Detail::Books),
-    ("folders", Detail::Books),
-    ("dispatch", Detail::Books),
-    ("spools", Detail::Spools),
-    ("pickles", Detail::Jar),
-    ("lanternShelf", Detail::Lantern),
-    ("mixedBooks", Detail::Books),
-    ("stack", Detail::Books),
-    ("book", Detail::OpenBook),
-    ("cup", Detail::Cup),
-    ("mug", Detail::Cup),
-    ("jar", Detail::Jar),
-    ("bottle", Detail::Jar),
-    ("crock", Detail::Jar),
-    ("brushes", Detail::Brushes),
-    ("lamp", Detail::Lamp),
-    ("kettle", Detail::Kettle),
-    ("teapot", Detail::Kettle),
-    ("pillow", Detail::Pillow),
-    ("potrose", Detail::Flowers),
-    ("potdaisy", Detail::Flowers),
-    ("potiris", Detail::Flowers),
-];
+/// Quilt woven into a tagged bed foot. Other furniture and unmarked
+/// squares have no bedspread, even on a reused bedroom block.
+pub fn quilt(tile_index: u16) -> Option<Quilt> {
+    let Drawing { name, mount: Mount::Single } = drawing(tile_index)? else {
+        return None;
+    };
+    match name {
+        "bedSpread2" => Some(Quilt::Pine),
+        "bedSpread3" => Some(Quilt::Rose),
+        "bedSpread4" => Some(Quilt::Lake),
+        "bedSpread5" => Some(Quilt::Wheat),
+        "bedSpread7" => Some(Quilt::Heather),
+        _ => None,
+    }
+}
 
 /// Returns a visual source index for all four glyphs in an illustrated
 /// section, or `None` to retain the original glyph index.
@@ -116,30 +121,15 @@ pub fn furniture(tile_name: &str) -> Option<u16> {
         .strip_prefix("hall")
         .or_else(|| tile_name.strip_prefix("gallery"))
         .unwrap_or(tile_name);
-    let i = if let Some(i) = SECTIONS.iter().position(|s| s.0 == tile_name) {
-        i
-    } else {
-        let subject = [
-            "leftBench",
-            "rightBench",
-            "leftApron",
-            "rightApron",
-            "display",
-            "trough",
-        ]
-        .iter()
-        .find_map(|prefix| tile_name.strip_prefix(*prefix))
-        .unwrap_or(tile_name);
-        SECTIONS.len() + DETAILS.iter().position(|s| s.0 == subject)?
-    };
-    BASE.checked_add(u16::try_from(i).ok()?)
+    if let Some(i) = SECTIONS.iter().position(|s| s.0 == tile_name) {
+        return BASE.checked_add(u16::try_from(i).ok()?);
+    }
+    if tile_name.contains("View") {
+        return panes::index(tile_name);
+    }
+    drawings::index(tile_name)
 }
 
-/// Looks up an accessory by visual source index, ignoring ordinary glyphs.
-pub fn detail(tile_index: u16) -> Option<Detail> {
-    let index = usize::from(tile_index.checked_sub(BASE)?).checked_sub(SECTIONS.len())?;
-    DETAILS.get(index).map(|s| s.1)
-}
 
 /// Resolves a tagged glyph to its fixture and 16px section coordinates.
 /// Both stools use the same drawing, so both report section (0, 1).

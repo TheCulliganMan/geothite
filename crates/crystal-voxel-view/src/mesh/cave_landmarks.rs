@@ -4,6 +4,8 @@
 use bevy::math::Vec3;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 mod ore_native;
+mod outcrops;
+mod passage;
 
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, cave_formations, cave_reliefs, new_bark,
@@ -167,6 +169,13 @@ fn chamber(map: &str) -> Option<Chamber> {
         // Exact upper iron gallery inlays now come from the native cell
         // source, not arbitrary amber crystals / wood-like column motifs.
         "MnR10Cave1F" => (0x703446, 0xb96c56, 0x60edc1, Calcite, &[]),
+        "MnR10CaveB1F" => (
+            0x633947,
+            0xb47d5b,
+            0xffb247,
+            Lantern,
+            &[(13, 2), (23, 2), (27, 2), (35, 6), (5, 16), (19, 20), (31, 20), (5, 24)],
+        ),
         "MnR12Cave1F" => (
             0x303f67,
             0x8a9abc,
@@ -181,12 +190,26 @@ fn chamber(map: &str) -> Option<Chamber> {
             Fungus,
             &[(5, 20), (9, 14), (5, 10), (15, 6)],
         ),
+        "MnR13CaveB1F" => (
+            0x244d51,
+            0x93ad91,
+            0x5ce2ba,
+            Fungus,
+            &[(7, 2), (17, 2), (21, 4), (27, 6), (3, 10), (5, 20), (13, 22)],
+        ),
         "MnR17Cave1F" => (
             0x503d62,
             0xa892af,
             0xe099ff,
             Fungus,
             &[(5, 24), (7, 20), (11, 8), (17, 6), (31, 8)],
+        ),
+        "MnR17CaveB1F" => (
+            0x47365d,
+            0xa28eb2,
+            0xce96fc,
+            Calcite,
+            &[(7, 2), (17, 2), (25, 4), (33, 4), (11, 8), (3, 20), (29, 20), (15, 24)],
         ),
         "MnR17CaveB2F" => (
             0x385780,
@@ -305,6 +328,7 @@ pub(crate) fn reflected_light(map: &str) -> Option<Vec3> {
 struct WallShade<'a> {
     grid: &'a GridGeometry,
     corners: Vec<f32>,
+    solid: Vec<bool>,
 }
 
 impl<'a> WallShade<'a> {
@@ -335,7 +359,32 @@ impl<'a> WallShade<'a> {
                 }
             }
         }
-        Self { grid: g, corners }
+        let solid = claims.iter().map(|&claim| claim == rock).collect();
+        Self { grid: g, corners, solid }
+    }
+
+    /// A narrow light can spill along a wall but cannot cross a second
+    /// solid wall into another corridor. Sample between the two sockets,
+    /// leaving the sculpted overhang at each endpoint out of the test.
+    fn transmission(&self, point: Vec3, ray: Vec3) -> f32 {
+        let span = ray.x.abs().max(ray.z.abs());
+        if span <= 1.55 {
+            return 1.;
+        }
+        let g = self.grid;
+        let count = (span * 1.37).ceil() as usize;
+        for i in 1..count {
+            let p = point + ray * (i as f32 / count as f32);
+            let u = (p.x * g.tile_height - g.origin_x) / g.tile_width;
+            let v = p.z - g.origin_z / g.tile_height;
+            if u < 0. || v < 0. || u >= g.width as f32 || v >= g.height as f32 {
+                continue;
+            }
+            if self.solid[v as usize * g.width + u as usize] {
+                return 0.075;
+            }
+        }
+        1.
     }
 
     fn sample(&self, [x, _, z]: [f32; 3]) -> f32 {
@@ -375,8 +424,13 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
         let base = match kind {
             2 | 3 | 10 => {
                 let strata = new_bark::meadow_noise(x * 0.19, z * 0.19);
-                let layer = (p.y * 3.8 + strata * 4. + x * 0.38 - z * 0.23).sin();
-                let seam = ((layer - 0.68) * 3.1).max(0.) * (0.46 + strata).max(0.);
+                // Keep broad mineral inclusions here. Only the surface
+                // shader resolves individual beds on the folded wall.
+                let layer = new_bark::meadow_noise(
+                    x * 0.28 + p.y * 0.17 + 43.,
+                    z * 0.31 - p.y * 0.26,
+                );
+                let seam = ((layer + strata * 0.57) * 2.4).clamp(0., 1.);
                 let face = 0.70 + 0.32 * normal.y + 0.21 * normal.z - 0.14 * normal.x;
                 let depth = (p.y * 0.55).clamp(0.25, 1.);
                 let crest = ((p.y - 3.) * 0.42).clamp(0., 1.);
@@ -384,7 +438,7 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
                 let cap = if kind == 3 {
                     room.dust * 0.86
                 } else {
-                    room.bedrock * 0.52
+                    room.bedrock * 0.46
                 };
                 mineral.lerp(cap, crest) * face * depth * (1. + strata * 0.54)
             }
@@ -402,7 +456,7 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
                 let shoulder = ((p.y - 0.8) * 0.86).clamp(0., 0.65);
                 room.dust.lerp(room.bedrock, shoulder)
                     * brightness
-                    * (0.95 + silt * 0.13)
+                    * (0.87 + silt * 0.26)
                     * (0.54 + normal.y.max(0.) * 0.46)
             }
             6 | 7 | 9 | 14 => {
@@ -420,19 +474,47 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
             }
             _ => continue,
         };
-        let mut pigment = base.lerp(source, if kind == 8 { 0.32 }
-            else if room.ore_gallery && matches!(kind,4|5|12) { 0.075 }
-            else { 0.19 });
+        let balance = match kind {
+            5 => 0.47,
+            8 => 0.42,
+            4 | 12 => 0.075,
+            _ => 0.19,
+        };
+        let mut pigment = base.lerp(source, balance);
+        if matches!(kind, 5 | 8) {
+            // Keep the common frost sample from ice_ground on both sides
+            // of a stop. In the open the two surfaces keep separate hues.
+            let rime = ((source.x - 0.317) * 14.).clamp(0., 1.)
+                * ((source.y - 0.405) * 6.9).clamp(0., 1.);
+            let lip = source * Vec3::new(1.11, 1.004, 1.10) + room.light * 0.116;
+            pigment = pigment.lerp(lip, rime);
+        }
         if matches!(kind, 4 | 5 | 8 | 12) {
             let contact = shade.sample(surface.positions[i]);
-            let strength = if kind == 8 { 0.24 } else { 0.33 };
-            pigment *= 1. - strength * contact;
+            let strength = if matches!(kind, 5 | 8) { 0.33 } else { 0.46 };
+            let edge = strength * contact;
+            let reflected = room.bedrock * room.dust * 0.32;
+            pigment = pigment.lerp(reflected, edge);
+        } else if matches!(kind, 2 | 3 | 10) && p.y > 3. {
+            // A low silhouette of catch light along the lip. Unexposed
+            // stone recedes to a cool silhouette beyond the room boundary.
+            let lip = shade.sample(surface.positions[i]);
+            let top = ((p.y - 3.) * 0.58).min(1.) * normal.y.max(0.);
+            let loss = if kind == 3 { 0.35 } else { 0.72 };
+            pigment *= 1. - loss * top * (1. - lip);
+            pigment += room.dust * (lip * lip * top * 0.066);
         }
         for &light in lights {
-            let d = (light - p).length_squared();
+            let ray = light - p;
+            let d = ray.length_squared();
             if d < LIGHT_REACH_SQUARED {
-                let falloff = (1. - d / LIGHT_REACH_SQUARED).powi(2) / (1. + 0.24 * d);
-                pigment += (room.light * 0.39 + base * room.light * 0.72) * falloff;
+                let diffuse = (ray.dot(normal) / (d + 0.25).sqrt()).max(0.);
+                let reach = (1. - d / LIGHT_REACH_SQUARED).powi(2) * shade.transmission(p, ray);
+                let spill = reach * (0.21 + 1.09 * diffuse) / (1. + 0.21 * d);
+                let scatter = room.light * (Vec3::splat(0.24) + 1.12 * base);
+                let highlight = room.light.lerp(Vec3::ONE, 0.28) * reach
+                    * (0.096 + 0.21 * diffuse) / (1. + 0.56 * d);
+                pigment += scatter * spill + highlight;
             }
         }
         color[..3].copy_from_slice(&pigment.to_array());
@@ -480,7 +562,9 @@ pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame,
     let mut lights = if room.ore_gallery {
         ore_native::append(mesh,frame,cells,g)
     } else {
-        cave_reliefs::append(mesh, frame, g, room.bedrock, room.dust, room.light);
+        outcrops::append(mesh, frame, cells, g, &room);
+        passage::append(&mut mesh.solid, frame, cells, g);
+        cave_reliefs::append(mesh, frame, g, room.light);
         Vec::with_capacity(room.sites.len())
     };
     for &(x, y) in room.sites {

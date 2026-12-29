@@ -2,8 +2,13 @@
 //! Positions belong to the map that owns the surface, including at a connection.
 
 mod landmarks;
+pub mod lower_passage;
 mod outdoors;
 mod rooms;
+mod survey;
+
+pub use landmarks::{Inlay, inlay};
+pub use survey::{Survey, survey};
 
 /// A flat drawing on a room floor, path, or water surface.
 #[derive(Clone, Copy, Debug)]
@@ -44,10 +49,58 @@ impl Print {
 /// Visit the authored details of a compiled Minnesota map in paint order.
 /// Other regions and unknown names produce no drawings.
 pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
+    draw_details(map, &mut |print, _| put(print));
+}
+
+/// Outdoor artwork retains its identity across palette and seasonal changes.
+/// Indoor floor art and landmark diagrams use their own routing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutdoorDetail {
+    Lily,
+    Eddy,
+    Wake,
+    Shimmer,
+    Shoal,
+    WhiteCap,
+    Aster,
+    Sedge,
+    Fern,
+    Clover,
+    Maple,
+    Wheat,
+    LoobitTracks,
+    VelvawnTracks,
+    Shale,
+    Frost,
+    Drift,
+    Shards,
+    SpireImprint,
+    Thistle,
+    PineSeal,
+    Millwheel,
+    Sail,
+    NorthStar,
+    Rosette,
+    Arch,
+    Braid,
+    Slabs,
+    Seams,
+    Pennants,
+    VelvawnSnow,
+    LoobitSnow,
+    Slate,
+    RedSlag,
+    Care,
+    Shop,
+    Cup,
+}
+
+/// Visit the same artwork as [`draw`] with its outdoor motif when applicable.
+pub fn draw_details(map: &str, put: &mut impl FnMut(Print, Option<OutdoorDetail>)) {
     if map.starts_with("Mn") {
-        outdoors::draw(map, put);
-        rooms::draw(map, put);
-        landmarks::draw(map, put);
+        outdoors::draw(map, &mut |print, motif| put(print, Some(motif)));
+        rooms::draw(map, &mut |print| put(print, None));
+        landmarks::draw(map, &mut |print| put(print, None));
     }
 }
 
@@ -232,7 +285,7 @@ mod tests {
                 winter+=1;
                 assert_eq!(super::seasonal_ground_inks(&p,false,false,false),None);
                 assert_eq!(super::seasonal_ground_inks(&p,true,false,false),Some(p.inks));
-                assert_eq!(super::seasonal_ground_inks(&p,true,false,true),None,"no paw or frost print on liquid");
+                assert_eq!(super::seasonal_ground_inks(&p,true,false,true),None,"no track or frost print on liquid");
                 assert_eq!(super::seasonal_ground_inks(&p,true,true,false),None,"native ice and rod holes retain own art");
             }
         });

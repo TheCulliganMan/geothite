@@ -22,13 +22,23 @@ struct Edge {
     to: f32,
     path_positive: bool,
     regional: bool,
+    level: bool,
 }
 impl GroundBlend {
     pub(super) fn material_at(&self, p: [f32; 3], g: &GridGeometry) -> Option<GroundMaterial> {
         cell_at(g, p[0], p[2]).and_then(|i| self.materials.get(i).copied().flatten())
     }
     /// Return the path's west, east, north and south level lawn boundaries.
-    pub(super) fn lawn_sides(&self, [w, e, n, s]: [f32; 4], g: &GridGeometry) -> [bool; 4] {
+    pub(super) fn lawn_sides(&self, bounds: [f32; 4], g: &GridGeometry) -> [bool; 4] {
+        self.sides(bounds, g, false)
+    }
+
+    /// Physical plants and snow may straddle only an entire level pair.
+    pub(super) fn trail_sides(&self, bounds: [f32; 4], g: &GridGeometry) -> [bool; 4] {
+        self.sides(bounds, g, true)
+    }
+
+    fn sides(&self, [w, e, n, s]: [f32; 4], g: &GridGeometry, level: bool) -> [bool; 4] {
         let mut sides = [false; 4];
         let Some(i) = cell_at(g, (w + e) * 0.5, (n + s) * 0.5) else {
             return sides;
@@ -41,6 +51,9 @@ impl GroundBlend {
         }
         for &index in &self.cells[i] {
             let edge = &self.edges[index];
+            if level && !(edge.regional && edge.level) {
+                continue;
+            }
             let side = edge.axis + usize::from(!edge.path_positive);
             let from = if edge.axis == 0 { n } else { w };
             if (edge.line - [w, e, n, s][side]).abs() < 0.001 && (edge.from - from).abs() < 0.001 {
@@ -136,6 +149,10 @@ impl GroundBlend {
                         to,
                         path_positive,
                         regional,
+                        level: heights[i]
+                            .iter()
+                            .chain(&heights[other])
+                            .all(|h| (*h - heights[i][0]).abs() < 0.001),
                     });
                     // A band narrower than a cell reaches the facing pair
                     // and the four cells touching its ends. Keep the old
@@ -186,6 +203,14 @@ impl GroundBlend {
         cell_at(g, p[0], p[2])
             .and_then(|i| self.cells.get(i))
             .is_some_and(|v| !v.is_empty())
+    }
+
+    /// Signed displacement, in source cells, from the straight path edge
+    /// toward its lawn. The shoulder paint and the plants share this line.
+    pub(super) fn wear([x, z]: [f32; 2]) -> [f32; 3] {
+        let patch = meadow_noise(x * 0.76 - 8., z * 0.76 + 11.);
+        let grit = meadow_noise(x * 2.58 + 23., z * 2.58 - 51.);
+        [0.09 + 0.73 * patch + 0.29 * grit, patch, grit]
     }
     #[cfg(test)]
     pub(super) fn color(

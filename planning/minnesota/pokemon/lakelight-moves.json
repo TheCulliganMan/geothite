@@ -109,10 +109,11 @@
     },
     {
       "id": "LOON_ECHO",
-      "display_name": "Loon Echo",
+      "display_name": "Lake Echo",
+      "archive_name": "Loon Echo",
       "kind": "signature",
       "category": "special",
-      "description": "Echoes a haunting loon call. 30% chance to confuse the foe.",
+      "description": "Reverloon's call comes back from every shore. It has a 30% chance to confuse the foe.",
       "battle": {
         "source_index": 284,
         "name": "LOON_ECHO",

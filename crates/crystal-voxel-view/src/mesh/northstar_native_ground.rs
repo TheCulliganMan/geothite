@@ -9,6 +9,15 @@ pub(super) fn material(s: &VisualTileSource) -> Option<GroundMaterial> {
     if s.subtile_column >= 4 || s.subtile_row >= 4 {
         return None;
     }
+    if crystal_render_api::northern_districts::entry_paver(
+        &s.tileset_id,
+        s.metatile_id,
+        s.subtile_column,
+        s.subtile_row,
+        s.tile_index,
+    ) {
+        return Some(GroundMaterial::Pavers);
+    }
     let key = (s.tileset_id.as_ref(), s.metatile_id);
     let (drawing, masks) = ROWS
         .binary_search_by_key(&key, |r| (r.0, r.1))

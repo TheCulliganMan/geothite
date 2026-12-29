@@ -1,6 +1,7 @@
-//! Cosmetic, non-interactive residents of open grass and lake water. Every
-//! visitor has to occur in the local encounter table at this time of day
-//! and have its own installed, directional 16 px overworld bank.
+//! Cosmetic, non-interactive Pokémon in tall grass and open lake water.
+//! Both views draw on the same encounter slots, local zone and story gates.
+#[cfg(feature = "voxel-view")]
+pub(in crate::bevy_shell) mod sightings;
 use std::collections::BTreeMap;
 
 use image::RgbaImage;
@@ -21,6 +22,7 @@ const FORAGERS: &[&str] = &[
     "TESSLARV", "TUSSNIP", "WADEBUD", "TAPDUCK", "PIPBOOM", "OATLET", "BLUESTIP",
     "CRISPIP", "FLAPIP", "PASQUIB", "CHORIP", "MAYQUIP", "RUSTLEBEE", "CROOKIT",
     "OWLETCH", "SMOULDEN", "HATCHRUSH", "MOTHOSAIC", "LATCHQUILL", "RIMEPELT", "PATCHEBEE",
+    "DAKOTASKIP", "VANECHICK", "BURROWBILL", "SNOWPIP", "MIDGEBIT",
 ];
 
 #[derive(Default)]
@@ -51,7 +53,7 @@ impl Range {
         }
         let seed = variation(x, y);
         // A world-anchored sampling lattice sets a minimum distance between
-        // animals. A single patch can support only one run per rank.
+        // Pokémon. A single patch can support only one run per rank.
         if water {
             if x % 9 != (variation(y, 27) % 7) as i32 || y % 7 != 3 || seed % 3 == 1 {
                 return None;
@@ -75,6 +77,39 @@ impl Range {
             return None;
         }
         Some(Self { x, y, length: (span as i32 - 1) * 16, seed, water })
+    }
+
+    fn species(
+        &self,
+        shell: &BevyRuntimeShell,
+        snapshot: &crystal_runtime::RuntimeShellSnapshot,
+        morning: bool,
+        night: bool,
+        visit: usize,
+    ) -> Option<&'static str> {
+        let data = shell.shell.runtime().data();
+        let wild = data.wild_encounters.get(&snapshot.overworld.map_name)?;
+        let table = if self.water {
+            wild.water.as_ref()
+        } else {
+            wild.zone_at(self.x as i16, self.y as i16).map(|z| &z.grass).or(wild.grass.as_ref())
+        };
+        let table = table?;
+        let slots = if night {
+            &table.night
+        } else if morning {
+            &table.morning
+        } else {
+            &table.day
+        };
+        let choices = if self.water { SWIMMERS } else { FORAGERS };
+        let offset = self.seed.wrapping_add(visit) % choices.len();
+        choices.iter().cycle().skip(offset)
+            .take(choices.len()).find(|&&id| {
+                slots.iter().any(|slot| slot.species == id)
+                    && (crystal_assets::StarterHabitats::starter(id).is_none()
+                        || !super::super::regional_dex_areas::starter_habitats(snapshot).locked(id))
+            }).copied()
     }
 
     pub(super) fn paint(
@@ -103,30 +138,7 @@ impl Range {
         if *revision != shell.snapshot_revision {
             return;
         }
-        let data = shell.shell.runtime().data();
-        let Some(wild) = data.wild_encounters.get(&snapshot.overworld.map_name) else { return };
-        let table = if self.water {
-            wild.water.as_ref()
-        } else {
-            wild.zone_at(self.x as i16, self.y as i16).map(|z| &z.grass).or(wild.grass.as_ref())
-        };
-        let Some(table) = table else { return };
-        let slots = if window.night {
-            &table.night
-        } else if morning {
-            &table.morning
-        } else {
-            &table.day
-        };
-        let choices = if self.water { SWIMMERS } else { FORAGERS };
-        let offset = self.seed.wrapping_add(local / cycle) % choices.len();
-        let Some(&species) = choices.iter().cycle().skip(offset)
-            .take(choices.len()).find(|&&id| {
-                slots.iter().any(|slot| slot.species == id)
-                    && (crystal_assets::StarterHabitats::starter(id).is_none()
-                        || !super::super::regional_dex_areas::starter_habitats(snapshot).locked(id))
-            })
-        else {
+        let Some(species) = self.species(shell, snapshot, morning, window.night, local / cycle) else {
             return;
         };
         let bank = album.banks.entry(species).or_insert_with(|| {

@@ -42,7 +42,6 @@ pub(super) fn finish(
     }
     let (counter, trade, roof, siding, trim) = match (town, door) {
         ("MnStPaul", [11, 9]) => (Lantern, Tickets, COPPER, OXIDE, STONE),
-        ("MnStPaul", [17, 13]) => (Steps, Tickets, OXIDE, SPRUCE, CREAM),
         ("MnStPaul", [11, 13]) => (Arcade, Tickets, BLUE, TIMBER, STONE),
         ("MnStPaul", [17, 25]) => (Lantern, Tickets, SLATE, SPRUCE, CREAM),
         ("MnStPaul", [21, 19]) => (Arcade, Tickets, OXIDE, BLUE, CREAM),
@@ -463,7 +462,6 @@ mod tests {
         for (town, door) in [
             ("MnStPaul", [11, 9]),
             ("MnStPaul", [11, 13]),
-            ("MnStPaul", [17, 13]),
             ("MnStPaul", [17, 25]),
             ("MnStPaul", [21, 19]),
             ("MnStPaul", [5, 11]),

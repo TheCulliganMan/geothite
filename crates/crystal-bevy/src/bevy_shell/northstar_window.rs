@@ -13,6 +13,8 @@ const PINE: Ink = [29, 94, 105];
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(super) enum Scene {
     Mother(super::northstar_field::Skin),
+    #[cfg(feature = "voxel-view")]
+    Kitchen,
     Station,
     Partner(Starter),
 }
@@ -65,6 +67,13 @@ pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
     speakers: std::collections::HashMap<String, Handle<Image>>,
+    #[cfg(feature = "voxel-view")]
+    pub(super) portrait_plate: Option<(
+        String,
+        super::northstar_cast::Illustration,
+        Sprite,
+        Transform,
+    )>,
     pub(super) visitor: Option<(
         String,
         super::northstar_cast::Illustration,
@@ -156,6 +165,8 @@ impl Windows {
         let image = self.scenes.entry(scene).or_insert_with(|| {
             let pixels = match scene {
                 Scene::Mother(skin) => super::keepsakes_illustrations::mother(skin),
+                #[cfg(feature = "voxel-view")]
+                Scene::Kitchen => super::keepsakes_illustrations::kitchen(),
                 Scene::Station => super::keepsakes_illustrations::station(),
                 Scene::Partner(starter) => partner_station(starter),
             };

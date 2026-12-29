@@ -1,6 +1,6 @@
 //! Register mineral detail on the completed three-dimensional surface.
 use super::*;
-use crate::minnesota::SnowLine;
+use crate::minnesota::{self, SnowLine, habitat::Habitat};
 use bevy::prelude::Vec2;
 
 /// Register after the last slope deformation. Winter coverage uses the
@@ -10,20 +10,17 @@ pub(super) fn finish_on_map(
     g: &GridGeometry,
     frame: &VisualWorldFrame,
 ) {
-    // Runtime snow applies equally to exposed mineral and the surrounding
-    // native turf. A legacy map-authored melt line is only a fallback for
-    // fixture/projection frames without live weather authority.
-    let cold = |map: &str| match frame.snow_ground {
-        Some(snow) => crate::minnesota::outdoors(map) && snow,
-        None => !matches!(SnowLine::for_map(map), SnowLine::Clear),
+    let regional = |map: &str| {
+        minnesota::route(map)
+            || !matches!(SnowLine::for_ground(frame.snow_ground, map), SnowLine::Clear)
     };
-    let winter = cold(&frame.map_id) || frame.source_regions.iter().any(|r| cold(&r.map_id));
+    let local = regional(&frame.map_id) || frame.source_regions.iter().any(|r| regional(&r.map_id));
     register(
         surface,
         g,
         frame.grid_origin.to_array(),
         &frame.source_regions,
-        winter.then_some(frame),
+        local.then_some(frame),
     );
 }
 
@@ -32,13 +29,14 @@ fn register(
     g: &GridGeometry,
     origin: [i32; 2],
     regions: &[crystal_render_api::VisualSourceRegion],
-    winter: Option<&VisualWorldFrame>,
+    regional: Option<&VisualWorldFrame>,
 ) {
     // Several adjacent facets share an owner. Cache only that tile's
     // transform and melt line so fractional samples still vary by vertex.
     let mut last_tile = None;
     let mut tile_origin = Vec2::ZERO;
-    let mut owner = "";
+    let mut snow = SnowLine::Clear;
+    let mut mineral = 0.;
     for (i, (position, uv)) in surface.positions.iter().zip(&mut surface.uvs).enumerate() {
         if uv[0] >= -9000. {
             continue;
@@ -59,23 +57,36 @@ fn register(
         // source-map phase now follow the real slope in each projection.
         uv[0] -= delta.x;
         uv[1] -= delta.y;
-        if let Some(frame) = winter
+        if let Some(frame) = regional
             && (-50_000.0..-30_000.0).contains(&uv[1])
         {
             let col = (source.x.floor() as u32).min(frame.grid_size.x.saturating_sub(1));
             let row = (source.y.floor() as u32).min(frame.grid_size.y.saturating_sub(1));
             if last_tile != Some((col, row)) {
                 tile_origin = frame.scenery_grid_origin_at(col, row).as_vec2();
-                owner = frame.scenery_map_at(col, row);
+                let owner = frame.scenery_map_at(col, row);
+                snow = SnowLine::for_ground(frame.snow_ground, owner);
+                mineral = if minnesota::route(owner) {
+                    let local = Vec2::new(col as f32 + 0.5, row as f32 + 0.5) + tile_origin;
+                    // Continuous pigment ramp in voxel_surface. Zero retains
+                    // the original bed on an adjacent non-route surface.
+                    match Habitat::at(owner, local.to_array()) {
+                        Habitat::Iron => 0.25,
+                        Habitat::Bluffs | Habitat::Bottomland => 0.5,
+                        Habitat::Superior => 1.,
+                        _ => 0.75,
+                    }
+                } else {
+                    0.
+                };
                 last_tile = Some((col, row));
             }
-            let cover = crate::minnesota::snow_at(frame.snow_ground, owner, (source + tile_origin).to_array());
-            // The ordinary canyon shader consumes only relative brightness.
-            // Carry that same linear quantity plus snow coverage in the
-            // winter band. Tag the whole face, including its thawed vertices.
+            let cover = snow.cover((source + tile_origin).to_array());
+            // Preserve the linear shading and register every vertex of a
+            // face together, including bare stone along the melting edge.
             let [r, g, b, a] = surface.colors[i];
             let value = 0.2126 * r / 0.35 + 0.7152 * g / 0.245 + 0.0722 * b / 0.12;
-            surface.colors[i] = [value, cover, 0., a];
+            surface.colors[i] = [value, cover, mineral, a];
             uv[1] -= 40000.;
         }
     }

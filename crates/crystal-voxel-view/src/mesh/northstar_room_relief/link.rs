@@ -86,13 +86,24 @@ pub(super) fn model<'a>(
     }
 }
 pub(super) fn wall_picture(k: &mut Kit<'_>, p: &[&Plot], y0: f32, y1: f32, z: f32) {
+    framed_picture(k, p, [0.05, 15.95], [y0, y1], z);
+}
+
+/// Fit the complete live painting into a case, leaving its mouldings exposed.
+pub(super) fn framed_picture(
+    k: &mut Kit<'_>,
+    p: &[&Plot],
+    [x0, x1]: [f32; 2],
+    [y0, y1]: [f32; 2],
+    z: f32,
+) {
     let l = p.iter().map(|p| p.column).min().unwrap();
     let r = p.iter().map(|p| p.column).max().unwrap() + 1;
     let t = p.iter().map(|p| p.row).min().unwrap();
     let b = p.iter().map(|p| p.row).max().unwrap() + 1;
     let (u0, _, v0, _) = k.grid.uv(l, t);
     let (_, u1, _, v1) = k.grid.uv(r, b);
-    let points = [[0.05, y0, z], [15.95, y0, z], [15.95, y1, z], [0.05, y1, z]].map(|v| k.point(v));
+    let points = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(|v| k.point(v));
     append_quad(
         &mut k.mesh.textured,
         points,
@@ -702,7 +713,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'c' if p.style == "link-lobby" => service_counter(&mut k,true),
             b'c' => cabinet(&mut k, &pp, 11.),
             b'd' => ticket_console(&mut k),
-            b'g' if region == [18, 2, 4, 1] => signature::service(&mut k, true),
+            b'g' if region == [18, 2, 4, 1] => signature::link_desk(&mut k),
             b'g' if p.style=="link-lobby" && region==[24,2,2,1] => lobby_bell_counter(&mut k),
             b'g' => cabinet(&mut k, &pp, 8.4),
             b'h' if p.style == "link-lobby" => lobby_furnishing(&mut k,&pp,region),

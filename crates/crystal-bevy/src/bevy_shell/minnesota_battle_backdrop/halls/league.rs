@@ -40,20 +40,25 @@ fn meadow(s: &mut Scene) -> [u32; 5] {
     for x in (0..WIDTH).step_by(32) {
         post(s, x, 0, 4, 44, 0x1b4851);
         post(s, x, 0, 1, 44, 0x86b46a);
-        // Amber and rose moths worked into the prairie room's leaded glass.
-        for side in [-1, 1] {
-            for (i, w) in [2, 4, 5, 6, 5, 4, 2, 3, 3, 2].into_iter().enumerate() {
-                let y = 29 + i as i32;
-                let u = x + 17 + if side < 0 { -w - 1 } else { 2 };
-                s.span(u, y, w, BEAM);
-                if w > 2 {
-                    s.span(u + 1, y, w - 2, if i == 3 { IVORY } else { 0xff8a65 });
+        // Four stepped Mothosaic panes in the prairie room's leaded glass.
+        let halves = [
+            "   ##", "   #g#", "  #ggg#", "  #gwgg#", " w#wwwww#",
+            "##g#rrgr#", "ww##rwwr#", "w#w##grw#", "#ww# #gg#", " ##   ##",
+        ];
+        for (y, half) in halves.iter().enumerate() {
+            for (dx, mark) in half.bytes().enumerate() {
+                let color = match mark {
+                    b'#' => BEAM,
+                    b'w' => IVORY,
+                    b'g' => 0xf9c35d,
+                    b'r' => 0xff8a65,
+                    _ => continue,
+                };
+                for side in [-1, 1] {
+                    s.span(x + 17 + side * dx as i32, 29 + y as i32, 1, color);
                 }
             }
-            s.span(x + 17 + side * 2, 30, 1, BEAM);
         }
-        post(s, x + 17, 31, 1, 7, BEAM);
-        post(s, x + 17, 32, 1, 3, IVORY);
         let q = (s.1 + x / 2) % 46;
         if q < 11 {
             s.glint(x + 14, 32 + q / 4, q.min(10 - q) / 2, IVORY);

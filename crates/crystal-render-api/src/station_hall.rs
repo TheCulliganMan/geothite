@@ -1,5 +1,7 @@
 //! Source-authenticated presentation catalog of the five Glacier Line halls.
 //! No track, passenger, warp, or train-controller mutation is involved.
+pub mod depot;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Station {
     Winona,
@@ -45,6 +47,17 @@ impl Station {
     }
     pub fn train_x(self) -> i32 {
         if self == Self::UnionDepot { 20 } else { 8 }
+    }
+
+    /// Metatile occupied by the branch station's schedule and call bell.
+    pub fn call_desk(self) -> Option<[usize; 2]> {
+        Some(match self {
+            Self::DetroitLakes => [9, 5],
+            Self::StCloud => [3, 8],
+            Self::Staples => [8, 5],
+            Self::Winona => [8, 7],
+            Self::UnionDepot => return None,
+        })
     }
     pub fn accent(self) -> [u8; 3] {
         match self {
@@ -183,6 +196,18 @@ pub fn floor(s: Station, b: u16, col: u8, row: u8, glyph: Option<u16>) -> Option
     if col >= 4 || row >= 4 {
         return None;
     }
+    // Earning the local Last Post stamp only changes the upper two rows.
+    let b = match (s, b) {
+        (Station::UnionDepot, 0x73 | 0x78) if row >= 2 && col >= 2 => 0x24,
+        (Station::UnionDepot, 0x74 | 0x75) if row >= 2 => 0x5f,
+        (Station::UnionDepot, 0x76 | 0x77) if row >= 2 => 0x60,
+        (Station::Winona, 0x41)
+        | (Station::UnionDepot, 0x42)
+        | (Station::StCloud, 0x43)
+        | (Station::Staples, 0x44)
+        | (Station::DetroitLakes, 0x45) if row >= 2 => 0x40,
+        _ => b,
+    };
     let i = usize::from(row) * 4 + usize::from(col);
     let own = 1u8 << (s as u8);
     let &(_, _, mask, tiles) = FLOORS.iter().find(|r| r.0 == b && r.1 & own != 0)?;
@@ -318,6 +343,22 @@ mod tests {
         assert!(Station::named("GoldenrodMagnetTrainStation").is_none());
     }
 }
+/// Original painted block addresses in order across the north wall.
+pub fn rear(s: Station) -> &'static [u16] {
+    match s {
+        Station::Winona => &[0x6d, 0x6e, 0x68, 0x5d, 0x4a, 0x55, 0x4a, 0x49, 0x4a, 0x49],
+        Station::StCloud => &[0x52, 0x47, 0x53, 0x54, 0x4a, 0x55, 0x4a, 0x49, 0x4a, 0x49],
+        Station::Staples => &[0x67, 0x47, 0x68, 0x5d, 0x4b, 0x49, 0x4a, 0x49, 0x4a],
+        Station::DetroitLakes => &[
+            0x46, 0x47, 0x48, 0x49, 0x4a, 0x49, 0x4b, 0x49, 0x4a, 0x49, 0x4a, 0x49,
+        ],
+        Station::UnionDepot => &[
+            0x5a, 0x49, 0x5b, 0x5c, 0x5b, 0x5d, 0x4a, 0x49, 0x4b, 0x49, 0x4a, 0x49, 0x4a, 0x49,
+            0x4a, 0x49,
+        ],
+    }
+}
+
 #[rustfmt::skip]
 const REAR:&[(u16,[u8;16])]=&[
     (0x46,[207,206,206,205,204,203,202,201,204,200,199,201,198,197,197,196]),
@@ -339,6 +380,7 @@ const REAR:&[(u16,[u8;16])]=&[
     (0x6d,[207,206,206,205,204,63,52,201,204,35,34,201,198,197,197,196]),
     (0x6e,[254,254,250,249,253,252,246,245,253,252,246,242,251,251,240,239]),
 ];
+/// Recover the verified drawing at the given position within a north-wall block.
 pub fn rear_glyph(block: u16, col: u8, row: u8) -> Option<u16> {
     if col >= 4 || row >= 4 {
         return None;

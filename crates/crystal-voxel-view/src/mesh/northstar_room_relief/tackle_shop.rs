@@ -8,7 +8,6 @@ const JADE:Paint=[0.34,0.56,0.45];
 const PALE:Paint=[0.86,0.88,0.68];
 const CREAM:Paint=[0.68,0.63,0.42];
 const METAL:Paint=[0.31,0.38,0.38];
-const WATER:Paint=[0.10,0.34,0.52];
 const CYAN:Paint=[0.49,0.77,0.81];
 const OCHRE:Paint=[0.69,0.36,0.11];
 const GOLD:Paint=[0.92,0.61,0.19];
@@ -39,45 +38,6 @@ fn bar(k:&mut Kit<'_>,a:[f32;2],b:[f32;2],y:f32,w:f32,h:f32,c:Paint) {
     k.face(q.map(|p|[p[0],y+h,p[1]]),c);
     k.face([q[3],q[2],q[1],q[0]].map(|p|[p[0],y,p[1]]),c);
     for i in 0..4 {let j=(i+1)%4;k.face([[q[i][0],y,q[i][1]],[q[j][0],y,q[j][1]],[q[j][0],y+h,q[j][1]],[q[i][0],y+h,q[i][1]]],c);}
-}
-fn tank(k:&mut Kit<'_>){
-    cabinet(k,5.6);
-    // Real four-corner aquarium shell, pale top rim and colored interior.
-    // Keep its front transparent by modeling only the frame and reflections,
-    // not a solid blue billboard obscuring its native fish-shaped displays.
-    k.block([1.1,14.9,5.6,6.05,1.65,14.3],DARK);
-    k.block([1.35,14.65,6.05,6.6,1.86,14.1],CREAM);
-    k.block([1.45,14.55,6.60,6.72,1.95,14.0],WATER);
-    for z in [3.4,5.8,8.2,10.6,12.8] {
-        k.block([2.0,5.4,6.72,6.75,z,z+0.1],CYAN);
-    }
-    k.block([1.35,14.65,6.6,13.8,1.85,2.05],WATER);
-    k.block([1.16,1.32,6.72,12.8,2.05,14.09],WATER);
-    k.block([14.67,14.82,6.72,12.8,2.05,14.09],WATER);
-    for x in [1.1,14.7] {for z in [1.65,14.1] {
-        k.block([x,x+0.20,6.05,14.1,z,z+0.20],DARK);
-    }}
-    for z in [1.65,14.1] {k.block([1.1,14.9,13.8,14.1,z,z+0.21],JADE);}
-    for x in [1.1,14.7] {k.block([x,x+0.2,13.8,14.1,1.65,14.31],JADE);}
-    // A narrow water glint leaves the display specimens legible from
-    // above, instead of a solid opaque cyan lid.
-    k.block([1.35,14.65,13.6,13.72,1.90,2.18],CYAN);
-    for z in [4.4,10.8]{k.block([2.1,4.5,13.48,13.57,z,z+0.12],CYAN);}
-    for x in [2.6,11.9] {
-        for z in [4.2,9.3] {k.block([x,x+0.15,6.7,8.6,z,z+0.15],GREEN);}
-    }
-    for (x,y,z) in [(5.4,9.5,5.9),(10.7,8.9,10.1)] {
-        let rings=[(-1.45,0.08),(-0.95,0.52),(0.05,0.68),(1.0,0.40),(1.34,0.06)];
-        let p=|q:(f32,f32),i:usize|{let a=std::f32::consts::TAU*i as f32/8.;
-            [x+q.0,y+q.1*a.cos(),z+q.1*0.62*a.sin()]};
-        for ab in rings.windows(2){for i in 0..8{
-            k.face([p(ab[0],i),p(ab[1],i),p(ab[1],i+1),p(ab[0],i+1)],if i<2||i>6{CYAN}else{WATER});
-        }}
-        k.face([[x-1.28,y,z+0.06],[x-2.1,y-0.65,z+0.12],[x-2.0,y,z+0.12],[x-1.28,y+0.05,z+0.06]],CYAN);
-        k.face([[x-1.28,y+0.05,z+0.06],[x-2.0,y,z+0.12],[x-2.1,y+0.65,z+0.12],[x-1.28,y+0.1,z+0.06]],WATER);
-        k.block([x+0.82,x+1.0,y+0.13,y+0.27,z+0.25,z+0.39],PALE);
-    }
-    k.face([[2.1,7.1,14.15],[3.05,7.1,14.15],[7.0,12.7,14.15],[6.1,12.7,14.15]],CYAN);
 }
 fn rack(k:&mut Kit<'_>){
     cabinet(k,5.6);
@@ -173,7 +133,10 @@ pub(super) fn fixture(k:&mut Kit<'_>,kind:Kind)->bool {
     if plans()[k.plot.plan].map!="MnInternationalFallsTackleShop"{return false;}
     let start=k.mesh.solid.positions.len();
     match kind {
-        Kind::TackleTank=>tank(k),
+        Kind::TackleTank => {
+            hatchery::shop_tank(k);
+            return true;
+        }
         Kind::TackleRodRack=>rack(k),
         Kind::TackleNets=>nets(k),
         Kind::TackleOars=>oars(k),

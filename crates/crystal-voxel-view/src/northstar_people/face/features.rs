@@ -1,5 +1,6 @@
 //! Facial features and accessories share the same head-local profile.
 use super::super::surface::Stitch;
+use super::Layer;
 use super::sculpt::{arc, lock, side, sweep};
 use super::{
     Design, Expression, Face, Figure, GOLD, H, INK, Mark, Mouth, Quat, Ring, Vec3, WHITE, mix, v,
@@ -18,12 +19,20 @@ pub(super) fn draw(
         return super::ink::face(m, d, f, e);
     }
     for s in [-1., 1.] {
+        let ear_start = m.positions.len();
         ear(m, d, s);
+        m.finish(ear_start, Layer::Skin);
         super::eyes::eye(m, d, f, e, s);
+        let cheeks = m.positions.len();
         cheek(m, d, f, e, s, style.map(|s| s.marks));
+        m.finish(cheeks, Layer::Skin);
     }
+    let lips = m.positions.len();
     mouth(m, d, f, e.mouth, style.is_some());
+    m.finish(lips, Layer::Lip);
+    let beard = m.positions.len();
     facial_hair(m, d);
+    m.finish(beard, Layer::Hair);
     if d.source == "mn_rival_reed" {
         for (x, y) in [(-0.089, 2.727), (-0.032, 2.711), (0.032, 2.711), (0.089, 2.727)] {
             f.spot(m, mix(d.hair_color, d.skin, 0.30), v(x, y, 0.012), 0.008, 0.011);
@@ -38,6 +47,7 @@ pub(super) fn draw(
     } else {
         super::ink::nose(m, d, f);
     }
+    let specs = m.positions.len();
     match style.map(|s| s.glasses) {
         Some(PlayerGlasses::None) => {}
         Some(PlayerGlasses::Visor) => super::player::visor(m, d, f),
@@ -50,6 +60,7 @@ pub(super) fn draw(
         None if d.mark == Mark::Spectacles => glasses(m, d, f, e.spacing, None),
         None => {}
     }
+    m.finish(specs, Layer::Frames);
 }
 
 pub(super) fn ear(m: &mut Figure, d: &Design, s: f32) {

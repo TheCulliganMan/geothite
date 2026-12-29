@@ -96,64 +96,6 @@ pub(super) fn shingle(
     }
 }
 
-/// Fractured basalt, red ironstone or pale granite. Chips follow the
-/// adjacent larger column, with a narrow band of lighter exposed mineral.
-pub(super) fn outcrop(
-    mesh: &mut SurfaceMeshData,
-    root: Vec3,
-    along: Vec3,
-    out: Vec3,
-    variation: f32,
-    area: Habitat,
-    winter: bool,
-) {
-    let (stone, seam, dry) = match area {
-        Habitat::Iron => (
-            [0.279, 0.082, 0.037, 1.],
-            [0.786, 0.408, 0.193, 1.],
-            [0.539, 0.232, 0.112, 1.],
-        ),
-        Habitat::Granite => (
-            [0.267, 0.199, 0.216, 1.],
-            [0.793, 0.692, 0.636, 1.],
-            [0.549, 0.446, 0.424, 1.],
-        ),
-        _ => (
-            [0.067, 0.113, 0.155, 1.],
-            [0.253, 0.358, 0.414, 1.],
-            [0.204, 0.245, 0.302, 1.],
-        ),
-    };
-    let up = Vec3::Y * along.length();
-    let turn = variation * 0.46;
-    for (x, z, radius, height) in [
-        (-0.117, -0.015, 0.236, 0.294 + variation * 0.197),
-        (0.179, 0.046, 0.165, 0.186 + variation * 0.077),
-        (0.042, 0.161, 0.109, 0.103),
-    ] {
-        let center = root + along * x + out * z;
-        let ring = |y: f32, scale: f32| {
-            std::array::from_fn(|i| {
-                let (s, c) = (turn + TAU * i as f32 / 6.).sin_cos();
-                center + (along * c + out * (s * 0.72)) * (radius * scale) + up * y
-            })
-        };
-        let foot = ring(-0.068, 1.);
-        let shoulder = ring(height * 0.72, 0.96);
-        let lip = ring(height * 0.82, 0.94);
-        let top = ring(height, 0.81);
-        let crown = if winter {
-            [0.774, 0.896, 0.973, 1.]
-        } else {
-            dry
-        };
-        course(mesh, foot, shoulder, [0.039, 0.049, 0.063, 1.], stone);
-        course(mesh, shoulder, lip, stone, seam);
-        course(mesh, lip, top, stone, crown);
-        cap(mesh, top, crown);
-    }
-}
-
 fn fan(mesh: &mut SurfaceMeshData, root: Vec3, along: Vec3, out: Vec3, variation: f32) {
     let up = Vec3::Y * along.length();
     for i in 0..8 {

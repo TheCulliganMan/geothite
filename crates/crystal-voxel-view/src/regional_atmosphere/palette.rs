@@ -35,22 +35,20 @@ impl LightPair {
         if minnesota::snow_at(ground, map, [0.,0.]) >= 0.5 {
             return Self::new([1.09, 1.05, 1.015], [0.96, 1.025, 1.09]);
         }
-        // Keep the color for each source map constant. Authored transitions
-        // blend over the connected region overlap, never over individual cells.
-        match Habitat::at(map, [0., 0.]) {
+        Self::habitat(Habitat::at(map, [0., 0.]))
+    }
+
+    pub(super) fn habitat(area: Habitat) -> Self {
+        match area {
             Habitat::Town => Self::new([1.142, 1.079, 0.988], [0.851, 0.943, 1.12]),
-            Habitat::Prairie | Habitat::Bluffs => {
-                Self::new([1.173, 1.095, 1.005], [0.796, 0.917, 1.162])
-            }
-            Habitat::Granite | Habitat::Iron => {
-                Self::new([1.23, 1.136, 0.991], [0.847, 0.971, 1.087])
-            }
-            Habitat::Superior | Habitat::Lakes => {
-                Self::new([1.26, 1.097, 0.996], [0.784, 1.034, 1.211])
-            }
-            Habitat::Fen | Habitat::Bottomland => {
-                Self::new([1.15, 1.072, 0.895], [0.811, 1.031, 1.077])
-            }
+            Habitat::Prairie => Self::new([1.126, 1.073, 0.987], [0.818, 0.945, 1.173]),
+            Habitat::Bluffs => Self::new([1.177, 1.091, 0.966], [0.823, 0.945, 1.104]),
+            Habitat::Granite => Self::new([1.196, 1.13, 1.055], [0.809, 0.982, 1.163]),
+            Habitat::Iron => Self::new([1.19, 1.106, 0.953], [0.892, 0.930, 1.084]),
+            Habitat::Superior => Self::new([1.223, 1.113, 1.022], [0.769, 1.024, 1.228]),
+            Habitat::Lakes => Self::new([1.182, 1.091, 0.987], [0.803, 1.047, 1.17]),
+            Habitat::Bottomland => Self::new([1.162, 1.074, 0.923], [0.862, 1.006, 1.103]),
+            Habitat::Fen => Self::new([1.126, 1.066, 0.936], [0.787, 1.032, 1.113]),
             Habitat::Pine | Habitat::Tamarack | Habitat::Thicket => {
                 Self::new([1.199, 1.082, 0.921], [0.773, 0.956, 1.039])
             }

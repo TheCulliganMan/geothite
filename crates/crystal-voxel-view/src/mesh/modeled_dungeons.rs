@@ -657,11 +657,11 @@ pub(super) fn resolve_at(
     });
     r.groups(Kind::IceMass, 0x19, 16.0, 16.0, groups);
     for p in &mut r.out[before..] {
-        let voyageurs = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
-        if map.starts_with("IcePath") || voyageurs {
+        let glide_stop = crate::minnesota::ice_cave(map);
+        if map.starts_with("IcePath") || glide_stop {
             p.form = Form::FrozenWall;
-            // Voyageurs uses the free-standing masses as glide stops.
-            p.rise_pixels = if voyageurs { 14. } else { 48. };
+            // The low blocks must leave sightlines across the sliding lanes.
+            p.rise_pixels = if glide_stop { 14. } else { 48. };
             p.depth_pixels = 32.0;
             p.front_rows = 4.0;
         } else {
@@ -1339,18 +1339,8 @@ fn append_internal(
                 );
             }
         }
-        let first = mesh.solid.positions.len();
-        cave_hatch::append(
-            mesh,
-            g,
-            p,
-            cells[p.row * g.width + p.column].source.tileset_id.as_ref() == "dark_cave",
-            matches!(p.form, Form::IceHatch),
-            origin,
-        );
-        for point in &mut mesh.solid.positions[first..] {
-            point[1] += datum;
-        }
+        let dark = cells[p.row * g.width + p.column].source.tileset_id.as_ref() == "dark_cave";
+        cave_hatch::rails(mesh, g, p, dark, datum);
         return;
     }
     let base = boulder_datum(p, cells, g);

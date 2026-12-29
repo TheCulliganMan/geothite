@@ -99,6 +99,14 @@ impl Block {
         }
     }
 
+    pub(super) fn matches(&self, index: usize, tile: &[u8; 64]) -> bool {
+        let x = index % 4 * 8;
+        let y = index / 4 * 8;
+        tile.chunks_exact(8).enumerate().all(|(row, bytes)| {
+            self.pixels[y + row][x..x + 8] == *bytes
+        })
+    }
+
     fn glyph(&self, index: usize) -> [u8; 16] {
         let x = index % 4 * 8;
         let y = index / 4 * 8;

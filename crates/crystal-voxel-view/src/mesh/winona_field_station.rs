@@ -1,31 +1,29 @@
-//! Source-authenticated dimensional equipment in the Winona survey lab.
-//! The western science room remains unchanged when the core room is widened.
-//! Each original fixture independently resolves its complete blocked source
-//! rectangle; no walkable aisle, rug, warp, live specimen or adjacent room is
-//! consumed. The retired 10x12-only all-room overlay left the actual 18x12
-//! release with flat atlas instruments on gray boxes.
-use super::modeled_dungeons::cave_hatch::beam;
-use super::modeled_interiors::architecture_box;
+//! Survey instruments and map frames on complete, authenticated lots.
+//! The eastern annex extends the original ten-tile western room.
+
+use bevy::prelude::Vec3;
+use crystal_render_api::timber::Pane;
+
+use super::housewares::{Prop, Suite};
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame, append_quad,
     append_top,
 };
-use crate::scenery_finish::ATLAS_PAINT_UV;
-use bevy::prelude::Vec3;
-
-const DARK: [f32; 3] = [0.12, 0.19, 0.21];
-const ENAMEL: [f32; 3] = [0.72, 0.83, 0.80];
-const STEEL: [f32; 3] = [0.36, 0.48, 0.48];
-const WOOD: [f32; 3] = [0.50, 0.28, 0.14];
-const BRASS: [f32; 3] = [0.82, 0.57, 0.23];
-const PAPER: [f32; 3] = [0.89, 0.84, 0.67];
-const TEAL: [f32; 3] = [0.11, 0.49, 0.49];
 
 // The actual 2603 hosted atlas indexed glyphs. Verify all phases: a script
 // changing even one instrument or its backing preserves the native fallback.
 fn glyph(block: u16, x: usize, z: usize) -> Option<u16> {
     let a: [u16; 16] = match block {
         0x00 => [0; 16], // exact native WALL phases of the expanded east wing only
+        0x4e => [
+            238, 237, 236, 235, 234, 233, 232, 231, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x61 => [
+            109, 108, 107, 106, 103, 102, 101, 100, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x62 => [
+            105, 104, 16, 16, 99, 98, 230, 229, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
         0x40 => [
             254, 253, 250, 249, 252, 251, 248, 247, 66, 67, 68, 69, 82, 83, 84, 85,
         ],
@@ -69,6 +67,7 @@ fn glyph(block: u16, x: usize, z: usize) -> Option<u16> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fixture {
+    MorningLake,
     Tank,
     SurveyBench,
     WestCabinets,
@@ -91,6 +90,12 @@ struct Lot {
 }
 // Coordinates in local eight-pixel cells of the unchanged western room.
 const LOTS: &[Lot] = &[
+    Lot {
+        kind: Fixture::MorningLake,
+        at: [8, 0],
+        blocks: &[0x4e],
+        rows: [0, 2],
+    },
     Lot {
         kind: Fixture::Tank,
         at: [0, 12],
@@ -179,6 +184,7 @@ impl Lot {
     }
     fn label(self) -> &'static str {
         match self.kind {
+            Fixture::MorningLake => "northstar/winona-lake-window",
             Fixture::Tank => "northstar/winona-survey-tank",
             Fixture::SurveyBench => "northstar/winona-survey-bench",
             Fixture::WestCabinets | Fixture::EastCabinets => "northstar/winona-survey-cabinets",
@@ -193,312 +199,103 @@ impl Lot {
     }
 }
 
-struct Furniture<'a> {
-    out: &'a mut SurfaceMeshData,
+/// The three cradles are deliberately hollow. Each live ball belongs to
+/// its own object event, seated at the native survey support of 7.5 units.
+fn lab_pieces(kind: Fixture) -> Vec<Prop> {
+    let center = [0.; 3];
+    let (suite, node) = match kind {
+        Fixture::SurveyBench => return vec![
+            Prop::new(Suite::Laboratory, "Research", center),
+            Prop::new(Suite::Revival, "Optics", [-17.5, 11., 4.]).turned(0., 0.84),
+        ],
+        Fixture::WestCabinets => (Suite::SurveyWall, "ReceiverBay"),
+        Fixture::EastCabinets => (Suite::SurveyWall, "SampleBay"),
+        Fixture::Starter => (Suite::FieldTables, "Selection"),
+        Fixture::Monitor => (Suite::Laboratory, "Screens"),
+        Fixture::LocalMap => (Suite::Laboratory, "Readings"),
+        Fixture::AnnexMapCabinet => (Suite::Annex, "WallChart"),
+        Fixture::AnnexRadio => (Suite::Annex, "Wireless"),
+        Fixture::AnnexEquipment => (Suite::GearLockers, "Coat"),
+        Fixture::AnnexCupboard => (Suite::GearLockers, "Stores"),
+        Fixture::AnnexChart => (Suite::Annex, "Drafting"),
+        Fixture::Tank | Fixture::MorningLake => return Vec::new(),
+    };
+    vec![Prop::new(suite, node, center)]
 }
-impl Furniture<'_> {
-    fn box_(&mut self, b: [f32; 6], c: [f32; 3]) {
-        architecture_box(self.out, b, c);
+
+/// Retain the walkable floor as the fallback for a cropped or edited rug.
+/// The thin woven top never affects footing, priority or the landing to its east.
+fn runner(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    col: usize,
+    row: usize,
+    unit: Vec3,
+) {
+    if row + 2 > g.height || col + 6 > g.width {
+        return;
     }
-    fn tube(&mut self, a: [f32; 3], b: [f32; 3], r: f32, c: [f32; 3]) {
-        beam(
-            self.out,
-            Vec3::from(a),
-            Vec3::from(b),
-            r,
-            r,
-            [c[0], c[1], c[2], 1.],
-        );
-    }
-    fn cabinets(&mut self, w: f32, depth: f32, h: f32, large: bool) {
-        self.box_([1., w - 1., 0., 2., 1., depth - 1.], DARK);
-        for x in (2..w as usize - 5).step_by(15) {
-            let x = x as f32;
-            let right = (x + 14.).min(w - 1.);
-            self.box_([x, right, 2., h - 1., 1., depth - 0.7], WOOD);
-            self.box_(
-                [
-                    x + 0.7,
-                    right - 0.7,
-                    h * 0.55,
-                    h - 1.6,
-                    depth - 0.65,
-                    depth - 0.25,
-                ],
-                ENAMEL,
-            );
-            self.box_(
-                [
-                    x + 0.7,
-                    right - 0.7,
-                    3.,
-                    h * 0.48,
-                    depth - 0.65,
-                    depth - 0.25,
-                ],
-                if large { WOOD } else { STEEL },
-            );
-            for y in [h * 0.30, h * 0.76] {
-                let mid = (x + right) * 0.5;
-                self.box_(
-                    [mid - 1.8, mid + 1.8, y, y + 0.6, depth - 0.22, depth - 0.1],
-                    BRASS,
-                );
-            }
-        }
-        self.box_([0.4, w - 0.4, h - 1., h, 0.4, depth - 0.4], ENAMEL);
-    }
-    fn microscope(&mut self) {
-        self.box_([6., 27., 11., 12.4, 7., 23.], DARK);
-        self.box_([8., 25., 12.4, 13.4, 8., 22.], ENAMEL);
-        let arm = [
-            [9., 13.4, 12.],
-            [9., 19., 12.],
-            [10., 25., 12.],
-            [13., 29., 12.],
-            [18., 30., 12.],
-        ];
-        for i in 0..arm.len() - 1 {
-            self.tube(arm[i], arm[i + 1], 3.6, ENAMEL);
-        }
-        self.tube([18., 30., 12.], [22., 30., 12.], 4.0, STEEL);
-        self.tube([22., 30., 12.], [24., 34., 16.], 3.1, ENAMEL);
-        self.tube([24., 34., 16.], [25., 35.5, 17.5], 4.1, DARK);
-        self.tube([20., 26., 12.], [20., 30., 12.], 4.7, DARK);
-        self.tube([18.5, 23., 11.], [18.5, 26., 11.], 1.8, BRASS);
-        self.tube([21.5, 24., 13.], [21.5, 26., 13.], 1.6, STEEL);
-        self.box_([13., 25., 19., 20., 8., 20.], DARK);
-        self.box_([16., 23., 20., 20.35, 12., 15.], TEAL);
-        self.tube([9., 23., 8.8], [9., 23., 15.2], 3., BRASS);
-        self.box_([15., 22., 14., 15., 11., 16.], ENAMEL);
-    }
-    fn vials(&mut self) {
-        self.box_([33., 47., 11., 12., 5., 20.], DARK);
-        self.box_([33., 47., 18., 19., 5., 7.], WOOD);
-        self.box_([33., 47., 18., 19., 18., 20.], WOOD);
-        for x in [33.4, 46.2] {
-            self.box_([x, x + 0.7, 12., 19., 6., 19.], BRASS);
-        }
-        for (x, z, c, top) in [
-            (36., 10., TEAL, 22.),
-            (40., 10., [0.45, 0.58, 0.22], 23.),
-            (44., 10., [0.66, 0.41, 0.13], 21.),
-            (37., 16., [0.30, 0.52, 0.62], 20.),
-            (43., 16., [0.33, 0.31, 0.57], 22.),
-        ] {
-            self.tube([x, 12., z], [x, top, z], 2.8, c);
-            self.tube([x, top - 1., z], [x, top + 1., z], 2.1, ENAMEL);
-            self.tube([x, top + 1., z], [x, top + 2., z], 2.8, DARK);
-            self.box_([x - 0.9, x + 0.9, 15., 17., z + 1.2, z + 1.35], PAPER);
-        }
-    }
-    fn notebook(&mut self) {
-        self.box_([49., 61., 11., 11.8, 8., 23.], WOOD);
-        self.box_([49.5, 55., 11.8, 12.5, 8.5, 22.5], PAPER);
-        self.box_([55.3, 60.6, 11.8, 12.5, 8.5, 22.5], PAPER);
-        for z in [11., 13., 15., 17., 19.] {
-            self.box_([50.2, 54.4, 12.51, 12.63, z, z + 0.22], STEEL);
-            self.box_([56., 59.8, 12.51, 12.63, z, z + 0.22], STEEL);
-        }
-        self.tube([61.4, 11.5, 10.], [61.4, 11.5, 20.], 0.7, BRASS);
-    }
-    fn starter(&mut self) {
-        self.box_([1., 63., 0., 6.7, 1., 15.], WOOD);
-        self.box_([0.4, 63.6, 6.7, 7.5, 0.4, 15.6], ENAMEL);
-        for (i, color) in [[0.23, 0.67, 0.29], [0.88, 0.24, 0.15], [0.16, 0.46, 0.82]]
-            .into_iter()
-            .enumerate()
-        {
-            let x = 8. + 16. * i as f32;
-            // Real live starter balls sit at 7.5px, never on simulated balls.
-            self.box_([x - 7., x + 7., 7.30, 7.48, 1.2, 14.8], color);
-            self.tube([x, 7.46, 8.], [x, 7.49, 8.], 12., DARK);
-            for z in [2., 13.2] {
-                self.box_([x - 5.5, x + 5.5, 7.49, 7.6, z, z + 0.35], BRASS);
-            }
-        }
-        self.box_([50., 62., 7.5, 10., 3., 12.5], DARK);
-        self.box_([51., 61., 10., 10.15, 4., 11.5], TEAL);
-        for i in 0..4 {
-            self.box_(
-                [
-                    52. + i as f32 * 2.,
-                    53.4 + i as f32 * 2.,
-                    10.15,
-                    10.3,
-                    5.,
-                    10.,
-                ],
-                ENAMEL,
-            );
-        }
-    }
-    fn screens(&mut self, w: f32) {
-        self.cabinets(w, 16., 7.5, false);
-        for x in [2., 17.] {
-            self.box_([x, x + 12., 7.5, 17., 1.5, 5.3], DARK);
-            self.box_([x + 0.6, x + 11.4, 8.5, 15.8, 5.3, 5.5], TEAL);
-            for j in 0..5 {
-                self.box_(
-                    [
-                        x + 1. + j as f32 * 1.8,
-                        x + 2.2 + j as f32 * 1.8,
-                        10.,
-                        10. + (j * 3 % 5) as f32,
-                        5.51,
-                        5.65,
-                    ],
-                    PAPER,
-                );
-            }
-            self.box_([x, x + 12., 7.55, 8.3, 6.5, 12.8], STEEL);
-            for i in 0..4 {
-                self.box_(
-                    [
-                        x + 1. + i as f32 * 2.6,
-                        x + 2.3 + i as f32 * 2.6,
-                        8.3,
-                        8.5,
-                        8.,
-                        11.,
-                    ],
-                    DARK,
-                );
+    for dy in 0..2 {
+        for dx in 0..6 {
+            let i = (row + dy) * g.width + col + dx;
+            let t = cells[i];
+            let s = &t.source;
+            if t.priority || mesh.authored_cells[i].is_some()
+                || frame.source_map_at(t.column, t.row) != "MnWinonaFieldStation"
+                || s.tileset_id.as_ref() != "mn_echo_survey"
+                || s.metatile_id != 0x61 + (dx / 4) as u16
+                || usize::from(s.subtile_column) != dx % 4
+                || usize::from(s.subtile_row) != dy
+                || glyph(s.metatile_id, dx % 4, dy) != Some(s.tile_index)
+            {
+                return;
             }
         }
     }
-    fn annex_map(&mut self) {
-        self.cabinets(32., 32., 10., true);
-        // Upright oak survey pinboard. Native exact map pixels remain in
-        // the recessed frame, facing the actual reading event at (10,1).
-        self.box_([1., 31., 10., 28., 1.5, 3.8], WOOD);
-        self.box_([1., 31., 27.4, 28.5, 1.1, 4.65], BRASS);
-        self.box_([1., 31., 10., 10.8, 1.1, 4.65], BRASS);
-        for x in [1., 30.] {
-            self.box_([x, x + 1., 10.8, 27.5, 1.1, 4.65], WOOD);
-        }
+    let (x, _, z, _) = g.bounds(col, row);
+    let root = Vec3::new(x, 0., z) + unit * Vec3::new(24., 0., 8.);
+    Prop::new(Suite::FieldTables, "Runner", [0.; 3]).install(&mut mesh.solid, root, unit);
+}
+
+/// Add only a surface inlay to the dry, walkable area south of the drafting table.
+fn survey_rose(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    occupied: impl Fn(usize) -> bool,
+) {
+    let Ok(x) = usize::try_from(22 - frame.grid_origin.x) else {
+        return;
+    };
+    let Ok(z) = usize::try_from(12 - frame.grid_origin.y) else {
+        return;
+    };
+    if x + 12 > g.width || z + 8 > g.height {
+        return;
     }
-    fn annex_radio(&mut self) {
-        self.cabinets(32., 32., 10., true);
-        self.box_([1.8, 30.2, 10., 23.7, 2.2, 16.8], WOOD);
-        self.box_([2.6, 29.4, 11.4, 22.9, 16.8, 17.25], DARK);
-        self.box_([4., 16.2, 16.2, 21.5, 17.3, 17.48], PAPER);
-        // Analog dial scale and physical pointer, independent of LCD glyph.
-        for i in 0..11 {
-            let x = 4.7 + i as f32;
-            self.box_(
-                [
-                    x,
-                    x + 0.18,
-                    16.5,
-                    17.1 + if i % 5 == 0 { 0.8 } else { 0. },
-                    17.49,
-                    17.55,
-                ],
-                DARK,
-            );
-        }
-        self.tube(
-            [10.1, 16.7, 17.6],
-            [13.8, 20.5, 17.6],
-            0.22,
-            [0.65, 0.18, 0.08],
-        );
-        for (x, rad) in [(6.2, 1.15), (11.3, 1.42), (16., 0.9)] {
-            self.tube([x, 13.6, 17.25], [x, 13.6, 18.2], rad * 2., STEEL);
-            self.tube([x, 13.6, 18.2], [x + 0.02, 13.6, 18.3], rad * 1.1, DARK);
-        }
-        // Speaker slots and status light set in cabinet's old receiver half.
-        for i in 0..6 {
-            let z = 16.8 + i as f32 * 0.7;
-            self.box_([19., 27.2, 13.8, 14.3, z, z + 0.28], STEEL);
-        }
-        self.box_([19., 28., 14.9, 21.4, 17.27, 17.49], STEEL);
-        for i in 0..5 {
-            let y = 15.35 + i as f32 * 1.18;
-            self.box_([19.5, 27.5, y, y + 0.22, 17.50, 17.64], DARK);
-        }
-        self.box_([26.1, 28., 12., 13.4, 17.46, 17.64], TEAL);
-        // Curving folded aerial is rooted in the actual receiver case.
-        self.tube([27.5, 23., 5.0], [27.5, 27., 5.0], 0.50, STEEL);
-        self.tube([27.5, 27., 5.0], [17.5, 28.9, 5.], 0.40, STEEL);
-        self.box_([3., 29., 23.7, 24.15, 2.5, 16.7], WOOD);
-    }
-    fn annex_equipment(&mut self) {
-        self.cabinets(32., 32., 11., true);
-        self.box_([1., 31., 11., 27.1, 1.1, 3.1], WOOD);
-        self.box_([1., 31., 27.1, 28.0, 1.0, 5.8], BRASS);
-        // Original forest field bag: woven body, flap seam, buckle and
-        // curved straps seated on the shelf, not a flat backpack icon.
-        self.box_([3.1, 13.9, 11.2, 18.8, 6.1, 12.5], [0.20, 0.35, 0.24]);
-        self.box_([3.3, 13.7, 17.9, 19.7, 5.6, 12.8], [0.28, 0.43, 0.29]);
-        self.box_([4., 13., 13.6, 16.2, 12.5, 13.0], STEEL);
-        for x in [5., 11.] {
-            self.box_([x - 0.33, x + 0.33, 12., 18.8, 12.8, 13.2], DARK);
-            self.box_([x - 0.62, x + 0.62, 14.8, 15.8, 13.15, 13.3], BRASS);
-        }
-        self.tube([6.7, 19.1, 8.4], [8.4, 21.5, 8.4], 1.25, DARK);
-        self.tube([8.4, 21.5, 8.4], [10.5, 19.1, 8.4], 1.25, DARK);
-        // The coat hangs from real hanger, with distinct sleeves and
-        // folded open lapels. Its hem stops above the cabinet top.
-        let green = [0.11, 0.27, 0.21];
-        self.tube([22., 25.6, 4.], [22., 27.5, 3.1], 0.7, BRASS);
-        self.tube([18., 24.1, 6.], [22., 26.2, 6.], 0.6, WOOD);
-        self.tube([22., 26.2, 6.], [26., 24.1, 6.], 0.6, WOOD);
-        self.box_([18.6, 25.4, 13.1, 24.3, 5.4, 7.8], green);
-        self.tube([18.6, 23.9, 6.7], [16.9, 18.0, 7.4], 2.7, green);
-        self.tube([25.4, 23.9, 6.7], [27.1, 18.0, 7.4], 2.7, green);
-        self.box_([19., 21.9, 13.1, 23.7, 7.8, 8.0], [0.16, 0.34, 0.25]);
-        self.box_([22.15, 25.1, 13.1, 23.7, 7.8, 8.0], [0.15, 0.31, 0.23]);
-        self.tube([19.8, 23.5, 8.1], [22.0, 19.8, 8.1], 0.84, STEEL);
-        self.tube([24.2, 23.5, 8.1], [22.0, 19.8, 8.1], 0.84, STEEL);
-        for y in [14.2, 16.4, 18.6] {
-            self.box_([21.85, 22.12, y, y + 0.36, 8.03, 8.17], BRASS);
-        }
-    }
-    fn annex_cupboard(&mut self) {
-        self.box_([1.1, 30.9, 0., 1.8, 0.7, 29.8], DARK);
-        self.box_([1.3, 30.7, 1.8, 25., 1.0, 26.8], STEEL);
-        self.box_([0.7, 31.3, 25., 26., 0.6, 27.3], ENAMEL);
-        for x in [2.2, 16.2] {
-            self.box_([x, x + 13.5, 2.2, 24.5, 26.8, 27.2], ENAMEL);
-            self.box_([x + 0.65, x + 12.85, 3.1, 23.8, 27.2, 27.38], STEEL);
-            for y in [5.3, 7.0, 8.7, 19.6, 21.3] {
-                self.box_([x + 2.2, x + 11.3, y, y + 0.30, 27.38, 27.52], DARK);
+    for dy in 0..8 {
+        for dx in 0..12 {
+            let i = (z + dy) * g.width + x + dx;
+            let t = cells[i];
+            if occupied(i)
+                || t.priority
+                || mesh.authored_cells[i].is_some()
+                || frame.source_map_at(t.column, t.row) != "MnWinonaFieldStation"
+                || !matches!(floor_style(&t.source), Some(LabFloor::Annex))
+                || usize::from(t.source.subtile_column) != (dx + 2) % 4
+                || usize::from(t.source.subtile_row) != dy % 4
+            {
+                return;
             }
-            let handle = if x < 10. { x + 11.5 } else { x + 2.0 };
-            self.tube([handle, 12.1, 27.5], [handle, 15.0, 27.5], 0.6, BRASS);
         }
     }
-    fn annex_chart(&mut self) {
-        // Field chart remains readably angled toward the south, with an
-        // easel frame and low drawers wholly inside the blocked table.
-        self.cabinets(32., 32., 9.5, true);
-        self.box_([1., 31., 9.4, 10.1, 3., 28.8], WOOD);
-        for x in [1.3, 30.7] {
-            self.tube([x, 10., 27.8], [x, 17., 5.9], 1.2, WOOD);
-            self.tube([x, 10., 8.0], [x, 17., 6.0], 1.2, BRASS);
-        }
-        let z = |v: f32| v;
-        // The supporting slab is a real sloped panel rather than an
-        // elevated plain board; its native chart is projected on top.
-        let v = [
-            [1.5, 16.8, z(5.0)],
-            [1.5, 10.5, z(27.8)],
-            [30.5, 10.5, z(27.8)],
-            [30.5, 16.8, z(5.0)],
-        ];
-        append_quad(
-            self.out,
-            v,
-            Vec3::new(0., 0.965, 0.267).normalize().to_array(),
-            [[0.; 2]; 4],
-            [PAPER[0], PAPER[1], PAPER[2], 1.],
-        );
-        self.tube([1.0, 16.9, 5.3], [31., 16.9, 5.3], 1.0, WOOD);
-        self.tube([1.0, 10.6, 28.0], [31., 10.6, 28.0], 1.0, WOOD);
-        self.tube([2.0, 11.2, 26.0], [8.0, 11.2, 26.0], 0.48, BRASS);
-    }
+    let (west, _, north, _) = g.bounds(x, z);
+    let unit = super::housewares::unit(g);
+    let center = Vec3::new(west, 0., north) + unit * Vec3::new(48., 0., 32.);
+    Prop::new(Suite::SurveySeal, "Rose", [0.; 3]).install(&mut mesh.solid, center, unit);
 }
 
 /// Source-resolved local geometry. All unrelated material claims stay intact.
@@ -523,12 +320,14 @@ pub(super) fn append(
     {
         return;
     }
+    let expanded = frame.source_map_size_core_tiles.is_some_and(|s| s.to_array() == [18, 12]);
+    if expanded {
+        survey_rose(mesh, frame, cells, g, |i| {
+            claimed[i] || buildings[i] || casino[i] || furniture[i]
+        });
+    }
     for &lot in LOTS {
-        if lot.annex()
-            && !frame
-                .source_map_size_core_tiles
-                .is_some_and(|s| s.to_array() == [18, 12])
-        {
+        if lot.annex() && !expanded {
             continue;
         }
         let Ok(x) = usize::try_from(lot.at[0] as i32 - frame.grid_origin.x) else {
@@ -567,48 +366,33 @@ pub(super) fn append(
         let scale = [g.tile_width / 8., g.tile_height / 8., g.tile_height / 8.];
         if lot.kind == Fixture::Tank {
             super::northstar_room_relief::hatchery::append_survey_tank(mesh, [west, north], scale);
-        } else {
-            let first = mesh.solid.positions.len();
-            let mut f = Furniture {
-                out: &mut mesh.solid,
+        } else if lot.kind == Fixture::MorningLake {
+            let pane = Pane { view: "lakeView2x1", width: 2, column: 0 };
+            let Some(opening) = super::mothlight::windows::assemble(pane) else {
+                continue;
             };
-            match lot.kind {
-                Fixture::SurveyBench => {
-                    f.cabinets(64., 32., 11., false);
-                    f.microscope();
-                    f.vials();
-                    f.notebook();
-                }
-                Fixture::WestCabinets | Fixture::EastCabinets => {
-                    f.cabinets(64., 32., 17., true);
-                    // Rear portrait/map remains its authentic atlas art, now
-                    // upright on the framed wall rather than plastered flat.
-                    f.box_([1., 63., 17., 33., 1.5, 3.4], WOOD);
-                    f.box_([0.4, 63.6, 32.6, 34., 0.8, 4.1], BRASS);
-                    f.box_([0.6, 63.4, 17., 18.2, 0.8, 4.1], BRASS);
-                    for x in [0.6, 31.6, 62.2] {
-                        f.box_([x, x + 1., 18., 33., 0.8, 4.1], BRASS);
-                    }
-                }
-                Fixture::Starter => f.starter(),
-                Fixture::Monitor => f.screens(32.),
-                Fixture::LocalMap => {
-                    f.cabinets(32., 16., 7.5, false);
-                    f.box_([1., 31., 7.5, 17., 1.5, 4.], WOOD);
-                }
-                Fixture::AnnexMapCabinet => f.annex_map(),
-                Fixture::AnnexRadio => f.annex_radio(),
-                Fixture::AnnexEquipment => f.annex_equipment(),
-                Fixture::AnnexCupboard => f.annex_cupboard(),
-                Fixture::AnnexChart => f.annex_chart(),
-                Fixture::Tank => unreachable!(),
+            let first = mesh.solid.positions.len();
+            let unit = Vec3::from_array(scale);
+            let at = Vec3::new(west, 0., north) + unit * Vec3::new(16., 0., 8.);
+            opening.place(&mut mesh.solid, at, unit, bevy::prelude::Quat::IDENTITY);
+            let range = first..mesh.solid.positions.len();
+            mesh.solid.cutaway_ranges.push(range.clone());
+            mesh.camera_wall_solid_ranges.push((range, [0., 1., north + 2. * g.tile_height]));
+        } else {
+            let parts = lab_pieces(lot.kind);
+            if !parts.iter().all(Prop::ready) {
+                continue;
             }
-            for p in &mut mesh.solid.positions[first..] {
-                p[0] = west + p[0] * scale[0];
-                p[1] *= scale[1];
-                p[2] = north + p[2] * scale[2];
+            let unit = Vec3::from_array(scale);
+            let pivot = Vec3::new(west, 0., north)
+                + unit * Vec3::new(width as f32 * 4., 0., f32::from(lot.rows[1] - lot.rows[0]) * 4.);
+            if lot.kind == Fixture::Starter {
+                runner(mesh, frame, cells, g, x, front + 2, unit);
             }
-            mesh.solid.uvs[first..].fill(ATLAS_PAINT_UV);
+            let first = mesh.solid.positions.len();
+            for part in parts {
+                part.install(&mut mesh.solid, pivot, unit);
+            }
             if lot.kind != Fixture::Starter {
                 mesh.solid
                     .cutaway_ranges
@@ -775,21 +559,24 @@ fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor
         0x4d => [
             216, 215, 216, 215, 216, 215, 216, 215, 2, 2, 2, 2, 18, 18, 18, 18,
         ],
-        0x4e => [
-            238, 237, 236, 235, 234, 233, 232, 231, 214, 213, 212, 214, 212, 214, 214, 213,
-        ],
+        0x4e => return (glyph(0x4e, x, z)? == source.tile_index && source.tile_index >= 212
+            && source.tile_index <= 214).then_some(LabFloor::Stone),
         0x52 => [
             37, 38, 38, 39, 230, 229, 230, 229, 214, 213, 212, 214, 212, 214, 214, 213,
         ],
         0x53 => [
             214, 213, 212, 214, 212, 214, 214, 213, 214, 213, 212, 214, 212, 214, 214, 213,
         ],
-        0x61 => [
-            109, 108, 107, 106, 103, 102, 101, 100, 214, 213, 212, 214, 212, 214, 214, 213,
-        ],
-        0x62 => [
-            105, 104, 16, 16, 99, 98, 230, 229, 214, 213, 212, 214, 212, 214, 214, 213,
-        ],
+        0x61 | 0x62 => {
+            if glyph(source.metatile_id, x, z)? != source.tile_index {
+                return None;
+            }
+            return match source.tile_index {
+                212..=214 => Some(LabFloor::Stone),
+                229 | 230 => Some(LabFloor::Landing),
+                _ => None,
+            };
+        }
         0x51 | 0x56 | 0x5f | 0x60 => {
             let native = glyph(source.metatile_id, x, z)?;
             if native != source.tile_index {
@@ -944,6 +731,29 @@ impl LabTile<'_> {
 // This is a raw atlas identity, not the older projected donor glyph.
 pub(crate) fn dry_source(map: &str, source: &crystal_render_api::VisualTileSource) -> bool {
     map == "MnWinonaFieldStation" && floor_style(source).is_some()
+}
+
+/// A repaint can use a different donor for each quarter of a single desk.
+/// Restore only art from its original site, including the two runner blocks.
+pub(crate) fn owns_drawing(at: [usize; 2], source: &crystal_render_api::VisualTileSource) -> bool {
+    let [x, y] = at;
+    let block = source.metatile_id;
+    if source.tileset_id.as_ref() != "mn_echo_survey"
+        || usize::from(source.subtile_column) != x % 4
+        || usize::from(source.subtile_row) != y % 4
+        || glyph(block, x % 4, y % 4) != Some(source.tile_index)
+    {
+        return false;
+    }
+    if (8..10).contains(&y) && (12..18).contains(&x) {
+        return block == 0x61 + ((x - 12) / 4) as u16;
+    }
+    LOTS.iter().any(|lot| {
+        (lot.at[1]..lot.at[1] + 4).contains(&y)
+            && x.checked_sub(lot.at[0])
+                .and_then(|dx| lot.blocks.get(dx / 4))
+                == Some(&block)
+    })
 }
 
 /// The 3D lab never needs to project raw enlarged atlas dirt/survey glyphs
@@ -1412,7 +1222,8 @@ mod tests {
             (mesh, c)
         };
         let (mesh, c) = run(&f, None);
-        assert_eq!(c.iter().filter(|&&v| v).count(), 32 * 4 + 16 + 8 + 8);
+        assert_eq!(c.iter().filter(|&&v| v).count(), 32 * 4 + 16 + 8 * 3);
+        assert_eq!(mesh.authored_cells[2 * 40 + 10], Some("northstar/winona-lake-window"));
         assert_eq!(mesh.hatchery_swimmers.len(), 3);
         assert!(mesh.scenery.len() >= 5);
         assert!(mesh.solid.positions.iter().any(|p| p[1] > 34.));

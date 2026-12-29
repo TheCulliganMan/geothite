@@ -663,7 +663,7 @@ fn finish_earned_hall_of_fame(
             let phase = ceremony.sequence.phase();
             if phases.insert(format!("{phase:?}")) {
                 if let Some(directory) = review_dir.as_ref() {
-                    let frame = render_visible_hall_of_fame_screen(&controller.shell, ceremony,
+                    let frame = render_visible_hall_of_fame_screen(None, &controller.shell, ceremony,
                         &mut art, &mut images).unwrap();
                     let pixels = images.get(&frame.handle).unwrap();
                     let native = image::RgbaImage::from_raw(160, 144,

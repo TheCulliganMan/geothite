@@ -259,6 +259,16 @@ impl HumanIdle {
         self.sample_field(rig, gait, seconds, None, pose);
     }
 
+    fn breathing_phase(&self, seconds: f32, period: f32) -> f32 {
+        seconds.rem_euclid(period) / period * TAU + self.phase
+    }
+
+    /// Seconds since the rib cage began to settle on this breath.
+    pub(crate) fn exhalation(&self, seconds: f32) -> f32 {
+        let period = self.manner.period;
+        (self.breathing_phase(seconds, period) - 1.58).rem_euclid(TAU) * period / TAU
+    }
+
     /// Fit optional field gestures to the standing rig before solving either
     /// knee. Walking can then blend the actual ankle targets from both poses.
     pub(crate) fn sample_field(
@@ -277,7 +287,7 @@ impl HumanIdle {
         };
         // Separate slow clocks give breathing, weight transfer and occasional
         // glances their own rhythm. No large bob, knee pumping or root travel.
-        let breathing_phase = seconds.rem_euclid(m.period) / m.period * TAU + self.phase;
+        let breathing_phase = self.breathing_phase(seconds, m.period);
         // Inhale progressively, pause briefly; exhale more softly. Unlike
         // a uniform bob, ribcage and relaxed hands respond at different times.
         let breath = breathing_phase.sin() * 0.87 + (2. * breathing_phase - 0.65).sin() * 0.13;
@@ -329,10 +339,19 @@ impl HumanIdle {
                 -offset.x / units * 0.28 + gesture.shift * 1.25,
             ),
         );
-        // Lift the player's gaze above the cap's shadow. Do not tilt the
-        // head during a scripted gesture or a staged battle portrait.
+        // In the field the player normally has a TrainerPose, even when
+        // standing quietly. Let the eyes clear the brim between actions.
+        let rest = trainer.map_or(0., TrainerPose::at_rest);
+        let occupied = gesture
+            .reach
+            .into_iter()
+            .chain(gesture.signal)
+            .fold(0., f32::max);
+        let relaxed = rest * (1. - occupied.clamp(0., 1.));
         let gaze = if m.player && trainer.is_none() {
             -0.104
+        } else if m.player {
+            -0.008 - 0.070 * relaxed
         } else {
             -0.008
         };
@@ -372,6 +391,12 @@ impl HumanIdle {
             let drift = release * (0.012 + side as f32 * 0.002) + shift * 0.008;
             let reach = gesture.reach[side];
             let signal = gesture.signal[side];
+            // Let the free arm hang off the loaded shoulder. Its elbow
+            // releases after the chest and the palm follows a little later.
+            let weight = (offset.x / (units * 0.055)).clamp(-1., 1.) * sign;
+            let settle = (breathing_phase - 0.56 - sign * 0.08).sin();
+            let elbow = relaxed * (0.052 - 0.036 * weight + 0.024 * settle);
+            let clearance = relaxed * (0.030 + 0.018 * weight);
             // Elbows hang below the shoulders and open hands rest beside the
             // thighs. Slight asymmetry conveys personality without a guard.
             aim(
@@ -380,9 +405,9 @@ impl HumanIdle {
                 upper,
                 lower,
                 Vec3::new(
-                    sign * (m.arm_space + 0.08 * reach + 0.14 * signal),
+                    sign * (m.arm_space + clearance + 0.08 * reach + 0.14 * signal),
                     -1. + 0.44 * signal,
-                    m.arm_forward + drift + 0.07 * reach + 0.55 * signal,
+                    m.arm_forward + drift - 0.38 * elbow + 0.07 * reach + 0.55 * signal,
                 ),
             );
             aim(
@@ -393,9 +418,13 @@ impl HumanIdle {
                 Vec3::new(
                     sign * (m.forearm_space - 0.12 * signal),
                     -1. + 1.31 * signal,
-                    m.elbow[side] + drift + 0.38 * reach + 0.73 * signal,
+                    m.elbow[side] + elbow + drift + 0.38 * reach + 0.73 * signal,
                 ),
             );
+            if relaxed > 0. {
+                let turn = 0.06 + 0.024 * (breathing_phase - 0.82).sin() - 0.016 * weight;
+                rotate_world(rig, pose, wrist, Quat::from_rotation_y(sign * relaxed * turn));
+            }
             if reach > 0. || signal > 0. {
                 rotate_world(
                     rig,

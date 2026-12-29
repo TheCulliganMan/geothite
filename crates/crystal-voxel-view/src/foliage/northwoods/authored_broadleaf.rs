@@ -5,7 +5,7 @@ use bevy::prelude::{Quat, Vec3};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-use super::{Canopy, CrownDetail, Tree};
+use super::{Canopy, CrownDetail, Tree, canopy_light};
 use crate::{
     mesh::SurfaceMeshData,
     model_storage::{self, include_model},
@@ -25,7 +25,7 @@ struct Model {
 
 impl Model {
     fn checked(source: model_storage::Source<'_>) -> Option<Self> {
-        let model: Self = model_storage::parse(source).ok()?;
+        let mut model: Self = model_storage::parse(source).ok()?;
         let n = model.positions.len();
         let valid = model.normals.len() == n
             && model.colors.len() == n
@@ -54,7 +54,17 @@ impl Model {
                 .far_indices
                 .iter()
                 .all(|&i| (i as usize) < model.far_vertices);
-        valid.then_some(model)
+        if !valid {
+            return None;
+        }
+        canopy_light::bake(
+            &model.positions,
+            &model.indices,
+            &model.leafs,
+            &mut model.normals,
+            &mut model.colors,
+        );
+        Some(model)
     }
 }
 
@@ -97,10 +107,15 @@ pub(super) fn append(
             0.73
         };
     let scale = Vec3::new(width, tree.height, width);
+    let growth = canopy_light::growth(tree.phase);
     for i in 0..model.positions.len() {
         let local = Vec3::from_array(model.positions[i]);
         let n = (turn * (Vec3::from_array(model.normals[i]) / scale)).normalize();
-        let color = model.colors[i];
+        let color = if model.leafs[i] {
+            canopy_light::leaf(model.colors[i], local.y, growth)
+        } else {
+            model.colors[i]
+        };
         mesh.positions
             .push((tree.root + turn * (local * scale)).to_array());
         mesh.normals.push(n.to_array());

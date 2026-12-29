@@ -386,6 +386,7 @@ impl PaintedRenderer {
         }
         let art = (|| {
             let mut image = self.image(&format!("gfx/tilesets/{name}.png"))?;
+            crystal_assets::northstar_scenery::refresh(name, image.width() as usize, image.as_mut());
             if name == "battle_tower_outside" {
                 // Same authored roof substitution as the graphical frontend.
                 let roof = self.image("gfx/tilesets/roofs/olivine.png")?;

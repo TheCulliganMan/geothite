@@ -2,7 +2,7 @@ use super::{CORAL, Canvas, GOLD, INK, LIGHT, NIGHT, PLUM, RED, RUST, TEAL};
 
 // Match the copper bob, green tunic and brass pin on mn_resident_mom.
 impl Canvas {
-    pub(super) fn mother(&mut self, [shade, skin, lit]: [u32; 3]) {
+    pub(super) fn counter(&mut self) {
         self.kitchen(0);
         // Hanging copper pans and a sprig of prairie smoke on the sill.
         self.rect(0, 13, 51, 4, INK);
@@ -21,6 +21,10 @@ impl Canvas {
         }
         self.shape(&[(110, 39), (123, 39), (121, 49), (112, 49)], TEAL);
         self.rect(113, 40, 2, 7, 0x8ce4da);
+    }
+
+    pub(super) fn mother(&mut self, [shade, skin, lit]: [u32; 3]) {
+        self.counter();
         let hair = 0x82402d;
         // Keep the blush and mouth legible under the same window light.
         let blend = |base: u32, tint: u32| {

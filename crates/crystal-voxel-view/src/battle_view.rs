@@ -60,6 +60,9 @@ const FALLBACK_CARD_HEIGHT: f32 = 1.9;
 const SOURCE_PIXEL_WORLD: f32 = crate::battle_layout::SOURCE_PIXEL_WORLD;
 const BATTLE_CAMERA_FOV: f32 = crate::battle_layout::CAMERA_FOV;
 const PARTICLES: usize = 32;
+const ELEMENTS: [&str; 9] = [
+    "NORMAL", "FIRE", "WATER", "GRASS", "ELECTRIC", "ICE", "PSYCHIC", "POISON", "FAIRY",
+];
 
 /// An image camera explicitly retaining ownership of the native HUD composite.
 /// Unrelated image cameras must not acquire the full battle scene.
@@ -83,12 +86,15 @@ mod row_capture;
 #[path = "battle_skinning.rs"]
 mod skinning;
 
-pub(crate) fn warm_species_visibility(rig:&'static crate::species_rig::SpeciesRig) {
-    let _=skinning::cached_influence_bounds(rig);
+pub(crate) fn warm_species_visibility(rig: &'static crate::species_rig::SpeciesRig) {
+    rig.prepare_surface();
+    let _ = skinning::cached_influence_bounds(rig);
 }
 
 #[path = "battle_stage_lighting.rs"]
 mod stage_lighting;
+#[path = "battle_trail_light.rs"]
+mod trail_light;
 
 #[derive(Default)]
 pub struct BattleViewPlugin;
@@ -142,7 +148,7 @@ impl Plugin for BattleViewPlugin {
             .init_resource::<BattleUiBounds>()
             .init_resource::<BattleSourceBodyRegistrations>()
             .init_resource::<capture_bridge::BattleCaptureBridge>()
-            .add_systems(Startup, (setup_battle_scene, stage_lighting::setup))
+            .add_systems(Startup, (setup_battle_scene, stage_lighting::setup, trail_light::setup))
             .add_systems(
                 PostUpdate,
                 trace_battle_visibility
@@ -185,6 +191,7 @@ impl Plugin for BattleViewPlugin {
                     capture_bridge::select_capture_bridge,
                     sync_battle_scene,
                     stage_lighting::sync,
+                    trail_light::sync,
                     trainers::sync,
                     skinning::sync,
                     sync_native_crop_guard,
@@ -577,15 +584,28 @@ impl ActorInstance {
 
 fn actor_mesh(
     data: &SurfaceMeshData,
+    rig: Option<&crate::species_rig::SpeciesRig>,
     rotation: Quat,
     vertex_lighting: bool,
     meshes: &mut Assets<Mesh>,
 ) -> (Handle<Mesh>, Option<Vec<[f32; 4]>>) {
-    let neutral = vertex_lighting.then(|| actor_vertex_lit_colors(data, rotation));
-    let mut mesh = data.clone().into_mesh();
-    if let Some(colors) = &neutral {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors.clone());
+    let mut painted = data.clone();
+    if vertex_lighting {
+        painted.colors = actor_vertex_lit_colors(data, rotation);
     }
+    let mut mesh = painted.into_mesh();
+    if let Some(rig) = rig {
+        aura::remove_solid_effects(&mut mesh, rig);
+        rig.upload_skin(&mut mesh);
+    }
+    // Restore the finished paint after a flash. The source palette still
+    // maps from the original pigments and never touches the outline.
+    let neutral = match mesh.attribute(Mesh::ATTRIBUTE_COLOR) {
+        Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) => {
+            Some(colors[..data.colors.len()].to_vec())
+        }
+        _ => None,
+    };
     mesh.asset_usage = RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD;
     (meshes.add(mesh), neutral)
 }
@@ -616,7 +636,16 @@ fn apply_actor_palette(
             })
         })
         .collect::<Vec<_>>();
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    // The studio outline shares this upload. Keep its ink stable while
+    // hit flashes and temporary palettes change the body pigments.
+    if let Some(bevy::mesh::VertexAttributeValues::Float32x4(existing)) =
+        mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
+        && existing.len() > colors.len()
+    {
+        existing[..colors.len()].copy_from_slice(&colors);
+    } else {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    }
 }
 
 /// Species geometry is immutable. Scan it once when loading that species,
@@ -777,11 +806,13 @@ struct BattleScene {
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
     venue_material: Handle<StandardMaterial>,
+    regional_skin: Handle<Image>,
     ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
     snow_material: Option<Handle<StandardMaterial>>,
     kettlurk_surface: Option<crate::kettlurk_flow::Surface>,
     fallback_mesh: Handle<Mesh>,
-    particle_mesh: Handle<Mesh>,
+    particle_meshes: Vec<Handle<Mesh>>,
+    spill: trail_light::Spill,
     particle_materials: Vec<Handle<StandardMaterial>>,
     particles: Vec<Entity>,
     ball: Option<Entity>,
@@ -1719,6 +1750,7 @@ fn setup_battle_scene(
         RenderLayers::from_layers(&[BATTLE_LAYER, BATTLE_ROW_LAYERS[0], BATTLE_ROW_LAYERS[1]]),
         BattleLight,
     ));
+    scene.regional_skin = images.add(crate::regional_mesh::finish::chart());
     scene.venue_material = materials.add(venues::material(&mut images, scene.vertex_lighting));
     scene.surface_material = materials.add(StandardMaterial {
         perceptual_roughness: 0.96,
@@ -1732,10 +1764,8 @@ fn setup_battle_scene(
     });
     scene.kettlurk_surface = Some(crate::kettlurk_flow::Surface::new(&mut images));
     scene.fallback_mesh = meshes.add(Rectangle::new(FALLBACK_CARD_HEIGHT, FALLBACK_CARD_HEIGHT));
-    scene.particle_mesh = meshes.add(flourish::crystal());
-    for element in [
-        "NORMAL", "FIRE", "WATER", "GRASS", "ELECTRIC", "ICE", "PSYCHIC", "POISON", "FAIRY",
-    ] {
+    for element in ELEMENTS {
+        scene.particle_meshes.push(meshes.add(flourish::surface::mesh(element)));
         let color = element_color(element);
         let material = materials.add(StandardMaterial {
             base_color: rgb(color),
@@ -1749,9 +1779,10 @@ fn setup_battle_scene(
         let entity = commands
             .spawn((
                 (
-                    Mesh3d(scene.particle_mesh.clone()),
+                    Mesh3d(scene.particle_meshes[0].clone()),
                     MeshMaterial3d(scene.particle_materials[0].clone()),
                     Visibility::Hidden,
+                    bevy::light::NotShadowCaster,
                 ),
                 RenderLayers::layer(BATTLE_LAYER),
                 BattleParticle,
@@ -1807,7 +1838,7 @@ fn setup_battle_scene(
     scene.source_effect_meshes = vec![
         meshes.add(source_wave_ring_mesh().into_mesh()),
         meshes.add(beam.into_mesh()),
-        scene.particle_mesh.clone(),
+        scene.particle_meshes[0].clone(),
     ];
     for slot in 0..10 {
         commands.spawn((
@@ -2230,6 +2261,7 @@ fn sync_battle_scene(
         (
             &mut Transform,
             &mut Visibility,
+            &mut Mesh3d,
             &mut MeshMaterial3d<StandardMaterial>,
         ),
         (
@@ -2478,7 +2510,7 @@ fn sync_battle_scene(
         for (_, mut visibility, _) in &mut actors {
             visibility.set_if_neq(Visibility::Hidden);
         }
-        for (_, mut visibility, _) in &mut effects {
+        for (_, mut visibility, _, _) in &mut effects {
             visibility.set_if_neq(Visibility::Hidden);
         }
         for (_, mut visibility) in &mut balls {
@@ -2652,7 +2684,11 @@ fn sync_battle_scene(
             if let Some(instance) = scene.actor_mut(slot).take() {
                 instance.retire(&mut commands, &mut meshes, &mut materials);
             }
-            let material = materials.add(if modeled {
+            let material = materials.add(if !scene.vertex_lighting
+                && skin_rig.is_some_and(crate::regional_mesh::finish::uses_chart)
+            {
+                crate::regional_mesh::finish::material(scene.regional_skin.clone())
+            } else if modeled {
                 StandardMaterial {
                     perceptual_roughness: 0.92,
                     reflectance: 0.15,
@@ -2693,6 +2729,7 @@ fn sync_battle_scene(
                     .map_or((None, None), |data| {
                         let (mesh, colors) = actor_mesh(
                             data,
+                            skin_rig,
                             transform.rotation,
                             scene.vertex_lighting,
                             &mut meshes,
@@ -2720,18 +2757,9 @@ fn sync_battle_scene(
                 ))
                 .id();
             let skinned = skin_rig.map(|rig| {
-                aura::remove_solid_effects(
-                    &mut meshes
-                        .get_mut(mesh.as_ref().expect("modeled skin mesh"))
-                        .unwrap(),
-                    rig,
-                );
                 skinning::spawn(
                     &mut commands,
                     entity,
-                    &mut meshes
-                        .get_mut(mesh.as_ref().expect("modeled skin mesh"))
-                        .expect("new skin mesh asset"),
                     &mut inverse_binds,
                     &mut scene.skin_inverse_binds,
                     rig,
@@ -2963,15 +2991,18 @@ fn sync_battle_scene(
     let reduced = reduced.as_deref().is_some_and(|v| v.0);
     let trail = flourish::Trail::from_frame(&frame, &layout, reduced);
     let doubles_fx = formation.map(|(arena, doubles)| arena.effects(doubles, &frame, reduced));
+    let mut spill = trail_light::Spill::default();
     for (i, &entity) in scene.particles.iter().enumerate() {
-        let Ok((mut transform, mut visibility, mut material)) = effects.get_mut(entity) else {
+        let Ok((mut transform, mut visibility, mut mesh, mut material)) = effects.get_mut(entity) else {
             continue;
         };
         let effect = trail.as_ref().and_then(|trail| trail.sample(i))
             .or_else(|| doubles_fx.as_ref().and_then(|fx| fx.sample(i)));
         if let Some((pose, color)) = effect {
+            spill.include(pose, color, &layout);
             transform.set_if_neq(pose);
             if material.0 != scene.particle_materials[color] {
+                mesh.0 = scene.particle_meshes[color].clone();
                 material.0 = scene.particle_materials[color].clone();
             }
             visibility.set_if_neq(Visibility::Visible);
@@ -2979,6 +3010,7 @@ fn sync_battle_scene(
             visibility.set_if_neq(Visibility::Hidden);
         }
     }
+    scene.spill = spill;
     for (_, mut visibility) in &mut balls {
         visibility.set_if_neq(Visibility::Hidden);
     }

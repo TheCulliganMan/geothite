@@ -395,6 +395,7 @@ pub(super) fn render(
             ..default()
         },
         Transform::from_xyz(0.0, 96.0, 7.1),
+        menu_pokemon::Portrait,
         FieldCommandMarker,
     ));
     spawn_scene_dialog_text_box(commands, art, &shell.asset_root, images, 7.2);

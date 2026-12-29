@@ -109,84 +109,24 @@ fn rear_nets(k: &mut Kit<'_>) {
     k.block([12.7, 14.6, 8.05, 10.9, 3.55, 3.75], PAPER);
     k.block([13.45, 13.85, 11.85, 13.4, 2.3, 3.2], GOLD);
 }
-fn wall_trout(k: &mut Kit<'_>) {
+fn east_rail(k: &mut Kit<'_>) {
     cabinets(k);
-    // Actual source trout, oar and paddle on the east work rail.
-    let c = [3.15, 10.1];
-    let z = 2.8;
-    k.face(
-        [
-            [0.8, 10.1, z],
-            [2.0, 8.7, z],
-            [4.75, 9.0, z],
-            [5.35, 10.1, z],
-        ],
-        LAKE,
-    );
-    k.face(
-        [
-            [0.8, 10.1, z],
-            [5.35, 10.1, z],
-            [4.75, 11.25, z],
-            [2.0, 11.55, z],
-        ],
-        BLUE,
-    );
-    k.face(
-        [
-            [5.1, 10.08, z],
-            [6.7, 8.95, z],
-            [6.7, 11.28, z],
-            [6.7, 11.28, z],
-        ],
-        LAKE,
-    );
-    k.block(
-        [
-            c[0] - 1.35,
-            c[0] - 1.05,
-            c[1] + 0.42,
-            c[1] + 0.72,
-            z,
-            z + 0.12,
-        ],
-        DARK,
-    );
     for x in [9.15, 12.4] {
         k.block([x - 0.15, x + 0.15, 7.2, 13.8, 2.25, 2.75], GOLD);
         k.block([x - 0.68, x + 0.68, 7.0, 9.75, 2.1, 3.0], OAK);
     }
 }
-fn trout(k: &mut Kit<'_>) {
-    // Small specimen fish with tail and fins, just as the authored table.
-    k.face(
-        [
-            [1.1, 5.85, 4.5],
-            [2.5, 5.85, 6.6],
-            [5.4, 5.85, 7.0],
-            [6.9, 5.85, 4.5],
-        ],
-        LAKE,
-    );
-    k.face(
-        [
-            [1.1, 5.85, 4.5],
-            [6.9, 5.85, 4.5],
-            [5.4, 5.85, 2.3],
-            [2.5, 5.85, 2.1],
-        ],
-        BLUE,
-    );
-    k.face(
-        [
-            [6.35, 5.88, 4.5],
-            [8.0, 5.88, 6.4],
-            [8.0, 5.88, 2.6],
-            [8.0, 5.88, 2.6],
-        ],
-        LAKE,
-    );
-    k.block([2.1, 2.4, 5.85, 5.99, 3.7, 4.0], DARK);
+fn rillbow_inlay(k: &mut Kit<'_>, fixture: usize) {
+    use bevy::math::Quat;
+    use crate::mesh::housewares::{self, Suite};
+
+    let (point, size, turn) = match fixture {
+        1 => ([2.1, 10.3, 1.765], 0.551, Quat::IDENTITY),
+        2 => ([4.27, 5.824, 4.13], 0.971, Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+        _ => return,
+    };
+    let at = Vec3::from_array(k.point(point));
+    Suite::Plaques.attach(&mut k.mesh.solid, "Rillbow", at, housewares::unit(k.grid) * size, turn);
 }
 fn fishing_table(k: &mut Kit<'_>) {
     for x in [1.4, 14.6] {
@@ -196,7 +136,6 @@ fn fishing_table(k: &mut Kit<'_>) {
     }
     k.block([0.5, 15.5, 4.85, 5.45, 0.5, 15.5], OAK);
     k.block([0.85, 15.15, 5.45, 5.78, 0.85, 15.15], PAPER);
-    trout(k);
     // Authentic gold fishing reel on the opposite upper table square.
     k.ring(
         [11.8, 4.1],
@@ -278,12 +217,13 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let start = k.mesh.solid.positions.len();
         match i {
             0 => rear_nets(&mut k),
-            1 => wall_trout(&mut k),
+            1 => east_rail(&mut k),
             2 => fishing_table(&mut k),
             3 => berth(&mut k),
             _ => side_net(&mut k),
         }
         k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+        rillbow_inlay(&mut k, i);
         let end = k.mesh.solid.positions.len();
         k.mesh.solid.cutaway_ranges.push(start..end);
     }

@@ -1793,11 +1793,7 @@ impl Model {
         if !self.append_native_train(&mut fitted, bounds, height, swatches) {
             return false;
         }
-        let amount = open.unwrap_or(1.).clamp(0., 1.);
-        // Plug outward before sliding; closing reverses the same rigid path.
-        let plug = (amount / 0.25).clamp(0., 1.);
-        let slide = ((amount - 0.25) / 0.75).clamp(0., 1.);
-        let ease = |x: f32| x * x * (3. - 2. * x);
+        let (plug, slide) = crate::train_station_models::door_motion(open.unwrap_or(1.));
         let sx = (bounds[1] - bounds[0]) / (self.max[0] - self.min[0]);
         let sz = (bounds[3] - bounds[2]) / (self.max[2] - self.min[2]);
         let mut remap = vec![u32::MAX; tags.len()];
@@ -1808,8 +1804,8 @@ impl Model {
             remap[i] = target.positions.len() as u32;
             let mut point = fitted.positions[i];
             if tag != 0 {
-                point[0] += if tag % 2 == 1 { 1. } else { -1. } * 8.5 * (1. - ease(slide)) * sx;
-                point[2] += (-0.2 + 0.8 * ease(plug)) * sz;
+                point[0] += if tag % 2 == 1 { 1. } else { -1. } * 8.5 * (1. - slide) * sx;
+                point[2] += (-0.2 + 0.8 * plug) * sz;
             }
             target.positions.push(point);
             target.normals.push(fitted.normals[i]);

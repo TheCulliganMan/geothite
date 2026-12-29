@@ -171,7 +171,7 @@ Using a rod from the Pack or its registered shortcut still casts the classic way
 
 ## Cabin
 
-Choose one home from Pine Bay in Bemidji, Red Rock in Duluth and Loon Cove
+Choose one home from Pine Bay in Bemidji, Red Rock in Duluth and Loobit Cove
 in Brainerd. Prices start at ¥2,500. Inspect the deed with **A** and press
 **A** again to buy. Inside, use **A** to interact, **Select** to decorate
 and **Start** to manage rooms or make an invitation.

@@ -8,12 +8,11 @@ use crystal_core::battle::turn;
 use crystal_core::models::{LearnedMove, Move};
 use serde::Deserialize;
 
-use crate::lakelight::{self, LAKELIGHT_MOVES};
+use crate::lakelight::{self, LAKELIGHT_MOVES, SOURCE};
 use crate::northstar_move_balance::{self, Learner};
 use crate::northstar_regional_roster::RegionalRoster;
 use crate::{CompiledGamePack, LoadedCompiledGamePack};
 
-const SOURCE: &str = include_str!("../../../planning/minnesota/pokemon/lakelight-moves.json");
 const PREVIOUS_MOVES: usize = 279;
 
 #[derive(Deserialize)]
@@ -27,6 +26,7 @@ struct Catalog {
 struct Signature {
     id: String,
     display_name: String,
+    archive_name: Option<String>,
     kind: String,
     category: MoveCategory,
     battle: Move,
@@ -34,7 +34,14 @@ struct Signature {
 }
 
 fn signatures() -> Result<Vec<Signature>> {
-    let catalog: Catalog = serde_json::from_str(SOURCE)?;
+    let mut catalog: Catalog = serde_json::from_str(SOURCE)?;
+    // The original Lakelight edition is a pinned parent of later packs.
+    // Reproduce its table here. Live runtimes project the current labels.
+    for entry in &mut catalog.moves {
+        if let Some(name) = entry.archive_name.take() {
+            entry.display_name = name;
+        }
+    }
     ensure!(
         catalog.schema_version == 1
             && catalog.id == lakelight::MANIFEST

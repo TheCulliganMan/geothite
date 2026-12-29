@@ -348,6 +348,10 @@ fn retained_animations_consume_every_bounded_catch_up_tick() {
     runtime_shell.intro_screen = None;
     runtime_shell.title_menu = None;
     runtime_shell.visible_fishing_animation = Some(VisibleFishingAnimation {
+        #[cfg(feature = "voxel-view")]
+        water: IVec2::ZERO,
+        #[cfg(feature = "voxel-view")]
+        rod: crystal_voxel_view::shorecast::Rod::Cane,
         phase: VisibleFishingPhase::Cast,
         frame: 10,
         facing_up: false,

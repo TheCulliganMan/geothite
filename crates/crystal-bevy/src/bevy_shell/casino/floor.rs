@@ -7,39 +7,14 @@ mod tables;
 use std::fmt::Write as _;
 
 use crystal_core::input::GameButton;
-use crystal_core::northstar::arcade::ArcadeRecords;
+pub(super) use crystal_core::northstar::arcade::Cabinet;
+use crystal_core::northstar::arcade::{ArcadeRecords, COLUMNS};
 
 use super::super::northstar_lcd::{CREAM, GOLD, MINT, NIGHT};
 use super::{Ink, Screen, center, club, label};
 
 const INK: Ink = [24, 16, 42];
 const RUBY: Ink = [199, 44, 68];
-
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub(super) enum Cabinet {
-    Slots,
-    Blackjack,
-    Roulette,
-    Dice,
-    CardFlip,
-    Poker,
-    Baccarat,
-    HighLow,
-    LoobitLock,
-    PartyRush,
-    Pinball,
-    Pachinko,
-}
-
-// Two adjacent columns share a floor. Select keeps both local coordinates.
-const COLUMNS: [[Cabinet; 2]; 6] = [
-    [Cabinet::Slots, Cabinet::Blackjack],
-    [Cabinet::Roulette, Cabinet::Dice],
-    [Cabinet::CardFlip, Cabinet::Poker],
-    [Cabinet::Baccarat, Cabinet::HighLow],
-    [Cabinet::LoobitLock, Cabinet::Pinball],
-    [Cabinet::PartyRush, Cabinet::Pachinko],
-];
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 enum Floor {
@@ -51,6 +26,10 @@ enum Floor {
 impl Floor {
     const ALL: [Self; 3] = [Self::Starlight, Self::Aurora, Self::Midway];
 
+    fn of(cabinet: Cabinet) -> Self {
+        Self::ALL[cabinet.position().0 / 2]
+    }
+
     fn title(self) -> &'static str {
         match self {
             Self::Starlight => "STARLIGHT CASINO",
@@ -60,71 +39,20 @@ impl Floor {
     }
 }
 
-impl Cabinet {
-    pub(super) fn seat(cards: bool, row: i16) -> Self {
-        let base = if cards { 2 } else { 0 };
-        match row {
-            7 => COLUMNS[base][1],
-            8 => COLUMNS[base + 1][0],
-            9 => COLUMNS[base + 1][1],
-            10 => COLUMNS[4 + usize::from(cards)][0],
-            11 => COLUMNS[4 + usize::from(cards)][1],
-            _ => COLUMNS[base][0],
-        }
-    }
-
-    fn position(self) -> (usize, usize) {
-        let col = COLUMNS
-            .iter()
-            .position(|pair| pair.contains(&self))
-            .expect("seat on a casino floor");
-        (col, usize::from(COLUMNS[col][1] == self))
-    }
-
-    fn floor(self) -> Floor {
-        Floor::ALL[self.position().0 / 2]
-    }
-
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            Self::Slots => "SLOTS",
-            Self::Blackjack => "BLACKJACK",
-            Self::Roulette => "ROULETTE",
-            Self::Dice => "LUCKY DICE",
-            Self::CardFlip => "CARD FLIP",
-            Self::Poker => "DRAW POKER",
-            Self::Baccarat => "BACCARAT",
-            Self::HighLow => "HIGH LOW",
-            Self::LoobitLock => "LOOBIT LOCK",
-            Self::PartyRush => "PARTY RUSH",
-            Self::Pinball => "PINBALL",
-            Self::Pachinko => "PACHINKO",
-        }
-    }
-
-    fn guide(self) -> &'static str {
-        match self {
-            Self::Slots => "STOP THREE MATCHING REELS",
-            Self::Blackjack => "BEAT THE DEALER UP TO 21",
-            Self::Roulette => "PICK A COLOR OR NUMBER",
-            Self::Dice => "BANK OR ROLL YOUR WIN",
-            Self::CardFlip => "PICK A RANK OR SUIT",
-            Self::Poker => "HOLD JACKS OR BETTER",
-            Self::Baccarat => "BET ON THE HAND NEARER 9",
-            Self::HighLow => "CALL THE NEXT CARD",
-            Self::LoobitLock => "HOLD REELS AND SPIN AGAIN",
-            Self::PartyRush => "MATCH 3+ PKMN IN A ROW",
-            Self::Pinball => "CATCH AND EVOLVE ON 3 MAPS",
-            Self::Pachinko => "HIT ALL THREE BELLS",
-        }
-    }
-
-    pub(super) fn minimum(self) -> u16 {
-        match self {
-            Self::Blackjack => 2,
-            Self::CardFlip => 3,
-            _ => 1,
-        }
+fn guide(cabinet: Cabinet) -> &'static str {
+    match cabinet {
+        Cabinet::Slots => "STOP THREE MATCHING REELS",
+        Cabinet::Blackjack => "BEAT THE DEALER UP TO 21",
+        Cabinet::Roulette => "PICK A COLOR OR NUMBER",
+        Cabinet::Dice => "BANK OR ROLL YOUR WIN",
+        Cabinet::CardFlip => "PICK A RANK OR SUIT",
+        Cabinet::Poker => "HOLD JACKS OR BETTER",
+        Cabinet::Baccarat => "BET ON THE HAND NEARER 9",
+        Cabinet::HighLow => "CALL THE NEXT CARD",
+        Cabinet::LoobitLock => "HOLD REELS AND SPIN AGAIN",
+        Cabinet::PartyRush => "MATCH 3+ PKMN IN A ROW",
+        Cabinet::Pinball => "CATCH AND EVOLVE ON 3 MAPS",
+        Cabinet::Pachinko => "HIT ALL THREE BELLS",
     }
 }
 
@@ -164,7 +92,7 @@ impl Lobby {
         if self.rules {
             button == GameButton::Right
         } else {
-            button == GameButton::Start && self.choice.floor() != Floor::Midway
+            button == GameButton::Start && Floor::of(self.choice) != Floor::Midway
         }
     }
 
@@ -177,7 +105,7 @@ impl Lobby {
             }
             return;
         }
-        if button == GameButton::Start && self.choice.floor() == Floor::Midway {
+        if button == GameButton::Start && Floor::of(self.choice) == Floor::Midway {
             self.rules = true;
             return;
         }
@@ -189,7 +117,7 @@ impl Lobby {
             Select => COLUMNS[(col + 2) % COLUMNS.len()][row],
             _ => return,
         };
-        if self.choice.floor() != next.floor() {
+        if Floor::of(self.choice) != Floor::of(next) {
             self.frame = 0;
         }
         self.choice = next;
@@ -227,7 +155,7 @@ impl Lobby {
                 midway::BACK,
             );
         }
-        let mut text = format!("{}   {coins} coins.\n", self.choice.floor().title());
+        let mut text = format!("{}   {coins} coins.\n", Floor::of(self.choice).title());
         for row in 0..2 {
             for pair in self.floor() {
                 let game = pair[row];
@@ -236,7 +164,7 @@ impl Lobby {
                     .expect("writing to String");
             }
         }
-        if self.choice.floor() == Floor::Midway {
+        if Floor::of(self.choice) == Floor::Midway {
             text.push_str("START RULES  RIGHT PRIZES\n");
         } else {
             text.push_str("START PRIZE CLUB\n");
@@ -253,7 +181,7 @@ impl Lobby {
         .expect("writing to String");
         format!(
             "{text}{}\nSELECT TO {}\n{}",
-            self.choice.guide(),
+            guide(self.choice),
             self.next_floor().title(),
             self.prompt(coins)
         )
@@ -266,7 +194,7 @@ impl Lobby {
         notice: Option<club::Notice>,
     ) -> Vec<u8> {
         let mut lcd = Screen::new(true);
-        let floor = self.choice.floor();
+        let floor = Floor::of(self.choice);
         let phase = self.frame / 4;
         if self.rules {
             midway::rule_card(&mut lcd, self.choice, phase);

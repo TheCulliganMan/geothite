@@ -2,18 +2,28 @@
 //! All measurements are in 8px glyphs, independent of the camera and scale.
 
 use bevy::prelude::Vec3;
-use crystal_render_api::timber::Fixture;
+use crystal_render_api::timber::{self, Binding, Fixture, Flooring};
 use crystal_render_api::{VisualTile, VisualTileSource};
 
 use super::{GridGeometry, TerrainMeshData, append_quad, append_solid_quad, modeled_interiors};
 
+mod assemblies;
 mod cabin;
+mod furnishings;
 mod lodge;
 pub(super) mod lodge_exterior;
+mod midway;
+mod panelling;
+mod parquet;
 mod rooms;
+mod shop;
 #[cfg(test)]
 mod tests;
+pub(super) mod windows;
+mod wings;
 mod woodwork;
+
+pub(super) use panelling::append as append_panelling;
 
 type Wood = [f32; 3];
 const WALNUT: Wood = [0.145, 0.044, 0.026];
@@ -27,6 +37,7 @@ const TEAL: Wood = [0.033, 0.295, 0.265];
 struct Joinery<'a> {
     mesh: &'a mut TerrainMeshData,
     grid: GridGeometry,
+    underlay: Option<parquet::Deck>,
     x: usize,
     z: usize,
 }
@@ -86,6 +97,10 @@ impl Joinery<'_> {
     }
 
     fn floor(&mut self, width: usize, depth: usize) {
+        if let Some(deck) = self.underlay {
+            self.boards(width as f32, depth as f32, deck.finish, [1.; 4]);
+            return;
+        }
         for i in 0..depth {
             let z = i as f32;
             let w = width as f32;
@@ -106,6 +121,7 @@ impl Joinery<'_> {
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     map: &str,
+    origin: [i32; 2],
     cells: &[&VisualTile],
     grid: &GridGeometry,
     claimed: &mut [bool],
@@ -114,6 +130,7 @@ pub(super) fn append(
     if !map.starts_with("Mn") {
         return;
     }
+    let underlay = parquet::underlay(cells, origin);
     for (index, tile) in cells.iter().enumerate() {
         let cell = &tile.source;
         if !cell.subtile_column.is_multiple_of(2)
@@ -126,13 +143,54 @@ pub(super) fn append(
         }
         let x = index % grid.width;
         let z = index / grid.width;
+        if timber::bay(cell.tile_index).is_some() {
+            wings::append(mesh, cells, grid, claimed, reserved, index, map, origin[1], underlay);
+            continue;
+        }
+        if (cell.tileset_id.starts_with("mn_home_") || cell.tileset_id.starts_with("mn_shop_"))
+            && windows::append(mesh, cells, grid, claimed, reserved, index, underlay)
+        {
+            continue;
+        }
         let part = match cell.tileset_id.as_ref() {
-            "mn_mothlight" if map == "MnMothlightLodge" => lodge::hall(cell),
-            "mn_mothlight_loft" if map == "MnMothlightLoft" => lodge::loft(cell),
-            n if n.starts_with("mn_home_") && n.ends_with("_timber") => cabin::part(cell),
+            "mn_home_house_duluthpotteryhouse_timber" if map == "MnDuluthPotteryHouse"
+                && cell.metatile_id == 0x1f && cell.subtile_column == 0 && cell.subtile_row == 0
+                && furnishings::kiln_cell(cell, 0, 0) => {
+                let second = x >= 4 && cells[index - 4].source.tileset_id == cell.tileset_id
+                    && cells[index - 4].source.metatile_id == cell.metatile_id;
+                Some(Part::Kiln(second))
+            }
+            "mn_mothlight" if map == "MnMothlightLodge" => {
+                lodge::hall(cell, origin[0] + x as i32, origin[1] + z as i32)
+            }
+            "mn_mothlight_loft" if map == "MnMothlightLoft" => {
+                lodge::loft(cell, origin[0] + x as i32, origin[1] + z as i32)
+            }
+            n if n.starts_with("mn_home_") || n.starts_with("mn_shop_") => {
+                if let Some(floor) = timber::flooring(cell.tile_index) {
+                    Some(Part::Walkway(floor))
+                } else if let Some(binding) = timber::binding(cell.tile_index) {
+                    Some(Part::Rug(binding))
+                } else if map == "MnMinneapolisCornerHome"
+                    && let Some(machine) = midway::Machine::at(cell, origin, x, z)
+                {
+                    Some(machine)
+                } else if n.ends_with("_timber")
+                    || (n.starts_with("mn_shop_") && timber::section(cell.tile_index).is_some())
+                {
+                    cabin::part(map, cell)
+                } else {
+                    rooms::part(cell)
+                }
+            }
             _ => rooms::part(cell),
         };
         let Some(part) = part else { continue };
+        if matches!(part, Part::Room(rooms::Piece::Bed))
+            && rooms::bed(mesh, cells, grid, claimed, reserved, index, underlay)
+        {
+            continue;
+        }
         let (w, d) = part.size();
         if x + w > grid.width || z + d > grid.height {
             continue;
@@ -144,6 +202,9 @@ pub(super) fn append(
                 || claimed[j]
                 || mesh.authored_cells[j].is_some()
                 || s.tileset_id != cell.tileset_id
+                || (matches!(part, Part::Room(_))
+                    && crystal_render_api::timber::drawing(cell.tile_index).is_some()
+                    && s.tile_index != cell.tile_index)
                 || usize::from(s.subtile_column)
                     != (usize::from(cell.subtile_column) + j % grid.width - x) % 4
                 || usize::from(s.subtile_row)
@@ -159,22 +220,33 @@ pub(super) fn append(
         let mut bench = Joinery {
             mesh,
             grid: *grid,
+            underlay,
             x,
             z,
         };
         match part {
+            Part::Walkway(floor) => bench.walkway(floor),
+            Part::Rug(binding) => bench.rug(binding),
+            Part::Cedar => bench.floor(2, 2),
             Part::Dining => bench.dining(
                 cell.metatile_id == 0x42,
                 cells[index + 4].source.metatile_id == 0x6a,
             ),
             Part::Bed => bench.bed(),
-            Part::Mural(course) => bench.mural(course, cell.metatile_id),
-            Part::Shelf => bench.shelf(),
-            Part::Window => bench.window(),
-            Part::Cabin(fixture) => bench.cabin(fixture),
+            Part::Hall(detail) => detail.install(&mut bench),
+            Part::Shelf => bench.shelf(cell.metatile_id == 0x51),
+            Part::Cabin(_, set) => set.install(&mut bench, d),
+            Part::Panorama(opening) => windows::install(&mut bench, opening),
+            Part::Kiln(second) => bench.kiln(second),
+            Part::Assembly(object) => object.place(&mut bench),
+            Part::Machine(machine) => machine.place(&mut bench),
             Part::Room(piece) => {
-                bench.furnish(piece);
-                bench.finish(map, cell, piece);
+                let placement = furnishings::placement(cells, grid, index, piece);
+                let row = (origin[1] + z as i32).div_euclid(2);
+                if !bench.sculpt(map, cell, piece, placement, row) {
+                    bench.furnish(piece);
+                    bench.finish(map, cell, piece);
+                }
             }
         }
     }
@@ -182,12 +254,18 @@ pub(super) fn append(
 
 #[derive(Clone, Copy)]
 enum Part {
+    Walkway(Flooring),
+    Rug(Binding),
+    Cedar,
     Dining,
     Bed,
-    Mural(u16),
+    Hall(lodge::Feature),
     Shelf,
-    Window,
-    Cabin(Fixture),
+    Cabin(Fixture, cabin::Arrangement),
+    Panorama(windows::Opening),
+    Kiln(bool),
+    Assembly(assemblies::Assembly),
+    Machine(midway::Machine),
     Room(rooms::Piece),
 }
 
@@ -195,18 +273,30 @@ impl Part {
     fn size(self) -> (usize, usize) {
         match self {
             Self::Dining => (8, 8),
+            Self::Panorama(_) => (8, 2),
+            Self::Assembly(object) => object.size(),
             Self::Bed => (4, 8),
-            Self::Mural(_)
-            | Self::Window
-            | Self::Cabin(Fixture::Sofa | Fixture::Kitchen | Fixture::Bar) => (4, 4),
-            Self::Shelf | Self::Cabin(_) => (4, 2),
-            Self::Room(_) => (2, 2),
+            Self::Hall(detail) => detail.size(),
+            Self::Kiln(_)
+            | Self::Cabin(Fixture::Sofa | Fixture::Kitchen | Fixture::Bar, _) => (4, 4),
+            Self::Shelf | Self::Cabin(..) => (4, 2),
+            Self::Cedar | Self::Room(_) | Self::Walkway(_) | Self::Rug(_) | Self::Machine(_) => (2, 2),
         }
     }
     fn matches(self, cell: &VisualTileSource, first: u16, x: usize, z: usize) -> bool {
         let id = cell.metatile_id;
         match self {
-            Self::Cabin(fixture) => cabin::matches(fixture, cell, x, z),
+            Self::Walkway(floor) => id == first && timber::flooring(cell.tile_index) == Some(floor),
+            Self::Rug(binding) => id == first && timber::binding(cell.tile_index) == Some(binding),
+            Self::Cabin(fixture, _) => cabin::matches(fixture, cell, x, z),
+            Self::Panorama(_) => {
+                let panel = if x < 4 { Fixture::ReadingWindow } else { Fixture::Window };
+                cabin::matches(panel, cell, x % 4, z)
+            }
+            Self::Kiln(_) => id == first && furnishings::kiln_cell(cell, x, z),
+            Self::Assembly(object) => object.matches(cell, first, x, z),
+            Self::Machine(machine) => id == first && machine.matches(cell),
+            Self::Hall(detail) => detail.matches(first, id, x, z),
             Self::Dining => match (x / 4, z / 4) {
                 (0, 0) => id == first,
                 (1, 0) => matches!(id, 0x64 | 0x6a),

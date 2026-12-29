@@ -3,12 +3,15 @@
 
 mod aquatic;
 mod festival;
+pub(crate) mod finish;
 mod forest;
 mod foundry;
 mod gaze;
 mod mammals;
 mod model;
+pub(crate) mod nursery;
 mod pouchid;
+pub(crate) mod residents;
 mod seams;
 mod shading;
 mod starter_sculpts;
@@ -26,11 +29,7 @@ pub(crate) use shading::apply_palette;
 pub(crate) fn build(name: &str, art: &RegionalSpeciesArt) -> Option<Model> {
     // Require both full portrait banks. Partial installations must never
     // populate the global cache with the wrong species or a substitute.
-    if art.front.len() != 56 * 56 / 4
-        || art.back.len() != 48 * 48 / 4
-        || art.front.iter().all(|&v| v == 0)
-        || art.back.iter().all(|&v| v == 0)
-    {
+    if !art.complete() {
         return None;
     }
     let mut model = Model::new(art.palette, Gaze::for_species(name));

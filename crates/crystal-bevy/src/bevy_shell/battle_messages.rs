@@ -3551,6 +3551,22 @@ fn present_visible_fishing_cast(
     runtime_shell.field_notice = None;
     runtime_shell.pending_field_battle_entry = false;
     runtime_shell.visible_fishing_animation = Some(VisibleFishingAnimation {
+        #[cfg(feature = "voxel-view")]
+        water: IVec2::new(
+            i32::from(cast.checked_water_target.x),
+            i32::from(cast.checked_water_target.y),
+        ),
+        #[cfg(feature = "voxel-view")]
+        rod: {
+            use crystal_core::world::fishing::{ROD_GOOD, ROD_SUPER};
+            use crystal_voxel_view::shorecast::Rod;
+
+            match cast.session.rod.as_str() {
+                ROD_SUPER => Rod::Lacquer,
+                ROD_GOOD => Rod::Glass,
+                _ => Rod::Cane,
+            }
+        },
         phase: VisibleFishingPhase::Cast,
         frame: 0,
         facing_up: scene.overworld.facing == Direction::Up,

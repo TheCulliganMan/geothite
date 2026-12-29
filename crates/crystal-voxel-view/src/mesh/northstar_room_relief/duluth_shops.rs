@@ -1,8 +1,15 @@
 //! Native merch, shelving and checkout furniture, all tied to verified
 //! original collision and exact shop source signatures.
-use super::*;
+use std::f32::consts::FRAC_PI_2;
+
+use bevy::math::{Quat, Vec3};
+
+use super::{GridGeometry, Kit, Paint, Plan, Plot, TerrainMeshData, VisualWorldFrame};
+use super::{append_quad, finish, link, plans};
+use crate::mesh::housewares::{self, Stand, Suite};
+use crate::mesh::mothlight::windows;
+use crystal_render_api::timber;
 const DARK:Paint=[0.07,0.11,0.15];
-const METAL:Paint=[0.31,0.40,0.44];
 const CREAM:Paint=[0.76,0.72,0.57];
 fn index(p:&Plan)->Option<usize>{["MnDuluthDockSupplies","MnDuluthHillSupplies","MnDuluthLakeOutfitter","MnDuluthPointOutfitter","MnDuluthToolExchange"].iter().position(|&m|p.map==m)}
 fn colors(i:usize)->(Paint,Paint) {
@@ -10,12 +17,17 @@ fn colors(i:usize)->(Paint,Paint) {
 }
 pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
     let Some(i)=index(p) else{return false;};
+    if i < 2 && k.plot.z == 2 && matches!(k.plot.x, 7 | 8) {
+        k.top(0.025);
+        return true;
+    }
     let (body,accent)=colors(i);
     let rear=k.plot.z<3;
     let h=if rear {if k.plot.z<2 {26.}else{22.}} else if k.plot.z>=10 {2.5}else{4.5};
     k.block([0.,16.,0.,h-0.6,0.5,15.5],body);
     k.block([0.,16.,h-0.6,h,0.,16.],accent);
-    if rear && k.plot.z==2 && k.plot.x>1 && k.plot.x<12 {
+    let boat_bay = matches!(i, 2 | 3) && matches!(k.plot.x, 8 | 9);
+    if rear && k.plot.z==2 && k.plot.x>1 && k.plot.x<12 && !boat_bay {
         // Rear source pictures are retained on actual vertical glazing/sign
         // bays; 3D glass face and sill instead of a stamp on a floor square.
         k.block([0.3,15.7,8.,20.7,15.5,15.84],DARK);
@@ -25,57 +37,101 @@ pub(super) fn wall(k:&mut Kit<'_>,p:&Plan)->bool {
     }
     true
 }
-pub(super) fn fixture(k:&mut Kit<'_>,p:&Plan)->bool {
-    let Some(i)=index(p) else{return false;};
-    if !matches!(k.plot.role,b'S'|b'C'){return false;}
-    let (body,accent)=colors(i);
-    let y=if k.plot.role==b'C'{5.7}else{6.9};
-    let start=k.mesh.solid.positions.len();
-    k.block([0.35,15.65,0.,y,0.4,15.6],body);
-    k.block([0.,16.,y,y+0.7,0.,16.],accent);
-    for x in [1.,8.2] {k.block([x,x+6.7,0.65,y-0.6,15.6,15.75],METAL);}
-    if k.plot.role==b'C' {
-        if k.plot.z==5 {
-            k.block([3.,12.7,y+0.7,y+3.1,2.0,9.2],DARK);
-            k.block([4.,11.7,y+2.8,y+3.2,3.0,5.8],[0.33,0.66,0.59]);
-            for x in [4.,6.,8.,10.] {k.block([x,x+1.,y+3.2,y+3.4,7.,8.],CREAM);}
-        }
-    } else {
-        let shelf=(k.plot.x+k.plot.z)%3;
-        if shelf==0{
-            for x in [1.,8.0]{k.block([x,x+6.5,y+0.7,y+3.7,2.,13.8],DARK);k.block([x+0.4,x+6.1,y+2.7,y+3.8,2.5,13.3],accent);}
-        } else { match i {
-            0=>for x in [4.4,11.6]{
-                // Real rope coil, layered rings with central hole.
-                for j in 0..4 {let h=y+0.9+j as f32*0.5;k.ring([x,7.9],&[(3.0,h,CREAM),(3.1,h+0.22,body),(2.25,h+0.40,CREAM),(1.35,h+0.40,DARK),(1.35,h,DARK)]);}
-            },
-            1=>for x in [1.4,8.0]{
-                k.block([x,x+6.5,y+0.7,y+6.3,3.0,12.8],accent);
-                k.block([x+0.35,x+6.15,y+1.5,y+3.2,12.8,13.7],body);
-                for xx in [x+1.1,x+4.6]{k.block([xx,xx+0.6,y+3.2,y+5.9,12.7,13.1],CREAM);}
-            },
-            2=>for x in [1.0,8.]{
-                k.block([x,x+6.8,y+0.7,y+2.9,1.2,14.2],DARK);
-                k.block([x+0.4,x+6.4,y+2.7,y+3.1,1.7,13.7],accent);
-                for z in [3.0,8.4] {k.block([x+1.1,x+5.7,y+3.1,y+3.55,z,z+2.0],CREAM);}
-            },
-            3=>for x in [1.9,8.3]{
-                // Life jackets, two flotation panels and central clasp.
-                k.block([x,x+5.8,y+0.7,y+4.8,3.2,13.7],accent);
-                k.block([x+0.25,x+2.6,y+4.8,y+5.1,3.7,13.2],CREAM);
-                k.block([x+3.2,x+5.55,y+4.8,y+5.1,3.7,13.2],CREAM);
-                k.block([x+2.5,x+3.3,y+4.9,y+5.2,8.,9.5],DARK);
-            },
-            _=>{
-                k.block([2.,14.,y+0.7,y+2.6,3.,13.],METAL);
-                k.block([4.,8.,y+2.6,y+5.7,5.,11.],accent);
-                k.block([8.,12.,y+3.5,y+4.5,6.4,9.6],DARK);
-                k.block([1.,8.,y+4.35,y+4.9,7.4,8.],CREAM);
-            }
-        }}
+pub(super) fn fixture(k: &mut Kit<'_>, p: &Plan) -> bool {
+    if index(p).is_none() || !matches!(k.plot.role, b'S' | b'C') {
+        return false;
     }
-    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+    // Until a whole display is in the loaded window, keep its native drawing.
+    k.top(0.026);
     true
+}
+
+fn pairs(shop: usize) -> &'static [(usize, Suite, &'static str)] {
+    match shop {
+        0 => &[(2, Suite::Ports, "Cargo"), (10, Suite::Ports, "Gauges")],
+        1 => &[(2, Suite::Ports, "Locker"), (10, Suite::Ports, "Locker")],
+        2 => &[(8, Suite::Sailing, "Chart")],
+        3 => &[(8, Suite::Sailing, "Skiffs")],
+        _ => &[(2, Suite::Ports, "Gauges"), (10, Suite::Ports, "Locker")],
+    }
+}
+
+fn stock(shop: usize, x: usize, z: usize) -> &'static str {
+    match (x, z) {
+        (4, 3) => "storeLedger",
+        (4, 4) => "storeCounter",
+        (4, 5) => "storeRegister",
+        (4, 6) => "storeBell",
+        (2, 6) => ["storeFlasks", "storeRolls", "storePack", "storeLantern", "storeChest"][shop],
+        (3, 6) => ["storeLantern", "storeLantern", "storeFlasks", "storePack", "storeLantern"][shop],
+        (11, 6) => ["Ring", "waterproof", "bait", "Vest", "Vice"][shop],
+        (11, 7) => ["cord", "boots", "float", "Ring", "toolbox"][shop],
+        (2, 7) => ["storeChest", "linen", "reel", "Vest", "gear"][shop],
+        (3, 7) => ["float", "mittens", "bait", "waterproof", "mallet"][shop],
+        _ => {
+            let wall = [
+                ["cord", "storeChest", "Ring", "float", "cord", "waterproof"],
+                ["storePack", "linen", "boots", "storeRolls", "mittens", "waterproof"],
+                ["bait", "float", "reel", "rolledMap", "bait", "Ring"],
+                ["Vest", "Ring", "waterproof", "cord", "Vest", "float"],
+                ["Vice", "toolbox", "gear", "mallet", "Vice", "storeChest"],
+            ];
+            wall[shop][(x + 1) % 6]
+        }
+    }
+}
+
+pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
+    let Some(p) = plots.first().map(|plot| &plans()[plot.plan]) else { return };
+    let Some(shop) = index(p) else { return };
+    let unit = housewares::unit(grid);
+    if shop < 2
+        && let Some(pair) = link::group(mesh, grid, plots, b'W', [7, 2, 2, 1])
+        && let Some(pane) = timber::shop_window(&p.map, 2, 0).and_then(timber::pane)
+        && let Some(opening) = windows::assemble(pane)
+    {
+        let k = link::model(mesh, grid, &pair, finish(&p.style));
+        let at = Vec3::from_array(k.point([8., 0.042, 8.]));
+        let first = k.mesh.solid.positions.len();
+        opening.place(&mut k.mesh.solid, at, unit, Quat::IDENTITY);
+        k.mesh.solid.cutaway_ranges.push(first..k.mesh.solid.positions.len());
+    }
+    for &(left, suite, node) in pairs(shop) {
+        let Some(pair) = link::group(mesh, grid, plots, b'S', [left, 3, 2, 1]) else { continue };
+        let k = link::model(mesh, grid, &pair, finish(&p.style));
+        let at = Vec3::from_array(k.point([8., 0.045, 8.]));
+        let out = &mut k.mesh.solid;
+        let first = out.positions.len();
+        if suite.attach(out, node, at, unit, Quat::IDENTITY) {
+            out.cutaway_ranges.push(first..out.positions.len());
+        }
+    }
+    for &plot in plots {
+        let (x, z) = (plot.x, plot.z);
+        if !matches!(plot.role, b'C' | b'S')
+            || (z == 3 && pairs(shop).iter().any(|&(left, _, _)| x == left || x == left + 1))
+            || plot.indices(grid.width).iter().any(|&i| {
+                mesh.authored_cells[i] != Some("northstar/room-relief")
+            })
+        {
+            continue;
+        }
+        let name = stock(shop, x, z);
+        let turn = match (x, z) {
+            (4, _) => FRAC_PI_2,
+            (11, 6 | 7) => -FRAC_PI_2,
+            _ => 0.,
+        };
+        let window = shop < 2 && z == 3 && matches!(x, 7 | 8);
+        let Some(stand) = Stand::stocked(&p.map, name, z == 3 && !window, z == 7 || window)
+        else { continue };
+        let (west, _, north, _) = grid.bounds(plot.column, plot.row);
+        let at = Vec3::new(west, 0., north) + Vec3::new(8., 0.045, 8.) * unit;
+        let out = &mut mesh.solid;
+        let start = out.positions.len();
+        stand.attach(out, at, unit, Quat::from_rotation_y(turn));
+        out.cutaway_ranges.push(start..out.positions.len());
+    }
 }
 pub(super) fn floor(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGeometry){
     let Some(p)=plans().iter().find(|p|p.map==frame.map_id.as_ref()) else{return;};

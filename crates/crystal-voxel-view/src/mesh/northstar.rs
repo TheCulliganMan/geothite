@@ -5,7 +5,7 @@
 use bevy::prelude::{Vec2, Vec3};
 use crystal_render_api::VisualTile;
 
-use super::minnesota_architecture::depots;
+use super::minnesota_architecture::{depots, dwellings};
 use super::{
     BuildingPlacement, GridGeometry, SurfaceMeshData, TerrainMeshData, modeled_interiors,
     rigid_buildings,
@@ -164,6 +164,11 @@ impl Paintings {
             vertices: structure,
             doorway,
         });
+        // An empty paint range points exactly at the next building's
+        // first vertex. Linking it would make that facade fade with us.
+        if paint == self.surface.positions.len() {
+            return;
+        }
         self.buildings.push((
             solid,
             rigid_buildings::Building {
@@ -285,6 +290,23 @@ pub(super) fn append_landmark(
         3
     };
     let rect = [p.column, p.row, p.width, p.height];
+    let solid = mesh.solid.positions.len();
+    let paint = paintings.surface.positions.len();
+    let threshold = [
+        (owner_origin[0] + (p.column + door) as i32).div_euclid(2),
+        (owner_origin[1] + (p.row + p.height - 1) as i32).div_euclid(2),
+    ];
+    let skyline_snow = crate::minnesota::snow_at(
+        mesh.snow_ground, owner, threshold.map(|v| v as f32 * 2. + 1.),
+    ) >= 0.5;
+    let (x, _, z, _) = g.bounds(p.column + door, p.row + p.height - 1);
+    if dwellings::landmark(mesh, g, owner, threshold, p, Vec2::new(x, z), skyline_snow) {
+        mesh.coverage_fade_ranges.push(solid..mesh.solid.positions.len());
+        paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
+        super::atlas_houses::cabin_lawn(mesh, g, rect, skyline_snow);
+        super::mark_authored_rect(mesh, g, rect, label);
+        return true;
+    }
     // The engraved station name is specific to Winona. Keep the other
     // stations' local lettering, signal boxes and rooftop machinery.
     if (label != "northstar/glacier-station" || owner == "MnWinona")
@@ -292,12 +314,6 @@ pub(super) fn append_landmark(
     {
         return true;
     }
-    let solid = mesh.solid.positions.len();
-    let paint = paintings.surface.positions.len();
-    let threshold = [
-        (owner_origin[0] + (p.column + door) as i32).div_euclid(2),
-        (owner_origin[1] + (p.row + p.height - 1) as i32).div_euclid(2),
-    ];
     let ridge = depots::station::append(
         &mut mesh.solid,
         &mut paintings.surface,
@@ -317,8 +333,6 @@ pub(super) fn append_landmark(
         wall_height(p.height),
         RISE,
     );
-    let (x, _, z, _) = g.bounds(p.column + door, p.row + p.height - 1);
-    let skyline_snow=crate::minnesota::snow_at(mesh.snow_ground,owner,threshold.map(|v|v as f32*2.+1.))>=0.5;
     super::minnesota_skyline::append_weathered(&mut mesh.solid, owner, threshold, ridge, g.tile_height,skyline_snow);
     paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
     if label == "northstar/glacier-station" {
@@ -333,6 +347,21 @@ mod tests {
     use bevy::prelude::{Vec2, Vec3};
 
     use super::{BuildingPlacement, GridGeometry, Paintings, TerrainMeshData, roof_and_front};
+
+    #[test]
+    fn an_unpainted_front_cannot_claim_its_neighbors_overlay() {
+        let mut mesh = TerrainMeshData::default();
+        let mut paintings = Paintings::default();
+        mesh.solid.positions.resize(4, [0.; 3]);
+        paintings.link_reveal(&mut mesh, 0, 0, Vec2::X);
+        mesh.solid.positions.resize(8, [0.; 3]);
+        paintings.surface.positions.resize(4, [0.; 3]);
+        paintings.link_reveal(&mut mesh, 4, 0, Vec2::Y);
+        paintings.finish(&mut mesh);
+        assert_eq!(mesh.solid.cutaway_ranges, [0..4, 4..8]);
+        assert_eq!(mesh.cutaway_links, [(4, 0)]);
+        assert_eq!(mesh.rigid_paint[0].doorway, Vec2::Y);
+    }
 
     #[test]
     fn finished_paintings_follow_their_own_building_after_pavement_replacement() {

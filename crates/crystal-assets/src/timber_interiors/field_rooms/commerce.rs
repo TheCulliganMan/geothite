@@ -101,7 +101,7 @@ pub(super) fn shore(_: &str, x: usize, y: usize, cols: usize, _: u16) -> Option<
             let dish = if bakery {
                 ["workPieA", "workPieB", "workPieC", "workPieD"]
             } else {
-                ["workTroutA", "workTroutB", "workTroutC", "workTroutD"]
+                ["workRillbowA", "workRillbowB", "workRillbowC", "workRillbowD"]
             };
             dish[(y - 2) * 2 + x - 2]
         }

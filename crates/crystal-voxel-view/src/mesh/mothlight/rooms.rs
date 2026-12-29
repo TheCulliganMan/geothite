@@ -2,9 +2,58 @@
 //! The 16px quadrants belong to the parent blocks. A split copy has the same
 //! role but carries its own illustrated top or display.
 
-use crystal_render_api::VisualTileSource;
+use bevy::math::{Quat, Vec3};
+use crystal_render_api::timber::{self, Mount};
+use crystal_render_api::{VisualTile, VisualTileSource};
 
 use super::{BRASS, CEDAR, CREAM, HONEY, Joinery, Part, TEAL, WALNUT};
+use crate::mesh::housewares::{self, Model};
+use crate::mesh::{GridGeometry, TerrainMeshData};
+
+pub(super) fn bed(
+    mesh: &mut TerrainMeshData,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    claimed: &mut [bool],
+    reserved: &[bool],
+    index: usize,
+    underlay: Option<super::parquet::Deck>,
+) -> bool {
+    let (x, z) = (index % grid.width, index / grid.width);
+    let top = &cells[index].source;
+    if x + 2 > grid.width || z + 4 > grid.height
+        || !timber::drawing(top.tile_index).is_some_and(|d| d.name == "pillow")
+    {
+        return false;
+    }
+    let foot = &cells[index + 2 * grid.width].source;
+    let Some(pattern) = timber::quilt(foot.tile_index) else {
+        return false;
+    };
+    let area = (0..8).map(|i| (i, index + i / 2 * grid.width + i % 2));
+    if area.clone().any(|(i, j)| {
+        let s = &cells[j].source;
+        let half = if i < 4 { top } else { foot };
+        reserved[j] || claimed[j] || mesh.authored_cells[j].is_some()
+            || s.tileset_id != top.tileset_id || s.metatile_id != half.metatile_id
+            || s.subtile_column != top.subtile_column + (i % 2) as u8
+            || s.subtile_row != (top.subtile_row + (i / 2) as u8) % 4
+            || s.tile_index != half.tile_index
+            || !matches!(part(s), Some(Part::Room(Piece::Bed)))
+    }) {
+        return false;
+    }
+    let Some(bed) = Model::bed(pattern) else { return false };
+    for (_, j) in area {
+        claimed[j] = true;
+        mesh.authored_cells[j] = Some("northstar/mothlight");
+    }
+    let mut room = Joinery { mesh, grid: *grid, x, z, underlay };
+    room.floor(2, 4);
+    let at = Vec3::from_array(room.point([1., 0., 2.]));
+    bed.put(&mut room.mesh.solid, at, housewares::unit(grid), Quat::IDENTITY);
+    true
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Piece {
@@ -20,6 +69,54 @@ pub(super) enum Piece {
 pub(super) fn part(cell: &VisualTileSource) -> Option<Part> {
     use Piece::{Bed, Chest, Counter, Display, Panel, Planter, Table};
     let n = cell.tileset_id.as_ref();
+    if !n.starts_with("mn_home_") && !n.starts_with("mn_shop_") {
+        return None;
+    }
+    if timber::open(cell.tile_index) || timber::outside(cell.tile_index) {
+        return None;
+    }
+    if timber::pane(cell.tile_index).is_some() {
+        return Some(Part::Room(Panel));
+    }
+    if let Some(drawing) = timber::drawing(cell.tile_index) {
+        if matches!(drawing.mount, Mount::Case(..) | Mount::Marquee(_))
+            || matches!(drawing.name, "benchL" | "benchR" | "press" | "keys")
+        {
+            return super::assemblies::Assembly::assemble(drawing).map(Part::Assembly);
+        }
+        // A family can put a new piece in the old, solid margin of a
+        // room. The original block alone cannot identify that furniture.
+        let piece = match (drawing.mount, drawing.name) {
+            (Mount::Bench(..), _) => Some(Table),
+            (Mount::Shelf | Mount::Stock, _) => Some(Display),
+            (Mount::Frieze, _) => Some(Panel),
+            (Mount::Trough, _) => Some(Planter),
+            (_, "storeLedger" | "storeTill" | "storeCounter" | "storeBell" | "storeFern"
+                | "storeEnd" | "storeWriting" | "storeClear" | "storeRegister" | "storeChime"
+                | "storeSprig") => Some(Counter),
+            (_, "storeFlasks" | "storeHarvest" | "storePreserves" | "storeBread"
+                | "storeLantern" | "storeFlowers" | "storeRolls" | "storePack" | "storeChest"
+                | "storeLetters") => Some(Display),
+            (_, "pillow" | "bedSpread2" | "bedSpread3" | "bedSpread4" | "bedSpread5"
+                | "bedSpread7") => Some(Bed),
+            (_, "travelChest" | "sideboard" | "walnutDrawers" | "flourBin") => Some(Chest),
+            (_, "potleaf" | "potiris" | "potdaisy" | "potrose" | "potagave" | "flowers") => Some(Planter),
+            (_, "lanternShelf" | "mixedBooks" | "orchidShelf" | "nets" | "oars" | "souvenirShelf"
+                | "pickles" | "hymnals" | "cardFile" | "spools" | "books" | "folders"
+                | "farmPail" | "farmCups" | "farmSheaf" | "farmApples") => Some(Display),
+            (_, "counter" | "ledger" | "receiver" | "screen" | "pitcher" | "flame" | "stove" | "dispatch"
+                | "paper" | "folio" | "note" | "book" | "stack" | "letters" | "sheet" | "loom"
+                | "loobit" | "rillbow" | "owletch" | "keyboard") => Some(Counter),
+            (_, "bricks" | "lantern" | "chart" | "calendar" | "grille" | "rail" | "portrait") => {
+                Some(Panel)
+            }
+            (_, "hay" | "toolsTable") => Some(Chest),
+            _ => None,
+        };
+        if let Some(piece) = piece {
+            return Some(Part::Room(piece));
+        }
+    }
     let q = cell.subtile_column / 2 + cell.subtile_row / 2 * 2;
     let address = (cell.metatile_id, q);
     let item = if n.starts_with("mn_home_house_") {

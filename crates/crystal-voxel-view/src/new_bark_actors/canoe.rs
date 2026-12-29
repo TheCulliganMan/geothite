@@ -8,7 +8,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::{
     Assets, Commands, DetectChangesMut, Entity, Handle, Mesh, Mesh3d, MeshMaterial3d, Query,
-    StandardMaterial, Transform, Vec3, With,
+    Quat, StandardMaterial, Transform, Vec3, With,
 };
 
 use super::{ModeledActor, Motion};
@@ -42,7 +42,13 @@ impl BoatMeshes {
         }
     }
 
-    pub(super) fn spawn(&self, commands: &mut Commands, rider: Entity, model_scale: Vec3) -> Boat {
+    pub(super) fn spawn(
+        &self,
+        commands: &mut Commands,
+        rider: Entity,
+        model_scale: Vec3,
+        casting: bool,
+    ) -> Boat {
         let layer = RenderLayers::layer(VOXEL_RENDER_LAYER);
         // Remove the trainer rig's proportions. Everything below this point
         // uses the same unscaled water plane as the hand targets.
@@ -61,7 +67,7 @@ impl BoatMeshes {
             .spawn((
                 Mesh3d(self.paddle.clone()),
                 MeshMaterial3d(self.paint.clone()),
-                resting_stroke().paddle_transform(),
+                paddle_pose(resting_stroke(), casting),
                 ModeledActor,
                 layer.clone(),
             ))
@@ -103,6 +109,7 @@ impl Boat {
     pub(super) fn advance(
         &mut self,
         motion: &Motion,
+        casting: bool,
         dt: f32,
         reduced: bool,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
@@ -118,11 +125,21 @@ impl Boat {
         let cadence = (0.63 + motion.speed * 0.14).min(1.85);
         self.phase = (self.phase + TAU * cadence * weight * dt.clamp(0., 0.1)).rem_euclid(TAU);
         let stroke = PaddleStroke::sample(self.phase, weight);
-        paddle.set_if_neq(stroke.paddle_transform());
+        paddle.set_if_neq(paddle_pose(stroke, casting));
         if let Ok(mut wake) = transforms.get_mut(self.wake) {
             wake.set_if_neq(wake_transform(weight, motion.speed));
         }
         stroke
+    }
+}
+
+fn paddle_pose(stroke: PaddleStroke, casting: bool) -> Transform {
+    if casting {
+        // Lay the blade flat aft of the bench, away from the reel.
+        Transform::from_xyz(-0.206, 0.318, 0.34)
+            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+    } else {
+        stroke.paddle_transform()
     }
 }
 

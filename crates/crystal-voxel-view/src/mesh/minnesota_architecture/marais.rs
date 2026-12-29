@@ -1,14 +1,14 @@
-//! Grand Marais waterfront. The market, sail loft and two cottages retain
+//! Grand Marais waterfront. The sail loft and two cottages retain
 //! their painted shop signs on the garden gates beside the original doors.
 
 use bevy::prelude::{Vec2, Vec3};
 
 use super::{
-    COPPER, Clinic, Facade, GOLD, GridGeometry, Harbor, IRON, Lighthouse, Market, OXIDE, Paint,
+    COPPER, Facade, GOLD, GridGeometry, Harbor, IRON, OXIDE, Paint,
     SLATE, STONE, Structure, TIMBER, TerrainMeshData, Timber,
 };
 use crate::city_lights;
-use crate::mesh::{self, atlas_art, minnesota_skyline, northstar};
+use crate::mesh::{self, atlas_art, northstar};
 
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
@@ -19,16 +19,12 @@ pub(super) fn append(
 ) -> bool {
     let (metal, rise) = match (site.style, address, site.width, site.height, site.door) {
         (Timber, [6, 7], 12, 8, 4) => (COPPER, 2.42),
-        (Clinic, [15, 9], 8, 8, 2) => (OXIDE, 1.67),
-        (Market, [21, 9], 8, 8, 2) => (COPPER, 1.67),
         (Timber, [9, 15], 8, 8, 2) => (OXIDE, 2.56),
         (Harbor, [27, 15], 8, 8, 2) => (COPPER, 2.03),
-        (Lighthouse, [15, 27], 8, 20, 2) => (IRON, 0.),
         _ => return false,
     };
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
-    let winter=crate::minnesota::snow_at(mesh.snow_ground,"MnGrandMarais",address.map(|q|q as f32*2.))>=0.5;
     let bottom = site.top + site.height;
     let (west, _, _, south) = grid.bounds(site.left, bottom - 1);
     let mut house = Structure {
@@ -37,11 +33,7 @@ pub(super) fn append(
         west,
         south,
     };
-    if site.style == Lighthouse {
-        if !harbor_light(&mut house, site, paintings, winter) {
-            lighthouse(&mut house, site, paintings);
-        }
-    } else if !waterfront(&mut house, site, paintings) {
+    if !waterfront(&mut house, site, paintings) {
         street(&mut house, site, paintings, metal, rise);
     }
     porch_lamp(&mut house, site.door as f32 - 0.625, start);
@@ -49,17 +41,12 @@ pub(super) fn append(
     // of the roof or a painted doorway first. Keep all of them on one reveal.
     let (x, _, z, _) = grid.bounds(site.left + site.door + 1, bottom - 1);
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
-    if site.style == Lighthouse {
-        coastal_motion(mesh, grid, site, false);
-    }
-    if site.style != Lighthouse {
-        mesh::atlas_houses::plinth(
-            mesh,
-            grid,
-            [site.left, site.top, site.width, site.height],
-            matches!(site.style, Timber | Harbor),
-        );
-    }
+    mesh::atlas_houses::plinth(
+        mesh,
+        grid,
+        [site.left, site.top, site.width, site.height],
+        matches!(site.style, Timber | Harbor),
+    );
     mesh::mark_authored_rect(
         mesh,
         grid,
@@ -86,221 +73,6 @@ fn model(
         [sx * u, sy * v, sz * v],
         yaw,
     )
-}
-
-fn light_asset(split: bool) -> &'static crate::interior_models::Model {
-    static SPLIT: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
-    static MARAIS: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
-    if split {
-        SPLIT.get_or_init(|| {
-            crate::interior_models::Model::parse(crate::model_storage::include_model!(
-                "models/northstar_landmarks/split_rock_light.mesh.json"
-            ))
-            .expect("original Blender Split Rock tower")
-        })
-    } else {
-        MARAIS.get_or_init(|| {
-            crate::interior_models::Model::parse(crate::model_storage::include_model!(
-                "models/northstar_landmarks/grand_marais_light.mesh.json"
-            ))
-            .expect("original Blender Grand Marais tower")
-        })
-    }
-}
-fn sculpted_light(
-    pier: &mut Structure<'_>,
-    split: bool,
-    x: f32,
-    d: [f32; 2],
-    base: f32,
-    height: f32,
-    winter: bool,
-) {
-    let (u,v)=(pier.grid.tile_width,pier.grid.tile_height);
-    let first=pier.surface.positions.len();let first_tri=pier.surface.indices.len();
-    light_asset(split).append_fitted(
-        pier.surface,
-        [
-            pier.west + (x - 2.5) * u,
-            pier.west + (x + 2.5) * u,
-            pier.south - d[1] * v,
-            pier.south - d[0] * v,
-        ],
-        base * v,
-        height * v,
-    );
-    if winter {
-        // Only true roof material from these two audited Blender sculptures
-        // owns powder. Raised 0.055 source-unit shell above upper metal
-        // facets; exclude all original glass, brass, masonry and optics.
-        let low=(base+height*0.78)*v;
-        let high=(base+height*0.982)*v;
-        let tris=pier.surface.indices[first_tri..].chunks_exact(3).filter_map(|t| {
-            let a:[usize;3]=[t[0] as usize,t[1] as usize,t[2] as usize];
-            a.iter().all(|&i|{
-                let [r,g,b,_]=pier.surface.colors[i];let p=pier.surface.positions[i];let n=pier.surface.normals[i];
-                i>=first&&p[1]>=low&&p[1]<=high&&n[1]>0.23&&if split{r<0.22&&g<0.24&&b<0.25}else{r>0.40&&g<0.20&&b<0.20}
-            }).then_some(a)
-        }).collect::<Vec<_>>();
-        for t in tris {let from=pier.surface.positions.len() as u32;for i in t {
-            let [x,y,z]=pier.surface.positions[i];let n=pier.surface.normals[i];
-            pier.surface.positions.push([x,y+v*0.055,z]);pier.surface.normals.push(n);
-            let shade=0.83+n[1]*0.14;pier.surface.colors.push([shade*0.95,shade*0.98,shade,1.]);pier.surface.uvs.push([0.;2]);
-        }pier.surface.indices.extend([from,from+1,from+2]);}
-    }
-}
-fn coastal_motion(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Facade, split: bool) {
-    use crate::hatchery_swimmers::{self, Mode};
-    static OPTICS: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
-    let optics = OPTICS.get_or_init(|| {
-        crate::interior_models::Model::parse(crate::model_storage::include_model!(
-            "models/northstar_landmarks/coastal_lighthouse_optics.mesh.json"
-        ))
-        .expect("original rotating coastal Fresnel optics")
-    });
-    let (west, _, _, south) = grid.bounds(site.left, site.top + site.height - 1);
-    let (u, v) = (grid.tile_width, grid.tile_height);
-    let x = site.door as f32 + 1.;
-    let (d, base, height, pivot) = if split {
-        ([0.22, 5.42], 0.14, 12.2, 7.46)
-    } else {
-        ([2.05, 7.25], 1.235, 10.7, 6.21)
-    };
-    let bounds = [
-        west + (x - 2.5) * u,
-        west + (x + 2.5) * u,
-        south - d[1] * v,
-        south - d[0] * v,
-    ];
-    hatchery_swimmers::append_authored_rotor(
-        mesh,
-        light_asset(split),
-        optics,
-        bounds,
-        base * v,
-        height * v,
-        [0., pivot, 0.],
-        {
-            let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
-            [x, z]
-        },
-        Mode::Lighthouse,
-        0.44,
-        if split { 0.3 } else { 2.1 },
-    );
-}
-/// Split Rock's existing cross-section source tower, with native doorway
-/// on MnR11C00R02; the facade detector has already matched the complete
-/// two-chunk Lighthouse art before we are allowed to build this landmark.
-pub(super) fn split_rock(
-    mesh: &mut TerrainMeshData,
-    grid: &GridGeometry,
-    site: Facade,
-    paintings: &mut northstar::Paintings,
-) {
-    let winter=crate::minnesota::snow_at(mesh.snow_ground,"MnR11C00R02",[102.,6.])>=0.5;
-    let start = mesh.solid.positions.len();
-    let paint = paintings.surface.positions.len();
-    let bottom = site.top + site.height;
-    let (west, _, _, south) = grid.bounds(site.left, bottom - 1);
-    let mut pier = Structure {
-        surface: &mut mesh.solid,
-        grid,
-        west,
-        south,
-    };
-    let x = site.door as f32 + 1.;
-    sculpted_light(&mut pier, true, x, [0.22, 5.42], 0.14, 12.2,winter);
-    // Low stone approach stays underneath the real threshold; no
-    // additional collision, building or relocation of the lighthouse door.
-    pier.block([x - 1.04, x + 1.04], [0., 0.14], [0.02, 0.78], STONE);
-    let (xx, _, z, _) = grid.bounds(site.left + site.door + 1, bottom - 1);
-    paintings.link_reveal(mesh, start, paint, Vec2::new(xx, z));
-    coastal_motion(mesh, grid, site, true);
-    mesh::mark_authored_rect(
-        mesh,
-        grid,
-        [site.left, site.top, site.width, site.height],
-        "northstar/split-rock",
-    );
-}
-#[cfg(test)]
-#[test]
-fn authored_coastal_light_models_fit_existing_tower_courses() {
-    for split in [true, false] {
-        let mut mesh = mesh::SurfaceMeshData::default();
-        light_asset(split).append_fitted(&mut mesh, [0., 5., 2., 7.], 1., 12.);
-        assert!(mesh.indices.len() > 10_000);
-        assert!(
-            mesh.positions
-                .iter()
-                .all(|p| p.iter().all(|v| v.is_finite())
-                    && (-0.001..=5.001).contains(&p[0])
-                    && (0.999..=13.001).contains(&p[1])
-                    && (1.999..=7.001).contains(&p[2]))
-        );
-    }
-}
-fn harbor_light(
-    pier: &mut Structure<'_>,
-    site: Facade,
-    paintings: &mut northstar::Paintings,
-    winter:bool,
-) -> bool {
-    use std::f32::consts::FRAC_PI_2;
-
-    // The red door is centred in the tower. Its granite steps project
-    // 1.495 model units toward the compass. The base meets the stone cap.
-    let x = site.door as f32 + 1.;
-    sculpted_light(pier, false, x, [2.05, 7.25], 1.235, 10.7,winter);
-    breakwater(pier);
-    compass(pier, x);
-    for d in [3.9, 6.91] {
-        model(pier, "fence", [7.12, 1.23, d], [1.5, 1.62, 1.5], FRAC_PI_2);
-    }
-    // Alternate basalt and granite along the low end of the breakwater.
-    // Keep the original north lane clear right across the water's edge.
-    for (i, d) in [9.81, 11.96, 14.14, 16.31, 18.46].into_iter().enumerate() {
-        let height = [1.05, 0.81, 0.75, 0.91, 0.65][i];
-        for (side, yaw) in [(1.03, FRAC_PI_2), (6.97, -FRAC_PI_2)] {
-            model(pier, "boulders", [side, height, d], [1.11, 1.31, 0.98], yaw);
-        }
-    }
-    for (d, h) in [(0.32, 0.35), (0.49, 0.68), (0.66, 1.)] {
-        pier.block([1.86, 4.14], [0., h], [d, d + 0.19], STONE);
-    }
-    // Keep the illustrated keeper's door on a bronze plaque at the
-    // landing, leaving the model's brass knob and glazing unobstructed.
-    pier.block([5.83, 6.13], [1.23, 2.1], [1.37, 1.68], IRON);
-    pier.block([5.31, 6.65], [1.84, 3.18], [1.26, 1.74], TIMBER);
-    pier.block([5.38, 6.58], [1.91, 3.11], [1.22, 1.29], GOLD);
-    pier.trade_sign(
-        &mut paintings.surface,
-        [site.left + site.door, site.top + site.height - 2],
-        [5.45, 6.51],
-        [1.98, 3.04],
-        1.21,
-    );
-    lamp_post(pier, x - 1.625);
-    true
-}
-
-fn compass(pier: &mut Structure<'_>, x: f32) {
-    let start = pier.surface.positions.len();
-    let base = 1.245;
-    model(pier, "compass", [x, base, 1.78], [0.55, 1.12, 0.55], 0.);
-    // The studio renders both sides of the eight enamel points. They were
-    // wound downwards above the cream dial. Orient only the floating points,
-    // leaving the undersides of the brass rings and centre stud intact.
-    let dial = (base + 0.044 * 1.12) * pier.grid.tile_height;
-    let mesh = &mut pier.surface;
-    for i in (start..mesh.positions.len()).step_by(4) {
-        if mesh.normals[i][1] < -0.99 && mesh.positions[i][1] > dial {
-            mesh.positions.swap(i + 1, i + 2);
-            mesh.colors.swap(i + 1, i + 2);
-            mesh.normals[i..i + 4].fill([0., 1., 0.]);
-        }
-    }
 }
 
 #[expect(
@@ -370,16 +142,14 @@ fn waterfront(
 ) -> bool {
     // The three-bay field station occupies the broad lodge. The artist's
     // cottage and the fisher's boat doors stay on their respective streets.
-    let (key, pivot, scale, depth) = match (site.style, site.width) {
-        (Timber, 12) => ("inn", 0., [2.05, 2.03, 1.91], 3.4),
-        (Timber, 8) => ("cottage", 0., [1.47, 1.94, 1.82], 3.1),
-        (Harbor, 8) => ("boathouse", 0., [1.47, 1.87, 1.82], 3.1),
-        (Market, 8) => ("market", -1.087, [1.38, 1.68, 1.6], 3.4),
-        // Keep the clinic's red counter, lettering and purpose-built roof.
+    let (key, scale, depth) = match (site.style, site.width) {
+        (Timber, 12) => ("inn", [2.05, 2.03, 1.91], 3.4),
+        (Timber, 8) => ("cottage", [1.47, 1.94, 1.82], 3.1),
+        (Harbor, 8) => ("boathouse", [1.47, 1.87, 1.82], 3.1),
         _ => return false,
     };
     let x = site.door as f32 + 1.;
-    let center = [x - pivot * scale[0], 0., 1.12 + depth * scale[2] * 0.5];
+    let center = [x, 0., 1.12 + depth * scale[2] * 0.5];
     if !model(house, key, center, scale, 0.) {
         return false;
     }
@@ -442,45 +212,6 @@ fn porch_lamp(house: &mut Structure<'_>, x: f32, owner: usize) {
     house.block([x - 0.22, x + 0.22], [2.38, 2.48], [0.39, 0.79], IRON);
 }
 
-fn lighthouse(pier: &mut Structure<'_>, site: Facade, paintings: &mut northstar::Paintings) {
-    breakwater(pier);
-    let grid = pier.grid;
-
-    // The same striped tower, lantern glass and gallery used by the skyline
-    // now stand directly on the stone cap. Its first course starts one
-    // scaled unit below the mounting point, embedded in the cap by 0.12.
-    let scale = 2.6 * grid.tile_height.min(grid.tile_width);
-    let center = [
-        pier.west + 4. * grid.tile_width,
-        scale + 1.12 * grid.tile_height,
-        pier.south - 4.85 * grid.tile_height,
-    ];
-    minnesota_skyline::append(pier.surface, "MnGrandMarais", [15, 27], center, scale);
-
-    // Project just the live 16px entrance onto the vestibule. Its lintel
-    // and jambs meet the curved wall without reaching the approach square.
-    let left = site.door as f32;
-    pier.block([left - 0.29, left + 2.29], [0., 3.24], [0.53, 3.4], STONE);
-    pier.block([left - 0.4, left + 2.4], [3.11, 3.36], [0.38, 3.45], OXIDE);
-    for x in [left - 0.1, left + 2.1] {
-        pier.block([x - 0.1, x + 0.1], [0., 3.11], [0.4, 0.58], IRON);
-    }
-    // A life ring hangs from the east side of the keeper's entrance.
-    pier.block([5.53, 5.77], [1.16, 3.24], [1.15, 2.85], IRON);
-    life_ring(pier, 5.65, 2.43, 1.04);
-    paint(
-        pier,
-        site,
-        paintings,
-        [left, left + 2.],
-        [18., 20.],
-        [0., 3.11],
-        0.51,
-    );
-}
-
-// Keep horizontal coordinates in native cells so every front, including
-// the wider field station, is centred exactly on its original door.
 fn paint(
     house: &Structure<'_>,
     site: Facade,
@@ -582,34 +313,6 @@ fn street(
         [3.94, 5.78],
         0.33,
     );
-    if site.style == Market {
-        // Nine lengths of canvas share the slope of the market valance.
-        // The scallops stop above the projecting porch bracket.
-        for i in 0..9 {
-            let x = 0.625 + i as f32 * 0.75;
-            let cloth = if i % 2 == 0 {
-                [0.06, 0.42, 0.64]
-            } else {
-                STONE
-            };
-            house.panel(
-                [
-                    [x, 3.54, 0.38],
-                    [x + 0.75, 3.54, 0.38],
-                    [x + 0.75, 3.84, 0.94],
-                    [x, 3.84, 0.94],
-                ],
-                cloth,
-            );
-            house.block([x, x + 0.75], [3.34, 3.55], [0.34, 0.44], cloth);
-            house.block([x + 0.08, x + 0.67], [3.24, 3.35], [0.35, 0.43], cloth);
-        }
-    } else if site.style == Clinic {
-        // Only the paired glass doors are sheltered at the clinic.
-        house.block([1.2, 4.8], [3.39, 3.67], [0.36, 0.95], OXIDE);
-        house.block([1.32, 4.68], [3.67, 3.81], [0.49, 0.97], OXIDE);
-        house.block([1.2, 4.8], [3.31, 3.39], [0.34, 0.88], STONE);
-    }
     if site.style == Harbor {
         life_ring(house, 6.125, 1.625, 0.78);
     } else if site.style == Timber {
@@ -706,45 +409,6 @@ fn life_ring(house: &mut Structure<'_>, x: f32, y: f32, d: f32) {
     }
 }
 
-fn breakwater(pier: &mut Structure<'_>) {
-    let basalt = [0.16, 0.19, 0.23];
-    let granite = [0.42, 0.42, 0.4];
-    // Narrow the upper courses towards the lake. Stepped armour stones
-    // fill the blocked outer edges of the long, otherwise empty jetty.
-    pier.block([0.36, 7.64], [0., 0.54], [0.76, 19.64], basalt);
-    pier.block([0.55, 7.45], [0.5, 1.1], [0.91, 8.74], granite);
-    pier.block([0.44, 7.56], [1.08, 1.24], [0.8, 8.84], STONE);
-    pier.block([1.4, 6.6], [0.5, 0.88], [8.7, 19.44], granite);
-    for (i, height) in [1.27, 1.02, 0.83, 0.98, 0.76].into_iter().enumerate() {
-        let d = 8.9 + i as f32 * 2.14;
-        let inset = if i % 2 == 0 { 0.38 } else { 0.62 };
-        pier.block([inset, 1.55], [0.5, height], [d, d + 2.07], basalt);
-        pier.block(
-            [6.45, 7. + inset],
-            [0.5, height + 0.1],
-            [d, d + 2.07],
-            basalt,
-        );
-    }
-    for x in [1.97, 6.03] {
-        for d in [10., 14.25, 18.5] {
-            pier.block(
-                [x - 0.17, x + 0.17],
-                [0.85, 1.68],
-                [d - 0.17, d + 0.17],
-                IRON,
-            );
-            pier.block(
-                [x - 0.22, x + 0.22],
-                [1.67, 1.8],
-                [d - 0.22, d + 0.22],
-                GOLD,
-            );
-        }
-        pier.block([x - 0.07, x + 0.07], [1.38, 1.51], [10., 18.5], IRON);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use bevy::prelude::{IVec2, Vec2, Vec3};
@@ -838,10 +502,30 @@ mod tests {
     }
 
     #[test]
+    fn port_clinic_clears_the_back_lane_and_lights_the_doorway() {
+        let frame = drawing(&[[0x18, 0x19], [0x1a, 0x1b]], [15, 9]);
+        let (mesh, claimed) = architecture::render(&frame, &[false; 64]);
+        assert!(claimed.into_iter().all(|cell| cell));
+        assert_eq!(mesh.rigid_buildings.len(), 1);
+        let facade = &mesh.rigid_buildings[0];
+        assert_eq!(facade.doorway, Vec2::new(-8., 24.));
+        assert!(mesh.cutaway_links.is_empty());
+        let player = CutawayUniform::for_player(Vec3::ZERO, 16.).expect("standard player");
+        let margin = player.bottom_radius.w - 8.;
+        for &[x, _, z] in &mesh.solid.positions[facade.vertices.clone()] {
+            assert!(x.abs().max(z.abs()) <= 32. - margin);
+        }
+        assert!(crate::city_lights::collect(&mesh.solid).iter().any(|light| {
+            light.direction.truncate() == Vec3::Z
+                && light.position.x < facade.doorway.x - 8.
+                && light.position.z > facade.doorway.y
+        }));
+    }
+
+    #[test]
     fn marais_houses_clear_the_back_lane_and_keep_the_trade_sign() {
         for frame in [
             drawing(&[[0x18, 0x1f, 0x19], [0x1c, 0x77, 0x1e]], [6, 7]),
-            drawing(&[[0x18, 0x19], [0x1a, 0x1b]], [15, 9]),
             drawing(&[[0x18, 0x19], [0x1a, 0x17]], [21, 9]),
             drawing(&[[0x22, 0x23], [0x28, 0x29]], [9, 15]),
             drawing(&[[0x18, 0x19], [0x16, 0x1e]], [27, 15]),
@@ -859,53 +543,4 @@ mod tests {
         }
     }
 
-    #[test]
-    fn grand_marais_has_one_lantern_and_a_south_facing_door() {
-        let mut frame = drawing(
-            &[
-                [8, 9],
-                [0x7e, 0x7f],
-                [0x13, 0x0f],
-                [0x13, 0x0f],
-                [0x1a, 0x11],
-            ],
-            [15, 27],
-        );
-        let mesh = check_lot(&frame);
-        assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 120.));
-        let points = mesh
-            .solid
-            .positions
-            .iter()
-            .zip(&mesh.solid.normals)
-            .step_by(4)
-            .filter(|(p, n)| {
-                (p[1] / 8. - (1.245 + 0.048 * 1.12)).abs() < 0.0005
-                    && n[1] > 0.99
-                    && (p[0] + 8.).abs() < 8.
-                    && (p[2] - 113.76).abs() < 8.
-            })
-            .count();
-        assert_eq!(points, 8, "all compass points face the sky");
-        assert_eq!(mesh.textured.positions.len(), 4, "door only, no gables");
-        let tip = mesh
-            .solid
-            .positions
-            .iter()
-            .max_by(|a, b| a[1].total_cmp(&b[1]))
-            .unwrap();
-        assert!((tip[0] + 8.).abs() < 0.5, "spire drifted off the doorway");
-        assert!(
-            (tip[1] - (1.235 + 7.7 * 1.91) * 8.).abs() < 0.1,
-            "missing lantern"
-        );
-        for &[_, y, z] in &mesh.solid.positions {
-            assert!(y <= 16. || z > 58., "tall roof over the rear breakwater");
-        }
-
-        // Route 11 shares the drawing but owns its own roof and foundations.
-        frame.map_id = "MnR11C00R01".into();
-        let (route, _) = architecture::render(&frame, &[false; 160]);
-        assert_ne!(route.solid.positions, mesh.solid.positions);
-    }
 }

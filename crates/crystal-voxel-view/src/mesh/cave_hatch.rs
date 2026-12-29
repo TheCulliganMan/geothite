@@ -1,5 +1,11 @@
-//! Upright cave ladders rooted on the authored walking surface.
+//! Survey ladders and recessed daylight exits at their native walking height.
+use std::sync::OnceLock;
+
+use bevy::math::Quat;
+
 use super::*;
+use crate::model_storage::{include_model, pieces};
+use crate::scenery_finish::ATLAS_LIGHT_UV;
 
 /// Complete native ladders sometimes share a drawing on both ends. Match
 /// active warp coordinates in player squares against the 8px source grid.
@@ -15,6 +21,8 @@ pub(super) fn flight(map: &str, tile: &VisualTile, origin: [i32; 2]) -> Form {
         // The foreman replaces solid rock with this ladder. Both exits
         // from the crosscut climb, to the public mine and to Haulage.
         ("MnR09Cave1F", "cave", 0x07) if at(25, 9) => Form::MineShaft,
+        ("MnR10Cave1F", "cave", 0x0b) if at(29, 23) => Form::MineShaft,
+        ("MnR10CaveB1F", "cave", 0x07) if at(11, 25) => Form::MineLadder,
         ("MnIronDrillApproach", "cave", 0x07) if at(7, 29) || at(19, 5) => Form::MineLadder,
         (_, "ice_path", _) => Form::IceHatch,
         (_, _, 0x0b | 0x15 | 0x1f) => Form::CaveShaft,
@@ -74,66 +82,48 @@ pub(in crate::mesh) fn beam(
     }
 }
 
-pub(super) fn append(
+fn model(name: &str) -> Option<&'static pieces::Piece> {
+    static LANDINGS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    LANDINGS
+        .get_or_init(|| pieces::read(include_model!("models/northstar_geology/flights.glb"), 154_000))
+        .as_ref()?
+        .get(name)
+}
+
+fn frame(g: &GridGeometry, p: &Placement, datum: f32) -> (Vec3, Vec3) {
+    let (w, _, n, _) = g.bounds(p.column, p.row);
+    (
+        Vec3::new(w + g.tile_width, datum, n + g.tile_height),
+        Vec3::new(g.tile_width, g.tile_height, g.tile_height) / SOURCE_TILE_HEIGHT,
+    )
+}
+
+pub(super) fn rails(
     mesh: &mut TerrainMeshData,
     g: &GridGeometry,
     p: &Placement,
     dark: bool,
-    ice: bool,
-    _origin: [i32; 2],
+    datum: f32,
 ) {
-    let (w, _, n, _) = g.bounds(p.column, p.row);
-    let unit = g.tile_height / SOURCE_TILE_HEIGHT;
-    let z = |y: f32| n + (9. - 4. * y / 27.) * unit;
-    let rails = if matches!(p.form, Form::MineLadder) {
-        mine_shafts::STEEL
-    } else if dark {
-        [0.34, 0.25, 0.15, 1.]
-    } else if ice {
-        [0.47, 0.34, 0.20, 1.]
-    } else {
-        [0.44, 0.29, 0.12, 1.]
+    let name = match p.form {
+        Form::MineLadder => "IronRise",
+        Form::MineShaft => "IronDrop",
+        Form::IceHatch => "IceRise",
+        Form::IceShaft => "IceDrop",
+        Form::CaveHatch => "TimberRise",
+        Form::CaveShaft => "TimberDrop",
+        _ => return,
     };
-    let rungs = if matches!(p.form, Form::MineLadder) {
-        mine_shafts::YELLOW
-    } else {
-        [0.60, 0.43, 0.23, 1.]
-    };
-    let left = w + 3.2 * unit;
-    let right = w + 12.8 * unit;
-    for x in [left, right] {
-        beam(
-            &mut mesh.solid,
-            Vec3::new(x, 0.14 * unit, z(0.14)),
-            Vec3::new(x, 26.86 * unit, z(26.86)),
-            1.1 * unit,
-            1.4 * unit,
-            rails,
-        );
-    }
-    for i in 0..9 {
-        let y = 2.5 + i as f32 * 3.;
-        beam(
-            &mut mesh.solid,
-            Vec3::new(left, y * unit, z(y)),
-            Vec3::new(right, y * unit, z(y)),
-            0.9 * unit,
-            0.8 * unit,
-            rungs.map(|channel| channel * if i % 3 == 0 { 0.90 } else { 1.0 }),
-        );
-    }
-    for y in [3.0, 23.0] {
-        for x in [left, right] {
-            beam(
-                &mut mesh.solid,
-                Vec3::new(x, y * unit, z(y) - 0.7 * unit),
-                Vec3::new(x, y * unit, z(y) + 0.8 * unit),
-                0.6 * unit,
-                0.6 * unit,
-                [0.21, 0.19, 0.16, 1.],
-            );
-        }
-    }
+    let Some(rail) = model(name) else { return };
+    let (root, scale) = frame(g, p, datum);
+    rail.append_finished(&mut mesh.solid, root, scale, Quat::IDENTITY, |local, normal, paint, lit, finish| {
+        let height = local.y / scale.y;
+        let shade = (1. + height.min(0.) / 14.).clamp(0.12, 1.);
+        let light = 0.77 + normal.y * 0.17 + normal.z * 0.18;
+        let timber = if dark { Vec3::new(0.68, 0.73, 0.81) } else { Vec3::ONE };
+        let tag = if lit.max_element() > 0. { ATLAS_LIGHT_UV } else { finish };
+        (paint * timber * (light * shade), tag)
+    });
 }
 
 #[cfg(test)]
@@ -341,37 +331,8 @@ pub(super) fn append_shaft(
         }
         mesh.solid.uvs[i] = uv;
     }
-    let left = w + 4. * u;
-    let right = e - 4. * u;
-    let rail_z = n + 5.8 * u;
-    let (rails, rungs) = if matches!(p.form, Form::MineShaft) {
-        (mine_shafts::STEEL, mine_shafts::YELLOW)
-    } else {
-        ([0.36, 0.27, 0.17, 1.], [0.56, 0.40, 0.22, 1.])
-    };
-    for x in [left, right] {
-        beam(
-            &mut mesh.solid,
-            Vec3::new(x, depth + u, rail_z),
-            Vec3::new(x, datum + 5. * u, n + 1.2 * u),
-            1.1 * u,
-            1.3 * u,
-            rails,
-        );
-    }
-    for i in 0..5 {
-        let y = depth + (2. + i as f32 * 3.) * u;
-        let z = rail_z - (y - depth - u) / (17. * u) * 4.6 * u;
-        let gain = 0.20 + 0.80 * ((y - depth) / (datum - depth)).clamp(0., 1.);
-        beam(
-            &mut mesh.solid,
-            Vec3::new(left, y, z),
-            Vec3::new(right, y, z),
-            0.9 * u,
-            0.8 * u,
-            [rungs[0] * gain, rungs[1] * gain, rungs[2] * gain, 1.],
-        );
-    }
+    let dark = cells[p.row * g.width + p.column].source.tileset_id.as_ref() == "dark_cave";
+    rails(mesh, g, p, dark, datum);
 }
 
 /// A stone mouth at the authored outdoor walk-off, with a recessed sky-facing
@@ -396,120 +357,33 @@ pub(super) fn append_portal(
         g,
         origin,
     );
-    // A connected rock cross-section, with a broad brow and tapered cheeks.
-    // The inner contour is a traversable opening; the outer contour is rock,
-    // not a rectangular lintel balanced on two independent boxes.
-    let inner = [
-        (2.2, 0.),
-        (2.6, 12.8),
-        (3.4, 18.6),
-        (5.4, 20.1),
-        (8.3, 22.4),
-        (11.2, 20.3),
-        (12.8, 17.2),
-        (14.2, 13.5),
-        (13.8, 0.),
-    ];
-    let outer = [
-        (0., 0.),
-        (0.3, 17.0),
-        (0.8, 22.3),
-        (3.5, 25.3),
-        (7.4, 27.0),
-        (11.4, 26.1),
-        (15.2, 22.0),
-        (16., 16.5),
-        (16., 0.),
-    ];
-    let front_depth = [12., 11., 9.5, 8.0, 7.6, 8.8, 10.2, 12.0, 12.];
-    let point = |xy: (f32, f32), z: f32| [w + xy.0 * u, datum + xy.1 * u, n + z * u];
-    let front = inner.map(|xy| point(xy, 9.0));
-    let back = inner.map(|xy| point((8. + (xy.0 - 8.) * 0.86, xy.1 * 0.96), 0.4));
-    let outer_front: [[f32; 3]; 9] = std::array::from_fn(|i| point(outer[i], front_depth[i]));
-    let outer_back = outer.map(|xy| point(xy, 0.));
-    let stone = |out: &mut SurfaceMeshData, q: [[f32; 3]; 4], color: [f32; 4], lining: bool| {
-        let v = q.map(Vec3::from_array);
-        let normal = (v[1] - v[0]).cross(v[2] - v[0]).normalize();
-        let first = out.positions.len();
-        append_solid_quad(out, q, normal.to_array(), color);
-        for i in first..out.positions.len() {
-            let at = Vec3::from_array(out.positions[i]);
+    let (root, scale) = frame(g, p, datum);
+    // The inner arch, daylight and distant spruce line occupy distinct
+    // depth planes. Preserve the portal aperture on the shell and lining.
+    for (name, band) in [
+        ("VaultStone", 2_600_000.),
+        ("VaultLining", 2_800_000.),
+        ("Daybreak", 2_200_000.),
+        ("DistantRim", 2_200_000.),
+    ] {
+        let Some(piece) = model(name) else { continue };
+        piece.append(&mut mesh.solid, root, scale, Quat::IDENTITY, |local, normal, paint, _| {
+            let at = root + local;
             let mut uv = cave_cliff::stone_uv(at, g, origin, false);
-            // Portal rock has its own forward-pass body aperture. Ordinary
-            // low stones remain opaque, and the doorway's support is intact.
-            uv[1] += if lining { 2_800_000. } else { 2_600_000. };
-            out.uvs[i] = uv;
-            out.colors[i] = cave_cliff::pigment(out.colors[i], at, g, origin, false);
-        }
-    };
-    for i in 0..8 {
-        let j = i + 1;
-        // Beveled front rock and a real tunnel reveal, all within the native
-        // footprint. The open bottom has no threshold across the walking path.
-        stone(
-            &mut mesh.solid,
-            [outer_front[i], front[i], front[j], outer_front[j]],
-            [0.40, 0.39, 0.35, 1.],
-            false,
-        );
-        stone(
-            &mut mesh.solid,
-            [outer_front[j], outer_back[j], outer_back[i], outer_front[i]],
-            [0.37, 0.36, 0.32, 1.],
-            false,
-        );
-        stone(
-            &mut mesh.solid,
-            [outer_back[j], back[j], back[i], outer_back[i]],
-            [0.30, 0.29, 0.26, 1.],
-            false,
-        );
-        let q = [front[i], back[i], back[j], front[j]];
-        let v = q.map(Vec3::from_array);
-        let normal = (v[1] - v[0]).cross(v[2] - v[0]).normalize();
-        let first = mesh.solid.positions.len();
-        append_quad_colors(
-            &mut mesh.solid,
-            q,
-            normal.to_array(),
-            [[0.; 2]; 4],
-            [
-                [0.30, 0.30, 0.30, 1.],
-                [0.09, 0.09, 0.09, 1.],
-                [0.09, 0.09, 0.09, 1.],
-                [0.30, 0.30, 0.30, 1.],
-            ],
-        );
-        for k in first..mesh.solid.positions.len() {
-            let mut uv =
-                cave_cliff::stone_uv(Vec3::from_array(mesh.solid.positions[k]), g, origin, false);
-            uv[1] += 2_800_000.;
-            mesh.solid.uvs[k] = uv;
-        }
-    }
-    // The bright distant opening follows the vault silhouette. It is set
-    // behind the shaded lining, rather than filling the mouth like a door.
-    for i in 1..7 {
-        let left = back[i];
-        let right = back[i + 1];
-        let first = mesh.solid.positions.len();
-        append_solid_quad(
-            &mut mesh.solid,
-            [
-                [left[0], datum, left[2]],
-                [right[0], datum, right[2]],
-                right,
-                left,
-            ],
-            [0., 0., 1.],
-            [0.65, 0.65, 0.65, 1.],
-        );
-        for k in first..mesh.solid.positions.len() {
-            let mut uv =
-                cave_cliff::stone_uv(Vec3::from_array(mesh.solid.positions[k]), g, origin, false);
-            uv[1] += 2_200_000.;
-            mesh.solid.uvs[k] = uv;
-        }
+            uv[1] += band;
+            let height = (local.y / (21.5 * scale.y)).clamp(0., 1.);
+            let color = match name {
+                "VaultLining" => {
+                    let edge = ((local.z / scale.z + 7.65) / 10.).clamp(0., 1.);
+                    paint * (0.91 + edge * 0.78)
+                }
+                "Daybreak" => Vec3::new(0.86, 0.75, 0.50)
+                    .lerp(Vec3::new(0.43, 0.72, 0.91), height),
+                "DistantRim" => paint * (0.33 + height * 0.25),
+                _ => paint * (0.93 + 0.19 * normal.y + 0.21 * normal.z),
+            };
+            (color, uv)
+        });
     }
 }
 

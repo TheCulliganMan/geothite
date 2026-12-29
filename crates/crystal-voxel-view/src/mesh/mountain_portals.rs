@@ -5,6 +5,7 @@ use bevy::math::Vec2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Portal {
+    pub grid: [usize; 2],
     pub vertices: std::ops::Range<usize>,
     pub height: f32,
     // Decorations must never influence the original mineral roof clearance.
@@ -310,6 +311,7 @@ pub(super) fn append_from_frame(
             timber_mine(&mut mesh.solid, [w, e, n, south], h, t, snow);
         }
         mesh.mountain_portals.push(Portal {
+            grid: [x, y],
             vertices: portal_start..mesh.solid.positions.len(),
             height: h,
             stone_end,

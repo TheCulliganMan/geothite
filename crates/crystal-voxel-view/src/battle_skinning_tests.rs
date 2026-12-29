@@ -1,5 +1,6 @@
 use super::*;
 use crate::species_rig::{self, Species};
+use bevy::mesh::VertexAttributeValues;
 use bevy::time::TimeUpdateStrategy;
 use std::time::Duration;
 
@@ -352,6 +353,32 @@ fn crocodile_and_small_bird_brace_early_on_the_actual_move_cue() {
             }
         }
     }
+}
+
+#[test]
+fn one_held_impact_releases_the_pose_before_the_hp_bar_finishes() {
+    let rig = &crate::regional_species::tests::fixture("kindlit");
+    let mut state = BodyPose::new(rig);
+    let mut frame = VisualBattleFrame {
+        active: true,
+        cues: vec![cue(VisualBattleCueKind::Impact, 0.1)],
+        ..default()
+    };
+    let side = VisualBattleSide::Player;
+    state.advance(rig, &frame, side, true, 0.);
+    assert_eq!(state.clip, Clip::Hit);
+    frame.cues[0].progress = 0.6;
+    state.advance(rig, &frame, side, true, rig.clip(Clip::Hit).duration);
+    state.advance(rig, &frame, side, true, BLEND_SECONDS);
+    assert_eq!(state.clip, Clip::Idle);
+    let mut idle = state.current.clone();
+    rig.sample_into(Clip::Idle, state.idle_seconds, Playback::Loop, &mut idle)
+        .expect("idle pose");
+    close_pose(&state.current, &idle);
+    frame.cues[0].progress = 0.02;
+    state.advance(rig, &frame, side, true, 0.);
+    assert_eq!(state.clip, Clip::Hit);
+    close_pose(&state.current, &idle);
 }
 
 #[test]

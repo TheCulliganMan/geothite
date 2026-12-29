@@ -3,7 +3,6 @@
 //! separately, once both the dry terrace and its final waterline are known.
 
 use std::collections::HashMap;
-use std::f32::consts::TAU;
 
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
@@ -11,6 +10,7 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 use super::new_bark::{self, GroundMaterial};
 use super::{
     Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore, pebbles, shore_ecology,
+    strata,
 };
 use crate::minnesota;
 use crate::minnesota::habitat::Habitat;
@@ -190,49 +190,6 @@ fn rice(mesh: &mut SurfaceMeshData, root: Vec3, along: Vec3, out: Vec3, variatio
     }
 }
 
-fn lilies(mesh: &mut SurfaceMeshData, root: Vec3, along: Vec3, out: Vec3, variation: f32) {
-    let up = Vec3::Y * along.length();
-    let bearing = |radians: f32| along * radians.cos() + out * radians.sin();
-    let middle = root - along * 0.088 + up * 0.018;
-    for (center, radius, turn) in [
-        (middle, 0.218, variation),
-        (
-            root + along * 0.25 + out * 0.10 + up * 0.012,
-            0.13,
-            0.63 + variation,
-        ),
-    ] {
-        // A true radial slit and shallow raised rim on each waxy pad.
-        let edge =
-            |i: usize| center + bearing(TAU * (turn + i as f32 * 0.094)) * radius + up * 0.014;
-        let vein = [0.12, 0.37, 0.13, 1.];
-        let rim = [0.029, 0.18, 0.075, 1.];
-        for i in (0..10).step_by(2) {
-            super::append_quad_colors(
-                mesh,
-                [center, edge(i + 2), edge(i + 1), edge(i)].map(|p| p.to_array()),
-                Vec3::Y.to_array(),
-                [[0.; 2]; 4],
-                [vein, rim, vein, rim],
-            );
-        }
-    }
-    if variation > 0.56 {
-        let gold = [0.98, 0.49, 0.058, 1.];
-        let cream = [1., 0.96, 0.81, 1.];
-        for i in 0..7 {
-            let axis = bearing(TAU * (variation + i as f32 / 7.));
-            leaf(
-                mesh,
-                middle,
-                middle + axis * 0.163 + up * 0.134,
-                Vec3::Y.cross(axis) * 0.063,
-                gold,
-                cream,
-            );
-        }
-    }
-}
 
 fn stones(
     mesh: &mut SurfaceMeshData,
@@ -406,12 +363,16 @@ pub(super) fn append(
         let area = Habitat::at(owner, point);
         // A single bed can occupy several neighboring margin cells. Use its
         // broad sample to group like plants and the finer sample for pose.
+        let mut rushes = false;
         match area {
             _ if shingle => {
                 margins::shingle(&mut mesh.solid, center, along, out, variation, area, winter);
             }
-            Habitat::Superior | Habitat::Iron | Habitat::Granite if bed > 0.115 => {
-                margins::outcrop(&mut mesh.solid, root, along, out, variation, area, winter);
+            Habitat::Superior | Habitat::Iron | Habitat::Granite | Habitat::Bluffs
+                if bed > 0.115 =>
+            {
+                strata::shallows(&mut mesh.solid, root, along, out, variation, area, winter);
+                continue;
             }
             Habitat::Superior | Habitat::Iron | Habitat::Granite => {
                 stones(&mut mesh.solid, root, along, out, variation, winter);
@@ -419,14 +380,25 @@ pub(super) fn append(
             _ if winter => stones(&mut mesh.solid, root, along, out, variation, true),
             Habitat::Fen | Habitat::Bottomland | Habitat::Tamarack if bed < 0.158 => {
                 margins::cattails(&mut mesh.solid, root, along, out, variation);
+                rushes = true;
             }
             Habitat::Fen | Habitat::Lakes | Habitat::Pine if (0.158..0.252).contains(&bed) => {
                 margins::blue_flags(&mut mesh.solid, root, along, out, variation);
+                rushes = true;
             }
-            _ if bed > 0.21 => lilies(&mut mesh.solid, root, along, out, variation),
-            _ => rice(&mut mesh.solid, root, along, out, variation),
+            _ if bed > 0.21 => {
+                super::freshwater::pads(&mut mesh.solid, root, along.length(), variation);
+                continue;
+            }
+            _ => {
+                rice(&mut mesh.solid, root, along, out, variation);
+                rushes = true;
+            }
         }
-        mesh.solid.uvs[first..].fill([shore_ecology::ROOTED_WATER_UV, 0.]);
+        for (uv, p) in mesh.solid.uvs[first..].iter_mut().zip(&mesh.solid.positions[first..]) {
+            let flex = if rushes { (p[1] - water).max(0.) * 0.087 } else { 0. };
+            *uv = [shore_ecology::ROOTED_WATER_UV, flex];
+        }
     }
 }
 
@@ -693,7 +665,7 @@ mod tests {
                     let mut shingle = SurfaceMeshData::default();
                     margins::blue_flags(&mut flowers, root, along, out, variation);
                     margins::cattails(&mut reeds, root, along, out, variation);
-                    margins::outcrop(
+                    strata::shallows(
                         &mut basalt,
                         root,
                         along,

@@ -387,12 +387,13 @@ fn blended_color(
     let x = local.x + origin[0] as f32;
     let z = local.y + origin[1] as f32;
     let noise = new_bark::meadow_noise;
-    let width = 0.65 + noise(x * 1.2 + 43., z * 1.2 - 17.) * 0.30;
+    let width = 0.87 + noise(x * 1.2 + 43., z * 1.2 - 17.) * 0.54
+        + noise(x * 2.8 + 7., z * 2.8) * 0.16;
     let feather = |d: f32| {
         let t = (1. - d / width).clamp(0., 1.);
         t * t * (3. - 2. * t)
     };
-    let base = Vec3::from_array(color(p, ice, g, origin)[..3].try_into().unwrap());
+    let base = Vec3::from_slice(&color(p, ice, g, origin));
     let frost =
         Vec3::new(0.41, 0.60, 0.61) + Vec3::splat(noise(x * 0.68 + 37., z * 0.68 - 21.) * 0.045);
     let c = base
@@ -419,122 +420,22 @@ pub(super) fn append_blended(
                 v,
             )
     };
+    // A knot belongs to up to four quads. Sample the surrounding ice and
+    // shore once per knot so the material transition is identical on both.
+    let knots: [_; 49] = std::array::from_fn(|i| {
+        let p = sample(i % 7, i / 7);
+        let uv = if ice {
+            ice_uv(p, g, origin)
+        } else {
+            cave_cliff::floor_uv(p, g, origin, true)
+        };
+        (p.to_array(), uv, blended_color(p, ice, g, origin, cells))
+    });
     for v in 0..6 {
         for u in 0..6 {
-            let p = [
-                sample(u, v),
-                sample(u, v + 1),
-                sample(u + 1, v + 1),
-                sample(u + 1, v),
-            ];
-            append_quad_colors(
-                out,
-                p.map(|p| p.to_array()),
-                [0., 1., 0.],
-                p.map(|p| {
-                    if ice {
-                        ice_uv(p, g, origin)
-                    } else {
-                        cave_cliff::floor_uv(p, g, origin, true)
-                    }
-                }),
-                p.map(|p| blended_color(p, ice, g, origin, cells)),
-            );
-        }
-    }
-    if ice {
-        fractures(out, points, g, origin);
-    }
-}
-
-fn site(cell: Vec2) -> Vec2 {
-    cell + Vec2::new(
-        new_bark::meadow_noise(cell.x * 17. + 61., cell.y * 13. - 33.) + 0.5,
-        new_bark::meadow_noise(cell.x * 11. - 47., cell.y * 19. + 29.) + 0.5,
-    )
-}
-
-/// Clip Voronoi bisectors directly instead of interpolating a narrow bright
-/// band between coarse vertices. Neighbouring source cells share the lines.
-fn fractures(out: &mut SurfaceMeshData, points: [[f32; 3]; 4], g: &GridGeometry, origin: [i32; 2]) {
-    let to_map = |p: [f32; 3]| {
-        Vec2::new(
-            (p[0] - g.origin_x) / g.tile_width + origin[0] as f32,
-            (p[2] - g.origin_z) / g.tile_height + origin[1] as f32,
-        ) / 3.7
-    };
-    let min = to_map(points[0]);
-    let max = to_map(points[2]);
-    let cell = ((min + max) * 0.5).floor();
-    let mut sites = Vec::new();
-    for z in -2..=2 {
-        for x in -2..=2 {
-            sites.push(site(cell + Vec2::new(x as f32, z as f32)));
-        }
-    }
-    for (i, &a) in sites.iter().enumerate() {
-        for &b in &sites[i + 1..] {
-            let mid = (a + b) * 0.5;
-            let d = (b - a).perp().normalize_or_zero();
-            if d == Vec2::ZERO {
-                continue;
-            }
-            let mut interval = [-4_f32, 4_f32];
-            let mut clip = |n: Vec2, limit: f32| {
-                let denom = n.dot(d);
-                let value = limit - n.dot(mid);
-                if denom.abs() < 0.000001 {
-                    return value >= -0.000001;
-                }
-                if denom > 0. {
-                    interval[1] = interval[1].min(value / denom);
-                } else {
-                    interval[0] = interval[0].max(value / denom);
-                }
-                interval[0] < interval[1]
-            };
-            let valid = clip(Vec2::NEG_X, -min.x)
-                && clip(Vec2::X, max.x)
-                && clip(Vec2::NEG_Y, -min.y)
-                && clip(Vec2::Y, max.y)
-                && sites
-                    .iter()
-                    .filter(|&&c| c != a && c != b)
-                    .all(|&c| clip(c - a, (c.length_squared() - a.length_squared()) * 0.5));
-            if !valid || interval[1] - interval[0] < 0.0001 {
-                continue;
-            }
-            let world = |q: Vec2| {
-                Vec3::new(
-                    (q.x * 3.7 - origin[0] as f32) * g.tile_width + g.origin_x,
-                    points[0][1] + g.tile_height * 0.0001,
-                    (q.y * 3.7 - origin[1] as f32) * g.tile_height + g.origin_z,
-                )
-            };
-            let p = world(mid + d * interval[0]);
-            let q = world(mid + d * interval[1]);
-            let half = (q - p).cross(Vec3::Y).normalize() * g.tile_width * 0.005;
-            // Clamp strip corners to the exact source face; no line leaks into a
-            // neighbouring rock, stair, ladder or unknown texture sample.
-            let clamp = |p: Vec3| {
-                [
-                    p.x.clamp(points[0][0], points[2][0]),
-                    p.y,
-                    p.z.clamp(points[0][2], points[2][2]),
-                ]
-            };
-            append_quad_colors(
-                out,
-                [
-                    clamp(p + half),
-                    clamp(q + half),
-                    clamp(q - half),
-                    clamp(p - half),
-                ],
-                [0., 1., 0.],
-                [[0.; 2]; 4],
-                [[0.41, 0.62, 0.66, 1.]; 4],
-            );
+            let i = 7 * v + u;
+            let q = [i, i + 7, i + 8, i + 1].map(|j| knots[j]);
+            append_quad_colors(out, q.map(|p| p.0), [0., 1., 0.], q.map(|p| p.1), q.map(|p| p.2));
         }
     }
 }
@@ -665,23 +566,15 @@ mod tests {
                     .all(|c| c[3] == 1. && c.iter().all(|v| (0. ..=1.).contains(v)))
             );
         }
-        let mut field = SurfaceMeshData::default();
-        fractures(
-            &mut field,
-            [[0., 0., 0.], [0., 0., 64.], [64., 0., 64.], [64., 0., 0.]],
-            &g,
-            [20, 30],
-        );
-        assert!(
-            !field.indices.is_empty(),
-            "a large ice field contains continuous fractures"
-        );
-        for tri in field.indices.chunks_exact(3) {
-            let p = [tri[0], tri[1], tri[2]].map(|i| Vec3::from_array(field.positions[i as usize]));
-            assert!(
-                (p[1] - p[0]).cross(p[2] - p[0]).y >= 0.,
-                "fractures face the camera above the floor"
-            );
+        // Pressure lines are filtered in the fragment shader. Subdividing
+        // the ice must not produce floating or coplanar crack geometry.
+        let mut sheet = SurfaceMeshData::default();
+        append(&mut sheet, [[0., 0., 0.], [0., 0., 64.], [64., 0., 64.], [64., 0., 0.]],
+            true, &g, [20, 30]);
+        assert!(!sheet.indices.is_empty());
+        for (&p, &uv) in sheet.positions.iter().zip(&sheet.uvs) {
+            assert_eq!(p[1], 0.);
+            assert_eq!(uv, ice_uv(Vec3::from_array(p), &g, [20, 30]));
         }
     }
 }

@@ -51,7 +51,7 @@ fn paint(tile: &VisualTile, images: &TerrainImageSamples) -> Option<[f32; 3]> {
     }))
 }
 
-fn slab(
+pub(super) fn slab(
     out: &mut SurfaceMeshData,
     b: [f32; 4],
     bottom: f32,

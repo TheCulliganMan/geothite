@@ -1,4 +1,4 @@
-//! Field birds, bats, prairie grasses and the insects of the upper Midwest.
+//! Winged Minnesota Pokémon and the prairie grass families.
 
 mod birds;
 mod caddis_authored;
@@ -112,7 +112,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "tesslarv" | "mothosaic" => insects::caddis(m, name),
         "dewdant" | "barricant" => insects::ant(m, name),
         "skimnymph" | "rimefoil" => insects::dragonfly(m, name),
-        "loobit" | "yodeloon" | "reverloon" => birds::loon(m, name),
+        "loobit" | "yodeloon" | "reverloon" => birds::loobit_family(m, name),
         "tapduck" | "dartduck" | "greytag" => birds::duck(m, name),
         "pipboom" | "boomruff" | "prairondo" => birds::grouse(m, name),
         "vanechick" | "silohawk" => birds::hawk(m, name),

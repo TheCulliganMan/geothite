@@ -101,15 +101,11 @@ the ordinary local trainer bands; no route's main progression changed.
 
 ## Individual fossil researchers
 
-The native 398-view Guide showed Marlow, Birk, Sel, Dane, Beau and Kip all
-sharing one exact Fossil Researcher battle/talking/field identity. Birk and
-Beau now use the dark-haired copper field researcher (slate trilobite,
-utility vest and survey satchel); Sel and Kip use the silver-haired researcher
-(notebook, spectacles and ammonite). Marlow and Dane intentionally retain the
-original. The two hand-authored source grids retain all six walk poses, the
-native four-ink alpha silhouette, full color companions and an exact talking
-crop. The canonical `MN_VAR_FOSSIL_RESEARCHER` battle class, six stable IDs,
-all original party/dialogue/reward/flag records remain unchanged. The 3D field
-wardrobe registry also recognises both exact selected identities and colors
-rather than falling back to a generic human. Source provenance and palette
-construction are reproducible with `tools/build-northstar-fossil-researcher-variants.py`.
+The current portraits and field poses for the silver and copper researchers
+live in `researcher-variants.json`. Birk and Beau use the copper variant.
+Sel and Kip use the silver variant. Marlow and Dane keep the original look.
+All six retain their own IDs and the `MN_VAR_FOSSIL_RESEARCHER` class.
+
+The silver researcher carries the Spire Fossil and the copper researcher
+carries the Lens Fossil in the 3D survey pouch. Keep each specimen attached
+to the belt during field movement and trainer animations.

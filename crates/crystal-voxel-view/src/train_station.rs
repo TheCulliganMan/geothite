@@ -4,6 +4,7 @@
 pub(crate) mod source;
 
 use crystal_render_api::VisualTileSource;
+use crystal_render_api::station_hall::{self, Station};
 
 pub(crate) const FLOOR_TILE: u16 = 0x3d;
 
@@ -62,10 +63,14 @@ pub(crate) fn planter_drawing_local(
     {
         return None;
     }
+    let glacier_line = Station::named(map).is_some();
     let (origin, height) = match s.metatile_id {
         0x0c => (0, 4),
         0x0e => (2, 4),
         0x20 => (s.subtile_column / 2 * 2, 4),
+        0x21 | 0x1d | 0x26 if glacier_line => (0, 4),
+        0x22 | 0x1e | 0x27 if glacier_line => (2, 4),
+        0x23 if glacier_line => (s.subtile_column / 2 * 2, 2),
         0x2f => (s.subtile_column / 2 * 2, 2),
         0x33 => (0, 3),
         _ => return None,
@@ -78,6 +83,16 @@ pub(crate) fn planter_drawing_local(
     }
     let x = s.subtile_column - origin;
     let y = s.subtile_row;
+    if matches!(s.metatile_id, 0x1d | 0x1e | 0x26 | 0x27) {
+        let glyphs = match y {
+            0 => [0x48, 0x49],
+            1 => [0x58, 0x59],
+            2 if matches!(s.metatile_id, 0x26 | 0x27) => [0x10, 0x01],
+            2 => [0x4a, 0x4b],
+            _ => [0x5a, 0x5b],
+        };
+        return (s.tile_index == glyphs[usize::from(x)]).then_some((x, y, 2, 4));
+    }
     let expected = if y == 0 {
         [0x50, 0x51]
     } else if y as usize == height - 1 {
@@ -131,6 +146,9 @@ pub(crate) fn wall_local(map: &str, s: &VisualTileSource) -> Option<(u8, u8, usi
     let expected = match s.metatile_id {
         0x0a => [0x37, 0x38, 0x30, 0x30][x as usize],
         0x16 => 0x30,
+        block if Station::named(map).is_some() && block >= 0x46 => {
+            station_hall::rear_glyph(block, x, y)?
+        }
         0x0b => {
             if y == 3 {
                 0x33

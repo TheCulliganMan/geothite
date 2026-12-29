@@ -186,7 +186,7 @@ pub(super) fn spawn_portrait(
     let frame = battle_padded_frontpic(art, images, &frame).unwrap_or(frame);
     let frame = art.portraits.present(frame, images);
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    let mut portrait = commands.spawn((
+    commands.spawn((
         Sprite {
             image: frame.handle,
             custom_size: Some(frame.size * scale),
@@ -198,10 +198,8 @@ pub(super) fn spawn_portrait(
             4.1,
         ),
         BattleCommandMarker,
+        menu_pokemon::Portrait,
     ));
-    if !northstar_opening::prefers_reduced_motion() {
-        portrait.insert(menu_pokemon::Portrait);
-    }
 }
 
 const SKY: Ink = [145, 208, 255];

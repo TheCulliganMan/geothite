@@ -123,6 +123,12 @@ pub(super) fn mipmap(image: &mut Image, alpha_cutoff: Option<f32>) {
         height = next_height;
         image.texture_descriptor.mip_level_count += 1;
     }
+    filter_mips(image);
+}
+
+/// Sample color, normal and material levels over the same pixel footprint.
+/// Preserve the authored repeat or clamp modes on every axis.
+pub(super) fn filter_mips(image: &mut Image) {
     let mut sampler = match &image.sampler {
         ImageSampler::Descriptor(sampler) => sampler.clone(),
         _ => ImageSamplerDescriptor::linear(),

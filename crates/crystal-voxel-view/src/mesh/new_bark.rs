@@ -2273,7 +2273,7 @@ pub(super) fn cell_at(geometry: &GridGeometry, x: f32, z: f32) -> Option<usize> 
         .then_some(row as usize * geometry.width + column as usize)
 }
 
-fn lattice(x: i32, z: i32) -> f32 {
+pub(super) fn lattice(x: i32, z: i32) -> f32 {
     let mut n = (x as u32).wrapping_mul(0x8da6_b343) ^ (z as u32).wrapping_mul(0xd816_3841);
     n ^= n >> 13;
     n = n.wrapping_mul(0xcb1a_b31f);
@@ -2302,7 +2302,8 @@ fn ground_color_with_path_palette(
     geometry: &GridGeometry,
     path_palette: Option<Palette>,
 ) -> [f32; 4] {
-    let (x, z) = (p[0] / geometry.tile_width, p[2] / geometry.tile_height);
+    let local = [p[0] / geometry.tile_width, p[2] / geometry.tile_height];
+    let [x, z] = path_palette.map_or(local, |p| p.coordinates(local));
     let broad = meadow_noise(x / 5.0, z / 5.0);
     let fine = meadow_noise(x / 1.7, z / 1.7);
     let (mut base, variation) = match material {
@@ -2321,7 +2322,7 @@ fn ground_color_with_path_palette(
             GroundMaterial::Lawn | GroundMaterial::Path | GroundMaterial::Water
         )
     {
-        base = palette.pigment(material, [x, z], broad);
+        base = palette.pigment(material, local, broad);
     }
     [
         (base[0] + variation).clamp(0.0, 1.0),
@@ -2333,13 +2334,17 @@ fn ground_color_with_path_palette(
 
 /// Share the exact outdoor lawn pigments/noise with a separately owned,
 /// geometry-only railway verge. The input is the host owner's local 8px vertex.
-pub(super) fn regional_lawn_vertex(map:&str, ground:Option<bool>, [x,z]:[f32;2])->[f32;4] {
-    let broad=meadow_noise(x/5.,z/5.);
-    let fine=meadow_noise(x/1.7,z/1.7);
-    let base=Palette::for_ground(map,ground)
-        .map_or([0.24,0.37,0.105],|p|p.pigment(GroundMaterial::Lawn,[x,z],broad));
-    let variation=broad*0.19+fine*0.085;
-    [(base[0]+variation).clamp(0.,1.),(base[1]+variation).clamp(0.,1.),(base[2]+variation).clamp(0.,1.),1.]
+pub(super) fn regional_lawn_vertex(map: &str, ground: Option<bool>, local: [f32; 2]) -> [f32; 4] {
+    let palette = Palette::for_ground(map, ground);
+    let [x, z] = palette.map_or(local, |p| p.coordinates(local));
+    let broad = meadow_noise(x / 5., z / 5.);
+    let fine = meadow_noise(x / 1.7, z / 1.7);
+    let base = palette.map_or([0.24, 0.37, 0.105], |p| {
+        p.pigment(GroundMaterial::Lawn, local, broad)
+    });
+    let variation = broad * 0.19 + fine * 0.085;
+    let [r, g, b] = base.map(|channel| (channel + variation).clamp(0., 1.));
+    [r, g, b, 1.]
 }
 
 /// The verified local path beneath a dimensional source object retains
@@ -2892,6 +2897,29 @@ pub(super) fn minneapolis_medical_street(map: &str, [x,z]: [i32;2], t: &VisualTi
     }
     None
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TrackSurface {
+    Grass,
+    Dirt,
+    Sand,
+    Paving,
+}
+
+/// Only ground pigment which also resolves to a level source face can
+/// receive a shoe print. A water or ledge drawing must retain its edge.
+pub(crate) fn track_surface(map: &str, source: &VisualTileSource) -> Option<TrackSurface> {
+    if !matches!(crate::profile::shape_for_source(source), CellShape::Flat) {
+        return None;
+    }
+    match outdoor_material(map, source)? {
+        GroundMaterial::Lawn => Some(TrackSurface::Grass),
+        GroundMaterial::Path => Some(TrackSurface::Dirt),
+        GroundMaterial::Shore => Some(TrackSurface::Sand),
+        GroundMaterial::Pavers => Some(TrackSurface::Paving),
+        _ => None,
+    }
+}
+
 fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
     if map=="MnR04C00R00"&&super::minnesota_route_art::formal_lawn_source(source){return Some(GroundMaterial::Lawn);}
     // The winter forest's blue checker is the sliding ice field. Preserve
@@ -3104,8 +3132,8 @@ fn surface_material(
         // Require the completed original motif claim and original
         // center glyph; no unrelated private painting gains admission.
         let shiner_water_bed = map == "MnR15C00R00"
-            && owner == Some("northstar/shiner-water-wildlife")
-            && super::shiner_water_wildlife::source(&cells[world].source)
+            && owner == Some("northstar/shiner-blooms")
+            && super::shiner_blooms::source(&cells[world].source)
             && sample.tileset_id.as_ref() == "johto"
             && sample.metatile_id == 0x35
             && sample.tile_index == 0x14
@@ -3281,6 +3309,9 @@ mod native_floor_recovery;
 pub(super) use native_floor_recovery::recover_native_floor;
 #[path = "ground_blend.rs"]
 mod ground_blend;
+#[path = "ground_cover.rs"]
+mod ground_cover;
+pub(super) use ground_cover::wildflowers::seedheads;
 #[path = "ice_rim.rs"]
 mod ice_rim;
 #[path = "ledge_finish.rs"]
@@ -4139,11 +4170,20 @@ impl<'a> GroundFinish<'a> {
         // rather than many isolated paper flecks. Never touch its walking
         // plane or force encounters, and never emit summer tufts over snow.
         let center = [column as f32 + 0.5, row as f32 + 0.5];
+        if let Some(palette) = self.path_palette.filter(|p| p.regional)
+            && (e - w - self.geometry.tile_width).abs() < 0.001
+            && (s - n - self.geometry.tile_height).abs() < 0.001
+        {
+            ground_cover::append(self, mesh, material, positions, [column, row], palette);
+        }
         if material == GroundMaterial::Lawn
             && let Some((short, snow)) = self.path_palette.and_then(|p| p.regional_turf(center))
         {
+            let cell = self.path_palette.map_or([column, row], |p| {
+                p.coordinates([column as f32, row as f32]).map(|c| c as i32)
+            });
             minnesota_turf::append(
-                mesh, positions, self.geometry, [column, row], short, snow,
+                mesh, positions, self.geometry, cell, short, snow,
                 |p| self.color(material, p),
             );
             return;
@@ -4156,6 +4196,9 @@ impl<'a> GroundFinish<'a> {
             return;
         }
         self.append_accents(mesh, material, positions);
+        if self.path_palette.is_some_and(|p| p.regional) {
+            return;
+        }
         // Irregular gravel and small lawn clumps. Stable, uneven positions
         // give grass a soft surface without changing the walking datum.
         let samples = if material == GroundMaterial::Lawn {
@@ -4634,7 +4677,7 @@ fn polish_world_surfaces_from_sources(
         if crate::minnesota::cave(map)
             && normal[1] >= 0.
             && sampled_cell(&uvs, geometry)
-                .is_some_and(|i| northstar_terrain::mineral_surface(&cells[i].source))
+                .is_some_and(|i| northstar_terrain::mineral_surface(map, &cells[i].source))
         {
             let points = positions.map(Vec3::from_array);
             append_quad_colors(
@@ -5153,8 +5196,7 @@ fn polish_world_surfaces_from_sources(
                 }else{ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);}
                 continue;
             }
-            if (map.starts_with("IcePath")
-                || matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F"))
+            if (map.starts_with("IcePath") || crate::minnesota::ice_cave(map))
                 && normal[1] > 0.999
                 && positions.iter().all(|p| p[1].abs() < 0.001)
                 && matches!(material, GroundMaterial::Stone | GroundMaterial::Ice)
@@ -12133,15 +12175,15 @@ mod streamed_grove_bounds_tests {
 
 #[cfg(test)]
 #[test]
-fn shiner_wildlife_bed_accepts_only_complete_raw_center_and_local_water() {
-    let mut animal=super::tests::source_with_tile(0xc7,1,1,0xc6);
-    animal.tileset_id="mn_shiner_narrows".into();
+fn shiner_bloom_bed_accepts_only_complete_raw_center_and_local_water() {
+    let mut bloom=super::tests::source_with_tile(0xc7,1,1,0xc6);
+    bloom.tileset_id="mn_shiner_narrows".into();
     let donor=super::tests::source_with_tile(0x35,0,0,0x14);
-    let mut view=super::tests::frame(2,1,vec![animal,donor]);
+    let mut view=super::tests::frame(2,1,vec![bloom,donor]);
     let g=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
     let y=CellShape::Water.surface_height(8.);
     let p=[[0.,y,0.],[0.,y,8.],[8.,y,8.],[8.,y,0.]];
-    let claims=[Some("northstar/shiner-water-wildlife"),None];
+    let claims=[Some("northstar/shiner-blooms"),None];
     let check=|f:&crystal_render_api::VisualWorldFrame,map:&str,owner:&[Option<&str>]|{
         let cells=f.tiles.iter().collect::<Vec<_>>();
         surface_material(map,&p,[0.,1.,0.],&cells[1].source,&cells,&g,owner)

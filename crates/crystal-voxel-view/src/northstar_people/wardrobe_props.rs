@@ -142,29 +142,36 @@ fn belt_tool(m: &mut Figure, d: &Design, survey: bool) {
     }
 }
 
-// Real fossil specimen in a stowed survey pouch, visible above the flap.
-// Distinct shape (ammonite, tablet and trilobite), hip-bound so no gait or
-// trainer battle animation grabs geometry or changes collision.
-fn fossil_sample(m:&mut Figure,d:&Design) {
-    let center=v(-0.36,1.56,0.27);
+// Stow the two Rochester specimens on the belt so both hands remain free.
+fn fossil_sample(m: &mut Figure, d: &Design) {
+    let center = v(-0.36, 1.56, 0.27);
     match d.source {
-        "mn_var_fossil_researcher_silver"=>{
-            m.oval(B,0xcaa47a,center,v(0.102,0.106,0.04));
-            for i in 0..22 {
-                let t=i as f32/21.;
-                let q=(i+1) as f32/21.;
-                let spiral=|a:f32|center + v(
-                    (a*9.4).cos()*a*0.084,(a*9.4).sin()*a*0.084,0.041);
-                m.line(B,0x7c5d45,spiral(t),spiral(q),0.010);
+        "mn_var_fossil_researcher_silver" => {
+            // Spire Fossil. The two overlapping chambers rake away from the hood.
+            let turn = Quat::from_rotation_z(-0.43);
+            m.oval(B, 0x54405b, center, v(0.097, 0.105, 0.037));
+            for (y, w, h, tint) in [(0.065, 0.043, 0.061, 0xe3b883), (0., 0.078, 0.055, 0xc08752)] {
+                let p = center + turn * v(0., y, 0.045);
+                m.turned(B, tint, p, v(w, h, 0.019), turn);
+                m.line(B, 0xffdc9f, p + turn * v(-w, -h, 0.018),
+                    p + turn * v(w, -h, 0.018), 0.009);
+            }
+            for sign in [-1., 1.] {
+                m.line(B, 0xecd09d, center + v(0., -0.043, 0.04),
+                    center + v(0.064 * sign, -0.093, 0.044), 0.017);
             }
         }
-        "mn_var_fossil_researcher_copper"=>{
-            m.oval(B,0x8a8886,center,v(0.102,0.115,0.043));
-            m.oval(B,0x4a4845,center+v(0.,0.,0.043),v(0.043,0.081,0.014));
-            for j in 0..6 {
-                let y=-0.053+j as f32*0.021;
-                let half=0.030+(1.-(y/0.08).abs())*0.009;
-                m.line(B,0xb1a99a,center+v(-half,y,0.056),center+v(half,y,0.056),0.009);
+        "mn_var_fossil_researcher_copper" => {
+            // Lens Fossil. A single broad visor runs beneath three ridges.
+            m.oval(B, 0x977149, center, v(0.112, 0.096, 0.043));
+            m.oval(B, 0x1d485b, center + v(0., -0.017, 0.039), v(0.101, 0.041, 0.017));
+            for i in [-1., 0., 1.] {
+                m.line(B, 0xffc168, center + v(i * 0.06 - 0.012, 0.004, 0.059),
+                    center + v(i * 0.044 + 0.016, 0.071 - i * i * 0.017, 0.047), 0.018);
+            }
+            for sign in [-1., 1.] {
+                m.oval(B, 0xe0f4eb, center + v(0.063 * sign, -0.02, 0.055),
+                    v(0.014, 0.013, 0.006));
             }
         }
         _=>{

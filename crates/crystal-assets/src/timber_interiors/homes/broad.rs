@@ -8,7 +8,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
     }
     match (name, p.height) {
         ("MnBemidjiNorthHouse", 8) => {
-            // A reading nook beside the owl rug and the child's notebook.
+            // A reading nook beside the Owletch rug and the child's notebook.
             pair(p, 1, 1, ["displaylamp", "mixedBooks"]);
             bed(p, 1, 2, "bedSpread3");
             p.open(7, 2, "oakShadeJoin");
@@ -32,7 +32,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             // fishing notes and the grandchild's side of the table clear.
             p.paint(1, 4, "displaylamp");
             p.paint(1, 5, "travelChest");
-            pair(p, 9, 2, ["displayreel", "displaytrout"]);
+            pair(p, 9, 2, ["displayreel", "displayrillbow"]);
             p.paint(10, 3, "nets");
             p.paint(10, 4, "displaybait");
             side_lane(p, 6, 9);

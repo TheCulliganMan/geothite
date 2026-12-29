@@ -6,10 +6,11 @@ mod limb;
 mod paddle_stroke;
 mod steering_arm_roll;
 
-pub(crate) use paddle_stroke::PaddleStroke;
+pub(crate) use paddle_stroke::{PaddleStroke, fit_grips};
 
 // Outer tyre radius, including its tube cross-section, rests on y=0.
 const WHEEL_HEIGHT: f32 = 0.205 + 0.025;
+pub(crate) const REAR_AXLE: f32 = -0.37;
 
 pub(crate) fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, color: [f32; 4]) {
     let axis = (b - a).normalize();
@@ -89,7 +90,7 @@ pub(crate) fn mesh(female: bool) -> SurfaceMeshData {
     } else {
         [0.65, 0.04, 0.05, 1.0]
     };
-    for z in [-0.37, 0.40] {
+    for z in [REAR_AXLE, 0.40] {
         wheel(&mut m, z, 0.205, 0.025, ink);
         wheel(&mut m, z, 0.182, 0.011, metal);
         for i in 0..10 {
@@ -106,7 +107,7 @@ pub(crate) fn mesh(female: bool) -> SurfaceMeshData {
     let seat = Vec3::new(0.0, 0.445, -0.12);
     let crank = Vec3::new(0.0, 0.265, -0.015);
     let steer = Vec3::new(0.0, 0.56, 0.33);
-    let back = Vec3::new(0.0, WHEEL_HEIGHT, -0.37);
+    let back = Vec3::new(0.0, WHEEL_HEIGHT, REAR_AXLE);
     let front = Vec3::new(0.0, WHEEL_HEIGHT, 0.40);
     for (a, b) in [
         (seat, crank),
@@ -925,7 +926,7 @@ pub(crate) fn seat_pose(
 }
 
 // Return lap targets separately so a paddler can reach for the shaft directly.
-fn seat_legs(
+pub(crate) fn seat_legs(
     rig: &crate::open_people::PersonRig,
     transforms: &mut [Transform],
     scale: Vec3,

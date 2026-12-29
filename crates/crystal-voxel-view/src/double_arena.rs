@@ -652,7 +652,7 @@ mod native_camera_tests {
         let (old,old_formation)=cached_layout(&mut old_cache,bodies,&frame,viewport,&old_ui,true,true,None);
         // The exact wide command/gauge geometry's reserved top and bottom.
         let mut ui=BattleUiBounds::default();
-        ui.reserve_doubles_flanks(viewport,78./576.,1.-166./576.);
+        ui.reserve_modeled_panels(viewport, 78. / 576., 1. - 166. / 576.);
         let safe=ui.for_viewport(viewport);
         assert!(safe.x<0.15 && safe.y>0.70 && safe.y-safe.x>0.56);
         let mut cache=None;

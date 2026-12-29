@@ -19,7 +19,7 @@ struct Finish {
 }
 
 fn palette(map: &str, sheet: &str) -> Finish {
-    if sheet == "pokecenter" || map.contains("Pokecenter") {
+    if sheet == "pokecenter" || sheet.starts_with("mn_clinic_") || crate::pokecenter::is_lobby(map) {
         // Frosted maple and the red enamel of the healing counter.
         Finish {
             timber: [0.34, 0.22, 0.14],
@@ -280,13 +280,14 @@ fn reflected_light(room: &mut Room, frame: &VisualWorldFrame, finish: Finish) {
         } else {
             continue;
         };
-        room.illuminate(center, 5., |p| {
+        room.illuminate(center, 5., |p, path| {
             let travel = Vec2::new(p.x, p.z);
             let depth = travel.dot(inward);
             let across = travel.perp_dot(inward).abs();
             let distance = (1. - depth.abs() / 4.8).max(0.);
             let spread = (1. - across / (1.35 + depth.max(0.) * 0.38)).max(0.);
-            Vec3::new(0.12, 0.162, 0.205) * distance * spread * (1. - p.y * 0.35)
+            let visible = 0.45 + 0.55 * path.visibility(p, Vec3::Y * 2.5);
+            Vec3::new(0.12, 0.162, 0.205) * distance * spread * (1. - p.y * 0.35) * visible
         });
     }
 }

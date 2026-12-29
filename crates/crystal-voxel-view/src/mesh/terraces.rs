@@ -501,6 +501,9 @@ pub(super) fn finish_with_source_regions(
     super::rigid_buildings::lift(&mut mesh.textured, &mesh.rigid_paint, &field);
     // Moving roof subassemblies share the exact same authored doorway
     // support datum as their stationary building, even across terraces.
+    for (outlet, doorway) in &mut mesh.flues {
+        outlet.y += field.height(*doorway);
+    }
     for decor in &mut mesh.hatchery_swimmers {
         if let Some(anchor)=decor.support.take() {
             decor.swim.center[1]+=field.height(Vec2::from_array(anchor));

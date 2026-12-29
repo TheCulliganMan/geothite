@@ -2,6 +2,8 @@
 //! confirmation changes the trainer. Cycling and shuffle never consume game RNG.
 
 mod code;
+#[cfg(feature = "voxel-view")]
+pub(super) mod live;
 mod name;
 mod screen;
 mod studio;

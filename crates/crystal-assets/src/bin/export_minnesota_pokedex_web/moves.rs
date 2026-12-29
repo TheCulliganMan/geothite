@@ -52,6 +52,12 @@ fn merge_supplement(
         .iter()
         .filter(|entry| moves.contains_key(string(&entry["id"])))
         .cloned()
+        .map(|mut entry| {
+            if let Some(row) = entry.as_object_mut() {
+                row.remove("archive_name");
+            }
+            entry
+        })
         .collect();
     if additions.is_empty() {
         return Ok(());

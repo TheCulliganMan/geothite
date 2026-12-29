@@ -3,6 +3,7 @@ use crate::bicycle::PaddleStroke;
 use crate::new_bark_actors::character_meshes::CharacterKind;
 use crate::new_bark_actors::trainer_motion::TrainerPose;
 use crate::{new_bark_actors::ModeledActor, open_people::PersonRig};
+use bevy::asset::AssetId;
 #[cfg(test)]
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::{
@@ -23,6 +24,7 @@ use std::{collections::HashMap, sync::Arc};
 const HEAD_SCALE: f32 = 0.72;
 const HAND_SCALE: f32 = 0.82;
 
+mod expression;
 mod player_variant;
 #[path = "human_shading.rs"]
 pub(crate) mod shading;
@@ -34,6 +36,7 @@ pub(crate) struct PeopleGpu(
     pub PreparedAppearances,
     HashMap<(&'static str, CharacterKind, [u8; 3]), Gpu>,
     Option<player_variant::Variant>,
+    Option<Handle<Image>>,
 );
 #[derive(Clone)]
 pub(crate) struct Gpu {
@@ -43,6 +46,7 @@ pub(crate) struct Gpu {
     remote: Handle<StandardMaterial>,
     binds: Handle<SkinnedMeshInverseBindposes>,
     source_binds: Handle<SkinnedMeshInverseBindposes>,
+    expression: Option<expression::Controls>,
     arm_deformation: Option<Arc<crate::arm_deformation::Recipe>>,
     shoe_support: Arc<crate::human_locomotion::ShoeSupport>,
     bounds: (Vec3, Vec3),
@@ -61,6 +65,44 @@ struct AccessoryGpu {
     material: Handle<StandardMaterial>,
     remote: Handle<StandardMaterial>,
 }
+
+/// The pose to show while the new joints are still deferred. Studio and
+/// battle rigs start at time zero with their own lighting.
+#[derive(Default)]
+pub(crate) struct FieldPresentation<'a> {
+    pub(crate) paint: Option<FieldPaint<'a>>,
+    pub(crate) seconds: f32,
+    pub(crate) trainer: Option<TrainerPose>,
+    pub(crate) still_face: bool,
+}
+
+/// Only the outdoor layer requests these materials. The entity owns the
+/// handle, so leaving a map releases outfits and their textures normally.
+pub(crate) struct FieldPaint<'a> {
+    pub(crate) cache: &'a mut HashMap<AssetId<StandardMaterial>, AssetId<crate::VoxelMaterial>>,
+    pub(crate) assets: &'a mut Assets<crate::VoxelMaterial>,
+}
+
+impl FieldPaint<'_> {
+    fn material(
+        &mut self,
+        base: &Handle<StandardMaterial>,
+        materials: &Assets<StandardMaterial>,
+    ) -> Handle<crate::VoxelMaterial> {
+        if let Some(&id) = self.cache.get(&base.id())
+            && let Some(handle) = self.assets.get_strong_handle(id)
+        {
+            return handle;
+        }
+        let paint = materials.get(base).expect("uploaded person material");
+        let mut material = crate::voxel_material(paint.clone());
+        material.extension.field_person = true;
+        let handle = self.assets.add(material);
+        self.cache.insert(base.id(), handle.id());
+        handle
+    }
+}
+
 #[cfg(feature = "actor-worker")]
 #[path = "actor_worker/appearance_wire.rs"]
 pub(crate) mod worker_wire;
@@ -399,10 +441,13 @@ fn accessory_mesh_gpu(
 }
 pub(crate) struct Person {
     arm_skin: Option<ArmInstance>,
+    face: Option<expression::Face>,
+    pub(crate) still_face: bool,
     pub run_blend: f32,
     /// Optional field gestures or a battle command, sampled on the same skin.
     pub trainer_pose: Option<TrainerPose>,
     pub(crate) grip: Option<crate::rescue_line::Grip>,
+    pub(crate) cast: Option<crate::shorecast::Pose>,
     locomotion: crate::human_locomotion::HumanLocomotion,
     idle_motion: crate::human_idle::HumanIdle,
     pub bicycle: bool,
@@ -429,6 +474,15 @@ struct ArmInstance {
     nodes: Vec<Entity>,
     posed: Vec<Transform>,
 }
+
+fn apply_finishes(material: &mut StandardMaterial, chart: &Handle<Image>) {
+    material.base_color_texture = None;
+    material.metallic_roughness_texture = Some(chart.clone());
+    material.metallic = 1.;
+    material.perceptual_roughness = 1.;
+    material.reflectance = 0.31;
+}
+
 impl PeopleGpu {
     #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
     pub(crate) fn review_frozen_arm_skin(
@@ -506,6 +560,7 @@ impl PeopleGpu {
     ) {
         let prepared = &self.2;
         let textures = &mut self.1;
+        let finishes = &mut self.5;
         self.0.entry((name, kind)).or_insert_with(|| {
             let _trace = crate::loading_trace::span("actor.build_body", || {
                 serde_json::json!({
@@ -517,7 +572,7 @@ impl PeopleGpu {
                 .expect("prepared actor lock")
                 .remove(&(name, kind));
             let PreparedAppearance {
-                mesh,
+                mut mesh,
                 arm_deformation,
                 bounds,
                 head,
@@ -542,6 +597,28 @@ impl PeopleGpu {
             let shoe_support = Arc::new(crate::human_locomotion::ShoeSupport::from_surface(
                 rig, positions, ids, weights,
             ));
+            // Grade both field variants while the source skeleton's original
+            // joint indices are available, before binding the face controls.
+            let field_shape = if let CharacterKind::Northstar(model) = kind
+                && (crystal_render_api::northstar_cast::team_ice_source(model.source()).is_some()
+                    || crate::northstar_people::field_miner::supported(model.source()))
+            {
+                let mut field_positions = positions.clone();
+                let Some(VertexAttributeValues::Float32x3(source_normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL) else {
+                    panic!("prepared field normals");
+                };
+                let mut field_normals = source_normals.clone();
+                let reach = if crate::northstar_people::field_miner::supported(model.source()) {
+                    crate::northstar_people::field_miner::grade(model, &mut field_positions,
+                        &mut field_normals, ids, &rig.northstar_bones)
+                } else {
+                    crate::northstar_people::field_ice::grade(model.source(), &mut field_positions,
+                        &mut field_normals, ids, &rig.northstar_bones)
+                };
+                reach.map(|reach| (field_positions, field_normals, Vec3::splat(reach + 0.02)))
+            } else {
+                None
+            };
             // The validated painting catalog is immutable. Different body
             // rigs can share its exact pixels without sharing their geometry.
             let texture = (!matches!(kind, CharacterKind::Northstar(_))).then(|| {
@@ -557,13 +634,20 @@ impl PeopleGpu {
                     })
                     .clone()
             });
-            let material = StandardMaterial {
+            let mut material = StandardMaterial {
                 base_color: Color::srgb(0.97, 0.96, 0.94),
                 base_color_texture: texture,
                 perceptual_roughness: 0.96,
                 reflectance: 0.12,
                 cull_mode: None,
                 ..default()
+            };
+            let expression = if matches!(kind, CharacterKind::Northstar(_)) {
+                let chart = finishes.get_or_insert_with(|| images.add(crate::northstar_people::detail::chart()));
+                apply_finishes(&mut material, chart);
+                expression::Controls::bind(&mut mesh, rig)
+            } else {
+                None
             };
             let ghost = StandardMaterial {
                 base_color: Color::srgba(0.48, 0.88, 1.0, 0.62),
@@ -590,36 +674,19 @@ impl PeopleGpu {
                 let mut palette = rig.inverse_binds.clone();
                 palette.resize(palette.len() + recipe.helper_count(), Mat4::IDENTITY);
                 binds.add(SkinnedMeshInverseBindposes::from(palette))
+            } else if let Some(controls) = expression {
+                binds.add(SkinnedMeshInverseBindposes::from(controls.palette(rig)))
             } else {
                 source_binds.clone()
             };
-            // Field tailoring derives once, while the already-prepared
-            // body is available on the CPU. The cached battle model and
-            // its presentation layer remain completely unchanged.
-            let field_readable_body = if let CharacterKind::Northstar(model) = kind
-                && (crystal_render_api::northstar_cast::team_ice_source(model.source()).is_some()
-                    || crate::northstar_people::field_miner::supported(model.source()))
-            {
-                let mut field_positions = positions.clone();
-                let Some(VertexAttributeValues::Float32x3(source_normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL) else {
-                    panic!("prepared field normals");
-                };
-                let mut field_normals = source_normals.clone();
-                let reach = if crate::northstar_people::field_miner::supported(model.source()) {
-                    crate::northstar_people::field_miner::grade(model, &mut field_positions,
-                        &mut field_normals, ids, &rig.northstar_bones)
-                } else {
-                    crate::northstar_people::field_ice::grade(model.source(), &mut field_positions,
-                        &mut field_normals, ids, &rig.northstar_bones)
-                };
-                reach.map(|reach| {
-                    let mut field_mesh = mesh.clone();
-                    field_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, field_positions);
-                    field_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, field_normals);
-                    let extra = Vec3::splat(reach + 0.02);
-                    (meshes.add(field_mesh), (bounds.0 - extra, bounds.1 + extra))
-                })
-            } else { None };
+            // Grade against the original skeleton, then share the eyelid
+            // and jaw weights just bound on the normal body.
+            let field_readable_body = field_shape.map(|(positions, normals, extra)| {
+                let mut field_mesh = mesh.clone();
+                field_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+                field_mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+                (meshes.add(field_mesh), (bounds.0 - extra, bounds.1 + extra))
+            });
             Gpu {
                 bounds,
                 mesh: meshes.add(mesh),
@@ -628,6 +695,7 @@ impl PeopleGpu {
                 remote: materials.add(ghost),
                 binds: body_binds,
                 source_binds,
+                expression,
                 arm_deformation,
                 shoe_support,
                 head: head.map(|mesh| accessory_mesh_gpu(mesh, meshes, materials)),
@@ -714,6 +782,7 @@ impl PeopleGpu {
             uniform,
             None,
             crate::VOXEL_RENDER_LAYER,
+            FieldPresentation::default(),
             commands,
             meshes,
             materials,
@@ -733,6 +802,7 @@ impl PeopleGpu {
         uniform: Option<[u8; 3]>,
         player_style: Option<PlayerStyle>,
         render_layer: usize,
+        mut field: FieldPresentation<'_>,
         commands: &mut Commands,
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
@@ -744,6 +814,7 @@ impl PeopleGpu {
         let personalized =
             player_style.and_then(|style| player_variant::model(kind).map(|model| (model, style)));
         let gpu = if let Some((model, style)) = personalized {
+            let finishes = self.5.get_or_insert_with(|| images.add(crate::northstar_people::detail::chart()));
             player_variant::resolve(
                 &mut self.4,
                 gpu,
@@ -753,6 +824,8 @@ impl PeopleGpu {
                 style,
                 meshes,
                 materials,
+                finishes,
+                binds,
             )
         } else if let Some(color) = uniform.filter(|_| crate::npc_uniform::supported(kind)) {
             self.3.entry((name, kind, color)).or_insert_with(|| {
@@ -874,7 +947,7 @@ impl PeopleGpu {
         );
         let idle_motion = crate::human_idle::HumanIdle::new(&rig, kind);
         let mut idle = rig.nodes.clone();
-        idle_motion.sample(&rig, &locomotion, 0., &mut idle);
+        idle_motion.sample_field(&rig, &locomotion, field.seconds, field.trainer, &mut idle);
         if bicycle {
             rig.sample("Idle", 0., &mut idle);
             crate::bicycle::pose(&rig, &mut idle, 0., model_scale);
@@ -935,16 +1008,29 @@ impl PeopleGpu {
         let (body_mesh, body_bounds) = if render_layer == crate::VOXEL_RENDER_LAYER {
             gpu.field_readable_body.as_ref().map_or((&gpu.mesh, gpu.bounds), |(mesh, bounds)| (mesh, *bounds))
         } else { (&gpu.mesh, gpu.bounds) };
-        commands.entity(nodes[rig.mesh_node]).insert((
-            (
-                Mesh3d(body_mesh.clone()),
-                MeshMaterial3d(if remote {
-                    gpu.remote.clone()
-                } else {
-                    gpu.material.clone()
-                }),
-                presented[rig.mesh_node],
-            ),
+        let face = gpu.expression.map(|controls| {
+            controls.spawn(commands, nodes[rig.skin_nodes[rig.head_joint]], &field)
+        });
+        if let Some(face) = &face {
+            skin_joints.extend_from_slice(&face.joints);
+        }
+        let mut dress = |commands: &mut Commands,
+                         entity: Entity,
+                         base: &Handle<StandardMaterial>,
+                         ghost: &Handle<StandardMaterial>| {
+            let mut part = commands.entity(entity);
+            if remote {
+                part.insert(MeshMaterial3d(ghost.clone()));
+            } else if let Some(paint) = &mut field.paint {
+                part.insert(MeshMaterial3d(paint.material(base, materials)));
+            } else {
+                part.insert(MeshMaterial3d(base.clone()));
+            }
+        };
+        let body = nodes[rig.mesh_node];
+        commands.entity(body).insert((
+            Mesh3d(body_mesh.clone()),
+            presented[rig.mesh_node],
             // Keep painted faces readable under roofs and hats. Actors still
             // cast shadows onto the unchanged world, and retain directional
             // shading across their own paper contours.
@@ -960,22 +1046,17 @@ impl PeopleGpu {
             NoAutoAabb,
             RenderLayers::layer(render_layer),
         ));
+        dress(commands, body, &gpu.material, &gpu.remote);
         if let Some(gpu) = &gpu.head {
             let accessory = commands
                 .spawn((
-                    (
-                        Mesh3d(gpu.mesh.clone()),
-                        MeshMaterial3d(if remote {
-                            gpu.remote.clone()
-                        } else {
-                            gpu.material.clone()
-                        }),
-                    ),
+                    Mesh3d(gpu.mesh.clone()),
                     ModeledActor,
                     NotShadowReceiver,
                     RenderLayers::layer(render_layer),
                 ))
                 .id();
+            dress(commands, accessory, &gpu.material, &gpu.remote);
             commands
                 .entity(nodes[rig.skin_nodes[rig.head_joint]])
                 .add_child(accessory);
@@ -983,19 +1064,13 @@ impl PeopleGpu {
         if let Some(pack) = &gpu.backpack {
             let accessory = commands
                 .spawn((
-                    (
-                        Mesh3d(pack.mesh.clone()),
-                        MeshMaterial3d(if remote {
-                            pack.remote.clone()
-                        } else {
-                            pack.material.clone()
-                        }),
-                    ),
+                    Mesh3d(pack.mesh.clone()),
                     ModeledActor,
                     NotShadowReceiver,
                     RenderLayers::layer(render_layer),
                 ))
                 .id();
+            dress(commands, accessory, &pack.material, &pack.remote);
             commands
                 .entity(nodes[rig.skin_nodes[rig.chest_joint]])
                 .add_child(accessory);
@@ -1003,14 +1078,7 @@ impl PeopleGpu {
         if let Some(costume) = &gpu.costume {
             let accessory = commands
                 .spawn((
-                    (
-                        Mesh3d(costume.mesh.clone()),
-                        MeshMaterial3d(if remote {
-                            costume.remote.clone()
-                        } else {
-                            costume.material.clone()
-                        }),
-                    ),
+                    Mesh3d(costume.mesh.clone()),
                     SkinnedMesh {
                         inverse_bindposes: gpu.source_binds.clone(),
                         joints: rig.skin_nodes.iter().map(|&i| nodes[i]).collect(),
@@ -1025,6 +1093,7 @@ impl PeopleGpu {
                     RenderLayers::layer(render_layer),
                 ))
                 .id();
+            dress(commands, accessory, &costume.material, &costume.remote);
             commands.entity(nodes[rig.mesh_node]).add_child(accessory);
             #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
             if let Some((template, palette)) = &gpu.live_drape {
@@ -1042,9 +1111,12 @@ impl PeopleGpu {
         }
         Person {
             arm_skin,
+            face,
+            still_face: field.still_face,
             run_blend: 0.0,
-            trainer_pose: None,
+            trainer_pose: field.trainer,
             grip: None,
+            cast: None,
             locomotion,
             idle_motion,
             bicycle,
@@ -1068,6 +1140,25 @@ impl PeopleGpu {
     }
 }
 impl Person {
+    /// Follow the mouth on the same skull that drives the eye and lip bones.
+    /// Return the origin and outward direction in actor-local coordinates.
+    pub(crate) fn breath(&self, seconds: f32) -> Option<(f32, Vec3, Vec3)> {
+        let age = self.idle_motion.exhalation(seconds);
+        if age > 1.08 {
+            return None;
+        }
+        let (lips, outward) = self.face.as_ref()?.lips()?;
+        let node = self.rig.skin_nodes[self.rig.head_joint];
+        let skull = crate::human_locomotion::world(&self.rig, &self.posed, node);
+        let point = skull.transform_point3(lips * self.head_scale) - Vec3::Y * self.rig.floor;
+        Some((age, point, skull.transform_vector3(outward).try_normalize()?))
+    }
+
+    /// The heel and toe of the articulated shoe in actor-local coordinates.
+    pub(crate) fn shoe(&self, side: usize) -> [Vec3; 2] {
+        self.locomotion.sole_contacts(&self.rig, &self.posed, side)
+    }
+
     pub(crate) fn wrists(&self) -> Option<[Entity; 2]> {
         let [left, right] = self.wrist_nodes.as_slice() else {
             return None;
@@ -1104,15 +1195,35 @@ impl Person {
             assert_eq!(arm.nodes.len(), arm.recipe.helper_count());
             joints.extend_from_slice(&arm.nodes);
         }
+        if let Some(face) = &self.face {
+            joints.extend_from_slice(&face.joints);
+        }
         (self.nodes[self.rig.mesh_node], joints)
     }
 
-    /// Mount on the spawn frame before deferred joint entities are queryable.
-    pub(crate) fn start_paddling(&mut self, stroke: PaddleStroke, commands: &mut Commands) {
-        self.surfing = true;
-        self.canoe = Some(stroke);
-        self.rig.sample("Idle", 0., &mut self.posed);
-        stroke.pose(&self.rig, &mut self.posed, self.model_scale);
+    /// A first-frame cast can come from Pack with a newly spawned player.
+    /// Publish both hands before the deferred joint entities are queryable.
+    pub(crate) fn start_field_action(
+        &mut self,
+        stroke: Option<PaddleStroke>,
+        cast: Option<crate::shorecast::Pose>,
+        commands: &mut Commands,
+    ) {
+        if stroke.is_none() && cast.is_none() {
+            return;
+        }
+        self.canoe = stroke;
+        self.cast = cast;
+        if let Some(stroke) = stroke {
+            self.surfing = true;
+            self.rig.sample("Idle", 0., &mut self.posed);
+            if cast.is_none() {
+                stroke.pose(&self.rig, &mut self.posed, self.model_scale);
+            }
+        }
+        if let Some(cast) = cast {
+            cast.fit(&self.rig, &mut self.posed, self.model_scale);
+        }
         self.publish_pose(|entity, pose| {
             commands.entity(entity).insert(pose);
         });
@@ -1248,7 +1359,9 @@ impl Person {
             crate::hand_pose::relax(&self.rig, &mut self.hop);
         }
         if let Some(stroke) = self.canoe {
-            stroke.pose(&self.rig, &mut self.idle, self.model_scale);
+            if self.cast.is_none() {
+                stroke.pose(&self.rig, &mut self.idle, self.model_scale);
+            }
             self.run.clone_from(&self.idle);
         } else if self.surfing {
             if !self.bicycle {
@@ -1364,8 +1477,13 @@ impl Person {
                 );
             }
         }
-        if let Some(grip) = self.grip {
+        if let Some(cast) = self.cast {
+            cast.fit(&self.rig, &mut self.posed, self.model_scale);
+        } else if let Some(grip) = self.grip {
             grip.pose(&self.rig, &mut self.posed, &self.wrist_nodes);
+        }
+        if let Some(face) = &mut self.face {
+            face.sample(seconds, self.trainer_pose, self.still_face, transforms);
         }
         self.publish_pose(|entity, pose| {
             if let Ok(mut transform) = transforms.get_mut(entity) {
@@ -1409,6 +1527,30 @@ pub(crate) mod tests {
         costume_instances_share_gpu_assets_and_own_their_animated_joint_palettes();
         mounted_production_hands_and_shoes_fit_grips_and_pedals_through_full_cycle();
     }
+
+    #[test]
+    fn outdoor_paint_shares_the_outfit_and_preserves_the_finish_chart() {
+        let mut images = Assets::<Image>::default();
+        let chart = images.add(crate::northstar_people::detail::chart());
+        let mut source = StandardMaterial::default();
+        apply_finishes(&mut source, &chart);
+        let mut materials = Assets::default();
+        let outfit = materials.add(source);
+        let mut cache = HashMap::new();
+        let mut assets = Assets::default();
+        let mut paint = FieldPaint {
+            cache: &mut cache,
+            assets: &mut assets,
+        };
+        let first = paint.material(&outfit, &materials);
+        assert_eq!(paint.material(&outfit, &materials), first);
+        assert_eq!(assets.len(), 1);
+        let field = assets.get(&first).expect("outdoor outfit");
+        assert!(crate::VoxelSurfaceKey::from(&field.extension).field_person);
+        assert!(!field.base.unlit);
+        assert_eq!(field.base.metallic_roughness_texture.as_ref(), Some(&chart));
+    }
+
     #[test]
     fn destination_upload_is_incremental_and_spawn_reuses_every_asset_handle() {
         use bevy::ecs::world::CommandQueue;

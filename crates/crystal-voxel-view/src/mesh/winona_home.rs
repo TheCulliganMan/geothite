@@ -1,10 +1,14 @@
 //! Winona's two rooms share a north stairwell, but have different lake
 //! windows and framed drawings. Sample the live sheet at the map origin.
 
+use bevy::math::{Quat, Vec3};
+
 use super::{
     Edge, GridGeometry, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame,
     append_quad, append_section, architecture_box,
 };
+use crate::mesh::housewares::{self, Suite};
+
 #[path = "winona_joinery.rs"]
 mod joinery;
 
@@ -79,78 +83,17 @@ fn framed_art(
         architecture_box(solid, [x - 0.5, x + 0.5, 13.5, 28.5, 0.2, 0.95], LINEN);
         architecture_box(solid, [left, right, 19.3, 19.9, 0.25, 0.85], LINEN);
         joinery::curtains(solid, left, right);
+    } else if matches!(frame, Frame::Picture) {
+        Suite::Loft.attach(
+            solid,
+            "Regulator",
+            Vec3::new((left + right) * 0.5, 21., 0.32),
+            Vec3::ONE,
+            Quat::IDENTITY,
+        );
     }
 }
 
-fn place_fixture(positions: &mut [[f32; 3]], g: &GridGeometry, column: usize, row: usize) {
-    let left = g.origin_x + column as f32 * g.tile_width;
-    let back = g.origin_z + row as f32 * g.tile_height;
-    for [x, y, z] in positions {
-        *x = left + *x * g.tile_width / 8.;
-        *y *= g.tile_height / 8.;
-        *z = back + *z * g.tile_height / 8.;
-    }
-}
-
-// The bed fills two blocked cells below the river print. Draw its quilt
-// from the live atlas, leaving the whole south edge clear for the bedside mat.
-fn bed(mesh: &mut TerrainMeshData, g: &GridGeometry, column: usize, row: usize) {
-    let solid = &mut mesh.solid;
-    let start = solid.positions.len();
-    for x in [0.5, 29.5] {
-        for z in [1., 13.] {
-            architecture_box(solid, [x, x + 2., 0., 4., z, z + 2.], WALNUT);
-        }
-    }
-    architecture_box(solid, [0.4, 31.6, 2., 4.5, 0.5, 15.5], OAK);
-    architecture_box(solid, [0., 1.5, 4.5, 10., 0.5, 15.5], WALNUT);
-    architecture_box(solid, [0., 1.5, 10., 11., 0.5, 15.5], HONEY);
-    architecture_box(solid, [1.5, 31., 4.5, 6.9, 1., 15.], LINEN);
-    architecture_box(solid, [10., 31., 4.5, 6.95, 14.9, 15.3], [0.08, 0.27, 0.38]);
-    place_fixture(&mut solid.positions[start..], g, column, row);
-    let left = g.origin_x + column as f32 * g.tile_width;
-    let back = g.origin_z + row as f32 * g.tile_height;
-    let top = 7. * g.tile_height / 8.;
-    for y in 0..2 {
-        for x in 0..4 {
-            let (u, v, s, t) = g.uv(column + x, row + y);
-            let west = left + x as f32 * g.tile_width;
-            let east = west + g.tile_width;
-            let north = back + y as f32 * g.tile_height;
-            let south = north + g.tile_height;
-            append_quad(
-                &mut mesh.textured,
-                [
-                    [west, top, north],
-                    [west, top, south],
-                    [east, top, south],
-                    [east, top, north],
-                ],
-                [0., 1., 0.],
-                [[u, s], [u, t], [v, t], [v, s]],
-                [1.; 4],
-            );
-        }
-    }
-}
-
-// The enamel pot sits on the north half of the 7.5px island. Its handles
-// stop at the edge of the worktop, clear of the chairs in the next column.
-fn stockpot(solid: &mut SurfaceMeshData, g: &GridGeometry, column: usize, row: usize) {
-    let start = solid.positions.len();
-    let iron = [0.075, 0.083, 0.11];
-    let enamel = [0.12, 0.34, 0.32];
-    architecture_box(solid, [3., 13., 7.5, 8.5, 3., 13.], iron);
-    architecture_box(solid, [2.5, 13.5, 8.5, 13., 2.5, 13.5], enamel);
-    for x in [0.25, 13.5] {
-        architecture_box(solid, [x, x + 2.25, 11., 12.5, 6., 10.], iron);
-    }
-    architecture_box(solid, [2., 14., 13., 13.8, 2., 14.], iron);
-    architecture_box(solid, [3., 13., 13.8, 14.6, 3., 13.], LINEN);
-    architecture_box(solid, [4., 12., 14.6, 15.1, 4., 12.], LINEN);
-    architecture_box(solid, [6.5, 9.5, 15.1, 16.6, 7., 9.], WALNUT);
-    place_fixture(&mut solid.positions[start..], g, column, row);
-}
 
 // Build once in source pixels. Reuse the perimeter's camera-facing cutaway
 // planes for the side returns, keeping the stair mouth and door unobstructed.
@@ -167,12 +110,7 @@ fn wall(width: f32) -> SurfaceMeshData {
         architecture_box(&mut panel, [0., width, base, top, -3., depth], paint);
     }
     for i in 0..(width / 8.) as usize {
-        let x = i as f32 * 8.;
-        architecture_box(
-            &mut panel,
-            [x + 0.55, x + 7.45, 2.6, 9.4, -0.5, -0.1],
-            HONEY,
-        );
+        joinery::wainscot(&mut panel, i as f32 * 8.);
     }
     panel
 }
@@ -248,30 +186,22 @@ pub(super) fn append(
     // Older sheets have a computer and a plain divider at these positions.
     if atlas == "mn_echo_loft" && has_block(4, 0, 0x50) {
         framed_art(&mut rear, &mut artwork, g, [column, row], 4, Frame::Railway);
-        bed(mesh, g, column + 4, row + 2);
+        Suite::Loft.attach(
+            &mut mesh.solid,
+            "Cot",
+            Vec3::new(west + 6. * g.tile_width, 0., north + 3. * g.tile_height),
+            housewares::unit(g),
+            Quat::IDENTITY,
+        );
     }
     if atlas == "mn_echo_kitchen" && has_block(4, 4, 0x5e) {
-        stockpot(&mut mesh.solid, g, column + 6, row + 4);
-    }
-    if atlas == "mn_echo_kitchen" {
-        // A connected or older pack can resolve any of these back to
-        // the player house. Never fit hardware on a partial appliance.
-        for (offset, id) in [(0, 0x07), (4, 0x0f), (8, 0x11)] {
-            let complete = (0..4).all(|y| {
-                (0..4).all(|x| {
-                    let tile = &cells[(row + y) * g.width + column + offset + x].source;
-                    matches!(
-                        tile.tileset_id.as_ref(),
-                        "players_house" | "mn_echo_kitchen"
-                    ) && tile.metatile_id == id
-                        && usize::from(tile.subtile_column) == x
-                        && usize::from(tile.subtile_row) == y
-                })
-            });
-            if complete {
-                joinery::kitchen(&mut rear, id);
-            }
-        }
+        Suite::Kitchen.attach(
+            &mut mesh.solid,
+            "CornPot",
+            Vec3::new(west + 7. * g.tile_width, 8.23 * unit, north + 5. * g.tile_height),
+            housewares::unit(g),
+            Quat::IDENTITY,
+        );
     }
     let empty = SurfaceMeshData::default();
     let mut end_wall = wall(16.);
@@ -363,7 +293,7 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::{GridGeometry, TerrainMeshData, VisualTile, VisualWorldFrame, append};
-    use bevy::prelude::{IVec2, UVec2};
+    use bevy::prelude::{IVec2, UVec2, Vec3};
     use crystal_render_api::VisualTileSource;
 
     #[test]
@@ -421,23 +351,31 @@ mod tests {
                 ..Default::default()
             };
             assert!(append(&mut mesh, &frame, &cells, &grid));
-            // Only the quilt, window and clock sample the live sheet. The
-            // landscape above the bed is part of the solid north wall.
-            let quilt = if fixture == 0x50 { 8 * 4 } else { 0 };
-            assert_eq!(mesh.textured.positions.len(), 12 * 4 + quilt);
-            assert_eq!(mesh.textured.uvs[quilt][0], grid.uv(window + 4, 4).0);
+            // The window and clock still sample the sheet. The blanket
+            // now wraps its own mattress on the exact four-by-two footprint.
+            assert_eq!(mesh.camera_wall_textured_ranges.len(), 1);
+            assert_eq!(mesh.textured.positions.len(), 12 * 4);
+            assert_eq!(mesh.textured.uvs[0][0], grid.uv(window + 4, 4).0);
+            let start = mesh.camera_wall_solid_ranges[0].0.start;
+            if height == 12 {
+                assert_eq!(start > 0, fixture == 0x50);
+            }
             if fixture == 0x50 {
-                assert_eq!(mesh.textured.uvs[0][0], grid.uv(8, 6).0);
-                assert!(mesh.textured.positions[..quilt].iter().all(|&[x, y, z]| {
-                    (32.0..=64.).contains(&x) && y == 7. && (16.0..=32.).contains(&z)
+                let bed = &mesh.solid.positions[..start];
+                assert!(bed.iter().all(|&[x, y, z]| {
+                    (32.0..=64.).contains(&x) && y >= 0. && (16.0..=32.).contains(&z)
                 }));
+                assert!(bed.iter().any(|&[x, y, _]| x < 42. && y > 8.5));
+                assert!(bed.iter().any(|&[_, y, z]| z > 31. && y < 4.5));
+                assert!(mesh.solid.normals[..start]
+                    .iter()
+                    .all(|&n| Vec3::from_array(n).is_normalized()));
             }
             let pot =
                 mesh.solid.positions.iter().any(|&[x, y, z]| {
                     (48.0..64.).contains(&x) && y > 7.5 && (32.0..48.).contains(&z)
                 });
             assert_eq!(pot, fixture == 0x5e);
-            assert_eq!(mesh.camera_wall_textured_ranges.len(), 1);
             assert!(mesh.footing_heights.iter().all(|&v| v == 1.));
             assert!(mesh.solid.positions.iter().all(|&[x, _, z]| {
                 !(x > (width - 2) as f32 * 8. && x < width as f32 * 8. && z > 0. && z < 18.)

@@ -336,7 +336,7 @@ fn northstar_frames_keep_native_lettering_and_feet_across_connected_maps() {
         let mut placements = resolve(&view, &refs, &g, None, &[false; 16]);
         assert_eq!(placements.len(), 1, "{b:?}");
         let mut p = placements.remove(0);
-        assert!(p.northstar);
+        assert!(p.northstar.is_some());
         let build = |p: &Placement| {
             let mut mesh = TerrainMeshData {
                 footing_heights: vec![crate::port::PIER_HEIGHT; cells.len()],
@@ -348,7 +348,7 @@ fn northstar_frames_keep_native_lettering_and_feet_across_connected_maps() {
             (mesh, claimed)
         };
         let (board, claimed) = build(&p);
-        p.northstar = false;
+        p.northstar = None;
         let (original, original_claims) = build(&p);
         assert_eq!(claimed, original_claims);
         assert_eq!(board.authored_cells, original.authored_cells);
@@ -369,14 +369,14 @@ fn northstar_frames_keep_native_lettering_and_feet_across_connected_maps() {
         }));
         assert!(board.solid.normals.iter().flatten().all(|v| v.is_finite()));
         let ordinary = resolve(&scene("Route30"), &refs, &g, None, &[false; 16]);
-        assert!(ordinary.iter().all(|p| !p.northstar));
+        assert!(ordinary.iter().all(|p| p.northstar.is_none()));
         assert_eq!(ordinary.is_empty(), b.tileset == "johto_modern");
         let mut clipped = view.clone();
         clipped.grid_origin.x -= 2;
         assert!(
             resolve(&clipped, &refs, &g, None, &[false; 16])
                 .iter()
-                .all(|p| !p.northstar)
+                .all(|p| p.northstar.is_none())
         );
     }
 }
@@ -387,9 +387,11 @@ fn exact_northstar_notice_roofs_snow_in_place_without_covering_the_live_letterin
         let (cells,g)=fixture(b);let refs=cells.iter().collect::<Vec<_>>();
         let mut view=scene("MnWinona");view.snow_ground=Some(false);
         let mut clear_p=resolve(&view,&refs,&g,None,&[false;16]);
-        assert_eq!(clear_p.len(),1);let clear_p=clear_p.remove(0);assert!(clear_p.northstar&&!clear_p.snow);
+        assert_eq!(clear_p.len(),1);let clear_p=clear_p.remove(0);
+        assert!(clear_p.northstar.as_ref().is_some_and(|b| !b.has_snow()));
         view.snow_ground=Some(true);let mut snow_p=resolve(&view,&refs,&g,None,&[false;16]);
-        assert_eq!(snow_p.len(),1);let snow_p=snow_p.remove(0);assert!(snow_p.northstar&&snow_p.snow);
+        assert_eq!(snow_p.len(),1);let snow_p=snow_p.remove(0);
+        assert!(snow_p.northstar.as_ref().is_some_and(|b| b.has_snow()));
         let build=|p:&Placement|{
             let mut mesh=TerrainMeshData{footing_heights:vec![crate::port::PIER_HEIGHT;cells.len()],authored_cells:vec![None;cells.len()],..Default::default()};
             let mut claimed=[false;16];assert!(append(&mut mesh,&refs,&g,p,&mut claimed));(mesh,claimed)
@@ -529,7 +531,7 @@ fn exact_early_town_wooden_boards_preserve_native_lettering_and_season_shape() {
     assert_eq!(count,19);
     let (cells,g)=fixture(b);let refs=cells.iter().collect::<Vec<_>>();
     let mut f=scene("MnMankato");f.grid_origin=bevy::prelude::IVec2::new(75,39);f.snow_ground=Some(false);
-    let build=|f:&VisualWorldFrame|{let p=resolve(f,&refs,&g,None,&[false;16]);assert_eq!(p.len(),1);assert!(p[0].early_wood);let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};let mut claims=[false;16];assert!(append(&mut m,&refs,&g,&p[0],&mut claims));m};
+    let build=|f:&VisualWorldFrame|{let p=resolve(f,&refs,&g,None,&[false;16]);assert_eq!(p.len(),1);assert!(p[0].northstar.as_ref().is_some_and(|board| board.early_wood));let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};let mut claims=[false;16];assert!(append(&mut m,&refs,&g,&p[0],&mut claims));m};
     let a=build(&f);f.snow_ground=Some(true);let winter=build(&f);
     assert_eq!(a.solid.positions,winter.solid.positions);assert_ne!(a.solid.colors,winter.solid.colors);
     assert_eq!(a.textured.positions,winter.textured.positions);assert_eq!(a.textured.uvs,winter.textured.uvs);
@@ -551,7 +553,7 @@ fn native_stcloud_and_moorhead_notices_keep_exact_ink_and_snow_shape() {
             let build=|f:&VisualWorldFrame|{
                 let p=resolve(f,&refs,&g,None,&[false;16]);
                 assert_eq!(p.len(),1);
-                assert!(p[0].early_wood);
+                assert!(p[0].northstar.as_ref().is_some_and(|b| b.early_wood));
                 let mut m=TerrainMeshData{authored_cells:vec![None;16],..Default::default()};
                 let mut claims=[false;16];
                 assert!(append(&mut m,&refs,&g,&p[0],&mut claims));
@@ -588,7 +590,7 @@ fn route19_north_native_notices_are_small_wood_not_civic_billboards() {
             let build=|f:&VisualWorldFrame| {
                 let p=resolve(f,&refs,&g,None,&[false;16]);
                 assert_eq!(p.len(),1);
-                assert!(p[0].early_wood);
+                assert!(p[0].northstar.as_ref().is_some_and(|b| b.early_wood));
                 let mut m=TerrainMeshData { authored_cells:vec![None;16], ..Default::default() };
                 let mut claims=[false;16];
                 assert!(append(&mut m,&refs,&g,&p[0],&mut claims));

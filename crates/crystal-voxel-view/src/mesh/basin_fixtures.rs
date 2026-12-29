@@ -1,16 +1,10 @@
-//! Brass inlays on the Inner Basin's three shell dials and outlet lever.
+//! Brass handwheels and a mechanical outlet lever in the Inner Basin.
 
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::modeled_dungeons::cave_hatch;
-use super::{GridGeometry, TerrainMeshData};
-use crate::profile::SOURCE_TILE_HEIGHT;
-
-const BASALT: [f32; 4] = [0.08, 0.14, 0.18, 1.];
-const BRASS: [f32; 4] = [0.94, 0.54, 0.13, 1.];
-const PEARL: [f32; 4] = [1., 0.93, 0.72, 1.];
-const TEAL: [f32; 4] = [0.06, 0.58, 0.55, 1.];
+use super::cave_formations::{Kit, Mount};
+use super::{GridGeometry, TerrainMeshData, cave_relics};
 
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
@@ -23,27 +17,7 @@ pub(super) fn append(
     }
     // Match the exact 16px interaction square. The east approach to the lever
     // is walkable, and the same block occurs in the fossil gallery.
-    let drawing = |[x, z]: [i32; 2], block: u16, glyphs: [u16; 4]| {
-        let col = usize::try_from((x * 2).checked_sub(frame.grid_origin.x)?).ok()?;
-        let row = usize::try_from((z * 2).checked_sub(frame.grid_origin.y)?).ok()?;
-        if col + 2 > g.width || row + 2 > g.height {
-            return None;
-        }
-        for (i, glyph) in glyphs.into_iter().enumerate() {
-            let s = &cells[(row + i / 2) * g.width + col + i % 2].source;
-            if s.tileset_id.as_ref() != "cave"
-                || s.metatile_id != block
-                || s.tile_index != glyph
-                || s.subtile_column != (x % 2) as u8 * 2 + (i % 2) as u8
-                || s.subtile_row != (z % 2) as u8 * 2 + (i / 2) as u8
-            {
-                return None;
-            }
-        }
-        let (west, _, north, _) = g.bounds(col, row);
-        Some(Vec3::new(west + g.tile_width, 0., north + g.tile_height))
-    };
-    let unit = g.tile_height.min(g.tile_width) / SOURCE_TILE_HEIGHT;
+    let drawing = |position, block, glyphs| cave_relics::drawing(frame, cells, g, position, block, glyphs);
     for (position, block) in [
         ([29, 12], 0x49),
         ([20, 18], 0x4a),
@@ -61,45 +35,21 @@ pub(super) fn append(
         };
         // Only the sill changing from closed rock to stairs proves release.
         // Keep the native drawing if the sill is outside the source crop.
-        let handle = if !lever {
-            None
+        let name = if !lever {
+            "BasinDial"
         } else if drawing([20, 10], 0x12, [0x16; 4]).is_some() {
-            Some((13., 5.))
+            "Released"
         } else if drawing([20, 10], 0x4e, [0x54, 0x55, 0x56, 0x57]).is_some() {
-            Some((19., -2.))
+            "Latched"
         } else {
             continue;
         };
-        let out = &mut mesh.solid;
-        let start = out.positions.len();
-        let mut part = |a, b, width: f32, paint| {
-            cave_hatch::beam(
-                out,
-                base + Vec3::from_array(a) * unit,
-                base + Vec3::from_array(b) * unit,
-                width * unit,
-                width * unit,
-                paint,
-            );
-        };
-        part([0., 0., 0.], [0., 9., 0.], 14., BASALT);
-        part([0., 2., 0.], [0., 3.5, 0.], 15., TEAL);
-        part([0., 8., 0.], [0., 10., 0.], 15., BRASS);
-        part([0., 10., 0.], [0., 11., 0.], 12., TEAL);
-        if let Some((height, z)) = handle {
-            part([-4., 11., 0.], [4., 11., 0.], 4., BASALT);
-            part([0., 11., 0.], [0., height, z], 2.3, BRASS);
-            part([-5., height, z], [5., height, z], 3.6, PEARL);
-        } else {
-            // A scallop in relief. The script owns the pointer reading and
-            // doesn't publish its individual low/middle/high flags as tiles.
-            for i in -2..=2 {
-                let (s, c) = (i as f32 * 0.52).sin_cos();
-                part([s, 11., 2.], [4.8 * s, 11.6, -4.8 * c], 1.35, PEARL);
-            }
-            part([0., 11., 2.], [0., 13., 2.], 3.2, BRASS);
-        }
-        out.cutaway_ranges.push(start..out.positions.len());
+        Mount {
+            root: base,
+            scale: Vec3::new(g.tile_width, g.tile_height, g.tile_height),
+            turn: Quat::IDENTITY,
+            light: Vec3::new(0.28, 0.96, 0.81),
+        }.place(&mut mesh.solid, Kit::Outcrop, name);
     }
 }
 

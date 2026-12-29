@@ -15,6 +15,9 @@ mod pages;
 #[path = "build/cast_sources.rs"]
 mod cast_sources;
 
+#[path = "build/scenery.rs"]
+mod scenery;
+
 #[path = "src/cast_pixels.rs"]
 #[expect(dead_code, reason = "only portrait decoding is needed at build time")]
 mod cast_pixels;
@@ -118,6 +121,8 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=src/cast_pixels.rs");
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
+    println!("cargo:rerun-if-changed=build/scenery.rs");
+    scenery::prepare(&root, &out)?;
     let story_path = root.join("planning/minnesota/story.json");
     println!("cargo:rerun-if-changed={}", story_path.display());
     println!("cargo:rerun-if-changed=src/authored_dialogue/pages.rs");

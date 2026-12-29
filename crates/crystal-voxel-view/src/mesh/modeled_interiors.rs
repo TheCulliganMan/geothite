@@ -46,6 +46,12 @@ impl Placement {
         })
     }
     pub(super) fn seat_height_pixels(&self, map: &str, source: &VisualTileSource) -> Option<f32> {
+        if self.kind == ModelKind::Chair
+            && crystal_render_api::station_hall::Station::named(map).is_some()
+            && crate::train_station::seat_local(map, source).is_some()
+        {
+            return Some(7.26);
+        }
         if self.kind == ModelKind::Chair && crate::pokecom::chair_local(map, source).is_some() {
             return Some(7.);
         }
@@ -145,6 +151,8 @@ mod native_radio_studio;
 mod native_safari_office;
 #[path = "native_station_waiting.rs"]
 mod native_station_waiting;
+#[path = "station_hall/lobby.rs"]
+mod glacier_lobby;
 #[path = "native_tower_architecture.rs"]
 mod native_tower_architecture;
 #[path = "native_tower_furniture.rs"]
@@ -454,13 +462,22 @@ fn ground_sample(
     tileset: &str,
     tile_index: u16,
 ) -> Option<usize> {
-    cells.iter().position(|tile| {
+    let sample = |index| cells.iter().position(|tile| {
         tile.source.tileset_id.as_ref() == tileset
-            && tile.source.tile_index == tile_index
+            && tile.source.tile_index == index
             && matches!(
                 shape_for_source_on_map(map, &tile.source),
                 CellShape::Flat | CellShape::Water | CellShape::PlaneAt { height: 0.0 }
             )
+    });
+    sample(tile_index).or_else(|| {
+        // Painted Glacier Line floors can replace every plain hall glyph.
+        if tileset == "train_station" && tile_index == crate::train_station::FLOOR_TILE
+            && crystal_render_api::station_hall::Station::named(map).is_some()
+        {
+            return sample(0x56).or_else(|| sample(0x3e));
+        }
+        None
     })
 }
 
@@ -906,6 +923,7 @@ pub(super) fn resolve(
                     || (kind == ModelKind::LongPlanter
                         && !native_station_plant_source(map, &p, cells, geometry))
                     || (kind == ModelKind::VendingMachine
+                        && !glacier_lobby::is_post(map, &p, cells, geometry)
                         && !native_station_ticket_source(map, &p, cells, geometry)))
             {
                 continue;
@@ -1084,6 +1102,20 @@ pub(super) fn resolve(
     add(train_station_seat_placements(map, cells, geometry), &|_| {
         ModelKind::Chair
     });
+    if crystal_render_api::station_hall::Station::named(map).is_some() {
+        if map == "MnStPaulUnionDepot" {
+            add(
+                grouped_flat_card_placements(cells, geometry, 0x56, true, glacier_lobby::depot_local),
+                &|_| ModelKind::WallPanel,
+            );
+        }
+        add(
+            grouped_flat_card_placements(cells, geometry, 0x56, true, |source| {
+                glacier_lobby::post_local(map, source)
+            }),
+            &|_| ModelKind::VendingMachine,
+        );
+    }
     add(
         grouped_flat_card_placements(cells, geometry, 0x56, true, |source| {
             native_station_waiting::local(map, source)
@@ -3345,6 +3377,10 @@ pub(super) fn append_with_tables(
     if p.indices(geometry.width).any(|i| claimed[i]) {
         return false;
     }
+    if glacier_lobby::append(mesh, map, cells, geometry, p, world_origin, tables) {
+        claim_furniture(mesh, geometry, p, claimed);
+        return true;
+    }
     if native_tower_architecture::append(mesh, map, cells, geometry, p, claimed) {
         return true;
     }
@@ -4560,13 +4596,14 @@ pub(super) fn append_with_tables(
                 );
             }
         } else if native_station_wall_source(map, p, cells, geometry) {
-            append_native_station_wall(
-                &mut mesh.textured,
-                geometry,
-                p,
-                [left, right, north, south],
-                piece_source.metatile_id == 0x0a,
-            );
+            let bounds = [left, right, north, south];
+            if !super::station_hall::masonry(
+                &mut mesh.solid, geometry, map, piece_source.metatile_id, bounds,
+            ) {
+                append_native_station_wall(
+                    &mut mesh.textured, geometry, p, bounds, piece_source.metatile_id == 0x0a,
+                );
+            }
         } else if p.kind == ModelKind::WallPanel
             && matches!(p.width, 2 | 4)
             && p.height == 2
@@ -5600,18 +5637,27 @@ pub(super) fn append_with_tables(
         mesh.textured.cutaway_ranges.push(range.clone());
         mesh.layered_alpha_textured_ranges.push(range);
     }
+    claim_furniture(mesh, geometry, p, claimed);
+    true
+}
+
+fn claim_furniture(
+    mesh: &mut TerrainMeshData,
+    geometry: &GridGeometry,
+    p: &Placement,
+    claimed: &mut [bool],
+) {
     for i in p.indices(geometry.width) {
         claimed[i] = true;
-        if mesh.authored_cells.len() == cells.len() {
+        if mesh.authored_cells.len() == claimed.len() {
             mesh.authored_cells[i] = Some(p.label());
         }
-        if let Some(height) = p.footing_pixels {
-            if mesh.footing_heights.len() == cells.len() {
-                mesh.footing_heights[i] = height * geometry.tile_height / 8.0;
-            }
+        if let Some(height) = p.footing_pixels
+            && mesh.footing_heights.len() == claimed.len()
+        {
+            mesh.footing_heights[i] = height * geometry.tile_height / 8.0;
         }
     }
-    true
 }
 
 /// +Z is the authored chair front. Only aligned, nearby complete table/counter

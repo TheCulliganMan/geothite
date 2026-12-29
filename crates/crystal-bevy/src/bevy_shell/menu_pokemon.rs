@@ -15,6 +15,10 @@ use crystal_core::models::Pokemon;
 use image::RgbaImage;
 
 use super::northstar_volume::Model;
+#[cfg(feature = "voxel-view")]
+mod model;
+#[cfg(feature = "voxel-view")]
+pub(super) use model::show_model;
 use super::{
     BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP, PokemonSpriteSide,
     RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteFrame, TILE_SIZE, VisiblePcPokemonInfo,
@@ -182,11 +186,65 @@ pub(super) fn animate(
 #[derive(Default)]
 pub(super) struct Portraits {
     pub(super) enabled: bool,
+    #[cfg(feature = "voxel-view")]
+    models: HashMap<AssetId<Image>, model::Identity>,
+    #[cfg(feature = "voxel-view")]
+    pub(super) dock: Option<Handle<Image>>,
     frames: HashMap<AssetId<Image>, SpriteFrame>,
     sources: HashMap<AssetId<Image>, AssetId<Image>>,
 }
 
 impl Portraits {
+    /// Keep the eight-bit entrance scroll, including the wrap from the left.
+    /// Crop to the original LCD so a wide desktop never exposes the rest of
+    /// a sliding model. The studio maps this crop to its render texture.
+    pub(super) fn ceremony(
+        &self,
+        commands: Option<&mut Commands>,
+        picture: &SpriteFrame,
+        position: [u8; 2],
+        scroll: (u8, u8),
+    ) -> bool {
+        use bevy::prelude::{Rect, Vec2};
+        use super::{PRESENTED_FULLSCREEN_BASE_Z, TitleScreenMarker};
+
+        let Some(commands) = commands.filter(|_| self.enabled) else { return false };
+        #[cfg(feature = "voxel-view")]
+        if !self.models.contains_key(&picture.handle.id()) {
+            return false;
+        }
+        let coordinate = |p: u8, s: u8, limit: u8| {
+            let n = p.wrapping_sub(s);
+            f32::from(n) - if n >= limit { 256. } else { 0. }
+        };
+        let start = Vec2::new(
+            coordinate(position[0], scroll.0, 160),
+            coordinate(position[1], scroll.1, 144),
+        );
+        let end = (start + picture.size).min(Vec2::new(160., 144.));
+        let visible = start.max(Vec2::ZERO);
+        if end.x > visible.x && end.y > visible.y {
+            let center = (visible + end) * 0.5;
+            let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+            commands.spawn((
+                Sprite {
+                    image: picture.handle.clone(),
+                    rect: Some(Rect::from_corners(visible - start, end - start)),
+                    custom_size: Some((end - visible) * scale),
+                    ..Default::default()
+                },
+                Transform::from_xyz(
+                    PLAYFIELD_LEFT + center.x * scale,
+                    PLAYFIELD_TOP - center.y * scale,
+                    PRESENTED_FULLSCREEN_BASE_Z + 0.01,
+                ),
+                Portrait,
+                TitleScreenMarker,
+            ));
+        }
+        true
+    }
+
     pub(super) fn present(
         &mut self,
         frame: SpriteFrame,
@@ -196,6 +254,11 @@ impl Portraits {
             return frame;
         }
         let id = frame.handle.id();
+        #[cfg(feature = "voxel-view")]
+        if self.models.contains_key(&id) {
+            // Keep the actual picture until the studio can draw the rig.
+            return frame;
+        }
         if let Some(portrait) = self.frames.get(&id) {
             return portrait.clone();
         }

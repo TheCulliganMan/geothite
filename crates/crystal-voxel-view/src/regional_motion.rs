@@ -49,7 +49,7 @@ fn turn_chest(pose: &mut [Transform], rotation: Quat) {
     pose[BODY].rotation = rotation * pose[BODY].rotation;
 }
 
-fn turn_head(pose: &mut [Transform], rotation: Quat, follow: Quat) {
+pub(crate) fn turn_head(pose: &mut [Transform], rotation: Quat, follow: Quat) {
     for tuft in [CREST, RIGHT_CREST] {
         carry(pose, HEAD, tuft, rotation, follow);
     }

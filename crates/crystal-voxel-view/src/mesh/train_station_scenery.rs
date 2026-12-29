@@ -1,7 +1,9 @@
 //! Source-aware stationary body and separately posed plug/slide doors.
 //! Native door drawings, rail backing and the gate/platform aisle survive.
+use crystal_render_api::station_hall::Station;
 use crystal_render_api::{VisualActorId, VisualTile, VisualTileSource, VisualWorldFrame};
 
+use super::station_hall::Streamliner;
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_top, live};
 use crate::live_profiles::Document;
 use crate::profile::SOURCE_TILE_HEIGHT;
@@ -10,6 +12,7 @@ use crate::train_station::{self, source};
 
 pub(super) struct Placement {
     resolved: source::Match,
+    car: Option<&'static Streamliner>,
 }
 impl Placement {
     pub(super) fn indices(&self, width: usize) -> impl Iterator<Item = usize> + '_ {
@@ -34,12 +37,21 @@ pub(super) fn resolve(
     reserved: &[bool],
 ) -> Vec<Placement> {
     if !train_station::supports_map(map)
-        || !crate::train_station_models::train().has_native_train_doors()
         || g.width.checked_mul(g.height) != Some(cells.len())
         || cells.len() != reserved.len()
     {
         return Vec::new();
     }
+    let car = if Station::named(map).is_some() {
+        let Some(car) = Streamliner::get() else { return Vec::new() };
+        Some(car)
+    } else {
+        let train = crate::train_station_models::train();
+        if !train.has_native_train_materials() || !train.has_native_train_doors() {
+            return Vec::new();
+        }
+        None
+    };
     let mut blocked = reserved.to_vec();
     // No canonical override exists for this body. All custom objects,
     // including ones in either doorway or adjoining platform, win atomically.
@@ -51,7 +63,7 @@ pub(super) fn resolve(
     let identities: Vec<_> = cells.iter().map(|c| identity(&c.source)).collect();
     source::resolve(map, &identities, g.width, g.height, origin, &blocked)
         .into_iter()
-        .map(|resolved| Placement { resolved })
+        .map(|resolved| Placement { resolved, car })
         .collect()
 }
 pub(super) fn append(
@@ -64,8 +76,6 @@ pub(super) fn append(
     let p = &placement.resolved;
     let identities: Vec<_> = cells.iter().map(|c| identity(&c.source)).collect();
     if claimed.len() != cells.len()
-        || !crate::train_station_models::train().has_native_train_materials()
-        || !crate::train_station_models::train().has_native_train_doors()
         || !p.coherent(&identities, g.width, g.height)
         || claimed[p.ground]
         || p.guard_indices(g.width).any(|i| claimed[i])
@@ -81,30 +91,17 @@ pub(super) fn append(
             uv,
         );
     }
-    let (west, _, north, _) = g.bounds(p.column, p.row);
-    let sample = |pixel: [usize; 2]| {
-        let uv = g.uv(p.column + pixel[0] / 8, p.row + pixel[1] / 8);
-        [
-            uv.0 + (uv.1 - uv.0) * ((pixel[0] % 8) as f32 + 0.5) / 8.,
-            uv.2 + (uv.3 - uv.2) * ((pixel[1] % 8) as f32 + 0.5) / 8.,
-        ]
-    };
-    assert!(
-        crate::train_station_models::train().append_native_train_body(
-            &mut mesh.textured,
-            [
-                west,
-                west + 20. * g.tile_width,
-                north,
-                north + 4. * g.tile_height,
-            ],
-            crate::train_station_models::HEIGHT_PIXELS * g.tile_height / SOURCE_TILE_HEIGHT,
-            // Verified packed pigments: tile0a cream, tile1a gray/dark glass,
-            // tile27 ink, and tile28's orange band at native pixel(80,22).
-            [[28, 1], [28, 10], [28, 10], [28, 17], [80, 22], [28, 15]].map(sample),
-        )
-    );
-    assert!(append_doors(&mut mesh.animated_textured, cells, g, p, 1.));
+    if let Some(car) = placement.car {
+        car.body(&mut mesh.solid, g, p);
+        car.doors(&mut mesh.animated_solid, g, p, 1.);
+    } else {
+        let (bounds, height, swatches) = native_finish(g, p);
+        let train = crate::train_station_models::train();
+        assert!(train.append_native_train_body(&mut mesh.textured, bounds, height, swatches));
+        assert!(train.append_native_train_doors(
+            &mut mesh.animated_textured, bounds, height, swatches, 1.,
+        ));
+    }
     mesh.animated_train_doors = true;
     for i in p.indices(g.width) {
         claimed[i] = true;
@@ -155,14 +152,9 @@ pub(super) fn door_openness(frame: &VisualWorldFrame) -> f32 {
     }
     ((north + east) / (4. + layout.eastward_travel)).clamp(0., 1.) + 0.
 }
-fn append_doors(
-    out: &mut SurfaceMeshData,
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-    p: &source::Match,
-    open: f32,
-) -> bool {
+fn native_finish(g: &GridGeometry, p: &source::Match) -> ([f32; 4], f32, [[f32; 2]; 6]) {
     let (west, _, north, _) = g.bounds(p.column, p.row);
+    // Packed pigments from the native cream, dark glass, ink and stripe.
     let swatches = [[28, 1], [28, 10], [28, 10], [28, 17], [80, 22], [28, 15]].map(|pixel| {
         let uv = g.uv(p.column + pixel[0] / 8, p.row + pixel[1] / 8);
         [
@@ -170,22 +162,14 @@ fn append_doors(
             uv.2 + (uv.3 - uv.2) * ((pixel[1] % 8) as f32 + 0.5) / 8.,
         ]
     });
-    let _ = cells;
-    crate::train_station_models::train().append_native_train_doors(
-        out,
-        [
-            west,
-            west + 20. * g.tile_width,
-            north,
-            north + 4. * g.tile_height,
-        ],
-        crate::train_station_models::HEIGHT_PIXELS * g.tile_height / SOURCE_TILE_HEIGHT,
-        swatches,
-        open,
-    )
+    let bounds = [west, west + 20. * g.tile_width, north, north + 4. * g.tile_height];
+    let height = crate::train_station_models::HEIGHT_PIXELS * g.tile_height / SOURCE_TILE_HEIGHT;
+    (bounds, height, swatches)
 }
+
 pub(super) fn append_selected_doors(
-    out: &mut SurfaceMeshData,
+    textured: &mut SurfaceMeshData,
+    solid: &mut SurfaceMeshData,
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
@@ -203,7 +187,13 @@ pub(super) fn append_selected_doors(
         frame.grid_origin.to_array(),
         &vec![false; cells.len()],
     );
-    matched.len() == 1 && append_doors(out, cells, g, &matched[0], open)
+    let [p] = matched.as_slice() else { return false };
+    if Station::named(&frame.map_id).is_some() {
+        return Streamliner::get().is_some_and(|car| car.doors(solid, g, p, open));
+    }
+    let (bounds, height, swatches) = native_finish(g, p);
+    crate::train_station_models::train()
+        .append_native_train_doors(textured, bounds, height, swatches, open)
 }
 #[cfg(test)]
 mod tests {
@@ -301,8 +291,15 @@ mod tests {
                 ..Default::default()
             };
             let mut doors = SurfaceMeshData::default();
-            assert!(append_selected_doors(&mut doors, &frame, &cells, &g, 1.));
-            assert_eq!(doors, mesh.animated_textured);
+            let mut legacy = SurfaceMeshData::default();
+            assert!(append_selected_doors(&mut legacy, &mut doors, &frame, &cells, &g, 1.));
+            assert!(!doors.positions.is_empty());
+            assert!(legacy.positions.is_empty());
+            assert_eq!(doors, mesh.animated_solid);
+            let mut closed = SurfaceMeshData::default();
+            assert!(append_selected_doors(&mut legacy, &mut closed, &frame, &cells, &g, 0.));
+            assert_eq!(closed.indices, doors.indices);
+            assert_ne!(closed.positions, doors.positions);
             for x in [12, 13, 22, 23] {
                 assert!(!claimed[10 * g.width + x] && !claimed[11 * g.width + x]);
             }

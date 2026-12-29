@@ -11,7 +11,6 @@ enum Asset {
     Clock,
     Cabinet,
     Sofa,
-    Healing,
     Service,
     Trade,
     Battle,
@@ -44,7 +43,6 @@ fn asset(a: Asset) -> &'static Model {
     static CLOCK: OnceLock<Model> = OnceLock::new();
     static CABINET: OnceLock<Model> = OnceLock::new();
     static SOFA: OnceLock<Model> = OnceLock::new();
-    static HEALING: OnceLock<Model> = OnceLock::new();
     static SERVICE: OnceLock<Model> = OnceLock::new();
     static TRADE: OnceLock<Model> = OnceLock::new();
     static BATTLE: OnceLock<Model> = OnceLock::new();
@@ -204,12 +202,6 @@ fn asset(a: Asset) -> &'static Model {
             ))
             .expect("Northstar ICE switchgear")
         }),
-        Asset::Healing => HEALING.get_or_init(|| {
-            Model::parse(crate::model_storage::include_model!(
-                "models/northstar_furnishings/northstar_healing_station.mesh.json"
-            ))
-            .expect("Northstar healing station")
-        }),
         Asset::Service => SERVICE.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/northstar_care_service_counter.mesh.json"
@@ -271,7 +263,7 @@ fn fit(k: &mut Kit<'_>, a: Asset, [x0, x1, z0, z1]: [f32; 4], height: f32) {
         height * k.scale[1],
     );
 }
-fn underlay(k: &mut Kit<'_>, w: usize, h: usize, donor: [usize; 2]) {
+pub(super) fn underlay(k: &mut Kit<'_>, w: usize, h: usize, donor: [usize; 2]) {
     // The matching analytic room material is already continuous beneath the
     // claimed source cell. Never reproject a low-resolution donor texture.
     if floor_material::has_furnishing_material(k) {
@@ -344,13 +336,8 @@ pub(super) fn sofa(k: &mut Kit<'_>) {
     fit(k, Asset::Sofa, [0.15, 15.85, 0.6, 15.4], 12.0);
 }
 
-pub(super) fn heal(k: &mut Kit<'_>) {
-    underlay(k, 2, 2, [6, 3]);
-    fit(k, Asset::Healing, [0.15, 15.85, 0.1, 8.4], 29.0);
-}
-pub(super) fn service(k: &mut Kit<'_>, lobby: bool) {
-    let (w, donor) = if lobby { (4, [15, 5]) } else { (6, [6, 3]) };
-    underlay(k, w, 1, donor);
+pub(super) fn link_desk(k: &mut Kit<'_>) {
+    underlay(k, 4, 1, [15, 5]);
     fit(k, Asset::Service, [0.1, 15.9, 0.35, 15.65], 9.5);
 }
 pub(super) fn link_console(k: &mut Kit<'_>, mode: &str) {
@@ -373,7 +360,6 @@ mod tests {
             Asset::Clock,
             Asset::Cabinet,
             Asset::Sofa,
-            Asset::Healing,
             Asset::Service,
             Asset::Trade,
             Asset::Battle,

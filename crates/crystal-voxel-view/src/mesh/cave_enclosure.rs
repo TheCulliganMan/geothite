@@ -1,5 +1,8 @@
 //! Solid geology outside the actual source map, never a flat ground apron.
 use super::*;
+mod survey;
+
+pub(super) use survey::fixture;
 
 fn ordered_tiles<'a>(frame: &'a VisualWorldFrame, g: &GridGeometry) -> Option<Vec<&'a VisualTile>> {
     let mut tiles = vec![None; g.width * g.height];
@@ -229,23 +232,27 @@ pub(super) fn void_cells(frame: &VisualWorldFrame, g: &GridGeometry) -> Vec<usiz
             if anchor.subtile_column != 0 || anchor.subtile_row != 0 {
                 continue;
             }
-            let expected = if matches!(anchor.tileset_id.as_ref(), "cave" | "dark_cave")
+            let field = if matches!(anchor.tileset_id.as_ref(), "cave" | "dark_cave")
                 && anchor.metatile_id == 0x01
             {
-                [0x10; 16]
-            } else if let Some(field) = northstar_terrain::ceiling(&frame.map_id, anchor) {
-                field
+                Some([0x10; 16])
             } else {
-                continue;
+                northstar_terrain::ceiling(&frame.map_id, anchor)
             };
-            if (0..16).all(|j| {
-                let s = &cells[(row + j / 4) * g.width + col + j % 4].source;
-                s.tile_index == expected[j]
-                    && s.tileset_id == anchor.tileset_id
-                    && s.metatile_id == anchor.metatile_id
-                    && s.subtile_column as usize == j % 4
-                    && s.subtile_row as usize == j / 4
-            }) {
+            let exact = |expected: [u16; 16]| {
+                (0..16).all(|j| {
+                    let s = &cells[(row + j / 4) * g.width + col + j % 4].source;
+                    s.tile_index == expected[j]
+                        && s.tileset_id == anchor.tileset_id
+                        && s.metatile_id == anchor.metatile_id
+                        && s.subtile_column as usize == j % 4
+                        && s.subtile_row as usize == j / 4
+                })
+            };
+            if field.is_some_and(exact)
+                || (crate::minnesota::cave(&frame.map_id)
+                    && northstar_terrain::native_wall(&frame.map_id, anchor).is_some_and(exact))
+            {
                 result.extend((0..16).map(|j| (row + j / 4) * g.width + col + j % 4));
             }
         }
@@ -376,8 +383,11 @@ pub(super) fn build(
             base.map(|p| cave_cliff::pigment(tint, p, g, origin, ice)),
         );
     }
+    // The instrument replaces the blocked volume, keeping its original
+    // stone base. Expose the adjoining walls down to that base.
+    let fitted = survey::append(&mut out, frame, g, ordered.as_deref(), &voids);
     let mut selected = outer_ground_cells(frame, g);
-    selected.extend(voids);
+    selected.extend(voids.into_iter().filter(|i| !fitted.contains(i)));
     selected.sort_unstable();
     selected.dedup();
     let mut filled = vec![false; g.width * g.height];
@@ -508,7 +518,7 @@ pub(super) fn build(
                 if tall_ice && modeled_dungeons::frozen_wall::complete_at(&cells, g, j) {
                     continue;
                 }
-                let low = landing(j, cells[j]);
+                let low = if fitted.contains(&j) { 0. } else { landing(j, cells[j]) };
                 if low >= height {
                     continue;
                 }

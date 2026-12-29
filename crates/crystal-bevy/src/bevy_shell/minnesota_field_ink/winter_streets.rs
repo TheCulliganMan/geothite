@@ -833,7 +833,7 @@ impl<'a> Native<'a> {
             for i in 0..64 {tile.indices[i]=crystal_render_api::duluth_berth::snow_ink(tile.indices[i],u*8+(i%8) as i32,v*8+(i/8)as i32);}
             return true;
         }
-        if self.field.map.map_name!="MnDuluth" || self.field.tileset.tileset_id!="mn_duluth_expanded" || self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("FLOOR") || !crystal_core::northstar::harbor_props::pontoon_receipt(u,v,block,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into()) {return false;}
+        if self.field.map.map_name!="MnDuluth" || self.field.tileset.tileset_id!="mn_duluth_expanded" || self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("FLOOR") || !crystal_core::northstar::harbor_props::landing_glyph(u,v,block,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into()) {return false;}
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         if art[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph||tile.priority_from_row.is_some(){return false;}
         // Retain all original plank joins. Top-face snow only; neither open

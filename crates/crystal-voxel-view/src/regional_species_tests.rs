@@ -1392,13 +1392,19 @@ fn active_pack_species_share_live_battle_and_field_skins() {
             appearance: art.palette,
         };
         let mut variant = crate::pokemon_appearance::mesh(&rig.neutral, palette, Some(rig));
-        let reference = regional_mesh::build(token, &art).expect("direct shiny reference");
+        let reference = if rig.studio.is_some() {
+            let mut copy = rig.neutral.clone();
+            species_rig::studio::repaint(&rig.neutral.colors, normal, art.palette, &mut copy.colors);
+            copy
+        } else {
+            regional_mesh::build(token, &art).expect("direct shiny reference").mesh
+        };
         assert!(
             variant.colors != rig.neutral.colors,
             "{id} static shiny colors"
         );
         assert!(
-            variant == reference.mesh,
+            variant == reference,
             "{id} shiny paint or geometry mismatch"
         );
         palette.appearance = normal;

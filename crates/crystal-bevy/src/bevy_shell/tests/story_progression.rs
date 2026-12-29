@@ -75,7 +75,7 @@ fn hall_of_fame_saves_champion_team_and_continue_returns_home() {
         let Some(ceremony) = shell.credits_screen.as_ref().unwrap().hall_of_fame.clone() else { break; };
         let phase = format!("{:?}", ceremony.sequence.phase());
         if phases.insert(phase.clone()) {
-            let frame = render_visible_hall_of_fame_screen(&shell, &ceremony, &mut art, &mut images).unwrap();
+            let frame = render_visible_hall_of_fame_screen(None, &shell, &ceremony, &mut art, &mut images).unwrap();
             if let Ok(directory) = std::env::var("POKEGEAR_PC_RENDER_DIR") {
                 std::fs::create_dir_all(&directory).unwrap();
                 let pixels = images.get(&frame.handle).unwrap();
@@ -6148,7 +6148,7 @@ fn hall_of_fame_member_panel_renders_shiny_identity_from_pack() {
     pokemon.original_trainer_id = 12345;
     let mut art = RenderedTilesetArt::default();
     let mut images = Assets::<Image>::default();
-    let frame = render_visible_hall_of_fame_member(&pokemon, 0, &mut art,
+    let frame = render_visible_hall_of_fame_member(None, &pokemon, 0, &mut art,
         &shell.asset_root, &mut images).unwrap();
     let pixels = images.get(&frame.handle).unwrap();
     assert_eq!(frame.size, Vec2::new(160.0, 144.0));
@@ -6160,7 +6160,7 @@ fn hall_of_fame_member_panel_renders_shiny_identity_from_pack() {
             .save(PathBuf::from(directory).join("hall-of-fame-shiny-member.png")).unwrap();
     }
     pokemon.is_egg = true;
-    assert!(render_visible_hall_of_fame_member(&pokemon, 0, &mut art,
+    assert!(render_visible_hall_of_fame_member(None, &pokemon, 0, &mut art,
         &shell.asset_root, &mut images).is_err());
 }
 

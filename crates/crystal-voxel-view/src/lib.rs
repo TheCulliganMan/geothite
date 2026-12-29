@@ -38,6 +38,8 @@ pub use battle_source_projection::{
 mod barn;
 mod battle_species_models;
 mod pokemon_appearance;
+mod portrait_studio;
+pub use portrait_studio::{PortraitStudio, TrainerPortrait};
 mod regional_mesh;
 pub use regional_species::{is_regional_species, prepare_regional_species, regional_species_prepared};
 pub(crate) use species_rig::regional_species;
@@ -188,6 +190,7 @@ mod maze_reveal_batches;
 mod mesh;
 mod modern_route;
 mod new_bark_actors;
+pub use new_bark_actors::FieldSightings;
 mod new_bark_models;
 mod occluder_fade;
 mod olivine_gym;
@@ -276,6 +279,7 @@ mod healing_effects;
 mod rescue_line;
 use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame, WorldRenderSet};
 pub use healing_effects::{native_clinic_healing_map, native_clinic_healing_supported};
+pub use new_bark_actors::shorecast;
 pub use rescue_line::RescueCrew;
 
 mod guide_overview;
@@ -303,9 +307,27 @@ pub use profile::{
 pub fn native_room_relief_map(map:&str)->bool {
     map == "MnWinonaFieldStation" || mesh::northstar_room_relief::contains(map)
 }
-/// Preserve exact native Winona ceramic identity through repaint donor projection.
-pub fn winona_dry_floor_source(map: &str, source: &crystal_render_api::VisualTileSource) -> bool {
+
+/// Whether a fitted room needs this fixture's original block address.
+/// The map size is measured in metatiles, the source position in 8px glyphs.
+pub fn native_room_fixture(
+    map: &str,
+    bank: &str,
+    size: [usize; 2],
+    at: [i32; 2],
+    block: u16,
+) -> bool {
+    mesh::northstar_room_relief::local_fixture(map, bank, size, at, block)
+}
+/// Whether the field station needs this drawing's native source identity
+/// for ceramic flooring, the selection runner or a complete piece of furniture.
+pub fn winona_lab_source(
+    map: &str,
+    at: [usize; 2],
+    source: &crystal_render_api::VisualTileSource,
+) -> bool {
     mesh::winona_field_station::dry_source(map, source)
+        || (map == "MnWinonaFieldStation" && mesh::winona_field_station::owns_drawing(at, source))
 }
 /// Count the production window emitters in a complete outdoor map mesh, before
 /// selecting the nearest visible sources. Interior maps have no exterior lights.
@@ -432,6 +454,16 @@ impl Plugin for VoxelViewPlugin {
                     .after(sync_voxel_view)
                     .in_set(WorldRenderSet::RenderSync),
             )
+            .add_systems(
+                Update,
+                (
+                    new_bark_actors::tracks::update,
+                    new_bark_actors::cold_air::update,
+                    shorecast::draw,
+                )
+                    .after(new_bark_actors::sync)
+                    .in_set(WorldRenderSet::RenderSync),
+            )
             .init_resource::<VoxelViewSettings>()
             .init_resource::<VoxelViewStatus>()
             .init_resource::<NativeHealingEffectsStatus>()
@@ -440,6 +472,7 @@ impl Plugin for VoxelViewPlugin {
             .init_resource::<ActorScreenHeads>()
             .init_resource::<VoxelScene>()
             .init_resource::<TerrainRevisionCache>()
+            .init_resource::<crystal_render_api::timber::RoomInstruments>()
             .init_resource::<TerrainBuildQueue>()
             .init_resource::<DestinationPreload>()
             .init_resource::<WorldStreamStatus>()
@@ -769,6 +802,7 @@ impl TerrainCacheKey {
 struct TerrainRevisionCache {
     uploads: terrain_upload::Pending,
     city_emitters: Vec<city_lights::Emitter>,
+    flues: Vec<Vec3>,
     forest_library: std::sync::Arc<forest_instances::Library>,
     groves: Option<grove_stream::Stream>,
     painted_stone: Option<Handle<Image>>,
@@ -1013,6 +1047,7 @@ fn prepare_runtime_terrain(
     BuiltTerrain {
         hatchery_swimmers,
         city_emitters,
+        flues: terrain.flues.into_iter().map(|(position, _)| position).collect(),
         streamed_groves,
         scenery,
         scenery_fades,
@@ -1035,6 +1070,7 @@ fn prepare_runtime_terrain(
 struct BuiltTerrain {
     hatchery_swimmers: Vec<(Mesh, hatchery_swimmers::Swim)>,
     city_emitters: Vec<city_lights::Emitter>,
+    flues: Vec<Vec3>,
     streamed_groves: Option<std::sync::Arc<mesh::StreamedGroves>>,
     scenery_fades: Vec<(
         Vec<occluder_fade::PreparedGroup>,
@@ -1842,8 +1878,6 @@ fn voxel_projection_needs_update(projection: &Projection, pose: VoxelCameraPose)
 // Phase changes update the retained atlas without invalidating async geometry.
 fn sync_cave_water_phases(
     time: Res<Time>,
-    reduced: Option<Res<ReducedMotion>>,
-    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     frame: Res<VisualWorldFrame>,
     phases: Option<Res<crystal_render_api::VisualTileAnimationFrame>>,
     status: Res<VoxelViewStatus>,
@@ -1870,19 +1904,47 @@ fn sync_cave_water_phases(
         *ripples = default();
         return;
     }
-    // Rooted sea stones use the same map coordinates as the water around
-    // them. Solid materials need that scale and retained-grid translation,
-    // while X stays zero so their geometry never enters water optics.
-    // Coordinate updates must not wait for an animation phase to advance.
-    if let (Some(built), Some(handle)) = (cache.built_frame.as_ref(), cache.solid_material.as_ref())
-    {
+    // Dry and wet surfaces share a grid. Scale and map coordinates follow
+    // the retained terrain even when no water animation advances. Only the
+    // masked atlas keeps a nonzero water mode in X.
+    let contact = water_surface::contact(&frame);
+    if let Some(built) = cache.built_frame.as_ref() {
         let mut registration = cave_water::retained_registration(built, &frame);
-        registration.x = 0.;
-        if materials
-            .get(handle)
-            .is_some_and(|m| m.extension.water_enabled != registration)
+        if let Some(handle) = cache.textured_material.as_ref()
+            && let Some(material) = materials.get(handle)
         {
-            materials.get_mut(handle).unwrap().extension.water_enabled = registration;
+            let mut grid = registration;
+            if material.extension.water_mask.is_none() {
+                grid.x = 0.;
+            }
+            if (material.extension.water_enabled != grid
+                || material.extension.water_contact != contact)
+                && let Some(mut material) = materials.get_mut(handle)
+            {
+                material.extension.water_enabled = grid;
+                material.extension.water_contact = contact;
+            }
+        }
+        registration.x = 0.;
+        let wake = if contact.w > 0.5 && minnesota::outdoors(&frame.map_id) {
+            let local = cave_water::registration(&frame);
+            Vec4::new(
+                contact.x * local.y - local.z,
+                contact.y * local.y - local.w,
+                contact.z * local.y,
+                1.,
+            )
+        } else {
+            Vec4::ZERO
+        };
+        if let Some(handle) = cache.solid_material.as_ref()
+            && materials.get(handle).is_some_and(|m| {
+                m.extension.water_enabled != registration || m.extension.grass_rustle.wake != wake
+            })
+            && let Some(mut material) = materials.get_mut(handle)
+        {
+            material.extension.water_enabled = registration;
+            material.extension.grass_rustle.wake = wake;
         }
     }
     let Some(phases) = phases else {
@@ -1906,18 +1968,7 @@ fn sync_cave_water_phases(
     // A new terrain/atlas/mask must still receive the current phase once.
     let new_surface = applied.as_ref() != Some(&next);
     let refresh_source = new_surface || phases.is_changed();
-    let marker = sky::water_marker(&frame,weather.as_deref(),reduced.as_deref().is_some_and(|r|r.0));
-    let marker_dirty=weather.as_ref().is_some_and(|w|w.is_changed())
-        || reduced.as_ref().is_some_and(|r|r.is_changed());
     if !refresh_source {
-        // Aurora/cloud cover can change while the native source animation
-        // remains static. Write only a material uniform, not the atlas.
-        if marker_dirty && let Some(mask)=mask.as_ref() {
-            let matching=materials.iter().filter_map(|(id,m)|
-                (m.extension.water_mask.as_ref()==Some(mask) && m.extension.water_motion.w!=marker).then_some(id))
-                .collect::<Vec<_>>();
-            for id in matching { if let Some(mut m)=materials.get_mut(id){m.extension.water_motion.w=marker;} }
-        }
         return;
     }
     if phases.map_id != frame.map_id {
@@ -1952,7 +2003,7 @@ fn sync_cave_water_phases(
         } else {
             None
         };
-        if changed || palette.is_some() || ripple_height.is_some() || new_surface || marker_dirty {
+        if changed || palette.is_some() || ripple_height.is_some() || new_surface {
             // Re-uploading an Image replaces its GPU texture. Refresh every
             // material that binds it, including cloned cave occluder groups.
             let users: Vec<_> = materials
@@ -1963,7 +2014,6 @@ fn sync_cave_water_phases(
                 .collect();
             for id in users {
                 if let Some(mut material) = materials.get_mut(id) {
-                    material.extension.water_motion.w = marker;
                     if changed {
                         material.extension.water_motion =
                             water_surface::advance_motion(material.extension.water_motion, steps);
@@ -1982,22 +2032,6 @@ fn sync_cave_water_phases(
                     }
                 }
             }
-        }
-    }
-    let registration = cave_water::retained_registration(built, &frame);
-    let contact = water_surface::contact(&frame);
-    if let Some(handle) = material_handle {
-        if materials
-            .get(&handle)
-            .is_some_and(|material| material.extension.water_contact != contact)
-        {
-            materials.get_mut(&handle).unwrap().extension.water_contact = contact;
-        }
-        if materials.get(&handle).is_some_and(|material| {
-            material.extension.water_enabled.x > 0.5
-                && material.extension.water_enabled != registration
-        }) {
-            materials.get_mut(&handle).unwrap().extension.water_enabled = registration;
         }
     }
 }
@@ -2073,6 +2107,7 @@ fn sync_voxel_atmosphere(
     }
     // Caverns retain their actual light energy, never a fog overlay.
     let cave = interior_cutaway::is_cave(&frame);
+
     let cavern_lit = cave && frame.active && settings.enabled;
     let dark = cavern_lit
         && frame
@@ -2898,6 +2933,7 @@ fn apply_built_terrain(
     cache.uploads = terrain_upload::Pending::default();
     cache.uploads.require_gpu(gpu_required);
     cache.city_emitters = terrain.city_emitters;
+    cache.flues = terrain.flues;
     cache.footing_origin = None;
     cache.footing_map = None;
     cache.connected_proof = None;
@@ -2946,12 +2982,11 @@ fn apply_built_terrain(
         prepared_water.unwrap_or_else(|| water_surface::PreparedImages::for_frame(frame));
     let water_mask = mask.map(|mask| add_terrain_image(images, mask, "water_mask"));
     let water_shore = shore.map(|shore| add_terrain_image(images, shore, "water_shore"));
+    let grid = cave_water::registration(frame);
+    let mut dry_grid = grid;
+    dry_grid.x = 0.;
     if let Some(mut material) = materials.get_mut(&textured_material_handle) {
-        material.extension.water_enabled = if water_mask.is_some() {
-            cave_water::registration(frame)
-        } else {
-            Vec4::ZERO
-        };
+        material.extension.water_enabled = if water_mask.is_some() { grid } else { dry_grid };
         material.extension.water_mask = water_mask;
         material.extension.water_shore = water_shore;
         material.extension.water_bounds = water_surface::bounds(frame);
@@ -2999,9 +3034,7 @@ fn apply_built_terrain(
     if let Some(mut material) = materials.get_mut(&solid_material_handle) {
         material.extension.painted_stone = Some(painted_stone);
         material.extension.painted_bedrock = Some(painted_bedrock);
-        let mut registration = cave_water::registration(frame);
-        registration.x = 0.;
-        material.extension.water_enabled = registration;
+        material.extension.water_enabled = dry_grid;
     }
     let cave_reveal = if interior_cutaway::is_cave(frame) {
         let dark = frame
@@ -3079,6 +3112,7 @@ fn apply_built_terrain(
         .id();
     if let Some(mesh) = terrain.cave_enclosure {
         let mut material = solid_terrain_material();
+        material.extension.water_enabled = dry_grid;
         // Outer rock keeps its mass. Only the broad player aperture reveals
         // the room through it; whole-front-wall fading belongs to inner walls.
         let enclosure = if minnesota::cave(&frame.map_id) {
@@ -3150,12 +3184,17 @@ fn apply_built_terrain(
             .id();
         commands.entity(root).add_child(child);
     }
-    // Cheap transform-only entities for the eight verified tank specimens.
+    // Residents move in local space. The shader works the fins or neck.
     // Retained-terrain parenting handles scrolling/despawn with the room.
     for (mesh, swim) in terrain.hatchery_swimmers {
+        let visibility = if swim.mode.daypart().is_some() {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
         let child = commands.spawn((
             Mesh3d(meshes.add(mesh)), MeshMaterial3d(solid_material_handle.clone()),
-            swim.resting(), Visibility::Inherited, swim,
+            swim.resting(), visibility, swim,
             hatchery_swimmers::RotorState::default(),
             bevy::light::NotShadowCaster,
             RenderLayers::layer(VOXEL_RENDER_LAYER),
@@ -3174,6 +3213,7 @@ fn apply_built_terrain(
                     "scenery",
                 ));
                 material.extension.cave_reveal = cave_reveal;
+                material.extension.water_enabled = dry_grid;
                 material.base.alpha_mode = texture.alpha_mode();
                 material.base.double_sided = texture.double_sided;
                 if texture.double_sided {
@@ -3213,6 +3253,7 @@ fn apply_built_terrain(
                     "scenery",
                 ));
                 material.extension.cave_reveal = cave_reveal;
+                material.extension.water_enabled = dry_grid;
                 material.base.alpha_mode = texture.alpha_mode();
                 material.base.double_sided = texture.double_sided;
                 if texture.double_sided {
@@ -3516,6 +3557,8 @@ struct VoxelSurface {
     #[texture(101)]
     #[sampler(102)]
     water_mask: Option<Handle<Image>>,
+    /// Water mode (zero for dry ground), source-cell width and XZ grid
+    /// offset. Unregistered actor materials have a zero cell width.
     #[uniform(100)]
     water_enabled: Vec4,
     #[uniform(100)]
@@ -3579,6 +3622,11 @@ struct VoxelSurface {
     /// World-space feet and contact radii on the main ground surfaces only.
     #[uniform(100)]
     ground_contacts: [Vec4; north_light::MAX_CONTACTS],
+    /// Clockwise unit vectors for the hour and minute hands on station dials.
+    #[uniform(100)]
+    clock_hands: Vec4,
+    #[uniform(100)]
+    beacon: Vec4,
     #[uniform(111)]
     grass_rustle: grass_rustle::GrassUniform,
     // CPU-only constructor proof; no new GPU uniform/binding. Current opacity
@@ -3586,6 +3634,9 @@ struct VoxelSurface {
     depth_prepass_palette: bool,
     // CPU-only pipeline choice for closed authored layered-alpha objects.
     smooth_depth_fade: bool,
+    // Field figures share the sky uniforms, but keep the skin's own paint,
+    // finish chart and physical lighting instead of the terrain atlas.
+    field_person: bool,
 }
 // Opaque palette surfaces must not carry the fragment-discard instructions
 // used only by their separate fading material. In particular, dense crowns
@@ -3617,6 +3668,7 @@ struct VoxelSurfaceKey {
     depth_prepass_palette: bool,
     smooth_depth_fade: bool,
     material_lighting: bool,
+    field_person: bool,
 }
 impl From<&VoxelSurface> for VoxelSurfaceKey {
     fn from(surface: &VoxelSurface) -> Self {
@@ -3636,6 +3688,7 @@ impl VoxelSurfaceKey {
                 && surface.cutaway.fade.x == 0.0,
             smooth_depth_fade: surface.smooth_depth_fade,
             material_lighting: render_quality::requested().materials(),
+            field_person: surface.field_person,
         }
     }
 }
@@ -3671,12 +3724,18 @@ impl MaterialExtension for VoxelSurface {
                 matches!(def,
                 bevy::shader::ShaderDefVal::Bool(name, true) if name == "PREPASS_PIPELINE")
             });
+        // Skinning owns the entire vertex motion of a person. No wind,
+        // scenery articulation or UV role decoding belongs on these meshes.
+        descriptor.vertex.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
+            "VOXEL_FIELD_PERSON".into(),
+            key.bind_group_data.field_person,
+        ));
         if let Some(fragment) = descriptor.fragment.as_mut() {
             // StandardMaterial intentionally omits normals for unlit paint.
             // Our contact pass needs actual surface normals and the same
             // source cutouts/camera apertures as the visible pass. Shadow and
             // depth-only pipelines retain their existing shaders.
-            if normal_prepass {
+            if normal_prepass && !key.bind_group_data.field_person {
                 fragment.shader = VOXEL_SURFACE_SHADER_HANDLE;
             }
             let hdr = fragment.targets.iter().flatten().any(|target| {
@@ -3688,6 +3747,10 @@ impl MaterialExtension for VoxelSurface {
             fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
                 "VOXEL_MATERIAL_LIGHTING".into(),
                 key.bind_group_data.material_lighting,
+            ));
+            fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
+                "VOXEL_FIELD_PERSON".into(),
+                key.bind_group_data.field_person,
             ));
             fragment.shader_defs.push(bevy::shader::ShaderDefVal::Bool(
                 "VOXEL_SOURCE_ALPHA_CUTOFF".into(),
@@ -3825,6 +3888,7 @@ fn configure_tree_depth_prepass_pipeline(
 /// It uses the current propagated camera and cached authored triangles.
 fn sync_interior_cutaway(
     frame: Res<VisualWorldFrame>,
+    instruments: Option<Res<crystal_render_api::timber::RoomInstruments>>,
     reduced: Option<Res<ReducedMotion>>,
     mut sun_plane: Local<north_light::SunPlane>,
     overview: Option<Res<GuideOverviewCapture>>,
@@ -3873,17 +3937,52 @@ fn sync_interior_cutaway(
     } else {
         cave_lighting::sky_tint(&frame, &images)
     };
+    let still = reduced.as_deref().is_some_and(|r| r.0);
     let plane = if status.active && !dark {
-        sun_plane.sample(&frame, reduced.as_deref().is_some_and(|r| r.0))
+        sun_plane.sample(&frame, still)
     } else {
         Vec4::ZERO
     };
+    let dials = instruments.as_deref().copied().unwrap_or_default();
+    let dial = dials.minute.map_or(Vec4::ZERO, |minute| {
+        let hand = |period: f32| (f32::from(minute) * std::f32::consts::TAU / period).sin_cos();
+        let (hx, hy) = hand(720.);
+        let (mx, my) = hand(60.);
+        Vec4::new(hx, hy, mx, my)
+    });
     let survey = if overview.as_ref().is_some_and(|guide| guide.fit(&frame).is_some()) {
         Vec4::X
     } else {
         Vec4::ZERO
     };
+    // Rain also wets dry-land routes and urban streets. Publish the same
+    // forecast to their materials even without a lake or animation mask.
+    // Quantize gradual transitions so a changing shower does not upload
+    // every material on every frame. The stepped forecast bits are exact.
+    let weather_marker = (sky::water_marker(&frame, weather.as_deref(), still) * 32.).round() / 32.;
     let wind = grass_rustle::outdoor_wind(plane, weather.as_deref(), frame.snow_ground == Some(true));
+    let beacon = if status.active && !dark {
+        mesh::northstar_room_relief::beacon(&frame, dials.harbor_power, still)
+    } else {
+        Vec4::ZERO
+    };
+    let mut motion = if status.active && !dark && !still {
+        match frame.map_id.as_ref() {
+            "MnWinonaFieldStation" | "MnWcnLeechLakeHatcheryLab" => Vec4::Y,
+            id if minnesota::mine(id) => Vec4::X,
+            _ => Vec4::Z * beacon.z,
+        }
+    } else {
+        Vec4::ZERO
+    };
+    if status.active && !dark {
+        if frame.map_id.as_ref() == "MnGrandRapidsMillwrightHall" && dials.mill_repaired {
+            motion.x = if still { -1. } else { 1. };
+        }
+        // Keep visible quest receipts independent of the motion switches.
+        let fittings = u32::from(dials.damp_rope) | (u32::from(dials.has_cut) << 1);
+        motion.w = if still { -(fittings as f32) } else { fittings as f32 };
+    }
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
     let light_changed: Vec<_> = materials
@@ -3892,7 +3991,11 @@ fn sync_interior_cutaway(
             (material.extension.cave_exits != exits
                 || material.extension.sun_plane != plane
                 || material.extension.guide_survey != survey
+                || material.extension.clock_hands != dial
+                || material.extension.beacon != beacon
+                || material.extension.water_motion.w != weather_marker
                 || material.extension.grass_rustle.wind != wind
+                || material.extension.grass_rustle.motion != motion
                 || material.extension.cave_sky != sky
                 || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
             .then_some(id)
@@ -3903,7 +4006,11 @@ fn sync_interior_cutaway(
             material.extension.cave_exits = exits;
             material.extension.sun_plane = plane;
             material.extension.guide_survey = survey;
+            material.extension.clock_hands = dial;
+            material.extension.beacon = beacon;
+            material.extension.water_motion.w = weather_marker;
             material.extension.grass_rustle.wind = wind;
+            material.extension.grass_rustle.motion = motion;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
         }
@@ -4427,7 +4534,7 @@ mod renderer_tests {
     include!("world_stream_camera_tests.rs");
 
     #[test]
-    fn rooted_sea_stone_registration_tracks_retained_grid_without_animation_steps() {
+    fn dry_atlas_and_rooted_sea_stones_track_the_same_grid_without_animation_steps() {
         let built = VisualWorldFrame {
             active: true,
             map_id: "Route19".into(),
@@ -4439,6 +4546,7 @@ mod renderer_tests {
         };
         let mut materials = Assets::<VoxelMaterial>::default();
         let handle = materials.add(solid_terrain_material());
+        let atlas = materials.add(textured_terrain_material(built.map_texture.clone()));
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .insert_resource(built.clone())
@@ -4449,6 +4557,7 @@ mod renderer_tests {
             .insert_resource(TerrainRevisionCache {
                 built_frame: Some(built.clone()),
                 solid_material: Some(handle.clone()),
+                textured_material: Some(atlas.clone()),
                 ..default()
             })
             .insert_resource(Assets::<Image>::default())
@@ -4459,18 +4568,17 @@ mod renderer_tests {
             app.update();
             let frame = app.world().resource::<VisualWorldFrame>();
             let expected = cave_water::retained_registration(&built, frame);
-            let material = app
-                .world()
-                .resource::<Assets<VoxelMaterial>>()
-                .get(&handle)
-                .unwrap();
-            assert_eq!(
-                material.extension.water_enabled,
-                Vec4::new(0., expected.y, expected.z, expected.w)
-            );
-            assert_eq!(material.extension.water_enabled.y, 32.);
-            assert_eq!(material.extension.water_phase, Vec4::ZERO);
-            assert!(material.extension.water_mask.is_none());
+            let materials = app.world().resource::<Assets<VoxelMaterial>>();
+            for surface in [&handle, &atlas] {
+                let material = materials.get(surface).expect("registered map surface");
+                assert_eq!(
+                    material.extension.water_enabled,
+                    Vec4::new(0., expected.y, expected.z, expected.w)
+                );
+                assert_eq!(material.extension.water_enabled.y, 32.);
+                assert_eq!(material.extension.water_phase, Vec4::ZERO);
+                assert!(material.extension.water_mask.is_none());
+            }
             assert_eq!(
                 frame.tiles, built.tiles,
                 "material coordinates never rewrite source scenery"
@@ -4686,6 +4794,7 @@ mod renderer_tests {
                 depth_prepass_palette: false,
                 smooth_depth_fade: false,
                 material_lighting: render_quality::requested().materials(),
+                field_person: false,
             }
         );
         for cutoff in [-1.0, 0.0, 0.63, f32::NAN] {
@@ -4704,6 +4813,7 @@ mod renderer_tests {
                         depth_prepass_palette: false,
                         smooth_depth_fade: false,
                         material_lighting: render_quality::requested().materials(),
+                        field_person: false,
                     }
                 );
             }
@@ -4754,6 +4864,7 @@ mod renderer_tests {
             depth_prepass_palette: true,
             smooth_depth_fade: false,
             material_lighting: render_quality::requested().materials(),
+            field_person: false,
         };
         for (prepass, mesh_key, enabled) in [
             (false, Key::DEPTH_PREPASS, true), // Actual forward view also has this bit.
@@ -4802,6 +4913,7 @@ mod renderer_tests {
             depth_prepass_palette: true,
             smooth_depth_fade: false,
             material_lighting: render_quality::requested().materials(),
+            field_person: false,
         };
         let base = Key::DEPTH_PREPASS;
         for (surface, key, layout) in [
@@ -5463,6 +5575,7 @@ mod renderer_tests {
             let terrain = BuiltTerrain {
                 hatchery_swimmers: Vec::new(),
                 city_emitters: Vec::new(),
+                flues: Vec::new(),
                 streamed_groves: None,
                 scenery: Vec::new(),
                 scenery_fades: Vec::new(),
@@ -5797,6 +5910,7 @@ mod renderer_tests {
             let terrain = BuiltTerrain {
                 hatchery_swimmers: Vec::new(),
                 city_emitters: Vec::new(),
+                flues: Vec::new(),
                 streamed_groves: None,
                 scenery: Vec::new(),
                 scenery_fades: Vec::new(),
@@ -5905,6 +6019,7 @@ mod renderer_tests {
         let terrain = BuiltTerrain {
             hatchery_swimmers: Vec::new(),
             city_emitters: Vec::new(),
+            flues: Vec::new(),
             streamed_groves: None,
             scenery: Vec::new(),
             scenery_fades: Vec::new(),

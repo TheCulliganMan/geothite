@@ -2814,7 +2814,7 @@ Visibility::Hidden,),
         let command_width=command_pixels*command_scale*TILE_SIZE/SOURCE_TILE_SIZE as f32;
         let geo=double_hud_geometry(view,pixel,command_width,command_height,command_inset);
         if geo.flank {
-            ui_bounds.reserve_doubles_flanks(physical,geo.top_safe,geo.bottom_safe);
+            ui_bounds.reserve_modeled_panels(physical, geo.top_safe, geo.bottom_safe);
         }else{
             ui_bounds.reserve(physical,geo.top_safe,geo.bottom_safe);
         }
@@ -2873,12 +2873,20 @@ Visibility::Hidden,),
         .map(|rect| rect.height())
         .reduce(f32::max)
     {
-        let top = (BATTLE_HUD_INSET + height * scale + BATTLE_HUD_BORDER + BATTLE_UI_GAP)
+        // Minnesota's rim is painted inside each plate. Only the source HUD
+        // has an additional backing sprite extending below the measured art.
+        let self_contained = regional && backed.iter().all(|&plate| plate);
+        let border = if self_contained { 0. } else { BATTLE_HUD_BORDER };
+        let top = (BATTLE_HUD_INSET + height * scale + border + BATTLE_UI_GAP)
             * pixels_per_unit
             / physical.y;
         let bottom =
             1.0 - (command_inset + command_height + BATTLE_UI_GAP) * pixels_per_unit / physical.y;
-        ui_bounds.reserve(physical, top, bottom);
+        if self_contained {
+            ui_bounds.reserve_modeled_panels(physical, top, bottom);
+        } else {
+            ui_bounds.reserve(physical, top, bottom);
+        }
     }
     let panel_center = |side: usize, rect: Rect| {
         // Keep each production HP/name panel above its own Pokémon when the

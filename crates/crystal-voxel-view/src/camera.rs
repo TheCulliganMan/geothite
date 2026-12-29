@@ -1,6 +1,7 @@
 //! Pure camera-rig calculation shared by the Bevy system and tests.
 
 mod northstar;
+mod room;
 
 use bevy::prelude::{Quat, Transform, Vec2, Vec3};
 
@@ -164,6 +165,7 @@ impl VoxelCameraControls {
                 .unwrap_or(0.);
                 pose.eye.y += height;
                 pose.target.y += height;
+                room::compose(&mut pose, self, frame, origin + Vec3::Y * height);
                 // Look over raised native terrain rather than letting a low
                 // orbit bury the trainer behind a complete grass shelf.
                 // Keep user yaw, distance and target; only add needed pitch.

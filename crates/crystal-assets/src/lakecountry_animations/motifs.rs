@@ -614,12 +614,12 @@ pub(super) fn draw(shape: Motif) -> Drawing {
                 );
             }
         }
-        Loon | Goose => {
+        Reverloon | Greytag => {
             d.polygon(&[(-21, 0), (-5, 3), (11, 0), (13, 7), (6, 11), (-9, 10)], 2);
             d.stroke(&[(8, 5), (11, -7), (16, -7)], 3, 3);
             d.line((15, -7), (22, -7), 1, 2);
             d.oval((12, -8), (1, 1), 1);
-            if shape == Loon {
+            if shape == Reverloon {
                 for x in [-10, -5, 0, 5] {
                     d.line((x, 4), (x + 1, 6), 1, 1);
                 }
@@ -627,7 +627,7 @@ pub(super) fn draw(shape: Motif) -> Drawing {
                 d.polygon(&[(-2, 4), (-18, -12), (0, -6), (7, 4)], 1);
             }
         }
-        Bison => {
+        Thundraze => {
             d.jewel((0, 0), (13, 12));
             for s in [-1, 1] {
                 d.polygon(

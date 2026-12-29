@@ -522,7 +522,7 @@
           "id": "MnBrainerdLife06",
           "sprite": "SPRITE_LASS",
           "lines": [
-            "I listen for loons when the boats go quiet."
+            "I listen for LOOBIT when the boats go quiet."
           ],
           "movement": "stand"
         },
@@ -631,7 +631,7 @@
           "id": "MnLeechLakeLife05",
           "sprite": "SPRITE_YOUNGSTER",
           "lines": [
-            "I am learning every bird call. My loon still sounds like a squeaky door."
+            "I'm learning every call on this lake. My YODELOON still sounds like a squeaky door."
           ],
           "movement": "stand"
         },
@@ -2156,7 +2156,7 @@
           "id": "MnDuluthLife13",
           "sprite": "SPRITE_LASS",
           "lines": [
-            "I draw boats while my partner watches gulls."
+            "I draw boats while my partner watches LOOBIT."
           ],
           "movement": "stand"
         },

@@ -1296,20 +1296,22 @@ fn join_wall_edges(mut edges: Vec<RockEdge>, joints: &[Vec2]) -> Vec<RockEdge> {
 }
 
 pub(super) fn smooth_normals(s: &mut SurfaceMeshData) {
-    joined_normals(s, -1.);
+    joined_normals(s, None);
 }
 
 pub(super) fn mineral_normals(s: &mut SurfaceMeshData) {
     if !s.uvs.iter().any(|uv| uv[0] < -9000.) {
         return;
     }
-    // Share lighting across coplanar source patches, but keep the normals on
-    // either side of a fractured bed. Unconditional averaging made the actual
-    // planar cuts read as swollen, rounded earth.
-    joined_normals(s, 25_f32.to_radians().cos());
+    // Share light across shallow seams. Ease toward a hard break instead of
+    // snapping between flat and smooth at a single angle. A fractured bed
+    // keeps its distinct planes and every vertex stays on its authored edge.
+    let fracture = 48_f32.to_radians().cos();
+    let smooth = 25_f32.to_radians().cos();
+    joined_normals(s, Some((fracture, smooth)));
 }
 
-fn joined_normals(s: &mut SurfaceMeshData, crease: f32) {
+fn joined_normals(s: &mut SurfaceMeshData, crease: Option<(f32, f32)>) {
     let key = |p: [f32; 3]| p.map(|v| (v * 10000.).round() as i64);
     let mut faces = HashMap::<[i64; 3], Vec<(Vec3, f32, bool)>>::new();
     let mut own = vec![Vec3::ZERO; s.positions.len()];
@@ -1345,10 +1347,15 @@ fn joined_normals(s: &mut SurfaceMeshData, crease: f32) {
             // Keep them smooth; the crease rule applies inside mineral caps.
             let shoulder =
                 adjacent.iter().any(|(_, _, cap)| !cap) && adjacent.iter().any(|(_, _, cap)| *cap);
-            let normal = adjacent
-                .iter()
-                .filter(|(normal, _, _)| shoulder || normal.dot(reference) >= crease)
-                .fold(Vec3::ZERO, |sum, (normal, angle, _)| sum + *normal * *angle);
+            let normal = adjacent.iter().fold(Vec3::ZERO, |sum, &(normal, angle, _)| {
+                let weight = if let Some((fracture, smooth)) = crease && !shoulder {
+                    let t = ((normal.dot(reference) - fracture) / (smooth - fracture)).clamp(0., 1.);
+                    t * t * (3. - 2. * t)
+                } else {
+                    1.
+                };
+                sum + normal * (angle * weight)
+            });
             if normal.length_squared() > 0.0001 {
                 s.normals[i] = normal.normalize().to_array();
             } else {
@@ -2662,7 +2669,7 @@ mod tests {
     #[test]
     fn mineral_fractures_keep_separate_normals_without_opening_source_seams() {
         for authored_normal in [[0., 1., 0.], [0., 0., 1.]] {
-            for degrees in [10_f32, 50.] {
+            for degrees in [10_f32, 35., 50.] {
                 let mut mesh = SurfaceMeshData::default();
                 let angle = degrees.to_radians();
                 let side = Vec3::new(angle.cos(), angle.sin(), 0.);
@@ -2687,6 +2694,11 @@ mod tests {
                     assert!(
                         a.dot(b) > 0.99999,
                         "shallow source seams must share lighting"
+                    );
+                } else if degrees < 48. {
+                    assert!(
+                        a.dot(b) > angle.cos() && a.dot(b) < 0.99999,
+                        "a rounded shelf should keep some of its original bend"
                     );
                 } else {
                     assert!(

@@ -2,11 +2,11 @@
 
 The last character-free local non-gym interior now has a winter surveyor.
 He guides canoes at Voyageurs in summer and draws winter crossings for his
-grandson, who thinks the arrows look like a dancing loon. His native GRAMPS
+grandson, who thinks the arrows look like a dancing Loobit. His native GRAMPS
 sprite stands on the existing dry landing at `(3,20)`, with approach `(4,20)`.
 His family story gives the return landing a resident with a reason to stay.
 
-The completed ignored child is
+The following identifiers describe the original external release before the dialogue update in
 `content-packs/minnesota-interiors-voyageurs-surveyor-v01.crystalpack`:
 
 - 729 maps; 230 registered non-gym interiors.

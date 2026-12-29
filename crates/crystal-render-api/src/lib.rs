@@ -12,6 +12,9 @@ mod battle;
 mod battle_location;
 pub mod glacier_line;
 pub mod station_hall;
+pub mod northern_districts;
+pub mod shore_lights;
+pub mod shore_walk;
 pub mod shore_terrace;
 pub mod rapids_quay;
 pub mod mill_waterfront;
@@ -28,6 +31,9 @@ pub mod winter_scenery;
 pub mod route20_islands;
 pub mod fair_surface;
 pub mod minnesota_places;
+/// Geometry identity for a complete stair quadrant in a Minnesota cliff.
+/// The original block, glyph and texture still belong to the regional sheet.
+pub const RIDGE_TREAD: &str = "mn_ridge_tread";
 pub mod northstar_cast;
 mod player_style;
 pub mod snowfall;

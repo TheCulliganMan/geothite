@@ -3,6 +3,13 @@
 use crate::mesh::SurfaceMeshData;
 use bevy::prelude::Vec3;
 
+/// Offset from the vertical drive shaft in native coordinates. Packing the
+/// two 12-bit components together keeps pivots independent of camera scroll.
+pub(crate) fn rotor(tag: f32, point: Vec3) -> [f32; 2] {
+    let encode = |v: f32| ((v + 128.) * 16.).round().clamp(0., 4095.) as u32;
+    [tag, (encode(point.x) | (encode(point.z) << 12)) as f32]
+}
+
 // Live source paint already contains the current map's time-of-day palette.
 // Retain shadow/contact modulation without applying a second colored light.
 pub(crate) const SOURCE_PAINT_UV: [f32; 2] = [85000., 0.];
@@ -25,6 +32,11 @@ pub(crate) const ATLAS_STONE_UV: [f32; 2] = [86_701., 85_000.];
 pub(crate) const ATLAS_LIGHT_UV: [f32; 2] = [86_700., 1.];
 /// Hand-colored clear ice. Preserve the facets and add a view-dependent rim.
 pub(crate) const ATLAS_FROST_UV: [f32; 2] = [86_702., 0.];
+/// Distant scenery inside a residential window. The second coordinate
+/// carries the brightness of the exterior artwork.
+pub(crate) const ATLAS_VIEW_UV: [f32; 2] = [86_703., 0.];
+/// The second coordinate is horizontal progress across the clinic trace.
+pub(crate) const ATLAS_SCOPE_UV: [f32; 2] = [86_704., 0.];
 // Native dry-stone pigment with the same world-anchored mineral detail as sea stones.
 pub(crate) const SOURCE_STONE_UV: [f32; 2] = [85000., 85000.];
 // Raised brick geometry has already been fitted to its pier's source-corner

@@ -1,11 +1,12 @@
 //! Purpose-built civic river history museum. The original district-expanded
 //! room, artifact positions and authored reading faces are the sole owners.
 use super::*;
+use crate::mesh::housewares::{self, Exhibit};
 const MAP: &str = "MnStPaulCivicMuseum";
 const CASES: [(&str, [usize; 4]); 7] = [
     ("gear", [10, 2, 2, 2]),
     ("rock", [4, 6, 2, 2]),
-    ("rail", [8, 6, 2, 2]),
+    ("train", [8, 6, 2, 2]),
     ("bowl", [12, 6, 2, 2]),
     ("boat", [14, 6, 2, 2]),
     ("flood", [18, 2, 6, 4]),
@@ -199,78 +200,27 @@ fn canoe(k: &mut Kit<'_>, x: f32, z: f32, h: f32) {
         );
     }
 }
-fn artifact(k: &mut Kit<'_>, kind: &str, p: &[&Plot]) {
+fn artifact(k: &mut Kit<'_>, kind: &'static str, p: &[&Plot]) {
     let s = k.mesh.solid.positions.len();
-    if kind == "flood" {
-        flood_model(k);
-        paint(k, s);
-        return;
-    }
-    base(k, 5.6);
     match kind {
-        "gear" => {
-            k.ring(
-                [8., 8.],
-                &[
-                    (3.2, 5.6, IRON),
-                    (3.6, 6.0, BRASS),
-                    (3.6, 7.15, BRASS),
-                    (1.35, 7.15, IRON),
-                    (1.35, 7.65, BRASS),
-                    (0., 7.65, BRASS),
-                ],
-            );
-            for j in 0..8 {
-                let a = j as f32 * std::f32::consts::TAU / 8.;
-                let x = 8. + 3.6 * a.cos();
-                let z = 8. + 3.6 * a.sin();
-                k.block([x - 0.55, x + 0.55, 6., 7.0, z - 0.55, z + 0.55], BRASS);
-            }
-        }
-        "rock" => {
-            k.ring(
-                [8., 8.],
-                &[
-                    (2.7, 5.6, [0.36, 0.27, 0.18]),
-                    (3.2, 6.5, [0.47, 0.37, 0.26]),
-                    (2.9, 8.1, [0.58, 0.49, 0.35]),
-                    (1.9, 9.1, [0.46, 0.39, 0.28]),
-                    (0., 9.5, [0.69, 0.56, 0.40]),
-                ],
-            );
-        }
-        "rail" => {
-            k.block([2., 14., 5.6, 6.15, 6.7, 9.3], IRON);
-            for x in [3., 7., 11.] {
-                k.block([x, x + 1., 6.15, 6.85, 6.2, 9.8], OAK);
-            }
-            k.block([3., 13., 6.7, 7.8, 7., 9.], IRON);
-            k.block([3., 6., 7.8, 10., 7., 9.], WALNUT);
-            k.block([7., 12.5, 7.8, 9., 7.1, 8.9], BRASS);
-        }
-        "bowl" => {
-            k.ring(
-                [8., 8.],
-                &[
-                    (1.4, 5.6, TEAL),
-                    (2.2, 6.1, TEAL),
-                    (3.1, 7.1, BLUE),
-                    (3.6, 8.4, BLUE),
-                    (3.35, 8.45, BRASS),
-                    (2.8, 7.0, TEAL),
-                    (1.3, 6.1, TEAL),
-                    (0., 6.1, TEAL),
-                ],
-            );
-        }
-        "boat" => canoe(k, 8., 8., 5.6),
-        _ => {
+        "flood" => flood_model(k),
+        "archive" => {
+            base(k, 5.6);
             broad_uv_top(k, p, 5.62);
             canoe(k, 11.5, 4.3, 5.64);
             k.block([0.8, 5.7, 5.65, 6.0, 1.2, 5.4], PAPER);
             for z in [1.8, 2.5, 3.2, 3.9] {
                 k.block([1.2, 4.9, 6., 6.025, z, z + 0.17], DARK);
             }
+        }
+        _ => {
+            // The floor keeps its source picture if a model is unavailable.
+            let Some(exhibit) = Exhibit::new(kind) else { return };
+            k.block([0., 16., 0., 0.07, 0., 16.], OAK);
+            paint(k, s);
+            let at = Vec3::from_array(k.point([8., 0.07, 8.]));
+            exhibit.place(&mut k.mesh.solid, at, housewares::unit(k.grid));
+            return;
         }
     }
     paint(k, s);

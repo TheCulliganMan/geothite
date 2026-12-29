@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
+#[path = "northstar_room_relief/installation.rs"]
+mod installation;
 #[path = "northstar_room_relief/fair_exhibits.rs"]
 mod fair_exhibits;
 #[path = "northstar_room_relief/champion_floor.rs"]
@@ -21,6 +23,8 @@ mod medical_rooms;
 mod city_fixtures;
 #[path = "northstar_room_relief/granite_works.rs"]
 mod granite_works;
+#[path = "northstar_room_relief/stoneworks.rs"]
+mod stoneworks;
 #[path = "northstar_room_relief/seed_house.rs"]
 mod seed_house;
 #[path = "northstar_room_relief/flow_exchange.rs"]
@@ -153,6 +157,7 @@ mod duluth_pottery;
 mod gate_exhibits;
 #[path = "northstar_room_relief/clinic.rs"]
 mod clinic;
+pub(crate) use clinic::recovery_cabinet;
 #[path = "northstar_room_relief/depot.rs"]
 mod depot;
 #[path = "northstar_room_relief/floor_material.rs"]
@@ -188,6 +193,7 @@ mod presentation;
 mod signature;
 #[path = "northstar_room_relief/lighthouse.rs"]
 mod lighthouse;
+pub(crate) use lighthouse::beacon;
 #[path = "northstar_room_relief/duluth_shops.rs"]
 mod duluth_shops;
 #[path = "northstar_room_relief/training_courts.rs"]
@@ -219,6 +225,12 @@ fn plans() -> &'static [Plan] {
         let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
             .expect("reviewed native room relief plans");
         all.retain(|p|p.map!="MnMankatoSeedHouse");
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/detroit_gate.json"))
+            .expect("Detroit Lakes paired gate booths"));
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/stoneworks.json"))
+            .expect("St Cloud Stone Works engraving floor"));
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/leech_care.json"))
+            .expect("compact Leech Lake care cabin"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/seed_house.json")).expect("actual eight-by-eight Mankato seed house source"));
         all.push(serde_json::from_str(include_str!("northstar_room_relief/jo_home.json"))
             .expect("source-authenticated dispatcher residence"));
@@ -298,6 +310,32 @@ fn plans() -> &'static [Plan] {
 pub(crate) fn contains(map: &str) -> bool {
     plans().iter().any(|p| p.map == map)
 }
+
+pub(crate) fn local_fixture(
+    map: &str,
+    bank: &str,
+    [width, height]: [usize; 2],
+    [x, z]: [i32; 2],
+    block: u16,
+) -> bool {
+    if bank != "gate"
+        && !bank.starts_with("mn_shop_")
+        && !matches!(
+            map,
+            "MnGrandMaraisFieldStation" | "MnBrainerdRangerStation"
+                | "MnMinneapolisArrivalInfo" | "MnDuluthCargoOffice"
+                | "MnStPaulFreightOffice" | "MnRochesterFossilLab"
+        )
+    {
+        return false;
+    }
+    let (Ok(x), Ok(z)) = (usize::try_from(x), usize::try_from(z)) else { return false };
+    plans().iter().any(|p| {
+        p.map == map && p.bank == bank && p.width == 2 * width && p.height == 2 * height
+            && (bank != "gate" || gate_exhibits::is_checkpoint(p))
+            && matches!(p.cell(x / 2, z / 2), Some((id, b'W' | b'C' | b'D' | b'S')) if id == block)
+    })
+}
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Plot {
     column: usize,
@@ -325,7 +363,12 @@ impl Plan {
             b'a'..=b'f' => Some(u16::from(a - b'a' + 10)),
             _ => None,
         };
-        Some((digit(b[0])? * 16 + digit(b[1])?, b[2]))
+        let role = if self.style == "clinic-modern" {
+            clinic::role(x, z, b[2])
+        } else {
+            b[2]
+        };
+        Some((digit(b[0])? * 16 + digit(b[1])?, role))
     }
     fn role(&self, x: usize, z: usize) -> u8 {
         self.cell(x, z).map_or(b'.', |c| c.1)
@@ -444,6 +487,8 @@ pub(super) fn resolve(
         }
     }
     jo_home::prune_partial(p, grid, &mut result, reserved);
+    clinic::prune_partial(p, grid, &mut result, reserved);
+    gate_exhibits::prune_partial(p, grid, &mut result, reserved);
     north_bell::prune_partial(p, grid, &mut result, reserved);
     ice_operations::prune_partial(p, grid, &mut result, reserved);
     result
@@ -665,6 +710,9 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
+        if stoneworks::floor(self) {
+            return;
+        }
         if fair_exhibits::fixture(self, role) { return; }
         if plans()[self.plot.plan].style == "fairStadium" {
             match role {
@@ -889,6 +937,7 @@ pub(super) fn finish_scene(
     grid: &GridGeometry,
 ) {
     floor_material::append(mesh, frame, grid);
+    gate_exhibits::runner(mesh, frame, grid);
     link::legacy_rear(mesh,frame,grid);
     marked_decks::detroit(mesh,frame,grid);
     duluth_shops::floor(mesh,frame,grid);
@@ -955,7 +1004,8 @@ pub(super) fn append(
         floor_material::furnishing_base(&mut k, 1, 1);
         let first_s = k.mesh.solid.positions.len();
         let first_t = k.mesh.textured.positions.len();
-        let authenticated_wall=city_fixtures::wall(&mut k,plot.role);
+        let authenticated_wall = gate_exhibits::base(&mut k, p)
+            || city_fixtures::wall(&mut k, plot.role);
         if authenticated_wall {
             // The exact W/A/D rear timber course owns its real household decor.
         } else if plot.role == b'W' {
@@ -1019,8 +1069,6 @@ pub(super) fn append(
                 // Real training facility wall courses.
             } else if duluth_shops::wall(&mut k,p) {
                 // Exact retail cutaway and wall glazing.
-            } else if gate_exhibits::wall(&mut k,p) {
-                // Actual checkpoint interpretation display.
             } else if lighthouse::wall(&mut k,p) {
                 // True architectural lighthouse wall courses.
             } else if ice_operations::wall(&mut k,p) {
@@ -1086,12 +1134,14 @@ pub(super) fn append(
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
     granite_works::append(mesh,grid,plots);
+    stoneworks::append(mesh, grid, plots);
     flow_exchange::append(mesh,grid,plots);
     mankato_campus::append(mesh,grid,plots);
     print_shop::append(mesh,grid,plots);
     courier_desk::append(mesh,grid,plots);
     arrival_info::append(mesh,grid,plots);
     duluth_cargo::append(mesh,grid,plots);
+    duluth_shops::append(mesh, grid, plots);
     battle_club::append(mesh,grid,plots);
     community_kitchen::append(mesh,grid,plots);
     marais_field::append(mesh,grid,plots);
@@ -1156,80 +1206,6 @@ pub(super) fn append(
     foundry_museum::append(mesh,grid,plots);
     civic_museum::append(mesh,grid,plots);
     fossil_lab::append(mesh,grid,plots);
-    // One real lantern rather than a mosaic of high little cubes. Match the
-    // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
-    let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
-        return;
-    };
-    let plan = &plans()[first.plan];
-    let all: Vec<_> = (0..plan.height)
-        .flat_map(|z| {
-            (0..plan.width).filter_map(move |x| (plan.role(x, z) == b'L').then_some((x, z)))
-        })
-        .collect();
-    let lens: Vec<_> = plots
-        .iter()
-        .filter(|p| {
-            p.role == b'L'
-                && p.indices(grid.width)
-                    .iter()
-                    .all(|&i| mesh.authored_cells[i] == Some("northstar/room-relief"))
-        })
-        .collect();
-    if all.len() != lens.len() || lens.is_empty() {
-        return;
-    }
-    let x0 = lens.iter().map(|p| p.column).min().unwrap();
-    let x1 = lens.iter().map(|p| p.column).max().unwrap() + 2;
-    let y0 = lens.iter().map(|p| p.row).min().unwrap();
-    let y1 = lens.iter().map(|p| p.row).max().unwrap() + 2;
-    let (w, _, n, _) = grid.bounds(x0, y0);
-    let (_, e, _, s) = grid.bounds(x1 - 1, y1 - 1);
-    let f = finish(&plan.style);
-    let scale = [(e - w) / 16., grid.tile_height / 8., (s - n) / 16.];
-    let start = mesh.solid.positions.len();
-    let mut k = Kit {
-        mesh,
-        grid,
-        plot: first,
-        p: f,
-        origin: [w, n],
-        scale,
-    };
-    if lighthouse::lantern(&mut k, plan) {
-        k.mesh.solid.cutaway_ranges.push(start..k.mesh.solid.positions.len());
-        return;
-    }
-    k.ring(
-        [8., 8.],
-        &[
-            (6.9, 2.82, f.dark),
-            (7., 4.2, f.edge),
-            (5.8, 5.4, f.body),
-            (4.2, 7., f.edge),
-            (5., 10., f.dark),
-            (5., 17., f.glow),
-            (4.4, 19., f.edge),
-            (2.9, 21., f.cap),
-            (0., 21.5, f.edge),
-        ],
-    );
-    for (x, z) in [(4.8, 4.8), (11.2, 4.8), (4.8, 11.2), (11.2, 11.2)] {
-        k.block([x - 0.28, x + 0.28, 7., 18.0, z - 0.28, z + 0.28], f.edge)
-    }
-    for y in [10.3, 13.2, 16.3] {
-        k.ring(
-            [8., 8.],
-            &[
-                (5.05, y, f.cap),
-                (5.15, y + 0.35, f.glow),
-                (5.05, y + 0.7, f.edge),
-            ],
-        );
-    }
-    mesh.solid
-        .cutaway_ranges
-        .push(start..mesh.solid.positions.len());
 }
 
 // A source-complete cluster must own all its identical planned quarters.

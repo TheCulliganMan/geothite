@@ -20,7 +20,7 @@ impl Home {
             ("MnDetroitLakes", [33, 27] | [41, 27])
             | ("MnDuluth", [39, 51] | [39, 7] | [9, 19] | [111, 9] | [81, 71] | [117, 85])
             | ("MnMinneapolis", [53, 17] | [5, 57] | [17, 29] | [7, 45] | [74, 17] | [60, 17])
-            | ("MnLeechLake", [11, 13] | [9, 35]) => 4,
+            | ("MnLeechLake", [11, 13]) => 4,
             _ => return,
         };
         if site.height < rows || site.west_sign {

@@ -65,17 +65,21 @@ fn portrait(screen: &mut Screen, top: usize, rgba: &[u8]) {
 }
 
 // Crop the same dock the trainer will stand on when Tamarack calls.
-fn dock(screen: &mut Screen, look: PlayerAppearance, zoom_face: bool) {
-    screen.rect(3, 18, 57, 108, NIGHT);
+pub(super) fn dock_backdrop(mut pixel_at: impl FnMut(usize, usize, Ink)) {
     let lake = northstar_portrait::backdrop();
     for y in 0..56 {
         for x in 0..55 {
             let pixel = lake.get_pixel(x + 53, y + 35);
             let ink =
                 std::array::from_fn(|i| u8::midpoint(pixel[i], u8::midpoint(pixel[i], PAPER[i])));
-            screen.rect(4 + x as usize, 19 + y as usize, 1, 1, ink);
+            pixel_at(x as usize, y as usize, ink);
         }
     }
+}
+
+fn dock(screen: &mut Screen, look: PlayerAppearance, zoom_face: bool) {
+    screen.rect(3, 18, 57, 108, NIGHT);
+    dock_backdrop(|x, y, ink| screen.rect(4 + x, 19 + y, 1, 1, ink));
     let face = look.portrait();
     if zoom_face {
         let left = look.portrait_face_x().saturating_sub(13).min(48 - 27);

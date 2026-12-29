@@ -2,7 +2,6 @@
 
 use super::{
     GridGeometry, GroundBlend, GroundMaterial, Palette, ground_color_with_path_palette,
-    meadow_noise,
 };
 
 fn smooth(x: f32) -> f32 {
@@ -51,18 +50,21 @@ pub(super) fn color(
     }
     // Sample the local grain once per vertex, independent of how many
     // lengths of curb meet there. The camera never enters the noise field.
-    let (x, z) = (map[0] / grid.tile_width, map[2] / grid.tile_height);
-    let patch = meadow_noise(x * 0.76 - 8., z * 0.76 + 11.);
-    let grit = meadow_noise(x * 2.58 + 23., z * 2.58 - 51.);
+    let local = [map[0] / grid.tile_width, map[2] / grid.tile_height];
+    let [recess, patch, grit] = GroundBlend::wear(palette.coordinates(local));
     let distance = nearest.sqrt();
     let (mix, gain, coverage) = if gravel {
         // Shoes wear a scalloped strip into the grass. A darker shoulder
         // and small pale grains straddle the moving line of exposed dirt.
-        let offset = signed / (unit * total) + 0.09 + 0.73 * patch + 0.29 * grit;
+        let offset = signed / (unit * total) + recess;
         let mix = smooth(0.5 + offset * (1.21 + grit * 0.47));
         let wear = smooth(1. - (offset + 0.09).abs() / 0.42);
         let chips = smooth((grit - 0.16) * 4.4);
-        let gain = 1. - wear * (0.16 - 0.28 * chips);
+        let snow = palette.snow_cover(local);
+        let hollow = 1. - wear * (0.16 - 0.28 * chips);
+        // The lee side catches sky light above a blue-grey trough.
+        let deposit = smooth(1. - (offset + 0.33).abs() / 0.39);
+        let gain = hollow + snow * (0.085 * deposit - 0.061 * wear);
         (mix, gain, 1. - smooth((distance - 0.49) / (radius - 0.49)))
     } else {
         // Match the flush outer course of minnesota_verge. Only the grass

@@ -8428,6 +8428,11 @@ pub(crate) struct SpeciesClip {
 #[derive(Debug, Clone)]
 pub(crate) struct SpeciesRig {
     pub species: Species,
+    /// Camera-independent contact shading shared by all palette variants.
+    relief: relief::Relief,
+    /// Native Minnesota models retain independent translation, rotation,
+    /// scale and travel tracks in addition to the three battle cue headers.
+    pub studio: Option<Box<studio::Performance>>,
     /// Original primitive order and f32 position/color bits. Indices are
     /// offset only to address the concatenated vertex buffer; anatomy reverses
     /// that offset exactly. This remains the physical-size/grounding source.
@@ -10452,6 +10457,8 @@ impl SpeciesRig {
         }
         let mut rig = Self {
             species,
+            relief: Default::default(),
+            studio: None,
             neutral,
             source_normals,
             joint_indices,
@@ -10502,6 +10509,10 @@ impl SpeciesRig {
             *local = joint.bind;
         }
         if time == 0.0 || time == clip.duration {
+            return Ok(());
+        }
+        if let Some(performance) = &self.studio {
+            performance.cue(cue, time / clip.duration, &self.joints, pose);
             return Ok(());
         }
         let upper = clip.times.partition_point(|&t| t <= time);
@@ -10583,6 +10594,9 @@ impl SpeciesRig {
     /// A renderer can compose a fixed resting pose with the authored idle
     /// without changing the canonical battle clips or their source clock.
     pub(crate) fn idle_bounds_with_joint_offsets(&self, offsets: &[(usize, Quat)]) -> (Vec3, Vec3) {
+        if let Some(performance) = &self.studio {
+            return if offsets.is_empty() { performance.idle } else { performance.moving };
+        }
         let vertices = (0..self.neutral.positions.len()).collect::<Vec<_>>();
         self.compute_adjusted_envelope(&vertices, offsets, &[Clip::Idle], None)
     }
@@ -10593,6 +10607,9 @@ impl SpeciesRig {
     /// true camera envelope, but does not couple a crest's height with a
     /// distant hand's width/depth as one enormous impossible AABB corner.
     pub(crate) fn idle_view_boxes(&self) -> ((Vec3, Vec3), Vec<(Vec3, Vec3)>) {
+        if let Some(performance) = &self.studio {
+            return (performance.idle, performance.regions.clone());
+        }
         let vertices = self.unique_motion_vertices();
         let mut boxes = [(Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)); 27];
         let bounds =
@@ -11176,3 +11193,9 @@ pub(crate) mod motion;
 
 #[path = "regional_species.rs"]
 pub(crate) mod regional_species;
+
+#[path = "studio_skin.rs"]
+pub(crate) mod studio;
+
+#[path = "species_relief.rs"]
+mod relief;

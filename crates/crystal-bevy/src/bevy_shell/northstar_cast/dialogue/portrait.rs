@@ -47,6 +47,17 @@ pub(super) const CAST: &[(&str, &str)] = &[
     ("CASEY", "battle-trainer:mn_portrait_champion"),
 ];
 
+#[cfg(feature = "voxel-view")]
+pub(super) fn backdrop(
+    snapshot: &RuntimeShellSnapshot,
+    name: &str,
+    reaction: Reaction,
+) -> Panel {
+    let mut p = card_frame(snapshot, reaction);
+    corner_accents(&mut p);
+    joined_nameplate(p, name, reaction, false)
+}
+
 pub(super) fn card(
     snapshot: &RuntimeShellSnapshot,
     name: &str,

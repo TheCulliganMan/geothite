@@ -592,7 +592,10 @@ fn load_tileset_art(
     let renderable_tile_count = source_tile_count.max(palette_map.len()).max(1);
     let mut tile_handles = Vec::with_capacity(renderable_tile_count);
     let mut priority_tile_handles = Vec::with_capacity(renderable_tile_count);
-    let lake_birds = minnesota_field_ink::LakeBirds::default();
+    let profiles = crystal_assets::northstar_scenery::refresh(
+        tileset_id, width as usize, source.as_mut(),
+    );
+    let loobit = minnesota_field_ink::Loobit::default();
     let mut transition_tiles = Vec::with_capacity(renderable_tile_count);
     for tile_index in 0..renderable_tile_count {
         let palette_value = palette_map.get(tile_index).copied().unwrap_or(0);
@@ -623,11 +626,11 @@ fn load_tileset_art(
                 .copied()
                 .unwrap_or([[255; 3], [170; 3], [85; 3], [0; 3]]),
         };
-        if tileset_id.starts_with("mn_") {
-            lake_birds.paint(asset_root, tileset_id, time_of_day, &mut tile, &mut data);
+        if let Some(part) = profiles.part(source_tile_index) {
+            loobit.paint(part, asset_root, tileset_id, time_of_day, &mut tile, &mut data);
         }
         transition_tiles.push(tile);
-        // Use the original indices for priority, even if lake birds changed
+        // Use the original indices for priority, even if Loobit changed
         // the transition drawing. Without colour zero both layers are identical.
         let priority_data = indices.contains(&0).then(|| {
             let mut masked = data.clone();
@@ -1446,7 +1449,7 @@ fn title_screen_frame_for_art(
 ) -> Option<SpriteFrame> {
     let key = title_screen_art_key(title);
     if let Some(opening) = &title.northstar_opening {
-        return match northstar_opening_art::Art::get(rendered_art, asset_root) {
+        return match northstar_opening_art::Art::get(rendered_art, asset_root, images) {
             Ok(art) => Some(art.render(opening, images)),
             Err(error) => {
                 rendered_art
@@ -3021,6 +3024,8 @@ fn pokemon_animation_frame_for_art(
         {
             Ok(frame) => {
                 rendered_art.pokemon_errors.remove(&key);
+                #[cfg(feature = "voxel-view")]
+                rendered_art.portraits.register(&frame, &key.species_id, side, shiny);
                 rendered_art.pokemon_cache.insert(key.clone(), frame);
             }
             Err(error) => {

@@ -1,146 +1,280 @@
-use super::*;
+//! Timber crossing halls. Work only on the solid squares declared by each
+//! room. The badge check, desk actors and paired exits remain live.
 
-// These three real interpretation exhibits formerly inherited the same
-// low perimeter wall. Their complete native WALL quarters are essential:
-// the remaining edges and both crossing corridors have unchanged ownership.
-const OAK: Paint = [0.48,0.27,0.12];
-const DARK: Paint = [0.15,0.09,0.065];
-const GOLD: Paint = [0.77,0.52,0.24];
-const LIGHT: Paint = [0.83,0.68,0.43];
-const GREEN: Paint = [0.32,0.50,0.26];
-const BLUE: Paint = [0.30,0.59,0.69];
-const STEEL: Paint = [0.65,0.68,0.66];
+use std::f32::consts::FRAC_PI_2;
 
-#[derive(Clone, Copy)]
-struct Exhibit { map: &'static str, size: [usize;2], rect:[usize;4], block:u16, kind:u8 }
-const EXHIBITS:[Exhibit;3]=[
-    Exhibit{map:"MnItascaGatehouse",size:[10,16],rect:[2,14,6,2],block:0x55,kind:0},
-    Exhibit{map:"MnTallTaleForestGate",size:[10,16],rect:[2,14,6,2],block:0x69,kind:1},
-    Exhibit{map:"MnGrandMaraisShoreGate",size:[10,12],rect:[0,8,2,2],block:0x48,kind:2},
-];
+use bevy::math::{Quat, Vec3};
+use crystal_render_api::timber::Pane;
+use crystal_render_api::VisualWorldFrame;
 
-fn source(p:&Plan,e:&Exhibit)->bool {
-    p.map==e.map && p.bank=="gate" && [p.width,p.height]==e.size && {
-        let [x,z,w,h]=e.rect;
-        (z..z+h).all(|j|(x..x+w).all(|i|p.cell(i,j)==Some((e.block,b'W'))))
+use super::{GridGeometry, Kit, Plan, Plot, TerrainMeshData, installation, plans};
+use crate::mesh::housewares::{Prop, Suite};
+use crate::mesh::mothlight::windows;
+
+#[path = "gate_exhibits/displays.rs"]
+mod displays;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Gate {
+    Headwaters,
+    Cedar,
+    Forest,
+    Detroit,
+}
+
+impl Gate {
+    fn at(p: &Plan) -> Option<Self> {
+        if p.bank != "gate" || p.width != 10 {
+            return None;
+        }
+        match (p.map.as_str(), p.height) {
+            ("MnItascaGatehouse", 16) => Some(Self::Headwaters),
+            ("MnGrandMaraisShoreGate", 12) => Some(Self::Cedar),
+            ("MnTallTaleForestGate", 16) => Some(Self::Forest),
+            ("MnR19DetroitGate", 8) => Some(Self::Detroit),
+            _ => None,
+        }
+    }
+
+    fn view(self) -> &'static str {
+        match self {
+            Self::Headwaters => "riverView4x0",
+            Self::Cedar => "lakeView4x1",
+            Self::Forest => "woodView4x1",
+            Self::Detroit => "fieldView4x0",
+        }
     }
 }
-fn contains(e:&Exhibit,x:usize,z:usize)->bool {
-    let [l,t,w,h]=e.rect;
-    (l..l+w).contains(&x)&&(t..t+h).contains(&z)
+
+pub(super) fn is_checkpoint(p: &Plan) -> bool {
+    Gate::at(p).is_some()
 }
-pub(super) fn wall(k:&mut Kit<'_>, p:&Plan)->bool {
-    let Some(e)=EXHIBITS.iter().find(|e|source(p,e)&&contains(e,k.plot.x,k.plot.z))else{return false;};
-    // Restrict the complete model to the original blocked perimeter cells.
-    // Keep a low native plinth under a partially clipped camera envelope.
-    let h=if e.kind==2 {1.7}else{1.2};
-    k.block([0.,16.,0.,h,0.,16.],DARK);
-    k.top(h+0.015);
+
+/// The floor pass carries the boards right under each cabinet. Keep the
+/// original six title glyphs together, above the real clerk's line of sight.
+pub(super) fn base(k: &mut Kit<'_>, p: &Plan) -> bool {
+    let Some(gate) = Gate::at(p) else { return false };
+    let (x, z) = (k.plot.x, k.plot.z);
+    if z == 0 && gate != Gate::Detroit && (2..8).contains(&x) {
+        k.front([0., 16., 22.754, 38.754, 13.161]);
+    }
+    if z >= 10 && z + 2 < p.height && k.plot.role == b'W' && !(2..8).contains(&x)
+        && !(z >= 12 && x < 2 && gate == Gate::Headwaters)
+    {
+        let start = if x < 2 { 0. } else { 13. };
+        if x == 0 || x == 9 {
+            k.block([start, start + 3., 0.1, 4.9, 0., 16.], [0.23, 0.099, 0.046]);
+            k.block([start, start + 3., 4.9, 5.57, 0., 16.], [0.49, 0.23, 0.11]);
+        }
+    }
     true
 }
 
-fn table(k:&mut Kit<'_>) {
-    k.block([0.25,15.75,1.1,2.1,0.2,15.8],OAK);
-    k.block([0.1,15.9,2.1,2.65,0.1,15.9],GOLD);
-    k.block([0.4,15.6,2.65,2.9,0.6,15.4],DARK);
+type Area = [usize; 4];
+
+fn inside([x, z, width, height]: Area, plot: &Plot) -> bool {
+    (x..x + width).contains(&plot.x) && (z..z + height).contains(&plot.z)
 }
-fn tape(k:&mut Kit<'_>, a:[f32;2],b:[f32;2],width:f32,y:f32,c:Paint) {
-    let dx=b[0]-a[0];let dz=b[1]-a[1];
-    let l=(dx*dx+dz*dz).sqrt();
-    if l<0.001{return;}
-    let x=-dz/l*width;let z=dx/l*width;
-    k.face([[a[0]-x,y,a[1]-z],[a[0]+x,y,a[1]+z],[b[0]+x,y,b[1]+z],[b[0]-x,y,b[1]-z]],c);
+
+#[derive(Clone, Copy)]
+struct Picture {
+    name: &'static str,
+    height: f32,
 }
-fn headwaters(k:&mut Kit<'_>) {
-    table(k);
-    // The original green headwaters display depicts a blue meander
-    // leaving the broad lake. The bank contours are actual raised relief.
-    k.block([0.65,15.35,2.9,3.12,0.85,15.15],GREEN);
-    let river=[[1.1,6.3],[2.2,10.4],[4.4,8.2],[6.7,9.8],[9.5,6.6],[12.2,10.4],[14.65,5.5]];
-    for pair in river.windows(2) {
-        tape(k,pair[0],pair[1],1.0,3.13,LIGHT);
-        tape(k,pair[0],pair[1],0.53,3.15,BLUE);
+
+impl Picture {
+    fn opening(self) -> Option<windows::Opening> {
+        windows::assemble(Pane { view: self.name, width: 4, column: 0 })
     }
-    k.block([0.85,2.2,3.13,3.49,3.3,7.1],BLUE);
-    for &(x,z) in &[(3.7,3.7),(7.9,3.7),(10.8,12.5),(14.,12.7)] {
-        k.block([x-0.09,x+0.09,3.13,3.64,z-0.14,z+0.14],DARK);
-        for (r,y) in [(0.34,3.42),(0.25,4.02),(0.15,4.55)] {
-            k.face([[x-r,y,z-0.44],[x,y+0.84,z],[x+r,y,z-0.44],[x+r,y,z-0.44]],GREEN);
-            k.face([[x+r,y,z+0.44],[x,y+0.84,z],[x-r,y,z+0.44],[x-r,y,z+0.44]],GREEN);
+}
+
+type Place<'a> = dyn FnMut(u8, Area, &[Prop], Option<Picture>) + 'a;
+
+fn fittings(gate: Gate, put: &mut Place<'_>) {
+    let desk = |name: &'static str, x| Prop::new(Suite::CrossingDesk, name, [x, 11.818, 0.]);
+    let join = [Prop::new(Suite::CrossingDesk, "Join", [0.; 3])];
+    if gate == Gate::Detroit {
+        // Facing each other, with a single-square return at both ends.
+        for (x, end, turn, view) in [
+            (1, 0, FRAC_PI_2, gate.view()),
+            (8, 9, -FRAC_PI_2, "woodView4x0"),
+        ] {
+            let window = Picture { name: view, height: 1. };
+            put(b'W', [if x == 1 { 0 } else { 6 }, 0, 4, 1], &[], Some(window));
+            for z in [2, 5] {
+                put(b'D', [end, z, 1, 1], &join, None);
+            }
+            put(
+                b'D',
+                [x, 2, 1, 4],
+                &[
+                    Prop::new(Suite::CrossingDesk, "Booth", [0.; 3]).turned(turn, 1.),
+                    Prop::new(Suite::CrossingDesk, "Bell", [0., 11.818, 24.]).turned(turn, 0.94),
+                    Prop::new(Suite::CrossingDesk, "Notes", [0., 11.818, -22.]).turned(turn, 1.),
+                ],
+                None,
+            );
         }
+        return;
     }
+
+    put(
+        b'W',
+        [2, 0, 6, 1],
+        &[Prop::new(Suite::Gatehouse, "Transom", [0.; 3])],
+        Some(Picture { name: gate.view(), height: 0.718 }),
+    );
+    for x in [2, 7] {
+        put(b'W', [x, 1, 1, 1], &join, None);
+        put(b'D', [x, 2, 1, 1], &join, None);
+    }
+    put(
+        b'D',
+        [2, 3, 6, 1],
+        &[
+            Prop::new(Suite::CrossingDesk, "Counter", [0.; 3]),
+            if gate == Gate::Forest {
+                Prop::new(Suite::Study, "lamp", [-24., 11.818, 0.])
+            } else {
+                desk("Notes", -24.)
+            },
+            desk(if gate == Gate::Headwaters { "Gauge" } else { "Ledger" }, 24.),
+            desk("Bell", 40.),
+        ],
+        None,
+    );
+    let south = if gate == Gate::Cedar { 10 } else { 14 };
+    for (x, name) in [(0, "WestSeal"), (8, "EastSeal")] {
+        put(b'W', [x, south, 2, 2], &[Prop::new(Suite::Gatehouse, name, [0.; 3])], None);
+    }
+    displays::fittings(gate, put);
 }
-fn tall_tale(k:&mut Kit<'_>) {
-    table(k);
-    k.block([0.65,15.35,2.9,3.1,0.85,15.15],[0.66,0.36,0.13]);
-    // Enlarged diagonal axe and three paired timber footprints, as the
-    // original inspection display shows. The axe shaft is real geometry.
-    let shaft=[[2.0,2.7],[8.5,13.15]];
-    tape(k,shaft[0],shaft[1],0.32,3.26,DARK);
-    tape(k,[2.1,2.7],[8.35,13.0],0.2,3.44,LIGHT);
-    let f=|x,z|[x,3.65,z];
-    k.face([f(1.0,1.5),f(1.45,6.3),f(4.25,4.52),f(3.55,1.55)],STEEL);
-    k.face([f(1.,1.5),f(0.93,4.2),f(1.45,6.3),f(1.45,6.3)],LIGHT);
-    for (x,z) in [(9.05,7.0),(11.7,10.1),(13.9,5.4)] {
-        k.block([x-0.22,x+0.22,3.1,3.46,z-0.83,z+0.3],DARK);
-        for (a,b) in [(-0.23,-0.95),(0.,-1.12),(0.23,-0.95)] {
-            k.block([x+a-0.06,x+a+0.06,3.11,3.37,z+b-0.15,z+b+0.12],DARK);
+
+pub(super) fn prune_partial(
+    p: &Plan,
+    grid: &GridGeometry,
+    plots: &mut Vec<Plot>,
+    reserved: &mut [bool],
+) {
+    let Some(gate) = Gate::at(p) else { return };
+    fittings(gate, &mut |role, area, parts, view| {
+        let member = |q: &Plot| q.role == role && inside(area, q);
+        let count = plots.iter().filter(|plot| member(plot)).count();
+        if count == 0 || (count == area[2] * area[3]
+            && parts.iter().all(Prop::ready)
+            && view.is_none_or(|v| v.opening().is_some()))
+        {
+            return;
         }
-    }
-    // Circular original tally/compass plate, with visible hub.
-    k.ring([14.15,13.],&[(1.0,3.1,DARK),(1.0,3.48,GOLD),(0.83,3.61,LIGHT),(0.,3.61,LIGHT)]);
+        plots.retain(|plot| {
+            if !member(plot) {
+                return true;
+            }
+            for i in plot.indices(grid.width) {
+                reserved[i] = false;
+            }
+            false
+        });
+    });
 }
-fn portage(k:&mut Kit<'_>) {
-    // Blocked side-wall portage rack and authentic canoe, never on aisle.
-    for x in [2.0,12.] {
-        k.block([x,x+1.4,1.7,12.8,1.1,14.8],OAK);
-        k.block([x-0.2,x+1.6,3.0,3.8,1.2,15.0],GOLD);
+
+pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
+    let Some(p) = plots.first().map(|q| &plans()[q.plan]) else { return };
+    let Some(gate) = Gate::at(p) else { return };
+    fittings(gate, &mut |role, area, parts, view| {
+        installation::place_with(mesh, grid, plots, role, area, 0.12, parts, |out, center, unit| {
+            if let Some(view) = view
+                && let Some(picture) = view.opening()
+            {
+                let scale = unit * Vec3::new(1., view.height, 1.);
+                picture.place(out, center, scale, Quat::IDENTITY);
+            }
+        });
+    });
+}
+
+/// A runner is a single textile. Draw only on complete, unoccupied floor
+/// between the entrance carpets. Its thickness never contributes to footing.
+pub(super) fn runner(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid: &GridGeometry) {
+    let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else { return };
+    let Some(gate) = Gate::at(p) else { return };
+    if !frame.source_map_size_core_tiles.is_some_and(|v| {
+        v.x as usize == p.width && v.y as usize == p.height
+    }) {
+        return;
     }
-    k.block([1.0,15.,12.4,13.0,1.0,15.0],OAK);
-    // Shallow bent wooden hull, paired gunnels and seats. Bow/stern taper
-    // to points; no opaque rectangular boat sprite.
-    let widths=[(1.5,0.15),(3.1,2.0),(6.0,2.65),(10.2,2.65),(13.0,1.95),(14.5,0.15)];
-    for pair in widths.windows(2) {
-        let (a,w)=pair[0];let (b,v)=pair[1];
-        for s in [-1.,1.] {
-            k.face([[a,9.6,7.5],[b,9.6,7.5],[b,11.95,7.5+s*v],[a,11.95,7.5+s*w]],OAK);
-            k.face([[a,11.95,7.5+s*w],[a,12.3,7.5+s*w],[b,12.3,7.5+s*v],[b,11.95,7.5+s*v]],GOLD);
-            k.face([[a,10.1,7.5],[a,11.95,7.5+s*w],[b,11.95,7.5+s*v],[b,10.1,7.5]],LIGHT);
+    let (name, width) = match gate {
+        Gate::Headwaters => ("Source", 12usize),
+        Gate::Forest => ("Forest", 12),
+        Gate::Cedar => ("Carry", 16),
+        Gate::Detroit => ("TwoWay", 12),
+    };
+    let left = 10 - width / 2;
+    let Ok(col) = usize::try_from(left as i32 - frame.grid_origin.x) else { return };
+    let Ok(row) = usize::try_from(8 - frame.grid_origin.y) else { return };
+    if col + width > grid.width || row + 4 > grid.height {
+        return;
+    }
+    let mut complete = [false; 64];
+    for t in &frame.tiles {
+        let (x, z) = (t.column as usize, t.row as usize);
+        if !(col..col + width).contains(&x) || !(row..row + 4).contains(&z) {
+            continue;
         }
+        let (sx, sz) = (x - col + left, z - row + 8);
+        let (tx, tz) = (sx / 2, sz / 2);
+        let s = &t.source;
+        if t.priority || s.tileset_id.as_ref() != p.bank
+            || p.cell(tx, tz) != Some((s.metatile_id, b'.'))
+            || usize::from(s.subtile_column) != sx % 4
+            || usize::from(s.subtile_row) != sz % 4
+            || !super::floor_material::can_cover(mesh, grid, z * grid.width + x)
+            || frame.boundary_warps.iter().any(|w| w.x == tx as i32 && w.y == tz as i32)
+        {
+            return;
+        }
+        complete[(z - row) * width + x - col] = true;
     }
-    for x in [4.1,8.0,11.9] {
-        k.block([x-0.3,x+0.3,11.65,11.94,5.9,9.1],GOLD);
+    if complete[..4 * width].contains(&false) {
+        return;
     }
-    // Two actual display paddles mounted at the lower rack.
-    for x in [5.0,10.] {
-        k.block([x-0.18,x+0.18,2.5,8.1,12.6,13.0],LIGHT);
-        k.block([x-0.75,x+0.75,2.35,4.3,12.5,13.1],GOLD);
-        k.block([x-0.5,x+0.5,8.0,8.4,12.6,13.0],LIGHT);
-    }
+    let (x, _, z, _) = grid.bounds(col, row);
+    let unit = housewares::unit(grid);
+    let center = Vec3::new(x, 0., z) + unit * Vec3::new(4. * width as f32, 0.12, 16.);
+    Prop::new(Suite::Crossweave, name, [0.; 3]).install(&mut mesh.solid, center, unit);
 }
-pub(super) fn append(mesh:&mut TerrainMeshData,g:&GridGeometry,plots:&[Plot]){
-    let Some(p)=plots.first().map(|p|&plans()[p.plan])else{return;};
-    let Some(e)=EXHIBITS.iter().find(|e|source(p,e))else{return;};
-    let Some(group)=link::group(mesh,g,plots,b'W',e.rect)else{return;};
-    let mut k=link::model(mesh,g,&group,finish(&p.style));
-    let start=k.mesh.solid.positions.len();
-    match e.kind {0=>headwaters(&mut k),1=>tall_tale(&mut k),_=>portage(&mut k)}
-    k.mesh.solid.uvs[start..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
-    let end=k.mesh.solid.positions.len();
-    k.mesh.solid.cutaway_ranges.push(start..end);
-}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn gate_exhibits_match_only_original_wall_cells() {
-        for e in EXHIBITS {
-            let p=plans().iter().find(|p|p.map==e.map).unwrap();
-            assert!(source(p,&e));
-            let [x,z,w,h]=e.rect;
-            assert_eq!((0..p.height).flat_map(|j|(0..p.width).map(move|i|(i,j))).filter(|&(i,j)|contains(&e,i,j)).count(),w*h);
-            assert!(!contains(&e,x+w,z));
-            assert!(z>=8);
+    fn gate_exhibits_match_only_original_blocked_cells() {
+        for p in plans().iter().filter(|p| is_checkpoint(p)) {
+            let gate = Gate::at(p).expect("known checkpoint");
+            let mut used = vec![false; p.width * p.height];
+            fittings(gate, &mut |role, [x, z, w, h], _, _| {
+                for row in z..z + h {
+                    for col in x..x + w {
+                        assert_eq!(p.cell(col, row).map(|t| t.1), Some(role));
+                        let cell = &mut used[row * p.width + col];
+                        assert!(!*cell, "overlap in {} at {col},{row}", p.map);
+                        *cell = true;
+                    }
+                }
+            });
+            let exhibit = match gate {
+                Gate::Headwaters => [4, 14],
+                Gate::Cedar => [0, 8],
+                Gate::Forest => [6, 14],
+                Gate::Detroit => [1, 3],
+            };
+            assert!(used[exhibit[1] * p.width + exhibit[0]]);
+            if gate == Gate::Detroit {
+                assert!((0..8).all(|z| !used[z * 10 + 4] && !used[z * 10 + 5]));
+            } else {
+                assert!(used[40..60].iter().all(|&claimed| !claimed));
+            }
         }
     }
 }

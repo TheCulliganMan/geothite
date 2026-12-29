@@ -16,8 +16,8 @@ struct Bill {
 }
 
 // # outline, + bill ink, o highlight, - clear, . keep the original pixel.
-// Keep the tip free of the breast on the loons, the raised foot on the ducks
-// and the throat sac on the drummers.
+// Leave space between the tip and Loobit's breast, Tapduck's raised
+// foot and the resonator on the Pipboom line.
 fn drawing(species: &str) -> Option<Bill> {
     Some(match species {
         "loobit" => Bill {

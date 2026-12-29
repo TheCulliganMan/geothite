@@ -15,8 +15,8 @@ pub fn winona_retaining(block:u16,row:usize,col:usize,glyph:u16)->bool {
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn limestone_is_not_rail_or_forest(){assert!(winona_retaining(0xa4,1,0,0xbb));assert!(!winona_retaining(0xa4,0,0,0xbf));assert!(!winona_retaining(0x80,1,0,0x9e));assert!(!winona_retaining(0xae,0,0,0x83));}}
 
-/// Native decorative barn and logging monument use full WALL canopy donors.
-/// Preserve their exact live coordinate and glyph preimages only here.
+/// Match a single native glyph of the farmstead, sales house, municipal
+/// tower or logging monument. Require the entire drawing before claiming it.
 pub fn outdoor_landmark(map:&str,bank:&str,x:i32,y:i32,block:u16,row:usize,col:usize,glyph:u16)->bool {
     if row>=4||col>=4||row!=y.rem_euclid(4)as usize||col!=x.rem_euclid(4)as usize{return false;}
     let recipe:[u16;16]=match(map,bank){
@@ -34,6 +34,28 @@ pub fn outdoor_landmark(map:&str,bank:&str,x:i32,y:i32,block:u16,row:usize,col:u
                 _=>return false,
             }
         }
+        ("MnR02C00R00", "mn_prairie_kanto")
+            if (100..112).contains(&x) && (60..68).contains(&y) =>
+        {
+            let slot = ((y - 60) / 4 * 3 + (x - 100) / 4) as usize;
+            if block != [0x20, 0x54, 0x21, 0x37, 0x3a, 0x7e][slot] {
+                return false;
+            }
+            match block {
+                0x20 => [0x4c,0x4e,0x4e,0x4e,0x5a,0x5e,0x5e,0x5e,0x5a,0x5e,0x5e,0x5e,0x5c,0x5f,0x5f,0x5f],
+                0x54 => [0x4e,0x4e,0x4e,0x4e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5e,0x5f,0x5f,0x5f,0x5f],
+                0x21 => [0x4e,0x4e,0x4e,0x4d,0x5e,0x5e,0x5e,0x5a,0x5e,0x5e,0x5e,0x5a,0x5f,0x5f,0x5f,0x5d],
+                0x37 => [0x0f,0x32,0x0a,0x0a,0x0f,0x4b,0x4b,0x4b,0x0f,0x4b,0x4b,0x4b,0x1d,0x1a,0x1a,0x1a],
+                0x3a => [0x32,0x4b,0x4b,0x32,0x4b,0x4b,0x4b,0x4b,0x0b,0x0c,0x0a,0x0a,0x1b,0x1c,0x1a,0x1a],
+                0x7e => [0x32,0x0a,0x32,0x1f,0x4b,0x4b,0x4b,0x1f,0x4b,0x4b,0x4b,0x1f,0x1a,0x1a,0x1a,0x3c],
+                _ => return false,
+            }
+        }
+        ("MnBrainerd", "mn_outdoor_johto_stairs" | "johto" | "forest")
+            if (108..116).contains(&x) && (64..76).contains(&y) && block == 5 =>
+        {
+            [0x1e,0x1f,0x1e,0x1f,0x2e,0x2f,0x2e,0x2f,0x2e,0x2f,0x2e,0x2f,0x3e,0x3f,0x3e,0x3f]
+        }
         ("MnBemidji","mn_winter_bemidji") if (32..48).contains(&x)&&(60..72).contains(&y)&&block==5=>[0xe3,0xe4,0xe3,0xe4,0xe5,0xe6,0xe5,0xe6,0xe5,0xe6,0xe5,0xe6,0xe7,0xe8,0xe7,0xe8],
         _=>return false,
     };recipe[row*4+col]==glyph
@@ -41,6 +63,15 @@ pub fn outdoor_landmark(map:&str,bank:&str,x:i32,y:i32,block:u16,row:usize,col:u
 #[cfg(test)]mod landmark_tests{use super::*;#[test]fn actual_donor_wall_plots_are_not_global_forest_aliases(){
     assert!(outdoor_landmark("MnR01C00R00","mn_outdoor_johto_stairs",88,8,0xb5,0,0,0x9e));
     assert!(!outdoor_landmark("MnR01C00R00","mn_outdoor_johto_stairs",84,8,0xb5,0,0,0x9e));
+    let shop = |x, block, glyph| outdoor_landmark(
+        "MnR02C00R00", "mn_prairie_kanto", x, 67, block, 3, 3, glyph,
+    );
+    assert!(shop(111, 0x7e, 0x3c));
+    assert!(!shop(111, 0x21, 0x3c));
+    assert!(!shop(111, 0x7e, 0x1a));
+    assert!(!shop(115, 0x7e, 0x3c));
+    assert!(outdoor_landmark("MnBrainerd", "mn_outdoor_johto_stairs", 115, 75, 5, 3, 3, 0x3f));
+    assert!(!outdoor_landmark("MnBrainerd", "mn_outdoor_johto_stairs", 115, 75, 5, 3, 3, 0xe8));
     assert!(outdoor_landmark("MnBemidji","mn_winter_bemidji",32,60,5,0,0,0xe3));
     assert!(!outdoor_landmark("MnBemidji","mn_winter_bemidji",32,56,5,0,0,0xe3));
 }}
@@ -105,30 +136,92 @@ pub fn north_timber_recipe(role:NorthTimber,block:u16)->Option<[u8;16]> {
         _=>return None,
     })
 }
-pub fn north_timber_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->Option<NorthTimber> {
-    use NorthTimber::*;
-    let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
-    let role=match (map,bank,bx,by) {
-        ("MnR01C00R00","mn_outdoor_johto_stairs",6..=9,17) if block==if bx==6{0x83}else{0x84}=>Pier,
-        ("MnR05C00R01","mn_outdoor_headwaters_stairs",25..=30,20) if block==0x91=>Pier,
-        ("MnR06C00R00","mn_outdoor_headwaters_stairs",15..=18,21) if block==if bx==15{0x92}else{0x91}=>Pier,
-        ("MnR07C00R00","mn_outdoor_headwaters_stairs",16..=20,7) if block==0x91=>Pier,
-        ("MnR03C00R00","mn_outdoor_headwaters_stairs",9..=12,13|15)
-        |("MnR03C00R01","mn_headwaters",14..=17,2|4)
-        |("MnR06C00R01","mn_headwaters",13..=18,8|10)
-        |("MnR07C00R00","mn_outdoor_headwaters_stairs",12..=21,18|19)
-        |("MnR07C00R01","mn_headwaters",13..=21,9|11)=>{
-            let north=matches!((map,by),("MnR03C00R00",13)|("MnR03C00R01",2)|("MnR06C00R01",8)|("MnR07C00R00",18)|("MnR07C00R01",9));
-            if block!=if north{0x82}else{0x81}{return None}
-            match (north,y.rem_euclid(4),glyph) {
-                (true,0,0x20)|(false,2,0x20)=>PostCap,
-                (true,1,0x30)|(false,3,0x30)=>PostBody,
-                _=>return None,
-            }
-        }
-        _=>return None,
+/// An exposed fishing pier, in native metatile coordinates.
+#[derive(Clone, Copy)]
+pub struct FishingPier {
+    /// Shore and lake ends of the continuous deck, respectively.
+    pub shore: i32,
+    pub end: i32,
+    /// Northern edge of the four-glyph walk.
+    pub row: i32,
+    cap: u16,
+    boards: u16,
+}
+
+/// Identify the authored deck shared by the map and the edge fittings.
+pub fn fishing_pier(map: &str, bank: &str) -> Option<FishingPier> {
+    let (shore, end, row, cap, boards) = match (map, bank) {
+        ("MnR01C00R00", "mn_outdoor_johto_stairs") => (9, 6, 17, 0x83, 0x84),
+        ("MnR05C00R01", "mn_outdoor_headwaters_stairs") => (25, 30, 20, 0x91, 0x91),
+        ("MnR06C00R00", "mn_outdoor_headwaters_stairs") => (18, 15, 21, 0x92, 0x91),
+        ("MnR07C00R00", "mn_outdoor_headwaters_stairs") => (16, 20, 7, 0x91, 0x91),
+        _ => return None,
     };
-    (u16::from(north_timber_recipe(role,block)?[(y.rem_euclid(4)*4+x.rem_euclid(4))as usize])==glyph).then_some(role)
+    Some(FishingPier { shore, end, row, cap, boards })
+}
+
+impl FishingPier {
+    /// The outermost visual cell, and the sign of the lake-facing normal.
+    pub fn tip(self) -> (i32, i32) {
+        let dir = (self.end - self.shore).signum();
+        (self.end * 4 + if dir > 0 { 3 } else { 0 }, dir)
+    }
+}
+
+/// Identify the complete causeway panels, including their path or water
+/// underlay. Only the individual post glyphs are themselves physical timber.
+pub fn causeway_panel(map: &str, bank: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
+    let (left, right, north, south) = match (map, bank) {
+        ("MnR03C00R00", "mn_outdoor_headwaters_stairs") => (9, 12, 13, 15),
+        ("MnR03C00R01", "mn_headwaters") => (14, 17, 2, 4),
+        ("MnR06C00R01", "mn_headwaters") => (13, 18, 8, 10),
+        ("MnR07C00R00", "mn_outdoor_headwaters_stairs") => (12, 21, 18, 19),
+        ("MnR07C00R01", "mn_headwaters") => (13, 21, 9, 11),
+        _ => return false,
+    };
+    if !(left..=right).contains(&x.div_euclid(4)) {
+        return false;
+    }
+    let row = y.div_euclid(4);
+    let line = y.rem_euclid(4);
+    if row == south + 1 && block == 0x80 {
+        return glyph == if line == 0 { 0x21 } else { 0x14 };
+    }
+    if !((row == north && block == 0x82) || (row == south && block == 0x81)) {
+        return false;
+    }
+    north_timber_recipe(NorthTimber::PostCap, block).is_some_and(|panel| {
+        u16::from(panel[(line * 4 + x.rem_euclid(4)) as usize]) == glyph
+    })
+}
+
+/// Select a single authored timber cell without including nearby water or paths.
+pub fn north_timber_source(
+    map: &str,
+    bank: &str,
+    x: i32,
+    y: i32,
+    block: u16,
+    glyph: u16,
+) -> Option<NorthTimber> {
+    let (bx, by) = (x.div_euclid(4), y.div_euclid(4));
+    if let Some(p) = fishing_pier(map, bank)
+        && by == p.row
+        && (p.shore.min(p.end)..=p.shore.max(p.end)).contains(&bx)
+        && block == if bx == p.end { p.cap } else { p.boards }
+    {
+        let deck = north_timber_recipe(NorthTimber::Pier, block)?;
+        let at = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
+        return (u16::from(deck[at]) == glyph).then_some(NorthTimber::Pier);
+    }
+    if !causeway_panel(map, bank, x, y, block, glyph) {
+        return None;
+    }
+    match glyph {
+        0x20 => Some(NorthTimber::PostCap),
+        0x30 => Some(NorthTimber::PostBody),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

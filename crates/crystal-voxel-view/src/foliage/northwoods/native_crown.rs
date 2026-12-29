@@ -185,7 +185,7 @@ mod tests {
         ] {
             for at in [[0, 0], [-27, 6], [41, 15], [28, 28]] {
                 let mut full = SurfaceMeshData::default();
-                let detail = tree.append(&mut full, [-8., 8., -8., 8.], 7., 8., at);
+                let detail = tree.append(&mut full, [-8., 8., -8., 8.], 7., 8., at, [false; 4]);
                 full.cutaway_ranges.push(0..full.positions.len());
                 let far = detail.distant(&full).expect("shared secondary crown");
                 let saved = if tree == Tree::Crabapple { 35 } else { 15 };
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn distant_crabapple_keeps_all_five_lobed_flower_outlines() {
         let mut full = SurfaceMeshData::default();
-        let detail = Tree::Crabapple.append(&mut full, [-1., 1., -1., 1.], 0., 1., [28, 28]);
+        let detail = Tree::Crabapple.append(&mut full, [-1., 1., -1., 1.], 0., 1., [28, 28], [false; 4]);
         let CrownDetail::Native(crown) = &detail else {
             panic!("crabapple has individually modeled blossoms");
         };

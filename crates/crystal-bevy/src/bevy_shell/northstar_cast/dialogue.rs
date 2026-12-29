@@ -1,5 +1,7 @@
 //! Station conversations share the welcome portrait and the regular field box.
 mod portrait;
+#[cfg(feature = "voxel-view")]
+mod studio;
 
 use bevy::prelude::{Assets, Commands, Component, Image, Sprite, Transform, default};
 use crystal_runtime::RuntimeShellSnapshot;
@@ -449,6 +451,10 @@ impl Illustration {
         art: &mut RenderedTilesetArt,
         images: &mut Assets<Image>,
     ) {
+        #[cfg(feature = "voxel-view")]
+        if art.portraits.enabled && self.model(commands, snapshot, shell, art, images) {
+            return;
+        }
         let name = match self {
             Self::Memory(scene) => {
                 keepsakes_album::spawn(commands, art, images, scene);
@@ -582,7 +588,7 @@ impl Illustration {
     fn stand(self, commands: &mut Commands, frame: shell::SpriteFrame) {
         let scale = TILE_SIZE / shell::SOURCE_TILE_SIZE as f32;
         let size = frame.size * scale;
-        commands.spawn((
+        let mut picture = commands.spawn((
             Sprite {
                 image: frame.handle,
                 custom_size: Some(size),
@@ -592,6 +598,9 @@ impl Illustration {
             SceneDialogMarker,
             self,
         ));
+        if matches!(self, Self::Partner(_)) {
+            picture.insert(shell::menu_pokemon::Portrait);
+        }
     }
 }
 

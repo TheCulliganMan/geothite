@@ -882,12 +882,11 @@ impl BattleUiBounds {
             self.safe_y = next;
         }
     }
-    /// A native doubles command board can put both ally gauges beside the
-    /// actual menu on a sufficiently wide viewport. Its entire measured
-    /// unobstructed strip is then safe, rather than inheriting singles'
-    /// historical 23% upper margin. Repeated frames never shrink a previous
-    /// reservation or change the lens midway through a source clip.
-    pub fn reserve_doubles_flanks(&mut self, viewport: Vec2, top: f32, bottom: f32) {
+    /// Reserve the measured space between self-contained Minnesota nameplates
+    /// and commands. This also covers doubles with gauges flanking the menu.
+    /// Preserve the largest reservation while source effects hide individual
+    /// plates, so erasing glyphs cannot move the camera during a turn.
+    pub fn reserve_modeled_panels(&mut self, viewport: Vec2, top: f32, bottom: f32) {
         if !viewport.is_finite() || viewport.min_element() <= 0.0
             || !top.is_finite() || !bottom.is_finite()
             || top < 0.0 || bottom > 1.0 || bottom - top < 0.04 {
@@ -1619,10 +1618,8 @@ impl BattleSceneLayout {
             || strength <= 0.0
             || !a.modeled
             || !b.modeled
-            || !a.regional
-            || !b.regional
-            || a.human
-            || b.human
+            || !(a.regional || a.human)
+            || !(b.regional || b.human)
         {
             return self.clone();
         }
@@ -1836,51 +1833,42 @@ impl BattleSceneLayout {
         projection.is_finite() && projection.inverse().is_finite()
     }
 
-    /// Solve the independent horizontal/vertical frustum half-planes at a
-    /// proposed camera depth. The ordinary centred fit is conservative when
-    /// a little foreground actor and giant distant actor have unequal depth.
+    /// Each side of the frustum has the same slope for every vertex. Reduce
+    /// the planes to four intercepts once, then solve where opposing planes
+    /// intersect. This also works when the HUD leaves an off-centre strip.
     fn fit_asymmetric_portrait(&mut self, points: &[Vec3]) -> bool {
         let rotation = self.camera.rotation;
-        let local: Vec<_> = points.iter().map(|p| rotation.inverse() * *p).collect();
-        if local.iter().any(|p| !p.is_finite()) || local.is_empty() {
-            return false;
-        }
+        let view = rotation.inverse();
         let tangent = (CAMERA_FOV * 0.5).tan();
         let h = tangent * (self.viewport.x / self.viewport.y) * 0.80;
         let up = tangent * (1. - 2. * (self.safe_y.x + 0.005));
         let down = tangent * (2. * (self.safe_y.y - 0.005) - 1.);
-        let feasible = |depth: f32| {
-            let mut lo = Vec2::splat(f32::NEG_INFINITY);
-            let mut hi = Vec2::splat(f32::INFINITY);
-            for p in &local {
-                let d = depth - p.z;
-                lo = lo.max(Vec2::new(p.x - h * d, p.y - up * d));
-                hi = hi.min(Vec2::new(p.x + h * d, p.y + down * d));
-            }
-            lo.cmple(hi).all().then_some((lo + hi) * 0.5)
-        };
-        let max_z = local.iter().map(|p| p.z).fold(f32::NEG_INFINITY, f32::max);
-        let min_z = local.iter().map(|p| p.z).fold(f32::INFINITY, f32::min);
-        let mut low = max_z + 0.65;
-        let mut high = low + 2.;
-        while feasible(high).is_none() && high - max_z < 512. {
-            high = max_z + (high - max_z) * 2.;
-        }
-        if feasible(high).is_none() {
+        let left_top = Vec2::new(h, up);
+        let right_bottom = Vec2::new(h, down);
+        let span = left_top + right_bottom;
+        if points.is_empty() || !span.is_finite() || span.min_element() <= 0. {
             return false;
         }
-        for _ in 0..20 {
-            let probe = (low + high) * 0.5;
-            if feasible(probe).is_some() {
-                high = probe;
-            } else {
-                low = probe;
+        let mut lo = Vec2::splat(f32::NEG_INFINITY);
+        let mut hi = Vec2::splat(f32::INFINITY);
+        let mut max_z = f32::NEG_INFINITY;
+        let mut min_z = f32::INFINITY;
+        for &point in points {
+            let p = view * point;
+            if !p.is_finite() {
+                return false;
             }
+            lo = lo.max(p.truncate() + left_top * p.z);
+            hi = hi.min(p.truncate() - right_bottom * p.z);
+            max_z = max_z.max(p.z);
+            min_z = min_z.min(p.z);
         }
-        let depth = high + 0.15;
-        let Some(center) = feasible(depth) else {
+        let required = ((lo - hi) / span).max_element().max(max_z + 0.65);
+        if !required.is_finite() || required - max_z > 512. {
             return false;
-        };
+        }
+        let depth = required + 0.15;
+        let center = ((lo - left_top * depth) + (hi + right_bottom * depth)) * 0.5;
         self.camera.translation = rotation * Vec3::new(center.x, center.y, depth);
         self.distance = depth - (max_z + min_z) * 0.5;
         self.far = (depth - min_z + 30.).max(100.);

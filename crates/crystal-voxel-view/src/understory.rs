@@ -1,6 +1,8 @@
 //! Individual woodland plants scattered through the union of native tree plots.
 //! Legacy maps use their original CC0 Quaternius plants. Minnesota uses the
-//! actual authored four-season-capable Blender botanical family. No tree geometry lives here.
+//! authored seasonal plant and fallen timber models below the canopy.
+mod windfall;
+
 use crate::{
     foliage::{GroveFamily, Tree},
     mesh::SurfaceMeshData,
@@ -10,7 +12,8 @@ use std::sync::OnceLock;
 
 pub(crate) const SPECIES: usize = 4;
 const PALETTE_VARIANTS: usize = SPECIES * 3;
-pub(crate) const VARIANTS: usize = PALETTE_VARIANTS * 3;
+const BOTANICAL: usize = PALETTE_VARIANTS * 3;
+pub(crate) const VARIANTS: usize = BOTANICAL + windfall::COUNT;
 pub(crate) const MAX_VERTICES: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -218,6 +221,23 @@ pub(crate) fn variant_for_family(variant: usize, family: GroveFamily) -> usize {
         _ => variant % PALETTE_VARIANTS,
     }
 }
+pub(crate) fn appearance(
+    plant: &Plant,
+    family: GroveFamily,
+    plot: Plot,
+    coordinates: [i32; 2],
+) -> usize {
+    let variant = variant_for_family(plant.variant, family);
+    // Only the primary layer receives a focal piece. Preserve the secondary
+    // sedge on the same square as a soft edge around it.
+    if variant < PALETTE_VARIANTS || variant % SPECIES == 2 {
+        return variant;
+    }
+    let winter = variant >= PALETTE_VARIANTS * 2;
+    windfall::select(plant, plot, coordinates, family, winter)
+        .map_or(variant, |accent| BOTANICAL + accent)
+}
+
 fn native_models() -> &'static [Model; SPECIES * 2] {
     static MODELS: OnceLock<[Model; SPECIES * 2]> = OnceLock::new();
     MODELS.get_or_init(|| {
@@ -264,7 +284,7 @@ fn native_models() -> &'static [Model; SPECIES * 2] {
 /// Reserved source-native plant flex. The root never moves. Different
 /// species have different stiffness; dormant winter stalks retain their
 /// own silhouettes instead of behaving like rubber summer grass.
-const NATIVE_SWAY_TAG: f32 = 86600.;
+pub(crate) const NATIVE_SWAY_TAG: f32 = 86600.;
 fn authored_flex(height: f32, species: usize, winter: bool) -> f32 {
     let stem = [0.12, 0.065, 0.21, 0.16][species];
     let h = height.max(0.);
@@ -272,6 +292,11 @@ fn authored_flex(height: f32, species: usize, winter: bool) -> f32 {
 }
 
 pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
+    if let Some(index) = variant.checked_sub(BOTANICAL)
+        && let Some(mesh) = windfall::prototype(index)
+    {
+        return mesh;
+    }
     let native = variant >= PALETTE_VARIANTS;
     let winter = variant >= PALETTE_VARIANTS * 2;
     let model = if native {
@@ -374,7 +399,7 @@ pub(crate) fn append(
     static MESHES: OnceLock<[OnceLock<SurfaceMeshData>; VARIANTS]> = OnceLock::new();
     let prototypes = MESHES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
     for plant in plants(plot, base, coordinates) {
-        let variant = variant_for_family(plant.variant, family);
+        let variant = appearance(&plant, family, plot, coordinates);
         let source = prototypes[variant].get_or_init(|| prototype(variant));
         let first = mesh.positions.len() as u32;
         let normals = Mat3::from_quat(plant.transform.rotation)
@@ -581,7 +606,13 @@ mod tests {
                     .iter()
                     .all(|n| (Vec3::from_array(*n).length() - 1.).abs() < 0.001)
             );
-            assert!(mesh.uvs.iter().all(|&uv| uv == [0.; 2]));
+            if variant < PALETTE_VARIANTS {
+                assert!(mesh.uvs.iter().all(|&uv| uv == [0.; 2]));
+            } else {
+                assert!(mesh.uvs.iter().all(|&[role, bend]| {
+                    role == NATIVE_SWAY_TAG && bend.is_finite() && bend >= 0.
+                }));
+            }
             assert!(mesh.colors.iter().all(|c| c[3] == 1.));
         }
     }

@@ -11,35 +11,8 @@ enum Role {
     InnerRail,
     OuterRail,
 }
-fn drawing(block: u16) -> Option<[u16; 16]> {
-    Some(match block {
-        0x86 => [
-            126, 97, 126, 99, 127, 96, 97, 126, 96, 126, 127, 98, 97, 127, 96, 126,
-        ],
-        0xab => [
-            144, 145, 144, 146, 144, 144, 147, 144, 122, 123, 114, 115, 124, 125, 118, 119,
-        ],
-        0xac => [
-            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 114, 115, 116, 117, 118, 119,
-        ],
-        0xad => [
-            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 114, 115, 116, 117, 118, 119,
-        ],
-        0xae => [
-            144, 145, 144, 146, 144, 144, 147, 144, 112, 113, 122, 123, 116, 117, 124, 125,
-        ],
-        0xaf => [
-            122, 123, 130, 131, 124, 125, 134, 135, 136, 137, 138, 139, 144, 147, 144, 144,
-        ],
-        0xb0 => [
-            128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 144, 147, 144, 144,
-        ],
-        0xb1 => [
-            128, 129, 122, 123, 132, 133, 124, 125, 136, 137, 138, 139, 144, 147, 144, 144,
-        ],
-        _ => return None,
-    })
-}
+use crystal_core::northstar::shiner;
+
 fn native(p: IVec2) -> Option<(u16, u16, Role)> {
     let bx = p.x.div_euclid(4);
     let bz = p.y.div_euclid(4);
@@ -69,7 +42,8 @@ fn native(p: IVec2) -> Option<(u16, u16, Role)> {
         }
         _ => return None, // original WATER rows, including painted support reflections
     };
-    Some((block, drawing(block)?[(row * 4 + col) as usize], role))
+    let glyph = shiner::bridge(block)?[(row * 4 + col) as usize];
+    Some((block, u16::from(glyph), role))
 }
 
 fn rail(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {

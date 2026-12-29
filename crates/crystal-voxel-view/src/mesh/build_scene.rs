@@ -297,6 +297,16 @@ fn build_terrain_mesh_internal_with_background(
     let mut authored_reserved = vec![false; cell_count];
     let headwaters_rails=if authored_enabled && images.is_some() {headwaters_crossings::reserve(frame,&original_cells,&geometry,&mut authored_reserved)}else{Vec::new()};
     headwaters_crossings::restore_profile(&headwaters_rails,&mut source_shapes);
+    let mut pontoons = if authored_enabled {
+        duluth_pontoons::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
+    let shore_walks = if authored_enabled {
+        shore_walk::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
     let marais_wharf=if authored_enabled {marais_boardwalk::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let marais_cobbles=if authored_enabled {marais_boardwalk::reserve_cobbles(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
     let winona_wharf=if authored_enabled {winona_boardwalk::reserve(frame,&original_cells,&mut authored_reserved)}else{Vec::new()};
@@ -312,6 +322,11 @@ fn build_terrain_mesh_internal_with_background(
     let mn_hall_of_fame=if images.is_some()&&authored_enabled {
         hall_of_fame_mn::reserve(frame,&original_cells,&geometry,&mut authored_reserved)
     } else {Vec::new()};
+    let furnishings = if images.is_some() && authored_enabled {
+        housewares::reserve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
     let northstar_room_plots = if images.is_some() && authored_enabled {
         northstar_room_relief::resolve(frame, &original_cells, &geometry, &mut authored_reserved)
     } else { Vec::new() };
@@ -858,6 +873,8 @@ fn build_terrain_mesh_internal_with_background(
         leech_erratic::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         fallen_cedar::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         headwaters_crossings::append(&mut mesh,frame,&original_cells,&geometry,&headwaters_rails,&mut claimed_by_tree);
+        shore_walk::append(&mut mesh, &geometry, &shore_walks, &mut claimed_by_tree);
+        duluth_pontoons::claim(&mut mesh, &geometry, &mut pontoons, &mut claimed_by_tree);
         metro_closed_roofs::append(&mut mesh,&geometry,&metro_roofs,&mut claimed_by_tree);
         voyageurs_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         marais_boardwalk::append(&mut mesh,frame,&geometry,&marais_wharf,&mut claimed_by_tree);
@@ -868,10 +885,11 @@ fn build_terrain_mesh_internal_with_background(
         north_exposed_piers::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         tall_tale_rock::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         stcloud_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
-        shiner_water_wildlife::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
+        shiner_blooms::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         shiner_trail_objects::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
     }
     ice_shacks::append(&mut mesh,&geometry,&winter_shacks,&mut claimed_by_tree);
+    housewares::append(&mut mesh, &geometry, &furnishings, &mut claimed_by_tree);
     northstar_room_relief::append(&mut mesh, &geometry, &northstar_room_plots, &mut claimed_by_tree);
     if authored_enabled {northstar_gyms::northern_venue_shell(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);}
     hall_of_fame_mn::append(&mut mesh,&geometry,&mn_hall_of_fame,&mut claimed_by_tree);
@@ -922,7 +940,11 @@ fn build_terrain_mesh_internal_with_background(
     // Suppress their old black atlas planes beneath the new mineral bases.
     for i in cave_enclosure::void_cells(frame,&geometry) {
         claimed_by_tree[i]=true;
-        mesh.authored_cells[i]=Some("cave:exterior-rock");
+        mesh.authored_cells[i] = Some(if cave_enclosure::fixture(frame, original_cells[i]).is_some() {
+            "cave:survey"
+        } else {
+            "cave:exterior-rock"
+        });
     }
     if authored_enabled && images.is_some() {
         city_gardens::append(
@@ -1249,6 +1271,7 @@ fn build_terrain_mesh_internal_with_background(
         mothlight::append(
             &mut mesh,
             &frame.map_id,
+            frame.grid_origin.to_array(),
             &original_cells,
             &geometry,
             &mut claimed_by_building,
@@ -1259,10 +1282,14 @@ fn build_terrain_mesh_internal_with_background(
     if let Some(images) = images {
         if minnesota {
             if authored_enabled {
-                minnesota_route_art::append_farm_yards(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_building,&claimed_by_tree);
-                for (i, owner) in mesh.authored_cells.iter().enumerate() {
-                    if matches!(owner, Some("northstar/prairie-farm-sales-house"|"northstar/brainerd-water-tower"|"northstar/duluth-native-pontoon"|"northstar/winona-retaining-course"|"northstar/nelson-barn-silo"|"northstar/bemidji-logging-exhibit")) { claimed_by_tree[i]=true; }
-                }
+                winona_retaining::append_courses(
+                    &mut mesh,
+                    frame,
+                    &original_cells,
+                    &geometry,
+                    &mut claimed_by_building,
+                    &mut claimed_by_tree,
+                );
             }
             minnesota_fair::append_gate(
                 &mut mesh, frame, &original_cells, &geometry,
@@ -2393,6 +2420,7 @@ fn build_terrain_mesh_internal_with_background(
             images,
         );
     }
+    let mut ridge_flights = Vec::new();
     if images.is_some() && authored_enabled {
         let mut occupied: Vec<_> = (0..cell_count)
             .map(|index| {
@@ -2405,6 +2433,11 @@ fn build_terrain_mesh_internal_with_background(
         let joined_shapes = modeled_dungeons::joined_surface_shapes(
             &dungeon_placements, &original_cells, &source_shapes, &geometry);
         mountain_portals::append_from_frame(&mut mesh, &original_cells, &joined_shapes, &geometry, &mut occupied, frame.grid_origin.to_array(), Some(frame));
+        if minnesota {
+            ridge_flights = ridge_steps::claim(
+                &mut mesh, frame, &original_cells, &geometry, &mut occupied,
+            );
+        }
         modeled_dungeons::append_terrain_from_frame(
             &mut mesh,
             frame,
@@ -2681,6 +2714,14 @@ fn build_terrain_mesh_internal_with_background(
                     new_bark::minnesota_landscape::blades_ground(
                         &mut mesh.solid, grass_start, grass_owner, cell, geometry.tile_height, frame.snow_ground,
                     );
+                    new_bark::seedheads(
+                        &mut mesh.solid,
+                        grass_owner,
+                        cell,
+                        [west, east, north, south],
+                        shapes[ground].surface_height(geometry.tile_height),
+                        frame.snow_ground,
+                    );
                 }
                 new_bark::ledge_finish::clear_grass_at_ledges(&mut mesh.solid, grass_start,
                     shapes[ground].surface_height(geometry.tile_height), jump_ledges,
@@ -2891,6 +2932,7 @@ fn build_terrain_mesh_internal_with_background(
         beach_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
         if minnesota {
             minnesota_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+            freshwater::fit_piers(&mut mesh, frame, &original_cells, &geometry);
         }
         park_basin::finish(&mut mesh,frame,&original_cells,&geometry);
         ely_kettle_pond::finish(&mut mesh,frame,&original_cells,&geometry);
@@ -2899,6 +2941,7 @@ fn build_terrain_mesh_internal_with_background(
         // Recover the exact surviving source walking tops after native terrace
         // and basin fitting, but before the final street and landmark details.
         new_bark::recover_native_floor(&mut mesh,frame,&original_cells,&geometry);
+        duluth_pontoons::append(&mut mesh, &geometry, &pontoons);
         atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {
             mineral_paint::finish_on_map(&mut mesh.solid, &geometry, frame);
@@ -2907,6 +2950,10 @@ fn build_terrain_mesh_internal_with_background(
     }
     if authored_enabled {
         route20_islands::finish(&mut mesh,frame,&original_cells,&geometry);
+        if minnesota {
+            ridge_steps::finish(&mut mesh, frame, &original_cells, &geometry, &ridge_flights);
+            strata::escarpments(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        }
     }
     mesh.mineral_cap_ranges=None;
     mesh.mountain_portals.clear();

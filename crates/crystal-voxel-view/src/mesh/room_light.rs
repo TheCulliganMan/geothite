@@ -28,6 +28,7 @@ struct Room {
     origin: Vec3,
     scale: Vec3,
     light: Vec<Column>,
+    blockers: Vec<f32>,
     windows: bool,
     fixtures: Vec<Emitter>,
 }
@@ -54,6 +55,7 @@ impl Room {
             origin: Vec3::new(x, 0., z),
             scale: Vec3::new(g.tile_width, g.tile_height, g.tile_height).recip(),
             light: vec![[Vec3::ZERO; 3]; (width + 1) * (height + 1)],
+            blockers: Vec::new(),
             windows: false,
             fixtures: Vec::new(),
         })
@@ -123,20 +125,27 @@ impl Room {
             column[0] -= shade;
             column[1] -= shade * 0.14;
         }
+        self.blockers = heights;
     }
 
-    fn illuminate(&mut self, center: Vec2, radius: f32, light: impl Fn(Vec3) -> Vec3) {
+    fn illuminate(&mut self, center: Vec2, radius: f32, light: impl Fn(Vec3, &LightPath) -> Vec3) {
         let first = (center - radius).floor();
         let last = (center + radius).ceil();
+        let path = LightPath {
+            center,
+            heights: &self.blockers,
+            stride: self.width * 2 + 1,
+        };
         for z in first.y as usize..=(last.y as usize).min(self.height) {
             for x in first.x as usize..=(last.x as usize).min(self.width) {
                 let column = &mut self.light[z * (self.width + 1) + x];
                 for (i, value) in column.iter_mut().enumerate() {
-                    *value += light(Vec3::new(
+                    let point = Vec3::new(
                         x as f32 - center.x,
                         i as f32 * STEP,
                         z as f32 - center.y,
-                    ));
+                    );
+                    *value += light(point, &path);
                 }
             }
         }
@@ -178,6 +187,45 @@ impl Room {
             *g *= gain.y;
             *b *= gain.z;
         }
+    }
+}
+
+// Trace only the direct component. Interpolate clearance at the *receiver*
+// height, so the top of a desk can catch sun while its far side stays cool.
+// Reuse the existing contact field for the lifetime of this one room bake.
+struct LightPath<'a> {
+    center: Vec2,
+    heights: &'a [f32],
+    stride: usize,
+}
+
+impl LightPath<'_> {
+    fn visibility(&self, point: Vec3, emitter: Vec3) -> f32 {
+        let ray = emitter - point;
+        let span = Vec2::new(ray.x, ray.z).length();
+        if span <= 1.5 || self.heights.is_empty() {
+            return 1.;
+        }
+        // Skip the receiving footprint and the luminous fixture itself.
+        // A blocker far from the receiver casts a softer, wider penumbra.
+        let mut obscured = 0_f32;
+        let mut distance = 0.75;
+        while distance < span - 0.75 {
+            let sample = point + ray * (distance / span);
+            let cell = ((self.center + Vec2::new(sample.x, sample.z)) * 2.).round();
+            if cell.min_element() >= 0. && cell.x < self.stride as f32
+                && let Some(&height) = self.heights.get(cell.y as usize * self.stride + cell.x as usize)
+            {
+                let spread = 0.22 + 0.095 * distance;
+                let cover = ((height - sample.y - 0.08) / spread).clamp(0., 1.);
+                obscured = obscured.max(cover);
+                if obscured >= 1. {
+                    break;
+                }
+            }
+            distance += 0.5;
+        }
+        1. - obscured * obscured * (3. - 2. * obscured)
     }
 }
 

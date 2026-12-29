@@ -6,10 +6,10 @@ use super::{
     modeled_exteriors::bridge_craft_block, prairie_timber,
 };
 use bevy::prelude::IVec2;
-use crystal_core::northstar::winter_scenery::{NorthTimber, north_timber_source};
+use crystal_core::northstar::winter_scenery::{NorthTimber, fishing_pier, north_timber_source};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool) {
+fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool, tip: i32) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
@@ -23,6 +23,11 @@ fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: b
     let dark = [0.23, 0.16, 0.10];
     // Under-deck frame is shallow enough that the original waterline and
     // foot support are unchanged. Original deck glyphs alone own this mesh.
+    // Recess the frame behind the mortised edge and the outer end cap.
+    let w = if tip < 0 { w + 0.15 * unit } else { w };
+    let e = if tip > 0 { e - 0.15 * unit } else { e };
+    let n = if p.y.rem_euclid(4) == 0 { n + 0.15 * unit } else { n };
+    let s = if p.y.rem_euclid(4) == 3 { s - 0.15 * unit } else { s };
     bridge_craft_block(
         surface,
         [w, e, base - 0.19 * unit, base - 0.018 * unit, n, s],
@@ -71,6 +76,7 @@ fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: b
         }
     }
     if snow {
+        let [w, e, n, s] = b;
         // Powder sits just above the boards, broken at genuine seams and
         // high-traffic middle strips; no wall or obstacle over the deck.
         let drift = (p.x * 17 + p.y * 7).rem_euclid(6) as f32;
@@ -125,12 +131,17 @@ pub(super) fn append(
         }
         let snow = crate::minnesota::frame_snow_cover(frame, map, [p.x as f32, p.y as f32]) >= 0.5;
         let base = mesh.footing_heights[i];
+        let tip = fishing_pier(map, &s.tileset_id)
+            .map(|pier| pier.tip())
+            .filter(|&(x, _)| p.x == x)
+            .map_or(0, |(_, sign)| sign);
         deck(
             &mut mesh.solid,
             g.bounds(i % g.width, i / g.width).into(),
             base,
             p,
             snow,
+            tip,
         );
         claimed[i] = true;
         mesh.authored_cells[i] = Some("northstar/exposed-northstar-fishing-pier");
@@ -143,7 +154,7 @@ fn pier_deck_snow_is_source_local_and_datum_safe() {
     let mut clear = SurfaceMeshData::default();
     let mut snow = SurfaceMeshData::default();
     for (out, winter) in [(&mut clear, false), (&mut snow, true)] {
-        deck(out, [0., 8., 0., 8.], 2., IVec2::new(29, 70), winter);
+        deck(out, [0., 8., 0., 8.], 2., IVec2::new(29, 70), winter, 0);
         assert!(
             out.positions
                 .iter()

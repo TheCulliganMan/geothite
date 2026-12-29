@@ -3,8 +3,8 @@
 //! mesh, weather and tree identity remain untouched.
 use super::*;
 use crystal_core::northstar::winona_lots as source;
-#[path = "winona_sugarloaf_art.rs"]
-mod art;
+use crate::mesh::strata::winona::Bluff;
+
 const MAP: &str = "MnWinona";
 const PINES: [[u16; 4]; 4] = [
     [30, 31, 30, 31],
@@ -47,6 +47,7 @@ fn plot(frame: &VisualWorldFrame, cells: &[&VisualTile], g: &GridGeometry) -> Op
             })
         })
         .then_some([l, t])
+        .filter(|_| Bluff::SugarLoaf.ready())
 }
 pub(super) fn reserve(
     frame: &VisualWorldFrame,
@@ -97,11 +98,9 @@ pub(super) fn append(
         [0., 4.],
         [0., 0.10],
         [0., 16.],
-        if snow { art::SNOW } else { [0.26, 0.31, 0.17] },
+        if snow { [0.88, 0.93, 0.97] } else { [0.26, 0.31, 0.17] },
     );
-    for (q, c) in art::bluff(snow) {
-        h.panel(q, c);
-    }
+    Bluff::SugarLoaf.append(h.surface, g, Vec3::new(west, 0., south), snow);
     for y in t..t + 16 {
         claimed[y * g.width + l..y * g.width + l + 4].fill(true);
     }

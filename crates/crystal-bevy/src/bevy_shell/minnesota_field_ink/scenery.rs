@@ -118,7 +118,7 @@ impl Scenery {
         // The native moorings/deck remain visible when the lake freezes.
         if !frozen { self.docks = fishing::docks(&field, window, &mut put); }
         // Include anchors just outside the texture. Otherwise half a branch
-        // or the end of an animal's run would pop in on a camera step.
+        // or the end of a Pokémon's run would pop in on a camera step.
         let end_x = ((window.left + W + 32) / 16).min(i32::from(map.attributes.width) * 2 - 1);
         let end_y = ((window.top + H + 32) / 16).min(i32::from(map.attributes.height) * 2 - 1);
         let plants = understory::Plants::new(&field, layout, tiles, snow, self.morning);

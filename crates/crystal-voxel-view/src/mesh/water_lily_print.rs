@@ -40,6 +40,8 @@ pub(super) fn append(
         return true;
     }
     let unit = g.tile_height / SOURCE_TILE_HEIGHT;
+    let phase = ((print.x * 67 + print.y * 129) & 255) as f32 * std::f32::consts::TAU / 256.;
+    let uv = [super::super::shore_ecology::ROOTED_WATER_UV, -1. - phase];
     let colors = print
         .inks
         .map(|[r, g, b]| Color::srgb_u8(r, g, b).to_linear().to_f32_array());
@@ -124,7 +126,7 @@ pub(super) fn append(
             out.positions.extend(points.map(|v| v.to_array()));
             out.normals.extend([normal.to_array(); 3]);
             out.colors.extend([color; 3]);
-            out.uvs.extend([crate::scenery_finish::ATLAS_PAINT_UV; 3]);
+            out.uvs.extend([uv; 3]);
             out.indices.extend([i, i + 1, i + 2]);
         }
     };

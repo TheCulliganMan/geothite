@@ -4,7 +4,7 @@
 
 mod glazing;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use bevy::math::{Quat, Vec3};
 
@@ -83,6 +83,35 @@ fn decode(source: Source<'_>, max_indices: usize, center: Option<Vec3>) -> Optio
 }
 
 impl Piece {
+    /// Soften the lighting at split mineral seams once, before instancing.
+    /// Preserve the artist's smooth normals and the sharp lips of overhangs.
+    pub(crate) fn soften_stone(&mut self) {
+        // Several paint groups may repeat one side of the same crease.
+        // Count that direction only once, irrespective of triangulation.
+        let key = |p: Vec3| p.to_array().map(|v| (v * 4096.).round() as i32);
+        let mut corners = HashMap::<[i32; 3], Vec<Vec3>>::new();
+        for vertex in &self.vertices {
+            let normals = corners.entry(key(vertex.position)).or_default();
+            if !normals.iter().any(|n| n.dot(vertex.normal) > 0.9999) {
+                normals.push(vertex.normal);
+            }
+        }
+        for vertex in &mut self.vertices {
+            let normals = &corners[&key(vertex.position)];
+            if normals.len() < 2 || vertex.emission.max_element() > 0. {
+                continue;
+            }
+            // A rolling surface shares light freely. Across a right angle
+            // borrow just a narrow highlight from the adjoining face.
+            let mut sum = Vec3::ZERO;
+            for &n in normals {
+                let share = ((vertex.normal.dot(n) + 0.10) * 1.20).clamp(0., 1.);
+                sum += n * share;
+            }
+            vertex.normal = sum.try_normalize().unwrap_or(vertex.normal);
+        }
+    }
+
     /// Smallest yaw-independent ground circle about the authored anchor.
     pub(crate) fn radius(&self) -> f32 {
         self.radius
