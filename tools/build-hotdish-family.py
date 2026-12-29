@@ -94,10 +94,17 @@ def hotdish(s,large):
   if large:
    # Golden casserole crust with coarse irregular connected burnt
    # patches around the baked shell, not a smooth monochrome boulder.
-   tile=cos(5*a+7*t)*sin(6*a-11*t)+.24*sin(19*a+8*t)
-   toast=max(0,min(1,(tile-.14)*5.5))
+   # Native rear portrait's large connected toasted masses. Keep the
+   # actual deepest crust point but cut out the popcorn-frequency ripple.
+   radius=sin(pi*t)**.52*(w+6+1.35*cos(3*a+2*t)*sin(3*pi*t))
+   candidate=(radius*math.copysign(abs(x)**.82,x),p[1],radius*math.copysign(abs(f)**.82,f))
+   keep=max(0,min(1,(-p[2]-35)*.24))
+   p=tuple(a0*(1-keep)+b0*keep for a0,b0 in zip(candidate,p))
+   tile=cos(3*a+2*t)*sin(3*a-6*t)+.18*cos(7*a-4*t)
+   toast=max(0,min(1,2.0*(.52-t)+1.15*tile))
    c=mix(AMBER,VIOLET,.97*toast)
-   c=mix(c,WHITE,.28*max(0,min(1,(fleck-.22)*3))*(1-toast))
+   gild=max(0,min(1,(t-.45)*2.6))*max(0,cos(a+.65))**3
+   c=mix(c,WHITE,.43*gild*(1-toast))
   return p,c
  loft(s,'coarse irregular baked potato crust body','body',crust,44,48)
  # Integrated head shape: crisp rind and softened golden molten
@@ -117,9 +124,9 @@ def hotdish(s,large):
    side=max(0,min(1,(abs(x)-.40)*2.6))
    px*=1+.06*side*seam
    zz+=2.0*side*max(0,seam)*q
-   patch=max(0,min(1,(cos(5*a+11*t)*sin(7*a-10*t)-.14)*4))
+   patch=max(0,min(1,(.42-t)*1.5+1.12*cos(3*a+1.5*t)*sin(3*a-5*t)))
    c=mix(AMBER,VIOLET,.91*patch*max(.35,side))
-   c=mix(c,WHITE,.44*max(0,min(1,(fleck-.17)*4))*(1-patch))
+   c=mix(c,WHITE,.42*max(0,min(1,(t-.5)*3))*max(0,f)**2*(1-patch))
   return (px,py,zz),c
  loft(s,'sculpted crisp tot face' if not large else 'molten casserole ogre head','head',head,42,44)
  # Distinct age expression and original dynamic eye/jaw tracks.
@@ -157,9 +164,12 @@ def hotdish(s,large):
     px=dx*cos(turn)-dy*sin(turn);py=dx*sin(turn)+dy*cos(turn)
     py-=4.5*max(0,1-2*t)**2
     shade=mix(VIOLET,AMBER,.26+.35*t+.28*max(0,seam)+.12*fleck if hand else .65+.23*max(0,seam));toast=max(0,min(1,(cos(5*a+8*t)*sin(5*a-13*t)-.12)*2));shade=mix(shade,VIOLET,.76*toast)
-    patch=max(0,min(1,(cos(5*a+9*t)*sin(6*a-13*t)-.12)*4.8))
-    shade=mix(AMBER,VIOLET,.93*patch)
-    shade=mix(shade,WHITE,.32*max(0,min(1,(fleck-.15)*5))*(1-patch))
+    # Broad baked shoulder/hand planes, not hundreds of tiny dark
+    # speckles. Keep original physical limb surfaces and stance.
+    patch=max(0,min(1,(.55-t)*1.65+.95*cos(3*a+2*t)*sin(3*a-4*t)))
+    shade=mix(AMBER,VIOLET,.97*patch)
+    gild=max(0,min(1,(t-.43)*3))*max(0,cos(a-.25*sign))**2
+    shade=mix(shade,WHITE,.38*gild*(1-patch))
     return (c[0]+px,c[1]+py,c[2]+dz),shade
    loft(s,'broad baked casserole arm '+lr,arm,lambda t,a:armshape(t,a),32,34)
    loft(s,'toasted articulated ogre knuckle '+lr,tip,lambda t,a:armshape(t,a,True),30,32)
@@ -176,22 +186,38 @@ def hotdish(s,large):
     if large:
      # Rind is not round smooth nuggets: distinct flattened facets
      # along each chunky edge, same original support and top limits.
-     p=(p[0],p[1],p[2])
-     c=mix(AMBER,VIOLET,.96*max(0,min(1,(-cut-.06)*2.6)))
-     c=mix(c,WHITE,.40*max(0,cut)**5)
+     # These three small side crust roots merge into the main shell.
+     # Leave the largest upper shoulder visible; the lower two are
+     # retained actual head-owned flesh, rather than floating nuggets.
+     previous=p
+     wide=10.8+1.2*cos(3*a+2*t+i)
+     q=sqrt(max(0,1-(2*t-1)**4))*wide
+     p=(sign*(17+3*i-4*t)+q*math.copysign(abs(u)**.73,u),
+        34+12*i+21*t,-8-3*i+q*math.copysign(abs(f)**.72,f))
+     # Keep the authored physical head envelope at the narrow old
+     # lateral and rear extreme; the rest of the mass stays embedded.
+     keep=max(0,min(1,max((abs(previous[0])-36)*.65,(-previous[2]-26)*.40)))
+     p=tuple(a0*(1-keep)+b0*keep for a0,b0 in zip(p,previous))
+     toast=max(0,min(1,(.58-t)*1.8+.78*cos(2*a+2*t+i)))
+     c=mix(AMBER,VIOLET,.97*toast)
+     c=mix(c,WHITE,.35*max(0,t-.35)*max(0,u*sign)*(1-toast))
     return p,c
    loft(s,'irregular intact crisp potato ridge '+lr+str(i),'head',crisp,26,28)
    if large:
     def tot(t,a):
      f=sin(a);x=cos(a);ridge=sin(6*a+13*t+i);crumb=cos(13*a+17*t)*cos(19*t-3*a)
-     q=max(0,1-(2*t-1)**6)**.42*(10.8+1.1*ridge+.48*crumb)
-     p=(sign*(12+i*5)+3*sign*t+x*q,67-6*i+27*t,1-13*i+q*f)
-     # Chunky squared baked tots with deep crumbling baked splits,
-     # actual relief on crest rather than toy spheres.
-     p=(p[0],p[1],p[2]+q*.12*f*max(0,ridge)*sin(pi*t))
-     patch=max(0,min(1,(cos(4*a+7*t)*sin(5*a-6*t)-.10)*4.1))
-     c=mix(AMBER,VIOLET,.95*patch)
-     c=mix(c,WHITE,.37*max(0,crumb)**3*(1-patch))
+     # Six real original crest bones/parts become three connected
+     # paired broad casserole masses with large faceted upper planes:
+     # central top, middle rear shoulders and low rear crust.
+     q=max(0,1-(2*t-1)**4)**.42*(14.9+1.65*cos(3*a+4*t+i)+.45*cos(7*a+3*t))
+     cx=sign*(7+4*i+2*t)
+     cy=67-6*i+27*t
+     cz=1-10*i
+     p=(cx+q*math.copysign(abs(x)**.63,x),cy,cz+q*math.copysign(abs(f)**.65,f))
+     patch=max(0,min(1,(.61-t)*1.85+.84*cos(2*a+2*t+i)*sin(2*a-3*t)))
+     c=mix(AMBER,VIOLET,.96*patch)
+     gild=max(0,min(1,(t-.41)*2.7))*max(0,cos(a+.5))**2
+     c=mix(c,WHITE,.46*gild*(1-patch))
      return p,c
     loft(s,'baked tater tot crown/back ridge '+lr+str(i),'crest',tot,26,28)
     ell(s,'golden crunchy knuckle segment '+lr+str(i),tip,(sign*(w+2+6*i),26,24),(5,9,5),AMBER,shade=False,n=12,m=18)

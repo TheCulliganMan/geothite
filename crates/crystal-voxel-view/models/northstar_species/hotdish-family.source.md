@@ -63,3 +63,12 @@ All 45 adult parts retain original joint owners, actual native whole,
 head/eye and floor bounds, 14,080 vertices and 27,980 triangles. Totlit
 decoded source exact unchanged. Direct root and bounds guard checks
 actual mesh intersection. Source CPU comparison is not native gameplay.
+
+Actual e410 native lead-side review showed the prior dense high-frequency
+crust reads as popcorn. Adult source repaints baked relief into coherent
+large rust/gold planes and merges the top two pairs of original crown
+sections through real interpenetrating closed surfaces. Lower crown
+and six side masses are physically embedded into the head/body rather
+than disconnected-looking nuggets. Original eyes, mouth, tooth geometry,
+limb motion and feet remain. Native follow-up required; CPU comparison
+is solely evaluated source geometry.
