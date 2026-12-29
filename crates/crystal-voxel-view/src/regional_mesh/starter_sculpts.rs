@@ -3138,6 +3138,44 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn pipulse_asymmetric_ivory_crest_and_real_blue_gold_counterweight() {
+        let parts:Vec<_>=RHYTHM.parts.iter().filter(|p|p.species=="pipulse").collect();
+        assert_eq!(parts.len(),15);
+        let get=|name:&str|*parts.iter().find(|p|p.name==name).unwrap();
+        let body=get("rounded pulse torso");let head=get("sculpted rhythm skull");
+        let crest=get("sweeping rhythm crest");let ear=get("short opposite counter-ear");
+        let tail=get("curved beat-tail stem");let weight=get("beat counterweight");
+        let span=|p:&Part,j:usize|p.positions.iter().map(|v|v[j]).fold(f32::NEG_INFINITY,f32::max)
+            -p.positions.iter().map(|v|v[j]).fold(f32::INFINITY,f32::min);
+        let count=|p:&Part,j:usize|p.pigments.iter().filter(|w|w[j]>0.5).count();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        assert!(count(head,0)>150&&count(head,1)>90&&count(head,2)>500);
+        assert!(count(body,1)>140&&count(body,0)>280);
+        assert!(count(crest,0)>320&&count(crest,1)>350&&span(crest,1)>1.5*span(crest,2));
+        assert!(count(ear,2)>290&&count(ear,1)>150);
+        assert!(span(weight,2)<0.5*span(weight,0)&&count(weight,1)>300&&count(weight,2)>300);
+        assert!(crest.positions.iter().filter(|&&v|inside(head,v)).count()>70);
+        assert!(ear.positions.iter().filter(|&&v|inside(head,v)).count()>75);
+        assert!(tail.positions.iter().filter(|&&v|inside(body,v)).count()>80);
+        assert!(tail.positions.iter().filter(|&&v|inside(weight,v)).count()>90);
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let(lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-34.,0.04375,-40.),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(34.,96.38275,30.),0.00001));
+    }
+
     #[test]
     fn contrakett_actual_flat_snorkel_bright_carapace_and_four_rooted_webs() {
         let selected:Vec<_>=SOFTSHELLS.parts.iter().filter(|p|p.species=="contrakett").collect();
