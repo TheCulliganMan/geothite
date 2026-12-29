@@ -5196,7 +5196,7 @@ struct RenderedViewport {
     /// Generation of every actual contributor's source art, recorded only
     /// with a validated visual basis. A pack/cache reload forces full scan.
     #[cfg(feature = "voxel-view")]
-    visual_overlap_art_generations: Option<Vec<AssetId<Image>>>,
+    visual_overlap_identity: Option<source_window::RebaseIdentity>,
     #[cfg(all(test, feature = "voxel-view"))]
     visual_overlap_reused: usize,
     /// Whether the retained optional-renderer data was built for an active
