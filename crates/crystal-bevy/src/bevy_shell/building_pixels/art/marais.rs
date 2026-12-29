@@ -72,9 +72,40 @@ impl Front {
         }
     }
 
+    /// The five fixed native waterfront fronts have separate roof planes,
+    /// skylights, roof signs and flags in their authored bitmap. A roof-only
+    /// silhouette mask augments the older narrow ledges. It cannot reach the
+    /// optical glass, sign letters, pennants, dark outlines or lower walls.
+    fn roof_powder_ink(self,x:usize,y:usize,key:u8)->Option<Ink>{
+        let (owns,deep)=match self {
+            Self::Station=>((13..=18).contains(&y)&&(12..=83).contains(&x)&&!(44..=49).contains(&x)&&matches!(key,b'Q'|b'R'|b'S'),y<=15),
+            Self::Clinic=>((8..=16).contains(&y)&&matches!(key,b'v'|b'w'|b'x'|b'y'),y<=12),
+            Self::Market=>(((14..=16).contains(&y)&&matches!(key,b'Y'))
+                ||((17..=21).contains(&y)&&((8..=9).contains(&x)||(14..=15).contains(&x)||(31..=33).contains(&x)||(55..=57).contains(&x))&&matches!(key,b'Y'|b'Z')),y<=16),
+            Self::Studio=>((((10..=13).contains(&y)&&x<43)
+                ||((14..=22).contains(&y)&&x<14)
+                ||((18..=24).contains(&y)&&(42..=55).contains(&x)))&&matches!(key,b'v'|b'w'|b'x'|b'y'),y<=13||x>=42&&y<=19),
+            Self::Fish=>((((12..=17).contains(&y)&&!(16..=30).contains(&x))
+                ||((18..=21).contains(&y)&&(x<=15||x>=55)))&&matches!(key,b'Q'|b'R'|b'S'),y<=14),
+        };
+        if !owns {return None;}
+        // The narrow original tile seams remain visible through the thinner
+        // lower powder courses. Broken drifts are continuous within each roof.
+        Some(if deep {if key==b'Q'||key==b'x'||key==b'y'||key==b'Y'{0xdbeef1}else{SNOW}}
+            else if (x+y*3)%11<7 {ICE}else{0xc3dce7})
+    }
+
+    fn roof_powder(self,sprite:&mut Sprite){
+        sprite.depth=EAVE;
+        for (y,row) in self.rows().iter().enumerate() { for(x,key)in row.bytes().enumerate(){
+            if let Some(ink)=self.roof_powder_ink(x,y,key){sprite.dot(x as i32,y as i32,ink);}
+        }}
+    }
+
     // Split the drifts around the flagpole, signs and skylights. The narrow
     // ledges collect just a rim of powder above a blue shadow.
     fn snow_caps(self, sprite: &mut Sprite) {
+        self.roof_powder(sprite);
         sprite.depth = EAVE;
         let ledges: &[(i32, i32, i32)] = match self {
             Self::Station => {
@@ -219,6 +250,27 @@ fn color(key: u8) -> Ink {
 mod tests {
     use super::{Front, Kind, Plot, color, facade_seed, front};
 
+    #[test]
+    fn native_roof_powder_does_not_touch_the_five_marais_signs_glass_flags_or_wall_pixels(){
+        use super::super::{CLEAR,Fixtures,Sprite,PINE,CEDAR};
+        use super::{EAVE,LIT};
+        for (site,width,min) in [(Front::Station,96,300),(Front::Clinic,64,260),(Front::Market,64,110),(Front::Studio,64,150),(Front::Fish,64,115)]{
+            for night in [false,true] {
+                let mut sprite=Sprite{depth:EAVE,w:width,h:64,door:24,kind:Kind::House,double:false,seed:0,snow:false,night,roof:PINE,wall:CEDAR,pixels:vec![CLEAR;(width*64)as usize],fixtures:Fixtures::default()};
+                site.paint(&mut sprite,false);let clear=sprite.pixels.clone();
+                site.roof_powder(&mut sprite);let mut count=0;
+                for (y,row) in site.rows().iter().enumerate(){for(x,key)in row.bytes().enumerate(){
+                    let i=y*width as usize+x;
+                    if let Some(ink)=site.roof_powder_ink(x,y,key){
+                        assert!(y<=24&&!matches!(key,b'.'|b'K'|b'J'|b'N'|b'O'|b'W'|b'I'|b'L'|b'M'|b'e'|b'f'|b'A'|b'B'));
+                        assert_eq!(sprite.pixels[i],EAVE|ink);assert!(clear[i]&LIT==0);assert_ne!(sprite.pixels[i],clear[i]);count+=1;
+                    }else{assert_eq!(sprite.pixels[i],clear[i],"unowned pixel {site:?} {x},{y}");}
+                }}
+                assert!(count>=min,"{site:?} has {count} actual roof mask pixels");
+                eprintln!("{site:?} native roof powder {count} pixels");
+            }
+        }
+    }
     #[test]
     fn rear_clearance_and_sides_stay_inside_the_collision_plot() {
         for site in [

@@ -777,6 +777,45 @@ mod tests {
     }
 
     #[test]
+    #[ignore="set CRYSTAL_INTERIOR_PACK to exact native Minnesota content"]
+    fn grand_marais_five_roof_masks_keep_exact_original_native_streetfronts() -> anyhow::Result<()> {
+        use crystal_assets::AssetRoot;
+        use crystal_runtime::CrystalRuntime;
+        use crystal_core::world::{collision::{permissions,sample_raw_collision},map::{OverworldMapData,TilePosition}};
+        let path=std::path::PathBuf::from(std::env::var("CRYSTAL_INTERIOR_PACK")?);
+        let root=AssetRoot::new(path.parent().expect("pack directory"));
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,crystal_assets::read_loaded_verified_compiled_game_pack(&path)?)?;
+        let source=&runtime.data().maps["MnGrandMarais"];assert_eq!((source.attributes.width,source.attributes.height),(20,19));assert_eq!(source.attributes.tileset_name,"mn_marais_shore");
+        let sheet=&runtime.data().tilesets["mn_marais_shore"];
+        let tileset=RuntimeTilesetCatalogSnapshot{tileset_id:source.attributes.tileset_name.clone(),collision:sheet.collision.clone(),palette_map:sheet.palette_map.clone()};
+        let map=RuntimeMapCatalogSnapshot{map_name:source.id.clone(),id:source.id.clone(),attributes:source.attributes.clone(),metadata:None,scenes:Default::default(),events:source.events.clone(),objects:Vec::new(),blocks:source.blocks.clone()};
+        let raw=OverworldMapData::from_attributes("MnGrandMarais",&source.attributes,source.blocks.clone());let collision=runtime.data().tileset_collision("mn_marais_shore")?;
+        let plots=build(&map,&tileset);let mut owned=0;
+        for (target,x,y,w,offset,kind,recipe,min) in [
+            ("MN_GRAND_MARAIS_FIELD_STATION",4,4,6,2,Kind::Lodge,&[0x8e,0x8f,0x90,0x91,0x92,0x93][..],300),
+            ("MN_GRAND_MARAIS_POKECENTER",14,6,4,1,Kind::Clinic,&[0x94,0x95,0x97,0x98][..],260),
+            ("MN_GRAND_MARAIS_MART",20,6,4,1,Kind::Market,&[0x96,0x95,0x99,0x9a][..],110),
+            ("MN_GRAND_MARAIS_ARTIST_HOUSE",8,12,4,1,Kind::House,&[0x9b,0x9c,0x9e,0x9f][..],150),
+            ("MN_GRAND_MARAIS_FISHER_HOUSE",26,12,4,1,Kind::Harbor,&[0x9d,0x95,0xa0,0xa1][..],115),
+        ] {
+            let mut i=0;for by in y/2..y/2+2{for bx in x/2..(x+w)/2{assert_eq!(source.blocks[(by*20+bx)as usize],recipe[i]);i+=1;}}
+            assert_eq!(i,recipe.len());let door=(x+offset,y+3);
+            assert!(source.events.warps.iter().any(|e|(i32::from(e.x),i32::from(e.y))==door&&e.target_map==target));
+            for ty in y..y+4{for tx in x..x+w{assert_eq!(sample_raw_collision(&raw,&collision,TilePosition::new(tx as i16,ty as i16)).unwrap().permission,if (tx,ty)==door{permissions::DOOR}else{permissions::WALL});owned+=1;}}
+            let p=plots.iter().find(|p|p.seed==super::facade_seed(target)).expect("original Grand Marais waterfront plot");
+            assert_eq!((p.x,p.y,p.width,p.height,p.full_height,p.door,p.kind),(x*2,y*2,w*2,8,64,offset*16+8,kind));
+            for light in ["day","nite"]{
+                let clear=super::super::art::draw(super::Plot{snow:false,..*p},light);
+                let winter=super::super::art::draw(super::Plot{snow:true,..*p},light);
+                assert_eq!(clear.len(),(w*16*64)as usize);assert_eq!(clear.len(),winter.len());
+                let changed=clear[..(w*16*25)as usize].iter().zip(winter.iter()).filter(|(a,b)|a!=b).count();
+                assert!(changed>=min,"{target} exposed native roof {changed}");
+            }
+        }assert_eq!(owned,88);Ok(())
+    }
+
+
+    #[test]
     #[ignore="set CRYSTAL_INTERIOR_PACK to the exact native Minnesota pack"]
     fn duluth_three_working_roofs_match_native_addresses_recipes_and_four_climates() -> anyhow::Result<()> {
         use crystal_assets::AssetRoot;
