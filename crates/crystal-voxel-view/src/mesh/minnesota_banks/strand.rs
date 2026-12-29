@@ -713,6 +713,177 @@ fn route13_spring_rim(
     }
 }
 
+// The modeled, all-WATER Route15 rock ink is excluded from generic strand
+// dressing. Add only intermittent low mineral relief inside its own cap.
+const SHINER_MAP: &str = "MnR15C00R00";
+fn shiner_reserved(p: IVec2) -> bool {
+    use crystal_core::{northstar::winter_water, world::map::TilePosition};
+    let [x, z] = p.to_array();
+    ((72..96).contains(&x) && (48..62).contains(&z)) // bridge, rails, sills
+        || ((68..84).contains(&x) && (28..32).contains(&z)) // extended pier+sill
+        || {
+            let movement=TilePosition::new(x.div_euclid(2) as i16,z.div_euclid(2) as i16);
+            winter_water::ice_hole(SHINER_MAP,movement,64,36)
+                || winter_water::ice_shack_origin(SHINER_MAP,movement).is_some()
+        }
+}
+fn shiner_local(frame: &VisualWorldFrame, t: &VisualTile) -> Option<IVec2> {
+    if t.priority
+        || frame.source_map_at(t.column, t.row) != SHINER_MAP
+        || frame.scenery_map_at(t.column, t.row) != SHINER_MAP
+    {
+        return None;
+    }
+    let q = IVec2::new(t.column as i32, t.row as i32);
+    let p = frame.source_grid_origin_at(t.column, t.row) + q;
+    (p == frame.scenery_grid_origin_at(t.column, t.row) + q
+        && (0..128).contains(&p.x)
+        && (0..72).contains(&p.y)
+        && [t.source.subtile_column, t.source.subtile_row]
+            == p.to_array().map(|v| v.rem_euclid(4) as u8)
+        && !shiner_reserved(p))
+    .then_some(p)
+}
+fn shiner_cap_contact(
+    frame: &VisualWorldFrame,
+    cap: &VisualTile,
+    wet: &VisualTile,
+    cap_shape: CellShape,
+    wet_shape: CellShape,
+    owner: Option<&str>,
+) -> Option<IVec2> {
+    use crystal_render_api::shiner_shore as raw;
+    if owner != Some("northstar/shiner-native-shore")
+        || cap_shape != CellShape::ShoreBand
+        || wet_shape != CellShape::Water
+        || cap.animation_frames.is_some()
+        || cap.source.tileset_id.as_ref() != raw::BANK
+        || wet.source.tileset_id.as_ref() != "johto"
+        || wet.source.metatile_id != 0x35
+        || wet.source.tile_index != 0x14
+    {
+        return None;
+    }
+    let p = shiner_local(frame, cap)?;
+    let q = shiner_local(frame, wet)?;
+    let s = &cap.source;
+    if (p - q).abs().element_sum() != 1
+        || !raw::bank_phase(s.metatile_id, s.subtile_column, s.subtile_row, s.tile_index)
+        || !raw::site(s.metatile_id, p.x, p.y)
+        || minnesota::frame_snow_cover(frame, SHINER_MAP, p.as_vec2().to_array()) > 0.45
+    {
+        return None;
+    }
+    Some(p)
+}
+fn append_shiner_cap_relief(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    grid: &GridGeometry,
+) {
+    if grid.width == 0
+        || cells.len() != grid.width * grid.height
+        || shapes.len() != cells.len()
+        || mesh.authored_cells.len() != cells.len()
+        || mesh.footing_heights.len() != cells.len()
+    {
+        return;
+    }
+    for (i, &cap) in cells.iter().enumerate() {
+        if mesh.authored_cells[i] != Some("northstar/shiner-native-shore") {
+            continue;
+        }
+        let (x, z) = (i % grid.width, i / grid.width);
+        // A full ring prevents the selected shore side changing with crop.
+        if x == 0 || z == 0 || x + 1 >= grid.width || z + 1 >= grid.height {
+            continue;
+        }
+        for dir in Direction::ALL {
+            let (dx, dz) = dir.offset();
+            let j =
+                z.checked_add_signed(dz).unwrap() * grid.width + x.checked_add_signed(dx).unwrap();
+            if mesh.authored_cells[j].is_some() {
+                continue;
+            }
+            let Some(p) = shiner_cap_contact(
+                frame,
+                cap,
+                cells[j],
+                shapes[i],
+                shapes[j],
+                mesh.authored_cells[i],
+            ) else {
+                continue;
+            };
+            // Stable source coordinates produce irregular gaps and scale.
+            let hash = p.x.wrapping_mul(73856093) ^ p.y.wrapping_mul(19349663);
+            let seed = hash.rem_euclid(97) as f32 / 96.;
+            if seed < 0.39 {
+                break;
+            }
+            let detail = (meadow_noise(p.x as f32 * 1.73 + 17., p.y as f32 * 1.19 - 31.) + 0.5)
+                .clamp(0., 1.);
+            let (w, e, n, s) = grid.bounds(x, z);
+            let out = Vec3::new(
+                dx as f32 * grid.tile_width,
+                0.,
+                dz as f32 * grid.tile_height,
+            );
+            let center = Vec3::new((w + e) * 0.5, mesh.footing_heights[i], (n + s) * 0.5);
+            let edge = Edge {
+                origin: center + out * 0.5,
+                along: Vec3::new(
+                    -dz as f32 * grid.tile_width,
+                    0.,
+                    dx as f32 * grid.tile_height,
+                ),
+                out,
+                up: Vec3::Y * grid.tile_height,
+                lip: 0.,
+                rise: 0.,
+                span: [-0.495, 0.495],
+            };
+            let shade = granite(
+                Habitat::at(SHINER_MAP, p.as_vec2().to_array()),
+                0.49 + detail * 0.36,
+            );
+            let first = mesh.solid.positions.len();
+            edge.stone(
+                &mut mesh.solid,
+                [(seed - 0.5) * 0.29, -0.44 + detail * 0.10],
+                [0.18 + detail * 0.11, 0.12 + seed * 0.055],
+                0.075 + seed * 0.09,
+                detail,
+                [shade, shade * 1.16 + Vec3::splat(0.024)],
+            );
+            if seed > 0.81 {
+                let shade = shade * 0.88;
+                edge.stone(
+                    &mut mesh.solid,
+                    [-0.32, -0.66],
+                    [0.075, 0.07],
+                    0.052 + detail * 0.027,
+                    1. - detail,
+                    [shade, shade * 1.19],
+                );
+            }
+            for (position, uv) in mesh.solid.positions[first..]
+                .iter()
+                .zip(&mut mesh.solid.uvs[first..])
+            {
+                *uv = ledge_finish::cliff_material_uv(
+                    *position,
+                    grid,
+                    frame.source_grid_origin_at(cap.column, cap.row).to_array(),
+                );
+            }
+            break;
+        }
+    }
+}
+
 pub(in crate::mesh) fn finish(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -720,6 +891,7 @@ pub(in crate::mesh) fn finish(
     shapes: &[CellShape],
     grid: &GridGeometry,
 ) {
+    append_shiner_cap_relief(mesh, frame, cells, shapes, grid);
     route13_spring_rim(mesh, frame, cells, shapes, grid);
     finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
     let open = |i: usize| {
@@ -900,6 +1072,110 @@ pub(in crate::mesh) fn finish(
         }
     }
 }
+#[cfg(test)]
+mod shiner_cap_tests {
+    use super::*;
+    use crate::mesh::tests::{frame, source_with_tile};
+    #[test]
+    fn shiner_native_cap_relief_preserves_clear_water_winter_ice_and_exact_footprints() {
+        // Current $94 at block(13,1), rock glyph(3,0) = (55,4).
+        // Real east neighbor (56,4), $94 glyph $94 projects to $35/$14.
+        let mut cap = source_with_tile(0x94, 3, 0, 0x33);
+        cap.tileset_id = crystal_render_api::shiner_shore::BANK.into();
+        let wet = source_with_tile(0x35, 0, 0, 0x14);
+        let mut sources = vec![source_with_tile(1, 0, 0, 6); 9];
+        sources[4] = cap;
+        sources[5] = wet;
+        let mut f = frame(3, 3, sources);
+        f.map_id = SHINER_MAP.into();
+        f.grid_origin = IVec2::new(54, 3);
+        f.snow_ground = Some(false);
+        let g = GridGeometry {
+            width: 3,
+            height: 3,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut shapes = vec![CellShape::Flat; 9];
+        shapes[4] = CellShape::ShoreBand;
+        shapes[5] = CellShape::Water;
+        let mut claims = vec![None; 9];
+        claims[4] = Some("northstar/shiner-native-shore");
+        let original = TerrainMeshData {
+            footing_heights: vec![5.; 9],
+            authored_cells: claims,
+            ..Default::default()
+        };
+        let draw = |f: &VisualWorldFrame, mut m: TerrainMeshData| {
+            let refs = f.tiles.iter().collect::<Vec<_>>();
+            append_shiner_cap_relief(&mut m, f, &refs, &shapes, &g);
+            m
+        };
+        let result = draw(&f, original.clone());
+        assert!(!result.solid.positions.is_empty());
+        assert_eq!(result.footing_heights, original.footing_heights);
+        assert_eq!(result.authored_cells, original.authored_cells);
+        assert_eq!(result.textured, original.textured);
+        assert!(
+            result
+                .solid
+                .positions
+                .iter()
+                .all(|p| (8.0..16.).contains(&p[0])
+                    && (8.0..16.).contains(&p[2])
+                    && (4.40..6.40).contains(&p[1]))
+        );
+        // Source identity and clear-only guard must defeat near-misses.
+        for change in 0..7 {
+            let mut bad = f.clone();
+            match change {
+                0 => bad.snow_ground = Some(true),
+                1 => bad.tiles[5].source.tileset_id = "mn_live_ice".into(),
+                2 => bad.tiles[5].source.tileset_id = "mn_live_ice_hole".into(),
+                3 => bad.tiles[5].source.tileset_id = "mn_live_ice_shack".into(),
+                4 => bad.tiles[4].source.tile_index = 0x54,
+                5 => bad.tiles[4].priority = true,
+                _ => bad.map_id = "MnR15C00R01".into(),
+            }
+            assert!(
+                draw(&bad, original.clone()).solid.positions.is_empty(),
+                "near-miss {change}"
+            );
+        }
+        let mut no_claim = original.clone();
+        no_claim.authored_cells[4] = None;
+        assert!(draw(&f, no_claim).solid.positions.is_empty());
+        let mut claimed_wet = original.clone();
+        claimed_wet.authored_cells[5] = Some("northstar/shiner-blooms");
+        assert!(draw(&f, claimed_wet).solid.positions.is_empty());
+        for x in 72..96 {
+            for z in 48..62 {
+                assert!(shiner_reserved(IVec2::new(x, z)));
+            }
+        }
+        for x in 68..84 {
+            for z in 28..32 {
+                assert!(shiner_reserved(IVec2::new(x, z)));
+            }
+        }
+        for (x, z) in [(25, 2), (33, 8), (37, 21), (39, 32)] {
+            for dz in 0..2 {
+                for dx in 0..2 {
+                    assert!(shiner_reserved(IVec2::new(2 * x + dx, 2 * z + dz)));
+                }
+            }
+        }
+        for z in 20..24 {
+            for x in 64..68 {
+                assert!(shiner_reserved(IVec2::new(x, z)));
+            }
+        }
+        assert!(!shiner_reserved(IVec2::new(55, 4)));
+    }
+}
+
 #[cfg(test)]
 mod mankato_pond_tests {
     use super::*;
