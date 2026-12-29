@@ -91,7 +91,9 @@ def carve(m):
         m.join("Core|Rib|Lock|Fort", (1.05, 1.11, 1.05), "floor")
         if name == "Castorock":
             m.shape("Ivory", (.92, .86, 1.), "top")
-            m.tint("Rib|Crown|Plate", "ae8753", .5, "ba996d")
+            # Preserve the authored broad fossil cleavage planes and dark
+            # intersecting stone faults rather than glazing them into pelt.
+            m.tint("Rib|Crown|Plate", "ae8753", .14, "ba996d")
         else:
             m.shape("Ivory", (1.04, 1.12, 1.1), "top")
             m.tint("Core|Lock|Boulder", "304363", .71, "52637b")
