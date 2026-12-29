@@ -139,6 +139,21 @@ pub(super) fn former_shores_source(name:&str,bank:&str,block:u16,art:&[u8],glyph
         &&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
         &&roles.iter().map(String::as_str).eq(["WALL";4])
 }
+
+// Mille Lacs exposes fourteen original private e7 cap glyphs in nine
+// woodland blocks. The original B1 beneath the observatory door at (8,3)
+// was replaced by the public civic building and is deliberately excluded.
+pub(super) fn mille_lacs_source(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],palette:u8,roles:&[String])->bool {
+    if name!="MnMilleLacs"||bank!="mn_headwaters"||glyph!=0xe7||palette!=8
+        ||!roles.iter().map(String::as_str).eq(["WALL";4]){return false;}
+    let(expected,recipe)=match (u.div_euclid(4),v.div_euclid(4)){
+        (5,4)|(3,9)|(3,17)=>(0xb1,[254,253,254,252,251,250,251,250,231,230,231,230,233,232,233,232]),
+        (11,3)|(5,5)|(2,12)|(2,15)=>(0xb2,[254,253,254,252,251,250,251,250,231,230,251,250,233,232,249,248]),
+        (1,7)|(4,11)=>(0xb7,[247,246,254,253,245,244,251,250,231,230,231,230,233,232,233,232]),
+        _=>return false,
+    };
+    block==expected&&art==recipe&&recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]==glyph
+}
 pub(super) fn paint_private_stock(tile:&mut BattleTransitionTile,light:Light)->bool {
     let expected=match light{
         Light::Day=>[[222,255,222],[255,199,133],[205,76,71],[112,43,60]],
@@ -166,6 +181,25 @@ mod tests {
             }
         }
         assert_eq!(count,2);
+}
+
+    #[test]fn mille_lacs_fourteen_caps_exclude_observatory_source_donors(){
+        let b1=[254,253,254,252,251,250,251,250,231,230,231,230,233,232,233,232];
+        let b2=[254,253,254,252,251,250,251,250,231,230,251,250,233,232,249,248];
+        let b7=[247,246,254,253,245,244,251,250,231,230,231,230,233,232,233,232];
+        let roles=vec!["WALL".to_owned();4];let mut count=0;
+        for(bx,by,b,recipe,visible)in[(5,4,0xb1,b1,true),(3,9,0xb1,b1,true),(3,17,0xb1,b1,true),
+            (11,3,0xb2,b2,true),(5,5,0xb2,b2,true),(2,12,0xb2,b2,true),(2,15,0xb2,b2,true),
+            (1,7,0xb7,b7,true),(4,11,0xb7,b7,true),(8,3,0xb1,b1,false)] {
+            for(i,&g)in recipe.iter().enumerate(){let p=[bx*4+i as i32%4,by*4+i as i32/4];
+                let found=mille_lacs_source("MnMilleLacs","mn_headwaters",b,&recipe,g,p,8,&roles);
+                assert_eq!(found,visible&&g==0xe7);
+                assert!(!mille_lacs_source("MnMilleLacs","johto",b,&recipe,g,p,8,&roles));
+                assert!(!mille_lacs_source("MnMilleLacs","mn_headwaters",b,&recipe,g,p,8,&vec!["FLOOR".to_owned();4]));
+                if found{count+=1;}
+            }
+        }
+        assert_eq!(count,14);
     }
     #[test]fn nine_brainerd_caps_leave_four_hidden_building_donors_untouched(){
         let aa=[203,202,203,201,200,159,200,159,127,126,200,159,125,124,158,157];

@@ -3648,6 +3648,54 @@ fn route19_native_northern_nine_mushrooms_collect_powder() -> Result<()> {
 
 #[test]
 #[ignore="requires MN_BADGE_TRAILS_PACK"]
+fn mille_lacs_native_fourteen_caps_keep_observatory_lamp_and_powder() -> Result<()> {
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnMilleLacs";let bank="mn_headwaters";let m=&runtime.data().maps[name];assert_eq!(m.attributes.tileset_name,bank);
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("Mille Lacs native cap recipe")?;
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("Mille Lacs native cap mask")?;
+    let mask=[0xff,0xff,0xff,0xff,0xff,0xe7,0xeb,0xc7,0xd3,0xef,0xef,0xfc,0xfd,0xb8,0xba,0xfd];
+    assert_eq!(&gfx[0xe7*16..0xe8*16],&mask);
+    let sites=[(11,3,0xb2,8),(5,4,0xb1,8),(5,4,0xb1,10),(5,5,0xb2,8),(1,7,0xb7,8),(1,7,0xb7,10),(3,9,0xb1,8),(3,9,0xb1,10),(4,11,0xb7,8),(4,11,0xb7,10),(2,12,0xb2,8),(2,15,0xb2,8),(3,17,0xb1,8),(3,17,0xb1,10)];
+    assert_eq!(runtime.data().tilesets[bank].palette_map[0xe7],8);
+    assert_eq!(m.blocks[3*usize::from(m.attributes.width)+8],0xa4);
+    assert_eq!(layout[0xb1*16+8],0xe7);assert_eq!(layout[0xb1*16+10],0xe7);
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+    for (date,hour,frozen) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let mut p=if hour==22{[[123,115,198],[173,140,160],[125,78,109],[24,41,82]]}else{[[222,255,222],[255,199,133],[205,76,71],[112,43,60]]};
+        if frozen{(p[0],p[3])=if hour==22{([150,177,212],[21,42,90])}else{([236,247,254],[35,72,94])};}
+        for (bx,by,b,j) in sites {
+            assert_eq!(m.blocks[by*usize::from(m.attributes.width)+bx],b);assert_eq!(layout[usize::from(b)*16+j],0xe7);
+            assert!(runtime.data().tilesets[bank].collision[&format!("{b:02x}")].iter().all(|r|r=="WALL"));
+            for y in 0..8 {for x in 0..8 {
+                let mut i=((mask[y*2]>>(7-x))&1)|(((mask[y*2+1]>>(7-x))&1)<<1);
+                if frozen&&i==1&&[(3,2),(4,2),(2,3),(6,5),(7,5),(1,6),(5,6)].contains(&(x,y)){i=0;}
+                let actual=&pixels.get_pixel((bx*32+j%4*8+x)as u32,(by*32+j/4*8+y)as u32).0[..3];
+                let mut expected=p[i as usize];
+                // Civic right-hand lantern: exact pool(346,114,12,12,GOLD,110).
+                // Preserve the original dithered pool on every snowy pixel.
+                if hour==22&&(bx,by,j)==(11,3,8){
+                    let dx=x as i32+6;let dy=y as i32-2;
+                    let radius=12i32.pow(4);let d=(dx*12).pow(2)+(dy*12).pow(2);
+                    if d<radius{
+                        let weight=((radius-d)*110/radius+16*((dx^dy)&1))/16*16;
+                        for(c,lamp)in expected.iter_mut().zip([255,191,83]){
+                            *c=(i32::from(*c)+(lamp-i32::from(*c))*weight/256)as u8;
+                        }
+                    }
+                }
+                assert_eq!(actual,expected,"Mille Lacs cap ({bx},{by}) snow={frozen} hour={hour} glyph ({x},{y})");
+            }}
+        }
+    }
+    Ok(())
+}
+
+/// The native Brainerd forest exposes nine caps; four raw donor glyphs
+/// are hidden behind authored buildings and must stay their real roofs.
+
+#[test]
+#[ignore="requires MN_BADGE_TRAILS_PACK"]
 fn former_shores_native_two_mushrooms_keep_clear_and_collect_powder() -> Result<()> {
     let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
     let name="MnFormerShores";let bank="mn_prairie_headwaters";let m=&runtime.data().maps[name];assert_eq!(m.attributes.tileset_name,bank);
