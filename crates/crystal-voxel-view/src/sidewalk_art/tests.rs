@@ -57,7 +57,10 @@ fn every_street_gets_its_own_openwork_picture() {
         let view = block(site);
         assert!(site.position(&view, &[0.; 16]).is_some(), "{}", site.map);
     }
-    assert_eq!(towns.len(), 20);
+    assert_eq!(towns.len(), 19);
+    // Moorhead's native millwheel at (18,13) is the only centerpiece.
+    // The removed extra wheat mural centered at (19,13) overlapped it.
+    assert!(!STREETS.iter().any(|s| s.map == "MnMoorhead"));
 }
 
 #[test]

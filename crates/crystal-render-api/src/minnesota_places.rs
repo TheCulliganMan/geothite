@@ -74,6 +74,11 @@ pub fn mankato_print(print: &Print) -> Option<MankatoPrint> {
 /// Only the three authored Mankato stone slab prints, not generic paths.
 pub fn mankato_slab_print(print:&Print)->bool {outdoors::mankato_slab_print(print)}
 
+/// Exact original Moorhead clinic, market and millwheel paving seals.
+pub fn moorhead_paving_seal(print: &Print) -> Option<MankatoPrint> {
+    outdoors::moorhead_paving_seal(print)
+}
+
 /// Exact original Winona clinic and market enamel paving seals.
 pub fn winona_service_seal(print: &Print) -> Option<MankatoPrint> {
     outdoors::winona_service_seal(print)

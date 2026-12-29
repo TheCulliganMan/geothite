@@ -118,25 +118,6 @@ pub(super) const CONEFLOWER: &str = "
 .......H
 ";
 
-pub(super) const WHEAT: &str = "
-........T
-....Y..TYT..Y
-..TYT..TYT..TYT
-..TYO...T...OYT
-..TOT.TYTYT.TOT
-..T..TOYTYOT..T
-.TYTT.OTTTO.TTYT
-.OYOTO.TTT.OTOYO
-..OTYOT.T.TOYTO
-...TOTO.T.OTOT
-.GH..TT.T.TT..HG
-..GGH.TTTTT.HGG
-...HHGGTTTGGHH
-.....DRRRRRD
-......OYOYO
-.....TOYTYOT
-";
-
 pub(super) const ARCHES: &str = "
 ...K...........K
 ..KOK.........KOK

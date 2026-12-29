@@ -1995,6 +1995,17 @@ mod tests {
     }
 }
 
+pub(super) fn moorhead_paving_seal(p: &super::Print) -> Option<super::MankatoPrint> {
+    use super::MankatoPrint::{Care, Millwheel, Shop};
+    let (kind, motif) = match (p.x, p.y) {
+        (17, 9) => (Care, CARE),
+        (25, 13) => (Shop, SHOP),
+        (18, 13) => (Millwheel, MILLWHEEL),
+        _ => return None,
+    };
+    (p.art == motif.art && p.inks == motif.inks).then_some(kind)
+}
+
 pub(super) fn winona_service_seal(p: &super::Print) -> Option<super::MankatoPrint> {
     use super::MankatoPrint::{Care, Shop};
     let (kind, motif) = match (p.x, p.y) {

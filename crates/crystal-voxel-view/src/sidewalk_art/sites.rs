@@ -47,7 +47,6 @@ pub(super) static STREETS: &[Site] = &{
         street("MnWinona", 15, 13, Path, pictures::RIVERBOAT),
         street("MnRochester", 17, 11, Granite, pictures::CARILLON),
         street("MnMankato", 25, 25, Path, pictures::CONEFLOWER),
-        street("MnMoorhead", 19, 13, Granite, pictures::WHEAT),
         street("MnStCloud", 25, 25, Path, pictures::ARCHES),
         street("MnMinneapolis", 53, 11, Path, pictures::MUSIC),
         street("MnMinneapolis", 21, 37, Path, pictures::BIKE),

@@ -468,12 +468,24 @@ pub(super) fn append(
     } else {
         None
     };
+    let moorhead = if owner == "MnMoorhead" {
+        minnesota_places::moorhead_paving_seal(&print)
+    } else {
+        None
+    };
     let rochester = owner == "MnRochester" && minnesota_places::rochester_stone_seams(&print);
-    if owner != "MnMankato" && !winona && !rochester && winona_service.is_none() {
+    if owner != "MnMankato"
+        && !winona
+        && !rochester
+        && winona_service.is_none()
+        && moorhead.is_none()
+    {
         return false;
     }
     let kind = if winona || rochester {
         None
+    } else if moorhead.is_some() {
+        moorhead
     } else if winona_service.is_some() {
         winona_service
     } else {
@@ -499,7 +511,7 @@ pub(super) fn append(
     {
         return true;
     }
-    let wheel = matches!(kind, Some(MankatoPrint::Millwheel));
+    let wheel = moorhead.is_none() && matches!(kind, Some(MankatoPrint::Millwheel));
     let (b, glyph) = if slabs
         || rochester
         || matches!(
@@ -531,6 +543,10 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if moorhead.is_some() {
+                        s.tileset_id.as_ref() == "johto_modern"
+                            && s.metatile_id == 6
+                            && s.tile_index == 47
                     } else if winona_service.is_some() {
                         matches!(s.tileset_id.as_ref(), "johto_glacier_rail" | "johto")
                             && s.metatile_id == 1
@@ -829,6 +845,80 @@ mod tests {
                 && p[2] < 32.
                 && p[1] < 0.1));
             f.tiles[0].source.tile_index = 5;
+            assert!(run(&f).positions.is_empty());
+        }
+    }
+    #[test]
+    fn moorhead_original_round_mill_and_service_seals_use_exact_floor_recipe() {
+        let mut prints = Vec::new();
+        minnesota_places::draw("MnMoorhead", &mut |p| {
+            if let Some(k) = minnesota_places::moorhead_paving_seal(&p) {
+                prints.push((p, k));
+            }
+        });
+        assert_eq!(prints.len(), 3);
+        for (p, k) in prints {
+            let x = p.x * 2;
+            let y = p.y * 2;
+            let mut f = frame(
+                2,
+                2,
+                (0..4)
+                    .map(|i| {
+                        let mut s = source_with_tile(
+                            6,
+                            ((x + i % 2) % 4) as u8,
+                            ((y + i / 2) % 4) as u8,
+                            47,
+                        );
+                        s.tileset_id = "johto_modern".into();
+                        s
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnMoorhead".into();
+            f.grid_origin = IVec2::new(x, y);
+            let grid = GridGeometry {
+                width: 2,
+                height: 2,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let run = |f: &VisualWorldFrame| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &[CellShape::Flat; 4],
+                    heights: &[0.; 4],
+                };
+                let mut out = SurfaceMeshData::default();
+                assert!(append(&view, &mut out, &cells, None, p));
+                out
+            };
+            f.snow_ground = Some(false);
+            let clear = run(&f);
+            f.snow_ground = Some(true);
+            let winter = run(&f);
+            let tris = match k {
+                MankatoPrint::Millwheel => 172,
+                MankatoPrint::Care => 136,
+                MankatoPrint::Shop => 162,
+                _ => unreachable!(),
+            };
+            assert_eq!(clear.indices.len(), tris * 3);
+            assert_eq!(clear.positions, winter.positions);
+            assert_ne!(clear.colors, winter.colors);
+            assert!(clear.positions.iter().all(|p| p[0] > 0.
+                && p[0] < 16.
+                && p[2] > 0.
+                && p[2] < 16.
+                && p[1] >= 0.
+                && p[1] < 0.1));
+            f.tiles[0].source.tile_index = 6;
             assert!(run(&f).positions.is_empty());
         }
     }
