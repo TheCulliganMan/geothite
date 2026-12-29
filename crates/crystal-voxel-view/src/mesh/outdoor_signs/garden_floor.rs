@@ -2,6 +2,7 @@
 //! a disconnected rectangle of brickwork. Only its complete native block
 //! authorizes this change; the neighboring limestone path stays unchanged.
 use super::*;
+use crate::mesh::new_bark::{GroundMaterial, minnesota_landscape};
 
 pub(super) fn complete(
     cells: &[&VisualTile],
