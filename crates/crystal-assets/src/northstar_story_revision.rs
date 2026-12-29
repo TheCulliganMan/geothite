@@ -77,6 +77,9 @@ pub fn refresh_installed_northstar_story(
     refresh_installed_story(base, source, InvestigationAccess::AcceptEvidenceEarly)
 }
 
+mod installed_pages;
+pub use installed_pages::refresh_installed_northstar_story_preserve_badges;
+
 pub(crate) enum InvestigationAccess {
     PreserveBadgeChecks,
     AcceptEvidenceEarly,
@@ -146,6 +149,24 @@ pub(crate) fn refresh_installed_story(
             crate::northstar_story_pacing::install_harbor(&mut pack)?;
         }
     }
+    let deferred = apply_installed_pages(base, &mut pack, revision, authored_texts)?;
+    pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
+        pack.format_version,
+        &pack.data,
+        &pack.audio_manifest,
+        &pack.runtime_files,
+        &pack.report,
+    )?;
+    crate::verify_compiled_game_pack_for_runtime(&pack)?;
+    Ok((pack, deferred))
+}
+
+fn apply_installed_pages(
+    base: &CompiledGamePack,
+    pack: &mut CompiledGamePack,
+    revision: Revision,
+    authored_texts: &Value,
+) -> Result<Vec<String>> {
     let mut deferred = Vec::new();
     for (name, texts) in revision.texts {
         let Some(map) = pack.data.maps.get_mut(&name) else {
@@ -209,16 +230,9 @@ pub(crate) fn refresh_installed_story(
             map.script_text_bodies = crate::parse_script_text_bodies(&name, &map.scripts)?;
         }
     }
-    pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
-        pack.format_version,
-        &pack.data,
-        &pack.audio_manifest,
-        &pack.runtime_files,
-        &pack.report,
-    )?;
-    crate::verify_compiled_game_pack_for_runtime(&pack)?;
-    Ok((pack, deferred))
+    Ok(deferred)
 }
+
 
 fn install_shop_greetings(pack: &mut CompiledGamePack, revision: &Revision) -> Result<()> {
     for (name, clerk) in [

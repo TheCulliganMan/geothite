@@ -1,0 +1,145 @@
+[
+  {
+    "reason": "Old welcome/cancel/board pages removed; current conductor opens destination menu directly, and ride retains visited-station guard.",
+    "source": "crates/crystal-assets/src/northstar_station_flow.rs::update_service",
+    "labels": [
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESBoard1Text",
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESBoard2Text",
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESBoard3Text",
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESBoard4Text",
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESCancelText",
+      "MnDetroitLakesStation/MnGlacierDETROIT_LAKESWelcomeText",
+      "MnStCloudStation/MnGlacierST_CLOUDBoard0Text",
+      "MnStCloudStation/MnGlacierST_CLOUDBoard1Text",
+      "MnStCloudStation/MnGlacierST_CLOUDBoard3Text",
+      "MnStCloudStation/MnGlacierST_CLOUDBoard4Text",
+      "MnStCloudStation/MnGlacierST_CLOUDCancelText",
+      "MnStCloudStation/MnGlacierST_CLOUDWelcomeText",
+      "MnStPaulUnionDepot/MnGlacierST_PAULBoard0Text",
+      "MnStPaulUnionDepot/MnGlacierST_PAULBoard1Text",
+      "MnStPaulUnionDepot/MnGlacierST_PAULBoard2Text",
+      "MnStPaulUnionDepot/MnGlacierST_PAULBoard4Text",
+      "MnStPaulUnionDepot/MnGlacierST_PAULCancelText",
+      "MnStPaulUnionDepot/MnGlacierST_PAULWelcomeText",
+      "MnStaplesStation/MnGlacierSTAPLESBoard0Text",
+      "MnStaplesStation/MnGlacierSTAPLESBoard2Text",
+      "MnStaplesStation/MnGlacierSTAPLESBoard3Text",
+      "MnStaplesStation/MnGlacierSTAPLESBoard4Text",
+      "MnStaplesStation/MnGlacierSTAPLESCancelText",
+      "MnStaplesStation/MnGlacierSTAPLESWelcomeText",
+      "MnWinonaStation/MnGlacierWINONABoard0Text",
+      "MnWinonaStation/MnGlacierWINONABoard1Text",
+      "MnWinonaStation/MnGlacierWINONABoard2Text",
+      "MnWinonaStation/MnGlacierWINONABoard3Text",
+      "MnWinonaStation/MnGlacierWINONACancelText",
+      "MnWinonaStation/MnGlacierWINONAWelcomeText"
+    ]
+  },
+  {
+    "reason": "Retired outdoor permit/refusal pages and coordinate interception; current public routes and separately guarded story sites remain.",
+    "source": "crates/crystal-assets/src/northstar_public_roads.rs",
+    "labels": [
+      "MnBemidji/MnBemidjiIronCheckBadgesText",
+      "MnBemidji/MnBemidjiIronCheckEvidenceText",
+      "MnBemidji/MnBemidjiItascaCheckBadgesText",
+      "MnBemidji/MnCohesionBemidjiNorthBadgesText",
+      "MnBoundaryWaters/MnBoundaryGunflintCheckBadgesText",
+      "MnBoundaryWaters/MnBoundaryGunflintCheckRestoredText",
+      "MnBoundaryWaters/MnBoundaryGunflintCheckSignalText",
+      "MnBoundaryWaters/MnBoundaryLeagueCheckBadgesText",
+      "MnBoundaryWaters/MnBoundaryLeagueCheckRestoredText",
+      "MnBoundaryWaters/MnBoundaryLeagueCheckSignalText",
+      "MnBoundaryWaters/MnBoundaryVoyageursCheckBadgesText",
+      "MnBoundaryWaters/MnBoundaryVoyageursCheckRestoredText",
+      "MnBoundaryWaters/MnBoundaryVoyageursCheckSignalText",
+      "MnBrainerd/MnBrainerdLakeCheckBadgesText",
+      "MnBrainerd/MnCohesionBrainerdEastBadgesText",
+      "MnBrainerd/MnCohesionBrainerdWestBadgesText",
+      "MnDuluth/MnDuluthRangeCheckBadgesText",
+      "MnDuluth/MnDuluthRangeCheckEvidenceText",
+      "MnDuluth/MnDuluthShoreCheckBadgesText",
+      "MnDuluth/MnDuluthShoreCheckEvidenceText",
+      "MnGrandMarais/MnCohesionMaraisEastBadgesText",
+      "MnGrandMarais/MnCohesionMaraisEastEvidenceText",
+      "MnGrandMarais/MnCohesionMaraisWestBadgesText",
+      "MnGrandMarais/MnCohesionMaraisWestEvidenceText",
+      "MnGrandRapids/MnGrandRapidsEastCheckBadgesText",
+      "MnGrandRapids/MnGrandRapidsWestCheckBadgesText",
+      "MnGrandRapids/MnGrandRapidsWestCheckEvidenceText",
+      "MnLakeItasca/MnCohesionItascaWestBadgesText",
+      "MnLeechLake/MnLeechLakeCheckBadgesText",
+      "MnMankato/MnMKRiverCheckBadgesText",
+      "MnMinneapolis/MnMPEastCheckBadgesText",
+      "MnMinneapolis/MnMPNorthCheckBadgesText",
+      "MnRochester/MnRCPrairieCheckBadgesText",
+      "MnStCloud/MnSCWindCheckBadgesText"
+    ]
+  },
+  {
+    "reason": "Old chief/receiver sequence superseded by the shelter boat/radio, crew-below and report-specific return scripts.",
+    "source": "crates/crystal-assets/src/northstar_current/calls.rs; crates/crystal-assets/src/ice_broadcast/scripts/outfitter.rs",
+    "labels": [
+      "MnBoundaryWatersSurveyShelter/MnArcLinkReadyText",
+      "MnBoundaryWatersSurveyShelter/MnBoundarySurveyChiefAfterText",
+      "MnBoundaryWatersSurveyShelter/MnBoundarySurveyReceiverDeclinedText",
+      "MnBoundaryWatersSurveyShelter/MnBoundarySurveyReceiverDoneText",
+      "MnBoundaryWatersSurveyShelter/MnBoundarySurveyReceiverReadyText",
+      "MnBoundaryWatersSurveyShelter/MnBoundarySurveyReceiverRestoreText",
+      "MnBoundaryWatersSurveyShelter/MnWayReadTimesText"
+    ]
+  },
+  {
+    "reason": "Old public-road page absent in baked parent; current Grand Rapids east checkpoint is authored from scene_dialogue by the runtime cinematic overlay.",
+    "source": "crates/crystal-assets/src/cinematic_north.rs::grand_rapids_gate",
+    "labels": [
+      "MnGrandRapids/MnGrandRapidsEastCheckEvidenceText"
+    ]
+  },
+  {
+    "reason": "Old fair game/prize pages superseded by current invitation, play, retry and stamp-reward scripts; actor and receipts remain.",
+    "source": "crates/crystal-assets/src/northstar_current/beacon_fair.rs; crates/crystal-assets/src/state_fair_scripts.rs",
+    "labels": [
+      "MnStateFairgrounds/MnFairGameHostText",
+      "MnStateFairgrounds/MnFairGameMissText",
+      "MnStateFairgrounds/MnFairPrizeClerkText"
+    ]
+  },
+  {
+    "reason": "Old switch pages and trainer return replaced by real east/west feeder routing and current gate-refresh/trainer dialogue.",
+    "source": "crates/crystal-assets/src/northstar_hall_challenges.rs; crates/crystal-assets/src/northstar_current/field_gyms.rs",
+    "labels": [
+      "MnMinneapolisGym/MN_GYM_3_TRAINER_1AfterText",
+      "MnMinneapolisGym/MnMinneapolisGymSwitchDeniedText",
+      "MnMinneapolisGym/MnMinneapolisGymSwitchFirstText",
+      "MnMinneapolisGym/MnMinneapolisGymSwitchResetText",
+      "MnMinneapolisGym/MnMinneapolisGymSwitchSecondText",
+      "MnMinneapolisGym/MnMinneapolisGymSwitchSolvedText"
+    ]
+  },
+  {
+    "reason": "Legacy leader after page superseded by current championship-aware rematch branch.",
+    "source": "crates/crystal-assets/src/northstar_hall_challenges.rs; crates/crystal-assets/src/northstar_postgame_rematches.rs",
+    "labels": [
+      "MnStPaulGym/MnStPaulGymLeaderAfterText"
+    ]
+  },
+  {
+    "reason": "Old FLOAT_WALK routing text removed; current red float and two buoy puzzle publishes physical traversal and native verdicts.",
+    "source": "crates/crystal-assets/src/northstar_current/field_gyms.rs; crates/crystal-assets/src/northstar_hall_challenges.rs",
+    "labels": [
+      "MnBrainerdGym/MnBrainerdGymFLOAT_WALKRoutingCENTERDeniedText",
+      "MnBrainerdGym/MnBrainerdGymFLOAT_WALKRoutingCENTERSuccessText",
+      "MnBrainerdGym/MnBrainerdGymFLOAT_WALKRoutingLEFTDeniedText",
+      "MnBrainerdGym/MnBrainerdGymFLOAT_WALKRoutingLEFTSuccessText",
+      "MnBrainerdGym/MnBrainerdGymFLOAT_WALKRoutingPrompt"
+    ]
+  },
+  {
+    "reason": "Old guide/Cut gift pages superseded by current MnGardenCutText and complete Cut/Pine House course.",
+    "source": "crates/crystal-assets/src/grand_arenas.rs; crates/crystal-assets/src/northstar_hall_challenges.rs",
+    "labels": [
+      "MnBemidjiGym/MnBemidjiGymGuideCutGiftText",
+      "MnBemidjiGym/MnBemidjiGymGuideText"
+    ]
+  }
+]

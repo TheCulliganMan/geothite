@@ -357,7 +357,7 @@ mod northstar_gym_integration;
 mod northstar_campaign_integration;
 pub use northstar_campaign_integration::integrate_northstar_campaign;
 mod northstar_reward_receipts;
-pub use northstar_story_revision::{refresh_installed_northstar_story, revise_northstar_story};
+pub use northstar_story_revision::{refresh_installed_northstar_story, refresh_installed_northstar_story_preserve_badges, revise_northstar_story};
 mod northstar_dialogue;
 pub use northstar_current_story::{
     build_northstar_current_story, build_northstar_current_story_from_composition,
