@@ -42,6 +42,66 @@ fn union(a: Bounds, b: Bounds) -> Bounds {
     (a.0.min(b.0), a.1.max(b.1))
 }
 
+/// The rest of the native species engine uses floor-centered, unit-height
+/// coordinates. Studio reduction can move the exact crown and sole by many
+/// percent relative to the artist's original one-unit scene. Normalize the
+/// entire coordinate system once, not only the surface (which would detach
+/// its animation from the skeleton). Uniform scaling preserves silhouette,
+/// longitudinal physical dimensions, and every artist-authored rotation.
+#[derive(Clone, Copy)]
+struct StandingSpace {
+    scale: f32,
+    shift: Vec3,
+}
+
+impl StandingSpace {
+    fn new((lo, hi): Bounds) -> Result<Self, String> {
+        let height = hi.y - lo.y;
+        if !height.is_finite() || height <= 0.0001 || !lo.is_finite() || !hi.is_finite() {
+            return Err("figure has no finite standing height".into());
+        }
+        let scale = height.recip();
+        Ok(Self { scale, shift: Vec3::Y * (-lo.y * scale) })
+    }
+
+    fn point(self, p: Vec3) -> Vec3 { p * self.scale + self.shift }
+
+    fn box_bounds(self, (lo, hi): Bounds) -> Bounds { (self.point(lo), self.point(hi)) }
+
+    fn local_translation(self, parent: Option<usize>, p: Vec3) -> Vec3 {
+        // Root is the runtime placement/contact/swimming pivot. Keep it
+        // identity; every direct root child receives the common floor shift.
+        p * self.scale + if parent == Some(0) { self.shift } else { Vec3::ZERO }
+    }
+
+    fn joints(self, joints: &mut [Joint]) -> Result<(), String> {
+        let root = joints.first().ok_or("missing figure root")?;
+        if root.parent.is_some() || !root.bind.to_matrix().abs_diff_eq(Mat4::IDENTITY, 0.00001)
+            || !root.inverse_bind.abs_diff_eq(Mat4::IDENTITY, 0.00001) {
+            return Err("figure requires identity placement root".into());
+        }
+        let scale = Mat4::from_scale(Vec3::splat(self.scale));
+        let unscale = Mat4::from_scale(Vec3::splat(self.scale.recip()));
+        let unshift = Mat4::from_translation(-self.shift);
+        for joint in &mut joints[1..] {
+            joint.bind.translation = self.local_translation(joint.parent, joint.bind.translation);
+            // If G is the original joint's global matrix, new G is
+            // T_shift S G S^-1. Its inverse is S G^-1 S^-1 T_-shift.
+            joint.inverse_bind = scale * joint.inverse_bind * unscale * unshift;
+        }
+        Ok(())
+    }
+
+    fn take(self, mut take: Take, joints: &[Joint]) -> Take {
+        for (track, joint) in take.tracks.iter_mut().zip(joints).skip(1) {
+            for p in &mut track.positions {
+                *p = self.local_translation(joint.parent, *p);
+            }
+        }
+        take
+    }
+}
+
 fn skeleton(skin: &gltf::Skin<'_>, bytes: &[u8]) -> Result<(Vec<Joint>, Focus), String> {
     let count = skin.joints().len();
     if !(2..=256).contains(&count) {
@@ -203,7 +263,7 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
     if !skin.name().is_some_and(|label| label.eq_ignore_ascii_case(name)) {
         return Err(format!("incorrect figure for {name}"));
     }
-    let (joints, focus) = skeleton(&skin, bytes)?;
+    let (mut joints, mut focus) = skeleton(&skin, bytes)?;
     let count = joints.len();
     let sweeps: Sweeps = species_rig::read_extras(skin.extras())?;
     // The artist places a camera around the upright sculpt. The menu
@@ -251,20 +311,26 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
     if neutral.positions.iter().chain(&neutral.normals).flatten().any(|v| !v.is_finite()) {
         return Err("non-finite figure surface".into());
     }
+    let source_bounds =
+        species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
+    let space = StandingSpace::new(source_bounds)?;
+    for p in &mut neutral.positions { *p = space.point(Vec3::from_array(*p)).to_array(); }
+    space.joints(&mut joints)?;
+    focus.height = focus.head.map_or(0.68, |pivot| {
+        joints[pivot].inverse_bind.inverse().w_axis.y.clamp(0.25, 0.95)
+    });
     let neutral_bounds =
         species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
-    if neutral_bounds.1.y <= neutral_bounds.0.y {
-        return Err("figure has no height".into());
-    }
-    let idle = union(neutral_bounds, bounds(sweeps.idle)?);
-    let regions: Vec<_> = sweeps.regions.into_iter().map(bounds).collect::<Result<_, _>>()?;
+    let idle = union(neutral_bounds, space.box_bounds(bounds(sweeps.idle)?));
+    let regions: Vec<_> = sweeps.regions.into_iter().map(|r| bounds(r).map(|b| space.box_bounds(b)))
+        .collect::<Result<_, _>>()?;
     if regions.is_empty() || regions.len() > 27 {
         return Err("figure needs idle camera regions".into());
     }
-    let animated_bounds = union(idle, union(bounds(sweeps.attack)?, bounds(sweeps.hit)?));
+    let animated_bounds = union(idle, union(space.box_bounds(bounds(sweeps.attack)?), space.box_bounds(bounds(sweeps.hit)?)));
     // Keep a swept sphere around the idle/stride union for additional gaze
     // and banking rotations. The camera uses the tighter per-region boxes.
-    let envelope = union(idle, bounds(sweeps.travel)?);
+    let envelope = union(idle, space.box_bounds(bounds(sweeps.travel)?));
     let hover_clearance = locomotion::clearance(gait, envelope);
     let radius = envelope.0.abs().max(envelope.1.abs()).length() + 0.2;
     let mut supports = Vec::new();
@@ -294,11 +360,11 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
         gait,
         supports,
         cues: [
-            take(&document, bytes, "idle", count, 48)?,
-            take(&document, bytes, "attack", count, 44)?,
-            take(&document, bytes, "hit", count, 20)?,
+            space.take(take(&document, bytes, "idle", count, 48)?, &joints),
+            space.take(take(&document, bytes, "attack", count, 44)?, &joints),
+            space.take(take(&document, bytes, "hit", count, 20)?, &joints),
         ],
-        stride: take(&document, bytes, "travel", count, 32)?,
+        stride: space.take(take(&document, bytes, "travel", count, 32)?, &joints),
         focus,
         portrait,
         idle,
@@ -336,3 +402,7 @@ pub(crate) fn figure(name: &'static str, source: Source<'_>) -> Result<SpeciesRi
         flop_folds: Vec::new(),
     })
 }
+
+#[cfg(test)]
+#[path = "normalization_tests.rs"]
+mod normalization_tests;
