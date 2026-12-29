@@ -3289,6 +3289,41 @@ mod tests {
     }
 
     #[test]
+    fn pailbaron_has_ink_brim_broad_grin_and_two_rooted_cookie_discs() {
+        let parts:Vec<_>=COOKIES.parts.iter().filter(|p|p.species=="pailbaron").collect();
+        assert_eq!(parts.len(),72);
+        let get=|name:&str|*parts.iter().find(|p|p.name==name).unwrap();
+        let inside=|part:&Part,v:[f32;3]|{
+            let q=Vec3::from_array(v);let d=Vec3::new(0.214,0.955,0.24).normalize();let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let u=b-a;let v=c-a;let h=d.cross(v);let det=u.dot(h);
+                if det.abs()<1e-6 {continue}
+                let s=q-a;let x=s.dot(h)/det;let y=d.dot(s.cross(u))/det;let t=v.dot(s.cross(u))/det;
+                if x>0.&&y>0.&&x+y<1.&&t>1e-5{hits+=1}
+            }
+            hits%2==1
+        };
+        let face=get("folded paper face mask");
+        let pail=get("actual folded open cookie pail with rolled rim");
+        let grin=get("articulated pail open grin");
+        assert!(grin.positions.iter().map(|v|v[0]).fold(0.,f32::max)>9.);
+        assert!(grin.positions.iter().filter(|&&v|inside(face,v)||inside(pail,v)).count()>45);
+        assert!(face.pigments.iter().filter(|w|w.iter().sum::<f32>()<0.3).count()>10);
+        for side in ["left","right"] {
+            let palm=get(&format!("articulated baked cookie palm {side}"));
+            let arm=get(&format!("small cookie carrying arm {side}"));
+            assert!(palm.positions.iter().filter(|&&v|inside(arm,v)).count()>55);
+            assert!(palm.positions.iter().filter(|p|p[2]>23.).count()>150);
+            assert!(palm.pigments.iter().filter(|w|w[2]>0.8).count()>50);
+        }
+        let points=parts.iter().flat_map(|p|p.positions.iter().copied().map(Vec3::from_array));
+        let (lo,hi)=crate::species_rig::point_bounds(points);
+        assert!(lo.abs_diff_eq(Vec3::new(-46.399605,0.,-40.32),0.0001));
+        assert!(hi.abs_diff_eq(Vec3::new(46.588629,111.936569,42.550001),0.0001));
+    }
+
+    #[test]
     fn casserogre_broad_jagged_mouth_and_cooked_crust_arms() {
         let parts:Vec<_>=HOTDISH.parts.iter().filter(|p|p.species=="casserogre").collect();
         assert_eq!(parts.len(),45);

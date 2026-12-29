@@ -1,8 +1,8 @@
 """Editable native art authoring: blender -b -t 8 --python-exit-code 1 -P build-cookie-family.py."""
-import bpy, bmesh, math, json, os, collections
+import bpy, bmesh, math, json, os, collections, sys
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -51,6 +51,20 @@ def ell(s,name,j,c,r,color=VIOLET,tilt=0,glass=False,shade=True,n=14,m=18):
   dx=r[0]*sin(pi*t)*cos(a);dz=r[2]*sin(pi*t)*sin(a);dy=-r[1]*cos(pi*t)
   q=math.radians(tilt);x=dx*cos(q)-dy*sin(q);y=dx*sin(q)+dy*cos(q)
   w=color
+  if s=='pailbaron' and name=='folded paper face mask':
+   # Dark upper eye line on the actual beveled white face beneath
+   # the rim. Sloped brow against both animated eyes, not two beads.
+   yy=c[1]+y;xx=c[0]+x
+   stripe=max(0,min(1,(4.2-abs(yy-(49.3-.075*abs(xx))))*1.3))
+   stripe*=max(0,min(1,(dz-1.0)*.8))
+   w=mix(WHITE,INK,.94*stripe)
+   # Raised bevel follows existing extent, preserving eye anchors.
+   zbevel=6.0*max(0,1-abs(yy-49.5)/7)*max(0,math.sin(a))**.7
+   dz+=zbevel
+  if s=='pailbaron' and name.startswith('small eye socket'):
+   w=WHITE
+  if s=='pailbaron' and name.startswith('moving upper eye edge'):
+   w=INK
   if shade and color==VIOLET:w=mix(VIOLET,INK,.44*max(0,-dy/r[1])**2);w=mix(w,AMBER,.16*max(0,dy/r[1])**3)
   return (c[0]+x,c[1]+y,c[2]+dz),w
  return loft(s,name,j,f,n,m,glass)
@@ -90,6 +104,23 @@ def cookies(s,stage):
    # genuine thin paper flap line on outside, soft ridge at rolled rim
    r*=1+.023*fold if k<7 else 1+.008*cos(12*a)
    c=mix(WHITE,AMBER,.30*fold if k<7 else .13)
+   if pail and k<7:
+    # Paper wall carries crisp panel seams and an inked rim edge,
+    # white majority exactly like the original. Make the front
+    # brim overhang lower on the face, preserving its rear lip.
+    crease=max(0,cos(4*a+.3))**24
+    c=mix(c,VIOLET,.08*crease*max(0,f))
+    # Lower shell tapers below the overhanging lid: keep authentic
+    # widest rim, but reveal both actual carried cookie discs.
+    narrow=max(0,min(1,(53-y)/12))*max(0,min(1,(y-12)/12))
+    r*=1-.025*narrow
+    visor=max(0,min(1,(3.2-abs(y-(49.0+.7*cos(a))))*1.4))
+    visor*=max(0,min(1,(f-.68)*4))
+    c=mix(c,INK,.96*visor)
+   if pail and 5<=k<=9:
+    front=max(0,f)**5
+    y-=5.0*front*max(0,min(1,(y-53)/9))
+    c=mix(c,VIOLET,.52*front*max(0,min(1,(y-53)/5)))
    if k>=10:c=mix(c,VIOLET,.27 if k<13 else .40)
    if t in (0,1):r=0
    return (x*r,y+.26*cos(12*a)*min(1,r),f*r),c
@@ -101,8 +132,16 @@ def cookies(s,stage):
   # Owner HEAD distinct white paper face as in original, beveled shape.
   ell(s,'folded paper face mask','head',(0,43,z-3),(19,17,6.5),WHITE,shade=False,n=22,m=28,glass=True)
   eye_y=43;eye_z=z+5;spacing=10
-  ell(s,'articulated paper cone smile' if not pail else 'articulated pail open grin','jaw',(0,34,z+3),(5,4,4),INK,shade=False,n=12,m=18)
-  ell(s,'small tongue under paper lip','jaw',(0,33,z+5),(3,2,2),AMBER,shade=False,n=10,m=14)
+  if pail:
+   # A broad mischievous angular grin with rising corners, genuine
+   # jaw surface and original mouth pivot instead of a round dot.
+   def grin(t,a):
+    r=sin(pi*t)**.48;u=cos(a);v=sin(a)
+    return (10*r*u,34-4*cos(pi*t)+2.1*r*abs(u),z+3+4*r*v),INK
+   loft(s,'articulated pail open grin','jaw',grin,12,18)
+  else:
+   ell(s,'articulated paper cone smile','jaw',(0,34,z+3),(5,4,4),INK,shade=False,n=12,m=18)
+  ell(s,'small tongue under paper lip','jaw',(0,33,z+5),(5 if pail else 3,2,2),WHITE if pail else AMBER,shade=False,n=10,m=14)
  else:
   # Soft vanilla dough body with actual irregular embedded chocolate
   # chips and baked pore variation, native original size.
@@ -140,6 +179,13 @@ def cookies(s,stage):
    chip=max(0,min(1,field*3))
    brow=.25*(1-abs(2*phase-1))
    color=mix(AMBER,VIOLET,brow);color=mix(color,VIOLET,chip)
+   if pail:
+    # Crisp irregular toasted rim and scattered pale crumb clusters
+    # in the original chunky cookie silhouette, not a flat yellow stack.
+    edge=max(0,min(1,(r-14.8)*.52))
+    rough=max(0,min(1,(cos(6*a+9*phase+i)*sin(5*a-12*phase)-.10)*3.1))
+    color=mix(AMBER,VIOLET,max(chip,.70*edge*rough,.35*rough))
+    color=mix(color,WHITE,.48*max(0,cos(13*a+10*phase))**5*(1-chip)*(1-rough))
    # Raised but flush rounded chocolate inclusion, not disconnected balls.
    zz=z+18*phase-7+dx*(.31-.2*i)
    return (x+dx,y+dy,zz),color
@@ -166,13 +212,30 @@ def cookies(s,stage):
   ell(s,'animated dark gaze '+lr,'focus_0',(sign*spacing,eye_y+.4,zc+3.5),(3.3,4.8,1.35),INK,shade=False,n=12,m=16)
   ell(s,'tiny pupil glint '+lr,'focus_0',(sign*spacing-.85,eye_y+2,zc+4.55),(.9,1.3,.5),WHITE,shade=False,n=10,m=14)
   ell(s,'moving upper eye edge '+lr,'edge_0',(sign*spacing,eye_y+5.7,zc+2.8),(4.8,.7,.9),VIOLET,shade=False,n=10,m=16)
-  tube(s,'small cookie carrying arm '+lr,arm,[(sign*6,41,0,0,0),(sign*18,39,0,8,7),(sign*30,37,0,0,0)],AMBER,n=20,m=16)
+  if pail:
+   tube(s,'small cookie carrying arm '+lr,arm,[(sign*6,41,0,0,0),(sign*23,39,8,9,8),(sign*33,37,16,0,0)],AMBER,n=20,m=16)
+  else:
+   tube(s,'small cookie carrying arm '+lr,arm,[(sign*6,41,0,0,0),(sign*18,39,0,8,7),(sign*30,37,0,0,0)],AMBER,n=20,m=16)
   # articulated cookie palms have actual toasted chips and crust.
   def palm(t,a):
    f=sin(a);x=cos(a);r=sin(pi*t)**.54*(12+1.4*sin(5*a))
    p=(sign*(31+5*t)+x*r,37-r*f,-11+24*t)
    field=max(0,1-(x-.32)**2*10-(f+.30)**2*8)*max(0,min(1,(t-.65)*7))
    c=mix(AMBER,VIOLET,max(field,.42*max(0,min(1,(t-.77)*10))))
+   if pail:
+    # Two actual broad circular cookie shields on articulated palms.
+    # Seat near root while exposing forward baking face and dark chips.
+    broaden=max(0,min(1,(t-.25)*4))*max(0,min(1,(.94-t)*5))
+    # A solid cookie disc oriented toward the battle opponent.
+    # Monotone front/rear thickness, with a broad gently bevelled
+    # face: no loop or inverted hollow cup in profile.
+    p=(p[0],p[1],5+26*t)
+    chip2=max(0,1-(x+.44)**2*11-(f-.18)**2*11)*max(0,min(1,(t-.45)*5))
+    chip3=max(0,1-(x-.10)**2*13-(f+.5)**2*13)*max(0,min(1,(t-.42)*5))
+    cap=max(0,min(1,(t-.60)*4))*max(0,min(1,(.99-t)*8))
+    morsel=.97*max(0,1-4.5*(x-.22)**2-3.5*(f+.18)**2)*cap
+    center_chip=.96*max(0,min(1,(t-.74)*10))
+    c=mix(AMBER,VIOLET,max(field,.95*chip2,.95*chip3,morsel,center_chip,.56*max(0,min(1,(t-.83)*6))))
    return p,c
   loft(s,'articulated baked cookie palm '+lr,tip,palm,30,30)
   tube(s,'small solid toasted leg '+lr,foot,[(sign*6,31,0,0,0),(sign*10,20,3,7,8),(sign*15,9,5,0,0)],VIOLET,n=18,m=14)
@@ -217,6 +280,7 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'cookie-family.blend'))
+if '--mesh-only' in sys.argv:raise SystemExit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100

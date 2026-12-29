@@ -57,3 +57,17 @@ indentation-only dots. Pail/ cone face mask is shallower and physically
 attached to paper shell; adult front toe pads still y0, slightly forward
 to reveal original feet. All motion pivots unchanged; final counts
 in validation.json are <16,500.
+
+## Pailbaron source identity follow-up
+
+Original packed adult has a wide dark brow immediately under its rolled
+rim, white mischievous grin, two broad dark-centered cookies carried as
+hands and rough baked cookies above. The old source had dot-mouth and
+beadlike eyes with partly buried hands. Actual recessed rolled rim and
+beveled face now have inked edge, broader articulated grin, actual forward
+solid hand cookies rooted in extended arms, and crisp baked cookie rim
+pigments. Actual closed palm/arm intersections improved 34/31 to 65/66.
+Exact full, head/eye and floor bounds retain all existing pivots and
+16,094 vertices. Other two stages remain exact. Direct geometry guard
+covers ink, grin, hand roots and source bounds. Source CPU preview is
+not native gameplay verification.
