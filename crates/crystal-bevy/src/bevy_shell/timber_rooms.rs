@@ -459,6 +459,41 @@ fn restore_jo_original_identity(
     true
 }
 
+// As with Jo's split original blocks, the community-kitchen timber
+// drawings intentionally borrow familiar furniture and window donors.
+// The native 3D relief must resolve the *installed* W/D room-plan
+// identities, not donor base IDs which can lift the wrong pixel label
+// as a giant cabinet. Authenticate exact live bank, size, raw block,
+// position and phase; leave the 2D drawing and texture intact.
+#[cfg(any(test, feature = "voxel-view"))]
+fn restore_duluth_kitchen_relief_identity(
+    map:&str,bank:&str,dims:(u16,u16),x:i32,y:i32,
+    raw_block:u16,raw_glyph:u8,tile:&mut VisualTileSource,
+)->bool{
+    if map!="MnDuluthCommunityKitchen"
+        ||bank!="mn_home_players_house_duluthcommunitykitchen"
+        ||dims!=(13,6)||!(0..52).contains(&x)||!(0..24).contains(&y)
+        ||usize::from(tile.subtile_column)!=x as usize%4
+        ||usize::from(tile.subtile_row)!=y as usize%4
+    {return false;}
+    static PLAN:std::sync::LazyLock<serde_json::Value>=std::sync::LazyLock::new(||
+        serde_json::from_str(include_str!("../../../crystal-voxel-view/src/mesh/northstar_room_relief/duluth_kitchen.json"))
+            .expect("exact installed Duluth Community Kitchen relief source"));
+    if PLAN["map"].as_str()!=Some(map)||PLAN["bank"].as_str()!=Some(bank)
+        ||PLAN["width"].as_u64()!=Some(u64::from(dims.0)*2)
+        ||PLAN["height"].as_u64()!=Some(u64::from(dims.1)*2)
+    {return false;}
+    let(cx,cz)=(x as usize/2,y as usize/2);
+    let Some(row)=PLAN["rows"].get(cz).and_then(|v|v.as_str())else{return false;};
+    let Some(cell)=row.as_bytes().get(cx*3..cx*3+3)else{return false;};
+    if !matches!(cell[2],b'W'|b'D'){return false;}
+    let Ok(id)=u16::from_str_radix(std::str::from_utf8(&cell[..2]).expect("native plan hex"),16)else{return false;};
+    if id!=raw_block{return false;}
+    tile.tileset_id=Arc::from(bank);
+    tile.metatile_id=id;
+    tile.tile_index=u16::from(raw_glyph);
+    true
+}
 // The grand Champion sheet is a room-specific presentation of the actual
 // blocked $00 and FLOOR $10 blocks. Donor resolution before the voxel
 // publication can hide these exact identities; only restore the reviewed
@@ -640,6 +675,11 @@ impl Cache {
             (source.map.attributes.width,source.map.attributes.height),
             x,y,raw_block,raw_glyph,tile
         ) {return;}
+        if restore_duluth_kitchen_relief_identity(
+            &source.map.map_name,&source.map.attributes.tileset_name,
+            (source.map.attributes.width,source.map.attributes.height),
+            x,y,raw_block,raw_glyph,tile
+        ){return;}
         if restore_jo_original_relief_identity(
             &source.map.map_name,&source.map.attributes.tileset_name,
             usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
@@ -669,6 +709,47 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::{Assets, Drawing, Glyph, Image, TilesetArt, plain_plank, plank_edge};
+    #[test]
+    fn kitchen_restores_exact_split_fixture_and_wall_identity_not_floor_or_warp() {
+        use super::restore_duluth_kitchen_relief_identity;
+        use crystal_render_api::VisualTileSource;
+        let map="MnDuluthCommunityKitchen";
+        let bank="mn_home_players_house_duluthcommunitykitchen";
+        let dims=(13,6);
+        let plan:serde_json::Value=serde_json::from_str(include_str!(
+            "../../../crystal-voxel-view/src/mesh/northstar_room_relief/duluth_kitchen.json"
+        )).unwrap();
+        let donor=|x:i32,y:i32|VisualTileSource{tileset_id:"mn_home_players_house_duluthcommunitykitchen".into(),metatile_id:0x05,subtile_column:(x%4)as u8,subtile_row:(y%4)as u8,tile_index:0x44};
+        let mut restored=0;
+        for z in 0..12i32{for x in 0..26i32{
+            let row=plan["rows"][z as usize].as_str().unwrap();
+            let cell=&row[x as usize*3..x as usize*3+3];
+            let raw=u16::from_str_radix(&cell[..2],16).unwrap();
+            for dy in 0..2{for dx in 0..2{
+                let(a,b)=(x*2+dx,z*2+dy);
+                let mut tile=donor(a,b);let original=tile.clone();
+                let ok=restore_duluth_kitchen_relief_identity(map,bank,dims,a,b,raw,0x7a,&mut tile);
+                if matches!(cell.as_bytes()[2],b'W'|b'D'){
+                    assert!(ok,"exact source {x},{z} glyph {dx},{dy}");
+                    assert_eq!(tile.tileset_id.as_ref(),bank);
+                    assert_eq!(tile.metatile_id,raw);assert_eq!(tile.tile_index,0x7a);
+                    restored+=1;
+                }else{
+                    assert!(!ok,"must not own unplanned floor, entrance or changed art");
+                    assert_eq!(tile,original);
+                }
+            }}
+        }}
+        assert_eq!(restored,480);
+        let mut tile=donor(24,12);let unchanged=tile.clone();
+        assert!(!restore_duluth_kitchen_relief_identity(map,bank,dims,24,12,0x48,0x44,&mut tile));
+        assert_eq!(tile,unchanged);
+        assert!(!restore_duluth_kitchen_relief_identity("MnDuluthHillsideHostel1F",bank,dims,24,12,0x49,0x44,&mut tile));
+        assert!(!restore_duluth_kitchen_relief_identity(map,"house",dims,24,12,0x49,0x44,&mut tile));
+        assert!(!restore_duluth_kitchen_relief_identity(map,bank,(12,6),24,12,0x49,0x44,&mut tile));
+        assert!(!restore_duluth_kitchen_relief_identity(map,bank,dims,25,12,0x49,0x44,&mut tile));
+        assert!(restore_duluth_kitchen_relief_identity(map,bank,dims,24,12,0x49,0x44,&mut tile));
+    }
     #[test]
     fn champion_gallery_restores_only_reviewed_native_wall_and_floor_roles() {
         use super::restore_champion_gallery_identity;
