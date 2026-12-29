@@ -985,6 +985,8 @@ pub(super) fn append(
                 // Source-authenticated clinical/cleanroom wall courses.
             } else if capitol_hall::wall(&mut k,p) {
                 // Source-authenticated Capitol Hall rear architecture.
+            } else if reading_hall::shell(&mut k,p) {
+                // Original limestone-frame library and lavender skyline panes.
             } else if boat_club::shell(&mut k,p) {
                 // Native boat club stone frame and harbor-view glazing.
             } else if maritime_coop::wall(&mut k,p) {
