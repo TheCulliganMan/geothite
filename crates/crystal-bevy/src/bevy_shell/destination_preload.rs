@@ -887,7 +887,7 @@ mod tests {
         let mut shell=initialize_bevy_runtime_shell(root,runtime.clone(),BevyShellStart::NewGameAtRuntimeTile{
             spawn_identifier:runtime.title_new_game_spawn_identifier().unwrap(),map_name:name.into(),tile_x:21,tile_y:25,
         },BevyShellConfig{render_test_hour:Some(12),smoke_player_name:Some("FROST".into()),..default()}).unwrap();
-        let mut art=RenderedTilesetArt::default();let mut images=Assets::<Image>::default();let mut time=TimeState::default();
+        let mut time=TimeState::default();
         let mut first=None;
         for desired in [false,true] {
             let chosen=(1..=12).flat_map(|month|(1..=27).map(move|day|(month,day))).find_map(|(month,day)|{
@@ -897,8 +897,22 @@ mod tests {
             shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date:chosen,hour:12,minute:0,second:0});
             let mut controller=VisibleShellController{shell};let snapshot=controller.snapshot().unwrap();
             assert_eq!(snapshot.overworld.tile,TilePosition::new(21,25));assert_eq!(snapshot.seasonal_water.frozen(),desired);
-            let map=snapshot.maps.iter().find(|m|m.map_name==name).unwrap();
-            let frame=source_frame(&snapshot,&controller.shell,map,snapshot.overworld.tile,"day",&mut art,&mut images).unwrap();
+            // Explicit bridge surfaces intentionally reject speculative
+            // source_frame; exercise the actual live three-layer renderer.
+            let mut app=App::new();
+            app.insert_resource(controller.shell)
+                .insert_resource(bevy::prelude::Time::<()>::default())
+                .init_resource::<RenderedViewport>()
+                .init_resource::<RenderedTilesetArt>()
+                .init_resource::<Assets<Image>>()
+                .init_resource::<crystal_render_api::VisualWorldFrame>()
+                .init_resource::<crystal_render_api::VisualTileAnimationFrame>()
+                .insert_resource(crystal_voxel_view::VoxelViewSettings{enabled:true,..Default::default()})
+                .add_systems(Update,(render_playfield,sync_visible_player_sprite,publish_visual_world_frame).chain());
+            for _ in 0..3{app.update();}
+            assert!(app.world().resource::<RenderedViewport>().bridge_scene);
+            let frame=app.world().resource::<crystal_render_api::VisualWorldFrame>();
+            assert!(frame.active&&frame.validate().is_ok(),"live bridge world frame");
             assert_eq!(frame.snow_ground,Some(desired));let mut deck=Vec::new();let mut water=0;
             for y in 48..56{for x in 44..48 {
                 let tile=frame.tiles.iter().find(|t|frame.grid_origin.x+t.column as i32==x&&frame.grid_origin.y+t.row as i32==y).expect("native projected Itasca crossing glyph");
@@ -914,7 +928,10 @@ mod tests {
                 }
             }}assert_eq!((water,deck.len()),(16,16));
             if let Some(old)=&first{assert_eq!(&deck,old,"season must not replace native bridge deck source");}else{first=Some(deck);}
-            shell=controller.shell;
+            shell=app.world_mut().remove_resource::<BevyRuntimeShell>().expect("same live controller");
+            let after=shell.shell.snapshot().unwrap();
+            assert_eq!(after.overworld.tile,snapshot.overworld.tile);
+            assert_eq!(after.seasonal_water,snapshot.seasonal_water);
         }
     }
     #[test]

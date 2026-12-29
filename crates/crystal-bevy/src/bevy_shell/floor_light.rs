@@ -258,6 +258,50 @@ pub(super) fn paint(
     }
 }
 
+// Independent exact source topology for the two exposed WATER strips on
+// Itasca's north/south cedar crossing. Its adjoining dry floor receives a
+// real snowy gravel bevel and reflected contact light after pressure ice.
+// Reproduce the two compositor passes, not a four-pigment-only count.
+#[cfg(test)]
+pub(super) fn itasca_frozen_bridge_end_proof(sx:i32,sy:i32,night:bool,rock:&[u8;64])->[[u8;3];64]{
+    assert!((44..48).contains(&sx)&&matches!(sy,48|49|54|55));
+    let palette=if night{[[91,119,163],[118,145,185],[61,91,137],[42,70,114]]}
+        else{[[187,222,237],[218,241,248],[131,179,207],[73,133,172]]};
+    let indices=std::array::from_fn(|i|{
+        let (x,y)=(sx*8+(i%8)as i32,sy*8+(i/8)as i32);
+        let base=super::minnesota_field_ink::lake_ice_pixel([x,y],night);
+        let mut ink=palette.iter().position(|&p|p==base).unwrap()as u8;
+        let (u,v)=(x.rem_euclid(16),y.rem_euclid(16));
+        // The raw deck is dry for the preceding pressure-ice bevel but
+        // the contact-light pass below treats its native bridge role as Other.
+        let sides=[sy>=54,sx>=46,sy<50,sx<46];
+        for (side,d) in [v,15-u,15-v,u].into_iter().enumerate(){
+            if !sides[side]{continue;}
+            let along=if side%2==0{x}else{y};
+            let ridge=[1,1,2,3,3,2,1,0][along.div_euclid(3).rem_euclid(8)as usize];
+            if d==ridge+2&&along.rem_euclid(19)<13{ink=2;}
+            else if d<=ridge+1&&along.rem_euclid(7)>2{ink=1;}
+        }
+        ink
+    });
+    let mut tile=BattleTransitionTile{indices,palette,priority_from_row:None};
+    let mut data=vec![255;WIDTH*8*8*4];
+    for(i,&ink)in tile.indices.iter().enumerate(){
+        let at=((i/8)*WIDTH*8+i%8)*4;
+        data[at..at+3].copy_from_slice(&palette[ink as usize]);
+    }
+    if sx==44||sx==47{
+        let edge=Edge{west:sx==44,north:sy%2==0,side:true,end:false,corner:true};
+        finish(&mut data,0,&mut tile,edge,Some([sx,sy]));
+        shore::Bank::itasca_frozen_bank_proof(rock,night).paint(&mut data,0,&mut tile,edge,
+            [Surface::Floor,Surface::Other],[sx,sy]);
+    }
+    std::array::from_fn(|i|{
+        let at=((i/8)*WIDTH*8+i%8)*4;
+        data[at..at+3].try_into().unwrap()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{BattleTransitionTile, Edge, ROWS, STRIDE, Surface, WIDTH, finish, surface};

@@ -3594,6 +3594,22 @@ fn itasca_native_crossing_exposed_water_uses_live_ice_without_changing_deck() ->
             for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked]{assert_eq!(winter_water::effective_permission(name,phase,q,48,48,role),role);}
         }
     }}
+    // The original outer bank at x21/24 is real FLOOR, while both
+    // longitudinal neighbors are the same liquid channel or bridge deck.
+    // The final LCD therefore adds legitimate contact shadow + gravel rim.
+    for y in 23..=28 {for x in 21..=24 {
+        let q=TilePosition::new(x,y);
+        let expected=if x==21||x==24{permissions::FLOOR}
+            else if matches!(y,25|26){crystal_core::world::bridge::NORTH_SOUTH_DECK}else{permissions::WATER};
+        assert_eq!(sample_raw_collision(&raw,&collision,q).unwrap().permission,expected);
+    }}
+    assert_eq!(&layout[0x35*16..0x36*16],&[0x14;16]);
+    assert_eq!(&layout[0x54*16..0x54*16+4],&[0x5c,0x4c,0x4c,0x4c]);
+    let gfx=runtime.runtime_file(&format!("gfx/tilesets/{bank}.2bpp")).context("native Itasca bank relief")?;
+    let mask=[0x5c,0xe2,0x78,0x3c,0x48,0x3c,0x97,0x7c,0x4b,0xbc,0xae,0x7d,0x5e,0xff,0xf9,0xe7];
+    assert_eq!(&gfx[0x4c*16..0x4d*16],&mask);
+    let rock=std::array::from_fn(|i|((mask[i/8*2]>>(7-i%8))&1)|(((mask[i/8*2+1]>>(7-i%8))&1)<<1));
+    assert_eq!(super::super::minnesota_field_ink::lake_ice_chart(name),[0,0]);
     let section=Section{map:name.into(),x:0,y:0,width:48,height:48};
     for(date,hour,frozen)in[(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)]{
         let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;assert_eq!(pixels.dimensions(),(768,768));
@@ -3604,7 +3620,21 @@ fn itasca_native_crossing_exposed_water_uses_live_ice_without_changing_deck() ->
             for dy in 0..16{for x in 352..384 {
                 let rgb=&pixels.get_pixel(x,y+dy).0[..3];iced+=usize::from(ice.iter().any(|p|rgb==p));warm+=usize::from(shallows.iter().any(|p|rgb==p));
             }}
-            if frozen{assert_eq!(iced,512,"true native pressure ice on strip {y}, hour={hour}");assert_eq!(warm,0);}
+            if frozen{
+                let mut expected_iced=0;
+                for sy in y/8..y/8+2 {for sx in 44..48 {
+                    let expected=super::super::floor_light::itasca_frozen_bridge_end_proof(sx as i32,sy as i32,hour==22,&rock);
+                    for(i,&p)in expected.iter().enumerate(){
+                        let at=(sx*8+(i%8)as u32,sy*8+(i/8)as u32);
+                        assert_eq!(pixels.get_pixel(at.0,at.1).0[..3],p,"composed native frozen bridge edge {:?}, hour={hour}",at);
+                        expected_iced+=usize::from(ice.contains(&p));
+                    }
+                }}
+                assert_eq!(iced,expected_iced);
+                // Confirm true interior pressure ice, not a uniform bank.
+                assert!(expected_iced>=390&&expected_iced<512);
+                assert_eq!(warm,0);
+            }
             else{assert!(warm>=300,"original clear stepping-stone paint on strip {y}, hour={hour}: {warm}");}
         }
         // Existing bridge deck remains dimensional timber (snow on planks),

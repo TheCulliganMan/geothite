@@ -132,6 +132,12 @@ fn mix(a: Color, b: Color, weight: u16) -> Color {
 }
 
 impl Bank<'_> {
+    #[cfg(test)]
+    pub(super) fn itasca_frozen_bank_proof(indices:&[u8;64],night:bool)->Bank<'_>{
+        Bank{water:0x35,indices,ramp:minnesota_field_ink::winter_rock(if night{"nite"}else{"day"}),
+            snow:true,night,frozen_chart:None}
+    }
+
     // A bar is a cluster of exposed river stones and rushes, never a
     // continuation of the bank into the adjacent, traversable water.
     fn bar(self, x: i32, y: i32, water: Color, open: [bool; 4]) -> Color {
