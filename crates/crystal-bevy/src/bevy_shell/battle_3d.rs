@@ -1912,6 +1912,48 @@ fn prepare_route36_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     Ok(shell)
 }
 
+// Diagnostic fixture only: never broaden ordinary gameplay fishing rules.
+#[cfg(feature = "location-tester")]
+fn native_regional_fishing_preview_target(
+    map: &str,
+    phase: crystal_core::northstar::winter_water::Phase,
+    bounds: (u16, u16),
+    water: TilePosition,
+    original_water: bool,
+) -> bool {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    winter_water::seasonal_water_map(map)
+        && (phase == Phase::Open
+            || (phase.frozen() && original_water
+                && winter_water::seasonal_basin(map, water)
+                && winter_water::ice_hole(map, water, bounds.0, bounds.1)))
+}
+
+#[cfg(all(test, feature = "location-tester"))]
+#[test]
+fn native_regional_fishing_preview_accepts_only_actual_frozen_holes() {
+    use crystal_core::northstar::winter_water::Phase;
+    let lake = "MnLeechLake";
+    let bounds = (64, 48);
+    let hole = TilePosition::new(32, 22);
+    let ordinary = TilePosition::new(35, 24);
+    for phase in [Phase::Frozen, Phase::FrozenLocked] {
+        assert!(native_regional_fishing_preview_target(lake, phase, bounds, hole, true));
+        assert!(!native_regional_fishing_preview_target(lake, phase, bounds, ordinary, true));
+        assert!(!native_regional_fishing_preview_target(lake, phase, bounds, hole, false));
+        assert!(!native_regional_fishing_preview_target(lake, phase, (33, 24), hole, true));
+        assert!(native_regional_fishing_preview_target("MnGrandRapids", phase,
+            (48, 48), TilePosition::new(19,36), true));
+        assert!(!native_regional_fishing_preview_target("MnR11C00R01", phase,
+            (64, 48), TilePosition::new(52,4), true));
+        assert!(!native_regional_fishing_preview_target("MnR10C00R00", phase,
+            (64, 40), TilePosition::new(44,32), true));
+    }
+    assert!(native_regional_fishing_preview_target(lake, Phase::Open, bounds, hole, true));
+    assert!(native_regional_fishing_preview_target(lake, Phase::Open, bounds, ordinary, true));
+    assert!(!native_regional_fishing_preview_target(lake, Phase::Native, bounds, hole, true));
+}
+
 /// Disposable shoreline setup using the compiled map's actual collision. The
 /// player casts with ordinary inputs; bite, species and combat remain untouched.
 #[cfg(feature = "location-tester")]
@@ -1934,8 +1976,9 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
     use crystal_core::northstar::winter_water::{self,Phase};
     if regional {
         anyhow::ensure!(review_map.as_deref().is_none_or(|m| m == map_name)
-            && winter_water::seasonal_water_map(map_name) && initial.seasonal_water == Phase::Open,
-            "native regional fishing requires the actual selected thawed lake and fixed clock");
+            && winter_water::seasonal_water_map(map_name)
+            && (initial.seasonal_water == Phase::Open || initial.seasonal_water.frozen()),
+            "native regional fishing requires a selected seasonal lake phase and fixed clock");
         anyhow::ensure!(data.map_fishing_group(map_name)?.is_some(),"native lake has no authored rod encounter group");
     }
     let map = data.overworld_map(map_name).context("compiled fishing map")?;
@@ -1968,6 +2011,26 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
                     shore, facing, crate::core::world::movement::StepOptions::default().stride_tiles,
                 ) else { continue; };
                 if effective_permission(water).is_some_and(|permission| describe_collision(permission).terrain == Terrain::Water) {
+                    if regional {
+                        let original_water = sample_raw_collision(&map, &tileset, water)
+                            .is_some_and(|sample| describe_collision(sample.permission).terrain == Terrain::Water);
+                        if !native_regional_fishing_preview_target(map_name, initial.seasonal_water,
+                            (width, height), water, original_water) {
+                            continue;
+                        }
+                        // A frozen diagnostic must use the exact clear authored
+                        // hole target, not another water edge or an occupied event.
+                        if initial.seasonal_water.frozen() {
+                            let target = (water.x, water.y);
+                            let module = &data.maps[map_name];
+                            if module.objects.iter().any(|o| object_tile_position_checked(o) == Some(water))
+                                || module.events.warps.iter().any(|w| (w.x as i16,w.y as i16) == target)
+                                || module.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16) == target)
+                                || module.events.bg_events.iter().any(|e| (e.x as i16,e.y as i16) == target) {
+                                continue;
+                            }
+                        }
+                    }
                     shoreline = Some((shore, facing, water));
                     break 'tiles;
                 }
@@ -2001,9 +2064,13 @@ fn prepare_fishing_encounter_preview(mut shell: BevyRuntimeShell) -> Result<Bevy
         // Check the actual runtime fishing command's own target resolver,
         // not merely the map's raw terrain. The controller will cast there.
         let session = shell.shell.session();
+        anyhow::ensure!(ready.seasonal_water == initial.seasonal_water,
+            "native regional diagnostic water phase changed before actual rod input");
         anyhow::ensure!(data.checked_fishing_water_target(session.state(), session.overworld())? == water,
             "native regional shoreline does not match the actual fishing command target");
         println!("native regional rod contact: {map_name} ({},{}) facing {facing:?} -> ({},{})",shore.x,shore.y,water.x,water.y);
+        println!("native regional rod phase: {:?}; frozen-hole={}", ready.seasonal_water,
+            ready.seasonal_water.frozen());
     }
     mark_runtime_snapshot_dirty(&mut shell);
     Ok(shell)
