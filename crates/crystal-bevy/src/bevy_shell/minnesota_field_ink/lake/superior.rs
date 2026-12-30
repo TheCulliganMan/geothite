@@ -1,6 +1,8 @@
 //! Lake Superior's long, wind-exposed east reach on the North Shore Trail.
 //! Keep the chart continuous past Split Rock and across the offshore reefs.
 
+use crystal_core::northstar::agatot::black_sand;
+
 use super::super::landscape::Light;
 use super::super::northern_floor::{contour, hash};
 use super::super::scenery::Field;
@@ -62,7 +64,7 @@ impl<'a> Coast<'a> {
         }
         if self.field.map.map_name == "MnR11C00R01"
             && matches!(block, 1 | 0x45)
-            && matches!((col, row), (50..=53, 14..=15) | (50..=55, 16..=17))
+            && black_sand(col, row)
             && role == "FLOOR"
             && (block == 1 || glyph == 6)
         {
@@ -105,45 +107,52 @@ impl<'a> Coast<'a> {
     // Silver Bay. Leave a charcoal apron of wet sand at the waterline
     // with small rounded gravel above the curved reach of the last waves.
     fn black_beach(&self, x: i32, y: i32, frame: &mut BattleTransitionTile) {
-        let wet = x >= 106 || y < 30;
-        let margin = x == 100 || y == 35;
-        let colors = if self.snow {
-            [[245, 248, 248], [193, 210, 222], [101, 117, 138], [48, 56, 70]]
-        } else if margin {
-            [[144, 184, 122], [125, 130, 105], [72, 69, 82], [43, 42, 59]]
-        } else if wet {
-            [[175, 199, 204], [98, 101, 121], [56, 62, 81], [29, 38, 57]]
-        } else {
-            [[218, 174, 136], [103, 94, 101], [68, 68, 82], [38, 41, 57]]
+        let edge = |dx: i32, dy: i32| {
+            let a = (x + dx).div_euclid(2);
+            let b = (y + dy).div_euclid(2);
+            if black_sand(a, b) { return 0; }
+            if a == 64 || self.field.cell(a, b) == Some("WATER") { 1 } else { 2 }
         };
-        frame.palette = self.light.illuminate(colors);
+        let around = [edge(0, -1), edge(1, 0), edge(0, 1), edge(-1, 0)];
+        let wash = around.contains(&1);
+        let rim = !wash && around.contains(&2);
+        frame.palette = self.light.illuminate(if self.snow {
+            [[239, 246, 249], [177, 200, 216], [79, 100, 120], [32, 43, 57]]
+        } else if wash {
+            [[201, 230, 222], [67, 111, 129], [27, 32, 42], [10, 16, 24]]
+        } else if rim {
+            [[136, 171, 116], [89, 94, 79], [35, 36, 44], [17, 20, 28]]
+        } else {
+            [[158, 134, 117], [66, 65, 74], [33, 34, 41], [16, 19, 26]]
+        });
         frame.indices = std::array::from_fn(|i| {
-            let u = x * 8 + (i % 8) as i32 - 800;
-            let v = y * 8 + (i / 8) as i32 - 224;
-            let fleck = hash(u, v);
-            let shingle = hash(u.div_euclid(3), v.div_euclid(2));
-            let tide = v - u / 3 - u * u / 270 + (contour(u, v, 12, 17, 21) / 41) as i32;
-            if self.snow && tide > 1 {
-                return u8::from(fleck % 6 == 0);
-            }
-            if margin {
-                let distance = u.min(63 - v);
-                let edge = (contour(u, v, 11, 19, 31) / 44) as i32;
-                if distance < edge + (fleck % 3) as i32 {
-                    return if fleck % 5 == 0 { 1 } else { 0 };
+            let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+            let (a, b) = (x * 8 + u, y * 8 + v);
+            let grain = hash(a, b);
+            let drift = (contour(a, b, 19, 11, 29) / 38) as i32;
+            let swash = (contour(a, b, 9, 8, 17) / 66) as i32;
+            let mut depth = 12;
+            for (border, distance) in around.into_iter().zip([v, 7 - u, 7 - v, u]) {
+                if border == (if wash { 1 } else { 2 }) {
+                    depth = depth.min(distance);
                 }
-                if distance <= edge + 2 && fleck % 3 != 1 {
-                    return 1;
-                }
-            } else if v <= 1 + (u / 5) % 2 && u >= 24 && fleck % 3 != 1 {
-                return if v == 0 { 0 } else { 1 };
             }
-            match (tide, fleck % 47) {
-                (..=-6, 0) | (18.., 1) => 0,
-                (..=-4, _) => 3,
-                (-3..=-1, _) | (_, 2..=5) => 1,
-                _ if shingle % 13 == 0 && u % 3 != 0 => if v % 2 == 0 { 1 } else { 3 },
-                (_, 6..=10) => 3,
+            if self.snow && (!wash || depth > 4) {
+                return u8::from(grain % 7 == 0);
+            }
+            if wash {
+                if depth < swash { return 1; }
+                if depth == swash { return if grain % 6 == 0 { 1 } else { 0 }; }
+                if depth < swash + 4 { return if grain % 17 == 0 { 1 } else { 3 }; }
+            } else if rim && depth < drift + (grain % 3) as i32 {
+                return if depth + 1 < drift { 0 } else { 1 };
+            }
+            // Follow the two turns with a ribbon of heavy, darker grains.
+            let line = if a < 960 { b - 216 - (a - 791) * 5 / 9 } else { b + (a - 960) / 2 - 348 };
+            match (line + drift, grain % 79) {
+                (_, 0) if !wash && !rim => 0,
+                (-2..=1, _) | (_, 1..=10) => 3,
+                (_, 11..=14) if !wash => 1,
                 _ => 2,
             }
         });

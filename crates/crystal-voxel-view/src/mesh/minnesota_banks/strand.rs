@@ -1402,9 +1402,9 @@ pub(in crate::mesh) fn finish(
                 continue;
             }
             if same_bank && map == "MnR11C00R01"
-                && (108..112).contains(&cell.x)
-                && (28..32).contains(&cell.y)
-                && dry.source.metatile_id == 0x58
+                && (124..128).contains(&cell.x)
+                && (36..40).contains(&cell.y)
+                && dry.source.metatile_id == 0x0a
             {
                 let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array());
                 agate_beds::point(&mut mesh.solid, &edge, cell.y, snow);

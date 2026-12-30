@@ -1,6 +1,40 @@
 //! Two tiny inclusions blink until the hidden encounter is resolved.
 
-use super::{Pen, Point, Window, variation};
+use crystal_core::northstar::agatot;
+
+use super::{Field, Pen, Point, Window, variation};
+
+pub(super) fn scatter(field: &Field<'_>, window: Window, snow: bool, put: &mut Pen<'_>) {
+    for &(x, y) in agatot::shingle(&field.map.map_name) {
+        let center = [x * 16 + 8, y * 16 + 8];
+        if !window.sees([center[0] - 8, center[1] - 8], 16, 16)
+            || !matches!(field.block(x, y), Some(1 | 2))
+            || field.cell(x, y) != Some("FLOOR")
+        {
+            continue;
+        }
+        for (dx, dy, size, color) in agatot::pebbles(x, y) {
+            let (cx, cy) = (center[0] + dx, center[1] + dy);
+            let [body, band] = [
+                [0xad4c32, 0xffc481], [0x8d4e49, 0xf5d1b2],
+                [0x84553d, 0xe8984c], [0x79676e, 0xe2c5bb],
+            ][color];
+            let rad = size / 2;
+            let high = (size - 1) / 2;
+            for v in -high..=high {
+                let cut = i32::from(v.abs() == high);
+                for u in -rad + cut..size - rad - cut {
+                    let ink = if v == high { 0x181825 }
+                        else if snow && v == -high { 0xdbe5ed }
+                        else if v == -high && u == -1 { 0xffe8bf }
+                        else if size > 3 && (u + v).abs() == 1 { band }
+                        else { body };
+                    put(cx + u, cy + v, ink, 255);
+                }
+            }
+        }
+    }
+}
 
 // Rust-colored, wave-worn slabs at the end of the charcoal beach.
 // Let the brightest planes catch the sun above a thin wet foot.
@@ -24,7 +58,7 @@ pub(super) fn iron_point(snow: bool, put: &mut Pen<'_>) {
                 } else {
                     0x713e41
                 };
-                put(54 * 16 + x + u, 14 * 16 + y - height + row, ink, 255);
+                put(62 * 16 + 8 + x + u, 18 * 16 + y - height + row, ink, 255);
             }
         }
     }

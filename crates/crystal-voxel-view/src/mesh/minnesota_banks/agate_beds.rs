@@ -15,28 +15,52 @@ pub(super) fn append(
     shapes: &[CellShape],
     grid: &GridGeometry,
 ) {
-    for &(name, x, y) in agatot::STONES {
-        if frame.map_id.as_ref() != name
-            && !frame.source_regions.iter().any(|r| r.map_id.as_ref() == name)
-        {
+    if !frame.map_id.starts_with("MnR11C")
+        && !frame.source_regions.iter().any(|r| r.map_id.starts_with("MnR11C"))
+    {
+        return;
+    }
+    for (i, t) in cells.iter().enumerate() {
+        if t.priority || !matches!(t.source.metatile_id, 1 | 2) || shapes[i] == CellShape::Water {
             continue;
         }
-        let target = IVec2::new(i32::from(x), i32::from(y)) * 2 + IVec2::ONE;
-        let Some(i) = cells.iter().position(|t| {
-            matches!(t.source.metatile_id, 1 | 2)
-                && frame.scenery_map_at(t.column, t.row) == name
-                && frame.scenery_grid_origin_at(t.column, t.row)
-                    + IVec2::new(t.column as i32, t.row as i32) == target
-        }) else {
-            continue;
-        };
-        if cells[i].priority || shapes[i] == CellShape::Water {
-            continue;
-        }
+        let cell = frame.scenery_grid_origin_at(t.column, t.row)
+            + IVec2::new(t.column as i32, t.row as i32);
+        if cell.x & 1 == 0 || cell.y & 1 == 0 { continue; }
+        let map = frame.scenery_map_at(t.column, t.row);
+        let (x, y) = (cell.x.div_euclid(2), cell.y.div_euclid(2));
+        let hidden = agatot::stone(map, x, y);
+        if !hidden && !agatot::shingle(map).contains(&(x, y)) { continue; }
         let (west, _, north, _) = grid.bounds(i % grid.width, i / grid.width);
         let floor = mesh.footing_heights[i] + shapes[i].surface_height(grid.tile_height);
-        stone(&mut mesh.solid, Vec3::new(west, floor, north), grid.tile_width);
+        let center = Vec3::new(west, floor, north);
+        if hidden {
+            stone(&mut mesh.solid, center, grid.tile_width);
+        } else {
+            for (dx, dy, size, color) in agatot::pebbles(x, y) {
+                let offset = Vec3::new(dx as f32, 0., dy as f32) * (grid.tile_width / 8.);
+                chip(&mut mesh.solid, center + offset, size as f32 * grid.tile_width / 16., color);
+            }
+        }
     }
+}
+
+fn chip(out: &mut SurfaceMeshData, center: Vec3, radius: f32, color: usize) {
+    let body = [
+        [0.52, 0.107, 0.041, 1.], [0.34, 0.098, 0.078, 1.],
+        [0.30, 0.131, 0.041, 1.], [0.21, 0.14, 0.16, 1.],
+    ][color];
+    let band = if color == 3 { [0.72, 0.57, 0.52, 1.] } else { [0.93, 0.57, 0.28, 1.] };
+    let ring = |scale: f32, height: f32| {
+        [[1., 0.09], [0.4, 0.78], [-0.52, 0.83], [-1., 0.12], [-0.46, -0.76], [0.61, -0.68]]
+            .map(|[x, z]| center + Vec3::new(x * scale, height + x * 0.09, z * scale) * radius)
+    };
+    let low = ring(1., -0.25);
+    let middle = ring(0.89, 0.49);
+    let top = ring(0.58, 0.64);
+    margins::course(out, low, middle, body, body);
+    margins::course(out, middle, top, band, band);
+    margins::cap(out, top, body);
 }
 
 fn stone(out: &mut SurfaceMeshData, center: Vec3, unit: f32) {
