@@ -1,13 +1,14 @@
-//! Masonry on the two St. Cloud banks below the stone works and the
-//! Minneapolis boathouse landing. The narrow cap follows the existing wet
-//! side of each ledge. No block or actor support is replaced here.
+//! River masonry below the St. Cloud stone works, at the Minneapolis
+//! boathouse and on the mill spillway. Follow the finished liquid level
+//! without changing the block or the footing on either side.
 
+use std::f32::consts::FRAC_PI_2;
 use std::sync::OnceLock;
 
 use bevy::math::{IVec2, Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use crate::mesh::{GridGeometry, TerrainMeshData, housewares};
+use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, housewares};
 use crate::minnesota;
 use crate::model_storage::{include_model, pieces};
 use crate::profile::CellShape;
@@ -18,6 +19,65 @@ fn stonework() -> &'static pieces::Collection {
         pieces::read(include_model!("models/northstar_furnishings/quays.glb"), 48_000)
             .expect("the river wall kit must contain dressed stone and winter caps")
     })
+}
+
+/// A four-cell course of dressed limestone on either side of St. Anthony.
+/// Fit the same coping as the lower landing, using the actual heights of
+/// the wet edge. Adjacent courses share the same level at their joint.
+pub(super) fn spillway(
+    solid: &mut SurfaceMeshData,
+    heights: &[f32],
+    edge: impl Fn(usize) -> bool,
+    grid: &GridGeometry,
+    start: usize,
+    bank: isize,
+    snow: bool,
+) {
+    if start / grid.width + 4 > grid.height || !(0..4).all(|row| edge(start + row * grid.width)) {
+        return;
+    }
+    let unit = grid.tile_height;
+    let water = CellShape::Water.surface_height(unit);
+    let levels: [f32; 5] = std::array::from_fn(|row| {
+        let i = start + row * grid.width;
+        let above = i.checked_sub(grid.width).filter(|&j| edge(j));
+        let below = (i < heights.len() && edge(i)).then_some(i);
+        let a = above.unwrap_or(start);
+        let b = below.unwrap_or(a);
+        (heights[a] + heights[b]) * 0.5 + water
+    });
+    let (west, east, north, _) = grid.bounds(start % grid.width, start / grid.width);
+    let (x, z, turn) = if bank < 0 {
+        (west, north + 4. * unit, FRAC_PI_2)
+    } else {
+        (east, north, -FRAC_PI_2)
+    };
+    let first = solid.positions.len();
+    let parts = stonework();
+    let mut place = |name: &str| {
+        housewares::place(
+            solid,
+            &parts[name],
+            Vec3::new(x, -0.36 * unit, z),
+            Vec3::new(unit / 8., 1.07 * unit / 16., 0.86 * grid.tile_width / 8.),
+            Quat::from_rotation_y(turn),
+            false,
+        );
+    };
+    place("Limestone");
+    if snow {
+        place("Snow");
+    }
+    // Shear the course down the bank. Use the inverse transpose for its
+    // normals so the coping catches light all the way down the incline.
+    for (p, n) in solid.positions[first..].iter_mut().zip(&mut solid.normals[first..]) {
+        let t = ((p[2] - north) / unit).clamp(0., 4.);
+        let row = (t as usize).min(3);
+        let rise = levels[row + 1] - levels[row];
+        p[1] += levels[row] + rise * (t - row as f32);
+        n[2] -= n[1] * rise / unit;
+        *n = Vec3::from_array(*n).normalize_or_zero().to_array();
+    }
 }
 
 struct Reach {

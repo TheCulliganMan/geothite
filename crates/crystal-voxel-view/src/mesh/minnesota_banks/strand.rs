@@ -138,8 +138,8 @@ fn granite(area: Habitat, hue: f32) -> Vec3 {
     Vec3::from_array(dark).lerp(Vec3::from_array(light), hue)
 }
 
-// The falls touch bare basalt on the North Shore and pale limestone
-// by the mill. Break the joint with talus. Keep the channel center open
+// The natural falls touch bare basalt on the North Shore.
+// Break the joint with talus. Keep the channel center open
 // and sample the final liquid height, including in a connected map crop.
 fn riffle(
     mesh: &mut SurfaceMeshData,
@@ -148,7 +148,6 @@ fn riffle(
     grid: &GridGeometry,
     origin: IVec2,
     snow: bool,
-    area: Habitat,
 ) {
     let [x, z] = cell.as_vec2().to_array();
     let shelf = meadow_noise(x * 0.38 + 6., z * 0.41) + 0.5;
@@ -163,7 +162,7 @@ fn riffle(
         return;
     }
     let first = mesh.positions.len();
-    let stone = granite(area, 0.09 + 0.54 * chip);
+    let stone = granite(Habitat::Superior, 0.09 + 0.54 * chip);
     // Seat each fragment in the current rather than projecting a
     // broad slab out of a plunging wall at walking height.
     let fall = (edge.along.y.abs() / edge.up.y).min(1.);
@@ -1431,8 +1430,20 @@ pub(in crate::mesh) fn finish(
             if rapids {
                 if frame.scenery_map_at(cells[i].column, cells[i].row) == map {
                     let snow = minnesota::frame_snow_cover(frame, map, cell.as_vec2().to_array()) > 0.45;
-                    let area = if map == "MnMinneapolis" { Habitat::Bluffs } else { Habitat::Superior };
-                    riffle(&mut mesh.solid, &edge, cell, grid, origin, snow, area);
+                    if map == "MnMinneapolis" {
+                        if cells[i].source.subtile_row == 0 {
+                            let course = |k: usize| {
+                                let t = cells[k];
+                                open(k) && minnesota::rapids(&t.source)
+                                    && frame.scenery_map_at(t.column, t.row) == map
+                            };
+                            quays::spillway(
+                                &mut mesh.solid, &mesh.footing_heights, course, grid, i, dx, snow,
+                            );
+                        }
+                    } else {
+                        riffle(&mut mesh.solid, &edge, cell, grid, origin, snow);
+                    }
                 }
                 continue;
             }
