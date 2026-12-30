@@ -13,6 +13,8 @@ use crate::mesh::new_bark::meadow_noise;
 use crate::minnesota;
 use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
+#[path = "baptism.rs"]
+mod baptism;
 #[path = "mill_pond.rs"]
 mod mill_pond;
 #[path = "sawtooth.rs"]
@@ -205,31 +207,6 @@ pub(crate) fn river_currents(frame: &VisualWorldFrame) -> [Vec4; CURRENT_VECTORS
     vectors
 }
 
-// MN_R11's first water is in the woods at (18, 8). The stream turns
-// east across rows 12–13 and west across 16–17 before the lip at 20.
-// Two diagonal riffles fall with those turns. Both terms decrease south
-// at every x, including the outside corners of the two wide water blocks.
-fn baptism_spring(x: f32, z: f32) -> f32 {
-    let offset = (x - 40.).clamp(-4., 4.);
-    let east = ease(21., 29., z + 0.64 * offset);
-    let west = ease(29., 37., z - 0.64 * offset);
-    let channel = 0.025 * (40. - z).clamp(0., 24.) + 0.54 * (1. - east) + 0.56 * (1. - west);
-    // Crest the wooded divide north of the spring. Trees behind the
-    // first water stand above it, then descend away on the far side.
-    let ridge = (1. - ease(10., 16., z)) * (1.9 + 0.6 * meadow_noise(x * 0.21, z * 0.16));
-    // A little ground rises on both dry sides before the hill rolls
-    // away. Include the dry spur *between* the turns. Each term is zero
-    // on all four corners of every wet source cell.
-    let outer = (x - x.clamp(36., 44.)).abs();
-    let upper = (x - 40.).min(24. - z).max(0.);
-    let spur = (40. - x).min(2. - (z - 30.).abs()).max(0.);
-    let dry = outer.max(upper).max(spur);
-    let margin = ease(0., 2.5, dry) * (1. - ease(3., 8., dry));
-    let rim = margin * (1. - ease(32., 38., z))
-        * (1.08 + 0.32 * meadow_noise(0.23 * x + 10., 0.31 * z));
-    channel + ridge + rim
-}
-
 impl Fall {
     fn remaining(self, x: f32, z: f32) -> f32 {
         // The swifter central tongue carries farther before it falls.
@@ -331,7 +308,7 @@ impl River {
         }
         match self.bank {
             Bank::Mill => 0.,
-            Bank::Cabin => baptism_spring(x, z),
+            Bank::Cabin => baptism::spring(x, z),
             Bank::Gorge => {
                 let [start, head] = self.approach.map(|v| v as f32);
                 let run = lip - head;
@@ -382,27 +359,7 @@ impl River {
             left += (ease(west - reach, west, x) - left) * weight;
         }
         let right = if self.bank == Bank::Cabin {
-            // Keep Ryan's foundation, the threshold and the sign on one
-            // level shelf. The rock wall drops from the walkable lip onto
-            // this bench. Bring the lawn back to the water below the falls.
-            // Round the lawn into the cove over several walking tiles.
-            // Let the descent widen within the wall below the lookout.
-            // The first half-step beyond the timber sill must still
-            // meet the rigid building at its full height.
-            let cove = ease(45., 52., z) * (1. - ease(east, east + 8., x));
-            let bench = 2.2 * (1. - cove) * (1. - ease(50., 60., z))
-                * (1. - ease(55., self.banks[1] as f32, x));
-            // The last wide block owns the entire corner at (44, 36).
-            // Round the bluff *after* the turn, in the dry retaining
-            // courses above the sill. Upstream the granite fans out into
-            // the woods instead of tracing a tall, straight channel wall.
-            let turn = ease(36., 39., z);
-            let forest = 1. - ease(29., 38., z);
-            let wall = east + 2.3 * forest - 2. * turn - 2. * ease(39., 42., z);
-            let breadth = 11.3 + 2. * meadow_noise(8., 0.18 * z);
-            let foot = east + 2. * (1. - turn) + breadth * forest;
-            let shoulder = ease(wall, foot, x);
-            water + (bench - water) * shoulder
+            baptism::east_bank(x, z, water)
         } else {
             self.bank_height(x, z, water) * (1. - ease(east, self.banks[1] as f32, x))
         };
@@ -570,6 +527,17 @@ pub(in crate::mesh) fn exposure(map: &str, [x, z]: [f32; 2]) -> f32 {
         }
     }
     wet
+}
+
+/// Cap wear includes dry bedrock already lifted by a riverbank. Keep
+/// this separate from spray, which also influences moss and canopy.
+pub(in crate::mesh) fn bedrock_wear(map: &str, point: [f32; 2]) -> f32 {
+    let spray = exposure(map, point);
+    if map == BAPTISM_MAP {
+        spray.max(baptism::wear(point))
+    } else {
+        spray
+    }
 }
 
 pub(super) fn fit(regions: &[TerraceSourceRegion], datum: &mut Option<Arc<VisualTerraceDatum>>) {

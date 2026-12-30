@@ -181,11 +181,11 @@ pub(super) fn height(
             // Narrow cap strips beside a plunge already stand on the
             // high river bed. Wear down their spines into unequal rock
             // shoulders while retaining the same seated edge at d = 0.
-            let spray = super::terrace_regions::north_shore::exposure(id, source.to_array());
-            if spray > 0. {
+            let wear = super::terrace_regions::north_shore::bedrock_wear(id, source.to_array());
+            if wear > 0. {
                 let apron = 1. - (-1.47 * distance).exp();
                 let crown = toe + apron * (1.11 + 0.82 * fold + 0.47 * bed);
-                return dry + (crown * tile - dry).min(0.) * spray;
+                return dry + (crown * tile - dry).min(0.) * wear;
             }
         }
         return dry;
