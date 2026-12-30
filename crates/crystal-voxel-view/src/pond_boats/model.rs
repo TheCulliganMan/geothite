@@ -20,6 +20,7 @@ const BLUE: Paint = [0.029, 0.255, 0.91, 1.];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Hull {
     Canoe,
+    Skiff,
     Sunfish,
     Cutter,
     Catboat,
@@ -38,8 +39,9 @@ fn panel(mesh: &mut SurfaceMeshData, points: [Vec3; 4], color: Paint) {
 }
 
 impl Hull {
-    pub(super) const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 6] = [
         Self::Canoe,
+        Self::Skiff,
         Self::Catboat,
         Self::Sloop,
         Self::Cutter,
@@ -50,6 +52,7 @@ impl Hull {
         let mut mesh = SurfaceMeshData::default();
         let (paint, trim, beam, mast, rake) = match self {
             Self::Canoe => return crate::new_bark_actors::canoe::moored(),
+            Self::Skiff => return crate::mesh::freshwater::skiff(),
             Self::Sunfish => (HONEY, CHERRY, 2.3, 11.8, 0.55),
             Self::Cutter => (CHERRY, BLUE, 2.7, 13.8, 0.19),
             Self::Catboat => (LAGOON, HONEY, 3.1, 11.2, 0.43),

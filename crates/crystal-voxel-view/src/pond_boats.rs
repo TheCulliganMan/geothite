@@ -42,6 +42,7 @@ fn moorings(map: &str) -> &'static [(i32, i32, Hull)] {
         "MnMilleLacs" => &[(22, 20, Sloop), (38, 26, Cutter)],
         "MnMinneapolis" => &[(14, 40, Sunfish), (32, 32, Cutter), (22, 60, Catboat)],
         "MnMoorhead" => &[(7, 12, Sunfish)],
+        "MnR15C00R00" => &[(38, 17, Hull::Skiff)],
         "MnStCloud" => &[(28, 20, Catboat)],
         "MnStPaul" => &[
             (12, 53, Cutter),
@@ -205,9 +206,9 @@ fn setup(
 fn pose(site: Mooring, origin: Vec3, unit: f32, t: f32) -> (Transform, Transform) {
     let drift = t * 0.48 + site.phase;
     let wave = t * 2.1 + site.phase;
-    let canoe = site.hull == Hull::Canoe;
-    let swing = if canoe { 0.21 } else if site.marais { 0.36 } else { 1. };
-    let course = if canoe {
+    let close_moored = matches!(site.hull, Hull::Canoe | Hull::Skiff);
+    let swing = if close_moored { 0.21 } else if site.marais { 0.36 } else { 1. };
+    let course = if close_moored {
         0.146 + 0.063 * drift.sin()
     } else if site.marais {
         (match site.hull {
@@ -231,7 +232,7 @@ fn pose(site: Mooring, origin: Vec3, unit: f32, t: f32) -> (Transform, Transform
     let wake = Transform {
         translation: position,
         rotation: heading,
-        scale: if canoe {
+        scale: if close_moored {
             Vec3::new(2.05, 1., 1.51) * (unit * (1. + 0.024 * wave.cos()))
         } else if site.marais {
             Vec3::new(

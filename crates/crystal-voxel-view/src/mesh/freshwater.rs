@@ -20,6 +20,71 @@ fn part(name: &str) -> Option<&'static pieces::Piece> {
     }).as_ref()?.get(name)
 }
 
+fn fishing_gear(name: &str) -> Option<&'static pieces::Piece> {
+    static KIT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    KIT.get_or_init(|| {
+        pieces::read(include_model!("models/northstar_furnishings/shiner-skiff.glb"), 50_000)
+    }).as_ref()?.get(name)
+}
+
+/// The skiff moves with the mooring system. Keep its keel below the local
+/// water plane and its open seats clear of the pier.
+pub(crate) fn skiff() -> SurfaceMeshData {
+    let mut mesh = SurfaceMeshData::default();
+    if let Some(piece) = fishing_gear("Skiff") {
+        piece.append(&mut mesh, Vec3::ZERO, Vec3::ONE, Quat::IDENTITY, |_, _, color, _| {
+            (color, [0.; 2])
+        });
+    }
+    mesh
+}
+
+// Source square (35,15) carries the clamp. The float is in the same
+// (33,18) patch used by the classic drawing. Neither owns a movement cell.
+fn cast(
+    out: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    heights: &[f32],
+    i: usize,
+    center: Vec3,
+) {
+    let (x, z) = (i % grid.width, i / grid.width);
+    if x < 3 || z + 6 >= grid.height {
+        return;
+    }
+    let j = (z + 6) * grid.width + x - 3;
+    let tile = cells[j];
+    let map = frame.source_map_at(tile.column, tile.row);
+    let at = frame.source_grid_origin_at(tile.column, tile.row)
+        + IVec2::new(tile.column as i32, tile.row as i32);
+    if map != "MnR15C00R00" || at != IVec2::new(67, 37)
+        || !crate::cave_water::live_outdoor_water(tile, map)
+    {
+        return;
+    }
+    let (Some(rod), Some(cork), Some(thread)) = (
+        fishing_gear("Tackle"), fishing_gear("Float"), fishing_gear("Thread"),
+    ) else {
+        return;
+    };
+    let (w, _, n, _) = grid.bounds(x - 3, z + 6);
+    let surface = heights[j] + crate::profile::CellShape::Water.surface_height(grid.tile_height);
+    let unit = grid.tile_height.min(grid.tile_width) / 8.;
+    let clamp = center + Vec3::new(3.2, 0., 2.24) * unit;
+    let float = Vec3::new(w, surface, n);
+    let pigment = |_, _, color, _| (color, ATLAS_PAINT_UV);
+    rod.append(out, clamp, Vec3::splat(unit), Quat::IDENTITY, pigment);
+    cork.append(out, float, Vec3::splat(unit), Quat::IDENTITY, pigment);
+    let tip = clamp + Vec3::new(-20.45, 20., 23.) * unit;
+    let strand = float + Vec3::Y * (2.1 * unit) - tip;
+    thread.append(
+        out, tip, Vec3::new(unit, strand.length(), unit),
+        Quat::from_rotation_arc(Vec3::Y, strand.normalize()), pigment,
+    );
+}
+
 pub(super) fn pads(mesh: &mut SurfaceMeshData, root: Vec3, unit: f32, seed: f32) {
     let Some(piece) = part(if seed > 0.56 { "Waterlily" } else { "Pads" }) else {
         return;
@@ -69,6 +134,9 @@ pub(super) fn fit_piers(
         let (w, e, n, s) = grid.bounds(i % grid.width, i / grid.width);
         let unit = (e - w).min(s - n);
         let center = Vec3::new((w + e) * 0.5, mesh.footing_heights[i], (n + s) * 0.5);
+        if claim == "northstar/shiner-fishing-pier" && p == IVec2::new(70, 31) && snow < 0.5 {
+            cast(&mut mesh.solid, frame, cells, grid, &mesh.footing_heights, i, center);
+        }
         let mut place = |name: &str, x: f32, z: f32, yaw: f32, width: f32| {
             let Some(piece) = part(name) else { return };
             let scale = Vec3::new(width, 1., 1.) * unit;
