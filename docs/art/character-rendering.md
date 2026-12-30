@@ -357,6 +357,13 @@ In profile the elbow should stay soft and the knuckles should remain
 over the rubber grip through steering and braking. Compare differently
 sized riders on the same sheet so both use the same camera scale.
 
+For the first push, compare [Bikeability's starting sequence](https://www.bikeability.org.uk/wp-content/uploads/2024/06/Ride_Guide_V10.pdf#page=14)
+with the `mount` sheet. The lower shoe in the departing walk supports
+the rider. The opposite pedal starts high and forward. The chest comes
+over the bars and the hands take the grips in sequence. Once the first
+shoe reaches its pedal, the other lifts to meet the returning platform.
+The field can already be moving while the trainer settles into the saddle.
+
 The bike shares the rider's scale, ground anchor, heading and bank.
 At a change of grade, sample the ground beneath the rear wheel and
 the steered fork. Tip the rider and frame together. The front wheel

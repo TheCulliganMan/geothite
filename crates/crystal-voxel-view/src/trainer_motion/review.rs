@@ -219,7 +219,11 @@ impl Transition {
         let base = if player { PLAYER_PRESENTATION_SCALE } else { 1. };
         let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
         let mut cycle = Cycle::default();
-        let mut ride = Ride::default();
+        let mut ride = if self.from == Mode::Foot && self.to == Mode::Bike {
+            Ride::ready(1)
+        } else {
+            Ride::default()
+        };
         let mut history = TrainerMotion::default();
         let mut playback = StridePlayback::default();
         let mut cells = [Cell::default(); 8];

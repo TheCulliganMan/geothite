@@ -31,7 +31,18 @@ fn response(value: f32, goal: f32, speed: f32, dt: f32) -> f32 {
 }
 
 impl Ride {
-    pub(crate) const TRANSFER_TIME: f32 = 0.216;
+    pub(crate) const TRANSFER_TIME: f32 = 0.244;
+
+    /// The foot opposite the one on the road gets the forward, raised
+    /// pedal. The first movement of the crank then presses it down.
+    pub(crate) fn ready(road: usize) -> Self {
+        let forward = if road == 0 { PI } else { TAU };
+        Self {
+            crank: forward - 0.77,
+            left_down: road == 0,
+            ..Self::default()
+        }
+    }
 
     /// Set a single forward limit on the crank at takeoff. A held frame
     /// and an angle wrap must never start a second stroke in the air.

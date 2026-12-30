@@ -124,6 +124,17 @@ impl Person {
         (!step.water).then(|| Ride::opacity(step.age, step.boarding))
     }
 
+    /// Match the first pedal to the shoe that is already leaving the road.
+    /// A rider introduced partway through travel has no approach step.
+    pub(crate) fn begin_ride(&mut self) -> &mut Ride {
+        self.bicycle.get_or_insert_with(|| {
+            self.handoff.current.as_ref()
+                .filter(|step| step.boarding && !step.water)
+                .and_then(|step| step.support)
+                .map_or_else(Ride::default, Ride::ready)
+        })
+    }
+
     /// Progress of the visible step between the bank and the bench. A
     /// fresh spawn already aboard has no crossing to animate.
     pub(crate) fn water_transfer(&self) -> Option<f32> {
@@ -161,11 +172,19 @@ impl Person {
                 let last = Contacts::sample(&self.rig, &history.previous, offset);
                 contacts.velocity(last, history.interval, self.model_scale)
             };
+            let support = if from == Mode::Foot && incoming == Mode::Bike {
+                // Let a departing walking step choose its planted side.
+                // At rest the slight difference between soles is incidental.
+                let [left, right] = contacts.feet;
+                Some(usize::from((left.0.y - right.0.y) * self.model_scale.y >= -0.016))
+            } else {
+                self.bicycle.and_then(|ride| (0..2).find(|&side| ride.brace(side) > 0.5))
+            };
             history.current = Some(Box::new(Transition {
                 age: 0.,
                 boarding: incoming != Mode::Foot,
                 water: from == Mode::Canoe || incoming == Mode::Canoe,
-                support: self.bicycle.and_then(|ride| (0..2).find(|&side| ride.brace(side) > 0.5)),
+                support,
                 paddle_motion: None,
                 departure,
                 contacts,
@@ -224,16 +243,31 @@ impl Transition {
         let start = self.contacts.hips + self.velocity.hips * drift;
         let landing = self.water && !self.boarding;
         let dismount = !self.water && !self.boarding;
+        let push_off = !self.water && self.boarding;
         let rise = if landing { ease(t / 0.67) } else { blend };
         let mut center = start.lerp(goal.hips, rise);
         let lift = if landing { 0.073 } else if self.boarding { 0.031 } else { 0.019 };
         center.y += 4. * rise * (1. - rise) * lift / scale.y;
-        if landing {
+        let pitch = if push_off {
+            // Carry the weight over the supporting shoe while the other
+            // knee rises. Settle back over the crank after the first push.
+            let load = ease(t / 0.36) * ease((0.85 - t) / 0.49);
+            let side = if self.support == Some(0) { 1. } else { -1. };
+            center.x += side * 0.035 * load / scale.x;
+            center.z += 0.033 * load / scale.z;
+            center.y -= 0.033 * load / scale.y;
+            0.15 * load
+        } else if landing {
             // Bring the chest over the supporting boot before standing.
             let push = 4. * rise * (1. - rise);
             center.z += 0.034 * push / scale.z;
             center.x -= 0.036 * push / scale.x;
-            let lean = Quat::from_rotation_x(0.24 * push);
+            0.24 * push
+        } else {
+            0.
+        };
+        if pitch != 0. {
+            let lean = Quat::from_rotation_x(pitch);
             rotate_world(rig, pose, rig.skin_nodes[rig.chest_joint], lean);
             rotate_world(rig, pose, rig.skin_nodes[rig.head_joint], lean.inverse());
         }
@@ -250,6 +284,10 @@ impl Transition {
                 // Lift the near boot first, then bring the other one
                 // across as the bow swings clear of the incoming stride.
                 if side == 1 { ease(t / 0.68) } else { ease((t - 0.14) / 0.74) }
+            } else if push_off {
+                // Both grips and the forward pedal take the load before
+                // the road shoe comes up to meet the returning pedal.
+                if self.support == Some(side) { ease((t - 0.46) / 0.54) } else { ease(t / 0.46) }
             } else if dismount && self.support.is_some() {
                 // A stopped rider already has a toe on the road. Keep
                 // weight on it until the raised shoe meets the ground.
@@ -270,8 +308,10 @@ impl Transition {
                 Vec3::new(sign * 0.011, 0.004, 0.)
             } else if dismount {
                 Vec3::new(sign * 0.094, 0.014, 0.033)
+            } else if self.support == Some(side) {
+                Vec3::new(sign * 0.054, 0.021, -0.031)
             } else {
-                Vec3::new(sign * 0.092, 0.055, 0.024)
+                Vec3::new(sign * 0.081, 0.048, 0.044)
             };
             let carried = start.0 + self.velocity.feet[side] * drift;
             let mut point = carried.lerp(end.0, step) + path * arc / scale;
@@ -286,11 +326,14 @@ impl Transition {
             let grip = if dismount {
                 let release = if self.support == Some(side) { 0.22 } else { 0.09 };
                 ease((t - release) / (1. - release))
+            } else if push_off {
+                let reach = if self.support == Some(side) { 0.43 } else { 0.36 };
+                ease(t / reach)
             } else if self.boarding && self.water {
                 // Take the shaft first, then close the other hand on top.
                 ease(t / if side == 0 { 0.42 } else { 0.50 })
             } else {
-                ease(t / if self.boarding { 0.58 } else { 1. })
+                ease(t)
             };
             let sign = if side == 0 { 1. } else { -1. };
             let (elbow, point, hand) = self.contacts.arms[side];

@@ -2899,7 +2899,7 @@ pub(crate) fn sync(
                 person.bicycle = None;
             }
             let travel = if bicycle {
-                let ride = person.bicycle.get_or_insert_default();
+                let ride = person.begin_ride();
                 let progress = hop_step.filter(|_| expressive_turns).map(|(p, _)| p);
                 ride.ledge(progress, time.delta_secs());
                 Travel::Bike {
