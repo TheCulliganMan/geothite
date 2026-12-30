@@ -14,6 +14,8 @@ use super::{
     CLASSIC_SCROLL_TILES_Y, cave_pixels,
 };
 
+#[path = "glacier_lakes.rs"]
+mod lakes;
 #[path = "glacier_underpass.rs"]
 mod underpass;
 
@@ -578,8 +580,20 @@ impl Window {
         let palette = Self::palette(time);
         let width = CLASSIC_SCROLL_TILES_X as usize;
         let verge = verge_palette(time, snow);
+        let finish = lakes::Finish::new(time, snow);
         for &(slot, drawing) in &self.cleared {
             let (col, row) = (slot % width, slot / width);
+            let (x, y) = (self.left + col as i32, self.top + row as i32);
+            if let Some(surface) = finish.tile(x, y, drawing, &verge) {
+                for (i, rgb) in surface.iter().enumerate() {
+                    let dest = ((row * 8 + i / 8) * width * 8 + col * 8 + i % 8) * 4;
+                    data[dest..dest + 3].copy_from_slice(rgb);
+                }
+                if let Some(tile) = tiles.get_mut(slot) {
+                    cave_pixels::reduce(&surface, tile);
+                }
+                continue;
+            }
             for (i, &ink) in drawing.iter().enumerate() {
                 let dest = ((row * 8 + i / 8) * width * 8 + col * 8 + i % 8) * 4;
                 data[dest..dest + 3].copy_from_slice(&verge[ink as usize]);
