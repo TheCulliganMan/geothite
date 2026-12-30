@@ -98,7 +98,7 @@ impl Model {
         };
         MODEL_IDS.get(source).copied().map(Self)
     }
-    fn design(self) -> &'static Design {
+    pub(crate) fn design(self) -> &'static Design {
         let d = MODELS[usize::from(self.0)];
         match d.source {
             "mn_portrait_ice_enforcer" => &VOSS_3D,

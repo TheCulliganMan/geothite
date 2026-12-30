@@ -11,7 +11,12 @@ fn straw_band(source: &str) -> u32 {
     if source == "mn_var_forager" { 0x673f29 } else { 0x25488f }
 }
 
-pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
+pub(super) fn draw(
+    m: &mut Figure,
+    d: &Design,
+    style: Option<PlayerStyle>,
+    cap_front: Option<u32>,
+) {
     let accent = style.map(|_| d.accent);
     // A selectable cap can sit over any of the longer hairstyles. Give it
     // enough room at the back while keeping the bill and badge in place.
@@ -68,7 +73,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                 );
                 let ranger = d.semantic_source() == "mn_var_field_ranger";
                 if d.hat == Hat::Cap && (style.is_some() || ranger) {
-                    super::super::authored_wardrobe::cap(m, d, c, ranger);
+                    super::super::authored_wardrobe::cap(m, d, c, ranger, cap_front);
                 } else {
                     crown(m, d, c, ease);
                     if wrap
@@ -95,6 +100,8 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                 if d.mark == Mark::Lamp {
                     m.oval(H, INK, v(0., 3.583, 0.589), v(0.182, 0.171, 0.086));
                     m.oval(H, 0xffe898, v(0., 3.583, 0.646), v(0.138, 0.132, 0.053));
+                } else if d.hat == Hat::Cap && (style.is_some() || ranger) {
+                    cap_patch(m, d.accent, cap_front.is_some());
                 } else {
                     badge(m, d);
                 }
@@ -170,6 +177,43 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
             );
         }
     }
+}
+
+/// Sew both colors into one curved surface. The outline folds into the
+/// six-panel dome so even the tips stay attached in a full profile turn.
+fn cap_patch(m: &mut Figure, backing: u32, starter: bool) {
+    let (points, radius, thread) = if starter {
+        (5, 0.137, GOLD)
+    } else {
+        (4, 0.112, WHITE)
+    };
+    let sectors = points * 2;
+    let half = std::f32::consts::PI / sectors as f32;
+    let tip = 0.81 * radius;
+    let inset = if starter { 0.43 } else { 0.27 };
+    m.fabric(4 * sectors, 6, false, |i, row| {
+        let theta = i as f32 * half * 0.5;
+        let (x, y) = theta.sin_cos();
+        // Intersect this ray with the straight edge of a star point.
+        let angle = i % 8;
+        let a = angle.min(8 - angle) as f32 * half * 0.5;
+        let edge = tip * inset * (2. * half).sin()
+            / (a.sin() + inset * (2. * half - a).sin());
+        let (r, height, color) = match row {
+            0 => (0., 0.018, thread),
+            1 => (0.56 * edge, 0.018, thread),
+            2 => (edge, 0.016, thread),
+            3 => (edge + 0.004, 0.012, backing),
+            4 => (0.5 * (edge + radius), 0.012, backing),
+            5 => (radius - 0.004, 0.010, backing),
+            _ => (radius, -0.008, backing),
+        };
+        // Profile fitted through the front seam of the authored crown.
+        let x = x * r;
+        let y = y * r * 0.81;
+        let z = 0.501 - y * (0.61 + y * (2.41 + 5.30 * y)) - 0.58 * x * x;
+        Stitch::new(v(x, 3.585 + y, z + height), H, color)
+    });
 }
 
 // Capture the cap silhouette before applying the individual uniform insignia.
@@ -721,7 +765,7 @@ mod clinical_tests {
             let d = model.design();
             assert!(d.hat == Hat::None);
             let mut m = Figure::default();
-            draw(&mut m, d, None);
+            draw(&mut m, d, None, None);
             assert!(m.positions.len() > 250);
             assert!(m.joints.iter().all(|j| j[0] == H));
             assert!(m.colors.iter().any(|c| *c == pigment(d.top)));
@@ -752,13 +796,13 @@ mod exact_source_tests {
         let d = Model::find("mn_var_picnicker_ochre").unwrap().design();
         assert!(d.hat == Hat::Cap && d.top == 0xb56a41 && d.accent == 0xffdc84);
         let mut cap = Figure::default();
-        draw(&mut cap, d, None);
+        draw(&mut cap, d, None, None);
         assert!(cap.colors.contains(&pigment(0xffdc84)));
         assert!(cap.colors.contains(&pigment(0xb56a41)) || cap.colors.contains(&pigment(mix(0xb56a41, WHITE, 0.105))));
         assert!(cap.joints.iter().all(|j| j[0] == H));
         let other = Model::find("mn_var_picnicker_cedar").unwrap().design();
         let mut unchanged = Figure::default();
-        draw(&mut unchanged, other, None);
+        draw(&mut unchanged, other, None, None);
         assert!(!unchanged.colors.contains(&pigment(0xffdc84)));
     }
 }

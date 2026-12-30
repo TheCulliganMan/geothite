@@ -1,10 +1,7 @@
 //! Keep the seat under the rider through the push off. Start from the last
 //! water position, then let the hull recoil away from the stepping leg.
 
-use bevy::prelude::{
-    AlphaMode, Assets, Color, Commands, Handle, MeshMaterial3d, Quat, StandardMaterial, Transform,
-    Vec2, Vec3, Visibility,
-};
+use bevy::prelude::{Assets, Commands, Quat, StandardMaterial, Transform, Vec2, Vec3, Visibility};
 
 use super::{Boat, Motion, PaddleStroke};
 
@@ -21,11 +18,6 @@ pub(crate) struct Landing {
     hull: Transform,
     paddle: Transform,
     alpha: f32,
-}
-
-pub(super) struct Departure {
-    bank: Bank,
-    paint: Handle<StandardMaterial>,
 }
 
 fn ease(t: f32) -> f32 {
@@ -86,7 +78,8 @@ impl super::BoatMeshes {
         landing: Landing,
         materials: &mut Assets<StandardMaterial>,
     ) {
-        let boat = self.spawn(commands, root, scale, false, None);
+        let mut boat = self.spawn(commands, root, scale, false, None);
+        boat.clear_wash(commands);
         boat.show_landing(landing, scale, commands, materials);
     }
 }
@@ -96,35 +89,25 @@ impl Boat {
         self.departure.is_some()
     }
 
-    fn release(
-        &self,
-        commands: &mut Commands,
-        materials: &mut Assets<StandardMaterial>,
-    ) -> Handle<StandardMaterial> {
-        // Only this departing boat fades. Active paddlers and their
-        // shared paint are unaffected, even when boarding again at once.
-        let paint = materials.add(StandardMaterial {
-            perceptual_roughness: 0.88,
-            reflectance: 0.14,
-            ..Default::default()
-        });
-        for entity in [self.hull, self.paddle] {
-            commands.entity(entity).insert(MeshMaterial3d(paint.clone()));
-        }
-        for entity in [self.wake, self.eddy] {
-            commands.entity(entity).insert(Visibility::Hidden);
-        }
-        paint
-    }
-
-    pub(in crate::new_bark_actors) fn leave(
+    pub(in crate::new_bark_actors) fn show_launch(
         &mut self,
-        bank: Bank,
+        boarding: Option<f32>,
         commands: &mut Commands,
         materials: &mut Assets<StandardMaterial>,
     ) {
-        let paint = self.release(commands, materials);
-        self.departure = Some(Box::new(Departure { bank, paint }));
+        let opacity = boarding.map_or(1., |t| ease(t / 0.31));
+        self.paint.show(commands, materials, &[self.hull, self.paddle], opacity);
+    }
+
+    fn clear_wash(&self, commands: &mut Commands) {
+        for entity in [self.wake, self.eddy] {
+            commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
+
+    pub(in crate::new_bark_actors) fn leave(&mut self, bank: Bank, commands: &mut Commands) {
+        self.clear_wash(commands);
+        self.departure = Some(Box::new(bank));
     }
 
     pub(in crate::new_bark_actors) fn landing(
@@ -135,11 +118,11 @@ impl Boat {
         progress: f32,
     ) -> Landing {
         let departure = self.departure.as_ref().expect("a landing starts at the bank");
-        departure.bank.sample(motion, height, scale, progress)
+        departure.sample(motion, height, scale, progress)
     }
 
     pub(crate) fn show_landing(
-        &self,
+        &mut self,
         landing: Landing,
         model_scale: Vec3,
         commands: &mut Commands,
@@ -150,16 +133,6 @@ impl Boat {
         hull.scale = model_scale.recip();
         commands.entity(self.hull).insert(hull);
         commands.entity(self.paddle).insert(landing.paddle);
-        let paint = match &self.departure {
-            Some(departure) => departure.paint.clone(),
-            // A fixed camera cell has no live boat history.
-            None => self.release(commands, materials),
-        };
-        if landing.alpha < 1.
-            && let Some(mut material) = materials.get_mut(&paint)
-        {
-            material.alpha_mode = AlphaMode::Blend;
-            material.base_color = Color::srgba(1., 1., 1., landing.alpha);
-        }
+        self.paint.show(commands, materials, &[self.hull, self.paddle], landing.alpha);
     }
 }

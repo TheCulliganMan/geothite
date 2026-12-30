@@ -12,6 +12,7 @@ pub(super) mod cold_air;
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
+pub(crate) mod mount_paint;
 mod on_foot;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
@@ -2023,7 +2024,11 @@ pub(crate) fn sync(
         present
     });
     state.props.retain(|id, instance| {
-        let present = roles.get(id).is_some_and(|role| role.prop.is_some());
+        // Defer a dismount decision until the people pass has sampled
+        // the departing rider. All other props leave with their source.
+        let present = roles.get(id).is_some_and(|role| {
+            role.prop.is_some() || (instance.bicycle.is_some() && role.person.is_some())
+        });
         if !present {
             commands.entity(instance.entity).despawn();
         }
@@ -2736,7 +2741,7 @@ pub(crate) fn sync(
                             let level = transforms.get(instance.entity)
                                 .map_or(height + 0.04, |root| root.translation.y - bench);
                             let bank = canoe::Bank::new(&previous, level, stroke);
-                            boat.leave(bank, &mut commands, &mut materials);
+                            boat.leave(bank, &mut commands);
                         }
                         let exit = boat.landing(&instance.motion, height + 0.04, scale, t);
                         boat.show_landing(exit, person.model_scale, &mut commands, &mut materials);
@@ -2756,6 +2761,7 @@ pub(crate) fn sync(
                             crossing,
                         )
                     });
+                    boat.show_launch(crossing, &mut commands, &mut materials);
                     Some(boat.advance(
                         &instance.motion,
                         cast.is_some(),
@@ -3128,11 +3134,18 @@ pub(crate) fn sync(
             }
         }
     }
-    // Each bike owns its articulated entities; cached frame meshes stay shared.
-    for (id, prop) in props {
-        if let Some(bicycle) = &mut prop.bicycle {
-            let rider = instances.get(id);
-            let mut next = bicycle.source;
+    props.retain(|id, prop| {
+        let Some(bike) = &mut prop.bicycle else { return true };
+        let rider = instances.get(id);
+        let mounted = roles[id].prop.is_some_and(actor_props::PropKind::is_bicycle);
+        let opacity = rider.and_then(|r| r.person.bike_transfer());
+        if !mounted && opacity.is_none_or(|value| value <= 0.) {
+            commands.entity(prop.entity).despawn();
+            return false;
+        }
+        bike.parts.show(&mut commands, &mut materials, opacity.unwrap_or(1.));
+        if mounted {
+            let mut next = bike.source;
             if let Some(rider) = rider
                 && let Ok(rider_root) = transforms.get(rider.entity)
             {
@@ -3143,9 +3156,11 @@ pub(crate) fn sync(
                 bike_root.set_if_neq(next);
             }
             let ride = rider.and_then(|rider| rider.person.bicycle).unwrap_or_default();
-            bicycle.parts.apply(&mut commands, ride);
+            bike.parts.apply(&mut commands, ride);
         }
-    }
+        // During release the frame stays at its last ground contact.
+        true
+    });
 }
 
 #[cfg(test)]

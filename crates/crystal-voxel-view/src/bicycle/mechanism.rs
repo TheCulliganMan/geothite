@@ -8,6 +8,7 @@ use bevy::prelude::{
 
 use super::{CRANK, FRONT_AXLE, HEADSET, REAR_AXLE, Ride, WHEEL_HEIGHT, chassis};
 use crate::new_bark_actors::ModeledActor;
+use crate::new_bark_actors::mount_paint::MountPaint;
 
 pub(crate) struct BikeMeshes {
     crank: Handle<Mesh>,
@@ -54,6 +55,8 @@ impl BikeMeshes {
             .add_children(&[crank, platforms[0], platforms[1], rear, fork]);
         commands.entity(fork).add_child(front);
         let mut parts = Mechanism {
+            root,
+            paint: MountPaint::new(material),
             crank,
             platforms,
             rear,
@@ -67,6 +70,8 @@ impl BikeMeshes {
 }
 
 pub(crate) struct Mechanism {
+    root: Entity,
+    paint: MountPaint,
     pub(super) crank: Entity,
     pub(super) platforms: [Entity; 2],
     rear: Entity,
@@ -76,6 +81,17 @@ pub(crate) struct Mechanism {
 }
 
 impl Mechanism {
+    pub(crate) fn show(
+        &mut self,
+        commands: &mut Commands,
+        materials: &mut Assets<StandardMaterial>,
+        opacity: f32,
+    ) {
+        let [left, right] = self.platforms;
+        let pieces = [self.root, self.crank, left, right, self.fork, self.rear, self.front];
+        self.paint.show(commands, materials, &pieces, opacity);
+    }
+
     pub(crate) fn apply(&mut self, commands: &mut Commands, ride: Ride) {
         let previous = self.previous.replace(ride);
         if previous.is_none_or(|r| r.crank != ride.crank) {

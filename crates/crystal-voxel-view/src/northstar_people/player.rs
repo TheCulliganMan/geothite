@@ -59,10 +59,15 @@ pub(super) fn starter(base: &Design) -> Figure {
         bag: PlayerBag::Pack,
         emblem: PlayerEmblem::Star,
     };
-    figure(base, style)
+    let front = (style.headwear == PlayerHeadwear::Cap).then_some(base.trim);
+    dressed(base, style, front)
 }
 
 pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
+    dressed(base, style, None)
+}
+
+fn dressed(base: &Design, style: PlayerStyle, cap_front: Option<u32>) -> Figure {
     let design = Design {
         source: base.source,
         female: base.female,
@@ -113,7 +118,7 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
     };
     let mut m = Figure::default();
     let body = clothes::outfit(&mut m, &design, Some(style.bottoms));
-    face::face(&mut m, &design, Some(style));
+    face::face(&mut m, &design, Some(style), cap_front);
     outerwear(&mut m, &design, &body, style);
     match style.bag {
         PlayerBag::Pack | PlayerBag::Sling => gear::build(&mut m, &design, &body),

@@ -77,11 +77,12 @@ NPCs and remote players without a published gait use measured motion.
 
 `new_bark_actors::on_foot` eases from one gait to the other while retaining
 the incoming velocity. The distance clock keeps turning through the change.
-At high speeds `human_locomotion::footwork` shortens the support interval
-around its midpoint. The character has time to finish a full arm swing
-even at four ticks per tile. The walk stays low through the transfer of
-weight while the run has a distinct flight phase. Each shoe rolls from heel to toe, keeps its
-support across the turn and releases the correction during its return.
+At high walking speeds `human_locomotion::footwork` extends the stride and
+the time on the ground together. If travel still exceeds the leg's reach,
+the support interval shortens around its midpoint. Start the heel roll
+before contact and let the toe finish after it. The walk stays low through
+the transfer of weight while the run has a distinct flight phase. Both
+gaits have time for a full arm swing even at four ticks per tile.
 On a stop, the leading foot can land before it returns to its resting
 position. The pelvis lowers over that foot as the trailing shoe steps in.
 The arms finish their arc without advancing the actor.
@@ -147,10 +148,11 @@ uses the outgoing pose and its last angular velocity, following the
 principle of [inertialization](https://www.gdcvault.com/play/1025331/Inertialization)
 and [Daniel Holden's dead blending](https://www.theorangeduck.com/page/dead-blending).
 The rig decays that velocity while the incoming pose takes over. A small
-lift of the hips and staggered shoe arcs give the feet room. The wrists
-meet the grips before the body settles. Boat transfers account for the
-height of the bench. Interrupting a transfer starts from the pose on
-screen. These changes never delay travel or move the collision point.
+lift of the hips and staggered shoe arcs give the feet room. The hands
+and feet keep their last velocity through the start of the transfer.
+The wrists reach for the grips before the body settles. Interrupting a
+transfer starts from the pose on screen. These changes never delay
+travel or move the collision point.
 
 ## Field pose sheets
 
@@ -184,7 +186,11 @@ cargo run --locked -p crystal-voxel-view --features people-review \
 ```
 
 Two more fixed-camera sheets use the same headless image target. Omit the
-positional cycle phase and choose one view setting per sheet.
+positional cycle phase and choose one view setting per sheet. With no
+character argument, idle and movement sheets use the two North Star
+players. `CRYSTAL_PEOPLE_REVIEW_BICYCLE=1` and
+`CRYSTAL_PEOPLE_REVIEW_CANOE=1` also select that pair by default. The
+plain costume catalog still accepts the original roster.
 
 * `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=2` sets a side camera. Choose
   `CRYSTAL_PEOPLE_REVIEW_MOTION` from `walk`, `run`, `start`, `speedup`,
@@ -203,7 +209,8 @@ positional cycle phase and choose one view setting per sheet.
 Use North Star's actual mounted sources `mn_player_m_bike` and
 `mn_player_f_bike`. The reviewer resolves those names to the same fitted
 players as the field. For the two city cyclists use `mn_city_cyclist_m`
-and `mn_city_cyclist_f`. Mounted and unmounted sources share a costume
+and `mn_city_cyclist_f`. A city cyclist's named wardrobe variation also
+selects the matching bike. Mounted and unmounted sources share a costume
 key, so the output file for the blue cap is `mn_player_m.png`.
 
 The bike shares the rider's scale, ground anchor, heading and bank.
@@ -213,6 +220,14 @@ gaze, pressure on the outside pedal and lean against
 [Liv's cornering sequence](https://www.liv-cycling.com/global/campaigns/how-to-corner-on-a-road-bike/21772).
 The fork carries the front wheel and both hand targets. The hips shift
 forward off the saddle at a stop as one toe comes down beside the pedal.
+During a stroke the shoe and platform rotate together around the pedal
+spindle. The heel drops on the forward push, rises on the return and
+settles as the rider coasts. Use the `ride` sequence to see it under load.
+
+On dismount the foot already braced on the ground supports the rider as
+the other one comes off the pedal. The hands release in sequence. The
+frame stays at the last ground contact until it fades. The bike parts
+and canoe use the same per-rider material handling during transfers.
 
 ```sh
 CRYSTAL_PEOPLE_REVIEW_HEADLESS=1 \
@@ -229,7 +244,9 @@ Choose `mount`, `start`, `ride`, `corner`, `corner-left`, `reverse`, `stop`,
 inspect the stopped pose. For one complete pedal cycle, substitute
 `CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW=2` and append the starting phase `0`.
 The location renderer accepts `--preview-bike left` on a dry, rideable
-North Star tile with a fresh preview state.
+North Star tile with a fresh preview state. For matching daylight views
+of the rider and the canoe, use the Layered Fen command below with
+`--x 17 --y 14 --preview-bike left` in place of the canoe tile and flag.
 
 ## Canoe and rider
 
@@ -258,6 +275,12 @@ level and the blade leaves a short ripple at its intersection with the
 water. Releasing movement lets an immersed blade finish the pull.
 Reduced motion holds the paddle still and hides the foam. Casting keeps
 the same seated stance with the paddle stowed aft.
+
+During launch the paddle rests on the rail until the trainer can reach
+it. At the bank the hull starts from the last water position. The rider
+leans forward off the bench and brings one boot across at a time as the
+bow turns away. The paddle settles across the rails. Only the departing
+boat fades. A second rider keeps the shared paint and stroke timing.
 
 Use a fixed view to see eight poses across a stroke at the waterline.
 View 1 shows the shaft hand and view 7 exposes the upper elbow. For a
@@ -303,11 +326,23 @@ a step length and an angle for each shoe. The pelvis rises over the loaded
 leg while the opposite hip drops. The free knee follows its turned-out shoe.
 Both soles stay planted through breathing and small weight shifts. A strap
 or notebook follows the torso, while the other arm hangs from its shoulder.
-The player's gaze lifts slightly under the cap.
+The player's gaze lifts slightly under the cap. The stock blue cap has
+the light front panel from the North Star field sprite, with the same
+star as the jacket. An explicit outfit keeps its chosen cap colors.
 Children, family characters, staff, scholars, older characters,
 confident trainers, broad builds and composed characters have different
 timing, arm bends and weight distribution. Stable identity phases and the
 world's instance clocks keep shared rigs from moving in unison.
+
+Keep the load on the same leg through a conversation. An actor holding
+a notebook or strap gestures with the other hand. The wrist rolls as
+the forearm rises and the fingers open a few frames later, following
+[Nathaniel Seymour's gesture breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-hand-gestures/).
+Actors with folded arms or clasped hands carry the emphasis in the
+shoulders and chin. The town
+and battle actions still have their own controls. Compare the same
+standing view with and without `CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS=0.45`
+to see the first conversational accent.
 
 Standing people start on their individual clock and gesture, even on the
 first frame the rig is visible. A Minnesota resident's eyes lead the head

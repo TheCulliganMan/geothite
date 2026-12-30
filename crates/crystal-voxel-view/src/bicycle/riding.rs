@@ -28,6 +28,17 @@ fn response(value: f32, goal: f32, speed: f32, dt: f32) -> f32 {
 }
 
 impl Ride {
+    pub(crate) const TRANSFER_TIME: f32 = 0.216;
+
+    /// Bring the step-through frame up under the hands before the
+    /// push off. Retain it until the free shoe leaves the pedal.
+    pub(crate) fn opacity(seconds: f32, boarding: bool) -> f32 {
+        let t = seconds / Self::TRANSFER_TIME;
+        let amount = if boarding { t / 0.43 } else { (0.76 - t) / 0.54 };
+        let f = amount.clamp(0., 1.);
+        f * f * (3. - 2. * f)
+    }
+
     pub(crate) fn at_phase(crank: f32) -> Self {
         Self { crank, wheel: crank * 3.5, seated: 1., ..Self::default() }
     }
@@ -123,7 +134,7 @@ impl Ride {
 
     /// Swing one shoe out past the pedal, then plant its toe on the road.
     /// The rear of the sole rises about that contact as the rider pushes off.
-    pub(super) fn brace(self, side: usize) -> f32 {
+    pub(crate) fn brace(self, side: usize) -> f32 {
         if side == usize::from(!self.left_down) { self.standing() } else { 0. }
     }
 

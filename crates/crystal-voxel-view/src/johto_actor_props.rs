@@ -425,9 +425,16 @@ pub(crate) fn prop_kind_for_source(source: &str) -> Option<PropKind> {
     if let Some(tree) = BerryTree::from_source(source) {
         return Some(PropKind::BerryTree(tree));
     }
-    match source {
-        "mn_player_m_bike" | "mn_city_cyclist_m" => return Some(PropKind::ChrisBike),
-        "mn_player_f_bike" | "mn_city_cyclist_f" => return Some(PropKind::KrisBike),
+    // A directly selected city outfit carries the same frame as its
+    // regular field source. A battle portrait never implies a mount.
+    let rider = if source.starts_with("mn_city_cyclist_") {
+        crate::northstar_people::Model::find(source).map(|model| model.design().semantic_source())
+    } else {
+        Some(source)
+    };
+    match rider {
+        Some("mn_player_m_bike" | "mn_city_cyclist_m") => return Some(PropKind::ChrisBike),
+        Some("mn_player_f_bike" | "mn_city_cyclist_f") => return Some(PropKind::KrisBike),
         _ => {}
     }
     // The publisher supplies only the currently resolved visible species and

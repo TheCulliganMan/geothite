@@ -60,7 +60,7 @@ fn light_mixed(a: u32, b: u32, amount: f32) -> u32 {
     ch(16) | ch(8) | ch(0)
 }
 
-pub(super) fn cap(m: &mut Figure, d: &Design, cloth: u32, ranger: bool) {
+pub(super) fn cap(m: &mut Figure, d: &Design, cloth: u32, ranger: bool, front: Option<u32>) {
     for p in &WARDROBE.parts {
         let bill = p.name.contains("bill");
         if !(p.group == "cap" && (!ranger || !bill) || ranger && p.group == "ranger") {
@@ -74,7 +74,19 @@ pub(super) fn cap(m: &mut Figure, d: &Design, cloth: u32, ranger: bool) {
             "stitch" => light_mixed(if ranger { d.trim } else { cloth }, 0xfff3da, 0.43),
             _ => panic!("unexpected hat material"),
         };
+        let start = m.positions.len();
         add(m, p, color);
+        if let Some(panel) = front.filter(|_| p.role == "cloth") {
+            // Use the original six-panel dome. The front two seams sit
+            // thirty degrees either side of the crown's receding center.
+            let panel = light_mixed(panel, 0xe2f1ff, 0.58);
+            for (&[x, y, z], ink) in p.positions.iter().zip(&mut m.colors[start..]) {
+                let depth = z + 0.035 + 0.083 * (y - 3.345);
+                let edge = 0.63 * depth - x.abs();
+                let inside = (0.5 + edge / 0.036).clamp(0., 1.);
+                *ink = pigment(light_mixed(cloth, panel, inside));
+            }
+        }
     }
 }
 
@@ -190,7 +202,7 @@ mod tests {
         }
         // The authored cap retains a perceptible raised baseball bill.
         let mut f = Figure::default();
-        cap(&mut f, d, d.accent, false);
+        cap(&mut f, d, d.accent, false, None);
         let max_z = f.positions.iter().map(|p| p[2]).fold(0., f32::max);
         assert!(max_z > 0.82 && max_z < 1.0);
         let mut f = Figure::default();

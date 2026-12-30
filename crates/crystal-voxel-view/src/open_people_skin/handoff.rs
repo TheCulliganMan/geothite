@@ -4,7 +4,7 @@
 use bevy::math::{Mat4, Quat, Vec3};
 use bevy::prelude::Transform;
 
-use super::{PaddleStroke, Person, PersonRig};
+use super::{PaddleStroke, Person, PersonRig, Ride};
 use crate::human_idle::arm_reach;
 use crate::human_locomotion::{HumanLocomotion, rotate_world, world};
 
@@ -42,6 +42,7 @@ struct Transition {
     age: f32,
     boarding: bool,
     water: bool,
+    support: Option<usize>,
     departure: Vec<(Quat, Vec3)>,
     contacts: Contacts,
     velocity: Velocity,
@@ -103,6 +104,13 @@ fn ease(t: f32) -> f32 {
 }
 
 impl Person {
+    /// An outgoing bike still supports the rider after the controller has
+    /// switched to walking. A cut or reduced motion drops it immediately.
+    pub(crate) fn bike_transfer(&self) -> Option<f32> {
+        let step = self.handoff.current.as_deref()?;
+        (!step.water).then(|| Ride::opacity(step.age, step.boarding))
+    }
+
     /// Progress of the visible step between the bank and the bench. A
     /// fresh spawn already aboard has no crossing to animate.
     pub(crate) fn water_transfer(&self) -> Option<f32> {
@@ -144,6 +152,7 @@ impl Person {
                 age: 0.,
                 boarding: incoming != Mode::Foot,
                 water: from == Mode::Canoe || incoming == Mode::Canoe,
+                support: self.bicycle.and_then(|ride| (0..2).find(|&side| ride.brace(side) > 0.5)),
                 departure,
                 contacts,
                 velocity,
@@ -176,7 +185,7 @@ impl Handoff {
 
 impl Transition {
     fn duration(&self) -> f32 {
-        if self.water { PaddleStroke::TRANSFER_TIME } else { 0.195 }
+        if self.water { PaddleStroke::TRANSFER_TIME } else { Ride::TRANSFER_TIME }
     }
 
     fn apply(
@@ -199,6 +208,7 @@ impl Transition {
         let hips = rig.skin_nodes[rig.hips_joint];
         let start = self.contacts.hips + self.velocity.hips * drift;
         let landing = self.water && !self.boarding;
+        let dismount = !self.water && !self.boarding;
         let rise = if landing { ease(t / 0.67) } else { blend };
         let mut center = start.lerp(goal.hips, rise);
         let lift = if landing { 0.073 } else if self.boarding { 0.031 } else { 0.019 };
@@ -225,6 +235,10 @@ impl Transition {
                 // Lift the near boot first, then bring the other one
                 // across as the bow swings clear of the incoming stride.
                 if side == 1 { ease(t / 0.68) } else { ease((t - 0.14) / 0.74) }
+            } else if dismount && self.support.is_some() {
+                // A stopped rider already has a toe on the road. Keep
+                // weight on it until the raised shoe meets the ground.
+                if self.support == Some(side) { ease((t - 0.50) / 0.50) } else { ease(t / 0.61) }
             } else {
                 ease((t - side as f32 * 0.11) / 0.89)
             };
@@ -237,6 +251,10 @@ impl Transition {
                 }
             } else if self.water {
                 Vec3::new(sign * 0.036, 0.107, 0.036)
+            } else if dismount && self.support == Some(side) {
+                Vec3::new(sign * 0.011, 0.004, 0.)
+            } else if dismount {
+                Vec3::new(sign * 0.094, 0.014, 0.033)
             } else {
                 Vec3::new(sign * 0.092, 0.055, 0.024)
             };
@@ -249,8 +267,13 @@ impl Transition {
 
         // Reach the bar or paddle before settling on the seat. Solve from
         // the newly blended shoulders so the hands can stay on the prop.
-        let grip = ease(t / if self.boarding { 0.58 } else { 1. });
         for (side, chain) in rig.arm_chains().into_iter().enumerate() {
+            let grip = if dismount {
+                let release = if self.support == Some(side) { 0.22 } else { 0.09 };
+                ease((t - release) / (1. - release))
+            } else {
+                ease(t / if self.boarding { 0.58 } else { 1. })
+            };
             let sign = if side == 0 { 1. } else { -1. };
             let (elbow, point, hand) = self.contacts.arms[side];
             let (to_elbow, to_point, to_hand) = goal.arms[side];

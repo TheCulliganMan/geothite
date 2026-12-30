@@ -20,6 +20,7 @@ pub(crate) struct Cell {
     pub(crate) yaw: f32,
     pub(crate) frame: Frame,
     pub(crate) landing: Option<Landing>,
+    pub(crate) boarding: Option<f32>,
     departure: Option<[Frame; 2]>,
 }
 
@@ -55,6 +56,17 @@ impl Frame {
 }
 
 impl Cell {
+    pub(crate) fn bike(self) -> Option<(Ride, f32)> {
+        let active = self.frame.ride;
+        let ride = active.or_else(|| self.departure?[1].ride)?;
+        let opacity = if self.departure.is_some() {
+            Ride::opacity(self.seconds, active.is_some())
+        } else {
+            1.
+        };
+        (opacity > 0.).then_some((ride, opacity))
+    }
+
     pub(crate) fn apply(
         self,
         person: &mut Person,
@@ -216,6 +228,7 @@ impl Sequence {
                     yaw: motion.yaw,
                     frame,
                     landing: bank.zip(crossing).map(|(start, t)| start.sample(&motion, 0., base, t)),
+                    boarding: crossing.filter(|_| mode == Mode::Canoe),
                     departure: (self.from != self.to && tick > warmup).then_some(departure),
                 };
             }

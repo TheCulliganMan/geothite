@@ -32,14 +32,43 @@ pub(crate) fn shoulders(
     }
 }
 
+/// Open a speaking hand toward the listener. Supinate along the actual
+/// forearm axis, distributing the twist through the cuff and palm.
+pub(super) fn present(
+    rig: &PersonRig,
+    pose: &mut [Transform],
+    [_, elbow, wrist]: [usize; 3],
+    side: usize,
+    amount: f32,
+) {
+    let base = human_locomotion::world(rig, pose, elbow).w_axis.truncate();
+    let tip = human_locomotion::world(rig, pose, wrist).w_axis.truncate();
+    let axis = (tip - base).normalize_or(Vec3::Z);
+    let turn = if side == 0 { -amount } else { amount };
+    human_locomotion::rotate_world(rig, pose, elbow, Quat::from_axis_angle(axis, 0.56 * turn));
+    let palm = Quat::from_rotation_x(-0.18 * amount) * Quat::from_axis_angle(axis, 0.32 * turn);
+    human_locomotion::rotate_world(rig, pose, wrist, palm);
+}
+
 /// Solve the two arm segments without stretching the skin. Use a lower,
 /// wider elbow for a hand resting on the hip than for crossed forearms.
 pub(super) fn reach(
     rig: &PersonRig,
     pose: &mut [Transform],
+    chain: [usize; 3],
+    side: usize,
+    target: Vec3,
+) {
+    reach_around(rig, pose, chain, side, target, 0.);
+}
+
+fn reach_around(
+    rig: &PersonRig,
+    pose: &mut [Transform],
     [upper, lower, wrist]: [usize; 3],
     side: usize,
     target: Vec3,
+    across: f32,
 ) {
     let shoulder = human_locomotion::world(rig, pose, upper).w_axis.truncate();
     let delta = target - shoulder;
@@ -56,7 +85,10 @@ pub(super) fn reach(
     let sign = if side == 0 { 1. } else { -1. };
     let outward = 0.38 + 0.30 * (sign * target.x * 4. + 0.5).clamp(0., 1.);
     let back = -0.64 + 0.43 * ((target.y - 1.7) / 0.30).clamp(0., 1.);
-    let pole = Vec3::new(sign * outward, -1., back);
+    // As a wrist crosses the center of the coat the elbow has to come
+    // forward too. Pulling it back here sends the forearm through the belt.
+    let pole = Vec3::new(sign * outward, -1., back)
+        .lerp(Vec3::new(sign * 1.27, -0.83, 0.46), across);
     let elbow = elbow_offset(axis, distance, arm, forearm, pole);
     super::aim(rig, pose, upper, lower, elbow);
     super::aim(rig, pose, lower, wrist, axis * distance - elbow);
@@ -190,10 +222,17 @@ impl Target {
         let palm = hand + PALM * (hand - elbow).normalize_or_zero();
         // Travel around the jacket on a curved path before the fingers
         // close. Blend the elbow plane in during the first part of the arc.
-        let path = Vec3::new(0.082 * sign, 0., 0.29) * (4. * amount * (1. - amount));
+        let arc = if self.contact.z < 0. {
+            Vec3::new(0.159 * sign, 0., -0.204)
+        } else {
+            Vec3::new(0.082 * sign, 0., 0.29)
+        };
+        let path = arc * (4. * amount * (1. - amount));
         let target = palm.lerp(goal, amount) + path;
         let rest = [pose[upper].rotation, pose[lower].rotation];
-        reach(rig, pose, chain, side, target);
+        let inward = ((0.091 - sign * self.contact.x) / 0.19).clamp(0., 1.);
+        let across = if self.contact.z > 0. { inward * amount } else { 0. };
+        reach_around(rig, pose, chain, side, target, across);
         let t = (amount / 0.33).min(1.);
         for (node, initial) in [upper, lower].into_iter().zip(rest) {
             pose[node].rotation = initial.slerp(pose[node].rotation, t * t * (3. - 2. * t));

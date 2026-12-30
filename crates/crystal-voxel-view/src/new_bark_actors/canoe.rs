@@ -16,6 +16,7 @@ use bevy::prelude::{
     Quat, StandardMaterial, Transform, Vec3, With,
 };
 
+use super::mount_paint::MountPaint;
 use super::{ModeledActor, Motion};
 use crate::VOXEL_RENDER_LAYER;
 use crate::bicycle::PaddleStroke;
@@ -86,9 +87,12 @@ impl BoatMeshes {
         root: Entity,
         rider: &mut crate::open_people_skin::Person,
         frame: WaterPose,
+        boarding: Option<f32>,
+        materials: &mut Assets<StandardMaterial>,
     ) {
         rider.start_field_action(Some(frame.stroke), None, commands);
-        let boat = self.spawn(commands, root, rider.model_scale, false, None);
+        let mut boat = self.spawn(commands, root, rider.model_scale, false, boarding);
+        boat.show_launch(boarding, commands, materials);
         commands.entity(boat.paddle).insert(paddle_pose(frame.stroke, false));
         commands.entity(boat.wake).insert(frame.wake);
         commands.entity(boat.eddy).insert(frame.eddy);
@@ -146,6 +150,7 @@ impl BoatMeshes {
             paddle,
             wake,
             eddy,
+            paint: MountPaint::new(self.paint.clone()),
             cycle: Cycle::default(),
             departure: None,
         }
@@ -157,8 +162,9 @@ pub(super) struct Boat {
     paddle: Entity,
     wake: Entity,
     eddy: Entity,
+    paint: MountPaint,
     cycle: Cycle,
-    departure: Option<Box<landing::Departure>>,
+    departure: Option<Box<Bank>>,
 }
 
 impl Boat {
@@ -319,7 +325,11 @@ impl Cycle {
             stroke = sweep.pose(stroke);
         }
         let stroke = stroke.steer(motion.turn_lead, self.effort).pickup(boarding);
-        self.water_pose(stroke, motion.walk_weight, motion.speed, dt)
+        let push = boarding.map_or(1., |t| {
+            let t = ((t - 0.35) / 0.46).clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        });
+        self.water_pose(stroke, push * motion.walk_weight, motion.speed, dt)
     }
 
     fn water_pose(&mut self, stroke: PaddleStroke, weight: f32, speed: f32, dt: f32) -> WaterPose {

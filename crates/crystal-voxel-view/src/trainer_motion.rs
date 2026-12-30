@@ -186,8 +186,8 @@ pub(crate) struct FacialPose {
 }
 
 impl SpeechMotion {
-    fn phrase(self) -> f32 {
-        let t = self.elapsed;
+    fn phrase(self, delay: f32) -> f32 {
+        let t = (self.elapsed - delay).max(0.);
         0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin()
     }
 
@@ -205,7 +205,7 @@ impl SpeechMotion {
         if focus == 0. { return; }
         // Stay oriented toward the listener, with non-periodic clause-length
         // accents rather than repetitive oscillating chatter.
-        let accent = emphasis * self.phrase().powi(3);
+        let accent = emphasis * self.phrase(0.).powi(3);
         gesture.nod = gesture.nod * (1. - focus * 0.75) - focus * 0.035 + accent * 0.10;
         gesture.shoulder *= 1. - focus * 0.4;
         if !carrying {
@@ -471,7 +471,7 @@ impl TrainerPose {
         let t = speech.elapsed;
         // The fingers and brows mark the same phrases. Leave space for
         // consonant closures and let the corners anticipate a rounded vowel.
-        let phrase = speech.phrase();
+        let phrase = speech.phrase(0.);
         let tempo = 21.4 + 2.6 * self.variation;
         let syllable = 0.5 + 0.5 * (t * tempo + (t * 7.7).sin() * 0.82).sin();
         let voiced = speech.emphasis * ease(phrase / 0.22);
@@ -533,13 +533,28 @@ impl TrainerPose {
             || self.settling_movement()
     }
 
-    /// How much freedom remains for an unoccupied standing pose. A held
-    /// object or a staged animation already owns the hands and gaze.
-    pub(crate) fn at_rest(self) -> f32 {
+    /// The wrist rolls as the arm rises. Let the fingers open a few
+    /// frames later. Both relax when the printer pauses on a page.
+    pub(crate) fn hand_accent(self) -> (f32, f32) {
+        let voice = self.speech;
+        if voice.emphasis == 0. || self.town.is_some() || self.battle.is_some() {
+            return (0., 0.);
+        }
+        let beat = |delay| voice.emphasis * voice.phrase(delay).powi(2);
+        (beat(0.043), beat(0.124))
+    }
+
+    /// Keep settled weight on the same leg when a conversation starts.
+    pub(crate) fn standing(self) -> f32 {
         if self.battle.is_some() || self.town.is_some() {
             return 0.;
         }
-        (1. - self.speech.focus) * (1. - ease(self.recovery.map_or(0., |r| r.moving)))
+        1. - ease(self.recovery.map_or(0., |r| r.moving))
+    }
+
+    /// Looking away and fidgeting stop while addressing a visitor.
+    pub(crate) fn at_rest(self) -> f32 {
+        (1. - self.speech.focus) * self.standing()
     }
 
     /// How firmly a standing hand rests on a prop through a pivot.
@@ -547,7 +562,7 @@ impl TrainerPose {
         if self.battle.is_some() || self.town.is_some() {
             return 0.;
         }
-        (1. - self.speech.focus) * (1. - ease(self.recovery.map_or(0., |r| r.striding)))
+        1. - ease(self.recovery.map_or(0., |r| r.striding))
     }
 
     pub(super) fn settling_movement(self) -> bool {

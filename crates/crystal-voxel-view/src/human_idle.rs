@@ -224,7 +224,7 @@ impl HumanIdle {
                 manner.chest_pitch = p.chest_pitch;
                 manner.head_pitch = p.head_pitch;
             }
-            manner.stance = stance::Stance::new(rig, model.source(), manner.elbow, manner.lean);
+            manner.stance = stance::Stance::new(rig, model.design(), manner.elbow, manner.lean);
         }
         let battle_feet = std::array::from_fn(|side| {
             let shin = rig.skin_nodes[rig.leg_joints[side][1]];
@@ -252,7 +252,7 @@ impl HumanIdle {
         });
         let mut feet = battle_feet;
         if let CharacterKind::Northstar(model) = kind {
-            stance::plant(model.source(), manner.stance.support, units, &mut feet);
+            stance::plant(model.design().semantic_source(), manner.stance.support, units, &mut feet);
         }
         let arms = rig.arm_chains();
         // Stable source identity, not process-random hashing. Instance clocks
@@ -354,22 +354,14 @@ impl HumanIdle {
         let parent = rig.parents[hips]
             .map(|p| world(rig, pose, p))
             .unwrap_or(Mat4::IDENTITY);
-        let freedom = trainer.map_or(1., TrainerPose::at_rest);
+        let quiet = trainer.map_or(1., TrainerPose::at_rest);
         let hold = trainer.map_or(1., TrainerPose::hold_prop);
-        if let Some(side) = m.stance.strap {
-            // Keep a quiet regrip on the same shoulder, regardless of
-            // where the trainer glances. Leave the other arm free to hang.
-            // A glance at an occupied hand becomes a check of the buckle.
-            let pull = gesture.adjust[side].max(gesture.adjust[1 - side]);
-            let check = gesture.signal[side] * freedom;
-            gesture.nod -= 0.14 * check;
-            gesture.signal[side] -= check;
-            for (reach, adjust) in gesture.reach.iter_mut().zip(gesture.adjust) {
-                *reach = (*reach - adjust).max(0.);
-            }
-            gesture.adjust = [0.; 2];
-            gesture.adjust[side] = pull.max(check);
-        }
+        let freedom = if m.stance.support != 0. {
+            trainer.map_or(1., TrainerPose::standing)
+        } else {
+            quiet
+        };
+        m.stance.direct(&mut gesture, quiet, hold);
         // The back leg carries the pack. Turn the pelvis toward the free
         // knee and let the rib cage counter it. Keep the feet where the
         // last step put them even when the character looks over a shoulder.
@@ -517,9 +509,9 @@ impl HumanIdle {
         }
         gait.plant_idle(rig, &feet, pose);
         self.hands.sample(0., breath, pose);
+        let (roll, unfold) = trainer.map_or((0., 0.), TrainerPose::hand_accent);
         for side in 0..2 {
-            let free = 1. - gesture.reach[side].max(gesture.signal[side]).clamp(0., 1.);
-            let rest = m.stance.hands[side].map(|palm| (palm, hold * free));
+            let rest = m.stance.hands[side].map(|palm| (palm, hold));
             let adjustment = self.straps[side].map(|palm| {
                 if m.stance.strap == Some(side) {
                     (palm.slide(gesture.adjust[side]), hold)
@@ -530,6 +522,10 @@ impl HumanIdle {
             if let Some((target, amount)) = rest.or(adjustment).filter(|&(_, t)| t > 0.) {
                 let grip = target.place(rig, pose, self.arms[side], side, amount);
                 self.hands.sample_hand(grip, breath, Some(side), pose);
+            } else if m.stance.support != 0. && roll > 0. && gesture.signal[side] > 0. {
+                let cue = (2.25 * gesture.signal[side]).min(1.);
+                arm_reach::present(rig, pose, self.arms[side], side, cue * roll);
+                self.hands.unfurl(side, cue * unfold, pose);
             }
         }
         if let Some(trainer) = trainer {

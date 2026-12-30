@@ -84,6 +84,15 @@ impl Hands {
         self.sample_hand(activity, pulse, None, pose);
     }
 
+    /// Uncurl the gesturing hand without changing the grip of its partner.
+    pub(crate) fn unfurl(&self, side: usize, amount: f32, pose: &mut [Transform]) {
+        for finger in self.fingers.iter().filter(|finger| finger.side == side) {
+            let q = &mut pose[finger.node].rotation;
+            let open = amount * if finger.thumb { 0.48 } else { 0.74 };
+            *q = q.slerp(finger.open, open).normalize();
+        }
+    }
+
     pub(crate) fn sample_hand(
         &self,
         activity: f32,

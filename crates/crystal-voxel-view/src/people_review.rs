@@ -1,7 +1,7 @@
 //! Offline visual QA: the same GPU skins and costumes as the game, without a controller.
 use crate::{
     VOXEL_RENDER_LAYER,
-    new_bark_actors::ModeledActor,
+    new_bark_actors::{ModeledActor, actor_props},
     new_bark_actors::character_meshes::{CharacterKind, SOURCE_KINDS},
     new_bark_actors::trainer_motion::{TrainerPose, review::{Cell, Sequence}},
     open_people_skin::{FieldPresentation, PeopleGpu, Person},
@@ -171,14 +171,26 @@ pub fn run() -> AppExit {
     std::fs::create_dir_all(&output).expect("create review directory");
     let mut kinds: Vec<_> = SOURCE_KINDS.iter().map(|&(_, kind)| kind).collect();
     kinds.push(CharacterKind::Outdoorsman);
-    if let Some(filter) = std::env::args().nth(2) {
+    // Dedicated field sheets start with the North Star pair. Preserve
+    // the existing stock catalog for a plain, unfiltered costume sheet.
+    let selected = std::env::args().nth(2).or_else(|| {
+        [
+            "CRYSTAL_PEOPLE_REVIEW_BICYCLE",
+            "CRYSTAL_PEOPLE_REVIEW_CANOE",
+            "CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW",
+            "CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW",
+        ]
+        .iter()
+        .any(|var| std::env::var_os(var).is_some())
+        .then(|| "mn_player_m,mn_player_f".to_owned())
+    });
+    if let Some(filter) = &selected {
         kinds.retain(|&kind| {
             filter
                 .split(',')
                 .any(|key| key == crate::npc_appearance::look(kind).texture_key)
         });
         // Explicit filters also accept the extended regional model catalog.
-        // Leave the default stock review size unchanged.
         for source in filter.split(',').map(str::trim) {
             if let Some(kind) = crate::new_bark_actors::character_meshes::kind_for_source(source)
                 && !kinds.contains(&kind)
@@ -233,13 +245,12 @@ pub fn run() -> AppExit {
         );
         phase * std::f32::consts::TAU
     });
-    let selected = std::env::args().nth(2).unwrap_or_default();
-    let sources = || selected.split(',').map(str::trim);
+    let sources = || selected.as_deref().unwrap_or_default().split(',').map(str::trim);
     let bicycle = std::env::var_os("CRYSTAL_PEOPLE_REVIEW_BICYCLE").is_some()
-        || sources().any(|source| matches!(
-            source,
-            "mn_player_m_bike" | "mn_player_f_bike" | "mn_city_cyclist_m" | "mn_city_cyclist_f"
-        ));
+        || sources().any(|source| {
+            source.starts_with("mn_")
+                && actor_props::prop_kind_for_source(source).is_some_and(actor_props::PropKind::is_bicycle)
+        });
     let canoe = std::env::var_os("CRYSTAL_PEOPLE_REVIEW_CANOE").is_some()
         || sources().any(crate::new_bark_actors::is_canoe_source);
     if canoe {
@@ -919,7 +930,8 @@ fn capture(
                 && (afloat.is_some() || landing.is_some())
             {
                 if let Some(frame) = afloat {
-                    parts.review(&mut commands, root, &mut person, frame);
+                    let boarding = cells.as_ref().and_then(|cells| cells[i].boarding);
+                    parts.review(&mut commands, root, &mut person, frame, boarding, &mut materials);
                 } else if let Some(landing) = landing {
                     parts.review_landing(&mut commands, root, person.model_scale, landing, &mut materials);
                 }
@@ -930,8 +942,10 @@ fn capture(
                     RenderLayers::layer(VOXEL_RENDER_LAYER),
                 )).id();
                 review.roots.push(plane);
-            } else if let Some((frame, parts, paint)) = bike.as_ref().filter(|_| bicycle) {
-                person.bicycle = Some(ride);
+            } else if let Some((frame, parts, paint)) = bike.as_ref()
+                && let Some((mounted, opacity)) = cells.as_ref().map_or(Some((ride, 1.)), |cells| cells[i].bike())
+            {
+                person.bicycle = bicycle.then_some(ride);
                 let entity = commands
                     .spawn((
                         Mesh3d(frame.clone()),
@@ -941,7 +955,8 @@ fn capture(
                     ))
                     .id();
                 commands.entity(root).add_child(entity);
-                parts.spawn(&mut commands, paint.clone(), entity, ride);
+                let mut mechanism = parts.spawn(&mut commands, paint.clone(), entity, mounted);
+                mechanism.show(&mut commands, &mut materials, opacity);
             }
             review.people.push(person);
             review.roots.push(root);

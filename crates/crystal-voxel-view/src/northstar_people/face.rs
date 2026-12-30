@@ -408,7 +408,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     let fitted = source_head_design(d);
     let d = &fitted;
     let first = m.positions.len();
-    let locks = face(m, d, None);
+    let locks = face(m, d, None, None);
     // Fit the entire portrait together exactly once, including hats, hair
     // and facial features; player customization has its own matching fit.
     let size = portrait_scale(d);
@@ -441,7 +441,12 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     }
 }
 
-pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> usize {
+pub(super) fn face(
+    m: &mut Figure,
+    d: &Design,
+    style: Option<PlayerStyle>,
+    cap_front: Option<u32>,
+) -> usize {
     let mut f = Face::new(d);
     let mut e = Expression::for_design(d);
     if let Some(style) = style {
@@ -468,7 +473,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     {
         // Leave both the scalp and nape exposed. The high ponytail crosses
         // the shoulder, so it is fitted after the head and coat are sized.
-        hats::draw(m, d, style);
+        hats::draw(m, d, style, cap_front);
         return locks;
     }
     let hair_finish = m.finishes.len();
@@ -491,7 +496,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     }
     // Keep the more specific tied strands above the base hair finish.
     m.finishes.insert(hair_finish, (locks..m.positions.len(), Layer::Hair));
-    hats::draw(m, d, style);
+    hats::draw(m, d, style, cap_front);
     locks
 }
 
@@ -525,7 +530,7 @@ mod tests {
         assert_eq!(fitted.bottom, original.bottom);
         assert_eq!(fitted.boots, original.boots);
         let mut mesh = Figure::default();
-        hats::draw(&mut mesh, &fitted, None);
+        hats::draw(&mut mesh, &fitted, None, None);
         let color = super::super::surface::pigment;
         assert!(mesh.colors.contains(&color(0xf9915b)), "source orange shell");
         assert!(!mesh.colors.contains(&color(0x1a9fc0)) && !mesh.colors.contains(&color(0x377da1)));
