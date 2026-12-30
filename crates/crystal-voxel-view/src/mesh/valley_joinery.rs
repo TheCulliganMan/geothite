@@ -533,6 +533,23 @@ pub(super) fn finish_decks(
         } else {
             add_section(span, plot.at.x, snow, mid, unit, out);
         }
+        // The Headwaters sheets drop from the deck to a recessed wet
+        // fascia. Keep the stone courses on the other bridges.
+        // Fit one complete timber bent per exposed 32px bay.
+        if matches!(span.map, VALLEY | UPPER | "MnR06C00R01" | "MnR07C00R00" | "MnR07C00R01") {
+            let sill = &trestle_kit()["BracedSill"];
+            let half = depth as f32 * 4.;
+            for bay in 0..width / 4 {
+                let x = bay as f32 * 32. + 16. - width as f32 * 4.;
+                for (z, turn) in [
+                    (half, Quat::IDENTITY),
+                    (-half, Quat::from_rotation_y(std::f32::consts::PI)),
+                ] {
+                    let foot = mid + Vec3::new(x, 0., z) * unit;
+                    housewares::place(out, sill, foot, unit, turn, false);
+                }
+            }
+        }
         let same = |i: usize| mesh.authored_cells[i] == Some(plot.lot.label());
         let left = usize::from(column > 0 && plot.at.x > span.corner[0] && same(plot.index - 1));
         let right = usize::from(

@@ -48,14 +48,16 @@ def caught_snow(ice, x, y, z, w, d, h=.71):
 def floor(b, ice, deep, hue, grain, label, seed):
     rng = Random(seed)
     edge = deep - 12
-    b.box(0, 0, -2.69, 32., 2*deep-.38, 3.13, grain[0])
+    # Let the worn tongue show in the grooves. A deep black slot between
+    # pale planks breaks into a dotted line when the view is pulled back.
+    b.box(0, 0, -2.189, 32., 2*deep-.38, 4.182, grain[2])
     for i in range(8):
         x = -14 + i*4
         join = rng.choice((-11., -7., 5., 9.))
         for start, end in ((-edge, join-.05), (join+.05, edge)):
             color = rng.choice((3, 4, 4, 4, 5))
             y = (start+end)/2
-            b.eased((x, y, -.612), (3.924, end-start, 1.33), .117, grain[color], n=1)
+            b.eased((x, y, -.612), (3.863, end-start, 1.33), .103, grain[color], n=1)
             # The wood fibres stop at the butt joints. Shorter light cuts
             # catch a little of the sky while the ends remain dark.
             for j in range(2):
@@ -175,6 +177,23 @@ def spar(b, ice, y, hue, label):
                    .457, p.zinc[5] if label == "Mine" else c.gold[4], 7)
 
 
+def wet_timber():
+    """A repeat below the curb. Local -Y looks out from an exposed stringer."""
+    b = Joinery("BracedSill", c)
+    # Lap the planks over a tarred backing down past the lowest water level.
+    b.box(0, .24, -11.85, 32., 1.12, 14.37, wood[0])
+    for i, shade in enumerate((2, 1, 2, 1)):
+        b.box(0, -.214, -6.927 - i * 3.42, 32., .622, 3.234, ash[shade])
+    # A splayed timber bent, with the two knees bolted beneath the top chord.
+    for side in (-1, 1):
+        brace(b, (0., -.842, -14.18), (side * 12.82, -.842, -5.87), 1.87, 1.316, ash[3])
+    b.eased((0., -1.145, -12.11), (3.773, 1.688, 13.596), .197, wood[2], n=1)
+    for z, ink in ((-6.913, lake[1]), (-13.669, lake[0])):
+        b.box(0., -1.592, z, 3.973, 1.271, 1.367, ink)
+        b.bore((0., -1.654, z), (0., -2.426, z), .49, c.gold[3], 8)
+    b.finish()
+
+
 def shore_castings():
     # A single foot bridges the diagonally adjacent blocked cells where the
     # handrail turns south. Both rails enter the stonework under the coping.
@@ -204,6 +223,7 @@ def shore_castings():
 
 
 shore_castings()
+wet_timber()
 
 # The three bays on the western approach share their last upright with the
 # bridge. A flush stone toe carries the same load as the raised deck curb.
@@ -247,6 +267,9 @@ for part in parts.objects:
         part.location.x = (list(decking).index(base)-3.5)*47.
         if label.endswith("End"):
             part.location.y = -62.
+    elif label == "BracedSill":
+        part.location.x = 205.
+        part.location.y = -73.
     elif label == "BankReturn":
         part.location.x = 205.
         part.location.y = -47.
