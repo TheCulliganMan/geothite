@@ -135,8 +135,10 @@ grass or underwater cannot draw the trainer's attention.
 The partner's two four-frame hops use the same 110 ms beats as the
 classic sprite. The sprite keeps its two height levels. The 3D actor
 stays on the trail and follows a vertical arc, finishing a hop if the
-trainer steps away. Terrain height, the stride clock and the turn use
-the ground point. Switching the lead clears the previous hop.
+trainer steps away. If the trainer stops partway through the first
+sprite beat, the partner waits for the next takeoff. Terrain height,
+the stride clock and the turn use the ground point. Switching the
+lead clears the previous hop.
 Compare the [takeoff and landing breakdown by Jason Martinsen](https://www.animationmentor.com/blog/tutorial-animate-a-jump-and-land/).
 The chest lowers one beat before takeoff and settles for one beat
 after landing. The neck changes pitch on its own timing. The studio
@@ -152,10 +154,19 @@ The camera waits for that point in a real idle cue. Use a partner
 with the Play or Dance habit and leave reduced motion off. A suppressed
 or missing hop will time out.
 
-Minnesota ground shading follows the rig's heel and toe through each step.
-Pressure moves toward the lower end of the shoe and fades with lift. The
-nearest walkers share the existing eight contact slots with other actors.
-Riders and seated people keep a broader contact at the supporting surface.
+[Epic's guide to capsule shadows](https://dev.epicgames.com/documentation/unreal-engine/capsule-shadows-quick-start-in-unreal-engine)
+emphasizes the placement of the foot shapes in soft light. Minnesota
+uses eight ground contacts shared by the nearest actors. Follow the
+pressure from heel to toe on a walking trainer and watch it fade as
+the sole lifts. On a bicycle, one patch follows each tire through
+the lean and steering angle. A spare slot takes the shoe at a stop.
+Seated people keep a broader contact at the supporting surface.
+
+For a four-legged partner, compare the front and rear pairs in a trot.
+Each contact moves toward the loaded paw. Studio figures use the same
+low skin samples that keep them above the floor. Average across claws
+for position and retain the lowest point for height. Both contacts
+soften during a hop. Compact figures use their ankle pivots.
 
 The pack hangs from its upper seam and settles against the back at rest.
 On a change of speed or direction, the pack responds at 3.8 Hz and the
@@ -352,12 +363,14 @@ waterline. The bow, stern and blade feed the map's ripple field.
 Reduced motion holds the paddle still and suppresses canoe impulses.
 Casting keeps the same seated stance with the paddle stowed aft.
 
-During launch the paddle rests on the rail until the trainer can reach
-it. At the bank the hull keeps its last position and tilt. The rider
-leans forward off the bench and brings one boot across at a time. The
-near rail dips under their weight, then the empty boat rises and the
-bow turns away. The paddle settles across the rails. Only the departing
-boat fades. A second rider keeps the shared paint and stroke timing.
+During launch the trainer takes the shaft, then the top grip, before
+lifting the paddle from the rail. At the bank the hull keeps its last
+position and tilt. The top hand releases first and the lower hand
+guides the shaft down. The rider leans forward off the bench and
+brings one boot across at a time. The near rail dips under their
+weight, then the empty boat rises and the bow turns away. The paddle
+settles across the rails. Only the departing boat fades. A second
+rider keeps the shared paint and stroke timing.
 
 Use a fixed view to see eight poses across a stroke at the waterline.
 View 1 shows the shaft hand and view 7 exposes the upper elbow. For a
