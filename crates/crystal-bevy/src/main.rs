@@ -100,6 +100,8 @@ fn run_client() -> Result<()> {
     if env::args_os().len() == 1 && desktop_update::start() {
         return Ok(());
     }
+    #[cfg(all(feature = "standalone", feature = "voxel-view"))]
+    crystal_voxel_view::use_standalone_artwork();
     let multiplayer = if cfg!(feature = "desktop-app") {
         None
     } else {
@@ -121,22 +123,15 @@ fn run_client() -> Result<()> {
     let loaded = {
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_pack_read_verify").entered();
-        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
-        let result = crystal_runtime::StreamingPack::open(&pack_path);
-        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
-        let result = crystal_assets::read_loaded_verified_compiled_game_pack(&pack_path);
-        result.with_context(|| format!("load compiled game pack {}", pack_path.display()))?
+        crystal_runtime::StreamingPack::open(&pack_path)
+            .with_context(|| format!("load compiled game pack {}", pack_path.display()))?
     };
     let runtime = {
         #[cfg(feature = "native-2d-profile")]
         crystal_bevy::bevy_shell::native_profile::stage("runtime", true);
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_runtime_load").entered();
-        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
-        let game = loaded.into_runtime(&asset_root)?;
-        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
-        let game = CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?;
-        game
+        loaded.into_runtime(&asset_root)?
     };
     #[cfg(feature = "native-2d-profile")]
     crystal_bevy::bevy_shell::native_profile::stage("runtime", false);
@@ -148,11 +143,10 @@ fn run_client() -> Result<()> {
             Path::new(&directory),
         );
     }
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view")))]
     let runtime = {
         #[cfg(feature = "native-2d-profile")]
         crystal_bevy::bevy_shell::native_profile::stage("compact", true);
-        let runtime = runtime.compact_for_standalone_play();
+        let runtime = runtime.compact_for_play();
         #[cfg(feature = "native-2d-profile")]
         crystal_bevy::bevy_shell::native_profile::stage("compact", false);
         runtime
@@ -174,7 +168,7 @@ fn run_client() -> Result<()> {
             )
         })?;
         let resources = desktop_resource_directory(&env::current_exe()?)?;
-        #[cfg(feature = "voxel-view")]
+        #[cfg(all(feature = "voxel-view", not(feature = "standalone")))]
         if crystal_bevy::bevy_shell::runtime_supports_voxel_view(&runtime) {
             for relative in [
                 "people/kenney/human-male.glb",
@@ -197,8 +191,13 @@ fn run_client() -> Result<()> {
         );
         #[cfg(feature = "standalone")]
         {
-            // The offline signer checks this exact marker in each native binary.
+            // The offline signer checks these exact markers in each native binary.
             use std::io::Write;
+            #[cfg(feature = "voxel-view")]
+            {
+                crystal_voxel_view::check_standalone_artwork().map_err(anyhow::Error::msg)?;
+                std::io::stdout().write_all(b"Northstar views: 2D + 3D\n")?;
+            }
             std::io::stdout()
                 .write_all(concat!(env!("NORTHSTAR_RELEASE_LABEL"), "\n").as_bytes())?;
         }
@@ -395,20 +394,20 @@ async fn run_browser() -> Result<()> {
         #[cfg(feature = "voxel-view")]
         let _trace =
             crystal_voxel_view::loading_trace::span("pack.load_runtime", || serde_json::json!({}));
-        CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?
+        CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?.compact_for_play()
     };
     // Complete pack decoding before installing scenery. The pack decoder's
     // temporary buffers can then be reused for artwork instead of overlapping
     // both allocation peaks in WebAssembly's non-shrinking linear memory.
     #[cfg(feature = "voxel-view")]
     if crystal_bevy::bevy_shell::runtime_supports_voxel_view(&runtime) {
-        let scenery = fetch_browser_open_models("open-models.json", false).await;
+        let scenery = fetch_browser_open_models("models", "open-models.json").await;
         #[cfg(feature = "terrain-worker-qa")]
         if scenery.is_err() {
             crystal_voxel_view::terrain_worker::browser_scenery_sources(None);
         }
         let _ = scenery;
-        fetch_browser_open_models("open-people.json", true).await?;
+        fetch_browser_open_models("people", "open-people.json").await?;
     }
     let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
     let params = web_sys::UrlSearchParams::new_with_str(
@@ -538,6 +537,19 @@ async fn run_browser() -> Result<()> {
     });
     let save_path = browser_save_path_for_identity(runtime.modpack().id(), player_id);
     let continue_save_path = select_browser_save(&runtime, &save_path, player_id)?;
+    // The parent frame only requests this after a successful in-game save.
+    // Use the normal validated slot, never a path or state from the page.
+    let resume = js_sys::Reflect::get(&js_sys::global(), &"__crystalResumeAfterSwitch".into())
+        .ok()
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
+    let start = match continue_save_path {
+        Some(save_path) if resume => BevyShellStart::LoadSave { save_path },
+        save_path => BevyShellStart::Title {
+            spawn_identifier,
+            save_path,
+        },
+    };
     let config = BevyShellConfig {
         quick_save_path: Some(save_path),
         multiplayer,
@@ -546,15 +558,7 @@ async fn run_browser() -> Result<()> {
         voxel_view_enabled: Some(params.get("view").as_deref() == Some("3d")),
         ..Default::default()
     };
-    crystal_bevy::run_bevy_shell(
-        asset_root,
-        runtime,
-        BevyShellStart::Title {
-            spawn_identifier,
-            save_path: continue_save_path,
-        },
-        config,
-    )
+    crystal_bevy::run_bevy_shell(asset_root, runtime, start, config)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -914,9 +918,15 @@ async fn wait_for_browser_meshtastic() -> Result<()> {
 /// Optional same-origin scenery is external to the game pack and source bundle.
 /// Missing scenery keeps the authored catalog; it never prevents normal play.
 #[cfg(all(target_arch = "wasm32", feature = "voxel-view"))]
-async fn fetch_browser_open_models(url: &str, people: bool) -> Result<()> {
+async fn fetch_browser_open_models(key: &str, fallback: &str) -> Result<()> {
     use wasm_bindgen::JsCast as _;
     use wasm_bindgen_futures::JsFuture;
+    let people = key == "people";
+    let pinned = js_sys::Reflect::get(&js_sys::global(), &"__crystalRendererBundle".into())
+        .ok()
+        .and_then(|bundle| js_sys::Reflect::get(&bundle, &key.into()).ok())
+        .and_then(|value| value.as_string());
+    let url = pinned.as_deref().unwrap_or(fallback);
     let _trace = crystal_voxel_view::loading_trace::span(
         "asset.fetch_install_bundle",
         || serde_json::json!({"url":url}),
@@ -938,10 +948,12 @@ async fn fetch_browser_open_models(url: &str, people: bool) -> Result<()> {
     });
     let download = async {
         let window = web_sys::window().context("browser window is unavailable")?;
-        // Artwork uses a fixed URL while its contents change. Revalidate it
-        // on startup so a browser cache cannot retain superseded characters.
+        // Only unversioned development artwork needs revalidation. The
+        // release selector pins immutable artwork to the renderer pair.
         let options = web_sys::RequestInit::new();
-        options.set_cache(web_sys::RequestCache::NoCache);
+        if pinned.is_none() {
+            options.set_cache(web_sys::RequestCache::NoCache);
+        }
         let response = JsFuture::from(window.fetch_with_str_and_init(url, &options))
             .await
             .map_err(|e| anyhow::anyhow!("fetch artwork: {e:?}"))?

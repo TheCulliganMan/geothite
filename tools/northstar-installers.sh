@@ -1,8 +1,8 @@
 #!/bin/bash
 # Linux release host with NSIS and GNU tar.
-# Inputs are the verified 2D portable builds, including the signed Mac app.
+# Both views ship in one executable per platform, including the signed Mac app.
 set -euo pipefail
-input=$(realpath "${1:?2D portable builds}")
+input=$(realpath "${1:?standalone builds}")
 out=$(realpath -m "${2:?installer output directory}")
 version=${3:?ten-digit NORTHSTAR_RELEASE}
 [[ $version =~ ^[1-9][0-9]{9}$ ]] || { echo 'Expected a ten-digit NORTHSTAR_RELEASE' >&2; exit 1; }
@@ -103,7 +103,8 @@ rm "$tmp/game.tgz"
 chmod 644 "$tmp/core-modular.crystalpack" "$tmp/geothite.png" "$tmp/LICENSE"
 chmod 755 "$tmp/Northstar"
 if ! HOME="$tmp" XDG_DATA_HOME="$tmp/data" "$tmp/Northstar" --check-installation > "$tmp/check" ||
-   ! grep -Fxq "Northstar release: $version" "$tmp/check"; then
+   ! grep -Fxq "Northstar release: $version" "$tmp/check" ||
+   ! grep -Fxq "Northstar views: 2D + 3D" "$tmp/check"; then
     echo "Northstar could not verify release $version. Installation cancelled." >&2
     exit 1
 fi

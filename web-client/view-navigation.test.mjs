@@ -4,6 +4,48 @@ import { JSDOM } from 'jsdom';
 import { mountRendererViews, mountViewNavigation, preferredRendererView } from './view-navigation.js';
 import { mountViewToggle } from './view-toggle.js';
 const markup='<nav id="view-navigation"><a href="/?view=2d" data-view="2d">2D</a><a href="/?view=3d" data-view="3d">3D</a><a href="/?view=tui" data-view="tui">TUI</a></nav>';
+for (const dual of [false, true]) test(`public player keeps the slot and records only applied views (dual: ${dual})`, t => {
+  const initial = dual ? '3d' : '2d';
+  const dom = new JSDOM('<html data-northstar-release><body>' + markup +
+    '<button id="view-toggle"></button><button id="reset-camera" hidden></button><canvas tabindex="0"></canvas>', {
+    url: 'https://game.test/player.html?multiplayer=on&view=' + initial,
+  });
+  const { window } = dom;
+  t.after(() => window.close());
+  const { document, localStorage: storage } = window;
+  const canvas = document.querySelector('canvas');
+  const button = document.querySelector('#view-toggle');
+  const calls = [];
+  const wasm = {
+    crystal_voxel_view_allowed: () => dual, crystal_voxel_view_default: () => dual,
+    crystal_configure_text_view() {}, crystal_set_voxel_camera() {},
+    crystal_set_voxel_view: enabled => calls.push(enabled),
+  };
+  const controls = dual ? mountViewToggle(wasm, { button, canvas, storage, startIn3D: true }) : null;
+  let loads = 0;
+  const views = mountRendererViews(wasm, controls, {
+    document, window, canvas, startIn3D: dual, explicitView: dual,
+    load3D: dual ? null : () => { loads++; },
+  });
+  const saved = () => storage.getItem('crystal.display.mode.northstar.explicit');
+  const current = () => document.querySelector('[aria-current]').dataset.view;
+  assert.equal(saved(), dual ? '3d' : null);
+  assert.equal(current(), initial);
+  assert.equal(button.hidden, false);
+  document.querySelector('[data-view="' + (dual ? '2d' : '3d') + '"]').click();
+  assert.equal(current(), '2d');
+  assert.equal(saved(), dual ? '2d' : null);
+  assert.equal(window.location.search, '?multiplayer=on&view=2d');
+  assert.equal(document.querySelector('#reset-camera').hidden, true);
+  canvas.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F3', bubbles: true }));
+  assert.equal(current(), initial);
+  assert.equal(saved(), dual ? '3d' : null);
+  assert.equal(window.location.search, '?multiplayer=on&view=' + initial);
+  assert.equal(document.querySelector('#reset-camera').hidden, !dual);
+  assert.equal(views.setMode('tui'), false);
+  assert.equal(loads, dual ? 0 : 2);
+  assert.deepEqual(calls, dual ? [true, false, true] : []);
+});
 test('a minimal client ignores unsupported 3D URLs and display preferences',()=>{
  const storage={getItem:()=> '3d'};
  assert.equal(preferredRendererView({search:'?view=3d',pathname:'/'},storage,true,false),'2d');
@@ -43,7 +85,7 @@ test('Minnesota starts in 3D without recording a preference until the player cho
  const canvas=document.querySelector('canvas'),button=document.querySelector('#view-toggle');
  const controls=mountViewToggle(wasm,{button,canvas,storage});
  mountRendererViews(wasm,controls,{document,window,canvas});
- assert.deepEqual(enabled,[true,true]);
+ assert.deepEqual(enabled,[true]);
  assert.equal(document.body.dataset.view,'3d');
  assert.equal(storage.getItem('crystal.display.mode.northstar.explicit'),null);
  assert.equal(document.querySelector('[data-view="3d"]').hidden,false);

@@ -2,6 +2,7 @@
 //! so the same silhouette can run, ride or paddle without pinning either arm.
 use super::clothes::{GOLD, INK, WHITE};
 use super::designs::{Cut, Design, Mark};
+use super::detail::Layer;
 use super::surface::{CHEST as C, Figure, HIPS as B, Ring, SHOULDERS as S, shade};
 use bevy::math::{Quat, vec3 as v};
 
@@ -85,14 +86,24 @@ fn camera(m: &mut Figure) {
 }
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
+    let first = m.positions.len();
     wardrobe_props::build(m, d);
-    let a = d.accent;
     if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
         cloak(m, d);
     }
+    m.finish(first, Layer::Leather);
     if matches!(d.mark, Mark::Pack | Mark::Net) || d.source == "mn_portrait_hiker" {
+        let pack = m.positions.len();
         trail_pack::pack(m, d);
+        m.finish(pack, Layer::Pack);
     }
+    let rest = m.positions.len();
+    accessories(m, d);
+    m.finish(rest, Layer::Leather);
+}
+
+fn accessories(m: &mut Figure, d: &Design) {
+    let a = d.accent;
     if matches!(d.source, "mn_trail_photographer" | "mn_var_photographer") {
         camera(m);
     }

@@ -4002,7 +4002,7 @@ fn throttle_held_overworld_direction(
 }
 
 fn apply_runtime_hotkeys(
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     pointer: battle_move_learning::Pointer,
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     desktop: Option<Res<desktop_settings::DesktopSettings>>,
@@ -4020,9 +4020,9 @@ fn apply_runtime_hotkeys(
     if runtime_shell.last_error.as_deref() == Some(SERVER_CLOCK_UNAVAILABLE) {
         return;
     }
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     let click = pointer.input(&mut runtime_shell, keys);
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     let keys = click.as_ref().unwrap_or(keys);
     let elapsed_input_ticks = timer.take_presentation_ticks();
     if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {

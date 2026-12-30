@@ -296,6 +296,18 @@ fn cedar_gate_never_claims_warp_carpet_or_other_houses() {
 pub fn causeway_native_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->bool {
     let i=(y.rem_euclid(4)*4+x.rem_euclid(4)) as usize;
     let recipe=match (map,bank) {
+        // Preserve both halves of the Young Mississippi boardwalk.
+        // One donor sheet otherwise replaces only the southern course,
+        // separating its cap posts from the rest of the deck.
+        ("MnR14C00R00", "mn_itasca_thaw") if (84..108).contains(&x) && (72..80).contains(&y) => {
+            if y < 76 && block == 0xd7 {
+                [32,32,32,32,48,48,48,48,6,6,6,6,6,6,6,6]
+            } else if y >= 76 && block == 0xd6 {
+                [6,6,6,6,6,6,6,6,32,32,32,32,48,48,48,48]
+            } else {
+                return false;
+            }
+        }
         ("MnR20C00R00","mn_winter_tamarack") if (76..100).contains(&x)&&(80..88).contains(&y) => {
             let expected=if y<84{0x82}else{0x81};
             if block!=expected{return false;}

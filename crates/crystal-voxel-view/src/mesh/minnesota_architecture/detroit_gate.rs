@@ -1,8 +1,16 @@
 //! The exact Detroit gate supports the elevated passenger alignment. Keep
 //! the front entry below the rail and maintain a deep, real arched recess.
 use super::{Facade, GOLD, GridGeometry, IRON, Structure, SurfaceMeshData, TerrainMeshData};
-use crate::mesh::northstar;
-use bevy::math::Vec2;
+use super::street_model::{self, Front};
+use crate::mesh::{housewares, northstar};
+use crate::model_storage::include_model;
+use bevy::math::{Quat, Vec2, Vec3};
+
+static NORTHBOUND: Front = Front::new(
+    include_model!("models/northstar_furnishings/northbound.glb"),
+    [64., 64.],
+);
+
 const STONE: [f32; 3] = [0.29, 0.35, 0.41];
 const JOINT: [f32; 3] = [0.15, 0.21, 0.26];
 const TRIM: [f32; 3] = [0.55, 0.63, 0.64];
@@ -21,9 +29,24 @@ fn masonry(h: &mut Structure<'_>, snow: bool) {
     h.block([4.83, 7.84], [0., 4.4], [0.15, 4.25], STONE);
     h.block([1.22, 4.83], [4.4, 4.85], [0.48, 7.92], STONE);
     // Floor is open all the way to its ordinary native warp plane.
-    h.block([1.22, 1.62], [0., spring], [0.23, 7.92], TRIM);
-    h.block([4.38, 4.83], [0., spring], [0.23, 7.92], TRIM);
-    h.block([1.62, 4.38], [0., 0.05], [0.15, 7.82], [0.23, 0.26, 0.27]);
+    let lining = [0.067, 0.11, 0.144];
+    h.block([1.22, 1.62], [0., spring], [0.23, 7.92], lining);
+    h.block([4.38, 4.83], [0., spring], [0.23, 7.92], lining);
+    // Fade the tread into the tunnel. The rails and two inset lines stay
+    // outside the player's center line, including at the warp threshold.
+    for i in 0..13 {
+        let z = 0.09 + 0.596 * i as f32;
+        let shade = 0.016 + 0.264 * (1. - i as f32 / 13.).powi(3);
+        h.block(
+            [1.62, 4.38],
+            [0., 0.057],
+            [z, z + 0.596],
+            [shade * 0.86, shade, shade * 1.15],
+        );
+        for x in [1.906, 4.094] {
+            h.block([x, x + 0.083], [0.057, 0.071], [z, z + 0.436], GOLD);
+        }
+    }
     for i in 0..12 {
         let a = std::f32::consts::PI * i as f32 / 12.;
         let b = std::f32::consts::PI * (i + 1) as f32 / 12.;
@@ -41,7 +64,7 @@ fn masonry(h: &mut Structure<'_>, snow: bool) {
         );
         h.panel(
             [p(r, b, 0.25), p(r, b, 7.88), p(r, a, 7.88), p(r, a, 0.25)],
-            STONE,
+            lining,
         );
         // Solid fill extends upward to the deck seating, above each arch segment.
         let a = p(outer, a, 0.42);
@@ -49,7 +72,7 @@ fn masonry(h: &mut Structure<'_>, snow: bool) {
         h.panel([a, [a[0], 4.4, 0.42], [b[0], 4.4, 0.42], b], STONE);
     }
     // Backwall is dark at depth 7.8 instead of an exposed exterior roof.
-    h.block([1.22, 4.83], [0., 4.4], [7.80, 7.95], JOINT);
+    h.block([1.22, 4.83], [0., 4.4], [7.80, 7.95], [0.008, 0.011, 0.026]);
     // Deep fixed rail-bearing abutment and horizontal corbels.
     h.block([0.16, 7.84], [4.85, 5.06], [0.15, 7.92], TRIM);
     h.block([0.26, 7.74], [5.06, 5.30], [0.27, 4.2], JOINT);
@@ -134,6 +157,12 @@ pub(super) fn append(
         },
         snow,
     );
+    let anchor = Vec3::new(west, 0., south);
+    let unit = housewares::unit(grid);
+    let kit = NORTHBOUND.parts();
+    if let Some(beam) = kit.and_then(|parts| parts.get("Girder")) {
+        housewares::place(&mut mesh.solid, beam, anchor, unit, Quat::IDENTITY, false);
+    }
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
     let mut h = Structure {
@@ -143,6 +172,9 @@ pub(super) fn append(
         south,
     };
     masonry(&mut h, snow);
+    if let Some(parts) = kit {
+        street_model::shell(h.surface, parts, anchor, unit, snow, ["Street", "StreetSnow"]);
+    }
     // Keep the small original side-window source inset in the authored
     // building's paint ownership; every major masonry surface is solid.
     h.trade_sign(

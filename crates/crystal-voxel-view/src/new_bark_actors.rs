@@ -2451,7 +2451,10 @@ pub(crate) fn sync(
         footing.built_profiles.as_deref(),
     );
     let nearby_player = player.filter(|_| expressive_turns).map(|player| player.center);
-    let outdoor_light = crate::render_quality::requested().materials() && crate::sky::outdoors(&frame);
+    // Field materials follow the room/exterior light as a shared uniform.
+    // Caves retain the palette, lamps and reveal behavior of the source rig.
+    let modeled_light = crate::render_quality::requested().materials()
+        && !crate::interior_cutaway::is_cave(&frame);
     let field_clock = if regional && reduce_motion {
         0.
     } else {
@@ -2537,7 +2540,7 @@ pub(crate) fn sync(
             .as_ref()
             .filter(|_| actor.id == VisualActorId::Player)
             .and_then(|design| design.0);
-        let field_paint = outdoor_light && !matches!(actor.id, VisualActorId::RemotePlayer(_));
+        let field_paint = modeled_light && !matches!(actor.id, VisualActorId::RemotePlayer(_));
         if state.instances.get(&actor.id).is_some_and(|instance| {
             instance.kind != kind
                 || instance.uniform != uniform
@@ -4824,6 +4827,20 @@ mod tests {
             0
         );
     }
+    fn body_material(
+        world: &World,
+        entity: Entity,
+    ) -> Option<(bevy::asset::UntypedAssetId, &StandardMaterial)> {
+        if let Some(handle) = world.get::<MeshMaterial3d<VoxelMaterial>>(entity) {
+            let field = world.resource::<Assets<VoxelMaterial>>().get(&handle.0)?;
+            assert!(field.extension.field_person);
+            return Some((handle.0.id().untyped(), &field.base));
+        }
+        let handle = world.get::<MeshMaterial3d<StandardMaterial>>(entity)?;
+        let material = world.resource::<Assets<StandardMaterial>>().get(&handle.0)?;
+        Some((handle.0.id().untyped(), material))
+    }
+
     #[test]
     #[ignore = "run separately with the locally supplied converted Kenney rigs"]
     fn external_people_reuse_gpu_skins_and_follow_only_the_production_actor() {
@@ -4901,9 +4918,9 @@ mod tests {
         assert_eq!(app.world().resource::<Assets<Image>>().len(), images);
         let handles: Vec<_> = app
             .world_mut()
-            .query_filtered::<&MeshMaterial3d<StandardMaterial>, With<SkinnedMesh>>()
+            .query_filtered::<Entity, With<SkinnedMesh>>()
             .iter(app.world())
-            .map(|material| material.0.clone())
+            .map(|entity| body_material(app.world(), entity).expect("skinned body").0)
             .collect();
         assert_eq!(handles.len(), 2);
         assert_ne!(handles[0], handles[1]);
@@ -5124,25 +5141,15 @@ mod tests {
         let state = app.world().resource::<ModeledActors>();
         let materials = |root: Entity| {
             let mut pending = vec![root];
-            let mut handles = std::collections::HashSet::new();
+            let mut handles = std::collections::HashMap::new();
             while let Some(entity) = pending.pop() {
                 if let Some(children) = app.world().get::<Children>(entity) {
                     pending.extend(children.to_vec());
                 }
-                if let Some(handle) = app
-                    .world()
-                    .get::<MeshMaterial3d<StandardMaterial>>(entity)
-                    .map(|material| &material.0)
+                if let Some((id, material)) = body_material(app.world(), entity)
+                    && !material.unlit
                 {
-                    if !app
-                        .world()
-                        .resource::<Assets<StandardMaterial>>()
-                        .get(handle)
-                        .unwrap()
-                        .unlit
-                    {
-                        handles.insert(handle.clone());
-                    }
+                    handles.insert(id, material);
                 }
             }
             handles
@@ -5151,15 +5158,10 @@ mod tests {
         let remote = materials(state.instances[&VisualActorId::RemotePlayer(23)].entity);
         assert!(!local.is_empty() && !remote.is_empty());
         assert!(
-            local.is_disjoint(&remote),
+            local.keys().all(|id| !remote.contains_key(id)),
             "remote bodies and accessories use distinct ghost materials"
         );
-        for handle in remote {
-            let material = app
-                .world()
-                .resource::<Assets<StandardMaterial>>()
-                .get(&handle)
-                .unwrap();
+        for material in remote.into_values() {
             assert_eq!(material.alpha_mode, AlphaMode::Blend);
             assert!((material.base_color.alpha() - 0.62).abs() < 0.001);
         }

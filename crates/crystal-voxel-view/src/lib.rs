@@ -50,6 +50,10 @@ mod bicycle;
 mod human_idle;
 mod human_locomotion;
 mod model_storage;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_artwork;
+#[cfg(all(feature = "standalone-artwork", not(target_arch = "wasm32")))]
+pub use native_artwork::{check_standalone_artwork, use_standalone_artwork};
 mod open_models;
 mod open_people;
 mod open_people_skin;
@@ -73,6 +77,7 @@ pub mod loading_trace;
 mod mesh_buffer_retirement;
 mod northstar_people;
 mod npc_appearance;
+mod npc_painting;
 mod npc_textures;
 mod npc_uniform;
 mod shared_groves;
@@ -93,7 +98,7 @@ pub use destination_preload::{DestinationPreload, supported as destination_prelo
 
 mod bare_body;
 mod painted_torso;
-pub use npc_textures::normalize_npc_texture;
+pub use npc_painting::normalize_npc_texture;
 pub use open_people::npc_texture_names;
 pub use open_people::{PEOPLE as OPEN_PEOPLE, install_open_people_bundle};
 mod apricorn_basket;
@@ -507,7 +512,10 @@ impl Plugin for VoxelViewPlugin {
                     .in_set(ActorHeadProjection),
             )
             .add_systems(Startup, setup_voxel_view)
-            .add_systems(Update, toggle_voxel_view.before(sync_voxel_view))
+            .add_systems(
+                Update,
+                toggle_voxel_view.in_set(VoxelCameraInput).before(sync_voxel_view),
+            )
             .add_systems(Update, sync_voxel_view.in_set(WorldRenderSet::RenderSync))
             .add_systems(Update, sync_voxel_atmosphere.after(sync_voxel_view))
             .add_systems(
@@ -763,6 +771,7 @@ struct VoxelScene {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TerrainCacheKey {
+    canopy_stage: crystal_render_api::CanopyStage,
     snow_ground: Option<bool>,
     map_id: std::sync::Arc<str>,
     source_regions: std::sync::Arc<[crystal_render_api::VisualSourceRegion]>,
@@ -781,6 +790,7 @@ impl TerrainCacheKey {
     fn from_frame(frame: &VisualWorldFrame) -> Self {
         Self {
             snow_ground: frame.snow_ground,
+            canopy_stage: frame.canopy_stage,
             map_id: frame.map_id.clone(),
             source_regions: frame.source_regions.clone(),
             source_map_size_core_tiles: frame.source_map_size_core_tiles,
@@ -3964,6 +3974,7 @@ fn sync_interior_cutaway(
     // every material on every frame. The stepped forecast bits are exact.
     let weather_marker = (sky::water_marker(&frame, weather.as_deref(), still) * 32.).round() / 32.;
     let wind = grass_rustle::outdoor_wind(plane, weather.as_deref(), frame.snow_ground == Some(true));
+    let canopy = foliage::calendar::paint(weather.as_deref().map_or_else(Default::default, |w| w.canopy));
     let beacon = if status.active && !dark {
         mesh::northstar_room_relief::beacon(&frame, dials.harbor_power, still)
     } else {
@@ -3971,7 +3982,8 @@ fn sync_interior_cutaway(
     };
     let mut motion = if status.active && !dark && !still {
         match frame.map_id.as_ref() {
-            "MnWinonaFieldStation" | "MnWcnLeechLakeHatcheryLab" => Vec4::Y,
+            "MnWinonaFieldStation" | "MnWcnLeechLakeHatcheryLab"
+            | "MnInternationalFallsTackleShop" | "MnBrainerdCreelHome" => Vec4::Y,
             id if minnesota::mine(id) => Vec4::X,
             _ => Vec4::Z * beacon.z,
         }
@@ -3986,18 +3998,23 @@ fn sync_interior_cutaway(
         let fittings = u32::from(dials.damp_rope) | (u32::from(dials.has_cut) << 1);
         motion.w = if still { -(fittings as f32) } else { fittings as f32 };
     }
+    // Some exterior maps have no regional cloud plane. Publish the outdoor
+    // lighting marker on the shared wardrobe even on those maps.
+    let figure_light = if sky::outdoors(&frame) { 1.0 } else { 0.0 };
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
     let light_changed: Vec<_> = materials
         .iter()
         .filter_map(|(id, material)| {
             (material.extension.cave_exits != exits
+                || (material.extension.field_person && material.extension.cave_reveal.z != figure_light)
                 || material.extension.sun_plane != plane
                 || material.extension.guide_survey != survey
                 || material.extension.clock_hands != dial
                 || material.extension.beacon != beacon
                 || material.extension.water_motion.w != weather_marker
                 || material.extension.grass_rustle.wind != wind
+                || material.extension.grass_rustle.canopy != canopy
                 || material.extension.grass_rustle.motion != motion
                 || material.extension.cave_sky != sky
                 || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
@@ -4007,6 +4024,9 @@ fn sync_interior_cutaway(
     for id in light_changed {
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cave_exits = exits;
+            if material.extension.field_person {
+                material.extension.cave_reveal.z = figure_light;
+            }
             material.extension.sun_plane = plane;
             material.extension.guide_survey = survey;
             material.extension.clock_hands = dial;
@@ -4014,6 +4034,7 @@ fn sync_interior_cutaway(
             material.extension.water_motion.w = weather_marker;
             material.extension.grass_rustle.wind = wind;
             material.extension.grass_rustle.motion = motion;
+            material.extension.grass_rustle.canopy = canopy;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
         }
@@ -6817,6 +6838,7 @@ Visibility::Hidden,))).id();
             &cache
         ));
         cache.key = Some(TerrainCacheKey {
+            canopy_stage: Default::default(),
             snow_ground: None,
             source_regions: Default::default(),
             map_id: Default::default(),
@@ -6851,6 +6873,7 @@ Visibility::Hidden,))).id();
     #[test]
     fn movement_coalesces_terrain_rebuilds_while_one_is_in_flight() {
         let key = |revision| TerrainCacheKey {
+            canopy_stage: Default::default(),
             snow_ground: None,
             source_regions: Default::default(),
             map_id: Default::default(),

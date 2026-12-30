@@ -33,7 +33,13 @@ fn drift(mesh: &mut SurfaceMeshData, base: Vec3, bank: Vec3, along: Vec3, color:
     }
 }
 
-fn straw(mesh: &mut SurfaceMeshData, root: Vec3, bank: Vec3, reach: f32, color: Vec3) {
+pub(in crate::mesh) fn straw(
+    mesh: &mut SurfaceMeshData,
+    root: Vec3,
+    bank: Vec3,
+    reach: f32,
+    color: Vec3,
+) {
     let side = bank.cross(Vec3::Y);
     for i in 0..6 {
         let u = i as f32 / 5.;

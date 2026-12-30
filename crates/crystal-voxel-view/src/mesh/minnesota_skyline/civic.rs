@@ -215,8 +215,9 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn moth_lantern(&mut self) {
-        // A hanging amber glass lamp framed by two pairs of enamel wings.
+    pub(super) fn mothosaic_lantern(&mut self) {
+        // Mothlight Lodge's Mothosaic sign. Four folding tile panels frame
+        // a thick amber lamp. The staggered blue panes trace the little lake.
         self.block([0., -0.19, 0.], [4.39, 0.93, 1.59], TIMBER);
         self.block([0., 0.33, 0.], [4.57, 0.23, 1.64], COPPER);
         self.course(0., [0.41, 0.73], [1.12, 0.46], BRASS);
@@ -227,33 +228,35 @@ impl Roof<'_> {
             let p = |x: f32, y, z| Vec3::new(x * side, y, z);
             self.beam(p(0.12, 2.94, 0.), p(1.09, 3.98, 0.), 0.095, BRASS);
             self.block([1.09 * side, 3.98, 0.], [0.2, 0.23, 0.2], LAMP);
-            for (corners, color) in [
-                (
-                    [
-                        p(0.27, 1.64, 0.),
-                        p(3.12, 2.16, -0.34),
-                        p(3.66, 3.78, -0.4),
-                        p(1.47, 3.02, -0.15),
-                    ],
-                    COPPER,
-                ),
-                (
-                    [
-                        p(0.32, 1.41, 0.),
-                        p(1.99, 0.57, -0.15),
-                        p(2.83, 2.13, -0.29),
-                        p(0.38, 1.88, 0.),
-                    ],
-                    LAKE,
-                ),
+            for (a, b, c, d) in [
+                (p(0.37, 1.76, 0.), p(3.26, 2.39, -0.44), p(3.26, 3.68, -0.56), p(1.24, 3.08, -0.12)),
+                (p(0.37, 1.09, 0.), p(2.18, 0.65, -0.54), p(2.71, 2.27, -0.39), p(0.37, 1.76, 0.)),
             ] {
-                self.face(corners, color);
-                self.face([corners[3], corners[2], corners[1], corners[0]], color);
-                for i in 0..4 {
-                    self.beam(corners[i], corners[(i + 1) % 4], 0.113, BRASS);
+                let at = |u, v| a.lerp(b, u).lerp(d.lerp(c, u), v);
+                for j in 0..2 {
+                    for i in 0..4 {
+                        let (u, v) = (i as f32 * 0.25, j as f32 * 0.5);
+                        let corners = [
+                            at(u, v), at(u + 0.25, v), at(u + 0.25, v + 0.5), at(u, v + 0.5),
+                        ];
+                        let ink = match (i, j) {
+                            (1, _) | (2, 0) => LAKE,
+                            (0, 1) | (3, 0) => [0.49, 0.21, 0.49],
+                            _ => COPPER,
+                        };
+                        self.face(corners, ink);
+                        self.face([corners[3], corners[2], corners[1], corners[0]], ink);
+                    }
+                }
+                for i in 0..=4 {
+                    let u = i as f32 * 0.25;
+                    self.beam(at(u, 0.), at(u, 1.), 0.075, BRASS);
+                }
+                for v in [0., 0.5, 1.] {
+                    self.beam(at(0., v), at(1., v), 0.085, BRASS);
                 }
             }
-            self.block([2.66 * side, 2.79, -0.26], [0.46, 0.44, 0.22], LAMP);
+            self.block([2.66 * side, 2.79, -0.41], [0.46, 0.44, 0.22], LAMP);
         }
     }
 }

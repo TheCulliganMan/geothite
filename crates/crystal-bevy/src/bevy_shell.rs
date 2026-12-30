@@ -115,6 +115,7 @@ mod render_pipeline_diagnostic;
     not(target_arch = "wasm32")
 ))]
 mod visibility_census;
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fmt::Display;
 use std::hash::{Hash, Hasher};
@@ -261,15 +262,19 @@ struct ExpandedField(bool);
 
 const VIEWPORT_TILES_X: i16 = 20;
 const VIEWPORT_TILES_Y: i16 = 18;
-// A normal collision step spans two 8x8 render tiles. Camera interpolation
-// can therefore expose almost that much source art beyond any LCD edge. Keep
-// one complete runtime-tile halo attached to the moving destination surface.
-#[cfg(not(feature = "fullscreen-scaling"))]
-const CLASSIC_SCROLL_HALO_TILES: i16 = METATILE_WIDTH;
-// Presentation-only terrain margin: the camera fits inside this surface with
-// one full metatile left over for scroll interpolation at every display size.
-#[cfg(feature = "fullscreen-scaling")]
-const CLASSIC_SCROLL_HALO_TILES: i16 = 48;
+// The browser scales one LCD to its canvas at every device pixel ratio.
+// A ledge jump scrolls up to 32 source pixels. Keep another 32 for artwork
+// and sprites whose origin is outside the moving screen. Expanded native
+// cameras still need terrain across the full display.
+const CLASSIC_SCROLL_HALO_TILES: i16 = if !cfg!(feature = "fullscreen-scaling") {
+    RENDER_TILES_PER_RUNTIME_TILE
+} else if cfg!(target_arch = "wasm32") {
+    2 * RENDER_METATILE_WIDTH
+} else {
+    48
+};
+// Both views use the same LCD for titles, menus and battle panels.
+const RETAINED_2D_SURFACES: bool = cfg!(any(target_arch = "wasm32", feature = "standalone"));
 const CLASSIC_SCROLL_TILES_X: i16 = VIEWPORT_TILES_X + CLASSIC_SCROLL_HALO_TILES * 2;
 const CLASSIC_SCROLL_TILES_Y: i16 = VIEWPORT_TILES_Y + CLASSIC_SCROLL_HALO_TILES * 2;
 #[cfg(feature = "voxel-view")]
@@ -475,8 +480,8 @@ pub struct BevyShellConfig {
     pub performance_audit: Option<crate::performance_audit::AuditRequest>,
     pub quick_save_path: Option<PathBuf>,
     pub smoke_player_name: Option<String>,
-    /// The pack selects the initial view unless a location tool or client
-    /// explicitly requests 2D or 3D. Minnesota starts in 3D.
+    /// Explicit initial view for tools and clients. Local Minnesota builds
+    /// start in 3D. Downloads use the player's preference, initially 2D.
     pub voxel_view_enabled: Option<bool>,
     /// Optional preview framing: zoom step and signed 22.5-degree orbit steps.
     pub voxel_camera: Option<(u8, i8)>,
@@ -5193,9 +5198,7 @@ struct RenderedViewport {
     visual_world_grid_size: UVec2,
     #[cfg(feature = "voxel-view")]
     visual_world_grid_origin: IVec2,
-    /// Whether the retained optional-renderer data was built for an active
-    /// 2.5D view. A feature-enabled binary normally runs in classic mode and
-    /// must not pay to compose the 84x82 terrain source on every camera step.
+    /// Whether the retained scene contains the optional 3D terrain grid.
     #[cfg(feature = "voxel-view")]
     visual_world_enabled: bool,
     #[cfg(feature = "voxel-view")]
@@ -5777,10 +5780,10 @@ enum PresentedFullscreenFrameSource {
 
 const PRESENTED_FULLSCREEN_BASE_Z: f32 = 0.9;
 
-/// Reuse the render world's texture and upload only changed pixels on native
-/// 2D. The CPU surface stays readable for transitions and sprite composition.
+/// Reuse the render world's texture and upload only changed pixels in 2D.
+/// The CPU surface stays readable for transitions and sprite composition.
 fn prepare_lcd_texture(image: &mut Image) {
-    if cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))) {
+    if RETAINED_2D_SURFACES {
         crystal_render_api::stream_composed_image(image);
     } else {
         image.sampler = ImageSampler::nearest();
@@ -6330,6 +6333,8 @@ pub fn run_bevy_shell(
     let _trace = crate::operation_trace::start();
     let multiplayer_config = config.multiplayer.clone();
     let renderer_policy = renderer_policy::RendererPolicy::for_runtime(&runtime);
+    #[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
+    let requested_view = config.voxel_view_enabled;
     #[cfg(target_arch = "wasm32")]
     renderer_policy::publish_browser_policy(renderer_policy);
     #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
@@ -7292,7 +7297,7 @@ pub fn run_bevy_shell(
     }
     #[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
     if !headless_capture && !cpu_profile {
-        desktop_settings::install(&mut app);
+        desktop_settings::install(&mut app, requested_view);
     }
     #[cfg(target_os = "macos")]
     let native_window_keepalive = if headless_capture {
@@ -9487,14 +9492,13 @@ fn initialize_bevy_runtime_shell(
     let runtime_tile_start = matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. });
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     native_profile::stage("mount", true);
-    let asset_root = if cfg!(not(target_arch = "wasm32")) && runtime.has_runtime_files() {
-        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
-        let root = runtime.mount_presentation_assets()?;
-        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
-        let root = runtime.materialize_runtime_files()?;
-        root
-    } else {
+    #[cfg(not(target_arch = "wasm32"))]
+    let asset_root = if !runtime.has_runtime_files() {
         asset_root
+    } else if cfg!(feature = "standalone") || runtime.has_indexed_assets() {
+        runtime.mount_presentation_assets()?
+    } else {
+        runtime.materialize_runtime_files()?
     };
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     native_profile::stage("mount", false);

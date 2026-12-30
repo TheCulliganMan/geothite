@@ -19,6 +19,7 @@ pub(crate) mod atlas_groves;
 pub(crate) mod atlas_harbor;
 mod atlas_houses;
 mod atlas_promenade;
+mod beacon_traces;
 #[path = "mesh/mankato_boardwalk.rs"]
 mod mankato_boardwalk;
 #[path = "mesh/mankato_civic_paving.rs"]
@@ -76,6 +77,7 @@ mod north_exposed_piers;
 mod rapids_quay;
 mod winona_boardwalk;
 mod marais_boardwalk;
+mod public_courts;
 mod winona_plaza;
 mod winona_retaining;
 mod leech_erratic;
@@ -83,7 +85,7 @@ mod fallen_cedar;
 mod mill_waterfront;
 mod metro_closed_roofs;
 mod duluth_berth;
-mod duluth_pontoons;
+mod public_piers;
 mod valley_bridge;
 pub(crate) mod headwaters_crossings;
 mod voyageurs_causeway;
@@ -206,7 +208,9 @@ mod league_terraces;
 #[path = "mesh/ledge_approach.rs"]
 mod ledge_approach;
 mod mineral_coords;
+mod post_finish;
 mod housewares;
+pub(crate) use housewares::shorecast;
 #[path = "mesh/modeled_exteriors.rs"]
 mod modeled_exteriors;
 #[path = "mesh/modeled_interiors.rs"]
@@ -235,6 +239,7 @@ mod winona_native_canopies;
 pub(crate) use new_bark::{TrackSurface, track_surface};
 #[path = "mesh/outdoor_mountains.rs"]
 mod outdoor_mountains;
+mod wooded_terraces;
 mod pokecom_console;
 mod pokecom_display;
 #[path = "mesh/radio_glazing.rs"]
@@ -407,7 +412,7 @@ mod outdoor_stairs;
 pub(crate) mod ridge_steps;
 #[path = "mesh/outdoor_stone.rs"]
 mod outdoor_stone;
-mod iron_face_finish;
+mod cliff_finish;
 mod strata;
 #[path = "mesh/players_house.rs"]
 mod players_house;
@@ -622,6 +627,7 @@ impl SurfaceMeshData {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TerrainMeshData {
     // Build-local climate, never uploaded or used for footing.
+    canopy_stage: crystal_render_api::CanopyStage,
     snow_ground: Option<bool>,
     /// The small fixture list survives the bake so moving models can receive
     /// the light. The room's illumination grid and blockers stay build-local.
@@ -1062,6 +1068,27 @@ impl StreamedGroves {
     }
     pub(crate) fn len(&self) -> usize {
         self.source.recipes.len()
+    }
+
+    /// Base and height of each live hardwood, with the same terrace
+    /// correction and trunk offset as the instanced crown.
+    pub(crate) fn leaf_sites(
+        &self,
+    ) -> impl Iterator<Item = (Vec3, f32, crate::foliage::calendar::Leaf, [i32; 2])> + '_ {
+        self.source.recipes.iter().zip(&self.bounds).filter_map(|(plot, (low, _))| {
+            let crate::foliage::GroveFamily::Minnesota { tree, .. } = plot.family else {
+                return None;
+            };
+            let leaf = tree.leaf()?;
+            let [w, e, n, s] = plot.bounds;
+            let offset = crate::foliage::grove_trunk_offset(plot.coordinates, (e - w).min(s - n));
+            let base = Vec3::new(
+                (w + e) * 0.5 + offset.x,
+                low.y + plot.tile_height,
+                (n + s) * 0.5 + offset.y,
+            );
+            Some((base, tree.height(plot.coordinates) * plot.tile_height, leaf, plot.coordinates))
+        })
     }
     pub(crate) fn prepare(
         &self,

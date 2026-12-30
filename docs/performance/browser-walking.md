@@ -11,14 +11,69 @@ original full CPU image remains available to both renderers. Identical classic
 and visual-world tile grids share their composed image. Resolution, nearest
 sampling, original tile pixels, game simulation, and map connections are unchanged.
 
-## Reproduction
+## Embedded 2D player
+
+The browser fits one 160×144 LCD to the canvas. Keep eight 8-pixel tiles on
+each side for camera interpolation, ledge jumps and overhanging art. This
+gives the compositor a 288×272 surface regardless of display density.
+Expanded native views retain their wider camera margins.
+
+Use an isolated storage fixture for the exact origin and hosted pack. For
+the Duluth street at (72, 42), measure six alternating horizontal holds.
+The probe follows `#play` into the player frame and confirms movement on
+every leg. Keep the tab visible and focused.
+
+```sh
+EXPECTED_MAP=MnDuluth WALK_LEG_MS=900 WARMUP_SETTLE_MS=2200 \
+  node tools/browser-walking-performance.mjs \
+  'http://localhost:8080/#play' duluth-storage.json 2d target/walking.json
+```
+
+Supply `EXPECTED_RENDERER_SHA256`, `EXPECTED_ENGINE_SHA256` and
+`EXPECTED_HOSTED_SHA256` together for a rollout. They identify the JS and
+WASM pair, decoded engine binary and hosted pack respectively. The loader
+checks both binary digests before the game starts. `MAX_WALK_UPLOAD_BYTES`
+can enforce a fixture-specific limit on estimated RGBA upload bytes.
+
+The report separates browser animation frame intervals from the time between
+a physical key event and the next WebGL draw call. The latter includes input
+dispatch and remapping. Neither measure proves when the monitor displayed
+the first changed pixel. For local diagnosis, `CPU_PROFILE=1` writes a
+Chromium CPU profile alongside the report. Leave it off for timing comparisons.
+
+### Duluth measurements on December 29, 2026
+
+The local comparison used the production bundle from `3e84e4b15` and the
+replacement from `d4d381372`, with the same hosted pack, disposable save
+and six 900 ms holds. Chrome 159 ran headless with hardware WebGL on AMD
+Radeon graphics at 1280×900. The public check used the same setup on
+[`#play`](https://geothite.ryanculligan.com/#play) in a fresh browser profile.
+
+| Measurement | Previous local | Updated local | Updated public |
+| --- | ---: | ---: | ---: |
+| Median key event to next draw | 22.5 ms | 16.5 ms | 16.7 ms |
+| 95th percentile frame interval | 37.1 ms | 19.1 ms | 19.2 ms |
+| Longest frame interval | 54.3 ms | 19.7 ms | 20.0 ms |
+| Intervals above 25 ms | 40 of 255 | 0 of 293 | 0 of 294 |
+| Walking steps | 26 | 35 | 34 |
+| Estimated texture uploads | 156.48 MB | 17.25 MB | 17.39 MB |
+| Texture allocations | 119 | 39 | 37 |
+| Navigation to ready | 8.29 s | 5.40 s | 20.97 s |
+
+Each column represents one run. The public engine and pack downloads
+overlapped and took about 12 seconds each. Compare the two local runs to
+isolate the renderer change. The public run confirms the selected release,
+verified pack and responsive movement. A 30 MB upload budget leaves room
+for animation variation on this route.
+
+## Direct player reproduction
 
 Install the pinned Playwright dependency with `npm ci`. Provide
 Playwright storage state captured after an ordinary in-game save in New Bark
 Town at (9, 7). Use the same saved state, game pack, browser, viewport, and view
 settings for both bundles. Each run uses ordinary keyboard holds after warming
 the scene. Metrics are collected in-page without per-frame bridge observations
-or screenshots. One untimed midpoint observation proves displacement even on a round trip.
+or screenshots. Untimed observations between legs prove displacement even on a round trip.
 An observation and screenshot follow the final timed interval.
 
 ```sh

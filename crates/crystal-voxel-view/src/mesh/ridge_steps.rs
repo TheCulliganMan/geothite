@@ -36,7 +36,20 @@ impl Flight {
         })
     }
 
-    fn landings(self, heights: &[f32], width: usize, unit: f32) -> Option<Profile> {
+    fn run(self, upper: f32, lower: f32, unit: f32) -> (Self, Profile) {
+        let length = self.south - self.north;
+        let count = (((upper - lower).abs() / (unit * 0.27)).round() as usize + 1)
+            .clamp(2 * length + 1, 5 * length + 1);
+        (self, Profile { upper, lower, count })
+    }
+
+    fn runs(
+        self,
+        frame: &VisualWorldFrame,
+        heights: &[f32],
+        width: usize,
+        unit: f32,
+    ) -> Option<impl Iterator<Item = (Flight, Profile)>> {
         let at = |row: usize| {
             let i = row * width + self.left;
             let h = (*heights.get(i)? + *heights.get(i + 1)?) * 0.5;
@@ -44,10 +57,31 @@ impl Flight {
         };
         let upper = at(self.north.checked_sub(1)?)?;
         let lower = at(self.south)?;
-        let length = self.south - self.north;
-        let count = (((upper - lower).abs() / (unit * 0.27)).round() as usize + 1)
-            .clamp(2 * length + 1, 5 * length + 1);
-        Some(Profile { upper, lower, count })
+        let mid = self.north + 4;
+        // A walkable crown between streets needs two flights. Keep the
+        // high crossing tied to the adjoining mineral on both sides. Its
+        // height must be reproducible after step support has been written.
+        if self.south == self.north + 8 && self.left > 0 && self.left + 2 < width
+            && frame.tiles.get(self.north * width + self.left)?.source.metatile_id == 0x71
+            && frame.tiles.get(mid * width + self.left)?.source.metatile_id == 0x8e
+        {
+            let edge = |col: usize| {
+                let i = (mid - 1) * width + col;
+                let t = frame.tiles.get(i)?;
+                let height = *heights.get(i)?;
+                (frame.scenery_map_at(t.column, t.row) == "MnDuluth"
+                    && t.source.metatile_id == 0x71
+                    && height.is_finite())
+                    .then_some(height)
+            };
+            if let (Some(west), Some(east)) = (edge(self.left - 1), edge(self.left + 2)) {
+                let high = (west + east) * 0.5;
+                let north = Self { south: mid, ..self }.run(upper, high, unit);
+                let south = Self { north: mid, ..self }.run(high, lower, unit);
+                return Some(std::iter::once(north).chain(Some(south)));
+            }
+        }
+        Some(std::iter::once(self.run(upper, lower, unit)).chain(None))
     }
 }
 
@@ -160,7 +194,10 @@ pub(crate) fn support(
         return None;
     }
     let flight = Flight { left, north, south };
-    let profile = flight.landings(heights, width, frame.tile_size.y)?;
+    let (flight, profile) = flight
+        .runs(frame, heights, width, frame.tile_size.y)?
+        .find(|(run, _)| (run.north..run.south).contains(&z))?;
+    let (north, south) = (flight.north, flight.south);
     // Avoid changing support in a cropped or unmodeled scene.
     let center = (z - north) as f32 + 0.5;
     let rows = (south - north) as f32;
@@ -179,20 +216,34 @@ fn treatment(area: Habitat) -> (bool, [&'static str; 2], [f32; 3]) {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Railing {
+    Oak,
+    Iron,
+    Street { snow: bool },
+}
+
 fn handrail(
     surface: &mut SurfaceMeshData,
     kit: &pieces::Collection,
     a: Vec3,
     b: Vec3,
     unit: f32,
-    oak: bool,
+    railing: Railing,
 ) {
+    let oak = matches!(railing, Railing::Oak);
     let post = if oak { "OakPost" } else { "Standard" };
     let grip = if oak { "OakGrip" } else { "Grip" };
     let (Some(standard), Some(rail)) = (kit.get(post), kit.get(grip)) else { return };
     let paint = |_: Vec3, _: Vec3, rgb: Vec3, _: Vec3, finish: [f32; 2]| (rgb, finish);
-    for p in [a, b] {
-        standard.append_finished(surface, p, Vec3::splat(unit), Quat::IDENTITY, paint);
+    let lit = match railing {
+        Railing::Street { snow } => super::strata::duluth::newels(surface, [a, b], unit, snow),
+        _ => false,
+    };
+    if !lit {
+        for p in [a, b] {
+            standard.append_finished(surface, p, Vec3::splat(unit), Quat::IDENTITY, paint);
+        }
     }
     let middle = (a + b) * 0.5;
     let length = (b - a).length();
@@ -212,7 +263,10 @@ pub(super) fn finish(
     flights: &[Flight],
 ) {
     let unit = g.tile_height;
-    for &flight in flights {
+    let runs: Vec<_> = flights.iter().flat_map(|flight| {
+        flight.runs(frame, &mesh.footing_heights, g.width, unit).into_iter().flatten()
+    }).collect();
+    for (flight, profile) in runs {
         let x = flight.left;
         let head = cells[flight.north * g.width + x];
         let owner = frame.scenery_map_at(head.column, head.row);
@@ -221,9 +275,6 @@ pub(super) fn finish(
         let area = Habitat::at(owner, at.as_vec2().to_array());
         let snow = minnesota::frame_snow_cover(frame, owner, at.as_vec2().to_array());
         let (oak, names, bed) = treatment(area);
-        let Some(profile) = flight.landings(&mesh.footing_heights, g.width, unit) else {
-            continue;
-        };
         let rows = (flight.south - flight.north) as f32;
         for j in flight.cells(g.width) {
             let t = ((j / g.width - flight.north) as f32 + 0.5) / rows;
@@ -273,20 +324,32 @@ pub(super) fn finish(
             let Some(col) = col.filter(|&v| v < g.width) else { continue };
             // A handrail belongs only against a closed cheek. Keep every
             // sideways approach and every junction with another stair open.
-            if !(flight.north..flight.south).all(|row| {
+            let closed = (flight.north..flight.south).rev().take_while(|&row| {
                 let other = &cells[row * g.width + col].source;
                 other.tileset_id.as_ref() == "johto"
                     && matches!(other.metatile_id, 0x68..=0x72)
                     && !super::outdoor_mountains::walking_surface(
                         frame, UVec2::new(col as u32, row as u32),
                     )
-            }) {
+            }).count();
+            // The lower two rows on a city stair have a retaining wall.
+            // Stop its posts where the upper sidewalk opens sideways.
+            if closed < 2 || (closed < flight.south - flight.north && owner != "MnDuluth") {
                 continue;
             }
-            let post = center + side * g.tile_width * 0.855;
-            let a = Vec3::new(post, profile.upper, n + run * 0.5);
+            let (inset, railing) = if owner == "MnDuluth" {
+                (0.819, Railing::Street { snow: snow >= 0.5 })
+            } else {
+                (0.855, if oak { Railing::Oak } else { Railing::Iron })
+            };
+            let post = center + side * g.tile_width * inset;
+            let first = ((rows - closed as f32) * unit / run).ceil() as usize;
+            if first + 1 >= profile.count {
+                continue;
+            }
+            let a = Vec3::new(post, profile.at(first), n + run * (first as f32 + 0.5));
             let b = Vec3::new(post, profile.lower, n + unit * rows - run * 0.5);
-            handrail(&mut mesh.solid, parts, a, b, unit, oak);
+            handrail(&mut mesh.solid, parts, a, b, unit, railing);
         }
     }
 }

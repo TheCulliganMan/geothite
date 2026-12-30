@@ -41,7 +41,7 @@ COPY modpacks/modern-move-split/data.json ./modpacks/modern-move-split/data.json
 COPY modpacks/all-pokemon/encounters.json ./modpacks/all-pokemon/encounters.json
 COPY planning/minnesota ./planning/minnesota
 
-# All three branches share one bounded, serialized build cache. Copy the
+# All Rust stages share one bounded, serialized build cache. Copy the
 # result out of the mount before releasing the lock.
 FROM workspace AS server
 COPY --from=shared / ./
@@ -61,13 +61,16 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     && wasm-bindgen --target web --no-typescript --remove-name-section --out-dir /out/web --out-name crystal-audio \
         target/wasm32-unknown-unknown/web-release/crystal_audio.wasm
 
-FROM wasm AS renderer
+FROM wasm AS graphical
 COPY --from=shared / ./
 COPY crates/offset-allocator ./crates/offset-allocator
 COPY crates/crystal-render-api ./crates/crystal-render-api
 COPY crates/crystal-runtime ./crates/crystal-runtime
 COPY crates/crystal-tui-view ./crates/crystal-tui-view
 COPY crates/crystal-bevy ./crates/crystal-bevy
+
+# Keep pixel-only builds independent of 3D art and shader edits.
+FROM graphical AS renderer
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,id=geothite-production,target=/source/rust/target,sharing=locked \
@@ -75,8 +78,51 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     && wasm-bindgen --target web --no-typescript --remove-name-section --out-dir /out/web --out-name crystal-bevy \
         target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm
 
+FROM scratch AS voxel-sources
+COPY crates/crystal-voxel-view ./crates/crystal-voxel-view
+COPY modpacks/voxel-view/profiles.json ./modpacks/voxel-view/profiles.json
+COPY assets/terrain ./assets/terrain
+COPY art/battles ./art/battles
+
+FROM graphical AS voxel
+COPY --from=voxel-sources / ./
+COPY crates/crystal-terrain-worker ./crates/crystal-terrain-worker
+COPY crates/crystal-actor-worker ./crates/crystal-actor-worker
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=geothite-production,target=/source/rust/target,sharing=locked \
+    set -eu; \
+    wasm=target/wasm32-unknown-unknown/web-release; \
+    bind() { wasm-bindgen --target web --no-typescript --remove-name-section --out-dir /out/web --out-name "$1" "$wasm/$2.wasm"; }; \
+    docker-cargo web-workers --profile web-release; \
+    bind crystal-terrain-worker crystal_terrain_worker; \
+    bind crystal-actor-worker crystal_actor_worker; \
+    cargo web-voxel --profile web-release; \
+    bind crystal-bevy-voxel crystal-bevy; \
+    cargo web-voxel --features browser-webgpu --profile web-release; \
+    bind crystal-bevy-webgpu crystal-bevy
+
+# Reuse the validated Rust model exporters. Never ship the source tree.
+FROM workspace AS models
+COPY --from=voxel-sources / ./
+COPY crates/crystal-core ./crates/crystal-core
+COPY crates/crystal-render-api ./crates/crystal-render-api
+COPY crates/offset-allocator ./crates/offset-allocator
+COPY planning/minnesota ./planning/minnesota
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=geothite-production,target=/source/rust/target,sharing=locked \
+    docker-cargo web-models --release \
+    && install -D target/release/bundle_open_models /usr/local/bin/bundle_open_models \
+    && install -D target/release/bundle_open_people /usr/local/bin/bundle_open_people
+RUN --mount=type=bind,source=assets/open-models,target=/artwork \
+    bundle_open_models /artwork /out/web/open-models.json \
+    && bundle_open_people /artwork /out/web/open-people.json
+
 FROM scratch AS browser
 COPY --from=renderer /out/web/ /
+COPY --from=voxel /out/web/ /
+COPY --from=models /out/web/ /
 COPY --from=audio /out/web/ /
 
 # Native 2D audit assets come from the same source and hosted pack as the
@@ -118,13 +164,13 @@ COPY web-client ./web-client
 COPY crates/crystal-assets/examples/sound_explorer/ ./crates/crystal-assets/examples/sound_explorer/
 COPY tools/stage-northstar.sh tools/stage-northstar-*.mjs tools/clean-northstar-web.mjs \
     tools/version-browser-bundle.sh tools/northstar-release.json tools/northstar-release.mjs \
-    tools/northstar-policy.mjs ./tools/
+    tools/northstar-policy.mjs tools/refresh-northstar-dex-shell.mjs \
+    tools/world-atlas.mjs tools/northstar-story-route.mjs ./tools/
 # Git for Windows may have checked the shell scripts out with CRLF.
 RUN sed -i 's/\r$//' tools/stage-northstar.sh tools/version-browser-bundle.sh
 COPY --from=world-guide /out/world-guide /world-guide
 ENV NORTHSTAR_MAP_DIR=/world-guide \
     CRYSTAL_NORTHSTAR_RELEASE=1 \
-    CRYSTAL_NORTHSTAR_2D=1 \
     CRYSTAL_NORTHSTAR_DOWNLOADS=/content/downloads \
     CRYSTAL_NORTHSTAR_UPDATES=/content/downloads/updates
 ARG NORTHSTAR_WEB_ANALYTICS_TOKEN
@@ -140,13 +186,19 @@ RUN --mount=type=bind,from=northstar_content,target=/content \
 FROM site AS versioned
 COPY --from=browser / /out/player/
 RUN set -eu; sh tools/version-browser-bundle.sh /out/player; \
-    mkdir /out/renderer /out/audio; \
+    mkdir /out/renderer /out/audio /out/models /out/voxel /out/workers; \
+    mv /out/player/open-models-*.json* /out/player/open-people-*.json* /out/models/; \
+    mv /out/player/crystal-bevy-voxel-* /out/player/crystal-bevy-webgpu-* /out/voxel/; \
+    mv /out/player/crystal-*-worker-* /out/workers/; \
     mv /out/player/crystal-bevy-* /out/renderer/; \
     mv /out/player/crystal-audio-* /out/player/audio-worker-????????*.js* /out/audio/
 
 FROM site AS checked
 COPY --from=versioned /out/player/ /out/web/
 COPY --from=versioned /out/renderer/ /out/web/
+COPY --from=versioned /out/voxel/ /out/web/
+COPY --from=versioned /out/workers/ /out/web/
+COPY --from=versioned /out/models/ /out/web/
 COPY --from=versioned /out/audio/ /out/web/
 COPY --from=server /out/crystal-web-server /out/crystal-web-server
 # These arguments identify the assembled release. Keep them out of all
@@ -167,6 +219,9 @@ FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57
 COPY --link --from=site --chown=65532:65532 /out/web /srv/crystal/web
 COPY --link --from=versioned --chown=65532:65532 /out/player /srv/crystal/web
 COPY --link --from=versioned --chown=65532:65532 /out/renderer /srv/crystal/web
+COPY --link --from=versioned --chown=65532:65532 /out/voxel /srv/crystal/web
+COPY --link --from=versioned --chown=65532:65532 /out/workers /srv/crystal/web
+COPY --link --from=versioned --chown=65532:65532 /out/models /srv/crystal/web
 COPY --link --from=versioned --chown=65532:65532 /out/audio /srv/crystal/web
 COPY --link --from=server /out/crystal-web-server /usr/local/bin/crystal-web-server
 COPY --link --from=checked --chown=65532:65532 /out/input/core-modular.browser.crystalpack /srv/crystal/input/

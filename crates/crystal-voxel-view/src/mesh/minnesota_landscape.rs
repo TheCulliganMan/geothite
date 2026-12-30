@@ -9,6 +9,9 @@ use crate::minnesota::{self, SnowLine};
 
 type Color = [f32; 3];
 
+#[path = "canal_walk.rs"]
+mod canal_walk;
+
 #[path = "minnesota_verge.rs"]
 mod verge;
 
@@ -23,6 +26,7 @@ enum Paving {
     Limestone,
     Granite,
     Quay,
+    Canal,
 }
 
 #[derive(Clone, Copy)]
@@ -249,7 +253,12 @@ impl Landscape {
                 ([0.203, 0.406, 0.157], [0.652, 0.48, 0.282], RIVER, SEDGE)
             }
             "MnR04" => (BLUFF, [0.665, 0.586, 0.455], RIVER, FERN),
-            "MnR05" => ([0.182, 0.339, 0.131], [0.719, 0.503, 0.344], RIVER, HEATH),
+            "MnR05" => (
+                [0.182, 0.339, 0.131],
+                [0.719, 0.503, 0.344],
+                RIVER,
+                mix(FERN, HEATH, 0.42),
+            ),
             "MnMississippiLowerWoods" | "MnMississippiUpstreamWoods" => (
                 [0.127, 0.357, 0.165],
                 [0.545, 0.414, 0.232],
@@ -361,7 +370,7 @@ impl Palette {
 
     pub(super) fn for_map(map: &str) -> Option<Self> { Self::for_ground(map, None) }
     pub(super) fn for_ground(map: &str, ground: Option<bool>) -> Option<Self> {
-        use Paving::{Brick, Granite, Gravel, Limestone, Quay};
+        use Paving::{Brick, Canal, Granite, Gravel, Limestone, Quay};
         let route = minnesota::route(map);
         let (landscape, paving) = if route {
             let region = minnesota::chunk(map).unwrap_or(map);
@@ -386,7 +395,7 @@ impl Palette {
                 "MnStCloud" => (PINE, [0.565, 0.452, 0.446], RIVER, Granite),
                 "MnMankato" => ([0.36, 0.436, 0.10], [0.712, 0.493, 0.247], RIVER, Gravel),
                 "MnMoorhead" => ([0.345, 0.391, 0.088], [0.624, 0.39, 0.247], RIVER, Brick),
-                "MnDuluth" => (SHORE, [0.442, 0.481, 0.509], SUPERIOR, Quay),
+                "MnDuluth" => (SHORE, [0.442, 0.481, 0.509], SUPERIOR, Canal),
                 "MnGrandMarais" => (SHORE, [0.677, 0.521, 0.405], SUPERIOR, Quay),
                 "MnBrainerd" => ([0.246, 0.416, 0.131], [0.735, 0.604, 0.352], LAKE, Gravel),
                 "MnDetroitLakes" => (
@@ -506,7 +515,10 @@ impl Palette {
             ((bounds[0] - g.origin_x) / g.tile_width).round() as i32 + origin[0],
             ((bounds[2] - g.origin_z) / g.tile_height).round() as i32 + origin[1],
         ];
-        let district = self.south.and_then(|street| street.stone(local));
+        let district = match self.paving {
+            Paving::Canal => canal_walk::stone(local),
+            _ => self.south.and_then(|street| street.stone(local)),
+        };
         if (matches!(self.paving, Paving::Gravel) && district.is_none())
             || !matches!(material, GroundMaterial::Path | GroundMaterial::Pavers)
             || positions.iter().any(|p| p[1].abs() > 0.001)
@@ -516,6 +528,17 @@ impl Palette {
         let (Landscape::Town(habitat) | Landscape::Country(habitat)) = self.landscape else {
             return false;
         };
+        if matches!(self.paving, Paving::Canal)
+            && canal_walk::deck(
+                mesh,
+                bounds,
+                positions[0][1],
+                local,
+                self.street_frost([local[0] as f32 + 0.5, local[1] as f32 + 0.5]),
+            )
+        {
+            return true;
+        }
         let sides = blend.map_or([false; 4], |blend| blend.lawn_sides(bounds, g));
         let point = [(bounds[0]+bounds[1])*0.5/g.tile_width+origin[0] as f32-g.origin_x/g.tile_width, (bounds[2]+bounds[3])*0.5/g.tile_height+origin[1] as f32-g.origin_z/g.tile_height];
         let clip = if sides.contains(&true) {
@@ -550,7 +573,7 @@ impl Palette {
         let road = match self.paving {
             Paving::Brick => [0.483, 0.231, 0.153],
             Paving::Limestone => [0.628, 0.511, 0.352],
-            Paving::Quay => [0.32, 0.395, 0.413],
+            Paving::Quay | Paving::Canal => [0.32, 0.395, 0.413],
             _ => [0.419, 0.389, 0.40],
         };
         let tint = if st_paul_brick {
@@ -619,7 +642,10 @@ pub(in crate::mesh) fn blades_ground(mesh: &mut SurfaceMeshData, first: usize, m
     let broad = super::meadow_noise(point[0] / 5., point[1] / 5.);
     let habitat = palette.landscape.sample(point);
     let patch = Swatches::patch(point, broad);
-    let root = mix([0.345, 0.753, 0.312], habitat.tips, 0.28);
+    // Warm seed heads grow from a cooler stem. Keep the heath, oat and
+    // iron-range tips distinct while letting the green show at eye level.
+    let root = mix([0.32, 0.78, 0.305], habitat.tips, 0.18);
+    let middle = mix([0.368, 1.114, 0.385], habitat.tips, 0.46);
     let tip = habitat.tips.map(|c| c * (0.911 + 0.204 * patch));
     let frost = mix([0.522, 0.684, 0.792], [0.748, 0.863, 0.937], patch);
     let height = crate::grass_blades::PatchKind::NativeMeadow.overworld_height(unit, map);
@@ -629,7 +655,8 @@ pub(in crate::mesh) fn blades_ground(mesh: &mut SurfaceMeshData, first: usize, m
         // Preserve the blade's own pigment through the regional tint. A
         // younger leaf carries more blue in its shade than an old straw tip.
         let warmth = (color[0] / color[1].max(0.01) - 0.39 - t * 0.265).clamp(-0.32, 0.32);
-        let mut leaf = mix(root, tip, t).map(|c| c * color[1]);
+        let green = mix(root, middle, t * (2. - t));
+        let mut leaf = mix(green, tip, t * t).map(|c| c * color[1]);
         leaf[0] *= 1. + warmth * 0.77;
         leaf[2] *= 1. - warmth * 0.60;
         let coat = snow * (0.27 + t * 0.61);

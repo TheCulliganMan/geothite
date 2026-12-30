@@ -49,6 +49,8 @@ wasm-bindgen = { workspace = true, optional = true }
 js-sys = { workspace = true, optional = true }
 
 [features]
+# Ship the native updater's single executable with its own lazy artwork.
+standalone-artwork = []
 # Main-renderer QA bridge; the isolated CPU worker does not include this.
 terrain-worker-browser = ["terrain-worker", "dep:wasm-bindgen", "dep:js-sys"]
 terrain-worker = ["dep:ciborium", "dep:bytemuck"]
@@ -61,6 +63,7 @@ scenery-full-detail = []
 
 [build-dependencies]
 flate2.workspace = true
+image.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 

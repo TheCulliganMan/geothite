@@ -178,6 +178,7 @@ pub(in crate::mesh) fn recover_native_floor(
         g,
         frame.grid_origin.to_array(),
         Some(frame),
+        &mesh.authored_cells,
     );
     let mut replaced = HashSet::new();
     let mut removed = HashSet::new();

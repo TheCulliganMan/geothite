@@ -2,6 +2,7 @@
 //! released wisps in map coordinates so a walk, turn or camera pan leaves
 //! them in the air. Only the nearest few people need a visible plume.
 
+use std::f32::consts::TAU;
 use std::sync::Arc;
 
 use bevy::camera::visibility::RenderLayers;
@@ -264,7 +265,7 @@ impl Hearths<'_> {
                 continue;
             }
             let p = (outlet - origin) / self.unit;
-            let seed = (p.x * 1.943 + p.z * 0.836).rem_euclid(6.28);
+            let seed = (p.x * 1.943 + p.z * 0.836).rem_euclid(TAU);
             let current = self.seconds * (0.188 + seed * 0.0042);
             for i in 0..5 {
                 let age = (current + seed + i as f32 * 0.2).fract();

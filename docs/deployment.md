@@ -1,25 +1,27 @@
 # Deploy North Star
 
-The production image serves the [2D Minnesota game](https://geothite.ryanculligan.com/#play),
+The production image serves the [Minnesota game](https://geothite.ryanculligan.com/#play),
 Northwoods Pokédex, Sound Explorer and desktop downloads. `/#play` opens a
-local game. `/#play/multiplayer` uses the same 2D player with online features.
-Old 3D and TUI links open 2D. Both `/tui` and `/tui/` redirect to `/#play/2d`.
-Keep the [terminal clients](tui.md), 3D builds and Flygon in separate local
+local game in 2D on first use. `/#play/3d` selects the dual-view client.
+Use `/#play/multiplayer` or `/#play/multiplayer/3d` for online play.
+Both `/tui` and `/tui/` redirect to `/#play/2d`.
+Keep the [terminal clients](tui.md) and Flygon in separate local
 environments. Remove any legacy mounts over the site or its downloads when
 switching to this image.
 
 ## Browser-only updates
 
 Use the smallest build that contains the changed code. The
-[2D workflow](../.github/workflows/northstar-native.yml) takes the web
+[Northstar workflow](../.github/workflows/northstar-native.yml) takes the web
 `version` and `raw` digest from the [release plan](../tools/northstar-release.json)
 for browser targets. Its default is `browser`.
 
 | Change | Workflow target | Raw artifact |
 | --- | --- | --- |
 | 2D renderer | `renderer` | `northstar-renderer-wasm` |
+| 3D WebGL and WebGPU renderers, CPU workers and model bundles | `voxel` | `northstar-voxel-wasm` |
 | Rust synthesizer worker | `audio` | `northstar-audio-wasm` |
-| Both browser modules | `browser` | `northstar-2d-wasm` |
+| All browser components | `browser` | `northstar-browser-wasm` |
 | Server | [Production server](../.github/workflows/northstar-server.yml) | `northstar-server` |
 
 For changes to a shared library, rebuild each consumer that uses the changed
@@ -46,7 +48,7 @@ when publishing new desktop downloads.
 From a clean checkout of the intended commit, choose one of the following.
 The first command runs Cargo with the locked `web-release` profile. The second
 consumes an extracted, trusted workflow artifact and never invokes Cargo.
-Use `audio` or `browser` in place of `renderer` to select the other targets.
+Use `voxel`, `audio` or `browser` in place of `renderer` to select the other targets.
 
 ```sh
 just web-package renderer
@@ -54,7 +56,9 @@ just web-repack target/northstar-renderer-wasm renderer
 ```
 
 Local compilation needs the pinned Rust toolchain and the
-`wasm32-unknown-unknown` target. Packaging uses Python 3.9+ and
+`wasm32-unknown-unknown` target. The `voxel` and `browser` builds also use
+the native Rust model exporters and require Git LFS artwork from
+`git lfs pull --include="assets/open-models/**"`. Packaging uses Python 3.9+ and
 `wasm-bindgen` matching `Cargo.lock`. Set `WASM_BINDGEN` to select an executable.
 Without `just`, use `python3 tools/web_build.py package renderer` with the
 optional `--from-artifact target/northstar-renderer-wasm`.
@@ -63,10 +67,12 @@ The packager checks the selected WASM files, SHA-256 sums, full Git commit
 and tree, and the edition and three web digests. Use artifacts from
 a trusted run. Checksums detect corruption and do not authenticate the producer.
 It prints the output directory under `target/web-dist`, keyed by commit,
-component and raw WASM digests. Matching completed archives skip binding
+component and raw input digests. Matching completed archives skip binding
 generation and compression. The four transfer files are `browser.tgz`,
-`source.json`, `identity.json` and `SHA256SUMS`. The archive contains only
-the selected JS and WASM pairs under `wasm2d/`. The pack identity comes from
+`source.json`, `identity.json` and `SHA256SUMS`. The archive keeps the
+selected classic and audio pairs under `wasm2d/`. The `wasm3d/` directory
+holds both 3D pairs, both worker pairs and the two validated JSON art bundles.
+Stage the contents side by side before versioning. The pack identity comes from
 the release plan. The candidate still checks the actual external packs.
 
 Validate the transfer with `sha256sum -c SHA256SUMS` before staging. Reuse
@@ -148,19 +154,27 @@ separately.
 Before replacing an existing image, tag the running image by ID for rollback
 and retain its Compose configuration, signing secret and data volume. Use the
 same checkout for the browser, server and release plan. The build regenerates the world guide using the native 2D renderer and verified hosted pack; the release checker rejects missing rooms, mismatched pack/source identities, and unlisted image bytes. It compiles
-the 2D WebGL client with `--no-default-features --features fullscreen-scaling`
-and a separate audio WASM worker. It stages the site with
+the 2D WebGL client, both dual-view backends, the terrain and actor workers
+and a separate audio WASM worker. The native artwork exporters read Git LFS
+inputs under `assets/open-models`. It stages the site with
 `CRYSTAL_NORTHSTAR_RELEASE=1`, versions the bundles, then runs
 `node tools/northstar-release.mjs check /out/web`. A failed check blocks
 image creation. The release check validates files on disk. Also verify the
 hosted bytes generated at runtime.
 
-The Docker build separates the server, WebGL renderer, audio worker and site.
+The hashed selector pins the three renderer pairs and their decoded binary
+digests. Both 3D variants refer to the same immutable artwork URLs. A fresh
+2D session skips the GPU probe and all 3D modules, workers and art. The
+signed desktop plan still binds the default WebGL renderer. The private
+release record also includes all three pairs in `release.renderers` and
+the individual worker and art digests in `assets`.
+
+The Docker build separates the server, renderers, model exporters, audio worker and site.
 The Rust stages share a locked target cache. Per-file content stamps keep
 archived checkouts safe to reuse even when source timestamps go backwards.
 When adding a workspace dependency, include its sources in the corresponding
 Docker stage. Missing source sets fail compilation. The `browser` stage can
-export both generated pairs with BuildKit's local output. It needs no site
+export the generated browser inputs with BuildKit's local output. It needs no site
 media or packs. The runtime image keeps the large site files, browser modules,
 server, source pack and private release metadata in independent layers. The
 final release check sees the assembled tree before the image can ship.
@@ -267,7 +281,7 @@ docker compose -f docker-compose.production.yml exec pokecrystal-multiplayer \
 
 For the isolated candidate, use `docker exec northstar-candidate
 /usr/local/bin/crystal-web-server --northstar-healthcheck 127.0.0.1:8080`.
-The production probe checks the clock, shell, 2D player, renderer manifest
+The production probe checks the clock, shell, player, all three renderer pairs, shared art
 and key asset routes over loopback. The general `--healthcheck` covers the
 clock only. Neither exercises the public proxy or starts a browser.
 

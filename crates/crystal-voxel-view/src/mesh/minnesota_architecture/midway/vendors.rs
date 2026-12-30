@@ -356,8 +356,19 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
         h.block([a, a + 0.039], [0.20, 0.48], [0.02, 0.10], CREAM);
     }
     h.block([0.14, 7.86], [0.49, 0.57], [0.025, 0.105], CREAM);
-    // Small shallow baskets and service trays read from a walk-up camera,
-    // rather than oversized props or another obstruction across the door.
+    let garden = address[1] == 40;
+    let (height, depth) = if garden { (3.35, 2.67) } else { (3.18, 3.08) };
+    label(h, name, ink, Vec2::new(4., height), depth);
+    match kind {
+        Herbs => super::kitchen::trays(h, 0., "Herbs"),
+        Craft => super::kitchen::trays(h, 0., "Craft"),
+        _ => baskets(h, kind, ink),
+    }
+    true
+}
+
+fn baskets(h: &mut Structure<'_>, kind: Goods, ink: Paint) {
+    use Goods::*;
     for side in [false, true] {
         let center = if side { 6.80 } else { 1.20 };
         h.block(
@@ -375,13 +386,12 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
         for i in 0..3 {
             let x = center + (i as f32 - 1.) * 0.36;
             match kind {
-                Milk | Water | Lemon | Honey | Herbs => {
+                Milk | Water | Lemon | Honey => {
                     let c = match kind {
                         Milk => MILK,
                         Water => SKY,
                         Lemon => SUN,
-                        Honey => GOLD,
-                        _ => LEAF,
+                        _ => GOLD,
                     };
                     h.turned(
                         Vec2::new(x, 0.84),
@@ -432,7 +442,8 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
                         if matches!(kind, Blooms) { PLUM } else { LEAF },
                     );
                 }
-                Feed | Gear | Craft | Aid => {
+                Herbs | Craft => return,
+                Feed | Gear | Aid => {
                     let c = if matches!(kind, Aid) { MILK } else { ink };
                     h.brick(Vec2::new(x, 1.02), 0.98, [0.27, 0.36, 0.41], c);
                     h.brick(Vec2::new(x, 1.09), 0.765, [0.18, 0.08, 0.055], CREAM);
@@ -440,10 +451,6 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
             }
         }
     }
-    // At the actual front awning line, the name stays legible in the
-    // normal walk-up camera instead of being hidden by the fabric roof.
-    label(h, name, ink, Vec2::new(4., 3.02), 1.37);
-    true
 }
 
 pub(super) fn stripe(address: [i32; 2]) -> Option<Paint> {
@@ -594,7 +601,7 @@ mod tests {
             origin_x: 0.,
             origin_z: 0.,
         };
-        for address in [[56, 22], [64, 22], [80, 22], [54, 40], [78, 58], [86, 58]] {
+        for address in [[56, 22], [64, 22], [80, 22], [54, 40], [62, 40], [78, 58], [86, 58]] {
             let mut surface = SurfaceMeshData::default();
             let mut h = Structure {
                 surface: &mut surface,
@@ -606,10 +613,9 @@ mod tests {
             assert!(countercraft(&mut h, address, 8));
             assert!(surface.positions.iter().all(|&[x, y, z]| x >= 0.
                 && x <= 8.
-                && z >= -1.76
                 && z <= 0.
                 && y >= 0.
-                && (y < 1.4 || y >= 2.53 && y < 3.55)));
+                && ((y < 2.11 && z >= -1.76) || (2.67..3.86).contains(&y) && z <= -2.56)));
             assert!(
                 surface
                     .positions
@@ -621,7 +627,7 @@ mod tests {
                     .colors
                     .iter()
                     .zip(&surface.positions)
-                    .any(|(c, p)| c[..3] == [0.94, 0.85, 0.68] && p[1] > 2.7 && p[2] > -1.6)
+                    .any(|(c, p)| c[..3] == [0.94, 0.85, 0.68] && p[1] > 2.7 && p[2] <= -2.56)
             );
         }
     }

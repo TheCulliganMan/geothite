@@ -6,14 +6,26 @@ mod gallery;
 
 use std::f32::consts::PI;
 
+use bevy::math::Vec3;
+
 use self::gallery::Gallery;
+use super::super::street_model::Front;
 use super::super::{COPPER, CREAM, GOLD, IRON, OXIDE, Paint, SLATE, SPRUCE, STONE, Structure};
 use crate::city_lights;
-use crate::mesh::{self, BuildingPlacement, GridGeometry, SurfaceMeshData, atlas_art};
+use crate::mesh::{BuildingPlacement, GridGeometry, SurfaceMeshData, atlas_art};
+use crate::model_storage::include_model;
 use crate::scenery_finish::ATLAS_PAINT_UV;
 
 const TRACK_WALL: f32 = 5.24;
 const PLATFORM: f32 = 0.21;
+
+// The clock, envelope and ticket office share a sill on all three drawings.
+// Each platform, lift, dormer layout and connection still belongs to its site.
+static OFFICE: Front = Front::new(
+    include_model!("models/northstar_furnishings/departures.glb"),
+    [96., 64.],
+)
+.clock([24., 33.92, -1.146], 6.529);
 
 struct Station {
     siding: Paint,
@@ -25,10 +37,10 @@ struct Station {
 
 pub(in crate::mesh) fn append(
     surface: &mut SurfaceMeshData,
-    painting: &mut SurfaceMeshData,
     grid: &GridGeometry,
     site: BuildingPlacement,
     location: (&str, [i32; 2]),
+    snowy: bool,
     wall: f32,
     rise: f32,
 ) -> Option<[f32; 3]> {
@@ -60,6 +72,10 @@ pub(in crate::mesh) fn append(
         _ => return None,
     };
     let (west, _, _, south) = grid.bounds(site.column, site.row + 7);
+    let unit = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / 8.;
+    if !OFFICE.place_street(surface, Vec3::new(west, 0., south), unit, snowy) {
+        return None;
+    }
     let first = surface.positions.len();
     let mut house = Structure {
         surface,
@@ -74,9 +90,7 @@ pub(in crate::mesh) fn append(
         station.siding,
     );
     let eave = wall + 0.16;
-    station.roof(&mut house, eave, rise);
-    station.street(&mut house, painting, site);
-    station.returns(&mut house, painting, site, wall);
+    station.roof(&mut house, eave, rise, snowy);
     station.platform(&mut house, wall);
     if let Some(gallery) = station.gallery {
         gallery.append(&mut house, &station, wall);
@@ -95,9 +109,13 @@ pub(in crate::mesh) fn append(
 }
 
 impl Station {
-    fn roof(&self, house: &mut Structure<'_>, eave: f32, rise: f32) {
+    fn roof(&self, house: &mut Structure<'_>, eave: f32, rise: f32, snowy: bool) {
         let peak = eave + rise;
-        house.block([0.02, 11.98], [eave - 0.16, eave], [0.04, 7.96], self.trim);
+        // The soffit, gutters, snow and folded metal share the same opening.
+        // A continuous soffit would draw a stripe through the clock face.
+        for (width, start) in [([0.02, 1.86], 0.04), ([1.86, 4.14], 0.5), ([4.14, 11.98], 0.04)] {
+            house.block(width, [eave - 0.16, eave], [start, 7.96], self.trim);
+        }
         // Each standing seam folds up from both neighboring copper sheets.
         // Shared edges meet exactly. There is no underlying flat roof.
         for (d0, d1, y0, y1) in [(0., 4., eave, peak), (4., 8., peak, eave)] {
@@ -106,7 +124,7 @@ impl Station {
                 // Recess the two sheets behind the clock's projecting case.
                 // At the south edge they would intersect its live dial.
                 let (d0, y0) = if d0 == 0. && matches!(bay, 2 | 3) {
-                    (0.25, eave + rise / 16.)
+                    (0.5, eave + rise / 8.)
                 } else {
                     (d0, y0)
                 };
@@ -182,105 +200,7 @@ impl Station {
             }
         }
         for &x in self.dormers {
-            house.dormer(x, 8., eave, rise, self.trim, false);
-        }
-    }
-
-    fn street(
-        &self,
-        house: &mut Structure<'_>,
-        paint: &mut SurfaceMeshData,
-        site: BuildingPlacement,
-    ) {
-        // The clock is mounted separately by depots::dress. Keep the door
-        // and transom directly below it, clear of both projecting jambs.
-        for x in [1.82, 4.18] {
-            house.block([x - 0.12, x + 0.12], [0., 3.04], [0.25, 0.59], self.trim);
-            house.block([x - 0.16, x + 0.16], [0., 0.48], [0.18, 0.61], STONE);
-        }
-        house.trade_sign(
-            paint,
-            [site.column + 2, site.row + 6],
-            [2., 4.],
-            [0.063, 2.15],
-            0.53,
-        );
-        house.block([4.51, 6.65], [1.28, 3.42], [0.31, 0.58], IRON);
-        house.trade_sign(
-            paint,
-            [site.column + 4, site.row + 4],
-            [4.61, 6.55],
-            [1.38, 3.32],
-            0.3,
-        );
-        // The lintel and raised signal plaque are each one native row.
-        for (col, row, x, y) in [(2, 5, 3., 2.15), (9, 1, 9., 3.27)] {
-            let (u, _, s, t) = house.grid.uv(site.column + col, site.row + row);
-            let right = house.grid.uv(site.column + col + 1, site.row + row).1;
-            let [a, b] = [x - 1., x + 1.].map(|p| house.west + p * house.grid.tile_width);
-            let [lo, hi] = [y, y + 0.76].map(|p| p * house.grid.tile_height);
-            let front = house.south - 0.23 * house.grid.tile_height;
-            house.block(
-                [x - 1.07, x + 1.07],
-                [y - 0.03, y + 0.8],
-                [0.24, 0.57],
-                self.trim,
-            );
-            mesh::append_quad(
-                paint,
-                [
-                    [a, lo, front],
-                    [b, lo, front],
-                    [b, hi, front],
-                    [a, hi, front],
-                ],
-                [0., 0., 1.],
-                [[u, t], [right, t], [right, s], [u, s]],
-                mesh::TEXTURED_SHADE,
-            );
-        }
-        for x in [8., 10.] {
-            house.window(x, 0.82, [0.89, 3.09], 0.55, self.trim);
-        }
-    }
-
-    fn returns(
-        &self,
-        house: &mut Structure<'_>,
-        paint: &mut SurfaceMeshData,
-        site: BuildingPlacement,
-        wall: f32,
-    ) {
-        // Move both live sash paintings onto each side of the waiting room.
-        // Reverse the depth axis on the east wall, keeping the art upright.
-        for (x, sign) in [(0.24, -1.), (11.76, 1.)] {
-            let band = |half| [x - half, x + half];
-            house.block(band(0.15), [0., 0.49], [0.49, 5.29], IRON);
-            for d in [0.72, 2.89, 5.06] {
-                house.block(band(0.12), [0.48, wall], [d - 0.11, d + 0.11], self.trim);
-            }
-            for (col, d) in [(7, 1.81), (9, 3.97)] {
-                house.block(band(0.08), [0.96, 3.07], [d - 0.94, d + 0.94], IRON);
-                house.block(band(0.17), [0.81, 0.99], [d - 0.99, d + 0.99], CREAM);
-                let plane = house.west + (x + sign * 0.095) * house.grid.tile_width;
-                let [a, b] = [d - sign * 0.86, d + sign * 0.86]
-                    .map(|v| house.south - v * house.grid.tile_height);
-                let [lo, hi] = [1.05, 2.98].map(|v| v * house.grid.tile_height);
-                let (u, _, s, _) = house.grid.uv(site.column + col, site.row + 5);
-                let (_, v, _, t) = house.grid.uv(site.column + col + 1, site.row + 6);
-                mesh::append_quad(
-                    paint,
-                    [
-                        [plane, lo, a],
-                        [plane, lo, b],
-                        [plane, hi, b],
-                        [plane, hi, a],
-                    ],
-                    [sign, 0., 0.],
-                    [[u, t], [v, t], [v, s], [u, s]],
-                    mesh::TEXTURED_SHADE,
-                );
-            }
+            house.dormer(x, 8., eave, rise, self.trim, snowy);
         }
     }
 
@@ -352,7 +272,7 @@ mod tests {
     };
 
     #[test]
-    fn the_three_stations_keep_their_native_door_art_and_single_reveal() {
+    fn three_stations_keep_the_doorway_live_dial_and_single_reveal() {
         for (owner, sheet, first, origin) in [
             (
                 "MnStCloud",
@@ -411,21 +331,22 @@ mod tests {
             paintings.finish(&mut mesh);
             assert_eq!(mesh.footing_heights, [0.75; 192]);
             assert_eq!(claimed.into_iter().filter(|&b| b).count(), 96);
-            assert_eq!(mesh.cutaway_links, [(0, 384)]);
+            assert!(mesh.cutaway_links.is_empty() && mesh.rigid_paint.is_empty());
+            assert_eq!(mesh.solid.cutaway_ranges.len(), 1);
             assert_eq!(
                 mesh.rigid_buildings[0].vertices,
                 0..mesh.solid.positions.len()
             );
             assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(24., 56.));
-            assert_eq!(mesh.rigid_paint[0].doorway, mesh.rigid_buildings[0].doorway);
-            assert_eq!(mesh.rigid_paint[0].vertices, 384..420);
-            assert_eq!(mesh.textured.uvs[384], [6. / 16., 10. / 12.]);
-            assert_eq!(mesh.textured.uvs[416], [4. / 16., 7. / 12.]);
+            // The hands are driven by local clock coordinates, even under snow.
+            assert!(mesh.solid.uvs.iter().any(|&[u, v]| {
+                (u - 86_800.).hypot(v - 85_600.) <= 16.1
+            }));
             assert!(mesh.solid.uvs.contains(&ATLAS_PAINT_UV));
             let lights = city_lights::collect(&mesh.solid);
             assert!(lights.len() >= 4);
             let raised = owner != "MnStaplesRailJunction";
-            let budget = if raised { 2500 } else { 2100 };
+            let budget = if raised { 19_300 } else { 18_900 };
             assert!(mesh.solid.quad_count() < budget, "{owner} platform budget");
             if raised {
                 let index = if owner == "MnDetroitLakes" { 0 } else { 2 };
@@ -479,12 +400,14 @@ mod tests {
                     "{owner} obstructed clock: {face:?}"
                 );
             }
-            assert!(
-                building
-                    .iter()
-                    .all(|&[x, y, z]| x <= 16. || x >= 32. || z < 59.8 || y >= 16.),
-                "{owner} occludes doorway"
-            );
+            // A physical door and its brass pull sit behind the sill.
+            // Only the stone treads can reach the edge of the street.
+            assert!(building.iter().any(|&[x, y, z]| {
+                (18.0..30.).contains(&x) && (4.0..16.).contains(&y) && z > 60.
+            }));
+            assert!(building.iter().all(|&[x, y, z]| {
+                !(18.0..30.).contains(&x) || z < 63. || y < 1.5 || y > 20.
+            }));
             // Both props face the rails, resting on the sheltered platform.
             assert!(
                 building
@@ -520,7 +443,6 @@ mod tests {
             ground_tile_index: 6,
         };
         let mut surface = SurfaceMeshData::default();
-        let mut paint = SurfaceMeshData::default();
         for (location, width) in [
             (("MnWinona", [11, 5]), 12),
             (("MnStCloud", [37, 6]), 12),
@@ -529,16 +451,16 @@ mod tests {
             assert!(
                 append(
                     &mut surface,
-                    &mut paint,
                     &GRID,
                     BuildingPlacement { width, ..site },
                     location,
+                    false,
                     4.16,
                     2.32
                 )
                 .is_none()
             );
         }
-        assert!(surface.positions.is_empty() && paint.positions.is_empty());
+        assert!(surface.positions.is_empty());
     }
 }

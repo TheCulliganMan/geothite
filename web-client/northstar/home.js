@@ -87,6 +87,8 @@ byId('movie').onclose = () => video.pause();
 // Hand an incoming save to the frame in memory once. In particular the
 // original fragment must not survive in iframe.src or shell history.
 let incomingSave;
+const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
+const publicPlayer = pixelsOnly || document.documentElement.hasAttribute('data-northstar-release');
 function initialPlayer() {
   if (location.pathname !== '/') return;
   const params = new URLSearchParams(location.search);
@@ -102,10 +104,15 @@ function initialPlayer() {
     history.replaceState(null, '', '/#maps?' + route);
     return;
   }
-  if (document.documentElement.hasAttribute('data-pixels-only')) {
+  if (publicPlayer) {
     if (save) incomingSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
     if (location.search || save) {
-      const hash = save || (direct && !location.hash) ? '#play' : location.hash;
+      let hash = save || (direct && !location.hash) ? '#play' : location.hash;
+      // A direct view link is a display choice. Only the explicit multiplayer
+      // route may select an online slot, even if the query contains an ID.
+      if (!save && hash === '#play' && params.has('view')) {
+        hash += !pixelsOnly && params.get('view') === '3d' ? '/3d' : '/2d';
+      }
       history.replaceState(null, '', '/' + hash);
     }
     return;
@@ -119,12 +126,14 @@ const privateEntry = Boolean(location.search) || location.hash.startsWith('#geot
 const playerLink = initialPlayer();
 
 function gameUrl(choice, mode) {
-  if (document.documentElement.hasAttribute('data-pixels-only')) {
-    return '/player.html?multiplayer=' + (choice === 'multiplayer' ? 'on' : 'off') + '&view=2d';
-  }
-  if (playerLink) return playerLink;
   const multiplayer = choice === 'multiplayer';
   const view = multiplayer ? mode : choice;
+  if (publicPlayer) {
+    const base = '/player.html?multiplayer=' + (multiplayer ? 'on' : 'off');
+    if (pixelsOnly || (view && view !== '3d')) return base + '&view=2d';
+    return view === '3d' ? base + '&view=3d' : base;
+  }
+  if (playerLink) return playerLink;
   // Plain Play lets the player restore its saved view or use the pack default.
   const url = new URL('/player.html', location.href);
   if (['2d', '3d', 'tui'].includes(view)) url.searchParams.set('view', view);
@@ -319,7 +328,7 @@ function attach(frame) {
   // Drop only the failed frame. A background failure must leave the active
   // page (and any running game in the other frame) alone.
   const marker = section === 'play' ? 'game-client' : section === 'maps' ? 'stage' : 'catalog';
-  if (!doc || (document.documentElement.hasAttribute('data-pixels-only') && !doc.getElementById(marker))) {
+  if (!doc || (publicPlayer && !doc.getElementById(marker))) {
     if (frame === game) game = null;
     if (frame === explorer) explorer = null;
     if (frame === worldGuide) worldGuide = null;

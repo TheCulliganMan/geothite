@@ -31,14 +31,18 @@ export function mountViewNavigation({ document, location, history, setMode, curr
     if (link.dataset.view === '3d' && !binding.allow3D) { event.preventDefault(); return; }
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    binding.setMode(link.dataset.view);
+    // A first 3D download may need a checkpoint. Keep the current URL and
+    // selected tab until the player has actually accepted the switch.
+    if (binding.setMode(link.dataset.view) === false) return;
     const url = new URL(location.href); url.searchParams.set('view',link.dataset.view);
     history.replaceState(null,'',url); sync();
   });
   sync(); return sync;
 }
 
-export function mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D = false }) {
+export function mountRendererViews(wasm, viewControls, {
+  document, window, canvas, startIn3D = false, load3D, explicitView,
+}) {
   const {location,history,localStorage:storage}=window;
   if (document.documentElement?.hasAttribute('data-pixels-only')) {
     const url = new URL(location.href);
@@ -49,9 +53,10 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
     wasm.crystal_configure_text_view(false, 80, 40, true);
     return;
   }
-  const allow3D = wasm.crystal_voxel_view_allowed?.() !== false;
-  const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
-  for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = !allow3D;
+  const allow3D = !load3D && wasm.crystal_voxel_view_allowed?.() !== false;
+  const release = document.documentElement.hasAttribute('data-northstar-release');
+  const northstar = release || (allow3D && wasm.crystal_voxel_view_default?.() === true);
+  for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = !allow3D && !load3D;
   if(document.documentElement.classList.contains('flygon-embedded')) {
     wasm.crystal_configure_text_view(false,80,40,true);
     return;
@@ -62,7 +67,7 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
   const styleButton=document.querySelector('#tui-style-toggle');
   const legacyToggle=document.querySelector('#view-toggle');
   const resetCamera=document.querySelector('#reset-camera');
-  let mode='2d', painted=storage.getItem('geothite.tui.view')!=='text';
+  let mode='2d', painted=!release && storage.getItem('geothite.tui.view')!=='text';
   let painter, dispose, timer, previousHtml, previousDetail, currentColumns, currentRows;
   let sync=()=>{};
   const configure=()=>{
@@ -97,30 +102,65 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
     timer=window.setTimeout(sample,100);
   };
   const setMode=(value, remember = true)=>{
-    if(!['2d','3d','tui'].includes(value))return;
+    if(!['2d','3d','tui'].includes(value) || (release && value === 'tui')) return false;
+    if (value === '3d' && !allow3D && load3D) {
+      load3D();
+      return false;
+    }
     if(value==='3d'&&!allow3D)value='2d';
     mode=value;
-    viewControls.setEnabled(mode==='3d');
+    if (allow3D) viewControls.setEnabled(mode==='3d');
     document.body.dataset.view=mode;
     if (resetCamera) resetCamera.hidden = mode !== '3d';
+    if (remember || !northstar) storage.setItem(modeKey(northstar),mode);
+    sync();
+    if (!document.querySelector('dialog[open]')) canvas.focus({preventScroll:true});
+    if (release) return;
     surface.hidden=mode!=='tui';styleButton.hidden=mode!=='tui';
     styleButton.textContent=painted?'Text':'Paint';
     styleButton.setAttribute('aria-label',painted?'Switch TUI to text':'Switch TUI to painted');
     canvas.setAttribute('aria-hidden',String(mode==='tui'));
-    if (remember || !northstar) storage.setItem(modeKey(northstar),mode);
     configure();
     clearTimeout(timer);
     if(mode==='tui'){
       import('./tui/ascii-frame.js').then(module=>{painter=module.paintTerminal;sample();});
     } else {dispose?.();dispose=undefined;previousHtml=previousDetail=undefined;}
-    sync();canvas.focus({preventScroll:true});
   };
-  sync=mountViewNavigation({document,location,history,setMode,currentMode:()=>mode,allow3D});
+  sync=mountViewNavigation({document,location,history,setMode,currentMode:()=>mode,allow3D:allow3D || Boolean(load3D)});
+  document.querySelector('#view-navigation').hidden = false;
+  if (load3D && !allow3D) {
+    legacyToggle.hidden = legacyToggle.disabled = false;
+    legacyToggle.setAttribute('aria-label', 'Switch to 3D view');
+    legacyToggle.title = 'Switch to 3D view';
+    legacyToggle.addEventListener('click', load3D);
+  } else if (allow3D) {
+    legacyToggle.addEventListener('click', () => {
+      const next = legacyToggle.getAttribute('aria-pressed') === 'true' ? '3d' : '2d';
+      const url = new URL(location.href);
+      url.searchParams.set('view', next);
+      history.replaceState(null, '', url);
+      setMode(next);
+    });
+  }
+  if (allow3D || load3D) {
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'F3' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          (event.target !== canvas && event.target !== document.body) ||
+          document.querySelector('dialog[open], #player-options[open]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) legacyToggle.click();
+    }, { capture: true });
+  }
+  if (release) {
+    wasm.crystal_configure_text_view(false, 80, 40, true);
+    setMode(allow3D && startIn3D ? '3d' : '2d', explicitView);
+    return { setMode };
+  }
   styleButton.addEventListener('click',()=>{
     painted=!painted;storage.setItem('geothite.tui.view',painted?'painted':'text');
     previousHtml=previousDetail=undefined;setMode('tui');
   });
-  legacyToggle.addEventListener('click',()=>{setMode(legacyToggle.getAttribute('aria-pressed')==='true'?'3d':'2d');const url=new URL(location.href);url.searchParams.set('view',mode);history.replaceState(null,'',url);});
   surface.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
   // Docking chat and changing the control layout can resize the stage without
   // resizing the browser. Reuse the same Rust terminal and its current view.

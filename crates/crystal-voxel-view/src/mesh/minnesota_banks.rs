@@ -16,7 +16,7 @@ use crate::minnesota;
 use crate::minnesota::habitat::Habitat;
 use crate::profile::{CellShape, SolidKind};
 
-mod itasca;
+pub(super) mod itasca;
 mod kettle;
 mod margins;
 mod strand;
@@ -39,10 +39,10 @@ pub(super) fn divider_face(
     super::append_quad_colors(mesh, positions, normal, [[0.; 2]; 4], colors);
 }
 
-/// Keep live atlas samples intact. Shiner Narrows alternates still water
-/// with animated ripples, and the falls use a separate whitewater drawing.
-/// Use one proven local ripple for their still portions so the same shader
-/// follows the river continuously. The pack owns the clock and texture.
+/// Use one local water clock for the still cells between live ripples.
+/// Mixed drawings around bridge supports and causeways can resolve to the
+/// same water bed as the lake without retaining the animation on that slot.
+/// Borrow only a live sample in the same map, never the neighboring shore.
 pub(super) fn current_uvs<'a>(
     map: &'a str,
     frame: Option<&VisualWorldFrame>,
@@ -57,11 +57,12 @@ pub(super) fn current_uvs<'a>(
         return Some(uvs);
     }
     let s = &tile.source;
-    let narrows = minnesota::chunk(map) == Some("MnR15")
-        && s.tileset_id.as_ref() == "johto"
-        && s.metatile_id == 0x35
-        && s.tile_index == 0x14;
-    if !narrows && !minnesota::rapids(s) && !minnesota::kettle_channel(s) {
+    let still_bed = minnesota::outdoors(map)
+        && crate::cave_water::standing_water_source(s)
+        && (s.tileset_id.as_ref() == "mn_live_water"
+            || super::headwaters_crossings::water_source(s)
+            || (s.tileset_id.as_ref() == "johto" && s.tile_index == 0x14));
+    if !still_bed && !minnesota::rapids(s) && !minnesota::kettle_channel(s) {
         return None;
     }
     let donor = (*currents.entry(map).or_insert_with(|| {
@@ -431,8 +432,13 @@ mod tests {
     }
 
     #[test]
-    fn narrows_water_borrows_only_a_live_local_ripple() {
-        let map = "MnR15C00R00";
+    fn still_water_borrows_only_a_live_local_ripple() {
+        for map in ["MnR06C00R00", "MnR07C00R01", "MnR15C00R00", "MnR18C01R00"] {
+            check_local_ripple(map);
+        }
+    }
+
+    fn check_local_ripple(map: &str) {
         let mut view = waterside(map, Direction::North);
         let mut currents = HashMap::new();
         let original = [[0.; 2]; 4];

@@ -7,6 +7,8 @@ use bevy::prelude::Vec3;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 use serde::Deserialize;
 use std::sync::OnceLock;
+#[path = "northstar_room_relief/pine_camp.rs"]
+mod pine_camp;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
 #[path = "northstar_room_relief/installation.rs"]
@@ -224,6 +226,7 @@ fn plans() -> &'static [Plan] {
     PLANS.get_or_init(|| {
         let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
             .expect("reviewed native room relief plans");
+        pine_camp::extend(&mut all);
         all.retain(|p|p.map!="MnMankatoSeedHouse");
         all.push(serde_json::from_str(include_str!("northstar_room_relief/detroit_gate.json"))
             .expect("Detroit Lakes paired gate booths"));
@@ -320,6 +323,7 @@ pub(crate) fn local_fixture(
 ) -> bool {
     if bank != "gate"
         && !bank.starts_with("mn_shop_")
+        && !pine_camp::owns(map)
         && !matches!(
             map,
             "MnGrandMaraisFieldStation" | "MnBrainerdRangerStation"
@@ -486,6 +490,7 @@ pub(super) fn resolve(
             result.push(pp);
         }
     }
+    pine_camp::prune_partial(p, grid, &mut result, reserved);
     jo_home::prune_partial(p, grid, &mut result, reserved);
     clinic::prune_partial(p, grid, &mut result, reserved);
     gate_exhibits::prune_partial(p, grid, &mut result, reserved);
@@ -953,6 +958,9 @@ pub(super) fn append(
     plots: &[Plot],
     claimed: &mut [bool],
 ) {
+    if pine_camp::append(mesh, grid, plots, claimed) {
+        return;
+    }
     hatchery::append(mesh, grid, plots, claimed);
     for &plot in plots {
         let p = &plans()[plot.plan];

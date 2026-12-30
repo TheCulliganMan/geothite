@@ -2,12 +2,15 @@
 //! native movement gives the broad side wings to Surf and reserves two
 //! small opposing dry piers. Legacy slope generation must not invent
 //! retaining shelves over either. All cells are authenticated separately.
+use std::sync::Arc;
+
 use super::{
     GridGeometry, MAP, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame,
     append_formal_pool, point,
 };
 use crate::{mesh::append_quad, profile::CellShape};
 use bevy::prelude::IVec2;
+use crystal_render_api::VisualTerraceDatum;
 
 pub(in crate::mesh) const OWNER: &str = "northstar/formal-north-pool";
 // Same reserved neutral stone channel as the new pavers. Explicitly
@@ -116,6 +119,52 @@ pub(super) fn role(frame: &VisualWorldFrame, t: &VisualTile) -> Option<Role> {
                 && s.metatile_id == 0x35
                 && s.tile_index == 0x14));
     (original || supported_live).then_some(role)
+}
+
+/// The boardwalk and the two fishing stages are one level plaza. The
+/// natural shoreline fit otherwise lowers the pier tips and the adjacent
+/// lawn all the way to the distant lake. Leave actual wet plots alone.
+pub(in crate::mesh) fn level_landings(
+    regions: &[crate::mesh::TerraceSourceRegion],
+    datum: &mut Option<Arc<VisualTerraceDatum>>,
+) {
+    let Some(datum) = datum else { return };
+    let Some(park) = regions.iter().find(|region| {
+        region.map == MAP && region.cells.len() == 112 * 72
+    }) else { return };
+    let origin = park.cells[0].0;
+    let (base, size) = (datum.origin, datum.size);
+    let index = |p: IVec2| {
+        let q = p - base;
+        (q.min_element() >= 0 && q.as_uvec2().cmplt(size).all())
+            .then(|| q.y as usize * size.x as usize + q.x as usize)
+    };
+    let (anchor, source, dry) = &park.cells[37 * 112 + 57];
+    if !*dry || *anchor != origin + IVec2::new(57, 37) || source.metatile_id != 1
+        || !matches!(source.tileset_id.as_ref(), "park" | "mn_river_park")
+    {
+        return;
+    }
+    let Some(i) = index(*anchor) else { return };
+    let height = datum.levels[i][0];
+    let levels = Arc::make_mut(&mut Arc::make_mut(datum).levels);
+    for z in 15..=32 {
+        for x in 47..=68 {
+            let (at, s, land) = &park.cells[z * 112 + x];
+            let p = *at - origin;
+            if !*land || p != IVec2::new(x as i32, z as i32) {
+                continue;
+            }
+            if let Some((block, glyph, role)) = native(p)
+                && (role != Role::Pier || s.metatile_id != block || s.tile_index != glyph)
+            {
+                continue;
+            }
+            if let Some(i) = index(*at) {
+                levels[i] = [height; 4];
+            }
+        }
+    }
 }
 
 // Deliberately alter visual shapes only, after source_shapes is retained.
@@ -229,8 +278,7 @@ pub(super) fn render(
             }
             // Every actual block07 WATER_21 support follows the same
             // physical surface (including the restored two broad wings).
-            // Original FLOOR piers and blocked ornamental water keep
-            // their original support.
+            // The FLOOR stages share the boardwalk's dry datum.
             if native(p).is_some_and(|(block, _, _)| block == 7) {
                 mesh.footing_heights[i] = level;
             }
@@ -266,25 +314,39 @@ pub(super) fn render(
             }
             continue;
         }
-        let top = if kind == Role::Pier {
-            mesh.footing_heights[i]
+        let (top, ink) = if kind == Role::Pier {
+            mesh.footing_heights[i] = plaza;
+            let first = mesh.solid.positions.len();
+            super::super::minnesota_route_art::park_board(&mut mesh.solid, b, p, winter);
+            for v in &mut mesh.solid.positions[first..] {
+                v[1] += plaza;
+            }
+            (plaza, [0.20, 0.117, 0.063, 1.])
         } else {
-            plaza + u * 0.035
+            let top = plaza + u * 0.035;
+            paver(&mut mesh.solid, b, p, top, winter, g);
+            let stone = if winter {
+                [0.62, 0.71, 0.78, 1.]
+            } else {
+                [0.44, 0.43, 0.36, 1.]
+            };
+            (top, stone)
         };
-        paver(&mut mesh.solid, b, p, top, winter, g);
-        let ink = if winter {
-            [0.62, 0.71, 0.78, 1.]
-        } else {
-            [0.44, 0.43, 0.36, 1.]
-        };
-        // Narrow continuous stone face, on the dry original cell boundary.
-        // No giant sloped terrain slabs over the real water.
+        // Fit the fascia to the original edge of each dry plot.
         for (edge, offset) in [IVec2::NEG_X, IVec2::X, IVec2::NEG_Y, IVec2::Y]
             .into_iter()
             .enumerate()
         {
-            if native(p + offset).is_some_and(|(_, _, q)| q.water()) {
-                facade(&mut mesh.solid, b, level - u * 0.02, top, edge, ink);
+            match native(p + offset).map(|(_, _, role)| role) {
+                Some(q) if q.water() => {
+                    facade(&mut mesh.solid, b, level - u * 0.02, top, edge, ink);
+                }
+                // The stone curb stands a little proud of the deck.
+                // Close the short dry side as well as the face in the pool.
+                None | Some(Role::Pier) if kind == Role::Coping => {
+                    facade(&mut mesh.solid, b, plaza, top, edge, ink);
+                }
+                _ => {}
             }
         }
     }

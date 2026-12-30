@@ -1,8 +1,6 @@
 //! World-anchored mineral grain, weathering and moss on native outdoor stone.
 use super::*;
 use bevy::prelude::{Vec2, Vec3Swizzles};
-#[path="winona_canal_relief_art.rs"]
-mod winona_canal_relief_art;
 
 /// Outdoor rock erodes beneath its source cap. A bounded downward field
 /// preserves planar fractures even where the ice crown field is positive.
@@ -87,8 +85,7 @@ fn adjoining_support(distance: f32, reach: f32, floor: f32) -> f32 {
     floor * remaining * remaining
 }
 
-/// Sculpt native outdoor rock masses with shared source-coordinate fields.
-/// Exposed rims erode; floor contacts and planted-tree seats stay anchored.
+#[cfg(test)]
 pub(super) fn finish_rock_geometry(
     mesh: &mut TerrainMeshData,
     map: &str,
@@ -101,7 +98,23 @@ pub(super) fn finish_rock_geometry(
     finish_rock_geometry_with_source_regions(mesh, map, cells, shapes, g, origin, datum, &[]);
 }
 
+#[cfg(test)]
 pub(super) fn finish_rock_geometry_with_source_regions(
+    mesh: &mut TerrainMeshData,
+    map: &str,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    datum: Option<&crystal_render_api::VisualTerraceDatum>,
+    regions: &[crystal_render_api::VisualSourceRegion],
+) {
+    shape_rock_geometry(mesh, map, cells, shapes, g, origin, datum, regions);
+    finish_rock_light(mesh, map, shapes, g, origin, regions);
+}
+
+/// Sculpt the exposed mineral rims, leaving the feet and tree seats anchored.
+pub(super) fn shape_rock_geometry(
     mesh: &mut TerrainMeshData,
     map: &str,
     cells: &[&VisualTile],
@@ -129,13 +142,41 @@ pub(super) fn finish_rock_geometry_with_source_regions(
     super::outdoor_mountains::append_reveal_floor_with_source_regions(
         mesh, map, cells, shapes, g, origin, regions,
     );
-    {
-        let _trace =
-            crate::loading_trace::span("region.rock_finish_normals", || serde_json::json!({}));
-        mineral_normals(&mut mesh.solid);
+}
+
+/// Use the original topology to distinguish the crown from a tilted wall.
+pub(super) fn cap_vertices(mesh: &TerrainMeshData) -> Option<Vec<bool>> {
+    let ranges = mesh.mineral_cap_ranges.as_ref()?;
+    let mut caps = vec![false; mesh.solid.positions.len()];
+    for range in ranges {
+        caps[range.clone()].fill(true);
     }
-    finish_mountain_cap_pigment(&mut mesh.solid, map);
-    regional_geology(mesh,map,shapes,g,origin,regions);
+    Some(caps)
+}
+
+pub(super) fn finish_rock_light(
+    mesh: &mut TerrainMeshData,
+    map: &str,
+    shapes: &[CellShape],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    regions: &[crystal_render_api::VisualSourceRegion],
+) {
+    let _trace = crate::loading_trace::span("region.rock_finish_normals", || serde_json::json!({}));
+    if crate::minnesota::route(map) {
+        // The soft shoulder of a planted terrace runs through several native
+        // faces. Share the light across that curve, preserving near-square cuts.
+        if !mesh.solid.uvs.iter().any(|uv| uv[0] < -9000.) {
+            return;
+        }
+        let caps = cap_vertices(mesh);
+        let crease = (74_f32.to_radians().cos(), 39_f32.to_radians().cos());
+        joined_normals(&mut mesh.solid, Some(crease), caps.as_deref());
+    } else {
+        mineral_normals(&mut mesh.solid);
+        finish_mountain_cap_pigment(&mut mesh.solid, map);
+    }
+    regional_geology(mesh, map, shapes, g, origin, regions);
 }
 
 fn geological_color(habitat: crate::minnesota::habitat::Habitat, chart:Vec2, elevation:f32, crown:f32, snowy:bool) -> Vec3 {
@@ -1296,7 +1337,7 @@ fn join_wall_edges(mut edges: Vec<RockEdge>, joints: &[Vec2]) -> Vec<RockEdge> {
 }
 
 pub(super) fn smooth_normals(s: &mut SurfaceMeshData) {
-    joined_normals(s, None);
+    joined_normals(s, None, None);
 }
 
 pub(super) fn mineral_normals(s: &mut SurfaceMeshData) {
@@ -1308,11 +1349,17 @@ pub(super) fn mineral_normals(s: &mut SurfaceMeshData) {
     // keeps its distinct planes and every vertex stays on its authored edge.
     let fracture = 48_f32.to_radians().cos();
     let smooth = 25_f32.to_radians().cos();
-    joined_normals(s, Some((fracture, smooth)));
+    joined_normals(s, Some((fracture, smooth)), None);
 }
 
-fn joined_normals(s: &mut SurfaceMeshData, crease: Option<(f32, f32)>) {
-    let key = |p: [f32; 3]| p.map(|v| (v * 10000.).round() as i64);
+fn joined_normals(
+    s: &mut SurfaceMeshData,
+    crease: Option<(f32, f32)>,
+    caps: Option<&[bool]>,
+) {
+    // Shared corners can come from different source-map projections.
+    let precision = if caps.is_some() { 1_000. } else { 10_000. };
+    let key = |p: [f32; 3]| p.map(|v| (v * precision).round() as i64);
     let mut faces = HashMap::<[i64; 3], Vec<(Vec3, f32, bool)>>::new();
     let mut own = vec![Vec3::ZERO; s.positions.len()];
     for tri in s.indices.chunks_exact(3) {
@@ -1330,11 +1377,13 @@ fn joined_normals(s: &mut SurfaceMeshData, crease: Option<(f32, f32)>) {
             let a = p[(corner + 1) % 3] - p[corner];
             let b = p[(corner + 2) % 3] - p[corner];
             let angle = a.cross(b).length().atan2(a.dot(b));
-            own[ids[corner]] += normal * angle;
+            let id = ids[corner];
+            own[id] += normal * angle;
+            let cap = caps.map_or(s.normals[id][1] > 0.9, |mask| mask[id]);
             faces
-                .entry(key(s.positions[ids[corner]]))
+                .entry(key(s.positions[id]))
                 .or_default()
-                .push((normal, angle, s.normals[ids[corner]][1] > 0.9));
+                .push((normal, angle, cap));
         }
     }
     for i in 0..s.positions.len() {
@@ -1347,7 +1396,18 @@ fn joined_normals(s: &mut SurfaceMeshData, crease: Option<(f32, f32)>) {
             // Keep them smooth; the crease rule applies inside mineral caps.
             let shoulder =
                 adjacent.iter().any(|(_, _, cap)| !cap) && adjacent.iter().any(|(_, _, cap)| *cap);
-            let normal = adjacent.iter().fold(Vec3::ZERO, |sum, &(normal, angle, _)| {
+            // A closed entrance has internal walls below a continuous
+            // hillside. At its perimeter the top facets fill a whole
+            // turn, while a genuine exposed lip spans only half a turn.
+            // Don't pull the roof normal down into those buried walls.
+            let buried = shoulder && caps.is_some_and(|mask| mask[i])
+                && adjacent.iter().filter(|(_, _, cap)| *cap)
+                    .map(|(_, angle, _)| angle)
+                    .sum::<f32>() > std::f32::consts::PI * 1.62;
+            let normal = adjacent.iter().fold(Vec3::ZERO, |sum, &(normal, angle, cap)| {
+                if buried && !cap {
+                    return sum;
+                }
                 let weight = if let Some((fracture, smooth)) = crease && !shoulder {
                     let t = ((normal.dot(reference) - fracture) / (smooth - fracture)).clamp(0., 1.);
                     t * t * (3. - 2. * t)
@@ -1458,40 +1518,6 @@ pub(super) fn kettle_winter_color(p: Vec3, n: Vec3, wet: bool) -> [f32;4] {
 }
 pub(super) fn append_kettle_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2],wet:bool) {
     append_with_pigment(s,p,n,g,origin,|point,normal|kettle_winter_color(point,normal,wet),40000.);
-}
-
-/// Exposed limestone of the actual Winona canal rocks. Snow collects on
-/// upper facets, with a thin broken frost band on the mineral strata.
-/// The existing canyon tessellation and texture tag remain identical.
-fn winona_canal_winter_color(p:Vec3,n:Vec3)->[f32;4]{
-    let broad=noise(p/12.);let grain=noise(p/2.1);
-    let band=(p.y*0.62+noise(p/9.)*1.8).sin().abs();
-    let seam=((band-0.08)/0.22).clamp(0.,1.);
-    let stone=Vec3::new(0.25,0.29,0.31)*(0.78+broad*0.34+grain*0.12)*(0.73+seam*0.27);
-    let uplift=((n.y-0.13)/0.73).clamp(0.,1.);
-    let side_powder=(1.-seam)*((broad-0.25)*0.18).clamp(0.,0.12);
-    let powder=(uplift*(0.77+0.19*broad+0.07*grain)+side_powder).clamp(0.,1.);
-    stone.lerp(Vec3::new(0.79,0.87,0.91)*(0.91+0.09*grain),powder).extend(1.).to_array()
-}
-/// Exact three blocked boulder plots only. Surrounding path and water
-/// retain their native source planes. Per-face edge nodes are fixed.
-pub(super) fn append_winona_canal_relief(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2],local:[i32;2],snow:bool){
-    let unit=g.tile_width.min(g.tile_height);
-    let chart=|q:[f32;3]| [(q[0]-g.origin_x)/g.tile_width+origin[0]as f32,(q[2]-g.origin_z)/g.tile_height+origin[1]as f32];
-    let wholly_owned=p.iter().all(|&q|{let [x,y]=chart(q);x>=51.999&&x<=56.001&&y>=23.999&&y<=36.001});
-    let seed=(local[0]as u32).wrapping_mul(131)^(local[1]as u32).wrapping_mul(313);
-    if wholly_owned && let Some(faces)=winona_canal_relief_art::faces(p,n,unit,seed,snow){
-        for (mut q,c) in faces{ let [a,b,c0,_]=q.map(Vec3::from_array); let mut normal=(b-a).cross(c0-a).normalize_or_zero();
-            if normal.length_squared()<0.5{continue;}
-            if normal.dot(Vec3::from_array(n))<0.{ q.reverse(); normal=-normal; }
-            super::append_quad_colors(s,q,normal.to_array(),[crate::scenery_finish::ATLAS_PAINT_UV;4],[c;4]);
-        }
-        return;
-    }
-    if snow{append_winona_canal_winter(s,p,n,g,origin);}else{append_canyon(s,p,n,g,origin);}
-}
-pub(super) fn append_winona_canal_winter(s:&mut SurfaceMeshData,p:[[f32;3];4],n:[f32;3],g:&GridGeometry,origin:[i32;2]){
-    append_with_pigment(s,p,n,g,origin,winona_canal_winter_color,40000.);
 }
 
 /// Bare water-edge mineral keeps its authenticated source pigment. Reuse the
@@ -1708,38 +1734,6 @@ mod tests {
         let dry=geological_color(Habitat::Superior,p,3.,1.,false);
         let frost=geological_color(Habitat::Superior,p,3.,1.,true);
         assert!(frost.z>dry.z&&frost.x>dry.x);
-    }
-
-    #[test]
-    fn actual_winona_owned_slope_relief_is_same_clear_snow_and_finite() {
-        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
-        let p=[[0.,4.,0.],[0.,10.,8.],[8.,10.,8.],[8.,4.,0.]];
-        let n=[0.,0.8,-0.6];
-        let mut a=SurfaceMeshData::default();let mut b=SurfaceMeshData::default();
-        append_winona_canal_relief(&mut a,p,n,&g,[52,24],[52,24],false);
-        append_winona_canal_relief(&mut b,p,n,&g,[52,24],[52,24],true);
-        assert_eq!(a.positions,b.positions);assert_eq!(a.indices,b.indices);assert_ne!(a.colors,b.colors);
-        assert!(a.positions.len()>=24*4);
-        assert!(a.normals.iter().flatten().all(|v|v.is_finite()));
-        assert!(a.uvs.iter().all(|uv|*uv==crate::scenery_finish::ATLAS_PAINT_UV));
-        let mut fallback=SurfaceMeshData::default();
-        append_winona_canal_relief(&mut fallback,p,n,&g,[51,24],[52,24],false);
-        assert_ne!(a.uvs,fallback.uvs);
-    }
-
-    #[test]
-    fn winona_canal_winter_limestone_keeps_the_existing_rock_geometry_and_wet_joints(){
-        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
-        let p=[[0.,24.,0.],[0.,24.,8.],[8.,24.,8.],[8.,24.,0.]];
-        let mut dry=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
-        append_canyon(&mut dry,p,[0.,1.,0.],&g,[52,24]);
-        append_winona_canal_winter(&mut snow,p,[0.,1.,0.],&g,[52,24]);
-        assert_eq!(dry.positions,snow.positions);assert_eq!(dry.indices,snow.indices);
-        assert_eq!(dry.normals,snow.normals);assert_eq!(dry.uvs,snow.uvs);
-        assert!(snow.colors.iter().all(|c|c[2]>0.55&&c[1]>0.55));
-        let q=Vec3::new(3.,12.,4.);
-        let top=winona_canal_winter_color(q,Vec3::Y);let side=winona_canal_winter_color(q,Vec3::X);
-        assert!(top[2]>side[2]+0.35&&side[2]>side[0]);
     }
 
     #[test]

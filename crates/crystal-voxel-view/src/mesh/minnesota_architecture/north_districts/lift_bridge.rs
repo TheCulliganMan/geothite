@@ -27,7 +27,7 @@ pub(super) fn ready(works: Works) -> bool {
     }
     Suite::Liftworks.has("LiftEdge")
         && Suite::Liftworks.has("LiftEdgeSnow")
-        && ["Tie", "CrossTie", "Lookout", "LookoutSnow"]
+        && ["Tie", "CrossTie", "Lookout", "LookoutSnow", "Crest", "Festoons"]
             .into_iter()
             .all(|n| Suite::Bridgehouse.has(n))
 }
@@ -51,15 +51,18 @@ pub(super) fn append(h: &mut Structure, works: Works, snow: bool) -> Vec<Range<u
         place(h, Prop::new(Suite::Liftworks, name, [0.; 3]));
         place(h, Prop::new(Suite::Liftworks, name, [128., 0., -64.]).turned(PI, 1.));
     }
-    let mut parts = Vec::with_capacity(35);
-    for depth in [0.22, 6.25] {
+    let mut parts = Vec::with_capacity(40);
+    for (depth, offset) in [(0.22, 0.), (6.25, -48.24)] {
         for x in [0.35, 14.2] {
             let start = h.surface.positions.len();
             lattice_tower(h, x, depth, snow);
             parts.push(start..h.surface.positions.len());
         }
         parts.extend(sculpted_span(h, 1.25, 14.75, depth));
-        for i in 0..6 {
+        let start = h.surface.positions.len();
+        place(h, Prop::new(Suite::Bridgehouse, "Festoons", [0., 0., offset]));
+        parts.push(start..h.surface.positions.len());
+        for i in 0..=6 {
             let start = h.surface.positions.len();
             let p = [11.6 + i as f32 * (104.8 / 6.), 0., -(depth * 8. + 1.08)];
             place(h, Prop::new(Suite::Bridgehouse, "Tie", p));
@@ -71,6 +74,9 @@ pub(super) fn append(h: &mut Structure, works: Works, snow: bool) -> Vec<Range<u
         place(h, Prop::new(Suite::Bridgehouse, "CrossTie", [x, 0., 0.]));
         parts.push(start..h.surface.positions.len());
     }
+    let start = h.surface.positions.len();
+    place(h, Prop::new(Suite::Bridgehouse, "Crest", [0.; 3]));
+    parts.push(start..h.surface.positions.len());
     let start = h.surface.positions.len();
     place(h, Prop::new(Suite::Bridgehouse, "Lookout", [0.; 3]));
     if snow {

@@ -1,7 +1,8 @@
 //! Exact, audited private outdoor source phases. Generated from the native
 //! released pack's raw 2bpp art, metatile drawing and FLOOR collision quadrants.
 //! Canonical exact glyphs and explicitly verified private winter fields only.
-//! No tree, path sign, trap, flower, surf, stairs, warp or scripted prop changed.
+//! The Velvawn and ski tracks have modeled relief over
+//! the full floor. No tree, sign, trap, flower, surf, stair or warp changes.
 use super::GroundMaterial;
 use crystal_render_api::VisualTileSource;
 
@@ -17,6 +18,15 @@ pub(super) fn material(s: &VisualTileSource) -> Option<GroundMaterial> {
         s.tile_index,
     ) {
         return Some(GroundMaterial::Pavers);
+    }
+    if crystal_render_api::northern_districts::city_bench(
+        &s.tileset_id,
+        s.metatile_id,
+        s.subtile_column,
+        s.subtile_row,
+        s.tile_index,
+    ) {
+        return Some(GroundMaterial::Path);
     }
     let key = (s.tileset_id.as_ref(), s.metatile_id);
     let (drawing, masks) = ROWS
@@ -45,9 +55,9 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("johto_glacier_rail",0x02,[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],[65535, 0, 0]),
     ("johto_glacier_rail",0x04,[5, 5, 5, 5, 5, 3, 5, 3, 3, 5, 3, 5, 5, 5, 5, 5],[64095, 0, 0]),
     ("johto_glacier_rail",0x45,[78, 79, 6, 6, 94, 95, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65484, 0]),
-    ("johto_glacier_rail",0x84,[5, 5, 5, 200, 5, 5, 5, 200, 5, 5, 5, 200, 5, 5, 5, 200],[30583, 0, 0]),
-    ("johto_glacier_rail",0x85,[5, 5, 5, 200, 5, 5, 5, 199, 5, 5, 5, 199, 5, 5, 5, 199],[30583, 0, 0]),
-    ("johto_glacier_rail",0x86,[5, 5, 5, 75, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],[65527, 0, 0]),
+    ("johto_glacier_rail",0x84,[5, 5, 5, 200, 5, 5, 5, 200, 5, 5, 5, 200, 5, 5, 5, 200],[65535, 0, 0]),
+    ("johto_glacier_rail",0x85,[5, 5, 5, 200, 5, 5, 5, 199, 5, 5, 5, 199, 5, 5, 5, 199],[65535, 0, 0]),
+    ("johto_glacier_rail",0x86,[5, 5, 5, 75, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],[65535, 0, 0]),
     // Winona canal's ten native all-FLOOR masonry blocks; the edge courses
     // are flush cobbles, not the raised rock or a WATER shoreline.
     ("johto_glacier_rail",0xad,[85, 84, 84, 83, 85, 84, 84, 83, 85, 84, 84, 83, 85, 84, 84, 83],[0,0,65535]),
@@ -82,9 +92,9 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("mn_boundary_safari",0x46,[6, 6, 6, 74, 6, 6, 6, 74, 6, 6, 6, 74, 6, 6, 6, 74],[0, 13107, 0]),
     ("mn_boundary_safari",0x63,[5, 5, 5, 5, 5, 5, 5, 5, 19, 21, 30, 31, 69, 29, 62, 63],[255, 0, 0]),
     ("mn_boundary_safari",0x83,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 53, 91, 6, 6, 157, 158],[0, 13311, 0]),
-    ("mn_boundary_safari",0x87,[6, 6, 6, 6, 6, 6, 216, 217, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65343, 0]),
-    ("mn_boundary_safari",0x88,[6, 6, 6, 6, 6, 6, 6, 6, 218, 6, 6, 6, 6, 219, 6, 6],[0, 57087, 0]),
-    ("mn_boundary_safari",0x89,[6, 6, 6, 6, 216, 217, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65487, 0]),
+    ("mn_boundary_safari",0x87,[6, 6, 6, 6, 6, 6, 216, 217, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
+    ("mn_boundary_safari",0x88,[6, 6, 6, 6, 6, 6, 6, 6, 218, 6, 6, 6, 6, 219, 6, 6],[0, 65535, 0]),
+    ("mn_boundary_safari",0x89,[6, 6, 6, 6, 216, 217, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
     ("mn_boundary_safari",0xc8,[6, 6, 200, 201, 6, 6, 208, 209, 6, 6, 200, 201, 6, 6, 208, 209],[0, 13107, 0]),
     ("mn_boundary_safari",0xc9,[6, 6, 6, 6, 6, 6, 6, 6, 202, 203, 6, 6, 208, 209, 6, 6],[0, 52479, 0]),
     ("mn_boundary_safari",0xcc,[78, 79, 200, 201, 94, 95, 208, 209, 6, 6, 200, 201, 6, 6, 208, 209],[0, 13056, 0]),
@@ -116,7 +126,9 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("mn_ely_snow",0x22,[33, 35, 35, 16, 35, 35, 35, 16, 35, 35, 35, 16, 33, 35, 35, 16],[0, 26486, 0]),
     ("mn_ely_snow",0x31,[57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57],[0, 65535, 0]),
     ("mn_ely_snow",0x74,[44, 44, 44, 44, 44, 3, 44, 3, 3, 44, 3, 44, 44, 44, 44, 44],[64095, 0, 0]),
-    ("mn_ely_snow",0x84,[102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 57, 57, 57, 57, 57, 57],[0, 64512, 0]),
+    // The original thaw edge has ten partially snowbound glyphs. Keep the
+    // packed southern course and let live cover fall across the north verge.
+    ("mn_ely_snow",0x84,[102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 57, 57, 57, 57, 57, 57],[1023, 64512, 0]),
     ("mn_headwaters",0x01,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
     ("mn_headwaters",0x02,[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],[65535, 0, 0]),
     ("mn_headwaters",0x04,[5, 5, 5, 5, 5, 3, 5, 3, 3, 5, 3, 5, 5, 5, 5, 5],[64095, 0, 0]),
@@ -171,7 +183,7 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("mn_headwaters_thaw",0xcb,[6, 6, 5, 5, 6, 6, 6, 5, 6, 6, 5, 5, 6, 6, 6, 5],[35980, 29555, 0]),
     ("mn_headwaters_thaw",0xdf,[6, 6, 6, 6, 6, 6, 6, 6, 5, 6, 6, 5, 5, 5, 5, 5],[63744, 1791, 0]),
     ("mn_international_falls",0x01,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
-    ("mn_international_falls",0x07,[96, 97, 96, 96, 250, 249, 250, 249, 248, 247, 248, 247, 98, 97, 97, 96],[61455, 0, 0]),
+    ("mn_international_falls",0x07,[96, 97, 96, 96, 250, 249, 250, 249, 248, 247, 248, 247, 98, 97, 97, 96],[65535, 0, 0]),
     ("mn_international_falls",0x45,[78, 79, 6, 6, 94, 95, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65484, 0]),
     ("mn_international_falls",0x80,[96, 97, 96, 96, 97, 96, 97, 97, 96, 97, 97, 97, 98, 97, 97, 96],[65535, 0, 0]),
     ("mn_iron_descent_thaw",0x01,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
@@ -544,7 +556,7 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("mn_winter_border_pines_south",0x52,[65, 65, 224, 224, 65, 65, 65, 225, 65, 65, 225, 225, 65, 65, 65, 224],[35980, 0, 0]),
     ("mn_winter_grand_rapids",0x01,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
     ("mn_winter_grand_rapids",0x02,[224, 225, 224, 224, 225, 224, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224],[65535, 0, 0]),
-    ("mn_winter_grand_rapids",0x07,[224, 225, 224, 224, 225, 224, 225, 225, 250, 249, 225, 225, 248, 247, 225, 224],[52479, 0, 0]),
+    ("mn_winter_grand_rapids",0x07,[224, 225, 224, 224, 225, 224, 225, 225, 250, 249, 225, 225, 248, 247, 225, 224],[65535, 0, 0]),
     ("mn_winter_grand_rapids",0x45,[78, 79, 6, 6, 94, 95, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65484, 0]),
     ("mn_winter_grand_rapids",0x91,[235, 236, 224, 224, 237, 238, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224],[65484, 0, 0]),
     ("mn_winter_grand_rapids",0x92,[239, 240, 224, 224, 241, 242, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224],[65484, 0, 0]),
@@ -608,6 +620,7 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
     ("mn_winter_north_shore",0x02,[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],[65535, 0, 0]),
     ("mn_winter_north_shore",0x5d,[30, 31, 30, 31, 62, 63, 62, 63, 5, 5, 5, 5, 5, 5, 5, 5],[65280, 0, 0]),
     ("mn_winter_north_shore",0x63,[5, 5, 5, 5, 5, 5, 5, 5, 19, 21, 30, 31, 69, 29, 62, 63],[255, 0, 0]),
+    ("mn_winter_north_shore",0x83,[224, 225, 224, 224, 225, 224, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224],[65535, 0, 0]),
     ("mn_winter_north_shore",0xb8,[5, 6, 6, 6, 5, 6, 6, 6, 5, 5, 6, 6, 5, 5, 6, 6],[13073, 52462, 0]),
     ("mn_winter_outdoor",0x3c,[224, 225, 224, 224, 225, 224, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224],[65535, 0, 0]),
     ("mn_winter_tamarack",0x01,[6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],[0, 65535, 0]),
@@ -630,6 +643,22 @@ const ROWS: &[(&str,u16,[u8;16],[u16;3])] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mille_lacs_wave_lip_excludes_open_water_and_the_dry_trail() {
+        let source = |row, tile_index| VisualTileSource {
+            tileset_id: "mn_r18_shore".into(),
+            metatile_id: 0x97,
+            subtile_column: 2,
+            subtile_row: row,
+            tile_index,
+        };
+        assert!(strand(&source(2, 0x63)));
+        assert!(!strand(&source(2, 0x62)));
+        assert!(!strand(&source(1, 6)));
+        assert!(!strand(&source(3, 0x14)));
+        assert!(!strand(&source(3, 0x63)));
+    }
     #[test]
     fn authenticated_source_phase_masks_reject_non_ground_and_stale_glyphs() {
         assert!(

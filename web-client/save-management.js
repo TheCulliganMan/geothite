@@ -201,5 +201,59 @@ export function mountSaveManagement(wasm, { document, window }) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     open().then(() => run(async () => inspect(await readSaveLink(incoming))));
   }
-  return { open, close };
+  // Only the small browser build needs a handoff. Once the dual renderer is
+  // running, all later toggles stay inside the current controller.
+  async function switchTo3D(slot) {
+    if (busy || document.querySelector('dialog[open]')) return;
+    const prompt = document.querySelector('#load-3d');
+    const note = prompt.querySelector('[role=status]');
+    const stay = prompt.querySelector('[data-stay]');
+    const proceed = prompt.querySelector('[data-switch]');
+    const launch = resume => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('view', '3d');
+      if (resume && window.frameElement) window.frameElement.northstarResume = slot;
+      window.location.replace(url);
+    };
+    const failed = error => {
+      busy = false;
+      stay.disabled = false;
+      proceed.hidden = true;
+      note.textContent = message(error);
+      stay.focus();
+    };
+    busy = true;
+    stay.disabled = true;
+    proceed.hidden = true;
+    note.textContent = 'Checking your game…';
+    prompt.oncancel = event => { if (busy) event.preventDefault(); };
+    stay.onclick = () => prompt.close();
+    prompt.onclose = () => wasm.crystal_save_manager_close();
+    prompt.showModal();
+    wasm.crystal_save_manager_open();
+    try {
+      const { can_save, can_replace } = await request('status');
+      if (!can_replace) {
+        failed('Return to the map after you finish this interaction to load 3D.');
+        return;
+      }
+      if (!can_save) return launch(false); // Intro or title, no live progress.
+      note.textContent = 'Save your progress in this browser and resume here in 3D. Once 3D loads, you can switch views instantly for the rest of this session.';
+      busy = false;
+      stay.disabled = proceed.disabled = proceed.hidden = false;
+      stay.focus();
+      proceed.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        stay.disabled = proceed.disabled = true;
+        note.textContent = 'Saving your game…';
+        try {
+          await request('save');
+          note.textContent = 'Opening 3D…';
+          launch(true);
+        } catch (error) { failed(error); }
+      };
+    } catch (error) { failed(error); }
+  }
+  return { open, close, switchTo3D };
 }

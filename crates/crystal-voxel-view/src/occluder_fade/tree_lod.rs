@@ -33,6 +33,17 @@ pub(super) fn register(app: &mut App) {
     );
 }
 
+/// A compact crown can fit in one sorting leaf. Its vertices are then relative
+/// to the leaf center. A detail swap keeps the entity transform, so both draws
+/// need the group origin even if only one level crosses the partition limit.
+pub(crate) fn prepare_draw(groups: &mut [PreparedGroup]) {
+    for group in groups {
+        if group.leaves.len() == 1 && group.opaque_leaf.is_none() {
+            group.opaque_leaf = super::merged_opaque_leaf(&group.leaves);
+        }
+    }
+}
+
 /// Attach a shared render alternative without replacing any collision surface.
 pub(crate) fn link(full: &[PreparedGroup], distant: &[PreparedGroup]) {
     assert_eq!(full.len(), 1, "one tree prototype owns one reveal group");

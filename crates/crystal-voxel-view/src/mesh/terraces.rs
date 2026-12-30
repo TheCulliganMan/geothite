@@ -3,6 +3,8 @@
 use super::*;
 use bevy::prelude::{IVec2, Vec2};
 
+#[path = "terraces/rail_cut.rs"]
+mod rail_cut;
 #[path = "terraces/stcloud_river_support.rs"]
 mod stcloud_river_support;
 
@@ -39,6 +41,7 @@ pub(crate) struct RailHeights {
     datum: Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>,
     fallback: Option<std::sync::Arc<super::terrace_levels::Levels>>,
     banks: [f32; 2],
+    st_cloud: [f32; 3],
 }
 
 impl RailHeights {
@@ -55,24 +58,54 @@ impl RailHeights {
             datum: frame.terrace_datum.clone(),
             fallback,
             banks: [0.; 2],
+            st_cloud: [0.; 3],
         };
         field.banks = crystal_render_api::glacier_line::winona_descent().map(|d| {
             let [x, y, _] = crystal_render_api::glacier_line::sample(d);
             field.ground(Vec2::new(x, y) * 4.)
         });
+        let [station, row] = crystal_render_api::glacier_line::STATIONS[2];
+        field.st_cloud = [Self::WEST_TANGENT, station, Self::EAST_TANGENT]
+            .map(|x| field.ground(Vec2::new(x, row) * 4.));
         field
+    }
+
+    // Straight track between the north road bend and the crossing into the
+    // upper woods. The city ends at the east platform pier. Beyond that
+    // pier there is a gap between native maps, even on a connected frame.
+    const WEST_TANGENT: f32 = 60.5;
+    const EAST_TANGENT: f32 = 75.;
+
+    pub(super) fn st_cloud_span(absolute: Vec2) -> bool {
+        let row = crystal_render_api::glacier_line::STATIONS[2][1];
+        absolute.y == row * 4.
+            && (Self::WEST_TANGENT..=Self::EAST_TANGENT).contains(&(absolute.x / 4.))
     }
 
     // A bridge spans the bank. A step or hollow in the ground between
     // its abutments must never bend the steel or throw a truck uphill.
     pub(crate) fn deck(&self, distance: f32, absolute: Vec2) -> f32 {
+        let grade = |a: f32, b: f32, t: f32| a + (b - a) * (t * t * (3. - 2. * t));
+        if Self::st_cloud_span(absolute) {
+            let [west, east, _] = crystal_render_api::glacier_line::PLATFORMS[2];
+            let (west, east) = (west as f32, east as f32);
+            let [a, platform, b] = self.st_cloud;
+            let x = absolute.x / 4.;
+            if x < west {
+                let t = (x - Self::WEST_TANGENT) / (west - Self::WEST_TANGENT);
+                return grade(a, platform, t);
+            }
+            if x > east {
+                return grade(platform, b, (x - east) / (Self::EAST_TANGENT - east));
+            }
+            return platform;
+        }
         let [top, foot] = crystal_render_api::glacier_line::winona_descent();
         if !(top..=foot).contains(&distance) {
             return self.ground(absolute);
         }
-        let t = (distance - top) / (foot - top);
         let [a, b] = self.banks;
-        a + (b - a) * (t * t * (3. - 2. * t))
+        grade(a, b, (distance - top) / (foot - top))
     }
 
     pub(super) fn ground(&self, absolute: Vec2) -> f32 {
@@ -218,6 +251,32 @@ impl<'a> Field<'a> {
             / Vec2::new(self.g.tile_width, self.g.tile_height)
             + Vec2::new(self.origin[0] as f32, self.origin[1] as f32)
     }
+    // At a sharp cut two cells have different heights at the same XZ
+    // corner. A small world-space nudge can round back to that corner
+    // when converted to the full region grid. Read the owning triangle's
+    // actual corner instead, keeping both halves of a quad on one level.
+    fn floor_corner(&self, owner: usize, p: Vec2) -> Option<f32> {
+        let datum = self.datum?;
+        let column = owner % self.g.width;
+        let row = owner / self.g.width;
+        let cell = IVec2::new(column as i32, row as i32)
+            + IVec2::from_array(self.origin) - datum.origin;
+        if cell.min_element() < 0 || !cell.cmplt(datum.size.as_ivec2()).all() {
+            return None;
+        }
+        let (w, e, n, s) = self.g.bounds(column, row);
+        let corner = match (p.x == w, p.x == e, p.y == n, p.y == s) {
+            (true, _, true, _) => 0,
+            (true, _, _, true) => 1,
+            (_, true, _, true) => 2,
+            (_, true, true, _) => 3,
+            _ => return None,
+        };
+        let i = cell.y as usize * datum.size.x as usize + cell.x as usize;
+        let level = datum.levels.get(i)?[corner];
+        Some(level * crate::profile::JUMP_LEDGE_HEIGHT * self.g.tile_height / SOURCE_TILE_HEIGHT)
+    }
+
     fn map_height(&self, p: Vec2) -> f32 {
         let rise = crate::profile::JUMP_LEDGE_HEIGHT * self.g.tile_height / SOURCE_TILE_HEIGHT;
         super::terrace_datum::sample(self.datum, p).unwrap_or_else(|| {
@@ -509,6 +568,7 @@ pub(super) fn finish_with_source_regions(
             decor.swim.center[1]+=field.height(Vec2::from_array(anchor));
         }
     }
+    rail_cut::append(&mut mesh.solid, &mesh.authored_cells, &field);
     append_drop_faces_with_lips_on_map(
         &mut mesh.solid,
         cells,
@@ -1380,6 +1440,12 @@ fn shape_surface_excluding_with_lips_on_map(
                 let source = source_point(i, surface.uvs[i])
                     .clamp(cell + Vec2::splat(0.0001), cell + Vec2::splat(0.9999));
                 field.map_height(source)
+            } else if normal.y > 0.999
+                && p.y == 0.
+                && !jump
+                && let Some(height) = owner.and_then(|cell| field.floor_corner(cell, position))
+            {
+                height
             } else {
                 field.height(bank_contact.map_or(position + toward, |p| p.0))
             };

@@ -15,6 +15,7 @@ use crate::city_lights;
 use crate::profile::CellShape;
 
 mod arcades;
+mod canal_fronts;
 mod authored_civic;
 mod cedar_plaza;
 mod shore_gate;
@@ -27,8 +28,10 @@ mod elevation;
 mod fronts;
 mod homes;
 mod marais;
+mod mill_benches;
 mod north_bays;
 mod regional_returns;
+pub(super) mod red_river;
 mod north_districts;
 pub(super) fn reserve_landmarks(
     frame: &VisualWorldFrame,
@@ -56,6 +59,7 @@ pub(super) fn append_landmarks(
     claimed: &mut [bool],
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
+    mill_benches::append(mesh, frame, cells, g, claimed);
     super::winter_landmarks::append(mesh, frame, cells, g, claimed);
     rochester_clock::append(mesh,frame,cells,g,claimed);
     super::shore_lights::append(mesh, frame, cells, g, claimed);
@@ -67,19 +71,14 @@ pub(super) fn append_landmarks(
     rochester_gym::append(mesh,frame,cells,g,claimed);
     rochester_clinic::append(mesh,frame,cells,g,claimed);
 }
-mod prairie_lab;
-mod campus_hall;
 mod mankato_canoe;
 mod mankato_press;
 mod mankato_bakery;
 mod mankato_river_house;
-mod mankato_weaver;
-mod mankato_seed;
+pub(super) mod parcels;
 mod rochester_clock;
-mod rochester_clerk;
 mod rochester_patient;
 mod mankato_vault_snow_art;
-mod mankato_gym;
 mod moorhead_clinic;
 mod leech_care;
 mod market_fronts;
@@ -565,6 +564,11 @@ fn locate(
     let source = &tile.source;
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
+    }
+    if owner == "MnDuluth"
+        && let Some(site) = canal_fronts::homes::locate(cells, grid, tile)
+    {
+        return Some(site);
     }
     if let Some(site) = winona_homes::locate(cells, grid, tile, owner) {
         return Some(site);
@@ -1384,18 +1388,6 @@ fn build(
         rochester_patient::append(mesh, grid, site, paintings, local_snow);
         return;
     }
-    if rochester_clerk::applies(owner, door, site) {
-        rochester_clerk::append(mesh, grid, site, paintings, local_snow);
-        return;
-    }
-    if mankato_seed::applies(owner, door, site) {
-        mankato_seed::append(mesh, grid, site, paintings, local_snow);
-        return;
-    }
-    if mankato_weaver::applies(owner, door, site) {
-        mankato_weaver::append(mesh, grid, site, paintings, local_snow);
-        return;
-    }
     if mankato_river_house::applies(owner, door, site) {
         mankato_river_house::append(mesh, grid, site, paintings, local_snow);
         return;
@@ -1410,18 +1402,6 @@ fn build(
     }
     if mankato_canoe::applies(owner, door, site) {
         mankato_canoe::append(mesh, grid, site, paintings, local_snow);
-        return;
-    }
-    if mankato_gym::applies(owner,door,site) {
-        mankato_gym::append(mesh,grid,site,paintings,local_snow);
-        return;
-    }
-    if campus_hall::applies(owner, door, site) {
-        campus_hall::append(mesh, grid, site, paintings, local_snow);
-        return;
-    }
-    if fair_grandstand::applies(owner, door, site) {
-        fair_grandstand::append(mesh, grid, site, paintings);
         return;
     }
     if owner == "MnDetroitLakes" && door == [25, 3] && (site.width, site.height, site.door) == (8, 8, 2) {
@@ -1443,17 +1423,10 @@ fn build(
         super::mothlight::lodge_exterior::append(mesh, grid, [site.left, site.top], paintings);
         return;
     }
-    if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
-        return;
-    }
     if owner == "MnMinneapolis" && door == [25, 55] && site.style == Timber
         && site.width == 16 && site.height == 8
     {
         city_greenhouse::append(mesh, grid, site, paintings);
-        return;
-    }
-    if site.prairie_lab(owner, door) {
-        prairie_lab::append(mesh, grid, site, paintings);
         return;
     }
     if !site.west_sign
@@ -1509,7 +1482,7 @@ fn build(
             door,
             &mut paintings.surface,
         ),
-        Warehouse => warehouse::finish(&mut house, elevation),
+        Warehouse => {}
         _ => fronts::finish(&mut house, site, elevation, owner, door),
     }
     if site.book_arcade(owner) {
@@ -1522,9 +1495,6 @@ fn build(
             [2.03, 3.65],
             0.12,
         );
-    }
-    if site.style == Fair && owner == "MnStateFairgrounds" {
-        midway::avenue::hall(&mut house, site.width, wall + 0.2 + rise);
     }
     let eave = (wall + 0.2) * unit;
     let ridge = (north + south) * 0.5;
@@ -1551,7 +1521,7 @@ fn build(
     let (x, z) = if site.style == Warehouse {
         (center, south - unit)
     } else {
-        minnesota_skyline::append_weathered(&mut mesh.solid, owner, door, [center, peak, ridge], unit,local_snow);
+        minnesota_skyline::append(&mut mesh.solid, owner, door, [center, peak, ridge], unit);
         let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
         (x, z)
     };
@@ -1608,14 +1578,9 @@ fn stall_width(cells: &[&VisualTile], grid: &GridGeometry, tile: &VisualTile) ->
     None
 }
 
-// The existing quiz attendant stands in the Wheel booth's front service
-// bay (native map x9,y24, two gameplay tiles north of player x8,y26).
-// Its full pitched canopy was visibly covering the head at the standard
-// field camera. Keep that exact roof behind the standing point; other
-// vendors retain the previously authored service profile.
-fn fair_canopy_front(address:[i32;2])->f32 {
-    if address == [8,24] {3.25} else {1.54}
-}
+// The attendant stands three grid units in from the front of a kiosk.
+// Keep the rolled edge of the canvas behind their head on the walk-up.
+const FAIR_CANOPY_FRONT: f32 = 3.25;
 
 fn stall(
     mesh: &mut TerrainMeshData,
@@ -1686,39 +1651,39 @@ fn stall(
     // blocked rear course rather than occupied counter/visitor cells.
     if width == 8 {
         let accent = midway::stripe(address, 0).unwrap_or(color);
-        let front = fair_canopy_front(address);
+        let front = FAIR_CANOPY_FRONT;
         stand.block([0.12, span - 0.12], [0.15, 2.48], [5.82, 5.99], TIMBER);
         for x in [0.35, span - 0.35] {
             stand.block([x - 0.19, x + 0.19], [0.0, 2.9], [4.3, 5.88], accent);
             stand.block([x - 0.2, x + 0.2], [2.75, 3.0], [front + 0.01, 4.33], TIMBER);
         }
-        for i in 0..width {
-            let a = i as f32;
-            let b = a + 1.;
-            let band = if i % 2 == 0 { accent } else { CREAM };
-            // Sloped fabric remains behind the native Wheel attendant;
-            // all other kiosks retain a complete front service canopy.
-            stand.panel([[a, 2.72, front], [b, 2.72, front],
-                         [b, 3.06, 4.05], [a, 3.06, 4.05]], band);
-            stand.panel([[a, 2.48, front], [b, 2.48, front],
-                         [b, 2.72, front], [a, 2.72, front]], band);
-            if snowy {
-                stand.panel([[a+0.035, 2.745, front + 0.10], [b-0.035, 2.745, front + 0.10],
-                             [b-0.035, 3.085, 4.02], [a+0.035, 3.085, 4.02]],
-                             [0.89, 0.95, 0.98]);
+        if !midway::horticulture::drape(&mut stand, address, accent, snowy) {
+            for i in 0..width {
+                let a = i as f32;
+                let b = a + 1.;
+                let band = if i % 2 == 0 { accent } else { CREAM };
+                stand.panel([[a, 2.72, front], [b, 2.72, front],
+                             [b, 3.06, 4.05], [a, 3.06, 4.05]], band);
+                stand.panel([[a, 2.48, front], [b, 2.48, front],
+                             [b, 2.72, front], [a, 2.72, front]], band);
+                if snowy {
+                    stand.panel([[a+0.035, 2.745, front + 0.10], [b-0.035, 2.745, front + 0.10],
+                                 [b-0.035, 3.085, 4.02], [a+0.035, 3.085, 4.02]],
+                                 [0.89, 0.95, 0.98]);
+                }
+            }
+            stand.block([0.06, span - 0.06], [2.68, 2.78], [front - 0.08, front + 0.03], CREAM);
+            // Mid-span horizontal string lighting: discrete warm lamps
+            // distinguish every booth at night without creating a floor obstacle.
+            for i in 1..width {
+                let x = i as f32;
+                let lamp = stand.surface.positions.len();
+                stand.block([x-0.075,x+0.075],[2.42,2.58],[front - 0.06, front + 0.08],GOLD);
+                city_lights::mark_window(stand.surface,lamp..stand.surface.positions.len(),start,false);
             }
         }
-        stand.block([0.06, span - 0.06], [2.68, 2.78], [front - 0.08, front + 0.03], CREAM);
-        // Mid-span horizontal string lighting: discrete warm lamps
-        // distinguish every booth at night without creating a floor obstacle.
-        for i in 1..width {
-            let x = i as f32;
-            let lamp = stand.surface.positions.len();
-            stand.block([x-0.075,x+0.075],[2.42,2.58],[front - 0.06, front + 0.08],GOLD);
-            city_lights::mark_window(stand.surface,lamp..stand.surface.positions.len(),start,false);
-        }
     }
-    midway::food_pavilion(&mut stand, address, width, snowy);
+    midway::kitchen::pavilion(&mut stand, address, width, snowy);
     midway::append(&mut stand, address, width, snowy);
     let range = start..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
@@ -2128,12 +2093,9 @@ mod tests {
         assert!(claimed.into_iter().all(|cell| cell));
         assert_eq!(mesh.cutaway_links.len(), 1);
         assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 24.));
-        assert_eq!(mesh.rigid_paint[0].doorway, mesh.rigid_buildings[0].doorway);
-        assert_eq!(
-            mesh.textured.uvs,
-            [[0.5, 1.], [0.5, 0.75], [0.25, 0.75], [0.25, 1.]]
-        );
-        assert_eq!(crate::city_lights::collect(&mesh.solid).len(), 2);
+        assert!(mesh.rigid_paint.is_empty());
+        assert!(mesh.textured.uvs.is_empty());
+        assert!(!crate::city_lights::collect(&mesh.solid).is_empty());
         // The ground under the cutaway includes the walkable porch itself.
         // Test every part of the building, including posts rooted at y = 0.
         let structure = mesh.rigid_buildings[0].vertices.clone();
@@ -2526,14 +2488,8 @@ mod tests {
     }
 
     #[test]
-    fn fair_wheel_canopy_keeps_attendant_head_out_of_the_forward_roof() {
-        // Native x9,y24 actor's center is three 8px cells north of the
-        // south edge of the counter; the new front edge is behind this
-        // center. Other vendors and the rear roof course are unchanged.
-        assert!(super::fair_canopy_front([8,24]) > 3.0);
-        assert!(super::fair_canopy_front([8,24]) < 4.01);
-        assert_eq!(super::fair_canopy_front([86,58]),1.54);
-        assert_eq!(super::fair_canopy_front([16,24]),1.54);
+    fn fair_canopies_clear_the_attendant_and_overlap_the_rear_course() {
+        assert!((3.01..4.01).contains(&super::FAIR_CANOPY_FRONT));
     }
 
     #[test]

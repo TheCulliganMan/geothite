@@ -47,10 +47,8 @@ fn waterfront(
         [20, 28],
         [22, 28],
         [24, 28],
-        [14, 12],
-        [20, 12],
-        [18, 14],
-        [20, 14],
+        // The four inland pebble panels outside the clinic and market
+        // belong to the stone street. Only the shore gets a grass verge.
         [6, 20],
         [18, 24],
         [20, 24],
@@ -60,9 +58,7 @@ fn waterfront(
         [20, 26],
         [22, 26],
         [26, 30],
-        [28, 30],
         [30, 30],
-        [32, 30],
     ];
     // The two Headwaters pier runs are the same ones restored by
     // northstar_leech_return. Keep the ends and the Surf edges clear.
@@ -113,7 +109,7 @@ fn waterfront(
         } else if z == 28 {
             panel.boardwalk(&mut mesh.solid, x);
         } else {
-            panel.green(&mut mesh.solid,x,z,snow);
+            panel.edge_props(&mut mesh.solid, x, z, snow);
         }
         if snow {panel.snow_top(&mut mesh.solid,first);}
     }
@@ -188,21 +184,8 @@ impl Panel {
         }
     }
 
-    fn green(&self, surface: &mut SurfaceMeshData, x: i32, z: i32,snow:bool) {
-        // Shared world coordinates give adjacent lawns the same edge tint.
-        let corners = [[0., 0.], [0., 4.], [4., 4.], [4., 0.]];
-        let tones = corners.map(|[a, b]| {
-            let t = ((x as f32 * 2. + a) * 0.34 + (z as f32 * 2. + b) * 0.59).sin();
-            if snow {[0.78+t*0.016,0.87+t*0.015,0.91+t*0.012,1.]}
-            else {[0.205 + t * 0.013, 0.38 + t * 0.019, 0.159 + t * 0.01, 1.]}
-        });
-        super::append_quad_colors(
-            surface,
-            corners.map(|[a, b]| self.point(a, 0.045, b)),
-            [0., 1., 0.],
-            [ATLAS_PAINT_UV; 4],
-            tones,
-        );
+    fn edge_props(&self, surface: &mut SurfaceMeshData, x: i32, z: i32, snow: bool) {
+        // The native cobbles, sand and turf already meet along this edge.
         // The bench sits along the joint between lawns, parallel to the
         // deck. Leave both ends and the full north-south approach open.
         if z == 26 && matches!(x, 20 | 22) {
@@ -416,9 +399,8 @@ mod tests {
             }
         }
         assert!(
-            points
-                .iter()
-                .any(|&[x, y, z]| x == -96. && y > 0.3 && z == -64.)
+            !points.iter().any(|&[x, y, z]| x == -96. && y > 0.3 && z == -64.),
+            "a flat lawn patch must not hide the shore cobbles"
         );
         for tile in &mut frame.tiles {
             if (0xba..=0xbd).contains(&tile.source.metatile_id) {

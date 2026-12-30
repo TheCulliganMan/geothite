@@ -8,6 +8,8 @@ use bevy::prelude::Vec2;
 use super::{CREAM, GOLD, IRON, Paint, Structure};
 
 pub(super) mod avenue;
+pub(super) mod horticulture;
+pub(super) mod kitchen;
 mod vendors;
 
 const CHERRY: Paint = [0.94, 0.055, 0.078];
@@ -105,82 +107,6 @@ pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize,
         }
         ([28, 16], 32) | ([36, 62], 24) | ([52, 62], 28) => stand.festoons(width),
         _ => {}
-    }
-}
-
-/// Eight genuine Food Hall counters use the exact classic headings,
-/// each framed around a service bay. All posts and menu backing sit in
-/// the blocked rear building row; the pedestrian/worker lane stays open.
-pub(super) fn food_pavilion(h: &mut Structure<'_>, address: [i32; 2], width: usize, snowy: bool) {
-    if address != [54, 10] || width != 64 {
-        return;
-    }
-    for (i, name) in [
-        "COOKIE", "CORN", "PRETZ", "CURDS", "ROOT", "CREAM", "PICKLE", "KETTLE",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let x = i as f32 * 8.;
-        let ink = STRIPES[i % STRIPES.len()];
-        // Framed cedar back panel behind the native vendor row.
-        h.block(
-            [x + 0.12, x + 7.88],
-            [0.12, 2.46],
-            [5.79, 5.97],
-            [0.35, 0.18, 0.077],
-        );
-        h.block([x + 0.27, x + 7.73], [0.48, 1.51], [5.71, 5.82], CREAM);
-        h.block([x + 0.39, x + 7.61], [0.58, 1.42], [5.65, 5.74], ink);
-        for j in 0..7 {
-            let left = x + 0.42 + j as f32 * 1.05;
-            h.block([left, left + 0.07], [0.12, 2.47], [5.62, 5.81], CREAM);
-        }
-        for a in [x + 0.22, x + 7.78] {
-            h.block([a - 0.13, a + 0.13], [0., 2.84], [4.65, 5.86], IRON);
-            h.block([a - 0.17, a + 0.17], [2.68, 2.87], [1.5, 5.04], ink);
-        }
-        // Traditional segmented fabric vault, enough headroom under
-        // the open front. Alternating strips show material, not bare sand.
-        for j in 0..8 {
-            let a = x + j as f32;
-            let b = a + 1.;
-            let c = if j % 2 == 0 { ink } else { CREAM };
-            h.panel(
-                [
-                    [a, 2.77, 1.55],
-                    [b, 2.77, 1.55],
-                    [b, 3.09, 4.05],
-                    [a, 3.09, 4.05],
-                ],
-                c,
-            );
-            h.panel(
-                [
-                    [a, 2.53, 1.55],
-                    [b, 2.53, 1.55],
-                    [b, 2.77, 1.55],
-                    [a, 2.77, 1.55],
-                ],
-                c,
-            );
-            if snowy {
-                h.panel(
-                    [
-                        [a + 0.04, 2.80, 1.64],
-                        [b - 0.04, 2.80, 1.64],
-                        [b - 0.04, 3.12, 4.02],
-                        [a + 0.04, 3.12, 4.02],
-                    ],
-                    [0.86, 0.93, 0.97],
-                );
-            }
-        }
-        vendors::label(h, name, ink, Vec2::new(x + 4., 3.13), 1.37);
-        // Warm row of globe lights in front of each menu.
-        for j in [1.15, 2.55, 5.45, 6.85] {
-            h.bulb(Vec2::new(x + j, 2.50), 1.49, 0.13, MILK);
-        }
     }
 }
 
@@ -673,9 +599,9 @@ mod tests {
                 west: 0.,
                 south: 0.,
             };
-            super::food_pavilion(&mut h, [54, 10], 63, snow);
+            super::kitchen::pavilion(&mut h, [54, 10], 63, snow);
             assert!(h.surface.positions.is_empty());
-            super::food_pavilion(&mut h, [54, 10], 64, snow);
+            super::kitchen::pavilion(&mut h, [54, 10], 64, snow);
             assert!(surface.positions.iter().all(|&[x, y, z]| x >= 0.
                 && x <= 64.
                 && y >= 0.
@@ -685,8 +611,20 @@ mod tests {
                 surface
                     .positions
                     .iter()
-                    .all(|&[_, y, z]| y >= 2.40 || z <= -4.6)
+                    .all(|&[x, y, z]| {
+                        let end_cap = !(2.0..=6.0).contains(&(x % 8.));
+                        let counter = z >= -1.76 && (y < 0.78 || end_cap && y <= 2.1);
+                        counter || z <= -4.6 || (y >= 2.4 && z <= -2.98)
+                    })
             );
+            for i in 0..8 {
+                let x = i as f32 * 8.;
+                for a in [x, x + 6.] {
+                    assert!(surface.positions.iter().any(|&[u, y, z]| {
+                        (a..a + 2.).contains(&u) && (1.2..2.1).contains(&y) && z >= -1.76
+                    }));
+                }
+            }
             assert!(surface.normals.iter().flatten().all(|n| n.is_finite()));
             assert!(
                 surface
@@ -694,7 +632,7 @@ mod tests {
                     .iter()
                     .zip(&surface.positions)
                     .any(|(c, p)| c[..3]==[0.94,0.85,0.68]
-                        && p[2] > -1.6
+                        && (-3.1..-2.98).contains(&p[2])
                         && p[1] > 2.7)
             );
         }

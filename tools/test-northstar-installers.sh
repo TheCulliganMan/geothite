@@ -22,6 +22,7 @@ test "$HOME" = "$(dirname "$0")"
 test "$XDG_DATA_HOME" = "$HOME/data"
 test "$(cat "$HOME/core-modular.crystalpack")" = '@VERSION@'
 echo 'Northstar release: @VERSION@'
+echo 'Northstar views: 2D + 3D'
 test "${FAIL_CHECK:-0}" = 0
 EOF
 

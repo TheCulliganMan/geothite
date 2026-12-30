@@ -1,9 +1,9 @@
 //! Verification-only rendered frames. Read external packs/saves; never modify
 //! them. Outputs belong under ignored target/, not in the shipped content.
 use anyhow::{Context, Result};
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::AssetRoot;
 use crystal_bevy::VisibleShellController;
-use crystal_runtime::CrystalRuntime;
+use crystal_runtime::StreamingPack;
 use geothite::{PaintedRenderer, RuntimeTextRenderer};
 use ratatui::style::Color;
 use std::path::PathBuf;
@@ -15,10 +15,9 @@ fn main() -> Result<()> {
             .context("terminal_art_eval PACK OUTPUT [SAVE…]")?,
     );
     let output = PathBuf::from(args.next().context("missing output directory")?);
-    let loaded = read_loaded_verified_compiled_game_pack(&pack)?;
-    let files = loaded.pack().runtime_files().clone();
     let root = AssetRoot::new(pack.parent().context("pack parent")?);
-    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+    let runtime = StreamingPack::open(&pack)?.into_runtime(&root)?.compact_for_play();
+    let assets = runtime.presentation_assets();
     let saves: Vec<_> = args.map(PathBuf::from).collect();
     let mut games = vec![(
         "room".to_owned(),
@@ -47,7 +46,7 @@ fn main() -> Result<()> {
         let checksum = snapshot.state_checksum.clone();
         let text = RuntimeTextRenderer::default().render(&snapshot);
         for (cols, rows) in [(80, 24), (120, 40), (160, 48)] {
-            let mut painter = PaintedRenderer::from_pack_assets(&files);
+            let mut painter = PaintedRenderer::from_runtime_assets(assets.clone());
             let coarse = painter.draw(&snapshot, &text, cols, rows, None, false, false);
             let before_viewport = painter.viewport;
             let fine = painter.draw_native(&snapshot, &text, cols, rows, None, false);

@@ -16,15 +16,22 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
     <script>
       // In a Northstar distribution only the shared navigation owns the player.
-      const publicPlayer = document.documentElement.hasAttribute('data-pixels-only');
+      const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
+      const publicPlayer = pixelsOnly || document.documentElement.hasAttribute('data-northstar-release');
+      const requested = new URLSearchParams(location.search);
+      const view = !pixelsOnly && requested.get('view') === '3d' ? '3d' : '2d';
       if (window === window.top && location.pathname === '/player.html') {
-        location.replace('/' + (publicPlayer ? '' : location.search) + (location.hash || '#play'));
+        const route = requested.has('view') ? '#play/' + view : '#play';
+        location.replace('/' + (publicPlayer ? '' : location.search) + (location.hash || route));
       } else if (publicPlayer) {
-        const online = self !== top && new URLSearchParams(location.search).get('multiplayer') === 'on';
+        const online = self !== top && requested.get('multiplayer') === 'on';
         if (window.frameElement && location.hash.startsWith('#geothite-save=')) {
           window.frameElement.northstarSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
         }
-        history.replaceState(null, '', location.pathname + '?multiplayer=' + (online ? 'on' : 'off') + '&view=2d');
+        const clean = new URLSearchParams({ multiplayer: online ? 'on' : 'off' });
+        if (pixelsOnly || requested.has('view')) clean.set('view', view);
+        if (view === '3d' && requested.get('renderer') === 'webgl') clean.set('renderer', 'webgl');
+        history.replaceState(null, '', location.pathname + '?' + clean);
       } else if (new URLSearchParams(location.search).get('flygon') === '1') {
         document.documentElement.classList.add('flygon-embedded');
       }
@@ -38,7 +45,7 @@
     <link rel="stylesheet" href="./player-customization.css?v=20261212">
     <link rel="stylesheet" href="./save-management.css?v=20261215">
     <link rel="stylesheet" href="./loading-progress.css?v=20261223-lake">
-    <link rel="stylesheet" href="./northstar-player.css?v=20261212-frame">
+    <link rel="stylesheet" href="./northstar-player.css?v=20261229-views">
     <script defer src="/northstar/lake.js?v=1"></script>
   </head>
   <body>
@@ -292,6 +299,18 @@
       <h2 id="error-title">Northstar couldn’t start</h2>
       <p id="startup-error-message"></p>
       <button id="retry-start" class="primary" type="button">Try again</button>
+      <button id="retry-webgl" type="button" hidden>Try 3D with WebGL</button>
+      <button id="recover-2d" type="button" hidden>Open in 2D</button>
+    </dialog>
+    <dialog id="load-3d" aria-labelledby="load-3d-title" aria-describedby="load-3d-message">
+      <header class="menu-header"><h2 id="load-3d-title">Switch to 3D</h2></header>
+      <div class="menu-body">
+        <p id="load-3d-message" role="status"></p>
+        <div class="view-actions">
+          <button type="button" data-stay autofocus>Stay in 2D</button>
+          <button type="button" data-switch class="primary" hidden>Save &amp; switch</button>
+        </div>
+      </div>
     </dialog>
     <div id="quick-actions">
       <button id="quick-saves" aria-label="Save games" title="Save games" aria-haspopup="dialog" type="button">
@@ -537,7 +556,8 @@
           </tbody>
         </table>
         <p class="touch-help">Hold the D-pad to move. Slide your thumb to turn.</p>
-        <details data-voxel-controls hidden><summary>3D camera</summary>
+        <details data-voxel-controls hidden><summary>3D view and camera</summary>
+          <p>Select 2D or 3D above the game, or press <kbd>F3</kbd>. Both views share your save.</p>
           <p>Drag to rotate and tilt. On a touchscreen, drag vertically to zoom in orbit or look around in first person. Pinch to zoom.</p>
           <p>On a trackpad, scroll sideways to rotate or vertically to zoom.</p>
         </details>
@@ -578,39 +598,49 @@
       import { mountGameAudio } from './audio-unlock.js?v=20261018-playback';
       import { mountTouchControls } from './touch-controls.js?v=20261212-3';
       import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
-      import { mountViewToggle } from './view-toggle.js?v=20261212-3';
-      import { mountSaveManagement } from './save-management.js?v=5';
+      import { mountSaveManagement } from './save-management.js?v=7';
+      import { savedRendererView } from './view-preference.js';
       import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
       import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261216-session';
       import { createMidiPreparation } from './audio-worker-client.js';
 
       import { loadPack, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261223-cache';
-      const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
+      const release = publicPlayer && !pixelsOnly;
+      const explicitView = new URLSearchParams(location.search).has('view');
+      if (release && !explicitView) {
+        const url = new URL(location.href);
+        let saved;
+        try { saved = savedRendererView(localStorage, true); } catch { /* Storage is optional for view selection. */ }
+        url.searchParams.set('view', saved === '3d' ? '3d' : '2d');
+        history.replaceState(null, '', url);
+      }
+      const wants3D = new URLSearchParams(location.search).get('view') === '3d';
+      const lightweight = pixelsOnly || (release && !wants3D);
+      if (release && wants3D) {
+        const recover = document.querySelector('#recover-2d');
+        recover.hidden = false;
+        recover.onclick = () => {
+          const url = new URL(location.href);
+          url.searchParams.set('view', '2d');
+          url.searchParams.delete('renderer');
+          location.replace(url);
+        };
+      }
       const assets = document.querySelector('meta[name="northstar-assets"]').dataset;
-      const downloadOptions = { idleMs: pixelsOnly ? 60_000 : 0 };
+      const downloadOptions = { idleMs: publicPlayer ? 60_000 : 0 };
+      const engineLabel = release && wants3D ? '3D engine' : 'Game engine';
       const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'),
-        ['Game engine', 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
-      const meshtasticBridge = !pixelsOnly && new URLSearchParams(location.search).get('multiplayer') === 'meshtastic'
+        [engineLabel, 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
+      const meshtasticBridge = !publicPlayer && new URLSearchParams(location.search).get('multiplayer') === 'meshtastic'
         ? (await import('./meshtastic.js')).prepareMeshtasticBridge({ global: globalThis, navigator, document, location }) : null;
-      const packRequests = new Map();
-      globalThis.__crystalFetchPack = url => {
-        const key = new URL(url, document.baseURI).href;
-        if (!packRequests.has(key)) {
-          packRequests.set(key, loadPack(key, { label: 'Game data', report: reportAsset, ...downloadOptions }, assets.pack)
-            .then(bytes => {
-              reportAsset({ label: 'Game data', loaded: bytes.byteLength, total: bytes.byteLength, phase: 'initializing' });
-              return bytes;
-            }));
-        }
-        return packRequests.get(key);
-      };
       const canvas = document.querySelector('canvas');
       mountDisplaySettings({ document, window });
       // Only Rust knows the pack's default and which preferences belong to it.
       // During startup, keep explicit choices in the URL until the renderer binds.
       let pendingRendererView;
-      mountViewNavigation({ document, location, history,
+      if (publicPlayer) document.querySelector('#view-navigation').hidden = true;
+      else mountViewNavigation({ document, location, history,
         allow3D: false,
         currentMode: () => pendingRendererView ?? new URLSearchParams(location.search).get('view') ??
           (location.pathname.startsWith('/tui') ? 'tui' : null),
@@ -757,12 +787,12 @@
         const clockReady = import('./server-clock.js')
           .then(({ startServerClock }) => startServerClock({ fetch }));
         const sessionReady = startOnlineSession({
-          url: location.href, pixelsOnly, document, window, crypto, fetch,
+          url: location.href, publicPlayer, pixelsOnly, document, window, crypto, fetch,
           get localStorage() { return window.localStorage; },
           get sessionStorage() { return window.sessionStorage; },
         });
         const [serverClock, session] = await Promise.all([clockReady, sessionReady]);
-        if (pixelsOnly || session.hosted) globalThis.__crystalHostedPlayerId = session.playerId;
+        if (publicPlayer || session.hosted) globalThis.__crystalHostedPlayerId = session.playerId;
         globalThis.__crystalServerClock = () => serverClock.sample();
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) serverClock.synchronize().catch(() => {});
@@ -773,8 +803,32 @@
           const { selectRendererBundle } = await import('./renderer-bundle.js');
           const bundle = await selectRendererBundle({ fetch, navigator, url: location.href, pixelsOnly });
           globalThis.__crystalRendererBundle = bundle;
-          const wasm = await import(bundle.module);
-          const workerPolicy = pixelsOnly ? { preview3D: false } : (await import('./cpu-worker-policy.js')).cpuWorkerPolicy({
+          // Some drivers expose an adapter but fail during device creation.
+          // A manual retry keeps the slot and any pending save handoff intact.
+          if (release && bundle.module.startsWith('./crystal-bevy-webgpu-')) {
+            const retry = document.querySelector('#retry-webgl');
+            retry.hidden = false;
+            retry.onclick = () => {
+              const url = new URL(location.href);
+              url.searchParams.set('renderer', 'webgl');
+              location.replace(url);
+            };
+          }
+          // Overlap the two immutable artwork transfers with WASM compilation.
+          // Rust consumes them in order after releasing the pack decoder.
+          for (const href of [bundle.models, bundle.people]) {
+            if (!href) continue;
+            const link = document.createElement('link');
+            Object.assign(link, { rel: 'preload', as: 'fetch', href, crossOrigin: 'anonymous' });
+            document.head.append(link);
+          }
+          const [wasm, camera, workers, shaders] = await Promise.all([
+            import(bundle.module),
+            lightweight ? null : import('./view-toggle.js?v=20261229'),
+            lightweight ? null : import('./cpu-worker-policy.js'),
+            lightweight ? null : import('./gpu-shaders.js'),
+          ]);
+          const workerPolicy = lightweight ? { preview3D: false } : workers.cpuWorkerPolicy({
             params: new URLSearchParams(location.search), wasm, storage: localStorage,
             embedded: document.documentElement.classList.contains('flygon-embedded'),
             workerSupported: typeof Worker === 'function' && typeof WebAssembly === 'object',
@@ -802,20 +856,35 @@
             });
             window.addEventListener('pagehide', () => actorWorker?.dispose(), { once: true });
           }
-          if (!pixelsOnly) {
-            const { installGpuShaderNormalization } = await import('./gpu-shaders.js');
-            installGpuShaderNormalization(wasm);
-          }
-          if (!startupError.open) await loadWasm(wasm.default, bundle.binary, 'Game engine', reportAsset, { ...downloadOptions, digest: assets.engine });
-          return { wasm, workerPolicy };
+          shaders?.installGpuShaderNormalization(wasm);
+          if (!startupError.open) await loadWasm(wasm.default, bundle.binary, engineLabel, reportAsset, { ...downloadOptions, digest: bundle.digest ?? assets.engine });
+          return { wasm, workerPolicy, camera };
         }
         await runWithPlayerLock(navigator.locks, session.playerId, async () => {
+          // Only this frame can resume a save-and-switch, and only after
+          // confirming the same slot and pack. A link cannot trigger Continue.
+          const resume = window.frameElement?.northstarResume;
+          if (release && resume?.playerId === session.playerId && resume.pack === assets.pack) {
+            globalThis.__crystalResumeAfterSwitch = true;
+          }
           const audioWorker = new Worker(new URL('./audio-worker.js', document.baseURI), { type: 'module', name: assets.audio });
           globalThis.__crystalPollMidi = createMidiPreparation(audioWorker, { onProgress: reportAsset });
-          // Rust reuses the in-flight pack request. Handle either failure now
-          // and give the game its full response window once both files arrive.
-          const [gameDataBytes, { wasm, workerPolicy }] = await Promise.all([
-            globalThis.__crystalFetchPack('./realtime-clock.browser.crystalpack').then(bytes => bytes.byteLength),
+          // Start one pack request alongside the engine. Give Rust ownership
+          // of the promise on first use, so JS can release its download buffer
+          // before WASM starts decoding the two 3D artwork catalogs.
+          const packUrl = new URL('./realtime-clock.browser.crystalpack', document.baseURI).href;
+          let pack = loadPack(packUrl, { label: 'Game data', report: reportAsset, ...downloadOptions }, assets.pack);
+          globalThis.__crystalFetchPack = url => {
+            if (!pack || new URL(url, document.baseURI).href !== packUrl) throw Error('Unexpected game pack request.');
+            const transfer = pack;
+            pack = null;
+            return transfer;
+          };
+          const [gameDataBytes, { wasm, workerPolicy, camera }] = await Promise.all([
+            pack.then(bytes => {
+              reportAsset({ label: 'Game data', loaded: bytes.byteLength, total: bytes.byteLength, phase: 'initializing' });
+              return bytes.byteLength;
+            }),
             loadEngine(),
           ]);
           if (startupError.open) return;
@@ -831,11 +900,8 @@
           // only after the actual game loop has produced its first observation.
           await createGameBridge(wasm, { timeoutMs: 120000 }).execute({ kind: 'observe' });
           if (startupError.open) return;
-          // The first observation proves Rust has consumed its owned pack.
-          // Keep only progress counts after startup, not the download buffer.
-          packRequests.clear();
           reportAsset({ label: 'Game data', loaded: gameDataBytes, total: gameDataBytes, phase: 'ready' });
-          if ((!pixelsOnly || session.playerId !== 'local') && !document.documentElement.classList.contains('flygon-embedded') && !meshtasticBridge) {
+          if ((!publicPlayer || session.playerId !== 'local') && !document.documentElement.classList.contains('flygon-embedded') && !meshtasticBridge) {
             const retry = document.querySelector('#retry-chat');
             const keyBindings = new AbortController();
             mountGameKeyBindings({ document, window, onInput, signal: keyBindings.signal });
@@ -857,7 +923,7 @@
             mountGameKeyBindings({ document, window, onInput });
           }
           mountPlayerCustomization(wasm, { document, window });
-          mountSaveManagement(wasm, { document, window });
+          const saves = mountSaveManagement(wasm, { document, window });
           if (session.hosted) {
             const safety = document.querySelector('#player-safety');
             safety.hidden = false;
@@ -873,17 +939,29 @@
               } finally { safety.disabled = false; }
             };
           }
-          viewControls = mountViewToggle(wasm, {
+          viewControls = camera?.mountViewToggle(wasm, {
             button: document.querySelector('#view-toggle'), canvas, storage: localStorage,
-            startIn2D: pixelsOnly || document.documentElement.classList.contains("flygon-embedded") || new URLSearchParams(location.search).get("view") === "2d",
+            startIn2D: document.documentElement.classList.contains("flygon-embedded") || new URLSearchParams(location.search).get("view") === "2d",
             startIn3D: workerPolicy.preview3D,
           });
-          mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D: workerPolicy.preview3D });
+          if (release && wants3D && !wasm.crystal_voxel_view_allowed?.()) {
+            throw new Error('The 3D renderer is unavailable. You can still play in 2D.');
+          }
+          const load3D = release && lightweight ? () => {
+            touchControls.releaseAll();
+            cancelAgentInput();
+            saves.switchTo3D({ playerId: session.playerId, pack: assets.pack });
+          } : null;
+          mountRendererViews(wasm, viewControls, {
+            document, window, canvas, startIn3D: workerPolicy.preview3D, load3D, explicitView,
+          });
+          if (release && window.frameElement) delete window.frameElement.northstarResume;
           if (startupError.open) return;
+          document.querySelector('#retry-webgl').hidden = true;
           document.querySelector('#loading').hidden = true;
           document.querySelector('#touch-controls').disabled = false;
           const bridge = createGameBridge(wasm);
-          if (!pixelsOnly && new URLSearchParams(location.search).get("flygon") === "1") {
+          if (!publicPlayer && new URLSearchParams(location.search).get("flygon") === "1") {
             window.__flygonGameBridge = bridge;
             window.__flygonActivateAudio = resumeAudio;
           }

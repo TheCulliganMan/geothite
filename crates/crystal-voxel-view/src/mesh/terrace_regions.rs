@@ -7,8 +7,10 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
-#[path = "terrace_regions/route2_south_ground.rs"]
-mod route2_south_ground;
+#[path = "terrace_regions/forest_margin.rs"]
+mod forest_margin;
+#[path = "terrace_regions/shore_rounding.rs"]
+pub(super) mod shore_rounding;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TerraceSourceRegion {
@@ -42,7 +44,10 @@ pub fn connected_source_terrace_datum(
         cache.push_back(entry);
         return result;
     }
-    let datum = build(map, regions, edges);
+    let mut datum = build(map, regions, edges);
+    super::wooded_terraces::lift_ground(regions, &mut datum);
+    super::north_exposed_piers::level_decks(regions, &mut datum);
+    super::park_basin::level_landings(regions, &mut datum);
     if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {
         if cache.len() == 4 {
             cache.pop_front();
@@ -110,6 +115,7 @@ fn build(
     let mut owners = vec![usize::MAX; w * h];
     let mut wet = vec![false; w * h];
     let mut native_outdoor_cells = vec![false; w * h];
+    let mut dry_contacts = vec![false; w * h];
     let mut barriers = Vec::new();
     let mut river = vec![false; w * h];
     for (owner, r) in regions.iter().enumerate() {
@@ -170,6 +176,20 @@ fn build(
             }
             owners[i] = owner;
             native_outdoor_cells[i] = native_outdoor;
+            // A single regional facade or rail stamp makes a whole sheet
+            // mixed. The adjacent ordinary trail and grove glyphs still
+            // need one common edge when the next town uses a native sheet.
+            dry_contacts[i] = native_outdoor
+                || (crate::minnesota::outdoors(&r.map)
+                    && matches!(s.tileset_id.as_ref(), "johto" | "johto_modern" | "kanto")
+                    && matches!(
+                        shape_for_source(s),
+                        CellShape::Flat
+                            | CellShape::PlaneAt { height: 0.0 }
+                            // A tree is raised, but the soil under it still
+                            // meets the next plot at the same corner.
+                            | CellShape::FacadeBand { solid: SolidKind::Tree, .. }
+                    ));
             let barrier = datum
                 .as_ref()
                 .is_some_and(|d| d.water_barrier_at(*p - origin));
@@ -249,7 +269,7 @@ fn build(
     }
     let original = levels.clone();
     for i in 0..w * h {
-        if wet[i] || !native_outdoor_cells[i] || owners[i] == usize::MAX {
+        if wet[i] || !dry_contacts[i] || owners[i] == usize::MAX {
             continue;
         }
         for (corner, d) in [IVec2::ZERO, IVec2::Y, IVec2::ONE, IVec2::X]
@@ -259,7 +279,7 @@ fn build(
             let vertex = point(i) + d;
             let group = terrace_levels::corner_domain(vertex, i, &index, &cuts)
                 .into_iter()
-                .filter(|&j| !wet[j] && native_outdoor_cells[j] && owners[j] != usize::MAX)
+                .filter(|&j| !wet[j] && dry_contacts[j] && owners[j] != usize::MAX)
                 .collect::<Vec<_>>();
             if !group.iter().any(|&j| owners[j] != owners[i]) {
                 continue;
@@ -294,7 +314,8 @@ fn build(
         })
         .collect::<Vec<_>>();
     terrace_datum::fit_shore_corners(w, h, &known, &wet, &mut levels);
-    route2_south_ground::extend(&native, regions, lo, size, &owners, &wet, &mut levels);
+    shore_rounding::slope(&native, regions, lo, size, &wet, &mut levels);
+    forest_margin::extend(&native, regions, lo, size, &owners, &wet, &mut levels);
     barriers.sort_unstable_by_key(|p| (p.y, p.x));
     barriers.dedup();
     let river_level = (0..w * h)

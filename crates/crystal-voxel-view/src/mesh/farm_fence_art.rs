@@ -5,8 +5,8 @@ const WOOD: [f32; 4] = [0.44, 0.255, 0.118, 1.];
 const GRAIN: [f32; 4] = [0.22, 0.11, 0.038, 1.];
 const CUT: [f32; 4] = [0.64, 0.42, 0.215, 1.];
 const SNOW: [f32; 4] = [0.87, 0.93, 0.96, 1.];
-pub(super) fn faces(winter: bool) -> Vec<Face> {
-    let mut o = Vec::new();
+pub(super) fn faces(winter: bool, grain: f32) -> Vec<Face> {
+    let mut o = Vec::with_capacity(if winter { 56 } else { 40 });
     let ring = |r: f32, y: f32, i: usize| {
         let a = std::f32::consts::TAU * (i % 8) as f32 / 8. + std::f32::consts::PI / 8.;
         [r * a.cos(), y, r * a.sin()]
@@ -15,8 +15,31 @@ pub(super) fn faces(winter: bool) -> Vec<Face> {
         let j = i + 1;
         let c = WOOD.map(|v| v * (0.80 + 0.055 * ((i * 3) % 7) as f32));
         let c = [c[0], c[1], c[2], 1.];
+        // Cut a tapering darker fiber into the face itself. An overlaid
+        // sliver would sink into the flared base and flicker near the cap.
+        let across = |r, h, t: f32| {
+            let a = ring(r, h, i);
+            let b = ring(r, h, j);
+            std::array::from_fn(|k| a[k] * (1. - t) + b[k] * t)
+        };
+        let mut strip = |a, b, c, d, paint| {
+            o.push(([
+                across(0.19, 0., b),
+                across(0.19, 0., a),
+                across(0.17, 1.26, c),
+                across(0.17, 1.26, d),
+            ], paint));
+        };
+        if i % 2 == 0 {
+            let a = 0.21 + 0.42 * (grain + i as f32 * 0.113).fract();
+            let b = a + 0.14 * (grain - 0.5);
+            strip(0., a, 0., b, c);
+            strip(a, a + 0.091, b, b + 0.045, GRAIN);
+            strip(a + 0.091, 1., b + 0.045, 1., c);
+        } else {
+            strip(0., 1., 0., 1., c);
+        }
         for (r0, y0, r1, y1, col) in [
-            (0.19, 0., 0.17, 1.26, c),
             (0.17, 1.26, 0.15, 1.39, CUT),
             (0.15, 1.39, 0.07, 1.48, CUT),
         ] {
@@ -39,16 +62,6 @@ pub(super) fn faces(winter: bool) -> Vec<Face> {
             ],
             CUT,
         ));
-        // Vertical wood grain is a narrow sliver within one real side.
-        if i % 2 == 0 {
-            let a = ring(0.174, 0.10, i);
-            let b = ring(0.174, 0.10, j);
-            let p = |t: f32, h: f32| [a[0] + (b[0] - a[0]) * t, h, a[2] + (b[2] - a[2]) * t];
-            o.push((
-                [p(0.48, 0.10), p(0.42, 0.10), p(0.42, 1.22), p(0.48, 1.22)],
-                GRAIN,
-            ));
-        }
         if winter {
             o.push((
                 [
@@ -77,8 +90,9 @@ mod tests {
     use super::*;
     #[test]
     fn faceted_post_is_small_and_snow_only_caps_the_top() {
-        let a = faces(false);
-        let b = faces(true);
+        let a = faces(false, 0.33);
+        let b = faces(true, 0.33);
+        assert_ne!(a, faces(false, 0.70));
         assert!(a.len() >= 36 && b.len() == a.len() + 16);
         for (q, c) in a.iter().chain(&b) {
             assert!(

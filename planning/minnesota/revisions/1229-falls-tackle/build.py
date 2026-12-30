@@ -22,18 +22,23 @@ def stand():
     for x in (5,25):d.rectangle((x,28,x+2,30),fill=3)
     return a,d
 tank,d=stand()
-# Transparent aquarium front, lid plane, gravel and two dark native
-# fish-shaped silhouettes, rather than a flat fish advertisement.
+# Pikeling's light flank marks and Jiglet's ring, hook and pendants.
 d.polygon([(4,6),(9,3),(28,3),(29,7),(26,9),(4,9)],fill=1,outline=3)
 d.rectangle((4,9,28,21),fill=2,outline=3)
 d.rectangle((6,10,26,19),fill=1)
 d.line((7,10,24,10),fill=0)
 d.line((6,18,10,19,14,18,20,19,25,18),fill=3)
-for x,y in [(11,14),(20,16)]:
-    d.polygon([(x-3,y),(x,y-2),(x+3,y),(x,y+2),(x-3,y),(x-5,y-2),(x-5,y+2)],fill=3)
-    d.point((x+2,y),fill=0)
-for x,y in [(8,11),(18,12),(23,11)]:d.point((x,y),fill=0)
-d.line((7,19,7,16),fill=3);d.line((24,19,24,16),fill=3)
+for y,row in enumerate((
+    "110131111111113311133",
+    "311323331111130311113",
+    "133202033111113333131",
+    "132322303311130022311",
+    "133022302031130322331",
+    "311323003311323333203",
+    "131131131111031111133",
+),11):
+    for x,pixel in enumerate(row,6):
+        d.point((x,y),fill=int(pixel))
 rack,d=stand()
 # Real standing rod rack, tip guides, raised lower sockets, threaded reels.
 d.rectangle((3,4,29,21),fill=1,outline=3)
@@ -92,7 +97,7 @@ specs=[
  ("TackleNets",nets,6,2,["nets","displaybait","lakeShelfB","lakeShelfB"],["1111","1177","1111","7111"]),
  ("TackleOars",oars,8,2,["lakeOarsA","lakeOarsB","lakeOarsC","lakeOarsD"],["1115","1511","1111","1111"]),
  ("TackleLures",lures,2,6,["districtTackleRackA","districtTackleRackB","districtTackleRackC","districtTackleRackD"],["1155","1155","3311","5511"]),
- ("TackleCounter",counter,8,6,["leftBenchtrout","rightBenchreel","leftApronjar","rightApronbait"],["1111","1111","1111","1111"]),
+ ("TackleCounter",counter,8,6,["leftBenchrillbow","rightBenchreel","leftApronjar","rightApronbait"],["1111","1111","1111","1111"]),
 ]
 new={}
 for name,a,x,y,old,inks in specs:

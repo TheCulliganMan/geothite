@@ -144,7 +144,10 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
       saveCamera();
     },
     setEnabled(value) {
-      enabled = allow3D && Boolean(value); update();
+      const next = allow3D && Boolean(value);
+      if (enabled === next) return;
+      enabled = next;
+      update();
       if (!northstar) storage.setItem(VIEW_KEY, String(enabled));
     },
     cycleCamera() {

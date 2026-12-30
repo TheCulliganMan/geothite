@@ -10,7 +10,6 @@ mod facades;
 mod heritage;
 mod institutions;
 mod lift_bridge;
-mod outfitters;
 
 #[derive(Clone, Copy)]
 struct Plot {
@@ -93,7 +92,8 @@ fn append_district(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Plot) 
     let [x, y] = lot.origin();
     let origin = [x - site.left as i32, y - site.top as i32];
     let material = match lot.kind {
-        Kind::LoggingMuseum | Kind::Millwright | Kind::Library | Kind::Cabin
+        Kind::Press | Kind::Study | Kind::League | Kind::Minneapolis(_)
+        | Kind::LoggingMuseum | Kind::Millwright | Kind::Library | Kind::Cabin
         | Kind::Weather | Kind::Tackle | Kind::Warming | Kind::Cafe => GroundMaterial::Pavers,
         _ => GroundMaterial::Path,
     };
@@ -112,9 +112,6 @@ fn append_district(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Plot) 
         Kind::Locks | Kind::Weather => {
             institutions::append(&mut h, lot.kind == Kind::Weather, snow, w, d);
         }
-        Kind::Harbor | Kind::Portage => {
-            outfitters::append(&mut h, lot.kind == Kind::Harbor, snow, w, d);
-        }
         Kind::LoggingMuseum => {
             super::visitor_center::sculpted_hall(&mut h, false, snow, w, d);
         }
@@ -132,6 +129,7 @@ fn append_district(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Plot) 
     let range = start..end;
     mesh.solid.cutaway_ranges.push(range.clone());
     mesh.depth_coverage_solid_ranges.push(range.clone());
+    mesh.coverage_fade_ranges.push(range.clone());
     mesh.rigid_buildings
         .push(super::super::rigid_buildings::Building {
             vertices: range,
@@ -172,6 +170,33 @@ mod tests {
         append_landmarks(&mut mesh, frame, &cells, &grid, &mut claimed);
         assert_eq!(claimed, reserved);
         (mesh, claimed)
+    }
+
+    #[test]
+    fn outfitter_stock_and_snow_fit_their_original_lots() {
+        for kind in [Kind::Harbor, Kind::Portage] {
+            assert!(facades::ready(kind));
+            let grid = GridGeometry {
+                width: 12,
+                height: 8,
+                origin_x: 0.,
+                origin_z: -64.,
+                tile_width: 8.,
+                tile_height: 8.,
+            };
+            let mut clear = 0;
+            for snow in [false, true] {
+                let mut surface = SurfaceMeshData::default();
+                let mut house = Structure { surface: &mut surface, grid: &grid, west: 0., south: 0. };
+                facades::install(&mut house, kind, snow);
+                assert!(surface.indices.len() > 20_000);
+                assert!(surface.positions.len() > clear);
+                clear = surface.positions.len();
+                assert!(surface.positions.iter().all(|&[x, h, z]| {
+                    (0.0..=96.).contains(&x) && (0.0..=75.).contains(&h) && (-64.0..=0.).contains(&z)
+                }));
+            }
+        }
     }
 
     #[test]
@@ -477,10 +502,10 @@ fn northern_landmarks_exactly_keep_public_bridge_deck_walkable() {
         if l.works == Works::Span {
             use bevy::prelude::Vec3;
             use crate::occluder_fade as fade;
-            assert_eq!(mesh.solid.cutaway_ranges.len(), 35);
+            assert_eq!(mesh.solid.cutaway_ranges.len(), 40);
             assert!(mesh.depth_coverage_solid_ranges.is_empty());
             let (opaque, groups) = fade::prepare(mesh.solid.clone());
-            assert_eq!(groups.len(), 35);
+            assert_eq!(groups.len(), 40);
             assert!(!opaque.indices.is_empty());
             assert!(opaque.positions.iter().any(|p| p[1] == 0.));
             assert!(fade::prepared_reveal_policies(&groups).iter().all(|&(coverage, depth, _)| !coverage && !depth));

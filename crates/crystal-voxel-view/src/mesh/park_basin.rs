@@ -11,7 +11,7 @@ use crystal_render_api::VisualWorldFrame;
 const MAP: &str = "MnR04C00R00";
 #[path = "north_pool.rs"]
 mod north_pool;
-pub(super) use north_pool::resolve_profiles as resolve_north_profiles;
+pub(super) use north_pool::{level_landings, resolve_profiles as resolve_north_profiles};
 pub(super) use north_pool::OWNER as NORTH_POOL_LANDSCAPE;
 /// Temporary CPU-only ownership label on the sculpture's actual vertices.
 /// Cleared before final shader/vertex publication.

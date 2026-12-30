@@ -89,11 +89,59 @@ pub(super) fn plank(panel: &Panel, out: &mut SurfaceMeshData, x: i32, index: usi
     }
 }
 
-// The recessed lower rubbing board reaches as deep as the piles. The
-// illustrated source deck slopes down behind it, below the upper stringer.
+// Each course laps over the next. Share the depth profile around the
+// miter and leave intermediate bays open where the next panel continues.
+fn cedar_siding(panel: &Panel, out: &mut SurfaceMeshData, end: bool) {
+    let profile = |y: f32, radius: f32| {
+        let far = if end { 4. + radius } else { 4. };
+        [
+            [0., y, 4. + radius],
+            [far, y, 4. + radius],
+            [far, y, -radius],
+            [0., y, -radius],
+        ]
+    };
+    let courses = [
+        [0.226, 0.118, 0.062],
+        [0.185, 0.095, 0.054],
+        [0.141, 0.078, 0.049],
+        [0.094, 0.063, 0.052],
+    ];
+    let start = -0.50;
+    let drop = (start - PILE_BOTTOM) / courses.len() as f32;
+    let mut upper = profile(start, 0.031);
+    for (i, paint) in courses.into_iter().enumerate() {
+        let bottom = start - (i + 1) as f32 * drop;
+        for (height, depth, light, shade) in [
+            (bottom + drop - 0.055, 0.051, 0.43, 0.81),
+            (bottom + 0.034, 0.068, 0.81, 1.08),
+            (bottom, 0.031, 1.08, 0.43),
+        ] {
+            let lower = profile(height, depth);
+            for a in 0..3 {
+                if a == 1 && !end {
+                    continue;
+                }
+                let b = a + 1;
+                face(
+                    panel,
+                    out,
+                    [upper[a], lower[a], lower[b], upper[b]],
+                    paint,
+                    [light, shade, shade, light],
+                );
+            }
+            upper = lower;
+        }
+    }
+}
+
+// A continuous backing seals the slope of the illustrated deck behind
+// the boards, even where the terrace drops below the waterline.
 fn fascia(panel: &Panel, out: &mut SurfaceMeshData, end: bool) {
+    cedar_siding(panel, out, end);
     for (inner, outer, bottom, top, paint) in [
-        (0.08, 0.049, PILE_BOTTOM, -0.31, [0.088, 0.053, 0.037]),
+        (0.08, 0.018, PILE_BOTTOM, -0.31, [0.088, 0.053, 0.037]),
         (0.03, 0.072, -0.51, -0.365, [0.18, 0.086, 0.049]),
         (0.06, 0.087, -0.338, 0.052, [0.31, 0.134, 0.061]),
         (0.125, 0.102, -0.062, 0.085, [0.44, 0.216, 0.099]),
@@ -121,7 +169,9 @@ fn pile(panel: &Panel, out: &mut SurfaceMeshData, z: f32) {
     };
     let mut lower = ring(0.194, PILE_BOTTOM);
     for (radius, top, color, shade) in [
-        (0.185, 0.19, [0.32, 0.15, 0.069], 0.25),
+        (0.190, -1.22, [0.135, 0.074, 0.052], 0.53),
+        (0.188, -0.96, [0.241, 0.115, 0.059], 0.55),
+        (0.185, 0.19, [0.32, 0.15, 0.069], 0.75),
         (0.203, 0.21, IRON, 0.86),
         (0.203, 0.284, IRON, 0.96),
         (0.185, 0.297, [0.16, 0.18, 0.16], 0.93),

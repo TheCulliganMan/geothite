@@ -3,6 +3,9 @@
 use super::*;
 use bevy::math::Vec2;
 
+#[path = "swim_lines.rs"]
+mod swim_lines;
+
 pub(super) const LABEL: &str = "outdoor/buoy-course";
 
 pub(super) fn source(s: &VisualTileSource) -> bool {
@@ -151,6 +154,7 @@ pub(super) fn append_from_frame(
         planes.push((q, i));
     }
     let mut consumed = std::collections::HashSet::new();
+    let mut line = swim_lines::Line::default();
     for (q, i) in planes {
         if consumed.contains(&i) {
             continue;
@@ -191,7 +195,9 @@ pub(super) fn append_from_frame(
             )
         });
         let at = origin + bevy::prelude::IVec2::new((i % g.width) as i32, (i / g.width) as i32);
-        if !super::atlas_harbor::channel_marker(&mut mesh.solid, map, at, [w, water, n], g) {
+        if swim_lines::Line::accepts(map) {
+            line.add(i, center, radius, swatches, FloatPose::at(map, at.to_array()));
+        } else if !super::atlas_harbor::channel_marker(&mut mesh.solid, map, at, [w, water, n], g) {
             float_posed(
                 &mut mesh.textured,
                 center,
@@ -208,6 +214,9 @@ pub(super) fn append_from_frame(
         }
         mesh.authored_cells[i] = Some(LABEL);
         consumed.insert(i);
+    }
+    if let Some(frame) = frame {
+        line.append(mesh, frame, cells, g);
     }
     let raised = consumed
         .iter()
@@ -326,11 +335,13 @@ fn retire_raised_banks(
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct FloatPose {
     linear: bevy::math::Mat3,
+    inland: bool,
 }
 impl FloatPose {
     #[cfg(test)]
     const NEUTRAL: Self = Self {
         linear: bevy::math::Mat3::IDENTITY,
+        inland: false,
     };
     fn at(map: &str, [x, z]: [i32; 2]) -> Self {
         let seed = map.bytes().fold(0x6b8b_4567u32, |h, b| {
@@ -347,6 +358,7 @@ impl FloatPose {
             * bevy::prelude::Quat::from_rotation_x((unit(2) - 0.5) * 0.16)
             * bevy::prelude::Quat::from_rotation_z((unit(3) - 0.5) * 0.16);
         Self {
+            inland: crate::minnesota::outdoors(map),
             linear: bevy::math::Mat3::from_quat(rotation)
                 * bevy::math::Mat3::from_diagonal(Vec3::new(
                     0.90 + unit(4) * 0.10,
@@ -374,19 +386,33 @@ fn float_posed(
     // native white/blue float a molded body. No hole through to the sea.
     // Six rings plus two closed quad fans retain the old 96-quad budget.
     const SIDES: usize = 16;
-    const PROFILE: [(f32, f32); 6] = [
-        (-0.18, 0.38),
-        (-0.045, 0.84),
-        (0.035, 0.94),
-        (0.085, 1.),
-        (0.225, 0.64),
-        (0.30, 0.20),
-    ];
+    // Inland courses use a smaller barrel with an exposed flotation
+    // collar, a pale band and a recessed plug. Keep the painted footprint
+    // centered and use the two actual swatches from each source float.
+    let profile = if pose.inland {
+        [
+            (-0.18, 0.38),
+            (-0.045, 0.67),
+            (0.067, 0.82),
+            (0.125, 0.81),
+            (0.211, 0.62),
+            (0.30, 0.25),
+        ]
+    } else {
+        [
+            (-0.18, 0.38),
+            (-0.045, 0.84),
+            (0.035, 0.94),
+            (0.085, 1.),
+            (0.225, 0.64),
+            (0.30, 0.20),
+        ]
+    };
     let circle: [Vec2; SIDES] = std::array::from_fn(|i| {
         let angle = i as f32 * std::f32::consts::TAU / SIDES as f32;
         Vec2::new(angle.cos(), angle.sin())
     });
-    let local: [[Vec3; SIDES]; 6] = PROFILE
+    let local: [[Vec3; SIDES]; 6] = profile
         .map(|(y, r)| circle.map(|c| Vec3::new(c.x * radius * r, y * tile, c.y * radius * r)));
     let extent = local
         .iter()
@@ -410,14 +436,20 @@ fn float_posed(
     let point = |p: Vec3| (center + linear * p).to_array();
     let normal = |n: Vec3| (normal_matrix * n).normalize().to_array();
     let normals: [[Vec3; SIDES]; 6] = std::array::from_fn(|ring| {
-        let (before, after) = (PROFILE[ring.saturating_sub(1)], PROFILE[(ring + 1).min(5)]);
+        let (before, after) = (profile[ring.saturating_sub(1)], profile[(ring + 1).min(5)]);
         let (dy, dr) = ((after.0 - before.0) * tile, (after.1 - before.1) * radius);
         circle.map(|c| Vec3::new(c.x * dy, -dr, c.y * dy).normalize())
     });
-    let mut quad = |p: [Vec3; 4], n: [Vec3; 4], blue: bool| {
+    let mut quad = |p: [Vec3; 4], n: [Vec3; 4], blue: bool, band: usize| {
         let first = out.positions.len();
         let swatch = crate::scenery_finish::source_buoy_uv(paint[usize::from(blue)]);
-        let value = if blue { 0.68 } else { 0.85 };
+        let value = if pose.inland {
+            [0.39, 0.54, 0.76, 1.13, 0.82, 0.48][band]
+        } else if blue {
+            0.68
+        } else {
+            0.85
+        };
         append_quad_colors(
             out,
             p.map(point),
@@ -443,7 +475,8 @@ fn float_posed(
                     normals[ring + 1][j],
                     normals[ring][j],
                 ],
-                ring < 2,
+                ring < 2 || (pose.inland && ring == 4),
+                ring,
             );
         }
     }
@@ -479,6 +512,7 @@ fn float_posed(
                     cap_normal(order[2]),
                 ],
                 true,
+                5,
             );
         }
     }

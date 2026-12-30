@@ -148,13 +148,19 @@ impl Figure {
             }
         }
         let last = rings.len() - 1;
+        let fallback = rotation * Vec3::Z;
         let idx = |j: usize, i: usize| start + j * sections + (i % sections);
         let point = |j, i| Vec3::from_array(self.positions[idx(j, i)]);
         for j in 0..=last {
             for i in 0..sections {
                 let right = point(j, i + 1) - point(j, i + sections - 1);
-                let up = point((j + 1).min(last), i) - point(j.saturating_sub(1), i);
-                let mut normal = right.cross(up).normalize();
+                // A narrow bevel next to a long sleeve should contribute
+                // its slope even when the rings are spaced very unevenly.
+                let p = point(j, i);
+                let before = p - point(j.saturating_sub(1), i);
+                let after = point((j + 1).min(last), i) - p;
+                let up = before.normalize_or_zero() + after.normalize_or_zero();
+                let mut normal = right.cross(up).normalize_or(fallback);
                 if j == 0 || j == last {
                     normal =
                         (normal + rotation * Vec3::Y * if j == 0 { -0.6 } else { 0.6 }).normalize();
@@ -274,10 +280,24 @@ impl Figure {
             }
         }
         let at = |x, y| Vec3::from_array(self.positions[start + y * stride + x]);
+        // A closed patch repeats its edge for the lining and trim. Use
+        // both neighbors there so the cel boundary crosses uninterrupted.
+        // A slit or a patch tapering to a point stays open along that axis.
+        let around = cols > 2 && (0..=rows).all(|y| at(0, y).abs_diff_eq(at(cols, y), 1e-5));
+        let across = rows > 2 && (0..=cols).all(|x| at(x, 0).abs_diff_eq(at(x, rows), 1e-5));
+        let neighbors = |i: usize, last: usize, closed: bool| {
+            if closed && (i == 0 || i == last) {
+                (last - 1, 0, 1)
+            } else {
+                (i.saturating_sub(1), i, (i + 1).min(last))
+            }
+        };
         for y in 0..=rows {
+            let (bottom, row, top) = neighbors(y, rows, across);
             for x in 0..=cols {
-                let dx = at((x + 1).min(cols), y) - at(x.saturating_sub(1), y);
-                let dy = at(x, (y + 1).min(rows)) - at(x, y.saturating_sub(1));
+                let (left, col, right) = neighbors(x, cols, around);
+                let dx = at(right, row) - at(left, row);
+                let dy = at(col, top) - at(col, bottom);
                 let n = dx.cross(dy).normalize_or(Vec3::Z);
                 self.normals.push((if reverse { -n } else { n }).to_array());
                 if y < rows && x < cols {
@@ -327,5 +347,34 @@ impl Stitch {
     pub fn lit(mut self, factor: f32) -> Self {
         self.light = factor;
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::PI;
+
+    use bevy::math::Vec3;
+
+    use super::{Figure, HEAD, Stitch};
+
+    #[test]
+    fn wrapped_fabric_shares_normals_but_open_edges_remain_independent() {
+        let mut m = Figure::default();
+        m.hoop(HEAD, 0xffffff, Vec3::ZERO, 0.45, 0.36, 0.04);
+        for row in 0..=8 {
+            assert_eq!(m.normals[row * 25], m.normals[row * 25 + 24]);
+        }
+        for col in 0..=24 {
+            assert_eq!(m.normals[col], m.normals[8 * 25 + col]);
+        }
+
+        let start = m.normals.len();
+        m.fabric(8, 1, false, |i, j| {
+            let (x, z) = (PI * i as f32 / 8.).sin_cos();
+            Stitch::new(Vec3::new(x, j as f32, z), HEAD, 0xffffff)
+        });
+        assert!(m.normals[start][2] > 0.9);
+        assert!(m.normals[start + 8][2] < -0.9);
     }
 }

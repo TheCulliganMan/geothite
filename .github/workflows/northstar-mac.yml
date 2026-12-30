@@ -157,7 +157,10 @@ jobs:
           lipo "$app/Contents/MacOS/Northstar" -verify_arch arm64 x86_64
           test ! -d "$app/Contents/Resources/player"
           "$app/Contents/MacOS/Northstar" --check-installation | tee installed.log
-          if [[ -n "$BUILD" ]]; then grep -Fx "Northstar release: $release" installed.log; fi
+          if [[ -n "$BUILD" ]]; then
+            grep -Fx "Northstar release: $release" installed.log
+            grep -Fx "Northstar views: 2D + 3D" installed.log
+          fi
           if "$app/Contents/MacOS/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1 --multiplayer-player-id 1 --multiplayer-player-name test; then exit 1; fi
           if [[ -n "$BUILD" ]]; then diff -qr dist/Northstar.app "$app"; fi
       - name: Launch the installed game in a disposable home

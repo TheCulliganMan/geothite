@@ -68,7 +68,7 @@
   </button>
   <div id="links" role="group" aria-labelledby="downloads-heading">
     <div class="downloads-info">
-      <span id="downloads-heading">Play offline</span>
+      <span id="downloads-heading">Play offline · 2D &amp; 3D</span>
       <a href="/downloads/SHA256SUMS.txt" aria-label="SHA-256 checksums" target="_blank" rel="noopener">SHA-256</a>
     </div>
     <a href="/downloads/Northstar-Linux-x86_64.run" download aria-label="Download for Linux / Steam Deck (x86-64, RUN installer)" title="Single-player game with automatic updates. Run sh Northstar-Linux-x86_64.run to install.">
@@ -94,11 +94,12 @@
         <path fill="#56a4ed" d="M3 13h8v8H3Z"/><path fill="#7d8ee2" d="M13 13h8v8h-8Z"/>
       </svg><span><strong>Windows</strong><small>64-bit · EXE installer</small></span>
     </a>
+    <p class="download-views">Each installer includes both views. Press <kbd>F3</kbd> to switch, or choose <b>Graphics</b> in Desktop Settings.</p>
     <details>
       <summary>Set up Steam Deck and automatic updates</summary>
       <p>In Desktop Mode, download the Linux installer. Open Konsole in your Downloads folder and run <code>sh Northstar-Linux-x86_64.run</code>.</p>
       <p>In Steam, choose <b>Add a Non-Steam Game</b> and select Northstar. To browse for it, press Ctrl+H and choose <code>~/.local/share/northstar/Northstar</code>. Use a Gamepad layout and leave forced compatibility off.</p>
-      <p>Click the right stick (R3) or press F2 for Desktop Settings. Move down three rows to <b>Automatic Updates</b>. Press A or Enter to toggle it. Choose <b>Check for Updates</b> just below it to check now.</p>
+      <p>Click the right stick (R3) or press F2 for Desktop Settings. Select <b>Automatic Updates</b> and press A or Enter to toggle it. Choose <b>Check for Updates</b> to check now.</p>
       <p>Updates download automatically by default. Choose Restart to update on the title screen, or keep playing until your next launch.</p>
     </details>
     <details>
@@ -435,7 +436,7 @@
     <div class="actions">
       <div class="launch">
         <a id="play" href="#play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 0h2v1h2v2h3v2h3v2h3v2h-3v2H9v2H6v2H4v1H2Z"/></svg><span>Play</span></a>
-        <button id="options" aria-label="Other ways to play" aria-expanded="false" aria-controls="modes"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M0 0h3v2h2v2h4V2h2V0h3v3h-2v2h-2v2H8v1H6V7H4V5H2V3H0Z"/></svg></button>
+        <button id="options" aria-label="Other ways to play" title="Choose a view or play online" aria-expanded="false" aria-controls="modes"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M0 0h3v2h2v2h4V2h2V0h3v3h-2v2h-2v2H8v1H6V7H4V5H2V3H0Z"/></svg></button>
         <div id="modes" hidden>
           <a href="#play/3d">Play in 3D</a>
           <a href="#play/2d">Play in 2D</a>
@@ -510,7 +511,7 @@
 <div><dt>Select</dt><dd>Backspace</dd></div>
 <div><dt>Open chat</dt><dd>Space</dd></div>
 <div><dt>Look around</dt><dd>Drag</dd></div>
-<div><dt>Change view</dt><dd>2D · 3D · TUI</dd></div>
+<div><dt>Change view</dt><dd>F3 · 2D · 3D · TUI</dd></div>
 </dl>
 <p>Use the navigation above to explore without closing your game. Save from the Start menu before leaving. Use Save games to download a backup before switching browsers or devices.</p>
 </dialog>

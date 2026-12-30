@@ -250,7 +250,7 @@ fn painted_cast_portraits_preserve_explicit_alpha_and_costume_highlights() -> Re
         painter.portrait_asset(&mut buffer, &base, false, area);
         // The Cast pack keeps the four-ink bank under every color companion.
         // Decode the original independently of the cached color sprite.
-        painter.assets.as_mut().context("local cache")?.remove(path);
+        painter.fixture_files.as_mut().context("local cache")?.remove(path);
         let (revised, color) = painter.character_art(&base).context("indexed cast")?;
         assert!(color, "expected color revision for {stem}");
         assert_eq!(revised, pixels, "indexed portrait for {stem}");

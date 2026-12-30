@@ -6,15 +6,19 @@ use std::ops::Range;
 
 use bevy::prelude::Vec3;
 
+use super::dense_screen;
 use super::native_crown::NativeCrown;
 use super::{Canopy, Tree, caps, radial, vertex};
 use crate::mesh::SurfaceMeshData;
 
-/// Independent, closed fans follow the main crown. Conifers also keep
-/// their lowest whorl as part of the main silhouette.
+/// Secondary geometry shares the primary crown's rooted frame and wind.
 pub(crate) enum CrownDetail {
     FullOnly,
     Native(NativeCrown),
+    Seasonal {
+        first: [usize; 2],
+        layers: [&'static [[usize; 2]]; 3],
+    },
     AuthoredLod {
         vertices: usize,
         root_indices: usize,
@@ -40,6 +44,9 @@ impl CrownDetail {
     pub(crate) fn distant(self, full: &SurfaceMeshData) -> Option<SurfaceMeshData> {
         if let Self::Native(crown) = self {
             return Some(crown.distant(full));
+        }
+        if let Self::Seasonal { first, layers } = self {
+            return Some(super::native_crown::seasonal(full, first, layers));
         }
         if let Self::AuthoredLod {
             vertices,
@@ -110,131 +117,100 @@ impl Canopy {
         first: usize,
         tree: Tree,
     ) -> CrownDetail {
-        match tree {
-            Tree::AtlasSpruce | Tree::AtlasCedar | Tree::SnowAtlasCedar => {
-                self.whorls(mesh, first, matches!(tree,Tree::AtlasCedar|Tree::SnowAtlasCedar))
-            }
-            _ => {
-                // Leaves sculpt the existing broadleaf crown in place and
-                // append only small terminal sprays beyond this boundary.
-                let detail = CrownDetail::before_fans(mesh);
-                self.leaves(mesh, first, tree);
-                detail
-            }
-        }
+        self.whorls(mesh, first, matches!(tree, Tree::AtlasCedar | Tree::SnowAtlasCedar))
     }
 
     fn whorls(&self, mesh: &mut SurfaceMeshData, first: usize, cedar: bool) -> CrownDetail {
-        // The five courses of a cedar sweep up along a narrow leader.
-        // Spruce skirts flare out and droop at the ends of the long limbs.
-        let width = self.width * if cedar { 0.87 } else { 1.03 };
-        let drift = radial(self.phase) * width * if cedar { 0.123 } else { 0.073 };
-        for p in &mut mesh.positions[first..] {
-            let local = Vec3::from_array(*p) - self.root;
+        let width = self.width * if cedar { 0.92 } else { 1.04 };
+        let drift = radial(self.phase) * width * if cedar { 0.10 } else { 0.072 };
+        let green = if cedar {
+            Vec3::new(0.061, 0.243, 0.136)
+        } else {
+            Vec3::new(0.044, 0.193, 0.121)
+        };
+
+        // Keep the planted model's bole and interior shade. Pull the solid
+        // skirts back behind the boughs so daylight breaks through the tips.
+        for i in first..mesh.positions.len() {
+            let local = Vec3::from_array(mesh.positions[i]) - self.root;
             let h = local.y / self.height;
+            if h <= 0. {
+                continue;
+            }
             let side = local.with_y(0.);
-            let r = side.length() / self.width;
-            if h > 0. {
-                let skirt = (r * 3.5).min(1.);
-                let fold = (side.dot(drift) * 25. / self.width.powi(2) + h * 9.).sin();
-                let rise = skirt * (fold * 0.024 + if cedar { 0.045 } else { -0.017 });
-                *p = (self.root
-                    + local
-                    + drift * h * h
-                    + side * (width / self.width - 1. + fold * 0.092) * skirt
-                    + Vec3::Y * self.height * rise)
-                    .to_array();
+            let skirt = (side.length() * 4. / self.width).min(1.);
+            let fold = (side.dot(drift) * 32. / width.powi(2) + h * 11.).sin();
+            let leader = ((h - 0.70) / 0.3).clamp(0., 1.);
+            let scale = 1. - (0.60 + 0.17 * leader - 0.085 * fold) * skirt;
+            let rise = self.height * (skirt * (0.032 * fold + if cedar { 0.014 } else { -0.019 })
+                - 0.066 * leader);
+            mesh.positions[i] = (self.root + drift * h * h + side * scale
+                + Vec3::Y * (local.y + rise))
+                .to_array();
+            let paint = &mut mesh.colors[i];
+            if paint[1] > paint[0] && paint[1] > paint[2] {
+                let n = Vec3::from_array(mesh.normals[i]);
+                let round = (side / width + Vec3::Y * 0.18).normalize();
+                mesh.normals[i] = n.lerp(round, 0.58).normalize().to_array();
+                let pigment = green * (0.50 + h * 0.43 + fold * 0.066);
+                for (channel, tint) in paint[..3].iter_mut().zip(pigment.to_array()) {
+                    *channel = *channel * 0.16 + tint * 0.84;
+                }
             }
         }
-        let green = if cedar {
-            Vec3::new(0.048, 0.269, 0.169)
-        } else {
-            Vec3::new(0.044, 0.197, 0.125)
-        };
-        let mut detail = CrownDetail::FullOnly;
-        for row in 0..5 {
-            let h = 0.219 + row as f32 * 0.141;
-            let span = width * (0.71 - row as f32 * 0.103);
-            let count = 5 - row / 2;
-            for branch in 0..count {
-                let turn = self.phase + row as f32 * 2.4 + TAU * branch as f32 / count as f32;
-                let axis = radial(turn);
+
+        // Follow a climbing spiral. Offset each branch vertically and bend
+        // its tip independently, including the two forks along the leader.
+        let outline = if cedar { &dense_screen::CEDAR } else { &dense_screen::SPRUCE };
+        let mut forks = Vec::with_capacity(44);
+        for (row, count) in [7, 7, 6, 6, 5, 5, 4, 3].into_iter().enumerate() {
+            let level = row as f32 / 7.;
+            let span = width * (0.64 - 0.49 * level.powf(1.32));
+            for j in 0..count {
+                let step = j as f32 / count as f32;
+                let turn = self.phase + row as f32 * 2.399_963 + TAU * step;
                 let bias = (turn * 3.61 + self.phase).sin();
-                let origin = self.root + drift * h * h + Vec3::Y * self.height * h;
-                let join = origin + axis * span * 0.23 + Vec3::Y * self.height * 0.124;
-                let end = origin
-                    + axis * span * (1.09 + 0.18 * bias)
-                    + Vec3::Y * self.height * (0.046 * bias + if cedar { 0.064 } else { -0.026 });
-                let pigment = green * (0.35 + h * 1.32 + 0.093 * bias);
-                fan(
-                    mesh,
-                    join,
-                    end,
-                    span * if cedar { 0.254 } else { 0.336 },
-                    pigment,
+                let fork = (turn * 2.17 - 1.8 * self.phase).cos();
+                let axis = radial(turn + 0.13 * fork);
+                let h = 0.231 + 0.635 * level + 0.054 * (step - 0.5) + 0.016 * bias;
+                let join = self.root + drift * h * h + Vec3::Y * self.height * h;
+                let lift = if cedar { 0.012 } else { -0.044 } + 0.075 * level + 0.033 * fork;
+                let end = join + axis * span * (0.96 + 0.12 * bias) + Vec3::Y * self.height * lift;
+                let tint = green * (0.70 + 0.52 * h + 0.11 * bias);
+                dense_screen::needles(
+                    mesh, join, end, span * 0.39, self.height * (0.061 - 0.036 * level),
+                    outline, tint, false, turn,
                 );
+                forks.push((join, end, axis, span, fork, tint));
             }
-            // The widest five fans shape the skirt even at a distance. The
-            // remaining sixteen add small serrations to the Atlas silhouette.
-            if row == 0 {
-                detail = CrownDetail::before_fans(mesh);
+        }
+        // Break the conical tip into a sunlit leader and shorter upright forks.
+        for (i, span) in [0.047, 0.142, 0.107, 0.155, 0.129].into_iter().enumerate() {
+            let angle = self.phase + i as f32 * 2.40;
+            let h = 1. - 0.018 * i as f32;
+            let join = self.root + drift * 0.68 + Vec3::Y * (self.height * 0.823);
+            let tip = self.root + drift * h * h + radial(angle) * (span * width)
+                + Vec3::Y * self.height * h;
+            dense_screen::needles(
+                mesh, join, tip, width * 0.069, self.height * 0.025,
+                outline, green * (1.26 - 0.052 * i as f32), false, angle,
+            );
+        }
+        // Keep the main sprays in both prototypes. Only the little side fans
+        // lose detail at distance, and any that define the bounds stay.
+        let detail = CrownDetail::before_fans(mesh);
+        for (join, end, axis, span, fork, tint) in forks {
+            let side = Vec3::Y.cross(axis);
+            for sign in [-1., 1.] {
+                let tip = join.lerp(end, 0.74 + sign * 0.088 * fork)
+                    + side * span * sign * 0.38
+                    + Vec3::Y * span * (0.13 * sign * fork - 0.058);
+                fan(mesh, join.lerp(end, 0.27), tip, span * 0.235, tint * (1. + sign * 0.09));
             }
         }
         detail
     }
 
-    fn leaves(&self, mesh: &mut SurfaceMeshData, first: usize, tree: Tree) {
-        let (width, lift) = match tree {
-            Tree::AtlasAspen => (0.82, -0.76),
-            Tree::AtlasElm => (1.05, -0.46),
-            Tree::AtlasMaple => (0.98, 0.27),
-            _ => (1.03, -0.14),
-        };
-        let end = mesh.positions.len();
-        let mut exposed = 0;
-        let lean = radial(self.phase) * self.width * 0.109;
-        for i in first..end {
-            let local = Vec3::from_array(mesh.positions[i]) - self.root;
-            let h = local.y / self.height;
-            let mut p = Vec3::from_array(mesh.positions[i])
-                + local.with_y(0.) * (width - 1.)
-                + lean * h * h;
-            let [r, g, b, _] = mesh.colors[i];
-            // The darker wood follows the lean without developing leaf ridges.
-            if r.max(g) < 0.20 {
-                mesh.positions[i] = p.to_array();
-                continue;
-            }
-            let normal = Vec3::from_array(mesh.normals[i]);
-            let curl = (normal.dot(Vec3::new(7.6, 4.8, -5.3)) + self.phase).sin();
-            // Depress each lower course to open up the forks, leaving
-            // the central leader at the top of the original silhouette.
-            let skirt = (1. - normal.y * normal.y).max(0.);
-            let sag = normal.y * (1. - h) * 0.129 + skirt * (0.026 + curl * 0.039);
-            p += normal.with_y(0.) * self.width * (curl * 0.082 - 0.016)
-                - Vec3::Y * self.height * sag;
-            mesh.positions[i] = p.to_array();
-            let tint = Vec3::new(r, g, b);
-            let shade = 0.75 + normal.y * 0.31 + 0.32 * curl;
-            let gold = Vec3::new(0.075, 0.053, 0.007) * (1. + curl) * normal.y.max(0.);
-            mesh.colors[i] = (tint * shade + gold).min(Vec3::ONE).extend(1.).to_array();
-            if normal.y < -0.36 {
-                continue;
-            }
-            exposed += 1;
-            // Sampling follows the imported topology, independent of world
-            // coordinates. Root each terminal fan inside its own leaf mass.
-            if exposed % 19 != 5 {
-                continue;
-            }
-            let reach = self.width * (0.145 + 0.019 * curl);
-            let blade = normal.with_y(0.).normalize_or(Vec3::X);
-            let tangent = Vec3::Y.cross(blade) * if curl >= 0. { 0.79 } else { -0.79 };
-            let tip = p + (tangent + blade * 0.36 + Vec3::Y * (lift + curl * 0.43)) * reach;
-            let stem = p - (normal * 0.37 + tangent * 0.41) * reach;
-            fan(mesh, stem, tip, reach * 0.95, tint * (1.09 + 0.36 * curl));
-        }
-    }
 }
 
 // A closed three-point leaf fan. Six outline vertices and two ridges

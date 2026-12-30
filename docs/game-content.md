@@ -2,20 +2,26 @@
 
 ## Northstar website
 
-In production, open `/` for North Star or `/#play` for the 2D game.
-The shell embeds `/player.html?multiplayer=off&view=2d` on the same origin.
-Use `/#play/multiplayer` for online play. Each load starts with the intro
+In production, open `/` for North Star or `/#play` to play. First launch
+uses the small 2D client. Play remembers your explicit choice. Use
+`/#play/2d` or `/#play/3d` to choose a view directly. The shell embeds
+`/player.html` on the same origin. Use `/#play/multiplayer` for online
+play or `/#play/multiplayer/3d` to start online in 3D. A fresh launch starts with the intro
 and title screen. Reduced motion skips to the still title. Choose **Continue**
 to resume a compatible browser save or **New Game** to begin. **Continue**
 on the homepage returns to the open game.
 
-The graphical player keeps one centered Game Boy Color screen (160 × 144
+In 2D the player keeps one centered Game Boy Color screen (160 × 144
 source pixels). The canvas fits between the toolbar and controls, including
 when you rotate a phone or dock chat. Field illustrations fill the area above
 the dialogue box. Fades, flashes and battle transitions stay inside the canvas.
 
-Old `/northstar/` bookmarks redirect to the same section at `/`. Production
-always selects 2D, including for old `/#play/3d` and `/#play/tui` links.
+The first switch from the small client loads a 3D-capable renderer. At the
+title this can happen immediately. During play, return to the map and use
+**Save & switch** to keep your progress. Once 3D is loaded, subsequent view
+changes keep the current session. If startup fails, choose 2D to recover.
+
+Old `/northstar/` bookmarks redirect to the same section at `/`.
 The `/tui` and `/tui/` routes redirect to `/#play/2d`. Shared save links
 keep their `#geothite-save=` fragment for the player to read. Local and
 multiplayer saves remain separate.
@@ -74,33 +80,43 @@ For optional 3D development, set `CRYSTAL_PACK` to the standard archive
 and use `sh tools/new-bark-3d-web.sh` with separate output. Leave
 `CRYSTAL_NORTHSTAR_2D` and `CRYSTAL_NORTHSTAR_RELEASE` unset and omit
 `--2d` from the local smoke command. For production use the
-[2D deployment procedure](deployment.md#build-a-candidate).
+[deployment procedure](deployment.md#build-a-candidate).
 
 ### Homepage downloads
 
-A deployment includes the 2D game, website, guide and all three desktop
-downloads and update feeds. Build the player and desktop clients from the same
-game sources. Set `rendererSha256` in the release plan to the 64 hex digits
-in the new `crystal-bevy-<hash>.wasm` filename from the versioned WebGL
+A full release includes the browser player, website, guide and all three
+desktop downloads and update feeds. Build the player and desktop clients from
+the same game sources. Set `rendererSha256` in the release plan to the 64 hex digits
+in the new `crystal-bevy-<hash>.wasm` filename from the classic 2D WebGL
 bundle. This digest covers both the original JS glue and WASM. Use the
 same raw pack across channels. The signer binds the renderer digest and
 hosted pack digest to each platform. Run the production release checker on
-the complete staged site before promotion. A changed renderer or pack needs
+the complete staged site before promotion. A changed 2D renderer or pack needs
 a new signed desktop set. Preserve prior installers for upgrade checks.
 
-Build the 2D browser client with `--no-default-features --features fullscreen-scaling`
-to keep web chat and multiplayer. Each standalone desktop client uses the
-same game with `standalone,fullscreen-scaling`. Before compiling the desktop
-clients, set a strictly increasing ten-digit `desktop.version` in
-[the release plan](../tools/northstar-release.json). Use that number for
-all three builds and signing. Never reuse a number for a different file set.
+Each standalone desktop client ships both views in one executable. The
+`desktop` Cargo alias enables `standalone,fullscreen-scaling,voxel-view`.
+It reads the [shared artwork](../assets/open-models/README.md) from Git LFS,
+resizes NPC paintings to the renderer's 512 × 512 samples during the build,
+and embeds those PNGs alongside individually compressed rigs and furniture. The renderer loads them on
+demand. The game pack, save slot and signed update file list stay the same
+when players switch views. Reserve `desktop-2d` for isolated 2D profiling.
+
+Before compiling the desktop clients, increase the ten-digit `desktop.version`
+in [the release plan](../tools/northstar-release.json) and set
+`desktop.views` to `["2d", "3d"]`. Use that version for all three builds
+and signing. Never reuse a number for a different file set. Each signed
+manifest must match the plan. When retaining older 2D downloads, leave
+`desktop.views` absent so the website shows their actual capabilities.
 
 ```sh
+git lfs pull --include='assets/open-models/**'
 export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").desktop.version')"
-cargo desktop-2d --release
+cargo desktop --release
 ```
 
-Run **Northstar 2D build** with `target=desktop`, `desktop.version` and
+Run [the native workflow](../.github/workflows/northstar-native.yml)
+with `target=desktop`, `desktop.version` and
 `desktop.raw` from [the release plan](../tools/northstar-release.json) as
 the release number and `pack_sha256`. Choose `linux` for just the Linux client
 or `macos` for both Mac architectures. Use the authenticated desktop update
@@ -133,9 +149,10 @@ Prepare a private build directory `INPUT` with Northstar.exe, Northstar
 core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Use
 `tools/desktop.py`'s windows_icon and icon functions for the desktop icons.
 Verify the native clients with `--check-installation` and isolate their
-save directories. Confirm that the printed Northstar release matches the
-number used for signing. The signer checks that number in each executable,
-including both Mac slices. Use a clean distribution folder and keep the Ed25519
+save directories. This command checks the embedded artwork in the installed
+client. Confirm that it prints `Northstar views: 2D + 3D` and the Northstar
+release number used for signing. The signer requires both markers in each
+executable, including both Mac slices. Use a clean distribution folder and keep the Ed25519
 private key outside the repository and server.
 
 Set `NORTHSTAR_CONTENT` to the external [site input directory](deployment.md#requirements).
@@ -170,7 +187,11 @@ migration checks. Keep all archives outside Git.
 
 The [Docker build](deployment.md#build-a-candidate) handles release staging.
 For manual assembly, start with a clean `CRYSTAL_WEB_OUT` containing the
-2D game and audio worker's fresh wasm-bindgen output. The stager includes
+fresh bindings for the 2D renderer, both 3D backends, the audio, terrain
+and actor workers, plus `open-models.json` and `open-people.json`. The
+[browser package](deployment.md#package-a-browser-component) supplies those
+files in `wasm2d/` and `wasm3d/`. Put their contents together in the web root.
+The stager includes
 approved HTML, JS and CSS. Keep both packs outside the web root. Set
 `CRYSTAL_WEB_POLICY` and `PRIVATE_RECORD` to fresh private outputs and
 `SERVER_BINARY` to the matching executable. Use the locked dependencies
@@ -3795,8 +3816,8 @@ cargo run --release --locked -p crystal-bevy --features voxel-view -- \
 ```
 
 Press F3 to switch between 2D and 3D in this local build. The
-[production site](deployment.md#requirements) uses the 2D renderer and
-the pinned Beacon pair.
+[production site](deployment.md#requirements) offers both views against
+the same hosted pack.
 
 ## Serve a prepared browser copy
 

@@ -31,7 +31,14 @@ fn raw(s: &VisualTileSource) -> Option<Part> {
     }
 }
 pub(crate) fn water_source(s: &VisualTileSource) -> bool {
+    // The other three rows of the same authenticated panel sit below
+    // the rail. They retain their regional identity for the fascia UVs.
     raw(s) == Some(Part::Fascia)
+        || (matches!(s.tileset_id.as_ref(), BANK | "mn_outdoor_headwaters_stairs")
+            && s.metatile_id == 0x80
+            && s.subtile_column < 4
+            && (1..4).contains(&s.subtile_row)
+            && s.tile_index == 0x14)
 }
 fn site(map: &str, p: IVec2, s: &VisualTileSource) -> Option<Part> {
     if s.subtile_column != p.x.rem_euclid(4) as u8

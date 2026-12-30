@@ -37,6 +37,10 @@ for (const { workers, shell } of [
     assert.match(await readFile(path.join(tui, 'index.html'), 'utf8'), /\/tui\/browser-[a-f0-9]{64}\.js/);
     const modules = ['crystal-bevy', 'crystal-bevy-webgpu', 'crystal-audio'];
     if (workers) modules.push('crystal-terrain-worker', 'crystal-actor-worker');
+    if (shell) {
+      modules.push('crystal-bevy-voxel');
+      for (const kind of ['models', 'people']) await writeFile(path.join(directory, 'open-' + kind + '.json'), kind);
+    }
     for (const module of modules) {
       await writeFile(path.join(directory, `${module}.js`), `const binary = '${module}_bg.wasm';\n`);
       await writeFile(path.join(directory, `${module}_bg.wasm`), `test bytes for ${module}`);
@@ -55,7 +59,19 @@ for (const { workers, shell } of [
       assert.deepEqual(gunzipSync(await readFile(path.join(directory, 'index.html.gz'))), original);
     }
     const manifest = JSON.parse(await readFile(path.join(directory, 'renderer-bundles.json'), 'utf8'));
-    assert.deepEqual(Object.keys(manifest), ['webgl', 'webgpu']);
+    assert.deepEqual(Object.keys(manifest), shell ? ['webgl', 'voxel', 'webgpu'] : ['webgl', 'webgpu']);
+    const selector = await readFile(path.join(directory, page.match(/renderer-bundle-[a-f0-9]{64}\.js/)[0]), 'utf8');
+    assert.ok(selector.includes('const releaseBundles = ' + JSON.stringify(manifest) + ';'));
+    if (shell) {
+      assert.equal(manifest.webgl.models, undefined);
+      for (const kind of ['models', 'people']) {
+        const hash = createHash('sha256').update(kind).digest('hex');
+        const url = './open-' + kind + '-' + hash + '.json';
+        assert.equal(manifest.voxel[kind], url);
+        assert.equal(manifest.webgpu[kind], url);
+        assert.equal(gunzipSync(await readFile(path.join(directory, url + '.gz'))).toString(), kind);
+      }
+    }
     assert.notEqual(manifest.webgl.binary, manifest.webgpu.binary);
     for (const renderer of Object.values(manifest)) {
       for (const file of [renderer.module, renderer.binary]) {
@@ -63,9 +79,11 @@ for (const { workers, shell } of [
       }
       const glue = await readFile(path.join(directory, renderer.module), 'utf8');
       assert.ok(glue.includes(renderer.binary.slice(2)), 'glue must use its matching binary');
+      const bytes = await readFile(path.join(directory, renderer.binary));
+      assert.equal(renderer.digest, createHash('sha256').update(bytes).digest('hex'));
     }
     if (!workers) return;
-    for (const name of ['terrain-worker-client', 'terrain-worker-bridge', 'actor-worker-bridge']) {
+    for (const name of ['terrain-worker-client', 'terrain-worker-bridge', 'actor-worker-bridge', 'cpu-worker-policy', 'gpu-shaders']) {
       const file = files.find(file => new RegExp(`^${name}-[a-f0-9]{64}\\.js$`).test(file));
       assert.ok(file && page.includes(`./${file}`), `page must load the versioned ${name}`);
     }

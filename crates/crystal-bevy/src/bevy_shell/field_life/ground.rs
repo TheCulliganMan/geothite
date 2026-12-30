@@ -210,6 +210,13 @@ pub(in crate::bevy_shell) fn draw(
                 }
             } else {
                 let frame = northstar_cast::upload(drawing.pixels(&images), SCALE, &mut images);
+                // Ripples and fading prints change pixels on the same piece.
+                // Keep its WebGL texture resident across those changes.
+                if cfg!(all(target_arch = "wasm32", not(feature = "voxel-view")))
+                    && let Some(mut image) = images.get_mut(&frame.handle)
+                {
+                    crystal_render_api::stream_composed_image(&mut image);
+                }
                 commands.spawn((
                     Piece(drawing),
                     Sprite { image: frame.handle, custom_size: Some(frame.size), ..Default::default() },

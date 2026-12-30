@@ -91,14 +91,26 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         let (w,e,n,s)=g.bounds(j%g.width,j/g.width);
         let u=g.tile_width.min(g.tile_height);
         let x=(w+e)*0.5;let z=(n+s)*0.5;
-        if map==FARM && t.source.tileset_id.as_ref()=="mn_prairie_kanto" {
-            for (q,c) in farm_fence_art::faces(winter) { paint(&mut mesh.solid,q.map(|[a,b,d]|Vec3::new(x+a*u,base+b*u,z+d*u)),c); }
-            continue;
+        let root = Vec3::new(x, base, z);
+        let first = mesh.solid.positions.len();
+        if map == FARM && t.source.tileset_id.as_ref() == "mn_prairie_kanto" {
+            let grain = crate::mesh::new_bark::lattice(p.x, p.y);
+            for (quad, color) in farm_fence_art::faces(winter, grain) {
+                paint(&mut mesh.solid, quad.map(|a| root + Vec3::from_array(a) * u), color);
+            }
+        } else {
+            boxy(
+                &mut mesh.solid,
+                [x - 0.17 * u, x + 0.17 * u, base, base + 1.47 * u, z - 0.17 * u, z + 0.17 * u],
+                WOOD,
+            );
+            let cap = Vec3::new(0.22, 0.17, 0.22) * u;
+            ellipsoid(&mut mesh.solid, root + Vec3::Y * (1.43 * u), cap, tint(WOOD, 1.12), 10);
+            if winter {
+                let snow = Vec3::new(0.23, 0.11, 0.23) * u;
+                ellipsoid(&mut mesh.solid, root + Vec3::Y * (1.58 * u), snow, SNOW, 10);
+            }
         }
-        boxy(&mut mesh.solid,[x-0.17*u,x+0.17*u,base,base+1.47*u,z-0.17*u,z+0.17*u],WOOD);
-        ellipsoid(&mut mesh.solid,Vec3::new(x,base+1.43*u,z),Vec3::new(0.22*u,0.17*u,0.22*u),tint(WOOD,1.12),10);
-        if winter {
-            ellipsoid(&mut mesh.solid,Vec3::new(x,base+1.58*u,z),Vec3::new(0.23*u,0.11*u,0.23*u),SNOW,10);
-        }
+        crate::mesh::post_finish::weather(&mut mesh.solid, first, root, u, p.to_array());
     }
 }

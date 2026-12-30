@@ -1,12 +1,12 @@
-name: Northstar 2D build
+name: Northstar build
 on:
   workflow_dispatch:
     inputs:
       target:
-        description: Browser builds renderer and audio. Desktop builds Linux and both Mac architectures.
+        description: Browser builds all views and audio. Renderer builds classic 2D. Voxel builds 3D and its workers and art.
         type: choice
         default: browser
-        options: [browser, renderer, audio, desktop, linux, macos, recover-apple-silicon]
+        options: [browser, renderer, voxel, audio, desktop, linux, macos, recover-apple-silicon]
       desktop_run:
         description: Prior desktop run with successful Linux and Intel builds for Apple Silicon recovery
         type: string
@@ -30,17 +30,18 @@ env:
   CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
 jobs:
   browser:
-    if: inputs.target == 'browser' || inputs.target == 'renderer' || inputs.target == 'audio'
+    if: inputs.target == 'browser' || inputs.target == 'renderer' || inputs.target == 'voxel' || inputs.target == 'audio'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          # Audio needs the Cargo workspace and release plan only. The renderer
-          # also uses the Minnesota build inputs, never the local 3D models.
+          # Only the dual-view renderer consumes the optional LFS artwork.
+          lfs: ${{ inputs.target == 'browser' || inputs.target == 'voxel' }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /.gitattributes
             /.gitignore
             /Cargo.toml
             /Cargo.lock
@@ -49,9 +50,13 @@ jobs:
             /crates/
             /tools/northstar-release.json
             /tools/web_build.py
+            ${{ (inputs.target == 'browser' || inputs.target == 'voxel') && '/assets/open-models/' || '' }}
+            ${{ (inputs.target == 'browser' || inputs.target == 'voxel') && '/assets/terrain/' || '' }}
+            ${{ (inputs.target == 'browser' || inputs.target == 'voxel') && '/art/battles/arena-palettes.json' || '' }}
             ${{ inputs.target != 'audio' && '/modpacks/' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.json' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.txt' || '' }}
+            ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.pal' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/revisions/1227-boundary-visitor-craft/panels.generated.rs' || '' }}
             ${{ inputs.target != 'audio' && '/planning/minnesota/pokemon/overworld/**/*.png' || '' }}
       - name: Check the release and prepare the pinned Rust target
@@ -65,7 +70,7 @@ jobs:
         with:
           # Keep the small synth-only job from restoring the Bevy dependency graph.
           key: ${{ inputs.target == 'audio' && 'synth' || 'renderer' }}
-      - name: Build and identify the selected 2D components
+      - name: Build and identify the selected browser components
         env:
           COMPONENT: ${{ inputs.target }}
         run: |
@@ -76,7 +81,7 @@ jobs:
           python3 tools/web_build.py artifact "$COMPONENT" --output "$RUNNER_TEMP/wasm"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: northstar-${{ inputs.target == 'browser' && '2d' || inputs.target }}-wasm
+          name: northstar-${{ inputs.target }}-wasm
           path: ${{ runner.temp }}/wasm/
           if-no-files-found: error
           retention-days: 2
@@ -94,13 +99,25 @@ jobs:
           - {platform: recover-apple-silicon, target: x86_64-apple-darwin}
           - {platform: recover-apple-silicon, target: x86_64-unknown-linux-gnu}
     runs-on: ${{ matrix.target == 'aarch64-apple-darwin' && 'macos-15' || endsWith(matrix.target, '-apple-darwin') && 'macos-15-intel' || 'ubuntu-22.04' }}
-    timeout-minutes: 115
+    timeout-minutes: 180
     env:
       BINARY: ${{ endsWith(matrix.target, '-apple-darwin') && matrix.target || 'Northstar' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Fetch the runtime rigs, paintings and furniture, skip studio films.
+          lfs: true
+          sparse-checkout: |
+            .cargo
+            art/battles
+            assets/open-models
+            assets/terrain
+            crates
+            modpacks
+            planning
+            tools
+            web-client
       - name: Check the original desktop source before Apple Silicon recovery
         if: inputs.target == 'recover-apple-silicon'
         env:
@@ -129,6 +146,10 @@ jobs:
           [[ "$NORTHSTAR_RELEASE" =~ ^[1-9][0-9]{9}$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           jq -e --arg raw "$EXPECTED" --arg version "$NORTHSTAR_RELEASE" \
             '.desktop | .raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
+          jq -e '.desktop.views == ["2d", "3d"]' tools/northstar-release.json || {
+            echo 'Set desktop.views to ["2d", "3d"] in a new desktop release plan before building.' >&2
+            exit 1
+          }
           rustup target add ${{ matrix.target }}
       - name: Check user-local Linux installer and install build dependencies
         if: runner.os == 'Linux'
@@ -141,7 +162,7 @@ jobs:
       # and its release executables for each commit.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: ${{ matrix.target }}
+          key: desktop-voxel-${{ matrix.target }}
       - name: Reclaim unused SDKs only on a space-constrained hosted Mac
         if: runner.os == 'macOS' && runner.environment == 'github-hosted'
         run: |
@@ -166,12 +187,12 @@ jobs:
             df -h .
             enough_space
           fi
-      - name: Build 2D single-player client
+      - name: Build the standalone 2D and 3D client
         run: |
           df -h .
           if [[ -d target ]]; then du -sh target; fi
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo desktop-2d --release -j 4 --target ${{ matrix.target }} --message-format short
+          cargo desktop --release -j 4 --target ${{ matrix.target }} --message-format short
           cp target/${{ matrix.target }}/release/crystal-bevy "$BINARY"
       - name: Test the standalone updater and controller settings
         if: runner.os == 'Linux'
@@ -182,7 +203,7 @@ jobs:
           du -sh target
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
-            --no-default-features --features standalone,fullscreen-scaling \
+            --no-default-features --features standalone,fullscreen-scaling,voxel-view \
             -- desktop_update:: desktop_settings:: handheld_input::tests
       - name: Verify the Linux artifact with an external pack
         if: runner.os == 'Linux'
@@ -218,6 +239,7 @@ jobs:
           echo "$EXPECTED  core-modular.crystalpack" | sha256sum -c -
           ./Northstar --check-installation | tee check.log
           grep -Fx "Northstar release: $NORTHSTAR_RELEASE" check.log
+          grep -Fx "Northstar views: 2D + 3D" check.log
       - name: Verify save and backup handling with the same pack
         if: runner.os == 'Linux' && inputs.pack_sha256
         env:
@@ -225,7 +247,7 @@ jobs:
           RUST_MIN_STACK: '67108864'
         run: |
           cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
-            --no-default-features --features standalone,fullscreen-scaling \
+            --no-default-features --features standalone,fullscreen-scaling,voxel-view \
             -- --ignored desktop_settings_preserve_and_validate_backups
       - name: Certify the desktop save transition before packaging
         if: runner.os == 'Linux' && inputs.pack_sha256

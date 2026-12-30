@@ -20,6 +20,7 @@ impl Course {
     fn at(p: IVec2) -> Self {
         let (bed, width, depth) = match p.to_array() {
             [40, 5] => (Bluff::Rail, 8, 3),
+            [50, 8] => (Bluff::Narrows, 2, 8),
             [61, 13] => (Bluff::Pool, 3, 10),
             [61, 37] => (Bluff::Cut, 3, 10),
             [48, 48] => (Bluff::Elbow, 4, 3),
@@ -55,12 +56,19 @@ fn native(frame: &VisualWorldFrame, tile: &VisualTile, p: IVec2) -> bool {
         && position(frame, tile) == p
         && i32::from(s.subtile_column) == p.x.rem_euclid(4)
         && i32::from(s.subtile_row) == p.y.rem_euclid(4)
-        && winter_scenery::winona_retaining(
+        && (winter_scenery::winona_retaining(
             s.metatile_id,
             usize::from(s.subtile_row),
             usize::from(s.subtile_column),
             s.tile_index,
-        )
+        ) || winona_retaining_sites::canal_edge(
+            MAP,
+            &s.tileset_id,
+            p.to_array(),
+            s.metatile_id,
+            [usize::from(s.subtile_column), usize::from(s.subtile_row)],
+            s.tile_index,
+        ) == Some(winona_retaining_sites::CanalEdge::Stone))
 }
 
 pub(in crate::mesh) fn append_courses(

@@ -5,23 +5,25 @@ from mathutils import Vector
 from northstar_housewares import Z
 
 
+def hull(u,v,inside=False):
+    # As the sheer rises, narrow waterlines close farther inboard. Sweep
+    # the stems forward and pinch the bent cedar slats into the gunwales.
+    a=v*1.493
+    t=abs(u)
+    drop=cos(a)
+    x=u*(14.765-2.762*drop*t*t)
+    w=(1-t**2.19)*4.824+.024
+    h=(1-drop)*(4.493+1.293*t**3)+1.653*t**4
+    if inside:
+        x-=u*.225
+        h+=.301*drop
+        w*=.932
+    return Vector((x,w*sin(a),h))
+
+
 def canoe(b,ink):
     """Lay the keel at local height zero. Keep two open seat wells and a real yoke."""
     c=b.c
-    def hull(u,v,inside=False):
-        # As the sheer rises, narrow waterlines close farther inboard. Sweep
-        # the stems forward and pinch the bent cedar slats into the gunwales.
-        a=v*1.493
-        t=abs(u)
-        drop=cos(a)
-        x=u*(14.765-2.762*drop*t*t)
-        w=(1-t**2.19)*4.824+.024
-        h=(1-drop)*(4.493+1.293*t**3)+1.653*t**4
-        if inside:
-            x-=u*.225
-            h+=.301*drop
-            w*=.932
-        return Vector((x,w*sin(a),h))
 
     slices=28
     slats=14

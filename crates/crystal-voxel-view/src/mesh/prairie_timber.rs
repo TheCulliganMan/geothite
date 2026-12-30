@@ -3,6 +3,9 @@ use crate::profile::CellShape;
 use bevy::prelude::IVec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
+#[path = "prairie_rails.rs"]
+mod rails;
+
 /// Board runs on Shiner Lake and the prairie river, including the crossing
 /// that spans the source-map seam. Exclude the animated water half.
 fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
@@ -58,49 +61,23 @@ fn top(mesh: &mut SurfaceMeshData, b: [f32; 4], y: f32, c: [f32; 4], uv: [[f32; 
     );
 }
 
-/// Three slender timber courses per native 8px square. Staggered joints
-/// and continuous grain run perpendicular to travel. Entire walking
-/// surface is exactly at the original datum; seams are real dark wood
-/// not holes. Bounds are confined to the authenticated deck.
+/// Three boards per source square. Each spans the four cells between
+/// stringers. Keep the grain in deck coordinates even on a distant map
+/// row. Thin joints are integrated over the pixel footprint in the shader.
 pub(super) fn cell(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     let [w, e, n, s] = b;
-    let u = e - w;
-    let v = s - n;
-    let wood = if snow {
-        [0.69, 0.76, 0.79, 1.]
-    } else {
-        [0.52, 0.36, 0.19, 1.]
-    };
-    let seam = if snow {
-        [0.47, 0.52, 0.54, 1.]
-    } else {
-        [0.20, 0.135, 0.08, 1.]
-    };
-    let strip = |mesh: &mut SurfaceMeshData, b: [f32; 4], c: [f32; 4], course: i32| {
-        if b[0] >= b[1] {
-            return;
-        }
-        let [a, d, lo, hi] = b;
-        let uv = |x: f32, z: f32| {
-            [
-                course.rem_euclid(14) as f32 + (x - w) / u,
-                crate::scenery_finish::TOWN_TIMBER_BASE + (p.y as f32 + (z - n) / v) * 2.1,
-            ]
-        };
-        top(mesh, b, 0., c, [uv(a, lo), uv(a, hi), uv(d, hi), uv(d, lo)]);
-    };
-    // Each board is about one-third subtile wide, not a floor-sized
-    // orange square. Continuous joints are based on authenticated global x.
+    let wood = if snow { [0.69, 0.76, 0.79] } else { [0.49, 0.326, 0.181] };
+    let along = crate::scenery_finish::DECK_TIMBER_BASE + p.y.rem_euclid(4) as f32 * 2.1;
     for i in 0..3 {
-        let a = w + u * i as f32 / 3.;
-        let d = w + u * (i + 1) as f32 / 3.;
         let course = p.x * 3 + i;
-        let t = 0.90 + 0.014 * course.wrapping_mul(37).rem_euclid(13) as f32;
-        let c = [wood[0] * t, wood[1] * t, wood[2] * t, 1.];
-        let joint = u * 0.012;
-        strip(mesh, [a, a + joint, n, s], seam, course);
-        strip(mesh, [a + joint, d - joint, n, s], c, course);
-        strip(mesh, [d - joint, d, n, s], seam, course);
+        let age = 0.84 + 0.017 * (course * 37).rem_euclid(17) as f32;
+        let color = [wood[0] * age, wood[1] * age, wood[2] * age, 1.];
+        let across = course.rem_euclid(42) as f32 / 3.;
+        let a = w + (e - w) * i as f32 / 3.;
+        let d = w + (e - w) * (i + 1) as f32 / 3.;
+        let uv = [[0., 0.], [0., 1.], [1., 1.], [1., 0.]]
+            .map(|[x, z]| [across + x / 3., along + z * 2.1]);
+        top(mesh, [a, d, n, s], 0., color, uv);
     }
 }
 
@@ -138,12 +115,27 @@ pub(super) fn append(
         return false;
     };
     let winter = crate::minnesota::frame_snow_cover(frame, map, [p.x as f32, p.y as f32]) >= 0.5;
-    cell(
-        &mut mesh.solid,
-        g.bounds(index % g.width, index / g.width).into(),
-        deck,
-        winter,
-    );
+    let bounds = g.bounds(index % g.width, index / g.width).into();
+    cell(&mut mesh.solid, bounds, deck, winter);
+    if matches!(src.metatile_id, 0xca | 0xcb) && matches!(deck.y, 0 | 3) {
+        // The source split leaves the neighboring river tile intact.
+        // Keep a mismatched or clipped panel free of projecting geometry.
+        let neighbor = if deck.y == 0 {
+            index.checked_sub(g.width)
+        } else {
+            index.checked_add(g.width)
+        };
+        if let Some(edge) = neighbor.and_then(|i| frame.tiles.get(i))
+            && frame.scenery_map_at(edge.column, edge.row) == map
+            && edge.source.tileset_id.as_ref() == "johto"
+            && edge.source.metatile_id == 0x35
+            && edge.source.tile_index == 0x14
+            && edge.source.subtile_column == src.subtile_column
+            && edge.source.subtile_row == if deck.y == 0 { 1 } else { 2 }
+        {
+            rails::append(&mut mesh.solid, bounds, deck, p.y < 58, winter);
+        }
+    }
     mesh.authored_cells[index] = Some(if shiner {
         "northstar/shiner-fishing-pier"
     } else if matches!(src.metatile_id, 0xc7 | 0xc8) {

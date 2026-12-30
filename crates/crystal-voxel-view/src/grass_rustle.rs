@@ -18,6 +18,8 @@ pub(super) struct GrassUniform {
     /// W holds the damp rope and CUT receipt in bits 0 and 1.
     /// A negative value keeps the fittings still.
     pub motion: Vec4,
+    /// Seasonal leaf ink by species. Alpha encodes spring or fall strength.
+    pub canopy: [Vec4; 8],
 }
 
 /// Same anchored field as the lighting plane, but the last component
@@ -146,6 +148,7 @@ impl Rustle {
             wind: Vec4::ZERO,
             wake: Vec4::ZERO,
             motion: Vec4::ZERO,
+            canopy: [Vec4::ZERO; 8],
             height_scale: Vec4::ZERO,
             contact: if self.radius > 0.0 && phase < 1.0 {
                 Vec4::new(

@@ -492,6 +492,7 @@ pub(super) fn source_frame(
                 index,
             )?;
             art.rooms.shape(source, sx, sy, &mut shape, block, index);
+            visual_sources.duluth_home(&source.map.map_name, [sx, sy], block, index, &mut shape);
             authored_visual_sources::Projection::farm_plot_source(&source.map.map_name,
                 &source.tileset.tileset_id,sx,sy,block,sub_x,sub_y,index,&mut shape);
             authored_visual_sources::Projection::fallen_cedar_source(source.map,source.tileset,
@@ -543,6 +544,12 @@ pub(super) fn source_frame(
     }
     let revision = visual_terrain_revision(identity.finish(), (x, y), &tiles);
     let mut frame = crystal_render_api::VisualWorldFrame {
+        canopy_stage: if map.map_name.starts_with("Mn") {
+            let date = runtime.shell.session().state().time.current_date;
+            crystal_render_api::CanopySeason::at(date.month, date.day).stage
+        } else {
+            Default::default()
+        },
         snow_ground: map.map_name.starts_with("Mn").then(|| outdoor_weather_policy::snow_cover(&runtime.shell.session().state().time)),
         active: true,
         map_id: map.map_name.as_str().into(),

@@ -65,6 +65,12 @@ impl Stream {
             jobs: HashMap::new(),
         }
     }
+    pub(super) fn leaf_sites(
+        &self,
+    ) -> impl Iterator<Item = (Vec3, f32, crate::foliage::calendar::Leaf, [i32; 2])> + '_ {
+        self.source.leaf_sites()
+    }
+
     pub(super) fn missing_bounds(&self) -> impl Iterator<Item = (Vec3, Vec3)> + '_ {
         self.bounds
             .iter()

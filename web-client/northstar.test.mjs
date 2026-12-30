@@ -24,7 +24,7 @@ const guide = home.replace('</body>', `
     <div class="dex-page" tabindex="-1" data-page="index">${index}</div>
   </template></body>`);
 
-function openHome(t, path, { inline = false, requests = [], pixelsOnly = false } = {}) {
+function openHome(t, path, { inline = false, requests = [], pixelsOnly = false, release = false } = {}) {
   const { window } = new JSDOM(inline ? guide : home, {
     url: new URL(path, 'https://game.example'), runScripts: 'outside-only',
   });
@@ -36,6 +36,9 @@ function openHome(t, path, { inline = false, requests = [], pixelsOnly = false }
   window.matchMedia = () => new window.EventTarget();
   window.HTMLMediaElement.prototype.pause = () => {};
   if (pixelsOnly) window.document.documentElement.setAttribute('data-pixels-only', '');
+  if (release) window.document.documentElement.setAttribute('data-northstar-release', '');
+  const script = window.document.querySelector('script[src*="home.js"]');
+  Object.defineProperty(window.document, 'currentScript', { value: script, configurable: true });
   window.eval(source('../pokedex/app.js'));
   window.eval(source('home.js'));
   return window;
@@ -157,7 +160,7 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   assert.equal(read('Northstar-Windows.exe'), 'Geothite-0.1.0-windows-x64.exe');
 });
 
-test('a production release always uses 2D and preserves the requested save slot', t => {
+test('the release offers both graphical views in each slot and keeps TUI links in 2D', t => {
   const root = mkdtempSync(join(tmpdir(), 'northstar-pixels-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync(process.execPath, [
@@ -166,22 +169,28 @@ test('a production release always uses 2D and preserves the requested save slot'
   ], { env: { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1', CRYSTAL_NORTHSTAR_2D: '0' } });
   const shell = readFileSync(join(root, 'index.html.next'), 'utf8');
   const player = readFileSync(join(root, 'player.html.next'), 'utf8');
-  assert.match(shell, /data-pixels-only/);
-  assert.match(player, /data-pixels-only/);
-  assert.equal(player.match(/location\.replace\(/g)?.length, 1);
+  assert.match(shell, /<html [^>]*data-northstar-release/);
+  assert.match(player, /<html [^>]*data-northstar-release/);
+  assert.equal(player.match(/location\.pathname === '\/player\.html'/g)?.length, 1);
+  assert.match(player, /id="recover-2d"/);
   assert.equal(player.match(/rel="icon"/g)?.length, 1);
   assert.match(player, /href="\/pokedex\/"/);
-  assert.doesNotMatch(shell, /#play\/(3d|tui)|Change view/);
-  assert.doesNotMatch(player, /data-view="(3d|tui)"/);
+  assert.match(shell, /#play\/3d/);
+  assert.match(shell, /2D · 3D<\/dd>/);
+  assert.match(player, /data-view="3d"/);
+  assert.doesNotMatch(shell, /#play\/tui/);
+  assert.doesNotMatch(player, /data-view="tui"/);
   for (const slot of ['', '/multiplayer']) {
-    const window = openHome(t, '/');
-    window.document.documentElement.setAttribute('data-pixels-only', '');
-    window.location.hash = '#play' + slot + '/tui';
-    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
-    const src = new URL(window.document.querySelector('iframe').src);
-    assert.equal(src.searchParams.get('view'), '2d');
-    assert.equal(src.searchParams.get('multiplayer'), slot ? 'on' : 'off');
+    for (const mode of ['', '/3d', '/2d', '/tui']) {
+      const window = openHome(t, '/#play' + slot + mode, { release: true });
+      const src = new URL(window.document.querySelector('iframe').src);
+      assert.equal(src.searchParams.get('view'), !mode ? null : mode === '/3d' ? '3d' : '2d');
+      assert.equal(src.searchParams.get('multiplayer'), slot ? 'on' : 'off');
+    }
   }
+  const window = openHome(t, '/?view=3d&token=secret&player_id=42&multiplayer=on', { release: true });
+  assert.equal(window.document.querySelector('iframe').getAttribute('src'), '/player.html?multiplayer=off&view=3d');
+  assert.equal(window.location.href, 'https://game.example/#play/3d');
 });
 
 test('landscape previews, arrows and keyboard share one selection without opening the game', t => {

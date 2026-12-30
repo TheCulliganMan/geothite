@@ -11,10 +11,16 @@ export const playerAssets = [
   'asset-progress.js', 'audio-unlock.js', 'audio-worker-client.js', 'browser-session.js',
   'game-gestures.js', 'gamepad-controls.js', 'link-club.js', 'player-customization.js',
   'player-display.js', 'player-safety.js', 'save-management.js', 'server-clock.js', 'session-controls.js',
-  'social-chat.js', 'touch-controls.js', 'view-navigation.js', 'view-preference.js',
-  'view-toggle.js', 'webmcp.js', 'whisper.js',
+  'social-chat.js', 'touch-controls.js', 'webmcp.js', 'whisper.js',
   'loading-progress.css', 'mobile-player.css', 'northstar-player.css', 'player-customization.css',
-  'player-display.css', 'save-management.css', 'social-chat.css', 'view-navigation.css',
+  'player-display.css', 'save-management.css', 'social-chat.css',
+];
+// Versioned in dependency order by version-browser-bundle.sh. Their public
+// names are checked against the player and each importing module at release.
+export const versionedClients = [
+  'cpu-worker-lifecycle', 'cpu-worker-pool', 'terrain-worker-client',
+  'terrain-worker-bridge', 'actor-worker-bridge', 'cpu-worker-policy', 'gpu-shaders',
+  'view-preference', 'view-toggle', 'view-navigation',
 ];
 // Keep the release allowlist independent of URLs supplied by a staged page.
 const overworldMaps = [
@@ -290,7 +296,9 @@ export async function stageClient(output, production, guideDir = process.env.NOR
   if (production) {
     // A re-staged, versioned player already owns its JS and worker pair.
     if (!existsSync(join(output, 'renderer-bundles.json'))) {
-      files.push(...playerAssets, 'renderer-bundle.js', 'audio-worker.js');
+      files.push(...playerAssets, 'renderer-bundle.js', 'audio-worker.js',
+        ...versionedClients.map(name => name + '.js'), 'view-navigation.css',
+        'terrain-worker.js', 'actor-worker.js');
     }
   } else {
     // Local previews stage their own renderer, including optional 3D workers.

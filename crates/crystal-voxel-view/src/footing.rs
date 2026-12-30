@@ -195,6 +195,7 @@ mod tests {
     fn frame() -> VisualWorldFrame {
         VisualWorldFrame {
             snow_ground: None,
+            canopy_stage: Default::default(),
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
             terrace_datum: None,

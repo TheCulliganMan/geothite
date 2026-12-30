@@ -19,8 +19,14 @@ mod stations;
 pub(super) use exhibits::Exhibit;
 pub(super) use shop::Stand;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(super) enum Suite {
+    Needleroom,
+    Rippletops,
+    PineCamp,
+    Castworks,
+    Shorecast,
     MillTable,
     Sunporch,
     Labhouse,
@@ -32,6 +38,27 @@ pub(super) enum Suite {
     Liftworks,
     Switchhouse,
     Bridgehouse,
+    Orbits,
+    Imprint,
+    TwinPaddles,
+    BerryGlass,
+    TrailCafe,
+    PineTower,
+    FinishLine,
+    SouthQuilt,
+    WillowCreel,
+    NorthCrown,
+    RiverInn,
+    Cooperation,
+    CarryTrail,
+    BookVault,
+    ArenaClub,
+    DownBeat,
+    StockPot,
+    SeedTray,
+    GiltEdge,
+    SilkScreen,
+    SandBar,
     Coffeehouse,
     Breadpan,
     Warming,
@@ -56,6 +83,7 @@ pub(super) enum Suite {
     Oreboat,
     Boatworks,
     Pontoon,
+    PublicPier,
     Toolhouse,
     Waterworks,
     Timberfolk,
@@ -181,8 +209,18 @@ pub(super) enum Suite {
     Plaques,
 }
 
+/// Carry the same grip, crank and float from the shop into a field cast.
+pub(crate) fn shorecast() -> Option<&'static pieces::Collection> {
+    Suite::Shorecast.collection()
+}
+
 impl Suite {
     fn collection(self) -> Option<&'static pieces::Collection> {
+        static NEEDLEROOM: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static RIPPLETOPS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static PINECAMP: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static CASTWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SHORECAST: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static MILLTABLE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static SUNPORCH: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static LABHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
@@ -194,6 +232,27 @@ impl Suite {
         static LIFTWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static SWITCHHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static BRIDGEHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static ORBITS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static IMPRINT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static TWIN_PADDLES: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static BERRY_GLASS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static TRAIL_CAFE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static PINE_TOWER: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static FINISH_LINE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SOUTH_QUILT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static WILLOW_CREEL: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static NORTH_CROWN: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static RIVER_INN: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static COOPERATION: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static CARRY_TRAIL: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static BOOK_VAULT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static ARENA_CLUB: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static DOWN_BEAT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static STOCK_POT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SEED_TRAY: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static GILT_EDGE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SILK_SCREEN: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static SAND_BAR: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static COFFEEHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static BREADPAN: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static WARMING: OnceLock<Option<pieces::Collection>> = OnceLock::new();
@@ -217,6 +276,7 @@ impl Suite {
         static DECKHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static OREBOAT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static BOATWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static PUBLIC_PIER: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static PONTOON: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static TOOLHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static WATERWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
@@ -342,6 +402,21 @@ impl Suite {
         static KITCHEN: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static PLAQUES: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         match self {
+            Self::Needleroom => NEEDLEROOM.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/needleroom.glb"), 78_000)
+            }).as_ref(),
+            Self::Rippletops => RIPPLETOPS.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/rippletops.glb"), 95_000)
+            }).as_ref(),
+            Self::PineCamp => PINECAMP.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/pinecamp.glb"), 128_000)
+            }).as_ref(),
+            Self::Castworks => CASTWORKS.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/castworks.glb"), 104_000)
+            }).as_ref(),
+            Self::Shorecast => SHORECAST.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/shorecast.glb"), 42_000)
+            }).as_ref(),
             Self::MillTable => MILLTABLE.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/milltable.glb"), 150_000)
             }).as_ref(),
@@ -374,6 +449,69 @@ impl Suite {
             }).as_ref(),
             Self::Bridgehouse => BRIDGEHOUSE.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/bridgehouse.glb"), 140_000)
+            }).as_ref(),
+            Self::Orbits => ORBITS.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/orbits.glb"), 92_000, [64., 64.])
+            }).as_ref(),
+            Self::Imprint => IMPRINT.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/imprint.glb"), 92_000, [64., 64.])
+            }).as_ref(),
+            Self::TwinPaddles => TWIN_PADDLES.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/twinpaddles.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::BerryGlass => BERRY_GLASS.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/berryglass.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::TrailCafe => TRAIL_CAFE.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/trailcafe.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::PineTower => PINE_TOWER.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/pinetower.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::FinishLine => FINISH_LINE.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/finishline.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::SouthQuilt => SOUTH_QUILT.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/southquilt.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::WillowCreel => WILLOW_CREEL.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/willowcreel.glb"), 87_000, [64., 64.])
+            }).as_ref(),
+            Self::NorthCrown => NORTH_CROWN.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/northcrown.glb"), 208_000, [128., 96.])
+            }).as_ref(),
+            Self::RiverInn => RIVER_INN.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/riverinn.glb"), 280_000, [128., 96.])
+            }).as_ref(),
+            Self::Cooperation => COOPERATION.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/cooperation.glb"), 120_000, [96., 64.])
+            }).as_ref(),
+            Self::CarryTrail => CARRY_TRAIL.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/carrytrail.glb"), 120_000, [96., 64.])
+            }).as_ref(),
+            Self::BookVault => BOOK_VAULT.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/bookvault.glb"), 235_000, [160., 128.])
+            }).as_ref(),
+            Self::ArenaClub => ARENA_CLUB.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/arenaclub.glb"), 245_000, [160., 128.])
+            }).as_ref(),
+            Self::DownBeat => DOWN_BEAT.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/downbeat.glb"), 193_000, [128., 96.])
+            }).as_ref(),
+            Self::StockPot => STOCK_POT.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/stockpot.glb"), 192_000, [128., 96.])
+            }).as_ref(),
+            Self::SeedTray => SEED_TRAY.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/seedtray.glb"), 97_000, [64., 64.])
+            }).as_ref(),
+            Self::GiltEdge => GILT_EDGE.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/giltedge.glb"), 86_000, [64., 64.])
+            }).as_ref(),
+            Self::SilkScreen => SILK_SCREEN.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/silkscreen.glb"), 91_000, [64., 64.])
+            }).as_ref(),
+            Self::SandBar => SAND_BAR.get_or_init(|| {
+                pieces::street(include_model!("models/northstar_furnishings/sandbar.glb"), 83_000, [64., 64.])
             }).as_ref(),
             Self::Coffeehouse => COFFEEHOUSE.get_or_init(|| {
                 pieces::street(include_model!("models/northstar_furnishings/coffeehouse.glb"), 325_000, [96., 64.])
@@ -443,6 +581,9 @@ impl Suite {
             }).as_ref(),
             Self::Boatworks => BOATWORKS.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/boatworks.glb"), 161_000)
+            }).as_ref(),
+            Self::PublicPier => PUBLIC_PIER.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/public-piers.glb"), 135_000)
             }).as_ref(),
             Self::Pontoon => PONTOON.get_or_init(|| {
                 // The six current authenticated deck nodes total 225,084

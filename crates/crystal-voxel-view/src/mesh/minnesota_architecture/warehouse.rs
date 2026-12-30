@@ -1,7 +1,7 @@
 //! The closed brick storehouse on the Duluth waterfront. All nine blocks
 //! are walls, including the cap above the rounded window course.
 
-use super::{CREAM, Drawing, Elevation, GOLD, IRON, K, OXIDE, SLATE, Structure, Warehouse, shop};
+use super::{Drawing, K, Warehouse, shop};
 
 pub(super) const DRAWING: Drawing = shop(
     Warehouse,
@@ -20,65 +20,6 @@ pub(super) fn closed(glyphs: impl Fn(usize) -> [u16; 4]) -> bool {
         && glyphs(10) == [0x4b, 0x1f, 0x1a, 0x3c]
 }
 
-pub(super) fn finish(house: &mut Structure<'_>, street: Elevation) {
-    let back = street.setback;
-    let top = street.wall;
-    let belt = top * 0.5;
-
-    // Continuous basalt footing, a limestone sill and a riveted girder.
-    // The lower panels of the original painting show between the piers.
-    house.block([0.13, 11.87], [0., 0.56], [0.28, back + 0.06], SLATE);
-    house.block([0.09, 11.91], [0.56, 0.73], [0.22, back + 0.08], CREAM);
-    house.block([0.1, 11.9], [belt - 0.31, belt], [0.32, back + 0.03], IRON);
-    house.block(
-        [0.07, 11.93],
-        [belt, belt + 0.13],
-        [0.24, back + 0.04],
-        CREAM,
-    );
-    for x in [0.47, 4., 8., 11.53] {
-        house.block([x - 0.19, x + 0.19], [0., top], [0.2, back + 0.04], OXIDE);
-        house.block([x - 0.29, x + 0.29], [0., 0.86], [0.13, 0.51], IRON);
-        house.block([x - 0.24, x + 0.24], [top - 0.38, top], [0.12, 0.57], CREAM);
-        house.block(
-            [x - 0.16, x + 0.16],
-            [belt - 0.36, belt + 0.15],
-            [0.11, 0.26],
-            IRON,
-        );
-        for y in [belt - 0.26, belt + 0.05] {
-            house.block(
-                [x - 0.055, x + 0.055],
-                [y - 0.05, y + 0.05],
-                [0.07, 0.14],
-                GOLD,
-            );
-        }
-    }
-    for x in [2.16, 6., 9.84] {
-        house.window(x, 1.27, [belt + 0.52, top - 0.32], back, OXIDE);
-        // Shallow horizontal vents sit well above the sill. Each tilted
-        // louver catches daylight along its lip.
-        house.block([x - 1.1, x + 1.1], [1.43, 2.49], [0.68, back + 0.04], IRON);
-        for y in [1.51, 1.75, 1.99, 2.23] {
-            house.panel(
-                [
-                    [x - 1., y, 0.47],
-                    [x + 1., y, 0.47],
-                    [x + 1., y + 0.17, 0.69],
-                    [x - 1., y + 0.17, 0.69],
-                ],
-                SLATE,
-            );
-        }
-        house.block(
-            [x - 1.18, x + 1.18],
-            [2.48, 2.61],
-            [0.45, back + 0.03],
-            CREAM,
-        );
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -139,7 +80,7 @@ mod tests {
             assert_eq!(inside, owned);
             assert_eq!(inside, coverage[i] == CellCoverageKind::Building);
         }
-        assert_eq!(mesh.rigid_paint.len(), 1);
+        assert!(mesh.rigid_paint.is_empty() && mesh.cutaway_links.is_empty());
         assert_eq!(mesh.rigid_buildings.len(), 1);
         let (west, _, north, _) = grid.bounds(20, 60);
         let (_, east, _, south) = grid.bounds(31, 71);

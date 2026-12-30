@@ -248,7 +248,26 @@ pub(super) fn append(
             g.uv(sample % g.width, sample / g.width),
         );
     }
-    let (w, _, _, s) = g.bounds(p.column, p.row + 1);
+    append_board(mesh, g, p.column, p.row, b, p.northstar.as_ref());
+    raise(mesh, first_solid, first_textured, datum);
+    for i in p.indices(g.width) {
+        claimed[i] = true;
+    }
+    if garden {
+        garden_floor::append_remainder(mesh, g, p, claimed, snow);
+    }
+    mark_authored_rect(mesh, g, [p.column, p.row, 2, 2], b.kind.label());
+    true
+}
+fn append_board(
+    mesh: &mut TerrainMeshData,
+    g: &GridGeometry,
+    column: usize,
+    row: usize,
+    b: &Binding,
+    regional: Option<&northstar::Board>,
+) {
+    let (w, _, _, s) = g.bounds(column, row + 1);
     // Feet and all weather caps remain within this exact 2×2 native plot.
     let fitted = [
         w + 0.06 * g.tile_width,
@@ -256,29 +275,35 @@ pub(super) fn append(
         s - 0.62 * g.tile_height,
         s - 0.05 * g.tile_height,
     ];
-    let height = b.kind.height() * g.tile_height;
-    let m = model(b.kind);
-    if p.northstar.as_ref()
-        .and_then(|board| board.append(&mut mesh.solid, fitted, height, m.face))
-        .is_none()
-    {
-        m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
-    }
-    let [left, right, bottom, top, front] = m.face;
-    let fx = |v| fitted[0] + (fitted[1] - fitted[0]) * v;
-    let z = fitted[2] + (fitted[3] - fitted[2]) * front;
+    let marker = regional.filter(|board| board.headwaters).and_then(|board| {
+        super::minnesota_banks::itasca::marker(&mut mesh.solid, g, w, s, board.has_snow())
+    });
+    let [x0, x1, y0, y1, z] = marker.unwrap_or_else(|| {
+        let height = b.kind.height() * g.tile_height;
+        let m = model(b.kind);
+        if regional
+            .and_then(|board| board.append(&mut mesh.solid, fitted, height, m.face))
+            .is_none()
+        {
+            m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
+        }
+        let [left, right, bottom, top, front] = m.face;
+        let fx = |v| fitted[0] + (fitted[1] - fitted[0]) * v;
+        let z = fitted[2] + (fitted[3] - fitted[2]) * front;
+        [fx(left), fx(right), bottom * height, top * height, z]
+    });
     let [px, py, pw, ph] = b.lettering.map(f32::from);
-    let u0 = (p.column as f32 + px / 8.) / g.width as f32;
-    let u1 = (p.column as f32 + (px + pw) / 8.) / g.width as f32;
-    let v0 = (p.row as f32 + py / 8.) / g.height as f32;
-    let v1 = (p.row as f32 + (py + ph) / 8.) / g.height as f32;
+    let u0 = (column as f32 + px / 8.) / g.width as f32;
+    let u1 = (column as f32 + (px + pw) / 8.) / g.width as f32;
+    let v0 = (row as f32 + py / 8.) / g.height as f32;
+    let v1 = (row as f32 + (py + ph) / 8.) / g.height as f32;
     append_quad(
         &mut mesh.textured,
         [
-            [fx(left), top * height, z],
-            [fx(left), bottom * height, z],
-            [fx(right), bottom * height, z],
-            [fx(right), top * height, z],
+            [x0, y1, z],
+            [x0, y0, z],
+            [x1, y0, z],
+            [x1, y1, z],
         ],
         [0., 0., 1.],
         [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(|uv| {
@@ -290,21 +315,103 @@ pub(super) fn append(
         }),
         TEXTURED_SHADE,
     );
+}
+
+fn raise(mesh: &mut TerrainMeshData, first_solid: usize, first_textured: usize, datum: f32) {
     for point in &mut mesh.solid.positions[first_solid..] {
         point[1] += datum;
     }
     for point in &mut mesh.textured.positions[first_textured..] {
         point[1] += datum;
     }
-    for i in p.indices(g.width) {
-        claimed[i] = true;
-    }
-    if garden {
-        garden_floor::append_remainder(mesh, g, p, claimed, snow);
-    }
-    mark_authored_rect(mesh, g, [p.column, p.row, 2, 2], b.kind.label());
-    true
 }
+
+/// A notice can share a plot with a cliff, trail or meadow. Resolve its
+/// terrain before building the continuous surface, then set its posts on
+/// the finished surface. Only the four cells per sign need new identities.
+#[derive(Default)]
+pub(super) struct RidgeNotices {
+    ground: Vec<(usize, VisualTile)>,
+    plates: Vec<(usize, northstar::Board)>,
+}
+
+impl RidgeNotices {
+    pub(super) fn resolve(view: &VisualWorldFrame, cells: &[&VisualTile], g: &GridGeometry) -> Self {
+        let mut notices = Self::default();
+        for (i, &tile) in cells.iter().enumerate() {
+            let s = &tile.source;
+            if s.tileset_id.as_ref() != crystal_render_api::RIDGE_NOTICE {
+                continue;
+            }
+            let mut ground = tile.clone();
+            ground.source.tileset_id = "johto".into();
+            notices.ground.push((i, ground));
+
+            if !matches!((s.subtile_column, s.subtile_row), (0, 0) | (2, 2))
+                || i % g.width + 1 >= g.width
+                || i / g.width + 1 >= g.height
+            {
+                continue;
+            }
+            let owner = view.source_map_at(tile.column, tile.row);
+            let complete = (0..4).all(|q| {
+                let t = cells[i + q % 2 + q / 2 * g.width];
+                let other = &t.source;
+                other.tileset_id == s.tileset_id
+                    && other.metatile_id == s.metatile_id
+                    && other.tile_index == s.tile_index
+                    && other.subtile_column == s.subtile_column + (q % 2) as u8
+                    && other.subtile_row == s.subtile_row + (q / 2) as u8
+                    && view.source_map_at(t.column, t.row) == owner
+            });
+            if complete {
+                notices.plates.push((i, northstar::Board::at(view, tile, &MODERN_NOTICE)));
+            }
+        }
+        notices
+    }
+
+    pub(super) fn project<'a>(&'a self, cells: &mut [&'a VisualTile]) {
+        for (i, tile) in &self.ground {
+            cells[*i] = tile;
+        }
+    }
+
+    pub(super) fn append(&self, mesh: &mut TerrainMeshData, g: &GridGeometry) {
+        for &(i, ref board) in &self.plates {
+            let column = i % g.width;
+            let row = i / g.width;
+            let base = [i + g.width, i + g.width + 1]
+                .into_iter()
+                .filter_map(|j| mesh.footing_heights.get(j).copied())
+                .filter(|y| y.is_finite())
+                .reduce(f32::max)
+                .unwrap_or(0.);
+            // Terrain under a blocked notice need not participate in
+            // walking support. Prefer the actual lip under the post.
+            let (x, _, _, z) = g.bounds(column + 1, row + 1);
+            let datum = mesh.mineral_cap_ranges.iter().flatten()
+                .flat_map(|range| range.clone())
+                .filter(|&k| mesh.solid.normals[k][1] > 0.55)
+                .filter_map(|k| {
+                    let [px, py, pz] = mesh.solid.positions[k];
+                    let dx = (px - x) / g.tile_width;
+                    let dz = (pz - z) / g.tile_height + 0.32;
+                    let distance = dx * dx + dz * dz;
+                    (distance < 0.46 * 0.46).then_some((distance, py))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map_or(base, |(_, y)| y);
+            let first_solid = mesh.solid.positions.len();
+            let first_textured = mesh.textured.positions.len();
+            append_board(mesh, g, column, row, &MODERN_NOTICE, Some(board));
+            raise(mesh, first_solid, first_textured, datum);
+            // This plate is an overlay. The underlying cliff or lawn
+            // retains ownership of the source cells and their footing.
+        }
+    }
+}
+
 /// A small maintained margin keeps a complete native sign readable through
 /// adjoining encounter grass. Only successfully modeled non-forest frames
 /// authorize it; roots, coverage, pigment and gameplay support stay intact.

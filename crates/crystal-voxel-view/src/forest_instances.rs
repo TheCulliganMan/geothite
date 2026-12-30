@@ -292,15 +292,18 @@ impl Library {
                 detail.distant(&mesh.solid)
             };
             let full_triangles = mesh.solid.indices.len() / 3;
-            let groups = crate::shared_groves::prepare_surface(mesh.solid);
-            if let Some(distant) = distant {
+            let groups = if let Some(distant) = distant {
+                let groups = crate::shared_groves::prepare_crown(mesh.solid);
                 let _trace = crate::loading_trace::span("tree.lod_prototype", || serde_json::json!({
                     "family": key.family, "variant": key.variant, "density": key.density,
                     "full_triangles": full_triangles, "distant_triangles": distant.indices.len() / 3
                 }));
-                let distant = crate::shared_groves::prepare_surface(distant);
+                let distant = crate::shared_groves::prepare_crown(distant);
                 crate::occluder_fade::tree_lod::link(&groups, &distant);
-            }
+                groups
+            } else {
+                crate::shared_groves::prepare_surface(mesh.solid)
+            };
             Arc::new(PrototypeGeometry {
                 groups,
                 trunk_bounds,
@@ -520,8 +523,13 @@ impl Library {
         } else {
             foliage::grove_trunk_offset(coordinates, spacing)
         };
-        let width_ratio =
-            foliage::instance_width_ratio(family, coordinates, seeds(family)[key.variant as usize]);
+        let width_ratio = foliage::instance_width_ratio(
+            family,
+            coordinates,
+            seeds(family)[key.variant as usize],
+            tile / spacing,
+            neighbors,
+        );
         let scale = Vec3::new(
             (bounds[1] - bounds[0]) / prototype_span * width_ratio,
             tile / PROTOTYPE_TILE * vertical_ratio,

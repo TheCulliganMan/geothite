@@ -471,10 +471,15 @@ struct BattleArena {
     doubles: bool,
     kettle: bool,
     cover: GroundCover,
+    trees: diorama::Trees,
 }
 
 impl BattleArena {
-    fn for_frame(frame: &VisualBattleFrame, snow_ground: Option<bool>) -> Self {
+    fn for_frame(
+        frame: &VisualBattleFrame,
+        weather: Option<&crystal_render_api::VisualOutdoorWeather>,
+    ) -> Self {
+        let snow_ground = weather.and_then(|w| w.snow_ground);
         let cover = if frame.environment == VisualBattleEnvironment::Ice
             && let Some(chamber) = crate::mesh::glacier::chamber(&frame.map_id)
         {
@@ -494,6 +499,14 @@ impl BattleArena {
             doubles: frame.doubles.is_some(),
             kettle: kettle_arena(frame),
             cover,
+            trees: if crate::minnesota::outdoors(&frame.map_id) {
+                diorama::Trees {
+                    snow: snow_ground == Some(true),
+                    season: weather.map_or_else(Default::default, |w| w.canopy),
+                }
+            } else {
+                diorama::Trees::default()
+            },
         }
     }
 
@@ -2371,7 +2384,7 @@ fn sync_battle_scene(
         && frame.doubles.is_none() && !scenery.accepted())
         .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
     let snow_ground = weather.as_deref().and_then(|w| w.snow_ground);
-    let desired = BattleArena::for_frame(&frame, snow_ground);
+    let desired = BattleArena::for_frame(&frame, weather.as_deref());
     let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
     for (mut camera, mut transform, mut projection, mut dome) in &mut cameras {
         if camera.is_active != active {
@@ -2439,10 +2452,12 @@ fn sync_battle_scene(
         let mut gorge_falls=SurfaceMeshData::default();
         let (mut geometry, mut ground) = if kettle_stage {
             let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
-            kettle::append(&mut g,&mut m,&mut gorge_stone,&mut gorge_falls);(m,g)
+            kettle::append(&mut g, &mut m, &mut gorge_stone, &mut gorge_falls, desired.trees);
+            (m, g)
         } else {
-            arena_parts_with_cover(frame.environment, desired.doubles, desired.cover)
+            arena_parts_with_cover(frame.environment, desired.doubles, desired.cover, desired.trees)
         };
+        crate::foliage::calendar::color_stage(&mut geometry, desired.trees.season);
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
             ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
@@ -3783,23 +3798,24 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
 
 #[cfg(test)]
 fn arena_parts(environment: VisualBattleEnvironment, doubles: bool) -> (SurfaceMeshData, SurfaceMeshData) {
-    arena_parts_with_cover(environment, doubles, GroundCover::Normal)
+    arena_parts_with_cover(environment, doubles, GroundCover::Normal, Default::default())
 }
 fn arena_parts_with_cover(
     environment: VisualBattleEnvironment,
     doubles: bool,
     cover: GroundCover,
+    trees: diorama::Trees,
 ) -> (SurfaceMeshData, SurfaceMeshData) {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
     let mut ground = SurfaceMeshData::default();
     if environment == VisualBattleEnvironment::Water {
         diorama::beach(&mut ground, &mut mesh);
-        shore::append(&mut mesh);
+        shore::append(&mut mesh, trees);
         return (mesh, ground);
     }
     if environment != VisualBattleEnvironment::Interior {
-        diorama::landscape(&mut ground, &mut mesh, environment, p, cover);
+        diorama::landscape(&mut ground, &mut mesh, environment, p, cover, trees);
         return (mesh, ground);
     }
     if !venues::append(&mut mesh, environment) {
@@ -5130,8 +5146,8 @@ pub(super) mod tests {
             frame.map_id=map.into();frame.environment=Ice;
             assert!(!rainy_river_seasonal_bank(&frame));
         }
-        let (bank, ground) = arena_parts_with_cover(Ice, false, GroundCover::RiverBank);
-        let (other, other_ground) = arena_parts_with_cover(Ice, false, GroundCover::Normal);
+        let (bank, ground) = arena_parts_with_cover(Ice, false, GroundCover::RiverBank, Default::default());
+        let (other, other_ground) = arena_parts_with_cover(Ice, false, GroundCover::Normal, Default::default());
         assert_eq!(ground,other_ground,"seasonal tree continuity may not alter the frozen floor");
         assert_ne!(bank.positions,other.positions,"permanent ice scenery remains distinct");
         assert!(bank.positions.iter().all(|v|Vec3::from_array(*v).is_finite()));

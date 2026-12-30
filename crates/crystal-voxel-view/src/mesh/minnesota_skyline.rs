@@ -8,7 +8,7 @@ mod shore;
 
 use bevy::prelude::Vec3;
 
-use self::roof::{COPPER, LAKE, Roof, SNOW, VERMILION};
+use self::roof::{COPPER, Roof};
 use super::SurfaceMeshData;
 
 /// Build a ridge installation at the exact map-local threshold. The parent
@@ -33,12 +33,6 @@ pub(super) fn append(
         ("MnMinneapolis", [10, 21]) => roof.foundry(),
         ("MnMinneapolis", [25, 33]) => roof.semaphore(),
         ("MnMinneapolis", [25, 55]) => roof.conservatory(),
-        ("MnMinneapolis", [64, 33]) => roof.switchyard(),
-        ("MnDuluth", [72, 41]) => roof.lift_bridge(),
-        ("MnDuluth", [48, 31]) => roof.ice_star(),
-        ("MnDuluth", [100, 9]) => roof.telescope(),
-        ("MnDuluth", [18, 37]) => roof.ore_crane(),
-        ("MnDuluth", [106, 83]) => roof.sailboat(VERMILION),
         ("MnWinona", [11, 5]) => roof.semaphore(),
         ("MnRochester", [23, 9]) => roof.fossil(),
         ("MnMankato", [10, 11]) => roof.ore_crane(),
@@ -46,74 +40,27 @@ pub(super) fn append(
         ("MnStCloud", [8, 27]) => roof.wind_sock(),
         ("MnDetroitLakes", [11, 5]) => roof.signals(),
         ("MnStaplesRailJunction", [13, 7]) => roof.semaphore(),
-        ("MnGrandRapids", [21, 23]) => roof.lookout(),
         ("MnBemidji", [10, 9]) => roof.winter_garden(),
         ("MnBrainerd", [12, 35]) => roof.sailboat(COPPER),
-        ("MnBoundaryWaters", [43, 19]) => roof.canoe(),
-        ("MnMaraisCedarApproach", [30, 9]) => roof.moth_lantern(),
+        ("MnMaraisCedarApproach", [30, 9]) => roof.mothosaic_lantern(),
         ("MnEly", [25, 13]) => roof.league_cup(),
         ("MnStateFairgrounds", [11, 17]) => roof.midway(),
-        ("MnStateFairgrounds", [7, 51]) => {
-            roof.windmill();
-            roof.pennant(-5.8, 2.62, LAKE);
-            roof.pennant(3.83, 2.62, VERMILION);
-        }
-        ("MnStateFairgrounds", [75, 51]) => roof.tank(SNOW),
         _ => {}
-    }
-}
-
-/// Retain the existing skyline and settle powder only on the exact
-/// Weather Study's exposed radial metal turntable. The optical barrel,
-/// aperture, moving cradle and original clear geometry remain untouched.
-pub(super) fn append_weathered(
-    mesh:&mut SurfaceMeshData, owner:&str, door:[i32;2], ridge:[f32;3], unit:f32, snow:bool,
-) {
-    append(mesh,owner,door,ridge,unit);
-    if snow && (owner,door)==("MnDuluth",[100,9]) {
-        let mut roof=Roof{mesh,ridge:Vec3::from_array(ridge),unit};
-        // Physical ring above the existing y=.88 top plate. The aperture
-        // and telescope's own central hardware remain clear.
-        roof.course(0.,[0.88,0.962],[0.93,0.962],[0.69,0.82,0.89]);
-        roof.course(0.,[0.93,0.962],[0.93,0.57],SNOW);
-        roof.course(0.,[0.93,0.57],[0.88,0.57],[0.69,0.82,0.89]);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{SurfaceMeshData, append, append_weathered};
-
-    #[test]
-    fn weather_study_snow_is_an_annular_upper_plate_not_the_optics() {
-        let mut clear=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
-        let ridge=[20.,40.,-30.];let unit=8.;
-        append_weathered(&mut clear,"MnDuluth",[100,9],ridge,unit,false);
-        append_weathered(&mut snow,"MnDuluth",[100,9],ridge,unit,true);
-        let n=clear.positions.len();assert!(n>0);
-        assert_eq!(&snow.positions[..n],clear.positions.as_slice());
-        assert_eq!(&snow.colors[..n],clear.colors.as_slice());
-        assert_eq!(snow.positions.len()-n,12*3*4);
-        assert!(snow.positions[n..].iter().all(|p|{
-            let r=((p[0]-ridge[0]).powi(2)+(p[2]-ridge[2]).powi(2)).sqrt()/unit;
-            (0.56..0.97).contains(&r) && p[1]>=ridge[1]+0.87*unit && p[1]<=ridge[1]+0.94*unit
-        }));
-        assert_eq!(snow.normals[n..].iter().filter(|n|n[1]>0.99).count(),48);
-        let mut unrelated=SurfaceMeshData::default();
-        append_weathered(&mut unrelated,"MnDuluth",[100,10],ridge,unit,true);
-        assert!(unrelated.positions.is_empty());
-    }
+    use super::{SurfaceMeshData, append};
 
     #[test]
     fn landmarks_belong_to_specific_doorways_and_keep_valid_faces() {
         let mut mesh = SurfaceMeshData::default();
         for (map, door) in [
             ("MnStPaul", [40, 11]),
-            ("MnDuluth", [72, 41]),
             ("MnMinneapolis", [22, 9]),
             ("MnWinona", [11, 5]),
             ("MnMankato", [10, 11]),
-            ("MnGrandRapids", [21, 23]),
             ("MnStateFairgrounds", [11, 17]),
         ] {
             let first = mesh.positions.len();
@@ -137,17 +84,12 @@ mod tests {
             ("MnStPaul", [8, 7], 14.),
             ("MnMinneapolis", [10, 21], 10.),
             ("MnMinneapolis", [25, 55], 8.),
-            ("MnMinneapolis", [64, 33], 6.),
             ("MnStCloud", [8, 27], 6.),
             ("MnStCloud", [37, 5], 4.),
             ("MnWinona", [11, 5], 4.),
             ("MnRochester", [23, 9], 4.),
-            ("MnDuluth", [48, 31], 6.),
-            ("MnDuluth", [18, 37], 12.),
-            ("MnGrandRapids", [21, 23], 6.),
             ("MnDetroitLakes", [11, 5], 4.),
             ("MnBrainerd", [12, 35], 6.),
-            ("MnBoundaryWaters", [43, 19], 4.),
             ("MnBemidji", [10, 9], 6.),
             ("MnMaraisCedarApproach", [30, 9], 16.),
             ("MnEly", [25, 13], 8.),

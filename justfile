@@ -14,7 +14,7 @@ code component="game":
 compile component="game":
     {{python}} -B tools/iterate.py build '{{component}}'
 
-# Build raw 2D renderer, audio or browser (both) WASM for local iteration.
+# Build the 2D renderer, voxel (both 3D backends, models and workers), audio or full browser.
 web-build component="renderer":
     {{python}} -B tools/web_build.py build '{{component}}'
 

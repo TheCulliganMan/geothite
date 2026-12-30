@@ -121,19 +121,15 @@ mod wasm {
     impl BrowserTui {
         /// Open the identity-matched browser save, or start CHRIS immediately.
         #[wasm_bindgen(js_name = open)]
-        pub fn open(pack: &[u8]) -> Result<BrowserTui, JsValue> {
+        pub fn open(pack: Vec<u8>) -> Result<BrowserTui, JsValue> {
             Self::open_session(pack, "")
         }
 
         /// Named slots are browser-local, not public bearer credentials. Keep
         /// the empty/default slot exactly where existing players saved it.
-        pub fn open_session(pack: &[u8], session: &str) -> Result<BrowserTui, JsValue> {
-            let loaded =
-                load_verified_compiled_game_pack_bytes("browser-tui.crystalpack", pack.to_vec())
-                    .map_err(js_error)?;
+        pub fn open_session(pack: Vec<u8>, session: &str) -> Result<BrowserTui, JsValue> {
             let root = AssetRoot::new(".");
-            let runtime =
-                CrystalRuntime::from_loaded_compiled_pack(&root, loaded).map_err(js_error)?;
+            let runtime = Self::load_runtime(&root, pack)?;
             let path =
                 super::session_save_path(runtime.modpack().id(), session).map_err(js_error)?;
             let storage = web_sys::window()
@@ -161,13 +157,9 @@ mod wasm {
             Ok(tui)
         }
         #[wasm_bindgen(constructor)]
-        pub fn new(pack: &[u8], name: &str, resume: bool) -> Result<BrowserTui, JsValue> {
-            let loaded =
-                load_verified_compiled_game_pack_bytes("browser-tui.crystalpack", pack.to_vec())
-                    .map_err(js_error)?;
+        pub fn new(pack: Vec<u8>, name: &str, resume: bool) -> Result<BrowserTui, JsValue> {
             let root = AssetRoot::new(".");
-            let runtime =
-                CrystalRuntime::from_loaded_compiled_pack(&root, loaded).map_err(js_error)?;
+            let runtime = Self::load_runtime(&root, pack)?;
             let save_path =
                 super::session_save_path(runtime.modpack().id(), "").map_err(js_error)?;
             Self::from_runtime(root, runtime, save_path, name, resume)
@@ -301,6 +293,14 @@ mod wasm {
     }
 
     impl BrowserTui {
+        fn load_runtime(root: &AssetRoot, pack: Vec<u8>) -> Result<CrystalRuntime, JsValue> {
+            let loaded = load_verified_compiled_game_pack_bytes("browser-tui.crystalpack", pack)
+                .map_err(js_error)?;
+            CrystalRuntime::from_loaded_compiled_pack(root, loaded)
+                .map(CrystalRuntime::compact_for_play)
+                .map_err(js_error)
+        }
+
         fn from_runtime(
             root: AssetRoot,
             runtime: CrystalRuntime,
@@ -311,6 +311,7 @@ mod wasm {
             if name.trim().is_empty() || name.chars().count() > 7 {
                 return Err(js_error("Trainer name must contain 1–7 characters"));
             }
+            let painted = crate::PaintedRenderer::from_runtime_assets(runtime.presentation_assets());
             let mut game = if resume {
                 VisibleShellController::load_save(
                     root,
@@ -328,7 +329,7 @@ mod wasm {
                 renderer: RuntimeTextRenderer::default(),
                 ui: TerminalUi::new(TuiTheme::default()),
                 save_path,
-                painted: crate::PaintedRenderer::default(),
+                painted,
             })
         }
     }

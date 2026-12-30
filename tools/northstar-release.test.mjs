@@ -27,6 +27,7 @@ test('release plan requires a newer version, safe slugs and separate archive has
   for (const change of [
     { previousRelease: '../../old' }, { previousChecksums: 'bad' }, { checksums: undefined },
     { version: release.desktop.previousVersion }, { raw: '' }, { previousWindowsClient: undefined },
+    { views: ['3d'] }, { views: '3d' },
   ]) assert.throws(() => validateRelease({ ...release, desktop: { ...release.desktop, ...change } }));
 });
 
@@ -71,6 +72,7 @@ async function fixture(t) {
     items[platform] = {
       platform, version: plan.desktop.version, rendererSha256: plan.rendererSha256, hosted: plan.hosted,
       files: blobs.map(sha), installer: sha('current ' + name),
+      ...(plan.desktop.views && { views: plan.desktop.views }),
     };
     await writeFile(join(updates, platform + '.signed'), signed(items[platform]));
   }
@@ -97,6 +99,23 @@ async function fixture(t) {
   }
   return { folder, site, downloads, updates, archive, plan, items, signed, verifier };
 }
+
+test('only a matching signed set can advertise both desktop views', async t => {
+  const { verifier, items, signed } = await fixture(t);
+  delete verifier.release.desktop.views;
+  assert.equal(verifier.desktopHas3d(), false);
+  for (const item of Object.values(items)) {
+    delete item.views;
+    verifier.readUpdate(signed(item), item.platform);
+    const dual = { ...item, views: ['2d', '3d'] };
+    assert.throws(() => verifier.readUpdate(signed(dual), item.platform), /Wrong desktop views/);
+    verifier.release.desktop.views = dual.views;
+    assert.equal(verifier.desktopHas3d(), true);
+    verifier.readUpdate(signed(dual), item.platform);
+    assert.throws(() => verifier.readUpdate(signed(item), item.platform), /Wrong desktop views/);
+    delete verifier.release.desktop.views;
+  }
+});
 
 test('signed updates bind platform, pack, version and installer to the release', async t => {
   const { verifier, items, signed } = await fixture(t);
@@ -129,13 +148,15 @@ async function stageWeb({ folder, site, plan }) {
   const player = join(site, 'player.html');
   await writeFile(player, (await readFile(player, 'utf8')).replace(release.hosted, plan.hosted));
   await stageClient(site,true,guide,plan);
-  // Match the Linux staging checkout before Git Bash hashes and rewrites the worker.
-  const workerPath = join(site, 'audio-worker.js');
-  await writeFile(workerPath, (await readFile(workerPath, 'utf8')).replaceAll('\r\n', '\n'));
-  for (const name of ['crystal-bevy', 'crystal-audio']) {
+  // Windows staging can supply authored worker entries with CRLF.
+  const workerPath = join(site, 'actor-worker.js');
+  await writeFile(workerPath, (await readFile(workerPath, 'utf8')).replace(/\r?\n/g, '\r\n'));
+  for (const name of ['crystal-bevy', 'crystal-audio', 'crystal-bevy-voxel', 'crystal-bevy-webgpu',
+    'crystal-actor-worker', 'crystal-terrain-worker']) {
     await writeFile(join(site, name + '.js'), "const path = '" + name + "_bg.wasm';\n");
     await writeFile(join(site, name + '_bg.wasm'), 'test bytes for ' + name);
   }
+  for (const name of ['open-models', 'open-people']) await writeFile(join(site, name + '.json'), name);
   const script = await readFile(join(import.meta.dirname, 'version-browser-bundle.sh'), 'utf8');
   const shell = process.platform === 'win32' ? join(process.env.ProgramFiles, 'Git', 'bin', 'sh.exe') : 'sh';
   execFileSync(shell, ['-s', '--', 'web'], { cwd: folder, input: script.replaceAll('\r\n', '\n') });
@@ -163,7 +184,7 @@ async function stageWeb({ folder, site, plan }) {
   })) await writeFile(join(site, file), data);
 }
 
-test('staged 2D site, signed downloads and prior archive must agree byte for byte', async t => {
+test('staged graphical views, signed downloads and prior archive must agree byte for byte', async t => {
   const setup = await fixture(t);
   const { site, updates, archive, signed, items, verifier } = setup;
   const previousGuide = process.env.NORTHSTAR_MAP_DIR;
@@ -241,10 +262,17 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
       await writeFile(path, original);
     }
   };
-  await replace(join(site, result.binary), 'mixed game', /Wrong player engine digest/);
+  for (const renderer of Object.values(result.renderers)) {
+    await replace(join(site, renderer.binary), 'mixed game', /Bundle digest mismatch/);
+  }
+  for (const field of ['models', 'people']) {
+    await replace(join(site, result.renderers.voxel[field]), 'mixed scene', /Wrong model digest/);
+  }
+  const actor = Object.keys(evidence.assets).find(name => /^actor-worker-[a-f0-9]{64}\.js$/.test(name));
+  await replace(join(site, actor), (await readFile(join(site, actor), 'utf8')) + ' ', /Bundle digest mismatch/);
   const homepage = await readFile(join(site, 'index.html'), 'utf8');
   await replace(join(site, 'index.html'), homepage.replace('?v=' + release.desktop.version, ''), /versioned installer link/);
-  await replace(join(site, result.audio), 'mixed synth', /Wrong player audio digest/);
+  await replace(join(site, result.audio), 'mixed synth', /Bundle digest mismatch/);
   await replace(process.env.CRYSTAL_SOURCE_PACK, 'other', /Wrong source pack/);
   await replace(process.env.CRYSTAL_HOSTED_PACK, 'other', /Wrong hosted pack/);
   await replace(join(site, 'downloads/SHA256SUMS.txt'), 'other', /Wrong desktop checksum list/);
@@ -263,7 +291,8 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   await writeFile(nested, gzipSync(await readFile(join(site, 'northstar/home.js'))));
   await check();
   await replace(nested, gzipSync('stale navigation'), /Stale compressed asset/);
-  for (const file of ['browser-session.js', 'server-clock.js', 'link-club.js', 'view-navigation.css',
+  const navigation = Object.keys(evidence.assets).find(name => /^view-navigation-[a-f0-9]{64}\.css$/.test(name));
+  for (const file of ['browser-session.js', 'server-clock.js', 'link-club.js', navigation,
     'northstar/companion.css', 'pokedex/app.js', 'northstar/sounds/Recordings/track.wavz']) {
     await replace(join(site, file), '', /Expected a nonempty file/);
   }

@@ -1,0 +1,126 @@
+//! Grass and soil meeting a stone walk. Draw the soft part on the
+//! existing stone surface so it follows a sloped or fractured cap exactly.
+
+use bevy::math::{IVec2, Vec2, Vec3};
+
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, outdoor_mountains};
+
+#[derive(Default)]
+pub(super) struct Margin {
+    turf: Vec<f32>,
+    dust: Vec<f32>,
+}
+
+impl Margin {
+    /// Deposit only the material touching this edge. Keep the two fields
+    /// separate so a path can wind around the corner of a grassy shelf.
+    pub(super) fn join(
+        &mut self,
+        g: &GridGeometry,
+        cell: IVec2,
+        out: IVec2,
+        turf: Option<f32>,
+        spread: f32,
+    ) {
+        let stride = g.width + 1;
+        let (corners, strength) = match turf {
+            Some(weight) => (&mut self.turf, weight),
+            None => (&mut self.dust, 1.),
+        };
+        if corners.is_empty() {
+            corners.resize((g.height + 1) * stride, 0.);
+        }
+        let a = cell + out.max(IVec2::ZERO);
+        let b = cell + IVec2::ONE + out.min(IVec2::ZERO);
+        for p in [a, b] {
+            let index = |v: IVec2| v.y as usize * stride + v.x as usize;
+            corners[index(p)] = corners[index(p)].max(strength);
+            // Moss creeps across a low slab, and a little dust scatters
+            // beside a worn path. Restrict each to the far corners of
+            // this same stone so adjoining lawn plots stay independent.
+            let inner = index(p - out);
+            let reach = if turf.is_some() { spread } else { 0.36 * spread };
+            corners[inner] = corners[inner].max(reach);
+        }
+    }
+
+    fn weights(&self, g: &GridGeometry, p: [f32; 3]) -> [f32; 2] {
+        let cell = Vec2::new(
+            (p[0] - g.origin_x) / g.tile_width,
+            (p[2] - g.origin_z) / g.tile_height,
+        );
+        [&self.turf, &self.dust].map(|field| {
+            if field.is_empty() {
+                0.
+            } else {
+                outdoor_mountains::sample_grid(field, g, cell)
+            }
+        })
+    }
+
+    // Match the exposed soil field at the opposite side of each join.
+    // Tagging stops at the verified lawn and trail meshes. Flowers,
+    // blades, objects, sidewalks and the snow layer keep their own inks.
+    fn ground(&self, surface: &mut SurfaceMeshData, g: &GridGeometry) {
+        for (i, uv) in surface.uvs.iter().enumerate() {
+            if !(65_000.0..69_000.0).contains(&uv[0]) {
+                continue;
+            }
+            let role = (-uv[1] / 10_000.).round();
+            if role != 9. && role != 6. {
+                continue;
+            }
+            let color = &mut surface.colors[i];
+            if color[2] > 0.32 {
+                continue;
+            }
+            let [grass, path] = self.weights(g, surface.positions[i]);
+            let amount = grass.max(path);
+            if amount <= 0. {
+                continue;
+            }
+            let moss = Vec3::new(0.144, 0.213, 0.058);
+            let clay = Vec3::new(0.51, 0.37, 0.214);
+            let mix = ((path - grass + 0.66) / 1.08).clamp(0., 1.);
+            let bed = moss.lerp(clay, mix * mix * (3. - 2. * mix));
+            let old = Vec3::new(color[0], color[1], color[2]);
+            let pigment = old.lerp(bed, amount * amount * (3. - 2. * amount) * 0.86);
+            color[..3].copy_from_slice(&pigment.to_array());
+        }
+    }
+
+    pub(super) fn paint(self, mesh: &mut TerrainMeshData, g: &GridGeometry) {
+        let Some(ranges) = &mesh.mineral_cap_ranges else { return };
+        if self.turf.is_empty() && self.dust.is_empty() {
+            return;
+        }
+        self.ground(&mut mesh.solid, g);
+        for i in ranges.iter().flat_map(|r| r.clone()) {
+            let uv = mesh.solid.uvs[i];
+            let color = &mut mesh.solid.colors[i];
+            // In the registered rock material positive green is snow.
+            // Bare stone can instead carry a negative sod weight. Keep
+            // snow intact, including mixed vertices at the melt line.
+            if uv[0] >= -9_000. || uv[1] >= -70_000. || color[1] > 0. || color[2] <= 0. {
+                continue;
+            }
+            let [grass, dust] = self.weights(g, mesh.solid.positions[i]);
+            if grass == 0. && dust == 0. {
+                continue;
+            }
+            color[1] = -grass;
+            if dust > 0. && color[0] >= 0.61 {
+                color[0] = 1. + dust;
+            }
+            // The tiny vertical return below a walking lip is buried
+            // under the lawn. Let the cap meet the level turf without
+            // the white highlight of a separate exposed rock edge.
+            let blend = ((grass.max(dust) - 0.56) / 0.4).clamp(0., 1.);
+            if blend > 0. {
+                let normal = Vec3::from_array(mesh.solid.normals[i]);
+                let weight = 0.91 * blend * blend * (3. - 2. * blend);
+                mesh.solid.normals[i] = normal.lerp(Vec3::Y, weight).normalize_or_zero().to_array();
+            }
+        }
+    }
+}

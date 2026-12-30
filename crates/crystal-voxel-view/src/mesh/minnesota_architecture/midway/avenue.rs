@@ -5,69 +5,10 @@ use bevy::prelude::Vec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::super::{GridGeometry, TerrainMeshData};
-use super::{CHERRY, CREAM, GOLD, IRON, LAKE, MILK, Paint, STRIPES, SUN, Structure, TEAL};
+use super::{CHERRY, GOLD, IRON, MILK, Paint, STRIPES, SUN, Structure, TEAL};
 
 const MAP: &str = "MnStateFairgrounds";
 const FAIR: &str = "mn_state_fair_native";
-
-pub(in super::super) fn hall(house: &mut Structure<'_>, width: usize, peak: f32) {
-    let (label, paint) = match width {
-        28 => ("GRANDSTAND", CHERRY),
-        24 => ("DAIRY", LAKE),
-        20 => ("BARN", CHERRY),
-        _ => return,
-    };
-    let center = width as f32 * 0.5;
-    let y = peak - 0.55;
-    // Mount lettering on the front slope, leaving the windmill and the
-    // Grandstand's flags visible behind the sign.
-    house.marquee(label, Vec2::new(center, y), 0.38, 0.95, paint);
-    for x in [center - 2., center + 2.] {
-        house.brick(Vec2::new(x, y - 0.85), 1.15, [0.28, 1.82, 0.41], IRON);
-    }
-    for x in [2., width as f32 - 2.] {
-        let p = Vec2::new(x, peak - 0.77);
-        match label {
-            "GRANDSTAND" => {
-                // Paired fluted clearstory towers with three warm panes.
-                house.brick(p + Vec2::Y * 1.02, 3.6, [2.8, 4.61, 3.25], CHERRY);
-                for dy in [-0.44, 2.76] {
-                    house.brick(p + Vec2::Y * dy, 3.6, [3.16, 0.26, 3.56], MILK);
-                }
-                for i in -1..=1 {
-                    let pane = p + Vec2::new(i as f32 * 0.82, 1.27);
-                    house.brick(pane, 1.94, [0.56, 1.97, 0.21], IRON);
-                    for dy in [-0.55, 0., 0.55] {
-                        house.bulb(pane + Vec2::Y * dy, 1.84, 0.4, SUN);
-                    }
-                }
-                house.turned(p, 3.6, &[[3.24, 1.83], [4.26, 0.09]], TEAL);
-                house.bulb(p + Vec2::Y * 4.37, 3.6, 0.45, SUN);
-            }
-            "BARN" => {
-                // Red-banded grain silos beside the windmill.
-                house.turned(p, 3.85, &[[-1.05, 1.40], [3.18, 1.4]], CREAM);
-                for dy in [0.22, 1.78, 2.88] {
-                    house.turned(p, 3.85, &[[dy, 1.43], [dy + 0.24, 1.43]], CHERRY);
-                }
-                house.turned(p, 3.85, &[[3.15, 1.56], [3.56, 1.25], [4.01, 0.05]], TEAL);
-            }
-            _ => {
-                // Distinctive white dairy bottles with an enamel neck and cap.
-                house.turned(
-                    p,
-                    3.8,
-                    &[[-1.05, 1.17], [2.15, 1.17], [2.73, 0.68], [3.59, 0.67]],
-                    MILK,
-                );
-                house.turned(p, 3.8, &[[0.54, 1.20], [1.91, 1.20]], LAKE);
-                house.turned(p, 3.8, &[[3.49, 0.79], [3.88, 0.79], [3.91, 0.01]], CHERRY);
-                house.brick(p + Vec2::Y * 1.22, 2.6, [0.81, 0.26, 0.16], MILK);
-                house.brick(p + Vec2::Y * 1.22, 2.6, [0.26, 0.81, 0.16], MILK);
-            }
-        }
-    }
-}
 
 // The avenue can be part of a neighboring map's connected frame. Require
 // intact, owned source blocks on both sides before hanging an entire span.

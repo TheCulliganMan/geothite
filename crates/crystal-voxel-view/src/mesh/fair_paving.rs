@@ -166,6 +166,24 @@ pub(super) fn append_street_cell(
     let Some((style, [x, z])) = street_style(frame, t) else {
         return false;
     };
+    if !append_course(mesh, frame, cells, grid, index, [x, z], style) {
+        return false;
+    }
+    mesh.authored_cells[index] = Some("northstar/fair-authentic-street");
+    true
+}
+
+/// Carry a district's paving through its own native fittings. The original
+/// owner claims the floor after laying it and placing any raised pieces.
+pub(super) fn append_course(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    index: usize,
+    [x, z]: [i32; 2],
+    style: Paving,
+) -> bool {
     let edge_offsets = [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)];
     let col = index % grid.width;
     let row = index / grid.width;
@@ -249,7 +267,8 @@ pub(super) fn append_street_cell(
                 .zip(sides)
                 .filter_map(|(d, connected)| (!connected).then_some(d))
                 .fold(8., f32::min);
-            let alpha = snow * (0.59 + (1. - edge / 8.).max(0.) * 0.25);
+            let settled = if style == Paving::Avenue { 0.72 } else { 0.59 };
+            let alpha = snow * (settled + (1. - edge / 8.).max(0.) * (0.84 - settled));
             std::array::from_fn(|i| ink[i] + (ice[i] - ink[i]) * alpha)
         };
         // Analytically clip each joint and slab into this 8px source cell,
@@ -300,11 +319,7 @@ pub(super) fn append_street_cell(
             v = end;
         }
     }
-    if mesh.solid.positions.len() == start {
-        return false;
-    }
-    mesh.authored_cells[index] = Some("northstar/fair-authentic-street");
-    true
+    mesh.solid.positions.len() != start
 }
 
 struct Square<'a> {

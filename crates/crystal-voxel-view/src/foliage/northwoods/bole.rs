@@ -16,11 +16,7 @@ impl Canopy {
     pub(super) fn roots(&self, mesh: &mut SurfaceMeshData, tree: Tree, spacing: f32) {
         const SIDES: u32 = 20;
         let winter = tree.is_winter();
-        let bark = match tree {
-            Tree::Birch | Tree::WinterBirch | Tree::AtlasAspen | Tree::WinterAtlasAspen => Vec3::new(0.31, 0.269, 0.227),
-            Tree::Willow | Tree::WinterWillow => Vec3::new(0.169, 0.111, 0.064),
-            _ => Vec3::new(0.18, 0.083, 0.037),
-        };
+        let bark = Vec3::new(0.18, 0.083, 0.037);
         let moss = match tree {
             _ if winter => {
                 Vec3::new(0.78, 0.907, 1.)
@@ -73,36 +69,6 @@ impl Canopy {
         }
     }
 
-    /// Small dark lenticels interrupt the pale strips of paper bark.
-    /// They are part of the trunk rings so they cannot float or z-fight.
-    pub(super) fn birch_trunk(&self, mesh: &mut SurfaceMeshData, spacing: f32) {
-        const SIDES: u32 = 9;
-        for row in 0usize..26 {
-            let start = mesh.positions.len() as u32;
-            let lift = match row {
-                0 => 0.,
-                25 => 0.73,
-                _ => 0.081 + 0.058 * ((row - 1) / 3) as f32 + [0., 0.009, 0.016][(row - 1) % 3],
-            };
-            let thickness = 0.087 - 0.092 * lift;
-            for i in 0..SIDES {
-                let angle = self.phase + TAU * i as f32 / SIDES as f32;
-                let axis = super::radial(angle);
-                let nick = (angle * 2. + row.div_ceil(3) as f32 * 1.29).cos();
-                let height = if row == 0 { 0. } else { lift + nick * 0.009 };
-                let color = if row % 3 == 2 && nick > 0.31 {
-                    Vec3::new(0.085, 0.059, 0.041)
-                } else {
-                    Vec3::new(0.89, 0.819, 0.718) * (0.83 + 0.156 * angle.cos())
-                };
-                let p = self.root + axis * spacing * thickness + Vec3::Y * self.height * height;
-                super::vertex(mesh, p, axis, color);
-            }
-            if row > 0 {
-                super::join(mesh, start - SIDES, SIDES);
-            }
-        }
-    }
 }
 
 // Bracket fungi form overlapping apricot shelves with a pale rim.

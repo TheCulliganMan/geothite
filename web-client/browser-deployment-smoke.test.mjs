@@ -17,7 +17,7 @@ function documentFor(t, html) {
 
 test('deployment requires the shell and exactly one active play frame', t => {
   const doc = documentFor(t, '<html data-northstar data-pixels-only><body data-section="play">' + frame);
-  assert.deepEqual(inspectShell(doc), { pixelsOnly: true, player: new URL(player, base).href });
+  assert.deepEqual(inspectShell(doc), { pixelsOnly: true, release: false, player: new URL(player, base).href });
   doc.querySelector('iframe').hidden = true;
   assert.throws(() => inspectShell(doc), /active North Star player frame/);
   doc.body.innerHTML = frame + frame;
@@ -35,7 +35,7 @@ test('deployment distinguishes a loading frame, a ready player and startup failu
     '<nav id="view-navigation" hidden></nav><script id="game-client"></script>');
   assert.equal(inspectPlayer(doc), null);
   doc.querySelector('#loading').hidden = true;
-  assert.deepEqual(inspectPlayer(doc), { pixelsOnly: true, view: '2d' });
+  assert.deepEqual(inspectPlayer(doc), { pixelsOnly: true, release: false, view: '2d' });
   doc.querySelector('nav').innerHTML = '<a data-view="tui">Terminal</a>';
   assert.throws(() => inspectPlayer(doc), /renderer controls/);
   doc.querySelector('dialog').open = true;
@@ -58,15 +58,17 @@ test('deployment requires the selected versioned pair and a successful hosted pa
   }
 });
 
-test('production builds the 2D game and audio worker, then validates the staged site', () => {
-  assert.match(docker, /--package crystal-bevy .*--no-default-features --features fullscreen-scaling --target wasm32-unknown-unknown/);
-  assert.match(docker, /--package crystal-audio .*--features browser-synth/);
-  assert.deepEqual([...docker.matchAll(/--out-name (\S+)/g)].map(match => match[1]), ['crystal-bevy', 'crystal-audio']);
-  assert.doesNotMatch(docker, /voxel-view|location-tester|open-models|crystal-flygon|browser-webgpu/);
+test('production stages separate graphical clients, 3D workers, models and audio', () => {
+  assert.match(docker, /docker-cargo web-renderer --profile web-release/);
+  assert.match(docker, /docker-cargo web-audio --profile web-release/);
+  assert.match(docker, /web-voxel --profile web-release; bind crystal-bevy-voxel crystal-bevy/);
+  assert.match(docker, /web-voxel --features browser-webgpu --profile web-release; bind crystal-bevy-webgpu crystal-bevy/);
+  for (const role of ['actor', 'terrain']) assert.ok(docker.includes('bind crystal-' + role + '-worker'));
+  for (const asset of ['models', 'people']) assert.ok(docker.includes('/out/web/open-' + asset + '.json'));
+  assert.doesNotMatch(docker, /crystal-flygon|CRYSTAL_NORTHSTAR_2D=1/);
   assert.match(docker, /CRYSTAL_NORTHSTAR_RELEASE=1/);
-  assert.match(docker, /CRYSTAL_NORTHSTAR_2D=1/);
-  assert.match(docker, /sh tools\/stage-northstar\.sh .*sh tools\/version-browser-bundle\.sh .*node tools\/northstar-release\.mjs check \/out\/web/);
-  assert.match(docker, /COPY --from=site .*\/out\/web \/srv\/crystal\/web/);
+  assert.match(docker, /sh tools\/stage-northstar\.sh .*sh tools\/version-browser-bundle\.sh .*node tools\/northstar-release\.mjs check \/out\/web/s);
+  assert.match(docker, /COPY --link --from=site .*\/out\/web \/srv\/crystal\/web/);
 });
 
 test('production requires external inputs and derives both packs from the same release', () => {

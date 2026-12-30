@@ -269,8 +269,7 @@ impl DistrictRoom {
                         }
                     }
                 }
-                // Cabin-specific grain and exact fixture art. The old display
-                // fish is removed because the native sign confirms its release.
+                // Keep this cabin's display empty after the recorded release.
                 if self.name=="MnGrandRapidsRiverCabin"
                     && self.palette=="northCabin" && block==0x0a
                 {

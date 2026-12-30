@@ -139,3 +139,20 @@ def paddle(b,a,z,y,s,pal,x=0):
                          (3.687,1.17,.22,.194,c.gold[4]),(2.849,.161,.23,2.274,c.oak[5])]:
         b.prism([q(u-h/2,-w,d),q(u-h/2,w,d),q(u+h/2,w,d),q(u+h/2,-w,d)],-Y*s*.066,ink)
     b.bore(q(5.318,0,.171),q(5.318,0,.346),s*.382,c.ivory[5],8)
+
+
+def boots(b,x,y,z,ink):
+    c=b.c
+    for k in (-1,1):
+        b.origin=Vector((x+k*2.317,y+k*.573,z))
+        b.rotation=Matrix.Rotation(k*.113,3,'Z')
+        b.eased((0,0,.44),(4.04,7.754,.821),1.823,c.iron[1])
+        b.eased((0,0,1.341),(3.952,7.663,1.765),1.862,ink[3])
+        b.eased((0,1.46,3.146),(3.92,4.62,4.353),1.786,ink[3])
+        b.eased((0,1.46,5.144),(3.984,4.75,.91),1.781,ink[4])
+        b.eased((0,1.46,5.627),(3.222,4.069,.28),1.496,c.iron[1])
+        for i in range(3):
+            b.bend([(-1.24,-.48,2.826+i*.748),(0,-1.027,2.707+i*.748),
+                    (1.24,-.48,2.826+i*.748)],.132,c.oak[5],6)
+    b.origin=Vector((0,0,0))
+    b.rotation=Matrix.Identity(3)

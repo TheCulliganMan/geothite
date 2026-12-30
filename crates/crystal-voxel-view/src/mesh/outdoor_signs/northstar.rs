@@ -23,6 +23,7 @@ pub(super) struct Board {
     snow: f32,
     pub(super) early_wood: bool,
     pub(super) garden_floor: bool,
+    pub(super) headwaters: bool,
 }
 
 impl Board {
@@ -51,6 +52,10 @@ impl Board {
             number,
             snow: minnesota::frame_snow_cover(view, owner, point),
             early_wood: super::early_wood_site(owner, at.to_array(), binding),
+            headwaters: owner == "MnLakeItasca"
+                && at.to_array() == [38, 42]
+                && binding.block == 0x78
+                && binding.origin == [2, 2],
             garden_floor: owner == "MnWinona" && at.to_array() == [24, 20]
                 && binding.block == 0x45 && binding.origin == [0, 0],
         }

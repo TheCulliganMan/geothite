@@ -4,6 +4,7 @@
 //! entire drawing. The classifier, source art, block phase and live paving
 //! must all agree. These decorative meshes never alter collision or footing.
 use super::*;
+use bevy::math::Vec3;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Placement {
@@ -119,7 +120,7 @@ pub(super) fn append(
     g: &GridGeometry,
     claimed: &mut [bool],
 ) {
-    append_with_samples(mesh, cells, shapes, g, claimed, None);
+    append_with_samples(mesh, cells, shapes, g, claimed, None, |_, _| [0; 2]);
 }
 
 pub(super) fn append_with_samples(
@@ -129,6 +130,7 @@ pub(super) fn append_with_samples(
     g: &GridGeometry,
     claimed: &mut [bool],
     images: Option<&TerrainImageSamples>,
+    origin_at: impl Fn(usize, usize) -> [i32; 2],
 ) {
     for p in resolve(cells, shapes, g) {
         if !clear(claimed, g, p.rect) {
@@ -176,6 +178,16 @@ pub(super) fn append_with_samples(
         if let Some(palette) = palette {
             m.recolor_fitted_capped_post(&mut mesh.solid, first, palette);
         }
+        let [x, z, _, _] = p.rect;
+        let [ox, oz] = origin_at(x, z);
+        let root = Vec3::new((west + east) * 0.5, 0., (fitted[2] + fitted[3]) * 0.5);
+        crate::mesh::post_finish::weather(
+            &mut mesh.solid,
+            first,
+            root,
+            g.tile_height,
+            [ox + x as i32, oz + z as i32],
+        );
         mark_authored_rect(mesh, g, p.rect, Kind::KantoCappedPost.label());
     }
 }
@@ -183,7 +195,6 @@ pub(super) fn append_with_samples(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy::math::Vec3;
     use std::sync::Arc;
 
     fn fixture(block: u16, column: u8, top: u8) -> (Vec<VisualTile>, Vec<CellShape>, GridGeometry) {
@@ -260,7 +271,7 @@ mod tests {
                 ..Default::default()
             };
             let mut claimed = [false; 4];
-            append_with_samples(&mut mesh, &cells, &shapes, &g, &mut claimed, images);
+            append_with_samples(&mut mesh, &cells, &shapes, &g, &mut claimed, images, |_, _| [0; 2]);
             (mesh, claimed)
         };
         let (baseline, claimed) = render(None);
@@ -364,7 +375,9 @@ mod tests {
             }
             let mut mesh = TerrainMeshData::default();
             let mut claimed = [false; 4];
-            append_with_samples(&mut mesh, &cells, &shapes, &g, &mut claimed, Some(&images));
+            append_with_samples(
+                &mut mesh, &cells, &shapes, &g, &mut claimed, Some(&images), |_, _| [0; 2],
+            );
             assert_eq!(claimed, [false; 4]);
             assert!(mesh.solid.positions.is_empty());
             assert!(mesh.textured.positions.is_empty());

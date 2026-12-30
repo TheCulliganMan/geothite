@@ -241,26 +241,20 @@ pub(super) fn append_scatter(
         (s - n) * (0.28 + lattice(x - 83, z + 239) * 0.44),
     );
     let angle = seed * std::f32::consts::TAU;
-    if seed < 0.18 {
-        // A low irregular six-sided stone, with a mineral ridge rather than
-        // a flat speck. Small enough to keep the walking surface readable.
-        let radius = unit * (0.08 + seed * 0.38);
-        let top = center + Vec3::new(radius * 0.12, radius * 0.55, -radius * 0.1);
-        for side in 0..6 {
-            let at = |i: i32| {
-                let a = angle + i as f32 * std::f32::consts::TAU / 6.0;
-                center + Vec3::new(a.cos() * radius, 0.0, a.sin() * radius * 0.75)
-            };
-            let color = if woodland {
-                [0.35, 0.37, 0.29, 1.0]
-            } else {
-                [0.48 + seed * 0.4, 0.43 + seed * 0.3, 0.34 + seed * 0.2, 1.0]
-            };
-            triangle(
-                mesh,
-                [top.to_array(), at(side).to_array(), at(side + 1).to_array()],
-                color,
-            );
+    let deposit = meadow_noise(x as f32 * 0.37 + 11., z as f32 * 0.21 + 6.);
+    if seed < 0.153 + deposit * 0.18 {
+        let yaw = lattice(x.wrapping_add(127), z.wrapping_sub(291)) * std::f32::consts::TAU;
+        let size = lattice(x.wrapping_sub(33), z.wrapping_add(84));
+        let radius = unit * (0.062 + size * 0.079);
+        let pigment = if woodland {
+            Vec3::new(0.31, 0.35, 0.27)
+        } else {
+            Vec3::new(0.44, 0.357, 0.29) + Vec3::splat(seed * 0.44)
+        };
+        ground_cover::pebble(mesh, center, radius, yaw, pigment);
+        if seed < 0.027 && deposit > -0.13 {
+            let offset = Vec3::new(yaw.cos(), 0., yaw.sin()) * unit * 0.20;
+            ground_cover::pebble(mesh, center + offset, radius * 0.41, yaw + 1.61, pigment * 0.87);
         }
     } else if woodland
         && seed < 0.43
@@ -416,7 +410,7 @@ mod tests {
                 accent_triangles += a.indices.len() / 3;
                 match a.indices.len() / 3 {
                     0 => empty += 1,
-                    6 => stones += 1,
+                    10 | 20 => stones += 1,
                     39 => blooms += 1,
                     _ => {}
                 }

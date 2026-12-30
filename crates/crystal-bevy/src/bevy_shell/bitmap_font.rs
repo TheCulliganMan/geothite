@@ -529,14 +529,11 @@ fn compose_priority_tile_grid(
     images.add(image)
 }
 
-// Native 2D needs only CPU pixels for tiles, title artwork and partner sheets
+// The 2D clients need only CPU pixels for tiles, title artwork and partner sheets
 // sampled by a compositor. Directly displayed sprites keep default usage.
 fn composition_source_usage() -> RenderAssetUsages {
-    if cfg!(all(
-        feature = "standalone",
-        not(feature = "voxel-view"),
-        not(target_arch = "wasm32")
-    )) {
+    // A switchable build can reuse these handles in a modeled scene.
+    if RETAINED_2D_SURFACES && !cfg!(feature = "voxel-view") {
         RenderAssetUsages::MAIN_WORLD
     } else {
         RenderAssetUsages::default()

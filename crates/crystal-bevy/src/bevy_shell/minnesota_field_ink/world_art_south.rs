@@ -1,12 +1,13 @@
 //! Southern Minnesota landscape artists. These are source-space paintings,
 //! not new terrain: existing metatile recipes, event sites, priority rows and
 //! collision stay authoritative. All textures are original 2bpp drawings.
+mod limestone;
 mod park;
 mod red_river_winter;
 
 use super::landscape::{self, Light};
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
-use crate::bevy_shell::tileset_collision_tokens;
+use crate::bevy_shell::{route_geology, tileset_collision_tokens};
 
 type Color = [u8; 3];
 pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
@@ -79,6 +80,7 @@ pub(super) struct Art<'a> {
     snow: bool,
     roles: Vec<[Role; 4]>,
     forests: Vec<bool>,
+    terrace_panels: Vec<bool>,
     canopy_clearings: std::collections::BTreeSet<(i32,i32)>,
     chart: [i32; 2],
     joins: [bool; 4],
@@ -142,11 +144,17 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
+        let mut terrace_panels = Vec::with_capacity(layout.len() / 16);
         let roles = layout
             .chunks_exact(16)
             .enumerate()
-            .map(|(i, _)| {
-                let cells = tileset_collision_tokens(source.tileset, i as u16);
+            .map(|(i, panel)| {
+                let block = i as u16;
+                let cells = tileset_collision_tokens(source.tileset, block);
+                let art = panel.try_into().expect("chunks_exact yields a complete metatile");
+                terrace_panels.push(cells.is_some_and(|roles| {
+                    terrace_panel(bank, block, art, roles)
+                }));
                 std::array::from_fn(|q| {
                     cells
                         .and_then(|s| s.get(q))
@@ -210,6 +218,7 @@ impl<'a> Art<'a> {
             snow,
             roles,
             forests,
+            terrace_panels,
             canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
             chart,
             joins,
@@ -247,6 +256,15 @@ impl<'a> Art<'a> {
         }
         Some((x.clamp(0, w - 1), y.clamp(0, h - 1)))
     }
+    // A narrow windbreak shares one metatile with the face of the bluff.
+    // A complete stand and the forest painter's neighbour lookup must
+    // agree on each crown, including the middle rows of tall spruces.
+    fn forest_square(&self, b: u16, x: i32, y: i32) -> bool {
+        self.forests.get(usize::from(b)) == Some(&true)
+            || (self.terrace_panels.get(usize::from(b)) == Some(&true)
+                && self.role(b, x, y) == Role::Wall
+                && matches!(self.glyph(x, y), Some(0x1e | 0x1f | 0x2e | 0x2f | 0x3e | 0x3f)))
+    }
     fn forest(&self, x: i32, y: i32) -> bool {
         // At a reciprocal section seam the adjacent full tree stand
         // continues instead of leaving a straight strip of bare roots.
@@ -254,8 +272,9 @@ impl<'a> Art<'a> {
         // square: only its own verified forest roles can draw the crown.
         self.joined_point(x * 2, y * 2)
             .filter(|&(a,b)| !self.canopy_clearings.contains(&(a.div_euclid(2),b.div_euclid(2))))
-            .and_then(|(a, b)| self.block(a, b))
-            .is_some_and(|b| self.forests.get(usize::from(b)).copied().unwrap_or(false))
+            .is_some_and(|(a, b)| {
+                self.block(a, b).is_some_and(|block| self.forest_square(block, a, b))
+            })
     }
     fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
         // Both halves of the authored source crown must remain genuine forest.
@@ -477,7 +496,9 @@ impl<'a> Art<'a> {
         if !matches!(
             self.region,
             Region::Farm | Region::RedRiver | Region::Kettle
-        ) && self.forests.get(usize::from(b)).is_some_and(|f| *f)
+        ) && self.forest_square(b, x, y)
+            && self.block(x, y) == Some(b)
+            && self.glyph(x, y) == Some(g)
             && !self.canopy_clearings.contains(&(x.div_euclid(2), y.div_euclid(2)))
         {
             let style = match self.region {
@@ -532,7 +553,18 @@ impl<'a> Art<'a> {
             kettle_rock(frame, x, y, b, g, self.snow, self.light);
             return true;
         }
-        if self.cliff_face(b, g, x, y) {
+        // A two-glyph rock face can share a walking square with its
+        // cap, and a four-square drawing can also contain a pine or a
+        // sign. Only the rock glyphs belong to the seasonal cliff.
+        let terrace = self.terrace_panels.get(usize::from(b)) == Some(&true)
+            && self.block(x, y) == Some(b)
+            && self.glyph(x, y) == Some(g);
+        if terrace && limestone::draw(self, [x, y], g, frame) {
+            return true;
+        }
+        if (terrace && matches!(g, 0x3b | 0x3d | 0x4b..=0x4d))
+            || (!terrace && self.cliff_face(b, g, x, y))
+        {
             cliff_face(
                 frame,
                 x + self.chart[0],
@@ -544,7 +576,11 @@ impl<'a> Art<'a> {
             );
             return true;
         }
-        let k = self.kind(b, g, x, y);
+        let k = if terrace && g == 0x3c {
+            Kind::CliffTop
+        } else {
+            self.kind(b, g, x, y)
+        };
         if matches!(self.region, Region::Park | Region::Kettle) {
             return false;
         }
@@ -1099,6 +1135,42 @@ fn kettle_rock(
         }
     }
 }
+// Some native uphill lips use directional collision. The complete
+// drawing authenticates the ridge without treating all UP_WALL, tree
+// or shoreline tiles as exposed stone.
+fn terrace_panel(bank: &str, block: u16, art: &[u8; 16], roles: &[String]) -> bool {
+    if route_geology::mixed_terrace(bank, block, art, roles) {
+        return true;
+    }
+    if !matches!(bank, "mn_outdoor_headwaters_stairs" | "mn_outdoor_johto_stairs") {
+        return false;
+    }
+    match block {
+        // The two short drops share the same low lip. The wooded
+        // stair has a grass tread, the open bluff has limestone.
+        0x57 | 0x81 => {
+            let tread = if block == 0x57 { 5 } else { 0x3c };
+            roles == ["HOP_DOWN", "HOP_DOWN", "WALL", "WALL"]
+                && art[..12] == [tread; 12]
+                && art[12..] == [0x4c; 4]
+        }
+        0x68..=0x72 => {
+            roles.len() == 4
+                && roles.iter().all(|role| matches!(role.as_str(), "UP_WALL" | "WALL" | "FLOOR"))
+                && art.contains(&0x3c)
+                && art.iter().all(|&g| matches!(g, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d))
+        }
+        0x9d if bank == "mn_outdoor_headwaters_stairs" => {
+            roles == ["WALL", "FLOOR", "FLOOR", "FLOOR"]
+                && route_geology::quadrant(art, 0) == [0x2c, 0x2c, 0x3c, 0x3c]
+                && route_geology::quadrant(art, 1) == [0x5b, 0x9d, 0x5b, 0x9d]
+                && route_geology::quadrant(art, 2) == [0x3c; 4]
+                && route_geology::quadrant(art, 3) == [6; 4]
+        }
+        _ => false,
+    }
+}
+
 fn cliff_palette(region: Region, snow: bool, face: bool) -> Palette {
     if snow {
         if face {
@@ -1310,6 +1382,7 @@ mod tests {
             snow: false,
             roles,
             canopy_clearings: Default::default(),
+            terrace_panels: Vec::new(),
             forests: vec![false; 0x85],
             chart: [0, 0],
             joins: [false; 4],
@@ -1397,6 +1470,7 @@ mod tests {
             snow: true,
             roles: vec![[Role::Wall; 4]; 11],
             canopy_clearings: Default::default(),
+            terrace_panels: Vec::new(),
             forests: vec![false; 11],
             chart: [0, 0],
             joins: [false; 4],
@@ -1473,6 +1547,7 @@ mod tests {
         let mut forests=vec![false;0xbf];forests[0xbe]=true;
         let mut art=Art {region:Region::Valley,name:"MnR03C00R01",bank:"mn_headwaters",
             blocks:&blocks,layout:&layout,width:4,height:1,light:Light::Day,snow:false,
+            terrace_panels: Vec::new(),
             roles,forests,canopy_clearings:Default::default(),chart:[0,0],joins:[false;4],
             base_lawn:[1,2,3],base_path:[4,5,6]};
         // Authentic $BE block at x=3,y=0: 8px x=12 hardwood half, x=14 conifer.
@@ -1501,6 +1576,7 @@ mod tests {
             snow: false,
             roles: vec![[Role::Floor; 4]; 2],
             canopy_clearings: Default::default(),
+            terrace_panels: Vec::new(),
             forests: vec![false; 2],
             chart: [0, 0],
             joins: [false; 4],

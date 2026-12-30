@@ -3,6 +3,16 @@
 use super::{Bodice, Cut, Design, Figure, GOLD, HIPS, Mark, PlayerBottoms, Stitch, shade, v};
 use std::f32::consts::TAU;
 
+// Fit the cloth across the front of each thigh without pulling the center
+// pleat sideways. Use the same panel coordinates on the lining and trim.
+fn knee_panel(sin: f32, cos: f32) -> f32 {
+    let ease = |x: f32| {
+        let t = x.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    ease(sin.abs() / 0.40) * ease((cos - 0.19) / 0.55)
+}
+
 pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<PlayerBottoms>) {
     let skirt = d.cut == Cut::Skirt || bottoms == Some(PlayerBottoms::Skirt);
     let gown = matches!(d.cut, Cut::Dress | Cut::Robe);
@@ -54,6 +64,11 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
         let angle = if voss { 0.012 + drop * 0.095 } else if split { 0.066 + drop * 0.304 } else { 0. };
         let a = angle + (TAU - 2. * angle) * i as f32 / arc as f32;
         let (sin, cos) = a.sin_cos();
+        let knee = if skirt || d.cut == Cut::Dress {
+            knee_panel(sin, cos)
+        } else {
+            0.
+        };
         let pleat = (a * if skirt {
             16.
         } else if gown {
@@ -93,7 +108,7 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
                 })
             + fold
             + layer;
-        let center = p - 0.036 * drop - tail * 0.47;
+        let center = p - 0.036 * drop - tail * 0.47 + 0.032 * knee * drop;
         let color = if inside {
             lining
         } else if (1..=2).contains(&j) || split && (i <= 1 || i + 1 >= arc) {
@@ -102,7 +117,11 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
             paint
         };
         let leg = if sin >= 0. { 11 } else { 14 };
-        let follow = (drop * 0.854) * (sin.abs() * 2.82).min(1.) * (0.865 + 0.132 * cos);
+        let drape = (drop * 0.854) * (sin.abs() * 2.82).min(1.) * (0.865 + 0.132 * cos);
+        // The raised knee leads the front panel up. Keep the waistband
+        // fixed and a little ease at the hem even at full stride.
+        let lift = drop * (1.55 - 0.62 * drop);
+        let follow = drape + (lift - drape) * knee;
         Stitch::new(v(x, y, center + cos * depth), HIPS, color)
             .blend(leg, follow)
             .lit(0.916 + pleat * drop * 0.165)

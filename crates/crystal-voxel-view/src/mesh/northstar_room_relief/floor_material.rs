@@ -18,6 +18,9 @@ const UV_STRIDE: f32 = 1024.;
 
 fn medical_kind(name:&str)->Option<u8> { match name { "MnMinneapolisPulseLab"|"MnRochesterMobilityLab"=>Some(24), "MnMinneapolisDeviceWorks"=>Some(25), _=>None } }
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
+    if let Some(floor) = super::pine_camp::floor(name, x, z) {
+        return Some(floor);
+    }
     if matches!(name,"TradeCenter"|"TimeCapsule") && plans().iter().find(|p|p.map==name).is_some_and(|p|super::link::cable_surface(p,x,z)){return Some(5);}
     if let Some(kind)=medical_kind(name) { return plans().iter().find(|p|p.map==name)?.cell(x,z).filter(|&(b,r)| b==0 && r==b'.').map(|_|kind); }
     if name=="MnIceCargoBasement" {
@@ -38,6 +41,9 @@ fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
 /// painted plinth visible around its feet. Preserve the native collision;
 /// choose the room material, with the authored lounge-pad placement.
 fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    if p.style == "pine-camp" {
+        return super::pine_camp::floor(&p.map, x, z);
+    }
     if p.bank == "lighthouse" {
         return lighthouse::floor(p, x, z);
     }
@@ -140,7 +146,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
     };
-    if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement"
+    if (p.bank != "lighthouse" && p.map != "MnIceCargoBasement" && p.style != "pine-camp"
         && medical_kind(&p.map).is_none() && !floors().contains_key(&p.map))
         || !frame
             .source_map_size_core_tiles

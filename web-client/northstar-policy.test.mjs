@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { documentPolicy } from '../tools/northstar-policy.mjs';
+import { documentPolicy, writePolicy } from '../tools/northstar-policy.mjs';
+
+test('3D worker and artwork routes stay public through their original paths only', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'northstar-policy-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const root = join(directory, 'web');
+  const policy = join(directory, 'policy.json');
+  await mkdir(root);
+  const hash = 'a'.repeat(64);
+  const files = ['index.html', 'player.html', 'terrain-worker-' + hash + '.js',
+    'actor-worker-' + hash + '.js', 'open-models-' + hash + '.json',
+    'open-people-' + hash + '.json', 'crystal-bevy-voxel-' + hash + '.wasm'];
+  for (const name of files) {
+    await writeFile(join(root, name), 'asset');
+    await writeFile(join(root, name + '.gz'), 'sidecar');
+  }
+  await writePolicy(root, policy);
+  assert.deepEqual(JSON.parse(await readFile(policy)).files, files.map(name => '/' + name).sort());
+});
 
 test('the CSP pins final inline code without treating the recording catalog as script', () => {
   const policy = documentPolicy(

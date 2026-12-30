@@ -64,25 +64,21 @@ fn supported_path(path: &str) -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn read(root: &std::path::Path, path: &str) -> Result<Option<String>, String> {
-    use std::io::Read;
     // Only known rendering catalogs can be overridden, never game content.
     if !supported_path(path) {
         return Err("unsupported open model path".into());
     }
     let path = root.join(path.trim_start_matches("models/"));
-    let file = match std::fs::File::open(path) {
+    let file = match crate::native_artwork::open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.to_string()),
     };
-    let mut bytes = Vec::new();
-    file.take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
+    let bytes = file.read(MAX_BYTES as usize).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err("open model exceeds 16 MiB".into());
     }
-    String::from_utf8(bytes)
+    String::from_utf8(bytes.into_owned())
         .map(Some)
         .map_err(|e| e.to_string())
 }

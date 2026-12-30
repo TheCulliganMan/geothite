@@ -35,46 +35,73 @@ pub(super) async fn run(address: &str, scope: Scope) -> Result<()> {
 #[serde(deny_unknown_fields)]
 struct Renderers {
     webgl: Bundle,
+    voxel: Bundle,
+    webgpu: Bundle,
 }
 
 #[derive(Deserialize)]
 struct Bundle {
     module: String,
     binary: String,
+    digest: String,
+    models: Option<String>,
+    people: Option<String>,
+}
+
+fn is_digest(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+// Never use an unchecked manifest value as a request path.
+fn asset_hash<'a>(path: &'a str, prefix: &str, suffix: &str) -> Result<&'a str> {
+    path.strip_prefix(prefix)
+        .and_then(|name| name.strip_suffix(suffix))
+        .filter(|hash| is_digest(hash))
+        .with_context(|| format!("missing versioned {prefix} asset"))
 }
 
 async fn northstar(address: &str) -> Result<()> {
     let home = request(address, Method::GET, "/").await?;
     ensure!(
-        home.contains("data-pixels-only")
+        home.contains("data-northstar-release")
             && home.contains("/northstar/home.js")
             && home.contains("id=\"play\""),
-        "missing 2D Northstar shell at /"
+        "missing Northstar shell at /"
     );
     let player = request(address, Method::GET, "/player.html").await?;
     ensure!(
-        player.contains("data-pixels-only") && player.contains("id=\"game-client\""),
-        "missing 2D game client at /player.html"
+        player.contains("data-northstar-release") && player.contains("id=\"game-client\""),
+        "missing Northstar game client at /player.html"
     );
 
     let manifest = request(address, Method::GET, "/renderer-bundles.json").await?;
-    let Renderers { webgl } =
+    let Renderers { webgl, voxel, webgpu } =
         serde_json::from_str(&manifest).context("invalid /renderer-bundles.json")?;
-    // Derive both local request paths from a single validated digest.
-    let hash = webgl
-        .module
-        .strip_prefix("./crystal-bevy-")
-        .and_then(|name| name.strip_suffix(".js"))
-        .filter(|hash| hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .context("missing versioned WebGL module")?;
-    ensure!(
-        webgl.binary == format!("./crystal-bevy-{hash}.wasm"),
-        "WebGL module and WASM do not match"
-    );
+    for (name, bundle) in [
+        ("crystal-bevy", &webgl),
+        ("crystal-bevy-voxel", &voxel),
+        ("crystal-bevy-webgpu", &webgpu),
+    ] {
+        let hash = asset_hash(&bundle.module, &format!("./{name}-"), ".js")?;
+        ensure!(
+            bundle.binary == format!("./{name}-{hash}.wasm") && is_digest(&bundle.digest),
+            "{name} module and WASM do not match"
+        );
+        for extension in ["js", "wasm"] {
+            request(address, Method::HEAD, &format!("/{name}-{hash}.{extension}")).await?;
+        }
+    }
+    for (name, scene, gpu) in [
+        ("open-models", voxel.models, webgpu.models),
+        ("open-people", voxel.people, webgpu.people),
+    ] {
+        ensure!(scene == gpu, "mixed WebGL and WebGPU {name} artwork");
+        let path = scene.context("missing 3D artwork")?;
+        let hash = asset_hash(&path, &format!("./{name}-"), ".json")?;
+        request(address, Method::HEAD, &format!("/{name}-{hash}.json")).await?;
+    }
     for path in [
         "/northstar/home.js",
-        &format!("/crystal-bevy-{hash}.js"),
-        &format!("/crystal-bevy-{hash}.wasm"),
         "/realtime-clock.browser.crystalpack",
         "/downloads/SHA256SUMS.txt",
         "/pokedex/",
@@ -160,22 +187,42 @@ mod tests {
         let hash = "a".repeat(64);
         let module = format!("crystal-bevy-{hash}.js");
         let binary = format!("crystal-bevy-{hash}.wasm");
+        let voxel = format!("crystal-bevy-voxel-{hash}.js");
+        let voxel_wasm = format!("crystal-bevy-voxel-{hash}.wasm");
+        let gpu = format!("crystal-bevy-webgpu-{hash}.js");
+        let gpu_wasm = format!("crystal-bevy-webgpu-{hash}.wasm");
+        let models = format!("open-models-{hash}.json");
+        let people = format!("open-people-{hash}.json");
+        let scene = |js: &str, wasm: &str| {
+            serde_json::json!({
+                "module": format!("./{js}"), "binary": format!("./{wasm}"), "digest": hash,
+                "models": format!("./{models}"), "people": format!("./{people}")
+            })
+        };
         let manifest = serde_json::json!({
-            "webgl": { "module": format!("./{module}"), "binary": format!("./{binary}") }
+            "webgl": { "module": format!("./{module}"), "binary": format!("./{binary}"), "digest": hash },
+            "voxel": scene(&voxel, &voxel_wasm),
+            "webgpu": scene(&gpu, &gpu_wasm)
         })
         .to_string();
-        let files: [(&str, &str); 10] = [
+        let files: [(&str, &str); 16] = [
             (
                 "index.html",
-                r#"<html data-pixels-only><script src="/northstar/home.js"></script><a id="play">"#,
+                r#"<html data-northstar-release><script src="/northstar/home.js"></script><a id="play">"#,
             ),
             (
                 "player.html",
-                r#"<html data-pixels-only><script id="game-client">"#,
+                r#"<html data-northstar-release><script id="game-client">"#,
             ),
             ("renderer-bundles.json", &manifest),
             (&module, "module"),
             (&binary, "binary"),
+            (&voxel, "module"),
+            (&voxel_wasm, "binary"),
+            (&gpu, "module"),
+            (&gpu_wasm, "binary"),
+            (&models, "models"),
+            (&people, "people"),
             ("northstar/home.js", "home"),
             ("hosted", "pack"),
             ("downloads/SHA256SUMS.txt", "checksums"),
@@ -201,8 +248,8 @@ mod tests {
 
         for (name, content) in files {
             let path = site.0.join(name);
-            if name.ends_with(".html") && content.contains("data-pixels-only") {
-                fs::write(&path, content.replace("data-pixels-only", ""))?;
+            if name.ends_with(".html") && content.contains("data-northstar-release") {
+                fs::write(&path, content.replace("data-northstar-release", ""))?;
             } else {
                 fs::remove_file(&path)?;
             }
@@ -226,7 +273,7 @@ mod tests {
         );
         fs::write(
             site.0.join("renderer-bundles.json"),
-            manifest.replacen('{', r#"{"webgpu":{},"#, 1),
+            manifest.replacen('{', r#"{"other":{},"#, 1),
         )?;
         assert!(run(&address, Scope::Northstar).await.is_err());
         run(&address, Scope::Clock).await?;

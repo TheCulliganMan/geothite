@@ -32,8 +32,7 @@ fn tank(k:&mut Kit<'_>) {
     }
     k.block([1.0,15.,6.8,7.15,2.1,14.1],JADE);
     k.block([1.5,14.5,7.15,7.45,2.6,13.6],GRAVEL);
-    // Dimensional clear tank lip and edges. Do not fabricate fish where
-    // the native text explicitly says the Pokémon were returned.
+    // The sign says the Pokémon have been returned to the river.
     k.block([1.25,14.75,7.45,13.85,2.25,2.68],WATER);
     for x in [1.22,14.35] {k.block([x,x+0.43,7.45,13.85,2.68,13.65],GLASS);}
     for x in [1.17,14.38] {for z in [2.2,13.55] {

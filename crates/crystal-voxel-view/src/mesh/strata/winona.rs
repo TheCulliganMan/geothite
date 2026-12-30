@@ -12,6 +12,8 @@ pub(in crate::mesh) enum Bluff {
     SugarLoaf,
     Rim,
     Shelf,
+    Canal,
+    Narrows,
     Rail,
     Pool,
     Cut,
@@ -23,11 +25,14 @@ pub(in crate::mesh) enum Bluff {
 impl Bluff {
     fn parts(self) -> Option<[&'static pieces::Piece; 3]> {
         static BEDS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static CANAL: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static CUTS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         let [rock, plants, cap] = match self {
             Self::SugarLoaf => ["SugarLoaf", "Prairie", "SugarLoafSnow"],
             Self::Rim => ["Rim", "RimVerge", "RimSnow"],
             Self::Shelf => ["Shelf", "ShelfVerge", "ShelfSnow"],
+            Self::Canal => ["Canal", "CanalVerge", "CanalSnow"],
+            Self::Narrows => ["Narrows", "NarrowsVerge", "NarrowsSnow"],
             Self::Rail => ["Rail", "RailSumac", "RailSnow"],
             Self::Pool => ["Pool", "PoolSumac", "PoolSnow"],
             Self::Cut => ["Cut", "CutSumac", "CutSnow"],
@@ -41,6 +46,13 @@ impl Bluff {
                     include_model!("models/northstar_geology/bluffs.glb"),
                     360_000,
                     |name| matches!(name, "SugarLoaf" | "Rim" | "Shelf"),
+                )
+            }),
+            Self::Canal | Self::Narrows => CANAL.get_or_init(|| {
+                super::geology(
+                    include_model!("models/northstar_geology/canalbend.glb"),
+                    174_000,
+                    |name| matches!(name, "Canal" | "Narrows"),
                 )
             }),
             _ => CUTS.get_or_init(|| {
@@ -95,6 +107,8 @@ mod tests {
         for (bluff, depth, height) in [
             (Bluff::Rim, 4., 1.34),
             (Bluff::Shelf, 8., 1.34),
+            (Bluff::Canal, 12., 3.),
+            (Bluff::Narrows, 8., 1.5),
             (Bluff::SugarLoaf, 16., 5.8),
         ] {
             for snow in [false, true] {

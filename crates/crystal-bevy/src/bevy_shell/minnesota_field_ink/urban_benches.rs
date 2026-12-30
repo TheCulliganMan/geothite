@@ -2,11 +2,11 @@
 //! already blocked upper 32x16 surface is repainted. The walking quarters,
 //! native picnic tables and custom pavers retain their prior ownership. In
 //! winter only the authenticated Fair lower floor/shadow is coated.
+use crystal_render_api::northern_districts::CITY_BENCH as CITY;
+
 use super::super::tileset_collision_tokens;
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, landscape::Light};
-const CITY: [u8; 16] = [
-    0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xae, 0xaf, 0xb0, 0, 0xb0, 0,
-];
+
 const FAIR: [u8; 16] = [
     0x6e, 0x6f, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x77, 0x78, 0x79, 0, 0x79, 0,
 ];

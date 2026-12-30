@@ -1,6 +1,5 @@
-//! Physical west Voyageurs causeway. Match map, raw glyph, metatile and
-//! subtile, then claim only the twelve original FLOOR/WALL blocks. This is
-//! a bridge rendering, not an unapproved change to the native Surf graph.
+//! The Voyageurs causeway and the timber edges of the Headwaters boardwalk.
+//! Both crossings have two blocked courses on either side of a dry lane.
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, modeled_exteriors::bridge_craft_block,
     prairie_timber,
@@ -9,6 +8,8 @@ use bevy::prelude::IVec2;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 const MAP: &str = "MnR20C00R00";
 const BANK: &str = "mn_winter_tamarack";
+const HEADWATERS: &str = "MnR14C00R00";
+const HEADWATERS_EDGE: &str = "northstar/headwaters-boardwalk-rail";
 const DECK: &str = "northstar/voyageurs-causeway-deck";
 const RAIL: &str = "northstar/voyageurs-causeway-rail";
 const NORTH: [u16; 16] = [32, 32, 32, 32, 48, 48, 48, 48, 6, 6, 6, 6, 6, 6, 6, 6];
@@ -28,7 +29,13 @@ fn source(p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
 fn is_rail(p: IVec2) -> bool {
     p.y < 2 || p.y >= 6
 }
-fn structure(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+fn structure(
+    mesh: &mut SurfaceMeshData,
+    b: [f32; 4],
+    p: IVec2,
+    snow: bool,
+    headwaters: bool,
+) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;
@@ -38,6 +45,8 @@ fn structure(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     let stone = [0.43, 0.45, 0.43];
     let cap = if snow {
         [0.78, 0.87, 0.91]
+    } else if headwaters {
+        [0.066, 0.207, 0.166]
     } else {
         [0.69, 0.45, 0.22]
     };
@@ -109,6 +118,12 @@ fn structure(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
             hi + 0.075,
             cap,
         );
+        if headwaters {
+            // Small bronze straps echo the plates at the walking surface.
+            for z in [lo - 0.06, hi + 0.04] {
+                boxy(mesh, post + 0.055, post + 0.255, 0.76, 1.07, z, z + 0.02, [0.60, 0.36, 0.10]);
+            }
+        }
     }
     if p.x % 8 == 0 || p.x == 23 {
         let end = if p.x == 23 {
@@ -296,11 +311,11 @@ pub(super) fn append(
 ) {
     append_landing(mesh, frame, tiles, g, claimed);
     for (i, t) in tiles.iter().enumerate() {
-        if claimed[i]
-            || mesh.authored_cells[i].is_some()
-            || frame.scenery_map_at(t.column, t.row) != MAP
-            || t.source.tileset_id.as_ref() != BANK
-        {
+        if claimed[i] || mesh.authored_cells[i].is_some() {
+            continue;
+        }
+        let map = frame.scenery_map_at(t.column, t.row);
+        if !matches!(map, MAP | HEADWATERS) {
             continue;
         }
         let p = frame.scenery_grid_origin_at(t.column, t.row)
@@ -311,20 +326,85 @@ pub(super) fn append(
         {
             continue;
         }
-        let Some(local) = source(p, src.metatile_id, src.tile_index) else {
-            continue;
+        let (local, owner) = if map == HEADWATERS {
+            // The foreground posts carry priority in the flat drawing. Match
+            // their actual layout here before generic fence placement. The
+            // four dry rows remain the fitted atlas_promenade walking deck.
+            let local = p - IVec2::new(84, 72);
+            if !is_rail(local)
+                || !crystal_core::northstar::winter_scenery::causeway_native_source(
+                    map, &src.tileset_id, p.x, p.y, src.metatile_id, src.tile_index,
+                )
+            {
+                continue;
+            }
+            (local, HEADWATERS_EDGE)
+        } else {
+            if src.tileset_id.as_ref() != BANK {
+                continue;
+            }
+            let Some(local) = source(p, src.metatile_id, src.tile_index) else {
+                continue;
+            };
+            (local, if is_rail(local) { RAIL } else { DECK })
         };
-        let snow = crate::minnesota::frame_snow_cover(frame, MAP, [p.x as f32, p.y as f32]) >= 0.5;
-        structure(
-            &mut mesh.solid,
-            g.bounds(i % g.width, i / g.width).into(),
-            local,
-            snow,
-        );
+        // Reserve the sides of the boardwalk here. The shore fitter
+        // lowers their outside corners into the river, so build the rigid
+        // timber only when the finished planks have a known elevation.
+        if map != HEADWATERS {
+            let snow = crate::minnesota::frame_snow_cover(frame, map, [p.x as f32, p.y as f32]) >= 0.5;
+            structure(
+                &mut mesh.solid,
+                g.bounds(i % g.width, i / g.width).into(),
+                local,
+                snow,
+                false,
+            );
+        }
         claimed[i] = true;
-        mesh.authored_cells[i] = Some(if is_rail(local) { RAIL } else { DECK });
+        mesh.authored_cells[i] = Some(owner);
     }
 }
+
+/// Extend the finished deck height across its blocked outer rows. Reading
+/// the elevation at the same column preserves the grade at both landings.
+pub(super) fn finish_boardwalk(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    tiles: &[&VisualTile],
+    g: &GridGeometry,
+) {
+    if frame.map_id.as_ref() != HEADWATERS
+        && !frame.source_regions.iter().any(|r| r.map_id.as_ref() == HEADWATERS)
+    {
+        return;
+    }
+    for (i, &claim) in mesh.authored_cells.iter().enumerate() {
+        if claim != Some(HEADWATERS_EDGE) {
+            continue;
+        }
+        let tile = tiles[i];
+        let p = frame.scenery_grid_origin_at(tile.column, tile.row)
+            + IVec2::new(tile.column as i32, tile.row as i32);
+        let local = p - IVec2::new(84, 72);
+        let row = i / g.width;
+        let delta = local.y.clamp(2, 5) - local.y;
+        let level = row.checked_add_signed(delta as isize)
+            .filter(|&z| z < g.height)
+            .map(|z| z * g.width + i % g.width)
+            .filter(|&k| frame.scenery_map_at(tiles[k].column, tiles[k].row) == HEADWATERS)
+            .and_then(|k| mesh.footing_heights.get(k).copied())
+            .filter(|y| y.is_finite())
+            .unwrap_or(0.);
+        let first = mesh.solid.positions.len();
+        let snow = crate::minnesota::frame_snow_cover(frame, HEADWATERS, p.as_vec2().to_array()) >= 0.5;
+        structure(&mut mesh.solid, g.bounds(i % g.width, row).into(), local, snow, true);
+        for point in &mut mesh.solid.positions[first..] {
+            point[1] += level;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,7 +445,7 @@ mod tests {
                 roles[usize::from(is_rail(q))] += 1;
                 for snow in [false, true] {
                     let mut m = SurfaceMeshData::default();
-                    structure(&mut m, [0., 1., 0., 1.], q, snow);
+                    structure(&mut m, [0., 1., 0., 1.], q, snow, false);
                     assert!(!m.positions.is_empty());
                     assert!(m.positions.iter().all(|v| v[0] >= -0.001
                         && v[0] <= 1.001

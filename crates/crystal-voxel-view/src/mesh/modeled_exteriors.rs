@@ -1623,6 +1623,25 @@ pub(super) fn tree_ground(
     }
     let source = &cells[p.row * g.width + p.column].source;
     let tileset = source.tileset_id.as_ref();
+    // A full Minnesota grove on a Modern sheet shares the local turf.
+    // Its generic floor is a street, which otherwise paves entire forests
+    // in Bemidji and Rochester. Preserve the smaller sidewalk tree plots
+    // and use the original backing if the scene has no actual lawn.
+    if crate::minnesota::outdoors(map)
+        && tileset == "johto_modern"
+        && source.metatile_id == 0x05
+        && p.ground_tile_index == 0x06
+        && let Some(sample) = cells.iter().zip(shapes).position(|(t, shape)| {
+            let s = &t.source;
+            !t.priority
+                && s.tileset_id.as_ref() == tileset
+                && ((s.metatile_id == 0x02 && s.tile_index == 0x05)
+                    || super::new_bark::moorhead_green(map, s))
+                && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
+        })
+    {
+        return Some(sample);
+    }
     // Route 4 imports the complete Park $00/$06 crown and hoop art,
     // but its authored meadow is $04, all sixteen glyphs $01. Unlike
     // National Park, it has no inward $27 transition. Using that classic
@@ -1819,7 +1838,7 @@ pub(super) fn append_tree_with_groves(
             family
         };
         let recipe = super::new_bark::GroveRecipe {
-            family,
+            family: family.at_stage(mesh.canopy_stage),
             bounds: bounds(g, rect),
             base_height: p.base_height,
             tile_height: g.tile_height,
@@ -1969,7 +1988,10 @@ pub(super) fn append_tree_with_groves(
                 .or_else(||super::moorhead_native_canopies::screen(map,coordinates,
                     &cells[p.row*g.width+p.column].source,p.height,winter_tree));
             let recipe = super::new_bark::GroveRecipe {
-                family: native.map(|v|v.0).unwrap_or_else(||native_family.regional_ground(map, coordinates, mesh.snow_ground)),
+                family: native
+                    .map(|v| v.0)
+                    .unwrap_or_else(|| native_family.regional_ground(map, coordinates, mesh.snow_ground))
+                    .at_stage(mesh.canopy_stage),
                 bounds: b,
                 base_height: p.base_height,
                 tile_height: g.tile_height
@@ -2292,7 +2314,9 @@ pub(super) fn append_props_with_frame(
         frame.and_then(|f| f.terrace_datum.as_deref()),
         frame,
     );
-    kanto_capped_posts::append_with_samples(mesh, cells, shapes, g, claimed, images);
+    kanto_capped_posts::append_with_samples(mesh, cells, shapes, g, claimed, images, |x, z| {
+        frame.map_or(map_origin, |f| f.scenery_grid_origin_at(x as u32, z as u32).to_array())
+    });
     kanto_yard_fence::append(mesh, cells, shapes, g, claimed, images);
     for p in props(cells, g) {
         if !clear(claimed, g, p.rect) {
@@ -2345,6 +2369,27 @@ pub(super) fn append_props_with_frame(
             let center = (b[0] + b[1]) * 0.5;
             b[0] = center - g.tile_width * 0.825;
             b[1] = center + g.tile_width * 0.825;
+        }
+        if p.kind == Kind::CutTree
+            && let Some(view) = frame
+        {
+            let [x, z] = [p.rect[0] as u32, p.rect[1] as u32];
+            let owner = view.scenery_map_at(x, z);
+            if crate::minnesota::outdoors(owner) {
+                let origin = view.scenery_grid_origin_at(x, z);
+                let at = [origin.x + x as i32, origin.y + z as i32];
+                let snow = crate::minnesota::frame_snow_cover(view, owner, at.map(|v| v as f32));
+                let species = crate::foliage::Tree::orchard(at);
+                let tree = if snow >= 0.5 {
+                    species.winter_form()
+                } else {
+                    species.at_stage(view.canopy_stage)
+                };
+                if crate::understory::append_cuttable(&mut mesh.solid, b, p.height * g.tile_height, tree, at) {
+                    mark_authored_rect(mesh, g, p.rect, p.kind.label());
+                    continue;
+                }
+            }
         }
         if let (Some(at), Some(frame)) = (native_route19, frame) {
             let snow = crate::minnesota::frame_snow_cover(frame,"MnR19C00R00",at.map(|v|v as f32)) >= 0.5;

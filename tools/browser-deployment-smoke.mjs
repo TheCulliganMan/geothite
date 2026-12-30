@@ -17,7 +17,10 @@ export function inspectShell(doc = document) {
   if (pixelsOnly && doc.querySelector('a[href$="#play/3d"], a[href$="#play/tui"]')) {
     throw new Error('Unexpected renderer link in the 2D shell');
   }
-  return { pixelsOnly, player: frames[0].src };
+  const release = doc.documentElement.hasAttribute('data-northstar-release');
+  if (release && (!doc.querySelector('a[href$="#play/3d"]') || !doc.querySelector('a[href$="#play/2d"]') ||
+      doc.querySelector('a[href$="#play/tui"]'))) throw new Error('Incorrect public renderer links');
+  return { pixelsOnly, release, player: frames[0].src };
 }
 
 export function inspectPlayer(doc = document) {
@@ -32,31 +35,41 @@ export function inspectPlayer(doc = document) {
   if (pixelsOnly && doc.querySelector('#view-navigation a, #view-toggle:not([hidden]), [data-voxel-controls]:not([hidden])')) {
     throw new Error('Unexpected renderer controls in the 2D player');
   }
-  return { pixelsOnly, view: doc.body.dataset.view };
+  const release = doc.documentElement.hasAttribute('data-northstar-release');
+  if (release && (!doc.querySelector('#view-navigation:not([hidden]) [data-view="3d"]:not([hidden])') ||
+      !doc.querySelector('#view-toggle:enabled:not([hidden])') || doc.querySelector('[data-view="tui"]') ||
+      doc.querySelector('#view-navigation [aria-current=page]')?.dataset.view !== doc.body.dataset.view)) {
+    throw new Error('Incorrect public renderer controls');
+  }
+  return { pixelsOnly, release, view: doc.body.dataset.view };
 }
 
-export async function waitForNorthstarPlayer(page, base, pixelsOnly) {
+export async function waitForNorthstarPlayer(page, base, pixelsOnly, release = false) {
   const shell = await page.evaluate(inspectShell);
   assert.equal(shell.pixelsOnly, pixelsOnly, 'Incorrect shell build');
+  assert.equal(shell.release, release, 'Incorrect release mode');
   const player = new URL('/player.html?multiplayer=off', base);
   if (pixelsOnly) player.searchParams.set('view', '2d');
   assert.equal(shell.player, player.href, 'Wrong player or save slot');
+  // Plain Play resolves the saved choice in the player. This disposable
+  // profile has no previous selection.
+  if (release) player.searchParams.set('view', '2d');
   const element = await page.waitForSelector('iframe[data-section=play]', { state: 'visible' });
   const frame = await element.contentFrame();
   assert.ok(frame, 'Missing game frame');
   await frame.waitForURL(player.href, { waitUntil: 'domcontentloaded', timeout: 60000 });
   // Cold WASM compilation on a software renderer can take several minutes.
   const ready = await frame.waitForFunction(inspectPlayer, undefined, { timeout: 280000, polling: 250 });
-  assert.deepEqual(await ready.jsonValue(), { pixelsOnly, view: pixelsOnly ? '2d' : '3d' });
+  assert.deepEqual(await ready.jsonValue(), { pixelsOnly, release, view: pixelsOnly || release ? '2d' : '3d' });
   assert.equal(frame.url(), player.href);
-  assert.equal(page.url(), new URL(pixelsOnly ? '/#play/2d' : '/#play', base).href);
+  assert.equal(page.url(), new URL(pixelsOnly || release ? '/#play/2d' : '/#play', base).href);
   return frame;
 }
 
 export function verifyBundle(bundle, responses, base) {
   const module = new URL(bundle.module, base);
   const binary = new URL(bundle.binary, base);
-  assert.match(module.pathname, /^\/crystal-bevy(?:-webgpu)?-[a-f0-9]{64}\.js$/, 'Unversioned game module');
+  assert.match(module.pathname, /^\/crystal-bevy(?:-webgpu|-voxel)?-[a-f0-9]{64}\.js$/, 'Unversioned game module');
   assert.equal(module.origin, base.origin);
   const expected = new URL(module.pathname.replace(/\.js$/, '.wasm'), base);
   assert.equal(binary.href, expected.href, 'Mismatched game module and WASM');
@@ -82,7 +95,7 @@ async function readTitle(frame) {
   });
 }
 
-const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
+const unversioned = /\/crystal-bevy(?:-webgpu|-voxel)?\.js(?:\?.*)?$/;
 
 // Enter through the public shell. Never confirm a game choice or touch a save.
 async function checkGuide(page,record) {
@@ -206,6 +219,9 @@ async function check(page, base, record, result) {
   page.on('websocket', () => errors.push('socket opened during local play'));
   page.on('request', request => {
     const url = new URL(request.url());
+    if (/^\/(?:crystal-bevy-(?:voxel|webgpu)|open-(?:people|models)|(?:crystal-)?(?:terrain|actor)-worker)-/.test(url.pathname)) {
+      errors.push('unexpected 3D download during classic startup');
+    }
     if (unversioned.test(url.href) || /^\/v1\/(session|ws|safety|status)$/.test(url.pathname)) {
       errors.push('unexpected request during local play');
     }
@@ -223,7 +239,7 @@ async function check(page, base, record, result) {
   const start = Date.now();
   const response = await page.goto(new URL('/#play', base).href, { waitUntil: 'domcontentloaded' });
   assert.ok(response?.ok(), 'North Star homepage failed to load');
-  const frame = await waitForNorthstarPlayer(page, base, true);
+  const frame = await waitForNorthstarPlayer(page, base, false, true);
   const bundle = await frame.evaluate(() => window.__crystalRendererBundle);
   verifyBundle(bundle, responses, base);
   assert.equal(new URL(bundle.binary, base).href, binary.href);

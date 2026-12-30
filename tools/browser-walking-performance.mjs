@@ -42,17 +42,34 @@ try {
       startupLongTasks: [], startupComplete: false,
       contextLosses: [], deviceLosses: [], gpuErrors: [], shaderErrors: [] };
     walkingMetrics.webgpuCanvasFrames = 0;
+    walkingMetrics.inputTiming = [];
+    let pendingKey;
+    window.addEventListener('keydown', event => {
+      // The site remaps physical keys into synthetic game keys. Measure the
+      // original event, including dispatch and remapping overhead, only once.
+      if (!walkingMetrics.active || !event.isTrusted || event.repeat || !event.key.startsWith('Arrow')) return;
+      pendingKey = { key: event.key, eventMs: event.timeStamp, dispatchMs: performance.now() };
+      walkingMetrics.inputTiming.push(pendingKey);
+    }, true);
+    function recordDraw() {
+      if (!pendingKey) return;
+      pendingKey.drawMs = performance.now();
+      pendingKey = null;
+    }
     if (typeof GPUCanvasContext !== 'undefined') {
       const acquire = GPUCanvasContext.prototype.getCurrentTexture;
       GPUCanvasContext.prototype.getCurrentTexture = function (...args) {
         const texture = acquire.apply(this, args);
-        if (walkingMetrics.active) walkingMetrics.webgpuCanvasFrames++;
+        if (walkingMetrics.active) {
+          walkingMetrics.webgpuCanvasFrames++;
+          recordDraw();
+        }
         return texture;
       };
     }
     document.addEventListener('webglcontextlost', event => {
       walkingMetrics.contextLosses.push({ time: performance.now(),
-        gameCanvas: event.target === document.querySelector('canvas') });
+        gameCanvas: event.target === document.querySelector('#crystal-canvas') });
     }, true);
     if (typeof GPUAdapter !== 'undefined') {
       const requestDevice = GPUAdapter.prototype.requestDevice;
@@ -75,12 +92,6 @@ try {
         return module;
       };
     }
-    function frame(t) {
-      if (walkingMetrics.active && walkingMetrics.last) walkingMetrics.frames.push(t - walkingMetrics.last);
-      walkingMetrics.last = walkingMetrics.active ? t : 0;
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
     new PerformanceObserver(list => {
       for (const entry of list.getEntries()) {
         if (walkingMetrics.active) walkingMetrics.longTasks.push(entry.duration);
@@ -96,7 +107,10 @@ try {
       const field = name === 'bindBufferRange' ? 'bindBufferRanges' :
         name === 'texParameteri' ? 'textureParameterCalls' : 'drawCalls';
       proto[name] = function (...args) {
-        if (walkingMetrics.active) walkingMetrics[field]++;
+        if (walkingMetrics.active) {
+          walkingMetrics[field]++;
+          if (field === 'drawCalls') recordDraw();
+        }
         return original.apply(this, args);
       };
     }
@@ -122,18 +136,50 @@ try {
       return upload.apply(this, args);
     };
   });
-  const page = await context.newPage();
-  page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
-  page.on('console', message => {
+  const tab = await context.newPage();
+  tab.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
+  tab.on('console', message => {
     if (/%cERROR%c|Caught rendering error|Quitting the application/.test(message.text())) errors.push(message.text());
   });
   const navigationStartedAt = Date.now();
   report.navigationLoadBefore = os.loadavg();
-  await page.goto(url);
-  await page.waitForFunction(() => document.querySelector('#loading').hidden
-    || document.querySelector('#startup-error').open, null, { timeout: 180000 });
+  await tab.goto(url);
+  const embedded = new URL(url).hash.startsWith('#play');
+  const page = embedded
+    ? await (await tab.waitForSelector('iframe[data-section="play"]')).contentFrame()
+    : tab.mainFrame();
+  if (embedded) await page.waitForURL('**/player.html?*', { waitUntil: 'domcontentloaded' });
+  // Check readiness independently of animation callbacks during cold startup,
+  // as in browser-deployment-smoke. Start sampling frame intervals only in play.
+  try {
+    await page.waitForFunction(() => document.querySelector('#loading')?.hidden
+      || document.querySelector('#startup-error')?.open, null, { polling: 100, timeout: 240000 });
+  } catch (error) {
+    report.startupAtFailure = await page.evaluate(() => ({
+      visibility: document.visibilityState,
+      module: window.__crystalRendererBundle?.module,
+      progress: [...document.querySelectorAll('.asset-progress')].map(row =>
+        ({ phase: row.dataset.phase, text: row.innerText })),
+    })).catch(() => null);
+    throw error;
+  }
   assert.equal(await page.locator('#startup-error').evaluate(e => e.open ? e.textContent : null), null);
   report.startupReadyMs = Date.now() - navigationStartedAt;
+  // The release loader verifies the engine and pack against these hashes
+  // before entering the game. Check the selected module as well as the pins
+  // so a stale player document cannot pass a rollout probe.
+  report.playerAssets = await page.evaluate(() => {
+    const tags = document.querySelector('meta[name="northstar-assets"]')?.dataset;
+    const bundle = window.__crystalRendererBundle;
+    return { module: bundle?.module, binary: bundle?.binary, engine: tags?.engine, pack: tags?.pack };
+  });
+  const { EXPECTED_RENDERER_SHA256: renderer, EXPECTED_ENGINE_SHA256: engine,
+    EXPECTED_HOSTED_SHA256: pack } = process.env;
+  if (renderer || engine || pack) {
+    for (const hash of [renderer, engine, pack]) assert.match(hash, /^[a-f0-9]{64}$/);
+    assert.deepEqual(report.playerAssets, { module: './crystal-bevy-' + renderer + '.js',
+      binary: './crystal-bevy-' + renderer + '.wasm', engine, pack }, 'unexpected public player assets');
+  }
   await page.evaluate(async synchronousAudio => {
     const scripts = [...document.scripts].map(script => script.textContent).join('\n');
     const bundle = window.__crystalRendererBundle?.module ?? scripts.match(/import\('(\.\/crystal-bevy(?:-[a-f0-9]{64})?\.js)'\)/)?.[1];
@@ -214,14 +260,14 @@ try {
     if (await settings.isVisible()) await settings.click();
   }
   assert.equal(await toggle.getAttribute('aria-pressed'), String(mode === '2.5d'));
-  await page.bringToFront();
+  await tab.bringToFront();
   if (process.env.PROBE_STARTUP_INPUT !== '1') {
     const settleMs = Number(process.env.WARMUP_SETTLE_MS ?? 5000);
     assert.ok(Number.isFinite(settleMs) && settleMs >= 0 && settleMs <= 60000);
     report.warmupSettleMs = settleMs;
     await page.waitForTimeout(settleMs);
   }
-  await page.locator('canvas').focus();
+  await page.locator('#crystal-canvas').focus();
   state = await observe();
   if (mode === '2.5d') {
     const deadline = Date.now() + 180000;
@@ -271,9 +317,15 @@ try {
   const actorSubmissionsBeforeWalk = await page.evaluate(() => globalThis.__crystalActorWorkerMetrics?.submitted ?? 0);
   const workerSubmissionsBeforeWalk = await page.evaluate(() => globalThis.__crystalTerrainWorkerMetrics?.submitted ?? 0);
   const loadBefore = os.loadavg();
+  const profiler = process.env.CPU_PROFILE === '1' ? await context.newCDPSession(tab) : null;
+  if (profiler) {
+    await profiler.send('Profiler.enable');
+    await profiler.send('Profiler.start');
+  }
   const counterStartedAt = Date.now();
   state = await observe();
   const beginTraceWindow = () => page.evaluate(() => {
+    if (typeof walkingWasm.crystal_loading_trace_read !== 'function') return null;
     const trace = JSON.parse(walkingWasm.crystal_loading_trace_read());
     const frame = Math.max(0, ...trace.traceEvents
       .filter(e => e.name === 'render.frame' && !e.inProgress)
@@ -282,7 +334,16 @@ try {
     return frame;
   });
   if (scenario === 'stationary') report.walkTraceStartFrame = await beginTraceWindow();
-  await page.evaluate(() => { walkingMetrics.startupComplete = true; walkingMetrics.active = true; });
+  await page.evaluate(() => {
+    walkingMetrics.startupComplete = true;
+    walkingMetrics.active = true;
+    function sample(t) {
+      if (walkingMetrics.active && walkingMetrics.last) walkingMetrics.frames.push(t - walkingMetrics.last);
+      walkingMetrics.last = walkingMetrics.active ? t : 0;
+      if (!walkingMetrics.done) requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
   if (scenario === 'stationary') await page.waitForTimeout(10000);
   let midpoint = null;
   let leg = 0;
@@ -294,10 +355,10 @@ try {
     : ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft'];
   if (process.env.WALK_FIRST === 'negative') walkingKeys.reverse();
   for (const key of (scenario === 'stationary' ? [] : scenario === 'lab-exit' ? ['ArrowDown', 'ArrowDown', 'ArrowDown'] : scenario === 'route-exit' ? Array(3).fill('ArrowLeft') : walkingKeys)) {
-    await page.keyboard.down(key);
+    await tab.keyboard.down(key);
     if (leg === 0) report.walkTraceStartFrame = await beginTraceWindow();
     await page.waitForTimeout(legMs);
-    await page.keyboard.up(key);
+    await tab.keyboard.up(key);
     ++leg;
     if (scenario === 'walking') {
       // Every leg is observable. Two endpoints can alias after a round trip.
@@ -318,8 +379,16 @@ try {
   }
   const metrics = await page.evaluate(() => {
     walkingMetrics.active = false;
+    walkingMetrics.done = true;
     return { ...walkingMetrics, audioPreparation, visible: !document.hidden, focused: document.hasFocus() };
   });
+  if (profiler) {
+    const { profile } = await profiler.send('Profiler.stop');
+    report.cpuProfile = output.replace(/\.json$/, '.cpuprofile');
+    await fs.writeFile(report.cpuProfile, JSON.stringify(profile));
+    await profiler.detach();
+  }
+  report.inputTimingMeaning = 'DOM key timestamp, dispatch and first subsequent WebGL draw or WebGPU canvas acquisition. Pixel changes and presentation time are unknown.';
   const after = await observe();
   const counterElapsedSeconds = (Date.now() - counterStartedAt) / 1000;
   report.webgpuCanvasThroughput = metrics.webgpuCanvasFrames > 0
@@ -386,7 +455,7 @@ try {
   report.graphicsHardware = await page.evaluate(async () => {
     const adapter = await navigator.gpu?.requestAdapter();
     const webgpu = window.__crystalRendererBundle?.module?.includes('webgpu');
-    const gl = webgpu ? null : document.querySelector('canvas')?.getContext('webgl2');
+    const gl = webgpu ? null : document.querySelector('#crystal-canvas')?.getContext('webgl2');
     const debug = gl?.getExtension('WEBGL_debug_renderer_info');
     return { webgpuAdapter: adapter ? { vendor: adapter.info.vendor,
       architecture: adapter.info.architecture, description: adapter.info.description,
@@ -477,7 +546,7 @@ try {
     report.droppedTraceEvents = JSON.parse(diagnostics.trace).droppedEvents;
   }
   await fs.writeFile(output, JSON.stringify(report, null, 2));
-  await page.screenshot({ path: output.replace(/\.json$/, '.png') });
+  await tab.screenshot({ path: output.replace(/\.json$/, '.png') });
   if (process.env.RENDERER_PAIR === '1') {
     const pairState = snapshot => ({ map: snapshot.map_info, status: snapshot.status,
       flow: snapshot.flow_state, text: snapshot.observe.text, menus: snapshot.observe.menus });
@@ -492,7 +561,7 @@ try {
       const snapshot = await observe();
       assert.deepEqual(pairState(snapshot), initial, 'renderer pair must preserve authoritative game state');
       const image = output.replace(/\.json$/, `-pair-${renderer}.png`);
-      await page.screenshot({ path: image });
+      await tab.screenshot({ path: image });
       report.rendererPair.images[renderer] = image;
     }
     const pairGpuValidation = await page.evaluate(() => ({
@@ -503,6 +572,16 @@ try {
     Object.assign(report, pairGpuValidation);
   }
   assert.deepEqual(errors, []);
+  assert.ok(times.length > 0, 'no animation frame intervals were captured');
+  if (scenario === 'walking' && mode === '2d') {
+    assert.deepEqual(metrics.inputTiming.map(event => event.key), walkingKeys, 'missing physical walking inputs');
+    assert.ok(metrics.inputTiming.every(event => Number.isFinite(event.drawMs)),
+      'each walking input must be followed by a draw');
+    if (process.env.MAX_WALK_UPLOAD_BYTES) {
+      assert.ok(report.uploadBytes > 0 && report.uploadBytes <= Number(process.env.MAX_WALK_UPLOAD_BYTES),
+        'walking uploads missing or over budget');
+    }
+  }
   assert.deepEqual(metrics.contextLosses, [], 'walking must not lose a WebGL context');
   assert.deepEqual(metrics.deviceLosses, [], 'walking must not lose a WebGPU device');
   assert.deepEqual(metrics.gpuErrors, [], 'walking must not cause GPU validation errors');

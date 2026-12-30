@@ -316,24 +316,23 @@ pub(super) fn append_landmark(
     }
     let ridge = depots::station::append(
         &mut mesh.solid,
-        &mut paintings.surface,
         g,
         p,
         (owner, threshold),
+        skyline_snow,
         wall_height(p.height),
         RISE,
     )
     .unwrap_or_else(|| roof_and_front(mesh, g, p, &mut paintings.surface));
     depots::dress(
         &mut mesh.solid,
-        &mut paintings.surface,
         g,
         p,
         label,
         wall_height(p.height),
         RISE,
     );
-    super::minnesota_skyline::append_weathered(&mut mesh.solid, owner, threshold, ridge, g.tile_height,skyline_snow);
+    super::minnesota_skyline::append(&mut mesh.solid, owner, threshold, ridge, g.tile_height);
     paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
     if label == "northstar/glacier-station" {
         super::atlas_houses::plinth(mesh, g, rect, false);

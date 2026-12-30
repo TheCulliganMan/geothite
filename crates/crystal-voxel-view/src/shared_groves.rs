@@ -131,11 +131,23 @@ fn cached_prepare(
 }
 
 pub(crate) fn prepare_surface(source: SurfaceMeshData) -> Vec<PreparedGroup> {
+    prepare_surface_for_draw(source, false)
+}
+
+/// Prepare a tree prototype that shares its transform with a second detail level.
+pub(crate) fn prepare_crown(source: SurfaceMeshData) -> Vec<PreparedGroup> {
+    prepare_surface_for_draw(source, true)
+}
+
+fn prepare_surface_for_draw(source: SurfaceMeshData, swaps_detail: bool) -> Vec<PreparedGroup> {
     let (opaque, mut groups) = if DIAGNOSTIC_EAGER_COLLISION.get().copied().unwrap_or(false) {
         occluder_fade::prepare(source)
     } else {
         occluder_fade::prepare_grove(source)
     };
+    if swaps_detail {
+        occluder_fade::tree_lod::prepare_draw(&mut groups);
+    }
     occluder_fade::use_coverage_fade(&mut groups);
     assert!(
         opaque.indices.is_empty(),

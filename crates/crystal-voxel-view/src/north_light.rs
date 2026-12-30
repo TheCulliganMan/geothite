@@ -142,10 +142,31 @@ pub(super) fn contacts(
 
 #[cfg(test)]
 mod tests {
-    use bevy::math::{IVec2, UVec2, Vec2, Vec4};
+    use bevy::math::{IVec2, UVec2, Vec2, Vec3, Vec4};
     use crystal_render_api::{VisualSourceRegion, VisualWorldFrame};
 
-    use super::{SunPlane, direction};
+    use super::{SunPlane, direction, shoe_contact};
+
+    #[test]
+    fn contact_rolls_from_heel_to_toe_and_lifts_off_the_support() {
+        let footprint = |heel, toe| {
+            shoe_contact(
+                [Vec3::new(12., heel, -2.), Vec3::new(12., toe, 2.)],
+                8.,
+                8.,
+            )
+        };
+        let landing = footprint(8., 9.5);
+        let planted = footprint(8., 8.);
+        let pushing = footprint(9.5, 8.);
+        let lifted = footprint(11., 11.);
+        assert!(landing.z < -0.7 && pushing.z > 0.7);
+        assert_eq!(planted.z, 0.);
+        assert!(planted.w < landing.w && landing.w < 0.);
+        assert_eq!(footprint(7.75, 7.75), planted);
+        assert_eq!(lifted.y - planted.y, 3.);
+        assert_eq!(lifted.w, planted.w);
+    }
 
     #[test]
     fn afternoon_light_clears_the_default_camera() {

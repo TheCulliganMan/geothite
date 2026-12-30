@@ -11,12 +11,12 @@ use crystal_runtime::CrystalRuntime;
 #[path = "authored_visual_sources/regional_drawings.rs"]
 mod regional_drawings;
 
-/// Falls copies all 128 JohtoModern blocks before appending its snow blocks.
-/// Their logical glyph addresses and referenced palettes remain unchanged, so
-/// these cells are still original Modern building/paving sources. Imported
-/// snow retains its own identity and cannot acquire a Modern building profile.
+/// The northern towns reuse native streets. Keep the repainted ski track
+/// and thaw boundary in their own banks so the 3D floor can match their
+/// exact glyphs. Their donor blocks describe different terrain.
 pub(super) fn tileset_for_block(tileset: &str, block: u16) -> &str {
     match (tileset, block) {
+        ("mn_international_falls", 0x07) | ("mn_ely_snow", 0x84) => tileset,
         ("mn_international_falls", 0..=127) => "johto_modern",
         ("mn_ely_snow", _) => "kanto",
         _ => tileset,
@@ -65,6 +65,7 @@ pub(super) struct Projection<'a> {
     names: HashMap<&'a str, Arc<str>>,
     sheets: HashMap<&'a str, Vec<Option<regional_drawings::Drawing<'a>>>>,
     channels: HashMap<&'a str, Vec<[bool; 4]>>,
+    duluth_homes: Vec<(crystal_render_api::duluth_homes::Home, Arc<str>)>,
     forest: Option<[u8; 16]>,
     kanto_bridge_posts: Option<[bool; 2]>,
 }
@@ -80,6 +81,14 @@ impl<'a> Projection<'a> {
         let marais_only = sources.iter().all(|s| {
             s.tileset.tileset_id != "mn_marais_shore" || s.map.map_name == "MnGrandMarais"
         });
+        if let Some(city) = sources.iter().find(|s| {
+            s.map.map_name == "MnDuluth" && s.tileset.tileset_id == "mn_duluth_expanded"
+        }) {
+            projection.duluth_homes = super::building_pixels::duluth_homes(city.map, city.tileset)
+                .into_iter()
+                .map(|home| (home, Arc::from(home.destination)))
+                .collect();
+        }
         for source in sources {
             let name = source.tileset.tileset_id.as_str();
             if let Entry::Vacant(entry) = projection.sheets.entry(name)
@@ -103,6 +112,30 @@ impl<'a> Projection<'a> {
             }
         }
         projection
+    }
+
+    /// Preserve the physical block and glyph, and keep the address as
+    /// its projection family. Adjacent houses never share a roof mask.
+    pub(super) fn duluth_home(
+        &self,
+        map: &str,
+        [x, y]: [i32; 2],
+        block: u16,
+        glyph: u8,
+        source: &mut VisualTileSource,
+    ) {
+        if map != "MnDuluth" {
+            return;
+        }
+        for (home, identity) in &self.duluth_homes {
+            let [left, top, width, height] = home.bounds();
+            if (left..left + width).contains(&x) && (top..top + height).contains(&y) {
+                source.tileset_id = Arc::clone(identity);
+                source.metatile_id = block;
+                source.tile_index = glyph.into();
+                return;
+            }
+        }
     }
 
     pub(super) fn tile(
@@ -191,7 +224,41 @@ impl<'a> Projection<'a> {
             *source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x0f,
                 subtile_column:column as u8,subtile_row:row as u8,tile_index:donor};return;
         }
-        if crystal_render_api::shore_lights::Light::at(map)
+        if pier_water(map, tileset, [x, y], block, glyph, source) {
+            return;
+        }
+        // The Reading Hall and west bluff stairs pass over one more
+        // walkable rock block before returning to the rear sidewalk.
+        if map == "MnDuluth"
+            && tileset == "mn_duluth_expanded"
+            && matches!(x, 28..=29 | 92..=93)
+            && (28..=31).contains(&y)
+            && block == 0x71
+            && glyph == 0x3c
+            && column == x.rem_euclid(4) as usize
+            && row == y.rem_euclid(4) as usize
+        {
+            *source = VisualTileSource {
+                tileset_id: Arc::from(crystal_render_api::RIDGE_TREAD),
+                metatile_id: block,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: glyph.into(),
+            };
+            return;
+        }
+        // Lowertown includes four repeated window courses. Keep the native
+        // painting intact so the whole six-course Exchange can be recognized
+        // before the shorter department store drawing claims its facade.
+        let exchange = map == "MnStPaul"
+            && tileset == "kanto_glacier_rail"
+            && matches!(
+                (x, y, block),
+                (60..=67, 56..=59, 0x8c | 0x8d)
+                    | (60..=79, 60..=75, 0x93..=0x95)
+                    | (60..=79, 76..=79, 0xcc..=0xcf)
+            );
+        if exchange || crystal_render_api::shore_lights::Light::at(map)
             .is_some_and(|light| light.matches(tileset, x, y, block, glyph.into()))
             || crystal_render_api::northern_districts::native_cell(map, tileset, x, y, block, glyph.into())
             || crystal_render_api::shore_walk::Course::at(map, tileset, x, y, block, glyph.into()).is_some()
@@ -247,6 +314,23 @@ impl<'a> Projection<'a> {
         }
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
+        // Winona's clinic lots have one complete tree and one band of
+        // limestone per drawing. Keep their ownership separate.
+        use crystal_core::northstar::winona_retaining_sites::{CanalEdge, canal_edge};
+        if let Some(edge) = canal_edge(map, tileset, [x, y], block, [column, row], glyph.into()) {
+            let (sheet, id) = match edge {
+                CanalEdge::Tree => ("johto", 5),
+                CanalEdge::Stone => (tileset, block),
+            };
+            *source = VisualTileSource {
+                tileset_id: Arc::from(sheet),
+                metatile_id: id,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: glyph.into(),
+            };
+            return;
         }
         // Whole native southern limestone terraces include the old excluded
         // cap phases, but no unrelated cliff, shoreline, or tree drawing.
@@ -368,6 +452,37 @@ impl<'a> Projection<'a> {
     }
 }
 
+/// At the Pine Country pier and the point beside it, the thin line in
+/// the native water drawing touches a bank already modeled in 3D. Keep
+/// the water uninterrupted around its foot and under the dock's fascia.
+/// Other uses of the same rock drawings still describe actual banks.
+pub(super) fn pier_water(
+    map: &str,
+    tileset: &str,
+    [x, y]: [i32; 2],
+    block: u16,
+    glyph: u8,
+    source: &mut VisualTileSource,
+) -> bool {
+    if map != "MnR06C00R00"
+        || tileset != "mn_outdoor_headwaters_stairs"
+        || !matches!(
+            (block, x, y),
+            (0xfa, 56..=59, 84..=87) | (0xfc, 64..=67, 76..=79)
+        )
+        || i32::from(source.subtile_column) != x % 4
+        || i32::from(source.subtile_row) != y % 4
+        || source.tileset_id.as_ref() != "johto"
+        || source.metatile_id != 0x59
+        || source.tile_index != u16::from(glyph)
+    {
+        return false;
+    }
+    source.metatile_id = 0x35;
+    source.tile_index = 0x14;
+    true
+}
+
 /// The lake paintings are static on the LCD. In 3D the water material needs
 /// both the original Johto shape and a real frame from the local ripple cycle.
 /// Preserve the bank and deck art even where it shares a painted water block.
@@ -391,7 +506,10 @@ pub(super) fn boundary_water(
         }
         return None;
     }
-    if sheet != "mn_boundary_safari"
+    let fascia = sheet == "mn_outdoor_headwaters_stairs"
+        && shape.metatile_id == 0x35
+        && matches!(glyph, 0x3b | 0x3c);
+    if (!fascia && sheet != "mn_boundary_safari")
         || glyph == 0x14
         || shape.tileset_id.as_ref() != "johto"
         || !matches!(shape.metatile_id, 0x35 | 0x54 | 0x55 | 0x58 | 0x59)

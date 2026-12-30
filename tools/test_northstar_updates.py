@@ -15,7 +15,8 @@ with patch.object(sys, "path", [str(script.parent), *sys.path]):
     spec.loader.exec_module(updates)
 
 VERSION = 1234567890
-MARKER = b"Northstar release: 1234567890\n"
+VIEWS = b"Northstar views: 2D + 3D\n"
+MARKER = VIEWS + b"Northstar release: 1234567890\n"
 OLD = b"Northstar release: 1234567889\n"
 
 
@@ -69,7 +70,8 @@ class SigningTests(unittest.TestCase):
             (self.source / names[0]).write_bytes(client)
             (self.destination / (platform + ".signed")).write_bytes(b"previous")
         fixtures = patch.multiple(updates, PUBLIC=self.public.read_bytes()[-32:],
-                                  RELEASE={"version": VERSION, "previousVersion": VERSION - 1},
+                                  RELEASE={"version": VERSION, "previousVersion": VERSION - 1,
+                                           "views": ["2d", "3d"]},
                                   SAVE_COMPATIBLE_PACK=updates.sha256(self.source / updates.PACK))
         fixtures.start()
         self.addCleanup(fixtures.stop)
@@ -91,6 +93,7 @@ class SigningTests(unittest.TestCase):
             installer = updates.sha256(self.installers / updates.INSTALLERS[platform])
             self.assertEqual(json.loads(signed[64:]), dict(version=VERSION, platform=platform,
                                                          files=hashes, installer=installer,
+                                                         views=["2d", "3d"],
                                                          rendererSha256=updates.PLAN['rendererSha256'],
                                                          hosted=updates.PLAN['hosted']))
             for digest in hashes:
@@ -117,6 +120,15 @@ class SigningTests(unittest.TestCase):
                 self.assert_rejected("NORTHSTAR_RELEASE")
                 self.assertEqual([call.args[0] for call in openssl.call_args_list], ["pkey"])
                 path.write_bytes(original)
+
+    def test_2d_only_slice_cannot_be_signed_as_a_dual_view_download(self):
+        path = self.source / updates.FILES["macos"][0]
+        path.write_bytes(mac(arm=MARKER.removeprefix(VIEWS)))
+        self.assert_rejected("both views")
+
+    def test_cannot_sign_a_dual_view_download_under_a_legacy_plan(self):
+        del updates.RELEASE["views"]
+        self.assert_rejected("desktop.views")
 
     def test_steam_deck_requires_native_x86_64_elf(self):
         for client in (linux(machine=183), linux()[:64] + MARKER,

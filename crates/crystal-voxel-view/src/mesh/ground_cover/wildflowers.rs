@@ -71,6 +71,46 @@ pub(in crate::mesh) fn seedheads(
     });
 }
 
+/// Small plants anchored in joints of a finished rock surface. Their
+/// spread includes the sway at the tips. The root stays fixed on the
+/// named surface, even on a tilted slab.
+pub(in crate::mesh) fn crevice_plant(
+    mesh: &mut SurfaceMeshData,
+    area: Habitat,
+    root: Vec3,
+    up: Vec3,
+    radius: f32,
+    age: f32,
+    snow: f32,
+) {
+    if snow >= 0.62 {
+        return;
+    }
+    let name = match area {
+        Habitat::Prairie | Habitat::Iron => "Bluestem",
+        Habitat::Bluffs | Habitat::Bottomland if age > 0.72 => "Columbine",
+        Habitat::Pine | Habitat::Thicket | Habitat::Bluffs if age > 0.23 => "Fiddlehead",
+        Habitat::Tamarack | Habitat::Fen | Habitat::Bottomland => "Sedge",
+        Habitat::Town => return,
+        _ => "Bunchberry",
+    };
+    let Some(model) = specimen(name) else { return };
+    let size = radius * 0.83 / model.radius().max(0.33);
+    let scale = Vec3::new(1., 0.78 + age * 0.25, 1.) * size;
+    let growth = Vec3::Y.lerp(up, 0.39).normalize();
+    let tilt = Quat::from_rotation_arc(Vec3::Y, growth);
+    let facing = tilt * Quat::from_rotation_y(age * TAU);
+    let anchor = root - growth * (radius * 0.095);
+    model.append(mesh, anchor, scale, facing, |p, _, rgb, _| {
+        let height = p.y.max(0.);
+        let tips = (height / size * 1.85).min(1.);
+        let light = 0.50 + tips * (0.44 + age * 0.09);
+        let frost = Vec3::new(0.69, 0.79, 0.87);
+        let color = rgb.lerp(frost, snow * tips * 0.75);
+        (color * light, [NATIVE_SWAY_TAG, height * tips * 0.055])
+    });
+}
+
 fn flower(area: Habitat, damp: bool, shaded: bool, variety: f32) -> &'static str {
     use Habitat::{
         Bluffs, Bottomland, Fen, Granite, Iron, Lakes, Pine, Prairie, Superior, Tamarack, Thicket,

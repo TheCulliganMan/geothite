@@ -10,12 +10,12 @@ use std::f32::consts::TAU;
 // branching fans with a forked terminal. Both are closed three-dimensional
 // shells, with two raised/lowered poles and the same LOD contract as the
 // authored branch sprays. The branches do not become cards in winter.
-const SPRUCE:[(f32,f32,f32);12]=[
+pub(super) const SPRUCE:[(f32,f32,f32);12]=[
     (0.,0.,0.),(0.25,-0.94,-0.18),(0.45,-0.48,0.12),(0.61,-1.05,-0.24),
     (0.57,-0.30,0.10),(0.88,-0.48,-0.21),(0.74,-0.14,0.06),(1.,0.,-0.05),
     (0.71,0.27,0.16),(0.85,0.83,-0.24),(0.42,0.54,0.10),(0.32,1.03,-0.18),
 ];
-const CEDAR:[(f32,f32,f32);12]=[
+pub(super) const CEDAR:[(f32,f32,f32);12]=[
     (0.,0.,0.),(0.22,-0.71,-0.08),(0.42,-0.96,-0.12),(0.54,-0.52,0.07),
     (0.80,-0.87,-0.15),(0.72,-0.22,0.10),(1.,-0.10,-0.02),(0.79,0.31,0.03),
     (0.92,0.64,-0.09),(0.53,0.56,0.14),(0.48,1.03,-0.11),(0.24,0.79,-0.14),
@@ -25,7 +25,7 @@ const LATERAL:[(f32,f32,f32);8]=[
     (1.,0.,-0.05),(0.64,0.32,0.14),(0.78,0.91,-0.18),(0.32,0.82,-0.13),
 ];
 
-fn needles(mesh:&mut SurfaceMeshData,base:Vec3,tip:Vec3,width:f32,depth:f32,
+pub(super) fn needles(mesh:&mut SurfaceMeshData,base:Vec3,tip:Vec3,width:f32,depth:f32,
            outline:&[(f32,f32,f32)],green:Vec3,snow:bool,phase:f32) {
     let axis=(tip-base).normalize();
     let side=Vec3::Y.cross(axis).normalize_or(Vec3::X);

@@ -17,11 +17,7 @@ fn fullscreen_pixels_per_world_unit(physical_size: Vec2, dpi: f32) -> f32 {
 }
 
 // Classic is the native default. The web canvas always owns one LCD.
-const DESKTOP_LCD: bool = cfg!(all(
-    feature = "standalone",
-    not(target_arch = "wasm32"),
-    not(feature = "voxel-view")
-));
+const DESKTOP_LCD: bool = cfg!(all(feature = "standalone", not(target_arch = "wasm32")));
 
 fn single_lcd(window: &Window, expanded: bool) -> bool {
     (DESKTOP_LCD && !expanded) || window.fit_canvas_to_parent
@@ -32,7 +28,8 @@ fn single_lcd(window: &Window, expanded: bool) -> bool {
 // Keep the projection, world, text and effects in the same logical rectangle.
 #[cfg(feature = "voxel-view")]
 fn fullscreen_view(window: &Window, physical: Vec2) -> (Vec2, f32) {
-    field_view(window, physical, false)
+    // Modeled battle UI is measured against the full native window.
+    field_view(window, physical, true)
 }
 
 fn field_view(window: &Window, physical: Vec2, expanded: bool) -> (Vec2, f32) {

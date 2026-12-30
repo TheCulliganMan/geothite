@@ -40,54 +40,62 @@ fn openness(cover: &[f32], p: Vec3) -> f32 {
     0.65 / (0.65 + depth)
 }
 
-/// Use the close mesh as the sole source of cover. The distant model can
-/// have its own leaf vertices but must not cast a second layer of shade.
-pub(super) fn bake(
-    positions: &[[f32; 3]],
-    indices: &[u32],
-    foliage: &[bool],
-    normals: &mut [[f32; 3]],
-    colors: &mut [[f32; 4]],
-) {
-    let mut cover = vec![0.0; LAYER * SIDE];
-    for &triangle in indices.as_chunks::<3>().0 {
-        if !triangle.iter().all(|&i| foliage[i as usize]) {
-            continue;
-        }
-        let [a, b, c] = triangle.map(|i| Vec3::from_array(positions[i as usize]));
-        // Project closed leaves onto the ground. The cross product gives
-        // twice the area and both sides of each leaf contribute.
-        let area = (b - a).cross(c - a).y.abs() / (4. * CELL * CELL);
-        for (i, weight) in samples((a + b + c) / 3.) {
-            cover[i] += weight * area;
-        }
-    }
-    for i in (0..cover.len() - LAYER).rev() {
-        let above = cover[i + LAYER];
-        cover[i] += above;
-    }
-    for (i, &position) in positions.iter().enumerate() {
-        if !foliage[i] {
-            continue;
-        }
-        // Sample above this spray to avoid shading it with its own faces.
-        let p = Vec3::from_array(position) + Vec3::Y * 0.135;
-        let shade = 1. - openness(&cover, p);
-        for (channel, loss) in colors[i][..3].iter_mut().zip([0.46, 0.34, 0.16]) {
-            *channel *= 1. - shade * loss;
-        }
+/// A temporary volume for one tree. Rasterize the complete canopy once on
+/// load and sample the same volume on every level of detail.
+pub(super) struct CanopyLight {
+    cover: Vec<f32>,
+    density: Vec<f32>,
+}
 
-        // The open side of a branch catches light as a group. Turn the
-        // shading normals slightly toward that opening, keeping the slope
-        // used to settle snow and the original geometry in both LODs.
+impl CanopyLight {
+    pub(super) fn new(indices: &[u32], leaf: impl Fn(usize) -> Option<Vec3>) -> Self {
+        let mut cover = vec![0.0; LAYER * SIDE];
+        let mut density = vec![0.0; LAYER * SIDE];
+        for &triangle in indices.as_chunks::<3>().0 {
+            let [Some(a), Some(b), Some(c)] = triangle.map(|i| leaf(i as usize)) else {
+                continue;
+            };
+            // Project closed leaves onto three planes. Each face has a back,
+            // and a cross product measures twice the area of its triangle.
+            let projection = (b - a).cross(c - a).abs() / 4.;
+            let area = projection.y / (CELL * CELL);
+            let side = (projection.x + projection.z) / (CELL * 0.1);
+            for (i, weight) in samples((a + b + c) / 3.) {
+                cover[i] += weight * area;
+                density[i] += weight * (area + side);
+            }
+        }
+        for i in (0..cover.len() - LAYER).rev() {
+            let above = cover[i + LAYER];
+            cover[i] += above;
+        }
+        Self { cover, density }
+    }
+
+    /// Turn the normal toward openings and tint the sheltered interior.
+    /// Preserve its vertical component for snow accumulation on the tips.
+    pub(super) fn shade(
+        &self,
+        center: Vec3,
+        normal: Vec3,
+        color: Vec3,
+        strength: f32,
+    ) -> (Vec3, Vec3) {
+        let p = center + Vec3::Y * 0.135;
+        let shade = (1. - openness(&self.cover, p)) * strength;
+        let paint = color * (Vec3::ONE - Vec3::new(0.46, 0.34, 0.16) * shade);
+
+        // A lateral opening can still illuminate a spray under another bough.
         let gradient = |axis: Vec3| {
-            let offset = axis * (CELL * 0.65);
-            openness(&cover, p + offset) - openness(&cover, p - offset)
+            let d = axis * (CELL * 0.65);
+            let sky = openness(&self.cover, p + d) - openness(&self.cover, p - d);
+            let air = openness(&self.density, center + d) - openness(&self.density, center - d);
+            sky * 0.38 + air * 0.72
         };
-        let [x, y, z] = normals[i];
-        let turn = (x * gradient(Vec3::Z) - z * gradient(Vec3::X)) * 0.48;
+        let [x, y, z] = normal.to_array();
+        let turn = (x * gradient(Vec3::Z) - z * gradient(Vec3::X)).clamp(-0.66, 0.66);
         let (sine, cosine) = turn.sin_cos();
-        normals[i] = [x * cosine - z * sine, y, z * cosine + x * sine];
+        (Vec3::new(x * cosine - z * sine, y, z * cosine + x * sine), paint)
     }
 }
 

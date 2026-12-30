@@ -7,7 +7,7 @@ mod streets;
 use bevy::prelude::Vec3;
 
 use super::{
-    COPPER, CREAM, Civic, Clinic, Elevation, Facade, GOLD, Gym, Harbor, IRON, Market, Mill, OXIDE,
+    COPPER, CREAM, Civic, Clinic, Elevation, Facade, GOLD, Gym, IRON, Market, Mill, OXIDE,
     Paint, SLATE, SPRUCE, STONE, Structure, SurfaceMeshData, Warehouse,
 };
 use crate::mesh::append_quad;
@@ -67,34 +67,13 @@ impl Roof {
             Mill if town == "MnMinneapolis" && door == [62, 59] => {
                 (Form::Parapet { stone: CREAM }, 2.35, COPPER, STONE)
             }
-            Mill if town == "MnGrandRapids" => (Form::Gambrel, 3.48, SNOW, OXIDE),
-            Mill if town != "MnDuluth" => {
+            Mill => {
                 let west = site.door as f32 + 1. >= width / 2.;
                 (
                     Form::Mill { west },
                     if width >= 16. { 2.65 } else { 1.98 },
                     IRON,
                     CREAM,
-                )
-            }
-            Harbor if town == "MnDuluth" && site.width == 16 => (Form::Gambrel, 3.65, BLUE, CREAM),
-            Mill if town == "MnDuluth" && site.width == 16 => {
-                (Form::Parapet { stone: OXIDE }, 1.86, SLATE, CREAM)
-            }
-            Mill | Harbor if town == "MnDuluth" => {
-                // The long ore sheds have three separate nave roofs. The
-                // narrower lofts carry a single ridge out to the quay.
-                let bays = if width >= 20. { 3 } else { 1 };
-                let metal = match door {
-                    [8, 9] | [74, 19] | [18, 37] => OXIDE,
-                    [46, 9] | [100, 9] => COPPER,
-                    _ => BLUE,
-                };
-                (
-                    Form::Loft { bays },
-                    (width / bays as f32 * 0.32).clamp(2.8, 4.2),
-                    metal,
-                    STONE,
                 )
             }
             Civic
@@ -105,7 +84,7 @@ impl Roof {
             }
             Civic
                 if town == "MnStPaul"
-                    && matches!(door, [50, 11] | [32, 39] | [60, 31] | [18, 61]) =>
+                    && matches!(door, [50, 11] | [60, 31] | [18, 61]) =>
             {
                 (Form::Parapet { stone: CREAM }, 2.93, SPRUCE, STONE)
             }
@@ -161,12 +140,7 @@ impl Roof {
                 GOLD,
             ),
             Gym if town == "MnRochester" => (Form::InvertedGable, 2.13, STONE, SLATE),
-            Gym if matches!(town, "MnBrainerd" | "MnDuluth") => (
-                Form::Gambrel,
-                3.92,
-                if town == "MnBrainerd" { COPPER } else { BLUE },
-                CREAM,
-            ),
+            Gym if town == "MnBrainerd" => (Form::Gambrel, 3.92, COPPER, CREAM),
             Gym => {
                 let metal = match town {
                     "MnMinneapolis" => OXIDE,
@@ -218,18 +192,8 @@ impl Roof {
                     },
                 )
             }
-            Market
-                if matches!(
-                    town,
-                    "MnBrainerd" | "MnDetroitLakes" | "MnDuluth" | "MnLeechLake"
-                ) =>
-            {
-                (
-                    Form::Gambrel,
-                    3.13,
-                    if town == "MnDuluth" { OXIDE } else { BLUE },
-                    CREAM,
-                )
+            Market if matches!(town, "MnBrainerd" | "MnDetroitLakes" | "MnLeechLake") => {
+                (Form::Gambrel, 3.13, BLUE, CREAM)
             }
             Clinic | Market => {
                 // Keep the full trade emblem on the south slope. The turn
@@ -237,7 +201,6 @@ impl Roof {
                 let market = site.style == Market;
                 let (inset, run, rise, cap) = match town {
                     "MnStPaul" => (1.39, 1.65, 2.35, COPPER),
-                    "MnDuluth" => (0.76, 3.54, 3.07, BLUE),
                     "MnBrainerd" | "MnLeechLake" | "MnDetroitLakes" => (1.81, 3.25, 2.19, BLUE),
                     _ if snowy => (1.05, 3.65, 3.46, SNOW),
                     _ => (1.23, 2.51, 2.21, SPRUCE),
@@ -732,7 +695,7 @@ impl Roof {
 #[cfg(test)]
 mod tests {
     use super::{
-        Civic, Clinic, Elevation, Facade, Gym, Harbor, Market, Mill, Roof, Structure,
+        Civic, Clinic, Elevation, Facade, Gym, Market, Mill, Roof, Structure,
         SurfaceMeshData,
     };
     use crate::mesh::GridGeometry;
@@ -815,8 +778,6 @@ mod tests {
             ("MnMinneapolis", [22, 9], Mill, 20, 16, 8),
             ("MnMinneapolis", [57, 9], Civic, 16, 12, 10),
             ("MnMinneapolis", [66, 9], Mill, 20, 16, 8),
-            ("MnDuluth", [8, 9], Harbor, 12, 12, 4),
-            ("MnDuluth", [18, 37], Mill, 24, 12, 4),
             ("MnMankato", [10, 11], Gym, 12, 8, 4),
             ("MnStCloud", [8, 27], Gym, 12, 8, 4),
             ("MnEly", [25, 13], Civic, 16, 16, 8),

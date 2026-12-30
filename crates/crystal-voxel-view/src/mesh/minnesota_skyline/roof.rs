@@ -197,60 +197,6 @@ impl Roof<'_> {
         self.block([-1.87, 3.38, 0.57], [0.7, 0.3, 0.1], LAMP);
     }
 
-    pub(super) fn tank(&mut self, paint: Paint) {
-        for x in [-0.72, 0.72] {
-            for z in [-0.72, 0.72] {
-                self.block([x, 0.23, z], [0.17, 2.16, 0.17], IRON);
-            }
-        }
-        for side in [-0.72, 0.72] {
-            for sign in [-1., 1.] {
-                self.beam(
-                    Vec3::new(0.72 * sign, -0.3, side),
-                    Vec3::new(-0.72 * sign, 1.28, side),
-                    0.09,
-                    IRON,
-                );
-            }
-        }
-        self.block([0., 1.23, 0.], [2.57, 0.19, 2.57], IRON);
-        self.course(0., [1.32, 1.24], [2.99, 1.24], paint);
-        for h in [1.46, 2.68] {
-            self.course(0., [h, 1.26], [h + 0.12, 1.26], CREAM);
-        }
-        self.course(0., [2.99, 1.39], [3.81, 0.10], IRON);
-        self.block([0., 3.83, 0.], [0.26, 0.21, 0.26], BRASS);
-    }
-
-    pub(super) fn windmill(&mut self) {
-        self.course(0., [-1., 1.04], [2.76, 0.64], CREAM);
-        self.course(0., [2.76, 0.83], [3.39, 0.08], VERMILION);
-        self.block([0., 3.38, 0.], [0.18, 0.24, 0.18], IRON);
-        for i in 0..4 {
-            let (s, c) = (0.59 + i as f32 * FRAC_PI_4 * 2.).sin_cos();
-            let center = Vec3::new(0., 2.46, 0.99);
-            let arm = Vec3::new(c, s, 0.);
-            let across = Vec3::new(-s, c, 0.);
-            for (start, end, width, paint) in [
-                (0., 0.75, 0.1, TIMBER),
-                (0.75, 2.03, 0.26, SNOW),
-                (2.03, 2.28, 0.26, VERMILION),
-            ] {
-                let a = center + arm * start;
-                let b = center + arm * end;
-                let quad = [
-                    a - across * width,
-                    b - across * width,
-                    b + across * width,
-                    a + across * width,
-                ];
-                self.face(quad, paint);
-                self.face([quad[3], quad[2], quad[1], quad[0]], paint);
-            }
-        }
-        self.block([0., 2.46, 0.86], [0.46, 0.46, 0.56], BRASS);
-    }
-
     pub(super) fn pennant(&mut self, x: f32, height: f32, paint: Paint) {
         self.block([x, height * 0.48, 0.], [0.105, height + 0.55, 0.105], IRON);
         self.block([x, height + 0.22, 0.], [0.22, 0.24, 0.22], BRASS);
@@ -289,42 +235,4 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn lift_bridge(&mut self) {
-        for x in [-2.35, 2.35] {
-            for dx in [-0.43, 0.43] {
-                self.block([x + dx, 1.34, 0.], [0.19, 4.4, 0.62], IRON);
-            }
-            for y in [0.35, 1.38, 2.41, 3.44] {
-                self.block([x, y, 0.], [1.18, 0.17, 0.68], COPPER);
-            }
-            self.block([x, 3.74, 0.], [0.31, 0.44, 0.34], LAMP);
-        }
-        for x in [-2.35, 2.35] {
-            for step in 0..3 {
-                let low = 0.35 + step as f32 * 1.03;
-                let offset = if step == 1 { 0.43 } else { -0.43 };
-                self.beam(
-                    Vec3::new(x + offset, low, 0.),
-                    Vec3::new(x - offset, low + 1.03, 0.),
-                    0.14,
-                    COPPER,
-                );
-            }
-        }
-        self.block([0., 0.72, 0.], [3.98, 0.19, 0.61], IRON);
-        for x in [-1.73, 1.73] {
-            self.block([x, 1.56, 0.], [0.095, 1.73, 0.12], TIMBER);
-        }
-        self.block([0., 0.84, 0.], [3.82, 0.09, 0.57], BRASS);
-        for h in [2.45, 3.4] {
-            self.block([0., h, 0.], [3.84, 0.20, 0.40], IRON);
-        }
-        for i in 0..6 {
-            let x = -1.91 + i as f32 * 0.637;
-            let [a, b] = if i % 2 == 0 { [2.45, 3.4] } else { [3.4, 2.45] };
-            let p = Vec3::new(x, a, 0.);
-            let q = Vec3::new(x + 0.637, b, 0.);
-            self.beam(p, q, 0.147, COPPER);
-        }
-    }
 }

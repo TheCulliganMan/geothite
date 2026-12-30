@@ -23,7 +23,9 @@ const browser = await chromium.launch({
 async function ready(frame) {
   await frame.waitForLoadState('domcontentloaded', { timeout: 60000 });
   const result = await frame.waitForFunction(inspectPlayer, undefined, { timeout: 280000, polling: 250 });
-  assert.deepEqual(await result.jsonValue(), { pixelsOnly: true, view: '2d' });
+  const { pixelsOnly, release, view } = await result.jsonValue();
+  assert.ok(pixelsOnly || release, 'Expected a staged player');
+  assert.equal(view, '2d');
   const current = new URL(frame.url());
   assert.equal(current.origin, base.origin);
   assert.equal(current.searchParams.get('multiplayer'), 'off');

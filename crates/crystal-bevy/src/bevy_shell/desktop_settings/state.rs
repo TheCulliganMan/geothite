@@ -66,11 +66,7 @@ pub(super) enum Action {
     AutomaticUpdates,
     #[cfg(feature = "standalone")]
     CheckUpdates,
-    #[cfg(all(
-        feature = "standalone",
-        feature = "fullscreen-scaling",
-        not(feature = "voxel-view")
-    ))]
+    #[cfg(all(feature = "standalone", feature = "fullscreen-scaling"))]
     Overworld,
     Volume(u8),
     Mute,
@@ -114,7 +110,7 @@ impl Preferences {
         .clamp(if self.camera.first_person { -85.0 } else { 5.0 }, 85.0);
     }
 
-    pub fn apply(&mut self, action: Action, facing: [f32; 2]) {
+    pub fn apply(&mut self, action: Action, facing: [f32; 2], defaults: Self) {
         match action {
             #[cfg(feature = "standalone")]
             Action::AutomaticUpdates => self.auto_updates = !self.auto_updates,
@@ -150,15 +146,11 @@ impl Preferences {
                 };
                 self.camera.pitch = 45.0;
             }
-            Action::ResetCamera => self.camera = Camera::default(),
-            #[cfg(all(
-                feature = "standalone",
-                feature = "fullscreen-scaling",
-                not(feature = "voxel-view")
-            ))]
+            Action::ResetCamera => self.camera = defaults.camera,
+            #[cfg(all(feature = "standalone", feature = "fullscreen-scaling"))]
             Action::Overworld => self.expanded_overworld = !self.expanded_overworld,
             Action::Fullscreen => self.fullscreen = !self.fullscreen,
-            Action::Reset => *self = Self::default(),
+            Action::Reset => *self = defaults,
         }
         self.sanitize();
     }
@@ -185,59 +177,83 @@ mod tests {
 
     #[test]
     fn mute_restores_the_selected_volume_and_zero_survives_unmute() {
-        let mut prefs = Preferences::default();
-        prefs.apply(Action::Volume(25), [0.0, -1.0]);
+        let defaults = Preferences::default();
+        let mut prefs = defaults;
+        prefs.apply(Action::Volume(25), [0.0, -1.0], defaults);
         assert_eq!(prefs.gain(), 0.25);
-        prefs.apply(Action::Mute, [0.0, -1.0]);
+        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
         assert_eq!(prefs.gain(), 0.0);
-        prefs.apply(Action::Mute, [0.0, -1.0]);
+        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
         assert_eq!(prefs.gain(), 0.25);
-        prefs.apply(Action::Volume(0), [0.0, -1.0]);
-        prefs.apply(Action::Mute, [0.0, -1.0]);
-        prefs.apply(Action::Mute, [0.0, -1.0]);
+        prefs.apply(Action::Volume(0), [0.0, -1.0], defaults);
+        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
+        prefs.apply(Action::Mute, [0.0, -1.0], defaults);
         assert_eq!(prefs.gain(), 0.0);
     }
 
     #[test]
     fn camera_presets_align_first_person_and_preserve_audio_preferences() {
+        let defaults = Preferences::default();
         let mut prefs = Preferences {
             volume: 50,
             muted: true,
-            ..Preferences::default()
+            ..defaults
         };
-        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0]);
+        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0], defaults);
         assert!(prefs.view_3d && prefs.camera.first_person);
         assert_eq!(prefs.camera.rotation, 6.0);
         assert_eq!(prefs.camera.pitch, 0.0);
-        prefs.apply(Action::Camera(Preset::Wide), [1.0, 0.0]);
+        prefs.apply(Action::Camera(Preset::Wide), [1.0, 0.0], defaults);
         assert_eq!(prefs.selected_camera(), Some(Preset::Wide));
         assert_eq!(prefs.camera.rotation, 6.0);
         assert_eq!((prefs.volume, prefs.muted), (50, true));
-        prefs.apply(Action::ResetCamera, [1.0, 0.0]);
+        prefs.apply(Action::ResetCamera, [1.0, 0.0], defaults);
         assert_eq!(prefs.camera, Camera::default());
         assert_eq!((prefs.volume, prefs.muted), (50, true));
     }
 
     #[test]
     fn first_person_toggle_returns_to_orbit_and_enables_3d_from_classic() {
-        let mut prefs = Preferences::default();
-        prefs.apply(Action::Camera(Preset::Close), [1.0, 0.0]);
-        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0]);
+        let defaults = Preferences::default();
+        let mut prefs = defaults;
+        prefs.apply(Action::Camera(Preset::Close), [1.0, 0.0], defaults);
+        prefs.apply(Action::ToggleFirstPerson, [1.0, 0.0], defaults);
         assert!(prefs.view_3d && prefs.camera.first_person);
         assert_eq!(prefs.camera.zoom, 3.0);
         assert_eq!(prefs.camera.rotation, 6.0);
         assert_eq!(prefs.selected_camera(), None);
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0]);
+        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
         assert!(prefs.view_3d && !prefs.camera.first_person);
         assert_eq!(prefs.camera.zoom, 3.0);
         assert_eq!(prefs.camera.pitch, 45.0);
         assert_eq!(prefs.selected_camera(), Some(Preset::Close));
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0]);
-        prefs.apply(Action::Toggle3d, [0.0, -1.0]);
+        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
+        prefs.apply(Action::Toggle3d, [0.0, -1.0], defaults);
         assert!(!prefs.view_3d && prefs.camera.first_person);
-        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0]);
+        prefs.apply(Action::ToggleFirstPerson, [0.0, -1.0], defaults);
         assert!(prefs.view_3d && prefs.camera.first_person);
         assert!((prefs.camera.rotation - 4.0).abs() < 0.00001);
+    }
+
+    #[test]
+    fn switching_views_keeps_2d_framing_and_the_3d_camera_until_reset() {
+        let defaults = Preferences {
+            camera: Camera { zoom: 0.75, pitch: 35., ..Camera::default() },
+            ..Preferences::default()
+        };
+        let mut prefs = Preferences {
+            expanded_overworld: true,
+            camera: Camera { rotation: 2., ..defaults.camera },
+            ..defaults
+        };
+        let previous = prefs;
+        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
+        assert!(prefs.view_3d);
+        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
+        assert_eq!(prefs, previous);
+        prefs.apply(Action::Toggle3d, [0., -1.], defaults);
+        prefs.apply(Action::Reset, [0., -1.], defaults);
+        assert_eq!(prefs, defaults);
     }
 
     #[test]

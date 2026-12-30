@@ -103,14 +103,23 @@ fn publish(m: &mut Model, part: SurfaceMeshData) {
         });
     }
 }
-pub(super) fn shop_display(m: &mut Model) {
+pub(super) fn small_display(m: &mut Model, stock: super::Display) {
     let center = Vec3::from_array(m.point([16., 0., 16.]));
     let frame = Vec3::from_array(m.scale) * Vec3::new(0.5, 1., 1.);
-    for (suite, part) in [(Suite::Aquarium, "Nursery"), (Suite::Riverbed, "Riffle")] {
-        suite.attach(&mut m.mesh.solid, part, center, frame, bevy::math::Quat::IDENTITY);
+    // The floating herb bed already supplies its own supports, roots and floor.
+    if !matches!(stock, super::Display::Herbs) {
+        for (suite, part) in [(Suite::Aquarium, "Nursery"), (Suite::Riverbed, "Riffle")] {
+            suite.attach(&mut m.mesh.solid, part, center, frame, bevy::math::Quat::IDENTITY);
+        }
     }
-    swimmer(m, Swimmer::Pikeling, [10.7, 11.6, 11.6], 11.5, 0.31);
-    swimmer(m, Swimmer::Jiglet, [21.1, 10.6, 20.1], 9.5, 2.79);
+    match stock {
+        super::Display::Creel => swimmer(m, Swimmer::Rillbow, [16., 11.43, 16.68], 16., 0.24),
+        super::Display::Herbs => swimmer(m, Swimmer::Jiglet, [18.7, 11.5, 21.3], 12., 0.43),
+        super::Display::Falls => {
+            swimmer(m, Swimmer::Pikeling, [10.7, 11.6, 11.6], 11.5, 0.31);
+            swimmer(m, Swimmer::Jiglet, [21.1, 10.6, 20.1], 9.5, 2.79);
+        }
+    }
     glaze(m);
 }
 

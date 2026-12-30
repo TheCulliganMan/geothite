@@ -24,6 +24,7 @@ use std::{collections::HashMap, sync::Arc};
 const HEAD_SCALE: f32 = 0.72;
 const HAND_SCALE: f32 = 0.82;
 
+mod attachments;
 mod expression;
 mod player_variant;
 #[path = "human_shading.rs"]
@@ -46,7 +47,7 @@ pub(crate) struct Gpu {
     remote: Handle<StandardMaterial>,
     binds: Handle<SkinnedMeshInverseBindposes>,
     source_binds: Handle<SkinnedMeshInverseBindposes>,
-    expression: Option<expression::Controls>,
+    details: SkinDetails,
     arm_deformation: Option<Arc<crate::arm_deformation::Recipe>>,
     shoe_support: Arc<crate::human_locomotion::ShoeSupport>,
     bounds: (Vec3, Vec3),
@@ -76,7 +77,7 @@ pub(crate) struct FieldPresentation<'a> {
     pub(crate) still_face: bool,
 }
 
-/// Only the outdoor layer requests these materials. The entity owns the
+/// Only opaque field actors request these materials. The entity owns the
 /// handle, so leaving a map releases outfits and their textures normally.
 pub(crate) struct FieldPaint<'a> {
     pub(crate) cache: &'a mut HashMap<AssetId<StandardMaterial>, AssetId<crate::VoxelMaterial>>,
@@ -442,6 +443,7 @@ fn accessory_mesh_gpu(
 pub(crate) struct Person {
     arm_skin: Option<ArmInstance>,
     face: Option<expression::Face>,
+    attachments: [Option<attachments::Attachment>; 2],
     pub(crate) still_face: bool,
     pub run_blend: f32,
     /// Optional field gestures or a battle command, sampled on the same skin.
@@ -473,6 +475,23 @@ struct ArmInstance {
     recipe: Arc<crate::arm_deformation::Recipe>,
     nodes: Vec<Entity>,
     posed: Vec<Transform>,
+}
+
+/// Append the same ordered joints to the stock and customized body palettes.
+/// The original rig and its inverse binds remain shared with other outfits.
+#[derive(Clone, Copy, Default)]
+struct SkinDetails {
+    face: Option<expression::Controls>,
+    anchors: [Option<attachments::Anchor>; 2],
+}
+
+impl SkinDetails {
+    fn bind(mesh: &mut Mesh, rig: &PersonRig) -> (Self, Option<Vec<Mat4>>) {
+        let face = expression::Controls::bind(mesh, rig);
+        let mut palette = face.map(|controls| controls.palette(rig));
+        let anchors = attachments::Anchor::bind(mesh, rig, &mut palette);
+        (Self { face, anchors }, palette)
+    }
 }
 
 fn apply_finishes(material: &mut StandardMaterial, chart: &Handle<Image>) {
@@ -642,12 +661,12 @@ impl PeopleGpu {
                 cull_mode: None,
                 ..default()
             };
-            let expression = if matches!(kind, CharacterKind::Northstar(_)) {
+            let (details, detail_binds) = if matches!(kind, CharacterKind::Northstar(_)) {
                 let chart = finishes.get_or_insert_with(|| images.add(crate::northstar_people::detail::chart()));
                 apply_finishes(&mut material, chart);
-                expression::Controls::bind(&mut mesh, rig)
+                SkinDetails::bind(&mut mesh, rig)
             } else {
-                None
+                (SkinDetails::default(), None)
             };
             let ghost = StandardMaterial {
                 base_color: Color::srgba(0.48, 0.88, 1.0, 0.62),
@@ -674,8 +693,8 @@ impl PeopleGpu {
                 let mut palette = rig.inverse_binds.clone();
                 palette.resize(palette.len() + recipe.helper_count(), Mat4::IDENTITY);
                 binds.add(SkinnedMeshInverseBindposes::from(palette))
-            } else if let Some(controls) = expression {
-                binds.add(SkinnedMeshInverseBindposes::from(controls.palette(rig)))
+            } else if let Some(palette) = detail_binds {
+                binds.add(SkinnedMeshInverseBindposes::from(palette))
             } else {
                 source_binds.clone()
             };
@@ -695,7 +714,7 @@ impl PeopleGpu {
                 remote: materials.add(ghost),
                 binds: body_binds,
                 source_binds,
-                expression,
+                details,
                 arm_deformation,
                 shoe_support,
                 head: head.map(|mesh| accessory_mesh_gpu(mesh, meshes, materials)),
@@ -947,7 +966,8 @@ impl PeopleGpu {
         );
         let idle_motion = crate::human_idle::HumanIdle::new(&rig, kind);
         let mut idle = rig.nodes.clone();
-        idle_motion.sample_field(&rig, &locomotion, field.seconds, field.trainer, &mut idle);
+        let glance =
+            idle_motion.sample_field(&rig, &locomotion, field.seconds, field.trainer, &mut idle);
         if bicycle {
             rig.sample("Idle", 0., &mut idle);
             crate::bicycle::pose(&rig, &mut idle, 0., model_scale);
@@ -1008,12 +1028,23 @@ impl PeopleGpu {
         let (body_mesh, body_bounds) = if render_layer == crate::VOXEL_RENDER_LAYER {
             gpu.field_readable_body.as_ref().map_or((&gpu.mesh, gpu.bounds), |(mesh, bounds)| (mesh, *bounds))
         } else { (&gpu.mesh, gpu.bounds) };
-        let face = gpu.expression.map(|controls| {
-            controls.spawn(commands, nodes[rig.skin_nodes[rig.head_joint]], &field)
+        let face = gpu.details.face.map(|controls| {
+            controls.spawn(
+                commands,
+                nodes[rig.skin_nodes[rig.head_joint]],
+                &field,
+                if bicycle { 0. } else { glance },
+            )
         });
         if let Some(face) = &face {
             skin_joints.extend_from_slice(&face.joints);
         }
+        let attachments = gpu.details.anchors.map(|anchor| {
+            let anchor = anchor?;
+            let attachment = anchor.spawn(commands, nodes[rig.skin_nodes[anchor.parent]]);
+            skin_joints.push(attachment.joint);
+            Some(attachment)
+        });
         let mut dress = |commands: &mut Commands,
                          entity: Entity,
                          base: &Handle<StandardMaterial>,
@@ -1112,6 +1143,7 @@ impl PeopleGpu {
         Person {
             arm_skin,
             face,
+            attachments,
             still_face: field.still_face,
             run_blend: 0.0,
             trainer_pose: field.trainer,
@@ -1200,6 +1232,7 @@ impl Person {
         if let Some(face) = &self.face {
             joints.extend_from_slice(&face.joints);
         }
+        joints.extend(self.attachments.iter().flatten().map(|a| a.joint));
         (self.nodes[self.rig.mesh_node], joints)
     }
 
@@ -1270,6 +1303,19 @@ impl Person {
                     .to_cols_array()
             }));
         }
+        // Helpers inherit the solved parent, then apply their own local
+        // transform before the original inverse bind, exactly as in Bevy.
+        let child = |joint: usize, entity| {
+            let parent = world(self.rig.skin_nodes[joint], &self.rig, &self.nodes, transforms);
+            let local = transforms.get(entity).expect("review attachment joint").to_matrix();
+            (inverse * parent * local * self.rig.inverse_binds[joint]).to_cols_array()
+        };
+        if let Some(face) = &self.face {
+            palette.extend(face.joints.iter().map(|&node| child(self.rig.head_joint, node)));
+        }
+        for a in self.attachments.iter().flatten() {
+            palette.push(child(a.anchor.parent, a.joint));
+        }
         palette
     }
 
@@ -1324,12 +1370,13 @@ impl Person {
         seconds: f32,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
-        if self.bicycle || self.surfing {
+        let glance = if self.bicycle || self.surfing {
             self.rig.sample(
                 "Idle",
                 seconds.rem_euclid(self.rig.duration("Idle")),
                 &mut self.idle,
             );
+            0.
         } else {
             self.idle_motion.sample_field(
                 &self.rig,
@@ -1337,8 +1384,8 @@ impl Person {
                 seconds,
                 self.trainer_pose,
                 &mut self.idle,
-            );
-        }
+            ) * (1. - weight)
+        };
         // A fully idle or mounted actor never consumes a locomotion pose.
         // Keep idle breathing live without sampling an unused walking rig.
         let walking = weight != 0.0 && !self.bicycle && !self.surfing;
@@ -1485,7 +1532,14 @@ impl Person {
             grip.pose(&self.rig, &mut self.posed, &self.wrist_nodes);
         }
         if let Some(face) = &mut self.face {
-            face.sample(seconds, self.trainer_pose, self.still_face, transforms);
+            face.sample(seconds, self.trainer_pose, self.still_face, glance, transforms);
+        }
+        let free = !self.still_face && !self.bicycle && !self.surfing
+            && self.canoe.is_none() && self.hop_step.is_none() && sitting == 0. && self.cast.is_none();
+        for a in self.attachments.iter().flatten() {
+            if let Ok(mut joint) = transforms.get_mut(a.joint) {
+                joint.set_if_neq(a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, weight));
+            }
         }
         self.publish_pose(|entity, pose| {
             if let Ok(mut transform) = transforms.get_mut(entity) {

@@ -83,9 +83,9 @@ fn decode(source: Source<'_>, max_indices: usize, center: Option<Vec3>) -> Optio
 }
 
 impl Piece {
-    /// Soften the lighting at split mineral seams once, before instancing.
+    /// Share light across paint seams on rounded volumes before instancing.
     /// Preserve the artist's smooth normals and the sharp lips of overhangs.
-    pub(crate) fn soften_stone(&mut self) {
+    pub(crate) fn soften_creases(&mut self) {
         // Several paint groups may repeat one side of the same crease.
         // Count that direction only once, irrespective of triangulation.
         let key = |p: Vec3| p.to_array().map(|v| (v * 4096.).round() as i32);
@@ -110,6 +110,15 @@ impl Piece {
             }
             vertex.normal = sum.try_normalize().unwrap_or(vertex.normal);
         }
+    }
+
+    /// Horizontal extent in model pixels, before placement. The hoist and
+    /// fly of a sewn flag follow this span even on differently sized masts.
+    pub(crate) fn x_bounds(&self) -> Option<[f32; 2]> {
+        let start = self.vertices.first()?.position.x;
+        Some(self.vertices.iter().fold([start; 2], |[lo, hi], v| {
+            [lo.min(v.position.x), hi.max(v.position.x)]
+        }))
     }
 
     /// Smallest yaw-independent ground circle about the authored anchor.

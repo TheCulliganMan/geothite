@@ -15,7 +15,7 @@ function validPlayerId(value) {
 }
 
 // Standalone development tools still use signed fixtures and custom transports.
-// The public 2D player always takes the cookie path below, before reading them.
+// The public player always takes the cookie path below, before reading them.
 export function prepareSession({ url, localStorage, sessionStorage, crypto, now = () => Date.now() / 1000 }) {
   url = new URL(url);
   if (url.searchParams.get('multiplayer') === 'meshtastic') {
@@ -93,24 +93,24 @@ export async function startOnlineSession(context) {
   const { fetch } = context;
   const url = new URL(context.url);
   const mode = url.searchParams.get('multiplayer');
-  if (context.pixelsOnly) {
+  const hosted = () => {
     const online = mode === 'on';
-    url.search = online ? '?multiplayer=on&view=2d' : '?multiplayer=off&view=2d';
+    const view = !context.pixelsOnly && url.searchParams.get('view') === '3d' ? '3d' : '2d';
+    const webgl = view === '3d' && url.searchParams.get('renderer') === 'webgl';
+    url.search = '?multiplayer=' + (online ? 'on' : 'off') + '&view=' + view;
+    if (webgl) url.searchParams.set('renderer', 'webgl');
     url.hash = '';
     if (!online) return { playerId: 'local', url };
     return openHostedSession(context, url);
-  }
+  };
+  if (context.publicPlayer || context.pixelsOnly) return hosted();
   if (mode === 'off' || mode === 'meshtastic' || url.searchParams.has('multiplayer_server')) {
     return prepareSession(context);
   }
   const response = await fetch('/v1/status', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error('The multiplayer server is unavailable. Please reload shortly.');
   const status = await response.json();
-  if (status.sessionMode === 'cookie') {
-    url.search = mode === 'on' ? '?multiplayer=on&view=2d' : '?multiplayer=off&view=2d';
-    if (mode !== 'on') return { playerId: 'local', url };
-    return openHostedSession(context, url);
-  }
+  if (status.sessionMode === 'cookie') return hosted();
   let session = prepareSession(context);
   if (status.authRequired && !session.hasToken) {
     const registration = await fetch('/v1/session', {

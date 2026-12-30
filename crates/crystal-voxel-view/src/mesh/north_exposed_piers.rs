@@ -3,11 +3,99 @@
 //! Preserve their original walking datum and the animation below/around them.
 use super::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors,
-    modeled_exteriors::bridge_craft_block, prairie_timber,
+    modeled_exteriors::bridge_craft_block, new_bark, prairie_timber,
 };
 use bevy::prelude::IVec2;
+use std::sync::Arc;
 use crystal_core::northstar::winter_scenery::{NorthTimber, fishing_pier, north_timber_source};
-use crystal_render_api::{VisualTile, VisualWorldFrame};
+use crystal_render_api::{VisualTerraceDatum, VisualTile, VisualWorldFrame};
+
+/// A dry approach is joined to open water on three sides. Shore fitting
+/// lowers the outside corners of those planks, leaving a steep ridge down
+/// the middle. Give each beam one height *before* publishing shared foot,
+/// rail and board support. The first panel serves as the gangway.
+pub(super) fn level_decks(
+    regions: &[super::TerraceSourceRegion],
+    datum: &mut Option<Arc<VisualTerraceDatum>>,
+) {
+    let Some(datum) = datum else { return };
+    for region in regions {
+        let Some(pier) = fishing_pier(&region.map, "mn_outdoor_headwaters_stairs")
+            .or_else(|| fishing_pier(&region.map, "mn_outdoor_johto_stairs"))
+        else {
+            continue;
+        };
+        let Some(&(origin, _, _)) = region.cells.first() else { continue };
+        let (tip, direction) = pier.tip();
+        let shore = pier.shore * 4 + if direction < 0 { 4 } else { 0 };
+        let far = tip + if direction > 0 { 1 } else { 0 };
+        let start = IVec2::new(shore.min(far), pier.row * 4);
+        let length = (far - shore).unsigned_abs() as usize;
+        let width = region.cells.iter().take_while(|(p, _, _)| p.y == origin.y).count();
+        let plot = |local: IVec2| {
+            if local.min_element() < 0 || local.x as usize >= width {
+                return None;
+            }
+            let i = local.y as usize * width + local.x as usize;
+            let (position, s, land) = region.cells.get(i)?;
+            let cell = *position - datum.origin;
+            if *position != origin + local || cell.min_element() < 0
+                || cell.as_uvec2().cmpge(datum.size).any()
+                || s.subtile_column != local.x.rem_euclid(4) as u8
+                || s.subtile_row != local.y.rem_euclid(4) as u8
+            {
+                return None;
+            }
+            let at = cell.y as usize * datum.size.x as usize + cell.x as usize;
+            Some((at, s, *land))
+        };
+        let index = |local: IVec2| {
+            let (at, s, _) = plot(local)?;
+            let timber = north_timber_source(
+                &region.map, &s.tileset_id, local.x, local.y, s.metatile_id, s.tile_index,
+            );
+            (timber == Some(NorthTimber::Pier)).then_some(at)
+        };
+        let Some(deck) = (0..4 * length).map(|i| {
+            index(start + IVec2::new((i % length) as i32, (i / length) as i32))
+        }).collect::<Option<Vec<_>>>() else { continue };
+        let low = deck.iter().flat_map(|&i| datum.levels[i]).fold(f32::INFINITY, f32::min);
+        let entry = if direction > 0 { 0 } else { length - 1 };
+        let hinge = if direction > 0 { 0 } else { 3 };
+        let high = datum.levels[deck[2 * length + entry]][hinge];
+        if !low.is_finite() || !high.is_finite() {
+            continue;
+        }
+        let level = |x: i32| {
+            let progress = ((x - shore) * direction) as f32 / 4.;
+            high + (low - high) * progress.clamp(0., 1.)
+        };
+        // A path can flank the first panel. Its outer corners originally
+        // followed the water, leaving a triangular opening once the deck
+        // was levelled. Share this edge with the ramp on the dry side only.
+        let mut joins = Vec::new();
+        let first = shore.min(shore + direction * 4);
+        for (y, corners) in [(start.y - 1, [1, 2]), (start.y + 4, [0, 3])] {
+            for x in first..first + 4 {
+                let Some((i, source, true)) = plot(IVec2::new(x, y)) else { continue };
+                if source.tile_index == 6
+                    && new_bark::ground_material(source) == Some(new_bark::GroundMaterial::Path)
+                {
+                    joins.push((i, corners, x));
+                }
+            }
+        }
+        let levels = Arc::make_mut(&mut Arc::make_mut(datum).levels);
+        for (i, [west, east], x) in joins {
+            levels[i][west] = level(x);
+            levels[i][east] = level(x + 1);
+        }
+        for (j, i) in deck.into_iter().enumerate() {
+            let x = start.x + (j % length) as i32;
+            levels[i] = [level(x), level(x), level(x + 1), level(x + 1)];
+        }
+    }
+}
 
 fn deck(surface: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool, tip: i32) {
     let [w, e, n, s] = b;

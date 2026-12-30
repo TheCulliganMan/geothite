@@ -9,6 +9,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "standalone-artwork")]
+#[path = "src/npc_painting.rs"]
+mod npc_painting;
+#[cfg(feature = "standalone-artwork")]
+#[path = "build/standalone_artwork.rs"]
+mod standalone_artwork;
+
 fn collect(directory: &Path, paths: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).expect("read model directory") {
         let entry = entry.expect("read model entry");
@@ -109,7 +116,10 @@ fn resident_palettes(out: &Path, roster: &[(String, String)]) {
     .expect("Minnesota species colors");
     let entries = source["pokemon"].as_object().expect("indexed palettes");
     let mut pigments = String::new();
-    for name in ["Pikeling", "Jiglet", "Keypout", "Rillbow", "Pipboom", "Loobit", "Owletch"] {
+    for name in [
+        "Pikeling", "Jiglet", "Keypout", "Rillbow", "Pipboom", "Loobit", "Owletch", "Buttermuse",
+        "Oatlet",
+    ] {
         let token = name.to_ascii_lowercase();
         assert!(roster.iter().any(|(_, id)| id == &token), "retired {name}");
         let entry = entries.values().find(|e| e["name"] == name)
@@ -377,9 +387,39 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
     );
 }
 
+// Standalone scenery and character rigs use the same bounded decoder as
+// the built-in models. Keep each asset independently addressable.
+fn write_compressed_model(output: &Path, raw: &[u8]) -> [PathBuf; 2] {
+    assert!(
+        !raw.is_empty() && raw.len() <= 16 * 1024 * 1024,
+        "invalid model size"
+    );
+    let mut encoder = GzBuilder::new()
+        .mtime(0)
+        .operating_system(255)
+        .write(Vec::new(), Compression::new(6));
+    encoder.write_all(raw).expect("compress build artifact");
+    let payload = encoder.finish().expect("finish compression");
+    let metadata = serde_json::to_vec(&serde_json::json!({
+        "storage": "geothite-model-gzip-file-v1",
+        "bytes": raw.len(), "sha256": format!("{:x}", Sha256::digest(raw)),
+        "gzip_bytes": payload.len(), "gzip_sha256": format!("{:x}", Sha256::digest(&payload))
+    }))
+    .expect("serialize generated identity");
+    let gzip_path = PathBuf::from(format!("{}.gz", output.display()));
+    let metadata_path = PathBuf::from(format!("{}.meta.json", output.display()));
+    write_changed(&gzip_path, &payload);
+    write_changed(&metadata_path, &metadata);
+    [gzip_path, metadata_path]
+}
+
 fn main() {
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("crate root"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
+    #[cfg(feature = "standalone-artwork")]
+    if env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("wasm32") {
+        standalone_artwork::compile(&root.join("../../assets/open-models"), &out);
+    }
     regional_species(&out);
     gym_drawings(&out);
     println!("cargo:rerun-if-changed=models");
@@ -416,10 +456,6 @@ fn main() {
                 .replace('\\', "/");
             hash_named(identity, &format!("canonical/{name}"), &raw);
         }
-        assert!(
-            !raw.is_empty() && raw.len() <= 16 * 1024 * 1024,
-            "invalid model size"
-        );
         if path.extension().is_some_and(|ext| ext == "glb") {
             assert!(raw.len() >= 20, "truncated canonical GLB");
             assert_eq!(&raw[..4], b"glTF", "canonical GLB magic");
@@ -441,18 +477,6 @@ fn main() {
                 "canonical JSON must be raw"
             );
         }
-        let mut encoder = GzBuilder::new()
-            .mtime(0)
-            .operating_system(255)
-            .write(Vec::new(), Compression::new(6));
-        encoder.write_all(&raw).expect("compress build artifact");
-        let payload = encoder.finish().expect("finish compression");
-        let metadata = serde_json::to_vec(&serde_json::json!({
-            "storage": "geothite-model-gzip-file-v1",
-            "bytes": raw.len(), "sha256": format!("{:x}", Sha256::digest(&raw)),
-            "gzip_bytes": payload.len(), "gzip_sha256": format!("{:x}", Sha256::digest(&payload))
-        }))
-        .expect("serialize generated identity");
         let relative = path.strip_prefix(&root).expect("model within crate");
         let name = relative
             .to_str()
@@ -474,12 +498,7 @@ fn main() {
                 "{species:?} => {{ static RIG: OnceLock<crate::species_rig::SpeciesRig> = OnceLock::new(); Some(RIG.get_or_init(|| {{ let (mesh, anatomy) = parse_model(crate::model_storage::include_model!({name:?})).expect(\"valid named species mesh\"); crate::species_rig::motion::from_mesh({species:?}, mesh, anatomy) }})) }},\n"
             ));
         }
-        let output = out.join(relative);
-        let gzip_path = PathBuf::from(format!("{}.gz", output.display()));
-        let metadata_path = PathBuf::from(format!("{}.meta.json", output.display()));
-        write_changed(&gzip_path, &payload);
-        write_changed(&metadata_path, &metadata);
-        expected_outputs.extend([gzip_path, metadata_path]);
+        expected_outputs.extend(write_compressed_model(&out.join(relative), &raw));
     }
     remove_obsolete(&out.join("models"), &expected_outputs);
     legacy_rigs.push_str("_ => None } }\n");

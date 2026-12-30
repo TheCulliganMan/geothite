@@ -17,7 +17,7 @@ pub(crate) fn has_track(frame: &VisualWorldFrame, p: IVec2, point: [f32; 3]) -> 
         return false;
     }
     if !viaduct::platform(point) {
-        return true;
+        return viaduct::overhead(frame, p, point);
     }
     let (x, y) = (p.x as u32, p.y as u32);
     let owner = frame.scenery_map_at(x, y);

@@ -56,6 +56,10 @@ function Test-NorthstarInstall([string]$Name, [string]$Version, [string]$Pack) {
         ($versions.Count -ne 1 -or $versions[0] -cne "Northstar release: $Version"))) {
         throw "Unexpected $Name installation report"
     }
+    if ($Name -eq 'current' -and $release.PSObject.Properties['views'] -and
+        $lines -cnotcontains 'Northstar views: 2D + 3D') {
+        throw 'The installed Windows renderer does not match the signed desktop views.'
+    }
     $path = $slot[0].Substring(6)
     if ([IO.Path]::GetDirectoryName($path) -ne $saves -or
         [IO.Path]::GetFileName($path) -cnotmatch "^[a-zA-Z0-9_+-]{1,16}-$Pack-[0-9a-f]{64}\.crystalsave$") {

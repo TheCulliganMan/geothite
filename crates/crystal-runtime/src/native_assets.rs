@@ -1,4 +1,4 @@
-//! Native 2D clients read the verified pack through their own asset root.
+//! Native clients read the verified pack through their own asset root.
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex, Weak};
 
 use anyhow::{Context, Result};
 use crystal_assets::packed_files::{self, PackedFiles};
-use crystal_assets::{AssetRoot, LoadedCompiledGamePack};
+use crystal_assets::{AssetRoot, CompiledGamePack};
+use crystal_core::save::SaveModpackIdentity;
 
 use super::{CrystalRuntime, RuntimeAssetMountCache};
 
@@ -22,27 +23,34 @@ static MOUNTS: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
 
 /// A verified pack paired with the file ranges from the same open descriptor.
 pub struct StreamingPack {
-    loaded: LoadedCompiledGamePack,
+    pack: CompiledGamePack,
+    identity: SaveModpackIdentity,
     packed: Option<PackedFiles>,
 }
 
 impl StreamingPack {
     /// Open a native pack. Returns errors from file I/O and pack verification.
     pub fn open(path: &Path) -> Result<Self> {
-        let (loaded, packed) = packed_files::open(path)?;
-        Ok(Self { loaded, packed })
+        let (pack, identity, packed) = packed_files::open(path, true)?;
+        Ok(Self { pack, identity, packed })
     }
 
     /// Construct a runtime, keeping the original files through all startup
     /// patches and identity checks. Returns runtime initialization errors.
     pub fn into_runtime(self, root: &AssetRoot) -> Result<CrystalRuntime> {
-        let mut runtime = CrystalRuntime::from_loaded_compiled_pack(root, self.loaded)?;
-        if let Some(packed) = self.packed {
-            // Keep runtime additions (including Adena's field bank) that
-            // have no range in the verified file.
-            Arc::get_mut(&mut runtime.runtime_files)
-                .context("new runtime files were shared during construction")?
-                .retain(|key, _| !packed.contains(key));
+        let mut index = self.packed;
+        let mut runtime = CrystalRuntime::prepare_verified_pack(
+            root, self.pack, self.identity, |files| {
+                if let Some(packed) = &mut index {
+                    // Validate the combined tree before separating unchanged
+                    // assets. Release their storage before building catalogs.
+                    crystal_assets::validate_compiled_runtime_files(files)?;
+                    packed.retain_unchanged(files);
+                }
+                Ok(())
+            },
+        )?;
+        if let Some(packed) = index {
             Arc::get_mut(&mut runtime.runtime_asset_mount)
                 .context("new runtime asset cache was shared during construction")?
                 .packed = Some(packed);
@@ -84,18 +92,6 @@ impl MountedFile<'_> {
         self.cache
             .read_file(self.files, self.key)?
             .ok_or_else(|| io::ErrorKind::NotFound.into())
-    }
-}
-
-impl RuntimeAssetMountCache {
-    pub(super) fn read_file<'a>(&'a self, files: &'a Files, key: &str) -> io::Result<Option<&'a [u8]>> {
-        if let Some(bytes) = files.get(key) {
-            return Ok(Some(bytes));
-        }
-        match &self.packed {
-            Some(packed) => packed.get(key),
-            None => Ok(None),
-        }
     }
 }
 

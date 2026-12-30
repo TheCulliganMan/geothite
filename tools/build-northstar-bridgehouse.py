@@ -65,11 +65,7 @@ def lookout():
             b.box(x-w/2,-.069,63.9,.434,.742,6.233,blue[3])
         b.eased((width-.29,-.116,63.992),(.728,.866,6.534),.163,blue[3],n=2)
         b.eased((width/2,-.265,60.972),(width+.833,1.154,.337),.137,iron[5],n=1)
-        if j==0:
-            casting(b,"DULUTH",lambda x,y:Vector((width*.5+x*.558,-.385,58.443+y*.631)),
-                    milk[5],.204)
-        else:
-            vent(b,width*.5,-.031,58.368,6.14,3)
+        vent(b,width*.5,-.031,58.368,6.14,3)
         rotate(b)
     outline(b,cap,rect,66.773,1.366,iron[4],1.066)
     outline(b,cap,rect,68.117,1.058,tin[3],1.466,.633,snow=snow[6])
@@ -127,6 +123,58 @@ def transverse():
     b.finish()
 
 
+def crest():
+    # Bent glass tubes follow cast brass letters. The paired compass roses
+    # are mounted above the diagonal members, clear of the lifting cables.
+    b=Joinery("Crest",c)
+    z=50.018
+    b.front((64.,1.482,z),(40.772,1.015,10.317),1.975,tin[2],3)
+    b.front((64.,.963,z),(40.037,.491,9.782),1.971,gold[4],3)
+    b.front((64.,.646,z),(39.193,.439,8.984),1.586,blue[1],3)
+    for y,r,ink in ((.366,.674,tin[0]),(.069,.563,gold[4]),(-.284,.393,c.cream)):
+        casting(b,"DULUTH",lambda a,h:Vector((64.+a*1.296,y,z+h*1.325)),ink,r)
+    for s in (-1,1):
+        x=64.+s*22.61
+        for j in range(3):
+            w=11.2-j*2.173
+            h=z+2.383-j*2.326
+            b.front((x+s*w/2,1.711,h),(w,1.,2.311),.61,tin[1],2)
+            b.front((x+s*w/2,1.077,h),(w-.25,.67,1.823),.651,m.pane[4],2)
+            b.front((x+s*w/2,.641,h+.21),(w-.96,.39,.604),.215,milk[5],1)
+        p=Vector((x,2.464,z))
+        b.lathe(p,[(0.,5.114,tin[1]),(1.596,5.114,tin[3]),(1.74,4.806,gold[4]),
+                     (2.237,4.757,gold[5]),(2.318,4.394,tin[1]),(2.389,4.317,m.pane[2])],
+                     24,-Y)
+        star(b,p-Y*2.414,4.144,gold)
+        b.hoop(p-Y*2.45,3.352,.134,c.cool,Y,24,5)
+        for dx in (-1.,1.):
+            b.bore((x+dx*1.413,1.642,52.),(x+dx*3.148,2.291,54.48),.458,tin[2],6)
+        b.bore((x,-.694,z),(x,-1.184,z),.672,c.cream,12)
+    b.finish()
+
+
+def running_lights():
+    # Single side. Place the other run directly over the far truss.
+    b=Joinery("Festoons",c)
+    for s in (-1,1):
+        x=64.+s*51.118
+        guide=64.+s*17.463
+        b.eased((x,3.151,68.612),(1.481,2.651,2.783),.349,tin[3],n=1)
+        b.bore((x,3.151,68.612),(x,3.151,70.55),.358,gold[3],7)
+        b.eased((guide,3.151,55.254),(1.525,2.24,.844),.239,iron[4],n=1)
+        b.lathe((guide,3.151,55.35),[(0.,.557,tin[1]),(1.327,.41,tin[3]),
+                (3.982,.296,tin[3]),(4.31,.541,gold[4]),(4.805,.351,gold[5])],8)
+        wire=cable(b,(x,3.151,69.841),(guide,3.151,59.418),3.229,.167,tin[1],n=18)
+        for j in (2,5,8,11,14):
+            p=wire[j]
+            b.lathe(p-Z*2.811,[(0.,.242,m.warm),(.228,.541,c.cream),(.621,.583,c.cream),
+                   (1.161,.485,m.warm),(1.238,.766,tin[1]),(1.624,.426,tin[3]),
+                   (1.683,.229,gold[4]),(2.949,.182,tin[2])],8)
+    b.finish()
+
+
+crest()
+running_lights()
 lookout()
 hanger()
 transverse()
@@ -171,7 +219,8 @@ def arrange():
             o=original if not j else original.copy()
             if j:studio.objects.link(o)
             o.location=p
-    mounting("Tie",[(11.6+i*17.46666667,y+1.08,0) for y in (1.76,50.) for i in range(6)])
+    mounting("Tie",[(11.6+i*17.46666667,y+1.08,0) for y in (1.76,50.) for i in range(7)])
+    mounting("Festoons",[(0.,0.,0.),(0.,48.24,0.)])
     mounting("CrossTie",[(8.,0.,0.),(120.,0.,0.)])
     for y in (1.76,50.):
         steel("span",10.,y,36.8,108.,2.72,18.4)
@@ -181,7 +230,13 @@ def arrange():
     for x,y in ((-16.,80.),(144.,48.)):
         b.box(x,y,-4.656,31.99,32.,9.312,m.ledge[2])
     for i in range(16):
-        b.box(4.+i*8.,32.,.071,7.938,31.944,.136,lime[3+i%2])
+        for y in (17.431,46.569):
+            b.box(4.+i*8.,y,.071,7.938,2.811,.136,iron[3])
+            b.box(4.+i*8.,y,.164,7.938,.614,.29,gold[4])
+        for j in range(2):
+            x=2.+i*8.+4.*j
+            b.box(x,32.,.071,3.953,26.164,.136,iron[3+(i+j)%2])
+            b.box(x-1.592,32.,.143,.295,26.132,.091,iron[5])
     deck=b.finish()
     source.objects.unlink(deck)
     studio.objects.link(deck)

@@ -187,7 +187,7 @@ fn basin(m: &mut SurfaceMeshData) {
         }
     }
 }
-fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
+fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData, trees: super::diorama::Trees) {
     // A continuous rough bedrock face, not disconnected pyramids or a
     // masonry grid. Continuous shared vertices prevent open seams.
     // Each stratum has variable thickness and weathering; the upper lip
@@ -300,6 +300,7 @@ fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
                 ),
                 2.1 + hash(i + 17) * 2.0,
                 i + 941,
+                trees,
             );
         }
     } // Project the mineral bed vertically onto the actual rock faces. The
@@ -467,10 +468,11 @@ pub(super) fn append(
     m: &mut SurfaceMeshData,
     stone: &mut SurfaceMeshData,
     falls: &mut SurfaceMeshData,
+    trees: super::diorama::Trees,
 ) {
     shelf(ground, m);
     basin(m);
-    wall(m, stone);
+    wall(m, stone, trees);
     for &(x, w, h) in &FALLS {
         waterfall(m, falls, x, w, h);
     }
@@ -621,7 +623,7 @@ mod tests {
         let mut m = SurfaceMeshData::default();
         let mut stone = SurfaceMeshData::default();
         let mut falls = SurfaceMeshData::default();
-        append(&mut g, &mut m, &mut stone, &mut falls);
+        append(&mut g, &mut m, &mut stone, &mut falls, Default::default());
         assert!(g.positions.len() > 4000 && m.positions.len() > 6000);
         assert!(g.positions.iter().all(|p| (p[1] - 0.07).abs() < 1e-6));
         assert!(g.positions.iter().all(|p| p.iter().all(|v| v.is_finite())));

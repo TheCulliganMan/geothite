@@ -129,6 +129,7 @@ mod tests {
     ) -> VisualWorldFrame {
         assert_eq!(sources.len(), (width * height) as usize);
         VisualWorldFrame {
+            canopy_stage: Default::default(),
             snow_ground: None, source_regions: Default::default(), view_center: Vec2::ZERO, terrace_datum: None,
             active: true,
             // Generic mesher fixtures must not opt into a named map's

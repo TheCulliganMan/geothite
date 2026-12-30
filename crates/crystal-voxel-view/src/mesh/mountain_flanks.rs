@@ -1,16 +1,20 @@
 //! Inward geological slopes inside permanent native rock footprints.
-use bevy::prelude::Vec2;
+use bevy::prelude::{Vec2, Vec4};
 use crystal_render_api::{VisualSourceRegion, VisualTile, VisualTileSource};
 
 use super::GridGeometry;
 use super::{cave_cliff, outdoor_mountains};
+use crate::minnesota::habitat::{self, Habitat};
+use crate::minnesota;
 use crate::profile::{CellShape, MOUNTAIN_CLIFF_HEIGHT, SOURCE_TILE_HEIGHT};
 
 #[path="iron_shelves.rs"]
 pub(in crate::mesh) mod iron_shelves;
 
 pub(super) struct Field {
-    corners: Vec<Vec2>,
+    // Inset in X and Z, signed curvature, and the height of the
+    // eroded seam. One chart is shared by the wall and its cap.
+    corners: Vec<Vec4>,
 }
 
 fn source_location(
@@ -35,6 +39,73 @@ fn source_location(
     )
 }
 
+pub(super) fn regional_ridge(
+    point: Vec2,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+) -> bool {
+    source_location(point, origin, regions).1.is_some_and(|map| {
+        minnesota::route(map) && !map.starts_with("MnR10C")
+    })
+}
+
+/// Wear off the narrow peak where two flanks meet. A four-cell rock has
+/// only three interior samples, so lift a shoulder on one side and leave
+/// a wide, slightly tilted crown. Wide ridges keep their full elevation.
+pub(super) fn crest_distance(
+    point: Vec2,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    distance: f32,
+    [west, east, north, south]: [f32; 4],
+) -> f32 {
+    let across = west + east;
+    let along = north + south;
+    let width = across.min(along);
+    if distance <= 0. {
+        return distance;
+    }
+    let (local, Some(map)) = source_location(point, origin, regions) else { return distance };
+    if !minnesota::route(map) || map.starts_with("MnR10C") {
+        return distance;
+    }
+    let p = local + Vec2::from_array(habitat::origin(map));
+    let weather = cave_cliff::slab(p.x * 0.41 + 17., p.y * 0.37 - 15.);
+    let joint = cave_cliff::slab(p.x * 0.16 - 13., p.y * 0.22 + 23.);
+    if width >= 7. {
+        // Two exposed banks wear down the same promontory. A rectangular
+        // distance field leaves a diagonal ridge from each corner to the
+        // summit. Round that intersection while keeping each straight run
+        // and every open edge of the observed map at its original height.
+        let radius = 3.15 + 1.12 * joint + 0.68 * weather;
+        let edges = Vec2::new(west.min(east), north.min(south));
+        let arc = (Vec2::splat(radius) - edges).max(Vec2::ZERO);
+        let rounded = (radius - arc.length()).max(0.);
+        if arc.min_element() <= 0. {
+            return distance;
+        }
+        let wear = ((width - 6.) * 0.35).min(1.) * 0.83;
+        return distance - (distance - rounded).max(0.) * wear;
+    }
+    let lip = if across <= along { west - east } else { north - south };
+    let radius = width * 0.5;
+    let t = (distance / radius).clamp(0., 1.);
+    // A two-cell spine has a single interior vertex. Keep its crown
+    // lower than the neighboring shoulders even when it carries a foot.
+    let neck = ((width - 2.) * 0.5).clamp(0., 1.);
+    let crest = radius * (0.42 + 0.26 * neck + 0.21 * joint + 0.14 * weather);
+    let mut rounded = crest * (1. - (1. - t).powi(2));
+    rounded *= 1. + 0.37 * joint * lip / width;
+    // Corners wear on both axes. Drop them a little further so the
+    // isolated cap does not become a flat, square table.
+    if across.max(along) <= 6. {
+        let corner = (west - east).abs() / across * (north - south).abs() / along;
+        rounded *= 1. - 0.72 * corner;
+    }
+    let amount = ((7. - width) / 3.).clamp(0., 1.);
+    distance + (rounded - distance) * amount
+}
+
 pub(super) fn height(
     point: Vec2,
     origin: [i32; 2],
@@ -52,7 +123,17 @@ pub(super) fn height(
     let rise = distance * (1.40 + bed * 0.65);
     // Shape the complete body. Keeping a native two/four-tile shaft beneath
     // this field made even a low summit read as a box with a pointed lid.
-    let body = (toe + rise.min(3.2 + ridge.abs() * 3.2 - toe)) * tile;
+    let ceiling = 3.2 + ridge.abs() * 3.2 - toe;
+    let body = (toe + rise.min(ceiling)) * tile;
+    if let Some(id) = map.filter(|id| minnesota::route(id) && !id.starts_with("MnR10C")) {
+        // Flatten gradually into the upper bed. The reach of the shoulder
+        // changes along the outcrop so distant cliffs do not share a rim.
+        let p = source + Vec2::from_array(habitat::origin(id));
+        let fold = cave_cliff::slab(p.x * 0.29 + p.y * 0.16, p.y * 0.23 - 34.);
+        let reach = 1.72 + 0.86 * fold;
+        let bend = (reach - (rise - ceiling).abs()).max(0.);
+        return body - tile * bend * bend / (4. * reach);
+    }
     if map == Some("Route36") {
         // The narrow ridge lost its native two-cell body in the shared
         // reshaping. Restore that rise inside the footprint, fading it into
@@ -147,6 +228,30 @@ fn mankato_shelf(base: [i32; 2], point: [i32; 2]) -> Option<f32> {
     Some(heights[across as usize][along as usize])
 }
 
+// Short, free-standing beds in the city drawings. The coordinates are
+// the NW corners in the owner map. The same list controls lowering the
+// bed and seating the dimensional stone after terrace fitting.
+pub(super) fn town_erratics(map: &str) -> Option<(&'static str, &'static [[i32; 2]])> {
+    match map {
+        "MnGrandRapids" => Some(("johto_modern", &[
+            [12, 12], [16, 12], [16, 16],
+            [68, 16], [72, 16], [72, 20],
+            [20, 60], [16, 64], [20, 64],
+        ])),
+        "MnStCloud" => Some(("johto_modern", &[
+            [32, 44], [36, 44], [40, 44], [8, 48], [4, 52],
+        ])),
+        "MnDetroitLakes" => Some(("johto", &[[48, 48]])),
+        "MnBrainerd" => Some(("johto", &[[76, 20], [76, 24], [84, 36]])),
+        "MnMilleLacs" => Some(("johto", &[[36, 32], [36, 36]])),
+        _ => None,
+    }
+}
+
+pub(super) fn town_erratic(map: &str, sheet: &str, base: [i32; 2]) -> bool {
+    town_erratics(map).is_some_and(|(family, lots)| sheet == family && lots.contains(&base))
+}
+
 // Isolated shore rocks are only four source cells wide. A
 // distance-to-edge ridge there has just one peak. Set the
 // nine interior corners of each rock to an uneven, weathered shelf and
@@ -181,6 +286,13 @@ pub(super) fn lakeside_outcrop(
     }
     if map == Some("MnMankato") && cell.tileset_id.as_ref() == "johto" {
         return mankato_shelf(base, [p.x as i32, p.y as i32]);
+    }
+    if town_erratic(map?, &cell.tileset_id, base) {
+        // Only interior joints reach here. Carry a low ledge through
+        // adjoining blocks, including the L bends at the paper mill.
+        let grain = cave_cliff::slab(p.x * 0.314, p.y * 0.278);
+        let lip = cave_cliff::slab(p.x * 0.911, p.y * 0.834);
+        return Some(0.44 + 0.18 * grain + 0.09 * lip);
     }
     let col = col.checked_sub(1)?;
     let row = row.checked_sub(1)?;
@@ -250,7 +362,7 @@ impl Field {
             (x >= 0 && z >= 0 && x < g.width as i32 && z < g.height as i32)
                 .then(|| rock[z as usize * g.width + x as usize])
         };
-        let mut corners = vec![Vec2::ZERO; (g.width + 1) * (g.height + 1)];
+        let mut corners = vec![Vec4::ZERO; (g.width + 1) * (g.height + 1)];
         for z in 0..=g.height {
             for x in 0..=g.width {
                 if ![[-1, -1], [0, -1], [-1, 0], [0, 0]]
@@ -260,11 +372,8 @@ impl Field {
                     continue;
                 }
                 let p = Vec2::new(x as f32, z as f32);
-                let (source, _) = source_location(p, origin, regions);
-                // Broad linear mineral beds vary the slope along a run. The
-                // field stays inside the rock; it never bulges onto the path.
-                let width =
-                    0.32 + cave_cliff::slab(source.x * 0.17 + 17., source.y * 0.17 - 31.) * 0.08;
+                let (source, map) = source_location(p, origin, regions);
+                let (width, curvature) = flank_profile(source, map);
                 let mut cuts = [0.0_f32; 4];
                 for cz in z as i32 - 4..=z as i32 + 4 {
                     for cx in x as i32 - 4..=x as i32 + 4 {
@@ -317,13 +426,22 @@ impl Field {
                         }
                     }
                 }
-                corners[z * (g.width + 1) + x] = Vec2::new(cuts[0] - cuts[1], cuts[2] - cuts[3]);
+                let cut = Vec2::new(cuts[0] - cuts[1], cuts[2] - cuts[3]);
+                let (cut, seam) = super::wooded_terraces::shoulder(
+                    map,
+                    source,
+                    cut,
+                    p.as_ivec2(),
+                    g,
+                    |i| &cells[i].source,
+                );
+                corners[z * (g.width + 1) + x] = Vec4::new(cut.x, cut.y, curvature, seam);
             }
         }
         Self { corners }
     }
 
-    pub(super) fn inset(&self, point: Vec2, g: &GridGeometry) -> Vec2 {
+    pub(super) fn inset(&self, point: Vec2, g: &GridGeometry, fraction: f32) -> Vec2 {
         if point.x < 0. || point.y < 0. || point.x > g.width as f32 || point.y > g.height as f32 {
             return Vec2::ZERO;
         }
@@ -331,17 +449,58 @@ impl Field {
         let z = (point.y.floor() as usize).min(g.height - 1);
         let i = z * (g.width + 1) + x;
         let (u, v) = (point.x - x as f32, point.y - z as f32);
-        self.corners[i].lerp(self.corners[i + 1], u).lerp(
+        let profile = self.corners[i].lerp(self.corners[i + 1], u).lerp(
             self.corners[i + g.width + 1].lerp(self.corners[i + g.width + 2], u),
             v,
-        )
+        );
+        let mut inset = slope(fraction, profile.z);
+        if profile.w > 0. {
+            // A softer bed erodes faster. Move the bend vertically along
+            // the run, preserving both ends of every fitted column.
+            let middle = profile.w.clamp(0.18, 0.82);
+            let t = (0.5 + (fraction - middle) / 0.32).clamp(0., 1.);
+            inset += (t * t * (3. - 2. * t) - inset) * 0.30;
+
+            // Carry the round foot into the first exposed course as its
+            // contact projection fades. Bias diagonal turns only. Both
+            // the root and the crown stay on their fitted contours.
+            let turn = (profile.x.abs().min(profile.y.abs()) * 1.52).min(1.);
+            let roll = (fraction * 6.).clamp(0., 1.);
+            inset += (roll - inset) * (0.51 * turn * turn);
+        }
+        Vec2::new(profile.x, profile.y) * inset
     }
 }
 
-pub(super) fn slope(fraction: f32) -> f32 {
-    // One planar flank avoids universal horizontal bends at fixed fractions
-    // of every cliff's height. The existing lower mineral weathering remains.
-    fraction
+// The shared chart runs through chunk edges. Keep the surveyed mine
+// faces on their dedicated cleavage profile and the non-route slopes
+// on their native chart.
+fn flank_profile(source: Vec2, map: Option<&str>) -> (f32, f32) {
+    let Some(map) = map.filter(|id| minnesota::route(id) && !id.starts_with("MnR10C")) else {
+        let bed = cave_cliff::slab(source.x * 0.17 + 17., source.y * 0.17 - 31.);
+        return (0.32 + bed * 0.08, 0.);
+    };
+    let p = source + Vec2::from_array(habitat::origin(map));
+    let fold = cave_cliff::slab(0.19 * p.x + 0.08 * p.y, 0.21 * p.y - 0.07 * p.x);
+    let fracture = cave_cliff::slab(p.x * 0.47 - 31., p.y * 0.39 + 9.);
+    let (width, bend) = match Habitat::at(map, source.to_array()) {
+        Habitat::Bluffs | Habitat::Bottomland => (0.35, -0.26),
+        Habitat::Superior => (0.22, 0.17),
+        Habitat::Iron => (0.29, 0.28),
+        _ => (0.39, -0.41),
+    };
+    // A full-width corner may lean inwards by less than half a cell.
+    // Even two opposing faces on a narrow spur retain a top.
+    (
+        (width + 0.20 * fold + 0.14 * fracture).clamp(0.15, 0.46),
+        (bend + 0.84 * fold - 0.55 * fracture).clamp(-0.78, 0.78),
+    )
+}
+
+fn slope(fraction: f32, curvature: f32) -> f32 {
+    // A monotone arc pinned at both ends. Its derivative stays positive
+    // for |curvature| < 1, so a setback never folds over the row above it.
+    fraction + curvature * fraction * (1. - fraction)
 }
 
 #[cfg(test)]
@@ -563,16 +722,20 @@ mod tests {
             .map(|c| shape_for_source(&c.source))
             .collect::<Vec<_>>();
         let field = Field::new(&cells, &shapes, &g, [0, 0], &[]);
-        assert!((0.2..0.4).contains(&field.inset(Vec2::new(2., 6.), &g).x));
-        assert!((-0.4..-0.2).contains(&field.inset(Vec2::new(10., 6.), &g).x));
-        assert_eq!(slope(0.), 0.);
-        assert!((slope(1.) - 1.).abs() < 0.00001);
+        assert!((0.2..0.4).contains(&field.inset(Vec2::new(2., 6.), &g, 1.).x));
+        assert!((-0.4..-0.2).contains(&field.inset(Vec2::new(10., 6.), &g, 1.).x));
+        for curvature in [-0.78, 0., 0.78] {
+            let rows = [0., 0.13, 0.25, 0.50, 0.75, 0.93, 1.].map(|f| slope(f, curvature));
+            assert_eq!(rows[0], 0.);
+            assert_eq!(rows[6], 1.);
+            assert!(rows.windows(2).all(|pair| pair[0] < pair[1]));
+        }
         for z in 0..48 {
             for x in 0..48 {
                 let p = Vec2::new(2. + x as f32 / 6., 2. + z as f32 / 6.);
                 let d = Vec2::splat(1. / 6.);
                 let q = [p, p + Vec2::new(0., d.y), p + d, p + Vec2::new(d.x, 0.)]
-                    .map(|p| p + field.inset(p, &g));
+                    .map(|p| p + field.inset(p, &g, 1.));
                 assert!(
                     q.iter()
                         .all(|p| p.cmpge(Vec2::splat(2.)).all() && p.cmple(Vec2::splat(10.)).all())

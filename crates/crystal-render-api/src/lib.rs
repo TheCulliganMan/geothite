@@ -10,6 +10,8 @@
 
 mod battle;
 mod battle_location;
+mod canopy;
+pub use canopy::{CanopySeason, CanopyStage};
 pub mod glacier_line;
 pub mod station_hall;
 pub mod northern_districts;
@@ -19,6 +21,7 @@ pub mod shore_terrace;
 pub mod rapids_quay;
 pub mod mill_waterfront;
 pub mod duluth_berth;
+pub mod duluth_homes;
 pub mod ely_shore_rim;
 pub mod shiner_shore;
 // These pure native source receipts are also compiled by the simulation's
@@ -34,6 +37,9 @@ pub mod minnesota_places;
 /// Geometry identity for a complete stair quadrant in a Minnesota cliff.
 /// The original block, glyph and texture still belong to the regional sheet.
 pub const RIDGE_TREAD: &str = "mn_ridge_tread";
+/// A trail notice in a mixed plot. The block and glyph describe its
+/// supporting terrain. The four live textures carry the inscription.
+pub const RIDGE_NOTICE: &str = "mn_ridge_notice";
 pub mod northstar_cast;
 mod player_style;
 pub mod snowfall;
@@ -111,6 +117,8 @@ pub enum VisualSkyFront {
 
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq)]
 pub struct VisualOutdoorWeather {
+    /// Calendar tint for the field and any battle using its backdrop.
+    pub canopy: CanopySeason,
     pub intensity: Option<Vec2>, // x rain, y snow; each 0..1
     /// Actual local forecast, independent of transient ninety-second showers.
     /// Legacy and interior publishers may omit it.
@@ -428,6 +436,9 @@ pub struct VisualSourceRegion {
 /// and valid finite geometry before a renderer can consume them.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct VisualWorldFrame {
+    /// Minnesota blossom, fruit or bare branches. Snow is resolved
+    /// independently at each tree's actual terrain position.
+    pub canopy_stage: CanopyStage,
     /// Live ground state from the native RTC; None is an old/test producer.
     /// Permanent winter sanctuaries are resolved per owning map.
     pub snow_ground: Option<bool>,
@@ -559,11 +570,19 @@ impl VisualWorldFrame {
         {
             return Some(source);
         }
+        // The connected 3D renderer picks one repeating source for the
+        // entire 4-by-4 metatile. Use its center here too. At a diagonal
+        // boundary the nearest rectangle to a single subtile can be a
+        // different sheet, leaving part of a tree outside its own model.
+        let sample = bevy::math::I64Vec2::new(
+            point.x.div_euclid(4) * 4 + 2,
+            point.y.div_euclid(4) * 4 + 2,
+        );
         self.source_regions.iter().min_by_key(|region| {
             let lo = region.origin.as_i64vec2();
             let hi = lo + region.size.as_i64vec2() - bevy::math::I64Vec2::ONE;
-            let d = (lo - point).max(bevy::math::I64Vec2::ZERO)
-                + (point - hi).max(bevy::math::I64Vec2::ZERO);
+            let d = (lo - sample).max(bevy::math::I64Vec2::ZERO)
+                + (sample - hi).max(bevy::math::I64Vec2::ZERO);
             (d.element_sum(), region.map_id.as_ref())
         })
     }
@@ -804,6 +823,34 @@ pub enum VisualWorldFrameError {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn the_border_tree_below_route_six_is_one_drawing() {
+        use bevy::math::IVec2;
+
+        let mut frame = active_frame();
+        frame.map_id = "MnStCloud".into();
+        frame.grid_origin = IVec2::new(96, 0);
+        frame.source_regions = vec![
+            VisualSourceRegion {
+                map_id: frame.map_id.clone(),
+                origin: IVec2::ZERO,
+                size: UVec2::new(96, 72),
+            },
+            VisualSourceRegion {
+                map_id: "MnR06C00R01".into(),
+                origin: IVec2::new(16, -80),
+                size: UVec2::new(128, 80),
+            },
+        ].into();
+        for row in 0..4 {
+            for column in 0..4 {
+                assert_eq!(frame.scenery_map_at(column, row), "MnR06C00R01");
+                assert_eq!(frame.scenery_grid_origin_at(column, row), IVec2::new(80, 80));
+                assert_eq!(frame.source_map_at(column, row), "MnStCloud");
+            }
+        }
+    }
+
+    #[test]
     fn connected_owner_and_local_seed_coordinates_survive_map_handoff() {
         use bevy::prelude::IVec2;
         let region = |map: &str, x, width| VisualSourceRegion {
@@ -955,6 +1002,7 @@ mod tests {
     fn active_frame() -> VisualWorldFrame {
         VisualWorldFrame {
             snow_ground: None,
+            canopy_stage: CanopyStage::default(),
             jump_ledges: Default::default(),
             terrace_datum: None,
             boundary_warps: Default::default(),

@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 use bevy::math::{IVec2, Quat, UVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::new_bark::{lattice, meadow_noise};
+use super::new_bark::{crevice_plant, lattice, meadow_noise};
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, outdoor_mountains, shore_ecology};
 use crate::minnesota;
 use crate::minnesota::habitat::{self, Habitat};
@@ -15,7 +15,13 @@ use crate::profile::CellShape;
 use crate::scenery_finish::{ATLAS_LIGHT_UV, ATLAS_PAINT_UV, ATLAS_STONE_UV, SOURCE_STONE_UV};
 
 mod blazes;
+mod erratics;
+pub(super) mod duluth;
+mod sod;
+mod talus;
 pub(super) mod winona;
+
+pub(super) use talus::dry_contact;
 
 fn geology(
     source: Source<'_>,
@@ -25,7 +31,7 @@ fn geology(
     let mut parts = pieces::read(source, limit)?;
     for (name, piece) in &mut parts {
         if is_rock(name) {
-            piece.soften_stone();
+            piece.soften_creases();
         }
     }
     Some(parts)
@@ -108,7 +114,8 @@ pub(super) fn threshold(
                 let gain = (1. - delta.length() * 0.78).max(0.);
                 color *= Vec3::ONE + Vec3::new(1.6, 0.69, 0.17) * gain * gain;
             }
-            (color * (0.016 + 0.984 * sun * sun) * damp, uv)
+            let spill = if name == "Crib" { sun * sun } else { sun.powi(3) };
+            (color * (0.012 + 0.988 * spill) * damp, uv)
         });
     };
     if let Some(piece) = kit.get(name) {
@@ -162,6 +169,7 @@ pub(super) fn shallows(
 #[derive(Clone, Copy)]
 struct Seat {
     point: Vec3,
+    up: Vec3,
     offset: f32,
     slope: f32,
 }
@@ -177,7 +185,7 @@ fn seats(mesh: &TerrainMeshData, g: &GridGeometry) -> Vec<Option<Seat>> {
     for i in ranges.iter().flat_map(|range| range.clone()) {
         let point = Vec3::from_array(mesh.solid.positions[i]);
         let slope = 1. - mesh.solid.normals[i][1];
-        if slope > 0.21 {
+        if slope > 0.51 {
             continue;
         }
         let at = Vec2::new(
@@ -186,7 +194,7 @@ fn seats(mesh: &TerrainMeshData, g: &GridGeometry) -> Vec<Option<Seat>> {
         );
         let joint = at.round();
         let offset = at.distance(joint);
-        if offset > 0.24 || joint.min_element() < 1.
+        if offset > 0.46 || joint.min_element() < 1.
             || joint.x >= g.width as f32 || joint.y >= g.height as f32
         {
             continue;
@@ -194,14 +202,26 @@ fn seats(mesh: &TerrainMeshData, g: &GridGeometry) -> Vec<Option<Seat>> {
         let index = joint.y as usize * g.width + joint.x as usize;
         let slot = &mut result[index];
         if slot.is_none_or(|s| offset + slope < s.offset + s.slope) {
-            *slot = Some(Seat { point, offset, slope });
+            let up = Vec3::from_array(mesh.solid.normals[i]);
+            *slot = Some(Seat { point, up, offset, slope });
         }
     }
     result
 }
 
-/// Leave paths, terrace edges, portals, occupied cells and all walkable
-/// mineral untouched, including when a cliff belongs to a connected map.
+// Each neighborhood has one preferred core. A core can straddle a chunk
+// boundary in this chart without a second row of rocks on the other side.
+fn local_minimum(x: i32, z: i32, reach: i32, sample: f32) -> bool {
+    (-reach..=reach).all(|dz| {
+        (-reach..=reach).all(|dx| {
+            let adjacent = lattice(x + dx - 43, z + dz + 83);
+            (adjacent, dz, dx) >= (sample, 0, 0)
+        })
+    })
+}
+
+/// Fit scattered grit to the walking surface. Large rock assemblies
+/// stay on verified blocked ground, including across map connections.
 pub(super) fn escarpments(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -209,17 +229,30 @@ pub(super) fn escarpments(
     shapes: &[CellShape],
     g: &GridGeometry,
 ) {
-    if !minnesota::route(&frame.map_id)
-        && !frame.source_regions.iter().any(|r| minnesota::route(&r.map_id))
+    let enabled = |map: &str| {
+        super::mineral_paint::local_geology(map)
+            || map == "MnMankato"
+            || super::mountain_flanks::town_erratics(map).is_some()
+    };
+    if !enabled(&frame.map_id) && !frame.source_regions.iter().any(|r| enabled(&r.map_id))
     {
         return;
     }
     blazes::mark(mesh, frame, cells, g);
+    talus::append(mesh, frame, cells, shapes, g);
     let unit = g.tile_width.min(g.tile_height);
-    for (i, seat) in seats(mesh, g).into_iter().enumerate() {
+    let joints = seats(mesh, g);
+    for (i, seat) in joints.iter().copied().enumerate() {
         let Some(seat) = seat else { continue };
+        if erratics::place(mesh, frame, cells, shapes, g, i, &joints) {
+            continue;
+        }
         let tile = cells[i];
         let map = frame.scenery_map_at(tile.column, tile.row);
+        if map == "MnDuluth" {
+            duluth::shoulder(mesh, frame, cells, shapes, g, i, seat);
+            continue;
+        }
         if !minnesota::route(map) {
             continue;
         }
@@ -227,12 +260,20 @@ pub(super) fn escarpments(
             + IVec2::new(tile.column as i32, tile.row as i32);
         let chart = local + Vec2::from_array(habitat::origin(map)).as_ivec2();
         let (x, z) = (chart.x, chart.y);
-        if x.rem_euclid(2) != 0 || z.rem_euclid(2) != 0 {
+        let sample = lattice(x - 43, z + 83);
+        if sample > 0.27 || !local_minimum(x, z, 1, sample) {
             continue;
         }
         let noise = meadow_noise(x as f32 * 0.081, z as f32 * 0.081);
-        let sample = lattice(x - 43, z + 83);
-        if sample > 0.16 + noise * 0.34 {
+        if sample < 0.085 && seat.slope < 0.013
+            && (local.x % 2 == 0 || local.y % 2 == 0)
+            && talus::grit(mesh, frame, cells, g, i, seat, local, chart, noise)
+        {
+            continue;
+        }
+        let sheltered = (0.018..0.29).contains(&seat.slope)
+            && lattice(x - 68, z + 31) < 0.36 + 0.5 * noise;
+        if !sheltered && sample > 0.14 + noise * 0.26 {
             continue;
         }
         let clear = |width: usize| {
@@ -242,7 +283,8 @@ pub(super) fn escarpments(
                     (col-width..col+width).all(|a| {
                         let j = b * g.width + a;
                         let t = cells[j];
-                        mesh.authored_cells[j].is_none()
+                        (mesh.authored_cells[j].is_none()
+                            || (sheltered && mesh.authored_cells[j] == Some("dungeon:connected-rock-terrain")))
                             && !t.priority
                             && frame.scenery_map_at(t.column, t.row) == map
                             && outdoor_mountains::permanent(&t.source, shapes[j])
@@ -255,21 +297,42 @@ pub(super) fn escarpments(
         if !clear(1) {
             continue;
         }
-        let broad = sample < 0.072 && clear(2);
         let area = Habitat::at(map, local.as_vec2().to_array());
-        let Some(model) = specimen(area, !broad) else { continue };
         let age = lattice(x + 19, z - 32);
-        let radius = if broad { 1.08 + 0.55 * age } else { 0.53 + 0.21 * age };
-        let width = radius * unit / model.radius();
-        let rise = width * (0.62 + 0.37 * lattice(x, z));
-        let yaw = noise * 1.64 + (lattice(z + 82, x) - 0.5) * 3.67;
-        let turn = Quat::from_rotation_y(yaw);
-        let scale = Vec3::new(width, rise, width);
-        let at = seat.point - Vec3::Y * (0.13 + 1.03 * seat.slope) * width;
         let snow = minnesota::frame_snow_cover(frame, map, local.as_vec2().to_array());
+        if sheltered {
+            let radius = (0.31 + age * 0.17).min(0.9 - seat.offset) * unit;
+            crevice_plant(&mut mesh.solid, area, seat.point, seat.up, radius, age, snow);
+            continue;
+        }
+        let broad = sample < 0.085 && seat.slope < 0.31
+            && local_minimum(x, z, 2, sample) && clear(2);
+        let Some(model) = specimen(area, !broad) else { continue };
+        // Keep the entire rotated footprint inside the verified mineral
+        // neighborhood, including a joint displaced by the slope sculpt.
+        let extent = if broad { 2. } else { 1. };
+        let span = if broad { 1.18 + 0.55 * age } else { 0.58 + 0.24 * age };
+        let radius = span.min(extent - seat.offset - 0.05);
+        let width = radius * unit / model.radius();
+        // Nearby seams share a strike. The shore exposes tall, close
+        // columns while bluff ledges break into long thin shingles.
+        let (strike, thickness, depth) = match area {
+            Habitat::Superior => (0.37, 1.31, 0.80),
+            Habitat::Bluffs | Habitat::Bottomland => (-0.24, 0.70, 0.69),
+            Habitat::Iron => (0.86, 1.04, 0.77),
+            _ => (1.67, 0.93, 0.94),
+        };
+        let rise = width * thickness * (0.83 + 0.42 * lattice(x, z));
+        let yaw = strike + noise * 1.87 + (lattice(z + 82, x) - 0.5) * 0.98;
+        let turn = Quat::from_rotation_y(yaw);
+        let scale = Vec3::new(width, rise, width * depth);
+        let at = seat.point - Vec3::Y * (0.072 + 0.36 * seat.slope) * rise;
         model.append(&mut mesh.solid, at, scale, turn, |p, n, rgb, _| {
-            let color = pigment(rgb, n, p.y / rise, snow);
-            (color * (0.87 + 0.18 * age), ATLAS_STONE_UV)
+            let h = p.y / rise;
+            let color = pigment(rgb, n, h, snow);
+            let foot = (1. - 2.45 * h).clamp(0., 1.);
+            let stain = Vec3::ONE.lerp(Vec3::new(0.68, 0.73, 0.77), foot * foot);
+            (color * stain * (0.94 + 0.16 * age), ATLAS_STONE_UV)
         });
     }
 }

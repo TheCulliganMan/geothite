@@ -14,16 +14,14 @@ use crate::minnesota::habitat::{self, Habitat};
 mod authored_broadleaf;
 mod authored_conifers;
 mod bole;
-mod broadleaf;
 mod canopy_light;
 mod crowns;
 mod dense_screen;
 mod fringe;
+mod habit;
 mod native_crown;
 mod spray;
 mod winter;
-mod winter_hardwood;
-
 pub(crate) use fringe::CrownDetail;
 use native_crown::NativeCrown;
 use winter::Snow;
@@ -92,11 +90,22 @@ pub(crate) enum Tree {
     WinterAtlasOak,
     SnowAtlasSpruce,
     SnowAtlasCedar,
+    BareBirch,
+    BareMaple,
+    BareCrabapple,
+    BareOak,
+    BareWillow,
+    BareTamarack,
+    BareAtlasAspen,
+    BareAtlasMaple,
+    BareAtlasElm,
+    BareAtlasOak,
+    FruitingCrabapple,
 }
 
 impl Tree {
     // Append new families at the end. This order is the worker wire format.
-    pub(super) const ALL: [Self; 32] = [
+    pub(super) const ALL: [Self; 43] = [
         Self::Spruce,
         Self::SnowSpruce,
         Self::Birch,
@@ -129,6 +138,17 @@ impl Tree {
         Self::WinterAtlasOak,
         Self::SnowAtlasSpruce,
         Self::SnowAtlasCedar,
+        Self::BareBirch,
+        Self::BareMaple,
+        Self::BareCrabapple,
+        Self::BareOak,
+        Self::BareWillow,
+        Self::BareTamarack,
+        Self::BareAtlasAspen,
+        Self::BareAtlasMaple,
+        Self::BareAtlasElm,
+        Self::BareAtlasOak,
+        Self::FruitingCrabapple,
     ];
 
     pub(super) fn at(map: &str, at: [i32; 2], native: GroveFamily) -> Self {
@@ -170,7 +190,7 @@ impl Tree {
     }
 
     pub(crate) fn winter_form(self) -> Self {
-        match self {
+        match self.clear_form() {
             Self::Spruce=>Self::SnowSpruce, Self::WhitePine=>Self::SnowPine,
             Self::Birch=>Self::WinterBirch, Self::Oak=>Self::WinterOak,
             Self::Maple=>Self::WinterMaple, Self::Crabapple=>Self::WinterCrabapple,
@@ -185,6 +205,16 @@ impl Tree {
 
     pub(crate) fn clear_form(self) -> Self {
         match self {
+            Self::BareBirch => Self::Birch,
+            Self::BareMaple => Self::Maple,
+            Self::BareCrabapple | Self::FruitingCrabapple => Self::Crabapple,
+            Self::BareOak => Self::Oak,
+            Self::BareWillow => Self::Willow,
+            Self::BareTamarack => Self::Tamarack,
+            Self::BareAtlasAspen => Self::AtlasAspen,
+            Self::BareAtlasMaple => Self::AtlasMaple,
+            Self::BareAtlasElm => Self::AtlasElm,
+            Self::BareAtlasOak => Self::AtlasOak,
             Self::SnowSpruce=>Self::Spruce, Self::SnowPine=>Self::WhitePine,
             Self::WinterBirch=>Self::Birch, Self::WinterOak=>Self::Oak,
             Self::WinterMaple=>Self::Maple, Self::WinterCrabapple=>Self::Crabapple,
@@ -197,32 +227,51 @@ impl Tree {
         }
     }
 
-    pub(super) fn is_deciduous(self)->bool {
-        matches!(self.clear_form(),Self::Birch|Self::Oak|Self::Maple|Self::Crabapple|
-            Self::Willow|Self::Tamarack|Self::AtlasAspen|Self::AtlasMaple|Self::AtlasElm|Self::AtlasOak)
+    pub(super) fn is_deciduous(self) -> bool {
+        self.clear_form().leaf().is_some()
     }
 
     #[cfg(test)]
     fn high_detail_authored_tree(self) -> bool {
-        matches!(
-            self,
-            Self::Spruce
-                | Self::SnowSpruce
-                | Self::WhitePine
-                | Self::SnowPine
-                | Self::AtlasSpruce
-                | Self::SnowAtlasSpruce
-                | Self::AtlasAspen
-                | Self::AtlasMaple
-                | Self::AtlasElm
-                | Self::AtlasOak
-                | Self::Willow
-        )
+        self.is_deciduous()
+            || matches!(self.clear_form(), Self::Spruce | Self::WhitePine | Self::AtlasSpruce)
     }
 
-    pub(crate) fn is_winter(self) -> bool { self.clear_form()!=self }
+    /// Apply the calendar to a regional planting after resolving snow.
+    pub(crate) fn at_stage(self, stage: crystal_render_api::CanopyStage) -> Self {
+        use crystal_render_api::CanopyStage;
+        if self.is_winter() {
+            return self;
+        }
+        let tree = self.clear_form();
+        match stage {
+            CanopyStage::Bloom => return tree,
+            CanopyStage::Fruit if tree == Self::Crabapple => return Self::FruitingCrabapple,
+            CanopyStage::Fruit => return tree,
+            CanopyStage::Bare => {}
+        }
+        match tree {
+            Self::Birch => Self::BareBirch,
+            Self::Maple => Self::BareMaple,
+            Self::Crabapple => Self::BareCrabapple,
+            Self::Oak => Self::BareOak,
+            Self::Willow => Self::BareWillow,
+            Self::Tamarack => Self::BareTamarack,
+            Self::AtlasAspen => Self::BareAtlasAspen,
+            Self::AtlasMaple => Self::BareAtlasMaple,
+            Self::AtlasElm => Self::BareAtlasElm,
+            Self::AtlasOak => Self::BareAtlasOak,
+            _ => tree,
+        }
+    }
 
-    pub(super) fn height(self, at: [i32; 2]) -> f32 {
+    /// Snow affects the forest floor as well as the crown.
+    pub(crate) fn is_winter(self) -> bool {
+        let clear = self.clear_form();
+        clear != self && clear.winter_form() == self
+    }
+
+    pub(crate) fn height(self, at: [i32; 2]) -> f32 {
         let individual = super::non_ancient_height_factor(at) - 0.5;
         let [age, _] = stand(at[0] as f32, at[1] as f32);
         let age = (individual * 0.91 + 0.045 + age * 0.21).clamp(0., 1.);
@@ -238,7 +287,7 @@ impl Tree {
             Self::Willow => 4.31 + 1.84 * age,
             Self::Tamarack => 5.25 + 2.26 * age,
             // Keep street trees below the roof peaks and broad enough to
-            // retain the silhouettes of the six Atlas models.
+            // retain the shape of planted street and prairie trees.
             Self::AtlasSpruce => 4.30 + 1.72 * age,
             Self::AtlasCedar => 4.05 + 1.83 * age,
             Self::AtlasAspen => 4.03 + 2.01 * age,
@@ -281,8 +330,8 @@ impl Tree {
         // Finish the normals, snow and wind around the trunk before placement.
         let winter = self.is_winter();
         let tree = Canopy {
-            root: if winter { Vec3::ZERO } else { root },
-            width: spacing * shape.width,
+            root: if winter || self.is_deciduous() { Vec3::ZERO } else { root },
+            width: spacing * shape.width * self.spread(height / spacing, neighbors),
             height,
             phase: shape.northwoods_phase(),
             detail: NativeCrown::default(),
@@ -304,7 +353,11 @@ impl Tree {
             .zip(&mut mesh.uvs[first..])
         {
             let t = ((position[1] - trunk_base) / height.max(0.001)).clamp(0., 1.);
-            *uv = [crate::north_light::CROWN_UV, height * stiffness * t * t];
+            // Authored leaf tags also carry the free tip's local movement.
+            if uv[0] == 0. {
+                uv[0] = crate::north_light::CROWN_UV;
+            }
+            uv[1] = height * stiffness * t * t;
             // Bend around the real rooted bole. Transform normals with the
             // inverse transpose of the bend, including the distant leaves.
             let rise = ((position[1] - trunk_base) / height.max(0.001) - 0.16).max(0.);
@@ -312,7 +365,7 @@ impl Tree {
             let n = Vec3::from_array(*normal);
             *normal = (n - Vec3::Y * slope.dot(n)).normalize_or_zero().to_array();
             *position = (Vec3::from_array(*position) + lean * rise * rise).to_array();
-            if winter {
+            if winter || self.is_deciduous() {
                 *position = (Vec3::from_array(*position) + root).to_array();
             }
         }
@@ -326,12 +379,12 @@ impl Tree {
         spacing: f32,
     ) -> CrownDetail {
         let root = tree.root;
+        if let Some(detail) = authored_broadleaf::append(mesh, &tree, self) {
+            return detail;
+        }
         tree.roots(mesh, self, spacing);
         let first = mesh.positions.len();
         if let Some(detail) = authored_conifers::append(mesh, &tree, self) {
-            return detail;
-        }
-        if let Some(detail) = authored_broadleaf::append(mesh, &tree, self) {
             return detail;
         }
         if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
@@ -352,46 +405,39 @@ impl Tree {
             }
             return detail;
         }
-        self.append_native(mesh, &mut tree, spacing);
+        self.append_native(mesh, &mut tree);
         CrownDetail::Native(tree.detail)
     }
 
-    fn append_native(self, mesh: &mut SurfaceMeshData, tree: &mut Canopy, spacing: f32) {
+    fn append_native(self, mesh: &mut SurfaceMeshData, tree: &mut Canopy) {
         let root = tree.root;
         match self {
-            Self::ScreenSpruce | Self::ScreenSnowSpruce | Self::ScreenCedar | Self::ScreenSnowCedar | Self::SnowAtlasCedar | Self::SnowAtlasSpruce => {
-                return tree.dense_screen(mesh,matches!(self,Self::ScreenCedar|Self::ScreenSnowCedar|Self::SnowAtlasCedar),self.is_winter());
+            Self::ScreenSpruce
+            | Self::ScreenSnowSpruce
+            | Self::ScreenCedar
+            | Self::ScreenSnowCedar
+            | Self::AtlasCedar
+            | Self::SnowAtlasCedar
+            | Self::SnowAtlasSpruce => {
+                let cedar = matches!(self.clear_form(), Self::ScreenCedar | Self::AtlasCedar);
+                return tree.dense_screen(mesh, cedar, self.is_winter());
             }
             Self::WhitePine | Self::SnowPine => {
                 return tree.white_pine(mesh, self == Self::SnowPine);
             }
-            Self::Willow => return tree.willow(mesh),
-            Self::Tamarack => return tree.tamarack(mesh),
-            Self::WinterTamarack => return tree.winter_tamarack(mesh,spacing),
-            _ if self.is_winter() && self.is_deciduous() => {
-                return tree.winter_hardwood(mesh, spacing, self.clear_form());
-            }
-            Self::Birch => {
-                tree.birch_trunk(mesh, spacing);
-                return tree.broadleaf(mesh, self, Vec3::new(0.81, 0.72, 0.58));
-            }
             _ => {}
         }
-        let bark = Vec3::new(0.245, 0.122, 0.051);
-        let evergreen = matches!(self, Self::Spruce | Self::SnowSpruce);
-        let trunk = if evergreen { 0.92 } else { 0.73 };
+        if !matches!(self, Self::Spruce | Self::SnowSpruce | Self::AtlasSpruce) {
+            unreachable!("all other trees have their own canopy");
+        }
         branch(
             mesh,
             root,
-            root + Vec3::Y * tree.height * trunk,
-            spacing * 0.097,
-            bark,
+            root + Vec3::Y * tree.height * 0.92,
+            tree.width * 0.097,
+            Vec3::new(0.245, 0.122, 0.051),
         );
-        if evergreen {
-            tree.spruce(mesh, self == Self::SnowSpruce);
-        } else {
-            tree.broadleaf(mesh, self, bark);
-        }
+        tree.spruce(mesh, self == Self::SnowSpruce);
     }
 }
 
@@ -760,7 +806,7 @@ mod tests {
             tree.append(&mut mesh, [-1., 1., -1., 1.], 7., 1., [4, 6], [false; 4]);
             let mut maximum = 0.0_f32;
             for (v, uv) in mesh.positions.iter().zip(&mesh.uvs) {
-                assert_eq!(uv[0], crate::north_light::CROWN_UV);
+                assert!((uv[0] - crate::north_light::CROWN_UV).abs() < 0.5);
                 if v[1] <= 7. {
                     assert_eq!(uv[1], 0.);
                 }
@@ -776,9 +822,8 @@ mod tests {
             for at in [[0, 0], [42, 16], [-6, 32]] {
                 let mut mesh = SurfaceMeshData::default();
                 tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at, [false; 4]);
-                // Premium conifers retain the authored close-up needles;
-                // the existing projected-size LOD uses 2,200-2,600
-                // triangles instead of that close-up mesh at distance.
+                // The close tree retains the fine tips and bark. Each distant
+                // prototype uses the permanent branches and its outer contour.
                 let budget = if tree.high_detail_authored_tree() {
                     9000
                 } else {

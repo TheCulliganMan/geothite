@@ -1,10 +1,13 @@
-//! The observer's water gauge at Lake Itasca. The two enamel glyphs stay
-//! on the stone bank. The east half of the same read target is open water.
+//! Both ends of the Itasca marker event. The carved cedar holds the
+//! inscription, and the gauge at the water carries the two readings.
+use std::sync::OnceLock;
 
 use bevy::prelude::{IVec2, Quat, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::super::{GridGeometry, SurfaceMeshData, modeled_interiors};
+use crate::mesh::{GridGeometry, SurfaceMeshData};
+use crate::minnesota::frame_snow_cover;
+use crate::model_storage::{include_model, pieces};
 use crate::scenery_finish::ATLAS_PAINT_UV;
 
 pub(super) fn append(
@@ -39,36 +42,62 @@ pub(super) fn append(
         }
     }
 
-    let first = out.positions.len();
-    let mut part = |bounds, color| modeled_interiors::architecture_box(out, bounds, color);
-    let iron = [0.048, 0.067, 0.072];
-    // Wet ferrule, cedar backing, weather cap and rolled enamel rim.
-    part([-0.28, 0.28, -0.42, 0.28, -0.17, 0.17], iron);
-    part([-0.26, 0.26, 0.27, 2.46, -0.15, 0.15], [0.32, 0.139, 0.057]);
-    part([-0.31, 0.31, 2.45, 2.54, -0.19, 0.23], [0.44, 0.236, 0.108]);
-    part([-0.32, 0.32, 0.32, 2.43, 0.14, 0.21], iron);
-    part([-0.27, 0.27, 0.38, 2.37, 0.2, 0.24], [0.87, 0.84, 0.69]);
-    for h in [0.52, 2.23] {
-        part([-0.05, 0.05, h - 0.05, h + 0.05, 0.23, 0.28], iron);
-    }
-    for tick in 0..7 {
-        let y = 0.74 + tick as f32 * 0.20;
-        let end = if tick % 2 == 0 { 0.08 } else { -0.09 };
-        part([-0.27, end, y, y + 0.07, 0.235, 0.26], iron);
-    }
-
-    // Face the path southwest of the gauge, within the original read tile.
+    // Set the witness paint toward the path. The post stays inside its
+    // blocked source square and the lower shoe reaches the waterline.
     let (west, _, north, _) = grid.bounds(x, z);
-    let foot = Vec3::new(west + grid.tile_width * 0.83, 0., north + grid.tile_height);
-    let yaw = Quat::from_rotation_y(-0.55);
-    let unit = grid.tile_width.min(grid.tile_height);
-    for p in &mut out.positions[first..] {
-        *p = (foot + yaw * Vec3::from_array(*p) * unit).to_array();
+    let foot = Vec3::new(west + grid.tile_width * 0.54, 0., north + grid.tile_height);
+    let unit = grid.tile_width.min(grid.tile_height) / 8.;
+    let snow = frame_snow_cover(frame, "MnLakeItasca", [45., 43.]) >= 0.5;
+    let _ = place(
+        out,
+        ["Staff", "StaffSnow"],
+        foot,
+        unit * Vec3::new(0.87, 1., 0.87),
+        Quat::from_rotation_y(-0.55),
+        snow,
+    );
+}
+
+/// Stand the marker on its complete sign plot and return the world-space
+/// opening for the original inscription, from left to right and bottom to top.
+pub(in crate::mesh) fn marker(
+    out: &mut SurfaceMeshData,
+    grid: &GridGeometry,
+    west: f32,
+    south: f32,
+    snow: bool,
+) -> Option<[f32; 5]> {
+    let foot = Vec3::new(west, 0., south);
+    let scale = Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / 8.;
+    place(out, ["Headwaters", "HeadwatersSnow"], foot, scale, Quat::IDENTITY, snow)?;
+    Some([
+        west + 3. * scale.x,
+        west + 13. * scale.x,
+        10. * scale.y,
+        13. * scale.y,
+        south - 0.91 * scale.z,
+    ])
+}
+
+fn place(
+    out: &mut SurfaceMeshData,
+    [body, cap]: [&str; 2],
+    anchor: Vec3,
+    scale: Vec3,
+    turn: Quat,
+    snow: bool,
+) -> Option<()> {
+    static KIT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    let parts = KIT
+        .get_or_init(|| {
+            pieces::read(include_model!("models/northstar_furnishings/itasca.glb"), 22_000)
+        })
+        .as_ref()?;
+    let ice = if snow { Some(parts.get(cap)?) } else { None };
+    for piece in std::iter::once(parts.get(body)?).chain(ice) {
+        piece.append(out, anchor, scale, turn, |_, _, base, _| (base, ATLAS_PAINT_UV));
     }
-    for n in &mut out.normals[first..] {
-        *n = (yaw * Vec3::from_array(*n)).to_array();
-    }
-    out.uvs[first..].fill(ATLAS_PAINT_UV);
+    Some(())
 }
 
 #[cfg(test)]

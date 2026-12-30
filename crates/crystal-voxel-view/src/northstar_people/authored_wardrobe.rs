@@ -2,6 +2,7 @@
 //! one original human skin. These named semantic material groups preserve
 //! player's selected coat, trim, hair and shoe colors, not preview RGB.
 use super::designs::Design;
+use super::detail::Layer;
 use super::surface::{BONES, Figure, pigment, shade};
 use bevy::math::Vec3;
 
@@ -114,7 +115,11 @@ pub(super) fn shoe(m: &mut Figure, d: &Design, side: f32) {
             "accent" => d.accent,
             _ => panic!("unexpected sneaker material"),
         };
+        let first = m.positions.len();
         add(m, p, c);
+        if matches!(p.role.as_str(), "leather" | "shade") {
+            m.finish(first, Layer::Leather);
+        }
     }
 }
 

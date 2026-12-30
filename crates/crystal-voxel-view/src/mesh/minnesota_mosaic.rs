@@ -94,9 +94,9 @@ impl Inlay {
         true
     }
 
-    /// The two authenticated native R4 bronze compass medallions share
-    /// this existing cut-stone mesh. Caller verifies all 16 source faces.
-    pub(in crate::mesh) fn park_section(
+    /// One section of the park or Exchange compass. The caller owns the
+    /// ground plane and validates the source drawing before placing it.
+    pub(in crate::mesh) fn compass_section(
         mesh: &mut SurfaceMeshData,
         bounds: [f32; 4],
         dx: i32,

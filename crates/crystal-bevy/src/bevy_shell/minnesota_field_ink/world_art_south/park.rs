@@ -55,6 +55,21 @@ pub(super) fn draw(
         hedges(a, x, y, t);
         return true;
     }
+    // A pool corner contains one dry paving glyph outside the coping.
+    // The square is blocked by the pool, so the floor pass misses it.
+    if g == 0
+        && !animated
+        && t.priority_from_row.is_none()
+        && matches!(
+            (b, x.rem_euclid(4), y.rem_euclid(4)),
+            (8, 0, 0) | (9, 3, 0) | (0x0c, 0, 3) | (0x0d, 3, 3)
+        )
+        && a.role(b, x, y) == Role::Wall
+        && a.glyph(x, y) == Some(g)
+    {
+        slabs(a, x, y, t);
+        return true;
+    }
     if g == 0x15
         && matches!(b, 8 | 9 | 0x0c | 0x0d | 0x41 | 0x42 | 0x44 | 0x45)
         && a.role(b, x, y) == Role::Wall

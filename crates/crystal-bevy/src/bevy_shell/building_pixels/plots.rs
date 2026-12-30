@@ -242,6 +242,12 @@ fn purpose(target: &str) -> Kind {
 // dimensions of complete drawings, not connected runs of impassable tiles.
 // Joined row houses, stepped hillside blocks and back-to-back roofs touch.
 fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
+    if map == "MnDuluth"
+        && let Some(home) = crystal_render_api::duluth_homes::HOMES.iter()
+            .find(|home| home.door == [door.0, door.1])
+    {
+        return (home.offset, home.width, 4);
+    }
     match (map, door) {
         ("MnRochester", (35, 5)) | ("MnMankato", (39, 5)) | ("MnStCloud", (33, 5)) | ("MnStPaul", (71, 39)) => (3, 6, 4),
         ("MnR13C00R02", (27, 17)) => (5, 12, 8),
@@ -309,7 +315,6 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ) => (2, 8, 6),
         ("MnDuluth", (102, 37) | (6, 51)) => (2, 8, 4),
         ("MnMinneapolis", (50, 43)) => (2, 4, 4),
-        ("MnDuluth", (87, 77)) => (3, 4, 4),
         ("MnDuluth", (6, 29)) | ("MnStPaul", (18, 9) | (60, 31) | (18, 61)) => (2, 10, 6),
         ("MnDuluth", (18, 37)) | ("MnStPaul", (6, 23)) => (2, 12, 6),
         ("MnDuluth", (106, 57)) => (2, 12, 12),
@@ -319,8 +324,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ("MnMinneapolis", (25, 49)) => (5, 8, 4),
         ("MnMinneapolis", (7, 51)) => (5, 8, 4),
         ("MnMinneapolis", (25, 33)) => (3, 6, 6),
-        ("MnDuluth", (75, 31) | (113, 35))
-        | (
+        (
             "MnMinneapolis",
             (9, 11) | (47, 9) | (19, 21) | (47, 17) | (7, 45) | (63, 51) | (71, 59),
         )

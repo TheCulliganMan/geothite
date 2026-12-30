@@ -36,6 +36,21 @@ pub(crate) fn origin(frame: &VisualWorldFrame) -> Option<IVec2> {
     Some(at + frame.grid_origin)
 }
 
+/// Outside the corridor a neighboring town can still supply the railway.
+/// Continue its approach only on cells registered to that same alignment.
+/// The surrounding scenery apron has no ground for an elevated span.
+pub(super) fn overhead(frame: &VisualWorldFrame, p: IVec2, [x, y, _]: [f32; 3]) -> bool {
+    if glacier_line::map_origin(&frame.map_id).is_some() {
+        return true;
+    }
+    let (col, row) = (p.x as u32, p.y as u32);
+    let Some(origin) = glacier_line::map_origin(frame.scenery_map_at(col, row)) else {
+        return false;
+    };
+    let local = frame.scenery_grid_origin_at(col, row) + p;
+    IVec2::from_array(origin) * 4 + local == (Vec2::new(x, y) * 4.).floor().as_ivec2()
+}
+
 pub(super) fn platform([x, y, _]: [f32; 3]) -> bool {
     glacier_line::PLATFORMS
         .iter()
@@ -610,7 +625,11 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
         }
         let index = row as usize * g.width + col as usize;
         let station = platform(mid);
-        if station && mesh.authored_cells[index] != Some("northstar/glacier-rail") {
+        if station {
+            if mesh.authored_cells[index] != Some("northstar/glacier-rail") {
+                continue;
+            }
+        } else if !overhead(frame, IVec2::new(col, row), mid) {
             continue;
         }
         let mut a = section(points, i, start, g);
@@ -618,11 +637,12 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
         // The rigid terrace pass will lift the whole span by the ground
         // height at its leading pier. Set the two bearings relative to that
         // foot, including across terrain-worker and connected-map seams.
-        let rigid = distances[i] >= top && distances[i + 1] <= foot;
+        let cell = |j: usize| Vec2::new(points[j][0], points[j][1]) * 4.;
+        let rigid = (distances[i] >= top && distances[i + 1] <= foot)
+            || (RailHeights::st_cloud_span(cell(i)) && RailHeights::st_cloud_span(cell(i + 1)));
         let anchor = Vec2::new(a.center.x, a.center.z);
         if rigid {
             let field = terrain.get_or_insert_with(|| RailHeights::new(frame, start));
-            let cell = |j: usize| Vec2::new(points[j][0], points[j][1]) * 4.;
             let ground = field.ground(cell(i));
             for (j, at) in [(i, &mut a), (i + 1, &mut b)] {
                 at.bank = (field.deck(distances[j], cell(j)) - ground) * g.tile_height;

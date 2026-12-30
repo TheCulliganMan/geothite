@@ -121,6 +121,8 @@ pub(crate) fn source_atlas_coordinates(uv: [f32; 2]) -> Option<[f32; 2]> {
 pub(crate) const TOWN_PAINT_BASE: f32 = 1024.;
 pub(crate) const TOWN_GLASS_BASE: f32 = 1152.;
 pub(crate) const TOWN_TIMBER_BASE: f32 = 1184.;
+// Separate four-cell boards from trim so the shader can filter the seams.
+pub(crate) const DECK_TIMBER_BASE: f32 = TOWN_TIMBER_BASE + 16.;
 // Mineral slate is separate from ceramic glaze, glass and source panes.
 pub(crate) const TOWN_SLATE_BASE: f32 = 1328.;
 // Closed source-colored panes retain normalized coordinates independently of
@@ -162,7 +164,8 @@ pub(crate) fn source_glass_coordinates(uv: [f32; 2]) -> Option<([f32; 2], bool)>
 }
 
 pub(crate) fn town_timber_coordinates(uv: [f32; 2]) -> Option<[f32; 2]> {
-    let p = [uv[0], uv[1] - TOWN_TIMBER_BASE];
+    let base = if uv[1] >= DECK_TIMBER_BASE { DECK_TIMBER_BASE } else { TOWN_TIMBER_BASE };
+    let p = [uv[0], uv[1] - base];
     p.iter()
         .all(|v| v.is_finite() && (0. ..16.).contains(v))
         .then_some(p)

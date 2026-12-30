@@ -1,5 +1,12 @@
 //! Local, playable authored world preview using the production controller.
+
+#[path = "location/clock.rs"]
+mod clock;
+#[path = "location/stops.rs"]
+mod stops;
+
 use anyhow::{Context, Result};
+use clock::{ensure_render_hour, parse_render_date};
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_runtime::CrystalRuntime;
@@ -18,13 +25,15 @@ fn main() -> Result<()> {
         .next_if(|arg| !arg.starts_with('-'))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("content-packs/core-modular.browser.crystalpack"));
-    let mut map = "NewBarkTown".to_string();
+    let mut map = None;
+    let mut random_stop = false;
     let mut tile_x = None;
     let mut tile_y = None;
     let mut screenshot = None;
     let mut save_path = None;
     let mut second_screenshot = None;
     let mut modeled = true;
+    let mut partner = false;
     let mut preview_flag = None;
     let mut record = None;
     let mut walk = None;
@@ -33,8 +42,17 @@ fn main() -> Result<()> {
     let mut zoom = 0;
     let mut orbit = -1;
     let mut hour = 16;
+    let mut date = None;
     let mut window_size = None;
     while let Some(flag) = args.next() {
+        if flag == "--random-stop" {
+            random_stop = true;
+            continue;
+        }
+        if flag == "--partner" {
+            partner = true;
+            continue;
+        }
         if flag == "--classic" {
             modeled = false;
             continue;
@@ -47,7 +65,7 @@ fn main() -> Result<()> {
             .next()
             .with_context(|| format!("missing value for {flag}"))?;
         match flag.as_str() {
-            "--map" => map = value,
+            "--map" => map = Some(value),
             "--preview-flag" => preview_flag = Some(value),
             "--x" => tile_x = Some(value.parse::<i16>()?),
             "--y" => tile_y = Some(value.parse::<i16>()?),
@@ -60,7 +78,11 @@ fn main() -> Result<()> {
             "--seconds" => seconds = value.parse::<u32>()?,
             "--zoom" => zoom = value.parse::<u8>()?,
             "--orbit" => orbit = value.parse::<i8>()?,
-            "--hour" => hour = value.parse::<u8>()?,
+            "--hour" => {
+                hour = value.parse::<u8>()?;
+                ensure_render_hour(hour)?;
+            }
+            "--date" => date = Some(parse_render_date(&value)?),
             "--size" => {
                 let (width, height) = value
                     .split_once('x')
@@ -83,7 +105,15 @@ fn main() -> Result<()> {
             <= 1,
         "use only one of --screenshot, --record or --measure"
     );
-    let default_position = match map.as_str() {
+    anyhow::ensure!(
+        (date.is_none() && !partner) || save_path.is_none(),
+        "--date and --partner require a fresh location without --save-path"
+    );
+    anyhow::ensure!(
+        !random_stop || (tile_x.is_none() && tile_y.is_none() && save_path.is_none()),
+        "--random-stop requires a fresh location without --x, --y or --save-path"
+    );
+    let default_position = match map.as_deref().unwrap_or("NewBarkTown") {
         "NewBarkTown" => Some((13, 6)),
         "Route29" => Some((50, 9)),
         "CherrygroveCity" => Some((29, 4)),
@@ -115,11 +145,18 @@ fn main() -> Result<()> {
             crystal_voxel_view::loading_trace::span("pack.load_runtime", || serde_json::json!({}));
         CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?
     };
+    let map = match map {
+        Some(name) => name,
+        None if random_stop => stops::city(runtime.data())?,
+        None => "NewBarkTown".to_owned(),
+    };
     let (width, height) = runtime
         .data()
         .saved_map_tile_bounds(&map)
         .with_context(|| format!("missing preview map {map}"))?;
-    let default_position = if let Some(position) = default_position {
+    let default_position = if random_stop {
+        stops::point(runtime.data(), &map)?
+    } else if let Some(position) = tile_x.zip(tile_y).or(default_position) {
         position
     } else {
         let center = (i32::from(width / 2), i32::from(height / 2));
@@ -166,9 +203,11 @@ fn main() -> Result<()> {
             voxel_view_enabled: Some(modeled),
             voxel_camera: Some((zoom, orbit)),
             window_title: Some(format!(
-                "Geothite | {map} 3D | Q/E orbit, PgUp/PgDn zoom, F3 2D/3D"
+                "Geothite | {map} ({tile_x}, {tile_y}) | Q/E orbit, PgUp/PgDn zoom, F3 2D/3D"
             )),
             render_test_hour: Some(hour),
+            render_test_date: date,
+            render_test_party: partner,
             render_test_preview_flag: preview_flag,
             render_test_screenshot: screenshot,
             render_test_second_screenshot: second_screenshot,

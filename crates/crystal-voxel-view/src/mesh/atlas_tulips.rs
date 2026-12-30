@@ -33,8 +33,8 @@ fn direction(angle: f32) -> Vec3 {
     Vec3::new(c, 0., s)
 }
 
-// A triangular stalk, a pair of pointed leaves and two rings of petals.
-// Alternate the height of the lip to leave a scalloped opening to the cup.
+// The stalk ends inside the cup. Paired triangles share a curved shoulder
+// and a rolled rim, keeping the planting inside its original quad budget.
 fn tulip<const N: usize>(
     out: &mut SurfaceMeshData,
     root: Vec3,
@@ -67,29 +67,53 @@ fn tulip<const N: usize>(
             );
         }
     }
-    let petals: [[Vec3; 3]; N] = std::array::from_fn(|i| {
-        let radial = direction(angle + i as f32 * TAU / N as f32);
-        let point = i % 2 == 0;
-        [
-            cup + radial * 0.053,
-            cup + radial * 0.23 + Vec3::Y * 0.164,
-            cup + radial * if point { 0.181 } else { 0.149 }
-                + Vec3::Y * if point { 0.42 } else { 0.315 },
-        ]
+    let radial: [Vec3; N] = std::array::from_fn(|i| direction(angle + i as f32 * TAU / N as f32));
+    let shoulder = radial.map(|r| cup + r * 0.218 + Vec3::Y * 0.176);
+    let rim: [Vec3; N] = std::array::from_fn(|i| {
+        // Three shallow clefts divide the broad, overlapping petals. Tilt
+        // the upper part in the direction the stem is already growing.
+        let cleft = if N == 4 { i % 2 == 1 } else { matches!(i, 2 | 5 | 7) };
+        let (radius, lift) = if cleft { (0.151, 0.342) } else { (0.185, 0.408) };
+        cup + radial[i] * radius + axis * 0.021 + Vec3::Y * lift
     });
+    let mut petal = |points: [Vec3; 4], normals: [Vec3; 4], values: [f32; 4]| {
+        let first = out.normals.len();
+        // Window boxes and beds have different width and depth scales.
+        // Transform normals by the reciprocal scale before normalizing.
+        let normals = normals.map(|n| (n / scale).normalize().to_array());
+        append_quad_colors(
+            out,
+            points.map(|p| place(p).to_array()),
+            normals[0],
+            [ATLAS_PAINT_UV; 4],
+            values.map(|t| (Vec3::from(pigment) * t).min(Vec3::ONE).extend(1.).to_array()),
+        );
+        out.normals[first..].copy_from_slice(&normals);
+    };
+    let side = radial.map(|r| r - Vec3::Y * 0.17);
+    let lip = radial.map(|r| r * 0.72 + Vec3::Y * 0.69);
+    let inside = radial.map(|r| Vec3::Y - r * 0.64);
+    let heart = cup + Vec3::Y * 0.238;
     for i in 0..N {
-        let [a, b, c] = petals[i];
-        let [d, e, f] = petals[(i + 1) % N];
-        draw([a, b, e, d], pigment, [0.43, 0.94, 0.78, 0.43]);
-        draw([b, c, f, e], pigment, [0.94, 1.42, 1.13, 0.78]);
-        if N > 4 {
-            let heart = cup + Vec3::Y * 0.255;
-            draw([f, c, heart, f], pigment, [1.18, 1.06, 0.34, 1.18]);
+        let j = (i + 1) % N;
+        petal(
+            [shoulder[i], rim[i], rim[j], shoulder[j]],
+            [side[i], lip[i], lip[j], side[j]],
+            [0.88, 1.26, 1.26, 0.88],
+        );
+        if i.is_multiple_of(2) {
+            let k = (i + 2) % N;
+            petal(
+                [cup, shoulder[i], shoulder[j], shoulder[k]],
+                [Vec3::NEG_Y, side[i], side[j], side[k]],
+                [0.42, 0.88, 0.88, 0.88],
+            );
+            petal(
+                [heart, rim[k], rim[j], rim[i]],
+                [Vec3::Y, inside[k], inside[j], inside[i]],
+                [0.36, 1.07, 1.07, 1.07],
+            );
         }
-    }
-    if N == 4 {
-        let [a, b, c, d] = [0, 1, 2, 3].map(|i| petals[i][2]);
-        draw([a, d, c, b], GOLD, [1.05, 0.73, 1.05, 0.73]);
     }
 }
 
@@ -133,7 +157,7 @@ pub(in crate::mesh) fn tree_border(
     .into_iter()
     .enumerate()
     {
-        tulip::<6>(
+        tulip::<8>(
             out,
             center + (along * dx + outward * dz) * unit,
             Vec3::new(0.66, h, 0.66) * unit,
@@ -201,7 +225,7 @@ pub(super) fn beds(
                 inner + pitch * (i as f32 + 0.5),
                 if k.is_multiple_of(2) { 0.37 } else { 0.63 },
             );
-            tulip::<6>(
+            tulip::<8>(
                 out,
                 root,
                 Vec3::new(pitch * 1.47, h * v, depth * 1.15),

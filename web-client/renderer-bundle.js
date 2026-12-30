@@ -1,18 +1,26 @@
-// Bevy's WebGL layout is selected at compile time. Keep separate bundles so
-// older browsers receive the correctly padded uniforms and texture views.
-export async function selectRendererBundle({ fetch, navigator, url, pixelsOnly = false }) {
-  let legacy = { module: './crystal-bevy.js', binary: './crystal-bevy_bg.wasm' };
-  // The release script pins this pair in the versioned selector. A 2D release
-  // has no second renderer, so it never needs a separate manifest lookup.
-  if (pixelsOnly) return legacy;
-  const forceGl = new URL(url).searchParams.get('renderer') === 'webgl';
+// The versioned release selector pins all pairs together. A page that's been
+// open through a deployment must never mix two generations of glue and WASM.
+const releaseBundles = null;
+
+export async function selectRendererBundle({ fetch, navigator, url, pixelsOnly = false, bundles = releaseBundles }) {
+  const fallback = { module: './crystal-bevy.js', binary: './crystal-bevy_bg.wasm' };
+  if (pixelsOnly) return bundles?.webgl ?? fallback;
+  const params = new URL(url).searchParams;
+  // Local dual-view previews also support the original two-backend manifest.
+  if (!bundles) {
+    try {
+      const response = await fetch('./renderer-bundles.json');
+      if (!response.ok) return fallback;
+      bundles = await response.json();
+    } catch { return fallback; }
+  }
+  if (bundles.voxel && params.get('view') !== '3d') return bundles.webgl;
+  // Bevy compiles different uniform layouts for WebGL and WebGPU. If the
+  // adapter is unavailable, use the WebGL build of the *same* view.
+  const gl = bundles.voxel ?? bundles.webgl ?? fallback;
+  if (params.get('renderer') === 'webgl' || !bundles.webgpu) return gl;
   try {
-    const response = await fetch('./renderer-bundles.json');
-    if (!response.ok) return legacy;
-    const bundles = await response.json();
-    legacy = bundles.webgl ?? legacy;
-    if (forceGl) return legacy;
-    if (bundles.webgpu && await navigator.gpu?.requestAdapter()) return bundles.webgpu;
-  } catch { /* Missing adapter or optional bundle uses the WebGL build. */ }
-  return legacy;
+    if (await navigator.gpu?.requestAdapter()) return bundles.webgpu;
+  } catch { /* The browser can deny adapter access. */ }
+  return gl;
 }

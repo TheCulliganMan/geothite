@@ -1,5 +1,5 @@
-//! Lower stone courses around Winona. The two western benches own whole
-//! metatiles. Narrower beds keep the exact edges of the original drawing.
+//! Three stone courses around Winona. The canal and two western benches
+//! own whole blocked metatiles. Narrower beds keep their drawn edges.
 use super::*;
 use bevy::prelude::IVec2;
 use crystal_core::northstar::winona_retaining_sites as source;
@@ -9,6 +9,7 @@ mod rivercut;
 pub(super) use rivercut::append_courses;
 
 const LABEL: &str = "northstar/winona-southern-limestone";
+const CANAL: [i32; 2] = [52, 24];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Plot {
     l: usize,
@@ -18,7 +19,11 @@ pub(super) struct Plot {
 }
 impl Plot {
     fn bluff(self) -> Bluff {
-        if self.h == 4 { Bluff::Rim } else { Bluff::Shelf }
+        match self.local {
+            CANAL => Bluff::Canal,
+            _ if self.h == 4 => Bluff::Rim,
+            _ => Bluff::Shelf,
+        }
     }
 }
 
@@ -46,18 +51,17 @@ fn locate(
             let s = &a.source;
             let p = frame.scenery_grid_origin_at(a.column, a.row)
                 + IVec2::new(a.column as i32, a.row as i32);
-            if p.to_array() != [local[0] + x as i32, local[1] + y as i32]
-                || !source::capture(
-                    frame.scenery_map_at(a.column, a.row),
-                    &s.tileset_id,
-                    p.x,
-                    p.y,
-                    s.metatile_id,
-                    s.subtile_column as usize,
-                    s.subtile_row as usize,
-                    s.tile_index,
+            let owner = frame.scenery_map_at(a.column, a.row);
+            let c = usize::from(s.subtile_column);
+            let r = usize::from(s.subtile_row);
+            let native = if local == CANAL {
+                crystal_render_api::winter_scenery::winona_canal_rock(
+                    owner, &s.tileset_id, p.x, p.y, s.metatile_id, r, c, s.tile_index,
                 )
-            {
+            } else {
+                source::capture(owner, &s.tileset_id, p.x, p.y, s.metatile_id, c, r, s.tile_index)
+            };
+            if !native || p.to_array() != [local[0] + x as i32, local[1] + y as i32] {
                 return None;
             }
         }
@@ -71,7 +75,7 @@ pub(super) fn reserve(
     reserved: &mut [bool],
 ) -> Vec<Plot> {
     let mut plots = vec![];
-    for (p, h) in source::PLOTS {
+    for (p, h) in source::PLOTS.into_iter().chain([(CANAL, 12)]) {
         let Some(q) = locate(frame, cells, g, p, h) else {
             continue;
         };
@@ -127,11 +131,40 @@ pub(super) fn append(
                 [0.36, 0.28, 0.18, 1.]
             },
         );
+        if local == CANAL {
+            // This deck replaces all three raised rock drawings, including
+            // their original sides. Follow the whole perimeter down past
+            // the waterline, retaining the height of the flood gauge.
+            let bed = crate::profile::WATER_HEIGHT * g.tile_height / SOURCE_TILE_HEIGHT
+                - 0.13 * g.tile_height;
+            for (a, b, normal, count) in [
+                ([west, north], [east, north], -Vec3::Z, 4),
+                ([east, north], [east, south], Vec3::X, h),
+                ([east, south], [west, south], Vec3::Z, 4),
+                ([west, south], [west, north], -Vec3::X, h),
+            ] {
+                let at = |i: usize, y| {
+                    let s = i as f32 / count as f32;
+                    [a[0] + s * (b[0] - a[0]), y, a[1] + s * (b[1] - a[1])]
+                };
+                for i in 0..count {
+                    super::new_bark::ledge_finish::append_shore(
+                        &mut mesh.solid,
+                        [at(i, bed), at(i, base), at(i + 1, base), at(i + 1, bed)],
+                        normal.to_array(),
+                        g,
+                        frame.grid_origin.to_array(),
+                        [[0.53, 0.34, 0.20], [0.18, 0.093, 0.054]],
+                    );
+                }
+            }
+        }
         plot.bluff().append(&mut mesh.solid, g, Vec3::new(west, base, south), snow);
         for y in t..t + h {
             claimed[y * g.width + l..y * g.width + l + 4].fill(true);
         }
-        mark_authored_rect(mesh, g, [l, t, 4, h], LABEL);
+        let label = if local == CANAL { "northstar/winona-canal" } else { LABEL };
+        mark_authored_rect(mesh, g, [l, t, 4, h], label);
     }
 }
 #[cfg(test)]

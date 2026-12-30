@@ -1,6 +1,7 @@
 //! Fit the trainer's chin, lashes and fringe to the same curved portrait
 //! surface used by the rest of the cast.
 use super::super::player::color;
+use super::Layer;
 use super::sculpt::{arc, lock, pigment, side, sweep, vertex};
 use super::{Design, Expression, Face, Figure, GOLD, Gaze, Hair, Hat, INK, Mouth, Vec3, mix, v};
 use crystal_render_api::{PlayerExpression, PlayerEyes, PlayerMarks, PlayerStyle};
@@ -358,6 +359,7 @@ pub(super) fn fringe(m: &mut Figure, d: &Design) {
         _ => {}
     }
     if d.hair == Hair::Pony {
+        let locks = m.positions.len();
         for s in [-1., 1.] {
             sweep(
                 m,
@@ -375,6 +377,7 @@ pub(super) fn fringe(m: &mut Figure, d: &Design) {
                 Vec3::X,
             );
         }
+        m.finish(locks, Layer::TiedHair);
     }
 }
 

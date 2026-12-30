@@ -19,8 +19,6 @@ struct Start {
 }
 
 pub(super) enum Cluster {
-    Bud,
-    Blossom,
     Spray,
     Lateral,
 }
@@ -30,10 +28,6 @@ impl Cluster {
     // rings to its upper pole. Offsets are relative to the lower pole.
     fn outline(&self) -> (usize, &'static [usize]) {
         match self {
-            // The widest of the three rings and both original poles.
-            Self::Bud => (26, &[9, 10, 11, 12, 13, 14, 15, 16]),
-            // All five scalloped petals meet the center of the pollen disc.
-            Self::Blossom => (32, &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]),
             // Keep some notches so filling gaps between the teeth doesn't
             // make the whole crown grow when switching to the distant tree.
             Self::Spray => (14, &[1, 3, 4, 8, 9, 10, 11, 12]),
@@ -100,6 +94,35 @@ impl NativeCrown {
     }
 }
 
+/// Keep the complete, connected silhouette plus any accent defining an
+/// extremum after fitting the particular tree. This runs once per prototype.
+pub(super) fn seasonal(
+    full: &SurfaceMeshData,
+    mut first: [usize; 2],
+    layers: [&[[usize; 2]]; 3],
+) -> SurfaceMeshData {
+    let mut far = SurfaceMeshData::default();
+    let (lo, hi) = bounds(full);
+    copy(full, &mut far, 0..first[0], 0..first[1]);
+    for cuts in layers {
+        let mut start = first;
+        for (part, &[v, i]) in cuts.iter().enumerate() {
+            let end = [first[0] + v, first[1] + i];
+            let span = start[0]..end[0];
+            if part == 0 || full.positions[span.clone()].iter().any(|&point| {
+                let p = Vec3::from_array(point);
+                p.cmple(lo).any() || p.cmpge(hi).any()
+            }) {
+                copy(full, &mut far, span, start[1]..end[1]);
+            }
+            start = end;
+        }
+        first = start;
+    }
+    far.cutaway_ranges.push(0..far.positions.len());
+    far
+}
+
 fn bounds(mesh: &SurfaceMeshData) -> (Vec3, Vec3) {
     mesh.positions.iter().fold(
         (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
@@ -130,7 +153,7 @@ mod tests {
 
     use super::super::spray::Spray;
     use super::super::winter::Snow;
-    use super::super::{CrownDetail, Tree};
+    use super::super::Tree;
     use super::Cluster;
     use crate::mesh::SurfaceMeshData;
 
@@ -148,7 +171,6 @@ mod tests {
                 match cluster {
                     Cluster::Spray => spray.append(&mut mesh, Vec3::ZERO, Vec3::Z),
                     Cluster::Lateral => spray.lateral(&mut mesh, Vec3::ZERO, Vec3::Z),
-                    _ => unreachable!(),
                 }
                 let (count, rim) = cluster.outline();
                 assert_eq!(count, mesh.positions.len());
@@ -227,28 +249,15 @@ mod tests {
     }
 
     #[test]
-    fn distant_crabapple_keeps_all_five_lobed_flower_outlines() {
+    fn distant_crabapple_keeps_its_pink_petals() {
         let mut full = SurfaceMeshData::default();
         let detail = Tree::Crabapple.append(&mut full, [-1., 1., -1., 1.], 0., 1., [28, 28], [false; 4]);
-        let CrownDetail::Native(crown) = &detail else {
-            panic!("crabapple has individually modeled blossoms");
-        };
-        let flowers: Vec<_> = crown
-            .clusters
-            .iter()
-            .filter_map(|start| matches!(start.cluster, Cluster::Blossom).then_some(start.vertex))
-            .collect();
-        assert_eq!(flowers.len(), 20);
         full.cutaway_ranges.push(0..full.positions.len());
         let far = detail.distant(&full).expect("distant crabapple");
-        for first in flowers {
-            let petals = &full.positions[first + 1..first + 16];
-            assert!(
-                far.positions
-                    .windows(petals.len())
-                    .any(|ring| ring == petals)
-            );
-            assert!(far.positions.contains(&full.positions[first + 31]));
-        }
+        let petals = |mesh: &SurfaceMeshData| {
+            mesh.colors.iter().filter(|c| c[0] > 0.88 && c[2] > 0.20 && c[1] < 0.90).count()
+        };
+        assert!(petals(&full) >= 400);
+        assert!(petals(&far) >= 200);
     }
 }

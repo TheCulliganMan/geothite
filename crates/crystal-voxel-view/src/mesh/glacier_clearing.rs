@@ -57,11 +57,8 @@ pub(super) fn reserve(
     }
     for (index, tile) in cells.iter().enumerate() {
         let owner = frame.scenery_map_at(tile.column, tile.row);
-        let source = &tile.source;
-        if !glacier_line::forest(owner, &source.tileset_id, source.metatile_id) {
-            continue;
-        }
         let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
+        let source = &tile.source;
         let local = [origin.x + tile.column as i32, origin.y + tile.row as i32];
         if glacier_line::clears_trees(owner, &source.tileset_id, source.metatile_id, local)
             && let Some([x, y]) = glacier_line::map_origin(owner)

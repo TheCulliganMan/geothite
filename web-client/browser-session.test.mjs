@@ -30,6 +30,16 @@ test('public local startup ignores credentials and never reads storage or calls 
   }
 });
 
+test('a 3D request preserves the view and WebGL retry, but cannot choose another local identity', async () => {
+  const session = await startOnlineSession({
+    url: 'https://game.test/player.html?view=3d&renderer=webgl&player_id=42&token=bad&multiplayer_server=wss://other.test/#secret',
+    publicPlayer: true,
+    fetch() { assert.fail('contacted multiplayer'); },
+  });
+  assert.equal(session.url.href, 'https://game.test/player.html?multiplayer=off&view=3d&renderer=webgl');
+  assert.equal(session.playerId, 'local');
+});
+
 test('public online entry requires notice and creation consent before selecting a first save slot', async t => {
   const { window } = new JSDOM(readFileSync(new URL('./index.html', import.meta.url), 'utf8'), {
     url: 'https://game.test/player.html?multiplayer=on&token=untrusted&player_id=1',

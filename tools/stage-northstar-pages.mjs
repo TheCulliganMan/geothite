@@ -11,13 +11,17 @@ stageIcons(output);
 // A previously versioned player must keep its own renderer and worker hashes.
 // Bring its original two-line loading logo up to date from the current template.
 let html = readFileSync(player, 'utf8');
-// Public Northstar releases always use the classic renderer. The separate
-// preview flag lets a local build exercise the same routes without signing.
-const pixelsOnly = process.env.CRYSTAL_NORTHSTAR_RELEASE === '1' ||
-  process.env.CRYSTAL_NORTHSTAR_2D === '1';
-if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
+const production = process.env.CRYSTAL_NORTHSTAR_RELEASE === '1';
+const pixelsOnly = !production && process.env.CRYSTAL_NORTHSTAR_2D === '1';
+function releasePage(page) {
+  return page.replace(/<html\b([^>]*)>/, (_, attributes) =>
+    '<html' + attributes.replace(/ data-(?:pixels-only|northstar-release)\b/g, '') + ' data-northstar-release>');
+}
+if (production) {
   const { hosted } = JSON.parse(readFileSync(new URL('./northstar-release.json', import.meta.url)));
-  html = html.replace(/data-pack="[a-f0-9]*"/, 'data-pack="' + hosted + '"');
+  html = releasePage(html)
+    .replace(/data-pack="[a-f0-9]*"/, 'data-pack="' + hosted + '"')
+    .replace(/\s*<a [^>]*data-view="tui"[^>]*>[\s\S]*?<\/a>/g, '');
 }
 if (pixelsOnly) {
   html = html.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
@@ -35,6 +39,11 @@ if (html.includes('<title>Northstar · Minnesota</title>')) {
 }
 // A browser-only preview can be staged without any desktop archives.
 let home = readFileSync(new URL('../web-client/northstar/index.html', import.meta.url), 'utf8');
+if (production) {
+  home = releasePage(home)
+    .replace(/\s*<a href="#play\/tui">[^<]*<\/a>/g, '')
+    .replace('2D · 3D · TUI', '2D · 3D');
+}
 if (pixelsOnly) {
   home = home.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
     .replace(/\s*<a href="#play\/(?:3d|2d|tui)">[^<]*<\/a>/g, '')
@@ -56,7 +65,13 @@ if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
 } else if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
   // Edge caches can retain a prior installer for hours at the stable URL.
   // Use the signed release number for a fresh cache key on every platform.
-  const { release } = await import('./northstar-release.mjs');
+  const { release, desktopHas3d } = await import('./northstar-release.mjs');
+  // Browser and desktop releases can move independently. Old signed
+  // installers have no Graphics switch.
+  if (!desktopHas3d()) {
+    home = home.replace('Play offline · 2D &amp; 3D', 'Play offline')
+      .replace(/\s*<p class="download-views">.*?<\/p>/, '');
+  }
   home = home.replace(/href="(\/downloads\/Northstar-[^"]+)"/g, 'href="$1?v=' + release.desktop.version + '"');
 }
 writeFileSync(join(output, 'index.html.next'), home);

@@ -21,13 +21,15 @@ pub(crate) enum Layer {
     Brow,
     Lip,
     Iris,
+    Pack,
+    TiedHair,
 }
 
-use Layer::{Brow, Cloth, Eye, Frames, Hair, Iris, Lash, Leather, Lip, Skin};
+use Layer::{Brow, Cloth, Eye, Frames, Hair, Iris, Lash, Leather, Lip, Pack, Skin, TiedHair};
 
 // Roughness and metal coverage are linear data. The row also identifies
 // which contours belong to each facial control, even for a custom outfit.
-const CHART: [(Layer, u8, u8); 10] = [
+const CHART: [(Layer, u8, u8); 12] = [
     (Cloth, 234, 0),
     (Skin, 171, 0),
     (Hair, 136, 0),
@@ -39,6 +41,9 @@ const CHART: [(Layer, u8, u8); 10] = [
     (Lip, 148, 0),
     // Same finish as the white. Only the iris and its glints follow gaze.
     (Iris, 70, 0),
+    // The canvas shell, pocket and embroidery travel together.
+    (Pack, 209, 0),
+    (TiedHair, 136, 0),
 ];
 
 impl Layer {
@@ -47,9 +52,9 @@ impl Layer {
         // response for field_figure without another texture or skin stream.
         // Keep each primitive wholly inside one band, including at the lips.
         let response = match self {
-            Cloth => 0,
+            Cloth | Pack => 0,
             Skin | Lip => 1,
-            Hair => 2,
+            Hair | TiedHair => 2,
             Lash | Brow => 3,
             Frames | Eye | Iris => 4,
             Leather => 5,

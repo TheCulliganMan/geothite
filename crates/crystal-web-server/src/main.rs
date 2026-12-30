@@ -519,7 +519,9 @@ fn is_content_addressed_asset(path: &str) -> bool {
     let Some((stem, extension)) = name.rsplit_once('.') else {
         return false;
     };
-    if !matches!(extension, "js" | "wasm") {
+    let model = extension == "json"
+        && (stem.starts_with("open-people-") || stem.starts_with("open-models-"));
+    if !matches!(extension, "js" | "wasm" | "css") && !model {
         return false;
     }
     let Some(hash) = stem.rsplit('-').next() else {
@@ -2080,6 +2082,16 @@ mod tests {
     #[test]
     fn cache_policy_keeps_protocol_uncached_and_static_assets_revalidated() {
         assert_eq!(cache_policy("/v1/status"), "no-store");
+        let hash = "a".repeat(64);
+        for path in [
+            format!("/crystal-bevy-voxel-{hash}.wasm"),
+            format!("/open-people-{hash}.json"),
+            format!("/open-models-{hash}.json"),
+            format!("/view-navigation-{hash}.css"),
+        ] {
+            assert_eq!(cache_policy(&path), "public, max-age=31536000, immutable");
+        }
+        assert_eq!(cache_policy("/open-people.json"), "public, max-age=0, must-revalidate");
         assert_eq!(
             cache_policy("/crystal-bevy_bg.wasm"),
             "public, max-age=0, must-revalidate"

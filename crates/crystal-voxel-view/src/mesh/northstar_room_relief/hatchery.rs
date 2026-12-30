@@ -51,8 +51,16 @@ const EQUIPMENT: &[Equipment] = &[
         kind: 4,
     },
 ];
-/// The two-square shop display uses the hatchery's glass and live swimmers.
-pub(super) fn shop_tank(k: &mut Kit<'_>) {
+
+#[derive(Clone, Copy, serde::Deserialize)]
+pub(super) enum Display {
+    Creel,
+    Falls,
+    Herbs,
+}
+
+/// A domestic or shop display uses the hatchery's glass and live swimmers.
+pub(super) fn small_tank(k: &mut Kit<'_>, stock: Display) {
     let scale = crate::mesh::housewares::unit(k.grid);
     let mut display = Model {
         mesh: k.mesh,
@@ -61,7 +69,7 @@ pub(super) fn shop_tank(k: &mut Kit<'_>) {
         width: 32.,
         depth: 32.,
     };
-    aquatic::shop_display(&mut display);
+    aquatic::small_display(&mut display, stock);
 }
 
 struct Model<'a> {

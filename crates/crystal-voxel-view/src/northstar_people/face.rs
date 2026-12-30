@@ -397,6 +397,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
         hats::draw(m, d, style);
         return locks;
     }
+    let hair_finish = m.finishes.len();
     // Player curls sit on a short crop. The cast's puffs have two tied
     // bunches that would hide the individual curls around the crown.
     if style.is_some() && d.hair == Hair::Puffs {
@@ -413,7 +414,8 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     if style.is_some() {
         player::fringe(m, d);
     }
-    m.finish(locks, Layer::Hair);
+    // Keep the more specific tied strands above the base hair finish.
+    m.finishes.insert(hair_finish, (locks..m.positions.len(), Layer::Hair));
     hats::draw(m, d, style);
     locks
 }

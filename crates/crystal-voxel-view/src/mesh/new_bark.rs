@@ -1738,7 +1738,10 @@ pub(super) fn claim_grove(
                 })
         });
     Some(GroveRecipe {
-        family: screening.map(|v| v.0).unwrap_or_else(|| family.regional_ground(map, coordinates, mesh.snow_ground)),
+        family: screening
+            .map(|v| v.0)
+            .unwrap_or_else(|| family.regional_ground(map, coordinates, mesh.snow_ground))
+            .at_stage(mesh.canopy_stage),
         bounds: [west, west + width, south - depth, south],
         base_height: placement.base_height,
         tile_height: geometry.tile_height
@@ -2212,7 +2215,11 @@ pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMateria
     {
         return Some(material);
     }
-    if source.tileset_id.as_ref()=="mn_live_water" || crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
+    if source.tileset_id.as_ref() == "mn_live_water"
+        || super::headwaters_crossings::water_source(source)
+        || crate::minnesota::rapids(source)
+        || crate::minnesota::kettle_channel(source)
+    {
         return Some(GroundMaterial::Water);
     }
     let tileset = source.tileset_id.as_ref();
@@ -2920,8 +2927,24 @@ pub(crate) fn track_surface(map: &str, source: &VisualTileSource) -> Option<Trac
     }
 }
 
+/// Moorhead uses the whole blank Modern drawing as its town green.
+/// Slot zero elsewhere can also be empty space in a facade.
+pub(super) fn moorhead_green(map: &str, source: &VisualTileSource) -> bool {
+    map == "MnMoorhead"
+        && source.tileset_id.as_ref() == "johto_modern"
+        && source.metatile_id == 0
+        && source.tile_index == 0
+        && source.subtile_column < 4
+        && source.subtile_row < 4
+}
+
 fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
-    if map=="MnR04C00R00"&&super::minnesota_route_art::formal_lawn_source(source){return Some(GroundMaterial::Lawn);}
+    if map == "MnR04C00R00"
+        && (super::minnesota_route_art::formal_lawn_source(source)
+            || super::minnesota_route_art::formal_rose(map, source))
+    {
+        return Some(GroundMaterial::Lawn);
+    }
     // The winter forest's blue checker is the sliding ice field. Preserve
     // the edge drawings and open channels as distinct surfaces.
     if source.metatile_id == 0x3e
@@ -2944,15 +2967,21 @@ fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMateri
     {
         return Some(GroundMaterial::Lawn);
     }
-    // Moorhead uses the entire blank Modern drawing as its town green.
-    // Slot zero elsewhere can also be empty space in a facade.
-    if map == "MnMoorhead"
-        && source.tileset_id.as_ref() == "johto_modern"
-        && source.metatile_id == 0
-        && source.tile_index == 0
+    // The native St. Paul road is repainted before the atlas reaches
+    // the canonical Kanto brick pass. The complete star inlay remains
+    // its own drawing. Finish exposed 55/5b floors in the same brick
+    // as their kanto_glacier_rail equivalents, including at night.
+    if map == "MnStPaul"
+        && source.tileset_id.as_ref() == "kanto"
+        && source.metatile_id == 0x55
+        && source.tile_index == 0x5b
         && source.subtile_column < 4
         && source.subtile_row < 4
+        && matches!(shape_for_source(source), CellShape::Flat | CellShape::PlaneAt { height: 0. })
     {
+        return Some(GroundMaterial::Pavers);
+    }
+    if moorhead_green(map, source) {
         return Some(GroundMaterial::Lawn);
     }
     ground_material(source)
@@ -2993,6 +3022,16 @@ fn surface_material(
         });
         if let Some(i) = cell_at(geometry, center[0], center[2]) {
             let owned = &cells[i].source;
+            // Rose beds borrow a park lawn glyph. Its atlas pixels can
+            // include the animated petals of a different flower patch.
+            if super::minnesota_route_art::formal_rose(map, owned)
+                && authored_cells.get(i) == Some(&Some("johto/flowers"))
+                && matches!(sample.tileset_id.as_ref(), "park" | "mn_river_park")
+                && sample.tile_index == 1
+                && positions.iter().all(|p| p[1].abs() < 0.001)
+            {
+                return Some(GroundMaterial::Lawn);
+            }
             let shape = shape_for_source(owned);
             let height = shape.surface_height(geometry.tile_height);
             if shallow_bank_source(owned)
@@ -3317,7 +3356,8 @@ pub(super) use native_floor_recovery::recover_native_floor;
 mod ground_blend;
 #[path = "ground_cover.rs"]
 mod ground_cover;
-pub(super) use ground_cover::wildflowers::seedheads;
+pub(super) use ground_cover::wildflowers::{crevice_plant, seedheads};
+pub(super) use ground_cover::{pebble, straw};
 #[path = "ice_rim.rs"]
 mod ice_rim;
 #[path = "ledge_finish.rs"]
@@ -3342,11 +3382,13 @@ pub(super) fn append_rock_floor_patches(
 ) {
     let finish = GroundFinish::new(map, cells, g, origin);
     for &(cell, ground) in patches {
-        let material = if cells[ground].source.tile_index == 0x06 {
-            GroundMaterial::Path
+        let donor = &cells[ground].source;
+        let trail = if crate::minnesota::route(map) {
+            ground_material(donor) == Some(GroundMaterial::Path)
         } else {
-            GroundMaterial::Lawn
+            donor.tile_index == 0x06
         };
+        let material = if trail { GroundMaterial::Path } else { GroundMaterial::Lawn };
         let (w, e, n, s) = g.bounds(cell % g.width, cell / g.width);
         finish.append_surface(
             mesh,
@@ -3399,7 +3441,7 @@ struct GroundFinish<'a> {
     tower_courtyard: bool,
     urban_courtyards: bool,
     path_palette: Option<Palette>,
-    seam_understory: Option<super::rochester_seam_floor::Side>,
+    seam_understory: Option<super::rochester_seam_floor::Understory>,
     city_paving: Option<Vec<u8>>,
     forest: bool,
     sunlit_grove: bool,
@@ -3420,7 +3462,7 @@ impl<'a> GroundFinish<'a> {
         geometry: &'a GridGeometry,
         map_origin: [i32; 2],
     ) -> Self {
-        Self::new_with_sources(map, cells, geometry, map_origin, None)
+        Self::new_with_sources(map, cells, geometry, map_origin, None, &[])
     }
 
     fn new_with_sources(
@@ -3429,6 +3471,7 @@ impl<'a> GroundFinish<'a> {
         geometry: &'a GridGeometry,
         map_origin: [i32; 2],
         frame: Option<&crystal_render_api::VisualWorldFrame>,
+        claims: &[Option<&str>],
     ) -> Self {
         let owner = |column: usize, row: usize| {
             frame.map_or(map, |frame| frame.scenery_map_at(column as u32, row as u32))
@@ -3445,6 +3488,7 @@ impl<'a> GroundFinish<'a> {
             .map(|tile| shape_for_source(&tile.source))
             .collect();
         let mut shadows = Vec::new();
+        let mut grove_floors = Vec::new();
         for placement in tree_placements(map, cells, geometry) {
             let map = owner(placement.column, placement.row);
             let map_origin = origin(placement.column, placement.row);
@@ -3455,8 +3499,15 @@ impl<'a> GroundFinish<'a> {
                     super::modeled_exteriors::tree_ground(map, cells, &shapes, geometry, placement)
                 })
             };
-            if ground.is_none() {
-                continue;
+            let Some(sample) = ground else { continue };
+            // The crown may be twice as long as the patch of shade under
+            // the trunk. Its entire floor meets the trail, even at the back.
+            if crate::minnesota::outdoors(map)
+                && placement.base_height.abs() < 0.001
+                && placement.height > placement.width
+                && outdoor_material(map, &cells[sample].source) == Some(GroundMaterial::Lawn)
+            {
+                grove_floors.push(placement);
             }
             let (west, _, north, _) = geometry.bounds(placement.column, placement.row);
             let width = placement.width as f32 * geometry.tile_width;
@@ -3516,11 +3567,32 @@ impl<'a> GroundFinish<'a> {
         }
         let mut materials: Vec<_> = cells
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(i, t)| {
                 let map = owner(t.column as usize, t.row as usize);
                 let [x,z] = origin(t.column as usize, t.row as usize);
                 if t.priority && northstar_native_ground::material(&t.source).is_some() {
                     return None;
+                }
+                // A mixed pine stand has its own understory builder. It
+                // already verified the four-by-four plot and its local turf.
+                if claims.get(i).copied().flatten() == Some("northstar/mixed-forest-stand") {
+                    return Some(GroundMaterial::Lawn);
+                }
+                // The cutout is a plant, while the borrowed level surface
+                // under it is continuous turf. Include that turf in the
+                // shared verge calculation on both sides of a trail.
+                if !t.priority
+                    && crate::minnesota::outdoors(map)
+                    && let CellShape::Cutout { solid, ground_tile_index } = shapes[i]
+                    && matches!(
+                        (t.source.tileset_id.as_ref(), ground_tile_index),
+                        ("johto" | "johto_modern" | "forest", 0x05) | ("kanto", 0x2c)
+                    )
+                    && (solid == SolidKind::Flower
+                        || solid == SolidKind::Grass && crate::grass::grass_shape(&t.source).is_some())
+                {
+                    return Some(GroundMaterial::Lawn);
                 }
                 if let Some(m)=minneapolis_medical_street(map,[x+t.column as i32,z+t.row as i32],t) { Some(m) } else if rochester_campus_paving(map,[x+t.column as i32,z+t.row as i32],t) {
                     Some(GroundMaterial::Pavers)
@@ -3529,6 +3601,17 @@ impl<'a> GroundFinish<'a> {
                 }
             })
             .collect();
+        for plot in grove_floors {
+            let map = owner(plot.column, plot.row);
+            for row in plot.row..plot.row + plot.height - plot.width {
+                for col in plot.column..plot.column + plot.width {
+                    let index = row * geometry.width + col;
+                    if materials[index].is_none() && owner(col, row) == map {
+                        materials[index] = Some(GroundMaterial::Lawn);
+                    }
+                }
+            }
+        }
         let mut heights = vec![[0.0; 4]; cells.len()];
         let mut cap_shapes = shapes.clone();
         taper_johto_ledge_ends(cells, &mut cap_shapes, geometry.width);
@@ -3666,8 +3749,11 @@ impl<'a> GroundFinish<'a> {
                 }
                 flags
             });
-        let blend =
+        let mut blend =
             ground_blend::GroundBlend::at_owned_corners(&materials, &heights, geometry, owner);
+        if let Some(frame) = frame {
+            blend.connect(frame, geometry);
+        }
         Self {
             cerulean_pool: map == "CeruleanGym",
             tower_courtyard,
@@ -3798,10 +3884,13 @@ impl<'a> GroundFinish<'a> {
             ) {
                 color = mixed;
             }
-            if material == GroundMaterial::Lawn && let Some(side)=self.seam_understory {
-                let local=[map_p[0]/self.geometry.tile_width,map_p[2]/self.geometry.tile_height];
-                let snow=self.path_palette.and_then(|p|p.regional_turf(local)).map_or(0.,|(_,snow)|snow);
-                color=side.pigment(color,local,snow);
+            self.blend.soften_connection(p, self.geometry, self.map_origin, material, &mut color);
+            if material == GroundMaterial::Lawn && let Some(understory) = self.seam_understory {
+                let local = [map_p[0] / self.geometry.tile_width, map_p[2] / self.geometry.tile_height];
+                let snow = self.path_palette
+                    .and_then(|p| p.regional_turf(local))
+                    .map_or(0., |(_, snow)| snow);
+                color = understory.pigment(color, local, snow);
             }
             let mut darkness = self.darkness(p);
             if self.sunlit_grove {
@@ -4397,7 +4486,9 @@ pub(super) fn append_formal_park_lawns(mesh:&mut TerrainMeshData,frame:&crystal_
     const MAP:&str="MnR04C00R00";
     if cells.len()!=g.width*g.height||claimed.len()!=cells.len()||reserved.len()!=cells.len()||mesh.authored_cells.len()!=cells.len(){return;}
     if !cells.iter().any(|t|frame.scenery_map_at(t.column,t.row)==MAP){return;}
-    let mut finish=GroundFinish::new_with_sources(&frame.map_id,cells,g,frame.grid_origin.to_array(),Some(frame));
+    let mut finish = GroundFinish::new_with_sources(
+        &frame.map_id, cells, g, frame.grid_origin.to_array(), Some(frame), &mesh.authored_cells,
+    );
     for(i,t)in cells.iter().enumerate(){
         if frame.scenery_map_at(t.column,t.row)!=MAP||!super::minnesota_route_art::formal_lawn_source(&t.source)||t.priority||t.animation_frames.is_some()||claimed[i]||reserved[i]||mesh.authored_cells.get(i).copied().flatten().is_some(){continue;}
         let origin=frame.scenery_grid_origin_at(t.column,t.row).to_array();
@@ -4421,7 +4512,9 @@ fn polish_world_surfaces_from_sources(
     shapes: &[CellShape],
     frame: Option<&crystal_render_api::VisualWorldFrame>,
 ) {
-    let mut finish = GroundFinish::new_with_sources(map, cells, geometry, map_origin, frame);
+    let mut finish = GroundFinish::new_with_sources(
+        map, cells, geometry, map_origin, frame, &mesh.authored_cells,
+    );
     let mut styles = std::collections::HashMap::<&str, (bool, bool)>::new();
     if let Some(frame) = frame {
         for tile in cells {
@@ -4583,15 +4676,33 @@ fn polish_world_surfaces_from_sources(
         // A genuine tree's own level backing, not every lawn or crop near
         // this connected town. The source owner is the geometric face, never
         // the borrowed ground UV from farther across the route.
-        finish.seam_understory = if !background_floor && normal[1]>0.999 && positions.iter().all(|p|(p[1]-positions[0][1]).abs()<0.001) {
-            cell_at(geometry,midpoint.x,midpoint.z).and_then(|i|{
-                let label=mesh.authored_cells.get(i).copied().flatten();
-                super::rochester_seam_floor::Side::owned(map,label).or_else(||{
-                    let t=cells[i];let local=[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32];
-                    super::rochester_seam_floor::Side::garden(map,&t.source,local,label)
-                })
+        finish.seam_understory = if !background_floor
+            && matches!(map, "MnR02C00R00" | "MnRochester")
+            && normal[1] > 0.999
+            && positions.iter().all(|p| (p[1] - positions[0][1]).abs() < 0.001)
+        {
+            cell_at(geometry, midpoint.x, midpoint.z).and_then(|i| {
+                use super::rochester_seam_floor::Side;
+
+                let label = mesh.authored_cells.get(i).copied().flatten();
+                let t = cells[i];
+                let local = [map_origin[0] + t.column as i32, map_origin[1] + t.row as i32];
+                let side = Side::owned(map, label)
+                    .or_else(|| Side::garden(map, &t.source, local, label))?;
+                Some(side.at(local, |[dx, dz]| {
+                    let x = t.column as i32 + dx;
+                    let z = t.row as i32 + dz;
+                    if x < 0 || z < 0 || x as usize >= geometry.width || z as usize >= geometry.height {
+                        return false;
+                    }
+                    let cell = z as usize * geometry.width + x as usize;
+                    let owner = frame.map_or(map, |f| f.scenery_map_at(x as u32, z as u32));
+                    Side::owned(owner, mesh.authored_cells.get(cell).copied().flatten()).is_some()
+                }))
             })
-        } else {None};
+        } else {
+            None
+        };
         // Exposed Route13 shield/St Cloud granite cap. Replace only a complete
         // unclaimed, exact source plane; the terrace pass later lifts these
         // same coordinates with its existing actor datum. No overlay or new
@@ -4998,6 +5109,22 @@ fn polish_world_surfaces_from_sources(
             })
         });
         if let Some(material) = material {
+            if map == "MnBoundaryWaters"
+                && material == GroundMaterial::Path
+                && normal == [0., 1., 0.]
+                && let Some(i) = owned
+                && mesh.authored_cells[i].is_none()
+                && sampled_cell(&uvs, geometry) == Some(i)
+                && cells[i].source.tileset_id.as_ref() == "mn_boundary_safari"
+                && matches!(cells[i].source.metatile_id, 0x87..=0x89)
+            {
+                ground_cover::survey_gravel(
+                    &finish,
+                    &mut mesh.solid,
+                    positions,
+                    cells[i].source.tile_index,
+                );
+            }
             if material == GroundMaterial::Water
                 && normal[1] > 0.999
                 && matches!(map, "NationalPark" | "NationalParkBugContest")
@@ -5152,25 +5279,6 @@ fn polish_world_surfaces_from_sources(
                         ) && cells[i].source.metatile_id == 0x0a
                     }))
             {
-                // The three genuine Winona canal boulder platforms already
-                // share a continuous 0a hull. The old canyon color ignored
-                // live snow. Locate the actual owned rock cell (not the
-                // face's borrowed atlas paint) and fit inward rock relief without altering the hull.
-                if map=="MnWinona" && let Some(i)=cell_at(geometry,
-                    midpoint.x-normal[0]*geometry.tile_width*0.001,
-                    midpoint.z-normal[2]*geometry.tile_height*0.001)
-                {
-                    let t=cells[i];let s=&t.source;
-                    let local=[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32];
-                    if mesh.authored_cells.get(i).is_some_and(Option::is_none)
-                        && crystal_render_api::winter_scenery::winona_canal_rock(map,&s.tileset_id,local[0],local[1],
-                            s.metatile_id,s.subtile_row as usize,s.subtile_column as usize,s.tile_index)
-                    {
-                        let winter=crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32))>0.45;
-                        outdoor_stone::append_winona_canal_relief(&mut mesh.solid,positions,normal,geometry,map_origin,local,winter);
-                        continue;
-                    }
-                }
                 // The byte-identical $0a drawing shares one mineral finish
                 // across towns and routes, including coastal copies.
                 // Mountain cap/face samples belong to the same ochre source
@@ -9308,7 +9416,7 @@ mod tests {
             let mut clear=SurfaceMeshData::default();farm.append_surface(&mut clear,GroundMaterial::Lawn,positions);
             let path=farm.color(GroundMaterial::Path,positions[0]);
             let water=farm.color(GroundMaterial::Water,positions[0]);
-            farm.seam_understory=Some(Side::Route);
+            farm.seam_understory = Some(Side::Route.at([119, 30], |_| true));
             let mut joined=SurfaceMeshData::default();farm.append_surface(&mut joined,GroundMaterial::Lawn,positions);
             assert_eq!(clear.positions,joined.positions);assert_eq!(clear.indices,joined.indices);
             assert_ne!(clear.colors,joined.colors);

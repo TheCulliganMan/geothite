@@ -1,4 +1,4 @@
-//! Garden plots along Minnesota streets, St Paul's civic walk and Moorhead's nursery.
+//! Garden plots along Minnesota streets and St. Paul's civic walk.
 
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
@@ -73,6 +73,20 @@ fn rochester_dormant_flower(map:&str,pos:IVec2,source:&crystal_render_api::Visua
     ROCHESTER_FLOWERS.iter().any(|&[x,y]|origin==IVec2::new(x*2,y*2))
 }
 
+/// A route can use an exact ordinary meadow drawing on either side of
+/// a regional sheet change. Pick its wildflower family in the owning map.
+fn wild_blooms(map: &str, point: [f32; 2]) -> [Paint; 2] {
+    use crate::minnesota::habitat::Habitat;
+    match Habitat::at(map, point) {
+        Habitat::Prairie => [[0.95, 0.21, 0.19, 1.], GOLD],
+        Habitat::Bluffs | Habitat::Bottomland => [CREAM, ROSE],
+        Habitat::Fen | Habitat::Tamarack => [[0.63, 0.22, 0.64, 1.], CREAM],
+        Habitat::Iron => [[0.91, 0.17, 0.05, 1.], GOLD],
+        Habitat::Superior | Habitat::Lakes => [VIOLET, CREAM],
+        _ => [ROSE, CREAM],
+    }
+}
+
 /// Fit a native animated flower to its single source cell. Reuse this
 /// exact placement on the initial build and each animated-only refresh.
 pub(super) fn animated_flower(
@@ -83,37 +97,78 @@ pub(super) fn animated_flower(
     base: f32,
 ) -> bool {
     let source = &tile.source;
-    let regional=crate::flower::regional_flower_family(source.tileset_id.as_ref()).is_some();
-    if (!regional && !matches!(
+    let map = frame.scenery_map_at(tile.column, tile.row);
+    let regional = crate::flower::regional_flower_family(source.tileset_id.as_ref()).is_some();
+    let rose = super::minnesota_route_art::formal_rose(map, source);
+    if (!regional && !rose && !matches!(
         (source.tileset_id.as_ref(), source.metatile_id),
         ("johto" | "johto_modern" | "forest",4)|("kanto",0x74)
     )) || !matches!((source.subtile_column,source.subtile_row),(1,1)|(3,1)|(0,2)|(2,2))
         || crate::flower::flower_shape(source).is_none() {
         return false;
     }
-    let map=frame.scenery_map_at(tile.column,tile.row);
     let pos=frame.scenery_grid_origin_at(tile.column,tile.row)+IVec2::new(tile.column as i32,tile.row as i32);
     let mankato_bed = mankato_flowers::native_bed(map, source.tileset_id.as_ref(), source.metatile_id, source.tile_index, pos.to_array(), [source.subtile_column, source.subtile_row]);
     let route19_bed=route19_flowers::bed(map,source.tileset_id.as_ref(),source.metatile_id,source.tile_index,pos.to_array(),[source.subtile_column,source.subtile_row]);
     let prairie=matches!(source.tileset_id.as_ref(),"mn_prairie_headwaters"|"mn_prairie_kanto");
-    let winter = (regional || route19_bed.is_some() || minnesota::outdoors(map) && !minnesota::route(map))
-        && minnesota::frame_snow_cover(frame,map,if regional || mankato_bed || route19_bed.is_some() {[pos.x as f32,pos.y as f32]}else{[0.,0.]})>=0.5;
+    let route = minnesota::route(map);
+    let point = pos.as_vec2().to_array();
+    let snow_at = if regional || route || mankato_bed { point } else { [0., 0.] };
+    let winter = (regional || minnesota::outdoors(map))
+        && minnesota::frame_snow_cover(frame, map, snow_at) >= 0.5;
     let regional_palette=match source.tileset_id.as_ref() {
         "mn_north_shore"|"mn_duluth_expanded"|"mn_marais_shore"|"mn_shiner_narrows"=>[[0.54,0.16,0.70,1.],[0.95,0.78,0.30,1.]],
         "mn_boundary_safari"|"mn_headwaters"|"mn_outdoor_headwaters_stairs"|"mn_itasca_thaw"|"mn_headwaters_thaw"|"mn_ely_snow"|"mn_tamarack_thaw"=>[[0.69,0.24,0.56,1.],[0.90,0.83,0.58,1.]],
         "mn_prairie_headwaters"|"mn_prairie_kanto"=>[[0.76,0.10,0.24,1.],[0.92,0.63,0.12,1.]],
         _=>[ROSE,CREAM],
     };
-    let palette=if winter {None} else if let Some(inks)=route19_bed {Some(inks.map(|rgb|{let [r,g,b]=rgb.map(|c|(f32::from(c)/255.).powf(2.2));[r,g,b,1.]}))} else if regional {Some(colors(map).unwrap_or(regional_palette))}
-        else {colors(map).or_else(|| (frame.snow_ground.is_some() && minnesota::outdoors(map) && !minnesota::route(map)).then_some(match map {"MnEly"|"MnInternationalFalls"=>[VIOLET,CREAM],"MnBemidji"|"MnGrandRapids"=>[GOLD,ROSE],_=>[CREAM,GOLD]}))};
+    let palette = if winter {
+        None
+    } else if rose {
+        Some([ROSE, CREAM])
+    } else if let Some(inks) = route19_bed {
+        Some(inks.map(|rgb| {
+            let [r, g, b] = rgb.map(|c| (f32::from(c) / 255.).powf(2.2));
+            [r, g, b, 1.]
+        }))
+    } else if regional {
+        Some(colors(map).unwrap_or(regional_palette))
+    } else if route {
+        Some(wild_blooms(map, point))
+    } else {
+        colors(map).or_else(|| {
+            (frame.snow_ground.is_some() && minnesota::outdoors(map)).then_some(match map {
+                "MnEly" | "MnInternationalFalls" => [VIOLET, CREAM],
+                "MnBemidji" | "MnGrandRapids" => [GOLD, ROSE],
+                _ => [CREAM, GOLD],
+            })
+        })
+    };
     if !winter && palette.is_none() {
         return false;
     }
     let (w, e, n, s) = grid.bounds(tile.column as usize, tile.row as usize);
     let unit = grid.tile_width.min(grid.tile_height);
-    let angle = pos.x as f32 * 1.137 + pos.y as f32 * 2.41;
-    let root = Vec3::new((w + e) * 0.5, base, (n + s) * 0.5);
-    let scale = if route19_bed.is_some(){Vec3::new(unit*0.72,grid.tile_height*0.32,unit*0.72)}else if prairie || regional && minnesota::route(map) { Vec3::new(unit*0.78,grid.tile_height*0.42,unit*0.78) } else { Vec3::new(unit, grid.tile_height * 0.65, unit) };
+    let mut angle = pos.x as f32 * 1.137 + pos.y as f32 * 2.41;
+    let mut root = Vec3::new((w + e) * 0.5, base, (n + s) * 0.5);
+    let scale = if route19_bed.is_some() {
+        Vec3::new(unit * 0.72, grid.tile_height * 0.32, unit * 0.72)
+    } else if route {
+        // Break up the four repeating centers without crossing the native
+        // square. The same root carries its winter stems and summer petals.
+        let drift = new_bark::lattice(pos.x - 38, pos.y + 55);
+        let span = new_bark::lattice(pos.y + 48, pos.x - 14);
+        let patch = new_bark::meadow_noise(point[0] * 0.27, point[1] * 0.27);
+        root += Vec3::new(drift - 0.5, 0., span - 0.5) * (0.158 * unit);
+        angle += span * 1.93;
+        let radius = unit * (0.65 + 0.26 * span);
+        let height = 0.43 + 0.14 * drift + 0.18 * patch;
+        Vec3::new(radius, grid.tile_height * height, radius)
+    } else if prairie {
+        Vec3::new(unit * 0.78, grid.tile_height * 0.42, unit * 0.78)
+    } else {
+        Vec3::new(unit, grid.tile_height * 0.65, unit)
+    };
     let first = mesh.positions.len();
     if let Some([main, accent]) = palette {
         let swatch = if route19_bed.is_some(){[main,main,accent]}else{match (pos.x + pos.y * 3).rem_euclid(5) {
@@ -123,7 +178,9 @@ pub(super) fn animated_flower(
         }};
         planting::flowers::<10>(mesh, root, scale, angle, swatch);
     } else {
-        if prairie || rochester_dormant_flower(map,pos,source) || mankato_bed || winona_flowers::dormant(map,pos,source) || route19_bed.is_some() {
+        if route || prairie || rochester_dormant_flower(map, pos, source)
+            || mankato_bed || winona_flowers::dormant(map, pos, source)
+        {
             planting::dormant_prairie(mesh, root, scale, angle);
         } else {
             planting::winterberry(mesh, root, scale, angle);
@@ -317,116 +374,6 @@ fn avenue(
             unit * 0.71,
             angle + 0.68,
             if variant == 3 { main } else { accent },
-        );
-    }
-}
-
-// Moorhead's community starts occupy two complete wall blocks. The sign
-// belongs on the western end at the original read event (22, 16).
-pub(super) fn append_nursery(
-    mesh: &mut TerrainMeshData,
-    frame: &VisualWorldFrame,
-    cells: &[&VisualTile],
-    grid: &GridGeometry,
-    claimed: &mut [bool],
-    reserved: &[bool],
-) {
-    let local = |t: &VisualTile| {
-        frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32)
-    };
-    let Some(start) = cells.iter().position(|t| {
-        t.source.metatile_id == 0x80
-            && t.source.tileset_id.as_ref() == "johto_modern"
-            && frame.scenery_map_at(t.column, t.row) == "MnMoorhead"
-            && local(t) == IVec2::new(44, 32)
-    }) else {
-        return;
-    };
-    let (col, row) = (start % grid.width, start / grid.width);
-    if col + 8 > grid.width || row + 4 > grid.height {
-        return;
-    }
-    let bed = (0..32).map(|j| (start + j / 8 * grid.width + j % 8, j % 8, j / 8));
-    if bed.clone().any(|(i, x, z)| {
-        let tile = cells[i];
-        let s = &tile.source;
-        claimed[i]
-            || reserved[i]
-            || mesh.authored_cells[i].is_some()
-            || frame.scenery_map_at(tile.column, tile.row) != "MnMoorhead"
-            || s.tileset_id.as_ref() != "johto_modern"
-            || s.metatile_id != 0x80 + (x / 4) as u16
-            || usize::from(s.subtile_column) != x % 4
-            || usize::from(s.subtile_row) != z
-    }) {
-        return;
-    }
-    let Some(lawn) = cells.iter().position(|t| {
-        t.source.tileset_id.as_ref() == "johto_modern"
-            && t.source.metatile_id == 0
-            && t.source.tile_index == 0
-            && frame.scenery_map_at(t.column, t.row) == "MnMoorhead"
-    }) else {
-        return;
-    };
-    for (i, x, z) in bed {
-        claimed[i] = true;
-        mesh.authored_cells[i] = Some("northstar/community-starts");
-        super::append_top(
-            &mut mesh.textured,
-            grid.bounds(col + x, row + z).into(),
-            0.,
-            grid.uv(lawn % grid.width, lawn / grid.width),
-        );
-    }
-    let (west, _, north, _) = grid.bounds(col, row);
-    let u = grid.tile_height;
-    let mut timber = |[x, y, z]: [f32; 3], [w, h, d]: [f32; 3], color| {
-        super::modeled_interiors::architecture_box(
-            &mut mesh.solid,
-            [
-                west + (x - w / 2.) * u,
-                west + (x + w / 2.) * u,
-                y * u,
-                (y + h) * u,
-                north + (z - d / 2.) * u,
-                north + (z + d / 2.) * u,
-            ],
-            color,
-        );
-    };
-    let cedar = [0.40, 0.15, 0.044];
-    let pine = [0.82, 0.51, 0.21];
-    for x in [2.52, 7.45] {
-        for z in [0.72, 3.12] {
-            timber([x, 0., z], [0.27, 1.18, 0.27], cedar);
-        }
-    }
-    timber([5., 0.86, 1.92], [5.59, 0.55, 3.06], cedar);
-    timber([5., 1.41, 1.92], [5.72, 0.15, 3.19], pine);
-    timber([5., 1.56, 1.92], [5.30, 0.045, 2.77], [0.14, 0.056, 0.022]);
-    timber([1., 0., 1.], [0.24, 1.94, 0.24], cedar);
-    timber([1., 1.26, 1.], [1.84, 1.13, 0.23], cedar);
-    timber([1., 1.36, 1.14], [1.63, 0.93, 0.06], [0.94, 0.867, 0.58]);
-    for (z, count) in [(1.27, 5), (2.56, 4)] {
-        for i in 0..count {
-            let x = 5. + (i as f32 - (count - 1) as f32 * 0.5) * 1.06;
-            perennial(
-                &mut mesh.solid,
-                Vec3::new(west + x * u, 1.605 * u, north + z * u),
-                u * 0.92,
-                x,
-                if count == 5 { GOLD } else { SCARLET },
-            );
-        }
-    }
-    for side in [-1., 1.] {
-        blade(
-            &mut mesh.solid,
-            Vec3::new(west + u, 1.53 * u, north + 1.18 * u),
-            Vec3::new(side * 0.53, 0.54, 0.) * u,
-            Vec3::new(-0.14, side * 0.14, 0.) * u,
-            LEAF,
         );
     }
 }
@@ -931,60 +878,6 @@ mod tests {
             }
             assert!(found, "no exposed plantings on {map}");
         }
-    }
-
-    #[test]
-    fn minnesota_seedling_table_respects_the_whole_plot_and_the_reading_square() {
-        let mut view = frame(
-            9,
-            4,
-            (0..36)
-                .map(|i| {
-                    let x = i % 9;
-                    let id = match x {
-                        0..=3 => 0x80,
-                        4..=7 => 0x81,
-                        _ => 0,
-                    };
-                    let mut tile = source_with_tile(id, x % 4, i / 9, 0);
-                    tile.tileset_id = "johto_modern".into();
-                    tile
-                })
-                .collect(),
-        );
-        view.map_id = "MnMoorhead".into();
-        view.grid_origin = IVec2::new(44, 32);
-        let grid = GridGeometry { width: 9, ..GRID };
-        let mut mesh = TerrainMeshData {
-            authored_cells: vec![None; 36],
-            ..Default::default()
-        };
-        let mut claims = [false; 36];
-        let cells = view.tiles.iter().collect::<Vec<_>>();
-        let mut reserved = [false; 36];
-        reserved[34] = true;
-        append_nursery(&mut mesh, &view, &cells, &grid, &mut claims, &reserved);
-        assert!(mesh.solid.positions.is_empty());
-        reserved[34] = false;
-        append_nursery(&mut mesh, &view, &cells, &grid, &mut claims, &reserved);
-        assert_eq!(mesh.textured.quad_count(), 32);
-        assert!(
-            claims
-                .iter()
-                .enumerate()
-                .all(|(i, &taken)| taken == (i % 9 < 8))
-        );
-        assert!(mesh.solid.positions.iter().all(|&[x, y, z]| x > 0.
-            && x < 64.
-            && y >= 0.
-            && z > 0.
-            && z < 32.));
-        assert!(
-            mesh.solid
-                .positions
-                .iter()
-                .any(|&[x, y, z]| x < 16. && z < 16. && y > 16.)
-        );
     }
 
     #[test]

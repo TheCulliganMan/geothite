@@ -67,8 +67,42 @@ pub(super) fn append(
             color,
         );
     });
+    if mat == material::Material::Gravel && (16..48).contains(&p[0]) && (56..60).contains(&p[1]) {
+        workshop_grit(&mut mesh.solid, p, [w, e, n, d], snow);
+    }
     mesh.authored_cells[index] = Some("northstar/mankato-civic-courses");
     true
+}
+
+// Embed small limestone chips at the edge of the workshop lane.
+// Neither the walking height nor the sign in the next block moves.
+fn workshop_grit(
+    surface: &mut SurfaceMeshData,
+    [x, z]: [i32; 2],
+    [w, e, n, s]: [f32; 4],
+    snow: f32,
+) {
+    use bevy::math::Vec3;
+
+    let shoulder = z == 56 || z == 59;
+    let samples = if shoulder { 6 } else { 2 };
+    for i in 0..samples {
+        let seed = (x * 71 + z * 157 + x * z * 43 + i * 107) as f32;
+        let u = 0.5 + 0.369 * (seed * 1.13).cos();
+        let mut v = 0.5 + 0.366 * (seed * 0.97).sin();
+        if shoulder {
+            v = 0.067 + 0.48 * v;
+            if z == 59 {
+                v = 1. - v;
+            }
+        }
+        let p = Vec3::new(w + (e - w) * u, 0., n + (s - n) * v);
+        let light = 0.55 + 0.29 * (seed * 3.43).sin();
+        let chip = Vec3::new(0.88, 0.765, 0.618) * light;
+        let tint = chip.lerp(Vec3::new(0.64, 0.76, 0.85), snow);
+        let radius = (e - w) * (0.069 + 0.031 * seed.cos());
+        new_bark::pebble(surface, p, radius, seed.sin() * 3., tint);
+    }
 }
 
 #[cfg(test)]

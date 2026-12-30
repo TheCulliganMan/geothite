@@ -3,8 +3,6 @@ from math import cos, pi, sin, tau
 from pathlib import Path
 import sys
 
-from mathutils import Matrix, Vector
-
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from northstar_art import MODELS, bead, begin, export, ray, stalk
@@ -17,7 +15,7 @@ c=HousePaint()
 from northstar_fieldlab import bench, frame, journal, pen
 
 
-from northstar_outpost import backpack, flask, slicker
+from northstar_outpost import backpack, boots, flask, slicker
 
 
 def rail(name,ink,patch):
@@ -35,22 +33,6 @@ def rail(name,ink,patch):
                 (x,8.886,29.976)],.496,c.gold[4],9)
     slicker(b,(6.987,8.84,12.525),ink,patch)
     return b
-
-
-def boots(b,x,y,z,ink):
-    for k in (-1,1):
-        b.origin=Vector((x+k*2.317,y+k*.573,z))
-        b.rotation=Matrix.Rotation(k*.113,3,'Z')
-        b.eased((0,0,.44),(4.04,7.754,.821),1.823,c.iron[1])
-        b.eased((0,0,1.341),(3.952,7.663,1.765),1.862,ink[3])
-        b.eased((0,1.46,3.146),(3.92,4.62,4.353),1.786,ink[3])
-        b.eased((0,1.46,5.144),(3.984,4.75,.91),1.781,ink[4])
-        b.eased((0,1.46,5.627),(3.222,4.069,.28),1.496,c.iron[1])
-        for i in range(3):
-            b.bend([(-1.24,-.48,2.826+i*.748),(0,-1.027,2.707+i*.748),
-                    (1.24,-.48,2.826+i*.748)],.132,c.oak[5],6)
-    b.origin=Vector((0,0,0))
-    b.rotation=Matrix.Identity(3)
 
 
 b=rail("Coat",c.juniper,c.gold)

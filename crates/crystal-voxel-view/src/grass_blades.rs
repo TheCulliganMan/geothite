@@ -189,31 +189,40 @@ pub(crate) fn append_styled_patch(
         // Park's two native grass drawings need different silhouettes as well
         // as heights: fine cool tufts and broader warm long-grass leaves.
         let park = matches!(kind, PatchKind::ParkShort | PatchKind::ParkLong);
-        let edge_distance = [
-            (!joined[0]).then_some(root.x),
-            (!joined[1]).then_some(unit - root.x),
-            (!joined[2]).then_some(root.z),
-            (!joined[3]).then_some(unit - root.z),
-        ]
-        .into_iter()
-        .flatten()
-        .fold(unit, f32::min);
+        let margin = |p, low, high| {
+            let a = if low { unit } else { p };
+            let b = if high { unit } else { unit - p };
+            a.min(b)
+        };
+        let dx = margin(root.x, joined[0], joined[1]);
+        let dz = margin(root.z, joined[2], joined[3]);
+        let edge_distance = dx.min(dz);
         let edge_height = if park {
             let t = (edge_distance / (unit * 0.30)).clamp(0., 1.);
             0.90 + 0.10 * t * t * (3. - 2. * t)
-        } else if kind == PatchKind::NativeMeadow && edge.is_none() {
-            // Keep the dedicated shared-edge blades exactly full-height so
-            // adjacent encounter cells overlap without a visible seam. The
-            // ordinary roots approaching an actual grass/non-grass border
-            // taper unevenly to shorter tufts, creating a natural perimeter
-            // instead of perfectly trimmed box-shaped grass hedges.
-            let t = ((edge_distance / unit - 0.16) / 0.29).clamp(0., 1.);
-            let toe = 0.49 + 0.19 * random(coordinates[0], coordinates[1], blade * 7 + 29);
+        } else if kind == PatchKind::NativeMeadow && edge_distance < unit * 0.71 {
+            // At the outside of a stand, a blade can straddle a seam in
+            // one direction but still face bare ground in the other. Let
+            // it follow the tuft profile while preserving the overlap.
+            let x = coordinates[0] as f32 + root.x / unit;
+            let z = coordinates[1] as f32 + root.z / unit;
+            let patch = 0.5 + 0.28 * (1.34 * x + 0.86 * z).sin()
+                + 0.22 * (2.31 * z - 1.77 * x).sin();
+            // At the corner of a clearing the last few stems form a
+            // rounded tuft. A joined edge contributes no taper at all.
+            let radius = 0.71;
+            let u = (radius - dx / unit).max(0.);
+            let v = (radius - dz / unit).max(0.);
+            let depth = radius - (u * u + v * v).sqrt();
+            let t = ((depth - 0.135) / (0.575 - 0.21 * patch)).clamp(0., 1.);
+            let stray = random(coordinates[0], coordinates[1], blade * 7 + 29);
+            let toe = 0.19 + 0.39 * patch + 0.37 * stray.powi(3);
             toe + (1. - toe) * t * t * (3. - 2. * t)
         } else {
             1.
         };
-        let h = height * (0.80 + seed * 0.20) * edge_height;
+        let full_height = height * (0.80 + seed * 0.20);
+        let h = full_height * edge_height;
         // Pigment follows a continuous field in authored source coordinates,
         // with a weaker blade-to-blade change instead of a tint per tile.
         let pigment = if matches!(kind, PatchKind::Meadow | PatchKind::NativeMeadow) {
@@ -249,7 +258,11 @@ pub(crate) fn append_styled_patch(
         };
         // Taller leaves need a proportionate arch. Keep outer-edge tips inside
         // their authored patch instead of clipping a long leaf into a flat wall.
-        let mut reach = h * bend;
+        let mut reach = if kind == PatchKind::NativeMeadow && edge.is_some() {
+            full_height * bend
+        } else {
+            h * bend
+        };
         for (axis, low, high) in [(0, joined[0], joined[1]), (2, joined[2], joined[3])] {
             let direction = forward[axis];
             if direction > 0.001 && !high {
@@ -258,15 +271,29 @@ pub(crate) fn append_styled_patch(
                 reach = reach.min(-root[axis] / direction * 0.75);
             }
         }
+        // A leaf at the edge of a clump can roll sideways into the light.
+        // Keep the authored root, seam crossings and tall interior intact.
+        let curl = if kind == PatchKind::NativeMeadow {
+            (1. - edge_height) * (0.55 + 0.45 * seed)
+        } else {
+            0.
+        };
+        let roll = curl * (random(coordinates[0], coordinates[1], blade * 7 + 31) - 0.5);
         let point = |row: usize, col: usize| {
             let t = row as f32 / 4.;
-            let taper = (1. - t).powf(0.7);
+            // A broad blade on a short stem catches the light at the
+            // edge. The base width and shared tips are fixed.
+            let taper = (1. - t).powf(0.7) * (1. + curl * t * (1. - t) * 1.6);
             let across = col as f32 - 1.;
             let mut p = root
                 + Vec3::Y * (h * (t - 0.10 * t * t))
                 + forward * (reach * t * t)
                 + side * (across * width * taper)
                 + forward * (if col == 1 { width * 0.30 * taper } else { 0. });
+            if curl > 0. {
+                p += side * (width * 9. * roll * t * (1. - t));
+                p.y -= h * 0.15 * curl * t * t * t * t;
+            }
             if !joined[0] {
                 p.x = p.x.max(unit * 0.001);
             }
@@ -281,13 +308,22 @@ pub(crate) fn append_styled_patch(
             }
             p
         };
+        // Evaluate each cross section once. Adjacent faces share the
+        // direction of the arch while retaining the fold down the blade.
+        let rows: [[Vec3; 3]; 5] =
+            std::array::from_fn(|r| std::array::from_fn(|c| point(r, c)));
+        let arch: [Vec3; 5] = std::array::from_fn(|r| {
+            let lower = rows[r.saturating_sub(1)][1];
+            let upper = rows[(r + 1).min(4)][1];
+            (upper - lower).cross(side).normalize_or_zero()
+        });
         for row in 0..4 {
             for col in 0..2 {
                 let p = [
-                    point(row, col),
-                    point(row + 1, col),
-                    point(row + 1, col + 1),
-                    point(row, col + 1),
+                    rows[row][col],
+                    rows[row + 1][col],
+                    rows[row + 1][col + 1],
+                    rows[row][col + 1],
                 ];
                 for ids in [[0, 1, 2], [0, 2, 3]] {
                     let p = ids.map(|i| p[i]);
@@ -295,17 +331,25 @@ pub(crate) fn append_styled_patch(
                     if normal.length_squared() < 0.5 {
                         continue;
                     }
+                    let normals = if kind == PatchKind::NativeMeadow {
+                        ids.map(|id| {
+                            let r = row + usize::from(id == 1 || id == 2);
+                            normal.lerp(arch[r], 0.59).normalize_or_zero()
+                        })
+                    } else {
+                        [normal; 3]
+                    };
+                    let shade = 0.68
+                        + 0.32 * normal.dot(Vec3::new(0.45, 0.80, 0.55).normalize()).abs();
                     for reverse in [false, true] {
                         let first = out.positions.len() as u32;
                         let order = if reverse { [0, 2, 1] } else { [0, 1, 2] };
                         for i in order {
                             let t = p[i].y / h;
-                            let shade = 0.68
-                                + 0.32 * normal.dot(Vec3::new(0.45, 0.80, 0.55).normalize()).abs();
                             out.positions
                                 .push((p[i] + Vec3::new(w, base, n)).to_array());
                             out.normals
-                                .push((if reverse { -normal } else { normal }).to_array());
+                                .push((if reverse { -normals[i] } else { normals[i] }).to_array());
                             // Native foliage plus its height above its actual
                             // root, for battle-only trimming. Shape and pigment
                             // remain the original map geometry.

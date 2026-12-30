@@ -3990,6 +3990,70 @@ fn runtime_bootstrap_loads_compiled_pack_and_declared_pcm_assets() {
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn streaming_player_shares_files_and_preserves_the_archive_save_identity() -> anyhow::Result<()> {
+    let mut files = complete_required_runtime_files();
+    let key = "data/large-asset.bin";
+    let unread = "data/uncached-asset.bin";
+    let payload: Vec<u8> = (0..=255).cycle().take(150_001).collect();
+    files.insert(key.into(), payload.clone());
+    files.insert(unread.into(), vec![23, 24, 255]);
+    let (root, assets, full) =
+        load_minimal_compiled_runtime_with_runtime_files("streaming-player", files);
+    let path = root.join("apps/web/assets/data/runtime.crystalpack");
+    let expected = SaveModpackIdentity::from_compiled_pack_bytes(
+        full.modpack().id(),
+        &std::fs::read(&path)?,
+    )?;
+    let runtime = StreamingPack::open(&path)?
+        .into_runtime(&assets)?
+        .compact_for_play();
+    assert!(runtime.has_indexed_assets());
+    assert_eq!(runtime.modpack(), &expected);
+    assert_eq!(runtime.modpack(), full.modpack());
+    assert_eq!(runtime.pack_identity(), full.pack_identity());
+    assert!(!runtime.runtime_files.contains_key(key));
+    let painter = runtime.presentation_assets();
+    let image = painter.get(key)?.expect("indexed file");
+    assert_eq!(image, payload);
+    assert!(std::ptr::eq(image, runtime.runtime_file(key).expect("shared file")));
+
+    // An in-place change to the fixture cannot supply new, unverified bytes.
+    std::fs::write(&path, b"truncated fixture")?;
+    assert!(painter.get(unread).is_err());
+    assert_eq!(painter.get(key)?, Some(image));
+    drop(painter);
+    drop(runtime);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn indexed_assets_preserve_startup_replacements_additions_and_deletions() -> anyhow::Result<()> {
+    let mut files = complete_required_runtime_files();
+    files.insert("data/replaced.bin".into(), vec![1]);
+    files.insert("data/removed.bin".into(), vec![2]);
+    let (root, _, _) =
+        load_minimal_compiled_runtime_with_runtime_files("patched-index", files.clone());
+    let path = root.join("apps/web/assets/data/runtime.crystalpack");
+    let (_, _, index) = crystal_assets::packed_files::open(&path, true)?;
+    let mut index = index.expect("canonical file index");
+    files.insert("data/replaced.bin".into(), vec![3]);
+    files.insert("data/new.bin".into(), vec![4]);
+    files.remove("data/removed.bin");
+    index.retain_unchanged(&mut files);
+    assert_eq!(files.len(), 2);
+    assert_eq!(files["data/replaced.bin"], [3]);
+    assert_eq!(files["data/new.bin"], [4]);
+    assert!(!index.contains("data/removed.bin"));
+    assert!(!index.contains("data/replaced.bin"));
+    drop(index);
+    std::fs::remove_dir_all(root)?;
+    Ok(())
+}
+
+#[test]
 fn runtime_file_bytes_partition_materialization_cache_identity() {
     let key = "data/runtime-cache-probe.bin".to_string();
     let mut runtime_files_a = complete_required_runtime_files();
@@ -9414,7 +9478,7 @@ fn synthetic_runtime_mount_fixture(name: &str) -> (PathBuf, AssetRoot, CrystalRu
 }
 
 #[test]
-fn standalone_compaction_keeps_playable_and_unique_scripts() {
+fn player_compaction_keeps_playable_and_unique_scripts() {
     let (root, _, mut runtime) = load_minimal_compiled_runtime("compact-player");
     let data = Arc::get_mut(&mut runtime.data).expect("fresh runtime");
     let local = serde_json::json!([{"command":"end","args":[]}]);
@@ -9426,10 +9490,10 @@ fn standalone_compaction_keeps_playable_and_unique_scripts() {
     data.map_scripts.insert("Conflicting".into(), different.clone());
     data.map_scripts.insert("SourceOnly".into(), different.clone());
 
-    let shared = runtime.clone().compact_for_standalone_play();
+    let shared = runtime.clone().compact_for_play();
     assert!(Arc::ptr_eq(&shared.data, &runtime.data));
     drop(shared);
-    let compact = runtime.compact_for_standalone_play();
+    let compact = runtime.compact_for_play();
     let data = compact.data();
     assert!(!data.map_scripts.contains_key("Duplicate"));
     assert_eq!(data.compiled_script_body("Duplicate"), Some(&local));

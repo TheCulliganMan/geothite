@@ -99,7 +99,7 @@ impl PublicSite {
                 !path.ends_with(".html") || policies.contains_key(path),
                 "missing CSP for {path}"
             );
-            if is_audio_worker(path) {
+            if is_wasm_worker(path) {
                 policies.insert(
                     path.clone(),
                     content_policy(path, &Inline::default(), &origin)?,
@@ -313,15 +313,18 @@ fn hash_sources(hashes: &[String]) -> Result<String> {
     Ok(sources)
 }
 
-fn is_audio_worker(path: &str) -> bool {
-    path.strip_prefix("/audio-worker-")
-        .and_then(|name| name.strip_suffix(".js"))
-        .is_some_and(|hash| hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
+fn is_wasm_worker(path: &str) -> bool {
+    let Some((worker, hash)) = path.strip_suffix(".js").and_then(|stem| stem.rsplit_once('-')) else {
+        return false;
+    };
+    matches!(worker, "/audio-worker" | "/terrain-worker" | "/actor-worker")
+        && hash.len() == 64
+        && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn content_policy(path: &str, inline: &Inline, origin: &str) -> Result<HeaderValue> {
     let player = path == "/player.html";
-    let worker = is_audio_worker(path);
+    let worker = is_wasm_worker(path);
     let ancestors = if embedded(path) { "'self'" } else { "'none'" };
     let frames = if embedded(path) || worker {
         "'none'"
@@ -334,7 +337,7 @@ fn content_policy(path: &str, inline: &Inline, origin: &str) -> Result<HeaderVal
         ""
     };
     // WebKit also applies worker-src to module-worker imports; permit
-    // the same-origin module graph only in the player and audio worker.
+    // the same-origin module graph only in the player and its WASM workers.
     let workers = if player || worker { "'self'" } else { "'none'" };
     let socket = if player {
         format!(" {}", origin.replacen("http", "ws", 1))
@@ -448,23 +451,26 @@ mod tests {
     #[test]
     fn only_the_player_gets_both_wasm_and_socket_access() -> Result<()> {
         let origin = "https://example.org";
-        for (path, player, audio_worker) in [
+        for (path, player, worker) in [
             ("/index.html", false, false),
             ("/player.html", true, false),
             ("/northstar/sounds/index.html", false, false),
             ("/explorer/index.html", false, false),
             ("/audio-worker-59424b96d25b48d56ed5b67b62de083d3a0922a828d4cf34b6e68cd48f4ce394.js", false, true),
+            ("/terrain-worker-59424b96d25b48d56ed5b67b62de083d3a0922a828d4cf34b6e68cd48f4ce394.js", false, true),
+            ("/actor-worker-59424b96d25b48d56ed5b67b62de083d3a0922a828d4cf34b6e68cd48f4ce394.js", false, true),
+            ("/actor-worker-bridge-59424b96d25b48d56ed5b67b62de083d3a0922a828d4cf34b6e68cd48f4ce394.js", false, false),
             ("/audio-worker-client.js", false, false),
             ("/audio-worker-01.js", false, false),
             ("/asset-progress.js", false, false),
         ] {
-            assert_eq!(is_audio_worker(path), audio_worker);
+            assert_eq!(is_wasm_worker(path), worker);
             let policy = content_policy(path, &Inline::default(), origin)?;
             let text = policy.to_str()?;
             assert_eq!(text.contains("wss://example.org"), player);
-            assert_eq!(text.contains("'wasm-unsafe-eval'"), player || audio_worker);
-            assert_eq!(text.contains("worker-src 'self';"), player || audio_worker);
-            assert_eq!(text.contains("worker-src 'none';"), !(player || audio_worker));
+            assert_eq!(text.contains("'wasm-unsafe-eval'"), player || worker);
+            assert_eq!(text.contains("worker-src 'self';"), player || worker);
+            assert_eq!(text.contains("worker-src 'none';"), !(player || worker));
             assert!(!text.contains("worker-src 'self' blob:"));
             assert!(!text.contains("worker-src *"));
             assert!(!text.contains("'unsafe-eval'"));

@@ -27,6 +27,7 @@ struct GrassUniform {
     wind: vec4<f32>,
     wake: vec4<f32>,
     motion: vec4<f32>,
+    canopy: array<vec4<f32>, 8>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> grass: GrassUniform;
 
@@ -49,11 +50,15 @@ fn workbench_axis(uv: vec2<f32>) -> bool {
 fn workbench_angle(uv: vec2<f32>, seconds: f32) -> f32 {
     return select(-0.785398163 * seconds, -2.069, uv.x > 86761.5);
 }
+fn drive_wheel_angle(seconds: f32) -> f32 {
+    return 0.314159265 * seconds;
+}
+
 fn mill_angle(uv: vec2<f32>, seconds: f32) -> f32 {
     // The co-op pinion shares the twelve-second drive below. Its twenty-
     // tooth mate turns in the opposite direction, with no independent gust.
     if uv.x > 86756.5 {
-        return 0.314159265 * seconds;
+        return drive_wheel_angle(seconds);
     }
     if uv.x > 86755.5 {
         // The linen sails at Moorhead take twenty seconds per turn. Two
@@ -127,10 +132,24 @@ fn exchange_scale(uv: vec2<f32>, seconds: f32) -> vec2<f32> {
 // Native XZ drives share a vertex path in the color pass and the prepass.
 fn running_machine(uv: vec2<f32>) -> bool {
     return (grass.motion.x > 0.5 && abs(uv.x - 86710.5) < 1.0)
-        || (grass.wind.w > 0.0 && abs(uv.x - 86747.5) < 1.0)
+        || (grass.wind.w > 0.0 && (abs(uv.x - 86747.5) < 1.0 || abs(uv.x - 86764.0) < 1.5))
         || (grass.motion.z > 0.0 && abs(uv.x - 86731.5) < 2.0);
 }
 fn drive_angle(uv: vec2<f32>, seconds: f32) -> f32 {
+    if abs(uv.x - 86765.0) < 0.5 {
+        // Three cups at the Weather Study. A light gust every four seconds
+        // eases the rotor through each lap without breaking the hourly wrap.
+        return seconds * 2.094395102 + 0.126 * sin(seconds * 1.570796327);
+    }
+    if abs(uv.x - 86764.0) < 0.5 {
+        // The battery locomotive and all three cars share a twelve-second lap.
+        // Increasing angle in the Blender XY plane is decreasing in world XZ.
+        return seconds * -0.523598776;
+    }
+    if abs(uv.x - 86763.0) < 0.5 {
+        // The radio workshop's balanced scanner makes one sweep in six seconds.
+        return seconds * 1.047197551;
+    }
     if uv.x >= 86746.5 {
         // Thirty-second scan of the open water southeast of Mille Lacs.
         // Dwell at each end before returning across the lake.
@@ -196,6 +215,39 @@ fn native_leaf_wind(world: vec4<f32>, t: f32) -> vec2<f32> {
     return vec2<f32>(bend, rustle*gust) * grass.wind.w;
 }
 
+// One f32 step per tip weight. The unshifted crown tag belongs to
+// evergreen needles, bark, fruit, flower petals and snow.
+fn seasonal_leaf(u: f32) -> bool {
+    return u >= 86300.0625 && u <= 86300.4296875;
+}
+
+fn leaf_code(u: f32) -> u32 {
+    return u32(round((u - 86300.0) * 128.0)) - 8u;
+}
+
+// Paint the exposed, brighter leaves first. The shaded folds hold green
+// for longer. Keep in sync with foliage/calendar.rs for arena scenery.
+fn leaf_color(rgba: vec4<f32>, code: u32) -> vec4<f32> {
+    let ink = grass.canopy[code / 6u];
+    if ink.w == 0.0 {
+        return rgba;
+    }
+    let light = clamp(dot(rgba.rgb, vec3<f32>(0.08, 0.87, 0.05)) * 1.63, 0.03, 1.0);
+    let spring = ink.w < 0.0;
+    let warmth = select(0.42 + 0.84 * light, 1.0, spring);
+    var hue = ink.rgb * vec3<f32>(1.0, warmth, 0.8 + 0.2 * light);
+    if !spring {
+        let red = clamp(ink.r - ink.g, 0.0, 1.0);
+        let rim = clamp((light - 0.46) / 0.54, 0.0, 1.0);
+        hue += vec3<f32>(0.12, 0.37, 0.026) * red * rim * rim;
+    }
+    let dyed = hue * (0.078 + light * 0.922)
+        + vec3<f32>(0.012, 0.003, 0.016) * (1.0 - light);
+    let amount = smoothstep(0.0, 0.68, abs(ink.w) - (1.0 - light) * 0.31)
+        * select(0.97, 0.50, spring);
+    return vec4<f32>(mix(rgba.rgb, min(dyed, vec3<f32>(1.0)), amount), rgba.a);
+}
+
 fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> vec4<f32> {
     var point = world;
 @if(PREPASS_PIPELINE)
@@ -256,6 +308,12 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
     }
     if grass.wind.z > 0.0 && grass.wind.w > 0.0 {
         let pixel = world_scale / (8.0 * grass.wind.z);
+        // Red River's horizontal slot takes up the lateral throw of
+        // the crank. Home is top dead center. All parts stop together.
+        if abs(uv.x - 86766.0) < 0.5 {
+            let angle = drive_wheel_angle(time - frame_delta);
+            point.y += (cos(angle) - 1.0) * uv.y * pixel;
+        }
         if mill_rotor(uv) {
             let delta = axle_delta(uv.y, mill_angle(uv, time - frame_delta));
             point = vec4<f32>(point.xy + delta * pixel, point.zw);
@@ -347,6 +405,32 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         let bend = native_leaf_wind(world, time-frame_delta) * uv.y * world_scale;
         point.x += bend.x;
         point.z += bend.y;
+        if seasonal_leaf(uv.x) && grass.wind.z > 0.0 {
+            let code = leaf_code(uv.x);
+            let species = code / 6u;
+            let loose = f32(code % 6u) * 0.2;
+            // Long willow strands sweep in arcs, flat-stalked aspen leaves
+            // flick upwards. Both are carried by the limb's slower bend.
+            let aspen = species == 3u;
+            let willow = species == 6u;
+            let rate = select(select(6.283185307, 3.141592654, willow), 12.566370614, aspen);
+            let loc = world.xz * grass.wind.z + grass.wind.xy;
+            let wave = dot(loc, vec2<f32>(6.44, -4.18)) + world.y * grass.wind.z * 4.9
+                + (time - frame_delta) * rate;
+            let amplitude = loose * grass.wind.w / grass.wind.z;
+            if willow {
+                // Nearby petioles share a slow pendulum. At the end of
+                // the sweep the tips lift with the arc of the strand.
+                let sway = sin(dot(loc, vec2<f32>(0.62, -0.41))
+                    - (time - frame_delta) * 0.7853981634);
+                let travel = loose * amplitude * sway;
+                point.x += travel * 0.097;
+                point.z += travel * 0.041;
+                point.y += abs(travel) * abs(sway) * 0.011;
+            }
+            point.x += sin(wave) * 0.011 * amplitude;
+            point.y += cos(wave) * select(0.004, 0.012, aspen) * amplitude;
+        }
     }
     if abs(uv.x - 84000.0) < 0.5 {
         // Walking views keep the trainer's upper body clear. Retained battle
@@ -356,21 +440,24 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         // UV.y is height above the blade root in mesh space. Floors and roots
         // retain their exact elevation; forward, depth and shadow passes agree.
         point.y -= height * world_scale * (1.0 - scale);
+        let rise = height * scale * world_scale;
+        // A cantilever bends most at its tip. Combine the air and contact
+        // displacements first, so opposing forces can straighten the stem.
+        let flex = smoothstep(0.0, 1.35, height * grass.wind.z);
+        var sweep = vec2<f32>(0.0);
         if grass.wind.w > 0.0 && height > 0.0 {
-            let wind = native_leaf_wind(world,time-frame_delta) * (height * scale * world_scale * 0.15);
-            point.x += wind.x;
-            point.z += wind.y;
+            sweep = native_leaf_wind(world, time-frame_delta) * (0.036 + 0.137 * flex);
         }
         if grass.contact.z > 0.0 {
             let delta = point.xz - grass.contact.xy;
             let distance = length(delta);
             let influence = 1.0 - smoothstep(0.0, grass.contact.z, distance);
             let direction = delta / max(distance, 0.25);
-            let bend = height * scale * 0.22 * influence * grass.contact.w;
-            point.x += direction.x * bend;
-            point.z += direction.y * bend;
-            point.y -= abs(bend) * 0.18;
+            sweep += direction * ((0.11 + 0.15 * flex) * influence * grass.contact.w);
         }
+        point.x += sweep.x * rise;
+        point.z += sweep.y * rise;
+        point.y -= 0.5 * dot(sweep, sweep) * rise;
     }
     if abs(uv.x - 86000.0) < 0.5 || abs(uv.x - 86200.0) < 0.5 {
         if grass.wind.z > 0.0 {
@@ -542,6 +629,11 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 
 @if(VERTEX_COLORS)
     out.color = vertex.color;
+@if(VERTEX_COLORS && VERTEX_UVS_A && !PREPASS_PIPELINE && !VOXEL_FIELD_PERSON) {
+    if seasonal_leaf(vertex.uv.x) {
+        out.color = leaf_color(vertex.color, leaf_code(vertex.uv.x));
+    }
+}
 
 @if(PREPASS_PIPELINE && MOTION_VECTOR_PREPASS) {
 

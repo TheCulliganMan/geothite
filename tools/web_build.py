@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a 2D browser component or package a matching CI artifact offline."""
+"""Build browser components or package a matching CI artifact offline."""
 
 import argparse
 import gzip
@@ -18,9 +18,15 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "target/web-dist"
 MODULES = {
+    "voxel": ("crystal-bevy-voxel.wasm", "crystal-bevy-voxel"),
+    "webgpu": ("crystal-bevy-webgpu.wasm", "crystal-bevy-webgpu"),
+    "terrain": ("crystal_terrain_worker.wasm", "crystal-terrain-worker"),
+    "actor": ("crystal_actor_worker.wasm", "crystal-actor-worker"),
     "renderer": ("crystal-bevy.wasm", "crystal-bevy"),
     "audio": ("crystal_audio.wasm", "crystal-audio"),
 }
+SCENE = ("voxel", "webgpu", "terrain", "actor")
+MODELS = ("open-models.json", "open-people.json")
 METADATA = ("source.json", "identity.json")
 
 
@@ -51,12 +57,31 @@ def release_inputs():
 
 def compile_wasm(parts, profile):
     target = Path(os.environ.get("CARGO_TARGET_DIR") or "target").resolve()
-    for part in parts:
+    output = target / "wasm32-unknown-unknown" / profile
+
+    def build(alias, *options):
         subprocess.run(
-            ["cargo", "web-" + part, "--profile", profile, "--target-dir", target],
+            ["cargo", "web-" + alias, *options, "--target-dir", target],
             cwd=ROOT, check=True,
         )
-    return target / "wasm32-unknown-unknown" / profile
+
+    if "voxel" in parts:
+        build("workers", "--profile", profile)
+        # All three renderer configurations write crystal-bevy.wasm. Preserve
+        # each 3D variant immediately and build the classic renderer last.
+        for part, flags in [("voxel", []), ("webgpu", ["--features", "browser-webgpu"])]:
+            build("voxel", "--profile", profile, *flags)
+            shutil.copyfile(output / "crystal-bevy.wasm", output / MODULES[part][0])
+        build("models", "--release")
+        for name in MODELS:
+            tool = "bundle_" + Path(name).stem.replace("-", "_")
+            binary = target / "release" / (tool + (".exe" if os.name == "nt" else ""))
+            subprocess.run([binary, ROOT / "assets/open-models", output / name],
+                           env={**os.environ, "GEOTHITE_VALIDATE_ART_ONLY": "0"}, check=True)
+    for part in parts:
+        if part not in SCENE:
+            build(part, "--profile", profile)
+    return output
 
 
 def write_receipt(directory, names, metadata):
@@ -126,13 +151,17 @@ def refresh(parts, directory):
 def package(parts, source, output):
     with tempfile.TemporaryDirectory(dir=output) as scratch:
         files = generate_bindings(parts, source, Path(scratch))
-        # Only JS/WASM pairs enter the transfer. Normalize both archive headers.
+        # Keep the existing 2D transfer layout. Stage the optional renderer,
+        # CPU workers and validated model bundles together under wasm3d/.
+        if "voxel" in parts:
+            files.extend(MODELS)
         with (output / "browser.tgz").open("xb") as file:
             with gzip.GzipFile(filename="", fileobj=file, mode="wb", mtime=0, compresslevel=6) as gz:
                 with tarfile.open(fileobj=gz, mode="w|") as archive:
                     for name in sorted(files):
-                        path = Path(scratch) / name
-                        entry = tarfile.TarInfo("wasm2d/" + name)
+                        path = (source if name in MODELS else Path(scratch)) / name
+                        scene = name in MODELS or name.startswith(tuple(MODULES[p][1] for p in SCENE))
+                        entry = tarfile.TarInfo(("wasm3d/" if scene else "wasm2d/") + name)
                         entry.size = path.stat().st_size
                         with path.open("rb") as stream:
                             archive.addfile(entry, stream)
@@ -141,19 +170,28 @@ def package(parts, source, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "artifact", "package"])
-    parser.add_argument("component", choices=[*MODULES, "browser"])
+    parser.add_argument("component", choices=["renderer", "audio", "voxel", "browser"])
     parser.add_argument("--preview", type=Path, help="Refresh bindings in a prepared 2D preview")
     parser.add_argument("--from-artifact", type=Path, help="Package an extracted CI artifact without Cargo")
     parser.add_argument("--output", type=Path, help="Fresh directory for a raw CI artifact")
     args = parser.parse_args()
     if args.preview and args.action != "build":
         parser.error("--preview requires build")
+    if args.preview and args.component == "voxel":
+        parser.error("Use tools/new-bark-3d-web.sh to stage an unversioned 3D preview")
     if args.from_artifact and args.action != "package":
         parser.error("--from-artifact requires package")
     if (args.action == "artifact") != bool(args.output):
         parser.error("Only artifact takes and requires --output")
-    parts = list(MODULES) if args.component == "browser" else [args.component]
+    if args.component == "browser":
+        parts = ["renderer", "audio"] if args.preview else list(MODULES)
+    elif args.component == "voxel":
+        parts = list(SCENE)
+    else:
+        parts = [args.component]
     names = [MODULES[part][0] for part in parts]
+    if "voxel" in parts:
+        names.extend(MODELS)
     if args.action == "build":
         if args.preview:
             refresh(parts, args.preview)

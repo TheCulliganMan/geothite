@@ -472,6 +472,7 @@ mod tests {
         );
         let frame = VisualWorldFrame {
             snow_ground: None,
+            bare_branches: false,
             source_regions: Default::default(),
             view_center: bevy::prelude::Vec2::ZERO,
             terrace_datum: None,

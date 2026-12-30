@@ -66,6 +66,40 @@ class WebBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
                 web_build.main()
 
+    def test_scene_artifact_keeps_both_backends_and_workers_together(self):
+        raw = [web_build.MODULES[part][0] for part in web_build.SCENE] + list(web_build.MODELS)
+        for name in raw:
+            (self.artifact / name).write_bytes(name.encode())
+        web_build.write_receipt(self.artifact, raw, self.metadata)
+
+        def bindings(parts, source, output):
+            names = []
+            for part in parts:
+                wasm, stem = web_build.MODULES[part]
+                (output / (stem + ".js")).write_bytes(b"glue")
+                (output / (stem + "_bg.wasm")).write_bytes((source / wasm).read_bytes())
+                names.extend([stem + ".js", stem + "_bg.wasm"])
+            return names
+
+        dist = self.root / "dist"
+        argv = ["web_build.py", "package", "voxel", "--from-artifact", str(self.artifact)]
+        with patch("sys.argv", argv), patch.object(web_build, "DIST", dist), \
+                patch.object(web_build, "release_inputs", return_value=self.metadata), \
+                patch.object(web_build, "compile_wasm", side_effect=AssertionError("unexpected build")), \
+                patch.object(web_build, "generate_bindings", side_effect=bindings):
+            web_build.main()
+            archive, = dist.rglob("browser.tgz")
+            with tarfile.open(archive) as bundle:
+                self.assertEqual(len(bundle.getnames()), 10)
+                for name in web_build.MODELS:
+                    self.assertEqual(bundle.extractfile("wasm3d/" + name).read(), name.encode())
+                for part in web_build.SCENE:
+                    wasm, stem = web_build.MODULES[part]
+                    self.assertEqual(bundle.extractfile("wasm3d/" + stem + "_bg.wasm").read(), wasm.encode())
+            (self.artifact / "open-people.json").unlink()
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                web_build.main()
+
 
 if __name__ == "__main__":
     unittest.main()

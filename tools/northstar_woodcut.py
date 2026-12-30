@@ -41,6 +41,8 @@ class Piece:
     outline: bool
     vertices: list
     triangles: list
+    seasonal: bool
+    follows: bool = False
 
     def point(self, pos, normal, paint, flex=0.):
         self.vertices.append((pos.copy(), normal.normalized(), paint, flex))
@@ -66,10 +68,19 @@ class Layer:
         self.name = name
         self.pieces = []
 
-    def patch(self, outline=False):
-        result = Piece(outline, [], [])
+    def patch(self, outline=False, seasonal=True):
+        result = Piece(outline, [], [], seasonal)
         self.pieces.append(result)
         return result
+
+    def tie(self, start):
+        """Keep a stalk and all its dependent pieces together at a distance."""
+        group = self.pieces[start:]
+        if any(p.outline for p in group):
+            for p in group:
+                p.outline = True
+        for p in group[1:]:
+            p.follows = True
 
     def parts(self, outline=False):
         for part in self.pieces:
@@ -91,7 +102,7 @@ class Layer:
     def source(self):
         pts, indices, breaks = [], [], []
         for part in self.parts():
-            if not part.outline:
+            if not part.outline and not part.follows:
                 breaks.append([len(pts), len(indices)])
             first = len(pts)
             for p, n, color, flex in part.vertices:
@@ -99,18 +110,18 @@ class Layer:
                 # attachment, so shared branch junctions do not come apart.
                 pts.append([round(x, 6) for x in
                             (p.x, p.z, -p.y, n.x, n.z, -n.y,
-                             *(clamp(c) for c in color), flex)])
+                             *(clamp(c) for c in color), flex if part.seasonal else -1.)])
             indices.extend(first + k for tri in part.triangles for k in tri)
         breaks.append([len(pts), len(indices)])
         return dict(vertices=pts, indices=indices, cuts=breaks)
 
 
 def sweep(layer, path, widths, pigments, sides=5, outline=False, turn=.0,
-          phase=.0, flare=False):
+          phase=.0, flare=False, seasonal=False):
     """Transport the local bark frame through a crook without twisting the rings."""
-    part = layer.patch(outline)
+    part = layer.patch(outline, seasonal)
     side = radial(phase)
-    last = []
+    rings, last = [], []
     for j, (p, width, pigment) in enumerate(zip(path, widths, pigments)):
         pole = (path[min(len(path) - 1, j + 1)] - path[max(j - 1, 0)]).normalized()
         if flare and j < 2:
@@ -131,16 +142,18 @@ def sweep(layer, path, widths, pigments, sides=5, outline=False, turn=.0,
             ring.append(part.point(p + normal * (width * ridge), normal + pole * .055, ink))
         if last:
             part.join(last, ring)
+        rings.append([part.vertices[k][:2] for k in ring])
         last = ring
     cap = part.point(path[-1] + pole * widths[-1] * .62, pole, pigments[-1] * 1.04)
     part.hem(last, cap)
+    return rings
 
 
 def kernel(layer, p, radius, colors, axis=Z, sides=5, outline=False, flex=0.):
     """A raised bud or scale with the shadow painted under its shell."""
     u = axis.orthogonal().normalized()
     v = axis.cross(u)
-    part = layer.patch(outline)
+    part = layer.patch(outline, seasonal=False)
     a = part.point(p - axis * radius.z, -axis, colors[0], flex)
     ring = []
     for i in range(sides):

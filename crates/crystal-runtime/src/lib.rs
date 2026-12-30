@@ -248,13 +248,7 @@ pub fn read_runtime_asset(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     }
     #[cfg(target_arch = "wasm32")]
     if let Some(files) = BROWSER_RUNTIME_FILES.get() {
-        let key = browser_runtime_asset_key(path);
-        return files.get(&key).cloned().ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("embedded runtime asset {key}"),
-            )
-        });
+        return browser_runtime_asset(files, path).map(<[u8]>::to_vec);
     }
     std::fs::read(path)
 }
@@ -271,6 +265,20 @@ pub fn runtime_asset_exists(path: impl AsRef<Path>) -> bool {
         return files.contains_key(&browser_runtime_asset_key(path));
     }
     path.is_file()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn browser_runtime_asset<'a>(
+    files: &'a BTreeMap<String, Vec<u8>>,
+    path: &Path,
+) -> std::io::Result<&'a [u8]> {
+    let key = browser_runtime_asset_key(path);
+    files.get(&key).map(Vec::as_slice).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("embedded runtime asset {key}"),
+        )
+    })
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -297,19 +305,17 @@ pub fn read_runtime_asset_to_string(path: impl AsRef<Path>) -> std::io::Result<S
 pub fn open_runtime_image(path: impl AsRef<Path>) -> image::ImageResult<image::DynamicImage> {
     let path = path.as_ref();
     #[cfg(target_arch = "wasm32")]
-    {
-        let bytes = read_runtime_asset(path).map_err(image::ImageError::IoError)?;
-        return image::load_from_memory(&bytes);
+    if let Some(files) = BROWSER_RUNTIME_FILES.get() {
+        let bytes = browser_runtime_asset(files, path).map_err(image::ImageError::IoError)?;
+        return image::load_from_memory(bytes);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        if let Some(image) = native_assets::lookup(path, |entry| {
-            image::load_from_memory(entry.read().map_err(image::ImageError::IoError)?)
-        }) {
-            return image;
-        }
-        image::open(path)
+    if let Some(image) = native_assets::lookup(path, |entry| {
+        image::load_from_memory(entry.read().map_err(image::ImageError::IoError)?)
+    }) {
+        return image;
     }
+    image::open(path)
 }
 
 const BATTLE_MOVE_SLOTS: usize = 4;
@@ -413,6 +419,52 @@ struct RuntimeAssetMountCache {
     root: OnceLock<AssetRoot>,
     #[cfg(not(target_arch = "wasm32"))]
     packed: Option<crystal_assets::packed_files::PackedFiles>,
+}
+
+/// Shared access to the active game's patched files and decoded asset cache.
+/// A renderer can retain this handle without cloning game data or artwork.
+#[derive(Clone)]
+pub struct RuntimeAssets {
+    files: Arc<BTreeMap<String, Vec<u8>>>,
+    cache: Arc<RuntimeAssetMountCache>,
+}
+
+impl RuntimeAssets {
+    /// Read an image or table for a renderer that caches its own decoded form.
+    /// Resident data stays borrowed and indexed reads can be released immediately.
+    /// Missing assets return `None`. I/O or integrity failures return an error.
+    pub fn read_once(&self, path: &str) -> std::io::Result<Option<std::borrow::Cow<'_, [u8]>>> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(index) = &self.cache.packed {
+            if !self.files.contains_key(path) {
+                return index.read_once(path);
+            }
+        }
+        Ok(self.get(path)?.map(std::borrow::Cow::Borrowed))
+    }
+
+    /// Borrow a presentation file, decoding it on first use if indexed.
+    /// Returns `None` for missing files and an error for unreadable files.
+    pub fn get(&self, path: &str) -> std::io::Result<Option<&[u8]>> {
+        self.cache.read_file(&self.files, path)
+    }
+}
+
+impl RuntimeAssetMountCache {
+    fn read_file<'a>(
+        &'a self,
+        files: &'a BTreeMap<String, Vec<u8>>,
+        key: &str,
+    ) -> std::io::Result<Option<&'a [u8]>> {
+        if let Some(bytes) = files.get(key) {
+            return Ok(Some(bytes));
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(packed) = &self.packed {
+            return packed.get(key);
+        }
+        Ok(None)
+    }
 }
 
 impl PartialEq for RuntimeAssetMountCache {

@@ -59,8 +59,6 @@ fn porch_plates_reuse_the_emblem_above_the_original_door() {
         ("MnDetroitLakes", [33, 27], 8, 4, 2, 4),
         ("MnDetroitLakes", [41, 27], 6, 4, 2, 4),
         ("MnLeechLake", [11, 13], 6, 4, 2, 4),
-        ("MnDuluth", [111, 9], 8, 4, 2, 4),
-        ("MnBrainerd", [23, 15], 8, 4, 2, 6),
         ("MnBemidji", [33, 17], 8, 4, 2, 6),
         ("MnMinneapolis", [53, 17], 6, 2, 2, 4),
         ("MnMinneapolis", [74, 17], 8, 4, 4, 4),
@@ -113,7 +111,7 @@ fn house_forms_differ_in_profile_and_keep_two_front_windows() {
     for (town, door) in [
         ("MnStPaul", [15, 33]),
         ("MnMinneapolis", [53, 17]),
-        ("MnDuluth", [39, 51]),
+        ("MnDetroitLakes", [33, 27]),
         ("MnBoundaryWaters", [43, 19]),
     ] {
         let mesh = render(town, door, HOUSE);
@@ -154,11 +152,8 @@ fn short_deep_and_signed_lots_keep_their_doors_and_valid_faces() {
         ("MnMankato", [10, 11], 8, 4, 2, false, false),
         ("MnBemidji", [7, 15], 8, 10, 2, false, false),
         ("MnBoundaryWaters", [43, 19], 8, 6, 2, false, false),
-        ("MnDuluth", [41, 31], 8, 8, 2, false, false),
-        ("MnDuluth", [39, 51], 8, 4, 4, false, false),
         // A synthetic double opening exercises the generic joinery.
         ("MnLeechLake", [0, 0], 8, 6, 2, true, false),
-        ("MnBrainerd", [23, 15], 8, 8, 2, false, false),
         ("MnDetroitLakes", [25, 3], 8, 8, 2, false, false),
         ("MnDetroitLakes", [33, 27], 8, 8, 2, false, false),
         ("MnDetroitLakes", [41, 27], 8, 6, 2, false, false),
@@ -216,7 +211,6 @@ fn porch_shelters_the_door_without_entering_the_sign_or_rear_lane() {
         ("MnRochester", [7, 7]),
         ("MnRochester", [7, 17]),
         ("MnDetroitLakes", [33, 27]),
-        ("MnBrainerd", [23, 15]),
     ] {
         let street = Elevation::new(site, town, door);
         let mesh = render(town, door, site);

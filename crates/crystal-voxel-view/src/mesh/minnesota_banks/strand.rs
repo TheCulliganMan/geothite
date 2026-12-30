@@ -6,6 +6,8 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::margins;
+#[path = "coves.rs"]
+mod coves;
 #[path = "iron_shore_source.rs"]
 mod iron_shore_source;
 #[path = "leech_rod_source.rs"]
@@ -76,7 +78,16 @@ impl Edge {
         };
         let foot = ring(1., 0., -0.074, 0.);
         let rim = ring(0.94, 0.023, height * (0.35 + variant * 0.29), height * 0.19);
-        let top = ring(0.25 + cut * 0.43, 0.28, height, 0.);
+        // Dip the cut face toward open water, with the lee side up.
+        // Keep the highest edge below the original seat and the lowest
+        // above its matching shoulder, even on thin shingle.
+        let lean = 0.048 + 0.078 * variant;
+        let top = ring(
+            0.25 + cut * 0.43,
+            0.28,
+            height * (1. - 1.5 * lean),
+            height * lean,
+        );
         let paint = |rgb: Vec3| -> Paint { rgb.extend(1.).to_array() };
         let wet = mineral * 0.33 + Vec3::new(0.006, 0.017, 0.023);
         margins::course(mesh, foot, rim, paint(wet), paint(mineral * 0.91));
@@ -124,7 +135,12 @@ fn dress(
     let [x, z] = cell.as_vec2().to_array();
     let area = Habitat::at(map, [x, z]);
     let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
+    let [ox, oz] = minnesota::habitat::origin(map);
+    let (x, z) = (x + ox, z + oz);
     let reach = meadow_noise(x * 0.21 + 7., z * 0.21 - 11.) + 0.5;
+    // A weathered bed often spans several adjacent cells. Leave short
+    // gaps where the foot is exposed and shingle collects in the lee.
+    let bed = meadow_noise(x * 0.38 + z * 0.07, z * 0.35 - x * 0.16) + 0.5;
     let v = meadow_noise(x + 13., z + 53.) + 0.5;
     let hue = meadow_noise(z - 83., x + 23.) + 0.5;
     let steep = edge.rise > 0.24;
@@ -143,8 +159,9 @@ fn dress(
         }
     };
     let mineral = granite(area, hue);
-    let width = 0.29 + reach * 0.29 + v * 0.16;
-    let toe = edge.lip * (0.62 + 0.72 * reach) + v * 0.16;
+    let columnar = matches!(area, Habitat::Superior | Habitat::Iron);
+    let width = 0.21 + reach * 0.32 + v * 0.16 + 0.19 * bed;
+    let toe = edge.lip * (0.62 + 0.57 * reach + 0.23 * bed) + v * 0.13;
     edge.stone(
         mesh,
         [(hue - 0.5) * 0.81, 0.074 + v * 0.095],
@@ -153,9 +170,15 @@ fn dress(
         v,
         [mineral, cap(mineral)],
     );
-    if steep {
+    if steep && bed + v * 0.36 > if columnar { 0.24 } else { 0.46 } {
         let rock = granite(area, 0.17 + v * 0.76);
-        let size = 0.49 + hue * 0.39 + v * 0.30;
+        let size = if columnar {
+            0.38 + hue * 0.34 + v * 0.26
+        } else {
+            0.57 + hue * 0.35 + bed * 0.29
+        };
+        let raised = if columnar { 0.29 } else { 0.07 };
+        let crest = (raised + 0.36 * reach + 0.43 * bed + 0.21 * v).min(0.96);
         let moss = if snow || marsh {
             0.
         } else {
@@ -163,14 +186,14 @@ fn dress(
         };
         edge.stone(
             mesh,
-            [(0.5 - v) * 0.50, -0.17 - v * 0.18],
-            [size, 0.41 + reach * 0.205],
-            edge.lip + edge.rise * (0.14 + 0.58 * reach + 0.62 * v),
+            [(0.5 - v) * 0.67, -0.13 - v * 0.19],
+            [size, 0.37 + reach * 0.18 + 0.08 * bed],
+            edge.lip + edge.rise * crest,
             hue,
             [rock, cap(rock).lerp(Vec3::new(0.138, 0.236, 0.053), moss)],
         );
     }
-    if hue < 0.54 {
+    if hue < 0.54 || bed < 0.32 {
         let side = if hue < 0.27 { 1. } else { -1. };
         let rock = granite(area, 1. - hue);
         edge.stone(
@@ -722,6 +745,8 @@ pub(in crate::mesh) fn finish(
 ) {
     route13_spring_rim(mesh, frame, cells, shapes, grid);
     finish_iron_existing_walls(mesh, frame, cells, shapes, grid);
+    crate::mesh::terrace_regions::shore_rounding::light(&mut mesh.solid, frame, grid);
+    coves::append(mesh, frame, cells, shapes, grid);
     let open = |i: usize| {
         shapes[i] == CellShape::Water
             && !cells[i].priority

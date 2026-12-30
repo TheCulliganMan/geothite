@@ -1,5 +1,4 @@
-//! The three small western Winona terrace blocks, separate from the large
-//! SugarLoaf and the eastern Mississippi canal rock. All are native WALL.
+//! The western Winona terraces and the narrow shelf beside the canal.
 pub const BANK: &str = "johto_glacier_rail";
 pub const PLOTS: [([i32; 2], usize); 2] = [([4, 40], 4), ([8, 44], 8)];
 const A4: [u16; 16] = [
@@ -23,6 +22,43 @@ pub fn capture(map: &str, bank: &str, x: i32, y: i32, b: u16, c: usize, r: usize
         && r == y.rem_euclid(4) as usize
         && source(x, y) == Some((b, g))
 }
+
+/// The two blocks at the canal bend share a stand of trees with a narrow
+/// stone shelf. The towpath below them is all FLOOR, including its rim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanalEdge {
+    Tree,
+    Stone,
+}
+
+/// Recognizes the two halves of the original all-WALL canal bend.
+/// Coordinates and drawing phases are in eight-pixel source cells.
+pub fn canal_edge(
+    map: &str,
+    bank: &str,
+    [x, y]: [i32; 2],
+    block: u16,
+    [column, row]: [usize; 2],
+    glyph: u16,
+) -> Option<CanalEdge> {
+    if map != "MnWinona"
+        || bank != BANK
+        || !(48..52).contains(&x)
+        || !matches!((y, block), (8..=11, 0x82) | (12..=15, 0x83))
+        || column != x.rem_euclid(4) as usize
+        || row != y.rem_euclid(4) as usize
+    {
+        return None;
+    }
+    let expected = match column {
+        0 | 1 => [0x1e, 0x2e, 0x2e, 0x3e][row] + column as u16,
+        2 => [0xc4, 0xc5, 0xc5, 0xc6][row],
+        _ if y == 8 => 0x5c,
+        _ => 0xc7,
+    };
+    (glyph == expected).then_some(if column < 2 { CanalEdge::Tree } else { CanalEdge::Stone })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

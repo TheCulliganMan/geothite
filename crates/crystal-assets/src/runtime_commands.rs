@@ -842,8 +842,35 @@ fn verify_solubility(
     }
 }
 
+// Keep compact indices compact while following a room's reachable labels.
+// Membership checks must not populate decoded programs for unrelated rooms.
+trait ScriptLookup {
+    fn body(&self, label: &str) -> Option<&Value>;
+    fn has_label(&self, label: &str) -> bool;
+}
+
+impl ScriptLookup for BTreeMap<String, Value> {
+    fn body(&self, label: &str) -> Option<&Value> {
+        self.get(label)
+    }
+
+    fn has_label(&self, label: &str) -> bool {
+        self.contains_key(label)
+    }
+}
+
+impl ScriptLookup for MapScripts {
+    fn body(&self, label: &str) -> Option<&Value> {
+        self.get(label)
+    }
+
+    fn has_label(&self, label: &str) -> bool {
+        self.contains_key(label)
+    }
+}
+
 fn runtime_module_script_subset<'a>(
-    all_scripts: &BTreeMap<String, Value>,
+    all_scripts: &impl ScriptLookup,
     seeds: impl IntoIterator<Item = &'a str>,
     follow_callasm_definitions: bool,
 ) -> BTreeMap<String, Value> {
@@ -853,7 +880,7 @@ fn runtime_module_script_subset<'a>(
         if scripts.contains_key(&label) {
             continue;
         }
-        let Some(payload) = all_scripts.get(&label) else {
+        let Some(payload) = all_scripts.body(&label) else {
             continue;
         };
         scripts.insert(label.clone(), payload.clone());
@@ -871,7 +898,7 @@ fn runtime_module_script_subset<'a>(
 fn script_payload_references(
     current_label: &str,
     payload: &Value,
-    all_scripts: &BTreeMap<String, Value>,
+    all_scripts: &impl ScriptLookup,
     follow_callasm_definitions: bool,
 ) -> Vec<String> {
     let Some(commands) = payload.as_array() else {
@@ -947,10 +974,10 @@ fn script_payload_references(
                 } else {
                     format!("{arg}@{parent_label}")
                 };
-                if all_scripts.contains_key(&scoped) {
+                if all_scripts.has_label(&scoped) {
                     references.push(scoped);
                 }
-            } else if all_scripts.contains_key(arg) {
+            } else if all_scripts.has_label(arg) {
                 references.push(arg.to_string());
             }
         }

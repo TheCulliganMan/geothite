@@ -54,19 +54,40 @@ pub(super) fn append(
     }
     let y = positions[0][1] + unit * 0.002;
     let patch = meadow_noise(x as f32 * 0.31 + 4., z as f32 * 0.32 - 12.) + 0.5;
-    // Wide irregular groups vary the density but do not turn clipped lawns
-    // into tall encounters or add a tuft on every source square.
+    // The same broad gust bends a colony. Vary both the dominant tuft
+    // and its satellites so short turf never outlines the source grid.
+    let gust = meadow_noise(x as f32 * 0.14 - 17., z as f32 * 0.23 + 6.);
+    let lean = Vec3::new(0.82, 0., -0.57) * (gust * 0.036 * unit);
+    let cover = (patch + 0.42 * gust).clamp(0., 1.);
     let count = if snow > 0.18 {
         usize::from(patch > 0.67 + snow * 0.25)
     } else {
-        1 + usize::from(patch > 0.36) + usize::from(!mown && patch > 0.68)
+        1 + usize::from(cover > 0.38) + usize::from(!mown && cover > 0.73)
     };
+    let anchor = Vec3::new(
+        0.18 + lattice(x, z + 109) * 0.64,
+        0.,
+        0.18 + lattice(x + 211, z) * 0.64,
+    );
     for i in 0..count {
         let i = i as i32;
         let seed = lattice(x.wrapping_mul(13) + i * 31 + 5, z.wrapping_mul(17) - 43);
-        let cx = (e - w) * (0.26 + lattice(x + i * 11, z + 109) * 0.48);
-        let cz = (s - n) * (0.26 + lattice(x + 211, z - i * 17) * 0.48);
         let a = lattice(x + i * 31, z + 59) * std::f32::consts::TAU;
+        let root = if i == 0 {
+            anchor
+        } else {
+            // Fold back toward the clump instead of clipping to a straight
+            // margin. Even the longest leaf stays on the owned surface.
+            let offset = Vec3::new(a.sin(), 0., a.cos()) * (0.13 + 0.19 * seed);
+            let fold = |p: f32| 0.82 - (p - 0.82).abs();
+            let wrap = |p: f32| fold(0.18 + (p - 0.18).abs());
+            let p = anchor + offset;
+            Vec3::new(wrap(p.x), 0., wrap(p.z))
+        };
+        let cx = (e - w) * root.x;
+        let cz = (s - n) * root.z;
+        let size = (0.43 + cover * 0.82 + 0.24 * seed).min(1.)
+            * if i == 0 { 1. } else { 0.65 + 0.32 * seed };
         let mut color = ground_color([w + cx, positions[0][1], n + cz]);
         if snow > 0.18 {
             let straw = [0.39, 0.27, 0.13];
@@ -74,15 +95,15 @@ pub(super) fn append(
                 color[c] = color[c] * 0.35 + straw[c] * 0.65;
             }
         }
-        let root_color = shade(color, [0.72, 0.74, 0.70]);
+        let root_color = shade(color, [0.64, 0.70, 0.72]);
         let leaf_color = shade(color, [1.00, 1.04, 0.89]);
-        let tip_color = shade(color, [1.16, 1.20, 0.88]);
+        let tip_color = shade(color, [1.12 + 0.26 * (1. - cover), 1.20, 0.84 + 0.12 * cover]);
         // Construct near the cell's local origin before translation. This
         // prevents the normals from jittering between rolling camera grids.
         let first = mesh.positions.len();
         let root = Vec3::new(cx, 0., cz);
         for j in 0..3 {
-            let theta = a + j as f32 * 2.094395;
+            let theta = a + j as f32 * (1.92 + 0.33 * seed);
             let direction = Vec3::new(theta.cos(), 0., theta.sin());
             let side = Vec3::new(-theta.sin(), 0., theta.cos());
             let variation = 0.84 + lattice(x + j * 17, z + i * 29 + 91) * 0.25;
@@ -91,13 +112,13 @@ pub(super) fn append(
                     0.09 + seed * 0.045
                 } else {
                     0.13 + seed * 0.065
-                }) * variation
+                }) * variation * size
                     * (1. - snow * 0.65);
-            let spread = unit * (0.035 + seed * 0.035) * (0.84 + j as f32 * 0.15);
+            let spread = unit * size * (0.035 + seed * 0.035) * (0.84 + j as f32 * 0.15);
             let foot = root + direction * unit * 0.017;
-            let middle = foot + direction * spread * 0.55 + Vec3::Y * height * 0.63;
-            let tip = foot + direction * spread * 1.65 + Vec3::Y * height * 0.91;
-            let base_side = side * unit * (0.015 + seed * 0.009);
+            let middle = foot + direction * spread * 0.55 + Vec3::Y * height * 0.63 + lean * 0.32;
+            let tip = foot + direction * spread * 1.65 + Vec3::Y * height * 0.91 + lean;
+            let base_side = side * unit * size * (0.015 + seed * 0.009);
             let mid_side = base_side * 0.67;
             let lower = [
                 (foot - base_side).to_array(),

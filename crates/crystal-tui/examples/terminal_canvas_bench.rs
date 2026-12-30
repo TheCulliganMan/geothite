@@ -1,8 +1,8 @@
 //! Read-only performance check against the external pack. No fullscreen logs.
 use anyhow::{Context, Result};
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::AssetRoot;
 use crystal_bevy::VisibleShellController;
-use crystal_runtime::CrystalRuntime;
+use crystal_runtime::StreamingPack;
 use geothite::{PaintedRenderer, RuntimeTextRenderer};
 use image::{
     ImageEncoder,
@@ -16,15 +16,14 @@ fn main() -> Result<()> {
             .nth(1)
             .context("terminal_canvas_bench PACK")?,
     );
-    let loaded = read_loaded_verified_compiled_game_pack(&pack)?;
-    let files = loaded.pack().runtime_files().clone();
     let root = AssetRoot::new(pack.parent().context("pack parent")?);
-    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+    let runtime = StreamingPack::open(&pack)?.into_runtime(&root)?.compact_for_play();
+    let assets = runtime.presentation_assets();
     let mut game = VisibleShellController::new_game(root, runtime, "CHRIS", None)?;
     let snapshot = game.presentation_snapshot()?;
     let text = RuntimeTextRenderer::default().render(&snapshot);
     for (cols, rows, cw, ch) in [(80, 24, 12, 24), (128, 48, 16, 32), (160, 60, 16, 32)] {
-        let mut painter = PaintedRenderer::from_pack_assets(&files);
+        let mut painter = PaintedRenderer::from_runtime_assets(assets.clone());
         painter.draw_native(&snapshot, &text, cols, rows, None, false);
         let mut prepare = 0.;
         let mut raster = 0.;

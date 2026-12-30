@@ -1,10 +1,9 @@
 //! Lakeside workshops, portage shelters and the ice harbor.
 
-use std::f32::consts::TAU;
 
 use bevy::prelude::Vec3;
 
-use super::roof::{BRASS, COPPER, CREAM, IRON, LAKE, LAMP, Paint, Roof, SNOW, TIMBER, VERMILION};
+use super::roof::{CREAM, IRON, LAKE, LAMP, Paint, Roof, SNOW, TIMBER};
 
 impl Roof<'_> {
     // Loft the hull between transverse stations. Bow and stern rise above
@@ -57,16 +56,6 @@ impl Roof<'_> {
         self.block([0., 0.09, 0.], [3.52, 0.29, 0.48], IRON);
     }
 
-    pub(super) fn canoe(&mut self) {
-        self.hull(VERMILION);
-        for side in [-1., 1.] {
-            let at = |t: f32| Vec3::new(side * t, 1.82 + t * 0.61, -0.12 * side);
-            self.beam(at(-1.64), at(1.76), 0.116, TIMBER);
-            self.beam(at(1.13), at(2.11), 0.33, BRASS);
-            self.beam(at(1.8), at(2.14), 0.35, COPPER);
-        }
-    }
-
     pub(super) fn sailboat(&mut self, headsail: Paint) {
         self.hull(LAKE);
         self.block([-0.44, 2.54, 0.], [0.14, 3.43, 0.14], TIMBER);
@@ -89,28 +78,4 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn ice_star(&mut self) {
-        let center = Vec3::new(0., 2.38, 0.);
-        self.block([0., 0.02, 0.], [3.32, 0.88, 1.47], IRON);
-        self.block([0., 0.48, 0.], [3.66, 0.16, 1.5], SNOW);
-        self.block([0., 1.25, -0.16], [0.27, 2.26, 0.31], LAKE);
-        self.rim(center, 1.52, 0.19, LAKE);
-        for i in 0..6 {
-            let (s, c) = (i as f32 * TAU / 6.).sin_cos();
-            let axis = Vec3::new(s, c, 0.);
-            let side = Vec3::new(c, -s, 0.);
-            let hub = center + Vec3::Z * 0.11;
-            self.beam(hub, hub + axis * 2.12, 0.21, SNOW);
-            for direction in [-1., 1.] {
-                self.beam(
-                    hub + axis * 1.13,
-                    hub + axis * 1.69 + side * direction * 0.47,
-                    0.16,
-                    SNOW,
-                );
-            }
-        }
-        self.block(center.to_array(), [0.65, 0.65, 0.49], COPPER);
-        self.block([0., 2.38, 0.27], [0.39, 0.39, 0.15], LAMP);
-    }
 }

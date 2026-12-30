@@ -2,7 +2,8 @@
 //! sections are silhouettes traced in the portrait plane. Rear tufts use the
 //! same curves with their normals facing the nape.
 use super::super::surface::Stitch;
-use super::sculpt::{lock, side, sweep};
+use super::Layer;
+use super::sculpt::{lock, side};
 use super::{Design, Figure, H, Hair, Hat, INK, Mark, Quat, Vec3, mix, v};
 
 fn strand(m: &mut Figure, c: u32, xyz: [[f32; 3]; 3], w: f32) {
@@ -798,34 +799,55 @@ fn lengths(m: &mut Figure, d: &Design, s: f32) {
     }
 }
 
-// Beck's original field art has short woven braids beside the collar.
-// A connected helical three-lobe surface keeps that silhouette, rather
-// than the generic waist-length zigzag sweeps that resembled spare arms
-// in the actual Route16 rear view.
-fn beck_braid(m: &mut Figure, d: &Design, side_sign: f32) {
+// A single woven surface follows the fall of each braid from the nape to
+// the tie. Beck's short collar braids keep their original shape and fit.
+fn braid(m: &mut Figure, d: &Design, sign: f32) {
+    use std::f32::consts::{PI, TAU};
+
+    let short = d.source == "mn_var_field_ranger_wardrobe_beck";
+    let (sides, rows, turns) = if short { (16, 40, 6.) } else { (12, 48, 8.) };
     let c = d.hair_color;
     let dark = mix(c, INK, 0.28);
-    let light = mix(c, 0xffd7aa, 0.18);
-    const SIDES: usize = 16;
-    const LENGTH: usize = 40;
-    m.fabric(SIDES, LENGTH, side_sign < 0.0, |i, j| {
-        let t = j as f32 / LENGTH as f32;
-        let theta = std::f32::consts::TAU * i as f32 / SIDES as f32;
-        let twist = theta * 3.0 + std::f32::consts::TAU * t * 6.0;
-        let lobe = (twist.cos() + 1.0) * 0.5;
-        let center_x = 0.445 + 0.062 * (std::f32::consts::PI * t).sin();
-        let center_y = 3.10 - 0.69 * t;
-        let center_z = -0.335 - 0.112 * t;
-        let radius = (0.105 - 0.037 * t) * (0.82 + 0.18 * lobe);
-        let p = v(side_sign * (center_x + radius * theta.cos()),
-            center_y, center_z + 0.86 * radius * theta.sin());
-        let ink = mix(dark, light, 0.18 + 0.79 * lobe);
-        Stitch::new(p, H, ink)
+    let light = mix(c, 0xffd7aa, if short { 0.18 } else { 0.115 });
+    let first = m.positions.len();
+    m.fabric(sides, rows, sign < 0., |i, j| {
+        let t = j as f32 / rows as f32;
+        let theta = TAU * i as f32 / sides as f32;
+        let arc = (PI * t).sin();
+        let twist = theta * 3. + TAU * t * turns;
+        let lobe = (twist.cos() + 1.) * 0.5;
+        let (x, y, z, width) = if short {
+            (0.445 + 0.062 * arc, 3.10 - 0.69 * t, -0.335 - 0.112 * t, 0.105 - 0.037 * t)
+        } else {
+            (
+                0.407 + 0.058 * t + 0.132 * arc,
+                3.11 - 1.106 * t,
+                -0.355 - 0.102 * arc + 0.021 * t,
+                0.132 - 0.057 * t,
+            )
+        };
+        let radius = width * (0.82 + 0.18 * lobe);
+        let p = v(sign * (x + radius * theta.cos()), y, z + 0.86 * radius * theta.sin());
+        Stitch::new(p, H, mix(dark, light, 0.18 + 0.79 * lobe))
     });
-    // Original rust-colored tie and a short gathered end by the collar.
-    m.oval(H, d.accent, v(0.445 * side_sign, 2.405, -0.447), v(0.076, 0.052, 0.075));
-    lock(m, c, side(side_sign, [[0.446, 2.405, -0.447],
-        [0.458, 2.345, -0.448], [0.432, 2.282, -0.463]]), 0.061);
+    if short {
+        m.oval(H, d.accent, v(0.445 * sign, 2.405, -0.447), v(0.076, 0.052, 0.075));
+        lock(
+            m,
+            c,
+            side(sign, [[0.446, 2.405, -0.447], [0.458, 2.345, -0.448], [0.432, 2.282, -0.463]]),
+            0.061,
+        );
+    } else {
+        m.oval(H, d.accent, v(0.465 * sign, 2.004, -0.334), v(0.086, 0.058, 0.091));
+        lock(
+            m,
+            c,
+            side(sign, [[0.465, 2.004, -0.334], [0.527, 1.895, -0.356], [0.545, 1.783, -0.387]]),
+            0.083,
+        );
+        m.finish(first, Layer::TiedHair);
+    }
 }
 
 fn style(m: &mut Figure, d: &Design) {
@@ -836,56 +858,7 @@ fn style(m: &mut Figure, d: &Design) {
     for s in [-1., 1.] {
         match d.hair {
             Hair::Mane | Hair::Bob => lengths(m, d, s),
-            Hair::Braids if d.source == "mn_var_field_ranger_wardrobe_beck" => {
-                beck_braid(m, d, s);
-            }
-            Hair::Braids => {
-                for j in 0..8 {
-                    let t = j as f32;
-                    let x = 0.4 + 0.237 * (0.393 * t).sin();
-                    let y = 3.035 - 0.139 * t;
-                    let dx = if j % 2 == 0 { 0.073 } else { -0.073 };
-                    let p = side(
-                        s,
-                        [
-                            [x - dx, y + 0.116, -0.364],
-                            [x + dx, y + 0.008, -0.36],
-                            [x + dx * 0.64, y - 0.10, -0.32],
-                        ],
-                    );
-                    sweep(
-                        m,
-                        if j % 2 == 0 {
-                            c
-                        } else {
-                            mix(c, 0xfcd7aa, 0.09)
-                        },
-                        p,
-                        [0.051, 0.148 - 0.006 * t, 0.037],
-                        0.81,
-                        Vec3::Z,
-                    );
-                }
-                m.oval(
-                    H,
-                    d.accent,
-                    v(0.465 * s, 2.004, -0.334),
-                    v(0.086, 0.058, 0.091),
-                );
-                lock(
-                    m,
-                    c,
-                    side(
-                        s,
-                        [
-                            [0.45, 2.005, -0.31],
-                            [0.546, 1.895, -0.356],
-                            [0.545, 1.783, -0.387],
-                        ],
-                    ),
-                    0.083,
-                );
-            }
+            Hair::Braids => braid(m, d, s),
             Hair::Puffs => {
                 let long = d.source == "mn_portrait_lass";
                 for j in 0..8 {
@@ -1496,6 +1469,7 @@ fn pony(m: &mut Figure, d: &Design) {
     };
     let tie = v(0.138, 3.544 + drop, -0.531);
     m.oval(H, d.accent, tie, v(0.192, 0.157, 0.169));
+    let tail = m.positions.len();
     for i in 0..5 {
         let strand = i as f32;
         let x = 0.738 - 0.151 * strand;
@@ -1523,6 +1497,7 @@ fn pony(m: &mut Figure, d: &Design) {
             Stitch::new(p, H, mix(base, glint, light))
         });
     }
+    m.finish(tail, Layer::TiedHair);
 }
 
 #[cfg(test)]
@@ -1536,7 +1511,7 @@ mod beck_tests {
         assert!(d.hair == Hair::Braids);
         for sign in [-1.0, 1.0] {
             let mut m = Figure::default();
-            beck_braid(&mut m, d, sign);
+            braid(&mut m, d, sign);
             let braid_vertices = 17 * 41;
             assert!(m.positions.len() > braid_vertices);
             assert_eq!(m.indices[..16*40*6].iter().copied().max(), Some((braid_vertices-1) as u32));

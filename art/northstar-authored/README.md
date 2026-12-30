@@ -1,8 +1,91 @@
-# Northstar authored architecture
+# Northstar art
 
-Rochester Mobility Lab: original editable Blender 4.5 file, true dimensional
-12 x 8 source-cell lot (actual native warped entry at x=7, south edge).
-All meshes/materials authored locally; no downloaded geometry or textures.
+## Seasonal woods
+
+| Editable collection | Planted species |
+| --- | --- |
+| [Hardwoods](grove-hardwoods.blend) | Paper birch, sugar maple, bur oak |
+| [Boulevard](grove-boulevard.blend) | Aspen, elm, crabapple |
+| [Wetland](grove-wetland.blend) | Willow, tamarack |
+
+Run `blender -b --factory-startup -P tools/build-northstar-broadleaf.py`
+from the repository root to author all three collections. Append
+`-- hardwoods`, `-- boulevard` or `-- wetland` to work on one. Each tree
+uses a common trunk, separate summer and dormant branches, and a layer of
+snow. The crabapple also has blossom and fruit layers. Toggle the layers
+in the Outliner to work on a particular season.
+
+The Blender files and the renderer's
+[woodland meshes](../../crates/crystal-voxel-view/models/northstar_woodlands)
+come from the same routines. Shape limbs in `tools/northstar_hardwoods.py`
+or `tools/northstar_wetwoods.py`. Paint and fold leaf clusters in
+`tools/northstar_boughs.py`. In `tools/northstar_woodcut.py`, keep the main
+silhouette on the outline layer and group a fruit or hanging spray with
+its supporting stem. Distant crowns retain the outline and complete groups
+at the outermost points. Use the local 3D client to see which species are
+planted on the active street and how the wind, season and terrain affect them.
+
+## City walks
+
+The [local location client](../../crates/crystal-bevy/examples/new_bark_3d.rs)
+starts the production controller at an isolated map location. Use a compatible
+local Minnesota pack and the native location-tester executable. A fresh walk
+with `--partner` starts with Birchit. The player can walk, talk and open the
+menu from the same point as an in-game frame.
+
+```text
+new_bark_3d <pack> --map MnStCloud --x 33 --y 7 --hour 10 --date 2026-12-10 --orbit 0 --partner
+new_bark_3d <pack> --map MnGrandMarais --x 28 --y 11 --hour 7 --date 2026-10-15 --orbit -1 --partner
+new_bark_3d <pack> --map MnGrandRapids --x 21 --y 34 --hour 13 --date 2026-12-10 --orbit 1 --partner
+new_bark_3d <pack> --map MnDuluth --x 46 --y 19 --hour 16 --date 2026-08-13 --orbit 0 --partner
+new_bark_3d <pack> --map MnMinneapolis --x 64 --y 36 --hour 14 --date 2026-08-13 --orbit 0 --partner
+new_bark_3d <pack> --map MnMoorhead --x 22 --y 19 --hour 16 --date 2026-07-16 --orbit 0 --partner
+new_bark_3d <pack> --map MnStateFairgrounds --x 58 --y 14 --hour 14 --date 2026-08-27 --orbit 0 --partner
+new_bark_3d <pack> --map MnRochester --random-stop --partner
+new_bark_3d <pack> --random-stop --partner
+```
+
+Use `--random-stop` alone to draw a city, town or lakeside stop. Add `--map`
+to restrict the draw to a single place. The picker gives each Minnesota town,
+city and the two lake destinations equal weight. It reads the installed floor,
+event and object data, requires a connected patch of at least 30 open tiles
+and asks the overworld controller about trainer sight at the candidate stop.
+The title bar shows the map and starting coordinates. Use Q and E to turn,
+Page Up and Page Down to zoom, and F3 to switch views.
+
+Use explicit coordinates to revisit a stop. Keep random starts separate from
+saved games. When a picture is needed, append `--screenshot <path.png>` to
+the same location command. Record the date, hour, zoom and orbit alongside
+the coordinates. Keep captures outside the source tree.
+
+The southwest corner of a street model is the origin. Author X east, Y north
+and Z up in source pixels. The threshold stays at the center of the real door.
+Keep the model's `Street`, `StreetSnow` and optional `Garden` and `StreetDial`
+parts together. The real-time clock hands use coordinates local to the dial.
+For example, [Reading Hall](chartroom.blend) in Duluth and the Grand Marais
+[field station](pointstation.blend) have different lot sizes and entrances.
+
+The following Blender sources export geometry for the local game.
+
+| Site | Authoring source |
+| --- | --- |
+| Minneapolis gym, library and Battle Club | [Generating hall](../../tools/build-northstar-current-gym.py), [civic buildings](../../tools/build-northstar-city-halls.py) |
+| Minneapolis workshops, listening room and community kitchen | [Craft row](../../tools/build-northstar-craft-row.py), [river halls](../../tools/build-northstar-river-halls.py) |
+| Grand Marais and Ely | [Artist Point](../../tools/build-northstar-artist-point.py), [outfitters](../../tools/build-northstar-harbor-portage.py) |
+| Detroit Lakes, St. Cloud and Staples | [Station clocks and shelters](../../tools/build-northstar-departures.py) |
+| Red River Co-op | [Cabinet, press and moving parts](../../tools/build-northstar-red-river.py) |
+| Winona Field Station | [Canal bend](../../tools/build-northstar-canal-bend.py) |
+| State Fairgrounds | [Food Hall](../../tools/build-northstar-food-hall.py), [horticulture](../../tools/build-northstar-horticulture.py) |
+
+At the fair, each order belongs on the two ends of its counter. The center
+is the service position. At the co-op, the `Flywheel`, `Pinion` and `Die`
+use their own model nodes. Keep the crank offset and die travel equal.
+The shop interaction still belongs to the existing sign on the west end.
+
+## Rochester Mobility Lab
+
+The Blender 4.5 model fits a 12 × 8 source-cell lot. Its door matches the
+south exit at x = 7. The meshes and materials are original to this project.
 
 - `mobility-lab.blend` contains the complete editable building and separate
   studio collection. The GLB contains ONLY model collection geometry.

@@ -75,7 +75,7 @@ stamp_inputs() {
     mv "$index.next" "$index"
 }
 
-for group in crates/* planning/minnesota modpacks; do
+for group in crates/* planning/minnesota modpacks assets/terrain art/battles; do
     [[ -d "$group" ]] || continue
     stamp_inputs "$group"
 done

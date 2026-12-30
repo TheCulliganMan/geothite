@@ -9,13 +9,14 @@ use crystal_core::world::{
     map::{Direction, TilePosition},
     movement::MovementMode,
 };
-use crystal_runtime::RuntimeShellSnapshot;
+use crystal_runtime::{RuntimeAssets, RuntimeShellSnapshot};
 use image::RgbaImage;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
     style::{Color, Style},
 };
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub(crate) mod doubles;
@@ -37,8 +38,9 @@ type Palette = [[u8; 3]; 4];
 mod trainer_portrait_tests;
 #[derive(Default)]
 pub struct PaintedRenderer {
-    // Native clients read directly from the supplied pack, never the build checkout.
-    assets: Option<BTreeMap<String, Vec<u8>>>,
+    assets: Option<RuntimeAssets>,
+    #[cfg(test)]
+    fixture_files: Option<BTreeMap<String, Vec<u8>>>,
     art: BTreeMap<String, Option<Art>>,
     sprites: BTreeMap<(String, bool), Option<Sprite>>,
     actors: BTreeMap<String, Option<Actor>>,
@@ -285,9 +287,18 @@ impl PaintedRenderer {
     fn double_replay_active(&self) -> bool {
         self.replay_frame.as_ref().is_some_and(|frame| frame.doubles.is_some())
     }
-    pub fn from_pack_assets(files: &BTreeMap<String, Vec<u8>>) -> Self {
+    /// Paint from the same verified asset store as the game controller.
+    pub fn from_runtime_assets(assets: RuntimeAssets) -> Self {
         Self {
-            assets: Some(
+            assets: Some(assets),
+            ..Self::default()
+        }
+    }
+
+    #[cfg(test)]
+    fn from_pack_assets(files: &BTreeMap<String, Vec<u8>>) -> Self {
+        Self {
+            fixture_files: Some(
                 files
                     .iter()
                     .filter(|(path, _)| {
@@ -299,16 +310,25 @@ impl PaintedRenderer {
             ..Self::default()
         }
     }
-    fn bytes(&self, path: &str) -> Option<Vec<u8>> {
+    fn bytes(&self, path: &str) -> Option<Cow<'_, [u8]>> {
+        #[cfg(test)]
+        if let Some(files) = &self.fixture_files {
+            return files.get(path).map(|bytes| Cow::Borrowed(bytes.as_slice()));
+        }
         match &self.assets {
-            Some(files) => files.get(path).cloned(),
-            None => crystal_runtime::read_runtime_asset(format!("apps/web/assets/{path}")).ok(),
+            Some(files) if path.ends_with(".png") || path.ends_with("_metatiles.bin") => {
+                files.read_once(path).ok()?
+            }
+            Some(files) => files.get(path).ok()?.map(Cow::Borrowed),
+            None => crystal_runtime::read_runtime_asset(format!("apps/web/assets/{path}"))
+                .ok()
+                .map(Cow::Owned),
         }
     }
     fn image(&self, path: &str) -> Option<RgbaImage> {
         image::load_from_memory(&self.bytes(path)?)
             .ok()
-            .map(|image| image.to_rgba8())
+            .map(|image| image.into_rgba8())
     }
     // The color companion has explicit alpha, including on bright highlights.
     // Only probe for it when first decoding a Minnesota character.
@@ -359,7 +379,7 @@ impl PaintedRenderer {
         self.read_palette(&format!("{stem}.gbcpal"))
     }
     fn read_palette(&self, path: &str) -> Option<Palette> {
-        let bytes: [u8; 8] = self.bytes(path)?.try_into().ok()?;
+        let bytes: [u8; 8] = self.bytes(path)?.as_ref().try_into().ok()?;
         Some(std::array::from_fn(|index| {
             let color = u16::from_le_bytes([bytes[index * 2], bytes[index * 2 + 1]]);
             std::array::from_fn(|channel| {
@@ -373,8 +393,10 @@ impl PaintedRenderer {
         if !self.palettes.contains_key(&key) {
             let bank = self
                 .bytes(path)
-                .and_then(|bytes| String::from_utf8(bytes).ok())
-                .map(|text| parse_palettes(&text, group))
+                .and_then(|bytes| {
+                    let text = std::str::from_utf8(&bytes).ok()?;
+                    Some(parse_palettes(text, group))
+                })
                 .unwrap_or_default();
             self.palettes.insert(key.clone(), bank);
         }
@@ -383,6 +405,11 @@ impl PaintedRenderer {
     fn load(&mut self, s: &RuntimeShellSnapshot, name: &str) {
         if self.art.contains_key(name) {
             return;
+        }
+        // Crossing the region must not keep every visited tileset in RAM.
+        // Keep several recent rooms hot for frequent doorway transitions.
+        if self.art.len() >= 4 {
+            self.art.clear();
         }
         let art = (|| {
             let mut image = self.image(&format!("gfx/tilesets/{name}.png"))?;
@@ -419,7 +446,7 @@ impl PaintedRenderer {
             Some(Art {
                 width: image.width() as usize,
                 pixels: image.into_raw(),
-                metatiles,
+                metatiles: metatiles.into_owned(),
                 palette,
             })
         })();
@@ -806,6 +833,9 @@ impl PaintedRenderer {
     ) -> Option<Vec<Option<[u8; 3]>>> {
         let name = token.trim_start_matches("SPRITE_").to_ascii_lowercase();
         if !self.actors.contains_key(&name) {
+            if self.actors.len() >= 48 {
+                self.actors.clear();
+            }
             let path = if let Some(icon) = name.strip_prefix("icon_") {
                 format!("gfx/icons/{icon}.png")
             } else {
@@ -1242,6 +1272,9 @@ impl PaintedRenderer {
         }
         let key = (path.to_owned(), back);
         if !self.sprites.contains_key(&key) {
+            if self.sprites.len() >= 16 {
+                self.sprites.clear();
+            }
             let sprite = self
                 .character_art(path)
                 .map(|(mut image, full_color)| {

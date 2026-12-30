@@ -30,7 +30,9 @@ pub fn connected_frame_shift(
     built: &VisualWorldFrame,
     live: &VisualWorldFrame,
 ) -> Result<IVec2, &'static str> {
-    if built.snow_ground != live.snow_ground { return Err("different native ground season"); }
+    if built.snow_ground != live.snow_ground || built.canopy_stage != live.canopy_stage {
+        return Err("different native ground or tree season");
+    }
     if built.map_id == live.map_id {
         return Err("same map uses ordinary retention");
     }
@@ -161,7 +163,9 @@ pub fn connected_frame_shift(
 }
 
 pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bool {
-    if built.snow_ground != live.snow_ground { return false; }
+    if built.snow_ground != live.snow_ground || built.canopy_stage != live.canopy_stage {
+        return false;
+    }
     if built.map_id != live.map_id {
         // Authored map ownership does not retire resident world geometry.
         // Reuse only after proving source art, shapes, elevation and coverage

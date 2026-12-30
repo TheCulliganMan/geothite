@@ -2183,7 +2183,7 @@
       "MN_INTERIOR_DETAIL_BOAT_REPAIR_BENCHText": [["Two split strips", "of cedar."], ["A kettle lid", "beside the form."]]
     },
     "MnDuluthBoatClub1F": {
-      "MN_DULUTH_X_T06AfterVisit0Text": [["SULO: A bite at", "last!"], ["Roll in one hand.", "Rod in the other."], ["Let the fish go."], ["Best roll I ever", "ate."]],
+      "MN_DULUTH_X_T06AfterVisit0Text": [["SULO: A bite at", "last!"], ["Roll in one hand.", "Rod in the other."], ["Let PIKELING go."], ["Best roll I ever", "ate."]],
       "MN_DULUTH_X_T06ReturnText": [["SULO: One more", "cast, I said."], ["Cold lunch again."]]
     },
     "MnDuluthCommunityKitchen": {
@@ -2211,7 +2211,7 @@
       "MN_DULUTH_X_HILLGARDENHOUSE_F1_HOSTVisit0Text": [["Sent a carrot", "down the hill."], ["Carried it myself", "this year."], ["CACHEEK brought", "the salt."]]
     },
     "MnDuluthHillsideHostel2F": {
-      "MN_DL_INTERIOR_HOSTEL_POSTCARDVisit0Text": [["A drop of butter", "on my postcard."], ["Two eyes.", "Eight legs."], ["There!"], ["A little spider", "waving hello."]],
+      "MN_DL_INTERIOR_HOSTEL_POSTCARDVisit0Text": [["A drop of butter", "on my postcard."], ["Two eyes.", "A wobbly smile."], ["There! TOTLIT!"], ["Now it wants the", "rest of my roll."]],
       "MN_DULUTH_X_HILLSIDEHOSTEL_F2_HOSTVisit0Text": [["I took our guest", "a butter roll."], ["Made tea.", "Came back."], ["She's still in", "ST CLOUD."], ["Halfway across", "a street."]]
     },
     "MnDuluthHistoryHouse": {
@@ -86137,10 +86137,10 @@
           {
             "when": "EVENT_MN_DULUTH_HOSTEL_BUTTER_ROLL",
             "say": [
-              ["I put a big round", "grease mark"],
-              ["on my postcard."],
-              ["I drew eight legs", "and a smile on it."],
-              ["Now it's a spider."]
+              ["A drop of butter", "on my postcard."],
+              ["Two eyes.", "A wobbly smile."],
+              ["There! TOTLIT!"],
+              ["Now it wants the", "rest of my roll."]
             ]
           }
         ]

@@ -38,6 +38,8 @@ test('hosted staging removes obsolete apps and gzip copies, leaving player and d
   const keep = [
     'gamepad-controls.js', 'touch-controls.js.gz', 'game-gestures.js', 'crystal-bevy.js',
     'asset-progress.js', 'northstar/home.js', 'northstar/sounds/index.html', 'pokedex/app.js',
+    'crystal-bevy-voxel-' + hash + '.wasm', 'open-people-' + hash + '.json.gz',
+    'terrain-worker-' + hash + '.js', 'actor-worker-' + hash + '.js',
     'core-modular.browser.crystalpack', 'downloads/terminal/current.txt', 'saves/my.crystalsave',
     'flygon-data/graph.bin', 'flygon-notes.json', 'northstar/studio/custom.txt',
   ];

@@ -52,14 +52,15 @@ pub(super) fn resolve<'a>(
     let variant = cache.get_or_insert_with(|| {
         let (mut mesh, bounds) = model.player_mesh(rig, style);
         let mut gpu = base.clone();
-        gpu.expression = super::expression::Controls::bind(&mut mesh, rig);
+        let (details, palette) = super::SkinDetails::bind(&mut mesh, rig);
+        gpu.details = details;
         gpu.mesh = meshes.add(mesh);
         gpu.bounds = bounds;
         // The regional model has its own weighted hands, head and pack.
         // Preserve the original shoe contacts. A custom eye style can have
         // different moving contours from the stock player.
-        gpu.binds = if let Some(controls) = gpu.expression {
-            binds.add(SkinnedMeshInverseBindposes::from(controls.palette(rig)))
+        gpu.binds = if let Some(palette) = palette {
+            binds.add(SkinnedMeshInverseBindposes::from(palette))
         } else {
             base.source_binds.clone()
         };

@@ -1,7 +1,6 @@
-//! Authenticated cliff metatiles whose stair cut used a foreign yellow
-//! atlas palette. Keep the existing tread and cheek silhouette, and extend
-//! the adjoining native geological strata onto the exact upper floor cells.
-use super::super::{place_pixels, tileset_collision_tokens};
+//! Cliff panels where stairs, timber or paths interrupt the native stone.
+//! Continue the rock layers only onto the matching parts of each drawing.
+use super::super::{place_pixels, route_geology::iron, tileset_collision_tokens};
 use super::{BattleTransitionTile, ResolvedRenderSource};
 #[derive(Clone, Copy)]
 pub(super) enum Part {
@@ -14,7 +13,7 @@ struct Site {
     x: i32,
     y: i32,
     b: u16,
-    steps: usize,
+    steps: Option<usize>,
     layout: [u8; 16],
     roles: [&'static str; 4],
 }
@@ -31,7 +30,7 @@ const fn site(
     x: i32,
     y: i32,
     b: u16,
-    steps: usize,
+    steps: Option<usize>,
     layout: [u8; 16],
     roles: [&'static str; 4],
 ) -> Site {
@@ -46,18 +45,29 @@ const fn site(
 }
 const SHORE_ROLES: [&str; 4] = ["FLOOR", "WALL", "FLOOR", "WALL"];
 const FRONT_ROLES: [&str; 4] = ["FLOOR", "FLOOR", "WALL", "FLOOR"];
-const R11A: [Site; 2] = [
-    site(12, 2, 0x83, 2, SHORE, SHORE_ROLES),
-    site(18, 21, 0x83, 2, SHORE, SHORE_ROLES),
+const FOOT_ROLES: [&str; 4] = ["WALL", "WALL", "FLOOR", "FLOOR"];
+const R09: [Site; 7] = [
+    site(18, 17, 0x86, Some(2), iron::LEFT, ["FLOOR", "FLOOR", "FLOOR", "WALL"]),
+    site(18, 18, 0x89, Some(0), iron::LANDING, SHORE_ROLES),
+    site(19, 20, 0x8e, None, iron::SUPPORT, ["FLOOR", "FLOOR", "WALL", "WALL"]),
+    site(20, 20, 0x8f, None, iron::MOUTH, ["FLOOR", "FLOOR", "CAVE", "WALL"]),
+    site(24, 20, 0x85, Some(3), iron::RIGHT, FRONT_ROLES),
+    site(22, 21, 0x8c, None, iron::WEST_FOOT, FOOT_ROLES),
+    site(23, 21, 0x8d, None, iron::EAST_FOOT, FOOT_ROLES),
 ];
-const R11B: [Site; 1] = [site(19, 14, 0x83, 2, SHORE, SHORE_ROLES)];
-const R13: [Site; 1] = [site(23, 12, 0x8c, 3, GRANITE, FRONT_ROLES)];
+const R11A: [Site; 2] = [
+    site(12, 2, 0x83, Some(2), SHORE, SHORE_ROLES),
+    site(18, 21, 0x83, Some(2), SHORE, SHORE_ROLES),
+];
+const R11B: [Site; 1] = [site(19, 14, 0x83, Some(2), SHORE, SHORE_ROLES)];
+const R13: [Site; 1] = [site(23, 12, 0x8c, Some(3), GRANITE, FRONT_ROLES)];
 const R10: [Site; 2] = [
-    site(16, 6, 0xa6, 3, IRON, FRONT_ROLES),
-    site(5, 10, 0xa6, 3, IRON, FRONT_ROLES),
+    site(16, 6, 0xa6, Some(3), IRON, FRONT_ROLES),
+    site(5, 10, 0xa6, Some(3), IRON, FRONT_ROLES),
 ];
 fn sites(map: &str, bank: &str) -> &'static [Site] {
     match (map, bank) {
+        ("MnR09C00R00", "mn_winter_iron_range") => &R09,
         ("MnR11C00R01", "mn_north_shore") => &R11A,
         ("MnR11C00R03", "mn_north_shore") => &R11B,
         ("MnR13C00R00", "mn_outdoor_winter_stairs") => &R13,
@@ -111,7 +121,17 @@ impl Art {
             .iter()
             .find(|s| s.x == x.div_euclid(4) && s.y == y.div_euclid(4) && s.b == b)?;
         let q = (y.rem_euclid(4) / 2 * 2 + x.rem_euclid(4) / 2) as usize;
-        Some(if q == s.steps {
+        let g = s.layout[(y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize];
+        // The mine's support beams and entrance share walking squares
+        // with stone. Its apron also steps inward into the sandy track.
+        if s.steps.is_none() {
+            return match g {
+                0x3c => Some(Part::Top),
+                0x3b | 0x3d | 0x4b..=0x4d => Some(Part::Cheek),
+                _ => None,
+            };
+        }
+        Some(if s.steps == Some(q) {
             Part::Steps
         } else if s.roles[q] == "FLOOR" {
             Part::Top
@@ -161,7 +181,7 @@ mod tests {
         let rows = sites("MnR11C00R01", "mn_north_shore");
         assert_eq!(rows.len(), 2);
         for s in rows {
-            assert_eq!(s.roles[s.steps], "FLOOR");
+            assert_eq!(s.steps.map(|q| s.roles[q]), Some("FLOOR"));
             assert_eq!(s.layout, SHORE);
             assert_eq!(s.roles.iter().filter(|&&r| r == "WALL").count(), 2);
         }

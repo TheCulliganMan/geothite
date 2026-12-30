@@ -110,6 +110,11 @@ impl Clinic {
 }
 
 fn frontage(town: &str, door: [i32; 2]) -> Option<&'static pieces::Collection> {
+    // Streets with a repaint table project Rochester's 90/91/94/95 to
+    // the ordinary 18/19/1a/1b clinic. Both drawings use the same door.
+    if (town, door) == ("MnRochester", [15, 7]) {
+        return ROCHESTER.parts();
+    }
     CLINICS.iter().find(|lot| (lot.town, lot.door) == (town, door))?.model.parts()
 }
 

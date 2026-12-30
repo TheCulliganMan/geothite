@@ -554,7 +554,12 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
         };
     }
 
-    if source.tileset_id.as_ref() != JOHTO_TILESET {
+    // Foot contacts can be sampled from the published frame before the
+    // mesher separates the four sign textures from their backing.
+    let notice_cap = source.tileset_id.as_ref() == crystal_render_api::RIDGE_NOTICE
+        && source.metatile_id == 0x71
+        && source.tile_index == 0x3c;
+    if source.tileset_id.as_ref() != JOHTO_TILESET && !notice_cap {
         return CellShape::Flat;
     }
     if let Some(shape) = side_jump_ledge_shape(source) {

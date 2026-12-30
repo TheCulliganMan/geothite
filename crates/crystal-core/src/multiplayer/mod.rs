@@ -6803,7 +6803,12 @@ pub fn fnv1a32(input: &str) -> u32 {
 }
 
 pub fn fnv1a32_bytes(input: &[u8]) -> u32 {
-    let mut hash = 0x811c9dc5_u32;
+    fnv1a32_extend(0x811c9dc5, input)
+}
+
+/// Continue an FNV-1a checksum over another chunk of the same byte stream.
+/// Start with `fnv1a32_bytes(&[])` for an empty stream.
+pub fn fnv1a32_extend(mut hash: u32, input: &[u8]) -> u32 {
     for byte in input {
         hash ^= *byte as u32;
         hash = hash.wrapping_mul(0x0100_0193);

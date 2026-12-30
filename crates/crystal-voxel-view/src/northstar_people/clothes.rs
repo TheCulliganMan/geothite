@@ -6,6 +6,7 @@ mod hems;
 #[path = "limbs.rs"]
 mod limbs;
 use super::designs::{Cut, Design, Mark};
+use super::detail::Layer;
 use super::surface::{CHEST, Figure, HIPS, Ring, SHOULDERS, SIDES, SPINE, Stitch, shade};
 use bevy::math::{Quat, Vec3, vec3 as v};
 use crystal_render_api::PlayerBottoms;
@@ -268,7 +269,9 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
             neck_width * r * 0.97,
         )
     });
+    let neck = m.positions.len();
     m.loft(d.skin, Quat::IDENTITY, 16, 0.96, &neck_rings);
+    m.finish(neck, Layer::Skin);
     // On the male player, carry one smooth trouser panel across both thighs.
     // Adding the same amount to centre and depth leaves the rear unchanged.
     let waistband = (!d.female && bottoms.is_some_and(|b| b != PlayerBottoms::Skirt))
@@ -377,16 +380,16 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
             | "mn_local_botanist_wardrobe_silver"
             | "mn_local_pharmacist_wardrobe_silver"
     );
-    let neck = if lab_layer {
-        d.bottom
+    let (neck, neckline) = if lab_layer {
+        (d.bottom, Layer::Cloth)
     } else if matches!(
         d.mark,
         Mark::Armor | Mark::Watch | Mark::Earrings | Mark::Cuffs
     ) || matches!(d.cut, Cut::Gi | Cut::Race)
     {
-        d.skin
+        (d.skin, Layer::Skin)
     } else {
-        d.trim
+        (d.trim, Layer::Cloth)
     };
     let wide = if varel {
         0.182
@@ -416,13 +419,14 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
         (2.487, -0.156, 0.156),
     ];
     if open || lapel || varel || d.cut == Cut::Gi || d.cut == Cut::Vest || d.cut == Cut::Shirt {
-        let color = if d.mark == Mark::Armor {
-            INK
+        let (color, layer) = if d.mark == Mark::Armor {
+            (INK, Layer::Cloth)
         } else if d.cut == Cut::Shirt && d.mark != Mark::Map {
-            shade(d.trim, 0.97)
+            (shade(d.trim, 0.97), Layer::Cloth)
         } else {
-            neck
+            (neck, neckline)
         };
+        let first = m.positions.len();
         b.paint(
             m,
             color,
@@ -430,15 +434,17 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
             0.016,
             if open { &panel[..] } else { &panel[6..] },
         );
+        m.finish(first, layer);
     }
     if varel || open || lapel || active {
-        let color = if d.mark == Mark::Watch || matches!(d.cut, Cut::Race | Cut::Jersey) {
-            d.skin
+        let (color, layer) = if d.mark == Mark::Watch || matches!(d.cut, Cut::Race | Cut::Jersey) {
+            (d.skin, Layer::Skin)
         } else if lapel && d.cut != Cut::Coat {
-            WHITE
+            (WHITE, Layer::Cloth)
         } else {
-            neck
+            (neck, neckline)
         };
+        let first = m.positions.len();
         b.paint(
             m,
             color,
@@ -451,6 +457,7 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
                 (2.501, -0.144, 0.144),
             ],
         );
+        m.finish(first, layer);
     }
     let belt = matches!(
         d.cut,
@@ -898,28 +905,39 @@ fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
     let r = if life { 0.137 } else { 0.054 };
     let rows = [
         (1.539, 0.182),
+        (1.62, 0.191),
         (1.71, 0.197),
         (1.831, 0.204),
-        (1.98, 0.219),
-        (2.14, 0.234),
-        (2.31, 0.236),
+        (1.969, 0.219),
+        (2.132, 0.234),
+        (2.261, 0.237),
+        (2.364, 0.232),
         (2.434, 0.222),
     ];
-    b.paint(m, c, s, 0.061, &rows.map(|(y, x)| (y, x - r, x + r)));
-    b.paint(
-        m,
-        shade(c, 1.39),
-        s,
-        0.075,
-        &rows.map(|(y, x)| (y, x - r + 0.006, x - r + 0.019)),
-    );
-    m.line(
-        SHOULDERS,
-        c,
-        v(0.222 * s, 2.407, 0.202),
-        v(0.237 * s, 2.428, -0.186),
-        r * 0.953,
-    );
+    // Roll both edges into the underlying coat. Carry the highlight over
+    // the shoulder on the same strip, with the garment's own skin weights.
+    let first = m.positions.len();
+    let shoulder = rows.len() - 1;
+    m.fabric(8, shoulder + 6, s < 0., |i, j| {
+        let (y, mid) = rows[j.min(shoulder)];
+        let offset = [-1., -0.94, -0.81, -0.67, 0., 0.69, 0.84, 0.96, 1.][i];
+        let edge = [0.026, 0.058, 0.066, 0.067, 0.070, 0.067, 0.065, 0.056, 0.026][i];
+        let light = [0.54, 0.81, 1.39, 1.02, 1., 0.97, 1.11, 0.82, 0.54][i];
+        let x = (mid + r * offset) * s;
+        let rise = if j == 0 { edge * 0.36 } else { edge };
+        let mut point = b.front(x, y, rise);
+        if j > shoulder {
+            let turn = std::f32::consts::PI * (j - shoulder) as f32 / 6.;
+            let (_, _, center) = b.at(y);
+            point.y += (0.034 + rise - 0.017 * offset) * turn.sin();
+            point.z = center + (point.z - center) * turn.cos();
+        }
+        let (a, b, weight) = bind(y);
+        Stitch::new(point, a, c).blend(b, weight).lit(light)
+    });
+    if d.mark == Mark::Pack {
+        m.finish(first, Layer::Leather);
+    }
     let p = b.front(0.218 * s, 1.976, 0.085);
     m.block(
         CHEST,
@@ -927,7 +945,11 @@ fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
         p,
         v(r + 0.015, 0.068, 0.018),
     );
+    let keeper = m.positions.len();
     m.block(CHEST, c, p + v(0., 0., 0.018), v(r * 0.69, 0.039, 0.009));
+    if d.mark == Mark::Pack {
+        m.finish(keeper, Layer::Leather);
+    }
     if life {
         b.paint(
             m,

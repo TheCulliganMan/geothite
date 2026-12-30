@@ -125,6 +125,8 @@ nav a[aria-current]::after {
 #links > a:is(:hover, :focus-visible) { background: #82edff14; color: var(--mint); }
 #links > a svg { width: 30px; height: 30px; }
 #links small { display: block; font: 400 12px/1.5 system-ui, sans-serif; color: var(--muted); }
+.download-views { margin: 4px 10px 14px; color: var(--muted); font: 400 13px/1.5 system-ui, sans-serif; }
+.download-views kbd { color: var(--mint); font: 600 13px var(--mono); }
 #links > a::after { content: "↓"; margin-left: auto; color: var(--mint); font-size: 20px; }
 main { flex: 1; min-height: 0; overflow: auto; position: relative; }
 #pokedex { display: block; min-height: 100%; }

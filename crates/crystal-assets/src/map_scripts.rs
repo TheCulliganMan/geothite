@@ -46,16 +46,22 @@ impl Program {
     }
 
     fn instructions(&self) -> &[Instruction] {
-        self.code.get_or_init(|| {
-            // This buffer is private and came from the checked tuple encoder
-            // above. No untrusted file bytes reach this decoder.
-            ciborium::from_reader(self.bytes.as_ref()).expect("internally encoded instructions")
-        })
+        self.code.get_or_init(|| self.decode())
+    }
+
+    fn decode(&self) -> Box<[Instruction]> {
+        // This buffer is private and came from the checked tuple encoder
+        // above. No untrusted file bytes reach this decoder.
+        ciborium::from_reader(self.bytes.as_ref()).expect("internally encoded instructions")
     }
 
     fn value(&self) -> Value {
+        Self::source_value(self.instructions())
+    }
+
+    fn source_value(instructions: &[Instruction]) -> Value {
         Value::Array(
-            self.instructions()
+            instructions
                 .iter()
                 .map(|Instruction(name, args)| serde_json::json!({"command": name, "args": args}))
                 .collect(),
@@ -67,6 +73,36 @@ impl Program {
 enum Body {
     Commands(Program),
     Other(Value),
+}
+
+impl From<Value> for Body {
+    fn from(value: Value) -> Self {
+        match Program::pack(&value) {
+            Some(program) => Self::Commands(program),
+            None => Self::Other(value),
+        }
+    }
+}
+
+impl Body {
+    fn into_value(self) -> Value {
+        match self {
+            Self::Commands(mut program) => program.source.take().unwrap_or_else(|| program.value()),
+            Self::Other(value) => value,
+        }
+    }
+}
+
+impl Serialize for Body {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Other(value) => value.serialize(serializer),
+            // Do not populate either cache while computing a pack identity.
+            Self::Commands(program) => {
+                Program::source_value(&program.decode()).serialize(serializer)
+            }
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -130,9 +166,100 @@ impl<'a> Commands<'a> {
 }
 
 impl MapScripts {
+    fn packed(entries: BTreeMap<String, Body>) -> Self {
+        Self(Storage::Packed(Arc::new(Packed {
+            entries,
+            expanded: OnceLock::new(),
+        })))
+    }
+
+    /// Query the number of definitions without expanding compact programs.
+    pub fn len(&self) -> usize {
+        match &self.0 {
+            Storage::Source(source) => source.len(),
+            Storage::Packed(packed) => packed.entries.len(),
+        }
+    }
+
+    /// Whether there are no script definitions.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// Enumerate only the labels, including during pack validation.
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.labels()
+    }
+
+    // Regional patches edit individual labels. Going through DerefMut would
+    // rebuild every JSON tree, including the full split map index.
+    fn writable(&mut self) -> &mut Storage {
+        if let Storage::Packed(packed) = &mut self.0 {
+            if let Some(unique) = Arc::get_mut(packed) {
+                unique.expanded.take();
+            } else {
+                let _ = self.deref_mut();
+            }
+        }
+        &mut self.0
+    }
+
+    /// Replace one definition, returning its previous contents.
+    pub fn insert(&mut self, key: String, value: Value) -> Option<Value> {
+        match self.writable() {
+            Storage::Source(source) => source.insert(key, value),
+            Storage::Packed(packed) => Arc::get_mut(packed)?
+                .entries
+                .insert(key, Body::from(value))
+                .map(Body::into_value),
+        }
+    }
+
+    /// Remove a definition without expanding its neighbors.
+    pub fn remove(&mut self, key: &str) -> Option<Value> {
+        match self.writable() {
+            Storage::Source(source) => source.remove(key),
+            Storage::Packed(packed) => Arc::get_mut(packed)?
+                .entries
+                .remove(key)
+                .map(Body::into_value),
+        }
+    }
+
+    /// Expand just the requested program for an in-place startup patch.
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Value> {
+        match self.writable() {
+            Storage::Source(source) => source.get_mut(key),
+            Storage::Packed(packed) => {
+                let body = Arc::get_mut(packed)?.entries.get_mut(key)?;
+                if let Body::Commands(program) = body {
+                    *body = Body::Other(program.value());
+                }
+                let Body::Other(value) = body else {
+                    unreachable!()
+                };
+                Some(value)
+            }
+        }
+    }
+
     /// Convert canonical command arrays into compact, independently loaded
     /// programs. Call after all authoring, validation and patching has finished.
     pub fn compact(&mut self) {
+        // Read-only authoring passes can have populated both the whole-table
+        // view and individual decoded labels. The bytes are still authoritative.
+        if let Storage::Packed(packed) = &mut self.0 {
+            if let Some(unique) = Arc::get_mut(packed) {
+                unique.expanded.take();
+                for body in unique.entries.values_mut() {
+                    if let Body::Commands(program) = body {
+                        program.source.take();
+                        program.code.take();
+                    }
+                }
+            }
+            return;
+        }
         let Storage::Source(source) = &mut self.0 else {
             return;
         };
@@ -141,18 +268,9 @@ impl MapScripts {
         }
         let entries = std::mem::take(source)
             .into_iter()
-            .map(|(label, value)| {
-                let body = match Program::pack(&value) {
-                    Some(program) => Body::Commands(program),
-                    None => Body::Other(value),
-                };
-                (label, body)
-            })
+            .map(|(label, value)| (label, Body::from(value)))
             .collect();
-        self.0 = Storage::Packed(Arc::new(Packed {
-            entries,
-            expanded: OnceLock::new(),
-        }));
+        *self = Self::packed(entries);
     }
 
     /// Look up one command sequence without decoding unrelated labels.
@@ -178,7 +296,9 @@ impl MapScripts {
         match &self.0 {
             Storage::Source(source) => source.get(label),
             Storage::Packed(packed) => match packed.entries.get(label)? {
-                Body::Commands(program) => Some(program.source.get_or_init(|| program.value())),
+                Body::Commands(program) => Some(program.source.get_or_init(|| {
+                    Program::source_value(&program.decode())
+                })),
                 Body::Other(value) => Some(value),
             },
         }
@@ -197,6 +317,14 @@ impl MapScripts {
     }
 }
 
+impl<K: AsRef<str> + ?Sized> std::ops::Index<&K> for MapScripts {
+    type Output = Value;
+
+    fn index(&self, label: &K) -> &Value {
+        self.get(label.as_ref()).expect("missing script label")
+    }
+}
+
 impl Deref for MapScripts {
     type Target = Source;
 
@@ -204,12 +332,13 @@ impl Deref for MapScripts {
         match &self.0 {
             Storage::Source(source) => source,
             Storage::Packed(packed) => packed.expanded.get_or_init(|| {
+                let _span = crate::pack_load_trace::Span::new("pack.expand_scripts");
                 packed
                     .entries
                     .iter()
                     .map(|(label, body)| {
                         let value = match body {
-                            Body::Commands(program) => program.value(),
+                            Body::Commands(program) => Program::source_value(&program.decode()),
                             Body::Other(value) => value.clone(),
                         };
                         (label.clone(), value)
@@ -222,8 +351,18 @@ impl Deref for MapScripts {
 
 impl DerefMut for MapScripts {
     fn deref_mut(&mut self) -> &mut Source {
-        if matches!(self.0, Storage::Packed(_)) {
-            self.0 = Storage::Source(Source::clone(self));
+        if let Storage::Packed(packed) = &mut self.0 {
+            let source = if let Some(unique) = Arc::get_mut(packed) {
+                unique.expanded.take().unwrap_or_else(|| {
+                    std::mem::take(&mut unique.entries)
+                        .into_iter()
+                        .map(|(label, body)| (label, body.into_value()))
+                        .collect()
+                })
+            } else {
+                Source::clone(self)
+            };
+            self.0 = Storage::Source(source);
         }
         let Storage::Source(source) = &mut self.0 else {
             unreachable!()
@@ -235,6 +374,14 @@ impl DerefMut for MapScripts {
 impl From<Source> for MapScripts {
     fn from(source: Source) -> Self {
         Self(Storage::Source(source))
+    }
+}
+
+impl Extend<(String, Value)> for MapScripts {
+    fn extend<T: IntoIterator<Item = (String, Value)>>(&mut self, entries: T) {
+        for (label, body) in entries {
+            self.insert(label, body);
+        }
     }
 }
 
@@ -255,7 +402,10 @@ impl Clone for MapScripts {
 
 impl Serialize for MapScripts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.deref().serialize(serializer)
+        match &self.0 {
+            Storage::Source(source) => source.serialize(serializer),
+            Storage::Packed(packed) => packed.entries.serialize(serializer),
+        }
     }
 }
 

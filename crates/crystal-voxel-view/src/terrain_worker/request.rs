@@ -8,6 +8,8 @@ use std::sync::Arc;
 pub(crate) struct Frame {
     #[serde(default)]
     snow_ground: Option<bool>,
+    #[serde(default)]
+    canopy_stage: u8,
     active: bool,
     map: String,
     source_size: Option<[u32; 2]>,
@@ -194,6 +196,7 @@ impl Frame {
             .collect();
         Self {
             snow_ground: frame.snow_ground,
+            canopy_stage: frame.canopy_stage as u8,
             active: frame.active,
             map: frame.map_id.to_string(),
             source_size: frame.source_map_size_core_tiles.map(|v| v.to_array()),
@@ -307,6 +310,12 @@ impl Frame {
         }
         let frame = VisualWorldFrame {
             snow_ground: self.snow_ground,
+            canopy_stage: match self.canopy_stage {
+                0 => CanopyStage::Bloom,
+                1 => CanopyStage::Fruit,
+                2 => CanopyStage::Bare,
+                _ => return Err("invalid canopy stage".into()),
+            },
             active: self.active,
             map_id: Arc::from(self.map.as_str()),
             source_regions: self

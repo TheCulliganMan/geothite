@@ -1,13 +1,13 @@
-//! External generated NPC UV paintings. Pixels never enter the tracked catalog.
+//! Decode each character painting on demand from the selected artwork source.
 use std::{
     collections::BTreeMap,
     sync::{Mutex, OnceLock},
 };
 
-pub(crate) struct Texture {
-    pub size: (u32, u32),
-    pub rgba: Vec<u8>,
-}
+pub(crate) use crate::npc_painting::{Texture, decode};
+#[cfg(test)]
+use crate::npc_painting::normalize_npc_texture;
+
 pub(crate) struct CachedTexture {
     png: Mutex<Option<Vec<u8>>>,
     decoded: OnceLock<Texture>,
@@ -46,30 +46,6 @@ static TEXTURES: OnceLock<BTreeMap<String, CachedTexture>> = OnceLock::new();
 #[cfg(not(target_arch = "wasm32"))]
 static NATIVE_TEXTURES: OnceLock<BTreeMap<String, (std::path::PathBuf, OnceLock<Texture>)>> =
     OnceLock::new();
-
-pub(crate) fn decode(bytes: &[u8]) -> Result<Texture, String> {
-    if bytes.len() > 4 * 1024 * 1024 {
-        return Err("NPC texture exceeds 4 MiB".into());
-    }
-    let mut reader =
-        image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(2048);
-    limits.max_image_height = Some(2048);
-    limits.max_alloc = Some(16 * 1024 * 1024);
-    reader.limits(limits);
-    let image = reader.decode().map_err(|e| e.to_string())?;
-    if image.width() != image.height() || image.width() < 128 {
-        return Err("NPC UV painting must be square and at least 128px".into());
-    }
-    let image = image
-        .resize_exact(512, 512, image::imageops::FilterType::Lanczos3)
-        .into_rgba8();
-    Ok(Texture {
-        size: (512, 512),
-        rgba: image.into_raw(),
-    })
-}
 
 pub(crate) fn install(textures: BTreeMap<String, CachedTexture>) -> Result<(), String> {
     require_complete(&textures)?;
@@ -113,7 +89,7 @@ pub(crate) fn get(name: &str) -> Option<&'static Texture> {
                         .join(format!("people/npc-textures/{name}.png"));
                     // Verify the complete roster without decoding/resampling every
                     // unused portrait on the first visible character's frame.
-                    std::fs::File::open(&path).unwrap_or_else(|error| {
+                    crate::native_artwork::open(&path).unwrap_or_else(|error| {
                         panic!("read character painting {}: {error}", path.display())
                     });
                     (name.to_owned(), (path, OnceLock::new()))
@@ -130,39 +106,15 @@ pub(crate) fn get(name: &str) -> Option<&'static Texture> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_native(path: &std::path::Path) -> Texture {
-    use std::io::Read;
     let _trace =
         crate::loading_trace::span("actor.load_painting", || serde_json::json!({"path":path}));
-    let file = std::fs::File::open(path)
-        .unwrap_or_else(|error| panic!("read character painting {}: {error}", path.display()));
-    let mut bytes = Vec::new();
-    file.take(4 * 1024 * 1024 + 1)
-        .read_to_end(&mut bytes)
+    let bytes = crate::native_artwork::open(path)
+        .and_then(|file| file.read(4 * 1024 * 1024))
         .unwrap_or_else(|error| panic!("read character painting {}: {error}", path.display()));
     // The original decoder, resampling filter and validation remain exact.
     // Corrupt/incompatible used artwork fails explicitly; never substitute it.
     decode(&bytes)
         .unwrap_or_else(|error| panic!("invalid character painting {}: {error}", path.display()))
-}
-
-/// Normalize resolution for upload/bundling without altering UV coordinates.
-pub fn normalize_npc_texture(bytes: &[u8]) -> Result<Vec<u8>, String> {
-    use image::ImageEncoder;
-    let texture = decode(bytes)?;
-    let mut output = Vec::new();
-    image::codecs::png::PngEncoder::new_with_quality(
-        &mut output,
-        image::codecs::png::CompressionType::Best,
-        image::codecs::png::FilterType::Adaptive,
-    )
-    .write_image(
-        &texture.rgba,
-        texture.size.0,
-        texture.size.1,
-        image::ExtendedColorType::Rgba8,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(output)
 }
 
 #[cfg(test)]

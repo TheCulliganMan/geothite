@@ -219,6 +219,18 @@ impl AssetRoot {
         )?)
     }
 
+    /// Read a verified pack and the save identity of its original archive.
+    /// Returns errors for invalid paths, unreadable archives or invalid packs.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn load_verified_pack_with_identity(
+        &self,
+        relative_path: impl AsRef<Path>,
+    ) -> Result<(CompiledGamePack, SaveModpackIdentity)> {
+        let path = resolve_compiled_game_pack_data_path(self, relative_path.as_ref())?;
+        let (pack, identity, _) = packed_files::open(&path, false)?;
+        Ok((pack, identity))
+    }
+
     pub fn load_loaded_verified_compiled_game_pack(
         &self,
         relative_path: impl AsRef<Path>,

@@ -1,7 +1,12 @@
 //! Register mineral detail on the completed three-dimensional surface.
 use super::*;
-use crate::minnesota::{self, SnowLine, habitat::Habitat};
+use crate::minnesota::habitat::{self, Habitat};
+use crate::minnesota::{self, SnowLine};
 use bevy::prelude::Vec2;
+
+pub(super) fn local_geology(map: &str) -> bool {
+    minnesota::route(map) || matches!(map, "MnDuluth" | "MnBrainerd" | "MnBemidji")
+}
 
 /// Register after the last slope deformation. Winter coverage uses the
 /// original position in the owning map, even on a connected map's shoulder.
@@ -11,7 +16,7 @@ pub(super) fn finish_on_map(
     frame: &VisualWorldFrame,
 ) {
     let regional = |map: &str| {
-        minnesota::route(map)
+        local_geology(map)
             || !matches!(SnowLine::for_ground(frame.snow_ground, map), SnowLine::Clear)
     };
     let local = regional(&frame.map_id) || frame.source_regions.iter().any(|r| regional(&r.map_id));
@@ -35,6 +40,7 @@ fn register(
     // transform and melt line so fractional samples still vary by vertex.
     let mut last_tile = None;
     let mut tile_origin = Vec2::ZERO;
+    let mut rock_origin = Vec2::ZERO;
     let mut snow = SnowLine::Clear;
     let mut mineral = 0.;
     for (i, (position, uv)) in surface.positions.iter().zip(&mut surface.uvs).enumerate() {
@@ -66,10 +72,11 @@ fn register(
                 tile_origin = frame.scenery_grid_origin_at(col, row).as_vec2();
                 let owner = frame.scenery_map_at(col, row);
                 snow = SnowLine::for_ground(frame.snow_ground, owner);
-                mineral = if minnesota::route(owner) {
+                rock_origin = tile_origin + Vec2::from_array(habitat::origin(owner));
+                mineral = if local_geology(owner) {
                     let local = Vec2::new(col as f32 + 0.5, row as f32 + 0.5) + tile_origin;
                     // Continuous pigment ramp in voxel_surface. Zero retains
-                    // the original bed on an adjacent non-route surface.
+                    // the original bed in adjacent unclassified terrain.
                     match Habitat::at(owner, local.to_array()) {
                         Habitat::Iron => 0.25,
                         Habitat::Bluffs | Habitat::Bottomland => 0.5,
@@ -84,10 +91,23 @@ fn register(
             let cover = snow.cover((source + tile_origin).to_array());
             // Preserve the linear shading and register every vertex of a
             // face together, including bare stone along the melting edge.
-            let [r, g, b, a] = surface.colors[i];
-            let value = 0.2126 * r / 0.35 + 0.7152 * g / 0.245 + 0.0722 * b / 0.12;
-            surface.colors[i] = [value, cover, mineral, a];
-            uv[1] -= 40000.;
+            let [red, green, blue, alpha] = surface.colors[i];
+            let value = 0.2126 * red / 0.35 + 0.7152 * green / 0.245 + 0.0722 * blue / 0.12;
+            // The regional shader uses red only for contact shadow,
+            // saturating before white. Reserve values above white for
+            // windblown trail dust on the final walkable stone.
+            let shade = if mineral > 0. { value.min(1.) } else { value };
+            surface.colors[i] = [shade, cover, mineral, alpha];
+            if mineral > 0. {
+                // One continuous register across connected streets and routes.
+                // Melt lines above are local to the owning map. Cracks and
+                // strata follow the final position, including the wall inset.
+                let p = placed - Vec2::new(g.origin_x, g.origin_z)
+                    + rock_origin * Vec2::new(g.tile_width, g.tile_height);
+                *uv = [-10_000. - p.x, -80_000. - p.y];
+            } else {
+                uv[1] -= 40_000.;
+            }
         }
     }
 }
@@ -225,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn live_snow_covers_mankato_and_route3_canyon_caps_and_thaw_restores_the_clear_material() {
+    fn thaw_preserves_route_geology_but_releases_the_mankato_snow_material() {
         let g = GridGeometry {
             width: 12, height: 12, tile_width: 8., tile_height: 8.,
             origin_x: 0., origin_z: 0.,
@@ -247,15 +267,24 @@ mod tests {
             assert_eq!(winter.positions, clear.positions);
             assert_eq!(winter.normals, clear.normals);
             assert_eq!(winter.indices, clear.indices);
+            let offset = habitat::origin(map);
+            let mineral = if minnesota::route(map) { 0.5 } else { 0. };
             for (winter_uv, clear_uv) in winter.uvs.iter().zip(&clear.uvs) {
                 assert_eq!(winter_uv[0], clear_uv[0]);
-                assert_eq!(winter_uv[1], clear_uv[1]-40000.);
+                assert_eq!(winter_uv[1], clear_uv[1] - 40_000. - offset[1] * g.tile_height);
             }
-            assert!(winter.colors.iter().all(|rgba| rgba[1]==1.&&rgba[2]==0.));
+            assert!(winter.colors.iter().all(|rgba| rgba[1] == 1. && rgba[2] == mineral));
             frame.snow_ground = Some(false);
             let mut thawed = rock.clone();
             finish_on_map(&mut thawed, &g, &frame);
-            assert_eq!(thawed, clear);
+            if minnesota::route(map) {
+                for color in &mut winter.colors {
+                    color[1] = 0.;
+                }
+                assert_eq!(thawed, winter);
+            } else {
+                assert_eq!(thawed, clear);
+            }
             frame.map_id = "MnMankatoGym".into();
             frame.snow_ground = Some(true);
             let mut indoor = rock.clone();

@@ -155,7 +155,21 @@ fn gravel_patches([x, z]: [i32; 2], snow: f32, put: &mut impl FnMut([f32; 4], [C
             .zip(border)
             .filter_map(|(d, on)| on.then_some(d))
             .fold(16., f32::min);
-        gravel_color(u, v, edge, snow)
+        let mut color = gravel_color(u, v, edge, snow);
+        if (16..48).contains(&x) && (56..60).contains(&z) {
+            // The lower walk is compacted down the middle. Damp fines
+            // collect against the buildings and at the uneven verge.
+            let grit = sample_field(u / 2.4, v / 1.73, |sx, sy| {
+                (variation(sx, sy) % 43) as f32 / 42.
+            });
+            let rim = (1. - edge / (3.8 + grit * 3.)).clamp(0., 1.);
+            let fleck = (grit - 0.5) * 0.17;
+            let tone = (fleck - rim * (0.36 - 0.12 * grit)) * (1. - snow);
+            for channel in &mut color[..3] {
+                *channel *= 1. + tone;
+            }
+        }
+        color
     };
     for j in 0..4 {
         for i in 0..4 {

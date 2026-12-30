@@ -6,10 +6,14 @@ use crossterm::{
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::AssetRoot;
+#[cfg(test)]
+use crystal_assets::read_loaded_verified_compiled_game_pack;
 use crystal_bevy::VisibleShellController as RuntimeGameShell;
 use crystal_core::input::GameButton;
-use crystal_runtime::{CrystalRuntime, RuntimeCompiledScriptCursor};
+#[cfg(test)]
+use crystal_runtime::CrystalRuntime;
+use crystal_runtime::{RuntimeCompiledScriptCursor, StreamingPack};
 use geothite::{
     PaintedRenderer, RuntimeTextRenderer, TerminalAction, TerminalCanvas, TerminalUi, TextSnapshot,
     TuiTheme, map_key_event, render_snapshot_text,
@@ -56,14 +60,15 @@ fn main() -> Result<()> {
         .canonicalize()
         .with_context(|| format!("resolve game content pack {}", options.pack.display()))?;
     let asset_root = AssetRoot::new(pack.parent().context("content pack path has no parent")?);
-    let loaded = read_loaded_verified_compiled_game_pack(&pack)
-        .with_context(|| format!("load game content pack {}", pack.display()))?;
+    let runtime = StreamingPack::open(&pack)
+        .with_context(|| format!("load game content pack {}", pack.display()))?
+        .into_runtime(&asset_root)?
+        .compact_for_play();
     let painter = if options.command == Command::Play {
-        PaintedRenderer::from_pack_assets(loaded.pack().runtime_files())
+        PaintedRenderer::from_runtime_assets(runtime.presentation_assets())
     } else {
         PaintedRenderer::default()
     };
-    let runtime = CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?;
     if options.command != Command::Dump
         && let Some(destination) = options.load.as_ref().or(options.save.as_ref())
     {

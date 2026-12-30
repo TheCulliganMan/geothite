@@ -4,12 +4,21 @@ A Rust implementation of Pokémon Crystal with browser and desktop clients,
 multiplayer, and classic and 3D graphics. Game logic, rendering, audio, and
 networking are implemented in this repository.
 
-**[Play North Star](https://geothite.ryanculligan.com/#play)** in classic 2D.
+**[Play North Star](https://geothite.ryanculligan.com/#play)** starts in classic
+2D on first use. In a dual-view release, open the arrow beside **Play** to
+choose **Play in 3D** or **Play in 2D**. The browser remembers your choice.
 The browser game, Northwoods Pokédex, Sound Explorer and
 [desktop downloads](#play-from-a-download) share one homepage. Choose
 **Continue** to resume a compatible local save or **New Game** to begin.
 Switching tools keeps the game open. Use `/#play/multiplayer` for online
-play. Old 3D and terminal links open the 2D game.
+play. The direct 3D links are `/#play/3d` and `/#play/multiplayer/3d`.
+
+Use **2D** and **3D** above the game, **Settings → 3D view**, or **F3**.
+The browser downloads the extra renderer, workers and artwork only when
+you choose 3D. From the title screen, a first switch loads it immediately.
+During play, return to the map and choose **Save & switch** to resume there.
+You can then switch in place for the rest of the session. If WebGPU startup
+fails, choose **Try 3D with WebGL** or **Open in 2D** to use the same save.
 
 **[North Star outings](planning/minnesota/outings.md)** expand the Minnesota
 journey. Once you have a partner, open **Start → Outings** to camp with your
@@ -20,11 +29,11 @@ On the Outings grid, **Start** opens the Daybook with shortcuts to each
 activity. Press **Select** there to see your cabin trophies and the next
 goal for each one.
 
-The [Windows, macOS and Linux downloads](#play-from-a-download) run the
-standalone 2D game. For development, see [local setup](docs/game-content.md#northstar-website).
+The [Windows, macOS and Linux downloads](#play-from-a-download) run offline.
+For development, see [local setup](docs/game-content.md#northstar-website).
 For a code edit, start with [building one component](#building-one-component).
 
-**Local Minnesota 3D builds** use the pack's regional artwork for creature
+**Minnesota 3D** uses the pack's regional artwork for creature
 models in the field, on the water and in battles. Party and Pokédex portraits
 turn in place. On desktop, press F3 for classic graphics. Set
 `GEOTHITE_REDUCED_MOTION=1` to reduce optional movement. The browser reads
@@ -461,7 +470,7 @@ user direction and removed from the active sources and rail-stop plan.
 The two native timetables now list the five approved stops. This retains the
 St. Paul facade/waterfront repair, Staples' supplies, Split Rock's clinic/PC,
 fishing homes, shore gate and Winona depot lineage.
-In local builds with 3D enabled, press F3 on desktop to switch to classic
+In builds with 3D enabled, press F3 on desktop to switch to classic
 pixel art. Both views share the same game state and save.
 The 719-map interior branch is now **preserved history, not an approved new
 publication parent**: it retains the obsolete coast/Gunflint geometry. Current
@@ -790,7 +799,7 @@ remains in progress.
 
 ## Features
 
-- Classic 2D in production, with optional local 3D and terminal clients.
+- Classic 2D, optional 3D and separate terminal clients.
 - Keyboard, touch, and gamepad controls with responsive browser layouts.
 - Shared-world multiplayer, player chat, battle invitations, and trading.
 - Browser saves tied to a persistent player identity.
@@ -813,7 +822,11 @@ bookmarks redirect to `/#play/2d`.
 
 #### Play from a download
 
-On the Northstar homepage, open **Downloads** for the standalone 2D game.
+On the Northstar homepage, open **Downloads**. Releases marked **2D & 3D**
+include both views in one installer for each platform. New installations
+start in 2D. Press **F3** or the top gamepad face button to switch during
+play, or select **Graphics** in **Desktop Settings**. The game remembers
+your choice and uses the same save in both views.
 Desktop play is single-player. The web player retains multiplayer and chat.
 The desktop app starts offline. On a normal launch, it checks for signed
 releases in the background. It checks again after six hours and retries
@@ -822,7 +835,7 @@ Saves stay in the user's data folder. An older browser profile and its saves
 remain separate.
 
 Press **F2** or choose **Options → Desktop Settings**. On a Mac, use either
-**Settings** menu or **Command + ,**. Press **Down** three times to reach
+**Settings** menu or **Command + ,**. Select
 **Automatic Updates**. It defaults to On. **Enter** toggles it.
 One row below, **Check for Updates** works even with automatic checks off.
 The panel shows the running version, download progress and check time.
@@ -832,7 +845,7 @@ or **Later**. Use **Tab** or controller **Select** to focus the card, then
 in Desktop Settings waits for a successful overworld save. Turning off automatic
 checks leaves completed downloads available on the next launch.
 
-In the standalone 2D app, **Overworld view** defaults to **Classic** (160×144).
+In 2D, overworld framing defaults to **Classic** (160×144).
 Choose **Expanded** to show more of the map as the window grows. The setting
 persists across launches. Battles and full-screen menus retain their original framing.
 
@@ -1095,7 +1108,7 @@ Display & controls** to change the button size, move the D-pad to the right,
 or turn off on-screen controls when using a keyboard or gamepad. Choose
 **Done** to remember the layout in this browser.
 
-In local builds with **3D** enabled, rotate and zoom the field camera. The 3D view
+In **3D**, drag to rotate the field camera and scroll or pinch to zoom. The 3D view
 also animates battle models and menu portraits. Dialogue, commands, health
 bars and other interface elements stay anchored to the screen. **Settings →
 Reset 3D camera** restores the initial angle and zoom and leaves first person.
@@ -1303,7 +1316,8 @@ after changing a public API. A check skips linking, so go directly to
 Add `--timings` to a normal Cargo build to see where it spends time.
 
 For browser work, `just web-build renderer` compiles only the 2D WebGL client
-using `wasm-dev`. Choose `audio` for the Rust worker or `browser` for both.
+using `wasm-dev`. Choose `voxel` for both 3D backends, CPU workers and
+artwork, `audio` for the Rust synth or `browser` for the full set.
 `just web-refresh target/dialogue-overhaul-2d-web renderer` regenerates the
 selected bindings in an existing, unversioned local preview. Reload the page
 after it finishes. Use the same `CARGO_TARGET_DIR` as the initial build.

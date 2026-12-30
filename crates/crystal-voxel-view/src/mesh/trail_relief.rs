@@ -43,7 +43,9 @@ impl Plot<'_, '_> {
         };
         if !allowed
             || tile.priority
-            || self.claimed.get(i).is_some_and(Option::is_some)
+            || self.claimed.get(i).is_some_and(|claim| {
+                claim.is_some_and(|label| label != crate::mesh::public_courts::FLOOR)
+            })
             || !self.surface.heights[i].is_finite()
             || self.surface.frame.source_region_at(p.x as u32, p.y as u32) != self.region
             || matches!(tile.source.tileset_id.as_ref(),

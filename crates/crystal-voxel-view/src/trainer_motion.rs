@@ -358,6 +358,7 @@ pub(crate) struct Gesture {
     pub(crate) shift: f32,
     pub(crate) dip: f32,
     pub(crate) look: f32,
+    pub(crate) iris: f32,
     pub(crate) nod: f32,
     pub(crate) shoulder: f32,
     pub(crate) reach: [f32; 2],
@@ -369,6 +370,12 @@ impl TrainerPose {
     /// new facing. The authored gaze takes over as soon as the turn settles.
     pub(crate) fn gaze(self) -> f32 {
         (self.eye_lead * 5. + self.lead * 1.45).clamp(-1., 1.)
+    }
+
+    /// The turn and braking effort that have reached the shoulders. Use the
+    /// same settling time as the hands, even after the feet have stopped.
+    pub(crate) fn follow_through(self) -> (f32, f32) {
+        self.recovery.map_or((self.lead, 0.), |r| (r.turn, r.brake))
     }
 
     /// Ease the studio rig into its speaking gesture on the same cadence as
@@ -497,7 +504,17 @@ impl TrainerPose {
             .map_or(1., |rest| ease((rest + 0.3 - t) / 0.3));
         let load = hold(0., 0.88, interval - 0.35, 1.1);
         let look = hold(0.55, 0.33, 2.22, 0.58);
+        // The eyes find the next point first. As the head catches up the
+        // iris returns to center, with the opposite lead on release. Use
+        // the same beat as the neck so an interrupted glance cannot drift.
+        let target = hold(0.43, 0.105, 1.69, 0.13);
+        let iris = side * (target - look) * (0.56 + 0.19 * self.variation)
+            * self.at_rest() * (1. - self.attention.y) * available;
         let follow = hold(0.7, 0.45, 2.42, 0.67);
+        // Lead with the chin, then give the bearing back to the neck as
+        // the shoulders catch up. The eyes stay on the same point through
+        // the hold and can return before the torso finishes unwinding.
+        let neck = 1.09 * look - 0.26 * follow;
         let adjusting = (side > 0.) == (self.variation < 0.5);
         let hand = if adjusting {
             available * hold(1.35, 0.52, 2.98, 0.8)
@@ -518,7 +535,8 @@ impl TrainerPose {
                 * quiet
                 + turn_balance,
             dip: 0.009 * (4. * load * (1. - load)) + (self.steps[0].y + self.steps[1].y) * 0.24,
-            look: quiet * (glance * look + self.attention.x - follow_player),
+            look: quiet * (glance * neck + self.attention.x - follow_player),
+            iris,
             nod: quiet * (0.055 * hand + 0.035 * hold(0.54, 0.19, 1.01, 0.27) + 0.21 * notice),
             shoulder: quiet * (glance * follow * 0.30 + follow_player),
             reach,
@@ -590,6 +608,7 @@ fn throw_gesture(progress: f32) -> Gesture {
         dip: 0.035 * gather + 0.012 * follow,
         look: -shoulder * 0.94,
         nod: 0.045 * gather - 0.065 * drive + 0.04 * follow,
+        iris: 0.,
         shoulder,
         reach: [0.18 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
         signal: [0.28 * guard, 0.32 * wind + 0.96 * drive],
@@ -631,6 +650,7 @@ fn battle_gesture(side: VisualBattleSide, seconds: f32, period: f32, phase: f32)
         look: -shoulder * 0.94,
         nod: 0.075 * pulse(0.08, contact - 0.22, contact) - 0.048 * extend + 0.04 * recover
             - 0.02 * ready,
+        iris: 0.,
         reach,
         signal,
     }
@@ -987,6 +1007,18 @@ mod tests {
                 last = next;
             }
         }
+    }
+
+    #[test]
+    fn an_idle_glance_leads_the_head_then_yields_to_a_visitor() {
+        let pose = TrainerPose::default();
+        let start = pose.gesture(0.54, 5.2, 0., 0.15);
+        assert!(start.iris > 0.5 && start.look.abs() < 0.001);
+        let hold = pose.gesture(1.2, 5.2, 0., 0.15);
+        assert!(hold.look > 0.2 && hold.iris.abs() < 0.001);
+        assert!(pose.gesture(1.73, 5.2, 0., 0.15).iris < -0.4);
+        let focused = TrainerPose { attention: Vec2::new(0.35, 1.), ..pose };
+        assert_eq!(focused.gesture(0.54, 5.2, 0., 0.15).iris, 0.);
     }
 
     #[test]

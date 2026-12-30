@@ -1,6 +1,7 @@
 //! Individual woodland plants scattered through the union of native tree plots.
 //! Legacy maps use their original CC0 Quaternius plants. Minnesota uses the
 //! authored seasonal plant and fallen timber models below the canopy.
+mod saplings;
 mod windfall;
 
 use crate::{
@@ -401,32 +402,67 @@ pub(crate) fn append(
     for plant in plants(plot, base, coordinates) {
         let variant = appearance(&plant, family, plot, coordinates);
         let source = prototypes[variant].get_or_init(|| prototype(variant));
-        let first = mesh.positions.len() as u32;
-        let normals = Mat3::from_quat(plant.transform.rotation)
-            * Mat3::from_diagonal(plant.transform.scale.recip());
-        mesh.positions.extend(source.positions.iter().map(|&p| {
-            plant
-                .transform
-                .transform_point(Vec3::from_array(p))
-                .to_array()
-        }));
-        mesh.normals.extend(
-            source
-                .normals
-                .iter()
-                .map(|&n| (normals * Vec3::from_array(n)).normalize().to_array()),
-        );
-        mesh.colors.extend_from_slice(&source.colors);
-        mesh.uvs.extend(source.uvs.iter().map(|&uv| {
-            if uv[0] == NATIVE_SWAY_TAG {
-                [uv[0], uv[1] * plant.transform.scale.y]
-            } else {
-                uv
-            }
-        }));
-        mesh.indices
-            .extend(source.indices.iter().map(|&i| first + i));
+        append_plant(mesh, source, plant.transform, variant >= BOTANICAL);
     }
+}
+
+/// Keep a cuttable tree distinct from the tall surrounding forest. The
+/// whole crown fits within its own plot, including the authored lean.
+pub(crate) fn append_cuttable(
+    mesh: &mut SurfaceMeshData,
+    [west, east, north, south]: [f32; 4],
+    height: f32,
+    tree: Tree,
+    [x, z]: [i32; 2],
+) -> bool {
+    let Some(index) = saplings::variant(tree) else { return false };
+    let Some(source) = saplings::prototype(index) else { return false };
+    let top = source.positions.iter().map(|p| p[1]).fold(0., f32::max);
+    if top <= 0. {
+        return false;
+    }
+    let transform = Transform {
+        translation: Vec3::new((west + east) * 0.5, 0., (north + south) * 0.5),
+        rotation: Quat::from_rotation_y(seed(x, z, 19) * std::f32::consts::TAU),
+        scale: Vec3::new(
+            (east - west) * 0.49,
+            height * (0.9 + seed(x, z, 71) * 0.1) / top,
+            (south - north) * 0.49,
+        ),
+    };
+    append_plant(mesh, &source, transform, true);
+    true
+}
+
+fn append_plant(
+    mesh: &mut SurfaceMeshData,
+    source: &SurfaceMeshData,
+    transform: Transform,
+    botanical: bool,
+) {
+    let first = mesh.positions.len() as u32;
+    let normals = Mat3::from_quat(transform.rotation)
+        * Mat3::from_diagonal(transform.scale.recip());
+    mesh.positions.extend(source.positions.iter().map(|&p| {
+        transform.transform_point(Vec3::from_array(p))
+            .to_array()
+    }));
+    mesh.normals.extend(
+        source
+            .normals
+            .iter()
+            .map(|&n| (normals * Vec3::from_array(n)).normalize().to_array()),
+    );
+    mesh.colors.extend_from_slice(&source.colors);
+    mesh.uvs.extend(source.uvs.iter().map(|&uv| {
+        if uv[0] == NATIVE_SWAY_TAG || botanical {
+            [uv[0], uv[1] * transform.scale.y]
+        } else {
+            uv
+        }
+    }));
+    mesh.indices
+        .extend(source.indices.iter().map(|&i| first + i));
 }
 #[cfg(test)]
 mod tests {
@@ -610,7 +646,10 @@ mod tests {
                 assert!(mesh.uvs.iter().all(|&uv| uv == [0.; 2]));
             } else {
                 assert!(mesh.uvs.iter().all(|&[role, bend]| {
-                    role == NATIVE_SWAY_TAG && bend.is_finite() && bend >= 0.
+                    let live_shoot = variant >= BOTANICAL && crate::foliage::calendar::Leaf::ALL
+                        .iter()
+                        .any(|species| role == species.tag(0.));
+                    (role == NATIVE_SWAY_TAG || live_shoot) && bend.is_finite() && bend >= 0.
                 }));
             }
             assert!(mesh.colors.iter().all(|c| c[3] == 1.));

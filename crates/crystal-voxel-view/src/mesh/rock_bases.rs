@@ -19,22 +19,27 @@ pub(super) fn round_geometry(
     if !mesh.solid.uvs.iter().any(|uv| uv[0] < -9000.) {
         return;
     }
+    let route = crate::minnesota::route(map);
     let mut corners = Vec::new();
     let mut patches = Vec::new();
     for (i, cell) in cells.iter().enumerate() {
         let source = &cell.source;
-        if !matches!(source.tileset_id.as_ref(), "johto" | "johto_modern")
-            || source.metatile_id != 0x0a
-        {
+        if !matches!(source.tileset_id.as_ref(), "johto" | "johto_modern") {
             continue;
         }
-        let inward = match (source.subtile_column, source.subtile_row) {
-            (0, 0) => Vec2::new(1., 1.),
-            (3, 0) => Vec2::new(-1., 1.),
-            (0, 3) => Vec2::new(1., -1.),
-            (3, 3) => Vec2::new(-1., -1.),
-            _ => continue,
-        };
+        // Identify an outer tip, a reentrant elbow, or a small return
+        // sharing its block with a tree or sign. The neighborhood below
+        // must confirm both the mineral quadrant and the exposed edges.
+        let (x, z) = (source.subtile_column, source.subtile_row);
+        let tip = (source.metatile_id, x, z);
+        let elbow = route && matches!(tip, (0x6e, 0, 3) | (0x6f, 3, 3));
+        let corner = route && matches!(tip, (0x6a, 0, 0) | (0x6b, 3, 0) | (0x6c, 0, 3) | (0x6d, 3, 3));
+        let block = matches!(tip, (0x0a, 0 | 3, 0 | 3));
+        let small = route && matches!(tip, (0x71, 1..=2, 1) | (0x71, 2..=3, 0));
+        if !block && !corner && !elbow && !small {
+            continue;
+        }
+        let inward = Vec2::new(1. - 2. * f32::from(x % 2), 1. - 2. * f32::from(z % 2));
         let cx = i % g.width;
         let cz = i / g.width;
         let height = shapes[i].surface_height(g.tile_height);
@@ -53,17 +58,16 @@ pub(super) fn round_geometry(
                 }
                 let ni = z as usize * g.width + x as usize;
                 let s = &cells[ni].source;
+                let claim = mesh.authored_cells.get(ni).copied().flatten();
                 s.tileset_id == source.tileset_id
-                    && s.metatile_id == 0x0a
+                    && s.metatile_id == source.metatile_id
                     && s.subtile_column as isize
                         == source.subtile_column as isize + dx * inward.x as isize
                     && s.subtile_row as isize
                         == source.subtile_row as isize + dz * inward.y as isize
                     && (shapes[ni].surface_height(g.tile_height) - height).abs() < 0.001
-                    && mesh
-                        .authored_cells
-                        .get(ni)
-                        .is_none_or(|claim| claim.is_none())
+                    && (!route || super::outdoor_mountains::permanent(s, shapes[ni]))
+                    && (claim.is_none() || route && claim == Some("dungeon:connected-rock-terrain"))
             })
         });
         if !complete {
@@ -79,12 +83,16 @@ pub(super) fn round_geometry(
             nz as usize * g.width + cx,
             nz as usize * g.width + nx as usize,
         ];
-        if !neighbors.iter().all(|&ni| {
-            floor(cells[ni], shapes[ni], g)
-                && mesh
-                    .authored_cells
-                    .get(ni)
-                    .is_none_or(|claim| claim.is_none())
+        if !neighbors.iter().enumerate().all(|(side, &ni)| {
+            let claim = mesh.authored_cells.get(ni).copied().flatten();
+            if elbow && side < 2 {
+                super::outdoor_mountains::permanent(&cells[ni].source, shapes[ni])
+                    && matches!(claim, None | Some("dungeon:connected-rock-terrain"))
+            } else if route {
+                super::strata::dry_contact(cells[ni], shapes[ni], claim)
+            } else {
+                floor(cells[ni], shapes[ni], g) && claim.is_none()
+            }
         }) {
             continue;
         }
@@ -101,9 +109,13 @@ pub(super) fn round_geometry(
         let mut hash =
             (world_x as u32).wrapping_mul(0x9e3779b9) ^ (world_z as u32).wrapping_mul(0x85ebca6b);
         hash ^= hash >> 16;
-        let radius = g.tile_width.min(g.tile_height) * (0.70 + 0.25 * (hash & 1023) as f32 / 1023.);
-        corners.push((corner, inward, radius, height));
-        patches.push((cz * g.width + cx, neighbors[2]));
+        let variation = (hash & 1023) as f32 / 1023.;
+        let width = if route { 0.84 + 0.14 * variation } else { 0.70 + 0.25 * variation };
+        let radius = g.tile_width.min(g.tile_height) * width;
+        corners.push((corner, inward, radius, height, elbow));
+        if !elbow {
+            patches.push((cz * g.width + cx, neighbors[2]));
+        }
     }
     if corners.is_empty() {
         return;
@@ -113,11 +125,21 @@ pub(super) fn round_geometry(
             continue;
         }
         let original = Vec3::from_array(*p);
-        for &(corner, inward, radius, height) in &corners {
+        for &(corner, inward, radius, height, elbow) in &corners {
             if original.y < -0.01 || original.y > height + 0.01 {
                 continue;
             }
             let local = (original.xz() - corner) * inward;
+            if elbow {
+                // A little material collects between converging faces.
+                // Taper the displacement to zero inside one plot. The
+                // existing lawn extends underneath the entire fillet.
+                let t = (1. - local.length() / radius).max(0.);
+                let fill = radius * 0.245 * t * t;
+                p[0] -= inward.x * fill;
+                p[2] -= inward.y * fill;
+                continue;
+            }
             if local.x < -g.tile_width * 0.1
                 || local.y < -g.tile_height * 0.1
                 || local.x > radius
@@ -146,7 +168,9 @@ pub(super) fn round_geometry(
             }
         }
     }
-    new_bark::append_rock_floor_patches(&mut mesh.solid, map, cells, g, origin, &patches);
+    if !patches.is_empty() {
+        new_bark::append_rock_floor_patches(&mut mesh.solid, map, cells, g, origin, &patches);
+    }
 }
 
 #[cfg(test)]

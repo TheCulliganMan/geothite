@@ -27,6 +27,8 @@ mod iron_mine_left_verge;
 mod rock_faces;
 #[path = "ridge_steps.rs"]
 mod ridge_steps;
+#[path = "trail_edges.rs"]
+mod trail_edges;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -50,6 +52,9 @@ fn marais_bank(block: u16) -> Option<u16> {
 impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
+        if trail_edges::mixed(self.tileset, self.block) {
+            return trail_edges::cell(self.tileset, self.block, &self.glyphs, column, row);
+        }
         if let Some(plan) = ridge_steps::plan(self.tileset, self.block, &self.glyphs) {
             return plan.cell(self.block, column, row, glyph);
         }
@@ -843,15 +848,17 @@ pub(super) fn resolve<'a>(
         && let Some(sheet) = runtime.data().tilesets.get(name)
     {
         for (i, (drawing, art)) in result.iter_mut().zip(source.layout).enumerate() {
-            let target = rock_faces::surface(name, i as u16, art);
-            let steps = ridge_steps::plan(name, i as u16, art);
-            if target.is_none() && steps.is_none() {
+            let block = i as u16;
+            let Some(roles) = sheet.collision.get(&format!("{i:02x}")) else { continue };
+            if trail_edges::accepts(name, block, art, roles) {
+                *drawing = Some(Drawing { tileset: name, block, glyphs: *art });
                 continue;
             }
-            let Some(roles) = sheet.collision.get(&format!("{i:02x}")) else { continue };
-            if let Some(geometry) = target.and_then(|target| target.drawing(roles, native)) {
+            if let Some(geometry) = rock_faces::lake_margin(name, block, art, roles)
+                .or_else(|| rock_faces::surface(name, block, art)?.drawing(roles, native))
+            {
                 *drawing = Some(geometry);
-            } else if steps.is_some_and(|plan| plan.allows(roles)) {
+            } else if ridge_steps::plan(name, block, art).is_some_and(|plan| plan.allows(roles)) {
                 *drawing = Some(Drawing { tileset: name, block: i as u16, glyphs: *art });
             }
         }

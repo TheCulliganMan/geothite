@@ -5,11 +5,22 @@ use super::{
 };
 use crate::minnesota;
 
+#[path = "ground_blend/connections.rs"]
+mod connections;
 #[path = "ground_blend/shoulder.rs"]
 mod shoulder;
 
+// Adjacent pieces of one route already paint in the same continuous
+// coordinates. Keep city limits and connections to other routes distinct.
+fn same_ground(a: &str, b: &str) -> bool {
+    a == b
+        || (minnesota::route(a)
+            && minnesota::chunk(a).is_some_and(|area| minnesota::chunk(b) == Some(area)))
+}
+
 #[derive(Default, Clone)]
 pub(super) struct GroundBlend {
+    connections: Vec<connections::Connection>,
     edges: Vec<Edge>,
     cells: Vec<Vec<usize>>,
     materials: Vec<Option<GroundMaterial>>,
@@ -21,6 +32,9 @@ struct Edge {
     from: f32,
     to: f32,
     path_positive: bool,
+    // Turns at the north/south ends of an east-facing edge. A single
+    // segment owns each bend, including when viewed from the other side.
+    turns: [i8; 2],
     regional: bool,
     level: bool,
 }
@@ -92,6 +106,7 @@ impl GroundBlend {
     ) -> Self {
         use GroundMaterial::{Lawn, Path, Pavers};
         let mut result = Self {
+            connections: Vec::new(),
             edges: Vec::new(),
             cells: vec![Vec::new(); materials.len()],
             materials: materials.to_vec(),
@@ -125,7 +140,7 @@ impl GroundBlend {
                     let map = owner(col, row);
                     let neighbor = owner(other % g.width, other / g.width);
                     let regional = minnesota::outdoors(map);
-                    if map != neighbor && (regional || minnesota::outdoors(neighbor)) {
+                    if !same_ground(map, neighbor) && (regional || minnesota::outdoors(neighbor)) {
                         continue;
                     }
                     // Only the Minnesota stone finisher accepts square pavers.
@@ -141,6 +156,33 @@ impl GroundBlend {
                     }
                     let (w, e, n, s) = g.bounds(col, row);
                     let (line, from, to) = if axis == 0 { (e, n, s) } else { (s, w, e) };
+                    // A turn needs three matching quadrants and one odd
+                    // one, all meeting on the same tier. Leave diagonal
+                    // crossings, cliff breaks and square paving untouched.
+                    let turns = if axis == 0 && street == Path && regional {
+                        let end = |z: usize, here: usize, there: usize| {
+                            let j = z * g.width + col;
+                            if materials[j] != materials[j + 1]
+                                || !same_ground(map, owner(col, z))
+                                || !same_ground(map, owner(col + 1, z))
+                                || (heights[i][here] - heights[j][there]).abs() > 0.001
+                                || (heights[i][here] - heights[j + 1][3 - there]).abs() > 0.001
+                            {
+                                return 0;
+                            }
+                            match materials[j] {
+                                Some(Lawn) => 1,
+                                Some(Path) => -1,
+                                _ => 0,
+                            }
+                        };
+                        [
+                            if row > 0 { end(row - 1, 3, 2) } else { 0 },
+                            if row + 1 < g.height { end(row + 1, 2, 3) } else { 0 },
+                        ]
+                    } else {
+                        [0, 0]
+                    };
                     let index = result.edges.len();
                     result.edges.push(Edge {
                         axis,
@@ -148,6 +190,7 @@ impl GroundBlend {
                         from,
                         to,
                         path_positive,
+                        turns,
                         regional,
                         level: heights[i]
                             .iter()
@@ -172,7 +215,7 @@ impl GroundBlend {
                             let cell = z * g.width + x;
                             if regional && cell != i && cell != other {
                                 if !matches!(materials[cell], Some(Lawn | Path | Pavers))
-                                    || owner(x, z) != map
+                                    || !same_ground(map, owner(x, z))
                                 {
                                     continue;
                                 }

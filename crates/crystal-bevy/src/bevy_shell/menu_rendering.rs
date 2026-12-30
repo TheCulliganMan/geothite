@@ -4608,7 +4608,9 @@ fn visual_world_map_window(
                 .any(|kind| environment.eq_ignore_ascii_case(kind))
         });
     if enabled && !outdoor && cfg!(feature = "voxel-view") {
-        let halo = CLASSIC_SCROLL_HALO_TILES.max(32);
+        // Preserve the modeled room's context independently of the smaller
+        // classic browser surface, which only needs a scrolling LCD margin.
+        let halo: i16 = if cfg!(feature = "fullscreen-scaling") { 48 } else { 32 };
         let native = viewport_origin - IVec2::splat(i32::from(halo));
         return VisualWorldWindow {
             origin: IVec2::new(native.x.div_euclid(4) * 4, native.y.div_euclid(4) * 4),
@@ -4715,6 +4717,7 @@ fn render_playfield(
     };
     #[cfg(not(feature = "voxel-view"))]
     let visual_world_enabled = false;
+    let retain_classic_field = !visual_world_enabled && RETAINED_2D_SURFACES;
     #[cfg(feature = "voxel-view")]
     let visual_world_mode_unchanged = rendered.visual_world_enabled == visual_world_enabled
         && (runtime_shell.visible_battle_transition.is_none() || rendered.transition_modeled == modeled_entry);
@@ -5612,7 +5615,9 @@ fn render_playfield(
         && !capture_pokedex_active
         && (snapshot.battle.is_some() || terminal_battle_scene.is_some());
     #[cfg(feature = "voxel-view")]
-    if !battle_canvas_active && !visual_world_enabled {
+    // Classic battles draw their own LCD. Skip rig and arena extraction for
+    // players who have not selected 3D. Capture tools also inspect this frame.
+    if !visual_world_enabled && !(cfg!(feature = "location-tester") && battle_canvas_active) {
         commands.insert_resource(crystal_render_api::VisualBattleFrame::default());
     } else if let Err(error) = capture_presented_battle(
         &mut commands,
@@ -6334,7 +6339,7 @@ fn render_playfield(
     // The opaque battle LCD owns the whole viewport. Keep any existing field
     // surfaces for the handoff, but don't load or animate a hidden map. Leave
     // transitions, field signs and the voxel camera on the full staging path.
-    let field_hidden = cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))
+    let field_hidden = retain_classic_field
         && battle_canvas_active
         && desired_sign.is_none()
         && !runtime_debug_overlays_enabled();
@@ -6768,9 +6773,14 @@ fn render_playfield(
             .iter()
             .filter_map(|source| {
                 let art = tileset_art.cache.get(&source.art_key)?;
-                let classic = minnesota_field_ink::sheet(
-                    source, &art.transition_tiles, &art.metatile_layout, ground,
-                );
+                // The border resolver can select a neighboring map even
+                // outside its bounds. Let the first actual sample prepare
+                // that map's scenery, keeping the resolver authoritative.
+                let classic = LazyCell::new(move || {
+                    minnesota_field_ink::sheet(
+                        source, &art.transition_tiles, &art.metatile_layout, ground,
+                    )
+                });
                 Some((source.map.map_name.as_str(), (art, classic)))
             })
             .collect();
@@ -6778,17 +6788,17 @@ fn render_playfield(
         let mut field_priority = Vec::new();
         let mut banks = Vec::new();
 
-        // Keep the map layer as one retained sprite instead of 360 independent
-        // Bevy entities.  The old per-tile entity churn was the dominant cost on
-        // every camera step and was the reason the shell could fall to one FPS.
-        // Objects, player, dialog, and battle overlays remain separate layers.
-        rendered.bridge_scene = match bridge_source_overlay::scene_has_bridge(&render_sources) {
-            Ok(enabled) => enabled,
-            Err(error) => {
-                record_visible_render_error(&mut commands, &mut runtime_shell, error);
-                return;
-            }
-        };
+        // The visual key includes each source's installed blocks and
+        // tileset. A camera step alone cannot change bridge membership.
+        if rendered.map_visual_key != Some(map_visual_key) {
+            rendered.bridge_scene = match bridge_source_overlay::scene_has_bridge(&render_sources) {
+                Ok(enabled) => enabled,
+                Err(error) => {
+                    record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                    return;
+                }
+            };
+        }
         let mut bridge_viewport_tiles = Vec::new();
         let mut prairie_board_tiles = Vec::new();
         let mut transition_tiles = Vec::new();
@@ -6797,7 +6807,7 @@ fn render_playfield(
         );
         let carrier_water = rendered.building_pixels.carrier_water(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
-            source_art_by_map.get("MnDuluth").map(|(_, classic)| classic),
+            || source_art_by_map.get("MnDuluth").map(|(_, classic)| classic.tiles.as_ref()),
         );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
         if map.map_name == "MnStPaul"
@@ -6831,11 +6841,19 @@ fn render_playfield(
         let visual_world_tiles_y = visual_window.size.y as i16;
         let visual_padding_x = i32::from(start_x) - visual_window.origin.x;
         let visual_padding_y = i32::from(start_y) - visual_window.origin.y;
+        // Standalone and browser players can switch views. In 2D avoid
+        // projecting every classic tile into a second, unused terrain grid.
+        // Minimal-build tests inspect that grid without the renderer plugin.
+        #[cfg(any(test, feature = "voxel-view"))]
+        let collect_visual_tiles =
+            visual_world_enabled || cfg!(all(test, not(feature = "voxel-view")));
         #[cfg(any(test, feature = "voxel-view"))]
         let mut visual_tiles = if retain_visual_world {
             std::mem::take(&mut rendered.visual_tiles)
-        } else {
+        } else if collect_visual_tiles {
             Vec::with_capacity(visual_window.size.x as usize * visual_window.size.y as usize)
+        } else {
+            Vec::new()
         };
         #[cfg(feature = "voxel-view")]
         let mut visual_world_tile_handles = retained_animation::atlas_handles(
@@ -6863,10 +6881,9 @@ fn render_playfield(
         // Static, isolated interiors have no independent frame inputs. The
         // visual key covers map identity, block writes, palette and pickups.
         // Include the source asset generation in case a pack was reloaded.
-        let room_key = if cfg!(all(
-            feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"),
-            not(test)
-        )) && map.map_name.starts_with("Mn")
+        let room_key = if retain_classic_field
+            && !cfg!(test)
+            && map.map_name.starts_with("Mn")
             && map.attributes.environment.as_deref() == Some("INDOOR")
             && render_sources.len() == 1
             && !rendered.bridge_scene
@@ -7072,7 +7089,7 @@ fn render_playfield(
                     viewport_tile_handles.push(tile_handle);
                 }
                 #[cfg(any(test, feature = "voxel-view"))]
-                if !retain_visual_world && inside_visual_surface {
+                if collect_visual_tiles && !retain_visual_world && inside_visual_surface {
                     let (visual_source,sx,sy)=if visual_world_enabled {
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
@@ -7107,6 +7124,7 @@ fn render_playfield(
                     if let Some(art) = source_art {
                         art.rooms.shape(visual_source, sx, sy, &mut shape, block, source_tile_index);
                     }
+                    visual_sources.duluth_home(&visual_source.map.map_name, [sx, sy], block, source_tile_index, &mut shape);
                     authored_visual_sources::Projection::farm_plot_source(&visual_source.map.map_name,
                         &source_tileset.tileset_id,sx,sy,block,sub_x,sub_y,source_tile_index,&mut shape);
                     if let Some(art)=source_art {
@@ -7317,7 +7335,8 @@ fn render_playfield(
             }
             hasher.finish()
         };
-        let facing_only_redraw = rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
+        let facing_only_redraw = visual_world_mode_unchanged
+            && rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
             && previous_viewport_origin == Some((start_x, start_y))
             && rendered.map_visual_key == Some(map_visual_key)
             && rendered.position_key == Some(position_key)
@@ -7326,7 +7345,8 @@ fn render_playfield(
             && rendered.player_sprite_facing != Some(snapshot.overworld.facing)
             && !ambient_tile_frame_due;
         let retained_texture_content = restored_room.is_some()
-            || (rendered.map_texture.is_some()
+            || (visual_world_mode_unchanged
+                && rendered.map_texture.is_some()
                 && rendered.map_priority_texture.is_some()
                 && rendered.tile_frame_key == Some(tile_frame_key));
         let active_camera_walk = (same_map || connection_viewport_origin.is_some()) && player_walking;
@@ -7518,6 +7538,12 @@ fn render_playfield(
         rendered.map_priority_texture = Some(priority_viewport_texture.clone());
         #[cfg(feature = "voxel-view")]
         {
+            if !visual_world_enabled && rendered.visual_world_texture.is_some() {
+                rendered.visual_world_texture = None;
+                rendered.visual_terrace_datum = None;
+                rendered.visual_source_regions = Default::default();
+                rendered.visual_jump_ledges = Default::default();
+            }
             if visual_world_enabled
                 && !retain_visual_world
                 && !facing_only_redraw
@@ -7559,7 +7585,7 @@ fn render_playfield(
         }
         #[cfg(any(test, feature = "voxel-view"))]
         {
-            if !retain_visual_world {
+            if collect_visual_tiles && !retain_visual_world {
                 // The retained map key covers the blocks and placement of every
                 // contributing region. A texture phase cannot change collision.
                 rendered.visual_jump_ledges = match terrain_ledges::collect(
@@ -7575,14 +7601,26 @@ fn render_playfield(
                 rendered.visual_source_regions = visual_source_regions(&render_sources);
             }
             #[cfg(feature="voxel-view")]
-            if rendered.map_visual_key!=Some(map_visual_key) {
+            if visual_world_enabled
+                && (rendered.visual_tiles_revision.is_none()
+                    || !visual_world_mode_unchanged
+                    || rendered.map_visual_key != Some(map_visual_key))
+            {
                 // Full native domains depend on map/connection identity, not on
                 // the camera crop or a live water-animation frame.
-                rendered.visual_terrace_datum=match terrain_ledges::datum(&render_sources,
-                    runtime_shell.shell.runtime(),&rendered.visual_jump_ledges,&mut visual_sources) {
-                Ok(datum)=>datum,
-                Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
-            }; }
+                rendered.visual_terrace_datum = match terrain_ledges::datum(
+                    &render_sources,
+                    runtime_shell.shell.runtime(),
+                    &rendered.visual_jump_ledges,
+                    &mut visual_sources,
+                ) {
+                    Ok(datum) => datum,
+                    Err(error) => {
+                        record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                        return;
+                    }
+                };
+            }
             if !retain_visual_world {
                 #[cfg(feature = "voxel-view")]
                 {

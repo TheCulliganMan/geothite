@@ -70,13 +70,16 @@ impl Drop for DesktopSettings {
 struct MenuHost {
     #[cfg(target_os = "macos")]
     native: Option<macos::NativeMenus>,
+    defaults: Preferences,
     mirrored: Preferences,
 }
 
-pub(super) fn install(app: &mut App) {
+pub(super) fn install(app: &mut App, requested_view: Option<bool>) {
     let policy = *app.world().resource::<renderer_policy::RendererPolicy>();
     let defaults = Preferences {
-        view_3d: policy.default_3d,
+        // Keep Minnesota's camera and portrait policy when the player opts
+        // into 3D, but start new installations in classic pixel art.
+        view_3d: !cfg!(feature = "standalone") && policy.default_3d,
         #[cfg(feature = "voxel-view")]
         camera: app
             .world()
@@ -100,7 +103,7 @@ pub(super) fn install(app: &mut App) {
             None
         })
         .unwrap_or(defaults);
-    prefs.view_3d &= policy.voxel_allowed;
+    prefs.view_3d = policy.voxel_allowed && requested_view.unwrap_or(prefs.view_3d);
     #[cfg(feature = "voxel-view")]
     if let Some(mut view) = app
         .world_mut()
@@ -130,10 +133,11 @@ pub(super) fn install(app: &mut App) {
                 )),
             );
         }
-        #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+        #[cfg(feature = "fullscreen-scaling")]
         app.init_resource::<ExpandedField>().add_systems(
             PostUpdate,
             select_field_view
+                .after(sync_actual_settings)
                 .before(sync_fullscreen_scaling)
                 .before(panel::draw),
         );
@@ -147,6 +151,14 @@ pub(super) fn install(app: &mut App) {
             Update,
             handheld_input::WindowAndCameraInput
                 .after(apply_actions)
+                .run_if(|prefs: Res<DesktopSettings>| !prefs.block_game),
+        );
+        // While the panel owns input, handle its shortcuts there. Keep
+        // scrolling or pressing keys in the panel from steering the camera.
+        #[cfg(feature = "voxel-view")]
+        app.configure_sets(
+            Update,
+            crystal_voxel_view::VoxelCameraInput
                 .run_if(|prefs: Res<DesktopSettings>| !prefs.block_game),
         );
     }
@@ -164,6 +176,7 @@ pub(super) fn install(app: &mut App) {
     .insert_non_send(MenuHost {
         #[cfg(target_os = "macos")]
         native: None,
+        defaults,
         mirrored: prefs,
     })
     .add_systems(
@@ -177,23 +190,30 @@ pub(super) fn install(app: &mut App) {
     .add_systems(PostUpdate, sync_actual_settings);
 }
 
-#[cfg(all(
-    feature = "standalone",
-    feature = "fullscreen-scaling",
-    not(feature = "voxel-view")
-))]
+#[cfg(all(feature = "standalone", feature = "fullscreen-scaling"))]
 fn select_field_view(
     prefs: Res<DesktopSettings>,
     runtime: Res<BevyRuntimeShell>,
     rendered: Res<RenderedViewport>,
+    #[cfg(feature = "voxel-view")] battle: Option<Res<crystal_voxel_view::BattleViewStatus>>,
     mut field: ResMut<ExpandedField>,
 ) {
-    field.0 = prefs.state.expanded_overworld
-        && rendered.map_name.is_some()
-        && !rendered.title_active
+    #[cfg(feature = "voxel-view")]
+    let modeled = prefs.state.view_3d
+        && (!fullscreen_battle_active(&runtime) || battle.is_some_and(|view| view.active));
+    #[cfg(not(feature = "voxel-view"))]
+    let modeled = false;
+    // A modeled field and its battle HUD use the full window. Keep the
+    // independent 2D framing preference for the next switch back. The
+    // title and move-learning pointer always use one centered LCD.
+    field.0 = !rendered.title_active
         && runtime.title_menu.is_none()
-        && runtime.pending_name_input.is_none()
-        && !fullscreen_modal_active(&runtime, &rendered);
+        && !battle_move_learning::active(&runtime)
+        && (modeled
+            || (prefs.state.expanded_overworld
+                && rendered.map_name.is_some()
+                && runtime.pending_name_input.is_none()
+                && !fullscreen_modal_active(&runtime, &rendered)));
 }
 
 #[cfg(feature = "standalone")]
@@ -244,7 +264,7 @@ struct PanelInput<'w, 's> {
 fn apply_actions(
     mut prefs: ResMut<DesktopSettings>,
     policy: Res<renderer_policy::RendererPolicy>,
-    _host: NonSendMut<MenuHost>,
+    host: NonSend<MenuHost>,
     #[cfg(feature = "standalone")] mut panel_input: PanelInput,
     frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
     #[cfg(feature = "voxel-view")] mut view: Option<ResMut<crystal_voxel_view::VoxelViewSettings>>,
@@ -366,13 +386,10 @@ fn apply_actions(
         {
             continue;
         }
-        prefs.state.apply(action, facing);
+        prefs.state.apply(action, facing, host.defaults);
         #[cfg(feature = "standalone")]
         if matches!(action, Action::AutomaticUpdates | Action::Reset) && prefs.state.auto_updates {
             desktop_update::check(Request::Manual);
-        }
-        if action == Action::Reset {
-            prefs.state.view_3d = policy.default_3d;
         }
         prefs.state.view_3d &= policy.voxel_allowed;
         #[cfg(feature = "voxel-view")]

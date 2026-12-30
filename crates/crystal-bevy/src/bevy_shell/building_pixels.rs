@@ -14,6 +14,25 @@ mod water;
 
 pub(super) use nightlife::Nightlife;
 
+/// Use the same validated WALL rectangle, single DOOR and live warp for
+/// the 3D elevations and classic composition. A return warp is on FLOOR.
+pub(super) fn duluth_homes(
+    map: &crate::RuntimeMapCatalogSnapshot,
+    tileset: &crate::RuntimeTilesetCatalogSnapshot,
+) -> Vec<crystal_render_api::duluth_homes::Home> {
+    use crystal_render_api::duluth_homes::HOMES;
+    let plots = plots::build(map, tileset);
+    HOMES.iter().copied().filter(|home| {
+        map.events.warps.iter().any(|warp| {
+            [i32::from(warp.x), i32::from(warp.y)] == home.door
+                && warp.target_map == home.destination
+        }) && plots.iter().any(|plot| {
+            !plot.double && plot.door == home.offset * 16 + 8
+                && [plot.x, plot.y, plot.width, plot.height] == home.bounds()
+        })
+    }).collect()
+}
+
 /// Exact active scenery clearings, sharing the same live plot/footprint
 /// validator as the compositor. Movement coordinates, never global glyph IDs.
 /// A covered four-glyph WALL square cannot host a partially covered crown.

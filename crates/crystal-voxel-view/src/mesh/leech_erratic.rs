@@ -26,21 +26,35 @@ fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
                 usize::from(s.subtile_column),usize::from(s.subtile_row),s.tile_index)
         {return;}
     }}
-    let (west,_,north,_)=g.bounds(l,t);
-    let snow=crate::minnesota::frame_snow_cover(frame,map,origin.map(|v|v as f32+2.))>=0.5;
-    for y in 0..4{for x in 0..4{
-        // Existing dry forest/lawn backing receives its own seasonal
-        // substrate instead of the entire original flat rock picture.
-        let (w,e,n,s)=g.bounds(l+x,t+y);
-        let k=0.95+0.02*((x*3+y*5)%4)as f32;
-        let c=if snow{[0.78*k,0.87*k,0.93*k,1.]}else{[0.28*k,0.43*k,0.17*k,1.]};
-        append_solid_quad(&mut mesh.solid,[[w,base,n],[w,base,s],[e,base,s],[e,base,n]],[0.,1.,0.],c);
-    }}
-    for (q,c) in art::faces(snow){
-        let a=q.map(|[x,y,z]|Vec3::new(west+x*g.tile_width,base+y*g.tile_height,north+z*g.tile_height));
-        let normal=(a[1]-a[0]).cross(a[2]-a[0]).normalize_or_zero();
-        if normal.length_squared()>0.5{append_solid_quad(&mut mesh.solid,a.map(|p|p.to_array()),normal.to_array(),c);}
+    let Some(stone) = art::Erratic::for_origin(origin) else { return };
+    let (west, _, _, _) = g.bounds(l, t);
+    let (_, _, _, south) = g.bounds(l, t + 3);
+    let snow = crate::minnesota::frame_snow_cover(frame, map, origin.map(|v| v as f32 + 2.)) >= 0.5;
+    for y in 0..4 {
+        for x in 0..4 {
+            let (w, e, n, s) = g.bounds(l + x, t + y);
+            let at = [[0, 0], [0, 1], [1, 1], [1, 0]].map(|[dx, dy]| [
+                (origin[0] + x as i32 + dx) as f32,
+                (origin[1] + y as i32 + dy) as f32,
+            ]);
+            append_quad_colors(
+                &mut mesh.solid,
+                [[w, base, n], [w, base, s], [e, base, s], [e, base, n]],
+                [0., 1., 0.],
+                at.map(|[u, v]| [66_000. + u, -90_000. + v]),
+                at.map(|p| {
+                    let mut color = new_bark::regional_lawn_vertex(map, frame.snow_ground, p);
+                    let distance = (p[0] - origin[0] as f32 - 2.).hypot(p[1] - origin[1] as f32 - 2.);
+                    let shade = 1. - 0.42 * (2. - distance).clamp(0., 1.);
+                    for channel in &mut color[..3] {
+                        *channel *= shade;
+                    }
+                    color
+                }),
+            );
+        }
     }
+    stone.place(&mut mesh.solid, Vec3::new(west, base, south), housewares::unit(g), snow);
     for y in t..t+4{claimed[y*g.width+l..y*g.width+l+4].fill(true);}
     mark_authored_rect(mesh,g,[l,t,4,4],if map=="MnLakeItasca"{ITASCA_LABEL}else{LABEL});
 }

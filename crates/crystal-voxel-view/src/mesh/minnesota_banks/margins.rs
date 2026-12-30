@@ -37,10 +37,12 @@ pub(super) fn course(
 
 pub(super) fn cap(mesh: &mut SurfaceMeshData, ring: [Vec3; 6], color: Paint) {
     for face in [[0, 5, 4, 3], [0, 3, 2, 1]] {
+        let [a, b, c, d] = face.map(|i| ring[i]);
+        let normal = (c - a).cross(d - b).try_normalize().unwrap_or(Vec3::Y);
         mesh::append_solid_quad(
             mesh,
-            face.map(|i| ring[i].to_array()),
-            Vec3::Y.to_array(),
+            [a, b, c, d].map(|p| p.to_array()),
+            normal.to_array(),
             color,
         );
     }

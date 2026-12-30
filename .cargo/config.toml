@@ -16,8 +16,13 @@ game-check-2d = "check --locked -p crystal-bevy --bin crystal-bevy --no-default-
 # Shared by local iteration, release jobs and the production image. Callers
 # choose the profile so local builds can reuse the same package/feature set.
 web-renderer = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling --target wasm32-unknown-unknown"
+web-voxel = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling,voxel-view,terrain-worker-qa,actor-worker-qa --target wasm32-unknown-unknown"
+web-workers = "build --locked -p crystal-terrain-worker -p crystal-actor-worker --target wasm32-unknown-unknown"
+web-models = "build --locked -p crystal-voxel-view --bin bundle_open_models --bin bundle_open_people"
 web-audio = "rustc --locked -p crystal-audio --lib --crate-type cdylib --features browser-synth --target wasm32-unknown-unknown"
 web-server = "build --locked -p crystal-web-server --bin crystal-web-server"
+desktop = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling,voxel-view"
+# Keep a small, single-view build for isolated 2D profiling.
 desktop-2d = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling"
 terminal = "build --locked -p geothite --bin geothite"
 

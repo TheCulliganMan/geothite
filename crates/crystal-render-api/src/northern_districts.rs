@@ -2,11 +2,37 @@
 //! doorway or wall can project to a different town's generic drawing. Keep
 //! its native identity at these addresses only, before resolving a 3D lot.
 
+pub mod landings;
+mod minneapolis;
+
+pub use minneapolis::Building as Minneapolis;
+
+/// Places on Brainerd's camp road, gym terrace and water tower path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Camp {
+    /// Paddle maker and the twins.
+    Paddle,
+    /// Berry grower.
+    Grower,
+    /// Trail Café.
+    Cafe,
+    /// Ranger station overlooking the road.
+    Station,
+    /// Gym terrace coach.
+    Coach,
+    /// Quilter by the water tower.
+    Quilt,
+    /// Willow creel maker.
+    Creel,
+}
+
 /// Local building plan selected by its map, footprint and actual doorway.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
     /// Red River Grain Exchange.
     Grain,
+    /// Timber buildings sharing the ranger station's drawing.
+    Pine(Camp),
     /// Brainerd lockworks.
     Locks,
     /// Grand Marais harbor office.
@@ -35,6 +61,14 @@ pub enum Kind {
     Warming,
     /// International Falls café.
     Cafe,
+    /// Paired entrance to the Minnesota League in Ely.
+    League,
+    /// Downtown halls and neighborhood storefronts.
+    Minneapolis(Minneapolis),
+    /// St. Paul Summit Press.
+    Press,
+    /// Summit Move Study House.
+    Study,
     /// East Side aid station in St. Paul.
     EastAid,
     /// Second clinic in the Minneapolis mill district.
@@ -57,6 +91,42 @@ impl Lot {
         let index = (y / 4) * (self.width / 2) + x / 4;
         // One group per row in the 4 by 4 native panel, north to south.
         let panels = match self.kind {
+            Kind::League => return [
+                Panel(0x85, 0x70719c9c_72739d9d_74749c9c_74749d9d),
+                Panel(0x86, 0xa4a4acad_a4a5aeaf_a6a7b0b1_a8a9b2b3),
+                Panel(0x87, 0xbfc0a4a4_c1c2d2a4_c3c4d3d4_c5c6a9d5),
+                Panel(0x88, 0x9c9c9293_9d9d9495_9c9c7474_9d9d7474),
+                Panel(0x89, 0x96969696_96969696_97987778_999a797a),
+                Panel(0x8a, 0xaaaab4b3_ababb5b6_9b9bb7b8_9b9bb9ba),
+                Panel(0x8b, 0xc5b4aaaa_c7b5abab_c8c99b9b_cacb9b9b),
+                Panel(0x8c, 0x96969696_96969696_7778dadb_797a9adc),
+                Panel(0x8d, 0x9b9b9e9e_9b9b9f9f_9b9ba0a1_9b9ba2a3),
+                Panel(0x8e, 0x9b9bbbbc_9b9bbdbe_9b9b8788_9b9b898a),
+                Panel(0x8f, 0xcccd9b9b_cecf9b9b_87889b9b_898a9b9b),
+                Panel(0x90, 0x9e9e9b9b_9f9f9b9b_a0a19b9b_a2a39b9b),
+            ].get(index).copied(),
+            Kind::Minneapolis(address) => return address.panel(index),
+            Kind::Pine(_) => return [
+                Panel(0x95, 0x20202020_20202020_35356b6c_35356d6e),
+                Panel(0x96, 0x20202020_20202020_35353535_35353535),
+                Panel(0x97, 0x35356161_35356262_61616768_6262696a),
+                Panel(0x98, 0x61613535_62623535_61613535_62623535),
+            ].get(index).copied(),
+            Kind::Press | Kind::Study => {
+                // The engraver and tutor share paint but have separate
+                // native addresses. Only the southwest panel has a door.
+                let [nw, ne, sw, se] = if self.kind == Kind::Press {
+                    [0xb4, 0xb5, 0xb6, 0xb7]
+                } else {
+                    [0x9a, 0x9b, 0xa9, 0xaa]
+                };
+                return [
+                    Panel(nw, 0xa5a57171_a5717171_66667b7c_62627d7e),
+                    Panel(ne, 0x7171a5a5_717171a5_73746666_75766262),
+                    Panel(sw, 0x60608a8b_61618c8d_62626d6e_62626f70),
+                    Panel(se, 0x79796060_7a7a6161_79796262_7a7a6262),
+                ].get(index).copied();
+            }
             Kind::EastAid => return [
                 Panel(0xbb, 0x63647171_64657272_66667374_6262d3d4),
                 Panel(0xbc, 0x71719394_72729593_73746666_d3d46262),
@@ -143,8 +213,63 @@ pub struct Lot {
     pub kind: Kind,
 }
 
+const fn pine(address: [i32; 2], house: Camp) -> Lot {
+    Lot {
+        owner: "MnBrainerd",
+        bank: "mn_outdoor_johto_stairs",
+        address,
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Pine(house),
+    }
+}
+
 /// Public lots with a complete source drawing and door.
 pub const LOTS: &[Lot] = &[
+    Lot {
+        owner: "MnEly",
+        bank: "mn_ely_snow",
+        address: [25, 13],
+        width: 8,
+        depth: 6,
+        offset: 3,
+        kind: Kind::League,
+    },
+    Minneapolis::RiverInn.lot(),
+    Minneapolis::Music.lot(),
+    Minneapolis::Kitchen.lot(),
+    Minneapolis::Library.lot(),
+    Minneapolis::Club.lot(),
+    Minneapolis::Garden.lot(),
+    Minneapolis::Bindery.lot(),
+    Minneapolis::Pattern.lot(),
+    Minneapolis::Naturalist.lot(),
+    pine([15, 9], Camp::Paddle),
+    pine([21, 9], Camp::Grower),
+    pine([27, 9], Camp::Cafe),
+    pine([23, 15], Camp::Station),
+    pine([21, 35], Camp::Coach),
+    pine([37, 33], Camp::Quilt),
+    pine([43, 31], Camp::Creel),
+    Lot {
+        owner: "MnStPaul",
+        bank: "kanto_glacier_rail",
+        address: [59, 17],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Press,
+    },
+    Lot {
+        owner: "MnStPaul",
+        bank: "kanto_glacier_rail",
+        address: [59, 9],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Study,
+    },
     Lot {
         owner: "MnStPaul",
         bank: "kanto_glacier_rail",
@@ -340,8 +465,26 @@ pub fn entry_paver(bank: &str, block: u16, column: u8, row: u8, glyph: u16) -> b
         && glyph == [0xfe, 0xfd, 0xfc, 0xfb][usize::from(2 * (row % 2) + column % 2)]
 }
 
+/// Original slatted Minneapolis bench shared by the city and park paths.
+pub const CITY_BENCH: [u8; 16] = [
+    0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xae, 0xaf, 0xb0, 0, 0xb0, 0,
+];
+
+/// True for a matching cell of the two-seat drawing, including the walkable
+/// apron in the lower half. The city and fair use different sheets.
+pub fn city_bench(bank: &str, block: u16, column: u8, row: u8, glyph: u16) -> bool {
+    block == 0x8e
+        && bank == "mn_minneapolis_city"
+        && column < 4
+        && row < 4
+        && glyph == u16::from(CITY_BENCH[usize::from(4 * row + column)])
+}
+
 /// Preserve the original drawing only for a matching bank, address and glyph.
 pub fn native_cell(map: &str, bank: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
+    if block == 0x8e && map == "MnMinneapolis" && bank == "mn_minneapolis_city" {
+        return city_bench(bank, block, x.rem_euclid(4) as u8, y.rem_euclid(4) as u8, glyph);
+    }
     if block == 6 {
         return matches!(
             (map, bank),
@@ -349,9 +492,16 @@ pub fn native_cell(map: &str, bank: &str, x: i32, y: i32, block: u16, glyph: u16
                 | ("MnInternationalFalls", "mn_international_falls")
         ) && entry_paver(bank, block, x.rem_euclid(4) as u8, y.rem_euclid(4) as u8, glyph);
     }
+    if matches!(block, 0x80..=0x82 | 0x87..=0x8c | 0xbb)
+        && (landings::Pier::at(map, bank, x, y, block, glyph).is_some()
+            || landings::harbor_boards(map, bank, x, y, block, glyph))
+    {
+        return true;
+    }
     // The high-frequency projection path usually visits terrain.
-    if !matches!(block, 0x08 | 0x11 | 0x1a | 0x85 | 0x88 | 0x8a | 0x8e | 0x90 | 0x93 | 0x95..=0x97 | 0xa4 | 0xa5
-        | 0xbb | 0xbc | 0xc2..=0xc6 | 0xca..=0xcc | 0xd6) {
+    if !matches!(block, 0x08 | 0x11 | 0x1a | 0x85..=0x90 | 0x93 | 0x95..=0x98
+        | 0x9a | 0x9b | 0xa4 | 0xa5 | 0xa9 | 0xaa | 0xb4..=0xb7 | 0xba..=0xd6
+        | 0xda | 0xdb | 0xe2..=0xe5 | 0xf8) {
         return false;
     }
     LOTS.iter().filter(|lot| lot.owner == map).any(|lot| {

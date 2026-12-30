@@ -62,6 +62,33 @@ When movement updates arrive unevenly, the renderer eases between stride
 speeds over the distance already traveled. A planted shoe still follows
 its published contact and the game owns the actor's position.
 
+Minnesota ground shading follows the rig's heel and toe through each step.
+Pressure moves toward the lower end of the shoe and fades with lift. The
+nearest walkers share the existing eight contact slots with other actors.
+Riders and seated people keep a broader contact at the supporting surface.
+
+The pack hangs from its upper seam and settles against the back at rest.
+Each strap follows the fitted coat over the shoulder. The canvas, pocket
+and sewn patch move together. A continuous woven surface runs from the
+nape to each braid tie. Loose ponytails and long braids follow a little later in each
+stride, with the strongest movement at the tips. The fitted high ponytail
+keeps its own shoulder and chest weights. Reduced motion, mounted poses
+and battle gestures disable this secondary swing.
+
+`open_people_skin::SkinDetails` appends facial controls and any fitted
+attachments in the same order for stock outfits, customized outfits and
+the pose reviewer. Finish coordinates identify the parts before skinning.
+The second coordinate selects the field light response within a single
+row of roughness and metallic values. Exposed necks, forearms, fingers and
+legs share the face's soft light transition. Glove palms, boot shafts and
+shoe uppers keep a separate finish from skin, laces and soles. Closed hat
+bands, hair and pleats use the surface on both sides of a join for their
+lighting normals. Open panels keep their own edge normals.
+
+For Minnesota skirts and dresses, the front panel follows each raised
+thigh more closely. The center pleat stays over the hips. Outer cloth,
+lining and border use the same weights, including on a custom skirt.
+
 The complete art pass remains open: individual head proportions, hairstyles,
 hand anatomy and garment silhouettes need further work. Skirts still
 intersect raised knees in Run. Passing
@@ -118,8 +145,10 @@ world's instance clocks keep shared rigs from moving in unison.
 Standing people start on their individual clock and gesture, even on the
 first frame the rig is visible. A Minnesota resident's eyes lead the head
 and shoulders toward a visitor. The iris and its highlights slide along
-the curve of each eye by up to 3.5% of its width. Blinking closes over the
-iris, and reduced motion holds the authored expression.
+the curve of each eye by up to 3.5% of its width. During an idle glance,
+the eyes lead the neck by about a tenth of a second and recenter as the
+head catches up. A visitor or conversation takes priority. Blinking closes
+over the iris, and reduced motion holds the authored expression.
 
 Walk transitions reuse the production leg contact solver. Mounted and
 seated poses keep their existing fitting paths. Idle sampling changes only

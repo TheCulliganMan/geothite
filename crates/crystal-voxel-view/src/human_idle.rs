@@ -271,6 +271,7 @@ impl HumanIdle {
 
     /// Fit optional field gestures to the standing rig before solving either
     /// knee. Walking can then blend the actual ankle targets from both poses.
+    /// Return the fraction of horizontal iris travel relative to this head pose.
     pub(crate) fn sample_field(
         &self,
         rig: &PersonRig,
@@ -278,7 +279,7 @@ impl HumanIdle {
         seconds: f32,
         trainer: Option<TrainerPose>,
         pose: &mut [Transform],
-    ) {
+    ) -> f32 {
         pose.copy_from_slice(&self.rest);
         let m = if trainer.is_some_and(TrainerPose::is_battle) {
             self.battle_manner
@@ -327,6 +328,11 @@ impl HumanIdle {
             parent
                 .inverse()
                 .transform_point3(gait.idle_hips(self.hips + offset, &feet, units));
+        let rest = trainer.map_or(0., TrainerPose::at_rest);
+        // Let the loaded shoulder turn a little as the weight transfers.
+        // The neck cancels that yaw, so the gaze still follows the visitor.
+        // Keep planted feet, spoken cues and carried props independent.
+        let settle_yaw = rest * (0.83 * gesture.shift + 0.009 * release);
         let chest = rig.skin_nodes[rig.chest_joint];
         rotate_world(
             rig,
@@ -334,14 +340,13 @@ impl HumanIdle {
             chest,
             Quat::from_euler(
                 EulerRot::YXZ,
-                gesture.shoulder,
+                gesture.shoulder + settle_yaw,
                 m.chest_pitch + breath * 0.014,
                 -offset.x / units * 0.28 + gesture.shift * 1.25,
             ),
         );
         // In the field the player normally has a TrainerPose, even when
         // standing quietly. Let the eyes clear the brim between actions.
-        let rest = trainer.map_or(0., TrainerPose::at_rest);
         let occupied = gesture
             .reach
             .into_iter()
@@ -361,9 +366,9 @@ impl HumanIdle {
             rig.skin_nodes[rig.head_joint],
             Quat::from_euler(
                 EulerRot::YXZ,
-                gesture.look,
+                gesture.look - settle_yaw,
                 gaze + m.head_pitch - breath * 0.007 + release * 0.002 + gesture.nod,
-                m.lean * 0.30 - gesture.shift * 0.72,
+                m.lean * 0.30 - gesture.shift * 0.72 - relaxed * 0.089 * gesture.look,
             ),
         );
         let palms = portrait.map(|staging| staging.palms(rig, &self.rest, pose, &gesture, breath));
@@ -443,6 +448,7 @@ impl HumanIdle {
             let grip = trainer.throw_grip();
             if grip > 0. { self.hands.sample_hand(grip, breath, Some(1), pose); }
         }
+        gesture.iris
     }
 }
 

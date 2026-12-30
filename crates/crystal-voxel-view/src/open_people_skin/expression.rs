@@ -198,8 +198,9 @@ impl Controls {
         commands: &mut Commands,
         head: Entity,
         field: &FieldPresentation<'_>,
+        glance: f32,
     ) -> Face {
-        let previous = expression(field.seconds, field.trainer, field.still_face);
+        let previous = expression(field.seconds, field.trainer, field.still_face, glance);
         let joints = std::array::from_fn(|i| {
             let offset = self.travel[i] * previous[channel(i)];
             let node = commands
@@ -227,13 +228,14 @@ fn channel(joint: usize) -> usize {
     }
 }
 
-fn expression(seconds: f32, trainer: Option<TrainerPose>, still: bool) -> [f32; 4] {
+fn expression(seconds: f32, trainer: Option<TrainerPose>, still: bool, glance: f32) -> [f32; 4] {
     if still {
         return [0.; 4];
     }
     let closed = blink(seconds);
     let (mouth, brow) = trainer.map_or((0., 0.), TrainerPose::expression);
-    let gaze = trainer.map_or(0., TrainerPose::gaze) * (1. - closed);
+    let focus = trainer.map_or(0., TrainerPose::gaze);
+    let gaze = (focus + glance * (1. - focus.abs())) * (1. - closed);
     [closed, mouth, brow, gaze]
 }
 
@@ -265,9 +267,10 @@ impl Face {
         seconds: f32,
         trainer: Option<TrainerPose>,
         still: bool,
+        glance: f32,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
-        let values = expression(seconds, trainer, still);
+        let values = expression(seconds, trainer, still, glance);
         if self.previous == values {
             return;
         }
@@ -297,10 +300,11 @@ mod tests {
     fn a_blink_closes_over_the_iris_and_still_faces_ignore_turns() {
         let mut pose = TrainerPose::default();
         pose.lead = 0.45;
-        let open = expression(2.8, Some(pose), false);
+        let open = expression(2.8, Some(pose), false, 0.);
         assert!(open[3] > 0.);
-        assert_eq!(expression(2.905, Some(pose), false), [1., 0., 0., 0.]);
-        assert_eq!(expression(3.1, Some(pose), false), open);
-        assert_eq!(expression(2.905, Some(pose), true), [0.; 4]);
+        assert!(expression(2.8, Some(pose), false, 0.7)[3] > open[3]);
+        assert_eq!(expression(2.905, Some(pose), false, 0.7), [1., 0., 0., 0.]);
+        assert_eq!(expression(3.1, Some(pose), false, 0.), open);
+        assert_eq!(expression(2.905, Some(pose), true, 0.7), [0.; 4]);
     }
 }

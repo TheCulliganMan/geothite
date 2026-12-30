@@ -178,7 +178,6 @@ pub(super) fn append_from_frame(
                     [x0, h, south],
                 ],
                 [[x1, y1, n], [x0, y0, n], [x0, h, n], [x1, h, n]],
-                [[x0, h, n], [x0, h, south], [x1, h, south], [x1, h, n]],
                 [[x0, y0, south], [x0, y0, n], [x1, y1, n], [x1, y1, south]],
             ]
             .into_iter()
@@ -189,20 +188,33 @@ pub(super) fn append_from_frame(
                 let first = mesh.solid.colors.len();
                 outdoor_stone::append_canyon(&mut mesh.solid, points, normal, g, origin);
                 if face == 2 {
-                    // Keep the whole source perimeter at the neighboring rock
-                    // datum. A raised perimeter tears away from the mountain.
-                    // Only the cap's interior receives this closed mineral crest.
-                    for p in &mut mesh.solid.positions[first..] {
-                        let u = ((p[0] - w - side) / span).clamp(0., 1.);
-                        let v = ((p[2] - n) / (south - n)).clamp(0., 1.);
-                        let crest = u.min(1. - u).min(v.min(1. - v)) * 2.;
-                        p[1] += t * 0.16 * crest;
-                    }
-                }
-                if face == 3 {
                     shade_tunnel(&mut mesh.solid, first, n, south);
                 }
             }
+        }
+        // Continue the hillside over the arch and both jambs. Sample the
+        // same six divisions per plot as the adjacent rock. Subdividing
+        // each wedge separately leaves the curved sides with unmatched
+        // vertices and casts a narrow rectangular shadow over the door.
+        let roof = mesh.solid.positions.len();
+        for row in y..y + 2 {
+            for col in x..x + 2 {
+                let (x0, x1, z0, z1) = g.bounds(col, row);
+                outdoor_stone::append_canyon(
+                    &mut mesh.solid,
+                    [[x0, h, z0], [x0, h, z1], [x1, h, z1], [x1, h, z0]],
+                    [0., 1., 0.],
+                    g,
+                    origin,
+                );
+            }
+        }
+        for p in &mut mesh.solid.positions[roof..] {
+            let u = ((p[0] - w) / (e - w)).clamp(0., 1.);
+            let v = ((p[2] - n) / (south - n)).clamp(0., 1.);
+            // A shallow crown with zero slope at all four seams.
+            let rise = 16. * u * (1. - u) * v * (1. - v);
+            p[1] += t * 0.095 * rise * rise;
         }
         // Only the recessed vertical wall is dark. A closed dark cuboid
         // exposes its top above the mineral-deformed arch as a black cap seam.
@@ -425,7 +437,10 @@ fn timber_mine(out: &mut SurfaceMeshData, b: [f32; 4], h: f32, t: f32, snow: boo
 
 fn shade_tunnel(out: &mut SurfaceMeshData, first: usize, back: f32, front: f32) {
     for (p, c) in out.positions[first..].iter().zip(&mut out.colors[first..]) {
-        let daylight = 0.06 + 0.24 * ((p[2] - back) / (front - back)).clamp(0., 1.);
+        // At a grazing angle the inner return fills the opening. Restrict
+        // bounced daylight to the lip so the lining reads as a recess.
+        let open = ((p[2] - back) / (front - back)).clamp(0., 1.);
+        let daylight = 0.012 + 0.15 * open.powi(3);
         for value in &mut c[..3] {
             *value *= daylight;
         }
@@ -446,8 +461,12 @@ fn rock_block(
         .chunks_exact(4)
         .zip(block.normals.chunks_exact(4))
     {
+        if n[0][1] > 0.9 {
+            continue;
+        }
         let first = out.colors.len();
-        outdoor_stone::append_canyon(out, p.try_into().unwrap(), n[0], g, origin);
+        let face = p.try_into().expect("portal blocks are built from quads");
+        outdoor_stone::append_canyon(out, face, n[0], g, origin);
         if n[0][0] == inner_normal {
             shade_tunnel(out, first, bounds[4], bounds[5]);
         }

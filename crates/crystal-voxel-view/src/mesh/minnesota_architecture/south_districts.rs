@@ -5,9 +5,17 @@ use super::{
     COPPER, CREAM, Facade, GOLD, GridGeometry, IRON, OXIDE, Paint, SLATE, SPRUCE, STONE, Structure,
     Style, TerrainMeshData, northstar,
 };
+use super::street_model::Front;
 use crate::city_lights;
-use bevy::prelude::Vec2;
+use crate::mesh::housewares;
+use crate::model_storage::include_model;
+use bevy::prelude::{Vec2, Vec3};
 use crystal_render_api::VisualTile;
+
+static GRANITE: Front = Front::new(
+    include_model!("models/northstar_furnishings/feldspar.glb"),
+    [96., 64.],
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum District {
@@ -38,6 +46,11 @@ pub(super) fn recognized(site: Facade) -> bool {
 }
 pub(super) fn valid_address(owner: &str, door: [i32; 2], site: Facade) -> bool {
     District::at(owner, door).is_some_and(|kind| {
+        if kind == District::Granite {
+            return site.width == 12 && GRANITE.parts().is_some_and(|kit| {
+                kit.contains_key("Street") && kit.contains_key("StreetSnow")
+            });
+        }
         site.width
             == if matches!(kind, District::Pulse | District::Device) {
                 16
@@ -100,9 +113,7 @@ const BLUE_GLASS: Paint = [0.045, 0.29, 0.39];
 const TEAL_GLASS: Paint = [0.055, 0.39, 0.34];
 const PEARL: Paint = [0.73, 0.82, 0.80];
 const REFLECTION: Paint = [0.55, 0.81, 0.83];
-const PLUM: Paint = [0.23, 0.145, 0.19];
 const SAND: Paint = [0.66, 0.47, 0.29];
-const GRANITE: Paint = [0.43, 0.32, 0.32];
 const SNOW: Paint = [0.83, 0.92, 0.95];
 #[path = "south_craft.rs"]
 mod craft;
@@ -423,15 +434,10 @@ fn seed(h: &mut Structure<'_>, w: f32, c: f32, snowy: bool, start: usize) {
         GOLD,
     );
 }
-fn factory(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, start: usize) {
-    let device = kind == District::Device;
-    let (wall, base, trim) = if device {
-        (4.65, PEARL, SLATE)
-    } else {
-        (4.05, GRANITE, PLUM)
-    };
+fn factory(h: &mut Structure<'_>, w: f32, c: f32, snowy: bool, start: usize) {
+    let (wall, base, trim) = (4.65, PEARL, SLATE);
     slab(h, w, wall, base, trim, snowy);
-    let n = if device { 4 } else { 3 };
+    let n = 4;
     for i in 0..n {
         let a = 0.37 + i as f32 * (w - 0.74) / n as f32;
         let b = 0.37 + (i + 1) as f32 * (w - 0.74) / n as f32;
@@ -498,7 +504,7 @@ fn factory(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, s
         h,
         [0.72, c - 1.72],
         3.57,
-        if device { "DEVICE WORKS" } else { "GRANITE" },
+        "DEVICE WORKS",
         trim,
     );
     entry(h, c, wall, trim, BLUE_GLASS, start);
@@ -506,11 +512,7 @@ fn factory(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, s
         h,
         c,
         3.38,
-        if device {
-            ["#..#..", "######", "#..#..", "######", "#..#.."]
-        } else {
-            ["..##..", ".####.", "######", ".####.", "..##.."]
-        },
+        ["#..#..", "######", "#..#..", "######", "#..#.."],
         GOLD,
     );
 }
@@ -634,7 +636,7 @@ pub(super) fn append(
                 || !mobility_authored::append(asset, h.surface, grid, west, south, snowy)
             {
                 if kind == District::Device {
-                    factory(&mut h, w, c, kind, snowy, start);
+                    factory(&mut h, w, c, snowy, start);
                 } else {
                     clinic(&mut h, w, c, kind, snowy, start);
                 }
@@ -648,7 +650,15 @@ pub(super) fn append(
                 seed(&mut h, w, c, snowy, start);
             }
         }
-        District::Granite => factory(&mut h, w, c, kind, snowy, start),
+        District::Granite => {
+            // The same immutable kit is required by valid_address.
+            GRANITE.place_street(
+                h.surface,
+                Vec3::new(west, 0., south),
+                housewares::unit(grid),
+                snowy,
+            );
+        }
         District::Archive => {
             let asset = mobility_authored::Asset::Archive;
             if !asset.fits(w, c)
@@ -658,35 +668,7 @@ pub(super) fn append(
             }
         }
     }
-    if matches!(
-        kind,
-        District::Mobility
-            | District::Pulse
-            | District::Device
-            | District::Seed
-            | District::Archive
-    ) {
-        // The real door leaves already meet the native warp. Do not leave
-        // an empty texture reveal link that could hide an unrelated face.
-        let structure = start..mesh.solid.positions.len();
-        mesh.solid.cutaway_ranges.push(structure.clone());
-        mesh.depth_coverage_solid_ranges.push(structure.clone());
-        mesh.rigid_buildings
-            .push(super::super::rigid_buildings::Building {
-                vertices: structure,
-                doorway: Vec2::new(x, z),
-            });
-    } else {
-        // Traditional masonry and garden entries retain native sign art.
-        h.trade_sign(
-            &mut paintings.surface,
-            [site.left + site.door, bottom - 1],
-            [c - 0.79, c + 0.79],
-            [0.12, 2.54],
-            0.70,
-        );
-        paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
-    }
+    paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     super::super::mark_authored_rect(
         mesh,
         grid,
@@ -794,13 +776,8 @@ mod tests {
                     > 34.
             );
             counts.push(range.len());
-            if owner != "MnStCloud" {
-                assert!(
-                    mesh.rigid_paint.is_empty(),
-                    "authored warp has real solid doors"
-                );
-                assert!(mesh.cutaway_links.is_empty(), "no orphan texture link");
-            }
+            assert!(mesh.rigid_paint.is_empty(), "authored warp has real solid doors");
+            assert!(mesh.cutaway_links.is_empty(), "no orphan texture link");
 
             // A moved/cropped lot can never be treated as the original entrance.
             frame.grid_origin.x += 2;

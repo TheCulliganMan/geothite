@@ -5,14 +5,18 @@ use std::sync::OnceLock;
 
 use bevy::math::{Quat, Vec2, Vec3};
 
-use super::{Facade, Style, arcades, clinic_fronts, dwellings, market_fronts};
+use super::{Facade, Style, arcades, canal_fronts, clinic_fronts, dwellings, market_fronts};
 use crate::mesh::{
     GridGeometry, SurfaceMeshData, TerrainMeshData, housewares, mark_authored_rect, northstar,
 };
 use crate::model_storage::{Source, pieces};
 
+mod civic;
+
 #[cfg(test)]
 mod tests;
+
+type Exhibit = fn(&mut SurfaceMeshData, Vec3, Vec3);
 
 /// A model for an exact parcel, installed after its native drawing is identified.
 pub(super) struct Front {
@@ -21,6 +25,10 @@ pub(super) struct Front {
     max_indices: usize,
     flues: &'static [[f32; 3]],
     kitchen: bool,
+    wind_axis: Option<[f32; 2]>,
+    exhibit: Option<Exhibit>,
+    // Center in model coordinates and radius in the dial's own source pixels.
+    dial: Option<([f32; 3], f32)>,
     kit: OnceLock<Option<pieces::Collection>>,
 }
 
@@ -36,6 +44,9 @@ impl Front {
             max_indices,
             flues: &[],
             kitchen: false,
+            wind_axis: None,
+            exhibit: None,
+            dial: None,
             kit: OnceLock::new(),
         }
     }
@@ -48,6 +59,59 @@ impl Front {
     pub(super) const fn kitchen(mut self, flues: &'static [[f32; 3]]) -> Self {
         self.kitchen = true;
         self.heated(flues)
+    }
+
+    const fn wind_driven(mut self, center: [f32; 2]) -> Self {
+        self.wind_axis = Some(center);
+        self
+    }
+
+    const fn exhibit(mut self, install: Exhibit) -> Self {
+        self.exhibit = Some(install);
+        self
+    }
+
+    pub(super) const fn clock(mut self, center: [f32; 3], radius: f32) -> Self {
+        self.dial = Some((center, radius));
+        self
+    }
+
+    pub(super) fn place_street(
+        &self,
+        out: &mut SurfaceMeshData,
+        anchor: Vec3,
+        scale: Vec3,
+        snow: bool,
+    ) -> bool {
+        let Some(parts) = self.parts() else { return false };
+        let dial = match self.dial {
+            Some((center, radius)) => {
+                let Some(face) = parts.get("StreetDial") else { return false };
+                Some((face, anchor + Vec3::from_array(center) * scale, radius))
+            }
+            None => None,
+        };
+        let turbine = match self.wind_axis {
+            Some(center) => {
+                let Some(rotor) = parts.get("WindRotor") else { return false };
+                Some((rotor, center))
+            }
+            None => None,
+        };
+        if !shell(out, parts, anchor, scale, snow, ["Street", "StreetSnow"]) {
+            return false;
+        }
+        if let Some((rotor, center)) = turbine {
+            // The turbine rides the same gusts as Moorhead's mill sails.
+            axle(out, rotor, anchor, scale, center, 86_756.);
+        }
+        if let Some(install) = self.exhibit {
+            install(out, anchor, scale);
+        }
+        if let Some((face, at, radius)) = dial {
+            housewares::dial(out, face, at, scale, Quat::IDENTITY, 0., radius);
+        }
+        true
     }
 
     pub(super) fn fire(
@@ -83,6 +147,12 @@ pub(super) fn shell(
     let seasonal = if snow { Some(cap) } else { parts.get("Garden") };
     for piece in std::iter::once(body).chain(seasonal) {
         housewares::place(out, piece, anchor, unit, Quat::IDENTITY, false);
+    }
+    if let Some(flag) = parts.get("HarborFlag")
+        && let Some([lo, hi]) = flag.x_bounds()
+        && hi > lo
+    {
+        housewares::pennant(out, flag, anchor, unit, Quat::IDENTITY, lo, hi - lo);
     }
     true
 }
@@ -208,11 +278,13 @@ pub(super) fn append(
     if site.double || site.west_sign {
         return false;
     }
+    let canal = canal_fronts::select(town, door, site);
     let arcade = arcades::select(town, door, site);
     let home = dwellings::select(town, door, site);
+    let civic = civic::select(town, door, site);
     let standard = matches!(site.style, Style::Clinic | Style::Market)
         && (site.width, site.height, site.roof_rows, site.door) == (8, 8, 4, 2);
-    if arcade.is_none() && home.is_none() && !standard {
+    if canal.is_none() && arcade.is_none() && home.is_none() && civic.is_none() && !standard {
         return false;
     }
     let (west, _, _, _) = grid.bounds(site.left, site.top);
@@ -222,7 +294,8 @@ pub(super) fn append(
     if town == "MnGrandMarais" {
         // Leave 2.5 source pixels inside the rear lane's close-camera
         // clearance. Scale about the real door, not the roof center.
-        anchor += Vec3::new(2.52, 0., -2.56) * scale;
+        let sill = (site.door + 1) as f32 * 8.;
+        anchor += Vec3::new(0.105 * sill, 0., -2.56) * scale;
         scale *= Vec3::new(0.895, 0.92, 0.92);
     }
     let start = mesh.solid.positions.len();
@@ -243,7 +316,15 @@ pub(super) fn append(
             }
         }
         _ => {
-            if let Some(model) = home {
+            if let Some(lot) = canal {
+                if !lot.install(out, anchor, scale, snow) {
+                    return false;
+                }
+            } else if let Some(model) = civic {
+                if !model.place_street(out, anchor, scale, snow) {
+                    return false;
+                }
+            } else if let Some(model) = home {
                 if !dwellings::install(out, model, anchor, scale, snow) {
                     return false;
                 }
@@ -255,7 +336,11 @@ pub(super) fn append(
     mesh.coverage_fade_ranges.push(start..mesh.solid.positions.len());
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
     let rect = [site.left, site.top, site.width, site.height];
-    if let Some(model) = home {
+    if let Some(lot) = canal {
+        lot.front.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
+    } else if let Some(model) = civic {
+        model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
+    } else if let Some(model) = home {
         model.fire(mesh, anchor, scale, Vec2::new(x, z), snow);
         crate::mesh::atlas_houses::cabin_lawn(mesh, grid, rect, snow);
     }

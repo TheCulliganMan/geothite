@@ -1,10 +1,11 @@
 //! Premium original Blender conifers, fitted to the existing blocked tree
 //! plot. The near and distant models share the same vertex pool and root,
 //! including color, wind and cutaway. No new map object or collision data.
-use bevy::prelude::{Quat, Vec3};
+use bevy::prelude::Vec3;
 use serde::Deserialize;
 use std::sync::OnceLock;
 
+use super::habit::Habit;
 use super::{Canopy, CrownDetail, Tree, canopy_light};
 use crate::{
     mesh::SurfaceMeshData,
@@ -20,6 +21,8 @@ struct Model {
     indices: Vec<u32>,
     far_vertices: usize,
     far_indices: Vec<u32>,
+    #[serde(skip)]
+    leader: Vec3,
 }
 
 impl Model {
@@ -56,15 +59,52 @@ impl Model {
         if !valid {
             return None;
         }
-        canopy_light::bake(
-            &model.positions,
-            &model.indices,
-            &model.needles,
-            &mut model.normals,
-            &mut model.colors,
-        );
+        // The top of the trunk is off-center in both authored meshes.
+        // Use the same leader for every branch, in both levels of detail.
+        model.leader = model.positions.iter().zip(&model.needles)
+            .filter_map(|(&position, &needle)| (!needle).then_some(position))
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .map(Vec3::from_array)?;
+        let light = canopy_light::CanopyLight::new(&model.indices, |i| {
+            model.needles[i].then(|| Vec3::from_array(model.positions[i]))
+        });
+        for (i, &needle) in model.needles.iter().enumerate() {
+            if !needle {
+                continue;
+            }
+            let [r, g, b, alpha] = model.colors[i];
+            let (normal, paint) = light.shade(
+                Vec3::from_array(model.positions[i]),
+                Vec3::from_array(model.normals[i]),
+                Vec3::new(r, g, b),
+                1.,
+            );
+            model.normals[i] = normal.to_array();
+            model.colors[i] = paint.extend(alpha).to_array();
+        }
         Some(model)
     }
+}
+
+// The outer sprays on a full crown sit slightly below its upright leader.
+// Apply the same curve to bark and needles so the twigs stay attached.
+// The derivative with respect to height stays positive even at full drop.
+fn settle_boughs(mut p: Vec3, mut n: Vec3, leader: Vec3, drop: f32) -> (Vec3, Vec3) {
+    if p.y <= 0.57 {
+        return (p, n);
+    }
+    let height = ((p.y - 0.57) / 0.43).min(1.);
+    let tip = height * height * (3. - 2. * height);
+    let arm = Vec3::new(p.x - leader.x, 0., p.z - leader.z);
+    let radius_sq = arm.length_squared();
+    let spread = (radius_sq + 0.24).recip();
+    let bend = drop * radius_sq * spread;
+    p.y -= tip * bend;
+    // Inverse transpose of the vertical displacement, before the whole
+    // tree takes its lean. Snow settles on the resulting branch normal.
+    n.y /= 1. - bend * (6. / 0.43) * height * (1. - height);
+    n += arm * (n.y * tip * 0.48 * drop * spread * spread);
+    (p, n)
 }
 
 // The native spruce export has nine-vertex trunk rings. Its first
@@ -102,15 +142,21 @@ pub(super) fn append(
     .as_ref()?;
     let first = mesh.positions.len() as u32;
     let root_indices = mesh.indices.len();
-    let turn = Quat::from_rotation_y(tree.phase);
-    let scale = Vec3::new(tree.width * 0.71, tree.height, tree.width * 0.71);
+    let habit = Habit::conifer(tree);
+    let drop = 0.138 + 0.065 * (tree.phase * 2.63).sin();
     let winter = species.is_winter();
     let growth = canopy_light::growth(tree.phase);
     for i in 0..model.positions.len() {
         let local = Vec3::from_array(model.positions[i]);
         let basal = basal_spruce_fit(species, i);
-        let fitted = scale * Vec3::new(basal, 1., basal);
-        let n = (turn * (Vec3::from_array(model.normals[i]) / fitted)).normalize();
+        let fitted = Vec3::new(basal, 1., basal);
+        let (point, normal) = settle_boughs(
+            local * fitted,
+            Vec3::from_array(model.normals[i]) / fitted,
+            model.leader,
+            drop,
+        );
+        let (branch, n) = habit.shape(point, normal);
         let mut color = if model.needles[i] {
             canopy_light::leaf(model.colors[i], local.y, growth)
         } else {
@@ -129,8 +175,7 @@ pub(super) fn append(
                 *channel = *channel * (1. - frost) + pale * frost;
             }
         }
-        mesh.positions
-            .push((tree.root + turn * (local * fitted)).to_array());
+        mesh.positions.push((tree.root + branch).to_array());
         mesh.normals.push(n.to_array());
         mesh.colors.push(color);
         mesh.uvs.push([0., 0.]);

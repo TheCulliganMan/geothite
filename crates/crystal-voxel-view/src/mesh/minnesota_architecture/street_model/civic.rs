@@ -1,0 +1,144 @@
+//! Urban sites that use the shared Street shell and the ordinary entrance
+//! reveal. Check the full lot before replacing its generic facade.
+
+use super::super::{fair_grandstand, marais};
+use super::{Facade, Front, Style};
+use crate::model_storage::include_model;
+use crate::regional_mesh::residents;
+
+static HEARTBEAT: Front = Front::new(
+    include_model!("models/northstar_furnishings/heartbeat.glb"),
+    [96., 64.],
+);
+
+static WIND_TUNNEL: Front = Front::new(
+    include_model!("models/northstar_furnishings/tailwind.glb"),
+    [96., 64.],
+)
+.wind_driven([40., 42.]);
+
+static COUNCIL_CHAMBERS: Front = Front::new(
+    include_model!("models/northstar_furnishings/quorum.glb"),
+    [96., 64.],
+);
+
+static BEACH_CLUB: Front = Front::new(
+    include_model!("models/northstar_furnishings/swimclub.glb"),
+    [96., 64.],
+);
+
+static LOWERTOWN_CRAFTS: Front = Front::new(
+    include_model!("models/northstar_furnishings/stitched.glb"),
+    [64., 64.],
+)
+.heated(&[[52.57, 63.29, 49.23]]);
+
+static SURVEY_SHELTER: Front = Front::new(
+    include_model!("models/northstar_furnishings/soundingcabin.glb"),
+    [64., 48.],
+)
+.heated(&[[13.243, 51.753, 37.364]]);
+
+static DAIRY: Front = Front::new(
+    include_model!("models/northstar_furnishings/dairyexhibition.glb"),
+    [192., 64.],
+)
+.exhibit(residents::dairy_carving);
+
+static CHAMPION_BARN: Front = Front::new(
+    include_model!("models/northstar_furnishings/championbarn.glb"),
+    [160., 64.],
+)
+.wind_driven([80., 72.])
+.exhibit(residents::barn_prize);
+
+static GRANDSTAND: Front = Front::new(
+    include_model!("models/northstar_furnishings/midwaystage.glb"),
+    [224., 64.],
+)
+.exhibit(fair_grandstand::wheel);
+
+static PRAIRIE_LAB: Front = Front::new(
+    include_model!("models/northstar_furnishings/prairieglass.glb"),
+    [64., 64.],
+);
+
+static WEAVER: Front = Front::new(
+    include_model!("models/northstar_furnishings/shuttlehouse.glb"),
+    [64., 64.],
+)
+.heated(&[[14.244, 67.316, 44.158]]);
+
+static SEED_HOUSE: Front = Front::new(
+    include_model!("models/northstar_furnishings/claypots.glb"),
+    [64., 64.],
+)
+.heated(&[[11.877, 53.671, 48.231]]);
+
+static CLERK_HOUSE: Front = Front::new(
+    include_model!("models/northstar_furnishings/lunchtins.glb"),
+    [64., 64.],
+)
+.heated(&[[50.386, 48.83, 50.155]]);
+
+static HEADWATERS_GARDEN: Front = Front::new(
+    include_model!("models/northstar_furnishings/nurseryhouse.glb"),
+    [96., 64.],
+);
+
+static ARENA: Front = Front::new(
+    include_model!("models/northstar_furnishings/quarrycup.glb"),
+    [96., 64.],
+);
+
+static CAMPUS_HALL: Front = Front::new(
+    include_model!("models/northstar_furnishings/bedrockhall.glb"),
+    [96., 64.],
+)
+.clock([40., 45.841, -4.617], 7.592);
+
+static CURRENT_GYM: Front = Front::new(
+    include_model!("models/northstar_furnishings/feederhall.glb"),
+    [96., 96.],
+);
+
+static DEPOT: Front = Front::new(
+    include_model!("models/northstar_furnishings/rangefinder.glb"),
+    [96., 64.],
+);
+
+static TOOL_LENDING: Front = Front::new(
+    include_model!("models/northstar_furnishings/eastbank.glb"),
+    [128., 96.],
+)
+.heated(&[[109.817, 50., 81.223]]);
+
+pub(super) fn select(town: &str, door: [i32; 2], site: Facade) -> Option<&'static Front> {
+    if site.double || site.west_sign {
+        return None;
+    }
+    let drawing = (site.style, site.width, site.height, site.roof_rows, site.door);
+    match (town, door, drawing) {
+        ("MnRochester", [26, 17], (Style::Gym, 12, 8, 4, 4)) => Some(&HEARTBEAT),
+        ("MnStCloud", [8, 27], (Style::Gym, 12, 8, 4, 4)) => Some(&WIND_TUNNEL),
+        ("MnStPaul", [48, 31], (Style::Gym, 12, 8, 4, 8)) => Some(&COUNCIL_CHAMBERS),
+        ("MnBrainerd", [12, 35], (Style::Gym, 12, 8, 4, 4)) => Some(&BEACH_CLUB),
+        ("MnStPaul", [23, 41], (Style::Civic, 8, 8, 4, 2)) => Some(&LOWERTOWN_CRAFTS),
+        ("MnBoundaryWaters", [43, 19], (Style::Timber, 8, 6, 4, 2)) => Some(&SURVEY_SHELTER),
+        ("MnStateFairgrounds", [75, 51], (Style::Fair, 24, 8, 4, 2)) => Some(&DAIRY),
+        ("MnStateFairgrounds", [7, 51], (Style::Fair, 20, 8, 4, 2)) => Some(&CHAMPION_BARN),
+        ("MnStateFairgrounds", [11, 17], (Style::Fair, 28, 8, 4, 2)) => Some(&GRANDSTAND),
+        ("MnMankato", [15, 27], (Style::Timber, 8, 8, 4, 2)) => Some(&PRAIRIE_LAB),
+        ("MnMankato", [9, 27], (Style::Timber, 8, 8, 4, 2)) => Some(&WEAVER),
+        ("MnMankato", [21, 27], (Style::Timber, 8, 8, 4, 2)) => Some(&SEED_HOUSE),
+        ("MnBemidji", [10, 9], (Style::Gym, 12, 8, 4, 4)) => Some(&HEADWATERS_GARDEN),
+        ("MnGrandMarais", _, _) => marais::select(door, site),
+        ("MnGrandRapids", [21, 23], (Style::Mill, 12, 8, 4, 2)) => Some(&DEPOT),
+        ("MnMankato", [10, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&ARENA),
+        ("MnMankato", [32, 11], (Style::Gym, 12, 8, 4, 4)) => Some(&CAMPUS_HALL),
+        ("MnMinneapolis", [64, 33], (Style::Gym, 12, 12, 4, 4)) => Some(&CURRENT_GYM),
+        ("MnRochester", [7, 7], (Style::Timber, 8, 8, 4, 2)) => Some(&CLERK_HOUSE),
+        ("MnStPaul", [46, 39], (Style::Civic, 16, 12, 4, 4)) => Some(&TOOL_LENDING),
+        _ => None,
+    }
+}

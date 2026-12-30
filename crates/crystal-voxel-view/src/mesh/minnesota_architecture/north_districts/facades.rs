@@ -1,7 +1,7 @@
 //! The models are in original pixels from each lot's southwest corner.
 //! Reuse prop meshes at their surveyed anchors in both seasons.
 use bevy::math::{Vec2, Vec3};
-use crystal_render_api::northern_districts::Kind;
+use crystal_render_api::northern_districts::{Camp, Kind, Minneapolis};
 
 use super::{Structure, clinic_fronts};
 use crate::hatchery_swimmers::{Mode, Specimen, Swim};
@@ -12,6 +12,43 @@ struct Layer(Suite, &'static str, &'static str);
 
 fn frontage(kind: Kind) -> &'static [Layer] {
     match kind {
+        Kind::Pine(Camp::Paddle) => &[Layer(Suite::TwinPaddles, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Grower) => &[Layer(Suite::BerryGlass, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Cafe) => &[Layer(Suite::TrailCafe, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Station) => &[Layer(Suite::PineTower, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Coach) => &[Layer(Suite::FinishLine, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Quilt) => &[Layer(Suite::SouthQuilt, "Street", "StreetSnow")],
+        Kind::Pine(Camp::Creel) => &[Layer(Suite::WillowCreel, "Street", "StreetSnow")],
+        Kind::League => &[Layer(Suite::NorthCrown, "Street", "StreetSnow")],
+        Kind::Minneapolis(Minneapolis::RiverInn) => {
+            &[Layer(Suite::RiverInn, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Music) => {
+            &[Layer(Suite::DownBeat, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Kitchen) => {
+            &[Layer(Suite::StockPot, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Library) => {
+            &[Layer(Suite::BookVault, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Club) => {
+            &[Layer(Suite::ArenaClub, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Garden) => {
+            &[Layer(Suite::SeedTray, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Bindery) => {
+            &[Layer(Suite::GiltEdge, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Pattern) => {
+            &[Layer(Suite::SilkScreen, "Street", "StreetSnow")]
+        }
+        Kind::Minneapolis(Minneapolis::Naturalist) => {
+            &[Layer(Suite::SandBar, "Street", "StreetSnow")]
+        }
+        Kind::Press => &[Layer(Suite::Imprint, "Street", "StreetSnow")],
+        Kind::Study => &[Layer(Suite::Orbits, "Street", "StreetSnow")],
         Kind::Grain => &[
             Layer(Suite::GrainExchange, "Exchange", "ExchangeSnow"),
             Layer(Suite::Elevator, "Elevator", "ElevatorSnow"),
@@ -47,7 +84,9 @@ fn frontage(kind: Kind) -> &'static [Layer] {
         Kind::Cafe => &[
             Layer(Suite::Coffeehouse, "BorderCafe", "BorderCafeSnow"),
         ],
-        Kind::Portage | Kind::Harbor | Kind::LoggingMuseum | Kind::Weather | Kind::Locks
+        Kind::Harbor => &[Layer(Suite::Cooperation, "Street", "StreetSnow")],
+        Kind::Portage => &[Layer(Suite::CarryTrail, "Street", "StreetSnow")],
+        Kind::LoggingMuseum | Kind::Weather | Kind::Locks
         | Kind::MillClinic | Kind::EastAid | Kind::FieldClinic => &[],
     }
 }
@@ -117,8 +156,22 @@ pub(super) fn stoves(
     kind: Kind,
     snow: bool,
 ) {
-    // At the two spark guards, the hot air escapes below the cap.
+    // Outlet coordinates are in the model’s southwest corner frame.
     let vents: &[[f32; 3]] = match kind {
+        Kind::Pine(Camp::Paddle) if snow => &[[48.561, 47.172, 52.718]],
+        Kind::Pine(Camp::Grower) if snow => &[[12.328, 47.473, 56.123]],
+        Kind::Pine(Camp::Cafe) if snow => &[[45.162, 44.291, 55.486]],
+        Kind::Pine(Camp::Station) if snow => &[[13.624, 43.181, 52.731]],
+        Kind::Pine(Camp::Coach) if snow => &[[15.485, 36.291, 52.248]],
+        Kind::Pine(Camp::Quilt) if snow => &[[18.78, 44.339, 54.967]],
+        Kind::Pine(Camp::Creel) if snow => &[[17.153, 44.431, 47.991]],
+        Kind::Portage if snow => &[[37.744, 46.366, 53.337]],
+        Kind::Minneapolis(Minneapolis::Bindery) if snow => &[[50.81, 42.338, 59.948]],
+        Kind::Minneapolis(Minneapolis::Pattern) if snow => &[[10.383, 41.14, 57.164]],
+        Kind::Minneapolis(Minneapolis::Kitchen) => &[[33.738, 34.736, 82.534]],
+        Kind::Minneapolis(Minneapolis::RiverInn) if snow => &[[17.726, 73.483, 84.583]],
+        Kind::Press if snow => &[[52.8, 51.5, 50.5]],
+        Kind::Study if snow => &[[13., 44., 56.]],
         Kind::Cafe => &[[21.4, 44.167, 50.846]],
         Kind::Warming if snow => &[[56.175, 34.374, 58.071], [56.175, 40.47, 58.071]],
         Kind::Cabin if snow => &[[51.9, 50.356, 50.64]],

@@ -804,7 +804,7 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
             if values.len() != count
                 || !values
                     .iter()
-                    .all(|uv| uv[0] == crate::north_light::CROWN_UV)
+                    .all(|uv| (uv[0] - crate::north_light::CROWN_UV).abs() < 0.5)
             {
                 return 0;
             }
@@ -826,13 +826,13 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
         // Fixed-size keys avoid a heap allocation for each source vertex.
         // Foldhash is the engine's ordinary fast lookup hasher; equality still
         // compares every raw attribute bit, so hash collisions cannot merge art.
-        let mut seen = bevy::platform::collections::HashMap::<[u32; 11], u32>::with_capacity(count);
+        let mut seen = bevy::platform::collections::HashMap::<[u32; 12], u32>::with_capacity(count);
         let mut firsts = Vec::with_capacity(count);
         let mut remap = Vec::with_capacity(count);
         for i in 0..count {
-            let mut key = [0u32; 11];
+            let mut key = [0u32; 12];
             if let Some(flex) = flex {
-                key[10] = flex[i][1].to_bits();
+                key[10..12].copy_from_slice(&flex[i].map(f32::to_bits));
             }
             key[..3].copy_from_slice(&positions[i].map(f32::to_bits));
             key[3..6].copy_from_slice(&normals[i].map(f32::to_bits));
@@ -1473,7 +1473,11 @@ fn prepare_collision_mode(
             } else {
                 render_leaves(data)
             };
-            let opaque_leaf = merged_opaque_leaf(&leaves);
+            let opaque_leaf = if leaves.len() > 1 {
+                merged_opaque_leaf(&leaves)
+            } else {
+                None
+            };
             PreparedGroup {
                 source_range,
                 surface: Arc::new(surface),
@@ -1693,9 +1697,6 @@ fn render_leaves_with_limits(
 /// into the group coordinate system; the complete collision BVH stays shared.
 fn merged_opaque_leaf(leaves: &[PreparedLeaf]) -> Option<PreparedLeaf> {
     use bevy::mesh::{Indices, VertexAttributeValues};
-    if leaves.len() < 2 {
-        return None;
-    }
     let mut merged: Option<Mesh> = None;
     let mut low = Vec3::splat(f32::INFINITY);
     let mut high = Vec3::splat(f32::NEG_INFINITY);
@@ -2192,7 +2193,17 @@ fn nearby_character_targets(
             continue;
         };
         body.top_feather = (foot + Vec3::Y * height).extend(body.top_feather.w);
-        if let Some((_, targets)) = target_rays(body, camera) {
+        // The player's clearance includes a wide walking margin. For a
+        // nearby person a projecting eave across that margin (or their
+        // shoes) shouldn't erase the roof. Probe the coat and head within
+        // the actual silhouette, even on a diagonal approach.
+        let sight = if crate::minnesota::outdoors(&frame.map_id) {
+            body.bottom_radius.w *= 0.52;
+            body_rays(body, camera, [0.40, 0.63, 0.88])
+        } else {
+            target_rays(body, camera)
+        };
+        if let Some((_, targets)) = sight {
             interest.push((distance, id, targets));
         }
     }

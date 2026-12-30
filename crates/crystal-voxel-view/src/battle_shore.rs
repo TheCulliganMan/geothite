@@ -72,7 +72,7 @@ fn sample(seed: u32) -> f32 {
     (y >> 8) as f32 / 16_777_216.
 }
 
-fn ridges(mesh: &mut SurfaceMeshData) {
+fn ridges(mesh: &mut SurfaceMeshData, trees: super::diorama::Trees) {
     // Overlapping headlands with a low middle saddle. The shore behind the
     // channel stays quiet so the moving sail reads against darker water.
     for (d, h, color) in [
@@ -100,7 +100,7 @@ fn ridges(mesh: &mut SurfaceMeshData) {
         let x = (i as f32 - 19.) * 0.92 + (sample(i + 190) - 0.5) * 0.52;
         let d = 15.6 + sample(i + 22) * 0.65;
         let h = 0.68 + sample(i + 450) * 0.91;
-        super::diorama::shore_tree(mesh, point(x, d, -0.04), h, i + 717);
+        super::diorama::shore_tree(mesh, point(x, d, -0.04), h, i + 717, trees);
     }
 }
 
@@ -258,15 +258,15 @@ fn headland(mesh: &mut SurfaceMeshData, side: f32) {
         }
     }
 }
-pub(super) fn append(mesh: &mut SurfaceMeshData) {
+pub(super) fn append(mesh: &mut SurfaceMeshData, trees: super::diorama::Trees) {
     lake::water(mesh);
-    ridges(mesh);
+    ridges(mesh, trees);
     for side in [-1., 1.] {
         headland(mesh, side);
     }
     pines(|base, h, seed| {
         if base.dot(BACK) <= 8.8 {
-            super::diorama::shore_tree(mesh, base, h, seed);
+            super::diorama::shore_tree(mesh, base, h, seed, trees);
         } else {
             append_cylinder(
                 mesh,

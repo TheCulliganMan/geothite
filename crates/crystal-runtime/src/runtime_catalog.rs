@@ -14,8 +14,16 @@ impl CrystalRuntime {
         asset_root: &AssetRoot,
         compiled_pack_path: impl AsRef<Path>,
     ) -> Result<Self> {
-        let loaded = asset_root.load_loaded_verified_compiled_game_pack(compiled_pack_path)?;
-        Self::from_loaded_compiled_pack(asset_root, loaded)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let (pack, identity) = asset_root.load_verified_pack_with_identity(compiled_pack_path)?;
+            Self::from_verified_compiled_pack(asset_root, pack, identity)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let loaded = asset_root.load_loaded_verified_compiled_game_pack(compiled_pack_path)?;
+            Self::from_loaded_compiled_pack(asset_root, loaded)
+        }
     }
 
     pub fn from_loaded_compiled_pack(
@@ -63,6 +71,15 @@ impl CrystalRuntime {
         asset_root: &AssetRoot,
         pack: CompiledGamePack,
         modpack: SaveModpackIdentity,
+    ) -> Result<Self> {
+        Self::prepare_verified_pack(asset_root, pack, modpack, |_| Ok(()))
+    }
+
+    fn prepare_verified_pack(
+        asset_root: &AssetRoot,
+        pack: CompiledGamePack,
+        modpack: SaveModpackIdentity,
+        finish_files: impl FnOnce(&mut BTreeMap<String, Vec<u8>>) -> Result<()>,
     ) -> Result<Self> {
         modpack.validate()?;
         let expected_id = pack.runtime_modpack_id()?;
@@ -147,28 +164,6 @@ impl CrystalRuntime {
             data.materialize_cinematic_late(&mut runtime_files)?;
             data.materialize_cinematic_optional(&mut runtime_files)?;
         }
-        let audio_manifest = if audio_compression.is_none()
-            && audio_manifest.music.is_empty()
-            && audio_manifest.sound_effects.is_empty()
-            && audio_manifest.cries.is_empty()
-        {
-            ModpackAudioManifest::from_assets(&data.audio, &compiled_audio)?
-        } else {
-            audio_manifest
-        };
-        let audio_playback = ModpackAudioPlaybackPlan::from_manifest(&audio_manifest)?;
-        // Every gameplay audio payload is compiled into the pack.  The
-        // repository asset root remains relevant to build-time loading, but
-        // is deliberately not consulted by the runtime so a release binary
-        // plus pack is sufficient to play.
-        let _ = asset_root;
-        let audio = RuntimeAudioCatalog::from_game_data_owned(
-            &data,
-            compiled_audio,
-            audio_manifest,
-            audio_playback,
-            audio_compression.as_deref(),
-        )?;
         let mut trainer_portraits =
             crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
         for (id, template) in [
@@ -263,6 +258,29 @@ impl CrystalRuntime {
             data.materialize_moorhead_grain_adventure(&mut trainer_portraits)?;
             data.materialize_detroit_shorecraft_drill()?;
         }
+        finish_files(&mut runtime_files)?;
+        let audio_manifest = if audio_compression.is_none()
+            && audio_manifest.music.is_empty()
+            && audio_manifest.sound_effects.is_empty()
+            && audio_manifest.cries.is_empty()
+        {
+            ModpackAudioManifest::from_assets(&data.audio, &compiled_audio)?
+        } else {
+            audio_manifest
+        };
+        let audio_playback = ModpackAudioPlaybackPlan::from_manifest(&audio_manifest)?;
+        // Every gameplay audio payload is compiled into the pack.  The
+        // repository asset root remains relevant to build-time loading, but
+        // is deliberately not consulted by the runtime so a release binary
+        // plus pack is sufficient to play.
+        let _ = asset_root;
+        let audio = RuntimeAudioCatalog::from_game_data_owned(
+            &data,
+            compiled_audio,
+            audio_manifest,
+            audio_playback,
+            audio_compression.as_deref(),
+        )?;
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
             modpack,
@@ -276,11 +294,8 @@ impl CrystalRuntime {
             map_catalog,
             catalog_cache: Arc::new(OnceLock::new()),
         };
-        // Build once while loading the pack. Every later presentation
-        // snapshot shares these immutable catalogs in O(1).
-        let _ = runtime
-            .catalog_cache
-            .set(runtime.build_static_catalog_cache());
+        // The first snapshot initializes the shared catalogs after the
+        // streaming loader has released its temporary copy of indexed files.
         Ok(runtime)
     }
 
@@ -292,18 +307,20 @@ impl CrystalRuntime {
         &self.data
     }
 
-    /// Discard redundant compiler inputs in a freshly loaded standalone player.
+    /// Discard redundant compiler inputs in a freshly loaded game client.
     ///
     /// Call only after pack verification, save identity and regional patches.
     /// Gameplay reads the compiled maps. The global source index exposed by
     /// `data()` will contain only scripts without an identical local copy.
     /// Shared runtimes are left intact to avoid a copy of the entire dataset.
-    pub fn compact_for_standalone_play(mut self) -> Self {
+    pub fn compact_for_play(mut self) -> Self {
         if let Some(data) = Arc::get_mut(&mut self.data) {
             data.compact_maps();
             for map in data.maps.values_mut() {
                 for (label, body) in &map.scripts {
-                    if data.map_scripts.get(label) == Some(body) {
+                    if map.attributes.map_events_label.as_ref() != Some(label)
+                        && data.map_scripts.get(label) == Some(body)
+                    {
                         data.map_scripts.remove(label);
                     }
                 }
@@ -334,19 +351,29 @@ impl CrystalRuntime {
         self.try_runtime_file(relative_path).ok().flatten()
     }
 
+    /// Share the verified presentation files with a renderer.
+    pub fn presentation_assets(&self) -> RuntimeAssets {
+        RuntimeAssets {
+            files: Arc::clone(&self.runtime_files),
+            cache: Arc::clone(&self.runtime_asset_mount),
+        }
+    }
+
     fn try_runtime_file(&self, relative_path: &str) -> std::io::Result<Option<&[u8]>> {
+        self.runtime_asset_mount.read_file(&self.runtime_files, relative_path)
+    }
+
+    /// Whether presentation files are available directly from an open pack.
+    pub fn has_indexed_assets(&self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        return self.runtime_asset_mount.read_file(&self.runtime_files, relative_path);
+        let indexed = self.runtime_asset_mount.packed.is_some();
         #[cfg(target_arch = "wasm32")]
-        Ok(self.runtime_files.get(relative_path).map(Vec::as_slice))
+        let indexed = false;
+        indexed
     }
 
     pub fn has_runtime_files(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.runtime_asset_mount.packed.is_some() {
-            return true;
-        }
-        !self.runtime_files.is_empty()
+        self.has_indexed_assets() || !self.runtime_files.is_empty()
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -364,7 +391,10 @@ impl CrystalRuntime {
     }
 
     fn materialize_runtime_files_in(&self, temporary_parent: &Path) -> Result<AssetRoot> {
-        validate_compiled_runtime_files(&self.runtime_files)?;
+        // Indexed mounts validated the patched bundle before splitting it.
+        if !self.has_indexed_assets() {
+            validate_compiled_runtime_files(&self.runtime_files)?;
+        }
         if let Some(root) = self.runtime_asset_mount.root.get() {
             return Ok(root.clone());
         }

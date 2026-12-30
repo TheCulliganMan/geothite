@@ -15,7 +15,6 @@ use crystal_render_api::{VisualActorId, VisualWorldFrame};
 
 use super::{ModeledActor, ModeledActors, PLAYER_PRESENTATION_SCALE, source_at};
 use crate::footing::{resolved_footing_height, visual_point_to_voxel};
-use crate::model_storage::{include_model, pieces};
 use crate::{TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelViewSettings, VoxelViewStatus};
 
 pub(crate) use stroke::Pose;
@@ -110,7 +109,6 @@ impl Placement {
 
 #[derive(Default)]
 pub(crate) struct Tackle {
-    kit: Option<pieces::Collection>,
     finish: Option<Handle<StandardMaterial>>,
     current: Option<(Entity, Placement, Transform)>,
 }
@@ -133,13 +131,8 @@ impl Tackle {
             }
             return Some(());
         }
-        if self.kit.is_none() {
-            self.kit = pieces::read(
-                include_model!("models/northstar_furnishings/shorecast.glb"),
-                42_000,
-            );
-        }
-        let mesh = Mesh3d(meshes.add(geometry::model(self.kit.as_ref()?, placement)?.into_mesh()));
+        let kit = crate::mesh::shorecast()?;
+        let mesh = Mesh3d(meshes.add(geometry::model(kit, placement)?.into_mesh()));
         if let Some((entity, previous, transform)) = &mut self.current {
             *transform = root;
             commands.entity(*entity).insert((root, mesh));

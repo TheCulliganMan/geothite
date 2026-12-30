@@ -97,6 +97,8 @@ def check_client(path, platform, version):
         for start, end in ranges:
             if set(marker.findall(data, start, end)) != {str(version).encode("ascii")}:
                 raise ValueError(f"{platform} client must embed NORTHSTAR_RELEASE {version}")
+            if data.find(b"Northstar views: 2D + 3D\n", start, end) < 0:
+                raise ValueError(f"{platform} client must include both views and their artwork")
 
 
 def stage_release(source, destination, staging, version):
@@ -133,6 +135,8 @@ def publish(source, destination, key, version, installers):
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     if version != RELEASE["version"] or version <= RELEASE["previousVersion"]:
         raise ValueError("NORTHSTAR_RELEASE must match the new release and advance the previous version")
+    if RELEASE.get("views") != ["2d", "3d"]:
+        raise ValueError('Set desktop.views to ["2d", "3d"] in the new Northstar release plan before signing')
     public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
     if public[-32:] != PUBLIC:
         raise ValueError("Key does not match the installed Northstar clients")
@@ -162,6 +166,7 @@ def publish(source, destination, key, version, installers):
             # Older clients ignore the website fields. Production staging requires
             # them on every platform before it can promote the browser bundle.
             release["rendererSha256"] = PLAN["rendererSha256"]
+            release["views"] = RELEASE["views"]
             release["hosted"] = PLAN["hosted"]
             release["installer"] = hashes[platform]
             body = staging / (platform + ".signed")

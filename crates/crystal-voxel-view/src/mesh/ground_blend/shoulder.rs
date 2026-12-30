@@ -29,6 +29,8 @@ pub(super) fn color(
     let mut nearest = radius * radius;
     let mut signed = 0.;
     let mut total = 0.;
+    let mut curve = 0.;
+    let mut influence = 0.;
     for &index in candidates {
         let edge = &blend.edges[index];
         let along = point[2 - edge.axis];
@@ -42,8 +44,32 @@ pub(super) fn color(
         // Blend signed projections at corners. Weight reaches zero
         // smoothly where the segment drops out of the neighborhood.
         let weight = (radius * radius - squared).powi(2);
-        signed += if edge.path_positive { delta } else { -delta } * weight;
+        let across = if edge.path_positive { delta } else { -delta };
+        signed += across * weight;
         total += weight;
+        if gravel && edge.turns != [0, 0] {
+            // Signed distance to the round inside of a turn. Grass and
+            // gravel take opposite sides on the two banks of a winding
+            // trail. Lose the bend before leaving the shared neighborhood.
+            let runs = [along - edge.from, edge.to - along];
+            for (turn, run) in edge.turns.into_iter().zip(runs) {
+                if turn == 0 {
+                    continue;
+                }
+                let side = f32::from(turn);
+                let x = across * side / unit;
+                let z = run / unit;
+                let d = (x * x + z * z).sqrt();
+                if d >= radius {
+                    continue;
+                }
+                let w = 1. - smooth((d - 0.32) / (radius - 0.32));
+                let u = (radius - x).max(0.);
+                let v = (radius - z).max(0.);
+                curve += side * (radius - (u * u + v * v).sqrt()) * w;
+                influence += w;
+            }
+        }
     }
     if total <= 1e-12 {
         return None;
@@ -56,7 +82,9 @@ pub(super) fn color(
     let (mix, gain, coverage) = if gravel {
         // Shoes wear a scalloped strip into the grass. A darker shoulder
         // and small pale grains straddle the moving line of exposed dirt.
-        let offset = signed / (unit * total) + recess;
+        let arc = influence.min(1.);
+        let center = signed / (unit * total) * (1. - arc) + curve / influence.max(1.);
+        let offset = center + recess * (1. - 0.56 * arc);
         let mix = smooth(0.5 + offset * (1.21 + grit * 0.47));
         let wear = smooth(1. - (offset + 0.09).abs() / 0.42);
         let chips = smooth((grit - 0.16) * 4.4);

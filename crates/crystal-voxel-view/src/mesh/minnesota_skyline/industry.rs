@@ -5,8 +5,7 @@ use bevy::prelude::Vec3;
 use super::roof::{BRASS, COPPER, CREAM, IRON, LAKE, LAMP, Paint, Roof, SNOW, TIMBER, VERMILION};
 
 impl Roof<'_> {
-    // A trussed iron frame shared by the rail station and the two feeder
-    // banks at the Current gym. The red, blue and yellow lamps are fixed.
+    // The rail station's trussed iron frame carries the fixed signal lamps.
     fn gantry(&mut self, span: f32, height: f32, color: Paint) {
         for x in [-span, span] {
             for z in [-0.31, 0.31] {
@@ -98,36 +97,6 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn switchyard(&mut self) {
-        self.gantry(3.04, 2.72, IRON);
-        for x in [-3.04, -1.64, 1.64, 3.04] {
-            self.block([x, 3.29, 0.], [0.2, 1.25, 0.2], TIMBER);
-            for i in 0..3 {
-                self.course(
-                    x,
-                    [2.76 + i as f32 * 0.27, 0.41],
-                    [2.93 + i as f32 * 0.27, 0.25],
-                    LAKE,
-                );
-            }
-            self.block([x, 3.76, 0.], [0.28, 0.35, 0.3], LAMP);
-        }
-        self.block([0., 3.02, 0.], [2.47, 0.097, 0.35], IRON);
-        self.block([0., 2.41, 0.38], [1.86, 1.76, 0.3], LAKE);
-        for (a, b) in [
-            ([0.38, 3.06], [-0.41, 2.37]),
-            ([-0.41, 2.37], [0.38, 2.46]),
-            ([0.38, 2.46], [-0.34, 1.81]),
-        ] {
-            self.beam(
-                Vec3::new(a[0], a[1], 0.62),
-                Vec3::new(b[0], b[1], 0.62),
-                0.2,
-                BRASS,
-            );
-        }
-    }
-
     pub(super) fn foundry(&mut self) {
         for (x, h) in [(-3.88, 3.44), (-2.33, 4.26)] {
             self.course(x, [-0.48, 0.71], [h, 0.44], VERMILION);
@@ -202,55 +171,6 @@ impl Roof<'_> {
         self.block([3.94, 2.49, 0.], [0.074, 2.34, 0.074], IRON);
         self.block([3.94, 1.22, 0.], [0.91, 0.52, 0.86], VERMILION);
         self.block([3.94, 1.48, 0.], [1.01, 0.13, 0.95], IRON);
-    }
-
-    pub(super) fn lookout(&mut self) {
-        for side in [-1., 1.] {
-            for z in [-0.76, 0.76] {
-                let base = Vec3::new(side * 1.27, -0.67, z);
-                self.beam(base, Vec3::new(side * 0.96, 2.38, z), 0.2, TIMBER);
-                self.beam(
-                    Vec3::new(side * 1.14, 0.28, z),
-                    Vec3::new(-side, 2.16, z),
-                    0.11,
-                    IRON,
-                );
-            }
-        }
-        self.block([0., 2.28, 0.], [3.36, 0.31, 2.59], TIMBER);
-        self.block([0., 2.68, 0.], [2.64, 0.62, 2.01], VERMILION);
-        self.block([0., 3.19, 0.], [2.56, 0.68, 1.98], LAMP);
-        for x in [-1.26, -0.44, 0.44, 1.26] {
-            for z in [-0.99, 0.99] {
-                self.block([x, 3.21, z], [0.12, 0.81, 0.12], TIMBER);
-            }
-        }
-        self.block([0., 3.6, 0.], [3.16, 0.24, 2.51], IRON);
-        self.course(0., [3.68, 1.53], [4.49, 0.15], COPPER);
-        self.block([0., 4.54, 0.], [0.33, 0.31, 0.33], BRASS);
-    }
-
-    pub(super) fn telescope(&mut self) {
-        self.course(0., [-0.77, 1.07], [0.64, 0.86], IRON);
-        self.course(0., [0.64, 0.97], [0.88, 0.97], BRASS);
-        self.course(0., [0.88, 0.97], [0.88, 0.045], IRON);
-        self.block([0., 0.86, 0.], [0.15, 0.12, 0.15], BRASS);
-        for z in [-0.53, 0.53] {
-            self.block([0., 1.39, z], [0.41, 1.11, 0.19], COPPER);
-        }
-        let center = Vec3::new(0., 1.9, 0.);
-        let ray = Vec3::new(-0.86, 0.51, 0.);
-        for (a, b, width, color) in [
-            (-1.67, -1.17, 0.35, IRON),
-            (-1.17, -0.77, 0.58, BRASS),
-            (-0.77, 1.54, 0.95, LAKE),
-            (1.54, 1.78, 1.13, BRASS),
-            (1.78, 2.11, 1.02, IRON),
-            (2.11, 2.17, 0.8, SNOW),
-        ] {
-            self.beam(center + ray * a, center + ray * b, width, color);
-        }
-        self.block([0., 1.88, 0.], [0.38, 0.38, 1.4], BRASS);
     }
 
     pub(super) fn wind_sock(&mut self) {

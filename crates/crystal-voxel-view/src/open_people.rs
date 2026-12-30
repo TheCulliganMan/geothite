@@ -17,16 +17,18 @@ pub const PEOPLE: [&str; 6] = [
     "human-male",
     "human-female",
 ];
-const REQUIRED_PEOPLE: [&str; 2] = ["human-male", "human-female"];
+pub(crate) const REQUIRED_PEOPLE: [&str; 2] = ["human-male", "human-female"];
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 static RIGS: OnceLock<BTreeMap<String, Arc<PersonRig>>> = OnceLock::new();
 
-/// Install before the first actor lookup. GLBs and textures remain external.
-/// JSON: {"version":1,"people":{"skater-male":"BASE64_GLB",…}}.
-/// Unsupported/malformed rigs reject the whole bundle before caches freeze.
+/// Return every painting required by the character renderer.
 pub fn npc_texture_names() -> Vec<&'static str> {
     crate::new_bark_actors::npc_texture_names()
 }
+
+/// Install the browser's rig and painting bundle before the first actor lookup.
+///
+/// Returns an error for unsupported or malformed assets or a frozen catalog.
 pub fn install_open_people_bundle(json: &str) -> Result<(), String> {
     #[derive(serde::Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -93,6 +95,9 @@ fn encoded_source(
 /// Native applications and review tools share the same default artwork root.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn model_root() -> std::path::PathBuf {
+    if crate::native_artwork::installed() {
+        return std::path::PathBuf::new();
+    }
     std::env::var_os("CRYSTAL_OPEN_MODEL_ROOT")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
@@ -122,17 +127,15 @@ pub(crate) fn get(name: &str) -> Option<&'static Arc<PersonRig>> {
         let mut rigs = BTreeMap::new();
         #[cfg(not(target_arch = "wasm32"))]
         {
-            use std::io::Read;
             let root = model_root();
             for name in PEOPLE {
                 let path = root.join(format!("people/kenney/{name}.glb"));
-                let file = match std::fs::File::open(&path) {
+                let file = match crate::native_artwork::open(&path) {
                     Ok(file) => file,
                     Err(e) if !REQUIRED_PEOPLE.contains(&name) && e.kind() == std::io::ErrorKind::NotFound => continue,
                     Err(e) => panic!("required character asset {}: {e}; set CRYSTAL_OPEN_MODEL_ROOT to a complete artwork directory", path.display()),
                 };
-                let mut bytes = Vec::new();
-                file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)
+                let bytes = file.read(MAX_BYTES)
                     .unwrap_or_else(|e| panic!("read required character asset {}: {e}", path.display()));
                 let rig = PersonRig::parse(&bytes)
                     .unwrap_or_else(|e| panic!("invalid required character asset {}: {e}", path.display()));

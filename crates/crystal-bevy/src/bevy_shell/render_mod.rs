@@ -221,6 +221,10 @@ fn publish_visual_world_frame(
     let snow_ground = rendered.map_name.as_deref()
         .filter(|map| map.starts_with("Mn"))
         .map(|_| outdoor_weather_policy::snow_cover(&state.time));
+    let canopy = snow_ground.map_or_else(Default::default, |_| {
+        let date = state.time.current_date;
+        crystal_render_api::CanopySeason::at(date.month, date.day)
+    });
     if let Some(mut weather) = weather {
         let next = runtime_shell.cached_snapshot.as_ref().filter(|(_, snapshot)| {
             rendered.map_name.as_deref() == Some(snapshot.overworld.map_name.as_str())
@@ -243,6 +247,7 @@ fn publish_visual_world_frame(
                 })
             } else {None};
             crystal_render_api::VisualOutdoorWeather {
+                canopy,
                 intensity: Some(Vec2::new(live.rain, live.snow)),
                 front,
                 snow_ground,
@@ -711,6 +716,7 @@ fn publish_visual_world_frame(
     }
 
     let terrain_unchanged = published.active
+        && published.canopy_stage == canopy.stage
         && published.snow_ground == snow_ground
         && published.source_regions == rendered.visual_source_regions
         && published.map_id.as_ref() == map_id
@@ -821,6 +827,7 @@ fn publish_visual_world_frame(
     #[cfg(feature = "location-tester")]
     if runtime_shell.render_test_guide_overview { full_viewport = full_viewport.min(published_grid_size.as_vec2()*TILE_SIZE); }
     let next = crystal_render_api::VisualWorldFrame {
+        canopy_stage: canopy.stage,
         snow_ground,
         active: true,
         map_id: Arc::from(map_id),

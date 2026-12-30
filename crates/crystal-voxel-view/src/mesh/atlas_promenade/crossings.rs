@@ -15,6 +15,7 @@ const IRON: [f32; 3] = [0.058, 0.079, 0.087];
 #[derive(Clone, Copy)]
 enum Span {
     Brook,
+    Boardwalk,
     CampWalk,
     WestPier,
     EastPier,
@@ -25,6 +26,9 @@ enum Span {
 fn sites(map: &str) -> &'static [([i32; 2], usize, Span)] {
     match map {
         "MnLakeItasca" => &[([22, 25], 1, Span::Brook)],
+        // The two inner floor rows of the Young Mississippi crossing.
+        // Both outer stake rows stay with their original post models.
+        "MnR14C00R00" => &[([42, 37], 6, Span::Boardwalk)],
         "MnBoundaryWaters" => &[([42, 24], 3, Span::CampWalk), ([12, 16], 6, Span::WestPier)],
         "MnR18C00R00" => &[
             ([16, 22], 8, Span::EastPier),
@@ -106,13 +110,30 @@ pub(super) fn append(
                 if !indices.clone().all(|k| dry(frame, map, cells[k])) {
                     continue;
                 }
-                let r18 = map == "MnR18C00R00";
-                if r18
-                    && (!r18_native_support(span, cells, indices.clone())
-                        || !indices
-                            .clone()
-                            .all(|k| mesh.footing_heights.get(k).is_some_and(|h| h.is_finite())))
-                {
+                let boardwalk = matches!(span, Span::Boardwalk);
+                let pier = matches!(span, Span::EastPier | Span::Step);
+                if pier && !r18_native_support(span, cells, indices.clone()) {
+                    continue;
+                }
+                // Both floor halves must belong to this crossing. Reject
+                // cropped panels, replacement props and the actual post rows.
+                if boardwalk && !indices.clone().enumerate().all(|(local, k)| {
+                    let s = &cells[k].source;
+                    let x = address[0] * 2 + (4 * i + local % 4) as i32;
+                    let y = address[1] * 2 + (local / 4) as i32;
+                    s.tile_index == 6
+                        && s.subtile_column == x.rem_euclid(4) as u8
+                        && s.subtile_row == y.rem_euclid(4) as u8
+                        && crystal_render_api::winter_scenery::causeway_native_source(
+                            map, &s.tileset_id, x, y, s.metatile_id, s.tile_index,
+                        )
+                }) {
+                    continue;
+                }
+                let fitted = pier || boardwalk;
+                if fitted && !indices.clone().all(|k| {
+                    mesh.footing_heights.get(k).is_some_and(|h| h.is_finite())
+                }) {
                     continue;
                 }
                 let Some(base) = indices
@@ -144,7 +165,7 @@ pub(super) fn append(
                             panel.timber(out, [-0.07, 0.064, -2.25, 0.083, 0., 4.], CEDAR);
                         }
                     }
-                    Span::Brook | Span::CampWalk | Span::Step => {
+                    Span::Brook | Span::CampWalk | Span::Step | Span::Boardwalk => {
                         walk(&panel, out, seed);
                         if matches!(span, Span::Brook) {
                             bridge(&panel, out);
@@ -153,7 +174,7 @@ pub(super) fn append(
                 }
                 if snow {panel.snow_top(out,first);}
                 // Actual dressed board crest, shared by field presentation footing and battle anchors.
-                if r18 {
+                if fitted {
                     let top = panel.base + fishing::PLANK_TOP * panel.v;
                     for k in indices {
                         mesh.footing_heights[k] = top;

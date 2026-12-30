@@ -46,7 +46,7 @@ pub(super) fn reserve(
 // Exposed cedar meets the existing perpendicular full-width pier. Native
 // grade and walking footing are unchanged; narrow grain and joints run
 // east-west, so the long narrow approach no longer reads as urban stone.
-fn cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool) {
+pub(super) fn cell(out: &mut SurfaceMeshData, b: [f32; 4], base: f32, p: IVec2, snow: bool) {
     let [w, e, n, s] = b;
     let u = e - w;
     let v = s - n;

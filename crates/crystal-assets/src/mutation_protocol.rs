@@ -26,6 +26,9 @@ pub fn read_unverified_compiled_game_pack_for_intro_timing_diagnostic(
 }
 
 pub fn read_verified_compiled_game_pack(path: impl AsRef<Path>) -> Result<CompiledGamePack> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let (pack, _, _) = packed_files::open(path.as_ref(), false)?;
+    #[cfg(target_arch = "wasm32")]
     let (_, _, pack) = read_loaded_verified_compiled_game_pack(path)?.into_parts();
     Ok(pack)
 }
@@ -1352,6 +1355,17 @@ fn compiled_game_pack_runtime_modpack_id(report: &ModpackCompileReport) -> Resul
 
 fn decode_compiled_game_pack(bytes: &[u8], path: &Path) -> Result<CompiledGamePack> {
     let _trace = pack_load_trace::Span::new("pack.decode");
+    let expected_hash = compiled_pack_header(bytes, bytes.len(), path)?;
+    let payload = &bytes[COMPILED_GAME_PACK_HEADER_LEN..];
+    let actual_hash = {
+        let _trace = pack_load_trace::Span::new("pack.frame_hash");
+        fnv1a32_bytes(payload)
+    };
+    check_pack_hash(path, actual_hash, expected_hash)?;
+    decode_pack_payload(payload, payload.len(), path)
+}
+
+fn compiled_pack_header(bytes: &[u8], frame_len: usize, path: &Path) -> Result<u32> {
     if !bytes.starts_with(COMPILED_GAME_PACK_MAGIC) {
         anyhow::bail!("{} is not a compiled Crystal game pack", path.display());
     }
@@ -1378,7 +1392,7 @@ fn decode_compiled_game_pack(bytes: &[u8], path: &Path) -> Result<CompiledGamePa
         bytes[COMPILED_GAME_PACK_PAYLOAD_LENGTH_OFFSET + 2],
         bytes[COMPILED_GAME_PACK_PAYLOAD_LENGTH_OFFSET + 3],
     ]) as usize;
-    let actual = bytes.len() - COMPILED_GAME_PACK_HEADER_LEN;
+    let actual = frame_len - COMPILED_GAME_PACK_HEADER_LEN;
     if declared != actual {
         anyhow::bail!(
             "compiled game pack {} payload length {} does not match actual {}",
@@ -1396,28 +1410,35 @@ fn decode_compiled_game_pack(bytes: &[u8], path: &Path) -> Result<CompiledGamePa
         bytes[COMPILED_GAME_PACK_PAYLOAD_HASH_OFFSET + 2],
         bytes[COMPILED_GAME_PACK_PAYLOAD_HASH_OFFSET + 3],
     ]);
-    let payload = &bytes[COMPILED_GAME_PACK_HEADER_LEN..];
-    let actual_hash = {
-        let _trace = pack_load_trace::Span::new("pack.frame_hash");
-        fnv1a32_bytes(payload)
-    };
+    Ok(expected_hash)
+}
+
+fn check_pack_hash(path: &Path, actual_hash: u32, expected_hash: u32) -> Result<()> {
     if actual_hash != expected_hash {
         anyhow::bail!(
             "compiled game pack {} payload hash {actual_hash:#010x} does not match declared {expected_hash:#010x}",
             path.display()
         );
     }
-    let mut cursor = std::io::Cursor::new(payload);
+    Ok(())
+}
+
+fn decode_pack_payload(
+    reader: impl std::io::Read,
+    len: usize,
+    path: &Path,
+) -> Result<CompiledGamePack> {
+    let mut cursor = reader.take(len as u64);
     let pack: CompiledGamePack = {
         let _trace = pack_load_trace::Span::new("pack.decode_cbor");
         ciborium::from_reader(&mut cursor)
             .with_context(|| format!("decode compiled game pack {}", path.display()))?
     };
-    if cursor.position() as usize != payload.len() {
+    if cursor.limit() != 0 {
         anyhow::bail!(
             "compiled game pack {} has {} trailing bytes",
             path.display(),
-            payload.len() - cursor.position() as usize
+            cursor.limit()
         );
     }
     if pack.format_version != COMPILED_GAME_PACK_FORMAT_VERSION {

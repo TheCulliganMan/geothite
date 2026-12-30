@@ -104,7 +104,8 @@ fn water_impact(uv: vec2<f32>) -> f32 {
 
 // Forward-only aperture; floors, fragments behind the body and shadow
 // geometry remain intact. The capsule follows source-backed body support.
-fn player_reveal_strength(world: vec4<f32>, aperture_only: bool, radius_scale: f32, grounded: bool) -> f32 {
+fn player_reveal_strength(world: vec4<f32>, aperture_only: bool, radius_scale: f32,
+    grounded: bool, protect_footing: bool) -> f32 {
     if terrain.cutaway.bottom_radius.w <= 0.0 { return 0.0; }
     // A faded inner wall must fade down to its base. Keeping its bottom at a
     // player-relative height left opaque stumps that looked like false steps.
@@ -161,6 +162,21 @@ fn player_reveal_strength(world: vec4<f32>, aperture_only: bool, radius_scale: f
     let depth_feather = select(max(radius * 0.35, 0.16),
         max(terrain.cutaway.bottom_radius.w * 0.10, 0.16), aperture_only);
     let aperture = shoulder * smoothstep(0.15, depth_feather, depth) * foreground;
+    if protect_footing {
+        // On a rolling crest the lower semicircle can cut through the very
+        // hill we're standing on. End the opening at the projected soles.
+        // A distant wall can still hide the shoes, so keep a narrow margin
+        // there and leave the head and shoulder aperture full size.
+        let above = dot(p - b, axis) / max(length(axis), 0.0001);
+        let rise = terrain.cutaway.bottom_radius.w;
+        let margin = mix(0.025, 0.17, smoothstep(rise, 3.0 * rise, front_depth));
+        // A stair cheek beside the player is often closer than their feet
+        // while still clear of their silhouette. Keep its stone continuous.
+        // More distant foreground cliffs retain the wide opening.
+        let side = 1.0 - smoothstep(0.52 * rise, 0.92 * rise, abs(offset.x));
+        let lane = mix(side, 1.0, smoothstep(1.30 * rise, 3.0 * rise, front_depth));
+        return lane * aperture * smoothstep(-rise * margin, rise * 0.13, above);
+    }
     // Feather across both sides of the foot plane. A one-sided transition
     // kept grazing side faces opaque immediately beside dissolved rock,
     // leaving thin diagonal slivers through otherwise readable passages.
@@ -172,7 +188,7 @@ fn player_reveal_strength(world: vec4<f32>, aperture_only: bool, radius_scale: f
 }
 
 fn reveal_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, radius_scale: f32, mineral_dissolve: bool) {
-    let strength = player_reveal_strength(world, aperture_only, radius_scale, true);
+    let strength = player_reveal_strength(world, aperture_only, radius_scale, true, mineral_dissolve);
     // Keep the mineral dissolve screen-stable without the diagonal stripes
     // of interleaved-gradient noise on grazing faces. All rock layers share
     // this pixel sample; no frame seed means the shoulder cannot flicker.
@@ -194,7 +210,7 @@ fn reveal_cave_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, r
         // Trim foreground rock down to its ledge. Leave the rear walls,
         // pillars and mineral faces solid instead of stippling the whole
         // screen through multiple layers of enclosing stone.
-        let cut = player_reveal_strength(world, aperture_only, radius_scale, true);
+        let cut = player_reveal_strength(world, aperture_only, radius_scale, true, false);
         if cut > 0.52 { discard; }
         return;
     }
@@ -203,8 +219,16 @@ fn reveal_cave_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, r
 
 // The palette and baked face shade are the surface color. The sun pass
 // contributes visibility only, without applying another PBR light response.
+// Adjacent relief cells must agree exactly at a shared corner. Evaluating
+// sin(dot(p,...)) in large, connected maps let different multiply-add
+// roundings move the same corner to opposite ends of the color range.
+// Keep fractional layer identifiers and mix the signed lattice as integers.
 fn mineral_hash(p: vec3<f32>) -> f32 {
-    return fract(sin(dot(p, vec3<f32>(127.1, 311.7, 74.7))) * 43758.5453);
+    let key = bitcast<vec3<u32>>(vec3<i32>(round(p * 64.0)));
+    var h = key.x * 0x8da6b343u + key.y * 0xd8163841u + key.z * 0xcb1ab31fu;
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    return f32(h ^ (h >> 16u)) * (1.0 / 4294967296.0);
 }
 
 // A bounded four-corner field for town pigment; no texture or extra pass.
@@ -260,6 +284,35 @@ fn cel_key(cosine: f32, footprint: f32) -> f32 {
     return mix(steps, clamp(0.18 + cosine * 0.82, 0.0, 1.0), 0.14);
 }
 
+// Use the angular size of one ground cell to separate distant tree lines
+// and hills. Local play stays in the first, untouched range. The response
+// follows the actual lens, so a tight portrait keeps its original contrast.
+fn outdoor_distance(rgb: vec3<f32>, position: vec4<f32>, sun: f32) -> vec3<f32> {
+    if terrain.sun_plane.z <= 0.0 || terrain.guide_survey.x > 0.5 {
+        return rgb;
+    }
+    let view = mesh_view_bindings::view.view_from_world;
+    let projection = mesh_view_bindings::view.clip_from_view;
+    let depth_tiles = max(0.0, -(view * position).z * terrain.sun_plane.z);
+    let range = depth_tiles / max(1.0, projection[1][1]);
+    let tilt = abs(view[1].z);
+    let shallow = 1.0 - smoothstep(0.56, 0.97, tilt);
+    let middle = smoothstep(10.0, 26.0, range);
+    let distant = smoothstep(23.0, 73.0, range);
+    // Lens framing controls near contrast. The atmosphere beyond the
+    // last line of trees still builds with physical depth on a long lens.
+    let beyond = smoothstep(69.0, 146.0, depth_tiles) * smoothstep(20.0, 53.0, range);
+    let distance = mix(0.148 * middle + 0.32 * distant, 0.94, beyond) * shallow;
+    let daylight = smoothstep(0.19, 0.95, sun);
+    let amber = smoothstep(0.12, 0.46, sun) * (1.0 - smoothstep(0.52, 0.95, sun));
+    let sky = mix(vec3<f32>(0.020, 0.037, 0.081), vec3<f32>(0.337, 0.499, 0.648), daylight)
+        + amber * vec3<f32>(0.152, 0.068, 0.018);
+    let luminance = dot(rgb, vec3<f32>(0.22, 0.69, 0.09));
+    let receding = mix(rgb, vec3<f32>(luminance), 0.40 * distance);
+    let skyline = sky * mix(vec3<f32>(1.0), vec3<f32>(0.68, 0.84, 0.82), beyond * daylight);
+    return mix(receding, skyline, distance);
+}
+
 // Matte diffuse response shared by painted scenery and field figures.
 // Skylight is cool, upward bounce is warm, and real cast shadows still
 // interrupt the sun. Keep a little reflected color in the deepest folds.
@@ -269,15 +322,32 @@ fn clay_diffuse(paint: vec3<f32>, normal: vec3<f32>, view: vec3<f32>,
     let up = clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
     let facing = dot(normal, sun);
     let bands = cel_key(facing, footprint);
-    let hemisphere = mix(vec3<f32>(0.35, 0.26, 0.23), vec3<f32>(0.40, 0.51, 0.68), up);
-    let return_light = hemisphere * sky * occlusion;
-    let direct = key * vec3<f32>(0.88, 0.76, 0.60) * bands * exposure;
+    let hemisphere = mix(vec3<f32>(0.37, 0.245, 0.202), vec3<f32>(0.32, 0.46, 0.68), up);
+    // Side light has a warm terminator. The lit face loses some blue
+    // skylight as the sun takes over, with a softer return from below.
+    let shoulder = smoothstep(-0.36, 0.04, facing) * (1.0 - smoothstep(0.04, 0.49, facing));
+    let warmth = vec3<f32>(0.112, 0.044, 0.015) * shoulder;
+    let return_light = hemisphere * sky * occlusion * (1.0 - 0.19 * bands * exposure);
+    let direct = key * (vec3<f32>(1.03, 0.91, 0.70) * bands + warmth) * exposure;
     let pigment = mix(paint, vec3<f32>(dot(paint, vec3<f32>(0.24, 0.66, 0.10))), 0.042);
     let grazed = 1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0);
     let rim = grazed * grazed * smoothstep(0.12, 0.86, up) * (0.52 + 0.48 * bands);
-    let scatter = mix(vec3<f32>(0.009, 0.014, 0.024), vec3<f32>(0.022, 0.014, 0.008), bands);
+    let scatter = mix(vec3<f32>(0.009, 0.014, 0.027), vec3<f32>(0.024, 0.016, 0.009), bands);
     return pigment * (return_light + direct)
-        + sky * occlusion * (scatter + rim * vec3<f32>(0.049, 0.057, 0.069));
+        + sky * occlusion * (scatter + rim * vec3<f32>(0.068, 0.078, 0.089));
+}
+
+// In a room the broad source is the ceiling. Keep less of the outdoor
+// contrast and let wood and plaster return warm light from below.
+fn room_diffuse(normal: vec3<f32>, direction: vec3<f32>, sky: vec3<f32>, key: vec3<f32>,
+    occlusion: vec3<f32>, exposure: f32, footprint: f32) -> vec3<f32> {
+    let up = clamp(0.5 + normal.y * 0.5, 0.0, 1.0);
+    let facing = dot(normal, direction);
+    let wrap = clamp((facing + 0.48) / 1.48, 0.0, 1.0);
+    let soft = mix(wrap, cel_key(facing + 0.11, footprint + 0.12), 0.44);
+    let bounce = mix(vec3<f32>(1.10, 0.94, 0.83), vec3<f32>(0.96, 1.0, 1.07), up);
+    let ceiling = mix(0.43, 0.68, up);
+    return sky * bounce * occlusion * ceiling + key * exposure * (0.082 + 0.32 * soft);
 }
 
 fn cloud_light(gap: f32) -> vec3<f32> {
@@ -440,6 +510,30 @@ fn relief_fade(footprint:f32) -> f32 {
     // reads at normal game zoom; pores disappear cleanly in a distant vista.
     return 1.0-smoothstep(0.30,0.85,footprint);
 }
+// Worn clearings and fresh grass share the same changing soil beneath
+// them. Lay the strokes in the regional chart so a trail can cross a map
+// join, curve through a shadow or pass behind the camera without a seam.
+fn field_pigment(site: vec2<f32>, footprint: f32, turf: bool) -> vec3<f32> {
+    let grain = mat2x2<f32>(vec2<f32>(0.8, 0.6), vec2<f32>(-0.6, 0.8));
+    let q = grain * site;
+    let fall = town_grain(q * vec2<f32>(0.099, 0.158));
+    let hummock = town_grain(q.yx * vec2<f32>(0.43, 0.31) + vec2<f32>(4.3 * fall, 2.1));
+    let wash = smoothstep(0.18, 0.85, 0.63 * fall + 0.37 * hummock);
+    let loam = mix(vec3<f32>(0.79, 0.76, 0.73), vec3<f32>(1.10, 1.07, 1.01), wash);
+    let grass = mix(vec3<f32>(0.67, 0.81, 0.94), vec3<f32>(1.14, 1.10, 0.90), wash);
+    var color = select(loam, grass, turf);
+    let sharp = relief_fade(footprint * 5.3);
+    if sharp > 0.0 {
+        let strokes = town_grain(q * vec2<f32>(2.7, 5.3) + vec2<f32>(hummock, fall) * 3.1);
+        let growth = smoothstep(0.39, 0.76, hummock);
+        let light = smoothstep(0.67, 0.87, strokes) * growth;
+        let hollow = 1.0 - smoothstep(0.07, 0.29, strokes);
+        let tips = select(vec3<f32>(0.19, 0.16, 0.14), vec3<f32>(0.29, 0.23, 0.08), turf);
+        color += sharp * (tips * light - vec3<f32>(0.14, 0.11, 0.075) * hollow);
+    }
+    return color;
+}
+
 fn bounded_bump(normal:vec3<f32>,gradient:vec3<f32>) -> vec3<f32> {
     let tangent=gradient-normal*dot(normal,gradient);
     let bounded=tangent*min(1.0,0.32/max(length(tangent),0.0001));
@@ -454,6 +548,294 @@ fn relief_uv_gradient(normal:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,
     let det=dot(dx,r1);
     let safe=select(max(det,0.0000001),min(det,-0.0000001),det<0.0);
     return (r1*height_dx+r2*height_dy)/safe;
+}
+
+// The mineral coordinates follow the final sculpt, including sloping caps.
+// Resolve each split in its own projection. Its dark core and paired bevels
+// disappear together when the camera can no longer resolve the two lips.
+fn split_rock(value: f32, gradient: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
+    width: f32) -> vec3<f32> {
+    let span = abs(dot(gradient, dx)) + abs(dot(gradient, dy));
+    let aa = min(0.16, 0.54 * span);
+    let resolved = 1.0 - smoothstep(0.065, 0.26, span);
+    let d = abs(value);
+    let hollow = 1.0 - smoothstep(0.0, width + aa, d);
+    let edge = smoothstep(0.0, width + aa, d)
+        * (1.0 - smoothstep(width + aa, 2.6 * width + aa, d));
+    return vec3<f32>(hollow, edge, sign(value) * 4.0 * hollow * (1.0 - hollow)) * resolved;
+}
+
+// Two nearest stone cores determine a shared fracture plane. Its normal
+// points into the current block. The two sides of a split therefore catch
+// opposite highlights even on a continuous, nearly horizontal cap.
+fn rock_joint(site: vec2<f32>) -> vec4<f32> {
+    let origin = floor(site);
+    let local = fract(site);
+    var near = vec2<f32>(5.0);
+    var next = vec2<f32>(6.0);
+    var seed = 0.0;
+    for (var row = -1; row <= 1; row += 1) {
+        for (var col = -1; col <= 1; col += 1) {
+            let offset = vec2<f32>(f32(col), f32(row));
+            let id = origin + offset;
+            var hash = fract(vec3<f32>(id.x, id.y, id.x) * vec3<f32>(0.1031, 0.1030, 0.0973));
+            hash += vec3<f32>(dot(hash, hash.yzx + vec3<f32>(33.33)));
+            let jitter = fract((hash.xxy + hash.yzz) * hash.zyx);
+            let d = offset + (vec2<f32>(0.11) + 0.78 * jitter.xy) - local;
+            if dot(d, d) < dot(near, near) {
+                next = near;
+                near = d;
+                seed = jitter.z;
+            } else if dot(d, d) < dot(next, next) {
+                next = d;
+            }
+        }
+    }
+    let axis = normalize(near - next);
+    return vec4<f32>(axis, max(0.0, -0.5 * dot(near + next, axis)), seed);
+}
+
+struct CliffFinish {
+    pigment: vec3<f32>,
+    slope: vec3<f32>,
+}
+
+// A meadow or trail can tip down to the water between two shore
+// drawings. Use a single cross-section across those joins. Dip the
+// clay beds under the roots, keeping the fine cuts in the near field.
+fn earthen_bank(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, frost: f32) -> CliffFinish {
+    let fold_rate = vec3<f32>(0.43, 0.76, 0.35);
+    let fold = relief_field(p * fold_rate + vec3<f32>(4.7, 1.8, 6.9));
+    let clast_rate = vec3<f32>(2.16, 3.31, 1.95);
+    let clast = relief_field(p * clast_rate + vec3<f32>(1.5, 13.8, 2.1));
+    let pixel = max(length(dx), length(dy));
+    let resolved = relief_fade(pixel * 2.4);
+    let grit = (clast.w - 0.5) * resolved;
+    let dip = vec3<f32>(0.093, 1.56, -0.076);
+    let bed = dot(p, dip) + fold.w * 0.58 + grit * 0.16;
+    let normal = dip + fold.xyz * fold_rate * 0.58 + clast.xyz * clast_rate * (0.16 * resolved);
+    let line = split_rock(fract(bed + 0.5) - 0.5, normal, dx, dy, 0.058);
+    let wear = smoothstep(0.11, 0.82, fold.w + 0.43 * grit);
+    let pocket = smoothstep(0.08, 0.42, clast.w + 0.2 * fold.w);
+    let damp = vec3<f32>(0.164, 0.121, 0.096);
+    let silt = vec3<f32>(0.409, 0.294, 0.205);
+    var pigment = mix(damp, silt, wear);
+    pigment = mix(pigment, vec3<f32>(0.248, 0.271, 0.282), frost * 0.74);
+    pigment *= (0.94 + 0.21 * grit + 0.16 * line.y - 0.38 * line.x)
+        * (1.0 - (1.0 - pocket) * relief_fade(pixel * 3.2) * 0.31);
+    let slope = normal / max(length(normal), 0.0001) * line.z * 0.23
+        + clast.xyz * (0.135 * relief_fade(pixel * 3.0));
+    return CliffFinish(pigment, slope);
+}
+
+// The hill streets expose courses of split basalt. Bed joints follow the
+// horizontal datum across a corner. The cut ends switch to the adjoining
+// face with its normal, including in the shadow of the stair cheeks.
+fn wall_course(p: vec2<f32>, row: f32, axis: f32, grit: f32, pixel: f32) -> vec4<f32> {
+    let pitch = 34.0 + 14.0 * mineral_hash(vec3<f32>(row, axis, 5.0));
+    let shifted = p.x + row * 17.0 + grit * 1.27;
+    let ashlar = floor(shifted / pitch);
+    let seed = mineral_hash(vec3<f32>(ashlar, row, 12.0 + axis));
+    let face = vec2<f32>(shifted - pitch * ashlar, p.y);
+    let size = vec2<f32>(pitch, 17.5);
+    let inset = min(face, size - face);
+    let rim = min(inset.x, inset.y);
+    let aa = clamp(pixel * 0.43, 0.18, 1.94);
+    let mortar = 1.0 - smoothstep(0.48 - aa, 0.94 + aa, rim);
+    let bevel = smoothstep(vec2<f32>(0.15), vec2<f32>(1.25), inset) *
+        (vec2<f32>(1.0) - smoothstep(vec2<f32>(1.33), vec2<f32>(3.21 + aa), inset));
+    return vec4<f32>(seed, mortar, bevel * sign(face - size * 0.5));
+}
+
+fn retaining_stone(stone: CliffFinish, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
+    normal: vec3<f32>, cover: f32) -> CliffFinish {
+    let pixel = max(length(dx), length(dy));
+    let grit = mineral_field(p * vec3<f32>(0.22, 0.087, 0.22)) - 0.5;
+    let layer = (p.y + 2.69 + grit * 1.43) / 17.5;
+    let y = fract(layer) * 17.5;
+    let a = wall_course(vec2<f32>(p.x, y), floor(layer), 0.0, grit, pixel);
+    let b = wall_course(vec2<f32>(p.z, y), floor(layer), 1.0, grit, pixel);
+    let along = smoothstep(0.27, 0.78, abs(normal.x));
+    let cut = mix(a, b, along);
+    let resolved = 1.0 - smoothstep(1.3, 5.8, pixel);
+    let bevel = vec3<f32>(a.z * (1.0 - along), cut.w, b.z * along) * resolved;
+    let dressed = mix(vec3<f32>(0.158, 0.164, 0.203), vec3<f32>(0.34, 0.232, 0.204), cut.x);
+    let seam = cut.y * (0.32 + 0.68 * resolved);
+    let shade = (0.84 + 0.30 * cut.x + grit * 0.19 + bevel.y * 0.19) * (1.0 - 0.51 * seam);
+    let tone = mix(stone.pigment, dressed, 0.47 - 0.32 * cover) * shade;
+    let ice = smoothstep(0.44, 0.94, bevel.y + 0.31 * grit) * cover;
+    let amount = 1.0 - smoothstep(0.58, 0.89, normal.y);
+    let paint = mix(stone.pigment, mix(tone, vec3<f32>(0.69, 0.78, 0.92), ice), amount);
+    return CliffFinish(paint, stone.slope * (1.0 - 0.51 * amount) + bevel * 0.32 * amount);
+}
+
+// The narrow public walk is part of the fitted crown. Running bond follows
+// the map across joints and camera crops. Snow persists along mortar edges.
+fn terrace_paving(stone: CliffFinish, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
+    cover: f32) -> CliffFinish {
+    let pixel = max(length(dx), length(dy)) * 0.72;
+    let grain = mineral_field(p * vec3<f32>(0.23, 0.094, 0.23)) - 0.5;
+    let row = (p.z + 0.63 * grain) / 24.0;
+    let tile = wall_course(vec2<f32>(0.72 * p.x, fract(row) * 17.5),
+        floor(row), 2.0, grain, pixel);
+    let resolved = 1.0 - smoothstep(1.9, 5.5, pixel);
+    let cut = vec3<f32>(tile.z, 0.0, tile.w) * resolved;
+    let joint = tile.y * (0.25 + 0.75 * resolved);
+    let slab = mix(vec3<f32>(0.36, 0.32, 0.30), vec3<f32>(0.52, 0.47, 0.386), tile.x);
+    let snow = cover * clamp(0.81 + 0.19 * joint + 0.28 * grain, 0.0, 1.0);
+    let face = mix(slab, vec3<f32>(0.728, 0.833, 0.91), snow);
+    let tone = (1.0 + 0.097 * grain + 0.094 * cut.z) * (1.0 - (0.37 - 0.23 * cover) * joint);
+    return CliffFinish(mix(stone.pigment, face, 0.88) * tone, stone.slope * 0.14 + cut * 0.22);
+}
+
+// Bare beds, fault planes and glacial abrasion use the same continuous
+// fields on all three axes. Mineral identity comes from the source habitat.
+fn cliff_finish(p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>,
+    kind: f32, deposit: f32, dust: f32, grain: f32, iron_shelf: bool, mine_face: bool) -> CliffFinish {
+    let cover = max(0.0, deposit);
+    let crown = smoothstep(0.23, 0.91, n.y);
+    let wall = 1.0 - crown;
+    let iron = max(select(0.0, 1.0, iron_shelf),
+        smoothstep(0.0, 0.85, kind) * (1.0 - smoothstep(1.0, 1.94, kind)));
+    let limestone = smoothstep(1.0, 1.98, kind) * (1.0 - smoothstep(2.0, 3.0, kind));
+    let granite = smoothstep(2.0, 2.98, kind) * (1.0 - smoothstep(3.0, 4.0, kind));
+    let basalt = smoothstep(3.0, 4.0, kind);
+    let pixel = max(length(dx), length(dy));
+    let resolved = relief_fade(pixel * 0.34);
+    // Sample on a slanted set of axes. Rotate the analytic gradients
+    // back to the mineral frame before using them to light the cuts.
+    let axes = mat3x3<f32>(
+        vec3<f32>(0.80, 0.0, 0.60),
+        vec3<f32>(0.0, 1.0, 0.0),
+        vec3<f32>(-0.60, 0.0, 0.80));
+    let q = axes * p;
+    let mass_scale = vec3<f32>(0.010, 0.018, 0.016);
+    let mass = relief_field(q * mass_scale + vec3<f32>(4.9, 8.1, 0.7));
+    let fold_scale = vec3<f32>(0.021, 0.048, 0.037);
+    let fold = relief_field(q * fold_scale + vec3<f32>(1.1, 0.5, 2.7));
+    let chip_scale = vec3<f32>(0.117, 0.152, 0.098);
+    let chip = relief_field(p * chip_scale + vec3<f32>(7.3, 3.6, 5.2));
+    let grit = (mineral_field(q * 0.48) - 0.5) * resolved;
+    let parent = transpose(axes) * (mass.xyz * mass_scale);
+    let tilt = transpose(axes) * (fold.xyz * fold_scale);
+    let level = smoothstep(0.09, 0.91, mass.w * 0.83 + fold.w * 0.17);
+    let fleck = (chip.w - 0.5) * 0.13 + grit * 0.076;
+    // The core spacing is measured in authored ground cells. Glacial
+    // slabs run wide, basalt columns are narrower and more upright.
+    let frequency = mix(vec2<f32>(0.008, 0.013), vec2<f32>(0.013, 0.020), basalt)
+        * (1.0 - 0.16 * granite);
+    let rake = mix(vec2<f32>(0.23, -0.28), vec2<f32>(0.042, -0.075), basalt);
+    let burr = vec2<f32>(0.044, -0.036);
+    let warp = vec2<f32>(mass.w * 0.31, fold.w * 0.126)
+        + burr * (chip.w - 0.5);
+    let cut = rock_joint((q.xz + rake * p.y) * frequency + warp);
+    let axis = cut.xy * frequency;
+    let tear_dir = transpose(axes) * vec3<f32>(axis.x, dot(rake, axis), axis.y)
+        + parent * (0.31 * cut.x) + tilt * (0.126 * cut.y)
+        + chip.xyz * chip_scale * dot(cut.xy, burr);
+    let parting = split_rock(cut.z, tear_dir, dx, dy, 0.012 + 0.011 * fold.w + 0.014 * basalt);
+    // Fade the offset as well as the crevice where weather has worn
+    // through a joint. The intact cap then reads as one continuous bed.
+    let pressure = smoothstep(0.315, 0.645, 0.26 * chip.w + 0.38 * mass.w + 0.36 * (1.0 - fold.w));
+    let joint = (0.98 - 0.21 * limestone + 0.08 * basalt)
+        * pressure * (1.0 - crown * (0.49 - 0.17 * granite));
+    let core = mix(0.5, cut.w, max(pressure, smoothstep(0.0, 0.19, cut.z)));
+    // Dipping beds step across broken blocks. Weather erases sections
+    // along the upper edge and leaves a lip just above each recess.
+    let dip = mix(vec3<f32>(0.0029, 0.026, -0.0019),
+        vec3<f32>(0.0064, 0.041, -0.0071), iron);
+    let bend = (fold.w - 0.5) * 0.17 + (mass.w - 0.5) * 0.38;
+    let shift = (core - 0.5) * 0.29;
+    let bed = dot(p, dip) + bend + shift + (chip.w - 0.5) * 0.050;
+    let gradient = dip + tilt * 0.17 + chip.xyz * chip_scale * 0.050 + parent * 0.38;
+    let seam = fract(bed + 0.5) - 0.5;
+    let separation = split_rock(seam, gradient, dx, dy, 0.049 + 0.034 * mass.w);
+    let shelves = (0.028 + 0.95 * wall) * (1.0 - 0.78 * basalt - 0.61 * granite)
+        * smoothstep(0.24, 0.66, 0.47 * fold.w + 0.34 * chip.w + 0.19 * mass.w);
+    let crack = max(joint * parting.x, shelves * separation.x);
+    let ledge = max(joint * parting.y, shelves * separation.y);
+    let facet = (smoothstep(-0.25, 0.08, seam) - smoothstep(0.10, 0.50, seam)) * shelves;
+    let weather = smoothstep(0.18, 0.86, fold.w + fleck + 0.060 * crown);
+    let band = 0.061 + 0.41 * level + 0.255 * weather + 0.21 * facet + 0.15 * core;
+    // The outer face of ochre sandstone weathers pale. Fracture cores
+    // expose cooler parent rock. Jasper and basalt keep their own darks.
+    var pigment = mix(vec3<f32>(0.226, 0.170, 0.122), vec3<f32>(0.48, 0.338, 0.213), band);
+    let chalk = mix(vec3<f32>(0.172, 0.096, 0.065), vec3<f32>(0.535, 0.346, 0.207), band);
+    pigment = mix(pigment, chalk, limestone);
+    // Rust leaches out of thin, dipping layers of jasper in the host slate.
+    let oxide = smoothstep(-0.33, -0.04, seam) * (1.0 - smoothstep(0.04, 0.21, seam));
+    let host = mix(vec3<f32>(0.091, 0.079, 0.099), vec3<f32>(0.320, 0.175, 0.126), band);
+    let ore = mix(host, vec3<f32>(0.476, 0.174, 0.077), oxide * (0.095 + 0.66 * wall)
+        * smoothstep(0.18, 0.62, weather * 0.57 + level * 0.43));
+    pigment = mix(pigment, ore, iron);
+    // Feldspar breaks up the gray shield in warm, weathered outcrops.
+    // Keep a cool blue-gray in the recesses and an oxidized sunward skin.
+    let feldspar = smoothstep(0.24, 0.78, 0.49 * level + 0.28 * weather
+        + 0.23 * core + 0.08 * crown);
+    let gneiss = mix(vec3<f32>(0.135, 0.151, 0.187), vec3<f32>(0.414, 0.381, 0.323), band);
+    let shield = mix(gneiss, vec3<f32>(0.478, 0.263, 0.143), 0.70 * feldspar);
+    pigment = mix(pigment, shield, granite);
+    let column = mix(vec3<f32>(0.075, 0.094, 0.129), vec3<f32>(0.277, 0.314, 0.346), band);
+    let patina = mix(column, vec3<f32>(0.301, 0.181, 0.121), 0.44 * feldspar);
+    pigment = mix(pigment, patina, basalt);
+    // Ochre and russet streaks follow individual beds through the slope.
+    // Use a second, finer contour within each bed for bleached stone.
+    let wash = smoothstep(-0.34, -0.08, seam) * (1.0 - smoothstep(-0.08, 0.16, seam));
+    let oxide_wash = (0.21 + 0.45 * wall) * wash * (0.42 + 0.58 * weather);
+    pigment *= mix(vec3<f32>(1.0), vec3<f32>(1.09, 0.79, 0.63), oxide_wash);
+    let chalk_line = abs(seam - 0.153 + 0.021 * (chip.w - 0.5));
+    let calcite = (1.0 - smoothstep(0.003, 0.039, chalk_line))
+        * smoothstep(0.54, 0.77, chip.w * 0.37 + mass.w * 0.63);
+    pigment = mix(pigment, vec3<f32>(0.76, 0.585, 0.382), calcite * 0.39 * resolved * wall);
+    // Abraded high planes, a broken quartz seam and a cool exposed foot.
+    let glaze = smoothstep(0.20, 0.89, n.y + fleck);
+    pigment = mix(pigment, pigment * vec3<f32>(1.11, 1.11, 1.08)
+        + vec3<f32>(0.026, 0.034, 0.043), glaze);
+    let quartz = 1.0 - smoothstep(0.009, 0.045 + min(pixel, 1.5) * 0.015,
+        abs(fold.w - 0.5 + 0.12 * (chip.w - 0.5) + 0.05 * grit));
+    let vein = quartz * smoothstep(0.42, 0.72, chip.w) * resolved * (0.177 + 0.29 * granite);
+    pigment = mix(pigment, vec3<f32>(0.82, 0.73, 0.58), vein);
+    pigment *= (1.0 + fleck + 0.146 * ledge - 0.62 * crack - 0.14 * facet)
+        * mix(1.0, grain, mix(0.18, 0.37, resolved));
+    // Lichen gathers on flatter, sheltered faces in broken patches.
+    // A live snowline covers it before the damp, shaded foot.
+    let growth = mineral_field(q * vec3<f32>(0.022, 0.052, 0.030) + vec3<f32>(13.2));
+    let pocket = growth * 0.70 + chip.w * 0.30 + grit * 0.17;
+    let moss = smoothstep(0.57, 0.77, pocket + 0.21 * crack)
+        * (0.19 + 0.81 * crown) * (0.66 - 0.37 * iron);
+    let lichen = mix(vec3<f32>(0.101, 0.149, 0.065), vec3<f32>(0.313, 0.355, 0.151), weather);
+    pigment = mix(pigment, lichen * (1.0 - 0.22 * crack), moss);
+    // The exposed stone walk can meet high grass on one side and
+    // bare stone on the other. Carry soil and moss over the actual
+    // grass contact with an uneven, weathered edge, below winter snow.
+    let creep = max(-deposit, 0.0);
+    let edge_break = (growth - 0.5) * 0.86 + (chip.w - 0.5) * 0.41 + grit * 0.17;
+    let margin = max(creep, dust);
+    let edge_mix = margin + edge_break * smoothstep(0.0, 0.34, margin)
+        * (1.0 - 0.72 * smoothstep(0.64, 0.98, margin));
+    let mat = smoothstep(0.14, 0.85, edge_mix) * crown;
+    let soil = smoothstep(0.05, 0.39, edge_mix) * crown;
+    let turf = mix(vec3<f32>(0.069, 0.093, 0.032), vec3<f32>(0.205, 0.312, 0.081),
+        smoothstep(0.21, 0.81, growth + fleck + grit * 0.16));
+    pigment = mix(pigment, pigment * vec3<f32>(0.83, 0.85, 0.69), soil);
+    let clay = mix(vec3<f32>(0.39, 0.260, 0.150), vec3<f32>(0.62, 0.483, 0.291),
+        smoothstep(0.16, 0.84, weather + grit * 0.41));
+    let trail = smoothstep(-0.66, 0.42, dust - creep + fleck * 2.0);
+    let fringe = mix(turf, clay, trail) * (1.0 + fleck - 0.21 * crack);
+    pigment = mix(pigment, fringe, mat * 0.95);
+    let snow_level = select(0.55, 0.43, mine_face);
+    let snow = cover * smoothstep(snow_level, 0.95, n.y + 0.24 * pocket - 0.19 * crack);
+    let ice = mix(vec3<f32>(0.55, 0.69, 0.82), vec3<f32>(0.92, 0.96, 1.0), growth);
+    pigment = mix(pigment, vec3<f32>(0.154, 0.186, 0.211) + pigment * 0.52, cover * 0.68);
+    pigment = mix(pigment, ice * (1.0 + 0.41 * fleck), snow);
+    var slope = vec3<f32>(0.0);
+@if(VOXEL_MATERIAL_LIGHTING) {
+    slope = (normalize(gradient) * separation.z * shelves * 0.37
+        + tear_dir * (parting.z * joint * 0.41 / max(length(tear_dir), 0.00001))
+        + chip.xyz * (0.095 * resolved) + transpose(axes) * fold.xyz * 0.084)
+        * (1.0 - 0.83 * snow);
+}
+    return CliffFinish(pigment, slope);
 }
 
 // Each layer follows the same fold through the face and crest. A wide
@@ -837,17 +1219,23 @@ fn penumbra(light_id: u32, world: vec4<f32>, normal: vec3<f32>, view_z: f32,
 // Never move the surface used for depth, reflections or shadow lookup.
 @if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED && !PREPASS_PIPELINE)
 fn corner_light(frag: vec4<f32>, world: vec3<f32>, normal: vec3<f32>,
-    pixel: f32, cell: f32, sun: vec3<f32>, direct: f32) -> vec4<f32> {
+    pixel: f32, cell: f32, sun: vec3<f32>, direct: f32, exterior: bool) -> vec4<f32> {
     let resolved = 1.0 - smoothstep(0.048, 0.105, pixel / cell);
     if resolved <= 0.0 { return vec4<f32>(normal, 1.0); }
     let viewport = mesh_view_bindings::view.viewport;
-    let taps = array<vec2<f32>, 4>(vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0),
-        vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0));
+    // The second ring reaches past a single pixel on near, sunlit trim.
+    // Fade it out in source units before e.g. two window bars can meet.
+    let wide = select(0.0, 1.0 - smoothstep(0.028, 0.059, pixel / cell), exterior);
+    let taps = array<vec2<f32>, 8>(vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0),
+        vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0),
+        vec2<f32>(2.0, 0.0), vec2<f32>(-2.0, 0.0),
+        vec2<f32>(0.0, 2.0), vec2<f32>(0.0, -2.0));
     var ridge = 0.0;
     var joint = 0.0;
     var rounding = vec3<f32>(0.0);
     var total = 0.0;
-    for (var i = 0u; i < 4u; i += 1u) {
+    let count = select(4u, 8u, wide > 0.0);
+    for (var i = 0u; i < count; i += 1u) {
         let xy = frag.xy + taps[i];
         if any(xy < viewport.xy) || any(xy >= viewport.xy + viewport.zw) { continue; }
         var sample_pos = vec4<f32>(xy, 0.0, 1.0);
@@ -858,11 +1246,13 @@ fn corner_light(frag: vec4<f32>, world: vec3<f32>, normal: vec3<f32>,
         if alignment > 0.90 || alignment < -0.48 { continue; }
         sample_pos.z = prepass_depth(sample_pos, 0u);
         if sample_pos.z <= 0.0 { continue; }
-        let delta = (position_ndc_to_world(frag_coord_to_ndc(sample_pos)) - world) / pixel;
+        let reach = select(1.0, 2.0, i >= 4u);
+        let delta = (position_ndc_to_world(frag_coord_to_ndc(sample_pos)) - world) / (pixel * reach);
         let span = dot(delta, delta);
         if span > 10.0 || abs(dot(normal, delta)) < 0.035 { continue; }
         let bend = dot(neighbor - normal, delta);
-        let proximity = (1.0 - smoothstep(2.5, 10.0, span))
+        let falloff = select(1.0, wide * 0.40, i >= 4u);
+        let proximity = falloff * (1.0 - smoothstep(2.5, 10.0, span))
             * (1.0 - smoothstep(0.20, 0.90, alignment));
         if bend > 0.0 {
             let bevel = normalize(normal + neighbor);
@@ -878,7 +1268,8 @@ fn corner_light(frag: vec4<f32>, world: vec3<f32>, normal: vec3<f32>,
         }
     }
     let rounded = normalize(normal + rounding * (0.78 * resolved / max(total, 1.0)));
-    return vec4<f32>(rounded, 1.0 + resolved * (ridge - 0.21 * joint));
+    let seam = select(0.21, 0.26, exterior);
+    return vec4<f32>(rounded, 1.0 + resolved * (ridge - seam * joint));
 }
 
 // The shore field knows where land meets water, but a dock or overhanging
@@ -1012,7 +1403,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
     let silver_crests = lake && terrain.water_motion.w >= 0.0;
     let ridge = smoothstep(select(0.72, 0.26, silver_crests), select(0.97, 0.65, silver_crests), crest_field);
-    let glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
+    var glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
     let rock_contact = smoothstep(0.05, 0.75, depth_distance - distance);
     var lake_focus = 0.0;
     if lake {
@@ -1030,17 +1421,24 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         color = shelf.rgb * mix(0.49, 1.0, smoothstep(0.0, lip, distance));
         // Trace the reflected view toward the nearby bank. The two distance
         // channels distinguish a solid shore from narrow rocks and pilings.
-        // Only the far side of a ripple can catch that occluded strip of sky.
+        // The submerged foot is dark. A steeper facet sees the lighter
+        // timber or dry rock above it, lit by the current scene palette.
+        var reflected_edge = 0.0;
         if distance < 3.5 {
             let ray = reflect(-view, normal);
-            let reach = clamp((0.88 + ripple * 0.48) / max(ray.y, 0.18), 0.4, 3.5);
+            let reach = clamp((1.19 + ripple * 0.42) / max(ray.y, 0.18), 0.4, 3.5);
             let hit = shore_distances(map + ray.xz * reach);
             let cover = (1.0 - smoothstep(0.04, 0.38 + pixel, hit.x))
                 * (1.0 - smoothstep(0.12, 3.5, distance));
-            let reflected_bank = mix(vec3<f32>(0.061, 0.089, 0.075),
-                vec3<f32>(0.13, 0.064, 0.032), smoothstep(0.1, 0.8, hit.y));
-            color = mix(color, reflected_bank * crest,
-                cover * clamp(0.46 + ripple * 0.35 + fresnel * 0.47, 0.0, 0.78));
+            let vertical = smoothstep(0.10, 0.84, hit.y - hit.x);
+            let height = distance * max(ray.y, 0.0) / max(length(ray.xz), 0.18);
+            let dry = smoothstep(0.23, 1.17, height + 0.21 * ripple);
+            let upright = mix(vec3<f32>(0.063, 0.040, 0.035),
+                vec3<f32>(0.23, 0.114, 0.059), dry);
+            let reflected_bank = mix(vec3<f32>(0.061, 0.089, 0.075), upright, vertical);
+            reflected_edge = cover * (0.52 + vertical * 0.48);
+            let weight = clamp(0.46 + ripple * 0.29 + fresnel * 0.47 + 0.18 * vertical, 0.0, 0.84);
+            color = mix(color, reflected_bank * crest, cover * weight);
         }
         color = mix(color, crest, wash * style.z * 0.68);
         // Fine crossing ripples split the silver into short illuminated
@@ -1049,8 +1447,12 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
             + vec2<f32>(ripple, swell) * 0.64));
         let silver = select(0.12, 0.095 + style.y * 0.65, silver_crests);
         let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks;
+        // A facet reflecting a wall cannot also carry a bright sky fleck.
+        // Keep the small breaking wave at the contact independent of this.
+        let sky_fraction = 1.0 - 0.86 * reflected_edge;
+        glint *= sky_fraction;
         color = mix(color, crest, bank_damping * silver *
-            (glint * (0.35 + flecks) + fringe_light * 0.79));
+            (glint * (0.35 + flecks) + fringe_light * 0.79 * sky_fraction));
     } else {
         color = mix(color, crest, glint * style.y * 0.60);
         // Refracted light makes a soft moving network in the shallow margin.
@@ -1919,6 +2321,14 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
     let up = smoothstep(-0.58, 0.70, surface.N.y);
     let grazing = 1.0 - clamp(abs(dot(surface.N, surface.V)), 0.0, 1.0);
     let edge = grazing * grazing * (0.24 + 0.76 * up);
+    if terrain.cave_reveal.z < 0.5 && terrain.sun_plane.z <= 0.0 {
+        // Keep the point lights and authored lamp colors on the actual
+        // skin. A small broad return lifts the shadow under a hat brim.
+        let room = room_diffuse(surface.N, direction, sky, key, occlusion, 0.84, footprint);
+        let fill = sky * occlusion * vec3<f32>(0.021, 0.025, 0.033) * (0.68 + 1.90 * edge);
+        let amount = 0.14 + 0.31 * matte;
+        return mix(physical, paint * room + fill, amount);
+    }
     let night = sky * occlusion * (0.14 * paint
         + vec3<f32>(0.008, 0.011, 0.018) * (0.64 + 1.60 * edge));
     let lit = physical + night * matte * (1.0 - day);
@@ -1937,20 +2347,38 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
     var figure = clay_diffuse(paint, surface.N, surface.V, direction, sky, key,
         occlusion, exposure, width);
     let bounce = 0.5 - 0.5 * surface.N.y;
-    figure += paint * sky * vec3<f32>(0.20, 0.14, 0.10) * (0.38 + wrap) * bounce;
+    let ground = select(vec3<f32>(0.20, 0.14, 0.10), vec3<f32>(0.12, 0.16, 0.21), skin);
+    figure += paint * sky * ground * (0.38 + wrap) * bounce;
     let facing = dot(surface.N, direction);
     if skin {
         // A narrow warm return on the shadow side of the cheek and ears.
         // Scale with the authored complexion, including the lip color.
-        let through = 1.0 - smoothstep(0.0, 0.63, abs(facing + 0.08));
-        figure += paint * key * occlusion * vec3<f32>(0.21, 0.089, 0.044)
+        let through = 1.0 - smoothstep(0.0, 0.40, abs(facing + 0.05));
+        figure += paint * key * occlusion * vec3<f32>(0.135, 0.088, 0.067)
             * through * exposure;
+        // Sky scattered back under a brim follows the rounded form of the
+        // face. Keep the sunlit forehead, ink and catchlights separate.
+        let shade = 1.0 - exposure * smoothstep(-0.48, 0.46, facing);
+        let pigment = sqrt(max(vec3<f32>(0.0), paint));
+        figure += pigment * sky * occlusion * vec3<f32>(0.14, 0.15, 0.18)
+            * (0.22 + 0.78 * shade) * (0.58 + 0.42 * up);
+        let half_vector = normalize(direction + surface.V * 0.97);
+        let gleam = smoothstep(0.76, 0.99, dot(surface.N, half_vector));
+        figure += key * exposure * occlusion * vec3<f32>(0.056, 0.037, 0.027)
+            * gleam * smoothstep(0.01, 0.54, facing);
     } else if cloth || hair || leather {
         // The soft nap of a coat catches the sky at glancing angles. Hair
         // and tanned hide have a more directional, broad satin reflection.
-        let fiber = select(0.40, 1.0, cloth);
+        let fiber = select(0.59, 1.0, cloth);
         let nap = edge * fiber * (0.69 + 0.31 * smoothstep(-0.5, 0.5, facing));
-        figure += sky * occlusion * vec3<f32>(0.070, 0.085, 0.101) * nap;
+        figure += sky * occlusion * vec3<f32>(0.063, 0.085, 0.115) * nap;
+        // A larger patch of blue sky is reflected across curved dark
+        // locks and sleeves. Keep deep creases and the undersides dark.
+        let open_sky = smoothstep(-0.45, 0.86, reflect(-surface.V, surface.N).y);
+        let dark = 1.0 - smoothstep(0.032, 0.28, dot(paint, luma));
+        let softness = select(0.45, 1.0, hair);
+        figure += sky * occlusion * vec3<f32>(0.026, 0.038, 0.061)
+            * (dark * open_sky * softness * up);
         if hair || leather {
             let reflection = dot(reflect(-direction, surface.N), surface.V);
             let roll = smoothstep(select(0.72, 0.45, hair), 1.0, reflection);
@@ -1964,7 +2392,7 @@ fn field_figure(surface: PbrInput, physical: vec3<f32>, footprint: f32, finish: 
     }
     let weight = max(0.10 + 0.75 * matte, select(0.0, 0.63, hair || leather));
     let amount = day * weight * (1.0 - 0.22 * water_cloud_cover());
-    return mix(lit, figure, amount);
+    return outdoor_distance(mix(lit, figure, amount), surface.world_position, gain);
 }
 
 @fragment
@@ -2048,6 +2476,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var frozen_platform = false;
     var cave_portal = false;
     var styled_outdoor_rock = false;
+    var bedding_slope = vec3<f32>(0.0);
     var source_painted = source_atlas;
     var spoon_finish = -1.0;
     var atlas_paint = false;
@@ -2056,6 +2485,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var source_road = false;
     var source_fabric = false;
     var ns_floor_kind = -1.0;
+    // The lighting pass also runs on primitives without vertex UVs.
+    var training_floor = false;
+    var lower_geo = false;
     var town_source_paint = false;
     var town_ceramic = false;
     var town_glass = false;
@@ -2092,7 +2524,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     source_glass=all(source_pane>=vec2<f32>(0.0)) && all(source_pane<=vec2<f32>(1.0));
     if source_glass {pane=source_pane; luminous_glass=source_lamp;}
     town_glass=town_glass || source_glass;
-    let timber=vec2<f32>(in.uv.x,in.uv.y-1184.0);
+    let board = in.uv.y >= 1200.0 && in.uv.y < 1216.0;
+    let timber = vec2<f32>(in.uv.x, in.uv.y - select(1184.0, 1200.0, board));
     town_timber=all(timber>=vec2<f32>(0.0)) && all(timber<vec2<f32>(16.0));
     timber_relief_uv=timber;
     city_source_window = in.uv.y >= 1280.0 && in.uv.y <= 1280.25;
@@ -2108,7 +2541,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     let lighthouse = abs(in.uv.x - 86732.0) < 2.5;
     atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || abs(in.uv.x - 86702.0) < 2.5
         || fair_ride || machine_rotor || clock_face || submerged || lighthouse
-        || (in.uv.x >= 86739.5 && in.uv.x < 86762.5);
+        || (in.uv.x >= 86739.5 && in.uv.x < 86766.5);
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
         && in.uv.y>=-5000.0 && in.uv.y< -2000.0;
     source_paving=(in.uv.x>=82500.0 && in.uv.x<84000.0
@@ -2183,6 +2616,27 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let fiber=town_grain(timber*vec2<f32>(36.0,0.8))-0.5;
         let broad=town_grain(timber*vec2<f32>(5.0,0.25))-0.5;
         timber_pigment=1.0+fiber*0.07*detail+broad*0.025;
+        if board {
+            // A painted seam remains a fraction of a pixel at grazing
+            // angles. Integrate its coverage instead of rasterizing two
+            // thin slivers on either side of every plank.
+            let width = max((abs(uv_dx.x) + abs(uv_dy.x)) * 3.0, 0.0001);
+            let across = fract(timber.x * 3.0);
+            let end = min(across, 1.0 - across);
+            let left = clamp(0.5 + (0.036 - end) / width, 0.0, 1.0);
+            let right = clamp(0.5 - (0.036 + end) / width, 0.0, 1.0);
+            let gap = mix(left - right, 0.072, smoothstep(0.35, 0.75, width));
+            let crisp = relief_fade(width * 2.5);
+            let bevel = (1.0 - smoothstep(0.0, 0.055, abs(across - 0.076))) * crisp;
+            let iron = vec2<f32>(across - 0.48, (abs(timber.y - 4.2) - 3.36) * 1.43);
+            let aa = 0.5 * max(width, (abs(uv_dx.y) + abs(uv_dy.y)) * 1.43);
+            let peg = (1.0 - smoothstep(0.055 - aa, 0.076 + aa, length(iron)))
+                * relief_fade(aa * 5.0);
+            let seam = 1.0 - gap * 0.69 + bevel * 0.16 - peg * 0.60;
+            let stain = vec3<f32>(1.0) + broad * vec3<f32>(0.155, 0.178, 0.172);
+            surface.material.base_color = vec4<f32>(surface.material.base_color.rgb * stain * seam,
+                surface.material.base_color.a);
+        }
     }
     let town_footprint=max(fwidth(in.uv.x),fwidth(in.uv.y));
     if town_source_paint {
@@ -2253,8 +2707,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // Open only the projected body, preserving the ridge outside that aperture
     // and every surface at or below the authoritative walking support.
     let outdoor_canyon = in.uv.x < -9000.0 && in.uv.y < -30000.0;
-    if outdoor_canyon && terrain.cave_reveal.z > 0.5
-        && surface.world_position.y > terrain.cutaway.bottom_radius.y + 0.02 {
+    if outdoor_canyon && terrain.cave_reveal.z > 0.5 && !(below_support || supported_crown) {
         reveal_player(surface.world_position, in.position.xy, true, 1.5, true);
     }
 }
@@ -2342,7 +2795,15 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let offset = (anchor.xy - clip.xy * anchor.w / clip.w) / (lens * foot.w);
                 let below = offset.y + 0.78 * smoothstep(1.0, 4.0, abs(offset.x));
                 let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
-                group_opacity = 1.0 - opening * (1.0 - smoothstep(1.10, 2.55, below));
+                // With the camera inside a tall shop, blindly restoring
+                // everything below the shoes can show the underside of
+                // a whole floor. Keep its sill and nearby steps, but
+                // taper away upper storeys as they approach the lens.
+                let rise = (surface.world_position.y - foot.y) / foot.w;
+                let high = smoothstep(0.72, 2.10, rise);
+                let close = 1.0 - smoothstep(0.78, 0.95, clip.w / anchor.w);
+                let foreground = smoothstep(1.10, 2.55, below) * (1.0 - high * close);
+                group_opacity = 1.0 - opening * (1.0 - foreground);
                 if group_opacity <= 0.001 { discard; }
             }
         }
@@ -2374,7 +2835,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             }
             // Keep the body clear during the transition as well.
             let size = mix(1.12, select(2.15, 2.55, foliage), opening);
-            let body = player_reveal_strength(surface.world_position, true, size, false);
+            let body = player_reveal_strength(surface.world_position, true, size, false, false);
             if coverage < smoothstep(0.20, 0.40, body) { discard; }
         } else if terrain.cutaway.fade.w < -1.5 && terrain.cutaway.bottom_radius.w > 0.0 {
             // A blocking trunk must not dissolve its crown into the skybox.
@@ -2382,8 +2843,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             // above or beside it retain their complete volume and depth.
             // Actual view depth selects foliage blockers, including a leaning
             // crown whose planted foot remains behind the player.
-            let body = player_reveal_strength(surface.world_position, true, 2.0, false);
-            let shoulder = player_reveal_strength(surface.world_position, true, 4.0, false);
+            let body = player_reveal_strength(surface.world_position, true, 2.0, false, false);
+            let shoulder = player_reveal_strength(surface.world_position, true, 4.0, false, false);
             if coverage < max(body, shoulder * terrain.cutaway.fade.x) { discard; }
         } else {
             // Buildings retain their whole silhouette and existing body hole.
@@ -2450,9 +2911,37 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         } else if role == 8.0 {
             craft = mix(vec3<f32>(0.85), vec3<f32>(1.10), smoothstep(0.45, 1.5, tone));
         }
+        let turf = role == 7.0 || role == 9.0;
+        if terrain.sun_plane.z > 0.0 && (turf || role == 6.0 || role == 11.0) {
+            let site = surface.world_position.xz * terrain.sun_plane.z + terrain.sun_plane.xy;
+            let footprint = max(length(world_dx), length(world_dy)) * terrain.sun_plane.z;
+            let wash = field_pigment(site, footprint, turf);
+            // Preserve the cool lightness of frost and the painted woodland bed.
+            let pale = smoothstep(0.29, 0.53, surface.material.base_color.b);
+            let amount = select(1.0, 0.53, role == 7.0) * (1.0 - 0.77 * pale);
+            craft *= mix(vec3<f32>(1.0), wash, amount);
+        }
         surface.material.base_color = vec4<f32>(surface.material.base_color.rgb * craft,
             surface.material.base_color.a);
-        if role == 10.0 || role == 11.0 {
+        let shore = role == 10.0 || role == 11.0;
+        if terrain.sun_plane.z > 0.0 && (shore || turf || role == 6.0) {
+            // Clip the earth to the fitted slope. Level decks, planting
+            // beds and the crest of a walk stay in their source colors.
+            let upright = abs(surface.world_normal.y);
+            if upright < 0.85 {
+                let unit = terrain.sun_plane.z;
+                let p = surface.world_position.xyz * unit
+                    + vec3<f32>(terrain.sun_plane.x, 0.0, terrain.sun_plane.y);
+                let base = surface.material.base_color.rgb;
+                let frost = smoothstep(0.32, 0.57, base.b);
+                let bank = earthen_bank(p, world_dx * unit, world_dy * unit, frost);
+                let bare = 1.0 - smoothstep(0.54, 0.85, upright);
+                surface.material.base_color = vec4<f32>(mix(base, bank.pigment, bare),
+                    surface.material.base_color.a);
+                styled_outdoor_rock = true;
+                bedding_slope = bank.slope * bare;
+            }
+        } else if shore {
             // These roles belong solely to authenticated shoreline caps.
             // Terrace fitting can expose a cap as a steep face: use mineral
             // paint there, while retaining the original gentle-bank finish.
@@ -2499,7 +2988,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     // Native indoor drill courts. Separate positive UV range; existing
     // shoreline coordinates occupy this x range only at negative y.
-    let training_floor=in.uv.x>=88100.0 && in.uv.x<88400.0 && in.uv.y>=51000.0 && in.uv.y<53048.0;
+    training_floor=in.uv.x>=88100.0 && in.uv.x<88400.0 && in.uv.y>=51000.0 && in.uv.y<53048.0;
     if training_floor {
         let k=floor((in.uv.y-51000.0)/512.0);
         let p=vec2<f32>(in.uv.x-88100.0,in.uv.y-51000.0-k*512.0);
@@ -2509,7 +2998,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     }
     // Exact lower-cave source film: positive UVs separate from live
     // shoreline / training courts and every ordinary atlas coordinate.
-    let lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<61144.0;
+    lower_geo=in.uv.x>=88300.0 && in.uv.x<89000.0 && in.uv.y>=55000.0 && in.uv.y<61144.0;
     if lower_geo {
         let k=floor((in.uv.y-55000.0)/2048.0);
         let loc=in.uv.y-55000.0-k*2048.0;
@@ -2758,28 +3247,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let winter = in.uv.y < -70000.0 && !shoreline;
         let volcanic = in.uv.y < -50000.0 && !shoreline && !winter;
         let tag = select(select(select(20000.0, 40000.0, canyon), 60000.0, volcanic), 80000.0, winter);
-        // Exact Iron Descent shelf: original coordinates and aperture.
-        let iron_shelf = in.uv.x < -200000.0 && canyon && !volcanic;
-        let mine_face = in.uv.x < -400000.0 && iron_shelf;
-        let mineral_u = in.uv.x + select(0.0, select(200000.0, 400000.0, mine_face), iron_shelf);
+        // Retain the original projection and player aperture on regional walls.
+        let band = select(0.0, floor(-in.uv.x / 100000.0), canyon && !volcanic);
+        let retaining = band == 1.0;
+        let iron_shelf = band == 2.0 || band == 4.0;
+        let promenade = band == 3.0;
+        let mine_face = band == 4.0;
+        let mineral_shift = band * 100000.0;
+        let mineral_u = in.uv.x + mineral_shift;
         let rock = select(vec3<f32>(-mineral_u - 10000.0, surface.world_position.y, -in.uv.y - tag),
             vec3<f32>((in.uv.x - 88000.0) * 8.0, surface.world_position.y, (-in.uv.y - select(20000.0, 70000.0, source_shoreline)) * 8.0), shoreline);
         let rock_dx = select(vec3<f32>(-uv_dx.x, world_dx.y, -uv_dx.y), vec3<f32>(uv_dx.x * 8.0, world_dx.y, -uv_dx.y * 8.0), shoreline);
         let rock_dy = select(vec3<f32>(-uv_dy.x, world_dy.y, -uv_dy.y), vec3<f32>(uv_dy.x * 8.0, world_dy.y, -uv_dy.y * 8.0), shoreline);
-        let mineral = mineral_field(rock * 1.4);
-        let weather = mineral_field(rock * 0.19);
-        let layer = abs(sin(rock.y * select(1.1, 0.78, canyon) + weather * 1.2));
-        let fissure = smoothstep(0.035, 0.14, layer);
-        let wall = 1.0 - smoothstep(0.35, 0.8, abs(surface.world_normal.y));
-        var relief = 1.0;
-@if(VOXEL_MATERIAL_LIGHTING) {
-        // Keep individual chips at arm's length. At field scale read the
-        // larger beds and folds instead of repeating the cracked texture.
-        let pixel = max(length(rock_dx), length(rock_dy));
-        relief = mix(0.78, 0.36, smoothstep(0.10, 0.42, pixel));
-}
-        let surface_detail = (0.94 + mineral * 0.12) * mix(1.0, mix(0.88, 1.0, fissure), wall);
-        let detail = mix(1.0, surface_detail, relief);
         // Triplanar map-space projection keeps sediment horizontal on both
         // wall directions and avoids stretched cliff caps at camera rotations.
         let weights_raw = pow(abs(surface.world_normal),
@@ -2789,123 +3268,90 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let x_layer = sample_detail(painted_stone, painted_stone_sampler, rock.zy * scale, rock_dx.zy * scale, rock_dy.zy * scale).rgb;
         let z_layer = sample_detail(painted_stone, painted_stone_sampler, rock.xy * scale, rock_dx.xy * scale, rock_dy.xy * scale).rgb;
         let y_layer = sample_detail(painted_stone, painted_stone_sampler, rock.xz * scale, rock_dx.xz * scale, rock_dy.xz * scale).rgb;
-        let x_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.zy / 40.0, rock_dx.zy / 40.0, rock_dy.zy / 40.0).rgb;
-        let z_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xy / 40.0, rock_dx.xy / 40.0, rock_dy.xy / 40.0).rgb;
-        // Broad cap plates use the regular cave-rock scale. Sampling this
-        // same asset at 40 units packed many tiny painted lumps onto each
-        // native tile and concealed the actual large mineral planes.
-        let cap_scale = 144.0;
-        let y_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xz / cap_scale, rock_dx.xz / cap_scale, rock_dy.xz / cap_scale).rgb;
-        let x_paint = select(x_rock, x_layer, canyon);
-        let z_paint = select(z_rock, z_layer, canyon);
-        // Carry some sediment pigment over the shoulder so its cap and shaft
-        // meet gradually instead of switching between unrelated materials.
-        let canyon_cap = mix(y_rock * vec3<f32>(1.38, 1.05, 0.70), y_layer, 0.30);
-        let y_paint = select(y_rock, canyon_cap, canyon);
-        let paint = x_paint * weights.x + y_paint * weights.y + z_paint * weights.z;
-        let reference = select(vec3<f32>(0.20, 0.205, 0.17), vec3<f32>(0.35, 0.245, 0.12), canyon);
-        // Canyon forms should read before their grain. Broad ochre variation
-        // remains visible, with quieter caps and restrained sediment bands.
-        let paint_strength = select(select(0.82, 0.94, shoreline), mix(0.50, 0.60, wall), canyon);
-        // Pale weathered cap beds sit above the warmer sediment faces, as
-        // in the source drawing. Blend over the actual shoulder normal so
-        // the lighter top describes its shape without a painted border.
-        let canyon_bed = mix(vec3<f32>(0.49, 0.37, 0.20), reference, wall);
-        let broad_pigment = select(reference, canyon_bed * (0.96 + weather * 0.08), canyon);
-        let pigment = mix(broad_pigment, paint, paint_strength * relief);
-        var finished_rock = pigment * surface.material.base_color.rgb / reference * detail;
+        var finished_rock: vec3<f32>;
         if canyon && !volcanic {
             styled_outdoor_rock = true;
-            // Keep the original warm ochre cliffs while fractured paint and
-            // cooler mineral beds describe their sculpted 3D form. Carry the
-            // same material around every face and onto the weathered cap.
-            let geology = mineral_field(rock * 0.018);
-            let warm_stone = vec3<f32>(0.46, 0.31, 0.14);
-            let cool_stone = vec3<f32>(0.28, 0.24, 0.15);
-            let stone = mix(cool_stone, warm_stone, smoothstep(0.25, 0.77, geology));
-            let granite = x_layer * weights.x + y_layer * weights.y + z_layer * weights.z;
-            let rise = smoothstep(0.15, 0.9, surface.world_normal.y);
-            let cap_light = mix(vec3<f32>(1.0), vec3<f32>(1.16, 1.13, 1.04), rise);
-            let bed = mineral_field(vec3<f32>(rock.x * 0.022,
-                rock.y * 0.07 + rock.x * 0.006, rock.z * 0.022));
-            let bedding = 0.91 + smoothstep(0.20, 0.76, bed) * 0.14;
-            var styled = mix(stone, granite * vec3<f32>(1.20, 0.91, 0.60), 0.68 * relief)
-                * cap_light * bedding;
-            // Broken lichen and moss settle on upward-facing shelves, rather
-            // than drawing a bright border along a source tile or camera cut.
-            let growth = mineral_field(rock * vec3<f32>(0.045, 0.065, 0.045));
-            let moss = rise * smoothstep(0.48, 0.73, growth) * 0.42;
-            let lichen = mix(vec3<f32>(0.21, 0.285, 0.105),
-                vec3<f32>(0.34, 0.365, 0.18), geology);
-            styled = mix(styled, lichen, moss);
-            var iron_bed = 1.0;
-            if iron_shelf {
-                // Continuous shallow-dipping mineral beds. Resolve seams
-                // before fine detail aliases at ordinary camera distance.
-                let grain = mineral_field(rock * vec3<f32>(0.085, 0.06, 0.085));
-                let strata = rock.y * 0.19 + rock.x * 0.026 - rock.z * 0.019
-                    + (grain-0.5)*0.82;
-                let joint = sin(strata);
-                let phase_dir = vec3<f32>(0.026,0.19,-0.019);
-                let seam_width = max((abs(dot(rock_dx,phase_dir))+abs(dot(rock_dy,phase_dir)))*1.2,0.055);
-                let bedding = smoothstep(0.10,0.10+seam_width,abs(joint));
-                let continuity = 1.0 - smoothstep(0.36,1.1,seam_width);
-                let exposed = (1.0-rise)*continuity;
-                let ochre = mix(vec3<f32>(0.32,0.19,0.10),vec3<f32>(0.53,0.32,0.20),
-                    smoothstep(0.20,0.80,grain));
-                let sediment = mix(styled,ochre,0.38);
-                iron_bed = mix(1.0,mix(0.62,1.12,bedding),exposed);
-                styled = mix(styled,sediment,exposed)*iron_bed;
+            let base = surface.material.base_color.rgb;
+            let value = select(dot(base / vec3<f32>(0.35, 0.245, 0.12),
+                vec3<f32>(0.2126, 0.7152, 0.0722)), base.r, winter);
+            let kind = select(0.0, 4.0 * base.b, winter);
+            let deposit = select(0.0, base.g, winter);
+            let dust = select(0.0, max(value - 1.0, 0.0), winter && kind > 0.0);
+            let paint = x_layer * weights.x + y_layer * weights.y + z_layer * weights.z;
+            let chips = clamp(0.68 + dot(paint, vec3<f32>(0.20, 0.67, 0.07)), 0.73, 1.30);
+            let unit = 32.0 / max(terrain.water_enabled.y, 0.001);
+            var stone = cliff_finish(rock * unit, rock_dx * unit, rock_dy * unit,
+                surface.world_normal, kind, deposit, dust, chips, iron_shelf, mine_face);
+            if retaining {
+                stone = retaining_stone(stone, rock * unit, rock_dx * unit, rock_dy * unit,
+                    surface.world_normal, max(0.0, deposit));
             }
-            // Keep the recessed tunnel's authored darkness and the broad
-            // sculpt's value shading beneath the warm mineral pigment.
-            var value = dot(surface.material.base_color.rgb / reference,
-                vec3<f32>(0.2126, 0.7152, 0.0722));
-            if winter {
-                // A route's matrix is visible in fractures and on bare
-                // shoulders. Blend between adjacent beds along the border.
-                value = surface.material.base_color.r;
-                let cover = surface.material.base_color.g;
-                let kind = surface.material.base_color.b * 4.0;
-                let seam = smoothstep(0.23, 0.73, layer * 0.59 + bed * 0.41);
-                let vein = mix(1.0, 0.79 + 0.43 * seam, 0.4 + 0.6 * relief);
-                let jasper = mix(vec3<f32>(0.143,0.113,0.128),
-                    vec3<f32>(0.52,0.19,0.089), smoothstep(0.24,0.60,bed + layer * 0.18));
-                let buff = vec3<f32>(0.555,0.391,0.227);
-                let gneiss = mix(vec3<f32>(0.19,0.215,0.255),
-                    vec3<f32>(0.455,0.335,0.296),smoothstep(0.30,0.79,geology));
-                var mineral_bed = mix(jasper, buff, smoothstep(1.0,2.0,kind));
-                mineral_bed = mix(mineral_bed, gneiss, smoothstep(2.0,3.0,kind));
-                mineral_bed = mix(mineral_bed, vec3<f32>(0.143,0.18,0.223), smoothstep(3.0,4.0,kind));
-                let mineral_grain = dot(granite,vec3<f32>(0.2126,0.7152,0.0722));
-                let chips = mix(1.0, clamp(0.68 + mineral_grain * 0.94, 0.71, 1.28), relief);
-                let regional = mineral_bed * chips * vein * cap_light;
-                styled = mix(styled, mix(regional, lichen, moss * 0.74), clamp(kind,0.0,1.0) * 0.88);
-                // Snow follows the same live snow line as the turf.
-                let pocket = growth * 0.22 + weather * 0.15;
-                let snow = smoothstep(0.54, 0.97, surface.world_normal.y + pocket);
-                let exposed = mix(styled, vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48) * iron_bed, 0.43);
-                let ice = mix(vec3<f32>(0.57, 0.73, 0.84), vec3<f32>(0.90, 0.96, 1.0), growth);
-                var winter_stone = mix(exposed, ice, snow) * detail;
-                if mine_face {
-                    // Only authenticated north mine walls use this finish.
-                    // Replace the rapidly changing pocket noise on steep
-                    // strata with broad, soft frost accumulation. Retain
-                    // continuous mineral seams; let the original snow cap
-                    // win entirely as its real upward normal takes over.
-                    let wall_mix = 1.0 - smoothstep(0.28, 0.77, surface.world_normal.y);
-                    let drift = mineral_field(rock * vec3<f32>(0.016,0.025,0.016));
-                    let frost = smoothstep(0.29, 0.97, surface.world_normal.y + drift*0.14);
-                    let stone = mix(vec3<f32>(0.21,0.25,0.28), vec3<f32>(0.30,0.345,0.39), drift)
-                        * (0.90 + 0.19*bed) * iron_bed;
-                    let dust = mix(vec3<f32>(0.69,0.78,0.84),vec3<f32>(0.85,0.91,0.96),drift);
-                    let fine = mix(1.0, detail, 0.18);
-                    winter_stone = mix(winter_stone, mix(stone,dust,frost)*fine, wall_mix);
+            if promenade {
+                stone = terrace_paving(stone, rock * unit, rock_dx * unit, rock_dy * unit,
+                    max(0.0, deposit));
+            }
+            // Preserve dark tunnel interiors and the sculpt's contact shade.
+            finished_rock = stone.pigment * min(1.0, value * 1.65);
+            bedding_slope = stone.slope;
+            // Continue the trail or tufted soil across the final handspan
+            // of the rock. At contact it has the same field coordinates,
+            // diffuse ink and light response as the adjoining ground.
+            let grass_edge = max(-deposit, 0.0);
+            let contact = smoothstep(0.42, 0.93, max(grass_edge, dust))
+                * smoothstep(0.62, 0.94, surface.world_normal.y);
+            if contact > 0.0 && terrain.sun_plane.z > 0.0 && !promenade && !retaining {
+                let site = surface.world_position.xz * terrain.sun_plane.z + terrain.sun_plane.xy;
+                let footprint = max(length(world_dx), length(world_dy)) * terrain.sun_plane.z;
+                let grass = grass_edge > dust;
+                let grade = smoothstep(-0.66, 0.42, dust - grass_edge);
+                let soil = mix(vec3<f32>(0.144, 0.213, 0.058), vec3<f32>(0.51, 0.37, 0.214), grade);
+                let stain = field_pigment(site, footprint, grass);
+                finished_rock = mix(finished_rock, soil * stain, 0.87 * contact);
+                bedding_slope *= 1.0 - 0.93 * contact;
+                if contact > 0.61 {
+                    ground_role = select(6.0, 9.0, grass);
                 }
-                styled = mix(styled, winter_stone, cover);
             }
-            let shade = min(1.0, value * 1.65);
-            finished_rock = styled * shade;
+        } else {
+            let mineral = mineral_field(rock * 1.4);
+            let weather = mineral_field(rock * 0.19);
+            let layer = abs(sin(rock.y * select(1.1, 0.78, canyon) + weather * 1.2));
+            let fissure = smoothstep(0.035, 0.14, layer);
+            let wall = 1.0 - smoothstep(0.35, 0.8, abs(surface.world_normal.y));
+            var relief = 1.0;
+@if(VOXEL_MATERIAL_LIGHTING) {
+            // Keep individual chips at arm's length. At field scale read the
+            // larger beds and folds instead of repeating the cracked texture.
+            let pixel = max(length(rock_dx), length(rock_dy));
+            relief = mix(0.78, 0.36, smoothstep(0.10, 0.42, pixel));
+    }
+            let surface_detail = (0.94 + mineral * 0.12) * mix(1.0, mix(0.88, 1.0, fissure), wall);
+            let detail = mix(1.0, surface_detail, relief);
+            let x_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.zy / 40.0, rock_dx.zy / 40.0, rock_dy.zy / 40.0).rgb;
+            let z_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xy / 40.0, rock_dx.xy / 40.0, rock_dy.xy / 40.0).rgb;
+            // Broad cap plates use the regular cave-rock scale. Sampling this
+            // same asset at 40 units packed many tiny painted lumps onto each
+            // native tile and concealed the actual large mineral planes.
+            let cap_scale = 144.0;
+            let y_rock = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xz / cap_scale, rock_dx.xz / cap_scale, rock_dy.xz / cap_scale).rgb;
+            let x_paint = select(x_rock, x_layer, canyon);
+            let z_paint = select(z_rock, z_layer, canyon);
+            // Carry some sediment pigment over the shoulder so its cap and shaft
+            // meet gradually instead of switching between unrelated materials.
+            let canyon_cap = mix(y_rock * vec3<f32>(1.38, 1.05, 0.70), y_layer, 0.30);
+            let y_paint = select(y_rock, canyon_cap, canyon);
+            let paint = x_paint * weights.x + y_paint * weights.y + z_paint * weights.z;
+            let reference = select(vec3<f32>(0.20, 0.205, 0.17), vec3<f32>(0.35, 0.245, 0.12), canyon);
+            // Canyon forms should read before their grain. Broad ochre variation
+            // remains visible, with quieter caps and restrained sediment bands.
+            let paint_strength = select(select(0.82, 0.94, shoreline), mix(0.50, 0.60, wall), canyon);
+            // Pale weathered cap beds sit above the warmer sediment faces, as
+            // in the source drawing. Blend over the actual shoulder normal so
+            // the lighter top describes its shape without a painted border.
+            let canyon_bed = mix(vec3<f32>(0.49, 0.37, 0.20), reference, wall);
+            let broad_pigment = select(reference, canyon_bed * (0.96 + weather * 0.08), canyon);
+            let pigment = mix(broad_pigment, paint, paint_strength * relief);
+            finished_rock = pigment * surface.material.base_color.rgb / reference * detail;
         }
         surface.material.base_color = vec4<f32>(finished_rock,
             surface.material.base_color.a);
@@ -3317,7 +3763,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // This only attenuates fill, independently of direct light and emission.
     var contact_strength = select(0.45, 0.67, terrain.sun_plane.z > 0.0);
 @if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR)
-    contact_strength = select(contact_strength, 0.67, scenery);
+    contact_strength = select(contact_strength, mix(0.67, 0.86, exterior_day), scenery);
     indirect_occlusion = vec3<f32>(mix(1.0, clamp(contact, 0.3, 1.0), contact_strength));
 }
     var diffuse_occlusion = indirect_occlusion;
@@ -3328,24 +3774,42 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     let bounce = select(0.48 * exterior_day, select(0.48, 0.27, cavern), scenery && !outdoors);
     diffuse_occlusion /= vec3<f32>(1.0) - (vec3<f32>(1.0) - indirect_occlusion) * pigment * bounce;
 }
+    var crown = false;
+    var broadleaf = false;
+    var foliage = contact_grass;
+@if(VERTEX_UVS_A) {
+    crown = abs(in.uv.x - 86300.0) < 0.5;
+    // Seasonal leaves carry an explicit material band. Dark red maples
+    // still transmit light when their autumn pigment resembles bark.
+    broadleaf = crown && in.uv.x > 86300.03125;
+    foliage = foliage || crown || abs(in.uv.x - 86600.0) < 0.5
+        || (abs(in.uv.x - 86100.0) < 0.5 && in.uv.y < 128.0 && abs(in.uv.y) > 0.001);
+}
+    var corner = vec4<f32>(surface.world_normal, 1.0);
+@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED) {
+    if scenery && !foliage && !town_glass && group_opacity >= 0.999 {
+        let pixel = max(min(length(world_dx), length(world_dy)), 0.0001);
+        corner = corner_light(in.position, surface.world_position.xyz, surface.world_normal,
+            pixel, cell, sun_direction, sun_gain * visibility, outdoors);
+    }
+}
     var shaded = surface.material.base_color.rgb * (diffuse_occlusion * ambient_tint * (0.55 * ambient_gain)
         + sun_tint * (0.45 * sun_gain * visibility));
 @if(VOXEL_MATERIAL_LIGHTING) {
     if scenery && !outdoors && !source_painted && !atlas_paint {
-        // The local window and lamp bake already lives in the pigment.
-        // Wrap the broad key around the modeled faces, with less overhead
-        // light beneath a shelf or ledge. A cutaway wall still casts a
-        // shadow, but reflected room light can reach the far side of it.
-        let up = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
-        let wrapped = clamp((dot(surface.world_normal, sun_direction) + 0.48) / 1.48, 0.0, 1.0);
-        let ceiling = mix(0.71, 1.0, up);
-        let fill = mix(vec3<f32>(1.08, 0.98, 0.89), vec3<f32>(0.96, 1.0, 1.08), up);
-        let reflected = select(fill, vec3<f32>(1.0), cavern);
-        let ambient = reflected * ambient_tint * diffuse_occlusion * (ceiling * ambient_gain);
-        let key = sun_tint * (sun_gain * visibility * (0.22 + 0.78 * wrapped));
-        let fill_fraction = select(0.69, 0.60, cavern);
-        shaded = surface.material.base_color.rgb * (ambient * fill_fraction
-            + key * (1.08 - fill_fraction));
+        let sky = ambient_tint * ambient_gain;
+        let key = sun_tint * sun_gain;
+        if cavern {
+            let up = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
+            let wrapped = clamp((dot(surface.world_normal, sun_direction) + 0.48) / 1.48, 0.0, 1.0);
+            let ambient = sky * diffuse_occlusion * mix(0.71, 1.0, up);
+            shaded = surface.material.base_color.rgb * (ambient * 0.60
+                + key * visibility * (0.22 + 0.78 * wrapped) * 0.48);
+        } else {
+            // Window and lamp bakes are already part of the pigment.
+            shaded = surface.material.base_color.rgb * room_diffuse(corner.xyz,
+                sun_direction, sky, key, diffuse_occlusion, visibility, normal_footprint);
+        }
     }
 }
     if atlas_paint {
@@ -3471,14 +3935,6 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             }
         }
     }
-    var corner = vec4<f32>(surface.world_normal, 1.0);
-@if(VOXEL_MATERIAL_LIGHTING && VOXEL_HDR && DEPTH_PREPASS && NORMAL_PREPASS && !MULTISAMPLED) {
-    if scenery && !contact_grass && !town_glass && group_opacity >= 0.999 {
-        let pixel = max(min(length(world_dx), length(world_dy)), 0.0001);
-        corner = corner_light(in.position, surface.world_position.xyz, surface.world_normal,
-            pixel, cell, sun_direction, sun_gain * visibility);
-    }
-}
     var clay = 0.0;
 @if(VOXEL_MATERIAL_LIGHTING) {
     if outdoors && scenery && !town_glass && !city_source_window && !frozen_platform
@@ -3487,6 +3943,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // finish. The live palette already carries evening and moonlight.
         var n = corner.xyz;
         var paint = surface.material.base_color.rgb;
+        var width = normal_footprint;
+        if styled_outdoor_rock {
+            n = bounded_bump(n, bedding_slope);
+            // Keep tiny changes in the grade of one continuous high plane
+            // inside a single cel band. Steep breaks keep a firmer edge.
+            width += 0.045 + smoothstep(0.4, 0.98, n.y) * 0.17 + 0.07 * length(bedding_slope);
+        }
         if source_stone_relief && atlas_paint {
             // The exposed strata already have strongly painted light and
             // dark beds. Compress those values before adding live relief.
@@ -3495,16 +3958,54 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             paint += vec3<f32>(0.057, 0.046, 0.033) * (1.0 - smoothstep(0.03, 0.39, value));
         }
 @if(VERTEX_UVS_A) {
-        if abs(in.uv.x - 86300.0) < 0.5 {
+        if crown {
             // Rooted sprays carry cantilever flex proportional to squared
             // height. The treetop sees more sky than its sheltered skirt.
             // Group small leaf facets into one diffuse mass per bough.
-            let leaf = crown_material_weights(paint, n).x;
+            let weights = crown_material_weights(paint, n);
+            let leaf = select(weights.x, 1.0, broadleaf);
             let tip = smoothstep(0.05, 0.44, sqrt(max(in.uv.y, 0.0) / cell));
-            let lift = vec3<f32>(0.0, 0.27 + 0.37 * tip, 0.0);
+            let lift = vec3<f32>(0.0, 0.33 + 0.45 * tip, 0.0);
             n = normalize(n + lift * leaf);
-            let washed = mix(vec3<f32>(0.83, 0.91, 1.06), vec3<f32>(1.07, 1.02, 0.96), tip);
+            // Treat a spray as a soft volume. Turn the whole lit shoulder
+            // toward the sky and leave a cool recess under its neighbor.
+            // The chart includes elevation so stacked branches differ.
+            let tree = surface.world_position.xyz / max(cell, 0.001)
+                + vec3<f32>(terrain.sun_plane.x, 0.0, terrain.sun_plane.y);
+            let spray = relief_field(tree * vec3<f32>(1.27, 1.87, 1.27));
+            let ridge = smoothstep(0.26, 0.80, 0.69 * spray.w + 0.31 * tip);
+            let up = 0.32 + 0.68 * smoothstep(-0.28, 0.85, n.y);
+            n = bounded_bump(n, spray.xyz * (0.135 * leaf));
+            let washed = mix(vec3<f32>(0.80, 0.84, 1.01), vec3<f32>(1.24, 1.16, 0.84),
+                0.60 * tip + 0.40 * ridge);
             paint *= mix(vec3<f32>(1.0), washed, leaf);
+            // Filtered light inside the needles is stronger than bark
+            // bounce. Protect flowers, frost and warm seasonal pigments.
+            let green = smoothstep(0.007, 0.058, paint.g - paint.r) * leaf;
+            let bud = up * (0.27 + 0.73 * ridge) * (0.39 + 0.61 * tip);
+            paint += (vec3<f32>(0.006, 0.013, 0.010)
+                + vec3<f32>(0.048, 0.061, 0.010) * bud) * green;
+            // Light filters through the tops of the sprays even when an
+            // individual facet faces away. Retain cooler shaded recesses.
+            let value = dot(paint, vec3<f32>(0.22, 0.68, 0.10));
+            paint = mix(paint, vec3<f32>(value), 0.115 * leaf);
+            // Sun picks out the upper boughs in a large mass before the
+            // light falls on individual leaves. Avoid a bright pinstripe
+            // on every upward-facing triangle in the lower canopy.
+            let cluster = 0.29 + 0.71 * tip;
+            n = normalize(mix(n, vec3<f32>(0.0, 1.0, 0.0), leaf * cluster * 0.22));
+            width += leaf * (0.076 + 0.075 * (1.0 - tip));
+        } else if contact_grass {
+            let tip = smoothstep(0.0, 1.23, max(in.uv.y, 0.0) / cell);
+            // Let thin green blades pass light into the lower half of
+            // the clump. A narrow golden rim survives on seed heads.
+            let leaf = smoothstep(0.016, 0.098, paint.g - paint.r);
+            let rib = 0.48 + 0.33 * tip;
+            n = normalize(n + vec3<f32>(0.0, rib, 0.0));
+            paint *= mix(vec3<f32>(0.66, 0.70, 0.81), vec3<f32>(1.06, 1.03, 0.97), tip);
+            let jade = vec3<f32>(0.66 + 0.23 * tip, 1.12, 1.26 - 0.16 * tip);
+            paint = mix(paint, paint * jade + vec3<f32>(0.003, 0.018, 0.009), leaf);
+            width += 0.14 + 0.06 * leaf;
         }
 }
         let sky = mix(vec3<f32>(1.0), ambient_tint, 0.35) * ambient_gain;
@@ -3512,8 +4013,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let cover = water_cloud_cover();
         let shadow_light = mix(visibility, smoothstep(0.08, 0.94, visibility), 0.35);
         let color = clay_diffuse(paint, n, surface.V, sun_direction,
-            sky, key, diffuse_occlusion, shadow_light, normal_footprint);
-        clay = day * (0.80 - 0.23 * cover);
+            sky, key, diffuse_occlusion, shadow_light, width);
+        clay = day * (select(0.82, 0.93, foliage) - 0.23 * cover);
         shaded = mix(shaded, color, clay);
     }
 }
@@ -3623,7 +4124,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let sky_weight = clamp(sky_response
             * water_reflection.z, 0.0, 0.35) * reflected_sky;
         shaded = mix(shaded, sky * ambient_tint * ambient_gain, sky_weight);
-        shaded = shaded + sun_tint * water_sun * sun_gain * visibility
+        shaded = shaded + sun_tint * water_sun * sun_gain * visibility * reflected_sky
             * select(select(0.035 + water_reflection.x * 0.16,
                 0.65 + water_reflection.x * 1.5, wind_water),
                 0.17+water_reflection.x*0.48+water_reflection.y*0.075,formal_park) * water_reflection.z;
@@ -3686,6 +4187,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     if town_glass || city_source_window { response = vec3<f32>(0.16, 0.04, 0.90); }
     var N = surface.N;
+    if styled_outdoor_rock {
+        N = bounded_bump(N, bedding_slope);
+    }
     if water_reflection.w > 0.5 {
         response = vec3<f32>(0.22, 0.02, water_reflection.z);
         N = water_normal;
@@ -3912,13 +4416,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // The rooted crown tag is exclusive to native tree geometry; the
         // grass tag owns actual blade strips. No prop, sprite or water role
         // can pick up the foliage response from its color alone.
-        let rooted_crown=abs(in.uv.x-86300.0)<0.5;
-        let native_blade=abs(in.uv.x-84000.0)<0.5;
-        let emergent=abs(in.uv.x-86100.0)<0.5 && in.uv.y<128.0 && abs(in.uv.y)>0.001;
-        let understory=abs(in.uv.x-86600.0)<0.5 || emergent;
-        if rooted_crown || native_blade || understory {
+        if foliage {
+            let native_blade = contact_grass;
+            let understory = !crown && !contact_grass;
             let pigment=surface.material.base_color.rgb;
-            let weights=crown_material_weights(pigment,surface.world_normal);
+            let weights = select(crown_material_weights(pigment, surface.world_normal),
+                vec2<f32>(1.0, 0.0), broadleaf);
             let snow=select(weights.y,0.0,native_blade);
             let grass_leaf=select(weights.x,mix(0.30,0.88,weights.x),native_blade);
             let leaf=select(grass_leaf,mix(0.56,0.94,weights.x)*(1.0-snow),understory);
@@ -3983,7 +4486,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         shaded *= 1.0 - exterior_day * reduction;
 }
     }
-    shaded *= mix(corner.w, 1.0, 0.67 * clay);
+    // Convex joins already turn the cel key. A recessed join still loses
+    // diffuse skylight even when there is no direct light in the reveal.
+    shaded *= mix(corner.w, 1.0, select(0.67, 0.22, corner.w < 1.0) * clay);
     if terrain.ground_contacts[0].w != 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
         shaded *= 1.0 - ground_occlusion(surface.world_position.xyz);
     }
@@ -4279,6 +4784,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 terrain.city_night.x);
         }
 }
+    }
+    if outdoors && registered {
+        shaded = outdoor_distance(shaded, surface.world_position, sun_gain);
     }
     let darkened = mix(shaded, vec3<f32>(0.0), clamp(terrain.cutaway.fade.y, 0.0, 1.0));
     let palette_color = mix(darkened, vec3<f32>(1.0), clamp(terrain.cutaway.fade.z, 0.0, 1.0));

@@ -12,7 +12,9 @@ pub(super) enum Control {
     Louder,
     Mute,
     Fullscreen,
-    #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+    #[cfg(feature = "voxel-view")]
+    Graphics,
+    #[cfg(feature = "fullscreen-scaling")]
     Overworld,
     Automatic,
     Check,
@@ -39,7 +41,9 @@ const ROWS: &[Control] = &[
     Control::Fullscreen,
     Control::Automatic,
     Control::Check,
-    #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+    #[cfg(feature = "voxel-view")]
+    Control::Graphics,
+    #[cfg(feature = "fullscreen-scaling")]
     Control::Overworld,
     Control::Saves(SaveAction::ManageSaves),
     Control::Reset,
@@ -118,6 +122,11 @@ impl Panel {
         if !self.open {
             return;
         }
+        #[cfg(feature = "voxel-view")]
+        if keys.just_pressed(KeyCode::F3) && !self.saves {
+            actions.push(Action::Toggle3d);
+            return;
+        }
         // The keyboard adapter has already mapped physical X/Z to the game's
         // internal Z/X buttons, shared with gamepad south (A) and east (B).
         if keys.any_just_pressed([KeyCode::Escape, KeyCode::KeyX]) {
@@ -158,7 +167,9 @@ impl Panel {
             Control::Louder => Action::Volume(volume.saturating_add(10).min(100)),
             Control::Mute => Action::Mute,
             Control::Fullscreen => Action::Fullscreen,
-            #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+            #[cfg(feature = "voxel-view")]
+            Control::Graphics => Action::Toggle3d,
+            #[cfg(feature = "fullscreen-scaling")]
             Control::Overworld => Action::Overworld,
             Control::Automatic => Action::AutomaticUpdates,
             Control::Saves(request) => Action::Save(request),
@@ -366,9 +377,14 @@ pub(super) fn draw(
                         Control::Louder | Control::Quieter => ("Volume", ""),
                         Control::Mute => ("Mute", on(state.muted)),
                         Control::Fullscreen => ("Fullscreen", on(state.fullscreen)),
-                        #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+                        #[cfg(feature = "voxel-view")]
+                        Control::Graphics => (
+                            if input.gamepad_prompts { "Graphics" } else { "Graphics (F3)" },
+                            if state.view_3d { "3D" } else { "2D" },
+                        ),
+                        #[cfg(feature = "fullscreen-scaling")]
                         Control::Overworld => (
-                            "Overworld view",
+                            "2D overworld",
                             if state.expanded_overworld {
                                 "Expanded"
                             } else {
@@ -484,6 +500,26 @@ mod tests {
     use super::*;
     use crate::bevy_shell::handheld_input;
 
+    #[cfg(feature = "voxel-view")]
+    #[test]
+    fn graphics_row_and_shortcut_share_one_action_and_keep_the_panel_open() {
+        let mut panel = Panel::default();
+        panel.show(Action::ShowSettings);
+        let mut input = HandheldInput::default();
+        let mut actions = Vec::new();
+        panel.input(&mut input, Some(Control::Graphics), 100, &mut actions);
+        assert_eq!(panel.rows()[panel.row], Control::Graphics);
+        for key in [KeyCode::Enter, KeyCode::F3] {
+            input.keys.reset_all();
+            input.keys.press(key);
+            panel.input(&mut input, None, 100, &mut actions);
+            input.keys.clear();
+            panel.input(&mut input, None, 100, &mut actions);
+        }
+        assert!(panel.open);
+        assert_eq!(actions, [Action::Toggle3d; 3]);
+    }
+
     #[test]
     fn handheld_update_controls_match_gameplay_and_wait_for_release() {
         let mut app = App::new();
@@ -558,7 +594,9 @@ mod tests {
             KeyCode::ArrowUp,
             KeyCode::ArrowUp,
             KeyCode::ArrowUp,
-            #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+            #[cfg(feature = "fullscreen-scaling")]
+            KeyCode::ArrowUp,
+            #[cfg(feature = "voxel-view")]
             KeyCode::ArrowUp,
             KeyCode::Enter,
         ] {

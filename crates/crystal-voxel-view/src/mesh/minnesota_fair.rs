@@ -8,13 +8,13 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad, m
 mod fair_planters;
 mod gate_five;
 pub(super) use gate_five::{append_gate, append_thresholds, gate_art};
+mod seating;
 mod star_garden;
 
 type Paint = [f32; 3];
 const IRON: Paint = [0.055, 0.106, 0.129];
 const CEDAR: Paint = [0.54, 0.235, 0.071];
 const CREAM: Paint = [0.896, 0.777, 0.485];
-const SPRUCE: Paint = [0.038, 0.264, 0.179];
 
 struct Lot<'a> {
     surface: &'a mut SurfaceMeshData,
@@ -38,58 +38,6 @@ impl Lot<'_> {
         );
     }
 
-    fn bench(&mut self) {
-        for x in [0.52, 3.48] {
-            for z in [0.47, 1.48] {
-                self.block([x, 0.35, z], [0.16, 0.70, 0.16], IRON);
-            }
-            self.block([x, 0.69, 1.], [0.18, 0.13, 1.39], IRON);
-            self.block([x, 1.10, 0.42], [0.16, 1.30, 0.16], IRON);
-            self.block([x, 0.95, 1.47], [0.14, 0.43, 0.14], IRON);
-            self.block([x, 1.18, 1.], [0.2, 0.12, 1.2], SPRUCE);
-        }
-        for i in 0..4 {
-            self.block([2., 0.8, 0.58 + i as f32 * 0.31], [3.84, 0.14, 0.28], CEDAR);
-        }
-        for y in [1.15, 1.54] {
-            self.block([2., y, 0.57], [3.84, 0.30, 0.14], SPRUCE);
-        }
-        self.block([2., 1.74, 0.53], [3.9, 0.092, 0.23], CREAM);
-    }
-
-    // The native food-court artist depicts a table plus two benches rather
-    // than the ordinary park bench. All three stay inside the original
-    // 4x2 visual solid northern half; the lower 4x2 walkway remains clear.
-    fn picnic(&mut self) {
-        for x in [0.63,3.37] {
-            for z in [0.71,1.27] {self.block([x,0.66,z],[0.17,1.32,0.17],IRON);}
-            for z in [0.21,1.79] {self.block([x,0.31,z],[0.14,0.62,0.14],IRON);}
-            self.block([x,0.42,1.],[0.16,0.15,1.68],IRON);
-        }
-        for z in [0.2,1.8] {self.block([2.,0.67,z],[3.78,0.13,0.34],CEDAR);}
-        self.block([2.,1.32,1.],[3.75,0.16,0.94],CEDAR);
-        for z in [0.58,0.86,1.14,1.42] {
-            self.block([2.,1.43,z],[3.76,0.11,0.25],CREAM);
-        }
-        for x in [0.54,3.46] {self.block([x,1.45,1.],[0.09,0.035,0.95],IRON);}
-    }
-
-    fn fountain(&mut self, snowy: bool) {
-        self.block([1., 0.1, 1.], [1.43, 0.2, 1.43], IRON);
-        self.block([1., 0.75, 1.], [0.9, 1.24, 0.9], SPRUCE);
-        self.block([1., 1.37, 1.], [1.58, 0.28, 1.5], CREAM);
-        self.block(
-            [1., 1.52, 1.],
-            [1.25, 0.025, 1.17],
-            if snowy {
-                [0.49, 0.76, 0.89]
-            } else {
-                [0.09, 0.46, 0.69]
-            },
-        );
-        self.block([1., 1.66, 0.42], [0.21, 0.41, 0.22], IRON);
-        self.block([1., 1.86, 0.65], [0.22, 0.17, 0.65], IRON);
-    }
 }
 
 pub(super) fn append(
@@ -139,49 +87,67 @@ pub(super) fn append(
             ],
         );
         let snowy = snow >= 0.5;
+        let address = [
+            (origin.x + tile.column as i32).div_euclid(2),
+            (origin.y + tile.row as i32).div_euclid(2),
+        ];
+        if matches!(source.metatile_id, 0x86 | 0x87)
+            && address != [14, 4]
+            && !seating::available()
+        {
+            continue;
+        }
         for j in indices {
             let floor = mesh.solid.positions.len();
             let (w, e, n, s) = grid.bounds(j % grid.width, j / grid.width);
             let points = [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]];
-            if avenue {
-                super::new_bark::city_paving::append(
-                    &mut mesh.solid,
-                    points,
-                    grid,
-                    origin.to_array(),
-                    super::new_bark::GroundMaterial::Pavers,
-                    0,
-                );
+            let local = [origin.x + cells[j].column as i32, origin.y + cells[j].row as i32];
+            let [u, v] = local.map(|p| p.div_euclid(2));
+            // Continue the actual district paving under the picnic court,
+            // and keep the drinking rail and the show-ring seats on grass.
+            let plot = match address {
+                [42, 48 | 54] | [26 | 34, 42] | [6 | 26, 16] | [42, 30] => 2,
+                _ if avenue => 0x71,
+                _ => 1,
+            };
+            let course = crystal_render_api::fair_surface::paving(u, v, plot);
+            if let Some(style) = course {
+                super::fair_paving::append_course(mesh, frame, cells, grid, j, local, style);
             } else {
-                append_solid_quad(
-                    &mut mesh.solid,
-                    points,
-                    [0., 1., 0.],
-                    [0.767, 0.599, 0.364, 1.],
-                );
+                let at = [[0., 0.], [0., 1.], [1., 1.], [1., 0.]]
+                    .map(|[dx, dz]| [local[0] as f32 + dx, local[1] as f32 + dz]);
+                if plot == 2 {
+                    super::append_quad_colors(
+                        &mut mesh.solid, points, [0., 1., 0.],
+                        at.map(|[x, z]| [66_000. + x, -90_000. + z]),
+                        at.map(|p| super::new_bark::regional_lawn_vertex(
+                            "MnStateFairgrounds", frame.snow_ground, p,
+                        )),
+                    );
+                } else {
+                    super::append_quad_colors(
+                        &mut mesh.solid, points, [0., 1., 0.], [[0.; 2]; 4],
+                        at.map(|p| super::new_bark::regional_path_vertex(
+                            "MnStateFairgrounds", frame.snow_ground, p, grid,
+                        )),
+                    );
+                }
             }
-            // A narrow alternating enamel brick border identifies the two
-            // main junctions without changing pavement shape or walkability.
-            if avenue {
-                let bx = (origin.x + cells[j].column as i32).div_euclid(4);
-                let bz = (origin.y + cells[j].row as i32).div_euclid(4);
-                let lane = (origin.x + cells[j].column as i32).rem_euclid(4);
+            if avenue && !snowy {
+                let bx = local[0].div_euclid(4);
+                let bz = local[1].div_euclid(4);
+                let lane = local[0].rem_euclid(4);
                 if matches!((bx, bz), (24, 17..=19) | (24, 30..=31) | (23, 32))
                     && (lane == 0 || lane == 3)
                 {
+                    let accent = if bz % 2 == 0 { [0.81, 0.63, 0.22] } else { [0.65, 0.21, 0.14] };
                     for color in &mut mesh.solid.colors[floor..] {
-                        let accent = if bz % 2 == 0 {
-                            [0.81, 0.63, 0.22]
-                        } else {
-                            [0.65, 0.21, 0.14]
-                        };
                         for k in 0..3 {
                             color[k] = color[k] * 0.35 + accent[k] * 0.65;
                         }
                     }
                 }
             }
-            super::fair_paving::winter_colors(&mut mesh.solid, floor, snow, false);
             claimed[j] = true;
             mesh.authored_cells[j] = Some(if avenue {
                 "northstar/fair-avenue"
@@ -197,10 +163,6 @@ pub(super) fn append(
             z: north,
             unit: grid.tile_height,
         };
-        let address = [
-            (origin.x + tile.column as i32).div_euclid(2),
-            (origin.y + tile.row as i32).div_euclid(2),
-        ];
         match (source.metatile_id, address) {
             (0x85, _) => lot.planter(snowy),
             (0x86, _) => {

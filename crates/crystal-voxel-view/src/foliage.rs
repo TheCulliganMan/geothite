@@ -3,6 +3,7 @@ use crate::mesh::{SurfaceMeshData, TerrainMeshData};
 use bevy::prelude::*;
 
 mod ancient;
+pub(crate) mod calendar;
 mod deciduous;
 mod northwoods;
 pub(crate) use northwoods::{CrownDetail, Tree};
@@ -22,6 +23,17 @@ pub(crate) enum GroveFamily {
     Minnesota { tree: Tree, kanto: bool },
 }
 impl GroveFamily {
+    /// Keep the native planting, changing only the seasonal canopy.
+    pub(crate) fn at_stage(self, stage: crystal_render_api::CanopyStage) -> Self {
+        match self {
+            Self::Minnesota { tree, kanto } => Self::Minnesota {
+                tree: tree.at_stage(stage),
+                kanto,
+            },
+            _ => self,
+        }
+    }
+
     pub(crate) fn from_drawing(tileset: &str, width: usize, height: usize) -> Self {
         // Forest's small 2x2 Headbutt drawing and 4x4 ancient canopy are
         // different authored objects. Map identity must never conflate them.
@@ -300,9 +312,17 @@ pub(crate) fn instance_width_ratio(
     family: GroveFamily,
     coordinates: [i32; 2],
     prototype: [i32; 2],
+    tile_per_span: f32,
+    neighbors: [bool; 4],
 ) -> f32 {
-    if matches!(family, GroveFamily::Minnesota { .. }) {
-        variation(coordinates[0], coordinates[1]).width / variation(prototype[0], prototype[1]).width
+    if let GroveFamily::Minnesota { tree, .. } = family {
+        // Native prototypes grow alone on a two-tile plot. Replace that
+        // spread with the site's own free space and height-to-width ratio.
+        let initial = variation(prototype[0], prototype[1]).width
+            * tree.spread(tree.height(prototype) * 0.5, [false; 4]);
+        let desired = variation(coordinates[0], coordinates[1]).width
+            * tree.spread(tree.height(coordinates) * tile_per_span, neighbors);
+        desired / initial
     } else if family == GroveFamily::KantoDeciduous {
         deciduous::width_ratio(coordinates, prototype)
     } else if family == GroveFamily::ParkBroadleaf {

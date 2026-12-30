@@ -135,12 +135,11 @@ export async function pruneConnectomeCache(graphId) {
     }
   } catch { /* Best-effort cleanup after the current dataset has been stored. */ }
 }
-// Only the three public binaries are eligible. The hashes travel in the
-// same player document as the pinned renderer selector and audio worker.
+// Separate caches keep switching views from evicting the other renderer.
 async function gameCache(url, digest) {
   if (!/^[a-f0-9]{64}$/.test(digest) || !globalThis.crypto?.subtle) return;
   const key = new URL(url, location.href);
-  const match = /^\/(realtime-clock\.browser\.crystalpack|crystal-(bevy|audio)-[a-f0-9]{64}\.wasm)$/.exec(key.pathname);
+  const match = /^\/(realtime-clock\.browser\.crystalpack|crystal-(bevy(?:-voxel|-webgpu)?|audio)-[a-f0-9]{64}\.wasm)$/.exec(key.pathname);
   if (!match || key.origin !== location.origin || key.search || key.hash) return;
   key.searchParams.set('sha256', digest);
   const validate = async bytes => {

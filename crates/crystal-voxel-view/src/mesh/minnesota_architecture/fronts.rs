@@ -4,7 +4,6 @@
 mod arena;
 mod capitol;
 mod mills;
-mod waterfront;
 
 use std::f32::consts::PI;
 
@@ -36,11 +35,9 @@ pub(super) fn finish(
         house.reading_room(street);
         return;
     }
-    let upper = match (town, site.style) {
-        ("MnMinneapolis", Civic | Mill) => mills::finish(house, site, street, door),
-        ("MnDuluth", Harbor | Mill) => waterfront::finish(house, site, street, door),
-        _ => false,
-    };
+    let upper = town == "MnMinneapolis"
+        && matches!(site.style, Civic | Mill)
+        && mills::finish(house, site, street, door);
     if !upper {
         street.dress(house, site);
     }
@@ -171,7 +168,6 @@ impl Structure<'_> {
             "MnMinneapolis" => (OXIDE, IRON),
             "MnStPaul" => (STONE, SPRUCE),
             "MnRochester" => (STONE, COPPER),
-            "MnDuluth" => (SLATE, IRON),
             "MnMankato" => (OXIDE, CREAM),
             "MnBemidji" => (CREAM, SLATE),
             _ => (SLATE, COPPER),

@@ -1,40 +1,37 @@
-"""Editable Minnesota woodland in Blender with the two in-game growth states."""
+"""Editable Minnesota woodland in Blender across the in-game seasons."""
 import json
-from math import cos, radians, sin, tau
 from pathlib import Path
-import sys
-
 import bpy
 
-from northstar_woodcut import V, Z, clamp, dye, ramp
 from northstar_boughs import foliage
 from northstar_hardwoods import TREES
 
 ROOT = Path(__file__).resolve().parents[1]
 STUDIO = ROOT / "art/northstar-authored"
 OUTPUT = ROOT / "crates/crystal-voxel-view/models/northstar_woodlands"
-DRAFT = ROOT / "target/northstar-model-art-1228"
 
 
 def grow(name):
     tree = TREES[name]()
     foliage(tree)
-    tree.tip = max(p.z for p in tree.leaves.coords())
-    a, b, c = tree.layers()
-    print(f"{name} • wood {a.count()} leaves {b.count()} winter {c.count()}"
-          f" • silhouette {a.count(True)+b.count(True)} / {a.count(True)+c.count(True)}", flush=True)
+    tree.tip = max(p.z for layer in (tree.leaves, tree.flowers, tree.fruit) for p in layer.coords())
+    a, b, c, d = tree.layers()
+    crop = max(tree.flowers.count(), tree.fruit.count())
+    rim = max(tree.flowers.count(True), tree.fruit.count(True))
+    print(f"{name} • wood {a.count()} leaves {b.count()} winter {c.count()} snow {d.count()}"
+          f" • summer {a.count()+b.count()+crop} winter {a.count()+c.count()+d.count()}"
+          f" • silhouette {a.count(True)+b.count(True)+rim} / {a.count(True)+c.count(True)+d.count(True)}", flush=True)
     return tree
 
 
 def save(tree):
     content = dict(name=tree.stock.name, height=round(tree.tip, 6),
-                   stem=tree.wood.source(), leaves=tree.leaves.source(), winter=tree.winter.source())
+                   stem=tree.wood.source(), leaves=tree.leaves.source(),
+                   winter=tree.winter.source(), snow=tree.snow.source())
+    if tree.flowers.pieces:
+        content["orchard"] = dict(flowers=tree.flowers.source(), fruit=tree.fruit.source())
     path = OUTPUT / (tree.stock.name + ".mesh.json")
     path.write_text(json.dumps(content, separators=(",", ":")) + "\n", encoding="utf8")
-
-
-def look(obj, target):
-    obj.rotation_euler = (V(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
 
 
 def pigment():
@@ -49,9 +46,9 @@ def pigment():
     return mat
 
 
-def shape(layer, title, ink, outline=False):
+def shape(layer, title, ink):
     pos, normal, color, flex, faces = [], [], [], [], []
-    for patch in layer.parts(outline):
+    for patch in layer.parts(False):
         start = len(pos)
         for p, n, rgb, motion in patch.vertices:
             pos.append(p)
@@ -73,88 +70,26 @@ def shape(layer, title, ink, outline=False):
     return bpy.data.objects.new(title, mesh)
 
 
-def setup(snow=False):
+def save_group(trees, name):
+    """Organize the editable model by species and seasonal layer."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = 12
-    scene.cycles.use_denoising = True
-    scene.cycles.max_bounces = 3
-    scene.view_settings.view_transform = "Khronos PBR Neutral"
-    scene.render.resolution_percentage = 100
-    scene.world = bpy.data.worlds.new("Clear sky")
-    scene.world.color = (.46, .604, .86)
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGB"
-    studio = bpy.data.collections.new("Studio • removable")
-    scene.collection.children.link(studio)
-
-    def add(obj):
-        studio.objects.link(obj)
-        bpy.context.collection.objects.unlink(obj)
-        return obj
-    bpy.ops.mesh.primitive_plane_add(size=340, location=(0, 0, -.012))
-    floor = add(bpy.context.object)
-    mat = bpy.data.materials.new("Snow" if snow else "Meadow")
-    mat.diffuse_color = (*(dye(0xc2d9ed) if snow else dye(0x809669)), 1.)
-    mat.roughness = 1.
-    floor.data.materials.append(mat)
-    bpy.ops.object.light_add(type="SUN", location=(-3.4, -1.7, 5.))
-    sun = add(bpy.context.object)
-    sun.data.energy = 3.04
-    sun.data.angle = .125
-    sun.data.color = (1., .875, .735)
-    look(sun, (0, 0, 0))
-    bpy.ops.object.light_add(type="AREA", location=(2., 5., 8.))
-    rim = add(bpy.context.object)
-    rim.data.energy = 530.
-    rim.data.color = (1., .89, .72)
-    rim.data.shape = 'DISK'
-    rim.data.size = 8.
-    look(rim, (0, 0, 3))
-    bpy.ops.object.camera_add(location=(0, -18, 8))
-    scene.camera = add(bpy.context.object)
-    scene.camera.data.type = 'ORTHO'
-    return scene
-
-
-def portrait(trees, name, tilt=16, snow=False, outline=False, final=False):
-    scene = setup(snow)
     ink = pigment()
-    width = sum((3.98 if t.stock.name == "birch" else 5.13) for t in trees)
-    scene.render.resolution_x = int(465 * len(trees))
-    scene.render.resolution_y = 728
-    center = 2.89
-    scene.camera.location = (0., -35. * cos(radians(tilt)), center + 35. * sin(radians(tilt)))
-    look(scene.camera, (0., 0., center))
-    scene.camera.data.ortho_scale = width + .08
-    cursor = -.5 * width
-    for t in trees:
-        code = t.stock.name
-        cell = 3.98 if code == "birch" else 5.13
-        g = bpy.data.collections.new(code.capitalize())
-        scene.collection.children.link(g)
-        for layer in t.layers():
-            obj = shape(layer, code.capitalize() + " • " + layer.name, ink, outline)
-            g.objects.link(obj)
-            obj.location.x = cursor + cell * .5
-            obj.rotation_euler.z = .234
-            obj.scale.z = t.height / t.tip
-            hidden = layer == (t.leaves if snow else t.winter)
-            obj.hide_render = hidden
-            obj.hide_set(hidden)
-        cursor += cell
-    path = STUDIO if final else DRAFT
-    if final and not snow and not outline:
-        bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=str(path / (name + ".blend")), compress=True)
-    suffix = ("-snow" if snow else "") + ("-far" if outline else "") + ("-preview" if final else "")
-    scene.render.filepath = str(path / (name + suffix + ".png"))
-    bpy.ops.render.render(write_still=True)
-
-
-def study(args):
-    batch = [grow(code) for code in args[2:]]
-    mode = args[1]
-    portrait(batch, args[0], tilt=34 if mode == "high" else 14,
-             snow=mode == "snow", outline=mode == "far")
+    pitch = [3.98 if tree.stock.name == "birch" else 5.13 for tree in trees]
+    cursor = -.5 * sum(pitch)
+    for tree, span in zip(trees, pitch):
+        label = tree.stock.name.capitalize()
+        group = bpy.data.collections.new(label)
+        scene.collection.children.link(group)
+        orchard = (tree.flowers, tree.fruit) if tree.flowers.pieces else ()
+        for layer in (*tree.layers(), *orchard):
+            obj = shape(layer, label + " • " + layer.name, ink)
+            group.objects.link(obj)
+            obj.location.x = cursor + span * .5
+            obj.scale.z = tree.height / tree.tip
+            off = layer in (tree.winter, tree.snow, tree.fruit)
+            obj.hide_render = off
+            obj.hide_set(off)
+        cursor += span
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=str(STUDIO / (name + ".blend")), compress=True)

@@ -119,8 +119,7 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
             ("MnMankato", [29, 21]) => Some(BAKERY),
             ("MnMankato", [41, 15] | [29, 31]) => Some(BOATHOUSE),
             ("MnStPaul", [5, 39] | [5, 11] | [11, 13]) => Some(BAKERY),
-            ("MnDuluth", [39, 51] | [23, 81])
-            | ("MnDetroitLakes", [33, 27])
+            ("MnDetroitLakes", [33, 27])
             | ("MnMinneapolis", [17, 29])
             | ("MnStPaul", [45, 61]) => Some(BOATHOUSE),
             // Retain the high gables of heritage houses and winter huts.
@@ -131,11 +130,9 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
         // drawings. Do not turn every warehouse or civic hall into a shop.
         Harbor | Civic | Mill => match (town, door) {
             ("MnStPaul", [55, 39]) => Some(BAKERY),
-            ("MnStPaul", [51, 61])
-            | ("MnMinneapolis", [53, 59])
-            | ("MnDuluth", [8, 9] | [72, 9]) => Some(INN),
+            ("MnStPaul", [51, 61]) => Some(INN),
             ("MnMinneapolis", [9, 29]) => Some(BOATHOUSE),
-            ("MnMinneapolis", [63, 51] | [71, 59]) | ("MnStPaul", [59, 9]) => Some(COTTAGE),
+            ("MnMinneapolis", [63, 51] | [71, 59]) => Some(COTTAGE),
             _ => None,
         },
         Warehouse | Fair | Lodge | Gym | Clinic => None,
@@ -167,10 +164,7 @@ pub(super) fn street(
     let Some(model) = frontage(style, town, door, rect[2], rect[3]) else {
         return false;
     };
-    let rows = if matches!(
-        (town, door),
-        ("MnBrainerd", [23, 15]) | ("MnBemidji", [33, 17])
-    ) {
+    let rows = if (town, door) == ("MnBemidji", [33, 17]) {
         6
     } else {
         4
@@ -204,13 +198,11 @@ fn neighborhood_asset(town: &str, door: [i32; 2], style: Style) -> Option<Asset>
             "MnMinneapolis",
             [23, 41] | [53, 17] | [74, 9] | [5, 57] | [44, 51] | [49, 51],
             Timber,
-        )
-        | ("MnDuluth", [41, 31] | [39, 7] | [111, 9] | [23, 57], Timber) => Some(Asset::Bungalow),
+        ) => Some(Asset::Bungalow),
         ("MnStPaul", [5, 39] | [55, 39], Civic | Mill | Harbor | Timber) => {
             Some(Asset::Store)
         }
         ("MnMinneapolis", [7, 45] | [63, 51], Timber)
-        | ("MnDuluth", [39, 51] | [117, 85], Timber)
         | ("MnDetroitLakes", [33, 27] | [41, 27], Timber)
         | ("MnBemidji", [7, 15] | [33, 17], Timber) => Some(Asset::Lodge),
         _ => None,

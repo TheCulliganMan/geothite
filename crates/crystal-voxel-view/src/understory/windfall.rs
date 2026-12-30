@@ -14,7 +14,8 @@ const MODELS: [[&str; 2]; 4] = [
     ["WhiteSpruce", "WhiteSpruceSnow"],
     ["ForestCap", "ForestCapSnow"],
 ];
-pub(super) const COUNT: usize = MODELS.len() * 2;
+const TIMBER: usize = MODELS.len() * 2;
+pub(super) const COUNT: usize = TIMBER + super::saplings::COUNT;
 
 pub(super) fn select(
     plant: &Plant,
@@ -41,6 +42,15 @@ pub(super) fn select(
     let edges = [(-1, 0), (1, 0), (0, -1), (0, 1)];
     let open = edges.iter().any(|&(u, v)| !plot.contains(ix + u, iz + v));
     let sample = seed(x, z, 197);
+    // A young shoot can establish in a bright gap between trunks.
+    // Use the same site every season, including before the first snow.
+    if (0.32..0.52).contains(&sample)
+        && radius >= 0.38
+        && (open || sample < 0.385)
+        && let Some(variant) = super::saplings::variant(tree)
+    {
+        return Some(TIMBER + variant);
+    }
     if sample > if open { 0.32 } else { 0.14 } {
         return None;
     }
@@ -68,6 +78,9 @@ pub(super) fn select(
 }
 
 pub(super) fn prototype(index: usize) -> Option<SurfaceMeshData> {
+    if let Some(sapling) = index.checked_sub(TIMBER) {
+        return super::saplings::prototype(sapling);
+    }
     static LIBRARY: OnceLock<Option<pieces::Collection>> = OnceLock::new();
     let family = index / 2;
     let snow = index % 2;

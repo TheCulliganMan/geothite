@@ -803,11 +803,7 @@ fn inez_shared_exp() -> Result<()> {
     for (path, replacement) in [
         ("replace", Some(0)),
         ("decline", None),
-        #[cfg(all(
-            feature = "standalone",
-            not(feature = "voxel-view"),
-            not(target_arch = "wasm32")
-        ))]
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
         ("mouse", Some(1)),
     ] {
         let c = inez_turn()?;

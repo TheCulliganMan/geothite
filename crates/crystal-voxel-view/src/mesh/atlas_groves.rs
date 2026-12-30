@@ -111,10 +111,10 @@ struct Crown {
     indices: Vec<u32>,
 }
 
-// Bake the cooler lower boughs and the warm new growth into each of the six
+// Bake the cooler lower boughs and the warm new growth into both conifer
 // prototypes. Use local height so a tree on a bluff keeps the same palette.
-fn canopy_paint(mut pigment: [f32; 4], y: f32, evergreen: bool) -> [f32; 4] {
-    let top = if evergreen { 3.42 } else { 4.13 };
+fn canopy_paint(mut pigment: [f32; 4], y: f32) -> [f32; 4] {
+    let top = 3.42;
     let level = ((y / top - 0.24) / 0.76).clamp(0., 1.);
     let light = level * level * (3. - 2. * level);
     for (channel, (shade, sun)) in
@@ -127,54 +127,11 @@ fn canopy_paint(mut pigment: [f32; 4], y: f32, evergreen: bool) -> [f32; 4] {
     pigment
 }
 
-/// The original atlas GLBs include painted autumn-aspen, autumn-maple and
-/// red oak models. Native nonwinter ground is green; retain their silhouette
-/// but assign the three actual source foliage pigments distinct summer greens.
-/// Both exact bark colors (0.125/0.118 red, 0.051 green) stay untouched.
-fn summer_leaf(key: &str, pigment: [f32; 4]) -> [f32; 4] {
-    let [r, g, b, a] = pigment;
-    if r < 0.30 || r <= g || b > 0.10 {
-        return pigment;
-    }
-    let (shade, mid, light, dark_cut, light_cut) = match key {
-        "aspen" => (
-            [0.11, 0.275, 0.055],
-            [0.25, 0.445, 0.080],
-            [0.37, 0.56, 0.12],
-            0.80,
-            0.91,
-        ),
-        "maple" => (
-            [0.047, 0.19, 0.044],
-            [0.12, 0.35, 0.067],
-            [0.22, 0.46, 0.09],
-            0.70,
-            0.89,
-        ),
-        "oak" => (
-            [0.09, 0.20, 0.037],
-            [0.20, 0.34, 0.065],
-            [0.32, 0.46, 0.095],
-            0.55,
-            0.82,
-        ),
-        _ => return pigment,
-    };
-    let [r, g, b] = if r < dark_cut {
-        shade
-    } else if r > light_cut {
-        light
-    } else {
-        mid
-    };
-    [r, g, b, a]
-}
-
 impl Crown {
     // Terrain uses padded quads. Forest prototypes use indexed triangles, so
     // discard the padding and share coincident vertices of each leaf cluster.
     // Keep the individually painted faces of the conifer whorls sharp.
-    fn load(key: &str, evergreen: bool) -> Option<Self> {
+    fn load(key: &str) -> Option<Self> {
         let mut faces = SurfaceMeshData::default();
         if !atlas_art::append(&mut faces, key, [0.; 3], [1.; 3], 0.) {
             return None;
@@ -195,15 +152,10 @@ impl Crown {
                 let next = vertices.len() as u32;
                 // Paired triangles can share the two vertices on their
                 // diagonal. Never smooth across a conifer's facet boundary.
-                let facet = if evergreen {
-                    normal.to_array()
-                } else {
-                    [0.; 3]
-                };
                 let key = (
                     position.map(f32::to_bits),
                     color.map(f32::to_bits),
-                    facet.map(f32::to_bits),
+                    normal.to_array().map(f32::to_bits),
                 );
                 let vertex = *shared.entry(key).or_insert(next);
                 if vertex == next {
@@ -212,16 +164,13 @@ impl Crown {
                         normal,
                         color,
                     });
-                } else if !evergreen {
-                    vertices[vertex as usize].normal += normal;
                 }
                 indices.push(vertex);
             }
         }
         for vertex in &mut vertices {
             vertex.normal = vertex.normal.try_normalize()?;
-            vertex.color =
-                canopy_paint(summer_leaf(key, vertex.color), vertex.position.y, evergreen);
+            vertex.color = canopy_paint(vertex.color, vertex.position.y);
         }
         Some(Self { vertices, indices })
     }
@@ -237,27 +186,16 @@ pub(crate) fn append(
     height: f32,
     yaw: f32,
 ) -> bool {
-    static CACHE: [OnceLock<Option<Crown>>; 6] = [const { OnceLock::new() }; 6];
-    let (slot, key, evergreen) = match tree {
-        Tree::AtlasSpruce => (0, "spruce", true),
-        Tree::AtlasCedar | Tree::SnowAtlasCedar => (1, "cedar", true),
-        Tree::AtlasAspen => (2, "aspen", false),
-        Tree::AtlasMaple => (3, "maple", false),
-        Tree::AtlasElm => (4, "elm", false),
-        Tree::AtlasOak => (5, "oak", false),
+    static CACHE: [OnceLock<Option<Crown>>; 2] = [const { OnceLock::new() }; 2];
+    let (slot, key) = match tree {
+        Tree::AtlasSpruce => (0, "spruce"),
+        Tree::AtlasCedar | Tree::SnowAtlasCedar => (1, "cedar"),
         _ => return false,
     };
-    let Some(crown) = CACHE[slot].get_or_init(|| Crown::load(key, evergreen)) else {
+    let Some(crown) = CACHE[slot].get_or_init(|| Crown::load(key)) else {
         return false;
     };
-    // The broadleaf trunk has a 0.01-unit buried foot. Bring this ring up
-    // to the planted terrace so every vertex stays above its source ground.
-    let (radius, rise, foot) = if evergreen {
-        (width * 0.70, height / 3.42, 0.)
-    } else {
-        (width * 0.48, height / 4.14, 0.01)
-    };
-    let scale = Vec3::new(radius, rise, radius);
+    let scale = Vec3::new(width * 0.70, height / 3.42, width * 0.70);
     let turn = Quat::from_rotation_y(yaw);
     let first = mesh.positions.len() as u32;
     mesh.positions.reserve(crown.vertices.len());
@@ -265,7 +203,7 @@ pub(crate) fn append(
     mesh.colors.reserve(crown.vertices.len());
     mesh.uvs.reserve(crown.vertices.len());
     for vertex in &crown.vertices {
-        let local = vertex.position + Vec3::Y * foot;
+        let local = vertex.position;
         mesh.positions
             .push((root + turn * (local * scale)).to_array());
         mesh.normals
@@ -281,50 +219,18 @@ pub(crate) fn append(
 
 #[cfg(test)]
 mod tests {
-    use super::{SurfaceMeshData, Tree, Vec3, append, canopy_paint, summer_leaf};
+    use super::{SurfaceMeshData, Tree, Vec3, append, canopy_paint};
 
     #[test]
     fn crown_paint_is_bounded_and_keeps_alpha() {
         let pigment = [0.28, 0.64, 0.99, 0.73];
-        for evergreen in [true, false] {
-            let foot = canopy_paint(pigment, -0.01, evergreen);
-            let tip = canopy_paint(pigment, 4.13, evergreen);
-            assert!(foot[0] < pigment[0] && tip[0] > pigment[0]);
-            assert!(tip[1] > foot[1]);
-            assert!(tip.iter().all(|x| (0.0..=1.0).contains(x)));
-            assert_eq!(foot[3], pigment[3]);
-            assert_eq!(tip[3], pigment[3]);
-        }
-    }
-
-    #[test]
-    fn actual_imported_clear_season_deciduous_canopies_are_green_not_autumn() {
-        for tree in [
-            Tree::AtlasMaple,
-            Tree::AtlasAspen,
-            Tree::AtlasOak,
-            Tree::AtlasElm,
-        ] {
-            let mut mesh = SurfaceMeshData::default();
-            assert!(append(&mut mesh, tree, Vec3::ZERO, 2., 5., 0.62));
-            let green = mesh
-                .colors
-                .iter()
-                .filter(|c| c[1] > c[0] && c[1] > c[2] * 2.)
-                .count();
-            assert!(
-                green * 100 / mesh.colors.len() > 75,
-                "{tree:?} must have green summer canopy"
-            );
-            assert!(
-                mesh.colors.iter().any(|c| c[0] < 0.15 && c[0] > c[1]),
-                "preserve painted wood"
-            );
-        }
-        let bark = [0.125, 0.051, 0.031, 1.];
-        for tree in ["aspen", "maple", "oak", "elm"] {
-            assert_eq!(summer_leaf(tree, bark), bark);
-        }
+        let foot = canopy_paint(pigment, -0.01);
+        let tip = canopy_paint(pigment, 3.42);
+        assert!(foot[0] < pigment[0] && tip[0] > pigment[0]);
+        assert!(tip[1] > foot[1]);
+        assert!(tip.iter().all(|x| (0.0..=1.0).contains(x)));
+        assert_eq!(foot[3], pigment[3]);
+        assert_eq!(tip[3], pigment[3]);
     }
 
     #[test]
@@ -332,10 +238,6 @@ mod tests {
         for (tree, count) in [
             (Tree::AtlasSpruce, 188),
             (Tree::AtlasCedar, 188),
-            (Tree::AtlasAspen, 1424),
-            (Tree::AtlasMaple, 1424),
-            (Tree::AtlasElm, 1424),
-            (Tree::AtlasOak, 1424),
         ] {
             let mut mesh = SurfaceMeshData::default();
             assert!(append(&mut mesh, tree, Vec3::ZERO, 2., 5., 0.62));

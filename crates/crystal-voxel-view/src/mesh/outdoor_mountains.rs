@@ -3,6 +3,9 @@
 use super::*;
 use bevy::math::Vec2;
 
+#[path = "cap_curves.rs"]
+mod cap_curves;
+
 const REACH: i32 = 6;
 const RELIEF_SLOPE: f32 = 0.85;
 
@@ -128,26 +131,14 @@ pub(super) fn support_correction(
         })
     };
     let corner = |x: i32, z: i32| {
-        let mut distance = REACH as f32;
-        for dz in -REACH..REACH {
-            for dx in -REACH..REACH {
-                let (cx, cz) = (x + dx, z + dz);
-                if cx < 0 || cz < 0 || cx >= width || cz >= height {
-                    continue;
-                }
-                let (s, shape) = source((cz * width + cx) as usize);
-                if permanent(s, shape) {
-                    continue;
-                }
-                let px = (-(dx as f32) - 1.).max(dx as f32).max(0.);
-                let pz = (-(dz as f32) - 1.).max(dz as f32).max(0.);
-                distance = distance.min(px.hypot(pz));
-            }
-        }
+        let section = cross_section(x, z, &g, |i| {
+            let (tile, shape) = source(i);
+            permanent(tile, shape)
+        });
         let point = Vec2::new(x as f32, z as f32);
         geometry_corner(
             point,
-            distance,
+            section,
             &g,
             frame.grid_origin.to_array(),
             &frame.source_regions,
@@ -170,15 +161,10 @@ pub(super) fn support_correction(
         (frame.center.y + extent.y * 0.5 - foot.y) / frame.tile_size.y,
     ) - cell.as_vec2();
     let (u, v) = (local.x.clamp(0., 1.), local.y.clamp(0., 1.));
-    let surface = if u <= v {
-        a + (c - a) * v + (d - c) * u
-    } else {
-        a + (b - a) * u + (d - b) * v
-    };
-    surface - (a + d) * 0.5
+    cap_curves::plane([a, b, c, d], u, v) - (a + d) * 0.5
 }
 
-fn datum_offset(
+pub(super) fn datum_offset(
     g: &GridGeometry,
     origin: [i32; 2],
     datum: Option<&crystal_render_api::VisualTerraceDatum>,
@@ -224,9 +210,69 @@ fn corner_floor<'a>(
     floor
 }
 
+/// Shared by the rendered cap and the support query. A measured span needs
+/// two real edges. A viewport cut or an unobserved continuation is open.
+struct CrossSection {
+    distance: f32,
+    edges: [f32; 4],
+}
+
+fn cross_section(
+    x: i32,
+    z: i32,
+    g: &GridGeometry,
+    rock: impl Fn(usize) -> bool,
+) -> CrossSection {
+    let mut squared = (REACH * REACH) as f32;
+    let mut edges = [f32::INFINITY; 4];
+    for dz in -REACH..REACH {
+        for dx in -REACH..REACH {
+            let (cx, cz) = (x + dx, z + dz);
+            if cx < 0 || cz < 0 || cx >= g.width as i32 || cz >= g.height as i32 {
+                continue;
+            }
+            if rock(cz as usize * g.width + cx as usize) {
+                continue;
+            }
+            let px = (-dx - 1).max(dx).max(0) as f32;
+            let pz = (-dz - 1).max(dz).max(0) as f32;
+            if px == 0. && pz == 0. {
+                return CrossSection { distance: 0., edges };
+            }
+            squared = squared.min(px * px + pz * pz);
+            if pz == 0. {
+                let i = usize::from(dx > 0);
+                edges[i] = edges[i].min(px);
+            } else if px == 0. {
+                let i = 2 + usize::from(dz > 0);
+                edges[i] = edges[i].min(pz);
+            }
+        }
+    }
+    CrossSection {
+        distance: squared.sqrt(),
+        edges,
+    }
+}
+
+/// A mineral plot is addressed by its upper-left cell. Keep every corner
+/// shared by a traversable plot at its surveyed support height.
+fn touches_footing(
+    point: Vec2,
+    origin: [i32; 2],
+    datum: Option<&crystal_render_api::VisualTerraceDatum>,
+) -> bool {
+    let Some(datum) = datum else { return false };
+    let x = origin[0] + point.x as i32;
+    let z = origin[1] + point.y as i32;
+    [(z, x), (z - 1, x), (z, x - 1), (z - 1, x - 1)]
+        .iter()
+        .any(|key| datum.walkable_mineral.binary_search_by_key(key, |p| (p.y, p.x)).is_ok())
+}
+
 fn geometry_corner<'a>(
     point: Vec2,
-    distance: f32,
+    section: CrossSection,
     g: &GridGeometry,
     origin: [i32; 2],
     regions: &[crystal_render_api::VisualSourceRegion],
@@ -235,10 +281,25 @@ fn geometry_corner<'a>(
     source: &impl Fn(usize) -> (&'a VisualTileSource, CellShape),
     heights: &impl Fn(usize) -> Option<f32>,
 ) -> f32 {
-    let mut structural = portals
+    let roof = portals
         .iter()
         .map(|p| p.body_rise(point, g.tile_height))
         .fold(0., f32::max);
+    if datum.is_some()
+        && let Some(rim) = super::wooded_terraces::rim_height(
+            point.as_ivec2(),
+            origin,
+            regions,
+            g,
+            section.distance,
+            roof,
+            || touches_footing(point, origin, datum),
+            source,
+        )
+    {
+        return rim;
+    }
+    let mut structural = roof;
     let own_offset = datum_offset(g, origin, datum, point);
     for z in point.y.floor() as i32 - 4..=point.y.floor() as i32 + 4 {
         for x in point.x.floor() as i32 - 4..=point.x.floor() as i32 + 4 {
@@ -278,20 +339,42 @@ fn geometry_corner<'a>(
             heights(i)
         }
     };
+    let distance = section.distance;
     let outcrop = if distance > 0. && point.x < g.width as f32 && point.y < g.height as f32 {
         let (cell, _) = source(point.y as usize * g.width + point.x as usize);
         super::mountain_flanks::lakeside_outcrop(point, origin, regions, cell)
     } else {
         None
     };
-    let shelf=super::mountain_flanks::iron_shelves::corner(point,g,origin,regions,source);
-    let rise = shelf.unwrap_or_else(|| {
-        outcrop.map_or_else(
-            || super::mountain_flanks::height(point, origin, regions, distance, g.tile_height),
-            |height| height * g.tile_height,
-        )
-    });
-    rise + corner_floor(point, g, source, &ground) + structural
+    let shelf = super::mountain_flanks::iron_shelves::corner(point, g, origin, regions, source);
+    let floor = corner_floor(point, g, source, &ground);
+    if let Some(height) = shelf.or_else(|| outcrop.map(|h| h * g.tile_height)) {
+        return floor + structural + height;
+    }
+    let [west, east, north, south] = section.edges;
+    let narrow = (west + east).min(north + south) <= 3.;
+    let depth = if distance <= 0. || structural > roof
+        || (!narrow && touches_footing(point, origin, datum))
+    {
+        distance
+    } else {
+        super::mountain_flanks::crest_distance(point, origin, regions, distance, section.edges)
+    };
+    let height = |d| super::mountain_flanks::height(point, origin, regions, d, g.tile_height);
+    let rise = height(depth);
+    // The arch and its backing are one body. A second peak piled onto
+    // the lintel produces a sharp fin at the jamb. Blend the two profiles
+    // with a smooth envelope, preserving the complete roof clearance.
+    if roof > 0. && structural == roof
+        && super::mountain_flanks::regional_ridge(point, origin, regions)
+    {
+        let roof_line = roof + height(0.);
+        let width = 1.35 * g.tile_height;
+        let overlap = (width - (rise - roof_line).abs()).max(0.);
+        floor + rise.max(roof_line) + overlap * overlap / (4. * width)
+    } else {
+        floor + rise + structural
+    }
 }
 
 pub(super) fn enabled(map: &str) -> bool {
@@ -464,13 +547,7 @@ fn append_family_reveal_floor(
         }
     }
     let mut caps = Vec::new();
-    let cap_vertices = mesh.mineral_cap_ranges.as_ref().map(|ranges| {
-        let mut selected = vec![false; mesh.solid.positions.len()];
-        for range in ranges {
-            selected[range.clone()].fill(true);
-        }
-        selected
-    });
+    let cap_vertices = super::outdoor_stone::cap_vertices(mesh);
     for indices in mesh.solid.indices.chunks_exact(3) {
         let ids = [
             indices[0] as usize,
@@ -596,6 +673,7 @@ pub(super) fn permanent(source: &VisualTileSource, shape: CellShape) -> bool {
         return false;
     }
     let family = match source.tileset_id.as_ref() {
+        crystal_render_api::RIDGE_NOTICE => source.metatile_id == 0x71 && source.tile_index == 0x3c,
         "johto" | "johto_modern" => {
             source.metatile_id == 0x0a
                 || ((0x68..=0x73).contains(&source.metatile_id)
@@ -617,6 +695,7 @@ struct Relief {
     height: usize,
     peaks: Vec<f32>,
     geometry_peaks: Vec<f32>,
+    crown: cap_curves::Field,
     #[cfg(test)]
     distances: Vec<f32>,
 }
@@ -658,7 +737,7 @@ fn constrain_grid_plot(weights: &mut [f32], g: &GridGeometry, x: i32, z: i32) {
     }
 }
 
-fn sample_grid(weights: &[f32], g: &GridGeometry, point: Vec2) -> f32 {
+pub(super) fn sample_grid(weights: &[f32], g: &GridGeometry, point: Vec2) -> f32 {
     if point.x < 0. || point.y < 0. || point.x > g.width as f32 || point.y > g.height as f32 {
         return 0.;
     }
@@ -1022,29 +1101,15 @@ impl Relief {
         let portal_roofs = super::mountain_portals::sites(cells, shapes, g);
         let mut peaks = vec![0.; (g.width + 1) * (g.height + 1)];
         let mut geometry_peaks = vec![0.; peaks.len()];
+        let mut rounded = Vec::new();
         #[cfg(test)]
         let mut distances = vec![0.; peaks.len()];
         let source = |i: usize| (&cells[i].source, shapes[i]);
         let footing = |i: usize| heights.and_then(|h| h.get(i).copied());
         for z in 0..=g.height {
             for x in 0..=g.width {
-                // Distance to the nearest real opening, including paths, stairs,
-                // portals and tree seats. A viewport cut is not a mountain edge.
-                let mut distance = REACH as f32;
-                for dz in -REACH..REACH {
-                    for dx in -REACH..REACH {
-                        let (cx, cz) = (x as i32 + dx, z as i32 + dz);
-                        if cx < 0 || cz < 0 || cx >= g.width as i32 || cz >= g.height as i32 {
-                            continue;
-                        }
-                        if rock[cz as usize * g.width + cx as usize] {
-                            continue;
-                        }
-                        let px = (-(dx as f32) - 1.).max(dx as f32).max(0.);
-                        let pz = (-(dz as f32) - 1.).max(dz as f32).max(0.);
-                        distance = distance.min(px.hypot(pz));
-                    }
-                }
+                let section = cross_section(x as i32, z as i32, g, |i| rock[i]);
+                let distance = section.distance;
                 // Intersecting mineral beds give the original broad slopes
                 // and unequal ridges. Keep the current paint independent of
                 // this restored shape and retain the real walking openings.
@@ -1063,9 +1128,20 @@ impl Relief {
                     .map(|p| p.roof_rise(Vec2::new(x as f32, z as f32), g.tile_height))
                     .fold(0., f32::max);
                 peaks[z * (g.width + 1) + x] = hill + roof;
+                let point = Vec2::new(x as f32, z as f32);
+                // Only blocked interior samples have neighbors on both axes.
+                // Keep portal seats, walkable lips and water boundaries fixed.
+                if distance > 0.
+                    && x > 0 && x < g.width && z > 0 && z < g.height
+                    && roof == 0.
+                    && super::mountain_flanks::regional_ridge(point, origin, regions)
+                    && !touches_footing(point, origin, datum)
+                {
+                    rounded.push(z * (g.width + 1) + x);
+                }
                 geometry_peaks[z * (g.width + 1) + x] = geometry_corner(
                     Vec2::new(x as f32, z as f32),
-                    distance,
+                    section,
                     g,
                     origin,
                     regions,
@@ -1080,6 +1156,10 @@ impl Relief {
             width: g.width,
             height: g.height,
             peaks,
+            crown: cap_curves::Field::new(&geometry_peaks, g.width + 1, rounded, |i| {
+                let point = Vec2::new((i % (g.width + 1)) as f32, (i / (g.width + 1)) as f32);
+                datum_offset(g, origin, datum, point)
+            }),
             geometry_peaks,
             #[cfg(test)]
             distances,
@@ -1087,19 +1167,19 @@ impl Relief {
     }
 
     fn height(&self, x: f32, z: f32) -> f32 {
-        self.sample(&self.peaks, x, z)
+        self.sample(&self.peaks, x, z, false)
     }
 
     fn geometry_height(&self, x: f32, z: f32) -> f32 {
-        self.sample(&self.geometry_peaks, x, z)
+        self.sample(&self.geometry_peaks, x, z, true)
     }
 
     #[cfg(test)]
     fn distance(&self, x: f32, z: f32) -> f32 {
-        self.sample(&self.distances, x, z)
+        self.sample(&self.distances, x, z, false)
     }
 
-    fn sample(&self, field: &[f32], x: f32, z: f32) -> f32 {
+    fn sample(&self, field: &[f32], x: f32, z: f32, rounded: bool) -> f32 {
         if x < 0. || z < 0. || x > self.width as f32 || z > self.height as f32 {
             return 0.;
         }
@@ -1113,12 +1193,12 @@ impl Relief {
             field[i + self.width + 1],
             field[i + self.width + 2],
         ];
-        // Follow the cap mesh's northwest/southeast diagonal so a mineral
-        // bed remains one plane instead of acquiring extra crossing creases.
-        if u <= v {
-            a + (c - a) * v + (d - c) * u
+        // Keep the northwest/southeast diagonal for support, paint and cuts.
+        let plane = cap_curves::plane([a, b, c, d], u, v);
+        if rounded {
+            self.crown.sample(i, self.width + 1, [u, v], plane)
         } else {
-            a + (b - a) * u + (d - b) * v
+            plane
         }
     }
 }
@@ -1242,6 +1322,23 @@ pub(super) fn finish_with_source_regions(
                 "distance":d,"position":mesh.solid.positions[i],"uv":mesh.solid.uvs[i],
                 "target":target.to_array(),"column":[column.0,column.1,column.2]})).collect::<Vec<_>>()})
     });
+    // The portal needs its own headroom calculation, but its roof shares
+    // vertices with the hill. Save the final cap positions at just those
+    // joins. Projecting from the source a second time misses the rounded
+    // horizontal inset and leaves alternating slivers along the jambs.
+    let mut roof_edges = std::collections::HashMap::new();
+    for portal in &portals {
+        for i in portal.vertices.start..portal.stone_end {
+            if !cap_vertices[i] {
+                continue;
+            }
+            let point = source_point(mesh.solid.positions[i], mesh.solid.uvs[i], g, origin, regions);
+            let key = column_key(&columns, point);
+            if columns.get(&key).is_some_and(|c| c.cap) {
+                roof_edges.insert(key, None);
+            }
+        }
+    }
     let mut portal_index = 0;
     for (i, (position, uv)) in mesh
         .solid
@@ -1300,9 +1397,18 @@ pub(super) fn finish_with_source_regions(
             let floor = floor.min(fit_top - g.tile_height / SOURCE_TILE_HEIGHT);
             // The complete body follows one geological surface. The old
             // regional course remains paint evidence, not a height target.
-            let top = relief
-                .geometry_height(column.source.x, column.source.y)
-                .max(floor + g.tile_height / SOURCE_TILE_HEIGHT);
+            // At an elevated soil edge, most of the rise is common
+            // ground. Only a thin skin of exposed rock sits above it.
+            let peak = relief.geometry_height(column.source.x, column.source.y);
+            let course = g.tile_height / SOURCE_TILE_HEIGHT;
+            let skin = if peak > 0. && peak < course
+                && datum_offset(g, origin, datum, column.source) > g.tile_height
+            {
+                peak.min(g.tile_height * 0.015)
+            } else {
+                course
+            };
+            let top = peak.max(floor + skin);
             if (before > floor || cap_vertices[i]) && (column.cap || span > 0.0001 || cap_like) {
                 let fraction = if cap_vertices[i] {
                     1.
@@ -1342,9 +1448,7 @@ pub(super) fn finish_with_source_regions(
                     if !cap_like {
                         position[0] += (target.x - position[0]) * blend;
                         position[2] += (target.y - position[2]) * blend;
-                        let inward = flanks.inset(column.source, g)
-                            * super::mountain_flanks::slope(fraction)
-                            * (1. - constraint);
+                        let inward = flanks.inset(column.source, g, fraction) * (1. - constraint);
                         position[0] += inward.x * g.tile_width;
                         position[2] += inward.y * g.tile_height;
                         // A real blocked shelf wall may have a shallow
@@ -1360,7 +1464,7 @@ pub(super) fn finish_with_source_regions(
                             )
                         {
                             let chip = super::mountain_flanks::iron_shelves::wall_cleavage(
-                                chart, flanks.inset(column.source, g), fraction,
+                                chart, flanks.inset(column.source, g, 1.), fraction,
                             );
                             position[0] += chip.x * g.tile_width;
                             position[2] += chip.y * g.tile_height;
@@ -1382,7 +1486,7 @@ pub(super) fn finish_with_source_regions(
                             // doorway or stair. Original heights and cap/toe stay put.
                             let chip = super::mountain_flanks::iron_shelves::wall_cleavage(
                                 chart,
-                                flanks.inset(column.source, g),
+                                flanks.inset(column.source, g, 1.),
                                 fraction,
                             ) * (1. - constraint);
                             position[0] += chip.x * g.tile_width;
@@ -1391,6 +1495,11 @@ pub(super) fn finish_with_source_regions(
                     }
                 }
             }
+        }
+        if !roof_edges.is_empty() && cap_vertices[i]
+            && let Some(edge) = roof_edges.get_mut(&key)
+        {
+            *edge = Some(*position);
         }
         let rise = paint_rise;
         if map == "CinnabarIsland" {
@@ -1457,6 +1566,20 @@ pub(super) fn finish_with_source_regions(
                     (sample[2] - g.origin_z) / g.tile_height,
                 )
             };
+            if i < portal.stone_end && p[1] > opening && mesh.solid.uvs[i][0] < -9000.
+                && let Some(&Some(edge)) = roof_edges.get(&column_key(&columns, point))
+                && edge[1] >= clearance
+            {
+                // Keep the lintel and lining in place. Only the mineral
+                // above the opening eases outward to the adjoining crest.
+                let t = ((p[1] - opening) / (portal.height - opening)).min(1.);
+                mesh.solid.positions[i] = if t >= 1. {
+                    edge
+                } else {
+                    Vec3::new(p[0], clearance, p[2]).lerp(Vec3::from_array(edge), t).to_array()
+                };
+                continue;
+            }
             let target = roof_at(point);
             mesh.solid.positions[i][1] = if p[1] <= opening {
                 seat + (p[1] - seat) * (clearance - seat) / (opening - seat)

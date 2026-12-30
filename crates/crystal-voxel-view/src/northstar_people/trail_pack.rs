@@ -1,5 +1,5 @@
-//! Soft packs modeled around the chest bone. The cap, bellows and
-//! leather facing follow the same motion as the harness on the coat.
+//! Soft packs modeled around the chest bone. The cap, bellows and leather
+//! facing share one yoke above the pocket. The harness stays on the coat.
 use super::super::surface::Stitch;
 use super::{C, Design, Figure, GOLD, INK, Mark, Quat, Ring, WHITE, shade, v};
 

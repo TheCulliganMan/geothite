@@ -206,6 +206,7 @@ fn held_frames_freeze_the_flight_and_reduced_motion_hides_it() {
         intensity: Some(Vec2::new(0., 0.8)),
         front: Some(VisualSkyFront::Snow),
         snow_ground: Some(true),
+        ..Default::default()
     });
     for _ in 0..30 {app.update();}
     assert!(visible(&app).is_none());

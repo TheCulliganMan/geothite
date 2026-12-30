@@ -3,6 +3,23 @@ use crate::foliage::{GroveFamily, Tree};
 use bevy::prelude::{Quat, Vec3};
 use crystal_render_api::VisualBattleEnvironment as Env;
 
+/// Water can remain open even after snow has settled on the banks.
+#[derive(Clone, Copy, Default, PartialEq)]
+pub(super) struct Trees {
+    pub(super) snow: bool,
+    pub(super) season: crystal_render_api::CanopySeason,
+}
+
+impl Trees {
+    fn form(self, tree: Tree) -> Tree {
+        if self.snow {
+            tree.winter_form()
+        } else {
+            tree.at_stage(self.season.stage)
+        }
+    }
+}
+
 const BACK: Vec3 = Vec3::new(-0.558, 0., -0.830);
 const RIGHT: Vec3 = Vec3::new(0.830, 0., -0.558);
 
@@ -206,7 +223,13 @@ fn tree(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32, kind: Tre
 }
 /// The near-bank forest uses actual native Atlas/model-derived canopies;
 /// it shares exactly the outdoor project's silhouette and mesh material.
-pub(super) fn shore_tree(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, id: u32) {
+pub(super) fn shore_tree(
+    mesh: &mut SurfaceMeshData,
+    base: Vec3,
+    height: f32,
+    id: u32,
+    trees: Trees,
+) {
     let mut source = crate::mesh::TerrainMeshData::default();
     let kind = match id % 6 {
         0 => Tree::WhitePine,
@@ -228,7 +251,7 @@ pub(super) fn shore_tree(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, id
         [id as i32, 501],
         [false; 4],
         GroveFamily::Minnesota {
-            tree: kind,
+            tree: trees.form(kind),
             kanto: false,
         },
     );
@@ -562,6 +585,7 @@ pub(super) fn landscape(
     env: Env,
     palette: &ArenaPalette,
     cover: GroundCover,
+    trees: Trees,
 ) {
     if let GroundCover::Glacier(ice) = cover {
         // The cave shell sits on its own sloping scree. Follow that profile
@@ -575,8 +599,8 @@ pub(super) fn landscape(
     terrain(ground, env, palette, cover);
     ridges(mesh, env, cover);
     if matches!(env, Env::Meadow | Env::Forest) {
-        for (id,x,d,kind,size) in meadow_trees(env == Env::Forest, snow) {
-            tree(mesh,x,d,env,id,kind,size);
+        for (id, x, d, kind, size) in meadow_trees(env == Env::Forest, snow) {
+            tree(mesh, x, d, env, id, kind.at_stage(trees.season.stage), size);
         }
         for i in 0..420 {
             let x = (seed(i * 9 + 11) - 0.5) * 28.;

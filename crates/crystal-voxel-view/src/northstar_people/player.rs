@@ -115,10 +115,10 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
     let body = clothes::outfit(&mut m, &design, Some(style.bottoms));
     face::face(&mut m, &design, Some(style));
     outerwear(&mut m, &design, &body, style);
-    let baggage = m.positions.len();
     match style.bag {
         PlayerBag::Pack | PlayerBag::Sling => gear::build(&mut m, &design),
         PlayerBag::Pouch => {
+            let baggage = m.positions.len();
             let belt = if style.bottoms == PlayerBottoms::Skirt {
                 1.635
             } else {
@@ -144,10 +144,10 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
                 v(-0.122, belt - 0.011, depth + 0.192),
                 v(0.018, 0.037, 0.011),
             );
+            m.finish(baggage, super::detail::Layer::Leather);
         }
         PlayerBag::None => {}
     }
-    m.finish(baggage, super::detail::Layer::Leather);
     if style.emblem != PlayerEmblem::None {
         let breast = body.front(0.164, 2.115, 0.064);
         // Stand the patch just proud of straps, with its backing anchored
@@ -155,7 +155,9 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
         m.oval(CHEST, INK, breast - Vec3::Z * 0.053, v(0.090, 0.090, 0.067));
         patch(&mut m, style.emblem, breast, 1.);
         if style.bag == PlayerBag::Pack {
+            let embroidery = m.positions.len();
             patch(&mut m, style.emblem, v(0., 1.848, -0.736), -1.);
+            m.finish(embroidery, super::detail::Layer::Pack);
         }
     }
     fit::tailor(&mut m, style);

@@ -19,7 +19,6 @@ enum Counter {
 #[derive(Clone, Copy)]
 enum Trade {
     Tickets,
-    Books,
     Cheese,
     Wharf,
 }
@@ -32,7 +31,7 @@ pub(super) fn finish(
     door: [i32; 2],
 ) -> bool {
     use Counter::{Arcade, Lantern, Steps};
-    use Trade::{Books, Cheese, Tickets, Wharf};
+    use Trade::{Cheese, Tickets, Wharf};
 
     if (site.width, site.height, site.door, site.roof_rows) != (8, 4, 2, 2)
         || site.double
@@ -46,16 +45,9 @@ pub(super) fn finish(
         ("MnStPaul", [17, 25]) => (Lantern, Tickets, SLATE, SPRUCE, CREAM),
         ("MnStPaul", [21, 19]) => (Arcade, Tickets, OXIDE, BLUE, CREAM),
         ("MnStPaul", [5, 11]) => (Arcade, Cheese, OXIDE, TIMBER, CREAM),
-        ("MnStPaul", [59, 17]) => (Steps, Books, COPPER, OXIDE, CREAM),
         ("MnStPaul", [5, 39]) => (Steps, Tickets, SLATE, OXIDE, STONE),
         ("MnStPaul", [11, 63]) => (Arcade, Wharf, BLUE, TIMBER, CREAM),
         ("MnStPaul", [45, 61]) => (Lantern, Wharf, COPPER, BLUE, STONE),
-        ("MnDuluth", [51, 49]) => (Lantern, Wharf, OXIDE, BLUE, CREAM),
-        ("MnDuluth", [99, 77]) => (Lantern, Wharf, COPPER, TIMBER, STONE),
-        ("MnDuluth", [19, 9]) => (Arcade, Wharf, BLUE, OXIDE, STONE),
-        ("MnDuluth", [23, 81]) => (Arcade, Wharf, OXIDE, SLATE, CREAM),
-        ("MnDuluth", [53, 15]) => (Steps, Wharf, SLATE, BLUE, STONE),
-        ("MnDuluth", [97, 83]) => (Lantern, Wharf, BLUE, SPRUCE, CREAM),
         _ => return false,
     };
     home.roof = roof;
@@ -347,17 +339,6 @@ impl Trade {
                     house.block([6.66, 7.21], [y, y + 0.095], [0.078, 0.326], color);
                 }
             }
-            Self::Books => {
-                for (i, color) in [SPRUCE, OXIDE, HONEY, SLATE, BLUE, CREAM, OXIDE]
-                    .into_iter()
-                    .enumerate()
-                {
-                    let x = 5.115 + i as f32 * 0.247;
-                    let y = 2.12 - (i % 3) as f32 * 0.126;
-                    house.block([x, x + 0.23], [1.31, y], [0.127, 0.528], color);
-                    house.block([x, x + 0.23], [y - 0.167, y - 0.096], [0.098, 0.162], CREAM);
-                }
-            }
             Self::Cheese => {
                 for (x, y) in [(5.51, 1.31), (6.53, 1.31), (6.02, 1.702)] {
                     house.block(
@@ -465,16 +446,9 @@ mod tests {
             ("MnStPaul", [17, 25]),
             ("MnStPaul", [21, 19]),
             ("MnStPaul", [5, 11]),
-            ("MnStPaul", [59, 17]),
             ("MnStPaul", [5, 39]),
             ("MnStPaul", [11, 63]),
             ("MnStPaul", [45, 61]),
-            ("MnDuluth", [19, 9]),
-            ("MnDuluth", [23, 81]),
-            ("MnDuluth", [51, 49]),
-            ("MnDuluth", [53, 15]),
-            ("MnDuluth", [97, 83]),
-            ("MnDuluth", [99, 77]),
         ] {
             let mut mesh = SurfaceMeshData::default();
             let mut house = Structure {

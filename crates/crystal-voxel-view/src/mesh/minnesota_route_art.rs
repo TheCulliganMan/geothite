@@ -1,6 +1,6 @@
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors};
 use super::new_bark::meadow_noise;
-use bevy::prelude::{IVec2, Vec3};
+use bevy::prelude::{IVec2, Vec2, Vec3};
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 use std::{collections::HashMap, f32::consts::TAU};
 #[path = "park_parterre.rs"]
@@ -11,6 +11,8 @@ mod park_hedge_model;
 mod farm_props;
 #[path = "field_rows.rs"]
 mod field_rows;
+#[path = "park_balustrade.rs"]
+mod park_balustrade;
 
 const PARK: &str = "MnR04C00R00";
 const FARM: &str = "MnR02C00R00";
@@ -55,6 +57,19 @@ fn park_dressed_walk(s:&VisualTileSource)->bool{
     let y=match s.metatile_id {0x40 if s.subtile_row>=2=>s.subtile_row-2,0x43 if s.subtile_row<2=>s.subtile_row,_=>return false};
     let art:[u16;8]=[0,22,0,22,6,0,6,0];s.tile_index==art[usize::from(y)*4+usize::from(s.subtile_column)]
 }
+/// Four living plants share the lawn of block 05. They keep their own
+/// animation even when the park sheet aliases the regional drawing.
+pub(super) fn formal_rose(map: &str, source: &VisualTileSource) -> bool {
+    map == PARK
+        && park_source(source)
+        && source.metatile_id == 5
+        && source.tile_index == 3
+        && matches!(
+            (source.subtile_column, source.subtile_row),
+            (1, 1) | (3, 1) | (0, 2) | (2, 2)
+        )
+}
+
 /// Exact native formal lawn phases are derived from the same authored 2D
 /// park painter (glyphs 1 AND 2, both lawn in these blocks). The legacy
 /// catalogue misclassified $02 and the $67..69/$6c mixed grass as path.
@@ -216,50 +231,58 @@ pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: I
     }
 }
 
-// The formal promenade has a complete 20x4 FLOOR receipt, unlike a
-// generated bridge. Use joined, narrow, weathered real timber planks with
-// continuous UV grain; every patch remains at the original walking datum.
-fn park_board(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
-    let [w,e,n,s]=b;
-    let u=e-w;let v=s-n;
-    let seam=if snow {[0.53,0.62,0.65,1.]} else {[0.20,0.135,0.09,1.]};
-    let oak=if snow {[0.75,0.82,0.84,1.]} else {[0.48,0.335,0.20,1.]};
-    let wood = |mesh:&mut SurfaceMeshData, bounds:[f32;4], color:[f32;4], board:i32, cross:bool| {
-        if bounds[1]<=bounds[0] || bounds[3]<=bounds[2] { return; }
-        let first=mesh.positions.len();flat(mesh,bounds,0.,color);
-        for (position,uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-            let x=(position[0]-w)/u;let z=(position[2]-n)/v;
-            // Real material grain follows the long board axis, continuous
-            // across every native tile seam. The narrow end sills run across it.
-            let along=if cross {((p.x-48).rem_euclid(20) as f32+x)*0.65} else {(p.y.rem_euclid(4) as f32+z)*2.2};
-            let across=if cross {1.0+z*0.7} else {board.rem_euclid(14) as f32+x*0.86};
-            *uv=[across,crate::scenery_finish::TOWN_TIMBER_BASE+along];
+// The path and both fishing platforms use the same four-plot span.
+// Each wide plank owns one full course in the deck material, so the
+// paired pegs and the grain continue across the middle of the span.
+pub(super) fn park_board(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    use crate::scenery_finish::{DECK_TIMBER_BASE, TOWN_TIMBER_BASE};
+
+    let [w, e, n, s] = b;
+    let u = e - w;
+    let v = s - n;
+    let (wood, seam) = if snow {
+        ([0.75, 0.82, 0.84, 1.], [0.53, 0.62, 0.65, 1.])
+    } else {
+        ([0.47, 0.302, 0.164, 1.], [0.16, 0.091, 0.052, 1.])
+    };
+    let timber = |out: &mut SurfaceMeshData, bounds: [f32; 4], color, sill: bool| {
+        let first = out.positions.len();
+        flat(out, bounds, 0., color);
+        for (point, uv) in out.positions[first..].iter().zip(&mut out.uvs[first..]) {
+            let x = (point[0] - w) / u;
+            let z = (point[2] - n) / v;
+            *uv = if sill {
+                let along = ((p.x - 48).rem_euclid(20) as f32 + x) * 0.65;
+                [1. + z * 0.7, TOWN_TIMBER_BASE + along]
+            } else {
+                let across = (p.x.rem_euclid(21) as f32 + x) * (2. / 3.);
+                let along = (p.y.rem_euclid(4) as f32 + z) * 2.1;
+                [across, DECK_TIMBER_BASE + along]
+            };
         }
     };
-    let north=if p.y==36 {n+v*0.16}else{n};
-    let south=if p.y==39 {s-v*0.16}else{s};
-    // End sills close the deck at the native pool edge, not elevated rails.
-    for (lo,hi) in [(n,north),(south,s)] {
-        if hi>lo { wood(mesh,[w,e,lo,hi],tint(oak,0.89),p.x,true); }
+    let north = if matches!(p.y, 20 | 36) { n + v * 0.16 } else { n };
+    let south = if matches!(p.y, 23 | 39) { s - v * 0.16 } else { s };
+    for (lo, hi) in [(n, north), (south, s)] {
+        if hi > lo {
+            timber(mesh, [w, e, lo, hi], tint(wood, 0.81), true);
+        }
     }
     for i in 0..2 {
-        let x0=w+u*(i as f32*0.5);let x1=x0+u*0.5;
-        let board=p.x*2+i;
-        let color=tint(oak,0.92+(board.wrapping_mul(37).rem_euclid(11)) as f32*0.017);
-        let groove=u*0.019;
-        flat(mesh,[x0,x0+groove,north,south],0.,seam);
-        // Stagger occasional end joints; whole boards still cross tiles.
-        let has_joint=board.rem_euclid(3)==0 && p.y.rem_euclid(4)==1+board.rem_euclid(2);
-        let joint=(north+south)*0.5;
-        let courses=if has_joint {[(north,joint-v*0.0175),(joint+v*0.0175,south)]}else{[(north,south),(south,south)]};
-        if has_joint {flat(mesh,[x0+groove,x1,joint-v*0.0175,joint+v*0.0175],0.,seam);}
-        for (a,z) in courses {
-            if z<=a {continue;}
-            // The bevel is pigment relief on the same level floor, not a
-            // physical raised collision ledge or z-fighting decal.
-            wood(mesh,[x0+groove,x0+u*0.047,a,z],tint(color,1.075),board,false);
-            wood(mesh,[x0+u*0.047,x1-u*0.018,a,z],color,board,false);
-            wood(mesh,[x1-u*0.018,x1,a,z],tint(color,0.82),board,false);
+        let x0 = w + u * (i as f32 * 0.5);
+        let x1 = x0 + u * 0.5;
+        let board = p.x * 2 + i;
+        let age = 0.86 + board.wrapping_mul(37).rem_euclid(11) as f32 * 0.025;
+        let color = tint(wood, age);
+        if board.rem_euclid(3) == 0 && p.y.rem_euclid(4) == 1 + board.rem_euclid(2) {
+            // A staggered butt joint replaces the short portion of timber.
+            let mid = (north + south) * 0.5;
+            let (lo, hi) = (mid - v * 0.0175, mid + v * 0.0175);
+            timber(mesh, [x0, x1, north, lo], color, false);
+            flat(mesh, [x0, x1, lo, hi], 0., seam);
+            timber(mesh, [x0, x1, hi, south], tint(color, 0.96), false);
+        } else {
+            timber(mesh, [x0, x1, north, south], color, false);
         }
     }
 }
@@ -1004,11 +1027,16 @@ pub(super) fn append(
         );
     }
     for (p, i) in ordered(&park) {
-        if !park_dressed_walk(&cells[i].source)
-            || cells[i].priority
+        let source = &cells[i].source;
+        // Each end of the bridge shares a block with the ornamental
+        // railing. Both rows of the authenticated FLOOR half are dressed
+        // stone, including the edge with the original drawing priority.
+        let landing = matches!(p.x, 48..=51 | 64..=67)
+            && matches!((source.metatile_id, p.y), (0x40, 34..=35) | (0x43, 40..=41));
+        if !park_dressed_walk(source)
+            || (!landing && (cells[i].priority || mesh.footing_heights[i].abs() > 0.001))
             || !free(i, claimed)
             || mesh.authored_cells[i].is_some()
-            || mesh.footing_heights[i].abs() > 0.001
         {
             continue;
         }
@@ -1016,7 +1044,7 @@ pub(super) fn append(
         let snowy = snow(frame, PARK, p);
         let on_row = (36..40).contains(&p.y);
         let label = if on_row && (44..48).contains(&p.x) && west {
-            super::new_bark::minnesota_mosaic::Inlay::park_section(
+            super::new_bark::minnesota_mosaic::Inlay::compass_section(
                 &mut mesh.solid,
                 b,
                 p.x - 46,
@@ -1025,7 +1053,7 @@ pub(super) fn append(
             );
             "northstar/park-compass"
         } else if on_row && (68..72).contains(&p.x) && east {
-            super::new_bark::minnesota_mosaic::Inlay::park_section(
+            super::new_bark::minnesota_mosaic::Inlay::compass_section(
                 &mut mesh.solid,
                 b,
                 p.x - 70,
@@ -1142,6 +1170,13 @@ pub(super) fn append(
             cherry_rail(&mut mesh.solid,position(a),position(b),u,winter,i==2);
         }
         mesh.solid.uvs[rail_start..].fill(super::park_basin::CHERRY_RAIL_TAG);
+        // The basin seats the sculpture and the railing independently.
+        // Keep the full assemblies rigid until that pass. Otherwise every
+        // post and beam bends to follow the submerged shore underneath.
+        mesh.rigid_buildings.push(super::rigid_buildings::Building {
+            vertices: sculpture_start..mesh.solid.positions.len(),
+            doorway: Vec2::new(w, n),
+        });
     }
 }
 
@@ -1662,6 +1697,7 @@ pub(in crate::mesh) fn finish_park_coping(
         plaza,
     );
     cap_coping(&mut mesh.solid, frame, cells, g, &mask, plaza);
+    park_balustrade::append(mesh, frame, cells, g, plaza);
     if std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some() {
         eprintln!(
             "northstar formal park limestone: {faces} atlas triangles, {ramps} planar grass triangles; low coping {} blocked cells at plaza {plaza}",

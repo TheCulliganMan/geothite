@@ -130,7 +130,6 @@ impl Model {
         face::build(&mut data, d);
         let first_gear = data.positions.len();
         gear::build(&mut data, d);
-        data.finish(first_gear, detail::Layer::Leather);
         face::fit_head_equipment(&mut data, d, first_gear);
         proportions::fit(&mut data, d);
         data

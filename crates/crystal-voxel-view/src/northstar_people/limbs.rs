@@ -1,5 +1,6 @@
 //! Skinning is continuous across the edge of a sleeve, kneecap or boot.
 use super::super::designs::Hat;
+use super::super::detail::Layer;
 use super::{
     Cut, Design, Figure, GOLD, HIPS, INK, Mark, PlayerBottoms, Quat, Ring, SHOULDERS, Vec3, WHITE,
     shade, v,
@@ -20,7 +21,8 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
         || matches!(d.cut, Cut::Shirt | Cut::Shorts | Cut::Jersey)
         || (d.cut == Cut::Vest && d.source != "mn_trail_photographer");
     let brawn = d.width >= 1.08 || d.mark == Mark::Cuffs;
-    let color = if d.source == "mn_portrait_pokefan_m_wardrobe_max" {
+    let lavender = d.source == "mn_portrait_pokefan_m_wardrobe_max";
+    let color = if lavender {
         d.trim // lavender shirt under the denim overalls
     } else if bare && !voss {
         d.skin
@@ -120,13 +122,19 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
     if short && !bare {
         // The skin tucks inside the separate sleeve and its cuff.
         m.loft(color, rot, 14, 0.95, &rings);
+        let first = m.positions.len();
         m.loft(d.skin, rot, 14, 0.96, &forearm);
+        m.finish(first, Layer::Skin);
     } else {
         // Keep a single row of shared normals and skin weights at the elbow.
         let mut continuous = [rings[7]; 15];
         continuous[..8].copy_from_slice(&rings);
         continuous[8..].copy_from_slice(&forearm[1..]);
+        let first = m.positions.len();
         m.loft(color, rot, 14, 0.95, &continuous);
+        if bare && !voss && !lavender {
+            m.finish(first, Layer::Skin);
+        }
     }
     if !bare {
         let trim = if puff || rolled || d.cut == Cut::Jacket {
@@ -293,12 +301,12 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
     let cut = !voss && (matches!(d.mark, Mark::Spark | Mark::Sport | Mark::Cuffs | Mark::Sash)
         || d.hat == Hat::Cycle);
     let leather = voss || d.mark == Mark::Scarf || d.mark == Mark::Cage && s < 0.;
-    let glove = if leather {
-        d.boots
+    let (glove, palm_layer) = if leather {
+        (d.boots, Layer::Leather)
     } else if cut || matches!(d.mark, Mark::Lamp | Mark::Mittens) {
-        INK
+        (INK, Layer::Cloth)
     } else {
-        d.skin
+        (d.skin, Layer::Skin)
     };
     let k = if d.width > 1.08 {
         0.995
@@ -329,7 +337,11 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
         (0.2, -0.019, 0.054, 0.129),
     ]
     .map(|(x, y, w, h)| Ring::at(j, at(x, y, -0.007), w * k, h * k));
+    let first = m.positions.len();
     m.loft(glove, q, 12, 0.84, &palm);
+    if cut {
+        m.finish(first, palm_layer);
+    }
     if d.mark == Mark::Mittens {
         m.turned(
             j,
@@ -361,8 +373,10 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
                     r * k * scl,
                 )
             });
+            let finger = m.positions.len();
             m.loft(if cut { d.skin } else { glove }, q, 9, 0.94, &rings);
             if cut {
+                m.finish(finger, Layer::Skin);
                 m.oval(j, glove, at(0.171, 0.005, z), v(0.06, 0.054, 0.036));
             }
         }
@@ -374,6 +388,7 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
         (0.191, -0.089, 0.16, 0.042),
         (0.212, -0.105, 0.152, 0.021),
     ];
+    let thumb_start = m.positions.len();
     m.loft(
         if cut { d.skin } else { glove },
         q,
@@ -388,6 +403,11 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
             )
         }),
     );
+    if cut {
+        m.finish(thumb_start, Layer::Skin);
+    } else {
+        m.finish(first, palm_layer);
+    }
 }
 
 pub(super) fn trousers(
@@ -472,7 +492,8 @@ pub(super) fn trousers(
             },
         )
     };
-    let sock = if d.mark == Mark::Monarch || d.mark == Mark::Ski {
+    let tights = matches!(d.mark, Mark::Monarch | Mark::Ski);
+    let sock = if tights {
         INK
     } else if short {
         d.skin
@@ -513,6 +534,9 @@ pub(super) fn trousers(
         skin[..8].copy_from_slice(&shin);
         skin[8] = up(hem * 0.592, radius * 0.819);
         m.loft(sock, Quat::IDENTITY, 15, 0.95, &skin);
+        if !tights {
+            m.finish(first, Layer::Skin);
+        }
         let rings = [
             (hem, 1.061),
             (hem + 0.055, 1.137),
@@ -548,6 +572,7 @@ pub(super) fn trousers(
         let cloth = if sandal {
             // The cropped trouser and bare ankle meet inside the raised cuff.
             m.loft(d.skin, Quat::IDENTITY, 15, 0.96, &shin[..5]);
+            m.finish(first, Layer::Skin);
             leg_rings[3] = low(0.637, 0.165);
             leg_rings[4] = low(0.738, 0.174);
             &leg_rings[3..]
@@ -558,6 +583,9 @@ pub(super) fn trousers(
             super::super::authored_body::trousers(m, d, s, leg, radius, calf, waistband);
         } else {
             m.loft(sock, Quat::IDENTITY, 15, 0.915, cloth);
+            if short && !tights {
+                m.finish(first, Layer::Skin);
+            }
         }
     }
     if waistband.is_some() {
@@ -641,6 +669,7 @@ pub(super) fn trousers(
         );
     }
     if boot || d.mark == Mark::Spark {
+        let shaft = m.positions.len();
         let tall = matches!(
             d.cut,
             Cut::Formal | Cut::Coat | Cut::Tunic | Cut::Police | Cut::Robe
@@ -688,6 +717,7 @@ pub(super) fn trousers(
                 low(h + 0.071, w * 1.024),
             ],
         );
+        m.finish(shaft, Layer::Leather);
         if !short {
             let p = ankle.lerp(knee, h) + v(0.11 * s, 0., w * 0.926);
             m.block(leg + 1, GOLD, p, v(0.038, 0.026, 0.019));
@@ -723,7 +753,10 @@ pub(super) fn trousers(
         (0.23, 0.163, 0.197, -0.063),
         (0.285, 0.14, 0.139, -0.115),
     ];
+    let upper = m.positions.len();
     m.loft(shoe, Quat::IDENTITY, 16, 0.783, &shape.map(ring));
+    m.finish(upper, if bare || sandal { Layer::Skin } else { Layer::Leather });
+    let outsole = m.positions.len();
     m.loft(
         sole,
         Quat::IDENTITY,
@@ -738,12 +771,15 @@ pub(super) fn trousers(
         .map(ring),
     );
     if bare {
+        m.finish(outsole, Layer::Skin);
         return;
     }
     if sandal {
+        let straps = m.positions.len();
         for z in [0.202, -0.029] {
             m.block(foot, d.boots, v(x, 0.135, z), v(0.191, 0.076, 0.047));
         }
+        m.finish(straps, Layer::Leather);
         return;
     }
     let lace = if sport {
@@ -755,6 +791,7 @@ pub(super) fn trousers(
     } else {
         shade(shoe, 1.516)
     };
+    let tongue = m.positions.len();
     m.turned(
         foot,
         shade(shoe, 0.762),
@@ -762,6 +799,7 @@ pub(super) fn trousers(
         v(0.112, 0.035, 0.176),
         Quat::from_rotation_x(0.47),
     );
+    m.finish(tongue, Layer::Leather);
     // Lace crossings sit on the tongue. Tuck the ends under the two
     // facings so the loop reads cleanly at field distance.
     let tied = sport
@@ -771,6 +809,7 @@ pub(super) fn trousers(
         );
     if tied {
         for side in [-1., 1.] {
+            let facing = m.positions.len();
             m.line(
                 foot,
                 shade(shoe, 1.12),
@@ -778,6 +817,7 @@ pub(super) fn trousers(
                 v(x + side * 0.099, 0.286, 0.065),
                 0.025,
             );
+            m.finish(facing, Layer::Leather);
             for i in 0..2 {
                 let p = v(x, 0.215 + i as f32 * 0.033, 0.218 - i as f32 * 0.074);
                 m.line(
@@ -796,7 +836,9 @@ pub(super) fn trousers(
             (0.259, 0.124, 0.09),
         ]
         .map(|(y, w, z)| Ring::at(foot, v(x, y, -0.193), w, z));
+        let lining = m.positions.len();
         m.loft(shade(shoe, 0.79), Quat::IDENTITY, 12, 0.76, &collar);
+        m.finish(lining, Layer::Leather);
     } else {
         for i in 0..3 {
             let t = i as f32;

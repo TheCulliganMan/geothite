@@ -126,6 +126,21 @@ impl<'a> Ground<'a> {
         })
     }
 
+    /// A flat, supported landing on this terrain revision, clear of water,
+    /// walls and raised objects. The source point is in scene coordinates.
+    pub(super) fn meadow(&self, point: Vec3) -> Option<Vec3> {
+        use crate::profile::SolidKind;
+
+        let site = Site::field(point, 1., Some(self));
+        let shape = profile::shape_for_source(site.contact?);
+        match shape {
+            CellShape::Flat | CellShape::Cutout {
+                solid: SolidKind::Flower | SolidKind::Grass | SolidKind::Tree, ..
+            } => Some(site.point),
+            _ => None,
+        }
+    }
+
     fn land(&self, site: &mut Site<'a>) {
         // A retained window can have another origin. Look up the landing in
         // the grid that owns the heights, never a pending streamed grid.

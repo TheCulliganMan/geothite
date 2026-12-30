@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs';
 import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
-import { playerAssets, shellAssets, verifyWorldGuide } from './stage-northstar-client.mjs';
+import { playerAssets, shellAssets, verifyWorldGuide, versionedClients } from './stage-northstar-client.mjs';
 import { publishAgentGuide } from './stage-northstar-agent.mjs';
 import { refreshStagedSite } from './refresh-northstar-dex-shell.mjs';
 
@@ -54,11 +54,20 @@ export function validateRelease(plan) {
   for (const field of ['checksums', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
     assert.match(plan.desktop[field], digest);
   }
+  // The current 2D-only downloads predate the signed views field.
+  if (plan.desktop.views !== undefined) {
+    assert.deepEqual(plan.desktop.views, ['2d', '3d'], 'Invalid desktop renderer list');
+  }
   assert.equal(plan.raw, plan.desktop.raw, 'Browser and desktop must use the same source pack');
   assert.notEqual(plan.raw, plan.hosted, 'Source and hosted archives must be distinct');
 }
 
 validateRelease(release);
+
+// Both staging and promotion compare this plan with all three signed manifests.
+export function desktopHas3d() {
+  return desktop.views?.includes('3d') ?? false;
+}
 
 export function readUpdate(bytes, platform) {
   const name = platform + '.signed';
@@ -69,6 +78,7 @@ export function readUpdate(bytes, platform) {
   const update = JSON.parse(body);
   assert.equal(update.platform, platform, name);
   assert.equal(update.version, desktop.version, 'Wrong desktop version in ' + name);
+  assert.deepEqual(update.views, desktop.views, 'Wrong desktop views in ' + name);
   assert.ok(Array.isArray(update.files) && update.files.length === (platform === 'macos' ? 5 : 2), name);
   for (const hash of update.files) assert.match(hash, digest);
   assert.equal(update.files[1], desktop.raw, 'Wrong game pack in ' + name);
@@ -180,6 +190,92 @@ async function requirePrivatePath(root, path) {
     'Expected a private path outside the web root');
 }
 
+// Reconstruct the exact input to the bundler's pair hash. Worker entry
+// scripts participate in their ABI's identity alongside bindgen and WASM.
+async function checkModule(root, allowed, name, stem, entry) {
+  const path = stem.slice(2);
+  const glue = await readFile(join(root, path + '.js'), 'utf8');
+  assert.ok(glue.includes(path + '.wasm'), 'Mismatched WASM import for ' + name);
+  const hash = createHash('sha256').update(glue.replaceAll(path + '.wasm', name + '_bg.wasm'));
+  const decoded = createHash('sha256');
+  for await (const block of createReadStream(join(root, path + '.wasm'))) {
+    hash.update(block);
+    decoded.update(block);
+  }
+  if (entry) {
+    for (const suffix of ['.js', '.wasm']) assert.ok(entry.includes(stem + suffix));
+    hash.update(entry.replaceAll(stem + '.js', './' + name + '.js')
+      .replaceAll(stem + '.wasm', './' + name + '_bg.wasm'));
+  }
+  assert.equal(stem, './' + name + '-' + hash.digest('hex'), 'Bundle digest mismatch for ' + name);
+  await requireFile(join(root, path + '.wasm.gz'));
+  allowed.add(path + '.js');
+  allowed.add(path + '.wasm');
+  return decoded.digest('hex');
+}
+
+async function checkRendererAssets(root, allowed, player, read) {
+  const manifest = JSON.parse(await read('renderer-bundles.json'));
+  assert.deepEqual(Object.keys(manifest), ['webgl', 'voxel', 'webgpu']);
+  const selector = player.match(/\.\/(renderer-bundle-([a-f0-9]{64})\.js)/);
+  assert.ok(selector, 'Missing content-addressed renderer selector');
+  const selectorSource = await read(selector[1]);
+  assert.equal(sha(selectorSource), selector[2]);
+  assert.ok(selectorSource.includes('const releaseBundles = ' + JSON.stringify(manifest) + ';'),
+    'Renderer selector and manifest differ');
+  allowed.add(selector[1]);
+  for (const [key, name] of [
+    ['webgl', 'crystal-bevy'], ['voxel', 'crystal-bevy-voxel'], ['webgpu', 'crystal-bevy-webgpu'],
+  ]) {
+    const { module, binary, digest: expected } = manifest[key];
+    assert.match(module, new RegExp('^\\./' + name + '-[a-f0-9]{64}\\.js$'));
+    assert.equal(binary, module.replace(/\.js$/, '.wasm'));
+    const decoded = await checkModule(root, allowed, name, module.slice(0, -3));
+    assert.equal(decoded, expected, 'Wrong decoded digest for ' + key);
+  }
+  assert.ok(player.includes('data-engine="' + manifest.webgl.digest + '"'), 'Wrong player engine digest');
+  assert.equal(manifest.webgl.binary, './crystal-bevy-' + release.rendererSha256 + '.wasm',
+    'Staged renderer does not match the signed desktop release');
+  for (const field of ['models', 'people']) {
+    const path = manifest.voxel[field];
+    assert.equal(manifest.webgpu[field], path, 'Mismatched 3D artwork');
+    assert.match(path, new RegExp('^\\./open-' + field + '-[a-f0-9]{64}\\.json$'));
+    const hash = await fileHash(join(root, path));
+    assert.equal(path, './open-' + field + '-' + hash + '.json', 'Wrong model digest for ' + field);
+    await requireFile(join(root, path + '.gz'));
+    allowed.add(path.slice(2));
+  }
+
+  // Check the dependency graph from page to leaf. Only the named modules
+  // below are publishable, including when an import is conditional.
+  let imports = player;
+  for (const name of [...versionedClients, 'view-navigation.css'].reverse()) {
+    const stem = name.split('.')[0];
+    const extension = name.endsWith('.css') ? 'css' : 'js';
+    const match = imports.match(new RegExp('/(' + stem + '-([a-f0-9]{64})\\.' + extension + ')'));
+    assert.ok(match, 'Missing versioned player asset ' + name);
+    const content = await read(match[1]);
+    assert.equal(sha(content), match[2], 'Stale player dependency ' + name);
+    allowed.add(match[1]);
+    imports += '\n' + content;
+  }
+  let audio;
+  for (const role of ['audio', 'terrain', 'actor']) {
+    const worker = imports.match(new RegExp('\\./(' + role + '-worker-([a-f0-9]{64})\\.js)'));
+    assert.ok(worker, 'Missing versioned worker ' + role);
+    const name = role === 'audio' ? 'crystal-audio' : 'crystal-' + role + '-worker';
+    const stem = './' + name + '-' + worker[2];
+    const decoded = await checkModule(root, allowed, name, stem, await read(worker[1]));
+    allowed.add(worker[1]);
+    if (role === 'audio') {
+      assert.ok(player.includes(worker[0] + "?csp=20261229-v2'"), 'Missing versioned audio worker CSP revision');
+      assert.ok(player.includes('data-audio="' + decoded + '"'), 'Wrong player audio digest');
+      audio = stem + '.wasm';
+    }
+  }
+  return { binary: manifest.webgl.binary, renderers: manifest, audio };
+}
+
 // The source identifiers come from the builder. All SHA-256 values describe
 // checked staging bytes. The record contains no host paths, credentials or keys.
 async function recordRelease(root, files, downloads, summary, { output, policy, server }) {
@@ -212,55 +308,26 @@ export async function checkSite(root, record) {
   const read = name => readFile(join(root, name), 'utf8');
   const home = await read('index.html');
   const player = await read('player.html');
-  assert.match(home, /<html\b[^>]*\bdata-pixels-only\b/);
+  assert.match(home, /<html\b[^>]*\bdata-northstar-release\b/);
   assert.match(home, /\/northstar\/home\.js/);
-  assert.doesNotMatch(home, /href="#play\/(?:3d|tui)"|id="open-menu" hidden/);
+  assert.doesNotMatch(home, /href="#play\/tui"|id="open-menu" hidden/);
+  assert.equal(home.includes('class="download-views"'), desktopHas3d(),
+    'Downloads must describe the signed desktop views');
   for (const name of Object.values(installers)) {
     const link = 'href="/downloads/' + name + '?v=' + desktop.version + '"';
     assert.ok(home.includes(link), 'Missing versioned installer link for ' + name);
   }
-  assert.match(player, /<html\b[^>]*\bdata-pixels-only\b/);
+  assert.match(player, /<html\b[^>]*\bdata-northstar-release\b/);
   assert.match(player, /id="game-client"/);
-  assert.match(player, /id="view-navigation" hidden><\/nav>/);
+  assert.doesNotMatch(player, /data-view="tui"/);
+  for (const view of ['2d', '3d']) {
+    assert.ok(home.includes('href="#play/' + view + '"') && player.includes('data-view="' + view + '"'),
+      'Missing graphical view ' + view);
+  }
   const allowed = await checkBrowserAssets(root, home, player);
   assert.match(await read('tui/index.html'), /url=\/#play\/2d/);
-  const manifest = JSON.parse(await read('renderer-bundles.json'));
-  assert.deepEqual(Object.keys(manifest), ['webgl']);
-  const { module, binary } = manifest.webgl;
-  assert.match(module, /^\.\/crystal-bevy-[a-f0-9]{64}\.js$/);
-  assert.equal(binary, module.replace(/\.js$/, '.wasm'));
-  const selector = player.match(/\.\/(renderer-bundle-([a-f0-9]{64})\.js)/);
-  assert.ok(selector, 'Missing content-addressed renderer selector');
-  const selectorSource = await read(selector[1]);
-  assert.equal(sha(selectorSource), selector[2]);
-  assert.ok(selectorSource.includes(module) && selectorSource.includes(binary));
-  const worker = player.match(/\.\/audio-worker-([a-f0-9]{64})\.js(?=\?csp=20261229-v2')/);
-  assert.ok(worker, 'Missing versioned audio worker CSP revision');
-  const audio = './crystal-audio-' + worker[1];
   assert.ok(player.includes('data-pack="' + release.hosted + '"'), 'Wrong player pack digest');
-  const source = await read(worker[0]);
-  for (const suffix of ['.js', '.wasm']) assert.ok(source.includes(audio + suffix));
-  for (const [stem, name] of [[module.slice(0, -3), 'crystal-bevy'], [audio, 'crystal-audio']]) {
-    const glue = await read(stem + '.js');
-    assert.ok(glue.includes(stem.slice(2) + '.wasm'), 'Mismatched WASM import for ' + name);
-    const hash = createHash('sha256').update(glue.replaceAll(stem.slice(2) + '.wasm', name + '_bg.wasm'));
-    const decoded = createHash('sha256');
-    for await (const block of createReadStream(join(root, stem + '.wasm'))) {
-      hash.update(block);
-      decoded.update(block);
-    }
-    const role = name === 'crystal-audio' ? 'audio' : 'engine';
-    assert.ok(player.includes('data-' + role + '="' + decoded.digest('hex') + '"'), 'Wrong player ' + role + ' digest');
-    if (name === 'crystal-audio') {
-      hash.update(source.replaceAll(audio + '.js', './crystal-audio.js')
-        .replaceAll(audio + '.wasm', './crystal-audio_bg.wasm'));
-    }
-    assert.equal(stem, './' + name + '-' + hash.digest('hex'), 'Bundle digest mismatch for ' + name);
-  }
-  assert.equal(binary, './crystal-bevy-' + release.rendererSha256 + '.wasm',
-    'Staged renderer does not match the signed desktop release');
-  allowed.add(selector[1]);
-  for (const name of [module, binary, worker[0], audio + '.js', audio + '.wasm']) allowed.add(name.slice(2));
+  const bundles = await checkRendererAssets(root, allowed, player, read);
   // Copied predecessor Dex templates may carry an obsolete site shell. Every
   // staged page must share the canonical home navigation and current revision.
   await refreshStagedSite(root,true);
@@ -299,7 +366,7 @@ export async function checkSite(root, record) {
     const hash = await streamHash(createReadStream(path).pipe(createGunzip()));
     assert.equal(hash, await fileHash(path.slice(0, -3)), 'Stale compressed asset ' + path);
   }
-  const summary = { ...release, binary, audio: audio + '.wasm', recordings: recordings.size, installers: hashes };
+  const summary = { ...release, ...bundles, recordings: recordings.size, installers: hashes };
   if (record) await recordRelease(root, files, downloads, summary, record);
   return summary;
 }

@@ -82,6 +82,9 @@ body::before {
   background: currentColor;
 }
 #view-navigation button { background: var(--surface); }
+.view-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.view-actions button { flex: 1 0 auto; }
+#retry-webgl, #recover-2d { margin-top: 10px; }
 @media (min-width: 1100px) {
   #view-navigation :is(a, button) { font-size: 16px; }
   #view-navigation svg { width: 20px; height: 20px; }

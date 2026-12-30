@@ -16,17 +16,35 @@ Cool sky fill and warm ground bounce carry color into the shadow side.
 Passing clouds soften the contrast. Glass, water and illuminated details
 keep their own finishes.
 
-Outdoor people share this lighting. The finish chart gives cloth a matte
-response and retains more of the physical reflections on hair, eyes and
-glasses. A limited amount of cast shade crosses the figure so a branch or
-hat brim still leaves the face readable. At night the existing moonlight
-provides a small additional fill. Indoor people, battle trainers, studio
-portraits and translucent visitors keep their standard materials.
+Outdoor people share this lighting. The Minnesota finish chart distinguishes
+the soft nap of cloth, warm light along the shadow edge of skin, and broader
+reflections on hair and leather. Eye highlights, frames and fine facial ink
+keep their physical lighting. A limited amount of cast shade crosses the
+figure so a branch or hat brim still leaves the face readable. At night
+the existing moonlight provides a small additional fill. In rooms, the
+same people receive a soft overhead return alongside the local lamps.
+Cave actors, battle trainers, studio portraits and translucent visitors
+keep their standard materials.
 
 Rock surfaces share light across shallow seams. Terrain keeps distinct
 fracture planes, while the authored bluffs, stone entrances and shore rocks
 blend adjoining normals once on load. Separate paint, snow and plant pieces
-retain their original geometry. The mineral grain fades with distance.
+retain their original geometry. On exposed cliff faces, shallow beds wrap
+around corners and catch the sun on their lower lips. The fine grain and
+the relief of the beds fade with distance. Snow softens the exposed relief.
+
+### Playable Minnesota views
+
+[City walks](../art/northstar-authored/README.md#city-walks) use the same
+field controller and camera as the native game. A location can be sampled
+at random or specified exactly. For a visual decision, use the game frame
+at the same position, date, time and camera angle on each revision. Keep
+any additional landmark views separate from the random sample.
+
+The camera checks the player and the two nearest conversation partners
+within reach. On Minnesota streets it samples a nearby person's torso and
+head so a low sill can cover their shoes without fading a whole building.
+The player's own visibility check still covers the full body.
 
 ### Northstar buildings and woods
 
@@ -36,6 +54,11 @@ and slate. The GLB loader keeps grain aligned to each member when it rotates
 or mirrors. It measures glass across the opening, including the side windows.
 At night, shaded panes and roof lights remain reflective while illuminated
 panes and porch lamps follow the existing clock.
+
+Capped posts vary in grain and weathering by their position on the source
+map. The bevel and the flat cut top keep separate light. On prairie stakes,
+the darker grain forms part of the tapered shaft so it cannot cross the
+wood surface as the camera moves.
 
 On High, the shader reads the GLB metal and roughness factors from the atlas
 paint tag. Reflected light on hardware uses the same sky maps and sun as
@@ -49,8 +72,9 @@ the gap between the caster and the receiving surface grows. A post still
 casts a tight shadow at its foot. At cascade boundaries and grazing angles
 the filter blends back to the standard shadow. When the camera also has
 depth and normal prepasses, adjoining faces share a rounded lighting normal
-at exposed corners and a narrow shadow at inside joints. Gaps between
-objects and changes of paint on a flat face do not form corners.
+at exposed corners and a narrow shadow at inside joints. Near the camera,
+a second ring of samples softens exposed outdoor edges. The shader rejects
+gaps and skips this treatment on moving leaves and blades of grass.
 
 Enclosed rooms get a broad overhead light and a warmer return under
 furniture. Caves retain their own mineral colors and local light sources.
@@ -58,12 +82,30 @@ The original dark-map restriction still applies. Ground, walls and
 scenery share the source grid even on dry maps, so the lighting scales
 with terrain brought into a battle.
 
-The renderer estimates how much leaf area sits overhead once per authored
-tree model. Clusters of leaves turn their shading normals toward adjacent
-openings in the canopy. The near and distant meshes share that shading. Each instance
-uses the height, width and rotation derived from its original plot, with
-the root outline and crown radius limiting the fit. No tree placement,
-walking surface or collision data comes from these shading calculations.
+The renderer measures leaf area overhead and to the sides once per authored
+tree model. Shade collects under overlapping sprays. Leaf clusters turn
+their shading normals toward openings in the canopy. Near and distant
+meshes share that shading. The trunk flares into its roots, and contact
+shade follows the trunk's offset within the plot.
+
+[Eight Minnesota trees](../art/northstar-authored/README.md#seasonal-woods)
+share a seasonal palette between the field and battle scenery. The trainer's
+local date controls leaf color. Maples start to turn before oaks and tamaracks.
+Crabapple blossoms give way to fruit on June 13. From November 16 through
+March the same branches carry dormant buds. Regional ground cover determines
+whether snow also rests on the branches.
+
+The crown stores leaf type and flexibility separately from bark color. Wind
+moves aspen leaves at the tip and bends longer willow sprays more slowly.
+Fallen petals and autumn leaves collect on nearby supported ground. Reduced
+motion preserves the seasonal colors and ground cover while holding branches
+still and suppressing airborne leaves.
+
+The prairie uses continuous trail shoulders beneath standing crops. Orchard
+moss tapers at exposed borders and continues between adjoining trees.
+Wheat stems bend from a fixed root, with folded leaves and a tapered head.
+The outer stalks retain their positions at both levels of detail. These
+changes leave the walking surface, encounters and collision data intact.
 
 Winona's bedroom quilt follows the pillow and folds over the mattress while
 sampling the original atlas. The kitchen pot uses the same turned profile
@@ -138,8 +180,12 @@ matched native comparisons, night/water controls and coverage limits.
 
 Regional outdoor water uses four crossing wave slopes for reflection normals,
 blue depth absorption, pale cyan shallows, broken shoreline wash and subtle
-shallow-water caustics. A retained distance field follows the actual banks and
-islands; streamed grid edges do not create foam. The depth is an optical cue
+shallow-water caustics. On Leech Lake and Mille Lacs, overlapping cedar boards
+darken toward the foot of each pier. Ripples catch the warmer dry edges and
+lose their sky glints as they turn toward the timber. This uses separate
+contact and land distances so a dock can reflect over deep water.
+A retained distance field follows the actual banks and islands. Streamed
+grid edges do not create foam. The depth is an optical cue
 from distance to shore, not simulated underwater terrain. Coastal water has
 longer, stronger waves than sheltered inland ponds. Vermilion's port uses the
 same finish. Cerulean Gym uses finer, calmer ripples and shallow caustics without
