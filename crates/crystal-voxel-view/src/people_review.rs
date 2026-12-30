@@ -55,6 +55,21 @@ struct Review {
     skin_applied: bool,
     result: Arc<Mutex<Option<Result<CaptureOutcome, String>>>>,
 }
+
+impl Review {
+    /// Keep both tires of a tall city rider inside one cell.
+    /// A batch shares one lens so rider heights stay comparable.
+    fn spacing(&self) -> f32 {
+        if self.canoe {
+            2.88
+        } else if self.bicycle && self.kinds.iter().any(|&k| crate::bicycle::frame_scale(k) > 1.) {
+            1.76
+        } else {
+            1.6
+        }
+    }
+}
+
 enum CaptureOutcome {
     Saved,
     Blank,
@@ -562,6 +577,7 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>, review: Res<
     // camera, meshes and materials, and never changes production rendering.
     let detail = single_view().is_some();
     let canoe = review.canoe;
+    let sheet_width = 4. * review.spacing();
     let region = std::env::var("CRYSTAL_PEOPLE_REVIEW_DETAIL")
         .ok()
         .map(|value| {
@@ -607,21 +623,19 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>, review: Res<
                 scaling_mode: ScalingMode::Fixed {
                     width: if close_up {
                         0.62
-                    } else if canoe {
-                        if detail { 2.68 } else { 11.52 }
                     } else if detail {
-                        2.4
+                        if canoe { 2.68 } else { 2.4 }
                     } else {
-                        6.4
+                        sheet_width
                     },
                     height: if close_up {
                         0.62
-                    } else if canoe {
-                        if detail { 2.68 } else if all_angles() { 7.56 } else { 4.32 }
+                    } else if detail {
+                        if canoe { 2.68 } else { 2.4 }
                     } else if all_angles() {
-                        4.2
+                        sheet_width * (1050. / 1600.)
                     } else {
-                        2.4
+                        sheet_width * (600. / 1600.)
                     },
                 },
                 near: 0.1,
@@ -872,9 +886,9 @@ fn capture(
             if single.is_some_and(|view| view != i) {
                 continue;
             }
-            let spacing = if review.canoe { 2.88 } else { 1.6 };
+            let spacing = review.spacing();
             let x = if single.is_some() { 0. } else { (i % 4) as f32 - 1.5 } * spacing;
-            let row = if review.canoe { 2.075 } else { 1.05 };
+            let row = if review.canoe { 2.075 } else { spacing * (1050. / 1600.) };
             let y = if !all_angles() { 0. } else if i < 4 { row } else { -row };
             let sample = cells.as_ref().map(|cells| cells[i].frame);
             let canoe = sample.map_or(review.canoe, |frame| frame.afloat.is_some());

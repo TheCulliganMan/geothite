@@ -66,8 +66,8 @@ pub(crate) fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, co
 
 const FRONT_AXLE: f32 = 0.40;
 const HEADSET: Vec3 = Vec3::new(0., 0.56, 0.33);
-pub(crate) const BAR: Vec3 = Vec3::new(0., 0.743, 0.282);
-const SADDLE: Vec3 = Vec3::new(0., 0.537, -0.12);
+pub(crate) const BAR: Vec3 = Vec3::new(0., 0.743, 0.292);
+const SADDLE: Vec3 = Vec3::new(0., 0.553, -0.12);
 const CRANK: Vec3 = Vec3::new(0., 0.265, -0.015);
 const THROW: f32 = 0.078;
 

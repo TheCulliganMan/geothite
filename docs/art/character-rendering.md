@@ -247,6 +247,10 @@ slightly. The heel should travel with the pedal as the knee rises. The
 [dynamic saddle-height study](https://pubmed.ncbi.nlm.nih.gov/32022807/)
 compares a still fitting with a moving cyclist. Judge the bend during
 the stroke as well as in a still pose on these shorter, stylized legs.
+Check the reach against [REI's fitting guide](https://www.rei.com/learn/expert-advice/bike-fit.html).
+In profile the elbow should stay soft and the knuckles should remain
+over the rubber grip through steering and braking. Compare differently
+sized riders on the same sheet so both use the same camera scale.
 
 The bike shares the rider's scale, ground anchor, heading and bank.
 Wheel rotation follows distance. The crank has a separate cadence,
