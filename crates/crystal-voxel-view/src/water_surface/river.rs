@@ -6,6 +6,7 @@ use std::f32::consts::TAU;
 use bevy::math::{IVec2, UVec2, Vec2};
 use crystal_core::northstar::shiner;
 use crystal_render_api::trestles::Span;
+use crystal_render_api::winter_scenery::{self, NorthTimber};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use crate::minnesota;
@@ -263,6 +264,25 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
     match (map, bank, x, y) {
         ("MnR02C00R00", "mn_prairie_kanto" | "kanto", 60..=67, 44..=55) => {
             crystal_render_api::trestles::farm_crossing(x, y, block, s.tile_index)
+        }
+        ("MnR05C00R01", "mn_outdoor_headwaters_stairs", 108..=123, 80..=83) => {
+            matches!(
+                winter_scenery::north_timber_source(map, bank, x, y, block, s.tile_index),
+                Some(NorthTimber::Pier)
+            )
+        }
+        // The Young Mississippi boardwalk and Voyageurs causeway
+        // both extend past the banks. Continue only the wetted bays.
+        ("MnR14C00R00", "mn_itasca_thaw", 89..=98, 72..=79)
+        | ("MnR20C00R00", "mn_winter_tamarack", 81..=94, 80..=87) => {
+            winter_scenery::causeway_native_source(map, bank, x, y, block, s.tile_index)
+        }
+        // The shorter Red River crossing is divided at the sheet seam.
+        // Respect the strip of open river in each mixed bridge drawing.
+        ("MnR16C00R00", "mn_prairie_headwaters", 21..=50, 46..=49)
+        | ("MnR16C00R00", "mn_prairie_headwaters", 125..=127, 58..=61)
+        | ("MnR16C01R00", "mn_prairie_headwaters", 0..=2, 58..=61) => {
+            crate::mesh::timber_deck_position(map, IVec2::new(x, y), block, s.tile_index).is_some()
         }
         ("MnR03C00R00", "mn_outdoor_headwaters_stairs", 36..=47, 4..=15)
         | ("MnR05C00R02", "mn_headwaters", 40..=51, 24..=27) => {

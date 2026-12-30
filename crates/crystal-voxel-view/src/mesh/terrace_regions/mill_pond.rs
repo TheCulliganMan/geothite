@@ -11,10 +11,12 @@ use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
 // Half-open source-cell footprints in the final route sheet. Include
 // the buoy lines and the water under all three bridge blocks. Negative
-// rows are on the preceding sheet, where the inlet narrows to one step.
+// rows are on the preceding sheet. Its fishing pier crosses all but the
+// last step of the inlet. Seat the hinge and tip on the same level, since
+// the pier fitter takes the lowest corner anywhere in the drawing.
 const POOL: [[i32; 4]; 9] = [
     [104, -28, 128, -16],
-    [124, -16, 128, -12],
+    [100, -16, 128, -12],
     [108, -12, 128, -4],
     [112, -4, 128, 32],
     [80, 20, 128, 28],

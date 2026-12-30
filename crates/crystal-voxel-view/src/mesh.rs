@@ -76,6 +76,7 @@ mod minnesota_gardens;
 mod minnesota_route_art;
 pub(crate) mod north_shore_life;
 mod prairie_timber;
+pub(crate) use prairie_timber::deck_position as timber_deck_position;
 mod freshwater;
 mod north_exposed_piers;
 mod rapids_quay;

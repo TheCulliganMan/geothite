@@ -8,7 +8,7 @@ mod rails;
 
 /// Board runs on Shiner Lake and the prairie river, including the crossing
 /// that spans the source-map seam. Exclude the animated water half.
-fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
+pub(crate) fn deck_position(map: &str, p: IVec2, block: u16, glyph: u16) -> Option<IVec2> {
     let (bx, bz) = (p.x.div_euclid(4), p.y.div_euclid(4));
     if map == "MnR15C00R00" && bz == 7 && (68..82).contains(&p.x) {
         // The native pier has two repeated middle planking blocks, then
