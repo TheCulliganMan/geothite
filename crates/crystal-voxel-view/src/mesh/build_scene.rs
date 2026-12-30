@@ -993,6 +993,8 @@ fn build_terrain_mesh_internal_with_background(
         claimed_by_tree[i]=true;
         mesh.authored_cells[i] = Some(if cave_enclosure::fixture(frame, original_cells[i]).is_some() {
             "cave:survey"
+        } else if rime::ridge(&frame.map_id, frame.grid_origin.to_array(), original_cells[i]).is_some() {
+            "cave:ice-ridge"
         } else {
             "cave:exterior-rock"
         });

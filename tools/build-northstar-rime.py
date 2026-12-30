@@ -3,6 +3,7 @@
 Blender +Y points north. The upper edge, sides and individual passage
 share the center of the dry square as their local origin.
 """
+from math import cos, sin, tau
 from pathlib import Path
 import random
 import sys
@@ -14,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from northstar_art import MODELS, SOURCE, Work, begin, export, ramp
 from northstar_karst import crag
 
-scene, source, studio = begin("Voyageurs ice shelf")
+scene, source, studio = begin("Voyageurs steps and Superior moraines")
 ice = ramp("Green vein", "182947 214769 286781 438CA0 74B7BE B7DFDE E3F7ED", .33)
 rock = ramp("Iron blue", "18223D 203658 284C68 405F89 6F91BA 98BCD2 CBDCEA")
 wood = ramp("Ash", "482E3B 7B4740 A35F44 C6824E D99A5C F7C977", .65)
@@ -105,12 +106,74 @@ def passage():
     finish(b, .065)
 
 
+def shard(b, x, y, height, angle, radius):
+    # Hexagonal prismatic ice. Most faces share a cleavage plane, a few
+    # split away in an oblique termination above the white fracture ring.
+    colors = (ice[3], ice[4], ice[2], ice[3], ice[4], ice[1])
+    for stage, (h, size) in enumerate([(-.12, .78), (.45, 1.), (.76, .97), (1., .38)]):
+        def cut(k):
+            a = k * tau / 6. + angle
+            dx = radius * cos(a) * size
+            dy = radius * sin(a) * size
+            base = height * h
+            return (x + dx + base * .25 * cos(angle), y + dy + base * .21 * sin(angle),
+                    base + (dx * .53 - dy * .32) * h)
+        ring = b.verts(cut(k) for k in range(6))
+        if stage == 0:
+            b.face(ring[::-1], ice[0])
+        elif stage == 3:
+            b.connect(low, ring, [ice[4 + k % 3] for k in range(6)])
+        else:
+            b.connect(low, ring, list(colors))
+        low = ring
+    b.face(low, ice[6])
+
+
+def ridge(name, index):
+    b = Work(name)
+    # The tall glints sit along the southern face. The low broken edge
+    # uphill leaves the portage behind the rock visible at walking height.
+    mirror = -1 if index % 2 else 1
+    center = (index % 3 - 1) * 2.2
+    crag(b, rng, (0., 0., -1.73), (15.14, 13.93, 8.76),
+         rock, sides=11, cut=.22, tilt=(.07 * mirror, -.094))
+    crag(b, rng, (-2. * mirror, .41, 1.78), (12.64, 10., 7.08),
+         ice if index != 2 else rock, sides=9, tilt=(-.047 * mirror, -.154))
+    for j in range(6):
+        a = (j + .4) * tau / 6
+        r = rng.uniform(3.72, 5.42)
+        x, y = 10.44 * cos(a), 9.47 * sin(a)
+        ice_step(b, x, r, y, -.88, rng.uniform(5.41, 9.7) - y * .22,
+                 rock if (index + j) % 4 else ice, rng.uniform(-.48, .38))
+    # Independent fractures on the shoulders stop short of the corner
+    # so the two adjoining pieces form one serrated moraine.
+    for j in range(15):
+        a = (j + .81) * tau / 15.
+        x, y = 14.54 * cos(a), 14.13 * sin(a)
+        r = rng.uniform(.41, 1.87)
+        crag(b, rng, (x, y, -.23), (r, .76 * r, r * 1.23),
+             rock if j % 3 else ice, a + 1.34, sides=6)
+    x = center + 4.5 * mirror
+    for j, (dx, dy, height, r) in enumerate([
+            (-4.19, -1., 12.37, 2.53), (0., 0., 16.94, 3.26),
+            (2.8, -2.76, 13.18, 2.62), (-2.73, -3.22, 9.91, 2.41),
+            (4.24, 1.81, 11., 1.84)]):
+        if j + index == 4:
+            continue
+        shard(b, x + dx * mirror, dy - 2.61 + center * .56,
+              height + (4.52 if index == 2 else -1.35 * (index % 2)),
+              index * 2.79 + j * 1.36, r)
+    finish(b)
+
+
 for i in range(3):
     drift(i, True)
     drift(i, False)
 passage()
+for i, name in enumerate(("Rift", "Crown", "Moraine", "Splinter")):
+    ridge(name, i)
 export(MODELS / "northstar_geology" / "rime.glb")
 for i, part in enumerate(parts):
-    part.location = ((i % 2) * 24, (i // 2) * -22., 0.)
+    part.location = ((i % 3) * 42, (i // 3) * -40., 0.)
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "rime.blend"), compress=True)

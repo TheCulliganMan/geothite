@@ -1,14 +1,11 @@
 //! Separate the low rock courses from the three stair passages in Voyageurs.
 //! A single part covers one movement square. The back edge of a directional
 //! wall uses only its two northern glyphs, leaving the walking surface clear.
-use std::sync::OnceLock;
-
 use bevy::math::{Quat, Vec3};
 use crystal_render_api::VisualTile;
 
 use super::{EAST, NORTH, Neighborhood, SOUTH, WEST, edges, on_floor};
-use crate::mesh::{GridGeometry, SurfaceMeshData, housewares, ice_ground};
-use crate::model_storage::{include_model, pieces};
+use crate::mesh::{GridGeometry, SurfaceMeshData, housewares, ice_ground, rime};
 
 struct Course {
     name: &'static str,
@@ -71,7 +68,6 @@ pub(in crate::mesh::new_bark) fn append(
     cells: &[&VisualTile],
     neighbors: Neighborhood<'_>,
 ) -> bool {
-    static PARTS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
     let Some(cell) = neighbors[4] else {
         return false;
     };
@@ -86,11 +82,7 @@ pub(in crate::mesh::new_bark) fn append(
     let Some(course) = fit(&neighbors, variant) else {
         return false;
     };
-    let Some(model) = PARTS
-        .get_or_init(|| pieces::read(include_model!("models/northstar_geology/rime.glb"), 20_000))
-        .as_ref()
-        .and_then(|parts| parts.get(course.name))
-    else {
+    let Some(model) = rime::part(course.name) else {
         return false;
     };
     ice_ground::append_blended(out, points, false, g, origin, cells);

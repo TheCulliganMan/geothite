@@ -8,7 +8,7 @@ use crystal_render_api::minnesota_places::{Survey, survey};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use crate::mesh::cave_formations::{Kit, Mount};
-use crate::mesh::{GridGeometry, SurfaceMeshData};
+use crate::mesh::{GridGeometry, SurfaceMeshData, housewares, rime};
 
 // Four independent ice lanes identify a freestanding turning pillar.
 // Keep a solid stop across its full native 2x2 movement footprint.
@@ -83,12 +83,22 @@ pub(super) fn append(
     let mut fitted = HashSet::new();
     let Some(cells) = ordered else { return fitted };
     let map = frame.map_id.as_ref();
-    if !map.starts_with("MnR") || !(map.ends_with("B1F") || map.ends_with("B2F")) {
+    let superior = matches!(map, "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F");
+    if !superior && !(map.starts_with("MnR") && (map.ends_with("B1F") || map.ends_with("B2F"))) {
         return fitted;
     }
     for &i in voids {
         let tile = cells[i];
         if tile.source.subtile_column != 0 || tile.source.subtile_row != 0 {
+            continue;
+        }
+        if superior {
+            if let Some(piece) = rime::ridge(map, frame.grid_origin.to_array(), tile) {
+                let (w, _, n, _) = g.bounds(i % g.width, i / g.width);
+                let at = Vec3::new(w + 2. * g.tile_width, 0., n + 2. * g.tile_height);
+                housewares::place(out, piece, at, housewares::unit(g), Quat::IDENTITY, false);
+                fitted.extend((0..16).map(|j| i + j / 4 * g.width + j % 4));
+            }
             continue;
         }
         if ice_stop(out, g, cells, i, map) {

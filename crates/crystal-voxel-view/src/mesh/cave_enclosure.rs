@@ -380,10 +380,12 @@ pub(super) fn build(
         // instruments and wall segments keep their stone foundations.
         if ice && fitted.contains(&i)
             && let Some(cells) = ordered.as_deref()
-            && cells[i].source.metatile_id == 0x47
+            && (cells[i].source.metatile_id == 0x47
+                || matches!(frame.map_id.as_ref(), "MnSuperiorIceCave1F" | "MnSuperiorIceCaveB1F"))
         {
+            let on_ice = cells[i].source.metatile_id == 0x47;
             super::ice_ground::append_blended(
-                &mut out, base.map(|p| p.to_array()), true, g, origin, cells,
+                &mut out, base.map(|p| p.to_array()), on_ice, g, origin, cells,
             );
             continue;
         }

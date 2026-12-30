@@ -198,6 +198,7 @@ mod gym_scenery;
 mod hall_machine;
 #[path = "mesh/ice_ground.rs"]
 mod ice_ground;
+mod rime;
 #[path = "mesh/ice_shacks.rs"]
 mod ice_shacks;
 #[path = "mesh/ice_shelf.rs"]
