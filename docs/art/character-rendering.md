@@ -286,6 +286,12 @@ The lower hand slides up the shaft for reach. The trainer sweeps from bow
 to stern to turn away from the paddle, or from stern to bow to turn toward
 it. The blade leaves a ripple without a forward wake.
 
+Under way, turning away from the paddle widens the loaded part of the
+stroke. To turn toward the paddle, the trainer rolls the top grip and
+pries outward near the hip, following the guide's J stroke. The hand
+on the shaft can slide slightly for reach. Both turns return to the
+same feathered recovery. Compare `corner` and `corner-left` from above.
+
 The rider and hull rock around the waterline together. The field renderer
 uses that same roll and lift when it finds the blade's intersection with
 the water. The bow, stern and blade feed the map's ripple field. When
@@ -322,7 +328,8 @@ with `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=1` and
 poses follow one continuous stroke history. The plane on the sheet
 shows blade clearance. Only the field renderer has the water simulation.
 Use `turn` and `turn-right` for the two stationary sweeps. The canoe also
-accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `reverse` and `land`.
+accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `corner-left`,
+`reverse` and `land`.
 
 For the waterline at gameplay scale, use the location renderer on a clear
 water tile. The camera uses the requested tile and direction in both

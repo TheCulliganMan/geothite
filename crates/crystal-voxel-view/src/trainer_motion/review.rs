@@ -174,6 +174,7 @@ impl Transition {
                 "turn" => (Standing, Standing, Vec2::NEG_X),
                 "turn-right" => (Standing, Standing, Vec2::X),
                 "corner" => (Walking, Walking, Vec2::X),
+                "corner-left" => (Walking, Walking, Vec2::NEG_X),
                 "reverse" => (Walking, Walking, Vec2::Y),
                 _ => panic!("unknown canoe movement for the character reviewer: {name}"),
             };
@@ -208,7 +209,11 @@ impl Transition {
         let mut cells = [Cell::default(); 8];
         let mut foot = Vec2::ZERO;
         // Arrive at the change of input with the blade in the water.
-        let warmup = if self.from == Mode::Canoe { 19 } else { 42 };
+        let warmup = match self.from {
+            Mode::Canoe if self.before == Walking && self.facing.x != 0. => 12,
+            Mode::Canoe => 19,
+            _ => 42,
+        };
         let mut departure = [Frame::default(); 2];
         let mut bank = None;
         for tick in 1..=warmup + self.frames[7] {

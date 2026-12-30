@@ -28,12 +28,12 @@ impl PaddleStroke {
 
     /// Sample a full turn in radians, blending from a quiet hold to a full stroke.
     pub(crate) fn sample(phase: f32, weight: f32) -> Self {
-        Self::forward(phase, weight, 0.)
+        Self::forward(phase, weight, 0., 0.)
     }
 
     /// Extra power comes from reaching farther with the shoulders and
     /// loading the blade deeper through the drive. Keep the same grips.
-    pub(crate) fn forward(phase: f32, weight: f32, power: f32) -> Self {
+    pub(crate) fn forward(phase: f32, weight: f32, power: f32, turn: f32) -> Self {
         let weight = weight.clamp(0., 1.);
         // Move through the loaded part of the stroke more quickly. Ease out
         // of the water and take the extra time to turn the blade edge-on.
@@ -66,7 +66,7 @@ impl PaddleStroke {
             * Quat::from_rotation_x(-0.113 + 0.022 * reach);
         let rock = Quat::from_rotation_z(-0.023 * drive + 0.012 * recover - 0.013 * load)
             * Quat::from_rotation_x(0.008 * reach);
-        Self {
+        let mut stroke = Self {
             paddle,
             shaft,
             grip_spacing: 0.275,
@@ -76,7 +76,34 @@ impl PaddleStroke {
             sway: Vec2::new(weight * (1. + 0.64 * sin) + 0.31 * reach, weight * sin - 0.34 * reach),
             rock,
             lift: 0.004 * recover - 0.005 * drive - 0.003 * load,
+        };
+        if drive > 0. && turn != 0. {
+            stroke.steer_blade(turn, drive, cos);
         }
+        stroke
+    }
+
+    /// A sweep turns away from the paddle. To turn toward it, rotate
+    /// the working face out and pry at the hip late in the pull. The
+    /// upper wrist follows the T-grip while the shaft rolls in the lower
+    /// hand. Both strokes ease out before the airborne recovery.
+    fn steer_blade(&mut self, turn: f32, drive: f32, reach: f32) {
+        let sweep = (-turn).max(0.) * drive;
+        let aft = ((0.12 - reach) / 0.58).clamp(0., 1.);
+        let pry = turn.max(0.) * drive * aft * aft * (3. - 2. * aft);
+        let open = 0.148 * sweep + 0.116 * pry;
+        // Lower the grip as the shaft inclines so the blade stays loaded.
+        // Rotate about the grip, leaving the shaft's fore-aft travel intact.
+        self.paddle.translation += Vec3::new(0.012 * sweep, -0.32 * open, 0.);
+        let lean = Quat::from_rotation_z(open);
+        self.shaft = lean * self.shaft;
+        self.paddle.rotation = lean * self.paddle.rotation * Quat::from_rotation_y(-1.29 * pry);
+        self.grip_spacing -= 0.022 * sweep + 0.008 * pry;
+        self.torso = Quat::from_rotation_z(-0.35 * open)
+            * Quat::from_rotation_y(0.14 * pry - 0.12 * reach * sweep)
+            * self.torso;
+        self.rock = Quat::from_rotation_z(-0.071 * open) * self.rock;
+        self.sway.x += 0.52 * sweep + 0.35 * pry;
     }
 
     /// Rest the shaft across the near rail until the rider can take
@@ -260,6 +287,28 @@ mod tests {
     use super::*;
     use crate::bicycle;
     use std::f32::consts::TAU;
+
+    #[test]
+    fn loaded_turns_have_different_blade_paths_and_a_shared_recovery() {
+        let stroke = |phase, turn| PaddleStroke::forward(phase, 1., 0., turn);
+        let tip = |p: PaddleStroke| {
+            p.paddle_transform().transform_point(Vec3::NEG_Y * PaddleStroke::LENGTH)
+        };
+        let catch = stroke(1.2, 0.);
+        let wide = stroke(1.2, -1.);
+        assert!(tip(wide).x > tip(catch).x + 0.075);
+        assert!(wide.immersion(0.).is_some());
+        assert_eq!(tip(stroke(1.2, 1.)), tip(catch));
+        let exit = stroke(1.82, 1.);
+        let regular = stroke(1.82, 0.);
+        assert!(exit.immersion(0.).is_some());
+        assert!(tip(exit).x > tip(regular).x + 0.04);
+        let blade = exit.shaft.inverse() * exit.paddle.rotation;
+        assert!((blade * Vec3::NEG_Z).x > 0.6, "working face turns outward");
+        for turn in [-1., 1.] {
+            assert_eq!(tip(stroke(4.9, turn)), tip(stroke(4.9, 0.)));
+        }
+    }
 
     #[test]
     fn canoe_paddle_clears_the_rail_and_only_drives_aft_underwater() {

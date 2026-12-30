@@ -187,6 +187,7 @@ fn paddle_pose(stroke: PaddleStroke, casting: bool) -> Transform {
 pub(super) struct Cycle {
     phase: f32,
     effort: f32,
+    steering: f32,
     pulling: bool,
     sweep: Option<Sweep>,
 }
@@ -271,7 +272,27 @@ impl Cycle {
         let power = paddle_power(motion.speed);
         let cadence = 0.67 + 0.084 * motion.speed.min(6.) + 0.146 * power;
         self.phase = (self.phase + TAU * cadence * self.effort * dt).rem_euclid(TAU);
-        let mut stroke = PaddleStroke::forward(self.phase, self.effort, power);
+        // The gaze can arrive at the new heading before the blade reaches
+        // the hip. Carry that turn into the drive, but respond immediately
+        // to a change of direction. A pivot from rest has its own sweep.
+        if self.sweep.is_some() || self.effort == 0. {
+            self.steering = 0.;
+        } else {
+            let goal = (motion.turn_lead / 0.41).clamp(-1., 1.);
+            let loading = goal.abs() > self.steering.abs() || self.steering * goal < 0.;
+            let response = if loading {
+                22.
+            } else if self.pulling {
+                6.5
+            } else {
+                4.2
+            };
+            self.steering += (goal - self.steering) * (1. - (-response * dt).exp());
+            if self.steering.abs() < 0.0001 {
+                self.steering = 0.;
+            }
+        }
+        let mut stroke = PaddleStroke::forward(self.phase, self.effort, power, self.steering);
         if let Some(sweep) = self.sweep {
             stroke = sweep.pose(stroke);
         }
