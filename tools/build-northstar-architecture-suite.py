@@ -4,7 +4,9 @@ Editable Blender/GLB proof and canonical static mesh exports.
 from pathlib import Path
 source=Path(__file__).with_name('build-northstar-signature-interiors.py').read_text()
 clinic=Path(__file__).with_name('build-northstar-clinic-suite.py').read_text()
-exec(compile(clinic.split('def heal():')[0],str(Path(__file__)),'exec'))
+# Only import the shared modeling helpers. A renamed entry point must
+# never run the clinic exports inside another collection's scene.
+exec(compile(clinic[:clinic.index('def service():')],str(Path(__file__)),'exec'))
 for n,col in {'night_stone':(.105,.17,.24),'slate':(.25,.34,.41),'deep_blue':(.095,.23,.36),'storm_blue':(.24,.43,.57),'mist':(.49,.64,.70),'cold_white':(.79,.86,.86),'bronze':(.53,.31,.12),'gold':(.84,.60,.23),'iron_dark':(.092,.11,.13),'iron_grey':(.34,.40,.42),'iron_blue':(.15,.25,.31),'warm_stone':(.42,.27,.19),'brick':(.48,.23,.15),'fire':(.99,.42,.065),'hot':(1.,.79,.21),'coal':(.10,.075,.06),'ice_teal':(.12,.42,.46),'signal_green':(.22,.84,.62),'copper':(.66,.29,.14)}.items():
  m=bpy.data.materials.new(n);m.diffuse_color=(*col,1.);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*col,1.);p.inputs['Roughness'].default_value=.35 if n in ('bronze','gold','iron_grey','copper') else .62;p.inputs['Metallic'].default_value=.62 if n in ('bronze','gold','iron_grey','copper') else .0
  if n in ('fire','hot','signal_green'):p.inputs['Emission Color'].default_value=(*col,1.);p.inputs['Emission Strength'].default_value=.35

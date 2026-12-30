@@ -3,7 +3,9 @@ heritage fixtures. Real Blender models calibrated to inspected native rooms."""
 from pathlib import Path
 source=Path(__file__).with_name('build-northstar-signature-interiors.py').read_text()
 clinic=Path(__file__).with_name('build-northstar-clinic-suite.py').read_text()
-exec(compile(clinic.split('def heal():')[0],str(Path(__file__)),'exec'))
+# Only import the shared modeling helpers. A renamed entry point must
+# never run the clinic exports inside another collection's scene.
+exec(compile(clinic[:clinic.index('def service():')],str(Path(__file__)),'exec'))
 for n,col in {'steel_dark':(.13,.23,.27),'clinical_linen':(.74,.83,.84),'cot_teal':(.10,.45,.47),'test_grey':(.46,.57,.60),'manufacture_cyan':(.15,.53,.60),'polymer':(.73,.83,.81),'warning_gold':(.91,.62,.13),'copper_wire':(.61,.29,.12),'wood_dark':(.21,.095,.042),'wood_honey':(.55,.31,.13),'wood_lite':(.75,.51,.25),'museum_glass':(.14,.38,.40),'heritage_paper':(.89,.79,.60),'map_water':(.15,.47,.60),'map_green':(.36,.52,.25),'iron_old':(.24,.28,.28),'bark':(.34,.18,.08),'log_end':(.70,.43,.19)}.items():
  m=bpy.data.materials.new(n);m.diffuse_color=(*col,1.);m.use_nodes=True;p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=(*col,1.);p.inputs['Roughness'].default_value=.33 if n in ('steel_dark','test_grey','iron_old','museum_glass') else .56;p.inputs['Metallic'].default_value=.50 if n in ('steel_dark','test_grey','iron_old') else 0;materials[n]=m
 
