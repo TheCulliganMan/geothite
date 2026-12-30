@@ -293,6 +293,7 @@ pub fn causeway_native_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16
     if matches!(block, 1 | 0x81 | 0x82 | 0xcf | 0xd1 | 0xd2 | 0xd6 | 0xd7)
         && super::trestles::Span::on(map, bank).is_some_and(|span| span.matches(x, y, block, glyph))
         || super::trestles::return_rail(map, bank, x, y, block, glyph)
+        || super::trestles::pine_rail(map, bank, [x, y], block, glyph).is_some()
     {
         return true;
     }
