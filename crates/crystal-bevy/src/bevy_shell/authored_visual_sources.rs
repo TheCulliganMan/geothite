@@ -760,15 +760,18 @@ pub(super) fn shore_support(
         };
         if let Some(bank) = outlet {
             let channel = trestles::channel(map, tileset, [x, y], block, glyph);
+            let col = x.rem_euclid(4) as u8;
+            let row = y.rem_euclid(4) as u8;
+            let ripple = block == 0x8f && farm_ripple(col, row, glyph);
             let tile = if x == 60 || (x == 67 && y == 56) { 0x33 } else { 0x14 };
-            if !channel && glyph != tile {
+            if !channel && !ripple && glyph != tile {
                 return false;
             }
             *source = VisualTileSource {
                 tileset_id: Arc::from("kanto"),
                 metatile_id: bank,
-                subtile_column: x.rem_euclid(4) as u8,
-                subtile_row: y.rem_euclid(4) as u8,
+                subtile_column: col,
+                subtile_row: row,
                 tile_index: u16::from(tile),
             };
             return true;
@@ -822,6 +825,15 @@ pub(super) fn shore_support(
     true
 }
 
+// One painted ripple occupies the central four cells of the west
+// outlet. They share the same live water plane as the rest of the ditch.
+fn farm_ripple(col: u8, row: u8, glyph: u8) -> bool {
+    matches!(
+        (col, row, glyph),
+        (1, 1, 0xd4) | (2, 1, 0xd3) | (1, 2, 0xd2) | (2, 2, 0xd1)
+    )
+}
+
 /// The lake paintings are static on the LCD. In 3D the water material needs
 /// both the original water shape and a real frame from the local ripple cycle.
 /// Preserve the bank and deck art even where it shares a painted water block.
@@ -851,8 +863,12 @@ pub(super) fn boundary_water(
             | ("mn_winter_iron_range" | "mn_winter_tamarack", 0x3c | 0x4c)
             | ("mn_itasca_thaw" | "mn_tamarack_thaw", 0x4c)
     );
-    let water = if sheet == "mn_prairie_kanto" && glyph == 0x33
-        && shape.tileset_id.as_ref() == "kanto" && matches!(shape.metatile_id, 0x65 | 0x2d)
+    let outlet = match shape.metatile_id {
+        0x65 => glyph == 0x33 || farm_ripple(shape.subtile_column, shape.subtile_row, glyph),
+        0x2d => glyph == 0x33,
+        _ => false,
+    };
+    let water = if sheet == "mn_prairie_kanto" && shape.tileset_id.as_ref() == "kanto" && outlet
     {
         0x43
     } else if (fascia || sheet == "mn_boundary_safari")
