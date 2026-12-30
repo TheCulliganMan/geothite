@@ -7,7 +7,7 @@ use std::f32::consts::FRAC_PI_2;
 use bevy::math::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::{Edge, deck, granite, natural};
+use super::{Edge, deck, granite, lake_margin, natural};
 use crate::mesh::new_bark::{ledge_finish, meadow_noise};
 use crate::mesh::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_quad_colors};
 use crate::minnesota::{self, habitat::Habitat};
@@ -18,6 +18,7 @@ struct Turn {
     axes: [Vec3; 2],
     lift: Vec3,
     pocket: bool,
+    northern: bool,
 }
 
 impl Turn {
@@ -27,7 +28,12 @@ impl Turn {
         let angle = (if self.pocket { t } else { 3. * t - 1. }) * FRAC_PI_2;
         let (sin, cos) = angle.sin_cos();
         let ends = (t * 2. - 1.).abs();
-        let reach = if self.pocket {
+        let reach = if self.northern {
+            // Broader spits continue the exposed margin through the bend.
+            // Both ends remain inside the confirmed liquid quadrant.
+            let middle = if self.pocket { 0.56 } else { 0.66 };
+            middle + (0.94 - middle) * ends * ends
+        } else if self.pocket {
             0.37 + 0.49 * ends * ends
         } else {
             0.42 + 0.43 * ends.powi(4)
@@ -123,9 +129,10 @@ pub(super) fn append(
             let at = cells[i];
             let map = frame.scenery_map_at(at.column, at.row);
             let region = minnesota::chunk(map).unwrap_or(map);
-            if !matches!(
+            let northern = lake_margin::northern(map);
+            if !northern && !matches!(
                 region,
-                "MnBrainerd" | "MnBoundaryWaters" | "MnBoundarySafari" | "MnDetroitLakes"
+                "MnBrainerd" | "MnBoundarySafari" | "MnDetroitLakes"
                     | "MnBemidji" | "MnMilleLacs" | "MnLakeItasca" | "MnLeechLake"
                     | "MnR03" | "MnR06" | "MnR07" | "MnR11" | "MnR18" | "MnR19"
             ) {
@@ -151,7 +158,9 @@ pub(super) fn append(
                     claim.is_none() && !minnesota::rapids(&tile.source)
                         && *liquid.get_or_insert(height) == height
                 } else {
-                    natural(tile, shapes[j], claim) && *bank.get_or_insert(height) == height
+                    (natural(tile, shapes[j], claim)
+                        || northern && crate::mesh::strata::dry_contact(tile, shapes[j], claim))
+                        && *bank.get_or_insert(height) == height
                 }
             });
             let (Some(level), Some(dry)) = (liquid, bank) else { continue };
@@ -204,6 +213,7 @@ pub(super) fn append(
                 axes,
                 lift: Vec3::Y * lip,
                 pocket,
+                northern,
             };
             let point = cell.as_vec2().to_array();
             let seed = meadow_noise(point[0] + 31., point[1] - 41.) + 0.5;

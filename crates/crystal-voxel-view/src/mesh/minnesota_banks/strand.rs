@@ -12,6 +12,8 @@ mod coves;
 mod high_falls;
 #[path = "iron_shore_source.rs"]
 mod iron_shore_source;
+#[path = "lake_margin.rs"]
+mod lake_margin;
 #[path = "leech_rod_source.rs"]
 mod leech_rod_source;
 #[path = "mankato_pond_source.rs"]
@@ -367,6 +369,10 @@ fn dress(
     let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
     let [ox, oz] = minnesota::habitat::origin(map);
     let (x, z) = (x + ox, z + oz);
+    if edge.rise <= 0.24 && lake_margin::northern(map) {
+        lake_margin::append(mesh, edge, [x, z], area, snow, grid, origin);
+        return;
+    }
     if minnesota::chunk(map) == Some("MnBoundarySafari")
         && preserve::shelf(mesh, edge, [x, z], area, snow, grid, origin)
     {
@@ -867,11 +873,11 @@ fn deck(map: &str, cell: IVec2) -> bool {
 }
 
 fn wooded_edge(map: &str, p: IVec2) -> bool {
-    if matches!(map, "MnBlueClayHollow" | "MnRootHollow" | "MnWillowInlet") {
+    if lake_margin::northern(map) {
         return true;
     }
     match minnesota::chunk(map) {
-        Some("MnR06" | "MnR07" | "MnR08") => true,
+        Some("MnR06" | "MnR07") => true,
         Some("MnR11") => crate::mesh::terrace_regions::shore_rounding::graded(map, p),
         _ => false,
     }
@@ -1208,15 +1214,15 @@ pub(in crate::mesh) fn finish(
     high_falls::append(mesh, frame, cells, shapes, grid);
     agate_beds::append(mesh, frame, cells, shapes, grid);
     crate::mesh::north_shore_life::append(mesh, frame, cells, shapes, grid);
-    // At the Headwaters the lake freezes around the same stone
+    // Northern lakes freeze around the same stone
     // foundations. Keep holes, huts and the gaps beneath piers clear.
     let ice = |i: usize| {
         let t = cells[i];
-        t.source.tileset_id.as_ref() == "mn_live_ice"
-            && matches!(
-                minnesota::chunk(frame.scenery_map_at(t.column, t.row)),
-                Some("MnR06" | "MnR07")
-            )
+        if t.source.tileset_id.as_ref() != "mn_live_ice" {
+            return false;
+        }
+        let map = frame.scenery_map_at(t.column, t.row);
+        matches!(minnesota::chunk(map), Some("MnR06" | "MnR07")) || lake_margin::northern(map)
     };
     let open = |i: usize| {
         (shapes[i] == CellShape::Water || ice(i))
@@ -1389,6 +1395,15 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
+            if frozen && lake_margin::northern(map) && edge.rise <= 0.24 {
+                let point = cell.as_vec2();
+                let chart = point + Vec2::from_array(minnesota::habitat::origin(map));
+                lake_margin::append(
+                    &mut mesh.solid, &edge, chart.to_array(), Habitat::at(map, point.to_array()),
+                    true, grid, origin,
+                );
+                continue;
+            }
             if frozen {
                 frozen_rim(&mut mesh.solid, &edge, cell, grid, origin);
                 continue;
