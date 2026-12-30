@@ -1940,6 +1940,7 @@ fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
     // Long translucent strands on the descent. Reserve the round
     // bubbles for the rebound at the foot of the fall.
     let veil = smoothstep(0.28, 0.78, fold * 0.54 + stream * 0.46 + 0.079 * surge);
+    var sheet = impact;
     var foam = 0.08 + veil * 0.44 + front * 0.059 + bead * 0.23
         + gleam * (0.15 + bead * 0.19);
     if reach.spillway {
@@ -1948,16 +1949,20 @@ fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
         let across = clamp(reach.course.x / reach.half_width, -1.0, 1.0);
         let lip = (0.045 + 0.21 * across * across) * reach.drop_length;
         let below = reach.past_lip - lip + 0.07 * curl - pressure * 0.16;
-        let glint = 1.0 - smoothstep(0.035, 0.15 + pixel, abs(below));
-        let air = smoothstep(0.16, 3.65, below + 0.78 * (stream - 0.5) + 0.25 * surge);
+        // Leave the water upstream of the arc glossy. Only the tops of
+        // moving folds catch the light as they tip over the edge.
+        sheet *= smoothstep(-0.53, 0.08, below);
+        let roll = smoothstep(0.18, 0.80, 0.48 * fold + 0.41 * bead + 0.27 * front);
+        let glint = 1.0 - smoothstep(0.015, 0.10 + 0.16 * roll + pixel, abs(below));
+        let air = smoothstep(0.14, 3.44, below + 0.93 * (stream - 0.5) + 0.29 * surge);
         let ribs = smoothstep(0.31, 0.83, stream + 0.21 * drift);
-        foam = glint * (0.59 + 0.25 * bead) + 0.04 + 0.20 * gleam
-            + air * (0.14 + 0.27 * veil + 0.28 * ribs + 0.13 * front);
+        foam = glint * (0.12 + 0.76 * roll) + 0.026 + air * (0.09 + 0.31 * veil
+            + 0.31 * ribs + 0.12 * front + gleam * (0.06 + 0.23 * bead));
     }
     let crest = smoothstep(0.24, 0.81, tuft + 0.25 * surge + 0.17 * bead);
     let boil = 0.26 + crest * 0.53 + rim * fine * 0.18 + bead * 0.10;
-    let cover = smoothstep(0.0, 1.0, impact * (0.82 + 0.37 * eddy)
-        + (tuft - 0.5) * 0.31 * impact);
+    let cover = smoothstep(0.0, 1.0, sheet * (0.82 + 0.37 * eddy)
+        + (tuft - 0.5) * 0.31 * sheet);
     let froth = clamp(mix(foam, boil, pool) + pressure * 0.39 + contact.y * 0.37, 0.0, 1.0);
     return vec3<f32>(cover, froth, stream);
 }
