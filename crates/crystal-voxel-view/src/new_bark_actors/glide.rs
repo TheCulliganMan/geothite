@@ -42,7 +42,7 @@ impl Glide {
         if now.walk_weight > 0. {
             let minimum = if rig.studio.is_some() { beats * 0.5 } else { beats };
             let distance = 0.5 * (pace(previous) + pace(now)) * scale.square / scale.model * dt;
-            let arc = rig.locomotion_phase_delta(distance, dt).max(TAU * minimum * dt);
+            let arc = rig.locomotion_phase_delta(distance, dt, 0.).max(TAU * minimum * dt);
             self.phase = (self.phase + arc).rem_euclid(TAU);
         }
         // A change in forward speed pitches the chest. Bank with the

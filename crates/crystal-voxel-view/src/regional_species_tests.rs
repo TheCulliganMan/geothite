@@ -77,7 +77,7 @@ fn check_skin(rig: &SpeciesRig) {
         }
         assert!(motion > 0.001, "{name} static {clip:?}");
     }
-    let phase = rig.locomotion_phase_delta(0.1, 0.1);
+    let phase = rig.locomotion_phase_delta(0.1, 0.1, 1.);
     rig.sample_locomotion(0.7, phase, 1., &mut pose);
     assert!(pose.iter().all(|joint| joint.to_matrix().is_finite()));
     rig.sample_swimming(0.7, phase, 1., &mut pose);

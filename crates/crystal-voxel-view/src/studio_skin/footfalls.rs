@@ -21,6 +21,16 @@ pub(super) struct Footfalls {
     roots: Vec<(usize, u8, f32)>,
 }
 
+fn ease(x: f32) -> f32 {
+    let t = x.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+/// Match the change in contact timing to the change in stride frequency.
+pub(super) fn gallop(speed: f32) -> f32 {
+    ease((speed - 8.) / 5.)
+}
+
 impl Footfalls {
     /// Associate each paw with its own children and nearby flexible leg
     /// sections. Only retime a take with four distinct, lifting supports.
@@ -115,15 +125,11 @@ impl Footfalls {
     /// trot at ordinary trail speed. Vary the timing around each paw's own
     /// peak so a change of pace never starts a second clock.
     pub(super) fn phases(&self, cycle: f32, speed: f32) -> [f32; 4] {
-        let ease = |x: f32| {
-            let t = x.clamp(0., 1.);
-            t * t * (3. - 2. * t)
-        };
         // The controller covers a square in eight ticks on foot and four
         // at a run. Slow analog travel spreads the diagonals into four
         // contacts. At a run the forefeet and hindfeet land in succession.
         let walk = 1. - ease((speed - 2.) / 4.);
-        let gallop = ease((speed - 8.) / 5.);
+        let gallop = gallop(speed);
         std::array::from_fn(|i| {
             let end = if i < 2 { 1. } else { -1. };
             let side = if i % 2 == 0 { 1. } else { -1. };

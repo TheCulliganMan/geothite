@@ -121,9 +121,11 @@ impl Motion {
         dt: f32,
         rig: &crate::species_rig::SpeciesRig,
         gait: Option<crate::regional_species::Gait>,
+        variable_stride: bool,
     ) {
         let distance = foot.distance(self.last_world_foot);
         let phase = self.phase;
+        let previous_speed = self.speed;
         // A published step may span several renders. Apply the species'
         // cadence limit to that entire interval before advance resets it.
         // A fresh start cannot spend time accumulated while standing still.
@@ -142,7 +144,13 @@ impl Motion {
             scale.model
         };
         if distance.is_finite() && distance <= square * 1.5 {
-            self.phase_arc = rig.locomotion_phase_delta(distance / scale.model, interval);
+            let ground_speed = if variable_stride && gait == Some(crate::regional_species::Gait::Bound) {
+                (previous_speed + self.speed) * 0.5
+            } else {
+                0.
+            };
+            self.phase_arc =
+                rig.locomotion_phase_delta(distance / scale.model, interval, ground_speed);
             self.phase = (phase + self.phase_arc).rem_euclid(TAU);
         }
     }
@@ -702,7 +710,7 @@ impl WorldPokemonSkin {
                 travel.gait
             }
         });
-        self.motion.advance_pokemon(foot, actor.facing, scale, delta, self.rig, gait);
+        self.motion.advance_pokemon(foot, actor.facing, scale, delta, self.rig, gait, expressive_turn);
         // Only the sampled pose changes. Never advance the actor, a
         // visitor or a mounted rider beyond the authoritative frame.
         let continuous = foot.distance(previous.last_world_foot) <= scale.square * 1.5;
@@ -6531,12 +6539,12 @@ mod tests {
         let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
         for i in 1..=5 {
             let foot = Vec2::X * (8. * i as f32);
-            motion.advance_pokemon(foot, Some(Vec2::X), scale, 0.05, &rig, gait);
+            motion.advance_pokemon(foot, Some(Vec2::X), scale, 0.05, &rig, gait, true);
             assert!(motion.phase_arc > 0.);
             assert_eq!(motion.last_world_foot, foot);
         }
         assert!(motion.walk_weight > 0.9);
-        motion.advance_pokemon(Vec2::ZERO, Some(Vec2::Y), scale, 0.05, &rig, gait);
+        motion.advance_pokemon(Vec2::ZERO, Some(Vec2::Y), scale, 0.05, &rig, gait, true);
         assert_eq!(motion.phase, 0.);
         assert_eq!(motion.walk_weight, 0.);
     }
@@ -6564,8 +6572,8 @@ mod tests {
                     }
                     let previous = sparse;
                     let size = CreatureScale { square: scale, model: scale };
-                    continuous.advance_pokemon(foot, Some(Vec2::X), size, dt, &rig, gait);
-                    sparse.advance_pokemon(published, Some(Vec2::X), size, dt, &rig, gait);
+                    continuous.advance_pokemon(foot, Some(Vec2::X), size, dt, &rig, gait, true);
+                    sparse.advance_pokemon(published, Some(Vec2::X), size, dt, &rig, gait, true);
                     let pose = playback.sample(&previous, &sparse, dt);
                     if tick > interval * 2 {
                         let advance = (pose - last_pose).rem_euclid(TAU);

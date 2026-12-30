@@ -797,10 +797,16 @@ fn motion_limbs(rig: &SpeciesRig) -> Vec<MotionLimb> {
 
 impl SpeciesRig {
     /// Tiny prolegs must not turn map-speed travel into a strobing 30 Hz gait.
-    /// Slow travel remains distance driven; faster travel uses a readable trot.
-    pub(crate) fn locomotion_phase_delta(&self, distance: f32, delta: f32) -> f32 {
+    /// Distance is measured in model units. Ground speed in squares per
+    /// second selects the same trot or gallop as the individual feet.
+    pub(crate) fn locomotion_phase_delta(
+        &self,
+        distance: f32,
+        delta: f32,
+        ground_speed: f32,
+    ) -> f32 {
         let frequency = if let Some(performance) = &self.studio {
-            performance.cycles_per_second()
+            performance.cycles_per_second(ground_speed)
         } else if regional_species::is_regional_species(self.species.name()) {
             2.8
         } else {
@@ -1148,7 +1154,7 @@ mod tests {
             for hz in [9, 30, 60] {
                 let dt = 1. / hz as f32;
                 let cycles = (0..hz)
-                    .map(|_| rig.locomotion_phase_delta(4. * dt, dt) / TAU)
+                    .map(|_| rig.locomotion_phase_delta(4. * dt, dt, 4.) / TAU)
                     .sum::<f32>();
                 assert!(cycles <= 4.001, "{name} gait aliases at {hz} Hz");
                 if let Some(previous) = previous {
@@ -1157,7 +1163,8 @@ mod tests {
                 previous = Some(cycles);
             }
             let slow_distance = rig.walk_cycle * 0.01;
-            assert!((rig.locomotion_phase_delta(slow_distance, 0.1) - TAU * 0.01).abs() < 0.00001);
+            let arc = rig.locomotion_phase_delta(slow_distance, 0.1, slow_distance / 0.1);
+            assert!((arc - TAU * 0.01).abs() < 0.00001);
         }
     }
 

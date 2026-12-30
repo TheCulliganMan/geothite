@@ -176,7 +176,17 @@ middle stride so the neutral end keys cannot interrupt a raised paw.
 The head and tail retain the whole two-stride performance. Only studio
 figures with four independently lifting supports receive this treatment.
 
+Compare the [accelerometer and high-speed camera study of galloping dogs](https://www.mdpi.com/1424-8220/19/20/4379)
+with [Hudson, Corr and Wilson's stance measurements](https://doi.org/10.1242/jeb.066720).
+As the diagonals separate, the stride limit rises from 2.8 to 3.5
+strides per second. This is a timing reference for the quickest part
+of a run. The map distance still limits every step. A slowing partner
+returns to a trot without resetting either foot.
+
 Look at the lowest claw against a floorboard as the shoulder passes it.
+On a straight run each descending paw reaches ahead before it takes
+weight. That gives it more room to move back during the short stance.
+The reach eases out in a sharp turn so the paw follows the new heading.
 During contact the lower leg cancels the actual turn and translation of
 the body. The correction tapers toward the shoulder. The paw releases at
 lift or when the next map sample would put it beyond the leg's reach.

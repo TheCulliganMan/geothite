@@ -7,6 +7,7 @@ use bevy::prelude::{Mat4, Quat, Transform, Vec3};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::{Bounds, Focus, Joint};
+use super::footfalls::gallop;
 use super::{Boundary, Performance};
 use crate::regional_species::{Gait, HopPose, PawSteps};
 use crate::species_rig::SpeciesRig;
@@ -216,12 +217,13 @@ impl Performance {
         }
     }
 
-    pub(in crate::species_rig) fn cycles_per_second(&self) -> f32 {
+    pub(in crate::species_rig) fn cycles_per_second(&self, ground_speed: f32) -> f32 {
         let beats = match self.gait {
             Gait::Hop => 2.3,
             Gait::Wing => 3.2,
             Gait::Swim | Gait::Slide => 2.4,
             Gait::Hover => 1.8,
+            Gait::Bound if self.has_footfalls() => 2.8 + 0.7 * gallop(ground_speed),
             Gait::Step | Gait::Bound => 2.8,
         };
         beats / BEATS
