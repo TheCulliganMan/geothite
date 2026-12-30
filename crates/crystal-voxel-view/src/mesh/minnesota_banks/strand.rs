@@ -985,6 +985,11 @@ fn wooded_edge(map: &str, p: IVec2) -> bool {
 }
 
 fn natural(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> bool {
+    // A fallen cedar owns the whole forest-floor plot beneath it. At
+    // the edge the soil still meets the lake, including through the ice.
+    if claim == Some(crate::mesh::fallen_cedar::LABEL) {
+        return !tile.priority;
+    }
     if tile.priority
         || !matches!(
             claim,
