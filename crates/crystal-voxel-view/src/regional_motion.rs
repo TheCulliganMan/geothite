@@ -117,6 +117,12 @@ fn bank(pose: &mut [Transform], rotation: Quat, shift: Vec3) {
     }
 }
 
+/// Keep both ends of each wing together as the body banks under the head.
+pub(crate) fn bank_in_turn(pose: &mut [Transform], chest: Quat, level: Quat) {
+    bank(pose, chest, Vec3::ZERO);
+    turn_head(pose, level, Quat::IDENTITY);
+}
+
 /// Contact runs backwards at ground speed. A cycloid recovers the foot with
 /// matching velocity at both ends and zero vertical speed at touchdown.
 fn step(foot: &mut Transform, t: f32, contact: f32, cycle: f32, height: f32) -> Vec3 {

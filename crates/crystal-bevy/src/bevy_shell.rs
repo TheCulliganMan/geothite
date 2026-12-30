@@ -6369,6 +6369,10 @@ pub fn run_bevy_shell(
     #[cfg(feature = "location-tester")]
     let render_test_walk = config.render_test_walk.clone();
     #[cfg(feature = "location-tester")]
+    let partner_walk = config.render_test_party && render_test_walk.as_deref().is_some_and(|route| {
+        !route.is_empty() && route.chars().all(|key| matches!(key, 'U' | 'D' | 'L' | 'R'))
+    });
+    #[cfg(feature = "location-tester")]
     let preview_mount = config.render_test_preview_mount.map(|(_, mount)| mount);
     #[cfg(feature = "location-tester")]
     let render_test_league = config.render_test_league;
@@ -7243,6 +7247,7 @@ pub fn run_bevy_shell(
             path,
             render_test_second_screenshot.clone(),
             render_test_live,
+            partner_walk,
         )?;
     }
     #[cfg(feature = "location-tester")]

@@ -67,14 +67,19 @@ impl Focus {
         pose[joint].rotation = (turn * pose[joint].rotation).normalize();
     }
 
+    /// Tilt around the animated body pivot and steady a separate neck.
+    pub(crate) fn bank(&self, pose: &mut [Transform], chest: Quat, level: Quat) {
+        pose[self.body].rotation = (chest * pose[self.body].rotation).normalize();
+        if let Some(head) = self.head {
+            pose[head].rotation = (level * pose[head].rotation).normalize();
+        }
+    }
+
     fn corner(&self, pose: &mut [Transform], lead: f32, stride: f32) {
         let bank = -lead * stride * 0.12;
         let chest = Quat::from_rotation_y(lead * 0.17) * Quat::from_rotation_z(bank);
-        pose[self.body].rotation = (chest * pose[self.body].rotation).normalize();
-        if let Some(head) = self.head {
-            let turn = Quat::from_rotation_y(lead * 0.43) * Quat::from_rotation_z(-bank * 0.7);
-            pose[head].rotation = (turn * pose[head].rotation).normalize();
-        }
+        let turn = Quat::from_rotation_y(lead * 0.43) * Quat::from_rotation_z(-bank * 0.7);
+        self.bank(pose, chest, turn);
     }
 }
 

@@ -18,7 +18,7 @@ mod motion;
 mod sweep;
 
 pub(super) use gestures::sample_gesture;
-pub(crate) use motion::{HopPose, PawSteps, look_into_turn, swim, travel, turn_head};
+pub(crate) use motion::{HopPose, PawSteps, bank_in_turn, look_into_turn, swim, travel, turn_head};
 
 #[cfg(test)]
 #[path = "regional_species_tests.rs"]

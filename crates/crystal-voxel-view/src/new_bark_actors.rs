@@ -14,6 +14,7 @@ pub(crate) mod character_meshes;
 mod connected_motion;
 mod follow_through;
 mod footprints;
+mod glide;
 pub(crate) mod ledge;
 pub(crate) mod mount_paint;
 mod on_foot;
@@ -469,6 +470,7 @@ struct RegionalTravel {
     contacts: paw_contacts::Contacts,
     swing: Option<follow_through::FollowThrough>,
     stride: StridePlayback,
+    glide: glide::Glide,
     pivot: turn_steps::TurnSteps,
 }
 
@@ -602,6 +604,7 @@ impl WorldPokemonSkin {
                 contacts: paw_contacts::Contacts::default(),
                 swing: follow_through::FollowThrough::new(rig),
                 stride: StridePlayback::default(),
+                glide: glide::Glide::default(),
                 pivot: turn_steps::TurnSteps::default(),
             }),
             attention,
@@ -699,15 +702,24 @@ impl WorldPokemonSkin {
             }
         });
         self.motion.advance_pokemon(foot, actor.facing, scale, delta, self.rig, gait);
-        // Smooth the authored strip only. The true position, travel phase,
-        // visitor, and rider seat are never extrapolated or delayed.
+        // Only the sampled pose changes. Never advance the actor, a
+        // visitor or a mounted rider beyond the authoritative frame.
+        let continuous = foot.distance(previous.last_world_foot) <= scale.square * 1.5;
         let mut phase = self.motion.phase;
         let mut steps = None;
-        if let Some(travel) = &mut self.regional {
-            if expressive_turn {
-                phase = travel.stride.sample(&previous, &self.motion, delta);
-            } else {
+        let mut tilt = Vec2::ZERO;
+        if let (Some(travel), Some(support)) = (&mut self.regional, gait) {
+            if !expressive_turn || !continuous || delta > 0.25 {
                 travel.stride = StridePlayback::default();
+                travel.glide = glide::Glide::default();
+            } else if let Some(beat) = travel.glide.sample(
+                support, self.rig, scale, &previous, &self.motion, delta,
+            ) {
+                phase = beat;
+                tilt = travel.glide.tilt();
+                travel.stride = StridePlayback::default();
+            } else {
+                phase = travel.stride.sample(&previous, &self.motion, delta);
             }
             if expressive_turn
                 && !swimming
@@ -759,6 +771,9 @@ impl WorldPokemonSkin {
                 }
             }
         }
+        if tilt != Vec2::ZERO {
+            glide::bank(self.rig, &mut self.pose, tilt, swimming);
+        }
         if let Some(interest) = &mut self.attention {
             if expressive_turn {
                 interest.advance(visitor, &self.motion, delta, &mut self.pose);
@@ -767,7 +782,6 @@ impl WorldPokemonSkin {
             }
         }
         if let Some(swing) = self.regional.as_mut().and_then(|travel| travel.swing.as_mut()) {
-            let continuous = foot.distance(previous.last_world_foot) <= scale.square * 1.5;
             swing.advance(
                 &mut self.pose,
                 &previous,

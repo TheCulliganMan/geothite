@@ -568,6 +568,7 @@ pub(super) fn install(
     path: PathBuf,
     second: Option<PathBuf>,
     live: bool,
+    partner_walk: bool,
 ) -> Result<()> {
     if let Ok(value) = std::env::var("CRYSTAL_RENDER_TEST_CAMERA") {
         let camera = parse_camera_request(&value)?;
@@ -669,9 +670,9 @@ pub(super) fn install(
         Ok(value) if value == "land" => Some(1.04..1.14),
         _ => anyhow::bail!("CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP must be gather, tuck or land"),
     };
-    if partner_hop.is_some() {
-        // Even a slow offscreen renderer must see the brief takeoff.
-        // Wait for the partner's own cue without changing its habits.
+    if partner_hop.is_some() || partner_walk {
+        // A slow image readback must not skip the next wingbeat or paw
+        // plant. Only the requested hop waits for a specific idle cue.
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_secs_f64(1. / 30.),
         ));
@@ -759,7 +760,7 @@ pub(super) fn install(
 // A recording needs the explicit GPU image route, but must not start a
 // one-shot capture that freezes the move or waits for the input route to end.
 pub(super) fn install_recording_target(app: &mut App, path: PathBuf, field_warmup: bool) -> Result<()> {
-    install(app, path, None, false)?;
+    install(app, path, None, false, false)?;
     let mut capture = app.world_mut().resource_mut::<Capture>();
     capture.recording_target_only = true;
     capture.recording_world_warmup = field_warmup.then(RecordingWorldWarmup::default);

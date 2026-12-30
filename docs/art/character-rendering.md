@@ -125,16 +125,21 @@ uphill knee bend and lower the pelvis when the other leg needs reach.
 The first and last treads blend into the level landings. A wall beside
 the steps cannot become a foot target. Ledge jumps keep their own arc.
 
-Minnesota field creatures use the same stride playback between position
-updates. The original rig still sets the length and cadence of each step,
-wingbeat or swimming stroke. Only the animation spends the distance from
-the last update. The actor stays on its published tile path. Use map
-squares to distinguish a step from a warp and body size to calculate
-stride. A small partner can travel several body lengths between
-positions while the player runs. A runner on paws can turn more
-tightly than a flier or a swimmer. The head leads the
-turn before the studio rig settles back onto its feet on land. Reduced
-motion and the seated surf mount keep the original sampled phase.
+Minnesota field creatures stay on the published tile path. Grounded paws
+use the distance between updates. Use map squares to distinguish a step
+from a warp and body size to calculate stride. A small partner can travel
+several body lengths between positions while the player runs. A runner
+on paws can turn more tightly than a flier or a swimmer. Reduced motion
+and the seated surf mount keep the original sampled phase.
+
+Compare [Harvard's study of turning flight](https://biewenerlab.oeb.harvard.edu/pigeon-turning)
+with [Ros and Biewener's head tracking](https://www.frontiersin.org/journals/neuroscience/articles/10.3389/fnins.2017.00655/full).
+Watch Gloamowl look ahead as the wings bank, then return to level after
+the corner. A small lift gives the inside wing room. The neck takes up
+most of the roll. Wingbeats and swimming strokes follow filtered speed
+through a stop until the idle takes over. A slow position update cannot
+hold the wingtip in midair. The initial pitch and the rise of the nose
+under braking come from changes in forward speed.
 
 For Trailpup, watch the order of the four contacts at different speeds.
 Compare [the canine footfall diagrams in figure 3](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0133936#pone-0133936-g003)
@@ -218,6 +223,12 @@ For a field close-up, use the native `new_bark_3d` location review with
 The camera waits for that point in a real idle cue. Use a partner
 with the Play or Dance habit and leave reduced motion off. A suppressed
 or missing hop will time out.
+
+For flight, set `CRYSTAL_RENDER_TEST_PARTY_SPECIES=GLOAMOWL` and leave
+`CRYSTAL_RENDER_TEST_WAIT_PARTNER_HOP` unset. With `--partner` and a
+direction-only `--walk` route, the screenshot camera advances at 30 Hz.
+Use `CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK=8` to inspect a moving pose.
+This timing belongs to the disposable preview and has no effect on play.
 
 [Epic's guide to capsule shadows](https://dev.epicgames.com/documentation/unreal-engine/capsule-shadows-quick-start-in-unreal-engine)
 emphasizes the placement of the foot shapes in soft light. Minnesota
