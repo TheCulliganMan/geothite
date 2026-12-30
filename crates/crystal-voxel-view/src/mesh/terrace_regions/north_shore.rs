@@ -232,7 +232,9 @@ impl Fall {
             // crest in the foam shader without moving either walkable end.
             let wing = across * across;
             let apron = ease(0.045 + 0.21 * wing, 0.78 + 0.085 * wing, t);
-            return self.height * (1. - 0.93 * apron - 0.07 * t);
+            // Both terms must reach exactly zero at the toe. Subtracting
+            // two rounded weights from one left a negative terrace corner.
+            return self.height * (0.93 * (1. - apron) + 0.07 * (1. - t));
         }
         // In a natural chute the swifter central tongue carries farther.
         let bow = (1. - across * across) * (0.078 + 0.043 * across);
