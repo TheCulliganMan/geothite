@@ -9738,14 +9738,13 @@ fn initialize_bevy_runtime_shell(
         );
         if let Some(route) = &config.render_test_walk {
             anyhow::ensure!(
-                matches!(mount, PreviewMount::Canoe(_))
-                    && config.voxel_view_enabled == Some(true)
+                config.voxel_view_enabled == Some(true)
                     && config.render_test_second_screenshot.is_none()
                     && (1..=2).contains(&route.len())
                     && route.bytes().all(|key| matches!(key, b'L' | b'R' | b'U' | b'D')),
-                "a canoe motion screenshot needs one or two directions on a single 3D view"
+                "a mounted motion screenshot needs one or two directions on a single 3D view"
             );
-            // Keep the short camera sequence on the field throughout the stroke.
+            // Keep the short camera sequence on the field through the turn.
             shell
                 .session_mut()
                 .state_mut()

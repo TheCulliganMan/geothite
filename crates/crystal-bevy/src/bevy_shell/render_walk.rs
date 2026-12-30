@@ -20,7 +20,7 @@ pub(super) struct RenderWalk {
     player_moved: bool,
     capture_steps: bool,
     capture_tick: usize,
-    canoe_preview: bool,
+    mount_preview: bool,
     arrival_reveal_captured: bool,
     synthetic_input: bool,
     pc_input_pulse: bool,
@@ -556,10 +556,10 @@ pub(super) fn install(
     league: bool,
     preview_mount: Option<PreviewMount>,
 ) -> Result<()> {
-    let canoe_preview = matches!(preview_mount, Some(PreviewMount::Canoe(_)));
-    if canoe_preview {
+    let mount_preview = preview_mount.is_some();
+    if mount_preview {
         // Step one source tick per frame so a slow readback can't skip
-        // the catch or advance the controller through the next turn.
+        // the catch or pedal stroke, or advance through the next turn.
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
             1.0 / 60.0,
         )));
@@ -572,7 +572,7 @@ pub(super) fn install(
         Err(error) => anyhow::bail!(error),
     };
     anyhow::ensure!(capture_tick < 32, "walk capture tick must be from 0 to 31");
-    let synthetic_input = canoe_preview
+    let synthetic_input = mount_preview
         || match std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT") {
             Err(std::env::VarError::NotPresent) => false,
             Ok(value) if value == "keyboard" => false,
@@ -677,7 +677,7 @@ pub(super) fn install(
         player_moved: false,
         capture_steps,
         capture_tick,
-        canoe_preview,
+        mount_preview,
         arrival_reveal_captured: false,
         synthetic_input,
         pc_input_pulse,
@@ -1079,9 +1079,9 @@ pub(super) fn drive(
     }
     if walk.first_builds.is_none() {
         if settings.enabled {
-            let warmup = if walk.canoe_preview { 30 } else { 90 };
+            let warmup = if walk.mount_preview { 30 } else { 90 };
             if status.active_frames < warmup
-                || (walk.canoe_preview && (status.terrain_pending || status.profiles_pending))
+                || (walk.mount_preview && (status.terrain_pending || status.profiles_pending))
                 || (frame.active
                     && !visible_battle
                     && !render_capture::recording_world_ready(capture.as_deref()))
@@ -1193,7 +1193,7 @@ pub(super) fn drive(
         std::fs::write(walk.path.with_extension("movement.csv"), &walk.trace)
             .expect("write movement trace");
         // Manual capture time says nothing about the wall-clock frame budget.
-        if !walk.canoe_preview {
+        if !walk.mount_preview {
             let mut times = walk.times.clone();
             times.sort_by(f64::total_cmp);
             println!(
@@ -1321,7 +1321,7 @@ pub(super) fn drive(
         || (walk.hold_on_battle && key == KeyCode::KeyZ && walk.tick % 32 >= 8)
         // Release halfway through the final leg to see the coast, then
         // leave the regular settling interval for the last screenshot.
-        || (walk.canoe_preview && segment + 1 == walk.route.len() && walk.tick % 32 >= 16)
+        || (walk.mount_preview && segment + 1 == walk.route.len() && walk.tick % 32 >= 16)
         || (walk.step_input && position_changed(walk.segment_position.as_ref(), map, tile))
     {
         keyboard.release(key);
@@ -1391,8 +1391,8 @@ pub(super) fn drive(
             }
         }
     }
-    let sample = if walk.canoe_preview {
-        // Two phases on each leg, in order, including the released blade.
+    let sample = if walk.mount_preview {
+        // The last sample catches the released blade or braking rider.
         matches!(walk.tick % 32, 12 | 28).then_some(walk.tick / 16)
     } else {
         (walk.tick % 32 == walk.capture_tick).then_some(segment)

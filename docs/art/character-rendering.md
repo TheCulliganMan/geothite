@@ -347,6 +347,11 @@ The location renderer accepts `--preview-bike left` on a dry, rideable
 North Star tile with a fresh preview state. For matching daylight views
 of the rider and the canoe, use the Layered Fen command below with
 `--x 17 --y 14 --preview-bike left` in place of the canoe tile and flag.
+To see movement at field scale use `--view 3d --walk LD` on that bike
+fixture. The first pair of pictures shows the approach and the second
+shows the turn and release. The final picture shows the settled shoe.
+Both mount previews advance one source tick per frame. Elapsed capture
+time does not measure interactive performance.
 
 ## Canoe and rider
 

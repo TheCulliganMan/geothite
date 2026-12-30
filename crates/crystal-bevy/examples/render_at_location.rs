@@ -878,12 +878,8 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     {
         bail!("a mount preview requires a fresh Minnesota --map, --x/--y and one --screenshot");
     }
-    if preview_mount.is_some()
-        && walk.is_some()
-        && (!matches!(preview_mount, Some(PreviewMount::Canoe(_)))
-            || view != Some(ViewMode::TwoPointFiveD))
-    {
-        bail!("a moving mount preview requires --preview-canoe and --view 3d");
+    if preview_mount.is_some() && walk.is_some() && view != Some(ViewMode::TwoPointFiveD) {
+        bail!("a moving bicycle or canoe preview requires --view 3d");
     }
     if native_fishing && (save.is_some() || !map.as_deref().is_some_and(|m|m.starts_with("Mn"))
         || view != Some(ViewMode::Both) || date.is_none() || screenshot.is_none()
@@ -985,6 +981,7 @@ fn print_usage() {
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
 For a pull, turn and coast use --map MnLayeredFen --x 21 --y 19 --preview-canoe left --view 3d --walk LU.
+For a pedal stroke, turn and stop use --map MnLayeredFen --x 17 --y 14 --preview-bike left --view 3d --walk LD.
 Native Guide --maps accepts 2-8 explicit IDs only with headless image target; each independently registers its exact full map.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );
