@@ -1632,9 +1632,12 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
                     chop += lake_wavelet(p,d3,6.20,phase*7.0,83.9,footprint);
                 }
             }
-            let broad = select(0.17,0.48,exposed_lake);
-            let chop_gain = select(0.37,0.21,exposed_lake);
-            slope = (long0.yz*broad + long1.yz*0.14 + chop.yz*chop_gain)
+            // Break the broad reflection into crossing swells. A single
+            // dominant slope stripes the sky color across exposed water.
+            let broad = select(0.17,0.33,exposed_lake);
+            let crossing = select(0.14,0.23,exposed_lake);
+            let chop_gain = select(0.37,0.24,exposed_lake);
+            slope = (long0.yz*broad + long1.yz*crossing + chop.yz*chop_gain)
                 * mix(select(0.34,0.68,exposed_lake),1.0,fetch);
             ripple = chop.x*0.55;
             // Superior's main swell tilts the sky across a broad front.

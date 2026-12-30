@@ -31,6 +31,8 @@ pub(in crate::mesh) fn graded(map: &str, p: IVec2) -> bool {
         (64..104).contains(&p.x) && (20..26).contains(&p.y)
     } else {
         minnesota::chunk(map) == Some("MnR18")
+            || (map == "MnR11C00R01"
+                && crystal_core::northstar::agatot::black_sand(p.x.div_euclid(2), p.y.div_euclid(2)))
             || super::north_shore::outlet(map, p)
     }
 }
