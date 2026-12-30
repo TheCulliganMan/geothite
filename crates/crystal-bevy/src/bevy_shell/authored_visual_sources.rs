@@ -608,8 +608,14 @@ pub(super) fn shore_support(
         };
         return true;
     }
+    // All four clearings share the woodland mosaic. The south bank at
+    // Willow Inlet uses the same 87–89 drawings as the two fen pools.
     let trail = tileset == "johto"
-        && matches!(map, "MnTallTaleTrail" | "MnBlueClayHollow" | "MnCedarHollow" | "MnRootHollow");
+        && matches!(
+            map,
+            "MnTallTaleTrail" | "MnBlueClayHollow" | "MnCedarHollow" | "MnRootHollow"
+                | "MnWillowInlet"
+        );
     // These three snow shelves carry physical clues in the same places
     // as the native drawing. Keep ordinary winter rock faces untouched.
     let shelf = map == "MnStillrootGrove"
