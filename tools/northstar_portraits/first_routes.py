@@ -1,5 +1,10 @@
 """Milkweed seeds, resin lanterns, stained glass, insects and cave ledges."""
 
+import numpy as np
+
+from .form import pigment
+
+
 VIEWS = {
     "Podlet": (30, 8, -150, 8),
     "Flossail": (18, 5, -166, 7),
@@ -132,6 +137,19 @@ def bees(m):
         m.shape("Stud", (1.18, 1.16, 1.12))
     else:
         m.join("Porcelain membrane", (1.20, 1.04, 1.10), (0., .46, -.12))
+        # Keep the four original pale porcelain membranes untouched. Only the
+        # artist's existing blue vein and root markings need a little more
+        # contrast to read against the membrane in the native battle camera.
+        # Select exact painted pigment, not position or nearby body armour.
+        wings = m.select("Porcelain membrane")
+        if len(wings) != 4:
+            raise ValueError("Rivetqueen requires four original membranes")
+        for span in wings:
+            colors = m.c[span]
+            marked = np.all(np.rint(colors * 65535) == [14629, 30282, 38706], axis=1)
+            if (len(colors), int(marked.sum())) not in {(769, 162), (671, 132)}:
+                raise ValueError("Rivetqueen original vein pigment changed")
+            colors[marked] = pigment("426d80")
         m.shape("Scute|Enamel", (1.05, 1.12, 1.08))
         m.shape("Rivet", (1.21, 1.16, 1.17))
         m.tint("Scute|Enamel|Breastplate", "ff3e1c", .8, "eb4628")
