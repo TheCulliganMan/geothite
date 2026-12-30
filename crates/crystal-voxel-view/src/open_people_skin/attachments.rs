@@ -1,7 +1,7 @@
 //! Secondary motion on fitted field outfits. The straps stay on the coat and
 //! hair ties stay on the skull. Only explicitly marked pieces move.
 
-use bevy::math::{Mat4, Quat, Vec3};
+use bevy::math::{Mat4, Quat, Vec2, Vec3};
 use bevy::prelude::{Commands, Entity, Mesh, Transform, Visibility};
 use bevy::render::mesh::VertexAttributeValues;
 
@@ -147,6 +147,14 @@ pub(super) struct Attachment {
 }
 
 impl Attachment {
+    pub(super) fn aboard(&self, (pack, hair): (Vec2, Vec2)) -> Transform {
+        let swing = match self.anchor.part {
+            Part::Pack => pack,
+            Part::Hair => hair,
+        };
+        self.anchor.deflect(swing.x, swing.y)
+    }
+
     /// One lateral swing per stride and a short rearward lift after each
     /// footfall. The existing gait envelope also settles the load at rest.
     pub(super) fn pose(
@@ -159,28 +167,32 @@ impl Attachment {
         let Some(trainer) = trainer.filter(|pose| !pose.is_battle()) else {
             return Transform::IDENTITY;
         };
-        let (turn, brake) = trainer.follow_through();
-        if weight <= 0. && turn == 0. && brake == 0. && trainer.drive == 0. {
+        let (pack, hair) = trainer.follow_through();
+        let swing = match self.anchor.part {
+            Part::Pack => pack,
+            Part::Hair => hair,
+        };
+        if weight <= 0. && swing == Vec2::ZERO {
             return Transform::IDENTITY;
         }
-        let lag = phase - if self.anchor.part == Part::Hair { 0.86 } else { 0.48 };
+        let lag = phase - match self.anchor.part {
+            Part::Pack => 0.48,
+            Part::Hair => 0.72 + 0.57 * run,
+        };
         let spring = 0.5 - 0.5 * (2. * lag).cos();
-        // A positive yaw moves the back of the head toward -X. Loose
-        // ends trail toward +X about the tie. After a stop the delayed
-        // brake response carries them back past vertical just once.
+        // A positive yaw moves the back of the head toward -X. Loose ends
+        // trail toward +X about the tie, then settle around the stride arc.
         let (pitch, roll) = match self.anchor.part {
             Part::Pack => (
-                weight * (0.017 + 0.040 * run) * spring
-                    + 0.026 * trainer.drive.max(0.) + 0.012 * brake,
-                -weight * (0.025 + 0.026 * run) * lag.sin() + 0.060 * turn,
+                weight * (0.017 + 0.040 * run) * spring,
+                -weight * (0.025 + 0.026 * run) * lag.sin(),
             ),
             Part::Hair => (
-                weight * (0.014 + 0.043 * run + 0.049 * spring)
-                    + 0.032 * trainer.drive + 0.022 * brake,
-                -weight * (0.059 + 0.038 * run) * lag.sin() + 0.124 * turn,
+                weight * (0.012 + 0.051 * run + (0.091 + 0.126 * run) * spring),
+                -weight * (0.071 + 0.082 * run) * lag.sin(),
             ),
         };
-        self.anchor.deflect(pitch, roll)
+        self.anchor.deflect(pitch + swing.x, roll + swing.y)
     }
 }
 
@@ -207,7 +219,11 @@ mod tests {
             panic!("starter carries a pack and wears a ponytail");
         };
         let first = details.face.expect("articulated face").palette(rig).len();
-        assert_eq!(palette.len(), first + 2);
+        assert!(details.straps.iter().all(Option::is_some));
+        let bends = details.bends.as_ref().expect("articulated limbs");
+        assert_eq!(bends.helper_count(), 6);
+        assert_eq!(palette.len(), first + 2 + bends.helper_count());
+        assert!(palette[first + 2..].iter().all(|&bind| bind == bevy::math::Mat4::IDENTITY));
         assert_eq!(palette[first], rig.inverse_binds[rig.chest_joint]);
         assert_eq!(palette[first + 1], rig.inverse_binds[rig.head_joint]);
         let Some(VertexAttributeValues::Float32x2(uv)) = mesh.attribute(Mesh::ATTRIBUTE_UV_0) else {

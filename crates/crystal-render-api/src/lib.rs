@@ -289,11 +289,24 @@ pub struct VisualPokemonDimensions {
     pub meters: std::collections::BTreeMap<String, f32>,
 }
 
+/// The on-foot pace used for the current player movement. A full-speed
+/// walk and a slow run can cover the same distance in a presentation frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum VisualGroundGait {
+    #[default]
+    Standing,
+    Walking,
+    Running,
+}
+
 /// Read-only endpoints and timing of the player's currently presented step.
 /// Coordinates are ground feet in the current visual frame, without sprite lift.
 #[derive(Resource, Default, Clone, Debug)]
 pub struct VisualPlayerTraversal {
     pub map_id: Arc<str>,
+    /// Continuous movement can have a gait without a discrete tile step.
+    /// Publishers without this information leave it unset.
+    pub gait: Option<VisualGroundGait>,
     pub step: Option<VisualTraversalStep>,
 }
 

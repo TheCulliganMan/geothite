@@ -2,6 +2,7 @@
 use super::*;
 use crate::core::world::free_movement::FreeMovement;
 use crate::core::world::movement::{self, PlayerMovementState, StepOptions};
+use crystal_render_api::VisualGroundGait;
 
 #[derive(Default)]
 pub(super) struct NaturalMovement {
@@ -10,6 +11,7 @@ pub(super) struct NaturalMovement {
     anchor: Option<(String, TilePosition)>,
     pending: Option<Direction>,
     facing: Option<Vec2>,
+    gait: VisualGroundGait,
     pending_input: Vec2,
 }
 
@@ -29,6 +31,9 @@ impl NaturalMovement {
     }
     pub fn crossing(&self) -> bool {
         self.pending.is_some()
+    }
+    pub fn gait(&self, map: &str, tile: TilePosition) -> Option<VisualGroundGait> {
+        self.facing(map, tile).map(|_| self.gait)
     }
     pub fn facing(&self, map: &str, tile: TilePosition) -> Option<Vec2> {
         (self.enabled
@@ -241,15 +246,11 @@ pub(super) fn prepare(
             );
         }
     }
-    let speed = if buttons.contains(&GameButton::B)
+    let running = buttons.contains(&GameButton::B)
         && forward_mode == world.player.mode
         && ((world.player.mode == MovementMode::Normal && data.running_shoes != Some(false))
-            || data.is_canoe_mounted(state, &world.map.name, world.player.mode))
-    {
-        0.25
-    } else {
-        0.125
-    } * f32::from(world.player.mode.speed_multiplier());
+            || data.is_canoe_mounted(state, &world.map.name, world.player.mode));
+    let speed = if running { 0.25 } else { 0.125 } * f32::from(world.player.mode.speed_multiplier());
     // Project against solid faces first: a blocked axis must not claim the
     // neighboring row and incorrectly block sliding along the open axis.
     let projected: [f32; 2] = std::array::from_fn(|axis| {
@@ -308,10 +309,18 @@ pub(super) fn prepare(
     if vector.length_squared() > 0.0 {
         shell.natural_movement.facing = Some(Vec2::new(vector.x, -vector.y).normalize());
     }
+    let before = shell.natural_movement.position.offset;
     let next = shell
         .natural_movement
         .position
         .advance(vector.to_array(), speed, open);
+    shell.natural_movement.gait = if next.is_none() && shell.natural_movement.position.offset == before {
+        VisualGroundGait::Standing
+    } else if running {
+        VisualGroundGait::Running
+    } else {
+        VisualGroundGait::Walking
+    };
     shell.natural_movement.pending = next;
     buttons.retain(|button| !is_direction_button(*button));
     let turn = forward.filter(|direction| *direction != world.player.facing);

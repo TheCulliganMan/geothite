@@ -2,7 +2,7 @@
 //! and irregular lower hairline are part of the same indexed surface.
 use super::super::surface::Stitch;
 use super::sculpt::{pigment, vertex};
-use super::{Design, Figure, H, Hair, INK, Vec3, mix, v};
+use super::{Design, Face, Figure, H, Hair, INK, Vec3, mix, v};
 use std::f32::consts::TAU;
 
 // Heights and horizontal cross sections in the bind pose. Each row gives
@@ -32,7 +32,20 @@ fn radius(y: f32) -> Vec3 {
     v(x0, f0, b0).lerp(v(x1, f1, b1), t)
 }
 
-pub(super) fn draw(m: &mut Figure, d: &Design, covered: bool) {
+/// Keep the grooves above the superelliptic skull, including when the
+/// fabric of a hat compresses the hair. The tucked return at the hairline
+/// is the only row that is meant to intersect the head.
+fn fit(face: &Face, p: Vec3) -> Vec3 {
+    let (width, depth, center) = face.section(p.y);
+    let clearance = 0.032;
+    let u = (p.x / (width + clearance)).abs();
+    let v = ((p.z - center) / (depth + clearance)).abs();
+    let radius = (u.powf(2. / 0.90) + v.powf(2. / 0.90)).powf(0.45);
+    let axis = Vec3::new(0., p.y, center);
+    axis + (p - axis) / radius.clamp(0.65, 1.)
+}
+
+pub(super) fn draw(m: &mut Figure, d: &Design, face: &Face, covered: bool) {
     let c = d.hair_color;
     let swept = matches!(d.hair, Hair::Wave | Hair::Shag | Hair::Windswept);
     let crop = matches!(d.hair, Hair::Crop | Hair::Hawk | Hair::Fringe);
@@ -81,7 +94,8 @@ pub(super) fn draw(m: &mut Figure, d: &Design, covered: bool) {
         let irregular = 0.68 + 0.22 * (3. * a).sin() + 0.10 * (5. * a).cos();
         let temple = 3.017 + 0.065 * side;
         let neck = temple + (fall - temple) * rear;
-        let hairline = neck + (3.362 - neck) * (front * 1.62).min(1.) - part * sin * front;
+        let brow = if covered { 3.302 } else { 3.362 };
+        let hairline = neck + (brow - neck) * (front * 1.62).min(1.) - part * sin * front;
         let point = peak
             * peak
             * irregular
@@ -141,6 +155,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design, covered: bool) {
             let x = (dims.x + puff) * sn * shrink + part * 0.59 * rise.powi(3);
             let z = ((dims.y + dims.z) * cs + (dims.y - dims.z)) * 0.5 + puff * cs;
             let p = v(x * depth, y, z * shrink * depth);
+            let p = if j == 0 { p } else { fit(face, p) };
             let band = (0.604 + 0.109 * (a * 3. + 0.26).sin() + 0.043 * lock) - rise;
             let glint = (1. - 8.2 * band.abs()).max(0.) * peak.powi(2) * irregular;
             let bevel = 0.47 + 0.22 * rise + (0.195 * peak - 0.29 * groove) * (1. - rise.powi(3));
@@ -168,7 +183,12 @@ pub(super) fn draw(m: &mut Figure, d: &Design, covered: bool) {
             } else {
                 p(i, j + 1) - p(i, j - 1)
             };
-            m.normals[idx(i, j) as usize] = lateral.cross(up).normalize_or(Vec3::Y).to_array();
+            // Light the crown as one mass. Preserve the lower silhouette
+            // and the short, staggered highlights painted on the grooves.
+            let n = lateral.cross(up).normalize_or(Vec3::Y);
+            let dome = (p(i, j) - v(0., 3.145, -0.044)).normalize_or(n);
+            let weight = 0.53 * n.dot(dome).clamp(0., 1.);
+            m.normals[idx(i, j) as usize] = n.lerp(dome, weight).normalize_or(n).to_array();
             let a = idx(i, j);
             let b = idx(i + 1, j);
             if j + 1 < rows {

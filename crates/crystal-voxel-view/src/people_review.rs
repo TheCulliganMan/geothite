@@ -3,7 +3,8 @@ use crate::{
     VOXEL_RENDER_LAYER,
     new_bark_actors::ModeledActor,
     new_bark_actors::character_meshes::{CharacterKind, SOURCE_KINDS},
-    open_people_skin::{PeopleGpu, Person},
+    new_bark_actors::trainer_motion::{TrainerPose, review::{Cell, Sequence}},
+    open_people_skin::{FieldPresentation, PeopleGpu, Person},
 };
 use bevy::camera::ScalingMode;
 use bevy::camera::visibility::RenderLayers;
@@ -30,8 +31,14 @@ struct Review {
     roots: Vec<Entity>,
     people: Vec<Person>,
     run_phase: Option<f32>,
+    stride_view: Option<usize>,
+    motion_view: Option<(usize, Sequence)>,
+    cells: Option<[Cell; 8]>,
+    idle_view: Option<usize>,
+    trainer: Option<TrainerPose>,
     idle_seconds: f32,
     bicycle: bool,
+    canoe: bool,
     run_weight: f32,
     run_blend: f32,
     uniform: Option<[u8; 3]>,
@@ -58,6 +65,9 @@ struct ReviewTarget(Option<Handle<Image>>);
 
 fn all_angles() -> bool {
     std::env::var_os("CRYSTAL_PEOPLE_REVIEW_ALL_ANGLES").is_some()
+        || std::env::var_os("CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW").is_some()
+        || std::env::var_os("CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW").is_some()
+        || std::env::var_os("CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW").is_some()
 }
 
 const ORBIT_YAWS: [f32; 8] = {
@@ -223,7 +233,51 @@ pub fn run() -> AppExit {
         );
         phase * std::f32::consts::TAU
     });
-    let bicycle = std::env::var_os("CRYSTAL_PEOPLE_REVIEW_BICYCLE").is_some();
+    let selected = std::env::args().nth(2).unwrap_or_default();
+    let sources = || selected.split(',').map(str::trim);
+    let bicycle = std::env::var_os("CRYSTAL_PEOPLE_REVIEW_BICYCLE").is_some()
+        || sources().any(|source| matches!(
+            source,
+            "mn_player_m_bike" | "mn_player_f_bike" | "mn_city_cyclist_m" | "mn_city_cyclist_f"
+        ));
+    let canoe = std::env::var_os("CRYSTAL_PEOPLE_REVIEW_CANOE").is_some()
+        || sources().any(crate::new_bark_actors::is_canoe_source);
+    if canoe {
+        assert!(!bicycle && !kinds.contains(&CharacterKind::Biker), "choose one mount");
+    }
+    let stride_view = review_view("CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW");
+    if stride_view.is_some() {
+        assert!(run_phase.is_some(), "stride view needs a starting phase");
+        assert!(single_view().is_none(), "stride view uses all eight cells");
+    }
+    let idle_view = review_view("CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW");
+    if idle_view.is_some() {
+        assert!(
+            run_phase.is_none() && !bicycle && !canoe && !kinds.contains(&CharacterKind::Biker),
+            "idle view needs an unmounted actor without a stride"
+        );
+    }
+    let trainer = std::env::var("CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS")
+        .ok()
+        .map(|value| {
+            let seconds: f32 = value.parse().expect("speech seconds must be numeric");
+            assert!(seconds.is_finite() && seconds >= 0.);
+            let mut pose = TrainerPose::default();
+            pose.converse(true, seconds);
+            pose
+        })
+        .or_else(|| stride_view.or(idle_view)
+            .filter(|_| !canoe && !bicycle)
+            .map(|_| TrainerPose::default()));
+    let motion_view = review_view("CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW").map(|view| {
+        assert!(
+            trainer.is_none() && run_phase.is_none() && single_view().is_none()
+                && (bicycle || !kinds.contains(&CharacterKind::Biker)),
+            "motion view uses all eight cells without a fixed stride or speech"
+        );
+        let name = std::env::var("CRYSTAL_PEOPLE_REVIEW_MOTION").unwrap_or_else(|_| "turn".into());
+        (view, Sequence::new(&name, canoe, bicycle))
+    });
     assert!(
         std::env::var_os("CRYSTAL_PEOPLE_REVIEW_DRAPE_TRIAL").is_none()
             || (!bicycle && std::env::var_os("CRYSTAL_PEOPLE_REVIEW_EXPORT_RUN_SWEEP").is_none()),
@@ -231,11 +285,15 @@ pub fn run() -> AppExit {
     );
     if bicycle {
         assert!(
-            kinds.iter().all(|kind| matches!(
-                kind,
-                CharacterKind::Trainer | CharacterKind::TrainerFemale | CharacterKind::Biker
-            )),
-            "bicycle review requires a chris/kris/biker filter"
+            kinds.iter().all(|&kind| match kind {
+                CharacterKind::Trainer | CharacterKind::TrainerFemale | CharacterKind::Biker => true,
+                CharacterKind::Northstar(model) => matches!(
+                    model.source(),
+                    "mn_player_m" | "mn_player_f" | "mn_city_cyclist_m" | "mn_city_cyclist_f"
+                ),
+                _ => false,
+            }),
+            "bicycle review requires a player or cyclist"
         );
     }
     // Export precisely the production paintings, never a legacy source face.
@@ -316,6 +374,12 @@ pub fn run() -> AppExit {
             roots: vec![],
             people: vec![],
             run_phase,
+            stride_view,
+            motion_view,
+            cells: None,
+            idle_view,
+            canoe,
+            trainer,
             uniform,
             idle_seconds: std::env::var("CRYSTAL_PEOPLE_REVIEW_IDLE_SECONDS")
                 .ok()
@@ -467,28 +531,26 @@ fn trace_render_state(
 }
 
 fn single_view() -> Option<usize> {
-    std::env::var("CRYSTAL_PEOPLE_REVIEW_SINGLE_VIEW")
-        .ok()
-        .map(|value| {
-            let view: usize = value
-                .parse()
-                .expect("single review view must be an integer");
-            assert!(
-                view < ORBIT_YAWS.len(),
-                "single review view must be from 0 to 7"
-            );
-            assert!(
-                std::env::var_os("CRYSTAL_PEOPLE_REVIEW_IMAGE_TARGET").is_some(),
-                "single review view requires the image target"
-            );
-            view
-        })
+    review_view("CRYSTAL_PEOPLE_REVIEW_SINGLE_VIEW")
 }
 
-fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+fn review_view(variable: &str) -> Option<usize> {
+    std::env::var(variable).ok().map(|value| {
+        let view: usize = value.parse().expect("review view must be an integer");
+        assert!(view < ORBIT_YAWS.len(), "review view must be from 0 to 7");
+        assert!(
+            std::env::var_os("CRYSTAL_PEOPLE_REVIEW_IMAGE_TARGET").is_some(),
+            "review view requires the image target"
+        );
+        view
+    })
+}
+
+fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>, review: Res<Review>) {
     // Diagnostic alternative to the window swapchain. It uses the same
     // camera, meshes and materials, and never changes production rendering.
     let detail = single_view().is_some();
+    let canoe = review.canoe;
     let region = std::env::var("CRYSTAL_PEOPLE_REVIEW_DETAIL")
         .ok()
         .map(|value| {
@@ -534,6 +596,8 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                 scaling_mode: ScalingMode::Fixed {
                     width: if close_up {
                         0.62
+                    } else if canoe {
+                        if detail { 2.68 } else { 11.52 }
                     } else if detail {
                         2.4
                     } else {
@@ -541,6 +605,8 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                     },
                     height: if close_up {
                         0.62
+                    } else if canoe {
+                        if detail { 2.68 } else if all_angles() { 7.56 } else { 4.32 }
                     } else if all_angles() {
                         4.2
                     } else {
@@ -556,7 +622,9 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                 Transform::from_translation(target + Vec3::new(0., 0.12, 8.))
                     .looking_at(target, Vec3::Y)
             } else if hands {
-                let target = if std::env::var_os("CRYSTAL_PEOPLE_REVIEW_BICYCLE").is_some() {
+                let target = if canoe {
+                    Vec3::new(0.18, 0.57, 0.18)
+                } else if std::env::var_os("CRYSTAL_PEOPLE_REVIEW_BICYCLE").is_some() {
                     Vec3::new(0., 0.72, 0.25)
                 } else {
                     Vec3::new(0., 0.48, 0.)
@@ -565,6 +633,10 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                     .looking_at(target, Vec3::Y)
             } else if feet {
                 Transform::from_xyz(0., 2.5, 8.).looking_at(Vec3::new(0., 0.12, 0.), Vec3::Y)
+            } else if canoe {
+                let target = Vec3::new(0., 0.46, 0.);
+                Transform::from_translation(target + Vec3::new(0., 3.6, 8.))
+                    .looking_at(target, Vec3::Y)
             } else {
                 let target_y = if all_angles() { 0.75 } else { 0.85 };
                 Transform::from_xyz(0., target_y + 0.55, 8.)
@@ -710,6 +782,32 @@ fn capture(
         exit.write(AppExit::Success);
         return;
     }
+    // Sample one stride at a fixed angle on the eight-cell sheet. A mounted
+    // prop must receive the same phase as the skin in its cell.
+    let run_phase = review.run_phase;
+    let step = if review.stride_view.is_some() {
+        std::f32::consts::TAU / ORBIT_YAWS.len() as f32
+    } else {
+        0.
+    };
+    let phase = |index: usize| run_phase.unwrap_or(0.) + step * index as f32;
+    let motion_view = review.motion_view;
+    if review.roots.is_empty() {
+        let kind = review.kinds[review.index];
+        review.cells = motion_view.map(|(_, sequence)| sequence.sample(kind));
+    }
+    let cells = review.cells;
+    let idle_view = review.idle_view;
+    let start_seconds = review.idle_seconds;
+    let seconds = |i: usize| {
+        start_seconds + if let Some(samples) = &cells {
+            samples[i].seconds
+        } else if idle_view.is_some() {
+            i as f32 * 0.25
+        } else {
+            0.
+        }
+    };
     if review.roots.is_empty() {
         let kind = review.kinds[review.index];
         let look = crate::npc_appearance::look(kind);
@@ -717,40 +815,89 @@ fn capture(
             .expect("review requires the external rig")
             .clone();
         let scale = look.height / rig.height;
+        let bicycle = review.bicycle || kind == CharacterKind::Biker;
+        let bike = bicycle.then(|| {
+            let frame = crate::bicycle::mesh(look.base == "human-female");
+            let paint = materials.add(StandardMaterial {
+                perceptual_roughness: 0.88,
+                ..default()
+            });
+            (meshes.add(frame.into_mesh()), crate::bicycle::BikeMeshes::new(&mut meshes), paint)
+        });
+        let boat = review.canoe.then(|| {
+            let paint = materials.add(StandardMaterial {
+                perceptual_roughness: 0.88,
+                reflectance: 0.14,
+                ..default()
+            });
+            let foam = materials.add(StandardMaterial {
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                ..default()
+            });
+            let parts = crate::new_bark_actors::canoe::BoatMeshes::new(&mut meshes, &paint, &foam);
+            // A level reference surface exposes the exact point at which
+            // the blade enters and leaves the water.
+            let surface = meshes.add(Plane3d::default().mesh().size(2.84, 2.84));
+            let water = materials.add(StandardMaterial {
+                base_color: Color::srgb(0.18, 0.50, 0.58),
+                perceptual_roughness: 0.65,
+                ..default()
+            });
+            (parts, surface, water)
+        });
         use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
         let angles: &[f32] = if all_angles() || single_view().is_some() {
             &ORBIT_YAWS
         } else {
             &[0., -FRAC_PI_4, -FRAC_PI_2, PI]
         };
-        for (i, yaw) in angles.iter().copied().into_iter().enumerate() {
+        for (i, yaw) in angles.iter().copied().enumerate() {
+            let yaw = review.stride_view.or(idle_view).map_or(yaw, |view| ORBIT_YAWS[view]);
+            let (yaw, trainer) = if let (Some((view, _)), Some(samples)) = (motion_view, &cells) {
+                (ORBIT_YAWS[view] + samples[i].yaw, samples[i].frame.pose)
+            } else {
+                (yaw, review.trainer)
+            };
             let single = single_view();
             if single.is_some_and(|view| view != i) {
                 continue;
             }
-            let root = commands
-                .spawn((
-                    Visibility::default(),
-                    Transform::from_xyz(
-                        if single.is_some() {
-                            0.
-                        } else {
-                            -2.4 + (i % 4) as f32 * 1.6
-                        },
-                        if all_angles() {
-                            if i < 4 { 1.05 } else { -1.05 }
-                        } else {
-                            0.
-                        },
-                        0.,
-                    )
-                    .with_rotation(Quat::from_rotation_y(yaw))
-                    .with_scale(Vec3::new(scale * look.width, scale, scale)),
-                ))
-                .id();
-            let bicycle = review.bicycle || kind == CharacterKind::Biker;
+            let spacing = if review.canoe { 2.88 } else { 1.6 };
+            let x = if single.is_some() { 0. } else { (i % 4) as f32 - 1.5 } * spacing;
+            let row = if review.canoe { 2.075 } else { 1.05 };
+            let y = if !all_angles() { 0. } else if i < 4 { row } else { -row };
+            let sample = cells.as_ref().map(|cells| cells[i].frame);
+            let canoe = sample.map_or(review.canoe, |frame| frame.afloat.is_some());
+            let bicycle = sample.map_or(bicycle, |frame| frame.ride.is_some());
+            let bench = if canoe { crate::bicycle::PaddleStroke::BENCH_HEIGHT } else { 0. };
+            let strength = if run_phase.is_some() { review.run_weight } else { 0. };
+            let mut transform = Transform::from_xyz(x, y + bench, 0.)
+                .with_rotation(Quat::from_rotation_y(yaw))
+                .with_scale(Vec3::new(scale * look.width, scale, scale));
+            let afloat = canoe.then(|| {
+                let frame = sample.and_then(|frame| frame.afloat).unwrap_or_else(|| {
+                    crate::new_bark_actors::canoe::WaterPose::at_phase(phase(i), strength)
+                });
+                frame.stroke.float_rider(&mut transform, 1.);
+                frame
+            });
+            let ride = sample.and_then(|frame| frame.ride).unwrap_or_else(|| {
+                run_phase.map_or_else(crate::bicycle::Ride::default, |_| {
+                    crate::bicycle::Ride::at_phase(phase(i))
+                })
+            });
+            if bicycle {
+                transform.rotation *= Quat::from_rotation_z(-ride.bank);
+            }
+            let root = commands.spawn((Visibility::default(), transform)).id();
             let uniform = review.uniform;
-            let person = review.gpu.spawn(
+            let field = FieldPresentation {
+                seconds: seconds(i),
+                trainer,
+                ..default()
+            };
+            let mut person = review.gpu.spawn_on_layer(
                 look.base,
                 kind,
                 rig.clone(),
@@ -758,43 +905,43 @@ fn capture(
                 false,
                 bicycle,
                 uniform,
+                None,
+                VOXEL_RENDER_LAYER,
+                field,
                 &mut commands,
                 &mut meshes,
                 &mut materials,
                 &mut images,
                 &mut binds,
             );
-            if bicycle {
-                // Match the separately scaled production bicycle prop while
-                // driving the same mounted Person::update pose as the game.
-                let bike = crate::bicycle::mesh(kind == CharacterKind::TrainerFemale);
+            let landing = cells.as_ref().and_then(|cells| cells[i].landing);
+            if let Some((parts, surface, water)) = &boat
+                && (afloat.is_some() || landing.is_some())
+            {
+                if let Some(frame) = afloat {
+                    parts.review(&mut commands, root, &mut person, frame);
+                } else if let Some(landing) = landing {
+                    parts.review_landing(&mut commands, root, person.model_scale, landing, &mut materials);
+                }
+                let plane = commands.spawn((
+                    Mesh3d(surface.clone()),
+                    MeshMaterial3d(water.clone()),
+                    Transform::from_xyz(x, y, 0.),
+                    RenderLayers::layer(VOXEL_RENDER_LAYER),
+                )).id();
+                review.roots.push(plane);
+            } else if let Some((frame, parts, paint)) = bike.as_ref().filter(|_| bicycle) {
+                person.bicycle = Some(ride);
                 let entity = commands
                     .spawn((
-                        Mesh3d(meshes.add(bike.into_mesh())),
-                        MeshMaterial3d(materials.add(StandardMaterial {
-                            perceptual_roughness: 0.88,
-                            ..default()
-                        })),
-                        Transform::from_scale(Vec3::new(
-                            1.0 / (scale * look.width),
-                            1.0 / scale,
-                            1.0 / scale,
-                        )),
+                        Mesh3d(frame.clone()),
+                        MeshMaterial3d(paint.clone()),
+                        Transform::from_scale(person.model_scale.recip()),
                         RenderLayers::layer(VOXEL_RENDER_LAYER),
                     ))
                     .id();
                 commands.entity(root).add_child(entity);
-                let pedal_material = materials.add(StandardMaterial {
-                    perceptual_roughness: 0.88,
-                    ..default()
-                });
-                crate::bicycle::spawn_pedals(
-                    &mut commands,
-                    &mut meshes,
-                    pedal_material,
-                    entity,
-                    review.run_phase.unwrap_or(0.),
-                );
+                parts.spawn(&mut commands, paint.clone(), entity, ride);
             }
             review.people.push(person);
             review.roots.push(root);
@@ -828,8 +975,6 @@ fn capture(
             }
         }
     }
-    let run_phase = review.run_phase;
-    let idle_seconds = review.idle_seconds;
     let run_weight = review.run_weight;
     let run_blend = review.run_blend;
     let head_scale = review.head_scale;
@@ -877,12 +1022,16 @@ fn capture(
         }
         // Every capture must drive the production animation/proportion
         // path, including plain Idle without experimental overrides.
-        person.update(
-            run_phase.unwrap_or(0.),
-            if run_phase.is_some() { run_weight } else { 0. },
-            idle_seconds,
-            &mut transforms,
-        );
+        if let Some(samples) = &cells {
+            samples[index].apply(person, seconds(index), &mut transforms);
+        } else {
+            person.update(
+                phase(index),
+                if run_phase.is_some() { run_weight } else { 0. },
+                seconds(index),
+                &mut transforms,
+            );
+        }
         if let Some(scale) = head_scale {
             person.review_head_scale(scale, &mut transforms);
         }

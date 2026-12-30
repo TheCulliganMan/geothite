@@ -49,14 +49,14 @@ fn source_range(model: Model, points: &[[f32; 3]]) -> Option<(usize, Vec<bool>)>
     let raw = occupation_authored::hardhat_field_source(d)?;
     let tilt = Quat::from_rotation_x(-0.076);
     let hat_pivot = v(0., 3.37, 0.);
-    let portrait_pivot = v(0., 2.638, 0.032);
+    let origin = face::portrait_origin(d);
     let scale = face::portrait_scale(d);
     let required: Vec<_> = raw
         .into_iter()
         .map(|(p, lamp)| {
             let q = hat_pivot + tilt * (Vec3::from_array(p) - hat_pivot);
             (
-                (portrait_pivot + (q - portrait_pivot) * scale).to_array(),
+                (origin + (q - face::PORTRAIT_PIVOT) * scale).to_array(),
                 lamp,
             )
         })
@@ -82,7 +82,7 @@ pub(crate) fn grade(
     positions: &mut [[f32; 3]],
     normals: &mut [[f32; 3]],
     joints: &[[u16; 4]],
-    bone_ids: &[u16; 17],
+    bone_ids: &[u16; super::BONES.len()],
 ) -> Option<f32> {
     if !supported(model.source()) {
         return None;

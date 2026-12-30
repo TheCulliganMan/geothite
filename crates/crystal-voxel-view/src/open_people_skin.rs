@@ -1,5 +1,5 @@
 //! GPU resources and instances for the external people reader.
-use crate::bicycle::PaddleStroke;
+use crate::bicycle::{PaddleStroke, Ride};
 use crate::new_bark_actors::character_meshes::CharacterKind;
 use crate::new_bark_actors::trainer_motion::TrainerPose;
 use crate::{new_bark_actors::ModeledActor, open_people::PersonRig};
@@ -21,12 +21,16 @@ use bevy::{
 use crystal_render_api::PlayerStyle;
 use std::{collections::HashMap, sync::Arc};
 
-const HEAD_SCALE: f32 = 0.72;
-const HAND_SCALE: f32 = 0.82;
+// Scale the supplied painted rigs about their own neck and wrist pivots.
+// The same fit drives the hair curtain, mount envelope and visible joints.
+const HEAD_SCALE: f32 = 0.79;
+const HAND_SCALE: f32 = 0.74;
 
 mod attachments;
 mod expression;
+mod handoff;
 mod player_variant;
+pub(crate) use handoff::Mode;
 #[path = "human_shading.rs"]
 pub(crate) mod shading;
 
@@ -48,7 +52,6 @@ pub(crate) struct Gpu {
     binds: Handle<SkinnedMeshInverseBindposes>,
     source_binds: Handle<SkinnedMeshInverseBindposes>,
     details: SkinDetails,
-    arm_deformation: Option<Arc<crate::arm_deformation::Recipe>>,
     shoe_support: Arc<crate::human_locomotion::ShoeSupport>,
     bounds: (Vec3, Vec3),
     head: Option<AccessoryGpu>,
@@ -478,7 +481,9 @@ pub(crate) struct Person {
     pub(crate) cast: Option<crate::shorecast::Pose>,
     locomotion: crate::human_locomotion::HumanLocomotion,
     idle_motion: crate::human_idle::HumanIdle,
-    pub bicycle: bool,
+    pub(crate) bicycle: Option<Ride>,
+    handoff: handoff::Handoff,
+    fitted_hands: bool,
     pub surfing: bool,
     pub(crate) canoe: Option<PaddleStroke>,
     pub surf_half_width: f32,
@@ -492,7 +497,7 @@ pub(crate) struct Person {
     head_scale: f32,
     hand_scale: f32,
     nodes: Vec<Entity>,
-    wrist_nodes: Vec<usize>,
+    wrist_nodes: [usize; 2],
     idle: Vec<Transform>,
     run: Vec<Transform>,
     posed: Vec<Transform>,
@@ -500,15 +505,17 @@ pub(crate) struct Person {
 struct ArmInstance {
     recipe: Arc<crate::arm_deformation::Recipe>,
     nodes: Vec<Entity>,
-    posed: Vec<Transform>,
+    posed: crate::arm_deformation::BlendPose,
 }
 
 /// Append the same ordered joints to the stock and customized body palettes.
 /// The original rig and its inverse binds remain shared with other outfits.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct SkinDetails {
     face: Option<expression::Controls>,
     anchors: [Option<attachments::Anchor>; 2],
+    bends: Option<Arc<crate::arm_deformation::Recipe>>,
+    straps: [Option<crate::human_idle::arm_reach::Target>; 2],
 }
 
 impl SkinDetails {
@@ -516,7 +523,13 @@ impl SkinDetails {
         let face = expression::Controls::bind(mesh, rig);
         let mut palette = face.map(|controls| controls.palette(rig));
         let anchors = attachments::Anchor::bind(mesh, rig, &mut palette);
-        (Self { face, anchors }, palette)
+        let bends = crate::arm_deformation::Recipe::fit_bends(mesh, rig, &mut palette).map(Arc::new);
+        let straps = if anchors[0].is_some() {
+            crate::human_idle::arm_reach::straps(mesh)
+        } else {
+            [None; 2]
+        };
+        (Self { face, anchors, bends, straps }, palette)
     }
 }
 
@@ -692,7 +705,8 @@ impl PeopleGpu {
                 apply_finishes(&mut material, chart);
                 SkinDetails::bind(&mut mesh, rig)
             } else {
-                (SkinDetails::default(), None)
+                let details = SkinDetails { bends: arm_deformation, ..Default::default() };
+                (details, None)
             };
             let ghost = StandardMaterial {
                 base_color: Color::srgba(0.48, 0.88, 1.0, 0.62),
@@ -714,12 +728,12 @@ impl PeopleGpu {
             });
             let source_binds =
                 binds.add(SkinnedMeshInverseBindposes::from(rig.inverse_binds.clone()));
-            let body_binds = if let Some(recipe) = &arm_deformation {
+            let body_binds = if let Some(palette) = detail_binds {
+                binds.add(SkinnedMeshInverseBindposes::from(palette))
+            } else if let Some(recipe) = &details.bends {
                 assert_eq!(recipe.original_count(), rig.skin_nodes.len());
                 let mut palette = rig.inverse_binds.clone();
                 palette.resize(palette.len() + recipe.helper_count(), Mat4::IDENTITY);
-                binds.add(SkinnedMeshInverseBindposes::from(palette))
-            } else if let Some(palette) = detail_binds {
                 binds.add(SkinnedMeshInverseBindposes::from(palette))
             } else {
                 source_binds.clone()
@@ -741,7 +755,6 @@ impl PeopleGpu {
                 binds: body_binds,
                 source_binds,
                 details,
-                arm_deformation,
                 shoe_support,
                 head: head.map(|mesh| accessory_mesh_gpu(mesh, meshes, materials)),
                 costume: costume.map(|mesh| accessory_mesh_gpu(mesh, meshes, materials)),
@@ -968,35 +981,30 @@ impl PeopleGpu {
         } else {
             HAND_SCALE
         };
-        let wrist_nodes = rig
-            .hand_joints
-            .iter()
-            .flat_map(|hand| {
-                hand.iter().filter_map(|&joint| {
-                    let node = rig.skin_nodes[joint];
-                    let mut parent = rig.parents[node];
-                    while let Some(ancestor) = parent {
-                        if hand.iter().any(|&j| rig.skin_nodes[j] == ancestor) {
-                            return None;
-                        }
-                        parent = rig.parents[ancestor];
-                    }
-                    Some(node)
-                })
-            })
-            .collect::<Vec<_>>();
+        let wrist_nodes = rig.arm_chains().map(|[_, _, wrist]| wrist);
         let locomotion = crate::human_locomotion::HumanLocomotion::with_support(
             &rig,
             kind,
             gpu.shoe_support.clone(),
         );
-        let idle_motion = crate::human_idle::HumanIdle::new(&rig, kind);
+        let idle_motion = crate::human_idle::HumanIdle::new(&rig, kind)
+            .with_straps(gpu.details.straps);
         let mut idle = rig.nodes.clone();
         let glance =
             idle_motion.sample_field(&rig, &locomotion, field.seconds, field.trainer, &mut idle);
+        let fitted_hands = personalized.is_some() || matches!(kind, CharacterKind::Northstar(_));
         if bicycle {
             rig.sample("Idle", 0., &mut idle);
-            crate::bicycle::pose(&rig, &mut idle, 0., model_scale);
+            crate::bicycle::pose(
+                &rig,
+                &mut idle,
+                Ride::default(),
+                model_scale,
+                fitted_hands.then_some(&locomotion),
+            );
+            if fitted_hands {
+                idle_motion.grasp_handle(&mut idle);
+            }
         }
         // Deferred entities must already contain the final visible pose.
         // Keep the animation buffers unscaled so updates never accumulate it.
@@ -1028,10 +1036,11 @@ impl PeopleGpu {
                 .entity(rig.parents[i].map(|p| nodes[p]).unwrap_or(pivot))
                 .add_child(entity);
         }
-        let arm_skin = gpu.arm_deformation.as_ref().map(|recipe| {
-            let mut posed = Vec::with_capacity(recipe.helper_count());
+        let arm_skin = gpu.details.bends.as_ref().map(|recipe| {
+            let mut posed = crate::arm_deformation::BlendPose::default();
             recipe.update(&rig, &idle, &mut posed);
             let helpers: Vec<_> = posed
+                .transforms
                 .iter()
                 .map(|pose| {
                     let entity = commands
@@ -1048,9 +1057,6 @@ impl PeopleGpu {
             }
         });
         let mut skin_joints: Vec<_> = rig.skin_nodes.iter().map(|&i| nodes[i]).collect();
-        if let Some(arm) = &arm_skin {
-            skin_joints.extend_from_slice(&arm.nodes);
-        }
         let (body_mesh, body_bounds) = if render_layer == crate::VOXEL_RENDER_LAYER {
             gpu.field_readable_body.as_ref().map_or((&gpu.mesh, gpu.bounds), |(mesh, bounds)| (mesh, *bounds))
         } else { (&gpu.mesh, gpu.bounds) };
@@ -1071,6 +1077,10 @@ impl PeopleGpu {
             skin_joints.push(attachment.joint);
             Some(attachment)
         });
+        if let Some(arm) = &arm_skin {
+            skin_joints.extend_from_slice(&arm.nodes);
+        }
+        debug_assert!(skin_joints.len() <= 256);
         let mut dress = |commands: &mut Commands,
                          entity: Entity,
                          base: &Handle<StandardMaterial>,
@@ -1177,7 +1187,9 @@ impl PeopleGpu {
             cast: None,
             locomotion,
             idle_motion,
-            bicycle,
+            bicycle: bicycle.then(Ride::default),
+            handoff: Default::default(),
+            fitted_hands,
             surfing: false,
             canoe: None,
             surf_half_width: 0.25,
@@ -1220,10 +1232,8 @@ impl Person {
     }
 
     pub(crate) fn wrists(&self) -> Option<[Entity; 2]> {
-        let [left, right] = self.wrist_nodes.as_slice() else {
-            return None;
-        };
-        Some([self.nodes[*left], self.nodes[*right]])
+        let [left, right] = self.wrist_nodes;
+        Some([*self.nodes.get(left)?, *self.nodes.get(right)?])
     }
 
     /// A measured palm center between wrist and proximal finger bones in the
@@ -1251,14 +1261,14 @@ impl Person {
     #[cfg(test)]
     pub(crate) fn body_skin_entities(&self) -> (Entity, Vec<Entity>) {
         let mut joints: Vec<_> = self.rig.skin_nodes.iter().map(|&i| self.nodes[i]).collect();
-        if let Some(arm) = &self.arm_skin {
-            assert_eq!(arm.nodes.len(), arm.recipe.helper_count());
-            joints.extend_from_slice(&arm.nodes);
-        }
         if let Some(face) = &self.face {
             joints.extend_from_slice(&face.joints);
         }
         joints.extend(self.attachments.iter().flatten().map(|a| a.joint));
+        if let Some(arm) = &self.arm_skin {
+            assert_eq!(arm.nodes.len(), arm.recipe.helper_count());
+            joints.extend_from_slice(&arm.nodes);
+        }
         (self.nodes[self.rig.mesh_node], joints)
     }
 
@@ -1280,6 +1290,7 @@ impl Person {
             self.rig.sample("Idle", 0., &mut self.posed);
             if cast.is_none() {
                 stroke.pose(&self.rig, &mut self.posed, self.model_scale);
+                self.idle_motion.grasp_handle(&mut self.posed);
             }
         }
         if let Some(cast) = cast {
@@ -1320,15 +1331,6 @@ impl Person {
                 (inverse * world(node, &self.rig, &self.nodes, transforms) * *bind).to_cols_array()
             })
             .collect();
-        if let Some(arm) = &self.arm_skin {
-            palette.extend(arm.nodes.iter().map(|&node| {
-                transforms
-                    .get(node)
-                    .expect("review arm blend transform")
-                    .to_matrix()
-                    .to_cols_array()
-            }));
-        }
         // Helpers inherit the solved parent, then apply their own local
         // transform before the original inverse bind, exactly as in Bevy.
         let child = |joint: usize, entity| {
@@ -1341,6 +1343,15 @@ impl Person {
         }
         for a in self.attachments.iter().flatten() {
             palette.push(child(a.anchor.parent, a.joint));
+        }
+        if let Some(arm) = &self.arm_skin {
+            palette.extend(arm.nodes.iter().map(|&node| {
+                transforms
+                    .get(node)
+                    .expect("review limb corrective transform")
+                    .to_matrix()
+                    .to_cols_array()
+            }));
         }
         palette
     }
@@ -1388,15 +1399,40 @@ impl Person {
         self.update_contact(phase, phase, weight, seconds, transforms);
     }
 
-    pub(crate) fn update_contact(
+    fn sample_body(
         &mut self,
         phase: f32,
         contact: f32,
         weight: f32,
         seconds: f32,
-        transforms: &mut Query<&mut Transform, With<ModeledActor>>,
-    ) {
-        let glance = if self.bicycle || self.surfing {
+        sitting: f32,
+    ) -> f32 {
+        // The exponential start blend can settle a few ulps below one.
+        // At full stride both soles have already been solved in world
+        // space. Sample directly into the pose we publish, skipping the
+        // unused idle skeleton and a second pair of leg solves.
+        let walking = weight > 0. && self.bicycle.is_none() && !self.surfing;
+        let feet = self.trainer_pose.map(|trainer| trainer.footwork).unwrap_or_default();
+        let full_stride = walking
+            && weight >= 0.999_999
+            && self.canoe.is_none()
+            && self.hop_step.is_none()
+            && sitting == 0.;
+        #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
+        let full_stride =
+            full_stride && std::env::var_os("CRYSTAL_PEOPLE_REVIEW_KNEE_FLEX").is_none();
+        if full_stride {
+            self.locomotion.sample_step(
+                &self.rig,
+                phase,
+                contact,
+                self.run_blend,
+                feet,
+                &mut self.posed,
+            );
+            return 0.;
+        }
+        let glance = if self.bicycle.is_some() || self.surfing {
             self.rig.sample(
                 "Idle",
                 seconds.rem_euclid(self.rig.duration("Idle")),
@@ -1414,13 +1450,13 @@ impl Person {
         };
         // A fully idle or mounted actor never consumes a locomotion pose.
         // Keep idle breathing live without sampling an unused walking rig.
-        let walking = weight != 0.0 && !self.bicycle && !self.surfing;
         if walking {
-            self.locomotion.sample_contact(
+            self.locomotion.sample_step(
                 &self.rig,
                 phase,
                 contact,
                 self.run_blend,
+                feet,
                 &mut self.run,
             );
         }
@@ -1436,10 +1472,11 @@ impl Person {
         if let Some(stroke) = self.canoe {
             if self.cast.is_none() {
                 stroke.pose(&self.rig, &mut self.idle, self.model_scale);
+                self.idle_motion.grasp_handle(&mut self.idle);
             }
             self.run.clone_from(&self.idle);
         } else if self.surfing {
-            if !self.bicycle {
+            if self.bicycle.is_none() {
                 crate::hand_pose::relax(&self.rig, &mut self.idle);
             }
             crate::bicycle::surf_pose(
@@ -1449,16 +1486,23 @@ impl Person {
                 self.surf_half_width,
             );
             self.run.clone_from(&self.idle);
-        } else if self.bicycle {
-            // Mounted riders use the same updated mesh and skin, seated rather
-            // than replaying a walking clip through a baked legacy figure.
-            crate::bicycle::pose(&self.rig, &mut self.idle, phase, self.model_scale);
+        } else if let Some(ride) = self.bicycle {
+            crate::bicycle::pose(
+                &self.rig,
+                &mut self.idle,
+                ride,
+                self.model_scale,
+                self.fitted_hands.then_some(&self.locomotion),
+            );
+            if self.fitted_hands {
+                self.idle_motion.grasp_handle(&mut self.idle);
+            }
             self.run.clone_from(&self.idle);
         }
         // Offline robe-gait experiment: isolate knee flexion from the whole
         // stride blend. The default production animation is unchanged.
         #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
-        if !self.bicycle {
+        if self.bicycle.is_none() {
             if let Ok(value) = std::env::var("CRYSTAL_PEOPLE_REVIEW_KNEE_FLEX") {
                 let flex: f32 = value.parse().expect("review knee flex must be numeric");
                 assert!(
@@ -1474,11 +1518,6 @@ impl Person {
                 }
             }
         }
-        let sitting = if self.bicycle || self.surfing {
-            0.
-        } else {
-            self.sitting.eased_weight()
-        };
         if sitting > 0. {
             self.rig.sample(
                 "Idle",
@@ -1527,11 +1566,27 @@ impl Person {
                 t.scale = t.scale.lerp(seated.scale, sitting);
             }
         }
-        if weight > 0. && !self.bicycle && !self.surfing && self.hop_step.is_none() && sitting == 0.
-        {
+        if walking && self.hop_step.is_none() && sitting == 0. {
             self.locomotion
-                .plant_blend(&self.rig, &self.idle, &self.run, weight, &mut self.posed);
+                .plant_transition(&self.rig, &self.idle, &self.run, weight, feet, &mut self.posed);
         }
+        glance
+    }
+
+    pub(crate) fn update_contact(
+        &mut self,
+        phase: f32,
+        contact: f32,
+        weight: f32,
+        seconds: f32,
+        transforms: &mut Query<&mut Transform, With<ModeledActor>>,
+    ) {
+        let sitting = if self.bicycle.is_some() || self.surfing {
+            0.
+        } else {
+            self.sitting.eased_weight()
+        };
+        let glance = self.sample_body(phase, contact, weight, seconds, sitting);
         // Keep the planted legs and authored mount grips intact. Shoulders
         // bank into a running turn while the head leads and levels the gaze.
         if let Some(trainer) = self.trainer_pose
@@ -1552,6 +1607,7 @@ impl Person {
                 );
             }
         }
+        self.handoff.apply(&self.rig, &self.locomotion, self.model_scale, &mut self.posed);
         if let Some(cast) = self.cast {
             cast.fit(&self.rig, &mut self.posed, self.model_scale);
         } else if let Some(grip) = self.grip {
@@ -1560,11 +1616,18 @@ impl Person {
         if let Some(face) = &mut self.face {
             face.sample(seconds, self.trainer_pose, self.still_face, glance, transforms);
         }
-        let free = !self.still_face && !self.bicycle && !self.surfing
+        let free = !self.still_face && self.bicycle.is_none() && !self.surfing
             && self.canoe.is_none() && self.hop_step.is_none() && sitting == 0. && self.cast.is_none();
         for a in self.attachments.iter().flatten() {
             if let Ok(mut joint) = transforms.get_mut(a.joint) {
-                joint.set_if_neq(a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, weight));
+                let pose = if let Some(stroke) = self.canoe.filter(|_| self.cast.is_none()) {
+                    a.aboard(stroke.follow_through())
+                } else if let Some(ride) = self.bicycle.filter(|_| self.cast.is_none()) {
+                    a.aboard(ride.follow_through())
+                } else {
+                    a.pose(self.trainer_pose.filter(|_| free), phase, self.run_blend, weight)
+                };
+                joint.set_if_neq(pose);
             }
         }
         self.publish_pose(|entity, pose| {
@@ -1593,7 +1656,7 @@ impl Person {
         }
         if let Some(arm) = &mut self.arm_skin {
             arm.recipe.update(&self.rig, &self.posed, &mut arm.posed);
-            for (&entity, &pose) in arm.nodes.iter().zip(&arm.posed) {
+            for (&entity, &pose) in arm.nodes.iter().zip(&arm.posed.transforms) {
                 publish(entity, pose);
             }
         }
@@ -1954,7 +2017,7 @@ pub(crate) mod tests {
             }
             let points = poly
                 .iter()
-                .map(|p| Vec2::new(p.y - 0.720, p.z - 0.25))
+                .map(|p| (*p - crate::bicycle::BAR).yz())
                 .collect::<Vec<_>>();
             let mut minimum = f32::INFINITY;
             let mut low = f32::INFINITY;
@@ -2021,7 +2084,6 @@ pub(crate) mod tests {
                 &mut images,
                 &mut binds,
             );
-            person.bicycle = true;
             queue.apply(&mut world);
             let body = meshes.get(&cache.0[&(look.base, kind)].mesh).unwrap();
             let Some(VertexAttributeValues::Float32x3(positions)) =
@@ -2050,6 +2112,7 @@ pub(crate) mod tests {
                 SystemState::<Query<&mut Transform, With<ModeledActor>>>::new(&mut world);
             for step in 0..32 {
                 let phase = step as f32 / 32. * std::f32::consts::TAU;
+                person.bicycle = Some(Ride::at_phase(phase));
                 let mut query = state.get_mut(&mut world).unwrap();
                 // Include the source Idle cycle as well as the pedal phase.
                 person.update(
@@ -2082,7 +2145,7 @@ pub(crate) mod tests {
                     let angle = phase + if side == 0 { 0. } else { std::f32::consts::PI };
                     let pad = Vec3::new(
                         sign * 0.11,
-                        0.265 + 0.078 * angle.sin(),
+                        0.265 - 0.078 * angle.sin(),
                         -0.015 + 0.078 * angle.cos(),
                     );
                     let is_foot = |v: usize| {
@@ -2154,7 +2217,7 @@ pub(crate) mod tests {
                         .iter()
                         .enumerate()
                         .filter(|&(v, p)| is_hand(v) && (0.19..=0.27).contains(&(p.x * sign)))
-                        .map(|(_, p)| (p.y - 0.72).atan2(p.z - 0.25))
+                        .map(|(_, p)| (p.y - crate::bicycle::BAR.y).atan2(p.z - crate::bicycle::BAR.z))
                         .collect::<Vec<_>>();
                     angles.sort_by(f32::total_cmp);
                     assert!(!angles.is_empty());

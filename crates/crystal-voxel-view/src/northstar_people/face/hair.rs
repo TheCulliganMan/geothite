@@ -4,7 +4,7 @@
 use super::super::surface::Stitch;
 use super::Layer;
 use super::sculpt::{lock, side};
-use super::{Design, Figure, H, Hair, Hat, INK, Mark, Quat, Vec3, mix, v};
+use super::{Design, Face, Figure, H, Hair, Hat, INK, Mark, Quat, Vec3, mix, v};
 
 fn strand(m: &mut Figure, c: u32, xyz: [[f32; 3]; 3], w: f32) {
     lock(m, c, xyz.map(Vec3::from_array), w);
@@ -1092,7 +1092,9 @@ fn style(m: &mut Figure, d: &Design) {
             }
         }
     }
-    if portrait_fringe(m, d) {
+    // The trainer's tailored sweep includes both temples. Leave the
+    // brow clear for those locks instead of adding a second full fringe.
+    if super::player::tailored_sweep(d) || portrait_fringe(m, d) {
         return;
     }
     // The more swept styles have an off-axis fringe with a second undercut.
@@ -1320,7 +1322,7 @@ fn style(m: &mut Figure, d: &Design) {
     }
 }
 
-pub(super) fn draw(m: &mut Figure, d: &Design) {
+pub(super) fn draw(m: &mut Figure, d: &Design, face: &Face) {
     if super::super::major_portraits::draw(m, d) || super::super::everyday_portraits::draw(m, d) {
         return;
     }
@@ -1333,7 +1335,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design) {
     if bald {
         super::coif::nape(m, d);
     } else {
-        super::coif::draw(m, d, cap);
+        super::coif::draw(m, d, face, cap);
     }
     if d.source == "mn_leader_varel" {
         varel(m, c);
@@ -1467,21 +1469,32 @@ fn pony(m: &mut Figure, d: &Design) {
     } else {
         0.
     };
-    let tie = v(0.138, 3.544 + drop, -0.531);
-    m.oval(H, d.accent, tie, v(0.192, 0.157, 0.169));
+    let tie = v(0.138, 3.544 + drop, -0.565);
+    m.oval(H, d.accent, tie, v(0.181, 0.161, 0.171));
     let tail = m.positions.len();
-    for i in 0..5 {
+    // Stagger the tips in depth as well as height. Keep the lock nearest
+    // the pack long, with a shorter curl turning out behind it.
+    for (i, (length, flick)) in [
+        (0., 0.022),
+        (0.103, 0.189),
+        (0.256, 0.090),
+        (0.382, 0.207),
+        (0.601, 0.046),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let strand = i as f32;
         let x = 0.738 - 0.151 * strand;
-        let y = 2.319 + 0.156 * strand + drop;
-        let z = -0.876 - 0.023 * strand;
-        let c = mix(d.hair_color, 0xaaa3dc, 0.031 * strand);
+        let y = 2.319 + length + drop;
+        let z = -0.852 - 0.023 * strand;
+        let c = mix(d.hair_color, 0xaaa3dc, 0.036 * strand);
         let glint = mix(c, 0xffebd7, 0.143);
         let dark = mix(c, INK, 0.37);
         let a = tie + v(0.011 * (2. - strand), 0., -0.025);
-        let b = v(x * 0.83, 3.954 + drop, -0.834);
-        let q = v(x + 0.124, y + 0.049, z - 0.108);
-        let end = v(x - 0.188 + 0.051 * strand, y, z - 0.101);
+        let b = v(x * 0.83, 3.935 + drop, -0.903);
+        let q = v(x + 0.126, y + 0.071, z - 0.055);
+        let end = v(x - 0.164 + 0.047 * strand, y, z - flick);
         m.fabric(9, 13, false, |i, j| {
             let t = j as f32 / 13.;
             let u = 1. - t;

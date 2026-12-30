@@ -4,6 +4,7 @@
 use bevy::prelude::Vec3;
 
 use crate::mesh::SurfaceMeshData;
+use crate::northstar_people::detail::Layer;
 use crate::open_people::PersonRig;
 
 /// Approximate the projected solid angle of a rounded form above the
@@ -29,6 +30,42 @@ pub(crate) fn apply_northstar(rig: &PersonRig, mesh: &mut SurfaceMeshData) {
     apply_contact(rig, mesh, true);
 }
 
+/// Organize the painted values before scene lighting. In the bind pose
+/// both arms are horizontal, so walk down each sleeve from the shoulder.
+/// Keep the darkest inks and sharp highlights at the face. Subdue the
+/// lower garment and shoes, with a little reflected blue in the shadows.
+fn grade(layer: Layer, offset: Vec3, color: &mut [f32; 4]) {
+    let ramp = |x: f32| {
+        let t = x.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let face = ramp((offset.y - 0.87) / 0.27);
+    let gain = match layer {
+        Layer::Skin | Layer::LowerLid | Layer::UpperLid => {
+            let front = ramp((offset.z + 0.04) / 0.22);
+            Vec3::new(0.23, 0.20, 0.20) * (front * face)
+        }
+        Layer::Cloth | Layer::Leather | Layer::Keeper | Layer::Pack => {
+            let drop = (offset.x.abs() - 0.34).max(0.) * (1. - face);
+            let rise = ramp((offset.y - drop + 0.54) / 1.24);
+            let shoulder = ramp((offset.y - 0.47) / 0.25) * (1. - face);
+            let low = Vec3::new(-0.22, -0.185, -0.128);
+            low.lerp(Vec3::splat(0.078), rise) + shoulder * Vec3::new(0.11, 0.09, 0.068)
+        }
+        Layer::Iris => Vec3::splat(0.18),
+        Layer::Hair | Layer::TiedHair => {
+            let light = ramp((offset.y - 1.03) / 0.51);
+            Vec3::new(-0.096, -0.065, -0.01).lerp(Vec3::new(0.16, 0.17, 0.19), light)
+        }
+        _ => return,
+    };
+    for (channel, amount) in color.iter_mut().zip(gain.to_array()) {
+        // Taper the lift into existing white trim. Deep shadow colors
+        // retain the artist's hue, including custom player swatches.
+        *channel *= 1. + amount - amount.max(0.) * *channel;
+    }
+}
+
 fn contact_strength(northstar: bool, y: f32, head_y: f32, scale: f32) -> f32 {
     if northstar {
         // Smooth transition from the neck to the head, preserving the
@@ -49,14 +86,18 @@ fn apply_contact(rig: &PersonRig, mesh: &mut SurfaceMeshData, northstar: bool) {
     let crown = head + Vec3::Y * (0.33 * scale);
     let shoulders = chest.lerp(head, 0.45);
     let knees = rig.leg_joints.map(|leg| joint(leg[1]));
-    for ((point, normal), color) in mesh
+    for (i, ((point, normal), color)) in mesh
         .positions
         .iter()
         .zip(&mesh.normals)
         .zip(&mut mesh.colors)
+        .enumerate()
     {
         let p = Vec3::from_array(*point);
         let n = Vec3::from_array(*normal);
+        if northstar && let Some(layer) = Layer::at(mesh.uvs[i]) {
+            grade(layer, (p - hips) / scale, color);
+        }
         let mut shade = coverage(crown - p, n, 0.31 * scale)
             + coverage(shoulders - p, n, 0.23 * scale)
             + coverage(hips - p, n, 0.22 * scale);

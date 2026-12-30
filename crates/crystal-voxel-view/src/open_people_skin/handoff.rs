@@ -1,0 +1,268 @@
+//! Carry a departing pose into the first fraction of a mount or dismount.
+//! The field owns the position and heading. Only the skeleton changes here.
+
+use bevy::math::{Mat4, Quat, Vec3};
+use bevy::prelude::Transform;
+
+use super::{PaddleStroke, Person, PersonRig};
+use crate::human_idle::arm_reach;
+use crate::human_locomotion::{HumanLocomotion, rotate_world, world};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Foot,
+    Bike,
+    Canoe,
+}
+
+impl Mode {
+    pub(crate) fn for_mount(bicycle: bool, canoe: bool) -> Self {
+        if canoe {
+            Self::Canoe
+        } else if bicycle {
+            Self::Bike
+        } else {
+            Self::Foot
+        }
+    }
+
+    fn height(self) -> f32 {
+        if self == Self::Canoe { PaddleStroke::BENCH_HEIGHT } else { 0. }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Handoff {
+    previous: Vec<Transform>,
+    interval: f32,
+    current: Option<Box<Transition>>,
+}
+
+struct Transition {
+    age: f32,
+    boarding: bool,
+    water: bool,
+    departure: Vec<(Quat, Vec3)>,
+    contacts: Contacts,
+    velocity: Velocity,
+}
+
+#[derive(Default)]
+struct Velocity {
+    hips: Vec3,
+    feet: [Vec3; 2],
+    wrists: [Vec3; 2],
+}
+
+#[derive(Clone, Copy)]
+struct Contacts {
+    hips: Vec3,
+    feet: [(Vec3, Quat); 2],
+    arms: [(Vec3, Vec3, Quat); 2],
+}
+
+impl Contacts {
+    fn velocity(self, last: Self, dt: f32, scale: Vec3) -> Velocity {
+        // A contact solve replaces the blended joint rotations. Preserve
+        // the outgoing swing at the wrist and ankle in that solve too.
+        // Limit travel in actor units for unusually short publications.
+        let rate = |delta: Vec3, limit| {
+            (delta * scale / dt.max(1. / 240.)).clamp_length_max(limit) / scale
+        };
+        Velocity {
+            hips: rate(self.hips - last.hips, 0.62),
+            feet: std::array::from_fn(|i| rate(self.feet[i].0 - last.feet[i].0, 2.1)),
+            wrists: std::array::from_fn(|i| rate(self.arms[i].1 - last.arms[i].1, 1.8)),
+        }
+    }
+
+    fn sample(rig: &PersonRig, pose: &[Transform], offset: Vec3) -> Self {
+        let joint = |node| {
+            let (_, rotation, point) = world(rig, pose, node).to_scale_rotation_translation();
+            (point + offset, rotation)
+        };
+        Self {
+            hips: joint(rig.skin_nodes[rig.hips_joint]).0,
+            feet: rig.leg_joints.map(|[_, shin]| {
+                let foot = rig.skin_nodes.iter().copied()
+                    .find(|&node| rig.parents[node] == Some(rig.skin_nodes[shin]))
+                    .expect("rider shin requires a foot");
+                joint(foot)
+            }),
+            arms: rig.arm_chains().map(|[_, elbow, wrist]| {
+                let (point, rotation) = joint(wrist);
+                (joint(elbow).0, point, rotation)
+            }),
+        }
+    }
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+impl Person {
+    /// Progress of the visible step between the bank and the bench. A
+    /// fresh spawn already aboard has no crossing to animate.
+    pub(crate) fn water_transfer(&self) -> Option<f32> {
+        let transfer = self.handoff.current.as_deref()?;
+        transfer.water.then(|| transfer.age / transfer.duration())
+    }
+
+    /// Call before switching the mount, with the last displayed pose still
+    /// in place. Discontinuities and actions with their own contacts opt out.
+    pub(crate) fn prepare_travel(&mut self, incoming: Option<Mode>, dt: f32) {
+        let Some(incoming) = incoming.filter(|_| (0.0..0.25).contains(&dt)) else {
+            self.handoff.previous.clear();
+            self.handoff.current = None;
+            return;
+        };
+        let from = Mode::for_mount(self.bicycle.is_some(), self.canoe.is_some());
+        let history = &mut self.handoff;
+        if incoming != from {
+            // Work in the incoming rig's coordinates. In a canoe the root
+            // sits on the bench instead of at water level.
+            let offset = Vec3::Y * ((from.height() - incoming.height()) / self.model_scale.y);
+            let departure = self.posed.iter().enumerate().map(|(index, node)| {
+                let now = node.rotation;
+                let speed = history.previous.get(index).map_or(Vec3::ZERO, |last| {
+                    let delta = now * last.rotation.inverse();
+                    let delta = if delta.w < 0. { -delta } else { delta };
+                    (delta.to_scaled_axis() / history.interval.max(1. / 240.)).clamp_length_max(8.)
+                });
+                (now, speed)
+            }).collect();
+            let contacts = Contacts::sample(&self.rig, &self.posed, offset);
+            let velocity = if history.previous.is_empty() {
+                Velocity::default()
+            } else {
+                let last = Contacts::sample(&self.rig, &history.previous, offset);
+                contacts.velocity(last, history.interval, self.model_scale)
+            };
+            history.current = Some(Box::new(Transition {
+                age: 0.,
+                boarding: incoming != Mode::Foot,
+                water: from == Mode::Canoe || incoming == Mode::Canoe,
+                departure,
+                contacts,
+                velocity,
+            }));
+        }
+        if let Some(transfer) = &mut history.current {
+            transfer.age += dt;
+            if transfer.age >= transfer.duration() {
+                history.current = None;
+            }
+        }
+        history.previous.clone_from(&self.posed);
+        history.interval = dt;
+    }
+}
+
+impl Handoff {
+    pub(super) fn apply(
+        &self,
+        rig: &PersonRig,
+        gait: &HumanLocomotion,
+        scale: Vec3,
+        pose: &mut [Transform],
+    ) {
+        if let Some(transition) = &self.current {
+            transition.apply(rig, gait, scale, pose);
+        }
+    }
+}
+
+impl Transition {
+    fn duration(&self) -> f32 {
+        if self.water { PaddleStroke::TRANSFER_TIME } else { 0.195 }
+    }
+
+    fn apply(
+        &self,
+        rig: &PersonRig,
+        gait: &HumanLocomotion,
+        scale: Vec3,
+        pose: &mut [Transform],
+    ) {
+        let goal = Contacts::sample(rig, pose, Vec3::ZERO);
+        let t = self.age / self.duration();
+        let blend = ease(t);
+        // Exponentially decay the outgoing angular velocity. A change
+        // halfway through another transfer samples that visible pose.
+        let drift = (1. - (-28. * self.age).exp()) / 28.;
+        for (node, &(start, speed)) in pose.iter_mut().zip(&self.departure) {
+            let carried = Quat::from_scaled_axis(speed * drift) * start;
+            node.rotation = carried.slerp(node.rotation, blend).normalize();
+        }
+        let hips = rig.skin_nodes[rig.hips_joint];
+        let start = self.contacts.hips + self.velocity.hips * drift;
+        let landing = self.water && !self.boarding;
+        let rise = if landing { ease(t / 0.67) } else { blend };
+        let mut center = start.lerp(goal.hips, rise);
+        let lift = if landing { 0.073 } else if self.boarding { 0.031 } else { 0.019 };
+        center.y += 4. * rise * (1. - rise) * lift / scale.y;
+        if landing {
+            // Bring the chest over the supporting boot before standing.
+            let push = 4. * rise * (1. - rise);
+            center.z += 0.034 * push / scale.z;
+            center.x -= 0.036 * push / scale.x;
+            let lean = Quat::from_rotation_x(0.24 * push);
+            rotate_world(rig, pose, rig.skin_nodes[rig.chest_joint], lean);
+            rotate_world(rig, pose, rig.skin_nodes[rig.head_joint], lean.inverse());
+        }
+        let parent = rig.parents[hips].map_or(Mat4::IDENTITY, |node| world(rig, pose, node));
+        pose[hips].translation = parent.inverse().transform_point3(center);
+
+        // One shoe clears the gunwale or top tube before the other. On
+        // landing the first sole can take weight while the hips rise.
+        let feet = std::array::from_fn(|side| {
+            let sign = if side == 0 { 1. } else { -1. };
+            let start = self.contacts.feet[side];
+            let end = goal.feet[side];
+            let step = if landing {
+                // Lift the near boot first, then bring the other one
+                // across as the bow swings clear of the incoming stride.
+                if side == 1 { ease(t / 0.68) } else { ease((t - 0.14) / 0.74) }
+            } else {
+                ease((t - side as f32 * 0.11) / 0.89)
+            };
+            let arc = 4. * step * (1. - step);
+            let path = if landing {
+                if side == 1 {
+                    Vec3::new(-0.101, 0.282, -0.065)
+                } else {
+                    Vec3::new(0.041, 0.277, -0.078)
+                }
+            } else if self.water {
+                Vec3::new(sign * 0.036, 0.107, 0.036)
+            } else {
+                Vec3::new(sign * 0.092, 0.055, 0.024)
+            };
+            let carried = start.0 + self.velocity.feet[side] * drift;
+            let mut point = carried.lerp(end.0, step) + path * arc / scale;
+            point.y = point.y.max(start.0.y.min(end.0.y));
+            (point, start.1.slerp(end.1, step))
+        });
+        gait.plant_idle(rig, &feet, pose);
+
+        // Reach the bar or paddle before settling on the seat. Solve from
+        // the newly blended shoulders so the hands can stay on the prop.
+        let grip = ease(t / if self.boarding { 0.58 } else { 1. });
+        for (side, chain) in rig.arm_chains().into_iter().enumerate() {
+            let sign = if side == 0 { 1. } else { -1. };
+            let (elbow, point, hand) = self.contacts.arms[side];
+            let (to_elbow, to_point, to_hand) = goal.arms[side];
+            let arc = 4. * grip * (1. - grip);
+            let path = Vec3::new(0.049 * sign, 0.020, 0.044) * arc / scale;
+            let shoulder = world(rig, pose, chain[0]).w_axis.truncate();
+            let pole = elbow.lerp(to_elbow, grip) + path - shoulder;
+            let carried = point + self.velocity.wrists[side] * drift;
+            let target = carried.lerp(to_point, grip) + path;
+            arm_reach::place_wrist(rig, pose, chain, target, pole);
+            let current = world(rig, pose, chain[2]).to_scale_rotation_translation().1;
+            rotate_world(rig, pose, chain[2], hand.slerp(to_hand, grip) * current.inverse());
+        }
+    }
+}

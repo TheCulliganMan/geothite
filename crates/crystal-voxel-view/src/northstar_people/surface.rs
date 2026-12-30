@@ -3,7 +3,7 @@
 use bevy::math::{Quat, Vec3, vec3 as v};
 use std::f32::consts::TAU;
 
-pub(super) const BONES: [&str; 17] = [
+pub(crate) const BONES: [&str; 23] = [
     "Hips",
     "Spine",
     "Chest",
@@ -21,7 +21,15 @@ pub(super) const BONES: [&str; 17] = [
     "RightUpLeg",
     "RightLeg",
     "RightFoot",
+    "LeftHandIndex1",
+    "LeftHandIndex2",
+    "LeftHandThumb1",
+    "RightHandIndex1",
+    "RightHandIndex2",
+    "RightHandThumb1",
 ];
+// The supplied rig curls the four fingers together, separately from the thumb.
+pub(crate) const DIGITS: [[u16; 3]; 2] = [[17, 18, 19], [20, 21, 22]];
 pub(super) const HIPS: u16 = 0;
 pub(super) const SPINE: u16 = 1;
 pub(super) const CHEST: u16 = 2;
@@ -116,6 +124,20 @@ impl Figure {
         power: f32,
         rings: &[Ring],
     ) {
+        self.shaped_loft(color, rotation, sections, power, rings, |_, _| (1., 1.));
+    }
+
+    /// Shape and paint the same cross section before evaluating normals.
+    /// The callback supplies radial scale and lightness at each stitch.
+    pub(super) fn shaped_loft(
+        &mut self,
+        color: u32,
+        rotation: Quat,
+        sections: usize,
+        power: f32,
+        rings: &[Ring],
+        shape: impl Fn(usize, [f32; 2]) -> (f32, f32),
+    ) {
         let start = self.positions.len();
         let paint = pigment(color);
         let curve = |f: f32| f.signum() * f.abs().powf(power);
@@ -137,12 +159,12 @@ impl Figure {
             } else {
                 1.
             };
-            let pigment = tint(paint, edge);
             for i in 0..sections {
                 let [x, z] = axes.get(i).copied().unwrap_or_else(|| sample(i));
-                let p = ring.center + rotation * v(ring.rx * x, 0., ring.rz * z);
+                let (scale, light) = shape(row, [x, z]);
+                let p = ring.center + rotation * (v(ring.rx * x, 0., ring.rz * z) * scale);
                 self.positions.push(p.to_array());
-                self.colors.push(pigment);
+                self.colors.push(tint(paint, edge * light));
                 self.joints.push([ring.bones[0], ring.bones[1], 0, 0]);
                 self.weights.push([1. - ring.mix, ring.mix, 0., 0.]);
             }

@@ -1,4 +1,6 @@
 //! Quiet finger curls and loose running fists on the supplied weighted hands.
+use crate::new_bark_actors::character_meshes::CharacterKind;
+use crate::northstar_people::DIGITS;
 use crate::open_people::PersonRig;
 use bevy::prelude::*;
 
@@ -18,9 +20,12 @@ pub(crate) struct Hands {
 }
 
 impl Hands {
-    pub(crate) fn new(rig: &PersonRig) -> Self {
+    pub(crate) fn new(rig: &PersonRig, kind: CharacterKind) -> Self {
         let mut grip = rig.nodes.clone();
         rig.sample("Idle", 0., &mut grip);
+        if matches!(kind, CharacterKind::Northstar(_)) {
+            fit_short_fingers(rig, &mut grip);
+        }
         let fingers = rig
             .finger_nodes
             .iter()
@@ -79,10 +84,18 @@ impl Hands {
         self.sample_hand(activity, pulse, None, pose);
     }
 
-    pub(crate) fn sample_hand(&self, activity: f32, pulse: f32, side: Option<usize>, pose: &mut [Transform]) {
+    pub(crate) fn sample_hand(
+        &self,
+        activity: f32,
+        pulse: f32,
+        side: Option<usize>,
+        pose: &mut [Transform],
+    ) {
         let activity = activity.clamp(0., 1.);
         for finger in &self.fingers {
-            if side.is_some_and(|side| side != finger.side) { continue; }
+            if side.is_some_and(|side| side != finger.side) {
+                continue;
+            }
             let pulse = pulse.clamp(-1., 1.) * if finger.side == 0 { 1. } else { -1. };
             let amount = if finger.thumb {
                 0.18 + 0.32 * activity + pulse * (0.004 + 0.008 * activity)
@@ -90,6 +103,32 @@ impl Hands {
                 0.22 + (self.run_curl - 0.22) * activity + pulse * (0.006 + 0.018 * activity)
             };
             pose[finger.node].rotation = finger.open.slerp(finger.grip, amount).normalize();
+        }
+    }
+}
+
+/// The supplied grip starts at the second joint. The shorter Minnesota
+/// fingertips can end before that pivot. Transfer the bend into its parent's
+/// frame once, keeping a smaller distal curl on the longer fingers.
+fn fit_short_fingers(rig: &PersonRig, grip: &mut [Transform]) {
+    for digits in DIGITS {
+        let [knuckle, tip, thumb] = digits.map(|slot| {
+            rig.skin_nodes[usize::from(rig.northstar_bones[usize::from(slot)])]
+        });
+        if rig.parents[tip] != Some(knuckle) || !rig.finger_nodes.contains(&knuckle) {
+            continue;
+        }
+        let open_tip = rig.nodes[tip].rotation;
+        let curl = grip[tip].rotation * open_tip.inverse();
+        let open_knuckle = rig.nodes[knuckle].rotation;
+        grip[knuckle].rotation = (open_knuckle * curl).normalize();
+        grip[tip].rotation = open_tip.slerp(grip[tip].rotation, 0.26);
+        // Roll the thumb over the index finger in the shared palm frame.
+        // The helper rig can omit individual digits and map them to the wrist.
+        if rig.thumb_nodes.contains(&Some(thumb)) && rig.parents[thumb] == rig.parents[knuckle] {
+            let bend = grip[knuckle].rotation * open_knuckle.inverse();
+            grip[thumb].rotation =
+                (Quat::IDENTITY.slerp(bend, 0.23) * grip[thumb].rotation).normalize();
         }
     }
 }
@@ -117,7 +156,7 @@ pub(crate) mod validation {
     pub(crate) fn native_fingers_relax_and_close_without_wrist_or_skin_drift() {
         for name in ["human-male", "human-female"] {
             let rig = crate::open_people::get(name).unwrap();
-            let hands = Hands::new(rig);
+            let hands = Hands::new(rig, CharacterKind::Trainer);
             assert_eq!(
                 hands.fingers.len(),
                 10,
@@ -143,14 +182,7 @@ pub(crate) mod validation {
                 sum_curl(&running) > sum_curl(&rest) + 1.,
                 "{name}: run lacks a loose fist"
             );
-            for hand in &rig.hand_joints {
-                let wrist = hand
-                    .iter()
-                    .map(|&j| rig.skin_nodes[j])
-                    .find(|&n| {
-                        rig.parents[n].is_none_or(|p| !hand.iter().any(|&j| rig.skin_nodes[j] == p))
-                    })
-                    .unwrap();
+            for (hand, [_, _, wrist]) in rig.hand_joints.iter().zip(rig.arm_chains()) {
                 // The index chain carries the connected four-finger surface.
                 // Its terminal marker must move inward as the hand closes.
                 let tip = hands
@@ -243,6 +275,32 @@ pub(crate) mod validation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::northstar_people::Model;
+
+    #[test]
+    #[ignore = "requires supplied human GLBs"]
+    fn short_fingers_close_at_the_knuckles_without_twisting_the_wrist() {
+        for source in ["mn_player_m", "mn_player_f"] {
+            let model = Model::find(source).expect("starter character");
+            let rig = crate::open_people::get(model.look().base).expect("supplied human rig");
+            let hands = Hands::new(rig, CharacterKind::Northstar(model));
+            let mut relaxed = rig.nodes.clone();
+            let mut closed = rig.nodes.clone();
+            hands.sample(0., 0., &mut relaxed);
+            hands.sample(1., 0., &mut closed);
+            for ([_, _, wrist], slots) in rig.arm_chains().into_iter().zip(DIGITS) {
+                assert_eq!(closed[wrist], relaxed[wrist]);
+                let [knuckle, tip, thumb] = slots.map(|slot| {
+                    let joint = rig.northstar_bones[usize::from(slot)];
+                    let node = rig.skin_nodes[usize::from(joint)];
+                    relaxed[node].rotation.angle_between(closed[node].rotation)
+                });
+                assert!(knuckle > 0.4 && knuckle > tip);
+                assert!(thumb > 0.01);
+            }
+        }
+    }
+
     #[test]
     #[ignore = "requires supplied Kenney rigs in CRYSTAL_OPEN_MODEL_ROOT"]
     fn supplied_relaxed_fingers_preserve_wrist_body_and_skinning_envelope() {

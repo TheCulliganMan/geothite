@@ -14,7 +14,7 @@ pub(super) const INK: u32 = 0x242039;
 pub(super) const WHITE: u32 = 0xfff5dc;
 pub(super) const GOLD: u32 = 0xf3af38;
 
-pub(super) fn build(m: &mut Figure, d: &Design) {
+pub(super) fn build(m: &mut Figure, d: &Design) -> Bodice {
     let body = outfit(m, d, None);
     if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
         ice_winter_layers(m, d, &body);
@@ -48,6 +48,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         }
         _ => {}
     }
+    body
 }
 
 // Padded jacket and pocket seams remain on the actual fitted coat surface
@@ -181,10 +182,14 @@ impl Bodice {
         let t = ((y - y0) / (y1 - y0)).clamp(0., 1.);
         (x + t * (a - x), z + t * (b - z), p + t * (c - p))
     }
-    pub(super) fn front(&self, x: f32, y: f32, h: f32) -> Vec3 {
+    fn contour(&self, x: f32, y: f32) -> (f32, f32) {
         let (w, z, p) = self.at(y);
         let sag = (1. - (x / w).abs().min(0.993).powf(2.36)).powf(0.424);
-        v(x, y, p + z * sag + h)
+        (p, z * sag)
+    }
+    pub(super) fn front(&self, x: f32, y: f32, h: f32) -> Vec3 {
+        let (p, depth) = self.contour(x, y);
+        v(x, y, p + depth + h)
     }
     // All inlays follow the same curves and skin weights as the coat.
     pub(super) fn paint(
@@ -195,18 +200,27 @@ impl Bodice {
         rise: f32,
         rows: &[(f32, f32, f32)],
     ) {
+        // Lapels and inset panels turn back into the shell, including at
+        // their tapered points. Keep narrow piping on top of those folds.
+        let folded = rows.iter().any(|&(_, l, r)| (r - l).abs() > 0.074);
         m.fabric(8, rows.len() - 1, side < 0., |i, j| {
             let (y, l, r) = rows[j];
-            let t = i as f32 / 8.;
-            let p = self.front(
-                (l + (r - l) * t) * side,
-                y,
-                rise + 0.009 * (t * std::f32::consts::PI).sin(),
-            );
+            let edge = i == 0 || i == 8;
+            let t = if folded {
+                [0., 0.037, 0.16, 0.33, 0.5, 0.67, 0.84, 0.963, 1.][i]
+            } else {
+                i as f32 / 8.
+            };
+            let h = if folded && edge {
+                -0.003
+            } else {
+                rise + 0.009 * (t * std::f32::consts::PI).sin()
+            };
+            let p = self.front((l + (r - l) * t) * side, y, h);
             let (a, b, w) = bind(y);
             Stitch::new(p, a, c)
                 .blend(b, w)
-                .lit(if i == 0 || i == 8 { 0.82 } else { 1. })
+                .lit(if edge { 0.82 } else { 1. })
         });
     }
     pub(super) fn band(&self, m: &mut Figure, c: u32, y: f32, h: f32, thick: f32) {
@@ -229,6 +243,14 @@ pub(super) fn bind(y: f32) -> (u16, u16, f32) {
     }
 }
 
+// Keep the entire fastener rigid at the cloth's attachment point, even
+// where a button or clasp straddles the transition between spine joints.
+pub(super) fn fasten(m: &mut Figure, first: usize, y: f32) {
+    let (a, b, t) = bind(y);
+    m.joints[first..].fill([a, b, 0, 0]);
+    m.weights[first..].fill([1. - t, t, 0., 0.]);
+}
+
 pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>) -> Bodice {
     let slim = if bottoms.is_some() {
         d.width < 0.95
@@ -248,11 +270,11 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
     // Flare into the collar, then narrow below the ears. The upper
     // section overlaps the skull as the head turns on its own joint.
     let neck_width = if d.width > 1.08 {
-        0.132
+        0.146
     } else if d.female {
-        0.095
+        0.110
     } else {
-        0.107
+        0.124
     };
     let neck_rings = [
         (2.393, 1.46, 0.0),
@@ -271,6 +293,12 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
     });
     let neck = m.positions.len();
     m.loft(d.skin, Quat::IDENTITY, 16, 0.96, &neck_rings);
+    for (p, color) in m.positions[neck..].iter().zip(&mut m.colors[neck..]) {
+        let under_chin = ((p[1] - 2.41) * 4.8).clamp(0., 1.);
+        for channel in &mut color[..3] {
+            *channel *= 0.90 - 0.30 * under_chin;
+        }
+    }
     m.finish(neck, Layer::Skin);
     // On the male player, carry one smooth trouser panel across both thighs.
     // Adding the same amount to centre and depth leaves the rear unchanged.
@@ -514,6 +542,7 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
             }
             m.block(HIPS, INK, b.front(0., y, 0.113), v(0.072, 0.062, 0.047));
         } else {
+            let first = m.positions.len();
             m.block(
                 HIPS,
                 if matches!(d.cut, Cut::Coat | Cut::Formal) {
@@ -521,16 +550,17 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
                 } else {
                     buttons
                 },
-                b.front(0., y, 0.099),
-                v(0.094, 0.076, 0.019),
+                b.front(0., y, 0.076),
+                v(0.094, 0.076, 0.034),
             );
-            m.block(HIPS, color, b.front(0., y, 0.119), v(0.055, 0.042, 0.007));
+            m.block(HIPS, color, b.front(0., y, 0.111), v(0.055, 0.042, 0.007));
             m.block(
                 HIPS,
                 buttons,
-                b.front(-0.038, y, 0.13),
+                b.front(-0.038, y, 0.121),
                 v(0.037, 0.011, 0.008),
             );
+            fasten(m, first, y);
         }
     } else {
         b.band(m, shade(d.top, 0.82), 1.36, 0.034, 0.009);
@@ -727,14 +757,15 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
                 } else {
                     2.018 - i as f32 * 0.16
                 };
-                let p = b.front(x, y, 0.043);
-                let bone = if y >= 1.88 { CHEST } else { SPINE };
+                let first = m.positions.len();
+                let p = b.front(x, y, 0.035);
+                let (bone, _, _) = bind(y);
                 let size = if double { 0.052 } else { 0.041 };
                 m.oval(
                     bone,
                     shade(d.top, 0.54),
                     p - v(0., 0.006, 0.014),
-                    v(size * 1.15, size * 1.21, 0.026),
+                    v(size * 1.15, size * 1.21, 0.033),
                 );
                 m.oval(bone, buttons, p, v(size, size, 0.029));
                 m.oval(
@@ -743,6 +774,7 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
                     p + v(0.012, 0.013, 0.025),
                     v(0.012, 0.009, 0.005),
                 );
+                fasten(m, first, y);
             }
         }
         if varel {
@@ -895,9 +927,10 @@ fn clinical_scrubs(m: &mut Figure, d: &Design, b: &Bodice) {
 
 fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
     let life = d.mark == Mark::Rescue;
+    let pack = d.mark == Mark::Pack;
     let c = if life {
         d.accent
-    } else if d.mark == Mark::Pack {
+    } else if pack {
         0x623b2d
     } else {
         d.trim
@@ -918,27 +951,89 @@ fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
     // the shoulder on the same strip, with the garment's own skin weights.
     let first = m.positions.len();
     let shoulder = rows.len() - 1;
-    m.fabric(8, shoulder + 6, s < 0., |i, j| {
-        let (y, mid) = rows[j.min(shoulder)];
+    let (lower, wrap) = if pack { (3, 13) } else { (0, 0) };
+    let parka = pack && d.cut == Cut::Jacket && super::authored_body::uses_torso(d);
+    let length = wrap + shoulder - lower + if pack { 8 } else { 6 };
+    m.fabric(8, length, s < 0., |i, row| {
+        let j = lower + row.saturating_sub(wrap);
+        let (mut y, mid) = rows[j.min(shoulder)];
         let offset = [-1., -0.94, -0.81, -0.67, 0., 0.69, 0.84, 0.96, 1.][i];
         let edge = [0.026, 0.058, 0.066, 0.067, 0.070, 0.067, 0.065, 0.056, 0.026][i];
         let light = [0.54, 0.81, 1.39, 1.02, 1., 0.97, 1.11, 0.82, 0.54][i];
         let x = (mid + r * offset) * s;
-        let rise = if j == 0 { edge * 0.36 } else { edge };
+        let mut rise = if j == 0 { edge * 0.36 } else { edge };
+        if parka && j == lower {
+            // Clear the raised front seam between the buckle and the pocket.
+            rise += 0.026;
+        }
         let mut point = b.front(x, y, rise);
-        if j > shoulder {
-            let turn = std::f32::consts::PI * (j - shoulder) as f32 / 6.;
+        if row < wrap {
+            // Continue the webbing below the adjuster, around the ribs
+            // and into the bag. Turn the width of the strap up as it
+            // rounds the side seam, following the same coat sections.
+            let t = (wrap - row) as f32 / wrap as f32;
+            let side = (2.6 * t).min(1.);
+            let side = side * side * (3. - 2. * side);
+            y += -0.235 * t + (0.045 * offset - 0.045) * side;
+            let (w, depth, center) = b.at(y);
+            let u = ((mid + r * offset * (1. - side)) / w).min(1.);
+            let front = u.powf(1. / 0.847).asin();
+            let (sin, cos) = (front + (2.62 - front) * t).sin_cos();
+            // Match the front strip's +Z offset at the buckle and rotate
+            // the padding onto the side of the torso as the webbing turns.
+            let pad = rise * (1. - 0.56 * side);
+            point = v(
+                s * (w + pad * side) * sin.powf(0.847),
+                y,
+                center + (depth + pad * side) * cos.signum() * cos.abs().powf(0.847)
+                    + pad * (1. - side)
+                    - 0.097 * t.powi(4),
+            );
+        } else if j > shoulder {
+            let turn = std::f32::consts::PI * (j - shoulder).min(6) as f32 / 6.;
             let (_, _, center) = b.at(y);
             point.y += (0.034 + rise - 0.017 * offset) * turn.sin();
             point.z = center + (point.z - center) * turn.cos();
+            if j > shoulder + 6 {
+                // Sew the free end into the upper seam of the pack.
+                let tail = (j - shoulder - 6) as f32 * 0.5;
+                point.y -= 0.142 * tail;
+                point.z -= 0.114 * tail;
+                y = point.y;
+            }
         }
         let (a, b, weight) = bind(y);
         Stitch::new(point, a, c).blend(b, weight).lit(light)
     });
-    if d.mark == Mark::Pack {
+    if pack {
         m.finish(first, Layer::Leather);
+        // The webbing runs from the front buckle around the ribs into
+        // the bottom of the pack. When the rider folds over the bars,
+        // follow the bag at that seam and the coat near the buckle.
+        let stride = 9;
+        for row in 0..wrap {
+            let t = (1. - row as f32 / (0.70 * wrap as f32)).max(0.);
+            let weight = t * t * (3. - 2. * t);
+            for i in first + row * stride..first + (row + 1) * stride {
+                if row == 0 {
+                    m.joints[i] = [CHEST, 0, 0, 0];
+                    m.weights[i] = [1., 0., 0., 0.];
+                } else {
+                    m.joints[i][2] = CHEST;
+                    m.weights[i][0] *= 1. - weight;
+                    m.weights[i][1] *= 1. - weight;
+                    m.weights[i][2] = weight;
+                }
+            }
+        }
+        m.finishes.push((first..first + stride, Layer::Pack));
     }
-    let p = b.front(0.218 * s, 1.976, 0.085);
+    let p = if pack {
+        b.front(0.213 * s, 1.935, if parka { 0.095 } else { 0.081 })
+    } else {
+        b.front(0.218 * s, 1.976, 0.085)
+    };
+    let clasp = m.positions.len();
     m.block(
         CHEST,
         if life { INK } else { GOLD },
@@ -947,8 +1042,9 @@ fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
     );
     let keeper = m.positions.len();
     m.block(CHEST, c, p + v(0., 0., 0.018), v(r * 0.69, 0.039, 0.009));
-    if d.mark == Mark::Pack {
-        m.finish(keeper, Layer::Leather);
+    fasten(m, clasp, p.y);
+    if pack {
+        m.finish(keeper, Layer::Keeper);
     }
     if life {
         b.paint(

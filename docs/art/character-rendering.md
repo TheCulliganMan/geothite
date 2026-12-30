@@ -19,10 +19,8 @@ silently create a preview without it. Scenery remains independently optional.
 The retired `catalog.glb`, rigid human decoder and animation implementation,
 character generator, human GLB exporter, geometry compactor, and legacy
 `characters.blend` source have been removed. Static bicycle files containing
-baked old riders have also been removed. Bicycle frames are native Rust meshes;
-riders use the same weighted character skin as walking characters. Their seated
-pose has not yet received the full costume/limb collision and multi-angle
-review required by the broader character quality work.
+baked old riders have also been removed. Bicycle frames are native Rust meshes.
+Riders use the walking character's weighted skin and clothes.
 
 This removal does not mean every character is artistically finished. The UV
 painting and anatomy review remains ongoing; see [character review](character-review.md).
@@ -35,6 +33,34 @@ overhanging the floor. Terrain support, contact effects, first-person cameras
 and cutaways use the centered ground point. Source sprites and map bounds
 remain unchanged.
 
+## Minnesota character art direction
+
+Judge a pose first at field size, then in profile and in a close-up of the
+joint or expression. Use the same character, direction, phase and lighting
+for both versions. These production references set specific visual goals.
+
+| Reference | What to look for in Geothite | How the fitted cast handles it |
+| --- | --- | --- |
+| [Epic on locomotion in Lyra](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-in-lyra-sample-game-in-unreal-engine) | Does the character keep a readable stride when gameplay changes speed instantly? | Use the controller's pace, bound the number of cycles per second and shorten ground contact at high speeds. Turn the hips into the corner before the shoulders settle. |
+| [AnimSchool on the key poses of a run](https://blog.animschool.edu/2024/04/10/the-key-poses-of-a-run-cycle/) | In profile, can you distinguish foot contact, compression, push and flight? | The knee takes the load before the rear leg extends. The heel folds up after the push. The opposite hand rises as the front shin opens for the next contact. |
+| [Daniel Holden on foot locking](https://www.theorangeduck.com/page/inverse-kinematics-foot-locking) | Does a shoe drift across the floor while supporting a turn? | Keep a local footprint for each stance and compensate for the published translation and rotation. Limit the correction on sudden reversals and release it through swing. |
+| [Riot on silhouette clarity](https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/) and [Anthony Wong on posing](https://www.animationmentor.com/blog/tutorial-building-appealing-character-poses-for-animation/) | Can you tell who is standing there before reading the face or costume badge? | Reed leads with one elbow and rests a hand at his hip. Tamarack steadies the notebook. The nurse brings the hands together. The players settle their weight onto one shoe and turn the shoulders against the hips. |
+| [AnimSchool on idle acting](https://blog.animschool.edu/2024/06/14/breathing-life-into-idle-animations/) | Does the standing pose still look comfortable if you freeze it between actions? | The light knee turns with its toe. The rib cage, free elbow and hand relax at different points in the breath. The hand holding the pack follows its strap. |
+| [Valve on value grouping, slide 7](https://cdn.fastly.steamstatic.com/apps/valve/2008/GameFest08_ArtInSource.pdf#page=7) and [Arc System Works on lighting normals](https://media.gdcvault.com/gdc2015/presentations/Motomura_Junya_GuiltyGearXrd.pdf#page=21) | Do the eyes stay readable in a three-quarter view? Does the viewer see the face before the shoe trim? | A shared lighting plane runs across the cheeks and facial layers. Clothing values rise from the soles to the shoulders. The crown keeps a broad lighting shape across small hair grooves. |
+| [Epic on fitting stylized rigs](https://dev.epicgames.com/documentation/metahuman/metahuman-stylized-character-body-rig-editing?lang=en-US) and [Le and Hodgins on rotation centers](https://la.disneyresearch.com/publication/skinning-with-optimized-cors/) | At the tightest bend, does the outside keep its radius while the inside folds? | Each occupied shoulder, elbow and knee gets one area-weighted rotation center. A shared dual-quaternion midpoint preserves the outside of the bend. This uses fewer controls than a per-vertex center solver or a library of sculpted corrective poses. |
+| [Pixar's SIGGRAPH 2026 talk on contour controls](https://s2026.conference-schedule.org/presentation/?id=gensub_236&sess=sess181) and [Disney Research on blinks](https://la.disneyresearch.com/publication/modeling-and-animating-eye-blinks/) | At half closure, is the iris still round? At full closure, do the lid edges meet? | The mesh supplies upper and lower eye contours for each character. The lids travel over the eye at different rates. A small timing difference between eyes keeps a shared interval of complete closure. |
+| [Autodesk on hand contact](https://images.autodesk.com/adsk/files/using_humanik_to_enhance_character_animation_for_games_whitepaper_us.pdf#page=10) | Does a hand stay against its target as the chest turns? | A two-link solve follows the fitted keeper on the pack strap. The hand arcs around the jacket and the fingers close near contact. Outfits without that detail have no strap target. |
+| [Thom Roberts on hand posing](https://blog.animschool.edu/2025/05/09/hand-posing-basics/) | Does the free hand still look relaxed beside the thigh? | Each fitted hand has a shared finger chain. The knuckle arc and skin weights let the little finger curl first and keep the index slightly open. The thumb has its own joint. |
+| [Jasper Corcoran on shoulder rigging](https://www.jaspercorcoran.com/blog/rigginganatomy-human-arm) | Can an arm reach across the chest without trapping the sleeve inside the collar or a pack strap? | The two shoulder joints turn around the chest before the upper arms move. The motion is small on a walk and reaches its largest arc at the canoe catch. |
+| [Dynamic Skinning, 2026](https://velocityskinning.com/) | When the body stops, do loose parts continue and settle according to their weight? | Changes in gait speed and turning rate drive separate damped responses at the pack yoke and hair tie. The rig applies those rotations through existing attachment weights. |
+
+Geothite keeps control of travel in the field simulation. [Ubisoft's motion
+matching system](https://www.ubisoft.com/en-us/studio/laforge/news/6xXL85Q3bF2vEj76xmnmIu/introducing-learned-motion-matching)
+uses motion examples and a desired trajectory. Here the renderer knows only
+published steps and facing. It can use that history for balance and recovery
+without predicting the next input. A sharp reversal can move the body
+beyond the leg's reach. In that case the foot releases early.
+
 ## Human locomotion
 
 Shared arm and leg surfaces receive two connected refinement passes before
@@ -43,24 +69,39 @@ pinned; UV islands stay separate and new vertices interpolate the existing
 skin weights. This preparation is cached per supplied body rig, with no
 per-frame CPU mesh deformation or additional artwork catalog.
 
-`human_locomotion` supplies distinct distance-driven walk and run poses to the
-shared weighted renderer. Each stance contact travels backward at the actor's
-published speed. The shoe settles from heel to flat sole and rolls onto the
-toe before its lifted return; the ankle moves around those contacts. Forward
-knee bend, restrained pelvis
-motion and opposing arm swing complete the cycle. Stride scales with character
-height. The production motion tracker passes its smoothed speed blend to the
-skin, including NPCs and remote players. Idle, jumping, sitting, surfing and
-bicycle poses retain their separate presentation paths.
+An eight-tick field walk can already exceed the old speed threshold for a
+run. `VisualPlayerTraversal.gait` carries the accepted pace for ordinary
+tile steps and continuous movement. Sliding along a wall keeps the chosen
+pace. A blocked step can still turn the player without starting a run.
+NPCs and remote players without a published gait use measured motion.
 
-Walking retains the character's idle shoulder spacing. Children, older people,
-composed staff, athletes and confident trainers have different arm amplitudes,
-elbow bends, torso twist and lean. Leg separation drives the opposing swing
-of the shoulders and pelvis. Elbows clear the hips on the backswing, and the
-wrists finish the arc after the elbows. The head counters the torso turn.
+`new_bark_actors::on_foot` eases from one gait to the other while retaining
+the incoming velocity. The distance clock keeps turning through the change.
+At high speeds `human_locomotion::footwork` shortens the support interval
+around its midpoint. The character has time to finish a full arm swing
+even at four ticks per tile. The walk stays low through the transfer of
+weight while the run has a distinct flight phase. Each shoe rolls from heel to toe, keeps its
+support across the turn and releases the correction during its return.
+On a stop, the leading foot can land before it returns to its resting
+position. The pelvis lowers over that foot as the trailing shoe steps in.
+The arms finish their arc without advancing the actor.
+Jumping, sitting, surfing and cycling have separate presentation paths.
+
+Each gait starts from the upright rig with an elbow plane fitted to the
+character's sleeves. A resting gesture can put a hand on the hip without
+steering the next arm swing through the waist. Children, older people,
+staff, athletes and confident trainers have different swing amplitudes,
+elbow bends, torso twist and lean. Leg separation drives the opposing
+swing of the shoulders and pelvis. The wrists finish the arc after the
+elbows. The head counters the torso turn. In a run, the heel folds up
+behind the body and the leading shoe stays lifted through flight. Both
+hip sockets follow the turn and tilt of the pelvis in the leg solver.
 When movement updates arrive unevenly, the renderer eases between stride
 speeds over the distance already traveled. A planted shoe still follows
 its published contact and the game owns the actor's position.
+Starts and stops blend ankle targets in world space before solving the
+legs. At full stride the sampler writes its contact pose directly to the
+skin. Head turns, expressions and carried objects still update afterward.
 
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The
@@ -68,16 +109,22 @@ nearest walkers share the existing eight contact slots with other actors.
 Riders and seated people keep a broader contact at the supporting surface.
 
 The pack hangs from its upper seam and settles against the back at rest.
-Each strap follows the fitted coat over the shoulder. The canvas, pocket
+On a change of speed or direction, the pack responds at 3.8 Hz and the
+ponytail at 2.4 Hz. Each actor keeps its own momentum. A discontinuous
+move or long pause discards the previous impulse.
+Each strap wraps over the shoulder and around the ribs. The canvas, pocket
 and sewn patch move together. A continuous woven surface runs from the
 nape to each braid tie. Loose ponytails and long braids follow a little later in each
 stride, with the strongest movement at the tips. The fitted high ponytail
-keeps its own shoulder and chest weights. Reduced motion, mounted poses
-and battle gestures disable this secondary swing.
+keeps its own shoulder and chest weights. A canoe stroke gives both
+attachments a smaller swing timed to the shoulder turn. Cycling follows
+the crank load, lean and braking. Reduced motion and battle gestures
+disable this secondary swing.
 
-`open_people_skin::SkinDetails` appends facial controls and any fitted
-attachments in the same order for stock outfits, customized outfits and
-the pose reviewer. Finish coordinates identify the parts before skinning.
+`open_people_skin::SkinDetails` appends the facial controls, the fitted
+attachments and then the limb correctives. Stock outfits, customized
+outfits and the pose reviewer use that same order. Finish coordinates
+identify the parts before skinning.
 The second coordinate selects the field light response within a single
 row of roughness and metallic values. Exposed necks, forearms, fingers and
 legs share the face's soft light transition. Glove palms, boot shafts and
@@ -85,26 +132,27 @@ shoe uppers keep a separate finish from skin, laces and soles. Closed hat
 bands, hair and pleats use the surface on both sides of a join for their
 lighting normals. Open panels keep their own edge normals.
 
-For Minnesota skirts and dresses, the front panel follows each raised
-thigh more closely. The center pleat stays over the hips. Outer cloth,
-lining and border use the same weights, including on a custom skirt.
+Minnesota skirts and dresses ease over each thigh from the waistband to
+the hem. The center pleat stays over the hips. Outer cloth, lining and
+border share the same weights, including on a custom skirt. Inspect the
+front and back of the hem in motion when fitting a new garment.
+Lapels and embroidered patches turn into the coat at their edges. Buttons
+and buckles inherit the spine weights at the point where they fasten.
+The pack straps follow the ribs and curve over the shoulders into the bag.
 
-The complete art pass remains open: individual head proportions, hairstyles,
-hand anatomy and garment silhouettes need further work. Skirts still
-intersect raised knees in Run. Passing
-contact/continuity checks does not approve that artwork.
+## Changing travel mode
 
-Overworld `biker` NPCs use the shared bicycle frame, articulated pedals and
-mounted human pose. Bikes follow each NPC's ground anchor, smoothed facing and
-distance-driven pedal phase; stopped riders keep their feet on the pedals.
-The Biker's mounted body is included in its culling bounds. The people reviewer
-shows Biker on the bike by default, including when a cycle phase is supplied.
-The supplied-rig regressions pass for mounted hand/sole contact and body bounds
-over 32 pedal phases, shared rider/bike turns and anchors, independent NPC
-pedals, sprite replacement/removal, and all 78 initial character pose cases.
-Four-angle renders at pedal phases 0 and 0.5 and a production Route 8 comparison
-at `(14, 9)`, noon, were inspected. All three Bikers are mounted at their source
-positions and facing; the paired 2D/3D capture preserved the game state.
+The field can change from a step to a ride in one update. The skeleton
+uses the outgoing pose and its last angular velocity, following the
+principle of [inertialization](https://www.gdcvault.com/play/1025331/Inertialization)
+and [Daniel Holden's dead blending](https://www.theorangeduck.com/page/dead-blending).
+The rig decays that velocity while the incoming pose takes over. A small
+lift of the hips and staggered shoe arcs give the feet room. The wrists
+meet the grips before the body settles. Boat transfers account for the
+height of the bench. Interrupting a transfer starts from the pose on
+screen. These changes never delay travel or move the collision point.
+
+## Field pose sheets
 
 For four-angle motion reviews, pass a normalized cycle phase as the reviewer's
 third argument. `CRYSTAL_PEOPLE_REVIEW_RUN_BLEND=0` selects walking (the default),
@@ -117,27 +165,146 @@ poses, smooth animation joins, arm bone lengths and visible counterbalance
 while the legs are spread.
 
 Set `CRYSTAL_PEOPLE_REVIEW_ALL_ANGLES=1` for an eight-direction sheet per
-character. The top row is front, front-left, left and rear-left; the bottom is
-back, rear-right, right and front-right. Omit the character filter to render
-all 75 identities. This option can also capture a fixed walk/run phase:
+character. The top row is front, front-left, left and rear-left. The bottom
+row is back, rear-right, right and front-right.
+
+To inspect eight successive poses from the same angle, set
+`CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW` to the view index (0 through 7)
+and supply a starting cycle phase. For example, this samples a full run
+from the left, with the backpack and ponytail following the stride.
 
 ```sh
 CRYSTAL_PEOPLE_REVIEW_HEADLESS=1 \
 CRYSTAL_PEOPLE_REVIEW_IMAGE_TARGET=1 \
-CRYSTAL_PEOPLE_REVIEW_ALL_ANGLES=1 \
+CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW=2 \
+CRYSTAL_PEOPLE_REVIEW_RUN_BLEND=1 \
 CRYSTAL_PREVIEW_MUTE=1 \
 cargo run --locked -p crystal-voxel-view --features people-review \
-  --bin render_people_review -- target/people-review/all-angles
+  --bin render_people_review -- target/people-review/run mn_player_f 0
+```
+
+Two more fixed-camera sheets use the same headless image target. Omit the
+positional cycle phase and choose one view setting per sheet.
+
+* `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=2` sets a side camera. Choose
+  `CRYSTAL_PEOPLE_REVIEW_MOTION` from `walk`, `run`, `start`, `speedup`,
+  `slowdown`, `stop`, `corner`, `reverse` and `turn` (the default).
+  The eight cells share the same preceding movement and camera. The first
+  is the last instant before the input changes. The remaining cells show
+  the actual field pose after the change at the game tick rate. For a
+  quarter turn seen from behind, use view 3.
+* `CRYSTAL_PEOPLE_REVIEW_IDLE_VIEW=0` samples the standing field gesture
+  every quarter second, starting at `CRYSTAL_PEOPLE_REVIEW_IDLE_SECONDS`.
+  Start at 0.54 seconds to see the first regrip on `mn_player_f`. Keep
+  the same angles when comparing the hanging elbow and the strap hand.
+
+## Bicycle and rider
+
+Use North Star's actual mounted sources `mn_player_m_bike` and
+`mn_player_f_bike`. The reviewer resolves those names to the same fitted
+players as the field. For the two city cyclists use `mn_city_cyclist_m`
+and `mn_city_cyclist_f`. Mounted and unmounted sources share a costume
+key, so the output file for the blue cap is `mn_player_m.png`.
+
+The bike shares the rider's scale, ground anchor, heading and bank.
+Wheel rotation follows distance. The crank has a separate cadence,
+so the rider can coast and the wheels can keep spinning. Compare the
+gaze, pressure on the outside pedal and lean against
+[Liv's cornering sequence](https://www.liv-cycling.com/global/campaigns/how-to-corner-on-a-road-bike/21772).
+The fork carries the front wheel and both hand targets. The hips shift
+forward off the saddle at a stop as one toe comes down beside the pedal.
+
+```sh
+CRYSTAL_PEOPLE_REVIEW_HEADLESS=1 \
+CRYSTAL_PEOPLE_REVIEW_IMAGE_TARGET=1 \
+CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=2 \
+CRYSTAL_PEOPLE_REVIEW_MOTION=stop \
+CRYSTAL_PREVIEW_MUTE=1 \
+cargo run --locked -p crystal-voxel-view --features people-review \
+  --bin render_people_review -- target/people-review/brake mn_player_f_bike
+```
+
+Choose `mount`, `start`, `ride`, `corner`, `corner-left`, `reverse`, `stop`,
+`turn` or `dismount` for a sequence. Omit the two motion settings to
+inspect the stopped pose. For one complete pedal cycle, substitute
+`CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW=2` and append the starting phase `0`.
+The location renderer accepts `--preview-bike left` on a dry, rideable
+North Star tile with a fresh preview state.
+
+## Canoe and rider
+
+The Minnesota field sources `mn_player_m_canoe` and `mn_player_f_canoe`
+use the same fitted clothes, boots and backpacks as the walking models.
+The swept hull takes its proportions and woodwork cues from
+[Bourquin Boats in Ely](https://bourquin.wcha.org/canoes.html).
+The red canvas, pale rails, dark decks and brass stems keep the ends
+legible at field size. A faceted North Star identifies the bow from
+both overhead and the side.
+
+The motion follows the forward stroke in
+[Paddle Canada's canoe strokes guide](https://manuals.paddlecanada.com/en/canoe/canoe-strokes-resource-document/).
+Compare the forward shoulder at the catch, the hand pressing the top grip
+during the pull and the edge of the blade on recovery. Both wrists solve
+against the same paddle. The lower thumb points up the shaft. The trainer
+looks into a turn while the boots stay braced against the floor.
+At the higher travel speed, the trainer leans farther into the pull and
+drives the blade deeper. A stationary pivot uses the guide's solo sweep.
+The lower hand slides up the shaft for reach. The trainer sweeps from bow
+to stern to turn away from the paddle, or from stern to bow to turn toward
+it. The blade leaves a ripple without a forward wake.
+
+The rider and hull rock around the waterline together. The wake stays
+level and the blade leaves a short ripple at its intersection with the
+water. Releasing movement lets an immersed blade finish the pull.
+Reduced motion holds the paddle still and hides the foam. Casting keeps
+the same seated stance with the paddle stowed aft.
+
+Use a fixed view to see eight poses across a stroke at the waterline.
+View 1 shows the shaft hand and view 7 exposes the upper elbow. For a
+close-up, replace the stride setting with
+`CRYSTAL_PEOPLE_REVIEW_SINGLE_VIEW=7` and
+`CRYSTAL_PEOPLE_REVIEW_DETAIL=hands`. Use phase `0.04` for the reach,
+`0.25` for the pull or omit the phase in a single view for the rest pose.
+
+```sh
+CRYSTAL_PEOPLE_REVIEW_HEADLESS=1 \
+CRYSTAL_PEOPLE_REVIEW_IMAGE_TARGET=1 \
+CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW=1 \
+CRYSTAL_PREVIEW_MUTE=1 \
+cargo run --locked -p crystal-voxel-view --features people-review \
+  --bin render_people_review -- target/people-review/canoe mn_player_f_canoe,mn_player_m_canoe 0
+```
+
+To see the rider release the controls mid-pull, replace the stride setting
+with `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=1` and
+`CRYSTAL_PEOPLE_REVIEW_MOTION=stop`. Omit the final cycle phase. The eight
+poses follow one continuous stroke history, including the fading wake.
+Use `turn` and `turn-right` for the two stationary sweeps. The canoe also
+accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `reverse` and `land`.
+
+For the waterline at gameplay scale, use the location renderer on a clear
+water tile. The camera uses the requested tile and direction in both
+views. This is a disposable seated pose. It accepts no player save or
+movement inputs and provides no evidence of progression or shore access.
+
+```sh
+CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
+CRYSTAL_PREVIEW_MUTE=1 \
+cargo run --locked -p crystal-bevy --features location-tester \
+  --example render_at_location -- --pack "$PACK" --map MnLayeredFen \
+  --x 17 --y 19 --hour 14 --date 2026-07-03 --preview-canoe left \
+  --view both --screenshot target/people-review/fen.png
 ```
 
 ## Relaxed human idles
 
-Standing actors use `human_idle`.
-Their hip-width stance preserves each ankle's anatomical depth, keeping the
-body centered over the actual soles. Level soles stay planted through breathing
-and slow weight shifts. Between field gestures, an unoccupied hand relaxes
-as the weight moves onto the opposite hip. The player's gaze lifts slightly
-under the cap. Children, family characters, staff, scholars, older characters,
+Standing actors use `human_idle`. Each field pose chooses a supporting leg,
+a step length and an angle for each shoe. The pelvis rises over the loaded
+leg while the opposite hip drops. The free knee follows its turned-out shoe.
+Both soles stay planted through breathing and small weight shifts. A strap
+or notebook follows the torso, while the other arm hangs from its shoulder.
+The player's gaze lifts slightly under the cap.
+Children, family characters, staff, scholars, older characters,
 confident trainers, broad builds and composed characters have different
 timing, arm bends and weight distribution. Stable identity phases and the
 world's instance clocks keep shared rigs from moving in unison.
@@ -145,10 +312,27 @@ world's instance clocks keep shared rigs from moving in unison.
 Standing people start on their individual clock and gesture, even on the
 first frame the rig is visible. A Minnesota resident's eyes lead the head
 and shoulders toward a visitor. The iris and its highlights slide along
-the curve of each eye by up to 3.5% of its width. During an idle glance,
+the curve of each eye by up to 6.1% of its width. During an idle glance,
 the eyes lead the neck by about a tenth of a second and recenter as the
 head catches up. A visitor or conversation takes priority. Blinking closes
-over the iris, and reduced motion holds the authored expression.
+over the iris before the iris and whites recede. Reduced motion holds
+the authored expression.
+
+Following [Shawn Kelly's acting advice on blinks](https://www.animationmentor.com/blog/blink-for-a-reason-acting-advice-from-ilm-lead-animator-shawn-kelly/),
+a fast planted turn gives the eyes a brief lead before a blink near the
+middle of the pivot. The rig respects a blink already underway and leaves
+time between turn cues, even if the player reverses direction.
+
+Inspect the moving lids at 2.864 seconds and their closure at 2.905
+seconds. The same contour fitting works with angled lids and glasses.
+Each column of a curved smile follows its own upper and lower lip edges.
+The text printer drives the jaw, rounding of the lip corners and separate
+brow accents. Pausing at the end of a page leaves the speaker attentive.
+The jaw carries the chin and tongue while the teeth follow the upper lip.
+For an isolated talking portrait, use the image target with
+`CRYSTAL_PEOPLE_REVIEW_SINGLE_VIEW=0`, `CRYSTAL_PEOPLE_REVIEW_DETAIL=head`
+and `CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS=0.64`. Omit the stride view
+and movement phase for this capture.
 
 Walk transitions reuse the production leg contact solver. Mounted and
 seated poses keep their existing fitting paths. Idle sampling changes only
@@ -197,8 +381,12 @@ existing controls. Idle/movement blending also blends the hand shape.
 The native samplers own this curl directly, so the source-clip relaxation
 cannot flatten it afterward. Jump, bicycle, surfing and seated poses keep their
 separate fitting paths. The supplied skeleton has one index chain and one thumb
-chain on each hand; the connected fingertip contours do not have independent
-four-finger articulation.
+chain on each hand. The Minnesota fingers share the two index joints
+with a gradual change of weights across the knuckles. Some fingertips
+end before the supplied grip's second joint. The sampler transfers that
+bend to the knuckle and keeps a smaller curl at the tips. Each thumb
+follows its own joint and rolls over the index finger as the fist closes.
+Rigs that lack finger joints retain the wrist attachment.
 
 The reviewer's `--validate-hands` check covers both production rigs, visible
 fingertip closure, preserved wrist/body transforms, finite unit rotations,

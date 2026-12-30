@@ -4,7 +4,7 @@
 use super::designs::Design;
 use super::detail::Layer;
 use super::surface::{BONES, Figure, pigment, shade};
-use bevy::math::Vec3;
+use bevy::math::{Quat, Vec3, vec3 as v};
 
 #[derive(serde::Deserialize)]
 struct Wardrobe {
@@ -105,6 +105,8 @@ pub(super) fn pack(m: &mut Figure, canvas: u32, tape: u32) {
 
 pub(super) fn shoe(m: &mut Figure, d: &Design, side: f32) {
     let group = if side > 0. { "shoe_left" } else { "shoe_right" };
+    let x = 0.317 * side;
+    let mut foot = None;
     for p in WARDROBE.parts.iter().filter(|p| p.group == group) {
         let c = match p.role.as_str() {
             "sole" => 0x211c29,
@@ -117,10 +119,39 @@ pub(super) fn shoe(m: &mut Figure, d: &Design, side: f32) {
         };
         let first = m.positions.len();
         add(m, p, c);
+        foot = Some(m.joints[first][0]);
+        if p.role == "accent" {
+            // Sew the two rows onto the outside of the leather quarters.
+            for point in &mut m.positions[first..] {
+                point[0] += 0.016 * (point[0] - x).signum();
+            }
+        }
         if matches!(p.role.as_str(), "leather" | "shade") {
             m.finish(first, Layer::Leather);
         }
     }
+    let foot = foot.expect("fitted sneaker requires the authored foot binding");
+    // The kit leaves room between the crossed laces and the upper. Pad
+    // that space with a tongue and tuck the ends into the two facings.
+    let first = m.positions.len();
+    m.turned(
+        foot,
+        shade(d.boots, 0.78),
+        v(x, 0.218, 0.122),
+        v(0.113, 0.040, 0.164),
+        Quat::from_rotation_x(0.434),
+    );
+    for edge in [-1., 1.] {
+        m.taper(
+            foot,
+            shade(d.boots, 1.12),
+            v(x + edge * 0.087, 0.192, 0.243),
+            v(x + edge * 0.086, 0.282, 0.049),
+            0.022,
+            0.027,
+        );
+    }
+    m.finish(first, Layer::Leather);
 }
 
 #[cfg(test)]

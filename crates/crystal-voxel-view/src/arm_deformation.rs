@@ -1,8 +1,8 @@
-//! Rigid dual-quaternion blends for the continuous shoulder/elbow field.
+//! Rigid dual-quaternion blends for fitted limb joints.
 use crate::open_people::PersonRig;
 use bevy::prelude::*;
 mod lattice;
-pub(crate) use lattice::Recipe;
+pub(crate) use lattice::{BlendPose, Recipe};
 #[cfg(any(test, all(feature = "people-review", not(target_arch = "wasm32"))))]
 pub(crate) use lattice::tests as validation;
 

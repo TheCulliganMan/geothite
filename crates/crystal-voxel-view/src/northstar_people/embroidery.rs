@@ -7,17 +7,24 @@ struct Tailor<'a> {
     mesh: &'a mut Figure,
 }
 impl Tailor<'_> {
+    // Turn the thread into the cloth at both edges. The center of a
+    // patch keeps its own relief even where two colors cross.
+    fn stitch(coat: &Bodice, x: f32, y: f32, color: u32, rise: f32, edge: bool) -> Stitch {
+        let (center, depth) = coat.contour(x, y);
+        let h = if edge { -0.003 } else { rise * 0.65 };
+        let (a, b, t) = bind(y);
+        Stitch::new(v(x, y, center - depth - h), a, color).blend(b, t)
+    }
+
     // Each panel follows the coat cross section and its spine blend.
     fn panel(&mut self, c: u32, rise: f32, rows: &[(f32, f32, f32)]) {
+        let coat = self.coat;
         self.mesh.fabric(8, rows.len() - 1, true, |i, j| {
             let (y, l, r) = rows[j];
-            let x = l + (r - l) * i as f32 / 8.;
-            let (w, depth, offset) = self.coat.at(y);
-            let arc = (1. - (x / w).abs().min(0.993).powf(2.36)).powf(0.424);
-            let (a, b, t) = bind(y);
-            Stitch::new(v(x, y, offset - depth * arc - rise), a, c)
-                .blend(b, t)
-                .lit(if i == 0 || i == 8 { 0.846 } else { 1. })
+            let u = [0., 0.045, 0.17, 0.33, 0.5, 0.67, 0.83, 0.955, 1.][i];
+            let edge = i == 0 || i == 8;
+            Self::stitch(coat, l + (r - l) * u, y, c, rise, edge)
+                .lit(if edge { 0.846 } else { 1. })
         });
     }
     // Thin strips are split along their length to avoid cutting across
@@ -28,17 +35,14 @@ impl Tailor<'_> {
         let dx = u - x;
         let dy = v2 - y;
         let len = dx.hypot(dy);
-        self.mesh.fabric(2, 5, true, |i, j| {
-            let d = (i as f32 - 1.) * r / len;
+        let coat = self.coat;
+        self.mesh.fabric(4, 5, true, |i, j| {
+            let d = [-1., -0.85, 0., 0.85, 1.][i] * r / len;
             let t = j as f32 * 0.2;
             let x = x0 + dx * t + dy * d;
             let y = y0 + dy * t - dx * d;
-            let (w, z, p) = self.coat.at(y);
-            let sag = (1. - (x / w).abs().min(0.993).powf(2.36)).powf(0.424);
-            let (a, b, t) = bind(y);
-            Stitch::new(v(x, y, p - z * sag - rise), a, c)
-                .blend(b, t)
-                .lit(if i == 1 { 1.12 } else { 0.84 })
+            Self::stitch(coat, x, y, c, rise, i == 0 || i == 4)
+                .lit(if i == 2 { 1.12 } else { 0.84 })
         });
     }
     fn star(&mut self, c: u32, center: f32, r: f32) {

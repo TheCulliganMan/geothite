@@ -24,9 +24,23 @@ use bevy::prelude::Mesh;
 use bevy::render::mesh::VertexAttributeValues;
 use crystal_render_api::northstar_cast as designs;
 use designs::{CAST, Cut, Design, EXTENDED_CAST_GROUPS};
-pub(crate) use surface::Figure;
+pub(crate) use surface::{BONES, DIGITS, Figure};
 
-pub(crate) const BONES: [&str; 17] = surface::BONES;
+/// Pairs of skin joints along the shoulder, elbow and knee on each side.
+/// The outward-facing half of the fold is expressed in fitted bind space.
+pub(crate) fn bends(rig: &PersonRig) -> [([u16; 2], Vec3); 6] {
+    let bone = |slot: u16| rig.northstar_bones[usize::from(slot)];
+    std::array::from_fn(|i| {
+        let (_, arm, leg) = surface::SIDES[i / 3];
+        let (slots, outside) = match i % 3 {
+            0 => ([surface::SHOULDERS, arm], Vec3::Y),
+            1 => ([arm, arm + 1], Vec3::NEG_Z),
+            _ => ([leg, leg + 1], Vec3::Z),
+        };
+        (slots.map(bone), outside)
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Model(u16);
 
@@ -76,8 +90,10 @@ impl Model {
             "mn_link_time" => "mn_resident_receptionist_wardrobe_link_time",
             "mn_portrait_city_cyclist_m" => "mn_city_cyclist_m",
             "mn_portrait_city_cyclist_f" => "mn_city_cyclist_f",
-            "mn_player_m_bike" | "mn_player_m_canoe" => "mn_player_m",
-            "mn_player_f_bike" | "mn_player_f_canoe" => "mn_player_f",
+            // The field normally publishes canonical model IDs. A direct
+            // sprite-bank lookup must resolve to the same North Star rider.
+            "mn_player_m_bike" | "mn_player_m_canoe" | "mn_canoe_chris" => "mn_player_m",
+            "mn_player_f_bike" | "mn_player_f_canoe" | "mn_canoe_kris" => "mn_player_f",
             _ => source,
         };
         MODEL_IDS.get(source).copied().map(Self)
@@ -126,10 +142,10 @@ impl Model {
             return player::starter(d);
         }
         let mut data = Figure::default();
-        clothes::build(&mut data, d);
+        let body = clothes::build(&mut data, d);
         face::build(&mut data, d);
         let first_gear = data.positions.len();
-        gear::build(&mut data, d);
+        gear::build(&mut data, d, &body);
         face::fit_head_equipment(&mut data, d, first_gear);
         proportions::fit(&mut data, d);
         data
@@ -184,7 +200,7 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
-    use super::{BONES, CAST, Model};
+    use super::{BONES, CAST, DIGITS, Model};
     use crate::battle_view::trainers;
     use crate::new_bark_actors::character_meshes::{CharacterKind, kind_for_source};
     use std::collections::HashSet;
@@ -285,6 +301,17 @@ mod tests {
             let fitted = super::player::starter(model.design());
             assert_eq!(mesh.positions, fitted.positions);
             assert_eq!(mesh.joints, fitted.joints);
+            for [knuckle, _, thumb] in DIGITS {
+                for joint in [knuckle, thumb] {
+                    assert!(
+                        mesh.joints.iter().zip(&mesh.weights).any(|(ids, weights)| {
+                            ids.iter().zip(weights).any(|(&id, &w)| id == joint && w > 0.8)
+                        }),
+                        "{source} has no moving vertices on {}",
+                        BONES[usize::from(joint)],
+                    );
+                }
+            }
             let mut head_radius = 0_f32;
             let mut shoulder_radius = 0_f32;
             for (p, joints) in mesh.positions.iter().zip(&mesh.joints) {
@@ -317,10 +344,10 @@ mod tests {
             let model = Model::find(source).expect("native role");
             let d = model.design();
             let mut figure = Figure::default();
-            super::clothes::build(&mut figure, d);
+            let body = super::clothes::build(&mut figure, d);
             super::face::build(&mut figure, d);
             let gear = figure.positions.len();
-            super::gear::build(&mut figure, d);
+            super::gear::build(&mut figure, d, &body);
             let original = figure.positions.clone();
             super::face::fit_head_equipment(&mut figure, d, gear);
             if source == "mn_var_beekeeper" {

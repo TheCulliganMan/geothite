@@ -23,13 +23,23 @@ pub(crate) enum Layer {
     Iris,
     Pack,
     TiedHair,
+    Teeth,
+    LowerLip,
+    Tongue,
+    UpperLid,
+    LowerLid,
+    Waterline,
+    Keeper,
 }
 
-use Layer::{Brow, Cloth, Eye, Frames, Hair, Iris, Lash, Leather, Lip, Pack, Skin, TiedHair};
+use Layer::{
+    Brow, Cloth, Eye, Frames, Hair, Iris, Keeper, Lash, Leather, Lip, LowerLid, LowerLip, Pack, Skin,
+    Teeth, TiedHair, Tongue, UpperLid, Waterline,
+};
 
 // Roughness and metal coverage are linear data. The row also identifies
 // which contours belong to each facial control, even for a custom outfit.
-const CHART: [(Layer, u8, u8); 12] = [
+const CHART: [(Layer, u8, u8); 19] = [
     (Cloth, 234, 0),
     (Skin, 171, 0),
     (Hair, 136, 0),
@@ -44,6 +54,13 @@ const CHART: [(Layer, u8, u8); 12] = [
     // The canvas shell, pocket and embroidery travel together.
     (Pack, 209, 0),
     (TiedHair, 136, 0),
+    (Teeth, 116, 0),
+    (LowerLip, 148, 0),
+    (Tongue, 148, 0),
+    (UpperLid, 171, 0),
+    (LowerLid, 171, 0),
+    (Waterline, 213, 0),
+    (Keeper, 154, 0),
 ];
 
 impl Layer {
@@ -53,11 +70,11 @@ impl Layer {
         // Keep each primitive wholly inside one band, including at the lips.
         let response = match self {
             Cloth | Pack => 0,
-            Skin | Lip => 1,
+            Skin | Lip | LowerLip | Tongue | UpperLid | LowerLid => 1,
             Hair | TiedHair => 2,
-            Lash | Brow => 3,
-            Frames | Eye | Iris => 4,
-            Leather => 5,
+            Lash | Brow | Waterline => 3,
+            Frames | Eye | Iris | Teeth => 4,
+            Leather | Keeper => 5,
         };
         [
             (self as usize as f32 + 0.5) / CHART.len() as f32,

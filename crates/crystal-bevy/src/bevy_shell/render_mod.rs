@@ -290,9 +290,10 @@ fn publish_visual_world_frame(
         }
     }
     if let Some(traversal) = traversal.as_mut()
-        && traversal.step.is_some()
+        && (traversal.step.is_some() || traversal.gait.is_some())
     {
         traversal.step = None;
+        traversal.gait = None;
     }
 
     // When a player chooses classic 2D mode, do not
@@ -522,6 +523,22 @@ fn publish_visual_world_frame(
                 (runtime_shell.player_walk_frame_ticks, runtime_shell.player_walk_total_ticks),
                 |jump| (16_u8.saturating_sub(jump.frame), 16),
             );
+            if jump.is_none() {
+                use crystal_render_api::VisualGroundGait;
+
+                traversal.gait = if remaining > 0 {
+                    Some(if total < WALK_FRAME_HOLD_TICKS {
+                        VisualGroundGait::Running
+                    } else {
+                        VisualGroundGait::Walking
+                    })
+                } else {
+                    let gait = rendered.tile.and_then(|tile| {
+                        runtime_shell.natural_movement.gait(map_id, tile)
+                    });
+                    Some(gait.unwrap_or(VisualGroundGait::Standing))
+                };
+            }
             if let (Some(from), Some(to)) = (from, to) {
                 if remaining > 0 {
                     let progress = jump.map_or_else(

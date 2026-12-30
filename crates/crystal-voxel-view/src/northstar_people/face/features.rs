@@ -24,12 +24,10 @@ pub(super) fn draw(
         m.finish(ear_start, Layer::Skin);
         super::eyes::eye(m, d, f, e, s);
         let cheeks = m.positions.len();
-        cheek(m, d, f, e, s, style.map(|s| s.marks));
+        cheek(m, d, f, s, style.map(|s| s.marks));
         m.finish(cheeks, Layer::Skin);
     }
-    let lips = m.positions.len();
     mouth(m, d, f, e.mouth, style.is_some());
-    m.finish(lips, Layer::Lip);
     let beard = m.positions.len();
     facial_hair(m, d);
     m.finish(beard, Layer::Hair);
@@ -38,15 +36,7 @@ pub(super) fn draw(
             f.spot(m, mix(d.hair_color, d.skin, 0.30), v(x, y, 0.012), 0.008, 0.011);
         }
     }
-    if f.young
-        || style.is_some()
-        || matches!(d.source, "mn_rival_reed" | "mn_portrait_ice_enforcer" | "mn_story_ivy")
-        || matches!(d.mark, Mark::Beard | Mark::Mustache)
-    {
-        nose(m, d, f);
-    } else {
-        super::ink::nose(m, d, f);
-    }
+    super::ink::nose(m, d, f);
     let specs = m.positions.len();
     match style.map(|s| s.glasses) {
         Some(PlayerGlasses::None) => {}
@@ -67,9 +57,9 @@ pub(super) fn ear(m: &mut Figure, d: &Design, s: f32) {
     // A single hollow ear cup. The helix rolls into a shaded concha,
     // then folds over the small inner ridge towards the jaw.
     let skin = d.skin;
-    let inner = mix(skin, 0x73283b, 0.39);
-    let shadow = mix(skin, 0x481d34, 0.59);
-    let rim = mix(skin, 0xffdab9, 0.23);
+    let inner = mix(skin, 0x73283b, 0.31);
+    let shadow = mix(skin, 0x481d34, 0.43);
+    let rim = mix(skin, 0xffdab9, 0.16);
     let long = matches!(
         d.source,
         "mn_leader_norek"
@@ -97,14 +87,14 @@ pub(super) fn ear(m: &mut Figure, d: &Design, s: f32) {
         (0.732, 0.052, rim),
         (0.557, 0.026, inner),
         (0.33, 0.027, shadow),
-        (0.247, 0.038, skin),
-        (0.024, 0.05, skin),
+        (0.247, 0.034, inner),
+        (0.024, 0.037, inner),
     ];
     m.fabric(14, rows.len() - 1, s < 0., |i, j| {
         let a = i as f32 * TAU / 14.;
         let (x, y) = a.sin_cos();
         let (r, h, base) = rows[j];
-        let dx = width * r * (y * (1. + 0.21 * x) + 0.357 * x);
+        let dx = width * r * (y * (1. + 0.16 * x) + 0.245 * x);
         let dy = height * x * r;
         let depth = h + 0.013 * (1. - x);
         Stitch::new(p + u * dx + Vec3::Y * dy + n * depth, H, base)
@@ -133,17 +123,14 @@ pub(super) fn ear(m: &mut Figure, d: &Design, s: f32) {
     }
 }
 
-fn cheek(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32, marks: Option<PlayerMarks>) {
+fn cheek(m: &mut Figure, d: &Design, f: &Face, s: f32, marks: Option<PlayerMarks>) {
     if matches!(d.mark, Mark::Beard | Mark::Mustache) || f.mature {
         return;
     }
     if let Some(marks) = marks {
         super::player::paint(m, d, f, s, marks);
     }
-    if marks.map_or(
-        !matches!(e.mouth, Mouth::Set | Mouth::Scowl | Mouth::Calm),
-        |m| m == PlayerMarks::Blush,
-    ) {
+    if marks == Some(PlayerMarks::Blush) {
         let pink = mix(d.skin, 0xde4845, if f.young { 0.51 } else { 0.33 });
         f.spot(m, pink, v(0.334 * s, 2.899, 0.007), 0.066, 0.022);
     }
@@ -176,45 +163,16 @@ fn cheek(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32, marks: Op
         f.spot(m, INK, v(0.308, 2.911, 0.012), 0.011, 0.012);
     }
 }
-fn nose(m: &mut Figure, d: &Design, f: &Face) {
-    let k = if d.source == "mn_portrait_ice_enforcer" {
-        1.54
-    } else if d.source == "mn_rival_reed" {
-        1.06
-    } else if d.source == "mn_story_ivy" {
-        0.84
-    } else if f.young {
-        0.68
-    } else if f.mature {
-        1.29
-    } else if d.female {
-        0.71
-    } else {
-        1.045
-    };
-    let w = 0.036 * k;
-    let z = 0.037 * k;
-    let center = if d.source == "mn_portrait_ice_enforcer" { 2.918 } else { 2.932 };
-    let base = if matches!(d.source, "mn_rival_reed" | "mn_portrait_ice_enforcer" | "mn_story_ivy") { f.base(0., center) } else { 0.495 };
-    let rows = [
-        (-0.035, 0.35, 0.22),
-        (-0.021, 1., 0.79),
-        (0., 0.82, 1.),
-        (0.039, 0.59, 0.59),
-        (0.095, 0.47, 0.11),
-    ]
-    .map(|(y, sw, sz)| Ring::at(H, v(0., center + y * k, base + 0.010), sw * w, sz * z));
-    m.loft(mix(d.skin, 0xd77253, 0.13), Quat::IDENTITY, 10, 0.84, &rows);
-    if f.mature || d.width > 1.08 {
-        for s in [-1., 1.] {
-            m.oval(
-                H,
-                mix(d.skin, INK, 0.49),
-                v(w * s * 0.64, center - 0.020, base + 0.011 + 0.61 * z),
-                v(0.011, 0.007, 0.009),
-            );
-        }
-    }
+/// A fine warm edge inside a resting mouth. Its upper row separates from
+/// the lip as the jaw opens, revealing a sliver of the tongue in speech.
+pub(super) fn inner_lip(m: &mut Figure, f: &Face, width: f32, edge: impl Fn(f32) -> [f32; 2]) {
+    let start = m.positions.len();
+    let half = width * 0.66;
+    f.panel(m, [0xbe5460, 0x8a344c], [-half, half], 0.008, |t| {
+        let y = edge(0.17 + 0.66 * t)[0] + 0.004;
+        [y, y + 0.001]
+    });
+    m.finish(start, Layer::Tongue);
 }
 
 fn mouth(m: &mut Figure, d: &Design, f: &Face, pose: Mouth, custom: bool) {
@@ -223,8 +181,8 @@ fn mouth(m: &mut Figure, d: &Design, f: &Face, pose: Mouth, custom: bool) {
         Mouth::Grin if custom => (0.134, 0.036, 0.057, 0.014),
         Mouth::Grin if d.source == "mn_leader_torven" => (0.202, 0.031, 0.133, 0.),
         Mouth::Grin => (if d.width > 1.07 { 0.179 } else { 0.156 }, 0.024, 0.096, 0.),
-        Mouth::Laugh => (0.131, 0.024, 0.124, 0.),
-        Mouth::Smirk => (0.119, 0.033, 0.013, 0.018),
+        Mouth::Laugh => (0.133, 0.033, 0.067, 0.),
+        Mouth::Smirk => (0.119, 0.031, 0.006, 0.014),
         Mouth::Calm if d.source == "mn_leader_varel" => (0.110, 0.024, 0., 0.011),
         Mouth::Calm => (0.09, 0.019, 0., 0.005),
         Mouth::Scowl => (0.115, -0.027, 0., 0.),
@@ -234,12 +192,12 @@ fn mouth(m: &mut Figure, d: &Design, f: &Face, pose: Mouth, custom: bool) {
             if d.mark == Mark::Tackle { 0.052 } else { 0. },
             0.,
         ),
-        Mouth::Call => (0.108, 0.013, 0.122, -0.003),
+        Mouth::Call => (0.108, 0.013, 0.084, -0.003),
         Mouth::Pout => (0.062, -0.017, 0., 0.),
         Mouth::Wonder => (0.048, 0., 0.076, 0.),
     };
     let y = if gap > 0.04 {
-        2.812
+        2.795
     } else if d.source == "mn_leader_varel" {
         2.838
     } else if f.young {
@@ -251,7 +209,7 @@ fn mouth(m: &mut Figure, d: &Design, f: &Face, pose: Mouth, custom: bool) {
         let x = t * 2. - 1.;
         let u = (1. - x * x).max(0.);
         let c = y + lift * x * x + cant * x;
-        let h = (if gap == 0. { 0.0095 } else { 0.013 + gap * 0.5 })
+        let h = (if gap < 0.01 { 0.010 + gap * 0.5 } else { 0.013 + gap * 0.5 })
             * u.powf(if pose == Mouth::Grin { 0.42 } else { 0.60 });
         [c - h, c + h]
     };
@@ -260,30 +218,41 @@ fn mouth(m: &mut Figure, d: &Design, f: &Face, pose: Mouth, custom: bool) {
     } else {
         mix(0x48192b, INK, 0.22)
     };
-    f.panel(m, [lip, INK], [-w, w], 0.012, edge);
+    let lips = m.positions.len();
+    f.panel(m, [lip, INK], [-w, w], 0.004, edge);
+    m.finish(lips, Layer::Lip);
     if gap > 0.032 {
         let teeth = matches!(pose, Mouth::Grin | Mouth::Set);
         if !teeth {
+            let tongue = m.positions.len();
             f.panel(
                 m,
                 [0xfe8173, 0xcd4d65],
                 [-w * 0.706, w * 0.706],
-                0.018,
+                0.008,
                 |t| {
                     let a = t * 0.706 + 0.147;
                     let [lo, _] = edge(a);
-                    [lo + 0.011, lo + 0.011 + t * (1. - t) * 0.185]
+                    [lo + 0.009, lo + 0.009 + t * (1. - t) * gap * 1.32]
                 },
             );
+            m.finish(tongue, Layer::Tongue);
         }
         if pose != Mouth::Wonder {
-            f.panel(m, [WHITE, 0xf7edf2], [-w * 0.885, w * 0.885], 0.020, |t| {
+            let enamel = m.positions.len();
+            f.panel(m, [WHITE, 0xf7edf2], [-w * 0.885, w * 0.885], 0.010, |t| {
                 let [lo, hi] = edge(t * 0.885 + 0.0575);
                 [if teeth { lo + 0.011 } else { hi - 0.030 }, hi - 0.010]
             });
+            m.finish(enamel, Layer::Teeth);
         }
-    } else if d.mark == Mark::Earrings {
-        f.spot(m, 0xc15355, v(0., y - 0.024, 0.009), 0.044, 0.013);
+    } else {
+        inner_lip(m, f, w, edge);
+        if d.mark == Mark::Earrings {
+            let highlight = m.positions.len();
+            f.spot(m, 0xc15355, v(0., y - 0.024, 0.004), 0.044, 0.013);
+            m.finish(highlight, Layer::LowerLip);
+        }
     }
 }
 
@@ -481,6 +450,11 @@ fn glasses(m: &mut Figure, d: &Design, f: &Face, x: f32, frame: Option<PlayerGla
         } else {
             0.
         };
+    // Place both rims from the wearer's bridge and eye socket. Leave
+    // enough space for the lashes on the narrower side of each lens.
+    let depth = (f.base(x, y) + 0.078).max(f.base(0., y) + 0.032);
+    let inner = x - 0.162;
+    let bridge = depth + 0.162 * 0.236;
     for s in [-1., 1.] {
         let point = |i: usize| {
             let t = i as f32 * TAU / 20.;
@@ -489,7 +463,7 @@ fn glasses(m: &mut Figure, d: &Design, f: &Face, x: f32, frame: Option<PlayerGla
             v(
                 s * (x + u),
                 y + (if rectangular { 0.116 } else { 0.143 }) * p(t.sin()),
-                0.568 - u * 0.236,
+                depth - u * 0.236,
             )
         };
         // Transport one continuous frame along the lens outline. Shared
@@ -538,9 +512,9 @@ fn glasses(m: &mut Figure, d: &Design, f: &Face, x: f32, frame: Option<PlayerGla
         m,
         c,
         [
-            v(-0.065, y + 0.018, 0.603),
-            v(0., y + 0.063, 0.628),
-            v(0.065, y + 0.018, 0.603),
+            v(-inner, y + 0.018, bridge),
+            v(0., y + 0.063, bridge + 0.025),
+            v(inner, y + 0.018, bridge),
         ],
         0.014,
     );

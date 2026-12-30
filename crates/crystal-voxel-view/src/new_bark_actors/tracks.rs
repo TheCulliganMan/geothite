@@ -336,7 +336,7 @@ pub(crate) fn update(
         origin,
         wet: weather.and_then(|v| v.intensity).is_some_and(|v| v.x > 0.12),
     };
-    if person.bicycle {
+    if person.bicycle.is_some() {
         trail.planted = [None; 2];
         let Some(bike) = actors.props.get(&VisualActorId::Player)
             .and_then(|p| roots.get(p.entity).ok()) else { return };

@@ -2,11 +2,17 @@
 use crate::mesh::SurfaceMeshData;
 use bevy::prelude::*;
 use std::f32::consts::TAU;
+mod chassis;
 mod limb;
+mod mechanism;
 mod paddle_stroke;
+mod riding;
 mod steering_arm_roll;
 
+pub(crate) use chassis::mesh;
+pub(crate) use mechanism::{BikeMeshes, Mechanism};
 pub(crate) use paddle_stroke::{PaddleStroke, fit_grips};
+pub(crate) use riding::Ride;
 
 // Outer tyre radius, including its tube cross-section, rests on y=0.
 const WHEEL_HEIGHT: f32 = 0.205 + 0.025;
@@ -56,201 +62,19 @@ pub(crate) fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, co
         }
     }
 }
-fn wheel(mesh: &mut SurfaceMeshData, z: f32, r: f32, thickness: f32, color: [f32; 4]) {
-    let base = mesh.positions.len() as u32;
-    for i in 0..48 {
-        let a = i as f32 / 48.0 * TAU;
-        let radial = Vec3::new(0.0, a.cos(), a.sin());
-        for j in 0..12 {
-            let b = j as f32 / 12.0 * TAU;
-            let n = radial * b.cos() + Vec3::X * b.sin();
-            mesh.positions
-                .push((Vec3::new(0.0, WHEEL_HEIGHT, z) + radial * r + n * thickness).to_array());
-            mesh.normals.push(n.to_array());
-            mesh.uvs.push([0.0, 0.0]);
-            mesh.colors.push(color);
-        }
-    }
-    for i in 0..48u32 {
-        for j in 0..12u32 {
-            let a = base + i * 12 + j;
-            let b = base + ((i + 1) % 48) * 12 + j;
-            let c = base + ((i + 1) % 48) * 12 + (j + 1) % 12;
-            let d = base + i * 12 + (j + 1) % 12;
-            mesh.indices.extend([a, b, c, a, c, d]);
-        }
-    }
-}
-pub(crate) fn mesh(female: bool) -> SurfaceMeshData {
-    let mut m = SurfaceMeshData::default();
-    let ink = [0.025, 0.035, 0.045, 1.0];
-    let metal = [0.58, 0.64, 0.68, 1.0];
-    let paint = if female {
-        [0.025, 0.36, 0.34, 1.0]
-    } else {
-        [0.65, 0.04, 0.05, 1.0]
-    };
-    for z in [REAR_AXLE, 0.40] {
-        wheel(&mut m, z, 0.205, 0.025, ink);
-        wheel(&mut m, z, 0.182, 0.011, metal);
-        for i in 0..10 {
-            let a = i as f32 / 10.0 * TAU;
-            tube(
-                &mut m,
-                Vec3::new(0.0, WHEEL_HEIGHT, z),
-                Vec3::new(0.0, WHEEL_HEIGHT + a.cos() * 0.178, z + a.sin() * 0.178),
-                0.005,
-                metal,
-            );
-        }
-    }
-    let seat = Vec3::new(0.0, 0.445, -0.12);
-    let crank = Vec3::new(0.0, 0.265, -0.015);
-    let steer = Vec3::new(0.0, 0.56, 0.33);
-    let back = Vec3::new(0.0, WHEEL_HEIGHT, REAR_AXLE);
-    let front = Vec3::new(0.0, WHEEL_HEIGHT, 0.40);
-    for (a, b) in [
-        (seat, crank),
-        (crank, steer),
-        (steer, seat),
-        (back, seat),
-        (back, crank),
-        (steer, front),
-    ] {
-        tube(&mut m, a, b, 0.022, paint);
-    }
-    tube(&mut m, seat, Vec3::new(0.0, 0.50, -0.12), 0.016, metal);
-    tube(
-        &mut m,
-        Vec3::new(-0.08, 0.50, -0.12),
-        Vec3::new(0.08, 0.50, -0.12),
-        0.035,
-        ink,
-    );
-    tube(&mut m, steer, Vec3::new(0.0, 0.710, 0.25), 0.018, metal);
-    tube(
-        &mut m,
-        Vec3::new(-0.25, 0.720, 0.25),
-        Vec3::new(0.25, 0.720, 0.25),
-        0.018,
-        metal,
-    );
-    for s in [-1.0, 1.0] {
-        tube(
-            &mut m,
-            Vec3::new(s * 0.19, 0.720, 0.25),
-            Vec3::new(s * 0.27, 0.720, 0.25),
-            0.023,
-            ink,
-        );
-    }
-    m
-}
 
-/// Both rider ankles and the articulated prop use this pedal trajectory.
+const FRONT_AXLE: f32 = 0.40;
+const HEADSET: Vec3 = Vec3::new(0., 0.56, 0.33);
+pub(crate) const BAR: Vec3 = Vec3::new(0., 0.743, 0.282);
+const SADDLE: Vec3 = Vec3::new(0., 0.537, -0.12);
+const CRANK: Vec3 = Vec3::new(0., 0.265, -0.015);
+const THROW: f32 = 0.078;
+
+/// A positive rotation about the axle moves the forward pedal down on
+/// the power stroke. The rig and the prop use exactly the same path.
 fn pedal_center(phase: f32, side: usize) -> Vec3 {
     let sign = if side == 0 { 1. } else { -1. };
-    let angle = phase + if side == 0 { 0. } else { std::f32::consts::PI };
-    Vec3::new(
-        sign * 0.11,
-        0.265 + 0.078 * angle.sin(),
-        -0.015 + 0.078 * angle.cos(),
-    )
-}
-
-/// Independent entities keep each rider's pedal phase independent, while the
-/// platforms remain level rather than rotating through the shoes.
-pub(crate) struct Pedals {
-    crank: Entity,
-    platforms: [Entity; 2],
-    phase: Option<f32>,
-}
-impl Pedals {
-    pub(crate) fn set_phase(&mut self, commands: &mut Commands, phase: f32) {
-        // The bicycle root owns every translation and turn. Only distance
-        // travelled can change the three local crank and platform transforms.
-        if self.phase == Some(phase) {
-            return;
-        }
-        self.phase = Some(phase);
-        commands.entity(self.crank).insert(
-            Transform::from_xyz(0., 0.265, -0.015).with_rotation(Quat::from_rotation_x(-phase)),
-        );
-        for side in 0..2 {
-            commands
-                .entity(self.platforms[side])
-                .insert(Transform::from_translation(pedal_center(phase, side)));
-        }
-    }
-}
-
-pub(crate) fn spawn_pedals(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    material: Handle<StandardMaterial>,
-    root: Entity,
-    phase: f32,
-) -> Pedals {
-    use crate::new_bark_actors::ModeledActor;
-    use bevy::camera::visibility::RenderLayers;
-    let mut crank = SurfaceMeshData::default();
-    let metal = [0.58, 0.64, 0.68, 1.0];
-    for sign in [-1., 1.] {
-        tube(
-            &mut crank,
-            Vec3::new(sign * 0.075, 0., 0.),
-            Vec3::new(sign * 0.075, 0., sign * 0.078),
-            0.011,
-            metal,
-        );
-        tube(
-            &mut crank,
-            Vec3::new(sign * 0.075, 0., sign * 0.078),
-            Vec3::new(sign * 0.11, 0., sign * 0.078),
-            0.011,
-            metal,
-        );
-    }
-    let crank = commands
-        .spawn((
-            Mesh3d(meshes.add(crank.into_mesh())),
-            MeshMaterial3d(material.clone()),
-            Transform::default(),
-            ModeledActor,
-            RenderLayers::layer(crate::VOXEL_RENDER_LAYER),
-        ))
-        .id();
-    let mut platform = SurfaceMeshData::default();
-    // A broad, level rubber platform supports the shoe sole.
-    tube(
-        &mut platform,
-        Vec3::new(-0.030, 0., 0.),
-        Vec3::new(0.030, 0., 0.),
-        0.016,
-        [0.025, 0.035, 0.045, 1.],
-    );
-    let platform = meshes.add(platform.into_mesh());
-    let platforms = std::array::from_fn(|_| {
-        commands
-            .spawn((
-                Mesh3d(platform.clone()),
-                MeshMaterial3d(material.clone()),
-                Transform::default(),
-                ModeledActor,
-                RenderLayers::layer(crate::VOXEL_RENDER_LAYER),
-            ))
-            .id()
-    });
-    commands
-        .entity(root)
-        .add_children(&[crank, platforms[0], platforms[1]]);
-    let mut pedals = Pedals {
-        crank,
-        platforms,
-        phase: None,
-    };
-    pedals.set_phase(commands, phase);
-    pedals
+    CRANK + Quat::from_rotation_x(phase) * Vec3::new(sign * 0.11, 0., sign * THROW)
 }
 
 #[cfg(test)]
@@ -271,8 +95,9 @@ mod tests {
             pose(
                 rig,
                 &mut transforms,
-                step as f32 / 32. * TAU,
+                Ride::at_phase(step as f32 / 32. * TAU),
                 Vec3::splat(0.35),
+                None,
             );
             cache.fill(None);
             for node in (0..transforms.len()).rev() {
@@ -296,10 +121,11 @@ mod tests {
         let mut commands = Commands::new(&mut queue, &world);
         let root_a = commands.spawn(Transform::default()).id();
         let root_b = commands.spawn(Transform::default()).id();
-        let mut a = spawn_pedals(&mut commands, &mut meshes, Handle::default(), root_a, 0.);
-        let b = spawn_pedals(&mut commands, &mut meshes, Handle::default(), root_b, 0.73);
+        let parts = BikeMeshes::new(&mut meshes);
+        let mut a = parts.spawn(&mut commands, Handle::default(), root_a, Ride::default());
+        let b = parts.spawn(&mut commands, Handle::default(), root_b, Ride::at_phase(0.73));
         queue.apply(&mut world);
-        a.set_phase(&mut Commands::new(&mut queue, &world), 0.);
+        a.apply(&mut Commands::new(&mut queue, &world), Ride::default());
         assert!(
             queue.is_empty(),
             "a stationary bicycle retains the pedal transforms"
@@ -307,7 +133,7 @@ mod tests {
         let other = *world.get::<Transform>(b.crank).unwrap();
         for step in 0..32 {
             let mut commands = Commands::new(&mut queue, &world);
-            a.set_phase(&mut commands, step as f32 / 32. * TAU);
+            a.apply(&mut commands, Ride::at_phase(step as f32 / 32. * TAU));
             queue.apply(&mut world);
             assert_eq!(*world.get::<Transform>(b.crank).unwrap(), other);
             let crank = world.get::<Transform>(a.crank).unwrap();
@@ -347,17 +173,10 @@ mod tests {
 
     #[test]
     fn bicycle_surfaces_have_finite_unit_normals_and_outward_triangles() {
-        for female in [false, true] {
-            let m = mesh(female);
-            let bottom = m
-                .positions
-                .iter()
-                .map(|p| p[1])
-                .fold(f32::INFINITY, f32::min);
-            assert!(
-                bottom.abs() < 1e-6,
-                "bicycle tyres must rest on the floor: {bottom}"
-            );
+        let wheel = chassis::wheel();
+        let bottom = wheel.positions.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        assert!((bottom + WHEEL_HEIGHT).abs() < 1e-6, "tyres must rest on the floor");
+        for m in [mesh(false), mesh(true), wheel, chassis::fork(), chassis::crank(), chassis::pedal()] {
             assert_eq!(m.positions.len(), m.normals.len());
             assert_eq!(m.positions.len(), m.colors.len());
             for n in &m.normals {
@@ -444,7 +263,8 @@ pub(crate) fn body_bounds(
                 &mut transforms,
             );
             if step < 64 {
-                pose(rig, &mut transforms, step as f32 / 64. * TAU, scale);
+                let ride = Ride::at_phase(step as f32 / 64. * TAU);
+                pose(rig, &mut transforms, ride, scale, None);
             } else if step < 68 {
                 // Seated soles extend below the cushion-centered actor root.
                 // Include them in the same production skin culling envelope.
@@ -499,7 +319,10 @@ pub(crate) fn body_bounds(
             }
         }
     }
-    bounds
+    // Allow for moving wrists, the head leading a turn and the load
+    // transfer over the saddle that a straight-ahead pedal sample omits.
+    let margin = Vec3::new(0.10, 0.036, 0.085) / scale;
+    (bounds.0 - margin, bounds.1 + margin)
 }
 
 fn rotate_world(
@@ -575,48 +398,59 @@ fn solve_limb(
 
 /// Pose the actual weighted rider against bike-local contact targets. Scale
 /// is the production person root scale, including the player's width.
+///
+/// # Panics
+///
+/// Expects the supplied rider hierarchy, including both arms, hands and legs.
 pub(crate) fn pose(
     rig: &crate::open_people::PersonRig,
     transforms: &mut [Transform],
-    phase: f32,
+    ride: Ride,
     scale: Vec3,
+    fitted: Option<&crate::human_locomotion::HumanLocomotion>,
 ) {
     let strength = 1.;
     #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
     let strength = std::env::var("CRYSTAL_PEOPLE_REVIEW_BICYCLE_ARM_UNTWIST")
         .map(|value| value.parse().expect("bicycle arm untwist must be a number"))
         .unwrap_or(strength);
-    pose_with_arm_roll(rig, transforms, phase, scale, strength);
+    pose_with_arm_roll(rig, transforms, ride, scale, fitted, strength);
 }
 
 fn pose_with_arm_roll(
     rig: &crate::open_people::PersonRig,
     transforms: &mut [Transform],
-    phase: f32,
+    ride: Ride,
     scale: Vec3,
+    fitted: Option<&crate::human_locomotion::HumanLocomotion>,
     strength: f32,
 ) {
     let target = |p: Vec3| p / scale + Vec3::Y * rig.floor;
     let hips = rig.skin_nodes[rig.hips_joint];
-    let desired_hips = target(Vec3::new(0., 0.540, -0.12));
+    let desired_hips = target(ride.hips());
     let parent = rig.parents[hips]
         .map(|p| joint_world(rig, transforms, p))
         .unwrap_or(Mat4::IDENTITY);
     transforms[hips].translation = parent.inverse().transform_point3(desired_hips);
-    // A small forward torso lean brings the shoulder within arm reach of
-    // the grips. Keep the head upright instead of pitching the face down.
-    let chest = rig.skin_nodes[rig.chest_joint];
-    rotate_world(rig, transforms, chest, Quat::from_rotation_x(0.50));
-    let head = rig.skin_nodes[rig.head_joint];
-    rotate_world(rig, transforms, head, Quat::from_rotation_x(-0.50));
-    for side in 0..2 {
+    let (chest, head) = ride.upper_body();
+    rotate_world(rig, transforms, rig.skin_nodes[rig.chest_joint], chest);
+    rotate_world(rig, transforms, rig.skin_nodes[rig.head_joint], head);
+    let arms = rig.arm_chains();
+    let steer = ride.handlebar();
+    crate::human_idle::arm_reach::shoulders(
+        rig,
+        transforms,
+        arms,
+        [-0.105 + 0.32 * ride.steer, 0.105 + 0.32 * ride.steer],
+    );
+    for (side, chain) in arms.into_iter().enumerate() {
         let sign = if side == 0 { 1. } else { -1. };
-        let pedal = pedal_center(phase, side);
+        let pedal = ride.platform(side);
         let thigh = rig.skin_nodes[rig.leg_joints[side][0]];
         let shin = rig.skin_nodes[rig.leg_joints[side][1]];
         let foot = foot_node(rig, side);
-        // Keep the shoe's authored level orientation. Idle contains ankle
-        // rocking, which would otherwise move the sole through the pedal.
+        // Rotate the bind shoe and its ankle around the platform together.
+        // Idle ankle motion would move the sole through the pedal.
         let foot_rest = joint_world(rig, &rig.nodes, foot);
         let foot_rotation = foot_rest.to_scale_rotation_translation().1;
         rotate_world(rig, transforms, thigh, Quat::from_rotation_x(-1.1));
@@ -626,64 +460,73 @@ fn pose_with_arm_roll(
         let ankle_clearance = 0.0775
             + (foot_rest.transform_point3(Vec3::ZERO).y - rig.floor)
                 * (scale.y - 1.20 / rig.height);
-        let ankle = target(pedal + Vec3::new(0., ankle_clearance, -0.035));
-        solve_limb(rig, transforms, thigh, shin, foot, ankle);
+        let mut ankle = pedal.transform_point(Vec3::new(0., ankle_clearance, -0.035));
+        let mut sole = pedal.rotation * foot_rotation;
+        let brace = ride.brace(side);
+        if brace > 0. {
+            let tilt = Quat::from_rotation_y(sign * 0.18) * Quat::from_rotation_x(0.63);
+            let reach = fitted.map_or(0.131, |gait| gait.sole_depth(side, tilt) * scale.y);
+            let road = Vec3::new(sign * 0.183, reach, 0.046);
+            let arc = 4. * brace * (1. - brace);
+            ankle = ankle.lerp(road, brace) + Vec3::new(sign * 0.042, 0.037, 0.022) * arc;
+            sole = pedal.rotation.slerp(tilt, brace) * foot_rotation;
+        }
+        solve_limb(rig, transforms, thigh, shin, foot, target(ankle));
         let current = joint_world(rig, transforms, foot)
             .to_scale_rotation_translation()
             .1;
-        rotate_world(rig, transforms, foot, foot_rotation * current.inverse());
-        let wrist = wrist_node(rig, side);
-        let lower = rig.parents[wrist].expect("mounted wrist requires a forearm");
-        let upper = rig.parents[lower].expect("mounted forearm requires an upper arm");
-        rotate_world(rig, transforms, upper, Quat::from_rotation_x(-1.0));
-        rotate_world(rig, transforms, lower, Quat::from_rotation_x(-0.2));
-        // Fit the rounded production finger pads to the rubber surface.
-        // Measured contact requires a small outward radial adjustment, rather
-        // than placing the reshaped fingers inside the previous grip datum.
-        // The supplied right hand is asymmetric. Its larger NPC palm needs
-        // a little more radial clearance; retain both fitted player grips.
-        let clearance = if side == 1 {
-            (scale.y * rig.height - 1.20).max(0.) * 0.01
+        rotate_world(rig, transforms, foot, sole * current.inverse());
+        let wrist = chain[2];
+        let (grip, hand) = if fitted.is_some() {
+            // North Star digits run out along the bind arm. Place the heel
+            // of the palm behind the rubber and turn the thumb inwards.
+            let bind = joint_world(rig, &rig.nodes, wrist).to_scale_rotation_translation().1;
+            let hand = Quat::from_rotation_x(0.10)
+                * Quat::from_rotation_y(-sign * std::f32::consts::FRAC_PI_2)
+                * bind;
+            (BAR + Vec3::new(sign * 0.224, 0.039, -0.019), hand)
         } else {
-            0.
+            let clearance = if side == 1 {
+                (scale.y * rig.height - 1.20).max(0.) * 0.01
+            } else {
+                0.
+            };
+            let grip = BAR + Vec3::new(sign * 0.215, 0.0165 + clearance, -0.0535 - clearance);
+            let hand = Quat::from_rotation_x(1.05)
+                * if side == 0 {
+                    Quat::IDENTITY
+                } else {
+                    Quat::from_rotation_y(std::f32::consts::PI)
+                };
+            (grip, hand)
         };
-        solve_limb(
+        let contact = HEADSET + steer * (grip - HEADSET);
+        crate::human_idle::arm_reach::place_wrist(
             rig,
             transforms,
-            upper,
-            lower,
-            wrist,
-            target(Vec3::new(
-                sign * 0.215,
-                0.7365 + clearance,
-                0.1965 - clearance,
-            )),
+            chain,
+            target(contact),
+            Vec3::new(sign * 0.51, -0.83, -1.),
         );
-        // Align the finger hinge with the horizontal grip, rather than
-        // inheriting the sideways fist orientation from a walking arm.
-        let desired = Quat::from_rotation_x(1.05)
-            * if side == 0 {
-                Quat::IDENTITY
-            } else {
-                Quat::from_rotation_y(std::f32::consts::PI)
-            };
+        let desired = steer * hand;
         let current = joint_world(rig, transforms, wrist)
             .to_scale_rotation_translation()
             .1;
         rotate_world(rig, transforms, wrist, desired * current.inverse());
     }
-    // A partly closed grip leaves room for the bar between palm and fingers.
-    // The fully closed Idle fist has no such space and intersects the grip.
-    for &finger in &rig.finger_nodes {
-        transforms[finger].rotation = rig.nodes[finger]
-            .rotation
-            .slerp(transforms[finger].rotation, 0.55)
-            .normalize();
+    // Short North Star fingers close around the bar with the same
+    // knuckle calibration used for the paddle in HumanIdle.
+    if fitted.is_none() {
+        for &finger in &rig.finger_nodes {
+            transforms[finger].rotation = rig.nodes[finger]
+                .rotation
+                .slerp(transforms[finger].rotation, 0.55)
+                .normalize();
+        }
+        let thumb = rig.thumb_nodes[1].expect("mounted supplied rig requires a right thumb base");
+        let bend = steer * Quat::from_rotation_x(-0.27) * steer.inverse();
+        rotate_world(rig, transforms, thumb, bend);
     }
-    // The source right thumb is not an exact mirror of the left. Fold its
-    // base around the bar axis so its tip clears the inner metal section.
-    let thumb = rig.thumb_nodes[1].expect("mounted supplied rig requires a right thumb base");
-    rotate_world(rig, transforms, thumb, Quat::from_rotation_x(-0.27));
     // IK fixes the elbow and wrist positions, but retains axial roll from
     // the imported combat Idle. Use the bind arm's swing while retaining the
     // complete forearm/hand frame and its fitted contact with the grip.
@@ -811,27 +654,24 @@ mod mounted_tests {
                 let mut transforms = rig.nodes.clone();
                 rig.sample("Idle", 0., &mut transforms);
                 let before = transforms.clone();
-                pose(&rig, &mut transforms, phase, scale);
+                pose(&rig, &mut transforms, Ride::at_phase(phase), scale, None);
                 let position = |node| {
                     (joint_world(&rig, &transforms, node).transform_point3(Vec3::ZERO)
                         - Vec3::Y * rig.floor)
                         * scale
                 };
                 assert!(
-                    position(rig.skin_nodes[rig.hips_joint]).distance(Vec3::new(0., 0.540, -0.12))
+                    position(rig.skin_nodes[rig.hips_joint]).distance(SADDLE + Vec3::Y * 0.038)
                         < 0.0001
                 );
                 for side in 0..2 {
                     let sign = if side == 0 { 1. } else { -1. };
                     let angle = phase + if side == 0 { 0. } else { std::f32::consts::PI };
-                    let grip_error = position(wrist_node(&rig, side)).distance(Vec3::new(
-                        sign * 0.215,
-                        0.735,
-                        0.195,
-                    ));
+                    let grip = BAR + Vec3::new(sign * 0.215, 0.015, -0.055);
+                    let grip_error = position(wrist_node(&rig, side)).distance(grip);
                     let ankle_error = position(foot_node(&rig, side)).distance(Vec3::new(
                         sign * 0.11,
-                        0.3425 + 0.078 * angle.sin(),
+                        0.3425 - 0.078 * angle.sin(),
                         -0.050 + 0.078 * angle.cos(),
                     ));
                     assert!(
@@ -875,8 +715,9 @@ mod mounted_tests {
                 rig.sample("Idle", step as f32 * 0.17, &mut before);
                 let mut after = before.clone();
                 let phase = step as f32 / 32. * TAU;
-                pose_with_arm_roll(&rig, &mut before, phase, scale, 0.);
-                pose_with_arm_roll(&rig, &mut after, phase, scale, 1.);
+                let ride = Ride::at_phase(phase);
+                pose_with_arm_roll(&rig, &mut before, ride, scale, None, 0.);
+                pose_with_arm_roll(&rig, &mut after, ride, scale, None, 1.);
                 for side in 0..2 {
                     let wrist = wrist_node(&rig, side);
                     let lower = rig.parents[wrist].unwrap();
@@ -915,7 +756,7 @@ pub(crate) fn seat_pose(
     scale: Vec3,
     height: f32,
 ) {
-    let lap = seat_legs(rig, transforms, scale, height);
+    let lap = seat_legs(rig, transforms, scale, height, [0.; 2]);
     for (side, rest) in lap.into_iter().enumerate() {
         let wrist = wrist_node(rig, side);
         let lower = rig.parents[wrist].expect("seated wrist requires a forearm");
@@ -925,12 +766,14 @@ pub(crate) fn seat_pose(
     crate::hand_pose::relax(rig, transforms);
 }
 
-// Return lap targets separately so a paddler can reach for the shaft directly.
-pub(crate) fn seat_legs(
+// The bench and footwell define the ankle targets. Return lap targets
+// separately so a paddler can reach for the shaft with both arms.
+fn seat_legs(
     rig: &crate::open_people::PersonRig,
     transforms: &mut [Transform],
     scale: Vec3,
     height: f32,
+    brace: [f32; 2],
 ) -> [Vec3; 2] {
     let target = |point: Vec3| point / scale + Vec3::Y * rig.floor;
     let hips = rig.skin_nodes[rig.hips_joint];
@@ -967,7 +810,7 @@ pub(crate) fn seat_legs(
             target(Vec3::new(
                 thigh_position.x,
                 ankle_height,
-                thigh_position.z + upper_length,
+                thigh_position.z + upper_length + brace[side],
             )),
         );
         let level = joint_world(rig, &rig.nodes, foot)

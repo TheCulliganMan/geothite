@@ -120,13 +120,12 @@ pub(super) fn pack(m: &mut Figure, d: &Design) {
             (2.206, -0.691),
             (2.349, -0.609),
         ];
-        m.fabric(3, tape_rows.len() - 1, true, |i, j| {
+        m.fabric(5, tape_rows.len() - 1, true, |i, j| {
             let (y, z) = tape_rows[j];
-            Stitch::new(v(x + (i as f32 - 1.5) * 0.025, y, z), C, tape).lit(if i == 0 || i == 3 {
-                1.67
-            } else {
-                1.
-            })
+            let u = [-1., -0.91, -0.33, 0.33, 0.91, 1.][i];
+            let depth = if i == 0 || i == 5 { 0.058 } else { 0. };
+            let light = [0.75, 1.67, 1., 1., 1.67, 0.75][i];
+            Stitch::new(v(x + u * 0.0375, y, z + depth), C, tape).lit(light)
         });
         let buckle = v(x, 1.824, -0.761);
         m.block(C, GOLD, buckle, v(0.061, 0.062, 0.017));

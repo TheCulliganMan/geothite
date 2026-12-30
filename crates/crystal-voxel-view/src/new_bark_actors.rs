@@ -6,12 +6,13 @@ mod attention;
 pub mod shorecast;
 mod sightings;
 pub use sightings::FieldSightings;
-mod canoe;
+pub(crate) mod canoe;
 pub(super) mod cold_air;
 #[path = "johto_characters.rs"]
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
+mod on_foot;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
 #[path = "surf_riding.rs"]
@@ -21,6 +22,7 @@ pub(crate) mod town_props;
 pub(super) mod tracks;
 #[path = "trainer_motion.rs"]
 pub(crate) mod trainer_motion;
+mod travel;
 
 use crate::footing::actor_ground_point;
 use crate::{
@@ -32,11 +34,12 @@ use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
 use character_meshes::*;
 use crystal_render_api::{
-    PlayerStyle, VisualActor, VisualActorId, VisualPlayerAppearance, VisualTileSource,
+    PlayerStyle, VisualActor, VisualActorId, VisualGroundGait, VisualPlayerAppearance, VisualTileSource,
     VisualWorldFrame,
 };
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
+use travel::Travel;
 
 #[derive(Component)]
 pub(crate) struct ModeledActor;
@@ -62,6 +65,8 @@ fn cycle_distance(run: f32) -> f32 {
 struct Motion {
     last_world_foot: Vec2,
     yaw: f32,
+    yaw_rate: f32,
+    mounted: bool,
     turn_lead: f32,
     phase: f32,
     // Unwrapped completed distance for this visual publication, even when
@@ -72,12 +77,15 @@ struct Motion {
     sample_interval: f32,
     speed: f32,
     run_weight: f32,
+    ground: Option<on_foot::Ground>,
 }
 impl Motion {
     fn new(foot: Vec2, facing: Vec2) -> Self {
         Self {
             last_world_foot: foot,
             yaw: facing_yaw(facing),
+            yaw_rate: 0.,
+            mounted: false,
             turn_lead: 0.0,
             phase: 0.0,
             phase_arc: 0.0,
@@ -86,10 +94,11 @@ impl Motion {
             sample_interval: 1.0 / 60.0,
             speed: 0.0,
             run_weight: 0.0,
+            ground: None,
         }
     }
     fn advance(&mut self, foot: Vec2, facing: Option<Vec2>, scale: f32, dt: f32) {
-        self.advance_with_stride(foot, facing, scale, dt, 1.0);
+        self.advance_with_stride(foot, facing, scale, dt, 1.0, Travel::Other);
     }
 
     fn advance_pokemon(
@@ -125,6 +134,7 @@ impl Motion {
         scale: f32,
         dt: f32,
         stride: f32,
+        travel: Travel<'_>,
     ) {
         self.phase_arc = 0.;
         let delta = foot - self.last_world_foot;
@@ -132,12 +142,37 @@ impl Motion {
         let dt = dt.clamp(0.0, 0.25);
         let discontinuity = !distance.is_finite() || distance > scale * 1.5;
         let moving = distance > 0.001 && !discontinuity;
+        let gait = travel.gait();
+        if self.mounted != travel.mounted() {
+            // The gait resumes on its last foot. Pedal and paddle rates
+            // never become the first step's stride speed on land.
+            self.mounted = travel.mounted();
+            self.run_weight = 0.;
+            self.walk_weight = 0.;
+            self.speed = 0.;
+            self.still_for = 1.;
+            self.sample_interval = 1. / 60.;
+        }
+        if let Travel::Foot { width, .. } = &travel
+            && !discontinuity
+        {
+            let ground = self.ground.get_or_insert_default();
+            ground.width = *width;
+            ground.stride = stride;
+            ground.travel = Vec2::new(delta.x, -delta.y) / scale;
+        } else {
+            self.ground = None;
+        }
         let target_facing = facing
             .filter(|f| f.is_finite() && f.length_squared() > 0.5)
             .or_else(|| moving.then(|| delta.normalize()));
         if discontinuity {
             self.phase = 0.0;
             self.turn_lead = 0.0;
+            self.yaw_rate = 0.;
+            if let Travel::Bike { ride, .. } = travel {
+                *ride = Default::default();
+            }
             self.walk_weight = 0.0;
             self.still_for = 1.0;
             self.speed = 0.0;
@@ -147,13 +182,15 @@ impl Motion {
             }
         } else {
             let previous_run = self.run_weight;
+            let interval = if self.walk_weight > 0.05
+                && !self.ground.is_some_and(|ground| ground.stopping)
+            {
+                self.still_for + dt
+            } else {
+                dt
+            };
+            let interval = interval.max(1.0 / 240.0);
             if moving {
-                let interval = if self.walk_weight > 0.05 {
-                    self.still_for + dt
-                } else {
-                    dt
-                };
-                let interval = interval.max(1.0 / 240.0);
                 if self.walk_weight > 0.05 {
                     let observed = interval.clamp(1.0 / 240.0, 0.2);
                     self.sample_interval += (observed - self.sample_interval) * 0.35;
@@ -173,31 +210,37 @@ impl Motion {
             let stop_grace = (self.sample_interval * 1.5)
                 .max(dt * 2.25)
                 .clamp(0.08, 0.30);
-            let target_weight = if self.still_for < stop_grace {
-                1.0
+            let traveling = moving
+                || (gait != Some(VisualGroundGait::Standing) && self.still_for < stop_grace);
+            if let Some(ground) = &mut self.ground {
+                ground.blend(
+                    &mut self.walk_weight,
+                    &mut self.run_weight,
+                    traveling,
+                    gait,
+                    self.speed,
+                    dt,
+                );
             } else {
-                0.0
-            };
-            let response = if target_weight > self.walk_weight {
-                14.0
-            } else {
-                10.0
-            };
-            self.walk_weight += (target_weight - self.walk_weight) * (1.0 - (-response * dt).exp());
-            // Blend into a longer running cycle with a short planted stance
-            // and aerial return. The same blend drives the visible skin.
-            let target_run = if target_weight > 0.0 {
-                ((self.speed - 1.6) / 2.0).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            self.run_weight += (target_run - self.run_weight) * (1.0 - (-8.0 * dt).exp());
-            if moving {
+                let target_weight = if traveling { 1. } else { 0. };
+                let response = if target_weight > self.walk_weight { 14. } else { 10. };
+                self.walk_weight += (target_weight - self.walk_weight) * (1. - (-response * dt).exp());
+                let target_run = if traveling {
+                    ((self.speed - 1.6) / 2.).clamp(0., 1.)
+                } else {
+                    0.
+                };
+                self.run_weight += (target_run - self.run_weight) * (1. - (-8. * dt).exp());
+            }
+            if moving && !self.mounted {
                 let inverse_cycle = (1.0 / cycle_distance(previous_run)
                     + 1.0 / cycle_distance(self.run_weight))
                     * 0.5
                     / stride;
-                self.phase_arc = distance / scale * TAU * inverse_cycle;
+                let arc = distance / scale * TAU * inverse_cycle;
+                self.phase_arc = self.ground.as_mut().map_or(arc, |ground| {
+                    ground.advance(distance / scale, interval, self.run_weight, arc)
+                });
                 self.phase = (self.phase + self.phase_arc).rem_euclid(TAU);
             }
             if self.walk_weight < 0.001 {
@@ -209,7 +252,13 @@ impl Motion {
                 let difference = (facing_yaw(facing) - self.yaw + PI).rem_euclid(TAU) - PI;
                 // Bound the angular step instead of nearly snapping a 90-degree
                 // turn in one slow host frame. World-facing remains the target.
-                let step = (difference * (1.0 - (-12.0 * dt).exp())).clamp(-6.0 * dt, 6.0 * dt);
+                let (step, difference) = travel.turn(
+                    &mut self.yaw_rate,
+                    difference,
+                    self.walk_weight,
+                    self.run_weight,
+                    dt,
+                );
                 self.yaw += step;
                 self.yaw = (self.yaw + PI).rem_euclid(TAU) - PI;
                 // Aim the upper body into the uncompleted part of the turn.
@@ -221,6 +270,9 @@ impl Motion {
                 if self.turn_lead.abs() < 0.0005 {
                     self.turn_lead = 0.;
                 }
+            }
+            if let Travel::Bike { ride, reduced, .. } = travel {
+                ride.advance(distance / scale, self.speed, traveling, self.turn_lead, dt, reduced);
             }
         }
         self.last_world_foot = foot;
@@ -262,6 +314,7 @@ pub(crate) fn validate_human_cadence() {
                     scale,
                     1.0 / 60.0,
                     stride_scale(kind),
+                    Travel::Other,
                 );
                 baseline.advance(position, Some(Vec2::X), scale, 1.0 / 60.0);
                 assert_eq!(
@@ -360,7 +413,7 @@ struct PropInstance {
 }
 
 struct Bicycle {
-    pedals: crate::bicycle::Pedals,
+    parts: crate::bicycle::Mechanism,
     source: Transform,
 }
 
@@ -632,6 +685,7 @@ pub(crate) struct ModeledActors {
     pub(crate) people_gpu: crate::open_people_skin::PeopleGpu,
     field_materials: crate::open_people_skin::FigureMaterials,
     canoe_meshes: Option<canoe::BoatMeshes>,
+    bike_meshes: Option<crate::bicycle::BikeMeshes>,
     town_props: town_props::Library,
     material: Option<Handle<StandardMaterial>>,
     regional_skin: Option<Handle<StandardMaterial>>,
@@ -1291,8 +1345,12 @@ fn enabled_map(map: &str) -> bool {
 /// The sprite source tracks the actual shore crossing, including the last
 /// fraction of a landing when the logical player is already on foot.
 pub(crate) fn is_canoe(actor: &VisualActor) -> bool {
+    is_canoe_source(&actor.source_id)
+}
+
+pub(crate) fn is_canoe_source(source: &str) -> bool {
     matches!(
-        actor.source_id.as_ref(),
+        source,
         "mn_canoe_chris" | "mn_canoe_kris" | "mn_player_m_canoe" | "mn_player_f_canoe"
     )
 }
@@ -1646,7 +1704,7 @@ impl ModeledActors {
         let actor = self.instances.get(&id)?;
         let person = &actor.person;
         if actor.figure_light != Some(crate::SurfaceLight::FieldFigure)
-            || person.bicycle
+            || person.bicycle.is_some()
             || person.surfing
             || person.canoe.is_some()
             || person.sitting.weight > 0.
@@ -2134,6 +2192,10 @@ pub(crate) fn sync(
                 continue;
             };
             physical
+        } else if kind.is_bicycle() {
+            // The rider's joint targets are measured in frame units. Match
+            // the actor's uniform presentation scale, excluding body width.
+            character_scale(actor, frame.tile_size.y)
         } else if kind == actor_props::PropKind::PokeBall {
             scale * 0.5
         } else {
@@ -2361,13 +2423,9 @@ pub(crate) fn sync(
                 commands.entity(entity).insert(NotShadowReceiver);
             }
             let bicycle = kind.is_bicycle().then(|| Bicycle {
-                pedals: crate::bicycle::spawn_pedals(
-                    &mut commands,
-                    &mut meshes,
-                    material.clone(),
-                    entity,
-                    0.,
-                ),
+                parts: state.bike_meshes
+                    .get_or_insert_with(|| crate::bicycle::BikeMeshes::new(&mut meshes))
+                    .spawn(&mut commands, material.clone(), entity, Default::default()),
                 source: transform,
             });
             if actor.id == VisualActorId::Player {
@@ -2611,6 +2669,43 @@ pub(crate) fn sync(
         });
         if let Some(instance) = instances.get_mut(&actor.id) {
             let previous = instance.motion;
+            let gait = traversal.as_deref()
+                .filter(|t| actor.id == VisualActorId::Player && t.map_id == frame.map_id)
+                .and_then(|t| t.gait);
+            let person = &mut instance.person;
+            if matches!(actor.id, VisualActorId::Player | VisualActorId::RemotePlayer(_)) {
+                let blend = expressive_turns
+                    && !mounted
+                    && cast.is_none()
+                    && person.cast.is_none()
+                    && person.grip.is_none()
+                    && person.hop_step.is_none()
+                    && hop_weight == 0.
+                    && person.sitting.weight == 0.
+                    && seat.is_none()
+                    && battle.is_none()
+                    && previous.last_world_foot.distance_squared(world_foot) <= (scale * 1.5).powi(2);
+                person.prepare_travel(
+                    blend.then(|| crate::open_people_skin::Mode::for_mount(bicycle, paddling)),
+                    time.delta_secs(),
+                );
+            }
+            if !bicycle {
+                person.bicycle = None;
+            }
+            let travel = if bicycle {
+                Travel::Bike {
+                    gait,
+                    ride: person.bicycle.get_or_insert_default(),
+                    reduced: reduce_motion,
+                }
+            } else if paddling && !reduce_motion {
+                Travel::Canoe { gait }
+            } else if expressive_turns && !riding && hop_weight == 0. {
+                Travel::Foot { gait, width: crate::npc_appearance::look(kind).width }
+            } else {
+                Travel::Other
+            };
             instance.motion.advance_with_stride(
                 world_foot,
                 actor.facing,
@@ -2626,28 +2721,50 @@ pub(crate) fn sync(
                 } else {
                     crate::human_locomotion::stride_scale(kind)
                 },
+                travel,
             );
             {
                 let person = &mut instance.person;
                 person.run_blend = instance.motion.run_weight;
-                person.bicycle = bicycle;
                 let changed_cast = person.cast != cast;
                 person.cast = cast;
+                let crossing = person.water_transfer();
+                if let Some(boat) = instance.canoe.as_mut() {
+                    if let Some(t) = crossing.filter(|_| !paddling && !bicycle) {
+                        if let Some(stroke) = person.canoe {
+                            let bench = crate::bicycle::PaddleStroke::BENCH_HEIGHT * scale;
+                            let level = transforms.get(instance.entity)
+                                .map_or(height + 0.04, |root| root.translation.y - bench);
+                            let bank = canoe::Bank::new(&previous, level, stroke);
+                            boat.leave(bank, &mut commands, &mut materials);
+                        }
+                        let exit = boat.landing(&instance.motion, height + 0.04, scale, t);
+                        boat.show_landing(exit, person.model_scale, &mut commands, &mut materials);
+                    } else if !paddling || boat.leaving() {
+                        if let Some(old) = instance.canoe.take() {
+                            old.land(&mut commands);
+                        }
+                    }
+                }
                 person.canoe = if let Some(parts) = boat_meshes {
                     let boat = instance.canoe.get_or_insert_with(|| {
-                        parts.spawn(&mut commands, instance.entity, person.model_scale, cast.is_some())
+                        parts.spawn(
+                            &mut commands,
+                            instance.entity,
+                            person.model_scale,
+                            cast.is_some(),
+                            crossing,
+                        )
                     });
                     Some(boat.advance(
                         &instance.motion,
                         cast.is_some(),
                         time.delta_secs(),
                         reduce_motion,
+                        crossing,
                         &mut transforms,
                     ))
                 } else {
-                    if let Some(boat) = instance.canoe.take() {
-                        boat.land(&mut commands);
-                    }
                     None
                 };
                 if person.surfing != riding {
@@ -2668,7 +2785,7 @@ pub(crate) fn sync(
                         hop_weight,
                     )
                 });
-                if person.bicycle || person.surfing {
+                if bicycle || person.surfing {
                     person.sitting = Default::default();
                 } else {
                     person.sitting.advance(
@@ -2687,6 +2804,11 @@ pub(crate) fn sync(
                         scale * person_height(kind) / person.rig.height,
                     );
                     next.scale.x *= crate::npc_appearance::look(kind).width;
+                    if let Some(stroke) = person.canoe {
+                        stroke.float_rider(&mut next, scale);
+                    } else if let Some(ride) = person.bicycle {
+                        next.rotation *= Quat::from_rotation_z(-ride.bank);
+                    }
                     next.translation += person.sitting.offset * person.sitting.eased_weight();
                     if let Some(yaw) = person.sitting.yaw {
                         next.rotation = next
@@ -2698,7 +2820,7 @@ pub(crate) fn sync(
                 let seconds = field_clock + instance.idle_offset;
                 person.trainer_pose = if expressive_turns
                     && cast.is_none()
-                    && !person.bicycle
+                    && !bicycle
                     && !person.surfing
                     && person.hop_step.is_none()
                     && person.sitting.weight < 1.
@@ -2723,7 +2845,7 @@ pub(crate) fn sync(
                 if let Some(pose) = &mut person.trainer_pose {
                     let cue = speech.as_deref().filter(|cue| cue.map_id == frame.map_id
                         && cue.speaker == Some(actor.id) && battle.is_none()
-                        && !reduce_motion && !person.bicycle && !person.surfing
+                        && !reduce_motion && !bicycle && !person.surfing
                         && instance.motion.walk_weight == 0.);
                     instance.trainer.speech(pose, cue.is_some(),
                         cue.is_some_and(|cue| cue.printing), time.delta_secs());
@@ -2735,7 +2857,7 @@ pub(crate) fn sync(
                         .is_some_and(trainer_motion::TrainerPose::settling_movement)
                     && person.hop_step.is_none()
                     && person.sitting.weight == 0.
-                    && !person.bicycle
+                    && !bicycle
                     && !person.surfing
                 {
                     if battle.is_none()
@@ -2785,9 +2907,14 @@ pub(crate) fn sync(
                         (ground - height - person.sitting.offset.y * person.sitting.eased_weight())
                             / root_scale
                             - 0.001;
-                    if shadow.translation.y != y {
-                        shadow.translation.y = y;
-                    }
+                    // Counteract the bank through the actor's non-uniform
+                    // width so the contact patch stays flat on the ground.
+                    let bank = person.bicycle.map_or(0., |ride| ride.bank);
+                    let width = crate::npc_appearance::look(kind).width;
+                    let mut next = *shadow;
+                    next.translation.y = y;
+                    next.rotation = Quat::from_rotation_z((bank.tan() * width).atan());
+                    shadow.set_if_neq(next);
                 }
                 if resample && (action.is_some() || instance.carried.is_some()) {
                     town_props.sync(
@@ -2902,7 +3029,7 @@ pub(crate) fn sync(
                     &mut commands,
                 );
                 let canoe = boat_meshes.map(|parts| {
-                    parts.spawn(&mut commands, entity, person.model_scale, cast.is_some())
+                    parts.spawn(&mut commands, entity, person.model_scale, cast.is_some(), None)
                 });
                 person.surfing = riding;
                 person.surf_half_width = surf_seat.map_or(0.25, |(seat, mount_scale)| {
@@ -3015,9 +3142,8 @@ pub(crate) fn sync(
             if let Ok(mut bike_root) = transforms.get_mut(prop.entity) {
                 bike_root.set_if_neq(next);
             }
-            bicycle
-                .pedals
-                .set_phase(&mut commands, rider.map_or(0., |rider| rider.motion.phase));
+            let ride = rider.and_then(|rider| rider.person.bicycle).unwrap_or_default();
+            bicycle.parts.apply(&mut commands, ride);
         }
     }
 }
@@ -4413,6 +4539,7 @@ mod tests {
             .footing_heights = vec![6.0, 0.0];
         app.insert_resource(VisualPlayerTraversal {
             map_id: "NewBarkTown".into(),
+            gait: None,
             step: Some(VisualTraversalStep {
                 from,
                 to,
@@ -4633,7 +4760,7 @@ mod tests {
             for id in [VisualActorId::Object(20), VisualActorId::Object(21)] {
                 let rider = &state.instances[&id];
                 assert_eq!(rider.kind, CharacterKind::Biker);
-                assert!(rider.person.bicycle, "NPC must spawn in its riding pose");
+                assert!(rider.person.bicycle.is_some(), "NPC must spawn in its riding pose");
                 assert_eq!(state.props[&id].kind, actor_props::PropKind::BikerBike);
                 assert_eq!(
                     app.world()
@@ -4679,7 +4806,7 @@ mod tests {
                 VisualActorId::Object(21),
             ] {
                 let rider = &state.instances[&id];
-                assert!(rider.person.bicycle);
+                let ride = rider.person.bicycle.expect("mounted rider");
                 let prop = &state.props[&id];
                 let person = app.world().get::<Transform>(rider.entity).unwrap();
                 let bike = app.world().get::<Transform>(prop.entity).unwrap();
@@ -4693,27 +4820,28 @@ mod tests {
                 );
                 assert_eq!(
                     bike.scale,
-                    Vec3::splat(16.),
-                    "bike must retain independent authored scale"
+                    Vec3::splat(character_scale(
+                        published.iter().find(|actor| actor.id == id).expect("published rider"),
+                        app.world().resource::<VisualWorldFrame>().tile_size.y,
+                    )),
+                    "the rig and bicycle must use the same unit of length"
                 );
                 let children = app.world().get::<Children>(prop.entity).unwrap();
-                assert_eq!(children.len(), 3);
+                assert_eq!(children.len(), 5);
                 let crank = app.world().get::<Transform>(children[0]).unwrap();
                 assert!(
                     crank
                         .rotation
-                        .abs_diff_eq(Quat::from_rotation_x(-rider.motion.phase), 1e-6),
+                        .abs_diff_eq(Quat::from_rotation_x(ride.crank), 1e-6),
                     "crank must use the same frame's rider phase"
                 );
             }
-            assert_eq!(state.instances[&VisualActorId::Object(19)].motion.phase, 0.);
-            assert_eq!(state.instances[&VisualActorId::Object(21)].motion.phase, 0.);
-            assert!(state.instances[&VisualActorId::Player].motion.phase > 0.);
-            assert!(state.instances[&VisualActorId::Object(20)].motion.phase > 0.);
-            assert_ne!(
-                state.instances[&VisualActorId::Player].motion.phase,
-                state.instances[&VisualActorId::Object(20)].motion.phase
-            );
+            let crank = |id| state.instances[&id].person.bicycle.expect("mounted").crank;
+            assert_eq!(crank(VisualActorId::Object(19)), 0.);
+            assert_eq!(crank(VisualActorId::Object(21)), 0.);
+            assert!(crank(VisualActorId::Player) > 0.);
+            assert!(crank(VisualActorId::Object(20)) > 0.);
+            assert_ne!(crank(VisualActorId::Player), crank(VisualActorId::Object(20)));
             if step == 0 {
                 let rider = &state.instances[&VisualActorId::Player];
                 assert!(
@@ -4730,9 +4858,10 @@ mod tests {
             "sprite changes must remove the NPC bike"
         );
         assert!(
-            !app.world().resource::<ModeledActors>().instances[&VisualActorId::Object(20)]
+            app.world().resource::<ModeledActors>().instances[&VisualActorId::Object(20)]
                 .person
                 .bicycle
+                .is_none()
         );
         let bike = state_bike_entity(&app, VisualActorId::Object(21));
         app.world_mut()
@@ -5271,7 +5400,7 @@ mod tests {
 
     #[test]
     fn bicycle_and_rider_share_the_centered_anchor_on_the_first_frame() {
-        for source in ["chris_bike", "kris_bike"] {
+        for source in ["mn_player_m_bike", "mn_player_f_bike", "chris_bike", "kris_bike"] {
             let mut app = actor_test_app();
             app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].source_id = source.into();
             app.update();
@@ -5288,6 +5417,8 @@ mod tests {
                 rider.translation, bike.translation,
                 "{source} cannot wait a frame to align"
             );
+            let person = &state.instances[&VisualActorId::Player].person;
+            assert!((rider.scale / person.model_scale).abs_diff_eq(bike.scale, 1e-5));
             assert_eq!(rider.translation, Vec3::new(20., 0.04, -30.));
         }
     }

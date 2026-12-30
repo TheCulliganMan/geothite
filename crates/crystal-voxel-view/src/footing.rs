@@ -326,6 +326,7 @@ mod tests {
         };
         let mut traversal = VisualPlayerTraversal {
             map_id: frame.map_id.clone(),
+            gait: None,
             step: Some(VisualTraversalStep {
                 from,
                 to,

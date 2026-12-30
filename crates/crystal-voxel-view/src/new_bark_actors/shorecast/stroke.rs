@@ -123,7 +123,7 @@ impl Pose {
     /// Aim the upper body and solve both contact points after the legs are set.
     pub(crate) fn fit(self, rig: &PersonRig, joints: &mut [Transform], scale: Vec3) {
         if self.aboard {
-            bicycle::seat_legs(rig, joints, scale, PaddleStroke::BENCH_HEIGHT);
+            PaddleStroke::seat_rider(rig, joints, scale);
         }
         let torso = Quat::from_rotation_x(self.lean);
         rotate_world(rig, joints, rig.skin_nodes[rig.chest_joint], torso);

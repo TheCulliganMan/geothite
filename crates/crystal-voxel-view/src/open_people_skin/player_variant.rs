@@ -64,7 +64,6 @@ pub(super) fn resolve<'a>(
         } else {
             base.source_binds.clone()
         };
-        gpu.arm_deformation = None;
         gpu.head = None;
         gpu.backpack = None;
         gpu.costume = None;

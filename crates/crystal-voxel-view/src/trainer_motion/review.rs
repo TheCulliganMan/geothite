@@ -1,0 +1,225 @@
+//! Fixed-camera motion sheets. Advance one history per character, including
+//! the travel preceding the transition. No field session or save is involved.
+
+use bevy::math::Vec2;
+use bevy::prelude::{Query, Transform, With};
+use crystal_core::timing::GB_FRAME_DURATION_SECONDS;
+use crystal_render_api::VisualGroundGait::{self, Running, Standing, Walking};
+
+use super::{Motion, StridePlayback, TrainerMotion, TrainerPose};
+use crate::bicycle::{PaddleStroke, Ride};
+use crate::human_locomotion::{REFERENCE_HEIGHT, stride_scale};
+use crate::new_bark_actors::canoe::{Bank, Cycle, Landing, WaterPose};
+use crate::new_bark_actors::character_meshes::CharacterKind;
+use crate::new_bark_actors::{ModeledActor, PLAYER_PRESENTATION_SCALE, Travel};
+use crate::open_people_skin::{Mode, Person};
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Cell {
+    pub(crate) seconds: f32,
+    pub(crate) yaw: f32,
+    pub(crate) frame: Frame,
+    pub(crate) landing: Option<Landing>,
+    departure: Option<[Frame; 2]>,
+}
+
+#[derive(Default, Clone, Copy)]
+pub(crate) struct Frame {
+    phase: f32,
+    contact: f32,
+    run: f32,
+    weight: f32,
+    pub(crate) pose: Option<TrainerPose>,
+    pub(crate) afloat: Option<WaterPose>,
+    pub(crate) ride: Option<Ride>,
+}
+
+impl Frame {
+    fn mode(self) -> Mode {
+        Mode::for_mount(self.ride.is_some(), self.afloat.is_some())
+    }
+
+    fn apply(
+        self,
+        person: &mut Person,
+        time: f32,
+        joints: &mut Query<&mut Transform, With<ModeledActor>>,
+    ) {
+        person.bicycle = self.ride;
+        person.canoe = self.afloat.map(|water| water.stroke);
+        person.surfing = self.afloat.is_some();
+        person.trainer_pose = self.pose;
+        person.run_blend = self.run;
+        person.update_contact(self.phase, self.contact, self.weight, time, joints);
+    }
+}
+
+impl Cell {
+    pub(crate) fn apply(
+        self,
+        person: &mut Person,
+        time: f32,
+        joints: &mut Query<&mut Transform, With<ModeledActor>>,
+    ) {
+        if let Some([prior, last]) = self.departure {
+            // Reconstruct the same two outgoing samples for each still.
+            // The warm-up passes of the camera must not advance this clock.
+            let dt = GB_FRAME_DURATION_SECONDS as f32;
+            person.prepare_travel(None, 0.);
+            prior.apply(person, time - self.seconds - dt, joints);
+            person.prepare_travel(Some(last.mode()), dt);
+            last.apply(person, time - self.seconds, joints);
+            person.prepare_travel(Some(self.frame.mode()), self.seconds);
+        }
+        self.frame.apply(person, time, joints);
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Sequence {
+    before: VisualGroundGait,
+    after: VisualGroundGait,
+    facing: Vec2,
+    frames: [usize; 8],
+    from: Mode,
+    to: Mode,
+}
+
+impl Sequence {
+    pub(crate) fn new(name: &str, canoe: bool, bicycle: bool) -> Self {
+        let straight = Vec2::NEG_Y;
+        let mode = Mode::for_mount(bicycle, canoe);
+        let change = match (mode, name) {
+            (Mode::Bike, "mount") => Some((Mode::Foot, mode, Standing, Running)),
+            (Mode::Bike, "dismount") => Some((mode, Mode::Foot, Standing, Standing)),
+            (Mode::Canoe, "launch") => Some((Mode::Foot, mode, Walking, Walking)),
+            (Mode::Canoe, "land") => Some((mode, Mode::Foot, Walking, Walking)),
+            _ => None,
+        };
+        if let Some((from, to, before, after)) = change {
+            return Self {
+                before, after, from, to, facing: straight,
+                frames: [0, 1, 3, 5, 7, 10, 13, 19],
+            };
+        }
+        if bicycle {
+            let change = [0, 2, 4, 7, 11, 15, 21, 32];
+            let (before, after, facing, frames) = match name {
+                "start" => (Standing, Running, straight, change),
+                "ride" => (Running, Running, straight, [0, 4, 9, 13, 18, 22, 27, 31]),
+                "stop" => (Running, Standing, straight, [0, 2, 4, 7, 11, 18, 26, 40]),
+                "turn" => (Standing, Standing, Vec2::NEG_X, change),
+                "corner" => (Running, Running, Vec2::X, change),
+                "corner-left" => (Running, Running, Vec2::NEG_X, change),
+                "reverse" => (Running, Running, Vec2::Y, [0, 3, 6, 10, 15, 19, 24, 36]),
+                _ => panic!("unknown bicycle movement for the character reviewer: {name}"),
+            };
+            return Self { before, after, facing, frames, from: mode, to: mode };
+        }
+        if canoe {
+            let frames = [0, 3, 6, 10, 15, 21, 28, 39];
+            let (before, after, facing) = match name {
+                "start" => (Standing, Walking, straight),
+                "stop" => (Walking, Standing, straight),
+                "speedup" => (Walking, Running, straight),
+                "slowdown" => (Running, Walking, straight),
+                "turn" => (Standing, Standing, Vec2::NEG_X),
+                "turn-right" => (Standing, Standing, Vec2::X),
+                "corner" => (Walking, Walking, Vec2::X),
+                "reverse" => (Walking, Walking, Vec2::Y),
+                _ => panic!("unknown canoe movement for the character reviewer: {name}"),
+            };
+            return Self { before, after, facing, frames, from: mode, to: mode };
+        }
+        let transition = [0, 2, 4, 7, 10, 14, 19, 26];
+        let (before, after, facing, frames) = match name {
+            "turn" => (Standing, Standing, Vec2::NEG_X, [0, 3, 6, 10, 15, 20, 29, 58]),
+            "walk" => (Walking, Walking, straight, [0, 5, 9, 14, 18, 23, 28, 32]),
+            "run" => (Running, Running, straight, [0, 3, 6, 9, 12, 15, 18, 21]),
+            "start" => (Standing, Running, straight, transition),
+            "speedup" => (Walking, Running, straight, transition),
+            "slowdown" => (Running, Walking, straight, transition),
+            "stop" => (Running, Standing, straight, [0, 2, 4, 7, 10, 13, 16, 30]),
+            "corner" => (Running, Running, Vec2::X, transition),
+            "reverse" => (Running, Running, Vec2::Y, [0, 3, 6, 9, 12, 15, 19, 24]),
+            _ => panic!("unknown field movement for the character reviewer: {name}"),
+        };
+        Self { before, after, facing, frames, from: mode, to: mode }
+    }
+
+    pub(crate) fn sample(self, kind: CharacterKind) -> [Cell; 8] {
+        let dt = GB_FRAME_DURATION_SECONDS as f32;
+        let look = crate::npc_appearance::look(kind);
+        let player = matches!(look.texture_key, "mn_player_m" | "mn_player_f" | "chris" | "kris");
+        let base = if player { PLAYER_PRESENTATION_SCALE } else { 1. };
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
+        let mut cycle = Cycle::default();
+        let mut ride = Ride::default();
+        let mut history = TrainerMotion::default();
+        let mut playback = StridePlayback::default();
+        let mut cells = [Cell::default(); 8];
+        let mut foot = Vec2::ZERO;
+        // Arrive at the change of input with the blade in the water.
+        let warmup = if self.from == Mode::Canoe { 19 } else { 42 };
+        let mut departure = [Frame::default(); 2];
+        let mut bank = None;
+        for tick in 1..=warmup + self.frames[7] {
+            let (gait, heading, mode) = if tick <= warmup {
+                (self.before, Vec2::NEG_Y, self.from)
+            } else {
+                (self.after, self.facing, self.to)
+            };
+            let mounted = mode != Mode::Foot;
+            let scale = base * if mounted { 1. } else { look.height / REFERENCE_HEIGHT };
+            let stride = if mounted { 1. } else { stride_scale(kind) };
+            foot += heading * match gait {
+                Standing => 0.,
+                Walking => 0.125,
+                Running => 0.25,
+            };
+            let previous = motion;
+            let gait = Some(gait);
+            let travel = match mode {
+                Mode::Bike => Travel::Bike { ride: &mut ride, gait, reduced: false },
+                Mode::Canoe => Travel::Canoe { gait },
+                Mode::Foot => Travel::Foot { gait, width: look.width },
+            };
+            motion.advance_with_stride(foot, Some(heading), scale, dt, stride, travel);
+            let time = tick.saturating_sub(warmup) as f32 * dt;
+            let crossing = (self.from != self.to && time > 0. && time < PaddleStroke::TRANSFER_TIME)
+                .then_some(time / PaddleStroke::TRANSFER_TIME);
+            let afloat = (mode == Mode::Canoe).then(|| cycle.advance(&motion, dt, false, crossing));
+            if tick == warmup && self.to == Mode::Foot {
+                bank = afloat.map(|water| Bank::new(&motion, 0., water.stroke));
+            }
+            let (pose, phase) = if mounted {
+                (None, motion.phase)
+            } else {
+                let pose = history.advance(&previous, &motion, Some(heading), Vec2::ZERO, 0., dt);
+                (Some(pose), playback.sample(&previous, &motion, dt))
+            };
+            let frame = Frame {
+                phase,
+                contact: motion.phase,
+                run: motion.run_weight,
+                weight: motion.walk_weight,
+                pose,
+                afloat,
+                ride: (mode == Mode::Bike).then_some(ride),
+            };
+            if tick <= warmup {
+                departure = [departure[1], frame];
+            }
+            if let Some(i) = self.frames.iter().position(|&frame| tick == warmup + frame) {
+                cells[i] = Cell {
+                    seconds: time,
+                    yaw: motion.yaw,
+                    frame,
+                    landing: bank.zip(crossing).map(|(start, t)| start.sample(&motion, 0., base, t)),
+                    departure: (self.from != self.to && tick > warmup).then_some(departure),
+                };
+            }
+        }
+        cells
+    }
+}

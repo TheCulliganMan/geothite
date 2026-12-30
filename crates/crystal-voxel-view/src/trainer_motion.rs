@@ -8,6 +8,11 @@ use crystal_render_api::VisualBattleSide;
 
 use super::Motion;
 use super::town_gesture::TownGesture;
+use crate::human_locomotion::footwork::{Footwork, Frame, Tracker};
+
+#[path = "trainer_motion/secondary.rs"]
+mod secondary;
+use secondary::{SecondaryMotion, Swing};
 
 fn angle(yaw: f32) -> f32 {
     (yaw + PI).rem_euclid(TAU) - PI
@@ -131,6 +136,9 @@ impl Pivot {
 #[derive(Default)]
 pub(super) struct TrainerMotion {
     pivot: Option<Pivot>,
+    stride: Tracker,
+    turn_age: Option<f32>,
+    secondary: SecondaryMotion,
     trailing_weight: f32,
     recovery: Recovery,
     eyes: Vec2,
@@ -145,8 +153,11 @@ pub(super) struct TrainerMotion {
 pub(crate) struct TrainerPose {
     pub(crate) lead: f32,
     pub(crate) drive: f32,
+    pub(crate) footwork: Footwork,
+    pub(crate) turn_age: Option<f32>,
     pub(super) town: Option<TownGesture>,
     recovery: Option<Recovery>,
+    swing: Swing,
     eye_lead: f32,
     attention: Vec2,
     torso_attention: Vec2,
@@ -166,7 +177,20 @@ struct SpeechMotion {
     elapsed: f32,
 }
 
+#[derive(Default)]
+pub(crate) struct FacialPose {
+    pub(crate) jaw: f32,
+    pub(crate) rounding: f32,
+    pub(crate) brow: f32,
+    pub(crate) accent: f32,
+}
+
 impl SpeechMotion {
+    fn phrase(self) -> f32 {
+        let t = self.elapsed;
+        0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin()
+    }
+
     fn advance(&mut self, active: bool, printing: bool, dt: f32) {
         let follow = 1. - (-dt.max(0.) * 9.).exp();
         self.focus += ((if active { 1. } else { 0. }) - self.focus) * follow;
@@ -181,9 +205,7 @@ impl SpeechMotion {
         if focus == 0. { return; }
         // Stay oriented toward the listener, with non-periodic clause-length
         // accents rather than repetitive oscillating chatter.
-        let t = self.elapsed;
-        let beat = (0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin()).powi(3);
-        let accent = emphasis * beat;
+        let accent = emphasis * self.phrase().powi(3);
         gesture.nod = gesture.nod * (1. - focus * 0.75) - focus * 0.035 + accent * 0.10;
         gesture.shoulder *= 1. - focus * 0.4;
         if !carrying {
@@ -211,6 +233,7 @@ impl TrainerMotion {
 #[derive(Clone, Copy, Default)]
 struct Recovery {
     moving: f32,
+    striding: f32,
     rest_seconds: Option<f32>,
     turn: f32,
     brake: f32,
@@ -218,6 +241,13 @@ struct Recovery {
 
 impl Recovery {
     fn advance(&mut self, motion: &Motion, drive: f32, variation: f32, dt: f32) {
+        // The trunk may turn without letting go of a strap or a notebook.
+        // Release a resting hand only when the arms need to swing.
+        self.striding = if motion.walk_weight > 0.04 {
+            (self.striding + dt / 0.155).min(1.)
+        } else {
+            (self.striding - dt / 0.49).max(0.)
+        };
         // Fade the idle action once through a whole pivot. Using the
         // instantaneous lead makes both hands pop up at a change of sign.
         if motion.walk_weight > 0.04 || motion.turn_lead.abs().max(self.turn.abs()) > 0.03 {
@@ -301,7 +331,12 @@ impl TrainerMotion {
                 self.trailing_weight = walk;
             }
         }
-        if motion.turn_lead == 0. || walk > 0.98 {
+        // A large pivot earns a single blink after the initial eye dart.
+        // Keep the cooldown through direction changes and through release.
+        self.turn_age = self.turn_age.map(|age| age + dt).filter(|&age| age < 1.8);
+        let braking = motion.ground.is_some_and(|ground| ground.stopping);
+        let planted = walk < 0.05 || braking;
+        if motion.turn_lead == 0. || (walk > 0.98 && !braking) {
             self.pivot = None;
         } else if let Some(facing) = facing.filter(|v| v.is_finite() && v.length_squared() > 0.5) {
             let target = super::facing_yaw(facing);
@@ -310,7 +345,10 @@ impl TrainerMotion {
                 .is_none_or(|p| angle(target - p.target).abs() > 0.02)
             {
                 let arc = angle(target - previous.yaw);
-                self.pivot = (arc.abs() > 0.12 && walk < 0.05).then_some(Pivot {
+                if self.turn_age.is_none() && arc.abs() > 1.10 && walk < 0.05 && dt <= 0.18 {
+                    self.turn_age = Some(dt);
+                }
+                self.pivot = (arc.abs() > 0.12 && planted).then_some(Pivot {
                     target,
                     arc,
                     carry: self.steps,
@@ -334,13 +372,35 @@ impl TrainerMotion {
                 }
             }
         }
+        let footwork = if let Some(ground) = motion.ground {
+            let frame = Frame {
+                phase: motion.phase,
+                arc: motion.phase_arc,
+                run: motion.run_weight,
+                walk,
+                width: ground.width,
+                stride: ground.stride,
+                compression: ground.compression,
+                travel: Vec2::from_angle(motion.yaw).rotate(ground.travel),
+                turn: angle(motion.yaw - previous.yaw),
+                lead: motion.turn_lead,
+                stopping: ground.stopping,
+            };
+            self.stride.advance(frame, dt)
+        } else {
+            self.stride = Tracker::default();
+            Footwork::default()
+        };
         let drive = ((walk - self.trailing_weight) * 2.8).clamp(-1., 1.);
         self.recovery.advance(motion, drive, variation, dt);
         TrainerPose {
             lead: motion.turn_lead,
             drive,
+            footwork,
+            turn_age: self.turn_age,
             town: None,
             recovery: Some(self.recovery),
+            swing: self.secondary.sample(previous, motion, dt),
             eye_lead: (self.eyes.x - self.attention.x) * (1. - walk),
             attention: self.attention,
             torso_attention: self.torso_attention,
@@ -353,6 +413,9 @@ impl TrainerMotion {
     }
 }
 
+#[cfg(feature = "people-review")]
+#[path = "trainer_motion/review.rs"]
+pub(crate) mod review;
 #[derive(Default)]
 pub(crate) struct Gesture {
     pub(crate) shift: f32,
@@ -362,6 +425,7 @@ pub(crate) struct Gesture {
     pub(crate) nod: f32,
     pub(crate) shoulder: f32,
     pub(crate) reach: [f32; 2],
+    pub(crate) adjust: [f32; 2],
     pub(crate) signal: [f32; 2],
 }
 
@@ -372,10 +436,13 @@ impl TrainerPose {
         (self.eye_lead * 5. + self.lead * 1.45).clamp(-1., 1.)
     }
 
-    /// The turn and braking effort that have reached the shoulders. Use the
-    /// same settling time as the hands, even after the feet have stopped.
-    pub(crate) fn follow_through(self) -> (f32, f32) {
-        self.recovery.map_or((self.lead, 0.), |r| (r.turn, r.brake))
+    /// Pitch and lateral deflection at the pack and hair tie, respectively.
+    /// A braking gesture and its residual motion have separate timing.
+    pub(crate) fn follow_through(self) -> (Vec2, Vec2) {
+        let (turn, brake) = self.recovery.map_or((self.lead, 0.), |r| (r.turn, r.brake));
+        let pack = Vec2::new(0.019 * self.drive.max(0.) + 0.010 * brake, 0.045 * turn);
+        let hair = Vec2::new(0.034 * self.drive + 0.029 * brake, 0.11 * turn);
+        (pack + self.swing.pack, hair + self.swing.hair)
     }
 
     /// Ease the studio rig into its speaking gesture on the same cadence as
@@ -387,21 +454,34 @@ impl TrainerPose {
     /// Articulate only the identified speaker, following the existing text
     /// printer's emphasis and its release at the end of a line. Trainer ball
     /// releases have their own single, bounded calling gesture.
-    pub(crate) fn expression(self) -> (f32, f32) {
+    pub(crate) fn expression(self) -> FacialPose {
         if let Some(progress) = self.throw_progress {
             let call = ease((progress - 0.28) / 0.18) * (1. - ease((progress - 0.55) / 0.24));
-            return (call, call * 0.8);
+            return FacialPose {
+                jaw: call,
+                brow: call * 0.8,
+                rounding: call * 0.43,
+                accent: 0.12,
+            };
         }
         let speech = self.speech;
         if speech.focus <= 0. {
-            return (0., 0.);
+            return FacialPose::default();
         }
         let t = speech.elapsed;
-        let syllable = 0.5 + 0.5 * (t * 23. + (t * 7.7).sin() * 0.82).sin();
-        let phrase = 0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin();
-        let jaw = speech.emphasis * ease(syllable) * (0.44 + 0.56 * phrase);
-        let brows = speech.focus * 0.22 + speech.emphasis * phrase.powi(3) * 0.78;
-        (jaw, brows)
+        // The fingers and brows mark the same phrases. Leave space for
+        // consonant closures and let the corners anticipate a rounded vowel.
+        let phrase = speech.phrase();
+        let tempo = 21.4 + 2.6 * self.variation;
+        let syllable = 0.5 + 0.5 * (t * tempo + (t * 7.7).sin() * 0.82).sin();
+        let voiced = speech.emphasis * ease(phrase / 0.22);
+        let shape = 0.5 + 0.5 * (13. * t + 0.8 * (4.8 * t).sin()).sin();
+        FacialPose {
+            jaw: voiced * ease((syllable - 0.13) / 0.87) * (0.52 + 0.48 * phrase),
+            rounding: voiced * ease(shape) * (0.55 + 0.45 * syllable),
+            brow: speech.focus * 0.22 + speech.emphasis * phrase.powi(3) * 0.78,
+            accent: speech.emphasis * 0.38 * (3.1 * t - 0.6 + self.variation * PI).sin(),
+        }
     }
 
     pub(crate) fn battle(side: VisualBattleSide) -> Self {
@@ -447,7 +527,10 @@ impl TrainerPose {
     }
 
     pub(super) fn settling(self) -> bool {
-        self.speech.focus > 0. || self.settling_movement()
+        self.speech.focus > 0.
+            || self.swing.pack != Vec2::ZERO
+            || self.swing.hair != Vec2::ZERO
+            || self.settling_movement()
     }
 
     /// How much freedom remains for an unoccupied standing pose. A held
@@ -459,13 +542,21 @@ impl TrainerPose {
         (1. - self.speech.focus) * (1. - ease(self.recovery.map_or(0., |r| r.moving)))
     }
 
+    /// How firmly a standing hand rests on a prop through a pivot.
+    pub(crate) fn hold_prop(self) -> f32 {
+        if self.battle.is_some() || self.town.is_some() {
+            return 0.;
+        }
+        (1. - self.speech.focus) * (1. - ease(self.recovery.map_or(0., |r| r.striding)))
+    }
+
     pub(super) fn settling_movement(self) -> bool {
         self.lead != 0.
             || self.drive != 0.
             || self.steps.iter().any(|step| step.length_squared() > 1e-7)
             || self
                 .recovery
-                .is_some_and(|r| r.moving > 0. || r.turn.abs() > 0.0005 || r.brake > 0.0005)
+                .is_some_and(|r| r.moving > 0. || r.striding > 0. || r.turn.abs() > 0.0005 || r.brake > 0.0005)
     }
 
     pub(crate) fn place_feet(self, width: f32, units: f32, feet: &mut [(Vec3, Quat); 2]) {
@@ -529,6 +620,10 @@ impl TrainerPose {
         let notice = (self.attention.y - self.torso_attention.y).max(0.);
         let mut reach = [0.; 2];
         reach[usize::from(side > 0.)] = quiet * hand;
+        let mut adjust = [0.; 2];
+        // Only the quiet adjustment beat makes contact. A point, a
+        // recovery or an authored activity can use the same free hand.
+        adjust[usize::from(side > 0.)] = self.at_rest() * hand;
         let mut gesture = Gesture {
             shift: (side * 0.027 * load * (1. - 0.6 * self.torso_attention.y)
                 + 0.037 * self.torso_attention.x)
@@ -540,6 +635,7 @@ impl TrainerPose {
             nod: quiet * (0.055 * hand + 0.035 * hold(0.54, 0.19, 1.01, 0.27) + 0.21 * notice),
             shoulder: quiet * (glance * follow * 0.30 + follow_player),
             reach,
+            adjust,
             ..Default::default()
         };
         if let Some(town) = self.town {
@@ -611,6 +707,7 @@ fn throw_gesture(progress: f32) -> Gesture {
         iris: 0.,
         shoulder,
         reach: [0.18 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
+        adjust: [0.; 2],
         signal: [0.28 * guard, 0.32 * wind + 0.96 * drive],
     }
 }
@@ -652,6 +749,7 @@ fn battle_gesture(side: VisualBattleSide, seconds: f32, period: f32, phase: f32)
             - 0.02 * ready,
         iris: 0.,
         reach,
+        adjust: [0.; 2],
         signal,
     }
 }

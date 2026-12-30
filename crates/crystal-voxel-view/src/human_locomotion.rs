@@ -1,4 +1,7 @@
 //! Distance-driven human steps. Only the skin moves; the controller owns travel.
+pub(crate) mod footwork;
+
+use footwork::Footwork;
 use crate::{new_bark_actors::character_meshes::CharacterKind, open_people::PersonRig};
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -304,6 +307,11 @@ impl Style {
     fn for_character(kind: CharacterKind) -> Self {
         use CharacterKind::*;
         let (swing, elbow, twist, lean) = match kind {
+            Northstar(model) if matches!(model.source(), "mn_player_m" | "mn_player_f") => {
+                (1.04, 1.05, 1.02, 0.024)
+            }
+            Northstar(model) if model.source() == "mn_rival_reed" => (1.09, 1.04, 1.16, 0.022),
+            Northstar(model) if model.look().width > 1.08 => (0.89, 0.98, 0.85, 0.016),
             Northstar(model) if model.look().height < 1.22 => (1.10, 0.94, 1.08, 0.0),
             Northstar(model) if model.long_coat() => (0.78, 0.86, 0.72, 0.01),
             Northstar(_) => (1., 1., 1., 0.),
@@ -380,51 +388,86 @@ impl Style {
     }
 }
 
-/// Normalized left/right contact cycle: heel, flat sole, toe-off, lifted return.
-/// The Hermite return matches stance velocity at both joins, avoiding a kick
-/// when the foot leaves or reaches the ground. Phase zero is left heel contact.
-fn step(phase: f32, run: f32) -> (f32, f32, f32) {
-    let stance = 0.54 + (0.22 - 0.54) * run;
+enum FootPhase {
+    Stance(f32),
+    Return(f32),
+}
+
+fn stance_fraction(run: f32) -> f32 {
+    0.54 - 0.32 * run
+}
+
+/// Horizontal stride shared by the feet and the counter-swing of the arms.
+/// Match stance velocity at both ends of the airborne Hermite curve.
+fn travel(phase: f32, run: f32) -> (f32, FootPhase) {
+    let stance = stance_fraction(run);
     let cycle = cycle_distance(run);
     let span = cycle * stance;
     let p = (phase / TAU).rem_euclid(1.0);
+    if p < stance {
+        return (span * 0.5 - cycle * p, FootPhase::Stance(p / stance));
+    }
+    let t = (p - stance) / (1. - stance);
+    let smooth = t * t * (3. - 2. * t);
+    // During flight tuck the heel in under the knee. A full Hermite
+    // overshoot at running speed pulls the pelvis down before landing.
+    // This correction and its derivative vanish at both ground contacts.
+    let arc = t * (1. - t);
+    let tangent = -cycle * (1. - stance) * (1. - 1.84 * run * arc);
+    let z = span * (smooth - 0.5) + tangent * arc * (1. - 2. * t);
+    (z, FootPhase::Return(t))
+}
+
+/// Heel strike, flat sole, toe-off and return. Phase zero is left heel contact.
+fn step(phase: f32, run: f32) -> (f32, f32, f32) {
+    let (z, timing) = travel(phase, run);
     let smoothstep = |t: f32| {
         let t = t.clamp(0., 1.);
         t * t * (3. - 2. * t)
     };
     let heel = -0.12;
     let toe = 0.42 + 0.12 * run;
-    if p < stance {
-        let contact = p / stance;
-        let pitch = if heel_balance_baseline() {
-            0.
-        } else {
-            heel * (1. - smoothstep(contact / 0.18)) + toe * smoothstep((contact - 0.45) / 0.55)
-        };
-        (span * 0.5 - cycle * p, 0., pitch)
+    let t = match timing {
+        FootPhase::Return(t) => t,
+        FootPhase::Stance(contact) => {
+            let pitch = if heel_balance_baseline() {
+                0.
+            } else {
+                heel * (1. - smoothstep(contact / 0.18)) + toe * smoothstep((contact - 0.45) / 0.55)
+            };
+            return (z, 0., pitch);
+        }
+    };
+    // The heel recovers early behind the body. The toe then clears
+    // the floor on a flatter path as the shin opens for landing.
+    // Both ends have zero lift and zero vertical speed.
+    let (rise, sweep) = (PI * t).sin_cos();
+    // Finish extending the back leg before drawing the heel up, then
+    // open the shin for contact. The bias and its slope vanish at both
+    // ends so the shoe still matches the speed of the floor.
+    let z = z - run * run * rise.powi(4) * sweep * (0.205 + 0.058 * sweep);
+    let recovery = rise * rise * (0.055 + 0.088 * run) * (1. + (0.28 + 0.49 * run) * sweep)
+        * (1. - 0.52 * run * (1. - smoothstep((t - 0.08) / 0.26)));
+    // Keep the lead shoe aloft until the body has passed the apex.
+    // The shin can then open downward into the next heel strike.
+    let flight = smoothstep((t - 0.47) / 0.22) * (1. - smoothstep((t - 0.70) / 0.285));
+    let lift = recovery + 0.086 * run * run * flight;
+    let pitch = if heel_balance_baseline() {
+        0.32 * (TAU * t).sin() * rise * rise
     } else {
-        let t = (p - stance) / (1. - stance);
-        let smooth = t * t * (3. - 2. * t);
-        let tangent = -cycle * (1. - stance);
-        let z = -span * 0.5 + span * smooth + tangent * t * (1. - t) * (1. - 2. * t);
-        let lift = (PI * t).sin().powi(2) * (0.055 + 0.095 * run);
-        // A squared envelope also gives zero angular velocity at contact.
-        let pitch = if heel_balance_baseline() {
-            0.32 * (TAU * t).sin() * (PI * t).sin().powi(2)
-        } else {
-            // Bring the shoe level in mid-flight, then prepare the heel for
-            // contact. Both pivot changes have zero angular velocity.
-            toe * (1. - smoothstep(t / 0.55)) + heel * smoothstep((t - 0.65) / 0.35)
-        };
-        (z, lift, pitch)
-    }
+        let fold = smoothstep(t / 0.23) * (1. - smoothstep((t - 0.23) / 0.39));
+        toe * (1. - smoothstep(t / 0.55))
+            + (0.065 + 0.46 * run) * fold
+            + heel * smoothstep((t - 0.65) / 0.35)
+    };
+    (z, lift, pitch)
 }
 
 /// Follow the separation of the legs. On a run both shoes can be on the
 /// return arc together. Only a small part of that shared forward motion
 /// should reach the arms, which still have to counterbalance each other.
 fn arm_swing(phase: f32, run: f32) -> Vec2 {
-    let reach = Vec2::new(step(phase, run).0, step(phase + PI, run).0) / (0.20 + 0.14 * run);
+    let reach = Vec2::new(travel(phase, run).0, travel(phase + PI, run).0) / (0.20 + 0.10 * run);
     let common = 0.5 * (reach.x + reach.y);
     reach - Vec2::splat(0.84 * common)
 }
@@ -436,13 +479,13 @@ fn arm_swing(phase: f32, run: f32) -> Vec2 {
 fn sole_phase(visual: f32, authoritative: f32, run: f32, side: usize) -> f32 {
     let shift = side as f32 * PI;
     let p = ((authoritative + shift) / TAU).rem_euclid(1.);
-    let stance = 0.54 - 0.32 * run;
+    let stance = stance_fraction(run);
     if p <= stance {
         return authoritative + shift;
     }
     // The shortest completed arc is bounded by the playback window. A lag
     // that wrapped a cycle must never drag a swing shoe back into contact.
-    let lag = (authoritative - visual).rem_euclid(TAU) / TAU;
+    let lag = ((authoritative - visual + PI).rem_euclid(TAU) - PI).max(0.) / TAU;
     let t = (p - stance) / (1. - stance);
     let airborne = (PI * t).sin().powi(2);
     let delayed = (p - lag).max(stance);
@@ -553,8 +596,8 @@ impl HumanLocomotion {
         kind: CharacterKind,
         support: Arc<ShoeSupport>,
     ) -> Self {
-        // The supplied Idle is a combat crouch. Build locomotion from the
-        // upright bind anatomy and relax the arms with our standing pose.
+        // Begin upright, without baking a momentary idle glance, torso
+        // tilt or hand gesture into every frame of forward movement.
         let neutral = rig.nodes.clone();
         let point = |node| world(rig, &neutral, node).transform_point3(Vec3::ZERO);
         let hips = point(rig.skin_nodes[rig.hips_joint]);
@@ -581,22 +624,7 @@ impl HumanLocomotion {
                 hip_offset: point(upper) - hips,
             }
         });
-        let arms = std::array::from_fn(|side| {
-            let hand = &rig.hand_joints[side];
-            let wrist = hand
-                .iter()
-                .map(|&j| rig.skin_nodes[j])
-                .find(|&n| {
-                    rig.parents[n].is_none_or(|p| !hand.iter().any(|&j| rig.skin_nodes[j] == p))
-                })
-                .expect("human requires a wrist");
-            let lower = rig.parents[wrist].expect("human requires a forearm");
-            [
-                rig.parents[lower].expect("human requires an upper arm"),
-                lower,
-                wrist,
-            ]
-        });
+        let arms = rig.arm_chains();
         let mut gait = Self {
             support,
             hips,
@@ -605,12 +633,9 @@ impl HumanLocomotion {
             arms,
             elbow_hinges: [Vec3::ZERO; 2],
             style: Style::for_character(kind),
-            hands: crate::hand_pose::Hands::new(rig),
+            hands: crate::hand_pose::Hands::new(rig, kind),
         };
-        let idle = crate::human_idle::HumanIdle::new(rig, kind);
-        let mut relaxed = gait.neutral.clone();
-        idle.sample(rig, &gait, 0., &mut relaxed);
-        gait.neutral = relaxed;
+        crate::human_idle::stride_arms(rig, kind, arms, &mut gait.neutral);
         // Store each elbow plane in the upper arm's frame. Carrying this
         // anatomical axis through the shoulder is cheaper than rebuilding
         // three world-space joint positions for every elbow every frame.
@@ -638,24 +663,48 @@ impl HumanLocomotion {
         run: f32,
         pose: &mut [Transform],
     ) {
+        self.sample_step(rig, phase, contact, run, Footwork::default(), pose);
+    }
+
+    pub(crate) fn sample_step(
+        &self,
+        rig: &PersonRig,
+        phase: f32,
+        contact: f32,
+        run: f32,
+        feet: Footwork,
+        pose: &mut [Transform],
+    ) {
         pose.copy_from_slice(&self.neutral);
         let phase = phase.rem_euclid(TAU);
         let run = run.clamp(0., 1.);
         let units = rig.height / REFERENCE_HEIGHT;
         let hips = rig.skin_nodes[rig.hips_joint];
         let targets = std::array::from_fn::<_, 2, _>(|side| {
-            self.foot_target(
-                self.legs[side],
+            let (target, pitch) = self.foot_target(
                 side,
-                sole_phase(phase, contact, run, side),
+                feet.phase(phase, contact, run, side),
+                contact,
                 run,
                 units,
-            )
+                feet,
+            );
+            let (offset, yaw) = feet.placement(side, units);
+            let turn = Quat::from_rotation_y(yaw);
+            let roll = Vec3::Z * self.support.0[side].ankle_offset(pitch).y;
+            (target + offset + turn * roll - roll, pitch, turn)
         });
-        // Keep the pelvis upright with a nearly extended supporting leg.
-        // The small two-beat rise accompanies weight transfer, rather than
-        // importing the source run's large root bounce into an ordinary walk.
-        let bounce = (1. - (2. * phase).cos()) * (0.006 + 0.018 * run) * self.style.lift * units;
+        let phase = feet.torso_phase(phase, run);
+        // In a walk the body vaults over the supporting foot. In a run
+        // the leg absorbs the landing and extends into the flight phase.
+        let beat = 2. * phase - 0.47 - 0.87 * run;
+        // Separate the straight contact leg from the bent passing pose.
+        // Load the supporting knee quickly, then spend more of the run
+        // extended in flight. The walk still vaults over a flat foot.
+        let load = 0.5 + 0.5 * beat.cos();
+        let bounce = (0.015 + 0.016 * run - (0.018 + 0.050 * run) * load
+            - 0.025 * run * load * load)
+            * self.style.lift * units;
         // Let heel contact extend the supporting leg instead of retaining a
         // permanently lowered pelvis. The reach cap still prevents stretching.
         let rise = if heel_balance_baseline() {
@@ -663,18 +712,6 @@ impl HumanLocomotion {
         } else {
             0.02 * units
         };
-        // The pelvis follows actual support instead of remaining rigid
-        // above the center line. The upper body retains smoother playback.
-        let support_sway = (0.014 - 0.004 * run) * units * contact.sin();
-        let desired = self.fit_hips_to_feet(
-            self.hips + Vec3::new(support_sway, rise + bounce, 0.),
-            targets.map(|(point, _)| point),
-            0.012 * units,
-        );
-        let parent = rig.parents[hips]
-            .map(|p| world(rig, pose, p))
-            .unwrap_or(Mat4::IDENTITY);
-        pose[hips].translation = parent.inverse().transform_point3(desired);
         let style = self.style;
         // The pelvis turns toward the leading shoe. Shoulders counterturn
         // with the arm swing, a little behind the hips. Sampling the same
@@ -684,18 +721,31 @@ impl HumanLocomotion {
         let follow = arm_swing(phase - 0.38, run);
         let split = 0.5 * (reach.x - reach.y);
         let trailing_split = 0.5 * (follow.x - follow.y);
-        let twist = -0.044 * style.twist * split;
-        let counterturn = style.twist * (0.094 + 0.028 * run)
+        let twist = -(0.062 + 0.012 * run) * style.twist * split + 0.20 * feet.steer;
+        let counterturn = style.twist * (0.146 + 0.066 * run)
             * (0.72 * split + 0.28 * trailing_split);
-        let roll = (0.016 + 0.010 * run) * style.twist * phase.sin();
-        rotate_world(
-            rig,
-            pose,
-            hips,
-            Quat::from_euler(EulerRot::YXZ, twist, 0., roll),
+        let roll = (0.027 + 0.014 * run) * style.twist * (phase + 0.62 * run).sin();
+        let pelvis = Quat::from_euler(EulerRot::YXZ, twist, 0., roll);
+        let support_sway = (0.020 - 0.008 * run) * units * (phase + 0.62 * run).sin();
+        let lean_into_turn = (0.018 + 0.034 * run) * units * feet.steer;
+        let desired = self.fit_hips_to_feet(
+            self.hips + Vec3::new(
+                support_sway + lean_into_turn,
+                rise + bounce - 0.030 * feet.corner * units,
+                run * units * 0.021,
+            ),
+            pelvis,
+            targets.map(|(point, _, _)| point),
+            0.995,
+            0.012 * units,
         );
+        let parent = rig.parents[hips]
+            .map(|p| world(rig, pose, p))
+            .unwrap_or(Mat4::IDENTITY);
+        pose[hips].translation = parent.inverse().transform_point3(desired);
+        rotate_world(rig, pose, hips, pelvis);
         let chest = rig.skin_nodes[rig.chest_joint];
-        let lean = 0.04 + 0.13 * run + style.lean;
+        let lean = 0.035 + 0.265 * run + style.lean - 0.089 * feet.corner;
         rotate_world(
             rig,
             pose,
@@ -703,7 +753,7 @@ impl HumanLocomotion {
             Quat::from_euler(
                 EulerRot::YXZ,
                 counterturn,
-                lean + 0.005 * (2. * phase - 0.16).sin(),
+                lean - (0.012 + 0.019 * run) * beat.sin(),
                 -roll * 1.7,
             ),
         );
@@ -714,7 +764,7 @@ impl HumanLocomotion {
             Quat::from_euler(
                 EulerRot::YXZ,
                 -twist - counterturn + 0.018 * (split - trailing_split),
-                -lean + 0.004 * (2. * phase - 0.65).sin(),
+                -0.81 * lean + (0.009 + 0.012 * run) * (beat - 0.48).sin(),
                 roll * 0.6,
             ),
         );
@@ -723,6 +773,15 @@ impl HumanLocomotion {
             std::env::var_os("CRYSTAL_PEOPLE_REVIEW_ELBOW_WORLD_AXIS").is_some();
         #[cfg(not(all(feature = "people-review", not(target_arch = "wasm32"))))]
         let world_axis_elbows = false;
+        // The collarbones anticipate the fists. Keep this small in a
+        // walk and leave room for the outside shoulder on a running cut.
+        let shoulder = (0.024 + 0.083 * run) * style.swing;
+        crate::human_idle::arm_reach::shoulders(
+            rig,
+            pose,
+            self.arms,
+            [shoulder * reach.x, -shoulder * reach.y],
+        );
         for side in 0..2 {
             let sign = if side == 0 { 1. } else { -1. };
             let [upper, lower, wrist] = self.arms[side];
@@ -731,7 +790,8 @@ impl HumanLocomotion {
             let delayed = follow[side];
             // The elbow clears the hip on the backswing and the palm
             // travels slightly inboard on the forward arc.
-            let arc = sign * (0.023 + 0.025 * run) * style.swing;
+            let outside = (-sign * feet.steer).max(0.);
+            let arc = sign * (0.030 + 0.039 * run + 0.14 * outside) * style.swing;
             rotate_world(
                 rig,
                 pose,
@@ -739,19 +799,20 @@ impl HumanLocomotion {
                 Quat::from_euler(
                     EulerRot::YXZ,
                     -arc * 0.68,
-                    swing * (0.30 + 0.34 * run) * style.swing,
-                    arc * (0.35 + 0.65 * swing),
+                    // The arm inherits the pitched ribcage. Recover some
+                    // of that pitch so the fist clears the belt on the way
+                    // forward and the rear elbow stays below the shoulder.
+                    (0.84 * swing + 0.16 * delayed) * (0.36 + 0.39 * run) * style.swing
+                        - 0.115 * run,
+                    arc * (0.45 + 0.55 * swing) + sign * feet.corner * 0.103,
                 ),
             );
             // The elbow folds into the forward swing and opens on return.
             // A small phase lag at the wrist carries the hand through reversal
             // instead of moving the entire arm as one rigid pendulum.
             let bend = 0.5 - 0.5 * (0.60 * swing + 0.40 * delayed);
-            let fold = (0.08 + 0.60 * run + (0.10 + 0.18 * run) * bend) * style.elbow;
-            // Each standing manner supplies its own elbow plane. Flex around
-            // that plane's hinge, rather than turning every forearm around
-            // world X: a relaxed upper-arm swivel must not become elbow twist
-            // when the actor starts moving.
+            let fold = (0.084 + 0.62 * run + (0.16 + 0.43 * run) * bend) * style.elbow;
+            // Carry each prepared hinge through the shoulder swing.
             if world_axis_elbows {
                 rotate_world(
                     rig,
@@ -782,21 +843,31 @@ impl HumanLocomotion {
                     * Quat::from_rotation_y(-sign * delayed * (0.036 + 0.021 * run)),
             );
             let leg = self.legs[side];
-            let (target, pitch) = targets[side];
-            self.solve_leg(rig, pose, leg, target);
+            let (target, pitch, turn) = targets[side];
+            self.solve_leg(rig, pose, leg, target, turn);
             let current = world(rig, pose, leg.foot).to_scale_rotation_translation().1;
             rotate_world(
                 rig,
                 pose,
                 leg.foot,
-                Quat::from_rotation_x(pitch) * leg.rotation * current.inverse(),
+                turn * Quat::from_rotation_x(pitch) * leg.rotation * current.inverse(),
             );
         }
         self.hands.sample(0.10 + 0.90 * run, phase.sin(), pose);
     }
 
-    fn foot_target(&self, leg: Leg, side: usize, phase: f32, run: f32, units: f32) -> (Vec3, f32) {
+    fn foot_target(
+        &self,
+        side: usize,
+        phase: f32,
+        contact: f32,
+        run: f32,
+        units: f32,
+        feet: Footwork,
+    ) -> (Vec3, f32) {
+        let leg = self.legs[side];
         let (z, lift, pitch) = self.style.step(phase, run);
+        let (lift, pitch) = feet.roll(contact, side, run, lift, pitch);
         let offset = if heel_balance_baseline() {
             Vec2::new(pitch.sin().abs() * 0.12 * units, 0.)
         } else {
@@ -808,11 +879,21 @@ impl HumanLocomotion {
         )
     }
 
-    fn fit_hips_to_feet(&self, mut desired: Vec3, targets: [Vec3; 2], softness: f32) -> Vec3 {
+    fn fit_hips_to_feet(
+        &self,
+        mut desired: Vec3,
+        pelvis: Quat,
+        targets: [Vec3; 2],
+        extension: f32,
+        softness: f32,
+    ) -> Vec3 {
         for (leg, target) in self.legs.iter().zip(targets) {
-            let reach = (leg.lengths.x + leg.lengths.y) * 0.995;
-            let horizontal = (target - desired - leg.hip_offset).xz().length_squared();
-            let cap = target.y + (reach * reach - horizontal).max(0.).sqrt() - leg.hip_offset.y;
+            // Turning the pelvis advances one hip and lifts the loaded side.
+            // Measure from that rotated socket before capping leg extension.
+            let socket = pelvis * leg.hip_offset;
+            let reach = (leg.lengths.x + leg.lengths.y) * extension;
+            let horizontal = (target - desired - socket).xz().length_squared();
+            let cap = target.y + (reach * reach - horizontal).max(0.).sqrt() - socket.y;
             // Smooth minimum avoids a pelvis velocity kink when support swaps.
             desired.y =
                 0.5 * (desired.y + cap - ((desired.y - cap).powi(2) + softness * softness).sqrt());
@@ -820,11 +901,24 @@ impl HumanLocomotion {
         desired
     }
 
-    pub(super) fn idle_hips(&self, desired: Vec3, feet: &[(Vec3, Quat); 2], units: f32) -> Vec3 {
+    pub(super) fn idle_hips(
+        &self,
+        desired: Vec3,
+        pelvis: Quat,
+        feet: &[(Vec3, Quat); 2],
+        units: f32,
+    ) -> Vec3 {
         if heel_balance_baseline() {
             return desired;
         }
-        self.fit_hips_to_feet(desired, feet.map(|(point, _)| point), 0.003 * units)
+        // Let the weight-bearing leg stand a little taller than in motion.
+        // Leave enough flexion that the knee never locks on an inhale.
+        self.fit_hips_to_feet(desired, pelvis, feet.map(|(point, _)| point), 0.998, 0.003 * units)
+    }
+
+    /// Distance from the ankle to the lowest point on a tilted shoe.
+    pub(super) fn sole_depth(&self, side: usize, tilt: Quat) -> f32 {
+        -self.support.0[side].minimum_height(tilt)
     }
 
     pub(super) fn sole_contacts(
@@ -850,11 +944,34 @@ impl HumanLocomotion {
         weight: f32,
         pose: &mut [Transform],
     ) {
+        self.plant_transition(rig, idle, moving, weight, Footwork::default(), pose);
+    }
+
+    pub(crate) fn plant_transition(
+        &self,
+        rig: &PersonRig,
+        idle: &[Transform],
+        moving: &[Transform],
+        weight: f32,
+        feet: Footwork,
+        pose: &mut [Transform],
+    ) {
+        let units = rig.height / REFERENCE_HEIGHT;
+        if feet.load > 0. {
+            let hips = rig.skin_nodes[rig.hips_joint];
+            let shift = Vec3::new(feet.shift, -0.012 * feet.load, 0.027 * feet.load);
+            let parent = rig.parents[hips]
+                .map(|node| world(rig, pose, node))
+                .unwrap_or(Mat4::IDENTITY);
+            pose[hips].translation += parent.inverse().transform_vector3(shift * units);
+        }
         for (side, leg) in self.legs.into_iter().enumerate() {
+            let (blend, clearance) = feet.landing(side, weight);
             let a = world(rig, idle, leg.foot).to_scale_rotation_translation();
             let b = world(rig, moving, leg.foot).to_scale_rotation_translation();
-            let rotation = a.1.slerp(b.1, weight);
-            let mut target = a.2.lerp(b.2, weight);
+            let rotation = a.1.slerp(b.1, blend.y);
+            let mut target = a.2.lerp(b.2, blend.x);
+            target.y = a.2.y + (b.2.y - a.2.y) * blend.y + clearance * units;
             if !heel_balance_baseline() {
                 // Interpolating ankle heights does not preserve a rolled
                 // sole's floor clearance. Reapply contact after blending.
@@ -863,7 +980,7 @@ impl HumanLocomotion {
                 let bottom = sole.minimum_height(rotation * leg.rotation.inverse());
                 target.y = target.y.max(floor - bottom);
             }
-            self.solve_leg(rig, pose, leg, target);
+            self.solve_leg(rig, pose, leg, target, rotation * leg.rotation.inverse());
             let current = world(rig, pose, leg.foot).to_scale_rotation_translation().1;
             rotate_world(rig, pose, leg.foot, rotation * current.inverse());
         }
@@ -878,13 +995,20 @@ impl HumanLocomotion {
         pose: &mut [Transform],
     ) {
         for (leg, &(target, rotation)) in self.legs.iter().zip(feet) {
-            self.solve_leg(rig, pose, *leg, target);
+            self.solve_leg(rig, pose, *leg, target, rotation * leg.rotation.inverse());
             let current = world(rig, pose, leg.foot).to_scale_rotation_translation().1;
             rotate_world(rig, pose, leg.foot, rotation * current.inverse());
         }
     }
 
-    fn solve_leg(&self, rig: &PersonRig, pose: &mut [Transform], leg: Leg, target: Vec3) {
+    fn solve_leg(
+        &self,
+        rig: &PersonRig,
+        pose: &mut [Transform],
+        leg: Leg,
+        target: Vec3,
+        bearing: Quat,
+    ) {
         let origin = world(rig, pose, leg.upper).transform_point3(Vec3::ZERO);
         let delta = target - origin;
         let length = delta.length().clamp(
@@ -894,9 +1018,11 @@ impl HumanLocomotion {
         let axis = delta.normalize();
         let along =
             (leg.lengths.x.powi(2) - leg.lengths.y.powi(2) + length * length) / (2. * length);
-        // Knees always bend toward the character's front, including at the
-        // straightest part of stance. No iterative bend-direction flips.
-        let pole = (Vec3::Z - axis * axis.z).normalize();
+        // Let the knee follow the turned-out shoe. During a pivot the
+        // toes can trail the pelvis, so bound the pole to its front arc.
+        let toe = bearing * Vec3::Z;
+        let front = Vec3::new(0.84 * toe.x, 0., toe.z.max(0.82));
+        let pole = front.reject_from_normalized(axis).normalize_or(Vec3::Z);
         let knee =
             origin + axis * along + pole * (leg.lengths.x.powi(2) - along * along).max(0.).sqrt();
         let current = world(rig, pose, leg.lower).transform_point3(Vec3::ZERO) - origin;
@@ -1266,6 +1392,17 @@ pub(crate) mod validation {
         }
     }
 
+    #[test]
+    fn running_lead_shoe_stays_lifted_through_flight() {
+        // At the apex the lead leg needs clearance to swing forward.
+        // A low, overextended heel pulls the pelvis down before contact.
+        let (reach, lift, _) = step(0.875 * TAU, 1.);
+        let (landing, floor, _) = step(TAU, 1.);
+        assert!(reach > landing && reach - landing < 0.09);
+        assert!(lift > 0.05);
+        assert_eq!(floor, 0.);
+    }
+
     #[cfg_attr(test, test)]
     #[cfg_attr(test, ignore = "requires supplied human GLBs")]
     fn human_locomotion_keeps_contacts_bone_lengths_and_loop_seams_for_every_identity() {
@@ -1317,11 +1454,12 @@ pub(crate) mod validation {
                         assert!((p(leg.upper).distance(p(leg.lower)) - leg.lengths.x).abs() < 1e-4);
                         assert!((p(leg.lower).distance(p(leg.foot)) - leg.lengths.y).abs() < 1e-4);
                         let (target, _) = gait.foot_target(
-                            *leg,
                             side,
                             phase + side as f32 * PI,
+                            phase,
                             run,
                             rig.height / REFERENCE_HEIGHT,
+                            Footwork::default(),
                         );
                         assert!(
                             p(leg.foot).distance(target) < 0.002,

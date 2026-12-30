@@ -2655,6 +2655,7 @@ mod tests {
                     };
                     let mut traversal = crystal_render_api::VisualPlayerTraversal {
                         map_id: published.map_id.clone(),
+                        gait: None,
                         step: Some(crystal_render_api::VisualTraversalStep {
                             from: from - Vec2::Y * g.tile_height,
                             to: to - Vec2::Y * g.tile_height,

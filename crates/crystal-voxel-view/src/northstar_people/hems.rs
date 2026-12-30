@@ -1,6 +1,6 @@
 //! Skirts and split coat tails. Each half follows the corresponding thigh,
 //! with a soft transition back to the hip along the centre of each pleat.
-use super::{Bodice, Cut, Design, Figure, GOLD, HIPS, Mark, PlayerBottoms, Stitch, shade, v};
+use super::{Bodice, Cut, Design, Figure, GOLD, HIPS, Mark, PlayerBottoms, Stitch, bind, shade, v};
 use std::f32::consts::TAU;
 
 // Fit the cloth across the front of each thigh without pulling the center
@@ -10,7 +10,7 @@ fn knee_panel(sin: f32, cos: f32) -> f32 {
         let t = x.clamp(0., 1.);
         t * t * (3. - 2. * t)
     };
-    ease(sin.abs() / 0.40) * ease((cos - 0.19) / 0.55)
+    ease(sin.abs() / 0.32) * ease((cos - 0.12) / 0.52)
 }
 
 pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<PlayerBottoms>) {
@@ -88,8 +88,16 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
         } else {
             0.
         };
-        let y = (base + wave - tail) * drop + 1.54 * t;
-        let layer = if inside { -0.014 } else { 0. };
+        // Tuck the top ring under the raised waistband. The outer fabric
+        // and its lining share the belt's weights at the seam.
+        let waist = if skirt || gown { 1.589 } else { 1.54 };
+        let y = (base + wave - tail) * drop + waist * t;
+        let tuck = if (skirt || gown) && j + 1 == steps.len() {
+            0.026
+        } else {
+            0.
+        };
+        let layer = if inside { -0.014 } else { 0. } - tuck;
         let x = sin * (w + 0.039 + (flare - w - 0.039) * drop + fold + layer)
             + if d.source == "mn_elite_halden" {
                 0.286 * drop * drop + 0.242 * sin * drop
@@ -108,7 +116,10 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
                 })
             + fold
             + layer;
-        let center = p - 0.036 * drop - tail * 0.47 + 0.032 * knee * drop;
+        // Leave room over the thigh, where the fabric must clear both
+        // the bent joint and the transition to the stationary waistband.
+        let ease = knee * drop * (0.223 - 0.136 * drop);
+        let center = p - 0.036 * drop - tail * 0.47 + ease;
         let color = if inside {
             lining
         } else if (1..=2).contains(&j) || split && (i <= 1 || i + 1 >= arc) {
@@ -118,13 +129,18 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
         };
         let leg = if sin >= 0. { 11 } else { 14 };
         let drape = (drop * 0.854) * (sin.abs() * 2.82).min(1.) * (0.865 + 0.132 * cos);
-        // The raised knee leads the front panel up. Keep the waistband
-        // fixed and a little ease at the hem even at full stride.
-        let lift = drop * (1.55 - 0.62 * drop);
+        // Keep tension along the whole front seam. Rotating the fabric
+        // above the hip with the thigh folds it through the waistband.
+        let lift = drop * (0.55 + 0.20 * drop);
         let follow = drape + (lift - drape) * knee;
-        Stitch::new(v(x, y, center + cos * depth), HIPS, color)
-            .blend(leg, follow)
-            .lit(0.916 + pleat * drop * 0.165)
+        let point = v(x, y, center + cos * depth);
+        let stitch = if tuck > 0. {
+            let (a, b, weight) = bind(y);
+            Stitch::new(point, a, color).blend(b, weight)
+        } else {
+            Stitch::new(point, HIPS, color).blend(leg, follow)
+        };
+        stitch.lit(0.916 + pleat * drop * 0.165)
     };
     for inside in [false, true] {
         m.fabric(arc, steps.len() - 1, inside, |i, j| point(i, j, inside));

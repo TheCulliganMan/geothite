@@ -3,17 +3,18 @@
 use std::f32::consts::TAU;
 
 use super::super::surface::{CHEST, SHOULDERS, Stitch};
-use super::{Design, Figure, GOLD, H, Hat, INK, Vec3, mix, v};
+use super::{Design, Figure, GOLD, H, INK, Vec3, mix, v};
 
 pub(in crate::northstar_people) fn high_pony(m: &mut Figure, d: &Design) {
     // Start at the crown or the opening in the hat. Keep the shaved sides
     // and the back of the skull completely uncovered.
-    let lift = match d.hat {
-        Hat::Cap => 0.14,
-        Hat::Knit => 0.17,
-        _ => 0.,
-    };
-    let crown = v(0., 3.269 + lift, -0.028);
+    let top = m.positions.iter().zip(&m.joints)
+        .filter(|(point, ids)| ids[0] == H && point[0].abs() < 0.10 && point[2].abs() < 0.16)
+        .map(|(point, _)| point[1])
+        .reduce(f32::max)
+        .expect("the fitted head precedes the ponytail");
+    let crown = v(0., top - 0.015, -0.028);
+    let lift = crown.y - 3.269;
     let tie = crown + v(0.009, 0.086, -0.026);
     m.oval(H, d.hair_color, crown, v(0.087, 0.051, 0.082));
     m.taper(H, d.accent, crown, tie, 0.068, 0.054);

@@ -116,7 +116,7 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
     face::face(&mut m, &design, Some(style));
     outerwear(&mut m, &design, &body, style);
     match style.bag {
-        PlayerBag::Pack | PlayerBag::Sling => gear::build(&mut m, &design),
+        PlayerBag::Pack | PlayerBag::Sling => gear::build(&mut m, &design, &body),
         PlayerBag::Pouch => {
             let baggage = m.positions.len();
             let belt = if style.bottoms == PlayerBottoms::Skirt {
@@ -149,7 +149,11 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
         PlayerBag::None => {}
     }
     if style.emblem != PlayerEmblem::None {
-        let breast = body.front(0.164, 2.115, 0.064);
+        let breast = if style.bag == PlayerBag::Pack {
+            body.front(0.211, 2.175, 0.084)
+        } else {
+            body.front(0.164, 2.115, 0.064)
+        };
         // Stand the patch just proud of straps, with its backing anchored
         // through the thickest collar or seam to the chest.
         m.oval(CHEST, INK, breast - Vec3::Z * 0.053, v(0.090, 0.090, 0.067));
@@ -479,8 +483,8 @@ mod tests {
     fn player_design_matches_the_authored_trainers_parka_and_pack() {
         let base = CAST.iter().find(|d| d.source == "mn_player_m").unwrap();
         let mut authored = Figure::default();
-        clothes::build(&mut authored, base);
-        gear::build(&mut authored, base);
+        let body = clothes::build(&mut authored, base);
+        gear::build(&mut authored, base, &body);
         let custom = figure(
             base,
             PlayerStyle {
@@ -599,12 +603,13 @@ mod tests {
                 );
                 assert_eq!(red.positions, blue.positions);
                 assert_eq!(red.joints, blue.joints);
+                let top = shaved.positions.iter().map(|p| p[1]).reduce(f32::max).expect("head");
                 if headwear == PlayerHeadwear::None {
                     assert_eq!(
                         shaved.positions.as_slice(),
                         &red.positions[..shaved.positions.len()]
                     );
-                    assert!(shaved.positions.iter().all(|p| p[1] < 3.28));
+                    assert!((3.39..3.43).contains(&top));
                 }
                 let mut crest = false;
                 let mut tip = false;
@@ -613,7 +618,7 @@ mod tests {
                         continue;
                     }
                     let bones = red.joints[i];
-                    crest |= bones[0] == HEAD && x > 0.12 && y > 3.46;
+                    crest |= bones[0] == HEAD && x > 0.12 && y > top + 0.13;
                     tip |= bones[..2] == [SHOULDERS, CHEST]
                         && red.weights[i][1] > 0.99
                         && x > 0.15

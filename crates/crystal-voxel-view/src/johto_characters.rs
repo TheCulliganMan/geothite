@@ -246,10 +246,10 @@ pub(crate) fn kind_for_source(source: &str) -> Option<CharacterKind> {
     if source == "outdoorsman" {
         return Some(CharacterKind::Outdoorsman);
     }
-    if matches!(source, "chris_bike" | "mn_canoe_chris") {
+    if source == "chris_bike" {
         return Some(CharacterKind::Trainer);
     }
-    if matches!(source, "kris_bike" | "mn_canoe_kris") {
+    if source == "kris_bike" {
         return Some(CharacterKind::TrainerFemale);
     }
     SOURCE_KINDS

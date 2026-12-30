@@ -1,11 +1,21 @@
-//! Sparse interpolation of rigid arm blends through ordinary GPU skin joints.
+//! Sparse interpolation of rigid limb blends through ordinary GPU skin joints.
 use super::Dual;
 use crate::{human_locomotion::world, open_people::PersonRig};
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod bends;
+
 type Key = [(u16, u8); 4];
+
+/// Per-actor storage. Reuse both buffers as the pose advances, including
+/// when a joint contributes to more than one bend.
+#[derive(Default)]
+pub(crate) struct BlendPose {
+    sources: Vec<(Mat4, Dual)>,
+    pub(crate) transforms: Vec<Transform>,
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Recipe {
@@ -25,19 +35,39 @@ fn area_centers(
     originals: usize,
     count: usize,
 ) -> Vec<[f32; 3]> {
+    integrate_centers(&mesh.positions, &mesh.indices, count, |i| {
+        std::array::from_fn::<_, 4, _>(|s| {
+            let slot = usize::from(joints[i][s]);
+            (slot.checked_sub(originals).unwrap_or(count), weights[i][s])
+        })
+    })
+}
+
+// Integrate the same surface measure for a dense painted lattice or a
+// fitted garment with a single corrective at each occupied bend.
+fn integrate_centers<const N: usize>(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    count: usize,
+    influences: impl Fn(usize) -> [(usize, f32); N],
+) -> Vec<[f32; 3]> {
     let mut points = vec![Vec3::ZERO; count];
     let mut totals = vec![0_f32; count];
-    for face in mesh.indices.chunks_exact(3) {
-        let p = [face[0], face[1], face[2]].map(|i| Vec3::from_array(mesh.positions[i as usize]));
+    for face in indices.chunks_exact(3) {
+        let corners = [face[0], face[1], face[2]];
+        let slots = corners.map(|v| influences(v as usize));
+        // Entire garments and portraits can lie outside the six bends.
+        // Keep boundary triangles even when only a single corner contributes.
+        if !slots.iter().flatten().any(|&(h, w)| h < count && w > 0.) {
+            continue;
+        }
+        let p = corners.map(|i| Vec3::from_array(positions[i as usize]));
         let area = (p[1] - p[0]).cross(p[2] - p[0]).length() / 3.;
         let sum = p[0] + p[1] + p[2];
-        for (corner, &index) in face.iter().enumerate() {
-            let i = index as usize;
-            for slot in 0..4 {
-                let joint = usize::from(joints[i][slot]);
-                if joint >= originals {
-                    let h = joint - originals;
-                    let weight = area * weights[i][slot];
+        for (corner, entries) in slots.into_iter().enumerate() {
+            for (h, influence) in entries {
+                if h < count && influence > 0. {
+                    let weight = area * influence;
                     // Integrate position times the linearly interpolated
                     // influence exactly over this triangle. Assigning all
                     // occupied area to its corner biases sparse lattice cells.
@@ -51,7 +81,7 @@ fn area_centers(
         .into_iter()
         .zip(totals)
         .map(|(point, total)| {
-            assert!(total > 0., "arm blend anchor needs an occupied surface");
+            assert!(total > 0., "limb blend anchor needs an occupied surface");
             (point / total).to_array()
         })
         .collect()
@@ -279,14 +309,14 @@ impl Recipe {
         Ok(())
     }
 
-    fn update_with(&self, mut matrix: impl FnMut(usize) -> Mat4, output: &mut Vec<Transform>) {
-        let matrices: Vec<_> = self.sources.iter().map(|&j| matrix(j as usize)).collect();
-        let sources: Vec<_> = matrices
-            .iter()
-            .map(|&matrix| {
-                Dual::from_matrix(matrix).expect("arm deformation carrier must stay rigid")
-            })
-            .collect();
+    fn update_with(&self, mut matrix: impl FnMut(usize) -> Mat4, pose: &mut BlendPose) {
+        let BlendPose { sources, transforms } = pose;
+        sources.clear();
+        sources.extend(self.sources.iter().map(|&j| {
+            let transform = matrix(j as usize);
+            let rigid = Dual::from_matrix(transform).expect("limb carrier must stay rigid");
+            (transform, rigid)
+        }));
         let strength = 1.;
         #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
         let strength = std::env::var("CRYSTAL_PEOPLE_REVIEW_ARM_CENTER_STRENGTH")
@@ -295,21 +325,22 @@ impl Recipe {
                     .expect("arm center strength must be a number")
             })
             .unwrap_or(strength);
-        output.clear();
-        output.extend(
+        transforms.clear();
+        transforms.extend(
             self.blends
                 .iter()
                 .zip(&self.centers)
                 .map(|(blend, &center)| {
-                    let parts = blend
-                        .map(|(j, w)| (sources[j as usize], f32::from(w) / f32::from(self.steps)));
+                    let parts = blend.map(|(j, w)| {
+                        (sources[j as usize].1, f32::from(w) / f32::from(self.steps))
+                    });
                     let mut pose = Dual::blend(&parts).transform();
                     let center = Vec3::from_array(center);
                     let target: Vec3 = blend
                         .iter()
                         .filter(|p| p.1 > 0)
                         .map(|&(j, w)| {
-                            matrices[j as usize].transform_point3(center)
+                            sources[j as usize].0.transform_point3(center)
                                 * (f32::from(w) / f32::from(self.steps))
                         })
                         .sum();
@@ -321,21 +352,13 @@ impl Recipe {
                 }),
         );
     }
-    pub(crate) fn update(&self, rig: &PersonRig, pose: &[Transform], output: &mut Vec<Transform>) {
+    pub(crate) fn update(&self, rig: &PersonRig, pose: &[Transform], output: &mut BlendPose) {
         assert_eq!(rig.skin_nodes.len(), self.originals);
         let inverse = world(rig, pose, rig.mesh_node).inverse();
         self.update_with(
             |j| inverse * world(rig, pose, rig.skin_nodes[j]) * rig.inverse_binds[j],
             output,
         );
-    }
-    pub(crate) fn extend_palette(&self, palette: &[Mat4]) -> Vec<Mat4> {
-        assert_eq!(palette.len(), self.originals);
-        let mut transforms = Vec::with_capacity(self.helper_count());
-        self.update_with(|j| palette[j], &mut transforms);
-        let mut result = palette.to_vec();
-        result.extend(transforms.into_iter().map(|t| t.to_matrix()));
-        result
     }
 }
 
@@ -406,9 +429,9 @@ pub(crate) mod tests {
             Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
             Vec3::new(0.3, -0.1, 0.2),
         );
-        let mut output = Vec::new();
+        let mut output = BlendPose::default();
         recipe.update_with(|i| [a, b][i], &mut output);
-        let pose = output[0];
+        let pose = output.transforms[0];
         let expected = (a.transform_point3(center) + b.transform_point3(center)) * 0.5;
         assert!(pose.transform_point(center).distance(expected) < 2e-6);
         assert!((pose.transform_point(center + Vec3::X).distance(expected) - 1.).abs() < 2e-6);
@@ -417,7 +440,7 @@ pub(crate) mod tests {
         recipe.update_with(|_| b, &mut output);
         for point in [Vec3::ZERO, center, Vec3::new(1., -2., 0.5)] {
             assert!(
-                output[0]
+                output.transforms[0]
                     .transform_point(point)
                     .distance(b.transform_point3(point))
                     < 2e-6,

@@ -1,7 +1,9 @@
 //! Quiet standing poses, independent of the supplied crouched combat Idle.
 //! Only the weighted skin moves; actor position and facing remain authoritative.
+pub(crate) mod arm_reach;
 pub(crate) mod battle_portrait;
 mod field_personality;
+mod stance;
 
 use self::battle_portrait::BattlePortrait;
 use crate::new_bark_actors::town_props;
@@ -16,6 +18,7 @@ use std::f32::consts::TAU;
 
 #[derive(Clone, Copy)]
 struct Manner {
+    stance: stance::Stance,
     player: bool,
     period: f32,
     sway: f32,
@@ -35,14 +38,15 @@ struct Manner {
 fn manner(kind: CharacterKind) -> Manner {
     use CharacterKind::*;
     let mut m = Manner {
+        stance: stance::Stance::default(),
         player: false,
         period: 5.2,
         sway: 0.009,
         lean: 0.015,
         glance: 0.12,
-        arm_space: 0.10,
-        forearm_space: 0.018,
-        arm_forward: -0.025,
+        arm_space: 0.146,
+        forearm_space: 0.025,
+        arm_forward: -0.078,
         #[cfg(any(test, all(feature = "people-review", not(target_arch = "wasm32"))))]
         elbow_tuck: 0.,
         elbow: [0.13, 0.18],
@@ -53,12 +57,12 @@ fn manner(kind: CharacterKind) -> Manner {
     match kind {
         Northstar(model) => {
             let look = model.look();
-            m.arm_space = if look.width > 1.08 || model.long_coat() {
-                0.21
-            } else {
-                0.16
-            };
-            m.arm_forward = 0.09;
+            let roomy = look.width > 1.08 || model.long_coat();
+            m.arm_space = if roomy { 0.274 } else { 0.226 };
+            m.forearm_space = if roomy { 0.055 } else { 0.007 };
+            // Let the elbow sit behind the shoulder line. The forearm
+            // returns forward to the side seam instead of hanging rigidly.
+            m.arm_forward = if model.long_coat() { -0.044 } else { -0.097 };
             m.period = if look.height < 1.22 { 3.9 } else { 5.4 };
             m.elbow = [0.18, 0.25];
             if matches!(model.source(), "mn_player_m" | "mn_player_f") {
@@ -70,7 +74,7 @@ fn manner(kind: CharacterKind) -> Manner {
                 m.forearm_space = -0.035;
                 m.elbow = [0.43, 0.29];
                 m.lean = 0.026;
-                m.stagger = 0.046;
+                m.stagger = 0.028;
                 m.period = 4.3;
             }
         }
@@ -156,10 +160,36 @@ fn manner(kind: CharacterKind) -> Manner {
     m
 }
 
+/// Aim the arms once in the upright bind pose. A standing hand can rest
+/// across the body, but using that bend plane for a deeper running flex
+/// sends the wrist through the belt. Keep the hinge facing forward with a
+/// small inward angle, leaving room for the actual sleeves and load.
+pub(super) fn stride_arms(
+    rig: &PersonRig,
+    kind: CharacterKind,
+    arms: [[usize; 3]; 2],
+    pose: &mut [Transform],
+) {
+    let m = manner(kind);
+    let clearance = 0.105 + 0.61 * m.arm_space + 0.45 * m.forearm_space;
+    for (side, [upper, lower, wrist]) in arms.into_iter().enumerate() {
+        let sign = if side == 0 { 1. } else { -1. };
+        let bend = 0.19 + 0.32 * m.elbow[side];
+        let arm = Vec3::new(sign * clearance, -1., -0.5 * bend).normalize();
+        let forward = Vec3::new(-sign * 0.19, 0., 1.);
+        let tangent = (forward - arm * arm.dot(forward)).normalize();
+        let forearm = arm * bend.cos() + tangent * bend.sin();
+        aim(rig, pose, upper, lower, arm);
+        aim(rig, pose, lower, wrist, forearm);
+    }
+}
+
 pub(crate) struct HumanIdle {
+    straps: [Option<arm_reach::Target>; 2],
     portrait: Option<BattlePortrait>,
     rest: Vec<Transform>,
     feet: [(Vec3, Quat); 2],
+    battle_feet: [(Vec3, Quat); 2],
     arms: [[usize; 3]; 2],
     hips: Vec3,
     width: f32,
@@ -170,15 +200,18 @@ pub(crate) struct HumanIdle {
 }
 
 impl HumanIdle {
+    /// Close the fitted digits after placing the wrists on a rigid grip.
+    pub(crate) fn grasp_handle(&self, pose: &mut [Transform]) {
+        self.hands.sample(0.80, 0., pose);
+    }
+
     pub(crate) fn new(rig: &PersonRig, kind: CharacterKind) -> Self {
         let rest = rig.nodes.clone();
         let hips = world(rig, &rest, rig.skin_nodes[rig.hips_joint]).transform_point3(Vec3::ZERO);
         let units = rig.height / REFERENCE_HEIGHT;
         let battle_manner = manner(kind);
         let mut manner = battle_manner;
-        // The idle cast used to share nearly identical resting posture.
-        // Apply authored body language without touching the battle or prop
-        // controls, and without changing the original ankle targets.
+        // Keep field body language separate from the combat and prop controls.
         if let CharacterKind::Northstar(model) = kind {
             if let Some(p) = field_personality::for_source(model.source()) {
                 manner.period = p.period;
@@ -191,8 +224,9 @@ impl HumanIdle {
                 manner.chest_pitch = p.chest_pitch;
                 manner.head_pitch = p.head_pitch;
             }
+            manner.stance = stance::Stance::new(rig, model.source(), manner.elbow, manner.lean);
         }
-        let feet = std::array::from_fn(|side| {
+        let battle_feet = std::array::from_fn(|side| {
             let shin = rig.skin_nodes[rig.leg_joints[side][1]];
             let foot = *rig
                 .skin_nodes
@@ -201,32 +235,26 @@ impl HumanIdle {
                 .expect("human shin requires a foot");
             let (_, rotation, _) = world(rig, &rest, foot).to_scale_rotation_translation();
             let sign = if side == 0 { 1. } else { -1. };
-            // Hip-width support, with a small character-specific stagger.
-            // Preserve the ankle's depth and height so the soles stay centered
-            // under the body, with their original level orientation.
+            // Keep both soles level. A small turnout opens the stance
+            // without pitching the shoe or moving the planted ankle.
             let mut point = stance_ankle(rig, hips, foot, sign);
             if manner.player {
-                point.x += sign * 0.029 * units;
+                point.x += sign * 0.022 * units;
             }
             point.z += sign * manner.stagger * units;
+            let rotation = if matches!(kind, CharacterKind::Northstar(_)) {
+                let turnout = if manner.player { 0.148 } else { 0.096 };
+                Quat::from_rotation_y(sign * turnout) * rotation
+            } else {
+                rotation
+            };
             (point, rotation)
         });
-        let arms = std::array::from_fn(|side| {
-            let hand = &rig.hand_joints[side];
-            let wrist = hand
-                .iter()
-                .map(|&j| rig.skin_nodes[j])
-                .find(|&n| {
-                    rig.parents[n].is_none_or(|p| !hand.iter().any(|&j| rig.skin_nodes[j] == p))
-                })
-                .expect("human requires a wrist");
-            let lower = rig.parents[wrist].expect("human requires a forearm");
-            [
-                rig.parents[lower].expect("human requires an upper arm"),
-                lower,
-                wrist,
-            ]
-        });
+        let mut feet = battle_feet;
+        if let CharacterKind::Northstar(model) = kind {
+            stance::plant(model.source(), manner.stance.support, units, &mut feet);
+        }
+        let arms = rig.arm_chains();
         // Stable source identity, not process-random hashing. Instance clocks
         // add their own offset in the world renderer, so crowds do not breathe
         // or look around in unison, including actors sharing a body rig.
@@ -236,17 +264,25 @@ impl HumanIdle {
             .bytes()
             .fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
         Self {
+            straps: [None; 2],
             portrait: BattlePortrait::for_kind(kind),
             rest,
             feet,
+            battle_feet,
             arms,
             hips,
             width: look.width,
             manner,
             battle_manner,
             phase: (seed % 997) as f32 / 997. * TAU,
-            hands: crate::hand_pose::Hands::new(rig),
+            hands: crate::hand_pose::Hands::new(rig, kind),
         }
+    }
+
+    pub(crate) fn with_straps(mut self, straps: [Option<arm_reach::Target>; 2]) -> Self {
+        self.manner.stance.strap = self.manner.stance.strap.filter(|&side| straps[side].is_some());
+        self.straps = straps;
+        self
     }
 
     pub(crate) fn sample(
@@ -281,10 +317,10 @@ impl HumanIdle {
         pose: &mut [Transform],
     ) -> f32 {
         pose.copy_from_slice(&self.rest);
-        let m = if trainer.is_some_and(TrainerPose::is_battle) {
-            self.battle_manner
+        let (m, mut feet) = if trainer.is_some_and(TrainerPose::is_battle) {
+            (self.battle_manner, self.battle_feet)
         } else {
-            self.manner
+            (self.manner, self.feet)
         };
         // Separate slow clocks give breathing, weight transfer and occasional
         // glances their own rhythm. No large bob, knee pumping or root travel.
@@ -295,7 +331,6 @@ impl HumanIdle {
         let release = (breathing_phase - 0.24).sin();
         let shift = (seconds.rem_euclid(13.0) / 13.0 * TAU + self.phase).sin();
         let units = rig.height / REFERENCE_HEIGHT;
-        let mut feet = self.feet;
         let mut gesture = if let Some(trainer) = trainer {
             trainer.place_feet(self.width, units, &mut feet);
             trainer.gesture(seconds, m.period, self.phase, m.glance)
@@ -319,20 +354,46 @@ impl HumanIdle {
         let parent = rig.parents[hips]
             .map(|p| world(rig, pose, p))
             .unwrap_or(Mat4::IDENTITY);
+        let freedom = trainer.map_or(1., TrainerPose::at_rest);
+        let hold = trainer.map_or(1., TrainerPose::hold_prop);
+        if let Some(side) = m.stance.strap {
+            // Keep a quiet regrip on the same shoulder, regardless of
+            // where the trainer glances. Leave the other arm free to hang.
+            // A glance at an occupied hand becomes a check of the buckle.
+            let pull = gesture.adjust[side].max(gesture.adjust[1 - side]);
+            let check = gesture.signal[side] * freedom;
+            gesture.nod -= 0.14 * check;
+            gesture.signal[side] -= check;
+            for (reach, adjust) in gesture.reach.iter_mut().zip(gesture.adjust) {
+                *reach = (*reach - adjust).max(0.);
+            }
+            gesture.adjust = [0.; 2];
+            gesture.adjust[side] = pull.max(check);
+        }
+        // The back leg carries the pack. Turn the pelvis toward the free
+        // knee and let the rib cage counter it. Keep the feet where the
+        // last step put them even when the character looks over a shoulder.
+        let support = m.stance.support * freedom;
+        let carry = support.abs();
+        let bias = m.lean * (1. - carry) + 0.054 * support;
+        let transfer = bias + m.sway * shift + gesture.shift;
         let offset = Vec3::new(
-            (m.lean + m.sway * shift + gesture.shift) * units,
-            (-0.008 + 0.0015 * breath - gesture.dip) * units,
-            0.,
+            transfer * units,
+            (-0.008 + 0.011 * freedom + 0.025 * carry + 0.0015 * breath - gesture.dip) * units,
+            -0.036 * carry * units,
         );
-        pose[hips].translation =
-            parent
-                .inverse()
-                .transform_point3(gait.idle_hips(self.hips + offset, &feet, units));
-        let rest = trainer.map_or(0., TrainerPose::at_rest);
         // Let the loaded shoulder turn a little as the weight transfers.
         // The neck cancels that yaw, so the gaze still follows the visitor.
         // Keep planted feet, spoken cues and carried props independent.
-        let settle_yaw = rest * (0.83 * gesture.shift + 0.009 * release);
+        let settle_yaw = freedom * (m.stance.turn + 0.83 * gesture.shift + 0.009 * release);
+        // Let the free hip drop as weight settles over the other foot.
+        // Counter-rotate above the waist, keeping the eye line and hands
+        // independent of this tilt. Both feet are planted after the shift.
+        let hip_tilt = (transfer * (0.73 + 0.41 * carry)).clamp(-0.074, 0.074) * freedom;
+        let pelvis = Quat::from_rotation_z(hip_tilt) * Quat::from_rotation_y(0.113 * support);
+        let center = gait.idle_hips(self.hips + offset, pelvis, &feet, units);
+        pose[hips].translation = parent.inverse().transform_point3(center);
+        rotate_world(rig, pose, hips, pelvis);
         let chest = rig.skin_nodes[rig.chest_joint];
         rotate_world(
             rig,
@@ -341,9 +402,9 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder + settle_yaw,
-                m.chest_pitch + breath * 0.014,
-                -offset.x / units * 0.28 + gesture.shift * 1.25,
-            ),
+                m.chest_pitch + breath * 0.014 + 0.052 * carry,
+                -transfer * 0.28 + gesture.shift * 0.49 - support * 0.069,
+            ) * pelvis.inverse(),
         );
         // In the field the player normally has a TrainerPose, even when
         // standing quietly. Let the eyes clear the brim between actions.
@@ -352,7 +413,7 @@ impl HumanIdle {
             .into_iter()
             .chain(gesture.signal)
             .fold(0., f32::max);
-        let relaxed = rest * (1. - occupied.clamp(0., 1.));
+        let relaxed = freedom * (1. - occupied.clamp(0., 1.));
         let gaze = if m.player && trainer.is_none() {
             -0.104
         } else if m.player {
@@ -367,14 +428,19 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.look - settle_yaw,
-                gaze + m.head_pitch - breath * 0.007 + release * 0.002 + gesture.nod,
-                m.lean * 0.30 - gesture.shift * 0.72 - relaxed * 0.089 * gesture.look,
+                gaze + m.head_pitch - 0.024 * carry - breath * 0.007 + release * 0.002 + gesture.nod,
+                bias * 0.30 + support * 0.043 - gesture.shift * 0.39 - relaxed * 0.089 * gesture.look,
             ),
         );
+        if carry > 0. {
+            let lead = 0.054 * support + 0.027 * gesture.shift;
+            let settle = carry * (0.039 + 0.023 * release);
+            arm_reach::shoulders(rig, pose, self.arms, [lead - settle, lead + settle]);
+        }
         let palms = portrait.map(|staging| staging.palms(rig, &self.rest, pose, &gesture, breath));
         for (side, &[upper, lower, wrist]) in self.arms.iter().enumerate() {
             if let Some(targets) = palms {
-                battle_portrait::reach(rig, pose, self.arms[side], side, targets[side]);
+                arm_reach::reach(rig, pose, self.arms[side], side, targets[side]);
                 continue;
             }
             if let Some([arm, forearm]) =
@@ -401,7 +467,12 @@ impl HumanIdle {
             let weight = (offset.x / (units * 0.055)).clamp(-1., 1.) * sign;
             let settle = (breathing_phase - 0.56 - sign * 0.08).sin();
             let elbow = relaxed * (0.052 - 0.036 * weight + 0.024 * settle);
+            let hanging = 0.5 * (carry + sign * support);
+            let loose = 0.5 * (carry - sign * support);
+            let bend = m.elbow[side] * (1. - 0.57 * hanging) + 0.184 * loose;
+            let sleeve = -0.051 * hanging + 0.043 * loose;
             let clearance = relaxed * (0.030 + 0.018 * weight);
+            let opening = relaxed * m.stance.open[side];
             // Elbows hang below the shoulders and open hands rest beside the
             // thighs. Slight asymmetry conveys personality without a guard.
             aim(
@@ -410,9 +481,9 @@ impl HumanIdle {
                 upper,
                 lower,
                 Vec3::new(
-                    sign * (m.arm_space + clearance + 0.08 * reach + 0.14 * signal),
+                    sign * (m.arm_space + opening + clearance + sleeve + 0.08 * reach + 0.14 * signal),
                     -1. + 0.44 * signal,
-                    m.arm_forward + drift - 0.38 * elbow + 0.07 * reach + 0.55 * signal,
+                    m.arm_forward + drift - 0.38 * elbow - 0.086 * loose + 0.07 * reach + 0.55 * signal,
                 ),
             );
             aim(
@@ -421,14 +492,16 @@ impl HumanIdle {
                 lower,
                 wrist,
                 Vec3::new(
-                    sign * (m.forearm_space - 0.12 * signal),
+                    sign * (m.forearm_space - 0.46 * opening - 0.12 * signal + 0.062 * hanging),
                     -1. + 1.31 * signal,
-                    m.elbow[side] + elbow + drift + 0.38 * reach + 0.73 * signal,
+                    bend + elbow + drift + 0.38 * reach + 0.73 * signal,
                 ),
             );
             if relaxed > 0. {
                 let turn = 0.06 + 0.024 * (breathing_phase - 0.82).sin() - 0.016 * weight;
-                rotate_world(rig, pose, wrist, Quat::from_rotation_y(sign * relaxed * turn));
+                let twist = sign * (relaxed * turn + 0.20 * hanging - 0.092 * loose);
+                let fall = 0.095 * carry + 0.14 * loose + 0.022 * carry * settle;
+                rotate_world(rig, pose, wrist, Quat::from_rotation_y(twist) * Quat::from_rotation_x(fall));
             }
             if reach > 0. || signal > 0. {
                 rotate_world(
@@ -444,6 +517,21 @@ impl HumanIdle {
         }
         gait.plant_idle(rig, &feet, pose);
         self.hands.sample(0., breath, pose);
+        for side in 0..2 {
+            let free = 1. - gesture.reach[side].max(gesture.signal[side]).clamp(0., 1.);
+            let rest = m.stance.hands[side].map(|palm| (palm, hold * free));
+            let adjustment = self.straps[side].map(|palm| {
+                if m.stance.strap == Some(side) {
+                    (palm.slide(gesture.adjust[side]), hold)
+                } else {
+                    (palm, gesture.adjust[side])
+                }
+            });
+            if let Some((target, amount)) = rest.or(adjustment).filter(|&(_, t)| t > 0.) {
+                let grip = target.place(rig, pose, self.arms[side], side, amount);
+                self.hands.sample_hand(grip, breath, Some(side), pose);
+            }
+        }
         if let Some(trainer) = trainer {
             let grip = trainer.throw_grip();
             if grip > 0. { self.hands.sample_hand(grip, breath, Some(1), pose); }

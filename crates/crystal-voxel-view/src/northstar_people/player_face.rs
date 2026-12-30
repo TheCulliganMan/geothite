@@ -46,6 +46,10 @@ pub(super) fn portrait(f: &mut Face, e: &mut Expression, d: &Design, style: Play
     };
 }
 
+pub(super) fn tailored_sweep(d: &Design) -> bool {
+    matches!(d.source, "mn_player_m" | "mn_player_f") && d.hat == Hat::Cap && d.hair == Hair::Shag
+}
+
 /// Additional locks break up the scalp silhouette and draw the part down
 /// to one brow. Keep the upper tufts underneath the bill of a fitted hat.
 pub(super) fn fringe(m: &mut Figure, d: &Design) {
@@ -174,9 +178,31 @@ pub(super) fn fringe(m: &mut Figure, d: &Design) {
         1.
     };
     let mut curl = |col, p, w| lock(m, col, side(direction, p), w);
-    if d.hat == Hat::Cap && d.hair == Hair::Shag {
-        // Real sculpted tapered locks follow the same chosen hair color.
-        // The temple pieces avoid the brows and do not obscure either eye.
+    if tailored_sweep(d) {
+        // Sweep away from the part under the brim. Keep a smaller second
+        // tip over the temple so that the two eyes have a clear outline.
+        sweep(
+            m,
+            c,
+            [
+                v(0.116, 3.466, 0.381),
+                v(0.058, 3.296, 0.606),
+                v(-0.112, 3.145, 0.510),
+            ],
+            [0.071, 0.162, 0.004],
+            0.57,
+            Vec3::Z,
+        );
+        lock(
+            m,
+            mix(c, dark, 0.34),
+            [
+                v(0.064, 3.468, 0.390),
+                v(0.156, 3.296, 0.569),
+                v(0.240, 3.211, 0.467),
+            ],
+            0.092,
+        );
         super::super::authored_wardrobe::sweep_fringe(m, d.hair_color);
         return;
     }

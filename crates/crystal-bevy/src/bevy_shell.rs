@@ -11,6 +11,10 @@ mod canoe_cast;
 mod canoe_motion;
 mod fishing_art;
 mod canoe_shore;
+#[cfg(feature = "location-tester")]
+mod mounted_still;
+#[cfg(feature = "location-tester")]
+pub use mounted_still::PreviewMount;
 mod capture_art;
 mod casino;
 mod northstar_frontier;
@@ -535,6 +539,9 @@ pub struct BevyShellConfig {
     /// disposable bedroom screenshot. Never reads or writes a player's save.
     #[cfg(feature = "location-tester")]
     pub render_test_preview_doll: Option<String>,
+    /// A bicycle on dry ground or a canoe on water in a disposable still.
+    #[cfg(feature = "location-tester")]
+    pub render_test_preview_mount: Option<(TilePosition, PreviewMount)>,
     /// Seed the location renderer's fresh session for incidental encounters.
     #[cfg(feature = "location-tester")]
     pub render_test_party: bool,
@@ -9713,6 +9720,16 @@ fn initialize_bevy_runtime_shell(
     if let Some(hour) = config.render_test_hour {
         anyhow::ensure!(hour < 24, "render-test hour {hour} is outside 0..24");
         shell.update_clock_from_datetime(config.render_test_date.unwrap_or(GameDate::new(2000,1,1)), hour, 0, 0)?;
+    }
+    #[cfg(feature = "location-tester")]
+    if let Some((tile, mount)) = config.render_test_preview_mount {
+        anyhow::ensure!(
+            runtime_tile_start && config.quick_save_path.is_none()
+                && config.render_test_screenshot.is_some() && !config.render_test_live
+                && config.render_test_walk.is_none(),
+            "mount preview requires a fresh location screenshot without saving"
+        );
+        mount.place(&mut shell, tile)?;
     }
     #[cfg(feature = "location-tester")]
     if let Some(flag) = config.render_test_preview_flag.as_deref() {

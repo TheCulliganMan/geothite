@@ -110,7 +110,7 @@ pub(crate) fn grade(
     positions: &mut [[f32; 3]],
     normals: &mut [[f32; 3]],
     joints: &[[u16; 4]],
-    bone_ids: &[u16; 17],
+    bone_ids: &[u16; super::BONES.len()],
 ) -> Option<f32> {
     let fit = tailoring(source)?;
     assert_eq!(positions.len(), normals.len());

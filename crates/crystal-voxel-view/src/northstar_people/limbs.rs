@@ -1,10 +1,36 @@
 //! Skinning is continuous across the edge of a sleeve, kneecap or boot.
 use super::super::designs::Hat;
 use super::super::detail::Layer;
+use super::super::surface::DIGITS;
 use super::{
     Cut, Design, Figure, GOLD, HIPS, INK, Mark, PlayerBottoms, Quat, Ring, SHOULDERS, Vec3, WHITE,
     shade, v,
 };
+
+// The outside of the elbow stretches and the inside stacks into a
+// diagonal fold. A second, softer gather sits just above the wrist band.
+// Each fold dies out before the far side so the sleeve never looks ribbed.
+fn sleeve_fold(row: usize, side: f32, front: f32) -> (f32, f32) {
+    let inner = (0.38 + 0.62 * front).max(0.);
+    let outer = (-front).max(0.);
+    let diagonal = (0.57 + 0.43 * side).powi(2);
+    let cuff = (0.76 - 0.24 * front) * (0.68 + 0.32 * side);
+    let (volume, tone) = match row {
+        2 => (0.035, 0.11),
+        4 => (-0.052 * diagonal, -0.12 * diagonal),
+        5 => (0.096 * inner, 0.11 * inner),
+        6 => (-0.105 * inner * diagonal, -0.29 * inner * diagonal),
+        7 => (0.10 * outer - 0.075 * inner, -0.20 * inner),
+        8 => (0.07 * inner * diagonal, 0.12 * inner * diagonal),
+        9 => (0.04 * inner, 0.08 * inner),
+        10 => (-0.066 * diagonal, -0.165 * diagonal),
+        11 => (0.04 * cuff, 0.02 * cuff),
+        12 => (0.122 * cuff, 0.13 * cuff),
+        13 => (-0.054 * cuff, -0.22 * cuff),
+        _ => (0., 0.),
+    };
+    (1. + volume, 1. + tone)
+}
 
 pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
     let voss = d.source == "mn_portrait_ice_enforcer";
@@ -119,23 +145,30 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
         (1., size * if short { 0.704 } else { 0.826 }),
     ];
     let forearm = armshape.map(|(t, w)| lower(t, w));
-    if short && !bare {
-        // The skin tucks inside the separate sleeve and its cuff.
+    let mut continuous = [rings[7]; 15];
+    let skin = if short && !bare {
         m.loft(color, rot, 14, 0.95, &rings);
-        let first = m.positions.len();
-        m.loft(d.skin, rot, 14, 0.96, &forearm);
-        m.finish(first, Layer::Skin);
+        &forearm[..]
     } else {
         // Keep a single row of shared normals and skin weights at the elbow.
-        let mut continuous = [rings[7]; 15];
         continuous[..8].copy_from_slice(&rings);
         continuous[8..].copy_from_slice(&forearm[1..]);
-        let first = m.positions.len();
-        m.loft(color, rot, 14, 0.95, &continuous);
         if bare && !voss && !lavender {
-            m.finish(first, Layer::Skin);
+            &continuous[..]
+        } else {
+            // Stack the last gather above the cuff. The next section is
+            // already inside the trim at its upper edge, even on the
+            // outside of the fold when the wrist turns in a backswing.
+            if !short {
+                continuous[12] = lower(0.67, size * (0.30 + 0.79 * flare));
+                continuous[13] = lower(0.76, size * 0.91 * flare);
+            }
+            m.shaped_loft(color, rot, 18, 0.95, &continuous, |row, [x, z]| {
+                sleeve_fold(row, s * x, z)
+            });
+            &[]
         }
-    }
+    };
     if !bare {
         let trim = if puff || rolled || d.cut == Cut::Jacket {
             shade(color, 0.895)
@@ -179,10 +212,11 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
             m.loft(
                 trim,
                 rot,
-                14,
-                0.9,
+                18,
+                0.95,
                 &[
-                    lower(0.751, cuff * 0.938),
+                    lower(0.747, cuff * 0.91),
+                    lower(0.763, cuff * 1.01),
                     lower(0.782, cuff * 1.027),
                     lower(0.938, cuff),
                     lower(0.961, cuff * 0.896),
@@ -195,9 +229,9 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
                     shade(trim, 1.14)
                 },
                 rot,
-                14,
-                0.9,
-                &[lower(0.807, cuff * 1.032), lower(0.851, cuff * 1.032)],
+                18,
+                0.95,
+                &[lower(0.807, cuff * 1.042), lower(0.851, cuff * 1.039)],
             );
             if !voss && matches!(d.cut, Cut::Track | Cut::Jacket | Cut::Police | Cut::Peacoat) {
                 let edge = if matches!(d.cut, Cut::Police | Cut::Peacoat) {
@@ -291,12 +325,12 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
             );
         }
     }
-    hand(m, d, s, arm + 2, wrist, rot);
+    hand(m, d, s, arm + 2, wrist, rot, skin);
 }
 
 // Four separately tapered digits curl toward the palm. The thumb is
 // opposed on the front edge so that the same hand reads in a wave.
-fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
+fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat, skin: &[Ring]) {
     let voss = d.source == "mn_portrait_ice_enforcer";
     let cut = !voss && (matches!(d.mark, Mark::Spark | Mark::Sport | Mark::Cuffs | Mark::Sash)
         || d.hat == Hat::Cycle);
@@ -327,18 +361,43 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
         0.
     };
     let roll = Quat::from_axis_angle(v(1., -0.092 * s, 0.).normalize(), angle);
+    let joined = !skin.is_empty() && palm_layer == Layer::Skin && angle == 0.;
+    if !skin.is_empty() && !joined {
+        let first = m.positions.len();
+        m.loft(d.skin, q, 14, 0.96, skin);
+        m.finish(first, Layer::Skin);
+    }
     let q = roll * q;
     let at = |x: f32, y: f32, z: f32| wrist + roll * v(x * s, y - 0.092 * x, z) * k;
+    let [knuckle, tip, opposition] = DIGITS[usize::from(s < 0.)];
+    // Supinated gestures fan the fingers across a different axis. Preserve
+    // that open palm and the single padded surface of a mitten.
+    let grip = if angle == 0. && d.mark != Mark::Mittens {
+        1.
+    } else {
+        0.
+    };
     let palm = [
-        (-0.036, 0.0, 0.082, 0.074),
-        (0.017, 0.0, 0.091, 0.092),
-        (0.084, 0.005, 0.098, 0.132),
-        (0.148, -0.006, 0.084, 0.14),
-        (0.2, -0.019, 0.054, 0.129),
+        (-0.036, 0.0, 0.082, 0.074, 0.),
+        (0.017, 0.0, 0.089, 0.092, 0.),
+        (0.084, 0.005, 0.098, 0.132, 0.04),
+        (0.148, -0.006, 0.084, 0.14, 0.30),
+        (0.2, -0.019, 0.054, 0.129, 0.78),
     ]
-    .map(|(x, y, w, h)| Ring::at(j, at(x, y, -0.007), w * k, h * k));
+    .map(|(x, y, w, h, bend)| {
+        Ring::at(j, at(x, y, -0.007), w * k, h * k).blend(knuckle, bend * grip)
+    });
     let first = m.positions.len();
-    m.loft(glove, q, 12, 0.84, &palm);
+    if joined {
+        // A continuous forearm, wrist and palm share the crease normals.
+        // Two capped lofts used to leave a dark bracelet on bare arms.
+        let mut rings = [palm[0]; 19];
+        rings[..skin.len()].copy_from_slice(skin);
+        rings[skin.len()..skin.len() + 4].copy_from_slice(&palm[1..]);
+        m.loft(glove, q, 14, 0.94, &rings[..skin.len() + 4]);
+    } else {
+        m.loft(glove, q, 12, 0.84, &palm);
+    }
     if cut {
         m.finish(first, palm_layer);
     }
@@ -352,26 +411,37 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
         );
     } else {
         for (f, len) in [0.094, 0.133, 0.153, 0.14].into_iter().enumerate() {
-            let z = f as f32 * 0.066 - 0.106;
-            let r = if f == 0 { 0.031 } else { 0.035 };
+            let z = f as f32 * 0.064 - 0.102;
+            let r = if f == 0 { 0.032 } else { 0.036 };
             let rings = [
                 (0.002, 0.0, 1.),
-                (0.321, -0.002, 1.027),
-                (0.773, -0.022, 0.942),
-                (0.95, -0.048, 0.798),
-                (1., -0.059, 0.453),
+                (0.321, -0.002, 1.055),
+                (0.746, -0.019, 0.962),
+                (0.934, -0.043, 0.793),
+                (1., -0.063, 0.364),
             ]
             .map(|(t, y, scl)| {
+                // Use the actual distance from the wrist. The shorter
+                // digits stop before the second bend of the shared chain.
+                // The supplied hand shares one bend chain. Shape a relaxed
+                // knuckle arc underneath it. The little finger folds in
+                // first and the index stays a little clearer of the palm.
+                let curl = [0.245, 0.146, 0.061, -0.057][f] * grip;
+                let group = [0.014, 0.007, 0.004, 0.016][f] * grip;
+                let sweep = curl * len * t * t;
+                let x = 0.16 + len * t * if spread { 1.353 } else { 1. } - 0.38 * sweep;
+                let bone = if x * k > 0.251 { tip } else { knuckle };
                 Ring::at(
                     j,
                     at(
-                        0.16 + len * t * if spread { 1.353 } else { 1. },
-                        -0.012 + y * if spread { 0.16 } else { 1. },
-                        z * (1. + t * if spread { 0.965 } else { 0.056 }),
+                        x,
+                        -0.012 + y * if spread { 0.16 } else { 0.68 } - sweep,
+                        z * (1. + t * if spread { 0.965 } else { 0.056 }) + group * t,
                     ),
                     r * k * scl * 1.194,
                     r * k * scl,
                 )
+                .blend(bone, grip * (0.41 + (1.13 + curl) * t).min(1.))
             });
             let finger = m.positions.len();
             m.loft(if cut { d.skin } else { glove }, q, 9, 0.94, &rings);
@@ -401,6 +471,7 @@ fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
                 r * k,
                 r * k,
             )
+            .blend(opposition, grip * ((x - 0.029) * 7.).clamp(0., 1.))
         }),
     );
     if cut {
@@ -500,9 +571,10 @@ pub(super) fn trousers(
     } else {
         d.bottom
     };
+    let skirt = bottoms == Some(PlayerBottoms::Skirt) || matches!(d.cut, Cut::Skirt | Cut::Dress);
     let hem = if d.mark == Mark::Whistle {
         0.291
-    } else if bottoms == Some(PlayerBottoms::Skirt) || matches!(d.cut, Cut::Skirt | Cut::Dress) {
+    } else if skirt {
         0.521
     } else {
         0.153
@@ -519,13 +591,13 @@ pub(super) fn trousers(
     // the same joint two sets of normals and an overlap when it flexed.
     let shin = [
         low(-0.029, calf * 0.701),
-        low(0.187, calf * 0.889),
-        low(0.333, calf * 0.937),
-        low(0.599, calf * 1.093),
-        low(0.717, calf * 1.061),
-        low(0.848, calf * 0.969),
-        low(0.945, radius * 0.75),
-        up(0., radius * 0.782),
+        low(0.187, calf * if slim { 0.742 } else { 0.889 }),
+        low(0.333, calf * if slim { 0.826 } else { 0.919 }),
+        low(0.599, calf * if slim { 1.046 } else { 0.993 }),
+        low(0.717, calf * if slim { 1.031 } else { 0.988 }),
+        low(0.848, calf * 0.964),
+        low(0.945, radius * if slim { 0.721 } else { 0.834 }),
+        up(0., radius * if slim { 0.746 } else { 0.849 }),
     ];
     let first = m.positions.len();
     if short && d.cut != Cut::Race {
@@ -537,32 +609,40 @@ pub(super) fn trousers(
         if !tights {
             m.finish(first, Layer::Skin);
         }
-        let rings = [
-            (hem, 1.061),
-            (hem + 0.055, 1.137),
-            (0.746, 1.137),
-            (0.983, 1.094),
-            (1.141, 1.006),
-        ]
-        .map(|(t, w)| up(t, w * radius));
-        m.loft(d.bottom, Quat::IDENTITY, 16, 0.85, &rings);
-        m.loft(
-            shade(d.bottom, 1.155),
-            Quat::IDENTITY,
-            16,
-            0.84,
-            &[
-                up(hem - 0.028, radius * 1.126),
-                up(hem, radius * 1.175),
-                up(hem + 0.119, radius * 1.165),
-                up(hem + 0.144, radius * 1.114),
-            ],
-        );
+        if skirt {
+            // Fitted lining under a moving skirt. The flared shorts cuff
+            // otherwise breaks through the front panel as the thigh rises.
+            let lining = [(hem, 0.91), (0.683, 0.964), (0.934, 0.941), (1.12, 0.82)]
+                .map(|(t, w)| up(t, w * radius));
+            m.loft(d.bottom, Quat::IDENTITY, 14, 0.95, &lining);
+        } else {
+            let rings = [
+                (hem, 1.061),
+                (hem + 0.055, 1.137),
+                (0.746, 1.137),
+                (0.983, 1.094),
+                (1.141, 1.006),
+            ]
+            .map(|(t, w)| up(t, w * radius));
+            m.loft(d.bottom, Quat::IDENTITY, 16, 0.85, &rings);
+            m.loft(
+                shade(d.bottom, 1.155),
+                Quat::IDENTITY,
+                16,
+                0.84,
+                &[
+                    up(hem - 0.028, radius * 1.126),
+                    up(hem, radius * 1.175),
+                    up(hem + 0.119, radius * 1.165),
+                    up(hem + 0.144, radius * 1.114),
+                ],
+            );
+        }
     } else {
         let mut leg_rings = [shin[0]; 13];
         leg_rings[..8].copy_from_slice(&shin);
         let thigh = [
-            (0.167, 0.826),
+            (0.167, 0.884),
             (0.378, 0.94),
             (0.647, 1.065),
             (0.902, 1.108),

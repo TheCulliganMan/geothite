@@ -1,10 +1,10 @@
 //! Recognizable field equipment. Attachment points stay clear of the wrists
 //! so the same silhouette can run, ride or paddle without pinning either arm.
-use super::clothes::{GOLD, INK, WHITE};
+use super::clothes::{self, Bodice, GOLD, INK, WHITE};
 use super::designs::{Cut, Design, Mark};
 use super::detail::Layer;
 use super::surface::{CHEST as C, Figure, HIPS as B, Ring, SHOULDERS as S, shade};
-use bevy::math::{Quat, vec3 as v};
+use bevy::math::{Quat, Vec3, vec3 as v};
 
 #[path = "mantles.rs"]
 mod mantles;
@@ -106,6 +106,45 @@ fn picnicker_basket(m: &mut Figure, d: &Design) -> bool {
     }
     true
 }
+
+// Each ring of knots is offset half a stitch. The bag hangs back
+// and down from the hoop, leaving open sky between the strands.
+fn field_net(m: &mut Figure) {
+    use std::f32::consts::TAU;
+
+    use bevy::math::Vec3;
+
+    use super::surface::Stitch;
+
+    let rim = v(0.829, 2.941, -0.579);
+    let socket = v(0.664, 2.694, rim.z);
+    let base = v(-0.38, 1.203, -0.54);
+    m.line(C, 0x9b5d34, base, socket, 0.034);
+    m.line(C, GOLD, base.lerp(socket, 0.944), socket, 0.042);
+    m.hoop(C, WHITE, rim, 0.281, 0.307, 0.029);
+    let drop = v(-0.048, -0.175, -0.35);
+    for i in 0..8 {
+        for (twist, color) in [(-0.5, 0x98c4b8), (0.5, 0xd1e6ce)] {
+            let knots: [_; 5] = std::array::from_fn(|row| {
+                let width = [1., 0.87, 0.64, 0.35, 0.049][row];
+                let angle = (i as f32 + twist * row as f32) * TAU / 8.;
+                let t = row as f32 / 4.;
+                rim + v(0.281 * angle.cos(), 0.307 * angle.sin(), 0.) * width
+                    + v(drop.x * t, drop.y * t * t, drop.z * t)
+            });
+            m.fabric(4, 4, false, |side, j| {
+                let line = (knots[(j + 1).min(4)] - knots[j.saturating_sub(1)]).normalize();
+                let a = line.cross(Vec3::Y).normalize();
+                let b = line.cross(a);
+                let turn = side as f32 * TAU / 4.;
+                let thread = (a * turn.cos() + b * turn.sin()) * 0.0055;
+                Stitch::new(knots[j] + thread, C, color)
+            });
+        }
+    }
+    m.oval(C, 0x9cbfae, rim + drop, v(0.024, 0.023, 0.021));
+}
+
 // The clips attach to the daypack straps. Weight the camera to the chest so
 // that the lens stays with the vest when Josie reaches out to give a command.
 fn camera(m: &mut Figure) {
@@ -133,7 +172,7 @@ fn camera(m: &mut Figure) {
     m.oval(C, WHITE, v(-0.033, 1.926, 0.62), v(0.023, 0.021, 0.009));
 }
 
-pub(super) fn build(m: &mut Figure, d: &Design) {
+pub(super) fn build(m: &mut Figure, d: &Design, body: &Bodice) {
     let first = m.positions.len();
     wardrobe_props::build(m, d);
     if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
@@ -146,11 +185,36 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         m.finish(pack, Layer::Pack);
     }
     let rest = m.positions.len();
-    accessories(m, d);
+    accessories(m, d, body);
     m.finish(rest, Layer::Leather);
 }
 
-fn accessories(m: &mut Figure, d: &Design) {
+fn chain(m: &mut Figure, body: &Bodice, y: f32) {
+    let first = m.positions.len();
+    for side in [-1., 1.] {
+        let point = |t: f32| {
+            let x = side * (0.156 + 0.023 * t - 0.179 * t.powi(3));
+            let h = 2.46 + (y + 0.054 - 2.46) * t;
+            let depth = 0.016 - 0.026 * (1. - t).powi(6) + 0.014 * t.powi(4);
+            body.front(x, h, depth)
+        };
+        let mut previous = point(0.);
+        for i in 1..=6 {
+            let next = point(i as f32 / 6.);
+            m.line(C, GOLD, previous, next, 0.015);
+            previous = next;
+        }
+    }
+    // Drape the chain over the fitted chest. It bends with the cloth
+    // while the pendant itself stays rigid at the end of the chain.
+    for i in first..m.positions.len() {
+        let (a, b, weight) = clothes::bind(m.positions[i][1]);
+        m.joints[i] = [a, b, 0, 0];
+        m.weights[i] = [1. - weight, weight, 0., 0.];
+    }
+}
+
+fn accessories(m: &mut Figure, d: &Design, body: &Bodice) {
     let a = d.accent;
     if matches!(d.source, "mn_trail_photographer" | "mn_var_photographer") {
         camera(m);
@@ -196,34 +260,10 @@ fn accessories(m: &mut Figure, d: &Design) {
             } else {
                 2.02
             };
-            let z = if d.mark == Mark::Whistle {
-                0.382
-            } else {
-                0.407
-            };
-            for s in [-1., 1.] {
-                m.line(
-                    S,
-                    GOLD,
-                    v(0.155 * s, 2.462, 0.239),
-                    v(0.171 * s, 2.349, 0.359),
-                    0.018,
-                );
-                m.line(
-                    C,
-                    GOLD,
-                    v(0.171 * s, 2.349, 0.359),
-                    v(0.108 * s, (y + 2.38) * 0.5, z + 0.004),
-                    0.017,
-                );
-                m.line(
-                    C,
-                    GOLD,
-                    v(0.108 * s, (y + 2.38) * 0.5, z + 0.004),
-                    v(0., y + 0.048, z),
-                    0.016,
-                );
-            }
+            chain(m, body, y);
+            let center = body.front(0., y, 0.030);
+            let z = center.z;
+            let first = m.positions.len();
             if d.mark == Mark::Whistle {
                 m.hoop(C, GOLD, v(0., y + 0.048, z), 0.026, 0.049, 0.009);
                 m.oval(C, 0x9d5321, v(-0.015, y - 0.018, z), v(0.066, 0.066, 0.05));
@@ -271,6 +311,14 @@ fn accessories(m: &mut Figure, d: &Design) {
                     );
                 }
             }
+            let slope = body.front(0., y + 0.08, 0.) - body.front(0., y - 0.08, 0.);
+            let turn = Quat::from_rotation_x(slope.z.atan2(slope.y));
+            for i in first..m.positions.len() {
+                let offset = Vec3::from_array(m.positions[i]) - center;
+                m.positions[i] = (center + turn * offset).to_array();
+                m.normals[i] = (turn * Vec3::from_array(m.normals[i])).to_array();
+            }
+            clothes::fasten(m, first, y);
         }
         Mark::Spark => {
             for (p, q) in [
@@ -419,20 +467,7 @@ fn accessories(m: &mut Figure, d: &Design) {
                 );
             }
         }
-        Mark::Net => {
-            m.line(
-                C,
-                0x9b5d34,
-                v(-0.38, 1.203, -0.54),
-                v(0.704, 2.75, -0.567),
-                0.034,
-            );
-            m.hoop(C, WHITE, v(0.829, 2.941, -0.579), 0.281, 0.307, 0.034);
-            for i in -1..=1 {
-                let x = 0.83 + i as f32 * 0.143;
-                m.line(C, 0x95cfce, v(x, 3.18, -0.573), v(x, 2.696, -0.573), 0.009);
-            }
-        }
+        Mark::Net => field_net(m),
         Mark::Tackle | Mark::Cage => {
             if d.mark == Mark::Tackle && super::occupation_authored::angler(m, d) {
                 return;

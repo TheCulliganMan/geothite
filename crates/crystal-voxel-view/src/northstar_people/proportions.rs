@@ -68,7 +68,9 @@ pub(super) fn fit(m: &mut Figure, d: &Design) {
                     y,
                     -0.149 + 0.16 * u + 0.02 * a,
                 );
-                let rise = ((y - 0.37) * 1.077).clamp(0., 1.);
+                // Grade the rise above the knee. Moving the kneecap up
+                // the thigh left the flexing joint halfway down the calf.
+                let rise = a;
                 let taper = 1. - adult * (0.143 - 0.043 * a);
                 let hip = ((y - 1.027) * 2.5).clamp(0., 1.);
                 let draw_in = hip * hip * (3. - 2. * hip);

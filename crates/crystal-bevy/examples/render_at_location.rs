@@ -6,8 +6,10 @@ use std::{env, path::PathBuf, process::Command};
 
 use anyhow::{Context, Result, bail};
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_bevy::bevy_shell::PreviewMount;
 use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_core::systems::time::GameDate;
+use crystal_core::world::map::{Direction, TilePosition};
 use crystal_runtime::CrystalRuntime;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +64,7 @@ struct Args {
     live: bool,
     preview_flag: Option<String>,
     preview_doll: Option<String>,
+    preview_mount: Option<PreviewMount>,
     native_fishing: bool,
     guide_overview: bool,
 }
@@ -309,6 +312,7 @@ fn render_single_map(
         args.preview_flag,
         (
             args.preview_doll.as_ref(),
+            args.preview_mount,
             args.native_fishing,
             args.save
                 .as_ref()
@@ -330,6 +334,13 @@ fn render_single_map(
             save_path: save_path.clone(),
         }
     } else {
+        // The normal location entry point starts a walker. Load this map
+        // from a legal nearby tile before the fixture seats the rider.
+        let (tile_x, tile_y) = if matches!(args.preview_mount, Some(PreviewMount::Canoe(_))) {
+            nearest_walkable_tile(&runtime, &map, width, height, tile_x as u16, tile_y as u16)?
+        } else {
+            (tile_x, tile_y)
+        };
         BevyShellStart::NewGameAtRuntimeTile {
             spawn_identifier: runtime.title_new_game_spawn_identifier()?,
             map_name: map.clone(),
@@ -385,7 +396,10 @@ fn render_single_map(
                 .transpose()?,
             render_test_preview_flag: args.preview_flag,
             render_test_preview_doll: args.preview_doll,
-            render_test_party: args.save.is_none() && !args.native_fishing && !args.guide_overview,
+            render_test_preview_mount: args.preview_mount
+                .map(|mount| (TilePosition::new(tile_x, tile_y), mount)),
+            render_test_party: args.save.is_none() && !args.native_fishing
+                && !args.guide_overview && args.preview_mount.is_none(),
             render_test_guide_overview: args.guide_overview.then_some((u32::from(width)*16,u32::from(height)*16)),
             render_test_fishing_encounter: args.native_fishing,
             ..Default::default()
@@ -781,6 +795,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut live = false;
     let mut preview_flag = None;
     let mut preview_doll = None;
+    let mut preview_mount = None;
     let mut native_fishing = false;
     let mut guide_overview = false;
     let mut values = values.into_iter();
@@ -809,6 +824,23 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             "--native-fishing" => native_fishing = true,
             "--guide-overview" => guide_overview = true,
             "--preview-flag" => preview_flag = Some(next_value(&mut values, "--preview-flag")?),
+            "--preview-canoe" | "--preview-bike" => {
+                if preview_mount.is_some() {
+                    bail!("choose a single mount for a location still");
+                }
+                let facing = match next_value(&mut values, &flag)?.as_str() {
+                    "left" => Direction::Left,
+                    "right" => Direction::Right,
+                    "up" => Direction::Up,
+                    "down" => Direction::Down,
+                    _ => bail!("{flag} expects left, right, up or down"),
+                };
+                preview_mount = Some(if flag == "--preview-canoe" {
+                    PreviewMount::Canoe(facing)
+                } else {
+                    PreviewMount::Bike(facing)
+                });
+            }
             "--preview-doll" | "--preview-big-doll" => {
                 preview_doll = Some(next_value(&mut values, &flag)?)
             }
@@ -837,6 +869,14 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             }
             _ => bail!("unknown argument '{flag}'"),
         }
+    }
+    if preview_mount.is_some()
+        && (save.is_some() || !map.as_deref().is_some_and(|id| id.starts_with("Mn"))
+            || tile_x.is_none() || tile_y.is_none() || screenshot.is_none()
+            || walk.is_some() || live || list_maps || all_maps || !maps.is_empty()
+            || guide_overview || native_fishing || preview_flag.is_some() || preview_doll.is_some())
+    {
+        bail!("a mount preview requires a fresh Minnesota --map, --x/--y and one --screenshot");
     }
     if native_fishing && (save.is_some() || !map.as_deref().is_some_and(|m|m.starts_with("Mn"))
         || view != Some(ViewMode::Both) || date.is_none() || screenshot.is_none()
@@ -910,6 +950,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
         live,
         preview_flag,
         preview_doll,
+        preview_mount,
         native_fishing,
         guide_overview,
     })
@@ -930,7 +971,7 @@ fn print_usage() {
         r#"cargo run -p crystal-bevy --example render_at_location --features location-tester -- \
          --pack <game.crystalpack> [--list-maps | --save <game.crystalsave> | --map <id> [--x <tile>] [--y <tile>] \
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
-         [--preview-flag <verified-flag,...>] [--preview-doll <decoration-id>] | \
+         [--preview-flag <verified-flag,...>] [--preview-doll <decoration-id>] [(--preview-canoe | --preview-bike) left|right|up|down] | \
          --map <id> --view 3d [--x <tile>] [--y <tile>] [--hour <0..23>] [--date YYYY-MM-DD] \
          (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] | \
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \

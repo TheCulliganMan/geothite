@@ -53,7 +53,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     // Hero eyes retain selectable expression and iris. Increase their
     // visible white/iris aperture for the actual pitched game camera.
     let (w, h) = if !closed && d.source.starts_with("mn_player_") {
-        (w * 1.105, h * 1.19)
+        (w * 1.065, h * 1.033)
     } else {
         (w, h)
     };
@@ -93,18 +93,18 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     let edge = mix(INK, e.iris, 0.11);
     let crease = mix(d.skin, 0x661b30, if f.mature { 0.48 } else { 0.34 });
     if !closed {
-        let eye = m.positions.len();
-        f.panel(m, [WHITE, 0xe5dff0], [at(-1.), at(1.)], 0.009, |t| {
+        f.aperture(m, d.skin, [WHITE, 0xe5dff0], [at(-1.), at(1.)], |t| {
             bounds(2. * t - 1.)
         });
-        m.finish(eye, super::Layer::Eye);
         let iris_start = m.positions.len();
         let iris = if d.source == "mn_leader_varel" {
             0.483
         } else if f.young {
             0.64
+        } else if d.source.starts_with("mn_player_") {
+            0.61
         } else if d.female {
-            0.565
+            0.574
         } else if fierce {
             0.48
         } else {
@@ -120,16 +120,16 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         let warm = (e.iris >> 16) > (e.iris & 255);
         let rim = mix(e.iris, if warm { 0xffd673 } else { 0x64f3ff }, 0.62);
         for (k, rx, cy, ry, c1, c2) in [
-            (0.014, iris, 0.067, 1.078, edge, INK),
+            (0.014, iris, 0.077, 1.042, edge, INK),
             (
                 0.019,
                 iris * 0.842,
                 0.074,
-                0.941,
+                0.923,
                 rim,
                 mix(e.iris, INK, 0.29),
             ),
-            (0.024, iris * 0.617, 0.276, 0.779, edge, 0x130e23),
+            (0.024, iris * 0.596, 0.244, 0.723, edge, 0x130e23),
         ] {
             f.panel(m, [c1, c2], [at(center - rx), at(center + rx)], k, |t| {
                 let u = t * 2. - 1.;
@@ -183,7 +183,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
             m,
             [mix(d.skin, edge, 0.57), edge],
             [at(-0.71), at(0.994)],
-            0.016,
+            0.039,
             |t| {
                 let [lo, _] = bounds(-0.71 + 1.704 * t);
                 let line = if f.mature {
@@ -197,7 +197,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
                 [lo - width, lo + 0.41 * width]
             },
         );
-        m.finish(lower_lid, super::Layer::Eye);
+        m.finish(lower_lid, super::Layer::Waterline);
         if !f.young {
             f.panel(m, [crease; 2], [at(-0.806), at(0.915)], 0.013, |t| {
                 let q = bounds(-0.806 + 1.721 * t)[1] + 0.031 + 0.008 * t;
@@ -214,7 +214,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
         1.076
     };
     let end = if closed { 1. } else { 0.886 };
-    f.panel(m, [INK, edge], [at(-1.), at(outer)], 0.030, |t| {
+    f.panel(m, [INK, edge], [at(-1.), at(outer)], 0.040, |t| {
         let u = t * (1. + outer) - 1.;
         let tail = (u - end).max(0.);
         let y = bounds(u.min(end))[1] + tail * if closed { 0.02 } else { 0.076 };

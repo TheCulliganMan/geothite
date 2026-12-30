@@ -58,20 +58,16 @@ pub(super) fn sweep(
                 0.
             };
             let normal = (x * s + z * (k / depth) + axis * end_normal).normalize();
-            let color = if hair && k > 0.75 && (3..=5).contains(&j) {
-                mix(
-                    c,
-                    light,
-                    if i == 1 && j == 4 {
-                        0.97
-                    } else if i == 0 && j == 4 {
-                        0.62
-                    } else {
-                        0.20
-                    },
-                )
+            let color = if hair {
+                // A satin band travels across the curvature of a lock.
+                // Fade it into the shadow at the root and the tapered tip.
+                let face = k.max(0.);
+                let band = (1. - ((t - 0.46 - 0.092 * s) * 4.7).powi(2)).max(0.);
+                let value = (0.48 + 0.45 * k - 0.18 * s - 0.32 * u.powi(3)).clamp(0., 1.);
+                let sheen = 0.63 * face.powi(3) * band * band;
+                mix(mix(shadow, c, value), light, sheen)
             } else {
-                mix(shadow, c, (0.46 + 0.48 * k - 0.24 * s).clamp(0., 1.))
+                c
             };
             vertex(m, position, normal, pigment(color));
             if j < steps {

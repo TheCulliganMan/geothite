@@ -197,6 +197,25 @@ struct Track {
 }
 
 impl PersonRig {
+    /// Upper arm, forearm and wrist nodes for the two animated hands.
+    /// Resolve the wrist as the root of the hand even with extra fingers
+    /// or a reordered skin palette.
+    pub(crate) fn arm_chains(&self) -> [[usize; 3]; 2] {
+        self.hand_joints.each_ref().map(|hand| {
+            let wrist = hand
+                .iter()
+                .map(|&joint| self.skin_nodes[joint])
+                .find(|&node| {
+                    self.parents[node]
+                        .is_none_or(|p| !hand.iter().any(|&joint| self.skin_nodes[joint] == p))
+                })
+                .expect("animated human requires a wrist");
+            let lower = self.parents[wrist].expect("animated human requires a forearm");
+            let upper = self.parents[lower].expect("animated human requires an upper arm");
+            [upper, lower, wrist]
+        })
+    }
+
     pub(crate) fn locomotion_bounds(&self) -> (Vec3, Vec3) {
         *self
             .locomotion_bounds
@@ -373,8 +392,19 @@ impl PersonRig {
         // Bone names, not the order of a particular file's joint palette,
         // define the Northstar bind layout. Optional third-party rigs may
         // omit the secondary spine or arm joints.
-        let northstar_bones = crate::northstar_people::BONES
-            .map(|name| skin_joint(name).unwrap_or(chest_joint) as u16);
+        let northstar_bones = crate::northstar_people::BONES.map(|name| {
+            let joint = skin_joint(name).or_else(|error| {
+                // A rig without knuckles still carries the digits on its palm.
+                if name.starts_with("LeftHand") {
+                    skin_joint("LeftHand")
+                } else if name.starts_with("RightHand") {
+                    skin_joint("RightHand")
+                } else {
+                    Err(error)
+                }
+            });
+            joint.unwrap_or(chest_joint) as u16
+        });
         let hand_joints = ["LeftHand", "RightHand"].map(|name| {
             let Some(root) = g
                 .nodes()

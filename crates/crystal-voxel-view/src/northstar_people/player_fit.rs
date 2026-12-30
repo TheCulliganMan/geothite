@@ -14,11 +14,11 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
     let slim = style.build == PlayerBuild::Slim;
     let broad = style.build == PlayerBuild::Broad;
     let head_width = if broad {
-        0.635
+        0.745
     } else if slim {
-        0.604
+        0.712
     } else {
-        0.620
+        0.731
     };
     for i in 0..m.positions.len() {
         let p = Vec3::from_array(m.positions[i]);
@@ -32,7 +32,8 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
             HEAD => {
                 // Fit the skull, face paint, glasses and hat together. The
                 // long locks flare away from the pack at the nape.
-                let tip = ((2.818 - p.y) * 1.2).clamp(0., 1.);
+                let tip = ((2.673 - p.y) * 1.55).clamp(0., 1.);
+                shift = v(0., -0.074, 0.028);
                 if p.z < -0.17 && style.bag == PlayerBag::Pack {
                     shift.z -= 0.214 * tip;
                     shift.x += side * 0.159 * tip;
@@ -40,9 +41,9 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
                 (
                     v(0., 2.639, 0.032),
                     v(
-                        head_width + 0.26 * tip,
-                        0.718 + 0.18 * tip,
-                        0.660 + 0.27 * tip,
+                        head_width + 0.16 * tip,
+                        0.822 + 0.097 * tip,
+                        0.774 + 0.19 * tip,
                     ),
                 )
             }
@@ -75,9 +76,10 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
                 let knee = falloff(p.y, 0.766, 0.212);
                 let ankle = falloff(p.y, 0.395, 0.153);
                 let extent = falloff(p.y, 0.802, 0.54);
-                let radius =
-                    1. - 0.082 * knee - 0.099 * ankle - extent * if slim { 0.106 } else { 0.056 };
-                shade -= 0.127 * falloff(p.y, 0.743, 0.061) + 0.118 * ankle;
+                let calf = falloff(p.y, 0.535, 0.25);
+                let radius = 1. + 0.034 * knee - 0.122 * calf - 0.099 * ankle
+                    - extent * if slim { 0.106 } else { 0.056 };
+                shade -= 0.076 * falloff(p.y, 0.743, 0.061) + 0.118 * ankle;
                 (
                     v(
                         side * (0.303 - 0.029 * t - 0.072 * u),

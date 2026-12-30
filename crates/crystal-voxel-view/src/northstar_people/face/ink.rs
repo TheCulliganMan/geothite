@@ -6,30 +6,36 @@ use super::{Design, Expression, Face, Figure, Gaze, INK, mix, v};
 
 pub(super) fn face(m: &mut Figure, d: &Design, f: &Face, e: &Expression) {
     for side in [-1., 1.] {
+        let ear = m.positions.len();
         super::features::ear(m, d, side);
+        m.finish(ear, super::Layer::Skin);
         eye(m, d, f, e, side);
     }
     nose(m, d, f);
     let lips = m.positions.len();
     let lip = mix(0x642332, d.skin, 0.28);
     // A held smile. The higher corner turns gently towards the cheek.
-    f.panel(m, [lip, 0x481c2a], [-0.117, 0.121], 0.011, |t| {
+    let edge = |t: f32| {
         let u = t * 2. - 1.;
         let y = 2.795 + u * 0.014 + u * u * 0.019 + 0.003 * (t * 6.).sin();
         let h = (1. - u.powi(4)).max(0.);
         [y - 0.008 * h, y + 0.006 * h]
-    });
+    };
+    f.panel(m, [lip, 0x481c2a], [-0.117, 0.121], 0.004, edge);
     m.finish(lips, super::Layer::Lip);
+    super::features::inner_lip(m, f, 0.119, edge);
+    let highlight = m.positions.len();
     f.panel(
         m,
         [mix(d.skin, lip, 0.33), mix(d.skin, lip, 0.09)],
         [-0.064, 0.039],
-        0.007,
+        0.004,
         |t| {
             let y = 2.75 + 0.012 * (2. * t - 1.).powi(2);
             [y, y + 0.048 * t * (1. - t)]
         },
     );
+    m.finish(highlight, super::Layer::LowerLip);
 }
 
 pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) {
@@ -37,7 +43,6 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     // losing the authored expression tilt and making adult cast faces
     // read alike. Their curved lids now preserve the actual gaze intent.
     let sharp = e.gaze == Gaze::Sharp;
-    let white = m.positions.len();
     let y = f.eye + 0.013 + 0.003 * s;
     let lid = Lid::new(sharp, e.tilt, y, s);
     let lid = if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
@@ -48,10 +53,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     let low = |t: f32| lid.low(t);
     let lash = 0x201329;
     let fold = mix(d.skin, 0x692034, 0.47);
-    f.panel(m, [0xfffbeb, 0xded6e0], [x(0.), x(1.)], 0.009, |t| {
+    f.aperture(m, d.skin, [0xfffbeb, 0xded6e0], [x(0.), x(1.)], |t| {
         [low(t), top(t)]
     });
-    m.finish(white, super::Layer::Eye);
     let iris = m.positions.len();
     // The upper lid occludes the iris. Start the lower crescent above the
     // lash line, leaving a fine wedge of sclera on both sides.
@@ -110,7 +114,7 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     let upper = m.positions.len();
     // A single calligraphic stroke, turning sharply at the wing.
     let outer = if sharp { 1.16 } else { 1.085 };
-    f.panel(m, [0x160f24, lash], [x(-0.04), x(outer)], 0.035, |t| {
+    f.panel(m, [0x160f24, lash], [x(-0.04), x(outer)], 0.040, |t| {
         let a = t * (outer + 0.04) - 0.04;
         let q = top(a.min(0.897)) + (a - 0.897).max(0.) * lid.wing;
         let w = (0.024 * t + 0.006) * (1. - ((t - 0.79).max(0.) / 0.21).powi(2)).max(0.);
@@ -118,16 +122,16 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     });
     m.finish(upper, super::Layer::Lash);
     let lower = m.positions.len();
-    f.panel(m, [lash, lash], [x(0.82), x(1.112)], 0.031, |t| {
+    f.panel(m, [lash, lash], [x(0.82), x(1.112)], 0.039, |t| {
         let u = 0.82 + 0.292 * t;
         let q = low(u);
         [q - 0.004, q + 0.086 * t * (1. - t)]
     });
-    f.panel(m, [fold, lash], [x(0.39), x(1.)], 0.017, |t| {
+    f.panel(m, [fold, lash], [x(0.39), x(1.)], 0.039, |t| {
         let q = low(0.39 + 0.61 * t);
         [q - 0.008 * t, q + 0.007 * t]
     });
-    m.finish(lower, super::Layer::Eye);
+    m.finish(lower, super::Layer::Waterline);
     f.panel(m, [fold; 2], [x(0.057), x(0.89)], 0.009, |t| {
         let q = top(0.057 + t * 0.833) + 0.034 - 0.01 * t;
         [q, q + 0.028 * t * (1. - t)]
@@ -143,47 +147,58 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     m.finish(brows, super::Layer::Brow);
 }
 
+/// Blend the bridge, rounded tip and underside into the same curved skin
+/// as the cheeks. The outside row tucks under the face on every profile.
 pub(super) fn nose(m: &mut Figure, d: &Design, f: &Face) {
-    let skin = d.skin;
+    let size = match d.source {
+        "mn_portrait_ice_enforcer" => 1.29,
+        "mn_rival_reed" => 1.03,
+        "mn_story_ivy" => 0.83,
+        _ if f.young => 0.68,
+        _ if f.mature => 1.09,
+        _ if d.female => 0.81,
+        _ => 0.92,
+    };
     let rows = [
-        (2.876, 0.023, 0.0),
-        (2.899, 0.047, 0.029),
-        (2.921, 0.05, 0.068),
-        (2.936, 0.046, 0.067),
-        (2.994, 0.043, 0.034),
-        (3.052, 0.051, 0.012),
-        (3.114, 0.068, 0.0),
+        // Height from tip, half-width, relief, warmth.
+        (-0.048, 0.037, 0.000, 0.02),
+        (-0.033, 0.055, 0.017, 0.18),
+        (-0.021, 0.062, 0.041, 0.25),
+        (-0.009, 0.061, 0.056, 0.10),
+        (0.006, 0.056, 0.061, 0.03),
+        (0.023, 0.047, 0.052, 0.04),
+        (0.058, 0.041, 0.026, 0.03),
+        (0.105, 0.047, 0.009, 0.02),
+        (0.134, 0.064, 0.000, 0.00),
     ];
     let start = m.positions.len();
-    m.fabric(8, rows.len() - 1, false, |i, j| {
-        let (y, w, h) = rows[j];
-        let t = (i as f32 - 4.) * 0.25;
-        let x = t * w;
-        let z = f.base(x, y) + h * (1. - t.abs()).powf(1.4) - 0.001;
-        let shade = if j == 1 {
-            0.54
-        } else if j == 0 {
-            0.28
-        } else if i > 4 {
-            0.134
-        } else {
-            0.
-        };
-        let c = mix(skin, 0x842a32, shade * (1. - t.abs()));
-        Stitch::new(v(x, y, z), H, c)
+    const STEPS: usize = 10;
+    m.fabric(STEPS, rows.len() - 1, false, |i, j| {
+        let (dy, width, height, warmth) = rows[j];
+        let u = i as f32 * 2. / STEPS as f32 - 1.;
+        let x = u * width * size;
+        let y = 2.928 + size * dy;
+        let arch = (1. - u * u).powi(2);
+        let z = f.base(x, y) + height * arch * size - 0.002;
+        let tint = mix(d.skin, 0x933638, warmth * arch);
+        let light = if j == 4 { 0.22 * arch } else { 0. };
+        Stitch::new(v(x, y, z), H, mix(tint, 0xffe5ca, light))
     });
-    for (j, n) in m.normals[start..].iter_mut().enumerate() {
-        let normal = super::Vec3::from_array(*n);
-        let strength = match j / 9 {
-            1 => 0.59,
-            2 | 3 => 0.37,
-            _ => 0.14,
+    for (i, n) in m.normals[start..].iter_mut().enumerate() {
+        let point = m.positions[start + i];
+        let cheek = v(1.22 * point[0], 0.12 + (point[1] - 3.04) * 0.69, 1.).normalize();
+        let u = (i % (STEPS + 1)) as f32 * 2. / STEPS as f32 - 1.;
+        let strength = match i / (STEPS + 1) {
+            1 | 2 => 0.24,
+            3..=5 => 0.31,
+            _ => 0.22,
         };
-        *n = v(0., 0.075, 1.)
-            .lerp(normal, strength)
-            .normalize()
+        *n = cheek
+            .lerp(super::Vec3::from_array(*n), strength * (1. - u * u))
+            .normalize_or(cheek)
             .to_array();
     }
+    m.finish(start, super::Layer::Skin);
 }
 
 #[cfg(test)]
