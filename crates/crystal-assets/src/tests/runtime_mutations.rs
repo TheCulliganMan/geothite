@@ -2348,40 +2348,167 @@ fn blocked_warp_fixture(permission: &str) -> GameDataSet {
 }
 
 #[test]
-fn directional_carpet_requires_a_second_matching_input_after_turning() {
+fn directional_carpet_exits_on_first_matching_input_but_not_wrong_direction() {
     let data = blocked_warp_fixture("WARP_CARPET_RIGHT");
+    for before in [Direction::Down, Direction::Left, Direction::Up] {
+        let mut state = GameState::default();
+        let mut session = data
+            .overworld_session("CarpetSource", TilePosition::new(0, 0), 0)
+            .expect("directional-carpet session");
+        session.player.facing = before;
+
+        // A side turn must never activate a rightward exit.
+        let turn = data
+            .apply_overworld_input(
+                &mut state,
+                &mut session,
+                [if before == Direction::Up { GameButton::Down } else { GameButton::Up }],
+                &BTreeSet::new(),
+                &mut ReplayDivider::new([]),
+            )
+            .expect("wrong direction turn on exit carpet");
+        assert!(matches!(turn.movement, Some(StepOutcome::Turned { .. })));
+        assert_eq!(turn.warp, None);
+        assert_eq!(session.map.name, "CarpetSource");
+
+        // Exactly one Right input: native outward collision and warp check,
+        // never a direct warp shortcut or a second matching directional tap.
+        let exit = data
+            .apply_overworld_input(
+                &mut state,
+                &mut session,
+                [GameButton::Right],
+                &BTreeSet::new(),
+                &mut ReplayDivider::new([]),
+            )
+            .expect("single matching exit input");
+        assert!(matches!(exit.movement, Some(StepOutcome::Blocked { .. })));
+        assert!(exit.warp.is_some());
+        assert_eq!(session.map.name, "CarpetDestination");
+    }
+}
+
+fn neighboring_door_fixture(permission: &str, with_warp: bool) -> GameDataSet {
+    let mut data = blocked_warp_fixture("FLOOR");
+    let source = data.maps.get_mut("CarpetSource").expect("source room");
+    source.events.warps[0].x = 1;
+    if !with_warp {
+        source.events.warps.clear();
+    }
+    data.tilesets.get_mut("johto").unwrap().collision.insert(
+        "1".into(),
+        vec!["FLOOR".into(), permission.into(), "FLOOR".into(), "FLOOR".into()],
+    );
+    data
+}
+
+#[test]
+fn declared_native_doors_open_on_one_directional_tap_only() {
+    for permission in ["DOOR", "DOOR_75", "DOOR_79", "DOOR_7D"] {
+        let data = neighboring_door_fixture(permission, true);
+        for facing in [Direction::Down, Direction::Up, Direction::Left] {
+            let mut state = GameState::default();
+            let mut session = data
+                .overworld_session("CarpetSource", TilePosition::new(0, 0), 0)
+                .unwrap();
+            session.player.facing = facing;
+            let entry = data
+                .apply_overworld_input(
+                    &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+                    &mut ReplayDivider::new([]),
+                )
+                .expect("one native input toward a declared door");
+            assert!(matches!(&entry.movement, Some(StepOutcome::Moved { from, to, .. })
+                if *from == TilePosition::new(0, 0) && *to == TilePosition::new(1, 0)),
+                "{permission}, {facing:?}: {:?}", entry.movement);
+            assert!(entry.warp.is_some(), "{permission}, {facing:?}");
+            assert_eq!(session.map.name, "CarpetDestination");
+        }
+    }
+}
+
+#[test]
+fn matching_exit_carpet_still_requires_real_arrival_then_outward_input() {
+    let data = neighboring_door_fixture("WARP_CARPET_RIGHT", true);
     let mut state = GameState::default();
     let mut session = data
         .overworld_session("CarpetSource", TilePosition::new(0, 0), 0)
-        .expect("directional-carpet session");
+        .unwrap();
     session.player.facing = Direction::Down;
-
-    let turn = data
-        .apply_overworld_input(
-            &mut state,
-            &mut session,
-            [GameButton::Right],
-            &BTreeSet::new(),
-            &mut ReplayDivider::new([]),
-        )
-        .expect("turn on directional carpet");
-    assert!(matches!(turn.movement, Some(StepOutcome::Turned { .. })));
-    assert_eq!(turn.warp, None);
+    let arrive = data.apply_overworld_input(
+        &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+        &mut ReplayDivider::new([]),
+    ).unwrap();
+    assert!(matches!(arrive.movement, Some(StepOutcome::Moved { .. })));
+    assert!(arrive.warp.is_none(), "walking onto a directional carpet never skips its next outward input");
+    assert_eq!(session.player.tile, TilePosition::new(1, 0));
     assert_eq!(session.map.name, "CarpetSource");
-
-    let warp = data
-        .apply_overworld_input(
-            &mut state,
-            &mut session,
-            [GameButton::Right],
-            &BTreeSet::new(),
-            &mut ReplayDivider::new([]),
-        )
-        .expect("enter directional carpet after matching turn");
-    assert!(warp.warp.is_some());
+    let exit = data.apply_overworld_input(
+        &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+        &mut ReplayDivider::new([]),
+    ).unwrap();
+    assert!(exit.warp.is_some());
     assert_eq!(session.map.name, "CarpetDestination");
 }
+#[test]
+fn door_single_tap_does_not_override_collision_decorative_warps_or_movement_modes() {
+    // A closed door is a WALL even if its saved map still has a warp.
+    // A decorative doorway without a warp, normal floor, ladders, panels
+    // and mismatched directional carpets preserve ordinary turn-only input.
+    for (permission, declared) in [
+        ("WALL", true), ("DOOR", false), ("FLOOR", false),
+        ("LADDER", true), ("WARP_PANEL", true), ("WARP_CARPET_UP", true),
+    ] {
+        let data = neighboring_door_fixture(permission, declared);
+        let mut state = GameState::default();
+        let mut session = data
+            .overworld_session("CarpetSource", TilePosition::new(0, 0), 0)
+            .unwrap();
+        session.player.facing = Direction::Down;
+        let turn = data.apply_overworld_input(
+            &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+            &mut ReplayDivider::new([]),
+        ).unwrap();
+        assert!(matches!(turn.movement, Some(StepOutcome::Turned { .. })), "{permission}");
+        assert!(turn.warp.is_none(), "{permission}");
+        assert_eq!(session.player.tile, TilePosition::new(0, 0));
+        if permission == "WALL" {
+            let blocked = data.apply_overworld_input(
+                &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+                &mut ReplayDivider::new([]),
+            ).unwrap();
+            assert!(matches!(blocked.movement, Some(StepOutcome::Blocked { .. })));
+            assert!(blocked.warp.is_none());
+            assert_eq!(session.map.name, "CarpetSource");
+        }
+    }
 
+    let mut data = neighboring_door_fixture("DOOR", true);
+    data.maps.get_mut("CarpetSource").unwrap().objects.push(
+        test_object("DOOR_GUARD", "-1", 1, 0),
+    );
+    let mut state = GameState::default();
+    let mut session = data
+        .overworld_session("CarpetSource", TilePosition::new(0, 0), 0)
+        .unwrap();
+    session.player.facing = Direction::Down;
+    let blocked = data.apply_overworld_input(
+        &mut state, &mut session, [GameButton::Right], &BTreeSet::new(),
+        &mut ReplayDivider::new([]),
+    ).unwrap();
+    assert!(matches!(&blocked.movement, Some(StepOutcome::BlockedByObject { object_identifier, .. })
+        if object_identifier.as_deref() == Some("DOOR_GUARD")));
+    assert!(blocked.warp.is_none());
+    assert_eq!(session.player.tile, TilePosition::new(0, 0));
+    assert_eq!(session.map.name, "CarpetSource");
+
+    // No change to bike, skate, surf or script-controlled movement.
+    for mode in [MovementMode::Bike, MovementMode::Skate, MovementMode::Surf, MovementMode::SurfPika] {
+        session.player.mode = mode;
+        session.player.facing = Direction::Down;
+        assert!(!GameDataSet::single_tap_door_step(&session, Direction::Right));
+    }
+}
 #[test]
 fn blocked_steps_do_not_reactivate_stairs_ladders_or_warp_panels() {
     for permission in ["STAIRCASE", "STAIRCASE_73", "LADDER", "WARP_PANEL"] {
