@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {verifyWorldGuide} from './stage-northstar-client.mjs';
+import {verifyWorldGuide,verifyWorldViewExtent} from './stage-northstar-client.mjs';
 import {entranceFixture,hiddenActorLayers} from './agent-guide-fixture.mjs';
 
 test('world guide requires all rendered rooms and verified release identity', async t => {
@@ -62,6 +62,24 @@ test('world guide requires all rendered rooms and verified release identity', as
   await assert.rejects(verifyWorldGuide(root,plan,source),/image dimensions mismatch/);
   await write(original.day.file,original.day.file);
   await write('manifest.json',manifest);
+  // Complete section metadata on an otherwise lightweight fixture: PNG, view,
+  // and section sizes all agree, but a shifted origin can hide the final tile.
+  header.writeUInt32BE(48,16);
+  const hash=sha(header);
+  const exact={...original,width:3,height:2,sections:[{map:'MnWinona',x:0,y:0,width:3,height:2}],
+    day:{...original.day,sha256:hash},night:{...original.night,sha256:hash}};
+  await writeFile(join(root,original.day.file),header);
+  await writeFile(join(root,original.night.file),header);
+  const withView=async view=>write('manifest.json',{...manifest,capture:{...manifest.capture,tilePixels:16},maps:[view,...manifest.maps.slice(1)]});
+  await withView(exact);
+  assert.equal((await verifyWorldGuide(root,plan,source)).length,52);
+  await withView({...exact,sections:[{...exact.sections[0],x:1}]});
+  await assert.rejects(verifyWorldGuide(root,plan,source),/section outside view/);
+  await withView({...exact,sections:[{...exact.sections[0],width:2}]});
+  await assert.rejects(verifyWorldGuide(root,plan,source),/section extent mismatch/);
+  await write(original.day.file,original.day.file);
+  await write(original.night.file,original.night.file);
+  await write('manifest.json',manifest);
   const layer=manifest.maps[2].actors.day;
   layer.sources['MnR1:object:1'].local[0]=45;
   await write('manifest.json',manifest);
@@ -81,4 +99,15 @@ test('world guide requires all rendered rooms and verified release identity', as
   await write('manifest.json',manifest);
   await write('room-mnwinonahouse-night.png','wrong');
   await assert.rejects(verifyWorldGuide(root,plan,source),/hash mismatch/);
+});
+
+test('native composite extent allows staggered transparent space but no clipping, overlap, or padding',()=>{
+  const parts=[{map:'north',x:0,y:0,width:3,height:2},{map:'south',x:2,y:2,width:2,height:3}];
+  const view={id:'staggered-route',width:4,height:5,sections:parts};
+  assert.doesNotThrow(()=>verifyWorldViewExtent(view));
+  assert.throws(()=>verifyWorldViewExtent({...view,sections:[parts[0],{...parts[1],y:1}]}),/Overlapping world sections/);
+  assert.throws(()=>verifyWorldViewExtent({...view,sections:[parts[0],{...parts[1],x:3}]}),/section outside view/);
+  assert.throws(()=>verifyWorldViewExtent({...view,width:5}),/section extent mismatch/);
+  assert.throws(()=>verifyWorldViewExtent({...view,sections:[]}),/Invalid world view extent/);
+  assert.throws(()=>verifyWorldViewExtent({...view,sections:[{...parts[0],x:0.5},parts[1]]}),/section outside view/);
 });

@@ -47,6 +47,27 @@ const previewGuideAssets = [
   ]),
 ];
 
+// Composite sections are full native rectangles. A view may have transparent
+// negative space between staggered sections, but no source cell may be clipped,
+// double-owned, or shifted into arbitrary padding beyond the authored extent.
+export function verifyWorldViewExtent(view) {
+  const positive=n=>Number.isSafeInteger(n)&&n>0;
+  const coordinate=n=>Number.isSafeInteger(n)&&n>=0;
+  if (!positive(view.width)||!positive(view.height)||!Array.isArray(view.sections)||!view.sections.length)
+    throw new Error('Invalid world view extent: '+view.id);
+  const parts=view.sections;
+  for (const [i,p] of parts.entries()) {
+    if (!p||!positive(p.width)||!positive(p.height)||!coordinate(p.x)||!coordinate(p.y)||
+        p.x>view.width-p.width||p.y>view.height-p.height)
+      throw new Error('World section outside view: '+view.id+'/'+p?.map);
+    if (parts.slice(0,i).some(q=>p.x<q.x+q.width&&q.x<p.x+p.width&&p.y<q.y+q.height&&q.y<p.y+p.height))
+      throw new Error('Overlapping world sections: '+view.id+'/'+p.map);
+  }
+  if (Math.min(...parts.map(p=>p.x))!==0||Math.min(...parts.map(p=>p.y))!==0||
+      Math.max(...parts.map(p=>p.x+p.width))!==view.width||Math.max(...parts.map(p=>p.y+p.height))!==view.height)
+    throw new Error('World section extent mismatch: '+view.id);
+}
+
 // Only the deliberate native-export artifact types may enter production.
 // Every image is bound to the manifest, every index to the same release pack.
 export async function verifyWorldGuide(root, plan, expectedSource, includeNativeOverview=process.env.NORTHSTAR_MAP_3D==="1") {
@@ -72,6 +93,7 @@ export async function verifyWorldGuide(root, plan, expectedSource, includeNative
     throw new Error('World guide does not match the staged release source and pack');
   const files = ['manifest.json', 'trainers.json', 'world-audit.json', 'trainer-portraits.png', 'trainer-teams.png'];
   const addressed=c.terrainAddressing==='sha256';
+  if (addressed && c.tilePixels!==16) throw new Error('Invalid native world tile scale');
   const nameFor=(base,hash)=>base+(addressed?'-'+hash:'')+'.png';
   const periods=view=>view.snowPreview?['day','night','snow-day','snow-night']:['day','night'];
   const verifyDimensions=(bytes,view,file)=>{
@@ -97,6 +119,9 @@ export async function verifyWorldGuide(root, plan, expectedSource, includeNative
   for (const view of manifest.maps) {
     if (!/^[a-z0-9-]+$/.test(view.id) || ids.has(view.id)) throw new Error('Invalid or repeated world view');
     ids.add(view.id);
+    // Old inert unit fixtures may omit geometry entirely. All real current
+    // content-addressed manifests require full geometry, without exception.
+    if (addressed || view.sections?.some(s=>s?.width!==undefined||s?.height!==undefined)) verifyWorldViewExtent(view);
     for (const section of view.sections) {
       if (sections.has(section.map)) throw new Error('Repeated world section ' + section.map);
       sections.set(section.map, view.id);
