@@ -118,6 +118,13 @@ impl Scenery {
         let field = Field { map, tileset };
         self.morning = matches!(light, Light::Morning);
         let mut put = |x, y, c, a| window.paint(data, x, y, c, a);
+        if map.map_name == "MnR11C00R01"
+            && window.sees([54 * 16 - 3, 14 * 16], 20, 32)
+            && field.block(54, 14) == Some(0x58)
+            && map.events.bg_events.iter().any(|e| e.script == "MnR11BlackBeachSign")
+        {
+            agates::iron_point(snow, &mut put);
+        }
         // Draft skiffs and bobbing rod tackle are open-water scenery.
         // The native moorings/deck remain visible when the lake freezes.
         if !frozen { self.docks = fishing::docks(&field, window, &mut put); }

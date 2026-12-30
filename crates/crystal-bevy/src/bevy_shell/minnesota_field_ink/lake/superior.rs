@@ -49,8 +49,7 @@ impl<'a> Coast<'a> {
     ) -> Option<Fill<'static>> {
         let (col, row) = (x.div_euclid(2), y.div_euclid(2));
         let sub = (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize;
-        if frame.priority_from_row.is_some()
-            || self.field.block(col, row)? != block
+        if self.field.block(col, row)? != block
             || self.layout.get(usize::from(block) * 16 + sub)? != &glyph
         {
             return None;
@@ -58,6 +57,9 @@ impl<'a> Coast<'a> {
         let [left, top] = self.origin;
         let chart = [left + x, top + y];
         let role = self.field.cell(col, row)?;
+        if frame.priority_from_row.is_some() && glyph != GLYPH {
+            return None;
+        }
         if self.field.map.map_name == "MnR11C00R01"
             && matches!(block, 1 | 0x45)
             && matches!((col, row), (50..=53, 14..=15) | (50..=55, 16..=17))
@@ -81,12 +83,13 @@ impl<'a> Coast<'a> {
         {
             return Some(Fill::Tile);
         }
-        // Only the coast. The western pools, falls, river channels, buoy
-        // line and the native wildlife drawings have their own artists.
-        if water && chart[0] >= 84 {
+        // The little fish, ducks and wake drawings have opaque blue
+        // backings. Match their water ink to the depth here, retaining
+        // every pixel of the drawing instead of painting waves over it.
+        if chart[0] >= 84 && (water || super::native_water(frame)) {
             let depth = self.depth(x, y);
             let wave = self.swell(chart, depth, frame);
-            return Some(Fill::Lake(wave, WaterMask::OPEN));
+            return Some(if water { Fill::Lake(wave, WaterMask::OPEN) } else { Fill::Tile });
         }
         if !matches!(block, 0x0a | 0x68..=0x72 | 0x83 | 0x88 | 0xf0..=0xf2)
             || !matches!(role, "WALL" | "FLOOR" | "UP_WALL")
@@ -103,8 +106,11 @@ impl<'a> Coast<'a> {
     // with small rounded gravel above the curved reach of the last waves.
     fn black_beach(&self, x: i32, y: i32, frame: &mut BattleTransitionTile) {
         let wet = x >= 106 || y < 30;
+        let margin = x == 100 || y == 35;
         let colors = if self.snow {
             [[245, 248, 248], [193, 210, 222], [101, 117, 138], [48, 56, 70]]
+        } else if margin {
+            [[144, 184, 122], [125, 130, 105], [72, 69, 82], [43, 42, 59]]
         } else if wet {
             [[175, 199, 204], [98, 101, 121], [56, 62, 81], [29, 38, 57]]
         } else {
@@ -119,6 +125,18 @@ impl<'a> Coast<'a> {
             let tide = v - u / 3 - u * u / 270 + (contour(u, v, 12, 17, 21) / 41) as i32;
             if self.snow && tide > 1 {
                 return u8::from(fleck % 6 == 0);
+            }
+            if margin {
+                let distance = u.min(63 - v);
+                let edge = (contour(u, v, 11, 19, 31) / 44) as i32;
+                if distance < edge + (fleck % 3) as i32 {
+                    return if fleck % 5 == 0 { 1 } else { 0 };
+                }
+                if distance <= edge + 2 && fleck % 3 != 1 {
+                    return 1;
+                }
+            } else if v <= 1 + (u / 5) % 2 && u >= 24 && fleck % 3 != 1 {
+                return if v == 0 { 0 } else { 1 };
             }
             match (tide, fleck % 47) {
                 (..=-6, 0) | (18.., 1) => 0,
@@ -143,18 +161,18 @@ impl<'a> Coast<'a> {
     ) -> Option<Fill<'static>> {
         let point = (x / 2, y / 2);
         if matches!(point, (18..=19, 16..=19) | (18..=21, 26..=29))
-            && water
+            && (water || super::native_water(frame))
         {
             let mut wave = Ripples::at([x, y]);
-            let water = if y < 40 {
+            let colors = if y < 40 {
                 wave.strokes = &SWELL;
                 [[228, 228, 205], [154, 156, 134], [73, 92, 99], [55, 49, 51]]
             } else {
                 wave.strokes = if y < 55 { &CHOP } else { &LEE };
                 [[220, 246, 235], [104, 176, 174], [41, 112, 130], [31, 64, 85]]
             };
-            frame.palette = self.light.illuminate(water);
-            return Some(Fill::Lake(wave, WaterMask::OPEN));
+            frame.palette = self.light.illuminate(colors);
+            return Some(if water { Fill::Lake(wave, WaterMask::OPEN) } else { Fill::Tile });
         }
         if !matches!(point, (16..=17 | 20..=21, 16..=23))
             || !matches!(block, 0x68 | 0x6c | 0x6d | 0x6f | 0xf1)

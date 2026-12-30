@@ -2,6 +2,34 @@
 
 use super::{Pen, Point, Window, variation};
 
+// Rust-colored, wave-worn slabs at the end of the charcoal beach.
+// Let the brightest planes catch the sun above a thin wet foot.
+pub(super) fn iron_point(snow: bool, put: &mut Pen<'_>) {
+    let top = if snow { 0xf2eee3 } else { 0xd68a55 };
+    let face = if snow { 0x9d9ba9 } else { 0xac5742 };
+    for (x, y, span, height) in [
+        (3, 7, 5, 6), (10, 12, 4, 5), (5, 18, 8, 10),
+        (12, 21, 3, 4), (5, 25, 6, 8), (3, 30, 4, 4),
+    ] {
+        for row in 0..=height {
+            let cut = (height - row * 2).max(0) / 2 + i32::from(row == height);
+            for u in (-span + cut)..=(span - cut) {
+                let grain = variation(u + x, y + row);
+                let ink = if row == height || u == span - cut {
+                    0x373446
+                } else if row * 3 + u < height && grain % 8 != 1 {
+                    top
+                } else if u + row / 3 < 3 && grain % 7 != 0 {
+                    face
+                } else {
+                    0x713e41
+                };
+                put(54 * 16 + x + u, 14 * 16 + y - height + row, ink, 255);
+            }
+        }
+    }
+}
+
 const STONE: [&[u8; 11]; 8] = [
     b"....###....",
     b"..##cco##..",

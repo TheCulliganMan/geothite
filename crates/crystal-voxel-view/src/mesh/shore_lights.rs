@@ -123,6 +123,33 @@ fn headland_finish(surface: &mut SurfaceMeshData, unit: f32, deck: f32) {
     }
 }
 
+// The low store disappears when it would hide a visitor. Keep the
+// staggered courses of its sill in the ground mesh through that cutaway.
+fn store_sill(out: &mut SurfaceMeshData, bounds: [f32; 4]) {
+    let [west, east, north, south] = bounds;
+    let width = (east - west) / 8.;
+    let step = (south - north) / 7.;
+    let sandstone = [
+        [0.49, 0.36, 0.25], [0.56, 0.42, 0.30], [0.41, 0.32, 0.25],
+        [0.45, 0.34, 0.28], [0.53, 0.41, 0.33],
+    ];
+    for row in 0..7 {
+        let z = north + row as f32 * step;
+        let offset = if row % 2 == 0 { 0. } else { 0.5 };
+        for i in 0..=8 {
+            let x = west + (i as f32 - offset) * width;
+            let w = x.max(west) + 0.023 * step;
+            let e = (x + width).min(east) - 0.023 * step;
+            if e > w {
+                let shade = sandstone[(i * 3 + row * 4 + i * row) % sandstone.len()];
+                super::modeled_interiors::architecture_box(out, [
+                    w, e, 0., step * 0.032, z + step * 0.028, z + step * 0.972,
+                ], shade);
+            }
+        }
+    }
+}
+
 // The store and the beacon share a foundation and a single model node.
 // Give their triangles separate camera reveals. In particular, coming
 // down the east side of the point should only obscure the low oil store.
@@ -196,6 +223,9 @@ pub(super) fn append(
         super::modeled_interiors::architecture_box(
             &mut mesh.solid, [w, e, -0.43 * grid.tile_height, 0., n, s], base,
         );
+        if site.light == Light::SplitRock && !snow {
+            store_sill(&mut mesh.solid, [w, e, n, s]);
+        }
         let start = mesh.solid.positions.len();
         let (kit, lens, cage, deck, scale) = site.kit();
         let mut headland = SurfaceMeshData::default();
