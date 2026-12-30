@@ -1573,7 +1573,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
     let spring = stream.half_width > 0.0;
     var threads = 0.0;
     var breaker = 0.0;
-    if river || spring {
+    if (river && !spring) || (spring && distance < 0.66 + pixel) {
         // An authored waterfall reach wins over an overlapping river guide.
         let angle = (round(bearing*255.0)-128.0)*(6.2831853/127.0);
         let axis = select(vec2<f32>(cos(angle),sin(angle)),stream.course.zw,spring);
@@ -1773,7 +1773,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         // Fine crossing ripples split the silver into short illuminated
         // facets. Filter them out well before the horizon to avoid shimmer.
         var flecks = 0.0;
-        if fine > 0.0 && !river {
+        if fine > 0.0 && !river && !spring {
             flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
                 + vec2<f32>(ripple, swell) * 0.64));
         }
@@ -1783,7 +1783,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         // A facet reflecting a wall cannot also carry a bright sky fleck.
         // Keep the small breaking wave at the contact independent of this.
         let sky_fraction = 1.0 - 0.86 * reflected_edge;
-        glint *= sky_fraction * select(1.0,0.27,river);
+        glint *= sky_fraction * select(1.0,0.27,river || spring);
         color = mix(color, crest, bank_damping * silver *
             (glint * (0.35 + flecks) + fringe_light * 0.79 * sky_fraction));
     } else {
@@ -1877,6 +1877,22 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
     return result;
 }
 
+// Scroll a full strip of filaments per source loop. Wrap both lattice
+// rows before interpolation so the last row flows into the first. Each
+// sample still costs four hashes, as for the stationary bank grain.
+fn falling_sheet(x: f32, along: f32, phase: f32) -> f32 {
+    let p = vec2<f32>(x, 28.0 * fract(along / 28.0 - phase / 6.2831853));
+    let cell = floor(p);
+    let next = select(cell.y + 1.0, 0.0, cell.y >= 27.0);
+    let t = fract(p);
+    let f = t * t * (vec2<f32>(3.0) - 2.0 * t);
+    let top = mix(mineral_hash(vec3<f32>(cell, 17.0)),
+        mineral_hash(vec3<f32>(cell.x + 1.0, cell.y, 17.0)), f.x);
+    let bottom = mix(mineral_hash(vec3<f32>(cell.x, next, 17.0)),
+        mineral_hash(vec3<f32>(cell.x + 1.0, next, 17.0)), f.x);
+    return mix(top, bottom, f.y);
+}
+
 // Aerated water takes the phase of the native stream. Map distance plus
 // lost height lets a curl travel down the face without stretching into a
 // blurred patch. Integer phase rates close cleanly at the source loop.
@@ -1885,17 +1901,24 @@ fn river_froth(map: vec2<f32>, height: f32, phase: f32, pixel: f32,
     // The same signed wake that tilts the reflection parts the sheet and
     // folds foam back over its crest, even below a fully aerated drop.
     let pressure = contact.x + 0.72 * contact.y;
-    let s = map.y - height * 0.63 - pressure * 0.18;
+    // Shorten the travel time per cell toward the toe. Both ends meet
+    // the unwarped water at the same phase, even on a stepped cascade.
+    let t = clamp(reach.past_lip / max(reach.drop_length, 1.0), 0.0, 1.0);
+    let travel = reach.drop_length * 0.56 * t * (1.0 - t);
+    let s = map.y - height * 0.63 + travel - pressure * 0.18;
     let eddy = town_grain(vec2<f32>(map.x * 0.82, s * 0.49)
         + vec2<f32>(cos(phase), sin(phase)) * 0.19);
     let curl = sin(s * 2.8 + eddy * 6.8 - phase * 5.0);
-    let sway = select(0.56, 0.21, reach.spillway);
+    let sway = select(0.56, mix(0.21, 0.56, pool), reach.spillway);
     let x = map.x + (eddy - 0.5) * sway + curl * (0.023 + pool * 0.09) + 0.11 * pressure;
     // Broad channels split into faster, thinner ribbons on the way down.
     let fold = town_grain(vec2<f32>(x * 2.25, s * 0.43));
     let run = s * 2.35 - phase * 7.0 + fold * 4.3;
-    let stream = town_grain(vec2<f32>(x * 5.83, s * 0.77 + 0.33 * sin(run)));
     let fine = 1.0 - smoothstep(0.062, 0.204, pixel);
+    var stream = 0.5;
+    if fine > 0.0 {
+        stream = mix(0.5, falling_sheet(x * 5.83, s * 0.84 + 0.43 * fold, phase), fine);
+    }
     let surge = sin(run + 4.2 * stream + eddy * 3.0);
     let drift = sin(s * 5.1 - phase * 13.0 + 3.1 * fold + curl);
     let bead = smoothstep(0.44, 0.82, stream + 0.22 * surge);
@@ -3949,7 +3972,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // their white pixels become reflection/foam, never tiled paint.
                 let depth_color = terrain.water_deep.rgb * 0.72;
                 let shallow_color = mix(depth_color, terrain.water_foam.rgb, 0.22);
-                let bearing = local_bearing(map, in.uv, kind.x);
+                var bearing = 1.0;
+                if stream.half_width == 0.0 {
+                    bearing = local_bearing(map, in.uv, kind.x);
+                }
                 optics = rippled_pool_optics(map, stream, bearing, distance, depth_distance, pool_phase, water_pixel, blend,
                     depth_color, shallow_color, crest, terrain.water_style, surface.V);
             } else if terrain.cave_reveal.z < -0.5 && palette_current {
