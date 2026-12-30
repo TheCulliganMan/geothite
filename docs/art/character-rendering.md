@@ -112,6 +112,14 @@ turn more tightly than a wing or a swimming tail. The head leads the
 turn before the studio rig settles back onto its feet on land. Reduced
 motion and the seated surf mount keep the original sampled phase.
 
+When a nearby Minnesota creature looks at the player, the standing
+trainer can look back. The same unobstructed line between their eye
+heights determines the head turn and how far the trainer tips forward.
+The creature sets the timing. Turning around to face a partner that
+has already settled can earn a second look. Starting to walk, facing
+away or talking to a resident releases the pose. A creature buried in
+grass or underwater cannot draw the trainer's attention.
+
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The
 nearest walkers share the existing eight contact slots with other actors.

@@ -2082,6 +2082,7 @@ pub(crate) fn sync(
         present
     });
     let player = frame.actors.iter().find(|actor| actor.id == VisualActorId::Player);
+    let mut greeting = attention::Greeting::default();
     let mut cave_finish = None;
     let props = frame.actors.iter().map(|actor| (actor, None))
         .chain(visitors.iter().map(|entry| (&entry.actor, Some(entry))));
@@ -2336,6 +2337,10 @@ pub(crate) fn sync(
                     visitor,
                     &mut transforms,
                 );
+                if let (Some(visitor), Some(interest)) = (visitor, &skin.attention) {
+                    let cover = sighting.map_or(0., |entry| entry.cover);
+                    greeting.consider(visitor, interest, &skin.motion, cover);
+                }
                 if turn {
                     transform.rotation = Quat::from_rotation_y(skin.motion.yaw);
                 }
@@ -2886,14 +2891,26 @@ pub(crate) fn sync(
                     && previous.last_world_foot.distance_squared(world_foot)
                         <= (scale * 1.5).powi(2)
                 {
-                    let relative = nearby_player.map_or(Vec2::ZERO, |player| {
-                        (player - actor.center) / (frame.tile_size * 2.)
-                    });
+                    let subject = if actor.id == VisualActorId::Player {
+                        let talking = speech.as_ref().is_some_and(|cue| {
+                            cue.map_id == frame.map_id && cue.speaker.is_some()
+                        });
+                        if talking || person.sitting.weight > 0. || person.grip.is_some() {
+                            Default::default()
+                        } else {
+                            greeting.reply(&instance.motion)
+                        }
+                    } else {
+                        let relative = nearby_player.map_or(Vec2::ZERO, |player| {
+                            (player - actor.center) / (frame.tile_size * 2.)
+                        });
+                        trainer_motion::attention(relative, instance.motion.yaw)
+                    };
                     Some(instance.trainer.advance(
                         &previous,
                         &instance.motion,
                         actor.facing,
-                        relative,
+                        subject,
                         idle_variation(instance.idle_offset),
                         time.delta_secs(),
                     ))
@@ -3015,7 +3032,7 @@ pub(crate) fn sync(
                         &motion,
                         &motion,
                         actor.facing,
-                        Vec2::ZERO,
+                        Default::default(),
                         idle_variation(idle_offset),
                         0.,
                     );

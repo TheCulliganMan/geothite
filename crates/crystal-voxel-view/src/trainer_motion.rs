@@ -88,6 +88,7 @@ pub(super) struct TrainerMotion {
     eyes: Vec2,
     attention: Vec2,
     torso_attention: Vec2,
+    pitch: f32,
     steps: [Vec2; 2],
     speech: SpeechMotion,
 }
@@ -105,6 +106,7 @@ pub(crate) struct TrainerPose {
     eye_lead: f32,
     attention: Vec2,
     torso_attention: Vec2,
+    pitch: f32,
     steps: [Vec2; 2],
     variation: f32,
     battle: Option<VisualBattleSide>,
@@ -243,16 +245,24 @@ impl Recovery {
     }
 }
 
+/// Direction in the actor's frame. Positive pitch tips the chin down.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct LookAt {
+    pub(super) yaw: f32,
+    pub(super) pitch: f32,
+    pub(super) weight: f32,
+}
+
 // A person can briefly notice a passerby in front of them. Fade at the
 // edge of the cone instead of spinning the head when someone walks behind.
-fn attention(relative: Vec2, yaw: f32) -> Vec2 {
+pub(super) fn attention(relative: Vec2, yaw: f32) -> LookAt {
     let distance = relative.length_squared();
     if !(0.25..16.).contains(&distance) {
-        return Vec2::ZERO;
+        return LookAt::default();
     }
     let direction = angle(super::facing_yaw(relative) - yaw);
     let weight = ease((4. - distance.sqrt()) / 2.) * ease((1.55 - direction.abs()) / 0.65);
-    Vec2::new(direction.clamp(-0.45, 0.45) * weight, weight)
+    LookAt { yaw: direction.clamp(-0.45, 0.45), pitch: 0., weight }
 }
 
 impl TrainerMotion {
@@ -261,7 +271,7 @@ impl TrainerMotion {
         previous: &Motion,
         motion: &Motion,
         facing: Option<Vec2>,
-        player: Vec2,
+        subject: LookAt,
         variation: f32,
         dt: f32,
     ) -> TrainerPose {
@@ -300,7 +310,14 @@ impl TrainerMotion {
             }
         }
         self.steps = self.pivot.map_or([Vec2::ZERO; 2], |p| p.steps(motion.yaw));
-        let target = attention(player, motion.yaw);
+        let target = Vec2::new(subject.yaw, 1.) * subject.weight;
+        let pitch = subject.pitch * subject.weight;
+        if self.pitch != pitch {
+            self.pitch += (pitch - self.pitch) * (1. - (-7.2 * dt).exp());
+            if (self.pitch - pitch).abs() < 0.0005 {
+                self.pitch = pitch;
+            }
+        }
         // The eyes acquire the visitor first. Integrate all three responses
         // toward the same bearing so their differences return to zero once
         // the head and shoulders have caught up.
@@ -348,6 +365,7 @@ impl TrainerMotion {
             eye_lead: (self.eyes.x - self.attention.x) * (1. - walk),
             attention: self.attention,
             torso_attention: self.torso_attention,
+            pitch: self.pitch,
             steps: self.steps,
             variation,
             battle: None,
@@ -380,6 +398,7 @@ pub(crate) struct Gesture {
     pub(crate) look: f32,
     pub(crate) iris: f32,
     pub(crate) nod: f32,
+    pub(crate) incline: f32,
     pub(crate) shoulder: f32,
     pub(crate) reach: [f32; 2],
     pub(crate) adjust: [f32; 2],
@@ -586,7 +605,11 @@ impl TrainerPose {
         // Only the quiet adjustment beat makes contact. A point, a
         // recovery or an authored activity can use the same free hand.
         adjust[usize::from(side > 0.)] = self.at_rest() * hand;
+        // Tip the ribs a little toward a small companion. The free
+        // shoulder follows the chin while the hand stays on the strap.
+        let pitch = quiet * self.pitch * (1. - self.speech.focus);
         let mut gesture = Gesture {
+            incline: 0.21 * pitch,
             shift: (side * 0.027 * load * (1. - 0.6 * self.torso_attention.y)
                 + 0.037 * self.torso_attention.x)
                 * quiet
@@ -594,7 +617,8 @@ impl TrainerPose {
             dip: 0.009 * (4. * load * (1. - load)) + (self.steps[0].y + self.steps[1].y) * 0.24,
             look: quiet * (glance * neck + self.attention.x - follow_player),
             iris,
-            nod: quiet * (0.055 * hand + 0.035 * hold(0.54, 0.19, 1.01, 0.27) + 0.21 * notice),
+            nod: 0.79 * pitch
+                + quiet * (0.055 * hand + 0.035 * hold(0.54, 0.19, 1.01, 0.27) + 0.21 * notice),
             shoulder: quiet * (glance * follow * 0.30 + follow_player),
             reach,
             adjust,
@@ -687,6 +711,7 @@ fn battle_gesture(side: VisualBattleSide, seconds: f32, period: f32, phase: f32)
         dip: 0.024 * prepare + 0.012 * drive + 0.011 * recover + 0.008 * ready,
         shoulder,
         look: -shoulder * 0.94,
+        incline: 0.,
         nod: 0.075 * pulse(0.08, contact - 0.22, contact) - 0.048 * extend + 0.04 * recover
             - 0.02 * ready,
         iris: 0.,
@@ -825,7 +850,7 @@ mod tests {
                         let previous = motion;
                         motion.advance(Vec2::ZERO, Some(facing), 16., dt);
                         let sample =
-                            trainer.advance(&previous, &motion, Some(facing), Vec2::ZERO, 0.5, dt);
+                            trainer.advance(&previous, &motion, Some(facing), Default::default(), 0.5, dt);
                         let mut feet = rest;
                         sample.place_feet(width, 1., &mut feet);
                         let next = feet
@@ -867,7 +892,7 @@ mod tests {
                         let previous = motion;
                         motion.advance(Vec2::ZERO, Some(towards), 16., dt);
                         let sample =
-                            trainer.advance(&previous, &motion, Some(towards), Vec2::ZERO, 0., dt);
+                            trainer.advance(&previous, &motion, Some(towards), Default::default(), 0., dt);
                         let mut feet =
                             [0.085, -0.085].map(|x| (Vec3::new(x, 0., -0.052), Quat::IDENTITY));
                         sample.place_feet(1., 1., &mut feet);
@@ -906,7 +931,8 @@ mod tests {
                     } else {
                         Vec2::Y
                     };
-                    let pose = trainer.advance(&motion, &motion, None, player, 0.4, dt);
+                    let subject = super::attention(player, motion.yaw);
+                    let pose = trainer.advance(&motion, &motion, None, subject, 0.4, dt);
                     let sample = pose.gesture(frame as f32 * dt, 5.2, 0., 0.15);
                     let yaw = sign * (sample.look + sample.shoulder);
                     if frame == hz / 5 {
@@ -1009,8 +1035,8 @@ mod tests {
         }
         assert!(peak.x > 0.25 && peak.y > 0.025 && peak.z > 0.99);
         assert!(distinct > 250);
-        assert_eq!(super::attention(Vec2::Y, 0.), Vec2::ZERO);
-        assert!(super::attention(Vec2::new(1., -1.), 0.).x > 0.40);
+        assert_eq!(super::attention(Vec2::Y, 0.).weight, 0.);
+        assert!(super::attention(Vec2::new(1., -1.), 0.).yaw > 0.40);
     }
 
     #[test]
@@ -1029,7 +1055,7 @@ mod tests {
                     Vec2::NEG_X
                 };
                 motion.advance(Vec2::ZERO, Some(facing), 16., dt);
-                let pose = trainer.advance(&previous, &motion, Some(facing), Vec2::ZERO, 0.75, dt);
+                let pose = trainer.advance(&previous, &motion, Some(facing), Default::default(), 0.75, dt);
                 let sample = pose.gesture(1.5 + frame as f32 * dt, 3.7, 0., 0.22);
                 assert!(sample.signal[0] <= hand + 1e-6, "{hz}Hz hand lifted again");
                 assert!(hand - sample.signal[0] < 4.5 * dt, "{hz}Hz hand snapped");
@@ -1063,7 +1089,7 @@ mod tests {
                         &previous,
                         &motion,
                         Some(Vec2::X),
-                        Vec2::ZERO,
+                        Default::default(),
                         variation,
                         dt,
                     );
@@ -1104,7 +1130,7 @@ mod tests {
                 let previous = motion;
                 let distance = frame.min(hz) as f32 * dt * 32.;
                 motion.advance(Vec2::X * distance, Some(Vec2::X), 16., dt);
-                let sample = trainer.advance(&previous, &motion, Some(Vec2::X), Vec2::ZERO, 0., dt);
+                let sample = trainer.advance(&previous, &motion, Some(Vec2::X), Default::default(), 0., dt);
                 peak = peak.max(Vec2::new(sample.drive, -sample.drive));
                 assert_eq!(sample.steps, [Vec2::ZERO; 2]);
                 if frame == 4 * hz {
@@ -1145,7 +1171,7 @@ mod tests {
                 };
                 let previous = motion;
                 motion.advance(Vec2::ZERO, Some(facing), 16., dt);
-                let sample = trainer.advance(&previous, &motion, Some(facing), Vec2::ZERO, 0.3, dt);
+                let sample = trainer.advance(&previous, &motion, Some(facing), Default::default(), 0.3, dt);
                 idle.sample_field(rig, &gait, frame as f32 * dt, Some(sample), &mut pose);
                 for side in [0, 1] {
                     let after = gait.sole_contacts(rig, &pose, side);

@@ -257,7 +257,7 @@ impl Transition {
             let (pose, phase) = if mounted {
                 (None, motion.phase)
             } else {
-                let pose = history.advance(&previous, &motion, Some(heading), Vec2::ZERO, 0., dt);
+                let pose = history.advance(&previous, &motion, Some(heading), Default::default(), 0., dt);
                 (Some(pose), playback.sample(&previous, &motion, dt))
             };
             let frame = Frame {

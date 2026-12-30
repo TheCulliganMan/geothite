@@ -1,11 +1,12 @@
 //! Brief changes of attention in the field. Sample the player once relative
 //! to the creature's feet. Only the current render pose is modified.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::{Quat, Transform, Vec2};
 use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame};
 
+use super::trainer_motion::LookAt;
 use super::{Motion, actor_ground_point, facing_yaw, player_eye_height, resolved_footing_height};
 use crate::footing::tile_at_visual_point;
 use crate::profile::{CellShape, SolidKind, shape_for_source_on_map};
@@ -26,6 +27,7 @@ fn pulse(t: f32, start: f32, peak: f32, end: f32) -> f32 {
 #[derive(Clone, Copy)]
 pub(super) struct Visitor {
     bearing: f32,
+    cells: f32,
     lift: f32,
     strength: f32,
     mutual: f32,
@@ -82,6 +84,7 @@ impl Visitor {
         });
         Some(Self {
             bearing: facing_yaw(delta),
+            cells: distance / cell,
             lift: (eye - head).atan2(distance).clamp(-0.33, 0.59),
             strength: ease((7.8 - distance / cell) / 3.7),
             mutual,
@@ -89,9 +92,59 @@ impl Visitor {
     }
 }
 
+/// Return one nearby creature's greeting. Reuse its clear sight line
+/// and its own attention span, including the pause before a second look.
+#[derive(Default)]
+pub(super) struct Greeting {
+    priority: f32,
+    bearing: f32,
+    pitch: f32,
+    strength: f32,
+}
+
+impl Greeting {
+    pub(super) fn consider(
+        &mut self,
+        visitor: Visitor,
+        interest: &Interest,
+        motion: &Motion,
+        cover: f32,
+    ) {
+        let closeness = ease((6. - visitor.cells) / 2.5);
+        let visible = 1. - ease((cover - 0.18) / 0.42);
+        let engagement = visitor.mutual * closeness * visible * (1. - motion.walk_weight);
+        let strength = engagement * interest.look.focus;
+        // Stable while the creature turns its head. Do not switch between
+        // two neighbours according to which is further through a nod.
+        let priority = engagement / visitor.cells;
+        if strength < 0.012 || priority <= self.priority {
+            return;
+        }
+        self.priority = priority;
+        self.bearing = visitor.bearing + PI;
+        self.pitch = 0.66 * visitor.lift;
+        self.strength = strength;
+    }
+
+    pub(super) fn reply(&self, motion: &Motion) -> LookAt {
+        if self.strength == 0. {
+            return LookAt::default();
+        }
+        let yaw = (self.bearing - motion.yaw + PI).rem_euclid(TAU) - PI;
+        let rest = ease((motion.still_for - 0.10) / 0.23) * (1. - motion.walk_weight);
+        let facing = ease((1.12 - yaw.abs()) / 0.41);
+        LookAt {
+            yaw: yaw.clamp(-0.53, 0.53),
+            pitch: self.pitch,
+            weight: self.strength * rest * facing,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Look {
     watching: bool,
+    met: bool,
     age: f32,
     away: f32,
     eyes: Vec2,
@@ -172,7 +225,17 @@ impl Interest {
         }
         if strength > 0.26 && !look.watching {
             look.watching = true;
+            look.met = false;
             look.age = 0.;
+        }
+        if look.watching && !look.met && strength * mutual > 0.26 {
+            look.met = true;
+            // A partner often comes to rest behind the player. If the
+            // player turns around later, offer the quiet second look once
+            // without replaying the ear flick and nod on every pivot.
+            if look.age > 2.72 {
+                look.age = 3.2 + self.phase;
+            }
         }
         if strength > 0.10 {
             look.away = 0.;
@@ -244,6 +307,30 @@ impl Interest {
                 + radius * weight * (0.265 * gaze.x).clamp(-0.21, 0.21);
             pupil.translation.y = pupil.translation.y * (1. - track)
                 + radius * weight * (0.32 * gaze.y).clamp(-0.135, 0.135);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::math::Vec2;
+
+    use super::{Greeting, Motion};
+
+    #[test]
+    fn a_greeting_yields_to_a_step_or_turn_away() {
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
+        for pitch in [0.35, -0.14] {
+            let greeting = Greeting { strength: 1., bearing: -0.22, pitch, priority: 1. };
+            let subject = greeting.reply(&motion);
+            assert_eq!(subject.weight, 1.);
+            assert_eq!(subject.pitch, pitch);
+            assert!((subject.yaw + 0.22).abs() < 0.0001);
+            motion.still_for = 0.;
+            assert_eq!(greeting.reply(&motion).weight, 0.);
+            motion.still_for = 1.;
+            let away = Motion::new(Vec2::ZERO, Vec2::Y);
+            assert_eq!(greeting.reply(&away).weight, 0.);
         }
     }
 }

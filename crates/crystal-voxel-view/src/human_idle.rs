@@ -403,7 +403,8 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder + settle_yaw,
-                m.chest_pitch + breath * 0.014 + 0.052 * carry + delivery.map_or(0., |d| d.lean),
+                m.chest_pitch + breath * 0.014 + 0.052 * carry + gesture.incline
+                    + delivery.map_or(0., |d| d.lean),
                 -transfer * 0.28 + gesture.shift * 0.49 - support * 0.069,
             ) * pelvis.inverse(),
         );
