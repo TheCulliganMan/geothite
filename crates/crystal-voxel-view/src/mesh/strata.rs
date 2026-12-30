@@ -232,7 +232,7 @@ pub(super) fn escarpments(
     let enabled = |map: &str| {
         super::mineral_paint::local_geology(map)
             || map == "MnMankato"
-            || super::mountain_flanks::town_erratics(map).is_some()
+            || super::mountain_flanks::mapped_erratics(map).is_some()
     };
     if !enabled(&frame.map_id) && !frame.source_regions.iter().any(|r| enabled(&r.map_id))
     {

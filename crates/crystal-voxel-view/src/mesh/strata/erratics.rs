@@ -35,8 +35,8 @@ pub(super) fn place(
     // Mankato's ravines have the same isolated four-by-four drawing
     // between the trees. Keep its native height and seasonal base.
     let ravine = map == "MnMankato" && source.tileset_id.as_ref() == "johto";
-    let town = mountain_flanks::town_erratic(map, &source.tileset_id, [p.x - 2, p.y - 2]);
-    if !ravine && !town && !wooded_terraces::erratic_site(map, p) {
+    let mapped = mountain_flanks::mapped_erratic(map, &source.tileset_id, [p.x - 2, p.y - 2]);
+    if !ravine && !mapped && !wooded_terraces::erratic_site(map, p) {
         return false;
     }
     let (x, z) = (index % g.width, index / g.width);
@@ -79,7 +79,7 @@ pub(super) fn place(
     // point. Burial hides the underside on the slight grade of the walk.
     let material = if ravine {
         Habitat::Bluffs
-    } else if town && map == "MnGrandRapids" {
+    } else if mapped && map == "MnGrandRapids" {
         Habitat::Iron
     } else {
         Habitat::Granite
@@ -97,7 +97,7 @@ pub(super) fn place(
         let paint = pigment(rgb * color, normal, h, snow);
         (base * paint, ATLAS_STONE_UV)
     });
-    if ravine || town {
+    if ravine || mapped {
         scree(mesh, g, joints, index, p, snow);
     }
     true

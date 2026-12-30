@@ -119,6 +119,18 @@ pub(super) fn height(
         source.y * 0.17 - source.x * 0.04 - 31.,
     );
     let ridge = cave_cliff::slab(source.x * 0.095 - 43., source.y * 0.105 + 23.);
+    // A detached erratic rests in a shallow basin. Ease its four
+    // exposed corners down into the bank, particularly where the water
+    // prevents us from rounding the footprint horizontally.
+    if distance <= 0.
+        && let Some((_, sites)) = map.and_then(mapped_erratics)
+        && let Some(corner) = sites.iter().find_map(|&[x, z]| {
+            let offset = (source - Vec2::new(x as f32 + 2., z as f32 + 2.)).abs();
+            (offset.max_element() == 2.).then_some(offset.min_element() * 0.5)
+        })
+    {
+        return (0.22 + 0.08 * bed - 0.12 * corner * corner) * tile;
+    }
     let toe = 0.32 + bed * 0.12;
     let rise = distance * (1.40 + bed * 0.65);
     // Shape the complete body. Keeping a native two/four-tile shaft beneath
@@ -228,10 +240,10 @@ fn mankato_shelf(base: [i32; 2], point: [i32; 2]) -> Option<f32> {
     Some(heights[across as usize][along as usize])
 }
 
-// Short, free-standing beds in the city drawings. The coordinates are
-// the NW corners in the owner map. The same list controls lowering the
-// bed and seating the dimensional stone after terrace fitting.
-pub(super) fn town_erratics(map: &str) -> Option<(&'static str, &'static [[i32; 2]])> {
+// Short, free-standing beds. The coordinates are the NW corners in
+// the owner map. Lower the bed and place the stone from the same list,
+// even when the neighboring shore is outside the streamed region.
+pub(super) fn mapped_erratics(map: &str) -> Option<(&'static str, &'static [[i32; 2]])> {
     match map {
         "MnGrandRapids" => Some(("johto_modern", &[
             [12, 12], [16, 12], [16, 16],
@@ -242,14 +254,16 @@ pub(super) fn town_erratics(map: &str) -> Option<(&'static str, &'static [[i32; 
             [32, 44], [36, 44], [40, 44], [8, 48], [4, 52],
         ])),
         "MnDetroitLakes" => Some(("johto", &[[48, 48]])),
+        // The isolated boulder beside the cut tree on Birch Island.
+        "MnR08C00R00" => Some(("johto", &[[16, 40]])),
         "MnBrainerd" => Some(("johto", &[[76, 20], [76, 24], [84, 36]])),
         "MnMilleLacs" => Some(("johto", &[[36, 32], [36, 36]])),
         _ => None,
     }
 }
 
-pub(super) fn town_erratic(map: &str, sheet: &str, base: [i32; 2]) -> bool {
-    town_erratics(map).is_some_and(|(family, lots)| sheet == family && lots.contains(&base))
+pub(super) fn mapped_erratic(map: &str, sheet: &str, base: [i32; 2]) -> bool {
+    mapped_erratics(map).is_some_and(|(family, lots)| sheet == family && lots.contains(&base))
 }
 
 // Isolated shore rocks are only four source cells wide. A
@@ -287,7 +301,7 @@ pub(super) fn lakeside_outcrop(
     if map == Some("MnMankato") && cell.tileset_id.as_ref() == "johto" {
         return mankato_shelf(base, [p.x as i32, p.y as i32]);
     }
-    if town_erratic(map?, &cell.tileset_id, base) {
+    if mapped_erratic(map?, &cell.tileset_id, base) {
         // Only interior joints reach here. Carry a low ledge through
         // adjoining blocks, including the L bends at the paper mill.
         let grain = cave_cliff::slab(p.x * 0.314, p.y * 0.278);
