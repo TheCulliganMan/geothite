@@ -11,6 +11,9 @@ pub(super) mod park_garden;
 mod park_hedge_model;
 #[path = "farm_props.rs"]
 mod farm_props;
+#[path = "prairie_crossing.rs"]
+mod prairie_crossing;
+pub(super) use prairie_crossing::{crossing_source, timber_crossing};
 #[path = "field_rows.rs"]
 mod field_rows;
 #[path = "park_balustrade.rs"]
@@ -766,165 +769,6 @@ fn cherry_rail(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, u: f32, snow: bool,
     }
 }
 
-fn rail(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, u: f32, snow: bool) {
-    let wood = [0.38, 0.19, 0.08, 1.];
-    let cap = if snow {
-        [0.85, 0.92, 0.95, 1.]
-    } else {
-        [0.70, 0.43, 0.19, 1.]
-    };
-    let steps = ((b - a).length() / u / 2.).round().max(1.) as usize;
-    let points = (0..=steps)
-        .map(|i| a.lerp(b, i as f32 / steps as f32))
-        .collect::<Vec<_>>();
-    for &p in &points {
-        boxy(
-            mesh,
-            [
-                p.x - 0.10 * u,
-                p.x + 0.10 * u,
-                p.y,
-                p.y + 0.83 * u,
-                p.z - 0.10 * u,
-                p.z + 0.1 * u,
-            ],
-            wood,
-        );
-        boxy(
-            mesh,
-            [
-                p.x - 0.14 * u,
-                p.x + 0.14 * u,
-                p.y + 0.83 * u,
-                p.y + 0.93 * u,
-                p.z - 0.14 * u,
-                p.z + 0.14 * u,
-            ],
-            cap,
-        );
-    }
-    for h in [0.30, 0.66] {
-        let elevated = points
-            .iter()
-            .map(|p| *p + Vec3::Y * h * u)
-            .collect::<Vec<_>>();
-        // Use boxes for a real timber rail (not a stretched flat drawing).
-        for pair in elevated.windows(2) {
-            let x = pair[0].x.min(pair[1].x);
-            let xx = pair[0].x.max(pair[1].x);
-            let z = pair[0].z.min(pair[1].z);
-            let zz = pair[0].z.max(pair[1].z);
-            boxy(
-                mesh,
-                [
-                    x - 0.065 * u,
-                    xx + 0.065 * u,
-                    pair[0].y - 0.06 * u,
-                    pair[0].y + 0.06 * u,
-                    z - 0.065 * u,
-                    zz + 0.065 * u,
-                ],
-                cap,
-            );
-        }
-    }
-}
-
-// The native R2 crossing's original rail/board/rail source courses.
-// Every cell must agree with the authored 2D painter before we replace it.
-fn crossing_source(x: i32, y: i32, s: &VisualTileSource) -> bool {
-    if !matches!(s.tileset_id.as_ref(), "mn_prairie_kanto" | "kanto") || !(56..=71).contains(&x) {
-        return false;
-    }
-    let col = (x - 56) as u16;
-    let expected = match y {
-        44 => (0x51, 0x2a + col % 2),
-        45 => (0x51, 0x3a + col % 2),
-        46..=47 => (0x51, 0x2c),
-        48..=51 => (0x31, 0x39),
-        52..=53 => (0x77, 0x39),
-        54 => (0x77, 0x0e),
-        55 => (0x77, 0x55),
-        _ => return false,
-    };
-    (s.metatile_id, s.tile_index) == expected
-        && s.subtile_column == x.rem_euclid(4) as u8
-        && s.subtile_row == y.rem_euclid(4) as u8
-}
-fn timber_crossing(
-    mesh: &mut SurfaceMeshData,
-    west: f32,
-    north: f32,
-    base: f32,
-    u: f32,
-    snow: bool,
-) {
-    let plank = if snow {
-        [0.77, 0.85, 0.89, 1.]
-    } else {
-        [0.60, 0.35, 0.15, 1.]
-    };
-    let edge = [0.35, 0.17, 0.07, 1.];
-    // Each north/south board has the same native walk support. The gaps
-    // are seams on a dark structural backing, not new collision holes.
-    boxy(
-        mesh,
-        [
-            west,
-            west + 16. * u,
-            base - 0.15 * u,
-            base - 0.025 * u,
-            north + 2. * u,
-            north + 10. * u,
-        ],
-        edge,
-    );
-    for i in 0..16 {
-        let x = west + i as f32 * u;
-        boxy(
-            mesh,
-            [
-                x + 0.022 * u,
-                x + 0.978 * u,
-                base - 0.10 * u,
-                base,
-                north + 2. * u,
-                north + 10. * u,
-            ],
-            tint(plank, 0.94 + 0.035 * (i % 4) as f32),
-        );
-    }
-    for z in [north + 1.3 * u, north + 10.7 * u] {
-        let a = Vec3::new(west + 0.11 * u, base, z);
-        let b = Vec3::new(west + 15.89 * u, base, z);
-        rail(mesh, a, b, u * 1.12, snow);
-        for j in 0..7 {
-            let x = west + (0.2 + j as f32 * 2.2) * u;
-            let p = Vec3::new(x, base + 0.20 * u, z);
-            let q = p + Vec3::new(1.7 * u, 0.67 * u, 0.);
-            curved_tube(mesh, &[p, q], 0.065 * u, 0.065 * u, edge);
-        }
-    }
-    // Discrete pilings below the span preserve the visible open drain.
-    for x in [west + 4. * u, west + 12. * u] {
-        for z in [north + 2.35 * u, north + 9.65 * u] {
-            boxy(
-                mesh,
-                [
-                    x - 0.20 * u,
-                    x + 0.20 * u,
-                    base - 0.65 * u,
-                    base - 0.05 * u,
-                    z - 0.22 * u,
-                    z + 0.22 * u,
-                ],
-                edge,
-            );
-        }
-    }
-}
-
-
 /// Append before generic trees. The original plot identities and full
 /// native footprint must still match; no inference from palette/collision.
 pub(super) fn append(
@@ -988,39 +832,6 @@ pub(super) fn append(
         }
         claimed[i] = true;
         mesh.authored_cells[i] = Some("northstar/prairie-furrow");
-    }
-    let bridge_start = IVec2::new(56, 44);
-    if let Some(&origin) = farm.get(&bridge_start) {
-        let complete = (0..192)
-            .map(|j| bridge_start + IVec2::new(j % 16, j / 16))
-            .map(|p| {
-                farm.get(&p).copied().filter(|&i| {
-                    free(i, claimed)
-                        && mesh.authored_cells[i].is_none()
-                        && crossing_source(p.x, p.y, &cells[i].source)
-                })
-            })
-            .collect::<Option<Vec<_>>>();
-        if let Some(plot) = complete {
-            let base = mesh.footing_heights[plot[2 * 16]];
-            if (2..10).all(|row| {
-                (0..16).all(|col| (mesh.footing_heights[plot[row * 16 + col]] - base).abs() < 0.001)
-            }) {
-                let (w, _, n, _) = g.bounds(origin % g.width, origin / g.width);
-                timber_crossing(
-                    &mut mesh.solid,
-                    w,
-                    n,
-                    base,
-                    g.tile_width.min(g.tile_height),
-                    snow(frame, FARM, bridge_start),
-                );
-                for i in plot {
-                    claimed[i] = true;
-                    mesh.authored_cells[i] = Some("northstar/prairie-timber-crossing");
-                }
-            }
-        }
     }
     // The exact native R4 park route has a 5-block bridge deck and
     // two 4x4 compass tiles. Finish the authentic source plots before the

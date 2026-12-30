@@ -85,6 +85,7 @@ fn add_section(
 #[derive(Clone, Copy)]
 enum Lot {
     Bridge(Span),
+    FarmBridge,
     Return(&'static str),
     Cedar(&'static str),
     Rock(&'static str, leech_erratic::Erratic),
@@ -93,6 +94,7 @@ enum Lot {
 impl Lot {
     fn size(self) -> (usize, usize) {
         match self {
+            Self::FarmBridge => (16, 12),
             // The lower valley arch spans four bays in a single piece.
             Self::Bridge(span) => {
                 let bays = if span.map == VALLEY { span.sections as usize } else { 1 };
@@ -106,6 +108,7 @@ impl Lot {
 
     fn owner(self) -> &'static str {
         match self {
+            Self::FarmBridge => FARM,
             Self::Bridge(span) => span.map,
             Self::Return(map) => map,
             Self::Cedar(map) => map,
@@ -115,6 +118,7 @@ impl Lot {
 
     fn label(self) -> &'static str {
         match self {
+            Self::FarmBridge => "northstar/prairie-timber-crossing",
             Self::Bridge(span) if span.map == VALLEY => "northstar/valley-tied-arch",
             Self::Bridge(_) => "northstar/trestle",
             Self::Return(_) => "northstar/valley-bank-rail",
@@ -133,6 +137,7 @@ impl Lot {
         let block = s.metatile_id;
         let glyph = s.tile_index;
         match self {
+            Self::FarmBridge => super::minnesota_route_art::crossing_source(p.x, p.y, s),
             Self::Rock(map, _) => rocks::trail(map, bank, p.to_array(), block, glyph).is_some(),
             Self::Cedar(map) if map != FARM => {
                 trestles::pine_rail(map, bank, p.to_array(), block, glyph).is_some()
@@ -187,6 +192,9 @@ pub(super) fn reserve(
         let at = frame.scenery_grid_origin_at(t.column, t.row)
             + IVec2::new(t.column as i32, t.row as i32);
         let lot = match frame.scenery_map_at(t.column, t.row) {
+            // The front rail is also drawn with the field-fence glyph.
+            // Reserve the entire crossing before considering those posts.
+            FARM if at == IVec2::new(56, 44) => Lot::FarmBridge,
             FARM if t.source.tile_index == 0x0e => Lot::Cedar(FARM),
             map if map.starts_with("MnR06") && t.source.tile_index == 0x4a => {
                 let s = &t.source;
@@ -309,6 +317,11 @@ pub(super) fn append(
         };
         let out = &mut mesh.solid;
         match plot.lot {
+            Lot::FarmBridge => {
+                super::minnesota_route_art::timber_crossing(
+                    out, w, n, base, grid.tile_width.min(grid.tile_height), snow,
+                );
+            }
             Lot::Bridge(span) if span.map != VALLEY => {
                 add_section(span, plot.at.x, snow, mid, unit, out);
             }

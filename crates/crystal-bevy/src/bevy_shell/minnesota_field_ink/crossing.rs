@@ -106,23 +106,10 @@ fn plank(column: usize, row: usize, tile: &mut BattleTransitionTile) {
 /// Draw one daylight glyph only when the source still matches the crossing.
 /// The caller selects the farm map and applies the current clock lighting.
 pub(super) fn draw(x: i32, y: i32, block: u16, glyph: u8, tile: &mut BattleTransitionTile, snow: bool) -> bool {
-    if !(56..=71).contains(&x) {
+    if !crystal_core::northstar::trestles::farm_crossing(x, y, block, glyph.into()) {
         return false;
     }
     let column = (x - 56) as usize;
-    let expected = match y {
-        44 => (0x51, 0x2a + (column % 2) as u8),
-        45 => (0x51, 0x3a + (column % 2) as u8),
-        46..=47 => (0x51, 0x2c),
-        48..=51 => (0x31, 0x39),
-        52..=53 => (0x77, 0x39),
-        54 => (0x77, 0x0e),
-        55 => (0x77, 0x55),
-        _ => return false,
-    };
-    if (block, glyph) != expected {
-        return false;
-    }
     if (46..=53).contains(&y) {
         plank(column, y as usize, tile);
         if snow {

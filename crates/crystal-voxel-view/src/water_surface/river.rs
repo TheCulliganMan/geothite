@@ -261,6 +261,9 @@ pub(super) fn under_bridge(frame: &VisualWorldFrame, tile: &VisualTile) -> bool 
     let bank = s.tileset_id.as_ref();
     let block = s.metatile_id;
     match (map, bank, x, y) {
+        ("MnR02C00R00", "mn_prairie_kanto" | "kanto", 60..=67, 44..=55) => {
+            crystal_render_api::trestles::farm_crossing(x, y, block, s.tile_index)
+        }
         ("MnR03C00R00", "mn_outdoor_headwaters_stairs", 36..=47, 4..=15)
         | ("MnR05C00R02", "mn_headwaters", 40..=51, 24..=27) => {
             let left = if map == "MnR03C00R00" { 36 } else { 40 };

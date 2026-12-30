@@ -74,6 +74,26 @@ impl Span {
     }
 }
 
+/// The rail, planks and front mask of the Prairie Farm Road crossing.
+/// Coordinates are local 8-pixel cells on the farm map. Its southern
+/// posts share a glyph with the field fences away from the drain.
+pub fn farm_crossing(x: i32, y: i32, block: u16, glyph: u16) -> bool {
+    if !(56..72).contains(&x) {
+        return false;
+    }
+    let expected = match y {
+        44 => (0x51, 0x2a + x as u16 % 2),
+        45 => (0x51, 0x3a + x as u16 % 2),
+        46..=47 => (0x51, 0x2c),
+        48..=51 => (0x31, 0x39),
+        52..=53 => (0x77, 0x39),
+        54 => (0x77, 0x0e),
+        55 => (0x77, 0x55),
+        _ => return false,
+    };
+    (block, glyph) == expected
+}
+
 /// The two blocked columns occupied by a return rail. The neighboring
 /// walking lane is deliberately excluded from the vertical drawing.
 pub fn return_rail(map: &str, sheet: &str, x: i32, y: i32, block: u16, glyph: u16) -> bool {
