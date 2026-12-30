@@ -56,8 +56,10 @@ export function validateRelease(plan) {
     assert.deepEqual(plan.desktop.views, ['2d', '3d'], 'Invalid desktop renderer list');
   }
   for (const [platform, retained] of Object.entries(plan.desktop.retained ?? {})) {
-    assert.ok(platform === 'windows' || platform === 'linux');
-    assert.equal(retained.version, plan.desktop.previousVersion);
+    assert.ok(Object.hasOwn(installers, platform));
+    assert.ok(Number.isSafeInteger(retained.version) && /^[1-9]\d{9}$/.test(String(retained.version)));
+    assert.ok(retained.version <= plan.desktop.previousVersion, 'Retained platform is newer than the parent release');
+    if (retained.views !== undefined) assert.deepEqual(retained.views, ['2d', '3d']);
     assert.match(retained.rendererSha256, digest);
     assert.match(retained.manifestSha256, digest);
   }

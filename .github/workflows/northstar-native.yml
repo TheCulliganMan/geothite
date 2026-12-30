@@ -1,4 +1,4 @@
-name: Northstar build
+name: Northstar browser build
 on:
   workflow_dispatch:
     inputs:
@@ -6,10 +6,7 @@ on:
         description: Browser builds all views and audio. Renderer builds classic 2D. Voxel builds 3D and its workers and art.
         type: choice
         default: browser
-        options: [browser, renderer, voxel, audio, desktop, linux, macos, recover-apple-silicon]
-      desktop_run:
-        description: Prior desktop run with successful Linux and Intel builds for Apple Silicon recovery
-        type: string
+        options: [browser, renderer, voxel, audio]
       version:
         description: Monotonically increasing Northstar release number
         required: true
@@ -20,17 +17,14 @@ on:
         type: string
 permissions:
   contents: read
-  actions: read
 env:
   NORTHSTAR_RELEASE: ${{ inputs.version }}
-  MACOSX_DEPLOYMENT_TARGET: '12.0'
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_RELEASE_LTO: 'false'
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
   CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
 jobs:
   browser:
-    if: inputs.target == 'browser' || inputs.target == 'renderer' || inputs.target == 'voxel' || inputs.target == 'audio'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -85,271 +79,3 @@ jobs:
           path: ${{ runner.temp }}/wasm/
           if-no-files-found: error
           retention-days: 2
-  native:
-    if: inputs.target == 'desktop' || inputs.target == 'macos' || inputs.target == 'linux' || inputs.target == 'recover-apple-silicon'
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu]
-        platform: ['${{ inputs.target }}']
-        exclude:
-          - {platform: linux, target: aarch64-apple-darwin}
-          - {platform: linux, target: x86_64-apple-darwin}
-          - {platform: macos, target: x86_64-unknown-linux-gnu}
-          - {platform: recover-apple-silicon, target: x86_64-apple-darwin}
-          - {platform: recover-apple-silicon, target: x86_64-unknown-linux-gnu}
-    runs-on: ${{ matrix.target == 'aarch64-apple-darwin' && 'macos-15' || endsWith(matrix.target, '-apple-darwin') && 'macos-15-intel' || 'ubuntu-22.04' }}
-    timeout-minutes: 180
-    env:
-      BINARY: ${{ endsWith(matrix.target, '-apple-darwin') && matrix.target || 'Northstar' }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-          # Fetch the runtime rigs, paintings and furniture, skip studio films.
-          lfs: true
-          sparse-checkout: |
-            .cargo
-            art/battles
-            assets/open-models
-            assets/terrain
-            crates
-            modpacks
-            planning
-            tools
-            web-client
-      - name: Check the original desktop source before Apple Silicon recovery
-        if: inputs.target == 'recover-apple-silicon'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ inputs.desktop_run }}
-        run: |
-          set -euo pipefail
-          [[ "$RUN" =~ ^[0-9]+$ ]]
-          api="repos/$GITHUB_REPOSITORY"
-          old=$(gh api "$api/actions/runs/$RUN" | jq -er '
-            select(.path == ".github/workflows/northstar-native.yml" and
-                   .head_branch == "main" and .event == "workflow_dispatch") | .head_sha')
-          [[ "$old" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$old" != "$GITHUB_SHA" ]]; then
-            gh api "$api/compare/$old...$GITHUB_SHA" | jq -e '
-              .status == "ahead" and [.files[].filename] == [".github/workflows/northstar-native.yml"]'
-          fi
-          gh api "$api/actions/runs/$RUN/jobs" | jq -e '
-            any(.jobs[]; .name == "native (aarch64-apple-darwin, desktop)" and
-              .conclusion == "cancelled" and (.steps | length) == 0)'
-          echo "Original desktop source $old, run $RUN"
-      - name: Select the signed desktop release inputs
-        env:
-          EXPECTED: ${{ inputs.pack_sha256 }}
-        run: |
-          [[ "$NORTHSTAR_RELEASE" =~ ^[1-9][0-9]{9}$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
-          jq -e --arg raw "$EXPECTED" --arg version "$NORTHSTAR_RELEASE" \
-            '.desktop | .raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
-          jq -e '.desktop.views == ["2d", "3d"]' tools/northstar-release.json || {
-            echo 'Set desktop.views to ["2d", "3d"] in a new desktop release plan before building.' >&2
-            exit 1
-          }
-          rustup target add ${{ matrix.target }}
-      - name: Check user-local Linux installer and install build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          bash tools/test-northstar-installers.sh
-          python3 -B tools/test_northstar_updates.py
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev libxrandr-dev
-      # Reuse dependencies across revisions without saving a full target tree
-      # and its release executables for each commit.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: desktop-voxel-${{ matrix.target }}
-      - name: Reclaim unused SDKs only on a space-constrained hosted Mac
-        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
-        run: |
-          set -euo pipefail
-          df -h .
-          enough_space() {
-            df -k . | awk 'NR==2 { exit !($4 >= $2 * .15 && ($2 < 524288000 || $4 >= 104857600)) }'
-          }
-          if ! enough_space; then
-            # This is a disposable macOS desktop job. Keep the selected Xcode
-            # and all its toolchains. No simulator or Android build runs here.
-            active=$(cd "$(xcode-select -p)/../.." && pwd -P)
-            [[ "$active" == /Applications/Xcode*.app && -x "$active/Contents/Developer/usr/bin/xcodebuild" ]]
-            if [[ -d "$HOME/Library/Android/sdk" ]]; then
-              rm -rf "$HOME/Library/Android/sdk"
-            fi
-            for other in /Applications/Xcode_*.app; do
-              enough_space && break
-              [[ -d "$other" && ! -L "$other" && "$other" != "$active" && ! "$other" -ef "$active" ]] || continue
-              sudo rm -rf "$other"
-            done
-            df -h .
-            enough_space
-          fi
-      - name: Build the standalone 2D and 3D client
-        run: |
-          df -h .
-          if [[ -d target ]]; then du -sh target; fi
-          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo desktop --release -j 4 --target ${{ matrix.target }} --message-format short
-          cp target/${{ matrix.target }}/release/crystal-bevy "$BINARY"
-      - name: Test the standalone updater and controller settings
-        if: runner.os == 'Linux'
-        env:
-          RUST_MIN_STACK: '67108864'
-        run: |
-          df -h .
-          du -sh target
-          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
-            --no-default-features --features standalone,fullscreen-scaling,voxel-view \
-            -- desktop_update:: desktop_settings:: handheld_input::tests
-      - name: Verify the Linux artifact with an external pack
-        if: runner.os == 'Linux'
-        env:
-          EXPECTED: ${{ inputs.pack_sha256 }}
-        run: |
-          set -euo pipefail
-          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
-          previous=$(jq -er .desktop.previousPack tools/northstar-release.json)
-          [[ "$previous" =~ ^[0-9a-f]{64}$ ]]
-          url=https://geothite.ryanculligan.com
-          if [[ "$previous" == "$EXPECTED" ]]; then
-            curl -fsSL --retry 3 "$url/downloads/updates/$EXPECTED" -o "$RUNNER_TEMP/core-modular.crystalpack"
-          else
-            # The new feed is still private. Reproduce its exact bytes from the
-            # two public parents and pass the verified file to the Mac packager.
-            curl -fsSL --retry 3 "$url/downloads/updates/$previous" -o "$RUNNER_TEMP/previous.crystalpack"
-            curl -fsSL --retry 3 "$url/realtime-clock.browser.crystalpack" -o "$RUNNER_TEMP/previous-hosted.crystalpack"
-            echo "$previous  $RUNNER_TEMP/previous.crystalpack" | sha256sum -c -
-            df -h .
-            du -sh target
-            df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-            cargo run --locked -p crystal-assets --example pack_mille_lacs_basin -- \
-              "$RUNNER_TEMP/previous.crystalpack" "$RUNNER_TEMP/previous-hosted.crystalpack" \
-              target/standard.crystalpack target/hosted.crystalpack
-            echo "$(jq -er .hosted tools/northstar-release.json)  target/hosted.crystalpack" | sha256sum -c -
-            mv target/standard.crystalpack "$RUNNER_TEMP/core-modular.crystalpack"
-          fi
-          cd "$RUNNER_TEMP"
-          export HOME="$RUNNER_TEMP/build-home" XDG_DATA_HOME="$RUNNER_TEMP/build-data"
-          mkdir -p "$HOME"
-          cp "$GITHUB_WORKSPACE/Northstar" .
-          echo "$EXPECTED  core-modular.crystalpack" | sha256sum -c -
-          ./Northstar --check-installation | tee check.log
-          grep -Fx "Northstar release: $NORTHSTAR_RELEASE" check.log
-          grep -Fx "Northstar views: 2D + 3D" check.log
-      - name: Verify save and backup handling with the same pack
-        if: runner.os == 'Linux' && inputs.pack_sha256
-        env:
-          CRYSTAL_NORTHSTAR_TITLE_PACK: ${{ runner.temp }}/core-modular.crystalpack
-          RUST_MIN_STACK: '67108864'
-        run: |
-          cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
-            --no-default-features --features standalone,fullscreen-scaling,voxel-view \
-            -- --ignored desktop_settings_preserve_and_validate_backups
-      - name: Certify the desktop save transition before packaging
-        if: runner.os == 'Linux' && inputs.pack_sha256
-        env:
-          EXPECTED: ${{ inputs.pack_sha256 }}
-          CRYSTAL_POLISH_TARGET: ${{ runner.temp }}/core-modular.crystalpack
-          NORTHSTAR_PREVIOUS_PACK: ${{ runner.temp }}/previous.crystalpack
-          NORTHSTAR_UPGRADE_FIXTURES: ${{ runner.temp }}/upgrade-fixtures
-          RUST_MIN_STACK: '67108864'
-        run: |
-          set -euo pipefail
-          PREVIOUS=$(jq -er .desktop.previousPack tools/northstar-release.json)
-          [[ "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$EXPECTED" == "$(jq -er .desktop.raw tools/northstar-release.json)" ]]
-          if [[ "$PREVIOUS" == "$EXPECTED" ]]; then
-            check=desktop_code_update_keeps_the_existing_slot
-          else
-            check=desktop_update_imports_previous_checkpoint
-            echo "$PREVIOUS  $NORTHSTAR_PREVIOUS_PACK" | sha256sum -c -
-          fi
-          df -h .
-          du -sh target
-          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
-          test -s "$NORTHSTAR_UPGRADE_FIXTURES/current.crystalsave"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: runner.os == 'Linux' && inputs.target == 'desktop'
-        with:
-          name: verified-desktop-pack
-          path: ${{ runner.temp }}/core-modular.crystalpack
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ${{ matrix.target }}
-          path: ${{ env.BINARY }}
-          if-no-files-found: error
-          retention-days: 2
-
-  recover:
-    needs: native
-    if: inputs.target == 'recover-apple-silicon'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - name: Recover only verified sibling binaries and pack
-        if: inputs.target == 'recover-apple-silicon'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ inputs.desktop_run }}
-          EXPECTED: ${{ inputs.pack_sha256 }}
-        run: |
-          set -euo pipefail
-          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
-          for n in {1..60}; do
-            state=$(gh api "$api/jobs" --jq '.jobs[] | select(.name=="native (x86_64-apple-darwin, desktop)") | .status')
-            [[ "$state" == "in_progress" ]] || break
-            sleep 30
-          done
-          gh api "$api/jobs" | jq -e '
-            [.jobs[] | select(.conclusion == "success") | .name] | sort ==
-              ["native (x86_64-apple-darwin, desktop)", "native (x86_64-unknown-linux-gnu, desktop)"]'
-          cd "$RUNNER_TEMP"
-          gh api "$api/artifacts" > original.json
-          for pair in x86_64-apple-darwin:x86_64-apple-darwin x86_64-unknown-linux-gnu:Northstar verified-desktop-pack:core-modular.crystalpack; do
-            name=${pair%:*}
-            file=${pair#*:}
-            id=$(jq -er --arg n "$name" '[.artifacts[] | select(.name==$n and (.expired|not))] | select(length==1) | .[0].id' original.json)
-            digest=$(jq -er --arg n "$name" '.artifacts[] | select(.name==$n) | .digest' original.json)
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
-            [[ "$digest" == "sha256:$(shasum -a 256 "$name.zip" | cut -d' ' -f1)" ]]
-            [[ "$(unzip -Z1 "$name.zip")" == "$file" ]]
-            unzip -p "$name.zip" "$file" > "$file"
-            shasum -a 256 "$file"
-          done
-          echo "$EXPECTED  core-modular.crystalpack" | shasum -a 256 -c -
-          file x86_64-apple-darwin | grep -E 'Mach-O.*x86_64'
-          file Northstar | grep -E 'ELF.*x86-64'
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.target == 'recover-apple-silicon'
-        with:
-          name: x86_64-apple-darwin
-          path: ${{ runner.temp }}/x86_64-apple-darwin
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.target == 'recover-apple-silicon'
-        with:
-          name: x86_64-unknown-linux-gnu
-          path: ${{ runner.temp }}/Northstar
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.target == 'recover-apple-silicon'
-        with:
-          name: verified-desktop-pack
-          path: ${{ runner.temp }}/core-modular.crystalpack
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error

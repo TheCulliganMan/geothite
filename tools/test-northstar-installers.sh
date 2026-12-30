@@ -9,10 +9,8 @@ export HOME="$work/Deck User"
 unset XDG_DATA_HOME
 mkdir bin input
 export PATH="$work/bin:$PATH"
-# Only the Linux self-extractor is under test.
-printf '#!/bin/sh\ntouch Northstar-Windows.exe\n' > bin/makensis
-chmod +x bin/makensis
-touch input/{LICENSE,geothite.ico,geothite.png,Northstar.exe,Northstar-macOS.pkg}
+# A Linux release has no Windows or Mac inputs and needs no NSIS.
+touch input/LICENSE
 cat > client <<'EOF'
 #!/bin/sh
 set -eu
@@ -31,9 +29,9 @@ package() {
     sed "s/@VERSION@/$1/g" client > input/Northstar
     printf '%s\n' "$1" > input/core-modular.crystalpack
     printf '%s\n' "$1" > input/geothite.png
-    (cd input && sha256sum Northstar Northstar.exe Northstar-macOS.pkg core-modular.crystalpack \
-        LICENSE geothite.ico geothite.png > SHA256SUMS.txt)
-    bash "$builder" input output "${2:-$1}" > build.log
+    (cd input && sha256sum Northstar core-modular.crystalpack LICENSE geothite.png > SHA256SUMS.txt)
+    bash "$builder" input output "${2:-$1}" --linux-only > build.log
+    test "$(wc -l < output/SHA256SUMS.txt)" -eq 1
     (cd output && sha256sum --check --quiet SHA256SUMS.txt)
 }
 

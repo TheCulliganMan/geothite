@@ -929,6 +929,16 @@ directory. Keep the old download until **Continue** works in the new one.
 Changing game packs can select a separate save slot. On Linux, run the menu
 helper again if the new game folder has a different path.
 
+#### Build Northstar on your server
+
+Use [the native release guide](docs/native-releases.md) to configure the
+Linux Docker host. Run `just release-setup` once. Then `just release-mac`
+produces a universal DMG and PKG, `just release-linux` produces the Steam
+Deck installer, and `just release` builds both from the same local commit.
+No push or hosted runner is involved. `just release-dmg` packages the
+current signed Mac download without compiling. Products land in
+`target/native-release/`. Signing and staging are separate from building.
+
 #### Build and distribute
 
 With the local content pack prepared, the same commands select your current OS:

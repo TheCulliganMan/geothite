@@ -1,0 +1,124 @@
+# Build Northstar on a Linux server
+
+Run these recipes from the repository root on the signing PC. The PC sends
+local source over SSH. Docker starts a fresh Ubuntu 22.04 guest under
+QEMU/KVM on the server for each platform. The guest has no network card.
+This path needs no GitHub login, push, hosted runner, artifact or run ID.
+
+| Command | Result |
+| --- | --- |
+| `just release-setup` | Install or update the toolchain and boot it once. |
+| `just release-linux` | Build `linux/Northstar-Linux-x86_64.run` for x86-64 Linux and Steam Deck. |
+| `just release-mac` | Build `macos/Northstar-macOS.dmg`, `macos/Northstar-macOS.pkg` and the universal update launcher. |
+| `just release` | Build Linux and Mac in sequence from one source export and release number. |
+| `just release-dmg` | Make `dmg/Northstar-macOS.dmg` from the current authenticated Mac PKG on the server, without Cargo. |
+| `just release-stage linux` | Sign and stage only a new Linux release. Use `macos` or `both` for the other selections. |
+
+Paths in the table are relative to the ignored `target/native-release/`.
+Each result has a checksum list and receipt. A successful build replaces
+the selected output in place. A failed build leaves the prior result alone.
+The separate [portable desktop recipes](../README.md#build-and-distribute)
+still build for the machine running them.
+
+## Configure once
+
+The server needs x86-64 Linux, hardware virtualization with `/dev/kvm`,
+Docker with BuildKit, Bash, Python 3.10 or newer, OpenSSL 3, GNU tar and
+`flock`. The SSH account needs Docker access. Jobs use two virtual CPUs,
+4 GiB of guest RAM and a disposable swap file. Allow 72 GiB of disk
+headroom above the free-space reserve for a source build. The builder
+uses a read-only container, an unprivileged user and only the KVM device.
+It runs on demand and has no service ports or Compose dependencies.
+
+The PC needs Git, locally available LFS artwork, `just`, Python 3.10 or
+newer, OpenSSH and OpenSSL 3. Git for Windows can supply OpenSSL.
+Use the existing trusted SSH host key and noninteractive authentication.
+Put machine-specific values in the ignored `.local/native-release.json`.
+
+```json
+{
+  "server": "builder@server",
+  "expected_host": "server",
+  "root": "/absolute/path/to/geothite"
+}
+```
+
+For the managed deployment, `root` is the server directory containing
+`releases/` and the shared build lock. The builder identifies the running
+Geothite image and its matching release receipt before reading that
+release's pack, package or signed manifests. An optional `host_key_alias`
+selects a previously trusted key. Strict host checking stays enabled.
+Keep the local Ed25519 key outside the checkout. The default path is
+`~/.northstar-signing/updates.pem`. Override it with `SIGNING_KEY`.
+
+Environment overrides are `NORTHSTAR_SERVER`, `NORTHSTAR_EXPECTED_HOST`,
+`NORTHSTAR_HOST_KEY_ALIAS`, `NORTHSTAR_ROOT`, `NORTHSTAR_PACK` and
+`NORTHSTAR_SIGNING_KEY`. For a standalone Linux build host, omit `server`
+to run Docker locally. Omit `root` to build independently of a running
+service, set `NORTHSTAR_PACK` to the matching external raw pack and set the
+intended version in the [release plan](../tools/northstar-release.json).
+Repacking and staging require the managed deployment.
+
+Run `just release-setup` after changing the Dockerfile or guest scripts.
+Setup downloads the pinned base images, toolchains, Apple SDK and
+packaging tools. Go dependencies use the Go module proxy with direct VCS
+fetching disabled. Cargo uses the sparse crates.io index. A source job
+fetches locked dependencies before starting the offline guest. The registry
+cache contains dependencies only. Job disks, source and transfer files are
+temporary. The signing key never goes into the builder.
+
+## Choose the build
+
+Commit the game changes locally first. The release uses **local HEAD**,
+including its lockfile, Cargo aliases and same-revision artwork. Working
+tree game edits are excluded. The recipes use the current checkout's
+packaging scripts and record their digests separately. Missing or changed
+LFS objects fail the export without contacting a remote. The server mounts
+the active external pack read-only after checking its SHA-256. An explicit
+`NORTHSTAR_PACK` must have the same digest.
+
+The managed build uses a newer planned desktop version when present.
+Otherwise it chooses the greater of the current UTC date followed by
+`01` and the highest signed live version plus one. Keep the same commit,
+pack, release plan, toolchain and packaging code through staging. A pack
+change requires a matched site release and a verified save migration.
+
+The Mac job cross-compiles for Apple Silicon and Intel using the macOS
+SDK and LLVM. It combines the slices and applies an ad hoc signature.
+The DMG is for drag installation. Existing update clients and the public
+installer checksum contract still use the PKG. These products have no
+Developer ID signature or Apple notarization. A Linux packaging check
+cannot establish macOS launch or Gatekeeper behavior. Check the requested
+Mac candidate on a Mac before publishing it.
+
+The Linux job uses the same `cargo desktop` target features and packages
+the game as a user-local self-extractor. The installer checks the release
+number and the 2D and 3D markers before installing. For executables over
+the client's 512 MiB per-file limit, the signed feed includes a small
+launcher that checks the installer and game hashes before executing it.
+
+## Sign and stage
+
+For example, to ship the two platforms together, run
+
+```sh
+just release
+just release-stage both
+```
+
+Staging rechecks the receipts, game markers, pack and current signed feeds.
+It signs only the selected platforms on the PC, then uploads their
+installers, signed manifests and referenced blobs under the build lock.
+The server verifies the signatures and fills in unchanged platforms from
+the live release. A changed live parent invalidates the candidate.
+
+The private `native-candidate/` under the configured root contains
+`source.json`, `northstar-release.json` and a complete `downloads/`.
+It contains one installer and feed per platform and only referenced update
+blobs. The separate DMG stays on the PC. Staging never switches the live
+image. For a requested publication, use that plan and downloads directory
+together in the [guarded service rollout](deployment.md#start-or-update-the-server).
+Preserve the browser, server, mounts, pack and player guard. After the
+focused live check, keep the published release plan in sync, remove the
+private candidate and delete the matching local build products. Keep only
+the active installers, feeds, referenced blobs and required release metadata.
