@@ -159,6 +159,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
     {
         return;
     }
+    let mut inlay = super::workshops::FloorInlay::for_room(&p.map);
     for tile in frame.tiles.iter() {
         let (col, row) = (tile.column as usize, tile.row as usize);
         if col >= g.width || row >= g.height || tile.priority {
@@ -225,10 +226,16 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             ],
             [1.; 4],
         );
+        if let Some(inlay) = &mut inlay {
+            inlay.cover(sx as usize, sz as usize, col, row);
+        }
         if cable {super::link::cable_floor(mesh,g,col,row,sx as usize,sz as usize,&p.map);}
         if p.map=="MnIceCargoBasement" {
             super::marked_decks::cargo(mesh,g,col,row,sx as usize,sz as usize);
         }
+    }
+    if let Some(inlay) = inlay {
+        inlay.place(mesh, g);
     }
 }
 #[cfg(test)]

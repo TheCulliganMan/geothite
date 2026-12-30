@@ -85,6 +85,60 @@ pub(super) fn floor(map: &str, x: usize, z: usize) -> Option<u8> {
     fittings(map).map(|shop| shop.floor)
 }
 
+/// Collect the eight-pixel tiles admitted by the floor material pass. All
+/// four quarters of every square must be intact, including at the frame edge.
+pub(super) struct FloorInlay {
+    layout: workshops::Inlay,
+    covered: u64,
+    southwest: (usize, usize),
+}
+
+impl FloorInlay {
+    pub(super) fn for_room(map: &str) -> Option<Self> {
+        Some(Self {
+            layout: workshops::inlay(map)?,
+            covered: 0,
+            southwest: (0, 0),
+        })
+    }
+
+    pub(super) fn cover(&mut self, sx: usize, sz: usize, col: usize, row: usize) {
+        let Some(x) = sx.checked_sub(self.layout.x * 2) else { return };
+        let Some(z) = sz.checked_sub(self.layout.y * 2) else { return };
+        let width = self.layout.width * 2;
+        let height = self.layout.height * 2;
+        if x >= width || z >= height {
+            return;
+        }
+        if x == 0 && z + 1 == height {
+            self.southwest = (col, row);
+        }
+        self.covered |= 1 << (z * width + x);
+    }
+
+    pub(super) fn place(self, mesh: &mut TerrainMeshData, grid: &GridGeometry) {
+        if self.covered.count_ones() as usize != self.layout.width * self.layout.height * 4 {
+            return;
+        }
+        static INLAYS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        let parts = INLAYS.get_or_init(|| {
+            pieces::read(include_model!("models/northstar_furnishings/trade_inlays.glb"), 40_000)
+        });
+        let Some(piece) = parts.as_ref().and_then(|parts| parts.get(self.layout.name)) else {
+            return;
+        };
+        let (west, _, _, south) = grid.bounds(self.southwest.0, self.southwest.1);
+        housewares::place(
+            &mut mesh.solid,
+            piece,
+            Vec3::new(west, 0., south),
+            housewares::unit(grid),
+            Quat::IDENTITY,
+            false,
+        );
+    }
+}
+
 fn fixture(block: u16, x: usize, z: usize) -> bool {
     match block {
         0x04 => true,
