@@ -64,6 +64,7 @@ struct VoxelSurfaceUniform {
     water_phase: vec4<f32>,
     water_motion: vec4<f32>,
     water_contact: vec4<f32>,
+    water_chart: vec4<f32>,
     cave_exits: array<vec4<f32>, 4>,
     cave_sky: vec4<f32>,
     city_night: vec4<f32>,
@@ -995,43 +996,50 @@ struct WaterOptics {
     caustic: f32,
 }
 
-fn retained_water_height(uv: vec2<f32>, blend: f32) -> f32 {
-    let pair = textureSampleLevel(water_shore, water_shore_sampler, uv, 0.0).ba;
-    // A cascade-only phase change cannot replay the pool's last transition.
-    let transition = select(1.0,blend,terrain.water_phase.z > 0.0);
-    return (mix(pair.y, pair.x, transition)-0.5)*terrain.water_motion.z;
+struct WaterResponse {
+    slope: vec2<f32>,
+    bank: vec2<f32>,
+    focus: f32,
+    crest: f32,
 }
 
-// The same interpolated heightfield bends reflections and transmitted light.
-// The ray-footprint Jacobian approximates shallow caustic focusing, following
-// Evan Wallace's area-ratio technique, without inventing submerged geometry.
-fn retained_water_optics(map: vec2<f32>, blend: f32, depth: f32, pixel: f32) -> vec3<f32> {
-    if terrain.water_motion.z <= 0.0 { return vec3<f32>(0.0,0.0,1.0); }
-    let uv = (map-terrain.water_bounds.xy)/terrain.water_bounds.zw;
-    if min(uv.x,uv.y) < 0.0 || max(uv.x,uv.y) > 1.0 { return vec3<f32>(0.0,0.0,1.0); }
+// Use the same four filtered samples for the wave normal, the obstacle
+// normal and the short bright face of a displaced patch of water.
+fn retained_water_optics(map: vec2<f32>, blend: f32, depth: f32, pixel: f32,
+    distance: f32, flowing: bool) -> WaterResponse {
+    var field: WaterResponse;
+    let offset = abs(map - terrain.water_chart.zw);
+    let nearby = terrain.water_motion.z > 0.0 && max(offset.x,offset.y) < 24.0;
+    if !nearby && !(distance < 2.5 && (flowing || terrain.water_style.w > 0.39)) {
+        return field;
+    }
+    let uv = (map-terrain.water_bounds.xy)/max(terrain.water_bounds.zw,vec2<f32>(1.0));
+    if min(uv.x,uv.y) < 0.0 || max(uv.x,uv.y) > 1.0 { return field; }
     let texel = 1.0/vec2<f32>(textureDimensions(water_shore));
     let cell = terrain.water_bounds.zw*texel;
-    let left = retained_water_height(uv-vec2<f32>(texel.x,0.0),blend);
-    let right = retained_water_height(uv+vec2<f32>(texel.x,0.0),blend);
-    let back = retained_water_height(uv-vec2<f32>(0.0,texel.y),blend);
-    let front = retained_water_height(uv+vec2<f32>(0.0,texel.y),blend);
-    let slope = vec2<f32>(right-left,front-back)/(2.0*cell);
-    var focusing = 1.0;
-    if terrain.water_style.w < 0.39 {
-        let center = retained_water_height(uv,blend);
-        let diagonal0 = retained_water_height(uv+texel,blend);
-        let diagonal1 = retained_water_height(uv-texel,blend);
-        let curvature = vec2<f32>(left+right-2.0*center,front+back-2.0*center)/(cell*cell);
-        let cross_slope = (diagonal0+diagonal1-left-right-front-back+2.0*center)/(2.0*cell.x*cell.y);
-        // A positive footprint change spreads light; a smaller footprint
-        // focuses it. Bound folds to avoid singular white flashes.
-        let travel = (0.25+min(depth,4.0)*0.35)*(1.0-1.0/1.333);
-        let footprint = (1.0+travel*curvature.x)*(1.0+travel*curvature.y)
-            - travel*travel*cross_slope*cross_slope;
-        focusing = clamp(1.0/max(abs(footprint),0.3),0.6,2.8);
+    let left = textureSampleLevel(water_shore, water_shore_sampler, uv-vec2<f32>(texel.x,0.0),0.0);
+    let right = textureSampleLevel(water_shore, water_shore_sampler, uv+vec2<f32>(texel.x,0.0),0.0);
+    let back = textureSampleLevel(water_shore, water_shore_sampler, uv-vec2<f32>(0.0,texel.y),0.0);
+    let front = textureSampleLevel(water_shore, water_shore_sampler, uv+vec2<f32>(0.0,texel.y),0.0);
+    let gradient = vec2<f32>(right.r-left.r,front.r-back.r);
+    field.bank = gradient/max(length(gradient),0.014);
+    if !nearby { return field; }
+    // A cascade-only phase change cannot replay the last pool transition.
+    let t = select(1.0,blend,terrain.water_phase.z > 0.0);
+    let ba = vec2<f32>(t,1.0-t)*terrain.water_motion.z;
+    let resolved = 1.0-smoothstep(0.12,0.36,pixel);
+    field.slope = vec2<f32>(dot((right-left).ba,ba),dot((front-back).ba,ba))
+        * resolved/(2.0*cell);
+    field.crest = (dot((left+right+front+back).ba,ba)*0.25
+        - (128.0/255.0)*terrain.water_motion.z)*resolved;
+    // A single curvature estimate suffices in a shallow, elevated view.
+    // Skip its center tap on deep or unresolved water.
+    if terrain.water_style.w < 0.39 && depth < 3.6 && pixel < 0.23 {
+        let center = textureSampleLevel(water_shore, water_shore_sampler, uv, 0.0);
+        let laplace = dot((left+right+front+back-4.0*center).ba,ba)/(cell.x*cell.y);
+        field.focus = clamp(-laplace*(0.066+depth*0.087),-0.4,0.9)*resolved;
     }
-    let resolved = 1.0-smoothstep(0.5,1.5,max(pixel/cell.x,pixel/cell.y));
-    return vec3<f32>(slope*resolved,1.0+(focusing-1.0)*resolved);
+    return field;
 }
 
 // Contact includes fitted rock feet; broad depth tint follows actual land.
@@ -1483,12 +1491,33 @@ fn stream_at(map: vec2<f32>) -> Stream {
     return stream;
 }
 
-fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_distance: f32,
+// A short pair of advected fields avoids both accumulating shear and
+// snapping back to the same texture. Each reset occurs at zero weight.
+fn river_surface(site: vec2<f32>, velocity: vec2<f32>, phase: f32) -> vec3<f32> {
+    let scatter = town_grain(site*0.24);
+    let t = fract(phase*(8.0/6.2831853) + scatter*0.39);
+    let u = fract(t+0.5);
+    let q = site * 1.54;
+    let near = water_noise_gradient(q - velocity*((t-0.5)*3.6),42.8);
+    let far = water_noise_gradient(q - velocity*((u-0.5)*3.6) + vec2<f32>(8.1,3.4),96.3);
+    let weight = smoothstep(0.0,1.0,abs(2.0*t-1.0));
+    let sample = mix(near,far,weight);
+    return vec3<f32>((sample.x-0.5)*1.7,sample.yz);
+}
+
+fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
+    distance: f32, depth_distance: f32,
     phase: f32, pixel: f32, blend: f32,
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
-    let p = map * style.x * 1.75;
+    let site = map + terrain.water_chart.xy;
+    let p = site * style.x * 1.75;
     let lake = terrain.water_deep.w > 3.5;
+    let fen = lake && style.w < 0.31;
+    let exposed_lake = lake && style.w > 0.50;
+    let boreal = terrain.water_deep.w > 4.5;
+    let river = lake && bearing > 0.5 && bearing < 0.999;
+    let field = retained_water_optics(map,blend,depth_distance,pixel,distance,river || stream.half_width > 0.0);
     let d0 = vec2<f32>(0.940, 0.342);
     let d1 = vec2<f32>(-0.447, 0.894);
     let d2 = vec2<f32>(0.781, -0.625);
@@ -1506,6 +1535,35 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
         + (d2 * cos(c) * 0.12 + d3 * cos(d) * 0.04) * fine;
     let spring = stream.half_width > 0.0;
     var threads = 0.0;
+    var breaker = 0.0;
+    if river || spring {
+        // An authored waterfall reach wins over an overlapping river guide.
+        let angle = (round(bearing*255.0)-128.0)*(6.2831853/127.0);
+        let axis = select(vec2<f32>(cos(angle),sin(angle)),stream.course.zw,spring);
+        let wall = 1.0-smoothstep(0.08,2.25,distance);
+        let incidence = dot(field.bank,axis);
+        let lee = wall*smoothstep(0.35,0.95,incidence);
+        let tangent = axis - field.bank*(wall*incidence);
+        let curl = vec2<f32>(-field.bank.y,field.bank.x);
+        let velocity = tangent*(1.0-lee*0.80)
+            + curl*(lee*0.38*sin(phase*3.0+dot(site,vec2<f32>(1.8,1.3))));
+        let advected = river_surface(site,velocity,phase);
+        let upstream = smoothstep(0.30,0.91,-incidence);
+        let lip = 0.30+0.086*advected.x;
+        let head = (1.0-smoothstep(0.035,0.27+pixel,abs(distance-lip)))*upstream;
+        breaker = head*smoothstep(-0.21,0.64,advected.x)*fine;
+        if !spring {
+            long0 = vec3<f32>(advected.x,velocity*0.4);
+            long1 = vec3<f32>(0.0);
+            ripple = advected.x;
+            crest_field = ripple*(1.0-lee*0.8);
+            let flank = vec2<f32>(-axis.y,axis.x);
+            let shear = flank*dot(flank,advected.yz);
+            slope = (advected.yz*0.29 + shear*0.33 - velocity*0.17)*(1.0-lee*0.68)
+                + field.bank*head*0.66;
+            threads = smoothstep(0.34,0.84,advected.x)*length(velocity)*0.31;
+        }
+    }
     if spring {
         let channel = stream.course;
         let flow = channel.zw;
@@ -1532,7 +1590,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
         let central = 1.0 - smoothstep(0.57, 1.33, abs(cross) / stream.half_width);
         threads = (broken * (0.28 + 0.72 * thread) + 0.08 * smoothstep(0.12, 0.37, long1.x))
             * central * smoothstep(0.0, 1.7, stream.from_head) * fine;
-    } else if style.w > 0.25 {
+    } else if !river && style.w > 0.25 {
         // All outdoor ponds and seas share stochastic crossing wavelets.
         // Sampling global map coordinates keeps cropped region seams stable.
         // Independent seeds avoid the regular rows of a sinusoidal envelope.
@@ -1542,12 +1600,22 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
         // Short crossing waves carry the reflection. Give the two lake
         // groups comparable weights so neither dominates the highlights.
         if lake {
-            let chop0 = lake_wavelet(p,d2,3.65,-phase*5.0,47.1,footprint);
-            let chop1 = lake_wavelet(p,d3,6.20,phase*7.0,83.9,footprint);
-            slope = long0.yz * 0.12 + long1.yz * 0.13
-                + chop0.yz * 0.36 + chop1.yz * 0.34;
-            crest_field = (chop0.x + chop1.x) * 0.55;
-            ripple = crest_field;
+            // Long Superior group, open inland chop, short muted fen
+            // facets. Shelter increases toward the actual bank and reeds.
+            let fetch = smoothstep(0.12,4.6,depth_distance);
+            var chop = vec3<f32>(0.0);
+            if fine > 0.0 {
+                chop = lake_wavelet(p,d2,3.65,-phase*5.0,47.1,footprint);
+                if !fen && !boreal && footprint*6.20 < 1.05 {
+                    chop += lake_wavelet(p,d3,6.20,phase*7.0,83.9,footprint);
+                }
+            }
+            let broad = select(0.17,0.48,exposed_lake);
+            let chop_gain = select(0.37,0.21,exposed_lake);
+            slope = (long0.yz*broad + long1.yz*0.14 + chop.yz*chop_gain)
+                * mix(select(0.34,0.68,exposed_lake),1.0,fetch);
+            ripple = chop.x*0.55;
+            crest_field = select(ripple,ripple*0.45+long0.x*0.76,exposed_lake);
         } else {
             let chop0 = coastal_wave_packet(p,d2,3.10,2.30,-phase*5.0,-phase*3.0,47.1,footprint);
             let chop1 = coastal_wave_packet(p,d3,6.20,4.10,phase*7.0,phase*2.0,83.9,footprint);
@@ -1560,12 +1628,27 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
     // Capillary motion damps at the actual shore rather than clipping through
     // piers and rocks. The same retained distance field gives islands shallows.
     let strength = style.y * mix(0.35, 1.4, smoothstep(0.0, 1.2, distance));
-    let field = retained_water_optics(map,blend,depth_distance,pixel);
     let bank_damping = smoothstep(0.04,0.6,distance);
     let weather=water_cloud_cover();
-    let rain=rain_ripple(map,phase,pixel);
-    let combined_slope = slope*strength*(1.0+weather*0.28)
-        + field.xy*bank_damping*select(1.0, 0.24, spring) + rain.xy*bank_damping*0.115;
+    let rain=rain_ripple(site,phase,pixel);
+    // Resolve the blade's wet edge immediately between sparse source steps.
+    // No trailing coordinates or time functions are attached to the hull.
+    var blade = 0.0;
+    var blade_slope = vec2<f32>(0.0);
+    let delta = map-terrain.water_contact.xy;
+    if lake && terrain.water_contact.w < -0.5 && dot(delta,delta) < 0.55 {
+        let heading = -5.0-terrain.water_contact.w;
+        let back = vec2<f32>(cos(heading),sin(heading));
+        let along = dot(delta,back);
+        let cross = dot(delta,vec2<f32>(-back.y,back.x));
+        let lip = along-0.125+cross*cross*1.28;
+        let load = smoothstep(0.0,0.090,terrain.water_contact.z)*bank_damping;
+        blade = load*(1.0-smoothstep(0.021,0.14+pixel,abs(lip)))
+            *(1.0-smoothstep(0.15,0.43,abs(cross)));
+        blade_slope = back*(blade*0.26);
+    }
+    let combined_slope = slope*strength*(1.0+weather*0.28) + blade_slope
+        + field.slope*bank_damping*select(1.0,2.15,lake) + rain.xy*bank_damping*0.115;
     let normal = normalize(vec3<f32>(-combined_slope.x, 1.0, -combined_slope.y));
     let facing = clamp(dot(normal, view), 0.0, 1.0);
     let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -1579,14 +1662,13 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
-    let boreal = terrain.water_deep.w > 4.5;
-    let silver_crests = lake && terrain.water_motion.w >= 0.0 && !boreal && !spring;
+    let silver_crests = lake && terrain.water_motion.w >= 0.0 && !boreal && !fen && !spring && !river;
     let ridge = smoothstep(select(0.72, 0.26, silver_crests), select(0.97, 0.65, silver_crests), crest_field);
     var glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
     let rock_contact = smoothstep(0.05, 0.75, depth_distance - distance);
     var lake_focus = 0.0;
     if lake {
-        let shelf = lake_shelf(map, optical_path, refracted, swell, ripple, pixel);
+        let shelf = lake_shelf(site, optical_path, refracted, swell, ripple, pixel);
         lake_focus = shelf.w * bank_damping;
         // Wet shadow at the actual bank, then a thin line of surf on the
         // lake side. The incoming swell pushes the line up the shoal.
@@ -1595,8 +1677,11 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
         let feather = clamp(pixel * 1.3, 0.065, 0.24);
         let lace = 1.0 - smoothstep(0.025, feather + 0.065, abs(distance - lap));
         let windbreak = town_grain(p * 1.91 + vec2<f32>(sin(phase), cos(phase))*0.17);
-        let wash = lace * smoothstep(0.40, 0.82, breakup*0.53 + windbreak*0.47 + ripple * 0.12)
-            * (1.0 - rock_contact * 0.79);
+        let impact = smoothstep(0.04,0.59,long0.x+long1.x*0.35);
+        let face = smoothstep(-0.18,0.82,-dot(field.bank,d0));
+        let exposure = select(0.21,face*1.55,exposed_lake);
+        let wash = lace * smoothstep(0.37, 0.78, breakup*0.53 + windbreak*0.47 + ripple * 0.12)
+            * impact * exposure * (1.0 - rock_contact * 0.79);
         color = shelf.rgb * mix(0.49, 1.0, smoothstep(0.0, lip, distance));
         // Trace the reflected view toward the nearby bank. The two distance
         // channels distinguish a solid shore from narrow rocks and pilings.
@@ -1619,7 +1704,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
             let weight = clamp(0.46 + ripple * 0.29 + fresnel * 0.47 + 0.18 * vertical, 0.0, 0.84);
             color = mix(color, reflected_bank * crest, cover * weight);
         }
-        if boreal && distance < 7.7 {
+        if boreal && distance < 7.7 && pixel < 0.22 {
             // Trace two longer rays into the real bank mask. The higher
             // canopy shelters the edge of the island. A dry pier on its
             // own is too narrow to produce a stripe of forest.
@@ -1639,7 +1724,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
         // facets. Filter them out well before the horizon to avoid shimmer.
         let flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
             + vec2<f32>(ripple, swell) * 0.64));
-        let silver = select(select(0.12, 0.095 + style.y * 0.65, silver_crests), 0.065, boreal);
+        let silver = select(select(0.12, 0.095 + style.y * 0.65, silver_crests), 0.045, boreal || fen);
         let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks;
         // A facet reflecting a wall cannot also carry a bright sky fleck.
         // Keep the small breaking wave at the contact independent of this.
@@ -1697,11 +1782,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
     var rock_foam = 0.0;
     var reflected_slope = vec2<f32>(0.0);
     if style.w > 0.39 && rock_contact > 0.0 && distance < 0.85 {
-        let h = 0.18;
-        let gradient = vec2<f32>(
-            shore_distances(map + vec2<f32>(h,0.0)).x - shore_distances(map - vec2<f32>(h,0.0)).x,
-            shore_distances(map + vec2<f32>(0.0,h)).x - shore_distances(map - vec2<f32>(0.0,h)).x);
-        let outward = gradient / max(length(gradient), 0.0001);
+        let outward = field.bank;
         let exposed = smoothstep(-0.45, 0.65, -dot(outward, d0));
         let arrival = smoothstep(-0.40, 0.72, long0.x + long1.x * 0.30);
         let spread = mix(0.10, 0.42, arrival) * mix(0.65, 1.0, exposed);
@@ -1711,14 +1792,24 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
             + vec2<f32>(sin(phase * 2.0), cos(phase * 2.0)) * 0.30);
         let broken = smoothstep(0.23, 0.66, lace + arrival * 0.14);
         rock_foam = sheet * broken * mix(0.30, 1.0, exposed)
-            * mix(0.45, 1.0, arrival) * rock_contact;
+            * arrival * rock_contact;
         // A single short, breaking face replaces the incident normal only
         // near the contact; it never displaces the level swimming surface.
         reflected_slope = outward * (arrival - 0.35) * sheet * exposed * 0.12;
         color = mix(color, crest, rock_foam * min(style.z * select(1.7, 0.75, lake), 0.88));
     }
-    if spring {
-        color = mix(color, crest, threads * bank_damping * 0.38);
+    if spring || river {
+        color = mix(color, crest, (threads*0.38+breaker*0.64)*bank_damping);
+    }
+    if lake {
+        // Both faces share the same retained slopes that tilt the sky.
+        // Preserve a narrow dark trough in overcast and in the reed shadow.
+        let facet = dot(field.slope,vec2<f32>(0.42,-0.91));
+        let rise = smoothstep(0.004,0.040,field.crest+facet*0.32);
+        let trough = smoothstep(0.003,0.035,-field.crest-facet*0.22);
+        color *= 1.0-trough*bank_damping*0.30;
+        let silver = rise*(0.21+breakup*0.28)*bank_damping;
+        color = mix(color,crest,clamp(silver+blade*0.76,0.0,0.85));
     }
     var result: WaterOptics;
     result.color = color;
@@ -1726,7 +1817,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, distance: f32, depth_dist
     result.fresnel = (0.02 + 0.98 * pow(1.0 - clamp(dot(result.normal, view), 0.0, 1.0), 5.0))
         * (1.0 - rock_foam * 0.75);
     result.glint = glint;
-    result.caustic = (field.z-1.0)*shallows*bank_damping*0.30 + lake_focus;
+    result.caustic = field.focus*shallows*bank_damping*0.30 + lake_focus;
     return result;
 }
 
@@ -3445,7 +3536,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let pixel = max(length(uv_dx),length(uv_dy));
         // These coordinates belong to the basin. A river current on the
         // surrounding map must not run through the fountain.
-        let optics = rippled_pool_optics(local, Stream(), edge, depth, phase, pixel, blend,
+        let optics = rippled_pool_optics(local, Stream(), 1.0, edge, depth, phase, pixel, blend,
             vec3<f32>(0.025,0.14,0.19),vec3<f32>(0.15,0.39,0.36),
             vec3<f32>(0.62,0.78,0.72),vec4<f32>(1.2,0.12,0.0,0.28),surface.V);
         let radius = max(length(local),0.001);
@@ -3783,25 +3874,25 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // their white pixels become reflection/foam, never tiled paint.
                 let depth_color = terrain.water_deep.rgb * 0.72;
                 let shallow_color = mix(depth_color, terrain.water_foam.rgb, 0.22);
-                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, kind.x, distance, depth_distance, pool_phase, water_pixel, blend,
                     depth_color, shallow_color, crest, terrain.water_style, surface.V);
             } else if terrain.cave_reveal.z < -0.5 && palette_current {
                 // Only the authenticated pool consumes the live wave phase.
                 // The shallows pick up the local lamp colour around islands
                 // and piers as well as along the outer wall.
-                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, kind.x, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep, mix(deep, crest, 0.34), crest, terrain.water_style, surface.V);
                 let caustic = optics.caustic * exp(-depth_distance * 0.52);
                 let meniscus = 1.0 - smoothstep(0.04, 0.16, distance);
                 optics.color += crest * (0.52 * caustic + 0.13 * meniscus);
             } else if tohjo_water && palette_current {
-                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, kind.x, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep * 0.88, mix(deep, crest, 0.10), crest, terrain.water_style, surface.V);
             } else if indoor_pool {
                 // The authenticated Cerulean pool uses short, low ripples and
                 // shallow caustics. Keep its blue pool pigment and quiet indoor
                 // reflections; it receives neither coastal wash nor cloud sheen.
-                optics = rippled_pool_optics(map, stream, distance, depth_distance, pool_phase, water_pixel, blend,
+                optics = rippled_pool_optics(map, stream, kind.x, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep_hint, shallow_hint, crest_hint, terrain.water_style, surface.V);
             } else {
                 optics = pool_optics(map, distance, depth_distance, deep, pool_tone, crest,

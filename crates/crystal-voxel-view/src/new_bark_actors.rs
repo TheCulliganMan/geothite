@@ -48,6 +48,7 @@ pub(crate) struct ModeledActor;
 // Presentation scale belongs to the player identity, not its sprite source:
 // NPCs using the same trainer art keep their authored stature.
 const PLAYER_PRESENTATION_SCALE: f32 = 1.25;
+const MODEL_CLEARANCE: f32 = 0.04;
 
 pub(crate) fn character_scale(actor: &VisualActor, tile_height: f32) -> f32 {
     tile_height
@@ -1529,7 +1530,7 @@ fn model_transform(
     // Source OAM bottoms are tile edges, not the ground root of a 3D body.
     Transform::from_translation(visual_point_to_voxel(
         actor_ground_point(frame, actor),
-        height + 0.04,
+        height + MODEL_CLEARANCE,
     ))
     .with_rotation(Quat::from_rotation_y(yaw))
     .with_scale(Vec3::splat(scale))
@@ -2660,17 +2661,10 @@ pub(crate) fn sync(
             town_props,
             people_gpu,
             field_materials,
-            shadow_material,
             ..
         } = &mut *state;
         let boat_meshes = paddling.then(|| {
-            canoe_meshes.get_or_insert_with(|| {
-                canoe::BoatMeshes::new(
-                    &mut meshes,
-                    &material,
-                    shadow_material.as_ref().expect("contact material"),
-                )
-            })
+            canoe_meshes.get_or_insert_with(|| canoe::BoatMeshes::new(&mut meshes, &material))
         });
         if let Some(instance) = instances.get_mut(&actor.id) {
             let previous = instance.motion;
@@ -2741,7 +2735,7 @@ pub(crate) fn sync(
                             let level = transforms.get(instance.entity)
                                 .map_or(height + 0.04, |root| root.translation.y - bench);
                             let bank = canoe::Bank::new(&previous, level, stroke);
-                            boat.leave(bank, &mut commands);
+                            boat.leave(bank);
                         }
                         let exit = boat.landing(&instance.motion, height + 0.04, scale, t);
                         boat.show_landing(exit, person.model_scale, &mut commands, &mut materials);
@@ -2764,6 +2758,8 @@ pub(crate) fn sync(
                     boat.show_launch(crossing, &mut commands, &mut materials);
                     Some(boat.advance(
                         &instance.motion,
+                        world_foot - previous.last_world_foot,
+                        scale,
                         cast.is_some(),
                         time.delta_secs(),
                         reduce_motion,
@@ -2811,6 +2807,10 @@ pub(crate) fn sync(
                     );
                     next.scale.x *= crate::npc_appearance::look(kind).width;
                     if let Some(stroke) = person.canoe {
+                        if let Some(boat) = &instance.canoe {
+                            let offset = boat.offset();
+                            next.translation += Vec3::new(offset.x, 0., -offset.y);
+                        }
                         stroke.float_rider(&mut next, scale);
                     } else if let Some(ride) = person.bicycle {
                         next.rotation *= Quat::from_rotation_z(-ride.bank);

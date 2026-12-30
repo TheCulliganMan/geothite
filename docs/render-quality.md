@@ -191,9 +191,9 @@ shader removes this physical intensity from its normalized diffuse/reflection
 samples. The [Pokémon lighting review](art/pokemon-lighting-fidelity.md) records
 matched native comparisons, night/water controls and coverage limits.
 
-Regional outdoor water uses four crossing wave slopes for reflection normals,
-blue depth absorption, pale cyan shallows, broken shoreline wash and subtle
-shallow-water caustics. On Leech Lake and Mille Lacs, overlapping cedar boards
+Regional outdoor water combines broad wave slopes, filtered capillary
+ripples, depth absorption, broken shoreline wash and shallow caustics.
+On Leech Lake and Mille Lacs, overlapping cedar boards
 darken toward the foot of each pier. Ripples catch the warmer dry edges and
 lose their sky glints as they turn toward the timber. This uses separate
 contact and land distances so a dock can reflect over deep water.
@@ -218,12 +218,13 @@ and the use of different ripple scales in
 
 Regional outdoor water also uses a damped Rust heightfield inspired by
 [Evan Wallace's WebGL Water](https://madebyevan.com/webgl-water/). Surf restores
-the old displaced volume and depresses the new foot position; the resulting
-waves propagate, reflect at banks and decay. Small source-clocked disturbances
-seed ambient ripples. A stationary swimmer adds no further disturbance. The
-field retains heights and velocities in world coordinates across grid changes,
-and dry or unavailable cells block propagation. Work is bounded to 512×512
-samples at four samples per source cell; larger grids keep procedural waves.
+the old displaced volume and depresses the new foot position. On the
+[North Star lakes](art/north-star-water.md) the rendered hull and immersed
+blade drive separate pressures. A moving window of up to 48 × 48 source
+cells at four samples per axis carries the two heights and vertical velocity
+across overlapping terrain and reciprocal map connections. Dry or unavailable
+samples block propagation. Minnesota wind and rain use the surface shader,
+so the local grid can sleep once the wake has settled.
 
 The existing shoreline image retains its exact RG distances and stores current
 and previous optical heights in BA. The shader interpolates those heights,

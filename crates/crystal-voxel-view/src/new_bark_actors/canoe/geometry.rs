@@ -1,6 +1,5 @@
-//! Shared canoe paint, hand-carved paddle and water effects.
+//! Shared canoe paint and hand-carved paddle.
 mod hull;
-mod water;
 
 use bevy::prelude::Vec3;
 
@@ -8,7 +7,6 @@ use crate::bicycle::{self, PaddleStroke};
 use crate::mesh::SurfaceMeshData;
 
 pub(super) use hull::hull;
-pub(super) use water::{eddy, wake};
 
 type Paint = [f32; 4];
 
@@ -115,9 +113,7 @@ mod tests {
         let hull = super::hull();
         assert!(hull.positions.iter().any(|p| p[1] < 0.));
         assert!(hull.positions.iter().any(|p| p[1] > 0.4));
-        let wake = super::wake();
-        assert!(wake.normals.iter().all(|n| n[1] > 0.99));
-        for mesh in [hull, wake, super::eddy(), super::paddle()] {
+        for mesh in [hull, super::paddle()] {
             for triangle in mesh.indices.chunks_exact(3) {
                 let point = |i: usize| Vec3::from_array(mesh.positions[triangle[i] as usize]);
                 let normal = Vec3::from_array(mesh.normals[triangle[0] as usize]);

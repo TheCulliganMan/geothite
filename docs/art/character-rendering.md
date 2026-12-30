@@ -270,11 +270,13 @@ The lower hand slides up the shaft for reach. The trainer sweeps from bow
 to stern to turn away from the paddle, or from stern to bow to turn toward
 it. The blade leaves a ripple without a forward wake.
 
-The rider and hull rock around the waterline together. The wake stays
-level and the blade leaves a short ripple at its intersection with the
-water. Releasing movement lets an immersed blade finish the pull.
-Reduced motion holds the paddle still and hides the foam. Casting keeps
-the same seated stance with the paddle stowed aft.
+The rider and hull rock around the waterline together. The field renderer
+uses that same roll and lift when it finds the blade's intersection with
+the water. The bow, stern and blade feed the map's ripple field. When
+movement stops, the hull glides the last fraction of a tile to its
+published position and an immersed blade finishes its pull. Reduced
+motion holds the paddle still and suppresses canoe impulses. Casting
+keeps the same seated stance with the paddle stowed aft.
 
 During launch the paddle rests on the rail until the trainer can reach
 it. At the bank the hull starts from the last water position. The rider
@@ -301,7 +303,8 @@ cargo run --locked -p crystal-voxel-view --features people-review \
 To see the rider release the controls mid-pull, replace the stride setting
 with `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=1` and
 `CRYSTAL_PEOPLE_REVIEW_MOTION=stop`. Omit the final cycle phase. The eight
-poses follow one continuous stroke history, including the fading wake.
+poses follow one continuous stroke history. The plane on the sheet
+shows blade clearance. Only the field renderer has the water simulation.
 Use `turn` and `turn-right` for the two stationary sweeps. The canoe also
 accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `reverse` and `land`.
 

@@ -1,5 +1,6 @@
 //! A canoe shares its rider's interpolated position, turn and visibility.
-//! The paddle follows the hands. Foam stays on the water as the boat rocks.
+//! The same stroke drives the hands, paddle and waterline contact.
+mod contact;
 mod geometry;
 mod landing;
 
@@ -10,10 +11,9 @@ pub(crate) use landing::Landing;
 use std::f32::consts::TAU;
 
 use bevy::camera::visibility::RenderLayers;
-use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::{
     Assets, Commands, DetectChangesMut, Entity, Handle, Mesh, Mesh3d, MeshMaterial3d, Query,
-    Quat, StandardMaterial, Transform, Vec3, With,
+    Quat, StandardMaterial, Transform, Vec2, Vec3, With,
 };
 
 use super::mount_paint::MountPaint;
@@ -24,10 +24,7 @@ use crate::bicycle::PaddleStroke;
 pub(crate) struct BoatMeshes {
     hull: Handle<Mesh>,
     paddle: Handle<Mesh>,
-    wake: Handle<Mesh>,
-    eddy: Handle<Mesh>,
     paint: Handle<StandardMaterial>,
-    foam: Handle<StandardMaterial>,
 }
 
 /// The same solo canoe as the rider's, empty with a paddle laid across
@@ -65,18 +62,11 @@ pub(super) fn resting_stroke() -> PaddleStroke {
 }
 
 impl BoatMeshes {
-    pub(crate) fn new(
-        meshes: &mut Assets<Mesh>,
-        paint: &Handle<StandardMaterial>,
-        foam: &Handle<StandardMaterial>,
-    ) -> Self {
+    pub(crate) fn new(meshes: &mut Assets<Mesh>, paint: &Handle<StandardMaterial>) -> Self {
         Self {
             hull: meshes.add(geometry::hull().into_mesh()),
             paddle: meshes.add(geometry::paddle().into_mesh()),
-            wake: meshes.add(geometry::wake().into_mesh()),
-            eddy: meshes.add(geometry::eddy().into_mesh()),
             paint: paint.clone(),
-            foam: foam.clone(),
         }
     }
 
@@ -86,16 +76,14 @@ impl BoatMeshes {
         commands: &mut Commands,
         root: Entity,
         rider: &mut crate::open_people_skin::Person,
-        frame: WaterPose,
+        stroke: PaddleStroke,
         boarding: Option<f32>,
         materials: &mut Assets<StandardMaterial>,
     ) {
-        rider.start_field_action(Some(frame.stroke), None, commands);
+        rider.start_field_action(Some(stroke), None, commands);
         let mut boat = self.spawn(commands, root, rider.model_scale, false, boarding);
         boat.show_launch(boarding, commands, materials);
-        commands.entity(boat.paddle).insert(paddle_pose(frame.stroke, false));
-        commands.entity(boat.wake).insert(frame.wake);
-        commands.entity(boat.eddy).insert(frame.eddy);
+        commands.entity(boat.paddle).insert(paddle_pose(stroke, false));
     }
 
     pub(super) fn spawn(
@@ -126,30 +114,15 @@ impl BoatMeshes {
                 MeshMaterial3d(self.paint.clone()),
                 paddle_pose(resting_stroke().pickup(boarding), casting),
                 ModeledActor,
-                layer.clone(),
+                layer,
             ))
             .id();
-        let mut foam = |mesh: &Handle<Mesh>| {
-            commands.spawn((
-                Mesh3d(mesh.clone()),
-                MeshMaterial3d(self.foam.clone()),
-                submerged(),
-                NotShadowCaster,
-                NotShadowReceiver,
-                ModeledActor,
-                layer.clone(),
-            ))
-            .id()
-        };
-        let wake = foam(&self.wake);
-        let eddy = foam(&self.eddy);
-        commands.entity(hull).add_children(&[paddle, wake, eddy]);
+        commands.entity(hull).add_child(paddle);
         commands.entity(rider).add_child(hull);
         Boat {
             hull,
             paddle,
-            wake,
-            eddy,
+            glide: None,
             paint: MountPaint::new(self.paint.clone()),
             cycle: Cycle::default(),
             departure: None,
@@ -160,8 +133,7 @@ impl BoatMeshes {
 pub(super) struct Boat {
     hull: Entity,
     paddle: Entity,
-    wake: Entity,
-    eddy: Entity,
+    glide: Option<Vec2>,
     paint: MountPaint,
     cycle: Cycle,
     departure: Option<Box<Bank>>,
@@ -175,6 +147,8 @@ impl Boat {
     pub(super) fn advance(
         &mut self,
         motion: &Motion,
+        travel: Vec2,
+        scale: f32,
         casting: bool,
         dt: f32,
         reduced: bool,
@@ -186,15 +160,16 @@ impl Boat {
             // on the grip that will appear when those commands are applied.
             return resting_stroke().pickup(boarding);
         };
-        let frame = self.cycle.advance(motion, dt, reduced || casting, boarding);
-        paddle.set_if_neq(paddle_pose(frame.stroke, casting));
-        if let Ok(mut eddy) = transforms.get_mut(self.eddy) {
-            eddy.set_if_neq(frame.eddy);
+        let cut = !travel.is_finite() || travel.length_squared() > (1.5 * scale).powi(2);
+        let still = reduced || casting || cut;
+        if still || boarding.is_some() {
+            self.glide = None;
+        } else {
+            self.follow(travel, scale, dt);
         }
-        if let Ok(mut wake) = transforms.get_mut(self.wake) {
-            wake.set_if_neq(frame.wake);
-        }
-        frame.stroke
+        let stroke = self.cycle.advance(motion, dt, still, boarding);
+        paddle.set_if_neq(paddle_pose(stroke, casting));
+        stroke
     }
 }
 
@@ -208,36 +183,12 @@ fn paddle_pose(stroke: PaddleStroke, casting: bool) -> Transform {
     }
 }
 
-/// One instant of the seated pose and its water contact in hull space.
-#[derive(Clone, Copy)]
-pub(crate) struct WaterPose {
-    pub(crate) stroke: PaddleStroke,
-    wake: Transform,
-    eddy: Transform,
-}
-
-impl WaterPose {
-    #[cfg(feature = "people-review")]
-    pub(crate) fn at_phase(phase: f32, effort: f32) -> Self {
-        // Reconstruct the brief wake behind a lifted blade for a single
-        // pose as well as for a continuous history.
-        let mut cycle = Cycle::default();
-        for i in (1..=12).rev() {
-            let past = PaddleStroke::sample(phase - i as f32 * TAU / 60., effort);
-            cycle.wash.advance(past.immersion(), 1. / 60.);
-        }
-        let stroke = PaddleStroke::sample(phase, effort);
-        cycle.water_pose(stroke, effort, 4., 1. / 60.)
-    }
-}
-
 #[derive(Default)]
 pub(super) struct Cycle {
     phase: f32,
     effort: f32,
     pulling: bool,
     sweep: Option<Sweep>,
-    wash: Eddy,
 }
 
 /// A pivot starts from the quiet hold. The ordinary forward stroke can
@@ -285,11 +236,11 @@ impl Cycle {
         dt: f32,
         still: bool,
         boarding: Option<f32>,
-    ) -> WaterPose {
+    ) -> PaddleStroke {
         let dt = dt.clamp(0., 0.1);
         if still {
             *self = Self::default();
-            return self.water_pose(resting_stroke(), 0., 0., dt);
+            return resting_stroke();
         }
         if self.sweep.is_none() && motion.turn_lead.abs() > 0.08
             && motion.walk_weight == 0. && self.effort == 0.
@@ -325,54 +276,9 @@ impl Cycle {
             stroke = sweep.pose(stroke);
         }
         let stroke = stroke.steer(motion.turn_lead, self.effort).pickup(boarding);
-        let push = boarding.map_or(1., |t| {
-            let t = ((t - 0.35) / 0.46).clamp(0., 1.);
-            t * t * (3. - 2. * t)
-        });
-        self.water_pose(stroke, push * motion.walk_weight, motion.speed, dt)
+        self.pulling = stroke.immersion(0.).is_some();
+        stroke
     }
-
-    fn water_pose(&mut self, stroke: PaddleStroke, weight: f32, speed: f32, dt: f32) -> WaterPose {
-        let contact = stroke.immersion();
-        self.pulling = contact.is_some();
-        let eddy = self.wash.advance(contact, dt);
-        let wake = wake_transform(weight, speed, self.wash.strength);
-        WaterPose {
-            stroke,
-            wake: stroke.water_plane(wake),
-            eddy: stroke.water_plane(eddy),
-        }
-    }
-}
-
-#[derive(Default)]
-struct Eddy {
-    center: Vec3,
-    strength: f32,
-}
-
-impl Eddy {
-    fn advance(&mut self, contact: Option<(Vec3, f32)>, dt: f32) -> Transform {
-        if let Some((center, depth)) = contact {
-            self.center = center;
-            self.strength = self.strength.max((depth / 0.112).min(1.).sqrt());
-        } else if self.strength > 0. {
-            // Leave a short curl behind the blade when it clears the water.
-            self.center.z -= dt * 0.84;
-            self.strength = (self.strength - dt * 5.4).max(0.);
-        }
-        if self.strength < 0.005 {
-            return submerged();
-        }
-        let radius = self.strength;
-        Transform::from_translation(self.center + Vec3::Y * 0.019)
-            .with_scale(Vec3::new(radius, 1., radius))
-    }
-}
-
-fn submerged() -> Transform {
-    // Park the foam below the water without a singular scale matrix.
-    Transform::from_xyz(0., -0.12, 0.)
 }
 
 // Measured travel is already filtered and divided by rider scale. An
@@ -380,20 +286,6 @@ fn submerged() -> Transform {
 fn paddle_power(speed: f32) -> f32 {
     let t = ((speed - 6.) / 5.5).clamp(0., 1.);
     t * t * (3. - 2. * t)
-}
-
-fn wake_transform(weight: f32, speed: f32, pressure: f32) -> Transform {
-    if weight < 0.005 {
-        return submerged();
-    }
-    // Linear shrinkage hides most of the curved ribbons under the hull in
-    // one tick. Let them taper in more slowly, especially aft of the seat.
-    let decay = weight.sqrt().sqrt();
-    let power = paddle_power(speed);
-    let spread = decay * (0.935 + 0.013 * speed.min(7.) + 0.052 * pressure + 0.086 * power);
-    let trail = decay * (0.98 + 0.035 * pressure + 0.068 * power);
-    Transform::from_xyz(0., 0.017, -0.072 * power * decay)
-        .with_scale(Vec3::new(spread, 1., trail))
 }
 
 #[cfg(test)]
@@ -416,19 +308,17 @@ mod tests {
             let dt = 1. / 60.;
             for _ in 0..50 {
                 motion.advance(Vec2::ZERO, Some(Vec2::X * side), 1.25, dt);
-                let frame = cycle.advance(&motion, dt, false, None);
-                // Only the paddle makes ripples during a stationary turn.
-                assert!(frame.wake.translation.y < 0.);
-                if let Some((center, _)) = frame.stroke.immersion() {
-                    assert!(frame.eddy.translation.y > 0.);
+                let stroke = cycle.advance(&motion, dt, false, None);
+                if let Some((center, depth)) = stroke.immersion(0.) {
+                    assert!(depth > 0. && center.x > 0.);
                     contacts.push(side * center.z);
                 }
             }
             assert!(contacts.len() >= 5);
             assert!(contacts.last().expect("blade exit") - contacts[0] > 0.35);
             let end = cycle.advance(&motion, dt, false, None);
-            assert_eq!(end.stroke.paddle_transform(), resting_stroke().paddle_transform());
-            assert!(end.eddy.translation.y < 0.);
+            assert_eq!(end.paddle_transform(), resting_stroke().paddle_transform());
+            assert!(end.immersion(0.).is_none());
         }
     }
 
@@ -452,7 +342,7 @@ mod tests {
             assert_eq!(rider.kind, kind);
             assert!(rider.person.canoe.is_some());
             let boat = rider.canoe.as_ref().expect("start afloat");
-            let (hull, paddle, wake, eddy) = (boat.hull, boat.paddle, boat.wake, boat.eddy);
+            let (hull, paddle) = (boat.hull, boat.paddle);
             let rest = *app.world().get::<Transform>(paddle).expect("paddle");
             let root = rider.entity;
             let facing = app.world().get::<Transform>(root).expect("rider").rotation;
@@ -477,14 +367,9 @@ mod tests {
                 facing
             );
             assert_ne!(app.world().get::<Transform>(paddle), Some(&rest));
-            assert!(
-                app.world()
-                    .get::<Transform>(wake)
-                    .expect("wake")
-                    .translation
-                    .y
-                    > 0.
-            );
+            let actors = app.world().resource::<ModeledActors>();
+            let frame = app.world().resource::<VisualWorldFrame>();
+            assert!(actors.canoe_contact(frame).is_some());
             app.insert_resource(ReducedMotion(true));
             app.update();
             assert_eq!(app.world().get::<Transform>(paddle), Some(&rest));
@@ -492,7 +377,7 @@ mod tests {
             app.update();
             let rider = &app.world().resource::<ModeledActors>().instances[&VisualActorId::Player];
             assert!(!rider.person.surfing && rider.person.canoe.is_none());
-            for part in [hull, paddle, wake, eddy] {
+            for part in [hull, paddle] {
                 assert!(app.world().get_entity(part).is_err());
             }
         }

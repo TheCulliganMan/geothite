@@ -873,10 +873,17 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     if preview_mount.is_some()
         && (save.is_some() || !map.as_deref().is_some_and(|id| id.starts_with("Mn"))
             || tile_x.is_none() || tile_y.is_none() || screenshot.is_none()
-            || walk.is_some() || live || list_maps || all_maps || !maps.is_empty()
+            || live || list_maps || all_maps || !maps.is_empty()
             || guide_overview || native_fishing || preview_flag.is_some() || preview_doll.is_some())
     {
         bail!("a mount preview requires a fresh Minnesota --map, --x/--y and one --screenshot");
+    }
+    if preview_mount.is_some()
+        && walk.is_some()
+        && (!matches!(preview_mount, Some(PreviewMount::Canoe(_)))
+            || view != Some(ViewMode::TwoPointFiveD))
+    {
+        bail!("a moving mount preview requires --preview-canoe and --view 3d");
     }
     if native_fishing && (save.is_some() || !map.as_deref().is_some_and(|m|m.starts_with("Mn"))
         || view != Some(ViewMode::Both) || date.is_none() || screenshot.is_none()
@@ -977,6 +984,7 @@ fn print_usage() {
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
          [--view 2d|3d|both] [--guide-overview] [--hour <0..23>] [--date YYYY-MM-DD]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture.
+--preview-canoe with --view 3d and --walk LU captures the pull, turn and coast in a fresh scene.
 Native Guide --maps accepts 2-8 explicit IDs only with headless image target; each independently registers its exact full map.
 --native-fishing uses the real registered rod on a fresh regional shoreline, with --date, --view both and --walk FAAAA (F = Select, A = confirm)."#
     );

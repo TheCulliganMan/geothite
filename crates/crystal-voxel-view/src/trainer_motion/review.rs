@@ -10,7 +10,7 @@ use crystal_render_api::VisualGroundGait::{self, Running, Standing, Walking};
 use super::{Motion, StridePlayback, TrainerMotion, TrainerPose};
 use crate::bicycle::{PaddleStroke, Ride};
 use crate::human_locomotion::{REFERENCE_HEIGHT, stride_scale};
-use crate::new_bark_actors::canoe::{Bank, Cycle, Landing, WaterPose};
+use crate::new_bark_actors::canoe::{Bank, Cycle, Landing};
 use crate::new_bark_actors::character_meshes::CharacterKind;
 use crate::new_bark_actors::{ModeledActor, PLAYER_PRESENTATION_SCALE, Travel};
 use crate::open_people_skin::{Mode, Person};
@@ -32,7 +32,7 @@ pub(crate) struct Frame {
     run: f32,
     weight: f32,
     pub(crate) pose: Option<TrainerPose>,
-    pub(crate) afloat: Option<WaterPose>,
+    pub(crate) afloat: Option<PaddleStroke>,
     pub(crate) ride: Option<Ride>,
 }
 
@@ -48,7 +48,7 @@ impl Frame {
         joints: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
         person.bicycle = self.ride;
-        person.canoe = self.afloat.map(|water| water.stroke);
+        person.canoe = self.afloat;
         person.surfing = self.afloat.is_some();
         person.trainer_pose = self.pose;
         person.run_blend = self.run;
@@ -237,7 +237,7 @@ impl Transition {
                 .then_some(time / PaddleStroke::TRANSFER_TIME);
             let afloat = (mode == Mode::Canoe).then(|| cycle.advance(&motion, dt, false, crossing));
             if tick == warmup && self.to == Mode::Foot {
-                bank = afloat.map(|water| Bank::new(&motion, 0., water.stroke));
+                bank = afloat.map(|stroke| Bank::new(&motion, 0., stroke));
             }
             let (pose, phase) = if mounted {
                 (None, motion.phase)

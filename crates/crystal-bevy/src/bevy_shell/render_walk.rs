@@ -1,5 +1,6 @@
 //! Native movement QA: ordinary keyboard input, per-frame trace and moving captures.
 use super::*;
+use bevy::time::TimeUpdateStrategy;
 pub(super) mod league;
 
 #[derive(Resource)]
@@ -19,6 +20,7 @@ pub(super) struct RenderWalk {
     player_moved: bool,
     capture_steps: bool,
     capture_tick: usize,
+    canoe_preview: bool,
     arrival_reveal_captured: bool,
     synthetic_input: bool,
     pc_input_pulse: bool,
@@ -552,7 +554,16 @@ pub(super) fn install(
     path: &Path,
     capture_steps: bool,
     league: bool,
+    preview_mount: Option<PreviewMount>,
 ) -> Result<()> {
+    let canoe_preview = matches!(preview_mount, Some(PreviewMount::Canoe(_)));
+    if canoe_preview {
+        // Step one source tick per frame so a slow readback can't skip
+        // the catch or advance the controller through the next turn.
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
+            1.0 / 60.0,
+        )));
+    }
     // Short keyboard steps can settle before the usual review frame. Keep
     // the default unchanged while allowing offscreen mid-stride inspection.
     let capture_tick = match std::env::var("CRYSTAL_RENDER_TEST_WALK_CAPTURE_TICK") {
@@ -561,12 +572,13 @@ pub(super) fn install(
         Err(error) => anyhow::bail!(error),
     };
     anyhow::ensure!(capture_tick < 32, "walk capture tick must be from 0 to 31");
-    let synthetic_input = match std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT") {
-        Err(std::env::VarError::NotPresent) => false,
-        Ok(value) if value == "keyboard" => false,
-        Ok(value) if value == "synthetic" => true,
-        _ => anyhow::bail!("CRYSTAL_RENDER_TEST_WALK_INPUT must be keyboard or synthetic"),
-    };
+    let synthetic_input = canoe_preview
+        || match std::env::var("CRYSTAL_RENDER_TEST_WALK_INPUT") {
+            Err(std::env::VarError::NotPresent) => false,
+            Ok(value) if value == "keyboard" => false,
+            Ok(value) if value == "synthetic" => true,
+            _ => anyhow::bail!("CRYSTAL_RENDER_TEST_WALK_INPUT must be keyboard or synthetic"),
+        };
     if let Some(parent) = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -665,6 +677,7 @@ pub(super) fn install(
         player_moved: false,
         capture_steps,
         capture_tick,
+        canoe_preview,
         arrival_reveal_captured: false,
         synthetic_input,
         pc_input_pulse,
@@ -1066,7 +1079,9 @@ pub(super) fn drive(
     }
     if walk.first_builds.is_none() {
         if settings.enabled {
-            if status.active_frames < 90
+            let warmup = if walk.canoe_preview { 30 } else { 90 };
+            if status.active_frames < warmup
+                || (walk.canoe_preview && (status.terrain_pending || status.profiles_pending))
                 || (frame.active
                     && !visible_battle
                     && !render_capture::recording_world_ready(capture.as_deref()))
@@ -1177,16 +1192,19 @@ pub(super) fn drive(
         walk.finished = true;
         std::fs::write(walk.path.with_extension("movement.csv"), &walk.trace)
             .expect("write movement trace");
-        let mut times = walk.times.clone();
-        times.sort_by(f64::total_cmp);
-        println!(
-            "movement QA: {} frames, {} grid origins, {} additional terrain builds, median {:.2} ms, p95 {:.2} ms",
-            times.len(),
-            walk.origins.len(),
-            status.terrain_builds - walk.first_builds.unwrap(),
-            times[times.len() / 2],
-            times[times.len() * 95 / 100]
-        );
+        // Manual capture time says nothing about the wall-clock frame budget.
+        if !walk.canoe_preview {
+            let mut times = walk.times.clone();
+            times.sort_by(f64::total_cmp);
+            println!(
+                "movement QA: {} frames, {} grid origins, {} additional terrain builds, median {:.2} ms, p95 {:.2} ms",
+                times.len(),
+                walk.origins.len(),
+                status.terrain_builds - walk.first_builds.unwrap(),
+                times[times.len() / 2],
+                times[times.len() * 95 / 100]
+            );
+        }
         if walk.route.iter().any(|key| {
             matches!(
                 key,
@@ -1301,6 +1319,9 @@ pub(super) fn drive(
         // Releasing and pressing on the same host update is not a new joypad
         // press after the source sampled the previous held input.
         || (walk.hold_on_battle && key == KeyCode::KeyZ && walk.tick % 32 >= 8)
+        // Release halfway through the final leg to see the coast, then
+        // leave the regular settling interval for the last screenshot.
+        || (walk.canoe_preview && segment + 1 == walk.route.len() && walk.tick % 32 >= 16)
         || (walk.step_input && position_changed(walk.segment_position.as_ref(), map, tile))
     {
         keyboard.release(key);
@@ -1370,12 +1391,18 @@ pub(super) fn drive(
             }
         }
     }
-    if walk.capture_steps && walk.tick % 32 == walk.capture_tick {
+    let sample = if walk.canoe_preview {
+        // Two phases on each leg, in order, including the released blade.
+        matches!(walk.tick % 32, 12 | 28).then_some(walk.tick / 16)
+    } else {
+        (walk.tick % 32 == walk.capture_tick).then_some(segment)
+    };
+    if walk.capture_steps && let Some(sample) = sample {
         if let Ok((window, _)) = windows.single() {
             let stem = walk.path.file_stem().unwrap().to_string_lossy();
             let path = walk
                 .path
-                .with_file_name(format!("{stem}-moving-{segment:02}.png"));
+                .with_file_name(format!("{stem}-moving-{sample:02}.png"));
             if let Some(screenshot) = render_capture::moving_screenshot(capture.as_deref(), window)
             {
                 commands

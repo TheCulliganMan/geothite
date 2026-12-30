@@ -142,23 +142,15 @@ impl PaddleStroke {
         (self.sway * Vec2::new(0.010, 0.019), self.sway * Vec2::new(0.044, 0.078))
     }
 
-    /// Keep foam level in the water even when its parent hull heels.
-    pub(crate) fn water_plane(self, mut foam: Transform) -> Transform {
-        let inverse = self.rock.inverse();
-        foam.translation = inverse * (foam.translation - Vec3::Y * self.lift);
-        foam.rotation = inverse * foam.rotation;
-        foam
-    }
-
     /// Locate the T-grip above the water, with the blade along local negative Y.
     pub(crate) fn paddle_transform(self) -> Transform {
         self.paddle
     }
 
     /// Return the waterline along the blade and the tip's immersion.
-    /// Include hull motion before intersecting with the level plane.
-    pub(crate) fn immersion(self) -> Option<(Vec3, f32)> {
-        let top = self.rock * self.paddle.translation + Vec3::Y * self.lift;
+    /// Include hull motion and the root's clearance above the level plane.
+    pub(crate) fn immersion(self, clearance: f32) -> Option<(Vec3, f32)> {
+        let top = self.rock * self.paddle.translation + Vec3::Y * (self.lift + clearance);
         let tip = top + self.rock * (self.shaft * Vec3::NEG_Y) * Self::LENGTH;
         if tip.y >= 0. {
             return None;

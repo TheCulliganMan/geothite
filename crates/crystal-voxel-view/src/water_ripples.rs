@@ -2,10 +2,16 @@
 //! demo. Heights never move gameplay geometry. The retained shore image keeps
 //! its RG distances and carries current/previous optical heights in BA.
 use bevy::{asset::AssetId, prelude::*, render::render_resource::TextureFormat};
-use crystal_render_api::VisualWorldFrame;
+use crystal_render_api::{TileEdits, VisualWorldFrame};
+
+mod canoe;
+mod window;
+pub(crate) use canoe::CanoeContact;
+use window::Window;
 
 const SAMPLES: usize = 4;
-const MAX_CELLS: usize = 512 * 512;
+const SIDE: u32 = 48;
+const MAX_CELLS: usize = (SIDE as usize * SAMPLES).pow(2);
 pub(super) const HEIGHT_RANGE: f32 = 0.12;
 const HEIGHT_LIMIT: f32 = HEIGHT_RANGE * 0.45;
 const PHYSICS_PHASE: f32 = std::f32::consts::TAU / 6.0;
@@ -14,6 +20,9 @@ const PHYSICS_PHASE: f32 = std::f32::consts::TAU / 6.0;
 pub(super) struct WaterRipples {
     field: Option<Field>,
     shore: Option<AssetId<Image>>,
+    track: canoe::Track,
+    known: Vec<bool>,
+    patch: Option<TileEdits>,
 }
 
 // MAX_CELLS bounds every index. Five u32s halve the neighbor traffic on
@@ -26,7 +35,12 @@ struct WetSample {
 
 #[derive(Clone, Debug, PartialEq)]
 struct Field {
-    map: std::sync::Arc<str>,
+    basis: VisualWorldFrame,
+    chart: Vec2,
+    wake: canoe::Wake,
+    active: u16,
+    lifetime: u16,
+    damping: f32,
     origin: IVec2,
     width: usize,
     height: usize,
@@ -42,8 +56,24 @@ struct Field {
 }
 
 impl WaterRipples {
-    /// Validate the read-only image before requesting a mutable asset. A
-    /// rejected or stationary field must not trigger a GPU texture upload.
+    pub(super) fn observe(&mut self, pose: Option<CanoeContact>, dt: f32) -> Option<Vec4> {
+        self.track.observe(pose, dt);
+        self.track.blade(self.field.as_ref()?)
+    }
+
+    pub(super) fn take_patch(&mut self) -> Option<TileEdits> {
+        self.patch.take()
+    }
+
+    /// XY anchor waves across connected chart changes. ZW bound height samples.
+    pub(super) fn chart(&self) -> Vec4 {
+        self.field.as_ref().map_or(Vec4::ZERO, |f| {
+            let center = f.origin.as_vec2() + Vec2::new(f.width as f32, f.height as f32)
+                * (0.5 / SAMPLES as f32);
+            Vec4::new(f.chart.x, f.chart.y, center.x, center.y)
+        })
+    }
+
     pub(super) fn update_asset(
         &mut self,
         frame: &VisualWorldFrame,
@@ -56,26 +86,35 @@ impl WaterRipples {
         let Some(shore) = images.get(id) else {
             return false;
         };
-        let Some(retained) = self.prepare(frame, shore, Some(id)) else {
+        let old = self.field.as_ref().filter(|_| self.shore == Some(id))
+            .map(|f| Window::of(frame, f));
+        let Some((window, retained)) = self.prepare(frame, shore, Some(id), contact) else {
             return false;
         };
-        if retained && (!steps.x.is_finite() || steps.x <= 0.) {
+        let publish = self.advance(frame, contact, steps);
+        let field = self.field.as_ref().expect("prepared ripple field");
+        if !publish && (retained || (old.is_none() && field.active == 0 && frame.map_id.starts_with("Mn"))) {
             return true;
         }
         let mut shore = images.get_mut(id).expect("validated shore asset");
-        self.advance(contact, steps, &mut shore, retained);
+        let mut patch = TileEdits::new(id, frame.grid_size / 2);
+        if !retained && let Some(old) = old {
+            old.write(&mut shore, None);
+            old.include(&mut patch);
+        }
+        window.write(&mut shore, Some(field));
+        window.include(&mut patch);
+        self.patch = Some(patch);
         true
     }
 
-    /// A published shore owns immutable RG distances and occupancy. Terrain
-    /// builds allocate a fresh asset even if grid bounds stay the same.
-    /// Unregistered, directly edited test images must always be rechecked.
     fn prepare(
         &mut self,
         frame: &VisualWorldFrame,
         shore: &Image,
         id: Option<AssetId<Image>>,
-    ) -> Option<bool> {
+        contact: Vec4,
+    ) -> Option<(Window, bool)> {
         let width = shore.texture_descriptor.size.width as usize;
         let height = shore.texture_descriptor.size.height as usize;
         let count = width.checked_mul(height);
@@ -86,7 +125,7 @@ impl WaterRipples {
             && height > 0
             && Some(width) == (frame.grid_size.x as usize).checked_mul(SAMPLES)
             && Some(height) == (frame.grid_size.y as usize).checked_mul(SAMPLES)
-            && count.is_some_and(|n| n <= MAX_CELLS)
+            && count.is_some()
             && shore
                 .data
                 .as_ref()
@@ -95,44 +134,34 @@ impl WaterRipples {
             *self = Self::default();
             return None;
         }
-        let needs_grid = self.field.as_ref().is_none_or(|field| {
-            field.map != frame.map_id
-                || field.origin != frame.grid_origin
-                || field.width != width
-                || field.height != height
-        });
-        if !needs_grid && id.is_some() && self.shore == id {
-            return Some(true);
+        let same = id.is_some() && id == self.shore;
+        let focus = self.track.center().or_else(|| (contact.w > 0.).then_some(contact.xy()));
+        let old = self.field.as_ref().filter(|_| same).map(|f| Window::of(frame, f));
+        let window = Window::around(frame, focus, old);
+        if old == Some(window) {
+            return Some((window, true));
         }
-        self.shore = id;
-        let count = count.expect("validated shore dimensions");
-        let mut known = vec![false; count / (SAMPLES * SAMPLES)];
-        for tile in &frame.tiles {
-            if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
-                known[tile.row as usize * frame.grid_size.x as usize + tile.column as usize] = true;
-            }
-        }
-        let data = shore.data.as_ref().expect("validated shore pixels");
-        let wet = shore_wet_mask(width, frame.grid_size.x as usize, &known, data);
-        if needs_grid {
-            let old = self.field.take();
-            self.field = Some(Field::new(frame, width, height, wet, old.as_ref()));
-        } else {
-            let field = self.field.as_mut().expect("existing grid");
-            if field.wet != wet {
-                field.stencil = wet_stencil(width, height, &wet);
-                field.wet = wet;
-            }
-            for i in 0..count {
-                if !field.wet[i] {
-                    field.heights[i] = 0.0;
-                    field.previous[i] = 0.0;
-                    field.velocity[i] = 0.0;
-                    field.scratch[i] = 0.0;
+        if !same {
+            self.shore = id;
+            self.known.clear();
+            self.known.resize((frame.grid_size.x * frame.grid_size.y) as usize, false);
+            for tile in &frame.tiles {
+                if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
+                    self.known[(tile.row * frame.grid_size.x + tile.column) as usize] = true;
                 }
             }
         }
-        Some(false)
+        let wet = window.wet_mask(&self.known, shore);
+        let basis = VisualWorldFrame {
+            map_id: frame.map_id.clone(),
+            grid_origin: frame.grid_origin + window.offset.as_ivec2(),
+            source_regions: frame.source_regions.clone(),
+            ..Default::default()
+        };
+        let size = window.extent * SAMPLES as u32;
+        let old = self.field.take();
+        self.field = Some(Field::new(&basis, size.x as usize, size.y as usize, wet, old.as_ref()));
+        Some((window, false))
     }
 
     #[cfg(test)]
@@ -143,75 +172,59 @@ impl WaterRipples {
         steps: Vec2,
         shore: &mut Image,
     ) -> bool {
-        if self.prepare(frame, shore, None).is_none() {
+        let Some((window, _)) = self.prepare(frame, shore, None, contact) else {
             return false;
-        }
-        self.advance(contact, steps, shore, false);
+        };
+        self.advance(frame, contact, steps);
+        window.write(shore, self.field.as_ref());
         true
     }
 
-    fn advance(&mut self, contact: Vec4, steps: Vec2, shore: &mut Image, retained: bool) {
+    fn advance(&mut self, frame: &VisualWorldFrame, contact: Vec4, steps: Vec2) -> bool {
         let field = self.field.as_mut().expect("prepared ripple field");
-        let (width, height) = (field.width, field.height);
+        if !steps.x.is_finite() || steps.x <= 0. {
+            return false;
+        }
         let _update = crate::loading_trace::span("water.ripples.update", || {
-            serde_json::json!({"map":field.map.as_ref(),"grid":[width,height],
-                "source_step":steps.x,"contact":contact.to_array(), "retained":retained})
+            serde_json::json!({"map":frame.map_id.as_ref(),"grid":[field.width,field.height],
+                "source_step":steps.x,"contact":contact.to_array()})
         });
-        if steps.x.is_finite() && steps.x > 0.0 {
-            // Native water drawings have different frame counts and encode
-            // their phases in bytes. Carry the fractional phase instead of
-            // rounding every callback to a supposed three-frame source cycle.
-            let budget = field.phase_remainder + steps.x.min(std::f32::consts::TAU);
-            let advances = (budget / PHYSICS_PHASE + 0.00001).floor() as usize;
-            field.phase_remainder = (budget - advances as f32 * PHYSICS_PHASE).max(0.0);
-            if field.stencil.len() < field.heights.len() / 8 {
-                // Both grids are already zero outside the current wet mask.
-                for sample in &field.stencil {
-                    let i = sample.index as usize;
-                    field.previous[i] = field.heights[i];
+        let budget = field.phase_remainder + steps.x.min(std::f32::consts::TAU);
+        let advances = (budget / PHYSICS_PHASE + 0.00001).floor() as usize;
+        field.phase_remainder = (budget - advances as f32 * PHYSICS_PHASE).max(0.);
+        let regional = frame.map_id.starts_with("Mn");
+        let mut publish = !regional || field.active > 0;
+        if publish {
+            field.previous.copy_from_slice(&field.heights);
+        }
+        if advances == 0 {
+            return publish;
+        }
+        field.move_contact(contact);
+        for tick in 0..advances {
+            if regional {
+                self.track.drive(field, frame, tick, advances);
+                field.drift();
+                if field.active == 0 {
+                    continue;
                 }
-            } else {
-                field.previous.copy_from_slice(&field.heights);
+                publish = true;
+                field.active -= 1;
+            } else if field.tick & 1 == 0 {
+                field.ambient_drop();
             }
-            field.move_contact(contact);
-            for _ in 0..advances {
-                if field.tick & 1 == 0 {
-                    field.ambient_drop();
-                }
-                // The CFL coefficient and damping are fixed per source step,
-                // independent of rendering speed and callback batching.
-                field.step();
-                field.tick = field.tick.wrapping_add(1);
+            field.step();
+            field.tick = field.tick.wrapping_add(1);
+            if regional && field.active == 0 {
+                // Publish neutral heights once, then sleep. Wind and rain
+                // already have their own source-clocked surface slopes.
+                field.heights.fill(0.);
+                field.velocity.fill(0.);
+                field.previous.fill(0.);
             }
         }
-        let _publish = crate::loading_trace::span("water.ripples.publish", || {
-            serde_json::json!({"tick":field.tick,"grid":[width,height],
-                "height_peak":field.heights.iter().fold(0.0_f32, |peak,h| peak.max(h.abs()))})
-        });
-        let data = shore.data.as_mut().expect("validated shore pixels");
-        let encode =
-            |value: f32| ((value / HEIGHT_RANGE + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-        if retained && field.stencil.len() < field.heights.len() / 2 {
-            // Dry samples were initialized at registration. Avoid touching
-            // most of the texture on maps with only a narrow stream.
-            for sample in &field.stencil {
-                let i = sample.index as usize;
-                data[i * 4 + 3] = data[i * 4 + 2];
-                data[i * 4 + 2] = encode(field.heights[i]);
-            }
-        } else if retained {
-            // The published B byte is exactly the previous height, already
-            // quantized. Fresh/rebased shores still encode both channels.
-            for (pixel, &height) in data.as_chunks_mut::<4>().0.iter_mut().zip(&field.heights) {
-                pixel[3] = pixel[2];
-                pixel[2] = encode(height);
-            }
-        } else {
-            for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                pixel[2] = encode(field.heights[i]);
-                pixel[3] = encode(field.previous[i]);
-            }
-        }
+        self.track.clear();
+        publish
     }
 }
 
@@ -224,8 +237,25 @@ impl Field {
         old: Option<&Self>,
     ) -> Self {
         let count = width * height;
+        use crate::water_surface::Basin;
+        let (damping, lifetime) = match Basin::for_map(&frame.map_id) {
+            Some(Basin::BoundaryWaters) => (0.959, 152),
+            Some(Basin::Marsh) => (0.877, 54),
+            Some(Basin::River) => (0.91, 72),
+            Some(_) => (0.934, 96),
+            None => (0.985, 0),
+        };
         let mut field = Self {
-            map: frame.map_id.clone(),
+            basis: VisualWorldFrame {
+                map_id: frame.map_id.clone(),
+                source_regions: frame.source_regions.clone(),
+                ..default()
+            },
+            chart: Vec2::ZERO,
+            active: 0,
+            wake: canoe::Wake::default(),
+            lifetime,
+            damping,
             origin: frame.grid_origin,
             width,
             height,
@@ -239,8 +269,14 @@ impl Field {
             tick: 0,
             phase_remainder: 0.0,
         };
-        if let Some(old) = old.filter(|old| old.map == frame.map_id) {
-            let shift = (frame.grid_origin - old.origin) * SAMPLES as i32;
+        if let Some(old) = old
+            && let Some(by) = old.basis.connected_source_shift(frame)
+        {
+            field.chart = old.chart - by.as_vec2();
+            field.wake = old.wake.clone();
+            field.wake.shift(by.as_vec2());
+            field.active = old.active;
+            let shift = (frame.grid_origin - old.origin - by) * SAMPLES as i32;
             for y in 0..height {
                 for x in 0..width {
                     let (ox, oy) = (x as i32 + shift.x, y as i32 + shift.y);
@@ -258,7 +294,7 @@ impl Field {
             }
             field.tick = old.tick;
             field.phase_remainder = old.phase_remainder;
-            field.contact = old.contact;
+            field.contact = old.contact.map(|p| p + by.as_vec2().extend(0.));
         }
         field
     }
@@ -305,6 +341,7 @@ impl Field {
         if let Some(new) = next {
             self.add_drop(new.xy(), new.z * 0.9, -0.025);
         }
+        self.active = self.lifetime;
         self.contact = next;
     }
 
@@ -346,33 +383,13 @@ impl Field {
                 + self.heights[above]
                 + self.heights[below]
                 - 4.0 * height;
-            self.velocity[i] = (self.velocity[i] + laplacian * 0.32) * 0.985;
+            self.velocity[i] = (self.velocity[i] + laplacian * 0.32) * self.damping;
             self.scratch[i] = (height + self.velocity[i]).clamp(-HEIGHT_LIMIT, HEIGHT_LIMIT);
         }
         std::mem::swap(&mut self.heights, &mut self.scratch);
     }
 }
 
-// Expand each known source tile into its four-by-four sample block. This
-// avoids dividing every sample index by the dynamic texture width.
-fn shore_wet_mask(width: usize, grid_width: usize, known: &[bool], data: &[u8]) -> Vec<bool> {
-    let mut wet = vec![false; data.len() / 4];
-    for (row, tiles) in known.chunks_exact(grid_width).enumerate() {
-        for (column, &available) in tiles.iter().enumerate() {
-            if !available {
-                continue;
-            }
-            for sample_row in 0..SAMPLES {
-                let start = (row * SAMPLES + sample_row) * width + column * SAMPLES;
-                for sample in start..start + SAMPLES {
-                    // Signed distances include rock feet and raised piers.
-                    wet[sample] = data[sample * 4] > 127;
-                }
-            }
-        }
-    }
-    wet
-}
 
 /// A dry neighbor reflects the current sample; an outer edge clamps to it.
 fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<WetSample> {
@@ -460,7 +477,11 @@ mod tests {
                     known[tile] && data[i * 4] > 127
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(shore_wet_mask(width, columns, &known, &data), expected);
+            let window = Window {
+                offset: UVec2::ZERO,
+                extent: UVec2::new(columns as u32, rows as u32),
+            };
+            assert_eq!(window.mask(&known, width, &data), expected);
         }
     }
 

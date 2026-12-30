@@ -31,10 +31,25 @@ pub(super) fn pier_depth(
     cells: &[Option<&VisualTile>],
     land: &mut [f32],
 ) {
+    if frame.source_regions.is_empty() {
+        pier_depth_on(frame, &frame.map_id, IVec2::ZERO, cells, land);
+    }
+    for region in frame.source_regions.iter() {
+        pier_depth_on(frame, &region.map_id, region.origin, cells, land);
+    }
+}
+
+fn pier_depth_on(
+    frame: &VisualWorldFrame,
+    map: &str,
+    origin: IVec2,
+    cells: &[Option<&VisualTile>],
+    land: &mut [f32],
+) {
     let cols = frame.grid_size.x as usize;
     let width = cols * super::SAMPLES;
-    for &parcel in fishing_pier(&frame.map_id) {
-        let local = IVec2::from_array(parcel) * 2 - frame.grid_origin;
+    for &parcel in fishing_pier(map) {
+        let local = IVec2::from_array(parcel) * 2 + origin - frame.grid_origin;
         let (Ok(x), Ok(y)) = (usize::try_from(local.x), usize::try_from(local.y)) else {
             continue;
         };
@@ -43,7 +58,7 @@ pub(super) fn pier_depth(
         }
         if !(0..16).all(|i| {
             cells[(y + i / 4) * cols + x + i % 4]
-                .is_some_and(|tile| supports_panel(frame, &frame.map_id, tile))
+                .is_some_and(|tile| supports_panel(frame, map, tile))
         }) {
             continue;
         }
@@ -72,6 +87,11 @@ impl Basin {
     pub(crate) fn for_map(map: &str) -> Option<Self> {
         if !minnesota::outdoors(map) {
             return None;
+        }
+        // Iron Descent's habitat describes the high ground, while its only
+        // water is the open stretch of Superior below the road.
+        if crystal_core::northstar::winter_water::superior_descent(map) {
+            return Some(Self::Superior);
         }
         Some(match minnesota::chunk(map).unwrap_or(map) {
             "MnBoundaryWaters" | "MnBoundarySafari" | "MnPreservePineEntry" => Self::BoundaryWaters,

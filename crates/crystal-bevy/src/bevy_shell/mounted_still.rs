@@ -1,4 +1,4 @@
-//! Disposable stills only. Both renderers see the same field item, sprite
+//! Disposable location captures. Both renderers see the same field item, sprite
 //! and facing after entry callbacks and seasonal collision changes.
 
 use anyhow::{Context, Result, ensure};

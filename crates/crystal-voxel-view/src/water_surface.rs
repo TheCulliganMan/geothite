@@ -8,7 +8,9 @@ use bevy::{
 use crystal_render_api::VisualWorldFrame;
 
 mod lakes;
+mod river;
 pub(super) use lakes::{Basin, fishing_pier, supports_panel};
+pub(super) use river::{CurrentPatch, current};
 
 const SAMPLES: usize = 4;
 const REACH: f32 = 8.0;
@@ -96,6 +98,10 @@ pub(super) fn contact(frame: &VisualWorldFrame) -> Vec4 {
     else {
         return Vec4::ZERO;
     };
+    if crate::new_bark_actors::is_canoe(actor) {
+        // Its hull and immersed blade publish distinct contacts.
+        return Vec4::ZERO;
+    }
     if !frame.tile_size.is_finite() || frame.tile_size.min_element() <= 0.0 {
         return Vec4::ZERO;
     }
@@ -374,6 +380,7 @@ pub(super) fn shoreline(frame: &VisualWorldFrame) -> Option<Image> {
             && tile.source.subtile_row < 4;
         let wet = crate::cave_water::role_for_map(tile, &frame.map_id) != [0, 0]
             || harbor_water[i] || border_water[i]
+            || river::under_bridge(frame, tile)
             // Elevated decks have continuous water beneath them. Their
             // shadows describe the structure; a solid rectangular bank mask
             // made floating piers appear ringed by a pale, square beach.
@@ -460,7 +467,8 @@ pub(super) fn shoreline(frame: &VisualWorldFrame) -> Option<Image> {
                 let signed = (d - step * 0.5).clamp(-REACH, REACH);
                 ((signed / REACH * 0.5 + 0.5) * 255.0).round() as u8
             };
-            [encode(contact), encode(land), 0, 255]
+            // Both source phases start level, including newly streamed edges.
+            [encode(contact), encode(land), 128, 128]
         })
         .collect();
     let mut image = Image::new(
@@ -474,6 +482,9 @@ pub(super) fn shoreline(frame: &VisualWorldFrame) -> Option<Image> {
         TextureFormat::Rgba8Unorm,
         RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
+    // Keep the GPU allocation and upload only changed regions of the field.
+    // Unlike the source mask, the signed distances need linear filtering.
+    crystal_render_api::stream_composed_image(&mut image);
     image.sampler = bevy::image::ImageSampler::linear();
     Some(image)
 }

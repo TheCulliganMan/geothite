@@ -231,7 +231,12 @@ impl Scan {
         updates: &mut Vec<MaskEdit>,
     ) {
         let first = (edit.row as usize * width + edit.column as usize) * 32;
-        let previous = &data[first..first + 3];
+        let mut previous = [data[first], data[first + 1], data[first + 2]];
+        // The high bit authenticates a pool. Its other seven bits may carry
+        // a static river tangent, which must survive every sparse phase edit.
+        if previous[0] >= 128 && previous[1] == 0 {
+            previous[0] = 255;
+        }
         let next = edit.next;
         let same_role = previous[..2] == next[..2];
         if count > 1 {

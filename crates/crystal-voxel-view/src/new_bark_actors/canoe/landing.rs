@@ -1,7 +1,7 @@
 //! Keep the seat under the rider through the push off. Start from the last
 //! water position, then let the hull recoil away from the stepping leg.
 
-use bevy::prelude::{Assets, Commands, Quat, StandardMaterial, Transform, Vec2, Vec3, Visibility};
+use bevy::prelude::{Assets, Commands, Quat, StandardMaterial, Transform, Vec2, Vec3};
 
 use super::{Boat, Motion, PaddleStroke};
 
@@ -79,7 +79,6 @@ impl super::BoatMeshes {
         materials: &mut Assets<StandardMaterial>,
     ) {
         let mut boat = self.spawn(commands, root, scale, false, None);
-        boat.clear_wash(commands);
         boat.show_landing(landing, scale, commands, materials);
     }
 }
@@ -99,14 +98,8 @@ impl Boat {
         self.paint.show(commands, materials, &[self.hull, self.paddle], opacity);
     }
 
-    fn clear_wash(&self, commands: &mut Commands) {
-        for entity in [self.wake, self.eddy] {
-            commands.entity(entity).insert(Visibility::Hidden);
-        }
-    }
-
-    pub(in crate::new_bark_actors) fn leave(&mut self, bank: Bank, commands: &mut Commands) {
-        self.clear_wash(commands);
+    pub(in crate::new_bark_actors) fn leave(&mut self, mut bank: Bank) {
+        bank.origin += self.offset();
         self.departure = Some(Box::new(bank));
     }
 

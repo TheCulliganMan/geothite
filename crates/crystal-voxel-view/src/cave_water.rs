@@ -441,12 +441,17 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
         if pool == 0 && fall == 0 {
             continue;
         }
+        let current = if [pool, fall] == [255, 0] {
+            crate::water_surface::CurrentPatch::for_tile(frame, tile)
+        } else {
+            None
+        };
         let live_phase = whirlpool.map_or_else(|| phase(tile), |water| phase(water));
         for y in 0..8 {
             for x in 0..8 {
                 let i = (((tile.row * 8 + y) * width + tile.column * 8 + x) * 4) as usize;
                 pixels[i..i + 4].copy_from_slice(&[
-                    pool,
+                    current.as_ref().map_or(pool, |patch| patch.encode(x, y)),
                     fall,
                     live_phase,
                     impact(

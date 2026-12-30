@@ -562,6 +562,7 @@ impl Plugin for VoxelViewPlugin {
                 Update,
                 sync_cave_water_phases
                     .after(sync_voxel_view)
+                    .after(new_bark_actors::sync)
                     .in_set(WorldRenderSet::RenderSync),
             )
             .add_systems(
@@ -1924,6 +1925,7 @@ fn voxel_projection_needs_update(projection: &Projection, pose: VoxelCameraPose)
 // Phase changes update the retained atlas without invalidating async geometry.
 fn sync_cave_water_phases(
     time: Res<Time>,
+    actors: Option<Res<new_bark_actors::ModeledActors>>,
     frame: Res<VisualWorldFrame>,
     phases: Option<Res<crystal_render_api::VisualTileAnimationFrame>>,
     status: Res<VoxelViewStatus>,
@@ -1943,6 +1945,7 @@ fn sync_cave_water_phases(
     mut edits: Option<ResMut<Messages<crystal_render_api::TileEdits>>>,
 ) {
     if status.scene_held {
+        ripples.observe(None, 0.);
         return;
     }
     if !status.active || !frame.active {
@@ -1953,8 +1956,25 @@ fn sync_cave_water_phases(
     // Dry and wet surfaces share a grid. Scale and map coordinates follow
     // the retained terrain even when no water animation advances. Only the
     // masked atlas keeps a nonzero water mode in X.
-    let contact = water_surface::contact(&frame);
+    let mut swimmer = Vec4::ZERO;
     if let Some(built) = cache.built_frame.as_ref() {
+        // Actor poses use the live chart. A retained mesh can still belong
+        // to the previous one while crossing a connection.
+        let shift = frame.connected_source_shift(built).map(|s| s.as_vec2());
+        let mut boat = actors.as_ref().and_then(|a| a.canoe_contact(&frame));
+        if let Some(by) = shift {
+            if let Some(pose) = &mut boat {
+                pose.shift(by);
+            } else if !actors.as_ref().is_some_and(|a| a.has_player_canoe()) {
+                swimmer = water_surface::contact(&frame);
+                if swimmer.w > 0. {
+                    swimmer += by.extend(0.).extend(0.);
+                }
+            }
+        } else {
+            boat = None;
+        }
+        let contact = ripples.observe(boat, time.delta_secs()).unwrap_or(swimmer);
         let mut registration = cave_water::retained_registration(built, &frame);
         if let Some(handle) = cache.textured_material.as_ref()
             && let Some(material) = materials.get(handle)
@@ -1972,13 +1992,13 @@ fn sync_cave_water_phases(
             }
         }
         registration.x = 0.;
-        let wake = if contact.w > 0.5 && minnesota::outdoors(&frame.map_id) {
-            let local = cave_water::registration(&frame);
+        let wake = if contact.w.abs() > 0.5 && minnesota::outdoors(&frame.map_id) {
+            let local = registration;
             Vec4::new(
                 contact.x * local.y - local.z,
                 contact.y * local.y - local.w,
-                contact.z * local.y,
-                1.,
+                (if contact.w < 0. { 0.52 } else { contact.z }) * local.y,
+                if contact.w < 0. { (contact.z / 0.115).min(1.) } else { 1. },
             )
         } else {
             Vec4::ZERO
@@ -2033,14 +2053,13 @@ fn sync_cave_water_phases(
                 .and_then(|handle| materials.get(handle))
                 .and_then(|material| material.extension.water_shore.as_ref());
             let active = shore.is_some_and(|shore| {
-                ripples.update_asset(
-                    built,
-                    water_surface::contact(&frame),
-                    steps,
-                    shore,
-                    &mut images,
-                )
+                ripples.update_asset(built, swimmer, steps, shore, &mut images)
             });
+            if let Some(patch) = ripples.take_patch()
+                && let Some(edits) = edits.as_deref_mut()
+            {
+                edits.write(patch);
+            }
             Some(if active {
                 water_ripples::HEIGHT_RANGE
             } else {
@@ -2075,6 +2094,7 @@ fn sync_cave_water_phases(
                     }
                     if let Some(height) = ripple_height {
                         material.extension.water_motion.z = height;
+                        material.extension.water_chart = ripples.chart();
                     }
                 }
             }
@@ -3047,6 +3067,7 @@ fn apply_built_terrain(
         material.extension.water_motion.z = 0.0;
         material.extension.water_motion.w = 0.0;
         material.extension.water_contact = water_surface::contact(frame);
+        material.extension.water_chart = Vec4::ZERO;
         let palette = {
             let _trace =
                 loading_trace::span("region.prepare_water_palette", || serde_json::json!({}));
@@ -3655,6 +3676,8 @@ struct VoxelSurface {
     water_motion: Vec4,
     #[uniform(100)]
     water_contact: Vec4,
+    #[uniform(100)]
+    water_chart: Vec4,
     #[uniform(100)]
     cave_exits: [Vec4; 4],
     #[uniform(100)]

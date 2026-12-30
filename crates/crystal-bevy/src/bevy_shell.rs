@@ -540,7 +540,8 @@ pub struct BevyShellConfig {
     /// disposable bedroom screenshot. Never reads or writes a player's save.
     #[cfg(feature = "location-tester")]
     pub render_test_preview_doll: Option<String>,
-    /// A bicycle on dry ground or a canoe on water in a disposable still.
+    /// A bicycle or canoe in a fresh location screenshot. Only a 3D canoe
+    /// preview can include a short directional route.
     #[cfg(feature = "location-tester")]
     pub render_test_preview_mount: Option<(TilePosition, PreviewMount)>,
     /// Seed the location renderer's fresh session for incidental encounters.
@@ -6368,6 +6369,8 @@ pub fn run_bevy_shell(
     #[cfg(feature = "location-tester")]
     let render_test_walk = config.render_test_walk.clone();
     #[cfg(feature = "location-tester")]
+    let preview_mount = config.render_test_preview_mount.map(|(_, mount)| mount);
+    #[cfg(feature = "location-tester")]
     let render_test_league = config.render_test_league;
     #[cfg(feature = "location-tester")]
     let render_test_window_size = config.render_test_window_size;
@@ -7266,6 +7269,7 @@ pub fn run_bevy_shell(
                 .context("--walk requires a screenshot or recording path")?,
             capture_steps,
             render_test_league,
+            preview_mount,
         )?;
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
@@ -9727,9 +9731,25 @@ fn initialize_bevy_runtime_shell(
         anyhow::ensure!(
             runtime_tile_start && config.quick_save_path.is_none()
                 && config.render_test_screenshot.is_some() && !config.render_test_live
-                && config.render_test_walk.is_none(),
+                && config.multiplayer.is_none(),
             "mount preview requires a fresh location screenshot without saving"
         );
+        if let Some(route) = &config.render_test_walk {
+            anyhow::ensure!(
+                matches!(mount, PreviewMount::Canoe(_))
+                    && config.voxel_view_enabled == Some(true)
+                    && config.render_test_second_screenshot.is_none()
+                    && (1..=2).contains(&route.len())
+                    && route.bytes().all(|key| matches!(key, b'L' | b'R' | b'U' | b'D')),
+                "a canoe motion screenshot needs one or two directions on a single 3D view"
+            );
+            // Keep the short camera sequence on the field throughout the stroke.
+            shell
+                .session_mut()
+                .state_mut()
+                .flags
+                .set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F", true)?;
+        }
         mount.place(&mut shell, tile)?;
     }
     #[cfg(feature = "location-tester")]

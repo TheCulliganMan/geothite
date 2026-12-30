@@ -841,12 +841,7 @@ fn capture(
                 reflectance: 0.14,
                 ..default()
             });
-            let foam = materials.add(StandardMaterial {
-                unlit: true,
-                alpha_mode: AlphaMode::Blend,
-                ..default()
-            });
-            let parts = crate::new_bark_actors::canoe::BoatMeshes::new(&mut meshes, &paint, &foam);
+            let parts = crate::new_bark_actors::canoe::BoatMeshes::new(&mut meshes, &paint);
             // A level reference surface exposes the exact point at which
             // the blade enters and leaves the water.
             let surface = meshes.add(Plane3d::default().mesh().size(2.84, 2.84));
@@ -890,11 +885,11 @@ fn capture(
                 .with_rotation(Quat::from_rotation_y(yaw))
                 .with_scale(Vec3::new(scale * look.width, scale, scale));
             let afloat = canoe.then(|| {
-                let frame = sample.and_then(|frame| frame.afloat).unwrap_or_else(|| {
-                    crate::new_bark_actors::canoe::WaterPose::at_phase(phase(i), strength)
+                let stroke = sample.and_then(|frame| frame.afloat).unwrap_or_else(|| {
+                    crate::bicycle::PaddleStroke::sample(phase(i), strength)
                 });
-                frame.stroke.float_rider(&mut transform, 1.);
-                frame
+                stroke.float_rider(&mut transform, 1.);
+                stroke
             });
             let ride = sample.and_then(|frame| frame.ride).unwrap_or_else(|| {
                 run_phase.map_or_else(crate::bicycle::Ride::default, |_| {
