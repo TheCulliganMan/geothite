@@ -301,8 +301,9 @@ pub(super) fn mapped_erratics(map: &str) -> Option<(&'static str, &'static [[i32
         ])),
         "MnDetroitLakes" => Some(("johto", &[[48, 48]])),
         "MnFieldMargin" => Some(("johto", &[[16, 12], [16, 20]])),
-        // The isolated boulder beside the cut tree on Birch Island.
-        "MnR08C00R00" => Some(("johto", &[[16, 40]])),
+        // Birch Island has one stone by the cut tree and a pair on the
+        // eastern neck. Keep the pair separate where their drawings meet.
+        "MnR08C00R00" => Some(("johto", &[[16, 40], [120, 44], [120, 48]])),
         "MnBrainerd" => Some(("johto", &[[76, 20], [76, 24], [84, 36]])),
         "MnMilleLacs" => Some(("johto", &[[36, 32], [36, 36], [68, 56]])),
         "MnLakeItasca" => Some(("johto", &[[68, 20]])),
