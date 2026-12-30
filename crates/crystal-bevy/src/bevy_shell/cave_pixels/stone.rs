@@ -20,6 +20,7 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
     let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::covers_inlay);
     let ledge = strata::wall_glyph(style, site.block, site.tile, site.x, site.y);
     let shaft = mine_shaft(style.map, site);
+    let feature = super::spring::detail(style.map, site);
     let gravel = crystal_render_api::minnesota_places::iron_gravel(
         style.map,
         site.block,
@@ -33,6 +34,14 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         let source = tile.palette[tile.indices[i] as usize];
         if let Some(color) = super::equipment::pixel(style, site, x, y) {
             return color;
+        }
+        if let Some(feature) = feature {
+            let base = if feature == crystal_render_api::minnesota_places::spring::Detail::Bench {
+                strata::floor(style, site, x, y)
+            } else {
+                pool(style, site, x, y, style.water)
+            };
+            return super::spring::paint(feature, style, x, y, base);
         }
         if solid {
             let color = strata::wall(style, site, x, y);

@@ -6,6 +6,10 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 use super::cave_formations::{Kit, Mount};
 use super::{GridGeometry, TerrainMeshData};
 
+#[path = "spring_ledge.rs"]
+mod spring_ledge;
+pub(super) use spring_ledge::fit as fit_springs;
+
 /// Match a complete blocked inspection square without claiming its adjacent
 /// walking surface. Shared between the river traces and the basin controls.
 pub(super) fn drawing(

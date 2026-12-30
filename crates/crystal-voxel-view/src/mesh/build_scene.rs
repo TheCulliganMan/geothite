@@ -866,6 +866,11 @@ fn build_terrain_mesh_internal_with_background(
         // Model matching masks its source cells. Water ownership must instead
         // observe the immutable source, including water beneath native banks.
         cave_pool_underlays=cave_pool_underlay_sources(&frame.map_id,&original_cells,images);
+        if northstar_cave && authored_enabled && images.is_some() {
+            cave_relics::fit_springs(
+                &mut mesh, frame, &original_cells, &geometry, &mut cave_pool_underlays,
+            );
+        }
         let mut foundation_holes=cave_pool_underlays.iter().map(Option::is_some).collect::<Vec<_>>();
         for hatch in dungeon_placements.iter().filter(|p| p.cuts_foundation()) {
             for index in hatch.indices(width) {

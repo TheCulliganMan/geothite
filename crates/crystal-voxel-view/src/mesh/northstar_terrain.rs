@@ -2,6 +2,7 @@
 //! the face belongs to the wall. A whole raised block would put a walker
 //! forty pixels above the adjoining ladder or the next step.
 use crystal_render_api::minnesota_places::lower_passage;
+use crystal_render_api::minnesota_places::spring::Detail;
 use crystal_render_api::{VisualTile, VisualTileSource};
 
 use super::{GridGeometry, cave_shore};
@@ -14,6 +15,12 @@ fn course(s: &VisualTileSource) -> bool {
     matches!(s.metatile_id, 0x0c..=0x0e | 0x12 | 0x30 | 0x36 | 0x44 | 0x4b | 0x4c |
         0x4e | 0x57 | 0x5a..=0x5c)
         && matches!(s.tile_index, 0x15 | 0x17 | 0x25..=0x27 | 0x0b)
+}
+
+fn ledge(map: &str, s: &VisualTileSource) -> Option<Detail> {
+    Detail::at(map, s.metatile_id).filter(|detail| {
+        detail.matches(s.subtile_column, s.subtile_row, s.tile_index)
+    })
 }
 
 pub(super) fn survey_dust(map: &str, s: &VisualTileSource) -> bool {
@@ -38,6 +45,7 @@ pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
                 && s.tile_index == 0x50 + u16::from(s.subtile_row - 2) * 2
                     + u16::from(s.subtile_column);
             course(s) || gravel(map, s) || inscription || survey_dust(map, s)
+                || ledge(map, s).is_some()
         }
         "mn_iron_haulage_rock"
             if crystal_render_api::minnesota_places::haulage::fitting(
@@ -276,6 +284,10 @@ pub(super) fn resolve(
     for (i, cell) in cells.iter().enumerate() {
         let s = &cell.source;
         if s.tileset_id.as_ref() != "cave" {
+            continue;
+        }
+        if let Some(detail) = ledge(map, s) {
+            shapes[i] = if detail == Detail::Bench { DUST } else { CellShape::Flat };
             continue;
         }
         // On a survey drawing a single light fleck shares glyph $01 with

@@ -6,6 +6,7 @@ mod landmarks;
 pub mod lower_passage;
 mod outdoors;
 mod rooms;
+pub mod spring;
 pub mod stillroot;
 mod survey;
 

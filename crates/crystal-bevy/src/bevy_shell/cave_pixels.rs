@@ -15,6 +15,7 @@ mod haulage;
 mod ice;
 mod industry;
 mod scenery;
+mod spring;
 mod stone;
 mod strata;
 mod style;
