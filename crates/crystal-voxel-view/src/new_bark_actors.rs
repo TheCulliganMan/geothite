@@ -1842,6 +1842,7 @@ pub(crate) fn sync(
         Option<Res<crate::RescueCrew>>,
         Option<Res<crystal_render_api::VisualFieldSpeech>>,
         Option<Res<FieldSightings>>,
+        Query<&crystal_render_api::VisualCompanion>,
         Query<&shorecast::CastDrawing>,
     ),
     footing: Res<TerrainRevisionCache>,
@@ -1861,7 +1862,7 @@ pub(crate) fn sync(
         || serde_json::json!({"map":frame.map_id.as_ref()}),
     );
     let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance, crew, speech,
-        sightings, casts) = presentation;
+        sightings, companions, casts) = presentation;
     let reduce_motion = reduced.is_some_and(|r| r.0);
     let regional = frame.map_id.starts_with("Mn");
     let expressive_turns = regional && !reduce_motion;
@@ -2083,6 +2084,7 @@ pub(crate) fn sync(
     });
     let player = frame.actors.iter().find(|actor| actor.id == VisualActorId::Player);
     let mut greeting = attention::Greeting::default();
+    let partner = companions.single().ok().filter(|_| expressive_turns && battle.is_none());
     let mut cave_finish = None;
     let props = frame.actors.iter().map(|actor| (actor, None))
         .chain(visitors.iter().map(|entry| (&entry.actor, Some(entry))));
@@ -2276,9 +2278,14 @@ pub(crate) fn sync(
         let shelter = sighting.zip(rig).map_or(0., |(entry, rig)| {
             entry.cover * rig.animated_bounds.1.y.max(0.) * prop_scale
         });
+        // The party member's hop is vertical. Leave the point used by
+        // stride, footing and turn detection on the published trail.
+        let lift = partner
+            .filter(|p| p.actor.id == actor.id && p.actor.source_id == actor.source_id)
+            .map_or(0., |p| p.lift);
         let mut transform = Transform::from_translation(visual_point_to_voxel(
             render_foot,
-            height + 0.04 - immersion - shelter,
+            height + 0.04 + lift - immersion - shelter,
         ))
         .with_rotation(Quat::from_rotation_y(facing_yaw(facing)))
         .with_scale(Vec3::splat(prop_scale));

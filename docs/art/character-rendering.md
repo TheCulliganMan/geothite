@@ -120,6 +120,12 @@ has already settled can earn a second look. Starting to walk, facing
 away or talking to a resident releases the pose. A creature buried in
 grass or underwater cannot draw the trainer's attention.
 
+The partner's two four-frame hops use the same 110 ms beats as the
+classic sprite. The sprite keeps its two height levels. The 3D actor
+stays on the trail and follows a vertical arc, finishing a hop if the
+trainer steps away. Terrain height, the stride clock and the turn use
+the ground point. Switching the lead clears the previous hop.
+
 Minnesota ground shading follows the rig's heel and toe through each step.
 Pressure moves toward the lower end of the shoe and fades with lift. The
 nearest walkers share the existing eight contact slots with other actors.

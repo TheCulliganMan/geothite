@@ -339,6 +339,17 @@ pub struct VisualFieldSpeech {
     pub printing: bool,
 }
 
+/// The visible party member and its vertical action. A classic sprite
+/// draws height in screen Y. A model needs the ground point unchanged to
+/// measure stride, sample terrain and stay on the trainer's trail.
+#[derive(bevy::prelude::Component)]
+pub struct VisualCompanion {
+    /// Grounded actor published in the same frame as the trainer.
+    pub actor: VisualActor,
+    /// Signed height above the trail, in world pixels.
+    pub lift: f32,
+}
+
 /// Presentation state for one actor visible in the world pass.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VisualActor {

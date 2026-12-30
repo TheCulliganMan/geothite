@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::{
-    Assets, Commands, Component, Entity, Image, Local, Query, Res, ResMut, Sprite, Transform, Vec2,
+    Assets, Commands, Entity, Image, Local, Query, Res, ResMut, Sprite, Transform, Vec2,
     Visibility, With, Without,
 };
 use crystal_assets::minnesota_small_sprite::FieldPose;
@@ -31,16 +31,19 @@ use super::{
 
 const STEP: f32 = TILE_SIZE * RENDER_TILES_PER_RUNTIME_TILE as f32;
 
-#[derive(Component)]
-pub(super) struct Companion {
-    #[cfg(feature = "voxel-view")]
-    pub(super) actor: VisualActor,
-}
+#[cfg(feature = "voxel-view")]
+pub(super) use crystal_render_api::VisualCompanion as Companion;
+
+#[cfg(not(feature = "voxel-view"))]
+#[derive(bevy::prelude::Component)]
+pub(super) struct Companion {}
 
 #[derive(Default)]
 pub(super) struct State {
     trail: Trail,
     lead: Option<Lead>,
+    #[cfg(feature = "voxel-view")]
+    airborne: Option<Hop>,
 }
 
 struct Lead {
@@ -344,34 +347,106 @@ type Ground = (
     Without<Companion>,
 );
 
+/// One four-frame action on the partner's existing 110 ms sprite clock.
+/// The sprite keeps its two height levels. The model follows a parabola
+/// over exactly the same interval and can land during the next step.
+#[derive(Clone, Copy)]
+struct Hop {
+    peak: f32,
+    landing_ms: u64,
+}
+
+impl Hop {
+    const FRAME_MS: u64 = 110;
+    const DURATION_MS: u64 = 4 * Self::FRAME_MS;
+
+    fn sample(tick: u64, now: u64, peak: f32) -> Option<Self> {
+        let first = match tick {
+            3..=6 => 3,
+            9..=12 => 9,
+            _ => return None,
+        };
+        let age = (tick - first) * Self::FRAME_MS + now % Self::FRAME_MS;
+        Some(Self { peak, landing_ms: now + Self::DURATION_MS - age })
+    }
+
+    fn sprite(self, now: u64) -> f32 {
+        let remaining = self.landing_ms.saturating_sub(now);
+        match remaining.saturating_sub(1) / Self::FRAME_MS {
+            1 | 2 => self.peak,
+            _ if remaining > 0 => self.peak * 0.5,
+            _ => 0.,
+        }
+    }
+
+    #[cfg(feature = "voxel-view")]
+    fn flight(active: &mut Option<Self>, cue: Option<Self>, now: u64) -> f32 {
+        // Joining an idle midway through a hop must not place the partner
+        // at its apex. Only accept a takeoff during the first sprite frame.
+        if let Some(next) = cue
+            && next.landing_ms > now + 3 * Self::FRAME_MS
+        {
+            *active = Some(next);
+        }
+        let Some(hop) = *active else { return 0. };
+        if now >= hop.landing_ms {
+            *active = None;
+            return 0.;
+        }
+        let t = (hop.landing_ms - now) as f32 / Self::DURATION_MS as f32;
+        let arc = 4. * t * (1. - t);
+        // A digging partner eases into the ground and out again.
+        hop.peak * if hop.peak < 0. { arc * arc } else { arc }
+    }
+}
+
 // A stationary partner can look around, turn toward a nearby resident or
 // hop. The path point, travel direction and blocked tiles remain authoritative.
-fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f32 {
-    use crystal_core::northstar::{day,partner_id,weather::Sky};
-    use super::outings::camp::habits::{Habit,signature,temperament};
-    let state=shell.shell.session().state();
-    let habit=signature(&mon.species.id).0;
-    let sky=Sky::at(&state.time,map);
-    let temperament=temperament(mon);
-    let m=state.northstar.partners.get(&partner_id(mon));
-    let favorite=m.is_some_and(|m|m.last_game==day(&state.time) || m.last_walk==day(&state.time));
-    let interval=if favorite{42}else{53+temperament as u64*4};
-    let tick=(ms/110+mon.species.int_id as u64*7)%interval;
-    let nearby=shell.shell.session().overworld().player.tile;
-    if tick>=17{return 0.0;}
-    let partner=position(nearby)-pose.point;
-    let happy=mon.happiness>175 || favorite;
-    let lively=matches!(habit,Habit::Dance|Habit::Play) || happy
-        || sky.weather.wet() && habit==Habit::Swim || sky.night() && habit==Habit::Glow;
-    if tick<6 && happy {
-        pose.facing=direction(partner);
-    }else if matches!(habit,Habit::Sing|Habit::Glow) && sky.night() {
-        pose.facing=Direction::Up;
-    }else if tick<12 {
-        pose.facing=if temperament%2==0 {Direction::Left}else{Direction::Right};
+fn idle(
+    pose: &mut Pose,
+    mon: &Pokemon,
+    shell: &BevyRuntimeShell,
+    map: &str,
+    ms: u64,
+) -> Option<Hop> {
+    use crystal_core::northstar::weather::Sky;
+    use crystal_core::northstar::{day, partner_id};
+
+    use super::outings::camp::habits::{Habit, signature, temperament};
+
+    let state = shell.shell.session().state();
+    let habit = signature(&mon.species.id).0;
+    let sky = Sky::at(&state.time, map);
+    let temperament = temperament(mon);
+    let memory = state.northstar.partners.get(&partner_id(mon));
+    let today = day(&state.time);
+    let favorite = memory.is_some_and(|m| m.last_game == today || m.last_walk == today);
+    let interval = if favorite { 42 } else { 53 + temperament as u64 * 4 };
+    let tick = (ms / Hop::FRAME_MS + mon.species.int_id as u64 * 7) % interval;
+    if tick >= 17 {
+        return None;
     }
-    let hop=if lively {0.11}else if habit==Habit::Dig{-0.04}else{0.0};
-    match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
+    let happy = mon.happiness > 175 || favorite;
+    let lively = matches!(habit, Habit::Dance | Habit::Play)
+        || happy
+        || sky.weather.wet() && habit == Habit::Swim
+        || sky.night() && habit == Habit::Glow;
+    if tick < 6 && happy {
+        let trainer = shell.shell.session().overworld().player.tile;
+        pose.facing = direction(position(trainer) - pose.point);
+    } else if matches!(habit, Habit::Sing | Habit::Glow) && sky.night() {
+        pose.facing = Direction::Up;
+    } else if tick < 12 {
+        pose.facing = if temperament % 2 == 0 { Direction::Left } else { Direction::Right };
+    }
+    let peak = if lively {
+        0.11
+    } else if habit == Habit::Dig {
+        -0.04
+    } else {
+        return None;
+    };
+    Hop::sample(tick, ms, peak)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -531,13 +606,21 @@ impl Scene<'_, '_> {
             lead.species != mon.species.id || lead.shiny != visible_pokemon_is_shiny(mon)
         }) {
             state.lead = Some(Lead::load(shell, mon, images));
+            #[cfg(feature = "voxel-view")]
+            {
+                state.airborne = None;
+            }
         }
         let lead = state.lead.as_ref()?;
-        let lift=if from.is_none() && offset.length_squared()<0.001 && pose.frame==0
-            && !super::northstar_opening::prefers_reduced_motion() {
-            idle(&mut pose,mon,shell,map,self.time.elapsed().as_millis() as u64)
-        }else{0.0};
-        let center=center+Vec2::Y*(lift*STEP);
+        let now = self.time.elapsed().as_millis() as u64;
+        let resting = from.is_none() && offset.length_squared() < 0.001 && pose.frame == 0;
+        let reduced = super::northstar_opening::prefers_reduced_motion();
+        let hop = if resting && !reduced {
+            idle(&mut pose, mon, shell, map, now)
+        } else {
+            None
+        };
+        let sprite_center = center + Vec2::Y * hop.map_or(0., |beat| beat.sprite(now) * STEP);
         #[cfg(feature = "voxel-view")]
         let orbit = self.settings.as_ref().filter(|s| s.enabled).map_or(0, |s| {
             (s.camera.rotation_step / 2.).round().rem_euclid(4.) as usize
@@ -552,6 +635,13 @@ impl Scene<'_, '_> {
             traversal,
         );
         let follower = Companion {
+            #[cfg(feature = "voxel-view")]
+            lift: if reduced {
+                state.airborne = None;
+                0.
+            } else {
+                Hop::flight(&mut state.airborne, hop, now) * STEP
+            },
             #[cfg(feature = "voxel-view")]
             actor: VisualActor {
                 // Current objects use u16 slots and neighbors set bit 31.
@@ -568,7 +658,7 @@ impl Scene<'_, '_> {
         };
         Some(Drawing {
             companion: follower,
-            transform: Transform::from_translation(center.extend(depth)),
+            transform: Transform::from_translation(sprite_center.extend(depth)),
             sprite: Sprite {
                 image: picture.handle.clone(),
                 custom_size: Some(size),
@@ -586,6 +676,10 @@ pub(super) fn draw(
     mut state: Local<State>,
 ) {
     let Some(next) = scene.drawing(&mut state, &mut images) else {
+        #[cfg(feature = "voxel-view")]
+        {
+            state.airborne = None;
+        }
         for (entity, ..) in &mut followers {
             commands.entity(entity).despawn();
         }
@@ -614,6 +708,30 @@ mod tests {
     };
 
     use super::{Presence, Trail, presence, tile_at};
+
+    #[cfg(feature = "voxel-view")]
+    #[test]
+    fn idle_hop_keeps_the_sprite_frames_and_lands_during_a_step() {
+        use super::Hop;
+
+        for first in [3, 9] {
+            let mut active = None;
+            let start = first * Hop::FRAME_MS;
+            for (i, level) in [0.5, 1., 1., 0.5].into_iter().enumerate() {
+                let now = start + i as u64 * Hop::FRAME_MS;
+                let cue = Hop::sample(first + i as u64, now, 1.).expect("hop frame");
+                assert_eq!(cue.sprite(now), level);
+                let arriving = (i == 0).then_some(cue);
+                let lift = Hop::flight(&mut active, arriving, now);
+                assert_eq!(lift, [0., 0.75, 1., 0.75][i]);
+            }
+            let end = start + Hop::DURATION_MS;
+            assert_eq!(Hop::flight(&mut active, None, end), 0.);
+            assert!(active.is_none());
+            let late = Hop::sample(first + 2, start + 2 * Hop::FRAME_MS, 1.);
+            assert_eq!(Hop::flight(&mut active, late, start + 2 * Hop::FRAME_MS), 0.);
+        }
+    }
 
     #[test]
     fn field_visibility_owns_the_partner() {
