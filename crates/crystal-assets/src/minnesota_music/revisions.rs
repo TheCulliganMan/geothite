@@ -151,8 +151,11 @@ static REVISIONS: [Revision; 12] = [
     },
     Revision {
         tune: MinnesotaTune::LEGENDARY,
-        shipped: &[Recording::new("6ee3ddf9", 70_882, 1_151_832)],
-        current: Recording::new("cd633625", 118_137, 2_480_868),
+        shipped: &[
+            Recording::new("6ee3ddf9", 70_882, 1_151_832),
+            Recording::new("cd633625", 118_137, 2_480_868),
+        ],
+        current: Recording::new("54e69b31", 118_137, 2_480_868),
         midi: OnceLock::new(),
     },
 ];
