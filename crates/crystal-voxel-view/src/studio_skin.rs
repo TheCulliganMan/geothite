@@ -81,6 +81,8 @@ pub(crate) struct Performance {
     stride: Take,
     gait: Gait,
     paws: Vec<usize>,
+    /// Fore/hind and left/right ownership for each low skin sample.
+    contact_groups: Vec<Option<u8>>,
     pub(crate) focus: Focus,
     /// Front and reverse portrait rotations in radians, each [yaw, pitch].
     pub(crate) portrait: [[f32; 2]; 2],

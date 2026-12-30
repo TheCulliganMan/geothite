@@ -12,6 +12,7 @@ pub(super) mod cold_air;
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
+mod footprints;
 pub(crate) mod mount_paint;
 mod on_foot;
 mod oscillator;
@@ -460,6 +461,7 @@ struct CreatureScale {
 struct RegionalTravel {
     period: f32,
     gait: crate::regional_species::Gait,
+    feet: Option<[Vec3; 2]>,
     stride: StridePlayback,
 }
 
@@ -589,6 +591,7 @@ impl WorldPokemonSkin {
             regional: crate::regional_species::gait(rig.species.name()).map(|gait| RegionalTravel {
                 period,
                 gait,
+                feet: None,
                 stride: StridePlayback::default(),
             }),
             attention,
@@ -651,8 +654,17 @@ impl WorldPokemonSkin {
         for &(joint, rotation) in &self.joint_offsets {
             self.pose[joint].rotation = (rotation * self.pose[joint].rotation).normalize();
         }
-        if !swimming && let Some(performance) = &self.rig.studio {
-            performance.land(self.rig, &mut self.pose, &mut self.matrices);
+        let pads = if swimming {
+            [None; 4]
+        } else if let Some(performance) = &self.rig.studio {
+            performance.land(self.rig, &mut self.pose, &mut self.matrices)
+        } else if let Some(travel) = &self.regional {
+            footprints::compact(self.rig, &self.pose, travel.gait)
+        } else {
+            return;
+        };
+        if let Some(travel) = &mut self.regional {
+            travel.feet = footprints::supports(travel.gait, pads);
         }
     }
 
@@ -1766,36 +1778,6 @@ fn contact_shadow() -> Mesh {
 impl ModeledActors {
     pub(super) fn wrists(&self, id: VisualActorId) -> Option<[Entity; 2]> {
         self.instances.get(&id)?.person.wrists()
-    }
-
-    /// Project the supports from the same pose as the rendered actor.
-    pub(super) fn footprint(
-        &self,
-        id: VisualActorId,
-        roots: &Query<&Transform, With<ModeledActor>>,
-    ) -> Option<crate::north_light::Footprint> {
-        use crate::north_light::Footprint;
-
-        let actor = self.instances.get(&id)?;
-        let person = &actor.person;
-        if actor.figure_light != Some(crate::SurfaceLight::FieldFigure)
-            || person.surfing
-            || person.canoe.is_some()
-            || person.sitting.weight > 0.
-        {
-            return None;
-        }
-        let root = roots.get(actor.entity).ok()?;
-        let shoe = |side| person.shoe(side).map(|point| root.transform_point(point));
-        if let Some(ride) = person.bicycle {
-            let frame = roots.get(self.props.get(&id)?.entity).ok()?;
-            return Some(Footprint::Points {
-                centers: ride.tires(frame),
-                radius: 0.102 * frame.scale.x,
-                brace: (0..2).find(|&side| ride.brace(side) > 0.).map(shoe),
-            });
-        }
-        Some(Footprint::Shoes(std::array::from_fn(shoe)))
     }
 
     /// The root transform already includes the model's authored stature and

@@ -60,9 +60,12 @@ pub(super) fn paws(
     contacts: &[usize],
     indices: &[[u16; 4]],
     weights: &[[f32; 4]],
-) -> Vec<usize> {
+) -> (Vec<usize>, Vec<Option<u8>>) {
     let mut paws = Vec::new();
+    let mut groups = Vec::with_capacity(contacts.len());
     for &point in contacts {
+        let mut strongest = 0.;
+        let mut group = None;
         for (id, weight) in indices[point].into_iter().zip(weights[point]) {
             if weight < 0.25 {
                 continue;
@@ -71,18 +74,47 @@ pub(super) fn paws(
             while let Some(parent) = joints[joint].parent {
                 if parent == focus.body {
                     let p = joints[joint].bind.translation;
-                    if Some(joint) != focus.head && p.x.abs() > 0.065 && p.y < 0.26
-                        && !paws.contains(&joint)
-                    {
-                        paws.push(joint);
+                    if Some(joint) != focus.head && p.x.abs() > 0.065 && p.y < 0.26 {
+                        if !paws.contains(&joint) {
+                            paws.push(joint);
+                        }
+                        if weight > strongest {
+                            strongest = weight;
+                            group = Some(u8::from(p.x > 0.) + 2 * u8::from(p.z < 0.));
+                        }
                     }
                     break;
                 }
                 joint = parent;
             }
         }
+        groups.push(group);
     }
-    paws
+    (paws, groups)
+}
+
+/// Average a pad's low samples horizontally so pressure doesn't jump
+/// between claws. Keep the height of its lowest point as the paw rolls.
+#[derive(Clone, Copy, Default)]
+struct Pad {
+    sum: Vec3,
+    count: u16,
+}
+
+impl Pad {
+    fn add(&mut self, p: Vec3) {
+        self.sum.x += p.x;
+        self.sum.z += p.z;
+        if self.count == 0 || p.y < self.sum.y {
+            self.sum.y = p.y;
+        }
+        self.count += 1;
+    }
+
+    fn center(self, offset: f32) -> Option<Vec3> {
+        let n = f32::from(self.count);
+        (self.count != 0).then(|| Vec3::new(self.sum.x / n, self.sum.y - offset, self.sum.z / n))
+    }
 }
 
 impl Performance {
@@ -152,23 +184,35 @@ impl Performance {
 
     /// Resolve contact after turns and attention have moved the shoulders.
     /// Keep the aerial part of a hop or bound. Crawlers stay on the ground.
-    pub(crate) fn land(&self, rig: &SpeciesRig, pose: &mut [Transform], matrices: &mut [Mat4]) {
+    /// Return the fore and hind pairs in actor space, left then right.
+    pub(crate) fn land(
+        &self,
+        rig: &SpeciesRig,
+        pose: &mut [Transform],
+        matrices: &mut [Mat4],
+    ) -> [Option<Vec3>; 4] {
         if rig.ground_vertices.is_empty() {
-            return;
+            return [None; 4];
         }
         rig.skin_matrices_into(pose, matrices)
             .expect("field actor owns one matrix per joint");
-        let floor = rig
-            .ground_vertices
-            .iter()
-            .map(|&i| rig.skin_point(i, matrices).y)
-            .fold(f32::INFINITY, f32::min);
+        let mut floor = f32::INFINITY;
+        let mut pads = [Pad::default(); 4];
+        for (&i, &group) in rig.ground_vertices.iter().zip(&self.contact_groups) {
+            let point = rig.skin_point(i, matrices);
+            floor = floor.min(point.y);
+            if let Some(group) = group {
+                pads[usize::from(group)].add(point);
+            }
+        }
         let offset = match self.gait {
             Gait::Slide => floor,
             Gait::Step => floor.min(0.025),
             _ => floor.min(0.),
         };
-        pose[0].translation.y -= offset.clamp(-0.18, 0.18);
+        let offset = offset.clamp(-0.18, 0.18);
+        pose[0].translation.y -= offset;
+        pads.map(|pad| pad.center(offset))
     }
 
     pub(in crate::species_rig) fn swim(
