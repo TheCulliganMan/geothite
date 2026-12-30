@@ -320,12 +320,7 @@ pub(super) fn append(
         };
         let out = &mut mesh.solid;
         match plot.lot {
-            Lot::FarmBridge => {
-                super::minnesota_route_art::timber_crossing(
-                    out, w, n, base, grid.tile_width.min(grid.tile_height), snow,
-                );
-            }
-            Lot::Bridge(_) => {}
+            Lot::FarmBridge | Lot::Bridge(_) => {}
             Lot::Return(_) => {
                 path(out, frame, grid, plot, base);
                 // The post is on the outer glyph of the blocked pair.
@@ -383,7 +378,9 @@ pub(super) fn finish_decks(
 ) {
     let unit = housewares::unit(grid);
     for plot in plots {
-        let Lot::Bridge(span) = plot.lot else { continue };
+        if !matches!(plot.lot, Lot::Bridge(_) | Lot::FarmBridge) {
+            continue;
+        }
         let (width, depth) = plot.lot.size();
         let column = plot.index % grid.width;
         let (west, _, north, _) = grid.bounds(column, plot.index / grid.width);
@@ -396,9 +393,18 @@ pub(super) fn finish_decks(
             plot.at.x as f32 + width as f32 * 0.5,
             plot.at.y as f32 + depth as f32 * 0.5,
         ];
-        let snow = crate::minnesota::frame_snow_cover(frame, span.map, center) >= 0.5;
+        let snow = crate::minnesota::frame_snow_cover(frame, plot.lot.owner(), center) >= 0.5;
         let out = &mut mesh.solid;
         let first = out.positions.len();
+        let Lot::Bridge(span) = plot.lot else {
+            // Both banks of the farm ditch descend under the rails.
+            // Let the center of the walk set the entire plank's height.
+            super::minnesota_route_art::timber_crossing(
+                out, west, north, grid.tile_width.min(grid.tile_height), snow,
+            );
+            super::public_piers::fit_deck(mesh, grid, first, plot.index, [width, depth], true);
+            continue;
+        };
         if span.map == VALLEY {
             let put = |out: &mut SurfaceMeshData, id: &str, at, rot| {
                 housewares::place(out, &kit()[id], at, unit, rot, false);
