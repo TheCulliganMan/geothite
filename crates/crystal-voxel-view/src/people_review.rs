@@ -912,13 +912,14 @@ fn capture(
                 })
             });
             if bicycle {
-                transform.rotation *= Quat::from_rotation_z(-ride.bank);
+                ride.align(&mut transform, crate::bicycle::frame_scale(kind), None);
             }
             let root = commands.spawn((Visibility::default(), transform)).id();
             let uniform = review.uniform;
             let field = FieldPresentation {
                 seconds: seconds(i),
                 trainer,
+                ride,
                 ..default()
             };
             let mut person = review.gpu.spawn_on_layer(

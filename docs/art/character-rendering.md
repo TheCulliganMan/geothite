@@ -336,6 +336,16 @@ During a stroke the shoe and platform rotate together around the pedal
 spindle. The heel drops on the forward push, rises on the return and
 settles as the rider coasts. Use the `ride` sequence to see it under load.
 
+For a ledge, compare [the drop sequence in Bicycling](https://www.bicycling.com/skills-tips/a40655538/how-to-ride-drops/)
+and [REI's ready position](https://www.rei.com/learn/expert-advice/mountain-biking-techniques.html).
+Follow the space between the hips and saddle. The rider rises over
+the pedals and lets the bike move forward, then bends the elbows and
+knees on contact. The wheels turn throughout the crossing while the
+crank coasts toward level. The 16-tick step controls the height, camera
+and landing. The rider and frame share that arc, including a view
+change while airborne. Reduced motion keeps the trajectory and omits
+the front-wheel lift and settling gesture.
+
 On dismount the foot already braced on the ground supports the rider as
 the other one comes off the pedal. The hands release in sequence. The
 frame stays at the last ground contact until it fades. The bike parts
@@ -351,7 +361,7 @@ cargo run --locked -p crystal-voxel-view --features people-review \
   --bin render_people_review -- target/people-review/brake mn_player_f_bike
 ```
 
-Choose `mount`, `start`, `ride`, `corner`, `corner-left`, `reverse`, `stop`,
+Choose `mount`, `start`, `ride`, `ledge`, `corner`, `corner-left`, `reverse`, `stop`,
 `turn` or `dismount` for a sequence. Omit the two motion settings to
 inspect the stopped pose. For one complete pedal cycle, substitute
 `CRYSTAL_PEOPLE_REVIEW_STRIDE_VIEW=2` and append the starting phase `0`.

@@ -5,10 +5,24 @@ use bevy::prelude::{Quat, Query, Transform, Vec3, With};
 use crystal_render_api::VisualActorId;
 
 use super::{ModeledActor, ModeledActors, RegionalTravel};
+use crate::bicycle::Ride;
 use crate::mesh::ridge_steps::Grade;
 use crate::north_light::Footprint;
 use crate::regional_species::{Gait, LEFT_FOOT, LEFT_HIND, RIGHT_FOOT, RIGHT_HIND};
 use crate::species_rig::SpeciesRig;
+
+/// A child of a banked, pitched bicycle must project straight down.
+/// Positions use the inverse scale and normals use its transpose.
+pub(super) fn shadow(ride: Option<Ride>, width: f32, offset: f32, size: f32) -> Transform {
+    let mut pose = Transform::from_xyz(0., offset, 0.).with_scale(Vec3::splat(size));
+    if let Some(ride) = ride {
+        let up = ride.up();
+        let stretch = Vec3::new(width, 1., 1.);
+        pose.translation = up * offset / stretch;
+        pose.rotation = Quat::from_rotation_arc(Vec3::Y, (up * stretch).normalize());
+    }
+    pose
+}
 
 /// Compact skins have a flat joint palette under the root. Carry the
 /// rest point directly below each ankle through that same transform.

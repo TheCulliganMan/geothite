@@ -120,9 +120,10 @@ pub(crate) fn traversal_height(
     let Some(traversal) = traversal.filter(|t| t.map_id == frame.map_id) else {
         return Some((ground, 0.0));
     };
-    let Some(step) = traversal.step.filter(|_| {
+    let Some(step) = traversal.step.filter(|step| {
         actor.id == crystal_render_api::VisualActorId::Player
-            && !actor.source_id.ends_with("_bike")
+            && (!actor.source_id.ends_with("_bike")
+                || (step.ledge_jump && frame.map_id.starts_with("Mn")))
             && !actor.source_id.starts_with("surf")
             && !crate::new_bark_actors::is_canoe(actor)
     }) else {

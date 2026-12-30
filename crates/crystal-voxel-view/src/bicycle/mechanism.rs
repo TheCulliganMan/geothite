@@ -14,6 +14,15 @@ const REAR: Vec3 = Vec3::new(0., WHEEL_HEIGHT, REAR_AXLE);
 const FRONT: Vec3 = Vec3::new(0., WHEEL_HEIGHT, FRONT_AXLE);
 
 impl Ride {
+    fn attitude(self) -> Quat {
+        Quat::from_rotation_x(self.pitch()) * Quat::from_rotation_z(-self.bank)
+    }
+
+    /// Terrain normal relative to the leaning frame, before costume scaling.
+    pub(crate) fn up(self) -> Vec3 {
+        self.attitude().inverse() * Vec3::Y
+    }
+
     /// Align both the frame and its rider before applying the seat, pedal
     /// and bar targets. The body's width must never change the wheelbase.
     pub(crate) fn align(
@@ -23,7 +32,7 @@ impl Ride {
         grade: Option<crate::mesh::ridge_steps::Grade>,
     ) {
         let heading = root.rotation;
-        root.rotation *= Quat::from_rotation_z(-self.bank);
+        root.rotation *= self.attitude();
         let Some(grade) = grade else { return };
         let frame = Transform::from_rotation(root.rotation).with_scale(Vec3::splat(size));
         let [back, front] = self.tires(&frame);

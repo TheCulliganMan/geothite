@@ -7,6 +7,7 @@ use bevy::prelude::{Quat, Vec2, Vec3};
 use crystal_render_api::VisualBattleSide;
 
 use super::Motion;
+use super::ledge::Jump;
 use super::town_gesture::TownGesture;
 use super::turn_steps::{Support, TurnSteps, angle, ease};
 use crate::human_locomotion::footwork::{Footwork, Frame, Tracker};
@@ -126,38 +127,9 @@ struct Recovery {
     jump: Jump,
 }
 
-/// The terrain presenter owns flight time. Only the short settling motion
-/// after contact uses the render clock.
-#[derive(Clone, Copy, Default)]
-enum Jump {
-    #[default]
-    Grounded,
-    Airborne(f32),
-    Landing(f32),
-}
-
-impl Jump {
-    fn airborne(self) -> Option<f32> {
-        match self {
-            Self::Airborne(progress) => Some(progress),
-            _ => None,
-        }
-    }
-}
-
 impl TrainerMotion {
     pub(super) fn ledge(&mut self, progress: Option<f32>, dt: f32) {
-        let jump = &mut self.recovery.jump;
-        *jump = if let Some(p) = progress {
-            Jump::Airborne(p.clamp(0., 1.))
-        } else {
-            let age = match *jump {
-                Jump::Grounded => return,
-                Jump::Airborne(_) => 0.,
-                Jump::Landing(age) => age,
-            } + dt.max(0.);
-            if age < 0.24 { Jump::Landing(age) } else { Jump::Grounded }
-        };
+        self.recovery.jump.advance(progress, dt);
     }
 }
 
@@ -497,11 +469,7 @@ impl TrainerPose {
     /// Quick load on the first contact, then a slower extension into the
     /// next step. A stride can continue before the knees have straightened.
     pub(crate) fn landing(self) -> f32 {
-        if let Some(Jump::Landing(age)) = self.recovery.map(|r| r.jump) {
-            ease(age / 0.075) * ease((0.24 - age) / 0.165)
-        } else {
-            0.
-        }
+        self.recovery.map_or(0., |r| r.jump.load())
     }
 
     pub(super) fn settling_movement(self) -> bool {

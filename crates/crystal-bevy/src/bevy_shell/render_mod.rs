@@ -333,9 +333,12 @@ fn publish_visual_world_frame(
                 && rendered.player_sprite_facing == Some(scene.overworld.facing)
                 && rendered.player_sprite_mode == Some(scene.overworld.mode)
         });
-    let mounted_ledge_jump = runtime_shell.visible_ledge_jump.is_some()
-        && rendered.player_sprite_mode == Some(MovementMode::Bike);
-    if (!voxel_spatial_effects_supported(&runtime_shell) || mounted_ledge_jump) && !restore_fishing_field {
+    // The North Star bicycle and its rider share the published ledge
+    // trajectory. Continue publishing the camera and other actors too.
+    let hold_bike = runtime_shell.visible_ledge_jump.is_some()
+        && rendered.player_sprite_mode == Some(MovementMode::Bike)
+        && !rendered.map_name.as_deref().is_some_and(|map| map.starts_with("Mn"));
+    if (!voxel_spatial_effects_supported(&runtime_shell) || hold_bike) && !restore_fishing_field {
         return;
     }
 

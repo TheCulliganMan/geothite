@@ -79,6 +79,7 @@ pub(crate) struct FieldPresentation<'a> {
     pub(crate) seconds: f32,
     pub(crate) trainer: Option<TrainerPose>,
     pub(crate) hop_step: Option<(f32, f32)>,
+    pub(crate) ride: Ride,
     pub(crate) still_face: bool,
 }
 
@@ -1002,7 +1003,7 @@ impl PeopleGpu {
             crate::bicycle::pose(
                 &rig,
                 &mut idle,
-                Ride::default(),
+                field.ride,
                 model_scale / bike_scale,
                 fitted_hands.then_some(&locomotion),
             );
@@ -1197,7 +1198,7 @@ impl PeopleGpu {
             cast: None,
             locomotion,
             idle_motion,
-            bicycle: bicycle.then(Ride::default),
+            bicycle: bicycle.then_some(field.ride),
             handoff: Default::default(),
             fitted_hands,
             surfing: false,

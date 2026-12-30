@@ -1,12 +1,13 @@
 //! Bicycle dynamics in the unscaled space of the frame. Wheel travel is
 //! measured, while the freewheel lets cadence and load settle separately.
 
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use bevy::math::{Quat, Vec2, Vec3};
 use bevy::prelude::Transform;
 
 use super::{WHEEL_HEIGHT, pedal_center};
+use crate::new_bark_actors::ledge::Jump;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Ride {
@@ -20,6 +21,8 @@ pub(crate) struct Ride {
     lead: f32,
     seated: f32,
     left_down: bool,
+    jump: Jump,
+    to_level: f32,
 }
 
 fn response(value: f32, goal: f32, speed: f32, dt: f32) -> f32 {
@@ -29,6 +32,33 @@ fn response(value: f32, goal: f32, speed: f32, dt: f32) -> f32 {
 
 impl Ride {
     pub(crate) const TRANSFER_TIME: f32 = 0.216;
+
+    /// Set a single forward limit on the crank at takeoff. A held frame
+    /// and an angle wrap must never start a second stroke in the air.
+    pub(crate) fn ledge(&mut self, progress: Option<f32>, dt: f32) {
+        if progress.is_some() && self.jump.airborne().is_none() {
+            let ahead = (-self.crank).rem_euclid(PI);
+            self.to_level = if ahead > PI - 0.16 { 0. } else { ahead };
+        }
+        self.jump.advance(progress, dt);
+    }
+
+    /// Lift the front as the rear clears the lip. Level out again before
+    /// impact. The field trajectory already supplies vertical translation.
+    pub(super) fn pitch(self) -> f32 {
+        self.jump.airborne().map_or(0., |p| {
+            -0.18 * (TAU * p).sin() * (4. * p * (1. - p))
+        })
+    }
+
+    fn off_saddle(self) -> f32 {
+        let t = match self.jump {
+            Jump::Grounded => return 0.,
+            Jump::Airborne(p) => (p / 0.34).min(1.),
+            Jump::Landing(age) => ((0.24 - age) / 0.165).clamp(0., 1.),
+        };
+        t * t * (3. - 2. * t)
+    }
 
     /// Bring the step-through frame up under the hands before the
     /// push off. Retain it until the free shoe leaves the pedal.
@@ -55,6 +85,8 @@ impl Ride {
         reduced: bool,
     ) {
         self.wheel = (self.wheel + distance / WHEEL_HEIGHT).rem_euclid(TAU);
+        let flying = self.jump.airborne().is_some();
+        let traveling = traveling || flying;
         let pace = (speed / 8.).min(1.);
         let turn = if reduced { 0. } else { turn };
         let corner = (turn.abs() / 0.43).min(1.);
@@ -77,8 +109,11 @@ impl Ride {
 
         // Use a higher gear as speed rises. A stationary turn moves the
         // bar but never pushes a stopped rider around the crank.
+        self.seated = self.seated.max(self.off_saddle());
         let cadence = (speed * 1.58).min(10.45);
-        let target = if traveling {
+        let target = if flying {
+            (self.to_level * 12.).min(11.)
+        } else if traveling {
             // On a hard corner, ease off on approach to the low outside
             // pedal. A missed window is preferable to reversing a stroke.
             let bottom = if turn > 0. { 3. * FRAC_PI_2 } else { FRAC_PI_2 };
@@ -92,11 +127,18 @@ impl Ride {
         // follow-through on release. No large angular step on a restart.
         let frequency = if traveling { 14. } else { 32. };
         let next = response(self.rate, target, frequency, dt);
-        let advance = target * dt + (self.rate - next) / frequency;
-        self.crank = (self.crank + advance.max(0.)).rem_euclid(TAU);
+        let mut advance = (target * dt + (self.rate - next) / frequency).max(0.);
         self.rate = next;
+        if flying {
+            advance = advance.min(self.to_level);
+            self.to_level -= advance;
+            if self.to_level == 0. {
+                self.rate = 0.;
+            }
+        }
+        self.crank = (self.crank + advance).rem_euclid(TAU);
 
-        let load = if traveling { (self.rate / 9.).min(1.) } else { 0. };
+        let load = if traveling && !flying { (self.rate / 9.).min(1.) } else { 0. };
         let braking = if traveling { 0. } else { self.effort };
         self.brake = response(self.brake, braking, 16., dt);
         self.effort = response(self.effort, load, 10., dt);
@@ -149,6 +191,10 @@ impl Ride {
         // Clear the nose of the saddle before settling over a foot.
         let mut hips = seat.lerp(Vec3::new(0.048 * self.support(), 0.466, 0.020), weight);
         hips.y += 0.034 * (4. * weight * (1. - weight));
+        // Start above the saddle so the knees have room to compress.
+        // The hands and shoes are solved against the same frame afterward.
+        hips.y += 0.057 * (self.off_saddle() - self.jump.load());
+        hips.z += 0.13 * self.pitch() + 0.034 * self.jump.load();
         hips
     }
 
@@ -157,13 +203,14 @@ impl Ride {
     pub(super) fn upper_body(self) -> (Quat, Quat) {
         let push = self.effort * (self.crank - 0.6).cos();
         let load = self.standing() * self.support();
-        let lean = 0.50 + 0.085 * self.effort - 0.060 * self.brake - 0.293 * self.standing();
+        let lean = 0.50 + 0.085 * self.effort - 0.060 * self.brake - 0.293 * self.standing()
+            + 0.105 * self.off_saddle() + 0.11 * self.jump.load();
         let chest = Quat::from_rotation_y(0.38 * self.lead - 0.044 * push - 0.074 * load)
             * Quat::from_rotation_z(0.19 * self.bank + 0.037 * push + 0.072 * load)
             * Quat::from_rotation_x(lean);
         let gaze = Quat::from_rotation_z(0.86 * self.bank)
             * Quat::from_rotation_y(0.94 * self.lead)
-            * Quat::from_rotation_x(-0.045 * self.effort + 0.052 * self.brake);
+            * Quat::from_rotation_x(-0.045 * self.effort + 0.052 * self.brake - 0.79 * self.pitch());
         (chest, gaze * chest.inverse())
     }
 
@@ -177,6 +224,7 @@ impl Ride {
             0.21 * self.effort + 0.082 * sway(1.34).powi(2) - 0.14 * self.brake,
             0.068 * sway(1.45) - 0.46 * self.lead,
         );
-        (pack, hair)
+        let lag = self.pitch() - 0.14 * self.jump.load();
+        (pack + Vec2::X * (0.22 * lag), hair + Vec2::X * (0.62 * lag))
     }
 }

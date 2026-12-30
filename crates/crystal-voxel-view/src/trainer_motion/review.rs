@@ -54,7 +54,7 @@ impl Frame {
         person.surfing = self.afloat.is_some();
         person.trainer_pose = self.pose;
         person.run_blend = self.run;
-        person.hop_step = self.hop;
+        person.hop_step = self.hop.filter(|_| self.ride.is_none());
         person.update_contact(self.phase, self.contact, self.weight, time, None, joints);
     }
 }
@@ -97,7 +97,7 @@ impl Cell {
 #[derive(Clone, Copy)]
 pub(crate) enum Sequence {
     Travel(Transition),
-    Ledge,
+    Ledge { bicycle: bool },
     Throw,
     Challenge,
 }
@@ -116,7 +116,7 @@ pub(crate) struct Transition {
 impl Sequence {
     pub(crate) fn new(name: &str, canoe: bool, bicycle: bool) -> Self {
         match name {
-            "ledge" if !canoe && !bicycle => Self::Ledge,
+            "ledge" if !canoe => Self::Ledge { bicycle },
             "throw" if !canoe && !bicycle => Self::Throw,
             "challenge" if !canoe && !bicycle => Self::Challenge,
             _ => Self::Travel(Transition::new(name, canoe, bicycle)),
@@ -132,10 +132,12 @@ impl Sequence {
         };
         match self {
             Self::Travel(change) => change.sample(kind, false),
-            Self::Ledge => Transition {
-                frames: [0, 2, 5, 8, 12, 15, 20, 30],
-                ..Transition::new("slowdown", false, false)
-            }.sample(kind, true),
+            Self::Ledge { bicycle } => {
+                let action = if bicycle { "ride" } else { "slowdown" };
+                let mut change = Transition::new(action, false, bicycle);
+                change.frames = [0, 2, 5, 8, 12, 15, 20, 30];
+                change.sample(kind, true)
+            }
             // Include the two native frames that straddle the release.
             Self::Throw => [0., 4., 8., 12., 15., 16., 22., 26.]
                 .map(|i| pose(1.8 + i * tick, TrainerPose::throwing(i / 26.))),
@@ -245,20 +247,25 @@ impl Transition {
                 Mode::Foot => look.height / REFERENCE_HEIGHT,
             };
             let stride = if mounted { 1. } else { stride_scale(kind) };
-            foot += heading * match gait {
+            // The shell holds the previous gait through a 16-tick ledge
+            // crossing even for the rider, who normally travels faster.
+            let step = tick.saturating_sub(warmup);
+            let distance = match gait {
+                _ if ledge && (1..=16).contains(&step) => 0.125,
                 Standing => 0.,
                 Walking => 0.125,
                 Running => 0.25,
             };
+            foot += heading * distance;
             let previous = motion;
-            // The shell holds the previous gait through a 16-tick ledge
-            // crossing, then publishes the requested walking speed.
-            let step = tick.saturating_sub(warmup);
             let hop = (ledge && (1..16).contains(&step)).then(|| {
                 let p = step as f32 / 16.;
                 (p, 4. * p * (1. - p))
             });
             let gait = Some(if hop.is_some() { self.before } else { gait });
+            if mode == Mode::Bike {
+                ride.ledge(hop.map(|(p, _)| p), dt);
+            }
             let travel = match mode {
                 Mode::Bike => Travel::Bike {
                     ride: &mut ride,

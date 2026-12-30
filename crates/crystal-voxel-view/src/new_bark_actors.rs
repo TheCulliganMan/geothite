@@ -13,6 +13,7 @@ pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
 mod footprints;
+pub(crate) mod ledge;
 pub(crate) mod mount_paint;
 mod on_foot;
 mod oscillator;
@@ -2130,6 +2131,27 @@ pub(crate) fn sync(
     let player = frame.actors.iter().find(|actor| actor.id == VisualActorId::Player);
     let mut greeting = attention::Greeting::default();
     let partner = companions.single().ok().filter(|_| expressive_turns && battle.is_none());
+    // A camera change can introduce the two halves of a bicycle on a
+    // frame where neither deferred entity is queryable yet.
+    let bike_entry = |actor: &VisualActor| {
+        let mut ride = crate::bicycle::Ride::default();
+        let step = traversal.as_ref().filter(|t| {
+            regional && actor.id == VisualActorId::Player && t.map_id == frame.map_id
+        }).and_then(|t| t.step);
+        let Some(step) = step.filter(|s| s.ledge_jump && s.progress > 0. && s.progress < 1.) else {
+            return (ride, None);
+        };
+        let height = crate::footing::traversal_height(
+            &frame, actor, &footing.footing_heights, traversal.as_deref(),
+        ).filter(|&(_, arc)| arc > 0.).map(|(height, _)| height);
+        if height.is_some() {
+            ride = crate::bicycle::Ride::at_phase(0.);
+            if expressive_turns {
+                ride.ledge(Some(step.progress), 0.);
+            }
+        }
+        (ride, height)
+    };
     let mut cave_finish = None;
     let props = frame.actors.iter().map(|actor| (actor, None))
         .chain(visitors.iter().map(|entry| (&entry.actor, Some(entry))));
@@ -2424,7 +2446,11 @@ pub(crate) fn sync(
         } else {
             let key = (kind, stone, gold_gym_stone, actor.model_palette, perched);
             if kind.is_bicycle() {
-                crate::bicycle::Ride::default().align(&mut transform, prop_scale, grade);
+                let (ride, airborne) = bike_entry(actor);
+                if let Some(height) = airborne {
+                    transform.translation.y = height + MODEL_CLEARANCE;
+                }
+                ride.align(&mut transform, prop_scale, grade.filter(|_| airborne.is_none()));
             }
             if let Some(rig) = rig {
                 let _trace = crate::loading_trace::span("pokemon.world_placement", || {
@@ -2834,9 +2860,12 @@ pub(crate) fn sync(
                 person.bicycle = None;
             }
             let travel = if bicycle {
+                let ride = person.bicycle.get_or_insert_default();
+                let progress = hop_step.filter(|_| expressive_turns).map(|(p, _)| p);
+                ride.ledge(progress, time.delta_secs());
                 Travel::Bike {
                     gait,
-                    ride: person.bicycle.get_or_insert_default(),
+                    ride,
                     wheels: &mut instance.stride,
                     reduced: reduce_motion,
                 }
@@ -2927,7 +2956,9 @@ pub(crate) fn sync(
                     seat.half_width * mount_scale
                         / (frame.tile_size.y * 2. * PLAYER_PRESENTATION_SCALE)
                 });
-                person.hop_step = hop_step;
+                // Mounted jumps move the entire chassis. Both hands stay
+                // on the grips instead of blending the on-foot jump clip.
+                person.hop_step = hop_step.filter(|_| !bicycle);
                 if bicycle || person.surfing {
                     person.sitting = Default::default();
                 } else {
@@ -3076,14 +3107,12 @@ pub(crate) fn sync(
                         (ground - height - person.sitting.offset.y * person.sitting.eased_weight())
                             / root_scale
                             - 0.001;
-                    // Counteract the bank through the actor's non-uniform
-                    // width so the contact patch stays flat on the ground.
-                    let bank = person.bicycle.map_or(0., |ride| ride.bank);
-                    let width = crate::npc_appearance::look(kind).width;
-                    let mut next = *shadow;
-                    next.translation.y = y;
-                    next.rotation = Quat::from_rotation_z((bank.tan() * width).atan());
-                    shadow.set_if_neq(next);
+                    shadow.set_if_neq(footprints::shadow(
+                        person.bicycle,
+                        crate::npc_appearance::look(kind).width,
+                        y,
+                        person.rig.height / person_height(kind),
+                    ));
                 }
                 if resample && (action.is_some() || instance.carried.is_some()) {
                     town_props.sync(
@@ -3140,10 +3169,13 @@ pub(crate) fn sync(
                     scale * person_height(kind) / imported.height,
                 );
                 root.scale.x *= crate::npc_appearance::look(kind).width;
-                if bicycle {
-                    let size = scale * crate::bicycle::frame_scale(kind);
-                    crate::bicycle::Ride::default().align(&mut root, size, grade);
-                }
+                let ride = if bicycle {
+                    let (ride, _) = bike_entry(actor);
+                    ride.align(&mut root, scale * crate::bicycle::frame_scale(kind), grade);
+                    ride
+                } else {
+                    crate::bicycle::Ride::default()
+                };
                 let visible = if actor.id == VisualActorId::Player {
                     player_visibility
                 } else {
@@ -3169,7 +3201,8 @@ pub(crate) fn sync(
                         }),
                         seconds: field_clock + idle_offset,
                         trainer: trainer_pose,
-                        hop_step,
+                        hop_step: hop_step.filter(|_| !bicycle),
+                        ride,
                         stairs: initial_stairs,
                         still_face: reduce_motion,
                     },
@@ -3197,18 +3230,12 @@ pub(crate) fn sync(
                         (
                             Mesh3d(state.shadow_mesh.as_ref().unwrap().clone()),
                             MeshMaterial3d(state.shadow_material.as_ref().unwrap().clone()),
-                            Transform::from_xyz(
-                                0.0,
-                                if hop_weight > 0.0 {
-                                    (ground - height)
-                                        / (scale * person_height(kind) / person.rig.height)
-                                        - 0.001
-                                } else {
-                                    -0.001
-                                },
-                                0.0,
-                            )
-                            .with_scale(Vec3::splat(person.rig.height / person_height(kind))),
+                            footprints::shadow(
+                                person.bicycle,
+                                crate::npc_appearance::look(kind).width,
+                                (ground - height) / root.scale.y - 0.001,
+                                person.rig.height / person_height(kind),
+                            ),
                         ),
                         if person.surfing {
                             Visibility::Hidden
