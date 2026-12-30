@@ -19,6 +19,8 @@ pub(super) mod shore_rounding;
 #[derive(Clone, Debug, PartialEq)]
 pub struct TerraceSourceRegion {
     pub map: String,
+    /// Whether the repeated background is a complete projected tree drawing.
+    pub forest_border: bool,
     pub edges: Vec<VisualJumpLedge>,
     pub cells: Vec<(IVec2, VisualTileSource, bool)>,
 }
@@ -391,6 +393,7 @@ mod tests {
             .collect();
         TerraceSourceRegion {
             map: map.into(),
+            forest_border: false,
             edges,
             cells,
         }

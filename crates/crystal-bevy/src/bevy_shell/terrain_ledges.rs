@@ -49,8 +49,22 @@ pub(super) fn datum<'a>(
                 cells.push((IVec2::new(source.origin_x + x, source.origin_y + y), shape, land));
             }
         }
+        // The padding belongs to this map's live border drawing. A route
+        // beside a lake can have a line of trees backed by open water.
+        let border = u16::from(source.map.attributes.border_block);
+        let forest_border = layout
+            .get(usize::from(border) * 16..)
+            .and_then(|bytes| bytes.get(..16))
+            .is_some_and(|drawing| {
+                drawing.iter().enumerate().all(|(k, &glyph)| {
+                    let cell = projection.tile(atlas, border, k % 4, k / 4, glyph);
+                    cell.metatile_id == 5
+                        && matches!(cell.tileset_id.as_ref(), "johto" | "johto_modern" | "forest")
+                })
+            });
         regions.push(crystal_voxel_view::TerraceSourceRegion {
             map: source.map.map_name.to_string(),
+            forest_border,
             cells,
             edges: from_map(
                 source.map.attributes.width,
@@ -127,6 +141,7 @@ pub(super) fn datum<'a>(
         if !border_water.is_empty() {
             regions.push(crystal_voxel_view::TerraceSourceRegion {
                 map: primary.map.map_name.to_string(),
+                forest_border: false,
                 cells: border_water,
                 edges: Vec::new(),
             });

@@ -63,7 +63,12 @@ pub(super) fn extend(
         let map = regions[owner].map.as_str();
         let extent = hi - lo;
         let route_two = map == "MnR02C00R00" && extent == IVec2::new(120, 88);
-        if !route_two && (!crate::minnesota::outdoors(map) || crate::minnesota::route(map)) {
+        // A second connection can extend the height grid past an entire
+        // route. Match the last dry crown to its own repeated forest even
+        // when the map on the far side of the gap has a different grade.
+        if !crate::minnesota::outdoors(map)
+            || (crate::minnesota::route(map) && !route_two && !regions[owner].forest_border)
+        {
             continue;
         }
         if extent.min_element() < 4 || extent.x % 4 != 0 || extent.y % 4 != 0 {
@@ -148,6 +153,7 @@ mod tests {
         cells[84 * 120 + 76].1.tile_index = 0;
         let route = TerraceSourceRegion {
             map: "MnR02C00R00".into(),
+            forest_border: false,
             edges: Vec::new(),
             cells,
         };

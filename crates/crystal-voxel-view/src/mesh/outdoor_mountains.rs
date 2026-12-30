@@ -3580,6 +3580,7 @@ mod tests {
         }
         let region = TerraceSourceRegion {
             map: "Route26".into(),
+            forest_border: false,
             edges: Vec::new(),
             cells: sources.clone(),
         };
