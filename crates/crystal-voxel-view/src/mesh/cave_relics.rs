@@ -45,8 +45,8 @@ pub(super) fn append(
     let sites: &[(i32, i32, u16, [u16; 4])] = match frame.map_id.as_ref() {
         "MnDriftlessLampGallery" => &[(14, 8, 0x4b, [0x4c, 0x4d, 0x4e, 0x4f])],
         "MnR03Cave1F" => &[
-            // The waterline event is on the upper shelf. Leave its engraved
-            // lower face (the next square south) visible in the native atlas.
+            // The waterline event is on the upper shelf. Its engraved
+            // lower face occupies the next square south.
             (10, 18, 0x4d, [1, 5, 5, 0x15]),
             (26, 6, 0x4e, [0x54, 0x55, 0x56, 0x57]),
             (33, 25, 0x4f, [0x58, 0x59, 0x5a, 0x5b]),
@@ -63,6 +63,19 @@ pub(super) fn append(
     let river = frame.map_id.as_ref() == "MnR03Cave1F";
     for &(x, z, id, art) in sites {
         let Some(root) = drawing(frame, cells, g, [x, z], id, art) else { continue };
+        if id == 0x4d
+            && let Some(foot) = drawing(frame, cells, g, [x, z + 1], id, [0x50, 0x51, 0x52, 0x53])
+            && let Some(trace) = super::modeled_dungeons::cave_hatch::stonework("FloodTrace")
+        {
+            let scale = Vec3::new(g.tile_width, g.tile_height, g.tile_height) / 8.;
+            trace.append_finished(
+                &mut mesh.solid,
+                foot,
+                scale,
+                Quat::IDENTITY,
+                |_, normal, paint, _, finish| (paint * (0.75 + 0.31 * normal.y), finish),
+            );
+        }
         let name = match (id, river) {
             (0x4b, _) => "ChamberCast",
             (0x4d, _) => "Waterline",

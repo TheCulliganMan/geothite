@@ -516,16 +516,28 @@ pub(super) fn resolve_at(
         let Some(ground) = ground(map, cells, tileset, 0x16) else {
             continue;
         };
+        let lip = (p.row + 2) * g.width + p.column;
+        let through = p.row + 4 <= g.height
+            && crate::cave::south_threshold(
+                map,
+                origin[0] + p.column as i32,
+                origin[1] + p.row as i32,
+                &cells[lip].source,
+                &cells[lip + 1].source,
+            );
+        // Also own the two blocked rows below a southbound door. Their
+        // old exit glyphs would otherwise cut across the modeled threshold.
+        let height = if through { 4 } else { 2 };
         r.add(Placement {
             column: p.column,
             row: p.row,
             width: 2,
-            height: 2,
+            height,
             ground,
             form: Form::CavePortal,
             rise_pixels: 0.,
-            depth_pixels: 16.,
-            front_rows: 2.,
+            depth_pixels: height as f32 * SOURCE_TILE_HEIGHT,
+            front_rows: height as f32,
         });
     }
     // Complete drawings own the original footprint and support. Upward

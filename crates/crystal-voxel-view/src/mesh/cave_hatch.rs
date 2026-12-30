@@ -337,6 +337,45 @@ pub(super) fn append_shaft(
 
 /// A stone mouth at the authored outdoor walk-off, with a recessed sky-facing
 /// reveal. Its arch stays within the source footprint and leaves the approach open.
+pub(in crate::mesh) fn stonework(name: &str) -> Option<&'static pieces::Piece> {
+    static CUT: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+    CUT.get_or_init(|| {
+        pieces::read(include_model!("models/northstar_geology/adits.glb"), 20_000)
+    })
+    .as_ref()?
+    .get(name)
+}
+
+fn landing(
+    mesh: &mut TerrainMeshData,
+    g: &GridGeometry,
+    root: Vec3,
+    scale: Vec3,
+    turn: Quat,
+    origin: [i32; 2],
+) {
+    for name in ["CutBank", "Footstones", "HurricaneLights"] {
+        let Some(piece) = stonework(name) else { continue };
+        piece.append_finished(
+            &mut mesh.solid,
+            root,
+            scale,
+            turn,
+            |local, normal, paint, lit, finish| {
+                let mut uv = finish;
+                if lit.max_element() > 0. {
+                    uv = ATLAS_LIGHT_UV;
+                } else if name == "CutBank" {
+                    uv = cave_cliff::stone_uv(root + turn * local, g, origin, false);
+                    uv[1] += 2_600_000.;
+                }
+                let exposure = 0.77 + normal.y * 0.24 + normal.z * 0.17 - normal.x * 0.12;
+                (paint * exposure, uv)
+            },
+        );
+    }
+}
+
 pub(super) fn append_portal(
     mesh: &mut TerrainMeshData,
     g: &GridGeometry,
@@ -348,7 +387,12 @@ pub(super) fn append_portal(
     let e = w + 2. * g.tile_width;
     let s = n + 2. * g.tile_height;
     let u = g.tile_height / SOURCE_TILE_HEIGHT;
-    let datum = crate::cave::CAVE_SHELF_HEIGHT * u;
+    let southbound = p.height == 4;
+    let datum = mesh
+        .footing_heights
+        .get(p.row * g.width + p.column)
+        .copied()
+        .unwrap_or(crate::cave::CAVE_SHELF_HEIGHT * u);
     new_bark::cave_finish::append(
         &mut mesh.solid,
         [[w, datum, n], [w, datum, s], [e, datum, s], [e, datum, n]],
@@ -357,7 +401,14 @@ pub(super) fn append_portal(
         g,
         origin,
     );
-    let (root, scale) = frame(g, p, datum);
+    let (mut root, mut scale) = frame(g, p, datum);
+    let mut turn = Quat::IDENTITY;
+    if southbound {
+        root.z = s;
+        turn = Quat::from_rotation_y(std::f32::consts::PI);
+        landing(mesh, g, root, scale, turn, origin);
+        scale *= Vec3::new(1.255, 1.07, 1.37);
+    }
     // The inner arch, daylight and distant spruce line occupy distinct
     // depth planes. Preserve the portal aperture on the shell and lining.
     for (name, band) in [
@@ -367,8 +418,8 @@ pub(super) fn append_portal(
         ("DistantRim", 2_200_000.),
     ] {
         let Some(piece) = model(name) else { continue };
-        piece.append(&mut mesh.solid, root, scale, Quat::IDENTITY, |local, normal, paint, _| {
-            let at = root + local;
+        piece.append(&mut mesh.solid, root, scale, turn, |local, normal, paint, _| {
+            let at = root + turn * local;
             let mut uv = cave_cliff::stone_uv(at, g, origin, false);
             uv[1] += band;
             let height = (local.y / (21.5 * scale.y)).clamp(0., 1.);

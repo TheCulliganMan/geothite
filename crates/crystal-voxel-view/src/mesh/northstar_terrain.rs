@@ -21,7 +21,13 @@ fn course(s: &VisualTileSource) -> bool {
 pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
     match s.tileset_id.as_ref() {
         "cave" => {
-            course(s) || (lower_passage::mapped(map)
+            let inscription = map == "MnR03Cave1F"
+                && s.metatile_id == 0x4d
+                && s.subtile_row >= 2
+                && s.subtile_column < 2
+                && s.tile_index == 0x50 + u16::from(s.subtile_row - 2) * 2
+                    + u16::from(s.subtile_column);
+            course(s) || inscription || (lower_passage::mapped(map)
                 && s.subtile_column < 4
                 && s.subtile_row < 4
                 && lower_passage::dust(s.metatile_id).is_some_and(|tiles| {

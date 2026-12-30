@@ -28,11 +28,25 @@ pub(super) fn exits(frame: &VisualWorldFrame) -> [Vec4; 4] {
         if !complete {
             continue;
         }
+        let below = |x| {
+            frame.tiles.iter().find(|t| t.column == x && t.row == anchor.row + 2)
+        };
+        let south = below(anchor.column).zip(below(anchor.column + 1)).is_some_and(|(a, b)| {
+            crate::cave::south_threshold(
+                &frame.map_id,
+                frame.grid_origin.x + anchor.column as i32,
+                frame.grid_origin.y + anchor.row as i32,
+                &a.source,
+                &b.source,
+            )
+        });
+        // A signed reach keeps both directions in the same shader uniform.
+        let lip = anchor.row as f32 + if south { 2. } else { 0. };
         result[count] = Vec4::new(
             frame.center.x - extent.x * 0.5 + (anchor.column as f32 + 1.) * frame.tile_size.x,
             crate::cave::CAVE_SHELF_HEIGHT * frame.tile_size.y / 8.,
-            -frame.center.y - extent.y * 0.5 + anchor.row as f32 * frame.tile_size.y,
-            frame.tile_size.y * 5.,
+            -frame.center.y - extent.y * 0.5 + lip * frame.tile_size.y,
+            frame.tile_size.y * if south { -5. } else { 5. },
         );
         count += 1;
         if count == result.len() {

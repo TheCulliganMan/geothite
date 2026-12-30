@@ -74,6 +74,33 @@ pub(crate) fn daylight_exit_local(s: &VisualTileSource) -> Option<(u8, u8)> {
     ))
 }
 
+/// True at the stone lip immediately south of a complete southbound opening.
+/// Check the two relief tiles below the walking square so an edited room
+/// keeps its original frontage. Both the vault and the sky use this facing.
+pub(crate) fn south_threshold(
+    map: &str,
+    x: i32,
+    y: i32,
+    left: &VisualTileSource,
+    right: &VisualTileSource,
+) -> bool {
+    let bank = left.tileset_id.as_ref();
+    let block = left.metatile_id;
+    let landing = match (map, x, y) {
+        ("MnR01Cave1F", 10 | 82, 42) => (bank, block) == ("cave", 0x4c),
+        ("MnR05RockCut", 10, 54) | ("MnR05RockCut", 38, 18) => {
+            matches!((bank, block), ("mn_r05_rock_cut", 0x63) | ("cave", 0x63))
+        }
+        _ => false,
+    };
+    landing
+        && right.tileset_id == left.tileset_id
+        && right.metatile_id == block
+        && (left.subtile_column, right.subtile_column) == (2, 3)
+        && (left.subtile_row, right.subtile_row) == (0, 0)
+        && (left.tile_index, right.tile_index) == (0x1a, 0x1b)
+}
+
 /// The paired lower-row exit motif is a sill, not a complete ladder flight.
 pub(crate) fn exit_sill_local(s: &VisualTileSource) -> Option<(u8, u8)> {
     (matches!(s.tileset_id.as_ref(), "cave" | "dark_cave")
