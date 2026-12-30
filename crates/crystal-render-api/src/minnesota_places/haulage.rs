@@ -2,6 +2,56 @@
 //! A bend fills one movement square. Its centre lies on the corner named
 //! by the two exits. The stair openings share blocks with several rails.
 
+/// Original instrument drawings that sit on solid rock, separate from the track.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    /// Common mounting plate for the winch gauges and valve wheel.
+    Housing,
+    /// Striped isolation door across the track.
+    Shutter,
+    /// Pressure gauges below the sump ladder.
+    Gauges,
+    /// The extractor rotor in the ventilation room.
+    Fan,
+}
+
+/// Identify the exact glyph of an installed control. Its surface in 3D is a
+/// stone footing under a modeled machine. Classic draws the mechanism here.
+pub fn control(map: &str, block: u16, col: u8, row: u8, glyph: u16) -> Option<Control> {
+    if col >= 4 || row >= 4 {
+        return None;
+    }
+    let (kind, art): (Control, [u16; 16]) = match (map, block) {
+        ("MnIronHaulage" | "MnIronVentilation", 0x40) => (
+            Control::Housing,
+            [0, 0, 0, 0, 2, 3, 6, 8, 9, 0x11, 0x12, 0x13, 0x18, 0x19, 0x2c, 0x2d],
+        ),
+        ("MnIronHaulage" | "MnIronPumpGallery" | "MnIronVentilation" | "MnIronSump", 0x41) => (
+            Control::Shutter,
+            [
+                0x2e, 0x2f, 0x2e, 0x2f, 0x34, 0x2f, 0x34, 0x2f,
+                0x35, 0x2f, 0x35, 0x2f, 0x3c, 0x2f, 0x3c, 0x2f,
+            ],
+        ),
+        ("MnIronSump", 0x48) => (
+            Control::Gauges,
+            [
+                0x4d, 0x4e, 0x4b, 0x4b, 0x4f, 0x50, 0x4c, 0x4c,
+                0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26,
+            ],
+        ),
+        ("MnIronVentilation", 0x43) => (
+            Control::Fan,
+            [
+                0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26,
+                0x45, 0x46, 0x26, 0x26, 0x47, 0x48, 0x26, 0x26,
+            ],
+        ),
+        _ => return None,
+    };
+    (art[usize::from(row * 4 + col)] == glyph).then_some(kind)
+}
+
 /// Part occupying an individual 8-pixel glyph on the mine sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fitting {

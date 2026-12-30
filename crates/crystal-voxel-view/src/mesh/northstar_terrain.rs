@@ -47,6 +47,17 @@ pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
             course(s) || gravel(map, s) || inscription || survey_dust(map, s)
                 || ledge(map, s).is_some()
         }
+        "mn_iron_haulage_rock" | "mn_iron_vent_rock" | "mn_iron_sump_rock"
+            if crystal_render_api::minnesota_places::haulage::control(
+                map,
+                s.metatile_id,
+                s.subtile_column,
+                s.subtile_row,
+                s.tile_index,
+            ).is_some() =>
+        {
+            true
+        }
         "mn_iron_haulage_rock"
             if crystal_render_api::minnesota_places::haulage::fitting(
                 map,

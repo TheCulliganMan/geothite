@@ -10,12 +10,8 @@ enum Role {
     GuardBottom,
     RailRight,
     RailHigh,
-    Winch,
-    TwinRail,
-    VentGauge,
     VentDuct,
     Brace,
-    Valve,
     GrateLow,
     GrateRight,
     GrateBottom,
@@ -123,20 +119,6 @@ fn source(map: &str, block: u16) -> Option<(Role, [u8; 16])> {
                 0x01, 0x01,
             ],
         ),
-        ("MnIronHaulage" | "MnIronPumpGallery", 0x40) => (
-            Winch,
-            [
-                0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0x06, 0x08, 0x09, 0x11, 0x12, 0x13, 0x18, 0x19,
-                0x2c, 0x2d,
-            ],
-        ),
-        ("MnIronHaulage" | "MnIronPumpGallery", 0x41) => (
-            TwinRail,
-            [
-                0x2e, 0x2f, 0x2e, 0x2f, 0x34, 0x2f, 0x34, 0x2f, 0x35, 0x2f, 0x35, 0x2f, 0x3c, 0x2f,
-                0x3c, 0x2f,
-            ],
-        ),
         ("MnIronHaulage" | "MnIronPumpGallery", 0x52) => (
             RailHigh,
             [
@@ -158,27 +140,6 @@ fn source(map: &str, block: u16) -> Option<(Role, [u8; 16])> {
                 0x5b, 0x5c,
             ],
         ),
-        ("MnIronVentilation", 0x40) => (
-            Winch,
-            [
-                0x00, 0x00, 0x00, 0x00, 0x02, 0x03, 0x06, 0x08, 0x09, 0x11, 0x12, 0x13, 0x18, 0x19,
-                0x2c, 0x2d,
-            ],
-        ),
-        ("MnIronVentilation", 0x41) => (
-            TwinRail,
-            [
-                0x2e, 0x2f, 0x2e, 0x2f, 0x34, 0x2f, 0x34, 0x2f, 0x35, 0x2f, 0x35, 0x2f, 0x3c, 0x2f,
-                0x3c, 0x2f,
-            ],
-        ),
-        ("MnIronVentilation", 0x43) => (
-            VentGauge,
-            [
-                0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26, 0x45, 0x46, 0x26, 0x26, 0x47, 0x48,
-                0x26, 0x26,
-            ],
-        ),
         ("MnIronVentilation", 0x44) => (
             VentDuct,
             [
@@ -198,20 +159,6 @@ fn source(map: &str, block: u16) -> Option<(Role, [u8; 16])> {
             [
                 0xf2, 0xf1, 0xf0, 0xef, 0xee, 0xed, 0xec, 0xeb, 0xea, 0xe9, 0xe8, 0xe7, 0xe6, 0xe5,
                 0xe4, 0xe3,
-            ],
-        ),
-        ("MnIronSump", 0x41) => (
-            TwinRail,
-            [
-                0x2e, 0x2f, 0x2e, 0x2f, 0x34, 0x2f, 0x34, 0x2f, 0x35, 0x2f, 0x35, 0x2f, 0x3c, 0x2f,
-                0x3c, 0x2f,
-            ],
-        ),
-        ("MnIronSump", 0x48) => (
-            Valve,
-            [
-                0x4d, 0x4e, 0x4b, 0x4b, 0x4f, 0x50, 0x4c, 0x4c, 0x26, 0x26, 0x26, 0x26, 0x26, 0x26,
-                0x26, 0x26,
             ],
         ),
         ("MnIronSump", 0x4f) => (
@@ -260,6 +207,9 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
         return None;
     }
     if let Some(paint) = super::haulage::pixel(style.map, site, x, y) {
+        return Some(paint);
+    }
+    if let Some(paint) = super::mine_controls::pixel(style.map, site, x, y) {
         return Some(paint);
     }
     let (role, glyphs) = source(style.map, site.block)?;
@@ -379,7 +329,6 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
                 SHADE
             }
         }
-        TwinRail => rail(x % 16, y),
         RailRight => {
             if col < 2 {
                 return None;
@@ -391,40 +340,6 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
                 return None;
             }
             rail(x % 16, y)
-        }
-        Winch => {
-            if y < 8 || y == 31 {
-                DARK
-            } else if x == 1 || y == 8 || x == 30 {
-                LIT
-            } else if (x - 20) * (x - 20) + (y - 18) * (y - 18) < 55 {
-                if (x - 20) * (x - 20) + (y - 18) * (y - 18) < 12 {
-                    GOLD
-                } else if (x + y) % 5 == 0 {
-                    LIT
-                } else {
-                    STEEL
-                }
-            } else if x > 5 && x < 12 && y > 12 && y < 25 {
-                if y % 4 == 0 { RUST } else { DARK }
-            } else {
-                SHADE
-            }
-        }
-        VentGauge => {
-            if col >= 2 || row < 2 {
-                return None;
-            }
-            let (u, v) = (x, y - 16);
-            if u == 0 || u == 15 || v == 0 || v == 15 {
-                DARK
-            } else if u == 1 || v == 1 {
-                LIT
-            } else if (u - 8) * (u - 8) + (v - 8) * (v - 8) < 29 {
-                if u == 8 || u + v == 16 { TEAL } else { SHADE }
-            } else {
-                STEEL
-            }
         }
         VentDuct => {
             let upper = site.block == 0x4d;
@@ -455,29 +370,6 @@ pub(super) fn pixel(style: Style, site: Site, x: i32, y: i32) -> Option<Color> {
                 LIT
             } else {
                 SHADE
-            }
-        }
-        Valve => {
-            if row >= 2 {
-                return None;
-            }
-            if x >= 16 {
-                if y == 5 || y == 11 {
-                    LIT
-                } else if (6..=10).contains(&y) {
-                    STEEL
-                } else {
-                    DARK
-                }
-            } else {
-                let d = (x - 7) * (x - 7) + (y - 7) * (y - 7);
-                if (22..=50).contains(&d) || d < 5 {
-                    RUST
-                } else if d < 50 && (x == 7 || y == 7) {
-                    GOLD
-                } else {
-                    DARK
-                }
             }
         }
         GrateLow | GrateRight | GrateBottom | GrateHigh => {
@@ -547,10 +439,10 @@ mod tests {
             source("MnIronDrillCore", 0x12),
             source("MnIronDrillCore", 0x16)
         );
-        assert_eq!(
-            source("MnIronHaulage", 0x41),
-            source("MnIronPumpGallery", 0x41)
-        );
+        use crystal_render_api::minnesota_places::haulage::{self, Control};
+        for map in ["MnIronHaulage", "MnIronPumpGallery"] {
+            assert_eq!(haulage::control(map, 0x41, 0, 0, 0x2e), Some(Control::Shutter));
+        }
         assert_eq!(source("MnIronSump", 0x40), None);
         assert_eq!(source("MnMinneapolisPulseLab", 0x41), None);
     }

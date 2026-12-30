@@ -14,6 +14,7 @@ mod equipment;
 mod haulage;
 mod ice;
 mod industry;
+mod mine_controls;
 mod scenery;
 mod spring;
 mod stone;
