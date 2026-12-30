@@ -378,7 +378,7 @@ conversational accent.
 For the send-out, set `CRYSTAL_PEOPLE_REVIEW_MOTION=throw` and
 `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=6` to see the throwing side. The
 sheet uses the battle renderer's hand contact, ball and flight path.
-It samples frames 0, 4, 8, 12, 15, 16, 20 and 26 of the controller's
+It samples frames 0, 4, 8, 12, 15, 16, 22 and 26 of the controller's
 27-frame exit. Compare frames 15 and 16 to see when the ball leaves
 the fingers. Use `challenge` on a named opponent to study their own
 battle stance and command. Varel leads with the left arm and Torven
@@ -395,6 +395,12 @@ to the stylized rig, with the shoulder turned back during the windup
 and the front foot planted before the hand comes forward. Follow
 [Animation Mentor’s hand contact breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-tossing-or-throwing/)
 to judge the grip and the instant the ball starts moving independently.
+At frame 22 the ball should still be traveling forward while the hand
+crosses the chest. The trainer and creature stand on the same mark, so
+the ball travels over the front of that mark and shrinks away in the
+last three ticks. The [UC Irvine animation notes](https://ics.uci.edu/~fowlkes/class/ics162/exercises/animation_principles.html)
+illustrate the two actions to track independently, the ball's parabolic
+path and the thrower's follow-through.
 
 Standing people start on their individual clock and gesture, even on the
 first frame the rig is visible. A Minnesota resident's eyes lead the head

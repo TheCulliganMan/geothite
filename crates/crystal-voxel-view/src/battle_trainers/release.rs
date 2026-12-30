@@ -12,6 +12,11 @@ use crate::open_people_skin::Person;
 
 const RADIUS: f32 = 0.045;
 
+/// The camera reserves the whole path before the trainer becomes visible.
+pub(super) fn reach(height: f32) -> f32 {
+    (0.55 * height).max(0.45)
+}
+
 #[derive(Clone)]
 pub(crate) struct Ball {
     mesh: Handle<Mesh>,
@@ -53,26 +58,35 @@ impl Flight {
     /// release, interpolate the launch point once, then ignore the returning
     /// wrist. Reset on a new exit or an interrupted throw.
     pub(crate) fn sample(&mut self, person: &Person, progress: f32) -> Option<Transform> {
-        if progress >= 0.97 {
+        if progress >= 1. {
             return None;
         }
-        let hand = person.ball_grip(RADIUS)?;
         let pose = if progress < THROW_RELEASE {
+            let hand = person.ball_grip(RADIUS)?;
             self.launch = None;
             self.previous = Some((progress, hand));
             hand
         } else {
-            let start = *self.launch.get_or_insert_with(|| {
-                self.previous.map_or(hand, |(t, p)| {
+            let start = if let Some(start) = self.launch {
+                start
+            } else {
+                let hand = person.ball_grip(RADIUS)?;
+                let start = self.previous.map_or(hand, |(t, p)| {
                     let u = (THROW_RELEASE - t) / (progress - t);
                     Transform::from_translation(p.translation.lerp(hand.translation, u))
                         .with_rotation(p.rotation.slerp(hand.rotation, u))
-                })
-            });
+                });
+                self.launch = Some(start);
+                start
+            };
             let age = (progress - THROW_RELEASE) / (1. - THROW_RELEASE);
             let spin = Quat::from_rotation_x(age * std::f32::consts::TAU * 0.85);
-            Transform::from_translation(arc(start.translation, progress))
+            let height = person.rig.height * person.model_scale.y;
+            let remaining = ((1. - age) * (10. / 3.)).clamp(0., 1.);
+            let size = remaining * remaining * (3. - 2. * remaining);
+            Transform::from_translation(arc(start.translation, height, age))
                 .with_rotation(spin * start.rotation)
+                .with_scale(Vec3::splat(size))
         };
         // The original model radius is 0.19. Cancel the character's build
         // and height. The parent supplies facing and battle-world scale.
@@ -80,30 +94,39 @@ impl Flight {
         Some(Transform {
             translation: pose.translation * inverse,
             rotation: pose.rotation,
-            scale: inverse * (RADIUS / 0.19),
+            scale: inverse * (RADIUS / 0.19) * pose.scale,
         })
     }
 }
 
-fn arc(start: Vec3, progress: f32) -> Vec3 {
-    let t = ((progress - THROW_RELEASE) / (1. - THROW_RELEASE)).clamp(0., 1.);
-    let target = Vec3::Y * 0.32;
-    let arch = 4. * t * (1. - t);
-    start.lerp(target, t) + Vec3::new(0., 0.26, 0.22) * arch
+/// Both actors occupy the same contact. Aim over its forward edge, or the
+/// shell would fly backwards through the returning arm to reach the feet.
+/// Keep horizontal speed constant and let only the vertical path bend.
+fn arc(start: Vec3, height: f32, t: f32) -> Vec3 {
+    let front = (reach(height) - RADIUS).max(start.z);
+    let end = Vec3::new(0., 0.32, front);
+    let lift = (start.y - end.y).max(0.) + 0.09;
+    start.lerp(end, t) + Vec3::Y * (lift * t * (1. - t))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{THROW_RELEASE, arc};
+    use super::{RADIUS, arc, reach};
     use bevy::math::Vec3;
 
     #[test]
-    fn release_arc_connects_hand_to_sendout_contact() {
-        let start = Vec3::new(0.3, 1.2, 0.25);
-        assert_eq!(arc(start, THROW_RELEASE), start);
-        let target = Vec3::Y * 0.32;
-        assert!(arc(start, 1.).distance(target) < 1e-6);
-        let middle = arc(start, (THROW_RELEASE + 1.) * 0.5);
-        assert!(middle.y > (start.y + target.y) * 0.5 && middle.z > start.z);
+    fn shell_carries_forward_until_the_sendout() {
+        let start = Vec3::new(-0.21, 0.96, 0.48);
+        for height in [1.14, 1.38] {
+            let mut previous = arc(start, height, 0.);
+            assert_eq!(previous, start);
+            for tick in 1..=10 {
+                let point = arc(start, height, tick as f32 / 10.);
+                assert!(point.z > previous.z && point.x > previous.x);
+                assert!(point.z + RADIUS <= reach(height) + 1e-6);
+                previous = point;
+            }
+            assert!(previous.x.abs() < 1e-6 && (previous.y - 0.32).abs() < 1e-6);
+        }
     }
 }

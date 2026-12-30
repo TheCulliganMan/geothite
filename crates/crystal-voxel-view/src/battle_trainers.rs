@@ -83,7 +83,7 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     // trainer's support and the shared opponent contact point unchanged.
     let thrower = source == "chris" || source == "kris" || source.starts_with("mn_player");
     let radius = if thrower {
-        (0.55 * look.width.max(1.) * look.height).max(0.45)
+        release::reach(look.width.max(1.) * look.height)
     } else if BattlePortrait::for_kind(kind).is_some() {
         (0.46 * look.width.max(1.) * look.height).max(0.45)
     } else {
