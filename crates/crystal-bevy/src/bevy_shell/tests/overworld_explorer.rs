@@ -2316,7 +2316,12 @@ fn former_shores_native_shell_ridges_keep_winter_rock_and_warm_clues() -> Result
             && w.target_map_constant==target && w.target_warp_id==2)
     };
     ensure!(door(&map.events.warps,(18,23),"MN_INNER_BASIN") && door(&map.events.warps,(18,24),"MN_FORMER_SHORES")
-        && door(&basin.events.warps,(3,25),"MN_FORMER_SHORES") && door(&basin.events.warps,(2,25),"MN_INNER_BASIN"),"original discovery passage and reciprocal arrival anchors");
+        && door(&basin.events.warps,(5,27),"MN_FORMER_SHORES") && door(&basin.events.warps,(4,27),"MN_INNER_BASIN"),"reviewed discovery passage and reciprocal arrival anchors");
+    // The reviewed cave release translated the Inner Basin doorway +2,+2;
+    // its actual published cave arrival is (4,27). Keep both exact index-2
+    // destination anchors and reciprocal gate links, not merely a map-name match.
+    ensure!(map.events.warps.iter().any(|w|w.index==2&&(w.x,w.y)==(18,24))
+        && basin.events.warps.iter().any(|w|w.index==2&&(w.x,w.y)==(4,27)),"reviewed destination anchor indices");
     let section=Section{map:name.into(),x:0,y:0,width:36,height:28};
     for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
         let mut actors=actors::Layer::new(section.width,section.height);

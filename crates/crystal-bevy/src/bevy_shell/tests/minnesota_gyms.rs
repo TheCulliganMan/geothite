@@ -511,7 +511,8 @@ fn finish(c: &mut VisibleShellController) {
         }
         press(c, GameButton::A);
     }
-    panic!("gym dialogue did not release input");
+    let s=c.snapshot().expect("unreleased native dialogue");
+    panic!("gym dialogue did not release input: map={} tile={:?} text={:?} phase={:?} choice={:?} pending={}",s.overworld.map_name,s.overworld.tile,s.ui.text,s.phase,s.ui.pending_yes_no,c.has_pending_script_work());
 }
 
 fn await_choice(c: &mut VisibleShellController) {
@@ -582,29 +583,29 @@ fn battle_with_partner(
             } = &b.kind
         {
             let expected = match trainer_id.as_str() {
-                "MN_GYM_1" => Some(("COOLTRAINERF", "VAREL")),
-                "MN_GYM_1_TRAINER_1" => Some(("SCHOOLBOY", "TAVEL")),
+                "MN_GYM_1" => Some(("MN_LEADER_VAREL", "VAREL")),
+                "MN_GYM_1_TRAINER_1" => Some(("MN_TIMEKEEPER", "TAVEL")),
                 "MN_GYM_1_TRAINER_2" => Some(("SCHOOLBOY", "ELVIK")),
-                "MN_GYM_2" => Some(("HIKER", "TORVEN")),
+                "MN_GYM_2" => Some(("MN_LEADER_TORVEN", "TORVEN")),
                 "MN_GYM_2_TRAINER_1" => Some(("CAMPER", "CALDREN")),
                 "MN_GYM_2_TRAINER_2" => Some(("PICNICKER", "JOREL")),
-                "MN_GYM_3" => Some(("COOLTRAINERF", "AVRIN")),
+                "MN_GYM_3" => Some(("MN_LEADER_AVRIN", "AVRIN")),
                 "MN_GYM_3_TRAINER_1" => Some(("SCIENTIST", "LENVI")),
                 "MN_GYM_3_TRAINER_2" => Some(("SUPER_NERD", "JOSSA")),
-                "MN_GYM_4" => Some(("GENTLEMAN", "BRANNIC")),
+                "MN_GYM_4" => Some(("MN_LEADER_BRANNIC", "BRANNIC")),
                 "MN_GYM_4_TRAINER_1" => Some(("COOLTRAINERF", "BELVA")),
                 "MN_GYM_4_TRAINER_2" => Some(("POKEFANM", "ORVEN")),
-                "MN_GYM_5" => Some(("BIRD_KEEPER", "SAVEN")),
+                "MN_GYM_5" => Some(("MN_LEADER_SAVEN", "SAVEN")),
                 "MN_GYM_5_TRAINER_1" => Some(("COOLTRAINERF", "WYREL")),
                 "MN_GYM_5_TRAINER_2" => Some(("BIRD_KEEPER", "HALLEN")),
-                "MN_GYM_6" => Some(("COOLTRAINERF", "SIVREN")),
+                "MN_GYM_6" => Some(("MN_LEADER_SIVREN", "SIVREN")),
                 "MN_GYM_6_TRAINER_1" => Some(("SWIMMERF", "LORLA")),
                 "MN_GYM_6_TRAINER_2" => Some(("FISHER", "BRAVEL")),
-                "MN_GYM_7" => Some(("COOLTRAINERM", "ORLIS")),
+                "MN_GYM_7" => Some(("MN_LEADER_ORLIS", "ORLIS")),
                 "MN_GYM_7_TRAINER_1" => Some(("COOLTRAINERM", "MOSLEN")),
                 "MN_GYM_7_TRAINER_2" => Some(("COOLTRAINERF", "ELVREN")),
                 "MN_GYM_7_TRAINER_3" => Some(("GENTLEMAN", "BRINDEL")),
-                "MN_GYM_8" => Some(("SAILOR", "NOREK")),
+                "MN_GYM_8" => Some(("MN_LEADER_NOREK", "NOREK")),
                 "MN_GYM_8_TRAINER_1" => Some(("COOLTRAINERF", "LIVRA")),
                 "MN_GYM_8_TRAINER_2" => Some(("SAILOR", "TORDEL")),
                 "MN_GYM_8_TRAINER_3" => Some(("COOLTRAINERM", "ANVER")),
@@ -4474,6 +4475,17 @@ fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
 #[test]
 #[ignore = "real first badge battle and older-save door-local handoff; not a campaign run"]
 fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
+    varel_current_badge_handoff();
+    varel_legacy_entry_handoff();
+}
+
+#[test]
+#[ignore = "requires the verified current Minnesota hosted pack"]
+fn cinematic_varel_current_first_badge_handoff() {
+    varel_current_badge_handoff();
+}
+
+fn varel_current_badge_handoff() {
     const GYM:&str="MnRochesterGym";
     const VAREL:&str="MnRochesterGymLeader";
     const GUIDE:&str="MnRochesterGymGuide";
@@ -4488,8 +4500,12 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
         "EVENT_MN_JOSIE_BLUFF_WON","EVENT_MN_GYM_1_COURT_OPEN","EVENT_MN_GYM_1_TRAINER_1_DEFEATED","EVENT_MN_GYM_1_TRAINER_2_DEFEATED"] {
         state.flags.set_event_flag(flag,true).expect("declared prior first-court condition");
     }
-    for species in ["BOREALYNX","VALORYTHM"] {
-        let p=r.data().create_pokemon(species,80,Dv::default()).expect("original local review partner");
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT")] {
+        let mut p=r.data().create_pokemon(species,80,Dv::default()).expect("original local review partner");
+        assert!(p.species.tmhm_learnset.iter().any(|known|known==movement),"legal local review move");
+        p.moves.retain(|m|m.name!=movement);
+        p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        p.moves.truncate(4);
         assert!(state.storage.party.add_pokemon(p));
     }
     state.sync_party_from_storage();
@@ -4510,6 +4526,13 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     assert!(event(&c,B1));assert!(event(&c,"EVENT_MN_GYM_1_TM_RECEIVED"));
     assert_eq!(c.snapshot().expect("leader restored").visible_object_runtime_tiles[VAREL],crystal_core::world::map::TilePosition::new(10,2));
     c=continue_save(&mut c,&root,&r);assert!(event(&c,B1));
+}
+
+fn varel_legacy_entry_handoff() {
+    const GYM:&str="MnRochesterGym";
+    const GUIDE:&str="MnRochesterGymGuide";
+    const B1:&str="EVENT_MN_N2_B1_HANDOFF";
+    let (root,r)=super::winona::load();
     // An older first-badge save that never heard the handoff walks through the
     // actual city facade; the standing southern guide owns that local scene.
     let mut legacy=super::interior_life::fixture(&root,&r,"MnRochester",(26,19));
@@ -4521,7 +4544,10 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     }
     assert!(state.storage.party.add_pokemon(r.data().create_pokemon("KINDLIT",12,Dv::default()).expect("existing older-save partner")));
     state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut legacy.shell);
+    assert!(!event(&legacy,B1));
     super::winona::travel(&mut legacy,GameButton::Up,GYM,(12,16));
+    let vars=&legacy.shell.shell.session().state().script_runtime.variables;
+    eprintln!("Varel native entry VAR_XCOORD={:?} VAR_YCOORD={:?}",vars.get("VAR_XCOORD"),vars.get("VAR_YCOORD"));
     super::northstar_ice_lair::page(&mut legacy,"MnN2SouthVarelGuideCueText");
     assert_eq!(legacy.snapshot().expect("local legacy guide").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(14,15));
     super::winona::cinematic_read(&mut legacy,"MnN2SouthVarelGuideCueText",&["Route 2 west","MANKATO","TORVEN","GYM"]);
@@ -4529,6 +4555,10 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     assert_eq!(legacy.snapshot().expect("guide restored").visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(16,15));
     legacy=continue_save(&mut legacy,&root,&r);assert!(event(&legacy,B1));
     assert!(!legacy.snapshot().expect("no replay").ui.text_window_open);
+    super::winona::travel(&mut legacy,GameButton::Down,"MnRochester",(26,18));
+    super::winona::travel(&mut legacy,GameButton::Up,GYM,(12,16));
+    assert!(event(&legacy,B1));
+    assert!(!legacy.snapshot().expect("no replay on actual facade return").ui.text_window_open);
 }
 
 #[test]
@@ -4546,12 +4576,16 @@ fn cinematic_avrin_current_badge_mission_precedes_full_tm_retry() {
     let state=c.shell.shell.session_mut().state_mut();
     state.badges.johto=[true,true,false,false,false,false,false,false];
     for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..2] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
-    for flag in ["EVENT_MN_GYM_3_COURT_OPEN","EVENT_MN_GYM_3_TRAINER_1_DEFEATED","EVENT_MN_GYM_3_TRAINER_2_DEFEATED",
+    for flag in ["EVENT_MN_GYM_3_COURT_OPEN","EVENT_MN_GYM_3_TRAINER_1_DEFEATED","EVENT_MN_GYM_3_TRAINER_2_DEFEATED","EVENT_MN_GYM_3_V2_WEST_FEED_ON","EVENT_MN_GYM_3_V2_EAST_FEED_ON",
         "EVENT_MN_ICE_CAPTIVE_RESCUED","EVENT_MN_DISPATCH_NOTE"] {
         state.flags.set_event_flag(flag,true).expect("declared genuine prior local results");
     }
-    for species in ["BOREALYNX","VALORYTHM","MUSKETUNGE"] {
-        let p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+        assert!(p.species.tmhm_learnset.iter().any(|known|known==movement),"legal local review move");
+        p.moves.retain(|m|m.name!=movement);
+        p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        p.moves.truncate(4);
         assert!(state.storage.party.add_pokemon(p));
     }
     let item=&r.data().items["TM_THUNDERPUNCH"];
@@ -4594,12 +4628,16 @@ fn cinematic_brannic_capitol_badge_keeps_unresolved_depot_objective_visible() {
     let state=c.shell.shell.session_mut().state_mut();
     state.badges.johto=[true,true,true,false,false,false,false,false];
     for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..3] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
-    for flag in ["EVENT_MN_GYM_4_COURT_OPEN","EVENT_MN_GYM_4_TRAINER_1_DEFEATED","EVENT_MN_GYM_4_TRAINER_2_DEFEATED",
+    for flag in ["EVENT_MN_GYM_4_COURT_OPEN","EVENT_MN_GYM_4_TRAINER_1_DEFEATED","EVENT_MN_GYM_4_TRAINER_2_DEFEATED","EVENT_MN_GYM_4_MOON_SOLVED",
         "EVENT_MN_ICE_CAPTIVE_RESCUED","EVENT_MN_DISPATCH_NOTE"] {
         state.flags.set_event_flag(flag,true).expect("actual prior local court and rescued Ellis");
     }
-    for species in ["BOREALYNX","VALORYTHM","MUSKETUNGE"] {
-        let p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,85,Dv::default()).expect("trained original partner");
+        assert!(p.species.tmhm_learnset.iter().any(|known|known==movement),"legal local review move");
+        p.moves.retain(|m|m.name!=movement);
+        p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        p.moves.truncate(4);
         assert!(state.storage.party.add_pokemon(p));
     }
     let item=&r.data().items["TM_STEEL_WING"];
@@ -4642,11 +4680,15 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
     state.badges.johto=[true,true,true,true,true,true,false,false];
     for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..6] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
     for flag in ["EVENT_MN_HEADWATERS_REPORT","EVENT_MN_GYM_7_COURT_OPEN","EVENT_MN_GYM_7_TRAINER_1_DEFEATED",
-        "EVENT_MN_GYM_7_TRAINER_2_DEFEATED","EVENT_MN_GYM_7_TRAINER_3_DEFEATED","EVENT_MN_REED_WORKER_RELEASED"] {
+        "EVENT_MN_GYM_7_TRAINER_2_DEFEATED","EVENT_MN_GYM_7_TRAINER_3_DEFEATED","EVENT_MN_GYM_7_GARDEN_SOLVED","EVENT_MN_REED_WORKER_RELEASED"] {
         state.flags.set_event_flag(flag,true).expect("declared prior signed report and court preparation");
     }
-    for species in ["BOREALYNX","VALORYTHM","MUSKETUNGE"] {
-        let p=r.data().create_pokemon(species,90,Dv::default()).expect("trained original partner");
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,90,Dv::default()).expect("trained original partner");
+        assert!(p.species.tmhm_learnset.iter().any(|known|known==movement),"legal local review move");
+        p.moves.retain(|m|m.name!=movement);
+        p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        p.moves.truncate(4);
         assert!(state.storage.party.add_pokemon(p));
     }
     let item=&r.data().items["TM_GIGA_DRAIN"];
@@ -4785,4 +4827,94 @@ fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
     walk_to(&mut c,&r,(72,42));
     super::winona::at(&mut c,"MnDuluth",(72,42));
     assert!(event(&c,SHIP));assert!(!event(&c,"EVENT_MN_LIGHTHOUSE_SIGNAL"));
+}
+
+/// Current linearized/expanded gym pack: authenticate all eight native facade
+/// and exit indices, then earn the eight badges in eight independent local
+/// court checkpoints. These checkpoints explicitly initialize completed prior
+/// course/story conditions. They are NOT an end-to-end or course traversal claim.
+#[test]
+#[ignore = "exact 2801 hosted current gym pack; separate local badge checkpoints"]
+fn current_2801_eight_badge_checkpoint_victories_and_facade_receipts() {
+    let (root,r)=super::winona::load();
+    assert_eq!(r.pack_identity().content_hash,"43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72");
+    let records=[
+        ("MnRochester",(26,17),(12,15),17,(10,2)),
+        ("MnMankato",(10,11),(6,17),19,(14,2)),
+        ("MnMinneapolis",(64,33),(6,19),21,(8,2)),
+        ("MnStPaul",(48,31),(14,15),17,(15,2)),
+        ("MnStCloud",(8,27),(4,15),17,(4,2)),
+        ("MnBrainerd",(12,35),(8,12),13,(8,2)),
+        ("MnBemidji",(10,9),(4,17),19,(12,3)),
+        ("MnDuluth",(48,31),(6,17),19,(9,2)),
+    ];
+    for (city,door,arrival,exit_y,leader) in records {
+        let gym=format!("{city}Gym");
+        let room=&r.data().maps[&gym];
+        let town=&r.data().maps[city];
+        let room_key=room.attributes.map_constant.as_deref().expect("gym catalog constant");
+        let city_key=town.attributes.map_constant.as_deref().expect("city catalog constant");
+        let entry=town.events.warps.iter().find(|w|(w.x,w.y)==door).expect("native facade doorway");
+        assert_eq!(entry.target_map_constant,room_key);
+        assert_eq!(entry.target_warp_id,3);
+        let landing=room.events.warps.iter().find(|w|w.index==3).expect("native room entrance");
+        assert_eq!((landing.x,landing.y),arrival);
+        assert_eq!(landing.target_map_constant,city_key);
+        for x in [arrival.0,arrival.0+1] {
+            let exit=room.events.warps.iter().find(|w|(w.x,w.y)==(x,exit_y))
+                .expect("each actual gym exit lane");
+            assert_eq!(exit.target_map_constant,city_key);
+        }
+        assert!(room.objects.iter().any(|o|(o.x,o.y)==leader && o.script==format!("{gym}Leader")));
+    }
+    // Gym sequences already authored against the current exact leader and
+    // handoff actors. Each independently earns only its current badge.
+    varel_current_badge_handoff();
+    cinematic_avrin_current_badge_mission_precedes_full_tm_retry();
+    cinematic_brannic_capitol_badge_keeps_unresolved_depot_objective_visible();
+    cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm();
+    cinematic_norek_eighth_badge_uses_actual_local_victory_and_ely_directions();
+    // Remaining three local final-court checkpoints. Current trainer wins and
+    // court flags are stated priors; the target badge and award stay unearned.
+    for (n,map,stand,extra,species,movement) in [
+        (2usize,"MnMankatoGym",(14,3),&[][..],"MUSKETUNGE","SURF"),
+        (5usize,"MnStCloudGym",(4,3),&["EVENT_MN_DEEP_BORE_MANIFEST_READ","EVENT_MN_REED_WORKER_RELEASED"][..],"BOREALYNX","ICE_BEAM"),
+        (6usize,"MnBrainerdGym",(8,3),&[][..],"ZIZALITH","GIGA_DRAIN")
+    ] {
+        let mut c=super::interior_life::fixture(&root,&r,map,stand);
+        let state=c.shell.shell.session_mut().state_mut();
+        for (i,flag) in crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..8].iter().enumerate() {
+            state.badges.johto[i]=i<n-1;
+            state.flags.set_engine_flag(flag,i<n-1).expect("prior local badge");
+        }
+        for flag in extra {state.flags.set_event_flag(flag,true).expect("prior local story");}
+        for flag in [format!("EVENT_MN_GYM_{n}_COURT_OPEN"),format!("EVENT_MN_GYM_{n}_TRAINER_1_DEFEATED"),format!("EVENT_MN_GYM_{n}_TRAINER_2_DEFEATED")]{
+            state.flags.set_event_flag(&flag,true).expect("prior court");
+        }
+        let mut partner=r.data().create_pokemon(species,95,Dv::default()).expect("legal local partner");
+        assert!(partner.species.tmhm_learnset.iter().any(|m|m==movement)||r.data().learnsets[species].iter().any(|m|m.0<=95&&m.1==movement));
+        partner.moves.retain(|m|m.name!=movement);
+        partner.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});
+        partner.moves.truncate(4);
+        assert!(state.storage.party.add_pokemon(partner));
+        state.sync_party_from_storage();
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        let target=format!("EVENT_MN_GYM_{n}_DEFEATED");
+        assert!(!event(&c,&target));
+        assert!(!c.shell.shell.session().state().badges.johto[n-1]);
+        press(&mut c,GameButton::Up);
+        press(&mut c,GameButton::A);
+        let leader_id=format!("MN_GYM_{n}");
+        let leader_class=match n{2=>"MN_LEADER_TORVEN",5=>"MN_LEADER_SAVEN",6=>"MN_LEADER_SIVREN",_=>unreachable!()};
+        self::leech_shore::play_with_selected_move(&mut c,|battle|{
+            assert!(matches!(&battle.kind,crystal_runtime::RuntimeBattleKind::Trainer{trainer_id,trainer_class,..}
+                if trainer_id==&leader_id&&trainer_class==leader_class));
+            movement
+        });
+        finish(&mut c);
+        assert!(event(&c,&target));
+        assert_eq!(c.shell.shell.session().state().badges.johto,std::array::from_fn::<bool,8,_>(|i|i<n));
+        c=continue_save(&mut c,&root,&r);
+        assert!(event(&c,&target)&&c.shell.shell.session().state().badges.johto[n-1]);
+    }
 }
