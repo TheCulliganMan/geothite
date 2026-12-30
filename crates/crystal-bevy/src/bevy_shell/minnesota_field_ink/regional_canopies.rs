@@ -1,6 +1,8 @@
 //! Additional native full-forest coverage. This never creates a new tree tile,
 //! changes passability, or replaces an interactive tree, mixed prop, water,
 //! grass, overhang, or an already-successful specialized regional painter.
+use crystal_core::northstar::{lake_groves, tree_seasons::route19};
+
 use super::super::tileset_collision_tokens;
 use super::{
     BattleTransitionTile, Ground, ResolvedRenderSource,
@@ -515,6 +517,10 @@ impl<'a> Art<'a> {
                 };
                 if roles.is_some_and(|r| {
                     recipe(bank, r, g)
+                        || name == "MnR19C00R00"
+                            && bank == "mn_outdoor_johto_stairs"
+                            && r.iter().map(String::as_str).eq(["WALL"; 4])
+                            && route19::exact_recipe(id as u16, g)
                         || packed && packed_full(r, g)
                         || late
                             && r.iter().map(String::as_str).eq(["WALL"; 4])
@@ -645,13 +651,7 @@ impl<'a> Art<'a> {
         t: &mut BattleTransitionTile,
     ) -> Option<super::Fill<'static>> {
         let (a, b) = (x.div_euclid(4), y.div_euclid(4));
-        if a < 0
-            || b < 0
-            || a >= self.width
-            || b >= self.height
-            || t.priority_from_row.is_some()
-            || !self.is_forest(x.div_euclid(2), y.div_euclid(2))
-            || self.blocks.get((b * self.width + a) as usize) != Some(&block)
+        if t.priority_from_row.is_some()
             || self
                 .layout
                 .get(usize::from(block) * 16 + (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize)
@@ -659,13 +659,47 @@ impl<'a> Art<'a> {
         {
             return None;
         }
-        if matches!(self.name, "MnR19C00R00" | "MnR19C00R01") {
-            let tile = super::lakeside::draw(t, [x, y], self.light, self.snow, |a, b| {
-                self.is_forest(a, b)
-            });
-            return Some(super::Fill::Trees(tile));
+        let outside = |u: i32, v: i32| u < 0 || v < 0 || u >= self.width || v >= self.height;
+        let margin = outside(a, b);
+        if margin {
+            // The compositor has already resolved connected maps. Only
+            // extend a complete, known four-wall border drawing into the
+            // unused camera margin. No clamped path, log or building may
+            // acquire a crown from the adjacent map.
+            if self.forest.get(usize::from(block)) != Some(&[true; 4]) {
+                return None;
+            }
+        } else if self.blocks.get((b * self.width + a) as usize) != Some(&block)
+            || !self.is_forest(x.div_euclid(2), y.div_euclid(2))
+        {
+            return None;
         }
         let chart = self.chart;
+        let tree_at = |u: i32, v: i32| {
+            let (col, row) = (u - chart[0] / 2, v - chart[1] / 2);
+            (margin && outside(col.div_euclid(2), row.div_euclid(2))) || self.is_forest(col, row)
+        };
+        if matches!(self.name, "MnR19C00R00" | "MnR19C00R01") {
+            // Use a continuous coordinate system through the north/south
+            // join. Each paired evergreen keeps the shape in the 3D stand.
+            let tile = super::lakeside::stand(
+                t,
+                [x + chart[0], y + chart[1]],
+                self.light,
+                self.snow,
+                None,
+                tree_at,
+                |col, row, q| {
+                    let x = col * 4 + (q % 2) as i32 * 2;
+                    match route19::crown_at("MnR19C00R00", x, row * 4) {
+                        Some(route19::Crown::Cedar) => lake_groves::Crown::Cedar,
+                        Some(route19::Crown::Spruce) => lake_groves::Crown::Spruce,
+                        None => lake_groves::mixed_pick(col, row, q),
+                    }
+                },
+            );
+            return Some(super::Fill::Trees(tile));
+        }
         regional::draw(
             t,
             x + chart[0],
@@ -673,7 +707,7 @@ impl<'a> Art<'a> {
             self.stand,
             self.salt,
             self.snow,
-            |u, v| self.is_forest(u - chart[0] / 2, v - chart[1] / 2),
+            tree_at,
             |u,v| self.native_windbreak(u-chart[0]/2,v-chart[1]/2),
         );
         if self.seam {super::grove::seam::redraw(t,self.snow,super::grove::seam::Side::Rochester,x,y,
