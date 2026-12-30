@@ -139,19 +139,21 @@ pub(crate) fn traversal_height(
     let from = resolved_footing_height(frame, from_point, heights)?;
     let to = resolved_footing_height(frame, to_point, heights)?;
     let rise = to - from;
-    // Complete lighthouse flights supply actual tread contact without turning
-    // their steep visual rise into an authored ledge jump.
-    let lighthouse_flight = [from_point, to_point].into_iter().any(|point| {
+    // Complete flights supply actual tread contact without turning their
+    // steep visual rise into a jump. An authored ledge still owns its arc.
+    let stairs = [from_point, to_point].into_iter().any(|point| {
         tile_at_visual_point(frame, point + Vec2::Y * FOOTING_SAMPLE_EPSILON)
-            .and_then(|cell| crate::mesh::lighthouse_stair_support(frame, cell, point, heights))
-            .is_some()
+            .is_some_and(|cell| {
+                crate::mesh::ridge_steps::support(frame, cell, point, heights).is_some()
+                    || crate::mesh::lighthouse_stair_support(frame, cell, point, heights).is_some()
+            })
     });
     let mountain_slope = [from_point, to_point].into_iter().all(|point| {
         tile_at_visual_point(frame, point + Vec2::Y * FOOTING_SAMPLE_EPSILON)
             .is_some_and(|cell| crate::mesh::mountain_walking_surface(frame, cell))
     });
     // Stairs and shallow ramps keep their ordinary gait.
-    if !step.ledge_jump && (lighthouse_flight || mountain_slope || rise < frame.tile_size.y * 0.4) {
+    if !step.ledge_jump && (stairs || mountain_slope || rise < frame.tile_size.y * 0.4) {
         return Some((ground, 0.0));
     }
     let p = step.progress.clamp(0.0, 1.0);
@@ -239,6 +241,41 @@ mod tests {
                 },
             ],
             actors: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn ridge_treads_follow_the_retained_rows_even_outside_the_viewport() {
+        let mut f = frame();
+        f.map_id = "MnDuluth".into();
+        f.grid_size = UVec2::new(2, 6);
+        f.tiles.clear();
+        for row in 0..6 {
+            for column in 0..2 {
+                let mut art = source(0x8d, row as u8);
+                art.subtile_column = column as u8;
+                if (2..4).contains(&row) {
+                    art.tileset_id = crystal_render_api::RIDGE_TREAD.into();
+                }
+                f.tiles.push(VisualTile {
+                    column,
+                    row,
+                    source: art,
+                    animation_frames: None,
+                    texture: Handle::default(),
+                    priority: false,
+                });
+            }
+        }
+        // At this rise a two-row run uses five treads. Both landings
+        // stay fixed as the visible crop changes size around the player.
+        let heights = [8., 8., 8., 8., 6.3125, 6.3125, 1.6875, 1.6875, 0., 0., 0., 0.];
+        for viewport in [8., 24., 48.] {
+            f.viewport_size.y = viewport;
+            for (y, expected) in [(7., 8.), (0., 4.), (-7., 0.)] {
+                let foot = f.center + Vec2::new(2., y);
+                assert_eq!(resolved_footing_height(&f, foot, &heights), Some(expected));
+            }
         }
     }
 

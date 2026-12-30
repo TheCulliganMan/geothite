@@ -204,7 +204,9 @@ pub(crate) fn support(
     if (heights[z * width + col] - profile.support(center / rows)).abs() > 0.001 {
         return None;
     }
-    let y = (frame.center.y + frame.viewport_size.y * 0.5 - foot.y) / frame.tile_size.y;
+    // Rows are indexed from the edge of the retained terrain grid. The
+    // visible screen can be many rows smaller, especially during a walk.
+    let y = height as f32 * 0.5 + (frame.center.y - foot.y) / frame.tile_size.y;
     Some(profile.support((y - north as f32) / rows))
 }
 
