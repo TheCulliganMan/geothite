@@ -172,5 +172,29 @@ pub(super) fn curate(slots:&mut[WildEncounter],map:&str,region:Region,time:TimeO
             changed = true;
         }
     }
+    // Sugarbeet taproots are dormant under snow, like their evolved
+    // Tapacitor. Preserve every previously curated winter resident: make
+    // this one additional species correction AFTER the ordinary winter
+    // pass, so reserving its replacement cannot cascade into other slots.
+    // The same regional winter pool, level floor and unused-species-first
+    // policy applies (prairie calves, snow fences/buntings and cold city
+    // residents). Green ground, rods, swarms and cave encounters are intact.
+    if snow {
+        let mut used: BTreeSet<_> = slots.iter().map(|e| e.species.clone()).collect();
+        let pool = winter_pool(region);
+        for (i, slot) in slots.iter_mut().enumerate() {
+            if slot.species != "ZAPSAP" {
+                continue;
+            }
+            let n = seed.wrapping_add(time_seed).wrapping_add((i * 3) as u32) as usize;
+            if let Some(id) = pick(pool, n, slot.level, &used, species)
+                .or_else(|| pick(pool, n, slot.level, &BTreeSet::new(), species))
+            {
+                slot.species = id.to_owned();
+                used.insert(id.to_owned());
+                changed = true;
+            }
+        }
+    }
     changed
 }

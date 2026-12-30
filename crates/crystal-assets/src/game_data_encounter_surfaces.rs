@@ -353,6 +353,7 @@ mod regional_ecology_pack_tests {
                         }
                         if winter {
                             assert!(!next.iter().any(|s|s.species=="TESSLARV"),"caddis on snowy ground {map}");
+                            assert!(!next.iter().any(|s|s.species=="ZAPSAP"),"sugarbeet on snowy ground {map}");
                             winter_replaced+=slots.iter().zip(next).filter(|(a,b)|a.species!=b.species).count();
                         } else {summer_tesslarv+=next.iter().filter(|s|s.species=="TESSLARV").count();
                             assert!(!next[..3].iter().any(|s|s.species=="TESSLARV"),"common caddis on {map}");
@@ -364,6 +365,126 @@ mod regional_ecology_pack_tests {
         assert!(outdoor>=200);
         assert!(winter_replaced>=100);
         assert!(summer_tesslarv>0&&summer_tesslarv<before_tesslarv/2);
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires exact external Northstar candidate; sugarbeet winter/native Guide parity"]
+    fn zapsap_snowy_ground_retires_six_habitats_without_losing_green_captures() -> anyhow::Result<()> {
+        use anyhow::Context;
+        use crystal_core::{
+            northstar::{weather::Region, winter_water::snow_cover},
+            world::encounters::select_wild_encounter,
+        };
+        let path = std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").context("native pack path")?;
+        let pack = crate::read_verified_compiled_game_pack(path)?;
+        let mut data = pack.data().clone();
+        let mut files = pack.runtime_files().clone();
+        data.materialize_late_routes(&mut files)?;
+        data.normalize_northstar_species();
+        data.materialize_quality_creature_progression()?;
+        data.materialize_local_habitat_variety()?;
+        use TimeOfDay::{Morning, Day, Night};
+        // Actual installed source: sixteen ordinary weighted slots in six
+        // habitats, rather than a global type-based substitution. The
+        // green night Route 2 slot survived the local habitat variation.
+        let cases = [
+            ("MnR02C00R00", None, Night, 5, 11, 4, "SODCALF"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_NORTH"), Morning, 5, 11, 4, "DRIFTPEG"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_NORTH"), Day, 5, 11, 4, "SNOWPIP"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_NORTH"), Night, 5, 11, 4, "SODCALF"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_SOUTH"), Morning, 3, 9, 10, "CURDLET"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_SOUTH"), Day, 3, 9, 10, "DRIFTPEG"),
+            ("MnR02C00R00", Some("MN_HABITAT_HARVEST_OATS_SOUTH"), Night, 3, 9, 10, "CURDLET"),
+            ("MnR05C00R01", Some("MN_HABITAT_ROADSIDE_RINK"), Morning, 3, 24, 10, "DRIFTPEG"),
+            ("MnR05C00R01", Some("MN_HABITAT_ROADSIDE_RINK"), Day, 3, 24, 10, "CHISLET"),
+            ("MnR05C00R01", Some("MN_HABITAT_ROADSIDE_RINK"), Night, 3, 24, 10, "SQUALLFIN"),
+            ("MnStateFairgrounds", Some("orchard-east"), Morning, 1, 22, 30, "DRIFTPEG"),
+            ("MnStateFairgrounds", Some("orchard-east"), Day, 1, 22, 30, "CHISLET"),
+            ("MnStateFairgrounds", Some("orchard-east"), Night, 1, 22, 30, "SQUALLFIN"),
+            ("MnStateFairgrounds", Some("orchard-north"), Morning, 1, 22, 30, "DRIFTPEG"),
+            ("MnStateFairgrounds", Some("orchard-north"), Day, 1, 22, 30, "CHISLET"),
+            ("MnStateFairgrounds", Some("orchard-north"), Night, 1, 22, 30, "SQUALLFIN"),
+        ];
+        for (map, zone, period, index, level, odds, replacement) in cases {
+            let mut habitat = data.wild_encounters[map].clone();
+            if let Some(id) = zone {
+                let local = habitat.zones.iter().find(|z| z.id == id).context("native local zone")?;
+                habitat.grass = Some(local.grass.clone());
+                habitat.grass_rates = Some(local.grass_rates.clone());
+            }
+            habitat.zones.clear();
+            let original = habitat.grass.as_ref().context("native grass")?.slots(period);
+            assert_eq!((&*original[index].species, original[index].level), ("ZAPSAP", level));
+            assert!(habitat.grass_rates.as_ref().unwrap()[period.as_key()] > 0);
+            let hour = match period { Morning => 7, Day => 12, Night => 22 };
+            let mut state = GameState::reset_wram_for_new_game();
+            state.time.update_server_datetime(GameDate::new(2026, 7, 1), hour, 0, 0);
+            assert!(!snow_cover(&state.time));
+            let green = data.guide_encounter_snapshot(&state, &habitat, EncounterSurface::Grass, true)
+                .context("native green catch")?;
+            assert!(green.grass.as_ref().unwrap().slots(period).iter()
+                .any(|slot| slot.species == "ZAPSAP" && slot.level == level));
+            let mut green_rolls = 0;
+            for roll in 1..=100 {
+                let catch = select_wild_encounter(&green, &data.encounter_slot_tables, EncounterSurface::Grass, period, roll, 0)?.context("green native roll")?;
+                if catch.encounter.species == "ZAPSAP" {
+                    assert_eq!(catch.level, level);
+                    green_rolls += 1;
+                }
+            }
+            assert!(green_rolls > 0, "green catch must remain possible");
+            assert!(data.saved_wild_encounter_exists(map, "ZAPSAP", level));
+
+            state.time.update_server_datetime(GameDate::new(2026, 1, 3), hour, 0, 0);
+            assert!(snow_cover(&state.time));
+            assert_eq!(state.time.time_of_day, period);
+            // Reconstruct the prior curator's exact full table: the sentinel
+            // is neither a winter candidate nor dormant, just as pre-fix
+            // ZAPSAP was. Restore it before the real habitat/native resolver.
+            let mut before = habitat.clone();
+            let old = match period {
+                Morning => &mut before.grass.as_mut().unwrap().morning,
+                Day => &mut before.grass.as_mut().unwrap().day,
+                Night => &mut before.grass.as_mut().unwrap().night,
+            };
+            old[index].species = "__PREVIOUS_ZAPSAP__".into();
+            northstar_seasonal_ecology::curate(old, map, Region::of(map), period, true, &data.pokemon);
+            assert_eq!(old[index].species, "__PREVIOUS_ZAPSAP__");
+            old[index].species = "ZAPSAP".into();
+            let prior = data.guide_encounter_snapshot(&state, &before, EncounterSurface::Grass, false)
+                .context("old winter habitat")?;
+            let actual = data.guide_encounter_snapshot(&state, &habitat, EncounterSurface::Grass, true)
+                .context("actual native winter habitat")?;
+            assert_eq!(actual.grass_rates, prior.grass_rates);
+            assert_eq!(actual.water, prior.water);
+            assert_eq!(actual.water_rate, prior.water_rate);
+            let old = prior.grass.as_ref().unwrap().slots(period);
+            let new = actual.grass.as_ref().unwrap().slots(period);
+            assert_eq!(old.len(), 7);
+            assert_eq!(new.len(), 7);
+            assert_eq!((&*new[index].species, new[index].level), (replacement, level));
+            for i in 0..7 {
+                assert_eq!(old[i].level, new[i].level);
+                if i != index { assert_eq!(old[i], new[i], "{map} {zone:?} {period:?} slot {i}"); }
+            }
+            assert!(!new.iter().any(|s| s.species == "ZAPSAP"));
+            assert!(data.saved_wild_encounter_exists(map, replacement, level));
+            let mut changed = 0;
+            for roll in 1..=100 {
+                let old = select_wild_encounter(&prior, &data.encounter_slot_tables, EncounterSurface::Grass, period, roll, 0)?.context("old native roll")?;
+                let new = select_wild_encounter(&actual, &data.encounter_slot_tables, EncounterSurface::Grass, period, roll, 0)?.context("new native roll")?;
+                assert_eq!(old.slot, new.slot);
+                assert_eq!(old.level, new.level);
+                if old.encounter.species == "ZAPSAP" {
+                    changed += 1;
+                    assert_eq!((&*new.encounter.species,new.level),(replacement,level));
+                } else {
+                    assert_eq!(old.encounter.species, new.encounter.species);
+                }
+            }
+            assert_eq!(changed, odds, "{map} {zone:?} {period:?}");
+        }
         Ok(())
     }
 
