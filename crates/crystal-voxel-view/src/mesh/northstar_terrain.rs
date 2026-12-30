@@ -27,7 +27,7 @@ pub(super) fn mineral_surface(map: &str, s: &VisualTileSource) -> bool {
                 && s.subtile_column < 2
                 && s.tile_index == 0x50 + u16::from(s.subtile_row - 2) * 2
                     + u16::from(s.subtile_column);
-            course(s) || inscription || (lower_passage::mapped(map)
+            course(s) || gravel(map, s) || inscription || (lower_passage::mapped(map)
                 && s.subtile_column < 4
                 && s.subtile_row < 4
                 && lower_passage::dust(s.metatile_id).is_some_and(|tiles| {
@@ -178,10 +178,92 @@ pub(super) fn native_wall(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> 
     }
 }
 
-pub(super) fn resolve(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {
+// Several short banks use the darker $16 drawing for dust behind the
+// lip. If that patch meets the lit walking plane, carry its level through
+// the corner. Never import a height across a wall, pool or stair landing.
+fn join_dust(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {
+    let mut pending = Vec::new();
+    let mut visited = vec![false; cells.len()];
+    let mut patch = Vec::new();
+    for start in 0..cells.len() {
+        if visited[start] || !bank_dust(&cells[start].source, shapes[start]) {
+            continue;
+        }
+        pending.push(start);
+        visited[start] = true;
+        patch.clear();
+        let mut meets_shelf = false;
+        let mut landing = false;
+        while let Some(i) = pending.pop() {
+            patch.push(i);
+            let column = i % g.width;
+            for j in [
+                i.checked_sub(g.width),
+                (column > 0).then(|| i - 1),
+                (column + 1 < g.width).then_some(i + 1),
+                (i + g.width < cells.len()).then_some(i + g.width),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                let s = &cells[j].source;
+                if visited[j] || s.tileset_id.as_ref() != "cave" {
+                    continue;
+                }
+                if bank_dust(s, shapes[j]) {
+                    visited[j] = true;
+                    pending.push(j);
+                } else if (s.tile_index == 0x16 && shapes[j] == CellShape::Flat)
+                    || matches!(shapes[j], CellShape::RampNorth { .. })
+                {
+                    landing = true;
+                } else if s.tile_index == 0x01 && shapes[j] == DUST {
+                    meets_shelf = true;
+                }
+            }
+        }
+        if meets_shelf && !landing {
+            for &i in &patch {
+                shapes[i] = DUST;
+            }
+        }
+    }
+}
+
+const DUST: CellShape = CellShape::RaisedTop {
+    height: CAVE_SHELF_HEIGHT,
+    solid: SolidKind::Bank,
+};
+
+fn bank_dust(s: &VisualTileSource, shape: CellShape) -> bool {
+    s.tileset_id.as_ref() == "cave"
+        && s.tile_index == 0x16
+        && matches!(
+            s.metatile_id,
+            0x04..=0x06 | 0x08..=0x0a | 0x0c..=0x0e | 0x10 | 0x11 | 0x43 | 0x4b | 0x4d
+        )
+        && shape == CellShape::Flat
+}
+
+fn gravel(map: &str, s: &VisualTileSource) -> bool {
+    crystal_render_api::minnesota_places::iron_gravel(
+        map, s.metatile_id, s.subtile_column, s.subtile_row, s.tile_index,
+    )
+}
+
+pub(super) fn resolve(
+    map: &str,
+    cells: &[&VisualTile],
+    shapes: &mut [CellShape],
+    g: &GridGeometry,
+) {
     for (i, cell) in cells.iter().enumerate() {
         let s = &cell.source;
         if s.tileset_id.as_ref() != "cave" {
+            continue;
+        }
+        if gravel(map, s) {
+            shapes[i] = DUST;
             continue;
         }
         if course(s) {
@@ -241,6 +323,7 @@ pub(super) fn resolve(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridG
             });
         }
     }
+    join_dust(cells, shapes, g);
 }
 
 #[cfg(test)]
@@ -291,7 +374,7 @@ mod tests {
                     .iter()
                     .map(|c| shape_for_source(&c.source))
                     .collect::<Vec<_>>();
-                resolve(&cells, &mut shapes, &grid);
+                resolve("MnR09Cave1F", &cells, &mut shapes, &grid);
                 shapes
             };
             let shapes = check(&room);

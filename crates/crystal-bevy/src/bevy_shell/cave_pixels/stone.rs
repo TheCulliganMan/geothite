@@ -20,6 +20,13 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
     let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::covers_inlay);
     let ledge = strata::wall_glyph(style, site.block, site.tile, site.x, site.y);
     let shaft = mine_shaft(style.map, site);
+    let gravel = crystal_render_api::minnesota_places::iron_gravel(
+        style.map,
+        site.block,
+        site.x.rem_euclid(4) as u8,
+        site.y.rem_euclid(4) as u8,
+        u16::from(site.tile),
+    );
     std::array::from_fn(|i| {
         let x = site.x * 8 + (i % 8) as i32;
         let y = site.y * 8 + (i / 8) as i32;
@@ -53,6 +60,16 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         }
         let u = x.rem_euclid(16);
         let v = y.rem_euclid(16);
+        if gravel {
+            let dust = strata::floor(style, site, x, y);
+            let iron = mix(style.rock, [144, 67, 49], 15);
+            return match (u, v) {
+                (4..=6, 5) | (10..=11, 9) | (8, 12) => mix(iron, style.sun, 15),
+                (3..=6, 6) | (9..=11, 10) | (8..=9, 13) | (12, 3) | (2, 10) => iron,
+                (4..=7, 7) | (10..=12, 11) | (7..=9, 14) => mix(dust, style.shadow, 12),
+                _ => dust,
+            };
+        }
         if shaft {
             return hatch(style, u, v, false);
         }

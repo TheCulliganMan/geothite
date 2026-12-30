@@ -11,6 +11,19 @@ mod survey;
 pub use landmarks::{Inlay, inlay};
 pub use survey::{Survey, survey};
 
+/// The four glyphs of hematite gravel on otherwise ordinary walking dust.
+/// Other mine sheets reuse these slots for ladder hardware.
+pub fn iron_gravel(map: &str, block: u16, column: u8, row: u8, glyph: u16) -> bool {
+    let left = match (map, block) {
+        ("MnR09Cave1F" | "MnIronDrillApproach", 0x51) => 2,
+        ("MnR09Cave1F", 0x52) => 0,
+        _ => return false,
+    };
+    (left..left + 2).contains(&column)
+        && (2..4).contains(&row)
+        && glyph == 0x41 + 2 * u16::from(row - 2) + u16::from(column - left)
+}
+
 /// A flat drawing on a room floor, path, or water surface.
 #[derive(Clone, Copy, Debug)]
 pub struct Print {

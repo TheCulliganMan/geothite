@@ -296,7 +296,7 @@ fn build_terrain_mesh_internal_with_background(
     cave_crowns::resolve(frame, &original_cells, &mut source_shapes, &geometry);
     let northstar_cave = crate::minnesota::cave(&frame.map_id);
     if northstar_cave {
-        northstar_terrain::resolve(&original_cells, &mut source_shapes, &geometry);
+        northstar_terrain::resolve(&frame.map_id, &original_cells, &mut source_shapes, &geometry);
     }
     resolve_rock_platform_tiers(&original_cells, &mut source_shapes, width);
     resolve_authored_mountain_tiers(&mut source_shapes, width, height);
