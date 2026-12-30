@@ -3,11 +3,14 @@
 //! between the last row of trees and the surrounding forest.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use bevy::math::IVec2;
-use crystal_render_api::VisualTileSource;
+use bevy::math::{IVec2, Vec2};
+use crystal_render_api::{VisualTerraceDatum, VisualTileSource};
 
 use super::TerraceSourceRegion;
+use crate::mesh::new_bark::meadow_noise;
+use crate::profile::{JUMP_LEDGE_HEIGHT, SOURCE_TILE_HEIGHT};
 
 const NATIVE_CROWN: [u16; 16] = [
     30, 31, 30, 31, 46, 47, 46, 47, 46, 47, 46, 47, 62, 63, 62, 63,
@@ -126,6 +129,73 @@ pub(super) fn extend(
             }
         }
     }
+}
+
+/// Give each closed clearing a different lee slope under its own tree
+/// border. The last full course of trees is four cells deep. The trail,
+/// pooled water, marked objects and return path stay at their old levels.
+pub(super) fn hollow(
+    regions: &[TerraceSourceRegion],
+    datum: &mut Option<Arc<VisualTerraceDatum>>,
+) {
+    let [wood] = regions else { return };
+    let (crest, bearing) = match wood.map.as_str() {
+        "MnCedarHollow" => (8.6, Vec2::new(-0.64, -0.77)),
+        "MnBlueClayHollow" => (6.8, Vec2::new(0.72, -0.69)),
+        "MnRootHollow" => (4.1, Vec2::new(-0.95, 0.31)),
+        "MnWillowInlet" => (5.9, Vec2::new(0.84, -0.54)),
+        _ => return,
+    };
+    let Some(field) = datum else { return };
+    let Some((lo, hi)) = rectangle(wood) else { return };
+    let size = hi - lo;
+    if !wood.forest_border || field.origin != lo || field.size.as_ivec2() != size
+        || size.min_element() < 12 || wood.cells.iter().any(|(p, source, land)| {
+            let edge = (*p - lo).min(hi - IVec2::ONE - *p).min_element();
+            edge < 4 && (*land || source.metatile_id != 5)
+        })
+    {
+        return;
+    }
+
+    // Carry the hill into the repeated forest, then roll it back down
+    // before the distant ground. Never clamp a high point out to infinity.
+    let pad = IVec2::splat(20);
+    let extent = size + pad * 2;
+    let half = size.as_vec2() * 0.5;
+    let slope = |p: IVec2| {
+        let v = p.as_vec2() - half;
+        let reach = (v.abs() - half + Vec2::splat(4.)).max(Vec2::ZERO).length();
+        if reach <= 0. || reach >= 24. {
+            return 0.;
+        }
+        let fold = meadow_noise(v.x * 0.076 + 8., v.y * 0.063 - 17.);
+        let rib = meadow_noise(v.x * 0.111 - 7., v.y * 0.126 + 8.);
+        let light = v.normalize_or_zero().dot(bearing);
+        let summit = 10. + 5.6 * fold + 1.7 * rib;
+        let t = (reach / summit).min((24. - reach) / (24. - summit));
+        let rise = crest * (0.81 + 0.28 * light + 0.27 * fold + 0.18 * rib);
+        rise * t * t * (3. - 2. * t) * SOURCE_TILE_HEIGHT / JUMP_LEDGE_HEIGHT
+    };
+    let mut levels = Vec::with_capacity(extent.element_product() as usize);
+    for y in 0..extent.y {
+        for x in 0..extent.x {
+            let p = IVec2::new(x, y) - pad;
+            let mut level = if p.min_element() >= 0 && p.cmplt(size).all() {
+                field.levels[(p.y * size.x + p.x) as usize]
+            } else {
+                [0.; 4]
+            };
+            for (h, delta) in level.iter_mut().zip([IVec2::ZERO, IVec2::Y, IVec2::ONE, IVec2::X]) {
+                *h += slope(p + delta);
+            }
+            levels.push(level);
+        }
+    }
+    let field = Arc::make_mut(field);
+    field.origin = lo - pad;
+    field.size = extent.as_uvec2();
+    field.levels = levels.into();
 }
 
 #[cfg(test)]

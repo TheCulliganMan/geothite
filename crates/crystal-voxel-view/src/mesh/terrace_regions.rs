@@ -62,6 +62,7 @@ pub fn connected_source_terrace_datum(
     decks::level(regions, &mut datum);
     super::north_exposed_piers::level_decks(regions, &mut datum);
     super::park_basin::level_landings(regions, &mut datum);
+    forest_margin::hollow(regions, &mut datum);
     if regions.iter().map(|r| r.cells.len()).sum::<usize>() <= 65_536 {
         if cache.len() == 4 {
             cache.pop_front();
