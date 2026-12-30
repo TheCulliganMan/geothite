@@ -21,6 +21,7 @@ pub(crate) struct Frame {
     pub(crate) turn: f32,
     pub(crate) lead: f32,
     pub(crate) stopping: bool,
+    pub(crate) flight: Option<f32>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -157,7 +158,7 @@ impl Contact {
         let length = z * frame.stride;
         let stance = stance_fraction(frame.run);
         let t = phase / TAU;
-        let planted = t <= stance;
+        let planted = t <= stance && frame.flight.is_none();
         let lateral = (steer.sin() * length * sign).clamp(-0.042, 0.085) + 0.024 * corner;
         let base = Vec2::new(sign * 0.085 * frame.width, length);
         let depth = steer.cos() * (1. - 0.30 * corner) * extension;
@@ -174,11 +175,17 @@ impl Contact {
             self.release.x = sign * (sign * self.release.x).max(-0.052 - lateral + 0.022 * corner);
             self.release_yaw = (self.yaw - frame.turn - heading).clamp(-0.45, 0.45);
         }
-        if planted && (!self.planted || frame.arc >= PI * 0.96) {
+        if (planted && (!self.planted || frame.arc >= PI * 0.96))
+            || frame.flight.is_some_and(|p| p >= 0.5)
+        {
             self.release = Vec2::ZERO;
             self.release_yaw = 0.;
         }
-        let hold = 1. - ease((t - stance) / ((1. - stance) * 0.66));
+        // Fade any last correction from the push-off shoe by the apex.
+        // Switching to the unwarped cycle here would shift torso phase
+        // by nearly a sixth of a turn on both takeoff and landing.
+        let push_off = frame.flight.map_or(1., |p| 1. - ease(2. * p));
+        let hold = push_off * (1. - ease((t - stance) / ((1. - stance) * 0.66)));
         self.position = goal + self.release * hold;
         self.yaw = heading + self.release_yaw * hold;
         self.planted = planted;
@@ -340,6 +347,7 @@ mod tests {
             turn: 0.,
             lead: 0.,
             stopping: false,
+            flight: None,
         };
         let mut tracker = Tracker::default();
         tracker.advance(frame, 0.016);

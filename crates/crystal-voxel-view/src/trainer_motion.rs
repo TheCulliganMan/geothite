@@ -294,7 +294,7 @@ impl TrainerMotion {
         // A travelling leg has no support point in the air. Retain the
         // gait clock but acquire a fresh shoe contact on touchdown.
         let flight = self.recovery.jump.airborne();
-        let footwork = if let Some(ground) = motion.ground.filter(|_| flight.is_none()) {
+        let footwork = if let Some(ground) = motion.ground {
             let frame = Frame {
                 phase: motion.phase,
                 arc: motion.phase_arc,
@@ -306,7 +306,8 @@ impl TrainerMotion {
                 travel: Vec2::from_angle(motion.yaw).rotate(ground.travel),
                 turn: angle(motion.yaw - previous.yaw),
                 lead: motion.turn_lead,
-                stopping: ground.stopping,
+                stopping: ground.stopping && flight.is_none(),
+                flight,
             };
             self.stride.advance(frame, dt)
         } else {
