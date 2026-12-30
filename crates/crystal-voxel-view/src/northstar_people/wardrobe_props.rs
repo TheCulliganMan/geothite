@@ -2,7 +2,7 @@
 //! to torso/hips/head, so walking, turning and a trainer's battle cues keep
 //! the original locomotion rig. No prop changes field collision.
 use super::super::designs::Design;
-use super::super::surface::{CHEST as C, Figure, HEAD as H, HIPS as B, SHOULDERS as S};
+use super::super::surface::{CHEST as C, Figure, HEAD as H, HIPS as B, SHOULDERS as S, Stitch};
 use bevy::math::{Quat, vec3 as v};
 
 fn cook(m: &mut Figure, d: &Design) {
@@ -206,28 +206,44 @@ fn life_paddle(m: &mut Figure, d: &Design) {
     m.block(S, d.accent, v(0.18, 2.36, -0.39), v(0.10, 0.027, 0.035));
 }
 
-fn beekeeper(m: &mut Figure) {
-    // A lightly framed veil, rather than an opaque faceplate. The lower
-    // face and eyes remain readable from the front and three-quarter view.
-    let frame = 0x716542;
-    for (y, radius) in [(3.57, 0.60), (2.92, 0.57)] {
-        for i in 0..20 {
-            let a = i as f32 * std::f32::consts::TAU / 20.;
-            let b = (i + 1) as f32 * std::f32::consts::TAU / 20.;
-            m.line(
-                H,
-                frame,
-                v(a.cos() * radius, y, a.sin() * radius),
-                v(b.cos() * radius, y, b.sin() * radius),
-                0.012,
-            );
+fn beekeeper(m: &mut Figure, d: &Design) {
+    // The veil is swept behind the ears and gathered below the brim.
+    // Keep the front open even when the head turns independently of the pack.
+    let folds = [
+        (2.595, 0.435, 0.410, 0.012, 0x987143),
+        (2.623, 0.495, 0.465, 0.016, d.accent),
+        (2.653, 0.510, 0.485, 0.018, d.trim),
+        (2.686, 0.505, 0.476, 0.017, 0xbd9862),
+        (2.751, 0.578, 0.525, 0.035, 0xd1ba8d),
+        (2.897, 0.633, 0.596, 0.043, d.trim),
+        (3.144, 0.667, 0.618, 0.032, d.trim),
+        (3.314, 0.666, 0.612, 0.018, 0xd1ba8d),
+        (3.378, 0.665, 0.605, 0.009, 0xa68455),
+    ];
+    let seam = |i: usize, j: usize| {
+        let (y, width, depth, tuck, color) = folds[j];
+        let t = (i as f32 - 16.) / 16.;
+        let angle = std::f32::consts::PI + t * (1.12 + 0.045 * j as f32);
+        let (sn, cs) = angle.sin_cos();
+        let ripple = (t * 8. * std::f32::consts::PI + 0.14 * j as f32).cos();
+        let drape = (1. - t * t) * 0.046;
+        let p = v(
+            sn * (width + tuck * ripple),
+            y - drape,
+            cs * (depth + tuck * ripple),
+        );
+        (p, color)
+    };
+    m.fabric(32, folds.len() - 1, false, |i, j| {
+        let (p, color) = seam(i, j);
+        Stitch::new(p, H, color)
+    });
+    for edge in [0, 32] {
+        for j in 1..folds.len() {
+            m.line(H, d.trim, seam(edge, j - 1).0, seam(edge, j).0, 0.019);
         }
-    }
-    for i in 0..8 {
-        let angle = i as f32 * std::f32::consts::TAU / 8.;
-        let x = angle.cos() * 0.59;
-        let z = angle.sin() * 0.59;
-        m.line(H, frame, v(x, 3.55, z), v(x * 0.95, 2.94, z * 0.95), 0.008);
+        let tab = seam(edge, 7).0;
+        m.oval(H, d.accent, tab, v(0.037, 0.046, 0.035));
     }
 }
 
@@ -250,7 +266,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         }
         "mn_local_baker" => vendor_apron(m, d, true),
         "mn_local_snack_vendor" => vendor_apron(m, d, false),
-        "mn_var_beekeeper" => beekeeper(m),
+        "mn_var_beekeeper" => beekeeper(m, d),
         "mn_var_canoe_guide" => life_paddle(m, d),
         "mn_var_night_naturalist"
         | "mn_var_field_ranger"

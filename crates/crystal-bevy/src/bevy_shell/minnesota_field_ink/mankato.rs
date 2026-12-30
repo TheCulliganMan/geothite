@@ -1,6 +1,6 @@
 //! Two terraces linked by the north road. The lower street follows the
 //! south pond, with a plank walk down to the boat shop and a brick shopping row.
-use crystal_render_api::mankato::{GEODE_CENTER, boardwalk_block, campus_block};
+use crystal_render_api::mankato::{GEODE_CENTER, boardwalk_block, boardwalk_flower, campus_block};
 
 use super::landscape::Light;
 use super::{BattleTransitionTile, Palette};
@@ -217,6 +217,7 @@ pub(super) fn draw(
     if !snow && paving == Surface::Campus && matches!(light, Light::Night) {
         tile.palette[2] = [241, 187, 95];
     }
+    let planter = block == 4 && boardwalk_flower([tx, ty]);
     for (i, index) in tile.indices.iter_mut().enumerate() {
         let u = tx * 8 + i as i32 % 8;
         let v = ty * 8 + i as i32 / 8;
@@ -227,6 +228,18 @@ pub(super) fn draw(
             .min()
             .unwrap_or(16);
         *index = if snow { paving.winter_pixel(u, v, edge) } else { paving.pixel(u, v, edge) };
+        if planter {
+            // A recessed brass rim around the animated flower, with the
+            // light edge at the top and snow resting in the recess.
+            let dx = 2 * (u % 8) - 7;
+            let dy = 2 * (v % 8) - 7;
+            *index = match dx * dx + dy * dy {
+                0..=18 => if snow { 1 } else { 3 },
+                19..=40 if dy < 0 => 0,
+                19..=40 => 2,
+                _ => *index,
+            };
+        }
     }
     true
 }

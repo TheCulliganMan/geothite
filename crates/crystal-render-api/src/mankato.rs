@@ -28,3 +28,10 @@ pub fn boardwalk_block(x: i32, y: i32) -> Option<u16> {
         _ => None,
     }
 }
+
+/// Whether this eight-pixel cell holds a planting pocket in the timber.
+/// The four flower positions in each planted block are staggered.
+pub fn boardwalk_flower([x, y]: [i32; 2]) -> bool {
+    boardwalk_block(x.div_euclid(2), y.div_euclid(2)) == Some(4)
+        && matches!((x.rem_euclid(4), y.rem_euclid(4)), (1 | 3, 1) | (0 | 2, 2))
+}

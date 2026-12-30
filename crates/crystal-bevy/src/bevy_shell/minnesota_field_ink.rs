@@ -16,6 +16,7 @@ mod garden;
 mod grove;
 mod harbor;
 mod lake;
+mod lake_lip;
 mod loobit;
 mod landscape;
 mod mankato;
@@ -749,7 +750,9 @@ fn ely_rock_rim(source:&ResolvedRenderSource<'_>,position:[i32;2],block:u16,glyp
 
 /// Draw at map-global pixel coordinates so the surface doesn't crawl when scrolling.
 pub(super) fn seasonal_water_paint<'a>(
-    source: &ResolvedRenderSource<'_>, phase: crystal_core::northstar::winter_water::Phase,
+    source: &ResolvedRenderSource<'_>,
+    phase: crystal_core::northstar::winter_water::Phase,
+    snow: bool,
     slot: usize, block: u16, sub_x: usize, sub_y: usize, glyph: u8, position: [i32; 2],
     layout: &[u8], frame: &mut BattleTransitionTile,
 ) -> Option<Paint<'a>> {
@@ -785,6 +788,27 @@ pub(super) fn seasonal_water_paint<'a>(
     let ice = dynamic_ice::palette(night);
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
+    // A surfer can keep the lake open in snowy weather. Only the bank
+    // follows the ground season. The water follows the live lake phase.
+    if raw == "BUOY"
+        && frame.priority_from_row.is_none()
+        && let Some(bank) = lake_lip::Bank::at(source, layout, block)
+        && bank.meets_lake(name, position, glyph)
+    {
+        if glyph != 0x14 {
+            let light = landscape::Light::for_time(&source.art_key.time_of_day)?;
+            lake_lip::stone(frame, glyph, position, light, snow);
+        } else if phase.frozen() {
+            frame.palette = ice;
+            bank.ice(name, position, frame);
+        } else {
+            frame.palette = water;
+            frame.indices.fill(2);
+            let fill = Fill::Lake(lake::Ripples::at(position), lake::WaterMask::OPEN);
+            return Some(Paint { slot, fill });
+        }
+        return Some(Paint { slot, fill: Fill::Tile });
+    }
     // These two actual dry movement squares carry diagonal decorative
     // water masks. In snow use the matching neighboring pressure ice, not
     // the summer animated water and bare grass. Do not freeze a real
@@ -939,7 +963,10 @@ pub(super) fn seasonal_water_paint<'a>(
                 };
             }
         }
-        if phase.frozen() && !hole { world_art_south::ice_edge(source, position, frame); world_art_south::river_ice_edge(source, position, frame); }
+        if phase.frozen() && !hole {
+            world_art_south::ice_edge(source, layout, position, frame);
+            world_art_south::river_ice_edge(source, position, frame);
+        }
         frame.priority_from_row = None;
         return Some(Paint { slot, fill: Fill::Tile });
     }

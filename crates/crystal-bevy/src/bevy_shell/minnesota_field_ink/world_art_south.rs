@@ -1374,6 +1374,7 @@ fn cliff_top(
 /// ice collision quantum, and fishing holes remain exactly as before.
 pub(super) fn ice_edge(
     source: &ResolvedRenderSource<'_>,
+    layout: &[u8],
     [x, y]: [i32; 2],
     frame: &mut BattleTransitionTile,
 ) {
@@ -1389,13 +1390,18 @@ pub(super) fn ice_edge(
             return false;
         }
         let id = (b / 2 * (width / 2) + a / 2) as usize;
-        source
-            .map
-            .blocks
-            .get(id)
-            .and_then(|b| tileset_collision_tokens(source.tileset, *b))
-            .and_then(|r| r.get((b.rem_euclid(2) * 2 + a.rem_euclid(2)) as usize))
-            .is_some_and(|r| role(r) != Role::Water)
+        let Some(&block) = source.map.blocks.get(id) else {
+            return false;
+        };
+        let cell = (b.rem_euclid(2) * 2 + a.rem_euclid(2)) as usize;
+        tileset_collision_tokens(source.tileset, block)
+            .and_then(|roles| roles.get(cell))
+            .is_some_and(|raw| {
+                // The thin bank has its own rim on the decorative half.
+                // A second bevel at the grid edge would cut across the ice.
+                role(raw) != Role::Water
+                    && !(raw == "BUOY" && super::lake_lip::Bank::at(source, layout, block).is_some())
+            })
     };
     // A static park wall may contain some water artwork, but only a true
     // frozen water cell gets this shore fringe. Coping is drawn separately.
@@ -1416,16 +1422,21 @@ pub(super) fn ice_edge(
         for (s, d) in [v, 15 - u, 15 - v, u].into_iter().enumerate() {
             if sides[s] {
                 let along = if s % 2 == 0 { px } else { py };
-                let ridge = [1, 1, 2, 3, 3, 2, 1, 0][along.div_euclid(3).rem_euclid(8) as usize];
-                if d == ridge + 2 && along.rem_euclid(19) < 13 {
-                    *p = 2
-                } else if d <= ridge + 1 && along.rem_euclid(7) > 2 {
-                    *p = 1
-                }
+                shore_rime(p, d, along);
             }
         }
     }
 }
+
+pub(super) fn shore_rime(ink: &mut u8, distance: i32, along: i32) {
+    let ridge = [1, 1, 2, 3, 3, 2, 1, 0][along.div_euclid(3).rem_euclid(8) as usize];
+    if distance == ridge + 2 && along.rem_euclid(19) < 13 {
+        *ink = 2;
+    } else if distance <= ridge + 1 && along.rem_euclid(7) > 2 {
+        *ink = 1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -7043,7 +7043,8 @@ fn render_playfield(
                                 } else if snow {
                                     crystal_core::northstar::winter_water::Phase::Frozen
                                 } else { crystal_core::northstar::winter_water::Phase::Open },
-                                transition_tiles.len(), block, sub_x, sub_y, source_tile_index, [source_x, source_y], &art.metatile_layout, &mut tile,
+                                snow, transition_tiles.len(), block, sub_x, sub_y, source_tile_index,
+                                [source_x, source_y], &art.metatile_layout, &mut tile,
                             ).or_else(|| minnesota_field_ink::room_margin(
                                 source, source_x, source_y, transition_tiles.len(), &mut tile,
                             )).or_else(|| classic.place(

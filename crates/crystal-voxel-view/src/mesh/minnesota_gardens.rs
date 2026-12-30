@@ -170,6 +170,9 @@ pub(super) fn animated_flower(
     } else {
         Vec3::new(unit, grid.tile_height * 0.65, unit)
     };
+    if mankato_bed && crystal_render_api::mankato::boardwalk_flower(pos.to_array()) {
+        mankato_flowers::planter(mesh, root, unit, winter);
+    }
     let first = mesh.positions.len();
     if let Some([main, accent]) = palette {
         let swatch = if route19_bed.is_some(){[main,main,accent]}else{match (pos.x + pos.y * 3).rem_euclid(5) {
