@@ -3001,6 +3001,7 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
     let examples=[("MnStCloud",[[213,228,239],[235,244,250],[196,214,229],[176,198,216]]),
         ("MnBrainerd",[[213,228,239],[232,244,251],[193,212,230],[170,191,212]]),
         ("MnDuluth",[[210,225,235],[232,242,248],[184,204,219],[158,179,198]]),
+        ("MnR02C00R00",[[214,226,232],[236,244,247],[197,211,218],[174,192,201]]),
         ("MnR16C00R00",[[214,226,232],[236,244,247],[197,211,218],[174,192,201]])];
     for (bank,g) in [("mn_headwaters_thaw",236u8),("mn_iron_descent_thaw",236),("mn_tamarack_thaw",236),("mn_itasca_thaw",240)] {
         let ts=&runtime.data().tilesets[bank];let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("native private trail source")?;
@@ -3010,6 +3011,34 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
         let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
         let bank=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native trail source")?;
         let donors=[6u8,57,65,1,236,240].into_iter().filter(|&g|bank.palette_map.get(g as usize).is_some_and(|p|p&7==0) && layout.chunks_exact(16).any(|m|m==[g;16])).collect::<Vec<_>>();
+        // Prairie Farm Road uses the authenticated 0x39 Kanto trail, not the
+        // ordinary Johto glyph 06. Sample the real exposed east bridge approach
+        // rather than letting a map-wide color count pass on another road.
+        if name=="MnR02C00R00" {
+            ensure!((w,h)==(30,22)&&map.attributes.tileset_name=="mn_prairie_kanto",
+                "actual Prairie Farm Road source and extent");
+            ensure!(donors.contains(&0x39)&&layout.get(0x31*16..0x32*16)==Some(&[0x39;16])
+                && bank.collision["31"].iter().map(String::as_str).eq(["FLOOR";4]),
+                "native packed Prairie road donor");
+            let tiles=runtime.runtime_file("gfx/tilesets/mn_prairie_kanto.2bpp").context("authentic Prairie trail pixels")?;
+            ensure!(tiles.get(0x39*16..0x3a*16)==Some(&[0,0,0x41,0,8,0,0,0,0x80,0,1,0,0,0,0x40,0]),
+                "exact six-fleck Prairie trail preimage");
+            for (x,y) in [(18,12),(19,12)] {
+                ensure!(original[y*w+x]==0x31,"exposed Prairie road changed at {x},{y}");
+            }
+            ensure!(original[11*w+18]==0x01
+                && bank.collision["01"].iter().map(String::as_str).eq(["FLOOR";4])
+                && layout.get(0x01*16..0x02*16)==Some(&[0x23,0x23,0x23,0x23,0x39,0x23,0x23,0x23,0x23,0x23,0x23,0x23,0x23,0x23,0x39,0x23]),
+                "actual softer Prairie shoulder north of road (36,24)");
+            // Both measured walk cells are genuine unreserved open floor.
+            for (x,y) in [(36,24),(38,24)] {
+                ensure!(!map.objects.iter().any(|o|(o.x,o.y)==(x,y))
+                    && !map.events.warps.iter().any(|e|(e.x,e.y)==(x,y))
+                    && !map.events.bg_events.iter().any(|e|(e.x,e.y)==(x,y))
+                    && !map.events.coord_events.iter().any(|e|(e.x,e.y)==(x,y)),
+                    "reserved Prairie proof point {x},{y}");
+            }
+        }
         let mut floor=Vec::new();let mut protected=Vec::new();
         for y in 0..h*4 {for x in 0..w*4 {
             let block=original[y/4*w+x/4];let glyph=layout[block as usize*16+y%4*4+x%4];
@@ -3030,6 +3059,27 @@ fn native_packed_winter_trails_keep_real_paths_and_distinct_geographic_snow() ->
             eprintln!("{name} {phase}: packed native FLOOR glyphs={painted}, variants={}, nonfloor packed={leakage}",variants.len());
             if frozen {ensure!(painted>40 && variants.len()>20,"native path stayed repeated {name}");ensure!(leakage<4,"packed path crossed native traversal role");}
             else {ensure!(painted<8,"clear season received winter path {name}");}
+            if name=="MnR02C00R00" {
+                // Read the real road's 8px interior at (38,24), and the
+                // north-facing 16px dust lip at (36,24) against native
+                // non-trail FLOOR (36,23). The source palette's packed base,
+                // pale shoulder and quieter core must survive both clocks.
+                let center=patch(38*16+4,24*16+4);
+                let shoulder:Vec<[u8;3]>=(36*16..37*16).map(|x|{
+                    let p=pixels.get_pixel(x,24*16).0;[p[0],p[1],p[2]]
+                }).collect();
+                let base=center.iter().filter(|&&c|c==palette[0]).count();
+                let edge=shoulder.iter().filter(|&&c|c==palette[1]).count();
+                let packed_center=center.iter().filter(|c|palette.contains(c)).count();
+                eprintln!("{name} {phase}: exact Prairie core base {base}/64, packed {packed_center}/64, shoulder cap {edge}/16");
+                if frozen {
+                    ensure!(packed_center>=48&&base>=24&&edge>=8,
+                        "actual exposed Prairie lane lost packed snow or soft shoulder in {phase}");
+                } else {
+                    ensure!(packed_center<16&&edge<4,
+                        "actual Prairie lane received winter palette in {phase}");
+                }
+            }
             if let Some(path)=env::var_os("NORTHSTAR_PACKED_TRAIL_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;}
         }
         ensure!(runtime.data().maps[name].blocks==original,"packed winter trail changed native terrain {name}");
