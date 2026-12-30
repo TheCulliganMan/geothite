@@ -444,10 +444,12 @@ fn publish_visual_world_frame(
     let view_center = anchored_center - center;
     let subframe = tick_timer.as_ref().map_or(0., |timer| timer.presentation_subframe());
     let jump = runtime_shell.visible_ledge_jump;
-    // The classic jump uses integer LCD ticks. The trainer and the
-    // following partner both need the same retained camera correction.
-    let jump_scroll = if runtime_shell.visible_ledge_jump.is_some() {
-        center - visible_overworld_camera_offset(&rendered, &runtime_shell, 0.0)
+    // The LCD jump uses integer ticks. Only undo its camera scroll here.
+    // The atlas can be padded asymmetrically to align metatiles, and
+    // view_center already applies that offset to every actor.
+    let jump_scroll = if jump.is_some() {
+        map_transform.translation.truncate()
+            - visible_overworld_camera_offset(&rendered, &runtime_shell, 0.0)
     } else {
         Vec2::ZERO
     };
