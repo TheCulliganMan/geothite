@@ -195,40 +195,78 @@ pub(super) struct Cycle {
     speed: f32,
 }
 
-/// A pivot starts from the quiet hold. The ordinary forward stroke can
-/// take over the instant the turning blade clears the water.
+/// A sweep can change direction while the blade is loaded. Keep its
+/// position, velocity and immersion independent of the intended heading.
 #[derive(Clone, Copy)]
 struct Sweep {
     side: f32,
     elapsed: f32,
+    position: f32,
+    velocity: f32,
+    release: f32,
 }
 
 impl Sweep {
-    const RELEASE: f32 = 0.294;
-    const FINISH: f32 = 0.45;
+    const SPAN: f32 = 0.259;
+    const LIFT: f32 = 0.156;
+
+    fn new(side: f32) -> Self {
+        Self {
+            side,
+            elapsed: 0.,
+            position: if side > 0. { 0. } else { Self::SPAN },
+            velocity: side,
+            release: 0.,
+        }
+    }
 
     fn advance(&mut self, motion: &Motion, dt: f32) {
-        // A half-turn sustains its pressure longer than a quarter-turn.
-        // If travel resumes, finish this pull promptly before the catch.
-        let rate = if motion.walk_weight > 0. {
+        let moving = motion.walk_weight > 0.1;
+        // Keep a deliberate change of direction through the brief moment
+        // when the gaze crosses the bow. Ignore small settling corrections.
+        if !moving && self.side * motion.turn_lead < -0.10 {
+            self.side = -self.side;
+        }
+        // A half-turn sustains pressure longer than a quarter-turn. Finish
+        // promptly if travel resumes before the blade leaves the water.
+        let rate = if moving {
             1.7
         } else if (0.1..0.25).contains(&self.elapsed) {
             1. - 0.48 * ((self.side * motion.turn_lead - 0.32) / 0.20).clamp(0., 1.)
         } else {
             1.
         };
+        let previous = self.elapsed;
         self.elapsed += rate * dt;
+        let drive = (self.elapsed - 0.055).max(0.) - (previous - 0.055).max(0.);
+        // Exact integral of the damped change in velocity. The blade can
+        // brake, hold its place and take pressure on its other face.
+        let decay = (-32. * drive).exp();
+        let carry = self.velocity - self.side;
+        let travel = self.side * drive + carry * (1. - decay) / 32.;
+        self.velocity = self.side + carry * decay;
+        let remaining = if self.side > 0. {
+            Self::SPAN - self.position
+        } else {
+            self.position
+        };
+        self.position = (self.position + travel).clamp(0., Self::SPAN);
+        // Slice out near the end of the arc. If a new turn interrupts
+        // recovery, lower the blade from its present height.
+        let distance = (self.side * travel).max(0.);
+        let until_lift = (remaining - 0.020).max(0.);
+        if distance > until_lift {
+            self.release += distance - until_lift;
+        } else {
+            self.release = (self.release - rate * dt).max(0.);
+        }
     }
 
     fn pose(self, stroke: PaddleStroke) -> PaddleStroke {
-        let ease = |t: f32| {
-            let t = t.clamp(0., 1.);
-            t * t * (3. - 2. * t)
-        };
-        let catch = ease(self.elapsed / 0.102);
-        let release = ease((self.elapsed - Self::RELEASE) / (Self::FINISH - Self::RELEASE));
+        let catch = super::turn_steps::ease(self.elapsed / 0.102);
+        let release = super::turn_steps::ease(self.release / Self::LIFT);
         // Positive yaw turns toward the +X paddle, stern to bow.
-        let reach = self.side * (2. * ease((self.elapsed - 0.055) / 0.259) - 1.);
+        let reach = 2. * super::turn_steps::ease(self.position / Self::SPAN) - 1.;
         stroke.sweep(reach, catch * (1. - release))
     }
 }
@@ -249,15 +287,15 @@ impl Cycle {
         if self.sweep.is_none() && motion.turn_lead.abs() > 0.08
             && motion.walk_weight == 0. && self.effort == 0.
         {
-            self.sweep = Some(Sweep { side: motion.turn_lead.signum(), elapsed: 0. });
+            self.sweep = Some(Sweep::new(motion.turn_lead.signum()));
         }
         if let Some(sweep) = &mut self.sweep {
             sweep.advance(motion, dt);
-            if sweep.elapsed >= Sweep::FINISH {
+            if sweep.release >= Sweep::LIFT {
                 self.sweep = None;
             }
         }
-        let sweeping = self.sweep.is_some_and(|sweep| sweep.elapsed < Sweep::RELEASE);
+        let sweeping = self.sweep.is_some_and(|sweep| sweep.release == 0.);
         let goal = if sweeping { 0. } else { motion.walk_weight };
         // A launch can inherit a full-speed walk from shore. Ease out of
         // the quiet hold before committing to the first catch.

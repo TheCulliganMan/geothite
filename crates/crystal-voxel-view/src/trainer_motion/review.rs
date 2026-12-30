@@ -179,6 +179,17 @@ impl Transition {
             return Self { before, after, approach: straight, facing, frames, from: mode, to: mode };
         }
         if canoe {
+            if name == "turn-back" {
+                return Self {
+                    before: Standing,
+                    after: Standing,
+                    approach: Vec2::X,
+                    facing: straight,
+                    frames: [0, 2, 4, 6, 10, 16, 21, 35],
+                    from: mode,
+                    to: mode,
+                };
+            }
             let frames = [0, 3, 6, 10, 15, 21, 28, 39];
             let (before, after, facing) = match name {
                 "start" => (Standing, Walking, straight),
@@ -230,6 +241,7 @@ impl Transition {
         let mut foot = Vec2::ZERO;
         // Arrive at the change of input with the blade in the water.
         let warmup = match self.from {
+            Mode::Canoe if self.approach.x != 0. => 12,
             Mode::Canoe if self.before == Walking && self.facing.x != 0. => 12,
             Mode::Canoe => 19,
             // Request the half turn just before the quarter turn settles.

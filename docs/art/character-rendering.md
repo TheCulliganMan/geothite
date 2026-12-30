@@ -437,7 +437,9 @@ At the higher travel speed, the trainer leans farther into the pull and
 drives the blade deeper. A stationary pivot uses the guide's solo sweep.
 The lower hand slides up the shaft for reach. The trainer sweeps from bow
 to stern to turn away from the paddle, or from stern to bow to turn toward
-it. The blade leaves a ripple without a forward wake.
+it. The blade leaves a ripple without a forward wake. Reversing a pivot
+brakes the blade where it is. The trainer then loads its other face and
+works back along the same arc, even if the blade has started to lift.
 
 Under way, turning away from the paddle widens the loaded part of the
 stroke. To turn toward the paddle, the trainer rolls the top grip and
@@ -486,8 +488,10 @@ with `CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=1` and
 `CRYSTAL_PEOPLE_REVIEW_MOTION=stop`. Omit the final cycle phase. The eight
 poses follow one continuous stroke history. The plane on the sheet
 shows blade clearance. Only the field renderer has the water simulation.
-Use `turn` and `turn-right` for the two stationary sweeps. The canoe also
-accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `corner-left`,
+Use `turn` and `turn-right` for the two stationary sweeps. With `turn-back`,
+watch the blade reverse while both wrists follow the shaft. This starts
+12 frames into a right turn. The canoe also accepts `launch`, `start`,
+`speedup`, `slowdown`, `corner`, `corner-left`,
 `reverse` and `land`.
 
 For the waterline at gameplay scale, use the location renderer on a clear
