@@ -1658,7 +1658,6 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
     let shallows = exp(-optical_path * 0.72);
     var color = mix(deep, shallow, shallows * 0.85);
     color *= 0.94 + swell * 0.14;
-    color = mix(color,crest,rain.z*bank_damping*0.19);
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
@@ -1798,6 +1797,7 @@ fn rippled_pool_optics(map: vec2<f32>, stream: Stream, bearing: f32,
         reflected_slope = outward * (arrival - 0.35) * sheet * exposed * 0.12;
         color = mix(color, crest, rock_foam * min(style.z * select(1.7, 0.75, lake), 0.88));
     }
+    color = mix(color,crest,rain.z*bank_damping*0.19);
     if spring || river {
         color = mix(color, crest, (threads*0.38+breaker*0.64)*bank_damping);
     }
@@ -3899,7 +3899,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                     terrain.water_style, surface.V);
             }
             var pool = optics.color;
-            if terrain.water_contact.w > 0.5 && kind.x > 0.5 && terrain.water_motion.z <= 0.0 {
+            if terrain.water_contact.w > 0.5 && kind.x > 0.5 && terrain.water_motion.z <= 0.0
+                && terrain.water_deep.w < 2.5 {
                 // A swimmer disturbs only authenticated water, in map space.
                 // Fine uneven rings make contact legible without moving the
                 // floor, tinting the actor, or creating a separate decal mesh.
@@ -3919,8 +3920,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let vortex = kind.y > 0.25 && kind.y < 0.75;
             water_normal = optics.normal;
             water_caustic = crest*optics.caustic;
+            // Depth follows land, so a piling cannot clear a patch of sky
+            // over deep water. Shelves keep enough transmitted bed light.
+            let sky_depth = select(1.0, 0.50 + 0.50*smoothstep(0.15,3.3,depth_distance),
+                wind_water && terrain.water_deep.w > 3.5);
             water_reflection = vec4<f32>(optics.fresnel, optics.glint,
-                terrain.water_style.w, select(1.0, 0.0, kind.y > 0.75));
+                terrain.water_style.w*sky_depth, select(1.0, 0.0, kind.y > 0.75));
             var pool_impact = 0.0;
             if terrain.water_foam.w > 4.5 {
                 if terrain.water_foam.w > 5.5 {

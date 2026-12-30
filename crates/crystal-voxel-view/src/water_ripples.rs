@@ -12,7 +12,7 @@ use window::Window;
 const SAMPLES: usize = 4;
 const SIDE: u32 = 48;
 const MAX_CELLS: usize = (SIDE as usize * SAMPLES).pow(2);
-pub(super) const HEIGHT_RANGE: f32 = 0.12;
+const HEIGHT_RANGE: f32 = 0.12;
 const HEIGHT_LIMIT: f32 = HEIGHT_RANGE * 0.45;
 const PHYSICS_PHASE: f32 = std::f32::consts::TAU / 6.0;
 
@@ -59,6 +59,15 @@ impl WaterRipples {
     pub(super) fn observe(&mut self, pose: Option<CanoeContact>, dt: f32) -> Option<Vec4> {
         self.track.observe(pose, dt);
         self.track.blade(self.field.as_ref()?)
+    }
+
+    /// A sleeping field has neutral BA throughout. Let the shader skip its
+    /// four height taps until the next pressure reaches the wet stencil.
+    pub(super) fn height_range(&self) -> f32 {
+        match &self.field {
+            Some(f) if f.lifetime == 0 || f.active > 0 => HEIGHT_RANGE,
+            _ => 0.,
+        }
     }
 
     pub(super) fn take_patch(&mut self) -> Option<TileEdits> {
@@ -144,10 +153,15 @@ impl WaterRipples {
         if !same {
             self.shore = id;
             self.known.clear();
-            self.known.resize((frame.grid_size.x * frame.grid_size.y) as usize, false);
-            for tile in &frame.tiles {
-                if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
-                    self.known[(tile.row * frame.grid_size.x + tile.column) as usize] = true;
+            // Shore construction rejects duplicates and out-of-range cells.
+            // Only a sparse publication needs a second occupancy index.
+            let area = (frame.grid_size.x * frame.grid_size.y) as usize;
+            if frame.tiles.len() != area {
+                self.known.resize(area, false);
+                for tile in &frame.tiles {
+                    if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
+                        self.known[(tile.row * frame.grid_size.x + tile.column) as usize] = true;
+                    }
                 }
             }
         }
@@ -289,6 +303,7 @@ impl Field {
                         field.heights[i] = old.heights[previous];
                         field.previous[i] = old.previous[previous];
                         field.velocity[i] = old.velocity[previous];
+                        field.scratch[i] = old.scratch[previous];
                     }
                 }
             }

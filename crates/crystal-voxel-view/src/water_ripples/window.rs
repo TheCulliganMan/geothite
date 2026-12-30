@@ -43,7 +43,7 @@ impl Window {
             let y = row + self.offset.y as usize;
             for col in 0..self.extent.x as usize {
                 let x = col + self.offset.x as usize;
-                if !known[y * (stride / SAMPLES) + x] {
+                if !known.is_empty() && !known[y * (stride / SAMPLES) + x] {
                     continue;
                 }
                 for dy in 0..SAMPLES {

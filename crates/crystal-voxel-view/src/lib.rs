@@ -2061,7 +2061,7 @@ fn sync_cave_water_phases(
                 edits.write(patch);
             }
             Some(if active {
-                water_ripples::HEIGHT_RANGE
+                ripples.height_range()
             } else {
                 0.0
             })

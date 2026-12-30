@@ -310,8 +310,11 @@ accepts `launch`, `start`, `speedup`, `slowdown`, `corner`, `reverse` and `land`
 
 For the waterline at gameplay scale, use the location renderer on a clear
 water tile. The camera uses the requested tile and direction in both
-views. This is a disposable seated pose. It accepts no player save or
-movement inputs and provides no evidence of progression or shore access.
+views. This disposable preview accepts no player save and provides no
+evidence of progression or shore access. For a short field sequence use
+`--view 3d --walk LU` in place of `--view both`. It accepts one or two
+directions, samples the stroke and turn, then releases input. Each frame
+advances a fixed 1/60 s for repeatable poses. This cannot measure frame rate.
 
 ```sh
 CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
@@ -342,10 +345,26 @@ a notebook or strap gestures with the other hand. The wrist rolls as
 the forearm rises and the fingers open a few frames later, following
 [Nathaniel Seymour's gesture breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-hand-gestures/).
 Actors with folded arms or clasped hands carry the emphasis in the
-shoulders and chin. The town
-and battle actions still have their own controls. Compare the same
+shoulders and chin. Town and battle actions still have their own controls.
+Compare the same
 standing view with and without `CRYSTAL_PEOPLE_REVIEW_SPEECH_SECONDS=0.45`
 to see the first conversational accent.
+
+For the send-out, set `CRYSTAL_PEOPLE_REVIEW_MOTION=throw` and
+`CRYSTAL_PEOPLE_REVIEW_MOTION_VIEW=6` to see the throwing side. The
+sheet uses the battle renderer's hand contact, ball and flight path.
+It samples frames 0, 4, 8, 12, 15, 16, 20 and 26 of the controller's
+27-frame exit. The last two poses before the follow-through show when
+the ball leaves the fingers. Use `challenge` on a named opponent to
+study their own battle stance and command.
+
+The hips start the throw and the elbow leads the wrist through the
+release. [Hirashima and colleagues](https://www.sciencedirect.com/science/article/pii/S0021929008003102)
+describe how rotation transfers down the arm. Apply that sequence
+to the stylized rig, with the shoulder turned back during the windup
+and the front foot planted before the hand comes forward. Follow
+[Animation Mentor’s hand contact breakdown](https://www.animationmentor.com/blog/tutorial-how-to-animate-tossing-or-throwing/)
+to judge the grip and the instant the ball starts moving independently.
 
 Standing people start on their individual clock and gesture, even on the
 first frame the rig is visible. A Minnesota resident's eyes lead the head
