@@ -1,5 +1,27 @@
-//! Duluth's timber decks and boarding pier. The fixed ore berth uses some
-//! of the same drawings on a different shoreline.
+//! Duluth's decks, Lakewalk and boarding pier. The fixed ore berth uses
+//! some of the same drawings on a different shoreline.
+
+/// West, north, width and depth of the Lakewalk overlook in visual cells.
+pub const LAKEWALK: [i32; 4] = [232, 68, 16, 12];
+
+/// Identify the paved point at the east end of the walk. Its short
+/// transverse guard has one open fishing square at either end.
+pub fn lakewalk_glyph(x: i32, y: i32, block: u16, col: usize, row: usize, glyph: u16) -> bool {
+    let [west, north, width, depth] = LAKEWALK;
+    let (u, v) = (x - west, y - north);
+    if !(0..width).contains(&u) || !(0..depth).contains(&v)
+        || col != (u % 4) as usize || row != (v % 4) as usize
+    {
+        return false;
+    }
+    let source = match v {
+        0..=3 => (0x41, [0x5a, 0x59, 6, 6][row]),
+        4..=7 if u >= 12 => (0x46, if col == 3 { 0x4a } else { 6 }),
+        4..=7 => (1, 6),
+        _ => (0x49, [6, 6, 0x5a, 0x59][row]),
+    };
+    (block, glyph) == source
+}
 
 /// A complete timber deck, excluding the open-water border.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

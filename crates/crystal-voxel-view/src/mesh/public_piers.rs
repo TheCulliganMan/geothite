@@ -3,7 +3,7 @@
 //! beams, drums or hatch covers across the width of the deck.
 
 use bevy::math::{IVec2, Quat, Vec3};
-use crystal_render_api::harbor_props::{Landing, landing_glyph};
+use crystal_render_api::harbor_props::{LAKEWALK, Landing, lakewalk_glyph, landing_glyph};
 use crystal_render_api::northern_districts::landings::Pier;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
@@ -16,6 +16,7 @@ const LABEL: &str = "northstar/duluth-native-pontoon";
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Site {
     Duluth(Landing),
+    Lakewalk,
     Fishing(Pier),
 }
 
@@ -23,13 +24,14 @@ impl Site {
     fn bounds(self) -> [i32; 4] {
         match self {
             Self::Duluth(landing) => landing.plot(),
+            Self::Lakewalk => LAKEWALK,
             Self::Fishing(pier) => pier.bounds(),
         }
     }
 
     fn span(self, row: usize) -> std::ops::Range<usize> {
         match self {
-            Self::Duluth(landing) => 0..landing.plot()[2] as usize,
+            Self::Duluth(_) | Self::Lakewalk => 0..self.bounds()[2] as usize,
             Self::Fishing(pier) => pier.span(row),
         }
     }
@@ -37,10 +39,14 @@ impl Site {
     fn at(map: &str, t: &VisualTile, p: IVec2) -> Option<Self> {
         let s = &t.source;
         if map == OWNER {
-            if s.tileset_id.as_ref() != "mn_duluth_expanded" || !landing_glyph(
-                p.x, p.y, s.metatile_id, s.subtile_column as usize,
-                s.subtile_row as usize, s.tile_index,
-            ) {
+            if s.tileset_id.as_ref() != "mn_duluth_expanded" {
+                return None;
+            }
+            let (col, row) = (s.subtile_column as usize, s.subtile_row as usize);
+            if lakewalk_glyph(p.x, p.y, s.metatile_id, col, row, s.tile_index) {
+                return Some(Self::Lakewalk);
+            }
+            if !landing_glyph(p.x, p.y, s.metatile_id, col, row, s.tile_index) {
                 return None;
             }
             return Landing::at(p.x, p.y).map(Self::Duluth);
@@ -65,6 +71,7 @@ impl Deck {
         match self.site {
             Site::Duluth(Landing::Boarding) => Suite::Boatworks,
             Site::Duluth(_) => Suite::Pontoon,
+            Site::Lakewalk => Suite::Lakewalk,
             Site::Fishing(_) => Suite::PublicPier,
         }
     }
@@ -75,11 +82,14 @@ impl Deck {
             Site::Duluth(Landing::Launch) => ("Launch", "LaunchSnow"),
             Site::Duluth(Landing::Sounding) => ("Sounding", "SoundingSnow"),
             Site::Duluth(Landing::Rescue) => ("Rescue", "RescueSnow"),
+            Site::Lakewalk => ("Lakewalk", "LakewalkSnow"),
             Site::Fishing(Pier::Logging) => ("Logging", "LoggingSnow"),
             Site::Fishing(Pier::Sailing) => ("Sailing", "SailingSnow"),
             Site::Fishing(Pier::Mill) => ("Mill", "MillSnow"),
         };
-        std::iter::once(name).chain(self.winter.then_some(cap))
+        std::iter::once(name)
+            .chain(self.winter.then_some(cap))
+            .chain((self.site == Site::Lakewalk).then_some("Beacon"))
     }
 
     fn scale(&self, unit: Vec3) -> Vec3 {
@@ -118,7 +128,7 @@ pub(super) fn reserve(
     let mut result = Vec::new();
     for (index, tile) in cells.iter().enumerate() {
         let s = &tile.source;
-        if !matches!(s.metatile_id, 0x80 | 0x88 | 0x8c | 0x91 | 0x9a | 0x9d) {
+        if !matches!(s.metatile_id, 0x41 | 0x80 | 0x88 | 0x8c | 0x91 | 0x9a | 0x9d) {
             continue;
         }
         let owner = frame.scenery_map_at(tile.column, tile.row);
@@ -173,6 +183,7 @@ pub(super) fn claim(
             mesh.authored_cells[i] = Some(match deck.site {
                 Site::Duluth(Landing::Boarding) => "northstar/north-bell-boarding-pier",
                 Site::Duluth(_) => LABEL,
+                Site::Lakewalk => "northstar/lakewalk-overlook",
                 Site::Fishing(_) => "northstar/public-fishing-pier",
             });
             claimed[i] = true;
@@ -191,13 +202,19 @@ pub(super) fn append(mesh: &mut TerrainMeshData, grid: &GridGeometry, decks: &[D
         );
         let first = mesh.solid.positions.len();
         for name in deck.parts() {
+            let start = mesh.solid.positions.len();
             deck.kit().attach(&mut mesh.solid, name, center, deck.scale(unit), Quat::IDENTITY);
+            if name == "Beacon" {
+                let end = mesh.solid.positions.len();
+                crate::city_lights::mark_window(&mut mesh.solid, start..end, start, false);
+            }
         }
         // Sample both center lanes for each crossbeam. The open-water
         // boundary has a separate terrace field and must never pull down
         // the outboard corners of the planks or the shackle sockets.
         let across = matches!(
-            deck.site, Site::Duluth(Landing::Boarding) | Site::Fishing(Pier::Logging | Pier::Sailing)
+            deck.site,
+            Site::Lakewalk | Site::Duluth(Landing::Boarding) | Site::Fishing(Pier::Logging | Pier::Sailing)
         );
         let (axis, origin, spacing, span) = if across {
             (0, x, grid.tile_width, w)

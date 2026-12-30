@@ -83,6 +83,7 @@ pub(super) enum Suite {
     Oreboat,
     Boatworks,
     Pontoon,
+    Lakewalk,
     PublicPier,
     Toolhouse,
     Waterworks,
@@ -278,6 +279,7 @@ impl Suite {
         static BOATWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static PUBLIC_PIER: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static PONTOON: OnceLock<Option<pieces::Collection>> = OnceLock::new();
+        static LAKEWALK: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static TOOLHOUSE: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static WATERWORKS: OnceLock<Option<pieces::Collection>> = OnceLock::new();
         static TIMBERFOLK: OnceLock<Option<pieces::Collection>> = OnceLock::new();
@@ -581,6 +583,9 @@ impl Suite {
             }).as_ref(),
             Self::Boatworks => BOATWORKS.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/boatworks.glb"), 161_000)
+            }).as_ref(),
+            Self::Lakewalk => LAKEWALK.get_or_init(|| {
+                pieces::read(include_model!("models/northstar_furnishings/lakewalk.glb"), 70_000)
             }).as_ref(),
             Self::PublicPier => PUBLIC_PIER.get_or_init(|| {
                 pieces::read(include_model!("models/northstar_furnishings/public-piers.glb"), 135_000)

@@ -401,10 +401,22 @@ impl<'a> Projection<'a> {
         if map=="MnWinona" && tileset=="johto_glacier_rail" && crystal_core::northstar::winter_scenery::winona_retaining(block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
-        // Preserve only dry timber on the Duluth pontoons and ship pier.
-        // The 0x14 Surf border still uses ordinary Superior geometry.
-        if map=="MnDuluth" && tileset=="mn_duluth_expanded" && crystal_core::northstar::harbor_props::landing_glyph(x,y,block,column,row,glyph.into()) {
-            *source=VisualTileSource {tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        // Preserve the timber platforms and stone overlook as complete
+        // drawings. Keep Superior's water and fishing access outside them.
+        if map == "MnDuluth" && tileset == "mn_duluth_expanded" {
+            use crystal_core::northstar::harbor_props::{lakewalk_glyph, landing_glyph};
+
+            if landing_glyph(x, y, block, column, row, glyph.into())
+                || lakewalk_glyph(x, y, block, column, row, glyph.into())
+            {
+                *source = VisualTileSource {
+                    tileset_id: Arc::from(tileset),
+                    metatile_id: block,
+                    subtile_column: column as u8,
+                    subtile_row: row as u8,
+                    tile_index: glyph.into(),
+                };
+            }
         }
     }
 
