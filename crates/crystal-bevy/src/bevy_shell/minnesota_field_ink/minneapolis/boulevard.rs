@@ -1,7 +1,7 @@
 //! Pocket gardens between the flats. The largest crown fits inside a single
 //! solid 32-pixel square. Mirror the whole drawing so branches never separate.
 
-use super::{BattleTransitionTile, Light, Palette};
+use super::{BattleTransitionTile, Ground, Light};
 
 const ELM: [&[u8; 32]; 32] = [
     b".............oooooo.............",
@@ -73,19 +73,15 @@ const LILAC: [&[u8; 32]; 32] = [
     b"................................",
 ];
 
-const BED: Palette = [[215, 201, 165], [175, 138, 102], [111, 78, 74], [62, 54, 66]];
-
 pub(super) fn garden(
     tile: &mut BattleTransitionTile,
     [u, v]: [i32; 2],
     light: Light,
     snow: bool,
-    ground: &BattleTransitionTile,
     edge: [bool; 4],
-) {
+) -> Ground {
     let at = (u.div_euclid(4), v.div_euclid(4));
     let seed = super::landscape::variation(at.0, at.1);
-    let [north, east, south, west] = edge;
     let (a, b) = (u.rem_euclid(4), v.rem_euclid(4));
     let tall = match at {
         // Keep the art studio approach and the little shared patios low.
@@ -105,23 +101,11 @@ pub(super) fn garden(
     };
     let bark = [[62, 64, 75], [115, 79, 62], [166, 122, 79]];
     let [dark, mid, high] = if b == 3 && tall { bark } else { foliage };
-    let mut palette = light.illuminate([[0; 3], dark, mid, high]);
-    // The turf already carries the map's daylight and winter treatment.
-    palette[0] = ground.palette[0];
-    let stone = light.illuminate(BED);
-    if south && b == 3 {
-        palette[3] = if snow { ground.palette[0] } else { stone[0] };
-    }
-    tile.palette = palette;
+    let soil = if snow { [211, 231, 242] } else { [134, 183, 104] };
+    tile.palette = light.illuminate([soil, dark, mid, high]);
     tile.indices = std::array::from_fn(|i| {
         let x = a * 8 + i as i32 % 8;
         let y = b * 8 + i as i32 / 8;
-        if south && y >= 29 {
-            return if y == 30 && x % 11 != 2 { 3 } else { 1 };
-        }
-        if (west && x == 0) || (east && x == 31) || (north && y == 0) {
-            return 1;
-        }
         let col = if seed % 2 == 0 { x } else { 31 - x };
         // Short mounds leave gaps between the tall shrubs. They sit on
         // the same soil line as the full plants on either side of them.
@@ -133,9 +117,9 @@ pub(super) fn garden(
         match crown[row as usize][col as usize] {
             b'o' => 1,
             b'#' => 2,
-            b'+' if b == 3 && tall && south => 2,
             b'+' => 3,
             _ => 0,
         }
     });
+    Ground::bed([u, v], edge, tall, light, snow)
 }

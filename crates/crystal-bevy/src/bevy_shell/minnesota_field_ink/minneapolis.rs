@@ -7,13 +7,17 @@ use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 mod boulevard;
 mod parks;
 mod urban;
+mod paving;
+
+pub(super) use paving::Ground;
 
 pub(super) struct Streets<'a> {
     field: Field<'a>,
     light: Light,
     snow: bool,
-    lawn: [BattleTransitionTile; 16],
+    lawn: super::Color,
     oak_valid: Vec<bool>,
+    enamel_sign: bool,
 }
 
 const LIMESTONE: Palette = [
@@ -66,17 +70,19 @@ impl<'a> Streets<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
-        let mut lawn = std::array::from_fn(|i| tiles[usize::from(turf[i])].clone());
+        let mut lawn = tiles[usize::from(turf[0])].clone();
         if snow {
             use super::winter_streets::{Material, coat};
-            for tile in &mut lawn {
-                coat(tile, light, Material::Lawn);
-            }
+            coat(&mut lawn, light, Material::Lawn);
         }
         let oak_valid = layout.chunks_exact(16).enumerate().map(|(i,a)|
             crystal_render_api::mill_waterfront::recipe(i as u16).is_some_and(|r|a==r)).collect();
+        let enamel_sign = layout.get(0x450..0x456).is_some_and(|cells| {
+            [cells[0], cells[1], cells[4], cells[5]] == [0x4e, 0x4f, 0x5e, 0x5f]
+        });
         Some(Self {
-            lawn,
+            enamel_sign,
+            lawn: lawn.palette[0],
             oak_valid,
             field: Field {
                 map,
@@ -106,23 +112,29 @@ impl<'a> Streets<'a> {
             {
                 return Some(super::city_trees::draw(
                     &self.field, tile, [u, v], self.light, self.snow,
-                    self.lawn[0].palette[0],
+                    self.lawn,
                 ));
             }
-            urban::draw(
+            let ground = urban::draw(
                 tile,
                 u,
                 v,
                 &self.field,
                 self.light,
-                &self.lawn,
                 self.snow,
             );
-            return Some(super::Fill::Tile);
+            return Some(ground.map_or(super::Fill::Tile, super::Fill::Street));
         }
-        // Only replace open quarters. The upper halves of the benches,
-        // bridge rails and the sign itself remain on their original sheet.
-        if role != "FLOOR" || !matches!(block, 1 | 2 | 6 | 0x41 | 0x45 | 0x49 | 0x8e) {
+        // Continue the local paving behind each readable sign. The same
+        // native sheet also contains benches and bridge rails.
+        let sign = block == 0x45
+            && self.enamel_sign
+            && role == "WALL"
+            && tile.priority_from_row.is_none()
+            && self.field.map.events.bg_events.iter().any(|event| {
+                i32::from(event.x) == x && i32::from(event.y) == y
+            });
+        if !sign && (role != "FLOOR" || !matches!(block, 1 | 2 | 6 | 0x41 | 0x45 | 0x49 | 0x8e)) {
             return None;
         }
         let doorstep = self.field.cell(x, y - 1) == Some("DOOR");
@@ -176,6 +188,10 @@ impl<'a> Streets<'a> {
         {
             use super::winter_streets::{plow_edges,plowed_pavement};
             plowed_pavement(tile,self.light,[u,v],plow_edges(&self.field,x,y),false);
+        }
+        if sign {
+            let ground = Ground::enamel(tile, [u, v], self.light, self.snow);
+            return Some(super::Fill::Street(ground));
         }
         Some(super::Fill::Tile)
     }

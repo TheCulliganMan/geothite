@@ -1,5 +1,5 @@
 //! Stone edging and service courts on the solid blocks between open lots.
-use super::{BattleTransitionTile, Field, Light, Palette, landscape};
+use super::{BattleTransitionTile, Field, Ground, Light, Palette, landscape};
 
 const COURT: Palette = [
     [244, 213, 169],
@@ -98,23 +98,19 @@ pub(super) fn draw(
     v: i32,
     field: &Field<'_>,
     light: Light,
-    lawn: &[BattleTransitionTile; 16],
     snow: bool,
-) {
+) -> Option<Ground> {
     let (x, y) = (u.div_euclid(2), v.div_euclid(2));
     let plot = Plot::district(x, y);
     let edge = Edge::at(field, x, y, plot);
     if plot == Plot::Garden {
-        let index = (v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize;
-        super::boulevard::garden(
+        return Some(super::boulevard::garden(
             tile,
             [u, v],
             light,
             snow,
-            &lawn[index],
             [edge.north, edge.east, edge.south, edge.west],
-        );
-        return;
+        ));
     }
     tile.palette = light.illuminate(COURT);
     tile.indices = std::array::from_fn(|i| {
@@ -123,6 +119,7 @@ pub(super) fn draw(
         let (a, b) = (px.rem_euclid(32), py.rem_euclid(32));
         edge.ink(a, b).unwrap_or_else(|| service(px, py))
     });
+    None
 }
 
 // Brick-walled service lots with a low sealed equipment hood. The brick

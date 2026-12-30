@@ -726,6 +726,7 @@ enum Fill<'a> {
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
     Trees(lakeside::Tile),
+    Street(minneapolis::Ground),
 }
 
 impl<'a> Paint<'a> {
@@ -1371,6 +1372,7 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
                         }
                         Fill::Cave(drawing) => drawing[y * 8 + x],
                         Fill::Trees(drawing) => drawing.color(x, y),
+                        Fill::Street(ground) if ink == 0 => ground.color(x, y),
                         Fill::Meadow(clear, meadow) if ink == clear => {
                             meadow.palette[usize::from(meadow.indices[y * 8 + x])]
                         }
