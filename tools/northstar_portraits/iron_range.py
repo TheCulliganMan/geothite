@@ -140,15 +140,20 @@ def cindore(m):
     m.join("Ore", (1.07, .86, .94), "top", move=(0., .02, .038),
            where=lambda c: abs(c[0]) > .44)
     m.join("*", (1., 1., 1.), move=(0., .125, 0.), where=lambda c: c[1] > .15)
-    m.tint("Ore", "392a39", .76, "493f47")
+    # The editable source now carries mineral cleavage on the actual plates.
+    # Keep its gray charcoal planes and preserve the existing hot markings.
+    m.tint("Ore", "403940", .22, "493f47")
     # The seam of lava on the rear sprite crosses several separate rocks.
     # Paint in body space so the edges agree at their boundaries.
     ids = m.indices("Ore")
     x, y, z = m.p[ids].T
     y = y - .125
-    seam = np.interp(y, [.09, .22, .32, .46, .55, .69],
-                     [-.04, .051, -.034, .035, -.018, .008])
+    seam = np.interp(y, [.09, .18, .27, .35, .46, .55, .69, .83],
+                     [-.035, .050, -.043, .020, -.044, .040, -.025, .008])
     across = np.abs(x - seam)
     back = (z < -.095) & (y > .08)
-    m.c[ids[back & (across < .098)]] = pigment("a8361e")
-    m.c[ids[back & (across < .069)]] = pigment("ff6814")
+    # Narrow, stepped fault: blackened walls, orange molten core and a
+    # selective hotter central filament (not a painted broad red stripe).
+    m.c[ids[back & (across < .080)]] = pigment("6a281b")
+    m.c[ids[back & (across < .052)]] = pigment("ff6814")
+    m.c[ids[back & (across < .023) & (y > .47)]] = pigment("ffac38")
